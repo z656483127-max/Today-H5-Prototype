@@ -120,6 +120,25 @@ test('N9 foreign trace：proposal 存在且全同，但传入的 trace 归属另
   assert.equal(r.ok, false);
   assert.match(r.error, /conflict/);
 });
+
+test('N9 trace 载荷变体：同 trace id 但字段不同 → conflict（Codex P1-4）', () => {
+  const { db } = tmpDb();
+  applyDecision(db, { proposal: prop, trace });
+  const variants = [
+    ['correlationId', { ...trace, correlationId: 'cX' }],
+    ['eventId', { ...trace, eventId: 'eX' }],
+    ['policyVersion', { ...trace, policyVersion: 'v9' }],
+    ['causedBy', { ...trace, causedBy: ['tx'] }],
+    ['status', { ...trace, status: 'bad' }],
+    ['sourceType', { ...trace, sourceType: 'llm' }],
+    ['abstainReason', { ...trace, abstainReason: 'x' }],
+    ['ref', { ...trace, ref: 'x' }],
+  ];
+  for (const [name, v] of variants) {
+    const r = applyDecision(db, { proposal: prop, trace: v });
+    assert.equal(r.ok, false, name + ' 变体应 conflict 而非 duplicate');
+  }
+});
 test('N9 反馈与策略：recordFeedback / upsertPolicy 幂等落库', () => {
   const { db } = tmpDb();
   recordFeedback(db, { id: 'f1', decisionId: 'p1', kind: 'useful', policyVersion: 'v1', createdAt: '2026-11-26T00:00:00.000Z' });
