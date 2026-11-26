@@ -626,6 +626,14 @@
   ],
   "tasks": [
     {
+      "id": "task_d4096e6c96a0",
+      "title": "给客户回电话",
+      "status": "queued",
+      "dueAt": "2026-11-26T15:00:00+08:00",
+      "createdAt": "2026-11-26T12:37:54.236Z",
+      "source": "tool"
+    },
+    {
       "id": "task_230756ac7758",
       "title": "给客户回电话",
       "status": "queued",
@@ -956,11 +964,149 @@
       ],
       "createdAt": "2026-11-26T10:34:47.245Z",
       "isFinal": true
+    },
+    {
+      "id": "msg_84485f6f881c",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好"
+        }
+      ],
+      "createdAt": "2026-11-26T11:46:20.463Z"
+    },
+    {
+      "id": "msg_b75423618d47",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好。今天日报还没看吧？要现在来一份吗？"
+        }
+      ],
+      "createdAt": "2026-11-26T11:46:21.075Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_7086db4ad354",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "只回复两个字：正常"
+        }
+      ],
+      "createdAt": "2026-11-26T11:46:35.288Z"
+    },
+    {
+      "id": "msg_9c6eba478aaf",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "正常"
+        }
+      ],
+      "createdAt": "2026-11-26T11:46:35.972Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_7c377bcd39a0",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "hi"
+        }
+      ],
+      "createdAt": "2026-11-26T12:07:24.513Z"
+    },
+    {
+      "id": "msg_97ad4fabbf23",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "在。要日报还是查天气？"
+        }
+      ],
+      "createdAt": "2026-11-26T12:07:25.040Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_0e2e16b88f62",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "帮我创建一个任务：下午 3 点给客户回电话"
+        }
+      ],
+      "createdAt": "2026-11-26T12:37:53.637Z"
+    },
+    {
+      "id": "msg_604c0c79e4ea",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "任务建好了：今天下午3点给客户回电话。"
+        }
+      ],
+      "createdAt": "2026-11-26T12:37:54.696Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_ba7a60bc9d96",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你是谁"
+        }
+      ],
+      "createdAt": "2026-11-26T12:37:59.086Z"
+    },
+    {
+      "id": "msg_63a5d20dd60b",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "我是 Today，你的个人助理。查天气、找资讯、建任务都行。"
+        }
+      ],
+      "createdAt": "2026-11-26T12:37:59.586Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_955e6b9fccec",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你不是deepseek吗"
+        }
+      ],
+      "createdAt": "2026-11-26T12:38:05.195Z"
+    },
+    {
+      "id": "msg_6964024d2d53",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "不是。我是 Today，你的个人助理。底层用什么模型不重要，你看到的就是我。"
+        }
+      ],
+      "createdAt": "2026-11-26T12:38:06.021Z",
+      "isFinal": true
     }
   ],
   "feedback": [],
   "usage": {
-    "turns": 14,
+    "turns": 20,
     "tokensIn": 0,
     "tokensOut": 0
   },
