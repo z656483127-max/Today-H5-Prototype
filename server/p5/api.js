@@ -16,6 +16,7 @@ export function statusPayload(env = process.env) {
       schemaVersion: SCHEMA_VERSION,
       realExecution: false,
       realObservation: false,
+      llmImplemented: false, // LLM 未实现（D1=A 规则基线）；env.P5_LLM 仅预留开关
     },
   };
 }
@@ -34,6 +35,7 @@ export function dryRunPayload() {
 
 export function queueDemoPayload() {
   const db = openStore(':memory:');
+  try {
   const samples = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'samples', 'p5-synthetic', 'events.json'), 'utf8'));
   const dry = runDryRun(samples.events);
   const first = dry.find((r) => r.proposal);
@@ -52,4 +54,7 @@ export function queueDemoPayload() {
     followPath: { queueId: q.queueId, action: approved.action, status: done.status, ok: done.ok },
     cancelPath: { queueId: q2.queueId, action: second.proposal.action, status: cx.status, ok: cx.ok },
   };
+  } finally {
+    db.close();
+  }
 }

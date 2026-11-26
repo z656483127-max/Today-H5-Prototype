@@ -90,6 +90,36 @@ test('N9 必更新幂等：同 dedupe_key 只落一条，第二次 duplicate=tru
   assert.equal(db.prepare('SELECT COUNT(*) c FROM updates').get().c, 1);
 });
 
+
+test('N9 载荷变体：任一字段不同 → conflict（不能当 duplicate）', () => {
+  const { db } = tmpDb();
+  applyDecision(db, { proposal: prop, trace });
+  const variants = [
+    ['action', { ...prop, action: 'ignore' }],
+    ['status', { ...prop, status: 'approved' }],
+    ['reason', { ...prop, reason: 'other' }],
+    ['route', { ...prop, route: 'pool' }],
+    ['eventIds', { ...prop, eventIds: ['e2'] }],
+    ['policyVersion', { ...prop, policyVersion: 'v9' }],
+    ['traceId', { ...prop, traceId: 'tx' }],
+    ['approvalRequired', { ...prop, approvalRequired: true }],
+    ['permissionsRequired', { ...prop, permissionsRequired: ['x'] }],
+  ];
+  for (const [name, v] of variants) {
+    const r = applyDecision(db, { proposal: v, trace: name === 'traceId' ? { ...trace, id: 'tx' } : trace });
+    assert.equal(r.ok, false, name + ' 变体应 conflict');
+  }
+});
+
+test('N9 foreign trace：proposal 存在且全同，但传入的 trace 归属另一 proposal → conflict', () => {
+  const { db } = tmpDb();
+  applyDecision(db, { proposal: prop, trace });
+  const other = { ...prop, id: 'pX', traceId: 'tX' };
+  applyDecision(db, { proposal: other, trace: { ...trace, id: 'tX' } });
+  const r = applyDecision(db, { proposal: prop, trace: { ...trace, id: 'tX' } });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /conflict/);
+});
 test('N9 反馈与策略：recordFeedback / upsertPolicy 幂等落库', () => {
   const { db } = tmpDb();
   recordFeedback(db, { id: 'f1', decisionId: 'p1', kind: 'useful', policyVersion: 'v1', createdAt: '2026-11-26T00:00:00.000Z' });

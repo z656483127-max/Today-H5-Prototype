@@ -1,11 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
 import { validateProposal, validateTrace } from './schema.mjs';
 
-// P5-2（N9）隔离存储：独立 sqlite，绝不混用主库（主库路径见 scripts/p5-isolation-check.mjs）
-// 幂等/冲突语义（Codex N9N10 复审修复）：
-//  - 完全相同的 proposal+trace 重放 → {created:false, duplicate:true}
-//  - 同 proposal id 换版本/trace → conflict 拒绝
-//  - 同 trace id 关联不同 proposal → conflict 拒绝
+// P5-2 隔离存储。幂等/冲突语义（Codex N10DELTA 修复）：
+//  - 先查 trace 归属：trace id 已关联其他 proposal → conflict（无论 proposal 是否相同）
+//  - proposal 已存在：逐字段比对全部载荷，任一不同 → conflict；全同 → duplicate:true
+//  - 完全重放 = 载荷全同 + trace 归属一致 → {created:false, duplicate:true}
 export function openStore(dbPath) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA journal_mode=WAL');
@@ -32,12 +31,10 @@ export function openStore(dbPath) {
   db.exec(`CREATE TABLE IF NOT EXISTS updates (
     id TEXT PRIMARY KEY, correlation_id TEXT NOT NULL, kind TEXT NOT NULL,
     payload TEXT NOT NULL, version TEXT NOT NULL, dedupe_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`);
-  // 测试/审计用故障注入点：correlationId=BLOCK 触发真实事务失败（校验层放行）
   db.exec(`CREATE TRIGGER IF NOT EXISTS trg_trace_guard BEFORE INSERT ON traces WHEN NEW.status='' OR NEW.correlation_id='BLOCK' BEGIN SELECT RAISE(ABORT,'p5: trace blocked'); END`);
   return db;
 }
 
-// 原子决策落地：先校验，再冲突检测，最后事务写入；任一失败回滚
 export function applyDecision(db, { proposal, trace }) {
   const vp = validateProposal(proposal);
   if (!vp.ok) return { ok: false, errors: vp.errors };
@@ -46,15 +43,26 @@ export function applyDecision(db, { proposal, trace }) {
   const now = new Date().toISOString();
   db.exec('BEGIN');
   try {
-    const existP = db.prepare('SELECT id, policy_version, trace_id FROM proposals WHERE id = ?').get(proposal.id);
+    const existP = db.prepare('SELECT id, event_ids, route, action, reason, policy_version, status, approval_required, permissions_required, trace_id FROM proposals WHERE id = ?').get(proposal.id);
     const existT = db.prepare('SELECT id, decision_id FROM traces WHERE id = ?').get(trace.id);
+    // 1) trace 归属冲突先行（Codex：existing proposal hides foreign trace）
+    if (existT && existT.decision_id !== proposal.id) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: trace id already linked to another decision' }; }
     if (existP) {
-      const same = existP.policy_version === proposal.policyVersion && existP.trace_id === proposal.traceId;
-      if (!same) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: proposal id exists with different version/trace' }; }
+      // 2) 完整载荷逐字段比对（17 变体任一不同 → conflict）
+      const same = existP.event_ids === JSON.stringify(proposal.eventIds)
+        && existP.route === proposal.route
+        && existP.action === proposal.action
+        && existP.reason === proposal.reason
+        && existP.policy_version === proposal.policyVersion
+        && existP.status === proposal.status
+        && existP.approval_required === (proposal.approvalRequired ? 1 : 0)
+        && existP.permissions_required === JSON.stringify(proposal.permissionsRequired || [])
+        && existP.trace_id === (proposal.traceId || null);
+      if (!same) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: proposal id exists with different payload' }; }
+      if (!existT) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: proposal exists but its trace is missing (inconsistent)' }; }
       db.exec('ROLLBACK');
       return { ok: true, created: false, duplicate: true };
     }
-    if (existT && existT.decision_id !== proposal.id) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: trace id already linked to another decision' }; }
     db.prepare(`INSERT INTO proposals (id,event_ids,route,action,reason,policy_version,status,approval_required,permissions_required,trace_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(proposal.id, JSON.stringify(proposal.eventIds), proposal.route, proposal.action, proposal.reason, proposal.policyVersion, proposal.status, proposal.approvalRequired ? 1 : 0, JSON.stringify(proposal.permissionsRequired || []), proposal.traceId || null, now, now);
     db.prepare(`INSERT INTO traces (id,correlation_id,event_id,decision_id,policy_version,caused_by,status,source_type,abstain_reason,ref,at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)

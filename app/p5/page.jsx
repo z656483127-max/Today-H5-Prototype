@@ -10,10 +10,15 @@ export default function P5ConsolePage() {
 
   async function load() {
     try {
+      const fetchJson = async (u) => {
+        const r = await fetch(u, { cache: 'no-store' });
+        if (!r.ok) throw new Error(u + ' HTTP ' + r.status);
+        return r.json();
+      };
       const [s, d, q] = await Promise.all([
-        fetch('/api/p5/status', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/p5/dry-run', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/p5/queue-demo', { cache: 'no-store' }).then((r) => r.json()),
+        fetchJson('/api/p5/status'),
+        fetchJson('/api/p5/dry-run'),
+        fetchJson('/api/p5/queue-demo'),
       ]);
       setStatus(s); setDry(d); setDemo(q); setErr('');
     } catch (e) { setErr(String(e)); }
@@ -34,7 +39,7 @@ export default function P5ConsolePage() {
         <div className="card-top"><span className="tag accent">开关状态</span><span className="footnote">schema {p.schemaVersion}</span></div>
         <div className="list-wrap" style={{ marginTop: 8 }}>
           {[['P5 功能', p.enabled ? '已启用（仅演示）' : '默认关闭'],
-            ['LLM 打标', p.llm ? '已启用' : '默认关闭（规则基线）'],
+            ['LLM 打标', p.llmImplemented ? (p.llm ? '已启用' : '默认关闭') : '未实现（规则基线，env 仅预留）'],
             ['模式', p.mode],
             ['真实执行', p.realExecution ? '开启' : '关闭'],
             ['真实观测', p.realObservation ? '开启' : '关闭']].map(([k, v]) => (

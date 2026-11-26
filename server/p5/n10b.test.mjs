@@ -11,6 +11,7 @@ test('N10b statusPayload：默认关闭 + 真实执行/观测关闭', () => {
   const on = statusPayload({ P5_ENABLED: '1', P5_LLM: '1' });
   assert.equal(on.p5.enabled, true);
   assert.equal(on.p5.llm, true);
+  assert.equal(on.p5.llmImplemented, false, 'env 开启不代表 LLM 已实现');
 });
 
 test('N10b dryRunPayload：24 条合成事件全部产出，弃权/失败计数准确', () => {
