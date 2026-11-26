@@ -2,6 +2,8 @@
 // 语义说明：这些标签/枚举是本项目的【设计选择】，不是对 Today 内部实现的观测结论（机制线索维持 B+）
 
 export const SCHEMA_VERSION = 'p5-0.1.0';
+export const TAG_RULE_VERSION = 'p5-1-rules-v1';
+export const ROUTE_RULE_VERSION = 'p5-1-route-v1';
 
 export const SOURCE = ['task','diary','memory','calendar','message','health','connector','synthetic'];
 export const EVENT_SOURCE = ['synthetic','connector','user'];
