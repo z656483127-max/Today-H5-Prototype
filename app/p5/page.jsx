@@ -10,16 +10,17 @@ export default function P5ConsolePage() {
 
   async function load() {
     try {
-      const fetchJson = async (u) => {
-        const r = await fetch(u, { cache: 'no-store' });
-        if (!r.ok) throw new Error(u + ' HTTP ' + r.status);
-        return r.json();
+      const fetchJson = async (u, opts = {}) => {
+        const r = await fetch(u, { cache: 'no-store', ...opts });
+        return { ok: r.ok, status: r.status, body: r.ok ? await r.json() : null };
       };
-      const [s, d, q] = await Promise.all([
+      const [sr, dr, qr] = await Promise.all([
         fetchJson('/api/p5/status'),
         fetchJson('/api/p5/dry-run'),
         fetchJson('/api/p5/queue-demo'),
       ]);
+      const s = sr.body; const d = dr.body;
+      if (qr.ok) setDemo(qr.body); else setDemo({ sessionRequired: true, status: qr.status });
       setStatus(s); setDry(d); setDemo(q); setErr('');
     } catch (e) { setErr(String(e)); }
   }
@@ -72,11 +73,17 @@ export default function P5ConsolePage() {
         <div className="card-top"><span className="tag accent">队列演示（内存库）</span><button className="pill" onClick={load}>重新运行</button></div>
         {demo ? (
           <div className="list-wrap" style={{ marginTop: 8 }}>
-            <div className="row-item"><div className="row-main"><div className="row-title">跟进路径（{demo.followPath.action}）</div><div className="small">enqueue → enrich → confirm → complete</div></div><span className="tag">{demo.followPath.status}</span></div>
-            <div className="row-item"><div className="row-main"><div className="row-title">取消路径（{demo.cancelPath.action}）</div><div className="small">enqueue → enrich → cancel</div></div><span className="tag">{demo.cancelPath.status}</span></div>
+            {demo.sessionRequired ? (
+              <div className="empty-box"><div className="empty-title">需服务端会话（{demo.status}）</div><div className="empty-desc">自动 approved 演示路径已移除；本接口为 OWN 最小会话边界（x-p5-session），不宣称已认证</div></div>
+            ) : (
+              <>
+              <div className="row-item"><div className="row-main"><div className="row-title">跟进路径（{demo.followPath.action}）</div><div className="small">create(pending) → approve → 入队 → enrich → confirm → complete</div></div><span className="tag">{demo.followPath.approval} · {demo.followPath.status}</span></div>
+              <div className="row-item"><div className="row-main"><div className="row-title">取消路径（{demo.cancelPath.action}）</div><div className="small">create → approve → 入队 → enrich → cancel</div></div><span className="tag">{demo.cancelPath.status}</span></div>
+              </>
+            )}
           </div>
         ) : null}
-        <div className="footnote" style={{ marginTop: 8 }}>{demo ? demo.note : ''} · 自动 approved 仅演示，不代表真实人工确认/授权</div>
+        <div className="footnote" style={{ marginTop: 8 }}>{demo ? demo.note : ''}</div>
       </div>
     </div>
   );

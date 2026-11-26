@@ -19,6 +19,8 @@ export const TAG_SOURCE = ['rule','llm','rule_fallback'];
 export const POLICY_SOURCE = ['rule','learned','manual'];
 export const Q = { QUEUED: 'queued', PROCESSED: 'processed', AWAITING: 'awaiting', FOLLOWED_UP: 'followed_up', CANCELLED: 'cancelled', TIMEOUT: 'timeout' };
 export const QUEUE_STATUS = Object.values(Q);
+export const Q2 = { PENDING: 'pending', APPROVED: 'approved', REJECTED: 'rejected', REVOKED: 'revoked' };
+export const APPROVAL_STATUS = Object.values(Q2);
 export const POLICY_EFFECT = ['drop','pool','fast','merge','card','notify','todo','memory','diary','ask','ignore'];
 // 高影响动作：fail-closed，必须要求人工确认
 export const HIGH_IMPACT = ['notify','todo','memory','diary','ask'];
