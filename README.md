@@ -41,3 +41,10 @@ data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
   - `node scripts/migrate-json-to-sqlite.mjs` 从 JSON 幂等迁移
   - `node scripts/smoke.mjs` 冒烟（22 项：契约 + 页面 + 生成 + 守卫 + parity）
 - 对照：`GET /api/diag/store-parity` 校验 SQLite 与 JSON 语义一致。
+
+
+## 数据来源边界（2026-11-26 清理后）
+- **真实契约（A 级）**：/api/today-pages/v2/* · /api/tasks · /api/diaries · /api/memories/overview · /api/health/overview · /api/connectors · /api/devices · /api/channels · /api/agent · /api/pricing/status · /api/config · /api/browser/sessions · /api/files · /api/agent-indicator
+- **legacy 原型通道（非逆向）**：/api/chat · /api/state（仅 ChatPanel 使用，已标记 LEGACY-PROTOTYPE）
+- **DEMO-ONLY（禁止在真实数据页引用）**：lib/fake.js · lib/demo.js（用于 demo/onboarding/share/settings(model,skills,layout)/routines/profile 的演示部分）
+- 检查命令：`node scripts/check-boundaries.mjs`（基线 fake=5 / demo=5 / legacy=2，超基线告警）

@@ -1,3 +1,5 @@
+// LEGACY-PROTOTYPE: 原型自有聊天/状态通道（非逆向产物、非云端契约）
+// 依赖：components/ChatPanel.jsx；后续接入 /v1/conversations 时替换
 import { load, save, uid, now } from '@/lib/store';
 import { complete, streamText, hasKey } from '@/lib/llm';
 import { systemPrompt } from '@/lib/prompts';

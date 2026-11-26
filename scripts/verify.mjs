@@ -10,6 +10,7 @@ function run(name, file) {
 }
 const a = run('M2 db-check', 'scripts/db-check.mjs');
 const b = run('M1 smoke (含 M2 parity)', 'scripts/smoke.mjs');
-const ok = a && b;
+const c = run('数据边界 check-boundaries', 'scripts/check-boundaries.mjs');
+const ok = a && b && c;
 console.log(String.fromCharCode(10) + (ok ? 'CHAIN PASS: M1 冒烟 + M2 数据层联动通过' : 'CHAIN FAIL: 见上方输出'));
 process.exit(ok ? 0 : 1);
