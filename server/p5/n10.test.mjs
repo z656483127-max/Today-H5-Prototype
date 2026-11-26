@@ -56,6 +56,16 @@ test('N10 超时：awaiting 超过 ttl → timeout；非 awaiting 不受影响',
   assert.equal(db.prepare('SELECT status FROM queue WHERE id=?').get(q.queueId).status, 'timeout');
 });
 
+
+test('N10 缺省身份：省略 user 的 simulateRun/confirm/cancel 一律被拒（Codex P1 修复）', () => {
+  const { db } = tmpDb();
+  const q = enqueue(db, prop, { authorizedBy: 'alice', dest: 'sim-queue' });
+  assert.equal(simulateRun(db, q.queueId).ok, false, '无 user 不可 enrich');
+  assert.equal(simulateRun(db, q.queueId, {}).ok, false, '空对象同样被拒');
+  assert.equal(simulateRun(db, q.queueId, { user: 'alice' }).ok, true);
+  assert.equal(confirm(db, q.queueId).ok, false, '无 user 不可 confirm');
+  assert.equal(cancel(db, q.queueId).ok, false, '无 user 不可 cancel');
+});
 test('N10 状态机越权动作被拒：queued 直接 complete / awaiting 重复 complete', () => {
   const { db } = tmpDb();
   const q = enqueue(db, prop, { authorizedBy: 'alice', dest: 'sim-queue' });

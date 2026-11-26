@@ -19,8 +19,7 @@ const trace = { id: 't1', correlationId: 'c1', eventId: 'e1', policyVersion: 'v1
 
 test('N9 边界：非法 proposal（坏 action）在存储层被拒，不落库', () => {
   const { db } = tmpDb();
-  const bad = { ...prop, action: 'BAD' };
-  const r = applyDecision(db, { proposal: bad, trace });
+  const r = applyDecision(db, { proposal: { ...prop, action: 'BAD' }, trace });
   assert.equal(r.ok, false);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 0);
 });
@@ -29,38 +28,57 @@ test('N9 事务：applyDecision 原子写入 proposal+trace', () => {
   const { db } = tmpDb();
   const r = applyDecision(db, { proposal: prop, trace });
   assert.equal(r.ok, true);
+  assert.equal(r.created, true);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 1);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM traces').get().c, 1);
 });
 
-test('N9 回滚：trace 触发 RAISE 错误 → 事务整体回滚，proposal 不落库', () => {
+test('N9 真实回滚：correlationId=BLOCK 通过校验、在事务内触发 RAISE → 全回滚', () => {
   const { db } = tmpDb();
-  const badTrace = { ...trace, id: 't-bad', status: '', correlationId: '' };
-  const r = applyDecision(db, { proposal: prop, trace: badTrace });
+  const r = applyDecision(db, { proposal: prop, trace: { ...trace, id: 't-b', correlationId: 'BLOCK' } });
   assert.equal(r.ok, false);
-  assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 0, 'proposal 不应落库（回滚）');
-  assert.equal(db.prepare('SELECT COUNT(*) c FROM traces').get().c, 0, 'trace 不应落库（回滚）');
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 0, 'proposal 不应落库（真实回滚）');
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM traces').get().c, 0, 'trace 不应落库（真实回滚）');
 });
 
-test('N9 幂等：同 proposal id 二次 applyDecision 不产生重复行', () => {
+test('N9 幂等重放：完全相同二次 applyDecision → duplicate:true，行数不变', () => {
   const { db } = tmpDb();
   applyDecision(db, { proposal: prop, trace });
-  applyDecision(db, { proposal: prop, trace: { ...trace, id: 't1' } });
+  const r2 = applyDecision(db, { proposal: prop, trace: { ...trace } });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.duplicate, true);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 1);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM traces').get().c, 1);
 });
 
-test('N9 布控 fail-closed：proposed 状态入队被拒；approved 才能入队并模拟执行', () => {
+test('N9 冲突：同 proposal id 换版本 → conflict 拒绝', () => {
   const { db } = tmpDb();
-  const r1 = enqueue(db, prop, { authorizedBy: 'u', dest: 'sim-queue' });
-  assert.equal(r1.ok, false, 'proposed 不可入队');
+  applyDecision(db, { proposal: prop, trace });
+  const r = applyDecision(db, { proposal: { ...prop, policyVersion: 'v2' }, trace: { ...trace, id: 't2' } });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /conflict/);
+});
+
+test('N9 冲突：同 trace id 关联不同 proposal → conflict 拒绝', () => {
+  const { db } = tmpDb();
+  applyDecision(db, { proposal: prop, trace });
+  const r = applyDecision(db, { proposal: { ...prop, id: 'p2' }, trace: { ...trace } });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /conflict/);
+});
+
+test('N9 布控 fail-closed：proposed 入队被拒；approved 入队需有效授权人；重复执行被拒', () => {
+  const { db } = tmpDb();
+  assert.equal(enqueue(db, prop, { authorizedBy: 'u', dest: 'sim-queue' }).ok, false, 'proposed 不可入队');
   const approved = { ...prop, id: 'p2', status: 'approved' };
+  assert.equal(enqueue(db, approved, { authorizedBy: '   ', dest: 'sim-queue' }).ok, false, '空白授权人被拒');
+  assert.equal(enqueue(db, { ...approved, action: 'BAD' }, { authorizedBy: 'u', dest: 'sim-queue' }).ok, false, '非法 proposal 被拒');
   const r2 = enqueue(db, approved, { authorizedBy: 'u', dest: 'sim-queue' });
   assert.equal(r2.ok, true);
   const r3 = simulateRun(db, r2.queueId, { user: 'u' });
   assert.equal(r3.status, 'processed');
   const r4 = simulateRun(db, r2.queueId, { user: 'u' });
-  assert.equal(r4.ok, false, '重复执行被拒（非 queued 态）');
+  assert.equal(r4.ok, false, '重复执行被拒');
 });
 
 test('N9 必更新幂等：同 dedupe_key 只落一条，第二次 duplicate=true', () => {
@@ -70,15 +88,6 @@ test('N9 必更新幂等：同 dedupe_key 只落一条，第二次 duplicate=tru
   assert.equal(a.created, true);
   assert.equal(b.duplicate, true);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM updates').get().c, 1);
-});
-
-test('N9 重放：applyDecision 两遍后行数与首遍一致（无重复副作用）', () => {
-  const { db } = tmpDb();
-  applyDecision(db, { proposal: prop, trace });
-  const c1 = db.prepare('SELECT COUNT(*) c FROM proposals').get().c;
-  applyDecision(db, { proposal: prop, trace: { ...trace, id: 't1' } });
-  const c2 = db.prepare('SELECT COUNT(*) c FROM proposals').get().c;
-  assert.equal(c1, c2);
 });
 
 test('N9 反馈与策略：recordFeedback / upsertPolicy 幂等落库', () => {
