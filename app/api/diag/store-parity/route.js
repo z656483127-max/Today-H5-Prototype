@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
+import fs from 'node:fs';
+import path from 'node:path';
 import { jsonStore, sqliteStore } from '@/server/store';
 
 export const dynamic = 'force-dynamic';
 
 // 对照：只比较 A 级语义签名（集合 + 计数 + 关键字段），不比较 JSON 字面顺序
+function fixtureIds() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'server', 'fixtures', 'batches.json'), 'utf8'));
+    return new Set((j.batches || []).map((b) => b.id));
+  } catch (e) { return null; }
+}
 function batchSig(rs) {
-  const list = rs.batches.filter((b) => !/-[a-z0-9]{6}$/.test(b.id));
+  const ids = fixtureIds();
+  const list = rs.batches.filter((b) => (ids ? ids.has(b.id) : !/-[a-z0-9]{6}$/.test(b.id)));
   return list.map((b) => [b.id, b.kind, b.pushedAt, b.widgets.length]).sort();
 }
 function briefSig(briefs) {
@@ -20,7 +29,7 @@ function flagSig(flags) {
 
 export async function GET() {
   const checks = {};
-  try { checks.batches = { json: batchSig(jsonStore.batches.list({ limit: 20 })), sqlite: batchSig(sqliteStore.batches.list({ limit: 20 })) }; } catch (e) { checks.batches = { error: String(e.message) }; }
+  try { checks.batches = { json: batchSig(jsonStore.batches.list({ limit: 200 })), sqlite: batchSig(sqliteStore.batches.list({ limit: 200 })) }; } catch (e) { checks.batches = { error: String(e.message) }; }
   try { checks.briefs = { json: briefSig(jsonStore.briefs.list()), sqlite: briefSig(sqliteStore.briefs.list()) }; } catch (e) { checks.briefs = { error: String(e.message) }; }
   try { checks.preferences = { json: prefSig(jsonStore.preferences.get()), sqlite: prefSig(sqliteStore.preferences.get()) }; } catch (e) { checks.preferences = { error: String(e.message) }; }
   try { checks.flags = { json: flagSig(jsonStore.flags.list()), sqlite: flagSig(sqliteStore.flags.list()) }; } catch (e) { checks.flags = { error: String(e.message) }; }

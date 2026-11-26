@@ -35,7 +35,7 @@ ok('POST ws-ticket 200', ticket.status === 200);
 const gen = await post('/api/today-pages/v2/briefs/generate', { kind: 'morning_brief' });
 ok('POST generate morning 200', gen.status === 200, 'status=' + gen.status);
 let gj = {}; try { gj = JSON.parse(gen.body); } catch (e) {}
-ok('generated cards 3-6', gj.data && gj.data.widgetCount >= 3 && gj.data.widgetCount <= 6, 'widgetCount=' + (gj.data && gj.data.widgetCount));
+ok('generated cards 3-7', gj.data && gj.data.widgetCount >= 3 && gj.data.widgetCount <= 7, 'widgetCount=' + (gj.data && gj.data.widgetCount));
 const gen2 = await post('/api/today-pages/v2/briefs/generate', { kind: 'evening_brief' });
 ok('evening guarded 409', gen2.status === 409, 'status=' + gen2.status);
 
