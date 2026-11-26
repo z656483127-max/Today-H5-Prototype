@@ -122,6 +122,15 @@ for (const ep of NEW_CONTRACTS) {
   const r = await get(ep);
   ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
 }
+const tasksResp = await get('/api/tasks?limit=1');
+let _firstId = '';
+try { _firstId = JSON.parse(tasksResp.body).data[0].id; } catch (e) {}
+if (_firstId) {
+  const td = await get('/api/tasks/' + encodeURIComponent(_firstId));
+  ok('GET /api/tasks/{id} 200', td.status === 200, 'status=' + td.status);
+}
+const tnf = await get('/api/tasks/__nope__');
+ok('GET /api/tasks/{id} 404', tnf.status === 404, 'status=' + tnf.status);
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
