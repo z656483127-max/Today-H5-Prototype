@@ -59,6 +59,145 @@
   ],
   "cards": [
     {
+      "id": "card_ac344dba1939",
+      "kind": "weather",
+      "title": "上海今日多云 18°C",
+      "subtitle": "13~21°C，降水概率 10%，适合通勤",
+      "body": [
+        {
+          "type": "kv",
+          "items": [
+            {
+              "k": "当前",
+              "v": "多云 18°C"
+            },
+            {
+              "k": "今日区间",
+              "v": "13°C ~ 21°C"
+            },
+            {
+              "k": "降水概率",
+              "v": "10%"
+            },
+            {
+              "k": "明日",
+              "v": "14°C ~ 22°C"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "早晚温差约 8°C，出门带一件薄外套；降水概率低，无需带伞。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "问问穿衣建议",
+          "action": "chat.fill",
+          "payload": "上海今天 13~21°C 多云，帮我搭配一套通勤穿搭",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T16:50:25.432Z",
+        "batchId": "batch_852ad3c36ba9",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_e5bb7f5f98f8",
+      "kind": "brief",
+      "title": "今日日程与早报要点",
+      "subtitle": "3 项日程 + 6 条资讯速览",
+      "body": [
+        {
+          "type": "timeline",
+          "items": [
+            {
+              "time": "10:00",
+              "text": "项目周会（线上）"
+            },
+            {
+              "time": "14:30",
+              "text": "和设计对齐 H5 原型"
+            },
+            {
+              "time": "20:00",
+              "text": "晚间复盘"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "items": [
+            "App+1｜Agora：开源易用的 Android LLM 聊天工具",
+            "论文作图：用 ChatGPT + Keynote 免费搞定机理图",
+            "用 AI 做了一张两千年的中国历史地图",
+            "派早报：蔚来 2026 创新科技日、Tidal 将拒绝 AI 音乐",
+            "2027 新年日历推荐",
+            "App+1｜Yab：AI 友好的双内核浏览器，Arc 替代"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "整理今日重点",
+          "action": "chat.fill",
+          "payload": "根据我今天的 3 项日程和早报资讯，帮我排出优先级和准备清单",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T16:50:25.432Z",
+        "batchId": "batch_852ad3c36ba9",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_3981f5239e68",
+      "kind": "news",
+      "title": "AI 与工具：今日 4 条值得看",
+      "subtitle": "Agora、Keynote 作图、历史地图、Yab 浏览器",
+      "body": [
+        {
+          "type": "list",
+          "items": [
+            "Agora：开源、易用、好用的 Android LLM 聊天工具",
+            "用 ChatGPT 和 Keynote 免费做论文机理图，不求人",
+            "用 AI 生成两千年中国历史地图的实践",
+            "Yab：开源、AI 友好的双内核浏览器，给舍不得 Arc 的你"
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "工具类内容集中在「开源 + AI 友好」，适合本周抽时间试一轮。",
+          "cite": "派早报 / App+1"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "生成试玩清单",
+          "action": "chat.fill",
+          "payload": "把 Agora、Yab 和 ChatGPT+Keynote 作图整理成一份 30 分钟试玩清单",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T16:50:25.432Z",
+        "batchId": "batch_852ad3c36ba9",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
       "id": "card_f825d956d3b4",
       "kind": "weather",
       "title": "上海今日多云 18°C",
@@ -588,6 +727,15 @@
   ],
   "batches": [
     {
+      "id": "batch_852ad3c36ba9",
+      "date": "2026-11-26",
+      "time": "08:50",
+      "reason": "scheduled",
+      "createdAt": "2026-11-26T16:50:25.432Z",
+      "source": "llm",
+      "count": 3
+    },
+    {
       "id": "batch_900b2c6daab8",
       "date": "2026-11-25",
       "time": "21:01",
@@ -625,14 +773,6 @@
     }
   ],
   "tasks": [
-    {
-      "id": "task_d4096e6c96a0",
-      "title": "给客户回电话",
-      "status": "queued",
-      "dueAt": "2026-11-26T15:00:00+08:00",
-      "createdAt": "2026-11-26T12:37:54.236Z",
-      "source": "tool"
-    },
     {
       "id": "task_230756ac7758",
       "title": "给客户回电话",
@@ -964,149 +1104,11 @@
       ],
       "createdAt": "2026-11-26T10:34:47.245Z",
       "isFinal": true
-    },
-    {
-      "id": "msg_84485f6f881c",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "你好"
-        }
-      ],
-      "createdAt": "2026-11-26T11:46:20.463Z"
-    },
-    {
-      "id": "msg_b75423618d47",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "你好。今天日报还没看吧？要现在来一份吗？"
-        }
-      ],
-      "createdAt": "2026-11-26T11:46:21.075Z",
-      "isFinal": true
-    },
-    {
-      "id": "msg_7086db4ad354",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "只回复两个字：正常"
-        }
-      ],
-      "createdAt": "2026-11-26T11:46:35.288Z"
-    },
-    {
-      "id": "msg_9c6eba478aaf",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "正常"
-        }
-      ],
-      "createdAt": "2026-11-26T11:46:35.972Z",
-      "isFinal": true
-    },
-    {
-      "id": "msg_7c377bcd39a0",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "hi"
-        }
-      ],
-      "createdAt": "2026-11-26T12:07:24.513Z"
-    },
-    {
-      "id": "msg_97ad4fabbf23",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "在。要日报还是查天气？"
-        }
-      ],
-      "createdAt": "2026-11-26T12:07:25.040Z",
-      "isFinal": true
-    },
-    {
-      "id": "msg_0e2e16b88f62",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "帮我创建一个任务：下午 3 点给客户回电话"
-        }
-      ],
-      "createdAt": "2026-11-26T12:37:53.637Z"
-    },
-    {
-      "id": "msg_604c0c79e4ea",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "任务建好了：今天下午3点给客户回电话。"
-        }
-      ],
-      "createdAt": "2026-11-26T12:37:54.696Z",
-      "isFinal": true
-    },
-    {
-      "id": "msg_ba7a60bc9d96",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "你是谁"
-        }
-      ],
-      "createdAt": "2026-11-26T12:37:59.086Z"
-    },
-    {
-      "id": "msg_63a5d20dd60b",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "我是 Today，你的个人助理。查天气、找资讯、建任务都行。"
-        }
-      ],
-      "createdAt": "2026-11-26T12:37:59.586Z",
-      "isFinal": true
-    },
-    {
-      "id": "msg_955e6b9fccec",
-      "role": "user",
-      "parts": [
-        {
-          "type": "text",
-          "text": "你不是deepseek吗"
-        }
-      ],
-      "createdAt": "2026-11-26T12:38:05.195Z"
-    },
-    {
-      "id": "msg_6964024d2d53",
-      "role": "assistant",
-      "parts": [
-        {
-          "type": "text",
-          "text": "不是。我是 Today，你的个人助理。底层用什么模型不重要，你看到的就是我。"
-        }
-      ],
-      "createdAt": "2026-11-26T12:38:06.021Z",
-      "isFinal": true
     }
   ],
   "feedback": [],
   "usage": {
-    "turns": 20,
+    "turns": 14,
     "tokensIn": 0,
     "tokensOut": 0
   },
@@ -1114,9 +1116,10 @@
     "lastRuns": [
       "2026-11-25@manual",
       "2026-11-25@08:50",
-      "2026-11-25@21:00"
+      "2026-11-25@21:00",
+      "2026-11-26@08:50"
     ],
-    "lastTickAt": "2026-11-26T05:00:59.030Z",
+    "lastTickAt": "2026-11-26T16:50:14.145Z",
     "lastError": null
   }
 }

@@ -50,7 +50,7 @@ export function queueDemoPayload() {
   simulateRun(db, q2.queueId, { user: 'demo-user' });
   const cx = cancel(db, q2.queueId, { user: 'demo-user' });
   return {
-    note: '内存库演示（:memory: 每请求重建）：无盘写入、无外部动作',
+    note: '内存库演示（:memory: 每请求重建）：无盘写入、无外部动作；自动 approved 仅演示，不代表真实人工确认/授权',
     followPath: { queueId: q.queueId, action: approved.action, status: done.status, ok: done.ok },
     cancelPath: { queueId: q2.queueId, action: second.proposal.action, status: cx.status, ok: cx.ok },
   };

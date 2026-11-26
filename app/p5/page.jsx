@@ -76,7 +76,7 @@ export default function P5ConsolePage() {
             <div className="row-item"><div className="row-main"><div className="row-title">取消路径（{demo.cancelPath.action}）</div><div className="small">enqueue → enrich → cancel</div></div><span className="tag">{demo.cancelPath.status}</span></div>
           </div>
         ) : null}
-        <div className="footnote" style={{ marginTop: 8 }}>{demo ? demo.note : ''}</div>
+        <div className="footnote" style={{ marginTop: 8 }}>{demo ? demo.note : ''} · 自动 approved 仅演示，不代表真实人工确认/授权</div>
       </div>
     </div>
   );
