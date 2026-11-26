@@ -5,7 +5,10 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",
-    "start": "next start -p 3000"
+    "start": "next start -p 3000",
+    "verify": "node scripts/verify.mjs",
+    "db:check": "node scripts/db-check.mjs",
+    "db:migrate": "node scripts/migrate-json-to-sqlite.mjs"
   },
   "dependencies": {
     "next": "15.5.6",
