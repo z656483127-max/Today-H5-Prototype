@@ -1,0 +1,143 @@
+// EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
+// 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'app.db.json');
+const FIXTURES = path.join(process.cwd(), 'server', 'fixtures');
+
+function readFixture(name) {
+  try { return JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8')); } catch { return null; }
+}
+
+function emptyDb() {
+  return { batches: [], widgets: [], briefs: [], brief_preferences: [],
+           feedbacks: [], feature_flags: [], ws_tickets: [], events: [], seeded: false, seq: 0 };
+}
+
+export function loadDb() {
+  try { return JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch { return emptyDb(); }
+}
+
+export function saveDb(db) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), 'utf8');
+}
+
+// 首次启动用 A 级 fixture 灌库
+export function seedIfEmpty() {
+  const db = loadDb();
+  if (db.seeded) return db;
+  const batches = readFixture('batches.json');
+  for (const b of batches?.batches || []) {
+    db.batches.push({
+      id: b.id, kind: b.kind, pushed_at: b.pushedAt, is_read: b.isRead ? 1 : 0,
+      is_debug: b.isDebug ? 1 : 0, debug_run_id: b.debugRunId || null,
+      show_in_feed: b.showInFeed ? 1 : 0, title: b.title || null,
+    });
+    (b.widgets || []).forEach((w, i) => db.widgets.push({
+      id: w.id, batch_id: b.id, ord: w.order ?? i,
+      manifest_json: JSON.stringify(w.manifest || {}),
+      bundle_hash: w.bundle?.hash || null, bundle_bytes: w.bundle?.bytes || 0,
+    }));
+  }
+  const briefs = readFixture('briefs.json');
+  for (const br of briefs?.data?.briefs || briefs?.data?.items || []) {
+    db.briefs.push({ id: br.id, kind: br.kind, template_id: br.templateId, version: br.version,
+      enabled: br.enabled ? 1 : 0, disabled_reason: br.disabledReason || null, disabled_at: br.disabledAt || null,
+      schedule_json: JSON.stringify(br.schedule || {}), capabilities_json: JSON.stringify(br.capabilities || {}),
+      name: br.name, header_image_json: JSON.stringify(br.headerImage || {}),
+      content_preference_edit_entry_json: JSON.stringify(br.contentPreferenceEditEntry || {}) });
+  }
+  const prefs = readFixture('preferences.json');
+  for (const [bid, p] of Object.entries(prefs?.data || {})) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !('text' in p) && !('version' in p)) continue;
+    db.brief_preferences.push({ brief_id: bid, text: p.text || '', version_hash: p.version, is_default: p.isDefault ? 1 : 0, description: p.description || '' });
+  }
+  const flags = readFixture('feature-flags.json');
+  for (const f of flags?.data?.items || []) {
+    db.feature_flags.push({ key: f.key, value: JSON.stringify(f.value), value_type: f.valueType, source: f.source, default_value: JSON.stringify(f.defaultValue) });
+  }
+  db.seeded = true;
+  saveDb(db);
+  return db;
+}
+
+export const store = {
+  batches: {
+    list: ({ limit = 20 } = {}) => {
+      const db = seedIfEmpty();
+      const sorted = [...db.batches].sort((a, b) => (a.pushed_at < b.pushed_at ? 1 : -1));
+      const page = sorted.slice(0, limit);
+      return {
+        batches: page.map((b) => ({
+          id: b.id, kind: b.kind, pushedAt: b.pushed_at, isRead: !!b.is_read,
+          isDebug: !!b.is_debug, debugRunId: b.debug_run_id, showInFeed: !!b.show_in_feed,
+          title: b.title,
+          widgets: db.widgets.filter((w) => w.batch_id === b.id).sort((x, y) => x.ord - y.ord)
+            .map((w) => ({ id: w.id, order: w.ord, manifest: JSON.parse(w.manifest_json), bundle: { hash: w.bundle_hash, bytes: w.bundle_bytes } })),
+        })),
+        nextCursor: null, hasMore: false, serverTime: new Date().toISOString(),
+        showGetLatestBriefCard: true,
+      };
+    },
+  },
+  briefs: {
+    list: () => {
+      const db = seedIfEmpty();
+      return db.briefs.map((b) => ({
+        id: b.id, kind: b.kind, templateId: b.template_id, version: b.version,
+        enabled: !!b.enabled, disabledReason: b.disabled_reason, disabledAt: b.disabled_at,
+        schedule: JSON.parse(b.schedule_json || '{}'), capabilities: JSON.parse(b.capabilities_json || '{}'),
+        name: b.name, headerImage: JSON.parse(b.header_image_json || '{}'),
+        contentPreferenceEditEntry: JSON.parse(b.content_preference_edit_entry_json || '{}'),
+      }));
+    },
+  },
+  preferences: {
+    get: () => {
+      const db = seedIfEmpty();
+      const out = {};
+      for (const p of db.brief_preferences) out[p.brief_id] = { text: p.text, version: p.version_hash, isDefault: !!p.is_default, description: p.description };
+      return out;
+    },
+  },
+  feedback: {
+    add: (widgetId, kind, payload) => {
+      const db = seedIfEmpty();
+      db.feedbacks.push({ id: ++db.seq, widget_id: widgetId, kind, payload_json: JSON.stringify(payload || {}), created_at: new Date().toISOString() });
+      saveDb(db);
+      return { ok: true };
+    },
+    list: () => { const db = seedIfEmpty(); return db.feedbacks; },
+  },
+  flags: {
+    list: () => { const db = seedIfEmpty(); return db.feature_flags.map((f) => ({ key: f.key, value: JSON.parse(f.value), valueType: f.value_type, source: f.source, defaultValue: JSON.parse(f.default_value) })); },
+  },
+  batchesWrite: {
+    create: (batch) => {
+      const db = seedIfEmpty();
+      // 同一天同一 kind 覆盖（确定性：不产生重复批次）
+      db.batches = db.batches.filter((b) => !(b.id.startsWith(batch.id.split('-').slice(0,3).join('-')) && b.kind === batch.kind));
+      db.batches.push({ id: batch.id, kind: batch.kind, pushed_at: batch.pushedAt, is_read: 0, is_debug: 0, debug_run_id: null, show_in_feed: 1, title: null });
+      db.widgets = db.widgets.filter((w) => w.batch_id !== batch.id);
+      for (const w of batch.widgets) {
+        db.widgets.push({ id: w.id, batch_id: batch.id, ord: w.order, manifest_json: JSON.stringify(w.manifest), bundle_hash: w.bundle.hash, bundle_bytes: w.bundle.bytes });
+      }
+      saveDb(db);
+      return batch;
+    },
+  },
+  wsTicket: {
+    create: () => {
+      const db = seedIfEmpty();
+      const fx = readFixture('ws-ticket.json') || {};
+      const now = Math.floor(Date.now() / 1000);
+      const t = { jti: 'local_' + Math.random().toString(36).slice(2), user_id: 'local-user', lane: fx.trafficLane || 'baseline',
+        capabilities: fx.clientCapabilities || '', issued_at: now, expires_at: now + 60 };
+      db.ws_tickets.push(t); saveDb(db);
+      return t;
+    },
+  },
+};

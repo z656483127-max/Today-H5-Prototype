@@ -1,0 +1,64 @@
+{
+  "success": true,
+  "code": "common.ok",
+  "message": "成功",
+  "data": {
+    "morning": {
+      "text": "",
+      "version": "e3b0c44298fc1c14",
+      "isDefault": true,
+      "description": "结合你的日程、待办和近期关注，梳理今天的重要安排、需要提前准备的事，以及值得留意的新信息，帮你更从容地开始一天。",
+      "suggestions": [
+        {
+          "id": "tech_news",
+          "label": "每日科技资讯",
+          "text": "汇总最新的科技与AI动态，简要说明发生了什么、为什么值得关注。"
+        },
+        {
+          "id": "industry_news",
+          "label": "关注行业动态",
+          "text": "结合我的工作领域，关注行业新动态及其对我的影响。"
+        },
+        {
+          "id": "daily_english",
+          "label": "每天学英语",
+          "text": "每天教我一个实用英语表达，附简短释义和例句。"
+        },
+        {
+          "id": "daily_knowledge",
+          "label": "每天长点知识",
+          "text": "每天分享一个有趣的科学、历史或人文知识，讲清来龙去脉。"
+        }
+      ]
+    },
+    "evening": {
+      "text": "",
+      "version": "e3b0c44298fc1c14",
+      "isDefault": true,
+      "description": "回顾今天重要事项的进展与尚未解决的问题，结合你的工作和学习提供复盘建议与新思路，并提醒明天需要提前准备的事。",
+      "suggestions": [
+        {
+          "id": "industry_deep_dive",
+          "label": "行业深度解读",
+          "text": "从近期行业变化中选一件值得深入了解的事，解释原因与可能影响。"
+        },
+        {
+          "id": "reading_plan",
+          "label": "跟进阅读计划",
+          "text": "结合我的阅读计划和交流，回顾已读内容，建议下一步读什么。"
+        },
+        {
+          "id": "learning_review",
+          "label": "复盘学习进度",
+          "text": "结合我的学习记录，整理今天的重点和还需巩固的内容。"
+        },
+        {
+          "id": "bedtime_poem",
+          "label": "睡前读首诗",
+          "text": "每晚分享一首诗，附简短赏析，轻松一些，不做长篇分析。"
+        }
+      ]
+    },
+    "maxLength": 2000
+  }
+}

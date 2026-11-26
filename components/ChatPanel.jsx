@@ -1,0 +1,118 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { actions, useDemo } from '@/lib/demo';
+
+const QUICK = ['今天天气怎么样？', '记住：我每天 9 点看一次日报', '帮我创建一个任务：下午 3 点给客户回电话', '每天 9 点给我一份日报'];
+
+export default function ChatPanel() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [live, setLive] = useState(null);
+  const [demo] = useDemo();
+  const listRef = useRef(null);
+
+  useEffect(() => {
+    fetch('/api/state').then((r) => r.json()).then((j) => setLive(!!j.hasKey)).catch(() => setLive(false));
+    const onFill = (e) => { setInput(e.detail || ''); document.querySelector('.composer textarea')?.focus(); };
+    window.addEventListener('chat:fill', onFill);
+    return () => window.removeEventListener('chat:fill', onFill);
+  }, []);
+
+  useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [messages]);
+
+  const intent = (text) => {
+    if (/记住[：:]?(.+)/.test(text)) actions.addMemory(text.replace(/^.*?记住[：:]?/, '').trim());
+    if (/任务[：:]?(.+)/.test(text)) actions.addTask(text.replace(/^.*?任务[：:]?/, '').trim());
+    const m = text.match(/每天\s*(\d{1,2})\s*点.*?(日报|简报)/);
+    if (m) actions.addRoutine('每天 ' + m[1].padStart(2,'0') + ':00 日报', '每天 ' + m[1].padStart(2,'0') + ':00');
+  };
+
+  const send = async (textArg) => {
+    const text = (textArg ?? input).trim();
+    if (!text || streaming) return;
+    setInput(''); setStreaming(true);
+    setMessages((m) => [...m, { id: 'u'+Date.now(), role: 'user', text }]);
+    const aid = 'a'+Date.now();
+    setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', tools: [] }]);
+    intent(text);
+    try {
+      const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (!res.body) throw new Error('no stream');
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      while (true) {
+        const { done, value } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const chunks = buf.split('\n\n'); buf = chunks.pop() || '';
+        for (const c of chunks) {
+          const ev = (c.match(/event: (.+)/) || [])[1];
+          const data = JSON.parse((c.match(/data: (.+)/) || [])[1] || '{}');
+          if (ev === 'message.delta') setMessages((m) => m.map((x) => x.id===aid ? { ...x, text: x.text + (data.delta||'') } : x));
+          else if (ev === 'tool.started') {
+            setMessages((m) => m.map((x) => x.id===aid ? { ...x, tools: [...(x.tools||[]), data.tool] } : x));
+            // 高风险工具演示：弹审批卡
+            if (data.risk === 'high' || /mail|send|delete/.test(data.tool || '')) {
+              setMessages((m) => [...m, { id: 'ap'+Date.now(), role: 'approval', tool: data.tool }]);
+            }
+          }
+          else if (ev === 'turn.started') setLive(!!data.hasKey);
+        }
+      }
+      if (/天气/.test(text)) actions.addCardTpl('weather');
+    } catch (e) {
+      setMessages((m) => m.map((x) => x.id===aid ? { ...x, text: '请求失败：' + e.message } : x));
+    } finally { setStreaming(false); }
+  };
+
+  const approve = (id, msg, ok) => {
+    actions.approve(ok);
+    setMessages((m) => m.map((x) => x.id===id ? { ...x, resolved: ok ? '已允许（仅本次）' : '已拒绝' } : x));
+  };
+
+  return (
+    <section className="chat panel">
+      <div className="chat-head">
+        <div className="avatar">🫧</div>
+        <div>
+          <div className="chat-title">{demo.agent?.name || 'Today'}</div>
+          <div className="chat-sub">{live === null ? '连接中…' : live ? 'DeepSeek 已连接' : 'Mock 模式'}</div>
+        </div>
+        <span className={`badge ${live ? '' : 'mock'}`}>{live ? 'LIVE' : 'MOCK'}</span>
+      </div>
+      <div className="msgs" ref={listRef}>
+        {messages.length === 0 ? (
+          <div className="chat-guide">
+            <div className="guide-title">你好，我是 {demo.agent?.name || 'Today'}</div>
+            <div className="hint">会记得你、帮你做事的个人助理。试试下面这些：</div>
+            <div className="quick">
+              {QUICK.map((q) => <button key={q} className="pill" onClick={() => send(q)} disabled={streaming}>{q}</button>)}
+            </div>
+          </div>
+        ) : null}
+        {messages.map((m) => m.role === 'approval' ? (
+          <div className="approval" key={m.id}>
+            <div className="approval-title">⚠️ 需要你确认</div>
+            <div className="small">AI 想执行：<b>{m.tool}</b>（会改动外部数据）</div>
+            {m.resolved ? <div className="tag">{m.resolved}</div> : (
+              <div className="approval-actions">
+                <button className="pill primary" onClick={() => approve(m.id, m, true)}>允许</button>
+                <button className="pill" onClick={() => approve(m.id, m, true)}>仅本次</button>
+                <button className="pill" onClick={() => approve(m.id, m, false)}>拒绝</button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className={`msg ${m.role}`} key={m.id}>
+            <div className="bubble">{m.text || (streaming ? '…' : '')}</div>
+            {m.tools?.length ? <div className="tools">{m.tools.map((t,i) => <span className="tool-chip" key={i}>⚙ {t}</span>)}</div> : null}
+          </div>
+        ))}
+      </div>
+      <div className="composer">
+        <textarea value={input} placeholder="和 Today 聊天（Enter 发送）" onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <button className="send" onClick={() => send()} disabled={streaming || !input.trim()}>↑</button>
+      </div>
+    </section>
+  );
+}

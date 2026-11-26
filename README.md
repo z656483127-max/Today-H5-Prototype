@@ -1,0 +1,34 @@
+# Today 复刻（H5 + 本地后端）
+
+> 目标：按逆向证据重建 Today 的核心链路：**采集 → 卡片生成 → 批次呈现 → 反馈**。
+> 原则：只实现 **A 级（100% 实测确定）** 字段与契约；B/C 级（推断/未知）只留 Port 且默认关闭。
+
+## 快速开始
+```bash
+npm install
+npm run dev          # http://localhost:3000
+node scripts/smoke.mjs   # 冒烟测试（需 dev server 运行）
+```
+
+## 目录
+```
+app/                页面与 BFF（api/**/route.js）
+components/         卡片渲染器（白名单块）
+lib/                前端 API 封装
+server/store/       数据层（JSON 持久化，schema.sql 为 SQLite 目标结构）
+server/pipeline/    确定性卡片投影（S2）
+server/domain/      判/分类 Port（B/C，默认关闭）
+server/fixtures/    全部来自实测响应（A 级）
+scripts/smoke.mjs   冒烟测试
+data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
+```
+
+## 证据规范
+- 代码注释标 `EVIDENCE: A|B|C`；A=实测、B=推导、C=未知
+- 主链路禁止 import C 级模块
+- 新契约必须附 fixture 来源（见 `server/fixtures/`）
+
+## 当前状态（S1–S3）
+- 强契约 BFF：batches / briefs / preferences / feature-flags / ws-ticket / feedback / generate
+- 今日页读真实批次；生成早报走确定性投影；简报 enabled 有守卫
+- 测试：冒烟脚本 `scripts/smoke.mjs`

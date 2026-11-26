@@ -1,0 +1,2075 @@
+{
+  "batches": [
+    {
+      "id": "20261125-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-25T00:50:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a20fdf-4de3-770c-b63f-f386adf7f87d",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261125-689390f3.card-001",
+            "name": "四行对照已定稿",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草对外说明",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我按数据、交付、执行、记忆这四行，把这页功能差异化写成一屏看完的对外说明，保持最简版，不加卡片堆叠和装饰动效。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "Today AI 的功能差异化一页在 2026-11-14 20:41 定稿为数据、交付、执行、记忆四行，页面从约 189KB 删到约 5KB。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "mvtMqyFR3P8JOMu0QgM00HGhkukxCt0DXzifbyBOrjcdUL6RdBeodA_6YygAYMVA",
+            "bytes": 26691
+          }
+        },
+        {
+          "id": "wgt_01a20fdf-4de3-770c-b63f-f586950f2fba",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261125-689390f3.card-002",
+            "name": "命名与定位还空着",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草候选",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我起几个产品名和一句定位的候选，对得上数据、交付、执行、记忆这四行差异化，每个候选只给一句话。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "四行结构已经定稿，但截至 2026-11-22 的记录，产品名和一句定位仍是空白，缺的正是对外怎么称呼、一句话怎么说清差异。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "qmJczVj5lfGxcD2Y6V23DgataAZHgTYO0lmwc_DDY60gSX2sPUMZKVduHIgCRi0q",
+            "bytes": 27092
+          }
+        },
+        {
+          "id": "wgt_01a20fdf-4de3-770c-b63f-fbe8feb8a84f",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261125-689390f3.card-003",
+            "name": "能不能出图出视频",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "写成答复",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "按 2026-11-15 核对的三条口径，帮我写一段回答「能不能出图、能不能出视频」的说明：文生图与文生视频做不了，能做图表和来图处理，视频只做图序合成的 mp4。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "2026-11-15 核实的边界：没有 AI 文生图与文生视频，能做数据图表、力意图与来图处理，视频只做图片或图表序列合成的 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "l9v-u_BkaZqOwnLGtml5aIYtWlktt4HKQeTnIs44Mo5JbYziDKRxQj8wqE4pTvwJ",
+            "bytes": 27344
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261123-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-23T16:50:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-7291d378cef4",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-001",
+            "name": "四行对照页：名字与定位还空着",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起几个名字",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我为这页四行对照起几个产品名，每个名字各配一句定位句。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "四行对照页 2026-11-14 20:41 已定稿，只剩数据、交付、执行、记忆四行；产品名和一句定位句到 2026-11-22 的记录里仍空着。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "bHfbbVX3B6xm36RIb4mmw4-MCvLB4ap4LoXab59MLHnzMjHFW04eOdmuMo3trJNG",
+            "bytes": 27464
+          }
+        },
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-77ef48320a77",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-002",
+            "name": "定位句可借的两条支撑",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "各压成一行",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把这两条支撑各压到一行，再各配一句定位句试试。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "2026-11-20 整理的两条支撑都压在一行以内、也不提生成能力：记住纠正并改写旧记忆，以及到点自己跑、把做完的东西交付出来。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "LX3QTIGBrs5DLLJ4ArTvV4N_PKm-xwtZAhtnF1g1UL-g8rJ-UvFrtBczbU_ykj3c",
+            "bytes": 26509
+          }
+        },
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-7ba38301efc3",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-003",
+            "name": "出图出视频的能力边界",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "写成一句说明",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把这条能力边界写成一句对外说明：不做 AI 文生图和文生视频，能做图表，以及把图片或图表序列合成 mp4。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "Today 不做 AI 文生图与文生视频，也没有接入生成类服务；能做程序化图片（图表、示意图、来图处理）和把图片或图表序列合成 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "UiPkyyWilpxMnHbgFvS3DJMnFt0UhjyCRvToLGmwcKuE_a9gIDHulzYbPGhORK4o",
+            "bytes": 27744
+          }
+        },
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-7f9f7cf27f6b",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-004",
+            "name": "播客里产品方自述的三条主线",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "对着核定位",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我用这期播客里产品方讲的三件事，核对这页的定位句能不能对上。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "《乱翻书》第 277 期里，高策和 Suki 讲了记忆怎么接到主动服务、任务路由怎么在表现/速度/成本间选模型、为什么坚持做横向个人助理；上线日期两处记录不一致。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "nRckDne8CvFgY00n29pPlraxGB0oW2FFS9PU_g0snZDpLGIb7SSoYep5iN4qsVA2",
+            "bytes": 27693
+          }
+        },
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-8260289cead1",
+          "order": 4,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-005",
+            "name": "两家平台在往系统层和主动操控走",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "对比两家落点",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我对比华为和苹果这两种做法的落点，看这页定位句更适合写哪一面。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "华为把记忆做成四层、HMAF 2.0 调 2100+ 系统技能，苹果在招「主动式智能体 AI」并把 macOS 测试版第三方操控授权从四步加到十四步。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "cLbbN_f4mpsYjrMer2QCfdtchr8ISy0V7KoPMg2qrXv-wuS7EYhEQ_CpFfUjpxpB",
+            "bytes": 27651
+          }
+        },
+        {
+          "id": "wgt_01a20905-5135-721f-9af3-84cca675d370",
+          "order": 5,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261123-08ad0edc.card-006",
+            "name": "n8n 上手的四个概念",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "拆一遍示例流程",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把「每天早上抓天气生成简报」这个流程按节点、触发器、连接、执行拆开讲一遍。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "n8n 的骨架就四个概念——节点、触发器、连接、执行；可以从云版 app.n8n.cloud 或本地 5678 端口起，官方入门示例是每天抓天气生成简报。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "hZakNzNtTA6Wav_thYteI-Wzisic_7uCH2tj6yoH43uYj1NDBGoZyI0zhH6qzoV8",
+            "bytes": 26359
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261122-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-22T16:50:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-679c3e41bb3c",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-001",
+            "name": "差异化页：一屏四行",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "差异化对照页定稿为一屏四行（数据、交付、执行、记忆），产品名与定位句两格仍空。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "Q-De0gCSx54cmXuKUJBEpTkRXhP5Fx6NSO2EAxjysA45zKOyHwtfFIAf54EBpWta",
+            "bytes": 27908
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-68cc692933c4",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-002",
+            "name": "定位句的两条支撑",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "草拟定位句",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把这页的定位句写成一两句：一条走记忆，一条走执行，每条不超过一行，也不提生成能力。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "定位句拆成记忆、执行两条支撑，每条一行；落点「今天就能把事做完」是 11-20 的一条可选写法。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "svuwoLjpBvVOssb86Cp-30ErKILPEzhPw4f9jDIzA6T6JCLh6sjQoOY3G8JN0l9D",
+            "bytes": 26621
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-6d1ef27fb529",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-003",
+            "name": "交付口径：能做与不能做",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "已核实口径：不做 AI 文生图、文生视频，也没有接入生成类服务；可做程序化图片与图片序列合成 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "joqOPipjTnnugeZE55GoiOH_7LMGcvpuyzcsqttTcFeWVt6fFfLdpoJTG9afI4F7",
+            "bytes": 25957
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-70d346042f90",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-004",
+            "name": "大厂的系统级说法",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "对比两种说法",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把华为、苹果的「系统级」说法和我们的记忆、执行两条支撑摆在一起做对比，看差别落在哪。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "华为与苹果都在 2026-11-20 前后把记忆和主动执行收进「系统级」说法，两条支撑正被抢先定义。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "Dye6m75RZ5C2BIYx347eYFZ-OQ40xFU2tw9nwVUqSNVTjVNMwtuQDxfaX3ONCuCL",
+            "bytes": 28106
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-75a246483e15",
+          "order": 4,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-005",
+            "name": "乱翻书 277 期要点",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "乱翻书第 277 期由 Today 的 CTO 高策和创始产品经理 Suki 讲记忆到主动服务的衔接、意图路由的取舍和横向助理路线。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "emn8r-6me_YFZoWJ0pSwwvxOAQ_hTuhRv5hQtbhqZzJtBs_PHXUGlOc1UpuvcSIG",
+            "bytes": 26895
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-79a7c2867eb2",
+          "order": 5,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-006",
+            "name": "n8n 起步两条路",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "打开官方文档",
+                    "action": "web.open",
+                    "payload": {
+                      "url": "https://docs.n8n.io"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "n8n 起步有两条路：云版 app.n8n.cloud 注册即用，或自己用 docker 跑起来开 localhost:5678。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "JOto2FdRzErhArqA54EOZZ2nWNIyyS8aGM696z2aTVby3Yas80-bmQblDdM9v9Yq",
+            "bytes": 25981
+          }
+        },
+        {
+          "id": "wgt_01a203e7-2a0a-75c7-b5be-7e085b71fb4c",
+          "order": 6,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261122-c8e1f005.card-007",
+            "name": "小雪这天的注脚",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "2026-11-22 是周日，也是小雪；日历里一直标着立冬、小雪这类节气。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "93MC9ACzuPHJE2lVp27Xs7ftT_Rs0lFdk60439v5UIB7k31_VeSs9-ElIlpDfPe1",
+            "bytes": 25123
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261121-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-21T00:50:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-0fca526bbce2",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-001",
+            "name": "四行定稿，缺两句",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "差异化页的四行对照已定稿，产品名和一句定位仍空着，版式不用再改。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "FgMME3q-7rQPIsFwBz6_UuW6tZt6aduX2iCR1nZeEMgfW34MKAQRV-VGmaohA6en",
+            "bytes": 26492
+          }
+        },
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-12292d7cfcf6",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-002",
+            "name": "两条支撑各一行",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "记忆和执行两条支撑各写成一行对照，产品名与定位句仍等定。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "MSv5cJ0rRpofkYgZsJEY6JRp7xoTZ0nyWtGej5xi2Whe47RfoFXhh-yIWGiCB_Oj",
+            "bytes": 26340
+          }
+        },
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-15424fd99bc0",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-003",
+            "name": "华为已开卖，苹果还在招人",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "华为 OSTA 把系统级记忆和技能调度摆上台面并当日开售，苹果一侧仍在早期、最早 2027 年底。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "WsH9XhpxuOLAC7n4wfLThLfbziCcR6MjZ0vKjkT0TSoraq_TIBY12J-kuwHy-oi5",
+            "bytes": 27514
+          }
+        },
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-1acfda4634a8",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-004",
+            "name": "定位句的两种落法",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草几句候选",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我按那两条支撑起草几句定位候选，让「省掉重复」和「到点自己跑完」各落半句，把「系统级」「记忆」这类已被占用的词让出去；要短，几行对照就够，不做功能罗列，给几个版本我自己挑。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "那句定位可以只留“今天就把事做完”，也可以让两条支撑各落半句，把已被占用的词让出去。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "cxLDHSm3vwQ0ZXaE54Ti-oDPR7C0xpq98nw3_WJ2ImKjXj_KhXs7gmQeMhNJv0AN",
+            "bytes": 28284
+          }
+        },
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-1d5d57b4585e",
+          "order": 4,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-005",
+            "name": "这周做了什么",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "排出每周五的整理",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "如果我想每周五晚上收一份「这一周做了什么」，帮我定一下这份整理固定收哪几项：本周进展、还没定的事、下周可以动手的一件事；一屏看完就行。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "本周四行定稿维持不变，11-18 做出画像页、11-19 换过头像候选；每周五一份整理还只是个提议。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "CpR61vESpDd_AnDvDk6ld0t0PGbW4pDM4xiCdif2JIKodLJ9pc4dRBpb5B2ywSi8",
+            "bytes": 27517
+          }
+        },
+        {
+          "id": "wgt_01a1fb54-6389-77ea-9fcb-21ae240b7f74",
+          "order": 5,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261121-cbe1924b.card-006",
+            "name": "明天小雪",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "2026-11-22 是小雪，你桌面日历里的节气一直标得整齐。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "zlv4q1A4lOyz9PFcCHqII2SHFnsK9ov8UkcppT9EJExOgN46HgQC38rLNyUNTIH5",
+            "bytes": 25426
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261120-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-20T02:02:00.533Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1f6b0-6fd5-7131-9b2e-312f514adfe1",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261120-99dbc6db.card-001",
+            "name": "记忆与执行两条支撑",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草定位句",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "按记忆和执行两条轴，各写一句候选定位句，并各配不超过一行的具体动作，作为定位句的两条支撑；不要写成功能罗列，也不要提到文生图或文生视频。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "定位句的两条支撑按记忆、执行分开，各有两条单行动作和一句候选定位，用哪条由你定。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "DpGYA32G_a0AVKZWpJE-9K3tSkZBsQquZ8dW2a-YOjn_FsgkoDBlM_IDqk0BCouD",
+            "bytes": 28302
+          }
+        },
+        {
+          "id": "wgt_01a1f6b0-6fd5-7131-9b2e-37b980027086",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261120-99dbc6db.card-002",
+            "name": "四行一屏的对照页",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "按一屏重排",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把数据、交付、执行、记忆四行对照压到一屏内，每条只留一行；记忆和执行两行各放一条支撑，不写成功能罗列，也不提文生图或文生视频。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "定稿的对照页只剩数据、交付、执行、记忆四行，每条一行、一屏看完，记忆与执行各占一行。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "VEV8KDImDJOcA8Ytkrbno7RCgZuLbJnN2Ia654WhJ19F_Ji038NPLMKl_5efvHAE",
+            "bytes": 27443
+          }
+        },
+        {
+          "id": "wgt_01a1f6b0-6fd5-7131-9b2e-39269084d308",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261120-99dbc6db.card-003",
+            "name": "定位句可引用的播客材料",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "摘出可引用的说法",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "把乱翻书第 277 期里高策和 Suki 谈记忆到主动服务、为什么做横向个人助理的说法摘出来，整理成定位句可以引用的候选句子，每条不超过一行，不写成功能罗列。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "乱翻书第 277 期请到 Today 的 CTO 高策与创始产品经理 Suki，谈记忆到主动服务、横向个人助理，可作为定位句的一手引用。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "YJb1WX8LpNrKYU8pRPFkcIYlLxVvkysyR5kjd6lXfkp5-3MvDhsStOa8H3H5WUMu",
+            "bytes": 27440
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261117-evening-brief",
+      "kind": "evening_brief",
+      "pushedAt": "2026-11-18T06:30:27.947Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1ed59-7f6b-727b-bb30-59dec521470c",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261117-ba15c71e.card-001",
+            "name": "定位句缺的是同长度的一次压缩",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草同长定位句",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "以数据、交付、执行、记忆四行为对照，起草一句 Today 的定位句：长度与四行相当，不超过一行，删掉形容词和功能罗列，只保留能被验证的动作。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "差异化删到只剩数据、交付、执行、记忆四行，定位句要写到同样的长度才立得住。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "baGDYy4PN2imosYn8PQBrY6y5GFPBV79sZoy78I6i4p3FBIbheSstmd1l389bvPK",
+            "bytes": 26712
+          }
+        },
+        {
+          "id": "wgt_01a1ed59-7f6b-727b-bb30-5c1c0162afda",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261117-ba15c71e.card-002",
+            "name": "生成是短板，定位只能押在记忆和执行",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "列出记忆与执行",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "以记忆和执行两条为轴，列出竞争对手没做、Today 已在做的具体动作，每条不超过一行，作为定位句的两条支撑；不要写成功能罗列，也不要提到文生图或文生视频。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "今天做不了文生图和文生视频，对手大多能直接出画面，能站住的差异只剩记忆与执行。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "xcYeFe5IPDpCgIhaPXsGdpmk4HaRcGnX8bqxHaQylR5Ta0QpkAtvRr5GZcOZBBPY",
+            "bytes": 27071
+          }
+        },
+        {
+          "id": "wgt_01a1ed59-7f6b-727b-bb30-60b68adf382a",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261117-ba15c71e.card-003",
+            "name": "定位句缺的是再删一次的手感",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "压缩节目三点",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "把 2026-11-15 乱翻书第 277 期里高策与 Suki 讲的三点——记忆怎么接到主动服务、意图识别怎么在表现和成本之间选模型、为什么坚持横向不做垂直——各压成一行，作为 Today 定位句的素材。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "四行 2026-11-14 就定稿，讲清为什么做横向的那期节目 2026-11-15 才上线，素材晚于格式。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "v7197JRzYk96arq_96VbWiKnbKzT2vobBlHW6aPvy3HtdQWZh0gyvOgdvZHzsCzh",
+            "bytes": 27321
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261117-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-17T16:45:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1ea1a-4f12-70fe-bd86-600a411d38c3",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261117-21b4ad4e.card-001",
+            "name": "定位句还空着",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起草一句定位",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我提炼一句 Today AI 的定位：先定产品名，再参考乱翻书第 277 期里「横向个人助理」这条产品选择收出一句话，长度按一屏四行对照的规格来，不要装饰文案。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "11-14 定稿的对照表只剩数据、交付、执行、记忆四行，产品名和一句定位到 11-16 早上仍空着。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "fN6sSz7tB5rf3N1eH78nZ5s3x7M1rdybYTZ5ycsYjWJ_rBDtjiQuUNCR_ytblkUi",
+            "bytes": 27542
+          }
+        },
+        {
+          "id": "wgt_01a1ea1a-4f12-70fe-bd86-66b6cc630a65",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261117-21b4ad4e.card-002",
+            "name": "第 277 期的三个取舍",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "对照四行看",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我对照 Today AI 定义页的四行（数据、交付、执行、记忆），看看乱翻书第 277 期里这三个取舍分别能对应到哪一条。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "乱翻书第 277 期里，高策与 Suki 谈了记忆到主动服务的衔接、意图识别的模型取舍，以及坚持横向个人助理。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "_sGSGjPevtZU2SlD7NR4IAwq2I46J85Wc7eDbfsuZFqb2jYLTMz1--HRsXowbiaj",
+            "bytes": 27306
+          }
+        },
+        {
+          "id": "wgt_01a1ea1a-4f12-70fe-bd86-680f542da3c0",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261117-21b4ad4e.card-003",
+            "name": "过期的面试提醒",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "看看怎么处理",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "这两条 6 月底的上海线下面试提醒，帮我按「归档」和「按新时间重排」两种方式各列一下会改动什么，我先比较再决定。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "两条 6 月底的上海线下面试提醒仍是高优先级、未勾选，日期已过；归档还是按新时间重排由你定。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "Knzt-JBQ6nuqeYNYU-atDLCw579yLwL-5UfApLhR1KRz9Mo2Jvenb_mMsLlK4Zfv",
+            "bytes": 27425
+          }
+        },
+        {
+          "id": "wgt_01a1ea1a-4f12-70fe-bd86-6c9e1b99f477",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261117-21b4ad4e.card-004",
+            "name": "动态头像候选",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "挑一个候选",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把这四个动态机器人头像候选放在一起对比，说说各自适合什么场合，然后挑一个定下来。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "想要的那个动态机器人头像已经出了四个候选，这个月还剩 3 个动态头像额度。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "yw70rCIJBI-NxtBIkGxEX_YuiuwhEHH-xDrpT_zqAd2eAXoAkiEGNFqdmGEHI6KJ",
+            "bytes": 26283
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261116-evening-brief",
+      "kind": "evening_brief",
+      "pushedAt": "2026-11-17T06:29:59.866Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1e832-b5ba-747c-8697-88b70fd19b64",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261116-593a6edf.card-001",
+            "name": "一百八十九 KB 砍到四行，留下的都不是卖点",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "把四行收成一句",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "基于 2026-11-14 定稿的产品对照四行（数据、交付、执行、记忆）和 Today 不做生成、只做加工的能力边界，给出 3 个一行以内的产品定位句候选，每句都说明它砍掉了哪类能力清单式的炫耀，不要再展开成长文档。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "11-14 那页产品对照连退四版，从约 189 KB 收到约 5 KB，只剩数据、交付、执行、记忆四行，产品名与定位句到 11-16 早上仍待落笔。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "DIdoLa04h9ntaljrOdgyLJr2nf4c7sYzlvES_m8erDkUUCXnv_j9YdpVBUrzaQdP",
+            "bytes": 27515
+          }
+        },
+        {
+          "id": "wgt_01a1e832-b5ba-747c-8697-8fac0e84d55c",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261116-593a6edf.card-002",
+            "name": "不做生成只做加工，这是他唯一窄一格的位置",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "整理成能力边界说明",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "把 Today 的能力边界整理成一页对外可用的说明：不做 AI 文生图、文生视频，不接生成类服务；能做图表和示意图、来图的裁剪缩放加水印转格式、以及把图片序列合成 mp4 视频。每条都写清用户实际能得到什么，不要写成能力清单式的炫耀。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "Today 不做 AI 文生图、文生视频，也没接生成类服务；能做的是图表、示意图、来图裁剪缩放加水印转格式，视频只能把图片序列合成 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "PxfcerDyXaRz5FtBNN_WwrCInEYsj4b7izAFtm1ZP9Hlh2w327-FlD8yJo1qc4qH",
+            "bytes": 27466
+          }
+        },
+        {
+          "id": "wgt_01a1e832-b5ba-747c-8697-9095b1d6bc95",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261116-593a6edf.card-003",
+            "name": "三个凭什么那期已答，缺的不是信息",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "提炼成定位句依据",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "提炼乱翻书第 277 期里 Today CTO 高策和创始产品经理 Suki 关于\"为什么坚持横向而不是垂直的个人助理\"的原话，整理成可以直接支撑产品定位句的三条依据，每条附一句原文摘录。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "11-15 他追问的老板是谁、资本为什么扎堆、能不能出图和视频，乱翻书第 277 期里高策和 Suki 已经答过；他没问的\"为什么不做垂直\"也在其中。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "A9Ke97gdVfkunIaADltB98VqVFj7dMBJANyUrheEL3q_WyRzhlpsItgqR7qH-VnZ",
+            "bytes": 28054
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261116-morning-brief",
+      "kind": "morning_brief",
+      "pushedAt": "2026-11-16T16:45:00.000Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1e4f6-5ea4-7019-9889-e2f73440da5b",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261116-5dc83c25.card-001",
+            "name": "对照页四行定稿",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "起一句定位",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我从乱翻书第 277 期里摘出产品方关于记忆和横向助理的原话，对照四行里的「记忆」，起几个一句话定位候选，先给最小版。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "2026-11-14 20:41 定稿的 Today AI 对照页只剩数据、交付、执行、记忆四行；产品名与一句话定位仍空着。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "XNf9HU9NEKOAuUBjaBvfnd0KySYgc6DduG5QRskYVUJFcrtqGjiVNX9MMnSBB2hJ",
+            "bytes": 28298
+          }
+        },
+        {
+          "id": "wgt_01a1e4f6-5ea4-7019-9889-e60369e1d140",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261116-5dc83c25.card-002",
+            "name": "第 277 期产品方说法",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "乱翻书第 277 期（2026-11-15 上线）里，Today CTO 高策与创始产品经理 Suki 讲了记忆如何接主动服务、模型取舍，以及为什么坚持横向个人助理。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "1ubMZ8F99n_lz-F-SLnsUB4gSWDO0dSgJUg3V8iXyoygZT1Pnsodexe4MHHWT8KM",
+            "bytes": 27400
+          }
+        },
+        {
+          "id": "wgt_01a1e4f6-5ea4-7019-9889-ead79c90fa07",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261116-5dc83c25.card-003",
+            "name": "创始人履历与公司公开信息",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "整理成一页",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把 Today 的公开信息（创始人路径、公司主体、上线时间、融资与投资方）整理成一屏看完的一页介绍，先给最小版，只留几行。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "公开报道里的齐俊元路径是 Teambition、阿里云盘、飞书产品副总裁、豆包 PC 端负责人，2025 年 11 月创立 Today；公司累计融资超 2 亿美元。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "0BrZdmbnmH1jiXiD2-09QD4rsvEMfnJamIUzTogg3x38zVCpRFHLDu3eBzmPUcSv",
+            "bytes": 28003
+          }
+        },
+        {
+          "id": "wgt_01a1e4f6-5ea4-7019-9889-ee415e27c02c",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261116-5dc83c25.card-004",
+            "name": "能做与做不了的那一格",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "补进对照页",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把「能做图表、示意图和现成图处理，不做画面生成」这一条，写进 Today AI 四行对照页里合适的位置，句子别长。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "文生图、文生视频这块做不了，也没有接生成类服务；能做数据图表、示意图、现成图的裁剪缩放水印转格式，以及图片序列合成 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "aZ317Pe8C7iGy9UKMfg9TXuIc19EhzSIdP1qYY99AA1LemjZ6YE65_HeH_5R0DhF",
+            "bytes": 27428
+          }
+        },
+        {
+          "id": "wgt_01a1e4f6-5ea4-7019-9889-f223c680e0e3",
+          "order": 4,
+          "manifest": {
+            "id": "ai.today.morning-brief-20261116-5dc83c25.card-005",
+            "name": "动态机器人头像候选",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "定下候选",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "帮我把第 __ 个动态机器人头像候选确认下来，生成动态版本；本月动态头像额度还剩 3 个。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "动态机器人头像出了四个候选，定下一个确认后会生成动态版本；本月动态头像额度还剩 3 个。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "ptkFqtmpC9NVuJt-2UqXmhfAqI1kvxxAXhP1i5J6xkRr5bu5JW3Fx23ITgCIWuLM",
+            "bytes": 26375
+          }
+        }
+      ]
+    },
+    {
+      "id": "20261115-evening-brief",
+      "kind": "evening_brief",
+      "pushedAt": "2026-11-15T14:50:00.276Z",
+      "isRead": true,
+      "isDebug": false,
+      "debugRunId": null,
+      "showInFeed": true,
+      "title": null,
+      "widgets": [
+        {
+          "id": "wgt_01a1dfaf-c2d4-7731-82cc-cfa4d3cd5641",
+          "order": 0,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261115-a3f523c0.card-001",
+            "name": "昨天做减法，今天到骨架外找证据",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "整理成对比稿补注",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "按数据、交付、执行、记忆四行，把 2026-11-15 的证据整理成 2026-11-14 对比稿的一版补注：齐俊元的履历与融资背景、AI Agent 融资窗口的时机，以及文生图与文生视频之外可交付的程序化图表、示意图、图片处理与图表序列合成的 mp4。保持四行结构，每行只补一句有据可查的话。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "对比稿昨天从 180 多 KB 压到 3 KB 出头、只剩四行，今天一笔没动，改为从人、钱、能力三面向外求证。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "OcikaLyG89OL-evo54lAwVNeAW8XQprnq8oOuqwoLuQ7KKnJX2eBUxrPZSze7wWG",
+            "bytes": 29571
+          }
+        },
+        {
+          "id": "wgt_01a1dfaf-c2d4-7731-82cc-d19417d15b84",
+          "order": 1,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261115-a3f523c0.card-002",
+            "name": "这笔钱有解释：履历和时机刚好对上",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "齐俊元的履历同时覆盖 to B 协作与大厂 AI 客户端，累计融资超 2 亿美元；解释落在人和时机两层。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "imUbn5rs5uNTMH379N83-SIR81lgkmTraNWjCDy-P-GoKI-LoQB4P2td0HKEdmmD",
+            "bytes": 27370
+          }
+        },
+        {
+          "id": "wgt_01a1dfaf-c2d4-7731-82cc-d615010487c8",
+          "order": 2,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261115-a3f523c0.card-003",
+            "name": "「交付」这一行今天有了可上手的答案",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": [
+                  {
+                    "id": "card.next",
+                    "color": "sky",
+                    "label": "出一版程序化图表",
+                    "action": "chat.composer.fill",
+                    "payload": {
+                      "text": "按数据、交付、执行、记忆四行，用程序化图表出一版静态示意图：重点标注「交付」这一行目前可交付的形式——程序化图表、示意图、图片处理，以及把图表序列合成 mp4；文生图与文生视频不列入。只保留能一眼看完的要素。"
+                    },
+                    "variant": "primary"
+                  }
+                ]
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "四行里今天被试的是「交付」：文生图、文生视频不做，能做程序化图表、示意图、图片处理与图表序列合成 mp4。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "vfB9x1b4zUyJP0cR2F2rCNxm5h62dO9yFDFTocAMtUqNcCgqDXXmfD3yeTB8pM7l",
+            "bytes": 27167
+          }
+        },
+        {
+          "id": "wgt_01a1dfaf-c2d4-7731-82cc-d94012847977",
+          "order": 3,
+          "manifest": {
+            "id": "ai.today.evening-brief-20261115-a3f523c0.card-004",
+            "name": "产品自述补上了那句空着的定位",
+            "type": "feed",
+            "sizes": [
+              "fill-auto"
+            ],
+            "slots": {
+              "actions": {
+                "defaultValue": []
+              }
+            },
+            "locale": {
+              "default": "zh-Hans",
+              "supported": [
+                "zh-Hans"
+              ]
+            },
+            "engines": {
+              "abi": "v1"
+            },
+            "summary": "乱翻书第 277 期里 Today 的 CTO 与创始产品经理讲了记忆接主动服务、模型在表现与速度与成本间选、坚持横向个人助理三处取舍。",
+            "version": "0.1.0",
+            "defaultSize": "fill-auto",
+            "defaultState": {},
+            "schemaVersion": 1,
+            "manifestVersion": 3
+          },
+          "bundle": {
+            "hash": "DBP9e3pHKLDZkrv6Oqd0PJRzfJOrWhWlyNoft9iD6lz3wEIgadYTBeMEUOcY2Xnb",
+            "bytes": 27414
+          }
+        }
+      ]
+    }
+  ],
+  "nextCursor": "eyJwdXNoZWRBdCI6IjIwMjYtMTEtMTVUMTQ6NTA6MDAuMjc2WiIsImtpbmQiOiJldmVuaW5nX2JyaWVmIn0",
+  "hasMore": true,
+  "serverTime": "2026-11-26T08:28:51.092Z",
+  "showGetLatestBriefCard": false
+}

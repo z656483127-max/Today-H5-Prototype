@@ -1,0 +1,103 @@
+{
+  "success": true,
+  "code": "common.ok",
+  "message": "成功",
+  "data": {
+    "items": [
+      {
+        "id": "morning",
+        "kind": "morning_brief",
+        "templateId": "morning-brief",
+        "version": 12,
+        "enabled": true,
+        "disabledReason": null,
+        "disabledAt": null,
+        "schedule": {
+          "cadence": "daily",
+          "weekday": null,
+          "time": "08:50",
+          "timezone": "America/Tijuana"
+        },
+        "capabilities": {
+          "toggle": true,
+          "schedule": {
+            "time": true,
+            "weekday": false
+          },
+          "contentPreference": true
+        },
+        "name": "早间简报",
+        "disabledReasonDisplayText": null,
+        "scheduleDisplayText": "每天 08:50",
+        "headerImage": {
+          "id": "today-brief-header-morning-v3",
+          "url": "https://assets.todayai.cn/public-assets/v1/today-briefs/headers/morning-v3.png",
+          "aspectRatio": 3.7555555555555555
+        },
+        "contentPreferenceEditEntry": {
+          "chatMessage": "我需要调整我的早间简报内容",
+          "replyTo": {
+            "targetType": "today_brief",
+            "payload": {
+              "kind": "morning_brief",
+              "name": "早间简报"
+            }
+          }
+        },
+        "type": "brief",
+        "action": {
+          "type": "set_brief_preferences",
+          "label": "设置你的偏好"
+        }
+      },
+      {
+        "id": "evening",
+        "kind": "evening_brief",
+        "templateId": "evening-brief",
+        "version": 9,
+        "enabled": false,
+        "disabledReason": "user",
+        "disabledAt": null,
+        "schedule": {
+          "cadence": "daily",
+          "weekday": null,
+          "time": "22:25",
+          "timezone": "America/Tijuana"
+        },
+        "capabilities": {
+          "toggle": true,
+          "schedule": {
+            "time": true,
+            "weekday": false
+          },
+          "contentPreference": true
+        },
+        "name": "晚间简报",
+        "disabledReasonDisplayText": null,
+        "scheduleDisplayText": "每天 22:25",
+        "headerImage": {
+          "id": "today-brief-header-evening-v3",
+          "url": "https://assets.todayai.cn/public-assets/v1/today-briefs/headers/evening-v3.png",
+          "aspectRatio": 3.7555555555555555
+        },
+        "contentPreferenceEditEntry": {
+          "chatMessage": "我需要调整我的晚间简报内容",
+          "replyTo": {
+            "targetType": "today_brief",
+            "payload": {
+              "kind": "evening_brief",
+              "name": "晚间简报"
+            }
+          }
+        },
+        "type": "brief",
+        "action": {
+          "type": "set_brief_preferences",
+          "label": "设置你的偏好"
+        }
+      }
+    ],
+    "totalCount": 2,
+    "enabledCount": 1
+  }
+}

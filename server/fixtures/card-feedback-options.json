@@ -1,0 +1,22 @@
+{
+  "data": {
+    "options": [
+      {
+        "kind": "useful",
+        "label": "有用"
+      },
+      {
+        "kind": "not_interested",
+        "label": "不感兴趣"
+      },
+      {
+        "kind": "adjust",
+        "label": "调整"
+      },
+      {
+        "kind": "report",
+        "label": "举报"
+      }
+    ]
+  }
+}

@@ -1,0 +1,841 @@
+{
+  "settings": {
+    "agentName": "Today",
+    "userName": "你",
+    "model": "deepseek-chat",
+    "briefTimes": [
+      "08:50",
+      "21:00"
+    ],
+    "briefKinds": [
+      "weather",
+      "news",
+      "brief"
+    ],
+    "proactive": true,
+    "autoApproveLow": true
+  },
+  "memories": [
+    {
+      "id": "mem_9684daca6277",
+      "domain": "work",
+      "kind": "preference",
+      "content": "用户每天 9 点需要看一次日报",
+      "source": "chat",
+      "confidence": 0.8,
+      "createdAt": "2026-11-25T15:45:24.055Z",
+      "updatedAt": "2026-11-25T15:45:24.055Z"
+    },
+    {
+      "id": "mem_10bb7a4f3e80",
+      "domain": "life",
+      "kind": "preference",
+      "content": "我每天 9 点需要看一次日报",
+      "source": "chat",
+      "confidence": 0.6,
+      "createdAt": "2026-11-25T15:45:00.074Z",
+      "updatedAt": "2026-11-25T15:45:00.074Z"
+    }
+  ],
+  "cards": [
+    {
+      "id": "card_f825d956d3b4",
+      "kind": "weather",
+      "title": "上海今日多云 18°C",
+      "subtitle": "13~21°C，降水概率 10%，适合通勤",
+      "body": [
+        {
+          "type": "kv",
+          "items": [
+            {
+              "k": "当前",
+              "v": "多云 18°C"
+            },
+            {
+              "k": "今日区间",
+              "v": "13~21°C"
+            },
+            {
+              "k": "降水概率",
+              "v": "10%"
+            },
+            {
+              "k": "明日",
+              "v": "14~22°C"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "早晚温差约 8°C，建议薄外套加内搭；降水概率低，无需带伞。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "查看穿衣建议",
+          "action": "chat.fill",
+          "payload": "根据上海今天 13~21°C 多云、降水概率 10% 的天气，给我一套通勤穿搭建议",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T05:01:10.085Z",
+        "batchId": "batch_900b2c6daab8",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_fb12b19c17a4",
+      "kind": "news",
+      "title": "今日 6 条科技与生活资讯",
+      "subtitle": "AI 历史地图、蔚来科技日、Palm Pre 怀旧",
+      "body": [
+        {
+          "type": "list",
+          "items": [
+            "我用AI做了一张两千年的中国历史地图",
+            "派早报：蔚来举办 2026 创新科技日、Tidal 将拒绝 AI 音乐等",
+            "翻开 2027，值得入手的新年日历推荐",
+            "App+1｜Yab：开源、AI 友好的双内核浏览器，给舍不得 Arc 的你",
+            "怀旧手记｜Palm Pre：内藏「划时代」系统的手机",
+            "派早报：华为发布 Mate X8 与 MateBook Fold S、微软将推出自研驱动等"
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "展开聊资讯",
+          "action": "chat.fill",
+          "payload": "帮我梳理今天这 6 条资讯的重点，并挑 2 条值得深入看的说明理由",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T05:01:10.085Z",
+        "batchId": "batch_900b2c6daab8",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_693be51ba498",
+      "kind": "brief",
+      "title": "今日日程与早报提醒",
+      "subtitle": "3 项安排，20:00 复盘已到点",
+      "body": [
+        {
+          "type": "timeline",
+          "items": [
+            {
+              "time": "10:00",
+              "text": "项目周会（线上）"
+            },
+            {
+              "time": "14:30",
+              "text": "和设计对齐 H5 原型"
+            },
+            {
+              "time": "20:00",
+              "text": "晚间复盘（已到点）"
+            }
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "你每天 9 点需要看一次日报，今天这份早报已生成。",
+          "cite": "记忆提醒"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "准备周会要点",
+          "action": "chat.fill",
+          "payload": "帮我为 10:00 的项目周会准备 5 条要点，并列出 14:30 和设计对齐 H5 原型时需要确认的问题",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-26T05:01:10.086Z",
+        "batchId": "batch_900b2c6daab8",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_7c623ebe5411",
+      "kind": "weather",
+      "title": "上海今日多云 18°C",
+      "subtitle": "13~21°C，降水概率 10%，适合通勤",
+      "body": [
+        {
+          "type": "kv",
+          "items": [
+            {
+              "k": "当前",
+              "v": "多云 18°C"
+            },
+            {
+              "k": "今日区间",
+              "v": "13~21°C"
+            },
+            {
+              "k": "降水概率",
+              "v": "10%"
+            },
+            {
+              "k": "明日",
+              "v": "14~22°C"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "早晚温差 8°C，建议薄外套加内搭；降水概率低，无需带伞。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "查看穿衣建议",
+          "action": "chat.fill",
+          "payload": "根据上海今天 13~21°C 多云、降水概率 10% 的天气，给我一套通勤穿搭建议",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T16:51:05.222Z",
+        "batchId": "batch_7a81a78307b3",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_50cffc75989e",
+      "kind": "news",
+      "title": "今日资讯精选 4 条",
+      "subtitle": "华为新机、AI 浏览器、Palm Pre 怀旧",
+      "body": [
+        {
+          "type": "list",
+          "items": [
+            "派早报：华为发布 Mate X8 与 MateBook Fold S，微软将推出自研驱动",
+            "App+1｜Yab：开源、AI 友好的双内核浏览器，给舍不得 Arc 的你",
+            "怀旧手记｜Palm Pre：内藏「划时代」系统的手机",
+            "翻开 2027，值得入手的新年日历推荐"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "另有社区速递 167：迪卡侬折叠车、静电白板贴与跨系统设备协同。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "展开华为发布详情",
+          "action": "chat.fill",
+          "payload": "帮我详细讲讲华为 Mate X8 与 MateBook Fold S 的发布要点",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T16:51:05.222Z",
+        "batchId": "batch_7a81a78307b3",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_72a1342ce6d0",
+      "kind": "brief",
+      "title": "今日日程与待办",
+      "subtitle": "3 个日程，10:00 项目周会线上开始",
+      "body": [
+        {
+          "type": "timeline",
+          "items": [
+            {
+              "time": "10:00",
+              "text": "项目周会（线上）"
+            },
+            {
+              "time": "14:30",
+              "text": "和设计对齐 H5 原型"
+            },
+            {
+              "time": "20:00",
+              "text": "晚间复盘"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "提醒：你习惯每天 9:00 看一次日报，今天已生成；14:30 前可预留 15 分钟整理 H5 原型问题清单。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "生成周会提纲",
+          "action": "chat.fill",
+          "payload": "帮我为 10:00 的项目周会生成一份提纲，包含进度、风险和待决事项",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T16:51:05.222Z",
+        "batchId": "batch_7a81a78307b3",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_d706e0a5a37d",
+      "kind": "weather",
+      "title": "上海今日阴天 9.5°C",
+      "subtitle": "全天 2.4~12.2°C，降水概率 0%，出门不必带伞",
+      "body": [
+        {
+          "type": "kv",
+          "items": [
+            {
+              "k": "当前",
+              "v": "阴 9.5°C"
+            },
+            {
+              "k": "今日区间",
+              "v": "2.4°C ~ 12.2°C"
+            },
+            {
+              "k": "降水概率",
+              "v": "0%"
+            },
+            {
+              "k": "明日",
+              "v": "9.6°C ~ 18.6°C，明显回暖"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "早晚温差接近 10°C，早上通勤建议加一件外套；午后 12°C 左右体感偏凉但无雨，适合步行或骑行。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "查看穿衣建议",
+          "action": "chat.fill",
+          "payload": "根据上海今天 2.4~12.2°C 的天气，给我一份通勤穿衣建议",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:46:08.204Z",
+        "batchId": "batch_1143d86a5a33",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_0d2b94abefe8",
+      "kind": "news",
+      "title": "今日资讯精选",
+      "subtitle": "日历、浏览器、怀旧手机与华为新品",
+      "body": [
+        {
+          "type": "list",
+          "items": [
+            "翻开 2027：值得入手的新年日历推荐",
+            "App+1｜Yab：开源、AI 友好的双内核浏览器，给舍不得 Arc 的你",
+            "怀旧手记｜Palm Pre：内藏「划时代」系统的手机",
+            "派早报：华为发布 Mate X8 与 MateBook Fold S、微软将推出自研驱动",
+            "社区速递 167｜迪卡侬折叠车、静电白板贴与跨系统设备协同",
+            "[限时特惠] 妙笔：从构思到完稿，让长文写作更有条理"
+          ]
+        },
+        {
+          "type": "text",
+          "text": "其中 Yab 浏览器与妙笔写作工具和你的日常工具链最相关，可优先看这两条。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "展开聊 Yab 浏览器",
+          "action": "chat.fill",
+          "payload": "帮我详细介绍一下 Yab 这个开源 AI 友好的双内核浏览器，以及它适合哪些使用场景",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:46:08.204Z",
+        "batchId": "batch_1143d86a5a33",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_c14c524ac7ca",
+      "kind": "brief",
+      "title": "今日日程与提醒",
+      "subtitle": "3 项安排，首场 10:00 项目周会（线上）",
+      "body": [
+        {
+          "type": "timeline",
+          "items": [
+            {
+              "time": "10:00",
+              "text": "项目周会（线上）"
+            },
+            {
+              "time": "14:30",
+              "text": "和设计对齐 H5 原型"
+            },
+            {
+              "time": "20:00",
+              "text": "晚间复盘"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "你习惯每天 9 点看一次日报，今天这份早报已按该时间点整理；10:00 周会前留出 15 分钟检查会议链接与上周进度。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "生成周会提纲",
+          "action": "chat.fill",
+          "payload": "帮我为今天 10:00 的项目周会准备一份提纲，包含上周进度、风险和待决事项",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:46:08.204Z",
+        "batchId": "batch_1143d86a5a33",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_f8a8fdfaea2f",
+      "kind": "weather",
+      "title": "上海今日阴天 9.2°C",
+      "subtitle": "降水概率 0%，明日回暖至 18.6°C",
+      "body": [
+        {
+          "type": "kv",
+          "items": [
+            {
+              "k": "当前",
+              "v": "阴 9.2°C"
+            },
+            {
+              "k": "今日范围",
+              "v": "2.4°C ~ 12.2°C"
+            },
+            {
+              "k": "降水概率",
+              "v": "0%"
+            },
+            {
+              "k": "明日范围",
+              "v": "9.6°C ~ 18.6°C"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "早晚温差接近 10°C，出门建议加一件外套；全天无降水，通勤不必带伞。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "问问穿衣建议",
+          "action": "chat.fill",
+          "payload": "上海今天 2.4~12.2°C 阴天无降水，帮我搭配一套通勤穿搭",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:44:26.830Z",
+        "batchId": "batch_a2a88745c780",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_e7ea49569935",
+      "kind": "brief",
+      "title": "今日三件事",
+      "subtitle": "周会、H5 原型对齐、晚间复盘",
+      "body": [
+        {
+          "type": "timeline",
+          "items": [
+            {
+              "time": "10:00",
+              "text": "项目周会（线上）"
+            },
+            {
+              "time": "14:30",
+              "text": "和设计对齐 H5 原型"
+            },
+            {
+              "time": "20:00",
+              "text": "晚间复盘"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "14:30 的原型对齐建议提前 10 分钟整理好待确认的交互点，避免会上临时翻文档。"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "帮我准备周会",
+          "action": "chat.fill",
+          "payload": "帮我列一份 10:00 项目周会的议程和需要同步的进展要点",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:44:26.830Z",
+        "batchId": "batch_a2a88745c780",
+        "debug": false
+      },
+      "feedback": null
+    },
+    {
+      "id": "card_5a51e6405980",
+      "kind": "news",
+      "title": "派早报与今日精选",
+      "subtitle": "华为 Mate X8、Yab 浏览器、Palm Pre 怀旧",
+      "body": [
+        {
+          "type": "list",
+          "items": [
+            "派早报：华为发布 Mate X8 与 MateBook Fold S、微软将推出自研驱动等",
+            "App+1｜Yab：开源、AI 友好的双内核浏览器，给舍不得 Arc 的你",
+            "怀旧手记｜Palm Pre：内藏「划时代」系统的手机",
+            "翻开 2027，值得入手的新年日历推荐",
+            "社区速递 167｜迪卡侬折叠车、静电白板贴与跨系统设备协同"
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "从构思到完稿，让长文写作更有条理：妙笔（限时特惠）",
+          "cite": "少数派"
+        }
+      ],
+      "actions": [
+        {
+          "id": "act_1",
+          "label": "展开讲讲 Yab",
+          "action": "chat.fill",
+          "payload": "介绍一下 Yab 这个开源 AI 友好双内核浏览器，适合替代 Arc 吗",
+          "variant": "primary"
+        }
+      ],
+      "meta": {
+        "source": "llm",
+        "generatedAt": "2026-11-25T15:44:26.830Z",
+        "batchId": "batch_a2a88745c780",
+        "debug": false
+      },
+      "feedback": null
+    }
+  ],
+  "batches": [
+    {
+      "id": "batch_900b2c6daab8",
+      "date": "2026-11-25",
+      "time": "21:01",
+      "reason": "scheduled",
+      "createdAt": "2026-11-26T05:01:10.084Z",
+      "source": "llm",
+      "count": 3
+    },
+    {
+      "id": "batch_7a81a78307b3",
+      "date": "2026-11-25",
+      "time": "08:51",
+      "reason": "scheduled",
+      "createdAt": "2026-11-25T16:51:05.221Z",
+      "source": "llm",
+      "count": 3
+    },
+    {
+      "id": "batch_1143d86a5a33",
+      "date": "2026-11-25",
+      "time": "07:46",
+      "reason": "manual",
+      "createdAt": "2026-11-25T15:46:08.203Z",
+      "source": "llm",
+      "count": 3
+    },
+    {
+      "id": "batch_a2a88745c780",
+      "date": "2026-11-25",
+      "time": "07:44",
+      "reason": "manual",
+      "createdAt": "2026-11-25T15:44:26.830Z",
+      "source": "llm",
+      "count": 3
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task_230756ac7758",
+      "title": "给客户回电话",
+      "status": "queued",
+      "dueAt": "2026-11-25T15:00:00+08:00",
+      "createdAt": "2026-11-25T15:45:22.847Z",
+      "source": "tool"
+    }
+  ],
+  "messages": [
+    {
+      "id": "msg_1db229b44e2d",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天天气怎么样？要不要带伞？"
+        }
+      ],
+      "createdAt": "2026-11-25T15:44:34.877Z"
+    },
+    {
+      "id": "msg_dedb891f0194",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "\n\n<tool_call>weather.get: {\"location\":\"current\",\"date\":\"2026-11-25\"}</tool_call>"
+        }
+      ],
+      "createdAt": "2026-11-25T15:44:35.583Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_0b4bf31c6a5a",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天天气怎么样？要不要带伞？"
+        }
+      ],
+      "createdAt": "2026-11-25T15:44:59.557Z"
+    },
+    {
+      "id": "msg_2a93d4785eeb",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "（mock）今天上海多云转晴，13–21°C，东南风 2 级，适合出门。需要我把明天的天气也放进早报吗？"
+        }
+      ],
+      "createdAt": "2026-11-25T15:44:59.795Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_3a78a0048f26",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "帮我创建一个任务：下午 3 点给客户回电话"
+        }
+      ],
+      "createdAt": "2026-11-25T15:44:59.817Z"
+    },
+    {
+      "id": "msg_2ecd53fbefcd",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "（mock 模式）你说的是「帮我创建一个任务：下午 3 点给客户回电话」。接上真实 DeepSeek Key 后，这里会变成真实的流式回答、工具调用与卡片生成。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:00.057Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_b61c9515cfb8",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "记住：我每天 9 点需要看一次日报"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:00.074Z"
+    },
+    {
+      "id": "msg_ba6d2a4671d8",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "（mock）好，我记下了。之后我会在合适的时机提醒你。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:00.218Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_9df4642655bd",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天天气怎么样？要不要带伞？"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:21.139Z"
+    },
+    {
+      "id": "msg_a04354d5d96e",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "（mock）今天上海多云转晴，13–21°C，不用带伞。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:22.068Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_ceb1ba87841f",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "帮我创建一个任务：下午 3 点给客户回电话"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:22.090Z"
+    },
+    {
+      "id": "msg_e11c3c22ed21",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "任务建好了：下午3点给客户回电话。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:23.519Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_7014223e9ff7",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "记住：我每天 9 点需要看一次日报"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:23.539Z"
+    },
+    {
+      "id": "msg_b5d994e272f8",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "记下了：每天 9 点看日报。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:23.973Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_fd0a71f7eb7b",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天天气怎么样？要不要带伞？"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:36.102Z"
+    },
+    {
+      "id": "msg_136719707eef",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "上海今天阴，9.5°C，全天2.4–12.2°C，降水概率0%，不用带伞。穿厚点，早晚挺冷。"
+        }
+      ],
+      "createdAt": "2026-11-25T15:45:37.749Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_3f4be858f86a",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "问问穿衣建议"
+        }
+      ],
+      "createdAt": "2026-11-26T06:38:41.650Z"
+    },
+    {
+      "id": "msg_c86f7420c431",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天上海 2.4–12.2°C，早晚偏冷、白天回升，建议：\n\n- 内搭长袖或薄毛衣，外面套件厚外套（风衣/呢子/薄羽绒都行）\n- 早晚加条围巾，中午可以脱掉外套\n- 下装长裤，别穿单鞋，脚容易凉\n\n室内外温差大，穿脱方便最重要。"
+        }
+      ],
+      "createdAt": "2026-11-26T06:38:43.475Z",
+      "isFinal": true
+    }
+  ],
+  "feedback": [],
+  "usage": {
+    "turns": 9,
+    "tokensIn": 0,
+    "tokensOut": 0
+  },
+  "automation": {
+    "lastRuns": [
+      "2026-11-25@manual",
+      "2026-11-25@08:50",
+      "2026-11-25@21:00"
+    ],
+    "lastTickAt": "2026-11-26T05:00:59.030Z",
+    "lastError": null
+  }
+}

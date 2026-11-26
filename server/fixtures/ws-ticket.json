@@ -1,0 +1,16 @@
+{
+  "kind": "ws_ticket",
+  "trafficLane": "baseline",
+  "browserMessages": true,
+  "followUpRecommendations": true,
+  "messageActions": true,
+  "messageRating": true,
+  "locale": "zh-CN",
+  "clientCapabilities": "chat.external_app_card.v3,chat.follow_up_recommendations.v1,chat.phone_call.v1,connectors.account_management.v1,phone_call.live.v1,phone_call.timeline.v1,pricing.cn_usage_locked_recovery.v1,pricing.model_options.v2,pricing.pro_plus.v1,pricing.usage_breakdown_tags.v1",
+  "sub": "zpkpzbz40COhHQ5x2t7AYk1FOeQaFkNy",
+  "iss": "https://auth.todayai.cn",
+  "aud": "cloud-service-ws",
+  "jti": "6b88733e-aafb-498d-b7f7-28082e2b56b7",
+  "iat": 1795682032,
+  "exp": 1795682092
+}

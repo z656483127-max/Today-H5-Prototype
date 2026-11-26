@@ -1,0 +1,217 @@
+{
+  "success": true,
+  "code": "common.ok",
+  "message": "OK",
+  "data": {
+    "object": "feature_flag_state_list",
+    "attributes": {
+      "id": "zpkpzbz40COhHQ5x2t7AYk1FOeQaFkNy",
+      "accountCreatedAt": "2026-11-14T08:53:48.721Z",
+      "buildNumber": null,
+      "appVersion": null,
+      "clientPlatform": null,
+      "appEnv": "prod",
+      "appRegion": "cn",
+      "appStage": "baseline",
+      "appLane": "baseline"
+    },
+    "items": [
+      {
+        "key": "auth_ad_tracking_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "agent_custom_avatar_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "chat_bubble_experience_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "chat_follow_up_recommendations_visible",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "today_ideas_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "today_ideas_entry_above_composer_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "clientUnsupported"
+      },
+      {
+        "key": "day_in_progress_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "invitation_entry_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "settings_ios_card_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "profile_character_choice_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "proactive_feedback_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "phone_call_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "voice_android_recording_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "voice_harmonyos_recording_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "voice_ios_recording_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "live-widget",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "chat_add_to_chat_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "today_page_v3_client_cards_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "today_page_v3_health_cards_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": true,
+        "source": "defaultValue"
+      },
+      {
+        "key": "today_page_v3_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "today_brief_card_feedback_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "today_brief_editor_v2_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "message_deletion_write_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      },
+      {
+        "key": "ongoing_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "unknownFeature"
+      },
+      {
+        "key": "ongoing_enabled_v2",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "task_tool_activity_message_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "defaultValue"
+      },
+      {
+        "key": "listening_capture_enabled",
+        "valueType": "boolean",
+        "value": false,
+        "defaultValue": false,
+        "source": "unknownFeature"
+      },
+      {
+        "key": "agent_custom_avatar_entry_enabled",
+        "valueType": "boolean",
+        "value": true,
+        "defaultValue": false,
+        "source": "force"
+      }
+    ]
+  }
+}
