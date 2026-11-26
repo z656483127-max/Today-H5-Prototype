@@ -2,6 +2,7 @@
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
 import path from 'node:path';
+import { backfillSources, ingestEvents } from '../pipeline/collect';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'app.sqlite');
@@ -53,12 +54,12 @@ export function seedIfEmpty(db) {
   if (n > 0) return;
   const batches = readFixture('batches.json');
   const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
-  const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?)');
+  const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
   db.exec('BEGIN');
   try {
     for (const b of batches?.batches || []) {
       insB.run(b.id, b.kind, b.pushedAt, b.isRead ? 1 : 0, b.isDebug ? 1 : 0, b.debugRunId || null, b.showInFeed ? 1 : 0, b.title || null);
-      (b.widgets || []).forEach((w, i) => insW.run(w.id, b.id, w.order ?? i, JSON.stringify(w.manifest || {}), w.bundle?.hash || null, w.bundle?.bytes || 0));
+      (b.widgets || []).forEach((w, i) => insW.run(w.id, b.id, w.order ?? i, 'history', JSON.stringify(w.manifest || {}), w.bundle?.hash || null, w.bundle?.bytes || 0));
     }
     const briefs = readFixture('briefs.json');
     const insBr = db.prepare('INSERT OR REPLACE INTO briefs(id,kind,template_id,version,enabled,disabled_reason,disabled_at,schedule_json,capabilities_json,name,header_image_json,content_preference_edit_entry_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
@@ -115,11 +116,13 @@ function ensure() {
   migrate(db);
   seedIfEmpty(db);
   seedContent(db);
+  backfillSources(db);
+  ingestEvents(db);
   return db;
 }
 
 function mapWidget(w) {
-  return { id: w.id, order: w.ord, manifest: JSON.parse(w.manifest_json), bundle: { hash: w.bundle_hash, bytes: w.bundle_bytes } };
+  return { id: w.id, order: w.ord, source: w.source || 'generated', manifest: JSON.parse(w.manifest_json), bundle: { hash: w.bundle_hash, bytes: w.bundle_bytes } };
 }
 
 export const sqliteStore = {
@@ -210,8 +213,8 @@ export const sqliteStore = {
         db.prepare('DELETE FROM batches WHERE id = ?').run(batch.id);
         db.prepare('INSERT INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)')
           .run(batch.id, batch.kind, batch.pushedAt, batch.isRead ? 1 : 0, batch.isDebug ? 1 : 0, null, batch.showInFeed ? 1 : 0, null);
-        const insW = db.prepare('INSERT INTO widgets(id,batch_id,ord,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?)');
-        for (const w of batch.widgets) insW.run(w.id, batch.id, w.order, JSON.stringify(w.manifest), w.bundle?.hash || null, w.bundle?.bytes || 0);
+        const insW = db.prepare('INSERT INTO widgets(id,batch_id,ord,source,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?,?)');
+        for (const w of batch.widgets) insW.run(w.id, batch.id, w.order, 'generated', JSON.stringify(w.manifest), w.bundle?.hash || null, w.bundle?.bytes || 0);
         db.exec('COMMIT');
       } catch (e) {
         db.exec('ROLLBACK');

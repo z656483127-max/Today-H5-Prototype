@@ -14,11 +14,14 @@ const checks = {
   preferences: q('SELECT COUNT(*) AS c FROM brief_preferences'),
   flags: q('SELECT COUNT(*) AS c FROM feature_flags'),
   migrations: q('SELECT COUNT(*) AS c FROM schema_migrations'),
+  events: q('SELECT COUNT(*) AS c FROM events'),
+  historyWidgets: q("SELECT COUNT(*) AS c FROM widgets WHERE source='history'"),
+  generatedWidgets: q("SELECT COUNT(*) AS c FROM widgets WHERE source='generated'"),
   tasks: q('SELECT COUNT(*) AS c FROM tasks'),
   diaries: q('SELECT COUNT(*) AS c FROM diaries'),
   memories: q('SELECT COUNT(*) AS c FROM memories'),
 };
 console.log(JSON.stringify(checks));
-const ok = checks.batches >= 10 && checks.widgets >= 44 && checks.briefs === 2 && checks.preferences === 2 && checks.migrations >= 2 && checks.tasks >= 8 && checks.diaries >= 10 && checks.memories >= 1;
+const ok = checks.batches >= 10 && checks.widgets >= 44 && checks.briefs === 2 && checks.preferences === 2 && checks.migrations >= 4 && checks.tasks >= 8 && checks.diaries >= 10 && checks.memories >= 1 && checks.events >= 21 && checks.historyWidgets === 44;
 console.log(ok ? 'PASS db-check' : 'FAIL db-check');
 process.exit(ok ? 0 : 1);
