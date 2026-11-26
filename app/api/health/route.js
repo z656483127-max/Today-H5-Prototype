@@ -1,29 +1,63 @@
 import { NextResponse } from 'next/server';
-import { storeBackend } from '@/server/store';
+import fs from 'node:fs';
+import path from 'node:path';
 
 export const dynamic = 'force-dynamic';
 
-// M5-1 健康检查：进程存活 + 数据层可读（SELECT 1 等价探针）
+// M5-1 健康检查（只读探针，Codex P1-2 修正）
+// 约束：**不得触发** store 初始化（migrations/seed/backfill/events ingest 都可能写库）
+// 做法：以 readOnly 打开 SQLite，仅执行 SELECT 1；不 import '@/server/store'
 export async function GET() {
   const startedAt = process.env.__APP_STARTED_AT ? Number(process.env.__APP_STARTED_AT) : null;
+  const backend = process.env.STORE_BACKEND === 'json' ? 'json' : 'sqlite';
+
   let db = 'unknown';
   let dbError = null;
-  try {
-    const { store } = await import('@/server/store');
-    // 轻量读：取 1 条批次元信息（走 StorePort，等价 SELECT 1）
-    const r = store.batches.list({ limit: 1 });
-    db = Array.isArray(r.batches) ? 'ok' : 'unexpected';
-  } catch (e) {
-    db = 'error';
-    dbError = String(e && e.message).slice(0, 200);
+  let probe = null;
+
+  if (backend === 'json') {
+    const p = path.join(process.cwd(), 'data', 'app.db.json');
+    try {
+      const raw = fs.readFileSync(p, 'utf8');
+      JSON.parse(raw); // 只读校验，不写回
+      db = 'ok';
+    } catch (e) {
+      db = 'error';
+      dbError = String(e && e.message).slice(0, 200);
+    }
+  } else {
+    const dbPath = path.join(process.cwd(), 'data', 'app.sqlite');
+    if (!fs.existsSync(dbPath)) {
+      db = 'error';
+      dbError = 'database file missing (not initialized yet)';
+    } else {
+      try {
+        const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+        const conn = new DatabaseSync(dbPath, { readOnly: true });
+        try {
+          const row = conn.prepare('SELECT 1 AS ok').get();
+          const u = conn.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table'").get();
+          probe = { select1: row?.ok === 1, tables: u?.c ?? null };
+          db = probe.select1 ? 'ok' : 'unexpected';
+        } finally {
+          conn.close();
+        }
+      } catch (e) {
+        db = 'error';
+        dbError = String(e && e.message).slice(0, 200);
+      }
+    }
   }
+
   const ok = db === 'ok';
   return NextResponse.json(
     {
       status: ok ? 'ok' : 'degraded',
-      backend: storeBackend,
+      backend,
       db,
       dbError,
+      probe,
+      readOnly: true,
       node: process.version,
       uptimeSec: Math.round(process.uptime()),
       startedAt,
