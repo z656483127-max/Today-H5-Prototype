@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
 import AgentProfileCard from '@/components/AgentProfileCard';
+import ProfileStatsCard from '@/components/ProfileStatsCard';
 
 export default function ProfilePage() {
   const [d] = useDemo();
@@ -20,6 +21,7 @@ export default function ProfilePage() {
         </div>
       </div>
       <div style={{ marginTop: 12 }}><AgentProfileCard /></div>
+      <div style={{ marginTop: 12 }}><ProfileStatsCard /></div>
       <h2 style={{ fontSize: 14, margin: '18px 0 8px' }}>性格档位</h2>
       <div className="grid cols-2">
         {agent.characters.map(c => (

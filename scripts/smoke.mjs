@@ -75,6 +75,10 @@ for (const ep of ['/api/skills', '/api/users/me']) {
   const r = await get(ep);
   ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
 }
+for (const ep of ['/api/conversations/messages?limit=5', '/api/messages/batch', '/api/bff/profile']) {
+  const r = await get(ep);
+  ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
+}
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
