@@ -131,6 +131,12 @@ if (_firstId) {
 }
 const tnf = await get('/api/tasks/__nope__');
 ok('GET /api/tasks/{id} 404', tnf.status === 404, 'status=' + tnf.status);
+const og = await get('/api/ongoings?group=active');
+ok('GET /api/ongoings?group=active 200 SYNTHETIC', og.status === 200 && /synthetic/.test(og.body), 'status=' + og.status);
+const ogBad = await get('/api/ongoings?group=bogus');
+ok('GET /api/ongoings?group=bogus 400', ogBad.status === 400, 'status=' + ogBad.status);
+const ogId = await get('/api/ongoings/__nope__');
+ok('GET /api/ongoings/{id} 404 SYNTHETIC', ogId.status === 404, 'status=' + ogId.status);
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
