@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
+import AgentProfileCard from '@/components/AgentProfileCard';
 
 export default function ProfilePage() {
   const [d] = useDemo();
@@ -18,6 +19,7 @@ export default function ProfilePage() {
           <div className="small">关系度 {agent.rapport.points} · {agent.rapport.level}（下一阶段：{agent.rapport.nextLevel}）</div>
         </div>
       </div>
+      <div style={{ marginTop: 12 }}><AgentProfileCard /></div>
       <h2 style={{ fontSize: 14, margin: '18px 0 8px' }}>性格档位</h2>
       <div className="grid cols-2">
         {agent.characters.map(c => (

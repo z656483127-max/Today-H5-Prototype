@@ -42,7 +42,7 @@ ok('evening guarded 409', gen2.status === 409, 'status=' + gen2.status);
 const wid = bj.batches && bj.batches[0] && bj.batches[0].widgets && bj.batches[0].widgets[0] && bj.batches[0].widgets[0].id;
 if (wid) { const fbr = await post('/api/today-pages/v2/widgets/' + wid + '/feedback', { kind: 'useful' }); ok('POST feedback 200', fbr.status === 200); }
 
-for (const p of ['/today', '/tasks', '/memory', '/profile']) { const r = await get(p); ok('PAGE ' + p + ' 200', r.status === 200, 'status=' + r.status); }
+for (const p of ['/today', '/tasks', '/memory', '/profile', '/settings/subscription', '/settings/connectors', '/settings/devices', '/settings/channels']) { const r = await get(p); ok('PAGE ' + p + ' 200', r.status === 200, 'status=' + r.status); }
 
 const tasks = await get('/api/tasks?limit=50');
 ok('GET /api/tasks 200', tasks.status === 200);
