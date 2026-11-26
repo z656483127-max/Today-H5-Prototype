@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
+import HealthMetricsCard from '@/components/HealthMetricsCard';
 
 const SOURCES = [
   { id: 'apple', name: 'Apple Health', desc: '连接', icon: '🍎' },
@@ -41,6 +42,7 @@ export default function HealthPage() {
       <div className="health-hero">
         <h2>让健康状况一目了然</h2>
         <p className="footnote">连接健康数据，在一处查看睡眠、恢复、活动等信息。</p>
+        <div style={{ marginTop: 12 }}><HealthMetricsCard /></div>
         <div className="src-row">
           {SOURCES.map((s) => (
             <div key={s.id} className={'src-card ' + (s.status || '')}>

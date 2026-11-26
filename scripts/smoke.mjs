@@ -87,6 +87,41 @@ for (const ep of ['/api/pricing/resets', '/api/pricing/plans']) {
   const r = await get(ep);
   ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
 }
+const NEW_CONTRACTS = [
+  '/api/automations',
+  '/api/automations/templates',
+  '/api/health/metrics',
+  '/api/health/metric-groups',
+  '/api/health/metric-providers',
+  '/api/health/connectors',
+  '/api/health/html-reports',
+  '/api/health/notes',
+  '/api/recording-notes',
+  '/api/ongoing-recommendations',
+  '/api/tasks/templates/types',
+  '/api/tasks/templates/work',
+  '/api/today-pages/latest',
+  '/api/user-indicators',
+  '/api/search',
+  '/api/channels/default',
+  '/api/channels/wechat/status',
+  '/api/channels/telegram/status',
+  '/api/object-feedbacks/config',
+  '/api/onboarding/celebration',
+  '/api/onboarding/v2/steps/init',
+  '/api/pricing/billing',
+  '/api/pricing/contact-us',
+  '/api/pricing/live-celebrations',
+  '/api/growth/invitations/me/link',
+  '/api/scheduled-actions',
+  '/api/phone/calls',
+  '/api/mcp-servers',
+  '/api/messages',
+];
+for (const ep of NEW_CONTRACTS) {
+  const r = await get(ep);
+  ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
+}
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
