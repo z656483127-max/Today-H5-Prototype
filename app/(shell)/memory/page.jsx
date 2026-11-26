@@ -1,37 +1,58 @@
 'use client';
-import { useState } from 'react';
-import { useDemo, useUiState, read, write } from '@/lib/demo';
+import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
 
-const domainMap = { work:'工作', life:'生活', health:'健康', projects:'项目', people:'人物' };
+const KIND_LABEL = { memorySummary: '记忆摘要', healthSummary: '健康摘要', recordingNoteSummary: '录音摘要' };
 
 export default function MemoryPage() {
-  const state = useUiState();
-  const [d] = useDemo();
-  const [text, setText] = useState('');
-  const del = (id) => { const s = read(); s.memories = s.memories.filter((m) => m.id !== id); write(s); };
+  const [state, setState] = useState('loading');
+  const [items, setItems] = useState([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch('/api/memories/overview', { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (!alive) return;
+        const list = j.data?.items || [];
+        setItems(list);
+        setState(list.some((x) => x.fullContent) ? 'ready' : 'empty');
+      } catch (e) { if (!alive) return; setError(e.message); setState('error'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+
   return (
     <div className="page">
-      <div className="page-head"><h1>记忆</h1><span className="footnote">AI 记住的关于你的事 · {d.memories.length} 条</span></div>
-      <div className="inline-add">
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="手动添加一条记忆，例如：我每天 9 点看日报" />
-        <button className="pill primary" onClick={() => { if (text.trim()) { const s = read(); s.memories = [{ id: 'm'+Date.now(), domain:'work', kind:'preference', content: text.trim(), createdAt: new Date().toISOString().slice(0,10) }, ...s.memories]; write(s); setText(''); } }}>添加</button>
+      <div className="page-head">
+        <h1>记忆</h1>
+        <span className="footnote">来自本地后端 /v1/memories/overview</span>
       </div>
-      {state === 'loading' ? <Skeleton lines={5} /> : state === 'empty' || !d.memories.length ? (
-        <EmptyState title="还没有记忆" desc="聊天时会自动抽取，也可以手动添加一条" />
-      ) : (
+
+      {state === 'loading' ? <div className="grid">{[1, 2].map((i) => <Skeleton key={i} card />)}</div> : null}
+      {state === 'error' ? <EmptyState title="记忆加载失败" desc={error} actionLabel="重试" actionHref="/memory" /> : null}
+      {state === 'empty' ? <EmptyState title="还没有记忆摘要" desc="后端 /v1/memories/overview 暂无内容" actionLabel="刷新" actionHref="/memory" /> : null}
+
+      {state === 'ready' ? (
         <div className="list-wrap">
-          {d.memories.map(m => (
-            <div key={m.id} className="row-item">
-              <div className="row-main">
-                <div className="row-title">{m.content}</div>
-                <div className="small">{domainMap[m.domain] || m.domain} · {m.createdAt}</div>
+          {items.map((m, i) => (
+            <div className="card" key={i} style={{ textAlign: 'left' }}>
+              <div className="card-top">
+                <span className="tag accent">{KIND_LABEL[m.type] || m.type}</span>
+                <span className="footnote">{m.state}</span>
               </div>
-              <button className="pill" onClick={() => del(m.id)}>删除</button>
+              {m.fullContent ? (
+                <div className="card-body" style={{ whiteSpace: 'pre-wrap' }}>{m.fullContent}</div>
+              ) : (
+                <div className="small">暂无内容（{m.state}）</div>
+              )}
             </div>
           ))}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

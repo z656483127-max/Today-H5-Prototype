@@ -44,6 +44,21 @@ if (wid) { const fbr = await post('/api/today-pages/v2/widgets/' + wid + '/feedb
 
 for (const p of ['/today', '/tasks', '/memory', '/profile']) { const r = await get(p); ok('PAGE ' + p + ' 200', r.status === 200, 'status=' + r.status); }
 
+const tasks = await get('/api/tasks?limit=50');
+ok('GET /api/tasks 200', tasks.status === 200);
+let tj = {}; try { tj = JSON.parse(tasks.body); } catch (e) {}
+ok('tasks shape (object/data/nextCursor/hasMore)', tj.object === 'list' && Array.isArray(tj.data) && 'nextCursor' in tj && 'hasMore' in tj);
+ok('tasks has A-level items', Array.isArray(tj.data) && tj.data.length >= 1 && tj.data[0].id && tj.data[0].name && tj.data[0].taskType);
+
+const diaries = await get('/api/diaries?limit=50');
+ok('GET /api/diaries 200', diaries.status === 200);
+let dj = {}; try { dj = JSON.parse(diaries.body); } catch (e) {}
+ok('diaries shape (date/title/diary/generatedAt)', Array.isArray(dj.data) && dj.data[0] && dj.data[0].date && dj.data[0].title && 'diary' in dj.data[0]);
+
+const mem = await get('/api/memories/overview');
+ok('GET /api/memories/overview 200', mem.status === 200);
+let mj = {}; try { mj = JSON.parse(mem.body); } catch (e) {}
+ok('memories shape (items[type/state/fullContent])', mj.success === true && Array.isArray(mj.data && mj.data.items) && mj.data.items[0] && mj.data.items[0].type && 'fullContent' in mj.data.items[0]);
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
