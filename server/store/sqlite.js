@@ -1,0 +1,183 @@
+// EVIDENCE: A —— 表结构与实测一致；node:sqlite 已在 Next 服务端实测可用
+// 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'app.sqlite');
+const MIGRATIONS_DIR = path.join(process.cwd(), 'server', 'data', 'migrations');
+const FIXTURES = path.join(process.cwd(), 'server', 'fixtures');
+
+// 同步获取内置模块（Node 22.3+ process.getBuiltinModule），避免 top-level await 与打包问题
+let DatabaseSync = null;
+try { DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync; } catch { DatabaseSync = null; }
+
+export function sqliteAvailable() { return !!DatabaseSync; }
+
+function connect() {
+  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const db = new DatabaseSync(DB_PATH);
+  db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA busy_timeout = 3000');
+  db.exec('PRAGMA foreign_keys = ON');
+  globalThis.__todaySqlite = db;
+  return db;
+}
+
+export function migrate(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)');
+  const applied = new Set(db.prepare('SELECT version FROM schema_migrations').all().map((r) => r.version));
+  const files = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+  for (const f of files) {
+    if (applied.has(f)) continue;
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+    db.exec('BEGIN');
+    try {
+      db.exec(sql);
+      db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)').run(f, new Date().toISOString());
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw new Error('migration failed: ' + f + ' :: ' + e.message);
+    }
+  }
+}
+
+function readFixture(name) {
+  try { return JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8')); } catch { return null; }
+}
+
+export function seedIfEmpty(db) {
+  const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
+  if (n > 0) return;
+  const batches = readFixture('batches.json');
+  const insB = db.prepare('INSERT OR REPLACE INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)');
+  const insW = db.prepare('INSERT OR REPLACE INTO widgets(id,batch_id,ord,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?)');
+  db.exec('BEGIN');
+  try {
+    for (const b of batches?.batches || []) {
+      insB.run(b.id, b.kind, b.pushedAt, b.isRead ? 1 : 0, b.isDebug ? 1 : 0, b.debugRunId || null, b.showInFeed ? 1 : 0, b.title || null);
+      (b.widgets || []).forEach((w, i) => insW.run(w.id, b.id, w.order ?? i, JSON.stringify(w.manifest || {}), w.bundle?.hash || null, w.bundle?.bytes || 0));
+    }
+    const briefs = readFixture('briefs.json');
+    const insBr = db.prepare('INSERT OR REPLACE INTO briefs(id,kind,template_id,version,enabled,disabled_reason,disabled_at,schedule_json,capabilities_json,name,header_image_json,content_preference_edit_entry_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    for (const br of briefs?.data?.items || briefs?.data?.briefs || []) {
+      insBr.run(br.id, br.kind, br.templateId, br.version, br.enabled ? 1 : 0, br.disabledReason || null, br.disabledAt || null,
+        JSON.stringify(br.schedule || {}), JSON.stringify(br.capabilities || {}), br.name,
+        JSON.stringify(br.headerImage || {}), JSON.stringify(br.contentPreferenceEditEntry || {}));
+    }
+    const prefs = readFixture('preferences.json');
+    const insP = db.prepare('INSERT OR REPLACE INTO brief_preferences(brief_id,text,version_hash,is_default,description) VALUES (?,?,?,?,?)');
+    for (const [bid, p] of Object.entries(prefs?.data || {})) {
+      if (!p || typeof p !== 'object' || !('text' in p || 'version' in p)) continue;
+      insP.run(bid, p.text || '', p.version || null, p.isDefault ? 1 : 0, p.description || '');
+    }
+    const flags = readFixture('feature-flags.json');
+    const insF = db.prepare('INSERT OR REPLACE INTO feature_flags(key,value,value_type,source,default_value) VALUES (?,?,?,?,?)');
+    for (const f of flags?.data?.items || []) {
+      insF.run(f.key, JSON.stringify(f.value), f.valueType, f.source, JSON.stringify(f.defaultValue));
+    }
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+function ensure() {
+  if (!DatabaseSync) throw new Error('node:sqlite unavailable');
+  const db = connect();
+  migrate(db);
+  seedIfEmpty(db);
+  return db;
+}
+
+function mapWidget(w) {
+  return { id: w.id, order: w.ord, manifest: JSON.parse(w.manifest_json), bundle: { hash: w.bundle_hash, bytes: w.bundle_bytes } };
+}
+
+export const sqliteStore = {
+  backend: 'sqlite',
+  batches: {
+    list: ({ limit = 20 } = {}) => {
+      const db = ensure();
+      const rows = db.prepare('SELECT * FROM batches ORDER BY pushed_at DESC LIMIT ?').all(limit);
+      const wstmt = db.prepare('SELECT * FROM widgets WHERE batch_id = ? ORDER BY ord ASC');
+      return {
+        batches: rows.map((b) => ({
+          id: b.id, kind: b.kind, pushedAt: b.pushed_at, isRead: !!b.is_read, isDebug: !!b.is_debug,
+          debugRunId: b.debug_run_id, showInFeed: !!b.show_in_feed, title: b.title,
+          widgets: wstmt.all(b.id).map(mapWidget),
+        })),
+        nextCursor: null, hasMore: false, serverTime: new Date().toISOString(), showGetLatestBriefCard: true,
+      };
+    },
+  },
+  briefs: {
+    list: () => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM briefs ORDER BY id').all().map((b) => ({
+        id: b.id, kind: b.kind, templateId: b.template_id, version: b.version,
+        enabled: !!b.enabled, disabledReason: b.disabled_reason, disabledAt: b.disabled_at,
+        schedule: JSON.parse(b.schedule_json || '{}'), capabilities: JSON.parse(b.capabilities_json || '{}'),
+        name: b.name, headerImage: JSON.parse(b.header_image_json || '{}'),
+        contentPreferenceEditEntry: JSON.parse(b.content_preference_edit_entry_json || '{}'),
+      }));
+    },
+  },
+  preferences: {
+    get: () => {
+      const db = ensure();
+      const out = {};
+      for (const p of db.prepare('SELECT * FROM brief_preferences').all()) {
+        out[p.brief_id] = { text: p.text, version: p.version_hash, isDefault: !!p.is_default, description: p.description };
+      }
+      return out;
+    },
+  },
+  feedback: {
+    add: (widgetId, kind, payload) => {
+      const db = ensure();
+      db.prepare('INSERT INTO feedbacks(widget_id,kind,payload_json,created_at) VALUES (?,?,?,?)')
+        .run(widgetId, kind, JSON.stringify(payload || {}), new Date().toISOString());
+      return { ok: true };
+    },
+    list: () => ensure().prepare('SELECT * FROM feedbacks ORDER BY id').all(),
+  },
+  flags: {
+    list: () => ensure().prepare('SELECT * FROM feature_flags ORDER BY key').all().map((f) => ({
+      key: f.key, value: JSON.parse(f.value), valueType: f.value_type, source: f.source, defaultValue: JSON.parse(f.default_value),
+    })),
+  },
+  batchesWrite: {
+    create: (batch) => {
+      const db = ensure();
+      db.exec('BEGIN');
+      try {
+        db.prepare('DELETE FROM widgets WHERE batch_id = ?').run(batch.id);
+        db.prepare('DELETE FROM batches WHERE id = ?').run(batch.id);
+        db.prepare('INSERT INTO batches(id,kind,pushed_at,is_read,is_debug,debug_run_id,show_in_feed,title) VALUES (?,?,?,?,?,?,?,?)')
+          .run(batch.id, batch.kind, batch.pushedAt, batch.isRead ? 1 : 0, batch.isDebug ? 1 : 0, null, batch.showInFeed ? 1 : 0, null);
+        const insW = db.prepare('INSERT INTO widgets(id,batch_id,ord,manifest_json,bundle_hash,bundle_bytes) VALUES (?,?,?,?,?,?)');
+        for (const w of batch.widgets) insW.run(w.id, batch.id, w.order, JSON.stringify(w.manifest), w.bundle?.hash || null, w.bundle?.bytes || 0);
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+      return batch;
+    },
+  },
+  wsTicket: {
+    create: () => {
+      const db = ensure();
+      const now = Math.floor(Date.now() / 1000);
+      const fx = readFixture('ws-ticket.json') || {};
+      const t = { jti: 'local_' + Math.random().toString(36).slice(2), user_id: 'local-user', lane: fx.trafficLane || 'baseline', capabilities: fx.clientCapabilities || '', issued_at: now, expires_at: now + 60 };
+      db.prepare('INSERT INTO ws_tickets(jti,user_id,lane,capabilities,issued_at,expires_at) VALUES (?,?,?,?,?,?)')
+        .run(t.jti, t.user_id, t.lane, t.capabilities, t.issued_at, t.expires_at);
+      return t;
+    },
+  },
+};

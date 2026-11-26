@@ -32,3 +32,12 @@ data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
 - 强契约 BFF：batches / briefs / preferences / feature-flags / ws-ticket / feedback / generate
 - 今日页读真实批次；生成早报走确定性投影；简报 enabled 有守卫
 - 测试：冒烟脚本 `scripts/smoke.mjs`
+
+## 数据层（SQLite）
+- 默认后端：`node:sqlite`（`data/app.sqlite`，WAL 模式）；`STORE_BACKEND=json` 可回退 JSON。
+- 迁移：`server/data/migrations/*.sql` + `schema_migrations` 表，幂等执行。
+- 命令：
+  - `node scripts/db-check.mjs` 自检（表/计数/迁移）
+  - `node scripts/migrate-json-to-sqlite.mjs` 从 JSON 幂等迁移
+  - `node scripts/smoke.mjs` 冒烟（22 项：契约 + 页面 + 生成 + 守卫 + parity）
+- 对照：`GET /api/diag/store-parity` 校验 SQLite 与 JSON 语义一致。

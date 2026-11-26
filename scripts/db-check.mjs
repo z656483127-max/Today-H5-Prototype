@@ -1,0 +1,21 @@
+// 用法: node scripts/db-check.mjs
+// 断言 SQLite 已建表并种入 A 级 fixture 数据；失败退出码 1。
+import fs from 'node:fs';
+import path from 'node:path';
+const p = path.join(process.cwd(), 'data', 'app.sqlite');
+if (!fs.existsSync(p)) { console.error('FAIL: 缺少 data/app.sqlite'); process.exit(1); }
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+const db = new DatabaseSync(p);
+const q = (sql) => db.prepare(sql).get().c;
+const checks = {
+  batches: q('SELECT COUNT(*) AS c FROM batches'),
+  widgets: q('SELECT COUNT(*) AS c FROM widgets'),
+  briefs: q('SELECT COUNT(*) AS c FROM briefs'),
+  preferences: q('SELECT COUNT(*) AS c FROM brief_preferences'),
+  flags: q('SELECT COUNT(*) AS c FROM feature_flags'),
+  migrations: q('SELECT COUNT(*) AS c FROM schema_migrations'),
+};
+console.log(JSON.stringify(checks));
+const ok = checks.batches >= 10 && checks.widgets >= 44 && checks.briefs === 2 && checks.preferences === 2 && checks.migrations >= 1;
+console.log(ok ? 'PASS db-check' : 'FAIL db-check');
+process.exit(ok ? 0 : 1);
