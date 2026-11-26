@@ -17,6 +17,26 @@
   },
   "memories": [
     {
+      "id": "mem_5f82b8a76846",
+      "domain": "work",
+      "kind": "preference",
+      "content": "用户习惯每天 9 点查看一次日报",
+      "source": "chat",
+      "confidence": 0.8,
+      "createdAt": "2026-11-26T10:34:46.584Z",
+      "updatedAt": "2026-11-26T10:34:46.584Z"
+    },
+    {
+      "id": "mem_1e6e0b4a7d04",
+      "domain": "life",
+      "kind": "preference",
+      "content": "我每天 9 点看一次日报",
+      "source": "chat",
+      "confidence": 0.6,
+      "createdAt": "2026-11-26T10:34:46.063Z",
+      "updatedAt": "2026-11-26T10:34:46.063Z"
+    },
+    {
       "id": "mem_9684daca6277",
       "domain": "work",
       "kind": "preference",
@@ -821,11 +841,126 @@
       ],
       "createdAt": "2026-11-26T06:38:43.475Z",
       "isFinal": true
+    },
+    {
+      "id": "msg_1978aa961096",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "今天天气怎么样？"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:12.198Z"
+    },
+    {
+      "id": "msg_a2c0f3d3a324",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "上海今天阴，2.4–12.2°C，降水概率0%。早晚冷，白天还行，出门套件厚外套就够了。"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:12.925Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_68aa1bfadf3c",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你是谁‘"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:17.343Z"
+    },
+    {
+      "id": "msg_fe97c097b428",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "我是 Today，你的个人助理。能查天气、搜资讯、帮你建任务，也记得你每天 9 点要看日报。有事直接说。"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:18.531Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_153558ce0890",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你现在可以干什么"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:28.828Z"
+    },
+    {
+      "id": "msg_c92231bcade8",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "现在能帮你做这几件事：\n\n1. **查天气**——上海实时天气和今明两天预报\n2. **搜资讯**——今天的科技/生活类热点，可以指定主题\n3. **建任务**——你说\"提醒我\"\"帮我跟进\"，我就给你记成待办\n\n另外你每天 9 点看日报这事我记着。要现在来一份今天的资讯吗？"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:30.025Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_d8547612a933",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "提醒我"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:35.392Z"
+    },
+    {
+      "id": "msg_93d61bdc04d6",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "提醒你什么？说个具体的事和时间，我就给你建上。"
+        }
+      ],
+      "createdAt": "2026-11-26T10:33:36.365Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_deeb0ff850c0",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "记住：我每天 9 点看一次日报"
+        }
+      ],
+      "createdAt": "2026-11-26T10:34:46.062Z"
+    },
+    {
+      "id": "msg_7d9b174495a5",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "记下了，每天 9 点看日报。要我现在给你来一份今天的吗？"
+        }
+      ],
+      "createdAt": "2026-11-26T10:34:47.245Z",
+      "isFinal": true
     }
   ],
   "feedback": [],
   "usage": {
-    "turns": 9,
+    "turns": 14,
     "tokensIn": 0,
     "tokensOut": 0
   },

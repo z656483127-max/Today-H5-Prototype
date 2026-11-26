@@ -1,0 +1,22 @@
+# M5-4 本地/服务器部署编排
+services:
+  app:
+    build: .
+    image: today-replica:local
+    container_name: today-replica
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"   # 默认只绑本机；如需远程访问同时设置 OPERATOR_KEY
+    environment:
+      - NODE_ENV=production
+      - OPERATOR_KEY=${OPERATOR_KEY:-}
+      - STORE_BACKEND=${STORE_BACKEND:-sqlite}
+    volumes:
+      - ./data:/app/data
+      - ./backups:/app/backups
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

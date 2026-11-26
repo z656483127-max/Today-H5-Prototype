@@ -79,6 +79,10 @@ for (const ep of ['/api/conversations/messages?limit=5', '/api/messages/batch', 
   const r = await get(ep);
   ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
 }
+const healthOk = await get('/api/health');
+ok('GET /api/health 200', healthOk.status === 200);
+let hj2 = {}; try { hj2 = JSON.parse(healthOk.body); } catch (e) {}
+ok('health probe (status/db/backend)', hj2.status === 'ok' && hj2.db === 'ok' && !!hj2.backend);
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}

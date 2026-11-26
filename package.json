@@ -8,7 +8,9 @@
     "start": "next start -p 3000",
     "verify": "node scripts/verify.mjs",
     "db:check": "node scripts/db-check.mjs",
-    "db:migrate": "node scripts/migrate-json-to-sqlite.mjs"
+    "db:migrate": "node scripts/migrate-json-to-sqlite.mjs",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:restore": "node scripts/restore-db.mjs"
   },
   "dependencies": {
     "next": "15.5.6",

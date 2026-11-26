@@ -5,3 +5,4 @@ data/app.db.json
 *.log
 .DS_Store
 data/*.sqlite*
+backups/
