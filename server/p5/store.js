@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { validateProposal, validateTrace } from './schema.mjs';
 
 // P5-2（N9）隔离存储：独立 sqlite，绝不混用主库 data/app.sqlite
 // 幂等：主键 + INSERT OR IGNORE；事务：applyDecision 原子写入
@@ -34,6 +35,10 @@ export function openStore(dbPath) {
 
 // 原子决策落地：proposal + trace 同事务；任一步失败全回滚
 export function applyDecision(db, { proposal, trace }) {
+  const vp = validateProposal(proposal);
+  if (!vp.ok) return { ok: false, errors: vp.errors };
+  const vt = validateTrace(trace);
+  if (!vt.ok) return { ok: false, errors: vt.errors };
   const insP = db.prepare(`INSERT OR IGNORE INTO proposals (id,event_ids,route,action,reason,policy_version,status,approval_required,permissions_required,trace_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insT = db.prepare(`INSERT OR IGNORE INTO traces (id,correlation_id,event_id,decision_id,policy_version,caused_by,status,source_type,abstain_reason,ref,at) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   db.exec('BEGIN');

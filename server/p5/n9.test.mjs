@@ -17,6 +17,14 @@ function tmpDb() {
 const prop = { id: 'p1', eventIds: ['e1'], route: 'fast', action: 'card', reason: 'r', policyVersion: 'v1', status: 'proposed', approvalRequired: false, permissionsRequired: [], traceId: 't1' };
 const trace = { id: 't1', correlationId: 'c1', eventId: 'e1', policyVersion: 'v1', status: 'ok', sourceType: 'rule', at: '2026-11-26T00:00:00.000Z' };
 
+test('N9 边界：非法 proposal（坏 action）在存储层被拒，不落库', () => {
+  const { db } = tmpDb();
+  const bad = { ...prop, action: 'BAD' };
+  const r = applyDecision(db, { proposal: bad, trace });
+  assert.equal(r.ok, false);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM proposals').get().c, 0);
+});
+
 test('N9 事务：applyDecision 原子写入 proposal+trace', () => {
   const { db } = tmpDb();
   const r = applyDecision(db, { proposal: prop, trace });
@@ -49,9 +57,9 @@ test('N9 布控 fail-closed：proposed 状态入队被拒；approved 才能入�
   const approved = { ...prop, id: 'p2', status: 'approved' };
   const r2 = enqueue(db, approved, { authorizedBy: 'u', dest: 'sim-queue' });
   assert.equal(r2.ok, true);
-  const r3 = simulateRun(db, r2.queueId);
-  assert.equal(r3.status, 'executed');
-  const r4 = simulateRun(db, r2.queueId);
+  const r3 = simulateRun(db, r2.queueId, { user: 'u' });
+  assert.equal(r3.status, 'processed');
+  const r4 = simulateRun(db, r2.queueId, { user: 'u' });
   assert.equal(r4.ok, false, '重复执行被拒（非 queued 态）');
 });
 

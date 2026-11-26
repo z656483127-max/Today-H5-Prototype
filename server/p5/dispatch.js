@@ -1,7 +1,10 @@
-// P5-2（N9）布控雏形：仅 approved 的 proposal 可入队；模拟执行器不产生外部动作
+// P5-2/3 布控：仅 approved 且 authorizedBy 非空的 proposal 可入队（fail-closed）
 export function enqueue(db, proposal, { authorizedBy, dest }) {
   if (proposal.status !== 'approved') {
     return { ok: false, error: 'fail-closed: only approved proposals can be enqueued (got ' + proposal.status + ')' };
+  }
+  if (!authorizedBy) {
+    return { ok: false, error: 'fail-closed: authorizedBy required (permission denied)' };
   }
   const id = 'q-' + proposal.id;
   const ins = db.prepare(`INSERT OR IGNORE INTO queue (id,proposal_id,dest,authorized_by,status,created_at) VALUES (?,?,?,?,?,?)`);
@@ -9,10 +12,12 @@ export function enqueue(db, proposal, { authorizedBy, dest }) {
   return { ok: true, queueId: id };
 }
 
-export function simulateRun(db, queueId) {
-  const row = db.prepare('SELECT id, status FROM queue WHERE id = ?').get(queueId);
+// 加工（enrich）：queued→processed；必须同一 owner（跨用户隔离）
+export function simulateRun(db, queueId, { user } = {}) {
+  const row = db.prepare('SELECT id, status, authorized_by FROM queue WHERE id = ?').get(queueId);
   if (!row) return { ok: false, error: 'queue entry not found' };
+  if (user !== undefined && row.authorized_by !== user) return { ok: false, error: 'cross-user isolation: owner mismatch' };
   if (row.status !== 'queued') return { ok: false, error: 'not in queued state (' + row.status + ')' };
-  db.prepare("UPDATE queue SET status='executed', processed_at=? WHERE id=?").run(new Date().toISOString(), queueId);
-  return { ok: true, status: 'executed' };
+  db.prepare("UPDATE queue SET status='processed', processed_at=? WHERE id=?").run(new Date().toISOString(), queueId);
+  return { ok: true, status: 'processed' };
 }
