@@ -113,6 +113,24 @@ export const jsonStore = {
     },
     list: () => { const db = seedIfEmpty(); return db.feedbacks; },
   },
+  tasks: {
+    list: () => {
+      const db = seedIfEmpty();
+      return (db.tasks || []);
+    },
+  },
+  diaries: {
+    list: () => {
+      const db = seedIfEmpty();
+      return (db.diaries || []);
+    },
+  },
+  memories: {
+    overview: () => {
+      const db = seedIfEmpty();
+      return (db.memories || []);
+    },
+  },
   flags: {
     list: () => { const db = seedIfEmpty(); return db.feature_flags.map((f) => ({ key: f.key, value: JSON.parse(f.value), valueType: f.value_type, source: f.source, defaultValue: JSON.parse(f.default_value) })); },
   },

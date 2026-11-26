@@ -85,11 +85,36 @@ export function seedIfEmpty(db) {
   }
 }
 
+function seedContent(db) {
+  // 内容表 seed（幂等：按表计数判断）
+  const has = (t) => db.prepare('SELECT COUNT(*) AS c FROM ' + t).get().c > 0;
+  db.exec('BEGIN');
+  try {
+    if (!has('tasks')) {
+      const tasks = readFixture('tasks.json')?.data || [];
+      const ins = db.prepare('INSERT OR REPLACE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+      for (const t of tasks) ins.run(t.id, t.conversationId || null, t.name, t.description || '', t.status || null, t.taskType || null, t.threadId || null, JSON.stringify(t.labels || []), JSON.stringify(t.outputFiles || []), t.createdAt || null);
+    }
+    if (!has('diaries')) {
+      const diaries = readFixture('diaries.json')?.data || [];
+      const ins = db.prepare('INSERT OR REPLACE INTO diaries(date,title,diary,generated_at) VALUES (?,?,?,?)');
+      for (const d of diaries) ins.run(d.date, d.title, d.diary, d.generatedAt || null);
+    }
+    if (!has('memories')) {
+      const items = readFixture('memories-overview.json')?.data?.items || [];
+      const ins = db.prepare('INSERT OR REPLACE INTO memories(kind,state,full_content,plain_content,updated_at) VALUES (?,?,?,?,?)');
+      for (const m of items) ins.run(m.type, m.state || null, m.fullContent || '', m.plainContent || '', new Date().toISOString());
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
 function ensure() {
   if (!DatabaseSync) throw new Error('node:sqlite unavailable');
   const db = connect();
   migrate(db);
   seedIfEmpty(db);
+  seedContent(db);
   return db;
 }
 
@@ -144,6 +169,32 @@ export const sqliteStore = {
       return { ok: true };
     },
     list: () => ensure().prepare('SELECT * FROM feedbacks ORDER BY id').all(),
+  },
+  tasks: {
+    list: ({ limit = 50 } = {}) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({
+        object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
+        status: t.status, taskType: t.task_type, threadId: t.thread_id,
+        labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
+      }));
+    },
+  },
+  diaries: {
+    list: ({ limit = 50 } = {}) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM diaries ORDER BY date DESC LIMIT ?').all(limit).map((d) => ({
+        date: d.date, title: d.title, diary: d.diary, generatedAt: d.generated_at,
+      }));
+    },
+  },
+  memories: {
+    overview: () => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM memories ORDER BY id').all().map((m) => ({
+        type: m.kind, state: m.state, fullContent: m.full_content, plainContent: m.plain_content,
+      }));
+    },
   },
   flags: {
     list: () => ensure().prepare('SELECT * FROM feature_flags ORDER BY key').all().map((f) => ({
