@@ -1,24 +1,50 @@
 'use client';
-import { actions, useDemo } from '@/lib/demo';
+import { useEffect, useState } from 'react';
+import { EmptyState, Skeleton } from '@/components/ui';
 
 export default function ConnectorsPage() {
-  const [d] = useDemo();
+  const [state, setState] = useState('loading');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch('/api/connectors', { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (!alive) return;
+        const list = Array.isArray(j) ? j : (j.data || j.items || []);
+        setData(list);
+        setState(list.length ? 'ready' : 'empty');
+      } catch (e) { if (!alive) return; setError(e.message); setState('error'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+
   return (
     <div className="page">
-      <div className="page-head"><h1>连接应用</h1><span className="footnote">连上之后，它才能读你的日程、邮件和笔记</span></div>
-      <div className="list-wrap">
-        {d.connectors.map(c => (
-          <div key={c.id} className="row-item">
-            <div className="row-main">
-              <div className="row-title">{c.name}</div>
-              <div className="small">{c.category} · {c.desc}</div>
-            </div>
-            {c.status === 'connected'
-              ? <button className="pill" onClick={() => actions.toggleConnector(c.id)}>已连接（点此断开）</button>
-              : <button className="pill primary" onClick={() => actions.toggleConnector(c.id)}>连接</button>}
-          </div>
-        ))}
+      <div className="page-head">
+        <h1>连接应用</h1>
+        <span className="footnote">{state === 'ready' ? (Array.isArray(data) ? data.length : 0) + ' 项 · 来自本地后端' : '来自本地后端'}</span>
       </div>
+      {state === 'loading' ? <div className="list-wrap">{[1, 2, 3].map((i) => <Skeleton key={i} card />)}</div> : null}
+      {state === 'error' ? <EmptyState title="加载失败" desc={error} actionLabel="重试" actionHref="/settings/connectors" /> : null}
+      {state === 'empty' ? <EmptyState title="暂无数据" desc="后端暂无返回" actionLabel="刷新" actionHref="/settings/connectors" /> : null}
+      {state === 'ready' ? (<div className="list-wrap">{data.map((c) => (
+            <div className="row-item" key={c.id}>
+              <div className="row-main">
+                <div className="row-title">{c.name}</div>
+                <div className="small">{(c.description || '').slice(0, 80)}</div>
+                <div className="small" style={{ marginTop: 4 }}>
+                  {(c.platforms || []).map((p) => <span className="tag" key={p} style={{ marginRight: 4 }}>{p}</span>)}
+                  {c.authMethod ? <span className="footnote">授权：{c.authMethod}</span> : null}
+                </div>
+              </div>
+              <span className={c.connectable ? 'tag accent' : 'tag'}>{c.connectable ? '可连接' : '未开放'}</span>
+            </div>
+          ))}</div>) : null}
     </div>
   );
 }

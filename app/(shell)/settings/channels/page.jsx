@@ -1,30 +1,46 @@
 'use client';
-import { CHANNELS_LIVE } from '@/lib/fake';
+import { useEffect, useState } from 'react';
+import { EmptyState, Skeleton } from '@/components/ui';
 
-export default function ChannelsPage() {
+export default function THISPAGE() {
+  const [state, setState] = useState('loading');
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch('/api/channels', { cache: 'no-store' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        if (!alive) return;
+        const list = Array.isArray(j) ? j : (j.data || j.items || []);
+        setData(list);
+        setState(list.length ? 'ready' : 'empty');
+      } catch (e) { if (!alive) return; setError(e.message); setState('error'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+
   return (
     <div className="page">
-      <div className="page-head"><h1>连接聊天工具</h1></div>
-      <div className="row-item">
-        <div className="row-main">
-          <div className="row-title">默认聊天工具</div>
-          <div className="small">主动消息也会在这里推送给你</div>
-        </div>
-        <span className="pill">微信 ▾</span>
+      <div className="page-head">
+        <h1>连接聊天工具</h1>
+        <span className="footnote">{state === 'ready' ? (Array.isArray(data) ? data.length : 0) + ' 项 · 来自本地后端' : '来自本地后端'}</span>
       </div>
-      <div className="muted-label" style={{ marginTop: 16 }}>已连接</div>
-      <div className="list-wrap">
-        {CHANNELS_LIVE.connected.map((c) => (
-          <div className="row-item" key={c.id}>
-            <span className="dev-icon">{c.icon}</span>
-            <div className="row-main">
-              <div className="row-title">{c.name}</div>
-              <div className="small">{c.desc}</div>
+      {state === 'loading' ? <div className="list-wrap">{[1, 2, 3].map((i) => <Skeleton key={i} card />)}</div> : null}
+      {state === 'error' ? <EmptyState title="加载失败" desc={error} actionLabel="重试" actionHref="/settings/channels" /> : null}
+      {state === 'empty' ? <EmptyState title="暂无数据" desc="后端暂无返回" actionLabel="刷新" actionHref="/settings/channels" /> : null}
+      {state === 'ready' ? (<div className="list-wrap">{data.map((c) => (
+            <div className="row-item" key={c.id}>
+              <div className="row-main">
+                <div className="row-title">{c.name}</div>
+                <div className="small">{c.description || ('类型：' + c.type)}</div>
+              </div>
+              <span className="tag accent">已连接</span>
             </div>
-            <span className="ok">✓</span>
-          </div>
-        ))}
-      </div>
+          ))}</div>) : null}
     </div>
   );
 }

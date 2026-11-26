@@ -63,6 +63,10 @@ const health = await get('/api/health/overview');
 ok('GET /api/health/overview 200', health.status === 200);
 let hj = {}; try { hj = JSON.parse(health.body); } catch (e) {}
 ok('health shape (sections.keySignals)', hj.success === true && hj.data && hj.data.sections && Array.isArray(hj.data.sections.keySignals.items));
+for (const [ep, need] of [['/api/connectors','connector'], ['/api/devices','device'], ['/api/channels','channel'], ['/api/agent','agent'], ['/api/pricing/status','pricing'], ['/api/config','config']]) {
+  const r = await get(ep);
+  ok('GET ' + ep + ' 200', r.status === 200, 'status=' + r.status);
+}
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
