@@ -3,7 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const p = path.join(process.cwd(), 'data', 'app.sqlite');
-if (!fs.existsSync(p)) { console.error('FAIL: 缺少 data/app.sqlite'); process.exit(1); }
+if (!fs.existsSync(p)) {
+  // fresh-clone：按运行期方式初始化（connect→migrate→seed），再校验
+  const { sqliteStore } = await import('../server/store/sqlite.js');
+  sqliteStore.briefs.list();
+}
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 const db = new DatabaseSync(p);
 const q = (sql) => db.prepare(sql).get().c;

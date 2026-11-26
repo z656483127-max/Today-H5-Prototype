@@ -1104,11 +1104,57 @@
       ],
       "createdAt": "2026-11-26T10:34:47.245Z",
       "isFinal": true
+    },
+    {
+      "id": "msg_3b2942fc54d5",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好"
+        }
+      ],
+      "createdAt": "2026-11-26T20:46:03.853Z"
+    },
+    {
+      "id": "msg_46aa501824df",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好。今天日报还没看吧？要现在来一份吗？"
+        }
+      ],
+      "createdAt": "2026-11-26T20:46:04.645Z",
+      "isFinal": true
+    },
+    {
+      "id": "msg_6fdb180cc712",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你现在可以干什么"
+        }
+      ],
+      "createdAt": "2026-11-26T20:46:13.721Z"
+    },
+    {
+      "id": "msg_124aff2f03a5",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "三件事：\n\n1. **查天气**——上海实时+今明预报\n2. **搜资讯**——今天科技/生活热点，可指定主题\n3. **建任务**——\"提醒我\"\"帮我跟进\"这类，我记成待办\n\n另外每天 9 点看日报这事我记着。要现在来一份今天的资讯吗？"
+        }
+      ],
+      "createdAt": "2026-11-26T20:46:14.528Z",
+      "isFinal": true
     }
   ],
   "feedback": [],
   "usage": {
-    "turns": 14,
+    "turns": 16,
     "tokensIn": 0,
     "tokensOut": 0
   },
