@@ -1,9 +1,13 @@
+import fs from 'node:fs';
 // smoke test: A-level contracts + pages + store parity
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
 let pass = 0, fail = 0;
 const results = [];
+const FX_BRIEFS = JSON.parse(fs.readFileSync('server/fixtures/briefs.json','utf8'));
+const FX_PREFS = JSON.parse(fs.readFileSync('server/fixtures/preferences.json','utf8')).data;
 function ok(name, cond, extra) { if (cond) { pass++; results.push('PASS ' + name + (extra ? '  ' + extra : '')); } else { fail++; results.push('FAIL ' + name + (extra ? '  ' + extra : '')); } }
 async function get(p) { const r = await fetch(BASE + p); return { status: r.status, body: await r.text() }; }
+async function send(method, p, b) { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.text() }; }
 async function post(p, b) { const r = await fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }); return { status: r.status, body: await r.text() }; }
 
 const batches = await get('/api/today-pages/v2/batches?limit=5');
@@ -137,6 +141,53 @@ const ogBad = await get('/api/ongoings?group=bogus');
 ok('GET /api/ongoings?group=bogus 400', ogBad.status === 400, 'status=' + ogBad.status);
 const ogId = await get('/api/ongoings/__nope__');
 ok('GET /api/ongoings/{id} 404 SYNTHETIC', ogId.status === 404, 'status=' + ogId.status);
+// P1-2 简报配置写（OWN 契约；写后恢复原值，保持 parity 与状态干净）
+const brList = await get('/api/today-pages/v2/briefs');
+let _bid = '', _orig = null;
+try {
+  const items = JSON.parse(brList.body).data.items;
+  _bid = items[0].id;
+  _orig = { enabled: items[0].enabled, schedule: items[0].schedule };
+} catch (e) {}
+const prefs0 = await get('/api/today-pages/v2/briefs/preferences');
+let _pref0 = null;
+try { _pref0 = JSON.parse(prefs0.body).data[_bid]; } catch (e) {}
+if (_bid && _orig) {
+  const e1 = await send('PUT', '/api/today-pages/v2/briefs/' + _bid + '/enabled', { enabled: !_orig.enabled });
+  ok('PUT briefs/{param}/enabled 200', e1.status === 200, 'status=' + e1.status);
+  const e2 = await send('PUT', '/api/today-pages/v2/briefs/' + _bid + '/enabled', { enabled: !!_orig.enabled });
+  ok('PUT enabled restore', e2.status === 200, 'status=' + e2.status);
+  const e3 = await send('PUT', '/api/today-pages/v2/briefs/' + _bid + '/preference', { text: 'OWN preference smoke' });
+  ok('PUT briefs/{param}/preference 200', e3.status === 200, 'status=' + e3.status);
+  // 精确恢复为 fixture 值（保证 parity 与状态干净）
+  const fxItems = (FX_BRIEFS.data && (FX_BRIEFS.data.items || FX_BRIEFS.data.briefs)) || [];
+  for (const fb of fxItems) {
+    await send('PUT', '/api/today-pages/v2/briefs/' + fb.id + '/enabled', { enabled: !!fb.enabled });
+    if (fb.schedule) await send('PUT', '/api/today-pages/v2/briefs/' + fb.id + '/schedule', { schedule: fb.schedule });
+    const fp = FX_PREFS[fb.id];
+    if (fp) await send('PUT', '/api/today-pages/v2/briefs/' + fb.id + '/preference', { text: fp.text || '', version: fp.version });
+  }
+  const e5 = await send('PUT', '/api/today-pages/v2/briefs/__nope__/enabled', { enabled: true });
+  ok('PUT briefs 404', e5.status === 404, 'status=' + e5.status);
+}
+const e6 = await send('PUT', '/api/today-pages/v2/briefs/morning/enabled', { enabled: 'yes' });
+ok('PUT enabled invalid 400', e6.status === 400, 'status=' + e6.status);
+
+// P1-4 对象反馈本体（OWN 契约）
+const of1 = await send('POST', '/api/object-feedbacks', { objectType: 'card', objectId: 'w-smoke-1', rating: 5, labels: ['useful'], note: 'smoke' });
+ok('POST object-feedbacks 201', of1.status === 201, 'status=' + of1.status);
+let _ofId = '';
+try { _ofId = JSON.parse(of1.body).data.id; } catch (e) {}
+if (_ofId) {
+  const og1 = await get('/api/object-feedbacks/' + _ofId);
+  ok('GET object-feedbacks/{id} 200', og1.status === 200, 'status=' + og1.status);
+  const op1 = await send('PATCH', '/api/object-feedbacks/' + _ofId, { rating: 4 });
+  ok('PATCH object-feedbacks/{id} 200', op1.status === 200, 'status=' + op1.status);
+}
+const of2 = await send('POST', '/api/object-feedbacks', { objectType: 'card' });
+ok('POST object-feedbacks invalid 400', of2.status === 400, 'status=' + of2.status);
+const of3 = await get('/api/object-feedbacks/__nope__');
+ok('GET object-feedbacks 404', of3.status === 404, 'status=' + of3.status);
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}

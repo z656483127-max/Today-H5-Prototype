@@ -143,6 +143,18 @@ export const sqliteStore = {
     },
   },
   briefs: {
+    setEnabled: (briefId, enabled) => {
+      const db = ensure();
+      const now = new Date().toISOString();
+      const r = db.prepare('UPDATE briefs SET enabled=?, disabled_reason=?, disabled_at=? WHERE id=?')
+        .run(enabled ? 1 : 0, enabled ? null : 'user_disabled', enabled ? null : now, briefId);
+      return Number(r.changes) > 0 ? { ok: true, briefId, enabled } : { ok: false, error: 'brief not found' };
+    },
+    setSchedule: (briefId, schedule) => {
+      const db = ensure();
+      const r = db.prepare('UPDATE briefs SET schedule_json=? WHERE id=?').run(JSON.stringify(schedule || {}), briefId);
+      return Number(r.changes) > 0 ? { ok: true, briefId, schedule } : { ok: false, error: 'brief not found' };
+    },
     list: () => {
       const db = ensure();
       return db.prepare('SELECT * FROM briefs ORDER BY id').all().map((b) => ({
@@ -155,6 +167,14 @@ export const sqliteStore = {
     },
   },
   preferences: {
+    set: (briefId, text, opts = {}) => {
+      const db = ensure();
+      const v = (opts && opts.version) || 'own-' + Date.now().toString(36);
+      const cur = db.prepare('SELECT brief_id FROM brief_preferences WHERE brief_id=?').get(briefId);
+      if (cur) { db.prepare('UPDATE brief_preferences SET text=?, version_hash=? WHERE brief_id=?').run(text, v, briefId); return { ok: true, briefId, text, updated: true }; }
+      db.prepare('INSERT INTO brief_preferences(brief_id,text,version_hash,is_default,description) VALUES (?,?,?,?,?)').run(briefId, text, v, 0, '');
+      return { ok: true, briefId, text, created: true };
+    },
     get: () => {
       const db = ensure();
       const out = {};
@@ -162,6 +182,36 @@ export const sqliteStore = {
         out[p.brief_id] = { text: p.text, version: p.version_hash, isDefault: !!p.is_default, description: p.description };
       }
       return out;
+    },
+  },
+  objectFeedbacks: {
+    create: ({ id, objectType, objectId, rating = null, labels = [], note = null }) => {
+      const db = ensure();
+      const now = new Date().toISOString();
+      const fid = id || 'of-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      db.prepare('INSERT INTO object_feedbacks(id,object_type,object_id,rating,labels_json,note,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(fid, objectType, objectId, rating, JSON.stringify(labels || []), note, now, now);
+      return { ok: true, data: { id: fid, objectType, objectId, rating, labels: labels || [], note, createdAt: now, updatedAt: now, synthetic: true } };
+    },
+    get: (fid) => {
+      const db = ensure();
+      const r = db.prepare('SELECT * FROM object_feedbacks WHERE id=?').get(fid);
+      if (!r) return null;
+      return { id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at };
+    },
+    patch: (fid, patch) => {
+      const db = ensure();
+      const cur = db.prepare('SELECT * FROM object_feedbacks WHERE id=?').get(fid);
+      if (!cur) return null;
+      const now = new Date().toISOString();
+      const rating = patch.rating !== undefined ? patch.rating : cur.rating;
+      const labels = patch.labels !== undefined ? patch.labels : JSON.parse(cur.labels_json || '[]');
+      const note = patch.note !== undefined ? patch.note : cur.note;
+      db.prepare('UPDATE object_feedbacks SET rating=?, labels_json=?, note=?, updated_at=? WHERE id=?').run(rating, JSON.stringify(labels || []), note, now, fid);
+      return { id: fid, objectType: cur.object_type, objectId: cur.object_id, rating, labels: labels || [], note, createdAt: cur.created_at, updatedAt: now };
+    },
+    list: ({ limit = 50 } = {}) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
   feedback: {

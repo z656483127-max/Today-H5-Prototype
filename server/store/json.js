@@ -14,7 +14,7 @@ function readFixture(name) {
 
 function emptyDb() {
   return { batches: [], widgets: [], briefs: [], brief_preferences: [],
-           feedbacks: [], feature_flags: [], ws_tickets: [], events: [], seeded: false, seq: 0 };
+           feedbacks: [], feature_flags: [], ws_tickets: [], events: [], object_feedbacks: [], seeded: false, seq: 0 };
 }
 
 export function loadDb() {
@@ -85,6 +85,24 @@ export const jsonStore = {
     },
   },
   briefs: {
+    setEnabled: (briefId, enabled) => {
+      const db = seedIfEmpty();
+      const b = db.briefs.find((x) => x.id === briefId);
+      if (!b) return { ok: false, error: 'brief not found' };
+      b.enabled = enabled ? 1 : 0;
+      b.disabled_reason = enabled ? null : 'user_disabled';
+      b.disabled_at = enabled ? null : new Date().toISOString();
+      saveDb(db);
+      return { ok: true, briefId, enabled };
+    },
+    setSchedule: (briefId, schedule) => {
+      const db = seedIfEmpty();
+      const b = db.briefs.find((x) => x.id === briefId);
+      if (!b) return { ok: false, error: 'brief not found' };
+      b.schedule_json = JSON.stringify(schedule || {});
+      saveDb(db);
+      return { ok: true, briefId, schedule };
+    },
     list: () => {
       const db = seedIfEmpty();
       return db.briefs.map((b) => ({
@@ -97,12 +115,50 @@ export const jsonStore = {
     },
   },
   preferences: {
+    set: (briefId, text, opts = {}) => {
+      const db = seedIfEmpty();
+      const v = (opts && opts.version) || 'own-' + Date.now().toString(36);
+      const p = db.brief_preferences.find((x) => x.brief_id === briefId);
+      if (p) { p.text = text; p.version_hash = v; }
+      else db.brief_preferences.push({ brief_id: briefId, text, version_hash: v, is_default: 0, description: '' });
+      saveDb(db);
+      return { ok: true, briefId, text };
+    },
     get: () => {
       const db = seedIfEmpty();
       const out = {};
       for (const p of db.brief_preferences) out[p.brief_id] = { text: p.text, version: p.version_hash, isDefault: !!p.is_default, description: p.description };
       return out;
     },
+  },
+  objectFeedbacks: {
+    create: ({ id, objectType, objectId, rating = null, labels = [], note = null }) => {
+      const db = seedIfEmpty();
+      const now = new Date().toISOString();
+      const fid = id || 'of-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      const row = { id: fid, object_type: objectType, object_id: objectId, rating, labels_json: JSON.stringify(labels || []), note, created_at: now, updated_at: now };
+      db.object_feedbacks.push(row);
+      saveDb(db);
+      return { ok: true, data: { id: fid, objectType, objectId, rating, labels: labels || [], note, createdAt: now, updatedAt: now, synthetic: true } };
+    },
+    get: (fid) => {
+      const db = seedIfEmpty();
+      const r = (db.object_feedbacks || []).find((x) => x.id === fid);
+      return r ? { id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    },
+    patch: (fid, patch) => {
+      const db = seedIfEmpty();
+      const r = (db.object_feedbacks || []).find((x) => x.id === fid);
+      if (!r) return null;
+      const now = new Date().toISOString();
+      if (patch.rating !== undefined) r.rating = patch.rating;
+      if (patch.labels !== undefined) r.labels_json = JSON.stringify(patch.labels || []);
+      if (patch.note !== undefined) r.note = patch.note;
+      r.updated_at = now;
+      saveDb(db);
+      return { id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: now };
+    },
+    list: ({ limit = 50 } = {}) => { const db = seedIfEmpty(); return (db.object_feedbacks || []).slice(-limit).reverse().map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at })); },
   },
   feedback: {
     add: (widgetId, kind, payload) => {
