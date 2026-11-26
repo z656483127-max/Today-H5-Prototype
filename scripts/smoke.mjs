@@ -59,6 +59,10 @@ const mem = await get('/api/memories/overview');
 ok('GET /api/memories/overview 200', mem.status === 200);
 let mj = {}; try { mj = JSON.parse(mem.body); } catch (e) {}
 ok('memories shape (items[type/state/fullContent])', mj.success === true && Array.isArray(mj.data && mj.data.items) && mj.data.items[0] && mj.data.items[0].type && 'fullContent' in mj.data.items[0]);
+const health = await get('/api/health/overview');
+ok('GET /api/health/overview 200', health.status === 200);
+let hj = {}; try { hj = JSON.parse(health.body); } catch (e) {}
+ok('health shape (sections.keySignals)', hj.success === true && hj.data && hj.data.sections && Array.isArray(hj.data.sections.keySignals.items));
 const parity = await get('/api/diag/store-parity');
 ok('GET store-parity 200', parity.status === 200);
 let pp = {}; try { pp = JSON.parse(parity.body); } catch (e) {}
