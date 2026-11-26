@@ -27,7 +27,7 @@ const report = {
 };
 console.log(JSON.stringify(report, null, 2));
 // 基线（2026-11-26 清理后）：fake 5 页 / demo 5 处 / legacy 路由 2 条
-const BASELINE = { fake: 5, demo: 5, legacy: 2 };
+const BASELINE = { fake: 3, demo: 5, legacy: 2 };
 const grew = fakeUsers.length > BASELINE.fake || demoUsers.length > BASELINE.demo || legacyRoutes.length > BASELINE.legacy;
 const verdict = grew ? 'WARN boundaries (usage grew beyond baseline)' : 'PASS boundaries (within baseline)';
 console.error('baseline: ' + JSON.stringify(BASELINE) + ' | actual: fake=' + fakeUsers.length + ' demo=' + demoUsers.length + ' legacy=' + legacyRoutes.length);
