@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SETTINGS_NAV } from '@/lib/fake';
+import { SETTINGS_NAV } from '@/lib/ui/settings-nav';
 
 export default function SettingsLayout({ children }) {
   return (

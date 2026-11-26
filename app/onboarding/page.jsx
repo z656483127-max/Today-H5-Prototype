@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { actions } from '@/lib/demo';
-import { ONBOARDING_STEPS } from '@/lib/fake';
+import { ONBOARDING_STEPS } from '@/lib/ui/onboarding-steps';
 
 export default function OnboardingPage() {
   const [i, setI] = useState(0);

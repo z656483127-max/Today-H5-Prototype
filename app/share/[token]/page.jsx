@@ -1,4 +1,4 @@
-import { SHARE_SAMPLE } from '@/lib/fake';
+import { SHARE_SAMPLE } from '@/lib/demo/share-sample';
 import { BlockRenderer } from '@/components/ui';
 
 export default async function SharePage({ params }) {
