@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { briefOf } from '@/server/tomorrow/brief';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { guardOwner, expectedActor } from '@/server/tomorrow/actor';
 import { store } from '@/server/store';
@@ -38,6 +39,7 @@ export async function GET(request) {
     const decision = applied.decision;
     feeds.push({
       id: t.id,
+      brief: briefOf(t),
       decision,
       reason: 'OWN 规则版：' + (notInterested ? '已反馈不感兴趣' : decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || ''),
       source: '原文依据：' + (t.description || ''),

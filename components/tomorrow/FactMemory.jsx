@@ -1,0 +1,8 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {factsList,factSave,factDelete} from '@/lib/tomorrowClient';
+export default function FactMemory(){const [items,setItems]=useState(null),[error,setError]=useState(''),[text,setText]=useState(''),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false);
+async function load(){try{const r=await factsList();if(!r.ok)throw Error(r.message||'读取失败');setItems(r.items);setError('');}catch(e){setError(e.message);}}
+useEffect(()=>{load();},[]);
+async function act(fn){if(busy)return;setBusy(true);try{const r=await fn();if(!r.ok)throw Error(r.message||'保存失败');setText('');setEditing(null);await load();}catch(e){setError(e.message);}finally{setBusy(false);}}
+return <section className="batch"><h2>事实记忆</h2><p className="small">用户声明 · 尚未经独立核实 · 此处管理全局记忆</p>{error&&<div role="alert">{error}<button onClick={load}>重新读取</button></div>}{items===null&&!error?<p>正在读取…</p>:null}{items?.length===0?<p>尚无事实记忆</p>:null}{items?.map(f=><article className="card" key={f.factId}><p>{f.text}</p><p className="small">来源：{f.source||'UNKNOWN（手动录入）'} · 用户声明 · v{f.version}</p><button disabled={busy} onClick={()=>{setEditing(f);setText(f.text);}}>更正</button><button disabled={busy} onClick={()=>act(()=>factDelete(f.factId,f.version))}>删除</button></article>)}<textarea aria-label="事实记忆内容" maxLength={1000} value={text} onChange={e=>setText(e.target.value)}/><button disabled={busy||!text.trim()} onClick={()=>act(()=>factSave({text,scope:'global',source:editing?.source||null,...(editing?{factId:editing.factId,version:editing.version}:{})}))}>{editing?'保存更正':'记录声明'}</button>{editing&&<button onClick={()=>{setEditing(null);setText('');}}>取消更正</button>}</section>;}

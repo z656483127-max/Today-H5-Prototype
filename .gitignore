@@ -7,3 +7,6 @@ data/app.db.json
 data/*.sqlite*
 backups/
 data/tomorrow-state.json
+
+# Fact memory is local personal data.
+data/memory.json*

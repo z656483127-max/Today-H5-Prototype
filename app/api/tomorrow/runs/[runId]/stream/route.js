@@ -30,7 +30,7 @@ export async function GET(request, { params }) {
     async start(controller) {
       const send = (ev) => controller.enqueue(encoder.encode(sseEncode(ev)));
       try {
-        for await (const ev of streamRun(run, { draft })) {
+        for await (const ev of streamRun(run, { draft, delayMs: 40, signal: request.signal })) {
           send(ev);
         }
       } catch (e) {

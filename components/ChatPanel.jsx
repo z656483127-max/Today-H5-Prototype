@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
-import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent } from '@/lib/tomorrowClient';
+import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent, runStream } from '@/lib/tomorrowClient';
 
 // TM0-04：按实际模式显示（configured/enabled/gateOpen/requestMode），不用 hasKey 冒充 LIVE
 function modelLabel(m) {
@@ -24,6 +24,29 @@ export default function ChatPanel() {
   const [demo] = useDemo();
   const [recoverRun, setRecoverRun] = useState(null); // TM2：刷新后未完成 Run 的恢复入口
   const listRef = useRef(null);
+  const activeStream = useRef(null);
+  const sending = useRef(false);
+  useEffect(() => () => activeStream.current?.abort(), []);
+  const showStream = async (runId, id) => {
+    activeStream.current?.abort();
+    const controller = new AbortController(); activeStream.current = controller;
+    const parts = new Map(); let completed = false;
+    setStreaming(true);
+    try {
+      const result = await runStream(runId, { signal: controller.signal, onEvent: (ev, data) => {
+        if (controller.signal.aborted) return;
+        if (ev === 'run.chunk' && Number.isInteger(data.index)) parts.set(data.index, data.text);
+        if (ev === 'run.done' && !data.error) completed = true;
+        setMessages(ms => ms.map(m => m.id === id ? { ...m, streamText: [...parts].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('\n'), streamNote: completed ? '规则整理展示完成' : '正在展示规则整理…' } : m));
+      }});
+      if (!result.ok || !completed) throw new Error('流中断');
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      const recovered = await runGet(runId).catch(() => null);
+      if (controller.signal.aborted) return;
+      setMessages(ms => ms.map(m => m.id === id ? { ...m, streamText: recovered?.stream?.text || m.streamText, streamNote: recovered?.ok ? '流连接中断，已读回保存的预览；可继续确认' : '流连接中断；预览已保留，可刷新恢复' } : m));
+    } finally { if (activeStream.current === controller) setStreaming(false); }
+  };
 
   useEffect(() => {
     fetch('/api/state').then((r) => r.json()).then((j) => setModel(j.model || null)).catch(() => setModel(null));
@@ -43,7 +66,9 @@ export default function ChatPanel() {
 
   const send = async (textArg) => {
     const text = (textArg ?? input).trim();
-    if (!text || streaming) return;
+    if (!text || streaming || sending.current) return;
+    sending.current = true;
+    setStreaming(true);
     setInput('');
     setMessages((m) => [...m, { id: 'u'+Date.now(), role: 'user', text }]);
     // 缝合：优先走 Tomorrow 计划链（规则整理→预览→人工确认）。
@@ -56,7 +81,9 @@ export default function ChatPanel() {
         const opId = 'plan-' + (await sha16(text));
         const pv = await planPreview(text, opId);
         if (pv.ok && pv.draft) {
-          setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, runId: pv.runId, questions: pv.questions || [] }]);
+          const id = 'p' + Date.now();
+          setMessages((m) => [...m, { id, role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, runId: pv.runId, questions: pv.questions || [] }]);
+          try { await showStream(pv.runId, id); } finally { sending.current = false; }
           return;
         }
         fallbackNote = '［模式提示］规则整理未识别出行动事项，已回退演示聊天；本消息不产生行动清单。';
@@ -100,7 +127,7 @@ export default function ChatPanel() {
       if (/天气/.test(text)) actions.addCardTpl('weather');
     } catch (e) {
       setMessages((m) => m.map((x) => x.id===aid ? { ...x, text: '请求失败：' + e.message } : x));
-    } finally { setStreaming(false); }
+    } finally { sending.current = false; setStreaming(false); }
   };
 
   const confirmPlan = async (msg, decision) => {
@@ -201,6 +228,7 @@ export default function ChatPanel() {
           <div className="approval" key={m.id} style={{ display: 'block' }}>
             <div className="approval-title">📋 整理预览（规则模式 · 未保存）</div>
             <div className="row-title">{m.draft.title}</div>
+            {m.streamNote && <div className="small" aria-live="polite"><div>{m.streamNote}</div><div style={{whiteSpace:'pre-wrap'}}>{m.streamText}</div></div>}
             <ul className="small" style={{ margin: '6px 0', paddingLeft: 18 }}>
               {(m.draft.items || []).map((it, i) => (
                 <li key={i}>{it.what}{it.when ? '（' + it.when + '）' : '（时间待确认）'}{it.confirmNeeded ? ' · 待确认' : ''}</li>
@@ -214,8 +242,8 @@ export default function ChatPanel() {
             {m.status === 'preview' ? (
               <div className="approval-actions">
                 <div className="small" style={{ marginBottom: 6 }}>确认后由本地 worker 保存行动清单（规则模式，不接模型/外部动作）。</div>
-                <button className="pill primary" onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
-                <button className="pill" onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
+                <button className="pill primary" disabled={streaming} onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
+                <button className="pill" disabled={streaming} onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
               </div>
             ) : m.status === 'failed' ? (
               <div className="approval-actions">

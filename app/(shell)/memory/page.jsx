@@ -1,4 +1,5 @@
 'use client';
+import FactMemory from '@/components/tomorrow/FactMemory';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { prefsList, prefSave, prefDelete, taskStates, taskState } from '@/lib/tomorrowClient';
@@ -33,6 +34,7 @@ export default function MemoryPage() {
         <span className="footnote">来自本地后端 /v1/memories/overview</span>
       </div>
 
+      <FactMemory />
       <TomorrowMuted />
 
       <TomorrowPrefs />

@@ -216,9 +216,14 @@ function TomorrowFeed() {
                 <span className={'tag ' + (DEC_TONE[f.decision] || '')}>{DEC_LABEL[f.decision] || f.decision}</span>
                 <span className="footnote">{f.executionStatus} · {f.disposition}</span>
               </div>
-              <h3>{f.title}</h3>
+              <div className="small">结论</div><h3>{f.brief?.conclusion || f.title}</h3>
+              <dl className="small">
+                <dt>依据</dt><dd>{f.brief?.evidence?.length ? f.brief.evidence.join('；') : '未记录依据'}</dd>
+                <dt>不确定</dt><dd>{f.brief?.uncertainties?.length ? f.brief.uncertainties.join('；') : f.brief?.uncertaintyRecorded ? '规则整理未标出待确认项；不代表内容已核实' : '未记录不确定信息'}</dd>
+                <dt>出处</dt><dd>{f.brief?.source?.text || '原文来源 UNKNOWN'} · taskId：{f.id}{f.brief?.source?.runId ? ' · runId：' + f.brief.source.runId : ''}</dd>
+              </dl>
               <p className="small" style={{ margin: '6px 0 0' }}>{f.reason}</p>
-              <p className="small" style={{ margin: '4px 0 0' }}>{f.source}</p>
+
               <div className="small" style={{ margin: '4px 0 0', opacity: 0.7 }}>taskId：{f.id}</div>
               <div className="card-actions">
                 {f.disposition === 'pending' ? (
