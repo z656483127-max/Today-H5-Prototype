@@ -17,15 +17,31 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   const appendEvent = typeof tasks.appendEvent === 'function' ? (e) => tasks.appendEvent(e) : null;
   const finishAttempt = typeof tasks.finishAttempt === 'function' ? (f) => tasks.finishAttempt(f) : null;
 
+  const auditWarnings = [];
+  const writeReceipt = (receipt) => {
+    try {
+      const written = tasks.receipts.create(receipt);
+      if (written?.ok === false) throw new Error('receipt rejected');
+      return true;
+    } catch {
+      auditWarnings.push('receipt_write_failed');
+      return false;
+    }
+  };
   let attemptId = null;
   if (beginAttempt) {
-    try { const a = beginAttempt({ taskId: t.id, attempt, workerId, leaseToken, now: nowIso() }); attemptId = (a && a.attemptId) || null; } catch (e) { attemptId = null; }
+    try { const a = beginAttempt({ taskId: t.id, attempt, workerId, leaseToken, now: nowIso() }); attemptId = (a && a.attemptId) || null; } catch (e) { attemptId = null; auditWarnings.push('attempt_write_failed'); }
   }
   const ev = (kind, title, detail) => { if (appendEvent && attemptId) { try { appendEvent({ attemptId, kind, title, detail: detail || null, now: nowIso() }); } catch (e) {} } };
   const fin = (status, error) => { if (finishAttempt && attemptId) { try { finishAttempt({ attemptId, status, error: error || null, now: nowIso() }); } catch (e) {} } };
 
   ev('claimed', '认领任务');
-  taskStore.tasks.receipts.create({ id: receiptId, taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'started', createdAt: new Date().toISOString() });
+  const intentRecorded = writeReceipt({ id: receiptId, taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'started', createdAt: nowIso() });
+  if (!intentRecorded) {
+    const released = tasks.finishRun({ taskId: t.id, leaseToken, status: 'queued', result: null, now: nowMs() });
+    fin(released?.ok ? 'queued' : 'lost_lease', 'receipt_write_failed');
+    return { ok: false, claimed: true, taskId: t.id, attempt, status: released?.ok ? 'queued' : 'lost_lease', error: 'receipt_write_failed', auditWarnings };
+  }
   ev('started', '开始执行');
 
   // H1：heartbeat 生产循环——仅 handler 执行期间续租，settle（成功/失败/同步/异步）后清定时器。
@@ -78,7 +94,7 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
       done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'needs_reconciliation', result: { error: msg }, now: nowMs() });
     }
     if (!done?.ok) receiptStatus = 'unknown';
-    taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: receiptStatus, error: msg, createdAt: new Date().toISOString() });
+    writeReceipt({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: receiptStatus, error: msg, createdAt: new Date().toISOString() });
     ev('failed', '执行失败', msg);
     if (!done || !done.ok) {
       fin('lost_lease', msg);
@@ -94,15 +110,15 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   }
   const done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'succeeded', result, now: nowMs() });
   if (!done.ok) {
-    taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'unknown', error: 'lost_lease', createdAt: nowIso() });
+    writeReceipt({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'unknown', error: 'lost_lease', createdAt: nowIso() });
     fin('lost_lease', 'lost_lease');
     ev('failed', '执行失败', 'lost_lease');
     return { ok: false, claimed: true, taskId: t.id, attempt, status: 'lost_lease', error: 'lost_lease', receiptStatus: 'unknown', attemptId };
   }
   fin('succeeded', null);
   ev('finished', '执行完成');
-  taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'succeeded', resultRef: null, createdAt: new Date().toISOString() });
-  return { ok: true, claimed: true, taskId: t.id, attempt, status: 'succeeded', receiptId: receiptId, result, attemptId };
+  writeReceipt({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'succeeded', resultRef: null, createdAt: new Date().toISOString() });
+  return { ok: true, claimed: true, taskId: t.id, attempt, status: 'succeeded', receiptId: receiptId, result, attemptId, auditWarnings };
 }
 
 export function heartbeat(taskStore, taskId, { leaseToken, now = Date.now, leaseMs = 60000 } = {}) {

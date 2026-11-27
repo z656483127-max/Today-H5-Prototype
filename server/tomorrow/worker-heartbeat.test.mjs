@@ -23,3 +23,21 @@ for(const behavior of ['reject','throw','healthy']){
   assert.equal(receipts.at(-1).status,behavior==='healthy'?'succeeded':'unknown');
  });
 }
+
+for (const failureStage of ['started', 'succeeded']) {
+  test('receipt failure at ' + failureStage + ' preserves execution facts', async () => {
+    let executions = 0;
+    let persistedStatus = 'running';
+    const store = { tasks: {
+      claimQueued: () => ({ id: 'receipt-case', attempt: 1, lease_token: 'token' }),
+      finishRun: update => { persistedStatus = update.status; return { ok: true }; },
+      receipts: { create: receipt => { if (receipt.status === failureStage) throw new Error('disk unavailable'); } },
+    } };
+    const result = await runOne(store, () => { executions++; return { saved: true }; });
+    assert.equal(executions, failureStage === 'started' ? 0 : 1);
+    assert.equal(persistedStatus, failureStage === 'started' ? 'queued' : 'succeeded');
+    assert.equal(result.ok, failureStage === 'succeeded');
+    assert.ok(result.auditWarnings.includes('receipt_write_failed'));
+  });
+}
+
