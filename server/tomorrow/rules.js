@@ -1,5 +1,6 @@
 // Tomorrow DEMO 规则端口（rule/mock）：把用户输入的明日事项整理成结构化行动清单。
 // 诚实约束：不编造精确时间、联系人与事实；缺失标待确认；不输出未校准的自信分数。
+import { buildEvidence } from './evidenceChain.js';
 const DAY = ['明天', '后天', '今天', '本周', '下周', '月底'];
 const SLOT = ['凌晨', '早上', '上午', '中午', '下午', '傍晚', '晚上', '夜里'];
 const MAX_LEN = 2000;
@@ -80,7 +81,7 @@ export function generateChecklist(text) {
     draft: {
       title,
       items,
-      evidence: { sourceText: source, quotes: [...new Set(items.map((i) => i.sourceQuote))] },
+      evidence: buildEvidence({ sourceText: source, quotes: [...new Set(items.map((i) => i.sourceQuote))], refs: items.map((_, i) => 'item:' + i) }),
       uncertainties,
       mode: 'rule',
       modeLabel: '规则演示（模拟生成）',

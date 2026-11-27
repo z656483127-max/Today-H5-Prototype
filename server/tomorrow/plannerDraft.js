@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {buildEvidence} from './evidenceChain.js';
 const Item=z.object({what:z.string().trim().min(1).max(1000),when:z.string().trim().min(1).max(120).nullable(),sourceQuote:z.string().min(1).max(2000),confirmNeeded:z.boolean(),note:z.string().max(500).nullable()}).strict();
 const Draft=z.object({title:z.string().trim().min(1).max(120),items:z.array(Item).min(1).max(20),uncertainties:z.array(z.string().min(1).max(500)).max(20)}).strict();
 const Abstain=z.object({abstain:z.literal(true),reason:z.string().min(1).max(500)}).strict();
@@ -11,5 +12,5 @@ export function parsePlannerDraft(text,inputText,mode) {
     if(!inputText.includes(item.sourceQuote))return {ok:false,error:'fabricated_quote'};
     if(item.when!==null&&!item.sourceQuote.includes(item.when))return {ok:false,error:'unsupported_time'};
   }
-  return {ok:true,draft:{...checked.data,evidence:{sourceText:inputText,quotes:[...new Set(checked.data.items.map(i=>i.sourceQuote))]},mode:mode==='real'?'real-model':'fake-model',modeLabel:mode==='real'?'模型建议（需人工确认）':'假供应商演练（非真实模型）',schemaVersion:'planner-draft-v1'}};
+  return {ok:true,draft:{...checked.data,evidence:buildEvidence({sourceText:inputText,quotes:[...new Set(checked.data.items.map(i=>i.sourceQuote))],refs:checked.data.items.map((_,i)=>'item:'+i)}),mode:mode==='real'?'real-model':'fake-model',modeLabel:mode==='real'?'模型建议（需人工确认）':'假供应商演练（非真实模型）',schemaVersion:'planner-draft-v1'}};
 }

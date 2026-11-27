@@ -1,13 +1,15 @@
 // Four-layer brief from persisted task results. Missing evidence stays explicit.
+// H4：evidence 经 normalizeEvidence 归一（旧形状/异常数据补默认值），出处带 refs/url/occurredAt/freshUntil。
+import { normalizeEvidence } from './evidenceChain.js';
 export function briefOf(task) {
   const r = task.result || {};
-  const e = r.evidence || {};
-  const quotes = Array.isArray(e.quotes) ? e.quotes.filter(x => typeof x === 'string') : [];
+  const e = normalizeEvidence(r.evidence);
+  const quotes = e.quotes;
   return {
     conclusion: typeof r.title === 'string' ? r.title : task.name || '未提供结论',
-    evidence: quotes.length ? quotes : (typeof e.sourceText === 'string' && e.sourceText ? [e.sourceText] : []),
+    evidence: quotes.length ? quotes : (e.sourceText ? [e.sourceText] : []),
     uncertainties: Array.isArray(r.uncertainties) ? r.uncertainties.filter(x => typeof x === 'string') : [],
     uncertaintyRecorded: Array.isArray(r.uncertainties),
-    source: { taskId: task.id, runId: r.runId || null, type: 'user_input', text: e.sourceText || r.sourceText || null },
+    source: { taskId: task.id, runId: r.runId || null, type: 'user_input', text: e.sourceText || r.sourceText || null, refs: e.refs, url: e.url, occurredAt: e.occurredAt, freshUntil: e.freshUntil },
   };
 }

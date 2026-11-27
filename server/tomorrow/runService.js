@@ -19,6 +19,9 @@ export function payloadHashOf(text,refs=[],mode='rule'){return hash('payload|'+S
 
 function snapshot(draft) {
   if(!draft||typeof draft.title!=='string'||!draft.title.trim()||!Array.isArray(draft.items)||!draft.items.length||draft.items.length>20||!Array.isArray(draft.uncertainties)||draft.uncertainties.some(u=>typeof u!=='string')||typeof draft.evidence?.sourceText!=='string'||!Array.isArray(draft.evidence.quotes)||draft.evidence.quotes.some(q=>typeof q!=='string'))return null;
+  // H4：证据链新增字段按"存在才校验"（旧快照无 refs 仍合法）；类型错则拒
+  const ev=draft.evidence;
+  if((ev.refs!==undefined&&(!Array.isArray(ev.refs)||ev.refs.some(r=>typeof r!=='string')))||(ev.url!==undefined&&ev.url!==null&&typeof ev.url!=='string')||(ev.occurredAt!==undefined&&ev.occurredAt!==null&&typeof ev.occurredAt!=='string')||(ev.freshUntil!==undefined&&ev.freshUntil!==null&&typeof ev.freshUntil!=='string'))return null;
   if(draft.items.some(i=>!i||typeof i.what!=='string'||!i.what.trim()||(i.when!==null&&typeof i.when!=='string')||typeof i.sourceQuote!=='string'||typeof i.confirmNeeded!=='boolean'))return null;
   const {memoryContext,...base}=draft;
   return JSON.parse(JSON.stringify({...base,schemaVersion:base.schemaVersion||'run-draft-v1'}));
