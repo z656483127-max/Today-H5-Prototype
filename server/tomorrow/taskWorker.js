@@ -77,6 +77,7 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
       receiptStatus = 'unknown';
       done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'needs_reconciliation', result: { error: msg }, now: nowMs() });
     }
+    if (!done?.ok) receiptStatus = 'unknown';
     taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: receiptStatus, error: msg, createdAt: new Date().toISOString() });
     ev('failed', '执行失败', msg);
     if (!done || !done.ok) {
@@ -93,6 +94,7 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   }
   const done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'succeeded', result, now: nowMs() });
   if (!done.ok) {
+    taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'unknown', error: 'lost_lease', createdAt: nowIso() });
     fin('lost_lease', 'lost_lease');
     ev('failed', '执行失败', 'lost_lease');
     return { ok: false, claimed: true, taskId: t.id, attempt, status: 'lost_lease', error: 'lost_lease', receiptStatus: 'unknown', attemptId };
