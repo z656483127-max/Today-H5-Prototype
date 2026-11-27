@@ -161,6 +161,20 @@ export const jsonStore = {
     },
     list: ({ limit = 50 } = {}) => { const db = seedIfEmpty(); return (db.object_feedbacks || []).slice(-limit).reverse().map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at })); },
   },
+  preferences: {
+    create: ({ id, ownerId, text, createdAt, updatedAt }) => {
+      const db = seedIfEmpty();
+      if (!db.preferences) db.preferences = [];
+      const i = db.preferences.findIndex((x) => x.id === id);
+      const row = { id, owner_id: ownerId, text, created_at: createdAt || new Date().toISOString(), updated_at: updatedAt || new Date().toISOString() };
+      if (i >= 0) db.preferences[i] = row; else db.preferences.push(row);
+      saveDb(db); return { ok: true, id };
+    },
+    get: (id) => { const db = seedIfEmpty(); const r = (db.preferences || []).find((x) => x.id === id); return r ? { id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
+    listByOwner: (ownerId) => { const db = seedIfEmpty(); return (db.preferences || []).filter((x) => x.owner_id === ownerId).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).map((r) => ({ id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at })); },
+    updateText: ({ id, ownerId, text, updatedAt }) => { const db = seedIfEmpty(); const t = (db.preferences || []).find((x) => x.id === id && x.owner_id === ownerId); if (!t) return { ok: false }; t.text = text; t.updated_at = updatedAt || new Date().toISOString(); saveDb(db); return { ok: true }; },
+    remove: ({ id, ownerId }) => { const db = seedIfEmpty(); const before = (db.preferences || []).length; db.preferences = (db.preferences || []).filter((x) => !(x.id === id && x.owner_id === ownerId)); const removed = db.preferences.length !== before; if (removed) saveDb(db); return { ok: true, removed }; },
+  },
   feedback: {
     add: (widgetId, kind, payload) => {
       const db = seedIfEmpty();

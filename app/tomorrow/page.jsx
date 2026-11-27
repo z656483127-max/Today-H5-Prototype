@@ -30,6 +30,9 @@ export default function TomorrowEntry() {
 
   const [tasks, setTasks] = useState([]);
   const [feed, setFeed] = useState({ items: [], status: "loading", error: null });
+  const [prefs, setPrefs] = useState({ items: [], status: "loading", error: null });
+  const [prefEdit, setPrefEdit] = useState(null);
+  const [prefNew, setPrefNew] = useState("");
   const [tasksStatus, setTasksStatus] = useState("loading");
   const [tasksError, setTasksError] = useState(null);
 
@@ -60,6 +63,43 @@ export default function TomorrowEntry() {
     } catch (e) { setFeed({ items: [], status: "error", error: { object: "error", code: "network", message: String(e) } }); }
   };
 
+  const loadPrefs = async (tk) => {
+    const t = tk || token;
+    if (!t) return;
+    setPrefs({ items: [], status: "loading", error: null });
+    try {
+      const r = await fetch("/api/tomorrow/preferences", { headers: { "x-p5-session": t }, cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) setPrefs({ items: j.items || [], status: "ready", error: null });
+      else setPrefs({ items: [], status: "error", error: { object: "error", code: j.code, message: j.message || ("读取失败（" + r.status + "）") } });
+    } catch (e) { setPrefs({ items: [], status: "error", error: { object: "error", code: "network", message: String(e) } }); }
+  };
+
+  const savePref = async (id, text) => {
+    if (busy || !token) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/tomorrow/preferences", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify(id ? { id, text } : { text }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setPrefs((p) => ({ ...p, error: { object: "error", code: j.code, message: j.message || ("保存失败（" + r.status + "）") } }));
+      setPrefEdit(null); setPrefNew("");
+      await loadPrefs(); await loadFeed();
+    } catch (e) { setPrefs((p) => ({ ...p, error: { object: "error", code: "network", message: String(e) } })); }
+    finally { setBusy(false); }
+  };
+
+  const delPref = async (id) => {
+    if (busy || !token) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/tomorrow/preferences/" + encodeURIComponent(id), { method: "DELETE", headers: { "x-p5-session": token } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setPrefs((p) => ({ ...p, error: { object: "error", code: j.code, message: j.message || ("删除失败（" + r.status + "）") } }));
+      await loadPrefs(); await loadFeed();
+    } catch (e) { setPrefs((p) => ({ ...p, error: { object: "error", code: "network", message: String(e) } })); }
+    finally { setBusy(false); }
+  };
+
   const loadTasks = async (tk) => {
     const t = tk || token;
     if (!t) return;
@@ -73,7 +113,7 @@ export default function TomorrowEntry() {
   };
 
   useEffect(() => { ensureSession(); }, []);
-  useEffect(() => { if (token) { loadTasks(token); loadFeed(token); } }, [token]);
+  useEffect(() => { if (token) { loadTasks(token); loadFeed(token); loadPrefs(token); } }, [token]);
 
   const composeText = (d) => [d.title, d.items, d.basis].filter((x) => x && String(x).trim()).join("。");
 
@@ -230,15 +270,42 @@ export default function TomorrowEntry() {
         {feed.status === "ready" && feed.items.map((f) => (
           <div key={f.id} style={{ marginBottom: 8 }}>
             <FeedCard feed={{ id: f.id, decision: f.decision, reason: f.reason, source: f.source, title: f.title }} status="ready" />
+            <p className="hint" style={{ marginLeft: 12 }}>任务ID：{f.id} · 执行：{f.executionStatus} · 处置：{f.disposition}</p>
           </div>
         ))}
         <p className="hint">决策为 OWN 规则版（非 user_state 判断）：已保存未完成=现在给 · 已完成=简洁形态 · 稍后=延后 · 执行未成功=不给。来源=原文依据。</p>
       </section>
 
-      <section className="card muted">
-        <h2>④ 显式偏好（批次B 接线，本批为组件占位）</h2>
-        <PreferenceCard preference={null} status="empty" />
-        <p className="hint">接线后：查看/修改/删除一条显式偏好，后续呈现遵守。</p>
+      <section className="card">
+        <h2>④ 显式偏好（真实持久化 · 查看/修改/删除）</h2>
+        {prefs.status === "loading" && <p className="hint">读取偏好…</p>}
+        {prefs.status === "error" && (
+          <div className="err"><p>{prefs.error?.message || "读取失败"}</p><button className="btn ghost" onClick={() => loadPrefs()}>重试</button></div>
+        )}
+        {prefs.status === "ready" && prefs.items.length === 0 && <PreferenceCard preference={null} status="empty" />}
+        {prefs.status === "ready" && prefs.items.map((pf) => (
+          <div key={pf.id} style={{ marginBottom: 8 }}>
+            <PreferenceCard
+              preference={{ id: pf.id, label: pf.text, summary: "更新：" + pf.updatedAt, updatedAt: pf.updatedAt }}
+              status="ready"
+              readOnly={busy}
+              onModify={(p) => setPrefEdit({ id: p.id, text: pf.text })}
+              onDelete={(p) => delPref(p.id)}
+            />
+            {prefEdit && prefEdit.id === pf.id && (
+              <div className="row">
+                <input value={prefEdit.text} onChange={(e) => setPrefEdit({ id: pf.id, text: e.target.value })} placeholder="修改偏好文本" />
+                <button className="btn" disabled={busy} onClick={() => savePref(pf.id, prefEdit.text)}>保存修改</button>
+                <button className="btn ghost" disabled={busy} onClick={() => setPrefEdit(null)}>取消</button>
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="row">
+          <input value={prefNew} onChange={(e) => setPrefNew(e.target.value)} placeholder="新增偏好，例如：默认简洁呈现" />
+          <button className="btn" disabled={busy || !prefNew.trim()} onClick={() => savePref(null, prefNew)}>新增偏好</button>
+        </div>
+        <p className="hint">生效规则（OWN）：偏好含「简洁」→ 今日卡片从「现在给」降级为「简洁形态」；删除后恢复。保存/删除后今日卡片立即重读。</p>
       </section>
 
       <footer className="hint">

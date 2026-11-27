@@ -215,6 +215,32 @@ export const sqliteStore = {
       return db.prepare('SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
+  preferences: {
+    create: ({ id, ownerId, text, createdAt, updatedAt }) => {
+      const db = ensure();
+      db.prepare('INSERT OR REPLACE INTO preferences(id,owner_id,text,created_at,updated_at) VALUES (?,?,?,?,?)').run(id, ownerId, text, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());
+      return { ok: true, id };
+    },
+    get: (id) => {
+      const db = ensure();
+      const r = db.prepare('SELECT * FROM preferences WHERE id=?').get(id);
+      return r ? { id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    },
+    listByOwner: (ownerId) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM preferences WHERE owner_id=? ORDER BY updated_at DESC').all(ownerId).map((r) => ({ id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at }));
+    },
+    updateText: ({ id, ownerId, text, updatedAt }) => {
+      const db = ensure();
+      const r = db.prepare('UPDATE preferences SET text=?, updated_at=? WHERE id=? AND owner_id=?').run(text, updatedAt || new Date().toISOString(), id, ownerId);
+      return { ok: Number(r.changes) > 0 };
+    },
+    remove: ({ id, ownerId }) => {
+      const db = ensure();
+      const r = db.prepare('DELETE FROM preferences WHERE id=? AND owner_id=?').run(id, ownerId);
+      return { ok: true, removed: Number(r.changes) > 0 };
+    },
+  },
   feedback: {
     add: (widgetId, kind, payload) => {
       const db = ensure();
