@@ -170,6 +170,16 @@ export const jsonStore = {
     list: () => { const db = seedIfEmpty(); return db.feedbacks; },
   },
   tasks: {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
+      const db = seedIfEmpty();
+      if (!db.tasks) db.tasks = [];
+      const row = { object: 'task', id, conversationId, name, description, status, taskType, threadId, labels: labels || [], outputFiles: outputFiles || [], createdAt: createdAt || new Date().toISOString() };
+      const i = db.tasks.findIndex((x) => x.id === id);
+      if (i >= 0) db.tasks[i] = row; else db.tasks.push(row);
+      saveDb(db);
+      return { ok: true, id };
+    },
+    get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
     list: () => {
       const db = seedIfEmpty();
       return (db.tasks || []);

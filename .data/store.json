@@ -1150,11 +1150,34 @@
       ],
       "createdAt": "2026-11-26T20:46:14.528Z",
       "isFinal": true
+    },
+    {
+      "id": "msg_24f864663bbf",
+      "role": "user",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好"
+        }
+      ],
+      "createdAt": "2026-11-27T03:06:54.218Z"
+    },
+    {
+      "id": "msg_fca3077fdb3a",
+      "role": "assistant",
+      "parts": [
+        {
+          "type": "text",
+          "text": "你好。要现在来份今天的资讯吗？"
+        }
+      ],
+      "createdAt": "2026-11-27T03:06:55.336Z",
+      "isFinal": true
     }
   ],
   "feedback": [],
   "usage": {
-    "turns": 16,
+    "turns": 17,
     "tokensIn": 0,
     "tokensOut": 0
   },

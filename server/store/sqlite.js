@@ -2,7 +2,7 @@
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
 import path from 'node:path';
-import { backfillSources, ingestEvents } from '../pipeline/collect';
+import { backfillSources, ingestEvents } from '../pipeline/collect.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'app.sqlite');
@@ -224,6 +224,18 @@ export const sqliteStore = {
     list: () => ensure().prepare('SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
+      const db = ensure();
+      db.prepare('INSERT OR REPLACE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString());
+      return { ok: true, id };
+    },
+    get: (id) => {
+      const db = ensure();
+      const t = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
+      if (!t) return null;
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at };
+    },
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
       return db.prepare('SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({

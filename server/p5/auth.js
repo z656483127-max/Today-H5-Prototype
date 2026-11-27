@@ -32,3 +32,7 @@ export function verifySession(token, opts = {}) {
   if (data.exp <= now) return { ok: false, error: 'expired' };
   return { ok: true, actor: data.actor, exp: data.exp };
 }
+// 路由统一入口：测试隔离显式开启 allowInsecure 时才允许 insecure 会话
+export function verifyRequestSession(token, env = process.env) {
+  return verifySession(token, { allowInsecure: env.P5_SESSION_ALLOW_INSECURE === '1' });
+}

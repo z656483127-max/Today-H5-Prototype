@@ -10,6 +10,7 @@ export default function P5ConsolePage() {
   const [dry, setDry] = useState(null);
   const [demo, setDemo] = useState(null);
   const [error, setError] = useState('');
+  const [loop, setLoop] = useState({ text: '', token: '', correlationId: '', proposalId: '', result: '' });
   const seqRef = useRef({ n: 0 });
   const ctlRef = useRef({ active: true });
 
@@ -18,6 +19,10 @@ export default function P5ConsolePage() {
       const r = await fetch(u, { cache: 'no-store' });
       return { ok: r.ok, status: r.status, body: r.ok ? await r.json() : null };
     };
+    try {
+      const sr2 = await fetch('/api/p5/session-demo', { method: 'POST', cache: 'no-store' });
+      if (sr2.ok) { const j2 = await sr2.json(); setLoop((l) => ({ ...l, token: (j2.data && j2.data.token) || '' })); }
+    } catch (e) { /* 演示会话不可用 → 卡片显示提示 */ }
     await loadP5(fetchJson, seqRef.current, (s) => {
       if (s.kind === 'loading') setPhase('loading');
       if (s.kind === 'ready') { setPhase('ready'); setStatus(s.status); setDry(s.dry); setDemo(s.demo); setError(''); }
@@ -98,6 +103,46 @@ export default function P5ConsolePage() {
         ) : null}
         <div className="footnote" style={{ marginTop: 8 }}>{demo && demo.body ? demo.body.note : ''}</div>
         <div className="footnote" style={{ marginTop: 4 }}>自动模拟（非人工授权）；真实执行/外部动作关闭</div>
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <div className="card-top"><span className="tag accent">闭环演示（OWN：输入→批准→任务→反馈）</span><span className="footnote">{loop.token ? '会话已就绪（演示会话）' : '需 P5_SESSION_ALLOW_INSECURE=1 才有演示会话'}</span></div>
+        <div className="list-wrap" style={{ marginTop: 8 }}>
+          <div className="row-item">
+            <input className="input" placeholder="创建任务：核对演示报告" value={loop.text} onChange={(e) => setLoop({ ...loop, text: e.target.value })} style={{ flex: 1 }} />
+            <button className="pill" disabled={!loop.token} onClick={async () => {
+              const cid = 'c-' + Math.random().toString(36).slice(2, 10);
+              try {
+                const r = await fetch('/api/p5/loop/proposals', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': loop.token }, body: JSON.stringify({ text: loop.text || '创建任务：核对演示报告', correlationId: cid }) });
+                const j = await r.json();
+                setLoop({ ...loop, correlationId: cid, proposalId: (j.data && j.data.id) || '', result: JSON.stringify(j).slice(0, 300) });
+              } catch (e) { setLoop({ ...loop, result: String(e) }); }
+            }}>创建</button>
+          </div>
+          {loop.proposalId ? (
+            <div className="row-item">
+              <span className="tag">{loop.proposalId}</span>
+              {['approved', 'rejected'].map((d) => (
+                <button key={d} className="pill" onClick={async () => {
+                  try {
+                    const r = await fetch('/api/p5/loop/decide', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': loop.token }, body: JSON.stringify({ operationId: 'op-' + Math.random().toString(36).slice(2, 10), proposalId: loop.proposalId, decision: d, reason: 'demo' }) });
+                    const j = await r.json();
+                    setLoop({ ...loop, result: JSON.stringify(j).slice(0, 400) });
+                  } catch (e) { setLoop({ ...loop, result: String(e) }); }
+                }}>{d === 'approved' ? '批准' : '拒绝'}</button>
+              ))}
+              <button className="pill" onClick={async () => {
+                try {
+                  const r = await fetch('/api/p5/loop/trace?correlationId=' + encodeURIComponent(loop.correlationId), { headers: { 'x-p5-session': loop.token }, cache: 'no-store' });
+                  const j = await r.json();
+                  setLoop({ ...loop, result: JSON.stringify(j.data || j).slice(0, 600) });
+                } catch (e) { setLoop({ ...loop, result: String(e) }); }
+              }}>查看轨迹</button>
+            </div>
+          ) : null}
+          {loop.result ? <div className="small" style={{ marginTop: 4 }}>{loop.result}</div> : null}
+        </div>
+        <div className="footnote" style={{ marginTop: 4 }}>模拟执行仅写 OWN 本地任务；真实模型/观测/外部动作关闭</div>
       </div>
     </div>
   );
