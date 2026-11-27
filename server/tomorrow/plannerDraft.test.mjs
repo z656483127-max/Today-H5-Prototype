@@ -1,0 +1,19 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {parsePlannerDraft} from './plannerDraft.js';
+import {modelPreview} from './modelPreview.js';
+import {createPlannerGateway} from '../ports/plannerGateway.js';
+import {createFakePlannerProvider} from '../ports/fakePlanner.js';
+import {createMemoryStore} from './memory.js';
+const text='明天上午整理方案';
+const payload=()=>({title:'方案',items:[{what:'整理方案',when:'明天上午',sourceQuote:text,confirmNeeded:false,note:null}],uncertainties:[]});
+test('strict draft constructs evidence from current input',()=>{const r=parsePlannerDraft(JSON.stringify(payload()),text,'fake');assert.equal(r.ok,true);assert.equal(r.draft.mode,'fake-model');assert.deepEqual(r.draft.evidence.quotes,[text]);});
+test('malformed/empty/tool-bearing drafts cannot become executable proposals',()=>{for(const value of ['bad',JSON.stringify({...payload(),tools:[{name:'send'}]}),JSON.stringify({...payload(),items:[]})])assert.equal(parsePlannerDraft(value,text,'fake').ok,false);});
+test('fabricated quote and unsupported precise time are refused',()=>{const p=payload();p.items[0].sourceQuote='外部捏造来源';assert.equal(parsePlannerDraft(JSON.stringify(p),text,'fake').error,'fabricated_quote');p.items[0].sourceQuote=text;p.items[0].when='09:00';assert.equal(parsePlannerDraft(JSON.stringify(p),text,'fake').error,'unsupported_time');});
+test('abstention is a distinct outcome, not an empty saved task',()=>{assert.equal(parsePlannerDraft(JSON.stringify({abstain:true,reason:'缺少事项'}),text,'fake').error,'abstained');});
+test('offline preview completes input→provider→validation→reference without a task executor',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'model-preview-'));const memoryStore=createMemoryStore({filePath:path.join(dir,'memory.json')});const f=memoryStore.save('a',{text:'这条背景不是新待办',scope:'global'}).fact;const gateway=createPlannerGateway({provider:createFakePlannerProvider()});const r=await modelPreview({text,actor:'a',requestId:'r',memoryRefs:[{factId:f.factId,version:1}],memoryStore,gateway});assert.equal(r.ok,true);assert.equal(r.canExecute,false);assert.equal(r.draft.items.length,1);assert.equal(r.draft.memoryContext[0].text,f.text);assert.equal(r.usage.source,'unknown');assert.deepEqual(fs.readdirSync(dir),['memory.json']);});
+test('memory changed during provider work blocks preview acceptance',async()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'model-stale-'));const memoryStore=createMemoryStore({filePath:path.join(dir,'memory.json')});const f=memoryStore.save('a',{text:'背景',scope:'global'}).fact;const gateway=createPlannerGateway({provider:{kind:'fake',async complete(){memoryStore.remove('a',f.factId,1);return {text:JSON.stringify(payload()),finish:'stop'};}}});const r=await modelPreview({text,actor:'a',requestId:'r',memoryRefs:[{factId:f.factId,version:1}],memoryStore,gateway});assert.equal(r.status,409);assert.equal(r.draft,undefined);});
+test('invalid input or forged reference is rejected before provider',async()=>{let calls=0;const gateway=createPlannerGateway({provider:{kind:'fake',async complete(){calls++;return {text:'',finish:'stop'};}}});assert.equal((await modelPreview({text:'',actor:'a',requestId:'r',gateway})).status,400);assert.equal((await modelPreview({text,actor:'a',requestId:'r',gateway,memoryRefs:[{}]})).status,400);assert.equal(calls,0);});
+
+test('fake provider conservatively clears combined time absent from literal quote',async()=>{const gateway=createPlannerGateway({provider:createFakePlannerProvider()});const r=await modelPreview({text:'明天上午整理方案，下午联系供应商',actor:'a',requestId:'common-time',gateway});assert.equal(r.ok,true);assert.equal(r.draft.items.length,2);assert.equal(r.draft.items[1].when,null);assert.equal(r.draft.items[1].confirmNeeded,true);});
