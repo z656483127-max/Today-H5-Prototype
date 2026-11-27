@@ -43,6 +43,24 @@ export function isAuthorizedFor(db, proposalId, actor) {
   return isAuthorized(approvalRow(db, proposalId), actor);
 }
 
+// H1：审批状态机读取（只读、纯判定）。expired 仅针对未决审批（decision 为 pending 且
+// 未 revoke、未 consume，且 now > expires_at）；已决审批过期仍走既有 canExecute/consume
+// 语义，行为不变。fail-closed：expired 视为未授权。
+export function approvalState(db, proposalId, now = Date.now) {
+  const row = approvalRow(db, proposalId);
+  if (!row) return { state: 'missing' };
+  const t = typeof now === 'function' ? now() : now;
+  const expired = row.expires_at != null && t >= row.expires_at; // 与 recordApproval/canExecute 的 G09 判定一致
+  if (row.decision === Q2.PENDING && !row.revoked_at && !row.consumed_at) {
+    if (expired) return { state: 'expired', reason: 'approval expired before decision (pending past expires_at)' };
+    return { state: 'pending' };
+  }
+  if (row.revoked_at) return { state: 'revoked' };
+  if (row.consumed_at) return { state: 'consumed' };
+  if (row.decision === Q2.APPROVED) return { state: 'approved' };
+  return { state: row.decision }; // rejected
+}
+
 function validExpiry(v) {
   if (v === null || v === undefined) return null;
   if (!Number.isSafeInteger(v) || v < 0) return undefined; // 非法：NaN/Infinity/字符串/负数 → 拒绝
@@ -79,7 +97,7 @@ export function recordApproval(db, { operationId, proposalId, actor, decision, r
   try {
     const row = approvalRow(db, proposalId);
     if (!row) { db.exec('ROLLBACK'); return { ok: false, error: 'approval not created (pending first)' }; }
-    if (row.expires_at != null && Date.now() >= row.expires_at) { db.exec('ROLLBACK'); return { ok: false, error: 'approval expired' }; } // G09
+    if (row.expires_at != null && Date.now() >= row.expires_at) { db.exec('ROLLBACK'); return { ok: false, state: 'expired', error: 'approval expired' }; } // G09 + H1：显式标记 expired
     if (row.decision !== Q2.PENDING) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: already decided (' + row.decision + ')' }; }
     if (row.subject_hash !== subjectHash(proposal)) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: approval bound to different payload' }; }
     if (!isAuthorized(row, actor)) { db.exec('ROLLBACK'); return { ok: false, error: 'not authorized to decide this approval' }; }
@@ -129,7 +147,12 @@ export function consumeExecution(db, { operationId, proposalId }) {
   db.exec('BEGIN');
   try {
     const g = consumeExecutionInTx(db, { proposalId });
-    if (g.changes === 0) { db.exec('ROLLBACK'); return { ok: false, error: 'cannot execute: revoked or already consumed or not approved' }; }
+    if (g.changes === 0) {
+      db.exec('ROLLBACK');
+      const st = approvalState(db, proposalId);
+      if (st.state === 'expired') return { ok: false, state: 'expired', error: 'cannot execute: approval expired before decision' }; // H1：fail-closed 明确原因
+      return { ok: false, error: 'cannot execute: revoked or already consumed or not approved' };
+    }
     const result = { ok: true, executed: true };
     opPut(db, operationId, h, result);
     db.exec('COMMIT');
@@ -144,6 +167,8 @@ export function enqueueGuarded(db, proposal, { actor }) {
     const row = approvalRow(db, proposal.id);
     if (!isAuthorized(row, actor)) return { ok: false, error: 'not authorized to enqueue this approval' };
     if (row.subject_hash !== subjectHash(proposal)) return { ok: false, error: 'conflict: approval bound to different payload' };
+    const st = approvalState(db, proposal.id);
+    if (st.state === 'expired') return { ok: false, state: 'expired', error: 'fail-closed: approval expired before decision' }; // H1：未决过期 → 未授权
     if (!canExecute(db, proposal.id)) return { ok: false, error: 'fail-closed: approval required and not approved' };
   }
   return enqueue(db, { ...proposal, status: 'approved' }, { authorizedBy: actor, dest: 'sim-queue' });

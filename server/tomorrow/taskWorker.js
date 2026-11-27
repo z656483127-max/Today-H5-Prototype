@@ -1,15 +1,41 @@
 // G10 v2 任务 worker：认领(fencing token) → Receipt(started) → await handler → 完成/失败分类。
 // F1 async await；F2 lease_token fencing；F3 接管保留 checkpoint（store 层）；F4 未知结果不自动重试。
+// H1：attempt/event 台账（task_attempts/task_events）+ handler 执行期间 heartbeat 生产循环 + settled/lost_lease 落状态。
 import { randomUUID } from 'node:crypto';
 
-export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 60000, workerId = 'w1', maxAttempts = 3, operationId, taskId } = {}) {
-  const t = taskStore.tasks.claimQueued({ now: typeof now === 'function' ? now() : now, leaseMs, workerId, taskId });
+export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 60000, workerId = 'w1', maxAttempts = 3, operationId, taskId, heartbeatIntervalMs } = {}) {
+  const nowMs = () => (typeof now === 'function' ? now() : now);
+  const nowIso = () => new Date(nowMs()).toISOString();
+  const t = taskStore.tasks.claimQueued({ now: nowMs(), leaseMs, workerId, taskId });
   if (!t) return { ok: true, claimed: false };
   const attempt = t.attempt || 1;
   const leaseToken = t.lease_token;
   const receiptId = 'rcpt-' + randomUUID();
-  const nowMs = () => (typeof now === 'function' ? now() : now);
+  // H1：台账方法可选（json 后端/假 store 不实现时整体降级，不改变既有执行语义）
+  const tasks = taskStore.tasks || {};
+  const beginAttempt = typeof tasks.beginAttempt === 'function' ? (a) => tasks.beginAttempt(a) : null;
+  const appendEvent = typeof tasks.appendEvent === 'function' ? (e) => tasks.appendEvent(e) : null;
+  const finishAttempt = typeof tasks.finishAttempt === 'function' ? (f) => tasks.finishAttempt(f) : null;
+
+  let attemptId = null;
+  if (beginAttempt) {
+    try { const a = beginAttempt({ taskId: t.id, attempt, workerId, leaseToken, now: nowIso() }); attemptId = (a && a.attemptId) || null; } catch (e) { attemptId = null; }
+  }
+  const ev = (kind, title, detail) => { if (appendEvent && attemptId) { try { appendEvent({ attemptId, kind, title, detail: detail || null, now: nowIso() }); } catch (e) {} } };
+  const fin = (status, error) => { if (finishAttempt && attemptId) { try { finishAttempt({ attemptId, status, error: error || null, now: nowIso() }); } catch (e) {} } };
+
+  ev('claimed', '认领任务');
   taskStore.tasks.receipts.create({ id: receiptId, taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'started', createdAt: new Date().toISOString() });
+  ev('started', '开始执行');
+
+  // H1：heartbeat 生产循环——仅 handler 执行期间续租，settle（成功/失败/同步/异步）后清定时器。
+  const intervalMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0 ? heartbeatIntervalMs : Math.max(5000, Math.floor(leaseMs / 3));
+  let hb = null;
+  if (typeof tasks.heartbeat === 'function') {
+    hb = setInterval(() => { try { tasks.heartbeat({ taskId: t.id, leaseToken, now: nowMs(), leaseMs }); } catch (e) {} }, intervalMs);
+    if (typeof hb.unref === 'function') hb.unref(); // 心跳不得单独阻止进程退出
+  }
+
   let result;
   try {
     result = handler(t);
@@ -18,27 +44,44 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
     const msg = String((e && e.message) || e).slice(0, 200);
     const safeRetry = !!(e && e.safeRetry);
     let next;
+    let done;
+    let receiptStatus = 'failed';
     if (safeRetry && attempt < maxAttempts) {
       next = 'queued';
-      taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'queued', result: { error: msg, retryable: true }, now: nowMs() });
-      taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'failed', error: msg, createdAt: new Date().toISOString() });
+      done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'queued', result: { error: msg, retryable: true }, now: nowMs() });
     } else if (safeRetry) {
       next = 'failed';
-      taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'failed', result: { error: msg, exhausted: true }, now: nowMs() });
-      taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'failed', error: msg, createdAt: new Date().toISOString() });
+      done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'failed', result: { error: msg, exhausted: true }, now: nowMs() });
     } else {
       // F4：结果未知 → 不自动重试，转对账
       next = 'needs_reconciliation';
-      const done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'needs_reconciliation', result: { error: msg }, now: nowMs() });
-      taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'unknown', error: msg, createdAt: new Date().toISOString() });
-      return { ok: false, claimed: true, taskId: t.id, attempt, status: next, receiptStatus: 'unknown', lostLease: !done.ok, error: msg };
+      receiptStatus = 'unknown';
+      done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'needs_reconciliation', result: { error: msg }, now: nowMs() });
     }
-    return { ok: next === 'queued', claimed: true, taskId: t.id, attempt, status: next, receiptStatus: 'failed', error: msg };
+    taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: receiptStatus, error: msg, createdAt: new Date().toISOString() });
+    ev('failed', '执行失败', msg);
+    if (!done || !done.ok) {
+      fin('lost_lease', msg);
+      return { ok: false, claimed: true, taskId: t.id, attempt, status: next, receiptStatus, lostLease: true, error: msg, attemptId };
+    }
+    fin(next, msg);
+    if (next === 'needs_reconciliation') {
+      return { ok: false, claimed: true, taskId: t.id, attempt, status: next, receiptStatus, lostLease: false, error: msg, attemptId };
+    }
+    return { ok: next === 'queued', claimed: true, taskId: t.id, attempt, status: next, receiptStatus, error: msg, attemptId };
+  } finally {
+    if (hb) clearInterval(hb);
   }
   const done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'succeeded', result, now: nowMs() });
-  if (!done.ok) return { ok: false, claimed: true, taskId: t.id, attempt, error: 'lost_lease', receiptStatus: 'unknown' };
+  if (!done.ok) {
+    fin('lost_lease', 'lost_lease');
+    ev('failed', '执行失败', 'lost_lease');
+    return { ok: false, claimed: true, taskId: t.id, attempt, status: 'lost_lease', error: 'lost_lease', receiptStatus: 'unknown', attemptId };
+  }
+  fin('succeeded', null);
+  ev('finished', '执行完成');
   taskStore.tasks.receipts.create({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'succeeded', resultRef: null, createdAt: new Date().toISOString() });
-  return { ok: true, claimed: true, taskId: t.id, attempt, status: 'succeeded', receiptId: receiptId, result };
+  return { ok: true, claimed: true, taskId: t.id, attempt, status: 'succeeded', receiptId: receiptId, result, attemptId };
 }
 
 export function heartbeat(taskStore, taskId, { leaseToken, now = Date.now, leaseMs = 60000 } = {}) {

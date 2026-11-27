@@ -319,6 +319,39 @@ export const sqliteStore = {
       const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
+    // H1：任务执行台账（013_task_attempts.sql）。仅新增方法，不动既有行为。
+    beginAttempt: ({ taskId, attempt, workerId, leaseToken, now }) => {
+      const db = ensure();
+      const attemptId = 'att-' + randomUUID();
+      db.prepare('INSERT INTO task_attempts(id,task_id,attempt,status,worker_id,lease_token,started_at) VALUES (?,?,?,?,?,?,?)')
+        .run(attemptId, taskId, attempt, 'running', workerId || null, leaseToken || null, now || new Date().toISOString());
+      return { ok: true, attemptId };
+    },
+    finishAttempt: ({ attemptId, status, error, now }) => {
+      const db = ensure();
+      const r = db.prepare('UPDATE task_attempts SET status=?, error=?, finished_at=? WHERE id=?')
+        .run(status, error || null, now || new Date().toISOString(), attemptId);
+      return { ok: Number(r.changes) > 0 };
+    },
+    appendEvent: ({ attemptId, kind, title, detail, now }) => {
+      const db = ensure();
+      const seq = db.prepare('SELECT COALESCE(MAX(seq),0) AS m FROM task_events WHERE attempt_id=?').get(attemptId).m + 1;
+      db.prepare('INSERT INTO task_events(id,attempt_id,seq,kind,title,detail,at) VALUES (?,?,?,?,?,?,?)')
+        .run('evt-' + randomUUID(), attemptId, seq, kind, title, detail || null, now || new Date().toISOString());
+      return { ok: true, seq };
+    },
+    listAttempts: (taskId) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM task_attempts WHERE task_id=? ORDER BY attempt ASC, started_at ASC').all(taskId).map((r) => ({
+        id: r.id, taskId: r.task_id, attempt: r.attempt, status: r.status, workerId: r.worker_id, leaseToken: r.lease_token, startedAt: r.started_at, finishedAt: r.finished_at, error: r.error,
+      }));
+    },
+    listEvents: (attemptId) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM task_events WHERE attempt_id=? ORDER BY seq ASC').all(attemptId).map((r) => ({
+        id: r.id, attemptId: r.attempt_id, seq: r.seq, kind: r.kind, title: r.title, detail: r.detail, at: r.at,
+      }));
+    },
     update: (id, patch) => {
       const db = ensure();
       const cur = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
