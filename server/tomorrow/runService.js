@@ -162,7 +162,14 @@ function reconcileCompletedRun(taskStore, run, draftVersion) {
   // Recover only the exact frozen draft already executed for this Run.
   if (['executing', 'failed'].includes(run.status) && run.taskId === planTaskId(run.operationId)) {
     const completed = taskStore.tasks.get(run.taskId);
-    const result = completed?.result || null;
+    let result = completed?.result ?? null;
+    if (result === null && typeof completed?.result_json === 'string') {
+      try {
+        result = JSON.parse(completed.result_json);
+      } catch {
+        return null;
+      }
+    }
     if (completed?.status === 'succeeded' && result?.runId === run.id && result?.draftVersion === draftVersion) {
       taskStore.runs.updateStatus({ id: run.id, status: 'succeeded', resultRef: run.taskId, error: auditWarningsOf(run).length ? run.error : null });
       return { ok: true, duplicate: true, reconciled: true, auditWarnings:auditWarningsOf(run), run: taskStore.runs.get(run.id), task: completed };

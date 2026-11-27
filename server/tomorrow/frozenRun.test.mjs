@@ -238,3 +238,16 @@ test('interrupted concurrent streams leave a clean frozen draft for readback',as
   assert.equal(read().stream.replayed,true);
   assert.equal(read().stream.text,fullTextOf(run,draft));
 });
+test('JSON recovery reuses the exact committed result without re-executing',async()=>{
+  const {recoverRun}=await import('./runService.js');
+  const preview=acceptRun(jsonStore,args('json-completed-recovery'));
+  const runId=preview.run.id;
+  const finished=await confirmRun(jsonStore,{actor,runId,draftVersion:1,memoryStore});
+  assert.equal(finished.ok,true);
+  jsonStore.runs.updateStatus({id:runId,status:'executing',resultRef:null});
+  const recovered=recoverRun(jsonStore,{actor,runId});
+  assert.equal(recovered.reconciled,true);
+  assert.equal(recovered.run.resultRef,finished.task.id);
+  assert.equal(recovered.task.attempt,finished.task.attempt);
+  assert.equal(recovered.task.result_json,finished.task.result_json);
+});
