@@ -64,3 +64,13 @@ test('W1 门禁：providerConfigured != providerEnabled（有 key ≠ 已授权�
   assert.equal(cap.providerConfigured(), true);
   assert.equal(mdl.modelStatus().providerEnabled, false);
 });
+
+test('F3 legacy 门禁：REAL_MODEL 关 + 合成 key + fetch stub → lib/llm.complete 0 外呼 mock', async () => {
+  let fetched = 0;
+  globalThis.fetch = async () => { fetched++; return { ok: true, json: async () => ({ choices: [{ message: { content: 'x' } }], usage: {} }) }; };
+  delete process.env.REAL_MODEL_ENABLED;
+  const llm = await import('../../lib/llm.js');
+  const r = await llm.complete({ messages: [{ role: 'user', content: 'hi' }] });
+  assert.equal(r.mocked, true);
+  assert.equal(fetched, 0, '门禁关时旧适配器也不外呼');
+});

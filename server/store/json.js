@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'app.db.json');
 const FIXTURES = path.join(process.cwd(), 'server', 'fixtures');
 
@@ -175,11 +175,23 @@ export const jsonStore = {
       if (!db.tasks) db.tasks = [];
       const row = { object: 'task', id, conversationId, name, description, status, taskType, threadId, labels: labels || [], outputFiles: outputFiles || [], createdAt: createdAt || new Date().toISOString() };
       const i = db.tasks.findIndex((x) => x.id === id);
-      if (i >= 0) db.tasks[i] = row; else db.tasks.push(row);
+      if (i >= 0) return { ok: true, id, created: false }; // 不覆写用户编辑
+      db.tasks.push(row);
+      saveDb(db);
+      return { ok: true, id, created: true };
+    },
+    get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
+    update: (id, patch) => {
+      const db = seedIfEmpty();
+      const t = (db.tasks || []).find((x) => x.id === id);
+      if (!t) return { ok: false, error: 'not found' };
+      if (patch.name !== undefined) t.name = patch.name;
+      if (patch.status !== undefined) t.status = patch.status;
+      if (patch.description !== undefined) t.description = patch.description;
       saveDb(db);
       return { ok: true, id };
     },
-    get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
+    remove: (id) => { const db = seedIfEmpty(); const before = (db.tasks || []).length; db.tasks = (db.tasks || []).filter((x) => x.id !== id); if (db.tasks.length !== before) saveDb(db); return { ok: true, removed: db.tasks.length !== before }; },
     list: () => {
       const db = seedIfEmpty();
       return (db.tasks || []);

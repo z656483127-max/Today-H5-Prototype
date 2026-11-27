@@ -13,8 +13,8 @@ process.env.P5_SESSION_SECRET = 'w3-test-secret';
 const { openP5Store, closeP5Store } = await import('./persist.js');
 const svc = await import('./proposalService.js');
 const { store } = await import('../store/index.js');
-const { revokeApproval } = await import('./approve.js');
-const { createProposalFromText, decide, feedbackLoop, traceOf } = svc;
+const { revokeApproval, enqueueGuarded, subjectHash } = await import('./approve.js');
+const { createProposalFromText, decide, feedbackLoop, traceOf, proposalFromText } = svc;
 const text = '创建任务：核对演示报告';
 const cid = () => 'c-' + Math.random().toString(36).slice(2, 8);
 const opId = () => 'op-' + Math.random().toString(36).slice(2, 8);
@@ -118,7 +118,7 @@ test('W3 负向：任务写失败 → 补偿（consumed_at 清空，无半条记
   const broken = { tasks: { create: () => { throw new Error('db down'); }, get: () => null } };
   const d1 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: broken });
   assert.equal(d1.ok, false);
-  assert.equal(d1.compensated, true);
+  assert.equal(d1.error, 'db down', '任务写失败返回错误');
   const row = db.prepare('SELECT consumed_at FROM approvals WHERE proposal_id=?').get(r.proposal.id);
   assert.equal(row.consumed_at, null, 'consumed_at 已补偿清空');
   const d2 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
@@ -144,4 +144,65 @@ test('W3 红线：全程 0 出站调用（真实模型/观测/动作关闭）', 
   decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
   feedbackLoop({ feedbackId: 'f-' + c, proposalId: r.proposal.id, kind: 'not_interested' });
   assert.equal(fetched, 0, '闭环全程 0 出站调用');
+});
+
+// ---- F1/F2/F4 回归（Codex 复审修复）----
+
+test('F1 权限：Alice 批准后，Bob 以新 operationId 重试 → 拒绝、无任务', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  assert.equal(decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store }).ok, true);
+  const d2 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'bob', decision: 'approved', proposal: r.proposal, taskStore: store });
+  assert.equal(d2.ok, false);
+  assert.match(d2.error, /not authorized/);
+});
+
+test('F1 权限：跨 owner 读轨迹 → 拒绝', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  const tr = traceOf(c, store, 'bob');
+  assert.equal(tr.ok, false);
+  assert.match(tr.error, /not authorized/);
+  assert.equal(traceOf(c, store, 'alice').ok, true);
+});
+
+test('F2 恢复：任务写失败重试后，执行轨迹 = 1 且任务存在', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  const broken = { tasks: { create: () => { throw new Error('db down'); }, get: () => null, remove: () => ({ ok: true }) } };
+  const d1 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: broken });
+  assert.equal(d1.ok, false);
+  const d2 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
+  assert.equal(d2.ok, true);
+  const tr = traceOf(c, store, 'alice');
+  assert.equal(tr.traces.filter((t) => t.sourceType === 'simulated-executor').length, 1, '执行轨迹恰 1 条');
+  assert.ok(tr.task, '任务存在');
+});
+
+test('F2 幂等：重放不覆写用户已编辑字段', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  const d1 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
+  store.tasks.update(d1.task.id, { name: '用户改名', status: 'done' });
+  const d2 = decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
+  assert.equal(d2.ok, true);
+  const t = store.tasks.get(d1.task.id);
+  assert.equal(t.name, '用户改名', '重放不得覆写用户编辑');
+  assert.equal(t.status, 'done');
+});
+
+test('F4 载荷绑定：enqueueGuarded 对已批准但改 action 的 proposal → 拒绝', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
+  const changed = { ...r.proposal, action: 'ignore' };
+  const q = enqueueGuarded(openP5Store(), changed, { actor: 'alice' });
+  assert.equal(q.ok, false);
+  assert.match(q.error, /different payload/);
+});
+
+test('F4 载荷绑定：subjectHash 含 reason（改 reason → hash 不同）', () => {
+  const a = subjectHash(proposalFromText('创建任务：核对演示报告', 'c1'));
+  const b = subjectHash({ ...proposalFromText('创建任务：核对演示报告', 'c1'), reason: '别的' });
+  assert.notEqual(a, b);
 });

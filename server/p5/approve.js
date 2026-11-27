@@ -2,14 +2,15 @@ import { createHash } from 'node:crypto';
 import { Q2 } from './schema.mjs';
 import { enqueue } from './dispatch.js';
 
-// P1-B/W1 审批：四态单向 + 资源权限（owner/approvers）+ 载荷绑定（subject_hash）
+// 审批：四态单向 + 资源权限（owner/approvers）+ 载荷绑定（subject_hash 含全部业务字段）
 const hashOf = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
 const nowIso = () => new Date().toISOString();
 
+// 规范化载荷：包含实际写入业务对象/执行语义的全部字段（reason 会写入任务 description）
 export function subjectHash(proposal) {
   return hashOf({
     id: proposal.id, eventIds: proposal.eventIds, route: proposal.route, action: proposal.action,
-    policyVersion: proposal.policyVersion, status: proposal.status,
+    reason: proposal.reason, policyVersion: proposal.policyVersion, status: proposal.status,
     approvalRequired: !!proposal.approvalRequired, permissionsRequired: proposal.permissionsRequired || [],
     traceId: proposal.traceId,
   });
@@ -26,14 +27,20 @@ function opPut(db, operationId, payloadHash, result) {
 }
 
 function approvalRow(db, proposalId) {
-  return db.prepare('SELECT actor, decision, revoked_at, subject_hash, approvers_json FROM approvals WHERE proposal_id = ?').get(proposalId);
+  return db.prepare('SELECT actor, decision, revoked_at, consumed_at, subject_hash, approvers_json FROM approvals WHERE proposal_id = ?').get(proposalId);
 }
+
 function isAuthorized(row, actor) {
   if (!row || !actor) return false;
   if (row.actor === actor) return true;
   let approvers = [];
   try { approvers = JSON.parse(row.approvers_json || '[]'); } catch (e) { approvers = []; }
   return approvers.includes(actor);
+}
+
+// 对象级授权（供 decide/入队/轨迹读取统一使用）
+export function isAuthorizedFor(db, proposalId, actor) {
+  return isAuthorized(approvalRow(db, proposalId), actor);
 }
 
 export function createApproval(db, { operationId, proposalId, actor, reason, proposal, approvers = [] }) {
@@ -56,7 +63,8 @@ export function createApproval(db, { operationId, proposalId, actor, reason, pro
 export function recordApproval(db, { operationId, proposalId, actor, decision, reason, proposal }) {
   if (!operationId || !proposalId || !actor || !proposal) return { ok: false, error: 'operationId/proposalId/actor/proposal required' };
   if (decision !== Q2.APPROVED && decision !== Q2.REJECTED) return { ok: false, error: 'decision must be approved or rejected' };
-  const h = hashOf({ recordApproval: 1, proposalId, actor, decision, reason });
+  // 幂等键绑定载荷摘要：改载荷 → 同 opId 判 conflict
+  const h = hashOf({ recordApproval: 1, proposalId, actor, decision, reason, subjectHash: subjectHash(proposal) });
   const pre = opCheck(db, operationId, h);
   if (pre) return pre.kind === 'duplicate' ? { ok: true, duplicate: true, result: pre.result } : { ok: false, error: 'conflict: same operationId with different payload' };
   db.exec('BEGIN');
@@ -76,7 +84,7 @@ export function recordApproval(db, { operationId, proposalId, actor, decision, r
 
 export function revokeApproval(db, { operationId, proposalId, actor, reason, proposal }) {
   if (!operationId || !proposalId || !actor || !proposal) return { ok: false, error: 'operationId/proposalId/actor/proposal required' };
-  const h = hashOf({ revokeApproval: 1, proposalId, actor, reason });
+  const h = hashOf({ revokeApproval: 1, proposalId, actor, reason, subjectHash: subjectHash(proposal) });
   const pre = opCheck(db, operationId, h);
   if (pre) return pre.kind === 'duplicate' ? { ok: true, duplicate: true, result: pre.result } : { ok: false, error: 'conflict: same operationId with different payload' };
   db.exec('BEGIN');
@@ -98,6 +106,12 @@ export function canExecute(db, proposalId) {
   return !!row && row.decision === Q2.APPROVED && !row.revoked_at;
 }
 
+// 事务内条件消费（调用方负责 BEGIN/COMMIT/ROLLBACK）
+export function consumeExecutionInTx(db, { proposalId }) {
+  const n = db.prepare("UPDATE approvals SET consumed_at=? WHERE proposal_id=? AND decision='approved' AND revoked_at IS NULL AND consumed_at IS NULL").run(nowIso(), proposalId);
+  return { changes: Number(n.changes) };
+}
+
 export function consumeExecution(db, { operationId, proposalId }) {
   if (!operationId || !proposalId) return { ok: false, error: 'operationId/proposalId required' };
   const h = hashOf({ consumeExecution: 1, proposalId });
@@ -105,8 +119,8 @@ export function consumeExecution(db, { operationId, proposalId }) {
   if (pre) return pre.kind === 'duplicate' ? { ok: true, duplicate: true, result: pre.result } : { ok: false, error: 'conflict: same operationId with different payload' };
   db.exec('BEGIN');
   try {
-    const n = db.prepare("UPDATE approvals SET consumed_at=? WHERE proposal_id=? AND decision='approved' AND revoked_at IS NULL AND consumed_at IS NULL").run(nowIso(), proposalId);
-    if (Number(n.changes) === 0) { db.exec('ROLLBACK'); return { ok: false, error: 'cannot execute: revoked or already consumed or not approved' }; }
+    const g = consumeExecutionInTx(db, { proposalId });
+    if (g.changes === 0) { db.exec('ROLLBACK'); return { ok: false, error: 'cannot execute: revoked or already consumed or not approved' }; }
     const result = { ok: true, executed: true };
     opPut(db, operationId, h, result);
     db.exec('COMMIT');
@@ -114,11 +128,13 @@ export function consumeExecution(db, { operationId, proposalId }) {
   } catch (e) { try { db.exec('ROLLBACK'); } catch (r) {} return { ok: false, error: String(e && e.message).slice(0, 200) }; }
 }
 
+// 受控入队：authorization + 载荷摘要复核 + 批准状态（fail-closed）
 export function enqueueGuarded(db, proposal, { actor }) {
   if (!actor) return { ok: false, error: 'fail-closed: actor required' };
   if (proposal.approvalRequired) {
     const row = approvalRow(db, proposal.id);
     if (!isAuthorized(row, actor)) return { ok: false, error: 'not authorized to enqueue this approval' };
+    if (row.subject_hash !== subjectHash(proposal)) return { ok: false, error: 'conflict: approval bound to different payload' };
     if (!canExecute(db, proposal.id)) return { ok: false, error: 'fail-closed: approval required and not approved' };
   }
   return enqueue(db, { ...proposal, status: 'approved' }, { authorizedBy: actor, dest: 'sim-queue' });

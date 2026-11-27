@@ -10,7 +10,7 @@ export async function GET(request) {
   const url = new URL(request.url);
   const correlationId = url.searchParams.get('correlationId');
   if (!correlationId) return NextResponse.json({ object: 'error', code: 'p5.missing_correlation', synthetic: true }, { status: 400 });
-  const t = traceOf(correlationId, store);
-  if (!t.ok) return NextResponse.json({ object: 'error', code: 'p5.trace_failed', synthetic: true }, { status: 500 });
+  const t = traceOf(correlationId, store, v.actor);
+  if (!t.ok) { const st = /not authorized/.test(t.error || '') ? 403 : 500; return NextResponse.json({ object: 'error', code: st === 403 ? 'p5.forbidden' : 'p5.trace_failed', message: t.error, synthetic: true }, { status: st }); }
   return NextResponse.json({ object: 'trace', data: t });
 }

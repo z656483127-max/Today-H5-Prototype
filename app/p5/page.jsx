@@ -20,7 +20,9 @@ export default function P5ConsolePage() {
       return { ok: r.ok, status: r.status, body: r.ok ? await r.json() : null };
     };
     try {
+      const mySeq = seqRef.current.n;
       const sr2 = await fetch('/api/p5/session-demo', { method: 'POST', cache: 'no-store' });
+      if (seqRef.current.n !== mySeq || !ctlRef.current.active) return; // 竞态/卸载守卫
       if (sr2.ok) { const j2 = await sr2.json(); setLoop((l) => ({ ...l, token: (j2.data && j2.data.token) || '' })); }
     } catch (e) { /* 演示会话不可用 → 卡片显示提示 */ }
     await loadP5(fetchJson, seqRef.current, (s) => {

@@ -226,15 +226,30 @@ export const sqliteStore = {
   tasks: {
     create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
       const db = ensure();
-      db.prepare('INSERT OR REPLACE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
         .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString());
-      return { ok: true, id };
+      return { ok: true, id, created: Number(r.changes) > 0 };
     },
     get: (id) => {
       const db = ensure();
       const t = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
       if (!t) return null;
       return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at };
+    },
+    update: (id, patch) => {
+      const db = ensure();
+      const cur = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
+      if (!cur) return { ok: false, error: 'not found' };
+      const name = patch.name !== undefined ? patch.name : cur.name;
+      const status = patch.status !== undefined ? patch.status : cur.status;
+      const description = patch.description !== undefined ? patch.description : cur.description;
+      db.prepare('UPDATE tasks SET name=?, status=?, description=? WHERE id=?').run(name, status, description, id);
+      return { ok: true, id };
+    },
+    remove: (id) => {
+      const db = ensure();
+      const r = db.prepare('DELETE FROM tasks WHERE id=?').run(id);
+      return { ok: true, removed: Number(r.changes) > 0 };
     },
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
