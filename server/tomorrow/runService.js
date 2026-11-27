@@ -161,11 +161,15 @@ function reconcileCompletedRun(taskStore, run, draftVersion) {
     const completed = taskStore.tasks.get(run.taskId);
     const result = completed?.result || null;
     if (completed?.status === 'succeeded' && result?.runId === run.id && result?.draftVersion === draftVersion) {
-      taskStore.runs.updateStatus({ id: run.id, status: 'succeeded', resultRef: run.taskId, error: null });
-      return { ok: true, duplicate: true, reconciled: true, run: taskStore.runs.get(run.id), task: completed };
+      taskStore.runs.updateStatus({ id: run.id, status: 'succeeded', resultRef: run.taskId, error: auditWarningsOf(run).length ? run.error : null });
+      return { ok: true, duplicate: true, reconciled: true, auditWarnings:auditWarningsOf(run), run: taskStore.runs.get(run.id), task: completed };
     }
   }
   return null;
+}
+
+function auditWarningsOf(run) {
+  return typeof run.error==='string' && run.error.startsWith('audit_degraded:') ? run.error.slice(15).split(',').filter(Boolean) : [];
 }
 
 export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
@@ -175,7 +179,7 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
   if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
   const reconciled = reconcileCompletedRun(taskStore, run, draftVersion);
   if (reconciled) return reconciled;
-  if(run.status==='succeeded')return {ok:true,duplicate:true,run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
+  if(run.status==='succeeded')return {ok:true,duplicate:true,auditWarnings:auditWarningsOf(run),run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
   const checked=frozen(run);if(!checked.ok)return checked;
   return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
@@ -193,8 +197,9 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
     const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
     const task=taskStore.tasks.get(taskId);
     if(!result.ok||task?.status!=='succeeded'){taskStore.runs.updateStatus({id:runId,status:'failed',error:result.error||'task_not_completed'});return {...bad(500,result.error||'task_not_completed'),run:taskStore.runs.get(runId),task};}
-    taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:taskId});
-    return {ok:true,run:taskStore.runs.get(runId),task,duplicate:!result.claimed};
+    const auditWarnings=[...new Set(result.auditWarnings||[])];
+    taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:taskId,error:auditWarnings.length?'audit_degraded:'+auditWarnings.join(','):null});
+    return {ok:true,run:taskStore.runs.get(runId),task,auditWarnings,duplicate:!result.claimed};
   });
 }
 

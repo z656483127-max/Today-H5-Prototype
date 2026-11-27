@@ -11,5 +11,5 @@ export async function POST(request){
   const r=body.decision==='rejected'?cancelRun(store,{runId,actor:session.actor}):await confirmRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion});
   if(!r.ok)return Response.json({object:'error',code:r.code||'run.confirm_failed',message:r.error},{status:r.status||500});
   if(body.decision==='rejected')return Response.json({object:'run',decision:'rejected',executed:false,run:r.run},{headers:session.headers});
-  return Response.json({object:'task',runId,taskId:r.task?.id,task:r.task,run:r.run,draftVersion:r.run.draftVersion,duplicate:!!r.duplicate,mode:r.run.plannerMode},{headers:session.headers});
+  return Response.json({object:'task',runId,taskId:r.task?.id,task:r.task,run:r.run,draftVersion:r.run.draftVersion,duplicate:!!r.duplicate,auditWarnings:r.auditWarnings||[],mode:r.run.plannerMode},{headers:session.headers});
 }

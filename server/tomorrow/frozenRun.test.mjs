@@ -170,3 +170,20 @@ test('retry and explicit recovery reuse completed result and enforce owner',asyn
  }
 });
 
+
+test('audit degradation persists through successful confirmation and duplicate readback',async()=>{
+ const r=rule('audit-warning');
+ const injected={...store,tasks:{...store.tasks,receipts:{...store.tasks.receipts,create:receipt=>{
+  if(receipt.status==='succeeded')throw Error('receipt unavailable');
+  return store.tasks.receipts.create(receipt);
+ }}}};
+ const saved=await confirmRun(injected,{actor,runId:r.run.id,draftVersion:1,memoryStore});
+ assert.equal(saved.ok,true);
+ assert.deepEqual(saved.auditWarnings,['receipt_write_failed']);
+ assert.equal(saved.task.status,'succeeded');
+ assert.match(store.runs.get(r.run.id).error,/audit_degraded/);
+ const repeated=await confirm(r);
+ assert.equal(repeated.duplicate,true);
+ assert.deepEqual(repeated.auditWarnings,['receipt_write_failed']);
+});
+

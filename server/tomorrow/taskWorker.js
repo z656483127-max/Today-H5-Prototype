@@ -32,8 +32,8 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   if (beginAttempt) {
     try { const a = beginAttempt({ taskId: t.id, attempt, workerId, leaseToken, now: nowIso() }); attemptId = (a && a.attemptId) || null; } catch (e) { attemptId = null; auditWarnings.push('attempt_write_failed'); }
   }
-  const ev = (kind, title, detail) => { if (appendEvent && attemptId) { try { appendEvent({ attemptId, kind, title, detail: detail || null, now: nowIso() }); } catch (e) {} } };
-  const fin = (status, error) => { if (finishAttempt && attemptId) { try { finishAttempt({ attemptId, status, error: error || null, now: nowIso() }); } catch (e) {} } };
+  const ev = (kind, title, detail) => { if (appendEvent && attemptId) { try { const written=appendEvent({ attemptId, kind, title, detail: detail || null, now: nowIso() }); if(written?.ok===false)throw Error('event rejected'); } catch (e) { auditWarnings.push('event_write_failed'); } } };
+  const fin = (status, error) => { if (finishAttempt && attemptId) { try { const written=finishAttempt({ attemptId, status, error: error || null, now: nowIso() }); if(written?.ok===false)throw Error('attempt finish rejected'); } catch (e) { auditWarnings.push('attempt_finish_failed'); } } };
 
   ev('claimed', '认领任务');
   const intentRecorded = writeReceipt({ id: receiptId, taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'started', createdAt: nowIso() });
