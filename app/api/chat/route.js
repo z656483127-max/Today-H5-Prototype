@@ -62,11 +62,19 @@ export async function POST(req) {
 
         // 1) 工具决策（非流式 + tools）
         let decision = { content: '', toolCalls: [] };
+        let providerFailed = null;
         try {
           decision = await complete({ messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2 });
+          if (decision.ok === false) providerFailed = String(decision.message || 'provider_error');
         } catch (e) {
           console.error('[chat] decision failed:', e.message);
+          providerFailed = String(e.message || e);
         }
+        if (providerFailed) {
+          // 真实模型失败：显式失败，不静默回退 mock
+          finalText = `真实模型调用失败（${providerFailed}）。未回退 mock 演示，可稍后重试。`;
+          send('message.delta', { delta: finalText });
+        } else {
 
         const toolNotes = [];
         for (const call of decision.toolCalls || []) {
@@ -127,6 +135,8 @@ export async function POST(req) {
             send('message.delta', { delta: clean });
           }
         }
+
+        } // end else (providerFailed)
 
         const assistantMsg = { id: uid('msg'), role: 'assistant', parts: [{ type: 'text', text: finalText }], createdAt: now(), isFinal: true };
         store.messages.push(assistantMsg);
