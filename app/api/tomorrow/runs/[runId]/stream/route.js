@@ -29,11 +29,14 @@ export async function GET(request, { params }) {
   if(requested!==null&&(!Number.isInteger(Number(requested))||Number(requested)!==run.draftVersion))return NextResponse.json({object:'error',message:'草案版本已变化'},{status:409});
 
   const encoder = new TextEncoder();
+  const consumer = new AbortController();
+  const signal = AbortSignal.any([request.signal, consumer.signal]);
   const stream = new ReadableStream({
+    cancel() { consumer.abort(); },
     async start(controller) {
       const send = (ev) => controller.enqueue(encoder.encode(sseEncode(ev)));
       try {
-        for await (const ev of streamRun(run, { draft, delayMs: 40, signal: request.signal, isCurrent:()=>{const current=store.runs.get(run.id);return current?.draftVersion===run.draftVersion&&current.status!=='cancelled';} })) {
+        for await (const ev of streamRun(run, { draft, delayMs: 40, signal, isCurrent:()=>{const current=store.runs.get(run.id);return current?.draftVersion===run.draftVersion&&current.status!=='cancelled';} })) {
           send(ev);
         }
       } catch (e) {

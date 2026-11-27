@@ -19,10 +19,24 @@ export async function* streamRun(run,{draft=run.draft,delayMs=0,signal=null,isCu
   const runId=run.id,draftVersion=run.draftVersion||0;
   const current=()=>!isCancelled(runId)&&!signal?.aborted&&isCurrent();
   if(!draft||!current())return;
-  const parts=chunkPlanOf(run,draft);accumulateStart(runId,draftVersion);
-  yield {type:'run.started',runId,draftVersion,status:run.status||'previewing',mode:run.plannerMode||'rule',total:parts.length};
-  let i=0;
-  for(const part of parts){if(!current())break;if(delayMs>0)await new Promise(r=>setTimeout(r,delayMs));if(!current())break;accumulateChunk(runId,part,draftVersion);i++;yield {type:'run.chunk',runId,draftVersion,index:i,text:part};}
-  if(current()){accumulateDone(runId,draftVersion);yield {type:'run.done',runId,draftVersion,chunks:i,text:parts.join('\n')};}
+  const parts=chunkPlanOf(run,draft);
+  accumulateStart(runId,draftVersion);
+  const entry=live.get(runId);
+  try {
+    yield {type:'run.started',runId,draftVersion,status:run.status||'previewing',mode:run.plannerMode||'rule',total:parts.length};
+    let index=0;
+    for(const part of parts){
+      if(!current())return;
+      if(delayMs>0)await new Promise(resolve=>setTimeout(resolve,delayMs));
+      if(!current())return;
+      if(live.get(runId)===entry)accumulateChunk(runId,part,draftVersion);
+      yield {type:'run.chunk',runId,draftVersion,index:++index,text:part};
+    }
+    if(!current())return;
+    if(live.get(runId)===entry)accumulateDone(runId,draftVersion);
+    yield {type:'run.done',runId,draftVersion,chunks:index,text:parts.join('\n')};
+  } finally {
+    if(live.get(runId)===entry&&!entry.done)live.delete(runId);
+  }
 }
 export function sseEncode(ev){const {type,...rest}=ev;return 'event: '+type+'\ndata: '+JSON.stringify(rest)+'\n\n';}

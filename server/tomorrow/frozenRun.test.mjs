@@ -221,3 +221,20 @@ for (const change of ['delete', 'expire', 'revise']) {
     assert.equal(replay.task.id,done.task.id);
   });
 }
+test('interrupted concurrent streams leave a clean frozen draft for readback',async()=>{
+  const preview=rule('stream-interrupted-concurrent');
+  const {run,draft}=preview;
+  const older=streamRun(run,{draft});
+  const newer=streamRun(run,{draft});
+  await older.next();
+  await newer.next();
+  await older.next();
+  const first=await newer.next();
+  await older.return();
+  const read=()=>readbackRun(store,{actor,runId:run.id,memoryStore});
+  assert.equal(read().stream.text,first.value.text);
+  assert.equal(read().stream.chunks,1);
+  await newer.return();
+  assert.equal(read().stream.replayed,true);
+  assert.equal(read().stream.text,fullTextOf(run,draft));
+});
