@@ -103,6 +103,63 @@ test('W0：queue-demo=500 → 页面保持 ready，demo 区清晰失败（不显
   assert.equal(last.demo.status, 500);
 });
 
+
+test('W0 补充：queue-demo=200 但 body=null → demo failed(no-response/invalid)，页面不 ready 渲染崩溃', async () => {
+  const events = [];
+  const seq = { n: 0 };
+  const f = fakeFetch({
+    [P5_LOAD.STATUS]: { ok: true, status: 200, body: statusBody() },
+    [P5_LOAD.DRY]: { ok: true, status: 200, body: dryBody() },
+    [P5_LOAD.DEMO]: { ok: true, status: 200, body: null },
+  });
+  await loadP5(f, seq, collect(events));
+  const last = events[events.length - 1];
+  assert.equal(last.kind, 'ready');
+  assert.equal(last.demo.kind, 'failed');
+  assert.match(last.demo.reason, /invalid-body|no-response/);
+});
+
+test('W0 补充：queue-demo=200 但 body={} → demo failed(invalid-body)', async () => {
+  const events = [];
+  const seq = { n: 0 };
+  const f = fakeFetch({
+    [P5_LOAD.STATUS]: { ok: true, status: 200, body: statusBody() },
+    [P5_LOAD.DRY]: { ok: true, status: 200, body: dryBody() },
+    [P5_LOAD.DEMO]: { ok: true, status: 200, body: {} },
+  });
+  await loadP5(f, seq, collect(events));
+  assert.equal(events[events.length - 1].demo.kind, 'failed');
+  assert.equal(events[events.length - 1].demo.reason, 'invalid-body');
+});
+
+test('W0 补充：queue-demo=200 缺 cancelPath → demo failed(invalid-body)，不进入 ready 渲染', async () => {
+  const events = [];
+  const seq = { n: 0 };
+  const f = fakeFetch({
+    [P5_LOAD.STATUS]: { ok: true, status: 200, body: statusBody() },
+    [P5_LOAD.DRY]: { ok: true, status: 200, body: dryBody() },
+    [P5_LOAD.DEMO]: { ok: true, status: 200, body: { followPath: { status: 'followed_up' } } },
+  });
+  await loadP5(f, seq, collect(events));
+  assert.equal(events[events.length - 1].demo.kind, 'failed');
+  assert.equal(events[events.length - 1].demo.reason, 'invalid-body');
+});
+
+test('W0 卸载（与竞态分别验收）：组件卸载后响应到达 → cancelled，不发射任何状态', async () => {
+  const events = [];
+  const seq = { n: 0 };
+  const ctl = { active: true };
+  const f = fakeFetch({
+    [P5_LOAD.STATUS]: { ok: true, status: 200, body: statusBody() },
+    [P5_LOAD.DRY]: { ok: true, status: 200, body: dryBody() },
+    [P5_LOAD.DEMO]: { ok: false, status: 401, body: null },
+  }, { [P5_LOAD.STATUS]: 60 });
+  const prom = loadP5(f, seq, collect(events), ctl);
+  ctl.active = false; // 模拟卸载发生在响应之前
+  const out = await prom;
+  assert.equal(out.kind, 'cancelled');
+  assert.equal(events.filter((e) => e.kind === 'ready' || e.kind === 'error').length, 0, '卸载后不发射 ready/error');
+});
 test('W0：竞态（StrictMode 双调用）→ 旧请求 stale 不发射，终态来自新请求', async () => {
   const events = [];
   const seq = { n: 0 };

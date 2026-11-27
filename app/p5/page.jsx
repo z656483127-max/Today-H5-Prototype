@@ -11,6 +11,7 @@ export default function P5ConsolePage() {
   const [demo, setDemo] = useState(null);
   const [error, setError] = useState('');
   const seqRef = useRef({ n: 0 });
+  const ctlRef = useRef({ active: true });
 
   const load = useCallback(async () => {
     const fetchJson = async (u) => {
@@ -21,10 +22,14 @@ export default function P5ConsolePage() {
       if (s.kind === 'loading') setPhase('loading');
       if (s.kind === 'ready') { setPhase('ready'); setStatus(s.status); setDry(s.dry); setDemo(s.demo); setError(''); }
       if (s.kind === 'error') { setPhase('error'); setError(s.error); }
-    });
+    }, ctlRef.current);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    ctlRef.current.active = true;
+    load();
+    return () => { ctlRef.current.active = false; };
+  }, [load]);
 
   if (phase === 'error') {
     return (
