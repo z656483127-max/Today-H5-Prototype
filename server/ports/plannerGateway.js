@@ -3,13 +3,37 @@ import {gate,CAP} from './capability.js';
 
 // Adapted contract semantics from XAgent ports/llm.go: cancellation, stop-only output,
 // and not-sent vs sent/streaming failures. No provider transport is imported here.
+// H2 错误契约（own 命名，语义对齐 XAgent）：
+//   provider_not_configured（gate 拒绝）· request_not_sent（传输未发出，可重发）
+//   upstream_http_<status>（按码判重试：仅 429/502/503/504 retryable）
+//   stream_failed_after_start（流已建立后失败，绝不盲目重放）· usage 三态（unknown≠0）
 export class ProviderFault extends Error {
-  constructor(code,phase='sent'){super(code);this.code=code;this.phase=['not_sent','sent','streaming'].includes(phase)?phase:'sent';}
+  constructor(code, phase = 'sent', opts = {}) {
+    super(code);
+    this.code = code;
+    this.phase = ['not_sent', 'sent', 'streaming'].includes(phase) ? phase : 'sent';
+    this.retryable = opts.retryable === true;
+    if (Number.isInteger(opts.status)) this.status = opts.status;
+  }
+}
+const RETRYABLE_STATUS = [429, 502, 503, 504];
+// 把 provider 抛出的原始错误分类为我们的错误契约（不识别的一律 provider_error，不盲目重试）
+// fallbackPhase：provider 抛错时网关当时的本地阶段（流已开始时为 streaming），用于 provider_error 归类。
+export function classifyProviderError(e, fallbackPhase = 'sent') {
+  if (e instanceof ProviderFault) return e;
+  const status = Number.isInteger(e && e.status) ? e.status : null;
+  if (status) return new ProviderFault('upstream_http_' + status, 'sent', { retryable: RETRYABLE_STATUS.includes(status), status });
+  const msg = String((e && e.message) || e || '');
+  if (/fetch failed|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|socket|network/i.test(msg)) {
+    return new ProviderFault('request_not_sent', 'not_sent', { retryable: true });
+  }
+  if (/cancelled|aborted/i.test(msg)) return new ProviderFault('cancelled', 'not_sent', { retryable: false });
+  return new ProviderFault('provider_error', fallbackPhase, { retryable: false });
 }
 const DEFAULTS={maxRequestsPerActor:10,maxConcurrent:2,maxInputBytes:16000,maxOutputBytes:16000,timeoutMs:5000,maxEntries:256,cacheTtlMs:300000};
 const bytes=s=>Buffer.byteLength(s,'utf8');
 const identity=x=>typeof x==='string'&&x.trim().length>0&&x.length<=128&&!x.includes('\0');
-const failure=(code,phase='not_sent')=>({ok:false,error:{code,phase,retryable:false},usage:{inputTokens:null,outputTokens:null,source:'unknown'}});
+const failure=(code,phase='not_sent',opts={})=>{const err={code,phase,retryable:opts.retryable===true};if(Number.isInteger(opts.status))err.status=opts.status;return {ok:false,error:err,usage:{inputTokens:null,outputTokens:null,source:'unknown'}};};
 
 export function createPlannerGateway({provider,mode='fake',env=process.env,policy={}}={}) {
   if(!['fake','real'].includes(mode))throw new Error('invalid gateway mode');
@@ -63,13 +87,18 @@ export function createPlannerGateway({provider,mode='fake',env=process.env,polic
       if(chunks.length&&chunks.join('')!==result.text)throw new ProviderFault('inconsistent_output',phase);
       const u=result.usage;
       const valid=n=>Number.isSafeInteger(n)&&n>=0;
+      // H2 用量三态：已确认（合法数值，source=provider/synthetic，含确认的 0）vs 未知（null，source=unknown）。
+      // 未知 ≠ 0：provider 未上报时不得当作 0 用量记账。
       const usage=u&&valid(u.inputTokens)&&valid(u.outputTokens)?{inputTokens:u.inputTokens,outputTokens:u.outputTokens,source:mode==='real'?'provider':'synthetic'}:{inputTokens:null,outputTokens:null,source:'unknown'};
       return {ok:true,text:result.text,finish:'stop',usage,mode,replayed:false};
     });
     // A timed-out provider that ignores cancellation retains its slot until it settles.
     work.then(()=>active--,()=>active--);
     const entry={fingerprint,completedAt:null,promise:null};
-    entry.promise=Promise.race([work,interrupted]).catch(e=>({...failure(e instanceof ProviderFault?e.code:'provider_error',e instanceof ProviderFault?e.phase:phase),mode})).finally(()=>{
+    entry.promise=Promise.race([work,interrupted]).catch(e=>{
+      const f=classifyProviderError(e,phase);
+      return {...failure(f.code,f.phase,{retryable:f.retryable,status:f.status}),mode};
+    }).finally(()=>{
       settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);entry.completedAt=Date.now();
       const expiry=setTimeout(()=>{if(entries.get(key)===entry)entries.delete(key);},limits.cacheTtlMs);expiry.unref?.();
     });
