@@ -54,12 +54,12 @@ test('存储：版本不符 → degraded', () => {
   assert.equal(createFeedbackStore({ filePath: fp }).health().degraded, true);
 });
 
-test('存储：写锁被占用 → storage_error(busy)，不覆盖现有数据', () => {
+test('存储：活跃锁（当前进程 PID）被占用 → storage_error(busy)，不覆盖现有数据', () => {
   const fp = path.join(dir, 'state-lock.json');
   const fb = createFeedbackStore({ filePath: fp });
   assert.equal(fb.recordFeedback({ taskId: 't3', kind: 'not_interested', actor: 'u1' }).ok, true);
   const before = fs.readFileSync(fp, 'utf8');
-  fs.writeFileSync(fp + '.lock', 'held', 'utf8'); // 模拟另一进程持锁
+  fs.writeFileSync(fp + '.lock', String(process.pid), 'utf8'); // 活跃进程持锁（PID 存在）
   const w = fb.recordFeedback({ taskId: 't4', kind: 'dismiss', actor: 'u1' });
   assert.equal(w.ok, false);
   assert.equal(w.code, 'storage_error');
@@ -67,6 +67,27 @@ test('存储：写锁被占用 → storage_error(busy)，不覆盖现有数据',
   assert.equal(fs.readFileSync(fp, 'utf8'), before, '锁冲突时现有数据不被覆盖');
   fs.unlinkSync(fp + '.lock');
   assert.equal(fb.recordFeedback({ taskId: 't4', kind: 'dismiss', actor: 'u1' }).ok, true, '释放锁后恢复可写');
+});
+
+test('存储：stale 锁（不存在的 PID）→ 自动清理后写成功（崩溃残留恢复）', () => {
+  const fp = path.join(dir, 'state-stale-lock.json');
+  const fb = createFeedbackStore({ filePath: fp });
+  assert.equal(fb.recordFeedback({ taskId: 's1', kind: 'dismiss', actor: 'u1' }).ok, true);
+  fs.writeFileSync(fp + '.lock', '999999999', 'utf8'); // 不存在的 PID → stale
+  const w = fb.recordFeedback({ taskId: 's2', kind: 'not_interested', actor: 'u1' });
+  assert.equal(w.ok, true, 'stale 锁被清理后写成功');
+  assert.equal(fs.existsSync(fp + '.lock'), false, 'stale 锁已清理');
+  const disk = JSON.parse(fs.readFileSync(fp, 'utf8'));
+  assert.equal(disk.feedbacks.length, 2, '两条反馈都保留');
+});
+
+test('存储：旧格式锁（无 PID 内容）→ 视为 stale 自动清理', () => {
+  const fp = path.join(dir, 'state-legacy-lock.json');
+  const fb = createFeedbackStore({ filePath: fp });
+  assert.equal(fb.recordFeedback({ taskId: 'l1', kind: 'dismiss', actor: 'u1' }).ok, true);
+  fs.writeFileSync(fp + '.lock', 'held', 'utf8'); // 旧格式（无 PID）→ stale
+  const w = fb.recordFeedback({ taskId: 'l2', kind: 'not_interested', actor: 'u1' });
+  assert.equal(w.ok, true, '旧格式锁被清理后写成功');
 });
 
 // ===== Codex 第二轮复审 P1：双实例丢更新 + 缓存健康误报 =====

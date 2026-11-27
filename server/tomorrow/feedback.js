@@ -95,17 +95,46 @@ export function persistStateAtomic(filePath, state) {
   }
 }
 
-// 写锁：锁文件 O_EXCL；拿不到=storage_error('busy')（不丢更新，不静默覆盖）
+// 判断锁是否 stale（持有进程已不存在）：锁文件记录 PID；无 PID/非法 PID/读失败=旧格式锁，视为 stale 清理。
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true; // 旧格式锁（无 PID）→ stale
+    try {
+      process.kill(pid, 0); // 探测进程是否存在（不发送信号）
+      return false; // 进程存在 → 非 stale
+    } catch (e) {
+      return e && e.code === 'ESRCH'; // ESRCH = 进程不存在 → stale
+    }
+  } catch (e) {
+    return true; // 读锁文件失败 → 视为 stale
+  }
+}
+
+// 写锁：锁文件 O_EXCL + 记录 PID；崩溃残留的 stale 锁自动清理后重试一次。
+// 拿不到（非 stale）= storage_error('busy')，不丢更新、不静默覆盖。
 function withWriteLock(filePath, fn) {
   const lockPath = filePath + '.lock';
   let fd = null;
-  try {
-    fd = fs.openSync(lockPath, 'wx');
-  } catch (e) {
-    if (e && e.code === 'EEXIST') return storageErr('state store busy (lock held)');
-    return storageErr('lock failed: ' + String((e && e.message) || e));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (e && e.code === 'EEXIST') {
+        if (isStaleLock(lockPath)) {
+          try { fs.unlinkSync(lockPath); } catch (_) {}
+          continue; // 清理 stale 锁后重试
+        }
+        return storageErr('state store busy (lock held)');
+      }
+      return storageErr('lock failed: ' + String((e && e.message) || e));
+    }
   }
+  if (fd === null) return storageErr('state store busy (lock held)');
   try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {} // 记录持有者 PID（尽力而为）
     return fn();
   } finally {
     try { fs.closeSync(fd); } catch (_) {}
