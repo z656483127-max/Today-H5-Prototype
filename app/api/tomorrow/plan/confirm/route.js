@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { guardOwner } from '@/server/tomorrow/actor';
-import { executePlan } from '@/server/tomorrow/planService';
 import { store } from '@/server/store';
+import { confirmRun, cancelRun } from '@/server/tomorrow/runService';
 
 export const dynamic = 'force-dynamic';
 
-// 批次A：确认→派发真实本地 handler（幂等），拒绝→不建任务
+// TM2：确认执行 / 拒绝取消。同一 runId 幂等；异载荷在 /plan 受理时 409。
 export async function POST(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
@@ -17,14 +17,21 @@ export async function POST(request) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_decision', message: 'decision 仅 approved/rejected' }, { status: 400 });
   }
   const decision = body.decision === 'rejected' ? 'rejected' : 'approved';
-  const text = String(body.text || '').trim();
+  const runId = String(body.runId || '').trim();
   const operationId = String(body.operationId || '').trim();
-  if (!text || !operationId) return NextResponse.json({ object: 'error', code: 'demo.invalid_request', message: 'text/operationId 必填' }, { status: 400 });
+  if (!runId && !operationId) return NextResponse.json({ object: 'error', code: 'demo.invalid_request', message: 'runId/operationId 必填' }, { status: 400 });
+  // 兼容旧客户端：只给 operationId 时按受理记录解析 runId（同一 operationId 稳定）
+  const resolvedRunId = runId || (operationId ? (store.runs.getByOperation(operationId) || {}).id : null);
+  if (!resolvedRunId) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found（请先 /plan 受理）' }, { status: 404 });
   if (decision === 'rejected') {
-    return NextResponse.json({ object: 'decision', decision: 'rejected', executed: false });
+    const r = cancelRun(store, { runId: resolvedRunId, actor: v.actor });
+    if (!r.ok && r.status !== 409) return NextResponse.json({ object: 'error', code: r.status === 404 ? 'demo.not_found' : 'demo.invalid_input', message: r.error }, { status: r.status || 400 });
+    return NextResponse.json({ object: 'run', decision: 'rejected', executed: false, run: r.run });
   }
-  const r = await executePlan({ text, operationId, taskStore: store, actor: v.actor });
-  if (r.conflict) return NextResponse.json({ object: 'error', code: 'demo.conflict', message: r.error, synthetic: true }, { status: 409 });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 'needs_reconciliation' ? 'demo.reconciliation_required' : 'demo.execute_failed', message: r.error || '执行失败', status: r.status, receiptStatus: r.receiptStatus }, { status: 500 });
-  return NextResponse.json({ object: 'task', taskId: r.task.id, task: r.task, duplicate: !!r.duplicate, executed: r.executed, mode: 'rule' });
+  const r = await confirmRun(store, { runId: resolvedRunId, actor: v.actor });
+  if (r.status === 404) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: r.error }, { status: 404 });
+  if (r.status === 403) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: r.error }, { status: 403 });
+  if (r.status === 409) return NextResponse.json({ object: 'error', code: 'demo.conflict', message: r.error }, { status: 409 });
+  if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.execute_failed', message: r.error, runId, receiptStatus: 'unknown' }, { status: 500 });
+  return NextResponse.json({ object: 'task', runId, taskId: r.task && r.task.id, task: r.task, run: r.run, duplicate: !!r.duplicate, mode: 'rule' });
 }

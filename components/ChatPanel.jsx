@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
-import { ensureToken, planPreview, planConfirm, sha16 } from '@/lib/tomorrowClient';
+import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent } from '@/lib/tomorrowClient';
 
 // TM0-04：按实际模式显示（configured/enabled/gateOpen/requestMode），不用 hasKey 冒充 LIVE
 function modelLabel(m) {
@@ -22,6 +22,7 @@ export default function ChatPanel() {
   const [streaming, setStreaming] = useState(false);
   const [model, setModel] = useState(null); // TM0-04：实际模式，不再用 hasKey 显示 LIVE
   const [demo] = useDemo();
+  const [recoverRun, setRecoverRun] = useState(null); // TM2：刷新后未完成 Run 的恢复入口
   const listRef = useRef(null);
 
   useEffect(() => {
@@ -52,10 +53,10 @@ export default function ChatPanel() {
     try {
       const tk = await ensureToken();
       if (tk) {
-        const pv = await planPreview(text);
-        if (pv.ok && pv.data) {
-          const opId = 'plan-' + (await sha16(text));
-          setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: text, draft: pv.data, status: 'preview', operationId: opId }]);
+        const opId = 'plan-' + (await sha16(text));
+        const pv = await planPreview(text, opId);
+        if (pv.ok && pv.draft) {
+          setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, runId: pv.runId, questions: pv.questions || [] }]);
           return;
         }
         fallbackNote = '［模式提示］规则整理未识别出行动事项，已回退演示聊天；本消息不产生行动清单。';
@@ -105,7 +106,7 @@ export default function ChatPanel() {
   const confirmPlan = async (msg, decision) => {
     setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'sending' } : x));
     try {
-      const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, decision });
+      const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, runId: msg.runId, decision });
       // ② 只有请求成功才报「已拒绝」；失败必须报失败并可重试
       const status = r.ok ? (decision === 'rejected' ? 'rejected' : 'saved') : 'failed';
       const note = !r.ok
@@ -116,6 +117,46 @@ export default function ChatPanel() {
     } catch (e) {
       setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'failed', note: '网络错误：' + String(e) } : x));
     }
+  };
+
+  const retryPlan = async (msg) => {
+    if (!msg.runId) return;
+    const r = await runRetry(msg.runId);
+    if (r.ok) {
+      const pv = await planPreview(msg.rawText, msg.operationId);
+      if (pv.ok && pv.draft) {
+        setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'preview', draft: pv.draft, questions: pv.questions || [], runId: pv.runId, note: null } : x));
+      }
+    }
+  };
+
+  // TM2 刷新恢复：页面加载后读回最近一次未完成 Run，给「继续确认 / 取消」入口
+  useEffect(() => {
+    (async () => {
+      try {
+        const tk = await ensureToken();
+        if (!tk) return;
+        const r = await runsRecent();
+        if (!r.ok) return;
+        const open = (r.items || []).find((x) => ['previewing', 'failed', 'executing'].includes(x.status));
+        if (open) setRecoverRun(open);
+      } catch (e) {}
+    })();
+  }, []);
+
+  const continueRecover = async () => {
+    if (!recoverRun) return;
+    const r = await runGet(recoverRun.id);
+    if (r.ok && r.draft) {
+      const opId = 'plan-' + (await sha16(recoverRun.text));
+      setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: recoverRun.text, draft: r.draft, status: 'preview', operationId: opId, runId: recoverRun.id, questions: [] }]);
+      setRecoverRun(null);
+    }
+  };
+  const cancelRecover = async () => {
+    if (!recoverRun) return;
+    await runCancel(recoverRun.id);
+    setRecoverRun(null);
   };
 
   const approve = (id, msg, ok) => {
@@ -134,6 +175,16 @@ export default function ChatPanel() {
         <span className={`badge ${model && model.requestMode === 'real' ? '' : 'mock'}`}>{modelBadge(model)}</span>
       </div>
       <div className="msgs" ref={listRef}>
+        {recoverRun ? (
+          <div className="approval" style={{ display: 'block' }}>
+            <div className="approval-title">上次整理未完成（Run 状态：{recoverRun.status}）</div>
+            <div className="small">{recoverRun.text.slice(0, 60)}{recoverRun.text.length > 60 ? '…' : ''}</div>
+            <div className="approval-actions">
+              <button className="pill primary" onClick={continueRecover}>继续确认</button>
+              <button className="pill" onClick={cancelRecover}>取消</button>
+            </div>
+          </div>
+        ) : null}
         {messages.length === 0 ? (
           <div className="chat-guide">
             <div className="guide-title">你好，我是 {demo.agent?.name || 'Today'}</div>
@@ -157,11 +208,19 @@ export default function ChatPanel() {
             </ul>
             {(m.draft.uncertainties || []).length > 0 && <div className="small">待确认：{(m.draft.uncertainties || []).join('；')}</div>}
             <div className="small" style={{ marginTop: 4 }}>依据：{(m.draft.evidence && m.draft.evidence.sourceText) || m.rawText}</div>
+            {(m.questions || []).length > 0 && m.status === 'preview' && (
+              <div className="small" style={{ marginTop: 4 }}>可补问：{(m.questions || []).join('；')}</div>
+            )}
             {m.status === 'preview' ? (
               <div className="approval-actions">
                 <div className="small" style={{ marginBottom: 6 }}>确认后由本地 worker 保存行动清单（规则模式，不接模型/外部动作）。</div>
                 <button className="pill primary" onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
                 <button className="pill" onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
+              </div>
+            ) : m.status === 'failed' ? (
+              <div className="approval-actions">
+                <div className="tag" style={{ marginRight: 6 }}>{m.note}</div>
+                <button className="pill" onClick={() => retryPlan(m)}>重试</button>
               </div>
             ) : (
               <div className="tag" style={{ marginTop: 6 }}>{m.status === 'sending' ? '处理中…' : m.note}</div>

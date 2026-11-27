@@ -241,6 +241,36 @@ export const sqliteStore = {
       return { ok: true, removed: Number(r.changes) > 0 };
     },
   },
+  runs: {
+    create: ({ id, operationId, actor, text, payloadHash, status, taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
+      const db = ensure();
+      db.prepare('INSERT OR REPLACE INTO runs(id,operation_id,actor,text,payload_hash,status,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, operationId, actor, text, payloadHash, status, taskId, resultRef, error, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());
+      return { ok: true, id };
+    },
+    get: (id) => {
+      const db = ensure();
+      const r = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
+      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    },
+    getByOperation: (operationId) => {
+      const db = ensure();
+      const r = db.prepare('SELECT * FROM runs WHERE operation_id=?').get(operationId);
+      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    },
+    listRecent: (limit = 5) => {
+      const db = ensure();
+      return db.prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at }));
+    },
+    updateStatus: ({ id, status, taskId, resultRef, error, updatedAt }) => {
+      const db = ensure();
+      const cur = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
+      if (!cur) return { ok: false };
+      db.prepare('UPDATE runs SET status=?, task_id=?, result_ref=?, error=?, updated_at=? WHERE id=?')
+        .run(status, taskId !== undefined ? taskId : cur.task_id, resultRef !== undefined ? resultRef : cur.result_ref, error !== undefined ? error : cur.error, updatedAt || new Date().toISOString(), id);
+      return { ok: true };
+    },
+  },
   feedback: {
     add: (widgetId, kind, payload) => {
       const db = ensure();
