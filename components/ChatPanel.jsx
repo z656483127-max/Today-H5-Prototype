@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import MemoryReferencePicker from '@/components/tomorrow/MemoryReferencePicker';
+import {legacyRead,legacyChat} from '@/lib/tomorrowClient';
 import { actions, useDemo } from '@/lib/demo';
 import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent, runStream } from '@/lib/tomorrowClient';
 
@@ -51,7 +52,7 @@ export default function ChatPanel() {
   };
 
   useEffect(() => {
-    fetch('/api/state').then((r) => r.json()).then((j) => setModel(j.model || null)).catch(() => setModel(null));
+    legacyRead('/api/state').then((j) => setModel(j.ok ? j.model || null : null)).catch(() => setModel(null));
     const onFill = (e) => { setInput(e.detail || ''); document.querySelector('.composer textarea')?.focus(); };
     window.addEventListener('chat:fill', onFill);
     return () => window.removeEventListener('chat:fill', onFill);
@@ -108,7 +109,8 @@ export default function ChatPanel() {
     // ① 续修：缝合模式下不再写旧 demo 状态（记忆/任务/例程只经显式入口写入），避免回退聊天污染演示数据
     // if (legacyOnly) intent(text); // 旧行为已停用
     try {
-      const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      const res = await legacyChat(text);
+      if(!res.ok){const problem=await res.json().catch(()=>({}));throw new Error(problem.message||'聊天请求失败（'+res.status+'）');}
       if (!res.body) throw new Error('no stream');
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
       while (true) {
@@ -126,6 +128,7 @@ export default function ChatPanel() {
               setMessages((m) => [...m, { id: 'ap'+Date.now(), role: 'approval', tool: data.tool }]);
             }
           }
+          else if (ev === 'turn.failed') throw new Error(data.message || '聊天流处理失败');
           else if (ev === 'turn.started') setModel(data.model || null);
           else if (ev === 'tool.refused') {
             setMessages((m) => m.map((x) => x.id===aid ? { ...x, text: (x.text || '') + '\n[演示] 该动作需统一审批，legacy 路径已封闭（未执行）：' + data.tool } : x));

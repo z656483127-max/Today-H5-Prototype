@@ -5,7 +5,7 @@ import { complete, streamText, hasKey } from '@/lib/llm';
 import { systemPrompt } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
-import { extractMemories, heuristicExtract } from '@/lib/memory';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,17 +27,19 @@ function chunkText(text) {
 }
 
 export async function POST(req) {
-  const body = await req.json().catch(() => ({}));
-  const text = (body.text || '').trim();
-  if (!text) return new Response(JSON.stringify({ error: 'empty text' }), { status: 400 });
+  const session=ownerSession(req);
+  if(!session.ok)return session.response;
+  let body;
+  try {body=await req.json();} catch {return Response.json({object:'error',message:'无效 JSON'},{status:400,headers:session.headers});}
+  if(!body || typeof body.text !== 'string' || !body.text.trim() || body.text.length>2000) return Response.json({object:'error',message:'text 需为1–2000字的非空文本'},{status:400,headers:session.headers});
+  const text=body.text.trim();
 
   const store = load();
   const userMsg = { id: uid('msg'), role: 'user', parts: [{ type: 'text', text }], createdAt: now() };
   store.messages.push(userMsg);
   store.messages = store.messages.slice(-80);
 
-  const heur = heuristicExtract(store, text);
-  extractMemories(store, text).catch(() => {}); // LLM 抽取；启发式仅在无 LLM 命中时保留
+  // Legacy fallback only records this conversation. Memory must use explicit user-controlled endpoints.
 
   const history = store.messages
     .slice(-12)
@@ -55,7 +57,7 @@ export async function POST(req) {
       try {
         const ms = modelStatus();
         send('turn.started', { turnId: uid('turn'), model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
-        if (heur) send('memory.added', { memory: heur });
+
 
         // 1) 工具决策（非流式 + tools）
         let decision = { content: '', toolCalls: [] };
@@ -141,7 +143,8 @@ export async function POST(req) {
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
+      'Cache-Control': 'private, no-store, no-transform',
+      Vary: 'x-p5-session',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
