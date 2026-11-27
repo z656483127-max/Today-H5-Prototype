@@ -91,7 +91,7 @@ function TomorrowPrefs() {
               <div className="row-main">
                 <div className="row-title">{pf.text}</div>
                 <div className="small">更新：{pf.updatedAt} · id：{pf.id}</div>
-                {editing === pf.id ? (
+                {editing && editing.id === pf.id ? (
                   <div className="card-actions" style={{ marginTop: 6 }}>
                     <input className="input" value={editing.text} onChange={(e) => setEditing({ id: pf.id, text: e.target.value })} />
                     <button className="pill primary" disabled={busy} onClick={() => save(pf.id, editing.text)}>保存修改</button>
@@ -99,7 +99,7 @@ function TomorrowPrefs() {
                   </div>
                 ) : null}
               </div>
-              {editing !== pf.id ? (
+              {!(editing && editing.id === pf.id) ? (
                 <div className="card-actions">
                   <button className="pill" disabled={busy} onClick={() => setEditing({ id: pf.id, text: pf.text })}>修改</button>
                   <button className="pill" disabled={busy} onClick={() => del(pf.id)}>删除</button>

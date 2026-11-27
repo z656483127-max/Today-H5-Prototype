@@ -45,7 +45,10 @@ export default function ChatPanel() {
     if (!text || streaming) return;
     setInput('');
     setMessages((m) => [...m, { id: 'u'+Date.now(), role: 'user', text }]);
-    // 缝合：优先走 Tomorrow 计划链（规则整理→预览→人工确认）；失败回退 legacy chat
+    // 缝合：优先走 Tomorrow 计划链（规则整理→预览→人工确认）。
+    // ① 回退必须显式标注：说明未走规则链、不产生行动清单；只有「会话不可用」的纯演示模式才写旧 demo 状态。
+    let fallbackNote = null;
+    let legacyOnly = false;
     try {
       const tk = await ensureToken();
       if (tk) {
@@ -55,12 +58,19 @@ export default function ChatPanel() {
           setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: text, draft: pv.data, status: 'preview', operationId: opId }]);
           return;
         }
+        fallbackNote = '［模式提示］规则整理未识别出行动事项，已回退演示聊天；本消息不产生行动清单。';
+      } else {
+        legacyOnly = true;
+        fallbackNote = '［模式提示］演示会话不可用，已回退演示聊天；本消息不产生行动清单（可重试建立会话）。';
       }
-    } catch (e) { /* 回退 */ }
+    } catch (e) {
+      fallbackNote = '［模式提示］规则整理请求异常，已回退演示聊天；本消息不产生行动清单。';
+    }
     setStreaming(true);
     const aid = 'a'+Date.now();
-    setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', tools: [] }]);
-    intent(text);
+    setMessages((m) => [...m, { id: aid, role: 'assistant', text: (fallbackNote ? fallbackNote + '\n' : ''), tools: [] }]);
+    // ① 续修：缝合模式下不再写旧 demo 状态（记忆/任务/例程只经显式入口写入），避免回退聊天污染演示数据
+    // if (legacyOnly) intent(text); // 旧行为已停用
     try {
       const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       if (!res.body) throw new Error('no stream');
@@ -96,13 +106,12 @@ export default function ChatPanel() {
     setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'sending' } : x));
     try {
       const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, decision });
-      const saved = r.ok && decision === 'approved';
-      setMessages((m) => m.map((x) => x.id === msg.id ? {
-        ...x,
-        status: saved ? 'saved' : decision === 'rejected' ? 'rejected' : 'failed',
-        taskId: r.taskId || null,
-        note: saved ? '已保存并执行：' + (r.taskId || '') : decision === 'rejected' ? '已拒绝：未创建任务。' : '失败（' + (r.status || '?') + '）：' + (r.message || r.error || '未知'),
-      } : x));
+      // ② 只有请求成功才报「已拒绝」；失败必须报失败并可重试
+      const status = r.ok ? (decision === 'rejected' ? 'rejected' : 'saved') : 'failed';
+      const note = !r.ok
+        ? (r.unavailable ? '演示会话不可用：请稍后重试（未创建任务，也未拒绝）。' : '失败（' + (r.status || '?') + '）：' + (r.message || r.error || '未知') + '，可重试。')
+        : decision === 'rejected' ? '已拒绝：未创建任务。' : '已保存并执行：' + (r.taskId || '');
+      setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status, taskId: r.taskId || null, note } : x));
       window.dispatchEvent(new CustomEvent('tomorrow:updated'));
     } catch (e) {
       setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'failed', note: '网络错误：' + String(e) } : x));

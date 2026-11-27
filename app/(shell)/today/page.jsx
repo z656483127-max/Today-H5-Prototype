@@ -161,7 +161,7 @@ function TomorrowFeed() {
   const load = async () => {
     try {
       const r = await feedList();
-      if (!r.ok) { setState(r.unavailable ? 'unavailable' : 'empty'); return; }
+      if (!r.ok) { setState(r.unavailable ? 'unavailable' : 'error'); return; }
       setItems(r.items || []);
       setState((r.items || []).length ? 'ready' : 'empty');
     } catch (e) { setState('empty'); }
@@ -180,7 +180,18 @@ function TomorrowFeed() {
   return (
     <div className="batch">
       <div className="batch-title">行动清单 · 判断卡片（规则版 · 真实任务成果，同一 taskId）</div>
-      {state === 'unavailable' ? <div className="small">演示会话不可用（需 TOMORROW_DEMO_SESSION=1），本区暂不读真实数据。</div> : null}
+      {state === 'unavailable' ? (
+        <div className="small">
+          演示会话不可用（需 TOMORROW_DEMO_SESSION=1），本区暂不读真实数据。
+          <button className="link-like" onClick={load}>重试建立会话</button>
+        </div>
+      ) : null}
+      {state === 'error' ? (
+        <div className="small">
+          行动清单读取失败（接口错误），不代表没有数据。
+          <button className="link-like" onClick={load}>重试</button>
+        </div>
+      ) : null}
       {state === 'empty' ? <div className="small">还没有已保存的行动清单。在左下对话输入待办，确认后会出现在这里。</div> : null}
       {state === 'ready' ? (
         <div className="grid">
