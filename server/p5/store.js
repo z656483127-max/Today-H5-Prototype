@@ -10,7 +10,8 @@ export function openStore(dbPath) {
   db.exec(`CREATE TABLE IF NOT EXISTS feedbacks (id TEXT PRIMARY KEY, decision_id TEXT NOT NULL, kind TEXT NOT NULL, expected_outcome TEXT, note TEXT, policy_version TEXT NOT NULL, created_at TEXT NOT NULL)`);
   db.exec(`CREATE TABLE IF NOT EXISTS policies (version TEXT PRIMARY KEY, rules TEXT NOT NULL, source TEXT NOT NULL, prev_version TEXT, updated_at TEXT NOT NULL)`);
   db.exec(`CREATE TABLE IF NOT EXISTS queue (id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL, dest TEXT NOT NULL, authorized_by TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL, processed_at TEXT)`);
-  db.exec(`CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL UNIQUE, actor TEXT NOT NULL, decision TEXT NOT NULL, reason TEXT, subject_hash TEXT, approvers_json TEXT, created_at TEXT NOT NULL, revoked_at TEXT, consumed_at TEXT)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS approvals (id TEXT PRIMARY KEY, proposal_id TEXT NOT NULL UNIQUE, actor TEXT NOT NULL, decision TEXT NOT NULL, reason TEXT, subject_hash TEXT, approvers_json TEXT, created_at TEXT NOT NULL, revoked_at TEXT, consumed_at TEXT, expires_at INTEGER)`);
+  try { db.exec("ALTER TABLE approvals ADD COLUMN expires_at INTEGER"); } catch (e) { /* 列已存在（新库 DDL 已含）则忽略 */ } // G09：已存在的库幂等补列
   db.exec(`CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY, payload_hash TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL)`);
   db.exec(`CREATE TABLE IF NOT EXISTS updates (id TEXT PRIMARY KEY, correlation_id TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, version TEXT NOT NULL, dedupe_key TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL)`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS trg_trace_guard BEFORE INSERT ON traces WHEN NEW.status='' OR NEW.correlation_id='BLOCK' BEGIN SELECT RAISE(ABORT,'p5: trace blocked'); END`);

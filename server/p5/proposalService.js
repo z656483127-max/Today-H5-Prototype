@@ -38,7 +38,7 @@ export function loadProposal(proposalId) {
 }
 
 function approvalOf(db, proposalId) {
-  return db.prepare('SELECT decision, revoked_at, subject_hash FROM approvals WHERE proposal_id=?').get(proposalId);
+  return db.prepare('SELECT decision, revoked_at, subject_hash, expires_at FROM approvals WHERE proposal_id=?').get(proposalId);
 }
 
 function ensureExecTrace(db, proposal) {
@@ -97,6 +97,7 @@ export function decide({ operationId, proposalId, actor, decision, reason, propo
     if (rec.error && /already decided/.test(rec.error) && decision === Q2.APPROVED) {
       const row = approvalOf(db, proposalId);
       if (!row || row.decision !== Q2.APPROVED) return rec;
+      if (row.expires_at && Date.now() >= row.expires_at) return { ok: false, error: 'approval expired' }; // G09
       if (row.subject_hash !== subjectHash(proposal)) return { ok: false, error: 'conflict: approval bound to different payload' };
     } else {
       return rec;
