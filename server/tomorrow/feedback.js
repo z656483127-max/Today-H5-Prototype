@@ -2,11 +2,12 @@
 // 持久化：独立 JSON 反馈域（不依赖 server/store/*），路径由环境决定，测试可隔离。
 // 依赖方向：feedback.js → preferences.js（仅取冻结常量与纯判定），preferences.js 不反向依赖。
 //
-// Codex 复审修正（2026-11-27）：
+// Codex 复审修正（2026-11-27，两轮）：
 //  - 原子写：写临时文件 + fsync + rename，避免半截文件；
 //  - 损坏必须报错：JSON 损坏/版本不符 → degraded 状态，写操作返回 storage_error，读操作不静默清空；
 //  - 写锁：O_EXCL 锁文件，拿不到锁返回 storage_error('busy')，不丢更新；
 //  - 明确边界：单进程演示可用；跨进程并发与 G01 单一写入权威未证（UNKNOWN）。
+//  - P1（第二轮复审）：**去掉内存缓存 + 锁内 read-modify-write**。旧实现锁只包最后写入，两个实例基于各自缓存构造 next → 顺序写丢更新；缓存使 health 对已损坏文件仍报正常。现：每次读都走磁盘；commit 在锁内「读最新→变更→原子写」；health 每次读磁盘。
 
 // ============ 冻结契约（批次B） ============
 // FeedbackRecord:
@@ -18,8 +19,7 @@
 //   deferred：有期限，默认 DEFER_TTL_MS(24h) 后自动恢复 pending；
 //   muted：持久直到手动恢复（restoreTaskState），期间 feed 不出现该任务。
 // 错误格式：{ object:'error', code, message }；code ∈ invalid_input | conflict | not_found | forbidden | storage_error。
-// 作用域命中规则（冻结）：
-//   查询按「提供的字段」合取过滤；record 中为 null 的字段只命中未提供该字段的查询。
+// 作用域命中规则（冻结）：查询按「提供的字段」合取过滤；record 中为 null 的字段只命中未提供该字段的查询。
 // 撤回 = 删除该 feedbackId 一行，其他任务/主题的反馈不受影响。
 // 持久化文件：process.env.TOMORROW_STATE_PATH || <STORE_DATA_DIR>/tomorrow-state.json（version:1）。
 // ==========================================
@@ -113,7 +113,7 @@ function withWriteLock(filePath, fn) {
   }
 }
 
-// 健康检查：degraded 时读仍是空、但 health 明确暴露错误
+// 健康检查：直接读磁盘（不读缓存），degraded 时暴露错误
 export function inspectStateFile(filePath) {
   const r = loadState(filePath);
   return r.ok
@@ -123,39 +123,31 @@ export function inspectStateFile(filePath) {
 
 export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.now } = {}) {
   const ts = (x) => (typeof x === 'function' ? x() : x);
-  let cache = null;
-  let cacheOk = false;
-  let loadFailure = null;
 
+  // 读权威：每次直接读磁盘（无内存缓存），外部变化/损坏即时反映
   const read = () => {
-    if (cacheOk && cache) return { ok: true, state: cache };
     const r = loadState(filePath);
-    if (r.ok) {
-      cache = r.state;
-      cacheOk = true;
-      loadFailure = null;
-      return { ok: true, state: cache };
-    }
-    cacheOk = false;
-    loadFailure = r;
+    if (r.ok) return { ok: true, state: r.state };
     return { ok: false, ...err('storage_error', 'state ' + r.code + ': ' + r.message) };
   };
 
-  // 写：先确认可读（损坏时不覆盖、不静默空写），再原子写 + 锁
-  const commit = (mutate) => {
-    const cur = read();
-    if (!cur.ok) return storageErr(cur.message);
-    const next = {
-      version: STATE_VERSION,
-      feedbacks: cur.state.feedbacks.slice(),
-      taskStates: cur.state.taskStates.slice(),
-    };
-    mutate(next);
-    const locked = withWriteLock(filePath, () => persistStateAtomic(filePath, next));
-    if (!locked.ok) return storageErr(locked.message);
-    cache = next;
-    cacheOk = true;
-    return { ok: true, state: next };
+  // 写：锁内「读最新 → transform → 原子写」，避免双实例丢更新。
+  // transform(next) 可返回 { error } 中止（返回该错误、不写），或 { result } 附加返回值。
+  const commit = (transform) => {
+    return withWriteLock(filePath, () => {
+      const r = loadState(filePath);
+      if (!r.ok) return storageErr('state ' + r.code + ': ' + r.message);
+      const next = {
+        version: STATE_VERSION,
+        feedbacks: r.state.feedbacks.slice(),
+        taskStates: r.state.taskStates.slice(),
+      };
+      const outcome = transform ? transform(next) : {};
+      if (outcome && outcome.error) return outcome.error;
+      const w = persistStateAtomic(filePath, next);
+      if (!w.ok) return storageErr(w.message);
+      return { ok: true, state: next, result: outcome && outcome.result ? outcome.result : null };
+    });
   };
 
   const listFeedback = ({ actor, taskId, theme } = {}) => {
@@ -201,10 +193,10 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
   return {
     filePath,
 
+    // 每次读磁盘，反映真实健康状态（不含缓存）
     health() {
-      if (loadFailure) return { ok: false, degraded: true, code: loadFailure.code, message: loadFailure.message };
-      const r = read();
-      return r.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: 'storage_error', message: r.message };
+      const h = inspectStateFile(filePath);
+      return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
     recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor }) {
@@ -214,26 +206,31 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const th = theme ? String(theme) : null;
       if (!tid && !th) return { ok: false, ...err('invalid_input', 'taskId or theme required') };
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
-      const cur = read();
-      if (!cur.ok) return storageErr(cur.message);
-      if (cur.state.feedbacks.some((f) => f.feedbackId === id)) return { ok: false, ...err('conflict', 'feedbackId exists') };
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
-      const w = commit((s) => { s.feedbacks.push(rec); });
+      const w = commit((s) => {
+        if (s.feedbacks.some((f) => f.feedbackId === id)) {
+          return { error: { ok: false, ...err('conflict', 'feedbackId exists') } };
+        }
+        s.feedbacks.push(rec);
+        return { result: { feedback: rec, created: true } };
+      });
       if (!w.ok) return w;
-      return { ok: true, feedback: rec, created: true };
+      return { ok: true, ...w.result };
     },
 
     revokeFeedback({ feedbackId, actor }) {
       if (!feedbackId || !actor) return { ok: false, ...err('invalid_input', 'feedbackId/actor required') };
-      const cur = read();
-      if (!cur.ok) return storageErr(cur.message);
-      const i = cur.state.feedbacks.findIndex((f) => f.feedbackId === feedbackId);
-      if (i < 0) return { ok: false, ...err('not_found', 'feedback not found') };
-      if (cur.state.feedbacks[i].actor !== actor) return { ok: false, ...err('forbidden', 'not feedback owner') };
-      const rec = cur.state.feedbacks[i];
-      const w = commit((s) => { s.feedbacks = s.feedbacks.filter((f) => f.feedbackId !== feedbackId); });
+      let removed;
+      const w = commit((s) => {
+        const i = s.feedbacks.findIndex((f) => f.feedbackId === feedbackId);
+        if (i < 0) return { error: { ok: false, ...err('not_found', 'feedback not found') } };
+        if (s.feedbacks[i].actor !== actor) return { error: { ok: false, ...err('forbidden', 'not feedback owner') } };
+        removed = s.feedbacks[i];
+        s.feedbacks = s.feedbacks.filter((f) => f.feedbackId !== feedbackId);
+        return { result: { removed: true, feedback: removed } };
+      });
       if (!w.ok) return w;
-      return { ok: true, removed: true, feedback: rec };
+      return { ok: true, ...w.result };
     },
 
     listFeedback,

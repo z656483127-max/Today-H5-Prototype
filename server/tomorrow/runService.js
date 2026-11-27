@@ -25,8 +25,8 @@ export function acceptRun(taskStore, { text, operationId, actor }) {
   const payloadHash = payloadHashOf(body);
   const existed = taskStore.runs.getByOperation(operationId);
   if (existed) {
-    // Codex P1：对象归属——同一 operationId 被另一 actor 复用时不得当幂等处理
-    if (existed.actor !== actor) return { ok: false, status: 403, forbidden: true, error: 'operationId owned by another actor', run: existed };
+    // Codex P1：对象归属——同一 operationId 被另一 actor 复用时不得当幂等处理；不携带他人 Run 元数据
+    if (existed.actor !== actor) return { ok: false, status: 403, forbidden: true, error: 'operationId owned by another actor' };
     if (existed.payloadHash !== payloadHash) return { ok: false, status: 409, conflict: true, error: 'conflict: same operationId with different payload', run: existed };
     // 自审修复：重复受理必须同样返回 draft（否则客户端拿不到预览→误判「未识别出事项」回退聊天）
     const dupGen = generateChecklist(body);

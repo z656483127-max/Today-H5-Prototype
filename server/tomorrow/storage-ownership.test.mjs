@@ -69,14 +69,59 @@ test('存储：写锁被占用 → storage_error(busy)，不覆盖现有数据',
   assert.equal(fb.recordFeedback({ taskId: 't4', kind: 'dismiss', actor: 'u1' }).ok, true, '释放锁后恢复可写');
 });
 
+// ===== Codex 第二轮复审 P1：双实例丢更新 + 缓存健康误报 =====
+test('存储：两个实例指向同一路径顺序写 → 磁盘保留两条（锁内 read-modify-write，不丢更新）', () => {
+  const fp = path.join(dir, 'state-two-instance.json');
+  const A = createFeedbackStore({ filePath: fp });
+  const B = createFeedbackStore({ filePath: fp });
+  // 各自 health 先读空态（复现 Codex 反例起点）
+  assert.equal(A.health().degraded, false);
+  assert.equal(B.health().degraded, false);
+  const ra = A.recordFeedback({ feedbackId: 'fb-a', taskId: 'ta', kind: 'not_interested', actor: 'u1' });
+  const rb = B.recordFeedback({ feedbackId: 'fb-b', taskId: 'tb', kind: 'dismiss', actor: 'u1' });
+  assert.equal(ra.ok, true, 'A 写成功');
+  assert.equal(rb.ok, true, 'B 写成功');
+  const disk = JSON.parse(fs.readFileSync(fp, 'utf8'));
+  const ids = disk.feedbacks.map((f) => f.feedbackId).sort();
+  assert.deepEqual(ids, ['fb-a', 'fb-b'], '两条反馈都保留（顺序写不丢 a）');
+});
+
+test('存储：外部损坏后 health 立即 degraded（无缓存，读磁盘）', () => {
+  const fp = path.join(dir, 'state-external-corrupt.json');
+  const fb = createFeedbackStore({ filePath: fp });
+  assert.equal(fb.recordFeedback({ feedbackId: 'fb-x', taskId: 'tx', kind: 'dismiss', actor: 'u1' }).ok, true);
+  assert.equal(fb.health().degraded, false, '写后健康');
+  // 外部把文件改成损坏 JSON
+  fs.writeFileSync(fp, '{ broken json', 'utf8');
+  assert.equal(fb.health().degraded, true, '同一实例（无缓存）立即报 degraded');
+  assert.equal(fb.health().code, 'corrupt');
+  const w = fb.recordFeedback({ taskId: 'ty', kind: 'dismiss', actor: 'u1' });
+  assert.equal(w.ok, false);
+  assert.equal(w.code, 'storage_error', '损坏后写返回 storage_error，传到 API 错误状态');
+  assert.equal(fb.listFeedback({ actor: 'u1' }).length, 0, '读不静默造数据');
+});
+
+test('存储：两实例并发写（同锁竞争）不丢更新', () => {
+  const fp = path.join(dir, 'state-concurrent.json');
+  const A = createFeedbackStore({ filePath: fp });
+  const B = createFeedbackStore({ filePath: fp });
+  const ra = A.recordFeedback({ feedbackId: 'fb-c1', taskId: 'tc1', kind: 'dismiss', actor: 'u1' });
+  const rb = B.recordFeedback({ feedbackId: 'fb-c2', taskId: 'tc2', kind: 'not_interested', actor: 'u1' });
+  assert.equal(ra.ok, true);
+  assert.equal(rb.ok, true);
+  const disk = JSON.parse(fs.readFileSync(fp, 'utf8'));
+  assert.equal(disk.feedbacks.length, 2, '并发写不丢更新');
+});
+
 // ===== 对象归属负例 =====
-test('归属：同 operationId 被另一 actor 复用 → 403（不当幂等）', () => {
+test('归属：同 operationId 被另一 actor 复用 → 403（不当幂等，且不泄他人 Run 元数据）', () => {
   const a = acceptRun(store, { text: '明天上午整理项目方案', operationId: 'op-own-1', actor: 'alice' });
   assert.equal(a.ok, true);
   const b = acceptRun(store, { text: '明天上午整理项目方案', operationId: 'op-own-1', actor: 'bob' });
   assert.equal(b.ok, false);
   assert.equal(b.status, 403);
-  assert.equal(b.run.id, a.run.id, '指向同一 run');
+  assert.equal(b.forbidden, true);
+  assert.equal(b.run, undefined, '403 不携带他人 Run 元数据');
 });
 
 test('归属：readbackRun 带 actor 时核对 run.actor（403/通过）', () => {
