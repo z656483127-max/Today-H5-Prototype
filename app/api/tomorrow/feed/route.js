@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic';
 // 批次B+：今日卡片由本人已保存任务成果生成（真实数据 + OWN 规则四态 + 来源/理由/当前状态）。
 // 偏好对呈现生效：偏好含「简洁」→ give_now 降级 give_brief。
 // 反馈/任务状态生效（OWN 规则版，非 user_state）：muted 不出现；deferred 显示「稍后」并在到期后恢复。
+// VOCAB-C3：此处 4 态是 L3「呈现 decision」（give_now/give_brief/later/skip），不是 L4 投递状态机（材料 act 9 态，规划未实现），勿与 L1 准入/L2 期望 route 混称。规格：target/VOCAB-判断与呈现状态词汇分层规格-v1.md
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);

@@ -1,5 +1,8 @@
 import { validateProposal, SCHEMA_VERSION, ROUTE_RULE_VERSION, HIGH_IMPACT } from './schema.mjs';
 
+// VOCAB-C3：本文件是 L2「期望 route」（意图走哪条执行管道），与 L1 准入（importance，未实现）、
+// L3 呈现 decision（feed 四态）、L4 投递状态机（材料 act 9 态，规划）分层，勿混轴。
+// 规格：target/VOCAB-判断与呈现状态词汇分层规格-v1.md
 // P5-1 路由（规则基线）：标签组合 → 有限枚举动作/路由；只产 proposal，不执行
 export const ROUTE_RULES = {
   record: { action: 'memory', route: 'pool' },
