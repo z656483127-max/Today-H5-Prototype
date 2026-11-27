@@ -234,7 +234,26 @@ export const sqliteStore = {
       const db = ensure();
       const t = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, workerId: t.worker_id || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+    },
+    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId } = {}) => {
+      const db = ensure();
+      return db.prepare("UPDATE tasks SET status='running', attempt=attempt+1, lease_until=?, worker_id=?, checkpoint_json=NULL WHERE id=(SELECT id FROM tasks WHERE (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1) RETURNING *").get(now + leaseMs, workerId, now) || null;
+    },
+    heartbeat: ({ taskId, workerId, now = Date.now(), leaseMs = 60000 } = {}) => {
+      const db = ensure();
+      const r = db.prepare("UPDATE tasks SET lease_until=? WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(now + leaseMs, taskId, workerId, now);
+      return { ok: Number(r.changes) > 0 };
+    },
+    checkpoint: ({ taskId, workerId, data, now = Date.now() } = {}) => {
+      const db = ensure();
+      const r = db.prepare("UPDATE tasks SET checkpoint_json=? WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), taskId, workerId, now);
+      return { ok: Number(r.changes) > 0 };
+    },
+    finishRun: ({ taskId, workerId, status, result, now = Date.now() } = {}) => {
+      const db = ensure();
+      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, worker_id=NULL WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, workerId, now);
+      return { ok: Number(r.changes) > 0 };
     },
     update: (id, patch) => {
       const db = ensure();

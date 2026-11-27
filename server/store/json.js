@@ -181,6 +181,32 @@ export const jsonStore = {
       return { ok: true, id, created: true };
     },
     get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
+    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId } = {}) => {
+      const db = seedIfEmpty();
+      const t = (db.tasks || []).find((x) => (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
+      if (!t) return null;
+      t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.worker_id = workerId; t.checkpoint_json = null;
+      saveDb(db); return { ...t };
+    },
+    heartbeat: ({ taskId, workerId, now = Date.now(), leaseMs = 60000 } = {}) => {
+      const db = seedIfEmpty();
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      if (!t) return { ok: false };
+      t.lease_until = now + leaseMs; saveDb(db); return { ok: true };
+    },
+    checkpoint: ({ taskId, workerId, data, now = Date.now() } = {}) => {
+      const db = seedIfEmpty();
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      if (!t) return { ok: false };
+      t.checkpoint_json = JSON.stringify(data); saveDb(db); return { ok: true };
+    },
+    finishRun: ({ taskId, workerId, status, result, now = Date.now() } = {}) => {
+      const db = seedIfEmpty();
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      if (!t) return { ok: false };
+      t.status = status; t.result_json = result ? JSON.stringify(result) : null; t.lease_until = null; t.worker_id = null;
+      saveDb(db); return { ok: true };
+    },
     update: (id, patch) => {
       const db = seedIfEmpty();
       const t = (db.tasks || []).find((x) => x.id === id);
