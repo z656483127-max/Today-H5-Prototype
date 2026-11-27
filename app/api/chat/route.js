@@ -55,6 +55,7 @@ export async function POST(req) {
     async start(controller) {
       const send = (ev, data) => controller.enqueue(encoder.encode(sse(ev, data)));
       let finalText = '';
+      const toolNotes = [];
       try {
         const ms = modelStatus();
         send('turn.started', { turnId: uid('turn'), model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
@@ -75,8 +76,6 @@ export async function POST(req) {
           finalText = `真实模型调用失败（${providerFailed}）。未回退 mock 演示，可稍后重试。`;
           send('message.delta', { delta: finalText });
         } else {
-
-        const toolNotes = [];
         for (const call of decision.toolCalls || []) {
           const name = call.function?.name;
           let args = {};
