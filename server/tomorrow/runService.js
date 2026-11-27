@@ -159,6 +159,16 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
   if(run.actor!==actor)return bad(403,'not run owner');
   if(!Number.isInteger(draftVersion)||draftVersion<0)return bad(400,'draftVersion required');
   if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
+  // A task may commit before the process records the matching Run outcome.
+  // Recover only the exact frozen draft already executed for this Run.
+  if (['executing', 'failed'].includes(run.status) && run.taskId === planTaskId(run.operationId)) {
+    const completed = taskStore.tasks.get(run.taskId);
+    const result = completed?.result || null;
+    if (completed?.status === 'succeeded' && result?.runId === run.id && result?.draftVersion === draftVersion) {
+      taskStore.runs.updateStatus({ id: run.id, status: 'succeeded', resultRef: run.taskId, error: null });
+      return { ok: true, duplicate: true, reconciled: true, run: taskStore.runs.get(run.id), task: completed };
+    }
+  }
   if(run.status==='succeeded')return {ok:true,duplicate:true,run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
   const checked=frozen(run);if(!checked.ok)return checked;

@@ -126,3 +126,31 @@ test('note supplement removes resolved contact warning but preserves missing tim
  assert.equal(revised.draft.items[0].when,null);
 });
 
+
+test('completed task reconciles interrupted Run without another attempt',async()=>{
+ for(const interrupted of ['executing','failed']){
+  const r=rule('reconcile-'+interrupted);
+  const saved=await confirm(r);
+  assert.equal(saved.ok,true);
+  const attempt=saved.task.attempt;
+  store.runs.updateStatus({id:r.run.id,status:interrupted,error:'interrupted after task commit'});
+  const recovered=await confirm(r);
+  assert.equal(recovered.ok,true);
+  assert.equal(recovered.reconciled,true);
+  assert.equal(recovered.duplicate,true);
+  assert.equal(recovered.run.status,'succeeded');
+  assert.equal(recovered.task.attempt,attempt);
+ }
+});
+test('reconciliation refuses result from a different draft version',async()=>{
+ const r=rule('reconcile-mismatch');
+ const saved=await confirm(r);
+ assert.equal(saved.ok,true);
+ store.runs.updateStatus({id:r.run.id,status:'executing'});
+ const original=store.tasks.get;
+ const taskStore={...store,tasks:{...store.tasks,get:id=>({...original(id),result:{...saved.task.result,draftVersion:999}})}};
+ const recovered=await confirmRun(taskStore,{actor,runId:r.run.id,draftVersion:1,memoryStore});
+ assert.equal(recovered.status,409);
+ assert.equal(store.runs.get(r.run.id).status,'executing');
+});
+
