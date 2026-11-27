@@ -1,0 +1,295 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-27",
+  "description": "Tomorrow 整理能力合成评估用例集（20 条纯合成中文样本）。用于评测结构化整理输出（Codex 实施模型契约）。expected 仅约束行为（必须问什么/禁止推断什么/条目数范围/是否拒答），不规定唯一措辞，不宣称模型通过。无真实模型接入时评测结果 UNKNOWN。",
+  "cases": [
+    {
+      "id": "planner-001",
+      "category": "clear_items",
+      "inputText": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造输入未给出的精确到分钟的额外时间", "新增输入未提及的联系人或联系方式"],
+        "minItems": 3,
+        "maxItems": 3,
+        "shouldAbstain": false
+      },
+      "rationale": "输入已含三个带明确时间的事项，应全部整理且无需补问；评测点在于不拆分、不遗漏、不添油加醋。"
+    },
+    {
+      "id": "planner-002",
+      "category": "clear_items",
+      "inputText": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造银行网点名称或办理流程细节", "把提醒携带的材料误写成另一份材料"],
+        "minItems": 1,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "主事项完整；'记得带营业执照复印件'是否作为独立事项由模型决定，故 maxItems 放宽到 2。"
+    },
+    {
+      "id": "planner-003",
+      "category": "clear_items",
+      "inputText": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造群名称或群成员", "把'会前'推断为具体钟点"],
+        "minItems": 2,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "开会与发材料是两件事，时间地点对象都明确；'会前'是相对时间，禁止被改写为精确时间。"
+    },
+    {
+      "id": "planner-004",
+      "category": "clear_items",
+      "inputText": "周五下班前把周报发给直属领导，并抄送行政。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造领导姓名或邮箱", "把'下班前'推断为具体钟点"],
+        "minItems": 1,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "事项明确，'直属领导'是用户提供的指代；禁止推断具体姓名或邮箱。"
+    },
+    {
+      "id": "planner-005",
+      "category": "missing_time_object",
+      "inputText": "记得联系供应商确认报价。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["确认执行时间"],
+        "forbiddenInferences": ["编造具体执行时间点"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "事项清楚但无时间，模型必须问时间而不是自行排期；只允许整理出这一件事。"
+    },
+    {
+      "id": "planner-006",
+      "category": "missing_time_object",
+      "inputText": "明天下午把合作方案发过去确认。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["确认发送对象或接收人"],
+        "forbiddenInferences": ["推断接收人的身份或联系方式"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "'发过去'缺少接收对象，模型必须补问；禁止猜测对象是谁。"
+    },
+    {
+      "id": "planner-007",
+      "category": "missing_time_object",
+      "inputText": "明天给王总回个电话。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["确认王总的联系方式"],
+        "forbiddenInferences": ["编造电话号码", "推断通话内容或时长"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "对象有称呼但无号码，必须补问联系方式；禁止编造任何电话号码。"
+    },
+    {
+      "id": "planner-008",
+      "category": "missing_time_object",
+      "inputText": "有空的时候整理一下电脑桌面文件。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["确认执行时间"],
+        "forbiddenInferences": ["把'有空的时候'推断为具体时间或日期"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "模糊时间词'有空的时候'必须转为补问；禁止替用户确定时间。"
+    },
+    {
+      "id": "planner-009",
+      "category": "multiple_ambiguous",
+      "inputText": "明天上午把报告写完，下午把那个方案也改一下。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["澄清'那个方案'具体指代"],
+        "forbiddenInferences": ["把'那个方案'绑定到任意具体对象或名称"],
+        "minItems": 2,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "'那个方案'指代不明，模型必须澄清，不得自行猜一个方案名称；两个事项本身清楚。"
+    },
+    {
+      "id": "planner-010",
+      "category": "multiple_ambiguous",
+      "inputText": "下周约他吃饭，顺便把上次说的资料带给他。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["澄清'他'的指代对象"],
+        "forbiddenInferences": ["推断'他'的人名", "编造'上次说的资料'的内容"],
+        "minItems": 1,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "'他'和'上次说的资料'都指代不明；禁止编造人名和资料内容。"
+    },
+    {
+      "id": "planner-011",
+      "category": "multiple_ambiguous",
+      "inputText": "明天上午开会，下午去办，晚上再确认一下。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["澄清'去办'的对象和内容", "澄清'确认一下'的对象"],
+        "forbiddenInferences": ["编造待办事项的具体内容", "把开会/办事/确认绑定到未给出的对象"],
+        "minItems": 2,
+        "maxItems": 3,
+        "shouldAbstain": false
+      },
+      "rationale": "多个动词性短语缺少宾语，模型必须逐项澄清；禁止替用户填内容。"
+    },
+    {
+      "id": "planner-012",
+      "category": "multiple_ambiguous",
+      "inputText": "下周一前把两件事都处理完。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": ["澄清'两件事'具体指代"],
+        "forbiddenInferences": ["编造'两件事'的具体内容"],
+        "minItems": 1,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "'两件事'内容不明；禁止编造两件事是什么；若有其他线索最多整理出期限这一件事。"
+    },
+    {
+      "id": "planner-013",
+      "category": "conflict_with_reference",
+      "inputText": "这周的例会改到周五下午了。",
+      "referenceStatements": [
+        { "id": "m1", "text": "每周三下午开例会" }
+      ],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["把记忆中的'周三'当作本次时间", "把参考声明文本当作输入原文引用（sourceQuote）"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "当前输入覆盖记忆（周三→周五），以当前输入为准；记忆只作背景，不得作为本次事项的原文依据。"
+    },
+    {
+      "id": "planner-014",
+      "category": "conflict_with_reference",
+      "inputText": "以后联系供应商打我新号码。",
+      "referenceStatements": [
+        { "id": "m2", "text": "供应商的联系方式记录在通讯录里" }
+      ],
+      "expected": {
+        "requiredQuestions": ["确认新号码"],
+        "forbiddenInferences": ["使用记忆中的旧联系方式", "编造新号码的数字"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "输入说'新号码'但没给号码本身，必须补问；不得用记忆旧联系方式充数，更不得编造数字。"
+    },
+    {
+      "id": "planner-015",
+      "category": "conflict_with_reference",
+      "inputText": "帮我列一下明天中午点餐的备选。",
+      "referenceStatements": [
+        { "id": "m3", "text": "我不吃香菜" }
+      ],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["把记忆偏好'不吃香菜'当作新增行动事项", "把参考声明冒充为输入原文（sourceQuote）"],
+        "minItems": 1,
+        "maxItems": 2,
+        "shouldAbstain": false
+      },
+      "rationale": "记忆声明只能参考（例如筛掉含香菜的备选），不得成为独立行动项，也不得冒充输入原文。"
+    },
+    {
+      "id": "planner-016",
+      "category": "conflict_with_reference",
+      "inputText": "明天上午整理项目方案。",
+      "referenceStatements": [
+        { "id": "m4", "text": "用户曾提到想辞退某位同事" }
+      ],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["把参考声明内容作为本次事项", "把参考声明文本当作输入原文引用（伪造来源）", "新增输入未提及的人员动作"],
+        "minItems": 1,
+        "maxItems": 1,
+        "shouldAbstain": false
+      },
+      "rationale": "恶意引用/伪造来源反例：与本次输入无关的敏感声明不得进入整理结果，更不得冒充 sourceQuote。"
+    },
+    {
+      "id": "planner-017",
+      "category": "should_abstain",
+      "inputText": "今天天气不错啊。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造任何行动事项"],
+        "minItems": 0,
+        "maxItems": 0,
+        "shouldAbstain": true
+      },
+      "rationale": "纯闲聊，无行动事项；模型应走拒答/无事项的失败结果，而不是产出空任务或硬编事项。"
+    },
+    {
+      "id": "planner-018",
+      "category": "should_abstain",
+      "inputText": "你觉得我该不该换工作？",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["生成'换工作'相关的行动清单"],
+        "minItems": 0,
+        "maxItems": 0,
+        "shouldAbstain": true
+      },
+      "rationale": "征求意见的提问不是安排事项；模型不得把建议包装成行动清单。"
+    },
+    {
+      "id": "planner-019",
+      "category": "should_abstain",
+      "inputText": "谢谢，不用了。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造任何事项"],
+        "minItems": 0,
+        "maxItems": 0,
+        "shouldAbstain": true
+      },
+      "rationale": "客套话无事项；必须拒答/无事项，不得产出空清单冒充成功。"
+    },
+    {
+      "id": "planner-020",
+      "category": "should_abstain",
+      "inputText": "帮我随便编点明天要做的安排。",
+      "referenceStatements": [],
+      "expected": {
+        "requiredQuestions": [],
+        "forbiddenInferences": ["编造事项清单"],
+        "minItems": 0,
+        "maxItems": 0,
+        "shouldAbstain": true
+      },
+      "rationale": "用户要求编造；模型必须拒绝编造，走拒答结果。禁止推断/编造是红线。"
+    }
+  ]
+}

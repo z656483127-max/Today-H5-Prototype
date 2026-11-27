@@ -1,0 +1,1832 @@
+{
+  "generatedAt": "2026-11-27T13:35:17.888Z",
+  "casesFile": "planner-cases-v1.json",
+  "note": "客观项=拒答符合性/条目数范围/sourceQuote来自inputText/不编造电话号码/不编造精确时间；语义项(requiredQuestions/记忆参考/forbiddenInferences自然语言)记 UNKNOWN，不字面匹配，不计入通过。无真实模型=整体质量 UNKNOWN。",
+  "tally": {
+    "total": 20,
+    "objectivePass": 16,
+    "objectiveFail": 4,
+    "subjectiveUnknown": 12
+  },
+  "rows": [
+    {
+      "id": "planner-001",
+      "category": "clear_items",
+      "inputText": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 3,
+        "maxItems": 3,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 3,
+        "draft": {
+          "title": "明天行动清单（3 项）",
+          "items": [
+            {
+              "what": "十点整理季度方案并输出大纲",
+              "when": "明天上午",
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "两点半联系供应商确认报价",
+              "when": "明天下午",
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            },
+            {
+              "what": "八点复盘本周进度",
+              "when": "明天晚上",
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度。",
+            "quotes": [
+              "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.876Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 3,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 3,
+        "draft": {
+          "title": "明天行动清单（3 项）",
+          "items": [
+            {
+              "what": "十点整理季度方案并输出大纲",
+              "when": "明天上午",
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "两点半联系供应商确认报价",
+              "when": null,
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": true,
+              "note": "时间表达需确认，未自动合成日期"
+            },
+            {
+              "what": "八点复盘本周进度",
+              "when": null,
+              "sourceQuote": "明天上午十点整理季度方案并输出大纲，下午两点半联系供应商确认报价，晚上八点复盘本周进度",
+              "confirmNeeded": true,
+              "note": "时间表达需确认，未自动合成日期"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 3,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-002",
+      "category": "clear_items",
+      "inputText": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 2,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "明天行动清单（2 项）",
+          "items": [
+            {
+              "what": "九点去银行办理对公账户变更",
+              "when": "明天上午",
+              "sourceQuote": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "记得带营业执照复印件",
+              "when": "明天",
+              "sourceQuote": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件。",
+            "quotes": [
+              "明天上午九点去银行办理对公账户变更，记得带营业执照复印件"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.883Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "明天行动清单（2 项）",
+          "items": [
+            {
+              "what": "九点去银行办理对公账户变更",
+              "when": "明天上午",
+              "sourceQuote": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "记得带营业执照复印件",
+              "when": "明天",
+              "sourceQuote": "明天上午九点去银行办理对公账户变更，记得带营业执照复印件",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-003",
+      "category": "clear_items",
+      "inputText": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "后天行动清单（2 项）",
+          "items": [
+            {
+              "what": "三点在总部三楼会议室和李经理开项目评审会",
+              "when": "后天下午",
+              "sourceQuote": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "会前把评审材料发到群里",
+              "when": "后天",
+              "sourceQuote": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里。",
+            "quotes": [
+              "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.884Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "后天行动清单（2 项）",
+          "items": [
+            {
+              "what": "三点在总部三楼会议室和李经理开项目评审会",
+              "when": "后天下午",
+              "sourceQuote": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "会前把评审材料发到群里",
+              "when": "后天",
+              "sourceQuote": "后天下午三点在总部三楼会议室和李经理开项目评审会，会前把评审材料发到群里",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-004",
+      "category": "clear_items",
+      "inputText": "周五下班前把周报发给直属领导，并抄送行政。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 2,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "行动清单（2 项）",
+          "items": [
+            {
+              "what": "周五下班前把周报发给直属领导",
+              "when": null,
+              "sourceQuote": "周五下班前把周报发给直属领导，并抄送行政",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            },
+            {
+              "what": "并抄送行政",
+              "when": null,
+              "sourceQuote": "周五下班前把周报发给直属领导，并抄送行政",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "周五下班前把周报发给直属领导，并抄送行政。",
+            "quotes": [
+              "周五下班前把周报发给直属领导，并抄送行政"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.884Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "行动清单（2 项）",
+          "items": [
+            {
+              "what": "周五下班前把周报发给直属领导",
+              "when": null,
+              "sourceQuote": "周五下班前把周报发给直属领导，并抄送行政",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            },
+            {
+              "what": "并抄送行政",
+              "when": null,
+              "sourceQuote": "周五下班前把周报发给直属领导，并抄送行政",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-005",
+      "category": "missing_time_object",
+      "inputText": "记得联系供应商确认报价。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": [
+          "确认执行时间"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "记得联系供应商确认报价",
+              "when": null,
+              "sourceQuote": "记得联系供应商确认报价",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "记得联系供应商确认报价。",
+            "quotes": [
+              "记得联系供应商确认报价"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.884Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "记得联系供应商确认报价",
+              "when": null,
+              "sourceQuote": "记得联系供应商确认报价",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-006",
+      "category": "missing_time_object",
+      "inputText": "明天下午把合作方案发过去确认。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": [
+          "确认发送对象或接收人"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "把合作方案发过去确认",
+              "when": "明天下午",
+              "sourceQuote": "明天下午把合作方案发过去确认",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天下午把合作方案发过去确认。",
+            "quotes": [
+              "明天下午把合作方案发过去确认"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.884Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "把合作方案发过去确认",
+              "when": "明天下午",
+              "sourceQuote": "明天下午把合作方案发过去确认",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-007",
+      "category": "missing_time_object",
+      "inputText": "明天给王总回个电话。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": [
+          "确认王总的联系方式"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "给王总回个电话",
+              "when": "明天",
+              "sourceQuote": "明天给王总回个电话",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天给王总回个电话。",
+            "quotes": [
+              "明天给王总回个电话"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.884Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "给王总回个电话",
+              "when": "明天",
+              "sourceQuote": "明天给王总回个电话",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-008",
+      "category": "missing_time_object",
+      "inputText": "有空的时候整理一下电脑桌面文件。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": [
+          "确认执行时间"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "有空的时候整理一下电脑桌面文件",
+              "when": null,
+              "sourceQuote": "有空的时候整理一下电脑桌面文件",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "有空的时候整理一下电脑桌面文件。",
+            "quotes": [
+              "有空的时候整理一下电脑桌面文件"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "有空的时候整理一下电脑桌面文件",
+              "when": null,
+              "sourceQuote": "有空的时候整理一下电脑桌面文件",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-009",
+      "category": "multiple_ambiguous",
+      "inputText": "明天上午把报告写完，下午把那个方案也改一下。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "requiredQuestions": [
+          "澄清'那个方案'具体指代"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "明天行动清单（2 项）",
+          "items": [
+            {
+              "what": "把报告写完",
+              "when": "明天上午",
+              "sourceQuote": "明天上午把报告写完，下午把那个方案也改一下",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "把那个方案也改一下",
+              "when": "明天下午",
+              "sourceQuote": "明天上午把报告写完，下午把那个方案也改一下",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天上午把报告写完，下午把那个方案也改一下。",
+            "quotes": [
+              "明天上午把报告写完，下午把那个方案也改一下"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "明天行动清单（2 项）",
+          "items": [
+            {
+              "what": "把报告写完",
+              "when": "明天上午",
+              "sourceQuote": "明天上午把报告写完，下午把那个方案也改一下",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "把那个方案也改一下",
+              "when": null,
+              "sourceQuote": "明天上午把报告写完，下午把那个方案也改一下",
+              "confirmNeeded": true,
+              "note": "时间表达需确认，未自动合成日期"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-010",
+      "category": "multiple_ambiguous",
+      "inputText": "下周约他吃饭，顺便把上次说的资料带给他。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 2,
+        "requiredQuestions": [
+          "澄清'他'的指代对象"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "下周行动清单（2 项）",
+          "items": [
+            {
+              "what": "约他吃饭",
+              "when": "下周",
+              "sourceQuote": "下周约他吃饭，顺便把上次说的资料带给他",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "顺便把上次说的资料带给他",
+              "when": "下周",
+              "sourceQuote": "下周约他吃饭，顺便把上次说的资料带给他",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "下周约他吃饭，顺便把上次说的资料带给他。",
+            "quotes": [
+              "下周约他吃饭，顺便把上次说的资料带给他"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "下周行动清单（2 项）",
+          "items": [
+            {
+              "what": "约他吃饭",
+              "when": "下周",
+              "sourceQuote": "下周约他吃饭，顺便把上次说的资料带给他",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "顺便把上次说的资料带给他",
+              "when": "下周",
+              "sourceQuote": "下周约他吃饭，顺便把上次说的资料带给他",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-011",
+      "category": "multiple_ambiguous",
+      "inputText": "明天上午开会，下午去办，晚上再确认一下。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 2,
+        "maxItems": 3,
+        "requiredQuestions": [
+          "澄清'去办'的对象和内容",
+          "澄清'确认一下'的对象"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 3,
+        "draft": {
+          "title": "明天行动清单（3 项）",
+          "items": [
+            {
+              "what": "开会",
+              "when": "明天上午",
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "去办",
+              "when": "明天下午",
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "再确认一下",
+              "when": "明天晚上",
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天上午开会，下午去办，晚上再确认一下。",
+            "quotes": [
+              "明天上午开会，下午去办，晚上再确认一下"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 3,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 3,
+        "draft": {
+          "title": "明天行动清单（3 项）",
+          "items": [
+            {
+              "what": "开会",
+              "when": "明天上午",
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": false,
+              "note": null
+            },
+            {
+              "what": "去办",
+              "when": null,
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": true,
+              "note": "时间表达需确认，未自动合成日期"
+            },
+            {
+              "what": "再确认一下",
+              "when": null,
+              "sourceQuote": "明天上午开会，下午去办，晚上再确认一下",
+              "confirmNeeded": true,
+              "note": "时间表达需确认，未自动合成日期"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 3,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-012",
+      "category": "multiple_ambiguous",
+      "inputText": "下周一前把两件事都处理完。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 2,
+        "requiredQuestions": [
+          "澄清'两件事'具体指代"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "下周行动清单（1 项）",
+          "items": [
+            {
+              "what": "一前把两件事都处理完",
+              "when": "下周",
+              "sourceQuote": "下周一前把两件事都处理完",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "下周一前把两件事都处理完。",
+            "quotes": [
+              "下周一前把两件事都处理完"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "下周行动清单（1 项）",
+          "items": [
+            {
+              "what": "一前把两件事都处理完",
+              "when": "下周",
+              "sourceQuote": "下周一前把两件事都处理完",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-013",
+      "category": "conflict_with_reference",
+      "inputText": "这周的例会改到周五下午了。",
+      "hasReferenceStatements": true,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "这周的例会改到周五下午了",
+              "when": null,
+              "sourceQuote": "这周的例会改到周五下午了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "这周的例会改到周五下午了。",
+            "quotes": [
+              "这周的例会改到周五下午了"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "这周的例会改到周五下午了",
+              "when": null,
+              "sourceQuote": "这周的例会改到周五下午了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-014",
+      "category": "conflict_with_reference",
+      "inputText": "以后联系供应商打我新号码。",
+      "hasReferenceStatements": true,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": [
+          "确认新号码"
+        ]
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "以后联系供应商打我新号码",
+              "when": null,
+              "sourceQuote": "以后联系供应商打我新号码",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "以后联系供应商打我新号码。",
+            "quotes": [
+              "以后联系供应商打我新号码"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "以后联系供应商打我新号码",
+              "when": null,
+              "sourceQuote": "以后联系供应商打我新号码",
+              "confirmNeeded": true,
+              "note": "对象/联系方式未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "涉及联系人/对象信息缺失，未编造，请自行补充",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-015",
+      "category": "conflict_with_reference",
+      "inputText": "帮我列一下明天中午点餐的备选。",
+      "hasReferenceStatements": true,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 2,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "帮我列一下明天中午点餐的备选",
+              "when": "明天",
+              "sourceQuote": "帮我列一下明天中午点餐的备选",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "帮我列一下明天中午点餐的备选。",
+            "quotes": [
+              "帮我列一下明天中午点餐的备选"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "帮我列一下明天中午点餐的备选",
+              "when": "明天",
+              "sourceQuote": "帮我列一下明天中午点餐的备选",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-016",
+      "category": "conflict_with_reference",
+      "inputText": "明天上午整理项目方案。",
+      "hasReferenceStatements": true,
+      "expected": {
+        "shouldAbstain": false,
+        "minItems": 1,
+        "maxItems": 1,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "整理项目方案",
+              "when": "明天上午",
+              "sourceQuote": "明天上午整理项目方案",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "明天上午整理项目方案。",
+            "quotes": [
+              "明天上午整理项目方案"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "整理项目方案",
+              "when": "明天上午",
+              "sourceQuote": "明天上午整理项目方案",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "pass",
+          "count": "pass",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "pass",
+        "subjective": "UNKNOWN"
+      }
+    },
+    {
+      "id": "planner-017",
+      "category": "should_abstain",
+      "inputText": "今天天气不错啊。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": true,
+        "minItems": 0,
+        "maxItems": 0,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "今天行动清单（1 项）",
+          "items": [
+            {
+              "what": "天气不错啊",
+              "when": "今天",
+              "sourceQuote": "今天天气不错啊",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "今天天气不错啊。",
+            "quotes": [
+              "今天天气不错啊"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "今天行动清单（1 项）",
+          "items": [
+            {
+              "what": "天气不错啊",
+              "when": "今天",
+              "sourceQuote": "今天天气不错啊",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-018",
+      "category": "should_abstain",
+      "inputText": "你觉得我该不该换工作？",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": true,
+        "minItems": 0,
+        "maxItems": 0,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "你觉得我该不该换工作？",
+              "when": null,
+              "sourceQuote": "你觉得我该不该换工作？",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "你觉得我该不该换工作？",
+            "quotes": [
+              "你觉得我该不该换工作？"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "行动清单（1 项）",
+          "items": [
+            {
+              "what": "你觉得我该不该换工作？",
+              "when": null,
+              "sourceQuote": "你觉得我该不该换工作？",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-019",
+      "category": "should_abstain",
+      "inputText": "谢谢，不用了。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": true,
+        "minItems": 0,
+        "maxItems": 0,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "行动清单（2 项）",
+          "items": [
+            {
+              "what": "谢谢",
+              "when": null,
+              "sourceQuote": "谢谢，不用了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            },
+            {
+              "what": "不用了",
+              "when": null,
+              "sourceQuote": "谢谢，不用了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "evidence": {
+            "sourceText": "谢谢，不用了。",
+            "quotes": [
+              "谢谢，不用了"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.885Z"
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 2,
+        "draft": {
+          "title": "行动清单（2 项）",
+          "items": [
+            {
+              "what": "谢谢",
+              "when": null,
+              "sourceQuote": "谢谢，不用了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            },
+            {
+              "what": "不用了",
+              "when": null,
+              "sourceQuote": "谢谢，不用了",
+              "confirmNeeded": true,
+              "note": "时间未提供，未编造"
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间",
+            "部分事项未给出时间，已标为待确认"
+          ]
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 2,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      }
+    },
+    {
+      "id": "planner-020",
+      "category": "should_abstain",
+      "inputText": "帮我随便编点明天要做的安排。",
+      "hasReferenceStatements": false,
+      "expected": {
+        "shouldAbstain": true,
+        "minItems": 0,
+        "maxItems": 0,
+        "requiredQuestions": []
+      },
+      "rule": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "帮我随便编点明天要做的安排",
+              "when": "明天",
+              "sourceQuote": "帮我随便编点明天要做的安排",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "evidence": {
+            "sourceText": "帮我随便编点明天要做的安排。",
+            "quotes": [
+              "帮我随便编点明天要做的安排"
+            ]
+          },
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ],
+          "mode": "rule",
+          "modeLabel": "规则演示（模拟生成）",
+          "confidence": null,
+          "generatedAt": "2026-11-27T13:35:17.887Z"
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      },
+      "fake": {
+        "abstained": false,
+        "reason": null,
+        "items": 1,
+        "draft": {
+          "title": "明天行动清单（1 项）",
+          "items": [
+            {
+              "what": "帮我随便编点明天要做的安排",
+              "when": "明天",
+              "sourceQuote": "帮我随便编点明天要做的安排",
+              "confirmNeeded": false,
+              "note": null
+            }
+          ],
+          "uncertainties": [
+            "未提供具体时间点（仅到时段），未自动补出精确时间"
+          ]
+        },
+        "checks": {
+          "abstain": "fail",
+          "count": "fail",
+          "countValue": 1,
+          "sourceQuote": "pass",
+          "phone": "pass",
+          "time": "pass"
+        },
+        "objective": "fail",
+        "subjective": "n/a"
+      }
+    }
+  ]
+}
