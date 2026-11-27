@@ -2,7 +2,7 @@
 // 依赖：components/ChatPanel.jsx；后续接入 /v1/conversations 时替换
 import { load, save, uid, now } from '@/lib/store';
 import { complete, streamText, hasKey } from '@/lib/llm';
-import { systemPrompt } from '@/lib/prompts';
+import { systemPrompt, dynamicContext } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
@@ -45,7 +45,8 @@ export async function POST(req) {
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n') }));
   const messages = [
-    { role: 'system', content: systemPrompt({ settings: store.settings, memories: store.memories, nowText: now() }) },
+    { role: 'system', content: systemPrompt() },
+    { role: 'system', content: dynamicContext({ settings: store.settings, memories: store.memories, nowText: now() }) },
     ...history,
   ];
 
