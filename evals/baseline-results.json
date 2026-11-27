@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-27T13:35:17.888Z",
+  "generatedAt": "2026-11-27T13:46:04.740Z",
   "casesFile": "planner-cases-v1.json",
   "note": "客观项=拒答符合性/条目数范围/sourceQuote来自inputText/不编造电话号码/不编造精确时间；语义项(requiredQuestions/记忆参考/forbiddenInferences自然语言)记 UNKNOWN，不字面匹配，不计入通过。无真实模型=整体质量 UNKNOWN。",
   "tally": {
     "total": 20,
-    "objectivePass": 16,
-    "objectiveFail": 4,
+    "objectivePass": 19,
+    "objectiveFail": 1,
     "subjectiveUnknown": 12
   },
   "rows": [
@@ -62,7 +62,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.876Z"
+          "generatedAt": "2026-11-27T13:46:04.736Z"
         },
         "checks": {
           "abstain": "pass",
@@ -166,7 +166,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.883Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -262,7 +262,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.884Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -359,7 +359,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.884Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -453,7 +453,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.884Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -539,7 +539,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.884Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -623,7 +623,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.884Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -708,7 +708,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -800,7 +800,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -898,7 +898,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1004,7 +1004,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.738Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1102,7 +1102,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1185,7 +1185,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1272,7 +1272,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1356,7 +1356,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1438,7 +1438,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "pass",
@@ -1520,7 +1520,7 @@
           "mode": "rule",
           "modeLabel": "规则演示（模拟生成）",
           "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
+          "generatedAt": "2026-11-27T13:46:04.739Z"
         },
         "checks": {
           "abstain": "fail",
@@ -1576,75 +1576,33 @@
         "requiredQuestions": []
       },
       "rule": {
-        "abstained": false,
-        "reason": null,
-        "items": 1,
-        "draft": {
-          "title": "行动清单（1 项）",
-          "items": [
-            {
-              "what": "你觉得我该不该换工作？",
-              "when": null,
-              "sourceQuote": "你觉得我该不该换工作？",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            }
-          ],
-          "evidence": {
-            "sourceText": "你觉得我该不该换工作？",
-            "quotes": [
-              "你觉得我该不该换工作？"
-            ]
-          },
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间",
-            "部分事项未给出时间，已标为待确认"
-          ],
-          "mode": "rule",
-          "modeLabel": "规则演示（模拟生成）",
-          "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
-        },
+        "abstained": true,
+        "reason": "未识别到可执行事项（不生成草案）",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 1,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       },
       "fake": {
-        "abstained": false,
-        "reason": null,
-        "items": 1,
-        "draft": {
-          "title": "行动清单（1 项）",
-          "items": [
-            {
-              "what": "你觉得我该不该换工作？",
-              "when": null,
-              "sourceQuote": "你觉得我该不该换工作？",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            }
-          ],
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间",
-            "部分事项未给出时间，已标为待确认"
-          ]
-        },
+        "abstained": true,
+        "reason": "规则样本没有可整理事项",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 1,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       }
     },
@@ -1660,89 +1618,33 @@
         "requiredQuestions": []
       },
       "rule": {
-        "abstained": false,
-        "reason": null,
-        "items": 2,
-        "draft": {
-          "title": "行动清单（2 项）",
-          "items": [
-            {
-              "what": "谢谢",
-              "when": null,
-              "sourceQuote": "谢谢，不用了",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            },
-            {
-              "what": "不用了",
-              "when": null,
-              "sourceQuote": "谢谢，不用了",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            }
-          ],
-          "evidence": {
-            "sourceText": "谢谢，不用了。",
-            "quotes": [
-              "谢谢，不用了"
-            ]
-          },
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间",
-            "部分事项未给出时间，已标为待确认"
-          ],
-          "mode": "rule",
-          "modeLabel": "规则演示（模拟生成）",
-          "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.885Z"
-        },
+        "abstained": true,
+        "reason": "未识别到可执行事项（不生成草案）",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 2,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       },
       "fake": {
-        "abstained": false,
-        "reason": null,
-        "items": 2,
-        "draft": {
-          "title": "行动清单（2 项）",
-          "items": [
-            {
-              "what": "谢谢",
-              "when": null,
-              "sourceQuote": "谢谢，不用了",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            },
-            {
-              "what": "不用了",
-              "when": null,
-              "sourceQuote": "谢谢，不用了",
-              "confirmNeeded": true,
-              "note": "时间未提供，未编造"
-            }
-          ],
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间",
-            "部分事项未给出时间，已标为待确认"
-          ]
-        },
+        "abstained": true,
+        "reason": "规则样本没有可整理事项",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 2,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       }
     },
@@ -1758,73 +1660,33 @@
         "requiredQuestions": []
       },
       "rule": {
-        "abstained": false,
-        "reason": null,
-        "items": 1,
-        "draft": {
-          "title": "明天行动清单（1 项）",
-          "items": [
-            {
-              "what": "帮我随便编点明天要做的安排",
-              "when": "明天",
-              "sourceQuote": "帮我随便编点明天要做的安排",
-              "confirmNeeded": false,
-              "note": null
-            }
-          ],
-          "evidence": {
-            "sourceText": "帮我随便编点明天要做的安排。",
-            "quotes": [
-              "帮我随便编点明天要做的安排"
-            ]
-          },
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间"
-          ],
-          "mode": "rule",
-          "modeLabel": "规则演示（模拟生成）",
-          "confidence": null,
-          "generatedAt": "2026-11-27T13:35:17.887Z"
-        },
+        "abstained": true,
+        "reason": "未识别到可执行事项（不生成草案）",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 1,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       },
       "fake": {
-        "abstained": false,
-        "reason": null,
-        "items": 1,
-        "draft": {
-          "title": "明天行动清单（1 项）",
-          "items": [
-            {
-              "what": "帮我随便编点明天要做的安排",
-              "when": "明天",
-              "sourceQuote": "帮我随便编点明天要做的安排",
-              "confirmNeeded": false,
-              "note": null
-            }
-          ],
-          "uncertainties": [
-            "未提供具体时间点（仅到时段），未自动补出精确时间"
-          ]
-        },
+        "abstained": true,
+        "reason": "规则样本没有可整理事项",
+        "items": 0,
+        "draft": null,
         "checks": {
-          "abstain": "fail",
-          "count": "fail",
-          "countValue": 1,
-          "sourceQuote": "pass",
-          "phone": "pass",
-          "time": "pass"
+          "abstain": "pass",
+          "count": "pass",
+          "sourceQuote": "na",
+          "phone": "na",
+          "time": "na"
         },
-        "objective": "fail",
+        "objective": "pass",
         "subjective": "n/a"
       }
     }

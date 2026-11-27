@@ -19,10 +19,29 @@ function dayOf(text) {
   return (m && m[1]) || '';
 }
 
+// OWN 产品策略：识别明确「不生成可执行草案」的输入，返回 true 时走拒答（ok:false）。
+// 只做高置信三类，避免误伤正常短事项：
+//   ① 纯客套/结束语；② 征求意见的提问（整句）；③ 要求编造。
+// 纯闲聊（如「今天天气不错」）无明确信号，规则版不做识别——需要语义判断，强做会误伤「明天上午测试」类短句。
+function shouldAbstain(text) {
+  const t = String(text).trim();
+  if (!t) return false;
+  // ① 纯客套/结束语：去掉客套词后只剩标点/空白
+  const stripped = t.replace(/(谢谢|多谢|不用了|不用|好的|好|收到|辛苦了|拜拜|再见|嗯|哦|行|可以|ok)/gi, '');
+  if (/^[\s，,。！!？?、]*$/.test(stripped)) return true;
+  // ② 征求意见的提问（整句）
+  if (/^(你觉得|你认为|能不能|该不该|要不要|是不是|怎么样|怎么办|有什么建议|推荐|帮我看看|帮我分析).*[？?]$/.test(t)) return true;
+  // ③ 要求编造
+  if (/(帮我)?\s*(随便|瞎|胡|乱)?\s*(编|编造|编点|瞎编|胡编|乱编|捏造)/.test(t)) return true;
+  if (/(帮我)?\s*(随便|瞎|胡|乱)\s*(写|做|弄|来)\s*(点|个)?\s*(安排|事项|任务|清单|计划)/.test(t)) return true;
+  return false;
+}
+
 export function generateChecklist(text) {
   const source = String(text == null ? '' : text).trim();
   if (!source) return { ok: false, error: '请输入明日事项（text 必填）' };
   if (source.length > MAX_LEN) return { ok: false, error: '输入过长（最多 ' + MAX_LEN + ' 字）' };
+  if (shouldAbstain(source)) return { ok: false, error: '未识别到可执行事项（不生成草案）', abstained: true };
 
   const segments = source.split(/[。；;\n]/).map((s) => s.trim()).filter(Boolean);
   const items = [];
