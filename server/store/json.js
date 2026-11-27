@@ -2,6 +2,7 @@
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
@@ -181,30 +182,30 @@ export const jsonStore = {
       return { ok: true, id, created: true };
     },
     get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
-    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId } = {}) => {
+    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId = 'w1', taskId } = {}) => {
       const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
+      const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
       if (!t) return null;
-      t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.worker_id = workerId; t.checkpoint_json = null;
+      t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.lease_token = randomUUID(); t.worker_id = workerId;
       saveDb(db); return { ...t };
     },
-    heartbeat: ({ taskId, workerId, now = Date.now(), leaseMs = 60000 } = {}) => {
+    heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
       const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
       if (!t) return { ok: false };
       t.lease_until = now + leaseMs; saveDb(db); return { ok: true };
     },
-    checkpoint: ({ taskId, workerId, data, now = Date.now() } = {}) => {
+    checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
       const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
       if (!t) return { ok: false };
       t.checkpoint_json = JSON.stringify(data); saveDb(db); return { ok: true };
     },
-    finishRun: ({ taskId, workerId, status, result, now = Date.now() } = {}) => {
+    finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
       const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.worker_id === workerId && x.status === 'running' && x.lease_until >= now);
+      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
       if (!t) return { ok: false };
-      t.status = status; t.result_json = result ? JSON.stringify(result) : null; t.lease_until = null; t.worker_id = null;
+      t.status = status; t.result_json = result ? JSON.stringify(result) : null; t.lease_until = null; t.lease_token = null; t.worker_id = null;
       saveDb(db); return { ok: true };
     },
     update: (id, patch) => {
@@ -214,10 +215,25 @@ export const jsonStore = {
       if (patch.name !== undefined) t.name = patch.name;
       if (patch.status !== undefined) t.status = patch.status;
       if (patch.description !== undefined) t.description = patch.description;
+      if (patch.disposition !== undefined) t.disposition = patch.disposition;
       saveDb(db);
       return { ok: true, id };
     },
     remove: (id) => { const db = seedIfEmpty(); const before = (db.tasks || []).length; db.tasks = (db.tasks || []).filter((x) => x.id !== id); if (db.tasks.length !== before) saveDb(db); return { ok: true, removed: db.tasks.length !== before }; },
+    receipts: {
+      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt }) => {
+        const db = seedIfEmpty();
+        if (!db.receipts) db.receipts = [];
+        const i = db.receipts.findIndex((x) => x.id === id);
+        const row = { id, task_id: taskId, attempt, lease_token: leaseToken, operation_id: operationId, status, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString() };
+        if (i >= 0) db.receipts[i] = row; else db.receipts.push(row);
+        saveDb(db); return { ok: true, id };
+      },
+      listByTask: (taskId) => {
+        const db = seedIfEmpty();
+        return (db.receipts || []).filter((x) => x.task_id === taskId).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at }));
+      },
+    },
     list: () => {
       const db = seedIfEmpty();
       return (db.tasks || []);

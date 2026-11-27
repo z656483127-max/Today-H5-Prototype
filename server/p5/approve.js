@@ -43,16 +43,24 @@ export function isAuthorizedFor(db, proposalId, actor) {
   return isAuthorized(approvalRow(db, proposalId), actor);
 }
 
+function validExpiry(v) {
+  if (v === null || v === undefined) return null;
+  if (!Number.isSafeInteger(v) || v < 0) return undefined; // 非法：NaN/Infinity/字符串/负数 → 拒绝
+  return v;
+}
+
 export function createApproval(db, { operationId, proposalId, actor, reason, proposal, approvers = [], expiresAtMs = null }) {
   if (!operationId || !proposalId || !actor || !proposal) return { ok: false, error: 'operationId/proposalId/actor/proposal required' };
-  const h = hashOf({ createApproval: 1, proposalId, actor, reason, subjectHash: subjectHash(proposal) });
+  const expiry = validExpiry(expiresAtMs);
+  if (expiry === undefined) return { ok: false, error: 'invalid expiry: 仅接受 null 或非负安全整数 epoch 毫秒' }; // F5
+  const h = hashOf({ createApproval: 1, proposalId, actor, reason, expiresAtMs: expiry, subjectHash: subjectHash(proposal) });
   const pre = opCheck(db, operationId, h);
   if (pre) return pre.kind === 'duplicate' ? { ok: true, duplicate: true, result: pre.result } : { ok: false, error: 'conflict: same operationId with different payload' };
   db.exec('BEGIN');
   try {
     if (approvalRow(db, proposalId)) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: approval already exists' }; }
     db.prepare('INSERT INTO approvals (id,proposal_id,actor,decision,reason,subject_hash,approvers_json,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run('ap-' + proposalId, proposalId, actor, Q2.PENDING, reason || null, subjectHash(proposal), JSON.stringify(approvers || []), nowIso(), expiresAtMs === null ? null : Number(expiresAtMs));
+      .run('ap-' + proposalId, proposalId, actor, Q2.PENDING, reason || null, subjectHash(proposal), JSON.stringify(approvers || []), nowIso(), expiry);
     const result = { ok: true, created: true, decision: Q2.PENDING, owner: actor };
     opPut(db, operationId, h, result);
     db.exec('COMMIT');
@@ -71,7 +79,7 @@ export function recordApproval(db, { operationId, proposalId, actor, decision, r
   try {
     const row = approvalRow(db, proposalId);
     if (!row) { db.exec('ROLLBACK'); return { ok: false, error: 'approval not created (pending first)' }; }
-    if (row.expires_at && Date.now() >= row.expires_at) { db.exec('ROLLBACK'); return { ok: false, error: 'approval expired' }; } // G09
+    if (row.expires_at != null && Date.now() >= row.expires_at) { db.exec('ROLLBACK'); return { ok: false, error: 'approval expired' }; } // G09
     if (row.decision !== Q2.PENDING) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: already decided (' + row.decision + ')' }; }
     if (row.subject_hash !== subjectHash(proposal)) { db.exec('ROLLBACK'); return { ok: false, error: 'conflict: approval bound to different payload' }; }
     if (!isAuthorized(row, actor)) { db.exec('ROLLBACK'); return { ok: false, error: 'not authorized to decide this approval' }; }
@@ -104,7 +112,7 @@ export function revokeApproval(db, { operationId, proposalId, actor, reason, pro
 
 export function canExecute(db, proposalId) {
   const row = approvalRow(db, proposalId);
-  return !!row && row.decision === Q2.APPROVED && !row.revoked_at && (!row.expires_at || Date.now() < row.expires_at); // G09：过期视为不可执行
+  return !!row && row.decision === Q2.APPROVED && !row.revoked_at && (row.expires_at == null || Date.now() < row.expires_at); // G09：过期视为不可执行
 }
 
 // 事务内条件消费（调用方负责 BEGIN/COMMIT/ROLLBACK）

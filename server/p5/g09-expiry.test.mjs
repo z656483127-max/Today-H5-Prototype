@@ -76,3 +76,23 @@ test('G09 未过期 decide：正常执行一次', () => {
   assert.equal(d.ok, true);
   assert.ok(jsonStore.tasks.get('task-' + r.proposal.id));
 });
+
+test('F5 非法 expiry：字符串/Infinity/NaN 拒绝且不落库；0 视为已过期一致', () => {
+  const db = openP5Store();
+  for (const bad of ['bad', Infinity, NaN, -1, 1.5]) {
+    const id = 'prop-g09-x-' + String(bad).replace(/\W/g, '');
+    const p = { ...base, id };
+    const c = createApproval(db, { operationId: 'op-cx-' + id, proposalId: id, actor: 'alice', proposal: p, expiresAtMs: bad });
+    assert.equal(c.ok, false, 'expiry=' + String(bad));
+    assert.match(c.error, /invalid expiry/);
+    assert.equal(db.prepare('SELECT COUNT(*) c FROM approvals WHERE proposal_id=?').get(id).c, 0, '非法值不落库');
+  }
+  const id0 = 'prop-g09-zero';
+  const p0 = { ...base, id: id0 };
+  const c0 = createApproval(db, { operationId: 'op-c0', proposalId: id0, actor: 'alice', proposal: p0, expiresAtMs: 0 });
+  assert.equal(c0.ok, true, '0 是合法输入（立即过期）');
+  const r0 = recordApproval(db, { operationId: 'op-r0', proposalId: id0, actor: 'alice', decision: 'approved', proposal: p0 });
+  assert.equal(r0.ok, false);
+  assert.match(r0.error, /expired/);
+  assert.equal(canExecute(db, id0), false);
+});

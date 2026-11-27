@@ -1,0 +1,220 @@
+"use client";
+
+// Tomorrow 产品入口（主工程）：输入→预览→确认/拒绝→真实本地任务→成果→完成/稍后→刷新恢复。
+// 组件复用 components/tomorrow/*（子A 产出）；今日/偏好两区本批为组件占位（批次B 接线）。
+import { useEffect, useMemo, useState } from "react";
+import Composer from "@/components/tomorrow/Composer";
+import TaskCard from "@/components/tomorrow/TaskCard";
+import FeedCard from "@/components/tomorrow/FeedCard";
+import PreferenceCard from "@/components/tomorrow/PreferenceCard";
+import "@/components/tomorrow/styles.css";
+
+async function sha16(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+
+const SAMPLE = "明天上午整理项目方案，下午联系供应商确认报价，晚上复盘本周进度。帮我整理成行动清单。";
+
+export default function TomorrowEntry() {
+  const [token, setToken] = useState("");
+  const [sessionState, setSessionState] = useState("loading");
+  const [sessionError, setSessionError] = useState(null);
+
+  const [composerStatus, setComposerStatus] = useState("ready");
+  const [composerError, setComposerError] = useState(null);
+  const [draft, setDraft] = useState(null); // 服务端预览
+  const [draftText, setDraftText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+
+  const [tasks, setTasks] = useState([]);
+  const [tasksStatus, setTasksStatus] = useState("loading");
+  const [tasksError, setTasksError] = useState(null);
+
+  const opId = useMemo(
+    () => (draftText ? "plan-" + draftText.trim().length : null),
+    [draftText]
+  );
+
+  const ensureSession = async () => {
+    setSessionState("loading"); setSessionError(null);
+    try {
+      const r = await fetch("/api/tomorrow/session", { method: "POST", cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.token) { setToken(j.token); setSessionState("ready"); }
+      else { setSessionState("required"); setSessionError(j.message || ("需演示会话（" + r.status + "）")); }
+    } catch (e) { setSessionState("required"); setSessionError("网络错误：" + String(e)); }
+  };
+
+  const loadTasks = async (tk) => {
+    const t = tk || token;
+    if (!t) return;
+    setTasksStatus("loading");
+    try {
+      const r = await fetch("/api/tomorrow/tasks?limit=50", { headers: { "x-p5-session": t }, cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { setTasks(j.items || []); setTasksStatus("ready"); setTasksError(null); }
+      else { setTasksStatus("error"); setTasksError({ object: "error", code: j.code, message: j.message || ("读取失败（" + r.status + "）") }); }
+    } catch (e) { setTasksStatus("error"); setTasksError({ object: "error", code: "network", message: String(e) }); }
+  };
+
+  useEffect(() => { ensureSession(); }, []);
+  useEffect(() => { if (token) loadTasks(token); }, [token]);
+
+  const composeText = (d) => [d.title, d.items, d.basis].filter((x) => x && String(x).trim()).join("。");
+
+  const genPreview = async (d) => {
+    const text = composeText(d);
+    if (!text.trim()) { setComposerStatus("error"); setComposerError({ object: "error", code: "invalid_input", message: "请先填写标题或事项" }); return; }
+    setComposerStatus("loading"); setComposerError(null); setDraft(null); setNote(null);
+    try {
+      const r = await fetch("/api/tomorrow/plan", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.data) { setDraft(j.data); setDraftText(text); setComposerStatus("ready"); }
+      else { setComposerStatus("error"); setComposerError({ object: "error", code: j.code, message: j.message || ("生成失败（" + r.status + "）") }); }
+    } catch (e) { setComposerStatus("error"); setComposerError({ object: "error", code: "network", message: String(e) }); }
+  };
+
+  const decidePlan = async (decision) => {
+    if (!draft || !token || busy) return;
+    setBusy(true); setNote(null);
+    try {
+      const r = await fetch("/api/tomorrow/plan/confirm", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text: draftText, operationId: opId, decision }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && decision === "rejected") { setNote("已拒绝：未创建任务。"); setDraft(null); setDraftText(""); }
+      else if (r.ok && j.taskId) { setNote("已保存并执行：任务 " + j.taskId + (j.duplicate ? "（重复提交，同一任务）" : "")); setDraft(null); setDraftText(""); }
+      else if (r.status === 401) { setSessionState("required"); setSessionError("会话失效，请重试"); }
+      else setNote("失败（" + r.status + "）：" + (j.message || "未知"));
+      await loadTasks();
+    } catch (e) { setNote("网络错误：" + String(e)); }
+    finally { setBusy(false); }
+  };
+
+  const disposition = async (taskId, action) => {
+    if (busy) return;
+    setBusy(true); setTasksError(null);
+    try {
+      const r = await fetch("/api/tomorrow/tasks/" + encodeURIComponent(taskId), { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ action }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) setTasksError({ object: "error", code: j.code, message: j.message || ("处置失败（" + r.status + "）") });
+      await loadTasks();
+    } catch (e) { setTasksError({ object: "error", code: "network", message: String(e) }); }
+    finally { setBusy(false); }
+  };
+
+  const taskToProps = (t) => ({
+    id: t.id,
+    title: t.name,
+    summary: t.result && t.result.title ? t.result.title : (t.description || "").slice(0, 80),
+    executionStatus: t.status || "queued",
+    disposition: t.disposition || "pending",
+    attempt: t.attempt || 0,
+    workerId: t.workerId,
+    leaseToken: t.leaseToken,
+    checkpointJson: t.checkpoint,
+    updatedAt: t.createdAt,
+  });
+
+  return (
+    <main className="wrap">
+      <header className="head">
+        <h1>Tomorrow · 产品原型</h1>
+        <p className="sub">输入→预览→确认/拒绝→真实本地任务→成果→完成/稍后→刷新恢复</p>
+      </header>
+      <section className="badges" aria-label="模式标识">
+        <span className="badge rule">规则演示（模拟生成）</span>
+        <span className="badge off">真实模型：未接入</span>
+        <span className="badge off">观察/外部动作：关闭</span>
+      </section>
+
+      {sessionState !== "ready" && (
+        <section className="card">
+          <h2>演示会话</h2>
+          {sessionState === "loading" && <p className="hint">正在建立演示会话…</p>}
+          {sessionState === "required" && (
+            <div className="err">
+              <p>{sessionError}</p>
+              <button className="btn" onClick={ensureSession}>重试建立会话</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="card">
+        <h2>① 输入与整理</h2>
+        <p className="hint">
+          示例（合成，不含个人数据）：
+          <button className="link" onClick={() => genPreview({ title: SAMPLE })}>一键填入示例并预览</button>
+        </p>
+        <Composer
+          status={composerStatus}
+          error={composerError}
+          disabled={sessionState !== "ready" || busy}
+          onSubmit={genPreview}
+          onConfirm={(d) => decidePlan("approved")}
+          onReject={() => decidePlan("rejected")}
+          onCancel={() => { setDraft(null); setDraftText(""); setComposerStatus("ready"); }}
+        />
+        {draft && (
+          <div className="card muted" style={{ marginTop: 12 }}>
+            <h2>整理预览（尚未保存）</h2>
+            <p className="hint">标题：{draft.title} · 生成方式：{draft.modeLabel}</p>
+            <ul className="items">
+              {draft.items.map((it, idx) => (
+                <li key={idx}>
+                  <strong>{it.what}</strong>
+                  <span className="tag when">{it.when || "时间待确认"}</span>
+                  {it.confirmNeeded && <span className="tag warn">待确认</span>}
+                  <div className="quote">依据原文：{it.sourceQuote}</div>
+                </li>
+              ))}
+            </ul>
+            {draft.uncertainties.length > 0 && (
+              <div className="uncertain"><strong>待确认：</strong><ul>{draft.uncertainties.map((u, i) => <li key={i}>{u}</li>)}</ul></div>
+            )}
+            <div className="row">
+              <button className="btn" onClick={() => decidePlan("approved")} disabled={busy}>确认保存并执行</button>
+              <button className="btn danger" onClick={() => decidePlan("rejected")} disabled={busy}>拒绝（不保存）</button>
+            </div>
+          </div>
+        )}
+        {note && <p className="ok" style={{ marginTop: 8 }}>{note}</p>}
+      </section>
+
+      <section className="card">
+        <h2>② 任务与成果（同一权威记录）</h2>
+        {tasksStatus === "loading" && <p className="hint">读取任务…</p>}
+        {tasksStatus === "error" && (
+          <div className="err"><p>{tasksError?.message || "读取失败"}</p><button className="btn ghost" onClick={() => loadTasks()}>重试</button></div>
+        )}
+        {tasksStatus === "ready" && tasks.length === 0 && <p className="hint">暂无任务。确认保存后出现在这里。</p>}
+        {tasks.map((t) => (
+          <TaskCard
+            key={t.id}
+            task={taskToProps(t)}
+            status="ready"
+            readOnly={busy || sessionState !== "ready"}
+            onDispositionChange={(taskId, next) => disposition(taskId, next === "pending" ? "restore" : next === "done" ? "complete" : "defer")}
+          />
+        ))}
+      </section>
+
+      <section className="card muted">
+        <h2>③ 今日卡片（批次B 接线，本批为组件占位）</h2>
+        <FeedCard feed={null} status="empty" />
+        <p className="hint">接线后：用本人已确认事项与成果生成卡片（现在给/简洁形态/稍后/不给 + 理由 + 来源）。</p>
+      </section>
+
+      <section className="card muted">
+        <h2>④ 显式偏好（批次B 接线，本批为组件占位）</h2>
+        <PreferenceCard preference={null} status="empty" />
+        <p className="hint">接线后：查看/修改/删除一条显式偏好，后续呈现遵守。</p>
+      </section>
+
+      <footer className="hint">
+        数据隔离：只写本仓库主库（任务表）；规则输出不等于真实 AI；本地保存不等于外部动作已完成。
+      </footer>
+    </main>
+  );
+}

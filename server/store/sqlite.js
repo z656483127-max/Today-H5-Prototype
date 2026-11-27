@@ -2,6 +2,7 @@
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { backfillSources, ingestEvents } from '../pipeline/collect.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
@@ -234,25 +235,30 @@ export const sqliteStore = {
       const db = ensure();
       const t = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, workerId: t.worker_id || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
-    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId } = {}) => {
+    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId = 'w1', taskId } = {}) => {
       const db = ensure();
-      return db.prepare("UPDATE tasks SET status='running', attempt=attempt+1, lease_until=?, worker_id=?, checkpoint_json=NULL WHERE id=(SELECT id FROM tasks WHERE (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1) RETURNING *").get(now + leaseMs, workerId, now) || null;
+      const token = randomUUID();
+      const where = taskId
+        ? "id=? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)"
+        : "id=(SELECT id FROM tasks WHERE (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1)";
+      const params = taskId ? [now + leaseMs, token, workerId, taskId, now] : [now + leaseMs, token, workerId, now];
+      return db.prepare("UPDATE tasks SET status='running', attempt=attempt+1, lease_until=?, lease_token=?, worker_id=? WHERE " + where + " RETURNING *").get(...params) || null;
     },
-    heartbeat: ({ taskId, workerId, now = Date.now(), leaseMs = 60000 } = {}) => {
+    heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET lease_until=? WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(now + leaseMs, taskId, workerId, now);
+      const r = db.prepare("UPDATE tasks SET lease_until=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(now + leaseMs, taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
-    checkpoint: ({ taskId, workerId, data, now = Date.now() } = {}) => {
+    checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET checkpoint_json=? WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), taskId, workerId, now);
+      const r = db.prepare("UPDATE tasks SET checkpoint_json=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
-    finishRun: ({ taskId, workerId, status, result, now = Date.now() } = {}) => {
+    finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, worker_id=NULL WHERE id=? AND worker_id=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, workerId, now);
+      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
     update: (id, patch) => {
@@ -262,7 +268,8 @@ export const sqliteStore = {
       const name = patch.name !== undefined ? patch.name : cur.name;
       const status = patch.status !== undefined ? patch.status : cur.status;
       const description = patch.description !== undefined ? patch.description : cur.description;
-      db.prepare('UPDATE tasks SET name=?, status=?, description=? WHERE id=?').run(name, status, description, id);
+      const disposition = patch.disposition !== undefined ? patch.disposition : cur.disposition;
+      db.prepare('UPDATE tasks SET name=?, status=?, description=?, disposition=? WHERE id=?').run(name, status, description, disposition, id);
       return { ok: true, id };
     },
     remove: (id) => {
@@ -270,12 +277,26 @@ export const sqliteStore = {
       const r = db.prepare('DELETE FROM tasks WHERE id=?').run(id);
       return { ok: true, removed: Number(r.changes) > 0 };
     },
+    receipts: {
+      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt }) => {
+        const db = ensure();
+        db.prepare('INSERT OR REPLACE INTO receipts(id,task_id,attempt,lease_token,operation_id,status,result_ref,error,created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(id, taskId, attempt, leaseToken, operationId, status, resultRef, error, createdAt || new Date().toISOString());
+        return { ok: true, id };
+      },
+      listByTask: (taskId) => {
+        const db = ensure();
+        return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at }));
+      },
+    },
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
       return db.prepare('SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({
         object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
+        createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
+        workerId: t.worker_id || null, disposition: t.disposition || null,
+        checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));
     },
   },

@@ -1,29 +1,29 @@
 // TM3 前置：任务处置状态机（回流自验证仓 D2，commit ac662f0）。
 // complete/defer/restore 为 OWN 用户处置值；与 Task 执行状态（10 态）的映射由 TM1a 契约冻结。
-export const DISPOSITIONS = { complete: 'done', defer: 'deferred', restore: 'queued' };
-export const TASK_STATUSES = ['queued', 'done', 'deferred'];
+export const DISPOSITIONS = { complete: 'done', defer: 'deferred', restore: 'pending' };
+export const DISPOSITION_VALUES = ['pending', 'done', 'deferred'];
 
 // 纯转换（可独立测试）。返回 {ok,status,unchanged} 或 {error:'illegal_action'|'illegal_transition'}
 export function nextStatus(current, action) {
   const target = DISPOSITIONS[action];
   if (!target) return { error: 'illegal_action' };
-  const cur = TASK_STATUSES.includes(current) ? current : null;
+  const cur = DISPOSITION_VALUES.includes(current) ? current : null;
   if (!cur) return { error: 'illegal_transition' }; // 未知状态一律 409
   if (cur === target) return { ok: true, status: target, unchanged: true }; // 同状态幂等，不写库
   if (action === 'restore') {
-    return (cur === 'done' || cur === 'deferred') ? { ok: true, status: 'queued' } : { error: 'illegal_transition' };
+    return (cur === 'done' || cur === 'deferred') ? { ok: true, status: 'pending' } : { error: 'illegal_transition' };
   }
-  return cur === 'queued' ? { ok: true, status: target } : { error: 'illegal_transition' };
+  return cur === 'pending' ? { ok: true, status: target } : { error: 'illegal_transition' };
 }
 
 // 服务函数：读-判-写。404 缺任务；400 非法 action；409 非法转换；500 存储失败（不返回成功）
 export function applyDisposition(taskStore, taskId, action) {
   const task = taskStore.tasks.get(taskId);
   if (!task) return { status: 404, error: '任务不存在' };
-  const st = nextStatus(task.status || 'queued', action);
+  const st = nextStatus(task.disposition || 'pending', action);
   if (st.error) return { status: st.error === 'illegal_action' ? 400 : 409, error: st.error };
   if (!st.unchanged) {
-    const r = taskStore.tasks.update(taskId, { status: st.status });
+    const r = taskStore.tasks.update(taskId, { disposition: st.status });
     if (!r || r.ok === false) return { status: 500, error: (r && r.error) || '存储更新失败' };
   }
   return { status: 200, task: taskStore.tasks.get(taskId), unchanged: !!st.unchanged };

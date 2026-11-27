@@ -1,0 +1,410 @@
+/* =====================================================================
+   Tomorrow 批次A 组件样式（tk- 前缀，与主工程样式隔离）。
+   依赖 globals.css 中 :root 变量：--ink / --ink-2 / --ink-3 / --line /
+   --brand / --ok / --warn / --err / --shadow / --radius-* / --fs-* / --space-*。
+   ===================================================================== */
+
+.tk-frame {
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e6eaf0);
+  border-radius: var(--radius-md, 12px);
+  box-shadow: var(--shadow, 0 8px 30px rgba(21, 40, 80, 0.08));
+  padding: var(--space-4, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  color: var(--ink, #1b1f24);
+  font-size: var(--fs-sm, 12px);
+  line-height: 1.55;
+}
+.tk-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+.tk-head b {
+  font-size: var(--fs-lg, 16px);
+}
+.tk-note {
+  color: var(--ink-3, #98a2ae);
+  font-size: var(--fs-xs, 11px);
+}
+.tk-code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-2, #5b6572);
+}
+.tk-summary {
+  margin: 0;
+  color: var(--ink-2, #5b6572);
+}
+.tk-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+.tk-meta {
+  display: flex;
+  gap: var(--space-3, 12px);
+  color: var(--ink-3, #98a2ae);
+  font-size: var(--fs-xs, 11px);
+}
+.tk-warn-line {
+  margin: 0;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+  border-radius: var(--radius-sm, 8px);
+}
+
+/* ---- 状态块：loading / error / empty ---- */
+.tk-state {
+  border-radius: var(--radius-sm, 8px);
+  padding: var(--space-4, 16px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+.tk-loading {
+  background: #f2f5f9;
+  color: var(--ink-2, #5b6572);
+}
+.tk-error {
+  background: #fdf0ee;
+  color: var(--err, #c0392b);
+}
+.tk-empty {
+  background: #f7f9fc;
+  color: var(--ink-3, #98a2ae);
+}
+.tk-source-empty {
+  padding: var(--space-3, 12px);
+}
+
+/* ---- 徽标：执行状态（executionStatus） ---- */
+.tk-axes {
+  display: flex;
+  gap: var(--space-3, 12px);
+  flex-wrap: wrap;
+}
+.tk-axis {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tk-axis-label {
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-3, #98a2ae);
+}
+.tk-badge {
+  font-size: var(--fs-xs, 11px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  width: fit-content;
+}
+.tk-es-queued {
+  background: #f2f5f9;
+  color: var(--ink-2, #5b6572);
+}
+.tk-es-running {
+  background: #e8efff;
+  color: var(--brand, #2f6df6);
+}
+.tk-es-succeeded {
+  background: #eaf7ee;
+  color: var(--ok, #1d7f43);
+}
+.tk-es-failed {
+  background: #fdf0ee;
+  color: var(--err, #c0392b);
+}
+.tk-es-needs_reconciliation {
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+}
+
+/* ---- 徽标：处置（disposition） ---- */
+.tk-dis-pending {
+  background: #f2f5f9;
+  color: var(--ink-2, #5b6572);
+}
+.tk-dis-done {
+  background: #eaf7ee;
+  color: var(--ok, #1d7f43);
+}
+.tk-dis-deferred {
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+}
+
+/* ---- Feed 决策四态 ---- */
+.tk-dec-now {
+  background: #eaf7ee;
+  color: var(--ok, #1d7f43);
+}
+.tk-dec-brief {
+  background: #e8efff;
+  color: var(--brand, #2f6df6);
+}
+.tk-dec-later {
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+}
+.tk-dec-skip {
+  background: #f2f5f9;
+  color: var(--ink-3, #98a2ae);
+}
+.tk-reason p,
+.tk-source p {
+  margin: 4px 0 0;
+  color: var(--ink, #1b1f24);
+}
+
+/* ---- 表单 ---- */
+.tk-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+.tk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tk-field-label {
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-3, #98a2ae);
+}
+.tk-field input,
+.tk-field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--line, #e6eaf0);
+  background: #fff;
+  outline: none;
+  resize: vertical;
+}
+.tk-field input:focus,
+.tk-field textarea:focus {
+  border-color: var(--brand, #2f6df6);
+}
+
+/* ---- 预览 ---- */
+.tk-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+}
+.tk-preview-title {
+  font-weight: 600;
+}
+.tk-kv-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+.tk-kv-list > div {
+  background: #f7f9fc;
+  border-radius: var(--radius-sm, 8px);
+  padding: 8px 10px;
+}
+.tk-kv-list dt {
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-3, #98a2ae);
+}
+.tk-kv-list dd {
+  margin: 2px 0 0;
+  color: var(--ink, #1b1f24);
+}
+
+/* ---- 操作区 / 按钮 ---- */
+.tk-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tk-dis-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tk-btn {
+  border: 1px solid var(--line, #e6eaf0);
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 14px;
+  color: var(--ink-2, #5b6572);
+}
+.tk-btn:hover:not(:disabled) {
+  border-color: var(--brand, #2f6df6);
+  color: var(--brand, #2f6df6);
+}
+.tk-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tk-btn-primary {
+  background: var(--brand, #2f6df6);
+  color: #fff;
+  border-color: transparent;
+}
+.tk-btn-primary:hover:not(:disabled) {
+  color: #fff;
+}
+.tk-btn-warn {
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+  border-color: #f3dfae;
+}
+.tk-btn-danger {
+  background: #fdf0ee;
+  color: var(--err, #c0392b);
+  border-color: #f3c9c2;
+}
+.tk-btn-mini {
+  padding: 3px 10px;
+  font-size: var(--fs-xs, 11px);
+}
+.tk-btn.tk-on {
+  background: var(--brand, #2f6df6);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* ---- 诊断块 ---- */
+.tk-diag {
+  background: #f7f9fc;
+  border: 1px dashed var(--line, #e6eaf0);
+  border-radius: var(--radius-sm, 8px);
+  padding: var(--space-3, 12px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tk-diag-title {
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-3, #98a2ae);
+}
+.tk-diag-row {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+.tk-diag-row span {
+  color: var(--ink-2, #5b6572);
+}
+.tk-diag-row code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--fs-xs, 11px);
+}
+
+/* ---- 诊断预览页布局（app/dev-components 使用） ---- */
+.tk-mock {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs, 11px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff3d6;
+  color: var(--warn, #a06a00);
+  border: 1px solid #f3dfae;
+  width: fit-content;
+}
+.tk-page {
+  padding: var(--space-4, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.tk-page h1 {
+  margin: 0;
+  font-size: var(--fs-xl, 20px);
+}
+.tk-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3, 12px);
+}
+@media (max-width: 900px) {
+  .tk-grid2 {
+    grid-template-columns: 1fr;
+  }
+}
+.tk-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+.tk-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  flex-wrap: wrap;
+}
+.tk-section-title h2 {
+  margin: 0;
+  font-size: var(--fs-base, 14px);
+}
+.tk-state-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs, 11px);
+  color: var(--ink-3, #98a2ae);
+}
+.tk-log {
+  background: #1b1f24;
+  color: #d7e3f4;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  border-radius: var(--radius-md, 12px);
+  padding: var(--space-3, 12px);
+  max-height: 220px;
+  overflow-y: auto;
+}
+.tk-log div {
+  padding: 1px 0;
+  word-break: break-all;
+}
+.tk-contract {
+  background: #f7f9fc;
+  border: 1px solid var(--line, #e6eaf0);
+  border-radius: var(--radius-md, 12px);
+  padding: var(--space-4, 16px);
+}
+.tk-contract h2 {
+  margin: 0 0 var(--space-2, 8px);
+  font-size: var(--fs-base, 14px);
+}
+.tk-contract ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--ink-2, #5b6572);
+}
+.tk-contract code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+}
+.tk-pre-block {
+  background: #1b1f24;
+  color: #d7e3f4;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  border-radius: var(--radius-md, 12px);
+  padding: var(--space-3, 12px);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
