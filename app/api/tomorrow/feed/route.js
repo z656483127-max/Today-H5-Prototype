@@ -5,6 +5,7 @@ import { guardOwner, expectedActor } from '@/server/tomorrow/actor';
 import { store } from '@/server/store';
 import { applyPrefsToDecision } from '@/server/tomorrow/preferences';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
+import { shadowFor, topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,8 @@ export async function GET(request) {
     else base = 'give_now';
     const applied = applyPrefsToDecision(base, prefs);
     const decision = applied.decision;
+    // H3 影子回流：只出建议不改呈现（先影子后开放）；shadowTopic 供观察与撤回对照
+    const shadow = shadowFor({ store: fb, actor, task: t });
     feeds.push({
       id: t.id,
       brief: briefOf(t),
@@ -51,6 +54,8 @@ export async function GET(request) {
       deferredUntil: ts.deferredUntil || null,
       feedbackKinds: kinds,
       feedbackItems: fb.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
+      shadow,
+      shadowTopic: topicKey(topicTextOfTask(t)),
     });
   }
   return NextResponse.json({ object: 'feed', items: feeds, mode: 'rule', modeLabel: '规则演示（模拟生成）' });
