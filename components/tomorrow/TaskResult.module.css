@@ -1,0 +1,145 @@
+.result {
+  margin-top: 12px;
+  min-width: 0; /* flex 子项不撑破容器 */
+  max-width: 100%;
+  color: inherit;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.label {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.pill,
+.pillWarn {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.06);
+  color: inherit;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pillWarn {
+  background: rgba(255, 152, 0, 0.14);
+}
+
+.section {
+  margin-top: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.items,
+.uncertainList {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.item {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.itemWhat {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere; /* 长事项换行，不撑破容器 */
+  word-break: break-word;
+}
+
+.itemMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
+.quote {
+  margin-top: 4px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.quoteBlock {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-left: 3px solid rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 0 6px 6px 0;
+  min-width: 0;
+}
+
+.note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.55);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.uncertainList li {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.empty {
+  margin-top: 4px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.links {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-all; /* 长 taskId/runId 无空格，强制断行不撑破 */
+  max-width: 100%;
+}
+
+/* 768px 及以下：收紧间距 */
+@media (max-width: 768px) {
+  .result { margin-top: 10px; }
+  .section { margin-top: 10px; }
+  .item { padding: 7px 9px; }
+  .itemWhat { font-size: 13px; }
+}
+
+/* 360/390px 小屏：进一步紧凑，确保无水平溢出 */
+@media (max-width: 390px) {
+  .result { margin-top: 8px; }
+  .section { margin-top: 8px; }
+  .item { padding: 6px 8px; margin-bottom: 5px; }
+  .itemWhat { font-size: 13px; }
+  .pill, .pillWarn { padding: 1px 6px; }
+  .quoteBlock { padding: 6px 8px; }
+}
