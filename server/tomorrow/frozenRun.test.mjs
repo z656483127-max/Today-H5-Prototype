@@ -185,5 +185,8 @@ test('audit degradation persists through successful confirmation and duplicate r
  const repeated=await confirm(r);
  assert.equal(repeated.duplicate,true);
  assert.deepEqual(repeated.auditWarnings,['receipt_write_failed']);
+ assert.deepEqual(readbackRun(store,{actor,runId:r.run.id,memoryStore}).auditWarnings,['receipt_write_failed']);
+ const {recoverRun}=await import('./runService.js');
+ assert.deepEqual(recoverRun(store,{actor,runId:r.run.id}).auditWarnings,['receipt_write_failed']);
 });
 

@@ -110,7 +110,7 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   const context=resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
   const draft=withMemoryDraft(checked.draft,context.facts),live=accumulatedOf(runId);
   const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':'streaming',chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
-  return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream};
+  return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream,auditWarnings:auditWarningsOf(run)};
 }
 
 export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,when,note=null,revisionId,memoryStore=createMemoryStore()}) {
@@ -228,6 +228,6 @@ export function recoverRun(taskStore, {runId, actor}) {
   if (run.actor !== actor) return bad(403, 'not run owner');
   const reconciled = reconcileCompletedRun(taskStore, run, run.draftVersion);
   if (reconciled) return reconciled;
-  if (run.status === 'succeeded') return {ok:true, duplicate:true, run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null};
+  if (run.status === 'succeeded') return {ok:true, duplicate:true, auditWarnings:auditWarningsOf(run), run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null};
   return bad(409, '尚无匹配的已完成成果，不能恢复为成功');
 }
