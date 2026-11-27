@@ -154,3 +154,19 @@ test('reconciliation refuses result from a different draft version',async()=>{
  assert.equal(store.runs.get(r.run.id).status,'executing');
 });
 
+
+test('retry and explicit recovery reuse completed result and enforce owner',async()=>{
+ const {recoverRun}=await import('./runService.js');
+ for(const mode of ['retry','recover']){
+  const r=rule('shared-recovery-'+mode);
+  const saved=await confirm(r);
+  assert.equal(saved.ok,true);
+  store.runs.updateStatus({id:r.run.id,status:mode==='retry'?'failed':'executing'});
+  assert.equal(recoverRun(store,{actor:'other',runId:r.run.id}).status,403);
+  const restored=mode==='retry'?retryRun(store,{actor,runId:r.run.id}):recoverRun(store,{actor,runId:r.run.id});
+  assert.equal(restored.reconciled,true);
+  assert.equal(restored.run.status,'succeeded');
+  assert.equal(restored.task.attempt,saved.task.attempt);
+ }
+});
+

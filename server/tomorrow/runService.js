@@ -154,11 +154,7 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
   });
 }
 
-export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
-  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
-  if(run.actor!==actor)return bad(403,'not run owner');
-  if(!Number.isInteger(draftVersion)||draftVersion<0)return bad(400,'draftVersion required');
-  if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
+function reconcileCompletedRun(taskStore, run, draftVersion) {
   // A task may commit before the process records the matching Run outcome.
   // Recover only the exact frozen draft already executed for this Run.
   if (['executing', 'failed'].includes(run.status) && run.taskId === planTaskId(run.operationId)) {
@@ -169,6 +165,16 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
       return { ok: true, duplicate: true, reconciled: true, run: taskStore.runs.get(run.id), task: completed };
     }
   }
+  return null;
+}
+
+export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
+  if(run.actor!==actor)return bad(403,'not run owner');
+  if(!Number.isInteger(draftVersion)||draftVersion<0)return bad(400,'draftVersion required');
+  if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
+  const reconciled = reconcileCompletedRun(taskStore, run, draftVersion);
+  if (reconciled) return reconciled;
   if(run.status==='succeeded')return {ok:true,duplicate:true,run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
   const checked=frozen(run);if(!checked.ok)return checked;
@@ -201,8 +207,22 @@ export function cancelRun(taskStore,{runId,actor}) {
 }
 export function retryRun(taskStore,{runId,actor}) {
   const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');if(run.actor!==actor)return bad(403,'not run owner');
+  const reconciled = reconcileCompletedRun(taskStore, run, run.draftVersion);
+  if (reconciled) return reconciled;
   if(run.status!=='failed')return bad(409,'only failed run can retry, current: '+run.status);
+  const existingTask = run.taskId ? taskStore.tasks.get(run.taskId) : null;
+  if (existingTask && ['running','succeeded'].includes(existingTask.status)) return bad(409,'任务已有执行事实，请核对成果后恢复');
   if(!frozen(run).ok)return bad(409,'没有可重放草案，请新建整理请求');
   if(run.taskId&&taskStore.tasks.get(run.taskId)?.status==='needs_reconciliation')return bad(409,'任务结果未知，需要对账，不能自动重试');
   taskStore.runs.updateStatus({id:runId,status:'previewing',error:null});clearCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
+}
+
+export function recoverRun(taskStore, {runId, actor}) {
+  const run = taskStore.runs.get(runId);
+  if (!run) return bad(404, 'run not found');
+  if (run.actor !== actor) return bad(403, 'not run owner');
+  const reconciled = reconcileCompletedRun(taskStore, run, run.draftVersion);
+  if (reconciled) return reconciled;
+  if (run.status === 'succeeded') return {ok:true, duplicate:true, run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null};
+  return bad(409, '尚无匹配的已完成成果，不能恢复为成功');
 }
