@@ -109,9 +109,10 @@ export function decide({ operationId, proposalId, actor, decision, reason, propo
 
 export function feedbackLoop({ feedbackId, proposalId, kind, note, actor }) {
   const db = openP5Store();
+  if (!actor || typeof actor !== 'string' || !actor.trim()) return { ok: false, error: 'actor required (service boundary)' }; // TM0-02：服务边界拒绝缺身份
   const p = loadProposal(proposalId);
   if (!p) return { ok: false, error: 'proposal not found' };
-  if (actor && !isAuthorizedFor(db, proposalId, actor)) return { ok: false, error: 'not authorized to give feedback on this decision' };
+  if (!isAuthorizedFor(db, proposalId, actor)) return { ok: false, error: 'not authorized to give feedback on this decision' };
   const t0 = db.prepare('SELECT * FROM traces WHERE id=?').get(p.traceId);
   if (!t0) return { ok: false, error: 'trace not found' };
   const trace = { id: t0.id, correlationId: t0.correlation_id, eventId: t0.event_id || undefined, policyVersion: t0.policy_version, causedBy: t0.caused_by ? JSON.parse(t0.caused_by) : [], status: t0.status, sourceType: t0.source_type, at: t0.at };
@@ -124,11 +125,12 @@ export function feedbackLoop({ feedbackId, proposalId, kind, note, actor }) {
 // 轨迹：对象级授权（actor 必须 owner/approvers）
 export function traceOf(correlationId, taskStore, actor) {
   const db = openP5Store();
+  if (!actor || typeof actor !== 'string' || !actor.trim()) return { ok: false, error: 'actor required (service boundary)' }; // TM0-02：服务边界拒绝缺身份
   const traces = db.prepare('SELECT * FROM traces WHERE correlation_id=? ORDER BY at').all(correlationId);
   const out = traces.map((t) => ({ id: t.id, decisionId: t.decision_id, policyVersion: t.policy_version, status: t.status, sourceType: t.source_type, at: t.at, causedBy: t.caused_by ? JSON.parse(t.caused_by) : [] }));
   const prop = db.prepare('SELECT * FROM proposals WHERE trace_id IN (SELECT id FROM traces WHERE correlation_id=?)').get(correlationId);
   if (!prop) return { ok: false, error: 'no proposal for correlationId' };
-  if (actor && !isAuthorizedFor(db, prop.id, actor)) return { ok: false, error: 'not authorized to read this trace' };
+  if (!isAuthorizedFor(db, prop.id, actor)) return { ok: false, error: 'not authorized to read this trace' };
   const approval = db.prepare('SELECT decision, revoked_at, consumed_at FROM approvals WHERE proposal_id=?').get(prop.id);
   const feedbacks = db.prepare('SELECT * FROM feedbacks WHERE decision_id=?').all(prop.id);
   const task = taskStore.tasks.get ? taskStore.tasks.get('task-' + prop.id) : null;

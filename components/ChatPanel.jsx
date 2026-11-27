@@ -2,18 +2,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
 
+// TM0-04：按实际模式显示（configured/enabled/gateOpen/requestMode），不用 hasKey 冒充 LIVE
+function modelLabel(m) {
+  if (!m) return '模式未知';
+  if (m.requestMode === 'real') return '真实模型已启用（按调用记录）';
+  return m.providerConfigured ? '规则/Mock 模式（真实模型未启用，有 key 不等于启用）' : '规则/Mock 模式（未配置模型 key）';
+}
+function modelBadge(m) {
+  if (!m) return 'UNKNOWN';
+  return m.requestMode === 'real' ? 'REAL' : 'MOCK';
+}
+
 const QUICK = ['今天天气怎么样？', '记住：我每天 9 点看一次日报', '帮我创建一个任务：下午 3 点给客户回电话', '每天 9 点给我一份日报'];
 
 export default function ChatPanel() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
-  const [live, setLive] = useState(null);
+  const [model, setModel] = useState(null); // TM0-04：实际模式，不再用 hasKey 显示 LIVE
   const [demo] = useDemo();
   const listRef = useRef(null);
 
   useEffect(() => {
-    fetch('/api/state').then((r) => r.json()).then((j) => setLive(!!j.hasKey)).catch(() => setLive(false));
+    fetch('/api/state').then((r) => r.json()).then((j) => setModel(j.model || null)).catch(() => setModel(null));
     const onFill = (e) => { setInput(e.detail || ''); document.querySelector('.composer textarea')?.focus(); };
     window.addEventListener('chat:fill', onFill);
     return () => window.removeEventListener('chat:fill', onFill);
@@ -55,7 +66,10 @@ export default function ChatPanel() {
               setMessages((m) => [...m, { id: 'ap'+Date.now(), role: 'approval', tool: data.tool }]);
             }
           }
-          else if (ev === 'turn.started') setLive(!!data.hasKey);
+          else if (ev === 'turn.started') setModel(data.model || null);
+          else if (ev === 'tool.refused') {
+            setMessages((m) => m.map((x) => x.id===aid ? { ...x, text: (x.text || '') + '\n[演示] 该动作需统一审批，legacy 路径已封闭（未执行）：' + data.tool } : x));
+          }
         }
       }
       if (/天气/.test(text)) actions.addCardTpl('weather');
@@ -75,9 +89,9 @@ export default function ChatPanel() {
         <div className="avatar">🫧</div>
         <div>
           <div className="chat-title">{demo.agent?.name || 'Today'}</div>
-          <div className="chat-sub">{live === null ? '连接中…' : live ? 'DeepSeek 已连接' : 'Mock 模式'}</div>
+          <div className="chat-sub">{modelLabel(model)}</div>
         </div>
-        <span className={`badge ${live ? '' : 'mock'}`}>{live ? 'LIVE' : 'MOCK'}</span>
+        <span className={`badge ${model && model.requestMode === 'real' ? '' : 'mock'}`}>{modelBadge(model)}</span>
       </div>
       <div className="msgs" ref={listRef}>
         {messages.length === 0 ? (
@@ -95,9 +109,10 @@ export default function ChatPanel() {
             <div className="small">AI 想执行：<b>{m.tool}</b>（会改动外部数据）</div>
             {m.resolved ? <div className="tag">{m.resolved}</div> : (
               <div className="approval-actions">
-                <button className="pill primary" onClick={() => approve(m.id, m, true)}>允许</button>
-                <button className="pill" onClick={() => approve(m.id, m, true)}>仅本次</button>
-                <button className="pill" onClick={() => approve(m.id, m, false)}>拒绝</button>
+                <div className="small" style={{ marginBottom: 6 }}>演示审批：本原型不产生真实执行（统一审批在 TM3 接入）。</div>
+                <button className="pill primary" onClick={() => approve(m.id, m, true)}>模拟允许</button>
+                <button className="pill" onClick={() => approve(m.id, m, true)}>模拟仅本次</button>
+                <button className="pill" onClick={() => approve(m.id, m, false)}>模拟拒绝</button>
               </div>
             )}
           </div>

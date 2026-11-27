@@ -13,6 +13,8 @@ export function modelStatus(env = process.env) {
     model: MODEL,
     providerConfigured: providerConfigured(env),
     providerEnabled: env.REAL_MODEL_ENABLED === '1',
+    gateOpen: gate(CAP.REAL_MODEL, env).ok,
+    requestMode: (gate(CAP.REAL_MODEL, env).ok && providerConfigured(env)) ? 'real' : 'mock',
     lastRequestMode: ledger.lastRequestMode,
     budget: modelLedger(),
   };

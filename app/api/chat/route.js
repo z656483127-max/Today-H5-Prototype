@@ -3,7 +3,8 @@
 import { load, save, uid, now } from '@/lib/store';
 import { complete, streamText, hasKey } from '@/lib/llm';
 import { systemPrompt } from '@/lib/prompts';
-import { TOOLS, executeTool } from '@/lib/tools';
+import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
+import { modelStatus } from '@/server/ports/model.js';
 import { extractMemories, heuristicExtract } from '@/lib/memory';
 
 export const runtime = 'nodejs';
@@ -52,7 +53,8 @@ export async function POST(req) {
       const send = (ev, data) => controller.enqueue(encoder.encode(sse(ev, data)));
       let finalText = '';
       try {
-        send('turn.started', { turnId: uid('turn'), hasKey: hasKey(), memories: store.memories.length, mocked: !hasKey() });
+        const ms = modelStatus();
+        send('turn.started', { turnId: uid('turn'), model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
         if (heur) send('memory.added', { memory: heur });
 
         // 1) 工具决策（非流式 + tools）
@@ -70,9 +72,15 @@ export async function POST(req) {
           try {
             args = JSON.parse(call.function?.arguments || '{}');
           } catch {}
-          send('tool.started', { tool: name, args, risk: 'low', approval: store.settings.autoApproveLow ? 'auto' : 'pending' });
+          if (isSideEffectTool(name)) {
+            // TM0-03：封闭 legacy 旁路——有副作用动作必须走统一审批/执行（TM3），此处显式拒绝且不产生副作用
+            send('tool.refused', { tool: name, args, reason: 'legacy path disabled: 需经统一 Proposal/Approval/Executor（TM3）', demo: true });
+            toolNotes.push({ name, text: '（该动作未执行：legacy 路径已封闭，等待统一审批接入）' });
+            continue;
+          }
+          send('tool.started', { tool: name, args, risk: 'low', approval: 'read-only', demo: true });
           const result = await executeTool(name, args, { store });
-          send('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200) });
+          send('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true });
           toolNotes.push({ name, text: result.text });
         }
 
@@ -121,7 +129,7 @@ export async function POST(req) {
         store.messages.push(assistantMsg);
         store.usage.turns += 1;
         save(store);
-        send('turn.completed', { messageId: assistantMsg.id, mocked: !hasKey(), chars: finalText.length, tools: toolNotes.map((t) => t.name) });
+        send('turn.completed', { messageId: assistantMsg.id, model: modelStatus(), chars: finalText.length, tools: toolNotes.map((t) => t.name) });
       } catch (e) {
         send('turn.failed', { code: 'upstream_error', message: e.message, retryable: true });
       } finally {

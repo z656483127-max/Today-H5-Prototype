@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { load, save, uid, now } from '@/lib/store';
 import { generateBatch, todayCards } from '@/lib/cards';
 import { hasKey } from '@/lib/llm';
+import { modelStatus } from '@/server/ports/model.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export async function GET() {
   const store = load();
   return NextResponse.json({
     hasKey: hasKey(),
+    model: modelStatus(), // TM0-04：实际模式（configured/enabled/gateOpen/requestMode），不以 hasKey 冒充 LIVE
     now: now(),
     settings: store.settings,
     memories: store.memories.slice(0, 100),

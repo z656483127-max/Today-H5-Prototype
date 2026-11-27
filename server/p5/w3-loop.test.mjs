@@ -31,10 +31,10 @@ test('W3 正向闭环：输入→proposal→批准→模拟执行→任务可见
   const t = store.tasks.get(d.task.id);
   assert.ok(t, '任务在主 store 可见');
   assert.match(t.name, /核对演示报告/, '任务名由输入派生');
-  const f = feedbackLoop({ feedbackId: 'f-' + c, proposalId: r1.proposal.id, kind: 'not_interested' });
+  const f = feedbackLoop({ feedbackId: 'f-' + c, proposalId: r1.proposal.id, kind: 'not_interested', actor: 'alice' });
   assert.equal(f.ok, true);
   assert.equal(f.policyChanged, true, '策略 v1→v2');
-  const tr = traceOf(c, store);
+  const tr = traceOf(c, store, 'alice');
   assert.equal(tr.ok, true);
   assert.ok(tr.traces.length >= 2, '含 proposed + executed 轨迹');
   assert.ok(tr.task, '轨迹含任务');
@@ -55,7 +55,7 @@ test('W3 负向：用户拒绝 → 留轨迹、不生成任务', () => {
   assert.equal(d.ok, true);
   assert.equal(d.executed, false);
   assert.equal(store.tasks.get('task-' + r.proposal.id), null, '拒绝不生成任务');
-  const tr = traceOf(c, store);
+  const tr = traceOf(c, store, 'alice');
   assert.equal(tr.approval.decision, 'rejected');
 });
 
@@ -131,7 +131,7 @@ test('W3 持久化：close 后重开，状态与任务仍可读（刷新/重启�
   const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
   decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
   closeP5Store();
-  const tr = traceOf(c, store);
+  const tr = traceOf(c, store, 'alice');
   assert.equal(tr.ok, true, '重开后轨迹可读');
   assert.ok(tr.task, '重开后任务仍可读（主 store 持久）');
 });
@@ -142,7 +142,7 @@ test('W3 红线：全程 0 出站调用（真实模型/观测/动作关闭）', 
   const c = cid();
   const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
   decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
-  feedbackLoop({ feedbackId: 'f-' + c, proposalId: r.proposal.id, kind: 'not_interested' });
+  feedbackLoop({ feedbackId: 'f-' + c, proposalId: r.proposal.id, kind: 'not_interested', actor: 'alice' });
   assert.equal(fetched, 0, '闭环全程 0 出站调用');
 });
 
