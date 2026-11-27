@@ -31,18 +31,37 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   // H1：heartbeat 生产循环——仅 handler 执行期间续租，settle（成功/失败/同步/异步）后清定时器。
   const intervalMs = Number.isFinite(heartbeatIntervalMs) && heartbeatIntervalMs > 0 ? heartbeatIntervalMs : Math.max(5000, Math.floor(leaseMs / 3));
   let hb = null;
+  let leaseFailure = null;
+  const controller = new AbortController();
+  const loseLease = (code) => {
+    if (leaseFailure) return;
+    leaseFailure = new Error(code);
+    controller.abort(leaseFailure);
+  };
+  const guard = () => {
+    if (leaseFailure) throw leaseFailure;
+  };
   if (typeof tasks.heartbeat === 'function') {
-    hb = setInterval(() => { try { tasks.heartbeat({ taskId: t.id, leaseToken, now: nowMs(), leaseMs }); } catch (e) {} }, intervalMs);
+    hb = setInterval(() => {
+      if (leaseFailure) return;
+      try {
+        const renewed = tasks.heartbeat({ taskId: t.id, leaseToken, now: nowMs(), leaseMs });
+        if (!renewed?.ok) loseLease('heartbeat_lost_lease');
+      } catch {
+        loseLease('heartbeat_unavailable');
+      }
+    }, intervalMs);
     if (typeof hb.unref === 'function') hb.unref(); // 心跳不得单独阻止进程退出
   }
 
   let result;
   try {
-    result = handler(t);
+    result = handler(t, { signal: controller.signal, guard });
     if (result && typeof result.then === 'function') result = await result; // F1：支持异步，reject 走 catch
+    guard();
   } catch (e) {
     const msg = String((e && e.message) || e).slice(0, 200);
-    const safeRetry = !!(e && e.safeRetry);
+    const safeRetry = !leaseFailure && !!(e && e.safeRetry);
     let next;
     let done;
     let receiptStatus = 'failed';
