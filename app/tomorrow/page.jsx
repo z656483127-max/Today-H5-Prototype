@@ -29,6 +29,7 @@ export default function TomorrowEntry() {
   const [note, setNote] = useState(null);
 
   const [tasks, setTasks] = useState([]);
+  const [feed, setFeed] = useState({ items: [], status: "loading", error: null });
   const [tasksStatus, setTasksStatus] = useState("loading");
   const [tasksError, setTasksError] = useState(null);
 
@@ -47,6 +48,18 @@ export default function TomorrowEntry() {
     } catch (e) { setSessionState("required"); setSessionError("网络错误：" + String(e)); }
   };
 
+  const loadFeed = async (tk) => {
+    const t = tk || token;
+    if (!t) return;
+    setFeed({ items: [], status: "loading", error: null });
+    try {
+      const r = await fetch("/api/tomorrow/feed", { headers: { "x-p5-session": t }, cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) setFeed({ items: j.items || [], status: "ready", error: null });
+      else setFeed({ items: [], status: "error", error: { object: "error", code: j.code, message: j.message || ("读取失败（" + r.status + "）") } });
+    } catch (e) { setFeed({ items: [], status: "error", error: { object: "error", code: "network", message: String(e) } }); }
+  };
+
   const loadTasks = async (tk) => {
     const t = tk || token;
     if (!t) return;
@@ -60,7 +73,7 @@ export default function TomorrowEntry() {
   };
 
   useEffect(() => { ensureSession(); }, []);
-  useEffect(() => { if (token) loadTasks(token); }, [token]);
+  useEffect(() => { if (token) { loadTasks(token); loadFeed(token); } }, [token]);
 
   const composeText = (d) => [d.title, d.items, d.basis].filter((x) => x && String(x).trim()).join("。");
 
@@ -190,20 +203,36 @@ export default function TomorrowEntry() {
         )}
         {tasksStatus === "ready" && tasks.length === 0 && <p className="hint">暂无任务。确认保存后出现在这里。</p>}
         {tasks.map((t) => (
-          <TaskCard
-            key={t.id}
-            task={taskToProps(t)}
-            status="ready"
-            readOnly={busy || sessionState !== "ready"}
-            onDispositionChange={(taskId, next) => disposition(taskId, next === "pending" ? "restore" : next === "done" ? "complete" : "defer")}
-          />
+          <div key={t.id}>
+            <TaskCard
+              task={taskToProps(t)}
+              status="ready"
+              readOnly={busy || sessionState !== "ready"}
+              onDispositionChange={(taskId, next) => disposition(taskId, next === "pending" ? "restore" : next === "done" ? "complete" : "defer")}
+            />
+            {t.result && Array.isArray(t.result.items) && t.result.items.length > 0 && (
+              <div className="quote" style={{ marginLeft: 12 }}>成果事项：{t.result.items.map((i) => i.what).join(" / ")}</div>
+            )}
+            {t.result && t.result.uncertainties && t.result.uncertainties.length > 0 && (
+              <div className="quote" style={{ marginLeft: 12 }}>待确认：{t.result.uncertainties.join("；")}</div>
+            )}
+          </div>
         ))}
       </section>
 
-      <section className="card muted">
-        <h2>③ 今日卡片（批次B 接线，本批为组件占位）</h2>
-        <FeedCard feed={null} status="empty" />
-        <p className="hint">接线后：用本人已确认事项与成果生成卡片（现在给/简洁形态/稍后/不给 + 理由 + 来源）。</p>
+      <section className="card">
+        <h2>③ 今日卡片（真实任务成果 · OWN 规则版四态）</h2>
+        {feed.status === "loading" && <p className="hint">读取今日卡片…</p>}
+        {feed.status === "error" && (
+          <div className="err"><p>{feed.error?.message || "读取失败"}</p><button className="btn ghost" onClick={() => loadFeed()}>重试</button></div>
+        )}
+        {feed.status === "ready" && feed.items.length === 0 && <FeedCard feed={null} status="empty" />}
+        {feed.status === "ready" && feed.items.map((f) => (
+          <div key={f.id} style={{ marginBottom: 8 }}>
+            <FeedCard feed={{ id: f.id, decision: f.decision, reason: f.reason, source: f.source, title: f.title }} status="ready" />
+          </div>
+        ))}
+        <p className="hint">决策为 OWN 规则版（非 user_state 判断）：已保存未完成=现在给 · 已完成=简洁形态 · 稍后=延后 · 执行未成功=不给。来源=原文依据。</p>
       </section>
 
       <section className="card muted">

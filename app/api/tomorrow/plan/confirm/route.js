@@ -24,6 +24,7 @@ export async function POST(request) {
     return NextResponse.json({ object: 'decision', decision: 'rejected', executed: false });
   }
   const r = await executePlan({ text, operationId, taskStore: store, actor: v.actor });
+  if (r.conflict) return NextResponse.json({ object: 'error', code: 'demo.conflict', message: r.error, synthetic: true }, { status: 409 });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 'needs_reconciliation' ? 'demo.reconciliation_required' : 'demo.execute_failed', message: r.error || '执行失败', status: r.status, receiptStatus: r.receiptStatus }, { status: 500 });
   return NextResponse.json({ object: 'task', taskId: r.task.id, task: r.task, duplicate: !!r.duplicate, executed: r.executed, mode: 'rule' });
 }

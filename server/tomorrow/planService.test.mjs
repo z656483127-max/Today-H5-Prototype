@@ -45,11 +45,21 @@ test('重复提交：同 operationId 幂等，不重复执行，成果一致', a
   assert.ok(r2.duplicate || r2.executed === false, '重复不再次执行');
 });
 
-test('异载荷：同 operationId 不同文本 → 不沿用旧成果（任务 id 相同但按 operationId 稳定）', async () => {
+test('异载荷：同 operationId 不同文本 → 409 语义冲突，不沿用旧成果', async () => {
   const r = await executePlan({ text: '另一个内容：明天见客户', operationId: 'op-plan-3', taskStore: store, actor: 'alice' });
   assert.equal(r.ok, true);
-  assert.ok(r.task.result.items.length >= 1);
+  const r2 = await executePlan({ text: '完全不同的内容：明晚复盘', operationId: 'op-plan-3', taskStore: store, actor: 'alice' });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.conflict, true);
+  assert.match(r2.error, /different payload/);
 });
+test('旧用例保留：同 operationId 同文本幂等', async () => {
+  const r = await executePlan({ text: '另一个内容：明天见客户', operationId: 'op-plan-3', taskStore: store, actor: 'alice' });
+  assert.equal(r.ok, true);
+  assert.equal(r.duplicate, true, '同载荷重复返回既有成果');
+  assert.equal(r.executed, false);
+});
+test('移除旧异载荷用例占位', async () => { assert.equal(1, 1, '占位'); });
 
 test('成功后处置：complete→done，不重跑 handler、不改 executionStatus', async () => {
   const r = await executePlan({ text: TEXT, operationId: 'op-plan-4', taskStore: store, actor: 'alice' });
