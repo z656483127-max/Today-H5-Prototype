@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 
 export function listPrefs(taskStore, actor) {
-  return taskStore.preferences.listByOwner(actor);
+  return taskStore.explicitPrefs.listByOwner(actor);
 }
 
 export function upsertPref(taskStore, { id, text, actor }) {
@@ -10,21 +10,21 @@ export function upsertPref(taskStore, { id, text, actor }) {
   if (!text || !String(text).trim()) return { ok: false, error: 'text required' };
   const body = String(text).trim().slice(0, 500);
   if (id) {
-    const cur = taskStore.preferences.get(id);
+    const cur = taskStore.explicitPrefs.get(id);
     if (!cur || cur.ownerId !== actor) return { ok: false, error: 'preference not found', status: 404 };
-    const r = taskStore.preferences.updateText({ id, ownerId: actor, text: body });
+    const r = taskStore.explicitPrefs.updateText({ id, ownerId: actor, text: body });
     if (!r.ok) return { ok: false, error: 'update failed', status: 500 };
-    return { ok: true, preference: taskStore.preferences.get(id), modified: true };
+    return { ok: true, preference: taskStore.explicitPrefs.get(id), modified: true };
   }
   const pid = 'pref-' + randomUUID().slice(0, 12);
-  const r = taskStore.preferences.create({ id: pid, ownerId: actor, text: body });
+  const r = taskStore.explicitPrefs.create({ id: pid, ownerId: actor, text: body });
   if (!r.ok) return { ok: false, error: 'create failed', status: 500 };
-  return { ok: true, preference: taskStore.preferences.get(pid), created: true };
+  return { ok: true, preference: taskStore.explicitPrefs.get(pid), created: true };
 }
 
 export function deletePref(taskStore, { id, actor }) {
   if (!actor || !id) return { ok: false, error: 'id/actor required', status: 400 };
-  const r = taskStore.preferences.remove({ id, ownerId: actor });
+  const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
   if (!r.removed) return { ok: false, error: 'preference not found', status: 404 };
   return { ok: true, removed: true };
 }

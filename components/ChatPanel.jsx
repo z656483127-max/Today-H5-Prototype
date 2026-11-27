@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { actions, useDemo } from '@/lib/demo';
+import { ensureToken, planPreview, planConfirm, sha16 } from '@/lib/tomorrowClient';
 
 // TM0-04：按实际模式显示（configured/enabled/gateOpen/requestMode），不用 hasKey 冒充 LIVE
 function modelLabel(m) {
@@ -42,8 +43,21 @@ export default function ChatPanel() {
   const send = async (textArg) => {
     const text = (textArg ?? input).trim();
     if (!text || streaming) return;
-    setInput(''); setStreaming(true);
+    setInput('');
     setMessages((m) => [...m, { id: 'u'+Date.now(), role: 'user', text }]);
+    // 缝合：优先走 Tomorrow 计划链（规则整理→预览→人工确认）；失败回退 legacy chat
+    try {
+      const tk = await ensureToken();
+      if (tk) {
+        const pv = await planPreview(text);
+        if (pv.ok && pv.data) {
+          const opId = 'plan-' + (await sha16(text));
+          setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: text, draft: pv.data, status: 'preview', operationId: opId }]);
+          return;
+        }
+      }
+    } catch (e) { /* 回退 */ }
+    setStreaming(true);
     const aid = 'a'+Date.now();
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', tools: [] }]);
     intent(text);
@@ -78,6 +92,23 @@ export default function ChatPanel() {
     } finally { setStreaming(false); }
   };
 
+  const confirmPlan = async (msg, decision) => {
+    setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'sending' } : x));
+    try {
+      const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, decision });
+      const saved = r.ok && decision === 'approved';
+      setMessages((m) => m.map((x) => x.id === msg.id ? {
+        ...x,
+        status: saved ? 'saved' : decision === 'rejected' ? 'rejected' : 'failed',
+        taskId: r.taskId || null,
+        note: saved ? '已保存并执行：' + (r.taskId || '') : decision === 'rejected' ? '已拒绝：未创建任务。' : '失败（' + (r.status || '?') + '）：' + (r.message || r.error || '未知'),
+      } : x));
+      window.dispatchEvent(new CustomEvent('tomorrow:updated'));
+    } catch (e) {
+      setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'failed', note: '网络错误：' + String(e) } : x));
+    }
+  };
+
   const approve = (id, msg, ok) => {
     actions.approve(ok);
     setMessages((m) => m.map((x) => x.id===id ? { ...x, resolved: ok ? '已允许（仅本次）' : '已拒绝' } : x));
@@ -103,7 +134,34 @@ export default function ChatPanel() {
             </div>
           </div>
         ) : null}
-        {messages.map((m) => m.role === 'approval' ? (
+        {messages.map((m) => {
+          if (m.role === 'plan') {
+            return (
+
+          <div className="approval" key={m.id} style={{ display: 'block' }}>
+            <div className="approval-title">📋 整理预览（规则模式 · 未保存）</div>
+            <div className="row-title">{m.draft.title}</div>
+            <ul className="small" style={{ margin: '6px 0', paddingLeft: 18 }}>
+              {(m.draft.items || []).map((it, i) => (
+                <li key={i}>{it.what}{it.when ? '（' + it.when + '）' : '（时间待确认）'}{it.confirmNeeded ? ' · 待确认' : ''}</li>
+              ))}
+            </ul>
+            {(m.draft.uncertainties || []).length > 0 && <div className="small">待确认：{(m.draft.uncertainties || []).join('；')}</div>}
+            <div className="small" style={{ marginTop: 4 }}>依据：{(m.draft.evidence && m.draft.evidence.sourceText) || m.rawText}</div>
+            {m.status === 'preview' ? (
+              <div className="approval-actions">
+                <div className="small" style={{ marginBottom: 6 }}>确认后由本地 worker 保存行动清单（规则模式，不接模型/外部动作）。</div>
+                <button className="pill primary" onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
+                <button className="pill" onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
+              </div>
+            ) : (
+              <div className="tag" style={{ marginTop: 6 }}>{m.status === 'sending' ? '处理中…' : m.note}</div>
+            )}
+          </div>
+            );
+          }
+          if (m.role === 'approval') {
+            return (
           <div className="approval" key={m.id}>
             <div className="approval-title">⚠️ 需要你确认</div>
             <div className="small">AI 想执行：<b>{m.tool}</b>（会改动外部数据）</div>
@@ -116,12 +174,15 @@ export default function ChatPanel() {
               </div>
             )}
           </div>
-        ) : (
+            );
+          }
+          return (
           <div className={`msg ${m.role}`} key={m.id}>
             <div className="bubble">{m.text || (streaming ? '…' : '')}</div>
             {m.tools?.length ? <div className="tools">{m.tools.map((t,i) => <span className="tool-chip" key={i}>⚙ {t}</span>)}</div> : null}
           </div>
-        ))}
+          );
+        })}
       </div>
       <div className="composer">
         <textarea value={input} placeholder="和 Today 聊天（Enter 发送）" onChange={(e) => setInput(e.target.value)}

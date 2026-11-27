@@ -215,7 +215,7 @@ export const sqliteStore = {
       return db.prepare('SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
-  preferences: {
+  explicitPrefs: {
     create: ({ id, ownerId, text, createdAt, updatedAt }) => {
       const db = ensure();
       db.prepare('INSERT OR REPLACE INTO preferences(id,owner_id,text,created_at,updated_at) VALUES (?,?,?,?,?)').run(id, ownerId, text, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());

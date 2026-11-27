@@ -12,7 +12,7 @@ export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  const prefs = store.preferences.listByOwner(expectedActor());
+  const prefs = store.explicitPrefs.listByOwner(expectedActor());
   const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
   const feeds = tasks.map((t) => {
     const dis = t.disposition || 'pending';

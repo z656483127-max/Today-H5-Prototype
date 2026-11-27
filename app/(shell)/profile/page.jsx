@@ -13,6 +13,12 @@ export default function ProfilePage() {
   return (
     <div className="page">
       <div className="page-head"><h1>我的</h1><span className="footnote">助手人设与关系</span></div>
+      <div className="card" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span className="tag accent">规则演示（模拟生成）</span>
+        <span className="tag">真实模型：未接入</span>
+        <span className="tag">观察/外部动作：关闭</span>
+        <a className="link-like" href="/tomorrow">功能验证页 /tomorrow</a>
+      </div>
       <div className="card" style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
         <div className="avatar lg">🫧</div>
         <div style={{ flex: 1 }}>

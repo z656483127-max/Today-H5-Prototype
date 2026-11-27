@@ -24,7 +24,7 @@ test('偏好：创建→列表→修改→删除→空态', () => {
   const m = upsertPref(store, { id, text: '默认简洁呈现（更新）', actor: 'demo-operator' });
   assert.equal(m.ok, true);
   assert.equal(m.modified, true);
-  assert.equal(store.preferences.get(id).text, '默认简洁呈现（更新）');
+  assert.equal(store.explicitPrefs.get(id).text, '默认简洁呈现（更新）');
   const d = deletePref(store, { id, actor: 'demo-operator' });
   assert.equal(d.ok, true);
   assert.equal(d.removed, true);

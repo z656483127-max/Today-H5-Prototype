@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getBatches, getBriefs, getPreferences, postFeedback } from '@/lib/api';
 import { ActionCard, EmptyState, Skeleton } from '@/components/ui';
+import { feedList, disposition } from '@/lib/tomorrowClient';
 
 const ACCENTS = { morning_brief: '#3b82f6', evening_brief: '#a855f7', feed: '#3b82f6' };
 const KIND_LABEL = { morning_brief: '早间简报', evening_brief: '晚间复盘' };
@@ -98,6 +99,8 @@ export default function TodayPage() {
         </span>
       </div>
 
+      <TomorrowFeed />
+
       {prefDesc ? (
         <div className="pref-bar">
           <span>⚙</span>
@@ -143,6 +146,68 @@ export default function TodayPage() {
           </div>
         ))
       )}
+    </div>
+  );
+}
+
+// 缝合：今天页真实判断卡片（读 /api/tomorrow/feed，同一 taskId 可回任务页）
+const DEC_LABEL = { give_now: '现在给', give_brief: '简洁形态', later: '稍后', skip: '不给' };
+const DEC_TONE = { give_now: 'accent', give_brief: '', later: 'accent', skip: '' };
+
+function TomorrowFeed() {
+  const [state, setState] = useState('loading');
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    try {
+      const r = await feedList();
+      if (!r.ok) { setState(r.unavailable ? 'unavailable' : 'empty'); return; }
+      setItems(r.items || []);
+      setState((r.items || []).length ? 'ready' : 'empty');
+    } catch (e) { setState('empty'); }
+  };
+  useEffect(() => {
+    load();
+    const onUpd = () => load();
+    window.addEventListener('tomorrow:updated', onUpd);
+    return () => window.removeEventListener('tomorrow:updated', onUpd);
+  }, []);
+  const act = async (id, action) => {
+    if (busy) return;
+    setBusy(true);
+    try { await disposition(id, action); await load(); } finally { setBusy(false); }
+  };
+  return (
+    <div className="batch">
+      <div className="batch-title">行动清单 · 判断卡片（规则版 · 真实任务成果，同一 taskId）</div>
+      {state === 'unavailable' ? <div className="small">演示会话不可用（需 TOMORROW_DEMO_SESSION=1），本区暂不读真实数据。</div> : null}
+      {state === 'empty' ? <div className="small">还没有已保存的行动清单。在左下对话输入待办，确认后会出现在这里。</div> : null}
+      {state === 'ready' ? (
+        <div className="grid">
+          {items.map((f) => (
+            <article className="card" key={f.id} style={{ borderLeft: '4px solid #3b82f6' }}>
+              <div className="card-top">
+                <span className={'tag ' + (DEC_TONE[f.decision] || '')}>{DEC_LABEL[f.decision] || f.decision}</span>
+                <span className="footnote">{f.executionStatus} · {f.disposition}</span>
+              </div>
+              <h3>{f.title}</h3>
+              <p className="small" style={{ margin: '6px 0 0' }}>{f.reason}</p>
+              <p className="small" style={{ margin: '4px 0 0' }}>{f.source}</p>
+              <div className="small" style={{ margin: '4px 0 0', opacity: 0.7 }}>taskId：{f.id}</div>
+              <div className="card-actions">
+                {f.disposition === 'pending' ? (
+                  <>
+                    <button className="pill primary" disabled={busy} onClick={() => act(f.id, 'complete')}>完成</button>
+                    <button className="pill" disabled={busy} onClick={() => act(f.id, 'defer')}>稍后</button>
+                  </>
+                ) : (
+                  <button className="pill" disabled={busy} onClick={() => act(f.id, 'restore')}>恢复待办</button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

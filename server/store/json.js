@@ -161,7 +161,7 @@ export const jsonStore = {
     },
     list: ({ limit = 50 } = {}) => { const db = seedIfEmpty(); return (db.object_feedbacks || []).slice(-limit).reverse().map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at })); },
   },
-  preferences: {
+  explicitPrefs: {
     create: ({ id, ownerId, text, createdAt, updatedAt }) => {
       const db = seedIfEmpty();
       if (!db.preferences) db.preferences = [];
