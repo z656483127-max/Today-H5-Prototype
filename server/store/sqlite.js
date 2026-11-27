@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { backfillSources, ingestEvents } from '../pipeline/collect';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'app.sqlite');
 const MIGRATIONS_DIR = path.join(process.cwd(), 'server', 'data', 'migrations');
 const FIXTURES = path.join(process.cwd(), 'server', 'fixtures');
