@@ -7,6 +7,8 @@ import { applyPrefsToDecision } from '@/server/tomorrow/preferences';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { shadowFor, topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 
+import { applyFeedbackDecision } from '@/server/tomorrow/feedbackDecision';
+
 export const dynamic = 'force-dynamic';
 
 // 批次B+：今日卡片由本人已保存任务成果生成（真实数据 + OWN 规则四态 + 来源/理由/当前状态）。
@@ -38,14 +40,16 @@ export async function GET(request) {
     else if (dis === 'done') base = 'give_brief';
     else base = 'give_now';
     const applied = applyPrefsToDecision(base, prefs);
-    const decision = applied.decision;
-    // H3 影子回流：只出建议不改呈现（先影子后开放）；shadowTopic 供观察与撤回对照
+    const preferenceDecision = applied.decision;
+    // Scoped feedback adjusts only give_now; explicit dispositions and preferences retain priority.
     const shadow = shadowFor({ store: fb, actor, task: t });
+    const adjusted = applyFeedbackDecision(preferenceDecision, shadow);
+    const decision = adjusted.decision;
     feeds.push({
       id: t.id,
       brief: briefOf(t),
       decision,
-      reason: 'OWN 规则版：' + (notInterested ? '已反馈不感兴趣' : decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || ''),
+      reason: 'OWN 规则版：' + (notInterested ? '已反馈不感兴趣' : decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || '') + (adjusted.policy.applied ? '；根据有效的同主题反馈改为简洁呈现（可撤回）' : ''),
       source: '原文依据：' + (t.description || ''),
       title: t.name,
       executionStatus: t.status,
@@ -55,6 +59,7 @@ export async function GET(request) {
       feedbackKinds: kinds,
       feedbackItems: fb.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
       shadow,
+      feedbackPolicy: adjusted.policy,
       shadowTopic: topicKey(topicTextOfTask(t)),
     });
   }
