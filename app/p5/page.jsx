@@ -1,39 +1,49 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadP5 } from '@/server/p5/pageLoad';
 
-// P5 控制台（演示）：默认关闭（P5_ENABLED）；全部纯函数/内存，无写入、无外部动作
+// P5 控制台（演示）：状态机 loading → ready / error（含重试）；
+// 队列演示 = 受会话保护的自动模拟（非人工授权）；真实执行/观测/外部动作默认关闭
 export default function P5ConsolePage() {
+  const [phase, setPhase] = useState('loading');
   const [status, setStatus] = useState(null);
   const [dry, setDry] = useState(null);
   const [demo, setDemo] = useState(null);
-  const [err, setErr] = useState('');
+  const [error, setError] = useState('');
+  const seqRef = useRef({ n: 0 });
 
-  async function load() {
-    try {
-      const fetchJson = async (u, opts = {}) => {
-        const r = await fetch(u, { cache: 'no-store', ...opts });
-        return { ok: r.ok, status: r.status, body: r.ok ? await r.json() : null };
-      };
-      const [sr, dr, qr] = await Promise.all([
-        fetchJson('/api/p5/status'),
-        fetchJson('/api/p5/dry-run'),
-        fetchJson('/api/p5/queue-demo'),
-      ]);
-      const s = sr.body; const d = dr.body;
-      if (qr.ok) setDemo(qr.body); else setDemo({ sessionRequired: true, status: qr.status });
-      setStatus(s); setDry(d); setDemo(q); setErr('');
-    } catch (e) { setErr(String(e)); }
+  const load = useCallback(async () => {
+    const fetchJson = async (u) => {
+      const r = await fetch(u, { cache: 'no-store' });
+      return { ok: r.ok, status: r.status, body: r.ok ? await r.json() : null };
+    };
+    await loadP5(fetchJson, seqRef.current, (s) => {
+      if (s.kind === 'loading') setPhase('loading');
+      if (s.kind === 'ready') { setPhase('ready'); setStatus(s.status); setDry(s.dry); setDemo(s.demo); setError(''); }
+      if (s.kind === 'error') { setPhase('error'); setError(s.error); }
+    });
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (phase === 'error') {
+    return (
+      <div className="page"><div className="card">
+        <div className="card-top"><span className="tag">加载失败</span></div>
+        <div className="small" style={{ marginTop: 8 }}>{error}</div>
+        <button className="pill" style={{ marginTop: 8 }} onClick={load}>重试</button>
+      </div></div>
+    );
   }
-  useEffect(() => { load(); }, []);
-
-  if (err) return <div className="page"><div className="card"><div className="small">加载失败：{err}</div></div></div>;
-  if (!status) return <div className="page"><div className="card"><div className="small">加载中…</div></div></div>;
+  if (phase === 'loading') {
+    return <div className="page"><div className="card"><div className="small">加载中…</div></div></div>;
+  }
   const p = status.p5 || {};
   return (
     <div className="page">
       <div className="page-head">
         <h1>P5 控制台（演示）</h1>
-        <span className="footnote">离线合成 · 真实执行关闭 · 真实观测关闭</span>
+        <span className="footnote">离线合成 · 真实执行关闭 · 真实观测关闭 · 外部动作关闭</span>
       </div>
 
       <div className="card">
@@ -51,39 +61,38 @@ export default function P5ConsolePage() {
 
       <div className="card" style={{ marginTop: 12 }}>
         <div className="card-top"><span className="tag accent">Dry-run：事件 → 打标 → 路由 → proposal</span><span className="footnote">{dry ? dry.count + ' 条 · 弃权 ' + dry.abstained + ' · 失败 ' + dry.failed : ''}</span></div>
-        {dry ? (
-          <div className="list-wrap" style={{ marginTop: 8 }}>
-            {dry.results.slice(0, 12).map((r, i) => r.abstained ? (
-              <div className="row-item" key={i}><div className="row-main"><div className="row-title">{r.eventId}</div><div className="small">弃权：{r.reason}</div></div><span className="tag">abstain</span></div>
-            ) : (
-              <div className="row-item" key={i}>
-                <div className="row-main">
-                  <div className="row-title">{r.eventId} · {r.domain}/{r.intent}/{r.urgency}</div>
-                  <div className="small">{r.reason}</div>
-                </div>
-                <span className="tag">{r.action}/{r.route}{r.approvalRequired ? ' · 需确认' : ''}</span>
+        <div className="list-wrap" style={{ marginTop: 8 }}>
+          {(dry.results || []).slice(0, 12).map((r, i) => r.abstained ? (
+            <div className="row-item" key={i}><div className="row-main"><div className="row-title">{r.eventId}</div><div className="small">弃权：{r.reason}</div></div><span className="tag">abstain</span></div>
+          ) : (
+            <div className="row-item" key={i}>
+              <div className="row-main">
+                <div className="row-title">{r.eventId} · {r.domain}/{r.intent}/{r.urgency}</div>
+                <div className="small">{r.reason}</div>
               </div>
-            ))}
-          </div>
-        ) : null}
-        <div className="footnote" style={{ marginTop: 8 }}>{dry ? dry.note : ''}</div>
+              <span className="tag">{r.action}/{r.route}{r.approvalRequired ? ' · 需确认' : ''}</span>
+            </div>
+          ))}
+        </div>
+        <div className="footnote" style={{ marginTop: 8 }}>{dry.note || ''}</div>
       </div>
 
       <div className="card" style={{ marginTop: 12 }}>
-        <div className="card-top"><span className="tag accent">队列演示（内存库）</span><button className="pill" onClick={load}>重新运行</button></div>
-        {demo ? (
+        <div className="card-top"><span className="tag accent">队列演示（内存 · 自动模拟）</span><button className="pill" onClick={load}>重新运行</button></div>
+        {demo && demo.kind === 'session-required' ? (
+          <div className="empty-box" style={{ marginTop: 8 }}><div className="empty-title">需服务端会话（{demo.status}）</div><div className="empty-desc">本接口为 OWN 最小会话边界（x-p5-session），不宣称已认证；演示仅作会话保护示范</div></div>
+        ) : null}
+        {demo && demo.kind === 'failed' ? (
+          <div className="empty-box" style={{ marginTop: 8 }}><div className="empty-title">队列演示加载失败（HTTP {demo.status}）</div><div className="empty-desc">不会展示旧的成功状态；点“重新运行”重试</div></div>
+        ) : null}
+        {demo && demo.kind === 'ready' ? (
           <div className="list-wrap" style={{ marginTop: 8 }}>
-            {demo.sessionRequired ? (
-              <div className="empty-box"><div className="empty-title">需服务端会话（{demo.status}）</div><div className="empty-desc">自动 approved 演示路径已移除；本接口为 OWN 最小会话边界（x-p5-session），不宣称已认证</div></div>
-            ) : (
-              <>
-              <div className="row-item"><div className="row-main"><div className="row-title">跟进路径（{demo.followPath.action}）</div><div className="small">create(pending) → approve → 入队 → enrich → confirm → complete</div></div><span className="tag">{demo.followPath.approval} · {demo.followPath.status}</span></div>
-              <div className="row-item"><div className="row-main"><div className="row-title">取消路径（{demo.cancelPath.action}）</div><div className="small">create → approve → 入队 → enrich → cancel</div></div><span className="tag">{demo.cancelPath.status}</span></div>
-              </>
-            )}
+            <div className="row-item"><div className="row-main"><div className="row-title">跟进路径（{demo.body.followPath.action}）</div><div className="small">create(pending) → approve → 入队 → enrich → confirm → complete</div></div><span className="tag">{demo.body.followPath.approval} · {demo.body.followPath.status}</span></div>
+            <div className="row-item"><div className="row-main"><div className="row-title">取消路径（{demo.body.cancelPath.action}）</div><div className="small">create → approve → 入队 → enrich → cancel</div></div><span className="tag">{demo.body.cancelPath.status}</span></div>
           </div>
         ) : null}
-        <div className="footnote" style={{ marginTop: 8 }}>{demo ? demo.note : ''}</div>
+        <div className="footnote" style={{ marginTop: 8 }}>{demo && demo.body ? demo.body.note : ''}</div>
+        <div className="footnote" style={{ marginTop: 4 }}>自动模拟（非人工授权）；真实执行/外部动作关闭</div>
       </div>
     </div>
   );

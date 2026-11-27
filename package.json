@@ -11,7 +11,7 @@
     "db:migrate": "node scripts/migrate-json-to-sqlite.mjs",
     "db:backup": "node scripts/backup-db.mjs",
     "db:restore": "node scripts/restore-db.mjs",
-    "test:p5": "node --test server/p5/schema.test.mjs server/p5/n8.test.mjs server/p5/n9.test.mjs server/p5/n10.test.mjs server/p5/n10b.test.mjs server/p5/n11.test.mjs server/p5/n-auth.test.mjs",
+    "test:p5": "node --test server/p5/schema.test.mjs server/p5/n8.test.mjs server/p5/n9.test.mjs server/p5/n10.test.mjs server/p5/n10b.test.mjs server/p5/n11.test.mjs server/p5/n-auth.test.mjs server/p5/page-load.test.mjs",
     "test:tck": "node --test server/tck/actions.test.mjs"
   },
   "dependencies": {
