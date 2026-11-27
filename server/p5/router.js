@@ -13,16 +13,20 @@ export const ROUTE_RULES = {
 
 export function route(tagResult) {
   if (!tagResult || tagResult.abstain) {
-    return { ok: true, abstained: true, reason: tagResult && tagResult.abstainReason ? tagResult.abstainReason : 'abstain' };
+    return { ok: true, abstained: true, reason: tagResult && tagResult.abstainReason ? tagResult.abstainReason : 'abstain', reasonCode: 'tag_abstain', confidence: null };
   }
   const rule = ROUTE_RULES[tagResult.intent];
-  if (!rule) return { ok: true, abstained: true, reason: 'no_route_rule_for_intent:' + tagResult.intent };
+  if (!rule) return { ok: true, abstained: true, reason: 'no_route_rule_for_intent:' + tagResult.intent, reasonCode: 'no_route_rule_for_intent:' + tagResult.intent, confidence: null };
+  const fast = tagResult.urgency === 'high' && tagResult.intent === 'act';
   const proposal = {
     id: 'prop-' + tagResult.eventId + '-' + Date.now().toString(36),
     eventIds: [tagResult.eventId],
-    route: tagResult.urgency === 'high' && tagResult.intent === 'act' ? 'fast' : rule.route,
+    route: fast ? 'fast' : rule.route,
     action: rule.action,
     reason: 'rule p5-1-v1 (intent=' + tagResult.intent + ', urgency=' + tagResult.urgency + ')',
+    // H5：机器可读原因码；confidence=null 表示规则确定性路由（不输出未校准的自信分数，OWN 诚实约束）
+    reasonCode: 'rule_hit:intent=' + tagResult.intent + (fast ? '+urgency:high' : ''),
+    confidence: null,
     policyVersion: 'p5-policy-v1',
     status: 'proposed',
     approvalRequired: HIGH_IMPACT.includes(rule.action),

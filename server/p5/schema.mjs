@@ -76,6 +76,9 @@ export function validateProposal(x) {
   if (HIGH_IMPACT.includes(x.action)) req(e, x.approvalRequired === true, 'high-impact action requires approvalRequired=true (fail-closed)');
   if (x.topicId !== undefined) req(e, isStr(x.topicId), 'proposal.topicId must be string');
   if (x.permissionsRequired !== undefined) req(e, isArr(x.permissionsRequired) && x.permissionsRequired.every(isStr), 'proposal.permissionsRequired must be string[]');
+  // H5：reasonCode（机器可读原因）与 confidence（null=规则确定性路由，非模型分数）为可选字段
+  if (x.reasonCode !== undefined) req(e, isStr(x.reasonCode), 'proposal.reasonCode must be string');
+  if (x.confidence !== undefined) req(e, x.confidence === null || (typeof x.confidence === 'number' && Number.isFinite(x.confidence) && x.confidence >= 0 && x.confidence <= 1), 'proposal.confidence must be null or number 0-1');
   return { ok: e.length === 0, errors: e };
 }
 
