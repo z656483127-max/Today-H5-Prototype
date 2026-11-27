@@ -190,3 +190,34 @@ test('audit degradation persists through successful confirmation and duplicate r
  assert.deepEqual(recoverRun(store,{actor,runId:r.run.id}).auditWarnings,['receipt_write_failed']);
 });
 
+
+for (const change of ['delete', 'expire', 'revise']) {
+  test(`memory ${change} blocks pending confirmation and preserves completed readback`, async () => {
+    let now = 1000;
+    const memory = createMemoryStore({filePath:path.join(dir, 'memory-' + change + '.json'), now:() => now});
+    const fact = memory.save(actor, {text:'PRIVATE_CONTEXT_' + change, scope:'global', expiresAt:2000}).fact;
+    const input = {actor,text,memoryStore:memory,memoryRefs:[{factId:fact.factId,version:fact.version}]};
+    const pending = acceptRun(store, {...input,operationId:'pending-' + change});
+    const finished = acceptRun(store, {...input,operationId:'finished-' + change});
+    assert.equal(pending.ok,true);
+    const done = await confirmRun(store, {actor,runId:finished.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(done.ok,true);
+
+    if (change === 'delete') assert.equal(memory.remove(actor,fact.factId,fact.version).ok,true);
+    if (change === 'expire') now = 2000;
+    if (change === 'revise') assert.equal(memory.save(actor,{...fact,text:'updated context'}).ok,true);
+
+    const rejected = await confirmRun(store, {actor,runId:pending.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(rejected.status,409);
+    assert.equal(store.runs.get(pending.run.id).taskId,null);
+    const history = readbackRun(store, {actor,runId:finished.run.id,memoryStore:memory});
+    assert.equal(history.ok,true);
+    assert.equal(history.run.resultRef,done.task.id);
+    assert.equal(history.draft.memoryContext,undefined);
+    assert.equal(JSON.stringify(history).includes(fact.text),false);
+    assert.deepEqual(store.tasks.get(done.task.id).result,done.task.result);
+    const replay = await confirmRun(store,{actor,runId:finished.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(replay.duplicate,true);
+    assert.equal(replay.task.id,done.task.id);
+  });
+}

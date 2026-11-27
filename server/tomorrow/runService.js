@@ -107,8 +107,11 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   if(run.status==='accepted'&&!run.draftVersion)return bad(202,'草案尚未就绪，可稍后读回或取消');
   if(!run.draftVersion&&run.status==='succeeded')return {ok:true,run,draft:null,draftVersion:0,mode:run.plannerMode,readOnly:true,stream:{text:'',status:'legacy',replayed:false}};
   const checked=frozen(run);if(!checked.ok)return checked;
-  const context=resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
-  const draft=withMemoryDraft(checked.draft,context.facts),live=accumulatedOf(runId);
+  // Completed runs are historical records. Do not hydrate them with current memory.
+  const historical = run.status === 'succeeded' && run.memoryRefs?.length > 0;
+  const context = historical ? {ok:true,facts:[]} : resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);
+  if(!context.ok)return context;
+  const draft=withMemoryDraft(checked.draft,context.facts),live=historical?null:accumulatedOf(runId);
   const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':'streaming',chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
   return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream,auditWarnings:auditWarningsOf(run)};
 }
