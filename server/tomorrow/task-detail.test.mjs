@@ -1,6 +1,6 @@
 // 任务详情投影测试（DSH 独立单元，隔离数据）
 // 验证 store.tasks.get 返回详情所需完整字段：执行/处置两轴、成果事项、待确认、证据来源、runId 关联。
-// 详情 API 用 store.tasks.get（非 list+find），本测试固化其投影契约。
+// 组合后详情页用带会话的 /api/tomorrow/tasks/[taskId]；本测试仅验证 store 投影，不能替代路由/浏览器验收。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -56,7 +56,7 @@ export default function TaskResult({ result = null, taskId = '', executionStatus
       <div style={{ marginTop: 12 }}>
         <div className="footnote">待确认（{uncertainties.length} 项）</div>
         {uncertainties.length === 0 ? (
-          <div className="small" style={{ marginTop: 4 }}>无待确认项</div>
+          <div className="small" style={{ marginTop: 4 }}>{Array.isArray(result?.uncertainties) ? '未记录待确认项；不代表内容已核实' : '未记录待确认信息'}</div>
         ) : (
           <div className="uncertain" style={{ marginTop: 4 }}>
             <ul>{uncertainties.map((u, i) => <li key={i}>{u}</li>)}</ul>

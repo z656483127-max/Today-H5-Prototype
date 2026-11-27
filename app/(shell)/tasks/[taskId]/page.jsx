@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui';
 import TaskResult from '@/components/tomorrow/TaskResult';
+import {taskGet} from '@/lib/tomorrowClient';
 
 // 任务详情（OWN 只读投影）：四态 loading/error/notfound/ready。
 // 增强：plan 任务展示执行/处置两轴、成果事项、待确认、证据来源、taskId·runId 关联（TaskResult）。
@@ -21,10 +22,11 @@ export default function TaskDetailPage() {
     setErr('');
     (async () => {
       try {
-        const r = await fetch('/api/tasks/' + encodeURIComponent(taskId), { cache: 'no-store' });
+        const r = await taskGet(taskId);
         if (r.status === 404) { if (alive) { setTask(null); setState('notfound'); } return; }
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        if (!r.ok) throw new Error(r.message || r.error || ('HTTP ' + r.status));
+        if (!r.task || r.task.id !== taskId) throw new Error('任务详情响应不完整');
+        const j = {data:r.task};
         if (!alive) return;
         setTask(j.data);
         setState('ready');
@@ -88,7 +90,7 @@ export default function TaskDetailPage() {
           ) : null}
 
           <div className="footnote" style={{ marginTop: 12 }}>
-            注：字段来自 /api/tasks/[taskId]（OWN 投影）；Today 详情独有字段未还原（UNKNOWN）
+            注：字段来自 /api/tomorrow/tasks/[taskId]（OWN 投影）；Today 详情独有字段未还原（UNKNOWN）
           </div>
         </div>
       ) : null}
