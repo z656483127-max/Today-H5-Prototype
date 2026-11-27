@@ -54,7 +54,7 @@ export function generateChecklist(text) {
       const when = (day || segDay) + slot || day || slot || null;
       const what = rest.replace(/^[，,、\s]+|[，,、\s]+$/g, '').trim();
       if (!what) continue;
-      const needsContact = /联系|供应商|客户|王总|张总|李总|对方|报价/.test(what);
+      const needsContact = /联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(what);
       items.push({
         what,
         when: when || null,
@@ -67,7 +67,7 @@ export function generateChecklist(text) {
   if (!items.length) return { ok: false, error: '未识别到事项，请补充具体内容（例如：明天上午整理方案）' };
 
   const hasPreciseTime = /\d{1,2}\s*[:：]\s*\d{2}/.test(source);
-  const hasContact = items.some((i) => /联系|供应商|客户|报价/.test(i.what));
+  const hasContact = items.some((i) => i.note === '对象/联系方式未提供，未编造');
   const uncertainties = [];
   if (!hasPreciseTime) uncertainties.push('未提供具体时间点（仅到时段），未自动补出精确时间');
   if (hasContact) uncertainties.push('涉及联系人/对象信息缺失，未编造，请自行补充');

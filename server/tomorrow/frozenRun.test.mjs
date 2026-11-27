@@ -109,3 +109,20 @@ test('note clarification without note field keeps legacy when-only behavior',asy
   const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:r.draftVersion,itemIndex:0,when:'15:00',revisionId:'w-'+r.run.id,memoryStore});
   assert.equal(revised.draftVersion,2);assert.equal(revised.draft.items[0].when,'15:00');
 });
+test('customer document does not imply a contact action',()=>{
+ const r=acceptRun(store,{...args('customer-document'),text:'明天整理客户演示方案'});
+ assert.equal(r.ok,true);
+ assert.equal(r.draft.items[0].confirmNeeded,false);
+ assert.equal(r.draft.uncertainties.some(x=>x.includes('联系人')),false);
+});
+test('note supplement removes resolved contact warning but preserves missing time',async()=>{
+ const r=acceptRun(store,{...args('contact-no-time'),text:'联系供应商确认报价'});
+ assert.equal(r.ok,true);
+ const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:1,itemIndex:0,note:'演示供应商甲',revisionId:'contact-note',memoryStore});
+ assert.equal(revised.ok,true);
+ assert.equal(revised.draft.items[0].confirmNeeded,true);
+ assert.equal(revised.draft.uncertainties.some(x=>x.includes('联系人')),false);
+ assert.equal(revised.draft.items[0].note.includes('未提供'),false);
+ assert.equal(revised.draft.items[0].when,null);
+});
+

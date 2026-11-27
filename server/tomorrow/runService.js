@@ -91,11 +91,12 @@ export function questionsOf(draft) {
   const qs=[...(draft?.uncertainties||[])];
   for(const it of items){
     const what=it?.what||'';
-    const needsContact=/联系|供应商|客户|王总|张总|李总|对方|报价|发给|交给|转交/.test(what);
+    const suppliedNote=/用户补充第\d+项说明：/.test(it.sourceQuote||'');
+    const needsContact=!suppliedNote && /联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(what);
     const vagueRef=/那个|这个|他|她|它|哪|某/.test(what);
     if(!it.when) qs.push('「'+what+'」的具体时间？');
     else if(needsContact) qs.push('「'+what+'」的联系对象或联系方式？');
-    else if(vagueRef) qs.push('「'+what+'」具体指什么？');
+    else if(vagueRef&&!suppliedNote) qs.push('「'+what+'」具体指什么？');
   }
   return qs;
 }
@@ -131,9 +132,10 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
     if(field==='note'){
       // 非时间补答（缺对象/联系方式/指代）：写入 note 并追加来源，降级待确认
       const line='用户补充第'+(itemIndex+1)+'项说明：'+value.trim();
-      item.note=(item.note?item.note+'；':'')+value.trim();
+      const priorNote=['对象/联系方式未提供，未编造','时间未提供，未编造'].includes(item.note)?'':item.note;
+      item.note=(priorNote?priorNote+'；':'')+value.trim();
       item.sourceQuote+='\n'+line;
-      item.confirmNeeded=false;
+      item.confirmNeeded=!item.when;
       draft.evidence.sourceText+='\n'+line;draft.evidence.quotes=[...new Set([...(draft.evidence.quotes||[]),line])];
     } else {
       const line='用户补充第'+(itemIndex+1)+'项时间：'+value.trim();
@@ -143,6 +145,9 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
       if(draft.items.every(i=>i.when))draft.uncertainties=draft.uncertainties.filter(u=>u!=='部分事项未给出时间，已标为待确认');
       if(draft.items.every(i=>/\d{1,2}[:：]\d{2}/.test(i.when||'')))draft.uncertainties=draft.uncertainties.filter(u=>u!=='未提供具体时间点（仅到时段），未自动补出精确时间');
     }
+    if(/用户补充第\d+项说明：/.test(item.sourceQuote||''))item.confirmNeeded=!item.when;
+    const unresolvedContact=draft.items.some(i=>/联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(i.what)&&!/用户补充第\d+项说明：/.test(i.sourceQuote||''));
+    if(!unresolvedContact)draft.uncertainties=draft.uncertainties.filter(u=>u!=='涉及联系人/对象信息缺失，未编造，请自行补充');
     draft.revisedAt=new Date().toISOString();
     if(!taskStore.runs.setDraft({id:runId,expectedVersion:draftVersion,draft,plannerMode:run.plannerMode,providerRequestId:run.providerRequestId,revisionId,revisionHash}).ok)return bad(409,'草案已被其他操作修改');
     resetAccumulated(runId);return readbackRun(taskStore,{runId,actor,memoryStore});
