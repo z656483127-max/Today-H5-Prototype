@@ -126,6 +126,10 @@ function mapWidget(w) {
   return { id: w.id, order: w.ord, source: w.source || 'generated', manifest: JSON.parse(w.manifest_json), bundle: { hash: w.bundle_hash, bytes: w.bundle_bytes } };
 }
 
+function mapFrozenRun(r) {
+  return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
+}
+
 export const sqliteStore = {
   backend: 'sqlite',
   batches: {
@@ -242,33 +246,26 @@ export const sqliteStore = {
     },
   },
   runs: {
-    create: ({ id, operationId, actor, text, payloadHash, status, memoryRefs = [], taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
-      const db = ensure();
-      db.prepare('INSERT OR REPLACE INTO runs(id,operation_id,actor,text,payload_hash,status,memory_refs_json,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, operationId, actor, text, payloadHash, status, JSON.stringify(memoryRefs), taskId, resultRef, error, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());
-      return { ok: true, id };
+    create: ({id,operationId,actor,text,payloadHash,status,memoryRefs=[],draft=null,draftVersion=0,plannerMode='rule',providerRequestId=null,taskId=null,resultRef=null,error=null,createdAt,updatedAt}) => {
+      const r=ensure().prepare('INSERT OR IGNORE INTO runs(id,operation_id,actor,text,payload_hash,status,memory_refs_json,draft_json,draft_version,planner_mode,provider_request_id,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,operationId,actor,text,payloadHash,status,JSON.stringify(memoryRefs),draft?JSON.stringify(draft):null,draftVersion,plannerMode,providerRequestId,taskId,resultRef,error,createdAt||new Date().toISOString(),updatedAt||new Date().toISOString());
+      return {ok:true,id,created:Number(r.changes)>0};
     },
-    get: (id) => {
-      const db = ensure();
-      const r = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
-      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    get:id=>mapFrozenRun(ensure().prepare('SELECT * FROM runs WHERE id=?').get(id)),
+    getByOperation:operationId=>mapFrozenRun(ensure().prepare('SELECT * FROM runs WHERE operation_id=?').get(operationId)),
+    listRecent:(limit=5)=>ensure().prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map(mapFrozenRun),
+    setDraft:({id,expectedVersion,draft,plannerMode,providerRequestId=null,revisionId=null,revisionHash=null})=>{
+      const r=ensure().prepare("UPDATE runs SET draft_json=?,draft_version=draft_version+1,planner_mode=?,provider_request_id=?,last_revision_id=?,last_revision_hash=?,status='previewing',error=NULL,updated_at=? WHERE id=? AND draft_version=? AND status IN ('accepted','previewing','awaiting_confirm')").run(JSON.stringify(draft),plannerMode,providerRequestId,revisionId,revisionHash,new Date().toISOString(),id,expectedVersion);
+      return {ok:Number(r.changes)===1};
     },
-    getByOperation: (operationId) => {
-      const db = ensure();
-      const r = db.prepare('SELECT * FROM runs WHERE operation_id=?').get(operationId);
-      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+    claimDraft:({id,draftVersion,taskId})=>{
+      const r=ensure().prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,draftVersion);
+      return {ok:Number(r.changes)===1};
     },
-    listRecent: (limit = 5) => {
-      const db = ensure();
-      return db.prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at }));
-    },
-    updateStatus: ({ id, status, taskId, resultRef, error, updatedAt }) => {
-      const db = ensure();
-      const cur = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
-      if (!cur) return { ok: false };
-      db.prepare('UPDATE runs SET status=?, task_id=?, result_ref=?, error=?, updated_at=? WHERE id=?')
-        .run(status, taskId !== undefined ? taskId : cur.task_id, resultRef !== undefined ? resultRef : cur.result_ref, error !== undefined ? error : cur.error, updatedAt || new Date().toISOString(), id);
-      return { ok: true };
+    failGeneration:({id,error})=>{const r=ensure().prepare("UPDATE runs SET status='failed',error=?,updated_at=? WHERE id=? AND status='accepted' AND draft_version=0").run(error,new Date().toISOString(),id);return {ok:Number(r.changes)===1};},
+    updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{
+      const db=ensure(),cur=db.prepare('SELECT * FROM runs WHERE id=?').get(id);if(!cur)return {ok:false};
+      db.prepare('UPDATE runs SET status=?,task_id=?,result_ref=?,error=?,updated_at=? WHERE id=?').run(status,taskId!==undefined?taskId:cur.task_id,resultRef!==undefined?resultRef:cur.result_ref,error!==undefined?error:cur.error,updatedAt||new Date().toISOString(),id);
+      return {ok:true};
     },
   },
   feedback: {

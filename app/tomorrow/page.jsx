@@ -2,7 +2,7 @@
 
 // Tomorrow 产品入口（主工程）：输入→预览→确认/拒绝→真实本地任务→成果→完成/稍后→刷新恢复。
 // 组件复用 components/tomorrow/*（子A 产出）；今日/偏好两区本批为组件占位（批次B 接线）。
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Composer from "@/components/tomorrow/Composer";
 import TaskCard from "@/components/tomorrow/TaskCard";
 import FeedCard from "@/components/tomorrow/FeedCard";
@@ -25,6 +25,7 @@ export default function TomorrowEntry() {
   const [composerError, setComposerError] = useState(null);
   const [draft, setDraft] = useState(null); // 服务端预览
   const [draftText, setDraftText] = useState("");
+  const [draftRun,setDraftRun]=useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
 
@@ -36,10 +37,6 @@ export default function TomorrowEntry() {
   const [tasksStatus, setTasksStatus] = useState("loading");
   const [tasksError, setTasksError] = useState(null);
 
-  const opId = useMemo(
-    () => (draftText ? "plan-" + draftText.trim().length : null),
-    [draftText]
-  );
 
   const ensureSession = async () => {
     setSessionState("loading"); setSessionError(null);
@@ -122,9 +119,9 @@ export default function TomorrowEntry() {
     if (!text.trim()) { setComposerStatus("error"); setComposerError({ object: "error", code: "invalid_input", message: "请先填写标题或事项" }); return; }
     setComposerStatus("loading"); setComposerError(null); setDraft(null); setNote(null);
     try {
-      const r = await fetch("/api/tomorrow/plan", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text }) });
+      const r = await fetch("/api/tomorrow/plan", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text, operationId:"plan-"+crypto.randomUUID() }) });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && j.data) { setDraft(j.data); setDraftText(text); setComposerStatus("ready"); }
+      if (r.ok && j.draft) { setDraft(j.draft); setDraftRun({runId:j.runId,operationId:j.operationId,draftVersion:j.draftVersion,mode:j.mode}); setDraftText(text); setComposerStatus("ready"); }
       else { setComposerStatus("error"); setComposerError({ object: "error", code: j.code, message: j.message || ("生成失败（" + r.status + "）") }); }
     } catch (e) { setComposerStatus("error"); setComposerError({ object: "error", code: "network", message: String(e) }); }
   };
@@ -133,7 +130,7 @@ export default function TomorrowEntry() {
     if (!draft || !token || busy) return;
     setBusy(true); setNote(null);
     try {
-      const r = await fetch("/api/tomorrow/plan/confirm", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text: draftText, operationId: opId, decision }) });
+      const r = await fetch("/api/tomorrow/plan/confirm", { method: "POST", headers: { "content-type": "application/json", "x-p5-session": token }, body: JSON.stringify({ text: draftText, operationId: draftRun?.operationId, runId:draftRun?.runId, draftVersion:draftRun?.draftVersion, decision }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && decision === "rejected") { setNote("已拒绝：未创建任务。"); setDraft(null); setDraftText(""); }
       else if (r.ok && j.taskId) { setNote("已保存并执行：任务 " + j.taskId + (j.duplicate ? "（重复提交，同一任务）" : "")); setDraft(null); setDraftText(""); }
@@ -176,7 +173,7 @@ export default function TomorrowEntry() {
         <p className="sub">输入→预览→确认/拒绝→真实本地任务→成果→完成/稍后→刷新恢复</p>
       </header>
       <section className="badges" aria-label="模式标识">
-        <span className="badge rule">规则演示（模拟生成）</span>
+        <span className="badge rule">{draftRun?.mode==='fake'?'假供应商演练（非真实模型）':'规则演示 / 非真实模型'}</span>
         <span className="badge off">真实模型：未接入</span>
         <span className="badge off">观察/外部动作：关闭</span>
       </section>
@@ -211,7 +208,7 @@ export default function TomorrowEntry() {
         />
         {draft && (
           <div className="card muted" style={{ marginTop: 12 }}>
-            <h2>整理预览（尚未保存）</h2>
+            <h2>整理预览（草案已存，任务未创建）</h2>
             <p className="hint">标题：{draft.title} · 生成方式：{draft.modeLabel}</p>
             <ul className="items">
               {draft.items.map((it, idx) => (

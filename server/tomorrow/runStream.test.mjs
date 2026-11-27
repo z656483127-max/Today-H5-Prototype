@@ -106,7 +106,7 @@ test('SSE 编码：event/data 双行 + 空行分隔', () => {
 
 test('集成：executing 中取消 → cancelled，取消后 confirmRun 409 且不建任务', async () => {
   const a = acceptRun(store, { text: '明天上午开会，下午汇报进度', operationId: 'op-s6', actor: 'alice' });
-  const p = confirmRun(store, { runId: a.run.id, actor: 'alice' }); // 不 await：停在 executing 协作点
+  const p = confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' }); // 不 await：停在 executing 协作点
   const c = cancelRun(store, { runId: a.run.id, actor: 'alice' }); // executing 中取消
   assert.equal(c.ok, true);
   assert.equal(c.run.status, 'cancelled', 'executing 中取消 → cancelled');

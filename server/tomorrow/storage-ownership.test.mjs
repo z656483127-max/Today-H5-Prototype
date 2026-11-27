@@ -133,6 +133,6 @@ test('归属：readbackRun 带 actor 时核对 run.actor（403/通过）', () =>
 
 test('归属：异 actor 确认/取消 403（已有）', async () => {
   const a = acceptRun(store, { text: '明天上午整理项目方案', operationId: 'op-own-3', actor: 'alice' });
-  assert.equal((await confirmRun(store, { runId: a.run.id, actor: 'bob' })).status, 403);
+  assert.equal((await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'bob' })).status, 403);
   assert.equal(cancelRun(store, { runId: a.run.id, actor: 'bob' }).status, 403);
 });

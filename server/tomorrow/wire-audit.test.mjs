@@ -39,7 +39,7 @@ test('成功路径：确认 → run.taskId === taskId === artifactId（成果体
   const opId = 'op-wire-success';
   const a = acceptRun(store, { text: '明天上午整理项目方案，下午联系供应商确认报价', operationId: opId, actor: 'alice' });
   assert.equal(a.ok, true);
-  const r = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r.ok, true);
   const taskId = planTaskId(opId);
   assert.equal(r.run.taskId, taskId, 'run.taskId === taskId');
@@ -66,7 +66,7 @@ test('失败路径：failed → retry → previewing → 再确认成功', async
   const rt = retryRun(store, { runId: a.run.id, actor: 'alice' });
   assert.equal(rt.ok, true);
   assert.equal(rt.run.status, 'previewing');
-  const r = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r.ok, true);
   assert.equal(r.run.taskId, planTaskId(opId));
 });
@@ -75,8 +75,8 @@ test('重复路径：重复确认幂等，同一 taskId，不重复执行', asyn
   clear();
   const opId = 'op-wire-dup';
   const a = acceptRun(store, { text: '明天上午整理项目方案', operationId: opId, actor: 'alice' });
-  const r1 = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
-  const r2 = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r1 = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
+  const r2 = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r1.task.id, r2.task.id);
   assert.equal(r2.duplicate, true);
   assert.equal(store.tasks.list({ limit: 500 }).filter((t) => t.id === r1.task.id).length, 1);
@@ -108,7 +108,7 @@ test('G13 五屏落点审计：四入口 + 对应路由/服务存在', () => {
     ['今天·判断卡片', 'app/(shell)/today/page.jsx', ['feedList', '行动清单']],
     ['任务·成果与处置', 'app/(shell)/tasks/page.jsx', ['tasksList', 'disposition', '成果']],
     ['记忆·显式偏好', 'app/(shell)/memory/page.jsx', ['prefsList', '显式偏好']],
-    ['路由·Run 受理', 'app/api/tomorrow/plan/route.js', ['acceptRun']],
+    ['路由·Run 受理', 'app/api/tomorrow/plan/route.js', ['acceptConfiguredRun']],
     ['路由·Run 确认/取消', 'app/api/tomorrow/plan/confirm/route.js', ['confirmRun', 'cancelRun']],
     ['路由·Run 读回', 'app/api/tomorrow/runs/[runId]/route.js', ['readbackRun']],
     ['路由·今日呈现', 'app/api/tomorrow/feed/route.js', ['applyPrefsToDecision']],

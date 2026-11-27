@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import MemoryReferencePicker from '@/components/tomorrow/MemoryReferencePicker';
+import DraftTimeEditor from '@/components/tomorrow/DraftTimeEditor';
+import {runClarify,runFreeze} from '@/lib/tomorrowClient';
 import {legacyRead,legacyChat} from '@/lib/tomorrowClient';
 import { actions, useDemo } from '@/lib/demo';
 import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent, runStream } from '@/lib/tomorrowClient';
@@ -29,25 +31,27 @@ export default function ChatPanel() {
   const listRef = useRef(null);
   const activeStream = useRef(null);
   const sending = useRef(false);
+  const pendingActions=useRef(new Set());
   useEffect(() => () => activeStream.current?.abort(), []);
-  const showStream = async (runId, id) => {
+  const showStream = async (runId, id, draftVersion) => {
     activeStream.current?.abort();
     const controller = new AbortController(); activeStream.current = controller;
     const parts = new Map(); let completed = false;
     setStreaming(true);
     try {
-      const result = await runStream(runId, { signal: controller.signal, onEvent: (ev, data) => {
+      const result = await runStream(runId, { signal: controller.signal, draftVersion, onEvent: (ev, data) => {
         if (controller.signal.aborted) return;
+        if(data.draftVersion !== undefined && data.draftVersion !== draftVersion)throw new Error('草案版本已变化');
         if (ev === 'run.chunk' && Number.isInteger(data.index)) parts.set(data.index, data.text);
         if (ev === 'run.done' && !data.error) completed = true;
-        setMessages(ms => ms.map(m => m.id === id ? { ...m, streamText: [...parts].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('\n'), streamNote: completed ? '规则整理展示完成' : '正在展示规则整理…' } : m));
+        setMessages(ms => ms.map(m => m.id === id ? { ...m, streamText: [...parts].sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('\n'), streamNote: completed ? '草案快照展示完成' : '正在展示已冻结草案…' } : m));
       }});
       if (!result.ok || !completed) throw new Error('流中断');
     } catch (e) {
       if (controller.signal.aborted) return;
       const recovered = await runGet(runId).catch(() => null);
       if (controller.signal.aborted) return;
-      setMessages(ms => ms.map(m => m.id === id ? { ...m, ...(recovered?.status === 409 ? {status:'context_stale',draft:{...m.draft,memoryContext:[]},note:'参考记忆已变化，请重新整理。'} : {}), streamText: recovered?.stream?.text || m.streamText, streamNote: recovered?.ok ? '流连接中断，已读回保存的预览；可继续确认' : '流连接中断；预览已保留，可刷新恢复' } : m));
+      setMessages(ms => ms.map(m => m.id === id ? { ...m, ...(recovered?.ok&&recovered.draft ? {draft:recovered.draft,draftVersion:recovered.draftVersion,questions:recovered.questions||[]} : {}), ...(recovered?.status === 409 ? {status:'context_stale',draft:{...m.draft,memoryContext:[]},note:'参考记忆已变化，请重新整理。'} : {}), streamText: recovered?.stream?.text || m.streamText, streamNote: recovered?.ok ? '流连接中断，已读回保存的预览；可继续确认' : '流连接中断；预览已保留，可刷新恢复' } : m));
     } finally { if (activeStream.current === controller) setStreaming(false); }
   };
 
@@ -82,15 +86,15 @@ export default function ChatPanel() {
       const tk = await ensureToken();
       if (tk) {
         const pinnedRefs = [...memoryRefs].sort((a,b)=>a.factId.localeCompare(b.factId));
-        const opId = 'plan-' + (await sha16(text + (pinnedRefs.length ? '|memory:' + JSON.stringify(pinnedRefs) : '')));
+        const opId = 'plan-' + crypto.randomUUID();
         const pv = await planPreview(text, opId, pinnedRefs);
         if (pv.ok && pv.draft) {
           const id = 'p' + Date.now();
-          setMessages((m) => [...m, { id, role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, memoryRefs:pinnedRefs, runId: pv.runId, questions: pv.questions || [] }]);
-          try { await showStream(pv.runId, id); } finally { sending.current = false; }
+          setMessages((m) => [...m, { id, role: 'plan', text: '', rawText: text, draft: pv.draft, draftVersion:pv.draftVersion, status: 'preview', operationId: opId, memoryRefs:pinnedRefs, runId: pv.runId, questions: pv.questions || [] }]);
+          try { await showStream(pv.runId, id, pv.draftVersion); } finally { sending.current = false; }
           return;
         }
-        if (pinnedRefs.length || [403,409,503].includes(pv.status)) {
+        if (pv.mode === 'fake' || pinnedRefs.length || [202,403,409,503].includes(pv.status)) {
           setMessages(m=>[...m,{id:'context-'+Date.now(),role:'assistant',text:'整理未完成：'+(pv.message||pv.error||'参考记忆不可用')+'。请刷新参考记忆后重新发送。'}]);
           sending.current=false; setStreaming(false); return;
         }
@@ -142,9 +146,11 @@ export default function ChatPanel() {
   };
 
   const confirmPlan = async (msg, decision) => {
+    if(pendingActions.current.has(msg.id))return;
+    pendingActions.current.add(msg.id);
     setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'sending' } : x));
     try {
-      const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, runId: msg.runId, decision });
+      const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, runId: msg.runId, decision, draftVersion:msg.draftVersion });
       // ② 只有请求成功才报「已拒绝」；失败必须报失败并可重试
       const status = r.ok ? (decision === 'rejected' ? 'rejected' : 'saved') : r.status === 409 ? 'context_stale' : 'failed';
       const note = !r.ok
@@ -154,7 +160,7 @@ export default function ChatPanel() {
       window.dispatchEvent(new CustomEvent('tomorrow:updated'));
     } catch (e) {
       setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'failed', note: '网络错误：' + String(e) } : x));
-    }
+    } finally {pendingActions.current.delete(msg.id);}
   };
 
   useEffect(()=>{
@@ -163,15 +169,27 @@ export default function ChatPanel() {
     return()=>window.removeEventListener('tomorrow:memory-updated',invalidate);
   },[]);
 
-  const retryPlan = async (msg) => {
-    if (!msg.runId) return;
-    const r = await runRetry(msg.runId);
-    if (r.ok) {
-      const pv = await planPreview(msg.rawText, msg.operationId, msg.memoryRefs || []);
-      if (pv.ok && pv.draft) {
-        setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'preview', draft: pv.draft, questions: pv.questions || [], runId: pv.runId, note: null } : x));
-      }
-    }
+  const restoreMessage = (id,r) => {
+    const status=r.run.status==='succeeded'?'saved':r.run.status==='cancelled'?'rejected':r.run.status==='executing'?'executing':'preview';
+    setMessages(ms=>ms.map(m=>m.id===id?{...m,draft:r.draft||m.draft,draftVersion:r.draftVersion,questions:r.questions||[],status,busy:false,streamText:'',streamNote:'已读回草案快照 v'+r.draftVersion,note:status==='saved'?'已保存并执行：'+r.run.taskId:status==='rejected'?'已取消':status==='executing'?'执行状态待核对；请查看任务，当前不重复执行。':null}:m));
+  };
+  const retryPlan = async msg => {
+    if(!msg.runId||pendingActions.current.has(msg.id))return;
+    pendingActions.current.add(msg.id);
+    try{
+      let r=await runGet(msg.runId);
+      if(r.ok&&r.run.status==='failed'){const retried=await runRetry(msg.runId);if(!retried.ok)throw Error(retried.message||'不能重试');r=await runGet(msg.runId);}
+      if(!r.ok||!r.draft)throw Error(r.message||'没有可恢复的草案，请重新整理');
+      restoreMessage(msg.id,r);
+    }catch(e){setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,note:e.message,status:'failed'}:m));}
+    finally{pendingActions.current.delete(msg.id);}
+  };
+  const clarifyPlan = async (msg,itemIndex,when,revisionId) => {
+    if(pendingActions.current.has(msg.id))return;
+    pendingActions.current.add(msg.id);setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,busy:true}:m));
+    try{const r=await runClarify(msg.runId,{draftVersion:msg.draftVersion,itemIndex,when,revisionId});if(!r.ok)throw Error(r.message||'修订失败');restoreMessage(msg.id,r);}
+    catch(e){setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,busy:false,status:'failed',note:e.message}:m));}
+    finally{pendingActions.current.delete(msg.id);}
   };
 
   // TM2 刷新恢复：页面加载后读回最近一次未完成 Run，给「继续确认 / 取消」入口
@@ -182,25 +200,28 @@ export default function ChatPanel() {
         if (!tk) return;
         const r = await runsRecent();
         if (!r.ok) return;
-        const open = (r.items || []).find((x) => ['previewing', 'failed', 'executing'].includes(x.status));
+        const open = (r.items || []).find((x) => (['accepted','previewing','awaiting_confirm','executing'].includes(x.status)||(x.status==='failed'&&x.draftVersion>0)));
         if (open) setRecoverRun(open);
       } catch (e) {}
     })();
   }, []);
 
   const continueRecover = async () => {
-    if (!recoverRun) return;
-    const r = await runGet(recoverRun.id);
-    if (r.ok && r.draft) {
-      const opId = recoverRun.operationId;
-      setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: recoverRun.text, draft: r.draft, status: 'preview', operationId: opId, memoryRefs:r.run.memoryRefs || [], runId: recoverRun.id, questions: [] }]);
+    if(!recoverRun)return;
+    try{
+      let r=await runGet(recoverRun.id);
+      if(!r.ok&&r.code==='legacy_preview_required'&&recoverRun.plannerMode==='rule')r=await runFreeze(recoverRun.id);
+      if(r.ok&&r.run.status==='failed'){const retried=await runRetry(recoverRun.id);if(!retried.ok)throw Error(retried.message);r=await runGet(recoverRun.id);}
+      if(!r.ok||!r.draft)throw Error(r.message||'草案未就绪，可取消后重新整理');
+      const id='p'+Date.now();
+      setMessages(ms=>[...ms,{id,role:'plan',rawText:r.run.text,draft:r.draft,draftVersion:r.draftVersion,status:r.run.status==='executing'?'executing':'preview',note:r.run.status==='executing'?'执行状态待核对；请查看任务，当前不重复执行。':null,operationId:r.run.operationId,memoryRefs:r.run.memoryRefs||[],runId:r.run.id,questions:r.questions||[]}]);
       setRecoverRun(null);
-    } else {setMessages(ms=>[...ms,{id:'recover-'+Date.now(),role:'assistant',text:r.message||'恢复失败，请重新整理。'}]);}
+    }catch(e){setMessages(ms=>[...ms,{id:'recover-'+Date.now(),role:'assistant',text:e.message}]);}
   };
   const cancelRecover = async () => {
-    if (!recoverRun) return;
-    await runCancel(recoverRun.id);
-    setRecoverRun(null);
+    if(!recoverRun)return;
+    const r=await runCancel(recoverRun.id);
+    if(r.ok)setRecoverRun(null);else setMessages(ms=>[...ms,{id:'cancel-'+Date.now(),role:'assistant',text:r.message||'取消失败，请读回当前任务'}]);
   };
 
   const approve = (id, msg, ok) => {
@@ -243,7 +264,7 @@ export default function ChatPanel() {
             return (
 
           <div className="approval" key={m.id} style={{ display: 'block' }}>
-            <div className="approval-title">📋 整理预览（规则模式 · 未保存）</div>
+            <div className="approval-title">📋 整理预览（{m.draft.modeLabel || m.draft.mode} · v{m.draftVersion}）</div>
             <div className="row-title">{m.draft.title}</div>
             {m.streamNote && <div className="small" aria-live="polite"><div>{m.streamNote}</div><div style={{whiteSpace:'pre-wrap'}}>{m.streamText}</div></div>}
             <ul className="small" style={{ margin: '6px 0', paddingLeft: 18 }}>
@@ -251,6 +272,7 @@ export default function ChatPanel() {
                 <li key={i}>{it.what}{it.when ? '（' + it.when + '）' : '（时间待确认）'}{it.confirmNeeded ? ' · 待确认' : ''}</li>
               ))}
             </ul>
+            {m.status==='preview' && <div><div className="small">补充或更正时间后会生成新草案版本；确认只使用当前版本。</div>{m.draft.items.map((it,i)=><DraftTimeEditor key={i} item={it} index={i} version={m.draftVersion} disabled={streaming||m.busy} onSave={(index,when,revisionId)=>clarifyPlan(m,index,when,revisionId)}/>)}</div>}
             {m.draft.memoryContext?.length > 0 && <div className="small"><strong>本次参考的用户声明（未经核实）</strong>{m.draft.memoryContext.map(f=><p key={f.factId}>{f.text} · {f.factId} · v{f.version} · 来源：{f.source||'UNKNOWN'}</p>)}</div>}
             {(m.draft.uncertainties || []).length > 0 && <div className="small">待确认：{(m.draft.uncertainties || []).join('；')}</div>}
             <div className="small" style={{ marginTop: 4 }}>依据：{(m.draft.evidence && m.draft.evidence.sourceText) || m.rawText}</div>
@@ -259,12 +281,12 @@ export default function ChatPanel() {
             )}
             {m.status === 'preview' ? (
               <div className="approval-actions">
-                <div className="small" style={{ marginBottom: 6 }}>确认后由本地 worker 保存行动清单（规则模式，不接模型/外部动作）。</div>
-                <button className="pill primary" disabled={streaming} onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
-                <button className="pill" disabled={streaming} onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
+                <div className="small" style={{ marginBottom: 6 }}>确认后由本地 worker 保存本版本行动清单（无真实模型或外部动作）。</div>
+                <button className="pill primary" disabled={streaming||m.busy} onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
+                <button className="pill" disabled={streaming||m.busy} onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
               </div>
             ) : m.status === 'context_stale' ? (
-              <div role="alert" className="small">{m.note}<button className="pill" onClick={()=>setInput(m.rawText)}>重新填写这条事项</button></div>
+              <div role="alert" className="small">{m.note}<button className="pill" onClick={()=>retryPlan(m)}>读回当前草案</button><button className="pill" onClick={()=>setInput(m.rawText)}>重新填写这条事项</button></div>
             ) : m.status === 'failed' ? (
               <div className="approval-actions">
                 <div className="tag" style={{ marginRight: 6 }}>{m.note}</div>

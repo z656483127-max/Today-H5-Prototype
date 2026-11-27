@@ -26,7 +26,7 @@ export function withMemoryDraft(draft, facts) {
   if (!draft || !facts.length) return draft;
   return {...draft,
     items:draft.items.map(item=>({...item,confirmNeeded:true})),
-    uncertainties:[...draft.uncertainties, '本次参考了用户声明；请核对这些声明是否仍适用，规则不会据此自动补全时间或联系人。'],
+    uncertainties:[...new Set([...draft.uncertainties, '本次参考了用户声明；请核对这些声明是否仍适用，规则不会据此自动补全时间或联系人。'])],
     memoryContext:facts.map(f=>({factId:f.factId,version:f.version,text:f.text,source:f.source,provenance:'user_statement'}))
   };
 }

@@ -25,13 +25,15 @@ export async function GET(request, { params }) {
   const preview=readbackRun(store,{runId:run.id,actor:v.actor});
   if(!preview.ok)return NextResponse.json({object:'error',message:preview.error},{status:preview.status||500});
   const draft=preview.draft;
+  const requested=new URL(request.url).searchParams.get('draftVersion');
+  if(requested!==null&&(!Number.isInteger(Number(requested))||Number(requested)!==run.draftVersion))return NextResponse.json({object:'error',message:'草案版本已变化'},{status:409});
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const send = (ev) => controller.enqueue(encoder.encode(sseEncode(ev)));
       try {
-        for await (const ev of streamRun(run, { draft, delayMs: 40, signal: request.signal })) {
+        for await (const ev of streamRun(run, { draft, delayMs: 40, signal: request.signal, isCurrent:()=>{const current=store.runs.get(run.id);return current?.draftVersion===run.draftVersion&&current.status!=='cancelled';} })) {
           send(ev);
         }
       } catch (e) {

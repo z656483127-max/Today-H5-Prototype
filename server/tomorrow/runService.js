@@ -1,168 +1,168 @@
-// TM2 最小切片：Run 受理（幂等/异载荷 409/取消/失败重试/刷新恢复）。
-// 对象 ID 冻结：runId = 'run-' + hash(operationId) 前16；taskId 复用 planService.planTaskId(operationId)。
-// 唯一写入位置：runs 表由本服务写；tasks 表由 planService/worker 写；两者以 operationId 关联，互不覆盖。
-import { createHash } from 'node:crypto';
-import { createMemoryStore } from './memory.js';
-import { normalizeMemoryRefs, resolveMemoryRefs, withMemoryDraft } from './memoryContext.js';
-import { generateChecklist } from './rules.js';
-import { runOne } from './taskWorker.js';
-import { planTaskId } from './planService.js';
-import { isCancelled, markCancelled, clearCancelled, accumulatedOf, fullTextOf } from './runStream.js';
+// Frozen Run drafts: POST generates once; GET/stream/confirm read the same version.
+import {createHash} from 'node:crypto';
+import {createMemoryStore} from './memory.js';
+import {normalizeMemoryRefs,resolveMemoryRefs,withMemoryDraft} from './memoryContext.js';
+import {generateChecklist} from './rules.js';
+import {runOne} from './taskWorker.js';
+import {planTaskId} from './planService.js';
+import {isCancelled,markCancelled,clearCancelled,accumulatedOf,fullTextOf,resetAccumulated} from './runStream.js';
+import {modelPreview} from './modelPreview.js';
+import {createPlannerGateway} from '../ports/plannerGateway.js';
+import {createFakePlannerProvider} from '../ports/fakePlanner.js';
 
-const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
-export const RUN_STATUSES = ['accepted', 'previewing', 'awaiting_confirm', 'executing', 'succeeded', 'failed', 'cancelled'];
+const hash=s=>createHash('sha256').update(String(s)).digest('hex');
+const bad=(status,error,code)=>({ok:false,status,error,code,...(status===403?{forbidden:true}:{})});
+const idOK=x=>typeof x==='string'&&!!x.trim()&&x.length<=128&&!x.includes('\0');
+export const RUN_STATUSES=['accepted','previewing','awaiting_confirm','executing','succeeded','failed','cancelled'];
+export function runIdOf(operationId){return 'run-'+hash('run|'+operationId).slice(0,16);}
+export function payloadHashOf(text,refs=[],mode='rule'){return hash('payload|'+String(text).trim()+(refs.length?'|memory:'+JSON.stringify(refs):'')+(mode==='rule'?'':'|mode:'+mode));}
 
-export function runIdOf(operationId) {
-  return 'run-' + hashOf('run|' + operationId).slice(0, 16);
+function snapshot(draft) {
+  if(!draft||typeof draft.title!=='string'||!draft.title.trim()||!Array.isArray(draft.items)||!draft.items.length||draft.items.length>20||!Array.isArray(draft.uncertainties)||draft.uncertainties.some(u=>typeof u!=='string')||typeof draft.evidence?.sourceText!=='string'||!Array.isArray(draft.evidence.quotes)||draft.evidence.quotes.some(q=>typeof q!=='string'))return null;
+  if(draft.items.some(i=>!i||typeof i.what!=='string'||!i.what.trim()||(i.when!==null&&typeof i.when!=='string')||typeof i.sourceQuote!=='string'||typeof i.confirmNeeded!=='boolean'))return null;
+  const {memoryContext,...base}=draft;
+  return JSON.parse(JSON.stringify({...base,schemaVersion:base.schemaVersion||'run-draft-v1'}));
 }
-export function payloadHashOf(text, refs = []) {
-  return hashOf('payload|' + String(text).trim() + (refs.length ? '|memory:' + JSON.stringify(refs) : ''));
+function frozen(run) {
+  const draft=snapshot(run.draft);
+  if(!Number.isInteger(run.draftVersion)||run.draftVersion<1||!draft)return bad(409,'缺少有效草案快照，请重新预览','legacy_preview_required');
+  if(draft.mode!==(run.plannerMode==='fake'?'fake-model':'rule'))return bad(409,'草案模式不一致，请重新整理','invalid_snapshot');
+  return {ok:true,draft};
 }
-
-// 受理：同 operationId 同载荷 → 返回既有 run（幂等）；异载荷 → conflict 409。
-export function acceptRun(taskStore, { text, operationId, actor, memoryRefs = [], memoryStore = createMemoryStore() }) {
-  if (!text || !operationId || !actor) return { ok: false, status: 400, error: 'text/operationId/actor required' };
-  const body = String(text).trim();
-  if (!body) return { ok: false, status: 400, error: 'empty text' };
-  let refs;
-  try { refs = normalizeMemoryRefs(memoryRefs); } catch(e) { return {ok:false,status:400,error:e.message}; }
-  const payloadHash = payloadHashOf(body, refs);
-  const existed = taskStore.runs.getByOperation(operationId);
-  if (existed) {
-    // Codex P1：对象归属——同一 operationId 被另一 actor 复用时不得当幂等处理；不携带他人 Run 元数据
-    if (existed.actor !== actor) return { ok: false, status: 403, forbidden: true, error: 'operationId owned by another actor' };
-    if (existed.payloadHash !== payloadHash) return { ok: false, status: 409, conflict: true, error: 'conflict: same operationId with different payload', run: existed };
-    // 自审修复：重复受理必须同样返回 draft（否则客户端拿不到预览→误判「未识别出事项」回退聊天）
-    const context = resolveMemoryRefs(actor, refs, memoryStore);
-    if (!context.ok) return context;
-    const dupGen = generateChecklist(body);
-    if (dupGen.ok) dupGen.draft = withMemoryDraft(dupGen.draft, context.facts);
-    return { ok: true, duplicate: true, run: existed, draft: dupGen.ok ? dupGen.draft : null };
+function input(args,mode) {
+  if(typeof args.text!=='string'||!args.text.trim()||args.text.length>2000||!idOK(args.actor)||!idOK(args.operationId))return bad(400,'text/operationId/actor invalid');
+  let refs;try{refs=normalizeMemoryRefs(args.memoryRefs);}catch(e){return bad(400,e.message);}
+  const text=args.text.trim();return {ok:true,text,refs,payloadHash:payloadHashOf(text,refs,mode)};
+}
+function existingResult(taskStore,run,prepared,args,mode) {
+  if(run.actor!==args.actor)return bad(403,'operationId owned by another actor');
+  if(run.payloadHash!==prepared.payloadHash||run.plannerMode!==mode)return bad(409,'同operationId的输入、模式或引用不一致');
+  if(run.status==='cancelled')return bad(409,'run cancelled');
+  if(!run.draftVersion){
+    if(mode==='fake')return bad(run.status==='accepted'?202:409,run.status==='accepted'?'草案生成中，请读回或取消后重新整理':'生成未完成，请新建整理请求');
+    if(!['accepted','previewing','awaiting_confirm'].includes(run.status))return bad(409,'旧Run未冻结，请新建整理请求');
+    const gen=generateChecklist(run.text);if(!gen.ok)return bad(400,gen.error);
+    const saved=taskStore.runs.setDraft({id:run.id,expectedVersion:0,draft:snapshot(gen.draft),plannerMode:'rule'});
+    if(!saved.ok)return bad(409,'Run已变化，请读回');
   }
-  const context = resolveMemoryRefs(actor, refs, memoryStore);
-  if (!context.ok) return context;
-  const gen = generateChecklist(body);
-  if (gen.ok) gen.draft = withMemoryDraft(gen.draft, context.facts);
-  if (!gen.ok) return { ok: false, status: 400, error: gen.error };
-  const id = runIdOf(operationId);
-  taskStore.runs.create({ id, operationId, actor, text: body, payloadHash, memoryRefs:refs, status: 'previewing' });
-  return { ok: true, duplicate: false, run: taskStore.runs.get(id), draft: gen.draft };
+  const read=readbackRun(taskStore,{runId:run.id,actor:args.actor,memoryStore:args.memoryStore});
+  return read.ok?{...read,duplicate:true}:read;
 }
 
-// 需要补问：草案里有待确认项时返回问题列表（不落库，仅推导）。
+export function acceptRun(taskStore,args) {
+  const prepared=input(args,'rule');if(!prepared.ok)return prepared;
+  const existed=taskStore.runs.getByOperation(args.operationId);
+  if(existed)return existingResult(taskStore,existed,prepared,args,'rule');
+  const context=resolveMemoryRefs(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
+  const gen=generateChecklist(prepared.text);if(!gen.ok)return bad(400,gen.error);
+  const draft=snapshot(gen.draft);if(!draft)return bad(422,'规则草案不符合快照契约');
+  const id=runIdOf(args.operationId);
+  const created=taskStore.runs.create({id,operationId:args.operationId,actor:args.actor,text:prepared.text,payloadHash:prepared.payloadHash,memoryRefs:prepared.refs,status:'previewing',draft,draftVersion:1,plannerMode:'rule'});
+  if(!created.created){const row=taskStore.runs.getByOperation(args.operationId);return row?existingResult(taskStore,row,prepared,args,'rule'):bad(409,'Run ID conflict');}
+  return {...readbackRun(taskStore,{runId:id,actor:args.actor,memoryStore:args.memoryStore}),duplicate:false};
+}
+
+let fakeGateway;
+export async function acceptConfiguredRun(taskStore,args) {
+  const mode=args.mode ?? process.env.TOMORROW_PLANNER_MODE ?? 'rule';
+  if(mode==='rule')return acceptRun(taskStore,args);
+  if(mode!=='fake')return bad(503,'该整理模式尚未接入；真实模型保持关闭');
+  const prepared=input(args,mode);if(!prepared.ok)return prepared;
+  const existed=taskStore.runs.getByOperation(args.operationId);
+  if(existed)return existingResult(taskStore,existed,prepared,args,mode);
+  const context=resolveMemoryRefs(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
+  const id=runIdOf(args.operationId),providerRequestId=args.operationId;
+  const reserved=taskStore.runs.create({id,operationId:args.operationId,actor:args.actor,text:prepared.text,payloadHash:prepared.payloadHash,memoryRefs:prepared.refs,status:'accepted',plannerMode:mode,providerRequestId});
+  if(!reserved.created){const row=taskStore.runs.getByOperation(args.operationId);return row?existingResult(taskStore,row,prepared,args,mode):bad(409,'Run ID conflict');}
+  const gateway=args.gateway||(fakeGateway ||= createPlannerGateway({provider:createFakePlannerProvider()}));
+  const generated=await modelPreview({text:prepared.text,actor:args.actor,requestId:providerRequestId,memoryRefs:prepared.refs,memoryStore:args.memoryStore,gateway,signal:args.signal});
+  if(!generated.ok){taskStore.runs.failGeneration({id,error:generated.error});return generated;}
+  const draft=snapshot(generated.draft);
+  if(!draft){taskStore.runs.failGeneration({id,error:'invalid_snapshot'});return bad(422,'草案校验失败');}
+  if(!taskStore.runs.setDraft({id,expectedVersion:0,draft,plannerMode:mode,providerRequestId}).ok)return bad(409,'生成期间Run已变化，未采纳草案');
+  return {...readbackRun(taskStore,{runId:id,actor:args.actor,memoryStore:args.memoryStore}),duplicate:false};
+}
+
 export function questionsOf(draft) {
-  const un = (draft && draft.uncertainties) || [];
-  const items = (draft && draft.items) || [];
-  const confirmNeeded = items.filter((i) => i.confirmNeeded).map((i) => i.what);
-  return [...un, ...confirmNeeded.map((w) => '「' + w + '」的具体时间？')];
+  const items=draft?.items||[];
+  return [...(draft?.uncertainties||[]),...items.filter(i=>!i.when).map(i=>'「'+i.what+'」的具体时间？')];
 }
 
-// 确认 → 执行：状态机 previewing/awaiting_confirm → executing → succeeded/failed。
-// 幂等：run 已 succeeded 则直接返回（不重复执行）。
-export async function confirmRun(taskStore, { runId, actor, workerId = 'run-worker', memoryStore = createMemoryStore() }) {
-  const run = taskStore.runs.get(runId);
-  if (!run || run.actor !== actor || run.status === 'succeeded') return confirmRunCore(taskStore,{runId,actor,workerId});
-  const refs = run.memoryRefs || [];
-  return memoryStore.withReferences(actor,refs,async()=>{
-    const context = resolveMemoryRefs(actor,refs,memoryStore);
-    if (!context.ok) return context;
-    return confirmRunCore(taskStore,{runId,actor,workerId,validateContext:()=>resolveMemoryRefs(actor,refs,memoryStore)});
+export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore()}={}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
+  if(actor!==undefined&&actor!==null&&run.actor!==actor)return bad(403,'not run owner');
+  if(run.status==='accepted'&&!run.draftVersion)return bad(202,'草案尚未就绪，可稍后读回或取消');
+  if(!run.draftVersion&&run.status==='succeeded')return {ok:true,run,draft:null,draftVersion:0,mode:run.plannerMode,readOnly:true,stream:{text:'',status:'legacy',replayed:false}};
+  const checked=frozen(run);if(!checked.ok)return checked;
+  const context=resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
+  const draft=withMemoryDraft(checked.draft,context.facts),live=accumulatedOf(runId);
+  const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':'streaming',chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
+  return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream};
+}
+
+export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,when,revisionId,memoryStore=createMemoryStore()}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
+  if(run.actor!==actor)return bad(403,'not run owner');
+  if(!idOK(revisionId)||!Number.isInteger(draftVersion)||draftVersion<1||!Number.isInteger(itemIndex)||typeof when!=='string'||!when.trim()||when.length>120)return bad(400,'补充时间/版本/修订ID非法');
+  if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前状态不可修订');
+  const revisionHash=hash(JSON.stringify({draftVersion,itemIndex,when:when.trim()}));
+  if(run.lastRevisionId===revisionId){if(run.lastRevisionHash!==revisionHash)return bad(409,'同修订ID不同内容');return {...readbackRun(taskStore,{runId,actor,memoryStore}),duplicate:true};}
+  if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请读回后重试');
+  const checked=frozen(run);if(!checked.ok)return checked;
+  if(itemIndex<0||itemIndex>=checked.draft.items.length)return bad(400,'事项索引非法');
+  return memoryStore.withReferences(actor,run.memoryRefs||[],()=>{
+    const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
+    const draft=checked.draft,item=draft.items[itemIndex],line='用户补充第'+(itemIndex+1)+'项时间：'+when.trim();
+    item.when=when.trim();item.sourceQuote+='\n'+line;
+    if(item.note==='时间未提供，未编造'||item.note==='时间表达需确认，未自动合成日期'){item.note=null;item.confirmNeeded=false;}
+    draft.evidence.sourceText+='\n'+line;draft.evidence.quotes=[...new Set([...(draft.evidence.quotes||[]),line])];
+    if(draft.items.every(i=>i.when))draft.uncertainties=draft.uncertainties.filter(u=>u!=='部分事项未给出时间，已标为待确认');
+    if(draft.items.every(i=>/\d{1,2}[:：]\d{2}/.test(i.when||'')))draft.uncertainties=draft.uncertainties.filter(u=>u!=='未提供具体时间点（仅到时段），未自动补出精确时间');
+    draft.revisedAt=new Date().toISOString();
+    if(!taskStore.runs.setDraft({id:runId,expectedVersion:draftVersion,draft,plannerMode:run.plannerMode,providerRequestId:run.providerRequestId,revisionId,revisionHash}).ok)return bad(409,'草案已被其他操作修改');
+    resetAccumulated(runId);return readbackRun(taskStore,{runId,actor,memoryStore});
   });
 }
 
-async function confirmRunCore(taskStore, { runId, actor, workerId, validateContext }) {
-  const run = taskStore.runs.get(runId);
-  if (!run) return { ok: false, status: 404, error: 'run not found' };
-  if (run.actor !== actor) return { ok: false, status: 403, error: 'not run owner' };
-  if (run.status === 'cancelled') return { ok: false, status: 409, error: 'run cancelled' };
-  if (run.status === 'succeeded') {
-    const t = run.taskId ? taskStore.tasks.get(run.taskId) : null;
-    return { ok: true, duplicate: true, run, task: t };
-  }
-  if (run.status === 'executing') return { ok: false, status: 409, error: 'run already executing' };
-  const taskId = planTaskId(run.operationId);
-  taskStore.runs.updateStatus({ id: runId, status: 'executing', taskId });
-  // 协作式取消点：executing 窗口内允许 cancelRun 抢占 → 停止产出（不建任务、不执行）
-  await new Promise((r) => setImmediate(r));
-  if (isCancelled(runId) || (taskStore.runs.get(runId) || {}).status === 'cancelled') {
-    return { ok: false, status: 409, error: 'run cancelled', run: taskStore.runs.get(runId) };
-  }
-  if (validateContext) {
-    const context = validateContext();
-    if (!context.ok) { taskStore.runs.updateStatus({id:runId,status:'previewing',error:context.error}); return context; }
-  }
-  const gen = generateChecklist(run.text);
-  const draft = gen.ok ? gen.draft : null;
-  const existingTask = taskStore.tasks.get(taskId);
-  if (!existingTask) {
-    taskStore.tasks.create({ id: taskId, name: (draft && draft.title) || '行动清单', description: run.text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null });
-  }
-  const handler = () => ({ title: draft && draft.title, items: (draft && draft.items) || [], evidence: draft && draft.evidence, uncertainties: (draft && draft.uncertainties) || [], mode: draft && draft.mode, modeLabel: draft && draft.modeLabel, sourceText: run.text, runId, memoryRefs:run.memoryRefs || [] });
-  const r = await runOne(taskStore, handler, { workerId, taskId, operationId: run.operationId, now: Date.now });
-  const task = taskStore.tasks.get(taskId);
-  if (!r.claimed && !r.ok) {
-    // 任务已完成过（幂等）或不可认领
-    if (task && task.status === 'succeeded') {
-      taskStore.runs.updateStatus({ id: runId, status: 'succeeded', resultRef: taskId });
-      return { ok: true, duplicate: true, run: taskStore.runs.get(runId), task };
-    }
-  }
-  if (!r.ok) {
-    taskStore.runs.updateStatus({ id: runId, status: 'failed', error: r.error || 'execute failed' });
-    return { ok: false, status: 500, run: taskStore.runs.get(runId), task, error: r.error };
-  }
-  taskStore.runs.updateStatus({ id: runId, status: 'succeeded', resultRef: taskId });
-  return { ok: true, run: taskStore.runs.get(runId), task };
+export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
+  if(run.actor!==actor)return bad(403,'not run owner');
+  if(!Number.isInteger(draftVersion)||draftVersion<0)return bad(400,'draftVersion required');
+  if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
+  if(run.status==='succeeded')return {ok:true,duplicate:true,run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
+  if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
+  const checked=frozen(run);if(!checked.ok)return checked;
+  return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
+    let context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
+    const taskId=planTaskId(run.operationId);
+    if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId}).ok)return bad(409,'草案已被确认或修改');
+    await new Promise(r=>setImmediate(r));
+    const current=taskStore.runs.get(runId);
+    if(isCancelled(runId)||current?.status==='cancelled')return bad(409,'run cancelled');
+    context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);
+    if(!context.ok){taskStore.runs.updateStatus({id:runId,status:'previewing',error:context.error});return context;}
+    const draft=withMemoryDraft(checked.draft,context.facts);
+    if(!taskStore.tasks.get(taskId))taskStore.tasks.create({id:taskId,name:draft.title,description:draft.evidence.sourceText,status:'queued',taskType:'plan',labels:['tomorrow-plan']});
+    const handler=()=>({title:draft.title,items:draft.items,evidence:draft.evidence,uncertainties:draft.uncertainties,mode:draft.mode,modeLabel:draft.modeLabel,sourceText:draft.evidence.sourceText,originalText:run.text,runId,draftVersion,schemaVersion:draft.schemaVersion,memoryRefs:run.memoryRefs||[]});
+    const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
+    const task=taskStore.tasks.get(taskId);
+    if(!result.ok||task?.status!=='succeeded'){taskStore.runs.updateStatus({id:runId,status:'failed',error:result.error||'task_not_completed'});return {...bad(500,result.error||'task_not_completed'),run:taskStore.runs.get(runId),task};}
+    taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:taskId});
+    return {ok:true,run:taskStore.runs.get(runId),task,duplicate:!result.claimed};
+  });
 }
 
-// 取消：仅 previewing/awaiting_confirm/executing 可取消；已终态 → 409。
-export function cancelRun(taskStore, { runId, actor }) {
-  const run = taskStore.runs.get(runId);
-  if (!run) return { ok: false, status: 404, error: 'run not found' };
-  if (run.actor !== actor) return { ok: false, status: 403, error: 'not run owner' };
-  if (run.status === 'cancelled') { markCancelled(runId); return { ok: true, duplicate: true, run }; } // 幂等
-  if (run.status === 'succeeded' || run.status === 'failed') {
-    return { ok: false, status: 409, error: 'run already finished: ' + run.status };
-  }
-  taskStore.runs.updateStatus({ id: runId, status: 'cancelled' });
-  markCancelled(runId); // executing 中取消：流式产出在下一个 chunk 前停止
-  return { ok: true, run: taskStore.runs.get(runId) };
+export function cancelRun(taskStore,{runId,actor}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');if(run.actor!==actor)return bad(403,'not run owner');
+  if(run.status==='cancelled'){markCancelled(runId);return {ok:true,duplicate:true,run};}
+  if(run.status==='executing'&&run.taskId&&taskStore.tasks.get(run.taskId))return bad(409,'执行已提交，请读取任务结果');
+  if(['succeeded','failed'].includes(run.status))return bad(409,'run already finished: '+run.status);
+  taskStore.runs.updateStatus({id:runId,status:'cancelled'});markCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
 }
-
-// 失败重试：仅 failed 可重试 → 回到 previewing（不自动执行）。
-export function retryRun(taskStore, { runId, actor }) {
-  const run = taskStore.runs.get(runId);
-  if (!run) return { ok: false, status: 404, error: 'run not found' };
-  if (run.actor !== actor) return { ok: false, status: 403, error: 'not run owner' };
-  if (run.status !== 'failed') return { ok: false, status: 409, error: 'only failed run can retry, current: ' + run.status };
-  taskStore.runs.updateStatus({ id: runId, status: 'previewing', error: null });
-  clearCancelled(runId); // 重试后允许重新流式/确认
-  return { ok: true, run: taskStore.runs.get(runId) };
-}
-
-// 断连读回：status（DB）+ 已累积内容（进程内登记）+ draft（规则再生）。
-// 进程内无累积时按规则确定性重放全文（replayed=true）：同 runId 内容恒定，
-// 客户端刷新后可续接，不从头开始。
-export function readbackRun(taskStore, { runId, actor, memoryStore = createMemoryStore() } = {}) {
-  const run = taskStore.runs.get(runId);
-  if (!run) return { ok: false, status: 404, error: 'run not found' };
-  // Codex P1：逐对象归属——传入 actor 时必须核对 run.actor
-  if (actor !== undefined && actor !== null && run.actor !== actor) {
-    return { ok: false, status: 403, error: 'not run owner', run };
-  }
-  const gen = generateChecklist(run.text);
-  const draft = gen.ok ? gen.draft : null;
-  const context = resolveMemoryRefs(run.actor,run.memoryRefs || [],memoryStore);
-  if (!context.ok) return context;
-  const contextualDraft = withMemoryDraft(draft,context.facts);
-  const liveAcc = accumulatedOf(runId);
-  let stream;
-  if (liveAcc) {
-    stream = { status: liveAcc.done ? 'done' : 'streaming', chunks: liveAcc.chunks, text: liveAcc.text, replayed: false };
-  } else if (draft) {
-    stream = { status: 'idle', chunks: 0, text: fullTextOf(run, draft), replayed: true };
-  } else {
-    stream = { status: 'idle', chunks: 0, text: '', replayed: true };
-  }
-  return { ok: true, run, draft:contextualDraft, stream };
+export function retryRun(taskStore,{runId,actor}) {
+  const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');if(run.actor!==actor)return bad(403,'not run owner');
+  if(run.status!=='failed')return bad(409,'only failed run can retry, current: '+run.status);
+  if(!frozen(run).ok)return bad(409,'没有可重放草案，请新建整理请求');
+  if(run.taskId&&taskStore.tasks.get(run.taskId)?.status==='needs_reconciliation')return bad(409,'任务结果未知，需要对账，不能自动重试');
+  taskStore.runs.updateStatus({id:runId,status:'previewing',error:null});clearCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
 }

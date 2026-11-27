@@ -66,6 +66,10 @@ export function seedIfEmpty() {
   return db;
 }
 
+function mapFrozenRun(r) {
+  return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
+}
+
 export const jsonStore = {
   batches: {
     list: ({ limit = 20 } = {}) => {
@@ -176,26 +180,25 @@ export const jsonStore = {
     remove: ({ id, ownerId }) => { const db = seedIfEmpty(); const before = (db.preferences || []).length; db.preferences = (db.preferences || []).filter((x) => !(x.id === id && x.owner_id === ownerId)); const removed = db.preferences.length !== before; if (removed) saveDb(db); return { ok: true, removed }; },
   },
   runs: {
-    create: ({ id, operationId, actor, text, payloadHash, status, memoryRefs = [], taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
-      const db = seedIfEmpty();
-      if (!db.runs) db.runs = [];
-      const i = db.runs.findIndex((x) => x.id === id);
-      const row = { id, operation_id: operationId, actor, text, payload_hash: payloadHash, memory_refs_json: JSON.stringify(memoryRefs), status, task_id: taskId, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString(), updated_at: updatedAt || new Date().toISOString() };
-      if (i >= 0) db.runs[i] = row; else db.runs.push(row);
-      saveDb(db); return { ok: true, id };
+    create:({id,operationId,actor,text,payloadHash,status,memoryRefs=[],draft=null,draftVersion=0,plannerMode='rule',providerRequestId=null,taskId=null,resultRef=null,error=null,createdAt,updatedAt})=>{
+      const db=seedIfEmpty();db.runs ||= [];
+      if(db.runs.some(r=>r.id===id||r.operation_id===operationId))return {ok:true,id,created:false};
+      db.runs.push({id,operation_id:operationId,actor,text,payload_hash:payloadHash,status,memory_refs_json:JSON.stringify(memoryRefs),draft_json:draft?JSON.stringify(draft):null,draft_version:draftVersion,planner_mode:plannerMode,provider_request_id:providerRequestId,task_id:taskId,result_ref:resultRef,error,created_at:createdAt||new Date().toISOString(),updated_at:updatedAt||new Date().toISOString()});saveDb(db);return {ok:true,id,created:true};
     },
-    get: (id) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.id === id); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
-    getByOperation: (operationId) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.operation_id === operationId); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
-    listRecent: (limit = 5) => { const db = seedIfEmpty(); return (db.runs || []).slice(-limit).reverse().map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at })); },
-    updateStatus: ({ id, status, taskId, resultRef, error, updatedAt }) => {
-      const db = seedIfEmpty();
-      const cur = (db.runs || []).find((x) => x.id === id);
-      if (!cur) return { ok: false };
-      if (taskId !== undefined) cur.task_id = taskId;
-      if (resultRef !== undefined) cur.result_ref = resultRef;
-      if (error !== undefined) cur.error = error;
-      cur.status = status; cur.updated_at = updatedAt || new Date().toISOString();
-      saveDb(db); return { ok: true };
+    get:id=>mapFrozenRun((seedIfEmpty().runs||[]).find(r=>r.id===id)),
+    getByOperation:operationId=>mapFrozenRun((seedIfEmpty().runs||[]).find(r=>r.operation_id===operationId)),
+    listRecent:(limit=5)=>(seedIfEmpty().runs||[]).slice(-limit).reverse().map(mapFrozenRun),
+    setDraft:({id,expectedVersion,draft,plannerMode,providerRequestId=null,revisionId=null,revisionHash=null})=>{
+      const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||(r.draft_version||0)!==expectedVersion||!['accepted','previewing','awaiting_confirm'].includes(r.status))return {ok:false};
+      Object.assign(r,{draft_json:JSON.stringify(draft),draft_version:(r.draft_version||0)+1,planner_mode:plannerMode,provider_request_id:providerRequestId,last_revision_id:revisionId,last_revision_hash:revisionHash,status:'previewing',error:null,updated_at:new Date().toISOString()});saveDb(db);return {ok:true};
+    },
+    claimDraft:({id,draftVersion,taskId})=>{
+      const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||(r.draft_version||0)!==draftVersion||!['previewing','awaiting_confirm'].includes(r.status))return {ok:false};r.status='executing';r.task_id=taskId;r.updated_at=new Date().toISOString();saveDb(db);return {ok:true};
+    },
+    failGeneration:({id,error})=>{const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||r.status!=='accepted'||(r.draft_version||0)!==0)return {ok:false};r.status='failed';r.error=error;saveDb(db);return {ok:true};},
+    updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{
+      const db=seedIfEmpty(),cur=(db.runs||[]).find(r=>r.id===id);if(!cur)return {ok:false};
+      if(taskId!==undefined)cur.task_id=taskId;if(resultRef!==undefined)cur.result_ref=resultRef;if(error!==undefined)cur.error=error;cur.status=status;cur.updated_at=updatedAt||new Date().toISOString();saveDb(db);return {ok:true};
     },
   },
   feedback: {

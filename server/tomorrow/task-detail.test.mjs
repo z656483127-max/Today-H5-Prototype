@@ -22,7 +22,7 @@ test('详情投影：store.tasks.get 含两轴 + 成果事项 + 待确认 + 证�
   clear();
   const a = acceptRun(store, { text: '明天上午整理项目方案，下午联系供应商确认报价', operationId: 'op-detail-1', actor: 'alice' });
   assert.equal(a.ok, true);
-  const r = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r.ok, true);
   const task = store.tasks.get(r.task.id);
   assert.ok(task, 'get 返回任务');
@@ -45,7 +45,7 @@ test('详情投影：get 不存在 → null（详情 API 据此返回 404）', (
 test('详情投影：list 返回的 plan 任务同样含 result/runId（列表→详情链路一致）', async () => {
   clear();
   const a = acceptRun(store, { text: '明天晚上复盘本周进度', operationId: 'op-detail-2', actor: 'alice' });
-  await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   const list = store.tasks.list({ limit: 500 }).filter((t) => t.taskType === 'plan');
   assert.ok(list.length >= 1, '列表含 plan 任务');
   const t = list.find((x) => x.result && x.result.runId === a.run.id);

@@ -34,12 +34,12 @@ test('TM2 受理：同 operationId 同载荷幂等；异载荷 409；空文本 4
 
 test('TM2 确认：run→task 同源（同一 operationId 稳定 runId/taskId）→ succeeded；重复确认幂等', async () => {
   const a = acceptRun(store, { text: '明天上午整理项目方案，下午联系供应商确认报价', operationId: 'op-r3', actor: 'alice' });
-  const r = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r.ok, true);
   assert.equal(r.run.status, 'succeeded');
   assert.equal(r.run.taskId, planTaskId('op-r3'), 'taskId 由 operationId 派生稳定');
   assert.equal(r.task.status, 'succeeded');
-  const r2 = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r2 = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r2.ok, true);
   assert.equal(r2.duplicate, true, '重复确认不重复执行');
   assert.equal(store.tasks.list({ limit: 500 }).filter((t) => t.id === r.task.id).length, 1);
@@ -51,10 +51,10 @@ test('TM2 取消：previewing 可取消→cancelled；幂等；已 succeeded 取
   assert.equal(c.ok, true);
   assert.equal(c.run.status, 'cancelled');
   assert.equal(cancelRun(store, { runId: a.run.id, actor: 'alice' }).duplicate, true, '重复取消幂等');
-  const cf = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const cf = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(cf.status, 409, '取消后确认拒绝');
   const b = acceptRun(store, { text: '明天晚上复盘本周进度', operationId: 'op-r5', actor: 'alice' });
-  await confirmRun(store, { runId: b.run.id, actor: 'alice' });
+  await confirmRun(store, { draftVersion:1, runId: b.run.id, actor: 'alice' });
   const cx = cancelRun(store, { runId: b.run.id, actor: 'alice' });
   assert.equal(cx.status, 409, '已 succeeded 不可取消');
 });
@@ -66,7 +66,7 @@ test('TM2 失败重试：failed → retry → previewing → 可再确认', asyn
   const rt = retryRun(store, { runId: a.run.id, actor: 'alice' });
   assert.equal(rt.ok, true);
   assert.equal(rt.run.status, 'previewing');
-  const r = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const r = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(r.ok, true);
   assert.equal(r.run.status, 'succeeded');
   // 非 failed 重试 409
@@ -83,7 +83,7 @@ test('TM2 刷新恢复：GET 读回 run 状态与草案（previewing 再生成 d
 
 test('TM2 越权：异 actor 确认/取消 403', async () => {
   const a = acceptRun(store, { text: '明天上午整理项目方案', operationId: 'op-r8', actor: 'alice' });
-  assert.equal((await confirmRun(store, { runId: a.run.id, actor: 'bob' })).status, 403);
+  assert.equal((await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'bob' })).status, 403);
   assert.equal(cancelRun(store, { runId: a.run.id, actor: 'bob' }).status, 403);
 });
 
@@ -112,7 +112,7 @@ test('TM2-A 断连读回：同一 runId 恢复 status + 已累积内容 + draft�
   const run = store.runs.get(a.run.id);
   // 模拟：流式进行到一半断连（进程内已累积 1 个分片）
   const parts = chunkPlanOf(run, a.draft);
-  accumulateStart(a.run.id);
+  accumulateStart(a.run.id, a.run.draftVersion);
   accumulateChunk(a.run.id, parts[0]);
   const rb = readbackRun(store, { runId: a.run.id });
   assert.equal(rb.ok, true);
@@ -139,7 +139,7 @@ test('TM2-A 取消后不继续执行：previewing 取消 → confirmRun 409；fa
   const c = cancelRun(store, { runId: a.run.id, actor: 'alice' });
   assert.equal(c.ok, true);
   assert.equal(c.run.status, 'cancelled');
-  const cf = await confirmRun(store, { runId: a.run.id, actor: 'alice' });
+  const cf = await confirmRun(store, { draftVersion:1, runId: a.run.id, actor: 'alice' });
   assert.equal(cf.status, 409, '取消后确认拒绝（不继续执行）');
   assert.equal(store.tasks.get(planTaskId('op-r13')), null, '取消后未产生任务');
   // failed 终态取消 409（补测）
