@@ -22,9 +22,14 @@ export async function GET(request) {
   for (const t of tasks) {
     const ts = fb.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
     if (ts.state === 'muted') continue; // 禁提：feed 不出现
+    // 自审修复：显式反馈真正作用于呈现——dismiss 隐藏该卡片，not_interested 降级为「不给」；撤回后恢复。
+    const kinds = fb.feedbackKindsFor({ taskId: t.id, actor });
+    if (kinds.includes('dismiss')) continue;
+    const notInterested = kinds.includes('not_interested');
     const dis = t.disposition || 'pending';
     let base;
     if (t.status !== 'succeeded') base = 'skip';
+    else if (notInterested) base = 'skip';
     else if (ts.state === 'deferred') base = 'later';
     else if (dis === 'deferred') base = 'later';
     else if (dis === 'done') base = 'give_brief';
@@ -34,13 +39,14 @@ export async function GET(request) {
     feeds.push({
       id: t.id,
       decision,
-      reason: 'OWN 规则版：' + (decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || ''),
+      reason: 'OWN 规则版：' + (notInterested ? '已反馈不感兴趣' : decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || ''),
       source: '原文依据：' + (t.description || ''),
       title: t.name,
       executionStatus: t.status,
       disposition: dis,
       taskState: ts.state,
       deferredUntil: ts.deferredUntil || null,
+      feedbackKinds: kinds,
     });
   }
   return NextResponse.json({ object: 'feed', items: feeds, mode: 'rule', modeLabel: '规则演示（模拟生成）' });

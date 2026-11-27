@@ -92,6 +92,16 @@ test('刷新路径：读回 run 状态与 taskId 一致', () => {
   assert.equal(got.operationId, opId);
 });
 
+test('自审修复：重复受理同样返回 draft（客户端不误回退聊天）', () => {
+  clear();
+  const opId = 'op-wire-dup-draft';
+  const a1 = acceptRun(store, { text: '明天上午整理项目方案', operationId: opId, actor: 'alice' });
+  assert.ok(a1.draft && a1.draft.title, '首次受理返回 draft');
+  const a2 = acceptRun(store, { text: '明天上午整理项目方案', operationId: opId, actor: 'alice' });
+  assert.equal(a2.duplicate, true);
+  assert.ok(a2.draft && a2.draft.title, '重复受理必须同样返回 draft');
+});
+
 test('G13 五屏落点审计：四入口 + 对应路由/服务存在', () => {
   const checks = [
     ['左对话·输入→预览', 'components/ChatPanel.jsx', ['planPreview', '整理预览']],

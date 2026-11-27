@@ -26,7 +26,9 @@ export function acceptRun(taskStore, { text, operationId, actor }) {
   const existed = taskStore.runs.getByOperation(operationId);
   if (existed) {
     if (existed.payloadHash !== payloadHash) return { ok: false, status: 409, conflict: true, error: 'conflict: same operationId with different payload', run: existed };
-    return { ok: true, duplicate: true, run: existed };
+    // 自审修复：重复受理必须同样返回 draft（否则客户端拿不到预览→误判「未识别出事项」回退聊天）
+    const dupGen = generateChecklist(body);
+    return { ok: true, duplicate: true, run: existed, draft: dupGen.ok ? dupGen.draft : null };
   }
   const gen = generateChecklist(body);
   if (!gen.ok) return { ok: false, status: 400, error: gen.error };
