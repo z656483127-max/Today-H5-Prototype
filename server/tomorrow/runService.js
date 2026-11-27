@@ -85,7 +85,16 @@ export async function acceptConfiguredRun(taskStore,args) {
 
 export function questionsOf(draft) {
   const items=draft?.items||[];
-  return [...(draft?.uncertainties||[]),...items.filter(i=>!i.when).map(i=>'「'+i.what+'」的具体时间？')];
+  const qs=[...(draft?.uncertainties||[])];
+  for(const it of items){
+    const what=it?.what||'';
+    const needsContact=/联系|供应商|客户|王总|张总|李总|对方|报价|发给|交给|转交/.test(what);
+    const vagueRef=/那个|这个|他|她|它|哪|某/.test(what);
+    if(!it.when) qs.push('「'+what+'」的具体时间？');
+    else if(needsContact) qs.push('「'+what+'」的联系对象或联系方式？');
+    else if(vagueRef) qs.push('「'+what+'」具体指什么？');
+  }
+  return qs;
 }
 
 export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore()}={}) {
