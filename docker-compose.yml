@@ -11,6 +11,9 @@ services:
       - NODE_ENV=production
       - OPERATOR_KEY=${OPERATOR_KEY:-}
       - STORE_BACKEND=${STORE_BACKEND:-sqlite}
+      - STORE_DATA_DIR=/app/data
+      - LEGACY_STORE_DIR=/app/data/legacy
+      - SCHEDULER_ENABLED=${SCHEDULER_ENABLED:-0}
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups

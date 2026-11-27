@@ -5,7 +5,7 @@ ENV NODE_ENV=production
 
 # 依赖层
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev || npm install --omit=dev
+RUN npm ci --omit=dev
 
 # 源码与构建
 COPY . .
