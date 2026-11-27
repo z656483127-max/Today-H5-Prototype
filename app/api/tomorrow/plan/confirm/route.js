@@ -29,6 +29,7 @@ export async function POST(request) {
     return NextResponse.json({ object: 'run', decision: 'rejected', executed: false, run: r.run });
   }
   const r = await confirmRun(store, { runId: resolvedRunId, actor: v.actor });
+  if (r.status === 503) return NextResponse.json({object:'error',code:'memory.unavailable',message:r.error},{status:503});
   if (r.status === 404) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: r.error }, { status: 404 });
   if (r.status === 403) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: r.error }, { status: 403 });
   if (r.status === 409) return NextResponse.json({ object: 'error', code: 'demo.conflict', message: r.error }, { status: 409 });

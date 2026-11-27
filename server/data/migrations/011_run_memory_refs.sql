@@ -1,0 +1,1 @@
+ALTER TABLE runs ADD COLUMN memory_refs_json TEXT NOT NULL DEFAULT '[]';

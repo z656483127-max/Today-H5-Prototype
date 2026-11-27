@@ -13,6 +13,7 @@ export async function GET(request, { params }) {
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   const readback = readbackRun(store, { runId: String(runId || ''), actor: v.actor });
+  if (readback.status === 409 || readback.status === 503) return NextResponse.json({object:'error',code:'memory.unavailable',message:readback.error},{status:readback.status});
   if (readback.status === 403) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: readback.error }, { status: 403 });
   if (!readback.ok) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found' }, { status: 404 });
   const run = readback.run;

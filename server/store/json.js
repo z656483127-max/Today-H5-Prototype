@@ -176,17 +176,17 @@ export const jsonStore = {
     remove: ({ id, ownerId }) => { const db = seedIfEmpty(); const before = (db.preferences || []).length; db.preferences = (db.preferences || []).filter((x) => !(x.id === id && x.owner_id === ownerId)); const removed = db.preferences.length !== before; if (removed) saveDb(db); return { ok: true, removed }; },
   },
   runs: {
-    create: ({ id, operationId, actor, text, payloadHash, status, taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
+    create: ({ id, operationId, actor, text, payloadHash, status, memoryRefs = [], taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
       const db = seedIfEmpty();
       if (!db.runs) db.runs = [];
       const i = db.runs.findIndex((x) => x.id === id);
-      const row = { id, operation_id: operationId, actor, text, payload_hash: payloadHash, status, task_id: taskId, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString(), updated_at: updatedAt || new Date().toISOString() };
+      const row = { id, operation_id: operationId, actor, text, payload_hash: payloadHash, memory_refs_json: JSON.stringify(memoryRefs), status, task_id: taskId, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString(), updated_at: updatedAt || new Date().toISOString() };
       if (i >= 0) db.runs[i] = row; else db.runs.push(row);
       saveDb(db); return { ok: true, id };
     },
-    get: (id) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.id === id); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
-    getByOperation: (operationId) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.operation_id === operationId); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
-    listRecent: (limit = 5) => { const db = seedIfEmpty(); return (db.runs || []).slice(-limit).reverse().map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at })); },
+    get: (id) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.id === id); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
+    getByOperation: (operationId) => { const db = seedIfEmpty(); const r = (db.runs || []).find((x) => x.operation_id === operationId); return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null; },
+    listRecent: (limit = 5) => { const db = seedIfEmpty(); return (db.runs || []).slice(-limit).reverse().map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at })); },
     updateStatus: ({ id, status, taskId, resultRef, error, updatedAt }) => {
       const db = seedIfEmpty();
       const cur = (db.runs || []).find((x) => x.id === id);

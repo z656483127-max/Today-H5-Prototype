@@ -15,7 +15,8 @@ export async function POST(request) {
   let body = {};
   try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
   const operationId = String(body.operationId || '').trim();
-  const r = acceptRun(store, { text: body.text, operationId, actor: v.actor });
+  const r = acceptRun(store, { text: body.text, operationId, actor: v.actor, memoryRefs:body.memoryRefs });
+  if (!r.ok) return NextResponse.json({object:'error',code:'demo.context_or_input',message:r.error},{status:r.status || 500});
   if (r.status === 400) return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: r.error }, { status: 400 });
   if (r.status === 409) return NextResponse.json({ object: 'error', code: 'demo.conflict', message: r.error }, { status: 409 });
   return NextResponse.json({ object: 'run', runId: r.run.id, operationId, run: r.run, draft: r.draft, duplicate: !!r.duplicate, questions: questionsOf(r.draft), mode: 'rule' });

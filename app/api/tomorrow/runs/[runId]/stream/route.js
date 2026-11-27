@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { guardOwner } from '@/server/tomorrow/actor';
 import { store } from '@/server/store';
-import { generateChecklist } from '@/server/tomorrow/rules';
+import { readbackRun } from '@/server/tomorrow/runService';
 import { streamRun, sseEncode } from '@/server/tomorrow/runStream';
 
 export const runtime = 'nodejs';
@@ -22,8 +22,9 @@ export async function GET(request, { params }) {
   // Codex P1：SSE 逐对象归属——不得读取他人 Run 的流
   if (run.actor !== v.actor) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: 'not run owner' }, { status: 403 });
   if (run.status === 'cancelled') return NextResponse.json({ object: 'error', code: 'demo.conflict', message: 'run cancelled' }, { status: 409 });
-  const gen = generateChecklist(run.text);
-  const draft = gen.ok ? gen.draft : null;
+  const preview=readbackRun(store,{runId:run.id,actor:v.actor});
+  if(!preview.ok)return NextResponse.json({object:'error',message:preview.error},{status:preview.status||500});
+  const draft=preview.draft;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

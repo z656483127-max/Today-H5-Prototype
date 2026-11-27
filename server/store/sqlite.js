@@ -242,25 +242,25 @@ export const sqliteStore = {
     },
   },
   runs: {
-    create: ({ id, operationId, actor, text, payloadHash, status, taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
+    create: ({ id, operationId, actor, text, payloadHash, status, memoryRefs = [], taskId = null, resultRef = null, error = null, createdAt, updatedAt }) => {
       const db = ensure();
-      db.prepare('INSERT OR REPLACE INTO runs(id,operation_id,actor,text,payload_hash,status,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, operationId, actor, text, payloadHash, status, taskId, resultRef, error, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());
+      db.prepare('INSERT OR REPLACE INTO runs(id,operation_id,actor,text,payload_hash,status,memory_refs_json,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, operationId, actor, text, payloadHash, status, JSON.stringify(memoryRefs), taskId, resultRef, error, createdAt || new Date().toISOString(), updatedAt || new Date().toISOString());
       return { ok: true, id };
     },
     get: (id) => {
       const db = ensure();
       const r = db.prepare('SELECT * FROM runs WHERE id=?').get(id);
-      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
     },
     getByOperation: (operationId) => {
       const db = ensure();
       const r = db.prepare('SELECT * FROM runs WHERE operation_id=?').get(operationId);
-      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
+      return r ? { id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at } : null;
     },
     listRecent: (limit = 5) => {
       const db = ensure();
-      return db.prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at }));
+      return db.prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, operationId: r.operation_id, actor: r.actor, text: r.text, payloadHash: r.payload_hash, memoryRefs: JSON.parse(r.memory_refs_json || '[]'), status: r.status, taskId: r.task_id, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
     updateStatus: ({ id, status, taskId, resultRef, error, updatedAt }) => {
       const db = ensure();

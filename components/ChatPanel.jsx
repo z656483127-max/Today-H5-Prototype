@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import MemoryReferencePicker from '@/components/tomorrow/MemoryReferencePicker';
 import { actions, useDemo } from '@/lib/demo';
 import { ensureToken, planPreview, planConfirm, sha16, runGet, runCancel, runRetry, runsRecent, runStream } from '@/lib/tomorrowClient';
 
@@ -19,6 +20,7 @@ const QUICK = ['今天天气怎么样？', '记住：我每天 9 点看一次日
 export default function ChatPanel() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [memoryRefs, setMemoryRefs] = useState([]);
   const [streaming, setStreaming] = useState(false);
   const [model, setModel] = useState(null); // TM0-04：实际模式，不再用 hasKey 显示 LIVE
   const [demo] = useDemo();
@@ -44,7 +46,7 @@ export default function ChatPanel() {
       if (controller.signal.aborted) return;
       const recovered = await runGet(runId).catch(() => null);
       if (controller.signal.aborted) return;
-      setMessages(ms => ms.map(m => m.id === id ? { ...m, streamText: recovered?.stream?.text || m.streamText, streamNote: recovered?.ok ? '流连接中断，已读回保存的预览；可继续确认' : '流连接中断；预览已保留，可刷新恢复' } : m));
+      setMessages(ms => ms.map(m => m.id === id ? { ...m, ...(recovered?.status === 409 ? {status:'context_stale',draft:{...m.draft,memoryContext:[]},note:'参考记忆已变化，请重新整理。'} : {}), streamText: recovered?.stream?.text || m.streamText, streamNote: recovered?.ok ? '流连接中断，已读回保存的预览；可继续确认' : '流连接中断；预览已保留，可刷新恢复' } : m));
     } finally { if (activeStream.current === controller) setStreaming(false); }
   };
 
@@ -78,13 +80,18 @@ export default function ChatPanel() {
     try {
       const tk = await ensureToken();
       if (tk) {
-        const opId = 'plan-' + (await sha16(text));
-        const pv = await planPreview(text, opId);
+        const pinnedRefs = [...memoryRefs].sort((a,b)=>a.factId.localeCompare(b.factId));
+        const opId = 'plan-' + (await sha16(text + (pinnedRefs.length ? '|memory:' + JSON.stringify(pinnedRefs) : '')));
+        const pv = await planPreview(text, opId, pinnedRefs);
         if (pv.ok && pv.draft) {
           const id = 'p' + Date.now();
-          setMessages((m) => [...m, { id, role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, runId: pv.runId, questions: pv.questions || [] }]);
+          setMessages((m) => [...m, { id, role: 'plan', text: '', rawText: text, draft: pv.draft, status: 'preview', operationId: opId, memoryRefs:pinnedRefs, runId: pv.runId, questions: pv.questions || [] }]);
           try { await showStream(pv.runId, id); } finally { sending.current = false; }
           return;
+        }
+        if (pinnedRefs.length || [403,409,503].includes(pv.status)) {
+          setMessages(m=>[...m,{id:'context-'+Date.now(),role:'assistant',text:'整理未完成：'+(pv.message||pv.error||'参考记忆不可用')+'。请刷新参考记忆后重新发送。'}]);
+          sending.current=false; setStreaming(false); return;
         }
         fallbackNote = '［模式提示］规则整理未识别出行动事项，已回退演示聊天；本消息不产生行动清单。';
       } else {
@@ -92,6 +99,7 @@ export default function ChatPanel() {
         fallbackNote = '［模式提示］演示会话不可用，已回退演示聊天；本消息不产生行动清单（可重试建立会话）。';
       }
     } catch (e) {
+      if (memoryRefs.length) {setMessages(m=>[...m,{id:'context-'+Date.now(),role:'assistant',text:'参考记忆整理请求失败，请重试；未创建任务。'}]);sending.current=false;setStreaming(false);return;}
       fallbackNote = '［模式提示］规则整理请求异常，已回退演示聊天；本消息不产生行动清单。';
     }
     setStreaming(true);
@@ -135,22 +143,28 @@ export default function ChatPanel() {
     try {
       const r = await planConfirm({ text: msg.rawText, operationId: msg.operationId, runId: msg.runId, decision });
       // ② 只有请求成功才报「已拒绝」；失败必须报失败并可重试
-      const status = r.ok ? (decision === 'rejected' ? 'rejected' : 'saved') : 'failed';
+      const status = r.ok ? (decision === 'rejected' ? 'rejected' : 'saved') : r.status === 409 ? 'context_stale' : 'failed';
       const note = !r.ok
         ? (r.unavailable ? '演示会话不可用：请稍后重试（未创建任务，也未拒绝）。' : '失败（' + (r.status || '?') + '）：' + (r.message || r.error || '未知') + '，可重试。')
         : decision === 'rejected' ? '已拒绝：未创建任务。' : '已保存并执行：' + (r.taskId || '');
-      setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status, taskId: r.taskId || null, note } : x));
+      setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status, draft: !r.ok && r.status === 409 ? {...x.draft,memoryContext:[]} : x.draft, taskId: r.taskId || null, note } : x));
       window.dispatchEvent(new CustomEvent('tomorrow:updated'));
     } catch (e) {
       setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'failed', note: '网络错误：' + String(e) } : x));
     }
   };
 
+  useEffect(()=>{
+    const invalidate=()=>setMessages(ms=>ms.map(m=>m.role==='plan'&&m.draft?.memoryContext?.length ? {...m,draft:{...m.draft,memoryContext:[]},status:m.status==='saved'?m.status:'context_stale',note:m.status==='saved'?m.note:'参考记忆已变化，请重新整理。'}:m));
+    window.addEventListener('tomorrow:memory-updated',invalidate);
+    return()=>window.removeEventListener('tomorrow:memory-updated',invalidate);
+  },[]);
+
   const retryPlan = async (msg) => {
     if (!msg.runId) return;
     const r = await runRetry(msg.runId);
     if (r.ok) {
-      const pv = await planPreview(msg.rawText, msg.operationId);
+      const pv = await planPreview(msg.rawText, msg.operationId, msg.memoryRefs || []);
       if (pv.ok && pv.draft) {
         setMessages((m) => m.map((x) => x.id === msg.id ? { ...x, status: 'preview', draft: pv.draft, questions: pv.questions || [], runId: pv.runId, note: null } : x));
       }
@@ -175,10 +189,10 @@ export default function ChatPanel() {
     if (!recoverRun) return;
     const r = await runGet(recoverRun.id);
     if (r.ok && r.draft) {
-      const opId = 'plan-' + (await sha16(recoverRun.text));
-      setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: recoverRun.text, draft: r.draft, status: 'preview', operationId: opId, runId: recoverRun.id, questions: [] }]);
+      const opId = recoverRun.operationId;
+      setMessages((m) => [...m, { id: 'p' + Date.now(), role: 'plan', text: '', rawText: recoverRun.text, draft: r.draft, status: 'preview', operationId: opId, memoryRefs:r.run.memoryRefs || [], runId: recoverRun.id, questions: [] }]);
       setRecoverRun(null);
-    }
+    } else {setMessages(ms=>[...ms,{id:'recover-'+Date.now(),role:'assistant',text:r.message||'恢复失败，请重新整理。'}]);}
   };
   const cancelRecover = async () => {
     if (!recoverRun) return;
@@ -234,6 +248,7 @@ export default function ChatPanel() {
                 <li key={i}>{it.what}{it.when ? '（' + it.when + '）' : '（时间待确认）'}{it.confirmNeeded ? ' · 待确认' : ''}</li>
               ))}
             </ul>
+            {m.draft.memoryContext?.length > 0 && <div className="small"><strong>本次参考的用户声明（未经核实）</strong>{m.draft.memoryContext.map(f=><p key={f.factId}>{f.text} · {f.factId} · v{f.version} · 来源：{f.source||'UNKNOWN'}</p>)}</div>}
             {(m.draft.uncertainties || []).length > 0 && <div className="small">待确认：{(m.draft.uncertainties || []).join('；')}</div>}
             <div className="small" style={{ marginTop: 4 }}>依据：{(m.draft.evidence && m.draft.evidence.sourceText) || m.rawText}</div>
             {(m.questions || []).length > 0 && m.status === 'preview' && (
@@ -245,6 +260,8 @@ export default function ChatPanel() {
                 <button className="pill primary" disabled={streaming} onClick={() => confirmPlan(m, 'approved')}>确认保存</button>
                 <button className="pill" disabled={streaming} onClick={() => confirmPlan(m, 'rejected')}>拒绝</button>
               </div>
+            ) : m.status === 'context_stale' ? (
+              <div role="alert" className="small">{m.note}<button className="pill" onClick={()=>setInput(m.rawText)}>重新填写这条事项</button></div>
             ) : m.status === 'failed' ? (
               <div className="approval-actions">
                 <div className="tag" style={{ marginRight: 6 }}>{m.note}</div>
@@ -280,6 +297,7 @@ export default function ChatPanel() {
           );
         })}
       </div>
+      <MemoryReferencePicker value={memoryRefs} onChange={setMemoryRefs} disabled={streaming}/>
       <div className="composer">
         <textarea value={input} placeholder="和 Today 聊天（Enter 发送）" onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
