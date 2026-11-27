@@ -293,8 +293,13 @@ export const sqliteStore = {
       if (!t) return null;
       return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
-    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId = 'w1', taskId } = {}) => {
+    claimQueued: (opts = {}) => {
       const db = ensure();
+      // 防御：now/leaseMs 必须有限正数（否则 lease_until 写 NULL → 任务无限可认领）
+      const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+      const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
+      const workerId = opts.workerId || 'w1';
+      const taskId = opts.taskId;
       const token = randomUUID();
       const where = taskId
         ? "id=? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)"

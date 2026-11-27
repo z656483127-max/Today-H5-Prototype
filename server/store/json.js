@@ -219,8 +219,12 @@ export const jsonStore = {
       return { ok: true, id, created: true };
     },
     get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
-    claimQueued: ({ now = Date.now(), leaseMs = 60000, workerId = 'w1', taskId } = {}) => {
+    claimQueued: (opts = {}) => {
       const db = seedIfEmpty();
+      const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+      const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
+      const workerId = opts.workerId || 'w1';
+      const taskId = opts.taskId;
       const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
       if (!t) return null;
       t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.lease_token = randomUUID(); t.worker_id = workerId;

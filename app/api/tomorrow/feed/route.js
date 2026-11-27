@@ -47,6 +47,7 @@ export async function GET(request) {
       taskState: ts.state,
       deferredUntil: ts.deferredUntil || null,
       feedbackKinds: kinds,
+      feedbackItems: fb.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
     });
   }
   return NextResponse.json({ object: 'feed', items: feeds, mode: 'rule', modeLabel: '规则演示（模拟生成）' });

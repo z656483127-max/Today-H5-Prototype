@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
-import { prefsList, prefSave, prefDelete } from '@/lib/tomorrowClient';
+import { prefsList, prefSave, prefDelete, taskStates, taskState } from '@/lib/tomorrowClient';
 
 const KIND_LABEL = { memorySummary: '记忆摘要', healthSummary: '健康摘要', recordingNoteSummary: '录音摘要' };
 
@@ -32,6 +32,8 @@ export default function MemoryPage() {
         <h1>记忆</h1>
         <span className="footnote">来自本地后端 /v1/memories/overview</span>
       </div>
+
+      <TomorrowMuted />
 
       <TomorrowPrefs />
 
@@ -113,6 +115,44 @@ function TomorrowPrefs() {
         <input className="input" placeholder="新增偏好，例如：默认简洁呈现" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="pill primary" disabled={busy || !text.trim()} onClick={() => save(null, text)}>新增偏好</button>
       </div>
+    </div>
+  );
+}
+
+// 缝合：已禁提/稍后的任务（用户入口：查看 + 恢复），数据来自 task-states 路由
+const STATE_LABEL = { muted: '已禁提', deferred: '稍后（到期自动恢复）', pending: '已恢复' };
+
+function TomorrowMuted() {
+  const [items, setItems] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    try { const r = await taskStates(); setItems(r.ok ? (r.items || []).filter((x) => x.state !== 'pending') : []); } catch (e) { setItems([]); }
+  };
+  useEffect(() => { load(); }, []);
+  const restore = async (taskId) => {
+    if (busy) return;
+    setBusy(true);
+    try { await taskState(taskId, 'pending'); await load(); window.dispatchEvent(new CustomEvent('tomorrow:updated')); } finally { setBusy(false); }
+  };
+  if (items === null) return null;
+  return (
+    <div className="batch">
+      <div className="batch-title">已禁提 / 稍后的任务（可恢复）</div>
+      {items.length === 0 ? <div className="small">暂无禁提或稍后的任务。</div> : (
+        <div className="list-wrap">
+          {items.map((it) => (
+            <div className="row-item" key={it.taskId}>
+              <div className="row-main">
+                <div className="row-title">{it.taskId}</div>
+                <div className="small">{STATE_LABEL[it.state] || it.state}{it.deferredUntil ? '（到期：' + new Date(it.deferredUntil).toLocaleString('zh-CN') + '）' : ''}</div>
+              </div>
+              <div className="card-actions">
+                <button className="pill primary" disabled={busy} onClick={() => restore(it.taskId)}>恢复</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

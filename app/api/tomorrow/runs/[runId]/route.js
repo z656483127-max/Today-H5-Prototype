@@ -12,7 +12,8 @@ export async function GET(request, { params }) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  const readback = readbackRun(store, { runId: String(runId || '') });
+  const readback = readbackRun(store, { runId: String(runId || ''), actor: v.actor });
+  if (readback.status === 403) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: readback.error }, { status: 403 });
   if (!readback.ok) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found' }, { status: 404 });
   const run = readback.run;
   const task = run.taskId ? store.tasks.get(run.taskId) : null;
@@ -26,7 +27,11 @@ export async function POST(request, { params }) {
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   let body = {};
   try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
-  const action = body.action === 'retry' ? 'retry' : 'cancel';
+  const action = body.action;
+  if (action !== 'cancel' && action !== 'retry') {
+    // Codex P2：未知 action 必须 400 且状态不变（不得默认当 cancel）
+    return NextResponse.json({ object: 'error', code: 'demo.invalid_action', message: 'action 仅 cancel/retry' }, { status: 400 });
+  }
   const r = action === 'retry' ? retryRun(store, { runId: String(runId || ''), actor: v.actor }) : cancelRun(store, { runId: String(runId || ''), actor: v.actor });
   if (r.status === 404) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: r.error }, { status: 404 });
   if (r.status === 403) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: r.error }, { status: 403 });

@@ -25,6 +25,8 @@ export function acceptRun(taskStore, { text, operationId, actor }) {
   const payloadHash = payloadHashOf(body);
   const existed = taskStore.runs.getByOperation(operationId);
   if (existed) {
+    // Codex P1：对象归属——同一 operationId 被另一 actor 复用时不得当幂等处理
+    if (existed.actor !== actor) return { ok: false, status: 403, forbidden: true, error: 'operationId owned by another actor', run: existed };
     if (existed.payloadHash !== payloadHash) return { ok: false, status: 409, conflict: true, error: 'conflict: same operationId with different payload', run: existed };
     // 自审修复：重复受理必须同样返回 draft（否则客户端拿不到预览→误判「未识别出事项」回退聊天）
     const dupGen = generateChecklist(body);
@@ -116,9 +118,13 @@ export function retryRun(taskStore, { runId, actor }) {
 // 断连读回：status（DB）+ 已累积内容（进程内登记）+ draft（规则再生）。
 // 进程内无累积时按规则确定性重放全文（replayed=true）：同 runId 内容恒定，
 // 客户端刷新后可续接，不从头开始。
-export function readbackRun(taskStore, { runId }) {
+export function readbackRun(taskStore, { runId, actor } = {}) {
   const run = taskStore.runs.get(runId);
   if (!run) return { ok: false, status: 404, error: 'run not found' };
+  // Codex P1：逐对象归属——传入 actor 时必须核对 run.actor
+  if (actor !== undefined && actor !== null && run.actor !== actor) {
+    return { ok: false, status: 403, error: 'not run owner', run };
+  }
   const gen = generateChecklist(run.text);
   const draft = gen.ok ? gen.draft : null;
   const liveAcc = accumulatedOf(runId);

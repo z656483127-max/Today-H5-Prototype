@@ -19,6 +19,8 @@ export async function GET(request, { params }) {
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   const run = store.runs.get(String(runId || ''));
   if (!run) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found' }, { status: 404 });
+  // Codex P1：SSE 逐对象归属——不得读取他人 Run 的流
+  if (run.actor !== v.actor) return NextResponse.json({ object: 'error', code: 'demo.forbidden', message: 'not run owner' }, { status: 403 });
   if (run.status === 'cancelled') return NextResponse.json({ object: 'error', code: 'demo.conflict', message: 'run cancelled' }, { status: 409 });
   const gen = generateChecklist(run.text);
   const draft = gen.ok ? gen.draft : null;

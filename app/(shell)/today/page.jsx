@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getBatches, getBriefs, getPreferences, postFeedback } from '@/lib/api';
 import { ActionCard, EmptyState, Skeleton } from '@/components/ui';
-import { feedList, disposition } from '@/lib/tomorrowClient';
+import { feedList, disposition, feedbackRecord, feedbackRevoke, taskState } from '@/lib/tomorrowClient';
 
 const ACCENTS = { morning_brief: '#3b82f6', evening_brief: '#a855f7', feed: '#3b82f6' };
 const KIND_LABEL = { morning_brief: '早间简报', evening_brief: '晚间复盘' };
@@ -177,6 +177,21 @@ function TomorrowFeed() {
     setBusy(true);
     try { await disposition(id, action); await load(); } finally { setBusy(false); }
   };
+  const actFeedback = async (id, kind) => {
+    if (busy) return;
+    setBusy(true);
+    try { await feedbackRecord({ taskId: id, kind }); await load(); } finally { setBusy(false); }
+  };
+  const actRevoke = async (feedbackId) => {
+    if (busy) return;
+    setBusy(true);
+    try { await feedbackRevoke(feedbackId); await load(); } finally { setBusy(false); }
+  };
+  const actMute = async (id) => {
+    if (busy) return;
+    setBusy(true);
+    try { await taskState(id, 'muted'); await load(); } finally { setBusy(false); }
+  };
   return (
     <div className="batch">
       <div className="batch-title">行动清单 · 判断卡片（规则版 · 真实任务成果，同一 taskId）</div>
@@ -214,6 +229,18 @@ function TomorrowFeed() {
                 ) : (
                   <button className="pill" disabled={busy} onClick={() => act(f.id, 'restore')}>恢复待办</button>
                 )}
+                {(f.feedbackItems || []).length > 0 ? (
+                  <>
+                    <span className="tag">已反馈：{(f.feedbackKinds || []).join('/')}</span>
+                    <button className="pill" disabled={busy} onClick={() => actRevoke(f.feedbackItems[0].id)}>撤回反馈</button>
+                  </>
+                ) : (
+                  <>
+                    <button className="pill" disabled={busy} onClick={() => actFeedback(f.id, 'not_interested')}>不感兴趣</button>
+                    <button className="pill" disabled={busy} onClick={() => actFeedback(f.id, 'dismiss')}>忽略</button>
+                  </>
+                )}
+                <button className="pill" disabled={busy} onClick={() => actMute(f.id)}>禁提</button>
               </div>
             </article>
           ))}

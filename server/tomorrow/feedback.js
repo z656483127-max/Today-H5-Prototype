@@ -1,6 +1,12 @@
 // 批次B：显式反馈 + 任务呈现状态（OWN 规则版，非 Today user_state 算法——材料中无真实 user_state 算法）。
 // 持久化：独立 JSON 反馈域（不依赖 server/store/*），路径由环境决定，测试可隔离。
 // 依赖方向：feedback.js → preferences.js（仅取冻结常量与纯判定），preferences.js 不反向依赖。
+//
+// Codex 复审修正（2026-11-27）：
+//  - 原子写：写临时文件 + fsync + rename，避免半截文件；
+//  - 损坏必须报错：JSON 损坏/版本不符 → degraded 状态，写操作返回 storage_error，读操作不静默清空；
+//  - 写锁：O_EXCL 锁文件，拿不到锁返回 storage_error('busy')，不丢更新；
+//  - 明确边界：单进程演示可用；跨进程并发与 G01 单一写入权威未证（UNKNOWN）。
 
 // ============ 冻结契约（批次B） ============
 // FeedbackRecord:
@@ -11,10 +17,9 @@
 //   { taskId: string, actor: string, state: 'pending'|'deferred'|'muted', deferredUntil: epoch-ms|null, updatedAt: ISO8601 }
 //   deferred：有期限，默认 DEFER_TTL_MS(24h) 后自动恢复 pending；
 //   muted：持久直到手动恢复（restoreTaskState），期间 feed 不出现该任务。
-// 错误格式：{ object:'error', code, message }；code ∈ invalid_input | conflict | not_found | forbidden。
+// 错误格式：{ object:'error', code, message }；code ∈ invalid_input | conflict | not_found | forbidden | storage_error。
 // 作用域命中规则（冻结）：
-//   查询按「提供的字段」合取过滤；record 中为 null 的字段只命中未提供该字段的查询
-//   （即：绑定 taskId 的反馈不泄漏到 theme 查询，反之亦然；taskId+theme 都填的 record 需两字段都相等才命中）。
+//   查询按「提供的字段」合取过滤；record 中为 null 的字段只命中未提供该字段的查询。
 // 撤回 = 删除该 feedbackId 一行，其他任务/主题的反馈不受影响。
 // 持久化文件：process.env.TOMORROW_STATE_PATH || <STORE_DATA_DIR>/tomorrow-state.json（version:1）。
 // ==========================================
@@ -26,6 +31,7 @@ import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js'
 
 export const FEEDBACK_KINDS = ['not_interested', 'dismiss'];
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
+export const STATE_VERSION = 1;
 
 export function resolveStatePath(env = process.env) {
   if (env.TOMORROW_STATE_PATH) return env.TOMORROW_STATE_PATH;
@@ -34,46 +40,128 @@ export function resolveStatePath(env = process.env) {
 }
 
 const err = (code, message) => ({ object: 'error', code, message });
+const storageErr = (message) => ({ ok: false, object: 'error', code: 'storage_error', message });
 
 function emptyState() {
-  return { version: 1, feedbacks: [], taskStates: [] };
+  return { version: STATE_VERSION, feedbacks: [], taskStates: [] };
 }
 
-function load(filePath) {
+// 读取：缺文件=正常空态；损坏/版本不符/IO 错=明确失败（不静默返回空）
+export function loadState(filePath) {
+  if (!fs.existsSync(filePath)) return { ok: true, state: emptyState(), missing: true };
+  let raw;
   try {
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!raw || raw.version !== 1) return emptyState();
-    return {
-      version: 1,
-      feedbacks: Array.isArray(raw.feedbacks) ? raw.feedbacks : [],
-      taskStates: Array.isArray(raw.taskStates) ? raw.taskStates : [],
-    };
-  } catch {
-    return emptyState();
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (e) {
+    return { ok: false, code: 'io', message: 'read failed: ' + String((e && e.message) || e) };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    return { ok: false, code: 'corrupt', message: 'invalid JSON' };
+  }
+  if (!parsed || parsed.version !== STATE_VERSION) {
+    return { ok: false, code: 'version', message: 'version mismatch' };
+  }
+  return {
+    ok: true,
+    state: {
+      version: STATE_VERSION,
+      feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : [],
+      taskStates: Array.isArray(parsed.taskStates) ? parsed.taskStates : [],
+    },
+  };
+}
+
+// 原子写：临时文件 + fsync + rename（同卷原子替换）
+export function persistStateAtomic(filePath, state) {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(state, null, 2), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+    return { ok: true };
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    return { ok: false, code: 'io', message: 'write failed: ' + String((e && e.message) || e) };
   }
 }
 
-function persist(filePath, state) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(state, null, 2), 'utf8');
+// 写锁：锁文件 O_EXCL；拿不到=storage_error('busy')（不丢更新，不静默覆盖）
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  let fd = null;
+  try {
+    fd = fs.openSync(lockPath, 'wx');
+  } catch (e) {
+    if (e && e.code === 'EEXIST') return storageErr('state store busy (lock held)');
+    return storageErr('lock failed: ' + String((e && e.message) || e));
+  }
+  try {
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
+// 健康检查：degraded 时读仍是空、但 health 明确暴露错误
+export function inspectStateFile(filePath) {
+  const r = loadState(filePath);
+  return r.ok
+    ? { ok: true, degraded: false, feedbacks: r.state.feedbacks.length, taskStates: r.state.taskStates.length }
+    : { ok: false, degraded: true, code: r.code, message: r.message };
 }
 
 export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.now } = {}) {
   const ts = (x) => (typeof x === 'function' ? x() : x);
   let cache = null;
+  let cacheOk = false;
+  let loadFailure = null;
+
   const read = () => {
-    if (!cache) cache = load(filePath);
-    return cache;
-  };
-  const save = (mutate) => {
-    const s = read();
-    mutate(s);
-    persist(filePath, s);
-    return s;
+    if (cacheOk && cache) return { ok: true, state: cache };
+    const r = loadState(filePath);
+    if (r.ok) {
+      cache = r.state;
+      cacheOk = true;
+      loadFailure = null;
+      return { ok: true, state: cache };
+    }
+    cacheOk = false;
+    loadFailure = r;
+    return { ok: false, ...err('storage_error', 'state ' + r.code + ': ' + r.message) };
   };
 
-  const listFeedback = ({ actor, taskId, theme } = {}) =>
-    read().feedbacks.filter((f) => {
+  // 写：先确认可读（损坏时不覆盖、不静默空写），再原子写 + 锁
+  const commit = (mutate) => {
+    const cur = read();
+    if (!cur.ok) return storageErr(cur.message);
+    const next = {
+      version: STATE_VERSION,
+      feedbacks: cur.state.feedbacks.slice(),
+      taskStates: cur.state.taskStates.slice(),
+    };
+    mutate(next);
+    const locked = withWriteLock(filePath, () => persistStateAtomic(filePath, next));
+    if (!locked.ok) return storageErr(locked.message);
+    cache = next;
+    cacheOk = true;
+    return { ok: true, state: next };
+  };
+
+  const listFeedback = ({ actor, taskId, theme } = {}) => {
+    const cur = read();
+    if (!cur.ok) return [];
+    return cur.state.feedbacks.filter((f) => {
       if (actor !== undefined && actor !== null && f.actor !== actor) return false;
       if (taskId !== undefined && taskId !== null) {
         if (f.taskId === null || f.taskId !== taskId) return false;
@@ -83,8 +171,8 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       }
       return true;
     });
+  };
 
-  // 任务呈现状态：deferred（默认 24h 自动恢复）/ muted（持久直到手动恢复）/ pending。
   const setTaskState = ({ taskId, actor, state, ttlMs }) => {
     if (!taskId || !actor) return { ok: false, ...err('invalid_input', 'taskId/actor required') };
     if (!TASK_STATES.includes(state)) return { ok: false, ...err('invalid_input', 'state invalid') };
@@ -99,11 +187,12 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       deferredUntil: state === 'deferred' ? nowMs + (ttlMs ?? DEFER_TTL_MS) : null,
       updatedAt: new Date(nowMs).toISOString(),
     };
-    save((s) => {
+    const w = commit((s) => {
       const i = s.taskStates.findIndex((x) => x.taskId === rec.taskId && x.actor === rec.actor);
       if (i >= 0) s.taskStates[i] = rec;
       else s.taskStates.push(rec);
     });
+    if (!w.ok) return w;
     return { ok: true, state: rec };
   };
 
@@ -112,7 +201,12 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
   return {
     filePath,
 
-    // 显式反馈：只作用于对应 taskId 或 theme，可撤回。
+    health() {
+      if (loadFailure) return { ok: false, degraded: true, code: loadFailure.code, message: loadFailure.message };
+      const r = read();
+      return r.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: 'storage_error', message: r.message };
+    },
+
     recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor }) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
@@ -120,23 +214,25 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const th = theme ? String(theme) : null;
       if (!tid && !th) return { ok: false, ...err('invalid_input', 'taskId or theme required') };
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
-      const s = read();
-      if (s.feedbacks.some((f) => f.feedbackId === id)) return { ok: false, ...err('conflict', 'feedbackId exists') };
+      const cur = read();
+      if (!cur.ok) return storageErr(cur.message);
+      if (cur.state.feedbacks.some((f) => f.feedbackId === id)) return { ok: false, ...err('conflict', 'feedbackId exists') };
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
-      s.feedbacks.push(rec);
-      persist(filePath, s);
+      const w = commit((s) => { s.feedbacks.push(rec); });
+      if (!w.ok) return w;
       return { ok: true, feedback: rec, created: true };
     },
 
-    // 撤回 = 删除该 feedback 记录，不影响其他任务/主题的反馈。
     revokeFeedback({ feedbackId, actor }) {
       if (!feedbackId || !actor) return { ok: false, ...err('invalid_input', 'feedbackId/actor required') };
-      const s = read();
-      const i = s.feedbacks.findIndex((f) => f.feedbackId === feedbackId);
+      const cur = read();
+      if (!cur.ok) return storageErr(cur.message);
+      const i = cur.state.feedbacks.findIndex((f) => f.feedbackId === feedbackId);
       if (i < 0) return { ok: false, ...err('not_found', 'feedback not found') };
-      if (s.feedbacks[i].actor !== actor) return { ok: false, ...err('forbidden', 'not feedback owner') };
-      const [rec] = s.feedbacks.splice(i, 1);
-      persist(filePath, s);
+      if (cur.state.feedbacks[i].actor !== actor) return { ok: false, ...err('forbidden', 'not feedback owner') };
+      const rec = cur.state.feedbacks[i];
+      const w = commit((s) => { s.feedbacks = s.feedbacks.filter((f) => f.feedbackId !== feedbackId); });
+      if (!w.ok) return w;
       return { ok: true, removed: true, feedback: rec };
     },
 
@@ -146,29 +242,29 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return listFeedback(query).map((f) => f.kind);
     },
 
-    // 任务呈现状态：deferred（默认 24h 自动恢复）/ muted（持久直到手动恢复）/ pending。
     setTaskState,
-
     restoreTaskState,
 
-    // 读取时惰性归一：deferred 到期 → 落库恢复 pending 后返回。
     getTaskState({ taskId, actor }) {
-      const s = read();
-      const i = s.taskStates.findIndex((x) => x.taskId === taskId && x.actor === actor);
-      if (i < 0) return null;
-      const rec = s.taskStates[i];
+      const cur = read();
+      if (!cur.ok) return null;
+      const rec = cur.state.taskStates.find((x) => x.taskId === taskId && x.actor === actor);
+      if (!rec) return null;
       const eff = effectiveTaskState(rec, ts(now));
       if (eff === rec.state) return rec;
       const norm = { ...rec, state: eff, deferredUntil: null, updatedAt: new Date(ts(now)).toISOString() };
-      s.taskStates[i] = norm;
-      persist(filePath, s);
+      commit((s) => {
+        const i = s.taskStates.findIndex((x) => x.taskId === taskId && x.actor === actor);
+        if (i >= 0) s.taskStates[i] = norm;
+      });
       return norm;
     },
 
     listTaskStates({ actor } = {}) {
+      const cur = read();
+      if (!cur.ok) return [];
       const nowMs = ts(now);
-      return read()
-        .taskStates
+      return cur.state.taskStates
         .filter((r) => actor === undefined || actor === null || r.actor === actor)
         .map((rec) => {
           const eff = effectiveTaskState(rec, nowMs);
