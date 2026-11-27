@@ -23,6 +23,10 @@ scripts/smoke.mjs   冒烟测试
 data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
 ```
 
+> 架构注记（COUPLE S1）：采用「渲染不直连公网、同进程 BFF」模式（与 Today 同构）。
+> 已知代价（材料警告对我们同样成立）：BFF 与渲染共享进程 = 共享崩溃域，BFF 内存态无法独立扩缩；
+> 若未来需要独立部署/观测/限流，按 Today 架构评审建议拆独立 sidecar（交付包 11_架构评审:42-43）。
+
 ## 证据规范
 - 代码注释标 `EVIDENCE: A|B|C`；A=实测、B=推导、C=未知
 - 主链路禁止 import C 级模块
