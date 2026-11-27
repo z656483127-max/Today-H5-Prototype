@@ -191,6 +191,13 @@ export default function ChatPanel() {
     catch(e){setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,busy:false,status:'failed',note:e.message}:m));}
     finally{pendingActions.current.delete(msg.id);}
   };
+  const clarifyPlanNote = async (msg,itemIndex,note,revisionId) => {
+    if(pendingActions.current.has(msg.id))return;
+    pendingActions.current.add(msg.id);setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,busy:true}:m));
+    try{const r=await runClarify(msg.runId,{draftVersion:msg.draftVersion,itemIndex,note,revisionId});if(!r.ok)throw Error(r.message||'修订失败');restoreMessage(msg.id,r);}
+    catch(e){setMessages(ms=>ms.map(m=>m.id===msg.id?{...m,busy:false,status:'failed',note:e.message}:m));}
+    finally{pendingActions.current.delete(msg.id);}
+  };
 
   // TM2 刷新恢复：页面加载后读回最近一次未完成 Run，给「继续确认 / 取消」入口
   useEffect(() => {
@@ -272,7 +279,7 @@ export default function ChatPanel() {
                 <li key={i}>{it.what}{it.when ? '（' + it.when + '）' : '（时间待确认）'}{it.confirmNeeded ? ' · 待确认' : ''}</li>
               ))}
             </ul>
-            {m.status==='preview' && <div><div className="small">补充或更正时间后会生成新草案版本；确认只使用当前版本。</div>{m.draft.items.map((it,i)=><DraftTimeEditor key={i} item={it} index={i} version={m.draftVersion} disabled={streaming||m.busy} onSave={(index,when,revisionId)=>clarifyPlan(m,index,when,revisionId)}/>)}</div>}
+            {m.status==='preview' && <div><div className="small">补充或更正时间/说明后会生成新草案版本；确认只使用当前版本。</div>{m.draft.items.map((it,i)=><DraftTimeEditor key={i} item={it} index={i} version={m.draftVersion} disabled={streaming||m.busy} onSave={(index,when,revisionId)=>clarifyPlan(m,index,when,revisionId)} onSaveNote={(index,note,revisionId)=>clarifyPlanNote(m,index,note,revisionId)}/>)}</div>}
             {m.draft.memoryContext?.length > 0 && <div className="small"><strong>本次参考的用户声明（未经核实）</strong>{m.draft.memoryContext.map(f=><p key={f.factId}>{f.text} · {f.factId} · v{f.version} · 来源：{f.source||'UNKNOWN'}</p>)}</div>}
             {(m.draft.uncertainties || []).length > 0 && <div className="small">待确认：{(m.draft.uncertainties || []).join('；')}</div>}
             <div className="small" style={{ marginTop: 4 }}>依据：{(m.draft.evidence && m.draft.evidence.sourceText) || m.rawText}</div>

@@ -109,24 +109,37 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream};
 }
 
-export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,when,revisionId,memoryStore=createMemoryStore()}) {
+export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,when,note=null,revisionId,memoryStore=createMemoryStore()}) {
   const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');
   if(run.actor!==actor)return bad(403,'not run owner');
-  if(!idOK(revisionId)||!Number.isInteger(draftVersion)||draftVersion<1||!Number.isInteger(itemIndex)||typeof when!=='string'||!when.trim()||when.length>120)return bad(400,'补充时间/版本/修订ID非法');
+  const isNote=note!==null&&note!==undefined;
+  const field=isNote?'note':'when';
+  const value=isNote?note:when;
+  if(!idOK(revisionId)||!Number.isInteger(draftVersion)||draftVersion<1||!Number.isInteger(itemIndex)||typeof value!=='string'||!value.trim()||value.length>200)return bad(400,'补答内容/版本/修订ID非法');
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前状态不可修订');
-  const revisionHash=hash(JSON.stringify({draftVersion,itemIndex,when:when.trim()}));
+  const revisionHash=hash(JSON.stringify({draftVersion,itemIndex,field,value:value.trim()}));
   if(run.lastRevisionId===revisionId){if(run.lastRevisionHash!==revisionHash)return bad(409,'同修订ID不同内容');return {...readbackRun(taskStore,{runId,actor,memoryStore}),duplicate:true};}
   if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请读回后重试');
   const checked=frozen(run);if(!checked.ok)return checked;
   if(itemIndex<0||itemIndex>=checked.draft.items.length)return bad(400,'事项索引非法');
   return memoryStore.withReferences(actor,run.memoryRefs||[],()=>{
     const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
-    const draft=checked.draft,item=draft.items[itemIndex],line='用户补充第'+(itemIndex+1)+'项时间：'+when.trim();
-    item.when=when.trim();item.sourceQuote+='\n'+line;
-    if(item.note==='时间未提供，未编造'||item.note==='时间表达需确认，未自动合成日期'){item.note=null;item.confirmNeeded=false;}
-    draft.evidence.sourceText+='\n'+line;draft.evidence.quotes=[...new Set([...(draft.evidence.quotes||[]),line])];
-    if(draft.items.every(i=>i.when))draft.uncertainties=draft.uncertainties.filter(u=>u!=='部分事项未给出时间，已标为待确认');
-    if(draft.items.every(i=>/\d{1,2}[:：]\d{2}/.test(i.when||'')))draft.uncertainties=draft.uncertainties.filter(u=>u!=='未提供具体时间点（仅到时段），未自动补出精确时间');
+    const draft=checked.draft,item=draft.items[itemIndex];
+    if(field==='note'){
+      // 非时间补答（缺对象/联系方式/指代）：写入 note 并追加来源，降级待确认
+      const line='用户补充第'+(itemIndex+1)+'项说明：'+value.trim();
+      item.note=(item.note?item.note+'；':'')+value.trim();
+      item.sourceQuote+='\n'+line;
+      item.confirmNeeded=false;
+      draft.evidence.sourceText+='\n'+line;draft.evidence.quotes=[...new Set([...(draft.evidence.quotes||[]),line])];
+    } else {
+      const line='用户补充第'+(itemIndex+1)+'项时间：'+value.trim();
+      item.when=value.trim();item.sourceQuote+='\n'+line;
+      if(item.note==='时间未提供，未编造'||item.note==='时间表达需确认，未自动合成日期'){item.note=null;item.confirmNeeded=false;}
+      draft.evidence.sourceText+='\n'+line;draft.evidence.quotes=[...new Set([...(draft.evidence.quotes||[]),line])];
+      if(draft.items.every(i=>i.when))draft.uncertainties=draft.uncertainties.filter(u=>u!=='部分事项未给出时间，已标为待确认');
+      if(draft.items.every(i=>/\d{1,2}[:：]\d{2}/.test(i.when||'')))draft.uncertainties=draft.uncertainties.filter(u=>u!=='未提供具体时间点（仅到时段），未自动补出精确时间');
+    }
     draft.revisedAt=new Date().toISOString();
     if(!taskStore.runs.setDraft({id:runId,expectedVersion:draftVersion,draft,plannerMode:run.plannerMode,providerRequestId:run.providerRequestId,revisionId,revisionHash}).ok)return bad(409,'草案已被其他操作修改');
     resetAccumulated(runId);return readbackRun(taskStore,{runId,actor,memoryStore});

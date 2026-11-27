@@ -12,7 +12,7 @@ export async function POST(request,{params}){
   const runId=(await params).runId;let body;
   try{body=await request.json();}catch{return Response.json({object:'error',message:'无效JSON'},{status:400});}
   if(!body||!['cancel','retry','clarify','freeze'].includes(body.action))return Response.json({object:'error',message:'不支持的action'},{status:400});
-  if(body.action==='clarify')return reply(await clarifyRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion,itemIndex:body.itemIndex,when:body.when,revisionId:body.revisionId}),session.headers);
+  if(body.action==='clarify')return reply(await clarifyRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion,itemIndex:body.itemIndex,when:body.when,note:body.note,revisionId:body.revisionId}),session.headers);
   if(body.action==='freeze'){
     const run=store.runs.get(runId);if(!run)return reply({ok:false,status:404,error:'run not found'},session.headers);
     if(run.actor!==session.actor)return reply({ok:false,status:403,error:'not run owner'},session.headers);

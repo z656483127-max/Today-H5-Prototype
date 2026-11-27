@@ -88,3 +88,24 @@ test('JSON single-process store matches version CAS and frozen result contract',
 test('unsupported real mode cannot generate a draft or task',async()=>{
  const a=args('real-disabled');assert.equal((await acceptConfiguredRun(store,{...a,mode:'real'})).status,503);assert.equal(store.runs.getByOperation(a.operationId),null);
 });
+
+test('note clarification persists contact/ref supplement, lowers confirmNeeded, keeps sourceQuote',async()=>{
+  const r=acceptRun(store,{actor,text:'明天下午把合作方案发给王总确认',operationId:'note-clarify',memoryStore});
+  assert.equal(r.ok,true);
+  const idx=r.draft.items.findIndex(i=>/王总/.test(i.what));
+  assert.ok(idx>=0,'找到缺联系方式的项');
+  assert.equal(r.draft.items[idx].confirmNeeded,true);
+  const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:r.draftVersion,itemIndex:idx,note:'13800001234',revisionId:'note-'+r.run.id,memoryStore});
+  assert.equal(revised.draftVersion,2);
+  const item=revised.draft.items[idx];
+  assert.match(item.note,/13800001234/);
+  assert.equal(item.confirmNeeded,false,'补答后降级待确认');
+  assert.match(item.sourceQuote,/用户补充第/);
+  const dup=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:r.draftVersion,itemIndex:idx,note:'13800001234',revisionId:'note-'+r.run.id,memoryStore});
+  assert.equal(dup.duplicate,true);
+});
+test('note clarification without note field keeps legacy when-only behavior',async()=>{
+  const r=acceptRun(store,{actor,text:'明天上午整理方案',operationId:'when-only',memoryStore});
+  const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:r.draftVersion,itemIndex:0,when:'15:00',revisionId:'w-'+r.run.id,memoryStore});
+  assert.equal(revised.draftVersion,2);assert.equal(revised.draft.items[0].when,'15:00');
+});
