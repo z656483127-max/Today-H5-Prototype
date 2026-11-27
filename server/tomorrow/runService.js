@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { generateChecklist } from './rules.js';
 import { runOne } from './taskWorker.js';
 import { planTaskId } from './planService.js';
+import { isCancelled, markCancelled, clearCancelled, accumulatedOf, fullTextOf } from './runStream.js';
 
 const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
 export const RUN_STATUSES = ['accepted', 'previewing', 'awaiting_confirm', 'executing', 'succeeded', 'failed', 'cancelled'];
@@ -56,6 +57,11 @@ export async function confirmRun(taskStore, { runId, actor, workerId = 'run-work
   if (run.status === 'executing') return { ok: false, status: 409, error: 'run already executing' };
   const taskId = planTaskId(run.operationId);
   taskStore.runs.updateStatus({ id: runId, status: 'executing', taskId });
+  // 协作式取消点：executing 窗口内允许 cancelRun 抢占 → 停止产出（不建任务、不执行）
+  await new Promise((r) => setImmediate(r));
+  if (isCancelled(runId) || (taskStore.runs.get(runId) || {}).status === 'cancelled') {
+    return { ok: false, status: 409, error: 'run cancelled', run: taskStore.runs.get(runId) };
+  }
   const gen = generateChecklist(run.text);
   const draft = gen.ok ? gen.draft : null;
   const existingTask = taskStore.tasks.get(taskId);
@@ -85,11 +91,12 @@ export function cancelRun(taskStore, { runId, actor }) {
   const run = taskStore.runs.get(runId);
   if (!run) return { ok: false, status: 404, error: 'run not found' };
   if (run.actor !== actor) return { ok: false, status: 403, error: 'not run owner' };
-  if (run.status === 'cancelled') return { ok: true, duplicate: true, run }; // 幂等
+  if (run.status === 'cancelled') { markCancelled(runId); return { ok: true, duplicate: true, run }; } // 幂等
   if (run.status === 'succeeded' || run.status === 'failed') {
     return { ok: false, status: 409, error: 'run already finished: ' + run.status };
   }
   taskStore.runs.updateStatus({ id: runId, status: 'cancelled' });
+  markCancelled(runId); // executing 中取消：流式产出在下一个 chunk 前停止
   return { ok: true, run: taskStore.runs.get(runId) };
 }
 
@@ -100,5 +107,26 @@ export function retryRun(taskStore, { runId, actor }) {
   if (run.actor !== actor) return { ok: false, status: 403, error: 'not run owner' };
   if (run.status !== 'failed') return { ok: false, status: 409, error: 'only failed run can retry, current: ' + run.status };
   taskStore.runs.updateStatus({ id: runId, status: 'previewing', error: null });
+  clearCancelled(runId); // 重试后允许重新流式/确认
   return { ok: true, run: taskStore.runs.get(runId) };
+}
+
+// 断连读回：status（DB）+ 已累积内容（进程内登记）+ draft（规则再生）。
+// 进程内无累积时按规则确定性重放全文（replayed=true）：同 runId 内容恒定，
+// 客户端刷新后可续接，不从头开始。
+export function readbackRun(taskStore, { runId }) {
+  const run = taskStore.runs.get(runId);
+  if (!run) return { ok: false, status: 404, error: 'run not found' };
+  const gen = generateChecklist(run.text);
+  const draft = gen.ok ? gen.draft : null;
+  const liveAcc = accumulatedOf(runId);
+  let stream;
+  if (liveAcc) {
+    stream = { status: liveAcc.done ? 'done' : 'streaming', chunks: liveAcc.chunks, text: liveAcc.text, replayed: false };
+  } else if (draft) {
+    stream = { status: 'idle', chunks: 0, text: fullTextOf(run, draft), replayed: true };
+  } else {
+    stream = { status: 'idle', chunks: 0, text: '', replayed: true };
+  }
+  return { ok: true, run, draft, stream };
 }

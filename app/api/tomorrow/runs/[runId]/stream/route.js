@@ -1,0 +1,59 @@
+import { NextResponse } from 'next/server';
+import { verifyRequestSession } from '@/server/p5/auth';
+import { guardOwner } from '@/server/tomorrow/actor';
+import { store } from '@/server/store';
+import { generateChecklist } from '@/server/tomorrow/rules';
+import { streamRun, sseEncode } from '@/server/tomorrow/runStream';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
+
+// TM2 规则版流式协议（非真实模型）：SSE 事件流 run.started → run.chunk×N → run.done。
+// 取消（POST /runs/[runId] {action:'cancel'}）后流在下一个 chunk 前停止产出；
+// 消费端断连时停止写入，已累积内容与状态可经 GET /runs/[runId] 读回续接。
+export async function GET(request, { params }) {
+  const { runId } = await params;
+  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
+  const g = guardOwner(v);
+  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
+  const run = store.runs.get(String(runId || ''));
+  if (!run) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found' }, { status: 404 });
+  if (run.status === 'cancelled') return NextResponse.json({ object: 'error', code: 'demo.conflict', message: 'run cancelled' }, { status: 409 });
+  const gen = generateChecklist(run.text);
+  const draft = gen.ok ? gen.draft : null;
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (ev) => controller.enqueue(encoder.encode(sseEncode(ev)));
+      try {
+        for await (const ev of streamRun(run, { draft })) {
+          send(ev);
+        }
+      } catch (e) {
+        // 消费端断连或写入失败：停止产出（已累积内容仍可读回）
+        try {
+          send({ type: 'run.done', runId: run.id, error: { object: 'error', code: 'storage_error', message: String((e && e.message) || e) } });
+        } catch (_) {
+          /* 流已关闭，忽略 */
+        }
+      } finally {
+        try {
+          controller.close();
+        } catch (_) {
+          /* 已关闭，忽略 */
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    },
+  });
+}
