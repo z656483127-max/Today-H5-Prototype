@@ -30,7 +30,7 @@ test('W3 正向闭环：输入→proposal→批准→模拟执行→任务可见
   assert.equal(d.executed, true);
   const t = store.tasks.get(d.task.id);
   assert.ok(t, '任务在主 store 可见');
-  assert.equal(t.name, '核对演示报告（OWN 模拟执行）');
+  assert.match(t.name, /核对演示报告/, '任务名由输入派生');
   const f = feedbackLoop({ feedbackId: 'f-' + c, proposalId: r1.proposal.id, kind: 'not_interested' });
   assert.equal(f.ok, true);
   assert.equal(f.policyChanged, true, '策略 v1→v2');
@@ -205,4 +205,16 @@ test('F4 载荷绑定：subjectHash 含 reason（改 reason → hash 不同）',
   const a = subjectHash(proposalFromText('创建任务：核对演示报告', 'c1'));
   const b = subjectHash({ ...proposalFromText('创建任务：核对演示报告', 'c1'), reason: '别的' });
   assert.notEqual(a, b);
+});
+
+
+test('W4 反馈授权：非 owner 提交反馈 → 拒绝；owner 可用', () => {
+  const c = cid();
+  const r = createProposalFromText({ text, actor: 'alice', correlationId: c });
+  decide({ operationId: opId(), proposalId: r.proposal.id, actor: 'alice', decision: 'approved', proposal: r.proposal, taskStore: store });
+  const fbBob = feedbackLoop({ feedbackId: 'f-bob', proposalId: r.proposal.id, kind: 'not_interested', actor: 'bob' });
+  assert.equal(fbBob.ok, false);
+  assert.match(fbBob.error, /not authorized/);
+  const fbAlice = feedbackLoop({ feedbackId: 'f-alice', proposalId: r.proposal.id, kind: 'not_interested', actor: 'alice' });
+  assert.equal(fbAlice.ok, true);
 });

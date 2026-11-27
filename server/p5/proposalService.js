@@ -7,7 +7,10 @@ import { Q2 } from './schema.mjs';
 
 const hashOf = (o) => createHash('sha256').update(JSON.stringify(o)).digest('hex');
 const nowIso = () => new Date().toISOString();
-const TASK_NAME = '核对演示报告（OWN 模拟执行）';
+function taskNameOf(proposal) {
+  const subject = String(proposal.reason || '').replace(/^user-input:\s*/, '').trim();
+  return (subject ? '任务：' + subject.slice(0, 40) : '任务（OWN 模拟执行）');
+}
 
 export function proposalFromText(text, correlationId) {
   const h = hashOf((correlationId || '') + '|' + text).slice(0, 16);
@@ -56,7 +59,7 @@ export function simulateExecute({ proposal, actor, taskStore }) {
   const row = approvalOf(db, proposal.id);
   if (!row) return { ok: false, error: 'approval not found' };
   if (row.subject_hash !== subjectHash(proposal)) return { ok: false, error: 'conflict: approval bound to different payload' };
-  const taskFields = { id: taskId, name: TASK_NAME, description: proposal.reason, status: 'queued', taskType: 'background', labels: ['p5-simulated'] };
+  const taskFields = { id: taskId, name: taskNameOf(proposal), description: proposal.reason, status: 'queued', taskType: 'background', labels: ['p5-simulated'] };
   const op = db.prepare('SELECT result_json FROM operations WHERE id=?').get(opId);
   if (op) {
     // 重放：确保任务与执行轨迹一致（修复 RETRY_TRACE_COUNT 0），不覆写用户已编辑字段
@@ -104,10 +107,11 @@ export function decide({ operationId, proposalId, actor, decision, reason, propo
   return simulateExecute({ proposal, actor, taskStore });
 }
 
-export function feedbackLoop({ feedbackId, proposalId, kind, note }) {
+export function feedbackLoop({ feedbackId, proposalId, kind, note, actor }) {
   const db = openP5Store();
   const p = loadProposal(proposalId);
   if (!p) return { ok: false, error: 'proposal not found' };
+  if (actor && !isAuthorizedFor(db, proposalId, actor)) return { ok: false, error: 'not authorized to give feedback on this decision' };
   const t0 = db.prepare('SELECT * FROM traces WHERE id=?').get(p.traceId);
   if (!t0) return { ok: false, error: 'trace not found' };
   const trace = { id: t0.id, correlationId: t0.correlation_id, eventId: t0.event_id || undefined, policyVersion: t0.policy_version, causedBy: t0.caused_by ? JSON.parse(t0.caused_by) : [], status: t0.status, sourceType: t0.source_type, at: t0.at };

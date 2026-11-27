@@ -135,6 +135,13 @@ export default function P5ConsolePage() {
               ))}
               <button className="pill" onClick={async () => {
                 try {
+                  const r = await fetch('/api/p5/loop/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': loop.token }, body: JSON.stringify({ feedbackId: 'fb-' + Math.random().toString(36).slice(2, 10), proposalId: loop.proposalId, kind: 'not_interested', note: '页面演示' }) });
+                  const j = await r.json();
+                  setLoop({ ...loop, result: JSON.stringify(j).slice(0, 400) });
+                } catch (e) { setLoop({ ...loop, result: String(e) }); }
+              }}>不感兴趣（反馈）</button>
+              <button className="pill" onClick={async () => {
+                try {
                   const r = await fetch('/api/p5/loop/trace?correlationId=' + encodeURIComponent(loop.correlationId), { headers: { 'x-p5-session': loop.token }, cache: 'no-store' });
                   const j = await r.json();
                   setLoop({ ...loop, result: JSON.stringify(j.data || j).slice(0, 600) });
