@@ -17,11 +17,18 @@ export async function POST(request) {
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   let body = {};
   try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
-  // 服务端派生主题（仅 not_interested 进影子；body.theme 显式传入时尊重之——用于纯主题反馈无 taskId 场景）
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'请求必须为对象' }, { status:400 });
+  }
+  if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !body.taskId.trim())) {
+    return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'taskId非法' }, { status:400 });
+  }
   let theme = typeof body.theme === 'string' && body.theme ? body.theme : null;
-  if (!theme && typeof body.taskId === 'string' && body.kind === 'not_interested') {
-    const t = store.tasks.get(body.taskId);
-    theme = topicKey(topicTextOfTask(t || {}));
+  if (body.taskId) {
+    const task = store.tasks.get(body.taskId);
+    if (!task) return NextResponse.json({ object:'error', code:'demo.not_found', message:'任务不存在' }, { status:404 });
+    // Task feedback always uses the persisted task, even if a client supplies a theme.
+    theme = body.kind === 'not_interested' ? topicKey(topicTextOfTask(task)) : null;
   }
   const fb = defaultFeedbackStore();
   const r = fb.recordFeedback({ taskId: body.taskId, theme, kind: body.kind, actor: v.actor });
