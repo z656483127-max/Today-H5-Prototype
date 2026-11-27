@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { tasksList, disposition } from '@/lib/tomorrowClient';
 
@@ -93,7 +94,7 @@ function TomorrowTasks() {
           {items.map((t) => (
             <div className="row-item" key={t.id} style={{ display: 'block' }}>
               <div className="row-main">
-                <div className="row-title">{t.name}</div>
+                <div className="row-title"><Link className="link" href={'/tasks/' + encodeURIComponent(t.id)}>{t.name}</Link></div>
                 <div className="small">
                   执行：{ES_LABEL[t.status] || t.status} · 处置：{DIS_LABEL[t.disposition || 'pending']} · 第 {t.attempt || 0} 次尝试 · taskId：{t.id}
                 </div>
