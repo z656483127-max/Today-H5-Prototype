@@ -1,4 +1,5 @@
 'use client';
+import {legacyRead} from '@/lib/tomorrowClient';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
 
@@ -11,9 +12,9 @@ export default function FilesPage() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch('/api/files', { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        const r = await legacyRead('/api/files');
+        if (!r.ok) throw new Error(r.message || r.error || ('读取失败（HTTP ' + r.status + '）'));
+        const j = r;
         if (!alive) return;
         setFiles(j.data || []);
         setState((j.data || []).length ? 'ready' : 'empty');

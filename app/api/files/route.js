@@ -1,17 +1,13 @@
-import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
-
-export const dynamic = 'force-dynamic';
-
-// EVIDENCE: A -- files 页无独立云端契约（实测无网络请求）；
-// 这里用已实测的 tasks.outputFiles 做真实文件投影（字段逐字来自 /v1/tasks）
-export async function GET() {
-  const tasks = store.tasks.list({ limit: 100 });
-  const files = [];
-  for (const t of tasks) {
-    for (const f of t.outputFiles || []) {
-      files.push({ filename: f.filename, url: f.url, type: f.type, iconName: f.iconName, sizeBytes: f.sizeBytes, title: f.title, summary: f.summary, taskName: t.name, taskId: t.id });
+import {store} from '@/server/store';
+import {readForOwner} from '@/server/tomorrow/ownerRead';
+export const dynamic='force-dynamic';
+// Files are a local task-output projection, not a recovered independent cloud contract.
+export async function GET(request) {
+  return readForOwner(request,()=>{
+    const files=[];
+    for(const task of store.tasks.list({limit:100})) {
+      for(const f of task.outputFiles || [])files.push({filename:f.filename,url:f.url,type:f.type,iconName:f.iconName,sizeBytes:f.sizeBytes,title:f.title,summary:f.summary,taskName:task.name,taskId:task.id});
     }
-  }
-  return NextResponse.json({ object: 'list', data: files, total: files.length });
+    return {object:'list',data:files,total:files.length};
+  });
 }

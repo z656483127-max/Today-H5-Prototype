@@ -1,4 +1,5 @@
 'use client';
+import {legacyRead} from '@/lib/tomorrowClient';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { EmptyState, Skeleton } from '@/components/ui';
@@ -16,9 +17,9 @@ export default function TasksPage() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch('/api/tasks?limit=50', { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        const r = await legacyRead('/api/tasks?limit=50');
+        if (!r.ok) throw new Error(r.message || r.error || ('读取失败（HTTP ' + r.status + '）'));
+        const j = r;
         if (!alive) return;
         setItems(j.data || []);
         setState((j.data || []).length ? 'ready' : 'empty');

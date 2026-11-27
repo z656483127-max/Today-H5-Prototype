@@ -1,12 +1,14 @@
-import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import {store} from '@/server/store';
+import {readForOwner} from '@/server/tomorrow/ownerRead';
+export const dynamic='force-dynamic';
 
-export const dynamic = 'force-dynamic';
-
-// EVIDENCE: A -- 形状对齐实测 /v1/tasks：{object,data[],nextCursor,hasMore}
+// Response envelope retained; local access now requires the single-owner demo session.
 export async function GET(request) {
-  const url = new URL(request.url);
-  const limit = Math.min(Number(url.searchParams.get('limit') || 50), 100);
-  const data = store.tasks.list({ limit });
-  return NextResponse.json({ object: 'list', data, nextCursor: null, hasMore: false });
+  return readForOwner(request,()=>{
+    const raw=new URL(request.url).searchParams.get('limit');
+    const requested=raw===null?50:Number(raw);
+    if(!Number.isInteger(requested)||requested<1)return Response.json({object:'error',code:'invalid_input',message:'limit 必须为正整数'},{status:400});
+    const data=store.tasks.list({limit:Math.min(requested,100)});
+    return {object:'list',data,nextCursor:null,hasMore:false};
+  });
 }

@@ -1,4 +1,5 @@
 'use client';
+import {legacyRead} from '@/lib/tomorrowClient';
 import FactMemory from '@/components/tomorrow/FactMemory';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
@@ -15,9 +16,9 @@ export default function MemoryPage() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch('/api/memories/overview', { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        const r = await legacyRead('/api/memories/overview');
+        if (!r.ok) throw new Error(r.message || r.error || ('读取失败（HTTP ' + r.status + '）'));
+        const j = r;
         if (!alive) return;
         const list = j.data?.items || [];
         setItems(list);

@@ -6,7 +6,19 @@ const results = [];
 const FX_BRIEFS = JSON.parse(fs.readFileSync('server/fixtures/briefs.json','utf8'));
 const FX_PREFS = JSON.parse(fs.readFileSync('server/fixtures/preferences.json','utf8')).data;
 function ok(name, cond, extra) { if (cond) { pass++; results.push('PASS ' + name + (extra ? '  ' + extra : '')); } else { fail++; results.push('FAIL ' + name + (extra ? '  ' + extra : '')); } }
-async function get(p) { const r = await fetch(BASE + p); return { status: r.status, body: await r.text() }; }
+let readToken = process.env.P5_TEST_SESSION || null;
+const protectedRead = p => p === '/api/files' || p === '/api/memories/overview' || p.split('?')[0] === '/api/tasks' || /^\/api\/tasks\/[^/]+$/.test(p.split('?')[0]);
+async function readHeaders(p) {
+  if (!protectedRead(p)) return {};
+  if (!readToken) {
+    const r=await fetch(BASE+'/api/tomorrow/session',{method:'POST'});
+    if(!r.ok) throw new Error('Protected smoke reads require P5_TEST_SESSION or an explicitly enabled local demo session');
+    readToken=(await r.json()).token;
+    if(!readToken)throw new Error('Demo session returned no token');
+  }
+  return {'x-p5-session':readToken};
+}
+async function get(p) { const r = await fetch(BASE + p,{headers:await readHeaders(p)}); return { status: r.status, body: await r.text() }; }
 async function send(method, p, b) { const r = await fetch(BASE + p, { method, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, body: await r.text() }; }
 async function post(p, b) { const r = await fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }); return { status: r.status, body: await r.text() }; }
 
