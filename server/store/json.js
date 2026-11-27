@@ -192,8 +192,24 @@ export const jsonStore = {
       const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||(r.draft_version||0)!==expectedVersion||!['accepted','previewing','awaiting_confirm'].includes(r.status))return {ok:false};
       Object.assign(r,{draft_json:JSON.stringify(draft),draft_version:(r.draft_version||0)+1,planner_mode:plannerMode,provider_request_id:providerRequestId,last_revision_id:revisionId,last_revision_hash:revisionHash,status:'previewing',error:null,updated_at:new Date().toISOString()});saveDb(db);return {ok:true};
     },
-    claimDraft:({id,draftVersion,taskId})=>{
-      const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||(r.draft_version||0)!==draftVersion||!['previewing','awaiting_confirm'].includes(r.status))return {ok:false};r.status='executing';r.task_id=taskId;r.updated_at=new Date().toISOString();saveDb(db);return {ok:true};
+    claimDraft:({id,draftVersion,taskId,queuedTask})=>{
+      const db=seedIfEmpty();
+      const run=(db.runs||[]).find(row=>row.id===id);
+      if(!run||(run.draft_version||0)!==draftVersion||!['previewing','awaiting_confirm'].includes(run.status))return {ok:false};
+      const now=new Date().toISOString();
+      if(queuedTask){
+        db.tasks??=[];
+        if(!db.tasks.some(task=>task.id===taskId))db.tasks.push({
+          object:'task',id:taskId,name:queuedTask.name,description:queuedTask.description,
+          status:'queued',taskType:'plan',labels:['tomorrow-plan'],outputFiles:[],
+          conversationId:null,threadId:null,createdAt:now,
+        });
+      }
+      run.status='executing';
+      run.task_id=taskId;
+      run.updated_at=now;
+      saveDb(db);
+      return {ok:true};
     },
     failGeneration:({id,error})=>{const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||r.status!=='accepted'||(r.draft_version||0)!==0)return {ok:false};r.status='failed';r.error=error;saveDb(db);return {ok:true};},
     updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{

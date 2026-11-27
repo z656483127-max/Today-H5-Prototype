@@ -193,16 +193,13 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
   const checked=frozen(run);if(!checked.ok)return checked;
   return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
-    let context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
-    const taskId=planTaskId(run.operationId);
-    if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId}).ok)return bad(409,'草案已被确认或修改');
-    await new Promise(r=>setImmediate(r));
-    const current=taskStore.runs.get(runId);
-    if(isCancelled(runId)||current?.status==='cancelled')return bad(409,'run cancelled');
-    context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);
-    if(!context.ok){taskStore.runs.updateStatus({id:runId,status:'previewing',error:context.error});return context;}
+    // Let cancellation win before the atomic confirmation commit.
+    await new Promise(resolve=>setImmediate(resolve));
+    const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
     const draft=withMemoryDraft(checked.draft,context.facts);
-    if(!taskStore.tasks.get(taskId))taskStore.tasks.create({id:taskId,name:draft.title,description:draft.evidence.sourceText,status:'queued',taskType:'plan',labels:['tomorrow-plan']});
+    const taskId=planTaskId(run.operationId);
+    const queuedTask={name:draft.title,description:draft.evidence.sourceText};
+    if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId,queuedTask}).ok)return bad(409,'草案已被确认或修改');
     const handler=()=>({title:draft.title,items:draft.items,evidence:draft.evidence,uncertainties:draft.uncertainties,mode:draft.mode,modeLabel:draft.modeLabel,sourceText:draft.evidence.sourceText,originalText:run.text,runId,draftVersion,schemaVersion:draft.schemaVersion,memoryRefs:run.memoryRefs||[]});
     const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
     const task=taskStore.tasks.get(taskId);

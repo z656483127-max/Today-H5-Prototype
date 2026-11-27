@@ -251,3 +251,15 @@ test('JSON recovery reuses the exact committed result without re-executing',asyn
   assert.equal(recovered.task.attempt,finished.task.attempt);
   assert.equal(recovered.task.result_json,finished.task.result_json);
 });
+test('SQLite rolls back confirmation when the queued task cannot be inserted',()=>{
+  const preview=rule('atomic-confirm-rollback');
+  const id=preview.run.id;
+  const taskId='atomic-confirm-test-task';
+  assert.throws(()=>store.runs.claimDraft({id,draftVersion:1,taskId,queuedTask:{name:null,description:''}}),/NOT NULL/);
+  assert.equal(store.runs.get(id).status,'previewing');
+  assert.equal(store.runs.get(id).taskId,null);
+  assert.equal(store.tasks.get(taskId),null);
+  assert.equal(store.runs.claimDraft({id,draftVersion:1,taskId,queuedTask:{name:'atomic task',description:''}}).ok,true);
+  assert.equal(store.runs.get(id).taskId,taskId);
+  assert.equal(store.tasks.get(taskId).status,'queued');
+});

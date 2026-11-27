@@ -257,9 +257,20 @@ export const sqliteStore = {
       const r=ensure().prepare("UPDATE runs SET draft_json=?,draft_version=draft_version+1,planner_mode=?,provider_request_id=?,last_revision_id=?,last_revision_hash=?,status='previewing',error=NULL,updated_at=? WHERE id=? AND draft_version=? AND status IN ('accepted','previewing','awaiting_confirm')").run(JSON.stringify(draft),plannerMode,providerRequestId,revisionId,revisionHash,new Date().toISOString(),id,expectedVersion);
       return {ok:Number(r.changes)===1};
     },
-    claimDraft:({id,draftVersion,taskId})=>{
-      const r=ensure().prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,draftVersion);
-      return {ok:Number(r.changes)===1};
+    claimDraft:({id,draftVersion,taskId,queuedTask})=>{
+      const db=ensure();
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const r=db.prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,draftVersion);
+        const ok=Number(r.changes)===1;
+        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at) VALUES (?,?,?,'queued','plan',?,'[]',?) ON CONFLICT(id) DO NOTHING")
+          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString());
+        db.exec('COMMIT');
+        return {ok};
+      } catch(error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     },
     failGeneration:({id,error})=>{const r=ensure().prepare("UPDATE runs SET status='failed',error=?,updated_at=? WHERE id=? AND status='accepted' AND draft_version=0").run(error,new Date().toISOString(),id);return {ok:Number(r.changes)===1};},
     updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{
