@@ -316,6 +316,17 @@ h1,h2,h3,h4,p{margin:0}
 .hero-lede{font-size:var(--text-md);color:var(--color-ink-2)}
 .hero-lede .n{color:var(--color-brand-ink);font-weight:700}
 .hero-presence{margin-top:6px}
+.hero-presence-sub{margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.hero-presence-sub .small{color:var(--color-ink-3)}
+.context-panel{border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
+  background:var(--color-surface);padding:10px 14px;margin-bottom:var(--space-3)}
+.context-panel .context-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.context-panel .context-head .t{font-weight:700;font-size:var(--text-sm)}
+.context-row{display:flex;gap:6px;margin-top:8px}
+.ctx-btn{flex:1;min-height:36px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+  background:var(--color-fill);color:var(--color-ink-2);font-size:var(--text-sm);font-weight:600;cursor:pointer}
+.ctx-btn.on{background:var(--color-brand);border-color:var(--color-brand);color:#fff}
+#contextExplain{margin-top:6px}
 .strip{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;background:var(--color-surface);
   border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
   padding:10px 14px;margin-bottom:var(--space-3);font-size:var(--text-sm);color:var(--color-ink-2)}
@@ -944,9 +955,24 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <p class="hero-eyebrow" id="heroEyebrow">Tomorrow</p>
         <h1 class="hero-t">早上好。</h1>
         <p class="hero-lede" id="heroLede">正在读取今天的卡片…</p>
-        <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span>在场 · 你不用找我，我一直都在</span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
+        <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span><span id="presenceText" data-handled="0" data-pending="0" data-silent="0">在线</span></span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
+        <p class="hero-presence-sub"><span class="small" id="presenceModel" data-model-status="unknown">模型：—</span></p>
       </div>
     </header>
+
+    <!-- 情境面板（演示用·规则版）：切换后所有 feed 请求带 x-tomorrow-context；不落库、不持久化，刷新回默认工作 -->
+    <div class="context-panel rise" style="--i:2" id="contextPanel" data-context="work">
+      <div class="context-head">
+        <span class="t">情境</span>
+        <span class="small" id="contextNote">演示情境（规则版）· 非真实环境感知</span>
+      </div>
+      <div class="context-row" role="group" aria-label="演示情境切换">
+        <button class="ctx-btn on" type="button" data-context="work" aria-pressed="true">工作</button>
+        <button class="ctx-btn" type="button" data-context="commute" aria-pressed="false">通勤</button>
+        <button class="ctx-btn" type="button" data-context="rest" aria-pressed="false">休息</button>
+      </div>
+      <p class="small" id="contextExplain">当前：工作（默认）。今日卡片按原决策呈现。</p>
+    </div>
 
     <!-- STATE: memory-strip（我已经记住的 · 摘要条，01/04 原型） -->
     <div class="strip rise" style="--i:2" aria-label="记忆摘要">
@@ -2163,6 +2189,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     for(var attempt = 0; attempt < 2; attempt++){
       var token = await tmSessionToken(attempt > 0);
       var headers = { "x-p5-session": token };
+      if(path === "/feed"){ headers["x-tomorrow-context"] = tmContext; }
       var init = { method: method, headers: headers, cache: "no-store" };
       if(body !== undefined){ headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
       var response = await fetch("/api/tomorrow" + path, init);
@@ -2182,6 +2209,30 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
     throw new Error("请求失败：未拿到响应");
   }
+
+  /* ---------- 情境面板（演示·规则版）：feed 请求带 x-tomorrow-context；内存态，刷新回默认工作 ---------- */
+  var tmContext = "work";
+  function tmSetContext(ctx){
+    if(["work","commute","rest"].indexOf(ctx) < 0){ ctx = "work"; }
+    tmContext = ctx;
+    $$("[data-context]").forEach(function(b){
+      var on = b.getAttribute("data-context") === ctx;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var panel = $("#contextPanel");
+    if(panel){ panel.setAttribute("data-context", ctx); }
+    var explain = $("#contextExplain");
+    if(explain){
+      explain.textContent = ctx === "work"
+        ? "当前：工作（默认）。今日卡片按原决策呈现。"
+        : ctx === "commute"
+          ? "当前：通勤。现在给的卡片改为简洁形态（演示规则）。"
+          : "当前：休息。现在给的卡片改为稍后再给（演示规则）。";
+    }
+    void loadFeed();
+  }
+  $$("[data-context]").forEach(function(b){ b.addEventListener("click", function(){ tmSetContext(b.getAttribute("data-context")); }); });
 
   function tmTimeLabel(value){
     if(value === null || value === undefined || value === ""){ return null; }
@@ -2263,6 +2314,45 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
     later.forEach(function(item){ row(item, "later"); });
     skip.forEach(function(item){ row(item, "skip"); });
+  }
+  /* ---------- 在场条：由真实数据派生（/tasks 的 disposition + /feed 的 skip），模型配置单列（配置≠在场，绝不伪造） ---------- */
+  async function tmUpdatePresence(){
+    var text = $("#presenceText");
+    var handled = 0, pending = 0, silent = 0, tasksOk = false, feedOk = false;
+    try {
+      var data = await tomorrowRequest("/tasks?limit=50");
+      var list = Array.isArray(data.items) ? data.items : [];
+      // 口径：已处理 = disposition done；待确认 = disposition pending/缺省（待用户处置）；deferred/muted 不并入。
+      list.forEach(function(t){ if(t.disposition === "done"){ handled++; } else if(!t.disposition || t.disposition === "pending"){ pending++; } });
+      tasksOk = true;
+    } catch(e){ /* 读取失败：不伪造计数 */ }
+    try {
+      var feed = await tomorrowRequest("/feed");
+      var items = Array.isArray(feed.items) ? feed.items : [];
+      silent = items.filter(function(x){ return x.decision === "skip"; }).length;
+      feedOk = true;
+    } catch(e){ /* 读取失败：不伪造计数 */ }
+    if(text){
+      text.setAttribute("data-handled", String(handled));
+      text.setAttribute("data-pending", String(pending));
+      text.setAttribute("data-silent", String(silent));
+      text.textContent = (tasksOk || feedOk) && (handled + pending + silent) > 0
+        ? ("已处理 " + handled + " 条 · 待确认 " + pending + " 条 · 没说 " + silent + " 条")
+        : (tasksOk || feedOk) ? "在线" : "在线（数据读取失败）";
+    }
+  }
+  async function tmUpdateModelStatus(){
+    var el = $("#presenceModel");
+    if(!el){ return; }
+    try {
+      var token = await tmSessionToken(false);
+      var res = await fetch("/api/state", { headers: { "x-p5-session": token, "cache-control": "no-store" } });
+      var data = res.ok ? await res.json() : null;
+      var m = data && data.model;
+      if(m && m.providerConfigured === true){ el.textContent = "模型：已配置（" + (m.provider || "deepseek") + "）"; el.setAttribute("data-model-status", "configured"); }
+      else if(m && m.providerConfigured === false){ el.textContent = "模型：未配置（配置≠在场）"; el.setAttribute("data-model-status", "unconfigured"); }
+      else { el.textContent = "模型：状态未知"; el.setAttribute("data-model-status", "unknown"); }
+    } catch(e){ el.textContent = "模型：状态未知"; el.setAttribute("data-model-status", "unknown"); }
   }
   function tmUpdateStrips(){
     function put(id, n, unit){
@@ -2435,6 +2525,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       tmUpdateHero(items.length);
       tmUpdateSilence(items);
       tmUpdateStrips();
+      void tmUpdatePresence();
+      void tmUpdateModelStatus();
     } catch(error){
       if(!feedList.childElementCount){ tmFeedState("error", "今日卡片读取失败：" + error.message); }
       else { showToast("刷新失败：" + error.message); }

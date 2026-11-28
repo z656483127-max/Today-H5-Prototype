@@ -4,6 +4,7 @@ import { guardOwner } from '@/server/tomorrow/actor';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { store } from '@/server/store';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ export async function POST(request) {
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
+  try { body = await request.json(); } catch (e) { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'请求必须为对象' }, { status:400 });
   }

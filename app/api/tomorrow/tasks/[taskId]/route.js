@@ -4,11 +4,13 @@ import { guardOwner } from '@/server/tomorrow/actor';
 import { applyDisposition } from '@/server/tomorrow/taskDisposition';
 import { recoverPlan } from '@/server/tomorrow/planService';
 import { store } from '@/server/store';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
 
+// W2-B：错误信封统一——所有错误分支走 errorBody({object:'error', code, message})；状态码不变。
 function err(code, message, status) {
-  return NextResponse.json({ object: 'error', code, message }, { status });
+  return NextResponse.json(errorBody(code, message), { status });
 }
 
 // 缺口A（W1-B）：详情读口与 feed 条目形状对齐——补双轴（executionStatus/disposition）与标题/成果摘要。

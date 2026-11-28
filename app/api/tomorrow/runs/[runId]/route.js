@@ -1,8 +1,18 @@
 import {store} from '@/server/store';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {cancelRun,retryRun,resumeRun,readbackRun,clarifyRun,acceptRun,questionsOf} from '@/server/tomorrow/runService';
+import {errorBody,ERROR_CODE} from '@/server/tomorrow/errorEnvelope';
 export const dynamic='force-dynamic';
-function reply(r,headers){if(!r.ok)return Response.json({ok:false,object:'error',code:r.code||'run.unavailable',message:r.error},{status:r.status||500,headers});return Response.json({object:'run',...r,questions:questionsOf(r.draft)},{headers});}
+// W2-B：错误信封统一。旧 {ok:false,...} 与 run.unavailable 归一为 {object:'error', code, message}；
+// r.code 为具体语义时透传（如 task_in_flight/reconciliation_required），缺省按状态映射（404→demo.not_found 等）。状态码不变。
+const STATUS_CODE={401:ERROR_CODE.UNAUTHORIZED,403:ERROR_CODE.FORBIDDEN,404:ERROR_CODE.NOT_FOUND,409:ERROR_CODE.CONFLICT,400:ERROR_CODE.INVALID_INPUT,422:ERROR_CODE.INVALID_INPUT};
+function reply(r,headers){
+  if(!r.ok){
+    const code=r.code||STATUS_CODE[r.status]||'demo.error';
+    return Response.json(errorBody(code,r.error||'请求失败'),{status:r.status||500,headers});
+  }
+  return Response.json({object:'run',...r,questions:questionsOf(r.draft)},{headers});
+}
 export async function GET(request,{params}){
   const session=ownerSession(request);if(!session.ok)return session.response;
   return reply(readbackRun(store,{runId:(await params).runId,actor:session.actor}),session.headers);
@@ -10,8 +20,8 @@ export async function GET(request,{params}){
 export async function POST(request,{params}){
   const session=ownerSession(request);if(!session.ok)return session.response;
   const runId=(await params).runId;let body;
-  try{body=await request.json();}catch{return Response.json({object:'error',message:'无效JSON'},{status:400});}
-  if(!body||!['cancel','retry','clarify','freeze','recover'].includes(body.action))return Response.json({object:'error',message:'不支持的action'},{status:400});
+  try{body=await request.json();}catch{return Response.json(errorBody(ERROR_CODE.INVALID_JSON,'无效JSON'),{status:400});}
+  if(!body||!['cancel','retry','clarify','freeze','recover'].includes(body.action))return Response.json(errorBody(ERROR_CODE.INVALID_ACTION,'不支持的action'),{status:400});
   if(body.action==='recover')return reply(await resumeRun(store,{runId,actor:session.actor}),session.headers);
   if(body.action==='clarify')return reply(await clarifyRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion,itemIndex:body.itemIndex,when:body.when,note:body.note,revisionId:body.revisionId}),session.headers);
   if(body.action==='freeze'){

@@ -1,6 +1,15 @@
-import {memoryRequest} from '@/server/tomorrow/memoryHttp';
+import { NextResponse } from 'next/server';
+import { memoryRequest } from '@/server/tomorrow/memoryHttp';
+import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-export async function GET(r,{params}){return memoryRequest(r,'GET',(await params).id);}
-export async function PATCH(r,{params}){return memoryRequest(r,'PATCH',(await params).id);}
-export async function DELETE(r,{params}){return memoryRequest(r,'DELETE',(await params).id);}
+// W2-B：错误信封统一（同 memory/route.js）：401/403 补 code；裸码映射 demo.*；无效 JSON → demo.invalid_json + message。
+async function normalize(res) {
+  if (res.ok) return res;
+  const json = await res.clone().json().catch(() => null);
+  const e = normalizeMemoryError({ status: res.status, json });
+  return NextResponse.json(e.body, { status: e.status });
+}
+export async function GET(r,{params}){return normalize(await memoryRequest(r,'GET',(await params).id));}
+export async function PATCH(r,{params}){return normalize(await memoryRequest(r,'PATCH',(await params).id));}
+export async function DELETE(r,{params}){return normalize(await memoryRequest(r,'DELETE',(await params).id));}
