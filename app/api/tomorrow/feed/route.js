@@ -14,6 +14,7 @@ export const dynamic = 'force-dynamic';
 // 批次B+：今日卡片由本人已保存任务成果生成（真实数据 + OWN 规则四态 + 来源/理由/当前状态）。
 // 偏好对呈现生效：偏好含「简洁」→ give_now 降级 give_brief。
 // 反馈/任务状态生效（OWN 规则版，非 user_state）：muted 不出现；deferred 显示「稍后」并在到期后恢复。
+// 泳道F：dismiss 不再让卡片消失——保留为 skip 并回带 feedbackItems（可撤回），与 not_interested 同构；shadow 仍只认 not_interested。
 // VOCAB-C3：此处 4 态是 L3「呈现 decision」（give_now/give_brief/later/skip），不是 L4 投递状态机（材料 act 9 态，规划未实现），勿与 L1 准入/L2 期望 route 混称。规格：target/VOCAB-判断与呈现状态词汇分层规格-v1.md
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
@@ -26,15 +27,17 @@ export async function GET(request) {
   const feeds = [];
   for (const t of tasks) {
     const ts = fb.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
-    if (ts.state === 'muted') continue; // 禁提：feed 不出现
-    // 自审修复：显式反馈真正作用于呈现——dismiss 隐藏该卡片，not_interested 降级为「不给」；撤回后恢复。
+    if (ts.state === 'muted') continue; // 禁提：feed 不出现（禁忌优先于单卡反馈）
+    // 泳道F 可逆性：dismiss 不再隐藏卡片，改为保留为 skip（reason 说明「你之前忽略过」），
+    // 与 not_interested 同构；UI 可撤回（DELETE /api/tomorrow/feedback/[id]）恢复原决策。
     const kinds = fb.feedbackKindsFor({ taskId: t.id, actor });
-    if (kinds.includes('dismiss')) continue;
+    const dismissed = kinds.includes('dismiss');
     const notInterested = kinds.includes('not_interested');
     const dis = t.disposition || 'pending';
     let base;
     if (t.status !== 'succeeded') base = 'skip';
     else if (notInterested) base = 'skip';
+    else if (dismissed) base = 'skip';
     else if (ts.state === 'deferred') base = 'later';
     else if (dis === 'deferred') base = 'later';
     else if (dis === 'done') base = 'give_brief';
@@ -45,11 +48,20 @@ export async function GET(request) {
     const shadow = shadowFor({ store: fb, actor, task: t });
     const adjusted = applyFeedbackDecision(preferenceDecision, shadow);
     const decision = adjusted.decision;
+    // 呈现理由：dismiss/not_interested 都是可撤回的显式反馈，dismiss 不删卡、只降级为「不给」。
+    const decisionReason = dismissed
+      ? (notInterested ? '你之前忽略过，也标记了不感兴趣（都可撤回）' : '你之前忽略过（可撤回）')
+      : notInterested
+        ? '已反馈不感兴趣'
+        : decision === 'give_now' ? '已保存且未完成，现在给'
+          : decision === 'give_brief' ? '给简洁形态'
+            : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后')
+              : '执行未成功，不给';
     feeds.push({
       id: t.id,
       brief: briefOf(t),
       decision,
-      reason: 'OWN 规则版：' + (notInterested ? '已反馈不感兴趣' : decision === 'give_now' ? '已保存且未完成，现在给' : decision === 'give_brief' ? '给简洁形态' : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后') : '执行未成功，不给') + (applied.reasonSuffix || '') + (adjusted.policy.applied ? '；根据有效的同主题反馈改为简洁呈现（可撤回）' : ''),
+      reason: 'OWN 规则版：' + decisionReason + (applied.reasonSuffix || '') + (adjusted.policy.applied ? '；根据有效的同主题反馈改为简洁呈现（可撤回）' : ''),
       source: '原文依据：' + (t.description || ''),
       title: t.name,
       executionStatus: t.status,

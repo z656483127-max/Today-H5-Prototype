@@ -359,7 +359,7 @@ h1,h2,h3,h4,p{margin:0}
   padding:5px 12px;font-size:var(--text-xs);color:var(--color-ink-2);display:inline-flex;align-items:center}
 .chip-btn:active{background:var(--color-fill);transform:scale(.96)}
 .chip-btn.on{background:var(--color-success-weak);color:var(--color-success);border-color:var(--color-success-line);font-weight:600}
-.skip-line{display:flex;align-items:center;gap:8px;color:var(--color-ink-4);font-size:var(--text-sm);
+.skip-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--color-ink-4);font-size:var(--text-sm);
   padding:10px 4px;margin-bottom:var(--space-3)}
 .skip-line svg{width:16px;height:16px;flex:none}
 
@@ -1189,9 +1189,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     </div>
     <div class="card">
       <h3 style="font-size:var(--text-base);margin-bottom:4px">禁提 · 禁忌区</h3>
-      <p class="small">这里的条目不会再提醒你。想恢复，点“恢复提醒”就行。</p>
+      <p class="small">这里的条目（禁提 / 稍后）不会再提醒你，列表来自服务端 task-states 读口。想恢复，点“恢复提醒”就行。</p>
       <div id="tabooList"></div>
-      <p class="small" id="tabooEmpty" hidden style="margin-top:10px">暂无禁忌。你从记忆移入的条目会出现在这里。</p>
+      <p class="small" id="tabooEmpty" hidden style="margin-top:10px">暂无禁忌。你在今天页点「不再提醒」的任务会出现在这里，随时可恢复。</p>
     </div>
   </section>
 
@@ -1245,10 +1245,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     </div>
 
     <h2 class="sec-title">不再提醒</h2>
-    <p class="sec-note">这些事不会再推给你，想恢复点一下就行。</p>
+    <p class="sec-note">这些事不会再推给你（含暂时稍后的），想恢复点一下就行。</p>
     <div class="card">
       <div id="mineTabooList"></div>
-      <p class="small" id="mineTabooEmpty" hidden style="margin-top:6px">暂时没有。你在卡片上点“不再提醒”的，会出现在这里。</p>
+      <p class="small" id="mineTabooEmpty" hidden style="margin-top:6px">暂时没有。你在卡片上点“不再提醒”或“稍后”的，会出现在这里。</p>
     </div>
 
     <h2 class="sec-title">语音与形象</h2>
@@ -2260,7 +2260,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   var tmLastRetry = null;
   var tmDebugSessionFail = false;
   var tmFeedItems = {};
-  var tmFeedLoadSeq = 0, tmMemLoadSeq = 0, tmPrefLoadSeq = 0;
+  var tmFeedLoadSeq = 0, tmMemLoadSeq = 0, tmPrefLoadSeq = 0, tmStateLoadSeq = 0;
+  var tmTaskTitleById = {};
+  var tmTaskStates = { loaded: false, error: null, muted: [], deferred: [] };
   var tmDetailTaskId = null;
   var tmCounts = { fact: null, pref: null };
   var tmPrefs = [];
@@ -2393,14 +2395,14 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
     put("stripFact", tmCounts.fact);
     put("stripPref", tmCounts.pref);
-    put("stripTaboo", Object.keys(tmMuted).length);
+    put("stripTaboo", tmMutedCount());
     put("factCount", tmCounts.fact);
     put("prefCount", tmCounts.pref);
-    put("tabooCount", Object.keys(tmMuted).length);
+    put("tabooCount", tmMutedCount());
     var tabooEmpty = $("#tabooEmpty");
-    if(tabooEmpty){ tabooEmpty.hidden = Object.keys(tmMuted).length > 0; }
+    if(tabooEmpty){ tabooEmpty.hidden = tmMutedCount() > 0 || (tmTaskStates.deferred || []).length > 0; }
     var mineEmpty = $("#mineTabooEmpty");
-    if(mineEmpty){ mineEmpty.hidden = Object.keys(tmMuted).length > 0; }
+    if(mineEmpty){ mineEmpty.hidden = tmMutedCount() > 0 || (tmTaskStates.deferred || []).length > 0; }
   }
   function tmFold(card, summary, buildBody){
     var btn = tmText("button", "fold-toggle");
@@ -2421,19 +2423,31 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   function tmRenderFeed(item, idx){
     var meta = TM_DECISION[item.decision] || { cls:"tag-mute", label:"● " + (item.decision || "未知") };
     if(item.decision === "skip"){
-      var skip = tmText("p", "skip-line rise");
+      var skip = tmText("div", "skip-line rise");
       skip.style.setProperty("--i", idx);
       skip.setAttribute("data-feed-card", item.id);
       skip.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-2.9 3.9M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
-      skip.appendChild(tmText("span", "", "判断为不给：" + (item.title || item.id) + "（" + (item.reason || "已按规则判为不给") + "）。原文未展开，不编造。"));
-      if((item.feedbackItems || []).length){
-        var retract = tmText("button", "chip-btn", "撤回反馈");
-        retract.type = "button";
-        retract.setAttribute("data-feed-retract", "1");
-        retract.style.marginLeft = "8px";
-        retract.title = "撤销「不感兴趣」，恢复该卡片的呈现";
-        skip.appendChild(retract);
+      var skipText = tmText("span", "", "判断为不给：" + (item.title || item.id) + "（" + (item.reason || "已按规则判为不给") + "）。原文未展开，不编造。");
+      skipText.style.flex = "1 1 100%";
+      skip.appendChild(skipText);
+      // 泳道F：显式反馈是可撤回的——dismiss 不再让卡片消失，这里给出「已忽略（可撤回）」与逐条撤回入口。
+      var fbItems = Array.isArray(item.feedbackItems) ? item.feedbackItems : [];
+      var dismissed = fbItems.filter(function(f){ return f && f.kind === "dismiss"; });
+      if(dismissed.length){
+        var ignored = tmText("span", "tag tag-mute", "已忽略（可撤回）");
+        ignored.style.marginLeft = "8px";
+        ignored.setAttribute("data-feed-dismissed", "1");
+        skip.appendChild(ignored);
       }
+      fbItems.forEach(function(f){
+        if(!f || !f.id){ return; }
+        var retract = tmText("button", "chip-btn", f.kind === "dismiss" ? "撤回忽略" : "撤回反馈");
+        retract.type = "button";
+        retract.setAttribute("data-feed-retract", f.id);
+        retract.style.marginLeft = "8px";
+        retract.title = f.kind === "dismiss" ? "撤回「忽略」，恢复该卡片的原决策" : "撤销「不感兴趣」，恢复该卡片的呈现";
+        skip.appendChild(retract);
+      });
       return skip;
     }
     var card = tmText("article", "card jcard rise");
@@ -2560,7 +2574,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
           if(act === "wake"){ tmForgetMuted(id); }
         }
         var back = shrinkAway(cardEl);
-        setTimeout(function(){ back(); void loadFeed(); void loadTomorrowTasks(); }, reduced ? 10 : 400);
+        setTimeout(function(){ back(); void loadFeed(); void loadTomorrowTasks(); void loadTaskStates(); }, reduced ? 10 : 400);
         var labels = { done:"已标记完成", later:"已延后（24 小时后自动恢复）", wake:"已提前到现在", mute:"已记为不再提醒（可在记忆页恢复）" };
         showToast(labels[act] || "已更新");
       }
@@ -2586,13 +2600,15 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
   }
 
-  async function tmRetractFeedback(cardEl){
+  async function tmRetractFeedback(cardEl, feedbackId){
     var item = tmFeedItems[cardEl.getAttribute("data-feed-card")];
-    var existing = item && (item.feedbackItems || [])[0];
+    var existing = feedbackId
+      ? (item && (item.feedbackItems || []).filter(function(f){ return f.id === feedbackId; })[0])
+      : (item && (item.feedbackItems || [])[0]);
     if(!existing){ return; }
     try {
       await tomorrowRequest("/feedback/" + encodeURIComponent(existing.id), undefined, { method:"DELETE" });
-      showToast("已撤回反馈，卡片恢复呈现");
+      showToast(existing.kind === "dismiss" ? "已撤回忽略，卡片恢复原判断" : "已撤回反馈，卡片恢复呈现");
       await loadFeed();
     } catch(error){ showToast("撤回失败：" + error.message); }
   }
@@ -2642,10 +2658,12 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       if(load !== taskLoad) return;
       taskList.replaceChildren();
       for(const task of data.items || []){
+        tmTaskTitleById[task.id] = (task.result && task.result.title) || task.name || task.id;
         taskList.appendChild(tmTaskCard(task, taskList.childElementCount));
       }
       if(!taskList.childElementCount){ taskList.appendChild(tmText("p", "small", "暂无任务：你在对话里确认一份行动清单后，这里会出现。")); }
       if(taskId){ await openTomorrowTask(taskId); }
+      tmRenderTabooLists(); // 任务标题已回填，刷新禁忌区显示名
     } catch(error){
       if(load !== taskLoad) return;
       taskList.replaceChildren();
@@ -2919,24 +2937,37 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
   }
 
-  /* ---------- 禁提（不再提醒）：状态经 /tasks/[taskId]/state 持久化；列表为本机已知项（服务端暂无列表读口，不伪造） ---------- */
+  /* ---------- 禁忌 / 不再提醒（泳道F）：读口 = GET /api/tomorrow/task-states（muted + deferred），
+       状态经 /tasks/[taskId]/state 持久化。本机 sessionStorage 仅作读口失败时的兜底标题，不作为权威。 ---------- */
   var tmMuted = {};
   try { tmMuted = JSON.parse(sessionStorage.getItem("tm-muted-known") || "{}") || {}; } catch(e) { tmMuted = {}; }
   function tmPersistMuted(){ try { sessionStorage.setItem("tm-muted-known", JSON.stringify(tmMuted)); } catch(e) {} }
   function tmRememberMuted(id, title){ tmMuted[id] = title || id; tmPersistMuted(); tmRenderTabooLists(); tmUpdateStrips(); }
   function tmForgetMuted(id){ delete tmMuted[id]; tmPersistMuted(); tmRenderTabooLists(); tmUpdateStrips(); }
-  function tmTabooItem(id, title, mine){
+  function tmMutedCount(){
+    if(tmTaskStates.loaded){ return (tmTaskStates.muted || []).length; }
+    return Object.keys(tmMuted || {}).length;
+  }
+  function tmStateTitle(taskId){
+    var feed = tmFeedItems[taskId];
+    return (feed && feed.title) || tmTaskTitleById[taskId] || tmMuted[taskId] || taskId;
+  }
+  function tmTabooItem(rec, mine, localOnly){
+    var id = rec.taskId;
     var item = tmText("div", "taboo-item");
     item.setAttribute("data-taboo-id", id);
-    if(mine && mine.style){ item.style.marginTop = "0"; }
-    item.appendChild(tmText("p", "", title));
+    if(mine){ item.style.marginTop = "0"; }
+    item.appendChild(tmText("p", "", tmStateTitle(id)));
     item.lastChild.style.fontSize = "var(--text-sm)";
-    var meta = tmText("p", "", "来源：你在今天页的卡片上点了「不再提醒」 · 状态已由服务端持久化（本机已知项）");
+    var stateLine = rec.state === "deferred"
+      ? ("稍后 · 到期 " + (tmTimeLabel(rec.deferredUntil) || "—") + "（到期自动恢复为正常提醒）")
+      : "禁提 · 不再提醒（服务端持久化）";
+    var meta = tmText("p", "", "来源：今天页卡片操作 · " + stateLine + (localOnly ? " · 读口失败，本机兜底" : ""));
     meta.style.cssText = "font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px";
     item.appendChild(meta);
     var row = tmText("div", "");
     row.style.cssText = "display:flex;gap:8px;margin-top:8px";
-    var restore = tmText("button", "btn btn-ghost", "恢复提醒");
+    var restore = tmText("button", "btn btn-ghost", rec.state === "deferred" ? "现在就恢复" : "恢复提醒");
     restore.type = "button";
     restore.setAttribute("data-taboo-restore", id);
     row.appendChild(restore);
@@ -2950,19 +2981,54 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     return item;
   }
   function tmRenderTabooLists(){
-    var ids = Object.keys(tmMuted);
+    var loaded = tmTaskStates.loaded;
+    var muted = loaded ? (tmTaskStates.muted || []) : Object.keys(tmMuted).map(function(id){ return { taskId:id, state:"muted", deferredUntil:null }; });
+    var deferred = loaded ? (tmTaskStates.deferred || []) : [];
     [$("#tabooList"), $("#mineTabooList")].forEach(function(container){
       if(!container){ return; }
+      var mine = container.id === "mineTabooList";
       container.replaceChildren();
-      ids.forEach(function(id){ container.appendChild(tmTabooItem(id, tmMuted[id], container.id === "mineTabooList")); });
-      if(!ids.length){ container.appendChild(tmText("p", "small", "暂无禁提：你在卡片上点「不再提醒」后，会在这里显示并可恢复（服务端暂无列表读口，刷新后仅显示本机已知项）。")); }
+      if(!loaded && !tmTaskStates.error){
+        container.appendChild(tmText("p", "small", "正在读取禁提/稍后列表…"));
+      } else if(!loaded && tmTaskStates.error){
+        container.appendChild(tmText("p", "small", "读取禁提/稍后列表失败（" + tmTaskStates.error + "）：以下为本机已知项。"));
+      }
+      muted.forEach(function(rec){ container.appendChild(tmTabooItem(rec, mine, !loaded)); });
+      if(deferred.length){
+        var sub = tmText("p", "small", "稍后（到期自动恢复）");
+        sub.style.marginTop = "10px";
+        container.appendChild(sub);
+        deferred.forEach(function(rec){ container.appendChild(tmTabooItem(rec, mine, false)); });
+      }
     });
     tmUpdateStrips();
+  }
+  // 禁忌读口：GET /task-states（泳道F 新增 muted/deferred 显式字段；items 兼容保留）
+  async function loadTaskStates(){
+    if(!$("#tabooList") && !$("#mineTabooList")){ return; }
+    var seq = ++tmStateLoadSeq;
+    try {
+      var data = await tomorrowRequest("/task-states");
+      if(seq !== tmStateLoadSeq){ return; }
+      var items = Array.isArray(data.items) ? data.items : [];
+      tmTaskStates = {
+        loaded: true, error: null,
+        muted: Array.isArray(data.muted) ? data.muted : items.filter(function(x){ return x.state === "muted"; }),
+        deferred: Array.isArray(data.deferred) ? data.deferred : items.filter(function(x){ return x.state === "deferred"; })
+      };
+      tmRenderTabooLists();
+    } catch(error){
+      if(seq !== tmStateLoadSeq){ return; }
+      tmTaskStates.loaded = false;
+      tmTaskStates.error = error.message;
+      tmRenderTabooLists();
+    }
   }
   async function tmRestoreTaboo(id){
     try {
       await tomorrowRequest("/tasks/" + encodeURIComponent(id) + "/state", { state:"pending" });
       tmForgetMuted(id);
+      await loadTaskStates();
       await loadFeed();
       showToast("已恢复提醒");
     } catch(error){ showToast("恢复失败：" + error.message); }
@@ -2973,7 +3039,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     feedList.addEventListener("click", function(e){
       var card = e.target.closest("[data-feed-card]");
       if(!card){ return; }
-      if(e.target.closest("[data-feed-retract]")){ void tmRetractFeedback(card); return; }
+      if(e.target.closest("[data-feed-retract]")){ void tmRetractFeedback(card, e.target.closest("[data-feed-retract]").getAttribute("data-feed-retract")); return; }
       var chip = e.target.closest("[data-feedchip]");
       if(chip){ void tmToggleFeedback(card, chip.getAttribute("data-feedchip")); return; }
       var act = e.target.closest("[data-act]");
@@ -3009,28 +3075,22 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     });
   });
   if($("#taskRetry")){ $("#taskRetry").addEventListener("click", function(){ void loadTomorrowTasks(); }); }
-  async function tmPruneMuted(){
-    var ids = Object.keys(tmMuted);
-    for(var i = 0; i < ids.length; i++){
-      try { await tomorrowRequest("/tasks/" + encodeURIComponent(ids[i])); }
-      catch(error){ if(/not_found|404|不存在/.test(error.message)){ tmForgetMuted(ids[i]); } }
-    }
-    tmRenderTabooLists();
-  }
   tmUpdateStrips();
   tmRenderTabooLists();
   void loadFeed();
   void loadMemory();
   void loadPrefs();
-  void tmPruneMuted();
+  void loadTaskStates();
+  void loadTomorrowTasks(); // 禁忌区标题回填：muted 任务不在 feed 里，用任务列表补 title
   if(new URLSearchParams(location.search).get("debug") === "1"){
     window.__tmDebug = {
       request: tomorrowRequest,
       loadFeed: loadFeed,
       loadMemory: loadMemory,
       loadPrefs: loadPrefs,
+      loadTaskStates: loadTaskStates,
       loadTasks: function(){ return loadTomorrowTasks(); },
-      state: function(){ return { session: !!TM_SESSION, feedCount: Object.keys(tmFeedItems).length, prefs: tmPrefs.length, muted: Object.keys(tmMuted).length, counts: Object.assign({}, tmCounts) }; },
+      state: function(){ return { session: !!TM_SESSION, feedCount: Object.keys(tmFeedItems).length, prefs: tmPrefs.length, muted: tmMutedCount(), deferred: (tmTaskStates.deferred || []).length, counts: Object.assign({}, tmCounts) }; },
       feedItem: function(id){ return tmFeedItems[id] || null; },
       setToken: function(token){ TM_SESSION = token || null; },
       clearToken: function(){ TM_SESSION = null; },

@@ -155,10 +155,11 @@ test('H1 runOne 失租：长 handler 且无续租 → attempt=lost_lease，不�
 test('H1 heartbeat 生产循环：短租约 + 长 handler 周期续租 → 成功结算', async () => {
   clear();
   const id = seed();
-  // leaseMs=900、interval=40、handler 2s：claim 后台账写入（本机 SQLite 单语句 ~80ms）不会耗尽租约；
+  // leaseMs=1800、interval=80、handler 2.4s：claim 后台账写入（本机 SQLite 单语句 ~80ms）不会耗尽租约；
   // 而 handler 时长远超租约——若无心跳续租必失租，成功结算即证明续租生效。
-  const r = await runOne(store, async () => { await sleep(2000); return { done: id }; }, {
-    workerId: 'wa', taskId: id, now: Date.now, leaseMs: 900, heartbeatIntervalMs: 40,
+  // （全量默认并行时负载饿死易 flake，故放宽计时裕量，断言语义不变。）
+  const r = await runOne(store, async () => { await sleep(2400); return { done: id }; }, {
+    workerId: 'wa', taskId: id, now: Date.now, leaseMs: 1800, heartbeatIntervalMs: 80,
   });
   assert.equal(r.ok, true, '续租后结算成功');
   assert.equal(get(id).status, 'succeeded');

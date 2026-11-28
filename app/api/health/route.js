@@ -15,8 +15,10 @@ export async function GET() {
   let dbError = null;
   let probe = null;
 
+  // 数据目录与 server/store 同口径：STORE_DATA_DIR 优先，回退 cwd/data（隔离实例的健康探针必须看自己的库）
+  const dataDir = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
   if (backend === 'json') {
-    const p = path.join(process.cwd(), 'data', 'app.db.json');
+    const p = path.join(dataDir, 'app.db.json');
     try {
       const raw = fs.readFileSync(p, 'utf8');
       JSON.parse(raw); // 只读校验，不写回
@@ -26,7 +28,7 @@ export async function GET() {
       dbError = String(e && e.message).slice(0, 200);
     }
   } else {
-    const dbPath = path.join(process.cwd(), 'data', 'app.sqlite');
+    const dbPath = path.join(dataDir, 'app.sqlite');
     if (!fs.existsSync(dbPath)) {
       db = 'error';
       dbError = 'database file missing (not initialized yet)';
