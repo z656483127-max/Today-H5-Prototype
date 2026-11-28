@@ -314,6 +314,7 @@ h1,h2,h3,h4,p{margin:0}
 .hero-eyebrow{font-size:var(--text-xs);letter-spacing:.06em;color:var(--color-ink-3);margin-bottom:2px}
 .hero-t{font-size:var(--text-hero);line-height:1.25;letter-spacing:-.02em;font-weight:700;margin-bottom:4px}
 .hero-lede{font-size:var(--text-md);color:var(--color-ink-2)}
+.hero-weather{font-size:var(--text-xs);color:var(--color-ink-3);margin:2px 0}
 .hero-lede .n{color:var(--color-brand-ink);font-weight:700}
 .hero-presence{margin-top:6px}
 .hero-presence-sub{margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px}
@@ -327,6 +328,8 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--color-fill);color:var(--color-ink-2);font-size:var(--text-sm);font-weight:600;cursor:pointer}
 .ctx-btn.on{background:var(--color-brand);border-color:var(--color-brand);color:#fff}
 #contextExplain{margin-top:6px}
+.mine-row:disabled{opacity:.5;cursor:not-allowed}
+.plus-menu button:disabled{opacity:.45;cursor:not-allowed}
 .strip{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;background:var(--color-surface);
   border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
   padding:10px 14px;margin-bottom:var(--space-3);font-size:var(--text-sm);color:var(--color-ink-2)}
@@ -939,10 +942,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
 
   <!-- ================= 明天 · Tomorrow（信息流页；Tab 做品牌位处理） ================= -->
   <section class="page" id="page-today" aria-label="明天 · Tomorrow">
-    <!-- STATE: banner-stale（过期版本黄条，M1 原型：内容区顶部内嵌） -->
-    <div class="banner banner-warn rise" style="--i:0" id="staleBanner" role="status">
+    <!-- STATE: banner-stale（会话失效黄条：仅当会话确实失效时显示，不常驻） -->
+    <div class="banner banner-warn rise" style="--i:0" id="staleBanner" role="status" hidden>
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-      <span class="tx">你看到的是稍早的版本，新内容已生成。<span class="ph" style="margin-left:4px">占位</span></span>
+      <span class="tx">会话已失效，内容可能不是最新。重连后再看。</span>
       <button class="act" type="button" id="staleRefresh">刷新</button>
     </div>
 
@@ -953,7 +956,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       </span>
       <div class="hero-main">
         <p class="hero-eyebrow" id="heroEyebrow">Tomorrow</p>
-        <h1 class="hero-t">早上好。</h1>
+        <p class="hero-weather" id="heroWeather">天气未接入</p>
+        <h1 class="hero-t" id="heroT">早上好。</h1>
         <p class="hero-lede" id="heroLede">正在读取今天的卡片…</p>
         <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span><span id="presenceText" data-handled="0" data-pending="0" data-silent="0">在线</span></span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
         <p class="hero-presence-sub"><span class="small" id="presenceModel" data-model-status="unknown">模型：—</span></p>
@@ -1001,27 +1005,15 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <p class="small" id="silenceEmpty" hidden>今天没有需要安静的提醒</p>
     </div>
 
-    <!-- STATE: ref-collapsed（参考数据默认折叠，明确标为参考、不是任务） -->
+    <!-- STATE: ref-collapsed（参考数据：健康/日历未接入 → 诚实空态，不显示硬编码数字） -->
     <div class="card ref-card" style="padding-top:6px;padding-bottom:6px">
       <button class="ref-head" type="button" aria-expanded="false" id="refToggle">
         <span class="t">参考数据</span>
-        <span class="count">20 条（占位）</span>
+        <span class="count">未接入</span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div class="ref-body" id="refBody">
-        <div class="ref-item">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
-          <span><b>参考 · 早报（占位）</b><span>3 张卡片，来自公开资讯与你的日程摘要。仅作参考，不据此自动新增待办。</span></span>
-        </div>
-        <div class="ref-item">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg></span>
-          <span><b>参考 · 睡眠 7 小时 20 分（占位）</b><span>来自健康应用同步。仅作参考，不作健康结论。</span></span>
-        </div>
-        <div class="ref-item">
-          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
-          <span><b>参考 · 今天 3 个日程（占位）</b><span>10:00 周会、14:00 供应商电话、16:30 取快递。时间以日历为准。</span></span>
-        </div>
-        <p class="small" style="padding:10px 0 6px">其余 17 条同为参考数据，展开后按来源分组展示。（占位）</p>
+        <p class="small" style="padding:10px 0 6px">健康与日历数据未接入。接入后这里会展示睡眠、日程与早报摘要——仅作参考，不据此自动新增待办。</p>
       </div>
     </div>
   </section>
@@ -1031,7 +1023,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     <div id="taskListView">
       <header class="page-head">
         <h1 class="page-title">任务</h1>
-        <p class="sub">点开任意任务，看进度、结果，再决定完成、稍后还是恢复。<span class="ph">占位示例</span></p>
+        <p class="sub">点开任意任务，看进度、结果，再决定完成、稍后还是恢复。</p>
       </header>
       <div class="banner banner-warn" id="taskBanner" role="status" hidden>
         <span class="tx" id="taskBannerText"></span>
@@ -1062,7 +1054,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   <section class="page" id="page-memory" aria-label="记忆">
     <header class="page-head">
       <h1 class="page-title">记忆</h1>
-      <p class="sub">在这里新建、更正，或把不想再被提醒的移入禁忌。<span class="ph">占位示例</span></p>
+      <p class="sub">在这里新建、更正，或把不想再被提醒的移入禁忌。</p>
     </header>
     <div class="strip" aria-label="记忆摘要">
       <span>事实 <b id="factCount">—</b></span><span aria-hidden="true">·</span>
@@ -1119,16 +1111,16 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <span class="t">外观<span class="sub">聊天主题颜色 · 形象大小 · 浅色 / 深色模式</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" data-toast="我的资料（占位）">
-        <span class="t">我的资料</span>
+      <button class="mine-row" type="button" disabled>
+        <span class="t">我的资料<span class="sub">未接入 · 演示版暂无资料设置</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" data-toast="通知与提醒（占位）">
-        <span class="t">通知与提醒<span class="sub">哪些事可以打断你，由你定</span></span>
+      <button class="mine-row" type="button" disabled>
+        <span class="t">通知与提醒<span class="sub">未接入 · 哪些事可以打断你，由你定</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" id="briefGen">
-        <span class="t"><b>生成早报 · 手动入口</b><span class="sub">早报每天自动生成；想马上看，点这里生成一份</span></span>
+      <button class="mine-row" type="button" id="briefGen" disabled>
+        <span class="t"><b>生成早报 · 手动入口</b><span class="sub">未接入 · 即将上线</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button class="mine-row" type="button" data-goto="today">
@@ -1177,15 +1169,15 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <button class="btn btn-primary" type="button" data-voice-open style="flex:1">开始语音对话</button>
       </div>
       <div class="pref-row">
-        <span class="tx"><b>语音回复时朗读出来（占位）</b><span>在语音对话里用声音回答你。</span></span>
+        <span class="tx"><b>语音回复时朗读出来</b><span>在语音对话里用声音回答你。</span></span>
         <button class="switch" type="button" role="switch" aria-checked="true" data-pref="语音朗读回复" aria-label="语音朗读回复"></button>
       </div>
       <div class="pref-row">
-        <span class="tx"><b>语音时显示字幕（占位）</b><span>边说边出文字，挂断后记录回到对话里。</span></span>
+        <span class="tx"><b>语音时显示字幕</b><span>边说边出文字，挂断后记录回到对话里。</span></span>
         <button class="switch" type="button" role="switch" aria-checked="true" data-pref="语音显示字幕" aria-label="语音显示字幕"></button>
       </div>
       <div class="pref-row">
-        <span class="tx"><b>打字回复时也朗读（占位）</b><span>默认关：打字聊天不发声，免得打扰。</span></span>
+        <span class="tx"><b>打字回复时也朗读</b><span>默认关：打字聊天不发声，免得打扰。</span></span>
         <button class="switch" type="button" role="switch" aria-checked="false" data-pref="打字回复朗读" aria-label="打字回复朗读"></button>
       </div>
     </div>
@@ -1219,7 +1211,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj4KICA8ZGVmcz4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ic3VuIiBjeD0iMC4zOCIgY3k9IjAuMyIgcj0iMC44Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZGM0M0Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC4yNSIgc3RvcC1jb2xvcj0iI0ZGRTlBOCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNGRkM5NUUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjciIHN0b3AtY29sb3I9IiNGRjk1MDAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRTg2RTAwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJnbG93IiBjeD0iMC41IiBjeT0iMC41IiByPSIwLjUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRjk1MDAiIHN0b3Atb3BhY2l0eT0iMC4zNSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRjk1MDAiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ic3BlYyIgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAuNzUiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRkZGRkZGIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9InNoZWVuIiBjeD0iMC41IiBjeT0iMC41IiByPSIwLjUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMC4zNSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iYm91bmNlIiBjeD0iMC41IiBjeT0iMC41IiByPSIwLjUiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNGRkIzNDAiIHN0b3Atb3BhY2l0eT0iMC4zIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0ZGQjM0MCIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJzaGFkZSIgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjOEMzMjAwIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjciIHN0b3AtY29sb3I9IiM4QzMyMDAiIHN0b3Atb3BhY2l0eT0iMC4wOCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM4QzMyMDAiIHN0b3Atb3BhY2l0eT0iMC4yMiIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxjbGlwUGF0aCBpZD0iYmFsbCI+PGNpcmNsZSBjeD0iNjAiIGN5PSI2MCIgcj0iNDYiLz48L2NsaXBQYXRoPgogIDwvZGVmcz4KICA8IS0tIHdhcm0gb3V0ZXIgZ2xvdyAtLT4KICA8Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI1NiIgZmlsbD0idXJsKCNnbG93KSIvPgogIDwhLS0gc3BoZXJlIC0tPgogIDxjaXJjbGUgY3g9IjYwIiBjeT0iNjAiIHI9IjQ2IiBmaWxsPSJ1cmwoI3N1bikiLz4KICA8IS0tIGVkZ2Ugc2hhZGUgZm9yIGRlcHRoIChhbWJpZW50IG9jY2x1c2lvbikgLS0+CiAgPGNpcmNsZSBjeD0iNjAiIGN5PSI2MCIgcj0iNDYiIGZpbGw9InVybCgjc2hhZGUpIiBjbGlwLXBhdGg9InVybCgjYmFsbCkiLz4KICA8IS0tIHdhcm0gYm91bmNlIGxpZ2h0LCBsb3dlciByaWdodCAtLT4KICA8ZWxsaXBzZSBjeD0iODAiIGN5PSI4MiIgcng9IjE0IiByeT0iOSIgZmlsbD0idXJsKCNib3VuY2UpIiBjbGlwLXBhdGg9InVybCgjYmFsbCkiLz4KICA8IS0tIHNvZnQgc2hlZW4sIHVwcGVyIGxlZnQgLS0+CiAgPGVsbGlwc2UgY3g9IjQ1IiBjeT0iNDAiIHJ4PSIxOCIgcnk9IjExIiBmaWxsPSJ1cmwoI3NoZWVuKSIgdHJhbnNmb3JtPSJyb3RhdGUoLTI1IDQ1IDQwKSIvPgogIDwhLS0gY3Jpc3Agc3BlY3VsYXIgaGlnaGxpZ2h0LCB1cHBlciBsZWZ0IC0tPgogIDxlbGxpcHNlIGN4PSI0MiIgY3k9IjM0IiByeD0iOCIgcnk9IjUiIGZpbGw9InVybCgjc3BlYykiIHRyYW5zZm9ybT0icm90YXRlKC0yNSA0MiAzNCkiLz4KICA8IS0tIGZhY2U6IHR3byBkZWVwLWJyb3duIGRvdCBleWVzICsgc21hbGwgc21pbGUgLS0+CiAgPGcgZmlsbD0iIzVBMkQwMCI+CiAgICA8Y2lyY2xlIGN4PSI1MCIgY3k9IjUyIiByPSI0Ii8+CiAgICA8Y2lyY2xlIGN4PSI3MCIgY3k9IjUyIiByPSI0Ii8+CiAgPC9nPgogIDxwYXRoIGQ9Ik0gNTIgNjIgUSA2MCA2NyA2OCA2MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNUEyRDAwIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=" alt="">
     </span>
     <span>
-      <span class="t">Tomorrow</span><span class="demo-tag">演示脑</span>
+      <span class="t">Tomorrow</span><span class="demo-tag">演示模式</span>
       <span class="presence" style="display:flex"><span class="dotp" aria-hidden="true"></span><span id="chatStatus">在场 · 你说话我都在</span></span>
     </span>
     <span class="grow"></span>
@@ -1227,32 +1219,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
     </button>
   </div>
-  <!-- STATE: working（三层展开 · 第 1 层状态条：后台任务进行中，点开看清单） -->
-  <button class="workbar" type="button" id="workbar" aria-expanded="false" hidden>
-    <span class="wb-dot" aria-hidden="true"></span>
-    <span class="wb-tx"><b>正在处理</b> · 同步日历到今日卡片（占位）</span>
-    <span class="wb-step">第 2 / 3 步</span>
-    <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-  </button>
-  <!-- STATE: working-layers（第 2 层任务清单 → 第 3 层审计明细，逐层点开） -->
-  <div class="worklayers" id="worklayers" hidden>
-    <button class="wtask done" type="button" aria-expanded="false" data-step>
-      <span class="st">✓</span><span class="wt">读取今天的日历（占位）</span>
-      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-    </button>
-    <div class="audit" hidden>已读取今天 3 个日程（占位）</div>
-    <button class="wtask doing" type="button" aria-expanded="false" data-step>
-      <span class="st">2</span><span class="wt">写入今日卡片 · 进行中（占位）</span>
-      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-    </button>
-    <div class="audit" hidden>正在写入，还没完成，写好会告诉你（占位）</div>
-    <button class="wtask" type="button" aria-expanded="false" data-step>
-      <span class="st">3</span><span class="wt">生成完成通知（占位）</span>
-      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-    </button>
-    <div class="audit" hidden>等上一步写好后自动开始（占位）</div>
-    <p class="small" style="margin-top:4px">做完后，这里和任务页会一起更新。</p>
-  </div>
+  <!-- W3-B：静态占位 workbar/worklayers（同步日历三层假步骤）已移除——真实执行中的任务暂无工作条驱动源，不再展示假过程。 -->
   <div class="chat-body" id="chatBody">
     <div class="chips" aria-label="快捷提问">
       <button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>
@@ -1262,17 +1229,17 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   </div>
   <form class="chat-composer" id="composer">
     <div class="plus-menu" id="plusMenu" hidden>
-      <button type="button" data-plus="附件">
+      <button type="button" data-plus="附件" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 12.5-8.2 8.2a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-7.9 7.9a1.85 1.85 0 0 1-2.6-2.6L15 8.2"/></svg>
-        附件
+        附件（即将上线）
       </button>
-      <button type="button" data-plus="拍照">
+      <button type="button" data-plus="拍照" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></svg>
-        拍照
+        拍照（即将上线）
       </button>
-      <button type="button" data-plus="从任务里选">
+      <button type="button" data-plus="从任务里选" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M9 12.2l2 2 4-4.4"/></svg>
-        从任务里选
+        从任务里选（即将上线）
       </button>
     </div>
     <div class="composer-pill">
@@ -1516,9 +1483,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
     tilt.style.transform = "rotateY(" + (x * 14).toFixed(1) + "deg) rotateX(" + (-y * 14).toFixed(1) + "deg)";
   });
-  /* ---------- 头像反应控制器（演示脑返回意图/情绪标签 → 播一次性动作，全站形象同步） ----------
+  /* ---------- 头像反应控制器（一次性动作，全站形象同步；调用点待真实模型返回意图/情绪标签后接线） ----------
      greet 打招呼：友好弹一下 + 加大微笑 / thanks 谢谢：点头 + 加大微笑 / question 提问：歪头 + 眼睛看上面 /
-     happy 被夸/开心：开心弹一下 + 加大微笑 / soft 累了/烦：眼睛变柔和 + 光晕变暖 / do 帮忙做事：走执行态（在 brainRespond 里） */
+     happy 被夸/开心：开心弹一下 + 加大微笑 / soft 累了/烦：眼睛变柔和 + 光晕变暖 / do 帮忙做事：走执行态 */
   var rxTimers = {};
   function tavReact(kind){
     if(!kind){ return; }
@@ -1605,10 +1572,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }, { passive:true });
   }
 
-  /* ---------- 过期黄条 ---------- */
+  /* ---------- 会话失效黄条：仅会话失效时由请求层显示；刷新=重试当前区 ---------- */
   $("#staleRefresh").addEventListener("click", function(){
-    $("#staleBanner").style.display = "none";
-    showToast("已刷新到最新版本（占位）");
+    $("#staleBanner").hidden = true;
+    if(tmLastRetry){ tmLastRetry(); } else { void loadFeed(); }
   });
 
   /* ---------- 卡片四层折叠（展开收起 320ms） ---------- */
@@ -1627,132 +1594,22 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     refToggle.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
-  /* ---------- 今天卡片操作（完成/稍后：收缩淡出 + 撤回恢复；不再提醒：移入禁忌语义） ---------- */
+  /* ---------- 今天卡片操作（真实卡片由 tmFeedAction 事件委托处理；旧原型卡绑定已随原型删除） ---------- */
   function shrinkAway(card, restoreDisplay){
     card.classList.add("leaving");
     setTimeout(function(){ card.style.display = "none"; card.classList.remove("leaving"); }, reduced ? 10 : 380);
     return function(){ card.style.display = restoreDisplay || ""; };
   }
-  $$("[data-card]").forEach(function(card){
-    $$("[data-act]", card).forEach(function(btn){
-      btn.addEventListener("click", function(){
-        var act = btn.getAttribute("data-act");
-        if(act === "done"){ var back = shrinkAway(card); showToast("已标记完成（占位）", back); }
-        if(act === "later"){ var back2 = shrinkAway(card); showToast("已延后，明天 9:00 再给——存着，不丢（占位）", back2); }
-        if(act === "wake"){ showToast("已提前到现在（占位）"); }
-        if(act === "mute"){ var back3 = shrinkAway(card); showToast("已记为不再提醒，可在记忆页禁忌区恢复（占位）", back3); }
-      });
-    });
-    $$("[data-feed]", card).forEach(function(fb){
-      fb.addEventListener("click", function(){
-        $$("[data-feed]", card).forEach(function(x){ x.classList.remove("on"); });
-        fb.classList.add("on");
-        showToast("已记下你的反馈：" + fb.getAttribute("data-feed") + "（占位）");
-      });
-    });
-  });
-  /* 只留卡片本身的判断理由 */
 
-  /* ---------- 任务数据与列表 ---------- */
-  var TASKS = [
-    { id:"task-c8d6eced40137711", title:"整理项目方案", time:"今天 9:00",
-      exec:{cls:"tag-ok", label:"执行 · 已完成", key:"succeeded"},
-      disp:{cls:"tag-now", label:"处置 · 待处置", key:"pending"},
-      conclusion:"方案已按上次讨论更新，共 3 处改动，今天内可以发出。",
-      basis:"“第三处改成按周汇报，不要按月。”（占位，来自对话原文）",
-      uncertain:"客户是否接受第三处改动，等你确认。",
-      sources:["项目方案 v2（占位）· 今天 8:50","与客户的对话记录（占位）· 昨天 17:20"],
-      steps:[
-        {t:"读取上次讨论记录", d:"找到 3 处待改点", s:"ok"},
-        {t:"更新方案文档", d:"按讨论逐项修改", s:"ok"},
-        {t:"同步附件", d:"备用源超时，自动重试后成功", s:"fail"},
-        {t:"生成待发版本", d:"已生成，等你确认后发出", s:"gate"}
-      ]},
-    { id:"task-9f2ab41c77d0e55aa", title:"同步日历到今日卡片", time:"今天 8:30",
-      exec:{cls:"tag-run", label:"执行 · 执行中", key:"running"},
-      disp:{cls:"tag-now", label:"处置 · 待处置", key:"pending"},
-      hint:"执行状态待核对，请查看任务——执行中不重复执行。",
-      conclusion:"正在同步今天的日程到今日卡片，尚未完成。",
-      basis:"日历读取权限已确认（占位）",
-      uncertain:"同步范围是否包含共享日历，未确认。",
-      sources:["日历应用（占位）· 今天 8:30"],
-      steps:[
-        {t:"读取日历", d:"已读取今天 3 个日程", s:"ok"},
-        {t:"写入今日卡片", d:"进行中", s:"wait"}
-      ]},
-    { id:"task-1bfb5255747fbf24", title:"联系供应商确认报价", time:"今天 8:00",
-      exec:{cls:"tag-fail", label:"执行 · 失败", key:"failed"},
-      disp:{cls:"tag-now", label:"处置 · 待处置", key:"pending"},
-      hint:"失败原因已写明，不会假装成功；可在详情里看执行过程。",
-      conclusion:"消息未送达：对方账号状态异常，需要你换个渠道联系。",
-      basis:"发送回执：投递失败（占位）",
-      uncertain:"对方是否换了联系方式，未知。",
-      sources:["消息发送回执（占位）· 今天 8:02"],
-      steps:[
-        {t:"拟好确认消息", d:"税率与下单一并确认", s:"ok"},
-        {t:"发送消息", d:"投递失败，对方账号状态异常", s:"fail"},
-        {t:"换备用渠道", d:"需要你确认后才换渠道重发", s:"gate"}
-      ]},
-    { id:"task-77aa01c9d3e54f80b2", title:"查 Today 能力与 Muse 区别", time:"昨天 21:00",
-      exec:{cls:"tag-unknown", label:"执行 · 结果未知，需核对", key:"needs_reconciliation"},
-      disp:{cls:"tag-now", label:"处置 · 待处置", key:"pending"},
-      hint:"结果未知，需核对——不是失败，也不是成功，点进详情查看。",
-      conclusion:"查询已发出，但结果没有回来，无法确认是否完成。",
-      basis:"请求已发送，无回执（占位）",
-      uncertain:"整条结果未知，需要核对后才能下结论。",
-      sources:["查询请求记录（占位）· 昨天 21:00"],
-      steps:[
-        {t:"发出查询", d:"请求已发送", s:"ok"},
-        {t:"等待结果", d:"超时无回执，结果未知，需核对", s:"fail"}
-      ]},
-    { id:"task-55c01e8a92b74d10c", title:"确认图片与视频生成能力", time:"昨天 18:20",
-      exec:{cls:"tag-mute", label:"执行 · 排队中", key:"queued"},
-      disp:{cls:"tag-later", label:"处置 · 稍后 · 明天 9:00", key:"deferred"},
-      conclusion:"已排队，按你的偏好延后到明天 9:00 再处理——存着，不丢。",
-      basis:"你定的偏好：明天的事明天 9 点再推（占位）",
-      uncertain:"无。",
-      sources:["偏好规则（占位）"],
-      steps:[ {t:"入队等待", d:"到期自动开始", s:"wait"} ]}
-  ];
+  /* W3-B：硬编码 TASKS 数组（假 taskId/日期）与 openDetail 已删除；任务列表与详情只走真实路径 loadTomorrowTasks / openTomorrowTask。 */
   var taskList = $("#taskList");
   function copyText(text, done){
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
   }
-  /* 启动期不再渲染硬编码任务（旧 TASKS.forEach 假任务闪现已移除）：任务列表只由异步真实路径 loadTomorrowTasks 渲染。 */
 
-  /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
+  /* ---------- 任务详情（真实路径：openTomorrowTask；此处保留视图变量与关闭逻辑） ---------- */
   var listView = $("#taskListView"), detailView = $("#taskDetailView"), detailBody = $("#detailBody");
-  function openDetail(idx){
-    var task = TASKS[idx];
-    var stepsHtml = task.steps.map(function(s){
-      var cls = s.s === "fail" ? "fail" : (s.s === "gate" ? "gate" : (s.s === "wait" ? "wait" : ""));
-      var extra = s.s === "gate" ? '<div class="gate-act"><button class="btn btn-ghost" type="button" data-gate>确认后继续</button></div>' : "";
-      return '<li class="' + cls + '"><span class="dot"></span><span class="tt">' + s.t + '（占位）</span><br><span class="td">' + s.d + '（占位）</span>' + extra + '</li>';
-    }).join("");
-    detailBody.innerHTML =
-      '<div class="card">' +
-        '<h3 style="font-size:var(--text-lg)">' + task.title + '（占位）</h3>' +
-        '<p class="detail-meta">' + task.id + ' · ' + task.time + '（占位）</p>' +
-        '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span></p>' +
-        (task.hint ? '<p class="ax-note">' + task.hint + '</p>' : "") + '</div>' +
-        '<div class="ax-block"><p class="lab">处置状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
-      '</div>' +
-      '<div class="card layer"><h4>成果 · 结论</h4><p>' + task.conclusion + '</p>' +
-        '<h4>依据</h4><blockquote>' + task.basis + '</blockquote>' +
-        '<h4>不确定</h4><p>' + task.uncertain + '</p>' +
-        '<h4>证据来源</h4><ul>' + task.sources.map(function(s){ return "<li>" + s + "</li>"; }).join("") + '</ul></div>' +
-      '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">执行过程</h3>' +
-        '<p class="small">每一步都留痕：失败写原因，换路要先经你确认。</p>' +
-        '<ol class="timeline">' + stepsHtml + '</ol></div>' +
-      '<div style="height:64px"></div>';
-    listView.hidden = true; detailView.hidden = false;
-    detailActions.classList.add("show");
-    window.scrollTo(0,0);
-    $$("[data-gate]", detailBody).forEach(function(b){
-      b.addEventListener("click", function(){ b.disabled = true; b.textContent = "已确认，继续执行（占位）"; showToast("已确认，继续执行（占位）"); });
-    });
-  }
   function closeDetail(){
     detailView.hidden = true; listView.hidden = false;
     detailActions.classList.remove("show");
@@ -1763,68 +1620,24 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     b.addEventListener("click", function(){
       var a = b.getAttribute("data-dact");
       /* 真实任务详情：处置走 POST /api/tomorrow/tasks/[taskId]（complete/defer/restore） */
-      if(typeof onDetailAction === "function"){ void onDetailAction(a); return; }
-      if(a === "done"){ showToast("已标记完成（占位）"); closeDetail(); }
-      if(a === "later"){ showToast("已延后，明天 9:00 再给（占位）"); closeDetail(); }
-      if(a === "restore"){ showToast("已恢复到待处置（占位）"); }
+      if(typeof onDetailAction === "function"){ void onDetailAction(a); }
     });
   });
 
-  /* ---------- 记忆：移入禁忌 / 恢复（记忆不删除，转负向提示） ---------- */
-  var tabooList = $("#tabooList"), tabooEmpty = $("#tabooEmpty"), tabooCount = $("#tabooCount");
-  function refreshTaboo(){
-    var n = $$("[data-taboo]", tabooList).length;
-    tabooCount.textContent = n + " 条";
-    tabooEmpty.hidden = n > 0;
-  }
-  function bindRestore(item){
-    var btn = $("[data-taboo-restore]", item);
-    if(btn){ btn.addEventListener("click", function(){ item.remove(); refreshTaboo(); showToast("已恢复提醒（占位）"); }); }
-  }
-  $$("[data-taboo]", tabooList).forEach(bindRestore);
-  $$("[data-taboo-move]").forEach(function(btn){
-    btn.addEventListener("click", function(){
-      var item = btn.closest("[data-fact]");
-      var txt = $(".txt", item).childNodes[0].textContent;
-      var el = document.createElement("div");
-      el.className = "taboo-item"; el.setAttribute("data-taboo","");
-      el.innerHTML = '<p style="font-size:var(--text-sm)">' + txt + '（占位）</p>' +
-        '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">来源：你刚刚从事实记忆移入（占位）· 立即生效</p>' +
-        '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button" data-taboo-restore>恢复提醒</button></div>';
-      tabooList.appendChild(el); bindRestore(el);
-      item.remove(); refreshTaboo();
-      showToast("已移入禁忌：不再提醒，但没有删除（占位）");
-    });
-  });
-  refreshTaboo();
+  /* W3-B：旧原型「移入禁忌/恢复」本地绑定已删除；禁忌读口与恢复走真实路径 tmRenderTabooLists / tmRestoreTaboo。 */
 
-  /* ---------- 偏好开关（点一下开/关，马上生效） ---------- */
+  /* ---------- 语音开关（仅本页生效，未持久化；如实提示） ---------- */
   $$(".switch[data-pref]").forEach(function(sw){
     sw.addEventListener("click", function(){
       var on = sw.getAttribute("aria-checked") !== "true";
       sw.setAttribute("aria-checked", on ? "true" : "false");
-      showToast("「" + sw.getAttribute("data-pref") + "」已" + (on ? "打开" : "关闭") + "（占位）");
+      showToast("「" + sw.getAttribute("data-pref") + "」已" + (on ? "打开" : "关闭") + "（仅本次会话生效，未持久化）");
     });
   });
 
-  /* ---------- 我的页 · 不再提醒恢复 ---------- */
-  var mineTabooList = $("#mineTabooList"), mineTabooEmpty = $("#mineTabooEmpty");
-  if(mineTabooList){
-    $$("[data-mtaboo-restore]", mineTabooList).forEach(function(b){
-      b.addEventListener("click", function(){
-        var item = b.closest("[data-mtaboo]");
-        if(item){ item.remove(); }
-        if(!$$("[data-mtaboo]", mineTabooList).length && mineTabooEmpty){ mineTabooEmpty.hidden = false; }
-        showToast("已恢复提醒（占位）");
-      });
-    });
-  }
+  /* W3-B：我的页禁忌恢复走 tmRestoreTaboo 事件委托（统一绑定），旧本地绑定已删除。 */
 
-  /* ---------- 我的 ---------- */
-  $("#briefGen").addEventListener("click", function(){
-    showToast("早报已生成，去明天页看（占位）");
-    goTab("today");
-  });
+  /* W3-B：生成早报未接入（按钮已置灰禁用），占位 toast 删除。 */
   $$("[data-toast]").forEach(function(b){
     b.addEventListener("click", function(){ showToast(b.getAttribute("data-toast")); });
   });
@@ -1870,7 +1683,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     if(streamTimer){ clearInterval(streamTimer); }
     streamDoneCb = null;
     finishStream();
-    showToast("已停止生成（占位）");
+    showToast("已停止生成");
   }
   /* 流式：先三点思考，再逐字输出（reduced-motion 时整段出现） */
   function streamBotMsg(text, onDone){
@@ -1899,231 +1712,16 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       }, 24);
     }, 550);
   }
-  /* ================= Tomorrow 脑（适配器） =================
-     对话只调 Brain.respond(userText)，拿到 plan = { text, action, data } 后由对话层执行
-     （流式播报 text，再按 action 起草案卡 / 建任务 / 转禁忌 / 记事实 / 约主动发来）。
-     现在的 impl 是 DemoBrain：规则型演示脑，不是真模型（顶栏有「演示脑」标记，不冒充真模型）。
-     以后接真模型：把 TOMORROW_SYSTEM_PROMPT 原样作为 system prompt 传给模型，
-     换一个 impl 返回同样的 plan 结构即可，UI 与执行层不用动。 */
-  var TOMORROW_SYSTEM_PROMPT = [
-    "你是 Tomorrow，一个个人管家助手。核心理念：看到用户没有看到的，懂用户未言明的意图；你不是工具——用户不用你的时候，你也在工作，永远在场。",
-    "判断规矩：每件事先看四个输入——容量（用户此刻忙不忙）、情境（工作还是生活）、关系（这件事/这个人有多核心）、时机（现在给对不对），再决定四种给法之一：现在给 / 精简给（一句话形态）/ 稍后（存下不丢，到点主动发来）/ 不给（留痕即可）。拒绝和沉默也是信息：不给的要留痕、可唤醒，不要为了显得有用而打扰。",
-    "记忆规矩：记忆永不删除；用户说「别再提」时，把它转入禁忌（负向记忆），随时可恢复。边聊边理解用户，不让用户填表；事实标来源，没核实的标「用户声明 · 未核实」。",
-    "行动规矩：要动手之前先给草案 + 确认卡，用户确认才执行，绝不擅自发送；执行留痕（任务带 taskId，执行/处置两轴分开，失败写明原因、结果未知就说未知，不假装成功）。",
-    "说话规矩：一句话触达，先给结论；迎合但不附和——该提醒的风险要提醒；拿不准就问一句，或给草案让用户确认，不要回通用客套话。",
-    "主动性：你主动发出的消息标「主动发来」；延后的事到点由你主动找用户，不让用户回来找。"
-  ].join("\n");
+  /* ================= Tomorrow 脑（适配器，W3-B 更新） =================
+     对话入口走真实路径：botReply → /plan（规则版整理，返回服务端草案）/ /api/chat（普通对话，真实供应商按配置）。
+     本地规则剧本 DemoBrain 已删除；系统提示词由服务端维护，页面不再内置。 */
 
-  function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-  function genTaskId(){
-    var h = "0123456789abcdef", out = "task-";
-    for(var i = 0; i < 16; i++){ out += h[Math.floor(Math.random() * 16)]; }
-    return out;
-  }
-  function renderBrainTaskCard(task, idx){
-    var el = document.createElement("article");
-    el.className = "task-card rise";
-    el.setAttribute("role", "button"); el.setAttribute("tabindex", "0");
-    el.setAttribute("aria-label", "查看任务：" + task.title);
-    var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
-      '<span class="time">' + esc(task.time) + '</span></span>' +
-      '<span class="axes"><span class="tag ' + task.exec.cls + '">' + task.exec.label + '</span>' +
-      '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span></span>';
-    if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
-    html += '<span class="idrow"><span class="taskid tag-mono">' + task.id + '</span>' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span>';
-    if(task.hint){ html += '<span class="hint">' + esc(task.hint) + '</span>'; }
-    el.innerHTML = html;
-    el.addEventListener("click", function(e){
-      if(e.target.closest(".idrow")){ e.stopPropagation(); copyText(task.id, function(){ showToast("已复制 taskId"); }); return; }
-      openDetail(idx);
-    });
-    el.addEventListener("keydown", function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openDetail(idx); } });
-    return el;
-  }
-  function brainCreateTask(title, whenLabel, mode){
-    var task = {
-      id: genTaskId(), title: title, time: whenLabel,
-      exec: mode === "now" ? {cls:"tag-run", label:"执行 · 执行中", key:"running"} : {cls:"tag-mute", label:"执行 · 排队中", key:"queued"},
-      disp: mode === "now" ? {cls:"tag-now", label:"处置 · 待处置", key:"pending"} : {cls:"tag-later", label:"处置 · 稍后 · " + whenLabel, key:"deferred"},
-      conclusion: mode === "now" ? "正在处理，处理完第一时间告诉你。" : "已存下，到点由我主动发来——存着，不丢。",
-      basis: "来自你刚刚在对话里的话（演示脑）",
-      uncertain: "无。",
-      sources: ["对话记录 · 刚刚"],
-      steps: [ {t: mode === "now" ? "开始处理" : "入队等待", d: mode === "now" ? "进行中" : "到期自动开始", s:"wait"} ]
-    };
-    TASKS.unshift(task);
-    var list = $("#taskList");
-    if(list){ list.innerHTML = ""; TASKS.forEach(function(t, i){ list.appendChild(renderBrainTaskCard(t, i)); }); }
-    return task;
-  }
-  function brainAddTaboo(topic){
-    var el = document.createElement("div");
-    el.className = "taboo-item"; el.setAttribute("data-taboo", "");
-    el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(topic) + '</p>' +
-      '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">来源：你刚刚在对话里说别再提 · 立即生效</p>' +
-      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button" data-taboo-restore>恢复提醒</button></div>';
-    tabooList.appendChild(el); bindRestore(el); refreshTaboo();
-  }
-  function brainAddFact(text){
-    var list = $("#factList");
-    if(!list){ return; }
-    var item = document.createElement("div");
-    item.className = "mem-item"; item.setAttribute("data-fact", "");
-    item.innerHTML = '<p class="txt">' + esc(text) + '<span class="decl">用户声明 · 未核实</span></p>' +
-      '<p class="src">来源：对话 · 刚刚（演示脑记录）</p><p class="cap">版本 v1 · 尚未更正过</p>' +
-      '<div class="row"><button class="btn btn-ghost" type="button" data-fact-fix>更正</button><button class="btn btn-quiet" type="button" data-fact-taboo>移入禁忌</button></div>';
-    list.appendChild(item);
-    $("[data-fact-fix]", item).addEventListener("click", function(){ showToast("已进入更正（占位）"); });
-    $("[data-fact-taboo]", item).addEventListener("click", function(){
-      brainAddTaboo(text); item.remove(); refreshTaboo();
-      showToast("已移入禁忌：不再提醒，但没有删除");
-    });
-  }
-  /* 主动发来：延后/存下的事，由脑主动推回对话，meta 标「主动发来」 */
-  var proactiveTimer = null;
-  function addProactiveMsg(text){
-    var wrap = document.createElement("div");
-    wrap.className = "msg";
-    wrap.innerHTML = '<div class="who"><span class="tav" aria-hidden="true">' + tavInner() + '</span><span class="meta">Tomorrow · 刚刚</span><span class="pro-tag">主动发来</span></div><div class="bubble"></div>';
-    $(".bubble", wrap).textContent = text;
-    chatBody.appendChild(wrap); setAvatarState(avatarState); scrollDrawer();
-    showToast("Tomorrow 主动发来一条消息");
-  }
-  function scheduleProactive(text, ms){
-    if(proactiveTimer){ clearTimeout(proactiveTimer); }
-    proactiveTimer = setTimeout(function(){
-      proactiveTimer = null;
-      if(streaming){ scheduleProactive(text, 6000); return; }
-      addProactiveMsg(text);
-    }, ms || 15000);
-  }
+  /* W3-B：演示脑本地假任务卡/假 taskId 生成器已删除（真实任务只走服务端 /plan + /tasks）。 */
+  /* W3-B：演示脑本地记忆/禁忌写入已删除（真实记忆走 /memory，禁忌走 /task-states）。 */
+  /* W3-B：演示脑「主动发来」定时器已删除（真实主动推送由服务端调度，SCHEDULER_ENABLED 控制）。 */
 
-  /* ---------- 演示脑（规则型实现：按规矩对任意输入做判断，不是固定剧本） ---------- */
-  var DemoBrain = {
-    plan: function(raw){
-      var t = (raw || "").trim();
-      function has(){
-        for(var i = 0; i < arguments.length; i++){ if(t.indexOf(arguments[i]) >= 0){ return true; } }
-        return false;
-      }
-      /* 转禁忌：记忆不删，转负向 */
-      if(has("别再提", "不要再提", "别提了", "不再提醒", "不要再提醒", "以后别提", "别再提醒")){
-        var topic = t.replace(/别再提醒|不要再提醒|别再提了?|不要再提了?|别提了|不再提醒|以后别提/g, "")
-          .replace(/^(这条|这个|那条|这件事|以后|请|麻烦)+/, "").replace(/^[：:，、\s]+/, "").replace(/[，。！!、\s]+$/, "").trim();
-        if(!topic){ topic = "这件事"; }
-        return { text: "好，「" + topic + "」我转进禁忌区了——不删除，只是以后不再拿它打扰你；想恢复，去记忆页点「恢复提醒」就行。判断：它已经从你的注意力里退出，我照办，不劝。",
-          action: "taboo", data: { topic: topic } };
-      }
-      /* 延后提醒：时机未到 → 稍后建任务，到点主动发来 */
-      if(has("提醒我", "提醒一下")){
-        var when = has("明天") ? "明天 9:00" : (has("后天") ? "后天 9:00" : "稍后");
-        var title = t.replace(/.*提醒我(一下)?/, "").replace(/[，。！!]+$/, "").trim();
-        if(!title){ title = "你交代的事"; }
-        return { text: "判断：稍后。时机还没到，现在推只会打扰——我建了个任务存下，" + when + "我主动发来找你，不用你回来找。任务已进任务页，带 taskId 可查。",
-          action: "task-later", data: { title: "提醒：" + title, when: when,
-            proactive: "到点了，主动发来提醒你：" + title + "。（演示脑把到点演示提前到现在）" } };
-      }
-      /* 起草回复：先草案 + 确认卡，确认才发 */
-      if((has("回", "回复", "答复", "发给", "告诉", "转告") && has("供应商", "客户", "王总", "对方")) || has("帮我回", "替我回", "拟一版", "起草")){
-        return { text: "好，我先按规矩拟一版——草案在下面这张确认卡里，你选好范围、点了发送我才发，绝不擅自发出去。",
-          action: "draft", data: {} };
-      }
-      /* 记事：边聊边记，不填表 */
-      if(has("记住", "记一下", "记一件事", "帮我记", "记录一下")){
-        var fact = t.replace(/.*(记住|记一下|记一件事|帮我记|记录一下)[：:，、]?\s*/, "").trim();
-        if(!fact){
-          return { text: "记什么？你直接说一句，我边聊边记，不用填表——记完标好来源，没核实的标「未核实」。", action: null, data: {} };
-        }
-        return { text: "记下了，已经进记忆页，标了来源和「未核实」。判断：这是事实记忆，先存为你的声明；以后你说别再提，我就把它转禁忌，不删除。",
-          action: "fact", data: { fact: fact } };
-      }
-      /* 天气：现在给，简洁形态 */
-      if(has("天气", "下雨", "带伞", "冷不冷", "热不热", "穿什么")){
-        return { text: "判断：现在给，简洁形态——今天多云，18–24℃，不用带伞，傍晚起风带件外套。就一句，不整段压给你；依据在明天页的天气卡里。（演示脑按页面里的占位天气答）", action: null, data: {} };
-      }
-      /* 今天安排：现在给，结论先行 */
-      if(has("安排", "日程", "日历", "今天有什么事", "今天有啥事", "几点")){
-        return { text: "判断：现在给——今天 3 个日程：10:00 周会、14:00 和供应商通话、16:30 取快递。方案那张卡还等你确认第三处改动，我没替你定。（日程为占位数据）", action: null, data: {} };
-      }
-      /* 任务进度：读现有任务的执行状态，不编 */
-      if(has("任务", "进度", "做完了吗", "办得怎么样")){
-        var running = 0, failed = 0;
-        TASKS.forEach(function(x){ if(x.exec.key === "running"){ running++; } if(x.exec.key === "failed"){ failed++; } });
-        return { text: "现在任务页里有 " + TASKS.length + " 个任务：" + running + " 个执行中、" + failed + " 个失败（原因都写明了，没有假装成功）。点任务页能看每个的 taskId 和执行过程。", action: null, data: {} };
-      }
-      /* 忙碌语境：容量不够 → 稍后，存下不丢，空了主动发来 */
-      if(has("开会", "在忙", "没空", "忙着", "等会儿", "等一下")){
-        return { text: "判断：稍后——你现在容量不够，我先不往下说了。这条我存下，不丢；等你空了，我主动发来。你先忙。",
-          action: "proactive", data: { proactive: "你忙完了吗？刚才存下的那条，我主动发来：需要我继续的话，回我一句就行。（演示脑）" } };
-      }
-      /* 急事：现在给，马上建任务 */
-      if(has("急", "马上", "立刻", "现在就要", "抓紧")){
-        return { text: "判断：现在给——时机就是现在。我已经建了任务在办，办完第一时间告诉你；要发出去的内容，还是会先给你确认卡。",
-          action: "task-now", intent: "do", data: { title: t.replace(/[，。！!]+$/, ""), when: "刚刚" } };
-      }
-      /* 泛化的「帮我…」：接下，进执行态建任务（具体的记事/起草/提醒在前面已分流） */
-      if(has("帮我")){
-        return { text: "好，我来办——已经建了任务在处理，办完第一时间告诉你；要发出去的内容，还是先给你确认卡，不擅自发。",
-          action: "task-now", intent: "do", data: { title: t.replace(/[，。！!]+$/, ""), when: "刚刚" } };
-      }
-      /* 谢谢：收下，不客套回去 */
-      if(has("谢谢", "感谢", "辛苦了")){
-        return { text: "不客气，这就是我在场的意思——你忙你的，后面的我盯着。", action: null, intent: "thanks", data: {} };
-      }
-      /* 被夸/开心：一起高兴一下，但不飘 */
-      if(has("太好了", "真棒", "太棒了", "喜欢", "开心", "做得好")){
-        return { text: "那就好。这件我记下了：这种处理方式你认可，以后同类的我照这个来，不用你再交代一遍。", action: null, intent: "happy", data: {} };
-      }
-      /* 累了/烦：先降强度，不再往上压事 */
-      if(has("累了", "好累", "心烦", "烦死", "烦了", "困了", "没精神", "难受")){
-        return { text: "那先歇会儿。今天剩下的事我都替你看着，没有必须现在处理的；真有急的我才来找你。你不用回我，去休息。", action: null, intent: "soft", data: {} };
-      }
-      /* 打招呼：在场，不是工具 */
-      if(/^(你好|您好|hi|hello|在吗|早上好|晚上好|在不在)/i.test(t)){
-        return { text: "在的。你不用一直打开我——你不在的时候我也在替你留意着：卡片在明天页、任务在跑、没说的都留了痕。你想先办哪件，或者让我先盯着什么？", action: null, intent: "greet", data: {} };
-      }
-      /* 拿不准：问一句，给出能确认的，不回客套话 */
-      if(has("吗", "？", "?", "什么", "怎么", "为什么", "能不能", "可不可以", "是不是")){
-        return { text: "这件我先不乱办——信息还不够。我能确认的是：今天 3 个日程、任务页 " + TASKS.length + " 个任务在册。你补一句背景（是关于项目方案、供应商报价，还是日程），我就直接按规矩办：该起草的给确认卡，该提醒的建任务。", action: null, intent: "question", data: {} };
-      }
-      /* 兜底：三个明确选项，不说通用客套 */
-      return { text: "收到。先确认你想让我怎么处理这句——回我序号就行：1）记进记忆 2）起草一条回复（先给你确认卡）3）建成任务，到点我主动发来。你不选，我就先存下，不丢。", action: null, data: {} };
-    }
-  };
-  var Brain = { impl: DemoBrain, respond: function(text){ return this.impl.plan(text); } };
-
-  function brainRespond(userText){
-    if(streaming){ return; }
-    var plan = Brain.respond(userText);
-    /* 脑返回的意图/情绪标签兜底：发送时没识别出的，这里补播对应动作 */
-    if(plan.intent && plan.intent !== "do" && plan.intent !== lastReactKind){ tavReact(plan.intent); }
-    setStatus("已收到 · 正在处理…");
-    streamBotMsg(plan.text, function(){
-      /* 生成任务 / 执行操作：回复播完后进执行态一小段，让你看见它在干活 */
-      if(plan.action === "task-now" || plan.action === "draft"){
-        setAvatarState("working");
-        setTimeout(function(){ if(!streaming){ setAvatarState("idle"); } }, reduced ? 60 : 1900);
-      }
-      if(!plan.action){ return; }
-      if(plan.action === "draft"){ showDraftCard(); }
-      if(plan.action === "task-later"){
-        var tk = brainCreateTask(plan.data.title, plan.data.when, "later");
-        showToast("任务已建 · " + tk.id);
-        scheduleProactive(plan.data.proactive, 15000);
-      }
-      if(plan.action === "task-now"){
-        var tk2 = brainCreateTask(plan.data.title, plan.data.when, "now");
-        showToast("任务已建 · " + tk2.id);
-        var wb = $("#workbar");
-        if(wb && wb.hidden){ wb.hidden = false; }
-      }
-      if(plan.action === "taboo"){ brainAddTaboo(plan.data.topic); showToast("已转入禁忌，不再提醒（没有删除）"); }
-      if(plan.action === "fact"){ brainAddFact(plan.data.fact); showToast("已记进记忆页"); }
-      if(plan.action === "proactive"){ scheduleProactive(plan.data.proactive, 15000); }
-    });
-  }
-  var lastReactKind = null;
+  /* W3-B：演示脑 DemoBrain（规则剧本，含硬编码天气「18–24℃」/日程「3 个日程」等假数据）与 brainRespond 已删除；
+     对话入口走真实路径：botReply → /plan（规则版整理）与 /api/chat（普通对话），不冒充真模型。 */
 
   /* ================= 真实数据接线（泳道D · Feed / 反馈 / 记忆 / 偏好 / 任务状态）=================
      原则：只换数据源与状态；DOM 结构与 class 沿用 Muse 交付（1:1），拿不到的数据显示空态/未提供，不编造。
@@ -2199,12 +1797,16 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         TM_SESSION = null;
         if(!authRetried){ authRetried = true; continue; }
         tmShowBanner(tmAuthText(response.status), "重连", function(){ tmHideBanner(); if(tmLastRetry){ tmLastRetry(); } });
+        var staleBannerEl = $("#staleBanner");
+        if(staleBannerEl){ staleBannerEl.hidden = false; }
         throw new Error("需要重连：" + (data && (data.message || data.code) || response.status));
       }
       if(!response.ok || response.status === 202){
         throw new Error((data && (data.message || data.code)) || ("请求失败（" + response.status + "）"));
       }
       tmHideBanner();
+      var staleBannerOk = $("#staleBanner");
+      if(staleBannerOk){ staleBannerOk.hidden = true; }
       return data;
     }
     throw new Error("请求失败：未拿到响应");
@@ -2275,10 +1877,19 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     feedStateText.textContent = text;
     feedRetry.hidden = kind !== "error";
   }
+  var tmUserName = null;
+  function tmGreeting(hour){
+    if(hour < 5){ return "夜深了"; }
+    if(hour < 12){ return "早上好"; }
+    if(hour < 18){ return "下午好"; }
+    return "晚上好";
+  }
   function tmUpdateHero(cardCount){
     var now = new Date();
     var eyebrow = $("#heroEyebrow");
     if(eyebrow){ eyebrow.textContent = "Tomorrow · " + (now.getMonth() + 1) + " 月 " + now.getDate() + " 日 · 星期" + "日一二三四五六"[now.getDay()]; }
+    var heroT = $("#heroT");
+    if(heroT){ heroT.textContent = tmGreeting(now.getHours()) + (tmUserName ? "，" + tmUserName : "") + "。"; }
     var lede = $("#heroLede");
     if(lede){
       lede.textContent = cardCount > 0
@@ -3054,7 +2665,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   void loadPrefs();
   void loadTaskStates();
   void loadTomorrowTasks(); // 禁忌区标题回填：muted 任务不在 feed 里，用任务列表补 title
-  if(new URLSearchParams(location.search).get("debug") === "1"){
+  if(new URLSearchParams(location.search).get("debug") === "1" && (location.hostname === "localhost" || location.hostname === "127.0.0.1")){
+    console.warn("Tomorrow 演示专用调试口已启用（仅 localhost 可用，演示专用，生产禁用）：window.__tmDebug");
     window.__tmDebug = {
       request: tomorrowRequest,
       loadFeed: loadFeed,
@@ -3182,9 +2794,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     plusMenu.hidden = !open;
     plusBtn.setAttribute("aria-expanded", open ? "true" : "false");
   });
-  $$("[data-plus]", plusMenu).forEach(function(b){
-    b.addEventListener("click", function(){ hidePlus(); showToast("已打开：" + b.getAttribute("data-plus") + "（占位）"); });
-  });
+  /* W3-B：＋菜单三入口未接入（按钮已置灰禁用，标注「即将上线」），占位 toast 删除。 */
   /* 麦克风 = 听写（填回输入框、可改再发）；和实时语音是两件事，这里只做听写 */
   async function voiceRequest(kind,contentType,body,signal){
     const session=await fetch("/api/tomorrow/session",{method:"POST",cache:"no-store",signal});
@@ -3319,95 +2929,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   }
   async function chatReply(text){addSpokenReply(await fetchChatReply(text));}
 
-  /* 三层展开：第 1 层状态条 → 第 2 层任务清单 → 第 3 层审计明细 */
-  var workbar = $("#workbar"), worklayers = $("#worklayers");
-  workbar.addEventListener("click", function(){
-    var open = worklayers.hidden;
-    worklayers.hidden = !open;
-    workbar.setAttribute("aria-expanded", open ? "true" : "false");
-    setAvatarState(open ? "working" : "idle");
-  });
-  $$("[data-step]", worklayers).forEach(function(b){
-    b.addEventListener("click", function(){
-      var audit = b.nextElementSibling;
-      var open = audit.hidden;
-      audit.hidden = !open;
-      b.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  });
+  /* W3-B：静态 workbar/worklayers 已移除（无真实运行任务驱动源，不展示假过程）。 */
 
-  /* ---------- 发送前确认卡（FE1：先问再发 + 范围选项 + 看详情；不预置在对话里，用户开口要发消息时才生成） ---------- */
-  var DRAFT_HTML =
-    '<div class="who"><span class="tav" aria-hidden="true">' + tavInner() + '</span><span class="meta">Tomorrow · 刚刚</span></div>' +
-    '<div class="draft-card">' +
-      '<p class="t">发送前确认 · 代拟回复</p>' +
-      '<p class="small">收件人：供应商（占位）</p>' +
-      '<p class="quote">“您好，税率按 13% 开票即可，报价确认，可以下单。后续交期请按合同走。”（占位草稿）</p>' +
-      '<p class="gate-note">先问再发：没确认不会发送。选一个允许范围，或拒绝：</p>' +
-      '<div class="scopes" role="radiogroup" aria-label="允许范围">' +
-        '<button class="scope on" type="button" role="radio" aria-checked="true" data-scope="仅这一次">仅这一次</button>' +
-        '<button class="scope" type="button" role="radio" aria-checked="false" data-scope="这个任务内">这个任务内</button>' +
-        '<button class="scope" type="button" role="radio" aria-checked="false" data-scope="始终允许">始终允许</button>' +
-      '</div>' +
-      '<div class="row">' +
-        '<button class="btn btn-quiet draft-deny" type="button">拒绝</button>' +
-        '<button class="btn btn-ghost draft-copy" type="button">复制草稿</button>' +
-        '<button class="btn btn-primary draft-send" type="button">按所选范围发送</button>' +
-      '</div>' +
-      '<button class="detail-link draft-detail" type="button" aria-expanded="false">查看任务详情</button>' +
-      '<div class="audit draft-audit" hidden style="margin-left:0">确认后会把上面这条消息发给供应商（占位）<br>发完能在任务页里查到这条记录（占位）</div>' +
-    '</div>' +
-    '<span class="meta">Tomorrow · 草案不会自动发送</span>';
-  function bindDraftCard(wrap){
-    var scopeLabel = "仅这一次", done = false;
-    var denyBtn = $(".draft-deny", wrap), sendBtn2 = $(".draft-send", wrap);
-    $$(".scope", wrap).forEach(function(s){
-      s.addEventListener("click", function(){
-        if(done){ return; }
-        $$(".scope", wrap).forEach(function(x){ x.classList.remove("on"); x.setAttribute("aria-checked","false"); });
-        s.classList.add("on"); s.setAttribute("aria-checked","true");
-        scopeLabel = s.getAttribute("data-scope");
-      });
-    });
-    $(".draft-copy", wrap).addEventListener("click", function(){
-      copyText("您好，税率按 13% 开票即可，报价确认，可以下单。后续交期请按合同走。", function(){ showToast("草稿已复制（占位）"); });
-    });
-    $(".draft-detail", wrap).addEventListener("click", function(){
-      var audit = $(".draft-audit", wrap);
-      var open = audit.hidden;
-      audit.hidden = !open;
-      this.setAttribute("aria-expanded", open ? "true" : "false");
-      this.textContent = open ? "收起任务详情" : "查看任务详情";
-    });
-    denyBtn.addEventListener("click", function(){
-      if(done){ return; }
-      done = true;
-      denyBtn.disabled = true; denyBtn.textContent = "已拒绝";
-      sendBtn2.disabled = true;
-      streamBotMsg("好的，不发。草稿留在对话里，你改主意随时说。（占位）");
-      showToast("已拒绝发送（占位）");
-    });
-    sendBtn2.addEventListener("click", function(){
-      if(done){ return; }
-      done = true;
-      sendBtn2.disabled = true; sendBtn2.textContent = "已发送";
-      denyBtn.disabled = true;
-      streamBotMsg("已按「" + scopeLabel + "」的范围发出，执行记录在任务里可查。（占位）");
-      showToast("已发送 · 范围：" + scopeLabel + "（占位）");
-    });
-  }
-  function showDraftCard(){
-    var wrap = document.createElement("div");
-    wrap.className = "msg";
-    wrap.style.maxWidth = "100%"; wrap.style.width = "100%";
-    wrap.innerHTML = DRAFT_HTML;
-    chatBody.appendChild(wrap);
-    bindDraftCard(wrap);
-    setAvatarState(avatarState);
-    var wb = $("#workbar");
-    if(wb && wb.hidden){ wb.hidden = false; }
-    scrollDrawer();
-  }
+  /* W3-B：本地「代拟回复确认闸」草案卡已删除（仅演示脑 draft 路径使用）；真实草案走 showServerDraft（/plan 返回的服务端草案）。 */
   $$("[data-chip-draft]").forEach(function(chip){
     chip.addEventListener("click", function(){
       if(streaming){ return; }
@@ -3806,13 +3330,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     Array.prototype.slice.call(obBody.children).forEach(function(node){ chatBody.insertBefore(node, chips); });
     onboarding.hidden = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
-    if(obName){
-      var ht = $(".hero-t");
-      if(ht){ ht.textContent = "早上好，" + obName + "。"; }
-    }
+    if(obName){ tmUserName = obName; }
     goTab("chat");
     scrollDrawer();
-    showToast("都记下了，有事直接跟我说（占位）");
+    showToast("都记下了，有事直接跟我说");
   }
   $("#obSkipAll").addEventListener("click", obComplete);
   var replayBtn = $("#replayOnboarding");
@@ -3923,5 +3444,6 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   }
 })();
 </script>
-<div style="position:fixed;bottom:76px;right:12px;z-index:25;padding:6px 10px;border-radius:8px;background:#fff;color:#334155;font:12px system-ui">对话与任务已接服务端 · 麦克风用于听写</div></body>
+<div id="devBadge" style="position:fixed;bottom:76px;right:12px;z-index:25;padding:6px 10px;border-radius:8px;background:#fff;color:#334155;font:12px system-ui;transition:opacity 1s ease">演示模式</div>
+<script>setTimeout(function(){var b=document.getElementById("devBadge");if(b){b.style.opacity="0";setTimeout(function(){b.remove();},1200);}},5000);</script></body>
 </html>

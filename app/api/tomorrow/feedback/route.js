@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { store } from '@/server/store';
@@ -12,10 +11,10 @@ export const dynamic = 'force-dynamic';
 // OWN 规则版，非 user_state。撤回=删除该 feedback 记录，不影响其他任务/主题。
 // H3 影子回流：not_interested + taskId 时，服务端从任务文本派生主题（客户端不传、不信任 body.theme），
 // 使下一次同主题判断的影子层能命中（口径 EXP-H3）。
+// W3-A：POST 写端点接每 actor 每端点限流（401/403/429 由 ownerWriteSession 统一返回）。
 export async function POST(request) {
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
   let body = {};
   try { body = await request.json(); } catch (e) { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -32,7 +31,7 @@ export async function POST(request) {
     theme = body.kind === 'not_interested' ? topicKey(topicTextOfTask(task)) : null;
   }
   const fb = defaultFeedbackStore();
-  const r = fb.recordFeedback({ taskId: body.taskId, theme, kind: body.kind, actor: v.actor });
+  const r = fb.recordFeedback({ taskId: body.taskId, theme, kind: body.kind, actor: session.actor });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'conflict' ? 'demo.conflict' : 'demo.invalid_input', message: r.message }, { status: r.code === 'conflict' ? 409 : 400 });
   return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true });
 }

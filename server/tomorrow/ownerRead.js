@@ -29,6 +29,14 @@ export function ownerSession(request) {
   return {ok:true,actor:session.actor,headers};
 }
 
+// W3-A：写端点统一入口（memory/feedback/preferences 写操作）。
+// 与 ownerSession 同语义：verifyRequestSession + guardOwner + rateGate——
+// GET/HEAD 不限；写方法按 actor×method+path 记次；401/403 优先于 429（未认证不记次）。
+// 独立命名便于写端点接线审计（计划/确认/执行仍用 ownerSession）。
+export function ownerWriteSession(request) {
+  return ownerSession(request);
+}
+
 export function readForOwner(request, read) {
   const session=ownerSession(request);
   if(!session.ok)return session.response;
