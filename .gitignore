@@ -1,5 +1,7 @@
 node_modules/
 .next/
+# Local runtime data (个人运行态数据)；.data/store.json 为历史已跟踪文件，只忽略未来变更，不在此删除/重构
+.data/
 data/app.db.json
 .env.local
 *.log

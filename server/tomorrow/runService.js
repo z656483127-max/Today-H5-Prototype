@@ -177,9 +177,13 @@ function reconcileCompletedRun(taskStore, run, draftVersion) {
   }
   return null;
 }
-
 function auditWarningsOf(run) {
   return typeof run.error==='string' && run.error.startsWith('audit_degraded:') ? run.error.slice(15).split(',').filter(Boolean) : [];
+}
+
+// 冻结草案的幂等执行体：确认与恢复共用，保证同 Run 重复执行结果一致（runId/draftVersion 回写供对账匹配）。
+function planHandlerOf(run, draft) {
+  return () => ({title:draft.title,items:draft.items,evidence:draft.evidence,uncertainties:draft.uncertainties,mode:draft.mode,modeLabel:draft.modeLabel,sourceText:draft.evidence.sourceText,originalText:run.text,runId:run.id,draftVersion:run.draftVersion,schemaVersion:draft.schemaVersion,memoryRefs:run.memoryRefs||[]});
 }
 
 export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
@@ -200,7 +204,7 @@ export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='r
     const taskId=planTaskId(run.operationId);
     const queuedTask={name:draft.title,description:draft.evidence.sourceText};
     if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId,queuedTask}).ok)return bad(409,'草案已被确认或修改');
-    const handler=()=>({title:draft.title,items:draft.items,evidence:draft.evidence,uncertainties:draft.uncertainties,mode:draft.mode,modeLabel:draft.modeLabel,sourceText:draft.evidence.sourceText,originalText:run.text,runId,draftVersion,schemaVersion:draft.schemaVersion,memoryRefs:run.memoryRefs||[]});
+    const handler=planHandlerOf(run,draft);
     const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
     const task=taskStore.tasks.get(taskId);
     if(!result.ok||task?.status!=='succeeded'){taskStore.runs.updateStatus({id:runId,status:'failed',error:result.error||'task_not_completed'});return {...bad(500,result.error||'task_not_completed'),run:taskStore.runs.get(runId),task};}
@@ -237,4 +241,48 @@ export function recoverRun(taskStore, {runId, actor}) {
   if (reconciled) return reconciled;
   if (run.status === 'succeeded') return {ok:true, duplicate:true, auditWarnings:auditWarningsOf(run), run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null};
   return bad(409, '尚无匹配的已完成成果，不能恢复为成功');
+}
+
+// 业务断点恢复（显式 recover 续跑）：
+// Run 已 executing、任务已 queued（确认事务已提交、Worker 认领前进程退出）或 running 且租约过期时，
+// 通过 Worker 原子认领（claimQueued 的 lease_token fencing 保持并发唯一）继续原任务，复用冻结草案。
+// 已有成功结果直接复用（reconcileCompletedRun）；结果未知 → needs_reconciliation 对账，绝不自动成功。
+export async function resumeRun(taskStore,{runId,actor,workerId='recover-worker',memoryStore=createMemoryStore()}) {
+  const base=recoverRun(taskStore,{runId,actor});
+  if(base.ok||base.status!==409)return base;
+  const run=taskStore.runs.get(runId);
+  if(run.status==='executing'&&run.taskId===planTaskId(run.operationId)&&run.draftVersion>=1){
+    const task=taskStore.tasks.get(run.taskId);
+    if(!task)return bad(409,'任务缺失，无法恢复','task_missing');
+    if(task.status==='needs_reconciliation')return {...bad(409,'任务结果未知，需要对账','reconciliation_required'),run,task,receiptStatus:'unknown'};
+    if(!['queued','running'].includes(task.status))return base;
+    const checked=frozen(run);if(!checked.ok)return checked;
+    return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
+      const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
+      const draft=withMemoryDraft(checked.draft,context.facts);
+      const result=await runOne(taskStore,planHandlerOf(run,draft),{workerId,taskId:run.taskId,operationId:run.operationId,now:Date.now});
+      const after=taskStore.tasks.get(run.taskId);
+      if(result.claimed&&result.ok&&after?.status==='succeeded'){
+        const auditWarnings=[...new Set(result.auditWarnings||[])];
+        taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:run.taskId,error:auditWarnings.length?'audit_degraded:'+auditWarnings.join(','):null});
+        return {ok:true,recovered:true,run:taskStore.runs.get(runId),task:after,auditWarnings};
+      }
+      if(result.claimed&&!result.ok){
+        if(after?.status==='needs_reconciliation'){
+          // 结果未知：任务已转对账；Run 保持 executing 等待对账结果，不冒称失败/成功
+          return {...bad(409,'任务结果未知，需要对账','reconciliation_required'),run:taskStore.runs.get(runId),task:after,receiptStatus:result.receiptStatus};
+        }
+        taskStore.runs.updateStatus({id:runId,status:'failed',error:result.error||'task_not_completed'});
+        return {...bad(500,result.error||'task_not_completed'),run:taskStore.runs.get(runId),task:after};
+      }
+      // 本次未认领：已被并发 recover 接管
+      const reconciled=reconcileCompletedRun(taskStore,run,run.draftVersion);
+      if(reconciled)return reconciled;
+      const current=taskStore.tasks.get(run.taskId);
+      if(current?.status==='needs_reconciliation')return {...bad(409,'任务结果未知，需要对账','reconciliation_required'),run:taskStore.runs.get(runId),task:current};
+      if(current?.status==='running')return bad(409,'任务已被接管，正在执行，请稍后读回','task_in_flight');
+      return bad(409,'任务状态不可恢复为成功','task_not_recoverable');
+    });
+  }
+  return base;
 }

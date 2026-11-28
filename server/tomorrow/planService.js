@@ -14,6 +14,35 @@ export function preview(text) {
   return generateChecklist(text);
 }
 
+// 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
+function planHandlerOf(gen, text) {
+  return () => ({ title: gen.draft.title, items: gen.draft.items, evidence: gen.draft.evidence, uncertainties: gen.draft.uncertainties, mode: gen.draft.mode, modeLabel: gen.draft.modeLabel, sourceText: text });
+}
+
+// 显式恢复（断点续跑）：任务因进程在 Worker 认领前退出而停留 queued（或 running 且租约过期）时，
+// 用 Worker 原子认领继续原任务；并发只认领一次；成功复用；未知 → needs_reconciliation 对账（不自动重试）。
+export async function recoverPlan({ taskId, text, taskStore, actor }) {
+  if (!taskId || !taskStore) return { ok: false, error: 'taskId/taskStore required' };
+  const existed = taskStore.tasks.get(taskId);
+  if (!existed) return { ok: false, error: 'task not found', status: 404 };
+  if (text !== undefined && text !== null && (existed.description || '') !== text) {
+    return { ok: false, conflict: true, error: 'conflict: same operationId with different payload' };
+  }
+  const baseText = text ?? existed.description ?? '';
+  if (!baseText) return { ok: false, error: 'text required' };
+  if (existed.status === 'succeeded') return { ok: true, task: existed, duplicate: true, executed: false, recovered: false };
+  if (existed.status === 'needs_reconciliation') return { ok: false, task: existed, status: 'needs_reconciliation', error: 'task needs reconciliation' };
+  if (!['queued', 'running'].includes(existed.status)) return { ok: false, task: existed, error: 'task in state ' + existed.status };
+  const gen = generateChecklist(baseText);
+  if (!gen.ok) return { ok: false, error: gen.error };
+  const r = await runOne(taskStore, planHandlerOf(gen, baseText), { workerId: 'plan-worker', taskId, now: Date.now });
+  const t = taskStore.tasks.get(taskId);
+  if (r.claimed && r.ok && t?.status === 'succeeded') return { ok: true, task: t, result: r.result, recovered: true, executed: true };
+  if (r.claimed && !r.ok) return { ok: false, task: t, status: t?.status, receiptStatus: r.receiptStatus, error: r.error };
+  if (t?.status === 'succeeded') return { ok: true, task: t, recovered: true, executed: false };
+  return { ok: false, task: t, error: 'task in state ' + (t ? t.status : 'missing') };
+}
+
 // 幂等创建 + 执行。返回 {ok, task, result, duplicate, executed}
 export async function executePlan({ text, operationId, taskStore, actor }) {
   if (!text || !operationId || !actor) return { ok: false, error: 'text/operationId/actor required' };
@@ -25,14 +54,23 @@ export async function executePlan({ text, operationId, taskStore, actor }) {
     if ((existed.description || '') !== text) {
       return { ok: false, conflict: true, error: 'conflict: same operationId with different payload' };
     }
-    // 同载荷重复：不重复执行，返回既有成果（幂等）
-    const ok = existed.status === 'succeeded';
-    return { ok, task: existed, duplicate: true, executed: false, error: ok ? null : 'task in state ' + existed.status };
+    if (existed.status === 'succeeded') {
+      // 同载荷重复：不重复执行，返回既有成果（幂等）
+      return { ok: true, task: existed, duplicate: true, executed: false, error: null };
+    }
+    if (existed.status === 'needs_reconciliation') {
+      return { ok: false, task: existed, duplicate: true, executed: false, error: 'task needs reconciliation' };
+    }
+    if (['queued', 'running'].includes(existed.status)) {
+      // 断点自愈：上次进程在 Worker 认领前退出 → 原子续跑原任务（并发只认领一次）
+      return recoverPlan({ taskId: id, text, taskStore, actor });
+    }
+    return { ok: false, task: existed, duplicate: true, executed: false, error: 'task in state ' + existed.status };
   }
   const created = taskStore.tasks.create({ id, name: gen.draft.title, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null });
   if (!created.ok) return { ok: false, error: created.error };
   // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
-  const handler = () => ({ title: gen.draft.title, items: gen.draft.items, evidence: gen.draft.evidence, uncertainties: gen.draft.uncertainties, mode: gen.draft.mode, modeLabel: gen.draft.modeLabel, sourceText: text });
+  const handler = planHandlerOf(gen, text);
   const r = await runOne(taskStore, handler, { workerId: 'plan-worker', taskId: id, operationId, now: Date.now });
   if (!r.claimed) return { ok: false, error: 'claim failed' };
   const t = taskStore.tasks.get(id);

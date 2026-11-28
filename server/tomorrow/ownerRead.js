@@ -1,5 +1,22 @@
 import {verifyRequestSession} from '../p5/auth.js';
 import {guardOwner} from './actor.js';
+import {createActorEndpointLimiter, rateLimitRejection} from '../../lib/rateLimit.js';
+
+// H10 限流接线（整合层）：每 actor 每端点（方法+路径）滑动窗口；只对写方法记次（GET 不限）。
+// 单进程内存实现（多实例一致性 UNKNOWN，与 lib/rateLimit.js 同边界）；阈值可用 RATE_LIMIT_MAX 覆盖。
+const apiLimiter = createActorEndpointLimiter({
+  windowMs: 60000,
+  max: Number(process.env.RATE_LIMIT_MAX) > 0 ? Number(process.env.RATE_LIMIT_MAX) : 120,
+});
+
+function rateGate(request, actor) {
+  if (request.method === 'GET' || request.method === 'HEAD') return null;
+  // 合成 Request（测试）可能无 url：解析失败退化为仅按方法记次，不抛错
+  let path = '';
+  try { path = new URL(request.url).pathname; } catch (_) { path = ''; }
+  const endpoint = request.method + ' ' + path;
+  return rateLimitRejection(apiLimiter.consume(actor, endpoint));
+}
 
 // Shared single-owner demo boundary, also used before streaming or parsing writes.
 export function ownerSession(request) {
@@ -7,6 +24,8 @@ export function ownerSession(request) {
   const gate=guardOwner(session);
   const headers={'Cache-Control':'private, no-store','Vary':'x-p5-session'};
   if(!gate.ok)return {ok:false,response:Response.json({object:'error',code:gate.status===401?'demo.unauthorized':'demo.forbidden',message:gate.error},{status:gate.status,headers})};
+  const rl=rateGate(request, session.actor);
+  if(rl)return {ok:false,response:Response.json(rl.body,{status:rl.status,headers:{...headers,...rl.headers}})};
   return {ok:true,actor:session.actor,headers};
 }
 

@@ -33,6 +33,8 @@ export async function POST(req) {
   try {body=await req.json();} catch {return Response.json({object:'error',message:'无效 JSON'},{status:400,headers:session.headers});}
   if(!body || typeof body.text !== 'string' || !body.text.trim() || body.text.length>2000) return Response.json({object:'error',message:'text 需为1–2000字的非空文本'},{status:400,headers:session.headers});
   const text=body.text.trim();
+  // ⑤ 同 turn ID 串联：语音轮次透传 turnId（音频帧/ASR/LLM/TTS 同一轮次可对齐）；缺省生成（旧客户端兼容）
+  const turnId=(typeof body.turnId==='string' && /^[A-Za-z0-9._-]{1,64}$/.test(body.turnId))?body.turnId:uid('turn');
 
   const store = load();
   const userMsg = { id: uid('msg'), role: 'user', parts: [{ type: 'text', text }], createdAt: now() };
@@ -54,28 +56,35 @@ export async function POST(req) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (ev, data) => controller.enqueue(encoder.encode(sse(ev, data)));
+      const cancelled = () => { try { send('turn.cancelled', { turnId, reason: 'client_aborted' }); } catch (_) { /* 客户端已断开 */ } };
       let finalText = '';
       const toolNotes = [];
       try {
         const ms = modelStatus();
-        send('turn.started', { turnId: uid('turn'), model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
+        send('turn.started', { turnId, model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
 
 
         // 1) 工具决策（非流式 + tools）
         let decision = { content: '', toolCalls: [] };
         let providerFailed = null;
         try {
-          decision = await complete({ messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2 });
+          decision = await complete({ messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2, signal:req.signal });
           if (decision.ok === false) providerFailed = String(decision.message || 'provider_error');
         } catch (e) {
           console.error('[chat] decision failed:', e.message);
           providerFailed = String(e.message || e);
         }
+        // ④ 取消不落成功：客户端取消（或底层返回 cancelled）→ 显式取消，不保存消息、不计数
+        if (req.signal.aborted || (decision && decision.ok === false && decision.code === 'cancelled')) {
+          cancelled();
+          return;
+        }
         if (providerFailed) {
-          // 真实模型失败：显式失败，不静默回退 mock
-          finalText = `真实模型调用失败（${providerFailed}）。未回退 mock 演示，可稍后重试。`;
-          send('message.delta', { delta: finalText });
-        } else {
+          // 真实模型失败：显式 turn.failed，不把失败文案记为成功回复、不计入轮次
+          try { send('turn.failed', { turnId, code: 'provider_error', message: providerFailed, retryable: true }); } catch (_) {}
+          return;
+        }
+        {
         for (const call of decision.toolCalls || []) {
           const name = call.function?.name;
           let args = {};
@@ -106,7 +115,7 @@ export async function POST(req) {
                 .join('\n')}`,
             },
           ];
-          for await (const delta of streamText({ messages: followUp })) {
+          for await (const delta of streamText({ messages: followUp, signal:req.signal })) {
             const clean = stripToolSyntax(delta);
             if (!clean) continue;
             finalText += clean;
@@ -127,7 +136,7 @@ export async function POST(req) {
           }
         } else {
           // 2c) 决策为空 → 直接流式补一次
-          for await (const delta of streamText({ messages })) {
+          for await (const delta of streamText({ messages, signal:req.signal })) {
             const clean = stripToolSyntax(delta);
             if (!clean) continue;
             finalText += clean;
@@ -135,17 +144,24 @@ export async function POST(req) {
           }
         }
 
-        } // end else (providerFailed)
+        }
 
+        // ④ 取消不落成功：流式结束后再次确认，取消则不保存、不计数、不发 completed
+        if (req.signal.aborted) { cancelled(); return; }
         const assistantMsg = { id: uid('msg'), role: 'assistant', parts: [{ type: 'text', text: finalText }], createdAt: now(), isFinal: true };
         store.messages.push(assistantMsg);
         store.usage.turns += 1;
         save(store);
-        send('turn.completed', { messageId: assistantMsg.id, model: modelStatus(), chars: finalText.length, tools: toolNotes.map((t) => t.name) });
+        send('turn.completed', { turnId, messageId: assistantMsg.id, model: modelStatus(), chars: finalText.length, tools: toolNotes.map((t) => t.name) });
       } catch (e) {
-        send('turn.failed', { code: 'upstream_error', message: e.message, retryable: true });
+        // ④ 取消 vs 失败分离：取消 → turn.cancelled；真实错误 → turn.failed（均不落成功）
+        if (req.signal.aborted) {
+          try { send('turn.cancelled', { turnId, reason: 'client_aborted' }); } catch (_) {}
+        } else {
+          try { send('turn.failed', { turnId, code: 'upstream_error', message: String((e && e.message) || e).slice(0, 300), retryable: true }); } catch (_) {}
+        }
       } finally {
-        controller.close();
+        try { controller.close(); } catch (_) {}
       }
     },
   });
