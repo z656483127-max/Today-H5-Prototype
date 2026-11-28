@@ -33,7 +33,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
 <title>Tomorrow H5 UI</title>
@@ -65,6 +65,14 @@
   --z-sticky:10; --z-fab:20; --z-dialog:30; --z-toast:40;
   --tab-h:56px; --phone-w:480px;
   --safe-b:max(8px, env(safe-area-inset-bottom, 8px));
+  /* W5-F P1-4：安全区补 top/left/right；P2-8：布局令牌收编硬编码字面量 */
+  --safe-t:max(0px, env(safe-area-inset-top, 0px));
+  --safe-l:max(0px, env(safe-area-inset-left, 0px));
+  --safe-r:max(0px, env(safe-area-inset-right, 0px));
+  --text-2xs:11px;
+  --radius-pill:28px; --radius-bubble:18px;
+  --page-pad:16px; --sidebar-w:264px; --chat-col:720px; --task-list-w:400px; --card-min:320px; --page-max:1180px;
+  --kb:0px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -87,12 +95,14 @@ h1,h2,h3,h4,p{margin:0}
 .page.active{display:block}
 /* 动效：页面切换 iOS 推入淡入 300ms ease-out */
 @keyframes pagein{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+/* W5-F P0-1：固定居中壳专用 keyframes——终态保留 translateX(-50%)，不被 pagein 的 transform:none 覆盖 */
+@keyframes apin{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
 .page.active{animation:pagein var(--duration-base) var(--easing-entrance) both}
 @keyframes chatin{from{opacity:0}to{opacity:1}}
 .page-chat.active{animation:chatin var(--duration-base) var(--easing-entrance) both}
 /* 大标题（任务 / 记忆）：滚动时收起为毛玻璃导航栏（iOS Large Title 行为） */
 .page-head{position:sticky;top:0;z-index:9;margin:calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3);
-  padding:18px var(--space-4) 8px;border-bottom:1px solid transparent;
+  padding:calc(18px + var(--safe-t)) var(--space-4) 8px;border-bottom:1px solid transparent;
   transition:background-color var(--duration-base) var(--easing-standard),padding var(--duration-base) var(--easing-standard)}
 .page-title{font-size:var(--text-xl);font-weight:700;line-height:1.25;letter-spacing:-.02em;
   transition:font-size var(--duration-base) var(--easing-standard)}
@@ -204,9 +214,9 @@ h1,h2,h3,h4,p{margin:0}
 /* ============ 语音会话（全屏层：大形象 + 声波 + 实时字幕 + 控制区）============ */
 .voice-session{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:var(--phone-w);
   z-index:35;background:#0e0f12;color:#f2f4f7;display:flex;flex-direction:column;
-  padding:14px 20px calc(18px + var(--safe-b));box-shadow:0 0 0 1px #26282e;
+  padding:calc(14px + var(--safe-t)) max(20px,var(--safe-l)) calc(18px + var(--safe-b)) max(20px,var(--safe-r));box-shadow:0 0 0 1px #26282e;
   animation:vsin var(--duration-slow) var(--easing-entrance) both}
-@keyframes vsin{from{opacity:0;transform:translate(-50%,26px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes vsin{from{opacity:0;transform:translate(-50%,0)}to{opacity:1;transform:translate(-50%,0)}}
 .voice-session[hidden]{display:none}
 /* 语音面板包层：手机端 display:contents 不改变全屏布局；桌面端变成居中面板（见响应式段） */
 .vs-panel{display:contents}
@@ -242,14 +252,14 @@ h1,h2,h3,h4,p{margin:0}
 .vs-transcript{margin-top:20px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1;min-height:64px}
 .vs-transcript[hidden]{display:none}
 .vs-line{font-size:var(--text-base);line-height:1.6;color:#e6e9ee;max-width:92%}
-.vs-line .who{display:inline-block;font-size:11px;font-weight:700;color:#0e0f12;background:#c8cdd4;
+.vs-line .who{display:inline-block;font-size:11.5px;font-weight:700;color:#0e0f12;background:#c8cdd4;
   border-radius:var(--radius-full);padding:1px 8px;margin-right:8px;vertical-align:2px}
 .vs-line.bot .who{background:var(--color-brand);color:#fff}
 .vs-line.user{align-self:flex-end;text-align:right}
 .vs-line:empty{display:none}
 .vs-hint{font-size:var(--text-xs);color:#7d8590;text-align:center;margin:10px 0 14px}
 .vs-controls{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.vs-ctl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#9aa3ad;min-width:64px}
+.vs-ctl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#9aa3ad;min-width:64px}
 .vs-btn{width:56px;height:56px;min-width:56px;border-radius:50%;background:rgba(255,255,255,.10);color:#fff;
   display:grid;place-items:center;transition:background-color var(--duration-fast),transform var(--duration-fast)}
 .vs-btn:active{transform:scale(.94)}
@@ -330,6 +340,16 @@ h1,h2,h3,h4,p{margin:0}
 #contextExplain{margin-top:6px}
 .mine-row:disabled{opacity:.5;cursor:not-allowed}
 .plus-menu button:disabled{opacity:.45;cursor:not-allowed}
+/* W5-F P1-3：触达目标 ≥44px 命中区（视觉不变，伪元素扩命中；textarea 用 min-height） */
+.switch,.av-chip,.ctx-btn,.chip-btn,.hero-voice,.act,.cbtn,.send,.vs-caps{position:relative}
+.switch::before,.av-chip::before,.ctx-btn::before,.chip-btn::before,.hero-voice::before,
+.banner .act::before,.cbtn::before,.send::before,.vs-caps::before{content:"";position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:max(100%,44px);height:max(100%,44px)}
+.chat-composer textarea{min-height:44px}
+.vs-caps{min-height:44px}
+@supports (height:100dvh){
+  .voice-session{height:100dvh}
+}
 .strip{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;background:var(--color-surface);
   border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);
   padding:10px 14px;margin-bottom:var(--space-3);font-size:var(--text-sm);color:var(--color-ink-2)}
@@ -482,7 +502,7 @@ h1,h2,h3,h4,p{margin:0}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
 .decl{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:var(--radius-full);
   background:var(--color-warn-weak);color:var(--color-warn);border:1px solid var(--color-warn-line);
-  font-size:11px;font-weight:600;margin-left:6px;vertical-align:2px}
+  font-size:var(--text-2xs);font-weight:600;margin-left:6px;vertical-align:2px}
 .pref-row{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--color-line-soft);padding:12px 0}
 .pref-row:first-of-type{border-top:none;padding-top:4px}
 .pref-row .ic{flex:none;width:36px;height:36px;border-radius:var(--radius-md);background:var(--color-brand-weak);
@@ -526,7 +546,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .value-row{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--color-line-soft);align-items:flex-start}
 .value-row:first-of-type{border-top:none;padding-top:2px}
 .value-row .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--color-brand-weak);color:var(--color-brand-ink);
-  font-size:11px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+  font-size:var(--text-2xs);font-weight:700;display:grid;place-items:center;margin-top:1px}
 .value-row b{font-size:var(--text-sm);display:block}
 .value-row span{font-size:var(--text-sm);color:var(--color-ink-3)}
 
@@ -539,20 +559,19 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   color:var(--color-ink-3);border-radius:var(--radius-md);margin:0 2px;
   transition:color var(--duration-fast) var(--easing-standard),background-color var(--duration-fast) var(--easing-standard)}
 .tab svg{width:24px;height:24px}
-.tab span{font-size:11px;line-height:1.2;font-weight:500}
+.tab span{font-size:11.5px;line-height:1.2;font-weight:500}
 .tab.active{color:var(--color-brand)}
 .tab.active span{font-weight:700}
 .tab:active{background:var(--color-fill);transform:scale(.96)}
 /* 品牌位 Tab（明天 · Tomorrow）：迷你太阳球标（同造型缩小版：橙色渐变球 + 深棕点眼 + 小微笑），和其余线性图标 Tab 区分；选中只靠文字品牌蓝加粗（沿用 .tab.active），球本身不换色 */
 .tab-brand .tmark{width:24px;height:24px;border-radius:50%}
-.tab-brand span{font-size:10.5px;letter-spacing:.01em}
+.tab-brand span{font-size:11px;letter-spacing:.01em}
 
 /* ============ 主对话框（打开即对话 · 底部 Tab 第 1 项 · Muse 语法：双侧气泡 / 三层状态 / 范围确认 / 药丸输入条）============ */
 .page-chat{display:none}
-.page-chat.active{display:flex;flex-direction:column;position:fixed;top:0;left:50%;transform:translateX(-50%);
-  width:100%;max-width:var(--phone-w);bottom:calc(var(--tab-h) + 6px + var(--safe-b));
-  padding:0;background:var(--color-surface);z-index:5;box-shadow:0 0 0 1px var(--color-line)}
-.chat-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--color-line-soft);flex:none;
+/* W5-F P0-2/P1-6：移动定位迁入 <1024 媒体查询；基座只留展示方向（桌面 MQ 内以等特异性覆盖） */
+.page-chat.active{display:flex;flex-direction:column}
+.chat-head{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) max(12px,var(--safe-r)) 10px max(12px,var(--safe-l));border-bottom:1px solid var(--color-line-soft);flex:none;
   background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8)}
 .chat-head .tav{width:38px;height:38px}
 .chat-head .t{font-size:var(--text-base);font-weight:700}
@@ -567,13 +586,13 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .msg .who{display:flex;align-items:center;gap:6px}
 .msg .who .tav{width:20px;height:20px}
 /* Muse 语法：双侧气泡（异步/主动消息靠气泡分清边界与归属）；助手浅灰填充、用户品牌色，圆角在头像侧收小 */
-.bubble{padding:10px 13px;border-radius:18px 18px 18px 6px;background:#e9e9eb;
+.bubble{padding:10px 13px;border-radius:var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) 6px;background:#e9e9eb;
   font-size:var(--text-base);line-height:1.5}
-.msg.user .bubble{background:var(--color-brand);color:#fff;border-radius:18px 18px 6px 18px}
-.msg .meta{font-size:11px;color:var(--color-ink-4)}
-.pro-tag{font-size:10px;font-weight:700;color:var(--color-brand-ink);background:var(--color-brand-weak);
+.msg.user .bubble{background:var(--color-brand);color:#fff;border-radius:var(--radius-bubble) var(--radius-bubble) 6px var(--radius-bubble)}
+.msg .meta{font-size:11.5px;color:var(--color-ink-4)}
+.pro-tag{font-size:var(--text-2xs);font-weight:700;color:var(--color-brand-ink);background:var(--color-brand-weak);
   border-radius:var(--radius-full);padding:1px 7px}
-.demo-tag{font-size:10px;font-weight:700;color:var(--color-warn);background:var(--color-warn-weak);
+.demo-tag{font-size:var(--text-2xs);font-weight:700;color:var(--color-warn);background:var(--color-warn-weak);
   border:1px solid var(--color-warn-line);border-radius:var(--radius-full);padding:1px 7px;vertical-align:2px;margin-left:4px}
 /* 三层展开 · 第 1 层：状态条（头像即状态，一行当前动作，点开看清单） */
 .workbar{flex:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;
@@ -635,15 +654,15 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .chat-composer{flex:none;padding:10px 12px 4px;border-top:1px solid var(--color-line-soft);
   background:var(--color-surface);position:relative}
 .composer-pill{display:flex;gap:4px;align-items:flex-end;background:var(--color-surface);
-  border:1.5px solid var(--color-line);border-radius:28px;padding:4px}
+  border:1.5px solid var(--color-line);border-radius:var(--radius-pill);padding:4px}
 .composer-pill:focus-within{border-color:var(--color-brand)}
-.cbtn{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;display:grid;place-items:center;
+.cbtn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;
   color:var(--color-ink-2);flex:none}
 .cbtn:active{background:var(--color-fill)}
 .cbtn.listening{color:var(--color-danger);background:var(--color-danger-weak)}
 .chat-composer textarea{flex:1;border:none;background:transparent;padding:9px 4px;font-size:16px;
   line-height:1.45;outline:none;min-width:0;resize:none;max-height:96px;font-family:inherit;color:inherit}
-.send{width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;
+.send{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;
   background:var(--color-brand);color:#fff;display:grid;place-items:center;flex:none}
 .send:active{background:var(--color-brand-active)}
 .send.idle{background:#c7c7cc;color:#fff}
@@ -657,7 +676,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   border-radius:var(--radius-md);font-size:var(--text-sm);text-align:left}
 .plus-menu button:active{background:var(--color-fill)}
 .plus-menu svg{width:20px;height:20px;color:var(--color-ink-3);flex:none}
-.composer-note{font-size:11px;color:var(--color-ink-4);text-align:center;
+.composer-note{font-size:12px;color:var(--color-ink-4);text-align:center;
   padding:5px 0 max(8px, env(safe-area-inset-bottom, 8px))}
 
 /* ============ 首次使用引导（对话式 · 一步一步 · 每步可跳过 · 不是表单页）============ */
@@ -710,9 +729,9 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 /* ============ 外观设置（聊天主题 / 虚拟形象大小 / 模式 · 照 Muse 外观页：预览 + 主题色圆点 + 大小 + 系统/浅/深）============ */
 .appearance-page{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:var(--phone-w);
   z-index:34;background:var(--color-bg);display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--color-line);
-  animation:pagein var(--duration-base) var(--easing-entrance) both}
+  animation:apin var(--duration-base) var(--easing-entrance) both}
 .appearance-page[hidden]{display:none}
-.ap-head{display:flex;align-items:center;gap:4px;min-height:52px;padding:6px 8px;flex:none;
+.ap-head{display:flex;align-items:center;gap:4px;min-height:52px;padding:calc(6px + var(--safe-t)) max(8px,var(--safe-r)) 6px max(8px,var(--safe-l));flex:none;
   background:color-mix(in srgb, var(--color-bg) 85%, transparent);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);
   border-bottom:1px solid var(--color-line-soft)}
 .ap-head .title{font-size:var(--text-lg);font-weight:700;flex:1;text-align:center}
@@ -808,21 +827,37 @@ html[data-effective="dark"] .tav-svg{filter:brightness(1.04) drop-shadow(0 0 7px
 html[data-effective="dark"] .tav-glowc{opacity:.75}
 html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,0) 70%)}
 
-/* ============ 平板（768–1024）：内容列加宽，其余保持手机布局 ============ */
+/* ============ 手机/平板（<1024）：聊天全屏抽屉 + 视觉视口键盘兜底（W5-F P0-2/P1-6/P2-9） ============ */
+@media (max-width:1023.98px){
+  .page-chat.active{position:fixed;top:0;left:50%;transform:translateX(-50%);
+    width:100%;max-width:var(--phone-w);bottom:calc(var(--tab-h) + 7px + var(--safe-b) + var(--kb, 0px));
+    padding:0;background:var(--color-surface);z-index:5;box-shadow:0 0 0 1px var(--color-line)}
+  @supports (height:100dvh){
+    .page-chat.active{height:100dvh}
+  }
+}
+
+/* ============ 平板（768–1024）：内容列加宽 + 真两列重排（W5-F P2-7），其余保持手机布局 ============ */
 @media (min-width:768px) and (max-width:1023.98px){
-  :root{--phone-w:620px}
-  .page{padding-left:24px;padding-right:24px}
+  :root{--phone-w:620px;--page-pad:24px}
+  .page{padding-left:var(--page-pad);padding-right:var(--page-pad)}
   .hero-t{font-size:36px}
+  /* 平板两列：卡片 min-width 320px（今天 feed 内网格；记忆/我的 页面级网格，整行元素跨列） */
+  #page-today.active #feedList{display:grid;grid-template-columns:repeat(2,minmax(var(--card-min),1fr));gap:16px;align-items:start}
+  #page-memory.active,#page-mine.active{display:grid;grid-template-columns:repeat(2,minmax(var(--card-min),1fr));gap:16px;align-items:start}
+  #page-memory>.page-head,#page-memory>.strip,#page-memory>.banner{grid-column:1/-1}
+  #page-mine>.profile,#page-mine>.sec-title,#page-mine>.sec-note,#page-mine>.profile+.card{grid-column:1/-1}
+  #page-mine .card:has(#avPreview){grid-column:1/-1}
 }
 
 /* ============ 桌面（≥1024）：左侧边栏 + 内容居中限宽 + 真重排，不是把手机框放大 ============ */
 @media (min-width:1024px){
-  :root{--text-base:18px;--text-lg:24px;--text-xl:30px;--text-hero:38px}
+  :root{--text-base:18px;--text-lg:24px;--text-xl:30px;--text-hero:38px;--page-pad:44px}
   body{background:#e9e9ee}
-  .app{max-width:none;margin:0 0 0 264px;box-shadow:none;min-height:100dvh}
+  .app{max-width:none;margin:0 0 0 var(--sidebar-w);box-shadow:none;min-height:100dvh}
   .tabbar{display:none}
   /* 边栏：品牌（太阳球 + tomorrow）/ 五个入口 / 底部外观设置 */
-  .sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:264px;z-index:26;
+  .sidebar{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:var(--sidebar-w);z-index:26;
     background:var(--color-surface);border-right:1px solid var(--color-line);padding:22px 14px 18px}
   .sb-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 20px}
   .sb-brand .tav{width:42px;height:42px}
@@ -835,33 +870,34 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   .sb-item.active{background:var(--color-brand-weak);color:var(--color-brand-ink);font-weight:700}
   .sb-foot{margin-top:auto;border-top:1px solid var(--color-line-soft);padding-top:10px}
   /* 内容页：居中限宽、间距放大 */
-  .page{padding:38px 44px 76px;max-width:1180px;margin:0 auto}
-  /* 对话：整区贴边栏展开，消息列居中约 720px */
-  .page-chat{left:264px;right:0;top:0;bottom:0;transform:none;width:auto;max-width:none}
-  .chat-head{padding-left:max(12px,calc((100% - 720px)/2));padding-right:max(12px,calc((100% - 720px)/2))}
-  .chat-body{width:100%;max-width:744px;margin:0 auto;padding:22px 24px}
-  .workbar,.worklayers{padding-left:max(16px,calc((100% - 720px)/2));padding-right:max(16px,calc((100% - 720px)/2))}
+  .page{padding:38px var(--page-pad) 76px;max-width:var(--page-max);margin:0 auto}
+  /* 对话：整区贴边栏展开，消息列居中约 720px（W5-F P0-2：等特异性覆盖移动定位规则） */
+  .page-chat.active{position:fixed;left:var(--sidebar-w);right:0;top:0;bottom:0;transform:none;width:auto;max-width:none;box-shadow:none;background:var(--color-surface)}
+  .chat-head{padding-left:max(12px,calc((100% - var(--chat-col))/2));padding-right:max(12px,calc((100% - var(--chat-col))/2))}
+  .chat-body{width:100%;max-width:calc(var(--chat-col) + 24px);margin:0 auto;padding:22px 24px}
+  .workbar,.worklayers{padding-left:max(16px,calc((100% - var(--chat-col))/2));padding-right:max(16px,calc((100% - var(--chat-col))/2))}
   .chat-composer{padding-top:12px}
-  .composer-pill{max-width:720px;margin:0 auto}
-  .plus-menu{left:max(12px,calc((100% - 720px)/2))}
+  .composer-pill{max-width:var(--chat-col);margin:0 auto}
+  .plus-menu{left:max(12px,calc((100% - var(--chat-col))/2))}
   .composer-note{padding-top:8px}
-  /* 明天页：卡片两列，整行元素（问候/摘要/标题/沉默记录/参考数据）跨两列 */
+  /* 明天页：卡片两列，整行元素（问候/摘要/标题/沉默记录/参考数据/feed 容器）跨两列（W5-F P0-3：feed 真两列） */
   #page-today.active{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #page-today .card{margin-bottom:0}
   #page-today>.banner,#page-today>.hero,#page-today>.strip,#page-today>.sec-title,#page-today>.sec-note,
   #page-today>.skip-line,#page-today>.card.silence,#page-today>.card.ref-card,
-  #page-today>#insightsCard,#page-today>#mirrorLine{grid-column:1/-1}
+  #page-today>#insightsCard,#page-today>#mirrorLine,#page-today>#feedList,#page-today>#feedState{grid-column:1/-1}
+  #page-today.active #feedList{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #page-today>.sec-title{margin-top:10px}
   /* 任务页：左右两栏——左列表、右详情（详情未选时右侧给一句提示） */
   #page-tasks{max-width:none}
-  #page-tasks.active{display:grid;grid-template-columns:400px minmax(0,1fr);gap:24px;align-items:start}
+  #page-tasks.active{display:grid;grid-template-columns:var(--task-list-w) minmax(0,1fr);gap:24px;align-items:start}
   #taskListView{display:block !important}
-  #taskDetailView{display:block !important}
+  #taskDetailView{display:block !important;max-width:880px}
   #taskDetailView .backbar{display:none}
   #detailBody:empty::after{content:"从左边选一个任务，这里会显示它的结论、依据、不确定和执行过程。";
     display:block;padding:30px;border:1.5px dashed var(--color-line);border-radius:var(--radius-lg);
     background:var(--color-surface);color:var(--color-ink-3);font-size:var(--text-md);line-height:1.6}
-  .detail-actions{left:calc(264px + 44px + 400px + 24px);right:44px;width:auto;max-width:none;transform:none;
+  .detail-actions{left:calc(var(--sidebar-w) + var(--page-pad) + var(--task-list-w) + 24px);right:var(--page-pad);width:auto;max-width:none;transform:none;
     bottom:22px;border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-float)}
   /* 记忆 / 我的：放宽 + 两列 */
   #page-memory.active{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
@@ -871,21 +907,21 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   #page-mine>.profile,#page-mine>.sec-title,#page-mine>.sec-note,#page-mine>.profile + .card{grid-column:1/-1}
   #page-mine .card{margin-bottom:0}
   #page-mine .card:has(#avPreview){grid-column:1/-1}
-  /* 浮层贴边栏右侧展开；引导居中窄列、外观内容居中限宽 */
-  .onboarding{left:264px;right:0;top:0;bottom:0;transform:none;width:auto;max-width:none}
+  /* 浮层贴边栏右侧展开；引导居中窄列、外观内容居中限宽（W5-F P0-1：桌面关掉居中壳动画） */
+  .onboarding{left:var(--sidebar-w);right:0;top:0;bottom:0;transform:none;width:auto;max-width:none}
   .onboarding>*{width:100%;max-width:600px;margin-left:auto;margin-right:auto}
-  .appearance-page{left:264px;right:0;top:0;bottom:0;transform:none;width:auto;max-width:none}
-  .ap-body>*{max-width:720px;margin-left:auto;margin-right:auto}
+  .appearance-page{left:var(--sidebar-w);right:0;top:0;bottom:0;transform:none;width:auto;max-width:none;animation:none}
+  .ap-body>*{max-width:var(--chat-col);margin-left:auto;margin-right:auto}
   .ap-body>.ap-phone{margin-left:auto;margin-right:auto}
   /* 语音：居中面板而不是全屏 */
-  .voice-session{left:264px;right:0;top:0;bottom:0;transform:none;width:auto;max-width:none;
+  .voice-session{left:var(--sidebar-w);right:0;top:0;bottom:0;transform:none;width:auto;max-width:none;
     display:grid;place-items:center;background:rgba(10,10,14,.55);box-shadow:none;
     -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:vsfade var(--duration-slow) var(--easing-entrance) both}
-  .vs-panel{display:flex;flex-direction:column;width:min(540px,calc(100vw - 264px - 56px));height:min(780px,94dvh);
+  .vs-panel{display:flex;flex-direction:column;width:min(540px,calc(100vw - var(--sidebar-w) - 56px));height:min(780px,94dvh);
     background:#0e0f12;border:1px solid #26282e;border-radius:28px;padding:20px 22px calc(18px + var(--safe-b));
     box-shadow:0 24px 64px rgba(0,0,0,.35);overflow:hidden}
   @keyframes vsfade{from{opacity:0}to{opacity:1}}
-  .toast{left:calc(50% + 132px);bottom:28px}
+  .toast{left:calc(50% + (var(--sidebar-w) / 2));bottom:28px}
 }
 /* 桌面 hover 反馈：悬停高亮 + 指针（仅真有悬停能力的设备） */
 @media (min-width:1024px) and (hover:hover){
@@ -1746,6 +1782,14 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
      原则：只换数据源与状态；DOM 结构与 class 沿用 Muse 交付（1:1），拿不到的数据显示空态/未提供，不编造。
      会话：POST /api/tomorrow/session（需 TOMORROW_DEMO_SESSION=1）→ 每个请求带 x-p5-session。
      401/403：清会话 → 顶部重连条（重连 = 重新签发 + 重试当前区）。 */
+  /* W5-F P1-4：键盘兜底——visualViewport 缩小量写入 --kb（iOS Safari 键盘只缩 visualViewport） */
+  if(window.visualViewport){
+    var vv = window.visualViewport;
+    var applyKb = function(){ document.documentElement.style.setProperty('--kb', Math.max(0, (window.innerHeight || 0) - (vv.height || 0)) + 'px'); };
+    vv.addEventListener('resize', applyKb);
+    vv.addEventListener('scroll', applyKb);
+    applyKb();
+  }
   var TM_SESSION = null;
   var tmBannerEl = null;
   var tmLastRetry = null;
