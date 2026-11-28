@@ -76,12 +76,27 @@ export function generateChecklist(text) {
   const day = DAY.find((d) => source.includes(d)) || '';
   const title = (day ? day + '行动清单' : '行动清单') + '（' + items.length + ' 项）';
 
+  // W1-C：refs 与 quotes 数量、顺序对齐（evidenceChain 契约"refs 与 quotes 逐项对齐"名实相符）。
+  // 同一句被逗号切成多个 item 时共享同一 sourceQuote：quotes 去重，refs 同步去重——
+  // 每条去重 quote 的 ref 指向"引入它的第一个 item"，不再产生多于 quotes 的越界 ref。
+  const quotes = [];
+  const refs = [];
+  const quoteItemIndex = new Map();
+  for (let i = 0; i < items.length; i++) {
+    const q = items[i].sourceQuote;
+    if (!quoteItemIndex.has(q)) {
+      quoteItemIndex.set(q, i);
+      quotes.push(q);
+      refs.push('item:' + i);
+    }
+  }
+
   return {
     ok: true,
     draft: {
       title,
       items,
-      evidence: buildEvidence({ sourceText: source, quotes: [...new Set(items.map((i) => i.sourceQuote))], refs: items.map((_, i) => 'item:' + i) }),
+      evidence: buildEvidence({ sourceText: source, quotes, refs }),
       uncertainties,
       mode: 'rule',
       modeLabel: '规则演示（模拟生成）',

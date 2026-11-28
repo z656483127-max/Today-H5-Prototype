@@ -5,9 +5,10 @@ import { guardOwner, expectedActor } from '@/server/tomorrow/actor';
 import { store } from '@/server/store';
 import { applyPrefsToDecision } from '@/server/tomorrow/preferences';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { shadowFor, topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
+import { shadowFor } from '@/server/tomorrow/feedbackShadow';
 
 import { applyFeedbackDecision } from '@/server/tomorrow/feedbackDecision';
+import { applyContext, CONTEXTS, CONTEXT_LABEL } from '@/server/tomorrow/contextDecision';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +16,16 @@ export const dynamic = 'force-dynamic';
 // 偏好对呈现生效：偏好含「简洁」→ give_now 降级 give_brief。
 // 反馈/任务状态生效（OWN 规则版，非 user_state）：muted 不出现；deferred 显示「稍后」并在到期后恢复。
 // 泳道F：dismiss 不再让卡片消失——保留为 skip 并回带 feedbackItems（可撤回），与 not_interested 同构；shadow 仍只认 not_interested。
+// 情境面板（规则版，演示专用）：读请求头 x-tomorrow-context（合法值 work/commute/rest）在现有决策链
+//   （muted > feedback > disposition > preference > context > 默认）之后应用，只作用于 give_now；
+//   reason 如实标注「演示情境（规则版）」。非 user_state：不伪造、不推断容量/情境/关系/时机四参数（server/tomorrow/contextDecision.js）。
 // VOCAB-C3：此处 4 态是 L3「呈现 decision」（give_now/give_brief/later/skip），不是 L4 投递状态机（材料 act 9 态，规划未实现），勿与 L1 准入/L2 期望 route 混称。规格：target/VOCAB-判断与呈现状态词汇分层规格-v1.md
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
+  const ctxRaw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
+  const ctx = CONTEXTS.includes(ctxRaw) ? ctxRaw : null;
   const actor = expectedActor();
   const prefs = store.explicitPrefs.listByOwner(actor);
   const fb = defaultFeedbackStore();
@@ -57,11 +63,18 @@ export async function GET(request) {
           : decision === 'give_brief' ? '给简洁形态'
             : decision === 'later' ? (ts.state === 'deferred' ? '已标记稍后（到期自动恢复）' : '用户标记稍后')
               : '执行未成功，不给';
+    const reasonBefore = 'OWN 规则版：' + decisionReason + (applied.reasonSuffix || '') + (adjusted.policy.applied ? '；根据有效的同主题反馈改为简洁呈现（可撤回）' : '');
+    // 情境面板：在现有决策链之后应用（只作用于 give_now），reason 如实标注演示口径。
+    const contextual = applyContext({ context: ctx, decision, reason: reasonBefore });
+    const finalDecision = contextual.decision;
+    const finalReason = ctx
+      ? contextual.reason + '（演示情境（规则版）：' + (CONTEXT_LABEL[ctx] || ctx) + '）'
+      : contextual.reason;
     feeds.push({
       id: t.id,
       brief: briefOf(t),
-      decision,
-      reason: 'OWN 规则版：' + decisionReason + (applied.reasonSuffix || '') + (adjusted.policy.applied ? '；根据有效的同主题反馈改为简洁呈现（可撤回）' : ''),
+      decision: finalDecision,
+      reason: finalReason,
       source: '原文依据：' + (t.description || ''),
       title: t.name,
       executionStatus: t.status,
@@ -72,7 +85,6 @@ export async function GET(request) {
       feedbackItems: fb.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
       shadow,
       feedbackPolicy: adjusted.policy,
-      shadowTopic: topicKey(topicTextOfTask(t)),
     });
   }
   return NextResponse.json({ object: 'feed', items: feeds, mode: 'rule', modeLabel: '规则演示（模拟生成）' });

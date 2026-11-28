@@ -11,6 +11,20 @@ function err(code, message, status) {
   return NextResponse.json({ object: 'error', code, message }, { status });
 }
 
+// 缺口A（W1-B）：详情读口与 feed 条目形状对齐——补双轴（executionStatus/disposition）与标题/成果摘要。
+// 向后兼容：spread 保留 store 行全部旧字段，只新增 title/executionStatus/summary 并归一 disposition 默认值。
+function projectTask(t) {
+  if (!t) return null;
+  const summary = (t.result && typeof t.result === 'object' && typeof t.result.title === 'string' && t.result.title) ? t.result.title : null;
+  return {
+    ...t,
+    title: t.name,
+    executionStatus: t.status,
+    disposition: t.disposition || 'pending',
+    summary,
+  };
+}
+
 export async function GET(request, { params }) {
   const { taskId } = await params;
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
@@ -18,7 +32,7 @@ export async function GET(request, { params }) {
   if (!g.ok) return err(g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', g.error, g.status);
   const task = store.tasks.get(String(taskId || ''));
   if (!task) return err('demo.not_found', '任务不存在', 404);
-  return NextResponse.json({ object: 'task', task });
+  return NextResponse.json({ object: 'task', task: projectTask(task) });
 }
 
 export async function POST(request, { params }) {

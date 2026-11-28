@@ -962,140 +962,17 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <p class="small" id="feedStateText"></p>
       <button class="btn btn-ghost" type="button" id="feedRetry">重试</button>
     </div>
-    <!-- 以下为 Muse 交付的原型卡片：仅作视觉参照，运行时隐藏，只渲染真实数据 -->
-    <div id="feedPrototype" hidden>
-    <!-- STATE: give_brief（简报卡：结论先行，不超过 3 句） -->
-    <article class="card brief-card rise" style="--i:3">
-      <div class="jcard">
-        <div class="top"><span class="tag tag-brief">简洁形态 · 简报</span><span class="time">9:00 已推送<span class="ph">占位</span></span></div>
-        <h3>今日简报</h3>
-        <p>方案已更新完，今天内可发出；供应商报价只差税率一项待确认。日历同步还在执行中，结果出来会第一时间告诉你。</p>
-      </div>
-    </article>
 
-    <!-- STATE: give_now（现在给，四层齐全 + 判断理由） -->
-    <article class="card jcard rise" style="--i:4" data-card>
-      <div class="top"><span class="tag tag-now">● 现在给</span><span class="time">今天 9:00 已推送<span class="ph">占位</span></span></div>
-      <h3>整理项目方案</h3>
-      <p class="why">判断：<b>方案今天内就要发出，晚了就误事</b>，所以现在给。</p>
-      <div class="judge" aria-label="判断输入">
-        <span>容量 <b>够</b></span><span>情境 <b>工作</b></span><span>关系 <b>核心</b></span><span>时机 <b>合适</b></span>
-      </div>
-      <p class="layer-lab">结论</p>
-      <p class="conclusion">方案已按上次讨论更新，共 3 处改动，今天内可以发出。</p>
-      <p class="uncertain">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg>
-        <span>不确定：客户是否接受第三处改动，等你确认。</span>
-      </p>
-      <button class="fold-toggle" type="button" aria-expanded="false" data-fold>
-        <span>依据与出处 · 2 项</span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div class="fold-body">
-        <p class="layer-lab">依据</p>
-        <blockquote>“第三处改成按周汇报，不要按月。”（占位，来自对话原文）</blockquote>
-        <p class="layer-lab">出处</p>
-        <ul>
-          <li>项目方案 v2（占位）· 今天 8:50</li>
-          <li>与客户的对话记录（占位）· 昨天 17:20</li>
-        </ul>
-      </div>
-      <div class="feed-actions">
-        <button class="chip-btn" type="button" data-feed="有用">有用</button>
-        <button class="chip-btn" type="button" data-feed="不感兴趣">不感兴趣</button>
-        <button class="chip-btn" type="button" data-feed="忽略">忽略</button>
-      </div>
-      <div class="card-actions">
-        <button class="btn btn-primary" type="button" data-act="done">完成</button>
-        <button class="btn btn-ghost" type="button" data-act="later">稍后</button>
-        <button class="btn btn-quiet" type="button" data-act="mute">不再提醒</button>
-      </div>
-    </article>
-
-    <!-- STATE: reform（改形态：内容重要但此刻容量不够 → 改成一句话摘要，B2 四态之一） -->
-    <article class="card jcard rise" style="--i:5" data-card>
-      <div class="top"><span class="tag tag-reform">● 改形态</span><span class="time">8:40<span class="ph">占位</span></span></div>
-      <h3>联系供应商确认报价</h3>
-      <p class="why">判断：<b>内容重要，但你此刻容量紧</b>——先改成一句话给你，细节收进详情，不整段压过来。</p>
-      <div class="judge" aria-label="判断输入">
-        <span>容量 <b>紧</b></span><span>情境 <b>工作</b></span><span>关系 <b>核心</b></span><span>时机 <b>合适</b></span>
-      </div>
-      <p class="layer-lab">结论（一句话形态）</p>
-      <p class="conclusion">报价单已收到，只差税率一项未确认，确认后可以下单。</p>
-      <button class="fold-toggle" type="button" aria-expanded="false" data-fold>
-        <span>完整形态 · 依据与出处 2 项</span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div class="fold-body">
-        <p class="layer-lab">依据</p>
-        <blockquote>“税率按 13% 还是 6% 开，你定一下，我这边按你的开。”（占位，来自对话原文）</blockquote>
-        <p class="layer-lab">不确定</p>
-        <p style="font-size:var(--text-sm);color:var(--color-ink-2)">供应商是哪位联系人，没有信息，我没有编一个给你。</p>
-        <p class="layer-lab">出处</p>
-        <ul>
-          <li>供应商报价单（占位）· 今天 8:40</li>
-          <li>与供应商的对话记录（占位）· 昨天 17:20</li>
-        </ul>
-      </div>
-      <div class="card-actions">
-        <button class="btn btn-primary" type="button" data-act="done">完成</button>
-        <button class="btn btn-ghost" type="button" data-act="later">稍后</button>
-        <button class="btn btn-quiet" type="button" data-act="mute">不再提醒</button>
-      </div>
-    </article>
-
-    <!-- STATE: give_brief（简洁形态：标题 + 一句结论，≤3 句） -->
-    <article class="card jcard rise" style="--i:6">
-      <div class="top"><span class="tag tag-brief">● 简洁形态</span><span class="time">8:30<span class="ph">占位</span></span></div>
-      <h3>今日天气：多云，18–24℃</h3>
-      <p class="conclusion" style="font-size:var(--text-sm);color:var(--color-ink-2)">出门不用带伞，傍晚起风带件外套。依据与出处在详情里，不在这里展开。</p>
-    </article>
-
-    <!-- STATE: later（延后：已保存未丢失，明天 9:00 到期自动恢复） -->
-    <article class="card jcard rise" style="--i:7" data-card>
-      <div class="top"><span class="tag tag-later">● 稍后 · 明天 9:00 再给</span><span class="time">已保存，未丢失<span class="ph">占位</span></span></div>
-      <h3>同步日历到今日卡片</h3>
-      <p class="why">判断：<b>这是明天的事，今天推只会打扰</b>；到期自动恢复，不用你再找，也不用手动生成。</p>
-      <div class="judge" aria-label="判断输入">
-        <span>容量 <b>够</b></span><span>情境 <b>工作</b></span><span>关系 <b>核心</b></span><span>时机 <b>可延后</b></span>
-      </div>
-      <p class="layer-lab">结论</p>
-      <p class="conclusion" style="font-size:var(--text-sm);color:var(--color-ink-2)">已推迟到明天 9:00，到期自动恢复。</p>
-      <div class="card-actions">
-        <button class="btn btn-ghost" type="button" data-act="wake">现在就看</button>
-        <button class="btn btn-quiet" type="button" data-act="mute">不再提醒</button>
-      </div>
-    </article>
-
-    <!-- STATE: skip（不给：弱化占位，不出现正文） -->
-    <p class="skip-line rise" style="--i:8">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-2.9 3.9M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
-      <span>1 张卡片判断为不给（占位）：与此刻无关，且你此前对同类内容反馈过“不感兴趣”。原文未展开，不编造。</span>
-    </p>
-    </div><!-- /feedPrototype -->
-
-    <!-- STATE: silence（今天没说的：识别 / 推了 / 没说 + 双轨原则，05 原型沉默记录） -->
+    <!-- 今天没说的：用 GET /api/tomorrow/feed 真实统计（later 与 skip 的条数与标题清单；无数据显示空态） -->
     <h2 class="sec-title">今天没说的</h2>
     <p class="sec-note">系统仍在工作：沉默是主动决定不做，不是停了。每条留痕、可唤醒。</p>
-    <div class="card silence">
+    <div class="card silence" id="silenceCard" data-later="0" data-skip="0">
       <div class="counts">
-        <div class="c"><b>7</b><span>识别到（占位）</span></div>
-        <div class="c"><b>4</b><span>推给你了（占位）</span></div>
-        <div class="c"><b>3</b><span>没说（占位）</span></div>
+        <div class="c"><b id="silenceLaterCount">—</b><span>稍后（later）</span></div>
+        <div class="c"><b id="silenceSkipCount">—</b><span>没说（skip）</span></div>
       </div>
-      <div class="silence-item">
-        <p class="t">你正在开会，这条不急（占位）</p>
-        <p class="r">候选：报名截止还有 9 天。会中推送只会制造焦虑，改到今晚合并进简报。</p>
-      </div>
-      <div class="silence-item">
-        <p class="t">依据只有一条，暂不推（占位）</p>
-        <p class="r">候选：这个客户可能要跑。仅 1 条弱信号，错报更贵，宁可少说。</p>
-        <button class="wake" type="button" data-act="wake">这条其实该告诉我</button>
-      </div>
-      <div class="silence-item">
-        <p class="t">安静时段压后（占位）</p>
-        <p class="r">候选：明日天气转凉。非紧急，压到明早问候里合并一句。</p>
-      </div>
+      <div id="silenceList"></div>
+      <p class="small" id="silenceEmpty" hidden>今天没有需要安静的提醒</p>
     </div>
 
     <!-- STATE: ref-collapsed（参考数据默认折叠，明确标为参考、不是任务） -->
@@ -1748,10 +1625,6 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       });
     });
   });
-  $$(".silence-item [data-act='wake']").forEach(function(btn){
-    btn.addEventListener("click", function(){ showToast("已记下：这条下次直接告诉你（占位）"); });
-  });
-
   /* 只留卡片本身的判断理由 */
 
   /* ---------- 任务数据与列表 ---------- */
@@ -1820,32 +1693,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
   }
-  TASKS.forEach(function(task, idx){
-    var el = document.createElement("article");
-    el.className = "task-card rise";
-    el.style.setProperty("--i", idx);
-    el.setAttribute("role","button"); el.setAttribute("tabindex","0");
-    el.setAttribute("aria-label","查看任务：" + task.title);
-    var html = '<span class="line1"><span class="title">' + task.title + '（占位）</span>' +
-      '<span class="time">' + task.time + '（占位）</span></span>' +
-      '<span class="axes"><span class="tag ' + task.exec.cls + '">' + task.exec.label + '</span>' +
-      '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span></span>';
-    if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
-    html += '<span class="idrow"><span class="taskid tag-mono">' + task.id + '（占位）</span>' +
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span>';
-    if(task.hint){ html += '<span class="hint">' + task.hint + '</span>'; }
-    el.innerHTML = html;
-    el.addEventListener("click", function(e){
-      if(e.target.closest(".idrow")){
-        e.stopPropagation();
-        copyText(task.id, function(){ showToast("已复制 taskId（占位）"); });
-        return;
-      }
-      openDetail(idx);
-    });
-    el.addEventListener("keydown", function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openDetail(idx); } });
-    taskList.appendChild(el);
-  });
+  /* 启动期不再渲染硬编码任务（旧 TASKS.forEach 假任务闪现已移除）：任务列表只由异步真实路径 loadTomorrowTasks 渲染。 */
 
   /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
   var listView = $("#taskListView"), detailView = $("#taskDetailView"), detailBody = $("#detailBody");
@@ -2387,6 +2235,35 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         : "今天还没有需要你知道的卡片——等任务成果落下来，我再叫你。";
     }
   }
+  /* ---------- 今天没说的：从 feed 真实统计 later 与 skip（条数 + 标题清单；无数据显示空态） ---------- */
+  function tmUpdateSilence(items){
+    var card = $("#silenceCard"), list = $("#silenceList");
+    if(!card || !list){ return; }
+    items = Array.isArray(items) ? items : [];
+    var later = items.filter(function(x){ return x.decision === "later"; });
+    var skip = items.filter(function(x){ return x.decision === "skip"; });
+    card.setAttribute("data-later", String(later.length));
+    card.setAttribute("data-skip", String(skip.length));
+    var lc = $("#silenceLaterCount"), sc = $("#silenceSkipCount");
+    if(lc){ lc.textContent = later.length; }
+    if(sc){ sc.textContent = skip.length; }
+    list.replaceChildren();
+    var empty = $("#silenceEmpty");
+    if(empty){ empty.hidden = later.length + skip.length > 0; }
+    function row(item, kind){
+      var el = tmText("div", "silence-item");
+      el.setAttribute("data-silence-item", item.id);
+      el.setAttribute("data-decision", kind);
+      el.appendChild(tmText("p", "t", item.title || item.id));
+      var r = kind === "later"
+        ? ("已延后" + (item.deferredUntil ? "，到期 " + (tmTimeLabel(item.deferredUntil) || "自动恢复") : "，到期自动恢复"))
+        : ("判断：" + (item.reason || "已按规则判为不给"));
+      el.appendChild(tmText("p", "r", r));
+      list.appendChild(el);
+    }
+    later.forEach(function(item){ row(item, "later"); });
+    skip.forEach(function(item){ row(item, "skip"); });
+  }
   function tmUpdateStrips(){
     function put(id, n, unit){
       var el = $("#" + id);
@@ -2468,7 +2345,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       card.appendChild(why);
     }
     if(item.shadow && item.shadow.downgraded){
-      card.appendChild(tmText("p", "small", "影子回流（未改变本次呈现）：" + item.shadow.reason));
+      var shadowNote = tmText("p", "small shadow-note", "已根据同主题反馈调整呈现（可撤回）：" + item.shadow.reason);
+      shadowNote.setAttribute("data-shadow-note", "1");
+      card.appendChild(shadowNote);
     }
     if(item.decision === "give_now" || item.decision === "give_brief"){
       var brief = item.brief || {};
@@ -2554,6 +2433,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         tmFeedState("ok");
       }
       tmUpdateHero(items.length);
+      tmUpdateSilence(items);
       tmUpdateStrips();
     } catch(error){
       if(!feedList.childElementCount){ tmFeedState("error", "今日卡片读取失败：" + error.message); }
@@ -2859,7 +2739,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   /* ---------- 偏好：GET/POST /preferences + DELETE /preferences/[id] ---------- */
   var PREF_SLOTS = [
     { text:"明天的事明天 9 点再推", desc:"延后类卡片的默认再给时间。" },
-    { text:"简报不超过 3 句", desc:"简洁形态卡片的默认篇幅（偏好含「简洁」会降级呈现）。" },
+    { text:"简报给我简洁形态", desc:"服务端判据：偏好文本含「简洁」时，简报类卡片默认以简洁形态呈现。" },
     { text:"晚上 10 点后不推新卡", desc:"急事除外，急事的定义由你确认。" },
     { text:"发送前先确认", desc:"代拟的消息先弹确认卡，你点了才发。" }
   ];

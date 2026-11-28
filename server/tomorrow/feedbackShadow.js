@@ -1,5 +1,6 @@
 // H3 影子回流（OWN 规则版，非 user_state）：actor+topic 作用域 + TTL + 版本。
-// 影子 = 只输出建议（shadow），不改变 feed 呈现 decision——先影子后开放（口径见 target/EXP-H3-影子回流实验口径-v1.md）。
+// 影子 = 计算建议（shadow）；是否叠加到呈现由 feedbackDecision.applyFeedbackDecision 决定——
+// 当前对 give_now 生效（降为 give_brief，撤回反馈即恢复），不再是"只建议不生效"（口径修正：以代码为准）。
 // 作用域：actor + theme(=topicKey) 精确匹配；仅 kind='not_interested' 驱动（dismiss 只作用于单卡，不进影子）。
 // 撤回 = feedback 记录删除后影子自动不再命中（读实时 feedback 列表，无独立影子状态）。
 import { createHash } from 'node:crypto';
@@ -55,7 +56,7 @@ export function shadowFor({ store, actor, task, now = Date.now, ttlMs = DEFAULT_
   return {
     version: SHADOW_VERSION,
     downgraded: true,
-    reason: 'shadow: ' + active.length + ' 条同主题 not_interested 在有效期内（建议降级，未改变呈现）',
+    reason: '同主题反馈生效（' + active.length + ' 条 not_interested 在有效期内）：已调整呈现，可撤回',
     matchedFeedbackIds: active.map((f) => f.feedbackId),
     expiresAt,
   };
