@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { guardOwner } from '@/server/tomorrow/actor';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { applyDisposition } from '@/server/tomorrow/taskDisposition';
 import { recoverPlan } from '@/server/tomorrow/planService';
 import { store } from '@/server/store';
@@ -39,15 +40,16 @@ export async function GET(request, { params }) {
 
 export async function POST(request, { params }) {
   const { taskId } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return err(g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', g.error, g.status);
+  // W4-V 交叉验证缺口：处置/recover 为写端点，接 ownerWriteSession 限流（401/403 优先，429 每 actor×method+path）
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const v = session.actor;
   let body = {};
   try { body = await request.json(); } catch (e) { return err('demo.invalid_json', '无效 JSON', 400); }
   const action = typeof body.action === 'string' ? body.action.trim() : '';
   if (action === 'recover') {
     // 断点恢复：任务因进程在 Worker 认领前退出而停留 queued → 原子认领继续原任务；未知 → 对账
-    const r = await recoverPlan({ taskId: String(taskId || ''), taskStore: store, actor: v.actor });
+    const r = await recoverPlan({ taskId: String(taskId || ''), taskStore: store, actor: v });
     if (!r.ok) {
       return err(
         r.status === 404 ? 'demo.not_found' : r.conflict ? 'demo.conflict' : r.status === 'needs_reconciliation' ? 'demo.reconciliation_required' : 'demo.storage_error',
@@ -55,9 +57,9 @@ export async function POST(request, { params }) {
         r.status === 404 ? 404 : 409,
       );
     }
-    return NextResponse.json({ object: 'task', task: r.task, recovered: r.recovered, executed: r.executed, duplicate: r.duplicate, action });
+    return NextResponse.json({ object: 'task', task: projectTask(r.task), recovered: r.recovered, executed: r.executed, duplicate: r.duplicate, action });
   }
   const r = applyDisposition(store, String(taskId || ''), action);
   if (r.status !== 200) return err(r.status === 404 ? 'demo.not_found' : r.status === 400 ? 'demo.invalid_action' : r.status === 409 ? 'demo.illegal_transition' : 'demo.storage_error', r.error || '失败', r.status);
-  return NextResponse.json({ object: 'task', task: r.task, unchanged: r.unchanged, action });
+  return NextResponse.json({ object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action });
 }

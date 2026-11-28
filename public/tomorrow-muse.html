@@ -389,6 +389,12 @@ h1,h2,h3,h4,p{margin:0}
 .silence .counts .c b{display:block;font-size:var(--text-lg);line-height:1.3}
 .silence .counts .c span{font-size:var(--text-xs);color:var(--color-ink-3)}
 .silence-item{border-top:1px solid var(--color-line-soft);padding:10px 0}
+.insight-item{border-top:1px solid var(--color-line-soft);padding:10px 0}
+.insight-item:first-of-type{border-top:none}
+.insight-item .t{font-size:var(--text-sm);font-weight:600}
+.insight-item ul{margin-top:4px}
+.insight-item li{font-size:var(--text-sm);color:var(--color-ink-3)}
+#mirrorLine{font-size:var(--text-xs);color:var(--color-ink-3);margin:6px 2px var(--space-3)}
 .silence-item:first-of-type{border-top:none}
 .silence-item .t{font-size:var(--text-sm);font-weight:600}
 .silence-item .r{font-size:var(--text-sm);color:var(--color-ink-3)}
@@ -843,7 +849,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   #page-today.active{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
   #page-today .card{margin-bottom:0}
   #page-today>.banner,#page-today>.hero,#page-today>.strip,#page-today>.sec-title,#page-today>.sec-note,
-  #page-today>.skip-line,#page-today>.card.silence,#page-today>.card.ref-card{grid-column:1/-1}
+  #page-today>.skip-line,#page-today>.card.silence,#page-today>.card.ref-card,
+  #page-today>#insightsCard,#page-today>#mirrorLine{grid-column:1/-1}
   #page-today>.sec-title{margin-top:10px}
   /* 任务页：左右两栏——左列表、右详情（详情未选时右侧给一句提示） */
   #page-tasks{max-width:none}
@@ -1004,6 +1011,18 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <div id="silenceList"></div>
       <p class="small" id="silenceEmpty" hidden>今天没有需要安静的提醒</p>
     </div>
+
+    <!-- 回头再看（预判 L1 · 规则版）：GET /api/tomorrow/insights；仅事实与出处，不做预测 -->
+    <h2 class="sec-title">回头再看</h2>
+    <p class="sec-note">你反复提到的事，这里只列事实与出处，不做预测。</p>
+    <div class="card" id="insightsCard">
+      <p class="small" id="insightsNote">仅事实与出处 · 不做预测（规则版）</p>
+      <div id="insightsList"></div>
+      <p class="small" id="insightsEmpty" hidden>暂无可回溯的事实</p>
+      <p class="small" id="insightsError" hidden>回头再看读取失败：<span id="insightsErrorText"></span></p>
+      <button class="btn btn-ghost" type="button" id="insightsRetry" hidden>重试</button>
+    </div>
+    <p class="small" id="mirrorLine">照见 · 记录不评价：已完成 — · 延后 — · 拒绝 —（由真实数据计数，无评分、无连续天数）</p>
 
     <!-- STATE: ref-collapsed（参考数据：健康/日历未接入 → 诚实空态，不显示硬编码数字） -->
     <div class="card ref-card" style="padding-top:6px;padding-bottom:6px">
@@ -1965,6 +1984,64 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       else { el.textContent = "模型：状态未知"; el.setAttribute("data-model-status", "unknown"); }
     } catch(e){ el.textContent = "模型：状态未知"; el.setAttribute("data-model-status", "unknown"); }
   }
+  /* ---------- 回头再看（预判 L1 · 规则版）：GET /api/tomorrow/insights，仅事实与出处、不做预测 ---------- */
+  async function loadInsights(){
+    var list = $("#insightsList"), empty = $("#insightsEmpty"), err = $("#insightsError"), retry = $("#insightsRetry");
+    if(!list){ return; }
+    list.replaceChildren();
+    empty.hidden = true; err.hidden = true; retry.hidden = true;
+    try {
+      var data = await tomorrowRequest("/insights");
+      var items = Array.isArray(data.items) ? data.items : [];
+      if(!items.length){ empty.hidden = false; }
+      items.forEach(function(item){ list.appendChild(tmInsightItem(item)); });
+    } catch(error){
+      err.hidden = false;
+      $("#insightsErrorText").textContent = error && error.message ? error.message : "未知错误";
+      retry.hidden = false;
+    }
+  }
+  function tmInsightItem(item){
+    var el = tmText("div", "insight-item");
+    el.setAttribute("data-insight-topic", String(item.topic || ""));
+    el.setAttribute("data-insight-count", String(item.count || 0));
+    el.appendChild(tmText("p", "t", "你提过 " + (item.count || 0) + " 次 " + (item.topic || "")));
+    var sources = Array.isArray(item.sources) ? item.sources : [];
+    var ul = tmText("ul");
+    sources.slice(0, 3).forEach(function(s){
+      var at = s && s.at ? (" · " + tmTimeLabel(s.at)) : "";
+      ul.appendChild(tmText("li", "", (s && s.text ? s.text : "") + at));
+    });
+    if(sources.length > 3){ ul.appendChild(tmText("li", "", "等 " + sources.length + " 处")); }
+    el.appendChild(ul);
+    return el;
+  }
+  /* ---------- 照见 · 记录不评价：由 /tasks + /feed 真实计数派生（无评分、无连续天数，不硬编码） ---------- */
+  async function tmUpdateMirror(){
+    var el = $("#mirrorLine");
+    if(!el){ return; }
+    var done = 0, deferred = 0, skip = 0, tasksOk = false, feedOk = false;
+    try {
+      var data = await tomorrowRequest("/tasks?limit=50");
+      var list = Array.isArray(data.items) ? data.items : [];
+      list.forEach(function(t){ if(t.disposition === "done"){ done++; } });
+      tasksOk = true;
+    } catch(e){ /* 读取失败：保持 —，不伪造 */ }
+    try {
+      var feed = await tomorrowRequest("/feed");
+      var items = Array.isArray(feed.items) ? feed.items : [];
+      items.forEach(function(x){ if(x.decision === "later"){ deferred++; } else if(x.decision === "skip"){ skip++; } });
+      feedOk = true;
+    } catch(e){ /* 读取失败：保持 —，不伪造 */ }
+    el.setAttribute("data-done", String(done));
+    el.setAttribute("data-deferred", String(deferred));
+    el.setAttribute("data-skip", String(skip));
+    el.textContent = (tasksOk || feedOk)
+      ? ("照见 · 记录不评价：已完成 " + done + " · 延后 " + deferred + " · 拒绝 " + skip + "（由真实数据计数，无评分、无连续天数）")
+      : "照见 · 记录不评价：数据读取失败（由真实数据计数，无评分、无连续天数）";
+  }
+  var insightsRetryBtn = $("#insightsRetry");
+  if(insightsRetryBtn){ insightsRetryBtn.addEventListener("click", function(){ void loadInsights(); }); }
   function tmUpdateStrips(){
     function put(id, n, unit){
       var el = $("#" + id);
@@ -2138,6 +2215,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       tmUpdateStrips();
       void tmUpdatePresence();
       void tmUpdateModelStatus();
+      void loadInsights();
+      void tmUpdateMirror();
     } catch(error){
       if(!feedList.childElementCount){ tmFeedState("error", "今日卡片读取失败：" + error.message); }
       else { showToast("刷新失败：" + error.message); }
@@ -2676,6 +2755,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       loadTasks: function(){ return loadTomorrowTasks(); },
       state: function(){ return { session: !!TM_SESSION, feedCount: Object.keys(tmFeedItems).length, prefs: tmPrefs.length, muted: tmMutedCount(), deferred: (tmTaskStates.deferred || []).length, counts: Object.assign({}, tmCounts) }; },
       feedItem: function(id){ return tmFeedItems[id] || null; },
+      insightItem: tmInsightItem,
+      loadInsights: function(){ return loadInsights(); },
+      mirror: function(){ return tmUpdateMirror(); },
       setToken: function(token){ TM_SESSION = token || null; },
       clearToken: function(){ TM_SESSION = null; },
       setSessionFail: function(on){ tmDebugSessionFail = !!on; },
