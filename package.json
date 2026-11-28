@@ -15,9 +15,9 @@
     "test:tck": "node --test server/tck/actions.test.mjs"
   },
   "dependencies": {
-    "next": "15.5.6",
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
+    "next": "^15.5.10",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
     "zod": "3.24.1"
   }
 }
