@@ -58,7 +58,7 @@
   /* 判断四态色（00-tokens §2：give_now 绿 / give_brief 蓝 / later 棕 / skip 灰；reform 改形态沿用品牌蓝虚线描边区分） */
   --color-give-now:#15803d; --color-give-now-weak:#f0fdf4;
   --color-give-brief:#008aff; --color-give-brief-weak:#e8f4ff;
-  --color-later:#92400e; --color-later-weak:#fffbeb;
+  --color-later:#6e6e73; --color-later-weak:#f2f2f7;
   --color-skip:#6b7280; --color-skip-weak:#f4f5f7;
   --text-xs:12px; --text-sm:15px; --text-md:15px; --text-base:17px; --text-lg:22px; --text-xl:28px; --text-hero:34px;
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
@@ -596,7 +596,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .msg .who{display:flex;align-items:center;gap:6px}
 .msg .who .tav{width:20px;height:20px}
 /* Muse 语法：双侧气泡（异步/主动消息靠气泡分清边界与归属）；助手浅灰填充、用户品牌色，圆角在头像侧收小 */
-.bubble{padding:10px 13px;border-radius:var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) 6px;background:#e9e9eb;
+.bubble{padding:10px 13px;border-radius:var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) 6px;background:#F0F0F2;
   font-size:var(--text-base);line-height:1.5}
 .msg.user .bubble{background:var(--color-ink-1);color:#fff;border-radius:var(--radius-bubble) var(--radius-bubble) 6px var(--radius-bubble)}
 .msg .meta{font-size:11.5px;color:var(--color-ink-4)}
@@ -1013,6 +1013,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6.2h10M10 12h10M10 17.8h10"/><path d="m3.2 6.4 1.1 1.1 2-2.2M3.2 12.2l1.1 1.1 2-2.2M3.2 18l1.1 1.1 2-2.2"/></svg>
         <span>任务</span>
       </button>
+      <button class="sb-item" type="button" data-nav="system">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg>
+        <span>全景</span>
+      </button>
       <button class="sb-item" type="button" data-nav="memory">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
         <span>记忆</span>
@@ -1074,6 +1078,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <span>偏好 <b id="stripPref">—</b></span><span aria-hidden="true">·</span>
       <span>禁忌 <b id="stripTaboo">—</b></span>
       <button class="go" type="button" data-goto="memory">去记忆页</button>
+      <button class="go" type="button" data-goto="system">全景</button>
     </div>
 
     <!-- 真实数据：今日卡片（GET /api/tomorrow/feed，decision 四态：give_now / give_brief / later / skip） -->
@@ -1217,9 +1222,13 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <span class="t">我的资料<span class="sub">未接入 · 演示版暂无资料设置</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" id="notifToggle">
-        <span class="t"><b>通知与提醒</b><span class="sub" id="notifStatus">未开启 · 点击开启浏览器通知</span></span>
-        <span class="switch" id="notifSwitch" role="switch" aria-checked="false" aria-label="通知与提醒"></span>
+      <button class="mine-row" type="button" data-goto="insight">
+        <span class="t"><b>照见</b><span class="sub">你还没看见的部分：发现 + 最小一步 + 积累</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button class="mine-row" type="button" data-goto="relations">
+        <span class="t"><b>关系</b><span class="sub">核心 / 经常 / 偶尔——认知随关系改变</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button class="mine-row" type="button" id="briefGen" disabled>
         <span class="t"><b>生成早报 · 手动入口</b><span class="sub">未接入 · 即将上线</span></span>
@@ -1303,35 +1312,93 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </div>
-    <!-- ============ C2 日历块（只此一处，不碰其他区域）============ -->
-    <div class="card" id="calCard" style="grid-column:1/-1;padding:14px 16px">
-      <style>
-        #calCard h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
-        #calCard .cal-bucket{margin:10px 0 4px;font-size:12px;color:#8e8e93}
-        #calCard .cal-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)}
-        #calCard .cal-item .cal-time{font-size:12px;color:#8e8e93;white-space:nowrap}
-        #calCard .cal-item .cal-title{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        #calCard .cal-item .cal-tag{font-size:11px;padding:2px 6px;border-radius:8px;background:rgba(0,113,227,.1);color:var(--color-brand);white-space:nowrap}
-        #calCard .cal-item .cal-tag.warn{background:rgba(255,59,48,.12);color:#ff3b30}
-        #calCard .cal-item .cal-tag.old{background:rgba(142,142,147,.14);color:#8e8e93}
-        #calCard .cal-item .cal-del{background:none;border:none;color:#ff3b30;font-size:13px;padding:2px 6px;cursor:pointer}
-        #calCard .cal-empty,#calCard .cal-fallback{padding:12px 0;font-size:13px;color:#8e8e93;text-align:center}
-        #calCard .cal-form{display:none;margin-top:10px;gap:8px;flex-direction:column}
-        #calCard .cal-form.open{display:flex}
-        #calCard .cal-form input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font-size:14px;background:transparent}
-        #calCard .cal-actions{display:flex;gap:8px}
-      </style>
-      <h4><span>日历</span><span style="flex:1"></span><button class="btn" type="button" id="calAddBtn" style="padding:4px 12px;font-size:12px">+ 记日程</button></h4>
-      <div id="calBody"></div>
-      <div id="calMsg" class="cal-fallback" style="display:none"></div>
-      <div class="cal-form" id="calForm">
-        <input id="calTitle" type="text" maxlength="60" placeholder="什么事？例如：周会 / 交报告">
-        <input id="calWhen" type="datetime-local">
-        <div class="cal-actions">
-          <button class="btn btn-primary" type="button" id="calSave" style="flex:1;font-size:13px">保存</button>
-          <button class="btn" type="button" id="calCancel" style="font-size:13px">取消</button>
+    <!-- ============ B1F 模块一：通知与提醒（我的页，偏好之后） ============ -->
+    <h2 class="sec-title">通知与提醒</h2>
+    <p class="sec-note">开关只保存在本机；推送通道接入后才会真正送达。</p>
+    <div class="card" id="notifyCard" style="padding-top:6px;padding-bottom:6px">
+      <div class="pref-row" id="notifyMasterRow">
+        <span class="tx"><b>允许推送</b><span>关掉后，判断、简报和提醒都不会再推给你；已经压下的事还在明天页留着。</span></span>
+        <button class="switch" type="button" role="switch" aria-checked="false" id="notifyMaster" aria-label="允许推送"></button>
+      </div>
+      <div id="notifyPushGroup">
+        <div class="pref-row">
+          <span class="tx"><b>判断结果到了就推</b><span>现在给、改形态的卡片有新消息就推给你。</span></span>
+          <button class="switch" type="button" role="switch" aria-checked="false" id="notifyPushNow" data-notify="pushNow" aria-label="判断结果到了就推"></button>
+        </div>
+        <div class="pref-row">
+          <span class="tx"><b>早报按时推</b><span>每天的早报到了时间就推给你，不用打开才看到。</span></span>
+          <button class="switch" type="button" role="switch" aria-checked="false" id="notifyPushBrief" data-notify="pushBrief" aria-label="早报按时推"></button>
+        </div>
+        <div class="pref-row">
+          <span class="tx"><b>任务到期提醒</b><span>待处置的任务快到期、或有新结果时推你一下。</span></span>
+          <button class="switch" type="button" role="switch" aria-checked="false" id="notifyPushRemind" data-notify="pushRemind" aria-label="任务到期提醒"></button>
         </div>
       </div>
+      <p class="small" id="notifyQuietReceipt"></p>
+      <p class="small" id="notifySummary" style="margin-top:8px"></p>
+    </div>
+
+    <!-- ============ B1F 模块二：今天的日程（我的页） ============ -->
+    <h2 class="sec-title">今天的日程</h2>
+    <div class="card" id="calTodayCard">
+      <div class="cal-head">
+        <span class="cal-head-tx"><b id="calTodayCount">今天 0 个日程</b><span class="sub" id="calTodaySub">还没有安排</span></span>
+        <button class="btn btn-quiet" type="button" id="calViewAll" style="padding:4px 12px;font-size:12px">查看全部</button>
+      </div>
+      <div id="calTimeline"></div>
+      <div class="cal-empty" id="calEmpty" hidden>
+        <p>还没有日程；记一条，Tomorrow 好知道什么事离你多远</p>
+        <button class="btn btn-ghost" type="button" data-goto="chat" style="margin-top:8px">去对话记一件事</button>
+      </div>
+      <div class="cal-fallback" id="calFallback" hidden>日历接口暂时读不到 · 显示的是本机数据</div>
+    </div>
+  </section>
+
+  <!-- ============ B1F 全景页（模块 1-4：atlas / patterns / risk-watch / layout） ============ -->
+  <section class="page subpage" id="page-system" aria-label="全景">
+    <div class="backbar">
+      <button class="back-btn" type="button" data-goto="today" aria-label="返回">‹</button>
+      <span class="title">全景</span>
+      <span class="js-fallback-pill" id="sysFallbackPill" hidden>已回落本地数据 · 接口暂时读不到，这一页现在显示的是本机数据</span>
+    </div>
+    <h2 class="tier-lab">人群图谱 · 四层归因</h2>
+    <div class="card" id="sysAtlasCard"><div class="empty-note" id="sysAtlasBody">接口暂时读不到 · 显示的是本机数据</div></div>
+    <h2 class="tier-lab">模式 · L2</h2>
+    <div class="card" id="sysPatternsCard"><div class="empty-note" id="sysPatternsBody">接口暂时读不到 · 显示的是本机数据</div></div>
+    <h2 class="tier-lab">风险 · L3</h2>
+    <div class="card" id="sysRiskCard"><div class="empty-note" id="sysRiskBody">接口暂时读不到 · 显示的是本机数据</div></div>
+    <h2 class="tier-lab">呈现布局</h2>
+    <div class="card" id="sysLayoutCard"><div class="empty-note" id="sysLayoutBody">接口暂时读不到 · 显示的是本机数据</div></div>
+  </section>
+
+  <!-- ============ B1F 照见页（模块 5-6：insight-board + graduation） ============ -->
+  <section class="page subpage" id="page-insight" aria-label="照见">
+    <div class="backbar">
+      <button class="back-btn" type="button" data-goto="mine" aria-label="返回">‹</button>
+      <span class="title">照见</span>
+    </div>
+    <p class="sec-note">发现 + 最小一步 + 积累。这里只放已经发生过的记录。</p>
+    <div id="insightZones"></div>
+    <h2 class="tier-lab">积累</h2>
+    <div class="card" id="graduationCard"></div>
+  </section>
+
+  <!-- ============ B1F 关系页（模块 7：三层分组 + 详情） ============ -->
+  <section class="page subpage" id="page-relations" aria-label="关系">
+    <div class="backbar">
+      <button class="back-btn" type="button" data-goto="mine" aria-label="返回">‹</button>
+      <span class="title">关系</span>
+    </div>
+    <p class="sec-note">认知随关系改变。这里只记录关系本身，不做评价。</p>
+    <div id="relationGroups"></div>
+    <div class="card" id="relationDetail" hidden>
+      <h3 class="rel-name" id="relDetailName"></h3>
+      <div class="rel-fields" id="relDetailFields"></div>
+      <div class="cal-actions" style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn btn-ghost" type="button" id="relMsgBtn" style="flex:1">发消息</button>
+        <button class="btn btn-quiet" type="button" id="relNoteBtn" style="flex:1">记一笔（本地）</button>
+      </div>
+      <button class="btn" type="button" id="relCloseBtn" style="width:100%;margin-top:8px">收起</button>
     </div>
   </section>
 </div>
@@ -1663,7 +1730,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   });
 
   /* ---------- Tab 切换 ---------- */
-  var pages = { chat: $("#page-chat"), today: $("#page-today"), tasks: $("#page-tasks"), memory: $("#page-memory"), mine: $("#page-mine") };
+  var pages = { chat: $("#page-chat"), today: $("#page-today"), tasks: $("#page-tasks"), memory: $("#page-memory"), mine: $("#page-mine"), system: $("#page-system"), insight: $("#page-insight"), relations: $("#page-relations") };
   var detailActions = $("#detailActions");
   function goTab(name){
     $$(".tab").forEach(function(t){
@@ -1687,6 +1754,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       var dv = $("#taskDetailView"), lv = $("#taskListView");
       if(dv && !dv.hidden){ dv.hidden = true; lv.hidden = false; }
     }
+    /* B1F 批1：新页与我的页批1区块的渲染钩子（外部脚本注册） */
+    if(window.__b1fTabHook){ try { window.__b1fTabHook(name); } catch(e){} }
     window.scrollTo(0,0);
   }
   $$(".tab").forEach(function(t){ t.addEventListener("click", function(){ goTab(t.getAttribute("data-tab")); }); });
@@ -3893,6 +3962,494 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     } catch (e) { msg('删除失败：' + (e.status === 404 ? '日历未就绪' : e.message)); }
   });
   load();
+})();
+</script>
+<style>
+/* ============ B1F 批1 样式（不动既有规则与 CSS 变量区） ============ */
+.subpage .backbar{display:flex;align-items:center;gap:10px;padding:12px 0 16px}
+.subpage .back-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--color-line);background:var(--color-surface);font-size:26px;line-height:1;cursor:pointer;color:var(--color-brand)}
+.subpage .title{font-size:20px;font-weight:600}
+.tier-lab{margin:18px 0 8px;font-size:15px;font-weight:600;color:#6e6e73}
+.js-fallback-pill{display:inline-block;font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(255,149,0,.14);color:#ff9500;white-space:normal;text-align:left}
+.atlas-row{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.atlas-row:last-child{border-bottom:none}
+.atlas-row .a-name{min-width:64px;font-weight:600;font-size:15px}
+.atlas-row .a-body{flex:1;font-size:14px;line-height:1.6}
+.atlas-row .a-obs{font-size:12px;color:#8e8e93;white-space:nowrap}
+.atlas-row.mute .a-body{color:#8e8e93}
+.pat-row,.risk-row{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.pat-row:last-child,.risk-row:last-child{border-bottom:none}
+.pat-row .p-head{display:flex;align-items:center;gap:8px}
+.pat-row .p-t{flex:1;font-size:15px;font-weight:500}
+.tag{display:inline-block;font-size:12px;font-weight:500;min-height:24px;line-height:22px;padding:0 8px;border-radius:999px}
+.tag-blue{background:rgba(0,113,227,.1);color:var(--color-brand)}
+.tag-mute{background:rgba(142,142,147,.14);color:#8e8e93}
+.tag-warn{background:rgba(255,59,48,.12);color:#ff3b30}
+.risk-row .basis{font-size:13px;color:#6e6e73;padding-left:4px}
+.risk-row .basis li{margin:2px 0}
+.note-mute{font-size:12px;color:#8e8e93;padding:8px 0 0}
+.layout-chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 12px}
+.layout-chips .chip2{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--color-line);background:transparent;color:var(--color-ink);cursor:pointer}
+.layout-chips .chip2.on{background:rgba(0,113,227,.12);border-color:var(--color-brand);color:var(--color-brand)}
+.layout-preview{font-size:14px;line-height:1.6;color:#6e6e73;border-top:1px solid rgba(0,0,0,.06);padding-top:10px}
+.zone-card{margin:10px 0}
+.zone-card h3{margin:0 0 6px;font-size:15px}
+.ins-row{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.ins-row:last-child{border-bottom:none}
+.ins-row .i-head{display:flex;align-items:center;gap:8px}
+.ins-row .i-title{flex:1;font-size:15px;font-weight:500}
+.ins-row .i-text{font-size:14px;line-height:1.6}
+.ins-row .i-basis{font-size:12px;color:#8e8e93}
+.ins-actions{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.ins-actions .btn{min-height:34px;font-size:13px;padding:4px 12px}
+.rel-group{margin:8px 0}
+.rel-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid rgba(0,0,0,.06);cursor:pointer;background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;font:inherit}
+.rel-row:last-child{border-bottom:none}
+.rel-row .r-name{flex:1;font-size:15px}
+.rel-row .r-sub{font-size:12px;color:#8e8e93}
+.rel-fields .rf{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:14px}
+.rel-fields .rf:last-child{border-bottom:none}
+.rel-fields .rf b{min-width:76px;color:#6e6e73;font-weight:500}
+#calTodayCard .cal-head{display:flex;align-items:center;gap:8px;padding:0 0 10px}
+#calTodayCard .cal-head-tx{flex:1;font-size:15px}
+#calTodayCard .cal-head-tx .sub{display:block;font-size:12px;color:#8e8e93;font-weight:400}
+.viz-tl-row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:14px}
+.viz-tl-row:last-child{border-bottom:none}
+.viz-tl-row .vt{min-width:56px;color:#8e8e93;font-size:13px}
+.viz-tl-row .vc{flex:1}
+.viz-tl-row .vc .vs{display:block;font-size:12px;color:#8e8e93}
+.tag-next{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(0,113,227,.12);color:var(--color-brand);margin-left:6px}
+.cal-empty,.cal-fallback{padding:12px 0;font-size:13px;color:#8e8e93;text-align:center}
+.cal-all{display:none;margin-top:10px;border-top:1px solid rgba(0,0,0,.06);padding-top:8px}
+.cal-all.open{display:block}
+#notifyPushGroup.dim{opacity:.45;pointer-events:none}
+</style>
+<script>
+/* ============ B1F 批1：全景/照见/关系 + 通知开关 + 日历卡（只动批1区域） ============ */
+(function () {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var $id = function (id) { return document.getElementById(id); };
+  var B1_TOKEN = null;
+  function b1Token(force) {
+    if (!force && B1_TOKEN) return Promise.resolve(B1_TOKEN);
+    return fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d || !d.token) throw new Error('demo-session'); B1_TOKEN = d.token; return d.token; });
+  }
+  /* 远程读取：AbortController 2.5s 超时 + 形状校验 + 失败回落本地（本地=各模块空态） */
+  function remoteGet(path, ms) {
+    return new Promise(function (resolve) {
+      var ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, ms || 2500);
+      b1Token().then(function (token) {
+        return fetch('/api/tomorrow' + path, { headers: { 'x-p5-session': token }, cache: 'no-store', signal: ctl.signal });
+      }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json().catch(function () { return null; });
+      }).then(function (d) { clearTimeout(timer); resolve(d); })
+        .catch(function () { clearTimeout(timer); resolve(null); });
+    });
+  }
+  /* B1C 实测字段名（B1X 复核）：
+     atlas → {layers:[{name,title,desc,obs,state}]}；patterns/risk-watch → {muse:[...]}；
+     layout → {form,len}；insight-board → {grid,gridTypes,stageZones,gridLayers}；relations → {muse:[{id,name,role,tier,last,pref,taboo}]} */
+  function shapeOf(key, data) {
+    if (!data) return null;
+    if (key === 'atlas') return (Array.isArray(data.layers) && data.layers.length) ? { layers: data.layers, updated: data.updated || '' } : null;
+    if (key === 'patterns') return Array.isArray(data.muse) ? data.muse : null;
+    if (key === 'risk') return Array.isArray(data.muse) ? data.muse : null;
+    if (key === 'layout') return (typeof data.form === 'string' && typeof data.len === 'string') ? { form: data.form, len: data.len } : null;
+    if (key === 'insights') return Array.isArray(data.grid) ? data : null;
+    if (key === 'relations') return Array.isArray(data.muse) ? data.muse : null;
+    return null;
+  }
+  var SYS_REMOTE = {}, SYS_MISS = {}, SYS_FALLBACK = false;
+  var PATHS = { atlas: '/atlas', patterns: '/patterns', risk: '/risk-watch', layout: '/layout', insights: '/insight-board', relations: '/relations' };
+  function fetchSystemRemote() {
+    var keys = Object.keys(PATHS);
+    return Promise.all(keys.map(function (k) {
+      return remoteGet(PATHS[k]).then(function (d) {
+        var ok = shapeOf(k, d);
+        if (ok !== null) { SYS_REMOTE[k] = ok; SYS_MISS[k] = false; } else { SYS_MISS[k] = true; }
+      });
+    })).then(function () {
+      SYS_FALLBACK = keys.every(function (k) { return SYS_MISS[k]; });
+      var pill = $id('sysFallbackPill');
+      if (pill) pill.hidden = !SYS_FALLBACK;
+      renderSystem();
+    });
+  }
+  var MOD_MISS_TEXT = '接口暂时读不到 · 显示的是本机数据';
+
+  /* ================= 全景页（模块 1-4） ================= */
+  function renderSystem() {
+    var a = $id('sysAtlasBody'), p = $id('sysPatternsBody'), r = $id('sysRiskBody'), l = $id('sysLayoutBody');
+    /* atlas */
+    if (SYS_REMOTE.atlas) {
+      var rows = SYS_REMOTE.atlas.layers.map(function (ly) {
+        var mute = ly.state !== 'ready';
+        var desc = mute ? '样本不足，暂无说法。' : (ly.desc || '');
+        return '<div class="atlas-row' + (mute ? ' mute' : '') + '"><span class="a-name">' + esc(ly.name) + '</span><span class="a-body">' + esc(ly.title) + (desc ? ' — ' + esc(desc) : '') + '</span><span class="a-obs">观察 ' + (Number(ly.obs) || 0) + '</span></div>';
+      });
+      a.innerHTML = rows.join('') + '<p class="note-mute">四层归因 · 规则版：各层无证据为 null，不猜测（无评分）。</p>';
+    } else {
+      a.innerHTML = '<div class="empty-note">' + MOD_MISS_TEXT + '</div>';
+    }
+    /* patterns（只报共现不编因果） */
+    if (SYS_REMOTE.patterns !== undefined && !SYS_MISS.patterns) {
+      var ps = SYS_REMOTE.patterns;
+      p.innerHTML = ps.length
+        ? ps.map(function (x) {
+            return '<div class="pat-row"><div class="p-head"><span class="p-t">' + esc(x.t || '共现模式') + '</span>' +
+              '<span class="tag ' + (x.conf === '样本不足' ? 'tag-mute' : 'tag-blue') + '">' + esc(x.conf || '') + '</span>' +
+              '<span class="tag tag-mute">' + (Number(x.n) || 0) + ' 次</span></div>' +
+              (x.nullDesc ? '<span class="note-mute">' + esc(x.nullDesc) + '</span>' : '') + '</div>';
+          }).join('') + '<p class="note-mute">L2 只报共现（同主题×时段 ≥3 次），不编因果、不给建议。</p>'
+        : '<div class="empty-note">还没有积累出模式；样本不足时先不下结论。</div>';
+    } else { p.innerHTML = '<div class="empty-note">' + MOD_MISS_TEXT + '</div>'; }
+    /* risk-watch（只摆依据不下结论） */
+    if (SYS_REMOTE.risk !== undefined && !SYS_MISS.risk) {
+      var rs = SYS_REMOTE.risk;
+      r.innerHTML = rs.length
+        ? rs.map(function (x) {
+            var basis = (Array.isArray(x.basis) && x.basis.length)
+              ? '<ul class="basis">' + x.basis.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>'
+              : '';
+            return '<div class="risk-row"><div class="p-head"><span class="p-t">' + esc(x.t || '风险提示') + '</span><span class="tag tag-warn">依据</span></div>' + basis +
+              '<span class="note-mute">只给依据，不下结论——你怎么看？</span></div>';
+          }).join('')
+        : '<div class="empty-note">眼下没有触发风险规则的条目。</div>';
+    } else { r.innerHTML = '<div class="empty-note">' + MOD_MISS_TEXT + '</div>'; }
+    /* layout：5 形态 × 3 长度芯片 + 预览（规则版缺省 card/m，其余组合显式标注未接入） */
+    var FORMS = [['card', '卡片'], ['brief', '简报'], ['line', '时间线'], ['list', '清单'], ['trace', '痕迹']];
+    var LENS = [['s', '短'], ['m', '中'], ['l', '长']];
+    var cur = (SYS_REMOTE.layout && !SYS_MISS.layout) ? SYS_REMOTE.layout : { form: 'card', len: 'm' };
+    var chips = '';
+    FORMS.forEach(function (f) {
+      LENS.forEach(function (ln) {
+        var on = f[0] === cur.form && ln[0] === cur.len;
+        chips += '<button class="chip2' + (on ? ' on' : '') + '" type="button" data-form="' + f[0] + '" data-len="' + ln[0] + '">' + f[1] + ' · ' + ln[1] + '</button>';
+      });
+    });
+    var same = cur.form === 'card' && cur.len === 'm';
+    l.innerHTML = '<div class="layout-chips">' + chips + '</div><div class="layout-preview" id="layoutPreview">' +
+      (SYS_MISS.layout ? '<span class="tag tag-mute">' + MOD_MISS_TEXT + '</span><br>' : '') +
+      (same ? '当前呈现：卡片 · 中等长度（规则版缺省，个性化布局未接入——不做假定制）。' : '该组合未接入：规则版恒定缺省 卡片·中。') + '</div>';
+    var chEls = l.querySelectorAll('.chip2');
+    for (var i = 0; i < chEls.length; i++) {
+      chEls[i].addEventListener('click', function () {
+        var f = this.getAttribute('data-form'), ln = this.getAttribute('data-len');
+        var same2 = f === 'card' && ln === 'm';
+        $id('layoutPreview').innerHTML = (SYS_MISS.layout ? '<span class="tag tag-mute">' + MOD_MISS_TEXT + '</span><br>' : '') +
+          (same2 ? '当前呈现：卡片 · 中等长度（规则版缺省，个性化布局未接入——不做假定制）。' : '「' + f + ' · ' + ln + '」未接入：规则版恒定缺省 卡片·中。');
+        for (var j = 0; j < chEls.length; j++) chEls[j].classList.remove('on');
+        this.classList.add('on');
+      });
+    }
+  }
+
+  /* ================= 照见页（模块 5-6，B1X 修正：state 只有 new/accepted/rejected 三态） ================= */
+  var OUTCOME_POST = { '对': '对', '不是': '不是' };
+  function renderInsights() {
+    var zones = $id('insightZones'), grad = $id('graduationCard');
+    if (!zones) return;
+    remoteGet('/insight-board').then(function (data) {
+      var ok = shapeOf('insights', data);
+      if (ok === null) {
+        zones.innerHTML = '<div class="card"><div class="empty-note">' + MOD_MISS_TEXT + '</div></div>';
+        grad.innerHTML = '<div class="empty-note">' + MOD_MISS_TEXT + '</div>';
+        return;
+      }
+      SYS_REMOTE.insights = ok; SYS_MISS.insights = false;
+      var types = ok.gridTypes || [], zonesL = ok.stageZones || [], layersN = ok.gridLayers || [];
+      var byCat = {};
+      var totalRec = 0, totalAccepted = 0;
+      ok.grid.forEach(function (cell) {
+        (cell.records || []).forEach(function (rec) {
+          totalRec++;
+          var ci = Math.max(0, types.indexOf(rec.type));
+          var cat = zonesL[ci] || rec.type || '懂你';
+          if (!byCat[cat]) byCat[cat] = [];
+          byCat[cat].push(rec);
+          if (rec.outcome === '对') totalAccepted++;
+        });
+      });
+      var cats = Object.keys(byCat);
+      if (!cats.length) {
+        zones.innerHTML = '<div class="card"><div class="empty-note">暂无记录——照见只放已经发生过的事，不编。</div></div>';
+      } else {
+        zones.innerHTML = cats.map(function (cat) {
+          var list = byCat[cat];
+          return '<div class="card zone-card"><h3>' + esc(cat) + '</h3>' + list.map(function (rec) {
+            var state = rec.outcome === '对' ? 'accepted' : (rec.outcome === '不是' || rec.outcome === '没反应' ? 'rejected' : 'new');
+            var stateTag = state === 'accepted' ? '<span class="tag tag-blue">已认</span>' : (state === 'rejected' ? '<span class="tag tag-mute">不是</span>' : '<span class="tag tag-mute">新</span>');
+            var li = Math.max(1, (layersN.indexOf(rec.layer) + 1) || 1);
+            var title = ((rec.content || '').split('\n')[0] || '').slice(0, 40) || rec.type || '';
+            return '<div class="ins-row" data-rid="' + esc(rec.id) + '">' +
+              '<div class="i-head"><span class="i-title">' + esc(title) + '</span><span class="tag tag-mute">第 ' + li + ' 层</span>' + stateTag + '</div>' +
+              '<span class="i-text">' + esc(rec.content || '') + '</span>' +
+              (rec.sourceQuote ? '<span class="i-basis">依据：' + esc(rec.sourceQuote) + '</span>' : '') +
+              '<div class="ins-actions">' +
+              (state !== 'accepted' ? '<button class="btn btn-quiet" type="button" data-act="对">认</button>' : '') +
+              (state !== 'rejected' ? '<button class="btn btn-quiet" type="button" data-act="不是">不认</button>' : '') +
+              '<button class="btn btn-quiet" type="button" data-act="毕业"' + (state !== 'accepted' ? ' disabled' : '') + '>毕业</button>' +
+              '<button class="btn btn-quiet" type="button" disabled title="后端未产出最小一步数据，暂不出现">走最小一步（待接入）</button>' +
+              '</div></div>';
+          }).join('') + '</div>';
+        }).join('');
+      }
+      /* 毕业/认/不认（二次确认 + POST recordOutcome） */
+      zones.querySelectorAll('.ins-actions [data-act]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var row = this.closest('.ins-row');
+          var rid = row && row.getAttribute('data-rid');
+          var act = this.getAttribute('data-act');
+          if (!rid) return;
+          var outcome = act === '毕业' ? '对' : act;
+          if (!OUTCOME_POST[outcome]) return;
+          var msg = act === '毕业' ? '确认毕业：这条会记为「对」——走通最小一步后才会毕业，目前后端只记「对」。' : (act === '不是' ? '确认「不是」：这条会记为不成立。' : '确认认下这条。');
+          if (!window.confirm(msg)) return;
+          var old = this.textContent;
+          this.disabled = true; this.textContent = '提交中…';
+          b1Token().then(function (token) {
+            return fetch('/api/tomorrow/insight-board', { method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json' }, body: JSON.stringify({ recordId: rid, outcome: outcome }) });
+          }).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          }).then(function () { renderInsights(); })
+            .catch(function (e) { window.alert('没有写进去：' + e.message + '（已撤回，未假装成功）'); this.disabled = false; this.textContent = old; }.bind(this));
+        });
+      });
+      /* graduation：三级递进卡 + 四类进度卡（纯计数，无百分比/连续天数） */
+      var stepsLocal = 0; /* 后端未产出最小一步（step 恒空串）——不编 */
+      var catCards = cats.map(function (cat) {
+        var n = byCat[cat].length, acc = byCat[cat].filter(function (x) { return x.outcome === '对'; }).length;
+        return '<div class="rel-fields rf" style="border:none"><b>' + esc(cat) + '</b><span>' + n + ' 条记录 · ' + acc + ' 条已认</span></div>';
+      }).join('');
+      grad.innerHTML = '<div class="rel-fields rf"><b>看见</b><span>' + totalRec + ' 条记录</span></div>' +
+        '<div class="rel-fields rf"><b>认下</b><span>' + totalAccepted + ' 条已认</span></div>' +
+        '<div class="rel-fields rf"><b>走通</b><span>' + stepsLocal + ' 步（后端未产出最小一步，暂不出现）</span></div>' +
+        (catCards ? '<div style="margin-top:10px"><p class="small" style="margin:0 0 6px">四类进度（只数条数，不打分）</p>' + catCards + '</div>' : '');
+    });
+  }
+
+  /* ================= 关系页（模块 7；B1X 修正：role=kind 枚举 → 中文映射） ================= */
+  var ROLE_ZH = { fact: '事实', intent: '意图', dynamic: '动态' };
+  var TIER_ZH = { core: '核心', often: '经常', rare: '偶尔' };
+  var REL_DETAIL = null;
+  function relNotes() {
+    try { return JSON.parse(localStorage.getItem('tm-people-notes') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function renderRelations() {
+    var g = $id('relationGroups');
+    if (!g) return;
+    remoteGet('/relations').then(function (data) {
+      var ok = shapeOf('relations', data);
+      if (ok === null) { g.innerHTML = '<div class="card"><div class="empty-note">' + MOD_MISS_TEXT + '</div></div>'; return; }
+      SYS_REMOTE.relations = ok; SYS_MISS.relations = false;
+      var notes = relNotes();
+      var byTier = { core: [], often: [], rare: [] };
+      ok.forEach(function (x) { (byTier[x.tier] || byTier.rare).push(x); });
+      var html = '';
+      ['core', 'often', 'rare'].forEach(function (tier) {
+        var list = byTier[tier];
+        html += '<div class="rel-group"><h2 class="tier-lab">' + TIER_ZH[tier] + '</h2><div class="card" style="padding-top:0;padding-bottom:0">' +
+          (list.length ? list.map(function (x) {
+            var note = notes[x.id];
+            return '<button class="rel-row" type="button" data-rid="' + esc(x.id) + '"><span class="r-name">' + esc(x.name || '未命名') + '</span>' +
+              '<span class="tag tag-mute">' + (ROLE_ZH[x.role] || esc(x.role) || '关系') + '</span>' +
+              (note ? '<span class="r-sub">本地一笔</span>' : '') +
+              '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>';
+          }).join('') : '<div class="empty-note">这一层还没有关系记录。</div>') + '</div></div>';
+      });
+      g.innerHTML = html || '<div class="card"><div class="empty-note">还没有关系记录。</div></div>';
+      g.querySelectorAll('.rel-row').forEach(function (row) {
+        row.addEventListener('click', function () { openRelDetail(this.getAttribute('data-rid')); });
+      });
+    });
+  }
+  function openRelDetail(id) {
+    var list = SYS_REMOTE.relations || [];
+    var x = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { x = list[i]; break; }
+    var d = $id('relationDetail');
+    if (!d || !x) return;
+    REL_DETAIL = x;
+    var notes = relNotes();
+    var note = notes[id];
+    $id('relDetailName').textContent = x.name || '未命名';
+    var lastTxt = x.last ? new Date(x.last).toLocaleString() : '还没有互动记录';
+    if (note) lastTxt += '；本地一笔：' + note.text + '（' + new Date(note.at).toLocaleString() + '）';
+    $id('relDetailFields').innerHTML =
+      '<div class="rf"><b>角色</b><span>' + (ROLE_ZH[x.role] || esc(x.role) || '未记录') + '</span></div>' +
+      '<div class="rf"><b>层级</b><span>' + (TIER_ZH[x.tier] || esc(x.tier)) + '</span></div>' +
+      '<div class="rf"><b>最近互动</b><span>' + esc(lastTxt) + '</span></div>' +
+      '<div class="rf"><b>偏好</b><span>' + (x.pref ? esc(x.pref) : '未记录') + '</span></div>' +
+      '<div class="rf"><b>禁忌</b><span>' + (x.taboo ? esc(x.taboo) : '未记录') + '</span></div>';
+    d.hidden = false;
+    $id('relCloseBtn').onclick = function () { d.hidden = true; };
+    $id('relMsgBtn').onclick = function () { d.hidden = true; var b = document.querySelector('.mine-row[data-goto="chat"]'); if (b) { b.click(); } };
+    $id('relNoteBtn').onclick = function () {
+      var t = window.prompt('记一笔互动（只存本机，标注「本地」）：');
+      if (!t || !t.trim()) return;
+      var all = relNotes();
+      all[id] = { text: t.trim(), at: new Date().toISOString() };
+      localStorage.setItem('tm-people-notes', JSON.stringify(all));
+      openRelDetail(id);
+      renderRelations();
+    };
+  }
+
+  /* ================= 通知开关（模块一：总开关+三子开关+安静规则回执+汇总；仅本机，失败不假装已同步） ================= */
+  function notifyState() {
+    var d = { enabled: false, pushNow: false, pushBrief: false, pushRemind: false };
+    try { var s = JSON.parse(localStorage.getItem('tm-notify') || '{}') || {}; for (var k in d) if (typeof s[k] === 'boolean') d[k] = s[k]; } catch (e) {}
+    return d;
+  }
+  function saveNotify(d) { localStorage.setItem('tm-notify', JSON.stringify(d)); }
+  function renderNotify() {
+    var d = notifyState();
+    var m = $id('notifyMaster');
+    if (!m) return;
+    m.setAttribute('aria-checked', d.enabled ? 'true' : 'false');
+    m.classList.toggle('on', d.enabled);
+    var group = $id('notifyPushGroup');
+    group.classList.toggle('dim', !d.enabled);
+    ['pushNow', 'pushBrief', 'pushRemind'].forEach(function (k) {
+      var el = $id(k === 'pushNow' ? 'notifyPushNow' : (k === 'pushBrief' ? 'notifyPushBrief' : 'notifyPushRemind'));
+      if (!el) return;
+      el.setAttribute('aria-checked', d[k] ? 'true' : 'false');
+      el.classList.toggle('on', d[k]);
+      el.disabled = !d.enabled;
+    });
+    /* 安静规则回执：muse 无 quietNight/deferLabel 键 → 如实显示没定 + 引导 */
+    var quiet = $id('notifyQuietReceipt');
+    var quietSet = false;
+    try { var p = JSON.parse(localStorage.getItem('tm-prefs') || '{}') || {}; quietSet = p.quietNight === true || typeof p.deferLabel === 'string'; } catch (e) {}
+    if (quietSet) {
+      quiet.textContent = '夜间不推：已开（时间规则读本地偏好，实时生效）。';
+    } else {
+      quiet.innerHTML = '夜间推不推还没定——在<a href="#" id="notifyToPrefs" style="color:var(--color-brand)">偏好</a>里打开「晚上 10 点后不推新卡」，这里会跟着显示。';
+      var link = $id('notifyToPrefs');
+      if (link) link.addEventListener('click', function (e) { e.preventDefault(); var t = $id('minePrefList'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    }
+    var sum = $id('notifySummary');
+    if (!d.enabled) sum.textContent = '推送现在是关着的，什么都不会推；打开上面的总开关后，这里会告诉你正在推什么。';
+    else {
+      var on = [];
+      if (d.pushNow) on.push('判断结果');
+      if (d.pushBrief) on.push('早报');
+      if (d.pushRemind) on.push('任务到期提醒');
+      sum.textContent = on.length ? ('正在推：' + on.join('、') + '。开关目前只保存在本机，推送通道未接入前不会真的送达。') : '总开关开了，但还没选推什么——上面三项至少打开一项，才会有推送。';
+    }
+  }
+  function initNotify() {
+    var m = $id('notifyMaster');
+    if (!m) return;
+    m.addEventListener('click', function () {
+      var d = notifyState();
+      d.enabled = !d.enabled;
+      saveNotify(d); renderNotify();
+    });
+    ['pushNow', 'pushBrief', 'pushRemind'].forEach(function (k) {
+      var el = $id(k === 'pushNow' ? 'notifyPushNow' : (k === 'pushBrief' ? 'notifyPushBrief' : 'notifyPushRemind'));
+      if (!el) return;
+      el.addEventListener('click', function () {
+        var d = notifyState();
+        if (!d.enabled) return;
+        d[k] = !d[k];
+        saveNotify(d); renderNotify();
+      });
+    });
+    renderNotify();
+  }
+
+  /* ================= 日历卡（模块二：FIX-C1 契约 buckets 分组 + endAt 冲突，缺失不猜时长） ================= */
+  var CAL_ALL_OPEN = false;
+  function fmtHM(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function renderCalCard() {
+    var card = $id('calTodayCard');
+    if (!card) return;
+    remoteGet('/calendar').then(function (data) {
+      var fallback = $id('calFallback'), empty = $id('calEmpty'), tl = $id('calTimeline');
+      if (!data || !Array.isArray(data.buckets)) {
+        fallback.hidden = false; empty.hidden = true; tl.innerHTML = '';
+        $id('calTodayCount').textContent = '今天 0 个日程';
+        $id('calTodaySub').textContent = '接口暂时读不到';
+        return;
+      }
+      fallback.hidden = true;
+      var todayB = null, allB = [];
+      data.buckets.forEach(function (b) {
+        if (b && b.bucket === 'today') todayB = b;
+        if (b) allB.push(b);
+      });
+      var todayItems = (todayB && Array.isArray(todayB.items)) ? todayB.items : [];
+      var now = Date.now();
+      var nextFlagged = false;
+      var rows = todayItems.map(function (it) {
+        var start = it.when || it.startAt;
+        var conflicts = Array.isArray(it.conflicts) && it.conflicts.length ? it.conflicts : [];
+        var conflictHtml = conflicts.map(function (c) {
+          return '<span class="vs" style="color:#ff3b30">与「' + esc(c && (c.title || c.id) || '?') + '」冲突' + (typeof it.endAt === 'string' && it.endAt ? '' : '（未给结束时间，不猜时长）') + '</span>';
+        }).join('');
+        var isNext = !nextFlagged && start && new Date(start).getTime() >= now && it.expired !== true;
+        if (isNext) nextFlagged = true;
+        return '<div class="viz-tl-row"><span class="vt">' + esc(fmtHM(start)) + '</span><span class="vc">' + esc(it.title) +
+          (isNext ? '<span class="tag-next">接下来</span>' : '') +
+          (it.expired ? '<span class="tag tag-mute">已过期</span>' : '') +
+          conflictHtml + '</span></div>';
+      }).join('');
+      tl.innerHTML = rows;
+      empty.hidden = todayItems.length > 0;
+      $id('calTodayCount').textContent = '今天 ' + todayItems.length + ' 个日程';
+      $id('calTodaySub').textContent = todayItems.length ? '点「查看全部」看这几天' : '还没有安排';
+      /* 查看全部：五桶全列 */
+      var all = $id('calViewAll');
+      if (all && !all._bound) {
+        all._bound = true;
+        var wrap = document.createElement('div');
+        wrap.className = 'cal-all';
+        wrap.id = 'calAllList';
+        card.appendChild(wrap);
+        all.addEventListener('click', function () {
+          CAL_ALL_OPEN = !CAL_ALL_OPEN;
+          wrap.classList.toggle('open', CAL_ALL_OPEN);
+          all.textContent = CAL_ALL_OPEN ? '收起' : '查看全部';
+          if (CAL_ALL_OPEN) {
+            var h = '';
+            allB.forEach(function (b) {
+              h += '<div class="cal-bucket" style="margin:8px 0 4px;font-size:12px;color:#8e8e93">' + esc(b.label || b.bucket || '日程') + '</div>';
+              (b.items || []).forEach(function (it) {
+                h += '<div class="viz-tl-row"><span class="vt">' + esc(fmtHM(it.when || it.startAt)) + '</span><span class="vc">' + esc(it.title) + '</span></div>';
+              });
+            });
+            wrap.innerHTML = h || '<div class="cal-empty">没有日程。</div>';
+          }
+        });
+      }
+    });
+  }
+
+  /* ================= 入口/导航注册（主脚本 IIFE 内已有 pages 注册与 __b1fTabHook 调用点） ================= */
+  window.__b1fTabHook = function (name) {
+    if (name === 'system') { renderSystem(); fetchSystemRemote(); }
+    if (name === 'insight') renderInsights();
+    if (name === 'relations') renderRelations();
+    if (name === 'mine') { renderNotify(); renderCalCard(); }
+  };
+  initNotify();
+  /* 首屏若已在我的页（如 URL 恢复），也渲染批1区块 */
+  (function () {
+    var cur = document.querySelector('.page.active');
+    if (cur && cur.id === 'page-mine') { renderCalCard(); }
+    if (cur && cur.id === 'page-system') { renderSystem(); fetchSystemRemote(); }
+  })();
 })();
 </script>
 </body>
