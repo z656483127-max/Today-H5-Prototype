@@ -9,5 +9,7 @@ export async function POST(request){
   const mode=process.env.TOMORROW_PLANNER_MODE||'rule';
   const r=await acceptConfiguredRun(store,{text:body.text,operationId:body.operationId,actor:session.actor,memoryRefs:body.memoryRefs,signal:request.signal,mode});
   if(!r.ok)return Response.json({ok:false,object:'error',code:r.code||'run.preview_failed',message:r.error,mode},{status:r.status||500});
-  return Response.json({object:'run',runId:r.run.id,operationId:r.run.operationId,run:r.run,draft:r.draft,draftVersion:r.draftVersion,duplicate:!!r.duplicate,questions:questionsOf(r.draft),mode:r.mode},{headers:session.headers});
+  // B2C：ask 走 A 方案（无独立队列端点）——clarify 返回补 outcome:'ask' 字段（有澄清问题=先问一句）。
+  const questions=questionsOf(r.draft);
+  return Response.json({object:'run',runId:r.run.id,operationId:r.run.operationId,run:r.run,draft:r.draft,draftVersion:r.draftVersion,duplicate:!!r.duplicate,questions,outcome:questions.length?'ask':null,mode:r.mode},{headers:session.headers});
 }

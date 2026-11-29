@@ -46,6 +46,19 @@ export function GET(request) {
       return NextResponse.json(errorBody(inferred.error.code, inferred.error.message), { status: 400 });
     }
     const formHint = capacityNoteOf(inferred.capacity, { form: null });
+    // B2C 契约映射（仅返回形状映射层，不动 capacityInfer 纯函数）：
+    // Muse 批2 形状 {level:'够'|'紧'|'满', night:boolean}。
+    // night=安静时段判定：quietNight 偏好（后端无此字段，用显式偏好文本匹配兜底）+ 22:00–7:00 时段；
+    // 无偏好或非该时段 → false（不推断）。旧字段全部保留。
+    const CAPACITY_LEVEL_MUSE = { enough: '够', tight: '紧', full: '满' };
+    let quietNightPref = false;
+    try {
+      const prefs = store.explicitPrefs.listByOwner(actor);
+      quietNightPref = (Array.isArray(prefs) ? prefs : []).some((p) => p && typeof p.text === 'string' && /安静时段|晚上.{0,4}不推|10点后不推|夜里不推/.test(p.text));
+    } catch {
+      quietNightPref = false;
+    }
+    const night = quietNightPref && (hour >= 22 || hour < 7);
     let recentLogs = [];
     let logStatus = 'reserved';
     try {
@@ -62,6 +75,9 @@ export function GET(request) {
       capacity: inferred.capacity,
       label: inferred.label,
       reason: inferred.reason,
+      // FIX-B2C：night 折叠——安静时段 level 输出「低（安静时段）」（与 Muse brainContext 一致），非安静时段才映射够/紧/满。
+      level: night ? '低（安静时段）' : (CAPACITY_LEVEL_MUSE[inferred.capacity] || '够'),
+      night,
       basis: inferred.basis,
       thresholds: inferred.thresholds,
       derived: {

@@ -1222,6 +1222,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <span class="t">我的资料<span class="sub">未接入 · 演示版暂无资料设置</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
+      <button class="mine-row" type="button" data-goto="profile">
+        <span class="t"><b>我的画像 · 四层推断</b><span class="sub">从你的资料、维度和记录里长出来的画像，推断的会标出来</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
       <button class="mine-row" type="button" data-goto="insight">
         <span class="t"><b>照见</b><span class="sub">你还没看见的部分：发现 + 最小一步 + 积累</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
@@ -1369,6 +1373,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     <div class="card" id="sysRiskCard"><div class="empty-note" id="sysRiskBody">接口暂时读不到 · 显示的是本机数据</div></div>
     <h2 class="tier-lab">呈现布局</h2>
     <div class="card" id="sysLayoutCard"><div class="empty-note" id="sysLayoutBody">接口暂时读不到 · 显示的是本机数据</div></div>
+    <!-- B2F ③：全景页禁忌读口（只读，与记忆页/我的页同源） -->
+    <h2 class="tier-lab">禁忌读口 · 屏蔽链读的名单</h2>
+    <div class="card"><div id="tabooReadList"></div></div>
   </section>
 
   <!-- ============ B1F 照见页（模块 5-6：insight-board + graduation） ============ -->
@@ -1400,6 +1407,16 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       </div>
       <button class="btn" type="button" id="relCloseBtn" style="width:100%;margin-top:8px">收起</button>
     </div>
+  <!-- ============ B2F 画像页（模块 5：四层推断，派生视图） ============ -->
+  <section class="page subpage" id="page-profile" aria-label="画像">
+    <div class="backbar">
+      <button class="back-btn" type="button" data-goto="mine" aria-label="返回">‹</button>
+      <span class="title">我的画像</span>
+    </div>
+    <div class="card">
+      <p style="margin:0;font-size:15px;line-height:1.6">画像只从你确认过的事和真实记录里来，不编。称呼、身份、维度、记忆攒起来之后，这里会一层一层长出来；推断出来的会标「推断」，不对就点「改」。</p>
+    </div>
+    <div id="profileList"></div>
   </section>
 </div>
 
@@ -1730,7 +1747,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   });
 
   /* ---------- Tab 切换 ---------- */
-  var pages = { chat: $("#page-chat"), today: $("#page-today"), tasks: $("#page-tasks"), memory: $("#page-memory"), mine: $("#page-mine"), system: $("#page-system"), insight: $("#page-insight"), relations: $("#page-relations") };
+  var pages = { chat: $("#page-chat"), today: $("#page-today"), tasks: $("#page-tasks"), memory: $("#page-memory"), mine: $("#page-mine"), system: $("#page-system"), insight: $("#page-insight"), relations: $("#page-relations"), profile: $("#page-profile") };
   var detailActions = $("#detailActions");
   function goTab(name){
     $$(".tab").forEach(function(t){
@@ -2964,6 +2981,13 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       chatBody.appendChild(card);
     }
     card.replaceChildren();
+    /* B2F ②：clarify 类型（有追问）→ 判断行中性灰结果签「先问一句」；decision 仍 later，不渲染任何投递标签 */
+    if(preview.questions && preview.questions.length){
+      const askTag = document.createElement("span");
+      askTag.className = "tag tag-outcome";
+      askTag.textContent = "先问一句";
+      card.appendChild(askTag);
+    }
     function line(tag, text){
       const element = document.createElement(tag);
       element.textContent = text;
@@ -4450,6 +4474,393 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     if (cur && cur.id === 'page-mine') { renderCalCard(); }
     if (cur && cur.id === 'page-system') { renderSystem(); fetchSystemRemote(); }
   })();
+})();
+</script>
+<style>
+/* ============ B2F 批2 样式 ============ */
+.tag-outcome{display:inline-block;font-size:12px;font-weight:500;min-height:24px;line-height:22px;padding:0 8px;border-radius:999px;background:var(--color-fill);color:var(--color-ink-3);border:1px solid var(--color-line)}
+.taboo-item{border:1px dashed var(--color-line);border-radius:14px;padding:12px;margin-top:10px;background:var(--color-fill)}
+.taboo-item p{margin:0}
+.taboo-item .t-src{font-size:12px;color:var(--color-ink-4);margin-top:2px}
+.dim-row{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--color-line-soft);padding:12px 0;min-height:54px}
+.dim-row:first-of-type{border-top:none}
+.dim-row .tx{flex:1;font-size:15px;font-weight:600}
+.dim-row .tx .dim-src{display:inline-block;font-size:12px;font-weight:500;color:var(--color-ink-3);background:var(--color-fill);border:1px solid var(--color-line-soft);border-radius:999px;padding:1px 7px;margin-left:6px;white-space:nowrap}
+.dim-row .val{display:block;font-size:17px;color:var(--color-ink-1);font-weight:400;margin-top:2px}
+.dim-edit{min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--color-line);border-radius:999px;font-size:12px;font-weight:600;color:var(--color-brand-ink);background:var(--color-surface);cursor:pointer}
+.judge-inline{font-size:15px;color:var(--color-ink-2);line-height:1.5;margin:8px 0 0}
+.judge-line{display:flex;align-items:center;gap:6px;margin-top:6px;cursor:pointer;background:none;border:none;padding:0;width:100%;text-align:left;font:inherit;font-size:13px;color:var(--color-ink-2)}
+.judge-detail{margin-top:6px;background:var(--color-fill);border:1px solid var(--color-line-soft);border-radius:14px;padding:10px 12px}
+</style>
+<script>
+/* ============ B2F 批2：判断四芯片 / ask 签 / taboos 读口 / 画像页 ============ */
+(function () {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var $id = function (id) { return document.getElementById(id); };
+  var B2_TOKEN = null;
+  function b2Token(force) {
+    if (!force && B2_TOKEN) return Promise.resolve(B2_TOKEN);
+    return fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d || !d.token) throw new Error('demo-session'); B2_TOKEN = d.token; return d.token; });
+  }
+  function b2Get(path, ms) {
+    return new Promise(function (resolve) {
+      var ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, ms || 2500);
+      b2Token().then(function (token) {
+        return fetch('/api/tomorrow' + path, { headers: { 'x-p5-session': token }, cache: 'no-store', signal: ctl.signal });
+      }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json().catch(function () { return null; });
+      }).then(function (d) { clearTimeout(timer); resolve(d); })
+        .catch(function () { clearTimeout(timer); resolve(null); });
+    });
+  }
+  function b2Post(path, body) {
+    return b2Token().then(function (token) {
+      return fetch('/api/tomorrow' + path, { method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    });
+  }
+
+  /* ---- ① 判断输入四芯片（容量/上下文/关系/此刻；三处同源） ---- */
+  var JUDGE = { loaded: false, capacity: null, timing: null, relations: null };
+  var SCENE_ZH = { work: '工作', commute: '通勤', rest: '休息' };
+  function localCapacityTiming() {
+    var h = new Date().getHours();
+    var night = (h >= 22 || h < 7); // 本地口径：22-7 安静时段（quietNight 偏好未接入时按时段保守算）
+    return { cap: night ? '低（安静时段）' : '够', tim: night ? '不合适' : '合适', basis: '本机推算' };
+  }
+  function b2LoadJudge() {
+    if (JUDGE.loaded) return Promise.resolve(JUDGE);
+    return Promise.all([
+      b2Get('/capacity'),
+      b2Get('/timing'),
+      b2Get('/relations'),
+    ]).then(function (r) {
+      /* FIX-B2C 实测字段：capacity {level:'低（安静时段）'|'够'|'紧'|'满', night}（旧 label 仍为够/紧/满，渲染读 level）；timing {label:'合适'|'不合适'|'待定'}；relations {counts} */
+      JUDGE.capacity = (r[0] && typeof r[0].level === 'string') ? { label: r[0].level, ok: true } : null;
+      JUDGE.timing = (r[1] && typeof r[1].label === 'string') ? r[1].label : null;
+      JUDGE.relations = (r[2] && r[2].counts && typeof r[2].counts.core === 'number') ? r[2].counts : null;
+      JUDGE.loaded = true;
+      return JUDGE;
+    }).catch(function () { JUDGE.loaded = true; return JUDGE; });
+  }
+  function judgeValues() {
+    var lc = localCapacityTiming();
+    var cap = JUDGE.capacity && JUDGE.capacity.ok ? JUDGE.capacity.label : lc.cap;
+    var tim = JUDGE.timing || lc.tim;
+    var ctxBtn = document.querySelector('.ctx-btn.on');
+    var ctx = ctxBtn && SCENE_ZH[ctxBtn.getAttribute('data-context')] || '工作';
+    var rel = JUDGE.relations ? ('核心 ' + (JUDGE.relations.core || 0) + ' 人') : '待定';
+    return { cap: cap, ctx: ctx, rel: rel, tim: tim };
+  }
+  function judgeChipsHtml() {
+    var v = judgeValues();
+    var localTag = (JUDGE.capacity === null || JUDGE.timing === null) ? '<span>本机推算</span>' : '';
+    return '<div class="judge" aria-label="判断输入">' +
+      '<span>容量 <b>' + esc(v.cap) + '</b></span>' +
+      '<span>上下文 <b>' + esc(v.ctx) + '</b></span>' +
+      '<span>关系 <b>' + esc(v.rel) + '</b></span>' +
+      '<span>此刻 <b>' + esc(v.tim) + '</b></span>' +
+      localTag +
+      '</div>';
+  }
+  function attachFeedJudges() {
+    var list = $id('feedList');
+    if (!list) return;
+    b2LoadJudge().then(function () {
+      var cards = list.querySelectorAll('article[data-feed-card]');
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        if (card.getAttribute('data-b2f-judge')) continue;
+        card.setAttribute('data-b2f-judge', '1');
+        /* 三处之一：卡片折叠区（有 fold-body 的卡，详情展开后见芯片） */
+        var fold = card.querySelector('.fold-body');
+        if (fold) {
+          var d1 = document.createElement('div');
+          d1.innerHTML = judgeChipsHtml();
+          fold.appendChild(d1.firstChild);
+        }
+        /* P0#4 修复：三处之二——每张卡都渲染「判断详情」开关 + .judge-detail 容器（不再只限无 fold 卡），端到端计数必 ≥1 */
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'judge-line';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.textContent = '判断详情';
+        var det = document.createElement('div');
+        det.className = 'judge-detail';
+        det.hidden = true;
+        det.innerHTML = judgeChipsHtml();
+        btn.addEventListener('click', function () {
+          var open = det.hidden;
+          det.hidden = !open;
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        card.appendChild(btn);
+        card.appendChild(det);
+      }
+    });
+  }
+  function attachDetailJudge() {
+    var body = $id('detailBody');
+    if (!body) return;
+    b2LoadJudge().then(function () {
+      if (body.querySelector('.judge-inline[data-b2f]')) return;
+      var v = judgeValues();
+      var p = document.createElement('p');
+      p.className = 'judge-inline';
+      p.setAttribute('data-b2f', '1');
+      p.textContent = '判断输入：容量 ' + v.cap + ' · 上下文 ' + v.ctx + ' · 关系 ' + v.rel + ' · 此刻 ' + v.tim;
+      body.appendChild(p);
+    });
+  }
+  var feedObs = $id('feedList') ? new MutationObserver(function () { attachFeedJudges(); }) : null;
+  if (feedObs) { feedObs.observe($id('feedList'), { childList: true, subtree: false }); }
+  var detObs = $id('detailBody') ? new MutationObserver(function () { attachDetailJudge(); }) : null;
+  if (detObs) { detObs.observe($id('detailBody'), { childList: true, subtree: false }); }
+
+  /* ---- ③ taboos：三读四写接 /api/tomorrow/taboos（FIX-B2C 实测：GET [{id,text,source,at}]；POST {text,source}；DELETE ?id=） ---- */
+  var TABOO_LOCAL = (function () { try { return JSON.parse(localStorage.getItem('tm-b2f-taboos-local') || '[]') || []; } catch (e) { return []; } })();
+  function taboosLocalSave() { try { localStorage.setItem('tm-b2f-taboos-local', JSON.stringify(TABOO_LOCAL)); } catch (e) {} }
+  function b2Toast(msg) {
+    var el = document.getElementById('toast'), tx = document.getElementById('toastText');
+    if (!el || !tx) { if (window.showToast) showToast(msg); return; }
+    tx.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 2500);
+  }
+  function b2TabooRow(it, allowRestore) {
+    var row = document.createElement('div');
+    row.className = 'taboo-item';
+    row.innerHTML = '<p>' + esc(it.text) + '</p><p class="t-src">来源：' + esc(it.source || '未记录') + (it.at ? ' · ' + esc(String(it.at).slice(0, 16)) : '') + '</p>';
+    if (allowRestore) {
+      var act = document.createElement('div');
+      act.style.cssText = 'display:flex;gap:8px;margin-top:8px';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-ghost';
+      btn.textContent = '恢复提醒';
+      btn.setAttribute('data-b2f-restore', it.id);
+      btn.setAttribute('data-b2f-restore-src', it._src || 'taboos');
+      /* 直绑 + 阻断冒泡：主 IIFE 在 #tabooList 容器上也有恢复委托（task-states 语义），不能让其误抢本按钮 */
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        b2RestoreTaboo(it.id, it._src || 'taboos');
+      });
+      act.appendChild(btn);
+      row.appendChild(act);
+    }
+    return row;
+  }
+  function b2RenderTabooZones() {
+    var readOnly = $id('tabooReadList');
+    var zones = [$id('tabooList'), $id('mineTabooList'), readOnly].filter(Boolean);
+    if (!zones.length) return;
+    /* P0#2 修复：三处读口只依赖 GET /taboos（不再打 /memory?type=taboo——该读口需显式 scope 上下文，会 400）。 */
+    b2Get('/taboos').then(function (list) {
+      if (list === null) {
+        /* 读口失败：不覆盖主 IIFE 的 /task-states 渲染（其自带本机兜底）；只给全景读口显式标注 */
+        if (readOnly) {
+          readOnly.innerHTML = '<p class="small" style="color:var(--color-ink-4)">读口暂时读不到 · 显示的是本机数据。</p>';
+          TABOO_LOCAL.forEach(function (it) { readOnly.appendChild(b2TabooRow({ id: it.id, text: it.text, source: it.source, at: it.at, _src: 'local' }, false)); });
+        }
+        return;
+      }
+      var merged = (Array.isArray(list) ? list : []).map(function (it) { return Object.assign({ _src: 'taboos' }, it); });
+      zones.forEach(function (container) {
+        var isReadOnly = container === readOnly;
+        container.replaceChildren();
+        if (!merged.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty-note';
+          empty.textContent = isReadOnly
+            ? '名单是空的：屏蔽链现在不拦任何主题。在记忆页把条目移入禁忌区，或在对话里说“别再提”，这里就会出现。'
+            : '暂时没有。你在卡片上点“不再提醒”、或在对话里说“别再提”的，会出现在这里。';
+          container.appendChild(empty);
+          return;
+        }
+        merged.forEach(function (it) { container.appendChild(b2TabooRow(it, !isReadOnly)); });
+      });
+    });
+  }
+  function b2RestoreTaboo(id, src) {
+    if (src === 'memory') {
+      b2Get('/memory/' + encodeURIComponent(id)).then(function (f) {
+        var v = f && f.fact && f.fact.version;
+        if (!v) throw new Error('no version');
+        return b2Token().then(function (token) {
+          return fetch('/api/tomorrow/memory/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'x-p5-session': token, 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'fact', version: v }) });
+        });
+      }).then(function (res) {
+        if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status));
+        b2Toast('已恢复提醒');
+        b2RenderTabooZones();
+      }).catch(function () { b2Toast('恢复没有同步上去（接口未通），本机不假装已恢复。'); });
+      return;
+    }
+    b2Token().then(function (token) {
+      return fetch('/api/tomorrow/taboos?id=' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-p5-session': token } });
+    }).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status));
+      b2Toast('已恢复提醒');
+      b2RenderTabooZones();
+    }).catch(function () { b2Toast('恢复没有同步上去（接口未通），本机不假装已恢复。'); });
+  }
+  function b2WriteTaboo(text, source) {
+    if (!text) return Promise.resolve();
+    return b2Token().then(function (token) {
+      return fetch('/api/tomorrow/taboos', { method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json' }, body: JSON.stringify({ text: text, source: source }) });
+    }).then(function (res) {
+      if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status));
+      b2RenderTabooZones();
+    }).catch(function () {
+      TABOO_LOCAL.push({ id: 'local-' + Date.now(), text: text, source: source, at: new Date().toISOString() });
+      taboosLocalSave();
+      b2Toast('已记本机，但没有同步到禁忌名单（接口未通）——不假装已同步。');
+    });
+  }
+  /* 恢复/写入事件委托 */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target : null;
+    if (!t) return;
+    if (t.getAttribute && t.getAttribute('data-b2f-restore')) {
+      b2RestoreTaboo(t.getAttribute('data-b2f-restore'), t.getAttribute('data-b2f-restore-src'));
+    }
+  });
+
+  /* ---- ④ 画像页（FIX-B2C：消费 /profile.layers[4]；失败回落本机派生） ---- */
+  function profEditGoto(key, layerKey) {
+    /* 改按钮按层/键跳源头；源头没接的如实标注 */
+    function gotoMemoryAnd(sel) {
+      var m = document.querySelector('[data-goto="memory"]');
+      if (m) {
+        m.click();
+        setTimeout(function () { var t = document.querySelector(sel); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 450);
+        return true;
+      }
+      return false;
+    }
+    /* P0#3 修复：FIX3-B2C 实际 key——tabooCount（禁忌条数）与 pref-*（显式偏好逐条） */
+    if (key === 'tabooCount' || key === 'taboos') { if (gotoMemoryAnd('#tabooList')) return; }
+    if ((typeof key === 'string' && key.indexOf('pref-') === 0) || key === 'prefs') { if (gotoMemoryAnd('#prefList')) return; }
+    if (key === 'relations') { var r = document.querySelector('[data-goto="relations"]'); if (r) { r.click(); return; } }
+    if (layerKey === 'identity' && (key === 'name' || key === 'identity' || key === 'focus')) {
+      var p = document.querySelector('.mine-row[data-goto="mine"], [data-goto="mine"]'); if (p) { p.click(); } else b2Toast('源头「我的资料」未接入：演示版暂无资料设置，值保持未设置。');
+      return;
+    }
+    b2Toast('这块源头还没接入（认识我/资料未上线），改不了——值保持原样，不编。');
+  }
+  function b2RenderProfile() {
+    var box = $id('profileList');
+    if (!box) return;
+    b2Get('/profile').then(function (p) {
+      if (p && Array.isArray(p.layers) && p.layers.length) {
+        /* FIX-B2C 实测：layers[{key,name,values:[{key,label,value,source,inferred}]}]；value 空=「未设置」 */
+        var html = '';
+        p.layers.forEach(function (ly) {
+          html += '<div class="card"><h3 class="tier-lab" style="margin-top:0">' + esc(ly.name || '') + '</h3>';
+          (Array.isArray(ly.values) ? ly.values : []).forEach(function (v) {
+            var srcTag = v.source || (v.inferred ? '推断' : '');
+            html += '<div class="dim-row"><span class="tx"><b>' + esc(v.label || v.key || '') +
+              (srcTag ? '<span class="dim-src">' + esc(srcTag) + '</span>' : '') +
+              '</b><span class="val">' + esc(v.value === null || v.value === undefined || v.value === '' ? '未设置' : v.value) + '</span></span>' +
+              '<button class="dim-edit" type="button" data-prof-key="' + esc(v.key || '') + '" data-prof-layer="' + esc(ly.key || '') + '">改</button></div>';
+          });
+          html += '</div>';
+        });
+        box.innerHTML = html;
+        box.querySelectorAll('.dim-edit').forEach(function (btn) {
+          btn.addEventListener('click', function () { profEditGoto(btn.getAttribute('data-prof-key'), btn.getAttribute('data-prof-layer')); });
+        });
+        return;
+      }
+      /* 回落：本机派生（原 B2F 逻辑） */
+      b2RenderProfileFallback(box, p);
+    });
+  }
+  function b2RenderProfileFallback(box, p) {
+    var state = (p && p.state) || {};
+    var trait = (p && p.trait) || {};
+    var RHYTHM_ZH = { regular: '规律', irregular: '不规律' };
+    var COG_ZH = { conceptual: '概念式', concrete: '具体式', mixed: '混合' };
+    function dimRow(label, value, srcTag, key, layer) {
+      var v = (value === null || value === undefined || value === '') ? '未设置' : value;
+      return '<div class="dim-row"><span class="tx"><b>' + esc(label) + '<span class="dim-src">' + esc(srcTag) + '</span></b><span class="val">' + esc(v) + '</span></span>' +
+        '<button class="dim-edit" type="button" data-prof-key="' + esc(key) + '" data-prof-layer="' + esc(layer) + '">改</button></div>';
+    }
+    var html =
+      '<div class="card"><h3 class="tier-lab" style="margin-top:0">第 1 层 · 身份</h3>' +
+      dimRow('称呼', null, '未设置', 'name', 'identity') +
+      dimRow('身份', null, '未设置', 'identity', 'identity') +
+      dimRow('先盯什么', null, '未设置', 'focus', 'identity') + '</div>' +
+      '<div class="card"><h3 class="tier-lab" style="margin-top:0">第 2 层 · 节律</h3>' +
+      dimRow('作息节律', trait.rhythm ? RHYTHM_ZH[trait.rhythm] || trait.rhythm : null, trait.rhythm ? '推断' : '未设置', 'rhythm', 'rhythm') +
+      dimRow('精力', null, '未设置', 'energy', 'rhythm') +
+      dimRow('专注力', null, '未设置', 'focus', 'rhythm') + '</div>' +
+      '<div class="card"><h3 class="tier-lab" style="margin-top:0">第 3 层 · 处境</h3>' +
+      dimRow('场合', state.context ? (SCENE_ZH[state.context] || state.context) : null, state.context ? '推断' : '未设置', 'scene', 'context') +
+      dimRow('情绪', state.emotion ? '情绪' + (state.emotion === 'elevated' ? '偏高' : '平稳') : null, state.emotion ? '推断' : '未设置', 'emotion', 'context') +
+      dimRow('关系', '在关系页看', '推断', 'relations', 'context') + '</div>' +
+      '<div class="card"><h3 class="tier-lab" style="margin-top:0">第 4 层 · 偏好</h3>' +
+      dimRow('认知需求', trait.cognitiveNeed ? (COG_ZH[trait.cognitiveNeed] || trait.cognitiveNeed) : null, trait.cognitiveNeed ? '推断' : '未设置', 'cognitiveNeed', 'preference') +
+      dimRow('判断偏好', '在偏好区改', '你填的', 'prefs', 'preference') +
+      dimRow('禁忌', '在记忆页看', '记录', 'taboos', 'preference') + '</div>' +
+      '<div class="card"><div class="empty-note">画像接口暂时读不到 · 上面显示的是本机可确认的数据（推断的已标「推断」）。</div></div>';
+    box.innerHTML = html;
+    box.querySelectorAll('.dim-edit').forEach(function (btn) {
+      btn.addEventListener('click', function () { profEditGoto(btn.getAttribute('data-prof-key'), btn.getAttribute('data-prof-layer')); });
+    });
+  }
+
+  /* ---- 导航钩子扩展（挂到 B1F 的 __b1fTabHook 之后追加） ---- */
+  var prevHook = window.__b1fTabHook;
+  window.__b1fTabHook = function (name) {
+    if (prevHook) { try { prevHook(name); } catch (e) {} }
+    if (name === 'profile') b2RenderProfile();
+    if (name === 'system') { b2RenderTabooZones(); }
+    if (name === 'today') attachFeedJudges();
+    if (name === 'tasks') attachDetailJudge();
+    if (name === 'memory' || name === 'mine') {
+      b2RenderTabooZones();
+      /* 主 IIFE 的 /task-states 渲染与本读口并行；稍后补一次以对齐 /taboos 合并结果 */
+      setTimeout(b2RenderTabooZones, 2500);
+    }
+  };
+  /* 照见「不认」：B1F 已写 recordOutcome；FIX-B2F 追加 POST /taboos（失败保留本机+显式提示未同步） */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.ins-actions [data-act="不是"]') : null;
+    if (!btn) return;
+    var row = btn.closest('.ins-row');
+    var rid = row && row.getAttribute('data-rid');
+    var title = row && row.querySelector('.i-title') ? row.querySelector('.i-title').textContent : '';
+    if (!rid) return;
+    b2WriteTaboo('照见发现：' + title, '照见页 · 你点了不认，已降级');
+  });
+  /* 写入路径②：卡片「不再提醒」按钮——lead 裁决（选 c）：主 IIFE 已写 taskStates muted，
+     且 muted 已进 GET /taboos 的 muted-* 合并条目；不再重复 POST /taboos（重复会建「同标题主题屏蔽」，
+     比「这个任务不再提醒」宽，属误伤）。故本路径只保留 muted，不调用 b2WriteTaboo。 */
+  /* 写入路径③：记忆页「移入禁忌」按钮 */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (!b || !/移入禁忌/.test(b.textContent || '')) return;
+    var holder = b.closest('[data-fact-id], li, .card');
+    var text = holder ? (holder.getAttribute('data-fact-id') ? (holder.textContent || '') : '') : '';
+    if (!text) return;
+    var t = text.replace(/移入禁忌.*$/, '').trim().slice(0, 200);
+    setTimeout(function () { b2WriteTaboo(t, '你从事实记忆移入'); }, 600);
+  });
+  /* 写入路径④：对话「别再提」（发送后同步 /taboos 抑制规则；服务端 memoryExtract 的 tabooize 仍各自生效） */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('#sendBtn, button[data-send]') : null;
+    if (!b) return;
+    var input = $id('composerInput');
+    var text = input ? (input.value || '') : '';
+    var m = /(?:别再提|不要再提)\s*(.+)/.exec(text);
+    if (!m) return;
+    setTimeout(function () { b2WriteTaboo((m[1] || '').trim().slice(0, 200), '你刚刚在对话里说别再提'); }, 800);
+  });
 })();
 </script>
 </body>
