@@ -3013,6 +3013,8 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
           samples.forEach((sample,i)=>pcm.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,sample))*32767),true));
     return pcm.buffer;
   }
+  /* W-voice-fix：音频解锁——首次手势预热 AudioContext，规避 Chrome 自动播放策略导致的"有时没声音" */
+  (function audioUnlock(){let done=false;function unlock(){if(done)return;done=true;try{const c=new AudioContext();if(c.resume)c.resume().catch(function(){});}catch(e){}}addEventListener("pointerdown",unlock,{passive:true});addEventListener("keydown",unlock,{passive:true});})();
   var micBtn=$("#micBtn");
   let recorder=null, recordingBusy=false;
   micBtn.addEventListener("click",async function(){
@@ -3221,15 +3223,23 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     const rms=Math.sqrt(energy/capture.samples.length);
     const current=turn;
     const playback=current?.audio && !current.audio.paused;
-    const threshold=Math.max(playback?0.045:0.018,capture.noise*(playback?5:3));
+    // W-voice-fix：起音阈值 0.018→0.010、噪声倍率 3→2.2（现场麦克风音量低时检测不到说话）；起音窗口 50→40ms
+    const threshold=Math.max(playback?0.060:0.010,capture.noise*(playback?6:2.2));
     const speaking=rms>=threshold;
     if(!current&&!speaking)capture.noise=0.98*capture.noise+0.02*rms;
+    if(!current&&handsFree===capture&&voiceOpen&&!voiceMuted){
+      capture.levelT=(capture.levelT||0)+1;
+      if(capture.levelT%10===0){
+        const pct=Math.min(100,Math.round(rms/0.06*100));
+        vsSub.textContent=vsTalk.getAttribute("aria-label")==="手动开始说话"?"在听 · 音量 "+pct+"%"+(pct>=25?" · 直接说话":" · 请靠近麦克风"):vsSub.textContent;
+      }
+    }
     if(current?.recorder?.state==="recording"){
       if(speaking){
         current.lastVoiceAt=now;
         current.speechFrames++;
       }
-      if(now-current.lastVoiceAt>=650){
+      if(now-current.lastVoiceAt>=850){
         if(current.speechFrames>=4)current.recorder.stop();
         else{stopVoiceTurn();readyToTalk();}
       }
@@ -3237,7 +3247,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     }
     if(!speaking){capture.aboveSince=null;return;}
     capture.aboveSince??=now;
-    if(now-capture.aboveSince>=(playback?160:50)){
+    if(now-capture.aboveSince>=(playback?160:40)){
       capture.aboveSince=null;
       void startVoiceTurn(capture.stream);
     }

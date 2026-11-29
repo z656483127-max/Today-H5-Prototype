@@ -20,7 +20,7 @@ export function voiceConfig(env = process.env) {
 }
 
 // 截首字兜底：裁掉开头静音（静音不足 minSilenceMs 不裁，防误切），并保留 preRollMs 预滚。
-export function trimLeadingSilence(pcm, { threshold = 320, minSilenceMs = 250, preRollMs = 60, sampleRate = 16000 } = {}) {
+export function trimLeadingSilence(pcm, { threshold = 160, minSilenceMs = 250, preRollMs = 200, sampleRate = 16000 } = {}) {
   const buf = Buffer.isBuffer(pcm) ? pcm : Buffer.from(pcm);
   if (buf.length % 2) throw new Error('invalid PCM length');
   const minBytes = Math.floor(sampleRate * (minSilenceMs / 1000)) * 2;
