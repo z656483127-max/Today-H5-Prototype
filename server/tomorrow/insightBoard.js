@@ -4,12 +4,23 @@
 //   不是网格的三个维度；本实现按概念包 12 格 = 四类×三层（思考/行为/规划），四阶段名作为 STAGE_ZONES
 //   常量保留（供展示区标注，不属于 12 格维度）。每格只装 records 里已存在的记录；空 → 暂无记录（不编造）。
 // 结局四态：对 / 不是 / 先放着 / 没反应（A1 §19.1 四种结局）。
+import { createHash } from 'node:crypto';
 
 export const GRID_TYPES = ['盲区', '惯性', '拉扯', '苗头'];
 export const GRID_LAYERS = ['思考层', '行为层', '规划层'];
 export const STAGE_ZONES = ['懂你', '助你', '成就你', '延续你']; // 四区界面阶段（展示用，非网格维度）
 export const OUTCOMES = ['对', '不是', '先放着', '没反应'];
 export const GRID_CELLS = GRID_TYPES.length * GRID_LAYERS.length; // 12
+
+// K2 成长链接线：结局四态 → growth_events 事件 kind（对→adopted；不是→corrected；没反应→retracted；先放着→不计数）。
+// 与 /api/tomorrow/insight-board 的 POST recordOutcome 同请求同事务写入（幂等：同 actor+recordId+outcome 只落一条）。
+export const OUTCOME_EVENT_KIND = { 对: 'adopted', 不是: 'corrected', 没反应: 'retracted', 先放着: null };
+
+// 幂等事件 id：actor+recordId+outcome 的 sha256 前缀（growth_events.id 为主键，INSERT OR IGNORE 去重）。
+export function growthEventIdOf(actor, recordId, outcome) {
+  const h = createHash('sha256').update([String(actor), String(recordId), String(outcome)].join('|')).digest('hex').slice(0, 16);
+  return 'gev-' + h;
+}
 
 export function cellKey(type, layer) {
   return type + '·' + layer;
