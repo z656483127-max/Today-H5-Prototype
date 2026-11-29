@@ -1,0 +1,49 @@
+// B1b #52 两方向主动调度（规则版，OWN）——纯函数快照：提问队列 + 推送队列 + 抑制表联动 + 节拍接口。
+// 诚实口径：本模块只做"读时快照"，不实现守护循环——注释与输出 rule 均声明「有卡片调度器、无 user_state 守护」；
+// 与 lib/scheduler 的 tick 挂钩预留（返回 tick 字段供未来守护循环消费），本批不启动任何定时器。
+// 抑制表联动：suppressions 为屏蔽链（B1 6b.1 观测→标记→拦截→可查可改）第 3 步的拦截输出（topicKey 集合），
+// 命中主题的推送不进队列、列入 suppressed（可查可改，绝不静默丢）。
+export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressions = [], now = Date.now } = {}) {
+  const nowVal = typeof now === 'function' ? now() : now;
+  const nowMs = Number.isFinite(nowVal) ? nowVal : Date.now();
+  const suppSet = new Set(Array.isArray(suppressions) ? suppressions : []);
+  const pushQueue = [];
+  const questionQueue = [];
+  const suppressed = [];
+
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t !== 'object') continue;
+    // pending 时窗：deferred 未到期不调度；muted（禁忌）永不调度
+    if (t.state === 'muted') continue;
+    if (t.state === 'deferred' && t.deferredUntil && Date.parse(t.deferredUntil) > nowMs) continue;
+    const entry = { type: 'push', taskId: typeof t.id === 'string' ? t.id : '', topicKey: t.topicKey || null, state: t.state || 'pending', at: new Date(nowMs).toISOString() };
+    if (t.topicKey && suppSet.has(t.topicKey)) {
+      suppressed.push({ type: 'shielded', taskId: entry.taskId, topicKey: t.topicKey, reason: '屏蔽链拦截（可查可改）' });
+    } else {
+      pushQueue.push(entry);
+    }
+  }
+
+  for (const q of Array.isArray(quotaCounts) ? quotaCounts : []) {
+    if (!q || typeof q !== 'object' || !(q.timesAsked > 0)) continue;
+    questionQueue.push({
+      type: 'ask',
+      topicKey: q.key || null,
+      topic: q.topic || '',
+      timesAsked: q.timesAsked,
+      phase: q.phase || 'accommodate',
+      reason: q.phase === 'truth' ? ('第 ' + q.timesAsked + ' 次问同一主题：必须说真话') : '配额内：迎合适配形式',
+    });
+  }
+
+  const pending = pushQueue.length + questionQueue.length;
+  return {
+    object: 'proactiveSnapshot',
+    rule: '调度演示（规则版）· 有卡片调度器、无 user_state 守护',
+    pushQueue,
+    questionQueue,
+    suppressed,
+    // 节拍接口预留：未来守护循环的 tick 从这里取；本批无定时器
+    tick: { pending, nextEligibleAt: pending > 0 ? new Date(nowMs).toISOString() : null },
+  };
+}
