@@ -1027,21 +1027,6 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <span>偏好 <b id="stripPref">—</b></span><span aria-hidden="true">·</span>
       <span>禁忌 <b id="stripTaboo">—</b></span>
       <button class="go" type="button" data-goto="memory">去记忆页</button>
-      <button class="go" type="button" data-contrast-open>模式对照</button>
-    </div>
-
-    <!-- B1a #57 双模式对照（演示）：同批卡片 Today（全量 push）vs Tomorrow（规则版九态+形态）；数据来自 GET /api/tomorrow/contrast -->
-    <div class="card" id="contrastCard" hidden style="margin-bottom:12px">
-      <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-        <span class="t">模式对照（演示）</span>
-        <div style="display:flex;gap:6px">
-          <button type="button" class="btn btn-quiet" data-contrast="today">Today</button>
-          <button type="button" class="btn btn-quiet" data-contrast="tomorrow">Tomorrow</button>
-          <button type="button" class="btn btn-quiet" data-contrast-close>关闭</button>
-        </div>
-      </div>
-      <p class="small" id="contrastNote" style="margin-top:6px">同一批卡片两套规则对照：Today = 材料行为（全部推送、无理由）；Tomorrow = 规则版九态+形态。演示口径，非真实 user_state。</p>
-      <div id="contrastList" style="margin-top:8px"></div>
     </div>
 
     <!-- 真实数据：今日卡片（GET /api/tomorrow/feed，decision 四态：give_now / give_brief / later / skip） -->
@@ -2281,53 +2266,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       else { showToast("刷新失败：" + error.message); }
     }
   }
-  /* ---------- B1a #57 双模式对照（演示·规则版）：GET /contrast → Today/Tomorrow 两套视图；只增不改现有 feed 渲染 ---------- */
-  var tmContrast = { open: false, mode: "tomorrow", rows: null };
-  function tmRenderContrast(mode){
-    tmContrast.mode = mode;
-    var list = $("#contrastList"); if(!list){ return; }
-    list.replaceChildren();
-    var rows = (tmContrast.rows && tmContrast.rows[mode]) || [];
-    if(!rows.length){ list.appendChild(tmText("p", "small", "暂无对照卡片：先确认一份行动清单，再回来看两套规则的差别。")); return; }
-    rows.forEach(function(row){
-      var el = tmText("div", "taboo-item");
-      el.appendChild(tmText("p", "", (row.title || row.id || "") + ""));
-      var line = mode === "today"
-        ? ("Today · " + row.decision + " · " + (row.formReason || ""))
-        : ("Tomorrow · " + (row.deliveryState || "-") + " · " + (row.form || "不投") + " · " + (row.reason || ""));
-      el.appendChild(tmText("p", "small", line));
-      list.appendChild(el);
-    });
-  }
-  async function tmLoadContrast(mode){
-    try {
-      var data = await tomorrowRequest("/contrast");
-      tmContrast.rows = data;
-      var note = $("#contrastNote");
-      if(note){ note.textContent = "场景：" + (data.scene || "work") + " · 卡片 " + (data.counts && data.counts.tomorrow || 0) + " 条。同一批卡片两套规则对照：Today = 材料行为（全部推送、无理由）；Tomorrow = 规则版九态+形态。演示口径，非真实 user_state。"; }
-      tmRenderContrast(mode || "tomorrow");
-    } catch(error){
-      var n2 = $("#contrastNote");
-      if(n2){ n2.textContent = "对照读取失败：" + (error && error.message ? error.message : "未知错误"); }
-    }
-  }
-  $$("[data-contrast-open]").forEach(function(b){
-    b.addEventListener("click", function(){
-      var card = $("#contrastCard"); if(!card){ return; }
-      card.hidden = false;
-      if(tmContrast.rows){ tmRenderContrast("tomorrow"); } else { void tmLoadContrast("tomorrow"); }
-      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    });
-  });
-  $$("[data-contrast]").forEach(function(b){
-    b.addEventListener("click", function(){
-      var mode = b.getAttribute("data-contrast");
-      if(tmContrast.rows){ tmRenderContrast(mode); } else { void tmLoadContrast(mode); }
-    });
-  });
-  $$("[data-contrast-close]").forEach(function(b){
-    b.addEventListener("click", function(){ var card = $("#contrastCard"); if(card){ card.hidden = true; } });
-  });
+  /* ---------- B1a #57 双模式对照已摘除（演示设施）；modeContrast.js 纯函数保留供后续链使用 ---------- */
   async function tmFeedAction(cardEl, act){
     var id = cardEl.getAttribute("data-feed-card");
     if(!id){ return; }
@@ -2850,28 +2789,6 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   void loadPrefs();
   void loadTaskStates();
   void loadTomorrowTasks(); // 禁忌区标题回填：muted 任务不在 feed 里，用任务列表补 title
-  if(new URLSearchParams(location.search).get("debug") === "1" && (location.hostname === "localhost" || location.hostname === "127.0.0.1")){
-    console.warn("Tomorrow 演示专用调试口已启用（仅 localhost 可用，演示专用，生产禁用）：window.__tmDebug");
-    window.__tmDebug = {
-      request: tomorrowRequest,
-      loadFeed: loadFeed,
-      loadMemory: loadMemory,
-      loadPrefs: loadPrefs,
-      loadTaskStates: loadTaskStates,
-      loadTasks: function(){ return loadTomorrowTasks(); },
-      state: function(){ return { session: !!TM_SESSION, feedCount: Object.keys(tmFeedItems).length, prefs: tmPrefs.length, muted: tmMutedCount(), deferred: (tmTaskStates.deferred || []).length, counts: Object.assign({}, tmCounts) }; },
-      feedItem: function(id){ return tmFeedItems[id] || null; },
-      insightItem: tmInsightItem,
-      loadInsights: function(){ return loadInsights(); },
-      mirror: function(){ return tmUpdateMirror(); },
-      setToken: function(token){ TM_SESSION = token || null; },
-      clearToken: function(){ TM_SESSION = null; },
-      setSessionFail: function(on){ tmDebugSessionFail = !!on; },
-      bannerVisible: function(){ return !!(tmBannerEl && !tmBannerEl.hidden); },
-      memBannerVisible: function(){ return !!(memBanner && !memBanner.hidden); }
-    };
-  }
-
 
   function showServerDraft(preview, card){
     if(!card){
@@ -3642,6 +3559,5 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   }
 })();
 </script>
-<div id="devBadge" style="position:fixed;bottom:76px;right:12px;z-index:25;padding:6px 10px;border-radius:8px;background:#fff;color:#334155;font:12px system-ui;transition:opacity 1s ease">演示模式</div>
-<script>setTimeout(function(){var b=document.getElementById("devBadge");if(b){b.style.opacity="0";setTimeout(function(){b.remove();},1200);}},5000);</script></body>
+</body>
 </html>
