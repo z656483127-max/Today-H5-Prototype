@@ -1,0 +1,45 @@
+import { store } from '@/server/store';
+import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
+import { tomorrowRowOf } from '@/server/tomorrow/modeContrast';
+import { inferCapacity } from '@/server/tomorrow/capacityInfer';
+import { ladderOf } from '@/server/tomorrow/briefLadder';
+import { layoutOf } from '@/server/tomorrow/dynamicLayout';
+import { CONTEXTS } from '@/server/tomorrow/contextDecision';
+import { normalizeTopicText } from '@/server/tomorrow/feedbackShadow';
+
+export const dynamic = 'force-dynamic';
+
+// B3 #55 界面动态生成读口（GET，只读）：feed 同链条目 → UI 块清单（规则版，非模型）。
+// 回头再看块：L1 事实回溯——任务描述按主题归一后计数，count≥2 才列出（仅事实，不预测）。
+export function GET(request) {
+  return readForOwner(request, (actor) => {
+    const sceneRaw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
+    const scene = CONTEXTS.includes(sceneRaw) ? sceneRaw : 'work';
+    const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
+    const pendingCount = tasks.filter((t) => (t.disposition || 'pending') === 'pending').length;
+    const todayDoneCount = tasks.filter((t) => t.disposition === 'done').length;
+    const cap = inferCapacity({ pendingCount, todayDoneCount, scene, hour: null });
+    const capacity = cap.ok ? cap.capacity : 'enough';
+    const prefs = store.explicitPrefs.listByOwner(actor);
+    const fb = defaultFeedbackStore();
+    const feedItems = tasks.map((t) => {
+      const row = tomorrowRowOf({ task: t, actor, prefs, fb, scene });
+      const l = row.form ? ladderOf({ form: row.form, capacity, text: row.brief }) : null;
+      return { id: t.id, title: row.title, decision: row.decision, deliveryState: row.deliveryState, tier: l && l.ok ? l.tier : null };
+    });
+    // L1 事实回溯：同主题任务计数（count≥2 才列，只给事实）
+    const topicCounts = new Map();
+    for (const t of tasks) {
+      const key = normalizeTopicText((t.description || '') + ' ' + ((t.result && t.result.title) || ''));
+      if (key && key.length >= 2) topicCounts.set(key, (topicCounts.get(key) || 0) + 1);
+    }
+    const insightItems = [...topicCounts.entries()]
+      .filter(([, n]) => n >= 2)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([topic, count]) => ({ topic, count }));
+    const layout = layoutOf({ feedItems, insightItems, scene, capacity });
+    return layout;
+  });
+}
