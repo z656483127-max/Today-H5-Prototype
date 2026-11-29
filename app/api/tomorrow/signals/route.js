@@ -1,0 +1,24 @@
+import { NextResponse } from 'next/server';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { extractSignals } from '@/server/tomorrow/signalExtract';
+import { createProfileStore } from '@/server/tomorrow/personProfile';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
+
+export const dynamic = 'force-dynamic';
+
+// B2 #37 信号提取端点：POST 文本 → 四类可观测信号（ownerWriteSession：401/403/429 统一信封+写限流）。
+// 信号同时追加进画像观察序列（personProfile 表现层弱先验来源，上限 50 条）。
+// 诚实口径：rule 声明「可观测信号（规则版）· 无证据字段为 null 不猜测」。
+const RULE = '可观测信号（规则版）· 无证据字段为 null 不猜测';
+
+export async function POST(request) {
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  let body = {};
+  try { body = await request.json(); } catch { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
+  const text = (body && typeof body.text === 'string') ? body.text : '';
+  if (!text.trim()) return NextResponse.json(errorBody('demo.invalid_input', 'text 必填'), { status: 400 });
+  const r = extractSignals({ text });
+  createProfileStore().appendObservation(session.actor, { signals: r.signals });
+  return NextResponse.json({ object: 'signals', signals: r.signals, confidence: r.confidence, rule: RULE }, { headers: session.headers });
+}
