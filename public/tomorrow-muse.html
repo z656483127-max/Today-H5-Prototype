@@ -662,7 +662,10 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .cbtn:active{background:var(--color-fill)}
 .cbtn.listening{color:var(--color-danger);background:var(--color-danger-weak)}
 .chat-composer textarea{flex:1;border:none;background:transparent;padding:9px 4px;font-size:16px;
-  line-height:1.45;outline:none;min-width:0;resize:none;max-height:96px;font-family:inherit;color:inherit}
+  line-height:1.45;outline:none;min-width:0;resize:none;max-height:96px;font-family:inherit;color:inherit;
+  /* UI-FIX：隐藏原生滚动条（autoGrow 负责高度；窄屏 placeholder 折行曾挤出滚动条） */
+  overflow-y:hidden;scrollbar-width:none}
+.chat-composer textarea::-webkit-scrollbar{width:0;height:0;display:none}
 .send{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;
   background:var(--color-brand);color:#fff;display:grid;place-items:center;flex:none}
 .send:active{background:var(--color-brand-active)}
@@ -2909,6 +2912,17 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     refreshSend();
   }
   composerInput.addEventListener("input", autoGrow);
+  /* UI-FIX：窄屏缩短 placeholder，避免折行把输入框撑出两行（触达 44px 高度不变） */
+  (function adaptComposerPlaceholder(){
+    function apply(){
+      var narrow = window.innerWidth < 520;
+      composerInput.setAttribute("placeholder", narrow ? "发消息…" : "发消息给 Tomorrow");
+      autoGrow();
+    }
+    apply();
+    var t = null;
+    window.addEventListener("resize", function(){ clearTimeout(t); t = setTimeout(apply, 120); });
+  })();
   composerInput.addEventListener("keydown", function(e){
     if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); $("#composer").requestSubmit(); }
   });
