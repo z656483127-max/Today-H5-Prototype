@@ -1273,6 +1273,36 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </div>
+    <!-- ============ C2 日历块（只此一处，不碰其他区域）============ -->
+    <div class="card" id="calCard" style="grid-column:1/-1;padding:14px 16px">
+      <style>
+        #calCard h4{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+        #calCard .cal-bucket{margin:10px 0 4px;font-size:12px;color:#8e8e93}
+        #calCard .cal-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+        #calCard .cal-item .cal-time{font-size:12px;color:#8e8e93;white-space:nowrap}
+        #calCard .cal-item .cal-title{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        #calCard .cal-item .cal-tag{font-size:11px;padding:2px 6px;border-radius:8px;background:rgba(0,138,255,.1);color:#008aff;white-space:nowrap}
+        #calCard .cal-item .cal-tag.warn{background:rgba(255,59,48,.12);color:#ff3b30}
+        #calCard .cal-item .cal-tag.old{background:rgba(142,142,147,.14);color:#8e8e93}
+        #calCard .cal-item .cal-del{background:none;border:none;color:#ff3b30;font-size:13px;padding:2px 6px;cursor:pointer}
+        #calCard .cal-empty,#calCard .cal-fallback{padding:12px 0;font-size:13px;color:#8e8e93;text-align:center}
+        #calCard .cal-form{display:none;margin-top:10px;gap:8px;flex-direction:column}
+        #calCard .cal-form.open{display:flex}
+        #calCard .cal-form input{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font-size:14px;background:transparent}
+        #calCard .cal-actions{display:flex;gap:8px}
+      </style>
+      <h4><span>日历</span><span style="flex:1"></span><button class="btn" type="button" id="calAddBtn" style="padding:4px 12px;font-size:12px">+ 记日程</button></h4>
+      <div id="calBody"></div>
+      <div id="calMsg" class="cal-fallback" style="display:none"></div>
+      <div class="cal-form" id="calForm">
+        <input id="calTitle" type="text" maxlength="60" placeholder="什么事？例如：周会 / 交报告">
+        <input id="calWhen" type="datetime-local">
+        <div class="cal-actions">
+          <button class="btn btn-primary" type="button" id="calSave" style="flex:1;font-size:13px">保存</button>
+          <button class="btn" type="button" id="calCancel" style="font-size:13px">取消</button>
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 
@@ -3724,6 +3754,115 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   } else if (toggleBtn) {
     setStatus(supported() ? '需 https 或本机访问才能用通知 · 仅浏览器内提醒可用' : '当前浏览器不支持通知 · 仅浏览器内提醒可用', false);
   }
+})();
+</script>
+<script>
+/* ============ C2 日历块（只动日历相关，不碰布局/判断链）============ */
+(function () {
+  'use strict';
+  var bodyEl = document.getElementById('calBody');
+  if (!bodyEl) return;
+  var formEl = document.getElementById('calForm');
+  var msgEl = document.getElementById('calMsg');
+  var CAL_TOKEN = null;
+
+  function msg(text) {
+    if (msgEl) { msgEl.style.display = text ? 'block' : 'none'; msgEl.textContent = text; }
+  }
+  async function calToken(force) {
+    if (!force && CAL_TOKEN) return CAL_TOKEN;
+    var r = await fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store' });
+    var d = await r.json().catch(function () { return null; });
+    if (!r.ok || !d || !d.token) throw new Error('演示会话不可用');
+    CAL_TOKEN = d.token;
+    return d.token;
+  }
+  async function calRequest(path, body, method) {
+    var authRetried = false;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var token = await calToken(attempt > 0);
+      var headers = { 'x-p5-session': token };
+      var init = { method: method || (body === undefined ? 'GET' : 'POST'), headers: headers, cache: 'no-store' };
+      if (body !== undefined) { headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+      var res = await fetch('/api/tomorrow' + path, init);
+      var data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (res.status === 401 || res.status === 403) { CAL_TOKEN = null; if (!authRetried) { authRetried = true; continue; } throw new Error('未授权'); }
+      if (!res.ok) { var e = new Error((data && (data.message || data.code)) || ('HTTP ' + res.status)); e.status = res.status; throw e; }
+      return data;
+    }
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function fmtTime(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return '';
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function render(list) {
+    if (!list || !Array.isArray(list.buckets) || list.buckets.length === 0) {
+      bodyEl.innerHTML = '<div class="cal-empty">还没有日程；记一条，Tomorrow 好知道什么事离你多远</div>';
+      return;
+    }
+    var html = '';
+    list.buckets.forEach(function (b) {
+      var items = (b && Array.isArray(b.items)) ? b.items : [];
+      if (!items.length) return;
+      html += '<div class="cal-bucket">' + esc(b.label || '日程') + '</div>';
+      items.forEach(function (it) {
+        var expired = !!(it && it.expired);
+        var conflicts = (it && it.conflicts && it.conflicts.length) ? it.conflicts : [];
+        var tags = '';
+        if (expired) tags += '<span class="cal-tag old">已过期</span>';
+        conflicts.forEach(function (c) { tags += '<span class="cal-tag warn">与「' + esc((c && (c.title || c.id)) || '?') + '」冲突</span>'; });
+        html += '<div class="cal-item">'
+          + '<span class="cal-time">' + esc(fmtTime(it.when)) + '</span>'
+          + '<span class="cal-title">' + esc(it.title) + '</span>'
+          + tags
+          + '<button class="cal-del" type="button" data-id="' + esc(it.id) + '" aria-label="删除日程">删除</button>'
+          + '</div>';
+      });
+    });
+    bodyEl.innerHTML = html || '<div class="cal-empty">还没有日程；记一条，Tomorrow 好知道什么事离你多远</div>';
+  }
+  function fallback(text) {
+    bodyEl.innerHTML = '<div class="cal-fallback">' + esc(text) + '</div>';
+  }
+  async function load() {
+    try { render(await calRequest('/calendar')); }
+    catch (e) { fallback(e.status === 404 ? '日历未就绪' : ('日历加载失败：' + e.message)); }
+  }
+
+  document.getElementById('calAddBtn').addEventListener('click', function () {
+    formEl.classList.toggle('open');
+    msg('');
+  });
+  document.getElementById('calCancel').addEventListener('click', function () { formEl.classList.remove('open'); msg(''); });
+  document.getElementById('calSave').addEventListener('click', async function () {
+    var title = (document.getElementById('calTitle').value || '').trim();
+    var whenRaw = (document.getElementById('calWhen').value || '').trim();
+    if (!title || !whenRaw) { msg('请填写事项和时间'); return; }
+    var whenD = new Date(whenRaw);
+    if (isNaN(whenD)) { msg('时间格式不对'); return; }
+    try {
+      await calRequest('/calendar', { title: title, when: whenD.toISOString() }, 'POST');
+      document.getElementById('calTitle').value = '';
+      document.getElementById('calWhen').value = '';
+      formEl.classList.remove('open');
+      msg('');
+      await load();
+    } catch (e) { msg('添加失败：' + (e.status === 404 ? '日历未就绪' : e.message)); }
+  });
+  bodyEl.addEventListener('click', async function (ev) {
+    var del = ev.target && ev.target.closest ? ev.target.closest('.cal-del') : null;
+    if (!del) return;
+    try {
+      await calRequest('/calendar?id=' + encodeURIComponent(del.getAttribute('data-id') || ''), undefined, 'DELETE');
+      await load();
+    } catch (e) { msg('删除失败：' + (e.status === 404 ? '日历未就绪' : e.message)); }
+  });
+  load();
 })();
 </script>
 </body>
