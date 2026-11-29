@@ -1361,6 +1361,11 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       </div>
       <p class="small" id="notifyQuietReceipt"></p>
       <p class="small" id="notifySummary" style="margin-top:8px"></p>
+      <!-- G1 P1#3 修复：浏览器订阅状态行+按钮（P2 脚本块依赖 notifStatus/notifSwitch/notifToggle 三节点） -->
+      <div class="pref-row" id="notifSwitch" style="border-top:1px solid var(--color-line-soft);padding-top:12px;margin-top:10px">
+        <span class="tx" id="notifStatus">推送订阅状态：未开启</span>
+        <button class="btn btn-quiet" type="button" id="notifToggle" style="min-height:44px">订阅推送</button>
+      </div>
     </div>
 
     <!-- ============ B1F 模块二：今天的日程（我的页） ============ -->
@@ -1434,6 +1439,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       </div>
       <button class="btn" type="button" id="relCloseBtn" style="width:100%;margin-top:8px">收起</button>
     </div>
+  </section>
   <!-- ============ B2F 画像页（模块 5：四层推断，派生视图） ============ -->
   <section class="page subpage" id="page-profile" aria-label="画像">
     <div class="backbar">
@@ -4335,7 +4341,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     var notes = relNotes();
     var note = notes[id];
     $id('relDetailName').textContent = x.name || '未命名';
-    var lastTxt = x.last ? new Date(x.last).toLocaleString() : '还没有互动记录';
+    var lastTxt = x.last ? new Date(Number(x.last)).toLocaleString() : '还没有互动记录';
     if (note) lastTxt += '；本地一笔：' + note.text + '（' + new Date(note.at).toLocaleString() + '）';
     $id('relDetailFields').innerHTML =
       '<div class="rf"><b>角色</b><span>' + (ROLE_ZH[x.role] || esc(x.role) || '未记录') + '</span></div>' +
