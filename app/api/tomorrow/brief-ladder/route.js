@@ -5,6 +5,7 @@ import { tomorrowRowOf } from '@/server/tomorrow/modeContrast';
 import { inferCapacity } from '@/server/tomorrow/capacityInfer';
 import { ladderOf } from '@/server/tomorrow/briefLadder';
 import { CONTEXTS } from '@/server/tomorrow/contextDecision';
+import { createSceneStore } from '@/server/tomorrow/sceneContext';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,8 +13,8 @@ export const dynamic = 'force-dynamic';
 // 容量按 #49 规则版从任务计数派生（pending/disposition done + 情境），非真实精力感知（诚实标注）。
 export function GET(request) {
   return readForOwner(request, (actor) => {
-    const sceneRaw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
-    const scene = CONTEXTS.includes(sceneRaw) ? sceneRaw : 'work';
+    const sceneVal = createSceneStore().get(actor).scene;
+    const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
     const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
     const pendingCount = tasks.filter((t) => (t.disposition || 'pending') === 'pending').length;
     const todayDoneCount = tasks.filter((t) => t.disposition === 'done').length;

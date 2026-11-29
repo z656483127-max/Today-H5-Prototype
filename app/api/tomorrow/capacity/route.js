@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { store } from '@/server/store';
-import { CONTEXTS } from '@/server/tomorrow/contextDecision';
 import { createSceneStore, SCENES } from '@/server/tomorrow/sceneContext';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { inferCapacity, capacityNoteOf, createCapacityLog } from '@/server/tomorrow/capacityInfer';
@@ -23,8 +22,7 @@ function dayKey(dateLike) {
 }
 
 function sceneOf(request, actor) {
-  const raw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
-  if (CONTEXTS.includes(raw)) return { scene: raw, sceneSource: 'request-header' };
+  // 情境链已接通 #38 场景状态端点（x-tomorrow-context 演示头已摘除）
   try {
     const s = createSceneStore().get(actor);
     if (s && SCENES.includes(s.scene)) return { scene: s.scene, sceneSource: 'scene-state' };

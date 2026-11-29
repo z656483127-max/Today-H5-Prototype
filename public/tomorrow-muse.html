@@ -1007,13 +1007,13 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       </div>
     </header>
 
-    <!-- 情境面板（演示用·规则版）：切换后所有 feed 请求带 x-tomorrow-context；不落库、不持久化，刷新回默认工作 -->
+    <!-- 情境面板（规则版）：切换后写 #38 场景状态端点（POST /api/tomorrow/scene），feed 读 actor 场景；刷新从服务端恢复 -->
     <div class="context-panel rise" style="--i:2" id="contextPanel" data-context="work">
       <div class="context-head">
         <span class="t">情境</span>
-        <span class="small" id="contextNote">演示情境（规则版）· 非真实环境感知</span>
+        <span class="small" id="contextNote">情境（规则版）· 非真实环境感知</span>
       </div>
-      <div class="context-row" role="group" aria-label="演示情境切换">
+      <div class="context-row" role="group" aria-label="情境切换">
         <button class="ctx-btn on" type="button" data-context="work" aria-pressed="true">工作</button>
         <button class="ctx-btn" type="button" data-context="commute" aria-pressed="false">通勤</button>
         <button class="ctx-btn" type="button" data-context="rest" aria-pressed="false">休息</button>
@@ -1850,7 +1850,6 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     for(var attempt = 0; attempt < 2; attempt++){
       var token = await tmSessionToken(attempt > 0);
       var headers = { "x-p5-session": token };
-      if(path === "/feed" || path === "/contrast"){ headers["x-tomorrow-context"] = tmContext; }
       var init = { method: method, headers: headers, cache: "no-store" };
       if(body !== undefined){ headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
       var response = await fetch("/api/tomorrow" + path, init);
@@ -1875,7 +1874,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     throw new Error("请求失败：未拿到响应");
   }
 
-  /* ---------- 情境面板（演示·规则版）：feed 请求带 x-tomorrow-context；内存态，刷新回默认工作 ---------- */
+  /* ---------- 情境面板（规则版）：场景落库到 #38 场景状态端点（POST /api/tomorrow/scene），feed 读 actor 场景；刷新后从服务端恢复 ---------- */
   var tmContext = "work";
   function tmSetContext(ctx){
     if(["work","commute","rest"].indexOf(ctx) < 0){ ctx = "work"; }
@@ -1892,12 +1891,21 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       explain.textContent = ctx === "work"
         ? "当前：工作（默认）。今日卡片按原决策呈现。"
         : ctx === "commute"
-          ? "当前：通勤。现在给的卡片改为简洁形态（演示规则）。"
-          : "当前：休息。现在给的卡片改为稍后再给（演示规则）。";
+          ? "当前：通勤。现在给的卡片改为简洁形态（规则版）。"
+          : "当前：休息。现在给的卡片改为稍后再给（规则版）。";
     }
     void loadFeed();
   }
-  $$("[data-context]").forEach(function(b){ b.addEventListener("click", function(){ tmSetContext(b.getAttribute("data-context")); }); });
+  async function tmPersistScene(ctx){
+    try { await tomorrowRequest("/scene", { scene: ctx }); } catch(e) { /* 落库失败不阻塞切换；下次刷新回到服务端值 */ }
+  }
+  async function tmRestoreScene(){
+    try {
+      var data = await tomorrowRequest("/scene");
+      if(data && ["work","commute","rest"].indexOf(data.scene) >= 0){ tmSetContext(data.scene); }
+    } catch(e) { /* 未设场景保持默认 work */ }
+  }
+  $$("[data-context]").forEach(function(b){ b.addEventListener("click", function(){ var ctx=b.getAttribute("data-context"); tmSetContext(ctx); void tmPersistScene(ctx); }); });
 
   function tmTimeLabel(value){
     if(value === null || value === undefined || value === ""){ return null; }
@@ -2789,6 +2797,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   void loadPrefs();
   void loadTaskStates();
   void loadTomorrowTasks(); // 禁忌区标题回填：muted 任务不在 feed 里，用任务列表补 title
+  void tmRestoreScene(); // 情境链：从服务端恢复 actor 场景状态
 
   function showServerDraft(preview, card){
     if(!card){

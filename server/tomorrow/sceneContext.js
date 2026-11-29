@@ -1,9 +1,8 @@
 // B1a #38 场景判定（规则版，OWN）——四值场景枚举 + 呈现变换纯函数 + 场景状态 JSON 域落库。
 // 诚实口径：本模块的 scene 是演示面板/显式通道传入的"场景参数"，不是真实环境感知
-// （无传感器/定位/系统日历推断）；rule 一律标注「演示场景（规则版）· 非真实环境感知」。
-// 与 contextDecision.js（x-tomorrow-context 头通道，三值 work/commute/rest）不冲突：本模块提供完整
-// B2 四值枚举（工作/通勤/居家/休息）+ 场景状态落库，供 UI 面板与后续真实场景通道使用；
-// feed 决策链本批不挂接（由整合批统一），两通道并存。
+// （无传感器/定位/系统日历推断）；rule 一律标注「场景（规则版）· 非真实环境感知」。
+// 与 contextDecision.js（纯规则变换）协作：本模块提供完整
+// B2 四值枚举（工作/通勤/居家/休息）+ 场景状态落库，为 feed 决策链的情境数据源（x-tomorrow-context 演示头已摘除）。
 import fs from 'node:fs';
 import path from 'node:path';
 

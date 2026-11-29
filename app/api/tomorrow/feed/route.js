@@ -10,6 +10,7 @@ import { shadowFor } from '@/server/tomorrow/feedbackShadow';
 import { applyFeedbackDecision } from '@/server/tomorrow/feedbackDecision';
 import { applyContext, CONTEXTS, CONTEXT_LABEL } from '@/server/tomorrow/contextDecision';
 import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
+import { createSceneStore } from '@/server/tomorrow/sceneContext';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,17 +18,17 @@ export const dynamic = 'force-dynamic';
 // 偏好对呈现生效：偏好含「简洁」→ give_now 降级 give_brief。
 // 反馈/任务状态生效（OWN 规则版，非 user_state）：muted 不出现；deferred 显示「稍后」并在到期后恢复。
 // 泳道F：dismiss 不再让卡片消失——保留为 skip 并回带 feedbackItems（可撤回），与 not_interested 同构；shadow 仍只认 not_interested。
-// 情境面板（规则版，演示专用）：读请求头 x-tomorrow-context（合法值 work/commute/rest）在现有决策链
-//   （muted > feedback > disposition > preference > context > 默认）之后应用，只作用于 give_now；
-//   reason 如实标注「演示情境（规则版）」。非 user_state：不伪造、不推断容量/情境/关系/时机四参数（server/tomorrow/contextDecision.js）。
+// 情境面板（规则版）：读 #38 场景状态端点落库的 actor 场景（work/commute/home/rest；home 与未设=保持）
+//   在现有决策链（muted > feedback > disposition > preference > context > 默认）之后应用，只作用于 give_now；
+//   reason 如实标注「情境（规则版）」。非 user_state：不伪造、不推断容量/情境/关系/时机四参数。
 // VOCAB-C3：此处 4 态是 L3「呈现 decision」（give_now/give_brief/later/skip），不是 L4 投递状态机（材料 act 9 态，规划未实现），勿与 L1 准入/L2 期望 route 混称。规格：target/VOCAB-判断与呈现状态词汇分层规格-v1.md
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  const ctxRaw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
-  const ctx = CONTEXTS.includes(ctxRaw) ? ctxRaw : null;
   const actor = expectedActor();
+  const sceneVal = createSceneStore().get(actor).scene;
+  const ctx = CONTEXTS.includes(sceneVal) ? sceneVal : null; // home/未设 → 不改变、不标注
   const prefs = store.explicitPrefs.listByOwner(actor);
   const fb = defaultFeedbackStore();
   const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
@@ -69,7 +70,7 @@ export async function GET(request) {
     const contextual = applyContext({ context: ctx, decision, reason: reasonBefore });
     const finalDecision = contextual.decision;
     const finalReason = ctx
-      ? contextual.reason + '（演示情境（规则版）：' + (CONTEXT_LABEL[ctx] || ctx) + '）'
+      ? contextual.reason + '（情境（规则版）：' + (CONTEXT_LABEL[ctx] || ctx) + '）'
       : contextual.reason;
     feeds.push({
       id: t.id,

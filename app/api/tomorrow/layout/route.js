@@ -7,6 +7,7 @@ import { ladderOf } from '@/server/tomorrow/briefLadder';
 import { layoutOf } from '@/server/tomorrow/dynamicLayout';
 import { CONTEXTS } from '@/server/tomorrow/contextDecision';
 import { normalizeTopicText } from '@/server/tomorrow/feedbackShadow';
+import { createSceneStore } from '@/server/tomorrow/sceneContext';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +15,8 @@ export const dynamic = 'force-dynamic';
 // 回头再看块：L1 事实回溯——任务描述按主题归一后计数，count≥2 才列出（仅事实，不预测）。
 export function GET(request) {
   return readForOwner(request, (actor) => {
-    const sceneRaw = String(request.headers.get('x-tomorrow-context') || '').trim().toLowerCase();
-    const scene = CONTEXTS.includes(sceneRaw) ? sceneRaw : 'work';
+    const sceneVal = createSceneStore().get(actor).scene;
+    const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
     const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
     const pendingCount = tasks.filter((t) => (t.disposition || 'pending') === 'pending').length;
     const todayDoneCount = tasks.filter((t) => t.disposition === 'done').length;

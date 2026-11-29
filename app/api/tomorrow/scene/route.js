@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
 
 // B1a #38 场景判定端点：POST 写当前场景（ownerWriteSession：401/403/429 统一信封 + 写方法限流），
 // GET 读当前场景 + 四值枚举清单。场景状态落 JSON 域（sceneContext.createSceneStore，actor 级单值）。
-// 诚实口径：rule 标注「演示场景（规则版）· 非真实环境感知」，不冒充环境感知。
-const RULE = '演示场景（规则版）· 非真实环境感知';
+// 诚实口径：rule 标注「场景（规则版）· 非真实环境感知」，不冒充环境感知。
+const RULE = '场景（规则版）· 非真实环境感知';
 const scenesList = () => SCENES.map((k) => ({ key: k, label: SCENE_LABEL[k] || k }));
 
 export async function GET(request) {
