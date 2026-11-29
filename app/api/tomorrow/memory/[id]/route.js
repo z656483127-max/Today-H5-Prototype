@@ -2,16 +2,53 @@ import { NextResponse } from 'next/server';
 import { memoryRequest } from '@/server/tomorrow/memoryHttp';
 import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { createMemoryStore } from '@/server/tomorrow/memory';
+import { tabooize, restoreFact, correctFact, clearAll } from '@/server/tomorrow/memoryTaboo';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-// W2-B：错误信封统一（同 memory/route.js）：401/403 补 code；裸码映射 demo.*；无效 JSON → demo.invalid_json + message。
-// W3-A：PATCH/DELETE 写端点接每 actor 每端点限流（GET 读不限）。
+// W2-B：错误信封统一（同 memory/route.js）；W3-A：写端点限流。
+// B1a #47：三档模式——PATCH {mode:'taboo'|'fact'|'correct'}（taboo 保留可恢复、fact 恢复、correct 既有版本更正）；
+//          DELETE {mode:'clear'}（真删唯一入口，需显式 mode）；无 mode 且无 version 的 DELETE 拒绝（防误删）。
+//          既有 CAS 成功路径不变：PATCH 无 mode → 原更正；DELETE 带 version → 原 CAS 删除。
+const STATUS = { invalid_input: 400, not_found: 404, forbidden: 403, conflict: 409, storage_error: 503 };
 async function normalize(res) {
   if (res.ok) return res;
   const json = await res.clone().json().catch(() => null);
   const e = normalizeMemoryError({ status: res.status, json });
   return NextResponse.json(e.body, { status: e.status });
 }
+async function modeResponse(result) {
+  if (result.ok) return NextResponse.json(result, { status: 200 });
+  return NextResponse.json(
+    normalizeMemoryError({ status: STATUS[result.code] || 500, json: { code: result.code, message: result.message } }).body,
+    { status: STATUS[result.code] || 500 },
+  );
+}
 export async function GET(r,{params}){return normalize(await memoryRequest(r,'GET',(await params).id));}
-export async function PATCH(r,{params}){const session=ownerWriteSession(r);if(!session.ok)return session.response;return normalize(await memoryRequest(r,'PATCH',(await params).id));}
-export async function DELETE(r,{params}){const session=ownerWriteSession(r);if(!session.ok)return session.response;return normalize(await memoryRequest(r,'DELETE',(await params).id));}
+export async function PATCH(r,{params}){
+  const session=ownerWriteSession(r);if(!session.ok)return session.response;
+  const id=(await params).id;
+  let body=null;try{body=await r.clone().json();}catch{body=null;}
+  if(body && typeof body==='object' && (body.mode==='taboo'||body.mode==='fact'||body.mode==='correct')){
+    const ver=Number(body.version);
+    if(!Number.isInteger(ver)||ver<1)return NextResponse.json({object:'error',code:'demo.invalid_input',message:'mode 操作需要 version（CAS 防误改）'},{status:400});
+    const store=createMemoryStore();
+    if(body.mode==='taboo')return modeResponse(tabooize(store,session.actor,id,ver));
+    if(body.mode==='fact')return modeResponse(restoreFact(store,session.actor,id,ver));
+    if(typeof body.text!=='string')return NextResponse.json({object:'error',code:'demo.invalid_input',message:"mode:'correct' 需要 text"},{status:400});
+    return modeResponse(correctFact(store,session.actor,id,ver,body.text,{source:body.source}));
+  }
+  return normalize(await memoryRequest(r,'PATCH',id));
+}
+export async function DELETE(r,{params}){
+  const session=ownerWriteSession(r);if(!session.ok)return session.response;
+  const id=(await params).id;
+  let body=null;try{body=await r.clone().json();}catch{body=null;}
+  if(body && typeof body==='object' && body.mode==='clear'){
+    return modeResponse(clearAll(createMemoryStore(),session.actor,[id]));
+  }
+  if(!body || (body.mode===undefined && body.version===undefined)){
+    return NextResponse.json({object:'error',code:'demo.invalid_input',message:"DELETE 需要显式 mode:'clear'（真删）或 version（CAS 删除）"},{status:400});
+  }
+  return normalize(await memoryRequest(r,'DELETE',id));
+}

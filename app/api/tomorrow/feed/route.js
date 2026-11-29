@@ -9,6 +9,7 @@ import { shadowFor } from '@/server/tomorrow/feedbackShadow';
 
 import { applyFeedbackDecision } from '@/server/tomorrow/feedbackDecision';
 import { applyContext, CONTEXTS, CONTEXT_LABEL } from '@/server/tomorrow/contextDecision';
+import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,5 +88,7 @@ export async function GET(request) {
       feedbackPolicy: adjusted.policy,
     });
   }
-  return NextResponse.json({ object: 'feed', items: feeds, mode: 'rule', modeLabel: '规则演示（模拟生成）' });
+  // #65 风险设防组后置校验（G1-G4 触发→give_now 降 give_brief + 标注；G6 补齐可回退说明；不改上面决策逻辑）
+  const guarded = applyFeedGuards(feeds);
+  return NextResponse.json({ object: 'feed', items: guarded.items, guards: guarded.summary, mode: 'rule', modeLabel: '规则演示（模拟生成）' });
 }

@@ -13,7 +13,18 @@ async function normalize(res) {
   const e = normalizeMemoryError({ status: res.status, json });
   return NextResponse.json(e.body, { status: e.status });
 }
-export async function GET(r){ return normalize(await memoryRequest(r,'GET')); }
+export async function GET(r){
+  const q=new URL(r.url).searchParams;
+  const res=await normalize(await memoryRequest(r,'GET'));
+  // B1a #47：禁忌区读口——?type=taboo 过滤（默认仍返回全部，含 taboo，不破坏既有语义）。
+  const type=q.get('type');
+  if(res.ok && (type==='fact'||type==='taboo')){
+    const json=await res.json();
+    const items=(json.items||[]).filter(f=>(f.type||'fact')===type);
+    return NextResponse.json({ok:true,items,counts:{total:items.length},type},{status:200});
+  }
+  return res;
+}
 export async function POST(r){
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
   return normalize(await memoryRequest(r,'POST'));

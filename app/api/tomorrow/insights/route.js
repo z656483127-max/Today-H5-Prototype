@@ -2,6 +2,7 @@ import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { store } from '@/server/store';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { buildFactRetrospective } from '@/server/tomorrow/insightL1';
+import { applyInsightGuards } from '@/server/tomorrow/riskGuards';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,9 +22,12 @@ export async function GET(request) {
       const taskList = memStore.list({ actor, scope: 'task', taskId: t.id });
       if (taskList && taskList.ok && Array.isArray(taskList.items)) memories.push(...taskList.items);
     }
+    // #65 G5 窥视感后置校验：无出处的来源剔除；有效来源<2 整条不输出；附可撤回入口
+    const guarded = applyInsightGuards(buildFactRetrospective({ tasks, memories }));
     return {
       object: 'list',
-      items: buildFactRetrospective({ tasks, memories }),
+      items: guarded.items,
+      guards: guarded.summary,
       rule: '事实回溯（规则版）· 仅事实与出处，不做预测',
     };
   });
