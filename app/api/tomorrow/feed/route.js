@@ -32,6 +32,8 @@ export async function GET(request) {
   const ctx = CONTEXTS.includes(sceneVal) ? sceneVal : null; // home/未设 → 不改变、不标注
   const prefs = store.explicitPrefs.listByOwner(actor);
   const fb = defaultFeedbackStore();
+  // K5 请求级读快照：一次 loadState 建内存快照，循环内所有反馈/状态查询走快照（判断链一行不动）。
+  const fbS = fb.fresh();
   // #62 屏蔽链第 3 步（拦截）接入口：GET 只读规则表，不写任何状态；过期/撤回由 isRuleActive 即时过滤，
   // 因此撤回/到期后下一次 GET 立刻恢复原决策（无缓存）。规则文件损坏时保持 feed 原行为（不因屏蔽链故障影响主路径）。
   const now = Date.now();
@@ -46,11 +48,11 @@ export async function GET(request) {
   const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
   const feeds = [];
   for (const t of tasks) {
-    const ts = fb.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
+    const ts = fbS.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
     if (ts.state === 'muted') continue; // 禁提：feed 不出现（禁忌优先于单卡反馈）
     // 泳道F 可逆性：dismiss 不再隐藏卡片，改为保留为 skip（reason 说明「你之前忽略过」），
     // 与 not_interested 同构；UI 可撤回（DELETE /api/tomorrow/feedback/[id]）恢复原决策。
-    const kinds = fb.feedbackKindsFor({ taskId: t.id, actor });
+    const kinds = fbS.feedbackKindsFor({ taskId: t.id, actor });
     const dismissed = kinds.includes('dismiss');
     const notInterested = kinds.includes('not_interested');
     const dis = t.disposition || 'pending';
@@ -65,7 +67,7 @@ export async function GET(request) {
     const applied = applyPrefsToDecision(base, prefs);
     const preferenceDecision = applied.decision;
     // Scoped feedback adjusts only give_now; explicit dispositions and preferences retain priority.
-    const shadow = shadowFor({ store: fb, actor, task: t });
+    const shadow = shadowFor({ store: fbS, actor, task: t });
     const adjusted = applyFeedbackDecision(preferenceDecision, shadow);
     const decision = adjusted.decision;
     // 呈现理由：dismiss/not_interested 都是可撤回的显式反馈，dismiss 不删卡、只降级为「不给」。
@@ -108,7 +110,7 @@ export async function GET(request) {
       taskState: ts.state,
       deferredUntil: ts.deferredUntil || null,
       feedbackKinds: kinds,
-      feedbackItems: fb.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
+      feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
       shadow,
       feedbackPolicy: adjusted.policy,
       // 命中屏蔽时带撤回入口（规则详情仅本卡命中的那一条；其他规则不泄露）

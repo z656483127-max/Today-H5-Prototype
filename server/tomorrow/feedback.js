@@ -46,9 +46,30 @@ function emptyState() {
   return { version: STATE_VERSION, feedbacks: [], taskStates: [] };
 }
 
+// K5 纯过滤/归一（主 store 与请求级快照共用，语义完全一致；无 IO）：
+// 冻结契约「查询按提供的字段合取过滤；record 中为 null 的字段只命中未提供该字段的查询」。
+export function filterFeedbacks(feedbacks, { actor, taskId, theme } = {}) {
+  return (Array.isArray(feedbacks) ? feedbacks : []).filter((f) => {
+    if (actor !== undefined && actor !== null && f.actor !== actor) return false;
+    if (taskId !== undefined && taskId !== null) {
+      if (f.taskId === null || f.taskId !== taskId) return false;
+    }
+    if (theme !== undefined && theme !== null) {
+      if (f.theme === null || f.theme !== theme) return false;
+    }
+    return true;
+  });
+}
+
+// deferred 到期归一（纯内存版，不落盘）：与 getTaskState/listTaskStates 的返回形状一致。
+export function normalizeTaskStateRecord(rec, nowMs) {
+  const eff = effectiveTaskState(rec, nowMs);
+  if (eff === rec.state) return rec;
+  return { ...rec, state: eff, deferredUntil: null, updatedAt: new Date(nowMs).toISOString() };
+}
+
 // 读取：缺文件=正常空态；损坏/版本不符/IO 错=明确失败（不静默返回空）
-export function loadState(filePath) {
-  if (!fs.existsSync(filePath)) return { ok: true, state: emptyState(), missing: true };
+export function loadState(filePath) {  if (!fs.existsSync(filePath)) return { ok: true, state: emptyState(), missing: true };
   let raw;
   try {
     raw = fs.readFileSync(filePath, 'utf8');
@@ -182,16 +203,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
   const listFeedback = ({ actor, taskId, theme } = {}) => {
     const cur = read();
     if (!cur.ok) return [];
-    return cur.state.feedbacks.filter((f) => {
-      if (actor !== undefined && actor !== null && f.actor !== actor) return false;
-      if (taskId !== undefined && taskId !== null) {
-        if (f.taskId === null || f.taskId !== taskId) return false;
-      }
-      if (theme !== undefined && theme !== null) {
-        if (f.theme === null || f.theme !== theme) return false;
-      }
-      return true;
-    });
+    return filterFeedbacks(cur.state.feedbacks, { actor, taskId, theme });
   };
 
   const setTaskState = ({ taskId, actor, state, ttlMs }) => {
@@ -276,13 +288,13 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       if (!cur.ok) return null;
       const rec = cur.state.taskStates.find((x) => x.taskId === taskId && x.actor === actor);
       if (!rec) return null;
-      const eff = effectiveTaskState(rec, ts(now));
-      if (eff === rec.state) return rec;
-      const norm = { ...rec, state: eff, deferredUntil: null, updatedAt: new Date(ts(now)).toISOString() };
-      commit((s) => {
-        const i = s.taskStates.findIndex((x) => x.taskId === taskId && x.actor === actor);
-        if (i >= 0) s.taskStates[i] = norm;
-      });
+      const norm = normalizeTaskStateRecord(rec, ts(now));
+      if (norm !== rec) {
+        commit((s) => {
+          const i = s.taskStates.findIndex((x) => x.taskId === taskId && x.actor === actor);
+          if (i >= 0) s.taskStates[i] = norm;
+        });
+      }
       return norm;
     },
 
@@ -292,10 +304,34 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const nowMs = ts(now);
       return cur.state.taskStates
         .filter((r) => actor === undefined || actor === null || r.actor === actor)
-        .map((rec) => {
-          const eff = effectiveTaskState(rec, nowMs);
-          return eff === rec.state ? rec : { ...rec, state: eff, deferredUntil: null, updatedAt: new Date(nowMs).toISOString() };
-        });
+        .map((rec) => normalizeTaskStateRecord(rec, nowMs));
+    },
+
+    // K5 请求级读快照：loadState 一次（不再逐查询读盘），返回与主 store 同签名的只读查询对象。
+    // 快照不写盘（GET 零写入承诺不破：deferred 到期只做内存归一，不 commit）；
+    // 损坏/IO 错：查询返回与主 store 读语义一致的空结果，但快照对象带 error 字段显式暴露（不静默）。
+    fresh() {
+      const cur = read();
+      const state = cur.ok ? cur.state : { version: STATE_VERSION, feedbacks: [], taskStates: [] };
+      const nowMs = ts(now);
+      const listFeedbackS = (query = {}) => filterFeedbacks(state.feedbacks, query);
+      return {
+        fresh: true,
+        error: cur.ok ? null : { object: 'error', code: 'storage_error', message: 'state ' + cur.code + ': ' + cur.message },
+        listFeedback: listFeedbackS,
+        feedbackKindsFor(query = {}) {
+          return listFeedbackS(query).map((f) => f.kind);
+        },
+        getTaskState({ taskId, actor }) {
+          const rec = state.taskStates.find((x) => x.taskId === taskId && x.actor === actor);
+          return rec ? normalizeTaskStateRecord(rec, nowMs) : null;
+        },
+        listTaskStates({ actor } = {}) {
+          return state.taskStates
+            .filter((r) => actor === undefined || actor === null || r.actor === actor)
+            .map((rec) => normalizeTaskStateRecord(rec, nowMs));
+        },
+      };
     },
   };
 }

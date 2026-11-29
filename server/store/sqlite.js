@@ -21,6 +21,7 @@ function connect() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new DatabaseSync(DB_PATH);
   db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA synchronous = NORMAL'); // K4：WAL 下 NORMAL——崩溃安全由 WAL 保证，写事务不再逐次 fsync
   db.exec('PRAGMA busy_timeout = 3000');
   db.exec('PRAGMA foreign_keys = ON');
   globalThis.__todaySqlite = db;
@@ -111,15 +112,32 @@ function seedContent(db) {
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
+// K4：ensure 幂等化——进程内首次调用执行全套（migrate/seedIfEmpty/seedContent/backfill/ingest），
+// 之后直接返回单例句柄（读路径零写入承诺保持：全套只在首次写）。
+// dev 热重载：模块重载 → initialized 重置 → 重跑全套；全套本身幂等
+// （schema_migrations applied 检查；seed 按 COUNT 守卫；backfill=UPDATE；ingest=INSERT OR IGNORE 确定性 id）。
+let initialized = false;
+
 function ensure() {
   if (!DatabaseSync) throw new Error('node:sqlite unavailable');
   const db = connect();
-  migrate(db);
-  seedIfEmpty(db);
-  seedContent(db);
-  backfillSources(db);
-  ingestEvents(db);
+  if (!initialized) {
+    migrate(db);
+    seedIfEmpty(db);
+    seedContent(db);
+    backfillSources(db);
+    ingestEvents(db);
+    initialized = true;
+  }
   return db;
+}
+
+// K4：预编译语句最小缓存——高频读路径不再每次调用重复 prepare（同 SQL 复用 StatementSync，行为不变）。
+const stmtCache = new Map();
+function cached(db, sql) {
+  let s = stmtCache.get(sql);
+  if (!s) { s = db.prepare(sql); stmtCache.set(sql, s); }
+  return s;
 }
 
 function mapWidget(w) {
@@ -135,8 +153,8 @@ export const sqliteStore = {
   batches: {
     list: ({ limit = 20 } = {}) => {
       const db = ensure();
-      const rows = db.prepare('SELECT * FROM batches ORDER BY pushed_at DESC LIMIT ?').all(limit);
-      const wstmt = db.prepare('SELECT * FROM widgets WHERE batch_id = ? ORDER BY ord ASC');
+      const rows = cached(db, 'SELECT * FROM batches ORDER BY pushed_at DESC LIMIT ?').all(limit);
+      const wstmt = cached(db, 'SELECT * FROM widgets WHERE batch_id = ? ORDER BY ord ASC');
       return {
         batches: rows.map((b) => ({
           id: b.id, kind: b.kind, pushedAt: b.pushed_at, isRead: !!b.is_read, isDebug: !!b.is_debug,
@@ -162,7 +180,7 @@ export const sqliteStore = {
     },
     list: () => {
       const db = ensure();
-      return db.prepare('SELECT * FROM briefs ORDER BY id').all().map((b) => ({
+      return cached(db, 'SELECT * FROM briefs ORDER BY id').all().map((b) => ({
         id: b.id, kind: b.kind, templateId: b.template_id, version: b.version,
         enabled: !!b.enabled, disabledReason: b.disabled_reason, disabledAt: b.disabled_at,
         schedule: JSON.parse(b.schedule_json || '{}'), capabilities: JSON.parse(b.capabilities_json || '{}'),
@@ -216,7 +234,7 @@ export const sqliteStore = {
     },
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
-      return db.prepare('SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
+      return cached(db, 'SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
   explicitPrefs: {
@@ -227,12 +245,12 @@ export const sqliteStore = {
     },
     get: (id) => {
       const db = ensure();
-      const r = db.prepare('SELECT * FROM preferences WHERE id=?').get(id);
+      const r = cached(db, 'SELECT * FROM preferences WHERE id=?').get(id);
       return r ? { id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at } : null;
     },
     listByOwner: (ownerId) => {
       const db = ensure();
-      return db.prepare('SELECT * FROM preferences WHERE owner_id=? ORDER BY updated_at DESC').all(ownerId).map((r) => ({ id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at }));
+      return cached(db, 'SELECT * FROM preferences WHERE owner_id=? ORDER BY updated_at DESC').all(ownerId).map((r) => ({ id: r.id, ownerId: r.owner_id, text: r.text, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
     updateText: ({ id, ownerId, text, updatedAt }) => {
       const db = ensure();
@@ -250,9 +268,9 @@ export const sqliteStore = {
       const r=ensure().prepare('INSERT OR IGNORE INTO runs(id,operation_id,actor,text,payload_hash,status,memory_refs_json,draft_json,draft_version,planner_mode,provider_request_id,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,operationId,actor,text,payloadHash,status,JSON.stringify(memoryRefs),draft?JSON.stringify(draft):null,draftVersion,plannerMode,providerRequestId,taskId,resultRef,error,createdAt||new Date().toISOString(),updatedAt||new Date().toISOString());
       return {ok:true,id,created:Number(r.changes)>0};
     },
-    get:id=>mapFrozenRun(ensure().prepare('SELECT * FROM runs WHERE id=?').get(id)),
-    getByOperation:operationId=>mapFrozenRun(ensure().prepare('SELECT * FROM runs WHERE operation_id=?').get(operationId)),
-    listRecent:(limit=5)=>ensure().prepare('SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map(mapFrozenRun),
+    get:id=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE id=?').get(id)),
+    getByOperation:operationId=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE operation_id=?').get(operationId)),
+    listRecent:(limit=5)=>cached(ensure(), 'SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map(mapFrozenRun),
     setDraft:({id,expectedVersion,draft,plannerMode,providerRequestId=null,revisionId=null,revisionHash=null})=>{
       const r=ensure().prepare("UPDATE runs SET draft_json=?,draft_version=draft_version+1,planner_mode=?,provider_request_id=?,last_revision_id=?,last_revision_hash=?,status='previewing',error=NULL,updated_at=? WHERE id=? AND draft_version=? AND status IN ('accepted','previewing','awaiting_confirm')").run(JSON.stringify(draft),plannerMode,providerRequestId,revisionId,revisionHash,new Date().toISOString(),id,expectedVersion);
       return {ok:Number(r.changes)===1};
@@ -286,7 +304,7 @@ export const sqliteStore = {
         .run(widgetId, kind, JSON.stringify(payload || {}), new Date().toISOString());
       return { ok: true };
     },
-    list: () => ensure().prepare('SELECT * FROM feedbacks ORDER BY id').all(),
+    list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
     create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
@@ -297,7 +315,7 @@ export const sqliteStore = {
     },
     get: (id) => {
       const db = ensure();
-      const t = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
+      const t = cached(db, 'SELECT * FROM tasks WHERE id=?').get(id);
       if (!t) return null;
       return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
@@ -392,7 +410,7 @@ export const sqliteStore = {
     },
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
-      return db.prepare('SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({
+      return cached(db, 'SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({
         object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
@@ -405,7 +423,7 @@ export const sqliteStore = {
   diaries: {
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
-      return db.prepare('SELECT * FROM diaries ORDER BY date DESC LIMIT ?').all(limit).map((d) => ({
+      return cached(db, 'SELECT * FROM diaries ORDER BY date DESC LIMIT ?').all(limit).map((d) => ({
         date: d.date, title: d.title, diary: d.diary, generatedAt: d.generated_at,
       }));
     },
@@ -413,13 +431,13 @@ export const sqliteStore = {
   memories: {
     overview: () => {
       const db = ensure();
-      return db.prepare('SELECT * FROM memories ORDER BY id').all().map((m) => ({
+      return cached(db, 'SELECT * FROM memories ORDER BY id').all().map((m) => ({
         type: m.kind, state: m.state, fullContent: m.full_content, plainContent: m.plain_content,
       }));
     },
   },
   flags: {
-    list: () => ensure().prepare('SELECT * FROM feature_flags ORDER BY key').all().map((f) => ({
+    list: () => cached(ensure(), 'SELECT * FROM feature_flags ORDER BY key').all().map((f) => ({
       key: f.key, value: JSON.parse(f.value), valueType: f.value_type, source: f.source, defaultValue: JSON.parse(f.default_value),
     })),
   },
