@@ -1,5 +1,7 @@
 // TM3 前置：任务处置状态机（回流自验证仓 D2，commit ac662f0）。
-// complete/defer/restore 为 OWN 用户处置值；与 Task 执行状态（10 态）的映射由 TM1a 契约冻结。
+// complete/defer/restore 为 OWN 用户处置值（disposition 轴：pending/done/deferred，仅用户写）；
+// 与 Task 执行状态轴（5 态：queued/running/succeeded/failed/needs_reconciliation，仅 worker 写）分离，
+// 两轴互不覆盖（F6）。awaiting_confirm 属 run 草案轴（runs 表），不在本处置机内，本机也无其写入点。
 export const DISPOSITIONS = { complete: 'done', defer: 'deferred', restore: 'pending' };
 export const DISPOSITION_VALUES = ['pending', 'done', 'deferred'];
 
