@@ -10,9 +10,15 @@ export const dynamic = 'force-dynamic';
 export async function GET(request) {
   return readForOwner(request, (actor) => {
     const s = createProfileStore().get(actor);
-    return fourSelfOf({
+    const r = fourSelfOf({
       observations: s.observations.map((o) => ({ date: o.date, signals: o.signals })),
       selfStatedFourSelf: (s.selfStatements && s.selfStatements.fourSelf) || null,
     });
+    // B3 批3 契约映射：Muse 模块 4 → {selves:[{key,name,scenes,active,note}]}；模型未接/无卡位 → selves:[]（fail-closed 空态）
+    const f = r.fourSelf;
+    const selves = f && f.value
+      ? [{ key: 'fourSelf', name: f.value, scenes: f.basis ? [f.basis] : [], active: true, note: f.confidence === 'self-stated' ? '你自述的卡位' : '规则基线弱先验' }]
+      : [];
+    return { ...r, muse: { selves } };
   });
 }

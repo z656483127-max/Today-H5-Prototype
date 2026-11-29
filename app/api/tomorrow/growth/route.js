@@ -25,6 +25,22 @@ export function GET(request) {
     const inertia = inertiaBreakdown.completions + inertiaBreakdown.feedbacks;
     const mutual = { adopted: al('adopted'), corrected: al('corrected'), retracted: al('retracted') };
     const summary = growthSummaryOf({ inertia, mutual });
+    // B3 批3 契约映射：Muse 模块 6 → {text, graduated:[], stepped:[]}（由照见 grid 规则派生：某类全部「对」=已毕业；≥1「对」未全=已走最小一步）
+    let graduated = [];
+    let stepped = [];
+    try {
+      const rows = d.prepare('SELECT type, outcome FROM insight_board WHERE actor=?').all(actor);
+      const byType = {};
+      rows.forEach((r) => {
+        if (!byType[r.type]) byType[r.type] = { total: 0, accepted: 0 };
+        byType[r.type].total += 1;
+        if (r.outcome === '对') byType[r.type].accepted += 1;
+      });
+      for (const t of Object.keys(byType)) {
+        if (byType[t].total > 0 && byType[t].accepted === byType[t].total) graduated.push(t);
+        else if (byType[t].accepted > 0) stepped.push(t);
+      }
+    } catch { /* insight_board 不可用时不派生 */ }
     return {
       object: 'growth',
       mode: 'rule',
@@ -34,6 +50,7 @@ export function GET(request) {
       level: summary.level,
       note: summary.note,
       transparency: { weekEvents: week.length, allEvents: all.length },
+      muse: { text: summary.note, graduated, stepped },
     };
   });
 }

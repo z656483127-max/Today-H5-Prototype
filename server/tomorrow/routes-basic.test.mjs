@@ -234,10 +234,12 @@ test('quota GET：无会话 → 401', async () => {
   const r = await call(await quotaRoute.GET(mk('GET', '/api/tomorrow/quota?topic=x', { token: null })));
   assert.equal(r.status, 401);
 });
-test('quota GET：缺 topic → 400 demo.invalid_input', async () => {
+test('quota GET：缺 topic → 200 三态聚合（B3 契约：state∈normal/nearing/exhausted，不返回计数）', async () => {
   const r = await call(await quotaRoute.GET(mk('GET', '/api/tomorrow/quota', { token: TOKEN })));
-  assert.equal(r.status, 400);
-  assert.equal(r.body.code, 'demo.invalid_input');
+  assert.equal(r.status, 200);
+  assert.ok(['normal', 'nearing', 'exhausted'].includes(r.body.state), 'state 三态');
+  assert.equal(typeof r.body.note, 'string');
+  assert.ok(!('timesAsked' in r.body) && !('count' in r.body), '不返回计数（红线）');
 });
 test('quota POST：同主题 3 次 → 1/2 accommodate、3 truth', async () => {
   const phases = [];

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractSignals } from '@/server/tomorrow/signalExtract';
 import { createProfileStore } from '@/server/tomorrow/personProfile';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -10,6 +10,17 @@ export const dynamic = 'force-dynamic';
 // 信号同时追加进画像观察序列（personProfile 表现层弱先验来源，上限 50 条）。
 // 诚实口径：rule 声明「可观测信号（规则版）· 无证据字段为 null 不猜测」。
 const RULE = '可观测信号（规则版）· 无证据字段为 null 不猜测';
+// B3 批3 契约映射：Muse 模块 1 信号读口 GET → {items:[{id,name,source,at,fresh,last}]}。
+// 规则版无外接数据源（日历/天气/消息均未接）→ 空列表是合法状态，绝不编信号名。
+export async function GET(request) {
+  return readForOwner(request, () => ({
+    object: 'signals',
+    mode: 'rule',
+    items: [],
+    note: '未接信号源：信号列表为空是合法状态（规则版无外接数据源，不编造信号名）',
+    rule: RULE,
+  }));
+}
 
 export async function POST(request) {
   const session = ownerWriteSession(request);

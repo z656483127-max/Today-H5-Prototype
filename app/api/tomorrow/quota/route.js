@@ -18,10 +18,21 @@ export async function GET(request) {
   return readForOwner(request, (actor) => {
     const q = new URL(request.url).searchParams;
     const topic = q.get('topic');
-    if (typeof topic !== 'string' || !topic.trim()) {
-      return NextResponse.json(errorBody('demo.invalid_input', 'topic 必填'), { status: 400 });
-    }
     const n = quotaNOf();
+    // B3 批3 契约映射：Muse 模块 7 无 topic 读口 → 三态聚合（正常/接近上限/已用完；不返回计数——红线）。
+    if (typeof topic !== 'string' || !topic.trim()) {
+      const entries = createQuotaStore().list(actor);
+      const today = new Date().toISOString().slice(0, 10);
+      const counts = (Array.isArray(entries) ? entries : []).filter((e) => e && e.day === today).map((e) => Number(e.count) || 0);
+      const maxCount = counts.length ? Math.max(...counts) : 0;
+      const state = maxCount >= n ? 'exhausted' : (maxCount === n - 1 ? 'nearing' : 'normal');
+      const note = state === 'exhausted'
+        ? '只说真话：这回不附和了，直接说真话。'
+        : (state === 'nearing'
+          ? '多问少附和：快到上限了，先问一句再说。'
+          : '正常：该附和就附和，该问就问。');
+      return { object: 'quota', topic: null, state, note, rule: ruleText(n) };
+    }
     const r = createQuotaStore().get(actor, topic.trim(), { quotaN: n });
     return { object: 'quota', key: r.key, topic: r.topic, timesAsked: r.timesAsked, phase: r.phase, quotaN: r.quotaN, day: r.day, rule: ruleText(n) };
   });

@@ -1082,6 +1082,17 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     </div>
 
     <!-- 真实数据：今日卡片（GET /api/tomorrow/feed，decision 四态：give_now / give_brief / later / skip） -->
+    <!-- B3 模块3：今日简报卡（档位切换，feed 之前） -->
+    <article class="card" id="briefCard" style="margin:0 0 14px">
+      <div class="top"><span class="tag tag-brief">简洁形态 · 简报</span><span class="time">今天</span></div>
+      <h3>今日简报</h3>
+      <div class="av-chips" role="group" aria-label="简报长度" id="briefLenChips">
+        <button class="av-chip" type="button" data-brief-len="s">一句话</button>
+        <button class="av-chip on" type="button" data-brief-len="m">三句</button>
+        <button class="av-chip" type="button" data-brief-len="l">展开</button>
+      </div>
+      <p id="briefText" style="font-size:17px;line-height:1.6;margin:8px 0 0"></p>
+    </article>
     <div id="feedList" class="feed-list" aria-live="polite"></div>
     <div id="feedState" class="card" hidden>
       <p class="small" id="feedStateText"></p>
@@ -1175,6 +1186,12 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <button class="act" type="button" id="memBannerAct">重新读取</button>
     </div>
     <div class="card">
+    <!-- B3 模块2：自动抽取 · 待确认（事实记忆之前） -->
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="font-size:var(--text-base);margin-bottom:4px">自动抽取 · 待确认</h3>
+      <div id="extractList"></div>
+      <p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有自动抽取到的内容。聊着聊着，我会把值得记住的抽出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p>
+    </div>
       <h3 style="font-size:var(--text-base);margin-bottom:4px">事实记忆</h3>
       <p class="small">标“用户声明 · 未核实”的，是你亲口说的、还没核对过的内容。</p>
       <div id="factList"></div>
@@ -1316,6 +1333,10 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </div>
+    <!-- ============ B3 模块7：提问节奏（偏好之后） ============ -->
+    <h2 class="sec-title">提问节奏</h2>
+    <div class="card"><p id="quotaText" style="margin:0;font-size:15px;line-height:1.6"></p><p class="small" id="quotaNote" style="margin-top:6px">迎合有个配额：附和多了，Tomorrow 会先问一句、再说真话——迎合不附和。配额用完不是惩罚，是提醒我该认真问你了。</p></div>
+
     <!-- ============ B1F 模块一：通知与提醒（我的页，偏好之后） ============ -->
     <h2 class="sec-title">通知与提醒</h2>
     <p class="sec-note">开关只保存在本机；推送通道接入后才会真正送达。</p>
@@ -1365,6 +1386,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <span class="title">全景</span>
       <span class="js-fallback-pill" id="sysFallbackPill" hidden>已回落本地数据 · 接口暂时读不到，这一页现在显示的是本机数据</span>
     </div>
+    <!-- B3 模块1：信号 · 判断读的输入（人群图谱之前） -->
+    <h2 class="tier-lab">信号 · 判断读的输入</h2>
+    <div class="card"><div id="signalList"></div></div>
     <h2 class="tier-lab">人群图谱 · 四层归因</h2>
     <div class="card" id="sysAtlasCard"><div class="empty-note" id="sysAtlasBody">接口暂时读不到 · 显示的是本机数据</div></div>
     <h2 class="tier-lab">模式 · L2</h2>
@@ -1388,6 +1412,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     <div id="insightZones"></div>
     <h2 class="tier-lab">积累</h2>
     <div class="card" id="graduationCard"></div>
+    <!-- B3 模块6：成长（毕业机制之后） -->
+    <h3 style="font-size:var(--text-base);margin:18px 0 8px">成长</h3>
+    <div class="card"><p id="growthText" style="margin:0;font-size:15px;line-height:1.6"></p><div id="growthList" style="margin-top:6px"></div></div>
   </section>
 
   <!-- ============ B1F 关系页（模块 7：三层分组 + 详情） ============ -->
@@ -1417,6 +1444,11 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
       <p style="margin:0;font-size:15px;line-height:1.6">画像只从你确认过的事和真实记录里来，不编。称呼、身份、维度、记忆攒起来之后，这里会一层一层长出来；推断出来的会标「推断」，不对就点「改」。</p>
     </div>
     <div id="profileList"></div>
+    <!-- B3 模块4/5：四我卡位 + 权力-鼓励-压力八格（四层画像之后） -->
+    <h3 class="tier-lab">四我卡位</h3>
+    <div class="card"><div id="fourSelfList"></div></div>
+    <h3 class="tier-lab">权力-鼓励-压力</h3>
+    <div class="card"><div id="powerGrid"></div><p class="small" id="powerNote" style="margin-top:10px">点一个格子，看它是什么意思。</p></div>
   </section>
 </div>
 
@@ -4861,6 +4893,261 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     if (!m) return;
     setTimeout(function () { b2WriteTaboo((m[1] || '').trim().slice(0, 200), '你刚刚在对话里说别再提'); }, 800);
   });
+})();
+</script>
+<style>
+/* ============ B3 批3 样式（只新增材料要求的 class，不动 CSS 变量区） ============ */
+.av-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.av-chip{font-size:15px;font-weight:500;min-height:44px;border-radius:999px;border:1px solid var(--color-line);background:var(--color-surface);padding:0 16px;cursor:pointer;color:var(--color-ink-1)}
+.av-chip.on{background:var(--color-ink-1);color:var(--color-surface)}
+.tag-brief{color:#008aff;background:#e8f4ff}
+.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (min-width:1024px){.pp-grid{grid-template-columns:repeat(4,1fr)}}
+.pp-cell{padding:12px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-fill);text-align:left;min-height:44px;cursor:pointer;font:inherit}
+.pp-cell b{display:block;font-size:13px;font-weight:600;color:var(--color-ink-1)}
+.pp-cell span{display:block;font-size:12px;color:var(--color-ink-3);margin-top:2px}
+.pp-cell.on{background:var(--color-brand-weak);border-color:var(--color-brand)}
+.pp-cell.on b{color:var(--color-brand-ink)}
+</style>
+<script>
+/* ============ B3 批3：signals/extract/brief-ladder/four-self/power-pressure/growth/quota/memory-refresh ============ */
+(function () {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var $id = function (id) { return document.getElementById(id); };
+  var B3_TOKEN = null;
+  function b3Token(force) {
+    if (!force && B3_TOKEN) return Promise.resolve(B3_TOKEN);
+    return fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (!d || !d.token) throw new Error('demo-session'); B3_TOKEN = d.token; return d.token; });
+  }
+  function b3Get(path, ms) {
+    return new Promise(function (resolve) {
+      var ctl = new AbortController();
+      var timer = setTimeout(function () { ctl.abort(); }, ms || 2500);
+      b3Token().then(function (token) {
+        return fetch('/api/tomorrow' + path, { headers: { 'x-p5-session': token }, cache: 'no-store', signal: ctl.signal });
+      }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json().catch(function () { return null; });
+      }).then(function (d) { clearTimeout(timer); resolve(d); })
+        .catch(function () { clearTimeout(timer); resolve(null); });
+    });
+  }
+  var MISS = '接口暂时读不到 · 显示的是本机数据';
+
+  /* ---- 模块1 signals：全景页（人群图谱之前） ---- */
+  function renderSignals() {
+    var box = $id('signalList');
+    if (!box) return;
+    b3Get('/signals').then(function (d) {
+      if (d === null || !Array.isArray(d.items)) { box.innerHTML = '<div class="empty-note">' + MISS + '</div>'; return; }
+      if (!d.items.length) {
+        box.innerHTML = '<div class="empty-note">还没有接信号。接上日程、天气、消息这些数据源之后，这里会列出它们最后一次上报的时间；判断读的就是这份名单。</div>';
+        return;
+      }
+      box.innerHTML = d.items.map(function (s) {
+        return '<div class="mem-item" role="button" tabindex="0"><p class="txt">' + esc(s.name) + ' <span class="tag ' + (s.fresh ? 'tag-ok' : 'tag-warn') + '">' + (s.fresh ? '新鲜' : '已过期') + '</span></p>' +
+          '<p class="src">来源：' + esc(s.source || '未记录') + ' · 上次上报：' + esc(s.at || '—') + '</p>' +
+          (s.last ? '<p class="cap" hidden>最后一次内容：' + esc(s.last) + '</p>' : '') + '</div>';
+      }).join('');
+      box.querySelectorAll('.mem-item').forEach(function (row) {
+        row.addEventListener('click', function () {
+          row.classList.toggle('open');
+          var cap = row.querySelector('.cap');
+          if (cap) cap.hidden = !row.classList.contains('open');
+        });
+      });
+    });
+  }
+
+  /* ---- 模块2 extract：记忆页（事实记忆之前）---- */
+  function renderExtract() {
+    var box = $id('extractList'), empty = $id('extractEmpty');
+    if (!box) return;
+    b3Get('/extract').then(function (d) {
+      if (d === null) { box.innerHTML = '<div class="empty-note">' + MISS + '</div>'; if (empty) empty.hidden = true; return; }
+      var items = Array.isArray(d.items) ? d.items : [];
+      box.innerHTML = items.map(function (c) {
+        return '<div class="mem-item"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + '</p>' +
+          '<div class="row"><button class="btn btn-primary" type="button" data-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-reject="' + esc(c.id) + '">不对</button></div></div>';
+      }).join('');
+      if (empty) empty.hidden = items.length > 0;
+    });
+  }
+
+  /* ---- 模块3 brief-ladder：明天页今日简报卡 ---- */
+  var BRIEF = null, BRIEF_GRADE = null;
+  function renderBrief() {
+    var card = $id('briefCard'), text = $id('briefText'), chips = $id('briefLenChips');
+    if (!card || !text) return;
+    b3Get('/brief-ladder').then(function (d) {
+      if (d === null || !d.muse || typeof d.muse.grades !== 'object') {
+        text.innerHTML = '<span style="color:var(--color-ink-3);font-size:13px">' + MISS + '</span>';
+        return;
+      }
+      BRIEF = d.muse;
+      try { BRIEF_GRADE = localStorage.getItem('tm-brief-len') || null; } catch (e) { BRIEF_GRADE = null; }
+      var grade = BRIEF_GRADE || BRIEF.grade || 'm';
+      text.textContent = BRIEF.grades[grade] || BRIEF.text || '';
+      if (chips) {
+        var all = chips.querySelectorAll('.av-chip');
+        for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-brief-len') === grade);
+      }
+    });
+  }
+  function initBriefChips() {
+    var chips = $id('briefLenChips');
+    if (!chips) return;
+    chips.addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('[data-brief-len]') : null;
+      if (!b || !BRIEF) return;
+      var g = b.getAttribute('data-brief-len');
+      try { localStorage.setItem('tm-brief-len', g); } catch (e) {}
+      BRIEF_GRADE = g;
+      var text = $id('briefText');
+      if (text) text.textContent = BRIEF.grades[g] || '';
+      var all = chips.querySelectorAll('.av-chip');
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === b);
+    });
+  }
+
+  /* ---- 模块4 four-self：画像页四层之后 ---- */
+  function renderFourSelf() {
+    var box = $id('fourSelfList');
+    if (!box) return;
+    b3Get('/four-self').then(function (d) {
+      if (d === null) { box.innerHTML = '<div class="empty-note">' + MISS + '</div>'; return; }
+      var selves = (d.muse && Array.isArray(d.muse.selves)) ? d.muse.selves : [];
+      if (!selves.length) {
+        box.innerHTML = '<div class="empty-note">四我还没卡位。等我从你的对话和安排里看出你在不同场合是哪个「我」在做主，这里会列出来；现在是哪个我在场，由当下的场合决定。</div>';
+        return;
+      }
+      box.innerHTML = selves.map(function (s) {
+        return '<div class="dim-row"><span class="tx"><b>' + esc(s.name) + (s.active ? '<span class="dim-src">在场</span>' : '') + '</b>' +
+          '<span class="val">' + esc((s.scenes || []).join(' · ') || '—') + '</span></span></div>';
+      }).join('');
+    });
+  }
+
+  /* ---- 模块5 power-pressure：画像页八格 ---- */
+  function renderPower() {
+    var box = $id('powerGrid'), note = $id('powerNote');
+    if (!box) return;
+    b3Get('/power-pressure').then(function (d) {
+      if (d === null) { box.innerHTML = '<div class="empty-note">' + MISS + '</div>'; return; }
+      var cells = (d.muse && Array.isArray(d.muse.cells)) ? d.muse.cells : [];
+      if (!cells.length) {
+        box.innerHTML = '<div class="empty-note">还没定格。等我从你和我的互动里看出我现在该多主动、多鼓励、多施压，这里会亮出当前那一格。</div>';
+        return;
+      }
+      box.innerHTML = '<div class="pp-grid">' + cells.map(function (c) {
+        return '<button class="pp-cell' + (c.active ? ' on' : '') + '" type="button" data-cell-note="' + esc(c.note || '') + '"><b>' + esc(c.label) + '</b>' + (c.active ? '<span>当前姿态</span>' : '') + '</button>';
+      }).join('') + '</div>';
+      box.querySelectorAll('.pp-cell').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var t = btn.getAttribute('data-cell-note');
+          if (note) note.textContent = t || '这一格的意思还没有说明。';
+        });
+      });
+    });
+  }
+
+  /* ---- 模块6 growth：照见页毕业机制之后 ---- */
+  function renderGrowth() {
+    var text = $id('growthText'), list = $id('growthList');
+    if (!text || !list) return;
+    b3Get('/growth').then(function (d) {
+      if (d === null) { text.textContent = MISS; list.innerHTML = ''; return; }
+      var m = d.muse || {};
+      if (!(m.graduated || []).length && !(m.stepped || []).length) {
+        text.textContent = '还没有成长的记录。照见攒出发现、你走过最小一步、某一类毕业之后，这里会写你长成了什么样；不记分数、不排进度。';
+        list.innerHTML = '';
+        return;
+      }
+      text.textContent = m.text || '';
+      var html = (m.graduated || []).map(function (g) { return '<div class="dim-row"><span class="tx"><b>' + esc(g) + ' <span class="tag tag-ok">已毕业</span></b></span></div>'; }).join('') +
+        (m.stepped || []).map(function (s) { return '<div class="dim-row"><span class="tx"><b>' + esc(s) + ' <span class="tag tag-brief">已走最小一步</span></b></span></div>'; }).join('');
+      list.innerHTML = html;
+    });
+  }
+
+  /* ---- 模块7 quota：我的页偏好之后 ---- */
+  function renderQuota() {
+    var text = $id('quotaText');
+    if (!text) return;
+    b3Get('/quota').then(function (d) {
+      if (d === null) { text.textContent = MISS; return; }
+      text.textContent = d.note || '正常：该附和就附和，该问就问。';
+    });
+  }
+
+  /* ---- 模块8 memory-refresh：记忆页每条事实行「刷新」按钮 ---- */
+  function attachRefreshButtons() {
+    var list = $id('factList');
+    if (!list) return;
+    var rows = list.querySelectorAll('.mem-item');
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (row.getAttribute('data-b3-refresh')) continue;
+      var fixBtn = row.querySelector('[data-mem-fix]');
+      var fid = row.getAttribute('data-fact') || '';
+      var ver = fixBtn ? Number(fixBtn.getAttribute('data-mem-version')) : 0;
+      var rowEl = fixBtn ? fixBtn.parentElement : row.querySelector('.row');
+      if (!fid || !ver || !rowEl) { continue; }
+      row.setAttribute('data-b3-refresh', '1');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-quiet';
+      btn.textContent = '刷新';
+      btn.addEventListener('click', (function (fid2, row2, ver2) {
+        return function () {
+          var self = this;
+          var was = self.textContent;
+          self.disabled = true; self.textContent = '正在核对…';
+          b3Token().then(function (token) {
+            return fetch('/api/tomorrow/memory/' + encodeURIComponent(fid2) + '/refresh', {
+              method: 'POST',
+              headers: { 'x-p5-session': token, 'content-type': 'application/json' },
+              body: JSON.stringify({ version: ver2, evidence: '手动核对' }),
+            });
+          }).then(function (res) {
+            if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status));
+            return res.json();
+          }).then(function (out) {
+            var src = (out.fact && out.fact.source) || (out.source || '刷新 · 核对');
+            var ps = row2.querySelectorAll('p');
+            for (var pi = 0; pi < ps.length; pi++) {
+              if (ps[pi].textContent.indexOf('来源') === 0) {
+                ps[pi].textContent = src + ' · 上次核对：刚刚';
+                break;
+              }
+            }
+            if (window.showToast) showToast(out.changed ? '已更新' : '还是对的（规则版：无模型重推，仅核对）');
+          }).catch(function () {
+            if (window.showToast) showToast('没核对上，稍后再试（事实不动）');
+          }).then(function () { self.disabled = false; self.textContent = was; });
+        };
+      })(fid, row, ver));
+      rowEl.appendChild(btn);
+    }
+  }
+  var factObs = $id('factList') ? new MutationObserver(function () { attachRefreshButtons(); }) : null;
+  if (factObs) factObs.observe($id('factList'), { childList: true, subtree: false });
+
+  /* ---- 导航钩子追加 ---- */
+  var prevB3 = window.__b1fTabHook;
+  window.__b1fTabHook = function (name) {
+    if (prevB3) { try { prevB3(name); } catch (e) {} }
+    if (name === 'system') renderSignals();
+    if (name === 'memory') { renderExtract(); setTimeout(attachRefreshButtons, 600); }
+    if (name === 'today') renderBrief();
+    if (name === 'profile') { renderFourSelf(); renderPower(); }
+    if (name === 'insight') renderGrowth();
+    if (name === 'mine') renderQuota();
+  };
+  initBriefChips();
 })();
 </script>
 </body>

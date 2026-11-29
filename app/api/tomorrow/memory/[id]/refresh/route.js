@@ -1,27 +1,35 @@
-import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { refresh } from '@/server/tomorrow/memoryRefresh';
-import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-// B2 #48 持续刷新端点：POST ownerWriteSession（限流）→ refresh（走既有 save CAS，version+1、lastRefreshedAt 更新、置信 note 追加）。
-const STATUS = { invalid_input: 400, invalid_json: 400, not_found: 404, forbidden: 403, conflict: 409, storage_error: 503 };
+
+// B3 #48 记忆刷新（手动单条）：POST /api/tomorrow/memory/[id]/refresh。
+// 复用 B2 #48 持续刷新的 refresh 纯函数（既有 CAS：version 乐观锁；陈旧版本 409）：
+//   新证据 → source 追加「[刷新] note」、lastRefreshedAt 更新、version+1；taboo 保持 taboo。
+// 规则版口径：无真实模型重推 → changed 恒 false（内容不被重新推导）。
+const STATUS = { invalid_input: 400, not_found: 404, forbidden: 403, conflict: 409, storage_error: 503 };
+const RULE = '记忆刷新（规则版）· 无模型重推：新证据追加置信 note、lastRefreshedAt 更新（changed:false）';
+
 export async function POST(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const id = (await params).id;
   let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: 'invalid json body' }, { status: 400 });
-  }
-  const r = refresh(createMemoryStore(), session.actor, id, Number(body.version), { evidence: body.evidence });
+  let parseFailed = false;
+  try { body = await request.json(); } catch { parseFailed = true; }
+  if (parseFailed) return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
+  const r = refresh(createMemoryStore(), session.actor, id, body && body.version, { evidence: body && body.evidence });
   if (!r.ok) {
-    return NextResponse.json(
-      normalizeMemoryError({ status: STATUS[r.code] || 500, json: { code: r.code, message: r.message } }).body,
-      { status: STATUS[r.code] || 500 },
-    );
+    return Response.json(errorBody('demo.' + r.code, r.message), { status: STATUS[r.code] || 400 });
   }
-  return NextResponse.json(r, { status: 200 });
+  return Response.json({
+    ok: true,
+    object: 'memory-refresh',
+    fact: r.fact,
+    changed: false,
+    rule: RULE,
+  }, { headers: session.headers });
 }

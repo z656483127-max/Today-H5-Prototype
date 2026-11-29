@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
-import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // B3 #45 记忆抽取端点：POST 文本 → 候选 facts（标注待确认）。
 // 红线：候选**不自动落库**——用户确认后走既有 POST /api/tomorrow/memory 写入；本端点只读返回候选。
+// B3 批3 契约映射：Muse 模块 2 读口 GET → {items:[], llmImplemented:false}。
+// 模型未接（gateway fail-closed）→ 待确认队列恒空，空状态是诚实状态，不编候选。
+export async function GET(request) {
+  return readForOwner(request, () => ({
+    object: 'extract',
+    items: [],
+    llmImplemented: false,
+    rule: '真实模型抽取路径默认禁用（llmImplemented:false），待确认队列为空',
+  }));
+}
+
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
