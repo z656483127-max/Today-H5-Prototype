@@ -11,6 +11,29 @@ export const dynamic = 'force-dynamic';
 // GET readForOwner：硬触发规则（miss_due/stale_pending/unknown_outcome/overload）→ 风险清单；
 //   每条 warning 必须有 evidence（可追溯）、advisory 恒 null（只给依据不给结论）、含「你怎么看？」；
 //   L4 替他决策永不做（响应级 l4.supported=false；warning 内不出现任何 L4/结论字段）。
+// B1C 契约映射（仅返回形状映射层，不动 riskL3 纯函数）：
+// Muse 批1 形状数组 [{t,basis:[...]}] 以 muse 字段附加（顶层保持对象，旧字段兼容）。
+// t 用风险中文标题（risk 枚举码映射），basis 由 evidence 逐条转可读字符串；advisory 恒 null 语义保留（只摆依据不下结论）。
+const RISK_TITLE_MUSE = {
+  miss_due: '有件事的延后窗口临近或已过',
+  stale_pending: '完成的事还挂着没处置',
+  unknown_outcome: '有件事的结果还没人知道',
+  overload: '眼下待办堆得有点多',
+};
+function riskBasisString(e) {
+  if (typeof e === 'string') return e;
+  if (!e || typeof e !== 'object') return '';
+  if (e.type === 'clock') return '当前时间：' + String(e.value || '');
+  const who = e.taskId ? '任务「' + e.taskId + '」' : '事项';
+  return who + ' 的 ' + String(e.field || '状态') + ' 为 ' + String(e.value || '');
+}
+function risksMuseItems(warnings) {
+  return (Array.isArray(warnings) ? warnings : []).map((w) => ({
+    t: RISK_TITLE_MUSE[w && w.risk] || (w && w.statement ? String(w.statement).slice(0, 40) : '风险提示'),
+    basis: (w && Array.isArray(w.evidence) ? w.evidence : []).map(riskBasisString).filter(Boolean),
+  }));
+}
+
 export function GET(request) {
   return readForOwner(request, (actor) => {
     const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
@@ -28,6 +51,7 @@ export function GET(request) {
       confidence: RISK_CONFIDENCE,
       defaults: { ...RISK_DEFAULTS },
       warnings: detected.warnings,
+      muse: risksMuseItems(detected.warnings),
       counts: detected.counts,
       empty: detected.warnings.length === 0,
       l4: { supported: L4_SUPPORTED, attempted: false, note: 'L4 替他决策永不做（B1:496/1433/1445）' },

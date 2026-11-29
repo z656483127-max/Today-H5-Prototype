@@ -41,6 +41,9 @@ export function GET(request) {
       .slice(0, 3)
       .map(([topic, count]) => ({ topic, count }));
     const layout = layoutOf({ feedItems, insightItems, scene, capacity });
-    return layout;
+    // B1C 契约映射（仅返回形状映射层，不动 layoutOf 纯函数）：
+    // Muse 批1 形状 {form:'card'|'brief'|'line'|'list'|'trace', len:'s'|'m'|'l'}。
+    // 规则版无个性化布局设置 → 恒定缺省 {form:'card', len:'m'}（真实个性化未接入，不静默 mock）。
+    return { ...layout, form: 'card', len: 'm' };
   });
 }

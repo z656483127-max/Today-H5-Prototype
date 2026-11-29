@@ -9,6 +9,22 @@ export const dynamic = 'force-dynamic';
 // B3 #53 预判 L2 模式识别端点（规则版，只读，非 user_state）：
 // GET readForOwner：由已保存 plan 任务的主题×时段序列做共现（同主题+同时段≥3 次）→ 低置信模式清单；
 //   只陈述「你通常在 X 时段处理 Y」，不加建议/不给结论；真实模型路径默认禁用（不静默 mock）。
+// B1C 契约映射（仅返回形状映射层，不动 patternL2 纯函数）：
+// Muse 批1 形状数组 [{t,n,conf,nullDesc}] 以 muse 字段附加（顶层保持对象，旧字段兼容）。
+// conf 枚举只用「低置信」/「样本不足」（规则版最高只到低置信）；样本不足条目带 nullDesc。
+function patternsMuseItems(patterns) {
+  return (Array.isArray(patterns) ? patterns : []).map((p) => {
+    const insufficient = !p || !(Number(p.observations) >= (p.threshold || 0));
+    const item = {
+      t: (p && p.patternKey ? p.topicText || p.topic || p.patternKey : (p && p.t)) || '共现模式',
+      n: p ? (Number(p.observations) || 0) : 0,
+      conf: insufficient ? '样本不足' : '低置信',
+    };
+    if (insufficient) item.nullDesc = '样本不足，先不下结论。';
+    return item;
+  });
+}
+
 export function GET(request) {
   return readForOwner(request, () => {
     const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan' && t.result);
@@ -25,6 +41,7 @@ export function GET(request) {
       confidence: PATTERN_CONFIDENCE,
       threshold: inferred.threshold,
       patterns: inferred.patterns,
+      muse: patternsMuseItems(inferred.patterns),
       counts: inferred.counts,
       empty: inferred.patterns.length === 0,
       l4: { supported: false, attempted: false, note: 'L4 替他决策永不做（B1:496/1445）' },

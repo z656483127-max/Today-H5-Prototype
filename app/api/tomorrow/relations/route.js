@@ -11,6 +11,29 @@ function envelope(result, status) {
   return NextResponse.json({ ...result }, { status });
 }
 
+// B1C 契约映射（仅返回形状映射层，不动 relationGraph 纯函数）：
+// Muse 批1 形状数组 [{id,name,role,tier,last,pref,taboo}] 以 muse 字段附加（顶层保持对象，旧字段兼容）。
+// name=边的对方节点；role=kind（fact/intent/dynamic）；tier 由 depth 映射（core→core / peripheral→often / stranger→rare）；
+// last=updatedAt；pref/taboo 恒空串（防 Muse 渲染 undefined，规则版无偏好/禁忌数据不编）。
+const TIER_MUSE = { core: 'core', peripheral: 'often', stranger: 'rare' };
+function relationsMuseItems(groups) {
+  const items = [];
+  for (const depth of Object.keys(groups || {})) {
+    for (const e of (groups && Array.isArray(groups[depth]) ? groups[depth] : [])) {
+      items.push({
+        id: e.id || '',
+        name: e.to || '',
+        role: e.kind || '',
+        tier: TIER_MUSE[e.depth] || e.depth || 'rare',
+        last: e.updatedAt ? String(e.updatedAt) : '',
+        pref: '',
+        taboo: '',
+      });
+    }
+  }
+  return items;
+}
+
 export async function GET(request) {
   return readForOwner(request, (actor) => {
     const r = createRelationStore().grouped(actor);
@@ -19,6 +42,7 @@ export async function GET(request) {
       object: 'list',
       rule: '关系规则版（事实/意图/动态 × 核心/周边/陌生）· 仅事实计数，不做预测',
       groups: r.groups,
+      muse: relationsMuseItems(r.groups),
       counts: r.counts,
       total: r.total,
     };

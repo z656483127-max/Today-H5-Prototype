@@ -38,30 +38,34 @@
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#008aff">
+<meta name="theme-color" content="#f5f5f7">
 <title>Tomorrow H5 UI</title>
 <style>
 /* ============ 设计令牌（00-tokens 同源）============ */
 :root{
-  --color-bg:#f2f2f7; --color-surface:#ffffff;
-  --color-ink-1:#1c1c1e; --color-ink-2:#3a3a3c; --color-ink-3:#6e6e73; --color-ink-4:#98989f;
-  --color-brand:#008aff; --color-brand-weak:#e8f4ff; --color-brand-ink:#005cb3;
-  --color-brand-hover:#0075e0; --color-brand-active:#0063bf;
+  --color-bg:#F5F5F7; --color-surface:#ffffff;
+  --color-ink-1:#1D1D1F; --color-ink-2:#424245; --color-ink-3:#6E6E73; --color-ink-4:#AEAEB2;
+  --color-brand:#0071E3; --color-brand-weak:#EAF3FE; --color-brand-ink:#0060C9;
+  --color-brand-hover:#0077ED; --color-brand-active:#0060C9;
+  /* B1V v0.3：品牌蓝固定 #0071E3——!important 压过外观页 JS 对 --color-brand 的内联写回；
+     主题色板按 v0.3 §8 只改 --color-give-brief（JS 已有），品牌蓝不再随主题变。 */
+  --color-brand:#0071E3 !important; --color-brand-weak:#EAF3FE !important; --color-brand-ink:#0060C9 !important;
+  --color-brand-hover:#0077ED !important; --color-brand-active:#0060C9 !important;
   --color-success:#15803d; --color-success-weak:#f0fdf4; --color-success-line:#bbe6c8;
   --color-warn:#92400e; --color-warn-weak:#fffbeb; --color-warn-line:#f5dfae;
   --color-danger:#b42318; --color-danger-weak:#fef3f2; --color-danger-line:#f3c2bd;
-  --color-line:rgba(60,60,67,.18); --color-line-soft:rgba(60,60,67,.09); --color-fill:#f2f2f7;
+  --color-line:rgba(0,0,0,.08); --color-line-soft:rgba(0,0,0,.05); --color-fill:#F5F5F7;
   /* 判断四态色（00-tokens §2：give_now 绿 / give_brief 蓝 / later 棕 / skip 灰；reform 改形态沿用品牌蓝虚线描边区分） */
   --color-give-now:#15803d; --color-give-now-weak:#f0fdf4;
   --color-give-brief:#008aff; --color-give-brief-weak:#e8f4ff;
   --color-later:#92400e; --color-later-weak:#fffbeb;
   --color-skip:#6b7280; --color-skip-weak:#f4f5f7;
-  --text-xs:12px; --text-sm:13px; --text-md:15px; --text-base:17px; --text-lg:22px; --text-xl:28px; --text-hero:34px;
+  --text-xs:12px; --text-sm:15px; --text-md:15px; --text-base:17px; --text-lg:22px; --text-xl:28px; --text-hero:34px;
   --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
-  --radius-sm:8px; --radius-md:12px; --radius-lg:16px; --radius-xl:20px; --radius-full:999px;
-  --shadow-card:0 1px 3px rgba(16,24,40,.05);
-  --shadow-float:0 8px 24px rgba(16,24,40,.10);
-  --shadow-dialog:0 16px 48px rgba(16,24,40,.16);
+  --radius-sm:8px; --radius-md:14px; --radius-lg:20px; --radius-xl:20px; --radius-full:999px;
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03);
+  --shadow-float:0 4px 12px rgba(0,0,0,.08),0 16px 40px rgba(0,0,0,.10);
+  --shadow-dialog:0 24px 64px rgba(0,0,0,.18);
   --duration-fast:150ms; --duration-base:300ms; --duration-slow:380ms;
   --easing-standard:cubic-bezier(.32,.72,.35,1); --easing-entrance:cubic-bezier(.32,.72,0,1); --easing-exit:cubic-bezier(.55,0,.55,.2);
   --easing-spring:cubic-bezier(.34,1.35,.4,1);
@@ -74,13 +78,13 @@
   --safe-r:max(0px, env(safe-area-inset-right, 0px));
   --text-2xs:11px;
   --radius-pill:28px; --radius-bubble:18px;
-  --page-pad:16px; --sidebar-w:264px; --chat-col:720px; --task-list-w:400px; --card-min:320px; --page-max:1180px;
+  --page-pad:20px; --sidebar-w:264px; --chat-col:720px; --task-list-w:400px; --card-min:320px; --page-max:1180px;
   --kb:0px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{background:#e4e4e9;color:var(--color-ink-1);
-  font:var(--text-base)/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif;
+body{background:#E8E8ED;color:var(--color-ink-1);font-size:var(--text-base);line-height:1.5;letter-spacing:-.01em;
+  font:var(--text-base)/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif;
   letter-spacing:-.01em;
   -webkit-font-smoothing:antialiased;overflow-x:hidden}
 button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -107,7 +111,7 @@ h1,h2,h3,h4,p{margin:0}
 .page-head{position:sticky;top:0;z-index:9;margin:calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3);
   padding:calc(18px + var(--safe-t)) var(--space-4) 8px;border-bottom:1px solid transparent;
   transition:background-color var(--duration-base) var(--easing-standard),padding var(--duration-base) var(--easing-standard)}
-.page-title{font-size:var(--text-xl);font-weight:700;line-height:1.25;letter-spacing:-.02em;
+.page-title{font-size:var(--text-xl);font-weight:600;line-height:1.25;letter-spacing:-.028em;
   transition:font-size var(--duration-base) var(--easing-standard)}
 .page-head .sub{font-size:var(--text-sm);color:var(--color-ink-3);margin-top:2px}
 .page-head.compact{background:rgba(242,242,247,.98);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);
@@ -126,18 +130,18 @@ h1,h2,h3,h4,p{margin:0}
 .tav-tilt{position:relative;z-index:1;display:block;width:100%;height:100%;transform-style:preserve-3d;
   transition:transform .45s var(--easing-spring);will-change:transform}
 .tav-core{position:relative;display:block;width:100%;height:100%;transform-origin:50% 88%;
-  animation:tavMorph 2.8s ease-in-out infinite alternate;will-change:transform}
+  animation:tavMorph 9s ease-in-out infinite alternate;will-change:transform}
 .tav-svg{width:100%;height:100%;display:block;overflow:visible}
 /* 大尺寸形象的地面投影：很淡的一层椭圆影，跟呼吸轻轻缩放 */
 .tav-shadow{display:none;position:absolute;z-index:0;left:13%;right:13%;bottom:-8%;height:13%;
   background:radial-gradient(ellipse at center,rgba(84,32,0,.30),rgba(84,32,0,0) 70%);
-  border-radius:50%;filter:blur(2px);pointer-events:none;animation:tavShadow 2.8s ease-in-out infinite alternate}
-@keyframes tavShadow{from{transform:scaleX(.94);opacity:.75}to{transform:scaleX(1.03);opacity:1}}
+  border-radius:50%;filter:blur(2px);pointer-events:none;animation:tavShadow 9s ease-in-out infinite alternate}
+@keyframes tavShadow{from{transform:scaleX(.94);opacity:.4}to{transform:scaleX(1.03);opacity:.5}}
 .ob-tav .tav-shadow,.vs-tav .tav-shadow,#avPreview .tav-shadow,.ap-phone .tav .tav-shadow{display:block}
 /* 球体形变呼吸：轻微压扁 / 拉伸的 morph */
 @keyframes tavMorph{from{transform:scale(1.012,.982)}to{transform:scale(.988,1.02)}}
 /* 光晕：状态驱动亮度（transition 平滑），思考时缓慢循环，执行时最亮 */
-.tav-glowc{opacity:.5;transition:opacity .55s var(--easing-spring)}
+.tav-glowc{opacity:.38;transition:opacity .55s var(--easing-spring)}
 .tav[data-state="listening"] .tav-glowc{opacity:.95}
 .tav[data-state="speaking"] .tav-glowc{opacity:.85}
 .tav[data-state="working"] .tav-glowc{opacity:1}
@@ -145,12 +149,12 @@ h1,h2,h3,h4,p{margin:0}
 .tav-warmc{opacity:0;transition:opacity .6s var(--easing-standard)}
 .tav.rx-soft .tav-warmc{opacity:.55}
 /* 眨眼：眼组纵向收合——快闭、微停、慢开；左右眼周期与相位错开，不机械整齐（负延迟让进页 1 秒内先眨一次） */
-.tav-eye{transform-box:fill-box;transform-origin:center;animation:tavBlink 3.4s var(--easing-standard) -2.2s infinite}
-.tav-eye.er{animation-duration:3.53s;animation-delay:-2.07s}
+.tav-eye{transform-box:fill-box;transform-origin:center;animation:tavBlink 6.8s var(--easing-standard) -2.2s infinite}
+.tav-eye.er{animation-duration:7.3s;animation-delay:-2.07s}
 @keyframes tavBlink{0%,87%,100%{transform:scaleY(1)}90.5%{transform:scaleY(.07)}92%{transform:scaleY(.07)}95.5%{transform:scaleY(1)}}
 /* 视线：状态驱动（transition 弹簧平滑切换）；在场时小幅游走 */
 .tav-eyes{transform-box:fill-box;transform-origin:center;transition:transform .45s var(--easing-spring)}
-.tav[data-state="idle"] .tav-eyes{animation:tavWander 7s ease-in-out infinite}
+.tav[data-state="idle"] .tav-eyes{animation:tavWander 11s ease-in-out infinite}
 @keyframes tavWander{0%,100%{transform:translate(0,0)}22%{transform:translate(-1.7px,.4px)}48%{transform:translate(0,-.5px)}72%{transform:translate(1.7px,.4px)}86%{transform:translate(0,0)}}
 /* 嘴：常态小微笑 / 加大微笑（反应时切换）/ 张合嘴（回答时随流式节奏开合），opacity + transform 平滑过渡 */
 .tav-mouth,.tav-mouth-big,.tav-mouth-open{transition:opacity .25s var(--easing-standard)}
@@ -288,19 +292,21 @@ h1,h2,h3,h4,p{margin:0}
 .tag-mute{background:var(--color-fill);color:var(--color-ink-3)}
 .tag-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:500;letter-spacing:-.2px}
 .card{background:var(--color-surface);border:1px solid var(--color-line);border-radius:var(--radius-lg);
-  box-shadow:var(--shadow-card);padding:var(--space-4);margin-bottom:var(--space-3)}
+  box-shadow:var(--shadow-card);padding:20px;margin-bottom:14px}
+/* B1V v0.3：卡片正文行高 1.6（终版） */
+.jcard .why,.jcard .conclusion,.layer p,.brief p,.meta,.silence .note{line-height:1.6}
 /* 动效：卡片收缩淡出 320ms（反馈/完成/撤回恢复，00-tokens §7） */
 .card.leaving{animation:shrink var(--duration-slow) var(--easing-exit) both}
 @keyframes shrink{to{opacity:0;transform:scale(.985)}}
 .card.dim{opacity:.45}
-.btn{min-height:44px;padding:0 16px;border-radius:var(--radius-full);font-size:var(--text-md);font-weight:600;
+.btn{min-height:44px;padding:0 16px;border-radius:var(--radius-full);font-size:15px;font-weight:500;
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
   transition:background-color var(--duration-fast) var(--easing-entrance),transform var(--duration-fast) var(--easing-entrance)}
 .btn:hover{transform:translateY(-1px)}
 .btn:active{transform:scale(.97);opacity:.88}
-.btn-primary{background:var(--color-brand);color:#fff}
-.btn-primary:hover{background:var(--color-brand-hover)}
-.btn-primary:active{background:var(--color-brand-active)}
+.btn-primary{background:var(--color-ink-1);color:#fff}
+.btn-primary:hover{background:#000}
+.btn-primary:active{background:#000}
 .btn-ghost{background:#f1f5f9;color:var(--color-ink-1)}
 .btn-ghost:hover{background:#e6ebf1}
 .btn-quiet{background:var(--color-surface);border:1px solid var(--color-line);color:var(--color-ink-3)}
@@ -309,7 +315,7 @@ h1,h2,h3,h4,p{margin:0}
 .spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;
   display:inline-block;vertical-align:-2px;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.sec-title{font-size:var(--text-lg);font-weight:700;margin:var(--space-5) 0 var(--space-2)}
+.sec-title{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:32px 0 10px}
 .sec-note{color:var(--color-ink-3);font-size:var(--text-sm);margin:0 0 var(--space-3)}
 
 /* ============ Banner ============ */
@@ -517,7 +523,7 @@ h1,h2,h3,h4,p{margin:0}
 .pref-row .tx{flex:1;min-width:0}
 .switch{flex:none;width:51px;height:31px;min-width:51px;border-radius:var(--radius-full);background:#e9e9eb;position:relative;transition:background-color var(--duration-base) var(--easing-standard);margin-top:2px}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 0 0 .5px rgba(0,0,0,.04);transition:transform var(--duration-base) var(--easing-spring)}
-.switch[aria-checked="true"]{background:var(--color-brand)}
+.switch[aria-checked="true"]{background:#34C759}
 .switch[aria-checked="true"]::after{transform:translateX(20px)}
 .switch:active{transform:scale(.96)}
 .taboo-item{border:1px dashed var(--color-line);border-radius:var(--radius-md);padding:12px;margin-top:10px;background:var(--color-fill)}
@@ -592,7 +598,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 /* Muse 语法：双侧气泡（异步/主动消息靠气泡分清边界与归属）；助手浅灰填充、用户品牌色，圆角在头像侧收小 */
 .bubble{padding:10px 13px;border-radius:var(--radius-bubble) var(--radius-bubble) var(--radius-bubble) 6px;background:#e9e9eb;
   font-size:var(--text-base);line-height:1.5}
-.msg.user .bubble{background:var(--color-brand);color:#fff;border-radius:var(--radius-bubble) var(--radius-bubble) 6px var(--radius-bubble)}
+.msg.user .bubble{background:var(--color-ink-1);color:#fff;border-radius:var(--radius-bubble) var(--radius-bubble) 6px var(--radius-bubble)}
 .msg .meta{font-size:11.5px;color:var(--color-ink-4)}
 .pro-tag{font-size:var(--text-2xs);font-weight:700;color:var(--color-brand-ink);background:var(--color-brand-weak);
   border-radius:var(--radius-full);padding:1px 7px}
@@ -659,7 +665,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   background:var(--color-surface);position:relative}
 .composer-pill{display:flex;gap:4px;align-items:flex-end;background:var(--color-surface);
   border:1.5px solid var(--color-line);border-radius:var(--radius-pill);padding:4px}
-.composer-pill:focus-within{border-color:var(--color-brand)}
+.composer-pill:focus-within{border-color:rgba(0,113,227,.45);box-shadow:0 0 0 4px rgba(0,113,227,.10)}
 .cbtn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;
   color:var(--color-ink-2);flex:none}
 .cbtn:active{background:var(--color-fill)}
@@ -670,9 +676,9 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   overflow-y:hidden;scrollbar-width:none}
 .chat-composer textarea::-webkit-scrollbar{width:0;height:0;display:none}
 .send{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;
-  background:var(--color-brand);color:#fff;display:grid;place-items:center;flex:none}
-.send:active{background:var(--color-brand-active)}
-.send.idle{background:#c7c7cc;color:#fff}
+  background:var(--color-ink-1);color:#fff;display:grid;place-items:center;flex:none}
+.send:active{background:#000}
+.send.idle{background:#D1D1D6;color:#fff}
 .send.stop{background:var(--color-ink-1)}
 .plus-menu{position:absolute;left:12px;bottom:calc(100% + 6px);z-index:5;background:var(--color-surface);
   border:1px solid var(--color-line);border-radius:var(--radius-lg);box-shadow:var(--shadow-float);
@@ -707,7 +713,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .ob-skip-step:active{color:var(--color-ink-1)}
 .ob-inputrow{display:flex;gap:4px;align-items:flex-end;background:var(--color-surface);
   border:1.5px solid var(--color-line);border-radius:28px;padding:4px}
-.ob-inputrow:focus-within{border-color:var(--color-brand)}
+.ob-inputrow:focus-within{border-color:rgba(0,113,227,.45);box-shadow:0 0 0 4px rgba(0,113,227,.10)}
 .ob-inputrow input{flex:1;border:none;background:transparent;padding:9px 10px;font-size:16px;
   line-height:1.45;outline:none;min-width:0;font-family:inherit;color:inherit}
 .ob-choices{display:flex;flex-direction:column;gap:8px}
@@ -788,22 +794,27 @@ html[data-avsize="large"] .ap-phone .tav{width:64px;height:64px}
 html[data-effective="dark"]{
   --color-bg:#000000; --color-surface:#1C1C1E;
   --color-ink-1:#F2F2F7; --color-ink-2:#E5E5EA; --color-ink-3:#98989F; --color-ink-4:#6E6E73;
-  --color-line:rgba(84,84,88,.6); --color-line-soft:rgba(84,84,88,.35); --color-fill:#2C2C2E;
+  --color-line:rgba(255,255,255,.10); --color-line-soft:rgba(255,255,255,.06); --color-fill:#2C2C2E;
   --color-success:#30D158; --color-success-weak:#0F2A18; --color-success-line:#1E4D2E;
   --color-warn:#FFD60A; --color-warn-weak:#2E2410; --color-warn-line:#5C4A1E;
   --color-danger:#FF453A; --color-danger-weak:#331512; --color-danger-line:#5E231E;
   --color-give-now:#30D158; --color-give-now-weak:#0F2A18;
   --color-later:#FF9F0A; --color-later-weak:#2E2110;
   --color-skip:#98989F; --color-skip-weak:#2C2C2E;
-  --shadow-card:0 1px 3px rgba(0,0,0,.45);
+  --shadow-card:0 1px 2px rgba(0,0,0,.4);
 }
 html[data-effective="dark"] body{background:#000000}
 html[data-effective="dark"] .card{background:#2C2C2E}
 html[data-effective="dark"] .page-chat{background:#000000}
-html[data-effective="dark"] .bubble{background:#3A3A3C;color:#F2F2F7}
-html[data-effective="dark"] .msg.user .bubble{background:var(--color-brand);color:#fff}
-html[data-effective="dark"] .ap-bubble{background:#3A3A3C;color:#F2F2F7}
-html[data-effective="dark"] .ap-bubble.me{background:var(--color-brand);color:#fff}
+html[data-effective="dark"] .bubble{background:#2C2C2E;color:#F2F2F7}
+html[data-effective="dark"] .msg.user .bubble{background:#F5F5F7;color:#1D1D1F}
+html[data-effective="dark"] .ap-bubble{background:#2C2C2E;color:#F2F2F7}
+html[data-effective="dark"] .ap-bubble.me{background:#F5F5F7;color:#1D1D1F}
+/* B1V v0.3：深色主按钮/发送键 = 浅色反转（#F5F5F7 底 + 墨字） */
+html[data-effective="dark"] .btn-primary{background:#F5F5F7;color:#1D1D1F}
+html[data-effective="dark"] .btn-primary:hover,html[data-effective="dark"] .btn-primary:active{background:#ffffff}
+html[data-effective="dark"] .send{background:#F5F5F7;color:#1D1D1F}
+html[data-effective="dark"] .send.idle{background:#48484A;color:#98989F}
 html[data-effective="dark"] .tabbar{background:rgba(28,28,30,.85)}
 html[data-effective="dark"] .chat-head{background:rgba(28,28,30,.85)}
 html[data-effective="dark"] .page-head.compact{background:rgba(0,0,0,.85)}
@@ -831,8 +842,22 @@ html[data-effective="dark"] .send.stop{background:#636366}
 html[data-effective="dark"] .appearance-page .ap-head{background:rgba(0,0,0,.85)}
 /* 深色下太阳球本身不变（暖色在深底上更醒目），光晕稍强一档，球在深色界面里依然清楚 */
 html[data-effective="dark"] .tav-svg{filter:brightness(1.04) drop-shadow(0 0 7px rgba(255,149,0,.5))}
-html[data-effective="dark"] .tav-glowc{opacity:.75}
+html[data-effective="dark"] .tav-glowc{opacity:.6}
 html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,0) 70%)}
+
+/* ============ 宽屏 ≥1440：页最大宽 1360 + 内边距 56，对话头/输入条 800、对话区 848（B1V v0.3 断点） ============ */
+@media (min-width:1440px){
+  :root{--page-max:1360px;--page-pad:56px}
+  .chat-head,.workbar,.worklayers{padding-left:max(16px,calc((100% - 800px)/2));padding-right:max(16px,calc((100% - 800px)/2))}
+  .chat-body{width:100%;max-width:848px;margin:0 auto;padding:22px 24px}
+  .composer-pill{max-width:800px;margin:0 auto}
+  .plus-menu{left:max(12px,calc((100% - 800px)/2))}
+}
+
+/* ============ 超宽 ≥1800：页最大宽 1500（B1V v0.3 断点） ============ */
+@media (min-width:1800px){
+  :root{--page-max:1500px}
+}
 
 /* ============ 手机/平板（<1024）：聊天全屏抽屉 + 视觉视口键盘兜底（W5-F P0-2/P1-6/P2-9） ============ */
 @media (max-width:1023.98px){
@@ -844,9 +869,14 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   }
 }
 
-/* ============ 平板（768–1024）：内容列加宽 + 真两列重排（W5-F P2-7），其余保持手机布局 ============ */
+/* ============ 大手机（600–767）：内容列放宽一档 560px（B1V v0.3 断点） ============ */
+@media (min-width:600px) and (max-width:767.98px){
+  :root{--phone-w:560px}
+}
+
+/* ============ 平板（768–1024）：内容列 720px + 真两列重排（B1V v0.3 断点；W5-F P2-7），其余保持手机布局 ============ */
 @media (min-width:768px) and (max-width:1023.98px){
-  :root{--phone-w:min(620px,100%);--page-pad:24px}
+  :root{--phone-w:720px;--page-pad:28px}
   .page{padding-left:var(--page-pad);padding-right:var(--page-pad)}
   .hero-t{font-size:36px}
   /* 平板两列：minmax(0,1fr) 允许收缩——768 内容宽 572 时 2×286、900-1000 不再溢出（UI-C 84px 裁切修复） */
@@ -1281,7 +1311,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         #calCard .cal-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(0,0,0,.06)}
         #calCard .cal-item .cal-time{font-size:12px;color:#8e8e93;white-space:nowrap}
         #calCard .cal-item .cal-title{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        #calCard .cal-item .cal-tag{font-size:11px;padding:2px 6px;border-radius:8px;background:rgba(0,138,255,.1);color:#008aff;white-space:nowrap}
+        #calCard .cal-item .cal-tag{font-size:11px;padding:2px 6px;border-radius:8px;background:rgba(0,113,227,.1);color:var(--color-brand);white-space:nowrap}
         #calCard .cal-item .cal-tag.warn{background:rgba(255,59,48,.12);color:#ff3b30}
         #calCard .cal-item .cal-tag.old{background:rgba(142,142,147,.14);color:#8e8e93}
         #calCard .cal-item .cal-del{background:none;border:none;color:#ff3b30;font-size:13px;padding:2px 6px;cursor:pointer}
@@ -1625,7 +1655,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     toastUndo.hidden = !fn;
     toast.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function(){ toast.classList.remove("show"); }, fn ? 4000 : 2200);
+    toastTimer = setTimeout(function(){ toast.classList.remove("show"); }, fn ? 4000 : 2500);
   }
   toastUndo.addEventListener("click", function(){
     if(undoFn){ var f = undoFn; undoFn = null; f(); }

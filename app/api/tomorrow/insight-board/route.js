@@ -14,6 +14,34 @@ function db() {
   return globalThis.__todaySqlite;
 }
 
+// B1C 契约映射（仅返回形状映射层，不动 insightBoard 纯函数）：
+// Muse 批1 形状数组 [{cat,layer,title,text,basis,step,state,stepType,stepTo}] 以 muse 字段附加（顶层保持对象，旧字段兼容）。
+// cat = STAGE_ZONES（懂你/助你/成就你/延续你，按 GRID_TYPES 序）；layer = 思考层/行为层/规划层 → 1/2/3；
+// state 由 outcome 映射（对→accepted / 不是·没反应→rejected / 先放着·未记→new）；step 为空串（规则版无最小一步数据，不编）。
+function insightsMuseItems(board) {
+  const items = [];
+  const typeIndex = (t) => Math.max(0, GRID_TYPES.indexOf(t));
+  const layerNumber = (l) => Math.max(1, GRID_LAYERS.indexOf(l) + 1);
+  const stateOf = (outcome) => (outcome === '对' ? 'accepted' : (outcome === '不是' || outcome === '没反应' ? 'rejected' : 'new'));
+  for (const cell of (board && Array.isArray(board.grid) ? board.grid : [])) {
+    for (const rec of (cell && Array.isArray(cell.records) ? cell.records : [])) {
+      const content = rec && typeof rec.content === 'string' ? rec.content : '';
+      items.push({
+        cat: STAGE_ZONES[typeIndex(rec && rec.type)] || (rec && rec.type) || '懂你',
+        layer: layerNumber(rec && rec.layer),
+        title: (content.split('\n')[0] || '').slice(0, 40) || (rec && rec.type) || '',
+        text: content,
+        basis: (rec && rec.sourceQuote) || '',
+        step: '',
+        state: stateOf(rec && rec.outcome),
+        stepType: 'task',
+        stepTo: '',
+      });
+    }
+  }
+  return items;
+}
+
 export function GET(request) {
   return readForOwner(request, (actor) => {
     const rows = db().prepare('SELECT * FROM insight_board WHERE actor=? ORDER BY created_at DESC').all(actor);
@@ -26,6 +54,7 @@ export function GET(request) {
       stageZones: STAGE_ZONES,
       outcomes: OUTCOMES,
       grid: board.grid,
+      muse: insightsMuseItems(board),
       counts: board.counts,
       ignored: board.ignored,
     };
