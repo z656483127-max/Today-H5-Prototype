@@ -64,6 +64,64 @@ export function profileStatePath(env = process.env) {
   return env.TOMORROW_PROFILE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'person-profile.json');
 }
 
+// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('state store busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
+function atomicWrite(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(value), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
+}
+
 export function createProfileStore({ filePath = profileStatePath(), now = Date.now, maxObservations = 50 } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => {
@@ -75,9 +133,7 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
     return s;
   };
   const write = (s) => {
-    const tmp = filePath + '.tmp-' + Math.random().toString(36).slice(2);
-    fs.writeFileSync(tmp, JSON.stringify(s), 'utf8');
-    fs.renameSync(tmp, filePath);
+    atomicWrite(filePath, s);
   };
   const get = (actor) => {
     const s = read();
@@ -85,27 +141,39 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
     return s;
   };
   const appendObservation = (actor, { signals }) => {
-    const s = read();
-    const observations = s.actor === actor ? s.observations : [];
-    observations.push({ date: new Date(ts()).toISOString(), signals });
-    const next = { version: STATE_VERSION, actor, observations: observations.slice(-maxObservations), selfStatements: s.actor === actor ? s.selfStatements : {} };
-    write(next);
-    return { ok: true, observations: next.observations.length };
+    try {
+      return withWriteLock(filePath, () => {
+        const s = read();
+        const observations = s.actor === actor ? s.observations : [];
+        observations.push({ date: new Date(ts()).toISOString(), signals });
+        const next = { version: STATE_VERSION, actor, observations: observations.slice(-maxObservations), selfStatements: s.actor === actor ? s.selfStatements : {} };
+        write(next);
+        return { ok: true, observations: next.observations.length };
+      });
+    } catch (e) {
+      return { ok: false, object: 'error', code: 'storage_error', message: '画像观察写入失败：' + String((e && e.message) || e) };
+    }
   };
   const setSelfStatements = (actor, patch) => {
-    const s = read();
-    const cur = s.actor === actor ? s.selfStatements : {};
-    const nextSelf = {
-      fourSelf: patch && typeof patch.fourSelf === 'string' ? patch.fourSelf : cur.fourSelf || null,
-      cause: {
-        power: patch && patch.cause && typeof patch.cause.power === 'string' ? patch.cause.power : (cur.cause && cur.cause.power) || null,
-        encouragement: patch && patch.cause && typeof patch.cause.encouragement === 'string' ? patch.cause.encouragement : (cur.cause && cur.cause.encouragement) || null,
-        pressure: patch && patch.cause && typeof patch.cause.pressure === 'string' ? patch.cause.pressure : (cur.cause && cur.cause.pressure) || null,
-      },
-    };
-    const next = { version: STATE_VERSION, actor, observations: s.actor === actor ? s.observations : [], selfStatements: nextSelf };
-    write(next);
-    return { ok: true, selfStatements: nextSelf };
+    try {
+      return withWriteLock(filePath, () => {
+        const s = read();
+        const cur = s.actor === actor ? s.selfStatements : {};
+        const nextSelf = {
+          fourSelf: patch && typeof patch.fourSelf === 'string' ? patch.fourSelf : cur.fourSelf || null,
+          cause: {
+            power: patch && patch.cause && typeof patch.cause.power === 'string' ? patch.cause.power : (cur.cause && cur.cause.power) || null,
+            encouragement: patch && patch.cause && typeof patch.cause.encouragement === 'string' ? patch.cause.encouragement : (cur.cause && cur.cause.encouragement) || null,
+            pressure: patch && patch.cause && typeof patch.cause.pressure === 'string' ? patch.cause.pressure : (cur.cause && cur.cause.pressure) || null,
+          },
+        };
+        const next = { version: STATE_VERSION, actor, observations: s.actor === actor ? s.observations : [], selfStatements: nextSelf };
+        write(next);
+        return { ok: true, selfStatements: nextSelf };
+      });
+    } catch (e) {
+      return { ok: false, object: 'error', code: 'storage_error', message: '画像自述写入失败：' + String((e && e.message) || e) };
+    }
   };
   return { get, appendObservation, setSelfStatements };
 }

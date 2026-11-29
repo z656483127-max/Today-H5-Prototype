@@ -141,11 +141,62 @@ export function suppressionStatePath(env = process.env) {
   return env.TOMORROW_SUPPRESSION_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'suppression-rules.json');
 }
 
+// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('state store busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
 function atomicWrite(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = filePath + '.tmp-' + Math.random().toString(36).slice(2);
-  fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
-  fs.renameSync(tmp, filePath);
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(value), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
 }
 
 export function createSuppressionStore({ filePath = suppressionStatePath(), now = Date.now } = {}) {
@@ -165,11 +216,17 @@ export function createSuppressionStore({ filePath = suppressionStatePath(), now 
     create(input) {
       const n = normalizeRule(input, { actor: input && input.actor, now: ts() });
       if (!n.ok) return n;
-      const s = read();
-      if (s.rules.some((r) => r.id === n.rule.id)) return fail('suppression.conflict', '规则 ID 已存在');
-      s.rules.push(n.rule);
-      write(s);
-      return { ok: true, rule: n.rule, active: isRuleActive(n.rule, ts()) };
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          if (s.rules.some((r) => r.id === n.rule.id)) return fail('suppression.conflict', '规则 ID 已存在');
+          s.rules.push(n.rule);
+          write(s);
+          return { ok: true, rule: n.rule, active: isRuleActive(n.rule, ts()) };
+        });
+      } catch (e) {
+        return fail('suppression.storage_error', '规则写入失败：' + String((e && e.message) || e));
+      }
     },
     list(actor, { includeRevoked = true } = {}) {
       const s = read();
@@ -181,33 +238,45 @@ export function createSuppressionStore({ filePath = suppressionStatePath(), now 
       return s.rules.find((r) => r.actor === actor && r.id === id) || null;
     },
     revoke(actor, id) {
-      const s = read();
-      const r = s.rules.find((x) => x.actor === actor && x.id === id);
-      if (!r) return fail('suppression.not_found', '屏蔽规则不存在');
-      if (r.revokedAt) return { ok: true, rule: r, alreadyRevoked: true };
-      r.revokedAt = new Date(ts()).toISOString();
-      write(s);
-      return { ok: true, rule: r, revoked: true };
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          const r = s.rules.find((x) => x.actor === actor && x.id === id);
+          if (!r) return fail('suppression.not_found', '屏蔽规则不存在');
+          if (r.revokedAt) return { ok: true, rule: r, alreadyRevoked: true };
+          r.revokedAt = new Date(ts()).toISOString();
+          write(s);
+          return { ok: true, rule: r, revoked: true };
+        });
+      } catch (e) {
+        return fail('suppression.storage_error', '规则撤回失败：' + String((e && e.message) || e));
+      }
     },
     update(actor, id, patch = {}) {
-      const s = read();
-      const r = s.rules.find((x) => x.actor === actor && x.id === id);
-      if (!r) return fail('suppression.not_found', '屏蔽规则不存在');
-      if (r.revokedAt) return fail('suppression.revoked', '已撤回的规则不可编辑');
-      const reason = patch.reason === undefined ? r.reason : str(patch.reason);
-      if (!reason || reason.length > REASON_MAX) return fail('suppression.invalid_input', '理由无效');
-      let expiresAt = r.expiresAt;
-      if (patch.ttlMs !== undefined) {
-        const ttl = Number(patch.ttlMs);
-        if (!Number.isFinite(ttl) || ttl <= 0 || ttl > MAX_TTL_MS) return fail('suppression.invalid_input', 'ttlMs 必须是 (0,30d] 内的毫秒数');
-        expiresAt = new Date(ts() + ttl).toISOString();
-        r.ttlMs = ttl;
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          const r = s.rules.find((x) => x.actor === actor && x.id === id);
+          if (!r) return fail('suppression.not_found', '屏蔽规则不存在');
+          if (r.revokedAt) return fail('suppression.revoked', '已撤回的规则不可编辑');
+          const reason = patch.reason === undefined ? r.reason : str(patch.reason);
+          if (!reason || reason.length > REASON_MAX) return fail('suppression.invalid_input', '理由无效');
+          let expiresAt = r.expiresAt;
+          if (patch.ttlMs !== undefined) {
+            const ttl = Number(patch.ttlMs);
+            if (!Number.isFinite(ttl) || ttl <= 0 || ttl > MAX_TTL_MS) return fail('suppression.invalid_input', 'ttlMs 必须是 (0,30d] 内的毫秒数');
+            expiresAt = new Date(ts() + ttl).toISOString();
+            r.ttlMs = ttl;
+          }
+          r.reason = reason;
+          r.expiresAt = expiresAt;
+          r.updatedAt = new Date(ts()).toISOString();
+          write(s);
+          return { ok: true, rule: r };
+        });
+      } catch (e) {
+        return fail('suppression.storage_error', '规则修改失败：' + String((e && e.message) || e));
       }
-      r.reason = reason;
-      r.expiresAt = expiresAt;
-      r.updatedAt = new Date(ts()).toISOString();
-      write(s);
-      return { ok: true, rule: r };
     },
   };
 }

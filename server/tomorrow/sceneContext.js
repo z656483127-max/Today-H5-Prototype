@@ -33,6 +33,64 @@ export function sceneStatePath(env = process.env) {
   return env.TOMORROW_SCENE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'scene-state.json');
 }
 
+// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true; // 旧格式锁（无 PID）→ stale
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('state store busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
+function atomicWrite(filePath, value) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(value), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
+}
+
 export function createSceneStore({ filePath = sceneStatePath(), now = Date.now } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => {
@@ -49,11 +107,12 @@ export function createSceneStore({ filePath = sceneStatePath(), now = Date.now }
     return s;
   };
   const set = (actor, scene) => {
-    const next = { version: STATE_VERSION, actor, scene, updatedAt: new Date(ts()).toISOString() };
-    const tmp = filePath + '.tmp-' + Math.random().toString(36).slice(2);
-    fs.writeFileSync(tmp, JSON.stringify(next), 'utf8');
-    fs.renameSync(tmp, filePath);
-    return { ok: true, ...next };
+    // 锁内 read-modify-write：并发 set 序列化，最后写入者不丢别人的字段（本域 actor 单值，仍需防半写/锁竞争）。
+    return withWriteLock(filePath, () => {
+      const next = { version: STATE_VERSION, actor, scene, updatedAt: new Date(ts()).toISOString() };
+      atomicWrite(filePath, next);
+      return { ok: true, ...next };
+    });
   };
   return { get, set };
 }

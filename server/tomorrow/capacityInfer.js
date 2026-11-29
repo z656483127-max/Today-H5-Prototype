@@ -130,11 +130,62 @@ export function capacityLogPath(env = process.env) {
   return env.TOMORROW_CAPACITY_LOG_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'capacity-log.json');
 }
 
+// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('state store busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
 function atomicWrite(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = filePath + '.tmp-' + Math.random().toString(36).slice(2);
-  fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
-  fs.renameSync(tmp, filePath);
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(value), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
 }
 
 export function createCapacityLog({ filePath = capacityLogPath(), now = Date.now, max = 200 } = {}) {
@@ -154,16 +205,22 @@ export function createCapacityLog({ filePath = capacityLogPath(), now = Date.now
     record({ actor, capacity, pendingCount = null, todayDoneCount = null, scene = null, hour = null, basis = null }) {
       if (typeof actor !== 'string' || !actor.trim()) return fail('capacity.invalid_input', 'actor 必填');
       if (!CAPACITY_LEVELS.includes(capacity)) return fail('capacity.invalid_input', '非法容量档');
-      const s = read();
-      const entry = { actor, capacity, pendingCount, todayDoneCount, scene, hour, basis, at: new Date(ts()).toISOString() };
-      s.entries.push(entry);
-      const mine = s.entries.filter((e) => e.actor === actor);
-      if (mine.length > max) {
-        const keep = new Set(mine.slice(-max));
-        s.entries = s.entries.filter((e) => e.actor !== actor || keep.has(e));
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          const entry = { actor, capacity, pendingCount, todayDoneCount, scene, hour, basis, at: new Date(ts()).toISOString() };
+          s.entries.push(entry);
+          const mine = s.entries.filter((e) => e.actor === actor);
+          if (mine.length > max) {
+            const keep = new Set(mine.slice(-max));
+            s.entries = s.entries.filter((e) => e.actor !== actor || keep.has(e));
+          }
+          write(s);
+          return { ok: true, entry };
+        });
+      } catch (e) {
+        return fail('capacity.storage_error', '容量日志写入失败：' + String((e && e.message) || e));
       }
-      write(s);
-      return { ok: true, entry };
     },
     list(actor, limit = 20) {
       const s = read();

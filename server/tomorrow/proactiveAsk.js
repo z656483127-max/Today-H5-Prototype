@@ -66,6 +66,46 @@ export function handleRefusal({ type, topic = '' } = {}) {
 export function askLogPath(env = process.env) {
   return env.TOMORROW_ASK_LOG_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'ask-log.json');
 }
+// ---------- 并发写锁（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理；写入复用 persistStateAtomic 的 tmp+fsync+rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('ask log busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
 export function createAskLog({ filePath = askLogPath() } = {}) {
   function read() {
     if (!fs.existsSync(filePath)) return { version: 1, entries: [] };
@@ -74,19 +114,17 @@ export function createAskLog({ filePath = askLogPath() } = {}) {
     return x;
   }
   function append(actor, entry) {
-    let fd;
-    const lock = filePath + '.lock';
     try {
-      fs.mkdirSync(path.dirname(filePath), { recursive: true });
-      fd = fs.openSync(lock, 'wx');
-      const state = read();
-      const rec = { id: 'ask-' + state.entries.length, actor, createdAt: new Date().toISOString(), ...entry };
-      state.entries.push(rec);
-      const w = persistStateAtomic(filePath, state);
-      return w.ok ? { ok: true, entry: rec } : { ok: false, object: 'error', code: 'storage_error', message: w.message };
+      return withWriteLock(filePath, () => {
+        const state = read();
+        const rec = { id: 'ask-' + state.entries.length, actor, createdAt: new Date().toISOString(), ...entry };
+        state.entries.push(rec);
+        const w = persistStateAtomic(filePath, state);
+        return w.ok ? { ok: true, entry: rec } : { ok: false, object: 'error', code: 'storage_error', message: w.message };
+      });
     } catch (e) {
-      return { ok: false, object: 'error', code: 'storage_error', message: e.code === 'EEXIST' ? 'ask log busy' : e.message };
-    } finally { if (fd !== undefined) { fs.closeSync(fd); fs.unlinkSync(lock); } }
+      return { ok: false, object: 'error', code: 'storage_error', message: String((e && e.message) || e) };
+    }
   }
   return {
     append,

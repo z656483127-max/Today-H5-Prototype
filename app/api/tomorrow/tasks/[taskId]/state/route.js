@@ -18,7 +18,7 @@ export async function POST(request, { params }) {
   const task = store.tasks.get(tid);
   if (!task) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'task not found' }, { status: 404 });
   let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
+  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 }); }
   const state = String(body.state || '').trim();
   const fb = defaultFeedbackStore();
   let r;

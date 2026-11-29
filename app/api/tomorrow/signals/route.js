@@ -19,6 +19,9 @@ export async function POST(request) {
   const text = (body && typeof body.text === 'string') ? body.text : '';
   if (!text.trim()) return NextResponse.json(errorBody('demo.invalid_input', 'text 必填'), { status: 400 });
   const r = extractSignals({ text });
-  createProfileStore().appendObservation(session.actor, { signals: r.signals });
+  const obs = createProfileStore().appendObservation(session.actor, { signals: r.signals });
+  if (!obs || obs.ok === false) {
+    return NextResponse.json(errorBody('demo.storage_error', '观察写入失败，请稍后再试'), { status: 503, headers: session.headers });
+  }
   return NextResponse.json({ object: 'signals', signals: r.signals, confidence: r.confidence, rule: RULE }, { headers: session.headers });
 }

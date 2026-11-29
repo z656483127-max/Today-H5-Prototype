@@ -34,7 +34,7 @@ export async function POST(request) {
   let body = null;
   try { body = await request.json(); } catch { body = null; }
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'invalid json body' }, { status: 400 });
+    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
   }
   const handled = handleRefusal({ type: body.type, topic: body.topic });
   if (!handled.ok) return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: handled.message }, { status: 400 });

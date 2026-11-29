@@ -9,8 +9,13 @@ export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || typeof body.text !== 'string' || !body.text.trim()) {
+  let parseFailed = false;
+  try { body = await request.json(); } catch { parseFailed = true; }
+  // E3：无效 JSON（语法错误）与字段缺失分开报——语法错误统一 demo.invalid_json，字段问题 demo.invalid_input。
+  if (parseFailed || !body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
+  }
+  if (typeof body.text !== 'string' || !body.text.trim()) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'text required' }, { status: 400 });
   }
   const r = extractFacts({ text: body.text, turn: body.turn || null });

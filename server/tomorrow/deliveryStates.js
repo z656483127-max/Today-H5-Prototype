@@ -161,11 +161,62 @@ export function deliveryStatePath(env = process.env) {
   return env.TOMORROW_DELIVERY_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'delivery-states.json');
 }
 
+// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
+function isStaleLock(lockPath) {
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    const pid = parseInt(raw, 10);
+    if (!Number.isInteger(pid) || pid <= 0) return true;
+    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
+  } catch (_) {
+    return true;
+  }
+}
+
+function withWriteLock(filePath, fn) {
+  const lockPath = filePath + '.lock';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let fd = null;
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    try {
+      fd = fs.openSync(lockPath, 'wx');
+      break;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      if (isStaleLock(lockPath)) {
+        try { fs.unlinkSync(lockPath); } catch (_) {}
+        continue;
+      }
+      const until = Date.now() + 5;
+      while (Date.now() < until) { /* 短暂等待锁释放 */ }
+    }
+  }
+  if (fd === null) throw new Error('state store busy (lock held)');
+  try {
+    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
+    return fn();
+  } finally {
+    try { fs.closeSync(fd); } catch (_) {}
+    try { fs.unlinkSync(lockPath); } catch (_) {}
+  }
+}
+
 function atomicWrite(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const tmp = filePath + '.tmp-' + Math.random().toString(36).slice(2);
-  fs.writeFileSync(tmp, JSON.stringify(value), 'utf8');
-  fs.renameSync(tmp, filePath);
+  const tmp = filePath + '.tmp-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'wx');
+    fs.writeFileSync(fd, JSON.stringify(value), 'utf8');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(tmp, filePath);
+  } catch (e) {
+    try { if (fd !== null) fs.closeSync(fd); } catch (_) {}
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
 }
 
 export function createDeliveryStore({ filePath = deliveryStatePath(), now = Date.now } = {}) {
@@ -186,12 +237,18 @@ export function createDeliveryStore({ filePath = deliveryStatePath(), now = Date
     save({ actor, taskId, state, form = null, label = null, reason = null }) {
       if (!actor || !taskId || !validState(state)) return fail('delivery.invalid_input', 'actor/taskId/state 无效');
       if (form !== null && !FORM_SET.has(form)) return fail('delivery.invalid_input', '非法形态：' + String(form));
-      const s = read();
-      const rec = { actor, taskId, state, form, label: label || state, reason: typeof reason === 'string' ? reason : null, updatedAt: new Date(ts()).toISOString() };
-      const i = s.records.findIndex((x) => x.actor === actor && x.taskId === taskId);
-      if (i >= 0) s.records[i] = rec; else s.records.push(rec);
-      write(s);
-      return { ok: true, record: rec };
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          const rec = { actor, taskId, state, form, label: label || state, reason: typeof reason === 'string' ? reason : null, updatedAt: new Date(ts()).toISOString() };
+          const i = s.records.findIndex((x) => x.actor === actor && x.taskId === taskId);
+          if (i >= 0) s.records[i] = rec; else s.records.push(rec);
+          write(s);
+          return { ok: true, record: rec };
+        });
+      } catch (e) {
+        return fail('delivery.storage_error', '投递记录写入失败：' + String((e && e.message) || e));
+      }
     },
     get(actor, taskId) {
       const s = read();
@@ -202,12 +259,18 @@ export function createDeliveryStore({ filePath = deliveryStatePath(), now = Date
       return s.records.filter((x) => x.actor === actor);
     },
     remove(actor, taskId) {
-      const s = read();
-      const before = s.records.length;
-      s.records = s.records.filter((x) => !(x.actor === actor && x.taskId === taskId));
-      if (s.records.length === before) return { ok: false, ...fail('delivery.not_found', '投递记录不存在') };
-      write(s);
-      return { ok: true, removed: true };
+      try {
+        return withWriteLock(filePath, () => {
+          const s = read();
+          const before = s.records.length;
+          s.records = s.records.filter((x) => !(x.actor === actor && x.taskId === taskId));
+          if (s.records.length === before) return { ok: false, ...fail('delivery.not_found', '投递记录不存在') };
+          write(s);
+          return { ok: true, removed: true };
+        });
+      } catch (e) {
+        return fail('delivery.storage_error', '投递记录删除失败：' + String((e && e.message) || e));
+      }
     },
   };
 }
