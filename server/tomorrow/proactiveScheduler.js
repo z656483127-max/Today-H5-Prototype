@@ -47,3 +47,10 @@ export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressi
     tick: { pending, nextEligibleAt: pending > 0 ? new Date(nowMs).toISOString() : null },
   };
 }
+
+// P1 接线（只加调用，不改判断语义）：Web Push 发送端点取"现在该推"条目用。
+// 直接复用 buildProactiveSnapshot 的 pushQueue（muted 永不调度 / deferred 未到期不调度 / 屏蔽由调用方再拦一次）。
+export function nowPushEntries(input = {}) {
+  const snap = buildProactiveSnapshot(input);
+  return { entries: snap.pushQueue, suppressed: snap.suppressed, tick: snap.tick };
+}

@@ -35,7 +35,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#008aff">
 <title>Tomorrow H5 UI</title>
 <style>
 /* ============ 设计令牌（00-tokens 同源）============ */
@@ -1184,9 +1187,9 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
         <span class="t">我的资料<span class="sub">未接入 · 演示版暂无资料设置</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
-      <button class="mine-row" type="button" disabled>
-        <span class="t">通知与提醒<span class="sub">未接入 · 哪些事可以打断你，由你定</span></span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      <button class="mine-row" type="button" id="notifToggle">
+        <span class="t"><b>通知与提醒</b><span class="sub" id="notifStatus">未开启 · 点击开启浏览器通知</span></span>
+        <span class="switch" id="notifSwitch" role="switch" aria-checked="false" aria-label="通知与提醒"></span>
       </button>
       <button class="mine-row" type="button" id="briefGen" disabled>
         <span class="t"><b>生成早报 · 手动入口</b><span class="sub">未接入 · 即将上线</span></span>
@@ -3601,6 +3604,125 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
     if(initialTab === "tasks" && entry.get("taskId")) void loadTomorrowTasks(entry.get("taskId"));
   } else {
     obStart();
+  }
+})();
+</script>
+<script>
+/* ============ P2 推送订阅（只动通知相关段，不碰布局/判断链）============ */
+(function () {
+  'use strict';
+  var statusEl = document.getElementById('notifStatus');
+  var switchEl = document.getElementById('notifSwitch');
+  var toggleBtn = document.getElementById('notifToggle');
+
+  function setStatus(text, on) {
+    if (statusEl) statusEl.textContent = text;
+    if (switchEl) switchEl.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  function supported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function secureContext() {
+    return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  }
+  var PUSH_TOKEN = null;
+  async function pushSessionToken() {
+    if (PUSH_TOKEN) return PUSH_TOKEN;
+    try {
+      var r = await fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store' });
+      var d = await r.json().catch(function () { return null; });
+      if (r.ok && d && d.token) { PUSH_TOKEN = d.token; return d.token; }
+    } catch (_) {}
+    return null;
+  }
+  async function pushHeaders(extra) {
+    var h = Object.assign({}, extra || {});
+    var t = await pushSessionToken();
+    if (t) h['x-p5-session'] = t;
+    return h;
+  }
+  async function vapidKey() {
+    try {
+      var r = await fetch('/api/tomorrow/push/vapid', { cache: 'no-store', headers: await pushHeaders() });
+      if (!r.ok) return null;
+      var j = await r.json().catch(function () { return null; });
+      return (j && typeof j.publicKey === 'string' && j.publicKey) ? j.publicKey : null;
+    } catch (_) { return null; }
+  }
+  function urlB64ToUint8(base64) {
+    var pad = base64.replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(pad);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  async function currentSubscription() {
+    try {
+      var reg = await navigator.serviceWorker.ready;
+      return await reg.pushManager.getSubscription();
+    } catch (_) { return null; }
+  }
+  async function subscribeFlow() {
+    var permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      setStatus('已拒绝 · 去浏览器设置开启通知（当前仅浏览器内提醒可用）', false);
+      return;
+    }
+    var token = await pushSessionToken();
+    if (!token) {
+      setStatus('订阅服务未就绪（演示会话不可用）· 仅浏览器内提醒可用', false);
+      return;
+    }
+    var key = await vapidKey();
+    if (!key) {
+      setStatus('订阅服务未就绪（缺 VAPID 公钥）· 仅浏览器内提醒可用', false);
+      return;
+    }
+    try {
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
+      var posted = await fetch('/api/tomorrow/push', {
+        method: 'POST',
+        headers: await pushHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(sub.toJSON()),
+      });
+      if (posted.ok) setStatus('已开启 · 通知会带上理由，点一下跳到对应内容', true);
+      else setStatus('订阅接口未就绪（后端未接）· 仅浏览器内提醒可用', false);
+    } catch (_) {
+      setStatus('订阅失败 · 仅浏览器内提醒可用', false);
+    }
+  }
+  async function unsubscribeFlow() {
+    var sub = await currentSubscription();
+    if (!sub) { setStatus('未开启 · 点击开启浏览器通知', false); return; }
+    await sub.unsubscribe();
+    try {
+      await fetch('/api/tomorrow/push?endpoint=' + encodeURIComponent(sub.endpoint), {
+        method: 'DELETE',
+        headers: await pushHeaders(),
+      });
+    } catch (_) {}
+    setStatus('已退订 · 点击可重新开启', false);
+  }
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      if (!supported() || !secureContext()) {
+        setStatus('当前环境不支持通知（需 https/localhost）· 仅浏览器内提醒可用', false);
+        return;
+      }
+      currentSubscription().then(function (sub) { return sub ? unsubscribeFlow() : subscribeFlow(); });
+    });
+  }
+  if (supported() && secureContext()) {
+    navigator.serviceWorker.register('/sw.js').then(function () {
+      return currentSubscription().then(function (sub) {
+        setStatus(sub ? '已开启 · 通知会带上理由，点一下跳到对应内容' : '未开启 · 点击开启浏览器通知', !!sub);
+      });
+    }).catch(function () {
+      setStatus('通知组件加载失败 · 仅浏览器内提醒可用', false);
+    });
+  } else if (toggleBtn) {
+    setStatus(supported() ? '需 https 或本机访问才能用通知 · 仅浏览器内提醒可用' : '当前浏览器不支持通知 · 仅浏览器内提醒可用', false);
   }
 })();
 </script>
