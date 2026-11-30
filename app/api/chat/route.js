@@ -2,33 +2,58 @@
 // 依赖：components/ChatPanel.jsx；后续接入 /v1/conversations 时替换
 import { load, save, uid, now } from '@/lib/store';
 import { complete, streamText, hasKey } from '@/lib/llm';
-import { systemPrompt, dynamicContext } from '@/lib/prompts';
+import { systemPrompt } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
+import { residentOf } from '@/server/tomorrow/memory/tier.js';
+import { assembleSystemDynamic } from '@/server/tomorrow/memory/inject.js';
+import { retrieveMemory } from '@/server/tomorrow/memory/retrieve.js';
+import { createRelationStore } from '@/server/tomorrow/relationGraph.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
 // 2026-11-30 修复「记忆断裂」：新 UI 记忆页写的是 memory 域（memory.json），
-// 而本路由原来注入的是 legacy store.memories（另一份、永远空）——导致"记忆页记了，AI 对话读不到"。
-// 现统一从 memory 域读 global + 各 theme 的有效事实，映射成 dynamicContext 需要的形状。
-function loadOwnerMemories(actor) {
+// 记忆三档注入（2026-11-30，Claude 设计）：从 memory 域读 global 的有效事实，
+// 经 tier（常驻/索引/按需）分档 + R1-R5 规则检索 + 预算裁剪，拼进单条 system 动态段。
+// 禁忌 fact 不进 persona（禁忌走屏蔽链）；taboo 只取主题名常驻（见 inject）。
+function loadOwnerMemories(actor, userText, indexOmitted) {
   try {
     const mem = createMemoryStore();
     const out = [];
     const g = mem.list({ actor, scope: 'global' });
     if (g && g.ok && Array.isArray(g.items)) out.push(...g.items);
-    return out
-      .filter((f) => (f.type || 'fact') === 'fact') // 禁忌不进 persona 注入（禁忌是"不要说"的，另走屏蔽链）
-      .slice(0, 20)
-      .map((f) => ({ domain: f.scope, kind: f.type || 'fact', content: f.text }));
+    // 完整 fact（含 subject/certainty 新坐标，旧数据缺省 self/stated）
+    const facts = out.filter((f) => (f.type || 'fact') === 'fact');
+    // 按需检索（R1-R5）：主题键 + 关系人名
+    let personNames = [];
+    try {
+      const rs = createRelationStore();
+      const g = rs.grouped(actor);
+      for (const depth of Object.keys(g.groups || {})) {
+        for (const e of (g.groups[depth] || [])) {
+          [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
+        }
+      }
+    } catch (_) {}
+    const ret = retrieveMemory({ facts, versions: [], userText, personNames, indexOmitted });
+    const assembled = assembleSystemDynamic({
+      residents: residentOf(facts),
+      allFacts: facts,
+      retrieved: ret.items,
+      reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
+      nowText: now(),
+      userName: '你',
+      agentName: 'Tomorrow',
+    });
+    return { text: assembled.text, stats: assembled.stats };
   } catch (_) {
-    return [];
+    return { text: '', stats: { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false } };
   }
 }
 
@@ -70,12 +95,11 @@ export async function POST(req) {
   const history = store.messages
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n') }));
-  // 记忆域事实（memory.json）——修复记忆断裂：之前注入 legacy store.memories 恒空
-  const ownerFacts = loadOwnerMemories(session.actor);
-  // 2026-11-30 修复：system 必须合并成一条——DeepSeek 只取第一条 system，
-  // 原「PERSONA 一条 + 记忆一条」导致记忆永远进不了模型上下文（AI 说"没存你的偏好"）。
+  // 记忆三档注入（2026-11-30，Claude 设计）：常驻三份 + 索引目录 + R1-R5 按需检索，拼进单条 system
+  const inj = loadOwnerMemories(session.actor, text, 0);
+  const systemContent = systemPrompt() + '\n\n' + inj.text;
   const messages = [
-    { role: 'system', content: systemPrompt() + '\n\n' + dynamicContext({ settings: store.settings, memories: ownerFacts, nowText: now() }) },
+    { role: 'system', content: systemContent },
     ...history,
   ];
 
@@ -88,7 +112,7 @@ export async function POST(req) {
       const toolNotes = [];
       try {
         const ms = modelStatus();
-        send('turn.started', { turnId, model: ms, memories: ownerFacts.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
+        send('turn.started', { turnId, model: ms, memories: inj.stats }); // 三档统计：residentCount/indexCount/indexOmitted/bytes/truncated（不静默省略）
 
 
         // 1) 工具决策（非流式 + tools）

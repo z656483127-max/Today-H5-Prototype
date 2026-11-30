@@ -1,0 +1,167 @@
+// 记忆注入拼装（单条 system 的动态段）：常驻三份 + 索引目录 + 按需检索结果
+// 依据：Claude《记忆三档注入设计》§2.4/§3（2026-11-30）。
+// 硬约束：① 结果必须拼进同一条 system（DeepSeek 只取第一条——已踩过的坑）
+//         ② PERSONA 静态前缀逐字不变，动态段只 append 在其后
+//         ③ 预算硬闸：动态段 ≤ 3500 字、索引 ≤ 40 行、单行 ≤ 50 字
+//         ④ 不静默省略：截断必须上报 indexOmitted/truncated
+import { subjectOf, certaintyOf, tierOf } from './tier.js';
+
+const RESIDENT_ABOUT_YOU_LIMIT = 12;   // 常驻「关于你」条数上限
+const RESIDENT_AGENT_LIMIT = 8;        // 常驻「关于 AI 自己」条数上限
+const RESIDENT_TOOLS_LIMIT = 8;        // 工具偏好条数上限
+const INDEX_LINE_LIMIT = 40;           // 索引行数上限
+const INDEX_LINE_MAX_CHARS = 50;       // 单行字符上限
+const DYNAMIC_MAX_CHARS = 3500;        // system 动态段总硬闸
+const RETRIEVE_LIMIT = 5;              // 按需检索结果上限（复用 normalizeMemoryRefs 口径）
+
+function clip(s, n) {
+  const t = String(s || '');
+  return t.length > n ? t.slice(0, n - 1) + '…' : t;
+}
+
+function certMark(f) {
+  return certaintyOf(f) === 'inferred' ? '（我猜）' : '';
+}
+
+// 常驻「关于你」条目（身份/偏好/称呼/禁忌主题名）
+function aboutYouLine(f) {
+  if (f.type === 'taboo') return '- 别再提：' + clip(f.theme || f.text, 20);
+  return '- ' + clip(f.text, 40);
+}
+function agentLine(f) { return '- ' + clip(f.text, 40); }
+function toolsLine(f) { return '- ' + clip(f.text, 30); }
+
+// 索引行：- [主题|人物] 摘要 · 来源 · 日期 · 确定度标记
+function indexLine(f) {
+  const theme = (f.theme && f.theme !== 'global') ? f.theme : (f.domain || f.scope || '');
+  const key = theme || '';
+  const sum = clip(f.text, 24);
+  const src = certaintyOf(f) === 'inferred' ? '我猜的' : (certaintyOf(f) === 'confirmed' ? '你确认的' : '你说的');
+  const d = f.createdAt ? String(f.createdAt).slice(0, 10) : '';
+  let line = '- ';
+  if (key) line += '[' + clip(key, 12) + '] ';
+  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f);
+  return clip(line, INDEX_LINE_MAX_CHARS);
+}
+
+function topicKeyOf(f) {
+  return f.theme || f.domain || f.scope || 'other';
+}
+
+// 主入口：拼装动态段。返回 { text, stats }
+// resident 数组 = 全部候选常驻事实；retrieved = 按需命中结果（R1-R5 已取好）
+export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', t } = {}) {
+  const out = [];
+  const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false };
+
+  // 头部（② 当前时间/称呼/名字——与现有 dynamicContext 头部一致）
+  out.push('当前时间：' + nowText);
+  out.push('用户称呼：' + (userName || '你'));
+  out.push('你的名字：' + (agentName || 'Tomorrow'));
+
+  // 分三份
+  const agentFacts = residents.filter((f) => subjectOf(f) === 'agent');
+  const toolsFacts = residents.filter((f) => subjectOf(f) === 'self' && f.domain === 'tools');
+  const selfFacts = residents.filter((f) => subjectOf(f) === 'self' && f.domain !== 'tools');
+
+  // ③ 关于 AI 自己
+  if (agentFacts.length) {
+    out.push('【关于我自己】');
+    agentFacts.slice(0, RESIDENT_AGENT_LIMIT).forEach((f) => out.push(agentLine(f)));
+    stats.residentCount += Math.min(agentFacts.length, RESIDENT_AGENT_LIMIT);
+  }
+  // ④ 工具偏好
+  if (toolsFacts.length) {
+    out.push('【工具偏好】');
+    toolsFacts.slice(0, RESIDENT_TOOLS_LIMIT).forEach((f) => out.push(toolsLine(f)));
+    stats.residentCount += Math.min(toolsFacts.length, RESIDENT_TOOLS_LIMIT);
+  }
+  // ⑤ 关于你（含禁忌主题名）
+  if (selfFacts.length) {
+    out.push('【关于你】');
+    selfFacts.slice(0, RESIDENT_ABOUT_YOU_LIMIT).forEach((f) => out.push(aboutYouLine(f)));
+    stats.residentCount += Math.min(selfFacts.length, RESIDENT_ABOUT_YOU_LIMIT);
+    const over = selfFacts.length - RESIDENT_ABOUT_YOU_LIMIT;
+    if (over > 0) out.push('（还有 ' + over + ' 条偏好未展开，需要时我会查）');
+  }
+
+  return { head: out.join('\n'), stats };
+}
+
+// 索引段（供 inject 总装）：facts = 全部非 resident 的 active 事实
+export function buildIndexSection(facts, opts = {}) {
+  const candidates = (facts || [])
+    .filter((f) => tierOf(f) !== 'never')
+    .sort((a, b) => {
+      const ca = certaintyOf(a) === 'inferred' ? 1 : 0;
+      const cb = certaintyOf(b) === 'inferred' ? 1 : 0;
+      if (ca !== cb) return ca - cb; // stated/confirmed 先于 inferred
+      const la = a.lastRefreshedAt || 0, lb = b.lastRefreshedAt || 0;
+      return lb - la; // 最近被用到优先
+    });
+  // 同主题折叠：>3 条折成一行
+  const byTopic = new Map();
+  candidates.forEach((f) => {
+    const k = topicKeyOf(f);
+    if (!byTopic.has(k)) byTopic.set(k, []);
+    byTopic.get(k).push(f);
+  });
+  const lines = [];
+  let foldedOmitted = 0;
+  for (const [k, arr] of byTopic) {
+    if (arr.length > 3) {
+      const recent = arr[0];
+      lines.push('- [' + clip(k, 12) + '] 共 ' + arr.length + ' 条（最近：' + clip(recent.text, 20) + '）' + certMark(recent));
+      foldedOmitted += arr.length - 1;
+    } else {
+      arr.forEach((f) => lines.push(indexLine(f)));
+    }
+  }
+  let omitted = foldedOmitted;
+  let kept = lines;
+  if (lines.length > INDEX_LINE_LIMIT) {
+    omitted += lines.length - INDEX_LINE_LIMIT;
+    kept = lines.slice(0, INDEX_LINE_LIMIT);
+  }
+  const section = kept.join('\n');
+  const note = omitted > 0 ? ('（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）') : '';
+  return { text: section, note, indexCount: kept.length, indexOmitted: omitted };
+}
+
+// 按需检索段（§4.2）：retrieved = [{factId,text,version,certainty,reason}]，上限 5
+export function buildRetrievedSection(retrieved, reasonText) {
+  const items = (retrieved || []).slice(0, RETRIEVE_LIMIT);
+  if (!items.length) return null;
+  const lines = items.map((f) => {
+    const mark = certaintyOf(f) === 'inferred' ? '（我猜的，不一定对）' : '';
+    return '- ' + clip(f.text, 1000) + mark;
+  });
+  return { text: '【本轮查到的记忆】' + (reasonText ? '（因为你提到了「' + reasonText + '」）' : '') + '\n' + lines.join('\n'), count: items.length };
+}
+
+// 总装（供 route 用）：返回完整动态段文本 + 统计
+export function assembleSystemDynamic({ residents, allFacts, retrieved, reasonText, nowText, userName, agentName }) {
+  const head = buildInjection({ residents, nowText, userName, agentName });
+  const idx = buildIndexSection(allFacts);
+  const ret = buildRetrievedSection(retrieved, reasonText);
+  const parts = [head.head];
+  if (idx.text) parts.push('【记忆索引】\n' + idx.text + (idx.note ? '\n' + idx.note : ''));
+  if (ret) parts.push(ret.text);
+  let text = parts.join('\n\n');
+  let truncated = false;
+  if (text.length > DYNAMIC_MAX_CHARS) {
+    text = text.slice(0, DYNAMIC_MAX_CHARS - 1) + '…';
+    truncated = true;
+  }
+  return {
+    text,
+    stats: {
+      residentCount: head.stats.residentCount,
+      indexCount: idx.indexCount,
+      indexOmitted: idx.indexOmitted,
+      retrievedCount: ret ? ret.count : 0,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      truncated,
+    },
+  };
+}
