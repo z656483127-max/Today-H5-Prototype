@@ -77,8 +77,8 @@ export function todayRowOf(task) {
     decision: 'push',
     deliveryState: 'push',
     form: 'full',
-    formReason: 'Today 模式（材料行为）：全部推送、无形态选择',
-    reason: 'Today 模式（材料行为）：全部推送、无理由',
+    formReason: '原版模式（材料行为）：全部推送、无形态选择',
+    reason: '原版模式（材料行为）：全部推送、无理由',
     brief: briefOf(task),
   };
 }

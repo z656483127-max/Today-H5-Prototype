@@ -1185,7 +1185,7 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
 .today-entry b{font-size:var(--text-md);display:block}
 .today-entry span{font-size:var(--text-xs);color:var(--color-ink-3)}
 .today-entry .tx{flex:1;min-width:0}
-/* 双模式分段控件（Today / Tomorrow） */
+/* 双模式分段控件（原版 / Tomorrow） */
 .mode-seg{display:flex;gap:2px;background:rgba(118,118,128,.12);border-radius:12px;padding:2px;margin-bottom:10px}
 .mode-seg button{flex:1;min-height:44px;border-radius:10px;font-size:var(--text-md);font-weight:500;color:var(--color-ink-2)}
 .mode-seg button.on{background:#fff;color:var(--color-ink-1);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.16),0 0 0 .5px rgba(0,0,0,.04)}
@@ -2096,11 +2096,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </div>
     <div id="todayCards"></div>
 
-    <!-- STATE: dual-mode（B2 双模式：同一批卡，Today 按重要性全推 / Tomorrow 按信息×人×此刻判断；纯净版不预置卡，条目由真实消息流或后端 /api/cards 填充，没有数据时如实空状态） -->
+    <!-- STATE: dual-mode（B2 双模式：同一批卡，原版按重要性全推 / Tomorrow 按信息×人×此刻判断；纯净版不预置卡，条目由真实消息流或后端 /api/cards 填充，没有数据时如实空状态） -->
     <h2 class="sec-title">同一批卡，两种判断</h2>
     <div class="card">
       <div class="mode-seg" role="group" aria-label="判断模式">
-        <button type="button" id="modeToday">Today</button>
+        <button type="button" id="modeToday">原版</button>
         <button type="button" id="modeTomorrow" class="on">Tomorrow</button>
       </div>
       <p class="mode-stats" id="modeStats"></p>
@@ -4868,7 +4868,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(bT){ bT.classList.toggle("on", S.mode34 === "td"); }
     if(bM){ bM.classList.toggle("on", S.mode34 === "tm"); }
     if(!CARDS34.length){
-      box.innerHTML = '<p class="empty-note">还没有消息流进来。有了之后，同一批卡会在这里分别按 Today 和 Tomorrow 两种方式判断一遍。</p>';
+      box.innerHTML = '<p class="empty-note">还没有消息流进来。有了之后，同一批卡会在这里分别按「原版」和「Tomorrow」两种方式判断一遍。</p>';
       if(stats){ stats.innerHTML = "还没有数据可比。"; }
       return;
     }
@@ -4877,12 +4877,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     CARDS34.forEach(function(c){
       if(S.mode34 === "td"){
         items.push('<div class="c34"><div class="r1"><span class="tt">' + esc(c.t) + '</span><span class="tag tag-now">推送</span></div>' +
-          '<p class="body">' + esc(c.body) + '</p><p class="why">Today 只看信息本身：重要度 ' + c.imp + '，一律直接推。</p></div>');
+          '<p class="body">' + esc(c.body) + '</p><p class="why">原版只看信息本身：重要度 ' + c.imp + '，一律直接推。</p></div>');
         return;
       }
       var r = judge34(c);
       counts[r.v]++;
-      var diff = r.v !== "now" ? '<span class="diff">与 Today 不同</span>' : '';
+      var diff = r.v !== "now" ? '<span class="diff">与原版不同</span>' : '';
       if(r.v === "drop"){
         items.push('<div class="c34 dropped"><div class="r1"><span class="tt">' + esc(c.t) + '</span>' + diff + '<span class="tag ' + V34[r.v].cls + '">' + V34[r.v].label + '</span></div>' +
           '<p class="why">' + esc(r.why) + '。原文不展开，只留这行痕迹。</p></div>');
@@ -4904,7 +4904,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(moreBtn){ moreBtn.addEventListener("click", function(){ c34Expanded = !c34Expanded; render34(); }); }
     if(stats){
       if(S.mode34 === "td"){
-        stats.innerHTML = "Today 模式：推送 <b>" + CARDS34.length + "/" + CARDS34.length + "</b>，被拦截 <b>0 张</b>——它没有“你此刻怎么样”这个变量。";
+        stats.innerHTML = "原版模式：推送 <b>" + CARDS34.length + "/" + CARDS34.length + "</b>，被拦截 <b>0 张</b>——它没有“你此刻怎么样”这个变量。";
       } else {
         var pushed = counts.now + counts.reform, blocked = counts.later + counts.drop;
         stats.innerHTML = "Tomorrow 模式：推送 <b>" + pushed + "/" + CARDS34.length + "</b>（现在给 " + counts.now + " · 改形态 " + counts.reform + "），被拦截 <b>" + blocked + " 张</b>（延后 " + counts.later + " 存着不丢 · 不给 " + counts.drop + " 只留痕迹）。";
