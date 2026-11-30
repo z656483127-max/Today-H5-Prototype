@@ -3432,7 +3432,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return apiSessionToken().then(function(token){
         var ctl = null, timer = null;
         try {
-          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 2500); }
+          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
           var opts = ctl ? { signal: ctl.signal } : {};
           opts.headers = apiSessionHeader(token);
           return fetch(b + path, opts)
@@ -3449,7 +3449,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return apiSessionToken().then(function(token){
         var ctl = null, timer = null;
         try {
-          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 4000); }
+          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
           var opts = { method:"POST", headers: { "Content-Type":"application/json" }, body: JSON.stringify(body || {}) };
           if(token){ opts.headers["x-p5-session"] = token; }
           if(ctl){ opts.signal = ctl.signal; }
@@ -3472,7 +3472,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return apiSessionToken().then(function(token){
         var ctl = null, timer = null;
         try {
-          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 2500); }
+          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
           var opts = { method:"DELETE" };
           opts.headers = apiSessionHeader(token);
           if(ctl){ opts.signal = ctl.signal; }
@@ -5500,6 +5500,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function setStatus(t){ if(chatStatus){ chatStatus.textContent = t; } }
   /* 发送键：空时弱化；流式时变停止键 */
   var sendBtn = $("#sendBtn"), composerInput = $("#composerInput");
+  sendBtn.addEventListener("click", ensureAudioUnlocked); /* iOS：点发送的手势栈内解锁音频（"打字也朗读"用） */
   var ICON_SEND = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>';
   var ICON_STOP = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
   var streaming = false, streamTimer = null, streamWrap = null, streamDoneCb = null;
@@ -6082,6 +6083,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* C1：听写优先走后端 ASR（DashScope，16k PCM）；后端未开启（503）时才明示改用浏览器识别 */
   var micRec = null, micUseBrowser = false;
   micBtn.addEventListener("click", function(){
+    ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，TTS 才能出声 */
     if(!apiOn() || micUseBrowser){ browserDictate(); return; }
     if(micRec){ micStop(); return; }
     var rec = pcmRecorder({ silenceMs: 1500, onAuto: function(){ if(micRec === rec){ micStop(); } } });
@@ -6369,6 +6371,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function openVoice(){
     if(vsOpen){ return; }
+    ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，实时语音的 TTS 回话才能出声 */
     vsOpen = true; vsBusy = false; vsMuted = false; vsSecs = 0;
     voiceSession.hidden = false;
     vsTalkReset(); vsWaveStart();
@@ -8463,8 +8466,29 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }).catch(function(){ return { ok:false, status:0, message:"网络不通" }; });
   }
   var ttsAudio = null, ttsWarned = false;
+  /* iOS 音频解锁（参考 XAgent VoiceSession.open 的同样做法）：Safari 只允许在用户手势调用栈内
+     启动音频；所以任何语音入口被点击时，立刻 resume 共享 AudioContext 并播一帧静音"解锁"，
+     之后网络返回的 TTS 音频帧再播就不会被 Safari 拦截（否则就是"只回文字不出声"）。 */
+  var sharedAC = null, audioUnlocked = false;
+  function ensureAudioUnlocked(){
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC){ return; }
+      if(!sharedAC){ sharedAC = new AC(); }
+      if(sharedAC.state === "suspended"){
+        var p = sharedAC.resume();
+        if(p && p.catch){ p.catch(function(){}); }
+      }
+      var s = sharedAC.createBufferSource();
+      s.buffer = sharedAC.createBuffer(1, 1, sharedAC.sampleRate);
+      s.connect(sharedAC.destination);
+      s.start(0);
+      audioUnlocked = true;
+    }catch(e){}
+  }
   function speakText(text){
     if(!apiOn() || !text){ return Promise.resolve(false); }
+    ensureAudioUnlocked();
     return apiStream("POST", "/api/tomorrow/voice/tts", { text: String(text).slice(0, 2000) }).then(function(resp){
       var ct = resp.headers.get("content-type") || "";
       if(!resp.ok || ct.indexOf("audio/") !== 0){
@@ -8475,9 +8499,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       return resp.blob().then(function(bl){
         return new Promise(function(res){
-          var url = URL.createObjectURL(bl), a = new Audio(url); ttsAudio = a;
-          a.onended = a.onerror = a.onpause = function(){ URL.revokeObjectURL(url); if(ttsAudio === a){ ttsAudio = null; } res(true); };
-          a.play().catch(function(){ res(false); });
+          function fallbackA(){
+            var url = URL.createObjectURL(bl), a = new Audio(url); ttsAudio = a;
+            a.onended = a.onerror = a.onpause = function(){ URL.revokeObjectURL(url); if(ttsAudio === a){ ttsAudio = null; } res(true); };
+            a.play().catch(function(){ res(false); });
+          }
+          /* 优先走已解锁的共享 AudioContext（iOS 可用）；失败退回 <audio> 元素 */
+          if(sharedAC && audioUnlocked && bl.arrayBuffer){
+            bl.arrayBuffer().then(function(buf){
+              sharedAC.decodeAudioData(buf, function(ab){
+                var s = sharedAC.createBufferSource();
+                s.buffer = ab; s.connect(sharedAC.destination);
+                ttsAudio = s;
+                s.onended = function(){ if(ttsAudio === s){ ttsAudio = null; } res(true); };
+                s.start(0);
+              }, fallbackA);
+            }).catch(fallbackA);
+          } else { fallbackA(); }
         });
       });
     }).catch(function(){ return false; });

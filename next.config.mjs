@@ -2,13 +2,13 @@ export default {
   reactStrictMode: true,
   async redirects() {
     return [
-      {source:'/', destination:'/tomorrow-muse.html', permanent:false},
-      {source:'/today', destination:'/tomorrow-muse.html?tab=today', permanent:false},
-      {source:'/tomorrow', destination:'/tomorrow-muse.html', permanent:false},
-      {source:'/tasks', destination:'/tomorrow-muse.html?tab=tasks', permanent:false},
-      {source:'/tasks/:taskId', destination:'/tomorrow-muse.html?tab=tasks&taskId=:taskId', permanent:false},
-      {source:'/memory', destination:'/tomorrow-muse.html?tab=memory', permanent:false},
-      {source:'/profile', destination:'/tomorrow-muse.html?tab=mine', permanent:false},
+      {source:'/', destination:'/tomorrow.html', permanent:false},
+      {source:'/today', destination:'/tomorrow.html?tab=today', permanent:false},
+      {source:'/tomorrow', destination:'/tomorrow.html', permanent:false},
+      {source:'/tasks', destination:'/tomorrow.html?tab=tasks', permanent:false},
+      {source:'/tasks/:taskId', destination:'/tomorrow.html?tab=tasks&taskId=:taskId', permanent:false},
+      {source:'/memory', destination:'/tomorrow.html?tab=memory', permanent:false},
+      {source:'/profile', destination:'/tomorrow.html?tab=mine', permanent:false},
     ];
   },
 };
