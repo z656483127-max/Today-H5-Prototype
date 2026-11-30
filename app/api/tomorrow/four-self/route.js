@@ -38,8 +38,8 @@ export async function GET(request) {
       }
     }
     const museSelves = modelSelves.length ? modelSelves : baseSelves;
-    return { ...r, muse: { selves: museSelves }, modelSelves, modelMode, modelNote };
+    return Response.json({ ...r, muse: { selves: museSelves }, modelSelves, modelMode, modelNote }, { headers: session.headers });
   } catch (_) {
-    return new Response(JSON.stringify({ object: 'error', code: 'store.unavailable', message: '数据读取失败，请重试' }), { status: 503, headers: { 'Content-Type': 'application/json', ...(session.headers || {}) } });
+    return Response.json({ object: 'error', code: 'store.unavailable', message: '数据读取失败，请重试' }, { status: 503, headers: session.headers });
   }
 }
