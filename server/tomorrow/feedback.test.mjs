@@ -20,7 +20,7 @@ let NOW = 1_700_000_000_000; // 可控 now 注入
 const fb = createFeedbackStore({ filePath: path.join(dir, 'tomorrow-state.json'), now: () => NOW });
 
 test('FB1 一条反馈只作用于对应 taskId/主题；撤回不影响其他', () => {
-  assert.deepEqual(FEEDBACK_KINDS, ['not_interested', 'dismiss'], '冻结 kind 枚举');
+  assert.deepEqual(FEEDBACK_KINDS, ['not_interested', 'dismiss', 'rating', 'reaction'], '统一反馈模型（2026-11-30 圆桌：修反馈信道断链，卡片两类+消息 rating/reaction）');
   const a = fb.recordFeedback({ taskId: 't1', kind: 'not_interested', actor: 'u1' });
   const b = fb.recordFeedback({ taskId: 't2', kind: 'dismiss', actor: 'u1' });
   const c = fb.recordFeedback({ theme: 'daily', kind: 'dismiss', actor: 'u1' });

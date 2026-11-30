@@ -177,7 +177,8 @@ test('F5 禁忌读口：task-states GET 显式返回 muted + deferred（taskId/s
 });
 
 test('F6 契约不扩：FEEDBACK_KINDS 冻结不变 + 源码守卫（可逆/读口/界面标记）', () => {
-  assert.deepEqual(feedback.FEEDBACK_KINDS, ['not_interested', 'dismiss'], '冻结 kind 枚举不扩');
+  // 2026-11-30 圆桌有意扩契约：统一反馈模型——卡片 not_interested/dismiss + 消息 rating/reaction（修反馈信道断链，此前 rating/reaction 被 400 丢弃=独立信道违宪）
+  assert.deepEqual(feedback.FEEDBACK_KINDS, ['not_interested', 'dismiss', 'rating', 'reaction'], '统一反馈模型四类 kind');
   const feedSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', 'feed', 'route.js'), 'utf8');
   assert.doesNotMatch(feedSrc, /kinds\.includes\('dismiss'\)\)\s*continue/, 'dismiss 不得再 continue 隐藏卡片');
   // judge4（2026-11-30）：判断链收敛到 server/tomorrow/judge/decide.js，理由文案进理由码目录（有意更新，语义不变）
