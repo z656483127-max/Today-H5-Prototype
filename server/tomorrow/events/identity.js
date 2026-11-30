@@ -67,6 +67,18 @@ export function identityKeyOf({ topicKey = '', personKey = '', dayKey = '', inte
   return key;
 }
 
+// identityKey 分段（宪法审核 F-c03：分段解析上收，供 midLoop 等消费者复用，避免手写 '|' 分段与形状脱节）
+// 段序：0=主题 1=人物 2=dayKey 3=intentKey；退化规则 misc|day|seq 时主题段='misc'。
+export function identitySegments(identityKey) {
+  return String(identityKey || '').split('|');
+}
+export function identityTopic(identityKey) {
+  return identitySegments(identityKey)[0] || '';
+}
+export function identityPerson(identityKey) {
+  return identitySegments(identityKey)[1] || '';
+}
+
 // 规则 5：细化链接判定。
 // 新事件 identityKey 是 14 天内已有事件 identityKey 的「真超集」？
 // 真超集判据：两者 topicKey 与 personKey 相同，且新 key 多出 dayKey 或 intentKey（旧 key 没有）。
