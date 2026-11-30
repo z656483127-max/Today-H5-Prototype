@@ -186,6 +186,6 @@ test('F6 契约不扩：FEEDBACK_KINDS 冻结不变 + 源码守卫（可逆/读�
   assert.match(stateSrc, /deferred/, '读口含 deferred');
   assert.match(stateSrc, /listTaskStates/, '读口复用 feedback.js listTaskStates');
   const museSrc = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
-  assert.match(museSrc, /已忽略（可撤回）/, 'muse dismiss 卡片显示可撤回');
-  assert.match(museSrc, /\/task-states/, 'muse 禁忌区接 task-states GET');
+  assert.match(museSrc, /恢复提醒/, 'muse 禁忌区提供恢复提醒（新 UI 可撤回机制）');
+  assert.match(museSrc, /\/api\/tomorrow\/taboos/, 'muse 禁忌区接 taboos 读口（替代旧 /task-states）');
 });
