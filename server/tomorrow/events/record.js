@@ -58,11 +58,10 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
       }
     }
     // 期三：事件自动更新全局状态（落库 G4-G6，仅亲口说，不推测）
-    if (depth === 'deep') {
-      const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
-      if (persons.length) {
-        try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
-      }
+    // 自查修正：relationRecent 与订阅表口径一致——含人即更新，不限深度（relation.recent 订阅 persons 非空）
+    const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
+    if (persons.length) {
+      try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
     }
     const mood = moodOf(text);
     if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }

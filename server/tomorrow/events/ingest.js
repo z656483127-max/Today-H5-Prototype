@@ -83,11 +83,12 @@ export function recordMemorySaved({ actor, fact }) {
 export function recordTabooMoved({ actor, fact }) {
   const text = (fact && fact.text) || '';
   const tags = buildTags({ text, when: null, domain: (fact && fact.domain) || null, trust: 'spoken', channel: 'taboo' });
-  // supersedes：指向原 memory 事件（同 actor + 同文本的 memory channel 事件）
+  // supersedes：指向原 memory 事件（自查修正：主题词是原句的一部分，用 LIKE 模糊匹配「文本包含主题词」）
   const db = getDbForSupersede();
   let supersedes = null;
   try {
-    const row = db.prepare("SELECT event_id FROM tomorrow_events WHERE actor=? AND channel='memory' AND text=? ORDER BY recorded_at DESC LIMIT 1").get(actor, text);
+    const row = db.prepare("SELECT event_id FROM tomorrow_events WHERE actor=? AND channel='memory' AND (text=? OR text LIKE ?) ORDER BY recorded_at DESC LIMIT 1")
+      .get(actor, text, '%' + text + '%');
     if (row) supersedes = row.event_id;
   } catch (_) {}
   return recordEvent({

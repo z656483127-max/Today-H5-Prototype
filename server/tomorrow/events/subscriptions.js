@@ -70,7 +70,7 @@ export function matchSubscriptions({ channel = '', depth = 'shallow', tags = {} 
 export function repeatHit(wants, events) {
   const r = wants && wants.repeat;
   if (!r) return false;
-  const withinMs = r.within === '7d' ? 7 * 86400000 : 7 * 86400000;
+  const withinMs = 7 * 86400000; // repeat.within 当前仅 '7d'（自查简化：两分支同值冗余）
   const atLeast = Number(r.atLeast) || 3;
   const now = Date.now();
   const recent = (events || []).filter((e) => {
