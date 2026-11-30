@@ -15,8 +15,13 @@ export function findCandidates({ events = [], facts = [], actor = '', now = Date
     kind, category, text, basis,
   });
 
-  // R1 重复：同主题 7 天 ≥3 次（复用批次 2 地基）
-  for (const c of repeatCandidatesOf(events, { now })) {
+  // R1 重复：同主题 7 天 ≥3 次。聚合键 = identity_key 的人物段（「同一人反复提到」语义对），
+  // 无人物段时退回整句主题（归一文本）。topicKey 是整句级，直接用会把「和王总开会」与「和王总确认」当不同主题。
+  const r1Events = (events || []).map((e) => ({
+    ...e,
+    topicKey: String((e.identity_key || '').split('|')[1] || '') || (e.topicKey || ''),
+  })).filter((e) => e.topicKey);
+  for (const c of repeatCandidatesOf(r1Events, { now })) {
     out.push(mk('repeat', 'understand', '你最近反复提到「' + c.topicKey + '」', c.eventIds));
   }
 

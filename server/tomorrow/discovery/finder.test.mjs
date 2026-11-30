@@ -17,6 +17,18 @@ test('R1 重复：7 天 ≥3 次同主题 → repeat 候选（懂你）', () => 
   assert.ok(out.some((c) => c.kind === 'repeat' && c.category === 'understand'));
 });
 
+test('R1 重复：同一人物不同句子也聚合（聚合键=人物段）', () => {
+  const events = [
+    mk({ identity_key: '和王总开会|王总|task', topicKey: '和王总开会' }),
+    mk({ identity_key: '和王总确认安排|王总|task', topicKey: '和王总确认安排' }),
+    mk({ identity_key: '和王总同步进展|王总|task', topicKey: '和王总同步进展' }),
+  ];
+  const out = findCandidates({ events, actor: 'u1' });
+  const rep = out.find((c) => c.kind === 'repeat');
+  assert.ok(rep, '应有 repeat 候选');
+  assert.ok(rep.text.includes('王总'));
+});
+
 test('R2 拉扯：taboo supersedes memory → tug 候选（助你）', () => {
   const mem = mk({ event_id: 'evt-mem', channel: 'memory', text: '我喜欢奶茶' });
   const taboo = mk({ event_id: 'evt-taboo', channel: 'taboo', supersedes: 'evt-mem', text: '别再提奶茶', identity_key: '奶茶|' });
