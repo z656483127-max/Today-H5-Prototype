@@ -92,6 +92,7 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
 export function buildIndexSection(facts, opts = {}) {
   const candidates = (facts || [])
     .filter((f) => tierOf(f) !== 'never')
+    .filter((f) => (f.type || 'fact') !== 'taboo') // taboo 只在常驻「别再提：主题名」出现，索引不重复（内容不注入）
     .sort((a, b) => {
       const ca = certaintyOf(a) === 'inferred' ? 1 : 0;
       const cb = certaintyOf(b) === 'inferred' ? 1 : 0;
