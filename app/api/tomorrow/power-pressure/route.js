@@ -1,6 +1,6 @@
-import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { createProfileStore } from '@/server/tomorrow/personProfile';
-import { powerPressureOf } from '@/server/tomorrow/powerPressure';
+import { powerPressureOf, ppProfile } from '@/server/tomorrow/powerPressure';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,10 +28,22 @@ function museCells(r) {
 }
 
 export async function GET(request) {
-  return readForOwner(request, (actor) => {
-    const s = createProfileStore().get(actor);
-    const cause = (s.selfStatements && s.selfStatements.cause) || {};
-    const r = powerPressureOf({ cause });
-    return { ...r, muse: { cells: museCells(r) } };
-  });
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  const s = createProfileStore().get(session.actor);
+  const cause = (s.selfStatements && s.selfStatements.cause) || {};
+  const r = powerPressureOf({ cause });
+  // 模型路径（自述优先：有自述走自述；无自述且 POWER_PRESSURE_MODEL=1 → 推断，失败回落规则基线）
+  let modelCells = [];
+  let modelMode = 'rule';
+  if (process.env.POWER_PRESSURE_MODEL === '1' && (!r || !r.cell)) {
+    const memText = ((s && s.observations) || []).map((o) => (o && Array.isArray(o.signals) ? o.signals.join(' ') : '')).filter(Boolean).join(' ').slice(0, 4000);
+    const mp = await ppProfile({ memories: [], text: memText });
+    if (mp && mp.ok) {
+      modelMode = mp.mode;
+      if (mp.cells && mp.cells.length) modelCells = mp.cells;
+      if (mp.llmImplemented) r.llmImplemented = true;
+    }
+  }
+  return Response.json({ ...r, muse: { cells: museCells(r) }, modelCells, modelMode }, { headers: session.headers });
 }

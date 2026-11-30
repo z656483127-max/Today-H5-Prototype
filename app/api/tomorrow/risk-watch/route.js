@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { store } from '@/server/store';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { detectRisks, RISK_RULE, RISK_CONFIDENCE, RISK_DEFAULTS, RISK_MODEL_PATH_ENABLED, RISK_MODEL_DISABLED_REASON, L4_SUPPORTED } from '@/server/tomorrow/riskL3';
+import { detectRisks, l3Profile, RISK_RULE, RISK_CONFIDENCE, RISK_DEFAULTS, RISK_MODEL_PATH_ENABLED, RISK_MODEL_DISABLED_REASON, L4_SUPPORTED } from '@/server/tomorrow/riskL3';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,28 +34,41 @@ function risksMuseItems(warnings) {
   }));
 }
 
-export function GET(request) {
-  return readForOwner(request, (actor) => {
-    const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
-    const taskStates = defaultFeedbackStore().listTaskStates({ actor });
-    const detected = detectRisks({ tasks, taskStates });
-    if (!detected.ok) {
-      return NextResponse.json(errorBody(detected.error.code, detected.error.message), { status: 400 });
+export async function GET(request) {
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
+  const taskStates = defaultFeedbackStore().listTaskStates({ actor: session.actor });
+  const detected = detectRisks({ tasks, taskStates });
+  if (!detected.ok) {
+    return NextResponse.json(errorBody(detected.error.code, detected.error.message), { status: 400 });
+  }
+  // 模型路径：RISK_L3_MODEL=1 时推断（附加 modelReminders，不动规则基线 warnings）
+  let modelReminders = [];
+  let modelMode = 'rule';
+  if (process.env.RISK_L3_MODEL === '1') {
+    const text = tasks.map((t) => (t.description || '') + ' ' + ((t.result && t.result.title) || '')).join('\n').slice(0, 6000);
+    const mp = await l3Profile({ text });
+    if (mp && mp.ok) {
+      modelMode = mp.mode;
+      if (mp.reminders && mp.reminders.length) modelReminders = mp.reminders;
     }
-    return {
-      object: 'riskWatch',
-      mode: 'rule',
-      rule: RISK_RULE,
-      model: { path: 'rule', enabled: RISK_MODEL_PATH_ENABLED, reason: RISK_MODEL_DISABLED_REASON },
-      advisoryPolicy: detected.advisoryPolicy,
-      confidence: RISK_CONFIDENCE,
-      defaults: { ...RISK_DEFAULTS },
-      warnings: detected.warnings,
-      muse: risksMuseItems(detected.warnings),
-      counts: detected.counts,
-      empty: detected.warnings.length === 0,
-      l4: { supported: L4_SUPPORTED, attempted: false, note: 'L4 替他决策永不做（B1:496/1433/1445）' },
-      now: detected.now,
-    };
-  });
+  }
+  return Response.json({
+    object: 'riskWatch',
+    mode: 'rule',
+    rule: RISK_RULE,
+    model: { path: 'rule', enabled: RISK_MODEL_PATH_ENABLED, reason: RISK_MODEL_DISABLED_REASON },
+    advisoryPolicy: detected.advisoryPolicy,
+    confidence: RISK_CONFIDENCE,
+    defaults: { ...RISK_DEFAULTS },
+    warnings: detected.warnings,
+    muse: risksMuseItems(detected.warnings),
+    counts: detected.counts,
+    empty: detected.warnings.length === 0,
+    l4: { supported: L4_SUPPORTED, attempted: false, note: 'L4 替他决策永不做（B1:496/1433/1445）' },
+    modelReminders,
+    modelMode,
+    now: detected.now,
+  }, { headers: session.headers });
 }

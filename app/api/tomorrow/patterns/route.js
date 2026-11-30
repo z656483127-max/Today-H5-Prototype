@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { store } from '@/server/store';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { inferPatterns, PATTERN_CONFIDENCE, PATTERN_MIN_OBSERVATIONS, PATTERN_MODEL_PATH_ENABLED, PATTERN_MODEL_DISABLED_REASON, PATTERN_RULE } from '@/server/tomorrow/patternL2';
+import { inferPatterns, l2Profile, PATTERN_CONFIDENCE, PATTERN_MIN_OBSERVATIONS, PATTERN_MODEL_PATH_ENABLED, PATTERN_MODEL_DISABLED_REASON, PATTERN_RULE } from '@/server/tomorrow/patternL2';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,27 +25,40 @@ function patternsMuseItems(patterns) {
   });
 }
 
-export function GET(request) {
-  return readForOwner(request, () => {
-    const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan' && t.result);
-    const inferred = inferPatterns({ tasks });
-    if (!inferred.ok) {
-      return NextResponse.json(errorBody(inferred.error.code, inferred.error.message), { status: 400 });
+export async function GET(request) {
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan' && t.result);
+  const inferred = inferPatterns({ tasks });
+  if (!inferred.ok) {
+    return NextResponse.json(errorBody(inferred.error.code, inferred.error.message), { status: 400 });
+  }
+  // 模型路径：PATTERN_L2_MODEL=1 时推断（附加 modelPatterns，不动规则基线 patterns）
+  let modelPatterns = [];
+  let modelMode = 'rule';
+  if (process.env.PATTERN_L2_MODEL === '1') {
+    const eventsText = tasks.map((t) => (t.description || '') + ' ' + ((t.result && t.result.title) || '')).join('\n').slice(0, 6000);
+    const mp = await l2Profile({ eventsText });
+    if (mp && mp.ok) {
+      modelMode = mp.mode;
+      if (mp.patterns && mp.patterns.length) modelPatterns = mp.patterns;
     }
-    return {
-      object: 'patterns',
-      mode: 'rule',
-      rule: PATTERN_RULE,
-      model: { path: 'rule', enabled: PATTERN_MODEL_PATH_ENABLED, reason: PATTERN_MODEL_DISABLED_REASON },
-      confidencePolicy: '固定 low：样本≥' + PATTERN_MIN_OBSERVATIONS + ' 的共现只作为模式记录，不推断动机、不给建议',
-      confidence: PATTERN_CONFIDENCE,
-      threshold: inferred.threshold,
-      patterns: inferred.patterns,
-      muse: patternsMuseItems(inferred.patterns),
-      counts: inferred.counts,
-      empty: inferred.patterns.length === 0,
-      l4: { supported: false, attempted: false, note: 'L4 替他决策永不做（B1:496/1445）' },
-      now: inferred.now,
-    };
-  });
+  }
+  return Response.json({
+    object: 'patterns',
+    mode: 'rule',
+    rule: PATTERN_RULE,
+    model: { path: 'rule', enabled: PATTERN_MODEL_PATH_ENABLED, reason: PATTERN_MODEL_DISABLED_REASON },
+    confidencePolicy: '固定 low：样本≥' + PATTERN_MIN_OBSERVATIONS + ' 的共现只作为模式记录，不推断动机、不给建议',
+    confidence: PATTERN_CONFIDENCE,
+    threshold: inferred.threshold,
+    patterns: inferred.patterns,
+    muse: patternsMuseItems(inferred.patterns),
+    counts: inferred.counts,
+    empty: inferred.patterns.length === 0,
+    l4: { supported: false, attempted: false, note: 'L4 替他决策永不做（B1:496/1445）' },
+    modelPatterns,
+    modelMode,
+    now: inferred.now,
+  }, { headers: session.headers });
 }

@@ -9,6 +9,8 @@ import { createSceneStore } from '@/server/tomorrow/sceneContext';
 import { buildDecideContext, decideFeed, parseStateHeader } from '@/server/tomorrow/judge/decide';
 import { createCalendarStore } from '@/server/tomorrow/calendarStore';
 import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
+import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
+import { readDayState } from '@/server/tomorrow/events/state';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,9 +79,16 @@ export async function GET(request) {
   // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
   const all = store.tasks.list({ limit: 50 });
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
+  // 全局状态接判断（G4-G7）：读 day_state → dayStateToJudge 合并进 header（judge 认识即生效，不识别也在响应留痕）
+  let dayStateApplied = {};
+  try {
+    const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
+    if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values });
+  } catch(_) { dayStateApplied = {}; }
   const ctx = buildDecideContext({
     actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot: defaultFeedbackStore().fresh(),
-    suppressionRules, scene, header: parseStateHeader(request.headers.get('x-tomorrow-state')), calendarEntries: createCalendarStore().list({ actor }),
+    suppressionRules, scene, header: { ...parseStateHeader(request.headers.get('x-tomorrow-state')), ...dayStateApplied },
+    calendarEntries: createCalendarStore().list({ actor }),
   });
   const judged = decideFeed(tasks, ctx);
   // ---- /判断调用段 ----
@@ -95,6 +104,7 @@ export async function GET(request) {
     modeLabel: '规则版判断（judge4 v1 · 标签为规则拟合）',
     suppressions: { active: suppressionRules.length, matched: judged.items.filter((x) => x.suppressed).length, storeOk: suppressionStoreOk },
     matchedSubscriptions: subscriptionMatch.ids,
+    dayStateApplied,
   };
   if (subscriptionMatch.ids.length) {
     payload.subscriptionDispatch = dispatchOfSubscriptionHits(subscriptionMatch.ids);
