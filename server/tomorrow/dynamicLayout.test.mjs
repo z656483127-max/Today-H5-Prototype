@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { BLOCK_TYPES, layoutOf } = await import('./dynamicLayout.js');
+const { BLOCK_TYPES, layoutOf, validLayoutSugs, layoutProfile } = await import('./dynamicLayout.js');
 
 const feeds = [
   { id: 't1', title: '整理项目方案', decision: 'give_now', deliveryState: 'push', tier: 'full' },
@@ -60,4 +60,43 @@ test('B3 layout：非法输入 fail-closed', () => {
   assert.equal(layoutOf({ scene: 'bogus' }).error.code, 'layout.invalid_scene');
   assert.equal(layoutOf({ capacity: 'overflow' }).ok, false);
   assert.equal(layoutOf({ capacity: 'overflow' }).error.code, 'layout.invalid_capacity');
+});
+
+// —— B3 #55 追加（2026-11-30）：布局调整建议接真模型 ——
+test('B3 layout 模型：validLayoutSugs 白名单（area 三值），非法 area/非对象被过滤', () => {
+  const out = validLayoutSugs([
+    { area: 'tab-order', change: '常用页提前', reason: '打开频率高' },
+    { area: 'visibility', change: '隐藏从未打开的入口' },
+    { area: 'emphasis', change: '首屏突出常用入口', reason: 42 },
+    { area: 'bogus', change: '非法区域应被丢弃' },
+    null,
+    'not-an-object',
+    { change: '缺少 area 应被丢弃' },
+  ]);
+  assert.equal(out.length, 3);
+  assert.deepEqual(out.map((s) => s.area), ['tab-order', 'visibility', 'emphasis']);
+  assert.equal(out[0].change, '常用页提前');
+  assert.equal(out[0].reason, '打开频率高');
+  assert.equal(out[2].reason, '', '非字符串 reason 清洗为空串');
+});
+
+test('B3 layout 模型：validLayoutSugs 非数组/空数组 → 空；trim 清洗；上限 10 条', () => {
+  assert.deepEqual(validLayoutSugs(null), []);
+  assert.deepEqual(validLayoutSugs('x'), []);
+  assert.deepEqual(validLayoutSugs([]), []);
+  assert.deepEqual(validLayoutSugs([{ area: '  tab-order  ', change: '  提前  ', reason: '  常用  ' }]),
+    [{ area: 'tab-order', change: '提前', reason: '常用' }]);
+  const many = Array.from({ length: 15 }, (_, i) => ({ area: 'visibility', change: 'c' + i, reason: 'r' + i }));
+  const capped = validLayoutSugs(many);
+  assert.equal(capped.length, 10, '上限 10 条');
+  assert.equal(capped[9].change, 'c9');
+});
+
+test('B3 layout 模型：layoutProfile 规则路径（env 未开）→ mode rule / llmImplemented false / 空建议', async () => {
+  const r = await layoutProfile({ usageText: '常用首页与任务页；语音页从不打开', env: {} });
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, 'rule');
+  assert.equal(r.llmImplemented, false);
+  assert.deepEqual(r.suggestions, []);
+  assert.equal(r.rule, '布局调整建议（规则基线）· 不猜测：无依据即空建议；真实模型未启用（llmImplemented:false）');
 });

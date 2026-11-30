@@ -104,3 +104,37 @@ test('FB5 非法状态/参数拒绝且不落库', () => {
   assert.equal(fb.setTaskState({ taskId: 't11', actor: 'u4', state: 'deferred', ttlMs: -1 }).code, 'invalid_input');
   assert.equal(fb.getTaskState({ taskId: 't11', actor: 'u4' }), null, '非法写不落库');
 });
+
+test('FB6 M03 deferralCount：deferred 累计 +1；pending 恢复不重置；旧记录缺省 0', () => {
+  const T = 1_700_000_000_000;
+  NOW = T;
+  const t = 't12';
+  // deferred 两次 → deferralCount=2（写侧返回 + 读侧可见）
+  const d1 = fb.setTaskState({ taskId: t, actor: 'u5', state: 'deferred' });
+  assert.equal(d1.ok, true);
+  assert.equal(d1.state.deferralCount, 1, '第一次延后 deferralCount=1');
+  const d2 = fb.setTaskState({ taskId: t, actor: 'u5', state: 'deferred' });
+  assert.equal(d2.state.deferralCount, 2, '第二次延后 deferralCount=2（累计）');
+  // pending 恢复不重置（累计保持）
+  const p = fb.setTaskState({ taskId: t, actor: 'u5', state: 'pending' });
+  assert.equal(p.ok, true);
+  assert.equal(p.state.deferralCount, 2, 'pending 恢复不重置 deferralCount');
+  assert.equal(fb.getTaskState({ taskId: t, actor: 'u5' }).deferralCount, 2, '恢复后读侧仍为 2');
+  // 恢复后再延后继续累计
+  const d3 = fb.setTaskState({ taskId: t, actor: 'u5', state: 'deferred' });
+  assert.equal(d3.state.deferralCount, 3, '恢复后再延后继续累计为 3');
+  // 读侧 listTaskStates 返回该字段
+  assert.equal(fb.listTaskStates({ actor: 'u5' }).find((x) => x.taskId === t).deferralCount, 3, 'listTaskStates 返回 deferralCount');
+  // 旧记录缺省 0：构造无 deferralCount 字段的旧格式记录，读侧归一为 0
+  const oldPath = path.join(dir, 'old-state.json');
+  const oldFb = createFeedbackStore({ filePath: oldPath, now: () => NOW });
+  oldFb.setTaskState({ taskId: 't-old', actor: 'u5', state: 'pending' });
+  const raw = JSON.parse(fs.readFileSync(oldPath, 'utf8'));
+  delete raw.taskStates[0].deferralCount; // 模拟 M03 前落库的旧记录
+  fs.writeFileSync(oldPath, JSON.stringify(raw));
+  const oldGot = oldFb.listTaskStates({ actor: 'u5' })[0];
+  assert.equal(oldGot.deferralCount, 0, '旧记录读侧缺省 0');
+  // 旧记录上直接延后：从 0 起算 → 1（不因缺字段而 NaN/异常）
+  const oldD = oldFb.setTaskState({ taskId: 't-old', actor: 'u5', state: 'deferred' });
+  assert.equal(oldD.state.deferralCount, 1, '旧记录上延后从 0 起算');
+});

@@ -3,7 +3,7 @@
 //       空态 null、llmImplemented:false、非法输入。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { powerPressureOf, classifyAxis, EIGHT_CELLS, POWER_PRESSURE_MODEL } from './powerPressure.js';
+import { powerPressureOf, classifyAxis, EIGHT_CELLS, POWER_PRESSURE_MODEL, PP_PROMPT, PP_AXES, PP_VALUES, validPpCells, ppWithModel, ppProfile } from './powerPressure.js';
 
 test('EIGHT_CELLS 八格名单与 model 默认禁用', () => {
   assert.deepEqual(Object.values(EIGHT_CELLS).sort(), ['健康整合', '讨好型', '成就驱动', '自由', '高压服从', '放养', '孤立', '忽视'].sort());
@@ -57,4 +57,62 @@ test('非法输入安全', () => {
   const r = powerPressureOf({ cause: 'bad' });
   assert.equal(r.cell, null);
   assert.equal(powerPressureOf(null).cell, null);
+});
+
+// —— 追加：powerPressure 接真模型（gateway · 2026-11-30，学 fourSelf）——
+
+test('PP_PROMPT 输出要求：八格三轴 + 四值 + 空兜底不编', () => {
+  assert.ok(PP_PROMPT.includes('"cells"'), '含 cells 键');
+  assert.ok(PP_PROMPT.includes('"axis"'), '含 axis 键');
+  assert.ok(PP_PROMPT.includes('"value"'), '含 value 键');
+  assert.ok(PP_PROMPT.includes('"evidence"'), '含 evidence 键');
+  assert.ok(PP_PROMPT.includes('{"cells":[]}'), '无依据空兜底');
+  for (const a of PP_AXES) assert.ok(PP_PROMPT.includes(a), '含轴 ' + a);
+  for (const v of PP_VALUES) assert.ok(PP_PROMPT.includes(v), '含值 ' + v);
+  assert.ok(PP_PROMPT.includes('只输出 JSON'), '限定只输出 JSON');
+});
+
+test('validPpCells 白名单校验：非法名过滤 + 字段清洗 + 去重 + 非数组安全', () => {
+  assert.deepEqual(validPpCells(null), []);
+  assert.deepEqual(validPpCells('x'), []);
+  assert.deepEqual(
+    validPpCells([
+      { axis: 'power', value: '主导', evidence: '“家里大小事都听我的”' },
+      { axis: 'encouragement', value: '高', evidence: '  团队常夸我  ' },
+      { axis: 'x', value: '高', evidence: '非法轴' },          // 非法 axis → 过滤
+      { axis: 'pressure', value: '爆炸', evidence: '非法值' },  // 非法 value → 过滤
+      { axis: 'power', value: '低', evidence: '重复轴' },       // 重复轴 → 去重保留首条
+      'bad',
+      null,
+    ]),
+    [
+      { axis: 'power', value: '主导', evidence: '“家里大小事都听我的”' },
+      { axis: 'encouragement', value: '高', evidence: '团队常夸我' },
+    ],
+  );
+});
+
+test('validPpCells 四值白名单逐个合法', () => {
+  for (const v of PP_VALUES) {
+    assert.deepEqual(
+      validPpCells([{ axis: 'power', value: v }]),
+      [{ axis: 'power', value: v, evidence: '' }],
+      '值 ' + v + ' 应通过白名单',
+    );
+  }
+});
+
+test('ppWithModel 空输入 → ok:false empty_input（不外呼）', async () => {
+  const r = await ppWithModel({ memories: [], text: '   ' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'empty_input');
+});
+
+test('ppProfile 规则基线（POWER_PRESSURE_MODEL!=1）→ mode:rule + 空 cells + 不猜测', async () => {
+  const r = await ppProfile({ memories: [{ content: '家里我说了算' }], text: '今天聊了家庭分工', env: {} });
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, 'rule');
+  assert.equal(r.llmImplemented, false);
+  assert.deepEqual(r.cells, []);
+  assert.ok(r.rule.includes('绝不静默 mock'));
 });

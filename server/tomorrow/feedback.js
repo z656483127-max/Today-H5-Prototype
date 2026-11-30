@@ -16,6 +16,8 @@
 //   actor 由服务端 context 提供，body 不得授予。
 // TaskStateRecord:
 //   { taskId: string, actor: string, state: 'pending'|'deferred'|'muted', deferredUntil: epoch-ms|null, updatedAt: ISO8601 }
+//   M03 additive：deferralCount（延后记账，number，缺省 0）——state==='deferred' 时 +1 累计；
+//   pending（恢复）/muted 不重置；旧记录读侧按 0 归一。
 //   deferred：有期限，默认 DEFER_TTL_MS(24h) 后自动恢复 pending；
 //   muted：持久直到手动恢复（restoreTaskState），期间 feed 不出现该任务。
 // 错误格式：{ object:'error', code, message }；code ∈ invalid_input | conflict | not_found | forbidden | storage_error。
@@ -62,10 +64,14 @@ export function filterFeedbacks(feedbacks, { actor, taskId, theme } = {}) {
 }
 
 // deferred 到期归一（纯内存版，不落盘）：与 getTaskState/listTaskStates 的返回形状一致。
+// M03 additive：deferralCount 读侧缺省 0（旧记录归一），计数由 setTaskState 写侧维护。
 export function normalizeTaskStateRecord(rec, nowMs) {
   const eff = effectiveTaskState(rec, nowMs);
-  if (eff === rec.state) return rec;
-  return { ...rec, state: eff, deferredUntil: null, updatedAt: new Date(nowMs).toISOString() };
+  const deferralCount = Number.isInteger(rec.deferralCount) && rec.deferralCount >= 0 ? rec.deferralCount : 0;
+  if (eff === rec.state) {
+    return rec.deferralCount === deferralCount ? rec : { ...rec, deferralCount };
+  }
+  return { ...rec, deferralCount, state: eff, deferredUntil: null, updatedAt: new Date(nowMs).toISOString() };
 }
 
 // 读取：缺文件=正常空态；损坏/版本不符/IO 错=明确失败（不静默返回空）
@@ -222,6 +228,10 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
     };
     const w = commit((s) => {
       const i = s.taskStates.findIndex((x) => x.taskId === rec.taskId && x.actor === rec.actor);
+      // M03 会记账的延迟：deferred 累计 +1；pending 恢复/muted 不重置；旧记录缺省 0。
+      const prev = i >= 0 ? s.taskStates[i] : null;
+      const prevCount = prev && Number.isInteger(prev.deferralCount) && prev.deferralCount >= 0 ? prev.deferralCount : 0;
+      rec.deferralCount = state === 'deferred' ? prevCount + 1 : prevCount;
       if (i >= 0) s.taskStates[i] = rec;
       else s.taskStates.push(rec);
     });

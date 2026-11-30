@@ -18,6 +18,7 @@ import { CONTEXTS } from './contextDecision.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
+const MIN_INTERVAL_MS = 90 * 60 * 1000; // M09：推送间隔下限 90 分钟（4次/6h 舒适上限的最小实现）
 
 // 所有订阅过的 actor（从 push store JSON 读，多用户各跑各的）
 export function listActors(env = process.env) {
@@ -27,6 +28,18 @@ export function listActors(env = process.env) {
   } catch (_) {
     return [];
   }
+}
+
+// M09 推送间隔下限（纯函数）：lastPushAt 为空/非法 → 放行；now-lastPushAt < minIntervalMs → 挡 + 剩余等待
+export function intervalThrottle({ lastPushAt, now = Date.now(), minIntervalMs = MIN_INTERVAL_MS } = {}) {
+  const at = lastPushAt ? new Date(lastPushAt).getTime() : NaN;
+  if (!Number.isFinite(at)) return { blocked: false, waitMs: 0 };
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  const elapsed = nowMs - at;
+  if (elapsed < minIntervalMs) {
+    return { blocked: true, waitMs: Math.min(minIntervalMs, Math.max(0, minIntervalMs - elapsed)) };
+  }
+  return { blocked: false, waitMs: 0 };
 }
 
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
@@ -46,6 +59,13 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（不区分急事——dueAt 未进 entry，急事判据留给批次 4）
   if (interrupted >= INTERRUPT_LIMIT) {
     return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
+  }
+
+  // M09 推送间隔下限：距上次推送不足 90 分钟 → 本轮跳过（在 G8/G7 之后）
+  const lastPushAt = (vals.deliveredToday && vals.deliveredToday.at) || null;
+  const itv = intervalThrottle({ lastPushAt, now: nowMs });
+  if (itv.blocked) {
+    return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
   }
 
   // 与手动触发同口径：场景 + 屏蔽链 + 队列
