@@ -33,6 +33,9 @@ export async function POST(req) {
   try {body=await req.json();} catch {return Response.json({object:'error',message:'无效 JSON'},{status:400,headers:session.headers});}
   if(!body || typeof body.text !== 'string' || !body.text.trim() || body.text.length>2000) return Response.json({object:'error',message:'text 需为1–2000字的非空文本'},{status:400,headers:session.headers});
   const text=body.text.trim();
+  // 新 UI（muse）对话：不传 tools——weather_get/news_search 依赖未接通的外部源、task_create 属被封闭的
+  // legacy 旁路；把这三件给模型会让它自称"能查天气/搜资讯"（实际办不到），违反诚实能力边界。
+  const noTools = body.noTools === true;
   // ⑤ 同 turn ID 串联：语音轮次透传 turnId（音频帧/ASR/LLM/TTS 同一轮次可对齐）；缺省生成（旧客户端兼容）
   const turnId=(typeof body.turnId==='string' && /^[A-Za-z0-9._-]{1,64}$/.test(body.turnId))?body.turnId:uid('turn');
 
@@ -68,7 +71,9 @@ export async function POST(req) {
         let decision = { content: '', toolCalls: [] };
         let providerFailed = null;
         try {
-          decision = await complete({ messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2, signal:req.signal });
+          decision = await complete(noTools
+            ? { messages, temperature: 0.2, signal: req.signal }
+            : { messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2, signal: req.signal });
           if (decision.ok === false) providerFailed = String(decision.message || 'provider_error');
         } catch (e) {
           console.error('[chat] decision failed:', e.message);
