@@ -10,11 +10,15 @@
 //   3) unknown_outcome：执行结果未知（needs_reconciliation）→ 待对账
 //   4) overload：待处置任务数 ≥5（与 #49 容量阈值同口径）→ 可能积压
 // 输出每条预警：{risk, severity, confidence:'medium', statement(假设句+你怎么看？), evidence[](≥1 可追溯), advisory:null}
+//   - severity 仅**内部排序**字段（sevRank 排序用），**永不渲染给用户**——前端只显示 risk/statement/evidence；
+//     谁把 severity 展示给用户（徽标/颜色/文案）谁违反红线（severity 语义等同三档风险等级=焦虑指标）。
 //   - advisory 恒 null（只给依据不给结论）；
 //   - L4 决策字段**永不存在**：L4_FORBIDDEN_FIELDS 禁止出现，assertNoL4 供测试/端点自检（fail-closed）。
 // 真实模型路径默认禁用：mode 只接受 'rule'，其它一律 fail-closed（不静默 mock）。
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
+import { complete } from '../../lib/llm.js';
+
 export const RISK_VERSION = 1;
 export const RISK_CONFIDENCE = 'medium';
 export const RISK_RULE = 'L3 风险预警（规则版）· 只给依据不给结论；L4 替他决策永不做';
@@ -176,3 +180,104 @@ export const RISK = Object.freeze({
   detectRisks,
   assertNoL4,
 });
+
+// —— 追加（2026-11-30 接真模型，学 fourSelf；不改上方既有导出与行为）——
+// 内联 L3_PROMPT（不碰 lib/prompts.js，避免与其他 agent 写冲突）。
+// env.RISK_L3_MODEL==='1' 才走模型；失败显式回落规则基线并如实标注 mode:'rule-fallback'（不静默 mock）。
+// 产品红线：L2/L3 只做提醒（给依据不下结论），L4（替用户下结论/做决定）永不做；
+// 不出现焦虑指标（评分/百分比/风险等级数字）；不下诊断。
+export const L3_MODEL = { llmImplemented: false };
+export const L3_MODEL_NOTE = 'L3 提醒（DeepSeek · L3_PROMPT）· 只做温和提醒：给依据不下结论、无焦虑指标、不下诊断';
+export const L3_RULE_NOTE = 'L3 提醒（规则基线）· 不猜测：自由文本无依据即空提醒；结构化预警以 detectRisks 为准';
+export const L3_MAX_REMINDERS = 5;
+export const L3_ANXIETY_MARKERS = Object.freeze(['风险等级', '评分', '百分比', '%']);
+
+export const L3_PROMPT = `你是「Tomorrow」的温和提醒助手。请从下面的输入材料中识别「值得提醒的事」。
+值得提醒的事包括（但不限于）：
+- 临近截止：任务/约定临近到期，或有被错过、来不及的迹象；
+- 重复遗忘：同一事项多次推迟、多次未完成，或用户多次提到「忘了」「又忘了」；
+- 健康信号：材料中出现睡眠、饮食、休息、身体不适等相关信号（只做温和提醒，不下诊断）。
+
+红线（必须遵守）：
+1. 只依据材料中有依据的部分输出；没有任何依据时输出 {"reminders":[]}，绝不编造。
+2. 每条提醒含 topic（主题，简短）、reminder（温和提醒文案）、basis（材料中的依据，原文或简述）。
+3. 只做提醒，不下诊断、不下结论；不得出现「你有风险」「你不该」等定论或命令式表达。
+4. 不得出现任何焦虑指标：评分、百分比、风险等级数字等一律不输出。
+5. reminder 用「如果按现在这样，可能会……」的假设句式，句末可加「你怎么看？」。
+6. 只输出 JSON，不要 markdown、不要解释：
+{"reminders":[{"topic":"主题","reminder":"温和提醒文案","basis":"依据"}]}`;
+
+// 纯函数校验：模型输出 reminders → 合法条目（topic/reminder/basis 清洗与长度上限、
+// 上限 5 条、过滤含焦虑词「风险等级/评分/百分比」的文案、空 reminder 丢弃）。
+export function validL3Reminders(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const r of arr) {
+    if (!r || typeof r !== 'object') continue;
+    const topic = typeof r.topic === 'string' ? r.topic.trim().slice(0, 40) : '';
+    const reminder = typeof r.reminder === 'string' ? r.reminder.trim().slice(0, 120) : '';
+    const basis = typeof r.basis === 'string' ? r.basis.trim().slice(0, 300) : '';
+    if (!reminder) continue;
+    // 焦虑指标红线：topic/reminder/basis 任一出现焦虑词 → 整条丢弃（宁可少提醒，不制造焦虑）
+    if (L3_ANXIETY_MARKERS.some((m) => (topic + reminder + basis).includes(m))) continue;
+    out.push({ topic, reminder, basis });
+    if (out.length >= L3_MAX_REMINDERS) break;
+  }
+  return out;
+}
+
+// 模型提醒（异步）：text → 值得提醒的事；mocked/失败 → {ok:false,code}（调用方决定是否回落规则，绝不静默伪装）。
+export async function l3WithModel({ text, signal } = {}) {
+  const input = typeof text === 'string' ? text.trim() : '';
+  if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
+  const r = await complete({
+    messages: [
+      { role: 'system', content: L3_PROMPT },
+      { role: 'user', content: input.slice(0, 4000) },
+    ],
+    json: true,
+    temperature: 0.3,
+    signal,
+  });
+  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
+  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为 L3 提醒）' };
+  let parsed = null;
+  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  const reminders = validL3Reminders(parsed && parsed.reminders);
+  return { ok: true, reminders, llmImplemented: true };
+}
+
+// gateway 入口：env.RISK_L3_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'，空提醒）；
+// 否则规则基线（detectRisks 结构化预警为准；自由文本不猜测 → 空提醒）。
+export async function l3Profile({ text, env = process.env, signal } = {}) {
+  const redline = 'L2/L3 只提醒不下结论（L4 替用户下结论/做决定永不做）；无焦虑指标（评分/百分比/风险等级数字）；不下诊断';
+  const modelOn = env && env.RISK_L3_MODEL === '1';
+  if (modelOn) {
+    const m = await l3WithModel({ text, signal });
+    if (m.ok) {
+      return {
+        ok: true, llmImplemented: true, mode: 'model',
+        rule: L3_MODEL_NOTE,
+        reminders: m.reminders,
+        redline,
+        note: '提醒为模型推断（温和提醒，随附依据，待用户确认）；不替代用户判断',
+      };
+    }
+    // 模型失败：显式回落规则基线，如实标注原因（不静默 mock、不伪装成功）
+    return {
+      ok: true, llmImplemented: true, mode: 'rule-fallback',
+      fallbackReason: m.message,
+      rule: L3_RULE_NOTE,
+      reminders: [],
+      redline,
+      note: '模型推断不可用，已回落规则基线（如实标注）；规则基线不猜测 → 空提醒',
+    };
+  }
+  return {
+    ok: true, llmImplemented: false, mode: 'rule',
+    rule: L3_RULE_NOTE,
+    reminders: [],
+    redline,
+    note: '规则基线：结构化风险预警以 detectRisks（tasks/taskStates）为准；自由文本不猜测 → 空提醒',
+  };
+}

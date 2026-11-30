@@ -10,6 +10,7 @@
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
 import { topicKey, topicTextOfTask } from './feedbackShadow.js';
+import { complete } from '../../lib/llm.js';
 
 export const PATTERN_VERSION = 1;
 export const PATTERN_CONFIDENCE = 'low';
@@ -136,3 +137,97 @@ export const PATTERN = Object.freeze({
   ensureRuleMode,
   inferPatterns,
 });
+
+// —— 追加（2026-11-30 接真模型，学 fourSelf/powerPressure；不改上方既有导出与行为）——
+// 内联 L2_PROMPT（不碰 lib/prompts.js，避免与其他 agent 写冲突）。
+// env.PATTERN_L2_MODEL==='1' 才走模型；失败显式回落规则基线并如实标注 mode:'rule-fallback'（不静默 mock）。
+export const L2_PROMPT = `你是「Tomorrow」的行为模式识别器（L2）。基于下面的输入材料（行为记录与对话摘要），找出「最近反复出现的模式」：某一主题或某一类行为在近期多次出现（例如某主题最近 3 次都发生在深夜）。
+
+规则：
+1. 只输出输入材料中有依据的模式；每个模式必须来自材料中真实出现的行为记录，绝不编造。
+2. pattern 必须用「最近 N 次」的样本口径描述（如：最近 3 次都在深夜处理工作），只陈述行为共现；不推断动机、不给建议、不给结论。
+3. 禁止性格定性：不得使用「你总是」「你就是」「你一直是」「你这个人」等表述，只描述最近出现的具体行为序列。
+4. topic 为模式主题（简短短语）；evidence 为输入材料中的依据（原文或简述），至少 1 条。
+5. 只输出 JSON，不要 markdown、不要解释：
+{"patterns":[{"topic":"主题","pattern":"模式描述（带次数，如：最近 3 次）","evidence":["依据"]}]}
+6. 没有任何有依据的模式时输出 {"patterns":[]}，不编造。`;
+
+export const L2_PATTERNS_MAX = 8;
+export const L2_MODEL_NOTE = '模式识别推断（DeepSeek · L2_PROMPT）· 只陈述最近反复出现的行为共现，不做性格定性';
+
+// 校验（纯函数）：模型输出 patterns → 合法条目（topic/pattern 非空、上限 8、长度清洗、evidence 清洗与上限）。
+export function validL2Patterns(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const p of arr) {
+    if (!p || typeof p !== 'object') continue;
+    const topic = typeof p.topic === 'string' ? p.topic.trim() : '';
+    const pattern = typeof p.pattern === 'string' ? p.pattern.trim() : '';
+    if (!topic || !pattern) continue;
+    const evidence = Array.isArray(p.evidence)
+      ? p.evidence.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 300)).slice(0, 5)
+      : [];
+    out.push({ topic: topic.slice(0, 60), pattern: pattern.slice(0, 300), evidence });
+    if (out.length >= L2_PATTERNS_MAX) break;
+  }
+  return out;
+}
+
+// 模型推断（异步）：eventsText/text → 模式候选；mocked/失败 → {ok:false,code}（调用方决定是否回落规则基线，绝不静默伪装）。
+export async function l2WithModel({ eventsText, text, signal } = {}) {
+  const parts = [];
+  if (typeof eventsText === 'string' && eventsText.trim()) parts.push('行为记录：\n' + eventsText.trim());
+  if (typeof text === 'string' && text.trim()) parts.push('对话摘要：\n' + text.trim());
+  const input = parts.join('\n\n').trim().slice(0, 6000);
+  if (!input) return { ok: false, code: 'empty_input', message: 'eventsText/text required' };
+  const r = await complete({
+    messages: [
+      { role: 'system', content: L2_PROMPT },
+      { role: 'user', content: input },
+    ],
+    json: true,
+    temperature: 0.3,
+    signal,
+  });
+  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
+  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为模式识别）' };
+  let parsed = null;
+  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  const patterns = validL2Patterns(parsed && parsed.patterns);
+  return { ok: true, patterns, llmImplemented: true };
+}
+
+// gateway 入口：env.PATTERN_L2_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'）；
+// 否则规则基线（规则版模式记录以 inferPatterns 共现为准）。
+export async function l2Profile({ eventsText, env = process.env, signal } = {}) {
+  const modelOn = env && env.PATTERN_L2_MODEL === '1';
+  if (modelOn) {
+    const m = await l2WithModel({ eventsText, signal });
+    if (m.ok) {
+      return {
+        ok: true, llmImplemented: true, mode: 'model',
+        rule: L2_MODEL_NOTE,
+        confidence: PATTERN_CONFIDENCE,
+        patterns: m.patterns.map((p) => ({
+          topic: p.topic, pattern: p.pattern, evidence: p.evidence,
+          confidence: PATTERN_CONFIDENCE, advisory: null,
+        })),
+        note: '模式为模型推断（待确认）：仅陈述最近反复出现的行为共现，不做性格定性、不给结论',
+      };
+    }
+    // 模型失败：显式回落规则基线，如实标注原因（不静默 mock、不伪装成功）
+    return {
+      ok: true, llmImplemented: true, mode: 'rule-fallback',
+      fallbackReason: m.message,
+      rule: PATTERN_RULE,
+      patterns: [],
+      note: '模型推断不可用，已回落规则基线（如实标注）；规则版模式记录以 inferPatterns 共现为准',
+    };
+  }
+  return {
+    ok: true, llmImplemented: false, mode: 'rule',
+    rule: PATTERN_RULE,
+    patterns: [],
+    note: '规则基线：模式记录以 inferPatterns（同主题+同时段共现≥' + PATTERN_MIN_OBSERVATIONS + '）为准，本入口不猜测 → 空 patterns',
+  };
+}

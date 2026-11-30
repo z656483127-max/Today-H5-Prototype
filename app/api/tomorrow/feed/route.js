@@ -18,6 +18,7 @@ export const dynamic = 'force-dynamic';
 // 读口零写入（GET 不写盘）：反馈快照 / 屏蔽规则 / 场景 / 唤醒表各读一次（K5 4N→1 不回归）。
 // 兼容：保留旧字段 decision/reason/brief/feedbackItems；新增 judgment{engine,version,verdict,form,code,group,reasons,steps,params,tags}。
 // 新增 matchedSubscriptions（additive，旧客户端无感）：订阅匹配以事件流为准，feed 卡片未逐条标注 channel/depth 时为空。
+// 新增 subscriptionDispatch（additive，仅在有命中时给）：命中订阅 id → 分发描述，订阅匹配从「留痕」升级为「按域分发」的最小落地（不动 judge/ 内部）。
 // 偏好「简洁」仍生效（applyPrefsToDecision 同口径：keep→reform）；屏蔽链拦截位置不变（最后、可撤回）。
 
 // ---- 订阅匹配（宪法「判断是配出来的」最小落地）----
@@ -42,6 +43,25 @@ function subscriptionsOfFeed(items) {
     for (const id of matchSubscriptions({ channel, depth: 'mid', tags: {} })) ids.add(id);
   }
   return { ids: [...ids] };
+}
+
+// ---- 订阅分发语义（dispatch）：命中订阅 id → 分发描述常量表（「按域分发」最小落地，只描述信息去向）----
+const SUBSCRIPTION_DISPATCH = {
+  'judge.feed': '该卡片进入今日页',
+  'relation.recent': '关系近况已更新',
+  'state.counters': '全局计数+1',
+  'memory.index': '可入记忆索引',
+  'insight.candidates': '纳入照见候选扫描',
+};
+
+// 命中的订阅 id → 分发描述（保持订阅表顺序；只给命中项，表外 id 防御性跳过——订阅表是唯一真源）
+function dispatchOfSubscriptionHits(ids) {
+  const out = {};
+  for (const id of Array.isArray(ids) ? ids : []) {
+    const d = SUBSCRIPTION_DISPATCH[id];
+    if (d) out[id] = d;
+  }
+  return out;
 }
 
 export async function GET(request) {
@@ -76,6 +96,10 @@ export async function GET(request) {
     suppressions: { active: suppressionRules.length, matched: judged.items.filter((x) => x.suppressed).length, storeOk: suppressionStoreOk },
     matchedSubscriptions: subscriptionMatch.ids,
   };
-  if (!subscriptionMatch.ids.length) payload.note = SUBSCRIPTION_NOTE;
+  if (subscriptionMatch.ids.length) {
+    payload.subscriptionDispatch = dispatchOfSubscriptionHits(subscriptionMatch.ids);
+  } else {
+    payload.note = SUBSCRIPTION_NOTE;
+  }
   return NextResponse.json(payload);
 }

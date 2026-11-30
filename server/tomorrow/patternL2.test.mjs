@@ -10,6 +10,11 @@ import {
   TIME_SLOTS,
   slotOfHour,
   inferPatterns,
+  L2_PROMPT,
+  L2_PATTERNS_MAX,
+  validL2Patterns,
+  l2WithModel,
+  l2Profile,
 } from './patternL2.js';
 
 const T = (id, text, hour, day = 20) => ({
@@ -128,4 +133,58 @@ test('modelPath 默认禁用：model/fake 一律 fail-closed（不静默 mock）
   }
   assert.equal(inferPatterns({ tasks: [], mode: 'bogus' }).error.code, 'pattern.invalid_input');
   assert.equal(inferPatterns({ tasks: [], mode: 'rule' }).ok, true);
+});
+
+// —— 追加：patternL2 接真模型（gateway · 2026-11-30，学 fourSelf）——
+
+test('L2_PROMPT 输出要求：patterns 键 + 最近 N 次口径 + 禁止性格定性 + 空兜底不编', () => {
+  const p = L2_PROMPT;
+  assert.ok(p.includes('"patterns"'), '含 patterns 键');
+  assert.ok(p.includes('{"patterns":[]}'), '无依据空兜底');
+  assert.ok(p.includes('只输出 JSON'), '限定只输出 JSON');
+  assert.ok(p.includes('最近 N 次'), '样本口径为最近 N 次');
+  assert.ok(p.includes('你总是'), '禁止「你总是」性格定性');
+  assert.ok(p.includes('你就是'), '禁止「你就是」性格定性');
+  assert.equal(L2_PATTERNS_MAX, 8);
+});
+
+test('validL2Patterns：非数组安全 + 空 topic/pattern 过滤（不编）', () => {
+  assert.deepEqual(validL2Patterns(null), []);
+  assert.deepEqual(validL2Patterns('x'), []);
+  assert.deepEqual(validL2Patterns([null, 'bad', {}, { topic: '  ', pattern: '最近 3 次' }, { topic: '工作', pattern: '   ' }]), []);
+});
+
+test('validL2Patterns：字段清洗 + 长度截断 + evidence 清洗与上限', () => {
+  const long = '长'.repeat(400);
+  const r = validL2Patterns([
+    { topic: ' 工作 ', pattern: ' 最近 3 次都在深夜处理工作 ', evidence: [' e1 ', '  ', 42, 'e2', 'e3', 'e4', 'e5', 'e6'] },
+    { topic: long, pattern: long, evidence: ['x'] },
+  ]);
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0], { topic: '工作', pattern: '最近 3 次都在深夜处理工作', evidence: ['e1', 'e2', 'e3', 'e4', 'e5'] });
+  assert.equal(r[1].topic.length, 60);
+  assert.equal(r[1].pattern.length, 300);
+});
+
+test('validL2Patterns：上限 8（第 9 条起截断）', () => {
+  const arr = Array.from({ length: 10 }, (_, i) => ({ topic: 't' + i, pattern: '最近 ' + (i + 1) + ' 次', evidence: ['e'] }));
+  const r = validL2Patterns(arr);
+  assert.equal(r.length, 8);
+  assert.equal(r[0].topic, 't0');
+  assert.equal(r[7].topic, 't7');
+});
+
+test('l2WithModel 空输入 → ok:false empty_input（不外呼）', async () => {
+  const r = await l2WithModel({ eventsText: '   ', text: '' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'empty_input');
+});
+
+test('l2Profile 规则基线（PATTERN_L2_MODEL!=1）→ mode:rule + 空 patterns + 不猜测', async () => {
+  const r = await l2Profile({ eventsText: '- 2026-11-28 深夜 整理合作方案', env: {} });
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, 'rule');
+  assert.equal(r.llmImplemented, false);
+  assert.deepEqual(r.patterns, []);
+  assert.ok(r.rule.includes('仅陈述共现'));
 });

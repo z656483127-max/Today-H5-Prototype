@@ -11,6 +11,11 @@ import {
   L4_FORBIDDEN_FIELDS,
   detectRisks,
   assertNoL4,
+  L3_PROMPT,
+  L3_MAX_REMINDERS,
+  validL3Reminders,
+  l3WithModel,
+  l3Profile,
 } from './riskL3.js';
 
 const NOW = new Date(2026, 10, 28, 10, 0, 0).getTime();
@@ -142,4 +147,81 @@ test('modelPath 默认禁用：model/fake 一律 fail-closed（不静默 mock）
   assert.equal(RISK_MODEL_PATH_ENABLED, false);
   assert.equal(RISK_CONFIDENCE, 'medium');
   assert.equal(RISK_DEFAULTS.overloadPending, 5);
+});
+
+// —— 追加：riskL3 接真模型（gateway · 2026-11-30，学 fourSelf）——
+
+test('L3_PROMPT 输出要求与红线：reminders 三字段 + 空兜底 + 禁诊断/禁焦虑指标/禁定论', () => {
+  assert.ok(L3_PROMPT.includes('"reminders"'), '含 reminders 键');
+  assert.ok(L3_PROMPT.includes('"topic"') && L3_PROMPT.includes('"reminder"') && L3_PROMPT.includes('"basis"'), '含 topic/reminder/basis 三字段');
+  assert.ok(L3_PROMPT.includes('{"reminders":[]}'), '无依据空兜底');
+  assert.ok(L3_PROMPT.includes('只输出 JSON'), '限定只输出 JSON');
+  assert.ok(L3_PROMPT.includes('不下诊断'), '禁止诊断');
+  assert.ok(L3_PROMPT.includes('焦虑指标'), '禁止评分/百分比/风险等级数字');
+  assert.ok(L3_PROMPT.includes('你有风险'), '禁止「你有风险」定论');
+  assert.ok(L3_PROMPT.includes('你不该'), '禁止「你不该」命令');
+  assert.ok(L3_PROMPT.includes('临近截止') && L3_PROMPT.includes('重复遗忘') && L3_PROMPT.includes('健康信号'), '三类值得提醒的事');
+});
+
+test('validL3Reminders：非数组安全 + 清洗 + 空 reminder 丢弃', () => {
+  assert.deepEqual(validL3Reminders(null), []);
+  assert.deepEqual(validL3Reminders('x'), []);
+  assert.deepEqual(validL3Reminders(undefined), []);
+  assert.deepEqual(
+    validL3Reminders([{ topic: '  截止提醒 ', reminder: '  如果按现在这样，周报可能会错过，你怎么看？  ', basis: '  截止时间明天  ' }]),
+    [{ topic: '截止提醒', reminder: '如果按现在这样，周报可能会错过，你怎么看？', basis: '截止时间明天' }],
+  );
+  assert.equal(validL3Reminders([{ topic: 'x', reminder: '   ', basis: 'y' }]).length, 0, '空 reminder 丢弃');
+  assert.equal(validL3Reminders([{ reminder: '只有提醒没有主题' }])[0].topic, '');
+});
+
+test('validL3Reminders：过滤焦虑词（风险等级/评分/百分比/%）整条丢弃', () => {
+  const r = validL3Reminders([
+    { topic: 'a', reminder: '你有风险等级 3 的事项', basis: 'x' },
+    { topic: 'b', reminder: '评分 8 分，状态良好', basis: 'x' },
+    { topic: 'c', reminder: '完成百分比 80%', basis: 'x' },
+    { topic: 'd', reminder: '完成度 90%', basis: 'x' },
+    { topic: 'e', reminder: '如果按现在这样，可能会晚睡，你怎么看？', basis: '连续三天 12 点后入睡' },
+  ]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].topic, 'e');
+  assert.equal(r[0].reminder, '如果按现在这样，可能会晚睡，你怎么看？');
+  assert.ok(!/风险等级|评分|百分比|%/.test(r[0].topic + r[0].reminder + r[0].basis), '保留条目无焦虑词');
+});
+
+test('validL3Reminders：上限 5 条 + 超长字段截断', () => {
+  assert.equal(L3_MAX_REMINDERS, 5);
+  const many = Array.from({ length: 8 }, (_, i) => ({ topic: 't' + i, reminder: '提醒 ' + i, basis: '依据 ' + i }));
+  assert.equal(validL3Reminders(many).length, 5);
+  const long = validL3Reminders([{ topic: 't'.repeat(100), reminder: 'r'.repeat(300), basis: 'b'.repeat(500) }]);
+  assert.equal(long.length, 1);
+  assert.equal(long[0].topic.length, 40);
+  assert.equal(long[0].reminder.length, 120);
+  assert.equal(long[0].basis.length, 300);
+});
+
+test('l3WithModel 空输入 → ok:false empty_input（不外呼）', async () => {
+  const r = await l3WithModel({ text: '   ' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'empty_input');
+});
+
+test('l3WithModel 真实模型门禁关闭 → model_not_enabled（mock 不作数，绝不伪装）', async () => {
+  const { gate, CAP } = await import('../../server/ports/capability.js');
+  const wouldCallReal = gate(CAP.REAL_MODEL).ok && String(process.env.DEEPSEEK_API_KEY || '').startsWith('sk-');
+  if (wouldCallReal) return; // 环境启用真实模型时不外呼：跳过（与 lib/llm 门禁一致）
+  const r = await l3WithModel({ text: '明天要交周报，还没开始写' });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'model_not_enabled');
+  assert.match(r.message, /真实模型未启用/);
+});
+
+test('l3Profile 规则基线（RISK_L3_MODEL!=1）→ mode:rule + 空提醒 + 红线标注', async () => {
+  const r = await l3Profile({ text: '明天截止', env: {} });
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, 'rule');
+  assert.equal(r.llmImplemented, false);
+  assert.deepEqual(r.reminders, []);
+  assert.ok(r.redline.includes('L4'), '含 L4 永不做红线');
+  assert.ok(r.redline.includes('不下诊断'), '含不下诊断红线');
 });
