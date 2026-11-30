@@ -1,0 +1,101 @@
+// dueTime.js —— 阶段 A 时间结构化（2026-11-30）：把事项的中文 when（「明天下午三点」）算成 dueAt。纯函数、零 IO。
+// 读时计算（不改冻结草案、不加迁移）：基准时间 = 任务创建时间（「明天」相对于你说话那天）。
+// 红线（不编造）：
+//   只有时刻/时段/日的部分才算；完全没时间 → null（保持「时间待确认」）。
+//   precision：'minute'（有时刻）| 'slot'（只到时段，取时段结束：上午12 下午18 晚上22…）| 'day'（只到日，取当天 23:59）| 'week'（本周/下周，取周日 23:59）
+//   slot/day/week 精度的过期判断宽限到次日 0 点（「明天下午」→18:00，19:00 看时不显示已过期）。
+const DAY_OFFSET = { 今天: 0, 明天: 1, 后天: 2 };
+const SLOT_END = { 凌晨: 6, 早上: 9, 上午: 12, 中午: 14, 下午: 18, 傍晚: 19, 晚上: 22, 夜里: 24 };
+const PM_SLOTS = new Set(['下午', '傍晚', '晚上', '夜里']);
+const CN = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+
+export function cnNum(s) {
+  if (/^\d+$/.test(s)) return Number(s);
+  if (!s) return NaN;
+  if (s === '十') return 10;
+  if (s[0] === '十') return 10 + (CN[s[1]] ?? 0);
+  if (s.length === 2 && s[1] === '十') return CN[s[0]] * 10;
+  if (s.length === 3 && s[1] === '十') return CN[s[0]] * 10 + CN[s[2]];
+  return s.length === 1 && s in CN ? CN[s] : NaN;
+}
+
+function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+
+function parseClock(t) {
+  let m = /(\d{1,2})\s*[:：]\s*(\d{2})/.exec(t);
+  if (m) return { h: Number(m[1]), min: Number(m[2]) };
+  m = /([零一二两三四五六七八九十\d]{1,3})\s*[点时]\s*(半|一刻|三刻|([零一二三四五六七八九十\d]{1,3})\s*分?)?/.exec(t);
+  if (!m) return null;
+  const h = cnNum(m[1]);
+  if (!Number.isFinite(h) || h > 24) return null;
+  let min = 0;
+  if (m[2] === '半') min = 30; else if (m[2] === '一刻') min = 15; else if (m[2] === '三刻') min = 45; else if (m[3]) min = cnNum(m[3]);
+  if (!Number.isFinite(min) || min > 59) return null;
+  return { h, min };
+}
+
+// when + 基准时间 → { dueAt(ms)|null, precision, graceUntil(ms)|null }
+export function dueOf(when, baseMs = Date.now()) {
+  const t = String(when || '').trim();
+  if (!t) return { dueAt: null, precision: null, graceUntil: null };
+  const dayWord = Object.keys(DAY_OFFSET).find((d) => t.includes(d));
+  const slot = Object.keys(SLOT_END).find((s) => t.includes(s));
+  const clock = parseClock(t);
+  const base = startOfDay(baseMs);
+  let base2 = null;
+  const wk = /(下下|下|本|这)?(?:周|星期|礼拜)([一二三四五六日天])/.exec(t);
+  if (wk && !dayWord) {
+    const target = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 0, 天: 0 }[wk[2]];
+    const d = new Date(base); const dow = d.getDay();
+    const toMon = (dow === 0 ? -6 : 1 - dow);
+    const weeks = wk[1] === '下下' ? 2 : wk[1] === '下' ? 1 : 0;
+    d.setDate(d.getDate() + toMon + weeks * 7 + (target === 0 ? 6 : target - 1));
+    const d0w = d.getTime();
+    if (clock || slot) { /* 落到下面按当天算 */ base2 = d0w; }
+    else return { dueAt: d0w + 864e5 - 60e3, precision: 'day', graceUntil: d0w + 864e5 };
+  }
+  if (!dayWord && !slot && !clock) {
+    if (/本周|这周|下周/.test(t)) {
+      const d = new Date(base); const dow = d.getDay();
+      d.setDate(d.getDate() + (dow === 0 ? 0 : 7 - dow) + (/下周/.test(t) ? 7 : 0)); d.setHours(23, 59, 0, 0);
+      return { dueAt: d.getTime(), precision: 'week', graceUntil: startOfDay(d.getTime()) + 864e5 };
+    }
+    if (/月底/.test(t)) {
+      const d = new Date(base); d.setMonth(d.getMonth() + 1, 0); d.setHours(23, 59, 0, 0);
+      return { dueAt: d.getTime(), precision: 'day', graceUntil: startOfDay(d.getTime()) + 864e5 };
+    }
+    return { dueAt: null, precision: null, graceUntil: null };
+  }
+  const day = new Date(base2 ?? base); if (base2 === null) day.setDate(day.getDate() + (dayWord ? DAY_OFFSET[dayWord] : 0));
+  const d0 = day.getTime();
+  if (clock) {
+    let h = clock.h;
+    if (h < 12 && slot && PM_SLOTS.has(slot)) h += 12;
+    else if (!slot && h >= 1 && h <= 6) h += 12; // 无时段的「三点」按下午（凌晨须明说「凌晨三点」）
+    if (h === 24) h = 0;
+    const at = new Date(d0); at.setHours(h, clock.min, 0, 0);
+    return { dueAt: at.getTime(), precision: 'minute', graceUntil: at.getTime() };
+  }
+  if (slot) {
+    const at = d0 + SLOT_END[slot] * 3600e3 - (SLOT_END[slot] === 24 ? 60e3 : 0);
+    return { dueAt: at, precision: 'slot', graceUntil: d0 + 864e5 };
+  }
+  return { dueAt: d0 + 864e5 - 60e3, precision: 'day', graceUntil: d0 + 864e5 };
+}
+
+// 任务 → 最早的 dueAt（多事项取最早；全无时间 → null）
+export function dueOfTask(task) {
+  const items = (task && task.result && Array.isArray(task.result.items)) ? task.result.items : [];
+  const base = Date.parse((task && (task.createdAt || task.created_at)) || '') || Date.now();
+  let best = null;
+  for (const it of items) {
+    const d = dueOf(it && it.when, base);
+    if (d.dueAt !== null && (!best || d.dueAt < best.dueAt)) best = { ...d, when: it.when };
+  }
+  return best || { dueAt: null, precision: null, graceUntil: null, when: null };
+}
+
+// 过期判断（带宽限）：slot/day/week 精度宽限到次日 0 点
+export function isOverdue(due, nowMs = Date.now()) {
+  return !!due && due.dueAt !== null && nowMs >= due.graceUntil;
+}

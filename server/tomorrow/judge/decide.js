@@ -20,6 +20,8 @@ import { checkSuppression } from '../suppression.js';
 import { effectiveTaskState } from '../preferences.js';
 import { inferCapacity } from '../capacityInfer.js';
 import { SCENES } from '../sceneContext.js';
+import { buildDayState } from './dayState.js';
+import { windowOf, timingFromWindow, combineForm, stateFormOnly, leaningOf, sortFeed, orderWhy, WINDOW_LABEL } from './valueOrder.js';
 
 export const MIN_SAMPLES = 10; // 红线 4：推断样本 <10 只改形态，不筛掉信息
 const DECISION_TO_VERDICT = { give_now: 'keep', give_brief: 'reform', later: 'defer', skip: 'drop' };
@@ -96,13 +98,14 @@ export function judgeWithState(tags, state) {
 const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
 
 // 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
-export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, now = Date.now(), wakeStore = createWakeStore() }) {
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, calendarEntries = [], now = Date.now(), wakeStore = createWakeStore() }) {
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
     actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [],
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
-    state: resolveUserState({ header, scene, tasks, now }), wakes,
+    state: resolveUserState({ header, scene, tasks, now }), wakes, prefs: prefs || [],
+    day: buildDayState({ calendarEntries, prefs, nowMs: now }),
   };
 }
 
@@ -121,6 +124,9 @@ export function decideTask(t, ctx) {
   let code;
   let judged = null;
   const woken = ctx.wakes.has(t.id);
+  // 价值排序第 2 层：时机窗口。你对这条有反馈/标稍后 → 撤销关键词提档（误伤纠错闭环）
+  const win = windowOf(t, now, { suppressBump: kinds.length > 0 || taskState === 'deferred' || dis === 'deferred' });
+  let combined = null;
   if (t.status !== 'succeeded') { verdict = 'drop'; code = 'EXEC_FAILED'; steps.push({ key: 'explicit', status: 'decide', text: '执行状态：' + t.status }); }
   else if (kinds.includes('dismiss')) { verdict = 'drop'; code = 'USER_DISMISS'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「忽略」，优先于参数判断' }); }
   else if (kinds.includes('not_interested')) { verdict = 'drop'; code = 'USER_NOT_INTERESTED'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「不感兴趣」，优先于参数判断' }); }
@@ -128,7 +134,18 @@ export function decideTask(t, ctx) {
   else if (taskState === 'deferred' || dis === 'deferred') { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
   else if (dis === 'done') { verdict = 'reform'; code = 'DONE'; steps.push({ key: 'explicit', status: 'decide', text: '已完成，只留一句' }); }
   else {
-    judged = judgeWithState(tags, ctx.state); // ⑤
+    // 价值排序第 2 层 → judge4 时机参数（同一指标两层用）：只在时机未显式指定时，由窗口/安静时段补来源
+    let st = ctx.state;
+    if (st.source.timing === 'default') {
+      const tw = timingFromWindow(win.window, { quietActive: !!(ctx.day && ctx.day.quiet.active) });
+      if (tw) st = { ...st, params: { ...st.params, timing: tw.timing }, source: { ...st.source, timing: 'explicit' }, timingWhy: tw.why };
+    }
+    judged = judgeWithState(tags, st); // ⑤
+    if (st.timingWhy) judged.steps = judged.steps.map((x) => (x.key === 'timing' && x.status !== 'skip' ? { ...x, text: x.text + '（' + st.timingWhy + '）' } : x));
+    const sf = stateFormOnly(judged.verdict, judged.code, win.window);
+    if (sf) { judged.verdict = 'reform'; combined = sf.why; }
+    const cf = combineForm(judged.verdict, win.window, st.params.capacity); // 组合作用：紧 × 容量满 → 一句话
+    if (cf) { judged.verdict = 'reform'; combined = cf.why; }
     verdict = judged.verdict; code = judged.code;
     steps.push(...judged.steps);
     reasons.push(...judged.modifiers);
@@ -163,6 +180,7 @@ export function decideTask(t, ctx) {
     shadow,
     feedbackPolicy,
     judgment: {
+      order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ window: win.window, bumped: win.bumped, keyword: win.keyword, leaning, combined }) }; })(),
       engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
       group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),
       woken, reasons, steps,
@@ -177,8 +195,9 @@ export function decideTask(t, ctx) {
 export function decideFeed(tasks, ctx) {
   const items = [];
   for (const t of tasks) { const it = decideTask(t, ctx); if (it) items.push(it); }
+  const sorted = sortFeed(items); items.length = 0; items.push(...sorted); // 价值排序：窗口档 → 形态 → 偏好倾向 → 到期
   const counts = { keep: 0, reform: 0, defer: 0, drop: 0 };
   for (const it of items) counts[DECISION_TO_VERDICT[it.decision]] += 1;
   const silent = SILENT_GROUPS.map((g) => ({ ...g, ids: items.filter((it) => it.judgment.group === g.group && (it.decision === 'later' || it.decision === 'skip')).map((it) => it.id) })).filter((g) => g.ids.length);
-  return { items, counts, silent, state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL } };
+  return { items, counts, silent, state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
 }

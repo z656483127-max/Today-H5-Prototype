@@ -7,6 +7,7 @@ import { createSuppressionStore } from '@/server/tomorrow/suppression';
 import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
 import { buildDecideContext, decideFeed, parseStateHeader } from '@/server/tomorrow/judge/decide';
+import { createCalendarStore } from '@/server/tomorrow/calendarStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,7 +32,7 @@ export async function GET(request) {
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
   const ctx = buildDecideContext({
     actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot: defaultFeedbackStore().fresh(),
-    suppressionRules, scene, header: parseStateHeader(request.headers.get('x-tomorrow-state')),
+    suppressionRules, scene, header: parseStateHeader(request.headers.get('x-tomorrow-state')), calendarEntries: createCalendarStore().list({ actor }),
   });
   const judged = decideFeed(tasks, ctx);
   // ---- /判断调用段 ----

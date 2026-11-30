@@ -100,3 +100,9 @@ test('judge4 UI：判断过程与输入芯片由服务端 judgment 驱动；四�
   assert.match(src, /"现在给 " \+ c\.keep \+ " · 改形态 " \+ c\.reform/);
   assert.doesNotMatch(src, /c\.keep \/|\(c\.keep \* 100|counts\.\w+ \/ /);
 });
+
+test('价值排序 UI：卡片详情有「为什么排在这」，此刻面板显示今天日程/安静时段', () => {
+  assert.match(src, /为什么排在这/);
+  assert.match(src, /c\.judgment\.order\.why/);
+  assert.match(src, /安静时段中（不急的先给一句）/);
+});

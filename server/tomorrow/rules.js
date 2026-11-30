@@ -6,13 +6,21 @@ const SLOT = ['凌晨', '早上', '上午', '中午', '下午', '傍晚', '晚�
 const MAX_LEN = 2000;
 
 const LEAD = new RegExp('^(' + DAY.join('|') + ')?(' + SLOT.join('|') + ')?');
+// 2026-11-30 阶段 A：日 + 时段之后继续吃时刻（三点 / 3点 / 15:00 / 三点半 / 3点20 / 十点一刻），修「三点」被拆进事项名
+export const CLOCK_RE = /^(?:[01]?\d|2[0-3]|[零一二两三四五六七八九十]{1,3})\s*(?:[:：]\s*[0-5]\d|点\s*(?:半|一刻|三刻|[0-5]?\d\s*分?|[零一二三四五六七八九十]{1,3}\s*分?)?|时)/;
 
 // 只在「开头」识别时间标记：避免把「本周进度」这类名词里的词剥掉
 function leadingWhen(part) {
   const m = LEAD.exec(part);
   const day = (m && m[1]) || '';
   const slot = (m && m[2]) || '';
-  return { day, slot, rest: part.slice((m && m[0]) ? m[0].length : 0) };
+  let rest = part.slice((m && m[0]) ? m[0].length : 0);
+  let clock = '';
+  if (day || slot) {
+    const c = CLOCK_RE.exec(rest);
+    if (c) { clock = c[0].replace(/\s+/g, ''); rest = rest.slice(c[0].length); }
+  }
+  return { day, slot, clock, rest };
 }
 
 function dayOf(text) {
@@ -50,9 +58,9 @@ export function generateChecklist(text) {
     if (/^(帮我)?(整理|归纳|列出)/.test(seg) || /行动清单$/.test(seg)) continue; // 指令句，不是事项
     const segDay = dayOf(seg);
     for (const part of seg.split(/[，,]/).map((x) => x.trim()).filter(Boolean)) {
-      const { day, slot, rest } = leadingWhen(part);
-      const when = (day || segDay) + slot || day || slot || null;
-      const what = rest.replace(/^[，,、\s]+|[，,、\s]+$/g, '').trim();
+      const { day, slot, clock, rest } = leadingWhen(part);
+      const when = ((day || segDay) + slot || day || slot || '') + clock || null;
+      const what = rest.replace(/^[，,、\s]+|[，,、\s]+$/g, '').replace(clock ? /^(和|跟|与|同)(?=\S{2,})/ : /^$/, (m) => (clock ? '跟' : m)).trim();
       if (!what) continue;
       const needsContact = /联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(what);
       items.push({
@@ -66,7 +74,7 @@ export function generateChecklist(text) {
   }
   if (!items.length) return { ok: false, error: '未识别到事项，请补充具体内容（例如：明天上午整理方案）' };
 
-  const hasPreciseTime = /\d{1,2}\s*[:：]\s*\d{2}/.test(source);
+  const hasPreciseTime = /\d{1,2}\s*[:：]\s*\d{2}/.test(source) || items.some((i) => i.when && CLOCK_RE.test(i.when.replace(/^(明天|后天|今天|本周|下周|月底)?(凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)?/, '')));
   const hasContact = items.some((i) => i.note === '对象/联系方式未提供，未编造');
   const uncertainties = [];
   if (!hasPreciseTime) uncertainties.push('未提供具体时间点（仅到时段），未自动补出精确时间');

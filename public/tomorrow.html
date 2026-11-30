@@ -2093,6 +2093,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <button class="av-chip" type="button" data-scene="rest">休息</button>
       </div>
       <p class="small" id="judgeCounts" style="margin:8px 0 0"></p>
+      <p class="small" id="dayLoadLine" style="margin:4px 0 0"></p>
     </div>
     <div id="todayCards"></div>
 
@@ -4645,6 +4646,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」兜底，那是真实状态之一） */
     if(c.backend){
       html += '<p style="font-size:var(--text-xs);color:var(--color-ink-2);margin-bottom:8px">后台结果：<b>' + esc(c.backend) + '</b></p>';
+    }
+    if(c.judgment && c.judgment.order && c.judgment.order.why){
+      /* 价值排序可解释（产品原则）：为什么排在这 */
+      html += '<p class="layer-lab">为什么排在这</p><p class="order-why" style="font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5;margin-bottom:8px">' + esc(c.judgment.order.why) +
+        (c.judgment.order.dueWhen ? '（到期：' + esc(c.judgment.order.dueWhen) + (c.judgment.order.duePrecision === "slot" ? "，按时段估" : "") + '）' : '') + '</p>';
     }
     if(c.judgment && c.judgment.steps && c.judgment.steps.length){
       var SM = { pass:"✓", decide:"→", skip:"·", overridden:"↷" };
@@ -7956,6 +7962,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var j = S.judge || {}, p = j.params || {}, src = j.source || {};
     $$("#sceneChips [data-scene]").forEach(function(b){ var on = p.context === b.getAttribute("data-scene") && src.context === "explicit"; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
     var c = j.counts, el = $("#judgeCounts");
+    var dl = $("#dayLoadLine"), day = lastFeed && lastFeed.judgment && lastFeed.judgment.day;
+    if(dl){ dl.textContent = day ? ("今天 " + day.dayLoad.count + " 个日程" + (day.dayLoad.next ? " · 下一个：" + day.dayLoad.next.title : "") + (day.quiet.active ? " · 安静时段中（不急的先给一句）" : "")) : ""; }
     if(el){ el.textContent = c ? ("现在给 " + c.keep + " · 改形态 " + c.reform + " · 延后 " + c.defer + " · 不给 " + c.drop + "（延后≠不给，都在下面能找回）") : ""; }
   }
   $$("#sceneChips [data-scene]").forEach(function(b){
