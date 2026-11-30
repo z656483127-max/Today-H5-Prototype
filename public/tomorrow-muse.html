@@ -3407,7 +3407,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       risks: "/api/tomorrow/risk-watch", layout: "/api/tomorrow/layout", feedback: "/api/tomorrow/feedback",
       feedbackSummary: "/api/tomorrow/feedback" /* N1 TODO：summary 形状映射暂用 feedback 列表 */,
       calendar: "/api/tomorrow/calendar",
-      pushVapid: "/api/tomorrow/push/vapid", pushSubscribe: "/api/tomorrow/push/subscribe", pushUnsubscribe: "/api/tomorrow/push/unsubscribe"
+      pushVapid: "/api/tomorrow/push/vapid", pushSubscribe: "/api/tomorrow/push", pushUnsubscribe: "/api/tomorrow/push"
     },
     base: function(){
       if (typeof window !== "undefined" && window.TOMORROW_API_BASE === null) return null; /* 显式本地模式：零请求 */
@@ -4348,10 +4348,19 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function unsubscribePush(){
     if(notifySub.status !== "subscribed"){ return; }
-    TomorrowAPI.del(TomorrowAPI.endpoints.pushUnsubscribe).then(function(ok){
+    navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription();
+    }).then(function(sub){
+      var q = sub && sub.endpoint ? ("?endpoint=" + encodeURIComponent(sub.endpoint)) : "";
+      return TomorrowAPI.del(TomorrowAPI.endpoints.pushUnsubscribe + q);
+    }).then(function(ok){
       notifySub.status = "ready";
       renderNotifySub();
       showToast(ok ? "已取消订阅" : "取消订阅没到达后端，稍后重试");
+    }).catch(function(){
+      notifySub.status = "ready";
+      renderNotifySub();
+      showToast("取消订阅没到达后端，稍后重试");
     });
   }
   function urlBase64ToUint8Array(base64String){
@@ -5240,7 +5249,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var jobs = [
       ["page-today", E.cards, function(d){ return (d && Array.isArray(d.items)) ? d.items.map(function(it){ return { id: it.id, title: it.title, why: it.reason || "", decision: DEC_MAP[it.decision] || "later", timeLabel: it.deferredUntil ? ("稍后 · 到期 " + it.deferredUntil) : "" }; }) : null; }, function(v){ S.cards = v; }],
       ["page-tasks", E.tasks, function(d){ return (d && Array.isArray(d.items)) ? d.items.map(function(t){ var ek = t.status === "succeeded" ? "succeeded" : (t.status === "failed" ? "failed" : (t.status === "running" ? "running" : "queued")); var dk = t.disposition || "pending"; var exec = EXEC_T[ek]; var disp = DISP_T[dk]; return { id: t.id, title: t.name || t.id, time: t.createdAt || t.created_at || "", exec: exec || { cls:"tag-mute", label:"执行 · 排队中", key:"queued" }, disp: disp || { cls:"tag-now", label:"处置 · 待处置", key:"pending" }, decision: DEC_MAP[t.decision] || null, result: t.result || null }; }) : null; }, function(v){ S.tasks = v; }],
-      ["page-memory", E.facts + "?scope=global", function(d){ return (d && d.ok && Array.isArray(d.items)) ? d.items.map(function(f){ return { id: f.factId, text: f.text, source: f.source || "" }; }) : null; }, function(v){ S.facts = v; }],
+      ["page-memory", E.facts + "?scope=global", function(d){ return (d && d.ok && Array.isArray(d.items)) ? d.items.map(function(f){ return { id: f.factId, text: f.text, source: f.source || "", version: f.version || 1, updated: f.updatedAt || f.createdAt || "", declared: f.provenance === "user_statement" }; }) : null; }, function(v){ S.facts = v; }],
       ["page-memory", E.taboos, function(d){ return Array.isArray(d) ? d.map(function(t){ return { id: t.id, text: t.text, source: t.source, at: t.at }; }) : null; }, function(v){ S.taboos = v; }],
       ["page-relations", E.people, function(d){ var arr = d && (Array.isArray(d) ? d : d.muse); return Array.isArray(arr) ? arr.map(function(p){ return { id: p.id, name: p.name, role: p.role, tier: p.tier, last: p.last, pref: p.pref, taboo: p.taboo }; }) : null; }, function(v){ S.people = v; }],
       ["page-insight", E.insights, function(d){ var arr = d && (Array.isArray(d) ? d : d.muse); return Array.isArray(arr) ? arr : null; }, function(v){ S.insights = v; }],
@@ -7767,6 +7776,346 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   } else {
     obStart();
   }
+})();
+</script>
+<style>
+/* N6：批3 网格（只新增材料要求的 pp 网格类，不动既有 CSS） */
+.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (min-width:1024px){.pp-grid{grid-template-columns:repeat(4,1fr)}}
+.pp-cell{padding:12px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-fill);text-align:left;min-height:44px;cursor:pointer;font:inherit}
+.pp-cell b{display:block;font-size:13px;font-weight:600;color:var(--color-ink-1)}
+.pp-cell span{display:block;font-size:12px;color:var(--color-ink-3);margin-top:2px}
+.pp-cell.on{background:var(--color-brand-weak);border-color:var(--color-brand)}
+.pp-cell.on b{color:var(--color-brand-ink)}
+</style>
+<script>
+/* ============ N6：批2 画像页 + 批3 八模块界面（移植自旧 UI B2F/B3，数据走 TomorrowAPI） ============ */
+(function () {
+  'use strict';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); };
+  var MISS = '接口暂时读不到 · 显示的是本机数据';
+  var MISS_HTML = '<p class="empty-note">' + MISS + '</p>';
+  function apiGet(path) { return window.TomorrowAPI && TomorrowAPI.get ? TomorrowAPI.get(path) : Promise.resolve(null); }
+  function card(h3, bodyId) {
+    return '<div class="card"><h3 style="font-size:var(--text-base);margin:0 0 8px">' + esc(h3) + '</h3><div id="' + bodyId + '"></div></div>';
+  }
+  function mountBefore(anchorId, html) {
+    var a = document.getElementById(anchorId);
+    if (!a) return null;
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    a.parentNode.insertBefore(wrap.firstChild, a);
+    return wrap;
+  }
+  function ensure(id, html) {
+    if (document.getElementById(id)) return document.getElementById(id);
+    var d = document.createElement('div');
+    d.innerHTML = html;
+    var first = d.firstElementChild;
+    document.getElementById('appBody' + '') || document.body.appendChild(first);
+    return first;
+  }
+
+  /* ---- ① 画像页（批2 模块5）：page-profile 子页 ---- */
+  var PROFILE_SECTION = null;
+  function ensureProfilePage() {
+    if (document.getElementById('page-profile')) return;
+    var sec = document.createElement('section');
+    sec.className = 'subpage';
+    sec.id = 'page-profile';
+    sec.hidden = true;
+    sec.setAttribute('aria-label', '画像');
+    sec.innerHTML = '<div class="backbar"><button class="back-btn" type="button" data-subclose="profile" aria-label="返回">‹</button><span class="title">我的画像</span></div>' +
+      '<div class="card"><p style="margin:0;font-size:15px;line-height:1.6">画像只从你确认过的事和真实记录里来，不编。称呼、身份、维度、记忆攒起来之后，这里会一层一层长出来；推断出来的会标「推断」，不对就点「改」。</p></div>' +
+      '<div id="profileList"></div>' +
+      '<h3 class="tier-lab">四我卡位</h3><div class="card"><div id="fourSelfList"></div></div>' +
+      '<h3 class="tier-lab">权力-鼓励-压力</h3><div class="card"><div id="powerGrid"></div><p class="small" id="powerNote" style="margin-top:10px">点一个格子，看它是什么意思。</p></div>';
+    var minePage = document.getElementById('page-mine');
+    if (minePage && minePage.parentNode) { minePage.parentNode.insertBefore(sec, minePage.nextSibling); }
+    else { document.body.appendChild(sec); }
+    PROFILE_SECTION = sec;
+  }
+  var SCENE_ZH = { work: '工作', commute: '通勤', rest: '休息' };
+  function profGoto(key, layer) {
+    function gotoMemory(sel) {
+      var m = document.querySelector('[data-goto="memory"]');
+      if (m) { m.click(); setTimeout(function () { var t = document.querySelector(sel); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 450); return true; }
+      return false;
+    }
+    if (key === 'tabooCount' || key === 'taboos') { if (gotoMemory('#tabooList')) return; }
+    if (typeof key === 'string' && key.indexOf('pref-') === 0 || key === 'prefs') { if (gotoMemory('#prefList')) return; }
+    if (key === 'relations') { var r = document.querySelector('[data-goto="relations"], [data-sub="relations"]'); if (r) { r.click(); return; } }
+    if (layer === 'identity') { var p = document.querySelector('[data-goto="mine"]'); if (p) { p.click(); } return; }
+    if (window.showToast) showToast('这块源头还没接入，改不了——值保持原样，不编。');
+  }
+  function renderProfile() {
+    var box = document.getElementById('profileList');
+    if (!box) return;
+    apiGet('/api/tomorrow/profile').then(function (p) {
+      if (p && Array.isArray(p.layers) && p.layers.length) {
+        var html = '';
+        p.layers.forEach(function (ly) {
+          html += '<div class="card"><h3 class="tier-lab" style="margin-top:0">' + esc(ly.name || '') + '</h3>';
+          (Array.isArray(ly.values) ? ly.values : []).forEach(function (v) {
+            var srcTag = v.source || (v.inferred ? '推断' : '');
+            var val = (v.value === null || v.value === undefined || v.value === '') ? '未设置' : v.value;
+            html += '<div class="dim-row"><span class="tx"><b>' + esc(v.label || v.key || '') +
+              (srcTag ? '<span class="dim-src">' + esc(srcTag) + '</span>' : '') +
+              '</b><span class="val">' + esc(val) + '</span></span>' +
+              '<button class="dim-edit" type="button" data-prof-key="' + esc(v.key || '') + '" data-prof-layer="' + esc(ly.key || '') + '">改</button></div>';
+          });
+          html += '</div>';
+        });
+        box.innerHTML = html;
+        box.querySelectorAll('.dim-edit').forEach(function (btn) {
+          btn.addEventListener('click', function () { profGoto(btn.getAttribute('data-prof-key'), btn.getAttribute('data-prof-layer')); });
+        });
+        return;
+      }
+      box.innerHTML = MISS_HTML;
+    });
+  }
+  /* ---- ② 批3 八模块 ---- */
+  function renderSignals() {
+    var box = document.getElementById('signalList');
+    if (!box) return;
+    apiGet('/api/tomorrow/signals').then(function (d) {
+      if (!d || !Array.isArray(d.items)) { box.innerHTML = MISS_HTML; return; }
+      if (!d.items.length) {
+        box.innerHTML = '<p class="empty-note">还没有接信号。接上日程、天气、消息这些数据源之后，这里会列出它们最后一次上报的时间；判断读的就是这份名单。</p>';
+        return;
+      }
+      box.innerHTML = d.items.map(function (s) {
+        return '<div class="mem-item" role="button" tabindex="0"><p class="txt">' + esc(s.name) + ' <span class="tag ' + (s.fresh ? 'tag-ok' : 'tag-warn') + '">' + (s.fresh ? '新鲜' : '已过期') + '</span></p>' +
+          '<p class="src">来源：' + esc(s.source || '未记录') + ' · 上次上报：' + esc(s.at || '—') + '</p>' +
+          (s.last ? '<p class="cap" hidden>最后一次内容：' + esc(s.last) + '</p>' : '') + '</div>';
+      }).join('');
+      box.querySelectorAll('.mem-item').forEach(function (row) {
+        row.addEventListener('click', function () {
+          row.classList.toggle('open');
+          var cap = row.querySelector('.cap');
+          if (cap) cap.hidden = !row.classList.contains('open');
+        });
+      });
+    });
+  }
+  function renderExtract() {
+    var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
+    if (!box) return;
+    apiGet('/api/tomorrow/extract').then(function (d) {
+      if (!d || !Array.isArray(d.items)) { box.innerHTML = MISS_HTML; if (empty) empty.hidden = true; return; }
+      box.innerHTML = d.items.map(function (c) {
+        return '<div class="mem-item"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + '</p>' +
+          '<div class="row"><button class="btn btn-primary" type="button">确认，进记忆</button><button class="btn btn-quiet" type="button">不对</button></div></div>';
+      }).join('');
+      if (empty) empty.hidden = d.items.length > 0;
+    });
+  }
+  var BRIEF = null;
+  function renderBrief() {
+    var text = document.getElementById('briefText');
+    if (!text) return;
+    apiGet('/api/tomorrow/brief-ladder').then(function (d) {
+      if (!d || !d.muse || typeof d.muse.grades !== 'object') { text.innerHTML = '<span style="color:var(--color-ink-3);font-size:13px">' + MISS + '</span>'; return; }
+      BRIEF = d.muse;
+      var grade = (function () { try { return localStorage.getItem('tm-brief-len') || null; } catch (e) { return null; } })() || BRIEF.grade || 'm';
+      text.textContent = BRIEF.grades[grade] || BRIEF.text || '';
+      var chips = document.getElementById('briefLenChips');
+      if (chips) { var all = chips.querySelectorAll('.av-chip'); for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-brief-len') === grade); }
+    });
+  }
+  function renderFourSelf() {
+    var box = document.getElementById('fourSelfList');
+    if (!box) return;
+    apiGet('/api/tomorrow/four-self').then(function (d) {
+      if (!d) { box.innerHTML = MISS_HTML; return; }
+      var selves = (d.muse && Array.isArray(d.muse.selves)) ? d.muse.selves : [];
+      if (!selves.length) {
+        box.innerHTML = '<p class="empty-note">四我还没卡位。等我从你的对话和安排里看出你在不同场合是哪个「我」在做主，这里会列出来；现在是哪个我在场，由当下的场合决定。</p>';
+        return;
+      }
+      box.innerHTML = selves.map(function (s) {
+        return '<div class="dim-row"><span class="tx"><b>' + esc(s.name) + (s.active ? '<span class="dim-src">在场</span>' : '') + '</b>' +
+          '<span class="val">' + esc((s.scenes || []).join(' · ') || '—') + '</span></span></div>';
+      }).join('');
+    });
+  }
+  function renderPower() {
+    var box = document.getElementById('powerGrid'), note = document.getElementById('powerNote');
+    if (!box) return;
+    apiGet('/api/tomorrow/power-pressure').then(function (d) {
+      if (!d) { box.innerHTML = MISS_HTML; return; }
+      var cells = (d.muse && Array.isArray(d.muse.cells)) ? d.muse.cells : [];
+      if (!cells.length) {
+        box.innerHTML = '<p class="empty-note">还没定格。等我从你和我的互动里看出我现在该多主动、多鼓励、多施压，这里会亮出当前那一格。</p>';
+        return;
+      }
+      box.innerHTML = '<div class="pp-grid">' + cells.map(function (c) {
+        return '<button class="pp-cell' + (c.active ? ' on' : '') + '" type="button" data-cell-note="' + esc(c.note || '') + '"><b>' + esc(c.label) + '</b>' + (c.active ? '<span>当前姿态</span>' : '') + '</button>';
+      }).join('') + '</div>';
+      box.querySelectorAll('.pp-cell').forEach(function (btn) {
+        btn.addEventListener('click', function () { if (note) note.textContent = btn.getAttribute('data-cell-note') || '这一格的意思还没有说明。'; });
+      });
+    });
+  }
+  function renderGrowth() {
+    var text = document.getElementById('growthText'), list = document.getElementById('growthList');
+    if (!text || !list) return;
+    apiGet('/api/tomorrow/growth').then(function (d) {
+      if (!d) { text.textContent = MISS; list.innerHTML = ''; return; }
+      var m = d.muse || {};
+      if (!(m.graduated || []).length && !(m.stepped || []).length) {
+        text.textContent = '还没有成长的记录。照见攒出发现、你走过最小一步、某一类毕业之后，这里会写你长成了什么样；不记分数、不排进度。';
+        list.innerHTML = '';
+        return;
+      }
+      text.textContent = m.text || '';
+      list.innerHTML = (m.graduated || []).map(function (g) { return '<div class="dim-row"><span class="tx"><b>' + esc(g) + ' <span class="tag tag-ok">已毕业</span></b></span></div>'; }).join('') +
+        (m.stepped || []).map(function (s) { return '<div class="dim-row"><span class="tx"><b>' + esc(s) + ' <span class="tag tag-brief">已走最小一步</span></b></span></div>'; }).join('');
+    });
+  }
+  function renderQuota() {
+    var text = document.getElementById('quotaText');
+    if (!text) return;
+    apiGet('/api/tomorrow/quota').then(function (d) {
+      if (!d) { text.textContent = MISS; return; }
+      text.textContent = d.note || '正常：该附和就附和，该问就问。';
+    });
+  }
+  var N6_FACTS = null;
+  function n6LoadFacts() {
+    if (N6_FACTS) return Promise.resolve(N6_FACTS);
+    return apiGet('/api/tomorrow/memory?scope=global').then(function (d) {
+      var arr = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+      N6_FACTS = {};
+      arr.forEach(function (f) { N6_FACTS[String(f.text || '').trim()] = { id: f.factId, version: Number(f.version) || 1 }; });
+      return N6_FACTS;
+    });
+  }
+  function attachRefreshButtons() {
+    var list = document.getElementById('factList');
+    if (!list) return;
+    var rows = list.querySelectorAll('.mem-item');
+    if (!rows.length) return;
+    n6LoadFacts().then(function () {
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (row.getAttribute('data-n6-refresh')) continue;
+        var txtEl = row.querySelector('.txt');
+        var raw = txtEl ? txtEl.textContent : '';
+        var text = raw.replace(/用户声明 · 未核实/g, '').replace(/[‹›\s]+$/, '').trim();
+        var rec = N6_FACTS && N6_FACTS[text];
+        var capEl = row.querySelector('.cap');
+        var capVer = 0;
+        if (capEl) { var m = /版本 v(\d+)/.exec(capEl.textContent || ''); if (m) capVer = Number(m[1]); }
+        var fid = rec ? rec.id : null;
+        var ver = rec ? rec.version : capVer;
+        var rowEl = row.querySelector('.row');
+        if (!fid || !ver || !rowEl) continue;
+        row.setAttribute('data-n6-refresh', '1');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-quiet';
+        btn.textContent = '刷新';
+        btn.addEventListener('click', (function (fid2, row2, ver2) {
+          return function () {
+            var self = this, was = self.textContent;
+            self.disabled = true; self.textContent = '正在核对…';
+            var done = function () { self.disabled = false; self.textContent = was; };
+            if (!window.TomorrowAPI) { done(); return; }
+            TomorrowAPI.post('/api/tomorrow/memory/' + encodeURIComponent(fid2) + '/refresh', { version: ver2, evidence: '手动核对' }).then(function (out) {
+              if (!out) { if (window.showToast) showToast('没核对上，稍后再试（事实不动）'); done(); return; }
+              var src = (out.fact && out.fact.source) || '刷新 · 核对';
+              var ps = row2.querySelectorAll('p');
+              for (var pi = 0; pi < ps.length; pi++) {
+                if (ps[pi].textContent.indexOf('来源') === 0) { ps[pi].textContent = src + ' · 上次核对：刚刚'; break; }
+              }
+              if (window.showToast) showToast(out.changed ? '已更新' : '还是对的（规则版：无模型重推，仅核对）');
+              done();
+            });
+          };
+        })(fid, row, ver));
+        rowEl.appendChild(btn);
+      }
+    });
+  }
+  var factObs = document.getElementById('factList') ? new MutationObserver(function () { attachRefreshButtons(); }) : null;
+  if (factObs) factObs.observe(document.getElementById('factList'), { childList: true, subtree: false });
+
+  /* ---- 锚点落位 + 入口 ---- */
+  function mountAll() {
+    if (!document.getElementById('signalList')) {
+      var sig = document.createElement('div');
+      sig.innerHTML = '<h3 class="tier-lab">信号 · 判断读的输入</h3>' + card('', 'signalList');
+      var atlasAnchor = document.getElementById('atlasList');
+      if (atlasAnchor) { atlasAnchor.parentNode.insertBefore(sig.firstChild, atlasAnchor.parentNode.firstChild); var sc = atlasAnchor.closest('.card'); if (sc) sc.parentNode.insertBefore(sig.lastChild, sc); }
+    }
+    if (!document.getElementById('extractList')) {
+      var ex = document.createElement('div');
+      ex.innerHTML = '<div class="card" style="margin-bottom:14px"><h3 style="font-size:var(--text-base);margin-bottom:4px">自动抽取 · 待确认</h3><div id="extractList"></div><p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有自动抽取到的内容。聊着聊着，我会把值得记住的抽出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p></div>';
+      var fAnchor = document.getElementById('factList');
+      if (fAnchor) { var fc = fAnchor.closest('.card'); if (fc) fc.parentNode.insertBefore(ex.firstChild, fc); }
+    }
+    if (!document.getElementById('briefCard')) {
+      var bc = document.createElement('article');
+      bc.className = 'card';
+      bc.id = 'briefCard';
+      bc.style.margin = '0 0 14px';
+      bc.innerHTML = '<div class="top"><span class="tag tag-brief">简洁形态 · 简报</span><span class="time">今天</span></div><h3>今日简报</h3>' +
+        '<div class="av-chips" role="group" aria-label="简报长度" id="briefLenChips">' +
+        '<button class="av-chip" type="button" data-brief-len="s">一句话</button><button class="av-chip on" type="button" data-brief-len="m">三句</button><button class="av-chip" type="button" data-brief-len="l">展开</button></div>' +
+        '<p id="briefText" style="font-size:17px;line-height:1.6;margin:8px 0 0"></p>';
+      var tAnchor = document.getElementById('todayCards');
+      if (tAnchor) tAnchor.parentNode.insertBefore(bc, tAnchor);
+    }
+    if (!document.getElementById('growthText')) {
+      var g = document.createElement('div');
+      g.innerHTML = '<h3 style="font-size:var(--text-base);margin:18px 0 8px">成长</h3><div class="card"><p id="growthText" style="margin:0;font-size:15px;line-height:1.6"></p><div id="growthList" style="margin-top:6px"></div></div>';
+      var iAnchor = document.getElementById('insightList');
+      if (iAnchor) { var ic = iAnchor.closest('.card') || iAnchor; ic.parentNode.appendChild(g.firstChild); ic.parentNode.appendChild(g.lastChild); }
+    }
+    if (!document.getElementById('quotaText')) {
+      var q = document.createElement('div');
+      q.innerHTML = '<h2 class="sec-title">提问节奏</h2><div class="card"><p id="quotaText" style="margin:0;font-size:15px;line-height:1.6"></p><p class="small" id="quotaNote" style="margin-top:6px">迎合有个配额：附和多了，Tomorrow 会先问一句、再说真话——迎合不附和。配额用完不是惩罚，是提醒我该认真问你了。</p></div>';
+      var pAnchor = document.getElementById('minePrefList') || document.getElementById('notifyCard');
+      if (pAnchor) { var pc = pAnchor.closest('.card') || pAnchor; pc.parentNode.insertBefore(q.firstChild, pc); pc.parentNode.insertBefore(q.lastChild, pc); }
+    }
+    ensureProfilePage();
+    /* 我的页入口：我的画像 */
+    if (!document.querySelector('[data-sub="profile"]')) {
+      var mineEntry = document.createElement('button');
+      mineEntry.type = 'button';
+      mineEntry.className = 'mine-row';
+      mineEntry.setAttribute('data-sub', 'profile');
+      mineEntry.innerHTML = '<span class="t"><b>我的画像 · 四层推断</b><span class="sub">从你的资料、维度和记录里长出来的画像，推断的会标出来</span></span><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+      var entryAnchor = document.querySelector('.mine-row[data-sub]');
+      if (entryAnchor && entryAnchor.parentNode) entryAnchor.parentNode.insertBefore(mineEntry, entryAnchor);
+    }
+    renderSignals(); renderExtract(); renderBrief(); renderFourSelf(); renderPower(); renderGrowth(); renderQuota(); renderProfile();
+    setTimeout(attachRefreshButtons, 800); /* 主 IIFE 启动渲染已就绪的事实行直接补按钮 */
+  }
+  function openProfile() {
+    ensureProfilePage();
+    PROFILE_SECTION.hidden = false;
+    renderProfile(); renderFourSelf(); renderPower();
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    if (t.getAttribute && t.getAttribute('data-sub') === 'profile') { openProfile(); return; }
+    if (t.getAttribute && t.getAttribute('data-subclose') === 'profile') { if (PROFILE_SECTION) PROFILE_SECTION.hidden = true; return; }
+    var bp = t.closest ? t.closest('#briefLenChips [data-brief-len]') : null;
+    if (bp && BRIEF) {
+      var g = bp.getAttribute('data-brief-len');
+      try { localStorage.setItem('tm-brief-len', g); } catch (e2) {}
+      var tx = document.getElementById('briefText');
+      if (tx) tx.textContent = BRIEF.grades[g] || '';
+      var chips = document.getElementById('briefLenChips');
+      if (chips) { var all = chips.querySelectorAll('.av-chip'); for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === bp); }
+    }
+  });
+  mountAll();
 })();
 </script>
 </body>
