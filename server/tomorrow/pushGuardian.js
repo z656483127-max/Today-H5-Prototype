@@ -42,23 +42,61 @@ export function intervalThrottle({ lastPushAt, now = Date.now(), minIntervalMs =
   return { blocked: false, waitMs: 0 };
 }
 
+// O21 简报时间偏好（defer9，纯函数）：偏好文本同时含「9 点」（左边界防「19 点」误命中）与「明天/明早」
+// → 9 点前不推；9 点后当天正常推。
+// 语义修正（代码审核 HIGH）：原实现返回「下一个 9 点」（9 点后=明天），配合 guardianTick 的 now<next9 判断
+// 会导致 9 点后全天被拦（5 分钟 tick 只有恰好 09:00:00.000 放行）=偏好打开即永不推送。
+// 正确语义：「明天的事明天 9 点再推」= 9 点前别打扰，9 点后正常。
+export function defer9Check({ now = new Date(), prefs = [] } = {}) {
+  const d = now instanceof Date ? now : new Date(now);
+  const nowMs = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const textOf = (p) => (p && typeof p === 'object' ? String(p.text || '') : String(p || ''));
+  const hasDefer9 = (Array.isArray(prefs) ? prefs : []).some((p) => /(^|[^0-9])9\s*点/.test(textOf(p)) && /明天|明早/.test(textOf(p)));
+  if (!hasDefer9) return { deferUntilNext9: false };
+  const today9 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0, 0, 0).getTime();
+  // 今天 9 点前 → 延后到 9 点；9 点后 → 放行（当天正常推）
+  return { deferUntilNext9: nowMs < today9, next9Ms: today9 };
+}
+
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now() } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
   const pushService = createPushService({ env });
   const vapid = pushService.ensureConfigured();
   if (!vapid.ok) return { ok: false, code: vapid.code, message: vapid.message };
+  // 红线审核 G：push store 损坏不能伪装成「无订阅」（fail-closed）——先校验文件可解析
+  try {
+    const raw = fs.readFileSync(pushService.filePath, 'utf8');
+    const st = JSON.parse(raw);
+    if (!st || !Array.isArray(st.subs)) return { ok: false, code: 'storage_error', note: 'push store 损坏，本轮不推（fail-closed）' };
+  } catch (e) {
+    if (!e || e.code !== 'ENOENT') return { ok: false, code: 'storage_error', note: 'push store 读取失败，本轮不推（fail-closed）' };
+  }
   if (!pushService.listByActor(actor).length) return { ok: true, skipped: 'no_subscriptions' };
 
-  // G8 每日上限（打断防轰炸）
+  // G8 每日上限（打断防轰炸）；红线审核 G：day_state 读失败按 0 会放行推送 → fail-closed。
+  // 例外：表未建（no such table）= 空状态（测试/新库），按 0 继续；真损坏/读错才拦。
   const ds = readDayState({ actor, fields: ['deliveredToday', 'interrupted'] });
-  const vals = ds.ok ? ds.values : {};
+  let vals = {};
+  if (ds && ds.ok) {
+    vals = ds.values || {};
+  } else if (!(ds && /no such table/i.test(String(ds.error || '')))) {
+    return { ok: false, code: 'storage_error', note: '全局状态读失败，本轮不推（fail-closed）' };
+  }
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
   if (delivered >= DAILY_CAP) return { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
   // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（不区分急事——dueAt 未进 entry，急事判据留给批次 4）
   if (interrupted >= INTERRUPT_LIMIT) {
     return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
+  }
+
+  // O21 简报时间偏好（defer9）：读显式偏好 → 距下一个 9 点还早（现在 < next9Ms）→ 按住，9 点再推
+  let prefs = [];
+  try { prefs = store.explicitPrefs.listByOwner(actor); } catch (_) { prefs = []; }
+  const d9 = defer9Check({ now: new Date(nowMs), prefs });
+  if (d9.deferUntilNext9 && nowMs < d9.next9Ms) {
+    return { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
   }
 
   // M09 推送间隔下限：距上次推送不足 90 分钟 → 本轮跳过（在 G8/G7 之后）
@@ -72,7 +110,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const sceneVal = createSceneStore().get(actor).scene;
   const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
   let rules = [];
-  try { rules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch (_) { rules = []; }
+  // 红线审核 G：屏蔽链读失败不能按「无规则」放行（用户已屏蔽的条目会被推送）→ fail-closed
+  try { rules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch (_) {
+    return { ok: false, code: 'storage_error', note: '屏蔽链读失败，本轮不推（fail-closed）' };
+  }
   const fbS = defaultFeedbackStore().fresh();
   const tasks = store.tasks.list({ limit: 100 }).filter((t) => t && t.taskType === 'plan' && t.result);
   const snapInput = tasks.map((t) => {
@@ -98,7 +139,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     });
     removed += r.removed;
     if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
-    else skipped.push({ taskId: entry.taskId, reason: r.reason || 'fail' });
+    else skipped.push({ taskId: entry.taskId, reason: r.reason || 'fail', failures: r.failures || [] });
   }
   // 推后计数（G8）
   if (sent.length) {

@@ -6,6 +6,7 @@ import { systemPrompt } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { store as appStore } from '@/server/store';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
@@ -24,6 +25,19 @@ export const maxDuration = 120;
 // 记忆三档注入（2026-11-30，Claude 设计）：从 memory 域读 global 的有效事实，
 // 经 tier（常驻/索引/按需）分档 + R1-R5 规则检索 + 预算裁剪，拼进单条 system 动态段。
 // 禁忌 fact 不进 persona（禁忌走屏蔽链）；taboo 只取主题名常驻（见 inject）。
+// G1 个人档案：称呼从偏好读（「称呼：X」→ X），读不到保持 '你'。
+// 与 /api/tomorrow/profile 同口径：userName 存为 explicitPrefs 偏好文本「称呼：X」。
+function readOwnerUserName(actor) {
+  try {
+    const prefs = appStore.explicitPrefs.listByOwner(actor) || [];
+    for (const p of prefs) {
+      const m = /^称呼：(.+)$/.exec(String(p.text || '').trim());
+      if (m && m[1].trim()) return m[1].trim();
+    }
+  } catch (_) { /* 偏好读失败只影响称呼，退回 '你' */ }
+  return '你';
+}
+
 function loadOwnerMemories(actor, userText, indexOmitted) {
   try {
     const mem = createMemoryStore();
@@ -64,7 +78,7 @@ function loadOwnerMemories(actor, userText, indexOmitted) {
       retrieved: ret.items,
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
       nowText: now(),
-      userName: '你',
+      userName: readOwnerUserName(actor),
       agentName: 'Tomorrow',
       retrievalTexts,
     });

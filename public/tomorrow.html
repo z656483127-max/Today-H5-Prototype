@@ -3420,6 +3420,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       risks: "/api/tomorrow/risk-watch", layout: "/api/tomorrow/layout", feedback: "/api/tomorrow/feedback",
       feedbackSummary: "/api/tomorrow/feedback" /* N1 TODO：summary 形状映射暂用 feedback 列表 */,
       calendar: "/api/tomorrow/calendar",
+      conversations: "/api/tomorrow/conversations" /* X11：旁聊改名/删除后端同步（本机 S.convs 仍是权威，后端是增强） */,
       pushVapid: "/api/tomorrow/push/vapid", pushSubscribe: "/api/tomorrow/push", pushUnsubscribe: "/api/tomorrow/push"
     },
     base: function(){
@@ -4495,6 +4496,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       S.prefs[key] = !S.prefs[key];
       sw.setAttribute("aria-checked", S.prefs[key] ? "true" : "false");
       save();
+      TomorrowAPI.post("/api/tomorrow/settings", { voice: { asr: !!S.prefs.voiceCaps, tts: !!S.prefs.typeRead, read: !!S.prefs.voiceRead } }).catch(function(){}); /* O8+J2 后端同步·失败静默：asr=语音显示字幕 / tts=打字回复朗读 / read=语音朗读回复 */
       if(key === "voiceCaps"){ vsTranscript.hidden = !S.prefs.voiceCaps; vsCaps.setAttribute("aria-pressed", S.prefs.voiceCaps ? "true" : "false"); }
       showToast("「" + sw.getAttribute("data-pref") + "」已" + (S.prefs[key] ? "打开" : "关闭"));
     });
@@ -7134,7 +7136,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var rootEl = document.documentElement;
   var THEME_HEX = "#008aff";
   var AP_MODE = (S.appearanceMode === "light" || S.appearanceMode === "dark" || S.appearanceMode === "system") ? S.appearanceMode : "system";
-  function persistMode(){ S.appearanceMode = AP_MODE; save(); }
+  function persistMode(){ S.appearanceMode = AP_MODE; save(); TomorrowAPI.post("/api/tomorrow/settings", { theme: AP_MODE }).catch(function(){}); /* O8+J2 后端同步·失败静默 */ }
   rootEl.setAttribute("data-avsize", "medium");
   var mqDark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function hxRgb(h){ h = h.replace("#", ""); return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
@@ -7474,6 +7476,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(conv.kind === "side" && !conv.title){
       var ms = convMsgs(conv);
       for(var i = 0; i < ms.length; i++){ if(ms[i].user){ conv.title = ms[i].text.slice(0, 14); break; } }
+      if(conv.title){ convSyncUpsert(conv); } /* X11：首条用户消息定标题后同步后端（失败静默，本机为准） */
     }
   }
   function rebindChat(){
@@ -7553,10 +7556,99 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function newSideConv(){
     var conv = { id:"side-" + Date.now().toString(36), kind:"side", title:"", html:"", updated:Date.now() };
     S.convs.push(conv); save();
+    convSyncUpsert(conv); /* X11：新建旁聊同步后端（标题暂为「新旁聊」，首条消息后再同步真标题） */
     logActivity("对话 · 开了一个新旁聊");
     switchConv(conv.id, true);
     showToast("开了个新旁聊，和主对话分开记");
   }
+  /* ---------- 旁聊改名 / 删除（X11：本机为主，后端同步是增强） ----------
+     UI：右键（桌面）或长按（触屏）旁聊条目 → 浮动菜单「改名 / 删除」；改名用系统输入框，删除先确认（明确入口，防误触）。
+     落盘顺序：先改本机 S.convs 并 save()，再 apiOn() 时 POST/DELETE 同步后端（后端是增强）；
+     同步失败静默（本机逻辑保留，不假装成功、也不阻断本机操作）。 */
+  function convSyncUpsert(c){
+    if(!c || c.kind !== "side" || !apiOn()){ return; }
+    try { TomorrowAPI.post(TomorrowAPI.endpoints.conversations, { id:c.id, title:convTitle(c) }).catch(function(){}); } catch(e){}
+  }
+  function convSyncDelete(id){
+    if(!apiOn()){ return; }
+    try { TomorrowAPI.del(TomorrowAPI.endpoints.conversations + "?id=" + encodeURIComponent(id)).catch(function(){}); } catch(e){}
+  }
+  function renameConv(id){
+    var c = convById(id); if(!c || c.kind === "main"){ return; }
+    var cur = convTitle(c);
+    var t = window.prompt("给这个旁聊起个名字（现在叫「" + cur + "」）：", cur);
+    if(t === null){ return; }
+    t = String(t).trim().slice(0, 40);
+    if(!t || t === cur){ return; }
+    c.title = t; save(); renderConvLists();
+    logActivity("对话 · 改了旁聊标题");
+    convSyncUpsert(c);
+    showToast("标题已改");
+  }
+  function deleteConv(id){
+    var c = convById(id); if(!c || c.kind === "main"){ return; }
+    if(!window.confirm("删除旁聊「" + convTitle(c) + "」？里面聊的内容会一起删掉，主对话不受影响。")){ return; }
+    if(S.activeConv === id){ switchConv("main"); }
+    S.convs = S.convs.filter(function(x){ return x.id !== id; });
+    delete convFrags[id];
+    save(); renderConvLists();
+    logActivity("对话 · 删了一个旁聊");
+    convSyncDelete(id);
+    showToast("旁聊已删除");
+  }
+  /* 右键 / 长按旁聊条目打开的浮动菜单（JS 构建，不占 HTML/CSS） */
+  var convMenuEl = null, convMenuCtx = null;
+  var convMenuJustOpened = false, convLpTimer = null, convLpConv = null, convLpX = 0, convLpY = 0;
+  function buildConvMenu(){
+    if(convMenuEl){ return convMenuEl; }
+    convMenuEl = document.createElement("div");
+    convMenuEl.setAttribute("role", "menu");
+    convMenuEl.style.cssText = "position:fixed;z-index:60;display:none;min-width:150px;padding:6px;border-radius:14px;" +
+      "background:var(--color-surface);border:1px solid var(--color-line-soft);box-shadow:var(--shadow-dialog);";
+    function mkItem(label, danger, fn){
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = label;
+      b.style.cssText = "display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:10px;background:transparent;" +
+        "font-size:15px;line-height:1.4;cursor:pointer;color:" + (danger ? "var(--color-danger)" : "var(--color-ink-1)") + ";";
+      b.addEventListener("mouseenter", function(){ b.style.background = "var(--color-fill)"; });
+      b.addEventListener("mouseleave", function(){ b.style.background = "transparent"; });
+      b.addEventListener("click", function(e){
+        e.stopPropagation();
+        var c = convMenuCtx; closeConvMenu();
+        if(c){ fn(c.id); }
+      });
+      convMenuEl.appendChild(b);
+    }
+    mkItem("改名", false, renameConv);
+    mkItem("删除", true, deleteConv);
+    document.body.appendChild(convMenuEl);
+    return convMenuEl;
+  }
+  function openConvMenu(conv, anchor, suppressClick){
+    if(!conv || conv.kind !== "side"){ return; }
+    if(convMenuEl && convMenuEl.style.display !== "none" && convMenuCtx === conv){ return; }
+    var menu = buildConvMenu();
+    convMenuCtx = conv;
+    convMenuJustOpened = !!suppressClick;
+    menu.style.display = "block";
+    var r = anchor.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left = Math.max(12, Math.min(r.left, vw - 150 - 12));
+    var top = r.bottom + 6;
+    if(top + 100 > vh - 12){ top = Math.max(12, r.top - 106); }
+    menu.style.left = left + "px"; menu.style.top = top + "px";
+    if(navigator.vibrate){ try { navigator.vibrate(8); } catch(e){} }
+  }
+  function closeConvMenu(){ convMenuCtx = null; convMenuJustOpened = false; if(convMenuEl){ convMenuEl.style.display = "none"; } }
+  document.addEventListener("click", function(e){
+    if(convMenuEl && convMenuEl.style.display !== "none" && !convMenuEl.contains(e.target)){ closeConvMenu(); }
+  });
+  document.addEventListener("keydown", function(e){ if(e.key === "Escape"){ closeConvMenu(); } });
+  document.addEventListener("pointerup", function(){ if(convLpTimer){ clearTimeout(convLpTimer); convLpTimer = null; } });
+  document.addEventListener("pointercancel", function(){ if(convLpTimer){ clearTimeout(convLpTimer); convLpTimer = null; } });
+  document.addEventListener("pointermove", function(e){
+    if(convLpTimer && (Math.abs(e.clientX - convLpX) > 10 || Math.abs(e.clientY - convLpY) > 10)){ clearTimeout(convLpTimer); convLpTimer = null; }
+  });
   function convMatches(conv, q){
     if(!q){ return true; }
     var ql = q.toLowerCase();
@@ -7573,7 +7665,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $(".ct", btn).textContent = convTitle(conv);
     $(".cp", btn).textContent = prev.slice(0, 42);
     btn.setAttribute("aria-label", "切换到" + convTitle(conv));
-    btn.addEventListener("click", function(){ switchConv(conv.id); });
+    btn.addEventListener("click", function(){
+      if(convMenuJustOpened){ convMenuJustOpened = false; return; } /* 长按刚开过菜单：吞掉这一次点击，不切对话 */
+      switchConv(conv.id);
+    });
+    if(conv.kind === "side"){
+      btn.setAttribute("aria-haspopup", "menu");
+      btn.addEventListener("contextmenu", function(e){ e.preventDefault(); openConvMenu(conv, btn, false); });
+      btn.addEventListener("pointerdown", function(e){
+        if(e.pointerType === "mouse"){ return; } /* 桌面右键已走 contextmenu，长按只给触屏 / 触控笔 */
+        convLpConv = conv; convLpX = e.clientX; convLpY = e.clientY;
+        if(convLpTimer){ clearTimeout(convLpTimer); }
+        convLpTimer = setTimeout(function(){
+          convLpTimer = null;
+          if(convLpConv && convById(convLpConv.id) && document.body.contains(btn)){ openConvMenu(convLpConv, btn, true); }
+        }, 480);
+      });
+    }
     return btn;
   }
   function renderConvLists(){
