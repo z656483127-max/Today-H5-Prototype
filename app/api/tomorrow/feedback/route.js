@@ -4,6 +4,7 @@ import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { store } from '@/server/store';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { recordFeedbackSaved } from '@/server/tomorrow/events/ingest';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,5 +47,7 @@ export async function POST(request) {
     comment: body.comment,
   });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'conflict' ? 'demo.conflict' : 'demo.invalid_input', message: r.message }, { status: r.code === 'conflict' ? 409 : 400 });
+  // 期二埋点⑥：反馈写成功 → 中档事件（唯一中档入口）
+  try { recordFeedbackSaved({ actor: session.actor, fb: r.feedback }); } catch(_) { /* 事件丢失只丢溯源 */ }
   return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true });
 }

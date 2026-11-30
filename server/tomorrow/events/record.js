@@ -23,7 +23,8 @@ function nowIso() { return new Date().toISOString(); }
 // 核心写入：幂等 + 规则5 + 投影登记
 // tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
 // project: [{target, targetId}]
-export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [] } = {}) {
+// forceNew：true 时跳过幂等（版本链等每次都要一条的事件）——eventId 带唯一后缀
+export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false } = {}) {
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
   const db = getDb();
   const t1 = (tags.T1 && tags.T1.value) || '';
@@ -33,7 +34,9 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
   // 规则1 序号：四项全空（纯寒暄）时各自独立——seq 用文本 hash + 时间毫秒（同天同句同毫秒才会撞，可忽略）
   const seq = (!t1 && !t2 && !t3 && !t5) ? hash16(String(text || '') + '|' + String(recordedAt)) : '';
   const identityKey = identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq });
-  const eventId = eventIdOf(actor, identityKey);
+  const eventId = forceNew
+    ? 'evt-' + hash16('evt|' + String(actor || '') + '|' + identityKey + '|' + String(recordedAt) + '|' + Math.random().toString(36).slice(2, 8))
+    : eventIdOf(actor, identityKey);
 
   // 规则5：14 天内真超集
   let link = { supersedes: null, mode: null };

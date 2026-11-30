@@ -49,10 +49,15 @@ export function recordPlanConfirmed({ actor, run, task }) {
     if (p && p.name) project.push({ target: 'relation', targetId: p.name });
   }
   project.push({ target: 'state', targetId: 'load' });
-  return recordEvent({
+  const res = recordEvent({
     actor, channel: 'plan', occurredAt: (firstWhen ? dueOf(firstWhen).dueAt : null) || new Date().toISOString(),
     text, tags, depth: 'deep', project,
   });
+  // 032 投影回填：tasks.event_id ← 事件 id（任务在 sqlite，加列回填；旧任务 NULL=无事件源）
+  if (res.ok && res.eventId && task && task.id) {
+    try { getDbForSupersede().prepare('UPDATE tasks SET event_id=? WHERE id=?').run(res.eventId, task.id); } catch(_) {}
+  }
+  return res;
 }
 
 // ② memory POST：记忆写成功 → 深档事件（投影=记忆+关系(subject=other)+画像）
@@ -110,4 +115,57 @@ function getDbForSupersede() {
   const db = new DatabaseSync(path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'app.sqlite'));
   globalThis.__todaySqlite = db;
   return db;
+}
+
+// G5 记忆版本链（施工任务书 §三）：改记忆时旧版本原文写事件，supersedes 指上一条；
+// memory.json 照常覆盖（不改现有逻辑，零回归）。forceNew 保证每次修改一条新事件。
+export function recordMemoryVersion({ actor, oldFact, newFact }) {
+  const text = (oldFact && oldFact.text) || '';
+  const tags = buildTags({ text, when: null, domain: (oldFact && oldFact.domain) || null, trust: 'spoken', channel: 'memory', subject: (oldFact && oldFact.subject) || 'self' });
+  let supersedes = null;
+  try {
+    const db = getDbForSupersede();
+    const row = db.prepare("SELECT event_id FROM tomorrow_events WHERE actor=? AND channel='memory' AND text=? ORDER BY recorded_at DESC LIMIT 1").get(actor, text);
+    if (row) supersedes = row.event_id;
+  } catch (_) {}
+  return recordEvent({
+    actor, channel: 'memory', occurredAt: new Date().toISOString(),
+    text, tags, depth: 'deep', supersedes, forceNew: true,
+    project: newFact && newFact.factId ? [{ target: 'memory', targetId: newFact.factId }] : [],
+  });
+}
+
+// ⑤ relations POST：关系写成功 → 深档事件
+export function recordRelationSaved({ actor, edge }) {
+  const names = [];
+  if (edge && edge.from) names.push(edge.from);
+  if (edge && edge.to) names.push(edge.to);
+  const text = names.filter((n) => n !== '我' && n !== actor).join('与') || ((edge && edge.note) || '');
+  const tags = buildTags({ text, when: null, domain: 'relation', trust: 'spoken', channel: 'relation' });
+  return recordEvent({
+    actor, channel: 'relation', occurredAt: new Date().toISOString(),
+    text, tags, depth: 'deep',
+    project: edge && edge.id ? [{ target: 'relation', targetId: edge.id }] : [],
+  });
+}
+
+// ⑥ feedback POST：反馈写成功 → 中档事件（唯一中档入口，施工任务书）
+export function recordFeedbackSaved({ actor, fb }) {
+  const text = (fb && fb.kind === 'rating') ? ('反馈：' + (fb.rating || '') + (Array.isArray(fb.reasons) && fb.reasons.length ? '（' + fb.reasons.join('、') + '）' : '')) : ((fb && fb.emoji) ? ('反应：' + fb.emoji) : '反馈');
+  const tags = buildTags({ text, when: null, domain: null, trust: 'spoken', channel: 'feedback' });
+  return recordEvent({
+    actor, channel: 'feedback', occurredAt: new Date().toISOString(),
+    text: (fb && fb.comment) || text, tags, depth: 'mid',
+    project: fb && fb.feedbackId ? [{ target: 'judgment', targetId: fb.feedbackId }] : [],
+  });
+}
+
+// G4 被检索回写（施工任务书 §三）：检索命中写 channel=system、depth=shallow 的「被检索」事件；
+// 不回写 memory.json（chat 热路径不抢锁、GET 零写入）。forceNew 保证每次检索一条（索引「最近被用到」查这个）。
+export function recordRetrievalEvents({ actor, items }) {
+  const ids = (items || []).map((i) => i && i.factId).filter(Boolean);
+  if (!ids.length) return { ok: false, skipped: true };
+  const text = '检索命中：' + ids.join(',');
+  const tags = buildTags({ text: '被检索的记忆', when: null, domain: null, trust: 'system', channel: 'system' });
+  return recordEvent({ actor, channel: 'system', occurredAt: new Date().toISOString(), text, tags, depth: 'shallow', forceNew: true });
 }

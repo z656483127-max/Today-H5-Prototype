@@ -13,6 +13,7 @@ import { residentOf } from '@/server/tomorrow/memory/tier.js';
 import { assembleSystemDynamic } from '@/server/tomorrow/memory/inject.js';
 import { retrieveMemory } from '@/server/tomorrow/memory/retrieve.js';
 import { createRelationStore } from '@/server/tomorrow/relationGraph.js';
+import { recordRetrievalEvents } from '@/server/tomorrow/events/ingest.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,10 @@ function loadOwnerMemories(actor, userText, indexOmitted) {
       }
     } catch (_) {}
     const ret = retrieveMemory({ facts, versions: [], userText, personNames, indexOmitted });
+    // G4 被检索回写（期二）：命中写 system/shallow 事件（不回写 memory.json——GET 零写入）
+    if (ret && ret.items && ret.items.length) {
+      try { recordRetrievalEvents({ actor, items: ret.items }); } catch(_) { /* 事件丢失只丢溯源 */ }
+    }
     const assembled = assembleSystemDynamic({
       residents: residentOf(facts),
       allFacts: facts,

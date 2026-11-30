@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createRelationStore } from '@/server/tomorrow/relationGraph';
+import { recordRelationSaved } from '@/server/tomorrow/events/ingest';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // B1b #44 关系库端点：GET 按 depth 分组返回（readForOwner，读不限流）；
@@ -65,6 +66,8 @@ export async function POST(request) {
     r = store.upsert(session.actor, { from: body.from, to: body.to, kind: body.kind, depth: body.depth, strength: body.strength });
   }
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.' + r.code, message: r.message }, { status: STATUS[r.code] || 500 });
+  // 期二埋点⑤：关系写成功 → 深档事件（尽力而为）
+  if (r.edge || r.ok) { try { recordRelationSaved({ actor: session.actor, edge: r.edge || { from: body.from, to: body.to } }); } catch(_) { /* 事件丢失只丢溯源 */ } }
   return NextResponse.json(r, { status: 200 });
 }
 
