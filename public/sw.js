@@ -1,13 +1,19 @@
-// Tomorrow SW —— 摘除版（2026-11-30）：旧 UI 时代的缓存 Worker 全面摘除。
-// 行为：安装/激活时清空全部缓存并注销自己，让浏览器永久不再缓存 muse 页面。
-// 用户决策：直接摘除旧的；新 UI 需要旧功能时从旧 UI 归档（D:\chatgpt today验证路径\旧UI归档-20261130\）扫。
-// 推送订阅后续若重启，会用新的 SW 策略（页面永不缓存），届时另起版本。
-const VERSION = 'tomorrow-pwa-removed-v3';
+// Tomorrow Service Worker —— v4（2026-11-30 · 修 G4）
+// 三个要求一次满足：
+//   ① 正常注册并长期存活（推送必须：push / notificationclick 事件需要活的 Worker）
+//   ② 不缓存 muse 页面（只缓存 manifest + 图标；UI 高频更新，缓存页面会让用户吃到旧版）
+//   ③ install 时清一次旧缓存（把用户浏览器里 v1 时代缓存的旧 UI 页面清掉）
+// 历史：v1 缓存页面→用户看旧 UI；v2 去页面缓存但旧 SW 未更新；v3 自杀版→推送失效（G4）；v4 恢复并被 Claude 复核。
+const VERSION = 'tomorrow-pwa-v4';
+const CORE_ASSETS = ['/manifest.json', '/icon-192.png', '/icon-512.png'];
+const DEFAULT_URL = '/tomorrow-muse.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k)))) // ③ 清旧缓存（含 v1 的 muse 页面）
+      .then(() => caches.open(VERSION))
+      .then((cache) => cache.addAll(CORE_ASSETS)) // ② 只预缓存图标/manifest
       .then(() => self.skipWaiting())
   );
 });
@@ -15,11 +21,59 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
-      .then(() => self.registration.unregister())
-      .catch(() => self.registration.unregister())
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()) // ① 正常存活，不 unregister
   );
 });
 
-// 任何请求一律直连网络，零拦截
-self.addEventListener('fetch', () => {});
+// 静态资源 cache-first；页面 / API / 流一律网络直连（零拦截，杜绝旧页面）
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (!CORE_ASSETS.includes(url.pathname)) return;
+  event.respondWith(
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+      }
+      return res;
+    }))
+  );
+});
+
+// ① 推送接收（恢复 G4 前的推送能力）：payload = { title, body, url?, tag?, data? }
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
+  const title = payload.title || 'Tomorrow';
+  const options = {
+    body: payload.body || '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: payload.tag || undefined,
+    data: payload.data || { url: payload.url || DEFAULT_URL },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// ① 点击通知跳转（优先复用已开窗口）
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || DEFAULT_URL;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        try {
+          if (client.url && new URL(client.url).origin === self.location.origin) {
+            client.focus();
+            return client.navigate ? client.navigate(target) : undefined;
+          }
+        } catch (e) { /* ignore */ }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
