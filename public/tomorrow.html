@@ -4983,11 +4983,35 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
     });
   }
+  /* ---------- 中回路成捆（M13）：后端 bundlePlan 聚合 → 「可以并起来的事」 ---------- */
+  function renderInsightBundles(box){
+    if(!apiOn()){ return; }
+    TomorrowAPI.get("/api/tomorrow/insight/bundles").then(function(d){
+      if(!d || !Array.isArray(d.bundles) || !d.bundles.length){ return; }
+      var head = document.createElement("h3");
+      head.className = "tier-lab"; head.textContent = "可以并起来的事";
+      box.appendChild(head);
+      d.bundles.forEach(function(b, i){
+        var el = document.createElement("div");
+        el.className = "card";
+        var who = b.person ? esc(b.person) : ("「" + esc(b.topic || b.key || "") + "」");
+        var sug = Array.isArray(d.suggestions) && d.suggestions[i] ? d.suggestions[i] : "";
+        el.innerHTML = '<div class="top" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+          '<span class="tag tag-brief">' + esc(b.topic || b.key || "") + '</span>' +
+          '<span class="tag tag-mute">' + Number(b.count || 0) + ' 条</span></div>' +
+          '<p class="ins-title">' + who + '</p>' +
+          (sug ? '<p class="small" style="margin-top:6px">' + esc(sug) + '</p>' : '');
+        box.appendChild(el);
+      });
+    });
+  }
   function renderInsights(){
     var box = $("#insightList"); if(!box){ return; }
     box.innerHTML = "";
     /* 批次2 期二：发现引擎候选（后端四规则扫描）——插在顶部，认/不认你说了算 */
     renderInsightCandidates(box);
+    /* 中回路成捆（M13）：可以并起来的事——读 /api/tomorrow/insight/bundles（TomorrowAPI.get，不是 apiGet） */
+    renderInsightBundles(box);
     if(!S.insights.length){
       /* 一条发现都没有时的整页空状态：如实说明发现从哪来、引导下一步，不编内容 */
       var intro = document.createElement("div");

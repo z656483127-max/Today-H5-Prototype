@@ -1,8 +1,8 @@
-// 照见发现引擎 v1（规则版，纯函数）：四条发现规则 → 候选
+// 照见发现引擎 v1（规则版，纯函数）：五条发现规则 → 候选
 // 依据：批次2 设计（全权版）。数据源 = tomorrow_events（批次 1 产出）。
 // 红线：候选是推断（certainty=inferred 语义），文案必须带推断口吻（「最近」「好久没」），
 //       不得用确定语气；候选不自动写记忆；输出只有聚合事实与推断文案，无评分/焦虑指标。
-import { repeatCandidatesOf } from './repeatCandidates.js';
+import { repeatCandidatesOf, shouldEscalateToDeep } from './repeatCandidates.js';
 import { hash16 } from '../events/identity.js';
 
 const GAP_DAYS = 30; // R4：30 天无事件 = 空白
@@ -59,6 +59,27 @@ export function findCandidates({ events = [], facts = [], actor = '', now = Date
     if (!recentTopics.has(t)) {
       out.push(mk('gap', 'continue', '好久没听你提「' + t + '」了', []));
     }
+  }
+
+  // R5 升档（惯性）：mid 档事件按人物段聚合，7 天内 ≥3 条 → 建议升 deep（照见「惯性」发现）。
+  // 聚合键与 R1 同口径：identity_key 的人物段（第 2 段）；无人物段时退回第 1 段主题。
+  // 阈值直接复用 shouldEscalateToDeep（count ≥ 3，即 repeatCandidates.js 的 REPEAT_MIN_COUNT）。
+  // kind 复用 'change'：insight_candidates.kind 的 CHECK 枚举 ('repeat','tug','change','gap'，迁移 034)
+  // 不含 'escalate'，且已应用迁移不可改；故升档候选以 kind='change' + category='achieve' 表示，与 R3 变化类区分。
+  const ESCALATE_WINDOW_MS = 7 * 86400000;
+  const byMid = new Map();
+  for (const e of (events || [])) {
+    if ((e.depth || '') !== 'mid') continue;
+    const at = Date.parse(e.recorded_at || '');
+    if (!Number.isFinite(at) || at < now - ESCALATE_WINDOW_MS || at > now) continue;
+    const key = String((e.identity_key || '').split('|')[1] || (e.identity_key || '').split('|')[0] || '').trim();
+    if (!key) continue;
+    if (!byMid.has(key)) byMid.set(key, []);
+    byMid.get(key).push(e);
+  }
+  for (const [key, arr] of byMid) {
+    if (!shouldEscalateToDeep({ depth: 'mid', topicStats: { count: arr.length } })) continue;
+    out.push(mk('change', 'achieve', '「' + key + '」你最近常提——要我把它当成长期关心的吗？', arr.map((e) => e.event_id)));
   }
 
   return out.slice(0, 10);

@@ -1,4 +1,4 @@
-// 照见发现引擎验收（四条规则 + 红线）
+// 照见发现引擎验收（五条规则 + 红线）
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findCandidates } from './finder.js';
@@ -51,6 +51,20 @@ test('R4 空白：记忆主题 30 天无事件 → gap 候选（延续你）', (
   const facts = [{ theme: '旧主题', text: 'x' }];
   const out = findCandidates({ events: [old], facts, actor: 'u1' });
   assert.ok(out.some((c) => c.kind === 'gap' && c.category === 'continue'));
+});
+
+test('R5 升档：mid 档同人物 7 天 ≥3 条 → 升档候选（kind=change, category=achieve）', () => {
+  const events = [
+    mk({ identity_key: '孩子上学|王总|task', depth: 'mid' }),
+    mk({ identity_key: '孩子报班|王总|task', depth: 'mid' }),
+    mk({ identity_key: '孩子比赛|王总|task', depth: 'mid' }),
+  ];
+  const out = findCandidates({ events, actor: 'u1' });
+  const esc = out.find((c) => c.kind === 'change' && c.category === 'achieve');
+  assert.ok(esc, '应有升档候选');
+  assert.ok(esc.text.includes('王总'));
+  assert.ok(esc.text.includes('长期关心'));
+  assert.equal(esc.basis.length, 3);
 });
 
 test('红线：文案是推断口吻，无确定语气/评分', () => {

@@ -7,6 +7,7 @@
 import path from 'node:path';
 import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
 import { bumpDayState, moodOf, bodyStateOf } from './state.js';
+import { shouldBumpObservation } from './counts.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 
@@ -48,9 +49,13 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
 
   const finalSupersedes = supersedes || link.supersedes;
   try {
-    db.prepare(
+    const insertRes = db.prepare(
       'INSERT OR IGNORE INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision) VALUES (?,?,?,?,?,?,?,?,?,?,1)'
     ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags || {}), depth, finalSupersedes);
+    // M05 三计数：幂等命中已有事件（changes===0）→ 同一源头又被看到一次，observation_count+1
+    if (shouldBumpObservation(insertRes.changes)) {
+      db.prepare('UPDATE tomorrow_events SET observation_count = observation_count + 1 WHERE event_id = ?').run(eventId);
+    }
     for (const p of (project || [])) {
       if (p && p.target && p.targetId) {
         db.prepare('INSERT OR IGNORE INTO tomorrow_projections (event_id, target, target_id, created_at) VALUES (?,?,?,?)')
