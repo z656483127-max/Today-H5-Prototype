@@ -8340,7 +8340,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function remoteAddFact(text, source){
     return apiSend("POST", "/api/tomorrow/memory", { text: text, scope:"global", source: source }).then(function(r){
-      if(afterWrite(r, "已记进事实记忆，标了来源和版本", ["page-memory"])){ logActivity("记忆 · 记下一条事实"); }
+      var dup = !!(r && r.data && r.data.duplicate);
+      if(afterWrite(r, dup ? "这条已经记过了，没有重复添加" : "已记进事实记忆，标了来源和版本", ["page-memory"]) && !dup){ logActivity("记忆 · 记下一条事实"); }
     });
   }
   function remoteFixFact(f, v){
