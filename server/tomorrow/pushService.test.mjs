@@ -10,9 +10,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-test-'));
 process.env.STORE_BACKEND = 'sqlite';
 process.env.STORE_DATA_DIR = path.join(dir, 'store');
 process.env.P5_STORE_PATH = path.join(dir, 'p5.sqlite');
-const vapidEcdh = crypto.createECDH('prime256v1');
-vapidEcdh.generateKeys();
-process.env.PUSH_VAPID_PRIVATE = vapidEcdh.getPrivateKey().toString('base64url');
+// G4-fix 2026-11-30：固定测试密钥（消除随机 flake——随机 createECDH 密钥偶发触发
+// createPrivateKey 解析失败 "nested asn1 error"，全量回归偶发 3 个 P1 用例失败）
+process.env.PUSH_VAPID_PRIVATE = 'stCQxLlu2vCZuER_t1d57e8UF30wVK6LcsZrj0zKRUc';
 fs.mkdirSync(path.join(dir, 'store'), { recursive: true });
 
 const ps = await import('./pushService.js');
