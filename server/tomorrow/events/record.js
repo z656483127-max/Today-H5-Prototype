@@ -5,7 +5,7 @@
 //   - 幂等：eventId 由 identityKey 派生，INSERT OR IGNORE
 //   - 规则5：14 天内真超集 → supersedes 旧事件（不新建）
 import path from 'node:path';
-import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf } from './identity.js';
+import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 
@@ -30,7 +30,9 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
   const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
   const t3 = (tags.T3 && tags.T3.dayKey) || '';
   const t5 = (tags.T5 && tags.T5.value) || '';
-  const identityKey = identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt) });
+  // 规则1 序号：四项全空（纯寒暄）时各自独立——seq 用文本 hash + 时间毫秒（同天同句同毫秒才会撞，可忽略）
+  const seq = (!t1 && !t2 && !t3 && !t5) ? hash16(String(text || '') + '|' + String(recordedAt)) : '';
+  const identityKey = identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq });
   const eventId = eventIdOf(actor, identityKey);
 
   // 规则5：14 天内真超集

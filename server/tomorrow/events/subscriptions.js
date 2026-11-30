@@ -1,41 +1,81 @@
-// 订阅表（声明式）：各功能声明自己关心什么 → 判断层统一匹配
-// 依据：定稿《宪法与架构定稿》§3.8（判断机制是"配"出来的）+ 推演长图 §7。
-// 本期（期零）：只定格式 + 匹配纯函数；不落库（各功能静态声明在代码里）。
-// 订阅表达式：{ intent?, topic?, person?, channel?, depth?, globalState? }——命中任一即匹配（OR）。
-// 一个功能可声明多条；命中的功能由价值排序决定谁先。
-
+// 订阅表（声明式）：各功能声明自己关心什么 → 判断层统一匹配（施工任务书 §1.4）
+// 匹配语义：channel/depth/tags 之间是「与」，数组内是「或」，'*' = 该标签非空即命中。
+// state.counters 订阅全部三档——宪法「没有独立信道」在代码里的显式体现（任何信息至少影响一个消费者）。
 export const SUBSCRIPTIONS = [
-  { id: 'page-today', label: '今日页', match: { globalState: true } },          // 所有个人域事件 + 全局状态
-  { id: 'tasks', label: '任务域', match: { intent: 'task' } },
-  { id: 'health', label: '健康域', match: { topic: 'health' } },
-  { id: 'relations', label: '关系域', match: { channel: 'relation' } },
-  { id: 'calendar', label: '日历域', match: { channel: 'calendar' } },
-  { id: 'memory', label: '记忆域', match: { channel: 'memory' } },
-  { id: 'taboo', label: '禁忌域', match: { channel: 'taboo' } },
-  { id: 'insight', label: '照见（背景）', match: { channel: 'insight', depth: 'deep' } },
-  { id: 'system', label: '云端（背景）', match: { globalState: true } },
+  { id: 'judge.feed', wants: { channel: ['plan', 'calendar', 'feedback'], depth: ['deep', 'mid'] }, why: '判断要知道有新任务/日程/你的反馈' },
+  { id: 'memory.index', wants: { depth: ['deep'], tags: { life: ['long', 'never'] } }, why: '只有长期记忆进索引' },
+  { id: 'relation.recent', wants: { tags: { persons: '*' } }, why: '任何提到人的事件都更新关系近况' },
+  { id: 'insight.candidates', wants: { depth: ['deep', 'mid'], repeat: { within: '7d', atLeast: 3 } }, why: '反复出现的才成为照见候选' },
+  { id: 'state.counters', wants: { depth: ['deep', 'mid', 'shallow'] }, why: '所有事件都进计数——宪法：无零影响' },
 ];
 
-// 匹配纯函数：事件标签 → 命中的订阅 id 列表
-// 同一订阅的多个 match 字段是 AND（都要满足）；不同订阅之间是 OR。
-export function matchSubscriptions({ tags = {}, channel = '', depth = 'shallow' }, subs = SUBSCRIPTIONS) {
+// 订阅表里的语义键名 → 事件标签字段的映射（任务书 §1.4 用语义名 life/persons）
+const TAG_KEY_MAP = { life: 'T7', persons: 'T2', intent: 'T5', sens: 'T9', topic: 'T1' };
+
+function wantsHit(wants, { channel, depth, tags }) {
+  const m = wants || {};
+  const keys = Object.keys(m);
+  if (!keys.length) return false;
+  for (const k of keys) {
+    if (k === 'repeat') continue; // repeat 是跨事件聚合条件，单条匹配不算
+    if (k === 'channel') {
+      const arr = Array.isArray(m.channel) ? m.channel : [m.channel];
+      if (!arr.length || arr.includes(channel)) continue;
+      return false;
+    }
+    if (k === 'depth') {
+      const arr = Array.isArray(m.depth) ? m.depth : [m.depth];
+      if (!arr.length || arr.includes(depth)) continue;
+      return false;
+    }
+    if (k === 'tags') {
+      const t = m.tags || {};
+      let tagOk = true;
+      for (const tagKey of Object.keys(t)) {
+        const fieldKey = TAG_KEY_MAP[tagKey] || tagKey;
+        const want = t[tagKey];
+        if (want === '*') {
+          const v = tags && tags[fieldKey] && tags[fieldKey].value;
+          const nonEmpty = Array.isArray(v) ? v.length > 0 : (v !== null && v !== undefined && v !== '');
+          if (!nonEmpty) { tagOk = false; break; }
+          continue;
+        }
+        const arr = Array.isArray(want) ? want : [want];
+        const v = tags && tags[fieldKey] && tags[fieldKey].value;
+        if (!arr.length || (arr.includes(v))) continue;
+        // 数组内 OR：v 是数组时任一命中
+        if (Array.isArray(v) && v.some((x) => arr.includes(x))) continue;
+        tagOk = false;
+        break;
+      }
+      if (!tagOk) return false;
+      continue;
+    }
+    return false; // 未知键：不匹配
+  }
+  return true;
+}
+
+// 单条匹配：事件 → 命中的订阅 id 列表
+export function matchSubscriptions({ channel = '', depth = 'shallow', tags = {} }, subs = SUBSCRIPTIONS) {
   const hits = [];
   for (const s of subs) {
-    const m = s.match || {};
-    const keys = Object.keys(m);
-    if (!keys.length) continue;
-    let ok = true;
-    for (const k of keys) {
-      if (k === 'globalState') continue; // 全局订阅恒真
-      if (k === 'channel' && m.channel === channel) continue;
-      if (k === 'intent' && tags.T5 && tags.T5.value === m.intent) continue;
-      if (k === 'topic' && tags.T1 && tags.T1.value === m.topic) continue;
-      if (k === 'person' && tags.T2 && Array.isArray(tags.T2.value) && tags.T2.value.includes(m.person)) continue;
-      if (k === 'depth' && m.depth === depth) continue;
-      ok = false;
-      break;
-    }
-    if (ok) hits.push(s.id);
+    if (wantsHit(s.wants, { channel, depth, tags })) hits.push(s.id);
   }
   return hits;
+}
+
+// 跨事件聚合（repeat）：insight.candidates 的「7 天 3 次」
+// events：同 identityKey 族（或同 topic）的事件数组 [{recorded_at}]
+export function repeatHit(wants, events) {
+  const r = wants && wants.repeat;
+  if (!r) return false;
+  const withinMs = r.within === '7d' ? 7 * 86400000 : 7 * 86400000;
+  const atLeast = Number(r.atLeast) || 3;
+  const now = Date.now();
+  const recent = (events || []).filter((e) => {
+    const at = Date.parse(e.recorded_at || '');
+    return Number.isFinite(at) && (now - at) <= withinMs;
+  });
+  return recent.length >= atLeast;
 }

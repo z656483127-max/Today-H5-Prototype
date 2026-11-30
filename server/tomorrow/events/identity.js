@@ -33,25 +33,28 @@ export function recordedDayKey(ms) {
   return localDayKey(ms);
 }
 
-// personKey：人物标签排序 join（顺序无关）
+// personKey：人物标签排序 join（顺序无关）；支持 {name} 对象（tagger.personsOf 的 resolved 形态）
 export function personKeyOf(personNames) {
   const arr = Array.isArray(personNames) ? personNames : [];
-  const norm = arr.map((n) => String(n || '').trim()).filter(Boolean);
+  const norm = arr.map((n) => {
+    if (n && typeof n === 'object' && n.name) return String(n.name).trim();
+    return String(n || '').trim();
+  }).filter(Boolean);
   return [...new Set(norm)].sort().join(',');
 }
 
 // identityKey 主函数
-// 入参：{ topicKey, personKey, dayKey, intentKey, recordedDay }
+// 入参：{ topicKey, personKey, dayKey, intentKey, recordedDay, seq }
 // 返回：identityKey 字符串（可为空字符串表示无锚 → 调用方用 misc 退化规则）
-export function identityKeyOf({ topicKey = '', personKey = '', dayKey = '', intentKey = '', recordedDay = '' } = {}) {
+export function identityKeyOf({ topicKey = '', personKey = '', dayKey = '', intentKey = '', recordedDay = '', seq = '' } = {}) {
   const t = String(topicKey || '').trim();
   const p = String(personKey || '').trim();
   const d = String(dayKey || '').trim();
   const i = String(intentKey || '').trim();
 
-  // 规则 1：四项全空
+  // 规则 1：四项全空 → misc|recordedDay|序号（各自独立，绝不合并——合并会把一天所有「嗯」变成一条）
   if (!t && !p && !d && !i) {
-    return 'misc|' + (recordedDay || 'nodate');
+    return 'misc|' + (recordedDay || 'nodate') + '|' + (seq || '0');
   }
   // 规则 3：有 dayKey（绝对日历日）→ 不带 recordedDay
   const dayPart = d ? d : '';

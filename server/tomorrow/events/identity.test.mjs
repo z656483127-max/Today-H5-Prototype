@@ -16,9 +16,11 @@ test('dayKey = 绝对日历日（本地时区），不是相对锚', () => {
   assert.equal(localDayKey(d1.getTime()), '2026-12-09');
 });
 
-test('规则1：四项全空 → misc|recordedDay（各自独立不合并）', () => {
-  const k = identityKeyOf({ recordedDay: '2026-12-09' });
-  assert.equal(k, 'misc|2026-12-09');
+test('规则1：四项全空 → misc|recordedDay|序号（各自独立，绝不合并）', () => {
+  const k1 = identityKeyOf({ recordedDay: '2026-12-09', seq: 'a1b2c3d4' });
+  const k2 = identityKeyOf({ recordedDay: '2026-12-09', seq: 'e5f6g7h8' });
+  assert.match(k1, /^misc\|2026-12-09\|/);
+  assert.notEqual(k1, k2, '不同序号 = 不同 identityKey（不合并）');
 });
 
 test('规则2：只有 topicKey → topic|recordedDay（当天限定）', () => {

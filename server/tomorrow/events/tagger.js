@@ -29,28 +29,36 @@ export function intentOf(text) {
   return null;
 }
 
-// T7 生命周期：once（当天）/ expires（有时效）/ long（长期）/ never（永不衰减）
+// T7 生命周期（施工任务书 §1.3）：once（有 dueAt 到期失效）/ expires（显式过期）/ long（长期）/ never（taboo）
 // 定稿 §一Q1 规则：trust=spoken 且内容是状态自述（累/没睡好/心情）→ 强制 once（当天失效）
 const STATE_SELF = /(累|困|没睡好|心情|状态|焦虑|烦|难过|开心|生气|压力|饿|渴|冷|热)/;
-export function lifecycleOf({ intent, hasDueAt, expiresAt, decay, text } = {}) {
+export function lifecycleOf({ intent, hasDueAt, expiresAt, decay, text, type } = {}) {
+  // taboo → never（永不衰减，施工任务书）
+  if (type === 'taboo') return 'never';
   // 状态自述 → 当天失效（定稿规则：陈旧自述不得当当前状态）
   if (intent === 'mood' || STATE_SELF.test(String(text || ''))) return 'once';
+  // 有 dueAt → once（到期即失效，施工任务书；不是 expires）
+  if (hasDueAt) return 'once';
   if (expiresAt != null) return 'expires';
-  if (hasDueAt) return 'expires';
-  if (decay != null && Number(decay) > 0) return 'long';
   return 'long';
 }
 
-// T9 敏感度：high（健康/财务/身份）/ normal
-const SENSITIVE = /(病情|病历|体检|吃药|就医|医院|抑郁症|心理|工资|收入|存款|密码|身份证|银行卡|贷款|负债|裸照|隐私|身体|体重|血压|血糖)/;
-export function sensitivityOf(text, domain) {
-  if (domain === 'health' || SENSITIVE.test(String(text || ''))) return 'high';
+// T9 敏感度（施工任务书 §1.3）：normal / health / finance / others_privacy；
+// subject='other' 自动 others_privacy（他人的事天然是隐私）
+const HEALTH = /(病情|病历|体检|吃药|就医|医院|抑郁症|心理|身体|体重|血压|血糖|睡眠|头痛|不舒服)/;
+const FINANCE = /(工资|收入|存款|密码|身份证|银行卡|贷款|负债|账户|转账|报销|钱)/;
+export function sensitivityOf(text, domain, subject) {
+  if (subject === 'other') return 'others_privacy';
+  if (domain === 'health' || HEALTH.test(String(text || ''))) return 'health';
+  if (FINANCE.test(String(text || ''))) return 'finance';
   return 'normal';
 }
 
 // T2 人物：规则抽取人名（无外部源，只认常见称谓+姓+总/经理）
-export function personsOf(text) {
+// 施工任务书 §1.3：匹配已知关系名单（knownPersons）→ 未匹配记字符串并标 unresolved
+export function personsOf(text, knownPersons = []) {
   const s = String(text || '');
+  const known = new Set((knownPersons || []).map((n) => String(n || '').trim()).filter(Boolean));
   const out = [];
   for (const m of s.matchAll(/(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤])/g)) {
     // 姓后跟"总/经理/哥/姐/老师"或 2-3 字名（简化：姓+后缀）
@@ -64,7 +72,11 @@ export function personsOf(text) {
   for (const k of ['妈妈', '爸爸', '孩子', '老婆', '老公', '妻子', '丈夫', '儿子', '女儿']) {
     if (s.includes(k)) out.push(k);
   }
-  return [...new Set(out)];
+  // 匹配已知名单 → 返回 {name, resolved:true|false}
+  return [...new Set(out)].map((name) => ({
+    name,
+    resolved: known.size ? known.has(name) : false,
+  }));
 }
 
 // T6/T8 复用 itemTags.ruleTag

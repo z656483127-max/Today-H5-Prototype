@@ -14,46 +14,63 @@ function dayKeyOfWhen(when) {
 }
 
 // 通用标签构造（同步纯函数，不依赖模型）
-function buildTags({ text, when, domain, trust = 'spoken', channel }) {
+function buildTags({ text, when, domain, trust = 'spoken', channel, subject = 'self', type = 'fact' }) {
   const t = String(text || '');
   const intent = intentOf(t);
-  const lifecycle = lifecycleOf({ intent, hasDueAt: !!when, expiresAt: null, decay: null, text: t });
+  const lifecycle = lifecycleOf({ intent, hasDueAt: !!when, expiresAt: null, decay: null, text: t, type });
   return {
     T1: { value: normalizeTopicText(t), why: '主题归一（复用 feedbackShadow）', source: 'rule' },
-    T2: { value: personsOf(t), why: '人物规则抽取', source: 'rule' },
+    T2: { value: personsOf(t), why: '人物规则抽取（含 resolved 标记）', source: 'rule' },
     T3: { value: when ? dueOf(when).dueAt : null, dayKey: dayKeyOfWhen(when), why: '时间锚（dueOf）', source: 'rule' },
     T4: { trust, channel, why: '来源可信度（写入口自明）', source: 'system' },
     T5: { value: intent, why: '行为意图规则', source: 'rule' },
     T7: { value: lifecycle, why: '生命周期规则', source: 'rule' },
-    T9: { value: sensitivityOf(t, domain), why: '敏感度规则', source: 'rule' },
+    T9: { value: sensitivityOf(t, domain, subject), why: '敏感度规则', source: 'rule' },
   };
 }
 
-// ① plan/confirm：任务建成功 → 深档事件
+// ① plan/confirm：任务建成功 → 深档事件（施工任务书期一：trust=confirmed；投影=任务+日历(minute精度)+关系(提到人)+全局状态负载）
 export function recordPlanConfirmed({ actor, run, task }) {
   const draft = run && run.draft ? run.draft : {};
   const items = Array.isArray(draft.items) ? draft.items : [];
   const text = items.map((i) => (i && i.what) || '').filter(Boolean).join('；') || (task && task.name) || '';
   const firstWhen = items.length ? (items[0].when || null) : null;
-  const tags = buildTags({ text, when: firstWhen, domain: null, trust: 'spoken', channel: 'plan' });
+  const tags = buildTags({ text, when: firstWhen, domain: null, trust: 'confirmed', channel: 'plan' });
   tags.T6 = { value: 'mid', why: '任务级重要度（待 valueOrder）', source: 'rule' };
+  const project = [];
+  if (task && task.id) project.push({ target: 'task', targetId: task.id });
+  // 日历投影（minute 精度时）+ 关系投影（提到人）+ 全局状态负载
+  if (firstWhen) {
+    const d = dueOf(firstWhen);
+    if (d.precision === 'minute') project.push({ target: 'calendar', targetId: task.id });
+  }
+  const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
+  for (const p of persons) {
+    if (p && p.name) project.push({ target: 'relation', targetId: p.name });
+  }
+  project.push({ target: 'state', targetId: 'load' });
   return recordEvent({
     actor, channel: 'plan', occurredAt: (firstWhen ? dueOf(firstWhen).dueAt : null) || new Date().toISOString(),
-    text, tags, depth: 'deep',
-    project: task && task.id ? [{ target: 'task', targetId: task.id }] : [],
+    text, tags, depth: 'deep', project,
   });
 }
 
-// ② memory POST：记忆写成功 → 深档事件
+// ② memory POST：记忆写成功 → 深档事件（投影=记忆+关系(subject=other)+画像）
 export function recordMemorySaved({ actor, fact }) {
   const text = (fact && fact.text) || '';
   const domain = (fact && fact.domain) || null;
-  const tags = buildTags({ text, when: null, domain, trust: 'spoken', channel: 'memory' });
-  tags.T4 = { trust: (fact && fact.certainty === 'inferred') ? 'inferred' : 'spoken', channel: 'memory', why: '来源可信度（抽取坐标）', source: 'system' };
+  const subject = (fact && fact.subject) || 'self';
+  const tags = buildTags({ text, when: null, domain, trust: (fact && fact.certainty === 'inferred') ? 'inferred' : 'spoken', channel: 'memory', subject });
+  const project = [];
+  if (fact && fact.factId) project.push({ target: 'memory', targetId: fact.factId });
+  if (subject === 'other') {
+    const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
+    for (const p of persons) { if (p && p.name) project.push({ target: 'relation', targetId: p.name }); }
+  }
+  project.push({ target: 'insight', targetId: 'portrait' });
   return recordEvent({
     actor, channel: 'memory', occurredAt: new Date().toISOString(),
-    text, tags, depth: 'deep',
-    project: fact && fact.factId ? [{ target: 'memory', targetId: fact.factId }] : [],
+    text, tags, depth: 'deep', project,
   });
 }
 
