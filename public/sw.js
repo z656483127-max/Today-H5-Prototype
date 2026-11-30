@@ -1,12 +1,12 @@
 // Tomorrow Service Worker —— v4（2026-11-30 · 修 G4）
 // 三个要求一次满足：
 //   ① 正常注册并长期存活（推送必须：push / notificationclick 事件需要活的 Worker）
-//   ② 不缓存 muse 页面（只缓存 manifest + 图标；UI 高频更新，缓存页面会让用户吃到旧版）
+//   ② 不缓存页面（只缓存 manifest + 图标；UI 高频更新，缓存页面会让用户吃到旧版）
 //   ③ install 时清一次旧缓存（把用户浏览器里 v1 时代缓存的旧 UI 页面清掉）
 // 历史：v1 缓存页面→用户看旧 UI；v2 去页面缓存但旧 SW 未更新；v3 自杀版→推送失效（G4）；v4 恢复并被 Claude 复核。
 const VERSION = 'tomorrow-pwa-v4';
 const CORE_ASSETS = ['/manifest.json', '/icon-192.png', '/icon-512.png'];
-const DEFAULT_URL = '/tomorrow-muse.html';
+const DEFAULT_URL = '/tomorrow.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -2,7 +2,7 @@
   "name": "Tomorrow",
   "short_name": "Tomorrow",
   "description": "输入不完整时仍然能做判断的智能体（演示版）",
-  "start_url": "/tomorrow-muse.html",
+  "start_url": "/tomorrow.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f2f2f7",
