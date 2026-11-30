@@ -45,23 +45,38 @@ self.addEventListener('fetch', (event) => {
 });
 
 // ① 推送接收（恢复 G4 前的推送能力）：payload = { title, body, url?, tag?, data? }
+// 2026-11-30：data 里带 endpoint（G8 readToday 回写用——点击时按 endpoint 反查 actor 计数）
 self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
   const title = payload.title || 'Tomorrow';
-  const options = {
-    body: payload.body || '',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    tag: payload.tag || undefined,
-    data: payload.data || { url: payload.url || DEFAULT_URL },
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const base = payload.data || { url: payload.url || DEFAULT_URL };
+  event.waitUntil((async () => {
+    let endpoint = '';
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      endpoint = sub ? sub.endpoint : '';
+    } catch (e) { /* 拿不到就空，不影响展示 */ }
+    const data = Object.assign({}, base, { endpoint });
+    return self.registration.showNotification(title, {
+      body: payload.body || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: payload.tag || undefined,
+      data,
+    });
+  })());
 });
 
-// ① 点击通知跳转（优先复用已开窗口）
+// ① 点击通知跳转（优先复用已开窗口）+ G8 readToday 回写（无会话端点，按 endpoint 定位）
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const endpoint = (event.notification.data && event.notification.data.endpoint) || '';
+  if (endpoint) {
+    try {
+      fetch('/api/tomorrow/push/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
+    } catch (e) { /* 回写失败不影响跳转 */ }
+  }
   const target = (event.notification.data && event.notification.data.url) || DEFAULT_URL;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
