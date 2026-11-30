@@ -5,6 +5,7 @@ import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { createSuppressionStore, isRuleActive, SUPPRESSION_SCOPES } from '@/server/tomorrow/suppression';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
+import { recordTabooMoved } from '@/server/tomorrow/events/ingest';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -109,6 +110,8 @@ export async function POST(request) {
   });
   if (!r.ok) return NextResponse.json(errorBody('demo.invalid_input', r.error || r.message || '创建失败'), { status: 400 });
   const rule = r.rule;
+  // 期一埋点③：建屏蔽规则 → 深档事件（channel=taboo，supersedes 指向同文本 memory 事件）
+  try { recordTabooMoved({ actor: session.actor, fact: { text: text.slice(0, 120), domain: null } }); } catch(_) { /* 事件丢失只丢溯源 */ }
   return NextResponse.json({
     object: 'taboo-created',
     item: {

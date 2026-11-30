@@ -2,6 +2,7 @@ import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createDefaultCalendarStore } from '@/server/tomorrow/calendarStore';
 import { relationOf, bucketGroupOf, entryStartAtOf, CALENDAR_BUCKETS, CALENDAR_RULE_NOTE } from '@/server/tomorrow/calendarRelation';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { recordCalendarSaved } from '@/server/tomorrow/events/ingest';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,8 @@ export async function POST(request) {
   const r = store.create({ actor: session.actor, title: body.title, startAt, endAt: body.endAt, allDay: body.allDay, requestId: body.requestId });
   if (!r.ok) return Response.json(errorBody('demo.invalid_input', r.message), { status: 400 });
   const rel = relationOf({ entry: r.entry });
+  // 期一埋点④：日历写成功 → 深档事件（尽力而为）
+  if (r.entry && r.created !== false){ try{ recordCalendarSaved({ actor: session.actor, entry: r.entry }); }catch(_){ /* 事件丢失只丢溯源 */ } }
   return Response.json({
     object: 'calendar-entry',
     entry: r.entry,

@@ -1,0 +1,73 @@
+// 事件写入（期一埋点核心）：幂等 INSERT + 投影登记 + 规则5 细化链接
+// 依据：定稿《宪法与架构定稿》§3.6/§一①/§七期一。
+// 关键约束：
+//   - JSON 域先写、事件后写（事件失败只丢溯源，不丢用户数据）
+//   - 幂等：eventId 由 identityKey 派生，INSERT OR IGNORE
+//   - 规则5：14 天内真超集 → supersedes 旧事件（不新建）
+import path from 'node:path';
+import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf } from './identity.js';
+
+const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
+
+function getDb() {
+  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
+  const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
+  const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
+  db.exec('PRAGMA busy_timeout = 3000');
+  globalThis.__todaySqlite = db;
+  return db;
+}
+
+function nowIso() { return new Date().toISOString(); }
+
+// 核心写入：幂等 + 规则5 + 投影登记
+// tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
+// project: [{target, targetId}]
+export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [] } = {}) {
+  if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
+  const db = getDb();
+  const t1 = (tags.T1 && tags.T1.value) || '';
+  const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
+  const t3 = (tags.T3 && tags.T3.dayKey) || '';
+  const t5 = (tags.T5 && tags.T5.value) || '';
+  const identityKey = identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt) });
+  const eventId = eventIdOf(actor, identityKey);
+
+  // 规则5：14 天内真超集
+  let link = { supersedes: null, mode: null };
+  try {
+    const existing = db.prepare('SELECT event_id, identity_key, recorded_at FROM tomorrow_events WHERE actor = ? ORDER BY recorded_at DESC LIMIT 100').all(actor);
+    link = refineLink({ newKey: identityKey, existingEvents: existing, now: Date.now(), topicKey: t1, personKey: t2 });
+  } catch (_) { /* 表不存在等容错：事件写入尽力而为，不影响业务 */ }
+
+  const finalSupersedes = supersedes || link.supersedes;
+  try {
+    db.prepare(
+      'INSERT OR IGNORE INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision) VALUES (?,?,?,?,?,?,?,?,?,?,1)'
+    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags || {}), depth, finalSupersedes);
+    for (const p of (project || [])) {
+      if (p && p.target && p.targetId) {
+        db.prepare('INSERT OR IGNORE INTO tomorrow_projections (event_id, target, target_id, created_at) VALUES (?,?,?,?)')
+          .run(eventId, p.target, String(p.targetId), nowIso());
+      }
+    }
+    return { ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+// 真删（墓碑）：text 置 NULL + 留删除记录；级联投影
+export function deleteEvent({ actor, eventId, reason = 'user_explicit' } = {}) {
+  if (!actor || !eventId) return { ok: false, error: 'actor/eventId required' };
+  const db = getDb();
+  try {
+    const now = nowIso();
+    db.prepare("UPDATE tomorrow_events SET text = NULL, deleted_at = ?, delete_reason = ? WHERE event_id = ? AND actor = ? AND deleted_at IS NULL")
+      .run(now, reason, eventId, actor);
+    db.prepare("UPDATE tomorrow_projections SET removed_at = ? WHERE event_id = ? AND removed_at IS NULL").run(now, eventId);
+    return { ok: true, removed: eventId };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}

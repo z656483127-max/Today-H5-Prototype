@@ -1,6 +1,7 @@
 import {store} from '@/server/store';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {confirmRun,cancelRun} from '@/server/tomorrow/runService';
+import {recordPlanConfirmed} from '@/server/tomorrow/events/ingest';
 export const dynamic='force-dynamic';
 export async function POST(request){
   const session=ownerSession(request);if(!session.ok)return session.response;
@@ -11,5 +12,7 @@ export async function POST(request){
   const r=body.decision==='rejected'?cancelRun(store,{runId,actor:session.actor}):await confirmRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion});
   if(!r.ok)return Response.json({object:'error',code:r.code||'run.confirm_failed',message:r.error},{status:r.status||500});
   if(body.decision==='rejected')return Response.json({object:'run',decision:'rejected',executed:false,run:r.run},{headers:session.headers});
+  // 期一埋点①：任务建成功 → 深档事件（尽力而为，失败不影响业务）
+  if(r.task && r.task.id){ try{ recordPlanConfirmed({ actor: session.actor, run: r.run, task: r.task }); }catch(_){ /* 事件丢失只丢溯源 */ } }
   return Response.json({object:'task',runId,taskId:r.task?.id,task:r.task,run:r.run,draftVersion:r.run.draftVersion,duplicate:!!r.duplicate,auditWarnings:r.auditWarnings||[],mode:r.run.plannerMode},{headers:session.headers});
 }
