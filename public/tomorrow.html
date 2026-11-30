@@ -537,6 +537,7 @@ html[data-effective="light"] .vs-mode-btn.on{background:#17181c;color:#f5f5f7;bo
 .task-card .title{font-size:var(--text-base);font-weight:600;flex:1;min-width:0;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .task-card .time{font-size:var(--text-xs);color:var(--color-ink-4);white-space:nowrap}
+.task-card .sub{display:block;margin-top:6px;font-size:var(--text-sm);color:var(--color-ink-3);line-height:1.45;overflow:hidden}
 .task-card .axes{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .task-card .idrow{display:flex;align-items:center;gap:6px;margin-top:8px;color:var(--color-ink-4)}
 .task-card .idrow .taskid{font-size:var(--text-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
@@ -4004,6 +4005,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     el.setAttribute("aria-label","查看任务：" + task.title);
     var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
       '<span class="time">' + esc(task.time) + '</span></span>' +
+      (task.subtitle ? '<span class="sub">' + esc(task.subtitle) + '</span>' : "") +
       '<span class="axes"><span class="tag ' + task.exec.cls + '">' + task.exec.label + '</span>' +
       '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span></span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
@@ -8027,7 +8029,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return { t: x.what, d: x.when || "时间待确认", s: ok ? "ok" : (t.status === "failed" ? "fail" : "wait") };
     }));
     var ev = res.evidence || {};
-    return { id: t.id, remote: true, title: t.name || res.title || t.id,
+    /* 2026-11-30：任务卡不再笼统显示「XX行动清单（N 项）」——
+       单事项任务 title 直接用事项名（「跟王总开会」），subtitle 补时间（「明天下午三点」）；
+       多事项保留清单标题，subtitle 列前几项。 */
+    var single = items.length === 1 ? (items[0].what || "").trim() : "";
+    var subtitle = items.length
+      ? items.slice(0, 3).map(function(x){ return (x.what || "") + (x.when ? "（" + x.when + "）" : ""); }).join("；") + (items.length > 3 ? " 等 " + items.length + " 项" : "")
+      : (t.description ? String(t.description).slice(0, 60) : "");
+    if(single && items[0].when){ subtitle = items[0].when; }
+    return { id: t.id, remote: true, title: single || t.name || res.title || t.id,
+      subtitle: subtitle,
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
       exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
