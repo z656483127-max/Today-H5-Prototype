@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createRelationStore } from '@/server/tomorrow/relationGraph';
 import { recordRelationSaved } from '@/server/tomorrow/events/ingest';
+import { cascadeDelete } from '@/server/tomorrow/events/record';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // B1b #44 关系库端点：GET 按 depth 分组返回（readForOwner，读不限流）；
@@ -81,5 +82,8 @@ export async function DELETE(request) {
   }
   const r = createRelationStore().revoke(session.actor, { from: body.from, to: body.to, kind: body.kind, depth: body.depth });
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.' + r.code, message: r.message }, { status: STATUS[r.code] || 500 });
+  // 期三真删级联：删关系 → 反查投影 → 墓碑 + 级联 + system 事件
+  const edgeId = r.removed || (body.from + '|' + body.to);
+  try { cascadeDelete({ actor: session.actor, target: 'relation', targetId: edgeId }); } catch(_) { /* 级联失败不影响删除本身 */ }
   return NextResponse.json(r, { status: 200 });
 }

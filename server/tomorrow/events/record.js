@@ -6,6 +6,7 @@
 //   - 规则5：14 天内真超集 → supersedes 旧事件（不新建）
 import path from 'node:path';
 import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
+import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 
@@ -56,6 +57,17 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
           .run(eventId, p.target, String(p.targetId), nowIso());
       }
     }
+    // 期三：事件自动更新全局状态（落库 G4-G6，仅亲口说，不推测）
+    if (depth === 'deep') {
+      const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
+      if (persons.length) {
+        try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
+      }
+    }
+    const mood = moodOf(text);
+    if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }
+    const body = bodyStateOf(text);
+    if (body) { try { bumpDayState({ actor, field: 'bodyState', value: { value: body, at: String(recordedAt) } }); } catch(_) {} }
     return { ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
@@ -72,6 +84,30 @@ export function deleteEvent({ actor, eventId, reason = 'user_explicit' } = {}) {
       .run(now, reason, eventId, actor);
     db.prepare("UPDATE tomorrow_projections SET removed_at = ? WHERE event_id = ? AND removed_at IS NULL").run(now, eventId);
     return { ok: true, removed: eventId };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+// 真删级联（施工任务书 §四）：删除某条记忆/任务/关系 →
+//   projections 反查 event_id → 墓碑（text 置 NULL + deleted_at）→ 级联删投影 → 删除动作记 system 事件
+export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit' } = {}) {
+  if (!actor || !target || targetId == null) return { ok: false, error: 'actor/target/targetId required' };
+  const db = getDb();
+  const removed = [];
+  try {
+    const projs = db.prepare('SELECT event_id FROM tomorrow_projections WHERE target=? AND target_id=? AND removed_at IS NULL').all(target, String(targetId));
+    for (const p of projs) {
+      const r = deleteEvent({ actor, eventId: p.event_id, reason });
+      if (r.ok) removed.push(p.event_id);
+    }
+    // 删除动作本身记一条 system 事件（墓碑外的审计痕迹）
+    recordEvent({
+      actor, channel: 'system', occurredAt: nowIso(),
+      text: '删除：' + target + '/' + String(targetId),
+      tags: {}, depth: 'shallow', forceNew: true,
+    });
+    return { ok: true, removed };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
   }
