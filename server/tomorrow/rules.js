@@ -55,7 +55,8 @@ export function generateChecklist(text) {
   const segments = source.split(/[。；;\n]/).map((s) => s.trim()).filter(Boolean);
   const items = [];
   for (const seg of segments) {
-    if (/^(帮我)?(整理|归纳|列出)/.test(seg) || /行动清单$/.test(seg)) continue; // 指令句，不是事项
+    // 只有「纯指令」（整理/归纳/列出 后面没有具体对象）才跳过；「整理旧照片」是事项，不能吞掉
+    if (/^(帮我)?(整理|归纳|列出)(一下|下|这些|上面的|上面的这些)?[。！!]?$/.test(seg) || /行动清单$/.test(seg)) continue; // 指令句，不是事项
     const segDay = dayOf(seg);
     for (const part of seg.split(/[，,]/).map((x) => x.trim()).filter(Boolean)) {
       const { day, slot, clock, rest } = leadingWhen(part);
@@ -82,7 +83,11 @@ export function generateChecklist(text) {
   if (items.some((i) => !i.when)) uncertainties.push('部分事项未给出时间，已标为待确认');
 
   const day = DAY.find((d) => source.includes(d)) || '';
-  const title = (day ? day + '行动清单' : '行动清单') + '（' + items.length + ' 项）';
+  // 单事项直接用品事项名（「跟王总开会」）当标题——任务卡/草案卡/简报/推送都读 title，
+  // 不再一律「XX行动清单（N 项）」（用户反馈：全都一样分不清是哪件事）。
+  const title = items.length === 1
+    ? (String(items[0].what || '').trim() || '行动清单')
+    : (day ? day + '行动清单' : '行动清单') + '（' + items.length + ' 项）';
 
   // W1-C：refs 与 quotes 数量、顺序对齐（evidenceChain 契约"refs 与 quotes 逐项对齐"名实相符）。
   // 同一句被逗号切成多个 item 时共享同一 sourceQuote：quotes 去重，refs 同步去重——
