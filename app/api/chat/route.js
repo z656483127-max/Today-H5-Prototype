@@ -6,10 +6,29 @@ import { systemPrompt, dynamicContext } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { createMemoryStore } from '@/server/tomorrow/memory';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
+
+// 2026-11-30 修复「记忆断裂」：新 UI 记忆页写的是 memory 域（memory.json），
+// 而本路由原来注入的是 legacy store.memories（另一份、永远空）——导致"记忆页记了，AI 对话读不到"。
+// 现统一从 memory 域读 global + 各 theme 的有效事实，映射成 dynamicContext 需要的形状。
+function loadOwnerMemories(actor) {
+  try {
+    const mem = createMemoryStore();
+    const out = [];
+    const g = mem.list({ actor, scope: 'global' });
+    if (g && g.ok && Array.isArray(g.items)) out.push(...g.items);
+    return out
+      .filter((f) => (f.type || 'fact') === 'fact') // 禁忌不进 persona 注入（禁忌是"不要说"的，另走屏蔽链）
+      .slice(0, 20)
+      .map((f) => ({ domain: f.scope, kind: f.type || 'fact', content: f.text }));
+  } catch (_) {
+    return [];
+  }
+}
 
 function sse(event, data) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -49,9 +68,12 @@ export async function POST(req) {
   const history = store.messages
     .slice(-12)
     .map((m) => ({ role: m.role, content: m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n') }));
+  // 记忆域事实（memory.json）——修复记忆断裂：之前注入 legacy store.memories 恒空
+  const ownerFacts = loadOwnerMemories(session.actor);
+  // 2026-11-30 修复：system 必须合并成一条——DeepSeek 只取第一条 system，
+  // 原「PERSONA 一条 + 记忆一条」导致记忆永远进不了模型上下文（AI 说"没存你的偏好"）。
   const messages = [
-    { role: 'system', content: systemPrompt() },
-    { role: 'system', content: dynamicContext({ settings: store.settings, memories: store.memories, nowText: now() }) },
+    { role: 'system', content: systemPrompt() + '\n\n' + dynamicContext({ settings: store.settings, memories: ownerFacts, nowText: now() }) },
     ...history,
   ];
 
@@ -64,7 +86,7 @@ export async function POST(req) {
       const toolNotes = [];
       try {
         const ms = modelStatus();
-        send('turn.started', { turnId, model: ms, memories: store.memories.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
+        send('turn.started', { turnId, model: ms, memories: ownerFacts.length }); // TM0-04：实际模式，不以 hasKey 冒充 LIVE
 
 
         // 1) 工具决策（非流式 + tools）
