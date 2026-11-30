@@ -1,6 +1,7 @@
 // 期一埋点便捷函数：4 个深档入口 → 打标签 → recordEvent
 // 依据：定稿 §七期一。标签 9 维（4 新写 + 4 复用）；depth 由定稿深档判据决定。
 import { recordEvent } from './record.js';
+import { depthOf } from './depth.js';
 import { personsOf, intentOf, lifecycleOf, sensitivityOf } from './tagger.js';
 import { localDayKey } from './identity.js';
 import { normalizeTopicText } from '../feedbackShadow.js';
@@ -51,7 +52,7 @@ export function recordPlanConfirmed({ actor, run, task }) {
   project.push({ target: 'state', targetId: 'load' });
   const res = recordEvent({
     actor, channel: 'plan', occurredAt: (firstWhen ? dueOf(firstWhen).dueAt : null) || new Date().toISOString(),
-    text, tags, depth: 'deep', project,
+    text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'plan' }), project,
   });
   // 032 投影回填：tasks.event_id ← 事件 id（任务在 sqlite，加列回填；旧任务 NULL=无事件源）
   if (res.ok && res.eventId && task && task.id) {
@@ -75,7 +76,7 @@ export function recordMemorySaved({ actor, fact }) {
   project.push({ target: 'insight', targetId: 'portrait' });
   return recordEvent({
     actor, channel: 'memory', occurredAt: new Date().toISOString(),
-    text, tags, depth: 'deep', project,
+    text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'memory' }), project,
   });
 }
 
@@ -91,10 +92,12 @@ export function recordTabooMoved({ actor, fact }) {
       .get(actor, text, '%' + text + '%');
     if (row) supersedes = row.event_id;
   } catch (_) {}
+  // 审核修正（③）：taboo 是状态转移恒深档——factId 缺失（suppression 路径）时投影用文本键，不让深度掉档
+  const project = fact && fact.factId ? [{ target: 'taboo', targetId: fact.factId }] : (text ? [{ target: 'taboo', targetId: 'suppression:' + text.slice(0, 60) }] : []);
   return recordEvent({
     actor, channel: 'taboo', occurredAt: new Date().toISOString(),
-    text, tags, depth: 'deep', supersedes,
-    project: fact && fact.factId ? [{ target: 'taboo', targetId: fact.factId }] : [],
+    text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'taboo' }), supersedes,
+    project,
   });
 }
 
@@ -103,10 +106,11 @@ export function recordCalendarSaved({ actor, entry }) {
   const text = (entry && (entry.title || entry.text)) || '';
   const when = (entry && (entry.when || entry.startAt || entry.start)) || null;
   const tags = buildTags({ text, when, domain: 'calendar', trust: 'calendar', channel: 'calendar' });
+  const project = entry && entry.id ? [{ target: 'calendar', targetId: String(entry.id) }] : [];
   return recordEvent({
     actor, channel: 'calendar', occurredAt: when ? dueOf(when).dueAt : new Date().toISOString(),
-    text, tags, depth: 'deep',
-    project: entry && entry.id ? [{ target: 'calendar', targetId: String(entry.id) }] : [],
+    text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'calendar' }),
+    project,
   });
 }
 
@@ -143,10 +147,12 @@ export function recordRelationSaved({ actor, edge }) {
   if (edge && edge.to) names.push(edge.to);
   const text = names.filter((n) => n !== '我' && n !== actor).join('与') || ((edge && edge.note) || '');
   const tags = buildTags({ text, when: null, domain: 'relation', trust: 'spoken', channel: 'relation' });
+  // 审核修正（⑤）：edge 无 id 兜底（relations route 传 {from,to}）——投影用 from|to 键，不让深度掉档
+  const project = edge && edge.id ? [{ target: 'relation', targetId: edge.id }] : (names.length ? [{ target: 'relation', targetId: names.join('|') }] : []);
   return recordEvent({
     actor, channel: 'relation', occurredAt: new Date().toISOString(),
-    text, tags, depth: 'deep',
-    project: edge && edge.id ? [{ target: 'relation', targetId: edge.id }] : [],
+    text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'relation' }),
+    project,
   });
 }
 
@@ -154,10 +160,14 @@ export function recordRelationSaved({ actor, edge }) {
 export function recordFeedbackSaved({ actor, fb }) {
   const text = (fb && fb.kind === 'rating') ? ('反馈：' + (fb.rating || '') + (Array.isArray(fb.reasons) && fb.reasons.length ? '（' + fb.reasons.join('、') + '）' : '')) : ((fb && fb.emoji) ? ('反应：' + fb.emoji) : '反馈');
   const tags = buildTags({ text, when: null, domain: null, trust: 'spoken', channel: 'feedback' });
+  const project = fb && fb.feedbackId ? [{ target: 'judgment', targetId: fb.feedbackId }] : [];
   return recordEvent({
     actor, channel: 'feedback', occurredAt: new Date().toISOString(),
-    text: (fb && fb.comment) || text, tags, depth: 'mid',
-    project: fb && fb.feedbackId ? [{ target: 'judgment', targetId: fb.feedbackId }] : [],
+    text: (fb && fb.comment) || text,
+    // 审核修正（⑥）：judgment 投影不参与深度判定（depth.js 明写「任意反馈→mid」；
+    // feedbackId 恒生成会让 hasProjection 恒真而误升 deep——唯一中档入口的语义必须保住）
+    depth: depthOf({ hasProjection: false, tags, channel: 'feedback' }),
+    project,
   });
 }
 
@@ -168,5 +178,5 @@ export function recordRetrievalEvents({ actor, items }) {
   if (!ids.length) return { ok: false, skipped: true };
   const text = '检索命中：' + ids.join(',');
   const tags = buildTags({ text: '被检索的记忆', when: null, domain: null, trust: 'system', channel: 'system' });
-  return recordEvent({ actor, channel: 'system', occurredAt: new Date().toISOString(), text, tags, depth: 'shallow', forceNew: true });
+  return recordEvent({ actor, channel: 'system', occurredAt: new Date().toISOString(), text, tags, depth: depthOf({ hasProjection: false, tags, channel: 'system' }), forceNew: true });
 }

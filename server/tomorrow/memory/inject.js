@@ -88,8 +88,24 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
   return { head: out.join('\n'), stats };
 }
 
+// 解析被检索事件 text（G4 消费侧）：'检索命中：a,b' → ['a','b']；非该格式 → []
+export function parseRetrievalFactIds(text) {
+  const s = String(text == null ? '' : text).trim();
+  const prefix = '检索命中：';
+  if (!s.startsWith(prefix)) return [];
+  const rest = s.slice(prefix.length);
+  if (!rest) return [];
+  const ids = rest.split(',').map((id) => id.trim());
+  if (ids.some((id) => !id)) return []; // 空段（'a,,b'、尾逗号）不算合法格式
+  return ids;
+}
+
 // 索引段（供 inject 总装）：facts = 全部非 resident 的 active 事实
+// opts.retrievalTexts（可选）：被检索事件解析出的 factId 列表（parseRetrievalFactIds 输出，由调用方传）。
+// 传了且非空时，被检索的 fact 排到它所在主题组最前（G4 消费侧）；没传则维持旧排序不变。
 export function buildIndexSection(facts, opts = {}) {
+  const retrievalTexts = Array.isArray(opts && opts.retrievalTexts) ? opts.retrievalTexts : null;
+  const hasRetrieval = Array.isArray(retrievalTexts) && retrievalTexts.length > 0;
   const candidates = (facts || [])
     .filter((f) => tierOf(f) !== 'never')
     .filter((f) => (f.type || 'fact') !== 'taboo') // taboo 只在常驻「别再提：主题名」出现，索引不重复（内容不注入）
@@ -107,6 +123,19 @@ export function buildIndexSection(facts, opts = {}) {
     if (!byTopic.has(k)) byTopic.set(k, []);
     byTopic.get(k).push(f);
   });
+  // G4 消费侧：有被检索事件时，主题组内按 rank = retrievalTexts.indexOf(factId) 升序（-1 排后），
+  // rank 相同再按 lastRefreshedAt 降序——被检索的排到组最前（视作最近被用到）
+  if (hasRetrieval) {
+    for (const arr of byTopic.values()) {
+      arr.sort((a, b) => {
+        const ra = retrievalTexts.indexOf(a.factId);
+        const rb = retrievalTexts.indexOf(b.factId);
+        if (ra !== rb) return ra === -1 ? 1 : rb === -1 ? -1 : ra - rb;
+        const la = a.lastRefreshedAt || 0, lb = b.lastRefreshedAt || 0;
+        return lb - la;
+      });
+    }
+  }
   const lines = [];
   let foldedOmitted = 0;
   for (const [k, arr] of byTopic) {
@@ -141,9 +170,10 @@ export function buildRetrievedSection(retrieved, reasonText) {
 }
 
 // 总装（供 route 用）：返回完整动态段文本 + 统计
-export function assembleSystemDynamic({ residents, allFacts, retrieved, reasonText, nowText, userName, agentName }) {
+// retrievalTexts（可选）：被检索事件解析出的 factId 列表，透传给索引排序（G4 消费侧）
+export function assembleSystemDynamic({ residents, allFacts, retrieved, reasonText, nowText, userName, agentName, retrievalTexts }) {
   const head = buildInjection({ residents, nowText, userName, agentName });
-  const idx = buildIndexSection(allFacts);
+  const idx = buildIndexSection(allFacts, { retrievalTexts });
   const ret = buildRetrievedSection(retrieved, reasonText);
   const parts = [head.head];
   if (idx.text) parts.push('【记忆索引】\n' + idx.text + (idx.note ? '\n' + idx.note : ''));

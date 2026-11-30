@@ -10,8 +10,9 @@ import { createMemoryStore } from '@/server/tomorrow/memory';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
 import { residentOf } from '@/server/tomorrow/memory/tier.js';
-import { assembleSystemDynamic } from '@/server/tomorrow/memory/inject.js';
+import { assembleSystemDynamic, parseRetrievalFactIds } from '@/server/tomorrow/memory/inject.js';
 import { retrieveMemory } from '@/server/tomorrow/memory/retrieve.js';
+import { listEventsFor } from '@/server/tomorrow/discovery/eventReader.js';
 import { createRelationStore } from '@/server/tomorrow/relationGraph.js';
 import { recordRetrievalEvents } from '@/server/tomorrow/events/ingest.js';
 
@@ -47,6 +48,16 @@ function loadOwnerMemories(actor, userText, indexOmitted) {
     if (ret && ret.items && ret.items.length) {
       try { recordRetrievalEvents({ actor, items: ret.items }); } catch(_) { /* 事件丢失只丢溯源 */ }
     }
+    // G4 消费侧（多 agent C 接力）：读历史「检索命中」事件 → 被检索的 fact 排到其主题组最前（「最近被用到」）
+    let retrievalTexts = [];
+    try {
+      const evs = listEventsFor(actor, { limit: 60 });
+      for (const e of evs) {
+        if (e && e.channel === 'system' && e.text && e.text.indexOf('检索命中：') === 0) {
+          retrievalTexts.push(...parseRetrievalFactIds(e.text));
+        }
+      }
+    } catch(_) {}
     const assembled = assembleSystemDynamic({
       residents: residentOf(facts),
       allFacts: facts,
@@ -55,6 +66,7 @@ function loadOwnerMemories(actor, userText, indexOmitted) {
       nowText: now(),
       userName: '你',
       agentName: 'Tomorrow',
+      retrievalTexts,
     });
     return { text: assembled.text, stats: assembled.stats };
   } catch (_) {

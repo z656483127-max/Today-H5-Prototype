@@ -4944,7 +4944,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           '<p class="small" style="margin-top:6px">这是我从你的记录里推的，不一定对——认不认你说了算。</p>' +
           '<div class="card-actions" style="margin-top:8px">' +
           '<button class="btn btn-primary" type="button" data-cand-ack="' + esc(c.candidateId) + '">认</button>' +
-          '<button class="btn btn-quiet" type="button" data-cand-deny="' + esc(c.candidateId) + '">不认</button></div>';
+          '<button class="btn btn-quiet" type="button" data-cand-deny="' + esc(c.candidateId) + '">不认</button>' +
+          '<button class="btn btn-quiet" type="button" data-cand-grad="' + esc(c.candidateId) + '">毕业</button></div>';
         box.appendChild(el);
       });
       $$("[data-cand-ack]", box).forEach(function(b){
@@ -4964,6 +4965,22 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           });
         });
       });
+      /* 毕业按钮：事件委托绑在容器上一次（卡片重建不丢、不重复绑）。
+         毕业语义由候选状态控制，前端不额外判——POST graduate，成败以后端毕业闭环为准。 */
+      if(!box._insGradBound){
+        box._insGradBound = true;
+        box.addEventListener("click", function(e){
+          var g = e.target && e.target.closest ? e.target.closest("[data-cand-grad]") : null;
+          if(!g){ return; }
+          var id = g.getAttribute("data-cand-grad");
+          if(!id){ return; }
+          g.disabled = true;
+          apiSend("POST", "/api/tomorrow/insight/candidates", { candidateId: id, decision: "graduate" }).then(function(r){
+            if(r && r.ok){ showToast("毕业了：这条已转正进记忆（confirmed）"); refreshMain(["page-insight", "page-memory"]); }
+            else { g.disabled = false; showToast("还没法毕业，稍后再试"); }
+          });
+        });
+      }
     });
   }
   function renderInsights(){

@@ -8,6 +8,7 @@ import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
 import { buildDecideContext, decideFeed, parseStateHeader } from '@/server/tomorrow/judge/decide';
 import { createCalendarStore } from '@/server/tomorrow/calendarStore';
+import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,33 @@ export const dynamic = 'force-dynamic';
 // 情境 4 档（work/commute/home/rest，C3 方案 A：sceneContext.SCENES 为唯一真源；home=保持）。
 // 读口零写入（GET 不写盘）：反馈快照 / 屏蔽规则 / 场景 / 唤醒表各读一次（K5 4N→1 不回归）。
 // 兼容：保留旧字段 decision/reason/brief/feedbackItems；新增 judgment{engine,version,verdict,form,code,group,reasons,steps,params,tags}。
+// 新增 matchedSubscriptions（additive，旧客户端无感）：订阅匹配以事件流为准，feed 卡片未逐条标注 channel/depth 时为空。
 // 偏好「简洁」仍生效（applyPrefsToDecision 同口径：keep→reform）；屏蔽链拦截位置不变（最后、可撤回）。
+
+// ---- 订阅匹配（宪法「判断是配出来的」最小落地）----
+// feed 卡片未逐条标注 channel/depth：task 卡片=plan、feedback 卡片=feedback；进入 feed 即已投递 → depth 一律按 mid+（mid）。
+// 取不到口径的卡片跳过；一个都取不到时如实返回空数组，并带 note 说明（订阅匹配以事件流为准）。
+const SUBSCRIPTION_NOTE = '订阅匹配以事件流为准，feed 卡片未逐条标注时为空';
+
+// 卡片 → 事件 channel（task 卡片=plan、feedback 卡片=feedback；取不到返回 null）
+function channelOfFeedCard(card) {
+  if (!card || typeof card !== 'object') return null;
+  if (card.executionStatus !== undefined || (card.judgment && typeof card.judgment === 'object')) return 'plan';
+  if (card.feedbackId || card.feedbackKind || card.kind === 'feedback') return 'feedback';
+  return null;
+}
+
+// feed 卡片 → matchSubscriptions 汇总（去重，保持订阅表顺序）。有投递的都算 mid+：depth='mid'。
+function subscriptionsOfFeed(items) {
+  const ids = new Set();
+  for (const card of Array.isArray(items) ? items : []) {
+    const channel = channelOfFeedCard(card);
+    if (!channel) continue;
+    for (const id of matchSubscriptions({ channel, depth: 'mid', tags: {} })) ids.add(id);
+  }
+  return { ids: [...ids] };
+}
+
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
@@ -37,7 +64,9 @@ export async function GET(request) {
   const judged = decideFeed(tasks, ctx);
   // ---- /判断调用段 ----
   const guarded = applyFeedGuards(judged.items);
-  return NextResponse.json({
+  // ---- 订阅匹配组装：feed 卡片 → matchSubscriptions 汇总（只加字段，不改 items）----
+  const subscriptionMatch = subscriptionsOfFeed(guarded.items);
+  const payload = {
     object: 'feed',
     items: guarded.items,
     guards: guarded.summary,
@@ -45,5 +74,8 @@ export async function GET(request) {
     mode: 'rule',
     modeLabel: '规则版判断（judge4 v1 · 标签为规则拟合）',
     suppressions: { active: suppressionRules.length, matched: judged.items.filter((x) => x.suppressed).length, storeOk: suppressionStoreOk },
-  });
+    matchedSubscriptions: subscriptionMatch.ids,
+  };
+  if (!subscriptionMatch.ids.length) payload.note = SUBSCRIPTION_NOTE;
+  return NextResponse.json(payload);
 }

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tierOf, residentOf, subjectOf, certaintyOf } from './tier.js';
-import { assembleSystemDynamic, buildIndexSection } from './inject.js';
+import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from './inject.js';
 import { retrieveMemory } from './retrieve.js';
 
 function f(over = {}) {
@@ -108,3 +108,59 @@ test('检索：R1 命中主题取回（上限 5）', () => {
   assert.ok(r.items.length <= 5);
   assert.ok(r.reasons.length >= 0);
 });
+
+test('G4 消费侧：parseRetrievalFactIds 解析「检索命中：ids」格式', () => {
+  assert.deepEqual(parseRetrievalFactIds('检索命中：a,b'), ['a', 'b']);
+  assert.deepEqual(parseRetrievalFactIds('检索命中：fact-1,fact-2,fact-3'), ['fact-1', 'fact-2', 'fact-3']);
+  assert.deepEqual(parseRetrievalFactIds('检索命中：single'), ['single']);
+  assert.deepEqual(parseRetrievalFactIds(' 检索命中：a,b '), ['a', 'b'], '首尾空白容忍');
+  // 非该格式 → []
+  assert.deepEqual(parseRetrievalFactIds('检索命中：'), []);
+  assert.deepEqual(parseRetrievalFactIds('检索命中：a,,b'), []);
+  assert.deepEqual(parseRetrievalFactIds('检索命中：a,'), []);
+  assert.deepEqual(parseRetrievalFactIds('普通事件：a,b'), []);
+  assert.deepEqual(parseRetrievalFactIds(''), []);
+  assert.deepEqual(parseRetrievalFactIds(null), []);
+  assert.deepEqual(parseRetrievalFactIds(undefined), []);
+});
+
+test('G4 消费侧：buildIndexSection 传 retrievalTexts 时被检索的排主题组最前', () => {
+  // 同主题 3 条：未检索的 a 最新（lastRefreshedAt 500），b/c 被检索但更旧
+  const facts = [
+    f({ factId: 'a', text: '未检索但最新', theme: 'work', lastRefreshedAt: 500 }),
+    f({ factId: 'b', text: '被检索其一', theme: 'work', lastRefreshedAt: 300 }),
+    f({ factId: 'c', text: '被检索其二', theme: 'work', lastRefreshedAt: 200 }),
+  ];
+  // 不传 retrievalTexts：旧行为不变（lastRefreshedAt 降序，a 排最前）
+  const oldIdx = buildIndexSection(facts);
+  assert.ok(oldIdx.text.indexOf('未检索但最新') < oldIdx.text.indexOf('被检索其一'), '未传时维持旧排序');
+  // 传 retrievalTexts：被检索的排组最前，rank 升序，-1（未检索）排后
+  const newIdx = buildIndexSection(facts, { retrievalTexts: ['b', 'c'] });
+  const iA = newIdx.text.indexOf('未检索但最新');
+  const iB = newIdx.text.indexOf('被检索其一');
+  const iC = newIdx.text.indexOf('被检索其二');
+  assert.ok(iA >= 0 && iB >= 0 && iC >= 0, '三条都进索引');
+  assert.ok(iB < iC, 'rank 0 先于 rank 1');
+  assert.ok(iC < iA, '被检索的排未检索的前');
+  // 反转 retrievalTexts 顺序 → 排序跟随
+  const revIdx = buildIndexSection(facts, { retrievalTexts: ['c', 'b'] });
+  assert.ok(revIdx.text.indexOf('被检索其二') < revIdx.text.indexOf('被检索其一'), '跟随 retrievalTexts 顺序');
+  // 空数组：无事实被检索，不改变旧排序（a 仍最前）
+  const emptyIdx = buildIndexSection(facts, { retrievalTexts: [] });
+  assert.ok(emptyIdx.text.indexOf('未检索但最新') < emptyIdx.text.indexOf('被检索其一'), '空 retrievalTexts 保持旧排序');
+});
+
+test('G4 消费侧：被检索只影响其所在主题组（不跨组插队）', () => {
+  const facts = [
+    f({ factId: 'z1', text: '主题甲未检索', theme: 'alpha', lastRefreshedAt: 900 }),
+    f({ factId: 'z2', text: '主题甲被检索', theme: 'alpha', lastRefreshedAt: 100 }),
+    f({ factId: 'w1', text: '主题乙最新', theme: 'beta', lastRefreshedAt: 800 }),
+  ];
+  const idx = buildIndexSection(facts, { retrievalTexts: ['z2'] });
+  const iA = idx.text.indexOf('主题甲未检索');
+  const iB = idx.text.indexOf('主题甲被检索');
+  const iW = idx.text.indexOf('主题乙最新');
+  assert.ok(iB < iA, 'alpha 组内被检索的排最前');
+  assert.ok(iA < iW, 'alpha 组整体仍在 beta 组前（组序不变，不跨组插队）');
+});
+
