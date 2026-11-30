@@ -17,6 +17,7 @@ import { readDayState, bumpDayState } from './events/state.js';
 import { CONTEXTS } from './contextDecision.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
+const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
 
 // 所有订阅过的 actor（从 push store JSON 读，多用户各跑各的）
 export function listActors(env = process.env) {
@@ -42,6 +43,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
   if (delivered >= DAILY_CAP) return { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
+  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（不区分急事——dueAt 未进 entry，急事判据留给批次 4）
+  if (interrupted >= INTERRUPT_LIMIT) {
+    return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
+  }
 
   // 与手动触发同口径：场景 + 屏蔽链 + 队列
   const sceneVal = createSceneStore().get(actor).scene;
@@ -91,4 +96,17 @@ export function markRead({ endpoint, env = process.env, nowMs = Date.now() } = {
   const cur = Number((ds.ok && ds.values.readToday && ds.values.readToday.count) || 0);
   bumpDayState({ actor, field: 'readToday', value: { count: cur + 1, at: new Date(nowMs).toISOString() } });
   return { ok: true, actor, readToday: cur + 1 };
+}
+
+// G7 打扰感写入口：打断 AI 说话（前端）/ 滑掉通知（sw）→ interrupted+1
+export function markInterrupted({ actor, endpoint, env = process.env, nowMs = Date.now() } = {}) {
+  let target = actor;
+  if (!target && endpoint) {
+    target = listActors(env).find((a) => createPushService({ env }).listByActor(a).some((s) => s.endpoint === endpoint));
+  }
+  if (!target) return { ok: false, error: 'actor or subscribed endpoint required' };
+  const ds = readDayState({ actor: target, fields: ['interrupted'] });
+  const cur = Number((ds.ok && ds.values.interrupted && ds.values.interrupted.count) || 0);
+  bumpDayState({ actor: target, field: 'interrupted', value: { count: cur + 1, at: new Date(nowMs).toISOString() } });
+  return { ok: true, actor: target, interrupted: cur + 1 };
 }

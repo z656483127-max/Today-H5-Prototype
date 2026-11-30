@@ -92,3 +92,13 @@ self.addEventListener('notificationclick', (event) => {
     })
   );
 });
+
+// G7 打扰感写入口：滑掉通知 = 被打扰（按 endpoint 定位，无会话）
+self.addEventListener('notificationclose', (event) => {
+  const endpoint = (event.notification.data && event.notification.data.endpoint) || '';
+  if (endpoint) {
+    try {
+      fetch('/api/tomorrow/push/interrupted', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
+    } catch (e) { /* 回写失败不影响 */ }
+  }
+});

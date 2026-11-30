@@ -6334,6 +6334,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function vsInterrupt(){
     /* 全双工：打断 = 停流式播放 + 通知桥取消 TTS（你说话时 asr.speech_started 也会自动打断） */
     if(vsWsReady && vsWs){ voiceWsStopPlayback(); try { vsWs.send(JSON.stringify({ type:"tts.cancel" })); } catch(e){} }
+    /* G7 打扰感写入口：打断 AI 说话 = 被打扰（计数 → 守护今天不再打扰你） */
+    if(voiceSession.getAttribute("data-state") === "speaking"){
+      try { apiSend("POST", "/api/tomorrow/push/interrupted", {}).catch(function(){}); } catch(e){}
+    }
     if(vsRec){ vsFinishListen(); return; }
     var st = voiceSession.getAttribute("data-state");
     if(st === "speaking" && ttsAudio){ try { ttsAudio.pause(); } catch(e){} ttsAudio = null; }
