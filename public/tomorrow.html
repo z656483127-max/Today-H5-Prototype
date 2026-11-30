@@ -6332,6 +6332,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function vsTalkReset(){ vsTalk.classList.remove("interrupt"); vsTalk.setAttribute("aria-label", "说话一轮"); if(vsTalkLabel){ vsTalkLabel.textContent = "说话"; } }
   function vsTalkBusy(){ vsTalk.classList.add("interrupt"); vsTalk.setAttribute("aria-label", "打断"); if(vsTalkLabel){ vsTalkLabel.textContent = "打断"; } }
   function vsInterrupt(){
+    /* 全双工：打断 = 停流式播放 + 通知桥取消 TTS（你说话时 asr.speech_started 也会自动打断） */
+    if(vsWsReady && vsWs){ voiceWsStopPlayback(); try { vsWs.send(JSON.stringify({ type:"tts.cancel" })); } catch(e){} }
     if(vsRec){ vsFinishListen(); return; }
     var st = voiceSession.getAttribute("data-state");
     if(st === "speaking" && ttsAudio){ try { ttsAudio.pause(); } catch(e){} ttsAudio = null; }
@@ -6371,6 +6373,147 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(i >= text.length){ clearInterval(vsTypeTimer); vsTypeTimer = null; vsTypeState = null; if(done){ done(); } }
     }, stepMs);
   }
+  /* ============ 全双工实时语音（WS 桥 · 2026-11-30 接线）============
+     上行：int16/16k PCM 二进制流 → 桥 → Qwen ASR（server VAD 400ms 自动分段）
+     下行 JSON：session.ready / asr.partial / asr.final / asr.speech_started / tts.start / tts.completed / error
+     下行二进制：8 字节大端头（generation+sequence）+ int16/24k PCM → AudioContext 流式播放
+     打断：你说话（asr.speech_started）或按 vsTalk → tts.cancel + 停播放
+     回落：WS 连不上 → 保持原 HTTP 一轮模式（asrSend/speakText），不报错 */
+  var vsWs = null, vsWsReady = false, vsWsStream = null, vsWsMicCtx = null;
+  var vsPlay = null; /* { gen, nextTime, srcs[] } */
+  function voiceWsUrl(){
+    return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/voice/ws";
+  }
+  function voiceWsEnsure(){
+    if(vsWs || !vsOpen){ return; }
+    try {
+      var ws = new WebSocket(voiceWsUrl());
+      ws.binaryType = "arraybuffer";
+      var to = setTimeout(function(){ if(!vsWsReady){ try { ws.close(); } catch(e){} } }, 6000);
+      ws.onopen = function(){
+        clearTimeout(to);
+        apiSessionToken().then(function(tk){
+          try { ws.send(JSON.stringify({ type:"session.start", session_token: tk || "", mode:"realtime" })); } catch(e){}
+        }).catch(function(){
+          try { ws.send(JSON.stringify({ type:"session.start", session_token:"", mode:"realtime" })); } catch(e){}
+        });
+      };
+      ws.onmessage = function(ev){ voiceWsOnMessage(ws, ev); };
+      ws.onclose = function(){ vsWsReady = false; if(vsWs === ws){ vsWs = null; } };
+      ws.onerror = function(){};
+      vsWs = ws;
+    } catch(e){ vsWs = null; }
+  }
+  function voiceWsOnMessage(ws, ev){
+    if(typeof ev.data === "string"){
+      var msg; try { msg = JSON.parse(ev.data); } catch(_) { return; }
+      if(!msg || !msg.type){ return; }
+      if(msg.type === "session.ready"){ vsWsReady = true; return; }
+      if(msg.type === "asr.partial"){
+        vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = msg.text || "";
+        vsSetState("listening", "正在聆听…", "");
+        return;
+      }
+      if(msg.type === "asr.final"){
+        var t = (msg.text || "").trim();
+        if(t){ vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = t; addUserMsg(t); }
+        return;
+      }
+      if(msg.type === "asr.speech_started"){
+        /* 你说 → 打断 TTS（全双工核心） */
+        voiceWsStopPlayback();
+        try { ws.send(JSON.stringify({ type:"tts.cancel" })); } catch(e){}
+        vsSetState("listening", "正在聆听…", "");
+        return;
+      }
+      if(msg.type === "tts.start"){
+        vsBusy = true; vsTalkBusy();
+        vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = "";
+        vsSetState("speaking", "正在说话…", "");
+        return;
+      }
+      if(msg.type === "tts.completed" || msg.type === "tts.cancelled"){
+        voiceWsStopPlayback();
+        vsBusy = false; vsTalkReset();
+        vsSetState("listening", "在听 · 你说话就行", "");
+        return;
+      }
+      if(msg.type === "error"){
+        showToast("语音：" + (msg.message || "出错了"));
+        return;
+      }
+      return;
+    }
+    /* 二进制：8 字节头 generation+sequence + int16 24k PCM */
+    var buf = ev.data;
+    if(buf.byteLength < 10){ return; }
+    var dv = new DataView(buf);
+    var gen = dv.getUint32(0), seq = dv.getUint32(4);
+    voiceWsPlayPcm(gen, seq, new Int16Array(buf, 8));
+  }
+  function voiceWsPlayPcm(gen, seq, pcm){
+    ensureAudioUnlocked();
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC || !sharedAC){ return; }
+    if(!vsPlay || vsPlay.gen !== gen){
+      vsPlay = { gen: gen, nextTime: Math.max(sharedAC.currentTime + 0.05, (vsPlay ? vsPlay.nextTime : 0)), srcs: [] };
+    }
+    var rate = 24000, frames = pcm.length;
+    if(!frames){ return; }
+    var ab = sharedAC.createBuffer(1, frames, rate);
+    var ch = ab.getChannelData(0);
+    for(var i = 0; i < frames; i++){ ch[i] = pcm[i] / 32768; }
+    var src = sharedAC.createBufferSource();
+    src.buffer = ab; src.connect(sharedAC.destination);
+    var t0 = vsPlay.nextTime;
+    src.start(t0);
+    vsPlay.nextTime = t0 + frames / rate;
+    vsPlay.srcs.push(src);
+  }
+  function voiceWsStopPlayback(){
+    if(vsPlay && vsPlay.srcs){ vsPlay.srcs.forEach(function(s){ try { s.stop(); } catch(e){} }); }
+    vsPlay = null;
+  }
+  function voiceWsStartListening(){
+    if(vsWsStream){ return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ vsSetState("idle", "麦克风不可用", ""); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }).then(function(stream){
+      if(!vsWs || vsWs.readyState !== 1){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+      vsWsStream = stream;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      vsWsMicCtx = new AC();
+      var srcNode = vsWsMicCtx.createMediaStreamSource(stream);
+      var proc = vsWsMicCtx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = function(e){
+        if(!vsWs || vsWs.readyState !== 1){ return; }
+        var inData = e.inputBuffer.getChannelData(0);
+        var sr = e.inputBuffer.sampleRate;
+        var ratio = sr / 16000;
+        var n = Math.floor(inData.length / ratio);
+        var pcm16 = new Int16Array(n);
+        for(var i = 0; i < n; i++){
+          var s0 = Math.floor(i * ratio), e0 = Math.min(inData.length, Math.floor((i + 1) * ratio)), acc2 = 0, k = 0;
+          for(var j = s0; j < e0; j++){ acc2 += inData[j]; k++; }
+          var v = Math.max(-1, Math.min(1, k ? acc2 / k : 0));
+          pcm16[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+        }
+        try { vsWs.send(pcm16.buffer); } catch(e2){}
+      };
+      srcNode.connect(proc); proc.connect(vsWsMicCtx.destination);
+      vsSetState("listening", "在听 · 你说话就行", "说完停一下，我自动开始听");
+    }).catch(function(err){
+      vsSetState("idle", "没拿到麦克风", String((err && err.message) || err));
+    });
+  }
+  function voiceWsStopMic(){
+    if(vsWsStream){ vsWsStream.getTracks().forEach(function(t){ t.stop(); }); vsWsStream = null; }
+    if(vsWsMicCtx){ try { vsWsMicCtx.close(); } catch(e){} vsWsMicCtx = null; }
+  }
+  function voiceWsClose(){
+    voiceWsStopMic(); voiceWsStopPlayback();
+    if(vsWs){ try { vsWs.send(JSON.stringify({ type:"session.close" })); } catch(e){} try { vsWs.close(); } catch(e){} }
+    vsWs = null; vsWsReady = false;
+  }
   function openVoice(){
     if(vsOpen){ return; }
     ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，实时语音的 TTS 回话才能出声 */
@@ -6388,9 +6531,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var m = String(Math.floor(vsSecs / 60)), s = String(vsSecs % 60);
       vsTimerEl.textContent = (m.length < 2 ? "0" + m : m) + ":" + (s.length < 2 ? "0" + s : s);
     }, 1000);
+    voiceWsEnsure(); /* 全双工桥：连上走 WS 实时，连不上回落 HTTP 一轮（无感） */
   }
   function closeVoice(toKeyboard){
     if(!vsOpen){ return; }
+    voiceWsClose(); /* 关桥会话 + 停流式播放/麦克风 */
     vsOpen = false; vsBusy = false; vsTurnSeq++;
     if(vsRec){ var vr = vsRec; vsRec = null; vr.stop(); }
     if(ttsAudio){ try { ttsAudio.pause(); } catch(e){} ttsAudio = null; }
@@ -6446,6 +6591,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!vsOpen || vsMuted){ return; }
     if(vsBusy){ vsInterrupt(); return; }
     if(!apiOn()){ vsSetState("idle", "离线模式", "实时语音需要连上 Tomorrow 服务，先用打字吧"); return; }
+    /* 全双工分流：桥已就绪 → 持续监听（说话自动分段，AI 说时你说话即打断）；否则走原 HTTP 一轮 */
+    if(vsWsReady){
+      if(vsBusy){ vsInterrupt(); return; }
+      vsBusy = false; vsTalkReset();
+      voiceWsStartListening();
+      return;
+    }
     vsBusy = true; vsTalkBusy();
     vsUserLine.hidden = true; vsBotLine.hidden = true; $(".tx", vsUserLine).textContent = ""; $(".tx", vsBotLine).textContent = "";
     vsSetState("listening", "正在聆听…", "说完停一下，我就开始听");
