@@ -1,0 +1,74 @@
+// 9 维标签器（4 新写 + 4 复用现成 + T4 三轴映射）
+// 依据：定稿《宪法与架构定稿》§3.4 标签 9 维 + §一③ T4 三轴映射。
+// 输出每维：{ value, why, source }；source ∈ 'rule'|'model'|'user'|'device'|'system'。
+// 复用（定稿 §一Q1 裁定：写明映射不扩维度）：
+//   T1 主题   ← feedbackShadow.normalizeTopicText / topicKey
+//   T3 时间锚 ← dueTime.dueOf（绝对 dueAt）+ 生命周期
+//   T6 重要度 ← itemTags.ruleTag.imp
+//   T8 情境   ← itemTags.ruleTag.ctx
+// 新写（4 个规则函数）：T2 人物、T5 行为意图、T7 生命周期、T9 敏感度。
+// T4 来源三轴映射（定稿）：可信度→origin.trust（spoken 五档）；时效→T7 生命周期；可验证性→certainty + origin.channel。
+
+export const CHANNELS = ['chat', 'voice', 'plan', 'memory', 'taboo', 'calendar', 'relation', 'feedback', 'insight', 'system'];
+
+const PERSON_HINTS = /(妈妈|爸爸|孩子|老婆|老公|妻子|丈夫|儿子|女儿|王总|李总|张总|客户|同事|老板|朋友|家人|爸爸|妈妈|哥|姐|弟|妹)/;
+const INTENT_WORDS = {
+  'inform': /(知道|了解|告诉你|说一下|通知|得知)/,
+  'task': /(要做|记得|提醒|帮我|安排|处理|完成|跟进|交|提交|开会|买|订|预约)/,
+  'warn': /(小心|注意|别忘|截止|过期|紧急|尽快|必须|一定)/,
+  'ask': /(吗|呢|？|\?|怎么|如何|什么|为什么)/,
+  'mood': /(累|困|烦|焦虑|开心|难过|生气|高兴|兴奋|低落|压力)/,
+};
+export function intentOf(text) {
+  const s = String(text || '');
+  if (INTENT_WORDS.warn.test(s)) return 'warn';
+  if (INTENT_WORDS.mood.test(s)) return 'mood';
+  if (INTENT_WORDS.ask.test(s)) return 'ask';
+  if (INTENT_WORDS.task.test(s)) return 'task';
+  if (INTENT_WORDS.inform.test(s)) return 'inform';
+  return null;
+}
+
+// T7 生命周期：once（当天）/ expires（有时效）/ long（长期）/ never（永不衰减）
+// 定稿 §一Q1 规则：trust=spoken 且内容是状态自述（累/没睡好/心情）→ 强制 once（当天失效）
+const STATE_SELF = /(累|困|没睡好|心情|状态|焦虑|烦|难过|开心|生气|压力|饿|渴|冷|热)/;
+export function lifecycleOf({ intent, hasDueAt, expiresAt, decay, text } = {}) {
+  // 状态自述 → 当天失效（定稿规则：陈旧自述不得当当前状态）
+  if (intent === 'mood' || STATE_SELF.test(String(text || ''))) return 'once';
+  if (expiresAt != null) return 'expires';
+  if (hasDueAt) return 'expires';
+  if (decay != null && Number(decay) > 0) return 'long';
+  return 'long';
+}
+
+// T9 敏感度：high（健康/财务/身份）/ normal
+const SENSITIVE = /(病情|病历|体检|吃药|就医|医院|抑郁症|心理|工资|收入|存款|密码|身份证|银行卡|贷款|负债|裸照|隐私|身体|体重|血压|血糖)/;
+export function sensitivityOf(text, domain) {
+  if (domain === 'health' || SENSITIVE.test(String(text || ''))) return 'high';
+  return 'normal';
+}
+
+// T2 人物：规则抽取人名（无外部源，只认常见称谓+姓+总/经理）
+export function personsOf(text) {
+  const s = String(text || '');
+  const out = [];
+  for (const m of s.matchAll(/(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤])/g)) {
+    // 姓后跟"总/经理/哥/姐/老师"或 2-3 字名（简化：姓+后缀）
+    const after = s.slice(m.index + 1, m.index + 4);
+    if (/(总|经理|哥|姐|老师|叔|姨|董|同学)/.test(after.slice(0, 2))) {
+      const name = m[0] + after.slice(0, after.match(/^(总|经理|哥|姐|老师|叔|姨|董|同学)/)[0].length);
+      if (name.length >= 2) out.push(name);
+    }
+  }
+  // 亲属称谓
+  for (const k of ['妈妈', '爸爸', '孩子', '老婆', '老公', '妻子', '丈夫', '儿子', '女儿']) {
+    if (s.includes(k)) out.push(k);
+  }
+  return [...new Set(out)];
+}
+
+// T6/T8 复用 itemTags.ruleTag
+export async function ruleTagOf(text) {
+  const { ruleTag } = await import('../judge/itemTags.js');
+  return ruleTag(String(text || ''));
+}
