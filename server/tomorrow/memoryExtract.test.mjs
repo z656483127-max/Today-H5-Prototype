@@ -25,24 +25,27 @@ test('模板抽取：无模板句 → 空；空文本/超长 body 安全', () =>
   assert.deepEqual(extractTemplateFacts('记住' + 'x'.repeat(1001)), []);
 });
 
-test('gateway：默认 llmImplemented:false + 规则基线候选；启用标志未接线 → 显式错误（不静默 mock）', () => {
-  const r = extractFacts({ text: '记住供应商按含税价沟通', turn: { requestId: 'turn-1' } });
+test('gateway：默认规则基线（llmImplemented:false）；启用模型后走模型路径，失败显式回落模板（不静默 mock）', async () => {
+  const r = await extractFacts({ text: '记住供应商按含税价沟通', turn: { requestId: 'turn-1' } });
   assert.equal(r.ok, true);
   assert.equal(r.llmImplemented, false);
+  assert.equal(r.mode, 'rule');
   assert.equal(r.rule, EXTRACT_RULE_NOTE);
   assert.equal(r.facts.length, 1);
   assert.equal(r.facts[0].turnId, 'turn-1');
   assert.ok(r.note.includes('不自动落库'));
-  const g = extractFacts({ text: '记住x', env: { TOMORROW_EXTRACT_MODEL: '1' } });
-  assert.equal(g.ok, false);
-  assert.equal(g.code, 'capability_disabled');
-  assert.equal(g.llmImplemented, false);
+  // 启用标志：已接线——结果要么是模型候选（mode=model），要么显式回落模板（mode=rule-fallback 并带原因），
+  // 绝不再返回旧的 capability_disabled 错误，也不静默伪装成功。
+  const g = await extractFacts({ text: '记住x', env: { TOMORROW_EXTRACT_MODEL: '1' } });
+  assert.equal(g.ok, true);
+  assert.ok(['model', 'rule-fallback'].includes(g.mode), 'mode 必须是 model 或 rule-fallback，实际=' + g.mode);
+  if (g.mode === 'rule-fallback') assert.ok(String(g.fallbackReason || '').length > 0, '回落必须带原因');
 });
 
-test('确认流：抽取绝不自动写记忆——store 保持空，候选待用户确认后走 save', () => {
+test('确认流：抽取绝不自动写记忆——store 保持空，候选待用户确认后走 save', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-'));
   const filePath = path.join(dir, 'memory.json');
-  extractFacts({ text: '记住供应商按含税价沟通' });
+  await extractFacts({ text: '记住供应商按含税价沟通' });
   const s = createMemoryStore({ filePath });
   assert.deepEqual(s.list({ actor: 'a', scope: 'global' }).items, [], '抽取后 store 仍空');
   // 用户确认：显式 save 才落库
@@ -52,8 +55,8 @@ test('确认流：抽取绝不自动写记忆——store 保持空，候选待�
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('确定性：同输入多次输出一致', () => {
-  const a = JSON.stringify(extractFacts({ text: '记住供应商按含税价沟通' }));
-  const b = JSON.stringify(extractFacts({ text: '记住供应商按含税价沟通' }));
+test('确定性：同输入多次输出一致', async () => {
+  const a = JSON.stringify(await extractFacts({ text: '记住供应商按含税价沟通' }));
+  const b = JSON.stringify(await extractFacts({ text: '记住供应商按含税价沟通' }));
   assert.equal(a, b);
 });

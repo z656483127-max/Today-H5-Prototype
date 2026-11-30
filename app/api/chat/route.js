@@ -7,6 +7,8 @@ import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
+import { extractFacts } from '@/server/tomorrow/memoryExtract';
+import { addPending } from '@/server/tomorrow/extractStore';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -180,6 +182,15 @@ export async function POST(req) {
         store.usage.turns += 1;
         save(store);
         send('turn.completed', { turnId, messageId: assistantMsg.id, model: modelStatus(), chars: finalText.length, tools: toolNotes.map((t) => t.name) });
+        // 记忆抽取（fire-and-forget，不阻塞回复）：用户消息 → 候选入「待确认队列」，
+        // 用户在记忆页点确认才落库（红线：不自动写入）。失败静默只记日志，不影响对话。
+        try {
+          extractFacts({ text }).then((ex) => {
+            if (ex && ex.ok && Array.isArray(ex.facts) && ex.facts.length) {
+              addPending(session.actor, ex.facts, { originText: text });
+            }
+          }).catch(() => {});
+        } catch (_) {}
       } catch (e) {
         // ④ 取消 vs 失败分离：取消 → turn.cancelled；真实错误 → turn.failed（均不落成功）
         if (req.signal.aborted) {

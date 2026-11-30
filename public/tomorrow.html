@@ -8674,12 +8674,40 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     apiGet('/api/tomorrow/extract').then(function (d) {
       if (!d || !Array.isArray(d.items)) { box.innerHTML = MISS_HTML; if (empty) empty.hidden = true; return; }
       box.innerHTML = d.items.map(function (c) {
-        return '<div class="mem-item"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + '</p>' +
-          '<div class="row"><button class="btn btn-primary" type="button">确认，进记忆</button><button class="btn btn-quiet" type="button">不对</button></div></div>';
+        return '<div class="mem-item" data-ex="' + esc(c.id) + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + '</p>' +
+          '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
       if (empty) empty.hidden = d.items.length > 0;
     });
   }
+  /* G1 修复（2026-11-30）：抽取卡「确认，进记忆 / 不对」按钮此前没有绑定事件（点了没反应）。
+     事件委托绑在容器上一次：确认 → POST /memory 落库 + PATCH /extract 移出队列；不对 → 只移出队列。 */
+  (function(){
+    var box = document.getElementById('extractList');
+    if(!box || box._exBound){ return; }
+    box._exBound = true;
+    box.addEventListener('click', function(e){
+      var t = e.target && e.target.closest ? e.target.closest('[data-ex-confirm],[data-ex-dismiss]') : null;
+      if(!t){ return; }
+      var id = t.getAttribute('data-ex-confirm') || t.getAttribute('data-ex-dismiss');
+      var card = t.closest('[data-ex]');
+      var text = card && card.querySelector('.txt') ? card.querySelector('.txt').textContent : '';
+      if(!id || !text){ return; }
+      t.disabled = true;
+      if(t.hasAttribute('data-ex-confirm')){
+        apiSend('POST', '/api/tomorrow/memory', { text: text, scope:"global", source:"对话抽取 · 你确认的" }).then(function(r){
+          if(!r || !r.ok){ t.disabled = false; showToast("确认失败，稍后再试"); return; }
+          return apiSend('PATCH', '/api/tomorrow/extract', { id: id }).then(function(){
+            showToast("已记进记忆"); logActivity("记忆 · 确认一条抽取候选"); renderExtract(); refreshMain(["page-memory"]);
+          });
+        });
+      } else {
+        apiSend('PATCH', '/api/tomorrow/extract', { id: id }).then(function(){
+          showToast("已忽略这条候选"); renderExtract();
+        });
+      }
+    });
+  })();
   var BRIEF = null;
   function renderBrief() {
     var text = document.getElementById('briefText');

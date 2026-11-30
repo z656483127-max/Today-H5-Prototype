@@ -1,7 +1,12 @@
-// B3 #45 记忆抽取（gateway 设计）：真实模型路径默认禁用（llmImplemented:false）；
-// 规则基线只抽取显式模板句（记住/提醒我/以后…/别再提…）→ 候选 fact **待确认**，绝不自动落库。
-// 诚实红线：不静默 mock——启用标志打开但真实路径未接线时返回显式错误，不回退 mock。
+// B3 #45 记忆抽取（gateway · 2026-11-30 接线）
+// 双路径：① 真模型（TOMORROW_EXTRACT_MODEL=1 + DeepSeek key → memoryExtractionPrompt → JSON 候选）
+//         ② 规则模板（默认；显式模板句「记住/提醒我/以后/别再提」）
+// 诚实红线：候选 confirmed:false，绝不自动落库；模型失败→显式回落模板并如实标注（不静默、不伪装成功）。
+import { complete } from '../../lib/llm.js';
+import { memoryExtractionPrompt } from '../../lib/prompts.js';
+
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
+export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
 
 const TEMPLATES = [
   { re: /记住[:：]?\s*([^。！!？?\n]+)/, type: 'fact', label: '记住' },
@@ -31,22 +36,65 @@ export function extractTemplateFacts(text = '') {
   return out;
 }
 
-// gateway 入口：modelPath 默认禁用；启用标志打开但未接线 → 显式错误（不静默 mock）。
-export function extractFacts({ text, turn, env = process.env } = {}) {
-  if (env.TOMORROW_EXTRACT_MODEL === '1') {
+// 模型抽取（异步）：文本 → 候选 facts；失败返回 ok:false（调用方决定是否回落模板，绝不静默伪装成功）。
+export async function extractFactsWithModel({ text, signal } = {}) {
+  const input = String(text || '').trim().slice(0, 2000);
+  if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
+  const r = await complete({
+    messages: [
+      { role: 'system', content: memoryExtractionPrompt() },
+      { role: 'user', content: input },
+    ],
+    json: true,
+    temperature: 0.2,
+    signal,
+  });
+  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
+  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为记忆候选）' };
+  let parsed = null;
+  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  const arr = Array.isArray(parsed.memories) ? parsed.memories : [];
+  const facts = arr
+    .map((m) => ({
+      text: String((m && m.content) || '').trim(),
+      scope: 'global',
+      type: 'fact',
+      domain: (m && typeof m.domain === 'string') ? m.domain : null,
+      source: '对话抽取（模型 · 待确认）',
+      confirmed: false,
+    }))
+    .filter((f) => f.text && f.text.length <= 1000)
+    .slice(0, 5);
+  return { ok: true, facts, llmImplemented: true };
+}
+
+// gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。
+export async function extractFacts({ text, turn, env = process.env, signal } = {}) {
+  const turnId = turn && typeof turn === 'object' && typeof turn.requestId === 'string' ? turn.requestId : null;
+  const modelOn = env.TOMORROW_EXTRACT_MODEL === '1';
+  if (modelOn) {
+    const m = await extractFactsWithModel({ text, signal });
+    if (m.ok) {
+      return {
+        ok: true, llmImplemented: true, mode: 'model',
+        rule: EXTRACT_MODEL_NOTE,
+        facts: m.facts.map((f) => ({ ...f, turnId })),
+        note: '候选不自动落库：需用户确认后经 POST /api/tomorrow/memory 写入',
+      };
+    }
+    // 模型失败：显式回落规则模板，如实标注原因（不静默 mock、不伪装成功）
+    const facts = extractTemplateFacts(text);
     return {
-      ok: false,
-      object: 'error',
-      code: 'capability_disabled',
-      message: '真实模型抽取路径默认禁用（llmImplemented:false），规则基线不接受静默 mock',
-      llmImplemented: false,
+      ok: true, llmImplemented: true, mode: 'rule-fallback',
+      fallbackReason: m.message,
+      rule: EXTRACT_RULE_NOTE,
+      facts: facts.map((f) => ({ ...f, turnId })),
+      note: '模型抽取不可用，已回落规则模板（如实标注）；候选仍需确认才落库',
     };
   }
   const facts = extractTemplateFacts(text);
-  const turnId = turn && typeof turn === 'object' && typeof turn.requestId === 'string' ? turn.requestId : null;
   return {
-    ok: true,
-    llmImplemented: false,
+    ok: true, llmImplemented: false, mode: 'rule',
     rule: EXTRACT_RULE_NOTE,
     facts: facts.map((f) => ({ ...f, turnId })),
     note: '候选不自动落库：需用户确认后经 POST /api/tomorrow/memory 写入',
