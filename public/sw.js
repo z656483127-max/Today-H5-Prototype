@@ -2,9 +2,10 @@
 // 效果定义（同 P1 三条）：该推的推 / 不该推的不推 / 点通知跳对。
 // 推送 payload 契约：{ title, body, url?, tag?, data? }；url 缺省跳 /tomorrow-muse.html?tab=today。
 // 展示与跳转全在 payload；SW 不自行决定推不推（决策在后端/主线程），也不打印任何凭据。
-const VERSION = 'tomorrow-pwa-v1';
+const VERSION = 'tomorrow-pwa-v2';
+// v2：不再缓存 muse 页面本身（UI 高频更新，缓存页面会让用户吃到旧版——2026-11-30 用户实锤"还是旧 UI"）；
+//     只缓存静态资源（manifest/图标）。页面永远走网络。
 const CORE_ASSETS = [
-  '/tomorrow-muse.html',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
@@ -26,7 +27,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 核心静态资源 cache-first；其余网络直连（不拦截 API/流，避免破坏动态链路）
+// 静态资源 cache-first；其余（含 muse 页面/API/流）一律网络直连，不拦截
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -40,7 +41,7 @@ self.addEventListener('fetch', (event) => {
         caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
       }
       return res;
-    }).catch(() => caches.match('/tomorrow-muse.html')))
+    }))
   );
 });
 
