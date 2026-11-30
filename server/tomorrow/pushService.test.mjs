@@ -118,9 +118,9 @@ test('P1 拦截三条件：屏蔽链命中 / 时机不行 / 放行（unknown 不
   const blocked = screenEntry({ entry, rules, scene: 'work', now: Date.now() });
   assert.equal(blocked.blocked, true);
   assert.match(blocked.reason, /屏蔽链/);
+  // Q2 裁决（2026-11-30）：休息是情境不是时机，不再一刀切拦推送
   const rest = screenEntry({ entry, rules: [], scene: 'rest', now: Date.now() });
-  assert.equal(rest.blocked, true, '时机 not_now 不推');
-  assert.match(rest.reason, /时机不行/);
+  assert.equal(rest.blocked, false, '休息不等于时机不行');
   const go = screenEntry({ entry, rules: [], scene: 'work', now: Date.now() });
   assert.equal(go.blocked, false, 'unknown/now 放行（规则基线不猜）');
 });

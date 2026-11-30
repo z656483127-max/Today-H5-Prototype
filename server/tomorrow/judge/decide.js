@@ -1,0 +1,184 @@
+// decide.js —— 判断单一入口（J1）。feed 路由只取数并调用 buildDecideContext + decideFeed。
+// 优先级链（任务书 §3.3）：
+//   ① 禁提 muted ………… 不进 feed（禁忌区可恢复）
+//   ② 执行未成功 ……… skip（EXEC_FAILED）
+//   ③ 显式反馈 ………… dismiss / not_interested → skip（可撤回）
+//   ④ 显式信号 ………… 唤醒 wake → keep（当日跳过 ⑤–⑦）；稍后 → later（到期恢复）；完成 done → 一句话
+//   ⑤ 四参数 judge4 v1 … 关系太远→延后（不再不给：只有禁忌一票否决）；状态来源 default / inferred 且样本 <10：延后只降为 reform（A5，红线 4）
+//   ⑥ 偏好「简洁」 …… keep → reform
+//   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
+//   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
+// 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
+import { judge4, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
+import { tagsOfTask } from './itemTags.js';
+import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
+import { createWakeStore } from './wakeStore.js';
+import { briefOf } from '../brief.js';
+import { shadowFor, topicTextOfTask } from '../feedbackShadow.js';
+import { applyFeedbackDecision } from '../feedbackDecision.js';
+import { checkSuppression } from '../suppression.js';
+import { effectiveTaskState } from '../preferences.js';
+import { inferCapacity } from '../capacityInfer.js';
+import { SCENES } from '../sceneContext.js';
+
+export const MIN_SAMPLES = 10; // 红线 4：推断样本 <10 只改形态，不筛掉信息
+const DECISION_TO_VERDICT = { give_now: 'keep', give_brief: 'reform', later: 'defer', skip: 'drop' };
+
+// D2：显式状态头 `x-tomorrow-state: capacity=ok;context=home;relation=core;timing=yes`（演示期无状态、不落库；非法值忽略）
+export function parseStateHeader(raw) {
+  const out = {};
+  for (const part of String(raw || '').split(';')) {
+    const [k, v] = part.split('=').map((x) => String(x || '').trim());
+    if (PARAMS[k] && PARAMS[k].includes(v)) out[k] = v;
+  }
+  return out;
+}
+
+// 此刻状态：每个参数带 source ∈ explicit / inferred / default（+ samples）。
+//   context：显式头 > 场景状态（你在面板/接口选的 = explicit）> 未设（null，不按情境判断）
+//   capacity：显式头 > 任务计数规则推断（inferred，samples=计入的计划任务数）
+//   relation：显式头 > 未设（null，不按关系筛）——你自己的任务恒为核心层，本参数只对外部信息生效
+//   timing：显式头 > 默认「合适」（default）
+export function resolveUserState({ header = {}, scene = null, tasks = [], now = Date.now() } = {}) {
+  const P = {};
+  const source = {};
+  const samples = {};
+  if (header.context) { P.context = header.context; source.context = 'explicit'; }
+  else if (SCENES.includes(scene)) { P.context = scene; source.context = 'explicit'; }
+  else { P.context = null; source.context = 'default'; }
+  if (header.capacity) { P.capacity = header.capacity; source.capacity = 'explicit'; }
+  else {
+    const plan = tasks.filter((t) => t && t.taskType === 'plan');
+    const today = new Date(now).toDateString();
+    const pendingCount = plan.filter((t) => (t.disposition || 'pending') === 'pending' && t.status === 'succeeded').length;
+    const todayDoneCount = plan.filter((t) => t.disposition === 'done' && new Date(t.createdAt || 0).toDateString() === today).length;
+    const inf = inferCapacity({ pendingCount, todayDoneCount, scene: P.context || 'work', hour: new Date(now).getHours() });
+    P.capacity = inf.ok ? ({ enough: 'ok', tight: 'tight', full: 'full' }[inf.capacity] || 'ok') : 'ok';
+    source.capacity = inf.ok ? 'inferred' : 'default';
+    samples.capacity = plan.length;
+  }
+  if (header.relation) { P.relation = header.relation; source.relation = 'explicit'; }
+  else { P.relation = null; source.relation = 'default'; }
+  if (header.timing) { P.timing = header.timing; source.timing = 'explicit'; }
+  else { P.timing = 'yes'; source.timing = 'default'; }
+  return { params: P, source, samples };
+}
+
+// 状态来源是否足以「筛掉」信息（A5）：只有 explicit，或 inferred 且样本 ≥10。
+export function canFilter(param, state) {
+  const s = state.source[param];
+  if (s === 'explicit') return true;
+  return s === 'inferred' && (state.samples[param] || 0) >= MIN_SAMPLES;
+}
+
+// ⑤ 带 A5 约束的四参数判断。未设参数（null）按「不限制」处理：context→条目自身情境、relation→外围层（都放行）。
+export function judgeWithState(tags, state) {
+  const P = {
+    capacity: state.params.capacity,
+    context: state.params.context || ({ 工作: 'work', 通勤: 'commute', 居家: 'home', 休息: 'rest' }[(tags.ctx || [])[0]] || 'work'),
+    relation: state.params.relation || 'low',
+    timing: state.params.timing,
+  };
+  const j = judge4(tags, P);
+  if (state.params.context === null) j.steps = j.steps.map((s) => (s.key === 'context' && s.status !== 'skip' ? { ...s, text: '情境未设，不按情境判断' } : s));
+  if (state.params.relation === null) j.steps = j.steps.map((s) => (s.key === 'relation' && s.status !== 'skip' ? { ...s, text: '此刻关系范围未设，不按关系筛' } : s));
+  let verdict = j.verdict;
+  const modifiers = [];
+  // 价值排序裁决（设计团队 2026-11-30；Q1=a）：只有禁忌一票否决。关系太远不再「不给」，改为延后进「今天压下的」
+  // （REL_TOO_FAR 分组，可「现在就看」）。judge4 引擎本身保持 B2 规格（黄金 6/6 作为规格一致性），重映射只在产品层。
+  if (verdict === 'drop' && j.code === 'REL_TOO_FAR') verdict = 'defer';
+  if (verdict === 'defer' && j.decidedBy && !canFilter(j.decidedBy, state)) {
+    verdict = 'reform';
+    modifiers.push(reasonOf('STATE_UNCONFIRMED', { param: LABEL_PARAM[j.decidedBy], source: state.source[j.decidedBy] }, 'modifier'));
+  }
+  return { ...j, verdict, rawVerdict: j.verdict, modifiers, P };
+}
+const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
+
+// 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, now = Date.now(), wakeStore = createWakeStore() }) {
+  let wakes = new Map();
+  try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
+  return {
+    actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [],
+    concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
+    state: resolveUserState({ header, scene, tasks, now }), wakes,
+  };
+}
+
+// 单条任务 → feed 条目（null = 不进 feed：禁提）。
+export function decideTask(t, ctx) {
+  const { fbS, actor, now } = ctx;
+  const tsRec = fbS.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
+  const taskState = effectiveTaskState(tsRec, now);
+  if (taskState === 'muted') return null; // ①
+  const kinds = fbS.feedbackKindsFor({ taskId: t.id, actor });
+  const dis = t.disposition || 'pending';
+  const tags = tagsOfTask(t);
+  const steps = [];
+  const reasons = [];
+  let verdict;
+  let code;
+  let judged = null;
+  const woken = ctx.wakes.has(t.id);
+  if (t.status !== 'succeeded') { verdict = 'drop'; code = 'EXEC_FAILED'; steps.push({ key: 'explicit', status: 'decide', text: '执行状态：' + t.status }); }
+  else if (kinds.includes('dismiss')) { verdict = 'drop'; code = 'USER_DISMISS'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「忽略」，优先于参数判断' }); }
+  else if (kinds.includes('not_interested')) { verdict = 'drop'; code = 'USER_NOT_INTERESTED'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「不感兴趣」，优先于参数判断' }); }
+  else if (woken) { verdict = 'keep'; code = 'USER_WAKE'; steps.push({ key: 'explicit', status: 'decide', text: '你今天点了「现在就看」，跳过参数判断' }); }
+  else if (taskState === 'deferred' || dis === 'deferred') { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
+  else if (dis === 'done') { verdict = 'reform'; code = 'DONE'; steps.push({ key: 'explicit', status: 'decide', text: '已完成，只留一句' }); }
+  else {
+    judged = judgeWithState(tags, ctx.state); // ⑤
+    verdict = judged.verdict; code = judged.code;
+    steps.push(...judged.steps);
+    reasons.push(...judged.modifiers);
+  }
+  reasons.unshift(reasonOf(code, { ...(judged ? judged.ctx : {}), status: t.status, alsoNotInterested: kinds.includes('not_interested') }, 'main'));
+  // ⑥ 偏好简洁 / ⑦ 影子：只把 keep 降为 reform（唤醒当日不受影响）
+  const shadow = shadowFor({ store: fbS, actor, task: t });
+  if (verdict === 'keep' && !woken && ctx.concise) { verdict = 'reform'; reasons.push(reasonOf('PREF_CONCISE', {}, 'modifier')); }
+  const fbIn = verdict === 'keep' && !woken ? 'give_now' : VERDICT_TO_DECISION[verdict];
+  const feedbackPolicy = applyFeedbackDecision(fbIn, shadow).policy; // 只在 keep 上生效（与既有口径一致）
+  if (feedbackPolicy.applied) { verdict = 'reform'; reasons.push(reasonOf('SHADOW_TOPIC', {}, 'modifier')); }
+  // ⑧ 屏蔽链拦截（最后、可撤回）
+  const themeText = topicTextOfTask(t);
+  const hit = ctx.suppressionRules.length ? checkSuppression(ctx.suppressionRules, { taskId: t.id, theme: themeText, topic: themeText }, { now }) : { blocked: false };
+  if (hit.blocked) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
+  const mainCode = reasons[0].code;
+  const decision = VERDICT_TO_DECISION[verdict];
+  const p = ctx.state;
+  return {
+    id: t.id,
+    brief: briefOf(t),
+    decision,
+    reason: reasons.map((r) => r.text).join('；'),
+    source: '原文依据：' + (t.description || ''),
+    title: t.name,
+    executionStatus: t.status,
+    disposition: dis,
+    taskState,
+    deferredUntil: taskState === 'deferred' ? (tsRec.deferredUntil || null) : null,
+    feedbackKinds: kinds,
+    feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
+    shadow,
+    feedbackPolicy,
+    judgment: {
+      engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
+      group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),
+      woken, reasons, steps,
+      params: { capacity: p.params.capacity, context: p.params.context, relation: p.params.relation, timing: p.params.timing, source: { ...p.source }, samples: { ...p.samples } },
+      tags: { imp: tags.imp, cap: tags.cap, ctx: tags.ctx, rel: tags.rel, origin: tags.origin, tagSource: tags.tagSource, tagWhy: tags.tagWhy },
+    },
+    ...(hit.blocked ? { suppressed: true, suppressionId: hit.ruleId, suppression: { ruleId: hit.ruleId, scope: hit.scope, reason: hit.reason, expiresAt: hit.expiresAt, revocable: hit.revocable } } : {}),
+  };
+}
+
+// 整批：条目 + 四态计数（只计数，不出百分比）+「今天没说的」分组（按理由，可唤醒/撤回）。
+export function decideFeed(tasks, ctx) {
+  const items = [];
+  for (const t of tasks) { const it = decideTask(t, ctx); if (it) items.push(it); }
+  const counts = { keep: 0, reform: 0, defer: 0, drop: 0 };
+  for (const it of items) counts[DECISION_TO_VERDICT[it.decision]] += 1;
+  const silent = SILENT_GROUPS.map((g) => ({ ...g, ids: items.filter((it) => it.judgment.group === g.group && (it.decision === 'later' || it.decision === 'skip')).map((it) => it.id) })).filter((g) => g.ids.length);
+  return { items, counts, silent, state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL } };
+}

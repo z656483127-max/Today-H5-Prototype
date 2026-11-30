@@ -111,7 +111,8 @@ test('G13 五屏落点审计：四入口 + 对应路由/服务存在', () => {
     ['路由·Run 受理', 'app/api/tomorrow/plan/route.js', ['acceptConfiguredRun']],
     ['路由·Run 确认/取消', 'app/api/tomorrow/plan/confirm/route.js', ['confirmRun', 'cancelRun']],
     ['路由·Run 读回', 'app/api/tomorrow/runs/[runId]/route.js', ['readbackRun']],
-    ['路由·今日呈现', 'app/api/tomorrow/feed/route.js', ['applyPrefsToDecision']],
+    ['路由·今日呈现', 'app/api/tomorrow/feed/route.js', ['decideFeed', 'buildDecideContext']],
+    ['判断·单一入口（偏好简洁同口径）', 'server/tomorrow/judge/decide.js', ['judge4', "includes('简洁')"]],
   ];
   for (const [name, rel, markers] of checks) {
     const fp = path.join(ROOT, rel.replace(/\//g, path.sep));

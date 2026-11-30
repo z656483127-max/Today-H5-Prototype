@@ -1,0 +1,102 @@
+// muse-wiring.test.mjs —— C1 真链路接线锁定（Claude · 2026-11-30）
+// 静态断言 public/tomorrow-muse.html：连上服务时对话 / 写操作 / 语音必须走后端；
+// 本地规则脑只在显式本地模式（TOMORROW_API_BASE === null）出现且必须带「离线 · 本地规则」标注（红线 3：不静默 mock）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const src = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
+
+test('连接判定：同源 "" 视为已连接，只有显式 null 才是本地模式', () => {
+  assert.match(src, /function apiOn\(\)\{ return TomorrowAPI\.base\(\) !== null; \}/);
+  // 主链读取不再用 !TomorrowAPI.base()（"" 会被误判为未连接，导致主链从不拉数据）
+  assert.doesNotMatch(src, /function fetchMainChain\(pageIds\)\{\s*if\(!TomorrowAPI\.base\(\)\)/);
+});
+
+test('对话：连上服务时走 serverRespond（chat / plan / 记忆指令），本地脑只在离线分支', () => {
+  assert.match(src, /else if\(apiOn\(\)\)\{ serverRespond\(text\); \} else \{ brainRespond\(text\); \}/);
+  assert.match(src, /TomorrowAPI\.endpoints\.chat/);
+  assert.match(src, /"\/api\/tomorrow\/plan"/);
+  assert.match(src, /"\/api\/tomorrow\/plan\/confirm"/);
+  assert.match(src, /\/stream\?draftVersion=/);
+  assert.match(src, /action:"clarify"/);
+  assert.match(src, /离线 · 本地规则/);
+  assert.match(src, /演示回复 · 真实模型未启用/, 'mock 模式回复必须显式标注');
+});
+
+test('失败不冒充：聊天失败给错误 + 重试，不回落本地脑', () => {
+  const chat = src.slice(src.indexOf('function chatTurn('), src.indexOf('function planTurn('));
+  assert.ok(chat.length > 100);
+  assert.doesNotMatch(chat, /RealBrain|brainRespond|Brain\.respond/);
+  assert.match(chat, /addRetry\(/);
+});
+
+test('写路径：卡片 / 任务 / 记忆 / 禁忌 / 偏好 / 关系全部接后端', () => {
+  for (const re of [
+    /if\(c\.remote\)\{ remoteCardAct\(c, act\); return; \}/,
+    /if\(task\.remote\)\{ remoteTaskAct\(task, a\); return; \}/,
+    /"\/api\/tomorrow\/tasks\/" \+ id \+ "\/state", \{ state:"muted" \}/,
+    /"\/api\/tomorrow\/feedback", \{ taskId:/,
+    /apiSend\("PATCH", "\/api\/tomorrow\/memory\/"/,
+    /"\/api\/tomorrow\/taboos\?id="/,
+    /"\/api\/tomorrow\/preferences"/,
+    /apiSend\("DELETE", "\/api\/tomorrow\/relations"/,
+  ]) assert.match(src, re);
+  // 关系编辑 / 删除 / 记一笔：远端数据先走后端分支（本机分支只在离线模式下才会走到）
+  assert.match(src, /if\(p\.remote\)\{ remoteRelEdit\(/);
+  assert.match(src, /if\(p\.remote\)\{ remoteRelDelete\(/);
+  assert.match(src, /if\(p\.remote\)\{ remoteRelNote\(/);
+});
+
+test('可撤回：不给卡片若由反馈造成，行内有撤回入口', () => {
+  assert.match(src, /撤回我的反馈/);
+});
+
+test('任务列表与 feed 同口径：只列 taskType=plan，不把 fixtures 种子当真任务', () => {
+  assert.match(src, /filter\(function\(t\)\{ return t\.taskType === "plan"; \}\)\.map\(mapTaskItem\)/);
+});
+
+test('语音：不再有脚本化的假对白，听写 / 实时语音走后端 ASR，朗读走后端 TTS', () => {
+  assert.doesNotMatch(src, /VS_USER_TEXT|VS_BOT_TEXT/);
+  assert.match(src, /"\/api\/tomorrow\/voice\/asr"/);
+  assert.match(src, /"\/api\/tomorrow\/voice\/tts"/);
+  assert.match(src, /"Content-Type":"audio\/pcm"/);
+  assert.match(src, /改用浏览器自带识别/, '后端 ASR 未开启时必须明示降级');
+});
+
+test('远端任务不被前端计时器伪造完成 / 回退', () => {
+  assert.match(src, /if\(t\.exec\.key === "running" && !t\.remote\)\{/);
+  assert.match(src, /task\.exec\.key !== "succeeded" && !task\.remote\)\{/);
+});
+
+test('红线：新增接线代码无评分 / 百分比 / 置信度展示字段', () => {
+  const c1 = src.slice(src.indexOf('/* ================= C1 真链路接线'), src.indexOf('/* ================= /C1'));
+  assert.ok(c1.length > 1000);
+  assert.doesNotMatch(c1, /score|percent|confidence|完成率|连续\d*天/i);
+});
+
+// ---------- judge4（2026-11-30）：新 UI 判断层落地 ----------
+test('judge4 UI：主 feed 只放给出的；延后/不给进「今天压下的」按理由分组', () => {
+  assert.match(src, /function givenCards\(\)\{ return S\.cards\.filter\(function\(c\)\{ return !c\.remote \|\| c\.decision === "now" \|\| c\.decision === "reform"; \}\); \}/);
+  assert.match(src, /var cards = givenCards\(\);/);
+  assert.match(src, /function renderHeldGroups\(list\)/);
+  for (const g of ['TIMING_NO', 'CAP_OVER', 'CTX_MISMATCH', 'USER_DEFERRED', 'REL_TOO_FAR', 'USER_MARKED', 'SUPPRESSED', 'EXEC_FAILED']) assert.match(src, new RegExp(g + ':"'));
+});
+test('judge4 UI：唤醒走 /feed/wake，撤回反馈 / 撤回屏蔽都有入口', () => {
+  assert.match(src, /"\/api\/tomorrow\/feed\/wake"/);
+  assert.match(src, /撤回屏蔽/);
+});
+test('judge4 UI：此刻情境 4 档（含居家），写 /scene，标明「你选的，不是推断」', () => {
+  for (const sc of ['work', 'commute', 'home', 'rest']) assert.match(src, new RegExp('data-scene="' + sc + '"'));
+  assert.match(src, /你选的，不是推断/);
+  assert.match(src, /"\/api\/tomorrow\/scene"/);
+});
+test('judge4 UI：判断过程与输入芯片由服务端 judgment 驱动；四态只计数', () => {
+  assert.match(src, /c\.judgment\.steps\.map/);
+  assert.match(src, /function judgmentInputs\(j\)/);
+  assert.match(src, /"现在给 " \+ c\.keep \+ " · 改形态 " \+ c\.reform/);
+  assert.doesNotMatch(src, /c\.keep \/|\(c\.keep \* 100|counts\.\w+ \/ /);
+});

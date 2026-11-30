@@ -5,11 +5,10 @@ import { timingInfer, TIMING_WINDOW_MS, TIMING_RULE_NOTE } from './timingInfer.j
 
 const T0 = 1_800_000_000_000;
 
-test('scene=rest → not_now（情境休息优先，全延后 0 给）', () => {
+test('Q2 裁决：scene=rest 不再等于时机不行（休息是情境不是时机）', () => {
   const r = timingInfer({ scene: 'rest', taskDue: T0 + 1000, now: T0 });
-  assert.equal(r.decision, 'not_now');
-  assert.equal(r.reason, '情境=休息，时机不行');
-  assert.equal(r.keyline, '时机不行 → 全延后（0 给）');
+  assert.notEqual(r.decision, 'not_now');
+  assert.equal(timingInfer({ scene: 'rest', now: T0 }).decision, 'unknown');
   assert.equal(r.rule, TIMING_RULE_NOTE);
 });
 
@@ -30,9 +29,9 @@ test('其余 → unknown（不猜），rule 如实标注', () => {
   assert.equal(timingInfer({ scene: 'work', taskDue: 'not-a-date', now: T0 }).decision, 'unknown');
 });
 
-test('rest 优先于 taskDue 临近（优先级 1 > 2）', () => {
+test('Q2 裁决：rest 下临近到期照样 now（不再被休息压掉）', () => {
   const r = timingInfer({ scene: 'rest', taskDue: T0 + 60_000, now: T0 });
-  assert.equal(r.decision, 'not_now');
+  assert.equal(r.decision, 'now');
 });
 
 test('确定性：同输入多次输出一致', () => {

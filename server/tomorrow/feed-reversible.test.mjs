@@ -180,7 +180,12 @@ test('F6 契约不扩：FEEDBACK_KINDS 冻结不变 + 源码守卫（可逆/读�
   assert.deepEqual(feedback.FEEDBACK_KINDS, ['not_interested', 'dismiss'], '冻结 kind 枚举不扩');
   const feedSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', 'feed', 'route.js'), 'utf8');
   assert.doesNotMatch(feedSrc, /kinds\.includes\('dismiss'\)\)\s*continue/, 'dismiss 不得再 continue 隐藏卡片');
-  assert.match(feedSrc, /你之前忽略过/, 'reason 标记忽略过');
+  // judge4（2026-11-30）：判断链收敛到 server/tomorrow/judge/decide.js，理由文案进理由码目录（有意更新，语义不变）
+  assert.match(feedSrc, /decideFeed/, 'feed 走判断单一入口');
+  const decideSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'judge', 'decide.js'), 'utf8');
+  assert.doesNotMatch(decideSrc, /kinds\.includes\('dismiss'\)\)\s*(continue|return null)/, 'dismiss 不得隐藏卡片');
+  const catSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'judge', 'reasons', 'catalog.js'), 'utf8');
+  assert.match(catSrc, /你之前忽略过/, 'reason 标记忽略过');
   const stateSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', 'task-states', 'route.js'), 'utf8');
   assert.match(stateSrc, /muted/, '读口含 muted');
   assert.match(stateSrc, /deferred/, '读口含 deferred');
