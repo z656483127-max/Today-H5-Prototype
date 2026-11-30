@@ -29,6 +29,9 @@ export function extractTemplateFacts(text = '') {
       text: body,
       scope: 'global',
       type: t.type,
+      // 模板句是用户亲口说 → stated；主体 self（规则模板抽不出 agent/other）
+      subject: 'self',
+      certainty: 'stated',
       source: '对话抽取（待确认）· 模板「' + t.label + '」',
       confirmed: false,
     });
@@ -60,6 +63,9 @@ export async function extractFactsWithModel({ text, signal } = {}) {
       scope: 'global',
       type: 'fact',
       domain: (m && typeof m.domain === 'string') ? m.domain : null,
+      // 新坐标（宪法）：模型抽取都是「推断」，主体从模型输出取（缺省 self）
+      subject: ['self', 'agent', 'other'].includes(m && m.subject) ? m.subject : 'self',
+      certainty: 'inferred',
       source: '对话抽取（模型 · 待确认）',
       confirmed: false,
     }))

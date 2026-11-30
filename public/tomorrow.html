@@ -8674,7 +8674,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     apiGet('/api/tomorrow/extract').then(function (d) {
       if (!d || !Array.isArray(d.items)) { box.innerHTML = MISS_HTML; if (empty) empty.hidden = true; return; }
       box.innerHTML = d.items.map(function (c) {
-        return '<div class="mem-item" data-ex="' + esc(c.id) + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + '</p>' +
+        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</p>' +
           '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
       if (empty) empty.hidden = d.items.length > 0;
@@ -8695,7 +8695,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(!id || !text){ return; }
       t.disabled = true;
       if(t.hasAttribute('data-ex-confirm')){
-        apiSend('POST', '/api/tomorrow/memory', { text: text, scope:"global", source:"对话抽取 · 你确认的" }).then(function(r){
+        var subj = card.getAttribute('data-ex-subject') || 'self';
+        /* 用户确认 → certainty='confirmed'（宪法：inferred 升 confirmed 是唯一升级路径） */
+        apiSend('POST', '/api/tomorrow/memory', { text: text, scope:"global", subject: subj, certainty:"confirmed", source:"对话抽取 · 你确认的" }).then(function(r){
           if(!r || !r.ok){ t.disabled = false; showToast("确认失败，稍后再试"); return; }
           return apiSend('PATCH', '/api/tomorrow/extract', { id: id }).then(function(){
             showToast("已记进记忆"); logActivity("记忆 · 确认一条抽取候选"); renderExtract(); refreshMain(["page-memory"]);

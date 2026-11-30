@@ -47,6 +47,8 @@ export function addPending(actor, facts, { originText = '' } = {}) {
       type: f.type === 'taboo' ? 'taboo' : 'fact',
       scope: f.scope || 'global',
       domain: f.domain || null,
+      subject: ['self', 'agent', 'other'].includes(f.subject) ? f.subject : 'self',
+      certainty: ['stated', 'confirmed', 'inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source: f.source || '对话抽取（待确认）',
       originText: String(originText || '').slice(0, 500),
       at: nowIso,
