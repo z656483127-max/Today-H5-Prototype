@@ -5,6 +5,8 @@
 //   （taboo 且只取主题名）；未过期；生命周期长期；decayScore ≥ 0.5。
 // 红线：denied 永不进任何档；inferred 不得常驻；subject='other' 不得常驻。
 
+import { decayScore, DECAY_THRESHOLD } from '../memoryDecay.js';
+
 // 生命周期判定：一次性/到期失效的不常驻。当前 fact 无显式生命周期字段——
 // 用 expiresAt + decay 近似：expiresAt 已过 → 非长期；decay 为 0 → 永不衰减。
 function isLongLived(fact) {
@@ -35,7 +37,10 @@ export function tierOf(fact, now = Date.now()) {
     return fact.theme ? 'resident' : 'index';
   }
   if (!isLongLived(fact)) return 'index';
-  // decayScore 复用：taboo 恒 1；此处保守处理——有 decay 字段且为 0 的视为永不衰减，其余按长期
+  // 遗忘衰减（Claude 审阅 B4：此前注释写了 decayScore ≥ 0.5，代码未执行）：
+  // 衰减过弱的弱记忆降级进索引，不再每轮常驻。taboo 恒 1、无衰减系数者恒 1（见 memoryDecay）。
+  const score = decayScore({ fact, now });
+  if (score !== null && score < DECAY_THRESHOLD) return 'index';
   return 'resident';
 }
 
