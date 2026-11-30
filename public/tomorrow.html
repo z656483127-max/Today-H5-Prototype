@@ -4926,9 +4926,51 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* ================= 照见 =================
      每条发现：标题 + 一句话依据 + 最小一步。认 → 记入记忆；不认 → 进禁忌/降级；
      最小一步与毕业都先出 Ask-first 确认层，确认了才生成任务 / 草稿，不直接执行。 */
+  /* ---------- 照见候选（发现引擎，批次2 期二）：后端四规则扫描 → 认/不认 ---------- */
+  var INSIGHT_CAT = { understand: "懂你", help: "助你", achieve: "成就你", continue: "延续你" };
+  function renderInsightCandidates(box){
+    if(!apiOn()){ return; }
+    TomorrowAPI.get("/api/tomorrow/insight/candidates").then(function(d){
+      if(!d || !Array.isArray(d.items) || !d.items.length){ return; }
+      var head = document.createElement("h3");
+      head.className = "tier-lab"; head.textContent = "刚看见的（认不认你说了算）";
+      box.appendChild(head);
+      d.items.forEach(function(c){
+        var el = document.createElement("div");
+        el.className = "card";
+        el.innerHTML = '<div class="top" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+          '<span class="tag tag-brief">' + esc(INSIGHT_CAT[c.category] || "发现") + '</span><span class="tag tag-mute">新发现</span></div>' +
+          '<p class="ins-title">' + esc(c.text) + '</p>' +
+          '<p class="small" style="margin-top:6px">这是我从你的记录里推的，不一定对——认不认你说了算。</p>' +
+          '<div class="card-actions" style="margin-top:8px">' +
+          '<button class="btn btn-primary" type="button" data-cand-ack="' + esc(c.candidateId) + '">认</button>' +
+          '<button class="btn btn-quiet" type="button" data-cand-deny="' + esc(c.candidateId) + '">不认</button></div>';
+        box.appendChild(el);
+      });
+      $$("[data-cand-ack]", box).forEach(function(b){
+        b.addEventListener("click", function(){
+          var id = b.getAttribute("data-cand-ack");
+          apiSend("POST", "/api/tomorrow/insight/candidates", { candidateId: id, decision: "ack" }).then(function(r){
+            if(r && r.ok){ showToast("认下了：记进记忆候选（推断标记，待你确认）"); refreshMain(["page-insight", "page-memory"]); }
+            else { showToast("没记上，稍后再试"); }
+          });
+        });
+      });
+      $$("[data-cand-deny]", box).forEach(function(b){
+        b.addEventListener("click", function(){
+          var id = b.getAttribute("data-cand-deny");
+          apiSend("POST", "/api/tomorrow/insight/candidates", { candidateId: id, decision: "deny" }).then(function(r){
+            if(r && r.ok){ showToast("已降级：这条和同类发现不再往前推（可恢复）"); refreshMain(["page-insight"]); }
+          });
+        });
+      });
+    });
+  }
   function renderInsights(){
     var box = $("#insightList"); if(!box){ return; }
     box.innerHTML = "";
+    /* 批次2 期二：发现引擎候选（后端四规则扫描）——插在顶部，认/不认你说了算 */
+    renderInsightCandidates(box);
     if(!S.insights.length){
       /* 一条发现都没有时的整页空状态：如实说明发现从哪来、引导下一步，不编内容 */
       var intro = document.createElement("div");
