@@ -7,11 +7,11 @@ import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
 
-// 批次B：显式反馈（not_interested/dismiss），只作用于对应 taskId 或 theme，可撤回。
-// OWN 规则版，非 user_state。撤回=删除该 feedback 记录，不影响其他任务/主题。
-// H3 影子回流：not_interested + taskId 时，服务端从任务文本派生主题（客户端不传、不信任 body.theme），
-// 使下一次同主题判断的影子层能命中（口径 EXP-H3）。
-// W3-A：POST 写端点接每 actor 每端点限流（401/403/429 由 ownerWriteSession 统一返回）。
+// 统一反馈模型（2026-11-30 修反馈信道断链）：
+//   卡片反馈：not_interested / dismiss（锚 taskId 或 theme，可撤回）
+//   消息反馈：rating（up/down + reasons + comment，锚 msgId）/ reaction（emoji + by，锚 msgId）
+// 全部可撤回（DELETE /feedback/{id}）。之前只认 not_interested/dismiss → 消息反馈全被 400 丢弃，
+// 判断/记忆/照见吃不到用户对 AI 的评价（宪法违例：独立信道断了）。
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
@@ -31,7 +31,20 @@ export async function POST(request) {
     theme = body.kind === 'not_interested' ? topicKey(topicTextOfTask(task)) : null;
   }
   const fb = defaultFeedbackStore();
-  const r = fb.recordFeedback({ taskId: body.taskId, theme, kind: body.kind, actor: session.actor });
+  const r = fb.recordFeedback({
+    feedbackId: typeof body.id === 'string' && body.id ? body.id : null,
+    taskId: body.taskId || null,
+    theme,
+    kind: body.kind,
+    actor: session.actor,
+    msgId: typeof body.msgId === 'string' ? body.msgId : null,
+    target: typeof body.target === 'string' ? body.target : null,
+    rating: body.rating,
+    reasons: body.reasons,
+    emoji: body.emoji,
+    by: body.by,
+    comment: body.comment,
+  });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'conflict' ? 'demo.conflict' : 'demo.invalid_input', message: r.message }, { status: r.code === 'conflict' ? 409 : 400 });
   return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true });
 }

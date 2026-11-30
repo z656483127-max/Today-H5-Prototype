@@ -29,7 +29,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 
-export const FEEDBACK_KINDS = ['not_interested', 'dismiss'];
+export const FEEDBACK_KINDS = ['not_interested', 'dismiss', 'rating', 'reaction'];
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
 export const STATE_VERSION = 1;
 
@@ -240,14 +240,30 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor }) {
+    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null }) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
       const tid = taskId ? String(taskId) : null;
       const th = theme ? String(theme) : null;
-      if (!tid && !th) return { ok: false, ...err('invalid_input', 'taskId or theme required') };
+      const mid = msgId ? String(msgId) : null;
+      // 锚点：卡片反馈锚 taskId/theme；消息反馈（rating/reaction）锚 msgId
+      if (!tid && !th && !mid) return { ok: false, ...err('invalid_input', 'taskId、theme 或 msgId 至少一个') };
+      // kind 特化校验（2026-11-30 统一反馈模型）
+      if (kind === 'rating' && rating !== 'up' && rating !== 'down') return { ok: false, ...err('invalid_input', 'rating 须为 up/down') };
+      if (kind === 'reaction' && (typeof emoji !== 'string' || !emoji)) return { ok: false, ...err('invalid_input', 'reaction 需 emoji') };
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
+      if (mid) rec.msgId = mid;
+      if (target) rec.target = String(target);
+      if (kind === 'rating') {
+        rec.rating = rating;
+        rec.reasons = Array.isArray(reasons) ? reasons.map((x) => String(x)).slice(0, 8) : [];
+        if (comment) rec.comment = String(comment).slice(0, 500);
+      }
+      if (kind === 'reaction') {
+        rec.emoji = String(emoji);
+        rec.by = by === 'ai' ? 'ai' : 'user';
+      }
       const w = commit((s) => {
         if (s.feedbacks.some((f) => f.feedbackId === id)) {
           return { error: { ok: false, ...err('conflict', 'feedbackId exists') } };
