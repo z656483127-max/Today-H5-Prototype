@@ -21,6 +21,13 @@ export function cnNum(s) {
 }
 
 function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function localTime(ms, hour, minute = 0) {
+  const d = new Date(ms);
+  return d.setHours(hour, minute, 0, 0);
+}
+function endOfDay(ms, precision) {
+  return { dueAt: localTime(ms, 23, 59), precision, graceUntil: localTime(ms, 24) };
+}
 
 function parseClock(t) {
   let m = /(\d{1,2})\s*[:：]\s*(\d{2})/.exec(t);
@@ -53,17 +60,17 @@ export function dueOf(when, baseMs = Date.now()) {
     d.setDate(d.getDate() + toMon + weeks * 7 + (target === 0 ? 6 : target - 1));
     const d0w = d.getTime();
     if (clock || slot) { /* 落到下面按当天算 */ base2 = d0w; }
-    else return { dueAt: d0w + 864e5 - 60e3, precision: 'day', graceUntil: d0w + 864e5 };
+    else return endOfDay(d0w, 'day');
   }
   if (!dayWord && !slot && !clock) {
     if (/本周|这周|下周/.test(t)) {
       const d = new Date(base); const dow = d.getDay();
       d.setDate(d.getDate() + (dow === 0 ? 0 : 7 - dow) + (/下周/.test(t) ? 7 : 0)); d.setHours(23, 59, 0, 0);
-      return { dueAt: d.getTime(), precision: 'week', graceUntil: startOfDay(d.getTime()) + 864e5 };
+      return endOfDay(d.getTime(), 'week');
     }
     if (/月底/.test(t)) {
       const d = new Date(base); d.setMonth(d.getMonth() + 1, 0); d.setHours(23, 59, 0, 0);
-      return { dueAt: d.getTime(), precision: 'day', graceUntil: startOfDay(d.getTime()) + 864e5 };
+      return endOfDay(d.getTime(), 'day');
     }
     return { dueAt: null, precision: null, graceUntil: null };
   }
@@ -78,10 +85,10 @@ export function dueOf(when, baseMs = Date.now()) {
     return { dueAt: at.getTime(), precision: 'minute', graceUntil: at.getTime() };
   }
   if (slot) {
-    const at = d0 + SLOT_END[slot] * 3600e3 - (SLOT_END[slot] === 24 ? 60e3 : 0);
-    return { dueAt: at, precision: 'slot', graceUntil: d0 + 864e5 };
+    if (SLOT_END[slot] === 24) return endOfDay(d0, 'slot');
+    return { dueAt: localTime(d0, SLOT_END[slot]), precision: 'slot', graceUntil: localTime(d0, 24) };
   }
-  return { dueAt: d0 + 864e5 - 60e3, precision: 'day', graceUntil: d0 + 864e5 };
+  return endOfDay(d0, 'day');
 }
 
 // 任务 → 最早的 dueAt（多事项取最早；全无时间 → null）

@@ -11,6 +11,7 @@
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
 import { judge4, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
 import { tagsOfTask } from './itemTags.js';
+import { tagBehavior } from './behaviorTag.js';
 import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
 import { createWakeStore } from './wakeStore.js';
 import { briefOf } from '../brief.js';
@@ -41,7 +42,7 @@ export function parseStateHeader(raw) {
 //   capacity：显式头 > 任务计数规则推断（inferred，samples=计入的计划任务数）
 //   relation：显式头 > 未设（null，不按关系筛）——你自己的任务恒为核心层，本参数只对外部信息生效
 //   timing：显式头 > 默认「合适」（default）
-export function resolveUserState({ header = {}, scene = null, tasks = [], now = Date.now() } = {}) {
+export function resolveUserState({ header = {}, stateHints = {}, scene = null, tasks = [], now = Date.now() } = {}) {
   const P = {};
   const source = {};
   const samples = {};
@@ -49,6 +50,7 @@ export function resolveUserState({ header = {}, scene = null, tasks = [], now = 
   else if (SCENES.includes(scene)) { P.context = scene; source.context = 'explicit'; }
   else { P.context = null; source.context = 'default'; }
   if (header.capacity) { P.capacity = header.capacity; source.capacity = 'explicit'; }
+  else if (stateHints.capacity) { P.capacity = stateHints.capacity; source.capacity = 'inferred'; }
   else {
     const plan = tasks.filter((t) => t && t.taskType === 'plan');
     const today = new Date(now).toDateString();
@@ -62,8 +64,9 @@ export function resolveUserState({ header = {}, scene = null, tasks = [], now = 
   if (header.relation) { P.relation = header.relation; source.relation = 'explicit'; }
   else { P.relation = null; source.relation = 'default'; }
   if (header.timing) { P.timing = header.timing; source.timing = 'explicit'; }
+  else if (stateHints.timing) { P.timing = stateHints.timing; source.timing = 'inferred'; }
   else { P.timing = 'yes'; source.timing = 'default'; }
-  return { params: P, source, samples };
+  return { params: P, source, samples, timingWhy: source.timing === 'inferred' ? stateHints.timingWhy : undefined };
 }
 
 // 状态来源是否足以「筛掉」信息（A5）：只有 explicit，或 inferred 且样本 ≥10。
@@ -98,13 +101,13 @@ export function judgeWithState(tags, state) {
 const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
 
 // 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
-export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, calendarEntries = [], now = Date.now(), wakeStore = createWakeStore() }) {
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], now = Date.now(), wakeStore = createWakeStore() }) {
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
     actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [],
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
-    state: resolveUserState({ header, scene, tasks, now }), wakes, prefs: prefs || [],
+    state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
   };
 }
@@ -123,6 +126,7 @@ export function decideTask(t, ctx) {
   let verdict;
   let code;
   let judged = null;
+  let effective = ctx.state;
   const woken = ctx.wakes.has(t.id);
   // 价值排序第 2 层：时机窗口。你对这条有反馈/标稍后 → 撤销关键词提档（误伤纠错闭环）
   const win = windowOf(t, now, { suppressBump: kinds.length > 0 || taskState === 'deferred' || dis === 'deferred' });
@@ -138,8 +142,9 @@ export function decideTask(t, ctx) {
     let st = ctx.state;
     if (st.source.timing === 'default') {
       const tw = timingFromWindow(win.window, { quietActive: !!(ctx.day && ctx.day.quiet.active) });
-      if (tw) st = { ...st, params: { ...st.params, timing: tw.timing }, source: { ...st.source, timing: 'explicit' }, timingWhy: tw.why };
+      if (tw) st = { ...st, params: { ...st.params, timing: tw.timing }, source: { ...st.source, timing: 'derived' }, timingWhy: tw.why };
     }
+    effective = st;
     judged = judgeWithState(tags, st); // ⑤
     if (st.timingWhy) judged.steps = judged.steps.map((x) => (x.key === 'timing' && x.status !== 'skip' ? { ...x, text: x.text + '（' + st.timingWhy + '）' } : x));
     const sf = stateFormOnly(judged.verdict, judged.code, win.window);
@@ -163,10 +168,21 @@ export function decideTask(t, ctx) {
   if (hit.blocked) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
   const mainCode = reasons[0].code;
   const decision = VERDICT_TO_DECISION[verdict];
-  const p = ctx.state;
+  const brief = briefOf(t);
+  // The content label is independent of the delivery decision.
+  const behavior = tagBehavior({ text: [t.name, brief.conclusion].filter(Boolean).join(' ') });
+  const p = effective;
   return {
     id: t.id,
-    brief: briefOf(t),
+    brief,
+    behavior: behavior.behavior || '',
+    behaviorLabel: behavior.label || '',
+    behaviorBasis: behavior.basis || '',
+    behaviorSource: behavior.behavior ? 'rule' : null,
+    deliveryAction: verdict === 'defer' ? 'wait' : verdict === 'drop' ? 'withhold' : 'present',
+    calendarRelation: win.anchor.relation,
+    calendarDayOffset: win.anchor.dayOffset,
+    calendarLabel: win.anchor.daysLabel,
     decision,
     reason: reasons.map((r) => r.text).join('；'),
     source: '原文依据：' + (t.description || ''),
@@ -180,7 +196,7 @@ export function decideTask(t, ctx) {
     shadow,
     feedbackPolicy,
     judgment: {
-      order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ window: win.window, bumped: win.bumped, keyword: win.keyword, leaning, combined }) }; })(),
+      order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: win.bumped ? '优先查看' : win.overdue ? '已过到期时间' : WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ ...win, leaning, combined }) }; })(),
       engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
       group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),
       woken, reasons, steps,
@@ -196,8 +212,12 @@ export function decideFeed(tasks, ctx) {
   const items = [];
   for (const t of tasks) { const it = decideTask(t, ctx); if (it) items.push(it); }
   const sorted = sortFeed(items); items.length = 0; items.push(...sorted); // 价值排序：窗口档 → 形态 → 偏好倾向 → 到期
+  return { items, ...summarizeFeed(items), state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
+}
+
+export function summarizeFeed(items) {
   const counts = { keep: 0, reform: 0, defer: 0, drop: 0 };
   for (const it of items) counts[DECISION_TO_VERDICT[it.decision]] += 1;
   const silent = SILENT_GROUPS.map((g) => ({ ...g, ids: items.filter((it) => it.judgment.group === g.group && (it.decision === 'later' || it.decision === 'skip')).map((it) => it.id) })).filter((g) => g.ids.length);
-  return { items, counts, silent, state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
+  return { counts, silent };
 }

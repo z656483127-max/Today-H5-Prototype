@@ -365,11 +365,11 @@ const feedRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomo
 const { createSceneStore } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'sceneContext.js')).href);
 const TOKEN = auth.issueSession('demo-operator');
 const req = (hdr = {}) => ({ method: 'GET', url: 'http://x/api/tomorrow/feed', headers: { get: (k) => { k = String(k).toLowerCase(); return k === 'x-p5-session' ? TOKEN : (hdr[k] ?? null); } } });
-function seed(id, title) {
+function seed(id, title, when = null) {
   store.tasks.remove(id);
   store.tasks.create({ id, name: title, description: title, status: 'queued', taskType: 'plan' });
   const cl = store.tasks.claimQueued({ now: Date.now(), leaseMs: 60000, workerId: 'w', taskId: id });
-  store.tasks.finishRun({ taskId: id, leaseToken: cl.lease_token, status: 'succeeded', result: { title, items: [{ what: title }], uncertainties: [], evidence: { sourceText: title, quotes: [title] }, runId: 'run-' + id } });
+  store.tasks.finishRun({ taskId: id, leaseToken: cl.lease_token, status: 'succeeded', result: { title, items: [{ what: title, when }], uncertainties: [], evidence: { sourceText: title, quotes: [title] }, runId: 'run-' + id } });
 }
 const snapshotDir = () => fs.readdirSync(dir).filter((f) => !/sqlite|\.db/.test(f)).map((f) => { const p = path.join(dir, f); return f + ':' + (fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8').length : 'd'); }).sort().join('|');
 const skip = typeof module.registerHooks === 'function' ? false : 'no registerHooks';
@@ -408,4 +408,98 @@ test('feed 路由：时机不行（显式）→ 一张不给出；你自己的�
 test('feed 路由：未认证 401', { skip }, async () => {
   const r = await feedRoute.GET({ method: 'GET', url: 'http://x', headers: { get: () => null } });
   assert.equal(r.status, 401);
+});
+
+test('真实 Feed：同一紧急任务可呈现、可等待、禁提后即使唤醒仍无主动卡片', { skip }, async () => {
+  const id = 'plan-cross-timing';
+  seed(id, '准备客户演示截止材料', '今天');
+  const params = 'capacity=ok;context=work;relation=low';
+  const read = async (extra = '') => {
+    const response = await feedRoute.GET(req({ 'x-tomorrow-state': params + extra }));
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const from = (feed) => feed.items.find((item) => item.id === id);
+  const now = from(await read());
+  assert.equal(now.calendarDayOffset, 0);
+  assert.equal(now.calendarRelation, 'today');
+  assert.equal(now.behavior, 'warn');
+  assert.equal(now.behaviorSource, 'rule');
+  assert.equal(now.decision, 'give_now');
+  assert.equal(now.judgment.params.source.timing, 'derived');
+  assert.equal(now.deliveryState, 'push');
+
+  const laterFeed = await read(';timing=no');
+  const later = from(laterFeed);
+  assert.equal(later.behavior, 'warn');
+  assert.equal(later.deliveryAction, 'wait');
+  assert.equal(later.judgment.params.source.timing, 'explicit');
+  assert.equal(later.judgment.params.timing, 'no');
+  assert.equal(later.decision, 'later');
+  assert.equal(later.deliveryState, 'deferred_dnd');
+  assert.equal(later.judgment.code, 'TIMING_NO');
+  assert.ok(laterFeed.judgment.silent.some(g => g.group === 'TIMING_NO' && g.ids.includes(id)));
+  assert.equal(from(await read(';timing=yes')).decision, 'give_now');
+
+  const { createSuppressionStore } = await import('../suppression.js');
+  const { defaultFeedbackStore } = await import('../feedback.js');
+  assert.equal(createWakeStore().wake('demo-operator', id).ok, true);
+  const suppression = createSuppressionStore().create({ actor:'demo-operator', scope:'task', taskId:id, reason:'用户屏蔽' });
+  assert.equal(suppression.ok, true);
+  const hidden = from(await read());
+  assert.equal(hidden.judgment.group, 'SUPPRESSED');
+  assert.equal(hidden.deliveryState, 'suppressed');
+  assert.equal(hidden.suppressionId, suppression.rule.id);
+  assert.equal(hidden.deliveryAction, 'withhold');
+  assert.equal(defaultFeedbackStore().setTaskState({actor:'demo-operator',taskId:id,state:'muted'}).ok, true);
+  const banned = await read();
+  assert.equal(from(banned), undefined);
+  assert.ok(!banned.judgment.silent.some(g => g.ids.includes(id)));
+});
+
+test('真实 Feed：屏蔽存储损坏时明确失败，返回体不含卡片', { skip }, async () => {
+  const file = process.env.TOMORROW_SUPPRESSION_PATH;
+  const previous = fs.existsSync(file) ? fs.readFileSync(file) : null;
+  try {
+    fs.writeFileSync(file, 'broken suppression');
+    const response = await feedRoute.GET(req());
+    assert.equal(response.status, 503);
+    const payload = await response.json();
+    assert.equal(payload.ok, false);
+    assert.equal(payload.code, 'suppression.storage_error');
+    assert.equal(payload.items, undefined);
+  } finally {
+    if (previous) fs.writeFileSync(file, previous);
+    else fs.unlinkSync(file);
+  }
+});
+
+test('真实 Feed：安全规则降档后，前端形态、裁决、投递状态和计数使用同一结果', { skip }, async () => {
+  const id = 'plan-risk-reform';
+  seed(id, '你应该马上联系王总', '今天');
+  const response = await feedRoute.GET(req({ 'x-tomorrow-state': 'capacity=ok;context=work;timing=yes' }));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  const item = payload.items.find(entry => entry.id === id);
+  assert.equal(item.safety.filtered, true);
+  assert.equal(item.decision, 'give_brief');
+  assert.equal(item.deliveryAction, 'present');
+  assert.equal(item.deliveryState, 'pending');
+  assert.equal(item.judgment.form, 'one');
+  assert.equal(item.judgment.decision, item.decision);
+  assert.ok(item.judgment.reasons.some(r => r.code === 'risk_filter'));
+  assert.equal(payload.judgment.counts.reform, payload.items.filter(entry => entry.decision === 'give_brief').length);
+});
+
+test('由近期打断或身体状态推断的参数不覆盖显式选择，也不获得筛掉信息的权限', () => {
+  const stateHints = { capacity:'tight', timing:'later', timingWhy:'今天少打扰' };
+  const inferred = D.resolveUserState({ stateHints });
+  assert.equal(inferred.source.timing, 'inferred');
+  assert.equal(inferred.source.capacity, 'inferred');
+  assert.equal(D.canFilter('capacity', inferred), false);
+  const selected = D.resolveUserState({ stateHints, header:{ capacity:'ok', timing:'no' } });
+  assert.equal(selected.params.timing, 'no');
+  assert.equal(selected.source.timing, 'explicit');
+  assert.equal(selected.timingWhy, undefined);
+  assert.equal(selected.params.capacity, 'ok');
 });

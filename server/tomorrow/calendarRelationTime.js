@@ -4,9 +4,11 @@
 // 纯函数；无日期不编（relation='unknown'）。
 export const RELATIONS = ['past', 'today', 'future', 'unknown'];
 
-function localDayStart(ms) {
-  const d = new Date(ms);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+// Compare local calendar dates projected onto UTC, independent of 23/25-hour DST days.
+function calendarDay(ms) {
+  const local = new Date(ms);
+  const day = new Date(0);
+  return day.setUTCFullYear(local.getFullYear(), local.getMonth(), local.getDate());
 }
 
 // 输入 dueAt（毫秒时间戳/ISO 字符串），输出 {ok, relation, dayOffset, daysLabel}
@@ -16,8 +18,8 @@ export function calendarRelationOf(dueAt, now = Date.now()) {
   const t = typeof dueAt === 'number' ? dueAt : Date.parse(String(dueAt));
   if (!Number.isFinite(t)) return { ok: false, relation: 'unknown', dayOffset: null, daysLabel: '' };
   const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now();
-  const dayMs = 86400000;
-  const offset = Math.round((localDayStart(t) - localDayStart(nowMs)) / dayMs);
+  const offset = (calendarDay(t) - calendarDay(nowMs)) / 86400000;
+  if (!Number.isFinite(offset)) return { ok: false, relation: 'unknown', dayOffset: null, daysLabel: '' };
   const relation = offset < 0 ? 'past' : (offset === 0 ? 'today' : 'future');
   const daysLabel = relation === 'today' ? '今天' : (relation === 'past' ? Math.abs(offset) + ' 天前' : offset + ' 天后');
   return { ok: true, relation, dayOffset: offset, daysLabel };

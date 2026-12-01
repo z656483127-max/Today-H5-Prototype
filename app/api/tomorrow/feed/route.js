@@ -6,7 +6,7 @@ import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { createSuppressionStore } from '@/server/tomorrow/suppression';
 import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
-import { buildDecideContext, decideFeed, parseStateHeader } from '@/server/tomorrow/judge/decide';
+import { buildDecideContext, decideFeed, parseStateHeader, summarizeFeed } from '@/server/tomorrow/judge/decide';
 import { feedbackSignalsOf, shouldDowngrade } from '@/server/tomorrow/judge/feedbackSignals';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { createCalendarStore } from '@/server/tomorrow/calendarStore';
@@ -14,20 +14,6 @@ import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
 import { readDayState } from '@/server/tomorrow/events/state';
 import { feedToDeliveryState } from '@/server/tomorrow/deliveryStates';
-import { tagBehavior } from '@/server/tomorrow/judge/behaviorTag';
-import { calendarRelationOf } from '@/server/tomorrow/calendarRelationTime';
-
-// A9 行为打标（additive，判定层地基）：给卡片按标题+正文打五类行为标签（规则拟合，低置信）
-function behaviorOfCard(i) {
-  const tag = tagBehavior({ text: (i.title || '') + ' ' + (i.brief || i.reason || '') });
-  return { behavior: tag.behavior || '', behaviorLabel: tag.label || '', behaviorBasis: tag.basis || '' };
-}
-// D7 时间锚（additive）：卡片时间锚优先取 judgment.order.dueAt（judge4 结构化时间），退回 deferredUntil
-function calendarOfCard(i) {
-  const dueAt = (i.judgment && i.judgment.order && i.judgment.order.dueAt) || i.deferredUntil || null;
-  const r = calendarRelationOf(dueAt);
-  return { calendarRelation: r.relation, calendarDayOffset: r.dayOffset, calendarLabel: r.daysLabel };
-}
 
 export const dynamic = 'force-dynamic';
 
@@ -118,10 +104,12 @@ export async function GET(request) {
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
   const actor = expectedActor();
   let suppressionRules = [];
-  let suppressionStoreOk = true;
-  try { suppressionRules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch (_) { suppressionStoreOk = false; }
+  try { suppressionRules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch {
+    return NextResponse.json({ ok: false, object: 'error', code: 'suppression.storage_error', message: '无法读取屏蔽规则，请稍后重试' }, { status: 503 });
+  }
   let scene = null;
   try { scene = createSceneStore().get(actor).scene; } catch (_) { scene = null; }
+  const explicitState = parseStateHeader(request.headers.get('x-tomorrow-state'));
   // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
   const all = store.tasks.list({ limit: 50 });
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
@@ -129,12 +117,12 @@ export async function GET(request) {
   let dayStateApplied = {};
   try {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
-    if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values });
+    if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values, existing: explicitState });
   } catch(_) { dayStateApplied = {}; }
   const fbSnapshot = defaultFeedbackStore().fresh();
   const ctx = buildDecideContext({
     actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot,
-    suppressionRules, scene, header: { ...parseStateHeader(request.headers.get('x-tomorrow-state')), ...dayStateApplied },
+    suppressionRules, scene, header: explicitState, stateHints: dayStateApplied,
     calendarEntries: createCalendarStore().list({ actor }),
   });
   const judged = decideFeed(tasks, ctx);
@@ -149,25 +137,29 @@ export async function GET(request) {
     return signal && shouldDowngrade({ signal, now: feedbackNow }) ? downgradeForFeedback(it) : it;
   });
   const guarded = applyFeedGuards(judged.items);
+  const items = guarded.items.map((item) => {
+    const judgment = item.judgment;
+    if (judgment.decision === item.decision) return item;
+    // The risk guard only narrows an already-present card to one sentence.
+    return { ...item, judgment: { ...judgment, decision: item.decision, verdict: 'reform', form: 'one',
+      reasons: [...judgment.reasons, { code: 'risk_filter', role: 'modifier', text: item.safety.note, revocable: false }] } };
+  });
   // ---- 订阅匹配组装：feed 卡片 → matchSubscriptions 汇总（只加字段，不改 items）----
-  const subscriptionMatch = subscriptionsOfFeed(guarded.items);
+  const subscriptionMatch = subscriptionsOfFeed(items);
   const payload = {
     object: 'feed',
     // 九态投递映射（additive）：卡片级四态 decision → deliveryState（suppressed 由屏蔽链压住标记给出）
-    // 五层补项（additive）：A9 行为打标（inform/warn/feedback/answer/wait）+ D7 时间锚（past/today/future+dayOffset）
-    items: guarded.items.map((i) => ({
+    items: items.map((i) => ({
       ...i,
       deliveryState: feedToDeliveryState({ verdict: i.decision, suppressed: i.suppressed }),
-      ...behaviorOfCard(i),
-      ...calendarOfCard(i),
     })),
     guards: guarded.summary,
-    judgment: { ...judged.state, counts: judged.counts, silent: judged.silent },
+    judgment: { ...judged.state, ...summarizeFeed(items) },
     mode: 'rule',
     modeLabel: '规则版判断（judge4 v1 · 标签为规则拟合）',
-    suppressions: { active: suppressionRules.length, matched: judged.items.filter((x) => x.suppressed).length, storeOk: suppressionStoreOk },
+    suppressions: { active: suppressionRules.length, matched: judged.items.filter((x) => x.suppressed).length, storeOk: true },
     matchedSubscriptions: subscriptionMatch.ids,
-    dayStateApplied,
+    dayStateApplied: Object.fromEntries(Object.entries(dayStateApplied).filter(([key]) => !(key in explicitState))),
   };
   if (subscriptionMatch.ids.length) {
     payload.subscriptionDispatch = dispatchOfSubscriptionHits(subscriptionMatch.ids);

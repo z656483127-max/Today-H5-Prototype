@@ -1,5 +1,6 @@
 // 价值排序落地（阶段 B）+ 最小全局状态（阶段 C）验收 —— 2026-11-30
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { windowOf, timingFromWindow, combineForm, sortFeed, orderWhy } from './valueOrder.js';
 import { buildDayState, isQuietHour } from './dayState.js';
@@ -118,4 +119,39 @@ test('⑤ 术语分开：价值排序模块写明与 judge4 四参数是两层',
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('./valueOrder.js', import.meta.url), 'utf8');
   assert.match(src, /judge4 四参数（时机\/容量\/情境\/关系）= 计算层；价值排序四层（禁忌\/时机窗口\/当前状态\/长期偏好）= 裁决顺序/);
+});
+
+test('D7 春令和冬令切换：用本地日历分档，粗粒度仍在当日 23:59', () => {
+  const out = new URL('./valueOrder.js', import.meta.url).href;
+  const due = new URL('../dueTime.js', import.meta.url).href;
+  const stdout = execFileSync(process.execPath, ['--input-type=module', '-e',
+    `import { windowOf } from ${JSON.stringify(out)};
+import { dueOf } from ${JSON.stringify(due)};
+const rows = ['2026-03-08T12:00:00-07:00', '2026-11-01T12:00:00-08:00'].map(createdAt => {
+  const now = Date.parse(createdAt);
+  const w = windowOf({createdAt,result:{items:[{when:'明天凌晨零点'}]}},now);
+  const today = dueOf('今天',now);
+  const afternoon = dueOf('今天下午',now);
+  return [w.window, w.anchor.dayOffset, new Date(today.dueAt).getHours(),
+    new Date(today.dueAt).getMinutes(), new Date(today.graceUntil).getHours(), new Date(afternoon.dueAt).getHours()];
+});
+console.log(JSON.stringify(rows));`], {
+    env: { ...process.env, TZ:'America/Los_Angeles' }, encoding:'utf8',
+  });
+  assert.deepEqual(JSON.parse(stdout), [['near',1,23,59,0,18], ['near',1,23,59,0,18]]);
+});
+
+test('A9 关键词证据不替用户决定等待，D7 提档文案不冒充今天到期', () => {
+  const task = mk('mixed', '跟进客户会议截止材料', '明天');
+  const item = one(task, ctx());
+  assert.equal(item.decision, 'give_now');
+  assert.equal(item.calendarRelation, 'future');
+  assert.equal(item.calendarDayOffset, 1);
+  assert.equal(item.judgment.order.window, 'urgent');
+  assert.match(item.judgment.order.why, /实际日期：1 天后/);
+  assert.doesNotMatch(item.judgment.order.why, /今天到期/);
+  const waitWord = one(mk('wait-word', '跟进会议', '今天'), ctx());
+  assert.equal(waitWord.behavior, 'wait');
+  assert.equal(waitWord.behaviorSource, 'rule');
+  assert.equal(waitWord.decision, 'give_now');
 });

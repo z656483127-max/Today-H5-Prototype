@@ -4876,6 +4876,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<p class="layer-lab">判断</p><p style="font-size:var(--text-md);color:var(--color-ink-2);line-height:1.5">' + esc(c.reason) + '</p>' +
       '<div class="judge" aria-label="判断输入"><span>容量 <b>' + esc(inputOr(c.inputs && c.inputs.capacity)) + '</b></span><span>上下文 <b>' + esc(inputOr(c.inputs && c.inputs.context)) + '</b></span><span>关系 <b>' + esc(inputOr(c.inputs && c.inputs.relation)) + '</b></span><span>此刻 <b>' + esc(inputOr(c.inputs && c.inputs.timing)) + '</b></span></div>';
     /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」兜底，那是真实状态之一） */
+    if(c.behaviorLabel){
+      html += '<p class="layer-lab">行为标签 · 规则推断</p><p>' + esc(c.behaviorLabel) + ' · ' + esc(c.behaviorBasis) + '</p>';
+    }
     if(c.backend){
       html += '<p style="font-size:var(--text-xs);color:var(--color-ink-2);margin-bottom:8px">后台结果：<b>' + esc(c.backend) + '</b></p>';
     }
@@ -5066,10 +5069,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       sec.innerHTML = '<p class="layer-lab" style="margin-top:10px">' + esc(HELD_TITLE[g] || g) + ' · ' + groups[g].length + '</p>';
       groups[g].forEach(function(c){
         var el = document.createElement("div"); el.className = "silence-item"; el.setAttribute("data-held-id", c.id);
-        el.innerHTML = '<p class="t">' + esc(c.title) + '</p><p class="r">' + esc(c.reason) + '</p>';
+        el.innerHTML = '<p class="t">' + esc(c.title) + '</p><p class="r">' +
+          (c.deliveryAction === 'wait' ? '等待 · ' : '') +
+          (c.timeLabel ? esc(c.timeLabel) + ' · ' : '') + esc(c.reason) + '</p>';
         var act = null;
         if(g === "USER_MARKED" && (c.feedbackItems || []).length){ appendCardFeedbackControls(el, c); }
-        else if(g === "SUPPRESSED" && c.suppressionId){ act = ["撤回屏蔽", function(){ return apiSend("DELETE", "/api/tomorrow/taboos?id=" + encodeURIComponent(c.suppressionId)); }, "已撤回屏蔽"]; }
+        else if(g === "SUPPRESSED"){
+          if(c.suppressionId){ act = ["撤回屏蔽", function(){ return apiSend("DELETE", "/api/tomorrow/taboos?id=" + encodeURIComponent(c.suppressionId)); }, "已撤回屏蔽"]; }
+        }
         else if(g === "USER_DEFERRED"){ act = ["现在就看", function(){ return remoteCardAct(c, "wake"); }, null]; }
         else if(g !== "EXEC_FAILED"){ act = ["现在就看", function(){ return apiSend("POST", "/api/tomorrow/feed/wake", { taskId: c.taskId || c.id }); }, "今天照办，明天恢复按参数判断"]; }
         if(act){
@@ -5687,7 +5694,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
      形状校验按 N2 映射表；失败回落本地 S + MAIN_FALLBACK 显式标注（不静默）。 */
   var MAIN_FALLBACK = {};
   var mainChainFetching = false, mainChainAgain = null;
-  function mainFallbackMark(pageId, failed){
+  function mainFallbackMark(pageId, failed, message){
     MAIN_FALLBACK[pageId] = failed;
     var el = document.getElementById("mainFallback_" + pageId);
     if(failed){
@@ -5696,10 +5703,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         el.id = "mainFallback_" + pageId;
         el.className = "small";
         el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0";
-        el.textContent = "已回落本地数据 · 接口暂时读不到，这一页现在显示的是本机数据";
         var page = document.getElementById(pageId);
         if(page && page.firstChild){ page.insertBefore(el, page.firstChild); }
       }
+      el.textContent = message || "已回落本地数据 · 接口暂时读不到，这一页现在显示的是本机数据";
     } else if(el){ el.remove(); }
   }
   function fetchMainChain(pageIds){
@@ -5721,7 +5728,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       ["page-system", E.layout, function(d){ return (d && typeof d.form === "string" && typeof d.len === "string") ? { form: d.form, len: d.len } : null; }, function(v){ S.layout = v; }],
     ];
     Promise.all(jobs.map(function(j){
-      return TomorrowAPI.get(j[1]).then(function(d){
+      var response = j[1] === E.cards
+        ? apiSend("GET", E.cards).then(function(r){ return r.ok || (r.data && r.data.code === "suppression.storage_error") ? r.data : null; })
+        : TomorrowAPI.get(j[1]);
+      return response.then(function(d){
+        if(j[1] === E.cards && d && d.code === "suppression.storage_error"){
+          applyFeedCards([], null); S.judge = null; renderToday();
+          mainFallbackMark(j[0], true, "无法核对屏蔽规则，暂不展示卡片。请稍后刷新。");
+          return false;
+        }
         var v = j[2](d);
         if(v !== null){ j[3](v); mainFallbackMark(j[0], false); return true; }
         mainFallbackMark(j[0], true); return false;
@@ -8998,7 +9013,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var br = it.brief || {};
     return { id: it.id, taskId: it.id, remote: true, title: it.title || it.id,
       reason: it.reason || "", why: it.reason || "", decision: FEED_DEC[it.decision] || "later",
-      timeLabel: it.deferredUntil ? ("稍后 · 到期 " + fmtWhen(it.deferredUntil)) : "",
+      timeLabel: it.deferredUntil ? ("稍后 · 到期 " + fmtWhen(it.deferredUntil)) : (it.calendarLabel || ""),
+      behaviorLabel: it.behaviorLabel || "", behaviorBasis: it.behaviorBasis || "", deliveryAction: it.deliveryAction || null,
+      suppressionId: it.suppressionId || null,
       conclusion: br.conclusion || it.title || "", basis: String(it.source || "").replace(/^原文依据：/, ""),
       uncertain: (br.uncertainties || []).join("；"), sources: (br.evidence || []).slice(0, 3),
       disposition: it.disposition || "pending", taskState: it.taskState || "pending",
@@ -9007,7 +9024,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   /* judge4：判断卡「判断输入」四芯片直接用服务端 params（未设显示「未设」，来源非你确认的标「推断/默认」） */
   var J_LBL = { capacity:{ ok:"够", tight:"紧", full:"满了" }, context:{ work:"工作", commute:"通勤", home:"居家", rest:"休息" }, relation:{ core:"核心", mid:"周边", low:"外围" }, timing:{ yes:"合适", later:"可延后", no:"不行" } };
-  var J_SRC = { explicit:"", inferred:"·推断", "default":"·默认" };
+  var J_SRC = { explicit:"", inferred:"·推断", derived:"·日历与偏好", "default":"·默认" };
   function judgmentInputs(j){
     if(!j || !j.params){ return null; }
     var p = j.params, src = p.source || {}, o = {};
