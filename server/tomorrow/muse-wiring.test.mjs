@@ -133,3 +133,46 @@ test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍�
   assert.equal(refreshes, 1);
   assert.ok(notices[0].includes('503'));
 });
+
+function voicePlaybackFixture() {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const start = html.indexOf('  function voiceWsOnMessage(');
+  const end = html.indexOf('  function voiceWsStartListening(', start);
+  assert.ok(start >= 0 && end > start);
+  const nodes = [], commands = [], labels = [];
+  const socket = { send: (data) => commands.push(JSON.parse(data)) };
+  const context = vm.createContext({
+    vsOpen:true, vsPlay:null, vsWs:socket, vsBusy:false, vsTalkReset(){}, vsTalkBusy(){},
+    vsSetState: (...args) => labels.push(args), vsBotLine:{}, vsUserLine:{}, $:()=>({}),
+    sharedAC:{
+      currentTime:2, createBuffer:(_c,n)=>({getChannelData:()=>new Float32Array(n)}),
+      createBufferSource:()=>{ const node = { connect(){}, disconnect(){}, start(t){this.time=t;}, stop(){this.stopped=true;} }; nodes.push(node); return node; },
+    },
+  });
+  vm.runInContext(html.slice(start,end), context);
+  const event = (type, fields={}) => context.voiceWsOnMessage(socket, {data:JSON.stringify({type,...fields})});
+  event('tts.start',{generation:7,playback_id:'speech'});
+  const packet = () => context.voiceWsPlayPcm(7,0,new Int16Array(2400));
+  return {context,nodes,commands,labels,event,packet};
+}
+test('实时语音：供应商结束后完整播完队列，后续帧保持连续', () => {
+  const {context,nodes,event,packet} = voicePlaybackFixture();
+  packet(); packet();
+  assert.ok(nodes[0].time > context.sharedAC.currentTime);
+  assert.ok(Math.abs(nodes[1].time-nodes[0].time-0.1)<1e-8);
+  event('tts.completed',{playback_id:'speech'});
+  assert.equal(context.vsBusy,true);
+  assert.equal(nodes.some(n=>n.stopped),false);
+  nodes[0].onended(); assert.equal(context.vsBusy,true);
+  nodes[1].onended(); assert.equal(context.vsBusy,false);
+});
+test('实时语音：仅检测到声音不打断，有转写的插话取消当前代', () => {
+  const {context,nodes,commands,event,packet} = voicePlaybackFixture();
+  packet();
+  event('asr.speech_started');
+  assert.equal(commands.length,0); assert.ok(!nodes[0].stopped);
+  event('asr.partial',{text:'停一下'});
+  assert.equal(nodes[0].stopped,true);
+  assert.equal(commands[0].generation,7);
+  packet(); assert.equal(nodes.length,1);
+});

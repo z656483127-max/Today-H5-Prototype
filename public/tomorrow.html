@@ -6779,11 +6779,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     } catch(e){ vsWs = null; }
   }
   function voiceWsOnMessage(ws, ev){
+    if(ws !== vsWs || !vsOpen){ return; }
     if(typeof ev.data === "string"){
       var msg; try { msg = JSON.parse(ev.data); } catch(_) { return; }
       if(!msg || !msg.type){ return; }
       if(msg.type === "session.ready"){ vsWsReady = true; return; }
       if(msg.type === "asr.partial"){
+        if(vsBusy && vsPlay && (msg.text || "").trim()){
+          var interruptedGen = vsPlay.gen;
+          voiceWsStopPlayback();
+          try { ws.send(JSON.stringify({ type:"tts.cancel", generation:interruptedGen })); } catch(e){}
+        }
         vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = msg.text || "";
         vsSetState("listening", "正在聆听…", "");
         return;
@@ -6795,24 +6801,34 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       if(msg.type === "asr.speech_started"){
         /* 你说 → 打断 TTS（全双工核心） */
-        voiceWsStopPlayback();
-        try { ws.send(JSON.stringify({ type:"tts.cancel" })); } catch(e){}
-        vsSetState("listening", "正在聆听…", "");
+        if(!vsBusy){ vsSetState("listening", "正在聆听…", ""); }
         return;
       }
       if(msg.type === "tts.start"){
+        voiceWsStopPlayback();
+        vsPlay = { gen:msg.generation, id:msg.playback_id, nextTime:0, srcs:new Set(), complete:false };
         vsBusy = true; vsTalkBusy();
         vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = "";
         vsSetState("speaking", "正在说话…", "");
         return;
       }
-      if(msg.type === "tts.completed" || msg.type === "tts.cancelled"){
+      if(msg.type === "tts.completed"){
+        if(vsPlay && vsPlay.id === msg.playback_id){
+          vsPlay.complete = true;
+          voiceWsDrained(vsPlay);
+        }
+        return;
+      }
+      if(msg.type === "tts.cancelled"){
+        if(vsPlay && msg.generation != null && vsPlay.gen !== msg.generation){ return; }
         voiceWsStopPlayback();
         vsBusy = false; vsTalkReset();
         vsSetState("listening", "在听 · 你说话就行", "");
         return;
       }
       if(msg.type === "error"){
+        voiceWsStopPlayback(); vsBusy = false; vsTalkReset();
+        vsSetState("listening", "语音未完成", (msg.message || "出错了") + " · 可以重新说一句");
         showToast("语音：" + (msg.message || "出错了"));
         return;
       }
@@ -6826,12 +6842,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     voiceWsPlayPcm(gen, seq, new Int16Array(buf, 8));
   }
   function voiceWsPlayPcm(gen, seq, pcm){
-    ensureAudioUnlocked();
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if(!AC || !sharedAC){ return; }
-    if(!vsPlay || vsPlay.gen !== gen){
-      vsPlay = { gen: gen, nextTime: Math.max(sharedAC.currentTime + 0.05, (vsPlay ? vsPlay.nextTime : 0)), srcs: [] };
-    }
+    var play = vsPlay;
+    if(!sharedAC || !play || play.gen !== gen || play.complete){ return; }
     var rate = 24000, frames = pcm.length;
     if(!frames){ return; }
     var ab = sharedAC.createBuffer(1, frames, rate);
@@ -6839,19 +6851,29 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     for(var i = 0; i < frames; i++){ ch[i] = pcm[i] / 32768; }
     var src = sharedAC.createBufferSource();
     src.buffer = ab; src.connect(sharedAC.destination);
-    var t0 = vsPlay.nextTime;
+    // Buffer the first packet and rebuffer after an underrun. Contiguous packets share one audio clock.
+    var now = sharedAC.currentTime;
+    var t0 = play.nextTime > now ? play.nextTime : now + 0.18;
+    play.srcs.add(src);
+    src.onended = function(){ play.srcs.delete(src); src.disconnect(); voiceWsDrained(play); };
     src.start(t0);
-    vsPlay.nextTime = t0 + frames / rate;
-    vsPlay.srcs.push(src);
+    play.nextTime = t0 + frames / rate;
+  }
+  function voiceWsDrained(play){
+    if(vsPlay !== play || !play.complete || play.srcs.size){ return; }
+    vsPlay = null;
+    vsBusy = false; vsTalkReset();
+    vsSetState("listening", "在听 · 你说话就行", "");
   }
   function voiceWsStopPlayback(){
-    if(vsPlay && vsPlay.srcs){ vsPlay.srcs.forEach(function(s){ try { s.stop(); } catch(e){} }); }
+    var play = vsPlay;
     vsPlay = null;
+    if(play){ play.srcs.forEach(function(s){ try { s.stop(); } catch(e){} }); }
   }
   function voiceWsStartListening(){
-    if(vsWsStream){ return; }
+    if(vsWsStream){ vsSetState("listening", "麦克风已开启", "直接说话，停顿约一秒后回答"); return; }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ vsSetState("idle", "麦克风不可用", ""); return; }
-    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }).then(function(stream){
+    navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }).then(function(stream){
       if(!vsWs || vsWs.readyState !== 1){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
       vsWsStream = stream;
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -6859,7 +6881,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var srcNode = vsWsMicCtx.createMediaStreamSource(stream);
       var proc = vsWsMicCtx.createScriptProcessor(4096, 1, 1);
       proc.onaudioprocess = function(e){
-        if(!vsWs || vsWs.readyState !== 1){ return; }
+        if(vsMuted || !vsWs || vsWs.readyState !== 1){ return; }
         var inData = e.inputBuffer.getChannelData(0);
         var sr = e.inputBuffer.sampleRate;
         var ratio = sr / 16000;
@@ -6975,7 +6997,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     vsBusy = true; vsTalkBusy();
     vsUserLine.hidden = true; vsBotLine.hidden = true; $(".tx", vsUserLine).textContent = ""; $(".tx", vsBotLine).textContent = "";
     vsSetState("listening", "正在聆听…", "说完停一下，我就开始听");
-    var rec = pcmRecorder({ silenceMs: 650, onAuto: function(){ if(vsRec === rec){ vsFinishListen(); } } });
+    var rec = pcmRecorder({ silenceMs: 1100, onAuto: function(){ if(vsRec === rec){ vsFinishListen(); } } });
     vsRec = rec;
     rec.start().catch(function(err){
       vsRec = null; vsBusy = false; vsTalkReset();
