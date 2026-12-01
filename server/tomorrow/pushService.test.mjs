@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-test-'));
 process.env.STORE_BACKEND = 'sqlite';
@@ -18,8 +19,57 @@ fs.mkdirSync(path.join(dir, 'store'), { recursive: true });
 const ps = await import('./pushService.js');
 const {
   deriveVapidPublic, vapidKeysFromEnv, signVapidJwt, encryptPushPayload, pushRequestOf,
-  createPushService, screenEntry, pushStorePath,
+  createPushService, screenEntry, pushStorePath, taskNotificationUrl,
 } = ps;
+
+const notificationOrigin = 'https://tomorrow.example';
+
+async function clickNotification(url, windows, actions) {
+  const listeners = {};
+  const self = {
+    location: { origin: notificationOrigin },
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    clients: {
+      matchAll: async () => windows,
+      openWindow: async (target) => { actions.push(['open', target]); },
+    },
+  };
+  vm.runInNewContext(fs.readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8'), { self, URL });
+  let done;
+  listeners.notificationclick({
+    notification: { close: () => { actions.push(['close']); }, data: { url } },
+    waitUntil: promise => { done = promise; },
+  });
+  await done;
+}
+
+test('任务通知复用同源窗口，旧 Muse 通知保留相同任务查询', async () => {
+  const actions = [];
+  const target = notificationOrigin + taskNotificationUrl('plan-a+b');
+  assert.equal(new URL(target).searchParams.get('taskId'), 'plan-a+b');
+  await clickNotification('/tomorrow-muse.html?tab=tasks&taskId=plan-a%2Bb', [{
+    // Same URL can still show the task list after the user closed the detail.
+    url: target,
+    navigate: async (url) => {
+      actions.push(['navigate', url]);
+      return { focus: async () => { actions.push(['focus']); } };
+    },
+  }], actions);
+  assert.deepEqual(actions, [['close'], ['navigate', target], ['focus']]);
+});
+
+test('任务通知在导航被拒后新开同源窗口，外链退回默认页面', async () => {
+  const actions = [];
+  const path = taskNotificationUrl('plan-a');
+  await clickNotification(path, [{
+    url: notificationOrigin + '/tomorrow.html',
+    navigate: async () => { throw new Error('navigation rejected'); },
+  }], actions);
+  assert.deepEqual(actions, [['close'], ['open', notificationOrigin + path]]);
+  actions.length = 0;
+  await clickNotification('https://messages.example/', [], actions);
+  assert.deepEqual(actions, [['close'], ['open', notificationOrigin + '/tomorrow.html']]);
+});
 
 // 订阅端密钥对（模拟浏览器生成的 p256dh/auth）
 const subEcdh = crypto.createECDH('prime256v1');

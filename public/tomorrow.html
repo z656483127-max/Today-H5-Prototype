@@ -3962,7 +3962,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(name !== "tasks"){
       detailActions.classList.remove("show");
       var dv = $("#taskDetailView"), lv = $("#taskListView");
-      if(dv && !dv.hidden){ dv.hidden = true; lv.hidden = false; }
+      if(dv && !dv.hidden){ dv.hidden = true; lv.hidden = false; currentDetail = null; }
     }
     window.scrollTo(0,0);
   }
@@ -4073,12 +4073,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 
   /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
   var listView = $("#taskListView"), detailView = $("#taskDetailView"), detailBody = $("#detailBody");
-  var currentDetail = -1;
+  var currentDetail = null;
   var BACKEND9 = ["推送","不投递","延后至免打扰结束","抑制合并","待定","隔离复核","取消","未运行","未知"];
   function openDetail(idx){
-    var task = S.tasks[idx];
+    showTaskDetail(S.tasks[idx]);
+  }
+  function showTaskDetail(task){
     if(!task){ return; }
-    currentDetail = idx;
+    currentDetail = task;
     var stepsHtml = task.steps.map(function(st, si){
       var cls = st.s === "fail" ? "fail" : (st.s === "gate" ? "gate" : (st.s === "wait" ? "wait" : ""));
       var extra = "";
@@ -4091,7 +4093,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     detailBody.innerHTML =
       '<div class="card">' +
         '<h3 style="font-size:var(--text-lg)">' + esc(task.title) + '</h3>' +
-        '<p class="detail-meta">' + task.id + ' · ' + esc(task.time) + '</p>' +
+        '<p class="detail-meta">' + esc(task.id) + ' · ' + esc(task.time) + '</p>' +
         '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span></p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
         '<div class="ax-block"><p class="lab">处置状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
@@ -4119,7 +4121,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         b.disabled = true; b.textContent = "已确认，继续执行";
         task.steps[si].s = "ok"; task.steps[si].d = "你已确认，继续执行";
         if(task.exec.key === "failed"){ task.exec = {cls:"tag-run", label:"执行 · 执行中", key:"running"}; task.hint = "已按你确认的方案换渠道重发，执行中。"; }
-        save(); renderTasks(); openDetail(idx);
+        save(); renderTasks(); showTaskDetail(task);
         showToast("已确认，继续执行");
       });
     });
@@ -4130,7 +4132,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         task.steps.push({t:"已回退", d:"你把执行回退到这一步，之后的步骤已撤下，可重新开始", s:"wait"});
         task.exec = {cls:"tag-mute", label:"执行 · 排队中", key:"queued"};
         task.conclusion = "已按你的要求回退，等待重新执行。";
-        save(); renderTasks(); openDetail(idx);
+        save(); renderTasks(); showTaskDetail(task);
         showToast("已回退到这一步之前");
       });
     });
@@ -4138,7 +4140,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function closeDetail(){
     detailView.hidden = true; listView.hidden = false;
     detailActions.classList.remove("show");
-    currentDetail = -1;
+    currentDetail = null;
     window.scrollTo(0,0);
   }
   $("#detailBack").addEventListener("click", closeDetail);
@@ -4150,13 +4152,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   $$("[data-dact]").forEach(function(b){
     b.addEventListener("click", function(){
-      var task = S.tasks[currentDetail];
+      var task = currentDetail;
       if(!task){ return; }
       var a = b.getAttribute("data-dact");
       if(task.remote){ remoteTaskAct(task, a); return; }
       if(a === "done"){ setDisp(task, "done"); save(); renderTasks(); showToast("已标记完成"); closeDetail(); }
       if(a === "later"){ setDisp(task, "deferred"); save(); renderTasks(); showToast("已延后，" + deferLabel() + "再给——存着，不丢"); closeDetail(); }
-      if(a === "restore"){ setDisp(task, "pending"); save(); renderTasks(); openDetail(currentDetail); showToast("已恢复到待处置"); }
+      if(a === "restore"){ setDisp(task, "pending"); save(); renderTasks(); showTaskDetail(task); showToast("已恢复到待处置"); }
     });
   });
 
@@ -9210,6 +9212,26 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       updated: (f.version || 1) > 1 && f.updatedAt ? relLastText(f.updatedAt) : "",
       declared: f.provenance === "user_statement" };
   }
+  function openTaskLink(){
+    var params = new URLSearchParams(window.location.search);
+    var taskId = params.get("taskId");
+    if(params.get("tab") !== "tasks" || !taskId){ return false; }
+    goTab("tasks");
+    if(!/^[A-Za-z0-9._-]{1,150}$/.test(taskId)){
+      showToast("任务编号无效");
+      return true;
+    }
+    apiSend("GET", "/api/tomorrow/tasks/" + encodeURIComponent(taskId)).then(function(r){
+      if(document.documentElement.getAttribute("data-tab") !== "tasks" || currentDetail){ return; }
+      var task = r.data && r.data.task;
+      if(!r.ok || !task || task.id !== taskId){
+        showToast(r.status === 404 ? "任务不存在或已移除" : "任务详情暂时读不到：" + apiErr(r));
+        return;
+      }
+      showTaskDetail(mapTaskItem(task));
+    });
+    return true;
+  }
   var DEPTH_TIER = { core:"core", peripheral:"often", stranger:"rare" }, TIER_DEPTH = { core:"core", often:"peripheral", rare:"stranger" };
   function mapRelations(d){
     if(d && d.groups){
@@ -9247,7 +9269,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
     if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, true, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
+    return wantsPlan(text) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -9266,7 +9288,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       items.forEach(function(it){
         if(!it || !it.id || !it.text || (it.role !== "assistant" && it.role !== "user")){ return; }
         var w = rendered.get(it.id);
-        if(w && !w.hasAttribute("data-chat-pending")){ if(it.role === "assistant" && it.planRunId){ restorePlanCard(w,it.planRunId); } anchor = w; return; }
+        if(w && !w.hasAttribute("data-chat-pending")){ if(it.role === "assistant" && it.planRunId && !w._planLoading){ restorePlanCard(w,it.planRunId); } anchor = w; return; }
         var fresh = document.createElement("div");
         fresh.setAttribute("data-mid", it.id);
         fresh.className = it.role === "assistant" ? "msg bot" : "msg user";
@@ -9296,10 +9318,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     chatBody.appendChild(wrap); lastBotWrap = wrap; scrollDrawer();
     return { wrap: wrap, txt: $(".txt", wrap), typing: $(".typing", wrap),
       tag: function(t){ $(".who", wrap).insertAdjacentHTML("beforeend", '<span class="pro-tag">' + esc(t) + '</span>'); },
-      done: function(t, withRetryText){
+      done: function(t, withRetryText, turnId){
         if(this.typing.parentNode){ this.typing.remove(); }
         if(t !== undefined){ this.txt.textContent = t; }
-        if(withRetryText){ addRetry(wrap, withRetryText); } else { attachFeedback(wrap, "chat_reply"); }
+        if(withRetryText){ addRetry(wrap, withRetryText, turnId); } else { attachFeedback(wrap, "chat_reply"); }
         setStatus(STATUS_IDLE); setAvatarState("idle"); scrollDrawer();
       } };
   }
@@ -9386,25 +9408,42 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
 
   /* ---------- 整理成任务：/plan → runs/stream（SSE）→ 确认卡（补答 clarify / 确认 confirm / 取消） ---------- */
-  function planTurn(text, allowChat, userWrap, voice){
+  function planTurn(text, turnId, userWrap, voice){
+    var tid = voice ? voice.id : (turnId || "turn-" + uuid());
+    var convId = voice ? voice.conversationId : (S.activeConv || "main");
+    historyLoadRevision++;
+    if(userWrap){ userWrap.setAttribute("data-mid", "user-" + tid); }
     setStatus("正在整理成清单…"); setAvatarState("thinking");
-    var body = voice ? {text:text,conversationId:voice.conversationId,turnId:voice.id} : {text:text,operationId:"plan-"+uuid()};
+    var body = {text:text,conversationId:convId,turnId:tid};
     return apiSend("POST", "/api/tomorrow/plan", body).then(function(r){
-      if(voice && (voice.cancelled || S.activeConv !== voice.conversationId)){ return ""; }
-      if(r.ok && r.data && r.data.draft){ return showPlan(r.data, null, voice); }
-      if(!voice && allowChat && r.status === 400 && r.data && r.data.code === "run.preview_failed"){ return chatTurn(text, voice && voice.id, userWrap, voice); }
+      if(S.activeConv !== convId || (voice && voice.cancelled)){ return ""; }
+      if(r.ok && r.data && r.data.draft){ return showPlan(r.data, null, voice, tid); }
       if(voice){ throw new Error("整理没成功："+apiErr(r)); }
       var b = botBubble(), m = "整理没成功：" + apiErr(r) + "。没有建任何任务。";
-      b.done(m, text); return m;
+      b.done(m, text, tid); return m;
     });
   }
   function draftSummary(d){
     var items = (d && d.items) || [];
     return "清单：" + ((d && d.title) || "") + "\n" + items.map(function(x, i){ return "第" + (i + 1) + "项：" + x.what + (x.when ? "（" + x.when + "）" : "（时间待确认）"); }).join("\n");
   }
-  function showPlan(data, note, voice){
-    var b = botBubble(voice ? "assistant-"+voice.id : null);
-    var st = { wrap: b.wrap, card: null, runId: data.runId || (data.run && data.run.id), draft: data.draft, draftVersion: data.draftVersion, status: "preview", note: note || "", busy: false };
+  function planReadyText(draft, voice){
+    var count = ((draft && draft.items) || []).length;
+    return "我把它整理成 " + count + " 项，放在对话里了。" + (voice ? "请切回对话查看草案，点确认后才会建任务。" : "你确认了，我再建成任务。");
+  }
+  function showPlan(data, note, voice, turnId){
+    var convId = S.activeConv;
+    var runId = data.runId || (data.run && data.run.id);
+    var messageId = turnId ? "assistant-" + turnId : null;
+    var existing = messageId && $$(".msg[data-mid]", chatBody).find(function(w){ return w.getAttribute("data-mid") === messageId; });
+    if(existing){
+      if(!existing._planLoading){ restorePlanCard(existing, runId); }
+      setStatus(STATUS_IDLE); setAvatarState("idle");
+      return Promise.resolve(planReadyText(data.draft, voice));
+    }
+    var b = botBubble(messageId);
+    b.wrap._planLoading = true;
+    var st = { wrap: b.wrap, card: null, runId: runId, draft: data.draft, draftVersion: data.draftVersion, status: "preview", note: note || "", busy: false };
     setStatus("正在整理成清单…");
     var lines = [];
     var stream = apiStream("GET", "/api/tomorrow/runs/" + encodeURIComponent(st.runId) + "/stream?draftVersion=" + st.draftVersion).then(function(resp){
@@ -9421,6 +9460,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       st.note = "流连接中断，已按保存的草案显示，可以继续确认。";
     });
     return stream.then(function(){
+      b.wrap._planLoading = false;
       if(b.typing.parentNode){ b.typing.remove(); }
       var card = document.createElement("div");
       card.className = "draft-card"; card.style.marginTop = "8px";
@@ -9429,9 +9469,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(st.status === "saved" && data.run.taskId){ st.note = "已建成任务（"+data.run.taskId+"）"; }
       renderPlanCard(st);
       attachFeedback(b.wrap, "chat_reply");
-      setStatus(STATUS_IDLE); setAvatarState("idle"); scrollDrawer();
-      var n = ((st.draft && st.draft.items) || []).length;
-      return "我把它整理成 " + n + " 项，放在对话里了。" + (voice ? "请切回对话查看草案，点确认后才会建任务。" : "你确认了，我再建成任务。");
+      if(S.activeConv === convId){
+        persistConv(convById(convId)); save();
+        setStatus(STATUS_IDLE); setAvatarState("idle"); scrollDrawer();
+      }
+      return planReadyText(st.draft, voice);
     });
   }
   function planViewStatus(status){
@@ -9513,16 +9555,20 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       st.note = "没成功：" + apiErr(r) + "。没有建任务，也没有取消，可重试。"; renderPlanCard(st);
     });
   }
-  /* 刷新恢复：最近一份未确认的草案（24 小时内）读回到对话里，不重复执行 */
+  /* 旧版无会话草案只在主聊恢复。新草案按 conversationId 从服务端历史读回。 */
   function recoverOpenRun(){
+    if(S.activeConv !== "main"){ return; }
     apiSend("GET", "/api/tomorrow/runs?limit=5").then(function(r){
-      if(!r.ok || !Array.isArray(r.data.items)){ return; }
-      var open = r.data.items.filter(function(x){ return ["previewing","awaiting_confirm"].indexOf(x.status) >= 0 && x.draftVersion > 0 && (Date.now() - Date.parse(x.createdAt)) < 864e5; })[0];
+      if(S.activeConv !== "main" || !r.ok || !Array.isArray(r.data.items)){ return; }
+      var open = r.data.items.find(function(x){
+        return !/^plan-[a-f0-9]{64}$/.test(x.operationId) && ["previewing","awaiting_confirm"].includes(x.status)
+          && x.draftVersion > 0 && (Date.now() - Date.parse(x.createdAt)) < 864e5;
+      });
       if(!open || S.recoveredRun === open.id){ return; }
       return apiSend("GET", "/api/tomorrow/runs/" + encodeURIComponent(open.id)).then(function(rb){
-        if(!rb.ok || !rb.data.draft){ return; }
+        if(S.activeConv !== "main" || !rb.ok || !rb.data.draft){ return; }
         S.recoveredRun = open.id; save();
-        showPlan({ runId: open.id, draft: rb.data.draft, draftVersion: rb.data.draftVersion }, "上次整理的草案还没确认，读回来了：确认就建任务，不用就点「不用了」。");
+        showPlan(rb.data, "上次整理的草案还没确认，读回来了：确认就建任务，不用就点「不用了」。");
       });
     });
   }
@@ -9568,7 +9614,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var map = { done:"complete", later:"defer", restore:"restore" };
     if(!map[a]){ return; }
     apiSend("POST", "/api/tomorrow/tasks/" + encodeURIComponent(task.id), { action: map[a] }).then(function(r){
-      if(afterWrite(r, a === "done" ? "已标记完成" : a === "later" ? "已延后——存着，不丢" : "已恢复到待处置")){ closeDetail(); }
+      if(afterWrite(r, a === "done" ? "已标记完成" : a === "later" ? "已延后——存着，不丢" : "已恢复到待处置") && currentDetail?.id === task.id){ closeDetail(); }
     });
   }
   function remoteAddFact(text, source){
@@ -9772,7 +9818,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   renderAll();
   flushFeedback(); /* 打开页面先补发一次队列里积压的反馈（没填接口地址时自动跳过） */
   if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); x9Fetch(); brief3Fetch(); }
-  if(S.onboarded){
+  var fromTaskLink = openTaskLink();
+  if(S.onboarded || fromTaskLink){
     onboarding.hidden = true;
     obDone = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);

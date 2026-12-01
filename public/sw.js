@@ -68,6 +68,18 @@ self.addEventListener('push', (event) => {
   })());
 });
 
+function notificationTarget(raw) {
+  const fallback = new URL(DEFAULT_URL, self.location.origin);
+  try {
+    const target = new URL(raw || DEFAULT_URL, fallback);
+    if (target.origin !== fallback.origin) return fallback.href;
+    if (target.pathname === '/tomorrow-muse.html') target.pathname = fallback.pathname;
+    return target.href;
+  } catch (e) {
+    return fallback.href;
+  }
+}
+
 // ① 点击通知跳转（优先复用已开窗口）+ G8 readToday 回写（无会话端点，按 endpoint 定位）
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
@@ -77,16 +89,16 @@ self.addEventListener('notificationclick', (event) => {
       fetch('/api/tomorrow/push/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
     } catch (e) { /* 回写失败不影响跳转 */ }
   }
-  const target = (event.notification.data && event.notification.data.url) || DEFAULT_URL;
+  const target = notificationTarget(event.notification.data && event.notification.data.url);
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
       for (const client of list) {
         try {
-          if (client.url && new URL(client.url).origin === self.location.origin) {
-            client.focus();
-            return client.navigate ? client.navigate(target) : undefined;
-          }
-        } catch (e) { /* ignore */ }
+          if (!client.url || new URL(client.url).origin !== self.location.origin) continue;
+          if (typeof client.navigate !== 'function') continue;
+          const navigated = await client.navigate(target);
+          if (navigated) return await navigated.focus();
+        } catch (e) { /* 换一个窗口，必要时新开 */ }
       }
       return self.clients.openWindow(target);
     })

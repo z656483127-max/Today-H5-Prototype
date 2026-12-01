@@ -6,7 +6,7 @@
 //   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
-import { createPushService, pushStorePath } from './pushService.js';
+import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
 import { readPushCandidates } from './pushCandidates.js';
 import { store } from '../store/index.js';
 import { readDayState, bumpDayState } from './events/state.js';
@@ -112,7 +112,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     const r = await pushService.deliver({
       actor,
       payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
-      target: '/tomorrow-muse.html?tab=tasks&taskId=' + encodeURIComponent(entry.taskId),
+      target: taskNotificationUrl(entry.taskId),
       dedupKey,
       vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
     });

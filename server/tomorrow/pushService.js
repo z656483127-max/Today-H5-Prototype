@@ -27,6 +27,10 @@ export function pushStorePath(env = process.env) {
   return path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), PUSH_SUBSCRIPTIONS_FILENAME);
 }
 
+export function taskNotificationUrl(taskId) {
+  return '/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(taskId);
+}
+
 // ---- VAPID 密钥（node:crypto，无依赖） ----
 
 export function deriveVapidPublic(privateB64) {

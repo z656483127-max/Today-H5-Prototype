@@ -1,5 +1,5 @@
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createDefaultPushService } from '@/server/tomorrow/pushService';
+import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
 import { readPushCandidates } from '@/server/tomorrow/pushCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
@@ -57,7 +57,7 @@ export async function POST(request) {
       const r = await pushService.deliver({
         actor,
         payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
-        target: '/tomorrow-muse.html?tab=tasks&taskId=' + encodeURIComponent(entry.taskId),
+        target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
       });
