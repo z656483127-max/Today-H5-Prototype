@@ -35,6 +35,16 @@ export const FEEDBACK_KINDS = ['not_interested', 'dismiss', 'rating', 'reaction'
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
 export const STATE_VERSION = 1;
 
+// ============ M07 三维正交反馈（helpfulness/accuracy/timing 独立计数） ============
+// 与 kind 反馈正交：qualityLogs 按 actor 累计三维计数，每次 recordQuality 各维对应桶 +1（锁内写）。
+// 维度与取值白名单（冻结）：
+//   helpfulness ∈ ['yes','half','no']；accuracy ∈ ['ok','wrong']；timing ∈ ['good','bad']
+export const QUALITY_DIMENSIONS = {
+  helpfulness: ['yes', 'half', 'no'],
+  accuracy: ['ok', 'wrong'],
+  timing: ['good', 'bad'],
+};
+
 export function resolveStatePath(env = process.env) {
   if (env.TOMORROW_STATE_PATH) return env.TOMORROW_STATE_PATH;
   const dataDir = env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
@@ -45,7 +55,7 @@ const err = (code, message) => ({ object: 'error', code, message });
 const storageErr = (message) => ({ ok: false, object: 'error', code: 'storage_error', message });
 
 function emptyState() {
-  return { version: STATE_VERSION, feedbacks: [], taskStates: [] };
+  return { version: STATE_VERSION, feedbacks: [], taskStates: [], qualityLogs: {} };
 }
 
 // K5 纯过滤/归一（主 store 与请求级快照共用，语义完全一致；无 IO）：
@@ -61,6 +71,44 @@ export function filterFeedbacks(feedbacks, { actor, taskId, theme } = {}) {
     }
     return true;
   });
+}
+
+// M07 纯函数（无 IO）：
+// validQuality：字段白名单校验（三维齐全、每维取值白名单、无未知字段），非法返回 null，合法返回归一化三字段对象。
+export function validQuality(q) {
+  if (!q || typeof q !== 'object' || Array.isArray(q)) return null;
+  const keys = Object.keys(q);
+  if (keys.length !== 3 || keys.some((k) => !Object.prototype.hasOwnProperty.call(QUALITY_DIMENSIONS, k))) return null;
+  const out = {};
+  for (const dim of Object.keys(QUALITY_DIMENSIONS)) {
+    const v = q[dim];
+    if (typeof v !== 'string' || !QUALITY_DIMENSIONS[dim].includes(v)) return null;
+    out[dim] = v;
+  }
+  return out;
+}
+
+function emptyQualityCounts() {
+  return {
+    helpfulness: { yes: 0, half: 0, no: 0 },
+    accuracy: { ok: 0, wrong: 0 },
+    timing: { good: 0, bad: 0 },
+  };
+}
+
+// 读侧归一：缺日志/缺维/缺键/非整数 → 0（旧文件或部分写入安全读，不抛错、不造数据）。
+function normalizeQualityCounts(logs) {
+  const out = emptyQualityCounts();
+  if (!logs || typeof logs !== 'object' || Array.isArray(logs)) return out;
+  for (const dim of Object.keys(out)) {
+    const src = logs[dim];
+    if (!src || typeof src !== 'object' || Array.isArray(src)) continue;
+    for (const key of Object.keys(out[dim])) {
+      const n = src[key];
+      if (Number.isInteger(n) && n >= 0) out[dim][key] = n;
+    }
+  }
+  return out;
 }
 
 // deferred 到期归一（纯内存版，不落盘）：与 getTaskState/listTaskStates 的返回形状一致。
@@ -97,6 +145,8 @@ export function loadState(filePath) {  if (!fs.existsSync(filePath)) return { ok
       version: STATE_VERSION,
       feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : [],
       taskStates: Array.isArray(parsed.taskStates) ? parsed.taskStates : [],
+      // M07：qualityLogs 读侧缺省 {}（旧文件无此域安全读）
+      qualityLogs: parsed.qualityLogs && typeof parsed.qualityLogs === 'object' && !Array.isArray(parsed.qualityLogs) ? parsed.qualityLogs : {},
     },
   };
 }
@@ -197,6 +247,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
         version: STATE_VERSION,
         feedbacks: r.state.feedbacks.slice(),
         taskStates: r.state.taskStates.slice(),
+        qualityLogs: { ...r.state.qualityLogs }, // M07：与反馈域同锁同原子写
       };
       const outcome = transform ? transform(next) : {};
       if (outcome && outcome.error) return outcome.error;
@@ -304,6 +355,33 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
 
     feedbackKindsFor(query = {}) {
       return listFeedback(query).map((f) => f.kind);
+    },
+
+    // ===== M07 三维正交反馈 =====
+    // recordQuality：三维各自 +1 独立累计（锁内 read-modify-write，与 feedbacks 同锁同原子写）；
+    // 非法 quality → invalid_input 且不落库。
+    recordQuality({ actor, quality }) {
+      if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
+      const vq = validQuality(quality);
+      if (!vq) return { ok: false, ...err('invalid_input', 'quality invalid') };
+      const w = commit((s) => {
+        const next = normalizeQualityCounts(s.qualityLogs[actor]);
+        next.helpfulness[vq.helpfulness] += 1;
+        next.accuracy[vq.accuracy] += 1;
+        next.timing[vq.timing] += 1;
+        s.qualityLogs[actor] = next;
+        return { result: { quality: vq, counts: next } };
+      });
+      if (!w.ok) return w;
+      return { ok: true, ...w.result };
+    },
+
+    // qualityCounts：读侧返回按 actor 的归一计数（未知 actor/旧文件 → 全 0）。
+    qualityCounts({ actor }) {
+      if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
+      const cur = read();
+      if (!cur.ok) return cur;
+      return { ok: true, actor, counts: normalizeQualityCounts(cur.state.qualityLogs[actor]) };
     },
 
     setTaskState,

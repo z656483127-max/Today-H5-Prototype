@@ -13,7 +13,7 @@ process.env.P5_STORE_PATH = path.join(dir, 'p5.sqlite');
 fs.mkdirSync(path.join(dir, 'store'), { recursive: true });
 
 await import('../store/index.js'); // 环境契约：隔离库就绪（反馈域不依赖 store 表，但按契约隔离）
-const { createFeedbackStore, FEEDBACK_KINDS } = await import('./feedback.js');
+const { createFeedbackStore, FEEDBACK_KINDS, validQuality } = await import('./feedback.js');
 const { DEFER_TTL_MS, taskVisibleInFeed } = await import('./preferences.js');
 
 let NOW = 1_700_000_000_000; // 可控 now 注入
@@ -137,4 +137,65 @@ test('FB6 M03 deferralCount：deferred 累计 +1；pending 恢复不重置；旧
   // 旧记录上直接延后：从 0 起算 → 1（不因缺字段而 NaN/异常）
   const oldD = oldFb.setTaskState({ taskId: 't-old', actor: 'u5', state: 'deferred' });
   assert.equal(oldD.state.deferralCount, 1, '旧记录上延后从 0 起算');
+});
+
+// ===== M07 三维正交反馈（helpfulness/accuracy/timing 独立计数） =====
+test('FB7 M07 validQuality 白名单：合法三维返回归一对象；缺维/越界/未知字段/非对象 → null', () => {
+  // 合法（≥3 条断言）：三维齐全且取值在白名单内
+  assert.deepEqual(validQuality({ helpfulness: 'yes', accuracy: 'ok', timing: 'good' }), { helpfulness: 'yes', accuracy: 'ok', timing: 'good' }, '合法 yes/ok/good');
+  assert.deepEqual(validQuality({ helpfulness: 'half', accuracy: 'wrong', timing: 'bad' }), { helpfulness: 'half', accuracy: 'wrong', timing: 'bad' }, '合法 half/wrong/bad');
+  assert.deepEqual(validQuality({ helpfulness: 'no', accuracy: 'ok', timing: 'bad' }), { helpfulness: 'no', accuracy: 'ok', timing: 'bad' }, '合法 no/ok/bad');
+  // 非法：缺失维度
+  assert.equal(validQuality({ helpfulness: 'yes', accuracy: 'ok' }), null, '缺 timing → null');
+  assert.equal(validQuality({ helpfulness: 'yes' }), null, '缺 accuracy/timing → null');
+  // 非法：取值越界（白名单外）
+  assert.equal(validQuality({ helpfulness: 'maybe', accuracy: 'ok', timing: 'good' }), null, 'helpfulness 越界 → null');
+  assert.equal(validQuality({ helpfulness: 'yes', accuracy: 'half', timing: 'good' }), null, 'accuracy 越界 → null');
+  assert.equal(validQuality({ helpfulness: 'yes', accuracy: 'ok', timing: 'early' }), null, 'timing 越界 → null');
+  assert.equal(validQuality({ helpfulness: 'YES', accuracy: 'ok', timing: 'good' }), null, '大小写不归一 → null');
+  // 非法：未知字段 / 非对象
+  assert.equal(validQuality({ helpfulness: 'yes', accuracy: 'ok', timing: 'good', extra: 1 }), null, '未知字段 → null');
+  assert.equal(validQuality(null), null, 'null → null');
+  assert.equal(validQuality('yes'), null, '非对象 → null');
+  assert.equal(validQuality(['yes', 'ok', 'good']), null, '数组 → null');
+});
+
+test('FB8 M07 recordQuality/qualityCounts：三维独立累计 +1，锁内落库，跨 actor 不串桶，非法不落库', () => {
+  const zeros = { helpfulness: { yes: 0, half: 0, no: 0 }, accuracy: { ok: 0, wrong: 0 }, timing: { good: 0, bad: 0 } };
+  // 首次写入：对应桶 +1，其他桶保持 0
+  const q1 = fb.recordQuality({ actor: 'u6', quality: { helpfulness: 'yes', accuracy: 'ok', timing: 'good' } });
+  assert.equal(q1.ok, true);
+  assert.deepEqual(q1.counts, { helpfulness: { yes: 1, half: 0, no: 0 }, accuracy: { ok: 1, wrong: 0 }, timing: { good: 1, bad: 0 } }, '首次 +1 写入三维');
+  // 第二次写入：独立累计（不重置其他桶）
+  const q2 = fb.recordQuality({ actor: 'u6', quality: { helpfulness: 'no', accuracy: 'wrong', timing: 'bad' } });
+  assert.equal(q2.ok, true);
+  assert.deepEqual(q2.counts, { helpfulness: { yes: 1, half: 0, no: 1 }, accuracy: { ok: 1, wrong: 1 }, timing: { good: 1, bad: 1 } }, '第二次独立累计');
+  // 读侧与写侧一致
+  const c = fb.qualityCounts({ actor: 'u6' });
+  assert.equal(c.ok, true);
+  assert.deepEqual(c.counts, q2.counts, 'qualityCounts 读回与写返回一致');
+  // 跨 actor 独立计数（互不串桶）
+  fb.recordQuality({ actor: 'u7', quality: { helpfulness: 'half', accuracy: 'ok', timing: 'bad' } });
+  assert.deepEqual(fb.qualityCounts({ actor: 'u7' }).counts, { helpfulness: { yes: 0, half: 1, no: 0 }, accuracy: { ok: 1, wrong: 0 }, timing: { good: 0, bad: 1 } }, 'u7 独立计数');
+  assert.deepEqual(fb.qualityCounts({ actor: 'u6' }).counts, q2.counts, 'u6 计数不受 u7 影响');
+  // 未知 actor：读侧全 0（归一，不造数据）
+  assert.deepEqual(fb.qualityCounts({ actor: 'u8' }).counts, zeros, '未知 actor 全 0');
+  // 非法 quality 拒绝且不落库
+  const bad = fb.recordQuality({ actor: 'u6', quality: { helpfulness: 'yes' } });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.code, 'invalid_input');
+  assert.deepEqual(fb.qualityCounts({ actor: 'u6' }).counts, q2.counts, '非法质量不累计');
+  // 无 actor 拒绝
+  assert.equal(fb.recordQuality({ quality: { helpfulness: 'yes', accuracy: 'ok', timing: 'good' } }).code, 'invalid_input', '无 actor 拒绝');
+  // 落库验证：重开同文件新实例读回（磁盘持久 + 锁内写）
+  const fb2 = createFeedbackStore({ filePath: fb.filePath, now: () => NOW });
+  assert.deepEqual(fb2.qualityCounts({ actor: 'u6' }).counts, q2.counts, '重开实例读回落库计数');
+  // 旧文件（无 qualityLogs 域）读侧安全归一为全 0
+  const oldPath = path.join(dir, 'old-quality.json');
+  const oldFb = createFeedbackStore({ filePath: oldPath, now: () => NOW });
+  oldFb.recordFeedback({ taskId: 't-qold', kind: 'dismiss', actor: 'u6' });
+  const raw = JSON.parse(fs.readFileSync(oldPath, 'utf8'));
+  delete raw.qualityLogs; // 模拟 M07 前落库的旧文件
+  fs.writeFileSync(oldPath, JSON.stringify(raw));
+  assert.deepEqual(createFeedbackStore({ filePath: oldPath, now: () => NOW }).qualityCounts({ actor: 'u6' }).counts, zeros, '旧文件缺 qualityLogs → 全 0');
 });

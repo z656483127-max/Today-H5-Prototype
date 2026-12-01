@@ -2030,6 +2030,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 
   <!-- ================= 明天 · Tomorrow（信息流页；Tab 做品牌位处理） ================= -->
   <section class="page" id="page-today" aria-label="明天 · Tomorrow">
+    <!-- 订阅分发：feed 的 dayStateApplied.relationPersons 非空时，今日页顶部一行「今天涉及」（apiOn 才读，后端是增强） -->
+    <div class="relation-line" id="relationLine" hidden></div>
     <div class="page-topbar">
       <button class="page-menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="drawerWrap">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8.5h16M4 15.5h16"/></svg>
@@ -2082,6 +2084,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <h3>今日简报</h3>
         <p id="briefText"></p>
       </div>
+      <!-- 简报三份（后端 /api/tomorrow/briefs：早报 / 晚报 / 健康；后端没数据时本机简报不动） -->
+      <div id="brief3Host" hidden></div>
     </article>
 
     <!-- judge4：此刻情境（4 档，你声明的，写 /api/tomorrow/scene；未选=不按情境判断）+ 四态计数（只计数） -->
@@ -2923,6 +2927,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
     </button>
     <span class="title" id="vizTitle">可视化页</span>
+    <button class="btn btn-quiet" id="vizShareBtn" type="button">导出 / 分享</button>
   </div>
   <div class="sp-body">
     <div id="vizBody"></div>
@@ -3940,7 +3945,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!el){ return; }
     el.hidden = false;
     if(name === "insight"){ renderInsights(); mainChainOnOpen("page-insight", "page-insight"); } else if(name === "relations"){ renderRelations(); mainChainOnOpen("page-relations", "page-relations"); } else if(name === "system"){ renderSystem(); mainChainOnOpen("page-system", "page-system"); }
-    else if(name === "activity"){ renderActivity(); } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ renderLibrary(); }
+    else if(name === "activity"){ x9Fetch(); renderActivity(); } else if(name === "ideas"){ x9Fetch(); renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
     else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
     else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); }
     window.scrollTo(0,0);
@@ -4580,6 +4585,39 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     goTab("today");
   }); }
 
+  /* ---------- 简报三份（后端泳道 C 建 /api/tomorrow/briefs，返回 {morning,evening,health} 三份文本；
+     apiOn 时拉取并在今日简报区各显示一小节；后端没数据时 BRIEFS3 为空，本机简报原样不动） ---------- */
+  var BRIEFS3 = null, brief3Asked = false;
+  function brief3Fetch(){
+    if(!apiOn() || brief3Asked){ return; }
+    brief3Asked = true;
+    TomorrowAPI.get("/api/tomorrow/briefs").then(function(d){
+      if(!d || typeof d !== "object"){ return; }
+      var secs = [];
+      if(d.morning){ secs.push(["早报", d.morning]); }
+      if(d.evening){ secs.push(["晚报", d.evening]); }
+      if(d.health){ secs.push(["健康", d.health]); }
+      BRIEFS3 = secs.length ? secs : null;
+      renderBrief3();
+    });
+  }
+  function renderBrief3(){
+    var host = $("#brief3Host"); if(!host){ return; }
+    host.innerHTML = "";
+    if(!BRIEFS3 || !BRIEFS3.length){ host.hidden = true; return; }
+    host.hidden = false;
+    BRIEFS3.forEach(function(pair){
+      var s = document.createElement("div");
+      s.className = "brief3-sec";
+      var h = document.createElement("h4");
+      h.textContent = pair[0];
+      var p = document.createElement("p");
+      p.textContent = String(pair[1] == null ? "" : pair[1]).trim();
+      s.appendChild(h); s.appendChild(p);
+      host.appendChild(s);
+    });
+  }
+
   /* ================= 明天页 ================= */
   function greetingWord(){
     var h = new Date().getHours();
@@ -4621,7 +4659,39 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }); }
     });
   }
+  /* ---------- 订阅分发：renderToday 开头 GET /api/tomorrow/feed 读 dayStateApplied.relationPersons，
+     非空则今日页顶部加一行小字「今天涉及：X、Y」（后端是增强；读不到不影响本机渲染） ---------- */
+  var relationPersons = null, relationPersonsAsked = false;
+  function rpName(p){
+    if(!p){ return ""; }
+    if(typeof p === "string"){ return p.trim(); }
+    return String(p.name || p.title || "").trim();
+  }
+  function relationPersonsFetch(){
+    if(!apiOn() || relationPersonsAsked){ return; }
+    relationPersonsAsked = true;
+    TomorrowAPI.get("/api/tomorrow/feed").then(function(d){
+      if(!d || typeof d !== "object"){ return; }
+      var rp = d.dayStateApplied && Array.isArray(d.dayStateApplied.relationPersons) ? d.dayStateApplied.relationPersons : [];
+      relationPersons = rp.map(rpName).filter(function(s){ return s; });
+      renderRelationLine();
+    });
+  }
+  function renderRelationLine(){
+    var el = $("#relationLine"); if(!el){ return; }
+    var list = relationPersons;
+    if(!list && lastFeed && lastFeed.dayStateApplied && Array.isArray(lastFeed.dayStateApplied.relationPersons)){
+      list = lastFeed.dayStateApplied.relationPersons.map(rpName).filter(function(s){ return s; });
+    }
+    if(list && list.length){
+      var seen = {}, uniq = [];
+      list.forEach(function(n){ if(!seen[n]){ seen[n] = true; uniq.push(n); } });
+      el.textContent = "今天涉及：" + uniq.join("、");
+      el.hidden = false;
+    } else { el.hidden = true; el.textContent = ""; }
+  }
   function renderToday(){
+    relationPersonsFetch(); renderRelationLine();
     var d = new Date();
     var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getDay()];
     var hd = $("#heroDate");
@@ -4639,6 +4709,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     var bt = $("#briefText");
     if(bt){ bt.textContent = S.brief || composeBrief(); }
+    brief3Fetch(); renderBrief3(); /* 简报三份：后端有早报/晚报/健康时追加显示，没有则本机简报不动 */
     renderCounts();
     renderNowPanel();
     renderTodayCards();
@@ -7831,6 +7902,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     S.activity.unshift({ t:Date.now(), text:text });
     if(S.activity.length > 60){ S.activity.length = 60; }
     save();
+    x9Post("activity", text); /* X9：动态同步后端（失败静默 toast「仅本机保存」） */
   }
   if(!Array.isArray(S.activity)){
     /* 首次：从已有的真实记录回填（反馈时间 / 旁聊创建时间），不编造 */
@@ -7845,6 +7917,37 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     backfill.sort(function(a, b){ return b.t - a.t; });
     S.activity = backfill.slice(0, 60);
   }
+  /* ---------- X9：动态 / 点子 / 资源库后端同步胶水（后端泳道 B 建 /api/tomorrow/x9，返回 {activities,ideas,library}；
+     本机数据仍是主体照常显示，后端数据是增强：合并去重按 updatedAt；新增条目 POST，失败静默 toast「仅本机保存」） ---------- */
+  var X9 = { activities: [], ideas: [], library: [] };
+  var x9Fetching = false;
+  function x9Time(it){
+    if(it && it.updatedAt){ var u = Date.parse(String(it.updatedAt)); if(Number.isFinite(u)){ return u; } }
+    if(it && it.at){ var a = Date.parse(String(it.at)); if(Number.isFinite(a)){ return a; } }
+    if(it && typeof it.t === "number"){ return it.t; }
+    if(it && it.t){ var t2 = Date.parse(String(it.t)); if(Number.isFinite(t2)){ return t2; } }
+    return 0;
+  }
+  function x9Text(it){ return String(it && (it.text || it.title || it.d) || "").trim(); }
+  function x9DupKey(it){ return x9Time(it) + "|" + x9Text(it); }
+  function x9Post(kind, text){
+    if(!apiOn() || !text){ return; }
+    TomorrowAPI.post("/api/tomorrow/x9", { kind: kind, text: text }).then(function(r){
+      if(!r){ showToast("仅本机保存"); }
+    });
+  }
+  function x9Fetch(){
+    if(!apiOn() || x9Fetching){ return; }
+    x9Fetching = true;
+    TomorrowAPI.get("/api/tomorrow/x9").then(function(d){
+      x9Fetching = false;
+      if(!d || typeof d !== "object"){ return; }
+      X9.activities = Array.isArray(d.activities) ? d.activities : [];
+      X9.ideas = Array.isArray(d.ideas) ? d.ideas : [];
+      X9.library = Array.isArray(d.library) ? d.library : [];
+      renderActivity(); renderIdeas(); renderLibrary();
+    });
+  }
   function relTime(t){
     var d = Date.now() - (t || 0);
     if(d < 60000){ return "刚刚"; }
@@ -7856,13 +7959,29 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function renderActivity(){
     var box = $("#activityList"); if(!box){ return; }
     box.innerHTML = "";
-    if(!S.activity.length){
+    /* X9：后端动态是增强——先取远端条目（按 updatedAt 折算时间），与本机合并去重后一起渲染 */
+    var seen = {};
+    var remote = (X9.activities || []).map(function(a){ return { t:x9Time(a), text:x9Text(a) }; })
+      .filter(function(a){ var k = a.t + "|" + a.text; if(!a.text || seen[k]){ return false; } seen[k] = true; return true; })
+      .sort(function(a, b){ return b.t - a.t; });
+    if(!S.activity.length && !remote.length){
       box.innerHTML = '<div class="card"><p class="empty-note">还没有动态。这里只记真实发生过的事：你交代的任务、记下的记忆、给过的反馈、收藏和生成的页面，都会按时间排在这里。先去对话里说一件事，第一条动态就会出现。</p></div>';
       return;
     }
     var card = document.createElement("div");
     card.className = "card act-list";
     S.activity.forEach(function(a){
+      seen[a.t + "|" + a.text] = true;
+      var row = document.createElement("div");
+      row.className = "act-row";
+      row.innerHTML = '<span class="act-dot" aria-hidden="true"></span><span class="act-tx"></span><span class="act-tm"></span>';
+      $(".act-tx", row).textContent = a.text;
+      $(".act-tm", row).textContent = relTime(a.t);
+      card.appendChild(row);
+    });
+    remote.forEach(function(a){
+      if(seen[a.t + "|" + a.text]){ return; }
+      seen[a.t + "|" + a.text] = true;
       var row = document.createElement("div");
       row.className = "act-row";
       row.innerHTML = '<span class="act-dot" aria-hidden="true"></span><span class="act-tx"></span><span class="act-tm"></span>';
@@ -8003,7 +8122,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!S.name){ ideas.push({ t:"告诉我怎么称呼你", d:"有了称呼，打招呼和提醒都会自然很多。", btn:"去填称呼", act:function(){ closeSubs(); goTab("mine"); var po = $("#profileOpen"); if(po){ po.click(); } } }); }
     if(!S.dims.some(function(d){ return d.value; })){ ideas.push({ t:"补上你的作息规律", d:"知道你什么时候精力好、什么时候不想被打扰，我分轻重会准很多。", btn:"去补上", act:function(){ closeSubs(); goTab("mine"); } }); }
     if(!S.people.length){ ideas.push({ t:"把常联系的人记下来", d:"聊到谁的时候随口告诉我，我会把关系远近记下来，判断该不该打扰时用得上。", btn:"去对话", act:function(){ closeSubs(); goTab("chat"); } }); }
-    if(!ideas.length){
+    /* X9：后端点子是增强——与本机推导的合并去重（同标题只留一条），追加渲染，本机结构不动 */
+    var remoteIdeas = (X9.ideas || []).map(function(it){ return { t:x9Text(it), d:String(it && (it.desc || it.note || it.text) || "") }; })
+      .filter(function(it){ return it.t; });
+    var seenI = {};
+    ideas.forEach(function(it){ seenI[it.t] = true; });
+    if(!ideas.length && !remoteIdeas.length){
       box.innerHTML = '<div class="card"><p class="empty-note">暂时没有新点子。任务、记忆和卡片攒起来之后，我想到的建议会放这里。</p></div>';
       return;
     }
@@ -8018,6 +8142,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.addEventListener("click", it.act);
       box.appendChild(card);
     });
+    remoteIdeas.forEach(function(it){
+      if(seenI[it.t]){ return; }
+      seenI[it.t] = true;
+      var card = document.createElement("div");
+      card.className = "card idea-card";
+      card.innerHTML = '<h3></h3><p></p>';
+      $("h3", card).textContent = it.t;
+      $("p", card).textContent = it.d;
+      box.appendChild(card);
+    });
   }
 
   /* ---------- 资源库（收藏落盘 + 渲染；含生成的可视化页入口） ---------- */
@@ -8027,6 +8161,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     S.library.unshift({ id:"lib-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 999), kind:kind, text:text.slice(0, 300), at:Date.now() });
     save();
     logActivity("资源库 · 收藏了一条" + (kind === "card" ? "卡片" : "消息"));
+    x9Post("library", text); /* X9：资源库同步后端（失败静默 toast「仅本机保存」） */
   }
   function renderLibrary(){
     var box = $("#libraryList"); if(!box){ return; }
@@ -8051,7 +8186,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       h2.className = "gs-sec"; h2.textContent = "收藏";
       box.appendChild(h2);
     }
-    if(!S.library.length){
+    /* X9：后端收藏是增强——与本机合并去重（同文案同时间只留一条）后追加渲染，本机结构不动 */
+    var remoteLib = (X9.library || []).map(function(it){ return { id:"x9-" + x9DupKey(it), kind: (it && it.kind) === "card" ? "card" : "msg", text:x9Text(it).slice(0, 300), at:x9Time(it) }; })
+      .filter(function(it){ return it.text; });
+    if(!S.library.length && !remoteLib.length){
       var emp = document.createElement("div");
       emp.className = "card";
       emp.innerHTML = '<p class="empty-note">还没有收藏。在对话里长按一条消息选「收藏」，或在明天页的卡片上点「收藏」，就会存到这里。</p>';
@@ -8069,6 +8207,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         S.library = S.library.filter(function(x){ return x.id !== it.id; });
         save(); renderLibrary(); showToast("已从资源库删除");
       });
+      box.appendChild(card);
+    });
+    remoteLib.forEach(function(it){
+      var dup = S.library.some(function(x){ return x.text === it.text && x.at === it.at; });
+      if(dup){ return; }
+      var card = document.createElement("div");
+      card.className = "card lib-card";
+      card.innerHTML = '<div class="lib-top"><span class="tag tag-brief"></span><span class="lib-tm"></span></div><p class="lib-tx"></p>';
+      $(".tag", card).textContent = it.kind === "card" ? "卡片" : "消息";
+      $(".lib-tm", card).textContent = relTime(it.at);
+      $(".lib-tx", card).textContent = it.text;
       box.appendChild(card);
     });
   }
@@ -8197,6 +8346,53 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var b = e.target && e.target.closest ? e.target.closest("[data-vizopen]") : null;
     if(b){ openViz(b.getAttribute("data-vizopen")); }
   });
+  /* O20：导出 / 分享——把当前可视化内容包成独立 HTML（简单内联样式），新窗口打开；
+      navigator.share 可用且支持 files 时顺带发起系统分享，失败一律静默 */
+  function vizExportHtml(){
+    var page = S.vizPages.filter(function(p){ return p.id === currentVizId; })[0];
+    var title = page ? page.title : "Tomorrow 可视化页";
+    var bodyEl = $("#vizBody");
+    var content = bodyEl ? bodyEl.innerHTML : "";
+    var css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f2f7;color:#1c1c1e;margin:0;padding:24px 16px}' +
+      '.wrap{max-width:720px;margin:0 auto}h1{font-size:22px;margin:0 0 16px}' +
+      '.card{background:#fff;border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 1px 4px rgba(16,24,40,.06)}' +
+      '.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#e8f4ff;color:#005cb3;margin:0 4px 4px 0}' +
+      '.tag-brief{background:#e8f4ff;color:#005cb3}.tag-run{background:#fff4e5;color:#92400e}.tag-now{background:#e8f4ff;color:#005cb3}' +
+      '.tag-ok{background:#f0fdf4;color:#15803d}.tag-fail{background:#fef3f2;color:#b42318}.tag-later{background:#f5f5f7;color:#6e6e73}' +
+      '.gs-sec{font-size:14px;color:#6e6e73;margin:16px 0 8px}' +
+      '.viz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px}' +
+      '.viz-stat{background:#fff;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 1px 4px rgba(16,24,40,.06)}' +
+      '.viz-stat b{display:block;font-size:20px}.viz-stat span{font-size:12px;color:#6e6e73}' +
+      '.viz-tl-row{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(60,60,67,.08);font-size:14px}' +
+      '.viz-tl-row .tag{margin:0}.viz-tl-n{color:#6e6e73}.viz-para{line-height:1.7;margin:0}' +
+      '.act-row{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid rgba(60,60,67,.08);font-size:14px}' +
+      '.act-dot{width:7px;height:7px;border-radius:50%;background:#008AFF;flex:none}.act-tm{color:#98989f;font-size:12px;margin-left:auto}' +
+      '.viz-note{font-size:12px;color:#98989f;margin:6px 0 0}.empty-note{color:#6e6e73;font-size:14px;line-height:1.6;margin:0}' +
+      '.viz-cmp-row{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}' +
+      '.viz-cmp-lab{width:84px;flex:none}.viz-cmp-col{flex:1;display:flex;align-items:center;gap:6px}' +
+      '.viz-cmp-col i{display:block;height:14px;border-radius:7px;background:#008AFF}.viz-cmp-col.alt i{background:#f0b429}' +
+      '.viz-cmp-col em{font-style:normal;color:#6e6e73}.viz-legend{display:flex;gap:12px;font-size:12px;color:#6e6e73;margin-bottom:8px}' +
+      '.viz-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}' +
+      '.viz-legend .lg-a{background:#008AFF}.viz-legend .lg-b{background:#f0b429}';
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' + css + '</style></head>' +
+      '<body><div class="wrap"><h1>' + esc(title) + '</h1>' + content + '</div></body></html>';
+  }
+  function shareVizPage(){
+    var html = vizExportHtml();
+    try {
+      var blob = new Blob([html], { type:"text/html" });
+      var url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      if(navigator.share && navigator.canShare && typeof File === "function"){
+        var f = new File([html], "tomorrow-viz.html", { type:"text/html" });
+        if(navigator.canShare({ files:[f] })){
+          navigator.share({ files:[f], title:"Tomorrow 可视化页" }).catch(function(){});
+        }
+      }
+    } catch(e){ /* 分享失败静默 */ }
+  }
+  var vizShareBtnEl = $("#vizShareBtn");
+  if(vizShareBtnEl){ vizShareBtnEl.addEventListener("click", shareVizPage); }
   function vizEmpty(box, text){
     var c = document.createElement("div");
     c.className = "card";
@@ -8985,7 +9181,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   save();
   renderAll();
   flushFeedback(); /* 打开页面先补发一次队列里积压的反馈（没填接口地址时自动跳过） */
-  if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); }
+  if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); x9Fetch(); brief3Fetch(); }
   if(S.onboarded){
     onboarding.hidden = true;
     obDone = true;
@@ -9004,6 +9200,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .pp-cell span{display:block;font-size:12px;color:var(--color-ink-3);margin-top:2px}
 .pp-cell.on{background:var(--color-brand-weak);border-color:var(--color-brand)}
 .pp-cell.on b{color:var(--color-brand-ink)}
+</style>
+<style>
+/* 施工批：O20 导出按钮 / 简报三份 / 订阅分发「今天涉及」行（只加样式，不动既有 CSS） */
+#vizShareBtn{flex:none;padding:6px 12px;font-size:13px}
+.brief3-sec{border-top:1px solid var(--color-line-soft);margin-top:10px;padding-top:10px}
+.brief3-sec h4{font-size:13px;color:var(--color-brand-ink);margin:0 0 4px;font-weight:600}
+.brief3-sec p{font-size:14px;line-height:1.6;color:var(--color-ink-2);margin:0}
+.relation-line{font-size:13px;color:var(--color-ink-3);text-align:center;padding:6px 8px 12px}
 </style>
 <script>
 /* ============ N6：批2 画像页 + 批3 八模块界面（移植自旧 UI B2F/B3，数据走 TomorrowAPI） ============ */
