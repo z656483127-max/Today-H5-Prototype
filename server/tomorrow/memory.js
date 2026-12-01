@@ -5,41 +5,63 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
+import {withAsyncFileLock, withFileLock} from './fileLock.js';
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail=(code,message)=>({ok:false,object:'error',code,message});
 const validId = value => typeof value === 'string' && !!value.trim();
 const versionSnapshot = (fact, op, minimumTime = -Infinity) => {
-  const at = Date.parse(fact.updatedAt || fact.createdAt);
+  const timestamp = fact.updatedAt || (fact.version === 1 ? fact.createdAt : null);
+  const at = typeof timestamp === 'string' ? Date.parse(timestamp) : NaN;
   if (!Number.isFinite(at)) return null;
   return { version: fact.version, text: fact.text, changedAt: new Date(Math.max(at, minimumTime)).toISOString(), op,
     ...(fact.title !== undefined ? { title: fact.title } : {}) };
 };
-function validateHistories(state) {
+function validateHistories(state, factsById) {
   if (state.histories === undefined) return;
   if (!Array.isArray(state.histories)) throw Error('invalid memory history');
   const keys = new Set();
   for (const row of state.histories) {
     const key = JSON.stringify([row?.actor, row?.factId]);
-    if (!validActor(row?.actor) || !validId(row?.factId) || keys.has(key) || typeof row.complete !== 'boolean' || !Array.isArray(row.versions)) throw Error('invalid memory history');
+    if (!validActor(row?.actor) || !validId(row?.factId) || keys.has(key) || typeof row.complete !== 'boolean' || !Array.isArray(row.versions) || !row.versions.length) throw Error('invalid memory history');
     keys.add(key);
     let lastVersion = 0, lastTime = -Infinity;
     for (const entry of row.versions) {
       const at = Date.parse(entry?.changedAt);
       if (!Number.isSafeInteger(entry?.version) || entry.version < 1 || (lastVersion && entry.version !== lastVersion + 1) ||
-        typeof entry.text !== 'string' || !validId(entry.op) || !Number.isFinite(at) || at < lastTime) throw Error('invalid memory history version');
+        typeof entry.text !== 'string' || !validId(entry.op) || typeof entry.changedAt !== 'string' || !Number.isFinite(at) || at < lastTime) throw Error('invalid memory history version');
       lastVersion = entry.version; lastTime = at;
     }
-    if (row.complete && (!row.versions.length || row.versions[0].version !== 1)) throw Error('incomplete memory history');
+    if (row.complete && row.versions[0].version !== 1) throw Error('incomplete memory history');
+    if (factsById) {
+      const fact = factsById.get(row.factId), tail = row.versions.at(-1);
+      if (!fact || fact.actor !== row.actor || tail.version !== fact.version || tail.text !== fact.text || tail.title !== fact.title) throw Error('memory history does not match current fact');
+    }
   }
 }
 export const validateMemoryHistories = validateHistories;
 function historyRow(state, fact) {
-  validateHistories(state);
   const existing = state.histories?.find(row => row.actor === fact.actor && row.factId === fact.factId);
   if (existing) return existing;
   // Before this feature shipped, only the current fact was saved. Never invent old texts.
   const snapshot = versionSnapshot(fact, fact.version === 1 ? 'create' : 'snapshot');
   return { actor: fact.actor, factId: fact.factId, complete: fact.version === 1 && !!snapshot, versions: snapshot ? [snapshot] : [] };
+}
+
+// Day-state uses the time of the current statement. Older stores recorded only version times.
+export function memoryEvidenceAt(state, fact) {
+  if (fact.evidenceAt !== undefined) {
+    const at = typeof fact.evidenceAt === 'string' ? Date.parse(fact.evidenceAt) : NaN;
+    return Number.isFinite(at) ? new Date(at).toISOString() : null;
+  }
+  const {versions} = historyRow(state, fact);
+  for (let i = versions.length - 1; i >= 0; i--) {
+    const entry = versions[i];
+    if (entry.op === 'nightly_compress') return null;
+    if (entry.op === 'nightly_refresh' || entry.op === 'rename') continue;
+    if (entry.op === 'update' && i && versions[i - 1].text === entry.text) continue;
+    return new Date(entry.changedAt).toISOString();
+  }
+  return null;
 }
 
 // Pure state mutation, called only inside the caller's memory.json.lock transaction.
@@ -61,8 +83,16 @@ function eraseMemoryHistory(state, fact) {
   if (state.histories) state.histories = state.histories.filter(row => !(row.actor === fact.actor && row.factId === fact.factId));
   // Explicit deletion also destroys local rollback copies containing this fact.
   // The nightly side journal contains only ids/tokens, never memory contents.
-  if (state.nightlyRuns) state.nightlyRuns = state.nightlyRuns.filter(run => run.actor !== fact.actor ||
-    !['before','after','beforeHistories','afterHistories'].some(key => Array.isArray(run[key]) && run[key].some(row => row.factId === fact.factId)));
+  if (state.nightlyRuns) state.nightlyRuns = state.nightlyRuns.map(record => {
+    const containsFact = record.actor === fact.actor && ['before','after','beforeHistories','afterHistories'].some(
+      key => Array.isArray(record[key]) && record[key].some(row => row.factId === fact.factId));
+    if (!containsFact) return record;
+    // Preserve the committed key so retrying an old run cannot edit newly-created facts.
+    const {id, window, startedAt, finishedAt, rollbackToken} = record.run;
+    return {actor:record.actor, key:record.key, status:'invalidated',
+      run:{id, window, startedAt, finishedAt, rollbackToken, built:[]},
+      before:[], after:[], beforeHistories:[], afterHistories:[]};
+  });
 }
 function sameBinding(fact, input) {
   return fact.scope === input.scope &&
@@ -78,9 +108,58 @@ export function currentAffirmedFacts(facts) {
   return facts.filter(f => (f.type || 'fact') === 'fact' && !denied.has(key(f)));
 }
 export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now}={}) {
-  function read(){if(!fs.existsSync(filePath))return {version:1,facts:[]};const x=JSON.parse(fs.readFileSync(filePath,'utf8'));if(x.version!==1||!Array.isArray(x.facts)||x.facts.some(f=>!f||typeof f.factId!=='string'||typeof f.actor!=='string'||!Number.isInteger(f.version)))throw Error('invalid memory store');validateHistories(x);return x;}
-  function transaction(fn){let fd;const lock=filePath+'.lock';try{fs.mkdirSync(path.dirname(filePath),{recursive:true});fd=fs.openSync(lock,'wx');const state=read();const r=fn(state);if(!r.ok)return r;const w=persistStateAtomic(filePath,state);return w.ok?r:fail('storage_error',w.message);}catch(e){return fail('storage_error',e.code==='EEXIST'?'memory busy':e.message);}finally{if(fd!==undefined){try{fs.closeSync(fd);}catch{}try{fs.unlinkSync(lock);}catch{}}}}
-  const active=f=>f.expiresAt===null||f.expiresAt>now();
+  function read() {
+    let state;
+    try { state = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
+    catch (error) { if (error.code === 'ENOENT') return {version:1, facts:[]}; throw error; }
+    if (state?.version !== 1 || !Array.isArray(state.facts)) throw Error('invalid memory store');
+    const factsById = new Map();
+    for (const fact of state.facts) {
+      if (!validId(fact?.factId) || !validActor(fact.actor) || typeof fact.text !== 'string' ||
+        !Number.isSafeInteger(fact.version) || fact.version < 1 || factsById.has(fact.factId)) throw Error('invalid memory store');
+      factsById.set(fact.factId, fact);
+    }
+    validateHistories(state, factsById);
+    return state;
+  }
+  function transaction(fn) {
+    try {
+      return withFileLock(filePath, () => {
+        const state = read(), result = fn(state);
+        if (!result.ok) return result;
+        const write = persistStateAtomic(filePath, state);
+        return write.ok ? result : fail('storage_error', write.message);
+      });
+    } catch (error) {
+      return fail('storage_error', error.code === 'EEXIST' ? 'memory busy' : error.message);
+    }
+  }
+  const active=(f, at=now())=>f.expiresAt===null||f.expiresAt>at;
+  function removeFact(actor, id, version, force, projection) {
+    if (!validActor(actor)) return fail('invalid_input','actor required');
+    return transaction(state => {
+      const fact = state.facts.find(row => row.factId === id);
+      if (!fact) {
+        const retained = state.nightlyRuns?.some(record => record.actor === actor && record.status === 'committed' &&
+          record.before.some(row => row.factId === id));
+        if (retained) return fail('conflict','夜间整理保留了这条记忆，请先回滚相关运行，再删除原记忆');
+        if (projection && state.pendingProjectionDeletes?.some(row => row.actor === actor && row.factId === id)) {
+          return fail('projection_pending','原记忆已删除，投影清理待完成');
+        }
+        return fail('not_found','fact not found');
+      }
+      if (fact.actor !== actor) return fail('forbidden','owner mismatch');
+      if (!force && version !== fact.version) return fail('conflict','fact changed; reload');
+      if (projection?.retire) {
+        projection.retire();
+        // Persist proof with the actual erasure until SQLite has acknowledged its commit.
+        (state.pendingProjectionDeletes ??= []).push({actor, factId:id});
+      }
+      state.facts = state.facts.filter(row => row !== fact);
+      eraseMemoryHistory(state, fact);
+      return force ? {ok:true,removed:id} : {ok:true};
+    });
+  }
   function command(input, op) {
     if (!input || !validActor(input.actor) || !validId(input.factId)) return fail('invalid_input','actor and factId required');
     if (input.version !== undefined && (!Number.isSafeInteger(input.version) || input.version < 1)) return fail('invalid_input','invalid version');
@@ -88,7 +167,8 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     if (op === 'rename' && (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 256)) return fail('invalid_input','non-empty title up to 256 characters required');
     return transaction(state => {
       const old = state.facts.find(f => f.factId === input.factId);
-      if (!old || !active(old)) return fail('not_found','fact not found');
+      const stamp = now();
+      if (!old || !active(old, stamp)) return fail('not_found','fact not found');
       if (old.actor !== input.actor) return fail('forbidden','owner mismatch');
       if (input.version !== undefined && old.version !== input.version) return fail('conflict','fact changed; reload');
       let text = old.text;
@@ -98,13 +178,15 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         text = old.text.slice(0, position) + input.text + old.text.slice(position);
         if (text.length > 1000) return fail('invalid_input','memory text exceeds 1000 characters');
       }
-      const fact = { ...old, text, version: old.version + 1, updatedAt: new Date(now()).toISOString(), ...(op === 'rename' ? {title:input.title} : {}) };
-      if (op === 'insert' && old.certainty === 'denied') {
-        const owned = state.facts.filter(row => row.actor === input.actor);
+      const updatedAt = new Date(stamp).toISOString();
+      const fact = { ...old, text, version: old.version + 1, updatedAt,
+        evidenceAt: op === 'insert' ? updatedAt : memoryEvidenceAt(state, old), ...(op === 'rename' ? {title:input.title} : {}) };
+      if (op === 'insert') {
+        const owned = state.facts.filter(row => row.actor === input.actor && active(row, stamp));
         const allowedBefore = new Set(currentAffirmedFacts(owned).map(row => row.factId));
         const after = owned.map(row => row === old ? fact : row);
         if (currentAffirmedFacts(after).some(row => !allowedBefore.has(row.factId))) {
-          return fail('conflict','这条否定仍在约束已有事实；追加会恢复被否定内容，请使用明确更正流程');
+          return fail('conflict','追加会恢复被否定内容，请使用明确更正流程');
         }
       }
       appendMemoryVersion(state, fact, op, old);
@@ -116,23 +198,21 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
   return {
     selfReports(actor, start, end) {
       // The current version is authoritative after a correction, denial, expiry or deletion.
-      const owned = read().facts.filter(f => f.actor === actor && active(f) && (f.subject || 'self') === 'self');
-      return currentAffirmedFacts(owned).filter(f => {
-        const at = Date.parse(f.updatedAt || f.createdAt);
-        return ['stated', 'confirmed'].includes(f.certainty || 'stated') &&
-          at >= start && at < end;
+      const state = read();
+      const owned = state.facts.filter(f => f.actor === actor && active(f) && (f.subject || 'self') === 'self');
+      return currentAffirmedFacts(owned).flatMap(f => {
+        if (!['stated', 'confirmed'].includes(f.certainty || 'stated')) return [];
+        const evidenceAt = memoryEvidenceAt(state, f), at = Date.parse(evidenceAt);
+        return at >= start && at < end ? [{...f, evidenceAt}] : [];
       });
     },
     async withReferences(actor, refs, fn) {
       if (!refs.length) return fn();
-      let fd; const lock = filePath + '.lock';
       try {
-        fs.mkdirSync(path.dirname(filePath), {recursive:true});
-        fd = fs.openSync(lock, 'wx');
-        return await fn();
+        return await withAsyncFileLock(filePath, fn);
       } catch (e) {
         return {ok:false,status:503,error:e.code === 'EEXIST' ? '参考记忆正在修改，请重试' : '记忆锁失败：' + e.message};
-      } finally { if (fd !== undefined) { fs.closeSync(fd); fs.unlinkSync(lock); } }
+      }
     },
     get(actor,id){if(!validActor(actor))return fail('invalid_input','actor required');try{const fact=read().facts.find(f=>f.factId===id);if(!fact||!active(fact))return fail('not_found','fact not found');if(fact.actor!==actor)return fail('forbidden','owner mismatch');return {ok:true,fact};}catch(e){return fail('storage_error',e.message);}},
     insertIntoMemory(input) { return command(input, 'insert'); },
@@ -143,8 +223,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const state = read(), fact = state.facts.find(f => f.factId === input.factId);
         if (!fact || !active(fact)) return fail('not_found','fact not found');
         if (fact.actor !== input.actor) return fail('forbidden','owner mismatch');
-        const history = historyRow(state, fact), tail = history.versions.at(-1);
-        if (tail && (tail.version !== fact.version || tail.text !== fact.text || tail.title !== fact.title)) return fail('storage_error','memory history does not match current fact');
+        const history = historyRow(state, fact);
         return {ok:true,versions:history.versions,complete:history.complete,
           ...(!history.complete ? {note:'旧版本正文未被记录，无法恢复；仅返回有存储依据的版本'} : {})};
       } catch (error) { return fail('storage_error',error.message); }
@@ -167,14 +246,15 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
             (f.certainty || 'stated') === certainty);
           if (duplicate) return {ok:true, fact:duplicate, duplicate:true};
         }
-        const stamp = now();
+        const stamp = now(), updatedAt = new Date(stamp).toISOString();
         const f = {
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance: 'user_statement', subject, certainty, type,
           expiresAt: b.expiresAt ?? null, lastRefreshedAt: b.lastRefreshedAt ?? old?.lastRefreshedAt ?? stamp,
           decay: b.decay !== undefined ? b.decay : old?.decay ?? null, version: (old?.version || 0) + 1,
-          createdAt: old?.createdAt || new Date(stamp).toISOString(), updatedAt: new Date(stamp).toISOString(),
+          createdAt: old?.createdAt || updatedAt, updatedAt,
+          evidenceAt: old && old.text === text ? memoryEvidenceAt(s, old) : updatedAt,
           ...(old?.title !== undefined ? {title:old.title} : {}),
         };
         appendMemoryVersion(s, f, old ? 'update' : 'create', old);
@@ -183,9 +263,18 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return {ok:true,fact:f};
       });
     },
-    remove(actor,id,version){if(!validActor(actor))return fail('invalid_input','actor required');return transaction(s=>{const f=s.facts.find(x=>x.factId===id);if(!f)return fail('not_found','fact not found');if(f.actor!==actor)return fail('forbidden','owner mismatch');if(version!==f.version)return fail('conflict','fact changed; reload');s.facts=s.facts.filter(x=>x!==f);eraseMemoryHistory(s,f);return {ok:true};});},
+    remove(actor,id,version,projection) { return removeFact(actor,id,version,false,projection); },
     // B1a #47：显式真删（removeForce）——不校验版本，仅供「mode:clear」等显式入口使用；路由层负责防误删门禁。
-    removeForce(actor,id){if(!validActor(actor))return fail('invalid_input','actor required');return transaction(s=>{const f=s.facts.find(x=>x.factId===id);if(!f)return fail('not_found','fact not found');if(f.actor!==actor)return fail('forbidden','owner mismatch');s.facts=s.facts.filter(x=>x!==f);eraseMemoryHistory(s,f);return {ok:true,removed:id};});}
+    removeForce(actor,id,projection) { return removeFact(actor,id,undefined,true,projection); },
+    finishProjectionDelete(actor,id) {
+      return transaction(state => {
+        if (state.pendingProjectionDeletes) {
+          state.pendingProjectionDeletes = state.pendingProjectionDeletes.filter(row => row.actor !== actor || row.factId !== id);
+          if (!state.pendingProjectionDeletes.length) delete state.pendingProjectionDeletes;
+        }
+        return {ok:true};
+      });
+    }
   };
 }
 

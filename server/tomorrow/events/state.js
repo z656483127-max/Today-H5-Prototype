@@ -83,7 +83,7 @@ function readCurrentSelfReports(db, actor, dayKey, values, fields, range) {
       AND recorded_at>=? AND recorded_at<? ORDER BY recorded_at`)
     .all(actor, start.toISOString(), end.toISOString());
   for (const f of createMemoryStore().selfReports(actor, start.getTime(), end.getTime())) {
-    candidates.push({text:f.text, at:f.updatedAt || f.createdAt});
+    candidates.push({text:f.text, at:f.evidenceAt});
   }
   for (const {text, at} of candidates) {
     for (const field of fields) {

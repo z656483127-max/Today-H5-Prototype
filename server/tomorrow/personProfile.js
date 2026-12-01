@@ -60,7 +60,7 @@ export function buildPersonProfile({ signals = null, scene = null, observations 
 }
 
 // ---------- JSON 域画像状态（观察累计 + 用户自述） ----------
-const STATE_VERSION = 1;
+const STATE_VERSION = 2;
 
 export function profileStatePath(env = process.env) {
   return env.TOMORROW_PROFILE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'person-profile.json');
@@ -92,51 +92,63 @@ function atomicWrite(filePath, value) {
 
 const validShareText = value => typeof value === 'string' && value.trim().length > 0;
 const validShareFields = fields => Array.isArray(fields) && fields.length > 0 && Array.from(fields).every(validShareText);
+const validProfileFields = profile => Array.isArray(profile?.observations)
+  && profile.selfStatements !== null && typeof profile.selfStatements === 'object' && !Array.isArray(profile.selfStatements);
 
 function readProfileState(filePath) {
   let s;
   try { s = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
   catch (error) {
-    if (error.code === 'ENOENT') return { version: STATE_VERSION, actor: null, observations: [], selfStatements: {} };
+    if (error.code === 'ENOENT') return { version: STATE_VERSION, profiles: [], shares: [] };
     throw error;
   }
-  if (!s || s.version !== STATE_VERSION || !Array.isArray(s.observations) || typeof s.selfStatements !== 'object') {
-    throw new Error('invalid profile state');
+  if (s?.version === 1 && validProfileFields(s)) {
+    const { actor, observations, selfStatements, shares = [] } = s;
+    const empty = actor === null && !observations.length && !Object.keys(selfStatements).length;
+    if (!empty && !validShareText(actor)) throw new Error('invalid legacy profile owner');
+    s = { version: STATE_VERSION, profiles: empty ? [] : [{ actor, observations, selfStatements }], shares };
   }
-  if (s.shares !== undefined) {
-    if (!Array.isArray(s.shares) || s.shares.some(share => !share || !validShareText(share.id)
-      || !validShareText(share.owner) || !validShareText(share.target) || !validShareFields(share.fields)
-      || typeof share.createdAt !== 'string' || !Number.isFinite(Date.parse(share.createdAt))
-      || (share.revokedAt !== undefined && (typeof share.revokedAt !== 'string' || !Number.isFinite(Date.parse(share.revokedAt)))))) {
-      throw new Error('invalid profile shares');
-    }
-    if (new Set(s.shares.map(share => share.id)).size !== s.shares.length) throw new Error('duplicate profile share');
+  if (s?.version !== STATE_VERSION || !Array.isArray(s.profiles) || !Array.isArray(s.shares)
+    || !s.profiles.every(p => validProfileFields(p) && validShareText(p.actor))
+    || new Set(s.profiles.map(p => p.actor)).size !== s.profiles.length) throw new Error('invalid profile state');
+  if (s.shares.some(share => !share || !validShareText(share.id)
+    || !validShareText(share.owner) || !validShareText(share.target) || !validShareFields(share.fields)
+    || typeof share.createdAt !== 'string' || !Number.isFinite(Date.parse(share.createdAt))
+    || (share.revokedAt !== undefined && (typeof share.revokedAt !== 'string' || !Number.isFinite(Date.parse(share.revokedAt)))))) {
+    throw new Error('invalid profile shares');
   }
+  if (new Set(s.shares.map(share => share.id)).size !== s.shares.length) throw new Error('duplicate profile share');
   return s;
 }
 
 export function createProfileStore({ filePath = profileStatePath(), now = Date.now, maxObservations = 50 } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => readProfileState(filePath);
-  const write = (s) => {
-    atomicWrite(filePath, s);
+  const edit = (actor, update) => {
+    if (!validShareText(actor)) return { ok: false, code: 'invalid_input', message: '需要有效的画像账号' };
+    return withWriteLock(filePath, () => {
+      const state = read();
+      let profile = state.profiles.find(p => p.actor === actor);
+      if (!profile) {
+        profile = { actor, observations: [], selfStatements: {} };
+        state.profiles.push(profile);
+      }
+      const result = update(profile);
+      atomicWrite(filePath, state);
+      return result;
+    });
   };
   const get = (actor) => {
-    const s = read();
-    if (s.actor !== actor) return { actor, observations: [], selfStatements: {} };
-    // Sharing metadata has its own owner/target-filtered API. Never leak it via the legacy profile projection.
-    const { shares, ...profile } = s;
-    return profile;
+    const p = read().profiles.find(item => item.actor === actor);
+    if (!p) return { actor, observations: [], selfStatements: {} };
+    return { version: 1, actor, observations: p.observations, selfStatements: p.selfStatements };
   };
   const appendObservation = (actor, { signals }) => {
     try {
-      return withWriteLock(filePath, () => {
-        const s = read();
-        const observations = s.actor === actor ? s.observations : [];
-        observations.push({ date: new Date(ts()).toISOString(), signals });
-        const next = { ...s, version: STATE_VERSION, actor, observations: observations.slice(-maxObservations), selfStatements: s.actor === actor ? s.selfStatements : {} };
-        write(next);
-        return { ok: true, observations: next.observations.length };
+      return edit(actor, profile => {
+        profile.observations.push({ date: new Date(ts()).toISOString(), signals });
+        profile.observations = profile.observations.slice(-maxObservations);
+        return { ok: true, observations: profile.observations.length };
       });
     } catch (e) {
       return { ok: false, object: 'error', code: 'storage_error', message: '画像观察写入失败：' + String((e && e.message) || e) };
@@ -144,9 +156,8 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
   };
   const setSelfStatements = (actor, patch) => {
     try {
-      return withWriteLock(filePath, () => {
-        const s = read();
-        const cur = s.actor === actor ? s.selfStatements : {};
+      return edit(actor, profile => {
+        const cur = profile.selfStatements;
         const nextSelf = {
           fourSelf: patch && typeof patch.fourSelf === 'string' ? patch.fourSelf : cur.fourSelf || null,
           cause: {
@@ -155,8 +166,7 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
             pressure: patch && patch.cause && typeof patch.cause.pressure === 'string' ? patch.cause.pressure : (cur.cause && cur.cause.pressure) || null,
           },
         };
-        const next = { ...s, version: STATE_VERSION, actor, observations: s.actor === actor ? s.observations : [], selfStatements: nextSelf };
-        write(next);
+        profile.selfStatements = nextSelf;
         return { ok: true, selfStatements: nextSelf };
       });
     } catch (e) {
@@ -181,7 +191,7 @@ export function shareProfile(input) {
     return withWriteLock(filePath, () => {
       const state = readProfileState(filePath);
       const share = { id: 'share-' + randomUUID(), owner, target, fields: [...fields], createdAt: new Date().toISOString() };
-      state.shares = [...(state.shares || []), share];
+      state.shares.push(share);
       atomicWrite(filePath, state);
       return { ok: true, share: shareView(share) };
     });
@@ -193,7 +203,7 @@ function listProfileShares(input, key) {
     const actor = input?.[key];
     if (!validShareText(actor)) return shareError('invalid_input', '需要有效的档案分享账号');
     const state = readProfileState(profileStatePath());
-    return { ok: true, items: (state.shares || []).filter(share => share[key] === actor && !share.revokedAt).map(shareView) };
+    return { ok: true, items: state.shares.filter(share => share[key] === actor && !share.revokedAt).map(shareView) };
   } catch { return shareStorageError(); }
 }
 
@@ -207,7 +217,7 @@ export function revokeShare(input) {
     const filePath = profileStatePath();
     return withWriteLock(filePath, () => {
       const state = readProfileState(filePath);
-      const share = (state.shares || []).find(item => item.id === shareId && item.owner === owner);
+      const share = state.shares.find(item => item.id === shareId && item.owner === owner);
       if (!share) return { ...shareError('not_found', '分享记录不存在'), revoked: false };
       if (share.revokedAt) return { ok: true, revoked: true, duplicate: true };
       share.revokedAt = new Date().toISOString();

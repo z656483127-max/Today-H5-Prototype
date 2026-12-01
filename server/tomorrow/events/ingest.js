@@ -6,7 +6,6 @@ import { personsOf, intentOf, lifecycleOf, sensitivityOf } from './tagger.js';
 import { localDayKey } from './identity.js';
 import { normalizeTopicText } from '../feedbackShadow.js';
 import { dueOf } from '../dueTime.js';
-import { tagBehavior } from '../judge/behaviorTag.js';
 import { authnEnabled } from '../authn/index.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -40,19 +39,6 @@ export function recordPlanConfirmed({ actor, run, task }) {
   const text = items.map((i) => (i && i.what) || '').filter(Boolean).join('；') || (task && task.name) || '';
   const firstWhen = items.length ? (items[0].when || null) : null;
   const tags = buildTags({ text, when: firstWhen, domain: null, trust: 'confirmed', channel: 'plan' });
-  // 用确认草案的原文打标，保留事件正文和身份标签。
-  const source = [draft.evidence?.sourceText, run?.text, text]
-    .find((value) => typeof value === 'string' && value.trim());
-  const behavior = tagBehavior({ text: source });
-  if (behavior.behavior) {
-    tags.behavior = {
-      value: behavior.behavior,
-      label: behavior.label,
-      confidence: behavior.confidence,
-      basis: behavior.basis,
-      source: 'rule',
-    };
-  }
   tags.T6 = { value: 'mid', why: '任务级重要度（待 valueOrder）', source: 'rule' };
   const project = [];
   if (task && task.id) project.push({ target: 'task', targetId: task.id });
@@ -74,7 +60,7 @@ export function recordPlanConfirmed({ actor, run, task }) {
     evidence: planEvidence, freshUntil: task?.result?.freshUntil || evidence?.freshUntil,
     actor, channel: 'plan', occurredAt: (firstWhen ? dueOf(firstWhen).dueAt : null) || new Date().toISOString(),
     text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'plan' }), project,
-  });
+  }, { planRunText: run?.text });
   // 032 投影回填：tasks.event_id ← 事件 id（任务在 sqlite，加列回填；旧任务 NULL=无事件源）
   if (res.ok && res.eventId && task && task.id) {
     try { getDbForSupersede().prepare('UPDATE tasks SET event_id=? WHERE id=? AND owner_id IS ?').run(res.eventId, task.id, authnEnabled() ? actor : null); } catch(_) {}

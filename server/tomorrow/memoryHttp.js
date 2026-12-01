@@ -33,15 +33,17 @@ export async function memoryRequest(request, method, id) {
     if(method==='POST'&&(b.factId!==undefined||b.version!==undefined))return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});
     if(method==='PATCH'){
       // G5 记忆版本链：改记忆前读旧版，写成功后把旧版本原文写事件（supersedes 链上溯）
+      const command=b.mode==='insert'||b.mode==='rename';
+      if(command && (!Number.isSafeInteger(b.version)||b.version<1))return NextResponse.json({ok:false,object:'error',code:'invalid_input',message:'insert/rename 需要当前 version（CAS）'},{status:400});
       const old=s.get(v.actor,id);
-      if(b.mode==='insert'||b.mode==='rename'){
-        // HTTP edits bind the displayed version. Retrying the same PATCH cannot insert twice.
-        if(!Number.isSafeInteger(b.version)||b.version<1)return NextResponse.json({ok:false,object:'error',code:'invalid_input',message:'insert/rename 需要当前 version（CAS）'},{status:400});
+      if(!old.ok) r=old;
+      else if(old.fact.version!==b.version) r={ok:false,object:'error',code:'conflict',message:'fact changed; reload'};
+      else if(command){
         r=b.mode==='insert'
           ? s.insertIntoMemory({actor:v.actor,factId:id,text:b.text,position:b.position,version:b.version})
           : s.renameMemory({actor:v.actor,factId:id,title:b.title,version:b.version});
       }else r=s.save(v.actor,{...b,factId:id});
-      if (r.ok && old.ok) {
+      if (r.ok) {
         const projection = projectCurrentMemory(s,v.actor,r.fact, live => recordMemoryVersion({actor:v.actor,oldFact:old.fact,newFact:live}));
         r = withProjectionReceipt(r,projection);
       }

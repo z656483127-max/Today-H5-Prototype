@@ -67,9 +67,11 @@ export async function POST(request) {
     const { extractSignals } = await import('@/server/tomorrow/signalExtract');
     const r = extractSignals({ text: body.observation.text });
     const out = updateFromObservation(profileStore, session.actor, { signals: r.signals });
+    if (!out.ok) return NextResponse.json(errorBody('demo.storage_error', '观察写入失败，请稍后重试'), { status: 503, headers: session.headers });
     return NextResponse.json({ object: 'atlasUpdate', kind: 'observation', observations: out.observations, rule: '人群图谱（规则版）· 各层无证据为 null 不猜测' }, { headers: session.headers });
   }
   const r = recordSelfStatement(profileStore, session.actor, body);
+  if (r.code === 'storage_error') return NextResponse.json(errorBody('demo.storage_error', '自述写入失败，请稍后重试'), { status: 503, headers: session.headers });
   if (!r.ok) return NextResponse.json(errorBody('demo.invalid_input', r.error), { status: 400 });
   return NextResponse.json(
     { object: 'atlasUpdate', kind: 'selfStatement', layer: body && body.layer, selfStatements: r.selfStatements, rule: '人群图谱（规则版）· 各层无证据为 null 不猜测' },

@@ -3,10 +3,11 @@
 // journal only; its presence never proves that a memory write succeeded.
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { persistStateAtomic } from './feedback.js';
-import { appendMemoryVersion, currentAffirmedFacts, validateMemoryHistories } from './memory.js';
+import { withFileLock } from './fileLock.js';
+import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, validateMemoryHistories } from './memory.js';
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 const WINDOWS = ['morning', 'evening', 'night'];
@@ -17,12 +18,30 @@ const byId = rows => [...rows].sort((a, b) => a.factId.localeCompare(b.factId));
 const sameRows = (left, right) => isDeepStrictEqual(byId(left), byId(right));
 const owned = (state, actor) => state.facts.filter(fact => fact.actor === actor);
 const histories = (state, actor) => (state.histories || []).filter(row => row.actor === actor);
+const imageHash = (facts, history) => createHash('sha256').update(JSON.stringify([facts, history])).digest('hex');
+
+// Save only changed rows. Their original positions preserve the order used by
+// next night's topic compression, even when a source disappeared entirely.
+function positions(rows, ids) {
+  return rows.flatMap((row, i) => ids.has(row.factId) ? [i] : []);
+}
+
+function restoreRows(current, touched, previous, indices) {
+  const unchanged = current.filter(row => !touched.has(row.factId));
+  if (indices.length !== previous.length || indices.some((n, i) =>
+    !Number.isSafeInteger(n) || n < 0 || n >= unchanged.length + previous.length || (i && n <= indices[i - 1]))) {
+    throw new Error('夜间回滚位置镜像无效');
+  }
+  let old = 0, kept = 0;
+  return Array.from({ length: unchanged.length + previous.length }, (_, i) =>
+    indices[old] === i ? previous[old++] : unchanged[kept++]);
+}
 
 function paths() {
   const memory = path.resolve(process.env.TOMORROW_MEMORY_PATH ||
     path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json'));
   const journal = path.resolve(process.env.TOMORROW_NIGHTLY_RUNS_PATH || path.join(path.dirname(memory), 'nightly-runs.json'));
-  const names = [memory, memory + '.lock', journal, journal + '.lock'].map(name =>
+  const names = [memory, journal].flatMap(file => [file, file + '.lock', file + '.lock.reclaim']).map(name =>
     process.platform === 'win32' ? name.toLowerCase() : name);
   if (new Set(names).size !== names.length) throw new Error('记忆与运行日志路径不能重叠');
   return { memory, journal };
@@ -39,14 +58,7 @@ function validFact(fact) {
 }
 
 function validateHistoryImage(facts, rows) {
-  validateMemoryHistories({ histories: rows });
-  for (const row of rows || []) {
-    const fact = facts.find(item => item.actor === row.actor && item.factId === row.factId);
-    const tail = row.versions.at(-1);
-    if (!fact || !tail || tail.version !== fact.version || tail.text !== fact.text || tail.title !== fact.title) {
-      throw new Error('记忆与版本历史镜像不一致');
-    }
-  }
+  validateMemoryHistories({ histories: rows }, new Map(facts.map(fact => [fact.factId, fact])));
 }
 
 function readMemory(file) {
@@ -59,7 +71,7 @@ function readMemory(file) {
   }
   if (state.nightlyRuns !== undefined && (!Array.isArray(state.nightlyRuns) || state.nightlyRuns.some(row =>
     !validText(row?.actor) || !validText(row?.key) || !validText(row?.run?.id) || !validText(row?.run?.rollbackToken) ||
-    !['committed', 'rolled_back'].includes(row.status) || !Array.isArray(row.before) || !Array.isArray(row.after) ||
+    !['committed', 'rolled_back', 'invalidated'].includes(row.status) || !Array.isArray(row.before) || !Array.isArray(row.after) ||
     [...row.before, ...row.after].some(fact => !validFact(fact) || fact.actor !== row.actor) ||
     !Array.isArray(row.beforeHistories) || !Array.isArray(row.afterHistories) ||
     [...row.beforeHistories, ...row.afterHistories].some(item => item?.actor !== row.actor || !validText(item?.factId))))) {
@@ -69,8 +81,16 @@ function readMemory(file) {
   for (const row of state.nightlyRuns || []) {
     validateHistoryImage(row.before, row.beforeHistories);
     validateHistoryImage(row.after, row.afterHistories);
+    if (row.delta !== undefined && (!/^[0-9a-f]{64}$/.test(row.delta?.beforeHash) ||
+      !/^[0-9a-f]{64}$/.test(row.delta?.afterHash) || !Array.isArray(row.delta?.factPositions) ||
+      !Array.isArray(row.delta?.historyPositions))) throw new Error('夜间增量回执格式无效');
   }
   return state;
+}
+
+function hasPrepared(log, record) {
+  return log.prepared.some(row => row.actor === record.actor && row.key === record.key &&
+    row.id === record.run.id && row.rollbackToken === record.run.rollbackToken);
 }
 
 function readJournal(file) {
@@ -82,25 +102,12 @@ function readJournal(file) {
   return state;
 }
 
-// Match createMemoryStore's O_EXCL lock protocol, including its empty lock files.
-// Never steal a lock based on age; a busy memory writer must cause fail-closed.
-function locked(files, callback) {
-  const held = [];
+// Both writers take the memory lock first. Only a positively dead owner is reclaimable.
+function locked(memory, journal, callback) {
   try {
-    for (const file of files) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      const lock = file + '.lock';
-      const fd = fs.openSync(lock, 'wx');
-      held.push({ fd, lock });
-    }
-    return callback();
+    return withFileLock(memory, () => withFileLock(journal, callback));
   } catch (error) {
     return fail('storage_error', error.code === 'EEXIST' ? '记忆或运行日志正在修改，请稍后重试' : '夜间存储失败：' + error.message);
-  } finally {
-    for (const { fd, lock } of held.reverse()) {
-      try { fs.closeSync(fd); } catch {}
-      try { fs.unlinkSync(lock); } catch {}
-    }
   }
 }
 
@@ -120,6 +127,9 @@ function compatible(first, extra) {
   return ![first.certainty, extra.certainty].includes('denied') &&
     (first.certainty || 'stated') === (extra.certainty || 'stated') &&
     (first.subject || 'self') === (extra.subject || 'self') &&
+    (first.source ?? null) === (extra.source ?? null) && (first.domain ?? null) === (extra.domain ?? null) &&
+    (first.provenance || 'user_statement') === (extra.provenance || 'user_statement') &&
+    (first.expiresAt ?? null) === (extra.expiresAt ?? null) &&
     (first.type || 'fact') === (extra.type || 'fact') && keys.every(key => first[key] === extra[key]);
 }
 
@@ -138,6 +148,7 @@ function executePlan(state, actor, now, plan) {
     if (topic) { if (!groups.has(topic)) groups.set(topic, []); groups.get(topic).push(fact); }
     if (refresh.has(fact.factId) && !expire.has(fact.factId) && !compress.has(fact.factId)) {
       next.get(fact.factId).lastRefreshedAt = now;
+      next.get(fact.factId).evidenceAt = memoryEvidenceAt(state, fact);
       changed.set(fact.factId, 'nightly_refresh');
     }
   }
@@ -153,6 +164,8 @@ function executePlan(state, actor, now, plan) {
       const target = next.get(first.factId);
       const merged = target.text + '；' + extra.text;
       if (merged.length > 1000) return fail('unsafe_plan', '压缩后正文超过记忆长度上限，未截断原文，未执行');
+      const previousTime = changed.get(first.factId) === 'nightly_compress' ? target.evidenceAt : memoryEvidenceAt(state, first);
+      target.evidenceAt = previousTime === memoryEvidenceAt(state, extra) ? previousTime : null;
       target.text = merged;
       changed.set(first.factId, 'nightly_compress');
     }
@@ -181,20 +194,35 @@ export function runNightlyReflection(input = {}) {
   if (!inWindow(now, window)) return fail('out_of_window', '当前不在指定反思时间窗内，未执行');
   try {
     const { memory, journal } = paths();
-    return locked([memory, journal], () => {
+    return locked(memory, journal, () => {
       const state = readMemory(memory), log = readJournal(journal);
       const key = JSON.stringify([actor, now, window]);
       const previous = (state.nightlyRuns || []).find(row => row.key === key);
-      if (previous) return { ok: true, run: { ...copy(previous.run), built: [] }, duplicate: true };
-      const before = copy(owned(state, actor)), beforeHistories = copy(histories(state, actor));
+      if (previous) {
+        if (previous.status === 'rolled_back') return fail('run_rolled_back', '此次运行已回滚，重试不会重新执行');
+        if (previous.status === 'invalidated') return fail('run_invalidated', '用户已删除此次运行涉及的记忆，重试不会重新执行');
+        if (!hasPrepared(log, previous)) return fail('storage_error', '运行日志与提交回执不一致');
+        return { ok: true, run: { ...copy(previous.run), built: [] }, duplicate: true };
+      }
+      const before = owned(state, actor), beforeHistories = histories(state, actor);
       const plan = nightlyRebuildPlan({ facts: before, now });
       const result = executePlan(state, actor, now, plan);
       if (!result.ok) return result;
       const run = { id: 'nightly-' + randomUUID(), window, startedAt: now, finishedAt: now,
         built: result.built, rollbackToken: 'rollback-' + randomUUID() };
-      const record = { actor, key, status: 'committed', run, before, beforeHistories,
-        after: copy(owned(state, actor)), afterHistories: copy(histories(state, actor)) };
-      log.prepared.push({ actor, key, id: run.id, rollbackToken: run.rollbackToken, preparedAt: now });
+      const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);
+      const after = owned(state, actor), afterHistories = histories(state, actor);
+      const changed = row => touched.has(row.factId);
+      const record = { actor, key, status: 'committed', run,
+        before: before.filter(changed), beforeHistories: beforeHistories.filter(changed),
+        after: after.filter(changed), afterHistories: afterHistories.filter(changed),
+        delta: { beforeHash: imageHash(before, beforeHistories), afterHash: imageHash(after, afterHistories),
+          factPositions: positions(before, touched), historyPositions: positions(beforeHistories, touched) } };
+      // If the last final rename failed, replace that attempt's metadata.
+      // A journal may be shared by multiple memory files with identical request keys.
+      const memoryFile = process.platform === 'win32' ? memory.toLowerCase() : memory;
+      log.prepared = log.prepared.filter(row => row.memoryFile !== memoryFile || row.actor !== actor || row.key !== key);
+      log.prepared.push({ actor, key, id: run.id, rollbackToken: run.rollbackToken, preparedAt: now, memoryFile });
       atomic(journal, log);
       state.nightlyRuns = [...(state.nightlyRuns || []), record];
       atomic(memory, state);
@@ -209,26 +237,43 @@ export function rollbackNightly(input = {}) {
   if (!validText(rollbackToken)) return fail('rollback_not_found', '没有找到有效回滚记录');
   try {
     const { memory, journal } = paths();
-    return locked([memory, journal], () => {
+    return locked(memory, journal, () => {
       const state = readMemory(memory), log = readJournal(journal);
       const record = (state.nightlyRuns || []).find(row => row.run.rollbackToken === rollbackToken);
       if (!record || record.status !== 'committed') return fail('rollback_not_found', '没有找到有效回滚记录');
       if (record.actor !== actor) return fail('rollback_forbidden', '不能回滚其他账号的记忆');
-      if (!log.prepared.some(row => row.actor === actor && row.id === record.run.id && row.rollbackToken === rollbackToken)) {
+      if (!hasPrepared(log, record)) {
         return fail('storage_error', '回滚日志与提交回执不一致，未恢复任何事实');
       }
-      if (!sameRows(owned(state, actor), record.after) || !sameRows(histories(state, actor), record.afterHistories)) {
+      const current = owned(state, actor), history = histories(state, actor);
+      const delta = record.delta;
+      const matches = delta ? imageHash(current, history) === delta.afterHash :
+        sameRows(current, record.after) && sameRows(history, record.afterHistories);
+      if (!matches) {
         return fail('rollback_conflict', '运行后记忆已被修改或删除，不能覆盖用户的新决定');
       }
       const beforeIds = new Map(record.before.map(fact => [fact.factId, fact]));
       const afterIds = new Map(record.after.map(fact => [fact.factId, fact]));
-      const reverted = [...new Set([...beforeIds.keys(), ...afterIds.keys()])]
-        .filter(id => !isDeepStrictEqual(beforeIds.get(id), afterIds.get(id))).length;
-      state.facts = [...state.facts.filter(fact => fact.actor !== actor), ...copy(record.before)];
-      if (state.histories || record.beforeHistories.length) {
-        state.histories = [...(state.histories || []).filter(row => row.actor !== actor), ...copy(record.beforeHistories)];
+      const touched = new Set([...beforeIds.keys(), ...afterIds.keys()]);
+      if (delta && (!sameRows(current.filter(row => touched.has(row.factId)), record.after) ||
+        !sameRows(history.filter(row => touched.has(row.factId)), record.afterHistories))) {
+        return fail('storage_error', '运行后镜像校验失败，未恢复任何事实');
+      }
+      const reverted = [...touched].filter(id => !isDeepStrictEqual(beforeIds.get(id), afterIds.get(id))).length;
+      const factsBefore = delta ? restoreRows(current, touched, record.before, delta.factPositions) : record.before;
+      const historyBefore = delta ? restoreRows(history, touched, record.beforeHistories, delta.historyPositions) : record.beforeHistories;
+      if (delta && imageHash(factsBefore, historyBefore) !== delta.beforeHash) {
+        return fail('storage_error', '回滚前镜像校验失败，未恢复任何事实');
+      }
+      if (touched.size) {
+        state.facts = [...state.facts.filter(fact => fact.actor !== actor), ...factsBefore];
+        if (state.histories || historyBefore.length) {
+          state.histories = [...(state.histories || []).filter(row => row.actor !== actor), ...historyBefore];
+        }
       }
       record.status = 'rolled_back';
+      record.before = []; record.after = []; record.beforeHistories = []; record.afterHistories = [];
+      delete record.delta;
       atomic(memory, state);
       return { ok: true, reverted };
     });

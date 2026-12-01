@@ -30,7 +30,12 @@ function museCells(r) {
 export async function GET(request) {
   const session = ownerSession(request);
   if (!session.ok) return session.response;
-  const s = createProfileStore().get(session.actor);
+  let s;
+  try {
+    s = createProfileStore().get(session.actor);
+  } catch {
+    return Response.json({ object: 'error', code: 'store.unavailable', message: '档案读取失败，请稍后重试' }, { status: 503, headers: session.headers });
+  }
   const cause = (s.selfStatements && s.selfStatements.cause) || {};
   const r = powerPressureOf({ cause });
   // 模型路径（自述优先：有自述走自述；无自述且 POWER_PRESSURE_MODEL=1 → 推断，失败回落规则基线）

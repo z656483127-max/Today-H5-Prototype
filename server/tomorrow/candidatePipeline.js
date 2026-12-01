@@ -92,13 +92,22 @@ export function publishCandidate({ actor, sourceKind, sourceId, source, payload,
     db = ensureSqlite();
     db.exec('SAVEPOINT candidate_publication');
     opened = true;
-    const prior = db.prepare('SELECT * FROM tomorrow_candidate_routes WHERE actor=? AND source_kind=? AND source_id=?')
+    const prior = db.prepare(`SELECT r.*, a.id AS admission_id, q.lane AS queued_lane,
+        q.target_type AS queued_type, q.target_id AS queued_target
+      FROM tomorrow_candidate_routes r
+      LEFT JOIN tomorrow_admission_candidates a ON a.id=r.candidate_id AND a.actor=r.actor
+      LEFT JOIN tomorrow_route_queue q ON q.candidate_id=r.candidate_id AND q.actor=r.actor
+      WHERE r.actor=? AND r.source_kind=? AND r.source_id=?`)
       .get(actor, sourceKind, sourceId);
     if (prior) {
       db.exec('RELEASE candidate_publication');
       opened = false;
-      return prior.payload_hash === digest ? outcome(prior, true)
-        : { ok: false, code: 'candidate.conflict', reasonCode: 'source_conflict', message: '同一候选来源已绑定不同内容，请使用新版本', status: 409 };
+      if (prior.payload_hash !== digest) return { ok: false, code: 'candidate.conflict', reasonCode: 'source_conflict', message: '同一候选来源已绑定不同内容，请使用新版本', status: 409 };
+      const queueMatches = prior.lane === 'refuse' ? prior.queued_lane == null
+        : ['fast','queue'].includes(prior.lane) && prior.queued_lane === prior.lane
+          && prior.queued_type === target.type && prior.queued_target === target.id;
+      if (!prior.admission_id || prior.target_type !== target.type || prior.target_id !== target.id || !queueMatches) return failure();
+      return outcome(prior, true);
     }
     const admitted = admitCandidate({ actor, source: frozen.source, payload: frozen.payload });
     if (!admitted.ok) {
@@ -155,17 +164,16 @@ export function readRoutedTasks({ actor, taskStore, now = Date.now(), limit = 50
       const task = taskStore.tasks.get(row.target_id);
       if (!task || task.taskType !== 'plan' || task.status !== 'succeeded' || !task.result || seen.has(task.id)) continue;
       let projected = task;
-      if (task.result.runId === row.source_id) {
-        if (!task.result.title) continue;
-      } else {
-        if (!isCommittedAutomation({actor,sourceId:row.source_id,candidateId:row.candidate_id,source:JSON.parse(row.source_json),task})) continue;
+      const source = JSON.parse(row.source_json);
+      if (row.source_id.startsWith('automation:') || source?.automation !== undefined) {
+        if (!isCommittedAutomation({actor,sourceId:row.source_id,candidateId:row.candidate_id,lane:row.lane,now,source,task})) continue;
         if (!task.result.title) {
           if (!text(task.name)) continue;
           // The automation contract permits the authoritative task name as fact.
           // Expose that same fallback to Feed without editing the stored result.
           projected = {...task,result:{...task.result,title:task.name,titleSource:'task.name'}};
         }
-      }
+      } else if (task.result.runId !== row.source_id || !task.result.title) continue;
       // Always return the current owner-scoped authoritative task, never a synthetic task for a fact/event.
       seen.add(task.id);
       tasks.push(projected);

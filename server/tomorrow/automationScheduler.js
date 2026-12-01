@@ -1,9 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
 import { storeForOwner } from './authn/ownerStore.js';
 import { readDayState } from './events/state.js';
 import { localDayKey } from './events/identity.js';
-import { candidatePipelineEnabled, publishCandidate } from './candidatePipeline.js';
+import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from './candidatePipeline.js';
 import { NOTIFY_POLICIES, automationPath, validId, validTime, readAutomations, occurrenceOf, automationTaskDigest } from './automationState.js';
 
 export { NOTIFY_POLICIES } from './automationState.js';
@@ -12,6 +13,7 @@ const error = (code,message) => ({ok:false,code,message});
 const missing = () => error('automation.not_found','自动化不存在或当前账号不可用');
 const unavailable = () => error('automation.storage_error','自动化依据或执行回执不可读写，未确认派发，请重试');
 const validRequest = input => input && validId(input.actor) && validTime(input.now);
+const pendingConflict = () => error('automation.pending_conflict','上次派发与当前任务或触发周期不一致，请核对上次结果');
 
 export function dueAutomations(input = {}) {
   if(!validRequest(input)) return error('automation.invalid_input','需要有效账号和毫秒时间戳');
@@ -39,23 +41,39 @@ export function fireAutomation(input = {}) {
       const count = hasCount ? daily.values.deliveredToday?.count : 0;
       if(!Number.isSafeInteger(count) || count < 0) return unavailable();
       if(count >= AUTOMATION_DAILY_CAP) return error('quota_exceeded','当天推送已达上限5条，本次未派发');
+      const sourceId = 'automation:' + id + ':' + occurrence.key;
+      const previous = row.pendingFire;
+      const sameOccurrence = previous?.sourceId === sourceId;
+      // A new daily occurrence can replace yesterday's unconfirmed intent. The
+      // old SQLite row remains ineligible because it never receives a JSON receipt.
+      if (previous && !sameOccurrence) {
+        const earlierDaily = row.schedule.type === 'daily' && previous.source.automation.occurrence.startsWith('daily:')
+          && previous.now < occurrence.at;
+        if (!earlierDaily) return pendingConflict();
+      }
+      if (previous && previous.now > now) return pendingConflict();
       const task = storeForOwner(actor).tasks.get(row.taskId);
       if(row.notifyPolicy === 'if_action' && (!task || task.status !== 'succeeded' || !Array.isArray(task.result?.items) || !task.result.items.length)) {
         row.lastTriggeredAt = new Date(now).toISOString();
+        delete row.pendingFire;
         return persistStateAtomic(filePath,state).ok ? {ok:true,skipped:true,reason:'if_action_no_action'} : unavailable();
       }
       if(!candidatePipelineEnabled()) return error('candidate.disabled','候选生产接线未启用，本次未派发');
       if(!task || task.status !== 'succeeded' || !task.result) return error('automation.task_unavailable','关联任务尚无可核验的成功成果');
-      const sourceId = 'automation:' + id + ':' + occurrence.key;
       const digest = automationTaskDigest(task);
-      if(row.pendingFire && (row.pendingFire.sourceId !== sourceId || row.pendingFire.taskDigest !== digest))
-        return error('automation.pending_conflict','上次派发尚未收口且任务或触发周期已变，请先核对上次结果');
+      if (sameOccurrence && previous.taskDigest !== digest) {
+        const prior = getPublishedSource({actor,sourceKind:'plan',sourceId});
+        if (!prior.ok) return prior;
+        if (prior.publication) return pendingConflict();
+      }
       const evidence = task.result.evidence || {};
-      const pending = row.pendingFire || {sourceId,taskDigest:digest,now,
+      const sameIntent = sameOccurrence && previous.taskDigest === digest;
+      const pending = {sourceId,taskDigest:digest,now:sameIntent ? previous.now : now,
         source:{id:'automation:' + id,automation:{id,occurrence:occurrence.key,taskDigest:digest}},
         payload:{fact:task.result.title || task.name,evidences:[{observedAt:evidence.occurredAt,text:evidence.quotes?.[0] ?? evidence.sourceText}],
           freshUntil:task.result.freshUntil ?? evidence.freshUntil},target:{type:'task',id:row.taskId}};
-      if(!row.pendingFire) {
+      if (sameIntent && !isDeepStrictEqual(previous, JSON.parse(JSON.stringify(pending)))) return unavailable();
+      if (!sameIntent) {
         row.pendingFire = pending;
         if(!persistStateAtomic(filePath,state).ok) return unavailable();
       }
@@ -63,8 +81,15 @@ export function fireAutomation(input = {}) {
       // JSON write fails, consumers reject the candidate until this receipt commits.
       const published = publishCandidate({actor,sourceKind:'plan',sourceId:pending.sourceId,source:pending.source,
         payload:pending.payload,target:pending.target,now});
+      // A prior SQLite success reports the original lane on replay, even if its TTL
+      // elapsed while the final JSON rename was interrupted.
+      if (published.code === 'admission.rejected' || published.lane === 'refuse'
+          || (published.ok && published.duplicate && Date.parse(pending.payload.freshUntil) <= now)) {
+        delete row.pendingFire;
+        return persistStateAtomic(filePath,state).ok
+          ? error('candidate.refused',published.message || '候选未通过准入、路由或已过期') : unavailable();
+      }
       if(!published.ok || !['fast','queue'].includes(published.lane)) {
-        if(published.code === 'admission.rejected' || published.lane === 'refuse') return error('candidate.refused',published.message || '候选未通过准入或路由');
         return published.ok ? error('candidate.disabled','候选接线不可用') : published;
       }
       row.lastTriggeredAt = new Date(now).toISOString();

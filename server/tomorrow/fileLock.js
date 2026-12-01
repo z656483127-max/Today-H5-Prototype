@@ -69,3 +69,14 @@ export function withFileLock(filePath, write) {
     releaseLock(fd, lockPath);
   }
 }
+
+export async function withAsyncFileLock(filePath, work) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const lockPath = filePath + '.lock';
+  const fd = acquireLock(lockPath);
+  try {
+    return await work();
+  } finally {
+    releaseLock(fd, lockPath);
+  }
+}
