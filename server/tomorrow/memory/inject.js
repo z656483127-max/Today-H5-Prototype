@@ -55,9 +55,9 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
   const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false };
 
   // 头部（② 当前时间/称呼/名字——与现有 dynamicContext 头部一致）
-  out.push('当前时间：' + nowText);
-  out.push('用户称呼：' + (userName || '你'));
-  out.push('你的名字：' + (agentName || 'Tomorrow'));
+  out.push('当前时间：' + clip(nowText, 80));
+  out.push('用户称呼：' + clip(userName || '你', 80));
+  out.push('你的名字：' + clip(agentName || 'Tomorrow', 80));
 
   // 分三份
   const agentFacts = residents.filter((f) => subjectOf(f) === 'agent');
@@ -171,28 +171,51 @@ export function buildRetrievedSection(retrieved, reasonText) {
 
 // 总装（供 route 用）：返回完整动态段文本 + 统计
 // retrievalTexts（可选）：被检索事件解析出的 factId 列表，透传给索引排序（G4 消费侧）
-export function assembleSystemDynamic({ residents, allFacts, retrieved, reasonText, nowText, userName, agentName, retrievalTexts }) {
+export function assembleSystemDynamic({ residents, allFacts, retrieved = [], reasonText, nowText, userName, agentName, retrievalTexts, index }) {
   const head = buildInjection({ residents, nowText, userName, agentName });
-  const idx = buildIndexSection(allFacts, { retrievalTexts });
-  const ret = buildRetrievedSection(retrieved, reasonText);
-  const parts = [head.head];
-  if (idx.text) parts.push('【记忆索引】\n' + idx.text + (idx.note ? '\n' + idx.note : ''));
-  if (ret) parts.push(ret.text);
-  let text = parts.join('\n\n');
-  let truncated = false;
-  if (text.length > DYNAMIC_MAX_CHARS) {
-    text = text.slice(0, DYNAMIC_MAX_CHARS - 1) + '…';
-    truncated = true;
+  const idx = index ?? buildIndexSection(allFacts, { retrievalTexts });
+  const eligible = retrieved.filter((fact) => certaintyOf(fact) !== 'denied').slice(0, RETRIEVE_LIMIT);
+
+  function assemble(lean) {
+    const kept = [];
+    const prefix = head.head;
+    const matches = lean ? eligible.slice(0, 2).map((fact) => ({ ...fact, text: clip(fact.text, 240) })) : eligible;
+    let text = prefix;
+    for (const match of matches) {
+      const next = buildRetrievedSection([...kept, match], reasonText);
+      if (prefix.length + 2 + next.text.length > DYNAMIC_MAX_CHARS) break;
+      kept.push(match);
+      text = prefix + '\n\n' + next.text;
+    }
+
+    const indexLines = idx.text ? idx.text.split('\n') : [];
+    let indexCount = 0;
+    if (!lean) {
+      // Reserve room for the omission note. Keep complete lines after including this turn's evidence.
+      const lines = [];
+      for (const line of indexLines) {
+        const next = [...lines, line].join('\n');
+        if (text.length + next.length + 80 > DYNAMIC_MAX_CHARS) break;
+        lines.push(line);
+      }
+      indexCount = lines.length;
+      const omitted = idx.indexOmitted + indexLines.length - indexCount;
+      if (indexCount) text += '\n\n【记忆索引】\n' + lines.join('\n') + (omitted ? '\n（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）' : '');
+    }
+    const truncated = kept.length !== eligible.length || indexCount !== indexLines.length ||
+      (lean && kept.some((fact, i) => fact.text !== eligible[i].text));
+    return {
+      text,
+      included: kept,
+      stats: {
+        residentCount: head.stats.residentCount,
+        indexCount,
+        indexOmitted: idx.indexOmitted + indexLines.length - indexCount,
+        retrievedCount: kept.length,
+        bytes: Buffer.byteLength(text, 'utf8'),
+        truncated,
+      },
+    };
   }
-  return {
-    text,
-    stats: {
-      residentCount: head.stats.residentCount,
-      indexCount: idx.indexCount,
-      indexOmitted: idx.indexOmitted,
-      retrievedCount: ret ? ret.count : 0,
-      bytes: Buffer.byteLength(text, 'utf8'),
-      truncated,
-    },
-  };
+  return { ...assemble(false), lean: assemble(true) };
 }

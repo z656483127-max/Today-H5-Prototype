@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-context-provider-'));
+const actor = 'context-test-owner';
+const memoryPath = path.join(dir, 'memory.json');
+const provider = 'https://provider.invalid/chat/completions';
+Object.assign(process.env, {
+  STORE_BACKEND:'json', STORE_DATA_DIR:path.join(dir,'store'), LEGACY_STORE_DIR:path.join(dir,'legacy'),
+  TOMORROW_MEMORY_PATH:memoryPath, TOMORROW_MESSAGES_PATH:path.join(dir,'messages.json'),
+  TOMORROW_STATE_PATH:path.join(dir,'state.json'), P5_STORE_PATH:path.join(dir,'p5.sqlite'),
+  TOMORROW_DEMO_ACTOR:actor, P5_SESSION_SECRET:'local-context-test', TOMORROW_DEMO_SESSION:'1',
+  SCHEDULER_ENABLED:'0', REAL_MODEL_ENABLED:'1', TOMORROW_EXTRACT_MODEL:'0',
+  DEEPSEEK_BASE_URL:'https://provider.invalid', DEEPSEEK_API_KEY:'sk-c5-stub',
+});
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === 'next/server') {
+      return { url:pathToFileURL(path.join(root,'node_modules','next','server.js')).href,shortCircuit:true };
+    }
+    if (specifier.startsWith('@/')) {
+      const base = path.join(root,specifier.slice(2));
+      for (const candidate of [base,base+'.js',path.join(base,'index.js')]) {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          return { url:pathToFileURL(candidate).href,shortCircuit:true };
+        }
+      }
+    }
+    return next(specifier,context);
+  },
+});
+after(() => hook.deregister());
+
+const { issueSession } = await import('../p5/auth.js');
+const { createMessageStore } = await import('./messageStore.js');
+const { computeBudget, estimateTokensFromBytes } = await import('../ports/contextBudget.js');
+const { POST } = await import('../../app/api/chat/route.js');
+const token = issueSession(actor);
+const { inputBudget, maxOutput } = computeBudget();
+const ownHit = '【命中末尾记号】';
+const facts = [
+  { actor, factId:'f-own', version:1, scope:'global', expiresAt:null, certainty:'inferred', domain:'合同',
+    text:'合同'+'谈'.repeat(76)+ownHit },
+  { actor, factId:'f-denied', version:1, scope:'global', expiresAt:null, certainty:'denied', domain:'合同', text:'【已拒绝内容】' },
+  { actor:'other', factId:'f-private', version:1, scope:'global', expiresAt:null, certainty:'stated', domain:'合同', text:'【别的账号内容】' },
+];
+function seedMemories() {
+  fs.writeFileSync(memoryPath, JSON.stringify({ version:1, facts }));
+}
+function seedHistory(conversationId) {
+  const messages = createMessageStore();
+  for (let i=0;i<5;i++) {
+    for (const role of ['user','assistant']) {
+      const write = messages.append({ actor, conversationId, id:role+'-old-'+i, role, text:'旧'+i+'：'+'甲'.repeat(1800) });
+      assert.equal(write.ok,true);
+    }
+  }
+}
+function capture(t, reply) {
+  const calls = [];
+  t.mock.method(globalThis,'fetch',async (url,options) => {
+    assert.equal(String(url),provider,'only the model stub may be called');
+    const body = JSON.parse(options.body);
+    calls.push(body);
+    if (reply) return reply(body,calls.length);
+    return Response.json({ choices:[{message:{content:'收到。'}}] });
+  });
+  return calls;
+}
+async function submit(conversationId, text, { turnId = 'now', noTools = true } = {}) {
+  const res = await POST(new Request('http://local/api/chat',{
+    method:'POST', headers:{'x-p5-session':token,'content-type':'application/json'},
+    body:JSON.stringify({text,conversationId,turnId,noTools}),
+  }));
+  assert.equal(res.status,200);
+  return (await res.text()).split('\n\n').filter(Boolean).map(chunk => {
+    const [type,data] = chunk.split('\n');
+    return [type.slice(7),JSON.parse(data.slice(6))];
+  });
+}
+const event = (events,name) => events.find(([type]) => type===name)?.[1];
+function budgetOf(body) {
+  const messageCost = body.messages.reduce((n,m) => n+estimateTokensFromBytes(Buffer.byteLength(m.content)),0);
+  return messageCost+(body.tools ? estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(body.tools))) : 0);
+}
+
+test('实际供应商请求：预算足走 full，按需正文有证据并排除其他账号和 denied',async t => {
+  seedMemories();
+  const calls = capture(t);
+  const events = await submit('context-full','请看合同');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].max_tokens,maxOutput);
+  const sys = calls[0].messages[0].content;
+  assert.ok(sys.includes('【记忆索引】'));
+  assert.ok(sys.split('【记忆索引】')[0].includes(ownHit),'专有标记只可出现在按需记忆段');
+  assert.ok(!sys.includes('【已拒绝内容】') && !sys.includes('【别的账号内容】'));
+  const status = event(events,'turn.started').memories;
+  assert.equal(status.mode,'full');
+  assert.equal(status.fallbackReason,null);
+  assert.equal(status.retrievedCount,1);
+  assert.equal(event(events,'turn.completed').messageId,'assistant-now');
+});
+
+test('实际供应商请求：五轮长历史触发 lean，保留最新完整输入与命中证据',async t => {
+  seedMemories();
+  seedHistory('context-long');
+  const calls = capture(t);
+  const latest = '现在问合同：'+'新'.repeat(1700)+'末尾';
+  const events = await submit('context-long',latest);
+  assert.equal(calls.length,1);
+  const body = calls[0];
+  const stats = event(events,'turn.started').memories;
+  assert.equal(stats.mode,'lean');
+  assert.equal(stats.fallbackApplied,true);
+  assert.equal(stats.fallbackReason,'context_budget');
+  assert.ok(stats.budget.omittedMessages>0);
+  assert.equal(stats.budget.estimatedInputTokens,budgetOf(body));
+  assert.ok(budgetOf(body)<=inputBudget);
+  assert.equal(body.messages.at(-1).content,latest);
+  assert.ok(!body.messages.some(m=>m.content.startsWith('旧0：')));
+  assert.ok(body.messages[0].content.includes(ownHit));
+  assert.ok(!body.messages[0].content.includes('【记忆索引】'));
+  assert.ok(event(events,'turn.completed'));
+  const replayed = await submit('context-long',latest);
+  assert.equal(event(replayed,'turn.completed').replayed,true);
+  assert.equal(calls.length,1);
+});
+
+test('记忆存储损坏明确降级，保留当前输入且不覆盖损坏文件',async t => {
+  fs.writeFileSync(memoryPath,'broken-memory-test');
+  const calls = capture(t);
+  const events = await submit('context-corrupt','这句话仍然应该送达');
+  assert.equal(calls.length,1);
+  const status = event(events,'turn.started').memories;
+  assert.equal(status.mode,'none');
+  assert.equal(status.fallbackReason,'memory_unavailable');
+  assert.equal(status.fallbackApplied,true);
+  assert.equal(calls[0].messages.at(-1).content,'这句话仍然应该送达');
+  assert.equal(fs.readFileSync(memoryPath,'utf8'),'broken-memory-test');
+  assert.ok(event(events,'turn.completed'));
+});
+
+test('旧工具链的后续流式请求也保留最新提问、只用一条 system 且符合预算',async t => {
+  seedMemories();
+  seedHistory('context-tools');
+  const calls = capture(t,(body) => body.stream
+    ? new Response('data: {"choices":[{"delta":{"content":"需要先确认。"}}]}\n\ndata: [DONE]\n\n')
+    : Response.json({choices:[{message:{tool_calls:[{function:{name:'task_create',arguments:'{}'}}]}}]}));
+  const text = '这条工具路径用合成数据';
+  const events = await submit('context-tools',text,{noTools:false});
+  assert.ok(event(events,'tool.refused'));
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].tools.length,3);
+  assert.equal(calls[1].stream,true);
+  assert.equal(calls[1].tools,undefined);
+  for (const body of calls) {
+    assert.equal(body.max_tokens,maxOutput);
+    assert.ok(budgetOf(body)<=inputBudget);
+    assert.equal(body.messages.filter(m=>m.role==='system').length,1);
+    assert.equal(body.messages.at(-1).content,text);
+  }
+  assert.match(calls[1].messages[0].content,/该动作未执行.*统一审批/);
+  assert.ok(event(events,'turn.completed'));
+});
+
+test('工具结果超过第二次请求预算时，只返回显式失败，不产生助手消息',async t => {
+  seedMemories();
+  const calls = capture(t,() => Response.json({
+    choices:[{message:{tool_calls:Array.from({length:800},()=>({function:{name:'task_create',arguments:'{}'}}))}}],
+  }));
+  const events = await submit('context-tools-overflow','预算拒绝', {noTools:false});
+  assert.equal(calls.length,1);
+  assert.equal(event(events,'turn.failed').code,'chat.tool_context_budget_exceeded');
+  assert.equal(event(events,'turn.completed'),undefined);
+  const stored = createMessageStore().list({actor,conversationId:'context-tools-overflow'});
+  assert.deepEqual(stored.items.map(m=>m.role),['user']);
+});
+
+test('仅记忆段触顶时仍送完整可容纳的命中，避免误用 lean 截掉长证据',async t => {
+  const marker = '【超过轻量截断界限的引文】';
+  const records = Array.from({length:5},(_,i)=>({
+    ...facts[0], factId:'match-'+i, text:'合同'+String(i)+'条'.repeat(720)+(i===0?marker:''),
+  }));
+  fs.writeFileSync(memoryPath,JSON.stringify({version:1,facts:records}));
+  const calls = capture(t);
+  const events = await submit('context-memory-overflow','请看合同');
+  const status = event(events,'turn.started').memories;
+  assert.equal(calls.length,1);
+  assert.equal(status.mode,'full');
+  assert.equal(status.fallbackReason,'memory_section_limit');
+  assert.ok(status.retrievedCount<records.length);
+  assert.ok(calls[0].messages[0].content.includes(marker));
+  assert.ok(event(events,'turn.completed'));
+});
