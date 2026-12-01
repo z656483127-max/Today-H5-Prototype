@@ -8,8 +8,10 @@ import { knowledgeSourceCapability } from './knowledge-source/index.js';
 import { schedulerCapability } from './scheduler/index.js';
 import { connectorCapability } from './connector/index.js';
 import { healthSourceCapability } from './health-source/index.js';
+import { executorCapability } from './executor/index.js';
+import { nightlyRunnerCapability } from './nightly-runner/index.js';
 
-const CAPABILITIES = [searchCapability, embedCapability, searchPaidCapability, knowledgeSourceCapability, schedulerCapability, connectorCapability, healthSourceCapability];
+const CAPABILITIES = [searchCapability, embedCapability, searchPaidCapability, knowledgeSourceCapability, schedulerCapability, connectorCapability, healthSourceCapability, executorCapability, nightlyRunnerCapability];
 
 export function listCapabilities() {
   return CAPABILITIES.map((c) => ({

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { ensureSqlite } from '../store/sqlite.js';
 import { admitCandidate } from './admission.js';
 import { routeCandidate } from './router.js';
+import { isCommittedAutomation } from './automationState.js';
 
 // Opt-in only: importing the module never opens a store or installs a scheduler.
 export const candidatePipelineEnabled = () => process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1';
@@ -133,7 +134,7 @@ export function readRoutedTasks({ actor, taskStore, now = Date.now(), limit = 50
   try {
     // Filter owner before limits. No scan of tasks can backfill an absent or refused queue record.
     const rows = ensureSqlite().prepare(`SELECT q.*, r.source_kind, r.source_id, r.hints_json,
-        r.lane AS routed_lane, r.target_id AS routed_target, a.fact, a.evidences_json, a.fresh_until
+        r.lane AS routed_lane, r.target_id AS routed_target, a.fact, a.evidences_json, a.fresh_until, a.source_json
       FROM tomorrow_route_queue q
       JOIN tomorrow_candidate_routes r ON r.candidate_id=q.candidate_id AND r.actor=q.actor
       JOIN tomorrow_admission_candidates a ON a.id=q.candidate_id AND a.actor=q.actor
@@ -152,11 +153,22 @@ export function readRoutedTasks({ actor, taskStore, now = Date.now(), limit = 50
       const route = routeCandidate({ id: row.candidate_id, fact: row.fact, freshUntil: row.fresh_until, ...hints }, { now });
       if (route.lane === 'refuse') continue;
       const task = taskStore.tasks.get(row.target_id);
-      if (!task || task.taskType !== 'plan' || task.status !== 'succeeded' || !task.result?.title
-          || task.result.runId !== row.source_id || seen.has(task.id)) continue;
+      if (!task || task.taskType !== 'plan' || task.status !== 'succeeded' || !task.result || seen.has(task.id)) continue;
+      let projected = task;
+      if (task.result.runId === row.source_id) {
+        if (!task.result.title) continue;
+      } else {
+        if (!isCommittedAutomation({actor,sourceId:row.source_id,candidateId:row.candidate_id,source:JSON.parse(row.source_json),task})) continue;
+        if (!task.result.title) {
+          if (!text(task.name)) continue;
+          // The automation contract permits the authoritative task name as fact.
+          // Expose that same fallback to Feed without editing the stored result.
+          projected = {...task,result:{...task.result,title:task.name,titleSource:'task.name'}};
+        }
+      }
       // Always return the current owner-scoped authoritative task, never a synthetic task for a fact/event.
       seen.add(task.id);
-      tasks.push(task);
+      tasks.push(projected);
     }
     return { ok: true, tasks };
   } catch { return failure(); }

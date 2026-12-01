@@ -24,7 +24,8 @@ export async function memoryRequest(request, method, id) {
   const s=createMemoryStore(); let r;
   if(method==='GET') {
     const q=new URL(request.url).searchParams;
-    r=id?s.get(v.actor,id):s.list({actor:v.actor,scope:q.get('scope'),theme:q.get('theme'),taskId:q.get('taskId')});
+    r=id?(q.get('view')==='history' ? s.getMemoryHistory({actor:v.actor,factId:id}) : s.get(v.actor,id))
+      :s.list({actor:v.actor,scope:q.get('scope'),theme:q.get('theme'),taskId:q.get('taskId')});
   } else {
     let b;try{b=await request.json();if(!b||typeof b!=='object'||Array.isArray(b))throw Error();}
     catch{return NextResponse.json({object:'error',code:'invalid_input'},{status:400});}
@@ -33,7 +34,13 @@ export async function memoryRequest(request, method, id) {
     if(method==='PATCH'){
       // G5 记忆版本链：改记忆前读旧版，写成功后把旧版本原文写事件（supersedes 链上溯）
       const old=s.get(v.actor,id);
-      r=s.save(v.actor,{...b,factId:id});
+      if(b.mode==='insert'||b.mode==='rename'){
+        // HTTP edits bind the displayed version. Retrying the same PATCH cannot insert twice.
+        if(!Number.isSafeInteger(b.version)||b.version<1)return NextResponse.json({ok:false,object:'error',code:'invalid_input',message:'insert/rename 需要当前 version（CAS）'},{status:400});
+        r=b.mode==='insert'
+          ? s.insertIntoMemory({actor:v.actor,factId:id,text:b.text,position:b.position,version:b.version})
+          : s.renameMemory({actor:v.actor,factId:id,title:b.title,version:b.version});
+      }else r=s.save(v.actor,{...b,factId:id});
       if (r.ok && old.ok) {
         const projection = projectCurrentMemory(s,v.actor,r.fact, live => recordMemoryVersion({actor:v.actor,oldFact:old.fact,newFact:live}));
         r = withProjectionReceipt(r,projection);

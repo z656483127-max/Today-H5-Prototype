@@ -85,7 +85,7 @@ test('owner capabilities HTTP handler exposes both unavailable ports with reason
   const body = await response.json();
   assert.equal(body.object, 'capabilities');
   assert.equal(body.allOk, false);
-  assert.deepEqual(body.items.map(x => x.id), ['search', 'embed', 'search-paid', 'knowledge-source', 'scheduler', 'connector', 'health-source']);
+  assert.deepEqual(body.items.map(x => x.id), ['search', 'embed', 'search-paid', 'knowledge-source', 'scheduler', 'connector', 'health-source', 'executor', 'nightly-runner']);
   for (const id of ['knowledge-source', 'scheduler']) {
     const port = body.items.find(x => x.id === id);
     assert.equal(port.enabled, false);

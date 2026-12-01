@@ -10,6 +10,7 @@ import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { shouldBumpObservation } from './counts.js';
 import { eventObservation } from './observation.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
+import { tagBehavior } from '../judge/behaviorTag.js';
 
 function nowIso() { return new Date().toISOString(); }
 
@@ -51,8 +52,18 @@ function publishEventObservation(db, input, receipt) {
 // project: [{target, targetId}]
 // forceNew：true 时跳过幂等（版本链等每次都要一条的事件）——eventId 带唯一后缀
 export function recordEvent(input = {}) {
-  const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
+  const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags: suppliedTags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
+  // Confirmed plans have a compact title but retain their original input as evidence.
+  // Preserve that existing source; direct events otherwise classify their own text.
+  // Copy before labeling so a frozen caller payload and its T1–T9 fields stay intact.
+  const tags = suppliedTags && typeof suppliedTags === 'object' && !Array.isArray(suppliedTags) ? { ...suppliedTags } : {};
+  const behaviorText = channel === 'plan' && typeof input.evidence?.sourceText === 'string' && input.evidence.sourceText.trim()
+    ? input.evidence.sourceText : text;
+  const behavior = tagBehavior({ text: behaviorText });
+  if (behavior.behavior) tags.behavior = { value: behavior.behavior, label: behavior.label,
+    confidence: behavior.confidence, basis: behavior.basis, source: 'rule' };
+  else delete tags.behavior;
   let db;
   try { db = ensureSqlite(); }
   catch (e) { return { ok: false, code: 'event_write_failed', error: String(e?.message || e) }; }

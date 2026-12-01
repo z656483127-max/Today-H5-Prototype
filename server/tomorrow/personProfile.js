@@ -7,7 +7,9 @@
 // 本模块只读输入、不改输入；rule 标注「规则版推断·样本不足为 null 不猜测」。
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { SCENES } from './sceneContext.js';
+import { withFileLock } from './fileLock.js';
 
 export const DEFAULT_MIN_OBS = 5;
 
@@ -65,43 +67,9 @@ export function profileStatePath(env = process.env) {
 }
 
 // ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
-function isStaleLock(lockPath) {
-  try {
-    const raw = fs.readFileSync(lockPath, 'utf8').trim();
-    const pid = parseInt(raw, 10);
-    if (!Number.isInteger(pid) || pid <= 0) return true;
-    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
-  } catch (_) {
-    return true;
-  }
-}
-
 function withWriteLock(filePath, fn) {
-  const lockPath = filePath + '.lock';
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  let fd = null;
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    try {
-      fd = fs.openSync(lockPath, 'wx');
-      break;
-    } catch (e) {
-      if (!e || e.code !== 'EEXIST') throw e;
-      if (isStaleLock(lockPath)) {
-        try { fs.unlinkSync(lockPath); } catch (_) {}
-        continue;
-      }
-      const until = Date.now() + 5;
-      while (Date.now() < until) { /* 短暂等待锁释放 */ }
-    }
-  }
-  if (fd === null) throw new Error('state store busy (lock held)');
-  try {
-    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
-    return fn();
-  } finally {
-    try { fs.closeSync(fd); } catch (_) {}
-    try { fs.unlinkSync(lockPath); } catch (_) {}
-  }
+  // All profile writers use the same lock; a newly-created/unknown lock is never stolen.
+  return withFileLock(filePath, fn);
 }
 
 function atomicWrite(filePath, value) {
@@ -122,23 +90,43 @@ function atomicWrite(filePath, value) {
   }
 }
 
+const validShareText = value => typeof value === 'string' && value.trim().length > 0;
+const validShareFields = fields => Array.isArray(fields) && fields.length > 0 && Array.from(fields).every(validShareText);
+
+function readProfileState(filePath) {
+  let s;
+  try { s = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return { version: STATE_VERSION, actor: null, observations: [], selfStatements: {} };
+    throw error;
+  }
+  if (!s || s.version !== STATE_VERSION || !Array.isArray(s.observations) || typeof s.selfStatements !== 'object') {
+    throw new Error('invalid profile state');
+  }
+  if (s.shares !== undefined) {
+    if (!Array.isArray(s.shares) || s.shares.some(share => !share || !validShareText(share.id)
+      || !validShareText(share.owner) || !validShareText(share.target) || !validShareFields(share.fields)
+      || typeof share.createdAt !== 'string' || !Number.isFinite(Date.parse(share.createdAt))
+      || (share.revokedAt !== undefined && (typeof share.revokedAt !== 'string' || !Number.isFinite(Date.parse(share.revokedAt)))))) {
+      throw new Error('invalid profile shares');
+    }
+    if (new Set(s.shares.map(share => share.id)).size !== s.shares.length) throw new Error('duplicate profile share');
+  }
+  return s;
+}
+
 export function createProfileStore({ filePath = profileStatePath(), now = Date.now, maxObservations = 50 } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
-  const read = () => {
-    if (!fs.existsSync(filePath)) return { version: STATE_VERSION, actor: null, observations: [], selfStatements: {} };
-    const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!s || s.version !== STATE_VERSION || !Array.isArray(s.observations) || typeof s.selfStatements !== 'object') {
-      throw new Error('invalid profile state');
-    }
-    return s;
-  };
+  const read = () => readProfileState(filePath);
   const write = (s) => {
     atomicWrite(filePath, s);
   };
   const get = (actor) => {
     const s = read();
     if (s.actor !== actor) return { actor, observations: [], selfStatements: {} };
-    return s;
+    // Sharing metadata has its own owner/target-filtered API. Never leak it via the legacy profile projection.
+    const { shares, ...profile } = s;
+    return profile;
   };
   const appendObservation = (actor, { signals }) => {
     try {
@@ -146,7 +134,7 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
         const s = read();
         const observations = s.actor === actor ? s.observations : [];
         observations.push({ date: new Date(ts()).toISOString(), signals });
-        const next = { version: STATE_VERSION, actor, observations: observations.slice(-maxObservations), selfStatements: s.actor === actor ? s.selfStatements : {} };
+        const next = { ...s, version: STATE_VERSION, actor, observations: observations.slice(-maxObservations), selfStatements: s.actor === actor ? s.selfStatements : {} };
         write(next);
         return { ok: true, observations: next.observations.length };
       });
@@ -167,7 +155,7 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
             pressure: patch && patch.cause && typeof patch.cause.pressure === 'string' ? patch.cause.pressure : (cur.cause && cur.cause.pressure) || null,
           },
         };
-        const next = { version: STATE_VERSION, actor, observations: s.actor === actor ? s.observations : [], selfStatements: nextSelf };
+        const next = { ...s, version: STATE_VERSION, actor, observations: s.actor === actor ? s.observations : [], selfStatements: nextSelf };
         write(next);
         return { ok: true, selfStatements: nextSelf };
       });
@@ -176,4 +164,55 @@ export function createProfileStore({ filePath = profileStatePath(), now = Date.n
     }
   };
   return { get, appendObservation, setSelfStatements };
+}
+
+const shareError = (code, message) => ({ ok: false, code, message });
+const shareStorageError = () => shareError('storage_error', '档案分享记录不可用，请稍后重试');
+const shareView = share => ({ id: share.id, owner: share.owner, target: share.target, fields: [...share.fields], createdAt: share.createdAt });
+
+// A grant records explicit field names only. It does not expose profile field values.
+export function shareProfile(input) {
+  try {
+    const { owner, target, fields } = input || {};
+    if (!validShareText(owner) || !validShareText(target) || !validShareFields(fields)) {
+      return shareError('invalid_input', '分享需要有效的主人、接收者和非空字段列表');
+    }
+    const filePath = profileStatePath();
+    return withWriteLock(filePath, () => {
+      const state = readProfileState(filePath);
+      const share = { id: 'share-' + randomUUID(), owner, target, fields: [...fields], createdAt: new Date().toISOString() };
+      state.shares = [...(state.shares || []), share];
+      atomicWrite(filePath, state);
+      return { ok: true, share: shareView(share) };
+    });
+  } catch { return shareStorageError(); }
+}
+
+function listProfileShares(input, key) {
+  try {
+    const actor = input?.[key];
+    if (!validShareText(actor)) return shareError('invalid_input', '需要有效的档案分享账号');
+    const state = readProfileState(profileStatePath());
+    return { ok: true, items: (state.shares || []).filter(share => share[key] === actor && !share.revokedAt).map(shareView) };
+  } catch { return shareStorageError(); }
+}
+
+export const listSharedWith = input => listProfileShares(input, 'owner');
+export const listSharedBy = input => listProfileShares(input, 'target');
+
+export function revokeShare(input) {
+  try {
+    const { owner, shareId } = input || {};
+    if (!validShareText(owner) || !validShareText(shareId)) return shareError('invalid_input', '撤销需要有效的主人和分享编号');
+    const filePath = profileStatePath();
+    return withWriteLock(filePath, () => {
+      const state = readProfileState(filePath);
+      const share = (state.shares || []).find(item => item.id === shareId && item.owner === owner);
+      if (!share) return { ...shareError('not_found', '分享记录不存在'), revoked: false };
+      if (share.revokedAt) return { ok: true, revoked: true, duplicate: true };
+      share.revokedAt = new Date().toISOString();
+      atomicWrite(filePath, state);
+      return { ok: true, revoked: true };
+    });
+  } catch { return { ...shareStorageError(), revoked: false }; }
 }
