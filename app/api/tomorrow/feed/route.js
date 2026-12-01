@@ -14,6 +14,7 @@ import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
 import { readDayState } from '@/server/tomorrow/events/state';
 import { feedToDeliveryState } from '@/server/tomorrow/deliveryStates';
+import { candidatePipelineEnabled, readRoutedTasks } from '@/server/tomorrow/candidatePipeline';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,8 +111,13 @@ export async function GET(request) {
   let scene = null;
   try { scene = createSceneStore().get(actor).scene; } catch (_) { scene = null; }
   const explicitState = parseStateHeader(request.headers.get('x-tomorrow-state'));
+  const routedMode = candidatePipelineEnabled();
+  const routed = routedMode ? readRoutedTasks({ actor, taskStore: storeForOwner(actor), now: Date.now(), limit: 50 }) : null;
+  if (routed && !routed.ok) return NextResponse.json({ ok: false, object: 'error', code: routed.code, message: routed.message }, { status: 503 });
+  const routedFeedback = routedMode ? defaultFeedbackStore().fresh() : null;
+  if (routedFeedback?.error) return NextResponse.json({ ok: false, object: 'error', code: 'feedback.storage_error', message: '无法读取反馈与任务状态，请稍后重试' }, { status: 503 });
   // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
-  const all = storeForOwner(actor).tasks.list({ limit: 50 });
+  const all = routedMode ? routed.tasks : storeForOwner(actor).tasks.list({ limit: 50 });
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
   // 全局状态接判断（G4-G7）：读 day_state → dayStateToJudge 合并进 header（judge 认识即生效，不识别也在响应留痕）
   let dayStateApplied = {};
@@ -119,7 +125,7 @@ export async function GET(request) {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
     if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values, existing: explicitState });
   } catch(_) { dayStateApplied = {}; }
-  const fbSnapshot = defaultFeedbackStore().fresh();
+  const fbSnapshot = routedMode ? routedFeedback : defaultFeedbackStore().fresh();
   const ctx = buildDecideContext({
     actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor), fbSnapshot,
     suppressionRules, scene, header: explicitState, stateHints: dayStateApplied,

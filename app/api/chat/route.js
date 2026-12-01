@@ -13,6 +13,7 @@ import { createMemoryStore } from '@/server/tomorrow/memory';
 import { injectableFacts } from '@/server/tomorrow/memory/extractConfirmation.js';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
+import { candidatePipelineEnabled } from '@/server/tomorrow/candidatePipeline';
 import { residentOf } from '@/server/tomorrow/memory/tier.js';
 import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from '@/server/tomorrow/memory/inject.js';
 import { fitChatContext, fitToolFollowUp } from '@/server/tomorrow/memory/chatContext.js';
@@ -27,6 +28,32 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 const activeTurns = new Set();
+
+// A completed answer stays completed even if its optional memory admission fails.
+// Bound the follow-up so a broken extraction provider cannot hold the SSE open forever.
+async function admitChatMemory({text,actor,conversationId,turnId,observedAt,signal}) {
+  const extractionSignal = AbortSignal.any([signal,AbortSignal.timeout(5000)]);
+  let stopListening = () => {};
+  try {
+    const interrupted = new Promise(resolve => {
+      const stop = () => resolve({ok:false,code:signal.aborted?'extract.cancelled':'extract.timeout',
+        reasonCode:signal.aborted?'client_aborted':'extract_timeout',message:'回复已保存，记忆抽取未完成，请重试'});
+      if (extractionSignal.aborted) stop();
+      else {extractionSignal.addEventListener('abort',stop,{once:true});stopListening=()=>extractionSignal.removeEventListener('abort',stop);}
+    });
+    const extracted = await Promise.race([
+      extractFacts({text,turn:{requestId:turnId},signal:extractionSignal}),interrupted,
+    ]);
+    if (!extracted?.ok) return extracted || {ok:false,code:'extract.failed',message:'记忆抽取未完成'};
+    if (extractionSignal.aborted) return {ok:false,code:'extract.cancelled',reasonCode:'client_aborted',message:'记忆抽取已取消'};
+    const metadata = {mode:extracted.mode,llmImplemented:extracted.llmImplemented,note:extracted.note,
+      fallbackCode:extracted.fallbackCode,fallbackReason:extracted.fallbackReason};
+    if (!Array.isArray(extracted.facts) || !extracted.facts.length) return {ok:true,added:0,candidateAdmissions:[],...metadata};
+    return {...addPending(actor,extracted.facts,{originText:text,originId:JSON.stringify([conversationId,turnId]),observedAt}),...metadata};
+  } catch {
+    return {ok:false,code:'extract.failed',reasonCode:'extract_failed',message:'回复已保存，记忆候选未保存，请重试'};
+  } finally {stopListening();}
+}
 
 // 2026-11-30 修复「记忆断裂」：新 UI 记忆页写的是 memory 域（memory.json），
 // 记忆三档注入（2026-11-30，Claude 设计）：从 memory 域读 global 的有效事实，
@@ -212,6 +239,10 @@ export async function POST(req) {
           send('turn.started', { turnId, model, memories: null, replayed: true });
           for (const delta of chunkText(replay.text)) send('message.delta', { delta });
           send('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
+          if (candidatePipelineEnabled()) {
+            const saved = await admitChatMemory({text,actor:session.actor,conversationId,turnId,observedAt:user.item.ts,signal});
+            if (!signal.aborted) {try {send('memory.admission',{turnId,conversationId,...saved});} catch {}}
+          }
           return;
         }
         if (!context.ok) {
@@ -345,16 +376,21 @@ export async function POST(req) {
           return;
         }
         send('turn.completed', { turnId, messageId: assistant.item.id, model: { ...ms, requestMode: mode }, chars: finalText.length, tools: toolNotes.map((t) => t.name) });
-        // 记忆抽取（fire-and-forget，不阻塞回复）：用户消息 → 候选入「待确认队列」，
-        // 用户在记忆页点确认才落库（红线：不自动写入）。失败静默只记日志，不影响对话。
-        try {
-          extractFacts({ text }).then((ex) => {
-            if (ex && ex.ok && Array.isArray(ex.facts) && ex.facts.length) {
-              const saved = addPending(session.actor, ex.facts, { originText: text });
-              if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
-            }
-          }).catch(() => {});
-        } catch (_) {}
+        if (candidatePipelineEnabled()) {
+          const saved = await admitChatMemory({text,actor:session.actor,conversationId,turnId,observedAt:user.item.ts,signal});
+          // This is an independent outcome after turn.completed, never turn.failed.
+          if (!signal.aborted) {try {send('memory.admission',{turnId,conversationId,...saved});} catch {}}
+        } else {
+          // Legacy mode keeps its original response timing and fire-and-forget behavior.
+          try {
+            extractFacts({ text }).then((ex) => {
+              if (ex && ex.ok && Array.isArray(ex.facts) && ex.facts.length) {
+                const saved = addPending(session.actor, ex.facts, {originText:text});
+                if (!saved.ok) console.warn('[chat] extract queue unavailable:',saved.code);
+              }
+            }).catch(() => {});
+          } catch (_) {}
+        }
       } catch (e) {
         // ④ 取消 vs 失败分离：取消 → turn.cancelled；真实错误 → turn.failed（均不落成功）
         if (signal.aborted) {

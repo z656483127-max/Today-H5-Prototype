@@ -9,8 +9,42 @@ import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 
 import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { shouldBumpObservation } from './counts.js';
 import { eventObservation } from './observation.js';
+import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
 
 function nowIso() { return new Date().toISOString(); }
+
+const candidateEvent = input => !input.forceNew && ['chat','voice','calendar','relation','memory'].includes(input.channel);
+
+// Content observations are candidates; control/audit events are not. In particular a plan
+// already publishes its task in confirmRun, and a taboo instruction must remain actionable.
+function publishEventObservation(db, input, receipt) {
+  if (!candidatePipelineEnabled() || !candidateEvent(input)) return receipt;
+  let candidateAdmission;
+  try {
+    const prior = getPublishedSource({actor:input.actor,sourceKind:'event',sourceId:receipt.eventId});
+    if (!prior.ok) candidateAdmission = prior;
+    else if (prior.publication) candidateAdmission = prior.publication;
+    else {
+      const stored = db.prepare(`SELECT e.tags_json, s.payload_json FROM tomorrow_events e
+        JOIN tomorrow_event_candidate_sources s ON e.event_id=s.event_id AND e.actor=s.actor
+        WHERE e.actor=? AND e.event_id=? AND e.deleted_at IS NULL`)
+        .get(input.actor,receipt.eventId);
+      const tags = stored ? JSON.parse(stored.tags_json) : {};
+      const payload = stored ? JSON.parse(stored.payload_json) : {};
+      candidateAdmission = publishCandidate({
+        actor:input.actor,sourceKind:'event',sourceId:receipt.eventId,
+        source:{id:receipt.eventId,name:'本机事件观察',channel:input.channel},
+        payload,
+        routeHints:{suppressed:tags.T4?.trust === 'denied' || tags.T4?.certainty === 'denied'},
+        target:{type:'event',id:receipt.eventId},
+      });
+    }
+  } catch {
+    candidateAdmission = {ok:false,code:'candidate_queue.storage_error',status:503,message:'事件已保存，候选派生未完成，请重试'};
+  }
+  // The raw event remains an audit fact even when its downstream candidate is refused.
+  return {...receipt,candidateAdmission};
+}
 
 // 核心写入：幂等 + 规则5 + 投影登记
 // tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
@@ -51,6 +85,16 @@ export function recordEvent(input = {}) {
     const insertRes = db.prepare(
       'INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision, evidence_count, unique_count, fresh_until) VALUES (?,?,?,?,?,?,?,?,?,?,1,0,0,?) ON CONFLICT(event_id) DO NOTHING'
     ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags || {}), depth, finalSupersedes, observation.freshUntil);
+    if (candidatePipelineEnabled() && candidateEvent(input)) {
+      // Freeze the first raw observation in the same SQLite transaction, before a
+      // repeated observation can extend the event's aggregation freshness. Even a
+      // failed downstream publication must retry from this exact evidence envelope.
+      const source = db.prepare('SELECT text, recorded_at, fresh_until FROM tomorrow_events WHERE actor=? AND event_id=? AND deleted_at IS NULL')
+        .get(actor,eventId);
+      if (source) db.prepare('INSERT OR IGNORE INTO tomorrow_event_candidate_sources(event_id,actor,payload_json) VALUES(?,?,?)')
+        .run(eventId,actor,JSON.stringify({fact:source.text,evidences:[{text:source.text,observedAt:source.recorded_at,
+          source:{id:eventId,name:'持久化事件原文'}}],freshUntil:source.fresh_until}));
+    }
     // M05 三计数：幂等命中已有事件（changes===0）→ 同一源头又被看到一次，observation_count+1
     if (shouldBumpObservation(insertRes.changes)) {
       const updated = db.prepare(`
@@ -85,7 +129,8 @@ export function recordEvent(input = {}) {
     const body = bodyStateOf(selfReport);
     if (body) { try { bumpDayState({ actor, field: 'bodyState', value: { value: body, at: String(recordedAt) } }); } catch(_) {} }
     db.exec('RELEASE record_observation');
-    return { ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode };
+    writing = false;
+    return publishEventObservation(db,input,{ ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode });
   } catch (e) {
     if (writing) db.exec('ROLLBACK TO record_observation; RELEASE record_observation');
     return { ok: false, code: e instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String((e && e.message) || e) };

@@ -7,7 +7,17 @@ import {recordMemorySaved, recordMemoryVersion} from './events/ingest.js';
 import {deleteMemory} from './memory/delete.js';
 import {projectCurrentMemory} from './memory/projection.js';
 import {confirmExtracted} from './memory/extractConfirmation.js';
+import {candidatePipelineEnabled} from './candidatePipeline.js';
 const codes={invalid_input:400,not_found:404,forbidden:403,conflict:409,storage_error:503};
+function withProjectionReceipt(result, projection) {
+  if (!candidatePipelineEnabled()) return result;
+  // Saving the memory and deriving a candidate are distinct outcomes. Never suggest
+  // that an already-written fact was rolled back when only the projection failed.
+  if (!projection.ok) return {...result,memoryCommitted:true,candidateAdmission:{
+    ok:false,code:projection.code || 'candidate_queue.storage_error',message:projection.message || projection.error,
+  }};
+  return projection.candidateAdmission ? {...result,candidateAdmission:projection.candidateAdmission} : result;
+}
 export async function memoryRequest(request, method, id) {
   const v=verifyOwnerRequest(request), g=gateOwnerRequest(v);
   if(!g.ok)return NextResponse.json({object:'error',message:g.error,...(g.code ? {code:g.code} : {})},{status:g.status});
@@ -25,14 +35,16 @@ export async function memoryRequest(request, method, id) {
       const old=s.get(v.actor,id);
       r=s.save(v.actor,{...b,factId:id});
       if (r.ok && old.ok) {
-        projectCurrentMemory(s,v.actor,r.fact, live => recordMemoryVersion({actor:v.actor,oldFact:old.fact,newFact:live}));
+        const projection = projectCurrentMemory(s,v.actor,r.fact, live => recordMemoryVersion({actor:v.actor,oldFact:old.fact,newFact:live}));
+        r = withProjectionReceipt(r,projection);
       }
     } else {
       if (method === 'DELETE') r = deleteMemory(s,v.actor,id,{version:b.version});
       else r = confirmExtracted(v.actor,b) || s.save(v.actor,{...b,factId:id});
       // 期一埋点②：记忆写成功 → 深档事件（尽力而为）
       if (method === 'POST' && r.ok && r.fact && !r.duplicate) {
-        projectCurrentMemory(s,v.actor,r.fact, live => recordMemorySaved({actor:v.actor,fact:live}));
+        const projection = projectCurrentMemory(s,v.actor,r.fact, live => recordMemorySaved({actor:v.actor,fact:live}));
+        r = withProjectionReceipt(r,projection);
       }
     }
   }

@@ -51,9 +51,11 @@ export async function middleware(request) {
   // Account mode only admits routes with actor-scoped data. Shared legacy routes and
   // device push callbacks retain their demo contract when the feature is off.
   const tomorrowApi = /^\/api\/tomorrow\/([^/]+)(?:\/|$)/.exec(pathname);
+  const candidateApi = process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' &&
+    ['/api/tomorrow/candidates', '/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
   if (authn && !PUBLIC_PATHS.includes(pathname) && pathname !== '/api/chat' &&
       !/^\/api\/(?:tasks|files)(?:\/|$)/.test(pathname) &&
-      (!tomorrowApi || !SCOPED_APIS.has(tomorrowApi[1]))) {
+      (!candidateApi && (!tomorrowApi || !SCOPED_APIS.has(tomorrowApi[1])))) {
     return NextResponse.json({ object: 'error', code: 'authn.route_unavailable' }, {
       status: 404, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
     });

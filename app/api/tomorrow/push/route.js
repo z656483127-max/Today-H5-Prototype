@@ -1,6 +1,7 @@
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
-import { readPushCandidates } from '@/server/tomorrow/pushCandidates';
+import { readPushCandidates, recheckRoutedPushCandidate } from '@/server/tomorrow/pushCandidates';
+import { candidatePipelineEnabled } from '@/server/tomorrow/candidatePipeline';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ export async function POST(request) {
     if (!vapid.ok) return Response.json(errorBody(vapid.code, vapid.message), { status: 503 });
     const actor = session.actor;
     const nowMs = Date.now();
+    const routedMode = candidatePipelineEnabled();
     const candidates = readPushCandidates({ actor, now: nowMs, pushService });
     if (!candidates.ok) {
       return Response.json({ ok: false, ...errorBody(candidates.code, candidates.message) }, { status: 503, headers: session.headers });
@@ -53,6 +55,11 @@ export async function POST(request) {
     const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: duplicateReason }))];
     let removed = 0;
     for (const entry of candidates.entries) {
+      if (routedMode) {
+        const current = recheckRoutedPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
+        if (!current.ok) return Response.json({ ok: false, ...errorBody(current.code, current.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
+        if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason }); continue; }
+      }
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
       const r = await pushService.deliver({
         actor,
