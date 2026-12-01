@@ -18,6 +18,7 @@ process.env.P5_STORE_PATH = path.join(dir, 'p5.sqlite');
 process.env.TOMORROW_STATE_PATH = path.join(dir, 'tomorrow-state.json');
 process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
 process.env.TOMORROW_SCENE_PATH = path.join(dir, 'scene-state.json');
+process.env.TOMORROW_SUPPRESSION_PATH = path.join(dir, 'suppression-rules.json');
 process.env.P5_SESSION_SECRET = 'route-test-secret';
 process.env.TOMORROW_DEMO_SESSION = '1';
 process.env.SCHEDULER_ENABLED = '0';
@@ -91,6 +92,98 @@ test('O14 双入口：屏蔽时同一裁决且零发送，撤回后只推一次'
     keys: { p256dh: clientKey.getPublicKey('base64url'), auth: Buffer.alloc(16, 3).toString('base64url') },
   });
   assert.equal(subscription.status, 200);
+
+  await t.test('接缝1：屏蔽库损坏时两入口拒绝，合格任务也零发送', async (t) => {
+    const { id: eligibleId } = seedTask('屏蔽库损坏时的待发送对照');
+    const before = process.env.TOMORROW_SUPPRESSION_PATH;
+    const corruptPath = path.join(dir, 'o14-corrupt-suppression.json');
+    fs.writeFileSync(corruptPath, '{', 'utf8');
+    process.env.TOMORROW_SUPPRESSION_PATH = corruptPath;
+    t.after(() => {
+      if (before === undefined) delete process.env.TOMORROW_SUPPRESSION_PATH;
+      else process.env.TOMORROW_SUPPRESSION_PATH = before;
+      store.store.tasks.remove(eligibleId);
+      delivery.mock.resetCalls();
+    });
+
+    const manualResult = await post({ action: 'send' });
+    const guardianResult = await guardianTick({ actor, nowMs });
+    t.diagnostic(JSON.stringify({
+      taskId: eligibleId, manualStatus: manualResult.status, manualCode: manualResult.body?.code,
+      guardianCode: guardianResult.code, senderCalls: delivery.mock.callCount(),
+    }));
+    assert.equal(manualResult.status, 503);
+    assert.equal(manualResult.body.code, 'suppression.storage_error');
+    assert.equal(guardianResult.ok, false);
+    assert.equal(guardianResult.code, 'storage_error');
+    assert.equal(delivery.mock.callCount(), 0);
+  });
+
+  await t.test('接缝1：同任务 Feed 跳过，两个推送入口按硬约束全部阻止发送', async (t) => {
+    const feed = await route('feed');
+    const feedback = await route('feedback');
+    const taskState = await route('tasks/[taskId]/state');
+    const checks = [
+      { task: seedTask('正在整理接缝回执忽略项'), feedback: 'dismiss', decision: 'skip', code: 'user_dismiss' },
+      { task: seedTask('正在整理接缝回执不感兴趣项'), feedback: 'not_interested', decision: 'skip', code: 'user_not_interested' },
+      { task: seedTask('正在整理接缝回执禁提项'), state: 'muted', code: 'user_muted' },
+      { task: seedTask('正在整理接缝回执稍后项'), state: 'deferred', decision: 'later', code: 'user_deferred' },
+      { task: seedTask('正在整理接缝回执主题屏蔽项'), theme: true, decision: 'skip', code: 'suppressed' },
+    ];
+    t.after(() => {
+      for (const { task } of checks) store.store.tasks.remove(task.id);
+      delivery.mock.resetCalls();
+    });
+    for (const { task, feedback: kind, state, theme } of checks) {
+      if (kind) {
+        const saved = await call(await feedback.POST(mk('POST', '/api/tomorrow/feedback', {
+          token, body: { kind, taskId: task.id },
+        })));
+        assert.equal(saved.status, 200);
+      } else if (state) {
+        const saved = await call(await taskState.POST(mk('POST', '/api/tomorrow/tasks/' + task.id + '/state', {
+          token, body: { state },
+        }), { params: Promise.resolve({ taskId: task.id }) }));
+        assert.equal(saved.status, 200);
+      } else if (theme) {
+        const saved = await call(await suppRoute.POST(mk('POST', '/api/tomorrow/suppression', {
+          token, body: { scope: 'theme', topic: task.name, reason: '同主题不推' },
+        })));
+        assert.equal(saved.status, 201);
+      }
+    }
+
+    const feedResult = await call(await feed.GET(mk('GET', '/api/tomorrow/feed', { token })));
+    const manualResult = await post({ action: 'send' });
+    const guardianResult = await guardianTick({ actor, nowMs });
+    assert.equal(feedResult.status, 200);
+    assert.equal(manualResult.status, 200);
+    assert.equal(guardianResult.ok, true);
+    const dismissedId = checks[0].task.id;
+    const dismissed = feedResult.body.items.find((item) => item.id === dismissedId);
+    const dismissedManual = manualResult.body.skipped.find((item) => item.taskId === dismissedId);
+    const dismissedGuardian = guardianResult.skipped?.find((item) => item.taskId === dismissedId);
+    t.diagnostic(JSON.stringify({
+      taskId: dismissedId, feed: { decision: dismissed?.decision, deliveryState: dismissed?.deliveryState, code: dismissed?.judgment.code },
+      manual: dismissedManual ?? manualResult.body.sent.find((x) => x.taskId === dismissedId),
+      guardian: dismissedGuardian ?? guardianResult.sent?.find((x) => x.taskId === dismissedId),
+      senderCalls: delivery.mock.callCount(),
+    }));
+    for (const { task, decision, code } of checks) {
+      const card = feedResult.body.items.find((item) => item.id === task.id);
+      assert.equal(card?.decision, decision, task.id);
+      if (decision === 'skip') assert.equal(card.deliveryState, 'suppressed', task.id);
+      const manualSkip = manualResult.body.skipped.find((item) => item.taskId === task.id);
+      const guardianSkip = guardianResult.skipped?.find((item) => item.taskId === task.id);
+      assert.equal(manualSkip?.hold, true, task.id);
+      assert.equal(manualSkip.code, code, task.id);
+      assert.deepEqual(guardianSkip, manualSkip, task.id);
+    }
+    assert.equal(manualResult.body.queue.entries, 0);
+    assert.deepEqual(manualResult.body.sent, []);
+    assert.deepEqual(guardianResult.sent, []);
+    assert.equal(delivery.mock.callCount(), 0);
+  });
   const { id: taskId } = seedTask('整理通知门禁回执');
   t.after(() => store.store.tasks.remove(taskId));
 

@@ -1,13 +1,7 @@
-import { store } from '@/server/store';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createDefaultPushService, screenEntry } from '@/server/tomorrow/pushService';
-import { nowPushEntries } from '@/server/tomorrow/proactiveScheduler';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { createSuppressionStore } from '@/server/tomorrow/suppression';
-import { createSceneStore } from '@/server/tomorrow/sceneContext';
-import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
+import { createDefaultPushService } from '@/server/tomorrow/pushService';
+import { readPushCandidates } from '@/server/tomorrow/pushCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { CONTEXTS } from '@/server/tomorrow/contextDecision';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +9,7 @@ export const dynamic = 'force-dynamic';
 //   GET    /api/tomorrow/push/vapid → 返回 VAPID 公钥（前端订阅前对齐；未配置 503）
 //   POST   {endpoint, keys:{p256dh, auth}} → 订阅（存 JSON 域，ownerWriteSession 限流；响应带 publicKey 备用）
 //   DELETE {endpoint}（或 ?endpoint=）→ 退订
-//   POST   {action:'send'} → 从 proactiveScheduler 队列取"现在该推"条目 → 拦截（屏蔽链/时机）→ 幂等去重 →
+//   POST   {action:'send'} → 读取通过通知约束的任务→ 幂等去重 →
 //           VAPID 加密推送（无 VAPID 密钥 → 503 push.unconfigured，fail-closed）。
 // 不装依赖、不开定时器（SCHEDULER_ENABLED 保持 0）：发送由本端点手动触发。
 const pushService = createDefaultPushService();
@@ -49,32 +43,15 @@ export async function POST(request) {
     const vapid = pushService.ensureConfigured();
     if (!vapid.ok) return Response.json(errorBody(vapid.code, vapid.message), { status: 503 });
     const actor = session.actor;
-    const sceneVal = createSceneStore().get(actor).scene;
-    const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
-    let rules = [];
-    try { rules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch (_) { rules = []; }
-    const fbS = defaultFeedbackStore().fresh();
-    const tasks = store.tasks.list({ limit: 100 }).filter((t) => t && t.taskType === 'plan' && t.result);
-    const snapInput = tasks.map((t) => {
-      const tsRec = fbS.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
-      return {
-        id: t.id,
-        state: tsRec.state,
-        deferredUntil: tsRec.deferredUntil || null,
-        topicKey: topicKey(topicTextOfTask(t)),
-      };
-    });
-    const snap = nowPushEntries({ tasks: snapInput, suppressions: [] });
     const nowMs = Date.now();
+    const candidates = readPushCandidates({ actor, now: nowMs });
+    if (!candidates.ok) {
+      return Response.json({ ok: false, ...errorBody(candidates.code, candidates.message) }, { status: 503, headers: session.headers });
+    }
     const sent = [];
-    const skipped = [];
+    const skipped = [...candidates.held];
     let removed = 0;
-    for (const entry of snap.entries) {
-      const screened = screenEntry({ entry, rules, scene, hour: new Date(nowMs).getHours(), now: nowMs });
-      if (screened.hold) {
-        skipped.push({ taskId: entry.taskId, hold: true, code: screened.code, reason: screened.reason });
-        continue;
-      }
+    for (const entry of candidates.entries) {
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
       if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: '幂等去重：本批次已推（dedup）' }); continue; }
       const r = await pushService.deliver({
@@ -92,7 +69,7 @@ export async function POST(request) {
     return Response.json({
       object: 'push-send',
       mode: 'rule',
-      queue: { entries: snap.entries.length, shielded: snap.suppressed.length },
+      queue: { entries: candidates.entries.length, shielded: candidates.held.length },
       sent,
       skipped,
       removedSubscriptions: removed,

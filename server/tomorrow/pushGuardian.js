@@ -6,15 +6,10 @@
 //   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
-import { createPushService, screenEntry, pushStorePath } from './pushService.js';
-import { nowPushEntries } from './proactiveScheduler.js';
-import { defaultFeedbackStore } from './feedback.js';
-import { createSuppressionStore } from './suppression.js';
-import { createSceneStore } from './sceneContext.js';
-import { topicKey, topicTextOfTask } from './feedbackShadow.js';
+import { createPushService, pushStorePath } from './pushService.js';
+import { readPushCandidates } from './pushCandidates.js';
 import { store } from '../store/index.js';
 import { readDayState, bumpDayState } from './events/state.js';
-import { CONTEXTS } from './contextDecision.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
@@ -106,31 +101,12 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
   }
 
-  // 与手动触发同口径：场景 + 屏蔽链 + 队列
-  const sceneVal = createSceneStore().get(actor).scene;
-  const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
-  let rules = [];
-  // 红线审核 G：屏蔽链读失败不能按「无规则」放行（用户已屏蔽的条目会被推送）→ fail-closed
-  try { rules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch (_) {
-    return { ok: false, code: 'storage_error', note: '屏蔽链读失败，本轮不推（fail-closed）' };
-  }
-  const fbS = defaultFeedbackStore().fresh();
-  const tasks = store.tasks.list({ limit: 100 }).filter((t) => t && t.taskType === 'plan' && t.result);
-  const snapInput = tasks.map((t) => {
-    const tsRec = fbS.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
-    return { id: t.id, state: tsRec.state, deferredUntil: tsRec.deferredUntil || null, topicKey: topicKey(topicTextOfTask(t)) };
-  });
-  const snap = nowPushEntries({ tasks: snapInput, suppressions: [] });
-  const hour = new Date(nowMs).getHours();
+  const candidates = readPushCandidates({ actor, now: nowMs });
+  if (!candidates.ok) return { ok: false, code: 'storage_error', note: candidates.message };
   const sent = [];
-  const skipped = [];
+  const skipped = [...candidates.held];
   let removed = 0;
-  for (const entry of snap.entries) {
-    const screened = screenEntry({ entry, rules, scene, hour, now: nowMs });
-    if (screened.hold) {
-      skipped.push({ taskId: entry.taskId, hold: true, code: screened.code, reason: screened.reason });
-      continue;
-    }
+  for (const entry of candidates.entries) {
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
     if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
     const r = await pushService.deliver({

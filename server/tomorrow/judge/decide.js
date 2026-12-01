@@ -112,14 +112,46 @@ export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressio
   };
 }
 
+function taskPresentationSignals(t, { fbS, actor, now }) {
+  const task = { taskId: t.id, actor };
+  const tsRec = fbS.getTaskState(task) || { state: 'pending' };
+  const taskState = effectiveTaskState(tsRec, now);
+  if (taskState === 'muted') return { taskState };
+
+  const kinds = fbS.feedbackKindsFor(task);
+  const dis = t.disposition || 'pending';
+  const deferred = taskState === 'deferred' || dis === 'deferred';
+  let drop = null;
+  if (t.status !== 'succeeded') drop = { code: 'EXEC_FAILED', text: '执行状态：' + t.status };
+  else if (kinds.includes('dismiss')) drop = { code: 'USER_DISMISS', text: '你的显式反馈「忽略」，优先于参数判断' };
+  else if (kinds.includes('not_interested')) drop = { code: 'USER_NOT_INTERESTED', text: '你的显式反馈「不感兴趣」，优先于参数判断' };
+  return { tsRec, taskState, kinds, dis, deferred, drop };
+}
+
+function taskSuppression(task, { suppressionRules, now }) {
+  const themeText = topicTextOfTask(task);
+  return checkSuppression(suppressionRules, { taskId: task.id, theme: themeText, topic: themeText }, { now });
+}
+
+// 手动「现在就看」只作用于页面呈现，主动通知仍尊重显式延后。
+export function notificationHoldForTask(t, ctx) {
+  const { taskState, kinds, deferred, drop } = taskPresentationSignals(t, ctx);
+  if (taskState === 'muted') return { hold: true, code: 'user_muted', reason: reasonOf('MUTED').text };
+  const hit = taskSuppression(t, ctx);
+  if (hit.blocked) {
+    return { hold: true, code: 'suppressed', reason: '屏蔽链：' + (hit.reason || '命中') + '（可撤回）' };
+  }
+  const code = drop?.code || (deferred ? 'USER_DEFERRED' : null);
+  if (!code) return null;
+  const reason = reasonOf(code, { status: t.status, alsoNotInterested: kinds.includes('not_interested') });
+  return { hold: true, code: code.toLowerCase(), reason: reason.text };
+}
+
 // 单条任务 → feed 条目（null = 不进 feed：禁提）。
 export function decideTask(t, ctx) {
   const { fbS, actor, now } = ctx;
-  const tsRec = fbS.getTaskState({ taskId: t.id, actor }) || { state: 'pending' };
-  const taskState = effectiveTaskState(tsRec, now);
+  const { tsRec, taskState, kinds, dis, deferred, drop } = taskPresentationSignals(t, ctx);
   if (taskState === 'muted') return null; // ①
-  const kinds = fbS.feedbackKindsFor({ taskId: t.id, actor });
-  const dis = t.disposition || 'pending';
   const tags = tagsOfTask(t);
   const steps = [];
   const reasons = [];
@@ -129,13 +161,11 @@ export function decideTask(t, ctx) {
   let effective = ctx.state;
   const woken = ctx.wakes.has(t.id);
   // 价值排序第 2 层：时机窗口。你对这条有反馈/标稍后 → 撤销关键词提档（误伤纠错闭环）
-  const win = windowOf(t, now, { suppressBump: kinds.length > 0 || taskState === 'deferred' || dis === 'deferred' });
+  const win = windowOf(t, now, { suppressBump: kinds.length > 0 || deferred });
   let combined = null;
-  if (t.status !== 'succeeded') { verdict = 'drop'; code = 'EXEC_FAILED'; steps.push({ key: 'explicit', status: 'decide', text: '执行状态：' + t.status }); }
-  else if (kinds.includes('dismiss')) { verdict = 'drop'; code = 'USER_DISMISS'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「忽略」，优先于参数判断' }); }
-  else if (kinds.includes('not_interested')) { verdict = 'drop'; code = 'USER_NOT_INTERESTED'; steps.push({ key: 'explicit', status: 'decide', text: '你的显式反馈「不感兴趣」，优先于参数判断' }); }
+  if (drop) { verdict = 'drop'; code = drop.code; steps.push({ key: 'explicit', status: 'decide', text: drop.text }); }
   else if (woken) { verdict = 'keep'; code = 'USER_WAKE'; steps.push({ key: 'explicit', status: 'decide', text: '你今天点了「现在就看」，跳过参数判断' }); }
-  else if (taskState === 'deferred' || dis === 'deferred') { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
+  else if (deferred) { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
   else if (dis === 'done') { verdict = 'reform'; code = 'DONE'; steps.push({ key: 'explicit', status: 'decide', text: '已完成，只留一句' }); }
   else {
     // 价值排序第 2 层 → judge4 时机参数（同一指标两层用）：只在时机未显式指定时，由窗口/安静时段补来源
@@ -163,8 +193,7 @@ export function decideTask(t, ctx) {
   const feedbackPolicy = applyFeedbackDecision(fbIn, shadow).policy; // 只在 keep 上生效（与既有口径一致）
   if (feedbackPolicy.applied) { verdict = 'reform'; reasons.push(reasonOf('SHADOW_TOPIC', {}, 'modifier')); }
   // ⑧ 屏蔽链拦截（最后、可撤回）
-  const themeText = topicTextOfTask(t);
-  const hit = ctx.suppressionRules.length ? checkSuppression(ctx.suppressionRules, { taskId: t.id, theme: themeText, topic: themeText }, { now }) : { blocked: false };
+  const hit = taskSuppression(t, ctx);
   if (hit.blocked) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
   const mainCode = reasons[0].code;
   const decision = VERDICT_TO_DECISION[verdict];
