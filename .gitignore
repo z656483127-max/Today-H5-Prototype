@@ -13,3 +13,6 @@ data/tomorrow-state.json
 # Fact memory is local personal data.
 data/memory.json*
 data/messages.json*
+
+# 内部进度看板运行时数据
+public/dev-progress.json
