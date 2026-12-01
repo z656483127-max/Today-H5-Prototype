@@ -2319,6 +2319,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <button class="cal-all" type="button" id="calViewAll">查看全部</button>
       </div>
       <div id="calList"></div>
+      <!-- 批次3 ③：从事件推断日程（POST /api/tomorrow/calendar {action:'derive'} → 成功刷新列表） -->
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn btn-quiet" type="button" id="calDeriveBtn" style="flex:1">从事件推断日程</button>
+      </div>
       <div id="calEmpty" hidden>
         <p class="small">今天还没有记下的日程。你把安排告诉我，或者说「记住：……」，我记下来，这里就会有。</p>
         <button class="btn btn-quiet" type="button" id="calGoChat" data-goto="chat" style="margin-top:10px">去对话里记一件事</button>
@@ -3069,6 +3073,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <button class="fb-chip" type="button" data-reason="too_intrusive" aria-pressed="false">太打扰</button>
       <button class="fb-chip" type="button" data-reason="other" aria-pressed="false">其他</button>
     </div>
+    <!-- 批次3 ①：反馈三轴（独立可选；未选轴不进 body）。按钮由 JS 按 FB_AXIS_META 生成，
+         字段名/取值以后端 server/tomorrow/feedbackAxes.js 为准（helpfulness / factualAccuracy / timing）。 -->
+    <div class="fb-axes" id="fbAxes" role="group" aria-label="三轴反馈（可选）"></div>
     <textarea class="fb-text" id="fbComment" rows="2" maxlength="200" placeholder="再说一句（可不填）" aria-label="补充说明"></textarea>
     <div class="fb-actions">
       <button class="btn btn-ghost" type="button" id="fbCancel">取消</button>
@@ -3547,6 +3554,63 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   ["enabled","pushNow","pushBrief","pushRemind"].forEach(function(k){ if(typeof S.notify[k] !== "boolean"){ S.notify[k] = false; } });
   var FB_REASONS = { wrong_judgment:"判断不对", wrong_timing:"时机不对", fact_error:"内容有误", too_verbose:"太啰嗦", too_intrusive:"太打扰", other:"其他" };
+  /* ---------- 批次3 ①：反馈三轴（记录级，独立可选；未选轴不传）----------
+     字段名与取值以服务端 server/tomorrow/feedbackAxes.js 为准（实测该端点收的是记录级三轴：
+     helpfulness ∈ yes|partial|no，factualAccuracy ∈ correct|incorrect，
+     timing ∈ right_time|too_early|too_late；三轴彼此独立，只把选过的轴放进 POST body 顶层）。
+     面板挂在点踩原因面板（#fbSheet）底部；提交时随 rating 反馈一起走 flushFeedback 的
+     POST /api/tomorrow/feedback，不动既有 kind/reasonCode/reasons 字段。 */
+  var FB_AXIS_META = [
+    { field:"helpfulness", label:"有用度", options:[{ v:"yes", t:"有用" }, { v:"partial", t:"一半" }, { v:"no", t:"没用" }] },
+    { field:"factualAccuracy", label:"准确性", options:[{ v:"correct", t:"准确" }, { v:"incorrect", t:"不准确" }] },
+    { field:"timing", label:"时机", options:[{ v:"right_time", t:"合适" }, { v:"too_early", t:"太早" }, { v:"too_late", t:"太晚" }] }
+  ];
+  var FB_AXIS_TEXT = {};
+  function fbAxesReset(){
+    $$("#fbAxes .fb-chip").forEach(function(ch){ ch.classList.remove("on"); ch.setAttribute("aria-pressed", "false"); });
+  }
+  function fbAxesSelected(){
+    var axes = {};
+    $$("#fbAxes .fb-chip.on").forEach(function(ch){
+      var field = ch.getAttribute("data-axis"), value = ch.getAttribute("data-axis-value");
+      if(field && value){ axes[field] = value; }
+    });
+    return axes;
+  }
+  function fbAxisLabel(field, value){
+    var meta = FB_AXIS_TEXT[field];
+    return meta && meta[value] ? meta[value] : String(value || "");
+  }
+  (function buildFbAxes(){
+    var box = $("#fbAxes");
+    if(!box){ return; }
+    FB_AXIS_META.forEach(function(meta){
+      var row = document.createElement("div");
+      row.className = "fb-axis";
+      row.setAttribute("data-axis-row", meta.field);
+      row.style.cssText = "display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap";
+      var lab = document.createElement("span");
+      lab.className = "fb-sub";
+      lab.style.cssText = "margin:0;min-width:52px";
+      lab.textContent = meta.label;
+      row.appendChild(lab);
+      FB_AXIS_TEXT[meta.field] = {};
+      meta.options.forEach(function(opt){
+        FB_AXIS_TEXT[meta.field][opt.v] = opt.t;
+        var b = document.createElement("button");
+        b.className = "fb-chip"; b.type = "button";
+        b.setAttribute("data-axis", meta.field); b.setAttribute("data-axis-value", opt.v);
+        b.setAttribute("aria-pressed", "false"); b.textContent = opt.t;
+        b.addEventListener("click", function(){
+          var was = b.classList.contains("on");
+          $$("[data-axis]", row).forEach(function(x){ x.classList.remove("on"); x.setAttribute("aria-pressed", "false"); });
+          if(!was){ b.classList.add("on"); b.setAttribute("aria-pressed", "true"); }
+        });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+    });
+  })();
   var reactionContract = window.TomorrowReactions;
   var reactionRevision = 0;
   var sendingReactions = new Set();
@@ -3573,13 +3637,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var ex = ratingFind(data.msgId);
     if(ex && ex.pendingDelete){ ex = null; } /* 旧记录正在撤回队列里等 DELETE 结果，新反馈另起一条，别写回它身上 */
     var snap = { text:(data.text || "").trim().slice(0, 200), decision:data.decision || null, outcome:data.outcome || null };
+    /* 批次3 ①：三轴随记录一起存（只在用户选了轴时存；空对象表示这次没选，flushFeedback 不传） */
+    var axes = data.axes && typeof data.axes === "object" ? data.axes : {};
     if(ex){
       ex.rating = data.rating; ex.reasons = data.reasons; ex.comment = data.comment;
       ex.snapshot = snap; ex.synced = false; ex.createdAt = new Date().toISOString();
+      if(Object.keys(axes).length){ ex.axes = axes; } else { delete ex.axes; }
     } else {
-      S.msgFeedback.push({ id:fbNewId(), kind:"rating", msgId:data.msgId, target:data.target, by:"user",
+      var rec = { id:fbNewId(), kind:"rating", msgId:data.msgId, target:data.target, by:"user",
         rating:data.rating, reasons:data.reasons, comment:data.comment, snapshot:snap,
-        createdAt:new Date().toISOString(), synced:false });
+        createdAt:new Date().toISOString(), synced:false };
+      if(Object.keys(axes).length){ rec.axes = axes; }
+      S.msgFeedback.push(rec);
     }
     save(); flushFeedback(); renderFeedbackPanel();
     logActivity("反馈 · 你把一条回复标为" + (data.rating === "up" ? "「有帮助」" : "「不对」"));
@@ -3716,6 +3785,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           snapshot:rec.snapshot, createdAt:rec.createdAt };
         if(rec.kind === "reaction"){ body.emoji = rec.emoji; body.reactionCode = rec.reactionCode; body.conversationId = rec.conversationId || "main"; }
         else { body.rating = rec.rating; body.reasons = rec.reasons || []; body.comment = rec.comment || ""; }
+        /* 批次3 ①：三轴独立字段——只把用户选过的轴放进 body，未选的轴一个都不传（旧记录/老后端兼容） */
+        if(rec.axes && typeof rec.axes === "object"){
+          Object.keys(rec.axes).forEach(function(axis){ if(rec.axes[axis]){ body[axis] = rec.axes[axis]; } });
+        }
         return TomorrowAPI.post(TomorrowAPI.endpoints.feedback, body).then(function(res){
           if(rec.kind === "reaction"){ sendingReactions.delete(rec.id); reactionRevision++; }
           if(res && res.ok !== false){ rec.synced = true; sent++; }
@@ -3781,6 +3854,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function openFbSheet(ctx){
     fbSheetCtx = ctx;
     $$("#fbChips .fb-chip").forEach(function(ch){ ch.classList.remove("on"); ch.setAttribute("aria-pressed", "false"); });
+    fbAxesReset();
     var ta = $("#fbComment"); if(ta){ ta.value = ""; }
     $("#fbSheet").hidden = false;
   }
@@ -3800,7 +3874,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var reasons = [];
       $$("#fbChips .fb-chip.on").forEach(function(ch){ reasons.push(ch.getAttribute("data-reason")); });
       saveRating({ msgId:fbSheetCtx.msgId, target:fbSheetCtx.target, rating:"down", reasons:reasons,
-        comment:($("#fbComment").value || "").trim(), decision:fbSheetCtx.decision, outcome:fbSheetCtx.outcome, text:fbSheetCtx.text });
+        comment:($("#fbComment").value || "").trim(), decision:fbSheetCtx.decision, outcome:fbSheetCtx.outcome, text:fbSheetCtx.text,
+        axes:fbAxesSelected() /* 批次3 ①：选过的三轴随 feedback body 上传 */ });
       var cb = fbSheetCtx.onSaved;
       closeFbSheet();
       if(cb){ cb(); }
@@ -3929,6 +4004,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       else {
         title = (r.rating === "up" ? "有帮助" : "不对") +
           (r.rating === "down" && r.reasons && r.reasons.length ? "：" + r.reasons.map(function(k){ return FB_REASONS[k] || k; }).join("、") : "");
+        /* 批次3 ①：把这次选过的三轴在记录里显示出来（没选轴的旧记录保持原样） */
+        if(r.axes && typeof r.axes === "object"){
+          var axisParts = [];
+          ["helpfulness", "factualAccuracy", "timing"].forEach(function(field){
+            if(r.axes[field]){ axisParts.push(fbAxisLabel(field, r.axes[field])); }
+          });
+          if(axisParts.length){ title += "（三轴：" + axisParts.join(" · ") + "）"; }
+        }
       }
       var sub = r.snapshot && r.snapshot.text ? r.snapshot.text.slice(0, 60) : "";
       return '<div class="sys-row"><div class="tx"><b>' + esc(title) + "</b>" + (sub ? "<p>" + esc(sub) + "</p>" : "") +
@@ -4661,6 +4744,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     } catch(e){ return ""; }
   }
+  /* 批次3 ③：日历条目映射——inferred/derivedFrom 原样带上（推断条目要显示「推断，待确认」并保留来源） */
+  function mapCalItem(it){
+    return { id: it.id, title: it.title, startAt: it.startAt || it.when, endAt: it.endAt || null,
+      expired: !!it.expired,
+      inferred: it.inferred === true,
+      derivedFrom: Array.isArray(it.derivedFrom) ? it.derivedFrom.slice(0, 5) : [],
+      conflicts: Array.isArray(it.conflicts) ? it.conflicts : [] };
+  }
   function renderCalCard(){
     var head = $("#calHead"), list = $("#calList"), empty = $("#calEmpty"), count = $("#calCount");
     if(!list){ return; }
@@ -4684,12 +4775,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     items.forEach(function(it){
       var ev = document.createElement("div");
       ev.className = "cal-ev";
+      if(it.inferred && it.derivedFrom && it.derivedFrom.length){ ev.setAttribute("data-derived-from", it.derivedFrom.join(",")); }
       var t = fmtCalTime(it.startAt || it.when);
       var stMs = it.startAt ? new Date(it.startAt).getTime() : 0;
       var upcoming = Number.isFinite(stMs) && stMs > nowMs && !nextTagged;
       if(upcoming){ nextTagged = true; }
       var html = '<div class="viz-tl-row"><span class="viz-tl-t">' + esc(t || "--:--") + '</span>' +
         '<span class="viz-tl-n">' + esc(it.title || "") + '</span>' +
+        (it.inferred ? '<span class="tag tag-later" title="根据事件推断，待你确认">推断，待确认</span>' : "") +
         (it.expired ? '<span class="tag tag-later">已过期</span>' : "") +
         (upcoming ? '<span class="tag tag-next">接下来</span>' : "") +
         '</div>';
@@ -4713,15 +4806,37 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         res.buckets.forEach(function(b){ if(b.bucket === "today"){ today = b; } });
         calData = {
           source: "remote",
-          items: (today && Array.isArray(today.items)) ? today.items.map(function(it){
-            return { id: it.id, title: it.title, startAt: it.startAt || it.when, expired: !!it.expired, conflicts: Array.isArray(it.conflicts) ? it.conflicts : [] };
-          }) : []
+          items: (today && Array.isArray(today.items)) ? today.items.map(mapCalItem) : []
+        };
+      } else if(res && Array.isArray(res.items)){
+        /* 合同兼容：也接受顶层扁平 items（按 bucket 取今天；没有 bucket 字段就全取） */
+        calData = {
+          source: "remote",
+          items: res.items.filter(function(it){ return !it.bucket || it.bucket === "today"; }).map(mapCalItem)
         };
       } else {
         calData = { items: [], source: "remote-empty" };
       }
       renderCalCard();
     }, function(){ calData = { items: [], source: "remote-fail" }; renderCalCard(); });
+  }
+  /* 批次3 ③：「从事件推断日程」→ POST /api/tomorrow/calendar {action:'derive'} → 成功刷新今天列表；
+     失败 toast 带 code/message（后端若要求 eventId 会明确返回 demo.invalid_input，不假装成功） */
+  var calDeriveBtn = $("#calDeriveBtn");
+  if(calDeriveBtn){
+    calDeriveBtn.addEventListener("click", function(){
+      calDeriveBtn.disabled = true;
+      apiSend("POST", TomorrowAPI.endpoints.calendar, { action:"derive" }).then(function(r){
+        calDeriveBtn.disabled = false;
+        if(!r || !r.ok){
+          var d = (r && r.data) || {};
+          showToast("没推断成：" + apiErr(r) + (d.code ? "（" + d.code + "）" : ""));
+          return;
+        }
+        showToast((r.data && r.data.note) || "已从事件推断日程，列表已刷新");
+        fetchCalendar();
+      });
+    });
   }
   /* 语音偏好开关（我的页静态三枚，按标签映射到偏好键） */
   var VOICE_PREF_MAP = { "语音朗读回复":"voiceRead", "语音显示字幕":"voiceCaps", "打字回复朗读":"typeRead" };
@@ -5026,6 +5141,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         '<span>1 张卡片判断为不给：' + esc(c.title) + '。' + esc(c.reason) + '</span>';
       /* C1：不给（skip）若由你的反馈造成，行内给撤回入口（红线 5：一切降级可撤回） */
       if(c.remote){ appendCardFeedbackControls(el, c); }
+      appendBrakeControls(el, c); /* 批次3 ②：held 任务在这里也能纠正（feedbackAction 驱动） */
       return el;
     }
     el.className = "card jcard";
@@ -5038,7 +5154,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       : '<button class="btn btn-ghost" type="button" data-cact="later">延后</button><button class="btn btn-quiet" type="button" data-cact="mute">不再提醒</button>';
     var html = '<div class="top"><span class="tag ' + tag.cls + '">' + tag.label + (c.decision === "later" ? " · " + deferLabel() + "再给" : "") + '</span><span class="time">' + esc(c.timeLabel || "") + '</span></div>' +
       '<h3>' + esc(c.title) + '</h3>' +
-      '<p class="conclusion">' + esc(c.conclusion) + '</p>' +
+      /* 批次3 ④：有配方槽位时用 slot.text 作一句话概述；没有配方时保持原来的 conclusion */
+      '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' +
       '<div class="card-actions">' + primary + '</div>' +
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>详情</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
@@ -5142,6 +5259,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         }
       });
     });
+    appendBrakeControls(el, c); /* 批次3 ②：overridden 任务在这里显示「撤回纠正」 */
     return el;
   }
   var todayExpanded = false;
@@ -5301,6 +5419,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           });
           el.appendChild(b);
         }
+        appendBrakeControls(el, c); /* 批次3 ②：held 任务在「今天压下的」里可直接纠正/撤回纠正 */
         sec.appendChild(el);
       });
       list.appendChild(sec);
@@ -9202,6 +9321,151 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function refreshMain(pages){ if(apiOn()){ fetchMainChain(pages); } }
   var lastFeed = null;
+  /* ================= 批次3 ②：可协商刹车（held 任务 →「这条其实该告诉我」+「撤回纠正」）=================
+     合同（2026-12 实测）：GET /api/tomorrow/brakes → {ok, object:'brakes', items:[{taskId, hold:true,
+       code, reason, brakeRuleId, negotiable, canOverride, feedbackAction:{label,method,path,body:{taskId}}}],
+       overrides:[{taskId, acceptedAt, expiresAt,...}]}；POST /api/tomorrow/brakes/override {taskId} 放行一次
+       （仅这条任务当前软约束，最长 24h）；DELETE /api/tomorrow/brakes/override {taskId} 撤回纠正。
+     渲染：Feed 卡片（含「今天压下的」分组）若对应 items 里的 held 任务 → 按钮用 feedbackAction 的
+       label/method/path/body 驱动（不写死路径）；成功后刷新 Feed，失败 toast 带 code/message。
+     与页面既有 .wake「这条其实该告诉我」区分：旧按钮打 /api/tomorrow/feed/wake =「现在就看」语义，保留不动。 */
+  var BRAKE_BY_TASK = {}, brakesFetching = false, brakesFetchedAt = 0;
+  function brakeOfCard(c){
+    var id = c && (c.taskId || c.id);
+    if(id && BRAKE_BY_TASK[id]){ return BRAKE_BY_TASK[id]; }
+    var gate = c && c.brake;
+    return gate && (gate.hold === true || gate.overridden === true) ? gate : null;
+  }
+  function rememberBrakeGates(gates){
+    (Array.isArray(gates) ? gates : []).forEach(function(g){
+      if(g && typeof g.taskId === "string" && g.taskId && (g.hold === true || g.overridden === true)){ BRAKE_BY_TASK[g.taskId] = g; }
+    });
+  }
+  function fetchBrakes(){
+    if(!apiOn() || brakesFetching || Date.now() - brakesFetchedAt < 2000){ return; }
+    brakesFetching = true;
+    TomorrowAPI.get("/api/tomorrow/brakes").then(function(d){
+      if(d && typeof d === "object"){
+        rememberBrakeGates(d.items);
+        (Array.isArray(d.overrides) ? d.overrides : []).forEach(function(o){
+          if(!o || typeof o.taskId !== "string" || !o.taskId){ return; }
+          var g = BRAKE_BY_TASK[o.taskId] || { taskId:o.taskId, hold:false, code:"overridden",
+            reason:"这条你已经纠正过：按你的意思告诉你（可撤回）", negotiable:true };
+          g.hold = false; g.overridden = true; g.override = o;
+          BRAKE_BY_TASK[o.taskId] = g;
+        });
+        if(apiOn()){ renderTodayCards(); renderSilence(); }
+      }
+    }).then(function(){ brakesFetching = false; brakesFetchedAt = Date.now(); });
+  }
+  function brakeActionButton(label, run){
+    var b = document.createElement("button");
+    b.className = "wake"; b.type = "button"; b.textContent = label;
+    b.style.cssText = "min-height:40px;padding:0 14px;border:1px solid var(--color-line);border-radius:var(--radius-full);background:var(--color-surface);font:inherit;font-size:var(--text-sm);color:var(--color-brand-ink)";
+    b.addEventListener("click", function(){
+      b.disabled = true;
+      Promise.resolve().then(run).catch(function(){ showToast("操作失败，请重试"); }).finally(function(){ b.disabled = false; });
+    });
+    return b;
+  }
+  function appendBrakeControls(el, c){
+    if(!el || !c || !c.remote){ return; }
+    var gate = brakeOfCard(c);
+    if(!gate){ return; }
+    var taskId = gate.taskId || c.taskId || c.id;
+    if(!taskId){ return; }
+    var box = document.createElement("div");
+    box.className = "brake-actions";
+    box.setAttribute("data-brake-task", taskId);
+    box.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px";
+    var note = null;
+    if(gate.reason && gate.hold === true){
+      note = document.createElement("p");
+      note.className = "small";
+      note.style.cssText = "flex-basis:100%;margin:0 0 4px";
+      note.textContent = "刹车理由：" + gate.reason + (gate.code ? "（" + gate.code + "）" : "") + (gate.negotiable ? " · 可协商" : "");
+    }
+    if(gate.hold === true && gate.feedbackAction && gate.canOverride !== false){
+      var fa = gate.feedbackAction;
+      var label = fa.label || "这条其实该告诉我";
+      var method = fa.method || "POST";
+      var path = typeof fa.path === "string" ? fa.path : "";
+      if(path.indexOf("/api/tomorrow/brakes/") !== 0){ path = "/api/tomorrow/brakes/override"; }
+      var body = fa.body && typeof fa.body === "object" ? fa.body : { taskId:taskId };
+      var ov = brakeActionButton(label, function(){
+        return apiSend(method, path, body).then(function(r){
+          if(!r || !r.ok){
+            var d = (r && r.data) || {};
+            showToast("没放行：" + apiErr(r) + (d.code ? "（" + d.code + "）" : ""));
+            return;
+          }
+          delete BRAKE_BY_TASK[taskId];
+          showToast("已纠正：这条按你的意思告诉你（只对这条当前的约束例外，可撤回）");
+          refreshMain(["page-today"]);
+        });
+      });
+      ov.setAttribute("data-brake-override", taskId);
+      if(note){ box.appendChild(note); }
+      box.appendChild(ov);
+    } else if(gate.overridden === true){
+      var un = brakeActionButton("撤回纠正", function(){
+        return apiSend("DELETE", "/api/tomorrow/brakes/override", { taskId:taskId }).then(function(r){
+          if(!r || !r.ok){
+            var d = (r && r.data) || {};
+            showToast("没撤回：" + apiErr(r) + (d.code ? "（" + d.code + "）" : ""));
+            return;
+          }
+          delete BRAKE_BY_TASK[taskId];
+          showToast("已撤回纠正，仍按原来的约束压着");
+          refreshMain(["page-today"]);
+        });
+      });
+      un.setAttribute("data-brake-revoke", taskId);
+      box.appendChild(un);
+    }
+    if(box.childNodes.length){ el.appendChild(box); }
+  }
+  /* ================= 批次3 ④：Feed 呈现配方（recipe）=================
+     合同（2026-12 实测 feed 响应顶层）：recipe = {scene, slots:[{candidateId, form:'one', order:0, text}], fallback?}。
+     渲染：slots 非空 → 卡片按 slot.order 排序（按 candidateId 对应 items 里的卡片），并把 slot.text 作为
+     卡片的一句话概述（卡片其它字段仍用 items 数据）；找不到对应卡片的 slot 跳过不报错。无 recipe 保持原状。 */
+  var FEED_RECIPE = { scene:null, slots:[], byId:{} };
+  function applyFeedRecipe(cards, feed){
+    var v = Array.isArray(cards) ? cards : [];
+    var recipe = feed && feed.recipe && typeof feed.recipe === "object" ? feed.recipe : null;
+    var slots = recipe && Array.isArray(recipe.slots) ? recipe.slots.slice() : [];
+    slots.sort(function(a, b){
+      var oa = a && Number.isFinite(a.order) ? a.order : 0, ob = b && Number.isFinite(b.order) ? b.order : 0;
+      return oa - ob;
+    });
+    FEED_RECIPE = { scene:recipe ? recipe.scene : null, slots:slots, byId:{} };
+    if(!slots.length){ return v; }
+    var byId = {};
+    slots.forEach(function(slot){
+      if(!slot || typeof slot.candidateId !== "string" || !slot.candidateId){ return; }
+      byId[slot.candidateId] = slot;
+      FEED_RECIPE.byId[slot.candidateId] = slot;
+    });
+    var cardById = {}, picked = {};
+    v.forEach(function(c){
+      if(!c){ return; }
+      cardById[c.id] = c;
+      if(c.taskId){ cardById[c.taskId] = c; }
+      var slot = byId[c.id] || (c.taskId ? byId[c.taskId] : null);
+      if(slot){
+        c.recipeText = typeof slot.text === "string" ? slot.text : "";
+        c.recipeForm = slot.form || "";
+        c.recipeOrder = slot.order;
+      }
+    });
+    var ordered = [];
+    slots.forEach(function(slot){
+      var c = cardById[slot.candidateId];
+      if(c && !picked[c.id]){ picked[c.id] = true; ordered.push(c); } /* 找不到对应 item 的槽位跳过，不报错 */
+    });
+    var rest = v.filter(function(c){ return c && !picked[c.id]; });
+    return ordered.concat(rest);
+  }
   function renderNowPanel(){
     var panel = $("#nowPanel"); if(!panel){ return; }
     panel.hidden = !apiOn();
@@ -9240,7 +9504,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       uncertain: (br.uncertainties || []).join("；"), sources: (br.evidence || []).slice(0, 3),
       disposition: it.disposition || "pending", taskState: it.taskState || "pending",
       feedbackItems: it.feedbackItems || [], inputs: judgmentInputs(it.judgment), judgment: it.judgment || null,
-      group: it.judgment ? it.judgment.group : null, woken: !!(it.judgment && it.judgment.woken) };
+      group: it.judgment ? it.judgment.group : null, woken: !!(it.judgment && it.judgment.woken),
+      brake: it.brake && typeof it.brake === "object" ? it.brake : null };
   }
   /* judge4：判断卡「判断输入」四芯片直接用服务端 params（未设显示「未设」，来源非你确认的标「推断/默认」） */
   var J_LBL = { capacity:{ ok:"够", tight:"紧", full:"满了" }, context:{ work:"工作", commute:"通勤", home:"居家", rest:"休息" }, relation:{ core:"核心", mid:"周边", low:"外围" }, timing:{ yes:"合适", later:"可延后", no:"不行" } };
@@ -9256,13 +9521,19 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function applyFeedCards(v, d){
     cardReasonLabels = d && d.cardFeedbackReasons || {};
     if(d && d.judgment){ S.judge = { params: d.judgment.params, source: d.judgment.source, counts: d.judgment.counts }; }
-    S.cards = v;
-    v.forEach(function(c){
+    /* 批次3 ④：recipe.slots 非空时按 order 排卡片，并把 slot.text 挂在对应卡片上做一句话概述 */
+    S.cards = applyFeedRecipe(v, d);
+    S.cards.forEach(function(c){
       var kinds = (c.feedbackItems || []).map(function(f){ return f.kind; });
       if(kinds.indexOf("not_interested") >= 0){ S.feedback[c.id] = "不感兴趣"; }
       else if(kinds.indexOf("dismiss") >= 0){ S.feedback[c.id] = "忽略"; }
       else if(S.feedback[c.id] !== "有用"){ delete S.feedback[c.id]; }
     });
+    /* 批次3 ②：feed 响应自带 brakes（只用它先渲染），再按合同拉一次 GET /api/tomorrow/brakes 补 overrides */
+    BRAKE_BY_TASK = {};
+    rememberBrakeGates(d && d.brakes);
+    S.cards.forEach(function(c){ rememberBrakeGates(c.brake ? [c.brake] : null); });
+    fetchBrakes();
   }
   var EXEC_MAP = { running:{cls:"tag-run",label:"执行 · 执行中",key:"running"}, succeeded:{cls:"tag-ok",label:"执行 · 执行完成",key:"succeeded"}, failed:{cls:"tag-fail",label:"执行 · 执行失败",key:"failed"}, queued:{cls:"tag-mute",label:"执行 · 排队中",key:"queued"}, needs_reconciliation:{cls:"tag-fail",label:"执行 · 结果待核对",key:"failed"} };
   var DISP_MAP = { done:{cls:"tag-ok",label:"处置 · 已完成",key:"done"}, deferred:{cls:"tag-later",label:"处置 · 延后",key:"deferred"}, pending:{cls:"tag-now",label:"处置 · 待处置",key:"pending"} };
