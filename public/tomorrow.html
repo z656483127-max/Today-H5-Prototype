@@ -7698,6 +7698,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function convById(id){ return S.convs.filter(function(c){ return c.id === id; })[0] || null; }
   function convMain(){ return S.convs.filter(function(c){ return c.kind === "main"; })[0]; }
   if(!convById(S.activeConv)){ S.activeConv = "main"; }
+  /* M14：首屏拉主对话后端历史——仅本机还没有真实对话时（≤1 条=只有开场清单）加载后端；
+     有旧对话快照则信任本机（不叠加，Codex 契约：旧历史先核归属）。两档延迟：session 初始化需数秒。 */
+  function tryLoadMainHistory(){ var cm = convMain(); if(apiOn() && cm && convMsgs(cm).length <= 1){ loadConvHistory("main"); } }
+  setTimeout(tryLoadMainHistory, 6000);
+  setTimeout(tryLoadMainHistory, 14000);
   var convFrags = {};
   var convQuery = { sb:"", dr:"" };
   function convMsgs(conv){
@@ -7798,6 +7803,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     } else {
       chatBody.innerHTML = sideStarterHtml();
       rebindChat();
+      loadConvHistory(id); /* M14：旁聊后端历史（有则插入 starter 之后；无则保持） */
       persistConv(target);
     }
     save();
@@ -8814,11 +8820,39 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
     return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
   }
-  function serverRespond(text){
+  function serverRespond(text, turnId){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
     if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, true) : chatTurn(text);
+    return wantsPlan(text) ? planTurn(text, true) : chatTurn(text, turnId);
+  }
+  /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
+     倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
+  function loadConvHistory(convId){
+    if(!apiOn()){ return; }
+    var id = convId || "main";
+    TomorrowAPI.get("/api/tomorrow/messages?conversationId=" + encodeURIComponent(id) + "&limit=20").then(function(m){
+      var items = (m && (m.items || m.messages)) || [];
+      if(!items.length){ return; }
+      var list = items.slice().reverse();
+      // 后端有历史 → 先清掉开场清单再渲染（避免开场与历史混排）
+      if(S.activeConv === id && chatBody){ chatBody.innerHTML = ""; }
+      list.forEach(function(it){
+        var text = it && it.text;
+        if(!text) { return; }
+        if(it.role === "assistant"){
+          var bw = document.createElement("div");
+          bw.className = "msg bot";
+          bw.innerHTML = '<div class="who"><span class="who-name">Tomorrow</span></div><div class="bubble"></div>';
+          $(".bubble", bw).textContent = text;
+          ensureMsgId(bw);
+          chatBody.appendChild(bw);
+        } else {
+          addUserMsg(text);
+        }
+      });
+      scrollDrawer();
+    }).catch(function(){ /* 后端历史拉不到（离线/未接）→ 本机内容照常 */ });
   }
   function botBubble(){
     var wrap = document.createElement("div");
@@ -8837,10 +8871,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         setStatus(STATUS_IDLE); setAvatarState("idle"); scrollDrawer();
       } };
   }
-  function addRetry(wrap, text){
+  function addRetry(wrap, text, turnId){
     var btn = document.createElement("button");
     btn.className = "btn btn-ghost"; btn.type = "button"; btn.textContent = "重试"; btn.style.marginTop = "6px";
-    btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text); });
+    btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text, turnId); });
     wrap.appendChild(btn);
   }
   function doMemoryIntent(mi){
@@ -8861,13 +8895,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   var serverAbort = null;
-  function chatTurn(text){
+  function chatTurn(text, turnId){
     var b = botBubble();
     streaming = true; streamWrap = b.wrap; streamDoneCb = null; refreshSend();
     setStatus("正在回复…"); setAvatarState("thinking");
     var ctl = new AbortController(); serverAbort = ctl;
+    // Codex M14 接线：conversationId=当前会话（主/旁聊隔离）；turnId 复用=同轮重试（后端不重复落盘）
+    var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
+    var convId = S.activeConv || "main";
     var model = null, out = "", gotDelta = false;
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true }, ctl.signal).then(function(resp){
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){ throw new Error(j.message || ("聊天请求失败（" + resp.status + "）")); });
       }
@@ -8895,7 +8932,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(b.typing.parentNode){ b.typing.remove(); }
       b.wrap.classList.remove("streaming");
       b.txt.textContent = (out ? out + "\n\n" : "") + (aborted ? "（已停止生成）" : ("没连上 Tomorrow 的回复服务：" + ((e && e.message) || e) + "。这条没有被处理。"));
-      if(!aborted){ addRetry(b.wrap, text); }
+      if(!aborted){ addRetry(b.wrap, text, tid); }
       streaming = false; streamWrap = null; streamTimer = null; refreshSend();
       setStatus(STATUS_IDLE); setAvatarState("idle");
       return aborted ? out : "刚才没连上服务，这句没处理成。";
