@@ -1,4 +1,5 @@
 // 聊天入口：按账号与会话持久化，使用 SSE 传输回复。
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { createHash } from 'node:crypto';
 import { uid, now } from '@/lib/store';
 import { BillingDispatchError, createProviderDispatch } from '@/server/tomorrow/billing/providerDispatch.js';
@@ -174,11 +175,10 @@ function chunkText(text) {
 export async function POST(req) {
   const session=ownerSession(req);
   if(!session.ok)return session.response;
-  let body;
-  try { body = await req.json(); } catch {
-    return Response.json({ ok: false, object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400, headers: session.headers });
-  }
-  if (!body || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) {
+  const parsed = await parseJsonObject(req);
+  if (!parsed.ok) return Response.json({ ok: false, ...parsed.error }, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  if (typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) {
     return Response.json({ ok: false, object: 'error', code: 'demo.invalid_input', message: 'text 需为1–2000字的非空文本' }, { status: 400, headers: session.headers });
   }
   const text=body.text.trim();

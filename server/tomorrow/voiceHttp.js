@@ -1,4 +1,5 @@
 import { ownerSession } from './ownerRead.js';
+import { parseJsonObjectText } from './parseJsonObject.js';
 
 const audioTypes = new Set(['audio/webm', 'audio/wav', 'audio/mpeg', 'audio/ogg', 'audio/mp4']);
 const maxAudioBytes = 8 * 1024 * 1024;
@@ -93,13 +94,10 @@ export function createVoiceHandler(kind, provider, env = process.env) {
     let bytes = Buffer.concat(chunks);
     let input;
     if (!asr) {
-      let text;
-      try {
-        text = JSON.parse(bytes.toString('utf8'))?.text?.trim();
-      } catch (_) {
-        /* fallthrough */
-      }
-      if (typeof text !== 'string' || !text || text.length > 2000) {
+      const parsed = parseJsonObjectText(bytes.toString('utf8'));
+      if (!parsed.ok) return error(parsed.status, parsed.error.code, parsed.error.message);
+      const text = typeof parsed.body.text === 'string' ? parsed.body.text.trim() : '';
+      if (!text || text.length > 2000) {
         return error(400, 'voice.invalid_input', '请输入 1 至 2000 字的朗读文本');
       }
       input = { text };

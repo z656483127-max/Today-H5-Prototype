@@ -4,6 +4,7 @@
 //        graduate 走毕业闭环 graduateCandidate（decide graduate + 候选记忆 inferred→confirmed）
 // 红线：候选是推断，文案带推断口吻；不自动写记忆。
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { findCandidates } from '@/server/tomorrow/discovery/finder';
 import { saveCandidates, listPending, hasStalePending, decideCandidate } from '@/server/tomorrow/discovery/candidateStore';
 import { graduateCandidate } from '@/server/tomorrow/discovery/graduate';
@@ -42,8 +43,9 @@ function failedDecision(result, headers) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch { body = {}; }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json({ ok: false, ...parsed.error }, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   const candidateId = typeof body?.candidateId === 'string' ? body.candidateId : '';
   const decision = body?.decision;
   if (!candidateId || !['ack', 'deny', 'graduate'].includes(decision)) {

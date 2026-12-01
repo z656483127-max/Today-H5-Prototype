@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
 import { readPushCandidates, recheckPushCandidate } from '@/server/tomorrow/pushCandidates';
@@ -23,9 +24,10 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body;
-  try { body = await request.json(); } catch { body = {}; }
-  if (body && typeof body === 'object' && (body.endpoint || (body.action === 'send'))) {
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  if (body.endpoint || body.action === 'send') {
     if (body.endpoint) {
       // 订阅
       const r = pushService.upsertSubscription({ actor: session.actor, subscription: body });

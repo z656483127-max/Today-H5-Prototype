@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import {storeForOwner} from '@/server/tomorrow/authn/ownerStore';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {cancelRun,retryRun,resumeRun,readbackRun,clarifyRun,acceptRun,questionsOf} from '@/server/tomorrow/runService';
@@ -21,9 +22,11 @@ export async function GET(request,{params}){
 export async function POST(request,{params}){
   const session=ownerSession(request);if(!session.ok)return session.response;
   const store=storeForOwner(session.actor);
-  const runId=(await params).runId;let body;
-  try{body=await request.json();}catch{return Response.json(errorBody(ERROR_CODE.INVALID_JSON,'无效JSON'),{status:400});}
-  if(!body||!['cancel','retry','clarify','freeze','recover'].includes(body.action))return Response.json(errorBody(ERROR_CODE.INVALID_ACTION,'不支持的action'),{status:400});
+  const runId = (await params).runId;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  if(!['cancel','retry','clarify','freeze','recover'].includes(body.action))return Response.json(errorBody(ERROR_CODE.INVALID_ACTION,'不支持的action'),{status:400});
   if(body.action==='recover')return reply(await resumeRun(store,{runId,actor:session.actor}),session.headers);
   if(body.action==='clarify')return reply(await clarifyRun(store,{runId,actor:session.actor,draftVersion:body.draftVersion,itemIndex:body.itemIndex,when:body.when,note:body.note,revisionId:body.revisionId}),session.headers);
   if(body.action==='freeze'){

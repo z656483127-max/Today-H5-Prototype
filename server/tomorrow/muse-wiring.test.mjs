@@ -134,6 +134,24 @@ test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍�
   assert.ok(notices[0].includes('503'));
 });
 
+test('Muse 撤回保留旧长 ID 和 URL 特殊字符，短路径同样要求服务端撤回回执', async () => {
+  const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const helper = live.slice(live.indexOf('  function withdrawFeedback('), live.indexOf('  function appendCardFeedbackControls('));
+  const headers = live.slice(live.indexOf('  function apiSessionHeader('), live.indexOf('  var TomorrowAPI ='));
+  const calls = [];
+  const context = vm.createContext({ apiSend: async (...args) => { calls.push(args); return { ok:true }; } });
+  // Only load the withdrawal function. The adjacent card UI depends on the DOM.
+  vm.runInContext(helper.slice(0, helper.indexOf('\n  }') + 4) + headers, context);
+  for (const id of ['f'.repeat(2000), '反馈'.repeat(64), '..', 'key.rsc', '_NEXTSEP_example']) {
+    await context.withdrawFeedback(id);
+    const [method, path, body] = calls.pop();
+    assert.equal(method, 'DELETE');
+    assert.equal(path, '/api/tomorrow/feedback');
+    assert.equal(body.id, id);
+    assert.equal(context.apiSessionHeader(null, method, path)['x-tomorrow-withdrawal-receipt'], '1');
+  }
+});
+
 function voicePlaybackFixture() {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
   const start = html.indexOf('  function voiceWsOnMessage(');

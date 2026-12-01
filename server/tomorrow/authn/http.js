@@ -4,6 +4,7 @@ import {
   secureSessionTransport, sessionCookie,
 } from './index.js';
 import { defaultLoginLimiter, loginClientIp } from './loginLimiter.js';
+import { parseJsonObjectText } from '../parseJsonObject.js';
 
 const PRIVATE = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
 const MAX_BODY_BYTES = 4096;
@@ -40,7 +41,8 @@ function jsonRequest(request) {
 }
 
 async function readJson(request) {
-  if (!jsonRequest(request) || !request.body || Number(request.headers.get('content-length')) > MAX_BODY_BYTES) return null;
+  const invalidRequest = { ok: false, status: 400, error: { code: 'authn.invalid_input', message: '请提交有效的 JSON 请求' } };
+  if (!jsonRequest(request) || !request.body || Number(request.headers.get('content-length')) > MAX_BODY_BYTES) return invalidRequest;
   const stream = request.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let length = 0;
@@ -52,14 +54,13 @@ async function readJson(request) {
       length += value.byteLength;
       if (length > MAX_BODY_BYTES) {
         await stream.cancel();
-        return null;
+        return invalidRequest;
       }
       raw += decoder.decode(value, { stream: true });
     }
-    const body = JSON.parse(raw + decoder.decode());
-    return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
+    return parseJsonObjectText(raw + decoder.decode());
   } catch {
-    return null;
+    return invalidRequest;
   } finally {
     stream.releaseLock();
   }
@@ -75,9 +76,11 @@ export function createAuthnHandlers({ env = process.env, now = Date.now, limiter
     async login(request) {
       const blocked = mutationGuard(request, env);
       if (blocked) return blocked;
-      const body = await readJson(request);
-      const username = normalizeUsername(body?.username);
-      if (!username || typeof body?.password !== 'string' || !body.password || Buffer.byteLength(body.password) > 72) {
+      const parsed = await readJson(request);
+      if (!parsed.ok) return error(parsed.status, parsed.error.code, parsed.error.message);
+      const { body } = parsed;
+      const username = normalizeUsername(body.username);
+      if (!username || typeof body.password !== 'string' || !body.password || Buffer.byteLength(body.password) > 72) {
         return error(400, 'authn.invalid_input', '请输入有效账号和密码');
       }
       const limit = limiter.allow(loginClientIp(request, env), username);
@@ -88,7 +91,8 @@ export function createAuthnHandlers({ env = process.env, now = Date.now, limiter
     async logout(request) {
       const blocked = mutationGuard(request, env);
       if (blocked) return blocked;
-      if (!await readJson(request)) return error(400, 'authn.invalid_input', '请提交 JSON');
+      const parsed = await readJson(request);
+      if (!parsed.ok) return error(parsed.status, parsed.error.code, parsed.error.message);
       return respond(logoutAccount(request, { env, now }), request, { env, clear: true });
     },
 
@@ -97,9 +101,9 @@ export function createAuthnHandlers({ env = process.env, now = Date.now, limiter
       if (blocked) return blocked;
       const session = authenticateRequest(request, { env, now });
       if (!session.ok) return respond(session, request, { env });
-      const body = await readJson(request);
-      if (!body) return error(400, 'authn.invalid_input', '请提交 JSON');
-      return respond(await changePassword(request, body, { env, now }), request, { env, rotate: true });
+      const parsed = await readJson(request);
+      if (!parsed.ok) return error(parsed.status, parsed.error.code, parsed.error.message);
+      return respond(await changePassword(request, parsed.body, { env, now }), request, { env, rotate: true });
     },
   };
 }

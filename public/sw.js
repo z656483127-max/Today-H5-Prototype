@@ -110,7 +110,7 @@ self.addEventListener('notificationclose', (event) => {
   const endpoint = (event.notification.data && event.notification.data.endpoint) || '';
   if (endpoint) {
     try {
-      fetch('/api/tomorrow/push/interrupted', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
+      fetch('/api/tomorrow/push/interrupted', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
     } catch (e) { /* 回写失败不影响 */ }
   }
 });

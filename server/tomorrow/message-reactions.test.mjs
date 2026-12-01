@@ -94,15 +94,29 @@ test('Muse click → replacement → clean history restore → withdrawal keeps 
   const fresh = () => withMessageReactions(page, store.fresh(), 'owner-a', 'main').items[0];
   const tick = () => new Promise((resolve) => setImmediate(resolve));
   const wrap = { classList: { contains: () => false }, getAttribute: () => 'm1', querySelector: () => null };
-  let seq = 0;
+  const endpoint = '/api/tomorrow/feedback';
+  const unicodeId = '反馈'.repeat(64);
+  const nextIds = ['f1', unicodeId];
+  const withdrawals = [];
   const S = { activeConv: 'main', msgFeedback: [] };
   const ctx = vm.createContext({
     S, reactionContract: contract, reactionRevision: 0, sendingReactions: new Set(),
-    apiOn: () => true, ensureMsgId: () => 'm1', bubbleText: () => 'hello', fbNewId: () => 'f' + (++seq),
+    apiOn: () => true, ensureMsgId: () => 'm1', bubbleText: () => 'hello', fbNewId: () => nextIds.shift(),
     save() {}, renderFeedbackPanel() {}, $$: () => [], fbPainters: {},
-    TomorrowAPI: { endpoints: { feedback: '/feedback' }, post: async (...args) => saved(...args),
-      del: async (url) => store.revokeFeedback({ actor: 'owner-a', feedbackId: url.split('/').at(-1) }).ok },
+    TomorrowAPI: { endpoints: { feedback: endpoint }, post: async (...args) => saved(...args) },
+    apiSend: async (method, url, body) => {
+      assert.equal(method, 'DELETE');
+      const id = body === undefined ? decodeURIComponent(url.split('/').at(-1)) : body.id;
+      assert.equal(url, body === undefined ? endpoint + '/' + encodeURIComponent(id) : endpoint);
+      withdrawals.push([url, id]);
+      const result = store.revokeFeedback({ actor: 'owner-a', feedbackId: id });
+      return { ok: result.ok, status: result.ok ? 200 : 404 };
+    },
   });
+  const helperStart = markup.indexOf('  function withdrawFeedback(');
+  const helperEnd = markup.indexOf('  function appendCardReasonPicker(', helperStart);
+  assert.ok(helperStart > 0 && helperEnd > helperStart);
+  vm.runInContext(markup.slice(helperStart, helperEnd), ctx);
   const start = markup.indexOf('  function removeRecord(');
   const end = markup.indexOf('  var FB_THUMB', start);
   assert.ok(start > 0 && end > start);
@@ -125,4 +139,5 @@ test('Muse click → replacement → clean history restore → withdrawal keeps 
   await tick();
   assert.equal(fresh().reactions.length, 0);
   assert.equal(S.msgFeedback.length, 0);
+  assert.deepEqual(withdrawals, [[endpoint + '/legacy', 'legacy'], [endpoint + '/f1', 'f1'], [endpoint, unicodeId]]);
 });

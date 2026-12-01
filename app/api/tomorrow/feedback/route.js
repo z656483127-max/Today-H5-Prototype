@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { defaultFeedbackStore, pickFeedbackAxes } from '@/server/tomorrow/feedback';
+import { validNewFeedbackId } from '@/server/tomorrow/feedbackId';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
-import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { recordFeedbackSaved } from '@/server/tomorrow/events/ingest';
+import { withdrawFeedback } from '@/server/tomorrow/withdrawFeedback';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,10 +19,13 @@ export const dynamic = 'force-dynamic';
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'请求必须为对象' }, { status:400 });
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  const feedbackId = body.id === undefined ? body.feedbackId : body.id;
+  if ((feedbackId !== undefined && !validNewFeedbackId(feedbackId)) ||
+      (body.id !== undefined && body.feedbackId !== undefined && body.id !== body.feedbackId)) {
+    return NextResponse.json(errorBody('demo.invalid_input', '反馈 ID 无效、超过 128 个字符或两个 ID 不一致'), { status: 400, headers: session.headers });
   }
   if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !body.taskId.trim())) {
     return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'taskId非法' }, { status:400 });
@@ -35,7 +41,7 @@ export async function POST(request) {
   }
   const fb = defaultFeedbackStore();
   const r = fb.recordFeedback({
-    feedbackId: typeof body.id === 'string' && body.id ? body.id : null,
+    feedbackId,
     taskId: body.taskId || null,
     theme,
     kind: body.kind,
@@ -61,4 +67,12 @@ export async function POST(request) {
   }
   const qc = fb.qualityCounts({ actor: session.actor });
   return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: r.created, qualityCounts: qc.ok ? qc.counts : null });
+}
+
+export async function DELETE(request) {
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+  return withdrawFeedback(request, session, parsed.body.id);
 }

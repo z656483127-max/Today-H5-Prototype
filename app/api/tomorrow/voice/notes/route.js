@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession, readForOwner } from '@/server/tomorrow/ownerRead';
 import { saveVoiceNote, listVoiceNotes, validVoiceNote } from '@/server/tomorrow/voiceNotes';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -13,13 +14,9 @@ export const dynamic = 'force-dynamic';
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch (e) {
-    return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status:400, headers:session.headers });
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return Response.json(errorBody('demo.invalid_input', '请求必须为对象'), { status:400, headers:session.headers });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   if (!validVoiceNote({ text: body.text, operationId: body.operationId })) {
     return Response.json(errorBody('demo.invalid_input', 'text 非空且 ≤2000 字，operationId 必填（≤128）'), { status:400, headers:session.headers });
   }

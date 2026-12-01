@@ -1,4 +1,5 @@
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { createDefaultCalendarStore } from '@/server/tomorrow/calendarStore';
 import { relationOf, bucketGroupOf, entryStartAtOf, deriveCalendarEntries, CALENDAR_BUCKETS, CALENDAR_RULE_NOTE } from '@/server/tomorrow/calendarRelation';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -35,13 +36,9 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body;
-  try { body = await request.json(); } catch {
-    return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return Response.json(errorBody('demo.invalid_input', '日历条目必须是对象'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   let input;
   const inferredRequest = body.action === 'derive';
   if (inferredRequest) {

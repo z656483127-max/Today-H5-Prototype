@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
@@ -119,14 +120,12 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body;
-  try { body = await request.json(); } catch {
-    return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
-  const b = (body && typeof body === 'object' && !Array.isArray(body)) ? body : {};
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const r = upsertConvo(session.actor, {
-    id: typeof b.id === 'string' && b.id ? b.id : '',
-    title: b.title,
+    id: typeof body.id === 'string' && body.id ? body.id : '',
+    title: body.title,
   });
   if (!r.ok) {
     const status = r.code === 'storage_error' ? 503 : 400;

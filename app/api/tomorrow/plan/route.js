@@ -1,4 +1,5 @@
 import {storeForOwner,ownedOperationId} from '@/server/tomorrow/authn/ownerStore';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {acceptConfiguredRun,questionsOf,runIdOf} from '@/server/tomorrow/runService';
 import {createHash} from 'node:crypto';
@@ -6,8 +7,10 @@ import {createMessageStore,validMessageKey} from '@/server/tomorrow/messageStore
 export const dynamic='force-dynamic';
 export async function POST(request){
   const session=ownerSession(request);if(!session.ok)return session.response;
-  let body;try{body=await request.json();}catch{return Response.json({object:'error',code:'demo.invalid_json',message:'无效JSON'},{status:400});}
-  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['text','operationId','memoryRefs','conversationId','turnId'].includes(k)))return Response.json({object:'error',code:'demo.invalid_input',message:'只接受文本、操作ID和显式引用；模式由服务端决定'},{status:400});
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if(Object.keys(body).some(k=>!['text','operationId','memoryRefs','conversationId','turnId'].includes(k)))return Response.json({object:'error',code:'demo.invalid_input',message:'只接受文本、操作ID和显式引用；模式由服务端决定'},{status:400});
   const scoped = 'conversationId' in body || 'turnId' in body;
   if (scoped && (!validMessageKey(body.conversationId) || typeof body.turnId !== 'string' ||
       !/^[A-Za-z0-9._-]{1,64}$/.test(body.turnId) || 'operationId' in body)) {

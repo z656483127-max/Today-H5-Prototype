@@ -1,4 +1,5 @@
 import { store } from '@/server/store';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { boardOf, recordOutcome, projectRecord, growthEventIdOf, OUTCOME_EVENT_KIND, GRID_TYPES, GRID_LAYERS, STAGE_ZONES, OUTCOMES } from '@/server/tomorrow/insightBoard';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -64,10 +65,9 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body;
-  try { body = await request.json(); } catch {
-    return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const d = db();
   const rows = d.prepare('SELECT * FROM insight_board WHERE actor=?').all(session.actor);
   const r = recordOutcome({ records: rows, recordId: typeof body.recordId === 'string' ? body.recordId : '', outcome: body.outcome });

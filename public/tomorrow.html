@@ -3449,7 +3449,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function apiSessionHeader(token, method, path){
     var h = {};
     if(token){ h["x-p5-session"] = token; }
-    if(method === "DELETE" && path.indexOf("/api/tomorrow/feedback/") === 0){ h["x-tomorrow-withdrawal-receipt"] = "1"; }
+    if(method === "DELETE" && (path === "/api/tomorrow/feedback" || path.indexOf("/api/tomorrow/feedback/") === 0)){ h["x-tomorrow-withdrawal-receipt"] = "1"; }
     return h;
   }
   var TomorrowAPI = {
@@ -3611,10 +3611,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var chain = Promise.resolve(), removed = 0;
     pending.forEach(function(rec){
       chain = chain.then(function(){
-        var path = TomorrowAPI.endpoints.feedback + "/" + encodeURIComponent(rec.id);
-        var deletion = rec.kind === "reaction" && !rec.synced
-          ? apiSend("DELETE", path).then(function(r){ return r.ok || r.status === 404; })
-          : TomorrowAPI.del(path);
+        var deletion = withdrawFeedback(rec.id).then(function(r){
+          return r.ok || (rec.kind === "reaction" && !rec.synced && r.status === 404);
+        });
         return deletion.then(function(ok){
           if(ok){
             var i = S.msgFeedback.indexOf(rec);
@@ -5202,6 +5201,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var HELD_TITLE = { TIMING_NO:"延后 · 时机不行", CAP_OVER:"延后 · 超出此刻容量", CTX_MISMATCH:"延后 · 换个场合再给", USER_DEFERRED:"延后 · 你标记的稍后",
     REL_TOO_FAR:"延后 · 关系较远", USER_MARKED:"不给 · 你标记的", SUPPRESSED:"不给 · 屏蔽规则", EXEC_FAILED:"没给 · 执行未完成" };
   var cardReasonLabels = {};
+  function withdrawFeedback(id){
+    var path = "/api/tomorrow/feedback";
+    // Keep generated IDs on the existing route. Send legacy or URL-sensitive IDs verbatim in JSON.
+    if(typeof id === "string" && id.length <= 128 && /^[a-z0-9][a-z0-9_\/-]*$/i.test(id)){
+      return apiSend("DELETE", path + "/" + encodeURIComponent(id));
+    }
+    return apiSend("DELETE", path, { id:id });
+  }
   function appendCardReasonPicker(el){
     if(!Object.keys(cardReasonLabels).length){ return; }
     var select = document.createElement("select");
@@ -5243,7 +5250,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     function undo(records){
       return Promise.all(records.map(function(f){
-        return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(f.id));
+        return withdrawFeedback(f.id);
       })).then(function(results){
         var failed = results.find(function(r){ return !r.ok; });
         showToast(failed ? "未能全部撤回：" + apiErr(failed) : "已撤回所选反馈");
@@ -9792,7 +9799,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var kind = v === "不感兴趣" ? "not_interested" : "dismiss";
     var rec = (c.feedbackItems || []).find(function(f){ return f.kind === kind; });
     if(rec){
-      return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(rec.id)).then(function(r){ if(afterWrite(r, "已撤回反馈", ["page-today"])){ delete S.feedback[c.id]; } });
+      return withdrawFeedback(rec.id).then(function(r){ if(afterWrite(r, "已撤回反馈", ["page-today"])){ delete S.feedback[c.id]; } });
     }
     return apiSend("POST", "/api/tomorrow/feedback", { taskId: c.taskId || c.id, kind: kind, reasonCode: reasonCode }).then(function(r){
       afterWrite(r, "已记下你的反馈：" + v + (kind === "not_interested" ? "（同主题会降为简洁形态，可撤回）" : "（这张降为不给，可撤回）"), ["page-today"]);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { anchorExtractMeta } from '@/server/tomorrow/anchorCheck';
@@ -31,12 +32,9 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  let parseFailed = false;
-  try { body = await request.json(); } catch { parseFailed = true; }
-  if (parseFailed || !body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   if (typeof body.text !== 'string' || !body.text.trim()) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'text required' }, { status: 400 });
   }
@@ -62,9 +60,10 @@ export async function POST(request) {
 export async function PATCH(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body.id !== 'string' || !body.id) {
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if (typeof body.id !== 'string' || !body.id) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'id required' }, { status: 400 });
   }
   const r = removePending(session.actor, body.id);

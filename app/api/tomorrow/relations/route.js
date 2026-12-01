@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createRelationStore } from '@/server/tomorrow/relationGraph';
@@ -54,11 +55,9 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   const store = createRelationStore();
   let r;
   if (body.mode === 'decay') {
@@ -75,11 +74,9 @@ export async function POST(request) {
 export async function DELETE(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   const r = createRelationStore().revoke(session.actor, { from: body.from, to: body.to, kind: body.kind, depth: body.depth });
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.' + r.code, message: r.message }, { status: STATUS[r.code] || 500 });
   // 期三真删级联：删关系 → 反查投影 → 墓碑 + 级联 + system 事件

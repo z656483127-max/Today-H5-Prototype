@@ -4,9 +4,18 @@ import path from 'node:path';
 
 export const dynamic = 'force-dynamic';
 
-// M5-1 健康检查（只读探针，Codex P1-2 修正）
-// 约束：**不得触发** store 初始化（migrations/seed/backfill/events ingest 都可能写库）
-// 做法：以 readOnly 打开 SQLite，仅执行 SELECT 1；不 import '@/server/store'
+// 首次业务请求会递归建立目录。探针只检查已有的最近一级父目录，不触发迁移或种子写入。
+function checkInitializationDirectory(dataDir) {
+  let dir = path.resolve(dataDir);
+  while (!fs.lstatSync(dir, { throwIfNoEntry: false })) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('Data directory has no accessible parent');
+    dir = parent;
+  }
+  if (!fs.statSync(dir).isDirectory()) throw new Error('Data directory path is not a directory');
+  fs.accessSync(dir, fs.constants.W_OK | fs.constants.X_OK);
+}
+
 export async function GET() {
   const startedAt = process.env.__APP_STARTED_AT ? Number(process.env.__APP_STARTED_AT) : null;
   const backend = process.env.STORE_BACKEND === 'json' ? 'json' : 'sqlite';
@@ -17,44 +26,56 @@ export async function GET() {
 
   // 数据目录与 server/store 同口径：STORE_DATA_DIR 优先，回退 cwd/data（隔离实例的健康探针必须看自己的库）
   const dataDir = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
-  if (backend === 'json') {
-    const p = path.join(dataDir, 'app.db.json');
-    try {
-      const raw = fs.readFileSync(p, 'utf8');
-      JSON.parse(raw); // 只读校验，不写回
-      db = 'ok';
-    } catch (e) {
-      db = 'error';
-      dbError = String(e && e.message).slice(0, 200);
-    }
-  } else {
-    const dbPath = path.join(dataDir, 'app.sqlite');
-    if (!fs.existsSync(dbPath)) {
-      db = 'error';
-      dbError = 'database file missing (not initialized yet)';
-    } else {
-      try {
-        const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
-        const conn = new DatabaseSync(dbPath, { readOnly: true });
-        try {
-          const row = conn.prepare('SELECT 1 AS ok').get();
-          const u = conn.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table'").get();
-          probe = { select1: row?.ok === 1, tables: u?.c ?? null };
-          db = probe.select1 ? 'ok' : 'unexpected';
-        } finally {
-          conn.close();
+  const dbPath = path.join(dataDir, backend === 'json' ? 'app.db.json' : 'app.sqlite');
+  try {
+    const DatabaseSync = backend === 'sqlite' ? process.getBuiltinModule('node:sqlite').DatabaseSync : null;
+    if (!fs.lstatSync(dbPath, { throwIfNoEntry: false })) {
+      checkInitializationDirectory(dataDir);
+      if (backend === 'sqlite') {
+        const hasSidecar = ['-wal', '-shm', '-journal'].some(suffix =>
+          fs.lstatSync(dbPath + suffix, { throwIfNoEntry: false })
+        );
+        // 业务请求可能刚建好主库和日志。只把仍缺主库的日志认作故障。
+        if (hasSidecar && !fs.lstatSync(dbPath, { throwIfNoEntry: false })) {
+          throw new Error('SQLite journal exists without the database file');
         }
-      } catch (e) {
-        db = 'error';
-        dbError = String(e && e.message).slice(0, 200);
+      }
+      db = 'initializing';
+    } else if (!fs.statSync(dbPath).isFile()) {
+      throw new Error('Database path is not a regular file');
+    } else if (backend === 'json') {
+      const data = JSON.parse(fs.readFileSync(dbPath, 'utf8'));
+      // JSON 后端从首版起就直接读写这五个集合；后加的可选字段可以缺省。
+      const collections = ['batches', 'widgets', 'briefs', 'brief_preferences', 'feature_flags'];
+      for (const name of collections) {
+        if (!Array.isArray(data?.[name])) throw new Error('Invalid JSON database collection: ' + name);
+      }
+      db = 'ok';
+    } else {
+      const conn = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        const row = conn.prepare('SELECT 1 AS ok').get();
+        const u = conn.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type='table'").get();
+        probe = { select1: row?.ok === 1, tables: u?.c ?? null };
+        db = probe.select1 ? 'ok' : 'unexpected';
+        if (probe.select1 && probe.tables === 0) {
+          checkInitializationDirectory(dataDir);
+          fs.accessSync(dbPath, fs.constants.W_OK);
+          db = 'initializing';
+        }
+      } finally {
+        conn.close();
       }
     }
+  } catch (e) {
+    db = 'error';
+    dbError = String(e && e.message).slice(0, 200);
   }
 
-  const ok = db === 'ok';
+  const status = db === 'ok' || db === 'initializing' ? db : 'degraded';
   return NextResponse.json(
     {
-      status: ok ? 'ok' : 'degraded',
+      status,
       backend,
       db,
       dbError,
@@ -65,6 +86,6 @@ export async function GET() {
       startedAt,
       ts: new Date().toISOString(),
     },
-    { status: ok ? 200 : 503 }
+    { status: status === 'degraded' ? 503 : 200 }
   );
 }

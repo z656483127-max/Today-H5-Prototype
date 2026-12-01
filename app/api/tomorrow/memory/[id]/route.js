@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { memoryRequest } from '@/server/tomorrow/memoryHttp';
 import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
@@ -29,8 +30,10 @@ export async function GET(r,{params}){return normalize(await memoryRequest(r,'GE
 export async function PATCH(r,{params}){
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
   const id=(await params).id;
-  let body=null;try{body=await r.clone().json();}catch{body=null;}
-  if(body && typeof body==='object' && (body.mode==='taboo'||body.mode==='fact'||body.mode==='correct')){
+  const parsed = await parseJsonObject(r);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  if(body.mode==='taboo'||body.mode==='fact'||body.mode==='correct'){
     const ver=Number(body.version);
     if(!Number.isInteger(ver)||ver<1)return NextResponse.json({object:'error',code:'demo.invalid_input',message:'mode 操作需要 version（CAS 防误改）'},{status:400});
     const store=createMemoryStore();
@@ -39,17 +42,19 @@ export async function PATCH(r,{params}){
     if(typeof body.text!=='string')return NextResponse.json({object:'error',code:'demo.invalid_input',message:"mode:'correct' 需要 text"},{status:400});
     return modeResponse(correctFact(store,session.actor,id,ver,body.text,{source:body.source}));
   }
-  return normalize(await memoryRequest(r,'PATCH',id));
+  return normalize(await memoryRequest(r,'PATCH',id,parsed));
 }
 export async function DELETE(r,{params}){
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
   const id=(await params).id;
-  let body=null;try{body=await r.clone().json();}catch{body=null;}
-  if(body && typeof body==='object' && body.mode==='clear'){
+  const parsed = await parseJsonObject(r, { optional: true });
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  if(body.mode==='clear'){
     return modeResponse(deleteMemory(createMemoryStore(),session.actor,id,{force:true}));
   }
-  if(!body || (body.mode===undefined && body.version===undefined)){
+  if(body.mode===undefined && body.version===undefined){
     return NextResponse.json({object:'error',code:'demo.invalid_input',message:"DELETE 需要显式 mode:'clear'（真删）或 version（CAS 删除）"},{status:400});
   }
-  return normalize(await memoryRequest(r,'DELETE',id));
+  return normalize(await memoryRequest(r,'DELETE',id,parsed));
 }

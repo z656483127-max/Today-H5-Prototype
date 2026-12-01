@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
@@ -94,11 +95,9 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   const source = typeof body.source === 'string' ? body.source.trim() : '';
   if (!text) return NextResponse.json(errorBody('demo.invalid_input', 'text 不能为空'), { status: 400 });

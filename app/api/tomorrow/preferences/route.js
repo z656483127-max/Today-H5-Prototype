@@ -3,7 +3,7 @@ import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRea
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { listPrefs, upsertPref } from '@/server/tomorrow/preferences';
-import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +18,9 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const r = upsertPref(storeForOwner(session.actor), { id: typeof body.id === 'string' ? body.id : undefined, text: body.text, actor: session.actor });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 404 ? 'demo.not_found' : 'demo.invalid_input', message: r.error }, { status: r.status || 400 });
   return NextResponse.json({ object: 'preference', preference: r.preference, created: !!r.created, modified: !!r.modified });

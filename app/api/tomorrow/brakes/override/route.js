@@ -1,4 +1,5 @@
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { createBrakeStore } from '@/server/tomorrow/brake';
 import { reviewOwnedTaskBrake } from '@/server/tomorrow/brakePolicy';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
@@ -6,7 +7,9 @@ import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 export const dynamic='force-dynamic';
 export async function POST(request) {
   const session=ownerWriteSession(request);if(!session.ok)return session.response;
-  let body;try{body=await request.json();}catch{return Response.json({ok:false,code:'brake.invalid_input',message:'无效JSON'},{status:400});}
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json({ ok: false, ...parsed.error }, { status: parsed.status });
+  const { body } = parsed;
   if(typeof body?.taskId!=='string'||!body.taskId.trim())return Response.json({ok:false,code:'brake.invalid_input',message:'需要taskId'},{status:400});
   const now=Date.now(),store=createBrakeStore({now:()=>now});
   const current=reviewOwnedTaskBrake({actor:session.actor,taskId:body.taskId,now,store});
@@ -21,7 +24,9 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   const session=ownerWriteSession(request);if(!session.ok)return session.response;
-  let body;try{body=await request.json();}catch{return Response.json({ok:false,code:'brake.invalid_input',message:'无效JSON'},{status:400});}
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json({ ok: false, ...parsed.error }, { status: parsed.status });
+  const { body } = parsed;
   if(typeof body?.taskId!=='string'||!body.taskId.trim())return Response.json({ok:false,code:'brake.invalid_input',message:'需要taskId'},{status:400});
   try {
     if(!storeForOwner(session.actor).tasks.get(body.taskId))return Response.json({ok:false,code:'brake.not_found',message:'任务不存在'},{status:404});

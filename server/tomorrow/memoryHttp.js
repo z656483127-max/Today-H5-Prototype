@@ -1,4 +1,5 @@
 import {NextResponse} from 'next/server';
+import {parseJsonObject} from './parseJsonObject.js';
 import {verifyOwnerRequest,gateOwnerRequest} from './ownerRead.js';
 import {authnEnabled} from './authn/index.js';
 import {storeForOwner} from './authn/ownerStore.js';
@@ -18,7 +19,7 @@ function withProjectionReceipt(result, projection) {
   }};
   return projection.candidateAdmission ? {...result,candidateAdmission:projection.candidateAdmission} : result;
 }
-export async function memoryRequest(request, method, id) {
+export async function memoryRequest(request, method, id, parsedBody) {
   const v=verifyOwnerRequest(request), g=gateOwnerRequest(v);
   if(!g.ok)return NextResponse.json({object:'error',message:g.error,...(g.code ? {code:g.code} : {})},{status:g.status});
   const s=createMemoryStore(); let r;
@@ -27,8 +28,9 @@ export async function memoryRequest(request, method, id) {
     r=id?(q.get('view')==='history' ? s.getMemoryHistory({actor:v.actor,factId:id}) : s.get(v.actor,id))
       :s.list({actor:v.actor,scope:q.get('scope'),theme:q.get('theme'),taskId:q.get('taskId')});
   } else {
-    let b;try{b=await request.json();if(!b||typeof b!=='object'||Array.isArray(b))throw Error();}
-    catch{return NextResponse.json({object:'error',code:'invalid_input'},{status:400});}
+    const parsed = parsedBody ?? await parseJsonObject(request);
+    if (!parsed.ok) return NextResponse.json(parsed.error, {status:parsed.status});
+    const b = parsed.body;
     if(authnEnabled() && b.taskId && !storeForOwner(v.actor).tasks.get(b.taskId))return NextResponse.json({object:'error',code:'not_found'},{status:404});
     if(method==='POST'&&(b.factId!==undefined||b.version!==undefined))return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});
     if(method==='PATCH'){

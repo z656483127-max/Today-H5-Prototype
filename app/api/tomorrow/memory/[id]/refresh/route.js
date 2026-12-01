@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { refresh } from '@/server/tomorrow/memoryRefresh';
@@ -17,11 +18,10 @@ export async function POST(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const id = (await params).id;
-  let body = null;
-  let parseFailed = false;
-  try { body = await request.json(); } catch { parseFailed = true; }
-  if (parseFailed) return Response.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  const r = refresh(createMemoryStore(), session.actor, id, body && body.version, { evidence: body && body.evidence });
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  const r = refresh(createMemoryStore(), session.actor, id, body.version, { evidence: body.evidence });
   if (!r.ok) {
     return Response.json(errorBody('demo.' + r.code, r.message), { status: STATUS[r.code] || 400 });
   }

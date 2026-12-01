@@ -1,12 +1,15 @@
 import {storeForOwner,ownedOperationId} from '@/server/tomorrow/authn/ownerStore';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {confirmRun,cancelRun} from '@/server/tomorrow/runService';
 import {recordPlanConfirmed} from '@/server/tomorrow/events/ingest';
 export const dynamic='force-dynamic';
 export async function POST(request){
   const session=ownerSession(request);if(!session.ok)return session.response;
-  let body;try{body=await request.json();}catch{return Response.json({object:'error',code:'demo.invalid_json',message:'无效JSON'},{status:400});}
-  if(!body||typeof body!=='object'||!['approved','rejected'].includes(body.decision))return Response.json({object:'error',code:'demo.invalid_input',message:'decision仅approved/rejected'},{status:400});
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if(!['approved','rejected'].includes(body.decision))return Response.json({object:'error',code:'demo.invalid_input',message:'decision仅approved/rejected'},{status:400});
   const store=storeForOwner(session.actor);
   const runId=typeof body.runId==='string'?body.runId:(typeof body.operationId==='string'?store.runs.getByOperation(ownedOperationId(session.actor,body.operationId))?.id:null);
   if(!runId)return Response.json({object:'error',code:'demo.not_found',message:'run not found'},{status:404});

@@ -36,6 +36,7 @@ import { decodeMessageReaction, normalizeStoredReaction } from './messageReactio
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 import { normalizeQualityTags } from './qualityTags.js';
 import { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
+import { validNewFeedbackId } from './feedbackId.js';
 
 export { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
 
@@ -343,6 +344,9 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       reactionCode, conversationId = 'main', ...axisInput }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
+      if (feedbackId !== undefined && !validNewFeedbackId(feedbackId)) {
+        return { ok: false, ...err('invalid_input', '反馈 ID 无效或超过 128 个字符') };
+      }
       const axes = pickFeedbackAxes(axisInput);
       for (const [axis, value] of Object.entries(axes)) {
         if (typeof value !== 'string' || !FEEDBACK_AXES[axis].includes(value)) {

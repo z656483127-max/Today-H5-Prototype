@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
@@ -30,9 +31,10 @@ export async function POST(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const v = session.actor;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const store = storeForOwner(v);
-  let body = {};
-  try { body = await request.json(); } catch (e) { return err('demo.invalid_json', '无效 JSON', 400); }
+  const { body } = parsed;
   const action = typeof body.action === 'string' ? body.action.trim() : '';
   if (action === 'recover') {
     // 断点恢复：任务因进程在 Worker 认领前退出而停留 queued → 原子认领继续原任务；未知 → 对账

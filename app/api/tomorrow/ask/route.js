@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { pickQuestion, handleRefusal, createAskLog } from '@/server/tomorrow/proactiveAsk';
 import { createQuotaStore } from '@/server/tomorrow/engagementQuota';
@@ -31,11 +32,9 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = null;
-  try { body = await request.json(); } catch { body = null; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const handled = handleRefusal({ type: body.type, topic: body.topic });
   if (!handled.ok) return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: handled.message }, { status: 400 });
   const log = createAskLog().append(session.actor, {

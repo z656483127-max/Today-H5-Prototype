@@ -2,6 +2,8 @@ import {verifyRequestSession} from '../p5/auth.js';
 import {guardOwner} from './actor.js';
 import { authenticateRequest, authnEnabled, isSameOriginMutation } from './authn/index.js';
 import { storeBackend } from '../store/index.js';
+import { createActorEndpointLimiter, MAX_RATE_LIMIT_TOKEN_LENGTH, rateLimitRejection } from '../../lib/rateLimit.js';
+import { demoError } from './errorEnvelope.js';
 
 export function verifyOwnerRequest(request) {
   if (!authnEnabled()) return verifyRequestSession(request.headers.get('x-p5-session') || undefined);
@@ -17,7 +19,6 @@ export function verifyOwnerRequest(request) {
 export function gateOwnerRequest(session) {
   return authnEnabled() ? session : guardOwner(session);
 }
-import {createActorEndpointLimiter, rateLimitRejection} from '../../lib/rateLimit.js';
 
 // H10 限流接线（整合层）：每 actor 每端点（方法+路径）滑动窗口；只对写方法记次（GET 不限）。
 // 单进程内存实现（多实例一致性 UNKNOWN，与 lib/rateLimit.js 同边界）；阈值可用 RATE_LIMIT_MAX 覆盖。
@@ -32,6 +33,9 @@ function rateGate(request, actor) {
   let path = '';
   try { path = new URL(request.url).pathname; } catch (_) { path = ''; }
   const endpoint = request.method + ' ' + path;
+  if (endpoint.length > MAX_RATE_LIMIT_TOKEN_LENGTH) {
+    return demoError(414, 'demo.uri_too_long', '请求路径过长');
+  }
   return rateLimitRejection(apiLimiter.consume(actor, endpoint));
 }
 

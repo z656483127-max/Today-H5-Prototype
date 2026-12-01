@@ -11,6 +11,7 @@ import { shouldBumpObservation } from './counts.js';
 import { eventObservation } from './observation.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
 import { tagBehavior } from '../judge/behaviorTag.js';
+import { validNewFeedbackId } from '../feedbackId.js';
 
 function nowIso() { return new Date().toISOString(); }
 
@@ -171,7 +172,7 @@ function feedbackTransaction(operation) {
 
 export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...event }) {
   const digest = event.tags?.T4?.feedbackDigest;
-  if (!actor || !feedbackId || !digest) return { ok: false, code: 'invalid_input' };
+  if (!actor || !validNewFeedbackId(feedbackId) || !digest) return { ok: false, code: 'invalid_input' };
   // The finder reads the first four segments as topic/person/day/intent. Provenance belongs after them.
   const sourceKey = '||||feedback:' + hash16(feedbackId);
   const eventId = eventIdOf(actor, sourceKey);

@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createQuotaStore, quotaPhase, DEFAULT_QUOTA_N } from '@/server/tomorrow/engagementQuota';
@@ -41,9 +42,10 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
-  const topic = (body && typeof body.topic === 'string') ? body.topic.trim() : '';
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
   if (!topic) return NextResponse.json(errorBody('demo.invalid_input', 'topic 必填'), { status: 400 });
   const n = quotaNOf();
   const r = createQuotaStore().record(session.actor, topic, { quotaN: n });

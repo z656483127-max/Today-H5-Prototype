@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createProfileStore, buildPersonProfile, DEFAULT_MIN_OBS } from '@/server/tomorrow/personProfile';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
@@ -159,11 +160,9 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json(errorBody('demo.invalid_input', 'body 需为 {userName?, identity?}'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const picked = {};
   for (const f of PROFILE_FIELDS) {
     const raw = body[f.field];

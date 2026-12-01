@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import {
   SUPPRESSION_SCOPES,
   DEFAULT_TTL_MS,
@@ -18,16 +19,6 @@ export const dynamic = 'force-dynamic';
 // PATCH  ownerWriteSession：改理由/改期（已撤回规则不可改，409）。
 // DELETE ownerWriteSession：撤回（?id= 或 body.id；保留记录，不物理删除 → 可查）。
 const RULE = '屏蔽链（规则版）· 可查可改可撤回；屏蔽有期（≤30 天），不替用户做永久决定';
-
-async function jsonBody(request) {
-  try {
-    const b = await request.json();
-    if (b && typeof b === 'object' && !Array.isArray(b)) return { ok: true, body: b };
-  } catch {
-    /* fallthrough */
-  }
-  return { ok: false };
-}
 
 function view(rule, now = Date.now) {
   return { ...rule, active: isRuleActive(rule, now), revocable: ruleRevocable(rule) };
@@ -52,8 +43,8 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  const parsed = await jsonBody(request);
-  if (!parsed.ok) return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400, headers: session.headers });
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const r = createSuppressionStore().create({ ...parsed.body, actor: session.actor });
   if (!r.ok) return NextResponse.json(errorBody(r.error.code, r.error.message), { status: 400, headers: session.headers });
   return NextResponse.json({ object: 'suppressionRule', rule: view(r.rule), active: r.active, note: RULE }, { status: 201, headers: session.headers });
@@ -62,8 +53,8 @@ export async function POST(request) {
 export async function PATCH(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  const parsed = await jsonBody(request);
-  if (!parsed.ok) return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400, headers: session.headers });
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const id = typeof parsed.body.id === 'string' ? parsed.body.id.trim() : '';
   if (!id) return NextResponse.json(errorBody('demo.invalid_input', 'id 必填'), { status: 400, headers: session.headers });
   const r = createSuppressionStore().update(session.actor, id, parsed.body);
@@ -83,9 +74,10 @@ export async function DELETE(request) {
   } catch {
     id = '';
   }
-  if (!id) {
-    const parsed = await jsonBody(request);
-    if (parsed.ok && typeof parsed.body.id === 'string') id = parsed.body.id.trim();
+  if (!id || request.body !== null) {
+    const parsed = await parseJsonObject(request, { optional: true });
+    if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+    if (!id && typeof parsed.body.id === 'string') id = parsed.body.id.trim();
   }
   if (!id) return NextResponse.json(errorBody('demo.invalid_input', 'id 必填（?id= 或 JSON body）'), { status: 400, headers: session.headers });
   const r = createSuppressionStore().revoke(session.actor, id);

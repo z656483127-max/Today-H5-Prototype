@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { store } from '@/server/store';
 import { getPersona, setPersona } from '@/server/tomorrow/persona';
@@ -23,10 +24,9 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body;
-  try { body = await request.json(); } catch {
-    return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
   const r = setPersona(store, session.actor, body);
   if (!r.ok) {
     const status = r.code === 'storage_error' ? 503 : 400;

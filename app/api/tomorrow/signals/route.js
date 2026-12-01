@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractSignals } from '@/server/tomorrow/signalExtract';
@@ -25,9 +26,10 @@ export async function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try { body = await request.json(); } catch { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
-  const text = (body && typeof body.text === 'string') ? body.text : '';
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
+  const text = typeof body.text === 'string' ? body.text : '';
   if (!text.trim()) return NextResponse.json(errorBody('demo.invalid_input', 'text 必填'), { status: 400 });
   const r = extractSignals({ text });
   const obs = createProfileStore().appendObservation(session.actor, { signals: r.signals });

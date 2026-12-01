@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
@@ -15,10 +16,11 @@ export async function POST(request, { params }) {
   if (!session.ok) return session.response;
   const v = session.actor;
   const tid = String(taskId || '');
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const task = storeForOwner(session.actor).tasks.get(tid);
   if (!task) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'task not found' }, { status: 404 });
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 }); }
+  const { body } = parsed;
   const state = String(body.state || '').trim();
   const fb = defaultFeedbackStore();
   let r;

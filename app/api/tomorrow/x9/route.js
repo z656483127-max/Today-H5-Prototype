@@ -1,3 +1,4 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { ownerWriteSession, readForOwner } from '@/server/tomorrow/ownerRead';
 import { defaultX9Store } from '@/server/tomorrow/x9Store';
@@ -25,15 +26,9 @@ export function GET(request) {
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  let body = {};
-  try {
-    body = await request.json();
-  } catch (e) {
-    return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 });
-  }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json(errorBody('demo.invalid_input', '请求必须为对象'), { status: 400 });
-  }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { body } = parsed;
   const r = defaultX9Store().addX9Item(session.actor, { kind: body.kind, text: body.text });
   if (!r.ok) {
     if (r.code === 'storage_error') {
