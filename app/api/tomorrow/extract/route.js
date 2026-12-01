@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
+import { anchorExtractMeta } from '@/server/tomorrow/anchorCheck';
 import { listPending, removePending } from '@/server/tomorrow/extractStore';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ export async function POST(request) {
     actor: session.actor,
     llmImplemented: r.llmImplemented,
     mode: r.mode || null,
+    ...anchorExtractMeta(r),
     rule: r.rule,
     note: r.note,
     facts: r.facts,

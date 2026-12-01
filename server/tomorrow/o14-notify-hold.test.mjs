@@ -36,7 +36,7 @@ if (typeof module.registerHooks === 'function') {
 
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 const { screenEntry, createPushService, deriveVapidPublic } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'pushService.js')).href);
-const { guardianTick } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'pushGuardian.js')).href);
+const { normalizeRule } = await import('./suppression.js');
 
 test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} });
 
@@ -49,7 +49,8 @@ const SUB_AUTH = randomBytes(16).toString('base64url');
 
 test('候选入口契约：裁决结果必须携带 {hold, code, reason}（待接线）', () => {
   // 放行候选（无屏蔽、时机合适）
-  const pass = screenEntry({ entry: entry('t1', '工作'), rules: [], scene: 'work', hour: 10, now: () => new Date(2026, 11, 1, 10, 0).getTime() });
+  const now = new Date(2026, 11, 1, 10, 0).getTime();
+  const pass = screenEntry({ entry: entry('t1', '工作'), rules: [], scene: 'work', hour: 10, now });
   assert.ok(!pass.blocked, '前提：无屏蔽+时机合适应放行');
   // 基线失败（待接线）：放行结果没有 hold 字段
   assert.ok(typeof pass.hold === 'boolean', '❌ 待接线：放行裁决没有 hold 字段（基线行为=' + JSON.stringify(pass) + '）');
@@ -57,10 +58,14 @@ test('候选入口契约：裁决结果必须携带 {hold, code, reason}（待�
   assert.ok(typeof pass.code === 'string' && pass.reason, '放行裁决应有 code/reason');
 
   // 禁提候选
-  const blocked = screenEntry({ entry: entry('t2', '旧项目'), rules: [{ id: 'r1', text: '旧项目', active: true, revokedAt: null, createdAt: Date.now() }], scene: 'work', hour: 10, now: () => Date.now() });
+  const suppression = normalizeRule({ id: 'r1', scope: 'theme', topic: '旧项目', reason: '用户禁提' }, { actor: 'u1', now });
+  assert.ok(suppression.ok);
+  const blocked = screenEntry({ entry: entry('t2', '旧项目'), rules: [suppression.rule], scene: 'work', hour: 10, now });
   assert.ok(blocked.blocked, '前提：禁提命中应拦截');
   assert.ok(typeof blocked.hold === 'boolean', '❌ 待接线：拦截裁决没有 hold 字段');
   assert.ok(blocked.hold === true, '拦截时 hold 应为 true');
+  assert.equal(blocked.code, 'suppressed');
+  assert.match(blocked.reason, /用户禁提/);
 });
 
 test('该推只发一次：dedup 幂等 + 替身发件器记录（已具备，防回归）', async () => {

@@ -145,10 +145,14 @@ export function pushRequestOf({ subscription, payload, vapid, ttl = 60, now = Da
 
 export function screenEntry({ entry, rules = [], scene = 'work', hour = null, now = Date.now } = {}) {
   const supp = checkSuppression(rules, { taskId: entry.taskId, topic: entry.topicKey, theme: entry.topicKey }, { now });
-  if (supp.blocked) return { blocked: true, reason: '屏蔽链：' + (supp.reason || '命中') + '（可撤回）', suppression: supp };
+  if (supp.blocked) {
+    return { blocked: true, hold: true, code: 'suppressed', reason: '屏蔽链：' + (supp.reason || '命中') + '（可撤回）', suppression: supp };
+  }
   const timing = timingInfer({ scene, hour, now });
-  if (timing.decision === 'not_now') return { blocked: true, reason: timing.reason + '（时机不行不推）', timing };
-  return { blocked: false, timing };
+  if (timing.decision === 'not_now') {
+    return { blocked: true, hold: true, code: 'not_now', reason: timing.reason + '（时机不行不推）', timing };
+  }
+  return { blocked: false, hold: false, code: 'eligible', reason: timing.reason, timing };
 }
 
 // ---- 订阅存储与发送服务 ----

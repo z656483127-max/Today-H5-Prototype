@@ -127,7 +127,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   let removed = 0;
   for (const entry of snap.entries) {
     const screened = screenEntry({ entry, rules, scene, hour, now: nowMs });
-    if (screened.blocked) { skipped.push({ taskId: entry.taskId, reason: screened.reason }); continue; }
+    if (screened.hold) {
+      skipped.push({ taskId: entry.taskId, hold: true, code: screened.code, reason: screened.reason });
+      continue;
+    }
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
     if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
     const r = await pushService.deliver({

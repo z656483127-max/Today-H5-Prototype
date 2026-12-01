@@ -287,7 +287,13 @@ test('内测主链：确认、同一任务的事件和 Feed、反馈撤回一起
   assert.equal(replay.body.taskId, taskId);
   const db = globalThis.__todaySqlite;
   const projections = db.prepare("SELECT p.event_id FROM tomorrow_projections p JOIN tomorrow_events e USING(event_id) WHERE p.target=? AND p.target_id=? AND e.actor=? AND p.removed_at IS NULL");
-  assert.equal(projections.all('task', taskId, actor).length, 1);
+  const taskEvents = projections.all('task', taskId, actor);
+  assert.equal(taskEvents.length, 1);
+  const event = listEventsFor(actor).find((e) => e.event_id === taskEvents[0].event_id);
+  assert.equal(event?.tags.behavior?.value, 'inform');
+  assert.match(event.tags.behavior.basis, /明天/);
+  assert.equal(event.tags.behavior.source, 'rule');
+  assert.ok(event.tags.T5);
   const detail = await call(await taskIdRoute.GET(mk('GET', '/api/tomorrow/tasks/' + taskId), pTask(taskId)));
   assert.equal(detail.body.task.executionStatus, 'succeeded');
   const card = async () => {

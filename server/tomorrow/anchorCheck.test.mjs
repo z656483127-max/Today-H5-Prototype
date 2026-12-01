@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
+import { anchorAudit, checkModelAnchors, resolveAnchorFallback } from './anchorCheck.js';
 
 // 配置假凭据只用于走真实路径分支。所有请求由当前测试进程拦截。
 process.env.REAL_MODEL_ENABLED = '1';
@@ -21,6 +21,22 @@ test('锚点审计分别计算缺失、通过和被拒，重复命中只记一�
     expected: ['a', 'b', 'c', 'c'],
     accepted: ['a', 'a', 'b', null, 'outside'],
   }), { missingAnchorCount: 1, acceptedCount: 2, rejectedCount: 2 });
+});
+
+test('逐项锚点处置：只返回通过条目，同时区分缺引用与无效引用', () => {
+  const accepted = { id: 'good', text: source };
+  const result = resolveAnchorFallback({
+    audit: { accepted: ['good'], rejected: ['bad'] },
+    items: [accepted, { id: 'missing' }, { id: 'bad', anchored: true }],
+  });
+  assert.deepEqual(result, {
+    decisions: [
+      { id: 'good', action: 'accept' },
+      { id: 'missing', action: 'await' },
+      { id: 'bad', action: 'strip' },
+    ],
+    items: [accepted],
+  });
 });
 
 test('模型主动弃权时无候选可核对，不当作依据不足', () => {

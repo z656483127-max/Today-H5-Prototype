@@ -71,7 +71,10 @@ export async function POST(request) {
     let removed = 0;
     for (const entry of snap.entries) {
       const screened = screenEntry({ entry, rules, scene, hour: new Date(nowMs).getHours(), now: nowMs });
-      if (screened.blocked) { skipped.push({ taskId: entry.taskId, reason: screened.reason }); continue; }
+      if (screened.hold) {
+        skipped.push({ taskId: entry.taskId, hold: true, code: screened.code, reason: screened.reason });
+        continue;
+      }
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
       if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: '幂等去重：本批次已推（dedup）' }); continue; }
       const r = await pushService.deliver({

@@ -20,6 +20,8 @@ process.env.TOMORROW_SCENE_PATH = path.join(dir, 'scene-state.json');
 process.env.TOMORROW_QUOTA_PATH = path.join(dir, 'quota.json');
 process.env.TOMORROW_PROFILE_PATH = path.join(dir, 'profile.json');
 process.env.P5_SESSION_SECRET = 'route-test-secret';
+process.env.DEEPSEEK_API_KEY = 'sk-extract-route-test-only';
+process.env.DEEPSEEK_BASE_URL = 'https://extract-route.invalid';
 process.env.TOMORROW_DEMO_SESSION = '1';
 process.env.SCHEDULER_ENABLED = '0';
 delete process.env.TOMORROW_DEMO_ACTOR;
@@ -221,6 +223,48 @@ test('extract：200 模板候选（记住我 → facts 待确认不落库、llmI
   assert.ok(r.body.facts.length >= 1);
   assert.equal(r.body.facts[0].confirmed, false);
 });
+test('extract：HTTP 显式反馈锚点降级，不公开供应商错误正文', async (t) => {
+  const previous = {
+    TOMORROW_EXTRACT_MODEL: process.env.TOMORROW_EXTRACT_MODEL,
+    REAL_MODEL_ENABLED: process.env.REAL_MODEL_ENABLED,
+  };
+  process.env.TOMORROW_EXTRACT_MODEL = '1';
+  process.env.REAL_MODEL_ENABLED = '1';
+  try {
+    const mocked = t.mock.method(globalThis, 'fetch', async (url) => {
+      assert.equal(url, 'https://extract-route.invalid/chat/completions');
+      return Response.json({ choices: [{ message: { content: JSON.stringify({
+        memories: [{ content: '无依据的候选', evidence: '原文没有这个片段' }],
+      }) } }] });
+    });
+    const extract = () => extractRoute.POST(mk('POST', '/api/tomorrow/extract', {
+      body: { text: '记住：每周给团队同步进展', enqueue: false },
+    })).then(call);
+    const grounded = await extract();
+    assert.equal(grounded.status, 200);
+    assert.equal(grounded.body.mode, 'rule-fallback');
+    assert.equal(grounded.body.fallbackCode, 'insufficient_anchors');
+    assert.match(grounded.body.fallbackReason, /原文依据/);
+    assert.deepEqual(grounded.body.anchorCount, { missingAnchorCount: 1, acceptedCount: 0, rejectedCount: 1 });
+    assert.equal(grounded.body.facts.length, 1);
+    assert.match(grounded.body.facts[0].text, /每周给团队同步进展/);
+    assert.equal(grounded.body.facts[0].confirmed, false);
+
+    mocked.mock.mockImplementation(async () => new Response('私有诊断正文', { status: 503 }));
+    const provider = await extract();
+    assert.equal(provider.status, 200);
+    assert.equal(provider.body.fallbackCode, 'provider_error');
+    assert.equal(provider.body.fallbackReason, '模型服务暂时不可用');
+    assert.doesNotMatch(JSON.stringify(provider.body), /私有诊断正文/);
+    assert.equal(mocked.mock.callCount(), 2);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test('extract：空文本 → 400', async () => {
   const r = await call(await extractRoute.POST(mk('POST', '/api/tomorrow/extract', { body: { text: '' }, token: TOKEN })));
   assert.equal(r.status, 400);

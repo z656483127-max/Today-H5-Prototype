@@ -24,6 +24,33 @@ export function anchorAudit({ expected = [], accepted = [] } = {}) {
   };
 }
 
+// 聚合计数只能作诊断。处置使用审核过的条目 ID 或调用方的逐项 anchored 标记。
+export function resolveAnchorFallback({ audit = {}, items = [] } = {}) {
+  const accepted = Array.isArray(audit.accepted) ? new Set(audit.accepted) : null;
+  const rejected = new Set(audit.rejected || []);
+  const decisions = [];
+  const grounded = [];
+  for (const [index, item] of items.entries()) {
+    const id = item.id ?? index;
+    const verified = accepted ? accepted.has(id) : item.anchored === true;
+    const action = rejected.has(id) ? 'strip' : verified ? 'accept' : 'await';
+    decisions.push({ id, action });
+    if (action === 'accept') grounded.push(item);
+  }
+  return { decisions, items: grounded };
+}
+
+export function anchorExtractMeta(result) {
+  return {
+    fallbackCode: result.fallbackCode ?? null,
+    // 底层供应商错误可能包含上游响应正文。
+    fallbackReason: result.fallbackCode === 'provider_error'
+      ? '模型服务暂时不可用'
+      : result.fallbackReason ?? null,
+    anchorCount: result.anchorCount ?? null,
+  };
+}
+
 function normalizedLine(s) {
   return s.trim().replace(/[^\S\r\n]+/gu, ' ');
 }
@@ -31,9 +58,9 @@ function normalizedLine(s) {
 /** 仅匹配实际发给模型的材料，不能跨行拼接。未经验证的候选和引用均不展示。 */
 export function checkModelAnchors(items, source, field) {
   const lines = source.split(/\r?\n/u).map(normalizedLine);
-  const expected = items.map((_, index) => index);
-  const submitted = [];
-  const grounded = [];
+  const candidates = items.map((_, id) => ({ id }));
+  const accepted = [];
+  const rejected = [];
 
   for (const [index, item] of items.entries()) {
     const value = item[field];
@@ -48,24 +75,28 @@ export function checkModelAnchors(items, source, field) {
     }
 
     if (!matches.size) {
-      if (hasEvidence) submitted.push(null);
+      if (hasEvidence) rejected.push(index);
       continue;
     }
 
     const evidence = [...matches];
     const safeItem = { ...item, [field]: Array.isArray(value) ? evidence : evidence[0] };
     if (Object.values(safeItem).flat().some((v) => typeof v === 'string' && METRIC_TEXT.test(v))) {
-      submitted.push(null);
+      rejected.push(index);
       continue;
     }
-    submitted.push(index);
-    grounded.push(safeItem);
+    accepted.push(index);
+    candidates[index].value = safeItem;
   }
 
-  const anchorCount = anchorAudit({ expected, accepted: submitted });
+  const anchorCount = anchorAudit({
+    expected: candidates.map(({ id }) => id),
+    accepted: [...accepted, ...rejected.map(() => null)],
+  });
   if (anchorCount.missingAnchorCount > anchorCount.acceptedCount * MISSING_TO_ACCEPTED_LIMIT) {
     return { ok: false, code: 'insufficient_anchors', message: '模型输出缺少可核对的原文依据', anchorCount };
   }
 
-  return { ok: true, items: grounded, anchorCount };
+  const grounded = resolveAnchorFallback({ audit: { accepted, rejected }, items: candidates });
+  return { ok: true, items: grounded.items.map(({ value }) => value), anchorCount };
 }

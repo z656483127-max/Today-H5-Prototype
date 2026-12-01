@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createECDH } from 'node:crypto';
 import module from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -68,6 +69,60 @@ const seedTask = (text) => {
 };
 
 test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
+
+test('O14 双入口：屏蔽时同一裁决且零发送，撤回后只推一次', async (t) => {
+  const actor = 'demo-operator';
+  const nowMs = new Date(2026, 11, 1, 10).getTime();
+  t.mock.method(Date, 'now', () => nowMs);
+  const delivery = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 201 }));
+  const token = auth.issueSession(actor);
+  const { deriveVapidPublic } = await import('./pushService.js');
+  process.env.PUSH_SUBSCRIPTIONS_PATH = path.join(dir, 'o14-push.json');
+  process.env.PUSH_VAPID_PRIVATE = Buffer.alloc(32, 7).toString('base64url');
+  process.env.PUSH_VAPID_PUBLIC = deriveVapidPublic(process.env.PUSH_VAPID_PRIVATE);
+  const push = await route('push');
+  const { guardianTick } = await import('./pushGuardian.js');
+  const post = async (body) => call(await push.POST(mk('POST', '/api/tomorrow/push', { body, token })));
+  const clientKey = createECDH('prime256v1');
+  clientKey.generateKeys();
+  const endpoint = 'https://push.example/o14';
+  const subscription = await post({
+    endpoint,
+    keys: { p256dh: clientKey.getPublicKey('base64url'), auth: Buffer.alloc(16, 3).toString('base64url') },
+  });
+  assert.equal(subscription.status, 200);
+  const { id: taskId } = seedTask('整理通知门禁回执');
+  t.after(() => store.store.tasks.remove(taskId));
+
+  const rule = await call(await suppRoute.POST(mk('POST', '/api/tomorrow/suppression', {
+    token, body: { scope: 'task', taskId, reason: '复核暂缓' },
+  })));
+  assert.equal(rule.status, 201);
+  const manualHeld = await post({ action: 'send' });
+  const guardianHeld = await guardianTick({ actor, nowMs });
+  assert.equal(manualHeld.status, 200);
+  assert.equal(guardianHeld.ok, true);
+  const manualSkip = manualHeld.body.skipped.find((entry) => entry.taskId === taskId);
+  const guardianSkip = guardianHeld.skipped.find((entry) => entry.taskId === taskId);
+  assert.equal(manualSkip?.hold, true);
+  assert.ok(manualSkip.code);
+  assert.match(manualSkip.reason, /复核暂缓/);
+  assert.deepEqual(guardianSkip, manualSkip);
+  assert.equal(delivery.mock.callCount(), 0);
+
+  const revoked = await call(await suppRoute.DELETE(mk('DELETE', '/api/tomorrow/suppression', {
+    token, body: { id: rule.body.rule.id },
+  })));
+  assert.equal(revoked.status, 200);
+  const sent = await guardianTick({ actor, nowMs });
+  assert.equal(sent.sent.some((entry) => entry.taskId === taskId), true);
+  const replay = await post({ action: 'send' });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.sent.some((entry) => entry.taskId === taskId), false);
+  assert.match(replay.body.skipped.find((entry) => entry.taskId === taskId)?.reason, /dedup/);
+  assert.equal(delivery.mock.callCount(), 1);
+  assert.equal(delivery.mock.calls[0].arguments[0], endpoint);
+});
 
 // ---------- patterns（预判 L2） ----------
 test('patterns：无会话 → 401', async () => {
