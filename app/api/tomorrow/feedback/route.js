@@ -25,11 +25,13 @@ export async function POST(request) {
     return NextResponse.json({ object:'error', code:'demo.invalid_input', message:'taskId非法' }, { status:400 });
   }
   let theme = typeof body.theme === 'string' && body.theme ? body.theme : null;
+  let qualityTopic = null;
   if (body.taskId) {
     const task = store.tasks.get(body.taskId);
     if (!task) return NextResponse.json({ object:'error', code:'demo.not_found', message:'任务不存在' }, { status:404 });
     // Task feedback always uses the persisted task, even if a client supplies a theme.
-    theme = body.kind === 'not_interested' ? topicKey(topicTextOfTask(task)) : null;
+    qualityTopic = topicKey(topicTextOfTask(task));
+    theme = body.kind === 'not_interested' ? qualityTopic : null;
   }
   const fb = defaultFeedbackStore();
   const r = fb.recordFeedback({
@@ -42,11 +44,17 @@ export async function POST(request) {
     target: typeof body.target === 'string' ? body.target : null,
     rating: body.rating,
     reasons: body.reasons,
+    qualityTags: body.qualityTags,
+    qualityTopic,
     emoji: body.emoji,
     by: body.by,
     comment: body.comment,
   });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'conflict' ? 'demo.conflict' : 'demo.invalid_input', message: r.message }, { status: r.code === 'conflict' ? 409 : 400 });
+  if (!r.ok) {
+    const status = r.code === 'conflict' ? 409 : r.code === 'storage_error' ? 503 : 400;
+    const code = status === 409 ? 'demo.conflict' : status === 503 ? 'store.unavailable' : 'demo.invalid_input';
+    return NextResponse.json({ ok: false, object: 'error', code, message: r.message }, { status });
+  }
   // 期二埋点⑥：反馈写成功 → 中档事件（唯一中档入口）
   try { recordFeedbackSaved({ actor: session.actor, fb: r.feedback }); } catch(_) { /* 事件丢失只丢溯源 */ }
   // M07 三维正交反馈（additive，不回退旧行为）：quality 可选，存在且通过白名单校验 → 独立累计落库。

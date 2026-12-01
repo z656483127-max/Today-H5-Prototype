@@ -30,6 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
+import { normalizeQualityTags } from './qualityTags.js';
 
 export const FEEDBACK_KINDS = ['not_interested', 'dismiss', 'rating', 'reaction'];
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
@@ -301,7 +302,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null }) {
+    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, qualityTags, qualityTopic = null }) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
       const tid = taskId ? String(taskId) : null;
@@ -312,10 +313,14 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       // kind 特化校验（2026-11-30 统一反馈模型）
       if (kind === 'rating' && rating !== 'up' && rating !== 'down') return { ok: false, ...err('invalid_input', 'rating 须为 up/down') };
       if (kind === 'reaction' && (typeof emoji !== 'string' || !emoji)) return { ok: false, ...err('invalid_input', 'reaction 需 emoji') };
+      const quality = normalizeQualityTags({ kind, rating, reasons, qualityTags });
+      if (!quality.ok) return quality;
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
       if (mid) rec.msgId = mid;
       if (target) rec.target = String(target);
+      if (quality.tags.length) rec.qualityTags = quality.tags;
+      if (typeof qualityTopic === 'string' && qualityTopic) rec.qualityTopic = qualityTopic;
       if (kind === 'rating') {
         rec.rating = rating;
         rec.reasons = Array.isArray(reasons) ? reasons.map((x) => String(x)).slice(0, 8) : [];

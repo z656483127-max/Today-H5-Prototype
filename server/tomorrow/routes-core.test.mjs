@@ -150,6 +150,23 @@ test('feedback POST：200 not_interested → feed 语义输入', async () => {
   assert.equal(r.body.object, 'feedback');
   assert.ok(r.body.feedback.feedbackId);
 });
+test('feedback POST：M06 质量签从任务取主题，保留快回路的旧作用域', async () => {
+  const task = seedTask('明天整理温莎测试文档');
+  const request = (qualityTags) => mk('POST', '/api/tomorrow/feedback', {
+    body: { taskId: task.id, kind: 'rating', rating: 'down', theme: 'ignored', qualityTags },
+  });
+  const created = await call(await feedbackRoute.POST(request(['over_selected'])));
+  assert.equal(created.status, 200);
+  assert.deepEqual(created.body.feedback.qualityTags, ['over_selected']);
+  assert.equal(created.body.feedback.theme, null);
+  assert.ok(created.body.feedback.qualityTopic);
+  assert.notEqual(created.body.feedback.qualityTopic, 'ignored');
+  const invalid = await call(await feedbackRoute.POST(request(['unknown'])));
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.ok, false);
+  assert.equal(invalid.body.code, 'demo.invalid_input');
+});
+
 test('feedback POST：非法 kind → 400', async () => {
   const t = seedTask('明天开会');
   const r = await call(await feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', { body: { taskId: t.id, kind: 'bad' }, token: TOKEN })));
