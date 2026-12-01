@@ -13,7 +13,8 @@ export async function DELETE(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const fb = defaultFeedbackStore();
-  const r = fb.revokeFeedback({ feedbackId: String(id || ''), actor: session.actor }, { retire: retireFeedbackProjection });
+  const wantReceipt = request.headers.get('x-tomorrow-withdrawal-receipt') === '1';
+  const r = fb.revokeFeedback({ feedbackId: String(id || ''), actor: session.actor }, { retire: retireFeedbackProjection, wantReceipt });
   if (!r.ok) {
     const errors = {
       not_found: [404, 'demo.not_found'], forbidden: [403, 'demo.forbidden'],
@@ -23,5 +24,6 @@ export async function DELETE(request, { params }) {
     return NextResponse.json({ ok: false, object: 'error', code, message: r.message }, { status });
   }
   return NextResponse.json({ object: 'feedback', removed: true, feedback: r.feedback,
-    ...(r.reconciled ? { feedbackId: r.feedbackId, reconciled: true } : {}) });
+    ...(r.reconciled ? { feedbackId: r.feedbackId, reconciled: true } : {}),
+    ...(r.replayed ? { feedbackId: r.feedbackId, replayed: true } : {}) }, { headers: session.headers });
 }

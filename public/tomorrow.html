@@ -3429,7 +3429,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       .then(function(t){ __apiSessionPromise = null; return t; });
     return __apiSessionPromise;
   }
-  function apiSessionHeader(token){ var h = {}; if(token){ h["x-p5-session"] = token; } return h; }
+  function apiSessionHeader(token, method, path){
+    var h = {};
+    if(token){ h["x-p5-session"] = token; }
+    if(method === "DELETE" && path.indexOf("/api/tomorrow/feedback/") === 0){ h["x-tomorrow-withdrawal-receipt"] = "1"; }
+    return h;
+  }
   var TomorrowAPI = {
     endpoints: {
       chat: "/api/chat", cards: "/api/tomorrow/feed", tasks: "/api/tomorrow/tasks",
@@ -3493,8 +3498,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         var ctl = null, timer = null;
         try {
           if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
-          var opts = { method:"DELETE" };
-          opts.headers = apiSessionHeader(token);
+          var opts = { method:"DELETE", headers:apiSessionHeader(token, "DELETE", path) };
           if(ctl){ opts.signal = ctl.signal; }
           return fetch(b + path, opts)
             .then(function(r){ if(timer){ clearTimeout(timer); } return !!(r && r.ok); })
@@ -4809,19 +4813,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-2.9 3.9M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' +
         '<span>1 张卡片判断为不给：' + esc(c.title) + '。' + esc(c.reason) + '</span>';
       /* C1：不给（skip）若由你的反馈造成，行内给撤回入口（红线 5：一切降级可撤回） */
-      if(c.remote && (c.feedbackItems || []).length){
-        var undo = document.createElement("button");
-        undo.className = "wake"; undo.type = "button"; undo.textContent = "撤回我的反馈";
-        undo.addEventListener("click", function(){
-          undo.disabled = true;
-          Promise.all(c.feedbackItems.map(function(f){ return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(f.id)); })).then(function(rs){
-            var bad = rs.filter(function(r){ return !r.ok; })[0];
-            if(bad){ undo.disabled = false; showToast("没撤回：" + apiErr(bad)); return; }
-            delete S.feedback[c.id]; showToast("已撤回，恢复原来的判断"); refreshMain(["page-today"]);
-          });
-        });
-        el.appendChild(undo);
-      }
+      if(c.remote){ appendCardFeedbackControls(el, c); }
       return el;
     }
     el.className = "card jcard";
@@ -4878,7 +4870,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $$("[data-feed]", el).forEach(function(fb){
       fb.addEventListener("click", function(){
         var v = fb.getAttribute("data-feed");
-        if(c.remote && v !== "有用"){ remoteCardFeedback(c, v); return; }
+        if(c.remote && v !== "有用"){
+          fb.disabled = true;
+          remoteCardFeedback(c, v).finally(function(){ fb.disabled = false; });
+          return;
+        }
         if(S.feedback[c.id] === v){ delete S.feedback[c.id]; showToast("已撤回反馈"); }
         else {
           S.feedback[c.id] = v;
@@ -4984,6 +4980,40 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   var HELD_TITLE = { TIMING_NO:"延后 · 时机不行", CAP_OVER:"延后 · 超出此刻容量", CTX_MISMATCH:"延后 · 换个场合再给", USER_DEFERRED:"延后 · 你标记的稍后",
     REL_TOO_FAR:"延后 · 关系较远", USER_MARKED:"不给 · 你标记的", SUPPRESSED:"不给 · 屏蔽规则", EXEC_FAILED:"没给 · 执行未完成" };
+  function appendCardFeedbackControls(el, c){
+    var items = c.feedbackItems || [];
+    if(!items.length){ return; }
+    var labels = { not_interested:"不感兴趣", dismiss:"忽略", rating:"评价", reaction:"表情" };
+    function button(label, run){
+      var b = document.createElement("button");
+      b.className = "wake"; b.type = "button"; b.textContent = label;
+      b.addEventListener("click", function(){
+        b.disabled = true;
+        run().catch(function(){ showToast("操作失败，请重试"); }).finally(function(){ b.disabled = false; });
+      });
+      el.appendChild(b);
+      return b;
+    }
+    function undo(records){
+      return Promise.all(records.map(function(f){
+        return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(f.id));
+      })).then(function(results){
+        var failed = results.find(function(r){ return !r.ok; });
+        showToast(failed ? "未能全部撤回：" + apiErr(failed) : "已撤回所选反馈");
+        refreshMain(["page-today"]);
+      });
+    }
+    items.forEach(function(f){
+      var b = button("撤回「" + (labels[f.kind] || "反馈") + "」", function(){ return undo([f]); });
+      b.setAttribute("data-withdraw-feedback", f.id);
+    });
+    ["not_interested", "dismiss"].forEach(function(kind){
+      if(items.some(function(f){ return f.kind === kind; })){ return; }
+      var b = button(labels[kind], function(){ return remoteCardFeedback(c, labels[kind]); });
+      b.setAttribute("data-feed", labels[kind]);
+    });
+    if(items.length > 1){ button("撤回我的反馈（全部）", function(){ return undo(items); }); }
+  }
   function renderHeldGroups(list){
     var held = heldRemote(); if(!held.length){ return; }
     var order = Object.keys(HELD_TITLE), groups = {};
@@ -4996,7 +5026,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         var el = document.createElement("div"); el.className = "silence-item"; el.setAttribute("data-held-id", c.id);
         el.innerHTML = '<p class="t">' + esc(c.title) + '</p><p class="r">' + esc(c.reason) + '</p>';
         var act = null;
-        if(g === "USER_MARKED" && (c.feedbackItems || []).length){ act = ["撤回我的反馈", function(){ return Promise.all(c.feedbackItems.map(function(f){ return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(f.id)); })); }, "已撤回，恢复原来的判断"]; }
+        if(g === "USER_MARKED" && (c.feedbackItems || []).length){ appendCardFeedbackControls(el, c); }
         else if(g === "SUPPRESSED" && c.suppressionId){ act = ["撤回屏蔽", function(){ return apiSend("DELETE", "/api/tomorrow/taboos?id=" + encodeURIComponent(c.suppressionId)); }, "已撤回屏蔽"]; }
         else if(g === "USER_DEFERRED"){ act = ["现在就看", function(){ return remoteCardAct(c, "wake"); }, null]; }
         else if(g !== "EXEC_FAILED"){ act = ["现在就看", function(){ return apiSend("POST", "/api/tomorrow/feed/wake", { taskId: c.taskId || c.id }); }, "今天照办，明天恢复按参数判断"]; }
@@ -5779,7 +5809,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 
   function scrollDrawer(){ chatBody.scrollTop = chatBody.scrollHeight; }
   var lastUserWrap = null; /* 最近一条用户消息：Tomorrow 的表情反应就点在它上面 */
-  function addUserMsg(text, quote){
+  function addUserMsg(text, quote, messageId){
     var wrap = document.createElement("div");
     wrap.className = "msg user";
     wrap.innerHTML = '<div class="bubble"></div><span class="meta">你 · 刚刚</span>';
@@ -5795,7 +5825,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     } else {
       bubble.textContent = text;
     }
-    ensureMsgId(wrap);
+    if(messageId){ wrap.setAttribute("data-mid", messageId); } else { ensureMsgId(wrap); }
     lastUserWrap = wrap;
     chatBody.appendChild(wrap); scrollDrawer();
   }
@@ -6278,13 +6308,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* 实时反馈：用户一发消息，头像立刻进聆听（眼睛变大、光晕变亮），并按内容先做一次性反应；
        随后脑处理时进思考，流式回复时进回答（眼睛轻轻起伏），生成任务时进执行 */
     var text = userText || "";
+    var userWrap = lastUserWrap, originConv = S.activeConv;
     setAvatarState("listening");
     lastReactKind = detectReaction(text);
     if(lastReactKind && lastReactKind !== "do"){ tavReact(lastReactKind); }
     setTimeout(function(){
       /* 情境可视化：命中生成类说法时不走普通回复，直接按情境出可视化卡（简报 / 汇报 / 对比） */
       var isViz = /可视化/.test(text) || (/对比|汇报|报告|简报|早报/.test(text) && /生成|做|给我|来|页|看看/.test(text));
-      if(isViz){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text); } else { brainRespond(text); }
+      if(S.activeConv !== originConv){ return; }
+      if(isViz){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
     }, reduced ? 40 : 650);
   }
   $$("[data-chip]").forEach(function(chip){
@@ -7700,9 +7732,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   if(!convById(S.activeConv)){ S.activeConv = "main"; }
   /* M14：首屏拉主对话后端历史——仅本机还没有真实对话时（≤1 条=只有开场清单）加载后端；
      有旧对话快照则信任本机（不叠加，Codex 契约：旧历史先核归属）。两档延迟：session 初始化需数秒。 */
-  function tryLoadMainHistory(){ var cm = convMain(); if(apiOn() && cm && convMsgs(cm).length <= 1){ loadConvHistory("main"); } }
-  setTimeout(tryLoadMainHistory, 6000);
-  setTimeout(tryLoadMainHistory, 14000);
+  var historyLoadRevision = 0;
+  // Recover the active conversation from the server, even if its local snapshot stopped mid-turn.
+  setTimeout(function(){ loadConvHistory(S.activeConv); }, 0);
   var convFrags = {};
   var convQuery = { sb:"", dr:"" };
   function convMsgs(conv){
@@ -7786,6 +7818,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(focus && composerInput){ setTimeout(function(){ composerInput.focus(); }, 90); }
       return;
     }
+    historyLoadRevision++;
     if(streaming){ if(streamTimer){ clearInterval(streamTimer); } finishStream(); }
     var cur = convById(S.activeConv);
     if(cur){ persistConv(cur); }
@@ -7803,9 +7836,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     } else {
       chatBody.innerHTML = sideStarterHtml();
       rebindChat();
-      loadConvHistory(id); /* M14：旁聊后端历史（有则插入 starter 之后；无则保持） */
       persistConv(target);
     }
+    loadConvHistory(id);
     save();
     renderConvLists();
     closeSubs(); goTab("chat"); closeDrawer();
@@ -8648,7 +8681,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function apiStream(method, path, body, signal){
     var b = TomorrowAPI.base();
     return apiSessionToken().then(function(tk){
-      var h = {}; if(tk){ h["x-p5-session"] = tk; }
+      var h = apiSessionHeader(tk, method, path);
       var o = { method: method, headers: h, cache: "no-store" };
       if(signal){ o.signal = signal; }
       if(body !== undefined){ h["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
@@ -8820,47 +8853,55 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
     return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
   }
-  function serverRespond(text, turnId){
+  function serverRespond(text, turnId, userWrap){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
     if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, true) : chatTurn(text, turnId);
+    return wantsPlan(text) ? planTurn(text, true, userWrap) : chatTurn(text, turnId, userWrap);
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
   function loadConvHistory(convId){
     if(!apiOn()){ return; }
     var id = convId || "main";
+    if(id !== S.activeConv){ return; }
+    var revision = ++historyLoadRevision;
     TomorrowAPI.get("/api/tomorrow/messages?conversationId=" + encodeURIComponent(id) + "&limit=20").then(function(m){
       var items = (m && (m.items || m.messages)) || [];
-      if(!items.length){ return; }
-      var list = items.slice().reverse();
-      // 后端有历史 → 先清掉开场清单再渲染（避免开场与历史混排）
-      if(S.activeConv === id && chatBody){ chatBody.innerHTML = ""; }
-      list.forEach(function(it){
-        var text = it && it.text;
-        if(!text) { return; }
+      if(!items.length || revision !== historyLoadRevision || id !== S.activeConv || streaming){ return; }
+      // Keep local plan controls and legacy IDs. Only a persisted message ID can identify the same turn.
+      var rendered = new Map();
+      $$(".msg[data-mid]", chatBody).forEach(function(w){ rendered.set(w.getAttribute("data-mid"), w); });
+      var anchor = null;
+      items.forEach(function(it){
+        if(!it || !it.id || !it.text || (it.role !== "assistant" && it.role !== "user")){ return; }
+        var w = rendered.get(it.id);
+        if(w && !w.hasAttribute("data-chat-pending")){ anchor = w; return; }
+        var fresh = document.createElement("div");
+        fresh.setAttribute("data-mid", it.id);
+        fresh.className = it.role === "assistant" ? "msg bot" : "msg user";
+        fresh.innerHTML = it.role === "assistant"
+          ? '<div class="who"><span class="who-name">Tomorrow</span></div><div class="bubble"></div>'
+          : '<div class="bubble"></div><span class="meta">你</span>';
+        $(".bubble", fresh).textContent = it.text;
         if(it.role === "assistant"){
-          var bw = document.createElement("div");
-          bw.className = "msg bot";
-          bw.innerHTML = '<div class="who"><span class="who-name">Tomorrow</span></div><div class="bubble"></div>';
-          $(".bubble", bw).textContent = text;
-          ensureMsgId(bw);
-          chatBody.appendChild(bw);
-        } else {
-          addUserMsg(text);
+          if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
+          attachFeedback(fresh, "chat_reply");
         }
+        paintRxBadge(fresh);
+        if(w){ w.replaceWith(fresh); } else { chatBody.insertBefore(fresh, anchor); }
+        anchor = fresh;
       });
       scrollDrawer();
     }).catch(function(){ /* 后端历史拉不到（离线/未接）→ 本机内容照常 */ });
   }
-  function botBubble(){
+  function botBubble(messageId){
     var wrap = document.createElement("div");
     wrap.className = "msg";
     wrap.innerHTML = '<div class="who"><span class="tav" aria-hidden="true">' + tavInner() + '</span><span class="meta">Tomorrow · 刚刚</span></div>' +
       '<div class="bubble"><span class="typing" aria-hidden="true"><i></i><i></i><i></i></span><span class="txt"></span></div>';
-    wrap._fbTarget = "chat_reply";
-    ensureMsgId(wrap);
+    wrap._fbTarget = messageId ? null : "chat_reply";
+    if(messageId){ wrap.setAttribute("data-mid", messageId); } else { ensureMsgId(wrap); }
     chatBody.appendChild(wrap); lastBotWrap = wrap; scrollDrawer();
     return { wrap: wrap, txt: $(".txt", wrap), typing: $(".typing", wrap),
       tag: function(t){ $(".who", wrap).insertAdjacentHTML("beforeend", '<span class="pro-tag">' + esc(t) + '</span>'); },
@@ -8895,13 +8936,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   var serverAbort = null;
-  function chatTurn(text, turnId){
-    var b = botBubble();
+  function chatTurn(text, turnId, userWrap){
+    var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
+    historyLoadRevision++;
+    if(userWrap){ userWrap.setAttribute("data-mid", "user-" + tid); }
+    var b = botBubble("assistant-" + tid);
+    b.wrap.setAttribute("data-chat-pending", "1");
     streaming = true; streamWrap = b.wrap; streamDoneCb = null; refreshSend();
     setStatus("正在回复…"); setAvatarState("thinking");
     var ctl = new AbortController(); serverAbort = ctl;
     // Codex M14 接线：conversationId=当前会话（主/旁聊隔离）；turnId 复用=同轮重试（后端不重复落盘）
-    var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     var convId = S.activeConv || "main";
     var model = null, out = "", gotDelta = false;
     return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
@@ -8910,8 +8954,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       return sseConsume(resp, function(ev, data){
         if(ev === "turn.started"){ model = data.model || null; }
+        else if(ev === "turn.completed" && data.turnId === tid && data.messageId){ b.wrap.setAttribute("data-mid", data.messageId); b.wrap.removeAttribute("data-chat-pending"); b.wrap._fbTarget = "chat_reply"; }
         else if(ev === "message.delta"){
-          if(!gotDelta){ gotDelta = true; if(b.typing.parentNode){ b.typing.remove(); } b.wrap.classList.add("streaming"); setAvatarState("speaking"); }
+          if(!gotDelta){ gotDelta = true; if(b.typing.parentNode){ b.typing.remove(); } b.wrap.classList.add("streaming"); if(streamWrap === b.wrap){ setAvatarState("speaking"); } }
           out += data.delta || ""; b.txt.textContent = out; scrollDrawer();
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
@@ -8919,32 +8964,40 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         else if(ev === "turn.cancelled"){ throw new Error("已停止生成"); }
       });
     }).then(function(){
-      serverAbort = null;
+      if(serverAbort === ctl){ serverAbort = null; }
       if(b.typing.parentNode){ b.typing.remove(); }
       if(!out.trim()){ throw new Error("服务没有返回内容"); }
       if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
-      if(streaming){ finishStream(); }
-      if(S.prefs.typeRead && !vsOpen){ speakText(out); }
+      if(streamWrap === b.wrap){
+        finishStream();
+        if(S.activeConv === convId){ persistConv(convById(convId)); save(); }
+        if(S.prefs.typeRead && !vsOpen){ speakText(out); }
+      } else {
+        b.wrap.classList.remove("streaming");
+        if(b.wrap._fbTarget){ attachFeedback(b.wrap, b.wrap._fbTarget); }
+      }
       return out;
     }).catch(function(e){
-      serverAbort = null;
+      if(serverAbort === ctl){ serverAbort = null; }
       var aborted = ctl.signal.aborted;
       if(b.typing.parentNode){ b.typing.remove(); }
       b.wrap.classList.remove("streaming");
       b.txt.textContent = (out ? out + "\n\n" : "") + (aborted ? "（已停止生成）" : ("没连上 Tomorrow 的回复服务：" + ((e && e.message) || e) + "。这条没有被处理。"));
       if(!aborted){ addRetry(b.wrap, text, tid); }
-      streaming = false; streamWrap = null; streamTimer = null; refreshSend();
-      setStatus(STATUS_IDLE); setAvatarState("idle");
+      if(streamWrap === b.wrap){
+        streaming = false; streamWrap = null; streamTimer = null; refreshSend();
+        setStatus(STATUS_IDLE); setAvatarState("idle");
+      }
       return aborted ? out : "刚才没连上服务，这句没处理成。";
     });
   }
 
   /* ---------- 整理成任务：/plan → runs/stream（SSE）→ 确认卡（补答 clarify / 确认 confirm / 取消） ---------- */
-  function planTurn(text, allowChat){
+  function planTurn(text, allowChat, userWrap){
     setStatus("正在整理成清单…"); setAvatarState("thinking");
     return apiSend("POST", "/api/tomorrow/plan", { text: text, operationId: "plan-" + uuid() }).then(function(r){
       if(r.ok && r.data && r.data.draft){ return showPlan(r.data, null); }
-      if(allowChat && r.status === 400 && r.data && r.data.code === "run.preview_failed"){ return chatTurn(text); }
+      if(allowChat && r.status === 400 && r.data && r.data.code === "run.preview_failed"){ return chatTurn(text, null, userWrap); }
       var b = botBubble(), m = "整理没成功：" + apiErr(r) + "。没有建任何任务。";
       b.done(m, text); return m;
     });
@@ -9087,9 +9140,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function remoteCardFeedback(c, v){
     var kind = v === "不感兴趣" ? "not_interested" : "dismiss";
-    if(S.feedback[c.id] === v){
-      var rec = (c.feedbackItems || []).filter(function(f){ return f.kind === kind; })[0];
-      if(!rec){ delete S.feedback[c.id]; save(); renderTodayCards(); return; }
+    var rec = (c.feedbackItems || []).find(function(f){ return f.kind === kind; });
+    if(rec){
       return apiSend("DELETE", "/api/tomorrow/feedback/" + encodeURIComponent(rec.id)).then(function(r){ if(afterWrite(r, "已撤回反馈", ["page-today"])){ delete S.feedback[c.id]; } });
     }
     return apiSend("POST", "/api/tomorrow/feedback", { taskId: c.taskId || c.id, kind: kind }).then(function(r){

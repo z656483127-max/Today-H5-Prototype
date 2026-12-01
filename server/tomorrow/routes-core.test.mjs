@@ -184,6 +184,88 @@ test('feedback/[id] DELETE：撤回后再次撤回 → 404', async () => {
   assert.equal(again.status, 404);
 });
 
+test('Muse 丢回执：同账号获得单条撤回证明，默认重删和无依据的 ID 仍是 404', async () => {
+  const id = 'fb-muse-withdrawal';
+  const post = await call(await feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', {
+    body: { kind: 'rating', id, msgId: 'msg-receipt', rating: 'up' },
+  })));
+  assert.equal(post.status, 200);
+  const undo = async (fid, actor = 'demo-operator', receipt = true) => {
+    const req = mk('DELETE', '/api/tomorrow/feedback/' + fid, { token: auth.issueSession(actor) });
+    if (receipt) req.headers.set('x-tomorrow-withdrawal-receipt', '1');
+    return call(await feedbackIdRoute.DELETE(req, p(fid)));
+  };
+  assert.equal((await undo(id)).status, 200);
+  const ack = await undo(id);
+  assert.equal(ack.status, 200);
+  assert.equal(ack.body.removed, true);
+  assert.equal(ack.body.feedbackId, id);
+  assert.equal(ack.body.replayed, true);
+  assert.equal(ack.body.feedback, null);
+  assert.equal((await undo(id, 'demo-operator', false)).status, 404);
+  assert.equal((await undo('fb-never-submitted')).status, 404);
+  assert.equal((await undo(id, 'other-owner')).status, 403);
+  process.env.TOMORROW_DEMO_ACTOR = 'other-owner';
+  try {
+    assert.equal((await undo(id, 'other-owner')).status, 404);
+  } finally { delete process.env.TOMORROW_DEMO_ACTOR; }
+});
+
+test('撤回收据写失败回滚判断投影，重试完成后才返回可重放的回执', async () => {
+  const id = 'fb-receipt-rollback';
+  const saved = await call(await feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', { body: {
+    kind: 'rating', rating: 'up', msgId: 'receipt-rollback', id,
+  } })));
+  assert.equal(saved.status, 200);
+  const undo = () => {
+    const req = mk('DELETE', '/api/tomorrow/feedback/' + id);
+    req.headers.set('x-tomorrow-withdrawal-receipt', '1');
+    return feedbackIdRoute.DELETE(req, p(id)).then(call);
+  };
+  const db = globalThis.__todaySqlite;
+  db.exec("CREATE TEMP TRIGGER block_receipt BEFORE INSERT ON feedback_withdrawals BEGIN SELECT RAISE(ABORT, 'test receipt write failed'); END");
+  try {
+    const failed = await undo();
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.ok, false);
+    assert.equal(db.prepare("SELECT count(*) AS n FROM tomorrow_projections WHERE target='judgment' AND target_id=? AND removed_at IS NULL").get(id).n, 1);
+  } finally { db.exec('DROP TRIGGER block_receipt'); }
+  assert.equal((await undo()).status, 200);
+  assert.equal((await undo()).body.replayed, true);
+});
+
+test('旧版已删反馈与无事件的历史反馈：仅有确切撤回依据才能重放', async () => {
+  const actor = 'demo-operator';
+  const { recordEvent, deleteEvent } = await import('./events/record.js');
+  const { defaultFeedbackStore } = await import('./feedback.js');
+  const undo = (id) => {
+    const req = mk('DELETE', '/api/tomorrow/feedback/' + id);
+    req.headers.set('x-tomorrow-withdrawal-receipt', '1');
+    return feedbackIdRoute.DELETE(req, p(id)).then(call);
+  };
+  // Before receipts: only an owner-scoped link tombstoned by feedback withdrawal is proof.
+  const legacy = (id, reason) => {
+    const saved = recordEvent({ actor, channel: 'feedback', text: id, forceNew: true,
+      project: [{ target: 'judgment', targetId: id }] });
+    assert.equal(saved.ok, true);
+    assert.equal(deleteEvent({ actor, eventId: saved.eventId, reason }).ok, true);
+  };
+  legacy('fb-old-withdrawn', 'feedback_withdrawn');
+  legacy('fb-cascade-only', 'user_explicit');
+  assert.equal((await undo('fb-old-withdrawn')).body.replayed, true);
+  assert.equal((await undo('fb-cascade-only')).status, 404);
+
+  // Older JSON-only data has no SQLite projection. Persist positive evidence on explicit deletion.
+  const fid = 'fb-json-only';
+  assert.equal(defaultFeedbackStore().recordFeedback({ actor, feedbackId: fid, kind: 'dismiss', theme: 'legacy' }).ok, true);
+  assert.equal((await undo(fid)).status, 200);
+  assert.equal((await undo(fid)).body.replayed, true);
+  const retryPost = await call(await feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', {
+    body: { id: fid, kind: 'dismiss', theme: 'replacement' },
+  })));
+  assert.equal(retryPost.status, 409);
+});
+
 test('内测主链：确认、同一任务的事件和 Feed、反馈撤回一起读回', async () => {
   const actor = 'demo-operator';
   const { listEventsFor } = await import('./discovery/eventReader.js');

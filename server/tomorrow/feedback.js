@@ -390,7 +390,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return w.result.rejected || { ok: true, ...w.result };
     },
 
-    revokeFeedback({ feedbackId, actor }, { retire } = {}) {
+    revokeFeedback({ feedbackId, actor }, { retire, wantReceipt = false } = {}) {
       if (!feedbackId || !actor) return { ok: false, ...err('invalid_input', 'feedbackId/actor required') };
       const w = commit((s) => {
         const record = s.feedbacks.find((f) => f.feedbackId === feedbackId)
@@ -399,8 +399,11 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
         if (retire) {
           // Keep the owner and feedback until SQLite commits. A failed JSON rename can
           // then be retried under the same lock, even after a process restart.
-          const projection = updateProjection(retire, { actor, feedbackId });
+          const projection = updateProjection(retire, { actor, feedbackId, ownerRecord: Boolean(record), wantReceipt });
           if (!projection.ok) return { error: projection };
+          if (!record && wantReceipt && projection.replayed) {
+            return { unchanged: true, result: { removed: true, feedbackId, feedback: null, replayed: true } };
+          }
           if (!record && projection.retired > 0) {
             // Older versions removed only the JSON row. The scoped SQLite link proves ownership.
             return { unchanged: true, result: { removed: true, feedbackId, feedback: null, reconciled: true } };

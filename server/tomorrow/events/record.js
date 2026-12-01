@@ -108,6 +108,9 @@ export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...
   const sourceKey = '||||feedback:' + hash16(feedbackId);
   const eventId = eventIdOf(actor, sourceKey);
   return feedbackTransaction((db) => {
+    if (db.prepare('SELECT 1 FROM feedback_withdrawals WHERE actor=? AND feedback_id=?').get(actor, feedbackId)) {
+      return { ok: false, code: 'conflict' };
+    }
     const mappings = db.prepare(`
       SELECT e.event_id, e.channel, e.deleted_at, e.tags_json, e.recorded_at, p.removed_at
       FROM tomorrow_projections p JOIN tomorrow_events e ON e.event_id = p.event_id
@@ -136,7 +139,7 @@ export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...
   });
 }
 
-export function retireFeedbackProjection({ actor, feedbackId }) {
+export function retireFeedbackProjection({ actor, feedbackId, ownerRecord = false, wantReceipt = false }) {
   if (!actor || !feedbackId) return { ok: false, code: 'invalid_input' };
   return feedbackTransaction((db) => {
     const sources = db.prepare(`
@@ -157,6 +160,20 @@ export function retireFeedbackProjection({ actor, feedbackId }) {
         db.prepare("UPDATE tomorrow_events SET text = NULL, deleted_at = ?, delete_reason = 'feedback_withdrawn' WHERE event_id = ? AND actor = ? AND deleted_at IS NULL")
           .run(now, eventId, actor);
       }
+    }
+    if (ownerRecord || sources.length) {
+      // The JSON lock verifies the owner before this transaction. Only the ID is retained.
+      db.prepare('INSERT OR IGNORE INTO feedback_withdrawals (actor, feedback_id) VALUES (?, ?)').run(actor, feedbackId);
+    } else if (wantReceipt) {
+      const confirmed = db.prepare(`
+        SELECT 1 FROM feedback_withdrawals WHERE actor=? AND feedback_id=?
+        UNION ALL
+        SELECT 1 FROM tomorrow_projections p JOIN tomorrow_events e USING(event_id)
+        WHERE e.actor=? AND p.target='judgment' AND p.target_id=?
+          AND e.channel='feedback' AND e.delete_reason='feedback_withdrawn'
+          AND e.deleted_at=p.removed_at
+        LIMIT 1`).get(actor, feedbackId, actor, feedbackId);
+      if (confirmed) return { ok: true, retired: 0, replayed: true };
     }
     return { ok: true, retired: sources.length };
   });

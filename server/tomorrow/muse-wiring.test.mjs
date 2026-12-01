@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -105,4 +106,30 @@ test('价值排序 UI：卡片详情有「为什么排在这」，此刻面板�
   assert.match(src, /为什么排在这/);
   assert.match(src, /c\.judgment\.order\.why/);
   assert.match(src, /安静时段中（不急的先给一句）/);
+});
+
+test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍刷新服务器状态', async () => {
+  const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const start = live.indexOf('  function appendCardFeedbackControls(');
+  const end = live.indexOf('  function renderHeldGroups(', start);
+  assert.ok(start > 0 && end > start);
+  const requests = [], controls = [], notices = [];
+  let refreshes = 0;
+  const context = vm.createContext({
+    document: { createElement: () => ({
+      setAttribute(name, value) { this[name] = value; },
+      addEventListener(name, fn) { this[name] = fn; },
+    }) },
+    apiSend: async (method, url) => { requests.push([method, url]); return { ok: false }; },
+    refreshMain: () => { refreshes++; }, showToast: (message) => notices.push(message), apiErr: () => '503',
+  });
+  vm.runInContext(live.slice(start, end), context);
+  context.appendCardFeedbackControls({ appendChild(b) { controls.push(b); } }, {
+    id: 'task', feedbackItems: [{ kind: 'not_interested', id: 'f/1' }, { kind: 'dismiss', id: 'f2' }],
+  });
+  controls.find((b) => b['data-withdraw-feedback'] === 'f/1').click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(requests, [['DELETE', '/api/tomorrow/feedback/f%2F1']]);
+  assert.equal(refreshes, 1);
+  assert.ok(notices[0].includes('503'));
 });
