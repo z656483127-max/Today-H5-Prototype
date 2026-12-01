@@ -2901,6 +2901,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
     </button>
     <span class="title">动态</span>
+    <button class="btn btn-quiet" type="button" id="feedPromptBtn" aria-label="版块说明" style="margin-left:auto;font-size:12px;padding:4px 10px">版块说明</button>
   </div>
   <div class="sp-body">
     <div id="activityList"></div>
@@ -3962,7 +3963,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!el){ return; }
     el.hidden = false;
     if(name === "insight"){ renderInsights(); mainChainOnOpen("page-insight", "page-insight"); } else if(name === "relations"){ renderRelations(); mainChainOnOpen("page-relations", "page-relations"); } else if(name === "system"){ renderSystem(); mainChainOnOpen("page-system", "page-system"); }
-    else if(name === "activity"){ x9Fetch(); renderActivity(); } else if(name === "ideas"){ x9Fetch(); renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
+    else if(name === "activity"){ renderActivity(); var fp = $("#feedPromptBtn"); if(fp && !fp._bound){ fp._bound = true; fp.addEventListener("click", openFeedPrompt); } } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
     else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
     else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); }
     window.scrollTo(0,0);
@@ -8101,40 +8102,133 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var dt = new Date(t);
     return (dt.getMonth() + 1) + " 月 " + dt.getDate() + " 日";
   }
+  /* ---------- 动态 = AI 资讯流（2026-12-01 形态改造）：帖子来自真实 RSS，可按「版块说明」prompt 定制 ---------- */
+  var feedCache = null;
+  function feedGet(force){
+    if(!apiOn()){ return Promise.resolve(null); }
+    if(feedCache && !force && (Date.now() - feedCache.at) < 60000){ return Promise.resolve(feedCache.data); }
+    return TomorrowAPI.get("/api/tomorrow/x9/feed").then(function(d){
+      if(d){ feedCache = { data: d, at: Date.now() }; }
+      return d;
+    });
+  }
+  function feedRelTime(ts){
+    if(!ts){ return ""; }
+    var d = Date.now() - ts;
+    if(d < 60000){ return "刚刚"; }
+    if(d < 3600000){ return Math.floor(d / 60000) + "分钟前"; }
+    if(d < 86400000){ return Math.floor(d / 3600000) + "小时前"; }
+    var dt = new Date(ts); return (dt.getMonth() + 1) + "月" + dt.getDate() + "日";
+  }
   function renderActivity(){
     var box = $("#activityList"); if(!box){ return; }
-    box.innerHTML = "";
-    /* X9：后端动态是增强——先取远端条目（按 updatedAt 折算时间），与本机合并去重后一起渲染 */
-    var seen = {};
-    var remote = (X9.activities || []).map(function(a){ return { t:x9Time(a), text:x9Text(a) }; })
-      .filter(function(a){ var k = a.t + "|" + a.text; if(!a.text || seen[k]){ return false; } seen[k] = true; return true; })
-      .sort(function(a, b){ return b.t - a.t; });
-    if(!S.activity.length && !remote.length){
-      box.innerHTML = '<div class="card"><p class="empty-note">还没有动态。这里只记真实发生过的事：你交代的任务、记下的记忆、给过的反馈、收藏和生成的页面，都会按时间排在这里。先去对话里说一件事，第一条动态就会出现。</p></div>';
-      return;
-    }
-    var card = document.createElement("div");
-    card.className = "card act-list";
-    S.activity.forEach(function(a){
-      seen[a.t + "|" + a.text] = true;
-      var row = document.createElement("div");
-      row.className = "act-row";
-      row.innerHTML = '<span class="act-dot" aria-hidden="true"></span><span class="act-tx"></span><span class="act-tm"></span>';
-      $(".act-tx", row).textContent = a.text;
-      $(".act-tm", row).textContent = relTime(a.t);
-      card.appendChild(row);
+    box.innerHTML = '<div class="card"><p class="empty-note">正在看今天的资讯…</p></div>';
+    feedGet(false).then(function(d){
+      box.innerHTML = "";
+      if(!apiOn()){
+        box.innerHTML = '<div class="card"><p class="empty-note">动态需要连上服务端才能抓真实资讯。现在是离线模式。</p></div>';
+        return;
+      }
+      if(!d || d.ok === false){
+        /* 红线：抓取失败如实显示，不拿假资讯充数 */
+        box.innerHTML = '<div class="card"><p class="empty-note">资讯暂时抓不到（' + esc((d && d.message) || "网络异常") + '）。一会儿再刷新，或者点右上角改版块说明。</p></div>';
+        return;
+      }
+      var posts = Array.isArray(d.posts) ? d.posts : [];
+      if(!posts.length){
+        box.innerHTML = '<div class="card"><p class="empty-note">这个版块还没有帖子。点右上角「版块说明」写下你想看什么，我会按它去筛。</p></div>';
+        return;
+      }
+      posts.forEach(function(p){
+        var card = document.createElement("div");
+        card.className = "card";
+        card.style.cssText = "margin-bottom:10px";
+        var head = document.createElement("div");
+        head.style.cssText = "display:flex;align-items:flex-start;gap:10px";
+        var ic = document.createElement("span");
+        ic.textContent = p.icon || "📰"; ic.style.cssText = "font-size:20px;line-height:1.2";
+        var mid = document.createElement("div");
+        mid.style.cssText = "flex:1;min-width:0";
+        var h = document.createElement("h3");
+        h.textContent = p.title || ""; h.style.cssText = "font-size:15px;margin:0 0 4px";
+        var sub = document.createElement("p");
+        sub.textContent = p.desc || ""; sub.style.cssText = "font-size:13px;color:var(--color-ink-2);margin:0 0 6px;line-height:1.5";
+        var meta = document.createElement("p");
+        meta.textContent = (p.source || "") + " · " + feedRelTime(p.publishedAt);
+        meta.style.cssText = "font-size:11px;color:var(--color-ink-3);margin:0";
+        mid.appendChild(h); mid.appendChild(sub); mid.appendChild(meta);
+        head.appendChild(ic); head.appendChild(mid);
+        card.appendChild(head);
+        if(p.image){
+          var img = document.createElement("img");
+          img.src = p.image; img.alt = ""; img.loading = "lazy";
+          img.style.cssText = "width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-top:8px";
+          img.addEventListener("error", function(){ img.remove(); });
+          card.appendChild(img);
+        }
+        var acts = document.createElement("div");
+        acts.style.cssText = "display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--color-ink-3)";
+        var like = document.createElement("button");
+        like.type = "button"; like.className = "btn btn-quiet"; like.textContent = "♡ 收藏";
+        like.style.cssText = "font-size:12px;padding:2px 8px";
+        like.addEventListener("click", function(){
+          addToLibrary("news", (p.title || "") + (p.desc ? " —— " + p.desc : ""));
+          showToast("收进资源库了");
+        });
+        var open = document.createElement("button");
+        open.type = "button"; open.className = "btn btn-quiet"; open.textContent = "原文";
+        open.style.cssText = "font-size:12px;padding:2px 8px";
+        open.addEventListener("click", function(){
+          if(p.link){ window.open(p.link, "_blank", "noopener"); }
+          else { showToast("这条没有带原文链接"); }
+        });
+        acts.appendChild(like); acts.appendChild(open);
+        card.appendChild(acts);
+        box.appendChild(card);
+      });
     });
-    remote.forEach(function(a){
-      if(seen[a.t + "|" + a.text]){ return; }
-      seen[a.t + "|" + a.text] = true;
+  }
+  /* ---------- 动态版块说明（prompt 定制弹窗）---------- */
+  function openFeedPrompt(){
+    if(!apiOn()){ showToast("离线模式：版块说明需要连上服务端"); return; }
+    feedGet(false).then(function(d){
+      var cur = (d && d.prompt) || "为我打造一个关于 AI 每日新闻资讯的动态版块。保持内容简洁直接。确保可快速浏览。尽量避免点击诱饵。";
+      var mask = document.createElement("div");
+      mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+      var modal = document.createElement("div");
+      modal.className = "card";
+      modal.style.cssText = "width:100%;max-width:420px;background:#fff;padding:18px";
+      modal.innerHTML = '<h3 style="margin:0 0 6px;font-size:17px">动态版块说明</h3>'
+        + '<p style="font-size:13px;color:#666;margin:0 0 10px;line-height:1.5">你的动态版块由下面这段指示提供支持。你对此做的任何编辑，都会应用到今后的动态帖子。</p>';
+      var ta = document.createElement("textarea");
+      ta.value = cur; ta.rows = 6;
+      ta.style.cssText = "width:100%;box-sizing:border-box;font-size:13px;line-height:1.6;padding:10px;border:1px solid #d9d9e0;border-radius:10px;resize:vertical";
+      modal.appendChild(ta);
       var row = document.createElement("div");
-      row.className = "act-row";
-      row.innerHTML = '<span class="act-dot" aria-hidden="true"></span><span class="act-tx"></span><span class="act-tm"></span>';
-      $(".act-tx", row).textContent = a.text;
-      $(".act-tm", row).textContent = relTime(a.t);
-      card.appendChild(row);
+      row.style.cssText = "display:flex;gap:10px;margin-top:14px";
+      var cancel = document.createElement("button");
+      cancel.type = "button"; cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.style.flex = "1";
+      var save = document.createElement("button");
+      save.type = "button"; save.className = "btn btn-primary"; save.textContent = "保存"; save.style.flex = "1";
+      cancel.addEventListener("click", function(){ mask.remove(); });
+      save.addEventListener("click", function(){
+        var text = (ta.value || "").trim();
+        if(!text){ showToast("指示不能为空"); return; }
+        TomorrowAPI.post("/api/tomorrow/x9/feed", { prompt: text }).then(function(r){
+          mask.remove();
+          if(r && r.ok){
+            feedCache = null;
+            showToast("版块说明已保存，下次按新指示筛");
+            renderActivity();
+          } else { showToast("没保存上，稍后再试"); }
+        });
+      });
+      row.appendChild(cancel); row.appendChild(save);
+      modal.appendChild(row);
+      mask.appendChild(modal);
+      mask.addEventListener("click", function(e){ if(e.target === mask){ mask.remove(); } });
+      document.body.appendChild(mask);
     });
-    box.appendChild(card);
   }
 
   /* ---------- 云端守护（24 小时电脑 · 后端 B4 的状态面：状态只读真实来源，没接云端就如实未连接；
@@ -8251,51 +8345,44 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   if(guardMemBtn){ guardMemBtn.addEventListener("click", function(){ closeSubs(); goTab("memory"); }); }
 
   /* ---------- 点子（全部由真实状态推导，没依据不出现） ---------- */
+  /* ---------- 点子 = AI 能力提案「我可以为你做的事」（2026-12-01 形态改造）：LLM 按真实状态生成分组 ---------- */
   function renderIdeas(){
     var box = $("#ideaList"); if(!box){ return; }
-    box.innerHTML = "";
-    var ideas = [];
-    var goTasks = function(){ closeSubs(); goTab("tasks"); };
-    var failed = S.tasks.filter(function(t){ return t.exec && t.exec.key === "failed"; });
-    var pending = S.tasks.filter(function(t){ return t.disp && t.disp.key === "pending"; });
-    var deferred = S.tasks.filter(function(t){ return t.disp && t.disp.key === "deferred"; });
-    if(failed.length){ ideas.push({ t:"先看看失败的那件", d:"有 " + failed.length + " 个任务失败了，原因都写在任务里，先处理它，免得一直挂着。", btn:"去看任务", act:goTasks }); }
-    if(pending.length >= 2){ ideas.push({ t:"待处置的攒了 " + pending.length + " 件", d:"挑最要紧的一件先办，剩下的延后也不会丢。", btn:"去挑一件", act:goTasks }); }
-    if(deferred.length){ ideas.push({ t:"延后的事要不要提前", d:"有 " + deferred.length + " 件延后的事在排队，今天有空的话可以提前一件。", btn:"去看看", act:goTasks }); }
-    var heldCards = S.cards.filter(function(c){ return c.decision === "later" || c.decision === "drop"; });
-    if(heldCards.length){ ideas.push({ t:"有卡片当时被压下了", d:heldCards.length + " 张卡没直接给你，在明天页下面留了痕，可以唤醒一张看看。", btn:"去明天页", act:function(){ closeSubs(); goTab("today"); } }); }
-    if(!S.name){ ideas.push({ t:"告诉我怎么称呼你", d:"有了称呼，打招呼和提醒都会自然很多。", btn:"去填称呼", act:function(){ closeSubs(); goTab("mine"); var po = $("#profileOpen"); if(po){ po.click(); } } }); }
-    if(!S.dims.some(function(d){ return d.value; })){ ideas.push({ t:"补上你的作息规律", d:"知道你什么时候精力好、什么时候不想被打扰，我分轻重会准很多。", btn:"去补上", act:function(){ closeSubs(); goTab("mine"); } }); }
-    if(!S.people.length){ ideas.push({ t:"把常联系的人记下来", d:"聊到谁的时候随口告诉我，我会把关系远近记下来，判断该不该打扰时用得上。", btn:"去对话", act:function(){ closeSubs(); goTab("chat"); } }); }
-    /* X9：后端点子是增强——与本机推导的合并去重（同标题只留一条），追加渲染，本机结构不动 */
-    var remoteIdeas = (X9.ideas || []).map(function(it){ return { t:x9Text(it), d:String(it && (it.desc || it.note || it.text) || "") }; })
-      .filter(function(it){ return it.t; });
-    var seenI = {};
-    ideas.forEach(function(it){ seenI[it.t] = true; });
-    if(!ideas.length && !remoteIdeas.length){
-      box.innerHTML = '<div class="card"><p class="empty-note">暂时没有新点子。任务、记忆和卡片攒起来之后，我想到的建议会放这里。</p></div>';
+    box.innerHTML = '<div class="card"><p class="empty-note">正在想能帮你做点什么…</p></div>';
+    if(!apiOn()){
+      box.innerHTML = '<div class="card"><p class="empty-note">点子需要连上服务端（按你的真实记忆和任务生成）。现在是离线模式。</p></div>';
       return;
     }
-    ideas.forEach(function(it){
-      var card = document.createElement("div");
-      card.className = "card idea-card";
-      card.innerHTML = '<h3></h3><p></p><div class="idea-act"><button class="btn btn-ghost" type="button"></button></div>';
-      $("h3", card).textContent = it.t;
-      $("p", card).textContent = it.d;
-      var b = $("button", card);
-      b.textContent = it.btn;
-      b.addEventListener("click", it.act);
-      box.appendChild(card);
-    });
-    remoteIdeas.forEach(function(it){
-      if(seenI[it.t]){ return; }
-      seenI[it.t] = true;
-      var card = document.createElement("div");
-      card.className = "card idea-card";
-      card.innerHTML = '<h3></h3><p></p>';
-      $("h3", card).textContent = it.t;
-      $("p", card).textContent = it.d;
-      box.appendChild(card);
+    TomorrowAPI.get("/api/tomorrow/x9/ideas").then(function(d){
+      box.innerHTML = "";
+      if(!d || d.ok === false){
+        box.innerHTML = '<div class="card"><p class="empty-note">暂时想不出有依据的点子（' + esc((d && d.message) || "模型未可用") + '）。等我多了解你一点再来。</p></div>';
+        return;
+      }
+      var groups = Array.isArray(d.groups) ? d.groups : [];
+      if(!groups.length){
+        box.innerHTML = '<div class="card"><p class="empty-note">暂时没有有依据的点子。你多聊几句、多记两件事，我会有具体的「我可以帮你做」放这里。</p></div>';
+        return;
+      }
+      groups.forEach(function(g){
+        var head = document.createElement("h3");
+        head.className = "tier-lab"; head.textContent = g.name;
+        box.appendChild(head);
+        (g.ideas || []).forEach(function(it){
+          var card = document.createElement("div");
+          card.className = "card";
+          card.style.cssText = "margin-bottom:10px";
+          card.innerHTML = '<div style="display:flex;align-items:flex-start;gap:10px">'
+            + '<span style="font-size:18px;line-height:1.2">💡</span>'
+            + '<div style="flex:1;min-width:0">'
+            + '<h3 style="font-size:15px;margin:0 0 4px"></h3>'
+            + '<p style="font-size:13px;color:var(--color-ink-2);margin:0;line-height:1.55"></p>'
+            + '</div></div>';
+          $("h3", card).textContent = it.title || "";
+          $("p", card).textContent = it.promise || "";
+          box.appendChild(card);
+        });
+      });
     });
   }
 

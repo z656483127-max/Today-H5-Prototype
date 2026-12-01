@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { complete } from '@/lib/llm.js';
+import { createMemoryStore } from '@/server/tomorrow/memory';
+import { store } from '@/server/store';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+// 点子端点（2026-12-01 改造：点子 = AI 能力提案「我可以为你做的事」，非事件/催办）
+// GET /api/tomorrow/x9/ideas → 读用户真实状态（记忆/待处置任务/称呼）→ LLM 生成分组提案
+// 缓存 10 分钟（内存，单进程；重启失效可接受）。LLM 不可用 → 显式 ok:false（不编内容）。
+const CACHE = new Map();
+const CACHE_MS = 10 * 60 * 1000;
+
+const IDEAS_PROMPT = [
+  '你是一个个人助手，要根据用户真实状态，提出「我可以为你做的事」提案（点子）。',
+  '规则：',
+  '1. 每条提案必须基于输入里的具体事实（记忆/待处置任务/称呼/时间），没有事实支撑的提案不要给。',
+  '2. 每条 = 标题（≤20字，像"补上部分数据回落时的提示规则"这种具体行动）+ 一段承诺（≤80字，以"我可以"开头，说清做了会带来什么）。',
+  '3. 分 2-3 组，组名用产品语（如：效率提升 / 财务管理 / 健康与健身 / 更多点子），按用户状态选最合适的组。',
+  '4. 只输出 JSON：{"groups":[{"name":"组名","ideas":[{"title":"...","promise":"我可以..."}]}]}；没有可给的就 {"groups":[]}。',
+  '5. 禁止：编造用户没有说过的信息、承诺无法做的事、出现评分或评估用户。',
+].join('\n');
+
+export async function GET(request) {
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  const actor = session.actor;
+  try {
+    const hit = CACHE.get(actor);
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+      return Response.json({ object: 'x9Ideas', groups: hit.groups, generatedAt: hit.at, cached: true }, { headers: session.headers });
+    }
+    // 读真实状态
+    let facts = [];
+    try {
+      const m = createMemoryStore().list({ actor, scope: 'global' });
+      facts = (m && m.ok ? m.items : []).filter((f) => (f.type || 'fact') === 'fact' && f.text).slice(0, 8).map((f) => f.text);
+    } catch (_) { facts = []; }
+    let pending = [];
+    try {
+      pending = store.tasks.list({ limit: 50 }).filter((t) => t && t.taskType === 'plan' && (t.disposition || 'pending') === 'pending').slice(0, 5).map((t) => (t.result && t.result.title) || t.name || '');
+    } catch (_) { pending = []; }
+    const stateText = [
+      '用户记忆：' + (facts.length ? facts.join('；') : '（暂无）'),
+      '待处置任务：' + (pending.length ? pending.filter(Boolean).join('；') : '（暂无）'),
+      '当前时间：' + new Date().toLocaleString('zh-CN'),
+    ].join('\n');
+    const r = await complete({ messages: [{ role: 'system', content: IDEAS_PROMPT }, { role: 'user', content: stateText }], json: true, temperature: 0.7 });
+    if (!r || r.ok === false || r.mocked) {
+      return Response.json({ object: 'x9Ideas', ok: false, groups: [], message: '点子生成不可用：' + ((r && (r.message || r.code)) || '模型未启用') }, { headers: session.headers });
+    }
+    let parsed = null;
+    try { parsed = JSON.parse(r.content || '{}'); } catch (e) { parsed = null; }
+    const groups = Array.isArray(parsed && parsed.groups) ? parsed.groups
+      .filter((g) => g && typeof g.name === 'string' && Array.isArray(g.ideas))
+      .map((g) => ({
+        name: String(g.name).slice(0, 20),
+        ideas: g.ideas.filter((i) => i && i.title && i.promise).slice(0, 6).map((i) => ({
+          title: String(i.title).slice(0, 40),
+          promise: String(i.promise).slice(0, 160),
+        })),
+      })).filter((g) => g.ideas.length) : [];
+    CACHE.set(actor, { groups, at: Date.now() });
+    return Response.json({ object: 'x9Ideas', groups, generatedAt: Date.now(), cached: false }, { headers: session.headers });
+  } catch (e) {
+    return Response.json(errorBody('demo.storage_error', '点子生成失败：' + String((e && e.message) || e)), { status: 503, headers: session.headers });
+  }
+}
