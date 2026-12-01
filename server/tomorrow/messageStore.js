@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
 
 export const MAIN_CONVERSATION = 'main';
@@ -9,7 +9,6 @@ export const MESSAGE_PAGE_LIMIT = 50;
 const VERSION = 1;
 const DEFAULT_LIMIT = 20;
 const MAX_TEXT = 64_000;
-const LOCK_GRACE_MS = 30_000;
 
 export const validMessageKey = (value) => typeof value === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(value);
 const validActor = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
@@ -51,74 +50,13 @@ function readState(filePath) {
   }
 }
 
-function isStaleLock(lockPath) {
-  try {
-    // 刚创建的锁在 PID 写入前可能暂时为空，给持有者留出写入时间。
-    if (Date.now() - fs.statSync(lockPath).mtimeMs < LOCK_GRACE_MS) return false;
-    const pid = Number(fs.readFileSync(lockPath, 'utf8').trim());
-    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (error) {
-      return error.code === 'ESRCH';
-    }
-  } catch {
-    return false;
-  }
-}
-
-function acquireLock(lockPath) {
-  try {
-    return publishLock(lockPath);
-  } catch (error) {
-    if (error.code !== 'EEXIST' || !isStaleLock(lockPath)) throw error;
-    // 串行清理：只有持有清理锁的进程能重查并移除旧锁。
-    const cleanupPath = lockPath + '.reclaim';
-    const cleanup = publishLock(cleanupPath);
-    try {
-      if (isStaleLock(lockPath)) fs.unlinkSync(lockPath);
-      return publishLock(lockPath);
-    } finally {
-      releaseLock(cleanup, cleanupPath);
-    }
-  }
-}
-
-function publishLock(lockPath) {
-  const candidate = lockPath + '.' + randomUUID();
-  const fd = fs.openSync(candidate, 'wx');
-  try {
-    fs.writeFileSync(fd, String(process.pid), 'utf8');
-    // 把已经包含 PID 的文件原子发布为锁，避免空锁卡死或被其他进程误删。
-    fs.linkSync(candidate, lockPath);
-    return fd;
-  } catch (error) {
-    fs.closeSync(fd);
-    throw error;
-  } finally {
-    try { fs.unlinkSync(candidate); } catch {}
-  }
-}
-
-function releaseLock(fd, lockPath) {
-  try { fs.closeSync(fd); } catch {}
-  try { fs.unlinkSync(lockPath); } catch {}
-}
-
 function withWriteLock(filePath, write) {
-  const lockPath = filePath + '.lock';
-  let fd;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fd = acquireLock(lockPath);
-    return write();
+    return withFileLock(filePath, write);
   } catch (error) {
     return error.code === 'EEXIST'
       ? fail('messages.busy', '消息存储正忙，请重试')
       : fail('messages.storage_error', '消息写入失败');
-  } finally {
-    if (fd !== undefined) releaseLock(fd, lockPath);
   }
 }
 

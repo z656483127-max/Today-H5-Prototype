@@ -3,7 +3,7 @@
 // 红线：候选是推断（certainty=inferred 语义），文案必须带推断口吻（「最近」「好久没」），
 //       不得用确定语气；候选不自动写记忆；输出只有聚合事实与推断文案，无评分/焦虑指标。
 import { repeatCandidatesOf, shouldEscalateToDeep } from './repeatCandidates.js';
-import { hash16 } from '../events/identity.js';
+import { hash16, eventGroupingKey } from '../events/identity.js';
 
 const GAP_DAYS = 30; // R4：30 天无事件 = 空白
 
@@ -19,7 +19,7 @@ export function findCandidates({ events = [], facts = [], actor = '', now = Date
   // 无人物段时退回整句主题（归一文本）。topicKey 是整句级，直接用会把「和王总开会」与「和王总确认」当不同主题。
   const r1Events = (events || []).map((e) => ({
     ...e,
-    topicKey: String((e.identity_key || '').split('|')[1] || '') || (e.topicKey || ''),
+    topicKey: eventGroupingKey(e),
   })).filter((e) => e.topicKey);
   for (const c of repeatCandidatesOf(r1Events, { now })) {
     out.push(mk('repeat', 'understand', '你最近反复提到「' + c.topicKey + '」', c.eventIds));
@@ -72,7 +72,7 @@ export function findCandidates({ events = [], facts = [], actor = '', now = Date
     if ((e.depth || '') !== 'mid') continue;
     const at = Date.parse(e.recorded_at || '');
     if (!Number.isFinite(at) || at < now - ESCALATE_WINDOW_MS || at > now) continue;
-    const key = String((e.identity_key || '').split('|')[1] || (e.identity_key || '').split('|')[0] || '').trim();
+    const key = eventGroupingKey(e);
     if (!key) continue;
     if (!byMid.has(key)) byMid.set(key, []);
     byMid.get(key).push(e);

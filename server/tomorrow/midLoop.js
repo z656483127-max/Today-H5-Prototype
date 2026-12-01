@@ -4,13 +4,12 @@
 //
 // 数据源：tomorrow_events（identity_key / channel / depth）。identity_key 形如 `主题|人物|…`，
 // 分段解析复用 events/identity.js（宪法审核 F-c03：不手写分段，形状变化时随契约一起更新）。
-import { identityTopic, identityPerson } from './events/identity.js';
+import { identityTopic, eventPersonKey } from './events/identity.js';
 
 export const MAX_BUNDLES = 8;
 export const BUNDLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const topicOf = identityTopic;
-const personOf = identityPerson;
 
 // recorded_at 兼容 ISO 字符串与 epoch 毫秒；解析失败按 0 处理（必然落在 24h 外，不进候选）。
 function atOf(e) {
@@ -44,7 +43,7 @@ export function bundlePlan({ events = [], now = Date.now() } = {}) {
   // 按 person 聚合（person 为空 → 用主题段兜底）
   const byPerson = new Map();
   for (const c of candidates) {
-    const person = personOf(c.key);
+    const person = eventPersonKey(c.list[0]);
     const aggKey = person || topicOf(c.key) || c.key;
     if (!byPerson.has(aggKey)) byPerson.set(aggKey, { person, groups: [] });
     byPerson.get(aggKey).groups.push(c);

@@ -23,6 +23,7 @@ register('data:text/javascript,' + encodeURIComponent(
 ), { parentURL: pathToFileURL(HERE + path.sep).href });
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'errenv-'));
+process.env.STORE_DATA_DIR = dir;
 process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
 process.env.P5_SESSION_SECRET = 'test-secret-' + Math.random().toString(36).slice(2);
 

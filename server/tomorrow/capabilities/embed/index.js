@@ -34,11 +34,13 @@ export const embedCapability = {
 
   // run({texts}) → {ok, data:{embeddings}, basis}
   async run({ texts = [] } = {}) {
-    const list = (Array.isArray(texts) ? texts : []).map((t) => String(t == null ? '' : t)).filter((t) => t.trim());
-    if (!list.length) return { ok: false, message: 'texts 为空' };
-    if (list.length > 25) return { ok: false, message: '一次最多 25 条' };
+    if (!Array.isArray(texts) || !texts.length || texts.length > 25 ||
+        !texts.every(text => typeof text === 'string' && text.trim())) {
+      return { ok: false, code: 'embed.invalid_input', message: '请提供 1 至 25 条非空文本' };
+    }
+    const list = texts;
     const key = keyOf();
-    if (!key) return { ok: false, message: '未配置 DASHSCOPE_API_KEY（部件未接入）' };
+    if (!key) return { ok: false, code: 'embed.not_configured', message: '未配置 DASHSCOPE_API_KEY（部件未接入）' };
     try {
       const r = await fetch(DASHSCOPE_EMBED_URL, {
         method: 'POST',
@@ -48,18 +50,22 @@ export const embedCapability = {
       });
       if (!r.ok) {
         const t = await r.text().catch(() => '');
-        return { ok: false, message: 'embedding HTTP ' + r.status, detail: t.slice(0, 200) };
+        return { ok: false, code: 'embed.upstream_error', message: 'embedding HTTP ' + r.status, detail: t.slice(0, 200) };
       }
       const j = await r.json();
-      const arr = (j && j.output && j.output.embeddings) || [];
-      const embeddings = list.map((_, i) => {
-        const hit = arr.find((e) => e.text_index === i) || arr[i];
-        return hit && Array.isArray(hit.embedding) ? hit.embedding : null;
-      });
-      if (embeddings.some((e) => !e)) return { ok: false, message: '部分向量缺失（provider 返回不完整）' };
+      const rows = j?.output?.embeddings;
+      const invalid = { ok: false, code: 'embed.invalid_response', message: '向量响应缺项、索引重复或维度无效' };
+      if (!Array.isArray(rows) || rows.length !== list.length) return invalid;
+      const embeddings = new Array(list.length);
+      for (const row of rows) {
+        const index = row?.text_index;
+        if (!Number.isInteger(index) || index < 0 || index >= list.length || embeddings[index] ||
+            !Array.isArray(row.embedding) || row.embedding.length !== DIM || !row.embedding.every(Number.isFinite)) return invalid;
+        embeddings[index] = row.embedding;
+      }
       return { ok: true, data: { embeddings, model: MODEL, dim: embeddings[0].length }, basis: '阿里 DashScope ' + MODEL };
     } catch (e) {
-      return { ok: false, message: 'embedding 调用失败：' + String((e && e.message) || e) };
+      return { ok: false, code: 'embed.upstream_error', message: 'embedding 调用失败：' + String((e && e.message) || e) };
     }
   },
 };

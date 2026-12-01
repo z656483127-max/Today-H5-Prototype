@@ -3,7 +3,8 @@ import { memoryRequest } from '@/server/tomorrow/memoryHttp';
 import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
-import { tabooize, restoreFact, correctFact, clearAll } from '@/server/tomorrow/memoryTaboo';
+import { tabooize, restoreFact, correctFact } from '@/server/tomorrow/memoryTaboo';
+import { deleteMemory } from '@/server/tomorrow/memory/delete';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // W2-B：错误信封统一（同 memory/route.js）；W3-A：写端点限流。
@@ -45,7 +46,7 @@ export async function DELETE(r,{params}){
   const id=(await params).id;
   let body=null;try{body=await r.clone().json();}catch{body=null;}
   if(body && typeof body==='object' && body.mode==='clear'){
-    return modeResponse(clearAll(createMemoryStore(),session.actor,[id]));
+    return modeResponse(deleteMemory(createMemoryStore(),session.actor,id,{force:true}));
   }
   if(!body || (body.mode===undefined && body.version===undefined)){
     return NextResponse.json({object:'error',code:'demo.invalid_input',message:"DELETE 需要显式 mode:'clear'（真删）或 version（CAS 删除）"},{status:400});

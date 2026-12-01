@@ -82,6 +82,18 @@ export function identityPerson(identityKey) {
   return identitySegments(identityKey)[1] || '';
 }
 
+// Sparse legacy keys omit empty segments, so the second segment can be a date or intent.
+export function eventPersonKey(event) {
+  const people = event?.tags?.T2?.value;
+  if (Array.isArray(people)) return personKeyOf(people);
+  const candidate = identityPerson(event?.identity_key);
+  return /^(?:\d{4}-\d\d-\d\d|nodate|warn|mood|ask|task|inform)$/.test(candidate) ? '' : candidate;
+}
+
+export function eventGroupingKey(event) {
+  return eventPersonKey(event) || event?.tags?.T1?.value || event?.topicKey || identityTopic(event?.identity_key);
+}
+
 // 规则 5：细化链接判定。
 // 新事件 identityKey 是 14 天内已有事件 identityKey 的「真超集」？
 // 真超集判据：两者 topicKey 与 personKey 相同，且新 key 多出 dayKey 或 intentKey（旧 key 没有）。

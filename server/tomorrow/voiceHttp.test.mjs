@@ -72,8 +72,20 @@ test('PCM 校验：奇数长度 / 不足 10ms / 超过 30s → 400 voice.invalid
   const h = createVoiceHandler('asr', echoProvider, enabled);
   assert.equal((await h(fakeReq({ ct: 'audio/pcm', body: Buffer.alloc(321) }))).status, 400);
   assert.equal((await h(fakeReq({ ct: 'audio/pcm', body: Buffer.alloc(100) }))).status, 400);
-  const tooLong = Buffer.alloc(32000 * 30 * 2 + 2);
+  const tooLong = Buffer.alloc(960_002);
   assert.equal((await h(fakeReq({ ct: 'audio/pcm', body: tooLong }))).status, 400);
+});
+
+test('30 秒边界按 PCM 采样计，只把合法长度送至服务商', async () => {
+  const lengths = [];
+  const h = createVoiceHandler('asr', ({ audio }) => {
+    lengths.push(audio.length);
+    return { text: '测试' };
+  }, enabled);
+  for (const [bytes, status] of [[960000, 200], [960002, 400], [992000, 400]]) {
+    assert.equal((await h(fakeReq({ ct: 'audio/pcm', body: Buffer.alloc(bytes) }))).status, status);
+  }
+  assert.deepEqual(lengths, [960000]);
 });
 
 test('截首字：500ms 静音被裁 + 保留 ≤60ms 预滚 + 语音完整', async () => {

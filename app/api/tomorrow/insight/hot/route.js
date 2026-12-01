@@ -7,6 +7,7 @@
 //     故服务端依赖用相对路径（等效于 '@/server/...' 别名），保证 node --test 可直接加载本模块。
 import { readForOwner } from '../../../../../server/tomorrow/ownerRead.js';
 import { listEventsFor } from '../../../../../server/tomorrow/discovery/eventReader.js';
+import { eventGroupingKey } from '../../../../../server/tomorrow/events/identity.js';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -22,10 +23,9 @@ export function hotOf(events, { now = Date.now(), limit = 5 } = {}) {
     if (!e || typeof e !== 'object' || !e.identity_key) continue;
     const at = Date.parse(e.occurred_at || e.recorded_at || '');
     if (!Number.isFinite(at) || at > now || at < now - HOT_WINDOW_MS) continue;
-    const key = String((e.identity_key || '').split('|')[1] || (e.identity_key || '').split('|')[0] || '').trim();
+    const key = eventGroupingKey(e);
     if (!key) continue;
-    const n = Number(e.observation_count);
-    const count = Number.isFinite(n) ? n : 1;
+    const count = Number.isSafeInteger(e.observation_count) && e.observation_count >= 0 ? e.observation_count : 1;
     byKey.set(key, (byKey.get(key) || 0) + count);
   }
   const n = Math.max(1, Math.min(Number(limit) || 5, 100));

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { anchorExtractMeta } from '@/server/tomorrow/anchorCheck';
-import { listPending, removePending } from '@/server/tomorrow/extractStore';
+import { addPending, listPending, removePending } from '@/server/tomorrow/extractStore';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -12,14 +12,20 @@ export const dynamic = 'force-dynamic';
 // PATCH 移除候选（用户点「不对」）；id 必填
 // 红线：候选**不自动落库**——用户确认后走 POST /api/tomorrow/memory 写入。
 export async function GET(request) {
-  return readForOwner(request, (actor) => ({
-    object: 'extract',
-    items: listPending(actor),
-    llmImplemented: process.env.TOMORROW_EXTRACT_MODEL === '1',
-    rule: process.env.TOMORROW_EXTRACT_MODEL === '1'
-      ? '模型抽取（DeepSeek）；候选待确认，不自动落库'
-      : '规则模板抽取；候选待确认，不自动落库',
-  }));
+  return readForOwner(request, (actor) => {
+    let items;
+    try { items = listPending(actor); } catch {
+      return NextResponse.json({ ok: false, object: 'error', code: 'extract.storage_error', message: '候选存储不可读' }, { status: 503 });
+    }
+    return {
+      object: 'extract',
+      items,
+      llmImplemented: process.env.TOMORROW_EXTRACT_MODEL === '1',
+      rule: process.env.TOMORROW_EXTRACT_MODEL === '1'
+        ? '模型抽取（DeepSeek）；候选待确认，不自动落库'
+        : '规则模板抽取；候选待确认，不自动落库',
+    };
+  });
 }
 
 export async function POST(request) {
@@ -37,8 +43,8 @@ export async function POST(request) {
   const r = await extractFacts({ text: body.text, turn: body.turn || null });
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.capability_disabled', message: r.message }, { status: 503 });
   if (body.enqueue !== false && Array.isArray(r.facts) && r.facts.length) {
-    const { addPending } = await import('@/server/tomorrow/extractStore');
-    addPending(session.actor, r.facts, { originText: body.text });
+    const saved = addPending(session.actor, r.facts, { originText: body.text });
+    if (!saved.ok) return NextResponse.json({ object: 'error', ...saved }, { status: 503 });
   }
   return NextResponse.json({
     object: 'extract',
@@ -62,5 +68,6 @@ export async function PATCH(request) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'id required' }, { status: 400 });
   }
   const r = removePending(session.actor, body.id);
+  if (!r.ok) return NextResponse.json({ object: 'error', ...r }, { status: 503 });
   return NextResponse.json({ object: 'extract-removed', removed: r.removed }, { status: 200 });
 }

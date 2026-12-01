@@ -10,6 +10,7 @@ import { recordUsage } from '@/server/tomorrow/usageLedger';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { createMemoryStore } from '@/server/tomorrow/memory';
+import { injectableFacts } from '@/server/tomorrow/memory/extractConfirmation.js';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
 import { residentOf } from '@/server/tomorrow/memory/tier.js';
@@ -59,7 +60,7 @@ function loadOwnerMemories(actor, userText) {
     const g = mem.list({ actor, scope: 'global' });
     if (!g.ok) return null;
     // 完整 fact（含 subject/certainty 新坐标，旧数据缺省 self/stated）
-    const facts = g.items.filter((f) => (f.type || 'fact') === 'fact' && f.certainty !== 'denied');
+    const facts = injectableFacts(actor, g.items);
     // 按需检索（R1-R5）：主题键 + 关系人名
     let personNames = [];
     try {
@@ -102,11 +103,41 @@ function sse(event, data) {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-function stripToolSyntax(text) {
-  return String(text || '')
-    .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '')
-    .replace(/<\|tool_call\|>[\s\S]*?<\|end_tool_call\|>/gi, '')
-    .trim();
+// Provider deltas may split whitespace or either tool delimiter at any character.
+function* visibleChunks(state, piece, end = false) {
+  state.pending += piece;
+  while (state.pending) {
+    // Fold ASCII only: Unicode case folding can change string length (e.g. İ),
+    // making delimiter positions refer to the wrong offset in the original text.
+    const lower = state.pending.replace(/[A-Z]/g, c => c.toLowerCase());
+    const markers = state.close ? [state.close] : ['<tool_call>', '<|tool_call|>'];
+    let first = -1;
+    let found;
+    for (const marker of markers) {
+      const at = lower.indexOf(marker);
+      if (at >= 0 && (first < 0 || at < first)) { first = at; found = marker; }
+    }
+    if (first >= 0) {
+      if (!state.close && first) yield state.pending.slice(0, first);
+      state.pending = state.pending.slice(first + found.length);
+      state.close = state.close ? null : (found === '<tool_call>' ? '</tool_call>' : '<|end_tool_call|>');
+      continue;
+    }
+    let split = state.pending.length;
+    if (!end) {
+      const tail = lower.lastIndexOf('<');
+      if (tail >= 0 && markers.some(m => m.startsWith(lower.slice(tail)))) split = tail;
+    }
+    if (!state.close && split) yield state.pending.slice(0, split);
+    state.pending = state.pending.slice(split);
+    break;
+  }
+}
+
+async function* visibleAnswer(options) {
+  const state = { pending: '', close: null };
+  for await (const delta of streamText(options)) yield* visibleChunks(state, delta);
+  yield* visibleChunks(state, '', true);
 }
 
 function chunkText(text) {
@@ -266,33 +297,30 @@ export async function POST(req) {
             send('turn.failed', { ok:false, turnId, code:'chat.tool_context_budget_exceeded', message:'工具结果过长，请缩小查询范围后重试', retryable:false });
             return;
           }
-          for await (const delta of streamText({ messages: followUp, signal, maxTokens, dispatch })) {
-            const clean = stripToolSyntax(delta);
-            if (!clean) continue;
+          for await (const clean of visibleAnswer({ messages: followUp, signal, maxTokens, dispatch })) {
             finalText += clean;
             send('message.delta', { delta: clean });
           }
           // 兜底：如果模型输出被完全过滤
           if (!finalText.trim()) {
-            finalText = toolNotes.map((t) => t.text).join('\n');
-            for (const c of chunkText(finalText)) send('message.delta', { delta: c });
-          }
-        } else if (decision.content && stripToolSyntax(decision.content)) {
-          // 2b) 模型直接给出答案 → 直接分块推送（省一次往返）
-          const clean = stripToolSyntax(decision.content);
-          for (const c of chunkText(clean)) {
-            if (signal.aborted) { cancelled(); return; }
-            finalText += c;
-            send('message.delta', { delta: c });
-            await new Promise((r) => setTimeout(r, 8));
+            const fallback = toolNotes.map((t) => t.text).join('\n');
+            finalText += fallback;
+            for (const c of chunkText(fallback)) send('message.delta', { delta: c });
           }
         } else {
-          // 2c) 决策为空 → 直接流式补一次
-          for await (const delta of streamText({ messages, signal, maxTokens, dispatch })) {
-            const clean = stripToolSyntax(delta);
-            if (!clean) continue;
-            finalText += clean;
-            send('message.delta', { delta: clean });
+          const clean = [...visibleChunks({ pending: '', close: null }, decision.content || '', true)].join('');
+          if (clean.trim()) {
+            for (const c of chunkText(clean)) {
+              if (signal.aborted) { cancelled(); return; }
+              finalText += c;
+              send('message.delta', { delta: c });
+              await new Promise((r) => setTimeout(r, 8));
+            }
+          } else {
+            for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch })) {
+              finalText += delta;
+              send('message.delta', { delta });
+            }
           }
         }
 
@@ -322,7 +350,8 @@ export async function POST(req) {
         try {
           extractFacts({ text }).then((ex) => {
             if (ex && ex.ok && Array.isArray(ex.facts) && ex.facts.length) {
-              addPending(session.actor, ex.facts, { originText: text });
+              const saved = addPending(session.actor, ex.facts, { originText: text });
+              if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
             }
           }).catch(() => {});
         } catch (_) {}

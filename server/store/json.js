@@ -275,7 +275,11 @@ export const jsonStore = {
       if (patch.name !== undefined) t.name = patch.name;
       if (patch.status !== undefined) t.status = patch.status;
       if (patch.description !== undefined) t.description = patch.description;
-      if (patch.disposition !== undefined) t.disposition = patch.disposition;
+      if (patch.disposition !== undefined && patch.disposition !== t.disposition) {
+        if (patch.disposition === 'done') t.completedAt = new Date().toISOString();
+        else delete t.completedAt;
+        t.disposition = patch.disposition;
+      }
       saveDb(db);
       return { ok: true, id };
     },

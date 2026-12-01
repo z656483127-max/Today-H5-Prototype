@@ -8,7 +8,9 @@
 import fs from 'node:fs';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
 import { readPushCandidates } from './pushCandidates.js';
-import { store } from '../store/index.js';
+import { storeForOwner } from './authn/ownerStore.js';
+import { localDayKey } from './events/identity.js';
+import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
@@ -71,7 +73,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
 
   // G8 每日上限（打断防轰炸）；红线审核 G：day_state 读失败按 0 会放行推送 → fail-closed。
   // 例外：表未建（no such table）= 空状态（测试/新库），按 0 继续；真损坏/读错才拦。
-  const ds = readDayState({ actor, fields: ['deliveredToday', 'interrupted'] });
+  const ds = readDayState({ actor, dayKey: localDayKey(nowMs), fields: ['deliveredToday', 'interrupted'] });
   let vals = {};
   if (ds && ds.ok) {
     vals = ds.values || {};
@@ -87,8 +89,9 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   }
 
   // O21 简报时间偏好（defer9）：读显式偏好 → 距下一个 9 点还早（现在 < next9Ms）→ 按住，9 点再推
-  let prefs = [];
-  try { prefs = store.explicitPrefs.listByOwner(actor); } catch (_) { prefs = []; }
+  let prefs;
+  try { prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor); }
+  catch { return { ok: false, code: 'storage_error', note: '无法读取推送时间偏好，本轮不推' }; }
   const d9 = defer9Check({ now: new Date(nowMs), prefs });
   if (d9.deferUntilNext9 && nowMs < d9.next9Ms) {
     return { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
@@ -109,20 +112,30 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   for (const entry of candidates.entries) {
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
     if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
-    const r = await pushService.deliver({
-      actor,
-      payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
-      target: taskNotificationUrl(entry.taskId),
-      dedupKey,
-      vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
-    });
-    removed += r.removed;
-    if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
-    else skipped.push({ taskId: entry.taskId, reason: r.reason || 'fail', failures: r.failures || [] });
-  }
-  // 推后计数（G8）
-  if (sent.length) {
-    bumpDayState({ actor, field: 'deliveredToday', value: { count: delivered + sent.length, at: new Date(nowMs).toISOString() } });
+    const attempt = { actor, taskId: entry.taskId, nowMs };
+    try {
+      const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
+      if (held) { skipped.push({ taskId: entry.taskId, reason: held }); continue; }
+      const r = await pushService.deliver({
+        actor,
+        payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
+        target: taskNotificationUrl(entry.taskId),
+        dedupKey,
+        vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+      });
+      removed += r.removed;
+      // An intermediary timeout can arrive after the upstream accepted a push.
+      const unknown = r.failures?.some((f) =>
+        f.status === 408 || f.status === 504 ||
+        ((!Number.isInteger(f.status) || f.status === 0) && !f.error?.startsWith('encrypt failed: ')));
+      const outcome = r.sent > 0 ? 'sent' : unknown ? 'unknown' : 'failed';
+      settleGuardianDelivery({ ...attempt, outcome });
+      if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
+      else skipped.push({ taskId: entry.taskId, reason: unknown ? 'delivery_unconfirmed' : r.reason || 'fail', failures: r.failures || [] });
+    } catch {
+      // A durable, unresolved claim remains in force if settlement was interrupted.
+      return { ok: false, code: 'storage_error', note: '推送回执或额度无法核对，本轮停止', sent, skipped, removedSubscriptions: removed };
+    }
   }
   return { ok: true, sent, skipped, removedSubscriptions: removed, dayState: { deliveredToday: delivered + sent.length, interrupted } };
 }

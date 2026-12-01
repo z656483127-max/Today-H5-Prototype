@@ -27,7 +27,7 @@ function nowIso() { return new Date().toISOString(); }
 // tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
 // project: [{target, targetId}]
 // forceNew：true 时跳过幂等（版本链等每次都要一条的事件）——eventId 带唯一后缀
-export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null } = {}) {
+export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null, memoryId = null } = {}) {
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
   const db = getDb();
   const t1 = (tags.T1 && tags.T1.value) || '';
@@ -36,7 +36,9 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
   const t5 = (tags.T5 && tags.T5.value) || '';
   // 规则1 序号：四项全空（纯寒暄）时各自独立——seq 用文本 hash + 时间毫秒（同天同句同毫秒才会撞，可忽略）
   const seq = (!t1 && !t2 && !t3 && !t5) ? hash16(String(text || '') + '|' + String(recordedAt)) : '';
-  const identityKey = sourceKey || identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq });
+  const identityKey = sourceKey || (memoryId
+    ? [t1,t2,t3,t5,'memory:' + memoryId].join('|')
+    : identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq }));
   const eventId = forceNew
     ? 'evt-' + hash16('evt|' + String(actor || '') + '|' + identityKey + '|' + String(recordedAt) + '|' + Math.random().toString(36).slice(2, 8))
     : eventIdOf(actor, identityKey);
@@ -70,7 +72,9 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
       try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
     }
     // Reversible product feedback must not create an independent, irreversible day-state inference.
-    const selfReport = channel === 'feedback' ? null : text;
+    // Memory health is projected from its current, owner-scoped fact on read.
+    // A task, an old version or a third-party quotation cannot assert the owner's state.
+    const selfReport = channel === 'chat' || channel === 'voice' ? text : null;
     const mood = moodOf(selfReport);
     if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }
     const body = bodyStateOf(selfReport);

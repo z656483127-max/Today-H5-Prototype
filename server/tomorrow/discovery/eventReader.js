@@ -38,13 +38,14 @@ export function listEventsFor(actor, { limit = 500, feedbackIds = currentFeedbac
   const db = discoveryDb();
   try {
     return db.prepare(`
-      SELECT e.event_id, e.identity_key, e.channel, e.text, e.tags_json, e.depth, e.supersedes, e.occurred_at, e.recorded_at, e.deleted_at
+      SELECT e.*
       FROM tomorrow_events e WHERE e.actor=? AND ${CURRENT_EVENT_SQL} ORDER BY e.recorded_at DESC LIMIT ?
     `).all({ feedbackIds }, actor, limit).map((r) => {
       let tags = {};
       try { tags = JSON.parse(r.tags_json || '{}'); } catch (_) {}
       const topicKey = (tags.T1 && tags.T1.value) || String((r.identity_key || '').split('|')[0] || '');
-      return { ...r, topicKey, tags };
+      const { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count = 1 } = r;
+      return { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count, topicKey, tags };
     });
   } catch (_) {
     return [];

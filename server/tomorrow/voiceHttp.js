@@ -2,7 +2,7 @@ import { ownerSession } from './ownerRead.js';
 
 const audioTypes = new Set(['audio/webm', 'audio/wav', 'audio/mpeg', 'audio/ogg', 'audio/mp4']);
 const maxAudioBytes = 8 * 1024 * 1024;
-const PCM_MAX_BYTES = 32000 * 30 * 2; // 16k/16bit 单声道 30 秒
+const PCM_MAX_BYTES = 16_000 * 2 * 30; // 16 kHz × 2 bytes × 30 seconds, mono
 const PCM_MIN_BYTES = 320; // 10ms
 
 // ---- 语音链路配置（可配置化） ----

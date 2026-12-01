@@ -83,6 +83,7 @@ export function recordMemorySaved({ actor, fact }) {
   const domain = (fact && fact.domain) || null;
   const subject = (fact && fact.subject) || 'self';
   const tags = buildTags({ text, when: null, domain, trust: (fact && fact.certainty === 'inferred') ? 'inferred' : 'spoken', channel: 'memory', subject });
+  tags.T4 = { ...tags.T4, subject, certainty: fact?.certainty || 'stated', trust: fact?.certainty === 'denied' ? 'denied' : tags.T4.trust };
   const project = [];
   if (fact && fact.factId) project.push({ target: 'memory', targetId: fact.factId });
   if (subject === 'other') {
@@ -93,6 +94,8 @@ export function recordMemorySaved({ actor, fact }) {
   return recordEvent({
     actor, channel: 'memory', occurredAt: new Date().toISOString(),
     text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'memory' }), project,
+    // Keep distinct memory sources independently removable even when their tags coincide.
+    memoryId: fact?.factId,
   });
 }
 

@@ -39,6 +39,7 @@ after(() => hook.deregister());
 
 const { issueSession } = await import('../p5/auth.js');
 const { createMessageStore } = await import('./messageStore.js');
+const { createSuppressionStore } = await import('./suppression.js');
 const { computeBudget, estimateTokensFromBytes } = await import('../ports/contextBudget.js');
 const { POST } = await import('../../app/api/chat/route.js');
 const token = issueSession(actor);
@@ -85,6 +86,46 @@ async function submit(conversationId, text, { turnId = 'now', noTools = true } =
   });
 }
 const event = (events,name) => events.find(([type]) => type===name)?.[1];
+
+test('禁提与禁提库读取失败，均不向聊天供应商提交已保存的主题事实', async t => {
+  seedMemories();
+  const suppression = createSuppressionStore();
+  const calls = capture(t);
+  const prompt = () => calls.at(-1).messages.find(m => m.role === 'system').content;
+  await submit('before-suppression', '请看合同');
+  assert.ok(prompt().includes(ownHit));
+  assert.equal(suppression.create({actor,scope:'theme',topic:facts[0].text,reason:'确认禁提'}).ok,true);
+  await submit('with-suppression', '请看合同');
+  assert.ok(!prompt().includes(ownHit));
+  fs.writeFileSync(suppression.filePath, 'unreadable');
+  try {
+    const result = await submit('unavailable-suppression', '请看合同');
+    assert.equal(event(result,'turn.started').memories.fallbackReason,'memory_unavailable');
+    assert.ok(!prompt().includes(ownHit));
+  } finally { fs.unlinkSync(suppression.filePath); }
+});
+
+test('供应商分块边界不改变正文，SSE、落盘和重放逐字一致', async t => {
+  const text = '  İHello world\n  item\n\n';
+  const model = '  İHello<tool_call>omit</tool_call> world\n  item<|tool_call|>omit<|end_tool_call|>\n\n';
+  let pieces;
+  const calls = capture(t, body => {
+    if (!body.stream) return Response.json({ choices: [{ message: { content: '' } }] });
+    return new Response(pieces.map(content => 'data: ' + JSON.stringify({choices:[{delta:{content}}]}) + '\n\n').join('') + 'data: [DONE]\n\n');
+  });
+  for (const [i, chunks] of [[model], Array.from(model), [model.slice(0, 4), model.slice(4)]].entries()) {
+    pieces = chunks;
+    const conversation = 'layout-' + i;
+    const join = events => events.filter(([k]) => k === 'message.delta').map(([,d]) => d.delta).join('');
+    const first = await submit(conversation, '格式样例');
+    assert.ok(event(first, 'turn.completed'));
+    assert.equal(join(first), text);
+    const saved = createMessageStore().list({ actor, conversationId: conversation });
+    assert.equal(saved.items.find(item => item.role === 'assistant').text, text);
+    assert.equal(join(await submit(conversation, '格式样例')), text);
+  }
+  assert.equal(calls.length, 6);
+});
 function budgetOf(body) {
   const messageCost = body.messages.reduce((n,m) => n+estimateTokensFromBytes(Buffer.byteLength(m.content)),0);
   return messageCost+(body.tools ? estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(body.tools))) : 0);

@@ -6,10 +6,12 @@
 //   facts   : 记忆列表（当前模板未消费，保留给后续扩展，绝不据此编内容）
 //   events  : 事件列表（照见，当前模板未消费，保留给后续扩展，绝不据此编内容）
 //   dayState: readDayState(...).values 形状（bodyState: {value,at}）或 {bodyState:'…'} 直传
-//   nowText : 可选，生成时刻文本（当前模板未使用，仅签名预留）
+//   nowText : 生成时刻。timeZone 是用户日历的 IANA 时区；缺省沿用运行环境的本地日。
 // 截断复用 briefLadder.truncate（按句切不截词、始终 ≤maxLen、不加省略号）。
 
 import { truncate } from './briefLadder.js';
+import { dueOf } from './dueTime.js';
+import { localDayKey } from './events/identity.js';
 
 export const BRIEF_MAX = 200; // 每份简报 ≤200 字（规则版常量，可调）
 export const MORNING_TITLE_MAX = 3; // 早报标题列表最多 3 条
@@ -48,11 +50,8 @@ function morningOf(tasks) {
 }
 
 // 晚报：今天完成 N 件（disposition=done）+ 未处理 M 件（如实计数，M=0 → 「都处理完了」）；无任务 → 空字符串。
-function eveningOf(tasks) {
-  const list = Array.isArray(tasks) ? tasks : [];
-  if (!list.length) return '';
-  const done = list.filter((t) => t && t.disposition === 'done').length;
-  const left = list.length - done;
+function eveningOf(done, left) {
+  if (!done && !left) return '';
   const tail = left === 0 ? '都处理完了。' : '还有 ' + left + ' 件未处理。';
   return truncate('今天完成 ' + done + ' 件，' + tail, BRIEF_MAX);
 }
@@ -64,10 +63,67 @@ function healthOf(dayState) {
   return truncate('今天记了身体状态：' + body + '，记得休息。', BRIEF_MAX);
 }
 
-export function composeBriefs({ tasks = [], facts = [], dayState = {}, events = [], nowText } = {}) {
+export function briefDayFormatter(timeZone) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+}
+
+// Locate both calendar boundaries separately. An IANA day can span 23 or 25 hours.
+export function briefDayRange(now, calendar) {
+  const instant = Number(now);
+  const dayKey = calendar.format(instant);
+  function boundary(passed) {
+    let lo = instant - 48 * 3600000;
+    let hi = instant + 48 * 3600000;
+    while (hi - lo > 1) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (passed(calendar.format(mid))) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  }
+  return { dayKey, startMs: boundary(day => day >= dayKey), endMs: boundary(day => day > dayKey) };
+}
+
+function dayOf(timestamp, calendar) {
+  const ms = typeof timestamp === 'number' ? timestamp : Date.parse(timestamp);
+  return Number.isFinite(ms) ? calendar.format(ms) : null;
+}
+
+function plannedForDay(task, day, calendar) {
+  const created = dayOf(task.createdAt, calendar);
+  const times = (Array.isArray(task.result?.items) ? task.result.items : [])
+    .map((item) => item?.when).filter((when) => typeof when === 'string' && when.trim());
+  if (!times.length) return created === day;
+  // dueOf interprets relative phrases in local wall time. Anchor it to the owner's
+  // creation calendar date and compare calendar labels, independently of the server zone.
+  const base = Date.parse(created + 'T12:00:00');
+  return times.some((when) => {
+    const absolute = /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(when);
+    if (absolute) return when.length === 10 ? absolute[1] === day : dayOf(when, calendar) === day;
+    if (!Number.isFinite(base)) return false;
+    const { dueAt } = dueOf(when, base);
+    return dueAt !== null && localDayKey(dueAt) === day;
+  });
+}
+
+export function composeBriefs({ tasks = [], dayState = {}, nowText = Date.now(), calendar = briefDayFormatter() } = {}) {
+  const today = dayOf(nowText, calendar);
+  const planned = [];
+  let done = 0;
+  let pending = 0;
+  for (const task of Array.isArray(tasks) && today ? tasks : []) {
+    if (!task) continue;
+    const completed = task.disposition === 'done';
+    const completedToday = completed && dayOf(task.completedAt, calendar) === today;
+    if (completedToday) done++;
+    if ((!completed || completedToday) && plannedForDay(task, today, calendar)) {
+      planned.push(task);
+      if (!completed) pending++;
+    }
+  }
   return {
-    morning: morningOf(tasks),
-    evening: eveningOf(tasks),
+    morning: morningOf(planned),
+    evening: eveningOf(done, pending),
     health: healthOf(dayState),
   };
 }

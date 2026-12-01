@@ -339,7 +339,7 @@ export const sqliteStore = {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -406,14 +406,18 @@ export const sqliteStore = {
     },
     update: (id, patch, ownerId = null) => {
       const db = ensure();
-      const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
-      if (!cur) return { ok: false, error: 'not found' };
-      const name = patch.name !== undefined ? patch.name : cur.name;
-      const status = patch.status !== undefined ? patch.status : cur.status;
-      const description = patch.description !== undefined ? patch.description : cur.description;
-      const disposition = patch.disposition !== undefined ? patch.disposition : cur.disposition;
-      db.prepare('UPDATE tasks SET name=?, status=?, description=?, disposition=? WHERE id=? AND owner_id IS ?').run(name, status, description, disposition, id, ownerId);
-      return { ok: true, id };
+      // Preserve unrelated worker updates. Bind the date to the actual transition in the same UPDATE.
+      const columns = ['name', 'status', 'description', 'disposition'].filter((key) => patch[key] !== undefined);
+      if (!columns.length) return db.prepare('SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId)
+        ? { ok: true, id } : { ok: false, error: 'not found' };
+      const assignments = columns.map((key) => key + '=?');
+      const params = columns.map((key) => patch[key]);
+      if (patch.disposition !== undefined) {
+        assignments.push("completed_at=CASE WHEN ? IS NOT 'done' THEN NULL WHEN disposition IS 'done' THEN completed_at ELSE ? END");
+        params.push(patch.disposition, new Date().toISOString());
+      }
+      const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
+      return updated.changes ? { ok: true, id } : { ok: false, error: 'not found' };
     },
     remove: (id, ownerId = null) => {
       const db = ensure();
@@ -438,7 +442,7 @@ export const sqliteStore = {
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
         createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
-        workerId: t.worker_id || null, disposition: t.disposition || null,
+        workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));
     },

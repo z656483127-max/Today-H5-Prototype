@@ -57,11 +57,16 @@ export function ownerWriteSession(request) {
 export function readForOwner(request, read) {
   const session=ownerSession(request);
   if(!session.ok)return session.response;
-  try {
-    const result=read(session.actor);
+  const respond = (result) => {
     if(result instanceof Response){for(const [key,value] of Object.entries(session.headers))result.headers.set(key,value);return result;}
     return Response.json(result,{headers:session.headers});
+  };
+  const unavailable = () => Response.json({object:'error',code:'store.unavailable',message:'数据读取失败，请重试'},{status:503,headers:session.headers});
+  try {
+    const result = read(session.actor);
+    if (result && typeof result.then === 'function') return Promise.resolve(result).then(respond).catch(unavailable);
+    return respond(result);
   } catch {
-    return Response.json({object:'error',code:'store.unavailable',message:'数据读取失败，请重试'},{status:503,headers:session.headers});
+    return unavailable();
   }
 }

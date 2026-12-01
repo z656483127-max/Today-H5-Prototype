@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { composeBriefs, BRIEF_MAX, MORNING_TITLE_MAX, taskTitleOf } = await import('./briefs.js');
+const { composeBriefs: compose, briefDayFormatter, BRIEF_MAX, MORNING_TITLE_MAX, taskTitleOf } = await import('./briefs.js');
+const composeBriefs = (input) => compose({ nowText: '2026-11-30T12:00:00Z', calendar: briefDayFormatter('UTC'), ...input });
 
 // 红线词（G3 审判化 + 焦虑指标，与 riskGuards.guardText 同口径）：
 const FORBIDDEN = /(评分|打分|分数|得分|评级|等级|排名|排行|段位|星级|百分比|完成率|连续)/;
@@ -16,6 +17,7 @@ function tasksWith(list) {
     disposition: t.disposition ?? null,
     result: t.result ?? null,
     createdAt: '2026-11-30T08:00:00.000Z',
+    completedAt: t.disposition === 'done' ? '2026-11-30T09:00:00.000Z' : null,
   }));
 }
 
