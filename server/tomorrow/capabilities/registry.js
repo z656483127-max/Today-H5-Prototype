@@ -3,8 +3,9 @@
 // 红线：部件失败显式（不抛不编）；付费部件默认关。
 import { searchCapability } from './search/index.js';
 import { embedCapability } from './embed/index.js';
+import { searchPaidCapability } from './search-paid/index.js';
 
-const CAPABILITIES = [searchCapability, embedCapability];
+const CAPABILITIES = [searchCapability, embedCapability, searchPaidCapability];
 
 export function listCapabilities() {
   return CAPABILITIES.map((c) => ({
