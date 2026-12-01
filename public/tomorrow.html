@@ -4196,6 +4196,113 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
+  /* ---------- B2 语音笔记：录音 → 服务端 ASR → 转写预览 → 确认保存 → 语音 Tab 读回 ----------
+     边界（与 Codex 对齐）：笔记独立存储，不进 memory 全局事实/不参与每轮注入；
+     取消或转写失败不调用保存 → 零写入；重复确认同一 operationId 只保存一条。 */
+  var vnRec = null, vnBusy = false;
+  function renderVoiceNoteSection(container){
+    var box = document.createElement("div");
+    box.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'
+      + '<button class="btn btn-primary" type="button" id="vnRecBtn">录一条语音笔记</button>'
+      + '<span id="vnStatus" style="font-size:12px;color:var(--color-ink-3)"></span></div>'
+      + '<div id="vnList"></div>';
+    container.appendChild(box);
+    var btn = $("#vnRecBtn", box);
+    btn.addEventListener("click", function(){ voiceNoteToggle(btn); });
+    loadVoiceNotesInto($("#vnList", box));
+  }
+  function loadVoiceNotesInto(el){
+    if(!el){ return; }
+    if(!apiOn()){ el.innerHTML = '<p class="empty-note">语音笔记需要连上服务端才能读回。</p>'; return; }
+    TomorrowAPI.get("/api/tomorrow/voice/notes").then(function(d){
+      if(!d){ el.innerHTML = '<p class="empty-note">语音笔记暂时读不到，稍后刷新。</p>'; return; }
+      var items = Array.isArray(d.items) ? d.items : [];
+      if(!items.length){ el.innerHTML = '<p class="empty-note">还没有语音笔记。点上面「录一条语音笔记」，确认后保存的转写会留在这里。</p>'; return; }
+      el.innerHTML = "";
+      items.forEach(function(n){
+        var card = document.createElement("div");
+        card.className = "mem-item";
+        card.innerHTML = '<p class="txt"></p><p class="src"></p>';
+        $(".txt", card).textContent = n.text || "";
+        $(".src", card).textContent = (n.source || "语音 · 转写") + " · " + relTime(n.at || 0);
+        el.appendChild(card);
+      });
+    });
+  }
+  function voiceNoteToggle(btn){
+    if(!apiOn()){ showToast("语音笔记需要连上服务端"); return; }
+    if(vnBusy){ return; }
+    var st = $("#vnStatus");
+    if(!vnRec){
+      vnRec = pcmRecorder({ silenceMs: 900, onAuto: function(){ voiceNoteToggle(btn); } });
+      btn.classList.add("listening");
+      if(st){ st.textContent = "正在录…说完停顿自动结束，或再点一次停止"; }
+      vnRec.start().catch(function(e){
+        vnRec = null; btn.classList.remove("listening");
+        if(st){ st.textContent = ""; }
+        showToast("录不了音：" + ((e && e.message) || "设备不支持"));
+      });
+      return;
+    }
+    var rec = vnRec; vnRec = null;
+    btn.classList.remove("listening");
+    vnBusy = true;
+    if(st){ st.textContent = "正在转写…"; }
+    rec.stop().then(function(buf){ return asrSend(buf); }).then(function(r){
+      vnBusy = false;
+      if(st){ st.textContent = ""; }
+      if(!r || !r.ok){
+        /* 转写失败：不调用保存（零写入），如实提示 */
+        showToast("转写没成功：" + ((r && r.message) || "识别失败") + "，没有保存任何内容");
+        return;
+      }
+      voiceNotePreview(r.text);
+    }).catch(function(e){
+      vnBusy = false;
+      if(st){ st.textContent = ""; }
+      showToast("转写出错：" + ((e && e.message) || "未知错误") + "，没有保存任何内容");
+    });
+  }
+  function voiceNotePreview(text){
+    var mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+    var modal = document.createElement("div");
+    modal.className = "card";
+    modal.style.cssText = "width:100%;max-width:420px;background:#fff;padding:18px";
+    modal.innerHTML = '<h3 style="margin:0 0 6px;font-size:17px">转写预览</h3>'
+      + '<p style="font-size:13px;color:#666;margin:0 0 10px">确认没问题再保存；不保存就点取消，什么都不会写入。</p>';
+    var ta = document.createElement("textarea");
+    ta.value = String(text || "").slice(0, 2000); ta.rows = 4;
+    ta.style.cssText = "width:100%;box-sizing:border-box;font-size:14px;line-height:1.6;padding:10px;border:1px solid #d9d9e0;border-radius:10px;resize:vertical";
+    modal.appendChild(ta);
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;margin-top:14px";
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.style.flex = "1";
+    var save = document.createElement("button");
+    save.type = "button"; save.className = "btn btn-primary"; save.textContent = "确认保存"; save.style.flex = "1";
+    var opId = "vn-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6);
+    cancel.addEventListener("click", function(){ mask.remove(); });
+    save.addEventListener("click", function(){
+      var v = (ta.value || "").trim();
+      if(!v){ showToast("内容是空的，没保存"); return; }
+      save.disabled = true;
+      TomorrowAPI.post("/api/tomorrow/voice/notes", { text: v, operationId: opId }).then(function(r){
+        mask.remove();
+        if(r && r.ok){
+          showToast(r.created === false ? "这条已经保存过了，不重复记" : "已保存到语音笔记");
+          renderFacts();
+        } else {
+          showToast("没保存上：" + ((r && (r.message || r.code)) || "服务异常"));
+        }
+      });
+    });
+    row.appendChild(cancel); row.appendChild(save);
+    modal.appendChild(row);
+    mask.appendChild(modal);
+    mask.addEventListener("click", function(e){ if(e.target === mask){ mask.remove(); } });
+    document.body.appendChild(mask);
+  }
   function renderFacts(){
     var list = $("#factList"); if(!list){ return; }
     list.innerHTML = "";
@@ -4205,7 +4312,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return;
     }
     var shown = memSourceFilter === "全部" ? S.facts : S.facts.filter(function(f){ return memSourceOf(f) === memSourceFilter; });
-    if(!shown.length){
+    if(memSourceFilter === "语音"){
+      /* B2：语音笔记（服务端显式保存的转写；独立域，不进每轮对话注入） */
+      renderVoiceNoteSection(list);
+    }
+    if(!shown.length && memSourceFilter !== "语音"){
       list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有事实记忆。在对话里说“记住：……”，或用下面的输入框记一条。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
     }
     shown.forEach(function(f){
