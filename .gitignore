@@ -12,3 +12,4 @@ data/tomorrow-state.json
 
 # Fact memory is local personal data.
 data/memory.json*
+data/messages.json*
