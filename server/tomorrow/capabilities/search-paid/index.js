@@ -4,6 +4,8 @@
 // 原则（继承 xagent）：失败不自动切换供应商（显式失败）；来源保留原始日期与"未核实"说明；
 //   去重 + 条数/摘要截断（snippet≤150、summary≤800、模型上下文≤10）。
 // 红线：只返回真实供应商结果；无 key/失败 = 显式 ok:false，不编造。
+import { BillingDispatchError, createProviderDispatch } from '../../billing/providerDispatch.js';
+
 export const SEARCH_PAID_LIMITS = { MAX_CONTEXT_ITEMS: 10, MAX_SNIPPET: 150, MAX_SUMMARY: 800 };
 
 function keyOf(env = process.env) {
@@ -48,7 +50,7 @@ export function normalizeSources(sources) {
 }
 
 // DeepSeek 官方搜索（Anthropic 兼容端点 + web_search 工具；实测 /v1/tools/search 在该账号 404，故走此路）
-export async function deepseekSearch({ query, count = 8, env = process.env } = {}) {
+export async function deepseekSearch({ query, count = 8, env = process.env, actor, requestId, signal } = {}) {
   const q = String(query || '').trim().slice(0, 128);
   if (!q) return { ok: false, message: '查询不能为空' };
   const key = keyOf(env).deepseek;
@@ -57,8 +59,10 @@ export async function deepseekSearch({ query, count = 8, env = process.env } = {
   const model = env.DEEPSEEK_SEARCH_MODEL || 'deepseek-flash';
   const maxUses = Math.max(1, Math.min(10, Number(env.DEEPSEEK_SEARCH_MAX_USES) || 5));
   const n = Math.max(1, Math.min(50, Number(count) || 8));
+  const dispatch = createProviderDispatch({ actor, requestId, dimension: 'deepseek_search_requests', units: Math.floor(maxUses), env });
   try {
-    const r = await fetch(base + '/v1/messages', {
+    const url = base + '/v1/messages';
+    const options = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -70,10 +74,16 @@ export async function deepseekSearch({ query, count = 8, env = process.env } = {
         model,
         max_tokens: 4096,
         messages: [{ role: 'user', content: '请联网搜索以下内容并返回结果：' + q }],
-        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: maxUses }],
+        tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: dispatch ? Math.floor(maxUses) : maxUses }],
       }),
-      signal: AbortSignal.timeout(60000),
-    });
+      signal: AbortSignal.any([AbortSignal.timeout(60000), ...(signal ? [signal] : [])]),
+      ...(dispatch ? { redirect: 'error' } : {}),
+    };
+    if (dispatch) {
+      new Request(url, options);
+      dispatch.beforeFetch('search', options.signal);
+    }
+    const r = await fetch(url, options);
     const raw = await r.text();
     if (r.status !== 200) return { ok: false, message: 'deepseek 搜索返回 ' + r.status, detail: raw.slice(0, 200) };
     let j = null;
@@ -99,6 +109,20 @@ export async function deepseekSearch({ query, count = 8, env = process.env } = {
         });
       }
     }
+    if (dispatch) {
+      // xagent's Anthropic adapter reads web_search_requests, falling back to tool-result blocks when usage is present.
+      const toolUsage = j.usage?.server_tool_use;
+      const reported = toolUsage?.web_search_requests ?? toolUsage?.search_requests;
+      const actual = Number.isSafeInteger(reported) && reported > 0 ? reported
+        : j.usage && counted > 0 ? counted
+          : reported === 0 ? 0 : null;
+      if (actual === null) {
+        return { ok: false, code: 'billing.reconciliation_required', message: 'DeepSeek 搜索未返回可核对的请求用量' };
+      }
+      dispatch.confirmFetch('search');
+      dispatch.finish(actual);
+      searchRequests = actual;
+    }
     if (!rawSources.length) return { ok: false, message: 'deepseek 搜索未返回结构化结果' };
     if (searchRequests === 0) searchRequests = counted;
     const sources = normalizeSources(rawSources).slice(0, n);
@@ -112,25 +136,37 @@ export async function deepseekSearch({ query, count = 8, env = process.env } = {
       basis: 'DeepSeek Anthropic 兼容搜索（web_search 工具，按搜索请求计费）',
     };
   } catch (e) {
+    if (e instanceof BillingDispatchError) return { ok: false, code: e.code, message: e.message };
     return { ok: false, message: 'deepseek 搜索失败：' + String((e && e.message) || e) };
+  } finally {
+    try { dispatch?.finish(); } catch (_) { /* 保留预占待核对。 */ }
   }
 }
 
 // Tavily 深搜
-export async function tavilySearch({ query, maxResults = 8, searchDepth = 'basic', env = process.env } = {}) {
+export async function tavilySearch({ query, maxResults = 8, searchDepth = 'basic', env = process.env, actor, requestId, signal } = {}) {
   const q = String(query || '').trim();
   if (!q) return { ok: false, message: '查询不能为空' };
   const key = keyOf(env).tavily;
   if (!key) return { ok: false, message: '未配置 TAVILY_API_KEY' };
   const body = { query: q.slice(0, 400), search_depth: searchDepth === 'advanced' ? 'advanced' : 'basic', include_answer: false };
   if (maxResults > 0) body.max_results = Math.max(1, Math.min(20, Number(maxResults) || 8));
+  const units = body.search_depth === 'advanced' ? 2 : 1;
+  const dispatch = createProviderDispatch({ actor, requestId, dimension: 'tavily_credits', units, env });
   try {
-    const r = await fetch(tavilyBase(env) + '/search', {
+    const url = tavilyBase(env) + '/search';
+    const options = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
-    });
+      signal: AbortSignal.any([AbortSignal.timeout(30000), ...(signal ? [signal] : [])]),
+      ...(dispatch ? { redirect: 'error' } : {}),
+    };
+    if (dispatch) {
+      new Request(url, options);
+      dispatch.beforeFetch('search', options.signal);
+    }
+    const r = await fetch(url, options);
     const raw = await r.text();
     if (r.status !== 200) {
       const code = r.status === 401 ? 'tavily.unauthorized' : (r.status === 429 ? 'tavily.rate_limited' : 'tavily.http_' + r.status);
@@ -138,6 +174,15 @@ export async function tavilySearch({ query, maxResults = 8, searchDepth = 'basic
     }
     let j = null;
     try { j = JSON.parse(raw); } catch (_) { return { ok: false, message: 'tavily 响应解析失败', detail: raw.slice(0, 200) }; }
+    const upstreamResults = j?.response?.results ?? j?.results;
+    if (dispatch) {
+      if (!Array.isArray(upstreamResults)) {
+        return { ok: false, code: 'billing.reconciliation_required', message: 'Tavily 搜索未返回可核对的回执' };
+      }
+      // xagent charges the configured depth on a valid response, independently of token_usage.
+      dispatch.confirmFetch('search');
+      dispatch.finish(units);
+    }
     const results = (j && j.response && Array.isArray(j.response.results)) ? j.response.results : (Array.isArray(j.results) ? j.results : []);
     const sources = normalizeSources(results.map((it) => ({
       url: it.url,
@@ -150,7 +195,10 @@ export async function tavilySearch({ query, maxResults = 8, searchDepth = 'basic
     const tokens = (j && j.response && j.response.token_usage && j.response.token_usage.total_tokens) || 0;
     return { ok: true, provider: 'tavily', sources, usage: { tokens }, basis: 'Tavily 搜索（credits 计费）' };
   } catch (e) {
+    if (e instanceof BillingDispatchError) return { ok: false, code: e.code, message: e.message };
     return { ok: false, message: 'tavily 搜索失败：' + String((e && e.message) || e) };
+  } finally {
+    try { dispatch?.finish(); } catch (_) { /* 保留预占待核对。 */ }
   }
 }
 
@@ -188,9 +236,12 @@ export const searchPaidCapability = {
     };
   },
 
-  async run({ query = '', tier = '', count = 8 } = {}) {
+  async run({ query = '', tier = '', count = 8, actor, requestId, env = process.env, signal } = {}) {
     const t = tier === 'basic' || tier === 'advanced' ? tier : chooseTier(query);
-    const r = t === 'advanced' ? await tavilySearch({ query, maxResults: count }) : await deepseekSearch({ query, count });
+    const shared = { query, actor, requestId, env, signal };
+    const r = t === 'advanced'
+      ? await tavilySearch({ ...shared, maxResults: count })
+      : await deepseekSearch({ ...shared, count });
     return { ...r, data: { sources: r.sources || [], provider: r.provider || '' } };
   },
 };

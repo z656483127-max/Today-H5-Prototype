@@ -1,5 +1,7 @@
 // 聊天入口：按账号与会话持久化，使用 SSE 传输回复。
+import { createHash } from 'node:crypto';
 import { uid, now } from '@/lib/store';
+import { BillingDispatchError, createProviderDispatch } from '@/server/tomorrow/billing/providerDispatch.js';
 import { complete, streamText } from '@/lib/llm';
 import { systemPrompt } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
@@ -169,6 +171,7 @@ export async function POST(req) {
       const send = (ev, data) => controller.enqueue(encoder.encode(sse(ev, data)));
       const cancelled = () => { try { send('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch (_) { /* 客户端已断开 */ } };
       let finalText = '';
+      let dispatch = null;
       const toolNotes = [];
       try {
         const ms = modelStatus();
@@ -185,6 +188,11 @@ export async function POST(req) {
           return;
         }
         const { messages, maxTokens } = context;
+        if (ms.requestMode === 'real') {
+          // Same actor/conversation/turn replays without another provider dispatch.
+          const requestId = 'chat-' + createHash('sha256').update(JSON.stringify([conversationId, turnId])).digest('hex');
+          dispatch = createProviderDispatch({ actor: session.actor, requestId, dimension: 'chat_runs', units: 1 });
+        }
         send('turn.started', { turnId, model: ms, memories: context.memories, userMessageId: user.item.id });
         if (context.included.length) {
           try { recordRetrievalEvents({ actor:session.actor, items:context.included }); } catch (_) { /* 检索留痕不影响对话 */ }
@@ -194,11 +202,15 @@ export async function POST(req) {
         // 1) 工具决策（非流式 + tools）
         let decision = { content: '', toolCalls: [] };
         let providerFailed = null;
+        let providerCode = 'provider_error';
         try {
           decision = await complete(noTools
-            ? { messages, temperature: 0.2, signal, maxTokens }
-            : { messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2, signal, maxTokens });
-          if (decision.ok === false) providerFailed = String(decision.message || 'provider_error');
+            ? { messages, temperature: 0.2, signal, maxTokens, dispatch }
+            : { messages, tools: TOOLS, toolChoice: 'auto', temperature: 0.2, signal, maxTokens, dispatch });
+          if (decision.ok === false) {
+            providerFailed = String(decision.message || 'provider_error');
+            if (dispatch && decision.code?.startsWith('billing.')) providerCode = decision.code;
+          }
         } catch (e) {
           console.error('[chat] decision failed:', e.message);
           providerFailed = String(e.message || e);
@@ -210,7 +222,7 @@ export async function POST(req) {
         }
         if (providerFailed) {
           // 真实模型失败：显式 turn.failed，不把失败文案记为成功回复、不计入轮次
-          try { send('turn.failed', { ok: false, turnId, code: 'provider_error', message: providerFailed, retryable: true }); } catch (_) {}
+          try { send('turn.failed', { ok: false, turnId, code: providerCode, message: providerFailed, retryable: !dispatch || (providerCode === 'provider_error' && !dispatch.hasDispatched()) }); } catch (_) {}
           return;
         }
         // P7 成本账：只记真实调用（mock/fake 不计，红线）；usage 缺失时记 0 token 但保留一条事件
@@ -254,7 +266,7 @@ export async function POST(req) {
             send('turn.failed', { ok:false, turnId, code:'chat.tool_context_budget_exceeded', message:'工具结果过长，请缩小查询范围后重试', retryable:false });
             return;
           }
-          for await (const delta of streamText({ messages: followUp, signal, maxTokens })) {
+          for await (const delta of streamText({ messages: followUp, signal, maxTokens, dispatch })) {
             const clean = stripToolSyntax(delta);
             if (!clean) continue;
             finalText += clean;
@@ -276,7 +288,7 @@ export async function POST(req) {
           }
         } else {
           // 2c) 决策为空 → 直接流式补一次
-          for await (const delta of streamText({ messages, signal, maxTokens })) {
+          for await (const delta of streamText({ messages, signal, maxTokens, dispatch })) {
             const clean = stripToolSyntax(delta);
             if (!clean) continue;
             finalText += clean;
@@ -288,14 +300,20 @@ export async function POST(req) {
 
         // ④ 取消不落成功：流式结束后再次确认，取消则不保存、不计数、不发 completed
         if (signal.aborted) { cancelled(); return; }
+        dispatch?.finish();
         if (!finalText.trim()) {
-          send('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: true });
+          send('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
           return;
         }
         const mode = decision.mocked ? 'mock' : ms.requestMode;
         const assistant = messageStore.append({ ...scope, id: assistantId, role: 'assistant', text: finalText, mode });
         if (!assistant.ok) {
-          send('turn.failed', { ...assistant, turnId, retryable: true });
+          if (dispatch?.hasDispatched()) {
+            send('turn.failed', { ok: false, turnId, code: 'billing.reconciliation_required',
+              message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false });
+          } else {
+            send('turn.failed', { ...assistant, turnId, retryable: true });
+          }
           return;
         }
         send('turn.completed', { turnId, messageId: assistant.item.id, model: { ...ms, requestMode: mode }, chars: finalText.length, tools: toolNotes.map((t) => t.name) });
@@ -313,9 +331,11 @@ export async function POST(req) {
         if (signal.aborted) {
           cancelled();
         } else {
-          try { send('turn.failed', { ok: false, turnId, code: 'upstream_error', message: String((e && e.message) || e).slice(0, 300), retryable: true }); } catch (_) {}
+          const code = e instanceof BillingDispatchError ? e.code : 'upstream_error';
+          try { send('turn.failed', { ok: false, turnId, code, message: String((e && e.message) || e).slice(0, 300), retryable: !dispatch }); } catch (_) {}
         }
       } finally {
+        try { dispatch?.finish(); } catch (_) { /* 已派发但结算未落盘，保留预占待核对。 */ }
         activeTurns.delete(turnKey);
         try { controller.close(); } catch (_) {}
       }
