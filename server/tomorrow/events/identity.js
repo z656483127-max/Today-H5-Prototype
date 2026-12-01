@@ -21,8 +21,11 @@ export function eventIdOf(actor, identityKey) {
 }
 
 // 本地日历日 YYYY-MM-DD（绝对，不是相对锚；用本地时区）
+// 防御修正（本轮抓出 NaN 事件根因）：非法 ms（undefined/null/NaN）不得产出 "NaN-NaN-NaN"，
+// 按「记录时刻」取 now（语义：recordedDay 就是记录当下那天）。
 export function localDayKey(ms) {
-  const d = new Date(Number(ms));
+  const n = Number(ms);
+  const d = new Date(Number.isFinite(n) ? n : Date.now());
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
