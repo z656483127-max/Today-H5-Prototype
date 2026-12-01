@@ -3,6 +3,7 @@
 // 八格 = 权力(高/低) × 鼓励(高/低) × 压力(高/低) 的 8 种配比；自述值为自由文本，
 // 高/低判定规则：含 高|强|主导|重|大 → 高；含 低|弱|少|轻|淡 → 低；两者皆无 → 该维 unclear（无法标注）。
 import { complete } from '../../lib/llm.js';
+import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 export const EIGHT_CELLS = {
   '高-高-低': '健康整合',
   '低-高-低': '讨好型',
@@ -78,7 +79,7 @@ export const PP_PROMPT = `你是「Tomorrow」的权力-鼓励-压力八格推�
 
 规则：
 1. 只依据材料中有依据的部分输出；没有依据的轴不输出，绝不编造。
-2. 每轴最多 1 条；axis 取值 power|encouragement|pressure；value 取值 主导|高|低|均衡；evidence 写材料中的依据（原文或简述）。
+2. 每轴最多 1 条；axis 取值 power|encouragement|pressure；value 取值 主导|高|低|均衡；evidence 逐字引用材料中的一段原文，不改写，不跨行拼接。
 3. 只输出 JSON，不要 markdown、不要解释：
 {"cells":[{"axis":"power|encouragement|pressure","value":"主导|高|低|均衡","evidence":"依据"}]}
 4. 没有任何依据时输出 {"cells":[]}。`;
@@ -110,15 +111,15 @@ export function validPpCells(arr) {
 // 模型推断（异步）：memories/text → 八格候选；mocked/失败 → {ok:false,code}（调用方决定是否回落规则基线，绝不静默伪装）。
 export async function ppWithModel({ memories, text, signal } = {}) {
   const memText = Array.isArray(memories)
-    ? memories.slice(0, 20).map((m) => {
+    ? memories.filter((m) => m?.certainty !== 'denied' && m?.type !== 'taboo').slice(0, 20).map((m) => {
         const v = m && (m.content || m.text) != null ? (m.content || m.text) : m;
         const s = String(v || '').trim().slice(0, 300);
         return s ? '- ' + s : '';
       }).filter(Boolean).join('\n')
     : '';
   const parts = [];
-  if (memText) parts.push('记忆：\n' + memText);
-  if (typeof text === 'string' && text.trim()) parts.push('对话摘要：\n' + text.trim());
+  if (memText) parts.push(memText);
+  if (typeof text === 'string' && text.trim()) parts.push(text.trim());
   const input = parts.join('\n\n').trim().slice(0, 4000);
   if (!input) return { ok: false, code: 'empty_input', message: 'memories/text required' };
   const r = await complete({
@@ -134,8 +135,11 @@ export async function ppWithModel({ memories, text, signal } = {}) {
   if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为八格推断）' };
   let parsed = null;
   try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
-  const cells = validPpCells(parsed && parsed.cells);
-  return { ok: true, cells, llmImplemented: true };
+  if (!Array.isArray(parsed?.cells)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
+  const cells = validPpCells(parsed.cells);
+  const checked = checkModelAnchors(cells, input, 'evidence');
+  if (!checked.ok) return checked;
+  return { ok: true, cells: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
 }
 
 // gateway 入口：env.POWER_PRESSURE_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'）；
@@ -147,8 +151,9 @@ export async function ppProfile({ memories, text, env = process.env, signal } = 
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
+        anchorCount: m.anchorCount,
         rule: PP_MODEL_NOTE,
-        cells: m.cells,
+        cells: m.cells.map((item) => ({ ...item, note: '模型推断，待确认' })),
         note: '八格为模型推断（待确认），不覆盖用户自述（L0）',
       };
     }
@@ -156,6 +161,8 @@ export async function ppProfile({ memories, text, env = process.env, signal } = 
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
+      fallbackCode: m.code,
+      anchorCount: m.anchorCount || anchorAudit(),
       rule: POWER_PRESSURE_RULE,
       cells: [],
       note: '模型推断不可用，已回落规则基线（如实标注）；规则基线不猜测 → 空 cells',
@@ -163,6 +170,7 @@ export async function ppProfile({ memories, text, env = process.env, signal } = 
   }
   return {
     ok: true, llmImplemented: false, mode: 'rule',
+    anchorCount: anchorAudit(),
     rule: POWER_PRESSURE_RULE,
     cells: [],
     note: '规则基线不猜测（红线）：空 cells 即无八格标注；用户自述以自述接口（powerPressureOf）为准',

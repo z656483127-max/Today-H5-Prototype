@@ -18,6 +18,7 @@
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
 import { complete } from '../../lib/llm.js';
+import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 
 export const RISK_VERSION = 1;
 export const RISK_CONFIDENCE = 'medium';
@@ -200,7 +201,7 @@ export const L3_PROMPT = `你是「Tomorrow」的温和提醒助手。请从下�
 
 红线（必须遵守）：
 1. 只依据材料中有依据的部分输出；没有任何依据时输出 {"reminders":[]}，绝不编造。
-2. 每条提醒含 topic（主题，简短）、reminder（温和提醒文案）、basis（材料中的依据，原文或简述）。
+2. 每条提醒含 topic（主题，简短）、reminder（温和提醒文案）、basis（逐字引用材料中的一段原文，不改写，不跨行拼接）。
 3. 只做提醒，不下诊断、不下结论；不得出现「你有风险」「你不该」等定论或命令式表达。
 4. 不得出现任何焦虑指标：评分、百分比、风险等级数字等一律不输出。
 5. reminder 用「如果按现在这样，可能会……」的假设句式，句末可加「你怎么看？」。
@@ -228,12 +229,12 @@ export function validL3Reminders(arr) {
 
 // 模型提醒（异步）：text → 值得提醒的事；mocked/失败 → {ok:false,code}（调用方决定是否回落规则，绝不静默伪装）。
 export async function l3WithModel({ text, signal } = {}) {
-  const input = typeof text === 'string' ? text.trim() : '';
+  const input = typeof text === 'string' ? text.trim().slice(0, 4000) : '';
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
   const r = await complete({
     messages: [
       { role: 'system', content: L3_PROMPT },
-      { role: 'user', content: input.slice(0, 4000) },
+      { role: 'user', content: input },
     ],
     json: true,
     temperature: 0.3,
@@ -243,8 +244,11 @@ export async function l3WithModel({ text, signal } = {}) {
   if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为 L3 提醒）' };
   let parsed = null;
   try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
-  const reminders = validL3Reminders(parsed && parsed.reminders);
-  return { ok: true, reminders, llmImplemented: true };
+  if (!Array.isArray(parsed?.reminders)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
+  const reminders = validL3Reminders(parsed.reminders);
+  const checked = checkModelAnchors(reminders, input, 'basis');
+  if (!checked.ok) return checked;
+  return { ok: true, reminders: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
 }
 
 // gateway 入口：env.RISK_L3_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'，空提醒）；
@@ -257,8 +261,9 @@ export async function l3Profile({ text, env = process.env, signal } = {}) {
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
+        anchorCount: m.anchorCount,
         rule: L3_MODEL_NOTE,
-        reminders: m.reminders,
+        reminders: m.reminders.map((item) => ({ ...item, note: '模型推断，待确认' })),
         redline,
         note: '提醒为模型推断（温和提醒，随附依据，待用户确认）；不替代用户判断',
       };
@@ -267,6 +272,8 @@ export async function l3Profile({ text, env = process.env, signal } = {}) {
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
+      fallbackCode: m.code,
+      anchorCount: m.anchorCount || anchorAudit(),
       rule: L3_RULE_NOTE,
       reminders: [],
       redline,
@@ -275,6 +282,7 @@ export async function l3Profile({ text, env = process.env, signal } = {}) {
   }
   return {
     ok: true, llmImplemented: false, mode: 'rule',
+    anchorCount: anchorAudit(),
     rule: L3_RULE_NOTE,
     reminders: [],
     redline,

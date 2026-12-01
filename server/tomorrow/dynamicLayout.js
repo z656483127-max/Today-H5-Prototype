@@ -12,6 +12,7 @@
 // 2026-11-30 追加：布局调整建议接真模型（gateway，学 fourSelf/memoryExtract）——env.DYNAMIC_LAYOUT_MODEL==='1' 走模型，
 // 失败显式回落规则基线（mode:'rule-fallback' 空建议，不静默 mock）。上方 layoutOf 规则版块生成保持原样（mode:'rule' 非模型）。
 import { complete } from '../../lib/llm.js';
+import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 
 export const BLOCK_TYPES = ['greeting', 'silence', 'feed-grid', 'insight-strip', 'voice-entry'];
 export const VALID_SCENES = ['work', 'commute', 'rest'];
@@ -81,7 +82,7 @@ const LAYOUT_PROMPT = `你是「Tomorrow」的界面布局顾问。基于输入�
 
 规则：
 1. 只依据输入中有依据的部分输出建议；没有依据就不输出，绝不编造。
-2. 每条建议含 area（只能取 "tab-order"|"visibility"|"emphasis"）、change（具体调整内容）、reason（输入中的依据）。
+2. 每条建议含 area（只能取 "tab-order"|"visibility"|"emphasis"）、change（具体调整内容）、reason（逐字引用输入中一段使用习惯原文，不改写，不跨行拼接）。
 3. 只输出 JSON，不要 markdown、不要解释：
 {"suggestions":[{"area":"tab-order|visibility|emphasis","change":"建议","reason":"依据"}]}
 4. 没有任何依据时输出 {"suggestions":[]}。`;
@@ -108,8 +109,8 @@ export async function layoutWithModel({ usageText, text, signal } = {}) {
   const usage = typeof usageText === 'string' ? usageText.trim() : '';
   const extra = typeof text === 'string' ? text.trim() : '';
   const parts = [];
-  if (usage) parts.push('使用习惯：\n' + usage);
-  if (extra) parts.push('补充材料：\n' + extra);
+  if (usage) parts.push(usage);
+  if (extra) parts.push(extra);
   const input = parts.join('\n\n').trim().slice(0, 4000);
   if (!input) return { ok: false, code: 'empty_input', message: 'usageText/text required' };
   const r = await complete({
@@ -125,8 +126,11 @@ export async function layoutWithModel({ usageText, text, signal } = {}) {
   if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为布局建议）' };
   let parsed = null;
   try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
-  const suggestions = validLayoutSugs(parsed && parsed.suggestions);
-  return { ok: true, suggestions, llmImplemented: true };
+  if (!Array.isArray(parsed?.suggestions)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
+  const suggestions = validLayoutSugs(parsed.suggestions).filter((item) => item.change);
+  const checked = checkModelAnchors(suggestions, input, 'reason');
+  if (!checked.ok) return checked;
+  return { ok: true, suggestions: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
 }
 
 // gateway 入口：env.DYNAMIC_LAYOUT_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'，空建议）；
@@ -138,14 +142,17 @@ export async function layoutProfile({ usageText, text, env = process.env, signal
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
+        anchorCount: m.anchorCount,
         rule: LAYOUT_MODEL_NOTE,
-        suggestions: m.suggestions,
+        suggestions: m.suggestions.map((item) => ({ ...item, note: '模型推断，待确认' })),
         note: '布局调整为模型推断（待确认）；仅依据使用习惯，不覆盖用户显式设置',
       };
     }
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
+      fallbackCode: m.code,
+      anchorCount: m.anchorCount || anchorAudit(),
       rule: LAYOUT_RULE_NOTE,
       suggestions: [],
       note: '模型推断不可用，已回落规则基线（如实标注）；规则基线不猜测 → 空建议',
@@ -153,6 +160,7 @@ export async function layoutProfile({ usageText, text, env = process.env, signal
   }
   return {
     ok: true, llmImplemented: false, mode: 'rule',
+    anchorCount: anchorAudit(),
     rule: LAYOUT_RULE_NOTE,
     suggestions: [],
     note: '规则基线不猜测：无模型依据即空建议（不编造布局调整）',

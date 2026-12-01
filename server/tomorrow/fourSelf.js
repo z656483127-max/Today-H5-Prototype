@@ -7,6 +7,7 @@
 // 单一模式占比 ≥60% 才给出候选，无主导模式仍 null。用户自述（L1）优先于任何候选。
 // 模型路径（B3 #40 Muse 模块 4）：四我为 本体我/社会我/理想我/投射我（白名单 FOUR_SELF_MODEL_VALUES）。
 import { complete } from '../../lib/llm.js';
+import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { fourSelfPrompt } from '../../lib/prompts.js';
 
 export const FOUR_SELF_VALUES = ['自我', '真我', '超我', '无我'];
@@ -84,15 +85,15 @@ export function validSelves(arr) {
 // 模型推断（异步）：memories/text → 四我候选；mocked/失败 → {ok:false,code}（调用方决定是否回落规则基线，绝不静默伪装）。
 export async function fourSelfWithModel({ memories, text, signal } = {}) {
   const memText = Array.isArray(memories)
-    ? memories.slice(0, 20).map((m) => {
+    ? memories.filter((m) => m?.certainty !== 'denied' && m?.type !== 'taboo').slice(0, 20).map((m) => {
         const v = m && (m.content || m.text) != null ? (m.content || m.text) : m;
         const s = String(v || '').trim().slice(0, 300);
         return s ? '- ' + s : '';
       }).filter(Boolean).join('\n')
     : '';
   const parts = [];
-  if (memText) parts.push('记忆：\n' + memText);
-  if (typeof text === 'string' && text.trim()) parts.push('对话摘要：\n' + text.trim());
+  if (memText) parts.push(memText);
+  if (typeof text === 'string' && text.trim()) parts.push(text.trim());
   const input = parts.join('\n\n').trim().slice(0, 4000);
   if (!input) return { ok: false, code: 'empty_input', message: 'memories/text required' };
   const r = await complete({
@@ -108,8 +109,11 @@ export async function fourSelfWithModel({ memories, text, signal } = {}) {
   if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为四我推断）' };
   let parsed = null;
   try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
-  const selves = validSelves(parsed && parsed.selves);
-  return { ok: true, selves, llmImplemented: true };
+  if (!Array.isArray(parsed?.selves)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
+  const selves = validSelves(parsed.selves);
+  const checked = checkModelAnchors(selves, input, 'evidence');
+  if (!checked.ok) return checked;
+  return { ok: true, selves: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
 }
 
 // gateway 入口：env.FOUR_SELF_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'）；
@@ -121,10 +125,11 @@ export async function selfProfile({ memories, text, env = process.env, signal } 
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
+        anchorCount: m.anchorCount,
         rule: FOUR_SELF_MODEL_NOTE,
         selves: m.selves.map((s) => ({
           key: 'fourSelf', name: s.name, scenes: s.scenes, evidence: s.evidence,
-          confidence: 'inferred', active: true,
+          confidence: 'inferred', active: true, note: '模型推断，待确认',
         })),
         note: '四我为模型推断（待确认），不覆盖用户自述（L1）',
       };
@@ -133,6 +138,8 @@ export async function selfProfile({ memories, text, env = process.env, signal } 
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
+      fallbackCode: m.code,
+      anchorCount: m.anchorCount || anchorAudit(),
       rule: FOUR_SELF_RULE,
       selves: [],
       note: '模型推断不可用，已回落规则基线（如实标注）；规则基线不猜测 → 空 selves',
@@ -140,6 +147,7 @@ export async function selfProfile({ memories, text, env = process.env, signal } 
   }
   return {
     ok: true, llmImplemented: false, mode: 'rule',
+    anchorCount: anchorAudit(),
     rule: FOUR_SELF_RULE,
     selves: [],
     note: '规则基线不猜测（红线4）：空 selves 即无卡位；用户自述以自述接口（fourSelfOf）为准',

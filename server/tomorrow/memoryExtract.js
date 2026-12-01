@@ -3,6 +3,7 @@
 //         ② 规则模板（默认；显式模板句「记住/提醒我/以后/别再提」）
 // 诚实红线：候选 confirmed:false，绝不自动落库；模型失败→显式回落模板并如实标注（不静默、不伪装成功）。
 import { complete } from '../../lib/llm.js';
+import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
@@ -45,7 +46,7 @@ export async function extractFactsWithModel({ text, signal } = {}) {
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
   const r = await complete({
     messages: [
-      { role: 'system', content: memoryExtractionPrompt() },
+      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true }) },
       { role: 'user', content: input },
     ],
     json: true,
@@ -56,10 +57,12 @@ export async function extractFactsWithModel({ text, signal } = {}) {
   if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为记忆候选）' };
   let parsed = null;
   try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
-  const arr = Array.isArray(parsed.memories) ? parsed.memories : [];
+  if (!Array.isArray(parsed?.memories)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
+  const arr = parsed.memories;
   const facts = arr
     .map((m) => ({
-      text: String((m && m.content) || '').trim(),
+      text: typeof m?.content === 'string' ? m.content.trim() : '',
+      evidence: typeof m?.evidence === 'string' ? m.evidence : '',
       scope: 'global',
       type: 'fact',
       domain: (m && typeof m.domain === 'string') ? m.domain : null,
@@ -71,7 +74,9 @@ export async function extractFactsWithModel({ text, signal } = {}) {
     }))
     .filter((f) => f.text && f.text.length <= 1000)
     .slice(0, 5);
-  return { ok: true, facts, llmImplemented: true };
+  const checked = checkModelAnchors(facts, input, 'evidence');
+  if (!checked.ok) return checked;
+  return { ok: true, facts: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
 }
 
 // gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。
@@ -83,6 +88,7 @@ export async function extractFacts({ text, turn, env = process.env, signal } = {
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
+        anchorCount: m.anchorCount,
         rule: EXTRACT_MODEL_NOTE,
         facts: m.facts.map((f) => ({ ...f, turnId })),
         note: '候选不自动落库：需用户确认后经 POST /api/tomorrow/memory 写入',
@@ -93,6 +99,8 @@ export async function extractFacts({ text, turn, env = process.env, signal } = {
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
+      fallbackCode: m.code,
+      anchorCount: m.anchorCount || anchorAudit(),
       rule: EXTRACT_RULE_NOTE,
       facts: facts.map((f) => ({ ...f, turnId })),
       note: '模型抽取不可用，已回落规则模板（如实标注）；候选仍需确认才落库',
@@ -101,6 +109,7 @@ export async function extractFacts({ text, turn, env = process.env, signal } = {
   const facts = extractTemplateFacts(text);
   return {
     ok: true, llmImplemented: false, mode: 'rule',
+    anchorCount: anchorAudit(),
     rule: EXTRACT_RULE_NOTE,
     facts: facts.map((f) => ({ ...f, turnId })),
     note: '候选不自动落库：需用户确认后经 POST /api/tomorrow/memory 写入',
