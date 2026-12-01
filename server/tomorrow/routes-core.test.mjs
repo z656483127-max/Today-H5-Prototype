@@ -16,6 +16,7 @@ process.env.LEGACY_STORE_DIR = path.join(dir, 'legacy');
 process.env.P5_STORE_PATH = path.join(dir, 'p5.sqlite');
 process.env.TOMORROW_STATE_PATH = path.join(dir, 'tomorrow-state.json');
 process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
+process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
 process.env.P5_SESSION_SECRET = 'route-test-secret';
 process.env.TOMORROW_DEMO_SESSION = '1';
 process.env.SCHEDULER_ENABLED = '0';
@@ -447,4 +448,106 @@ test('memory/[id] DELETE：200 删除后 GET 404', async () => {
   const g = await call(await memoryIdRoute.GET(mk('GET', '/api/tomorrow/memory/' + fid, { token: TOKEN }), p(fid)));
   assert.equal(g.status, 404);
   assert.equal(g.body.code, 'demo.not_found');
+});
+
+const planRoute = await route('plan');
+const confirmRoute = await route('plan/confirm');
+const messagesRoute = await route('messages');
+const { planTaskId } = await import('../../server/tomorrow/planService.js');
+const voicePreview = async (body, token = TOKEN) => call(await planRoute.POST(mk('POST', '/api/tomorrow/plan', { body, token })));
+const voiceDecision = async (run, decision, token = TOKEN) => call(await confirmRoute.POST(mk('POST', '/api/tomorrow/plan/confirm', {
+  body: { runId: run.runId, draftVersion: run.draftVersion, decision }, token,
+})));
+const voiceHistory = async (conversationId, token = TOKEN) => call(await messagesRoute.GET(mk('GET',
+  '/api/tomorrow/messages?conversationId=' + encodeURIComponent(conversationId), { token })));
+
+test('口述草案：同轮并发重放同一草案，旁聊只留一对消息；重复确认只创建一个任务', async () => {
+  const input = { text: '明天下午三点准备演示材料', conversationId: 'side-voice-race', turnId: 'voice-race' };
+  const [a, b] = await Promise.all([voicePreview(input), voicePreview(input)]);
+  assert.equal(a.status, 200); assert.equal(b.status, 200);
+  assert.equal(a.body.runId, b.body.runId);
+  assert.deepEqual([a.body.duplicate, b.body.duplicate].sort(), [false, true]);
+  const id = planTaskId(a.body.operationId);
+  assert.ok(!store.store.tasks.get(id));
+  const { body: history } = await voiceHistory(input.conversationId);
+  assert.deepEqual(history.items.map(m => [m.id, m.role]), [['assistant-voice-race', 'assistant'], ['user-voice-race', 'user']]);
+  assert.equal(history.items[0].planRunId, a.body.runId);
+  assert.equal(history.items[1].text, input.text);
+  assert.ok(!(await voiceHistory('main')).body.items.some(m => m.id === 'user-voice-race'));
+  assert.equal((await voicePreview({ ...input, text: '明天去另一个地方' })).status, 409);
+  const approved = await voiceDecision(a.body, 'approved');
+  const replay = await voiceDecision(b.body, 'approved');
+  assert.equal(approved.status, 200); assert.equal(replay.status, 200);
+  assert.equal(approved.body.taskId, id); assert.equal(replay.body.taskId, id);
+  assert.equal(replay.body.duplicate, true);
+  assert.equal((await voiceHistory(input.conversationId)).body.items.length, 2);
+});
+
+test('口述草案：同一轮次编号按会话与账号隔离，拒绝不建任务', async () => {
+  const input = { text: '明天上午整理周会记录', conversationId: 'side-voice-scope', turnId: 'voice-scope' };
+  const side = await voicePreview(input);
+  const main = await voicePreview({ ...input, conversationId: 'main' });
+  assert.equal(side.status, 200); assert.equal(main.status, 200);
+  assert.notEqual(main.body.runId, side.body.runId);
+  assert.equal((await voiceHistory('main')).body.items.find(m => m.id === 'assistant-voice-scope').planRunId, main.body.runId);
+  const other = auth.issueSession('voice-alt-owner');
+  assert.equal((await voicePreview(input, other)).status, 403);
+  const previousOwner = process.env.TOMORROW_DEMO_ACTOR;
+  try {
+    process.env.TOMORROW_DEMO_ACTOR = 'voice-alt-owner';
+    assert.deepEqual((await voiceHistory(input.conversationId, other)).body.items, []);
+    assert.equal((await voiceDecision(side.body, 'approved', other)).status, 403);
+    const alt = await voicePreview(input, other);
+    assert.equal(alt.status, 200);
+    assert.notEqual(alt.body.runId, side.body.runId);
+    assert.equal((await voiceHistory(input.conversationId, other)).body.items[0].planRunId, alt.body.runId);
+  } finally {
+    if (previousOwner === undefined) delete process.env.TOMORROW_DEMO_ACTOR;
+    else process.env.TOMORROW_DEMO_ACTOR = previousOwner;
+  }
+  assert.equal((await voiceHistory(input.conversationId)).body.items[0].planRunId, side.body.runId);
+  const rejected = await voiceDecision(side.body, 'rejected');
+  assert.equal(rejected.status, 200); assert.equal(rejected.body.executed, false);
+  assert.equal((await voiceDecision(side.body, 'approved')).status, 409);
+  assert.ok(!store.store.tasks.get(planTaskId(side.body.operationId)));
+});
+
+test('口述草案：字段必须成对且不可覆写 operationId；无会话 401；旧预览契约仍可使用', async () => {
+  const base = { text:'明天下午整理会议材料' };
+  for (const fields of [{ conversationId:'side-only' }, { turnId:'only-turn' },
+    { conversationId:'side-bad',turnId:'bad turn' },
+    { conversationId:'side-bad',turnId:'valid',operationId:'override' }]) {
+    const res = await voicePreview({ ...base, ...fields });
+    assert.equal(res.status, 400); assert.equal(res.body.code, 'demo.invalid_input');
+  }
+  assert.equal((await voicePreview({ ...base, conversationId:'side-auth', turnId:'voice-auth' }, null)).status, 401);
+  const legacy = await voicePreview({ ...base, operationId:'voice-test-legacy' });
+  assert.equal(legacy.status, 200); assert.equal(legacy.body.operationId, 'voice-test-legacy');
+});
+
+test('语音与普通聊天争用同一轮：先占者保留原消息，另一条路径 409，冲突不留下草案', async () => {
+  const chat = await import(pathToFileURL(path.join(ROOT, 'app/api/chat/route.js')).href);
+  const { createMessageStore } = await import('./messageStore.js');
+  const messages = createMessageStore();
+  const actor = 'demo-operator', text = '明天下午三点准备演示材料';
+  const input = { text, conversationId: 'side-voice-claim', turnId: 'chat-claimed' };
+  store.store.runs.get('run-archtest-probe'); // Open the isolated SQLite store also when filtering to this single test.
+  const countRuns = () => globalThis.__todaySqlite.prepare('SELECT COUNT(*) AS n FROM runs').get().n;
+  // Ordinary chat has persisted the user message; its assistant may still be generating.
+  assert.ok(messages.append({ actor, conversationId: input.conversationId, id: 'user-' + input.turnId, role: 'user', text }).ok);
+  const before = countRuns();
+  const collision = await voicePreview(input);
+  assert.equal(collision.status, 409);
+  assert.equal(countRuns(), before);
+  assert.deepEqual((await voiceHistory(input.conversationId)).body.items.map(m => m.role), ['user']);
+
+  const next = { ...input, turnId: 'plan-claimed' };
+  const preview = await voicePreview(next);
+  assert.equal(preview.status, 200);
+  const reply = await chat.POST(mk('POST', '/api/chat', { body: { ...next, noTools: true } }));
+  assert.equal(reply.status, 409);
+  assert.equal((await reply.json()).ok, false);
+  const persisted = (await voiceHistory(input.conversationId)).body.items;
+  assert.equal(persisted.find(m => m.id === 'assistant-plan-claimed').planRunId, preview.body.runId);
+  assert.equal(persisted.length, 3);
 });

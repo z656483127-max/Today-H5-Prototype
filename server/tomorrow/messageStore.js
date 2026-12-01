@@ -24,6 +24,7 @@ function validMessage(item) {
     && ['user', 'assistant'].includes(item.role)
     && typeof item.text === 'string' && item.text.trim().length > 0 && item.text.length <= MAX_TEXT
     && typeof item.ts === 'string' && Number.isFinite(Date.parse(item.ts))
+    && (item.planRunId === undefined || (typeof item.planRunId === 'string' && /^run-[a-f0-9]{16}$/.test(item.planRunId)))
     && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock'].includes(item.mode)));
 }
 
@@ -132,8 +133,8 @@ function project(item, seq) {
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
 export function createMessageStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
   return {
-    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts } = {}) {
-      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }) };
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId } = {}) {
+      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }) };
       if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) {
         return fail('messages.invalid_input', '消息字段不合法');
       }
@@ -149,7 +150,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         const index = row.items.findIndex((existing) => existing.id === id);
         if (index !== -1) {
           const existing = row.items[index];
-          if (existing.role !== role || existing.text !== text || existing.mode !== mode) {
+          if (existing.role !== role || existing.text !== text || existing.mode !== mode || existing.planRunId !== planRunId) {
             return fail('messages.conflict', '消息编号已对应其他内容');
           }
           return { ok: true, created: false, item: project(existing, index + 1), highWatermark: row.items.length };

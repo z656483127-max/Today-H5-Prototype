@@ -142,7 +142,7 @@ function voicePlaybackFixture() {
   const nodes = [], commands = [], labels = [];
   const socket = { send: (data) => commands.push(JSON.parse(data)) };
   const context = vm.createContext({
-    vsOpen:true, vsPlay:null, vsWs:socket, vsBusy:false, vsTalkReset(){}, vsTalkBusy(){},
+    vsOpen:true, vsPlay:null, voiceTurn:null, vsWs:socket, vsBusy:false, vsTalkReset(){}, vsTalkBusy(){},
     vsSetState: (...args) => labels.push(args), vsBotLine:{}, vsUserLine:{}, $:()=>({}),
     sharedAC:{
       currentTime:2, createBuffer:(_c,n)=>({getChannelData:()=>new Float32Array(n)}),
@@ -175,4 +175,28 @@ test('实时语音：仅检测到声音不打断，有转写的插话取消当�
   assert.equal(nodes[0].stopped,true);
   assert.equal(commands[0].generation,7);
   packet(); assert.equal(nodes.length,1);
+});
+
+test('Muse 实时语音仅处理当前会话的最终转写，同一转写最多分流与播报一次', async () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const start = html.indexOf('  function routeVoiceFinal(');
+  const end = html.indexOf('  function voiceWsUrl()', start);
+  assert.ok(start >= 0 && end > start);
+  const turns = [], speak = [], users = [];
+  const sock = { voiceIds:new Set(), voiceQueue:Promise.resolve(), send: raw => speak.push(JSON.parse(raw)) };
+  const env = vm.createContext({
+    voiceConversation:'side-a', voiceTurn:null, vsWsReady:true, vsWs:sock,
+    S:{activeConv:'side-a',prefs:{}}, vsOpen:true, streaming:false, vsBotLine:{}, vsUserLine:{},
+    $:()=>({}), vsSetState(){}, convById:()=>({}), persistConv(){}, save(){},
+    addUserMsg:(t,q,id)=>{ users.push(id); return {}; },
+    serverRespond:async(t,id,w,turn)=>{ turns.push([id,turn.conversationId]); return '实际路由回复'; },
+  });
+  vm.runInContext(html.slice(start,end),env);
+  const msg = {text:'测试',conversation_id:'side-a',utterance_id:'v-01'};
+  env.routeVoiceFinal(sock,{...msg,conversation_id:'main'});
+  env.routeVoiceFinal(sock,msg); env.routeVoiceFinal(sock,msg);
+  await sock.voiceQueue;
+  assert.deepEqual(users,['user-v-01']);
+  assert.deepEqual(turns,[['v-01','side-a']]);
+  assert.deepEqual(speak,[{type:'tts.speak',utterance_id:'v-01',text:'实际路由回复'}]);
 });

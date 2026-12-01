@@ -5829,6 +5829,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(messageId){ wrap.setAttribute("data-mid", messageId); } else { ensureMsgId(wrap); }
     lastUserWrap = wrap;
     chatBody.appendChild(wrap); scrollDrawer();
+    return wrap;
   }
   /* 顶部状态即形象状态：先应答 ≠ 已完成（对话语法） */
   var chatStatus = $("#chatStatus");
@@ -6704,6 +6705,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function vsTalkBusy(){ vsTalk.classList.add("interrupt"); vsTalk.setAttribute("aria-label", "打断"); if(vsTalkLabel){ vsTalkLabel.textContent = "打断"; } }
   function vsInterrupt(){
     /* 全双工：打断 = 停流式播放 + 通知桥取消 TTS（你说话时 asr.speech_started 也会自动打断） */
+    if(voiceTurn){ cancelVoiceTurn(); }
     if(vsWsReady && vsWs){ voiceWsStopPlayback(); try { vsWs.send(JSON.stringify({ type:"tts.cancel" })); } catch(e){} }
     /* G7 打扰感写入口：打断 AI 说话 = 被打扰（计数 → 守护今天不再打扰你） */
     if(voiceSession.getAttribute("data-state") === "speaking"){
@@ -6749,13 +6751,48 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }, stepMs);
   }
   /* ============ 全双工实时语音（WS 桥 · 2026-11-30 接线）============
-     上行：int16/16k PCM 二进制流 → 桥 → Qwen ASR（server VAD 400ms 自动分段）
+     上行：int16/16k PCM 二进制流 → 桥 → Qwen ASR（服务端静音检测自动分段）
      下行 JSON：session.ready / asr.partial / asr.final / asr.speech_started / tts.start / tts.completed / error
      下行二进制：8 字节大端头（generation+sequence）+ int16/24k PCM → AudioContext 流式播放
      打断：你说话（asr.speech_started）或按 vsTalk → tts.cancel + 停播放
      回落：WS 连不上 → 保持原 HTTP 一轮模式（asrSend/speakText），不报错 */
   var vsWs = null, vsWsReady = false, vsWsStream = null, vsWsMicCtx = null;
   var vsPlay = null; /* { gen, nextTime, srcs[] } */
+  var voiceConversation = null, voiceTurn = null;
+  function routeVoiceFinal(ws, msg){
+    var id = msg.utterance_id, text = (msg.text || "").trim();
+    if(!vsWsReady || ws !== vsWs || !text || !/^[A-Za-z0-9._-]{1,64}$/.test(id || "") ||
+       msg.conversation_id !== voiceConversation || S.activeConv !== voiceConversation || ws.voiceIds.has(id)){ return; }
+    ws.voiceIds.add(id);
+    var turn = { id:id, conversationId:voiceConversation, cancelled:false };
+    if(voiceTurn){ cancelVoiceTurn(); }
+    voiceTurn = turn;
+    vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = text;
+    vsBotLine.hidden = true;
+    var user = addUserMsg(text, null, "user-" + id);
+    // A previous aborted request must settle before chatTurn acquires the active stream.
+    ws.voiceQueue = ws.voiceQueue.then(async function(){
+      if(ws !== vsWs || !vsOpen || S.activeConv !== turn.conversationId){ return; }
+      if(turn.cancelled){ return; }
+      if(streaming){ throw new Error("上一条回复还在进行，请稍后再说"); }
+      vsSetState("thinking", "正在处理这句话…", "");
+      var reply = await serverRespond(text, id, user, turn);
+      if(turn.cancelled || ws !== vsWs || !vsOpen || S.activeConv !== turn.conversationId){ return; }
+      vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = reply;
+      persistConv(convById(turn.conversationId)); save();
+      if(reply && S.prefs.voiceRead !== false){
+        ws.send(JSON.stringify({type:"tts.speak",utterance_id:id,text:reply}));
+      } else { vsSetState("listening", "在听 · 你说话就行", ""); }
+    }).catch(function(e){
+      if(!turn.cancelled && ws === vsWs && vsOpen){ vsSetState("listening", "语音未完成", String(e.message || e)); }
+    });
+  }
+  function cancelVoiceTurn(){
+    if(!voiceTurn || voiceTurn.cancelled){ return; }
+    voiceTurn.cancelled = true;
+    if(voiceTurn.controller){ voiceTurn.controller.abort(); }
+    if(vsWs && vsWsReady){ try { vsWs.send(JSON.stringify({type:"tts.cancel",utterance_id:voiceTurn.id})); } catch(e){} }
+  }
   function voiceWsUrl(){
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/voice/ws";
   }
@@ -6764,17 +6801,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     try {
       var ws = new WebSocket(voiceWsUrl());
       ws.binaryType = "arraybuffer";
-      var to = setTimeout(function(){ if(!vsWsReady){ try { ws.close(); } catch(e){} } }, 6000);
+      ws.voiceIds = new Set(); ws.voiceQueue = Promise.resolve();
+      ws.readyTimer = setTimeout(function(){ if(vsWs === ws && !vsWsReady){ ws.close(); } }, 10000);
       ws.onopen = function(){
-        clearTimeout(to);
         apiSessionToken().then(function(tk){
-          try { ws.send(JSON.stringify({ type:"session.start", session_token: tk || "", mode:"realtime" })); } catch(e){}
+          try { ws.send(JSON.stringify({ type:"session.start", session_token: tk || "", mode:"realtime", turn_routing:"client", conversation_id:voiceConversation })); } catch(e){}
         }).catch(function(){
-          try { ws.send(JSON.stringify({ type:"session.start", session_token:"", mode:"realtime" })); } catch(e){}
+          try { ws.send(JSON.stringify({ type:"session.start", session_token:"", mode:"realtime", turn_routing:"client", conversation_id:voiceConversation })); } catch(e){}
         });
       };
       ws.onmessage = function(ev){ voiceWsOnMessage(ws, ev); };
-      ws.onclose = function(){ vsWsReady = false; if(vsWs === ws){ vsWs = null; } };
+      ws.onclose = function(){
+        clearTimeout(ws.readyTimer);
+        if(vsWs !== ws){ return; }
+        vsWsReady = false; cancelVoiceTurn(); voiceWsStopMic(); voiceWsStopPlayback(); vsWs = null;
+        vsBusy = false; vsTalkReset();
+        if(vsOpen){ vsSetState("idle", "已切到单轮语音", "点中间按钮继续"); }
+      };
       ws.onerror = function(){};
       vsWs = ws;
     } catch(e){ vsWs = null; }
@@ -6784,8 +6827,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(typeof ev.data === "string"){
       var msg; try { msg = JSON.parse(ev.data); } catch(_) { return; }
       if(!msg || !msg.type){ return; }
-      if(msg.type === "session.ready"){ vsWsReady = true; return; }
+      if(msg.type === "session.ready"){
+        clearTimeout(ws.readyTimer);
+        if(msg.turn_routing !== "client" || msg.conversation_id !== voiceConversation){ ws.close(); return; }
+        vsWsReady = true; return;
+      }
       if(msg.type === "asr.partial"){
+        if(voiceTurn && msg.utterance_id && voiceTurn.id !== msg.utterance_id && (msg.text || "").trim()){ cancelVoiceTurn(); }
         if(vsBusy && vsPlay && (msg.text || "").trim()){
           var interruptedGen = vsPlay.gen;
           voiceWsStopPlayback();
@@ -6796,8 +6844,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return;
       }
       if(msg.type === "asr.final"){
-        var t = (msg.text || "").trim();
-        if(t){ vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = t; addUserMsg(t); }
+        routeVoiceFinal(ws, msg);
         return;
       }
       if(msg.type === "asr.speech_started"){
@@ -6806,10 +6853,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return;
       }
       if(msg.type === "tts.start"){
+        if(msg.utterance_id && (!voiceTurn || voiceTurn.cancelled || voiceTurn.id !== msg.utterance_id)){ return; }
         voiceWsStopPlayback();
         vsPlay = { gen:msg.generation, id:msg.playback_id, nextTime:0, srcs:new Set(), complete:false };
         vsBusy = true; vsTalkBusy();
-        vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = "";
+        vsBotLine.hidden = false;
         vsSetState("speaking", "正在说话…", "");
         return;
       }
@@ -6928,10 +6976,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var m = String(Math.floor(vsSecs / 60)), s = String(vsSecs % 60);
       vsTimerEl.textContent = (m.length < 2 ? "0" + m : m) + ":" + (s.length < 2 ? "0" + s : s);
     }, 1000);
+    voiceConversation = S.activeConv || "main";
     voiceWsEnsure(); /* 全双工桥：连上走 WS 实时，连不上回落 HTTP 一轮（无感） */
   }
   function closeVoice(toKeyboard){
     if(!vsOpen){ return; }
+    cancelVoiceTurn(); voiceTurn = null; voiceConversation = null;
     voiceWsClose(); /* 关桥会话 + 停流式播放/麦克风 */
     vsOpen = false; vsBusy = false; vsTurnSeq++;
     if(vsRec){ var vr = vsRec; vsRec = null; vr.stop(); }
@@ -6942,7 +6992,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     voiceSession.hidden = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
     if(toKeyboard){
-      composerInput.focus();
+      goTab("chat"); composerInput.focus();
       showToast("已切回打字");
     } else {
       var mins = Math.floor(vsSecs / 60), secs = vsSecs % 60;
@@ -7015,8 +7065,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(!res.ok){ back("没听清", res.message); return; }
       vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = res.text;
       vsSetState("thinking", "正在思考…", "");
-      addUserMsg(res.text);
-      return serverRespond(res.text).then(function(reply){
+      var turn = {id:"v-"+uuid(),conversationId:voiceConversation,cancelled:false};
+      voiceTurn = turn;
+      var user = addUserMsg(res.text,null,"user-"+turn.id);
+      return serverRespond(res.text,turn.id,user,turn).then(function(reply){
         if(seq !== vsTurnSeq){ return; }
         vsSetState("speaking", "正在说话…", "回答也会同步出字幕");
         vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = reply || "";
@@ -7841,6 +7893,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(focus && composerInput){ setTimeout(function(){ composerInput.focus(); }, 90); }
       return;
     }
+    if(vsOpen){ closeVoice(false); }
     historyLoadRevision++;
     if(streaming){ if(streamTimer){ clearInterval(streamTimer); } finishStream(); }
     var cur = convById(S.activeConv);
@@ -8962,11 +9015,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
     return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
   }
-  function serverRespond(text, turnId, userWrap){
+  function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
     if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, true, userWrap) : chatTurn(text, turnId, userWrap);
+    return wantsPlan(text) ? planTurn(text, true, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -8985,7 +9038,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       items.forEach(function(it){
         if(!it || !it.id || !it.text || (it.role !== "assistant" && it.role !== "user")){ return; }
         var w = rendered.get(it.id);
-        if(w && !w.hasAttribute("data-chat-pending")){ anchor = w; return; }
+        if(w && !w.hasAttribute("data-chat-pending")){ if(it.role === "assistant" && it.planRunId){ restorePlanCard(w,it.planRunId); } anchor = w; return; }
         var fresh = document.createElement("div");
         fresh.setAttribute("data-mid", it.id);
         fresh.className = it.role === "assistant" ? "msg bot" : "msg user";
@@ -8996,6 +9049,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if(it.role === "assistant"){
           if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
           attachFeedback(fresh, "chat_reply");
+          if(it.planRunId){ restorePlanCard(fresh,it.planRunId); }
         }
         paintRxBadge(fresh);
         if(w){ w.replaceWith(fresh); } else { chatBody.insertBefore(fresh, anchor); }
@@ -9045,7 +9099,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   var serverAbort = null;
-  function chatTurn(text, turnId, userWrap){
+  function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     historyLoadRevision++;
     if(userWrap){ userWrap.setAttribute("data-mid", "user-" + tid); }
@@ -9054,8 +9108,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     streaming = true; streamWrap = b.wrap; streamDoneCb = null; refreshSend();
     setStatus("正在回复…"); setAvatarState("thinking");
     var ctl = new AbortController(); serverAbort = ctl;
+    if(voice){ voice.controller = ctl; }
     // Codex M14 接线：conversationId=当前会话（主/旁聊隔离）；turnId 复用=同轮重试（后端不重复落盘）
-    var convId = S.activeConv || "main";
+    var convId = voice ? voice.conversationId : (S.activeConv || "main");
     var model = null, out = "", gotDelta = false;
     return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
@@ -9075,7 +9130,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }).then(function(){
       if(serverAbort === ctl){ serverAbort = null; }
       if(b.typing.parentNode){ b.typing.remove(); }
-      if(!out.trim()){ throw new Error("服务没有返回内容"); }
+      if(!out.trim() || (voice && b.wrap.hasAttribute("data-chat-pending"))){ throw new Error("服务未完成本轮回复"); }
       if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
       if(streamWrap === b.wrap){
         finishStream();
@@ -9085,7 +9140,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         b.wrap.classList.remove("streaming");
         if(b.wrap._fbTarget){ attachFeedback(b.wrap, b.wrap._fbTarget); }
       }
-      return out;
+      return voice && (!model || model.requestMode !== "real") ? "演示回复：" + out : out;
     }).catch(function(e){
       if(serverAbort === ctl){ serverAbort = null; }
       var aborted = ctl.signal.aborted;
@@ -9097,16 +9152,20 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         streaming = false; streamWrap = null; streamTimer = null; refreshSend();
         setStatus(STATUS_IDLE); setAvatarState("idle");
       }
+      if(voice){ throw e; }
       return aborted ? out : "刚才没连上服务，这句没处理成。";
     });
   }
 
   /* ---------- 整理成任务：/plan → runs/stream（SSE）→ 确认卡（补答 clarify / 确认 confirm / 取消） ---------- */
-  function planTurn(text, allowChat, userWrap){
+  function planTurn(text, allowChat, userWrap, voice){
     setStatus("正在整理成清单…"); setAvatarState("thinking");
-    return apiSend("POST", "/api/tomorrow/plan", { text: text, operationId: "plan-" + uuid() }).then(function(r){
-      if(r.ok && r.data && r.data.draft){ return showPlan(r.data, null); }
-      if(allowChat && r.status === 400 && r.data && r.data.code === "run.preview_failed"){ return chatTurn(text, null, userWrap); }
+    var body = voice ? {text:text,conversationId:voice.conversationId,turnId:voice.id} : {text:text,operationId:"plan-"+uuid()};
+    return apiSend("POST", "/api/tomorrow/plan", body).then(function(r){
+      if(voice && (voice.cancelled || S.activeConv !== voice.conversationId)){ return ""; }
+      if(r.ok && r.data && r.data.draft){ return showPlan(r.data, null, voice); }
+      if(!voice && allowChat && r.status === 400 && r.data && r.data.code === "run.preview_failed"){ return chatTurn(text, voice && voice.id, userWrap, voice); }
+      if(voice){ throw new Error("整理没成功："+apiErr(r)); }
       var b = botBubble(), m = "整理没成功：" + apiErr(r) + "。没有建任何任务。";
       b.done(m, text); return m;
     });
@@ -9115,8 +9174,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var items = (d && d.items) || [];
     return "清单：" + ((d && d.title) || "") + "\n" + items.map(function(x, i){ return "第" + (i + 1) + "项：" + x.what + (x.when ? "（" + x.when + "）" : "（时间待确认）"); }).join("\n");
   }
-  function showPlan(data, note){
-    var b = botBubble();
+  function showPlan(data, note, voice){
+    var b = botBubble(voice ? "assistant-"+voice.id : null);
     var st = { wrap: b.wrap, card: null, runId: data.runId || (data.run && data.run.id), draft: data.draft, draftVersion: data.draftVersion, status: "preview", note: note || "", busy: false };
     setStatus("正在整理成清单…");
     var lines = [];
@@ -9138,14 +9197,34 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var card = document.createElement("div");
       card.className = "draft-card"; card.style.marginTop = "8px";
       b.wrap.appendChild(card); st.card = card;
+      st.status = planViewStatus(data.run && data.run.status);
+      if(st.status === "saved" && data.run.taskId){ st.note = "已建成任务（"+data.run.taskId+"）"; }
       renderPlanCard(st);
       attachFeedback(b.wrap, "chat_reply");
       setStatus(STATUS_IDLE); setAvatarState("idle"); scrollDrawer();
       var n = ((st.draft && st.draft.items) || []).length;
-      return "我把它整理成 " + n + " 项，放在对话里了。你确认了，我再建成任务。";
+      return "我把它整理成 " + n + " 项，放在对话里了。" + (voice ? "请切回对话查看草案，点确认后才会建任务。" : "你确认了，我再建成任务。");
+    });
+  }
+  function planViewStatus(status){
+    if(status === "succeeded"){ return "saved"; }
+    if(status === "cancelled"){ return "rejected"; }
+    return status === "previewing" || status === "awaiting_confirm" ? "preview" : "failed";
+  }
+  function restorePlanCard(wrap, runId){
+    var card = $(".draft-card", wrap);
+    if(!card){ card = document.createElement("div"); card.className = "draft-card"; wrap.appendChild(card); }
+    if(card._planBound){ return; }
+    card._planBound = true; card.textContent = "正在读取行动草案…";
+    apiSend("GET", "/api/tomorrow/runs/" + encodeURIComponent(runId)).then(function(result){
+      var d = result.data;
+      if(!result.ok || !d || !d.run || !d.draft){ card._planBound = false; card.textContent = "草案暂时无法读取，请刷新重试"; return; }
+      renderPlanCard({wrap:wrap,card:card,runId:runId,draft:d.draft,draftVersion:d.draftVersion,
+        status:planViewStatus(d.run.status),note:d.run.taskId ? "任务编号："+d.run.taskId : "",busy:false});
     });
   }
   function renderPlanCard(st){
+    st.card._planBound = true;
     var d = st.draft || { items: [] }, items = d.items || [];
     var STATUS_T = { preview:"状态：待你确认 · 草案 v" + st.draftVersion, saved:"已建成任务，在任务页能看到", rejected:"已取消，没有建任务", failed:"没成功" };
     var html = '<p class="t">' + esc(d.title || "行动清单") + ' <span class="draft-ver">草案 v' + st.draftVersion + '</span></p>' +
