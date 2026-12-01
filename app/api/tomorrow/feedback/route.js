@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { defaultFeedbackStore, validQuality } from '@/server/tomorrow/feedback';
+import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { store } from '@/server/store';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -49,19 +49,11 @@ export async function POST(request) {
     emoji: body.emoji,
     by: body.by,
     comment: body.comment,
-  });
+  }, { project: recordFeedbackSaved, quality: body.quality });
   if (!r.ok) {
     const status = r.code === 'conflict' ? 409 : r.code === 'storage_error' ? 503 : 400;
     const code = status === 409 ? 'demo.conflict' : status === 503 ? 'store.unavailable' : 'demo.invalid_input';
-    return NextResponse.json({ ok: false, object: 'error', code, message: r.message }, { status });
-  }
-  // 期二埋点⑥：反馈写成功 → 中档事件（唯一中档入口）
-  try { recordFeedbackSaved({ actor: session.actor, fb: r.feedback }); } catch(_) { /* 事件丢失只丢溯源 */ }
-  // M07 三维正交反馈（additive，不回退旧行为）：quality 可选，存在且通过白名单校验 → 独立累计落库。
-  // 非法 quality 静默跳过（不 400、不影响 kind 分支结果）；响应始终回带该 actor 的最新 qualityCounts。
-  if (body.quality !== undefined) {
-    const vq = validQuality(body.quality);
-    if (vq) fb.recordQuality({ actor: session.actor, quality: vq });
+    return NextResponse.json({ ok: false, object: 'error', code, message: r.message, ...(r.feedbackId ? { feedbackId: r.feedbackId } : {}) }, { status });
   }
   const qc = fb.qualityCounts({ actor: session.actor });
   return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true, qualityCounts: qc.ok ? qc.counts : null });

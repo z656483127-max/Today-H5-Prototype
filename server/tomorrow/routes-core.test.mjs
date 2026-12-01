@@ -184,6 +184,160 @@ test('feedback/[id] DELETE：撤回后再次撤回 → 404', async () => {
   assert.equal(again.status, 404);
 });
 
+test('内测主链：确认、同一任务的事件和 Feed、反馈撤回一起读回', async () => {
+  const actor = 'demo-operator';
+  const { listEventsFor } = await import('./discovery/eventReader.js');
+  const planRoute = await route('plan');
+  const confirmRoute = await route('plan/confirm');
+  const feedRoute = await route('feed');
+  const preview = await call(await planRoute.POST(mk('POST', '/api/tomorrow/plan', {
+    body: { text: '明天上午十点整理内测回执', operationId: 'plan-inner-test-roundtrip' },
+  })));
+  assert.equal(preview.status, 200);
+  const confirm = () => confirmRoute.POST(mk('POST', '/api/tomorrow/plan/confirm', {
+    body: { runId: preview.body.runId, draftVersion: preview.body.draftVersion, decision: 'approved' },
+  }));
+  const saved = await call(await confirm());
+  assert.equal(saved.status, 200);
+  const { taskId } = saved.body;
+  const replay = await call(await confirm());
+  assert.equal(replay.body.taskId, taskId);
+  const db = globalThis.__todaySqlite;
+  const projections = db.prepare("SELECT p.event_id FROM tomorrow_projections p JOIN tomorrow_events e USING(event_id) WHERE p.target=? AND p.target_id=? AND e.actor=? AND p.removed_at IS NULL");
+  assert.equal(projections.all('task', taskId, actor).length, 1);
+  const detail = await call(await taskIdRoute.GET(mk('GET', '/api/tomorrow/tasks/' + taskId), pTask(taskId)));
+  assert.equal(detail.body.task.executionStatus, 'succeeded');
+  const card = async () => {
+    const r = await call(await feedRoute.GET(mk('GET', '/api/tomorrow/feed')));
+    assert.equal(r.status, 200);
+    const item = r.body.items.find((it) => it.id === taskId);
+    assert.ok(item, 'Feed 使用同一个 taskId');
+    return item;
+  };
+  const before = await card();
+  assert.notEqual(before.decision, 'skip');
+  const mark = (kind) => feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', { body: { taskId, kind } }));
+  const clicked = await call(await mark('not_interested'));
+  assert.equal(clicked.status, 200);
+  assert.equal((await card()).decision, 'skip');
+  const fid = clicked.body.feedback.feedbackId;
+  const [signal] = projections.all('judgment', fid, actor);
+  assert.ok(signal);
+  assert.ok(listEventsFor(actor).some((e) => e.event_id === signal.event_id));
+  const other = await call(await mark('dismiss'));
+  assert.equal(other.status, 200);
+  const otherId = other.body.feedback.feedbackId;
+  assert.notEqual(projections.get('judgment', otherId, actor)?.event_id, signal.event_id, '两个反馈须能独立撤回');
+  const undo = (id) => feedbackIdRoute.DELETE(mk('DELETE', '/api/tomorrow/feedback/' + id), p(id));
+  assert.equal((await undo(fid)).status, 200);
+  assert.equal(projections.all('judgment', fid, actor).length, 0);
+  assert.ok(!listEventsFor(actor).some((e) => e.event_id === signal.event_id), '被撤回的反馈不再进入事件消费者');
+  assert.equal((await card()).decision, 'skip', '另一个判断仍生效');
+  assert.equal((await undo(otherId)).status, 200);
+  assert.equal((await card()).decision, before.decision);
+});
+
+
+test('反馈写入中断：隐藏未完成记录，同 ID 同内容重试只发布一次', async () => {
+  const task = seedTask('写入恢复用例');
+  const db = globalThis.__todaySqlite;
+  const state = () => JSON.parse(fs.readFileSync(process.env.TOMORROW_STATE_PATH, 'utf8'));
+  const request = (id, kind = 'dismiss') => feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', {
+    body: { taskId: task.id, kind, id, quality: { helpfulness: 'yes', accuracy: 'ok', timing: 'good' } },
+  }));
+  const actor = 'demo-operator';
+  const votes = () => state().qualityLogs[actor]?.helpfulness?.yes || 0;
+  const before = votes();
+  let failed;
+  db.exec(`CREATE TEMP TRIGGER reject_judgment BEFORE INSERT ON tomorrow_projections
+    WHEN NEW.target='judgment' BEGIN SELECT RAISE(ABORT, 'test write interrupted'); END`);
+  try {
+    failed = await call(await request());
+  } finally { db.exec('DROP TRIGGER reject_judgment'); }
+  assert.equal(failed.status, 503);
+  assert.equal(failed.body.ok, false);
+  assert.equal(failed.body.code, 'store.unavailable');
+  const id = failed.body.feedbackId;
+  assert.ok(id);
+  assert.ok(!state().feedbacks.some((f) => f.feedbackId === id));
+  assert.ok(state().pendingFeedbacks.some((p) => p.feedback.feedbackId === id));
+  assert.equal((await call(await request(id, 'not_interested'))).status, 409);
+  assert.equal((await call(await request(id))).status, 200);
+  assert.equal((await call(await request(id))).status, 409);
+  assert.equal(state().feedbacks.filter((f) => f.feedbackId === id).length, 1);
+  assert.ok(!state().pendingFeedbacks.some((p) => p.feedback.feedbackId === id));
+  assert.equal(votes(), before + 1);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM tomorrow_projections WHERE target='judgment' AND target_id=? AND removed_at IS NULL").get(id).count, 1);
+});
+
+test('撤回跨存储重试：SQLite 失败回滚，JSON 替换失败保留 owner，同一 ID 再次完成', async () => {
+  const task = seedTask('单条撤回失败重试');
+  const ids = [];
+  for (const kind of ['not_interested', 'dismiss']) {
+    const r = await call(await feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', { body: { kind, taskId: task.id } })));
+    assert.equal(r.status, 200);
+    ids.push(r.body.feedback.feedbackId);
+  }
+  const [target, other] = ids;
+  const db = globalThis.__todaySqlite;
+  const active = (id) => db.prepare("SELECT count(*) AS n FROM tomorrow_projections WHERE target='judgment' AND target_id=? AND removed_at IS NULL").get(id).n;
+  const jsonIds = () => JSON.parse(fs.readFileSync(process.env.TOMORROW_STATE_PATH, 'utf8')).feedbacks.map((f) => f.feedbackId);
+  const undo = () => feedbackIdRoute.DELETE(mk('DELETE', '/api/tomorrow/feedback/' + target), p(target));
+  db.exec(`CREATE TEMP TRIGGER reject_retirement BEFORE UPDATE OF removed_at ON tomorrow_projections
+    WHEN OLD.target='judgment' BEGIN SELECT RAISE(ABORT, 'test retire interrupted'); END`);
+  try {
+    const failed = await call(await undo());
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.ok, false);
+    assert.equal(failed.body.code, 'store.unavailable');
+  } finally { db.exec('DROP TRIGGER reject_retirement'); }
+  assert.ok(jsonIds().includes(target));
+  assert.equal(active(target), 1);
+
+  const rename = fs.renameSync;
+  fs.renameSync = function (source, dest) {
+    if (dest === process.env.TOMORROW_STATE_PATH) throw new Error('test final rename failure');
+    return rename.call(this, source, dest);
+  };
+  try {
+    const failed = await call(await undo());
+    assert.equal(failed.status, 503);
+    assert.equal(failed.body.code, 'store.unavailable');
+  } finally { fs.renameSync = rename; }
+  assert.ok(jsonIds().includes(target));
+  assert.equal(active(target), 0);
+  assert.equal(active(other), 1);
+  const recovered = await call(await undo());
+  assert.equal(recovered.status, 200);
+  assert.equal(recovered.body.feedback.feedbackId, target);
+  assert.ok(!jsonIds().includes(target));
+  assert.ok(jsonIds().includes(other));
+  assert.equal(active(other), 1);
+});
+
+test('旧版已删 JSON 的孤立投影不能被新 POST 认领，原 owner 可补偿撤回', async () => {
+  const task = seedTask('历史撤回补偿');
+  const id = 'fb-legacy-repair';
+  const mark = () => feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', { body: { taskId: task.id, id, kind: 'dismiss' } }));
+  const created = await call(await mark());
+  assert.equal(created.status, 200);
+  const stateFile = process.env.TOMORROW_STATE_PATH;
+  const data = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  data.feedbacks = data.feedbacks.filter((f) => f.feedbackId !== id);
+  fs.writeFileSync(stateFile, JSON.stringify(data));
+  assert.equal((await call(await mark())).status, 409);
+  const after = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  assert.ok(!after.feedbacks.some((f) => f.feedbackId === id));
+  assert.ok(!after.pendingFeedbacks.some((p) => p.feedback.feedbackId === id));
+  const undo = () => feedbackIdRoute.DELETE(mk('DELETE', '/api/tomorrow/feedback/' + id), p(id));
+  const repaired = await call(await undo());
+  assert.equal(repaired.status, 200);
+  assert.equal(repaired.body.reconciled, true);
+  assert.equal(repaired.body.feedbackId, id);
+  assert.equal((await call(await undo())).status, 404);
+  assert.equal((await call(await mark())).status, 409);
+});
+
 // ---------- memory（路由级生命周期） ----------
 test('memory POST：200 创建 global 事实', async () => {
   const r = await call(await memoryRoute.POST(mk('POST', '/api/tomorrow/memory', { body: { text: '每周五要给家里打电话', scope: 'global' }, token: TOKEN })));

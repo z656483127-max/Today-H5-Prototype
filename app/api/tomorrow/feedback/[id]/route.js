@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 
+import { retireFeedbackProjection } from '@/server/tomorrow/events/record';
+
 export const dynamic = 'force-dynamic';
 
 // 批次B：撤回显式反馈（删除该 feedbackId，其他任务/主题不受影响）。
@@ -11,7 +13,15 @@ export async function DELETE(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const fb = defaultFeedbackStore();
-  const r = fb.revokeFeedback({ feedbackId: String(id || ''), actor: session.actor });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'not_found' ? 'demo.not_found' : r.code === 'forbidden' ? 'demo.forbidden' : 'demo.invalid_input', message: r.message }, { status: r.code === 'not_found' ? 404 : r.code === 'forbidden' ? 403 : 400 });
-  return NextResponse.json({ object: 'feedback', removed: true, feedback: r.feedback });
+  const r = fb.revokeFeedback({ feedbackId: String(id || ''), actor: session.actor }, { retire: retireFeedbackProjection });
+  if (!r.ok) {
+    const errors = {
+      not_found: [404, 'demo.not_found'], forbidden: [403, 'demo.forbidden'],
+      storage_error: [503, 'store.unavailable'], invalid_input: [400, 'demo.invalid_input'],
+    };
+    const [status, code] = errors[r.code] || errors.storage_error;
+    return NextResponse.json({ ok: false, object: 'error', code, message: r.message }, { status });
+  }
+  return NextResponse.json({ object: 'feedback', removed: true, feedback: r.feedback,
+    ...(r.reconciled ? { feedbackId: r.feedbackId, reconciled: true } : {}) });
 }

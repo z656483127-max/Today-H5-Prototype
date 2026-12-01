@@ -148,6 +148,8 @@ function mapFrozenRun(r) {
   return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
 }
 
+export { ensure as ensureSqlite };
+
 export const sqliteStore = {
   backend: 'sqlite',
   batches: {

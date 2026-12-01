@@ -34,7 +34,7 @@ export function graduateCandidate({ actor, candidateId, store } = {}) {
   try {
     const decide = store && typeof store.decideCandidate === 'function' ? store.decideCandidate : decideCandidate;
     const decided = decide({ actor, candidateId, decision: 'graduate' });
-    if (!decided || !decided.ok) return { ok: false, error: (decided && decided.error) || 'graduate failed' };
+    if (!decided?.ok) return decided || { ok: false, code: 'store.unavailable', error: 'graduate failed' };
 
     // 查 actor 的 global 记忆（只认 type=fact），用纯函数找出「照见候选：<candidateId>」且 inferred 的那条 → confirmed
     const corrected = [];

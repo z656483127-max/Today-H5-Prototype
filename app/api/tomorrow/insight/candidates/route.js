@@ -5,10 +5,10 @@
 // 红线：候选是推断，文案带推断口吻；不自动写记忆。
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { findCandidates } from '@/server/tomorrow/discovery/finder';
-import { saveCandidates, listPending, decideCandidate } from '@/server/tomorrow/discovery/candidateStore';
+import { saveCandidates, listPending, hasStalePending, decideCandidate } from '@/server/tomorrow/discovery/candidateStore';
 import { graduateCandidate } from '@/server/tomorrow/discovery/graduate';
 import { createMemoryStore } from '@/server/tomorrow/memory';
-import { listEventsFor } from '@/server/tomorrow/discovery/eventReader';
+import { listEventsFor, currentFeedbackIds } from '@/server/tomorrow/discovery/eventReader';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -16,18 +16,27 @@ export const runtime = 'nodejs';
 
 export function GET(request) {
   return readForOwner(request, (actor) => {
-    // 已有 pending 直接返回；否则扫描生成
-    let pending = listPending({ actor });
-    if (!pending.length) {
-      const events = listEventsFor(actor);
+    // 缓存含已撤回证据时重算，整次读取复用同一份反馈快照。
+    const feedbackIds = currentFeedbackIds(actor);
+    let pending = listPending({ actor, feedbackIds });
+    if (!pending.length || hasStalePending({ actor, feedbackIds })) {
+      const events = listEventsFor(actor, { feedbackIds });
       const mem = createMemoryStore();
       const facts = (mem.list({ actor, scope: 'global' }).items || []).filter((f) => (f.type || 'fact') === 'fact');
       const candidates = findCandidates({ events, facts, actor });
-      saveCandidates({ actor, candidates });
-      pending = listPending({ actor });
+      const result = saveCandidates({ actor, candidates, feedbackIds });
+      if (!result.ok) throw new Error(result.error);
+      pending = listPending({ actor, feedbackIds });
     }
     return { object: 'insight-candidates', items: pending, rule: '规则版四发现（重复/拉扯/变化/空白）；候选是推断，认不认你说了算' };
   });
+}
+
+function failedDecision(result, headers) {
+  const missing = result.code === 'demo.not_found';
+  const code = missing ? 'demo.not_found' : 'store.unavailable';
+  const message = missing ? '候选不存在或依据已失效' : '候选状态暂时无法保存，请重试';
+  return Response.json({ ok: false, ...errorBody(code, message) }, { status: missing ? 404 : 503, headers });
 }
 
 export async function POST(request) {
@@ -35,19 +44,19 @@ export async function POST(request) {
   if (!session.ok) return session.response;
   let body = {};
   try { body = await request.json(); } catch { body = {}; }
-  const candidateId = typeof body.candidateId === 'string' ? body.candidateId : '';
-  const decision = body.decision;
+  const candidateId = typeof body?.candidateId === 'string' ? body.candidateId : '';
+  const decision = body?.decision;
   if (!candidateId || !['ack', 'deny', 'graduate'].includes(decision)) {
-    return Response.json(errorBody('demo.invalid_input', '需 candidateId 与 decision∈{ack,deny,graduate}'), { status: 400 });
+    return Response.json({ ok: false, ...errorBody('demo.invalid_input', '需 candidateId 与 decision∈{ack,deny,graduate}') }, { status: 400, headers: session.headers });
   }
   // graduate：走毕业闭环 graduateCandidate（decide graduate + 候选记忆 inferred→confirmed）
   if (decision === 'graduate') {
     const g = graduateCandidate({ actor: session.actor, candidateId });
-    if (!g.ok) return Response.json(errorBody('demo.not_found', g.error), { status: 404 });
+    if (!g.ok) return failedDecision(g, session.headers);
     return Response.json({ object: 'insight-decision', ok: g.ok, graduated: g.graduated, memoryCorrected: g.memoryCorrected, correctedFactIds: g.correctedFactIds }, { headers: session.headers });
   }
   const r = decideCandidate({ actor: session.actor, candidateId, decision });
-  if (!r.ok) return Response.json(errorBody('demo.not_found', r.error), { status: 404 });
+  if (!r.ok) return failedDecision(r, session.headers);
   // ack：写一条推断记忆候选（certainty=inferred，走既有确认流，不直接落 confirmed）
   let memoryWritten = false;
   if (decision === 'ack') {

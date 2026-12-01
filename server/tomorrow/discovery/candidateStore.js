@@ -1,32 +1,32 @@
 // 照见候选存储（sqlite，034 表）：保存候选 / 决定（认/不认/毕业）
-// 红线：候选不自动写记忆；ack 时由调用方决定是否写记忆候选（走既有 POST /memory，certainty=inferred）。
-import path from 'node:path';
-import { localDayKey } from '../events/identity.js';
+import { discoveryDb, currentFeedbackIds, CURRENT_EVENT_SQL } from './eventReader.js';
 
-const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
-
-function getDb() {
-  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
-  const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
-  const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
-  db.exec('PRAGMA busy_timeout = 3000');
-  globalThis.__todaySqlite = db;
-  return db;
-}
+// basis_json 是生成推断时的 eventId 数组，gap 可以为空。
+// 任一出处失效时，冻结的文本、次数和结论必须交回 finder 用有效事件重新推导。
+const CURRENT_BASIS_SQL = `NOT EXISTS (
+  SELECT 1 FROM json_each(c.basis_json) AS basis
+  WHERE NOT EXISTS (
+    SELECT 1 FROM tomorrow_events e
+    WHERE e.event_id=basis.value AND e.actor=c.actor AND ${CURRENT_EVENT_SQL}
+  )
+)`;
 
 function nowIso() { return new Date().toISOString(); }
 
-// 保存候选（幂等：同 candidateId 不重复）
-export function saveCandidates({ actor, candidates = [] } = {}) {
+export function saveCandidates({ actor, candidates = [], feedbackIds = currentFeedbackIds(actor) } = {}) {
   if (!actor || !Array.isArray(candidates) || !candidates.length) return { ok: true, saved: 0 };
-  const db = getDb();
+  const db = discoveryDb();
   let saved = 0;
   try {
+    const upsert = db.prepare(`
+      INSERT INTO insight_candidates AS c (candidate_id, actor, kind, category, text, basis_json, status, created_at)
+      VALUES (?,?,?,?,?,?,'pending',?)
+      ON CONFLICT(candidate_id) DO UPDATE SET basis_json=excluded.basis_json
+      WHERE c.actor=excluded.actor AND c.status='pending' AND NOT (${CURRENT_BASIS_SQL})`);
     for (const c of candidates) {
       if (!c || !c.candidateId || !c.text) continue;
-      db.prepare('INSERT OR IGNORE INTO insight_candidates (candidate_id, actor, kind, category, text, basis_json, status, created_at) VALUES (?,?,?,?,?,?,?,?)')
-        .run(c.candidateId, actor, c.kind, c.category, c.text, JSON.stringify(c.basis || []), 'pending', nowIso());
-      saved++;
+      const result = upsert.run({ feedbackIds }, c.candidateId, actor, c.kind, c.category, c.text, JSON.stringify(c.basis || []), nowIso());
+      saved += Number(result.changes);
     }
     return { ok: true, saved };
   } catch (e) {
@@ -34,25 +34,33 @@ export function saveCandidates({ actor, candidates = [] } = {}) {
   }
 }
 
-// 决定：ack / deny / graduate
+// 复用列表之外的决定入口（包括毕业闭环）也必须用当前证据复核，不接受上一次 GET 的快照。
 export function decideCandidate({ actor, candidateId, decision } = {}) {
   if (!actor || !candidateId || !['ack', 'deny', 'graduate'].includes(decision)) return { ok: false, error: 'invalid input' };
-  const db = getDb();
   try {
-    const r = db.prepare('UPDATE insight_candidates SET status=?, decided_at=? WHERE candidate_id=? AND actor=?').run(decision, nowIso(), candidateId, actor);
-    if (!Number(r.changes)) return { ok: false, error: 'not found' };
+    const db = discoveryDb();
+    const r = db.prepare(`UPDATE insight_candidates AS c SET status=?, decided_at=?
+      WHERE c.candidate_id=? AND c.actor=? AND (c.status <> 'deny' OR ?='deny') AND ${CURRENT_BASIS_SQL}`)
+      .run({ feedbackIds: currentFeedbackIds(actor) }, decision, nowIso(), candidateId, actor, decision);
+    if (!Number(r.changes)) return { ok: false, code: 'demo.not_found', error: 'not found' };
     return { ok: true, candidateId, status: decision };
   } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
+    return { ok: false, code: 'store.unavailable', error: String((e && e.message) || e) };
   }
 }
 
-// 读 pending 候选
-export function listPending({ actor, limit = 10 } = {}) {
+export function hasStalePending({ actor, feedbackIds = currentFeedbackIds(actor) } = {}) {
+  return !!discoveryDb().prepare(`SELECT 1 FROM insight_candidates c
+    WHERE c.actor=? AND c.status='pending' AND NOT (${CURRENT_BASIS_SQL}) LIMIT 1`).get({ feedbackIds }, actor);
+}
+
+export function listPending({ actor, limit = 10, feedbackIds = currentFeedbackIds(actor) } = {}) {
   if (!actor) return [];
-  const db = getDb();
+  const db = discoveryDb();
   try {
-    return db.prepare('SELECT candidate_id AS candidateId, kind, category, text, basis_json AS basisJson, status, created_at AS createdAt FROM insight_candidates WHERE actor=? AND status=? ORDER BY created_at DESC LIMIT ?').all(actor, 'pending', limit)
+    return db.prepare(`SELECT c.candidate_id AS candidateId, c.kind, c.category, c.text, c.basis_json AS basisJson, c.status, c.created_at AS createdAt
+      FROM insight_candidates c WHERE c.actor=? AND c.status='pending' AND ${CURRENT_BASIS_SQL}
+      ORDER BY c.created_at DESC LIMIT ?`).all({ feedbackIds }, actor, limit)
       .map((r) => ({ ...r, basis: JSON.parse(r.basisJson || '[]') }));
   } catch (_) {
     return [];

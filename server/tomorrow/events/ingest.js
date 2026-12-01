@@ -1,12 +1,13 @@
 // 期一埋点便捷函数：4 个深档入口 → 打标签 → recordEvent
 // 依据：定稿 §七期一。标签 9 维（4 新写 + 4 复用）；depth 由定稿深档判据决定。
-import { recordEvent } from './record.js';
+import { recordEvent, recordFeedbackEvent } from './record.js';
 import { depthOf } from './depth.js';
 import { personsOf, intentOf, lifecycleOf, sensitivityOf } from './tagger.js';
 import { localDayKey } from './identity.js';
 import { normalizeTopicText } from '../feedbackShadow.js';
 import { dueOf } from '../dueTime.js';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 function dayKeyOfWhen(when) {
   if (!when) return '';
@@ -157,17 +158,22 @@ export function recordRelationSaved({ actor, edge }) {
 }
 
 // ⑥ feedback POST：反馈写成功 → 中档事件（唯一中档入口，施工任务书）
-export function recordFeedbackSaved({ actor, fb }) {
+export function recordFeedbackSaved({ actor, fb, allowReplay = true }) {
+  if (!fb?.feedbackId) return { ok: false, code: 'invalid_input' };
   const text = (fb && fb.kind === 'rating') ? ('反馈：' + (fb.rating || '') + (Array.isArray(fb.reasons) && fb.reasons.length ? '（' + fb.reasons.join('、') + '）' : '')) : ((fb && fb.emoji) ? ('反应：' + fb.emoji) : '反馈');
-  const tags = buildTags({ text, when: null, domain: null, trust: 'spoken', channel: 'feedback' });
-  const project = fb && fb.feedbackId ? [{ target: 'judgment', targetId: fb.feedbackId }] : [];
-  return recordEvent({
-    actor, channel: 'feedback', occurredAt: new Date().toISOString(),
+  // A rating label describes a control, not a subject the user mentioned.
+  const tags = buildTags({ text: '', when: null, domain: null, trust: 'spoken', channel: 'feedback' });
+  // The persisted feedback contains normalized scalar fields and arrays. Key order is immaterial.
+  const payload = Object.keys(fb).sort().map((key) => [key, fb[key]]);
+  const feedbackDigest = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  const recordedAt = fb.createdAt || undefined;
+  return recordFeedbackEvent({
+    actor, feedbackId: fb.feedbackId, allowReplay, occurredAt: recordedAt, recordedAt,
+    tags: { ...tags, T4: { ...tags.T4, feedbackDigest } },
     text: (fb && fb.comment) || text,
     // 审核修正（⑥）：judgment 投影不参与深度判定（depth.js 明写「任意反馈→mid」；
     // feedbackId 恒生成会让 hasProjection 恒真而误升 deep——唯一中档入口的语义必须保住）
     depth: depthOf({ hasProjection: false, tags, channel: 'feedback' }),
-    project,
   });
 }
 

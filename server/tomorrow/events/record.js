@@ -5,6 +5,7 @@
 //   - 幂等：eventId 由 identityKey 派生，INSERT OR IGNORE
 //   - 规则5：14 天内真超集 → supersedes 旧事件（不新建）
 import path from 'node:path';
+import { ensureSqlite } from '../../store/sqlite.js';
 import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
 import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { shouldBumpObservation } from './counts.js';
@@ -26,7 +27,7 @@ function nowIso() { return new Date().toISOString(); }
 // tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
 // project: [{target, targetId}]
 // forceNew：true 时跳过幂等（版本链等每次都要一条的事件）——eventId 带唯一后缀
-export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false } = {}) {
+export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null } = {}) {
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
   const db = getDb();
   const t1 = (tags.T1 && tags.T1.value) || '';
@@ -35,7 +36,7 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
   const t5 = (tags.T5 && tags.T5.value) || '';
   // 规则1 序号：四项全空（纯寒暄）时各自独立——seq 用文本 hash + 时间毫秒（同天同句同毫秒才会撞，可忽略）
   const seq = (!t1 && !t2 && !t3 && !t5) ? hash16(String(text || '') + '|' + String(recordedAt)) : '';
-  const identityKey = identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq });
+  const identityKey = sourceKey || identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq });
   const eventId = forceNew
     ? 'evt-' + hash16('evt|' + String(actor || '') + '|' + identityKey + '|' + String(recordedAt) + '|' + Math.random().toString(36).slice(2, 8))
     : eventIdOf(actor, identityKey);
@@ -68,14 +69,97 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
     if (persons.length) {
       try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
     }
-    const mood = moodOf(text);
+    // Reversible product feedback must not create an independent, irreversible day-state inference.
+    const selfReport = channel === 'feedback' ? null : text;
+    const mood = moodOf(selfReport);
     if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }
-    const body = bodyStateOf(text);
+    const body = bodyStateOf(selfReport);
     if (body) { try { bumpDayState({ actor, field: 'bodyState', value: { value: body, at: String(recordedAt) } }); } catch(_) {} }
     return { ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
   }
+}
+
+// A feedback projection and its source are one SQLite write, including retries after a partial JSON/SQLite operation.
+function feedbackTransaction(operation) {
+  try {
+    const db = ensureSqlite();
+    db.exec('SAVEPOINT feedback_projection');
+    try {
+      const result = operation(db);
+      if (!result.ok) db.exec('ROLLBACK TO feedback_projection');
+      db.exec('RELEASE feedback_projection');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK TO feedback_projection');
+      db.exec('RELEASE feedback_projection');
+      throw error;
+    }
+  } catch (error) {
+    return { ok: false, code: 'storage_error', error: error.message };
+  }
+}
+
+export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...event }) {
+  const digest = event.tags?.T4?.feedbackDigest;
+  if (!actor || !feedbackId || !digest) return { ok: false, code: 'invalid_input' };
+  // The finder reads the first four segments as topic/person/day/intent. Provenance belongs after them.
+  const sourceKey = '||||feedback:' + hash16(feedbackId);
+  const eventId = eventIdOf(actor, sourceKey);
+  return feedbackTransaction((db) => {
+    const mappings = db.prepare(`
+      SELECT e.event_id, e.channel, e.deleted_at, e.tags_json, e.recorded_at, p.removed_at
+      FROM tomorrow_projections p JOIN tomorrow_events e ON e.event_id = p.event_id
+      WHERE e.actor = ? AND p.target = 'judgment' AND p.target_id = ? LIMIT 2
+    `).all(actor, feedbackId);
+    if (mappings.length) {
+      const [source] = mappings;
+      // Only a durable retry of the very same write may adopt an existing projection.
+      if (!allowReplay || mappings.length !== 1 || source.event_id !== eventId
+          || source.channel !== 'feedback' || source.removed_at || source.deleted_at
+          || (event.recordedAt && source.recorded_at !== event.recordedAt)
+          || JSON.parse(source.tags_json).T4?.feedbackDigest !== digest) {
+        return { ok: false, code: 'conflict' };
+      }
+      return { ok: true, eventId, replayed: true };
+    }
+    if (db.prepare('SELECT 1 FROM tomorrow_events WHERE event_id = ?').get(eventId)) {
+      // A previously committed source without its link cannot prove this intent created it.
+      return { ok: false, code: 'conflict' };
+    }
+    const result = recordEvent({
+      ...event, actor, channel: 'feedback', sourceKey,
+      project: [{ target: 'judgment', targetId: feedbackId }],
+    });
+    return result.ok ? result : { ...result, code: 'storage_error' };
+  });
+}
+
+export function retireFeedbackProjection({ actor, feedbackId }) {
+  if (!actor || !feedbackId) return { ok: false, code: 'invalid_input' };
+  return feedbackTransaction((db) => {
+    const sources = db.prepare(`
+      SELECT e.event_id, e.channel FROM tomorrow_projections p
+      JOIN tomorrow_events e ON e.event_id = p.event_id
+      WHERE e.actor = ? AND p.target = 'judgment' AND p.target_id = ? AND p.removed_at IS NULL
+    `).all(actor, feedbackId);
+    const now = nowIso();
+    for (const { event_id: eventId, channel } of sources) {
+      db.prepare("UPDATE tomorrow_projections SET removed_at = ? WHERE event_id = ? AND target = 'judgment' AND target_id = ? AND removed_at IS NULL")
+        .run(now, eventId, feedbackId);
+      if (channel !== 'feedback') continue;
+      const other = db.prepare('SELECT 1 FROM tomorrow_projections WHERE event_id = ? AND removed_at IS NULL LIMIT 1').get(eventId);
+      if (other) {
+        // A shared legacy source cannot attribute its original comment to the surviving link.
+        db.prepare('UPDATE tomorrow_events SET text = NULL WHERE event_id = ? AND actor = ?').run(eventId, actor);
+      } else {
+        db.prepare("UPDATE tomorrow_events SET text = NULL, deleted_at = ?, delete_reason = 'feedback_withdrawn' WHERE event_id = ? AND actor = ? AND deleted_at IS NULL")
+          .run(now, eventId, actor);
+      }
+    }
+    return { ok: true, retired: sources.length };
+  });
 }
 
 // 真删（墓碑）：text 置 NULL + 留删除记录；级联投影

@@ -1,9 +1,10 @@
-// 事件读取（照见用）：actor 的事件流（未删墓碑的）
+// 照见和其他事件消费者只读取仍有依据的源事件。
 import path from 'node:path';
+import { loadState, resolveStatePath } from '../feedback.js';
 
 const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 
-function getDb() {
+export function discoveryDb() {
   if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
   const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
   const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
@@ -12,15 +13,36 @@ function getDb() {
   return db;
 }
 
-export function listEventsFor(actor, { limit = 500 } = {}) {
-  const db = getDb();
+// 一次读取该 actor 的 JSON 权威记录。读取失败时仍可展示没有引用反馈的事件或候选。
+export function currentFeedbackIds(actor) {
+  const state = loadState(resolveStatePath());
+  const ids = state.ok ? state.state.feedbacks.filter((f) => f?.actor === actor && typeof f.feedbackId === 'string').map((f) => f.feedbackId) : [];
+  return JSON.stringify(ids);
+}
+
+// 旧版会把多个判断合成同一事件；任一依据撤回后，正文和标签都无法再归属到仍有效的那条反馈。
+// 已经被旧版从 JSON 删除的记录可能仍有 SQLite 活跃投影，因此同时核对当前 actor 的反馈快照。
+export const CURRENT_EVENT_SQL = `
+  e.deleted_at IS NULL AND (
+    e.channel <> 'feedback' OR (
+      EXISTS (SELECT 1 FROM tomorrow_projections p WHERE p.event_id=e.event_id AND p.target='judgment')
+      AND NOT EXISTS (
+        SELECT 1 FROM tomorrow_projections p
+        WHERE p.event_id=e.event_id AND p.target='judgment'
+          AND (p.removed_at IS NOT NULL OR p.target_id NOT IN (SELECT value FROM json_each($feedbackIds)))
+      )
+    )
+  )`;
+
+export function listEventsFor(actor, { limit = 500, feedbackIds = currentFeedbackIds(actor) } = {}) {
+  const db = discoveryDb();
   try {
-    return db.prepare(
-      'SELECT event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at FROM tomorrow_events WHERE actor=? AND deleted_at IS NULL ORDER BY recorded_at DESC LIMIT ?'
-    ).all(actor, limit).map((r) => {
+    return db.prepare(`
+      SELECT e.event_id, e.identity_key, e.channel, e.text, e.tags_json, e.depth, e.supersedes, e.occurred_at, e.recorded_at, e.deleted_at
+      FROM tomorrow_events e WHERE e.actor=? AND ${CURRENT_EVENT_SQL} ORDER BY e.recorded_at DESC LIMIT ?
+    `).all({ feedbackIds }, actor, limit).map((r) => {
       let tags = {};
       try { tags = JSON.parse(r.tags_json || '{}'); } catch (_) {}
-      // 供 finder 用：topicKey 从 identity_key 或 tags.T1
       const topicKey = (tags.T1 && tags.T1.value) || String((r.identity_key || '').split('|')[0] || '');
       return { ...r, topicKey, tags };
     });

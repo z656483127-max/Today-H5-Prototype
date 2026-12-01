@@ -84,3 +84,120 @@ test('上限 10 条', () => {
   const out = findCandidates({ events, actor: 'u1' });
   assert.ok(out.length <= 10);
 });
+
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { saveCandidates, listPending, decideCandidate } from './candidateStore.js';
+import { listEventsFor } from './eventReader.js';
+import { graduateCandidate } from './graduate.js';
+
+function discoveryFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'tomorrow-discovery-'));
+  const stateFile = join(dir, 'feedback.json');
+  const oldState = process.env.TOMORROW_STATE_PATH;
+  const oldMemory = process.env.TOMORROW_MEMORY_PATH;
+  process.env.TOMORROW_STATE_PATH = stateFile;
+  process.env.TOMORROW_MEMORY_PATH = join(dir, 'memory.json');
+  t.after(() => {
+    if (oldState === undefined) delete process.env.TOMORROW_STATE_PATH;
+    else process.env.TOMORROW_STATE_PATH = oldState;
+    if (oldMemory === undefined) delete process.env.TOMORROW_MEMORY_PATH;
+    else process.env.TOMORROW_MEMORY_PATH = oldMemory;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const setRecords = (feedbacks) => writeFileSync(stateFile, JSON.stringify({ version: 1, feedbacks }));
+  const db = new DatabaseSync(':memory:');
+  const previous = globalThis.__todaySqlite;
+  globalThis.__todaySqlite = db;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.__todaySqlite;
+    else globalThis.__todaySqlite = previous;
+    db.close();
+  });
+  for (const migration of ['031_tomorrow_events.sql', '034_insight_candidates.sql']) {
+    db.exec(readFileSync(new URL('../../data/migrations/' + migration, import.meta.url), 'utf8'));
+  }
+  const now = new Date().toISOString();
+  const insert = db.prepare("INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, depth) VALUES (?, ?, '工作|', ?, ?, ?, 'mid')");
+  const event = (id, channel = 'feedback', actor = 'u1') => insert.run(id, actor, channel, now, now);
+  const mark = (eventId, feedbackId) => db.prepare("INSERT INTO tomorrow_projections (event_id, target, target_id, created_at) VALUES (?, 'judgment', ?, ?)").run(eventId, feedbackId, now);
+  const unmark = (feedbackId) => db.prepare("UPDATE tomorrow_projections SET removed_at=? WHERE target='judgment' AND target_id=?").run(now, feedbackId);
+  const discover = () => findCandidates({ actor: 'u1', events: listEventsFor('u1') });
+  return { db, event, mark, unmark, discover, setRecords, stateFile };
+}
+
+test('撤回旧共享反馈后不再读取歧义事件，已存候选不能认领或毕业，其他证据仍可用', (t) => {
+  const { db, event, mark, unmark, setRecords } = discoveryFixture(t);
+  setRecords([{ feedbackId: 'fb-removed', actor: 'u1' }, { feedbackId: 'fb-still-live', actor: 'u1' }]);
+  event('evt-shared');
+  event('evt-keep', 'memory');
+  event('evt-other-owner', 'memory', 'u2');
+  mark('evt-shared', 'fb-removed');
+  mark('evt-shared', 'fb-still-live');
+  const candidate = (candidateId, basis) => ({ candidateId, basis, text: '我猜需要确认', kind: 'repeat', category: 'understand' });
+  saveCandidates({ actor: 'u1', candidates: [candidate('stale', ['evt-shared', 'evt-keep']), candidate('kept', ['evt-keep']), candidate('gap', [])] });
+  saveCandidates({ actor: 'u2', candidates: [candidate('other', ['evt-other-owner'])] });
+  assert.ok(listPending({ actor: 'u1' }).some((c) => c.candidateId === 'stale'));
+  unmark('fb-removed');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tomorrow_projections WHERE event_id='evt-shared' AND removed_at IS NULL").get().n, 1);
+  assert.deepEqual(listEventsFor('u1').map((e) => e.event_id), ['evt-keep']);
+  assert.deepEqual(listPending({ actor: 'u1' }).map((c) => c.candidateId).sort(), ['gap', 'kept']);
+  assert.deepEqual(listPending({ actor: 'u2' }).map((c) => c.candidateId), ['other']);
+  assert.equal(decideCandidate({ actor: 'u1', candidateId: 'stale', decision: 'ack' }).ok, false);
+  assert.equal(graduateCandidate({ actor: 'u1', candidateId: 'stale' }).ok, false);
+});
+
+test('撤回后用仍达门槛的三条事件刷新同 ID 推断，低于门槛的旧推断失效，已拒绝候选保持拒绝', (t) => {
+  const { db, event, discover } = discoveryFixture(t);
+  for (const id of ['evt-a', 'evt-b', 'evt-c', 'evt-d']) event(id, 'memory');
+  const original = discover();
+  const repeat = original.find((c) => c.kind === 'repeat');
+  const denied = original.find((c) => c.category === 'achieve');
+  assert.equal(repeat.basis.length, 4);
+  saveCandidates({ actor: 'u1', candidates: original });
+  assert.equal(decideCandidate({ actor: 'u1', candidateId: denied.candidateId, decision: 'deny' }).ok, true);
+  db.prepare("UPDATE tomorrow_events SET deleted_at=recorded_at WHERE event_id='evt-a'").run();
+  assert.equal(decideCandidate({ actor: 'u1', candidateId: repeat.candidateId, decision: 'ack' }).ok, false);
+  saveCandidates({ actor: 'u1', candidates: discover() });
+  const fresh = listPending({ actor: 'u1' }).find((c) => c.candidateId === repeat.candidateId);
+  assert.deepEqual(fresh.basis.toSorted(), ['evt-b', 'evt-c', 'evt-d']);
+  assert.equal(listPending({ actor: 'u1' }).some((c) => c.candidateId === denied.candidateId), false);
+  assert.equal(decideCandidate({ actor: 'u1', candidateId: denied.candidateId, decision: 'ack' }).ok, false);
+  db.prepare("UPDATE tomorrow_events SET deleted_at=recorded_at WHERE event_id='evt-b'").run();
+  saveCandidates({ actor: 'u1', candidates: discover() });
+  assert.equal(listPending({ actor: 'u1' }).some((c) => c.kind === 'repeat'), false);
+});
+
+
+test('历史撤回只有 JSON 记录消失或归属不符时，活跃投影也不能为照见作证；源文件损坏时非反馈候选保留', (t) => {
+  const { event, mark, setRecords, stateFile } = discoveryFixture(t);
+  event('evt-origin', 'feedback');
+  event('evt-plan', 'plan');
+  mark('evt-origin', 'fb-origin');
+  setRecords([{ feedbackId: 'fb-origin', actor: 'u1' }]);
+  saveCandidates({ actor: 'u1', candidates: [
+    { candidateId: 'sourced', text: '我猜是同一主题', kind: 'repeat', category: 'understand', basis: ['evt-origin'] },
+    { candidateId: 'plain', text: '我猜与原计划有关', kind: 'change', category: 'understand', basis: ['evt-plan'] },
+  ] });
+  assert.equal(listPending({ actor: 'u1' }).length, 2);
+  for (const records of [[], [{ feedbackId: 'fb-origin', actor: 'u2' }]]) {
+    setRecords(records);
+    assert.deepEqual(listEventsFor('u1').map((e) => e.event_id), ['evt-plan']);
+    assert.deepEqual(listPending({ actor: 'u1' }).map((c) => c.candidateId), ['plain']);
+    assert.equal(decideCandidate({ actor: 'u1', candidateId: 'sourced', decision: 'ack' }).ok, false);
+  }
+  writeFileSync(stateFile, 'corrupt');
+  assert.deepEqual(listEventsFor('u1').map((e) => e.event_id), ['evt-plan']);
+  assert.deepEqual(listPending({ actor: 'u1' }).map((c) => c.candidateId), ['plain']);
+});
+
+test('候选决定区分已失效的证据和 SQLite 故障，毕业保留可重试错误', (t) => {
+  const { db } = discoveryFixture(t);
+  const input = { actor: 'u1', candidateId: 'absent' };
+  assert.equal(decideCandidate({ ...input, decision: 'ack' }).code, 'demo.not_found');
+  db.exec('DROP TABLE insight_candidates');
+  assert.equal(decideCandidate({ ...input, decision: 'ack' }).code, 'store.unavailable');
+  assert.equal(graduateCandidate(input).code, 'store.unavailable');
+});

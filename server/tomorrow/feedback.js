@@ -29,6 +29,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 import { normalizeQualityTags } from './qualityTags.js';
 
@@ -56,7 +57,7 @@ const err = (code, message) => ({ object: 'error', code, message });
 const storageErr = (message) => ({ ok: false, object: 'error', code: 'storage_error', message });
 
 function emptyState() {
-  return { version: STATE_VERSION, feedbacks: [], taskStates: [], qualityLogs: {} };
+  return { version: STATE_VERSION, feedbacks: [], pendingFeedbacks: [], taskStates: [], qualityLogs: {} };
 }
 
 // K5 纯过滤/归一（主 store 与请求级快照共用，语义完全一致；无 IO）：
@@ -140,11 +141,16 @@ export function loadState(filePath) {  if (!fs.existsSync(filePath)) return { ok
   if (!parsed || parsed.version !== STATE_VERSION) {
     return { ok: false, code: 'version', message: 'version mismatch' };
   }
+  if (parsed.pendingFeedbacks !== undefined && (!Array.isArray(parsed.pendingFeedbacks)
+    || parsed.pendingFeedbacks.some((p) => !p?.feedback?.feedbackId || !p.feedback.actor))) {
+    return { ok: false, code: 'corrupt', message: 'invalid pending feedbacks' };
+  }
   return {
     ok: true,
     state: {
       version: STATE_VERSION,
       feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : [],
+      pendingFeedbacks: parsed.pendingFeedbacks ?? [],
       taskStates: Array.isArray(parsed.taskStates) ? parsed.taskStates : [],
       // M07：qualityLogs 读侧缺省 {}（旧文件无此域安全读）
       qualityLogs: parsed.qualityLogs && typeof parsed.qualityLogs === 'object' && !Array.isArray(parsed.qualityLogs) ? parsed.qualityLogs : {},
@@ -177,6 +183,8 @@ export function persistStateAtomic(filePath, state) {
 function isStaleLock(lockPath) {
   try {
     const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    // An empty, newly created lock can belong to a writer about to publish its PID.
+    if (!raw) return Date.now() - fs.statSync(lockPath).mtimeMs > 30000;
     const pid = parseInt(raw, 10);
     if (!Number.isInteger(pid) || pid <= 0) return true; // 旧格式锁（无 PID）→ stale
     try {
@@ -193,6 +201,8 @@ function isStaleLock(lockPath) {
 // 写锁：锁文件 O_EXCL + 记录 PID；崩溃残留的 stale 锁自动清理后重试一次。
 // 拿不到（非 stale）= storage_error('busy')，不丢更新、不静默覆盖。
 function withWriteLock(filePath, fn) {
+  try { fs.mkdirSync(path.dirname(filePath), { recursive: true }); }
+  catch (e) { return storageErr('state directory unavailable: ' + e.message); }
   const lockPath = filePath + '.lock';
   let fd = null;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -228,6 +238,23 @@ export function inspectStateFile(filePath) {
     : { ok: false, degraded: true, code: r.code, message: r.message };
 }
 
+// Callbacks run synchronously under the feedback lock. SQLite supplies its own transaction.
+function updateProjection(write, input) {
+  try {
+    const result = write(input);
+    if (result?.ok) return result;
+    if (result?.code === 'conflict') return { ok: false, ...err('conflict', 'feedbackId was retired') };
+  } catch { /* The caller can retry with the same feedbackId. */ }
+  return storageErr('feedback projection unavailable');
+}
+
+function countQuality(state, actor, vote) {
+  const counts = normalizeQualityCounts(state.qualityLogs[actor]);
+  for (const dim of Object.keys(QUALITY_DIMENSIONS)) counts[dim][vote[dim]] += 1;
+  state.qualityLogs[actor] = counts;
+  return counts;
+}
+
 export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.now } = {}) {
   const ts = (x) => (typeof x === 'function' ? x() : x);
 
@@ -247,11 +274,13 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const next = {
         version: STATE_VERSION,
         feedbacks: r.state.feedbacks.slice(),
+        pendingFeedbacks: r.state.pendingFeedbacks.slice(),
         taskStates: r.state.taskStates.slice(),
         qualityLogs: { ...r.state.qualityLogs }, // M07：与反馈域同锁同原子写
       };
       const outcome = transform ? transform(next) : {};
       if (outcome && outcome.error) return outcome.error;
+      if (outcome?.unchanged) return { ok: true, result: outcome.result };
       const w = persistStateAtomic(filePath, next);
       if (!w.ok) return storageErr(w.message);
       return { ok: true, state: next, result: outcome && outcome.result ? outcome.result : null };
@@ -302,7 +331,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, qualityTags, qualityTopic = null }) {
+    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, qualityTags, qualityTopic = null }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
       const tid = taskId ? String(taskId) : null;
@@ -330,30 +359,59 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
         rec.emoji = String(emoji);
         rec.by = by === 'ai' ? 'ai' : 'user';
       }
+      const qualityVote = validQuality(vote);
+      const conflict = { ok: false, ...err('conflict', 'feedbackId exists') };
       const w = commit((s) => {
-        if (s.feedbacks.some((f) => f.feedbackId === id)) {
-          return { error: { ok: false, ...err('conflict', 'feedbackId exists') } };
+        if (s.feedbacks.some((f) => f.feedbackId === id)) return { error: conflict };
+        const pending = s.pendingFeedbacks.find((p) => p.feedback.feedbackId === id);
+        if (pending) {
+          // Retries must describe the original request, including its owner and optional vote.
+          rec.createdAt = pending.feedback.createdAt;
+          if (!project || !isDeepStrictEqual(pending, { feedback: rec, vote: qualityVote })) return { error: conflict };
+        }
+        if (project) {
+          // Persist an invisible intent before crossing into SQLite. A crash between either
+          // write leaves the original id and payload available for a deterministic retry.
+          if (!pending) {
+            s.pendingFeedbacks.push({ feedback: rec, vote: qualityVote });
+            const staged = persistStateAtomic(filePath, s);
+            if (!staged.ok) return { error: storageErr(staged.message) };
+          }
+          const projection = updateProjection(project, { actor, fb: rec, allowReplay: Boolean(pending) });
+          if (!projection.ok && projection.code !== 'conflict') return { error: projection };
+          s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => p.feedback.feedbackId !== id);
+          if (!projection.ok) return { result: { rejected: projection } };
         }
         s.feedbacks.push(rec);
+        if (qualityVote) countQuality(s, actor, qualityVote);
         return { result: { feedback: rec, created: true } };
       });
-      if (!w.ok) return w;
-      return { ok: true, ...w.result };
+      if (!w.ok) return w.code === 'storage_error' ? { ...w, feedbackId: id } : w;
+      return w.result.rejected || { ok: true, ...w.result };
     },
 
-    revokeFeedback({ feedbackId, actor }) {
+    revokeFeedback({ feedbackId, actor }, { retire } = {}) {
       if (!feedbackId || !actor) return { ok: false, ...err('invalid_input', 'feedbackId/actor required') };
-      let removed;
       const w = commit((s) => {
-        const i = s.feedbacks.findIndex((f) => f.feedbackId === feedbackId);
-        if (i < 0) return { error: { ok: false, ...err('not_found', 'feedback not found') } };
-        if (s.feedbacks[i].actor !== actor) return { error: { ok: false, ...err('forbidden', 'not feedback owner') } };
-        removed = s.feedbacks[i];
+        const record = s.feedbacks.find((f) => f.feedbackId === feedbackId)
+          || s.pendingFeedbacks.find((p) => p.feedback.feedbackId === feedbackId)?.feedback;
+        if (record && record.actor !== actor) return { error: { ok: false, ...err('forbidden', 'not feedback owner') } };
+        if (retire) {
+          // Keep the owner and feedback until SQLite commits. A failed JSON rename can
+          // then be retried under the same lock, even after a process restart.
+          const projection = updateProjection(retire, { actor, feedbackId });
+          if (!projection.ok) return { error: projection };
+          if (!record && projection.retired > 0) {
+            // Older versions removed only the JSON row. The scoped SQLite link proves ownership.
+            return { unchanged: true, result: { removed: true, feedbackId, feedback: null, reconciled: true } };
+          }
+        }
+        if (!record) return { error: { ok: false, ...err('not_found', 'feedback not found') } };
         s.feedbacks = s.feedbacks.filter((f) => f.feedbackId !== feedbackId);
-        return { result: { removed: true, feedback: removed } };
+        s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => p.feedback.feedbackId !== feedbackId);
+        return { result: { removed: true, feedback: record } };
       });
-      if (!w.ok) return w;
-      return { ok: true, ...w.result };
+      return w.ok ? { ok: true, ...w.result } : w;
     },
 
     listFeedback,
@@ -370,11 +428,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const vq = validQuality(quality);
       if (!vq) return { ok: false, ...err('invalid_input', 'quality invalid') };
       const w = commit((s) => {
-        const next = normalizeQualityCounts(s.qualityLogs[actor]);
-        next.helpfulness[vq.helpfulness] += 1;
-        next.accuracy[vq.accuracy] += 1;
-        next.timing[vq.timing] += 1;
-        s.qualityLogs[actor] = next;
+        const next = countQuality(s, actor, vq);
         return { result: { quality: vq, counts: next } };
       });
       if (!w.ok) return w;
