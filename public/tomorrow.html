@@ -3011,7 +3011,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </button>
     <button class="mm-act" type="button" id="mmShare">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>
-      共享
+      分享
     </button>
     <button class="mm-act" type="button" id="mmSave">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8Z"/></svg>
@@ -3759,7 +3759,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $("#mmScrim").addEventListener("click", closeMsgMenu);
     $("#mmReply").addEventListener("click", function(){ if(mmCtx){ setQuote(mmCtx); } closeMsgMenu(); });
     $("#mmCopy").addEventListener("click", function(){ if(mmCtx){ copyText(mmCtx.text, false); } closeMsgMenu(); });
-    $("#mmShare").addEventListener("click", function(){ if(mmCtx){ shareText(mmCtx.text); } closeMsgMenu(); });
+    $("#mmShare").addEventListener("click", function(){ if(mmCtx){ shareText(mmCtx.text, "Tomorrow 消息"); } closeMsgMenu(); });
     $("#mmSave").addEventListener("click", function(){ if(mmCtx){ addToLibrary("msg", mmCtx.text); showToast("已存到资源库"); } closeMsgMenu(); });
   })();
   function openMsgMenu(wrap){
@@ -3831,9 +3831,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done, fallback); }
     else { fallback(); }
   }
-  function shareText(t){
-    if(navigator.share){ navigator.share({ text:t }).catch(function(){}); }
-    else { copyText(t, true); showToast("已复制，去粘贴分享"); }
+  function shareText(t, title){
+    var payload = { text: t };
+    if(title){ payload.title = title; }
+    if(navigator.share){ navigator.share(payload).catch(function(){}); }
+    else { copyText(t, true); showToast("已复制"); }
   }
 
   /* ---------- 全景页反馈卡（统计 + 最近记录；交接说明在页面 HTML 里） ---------- */
@@ -4008,7 +4010,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<span class="time">' + esc(task.time) + '</span></span>' +
       (task.subtitle ? '<span class="sub">' + esc(task.subtitle) + '</span>' : "") +
       '<span class="axes"><span class="tag ' + task.exec.cls + '">' + task.exec.label + '</span>' +
-      '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span></span>';
+      '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span>' +
+      (task.delivery ? '<span class="tag ' + task.delivery.cls + '">' + task.delivery.label + '</span>' : "") + '</span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
     if(task.hint){ html += '<span class="hint">' + esc(task.hint) + '</span>'; }
     el.innerHTML = html;
@@ -4582,6 +4585,42 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var h = new Date().getHours();
     return h < 6 ? "夜深了" : (h < 11 ? "早上好" : (h < 14 ? "中午好" : (h < 18 ? "下午好" : "晚上好")));
   }
+  /* ---------- 布局建议区（消费 /api/tomorrow/layout 的 modelSuggestions；失败/为空不显示，不打扰） ---------- */
+  var layoutSuggestionsDone = false;
+  function renderLayoutSuggestions(){
+    if(layoutSuggestionsDone || !apiOn()){ return; }
+    layoutSuggestionsDone = true;
+    if($("#layoutSuggestionCard")){ return; }
+    try { if(localStorage.getItem("tm-layout-adopted")){ return; } } catch(e){}
+    TomorrowAPI.get("/api/tomorrow/layout").then(function(d){
+      if(!d || !Array.isArray(d.modelSuggestions) || !d.modelSuggestions.length){ return; }
+      var page = $("#page-today"); if(!page){ return; }
+      var AREA_MAP = { "tab-order":"标签顺序", "visibility":"显示隐藏", "emphasis":"强调" };
+      var card = document.createElement("div");
+      card.id = "layoutSuggestionCard";
+      card.className = "card rise";
+      card.style.gridColumn = "1/-1";
+      var rows = d.modelSuggestions.map(function(s){
+        return '<div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px">' +
+          '<span class="tag tag-brief" style="flex:none">' + esc(AREA_MAP[s.area] || s.area || "布局") + '</span>' +
+          '<div style="flex:1;min-width:0"><b>' + esc(s.change || "") + '</b>' +
+          (s.reason ? '<p class="small" style="margin:2px 0 0">' + esc(s.reason) + '</p>' : "") + '</div></div>';
+      }).join("");
+      card.innerHTML = '<div class="top" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+        '<span class="tag tag-brief">模型建议</span><span class="time">布局</span></div>' +
+        '<h3 style="font-size:var(--text-lg)">布局建议</h3>' + rows +
+        '<div class="card-actions" style="margin-top:8px"><button class="btn btn-primary" type="button" id="layoutAdoptBtn">采纳</button></div>';
+      var hero = page.querySelector(".hero");
+      if(hero && hero.nextSibling){ page.insertBefore(card, hero.nextSibling); }
+      else { page.insertBefore(card, page.firstChild); }
+      var btn = $("#layoutAdoptBtn");
+      if(btn){ btn.addEventListener("click", function(){
+        try { localStorage.setItem("tm-layout-adopted", JSON.stringify(d.modelSuggestions)); } catch(e){}
+        showToast("已采纳（本机）");
+        card.hidden = true;
+      }); }
+    });
+  }
   function renderToday(){
     var d = new Date();
     var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getDay()];
@@ -4606,6 +4645,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     renderSilence();
     renderRef();
     render34();
+    renderLayoutSuggestions();
   }
   function cardEl(c){
     var el = document.createElement("article");
@@ -4985,6 +5025,26 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
     });
   }
+  /* ---------- 热度区（消费 /api/tomorrow/insight/hot：后端泳道 C 会建这个端点；items 非空才显示） ---------- */
+  function renderInsightHot(box){
+    if(!apiOn()){ return; }
+    TomorrowAPI.get("/api/tomorrow/insight/hot").then(function(d){
+      if(!d || !Array.isArray(d.items) || !d.items.length){ return; }
+      var head = document.createElement("h3");
+      head.className = "tier-lab"; head.textContent = "最近常被提到";
+      box.appendChild(head);
+      d.items.forEach(function(it){
+        var row = document.createElement("div");
+        row.className = "card";
+        row.style.padding = "10px 14px";
+        row.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+          '<span style="font-size:var(--text-md)">' + esc(it.text || "") + '</span>' +
+          (it.count != null ? '<span class="tag tag-mute" style="flex:none">最近 7 天出现 ' + esc(String(it.count)) + ' 次</span>' : "") +
+          '</div>';
+        box.appendChild(row);
+      });
+    });
+  }
   /* ---------- 中回路成捆（M13）：后端 bundlePlan 聚合 → 「可以并起来的事」 ---------- */
   function renderInsightBundles(box){
     if(!apiOn()){ return; }
@@ -5012,6 +5072,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     box.innerHTML = "";
     /* 批次2 期二：发现引擎候选（后端四规则扫描）——插在顶部，认/不认你说了算 */
     renderInsightCandidates(box);
+    /* 热度区：最近 7 天常被提到的事（后端泳道 C 端点 /api/tomorrow/insight/hot） */
+    renderInsightHot(box);
     /* 中回路成捆（M13）：可以并起来的事——读 /api/tomorrow/insight/bundles（TomorrowAPI.get，不是 apiGet） */
     renderInsightBundles(box);
     if(!S.insights.length){
@@ -5543,6 +5605,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* N3：启动即拉一次主链远程数据（有接口地址才发请求） */
     mainChainOnOpen("page-today", "page-today");
     renderInsights(); renderRelations(); renderSystem();
+    fetchPersona();
   }
   var factForm = $("#factForm");
   if(factForm){ factForm.addEventListener("submit", function(e){
@@ -6020,8 +6083,43 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(plan.draft){ showDraftCard(plan.draft, plan.judgment); }
     });
   }
+  /* ---------- O17 起名（消费 /api/tomorrow/persona：把界面里的 Tomorrow 称呼换成用户起的名字） ---------- */
+  var personaFetched = false;
+  function applyPersonaName(name){
+    var nm = String(name || "").trim();
+    if(!nm){ return; }
+    $$(".drawer-name, .hero-name-pill, .who-name, .vs-line.bot .who").forEach(function(el){ el.textContent = nm; });
+    var ph = $("#composerInput");
+    if(ph){ ph.placeholder = "发消息给 " + nm; }
+    var t = document.querySelector("title");
+    if(t && t.textContent.indexOf("Tomorrow") === 0){ t.textContent = nm + t.textContent.slice(8); }
+  }
+  function fetchPersona(force){
+    if(!apiOn()){ return; }
+    if(!force && personaFetched){ return; }
+    personaFetched = true;
+    TomorrowAPI.get("/api/tomorrow/persona").then(function(d){
+      if(d && d.persona && d.persona.name){ applyPersonaName(d.persona.name); }
+    });
+  }
+  /* 「给你起名叫 X」：confirm 简单实现——确认后 POST，成功换称呼并重新拉 persona */
+  function handlePersonaRename(text){
+    var m = /给你起(?:个)?名(?:字)?(?:叫|：|:)\s*([^\s，。]{1,8})/.exec(text);
+    if(!m){ return false; }
+    var name = (m[1] || "").trim();
+    if(!name){ return false; }
+    if(!window.confirm("把名字改成「" + name + "」？确认后我就叫这个名字。")){ return true; }
+    apiSend("POST", "/api/tomorrow/persona", { name: name }).then(function(r){
+      if(r && r.ok){ showToast("好的，以后叫我 " + name); }
+      else { showToast("没改成：" + apiErr(r) + "，稍后再试"); }
+      fetchPersona(true);
+    });
+    return true;
+  }
   var lastReactKind = null;
   function botReply(userText){
+    /* 先看是不是「给你起名叫 X」：是就走改名流程，不再走普通回复 */
+    if(handlePersonaRename(userText || "")){ return; }
     /* 实时反馈：用户一发消息，头像立刻进聆听（眼睛变大、光晕变亮），并按内容先做一次性反应；
        随后脑处理时进思考，流式回复时进回答（眼睛轻轻起伏），生成任务时进执行 */
     var text = userText || "";
@@ -8369,6 +8467,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   var EXEC_MAP = { running:{cls:"tag-run",label:"执行 · 执行中",key:"running"}, succeeded:{cls:"tag-ok",label:"执行 · 执行完成",key:"succeeded"}, failed:{cls:"tag-fail",label:"执行 · 执行失败",key:"failed"}, queued:{cls:"tag-mute",label:"执行 · 排队中",key:"queued"}, needs_reconciliation:{cls:"tag-fail",label:"执行 · 结果待核对",key:"failed"} };
   var DISP_MAP = { done:{cls:"tag-ok",label:"处置 · 已完成",key:"done"}, deferred:{cls:"tag-later",label:"处置 · 延后",key:"deferred"}, pending:{cls:"tag-now",label:"处置 · 待处置",key:"pending"} };
+  /* 九态推送标签：deliveryState 非 push/pending 默认态才显示；不在映射里的值不显示 */
+  var DELIVERY_MAP = { deferred_dnd:{cls:"tag-later",label:"推送 · 已延后"}, suppressed:{cls:"tag-mute",label:"推送 · 已压下"}, quarantined:{cls:"tag-fail",label:"推送 · 待处理"}, not_run:{cls:"tag-mute",label:"推送 · 未推送"}, unknown:{cls:"tag-mute",label:"推送 · 未知"} };
   function mapTaskItem(t){
     var res = t.result || {}, items = Array.isArray(res.items) ? res.items : [];
     var ok = t.status === "succeeded";
@@ -8388,6 +8488,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       subtitle: subtitle,
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
       exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
+      delivery: DELIVERY_MAP[t.deliveryState] || null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
       uncertain: (res.uncertainties || []).join("；") || "无。",
       sources: (ev.quotes && ev.quotes.length) ? ev.quotes.slice(0, 3) : ["你在对话里的原话"],

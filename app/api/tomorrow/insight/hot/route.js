@@ -1,0 +1,41 @@
+// 照见热度端点（M05 三计数接线）：
+//   GET → readForOwner 读 actor 事件流（最近 500 条）→ hotOf 按 identity_key 人物段聚合 7 天内次数
+//        （observation_count 存在则用观察计数，否则每条事件计 1）→ 取 top5 →
+//        文案「最近 7 天出现 N 次」→ { object:'insight-hot', items:[{key,text,count}] }。
+//   红线：纯读 + 纯函数计算，零模型调用、零 IO 写入；只输出聚合事实（人物段 + 次数），无评分/百分比/置信度。
+// 注：本文件被 server/tomorrow/hot.test.mjs 直接 import（hotOf 纯函数可测），
+//     故服务端依赖用相对路径（等效于 '@/server/...' 别名），保证 node --test 可直接加载本模块。
+import { readForOwner } from '../../../../../server/tomorrow/ownerRead.js';
+import { listEventsFor } from '../../../../../server/tomorrow/discovery/eventReader.js';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+const HOT_WINDOW_MS = 7 * 86400000;
+
+// 事件数组 → 人物段 7 天热度 top5（纯函数；now 可注入以便测试）。
+// 人物段口径与 finder/midLoop 一致：identity_key 第 2 段（人物）；无人物段时退回第 1 段（主题）。
+// 计数：observation_count 存在（有限数）则用观察计数，否则每条事件计 1；按次数降序，同次数保持事件流顺序。
+export function hotOf(events, { now = Date.now(), limit = 5 } = {}) {
+  const byKey = new Map();
+  for (const e of Array.isArray(events) ? events : []) {
+    if (!e || typeof e !== 'object' || !e.identity_key) continue;
+    const at = Date.parse(e.occurred_at || e.recorded_at || '');
+    if (!Number.isFinite(at) || at > now || at < now - HOT_WINDOW_MS) continue;
+    const key = String((e.identity_key || '').split('|')[1] || (e.identity_key || '').split('|')[0] || '').trim();
+    if (!key) continue;
+    const n = Number(e.observation_count);
+    const count = Number.isFinite(n) ? n : 1;
+    byKey.set(key, (byKey.get(key) || 0) + count);
+  }
+  const n = Math.max(1, Math.min(Number(limit) || 5, 100));
+  const items = [...byKey.entries()]
+    .map(([key, count]) => ({ key, text: '最近 7 天出现 ' + count + ' 次', count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, n);
+  return { object: 'insight-hot', items };
+}
+
+export function GET(request) {
+  return readForOwner(request, (actor) => hotOf(listEventsFor(actor, { limit: 500 })));
+}

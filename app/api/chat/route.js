@@ -16,6 +16,7 @@ import { retrieveMemory } from '@/server/tomorrow/memory/retrieve.js';
 import { listEventsFor } from '@/server/tomorrow/discovery/eventReader.js';
 import { createRelationStore } from '@/server/tomorrow/relationGraph.js';
 import { recordRetrievalEvents } from '@/server/tomorrow/events/ingest.js';
+import { getPersona } from '@/server/tomorrow/persona';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,6 +37,15 @@ function readOwnerUserName(actor) {
     }
   } catch (_) { /* 偏好读失败只影响称呼，退回 '你' */ }
   return '你';
+}
+
+// O17 助手人格：助手自称名从 persona 域读（仅用户确认起名后落库）；未起名/读失败退回 'Tomorrow'。
+function readAgentPersonaName(actor) {
+  try {
+    const p = getPersona(appStore, actor);
+    if (p && p.ok && p.persona && p.persona.name) return p.persona.name;
+  } catch (_) { /* 人格读取失败只影响助手自称名，退回默认 */ }
+  return 'Tomorrow';
 }
 
 function loadOwnerMemories(actor, userText, indexOmitted) {
@@ -79,7 +89,7 @@ function loadOwnerMemories(actor, userText, indexOmitted) {
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
       nowText: now(),
       userName: readOwnerUserName(actor),
-      agentName: 'Tomorrow',
+      agentName: readAgentPersonaName(actor),
       retrievalTexts,
     });
     return { text: assembled.text, stats: assembled.stats };

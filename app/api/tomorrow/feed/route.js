@@ -11,6 +11,7 @@ import { createCalendarStore } from '@/server/tomorrow/calendarStore';
 import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
 import { readDayState } from '@/server/tomorrow/events/state';
+import { feedToDeliveryState } from '@/server/tomorrow/deliveryStates';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,8 @@ export const dynamic = 'force-dynamic';
 // 新增 matchedSubscriptions（additive，旧客户端无感）：订阅匹配以事件流为准，feed 卡片未逐条标注 channel/depth 时为空。
 // 新增 subscriptionDispatch（additive，仅在有命中时给）：命中订阅 id → 分发描述，订阅匹配从「留痕」升级为「按域分发」的最小落地（不动 judge/ 内部）。
 // 偏好「简洁」仍生效（applyPrefsToDecision 同口径：keep→reform）；屏蔽链拦截位置不变（最后、可撤回）。
+// 新增 deliveryState（additive，每张卡片）：feedToDeliveryState 按卡片四态 decision 映射九态投递状态
+//   （give_now→push / give_brief→pending / later→deferred_dnd / skip 或 suppressed→suppressed / 无 judgment→unknown）。
 
 // ---- 订阅匹配（宪法「判断是配出来的」最小落地）----
 // feed 卡片未逐条标注 channel/depth：task 卡片=plan、feedback 卡片=feedback；进入 feed 即已投递 → depth 一律按 mid+（mid）。
@@ -97,7 +100,8 @@ export async function GET(request) {
   const subscriptionMatch = subscriptionsOfFeed(guarded.items);
   const payload = {
     object: 'feed',
-    items: guarded.items,
+    // 九态投递映射（additive）：卡片级四态 decision → deliveryState（suppressed 由屏蔽链压住标记给出）
+    items: guarded.items.map((i) => ({ ...i, deliveryState: feedToDeliveryState({ verdict: i.decision, suppressed: i.suppressed }) })),
     guards: guarded.summary,
     judgment: { ...judged.state, counts: judged.counts, silent: judged.silent },
     mode: 'rule',

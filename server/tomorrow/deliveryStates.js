@@ -286,3 +286,25 @@ export const DELIVERY = Object.freeze({
   needsReconcile,
   createDeliveryStore,
 });
+
+// ---------------- feed 接线：feed 卡片四态 decision → 九态投递状态（B1b #51 九态投递映射） ----------------
+// 纯函数（无副作用）。输入 {verdict, suppressed}：
+//   verdict 为四态 give_now / give_brief / later / skip（兼容 J 层 keep / reform / defer / drop 口径，由调用方按需归一）；
+//   suppressed 为屏蔽链压住标记（卡片级）。
+// 映射（feed 端点呈现口径）：give_now→push / give_brief→pending / later→deferred_dnd /
+//   skip 或 suppressed→suppressed / 无 judgment→unknown。
+const FEED_J_VERDICT = Object.freeze({ keep: 'give_now', reform: 'give_brief', defer: 'later', drop: 'skip' });
+
+export function feedToDeliveryState(input) {
+  const j = input && typeof input === 'object' ? input : {};
+  const raw = j.verdict === undefined || j.verdict === null
+    ? (j.decision === undefined || j.decision === null ? '' : String(j.decision))
+    : String(j.verdict);
+  const verdict = FEED_J_VERDICT[raw] || raw;
+  const suppressed = j.suppressed === true;
+  if (suppressed || verdict === 'skip') return 'suppressed';
+  if (verdict === 'give_now') return 'push';
+  if (verdict === 'give_brief') return 'pending';
+  if (verdict === 'later') return 'deferred_dnd';
+  return 'unknown';
+}
