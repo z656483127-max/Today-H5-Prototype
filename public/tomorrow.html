@@ -3940,6 +3940,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var pages = { chat: $("#page-chat"), today: $("#page-today"), tasks: $("#page-tasks"), memory: $("#page-memory"), mine: $("#page-mine") };
   var detailActions = $("#detailActions");
   function goTab(name){
+    if(name !== "memory"){ voiceNoteCancelRecording(); }
     if(name === "insight" || name === "relations" || name === "system" || name === "search" || name === "activity" || name === "ideas" || name === "library" || name === "viz" || name === "guardian"){ openSub(name); return; }
     document.documentElement.setAttribute("data-tab", name);
     $$(".tab").forEach(function(t){
@@ -4186,7 +4187,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         var b = document.createElement("button");
         b.type = "button"; b.className = "av-chip"; b.textContent = name;
         b.setAttribute("data-mem-src", name);
-        b.addEventListener("click", function(){ memSourceFilter = name; renderFacts(); });
+        b.addEventListener("click", function(){ if(name !== "语音"){ voiceNoteCancelRecording(); } memSourceFilter = name; renderFacts(); });
         box.appendChild(b);
       });
     }
@@ -4199,7 +4200,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* ---------- B2 语音笔记：录音 → 服务端 ASR → 转写预览 → 确认保存 → 语音 Tab 读回 ----------
      边界（与 Codex 对齐）：笔记独立存储，不进 memory 全局事实/不参与每轮注入；
      取消或转写失败不调用保存 → 零写入；重复确认同一 operationId 只保存一条。 */
-  var vnRec = null, vnBusy = false;
+  var vnRec = null, vnAsrAbort = null, vnCycle = 0;
+  window.addEventListener("pagehide", voiceNoteCancelRecording);
   function renderVoiceNoteSection(container){
     var box = document.createElement("div");
     box.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'
@@ -4208,14 +4210,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       + '<div id="vnList"></div>';
     container.appendChild(box);
     var btn = $("#vnRecBtn", box);
-    btn.addEventListener("click", function(){ voiceNoteToggle(btn); });
+    btn.addEventListener("click", voiceNoteToggle);
+    paintVoiceNoteRecorder();
     loadVoiceNotesInto($("#vnList", box));
   }
   function loadVoiceNotesInto(el){
     if(!el){ return; }
     if(!apiOn()){ el.innerHTML = '<p class="empty-note">语音笔记需要连上服务端才能读回。</p>'; return; }
     TomorrowAPI.get("/api/tomorrow/voice/notes").then(function(d){
-      if(!d){ el.innerHTML = '<p class="empty-note">语音笔记暂时读不到，稍后刷新。</p>'; return; }
+      if(!d || !Array.isArray(d.items)){ el.innerHTML = '<p class="empty-note">语音笔记暂时读不到，稍后刷新。</p>'; return; }
       var items = Array.isArray(d.items) ? d.items : [];
       if(!items.length){ el.innerHTML = '<p class="empty-note">还没有语音笔记。点上面「录一条语音笔记」，确认后保存的转写会留在这里。</p>'; return; }
       el.innerHTML = "";
@@ -4229,38 +4232,50 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     });
   }
-  function voiceNoteToggle(btn){
+  function paintVoiceNoteRecorder(){
+    var btn = $("#vnRecBtn"), st = $("#vnStatus");
+    if(btn){
+      btn.classList.toggle("listening", !!vnRec);
+      btn.disabled = !!vnAsrAbort;
+      btn.textContent = vnRec ? "停止并转写" : "录一条语音笔记";
+    }
+    if(st){ st.textContent = vnRec ? "正在录音，说完停顿或点停止" : vnAsrAbort ? "正在转写…" : ""; }
+  }
+  function voiceNoteCancelRecording(){
+    vnCycle = (vnCycle || 0) + 1;
+    if(vnRec){ vnRec.stop().catch(function(){}); vnRec = null; }
+    if(vnAsrAbort){ vnAsrAbort.abort(); vnAsrAbort = null; }
+    paintVoiceNoteRecorder();
+  }
+  function voiceNoteToggle(){
     if(!apiOn()){ showToast("语音笔记需要连上服务端"); return; }
-    if(vnBusy){ return; }
-    var st = $("#vnStatus");
+    if(vnAsrAbort){ return; }
     if(!vnRec){
-      vnRec = pcmRecorder({ silenceMs: 900, onAuto: function(){ voiceNoteToggle(btn); } });
-      btn.classList.add("listening");
-      if(st){ st.textContent = "正在录…说完停顿自动结束，或再点一次停止"; }
-      vnRec.start().catch(function(e){
-        vnRec = null; btn.classList.remove("listening");
-        if(st){ st.textContent = ""; }
+      var recording = pcmRecorder({ silenceMs:900, onAuto:function(){ if(vnRec === recording){ voiceNoteToggle(); } } });
+      vnRec = recording;
+      paintVoiceNoteRecorder();
+      recording.start().catch(function(e){
+        if(vnRec !== recording){ return; }
+        voiceNoteCancelRecording();
         showToast("录不了音：" + ((e && e.message) || "设备不支持"));
       });
       return;
     }
-    var rec = vnRec; vnRec = null;
-    btn.classList.remove("listening");
-    vnBusy = true;
-    if(st){ st.textContent = "正在转写…"; }
-    rec.stop().then(function(buf){ return asrSend(buf); }).then(function(r){
-      vnBusy = false;
-      if(st){ st.textContent = ""; }
-      if(!r || !r.ok){
-        /* 转写失败：不调用保存（零写入），如实提示 */
-        showToast("转写没成功：" + ((r && r.message) || "识别失败") + "，没有保存任何内容");
-        return;
-      }
-      voiceNotePreview(r.text);
-    }).catch(function(e){
-      vnBusy = false;
-      if(st){ st.textContent = ""; }
-      showToast("转写出错：" + ((e && e.message) || "未知错误") + "，没有保存任何内容");
+    var rec = vnRec, cycle = vnCycle;
+    vnRec = null;
+    var controller = new AbortController();
+    vnAsrAbort = controller;
+    paintVoiceNoteRecorder();
+    rec.stop().then(function(buf){
+      return controller.signal.aborted ? null : asrSend(buf, controller.signal);
+    }).then(function(r){
+      if(cycle !== vnCycle){ return; }
+      if(r && r.ok){ voiceNotePreview(r.text); }
+      else { showToast("转写没成功：" + ((r && r.message) || "识别失败") + "，没有保存任何内容"); }
+    }).catch(function(){
+      if(cycle === vnCycle){ showToast("转写出错，没有保存任何内容"); }
+    }).finally(function(){
+      if(vnAsrAbort === controller){ vnAsrAbort = null; paintVoiceNoteRecorder(); }
     });
   }
   function voiceNotePreview(text){
@@ -4272,7 +4287,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     modal.innerHTML = '<h3 style="margin:0 0 6px;font-size:17px">转写预览</h3>'
       + '<p style="font-size:13px;color:#666;margin:0 0 10px">确认没问题再保存；不保存就点取消，什么都不会写入。</p>';
     var ta = document.createElement("textarea");
-    ta.value = String(text || "").slice(0, 2000); ta.rows = 4;
+    ta.value = String(text || ""); ta.rows = 4;
     ta.style.cssText = "width:100%;box-sizing:border-box;font-size:14px;line-height:1.6;padding:10px;border:1px solid #d9d9e0;border-radius:10px;resize:vertical";
     modal.appendChild(ta);
     var row = document.createElement("div");
@@ -4281,26 +4296,31 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     cancel.type = "button"; cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.style.flex = "1";
     var save = document.createElement("button");
     save.type = "button"; save.className = "btn btn-primary"; save.textContent = "确认保存"; save.style.flex = "1";
-    var opId = "vn-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6);
-    cancel.addEventListener("click", function(){ mask.remove(); });
+    var opId = "vn-" + uuid(), submitted = null;
+    cancel.addEventListener("click", function(){ if(!save.disabled){ mask.remove(); } });
     save.addEventListener("click", function(){
       var v = (ta.value || "").trim();
       if(!v){ showToast("内容是空的，没保存"); return; }
+      if(v.length > 2000){ showToast("转写超过 2000 字，请缩短后保存"); return; }
+      if(submitted !== null && submitted !== v){ opId = "vn-" + uuid(); }
+      submitted = v;
       save.disabled = true;
-      TomorrowAPI.post("/api/tomorrow/voice/notes", { text: v, operationId: opId }).then(function(r){
-        mask.remove();
-        if(r && r.ok){
-          showToast(r.created === false ? "这条已经保存过了，不重复记" : "已保存到语音笔记");
+      ta.readOnly = true;
+      apiSend("POST", "/api/tomorrow/voice/notes", { text:v, operationId:opId }).then(function(r){
+        if(r.ok && r.data && r.data.ok){
+          mask.remove();
+          showToast(r.data.created === false ? "这条已保存" : "已保存到语音笔记");
           renderFacts();
         } else {
-          showToast("没保存上：" + ((r && (r.message || r.code)) || "服务异常"));
+          showToast("保存尚未确认：" + apiErr(r) + "，可重试");
+          ta.readOnly = r.status === 0 || r.status >= 500;
         }
-      });
+      }).finally(function(){ save.disabled = false; });
     });
     row.appendChild(cancel); row.appendChild(save);
     modal.appendChild(row);
     mask.appendChild(modal);
-    mask.addEventListener("click", function(e){ if(e.target === mask){ mask.remove(); } });
+    mask.addEventListener("click", function(e){ if(e.target === mask && !save.disabled){ mask.remove(); } });
     document.body.appendChild(mask);
   }
   function renderFacts(){
@@ -9641,6 +9661,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       start: function(){
         if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ return Promise.reject(new Error("这台设备的浏览器不支持录音")); }
         return navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true } }).then(function(s){
+          if(stopped){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
           stream = s;
           var AC = window.AudioContext || window.webkitAudioContext;
           ctx = new AC(); rate = ctx.sampleRate;
@@ -9678,11 +9699,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     return out.buffer;
   }
-  function asrSend(buf){
+  function asrSend(buf, signal){
     if(!buf || buf.byteLength < 3200){ return Promise.resolve({ ok:false, status:0, message:"录音太短，没听到内容" }); }
     return apiSessionToken().then(function(tk){
       var h = { "Content-Type":"audio/pcm" }; if(tk){ h["x-p5-session"] = tk; }
-      return fetch(TomorrowAPI.base() + "/api/tomorrow/voice/asr", { method:"POST", headers: h, body: buf });
+      return fetch(TomorrowAPI.base() + "/api/tomorrow/voice/asr", { method:"POST", headers: h, body: buf, signal:signal });
     }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
         if(r.ok && j.ok && j.text){ return { ok:true, text: j.text }; }

@@ -12,6 +12,7 @@ import { hash16 } from './events/identity.js';
 
 export const VOICE_NOTES_VERSION = 1;
 export const VOICE_NOTE_MAX = 2000;
+const VOICE_NOTE_LIMIT = 200;
 export const VOICE_NOTE_SOURCE = '语音 · 转写';
 
 export function resolveVoiceNotesPath(env = process.env) {
@@ -24,7 +25,7 @@ function loadState(filePath) {
   try {
     const raw = fs.readFileSync(filePath, 'utf8');
     const j = JSON.parse(raw);
-    if (!j || j.version !== VOICE_NOTES_VERSION || typeof j.actors !== 'object') return { ok: false, error: 'invalid store' };
+    if (!j || j.version !== VOICE_NOTES_VERSION || !j.actors || typeof j.actors !== 'object' || Array.isArray(j.actors) || Object.values(j.actors).some(list => !Array.isArray(list))) return { ok: false, error: 'invalid store' };
     return { ok: true, state: j };
   } catch (e) {
     if (e && e.code === 'ENOENT') return { ok: true, state: { version: VOICE_NOTES_VERSION, actors: {} } };
@@ -40,21 +41,21 @@ function tx(filePath, fn) {
     fd = fs.openSync(lock, 'wx');
     try { fs.writeSync(fd, String(process.pid)); } catch (_) {}
     const cur = loadState(filePath);
-    if (!cur.ok) return { ok: false, error: cur.error };
+    if (!cur.ok) return { ok: false, code: 'storage_error' };
     const r = fn(cur.state);
     if (!r.ok) return r;
+    if (!r.created) return r;
     const w = persistStateAtomic(filePath, cur.state);
-    return w.ok ? r : { ok: false, error: w.message };
-  } catch (e) {
-    return { ok: false, error: e && e.code === 'EEXIST' ? 'voice notes busy' : String((e && e.message) || e) };
+    return w.ok ? r : { ok: false, code: 'storage_error' };
+  } catch {
+    return { ok: false, code: 'storage_error' };
   } finally {
     if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lock); } catch (_) {} }
   }
 }
 
-function part(state, actor) {
-  if (!state.actors[actor]) state.actors[actor] = [];
-  return state.actors[actor];
+function notesFor(state, actor) {
+  return Object.hasOwn(state.actors, actor) ? state.actors[actor] : [];
 }
 
 // 稳定 ID：同 actor + 同 operationId → 同 ID（幂等基础）
@@ -78,12 +79,15 @@ export function saveVoiceNote({ actor, text, operationId, env = process.env, now
   if (!validVoiceNote({ text, operationId })) return { ok: false, code: 'invalid_input', message: 'text 非空 ≤2000 且 operationId 必填' };
   const id = voiceNoteIdOf({ actor, operationId });
   return tx(resolveVoiceNotesPath(env), (state) => {
-    const list = part(state, actor);
+    const list = notesFor(state, actor);
     const hit = list.find((n) => n.id === id);
-    if (hit) return { ok: true, created: false, note: hit };
-    const note = { id, text: String(text).trim(), source: VOICE_NOTE_SOURCE, at: now };
-    list.unshift(note);
-    if (list.length > 200) list.length = 200; // 有界
+    const normalized = text.trim();
+    if (hit) return hit.text === normalized
+      ? { ok: true, created: false, note: hit }
+      : { ok: false, code: 'operation_conflict' };
+    if (list.length >= VOICE_NOTE_LIMIT) return { ok: false, code: 'note_limit' };
+    const note = { id, text: normalized, source: VOICE_NOTE_SOURCE, at: now };
+    state.actors = { ...state.actors, [actor]: [note, ...list] };
     return { ok: true, created: true, note };
   });
 }
@@ -91,8 +95,8 @@ export function saveVoiceNote({ actor, text, operationId, env = process.env, now
 // 读列表（按时间倒序）
 export function listVoiceNotes({ actor, limit = 50, env = process.env } = {}) {
   const cur = loadState(resolveVoiceNotesPath(env));
-  if (!cur.ok) return { ok: false, error: cur.error };
-  const list = part(cur.state, actor);
-  const n = Math.max(1, Math.min(200, Number(limit) || 50));
+  if (!cur.ok) return { ok: false, code: 'storage_error' };
+  const list = notesFor(cur.state, actor);
+  const n = Math.max(1, Math.min(VOICE_NOTE_LIMIT, Number(limit) || 50));
   return { ok: true, items: list.slice(0, n) };
 }
