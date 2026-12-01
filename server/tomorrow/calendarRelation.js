@@ -11,10 +11,35 @@
 //   endAt 缺省 = 时点事件（endAt=startAt，冲突窗口按 0 时长）。
 // 本模块不接 timingInfer（judge4 接线由 Claude 泳道负责）；无任何评分字段。
 
+import { createHash } from 'node:crypto';
+
 export const CALENDAR_BUCKETS = ['today', 'tomorrow', 'this_week', 'later', 'overdue'];
 export const CALENDAR_RULE_NOTE = '日历时间基准（规则版）· 仅时间距离分类与冲突检测，不接时机判断';
 
 const DAY_MS = 24 * 3600 * 1000;
+
+// 只接受带来源、标题和时间锚的归一化事件；推导不读写存储，也不补造缺失信息。
+export function deriveCalendarEntries(input = {}) {
+  const events = input?.events;
+  if (!Array.isArray(events)) {
+    return { ok: false, code: 'invalid_input', message: 'events 必须是事件数组' };
+  }
+  const entries = [];
+  for (const event of events) {
+    if (!event || typeof event !== 'object' || Array.isArray(event)
+      || typeof event.id !== 'string' || !event.id.trim()
+      || typeof event.title !== 'string' || !event.title.trim()
+      || typeof event.startAt !== 'string' || !Number.isFinite(Date.parse(event.startAt))) continue;
+    entries.push({
+      id: 'cal-derived-' + createHash('sha256').update(event.id, 'utf16le').digest('hex'),
+      title: event.title,
+      startAt: event.startAt,
+      inferred: true,
+      derivedFrom: [event.id],
+    });
+  }
+  return { ok: true, entries };
+}
 
 function startOfLocalDay(ms) {
   const d = new Date(ms);
@@ -133,6 +158,8 @@ export function bucketGroupOf({ entries = [], now = Date.now, windowHours = 24 *
       startAt: e.startAt, // 旧字段兼容（双字段）
       endAt: e.endAt || null,
       allDay: e.allDay === true,
+      inferred: e.inferred === true,
+      derivedFrom: e.inferred === true && Array.isArray(e.derivedFrom) ? [...e.derivedFrom] : [],
       requestId: e.requestId || null,
       createdAt: e.createdAt,
       bucket,

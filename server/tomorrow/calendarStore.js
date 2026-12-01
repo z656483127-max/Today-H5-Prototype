@@ -39,7 +39,18 @@ export function validateCalendarEntry(b) {
   if (b.allDay !== undefined && b.allDay !== null && typeof b.allDay !== 'boolean') {
     return { ok: false, code: 'invalid_input', message: 'allDay 必须是布尔' };
   }
+  if (b.inferred !== undefined && typeof b.inferred !== 'boolean') {
+    return { ok: false, code: 'invalid_input', message: 'inferred 必须是布尔' };
+  }
+  if (b.inferred === true && (!Array.isArray(b.derivedFrom) || b.derivedFrom.length === 0
+    || Array.from(b.derivedFrom).some((id) => typeof id !== 'string' || !id.trim()))) {
+    return { ok: false, code: 'invalid_input', message: '推断日历条目必须有非空来源事件 id 数组 derivedFrom' };
+  }
   return { ok: true };
+}
+
+function provenanceOf(entry) {
+  return { inferred: entry.inferred === true, derivedFrom: entry.inferred === true ? [...entry.derivedFrom] : [] };
 }
 
 export function createCalendarStore({ filePath = calendarStorePath(), now = Date.now } = {}) {
@@ -49,6 +60,10 @@ export function createCalendarStore({ filePath = calendarStorePath(), now = Date
     try {
       const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
       if (!s || s.version !== CALENDAR_STORE_VERSION || !Array.isArray(s.entries)) throw new Error('invalid calendar store');
+      s.entries = s.entries.map((entry) => {
+        if (!validateCalendarEntry(entry).ok) throw new Error('invalid calendar entry');
+        return { ...entry, ...provenanceOf(entry) };
+      });
       return { ok: true, state: s };
     } catch (e) {
       return { ok: false, error: 'calendar store 损坏：' + String((e && e.message) || e) };
@@ -89,23 +104,30 @@ export function createCalendarStore({ filePath = calendarStorePath(), now = Date
       if (!cur.ok) return null;
       return cur.state.entries.find((e) => e.actor === actor && e.id === id) || null;
     },
-    create({ actor, title, startAt, endAt = null, allDay = false, requestId = null }) {
+    create({ actor, title, startAt, endAt = null, allDay = false, requestId = null, inferred = false, derivedFrom = [] }) {
       if (!actor || typeof actor !== 'string') return { ok: false, code: 'invalid_input', message: 'actor required' };
-      const v = validateCalendarEntry({ title, startAt, endAt, allDay });
+      const v = validateCalendarEntry({ title, startAt, endAt, allDay, inferred, derivedFrom });
       if (!v.ok) return v;
       // GAP-1 幂等：同 actor 同 requestId 不重复创建（返回已存在条目，created:false）；无 requestId 每次新建。
       return withLock((state) => {
         if (typeof requestId === 'string' && requestId) {
           const existing = state.entries.find((e) => e.actor === actor && e.requestId === requestId);
-          if (existing) return { ok: true, entry: existing, created: false };
+          if (existing) {
+            // 旧字段沿用既有幂等规则；新增来源不同不能被误报为已成功创建。
+            if (JSON.stringify(provenanceOf(existing)) !== JSON.stringify(provenanceOf({ inferred, derivedFrom }))) {
+              return { ok: false, code: 'conflict', message: 'requestId 已用于不同的日历来源' };
+            }
+            return { ok: true, entry: existing, created: false };
+          }
         }
         const entry = {
           id: 'cal-' + randomUUID(),
           actor,
-          title: String(title).trim(),
+          title: inferred === true ? title : String(title).trim(),
           startAt,
           endAt: endAt || null,
           allDay: allDay === true,
+          ...provenanceOf({ inferred, derivedFrom }),
           requestId: typeof requestId === 'string' && requestId ? requestId : null,
           createdAt: new Date(ts()).toISOString(),
         };

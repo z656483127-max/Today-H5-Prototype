@@ -11,6 +11,17 @@ export const BUNDLE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const topicOf = identityTopic;
 
+// 只有能向用户点明的人物/主题才算关联依据；退化占位及内部机器键不解释成真实关系。
+function readableBasis(value) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (!text || /^(?:misc|nodate|null|undefined|unknown)$/i.test(text)) return '';
+  if (!/\p{L}/u.test(text)) return '';
+  if (/^[a-f0-9]{16,}$/i.test(text) || /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(text)) return '';
+  if (/^(?:feedback|evt|event|task|run|cand|plan|memory|source|job|bundle):[a-z0-9_-]+$/i.test(text)) return '';
+  if (/^(?:fb|evt|event|task|run|cand|plan|memory|source|job|bundle)[_-][a-f0-9]{8,}$/i.test(text)) return '';
+  return text;
+}
+
 // recorded_at 兼容 ISO 字符串与 epoch 毫秒；解析失败按 0 处理（必然落在 24h 外，不进候选）。
 function atOf(e) {
   const v = e && e.recorded_at;
@@ -43,19 +54,28 @@ export function bundlePlan({ events = [], now = Date.now() } = {}) {
   // 按 person 聚合（person 为空 → 用主题段兜底）
   const byPerson = new Map();
   for (const c of candidates) {
-    const person = eventPersonKey(c.list[0]);
-    const aggKey = person || topicOf(c.key) || c.key;
-    if (!byPerson.has(aggKey)) byPerson.set(aggKey, { person, groups: [] });
-    byPerson.get(aggKey).groups.push(c);
+    const firstPerson = readableBasis(eventPersonKey(c.list[0]));
+    const person = c.list.every((e) => readableBasis(eventPersonKey(e)) === firstPerson) ? firstPerson : '';
+    const topic = readableBasis(topicOf(c.key));
+    if (!person && !topic) continue; // 无依据，不产出无法解释的 bundle。
+    const aggKey = person || topic;
+    // 人名与主题恰好同文时也不能误并，否则共同人物原因并不适用于主题组。
+    const mapKey = (person ? 'person:' : 'topic:') + aggKey;
+    if (!byPerson.has(mapKey)) byPerson.set(mapKey, { key: aggKey, person, groups: [] });
+    byPerson.get(mapKey).groups.push(c);
   }
   const bundles = [];
-  for (const [key, { person, groups }] of byPerson) {
+  for (const { key, person, groups } of byPerson.values()) {
     const all = groups.flatMap((g) => g.list);
     const lastAt = Math.max(...all.map(atOf));
     const channels = [...new Set(all.map((e) => String(e.channel || '')))].sort();
     // 捆主题：条数最多的事件族主题；平局取最近一条
     const dominant = groups.slice().sort((a, b) => b.list.length - a.list.length || b.lastAt - a.lastAt)[0];
-    bundles.push({ key, person, topic: topicOf(dominant.key) || key, count: all.length, lastAt, channels });
+    const topic = readableBasis(topicOf(dominant.key)) || key;
+    const relationReason = person
+      ? '这些记录都涉及「' + person + '」，可按共同人物一起查看'
+      : '这些记录都围绕「' + topic + '」，可按共同主题一起查看';
+    bundles.push({ key, person, topic, count: all.length, lastAt, channels, relationReason });
   }
   bundles.sort((a, b) => b.count - a.count || b.lastAt - a.lastAt);
   const truncated = bundles.length > MAX_BUNDLES;

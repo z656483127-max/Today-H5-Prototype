@@ -6,7 +6,7 @@ const PUBLIC_PATHS = ['/api/health'];
 const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
 const SCOPED_APIS = new Set([
   'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
-  'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
+  'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
   'growth', 'insight-board', 'insight', 'insights', 'layout', 'memory', 'messages',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
   'relations', 'risk-watch', 'runs', 'scene', 'settings', 'signals', 'suppression',

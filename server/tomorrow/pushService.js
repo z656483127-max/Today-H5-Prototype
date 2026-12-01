@@ -9,6 +9,7 @@
 //     unknown（规则基线不猜）→ 放行（不冒充真实时机判断）。
 //   发送：deliver() 对 actor 全部订阅发 RFC 8291 加密请求；推送端 404/410 → 自动清订阅（权限被拒/订阅失效）。
 import crypto from 'node:crypto';
+import { withBrake } from './brake.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { persistStateAtomic } from './feedback.js';
@@ -150,11 +151,11 @@ export function pushRequestOf({ subscription, payload, vapid, ttl = 60, now = Da
 export function screenEntry({ entry, rules = [], scene = 'work', hour = null, now = Date.now } = {}) {
   const supp = checkSuppression(rules, { taskId: entry.taskId, topic: entry.topicKey, theme: entry.topicKey }, { now });
   if (supp.blocked) {
-    return { blocked: true, hold: true, code: 'suppressed', reason: '屏蔽链：' + (supp.reason || '命中') + '（可撤回）', suppression: supp };
+    return withBrake(entry.taskId, { blocked: true, hold: true, code: 'suppressed', reason: '屏蔽链：' + (supp.reason || '命中') + '（可撤回）', suppression: supp });
   }
   const timing = timingInfer({ scene, hour, now });
   if (timing.decision === 'not_now') {
-    return { blocked: true, hold: true, code: 'not_now', reason: timing.reason + '（时机不行不推）', timing };
+    return withBrake(entry.taskId, { blocked: true, hold: true, code: 'not_now', reason: timing.reason + '（时机不行不推）', timing });
   }
   return { blocked: false, hold: false, code: 'eligible', reason: timing.reason, timing };
 }

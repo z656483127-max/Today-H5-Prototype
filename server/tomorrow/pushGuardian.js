@@ -7,8 +7,7 @@
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
-import { readPushCandidates, recheckRoutedPushCandidate } from './pushCandidates.js';
-import { candidatePipelineEnabled } from './candidatePipeline.js';
+import { readPushCandidates, recheckPushCandidate } from './pushCandidates.js';
 import { storeForOwner } from './authn/ownerStore.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
@@ -99,17 +98,16 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
   }
 
-  const routedMode = candidatePipelineEnabled();
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
   if (!candidates.ok) return { ok: false, code: 'storage_error', note: candidates.message };
   const sent = [];
   const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: 'dedup' }))];
   let removed = 0;
   for (const entry of candidates.entries) {
-    if (routedMode) {
-      const current = recheckRoutedPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
+    {
+      const current = recheckPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
       if (!current.ok) return { ok: false, code: current.code, note: current.message, sent, skipped, removedSubscriptions: removed };
-      if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason }); continue; }
+      if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason, brakeRuleId:current.brakeRuleId, negotiable:current.negotiable, feedbackAction:current.feedbackAction }); continue; }
     }
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
     if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }

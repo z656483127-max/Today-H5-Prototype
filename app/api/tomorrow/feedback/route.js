@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
+import { defaultFeedbackStore, pickFeedbackAxes } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -52,6 +52,7 @@ export async function POST(request) {
     conversationId: body.conversationId,
     by: body.by,
     comment: body.comment,
+    ...pickFeedbackAxes(body),
   }, { project: recordFeedbackSaved, quality: body.quality });
   if (!r.ok) {
     const status = r.code === 'conflict' ? 409 : r.code === 'storage_error' ? 503 : 400;

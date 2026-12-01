@@ -9,6 +9,7 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
+import { withBrake } from '../brake.js';
 import { judge4, importanceOf, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
 import { tagsOfTask } from './itemTags.js';
 import { tagBehavior } from './behaviorTag.js';
@@ -102,11 +103,11 @@ export function judgeWithState(tags, state) {
 const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
 
 // 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
-export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], now = Date.now(), wakeStore = createWakeStore() }) {
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], brakeReviews = new Map(), now = Date.now(), wakeStore = createWakeStore() }) {
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
-    actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [],
+    actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
     state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
@@ -117,7 +118,6 @@ function taskPresentationSignals(t, { fbS, actor, now }) {
   const task = { taskId: t.id, actor };
   const tsRec = fbS.getTaskState(task) || { state: 'pending' };
   const taskState = effectiveTaskState(tsRec, now);
-  if (taskState === 'muted') return { taskState };
 
   const kinds = fbS.feedbackKindsFor(task);
   const dis = t.disposition || 'pending';
@@ -136,6 +136,10 @@ function taskSuppression(task, { suppressionRules, now }) {
 
 // 手动「现在就看」只作用于页面呈现，主动通知仍尊重显式延后。
 export function notificationHoldForTask(t, ctx) {
+  return withBrake(t?.id, rawNotificationHoldForTask(t, ctx));
+}
+
+function rawNotificationHoldForTask(t, ctx) {
   const { taskState, kinds, deferred, drop } = taskPresentationSignals(t, ctx);
   if (taskState === 'muted') return { hold: true, code: 'user_muted', reason: reasonOf('MUTED').text };
   const hit = taskSuppression(t, ctx);
@@ -152,7 +156,9 @@ export function notificationHoldForTask(t, ctx) {
 export function decideTask(t, ctx) {
   const { fbS, actor, now } = ctx;
   const { tsRec, taskState, kinds, dis, deferred, drop } = taskPresentationSignals(t, ctx);
-  if (taskState === 'muted') return null; // ①
+  const brake = ctx.brakeReviews?.get(t.id);
+  const manualOverride = brake?.overridden === true && brake.hold === false && t.status === 'succeeded';
+  if (taskState === 'muted' && !manualOverride) return null; // ①
   const tags = tagsOfTask(t);
   const steps = [];
   const reasons = [];
@@ -164,9 +170,11 @@ export function decideTask(t, ctx) {
   // 价值排序第 2 层：时机窗口。你对这条有反馈/标稍后 → 撤销关键词提档（误伤纠错闭环）
   const win = windowOf(t, now, { suppressBump: kinds.length > 0 || deferred });
   let combined = null;
-  if (drop) { verdict = 'drop'; code = drop.code; steps.push({ key: 'explicit', status: 'decide', text: drop.text }); }
+  // A correction waives the reviewed task-local gates, not the current judgment.
+  // New explicit timing/context constraints still run through judgeWithState below.
+  if (drop && !manualOverride) { verdict = 'drop'; code = drop.code; steps.push({ key: 'explicit', status: 'decide', text: drop.text }); }
   else if (woken) { verdict = 'keep'; code = 'USER_WAKE'; steps.push({ key: 'explicit', status: 'decide', text: '你今天点了「现在就看」，跳过参数判断' }); }
-  else if (deferred) { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
+  else if (deferred && !manualOverride) { verdict = 'defer'; code = 'USER_DEFERRED'; steps.push({ key: 'explicit', status: 'decide', text: '你标记了稍后' }); }
   else if (dis === 'done') { verdict = 'reform'; code = 'DONE'; steps.push({ key: 'explicit', status: 'decide', text: '已完成，只留一句' }); }
   else {
     // 价值排序第 2 层 → judge4 时机参数（同一指标两层用）：只在时机未显式指定时，由窗口/安静时段补来源
@@ -187,6 +195,7 @@ export function decideTask(t, ctx) {
     reasons.push(...judged.modifiers);
   }
   reasons.unshift(reasonOf(code, { ...(judged ? judged.ctx : {}), status: t.status, alsoNotInterested: kinds.includes('not_interested') }, 'main'));
+  if (manualOverride) reasons.push({ code:'USER_BRAKE_OVERRIDE', role:'modifier', text:'你明确纠正了这条当前的软约束（可撤回）；本次仍按当前情境与时机判断', revocable:true });
   // ⑥ 偏好简洁 / ⑦ 影子：只把 keep 降为 reform（唤醒当日不受影响）
   const shadow = shadowFor({ store: fbS, actor, task: t });
   if (verdict === 'keep' && !woken && ctx.concise) { verdict = 'reform'; reasons.push(reasonOf('PREF_CONCISE', {}, 'modifier')); }
@@ -195,7 +204,7 @@ export function decideTask(t, ctx) {
   if (feedbackPolicy.applied) { verdict = 'reform'; reasons.push(reasonOf('SHADOW_TOPIC', {}, 'modifier')); }
   // ⑧ 屏蔽链拦截（最后、可撤回）
   const hit = taskSuppression(t, ctx);
-  if (hit.blocked) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
+  if (hit.blocked && !manualOverride) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
   const mainCode = reasons[0].code;
   const decision = VERDICT_TO_DECISION[verdict];
   const brief = briefOf(t);
@@ -225,6 +234,7 @@ export function decideTask(t, ctx) {
     feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map(cardFeedbackItem),
     shadow,
     feedbackPolicy,
+    ...(brake ? { brake } : {}),
     judgment: {
       importance: judged?.importance ?? importanceOf(tags),
       order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: win.bumped ? '优先查看' : win.overdue ? '已过到期时间' : WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ ...win, leaning, combined }) }; })(),
@@ -234,7 +244,7 @@ export function decideTask(t, ctx) {
       params: { capacity: p.params.capacity, context: p.params.context, relation: p.params.relation, timing: p.params.timing, source: { ...p.source }, samples: { ...p.samples } },
       tags: { imp: tags.imp, cap: tags.cap, ctx: tags.ctx, rel: tags.rel, origin: tags.origin, tagSource: tags.tagSource, tagWhy: tags.tagWhy },
     },
-    ...(hit.blocked ? { suppressed: true, suppressionId: hit.ruleId, suppression: { ruleId: hit.ruleId, scope: hit.scope, reason: hit.reason, expiresAt: hit.expiresAt, revocable: hit.revocable } } : {}),
+    ...(hit.blocked && !manualOverride ? { suppressed: true, suppressionId: hit.ruleId, suppression: { ruleId: hit.ruleId, scope: hit.scope, reason: hit.reason, expiresAt: hit.expiresAt, revocable: hit.revocable } } : {}),
   };
 }
 

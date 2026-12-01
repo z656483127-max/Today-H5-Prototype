@@ -15,6 +15,9 @@ import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
 import { readDayState } from '@/server/tomorrow/events/state';
 import { feedToDeliveryState } from '@/server/tomorrow/deliveryStates';
 import { candidatePipelineEnabled, readRoutedTasks } from '@/server/tomorrow/candidatePipeline';
+import { createBrakeStore } from '@/server/tomorrow/brake';
+import { reviewNotificationBrake } from '@/server/tomorrow/brakePolicy';
+import { rewriteRecipe } from '@/server/tomorrow/recipeRewrite';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,21 +117,26 @@ export async function GET(request) {
   const routedMode = candidatePipelineEnabled();
   const routed = routedMode ? readRoutedTasks({ actor, taskStore: storeForOwner(actor), now: Date.now(), limit: 50 }) : null;
   if (routed && !routed.ok) return NextResponse.json({ ok: false, object: 'error', code: routed.code, message: routed.message }, { status: 503 });
-  const routedFeedback = routedMode ? defaultFeedbackStore().fresh() : null;
+  const routedFeedback = defaultFeedbackStore().fresh();
   if (routedFeedback?.error) return NextResponse.json({ ok: false, object: 'error', code: 'feedback.storage_error', message: '无法读取反馈与任务状态，请稍后重试' }, { status: 503 });
-  // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
   const all = routedMode ? routed.tasks : storeForOwner(actor).tasks.list({ limit: 50 });
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
+  const brakeReviews = new Map(), brakeNow = Date.now(), brakeStore = createBrakeStore({ now: () => brakeNow });
+  try {
+    for (const task of tasks) brakeReviews.set(task.id, reviewNotificationBrake(task,
+      { actor, now: brakeNow, fbS: routedFeedback, suppressionRules }, { scene: scene || 'work', store: brakeStore }));
+  } catch { return NextResponse.json({ ok: false, code: 'brake.storage_error', message: '无法读取协商记录，请稍后重试' }, { status: 503 }); }
+  // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
   // 全局状态接判断（G4-G7）：读 day_state → dayStateToJudge 合并进 header（judge 认识即生效，不识别也在响应留痕）
   let dayStateApplied = {};
   try {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
     if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values, existing: explicitState });
   } catch(_) { dayStateApplied = {}; }
-  const fbSnapshot = routedMode ? routedFeedback : defaultFeedbackStore().fresh();
+  const fbSnapshot = routedFeedback;
   const ctx = buildDecideContext({
     actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor), fbSnapshot,
-    suppressionRules, scene, header: explicitState, stateHints: dayStateApplied,
+    suppressionRules, scene, header: explicitState, stateHints: dayStateApplied, brakeReviews,
     calendarEntries: createCalendarStore().list({ actor }),
   });
   const judged = decideFeed(tasks, ctx);
@@ -152,12 +160,24 @@ export async function GET(request) {
   });
   // ---- 订阅匹配组装：feed 卡片 → matchSubscriptions 汇总（只加字段，不改 items）----
   const subscriptionMatch = subscriptionsOfFeed(items);
+  // Stage B consumes only the final deliverable cards. A recipe cannot revive a held card
+  // or expand a concise/risk-limited presentation back to full.
+  const recipeResult = rewriteRecipe({ actor, scene, now: brakeNow,
+    candidates: items.filter(i => ['give_now','give_brief'].includes(i.decision) && !i.suppressed)
+      .map(i => ({ id: i.id, fact: i.brief?.conclusion })) });
+  const forms = new Map(items.map(i => [i.id, i.judgment?.form]));
+  const recipe = recipeResult.ok ? { ...recipeResult.recipe, slots: recipeResult.recipe.slots.map(slot =>
+    forms.get(slot.candidateId) === 'one' ? { ...slot, form: 'one' } : slot) } : null;
+  const presentation = new Map((recipe?.slots || []).map(slot => [slot.candidateId, slot.form]));
   const payload = {
     object: 'feed',
+    recipe, recipeStatus: { ok: recipeResult.ok, ...(recipeResult.code ? { code: recipeResult.code, message: recipeResult.message } : {}) },
+    brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden),
     cardFeedbackReasons: CARD_FEEDBACK_REASONS,
     // 九态投递映射（additive）：卡片级四态 decision → deliveryState（suppressed 由屏蔽链压住标记给出）
     items: items.map((i) => ({
       ...i,
+      ...(presentation.has(i.id) ? { presentationForm: presentation.get(i.id) } : {}),
       deliveryState: feedToDeliveryState({ verdict: i.decision, suppressed: i.suppressed }),
     })),
     guards: guarded.summary,

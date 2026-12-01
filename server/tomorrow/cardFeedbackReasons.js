@@ -1,3 +1,5 @@
+import { pickFeedbackAxes } from './feedbackAxes.js';
+
 // Stable card-feedback codes, independent of message ratings and quality tags.
 export const CARD_FEEDBACK_REASONS = Object.freeze({
   incorrect: '内容有误', poor_wording: '表述不清', irrelevant: '与我无关',
@@ -12,5 +14,5 @@ export function cardFeedbackItem(f) {
     item.reasonCode = f.reasonCode;
     item.reasonLabel = CARD_FEEDBACK_REASONS[f.reasonCode];
   }
-  return item;
+  return { ...item, ...pickFeedbackAxes(f) };
 }

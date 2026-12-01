@@ -35,6 +35,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { decodeMessageReaction, normalizeStoredReaction } from './messageReactions.js';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 import { normalizeQualityTags } from './qualityTags.js';
+import { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
+
+export { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
 
 export const FEEDBACK_KINDS = ['not_interested', 'dismiss', 'rating', 'reaction'];
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
@@ -337,9 +340,15 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
     },
 
     recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
-      reactionCode, conversationId = 'main' }, { project, quality: vote } = {}) {
+      reactionCode, conversationId = 'main', ...axisInput }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
+      const axes = pickFeedbackAxes(axisInput);
+      for (const [axis, value] of Object.entries(axes)) {
+        if (typeof value !== 'string' || !FEEDBACK_AXES[axis].includes(value)) {
+          return { ok: false, ...err('invalid_input', axis + ' invalid') };
+        }
+      }
       const tid = taskId ? String(taskId) : null;
       const th = theme ? String(theme) : null;
       const mid = msgId ? String(msgId) : null;
@@ -359,7 +368,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const quality = normalizeQualityTags({ kind, rating, reasons, qualityTags });
       if (!quality.ok) return quality;
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
-      const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
+      const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString(), ...axes };
       if (reasonCode !== undefined) rec.reasonCode = reasonCode;
       if (mid) rec.msgId = mid;
       if (target) rec.target = String(target);
