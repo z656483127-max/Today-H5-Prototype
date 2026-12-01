@@ -4,6 +4,7 @@ import { complete, streamText } from '@/lib/llm';
 import { systemPrompt } from '@/lib/prompts';
 import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
+import { recordUsage } from '@/server/tomorrow/usageLedger';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { store as appStore } from '@/server/store';
 import { createMemoryStore } from '@/server/tomorrow/memory';
@@ -211,6 +212,19 @@ export async function POST(req) {
           // 真实模型失败：显式 turn.failed，不把失败文案记为成功回复、不计入轮次
           try { send('turn.failed', { ok: false, turnId, code: 'provider_error', message: providerFailed, retryable: true }); } catch (_) {}
           return;
+        }
+        // P7 成本账：只记真实调用（mock/fake 不计，红线）；usage 缺失时记 0 token 但保留一条事件
+        if (!decision.mocked) {
+          try {
+            const u = decision.usage || {};
+            recordUsage({
+              actor: session.actor,
+              kind: 'chat',
+              model: (ms && (ms.model || ms.name)) || '',
+              inputTokens: Number(u.prompt_tokens || 0),
+              outputTokens: Number(u.completion_tokens || 0),
+            });
+          } catch (_) { /* 记账失败不影响对话 */ }
         }
         {
         for (const call of decision.toolCalls || []) {

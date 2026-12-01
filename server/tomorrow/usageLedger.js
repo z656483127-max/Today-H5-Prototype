@@ -1,0 +1,106 @@
+// usageLedger.js —— P7 成本账最小骨架（内测防跑飞，2026-12-01）
+// 语义（对齐 xagent points/request-stats 口径）：按账号记录 token/ASR/TTS 用量与成本，
+//   只统计真实调用（fake/mock 不计），用于成本归因、防跑飞、定价决策。
+// 红线：无评分——只记用量与成本（money），不做"用户评分/等级"。
+// 存储：JSON 域（actor 分区），原子写；读损坏 fail-closed。
+import fs from 'node:fs';
+import path from 'node:path';
+import { persistStateAtomic } from './feedback.js';
+
+export const USAGE_VERSION = 1;
+export const USAGE_KINDS = ['chat', 'search', 'asr', 'tts'];
+// 定价（元/百万 token 或 元/单位；可在 env 覆盖）。deepseek-flash 峰时价作默认。
+export const PRICE = {
+  inputPerMTokens: 2,   // 输入 2 元/百万 token
+  outputPerMTokens: 8,  // 输出 8 元/百万 token
+  asrPerSecond: 0.004,  // ASR 0.004 元/秒
+  ttsPerKChars: 0.3,    // TTS 0.3 元/千字符
+};
+
+export function resolveUsagePath(env = process.env) {
+  if (env.TOMORROW_USAGE_PATH) return env.TOMORROW_USAGE_PATH;
+  const dataDir = env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
+  return path.join(dataDir, 'usage.json');
+}
+
+function loadState(filePath) {
+  try {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const j = JSON.parse(raw);
+    if (!j || j.version !== USAGE_VERSION || typeof j.actors !== 'object') return { ok: false, error: 'invalid store' };
+    return { ok: true, state: j };
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return { ok: true, state: { version: USAGE_VERSION, actors: {} } };
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}
+
+function tx(filePath, fn) {
+  const lock = filePath + '.lock';
+  let fd = null;
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fd = fs.openSync(lock, 'wx');
+    try { fs.writeSync(fd, String(process.pid)); } catch (_) {}
+    const cur = loadState(filePath);
+    if (!cur.ok) return { ok: false, error: cur.error };
+    const r = fn(cur.state);
+    if (!r.ok) return r;
+    const w = persistStateAtomic(filePath, cur.state);
+    return w.ok ? r : { ok: false, error: w.message };
+  } catch (e) {
+    return { ok: false, error: e && e.code === 'EEXIST' ? 'usage busy' : String((e && e.message) || e) };
+  } finally {
+    if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lock); } catch (_) {} }
+  }
+}
+
+function part(state, actor) {
+  if (!state.actors[actor]) state.actors[actor] = { events: [] };
+  return state.actors[actor];
+}
+
+// 成本计算（纯函数，可测）
+export function costOf({ kind, inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, price = PRICE } = {}) {
+  if (kind === 'chat' || kind === 'search') {
+    return (Number(inputTokens) / 1e6) * price.inputPerMTokens + (Number(outputTokens) / 1e6) * price.outputPerMTokens;
+  }
+  if (kind === 'asr') return Number(seconds) * price.asrPerSecond;
+  if (kind === 'tts') return (Number(chars) / 1000) * price.ttsPerKChars;
+  return 0;
+}
+
+// 记一条用量（只由真实调用方调用；mock/fake 不得调用）
+export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, env = process.env, now = Date.now() } = {}) {
+  if (!actor || !USAGE_KINDS.includes(kind)) return { ok: false, error: 'invalid input' };
+  const cost = Math.max(0, costOf({ kind, inputTokens, outputTokens, seconds, chars }));
+  return tx(resolveUsagePath(env), (state) => {
+    const p = part(state, actor);
+    p.events.push({ kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now });
+    // 只保留最近 2000 条（防无限增长；聚合看上条数足够）
+    if (p.events.length > 2000) p.events = p.events.slice(-2000);
+    return { ok: true, cost };
+  });
+}
+
+// 聚合：按 kind 汇总条数/用量/成本 + 总计（raw 计数，不做评分）
+export function usageSummary({ actor, env = process.env } = {}) {
+  const cur = loadState(resolveUsagePath(env));
+  if (!cur.ok) return { ok: false, error: cur.error };
+  const p = part(cur.state, actor);
+  const byKind = { chat: { n: 0, inputTokens: 0, outputTokens: 0, cost: 0 }, search: { n: 0, inputTokens: 0, outputTokens: 0, cost: 0 }, asr: { n: 0, seconds: 0, cost: 0 }, tts: { n: 0, chars: 0, cost: 0 } };
+  let totalCost = 0;
+  for (const e of p.events) {
+    const k = byKind[e.kind];
+    if (!k) continue;
+    k.n += 1;
+    k.cost += e.cost;
+    if (e.kind === 'asr') k.seconds += e.seconds;
+    else if (e.kind === 'tts') k.chars += e.chars;
+    else { k.inputTokens += e.inputTokens; k.outputTokens += e.outputTokens; }
+    totalCost += e.cost;
+  }
+  totalCost = Math.round(totalCost * 1e6) / 1e6;
+  for (const k of Object.keys(byKind)) byKind[k].cost = Math.round(byKind[k].cost * 1e6) / 1e6;
+  return { ok: true, totalCost, events: p.events.length, byKind };
+}
