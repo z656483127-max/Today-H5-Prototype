@@ -22,7 +22,8 @@ export function saveCandidates({ actor, candidates = [], feedbackIds = currentFe
       INSERT INTO insight_candidates AS c (candidate_id, actor, kind, category, text, basis_json, status, created_at)
       VALUES (?,?,?,?,?,?,'pending',?)
       ON CONFLICT(candidate_id) DO UPDATE SET basis_json=excluded.basis_json
-      WHERE c.actor=excluded.actor AND c.status='pending' AND NOT (${CURRENT_BASIS_SQL})`);
+      WHERE c.actor=excluded.actor AND c.status='pending'
+        AND (c.basis_json <> excluded.basis_json OR NOT (${CURRENT_BASIS_SQL}))`);
     for (const c of candidates) {
       if (!c || !c.candidateId || !c.text) continue;
       const result = upsert.run({ feedbackIds }, c.candidateId, actor, c.kind, c.category, c.text, JSON.stringify(c.basis || []), nowIso());
@@ -54,14 +55,18 @@ export function hasStalePending({ actor, feedbackIds = currentFeedbackIds(actor)
     WHERE c.actor=? AND c.status='pending' AND NOT (${CURRENT_BASIS_SQL}) LIMIT 1`).get({ feedbackIds }, actor);
 }
 
-export function listPending({ actor, limit = 10, feedbackIds = currentFeedbackIds(actor) } = {}) {
+export function listPending({ actor, limit = 10, now = Date.now(), feedbackIds = currentFeedbackIds(actor) } = {}) {
   if (!actor) return [];
   const db = discoveryDb();
   try {
-    return db.prepare(`SELECT c.candidate_id AS candidateId, c.kind, c.category, c.text, c.basis_json AS basisJson, c.status, c.created_at AS createdAt
+    return db.prepare(`SELECT c.candidate_id AS candidateId, c.kind, c.category, c.text, c.basis_json AS basisJson, c.status, c.created_at AS createdAt,
+        (json_array_length(c.basis_json)>0 AND NOT EXISTS (
+          SELECT 1 FROM json_each(c.basis_json) b JOIN tomorrow_events e ON e.event_id=b.value AND e.actor=c.actor
+          WHERE julianday(e.fresh_until) IS NULL OR julianday(e.fresh_until)>julianday($now)
+        )) AS expired
       FROM insight_candidates c WHERE c.actor=? AND c.status='pending' AND ${CURRENT_BASIS_SQL}
-      ORDER BY c.created_at DESC LIMIT ?`).all({ feedbackIds }, actor, limit)
-      .map((r) => ({ ...r, basis: JSON.parse(r.basisJson || '[]') }));
+      ORDER BY expired ASC, c.created_at DESC, c.candidate_id LIMIT ?`).all({ feedbackIds, now: new Date(now).toISOString() }, actor, limit)
+      .map(({ expired, ...r }) => ({ ...r, evidenceExpired: Boolean(expired), basis: JSON.parse(r.basisJson || '[]') }));
   } catch (_) {
     return [];
   }

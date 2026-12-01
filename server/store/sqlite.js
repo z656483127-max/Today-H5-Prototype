@@ -116,18 +116,19 @@ function seedContent(db) {
 // 之后直接返回单例句柄（读路径零写入承诺保持：全套只在首次写）。
 // dev 热重载：模块重载 → initialized 重置 → 重跑全套；全套本身幂等
 // （schema_migrations applied 检查；seed 按 COUNT 守卫；backfill=UPDATE；ingest=INSERT OR IGNORE 确定性 id）。
-let initialized = false;
+let initializedDb = null;
 
 function ensure() {
   if (!DatabaseSync) throw new Error('node:sqlite unavailable');
   const db = connect();
-  if (!initialized) {
+  if (initializedDb !== db) {
     migrate(db);
     seedIfEmpty(db);
     seedContent(db);
     backfillSources(db);
     ingestEvents(db);
-    initialized = true;
+    stmtCache.clear();
+    initializedDb = db;
   }
   return db;
 }

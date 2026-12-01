@@ -110,7 +110,7 @@ test('价值排序 UI：卡片详情有「为什么排在这」，此刻面板�
 
 test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍刷新服务器状态', async () => {
   const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
-  const start = live.indexOf('  function appendCardFeedbackControls(');
+  const start = live.indexOf('  var cardReasonLabels =');
   const end = live.indexOf('  function renderHeldGroups(', start);
   assert.ok(start > 0 && end > start);
   const requests = [], controls = [], notices = [];

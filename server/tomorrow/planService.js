@@ -2,6 +2,8 @@
 // handler 为幂等写（同一 task 结果可重复覆盖），safeRetry=true；operationId 稳定，异载荷冲突。
 import { createHash } from 'node:crypto';
 import { generateChecklist } from './rules.js';
+import { completedPlanResult } from './taskProjection.js';
+import { evidenceFreshUntil } from './evidenceChain.js';
 import { runOne } from './taskWorker.js';
 
 const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -16,7 +18,7 @@ export function preview(text) {
 
 // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
 function planHandlerOf(gen, text) {
-  return () => ({ title: gen.draft.title, items: gen.draft.items, evidence: gen.draft.evidence, uncertainties: gen.draft.uncertainties, mode: gen.draft.mode, modeLabel: gen.draft.modeLabel, sourceText: text });
+  return () => completedPlanResult(gen.draft, text);
 }
 
 // 显式恢复（断点续跑）：任务因进程在 Worker 认领前退出而停留 queued（或 running 且租约过期）时，
@@ -35,6 +37,9 @@ export async function recoverPlan({ taskId, text, taskStore, actor }) {
   if (!['queued', 'running'].includes(existed.status)) return { ok: false, task: existed, error: 'task in state ' + existed.status };
   const gen = generateChecklist(baseText);
   if (!gen.ok) return { ok: false, error: gen.error };
+  // Rebuilding an interrupted legacy plan must not renew the evidence at recovery time.
+  const occurredAt = existed.createdAt || null;
+  gen.draft.evidence = { ...gen.draft.evidence, occurredAt, freshUntil: evidenceFreshUntil({ occurredAt }) };
   const r = await runOne(taskStore, planHandlerOf(gen, baseText), { workerId: 'plan-worker', taskId, now: Date.now });
   const t = taskStore.tasks.get(taskId);
   if (r.claimed && r.ok && t?.status === 'succeeded') return { ok: true, task: t, result: r.result, recovered: true, executed: true };
@@ -67,7 +72,7 @@ export async function executePlan({ text, operationId, taskStore, actor }) {
     }
     return { ok: false, task: existed, duplicate: true, executed: false, error: 'task in state ' + existed.status };
   }
-  const created = taskStore.tasks.create({ id, name: gen.draft.title, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null });
+  const created = taskStore.tasks.create({ id, name: gen.draft.title, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null, createdAt: gen.draft.evidence.occurredAt });
   if (!created.ok) return { ok: false, error: created.error };
   // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
   const handler = planHandlerOf(gen, text);

@@ -61,15 +61,9 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const pushService = createPushService({ env });
   const vapid = pushService.ensureConfigured();
   if (!vapid.ok) return { ok: false, code: vapid.code, message: vapid.message };
-  // 红线审核 G：push store 损坏不能伪装成「无订阅」（fail-closed）——先校验文件可解析
-  try {
-    const raw = fs.readFileSync(pushService.filePath, 'utf8');
-    const st = JSON.parse(raw);
-    if (!st || !Array.isArray(st.subs)) return { ok: false, code: 'storage_error', note: 'push store 损坏，本轮不推（fail-closed）' };
-  } catch (e) {
-    if (!e || e.code !== 'ENOENT') return { ok: false, code: 'storage_error', note: 'push store 读取失败，本轮不推（fail-closed）' };
-  }
-  if (!pushService.listByActor(actor).length) return { ok: true, skipped: 'no_subscriptions' };
+  const deliveryState = pushService.deliverySnapshot(actor);
+  if (!deliveryState.ok) return { ok: false, code: 'storage_error', note: deliveryState.message };
+  if (!deliveryState.subscriptions.length) return { ok: true, skipped: 'no_subscriptions' };
 
   // G8 每日上限（打断防轰炸）；红线审核 G：day_state 读失败按 0 会放行推送 → fail-closed。
   // 例外：表未建（no such table）= 空状态（测试/新库），按 0 继续；真损坏/读错才拦。
@@ -104,14 +98,14 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
   }
 
-  const candidates = readPushCandidates({ actor, now: nowMs });
+  const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
   if (!candidates.ok) return { ok: false, code: 'storage_error', note: candidates.message };
   const sent = [];
-  const skipped = [...candidates.held];
+  const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: 'dedup' }))];
   let removed = 0;
   for (const entry of candidates.entries) {
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
-    if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
+    if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
       const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
@@ -123,6 +117,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
       });
+      if (!r.ok) {
+        settleGuardianDelivery({ ...attempt, outcome: 'failed' });
+        return { ok: false, code: 'storage_error', note: r.message, sent, skipped, removedSubscriptions: removed };
+      }
       removed += r.removed;
       // An intermediary timeout can arrive after the upstream accepted a push.
       const unknown = r.failures?.some((f) =>

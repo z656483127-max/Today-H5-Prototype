@@ -4,7 +4,7 @@
 //   修正1：⑤ 容量减量对「紧」与「满了」都生效（B2 原样只对「紧」→「满了」比「紧」更宽松，单调性 22 处违例）
 //   修正2：新增 ⑥ 时机「可延后」→ 非高重要度的「现在给」先给一句（B2 原样「可延后」在 36 组合里全无效果）
 // 修正后 6 个黄金场景仍 6/6。
-// 输出：{ verdict: keep|reform|defer|drop, code, ctx(理由模板参数), decidedBy(参数名|null), steps[] }
+// 输出：{ verdict: keep|reform|defer|drop, importance: important|not_important, code, ctx, decidedBy, steps[] }
 
 export const ENGINE = Object.freeze({ name: 'judge4', version: 'v1' });
 export const VERDICTS = ['keep', 'reform', 'defer', 'drop'];
@@ -35,7 +35,15 @@ function finish(verdict, code, ctx, decidedBy, steps) {
 }
 
 // item: { imp, cap, ctx:[中文情境], rel }；P: { capacity, context, relation, timing }
+export function importanceOf(item) {
+  return item.imp === 'high' ? 'important' : 'not_important';
+}
+
 export function judge4(item, P) {
+  return { ...evaluateVerdict(item, P), importance: importanceOf(item) };
+}
+
+function evaluateVerdict(item, P) {
   const steps = [];
   const L = LABEL;
   if (REL_RANK[item.rel] < REL_LEVEL[P.relation]) {

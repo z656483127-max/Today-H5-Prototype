@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { persistStateAtomic } from './feedback.js';
+import { billingEnabled, billingRemaining } from './billingLedger.js';
 
 export const USAGE_VERSION = 1;
 export const USAGE_KINDS = ['chat', 'search', 'asr', 'tts'];
@@ -84,7 +85,7 @@ export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTo
 }
 
 // 聚合：按 kind 汇总条数/用量/成本 + 总计（raw 计数，不做评分）
-export function usageSummary({ actor, env = process.env } = {}) {
+export function usageSummary({ actor, env = process.env, now = Date.now() } = {}) {
   const cur = loadState(resolveUsagePath(env));
   if (!cur.ok) return { ok: false, error: cur.error };
   const p = part(cur.state, actor);
@@ -102,7 +103,18 @@ export function usageSummary({ actor, env = process.env } = {}) {
   }
   totalCost = Math.round(totalCost * 1e6) / 1e6;
   for (const k of Object.keys(byKind)) byKind[k].cost = Math.round(byKind[k].cost * 1e6) / 1e6;
-  return { ok: true, totalCost, events: p.events.length, byKind };
+  const summary = { ok: true, totalCost, events: p.events.length, byKind };
+  if (!billingEnabled(env)) return summary;
+  const quota = billingRemaining({ actor, env, now });
+  if (!quota.ok) return quota;
+  // Native quota units across the actor's current billing day; monetary cost stays separate.
+  let used = 0;
+  let reserved = 0;
+  for (const dimension of Object.values(quota.dimensions)) {
+    used += dimension.used;
+    reserved += dimension.reserved;
+  }
+  return { ...summary, billing: { used, reserved, dimensions: quota.dimensions } };
 }
 
-export { BILLING_DIMENSIONS, beginUsageDispatch, billingEnabled, billingRemaining, settleUsageDispatch } from "./billingLedger.js";
+export { BILLING_DIMENSIONS, beginUsageDispatch, billingEnabled, billingRemaining, settleUsageDispatch, sweepStaleUsageDispatches } from './billingLedger.js';

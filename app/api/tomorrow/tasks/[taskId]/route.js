@@ -3,6 +3,7 @@ import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRea
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { applyDisposition } from '@/server/tomorrow/taskDisposition';
 import { recoverPlan } from '@/server/tomorrow/planService';
+import { projectTask } from '@/server/tomorrow/taskProjection';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
@@ -11,20 +12,6 @@ export const dynamic = 'force-dynamic';
 // W2-B：错误信封统一——所有错误分支走 errorBody({object:'error', code, message})；状态码不变。
 function err(code, message, status) {
   return NextResponse.json(errorBody(code, message), { status });
-}
-
-// 缺口A（W1-B）：详情读口与 feed 条目形状对齐——补双轴（executionStatus/disposition）与标题/成果摘要。
-// 向后兼容：spread 保留 store 行全部旧字段，只新增 title/executionStatus/summary 并归一 disposition 默认值。
-function projectTask(t) {
-  if (!t) return null;
-  const summary = (t.result && typeof t.result === 'object' && typeof t.result.title === 'string' && t.result.title) ? t.result.title : null;
-  return {
-    ...t,
-    title: t.name,
-    executionStatus: t.status,
-    disposition: t.disposition || 'pending',
-    summary,
-  };
 }
 
 export async function GET(request, { params }) {

@@ -44,16 +44,16 @@ export async function POST(request) {
     if (!vapid.ok) return Response.json(errorBody(vapid.code, vapid.message), { status: 503 });
     const actor = session.actor;
     const nowMs = Date.now();
-    const candidates = readPushCandidates({ actor, now: nowMs });
+    const candidates = readPushCandidates({ actor, now: nowMs, pushService });
     if (!candidates.ok) {
       return Response.json({ ok: false, ...errorBody(candidates.code, candidates.message) }, { status: 503, headers: session.headers });
     }
     const sent = [];
-    const skipped = [...candidates.held];
+    const duplicateReason = '幂等去重：本批次已推（dedup）';
+    const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: duplicateReason }))];
     let removed = 0;
     for (const entry of candidates.entries) {
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
-      if (pushService.hasSent(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: '幂等去重：本批次已推（dedup）' }); continue; }
       const r = await pushService.deliver({
         actor,
         payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
@@ -61,8 +61,10 @@ export async function POST(request) {
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
       });
+      if (!r.ok) return Response.json({ ok: false, ...errorBody(r.code, r.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
       removed += r.removed;
-      if (r.reason === 'no_subscriptions') skipped.push({ taskId: entry.taskId, reason: '未订阅（no_subscriptions）' });
+      if (r.reason === 'dedup') skipped.push({ taskId: entry.taskId, reason: duplicateReason });
+      else if (r.reason === 'no_subscriptions') skipped.push({ taskId: entry.taskId, reason: '未订阅（no_subscriptions）' });
       else if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
       else skipped.push({ taskId: entry.taskId, reason: '发送失败或全部订阅失效', failures: r.failures });
     }

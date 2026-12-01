@@ -4056,6 +4056,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         '<p class="detail-meta">' + task.id + ' · ' + esc(task.time) + '</p>' +
         '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span></p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
+        (task.remote ? '<div class="ax-block"><p class="lab">整理执行进度</p><p class="ax-line">' + (Number.isFinite(task.progress) ? task.progress + "%" : "暂无记录") + '</p></div>' : "") +
         '<div class="ax-block"><p class="lab">处置状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
       '</div>' +
       '<div class="card layer"><h4>成果 · 结论</h4><p>' + esc(task.conclusion) + '</p>' +
@@ -8027,6 +8028,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return { id: t.id, remote: true, title: t.name || res.title || t.id,
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
       exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
+      progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
       uncertain: (res.uncertainties || []).join("；") || "无。",
       sources: (ev.quotes && ev.quotes.length) ? ev.quotes.slice(0, 3) : ["你在对话里的原话"],

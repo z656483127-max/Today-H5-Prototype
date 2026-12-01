@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {createMemoryStore} from './memory.js';
 import {normalizeMemoryRefs,resolveMemoryRefs,withMemoryDraft} from './memoryContext.js';
 import {generateChecklist} from './rules.js';
+import {completedPlanResult} from './taskProjection.js';
 import {runOne} from './taskWorker.js';
 import {planTaskId} from './planService.js';
 import {isCancelled,markCancelled,clearCancelled,accumulatedOf,fullTextOf,resetAccumulated} from './runStream.js';
@@ -183,7 +184,11 @@ function auditWarningsOf(run) {
 
 // 冻结草案的幂等执行体：确认与恢复共用，保证同 Run 重复执行结果一致（runId/draftVersion 回写供对账匹配）。
 function planHandlerOf(run, draft) {
-  return () => ({title:draft.title,items:draft.items,evidence:draft.evidence,uncertainties:draft.uncertainties,mode:draft.mode,modeLabel:draft.modeLabel,sourceText:draft.evidence.sourceText,originalText:run.text,runId:run.id,draftVersion:run.draftVersion,schemaVersion:draft.schemaVersion,memoryRefs:run.memoryRefs||[]});
+  return () => ({
+    ...completedPlanResult(draft, draft.evidence.sourceText),
+    originalText: run.text, runId: run.id, draftVersion: run.draftVersion,
+    schemaVersion: draft.schemaVersion, memoryRefs: run.memoryRefs || [],
+  });
 }
 
 export async function confirmRun(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {

@@ -2,8 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const BILLING_DIMENSIONS = Object.freeze(['chat_runs', 'deepseek_search_requests', 'tavily_credits']);
+export const LOCK_REASONS = Object.freeze([
+  'payment_locked', 'trial_expired_locked', 'abuse_locked', 'admin_locked',
+  'usage_locked', 'version_blocked', 'account_paused', 'authorized_trial_usage_locked',
+]);
+export function isLockReason(value) {
+  return LOCK_REASONS.includes(value);
+}
+
 const BILLING_VERSION = 1;
 const DAY_MS = 86_400_000;
+const DISPATCH_TIMEOUT_MS = 10 * 60_000;
 const SHANGHAI_OFFSET_MS = 8 * 3_600_000;
 const BILLING_STATES = new Set(['confirmed', 'not_sent', 'unknown']);
 
@@ -137,7 +146,32 @@ function periodOf(db, { actor, dimension, start }) {
   `).get(actor, dimension, start);
 }
 
+// Preserve quota until a provider receipt proves what actually happened.
+function markStaleDispatches(db, actor, now, timeoutMs) {
+  db.exec(`CREATE INDEX IF NOT EXISTS billing_inflight_by_actor_time
+    ON billing_dispatches(actor, updated_at) WHERE state = 'dispatching'`);
+  return db.prepare(`
+    UPDATE billing_dispatches SET state = 'unknown', updated_at = ?
+    WHERE actor = ? AND state = 'dispatching' AND updated_at <= ?
+  `).run(now, actor, now - timeoutMs).changes;
+}
+
+export function sweepStaleUsageDispatches({ actor, env = process.env, now = Date.now(), timeoutMs = DISPATCH_TIMEOUT_MS } = {}) {
+  if (!billingEnabled(env)) return { ok: true, enabled: false, changed: 0 };
+  if (!validIdentity(actor) || !validTime(now) || !validUnits(timeoutMs, 1)) return invalidInput();
+  try {
+    const filePath = billingPath(env);
+    if (!exists(filePath)) return { ok: true, enabled: true, changed: 0 };
+    return useDatabase(filePath, { write: true }, (db) => ({
+      ok: true, enabled: true, changed: markStaleDispatches(db, actor, now, timeoutMs),
+    }));
+  } catch {
+    return unavailable();
+  }
+}
+
 function reserve(db, { actor, requestId, dimension, units, now, limit }) {
+  markStaleDispatches(db, actor, now, DISPATCH_TIMEOUT_MS);
   const existing = dispatchOf(db, actor, requestId);
   if (existing) {
     if (existing.dimension !== dimension || existing.units !== units) return conflict();

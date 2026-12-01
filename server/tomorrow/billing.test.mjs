@@ -166,6 +166,7 @@ test('GET usage 关态 JSON 与旧行为同字节，开态只增加当前账号�
   assert.equal(on.status, 200);
   const { billing, ...current } = await on.json();
   assert.deepEqual(current, oldBody);
+  assert.deepEqual([billing.used, billing.reserved], [0, 1]);
   const entry = billing.dimensions.chat_runs;
   assert.deepEqual([entry.limit, entry.used, entry.reserved, entry.remaining], [4, 0, 1, 3]);
   assert.deepEqual(Object.keys(billing.dimensions).sort(), Object.keys(metrics).sort());
@@ -289,7 +290,40 @@ test('坏配置和坏数据库显式失败，不创建额度、不覆盖原数�
   const invalidDb = Buffer.from('not a SQLite database');
   fs.writeFileSync(env.TOMORROW_BILLING_DB, invalidDb);
   reject(remaining(), 'billing.storage_error', 503);
+  reject(ledger.usageSummary({ actor: ownerA, env, now: time }), 'billing.storage_error', 503);
+  reject(ledger.sweepStaleUsageDispatches({ actor: ownerA, env, now: time }), 'billing.storage_error', 503);
   reject(begin('bad-database'), 'billing.storage_error', 503);
   reject(settle('bad-database', 'confirmed', 1), 'billing.storage_error', 503);
   assert.deepEqual(fs.readFileSync(env.TOMORROW_BILLING_DB), invalidDb);
+});
+
+test('超时核对限定账号和十分钟边界；空库与关态扫描均不建库', (t) => {
+  const { env, begin } = fixture(t);
+  const at = time + 600_000;
+  const sweep = (actor, now, options = {}) => ledger.sweepStaleUsageDispatches({ actor, env, now, ...options });
+  assert.equal(must(sweep(ownerA, at)).changed, 0);
+  reject(sweep(undefined, at), 'billing.invalid_input', 400);
+  reject(sweep(ownerA, at, { timeoutMs: -1 }), 'billing.invalid_input', 400);
+  assert.equal(fs.existsSync(env.TOMORROW_BILLING_DB), false);
+  for (const actor of [ownerA, ownerB]) must(begin('stale', 'chat_runs', 1, { actor }));
+  assert.equal(must(sweep(ownerA, at - 1)).changed, 0);
+  assert.equal(must(sweep(ownerA, at, { env: { ...env, TOMORROW_BILLING_ENABLED: '0' } })).enabled, false);
+  assert.equal(must(sweep(ownerA, at)).changed, 1);
+  assert.equal(must(sweep(ownerA, at)).changed, 0);
+  assert.equal(must(sweep(ownerB, at)).changed, 1);
+});
+
+test('下一次实际申领自动收口上一账期的遗留预占，晚到的回执仍结回原期', (t) => {
+  const { env, begin, settle } = fixture(t);
+  const later = time + 600_001;
+  must(begin('previous', 'chat_runs', 4));
+  must(begin('current', 'chat_runs', 2, { now: later }));
+  const replay = must(begin('previous', 'chat_runs', 4, { now: time }));
+  assert.deepEqual([replay.shouldDispatch, replay.usage.state], [false, 'unknown']);
+  must(settle('previous', 'confirmed', 3, { now: later }));
+  const snapshot = (now) => must(ledger.usageSummary({ actor: ownerA, env, now })).billing;
+  const firstDay = snapshot(time);
+  const nextDay = snapshot(later);
+  assert.deepEqual([firstDay.used, firstDay.reserved], [3, 0]);
+  assert.deepEqual([nextDay.used, nextDay.reserved], [0, 2]);
 });

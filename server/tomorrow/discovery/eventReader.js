@@ -1,17 +1,8 @@
 // 照见和其他事件消费者只读取仍有依据的源事件。
-import path from 'node:path';
 import { loadState, resolveStatePath } from '../feedback.js';
+import { ensureSqlite } from '../../store/sqlite.js';
 
-const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
-
-export function discoveryDb() {
-  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
-  const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
-  const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
-  db.exec('PRAGMA busy_timeout = 3000');
-  globalThis.__todaySqlite = db;
-  return db;
-}
+export const discoveryDb = ensureSqlite;
 
 // 一次读取该 actor 的 JSON 权威记录。读取失败时仍可展示没有引用反馈的事件或候选。
 export function currentFeedbackIds(actor) {
@@ -38,14 +29,20 @@ export function listEventsFor(actor, { limit = 500, feedbackIds = currentFeedbac
   const db = discoveryDb();
   try {
     return db.prepare(`
-      SELECT e.*
+      SELECT e.*,
+        CASE WHEN e.unique_count>0 THEN (SELECT json_group_array(DISTINCT fingerprint)
+         FROM tomorrow_event_evidence WHERE event_id=e.event_id) ELSE '[]' END AS source_fingerprints
       FROM tomorrow_events e WHERE e.actor=? AND ${CURRENT_EVENT_SQL} ORDER BY e.recorded_at DESC LIMIT ?
     `).all({ feedbackIds }, actor, limit).map((r) => {
       let tags = {};
       try { tags = JSON.parse(r.tags_json || '{}'); } catch (_) {}
       const topicKey = (tags.T1 && tags.T1.value) || String((r.identity_key || '').split('|')[0] || '');
       const { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count = 1 } = r;
-      return { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count, topicKey, tags };
+      return {
+        event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at,
+        observation_count, evidence_count: r.evidence_count, unique_count: r.unique_count,
+        sourceFingerprints: JSON.parse(r.source_fingerprints), freshUntil: r.fresh_until, topicKey, tags,
+      };
     });
   } catch (_) {
     return [];

@@ -3,11 +3,33 @@
 // 与 lib/scheduler 的 tick 挂钩预留（返回 tick 字段供未来守护循环消费），本批不启动任何定时器。
 // 抑制表联动：suppressions 为屏蔽链（B1 6b.1 观测→标记→拦截→可查可改）第 3 步的拦截输出（topicKey 集合），
 // 命中主题的推送不进队列、列入 suppressed（可查可改，绝不静默丢）。
-export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressions = [], now = Date.now } = {}) {
+export const SELECTION_STRATEGIES = Object.freeze(['none', 'model_priority', 'aged_fairness']);
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function selectByStrategy(candidates, { strategy = 'none', now = Date.now(), limit = 1, maxWaitMs = WEEK_MS } = {}) {
+  const count = Math.max(0, Math.trunc(limit));
+  if (strategy !== 'aged_fairness' && strategy !== 'model_priority') return candidates.slice(0, count);
+  const threshold = Number.isFinite(maxWaitMs) && maxWaitMs >= 0 ? maxWaitMs : WEEK_MS;
+  const ranked = candidates.map((candidate) => {
+    const queuedAt = typeof candidate.queuedAt === 'string' ? Date.parse(candidate.queuedAt) : candidate.queuedAt;
+    const wait = Number.isFinite(queuedAt) && queuedAt <= now ? now - queuedAt : -1;
+    const score = Number.isFinite(candidate.score) ? candidate.score : -Infinity;
+    return { candidate, wait, score, overdue: wait >= threshold };
+  });
+  ranked.sort((a, b) => {
+    if (strategy === 'model_priority') return b.score - a.score || 0;
+    if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+    if (a.overdue && a.wait !== b.wait) return b.wait - a.wait;
+    return b.score - a.score || b.wait - a.wait;
+  });
+  return ranked.slice(0, count).map(({ candidate }) => candidate);
+}
+
+export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressions = [], now = Date.now, strategy, maxWaitMs } = {}) {
   const nowVal = typeof now === 'function' ? now() : now;
   const nowMs = Number.isFinite(nowVal) ? nowVal : Date.now();
   const suppSet = new Set(Array.isArray(suppressions) ? suppressions : []);
-  const pushQueue = [];
+  const candidates = [];
   const questionQueue = [];
   const suppressed = [];
 
@@ -20,7 +42,7 @@ export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressi
     if (t.topicKey && suppSet.has(t.topicKey)) {
       suppressed.push({ type: 'shielded', taskId: entry.taskId, topicKey: t.topicKey, reason: '屏蔽链拦截（可查可改）' });
     } else {
-      pushQueue.push(entry);
+      candidates.push({ entry, score: t.score, queuedAt: t.queuedAt ?? t.createdAt });
     }
   }
 
@@ -36,6 +58,7 @@ export function buildProactiveSnapshot({ tasks = [], quotaCounts = [], suppressi
     });
   }
 
+  const pushQueue = selectByStrategy(candidates, { strategy, now: nowMs, maxWaitMs, limit: candidates.length }).map(({ entry }) => entry);
   const pending = pushQueue.length + questionQueue.length;
   return {
     object: 'proactiveSnapshot',

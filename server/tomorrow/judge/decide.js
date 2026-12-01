@@ -9,11 +9,12 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
-import { judge4, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
+import { judge4, importanceOf, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
 import { tagsOfTask } from './itemTags.js';
 import { tagBehavior } from './behaviorTag.js';
 import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
 import { createWakeStore } from './wakeStore.js';
+import { cardFeedbackItem } from '../cardFeedbackReasons.js';
 import { briefOf } from '../brief.js';
 import { shadowFor, topicTextOfTask } from '../feedbackShadow.js';
 import { applyFeedbackDecision } from '../feedbackDecision.js';
@@ -221,10 +222,11 @@ export function decideTask(t, ctx) {
     taskState,
     deferredUntil: taskState === 'deferred' ? (tsRec.deferredUntil || null) : null,
     feedbackKinds: kinds,
-    feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map((f) => ({ id: f.feedbackId, kind: f.kind })),
+    feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map(cardFeedbackItem),
     shadow,
     feedbackPolicy,
     judgment: {
+      importance: judged?.importance ?? importanceOf(tags),
       order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: win.bumped ? '优先查看' : win.overdue ? '已过到期时间' : WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ ...win, leaning, combined }) }; })(),
       engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
       group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),

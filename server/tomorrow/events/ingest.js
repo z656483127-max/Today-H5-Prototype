@@ -66,7 +66,12 @@ export function recordPlanConfirmed({ actor, run, task }) {
     if (p && p.name) project.push({ target: 'relation', targetId: p.name });
   }
   project.push({ target: 'state', targetId: 'load' });
+  const evidence = draft.evidence || task?.result?.evidence;
+  // A frozen, traceable plan input is one source even when several items quote it.
+  const planEvidence = evidence?.sourceText && run?.id && !evidence.sourceFingerprint
+    ? { ...evidence, sourceFingerprint: 'run:' + run.id } : evidence;
   const res = recordEvent({
+    evidence: planEvidence, freshUntil: task?.result?.freshUntil || evidence?.freshUntil,
     actor, channel: 'plan', occurredAt: (firstWhen ? dueOf(firstWhen).dueAt : null) || new Date().toISOString(),
     text, tags, depth: depthOf({ hasProjection: project.length > 0, tags, channel: 'plan' }), project,
   });

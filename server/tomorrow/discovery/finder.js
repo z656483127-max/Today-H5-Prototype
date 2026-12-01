@@ -82,5 +82,11 @@ export function findCandidates({ events = [], facts = [], actor = '', now = Date
     out.push(mk('change', 'achieve', '「' + key + '」你最近常提——要我把它当成长期关心的吗？', arr.map((e) => e.event_id)));
   }
 
-  return out.slice(0, 10);
+  // Preserve rule order inside each group. Legacy evidence with unknown freshness stays eligible.
+  const stale = [], current = [];
+  for (const candidate of out) {
+    const expired = candidate.basis.length > 0 && candidate.basis.every(id => Date.parse(byId.get(id)?.freshUntil) <= now);
+    (expired ? stale : current).push(candidate);
+  }
+  return [...current, ...stale].slice(0, 10);
 }

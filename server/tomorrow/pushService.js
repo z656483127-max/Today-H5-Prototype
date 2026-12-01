@@ -169,12 +169,12 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
   const filePath = pushStorePath(env);
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => {
-    if (!fs.existsSync(filePath)) return { ok: true, state: emptyState() };
     try {
       const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (!s || s.version !== PUSH_STORE_VERSION || !Array.isArray(s.subs) || !Array.isArray(s.sent)) throw new Error('invalid push store');
+      if (!s || s.version !== PUSH_STORE_VERSION || !Array.isArray(s.subs) || !Array.isArray(s.sent) || !s.sent.every(key => typeof key === 'string')) throw new Error('invalid push store');
       return { ok: true, state: s };
     } catch (e) {
+      if (e?.code === 'ENOENT') return { ok: true, state: emptyState() };
       return { ok: false, error: 'push store 损坏：' + String((e && e.message) || e) };
     }
   };
@@ -227,6 +227,11 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       if (!cur.ok) return [];
       return cur.state.subs.filter((s) => s.actor === actor);
     },
+    deliverySnapshot(actor) {
+      const cur = read();
+      if (!cur.ok) return { ok: false, code: 'push.storage_error', message: '无法核对推送记录，本轮停止发送' };
+      return { ok: true, subscriptions: cur.state.subs.filter((s) => s.actor === actor), sentKeys: new Set(cur.state.sent) };
+    },
     upsertSubscription({ actor, subscription }) {
       if (!actor || typeof actor !== 'string') return { ok: false, code: 'invalid_input', message: 'actor required' };
       if (!validSubscription(subscription)) return { ok: false, code: 'invalid_input', message: '订阅非法：需 https endpoint 与 keys.p256dh/auth' };
@@ -270,7 +275,11 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       return ['push', actor, taskId, d.toLocaleDateString('sv-SE')].join('|');
     },
     async deliver({ actor, payload, target, dedupKey, vapid }) {
-      const subs = this.listByActor(actor);
+      // Recheck just before dispatch, while reading the subscriptions required for that send.
+      const snapshot = this.deliverySnapshot(actor);
+      if (!snapshot.ok) return snapshot;
+      if (snapshot.sentKeys.has(dedupKey)) return { ok: true, sent: 0, reason: 'dedup', removed: 0 };
+      const subs = snapshot.subscriptions;
       if (!subs.length) return { ok: true, sent: 0, reason: 'no_subscriptions', removed: 0 };
       const body = { ...payload, url: target };
       let sent = 0;

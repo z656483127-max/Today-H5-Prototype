@@ -10,6 +10,15 @@
 // 补答（clarifyRun）追加的说明行进 sourceText/quotes，不进 refs（refs 只描述原始条目）。
 export const EVIDENCE_TTL_MS = 24 * 3600 * 1000;
 
+export function evidenceFreshUntil(evidence, stored) {
+  for (const value of [evidence?.freshUntil, stored]) {
+    if (typeof value === 'string' && Number.isFinite(Date.parse(value))) return value;
+  }
+  const at = typeof evidence?.occurredAt === 'string' ? Date.parse(evidence.occurredAt) : NaN;
+  const expires = new Date(at + EVIDENCE_TTL_MS);
+  return Number.isFinite(expires.getTime()) ? expires.toISOString() : null;
+}
+
 export function buildEvidence({ sourceText, quotes, refs = [], url = null, occurredAt = null, now = Date.now }) {
   const occ = occurredAt || new Date(typeof now === 'function' ? now() : now).toISOString();
   return {
@@ -18,7 +27,7 @@ export function buildEvidence({ sourceText, quotes, refs = [], url = null, occur
     refs: Array.isArray(refs) ? refs.filter((x) => typeof x === 'string') : [],
     url: typeof url === 'string' && url ? url : null,
     occurredAt: occ,
-    freshUntil: new Date(Date.parse(occ) + EVIDENCE_TTL_MS).toISOString(),
+    freshUntil: evidenceFreshUntil({ occurredAt: occ }),
   };
 }
 
@@ -33,6 +42,6 @@ export function normalizeEvidence(e) {
     refs: Array.isArray(e.refs) ? e.refs.filter((x) => typeof x === 'string') : [],
     url: typeof e.url === 'string' && e.url ? e.url : null,
     occurredAt: typeof e.occurredAt === 'string' && e.occurredAt ? e.occurredAt : null,
-    freshUntil: typeof e.freshUntil === 'string' && e.freshUntil ? e.freshUntil : null,
+    freshUntil: evidenceFreshUntil(e),
   };
 }

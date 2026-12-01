@@ -69,6 +69,38 @@ const seedTask = (text) => {
 
 test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
 
+test('卡片反馈十二种原因通过 POST → Feed → 撤回读回；非法码不落盘，旧客户端仍可省略', async () => {
+  const taskId = seedTask('核对卡片反馈原因').id;
+  const feed = await route('feed');
+  const get = async () => (await call(await feed.GET(mk('GET', '/api/tomorrow/feed')))).body;
+  const post = reasonCode => feedbackRoute.POST(mk('POST', '/api/tomorrow/feedback', {
+    body: { taskId, kind: 'dismiss', reasonCode },
+  })).then(call);
+  const catalog = (await get()).cardFeedbackReasons;
+  const codes = 'incorrect poor_wording irrelevant incoherent unsupported_fact over_selected under_selected wrong_urgency_expression bug effect unresolved non_actionable'.split(' ');
+  assert.deepEqual(Object.keys(catalog).sort(), [...codes].sort());
+  for (const code of codes) {
+    const r = await post(code);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.feedback.reasonCode, code);
+  }
+  assert.equal((await post('constructor')).status, 400);
+  assert.equal((await post(null)).status, 400);
+  const loadCard = async () => (await get()).items.find(it => it.id === taskId);
+  const card = await loadCard();
+  assert.equal(card.decision, 'skip');
+  assert.equal(card.feedbackItems.length, codes.length);
+  assert.deepEqual(card.feedbackItems.map(f => f.reasonCode).sort(), [...codes].sort());
+  for (const f of card.feedbackItems) assert.equal(f.reasonLabel, catalog[f.reasonCode]);
+  const id = card.feedbackItems[0].id;
+  assert.equal((await feedbackIdRoute.DELETE(mk('DELETE', '/api/tomorrow/feedback/' + id), p(id))).status, 200);
+  assert.equal((await loadCard()).feedbackItems.length, 11);
+  const legacy = await post(undefined);
+  assert.equal(legacy.status, 200);
+  assert.deepEqual((await loadCard()).feedbackItems.find(f => f.id === legacy.body.feedback.feedbackId),
+    { id: legacy.body.feedback.feedbackId, kind: 'dismiss' });
+});
+
 // ---------- tasks ----------
 test('tasks GET：无会话 → 401', async () => {
   const r = await call(await tasksRoute.GET(mk('GET', '/api/tomorrow/tasks', { token: null })));
@@ -294,6 +326,9 @@ test('内测主链：确认、同一任务的事件和 Feed、反馈撤回一起
   assert.match(event.tags.behavior.basis, /明天/);
   assert.equal(event.tags.behavior.source, 'rule');
   assert.ok(event.tags.T5);
+  assert.ok(event.evidence_count >= 1);
+  assert.equal(event.unique_count, 1, '同一冻结草案同一来源');
+  assert.equal(event.freshUntil, saved.body.task.result.evidence.freshUntil);
   const detail = await call(await taskIdRoute.GET(mk('GET', '/api/tomorrow/tasks/' + taskId), pTask(taskId)));
   assert.equal(detail.body.task.executionStatus, 'succeeded');
   const card = async () => {

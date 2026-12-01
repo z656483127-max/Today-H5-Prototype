@@ -1,3 +1,4 @@
+import { CARD_FEEDBACK_REASONS } from '@/server/tomorrow/cardFeedbackReasons';
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
@@ -147,6 +148,7 @@ export async function GET(request) {
   const subscriptionMatch = subscriptionsOfFeed(items);
   const payload = {
     object: 'feed',
+    cardFeedbackReasons: CARD_FEEDBACK_REASONS,
     // 九态投递映射（additive）：卡片级四态 decision → deliveryState（suppressed 由屏蔽链压住标记给出）
     items: items.map((i) => ({
       ...i,

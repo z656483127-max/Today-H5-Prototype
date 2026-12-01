@@ -29,6 +29,37 @@ test('R1 重复：同一人物不同句子也聚合（聚合键=人物段）', (
   assert.ok(rep.text.includes('王总'));
 });
 
+test('新鲜度在截取前生效：旧推断保留，含一条新依据和未知时效的候选仍可入选', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const expired = new Date(now).toISOString(), current = new Date(now + 1).toISOString();
+  const events = [];
+  for (let i = 0; i < 12; i++) {
+    for (let j = 0; j < 2; j++) events.push(mk({ event_id: i + '-' + j, identity_key: '主题' + i + '|',
+      freshUntil: i === 11 && j === 1 ? current : i === 10 ? null : expired }));
+  }
+  const out = findCandidates({ events, actor: 'u1', now });
+  assert.equal(out.length, 10);
+  assert.deepEqual(out.slice(0, 2).map(c => c.basis[0]), ['10-0', '11-0']);
+  assert.ok(out.some(c => c.basis.includes('0-0')), '过期只降排');
+});
+
+test('已保存的照见候选随时钟自然降排，混合新旧依据仍有效，降排先于 limit', (t) => {
+  const { db, event } = discoveryFixture(t);
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  for (const [id, ms] of [['old', 0], ['fresh', 1]]) {
+    event(id, 'memory');
+    db.prepare('UPDATE tomorrow_events SET fresh_until=? WHERE event_id=?').run(new Date(now + ms).toISOString(), id);
+  }
+  const candidates = [['c-old', ['old']], ['c-mixed', ['old','fresh']]].map(([candidateId, basis]) =>
+    ({ candidateId, basis, kind: 'change', category: 'achieve', text: '待确认' }));
+  assert.equal(saveCandidates({ actor: 'u1', candidates }).saved, 2);
+  const read = time => listPending({ actor: 'u1', now: time, limit: 1 })[0];
+  assert.equal(read(now).candidateId, 'c-mixed');
+  assert.equal(read(now).evidenceExpired, false);
+  assert.equal(read(now + 1).evidenceExpired, true);
+  assert.equal(listPending({ actor: 'u1', now }).length, 2);
+});
+
 test('R2 拉扯：taboo supersedes memory → tug 候选（助你）', () => {
   const mem = mk({ event_id: 'evt-mem', channel: 'memory', text: '我喜欢奶茶' });
   const taboo = mk({ event_id: 'evt-taboo', channel: 'taboo', supersedes: 'evt-mem', text: '别再提奶茶', identity_key: '奶茶|' });
@@ -86,12 +117,13 @@ test('上限 10 条', () => {
 });
 
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { saveCandidates, listPending, decideCandidate } from './candidateStore.js';
 import { listEventsFor } from './eventReader.js';
 import { graduateCandidate } from './graduate.js';
+import { migrate } from '../../store/sqlite.js';
 
 function discoveryFixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'tomorrow-discovery-'));
@@ -116,9 +148,7 @@ function discoveryFixture(t) {
     else globalThis.__todaySqlite = previous;
     db.close();
   });
-  for (const migration of ['031_tomorrow_events.sql', '034_insight_candidates.sql']) {
-    db.exec(readFileSync(new URL('../../data/migrations/' + migration, import.meta.url), 'utf8'));
-  }
+  migrate(db);
   const now = new Date().toISOString();
   const insert = db.prepare("INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, depth) VALUES (?, ?, '工作|', ?, ?, ?, 'mid')");
   const event = (id, channel = 'feedback', actor = 'u1') => insert.run(id, actor, channel, now, now);

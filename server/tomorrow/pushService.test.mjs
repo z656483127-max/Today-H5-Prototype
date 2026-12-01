@@ -209,3 +209,22 @@ test('P1 deliver：假 endpoint 捕获请求；404/410 自动清订阅；未订�
   assert.equal(none.sent, 0);
   assert.equal(none.reason, 'no_subscriptions');
 });
+
+test('批次筛选后并发标记已发或账本损坏时，发送前复读，替身零调用', async () => {
+  let calls = 0;
+  const svc = createPushService({
+    env: { PUSH_SUBSCRIPTIONS_PATH: path.join(dir, 'dispatch-guard.json') },
+    fetchImpl: async () => { calls++; return { status: 201 }; },
+  });
+  const actor = 'snapshot-owner';
+  const dedupKey = svc.dedupKeyOf({ actor, taskId: 'task', nowMs: Date.now() });
+  const keys = vapidKeysFromEnv();
+  const request = { actor, payload: { title: '提醒' }, target: '/x', dedupKey, vapid: { ...keys, subject: 'mailto:a@b.c' } };
+  assert.equal(svc.upsertSubscription({ actor, subscription: { endpoint: 'https://push.example/test', keys: { p256dh: subPub, auth: subAuth } } }).ok, true);
+  assert.equal(svc.deliverySnapshot(actor).sentKeys.has(dedupKey), false);
+  assert.equal(svc.markSent(dedupKey).ok, true);
+  assert.equal((await svc.deliver(request)).reason, 'dedup');
+  fs.writeFileSync(svc.filePath, '{');
+  assert.equal((await svc.deliver(request)).code, 'push.storage_error');
+  assert.equal(calls, 0);
+});

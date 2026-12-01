@@ -4,22 +4,11 @@
 //   - JSON 域先写、事件后写（事件失败只丢溯源，不丢用户数据）
 //   - 幂等：eventId 由 identityKey 派生，INSERT OR IGNORE
 //   - 规则5：14 天内真超集 → supersedes 旧事件（不新建）
-import path from 'node:path';
 import { ensureSqlite } from '../../store/sqlite.js';
 import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
 import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { shouldBumpObservation } from './counts.js';
-
-const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
-
-function getDb() {
-  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
-  const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
-  const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
-  db.exec('PRAGMA busy_timeout = 3000');
-  globalThis.__todaySqlite = db;
-  return db;
-}
+import { eventObservation } from './observation.js';
 
 function nowIso() { return new Date().toISOString(); }
 
@@ -27,9 +16,12 @@ function nowIso() { return new Date().toISOString(); }
 // tags：9 维标签对象 { T1..T9 }，每维 {value, why, source}
 // project: [{target, targetId}]
 // forceNew：true 时跳过幂等（版本链等每次都要一条的事件）——eventId 带唯一后缀
-export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null, memoryId = null } = {}) {
+export function recordEvent(input = {}) {
+  const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, tags = {}, depth = 'shallow', supersedes = null, project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
-  const db = getDb();
+  let db;
+  try { db = ensureSqlite(); }
+  catch (e) { return { ok: false, code: 'event_write_failed', error: String(e?.message || e) }; }
   const t1 = (tags.T1 && tags.T1.value) || '';
   const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
   const t3 = (tags.T3 && tags.T3.dayKey) || '';
@@ -51,13 +43,26 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
   } catch (_) { /* 表不存在等容错：事件写入尽力而为，不影响业务 */ }
 
   const finalSupersedes = supersedes || link.supersedes;
+  let writing = false;
   try {
+    const observation = eventObservation(input, recordedAt);
+    db.exec('SAVEPOINT record_observation');
+    writing = true;
     const insertRes = db.prepare(
-      'INSERT OR IGNORE INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision) VALUES (?,?,?,?,?,?,?,?,?,?,1)'
-    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags || {}), depth, finalSupersedes);
+      'INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision, evidence_count, unique_count, fresh_until) VALUES (?,?,?,?,?,?,?,?,?,?,1,0,0,?) ON CONFLICT(event_id) DO NOTHING'
+    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags || {}), depth, finalSupersedes, observation.freshUntil);
     // M05 三计数：幂等命中已有事件（changes===0）→ 同一源头又被看到一次，observation_count+1
     if (shouldBumpObservation(insertRes.changes)) {
-      db.prepare('UPDATE tomorrow_events SET observation_count = observation_count + 1 WHERE event_id = ?').run(eventId);
+      const updated = db.prepare(`
+        UPDATE tomorrow_events SET observation_count = observation_count + 1,
+          fresh_until = MAX(COALESCE(fresh_until, ''), ?)
+        WHERE event_id = ? AND actor = ? AND deleted_at IS NULL
+      `).run(observation.freshUntil, eventId, actor);
+      if (!updated.changes) throw new Error('event unavailable');
+    }
+    if (observation.fingerprints.length) {
+      const append = db.prepare('INSERT INTO tomorrow_event_evidence (event_id, fingerprint) VALUES (?, ?)');
+      for (const fingerprint of observation.fingerprints) append.run(eventId, fingerprint);
     }
     for (const p of (project || [])) {
       if (p && p.target && p.targetId) {
@@ -79,9 +84,11 @@ export function recordEvent({ actor, channel, occurredAt, recordedAt = nowIso(),
     if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }
     const body = bodyStateOf(selfReport);
     if (body) { try { bumpDayState({ actor, field: 'bodyState', value: { value: body, at: String(recordedAt) } }); } catch(_) {} }
+    db.exec('RELEASE record_observation');
     return { ok: true, eventId, identityKey, supersedes: finalSupersedes, linkMode: link.mode };
   } catch (e) {
-    return { ok: false, error: String((e && e.message) || e) };
+    if (writing) db.exec('ROLLBACK TO record_observation; RELEASE record_observation');
+    return { ok: false, code: e instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String((e && e.message) || e) };
   }
 }
 
@@ -186,8 +193,8 @@ export function retireFeedbackProjection({ actor, feedbackId, ownerRecord = fals
 // 真删（墓碑）：text 置 NULL + 留删除记录；级联投影
 export function deleteEvent({ actor, eventId, reason = 'user_explicit' } = {}) {
   if (!actor || !eventId) return { ok: false, error: 'actor/eventId required' };
-  const db = getDb();
   try {
+    const db = ensureSqlite();
     const now = nowIso();
     db.prepare("UPDATE tomorrow_events SET text = NULL, deleted_at = ?, delete_reason = ? WHERE event_id = ? AND actor = ? AND deleted_at IS NULL")
       .run(now, reason, eventId, actor);
@@ -207,9 +214,9 @@ export function deleteEvent({ actor, eventId, reason = 'user_explicit' } = {}) {
 //   projections 反查 event_id → 墓碑（text 置 NULL + deleted_at）→ 级联删投影 → 删除动作记 system 事件
 export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit' } = {}) {
   if (!actor || !target || targetId == null) return { ok: false, error: 'actor/target/targetId required' };
-  const db = getDb();
   const removed = [];
   try {
+    const db = ensureSqlite();
     const projs = db.prepare('SELECT p.event_id FROM tomorrow_projections p JOIN tomorrow_events e ON e.event_id=p.event_id WHERE e.actor=? AND p.target=? AND p.target_id=? AND p.removed_at IS NULL').all(actor, target, String(targetId));
     for (const p of projs) {
       const r = deleteEvent({ actor, eventId: p.event_id, reason });

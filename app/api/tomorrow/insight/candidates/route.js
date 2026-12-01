@@ -19,7 +19,7 @@ export function GET(request) {
     // 缓存含已撤回证据时重算，整次读取复用同一份反馈快照。
     const feedbackIds = currentFeedbackIds(actor);
     let pending = listPending({ actor, feedbackIds });
-    if (!pending.length || hasStalePending({ actor, feedbackIds })) {
+    if (!pending.length || pending.some(c => c.evidenceExpired) || hasStalePending({ actor, feedbackIds })) {
       const events = listEventsFor(actor, { feedbackIds });
       const mem = createMemoryStore();
       const facts = (mem.list({ actor, scope: 'global' }).items || []).filter((f) => (f.type || 'fact') === 'fact');

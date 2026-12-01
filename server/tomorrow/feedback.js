@@ -29,8 +29,10 @@
 import fs from 'node:fs';
 import { authnEnabled } from './authn/config.js';
 import path from 'node:path';
+import { CARD_FEEDBACK_REASONS } from './cardFeedbackReasons.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { decodeMessageReaction, normalizeStoredReaction } from './messageReactions.js';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 import { normalizeQualityTags } from './qualityTags.js';
 
@@ -334,7 +336,8 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, qualityTags, qualityTopic = null }, { project, quality: vote } = {}) {
+    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
+      reactionCode, conversationId = 'main' }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
       const tid = taskId ? String(taskId) : null;
@@ -344,11 +347,20 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       if (!tid && !th && !mid) return { ok: false, ...err('invalid_input', 'taskId、theme 或 msgId 至少一个') };
       // kind 特化校验（2026-11-30 统一反馈模型）
       if (kind === 'rating' && rating !== 'up' && rating !== 'down') return { ok: false, ...err('invalid_input', 'rating 须为 up/down') };
-      if (kind === 'reaction' && (typeof emoji !== 'string' || !emoji)) return { ok: false, ...err('invalid_input', 'reaction 需 emoji') };
+      const reaction = kind === 'reaction' ? decodeMessageReaction({ reactionCode, emoji }) : null;
+      if (kind === 'reaction' && (!mid || !reaction || typeof conversationId !== 'string'
+          || !/^[A-Za-z0-9._-]{1,100}$/.test(conversationId))) {
+        return { ok: false, ...err('invalid_input', '消息回应、消息编号或会话编号无效') };
+      }
+      if (reasonCode !== undefined && (
+        !['dismiss', 'not_interested'].includes(kind) || !(tid || th)
+        || typeof reasonCode !== 'string' || !Object.hasOwn(CARD_FEEDBACK_REASONS, reasonCode)
+      )) return { ok: false, ...err('invalid_input', '卡片反馈原因无效') };
       const quality = normalizeQualityTags({ kind, rating, reasons, qualityTags });
       if (!quality.ok) return quality;
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString() };
+      if (reasonCode !== undefined) rec.reasonCode = reasonCode;
       if (mid) rec.msgId = mid;
       if (target) rec.target = String(target);
       if (quality.tags.length) rec.qualityTags = quality.tags;
@@ -359,7 +371,9 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
         if (comment) rec.comment = String(comment).slice(0, 500);
       }
       if (kind === 'reaction') {
-        rec.emoji = String(emoji);
+        if (reaction.code) rec.reactionCode = reaction.code;
+        rec.emoji = reaction.emoji;
+        rec.conversationId = conversationId;
         rec.by = by === 'ai' ? 'ai' : 'user';
       }
       const qualityVote = validQuality(vote);
@@ -367,12 +381,24 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       const accountMode = authnEnabled();
       const sameId = (f) => f.feedbackId === id && (!accountMode || f.actor === actor);
       const w = commit((s) => {
-        if (s.feedbacks.some(sameId)) return { error: conflict };
+        const existing = s.feedbacks.find(sameId);
+        if (existing) {
+          if (kind === 'reaction' && !qualityVote && isDeepStrictEqual(
+            normalizeStoredReaction({ ...existing, createdAt: rec.createdAt }), normalizeStoredReaction(rec))) {
+            return { unchanged: true, result: { feedback: existing, created: false } };
+          }
+          return { error: conflict };
+        }
+        if (kind === 'reaction' && s.feedbacks.some((f) => f.kind === kind && f.actor === actor && f.msgId === mid
+            && (f.conversationId || 'main') === conversationId && f.by === rec.by)) {
+          return { error: { ok: false, ...err('conflict', '这条消息已有回应，请先撤回') } };
+        }
         const pending = s.pendingFeedbacks.find((p) => sameId(p.feedback));
         if (pending) {
           // Retries must describe the original request, including its owner and optional vote.
           rec.createdAt = pending.feedback.createdAt;
-          if (!project || !isDeepStrictEqual(pending, { feedback: rec, vote: qualityVote })) return { error: conflict };
+          if (!project || !isDeepStrictEqual(normalizeStoredReaction(pending.feedback), normalizeStoredReaction(rec))
+              || !isDeepStrictEqual(pending.vote, qualityVote)) return { error: conflict };
         }
         if (project) {
           // Persist an invisible intent before crossing into SQLite. A crash between either

@@ -264,6 +264,7 @@ test('链② 执行未成功 → skip（EXEC_FAILED）', () => {
 test('链③ 忽略 → skip，理由可撤回', () => {
   const it = D.decideTask(t1, baseCtx({ fbS: fakeFb({ kinds: { 'plan-a': ['dismiss'] } }) }));
   assert.equal(it.decision, 'skip'); assert.match(it.reason, /你之前忽略过/); assert.equal(it.judgment.group, 'USER_MARKED');
+  assert.equal(it.judgment.importance, 'important');
 });
 test('链③ 不感兴趣 → skip', () => {
   const it = D.decideTask(t1, baseCtx({ fbS: fakeFb({ kinds: { 'plan-a': ['not_interested'] } }) }));
@@ -365,9 +366,9 @@ const feedRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomo
 const { createSceneStore } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'sceneContext.js')).href);
 const TOKEN = auth.issueSession('demo-operator');
 const req = (hdr = {}) => ({ method: 'GET', url: 'http://x/api/tomorrow/feed', headers: { get: (k) => { k = String(k).toLowerCase(); return k === 'x-p5-session' ? TOKEN : (hdr[k] ?? null); } } });
-function seed(id, title, when = null) {
+function seed(id, title, when = null, createdAt) {
   store.tasks.remove(id);
-  store.tasks.create({ id, name: title, description: title, status: 'queued', taskType: 'plan' });
+  store.tasks.create({ id, name: title, description: title, status: 'queued', taskType: 'plan', createdAt });
   const cl = store.tasks.claimQueued({ now: Date.now(), leaseMs: 60000, workerId: 'w', taskId: id });
   store.tasks.finishRun({ taskId: id, leaseToken: cl.lease_token, status: 'succeeded', result: { title, items: [{ what: title, when }], uncertainties: [], evidence: { sourceText: title, quotes: [title] }, runId: 'run-' + id } });
 }
@@ -381,6 +382,8 @@ test('feed 路由：返回 judgment（engine/params/source/counts/silent），�
   assert.equal(r.status, 200);
   assert.equal(b.judgment.engine, 'judge4');
   assert.ok(b.judgment.counts && b.judgment.source);
+  assert.equal(b.items.find((it) => it.id === 'plan-r1').judgment.importance, 'important');
+  assert.equal(b.items.find((it) => it.id === 'plan-r2').judgment.importance, 'not_important');
   for (const it of b.items) { assert.ok(it.judgment && it.judgment.steps.length >= 1); assert.equal(it.judgment.tags.rel, 'core'); }
 });
 test('feed 路由：GET 零写入（状态目录前后一致）', { skip }, async () => {
@@ -502,4 +505,52 @@ test('由近期打断或身体状态推断的参数不覆盖显式选择，也�
   assert.equal(selected.source.timing, 'explicit');
   assert.equal(selected.timingWhy, undefined);
   assert.equal(selected.params.capacity, 'ok');
+});
+
+test('手动与守护共用的候选入口：超出最近 100 条的老任务仍能参与公平排序，延后任务始终拦住', async (t) => {
+  const { readPushCandidates } = await import('../pushCandidates.js');
+  const actor = 'fairness-test';
+  const now = new Date(2026, 11, 1, 12).getTime();
+  const oldId = 'fair-old', deferredId = 'fair-deferred', recentId = 'fair-recent';
+  const fillers = Array.from({ length: 100 }, (_, index) => 'fair-filler-' + index);
+  t.after(() => { for (const id of [oldId, deferredId, recentId, ...fillers]) store.tasks.remove(id); });
+  seed(oldId, '等待中的旧任务', null, '2000-01-01T00:00:00.000Z');
+  seed(deferredId, '已经点过稍后', null, '1999-01-01T00:00:00.000Z');
+  store.tasks.update(deferredId, { disposition: 'deferred' });
+  for (const id of fillers) store.tasks.create({ id, name: '非推送任务', taskType: 'other' });
+  seed(recentId, '新任务', null, new Date(now).toISOString());
+  const legacy = readPushCandidates({ actor, now, strategy: 'none' });
+  assert.ok(legacy.entries.some(({ taskId }) => taskId === recentId));
+  assert.ok(!legacy.entries.some(({ taskId }) => taskId === oldId));
+  const ranked = readPushCandidates({ actor, now, strategy: 'aged_fairness' });
+  assert.deepEqual(ranked.entries[0], { taskId: oldId });
+  assert.ok(!ranked.entries.some(({ taskId }) => taskId === deferredId));
+  assert.ok(ranked.held.some((entry) => entry.taskId === deferredId && entry.hold));
+});
+
+test('同日已发的首批 100 个任务让出位置给第 101 个；其他 owner 与日期独立', async (t) => {
+  const { readPushCandidates } = await import('../pushCandidates.js');
+  const { createPushService } = await import('../pushService.js');
+  const pushService = createPushService({ env: { PUSH_SUBSCRIPTIONS_PATH: path.join(dir, 'fair-sends.json') } });
+  const now = new Date(2026, 11, 1, 12).getTime();
+  const actor = 'fair-deliveries';
+  const ids = Array.from({ length: 101 }, (_, i) => 'fair-send-' + i);
+  t.after(() => { for (const id of ids) store.tasks.remove(id); });
+  for (const id of ids) seed(id, '等待提醒', null, '1995-01-01T00:00:00.000Z');
+  const collect = (overrides = {}) => readPushCandidates({ actor, now, strategy: 'aged_fairness', pushService, ...overrides });
+  const first = collect();
+  assert.equal(first.entries.length, 100);
+  const pending = new Set(ids);
+  for (const { taskId } of first.entries) {
+    assert.equal(pending.delete(taskId), true);
+    assert.equal(pushService.markSent(pushService.dedupKeyOf({ actor, taskId, nowMs: now })).ok, true);
+  }
+  const fixtureIds = new Set(ids);
+  const second = collect();
+  assert.deepEqual(second.entries.filter((e) => fixtureIds.has(e.taskId)).map((e) => e.taskId), [...pending]);
+  for (const overrides of [{ actor: 'another-owner' }, { now: now + 86400000 }]) {
+    assert.equal(collect(overrides).entries.filter((e) => fixtureIds.has(e.taskId)).length, 100);
+  }
+  fs.writeFileSync(pushService.filePath, '{');
+  assert.equal(collect().ok, false);
 });

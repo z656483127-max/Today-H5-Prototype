@@ -3,9 +3,23 @@
 //       提问队列来自配额计数、tick 节拍字段、空输入、纯函数不 mutate。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildProactiveSnapshot } from './proactiveScheduler.js';
+import { buildProactiveSnapshot, selectByStrategy } from './proactiveScheduler.js';
 
 const NOW = '2026-11-28T10:00:00.000Z';
+
+test('公平阈值含等号；同为超时时更早的先，未知时间与未来时间不冒充超时', () => {
+  const now = Date.parse(NOW);
+  const candidates = [
+    { taskId: 'unknown', score: 20, queuedAt: null },
+    { taskId: 'invalid', score: 20, queuedAt: 'invalid' },
+    { taskId: 'future', score: 30, queuedAt: now + 1 },
+    { taskId: 'threshold', score: 100, queuedAt: now - 1000 },
+    { taskId: 'oldest', score: -1, queuedAt: new Date(now - 1001).toISOString() },
+  ];
+  const options = { strategy: 'aged_fairness', now, maxWaitMs: 1000, limit: 5 };
+  assert.deepEqual(selectByStrategy(candidates, options).map((c) => c.taskId), ['oldest', 'threshold', 'future', 'unknown', 'invalid']);
+  assert.deepEqual(selectByStrategy(candidates, { ...options, limit: 0 }), []);
+});
 
 test('pending 任务进推送队列；muted 永不调度', () => {
   const snap = buildProactiveSnapshot({

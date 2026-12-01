@@ -39,6 +39,7 @@ export async function POST(request) {
     taskId: body.taskId || null,
     theme,
     kind: body.kind,
+    reasonCode: body.reasonCode,
     actor: session.actor,
     msgId: typeof body.msgId === 'string' ? body.msgId : null,
     target: typeof body.target === 'string' ? body.target : null,
@@ -47,6 +48,8 @@ export async function POST(request) {
     qualityTags: body.qualityTags,
     qualityTopic,
     emoji: body.emoji,
+    reactionCode: body.reactionCode,
+    conversationId: body.conversationId,
     by: body.by,
     comment: body.comment,
   }, { project: recordFeedbackSaved, quality: body.quality });
@@ -56,5 +59,5 @@ export async function POST(request) {
     return NextResponse.json({ ok: false, object: 'error', code, message: r.message, ...(r.feedbackId ? { feedbackId: r.feedbackId } : {}) }, { status });
   }
   const qc = fb.qualityCounts({ actor: session.actor });
-  return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true, qualityCounts: qc.ok ? qc.counts : null });
+  return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: r.created, qualityCounts: qc.ok ? qc.counts : null });
 }
