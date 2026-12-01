@@ -3,6 +3,7 @@
 // 输出每维：{ value, why, source }；source ∈ 'rule'|'model'|'user'|'device'|'system'。
 // 复用（定稿 §一Q1 裁定：写明映射不扩维度）：
 //   T1 主题   ← feedbackShadow.normalizeTopicText / topicKey
+//   （口径单一来源 = feedbackShadow.topicKey（sha256 归一）；memory/retrieve.normKey（小写去空白保守实现）与 memory/inject.topicKeyOf（theme|domain|scope 回退）为兼容保留，勿合并）
 //   T3 时间锚 ← dueTime.dueOf（绝对 dueAt）+ 生命周期
 //   T6 重要度 ← itemTags.ruleTag.imp
 //   T8 情境   ← itemTags.ruleTag.ctx

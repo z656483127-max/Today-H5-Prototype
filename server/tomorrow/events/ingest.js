@@ -135,7 +135,7 @@ export function recordMemoryVersion({ actor, oldFact, newFact }) {
   } catch (_) {}
   return recordEvent({
     actor, channel: 'memory', occurredAt: new Date().toISOString(),
-    text, tags, depth: 'deep', supersedes, forceNew: true,
+    text, tags, depth: depthOf({ hasProjection: true, tags, channel: 'memory' }), supersedes, forceNew: true,
     project: newFact && newFact.factId ? [{ target: 'memory', targetId: newFact.factId }] : [],
   });
 }

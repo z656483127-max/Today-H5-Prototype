@@ -7,6 +7,8 @@ import { createSuppressionStore } from '@/server/tomorrow/suppression';
 import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
 import { buildDecideContext, decideFeed, parseStateHeader } from '@/server/tomorrow/judge/decide';
+import { feedbackSignalsOf, shouldDowngrade } from '@/server/tomorrow/judge/feedbackSignals';
+import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { createCalendarStore } from '@/server/tomorrow/calendarStore';
 import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
@@ -69,6 +71,33 @@ function dispatchOfSubscriptionHits(ids) {
   return out;
 }
 
+// ---- 反馈回流降档（学习闭环最后一环）：卡片主题命中 7 天内 not_interested 信号 → 降一档 ----
+// 审核修正（F）：只降一档且幂等——只映射 give_now→give_brief；H3 影子机制（decide.js 内部）已把
+// give_now 降为 give_brief 的，这里不再匹配（give_brief 不在 map），净效果恒为「一档」，不会连降两档。
+const FEEDBACK_DOWNGRADE = { give_now: 'give_brief' };
+const FEEDBACK_DOWNGRADE_VERDICT = { give_now: 'reform' };
+const FEEDBACK_DOWNGRADE_TEXT = '反馈回流：你最近对该主题说过「不要」→ 已降档（可撤回）';
+
+function downgradeForFeedback(item) {
+  if (!item || typeof item !== 'object') return item;
+  const next = FEEDBACK_DOWNGRADE[item.decision];
+  if (!next) return item;
+  const j = item.judgment && typeof item.judgment === 'object' ? item.judgment : {};
+  const reason = { code: 'feedback_downgrade', role: 'modifier', text: FEEDBACK_DOWNGRADE_TEXT, revocable: true };
+  return {
+    ...item,
+    decision: next,
+    reason: (item.reason ? item.reason + '；' : '') + FEEDBACK_DOWNGRADE_TEXT,
+    judgment: {
+      ...j,
+      decision: next,
+      verdict: FEEDBACK_DOWNGRADE_VERDICT[item.decision],
+      form: next === 'give_brief' ? 'one' : 'full',
+      reasons: [...(Array.isArray(j.reasons) ? j.reasons : []), reason],
+    },
+  };
+}
+
 export async function GET(request) {
   const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
   const g = guardOwner(v);
@@ -88,13 +117,23 @@ export async function GET(request) {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
     if (ds && ds.ok) dayStateApplied = dayStateToJudge({ dayStateValues: ds.values });
   } catch(_) { dayStateApplied = {}; }
+  const fbSnapshot = defaultFeedbackStore().fresh();
   const ctx = buildDecideContext({
-    actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot: defaultFeedbackStore().fresh(),
+    actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot,
     suppressionRules, scene, header: { ...parseStateHeader(request.headers.get('x-tomorrow-state')), ...dayStateApplied },
     calendarEntries: createCalendarStore().list({ actor }),
   });
   const judged = decideFeed(tasks, ctx);
   // ---- /判断调用段 ----
+  // ---- 反馈回流后处理（学习闭环最后一环）：decideFeed 之后、返回之前对 items 降档（不改 judge 内部）----
+  const feedbackSignals = feedbackSignalsOf({ feedbacks: fbSnapshot.listFeedback({ actor }) });
+  const taskTopicKeys = new Map(tasks.map((t) => [t.id, topicKey(topicTextOfTask(t))]));
+  const feedbackNow = Date.now();
+  judged.items = judged.items.map((it) => {
+    const key = taskTopicKeys.get(it.id);
+    const signal = key ? feedbackSignals[key] : null;
+    return signal && shouldDowngrade({ signal, now: feedbackNow }) ? downgradeForFeedback(it) : it;
+  });
   const guarded = applyFeedGuards(judged.items);
   // ---- 订阅匹配组装：feed 卡片 → matchSubscriptions 汇总（只加字段，不改 items）----
   const subscriptionMatch = subscriptionsOfFeed(guarded.items);

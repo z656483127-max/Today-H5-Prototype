@@ -444,6 +444,8 @@ html[data-effective="light"] .vs-mode-btn.on{background:#17181c;color:#f5f5f7;bo
 .hero .tav{width:56px;height:56px;margin-top:2px}
 .hero-main{flex:1;min-width:0}
 .hero-eyebrow{font-size:var(--text-xs);letter-spacing:.06em;color:var(--color-ink-3);margin-bottom:2px}
+.hero-cap{display:inline-flex;align-items:center;gap:6px;font-size:var(--text-xs);font-weight:600;color:var(--color-brand-ink);background:var(--color-brand-weak);border-radius:var(--radius-full);padding:2px 9px;margin:0 0 6px}
+.hero-cap[hidden]{display:none}
 .hero-t{font-size:var(--text-hero);line-height:1.25;letter-spacing:-.02em;font-weight:600;margin-bottom:4px}
 .hero-lede{font-size:var(--text-md);color:var(--color-ink-2)}
 .hero-lede .n{color:var(--color-brand-ink);font-weight:600}
@@ -2047,11 +2049,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </button>
       <div class="hero-main">
         <p class="hero-eyebrow" id="heroDate">Tomorrow</p>
+        <p class="hero-cap" id="capacityTag" hidden></p>
         <h1 class="hero-t">早上好。</h1>
         <p class="hero-lede" id="heroLede"></p>
         <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span>在场 · 你不用找我，我一直都在</span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
       </div>
     </header>
+
+    <!-- B2 #42 主动建议（apiOn 时 renderAsk 注入「我可以帮你」卡） -->
+    <div id="askHost"></div>
 
     <!-- 照见 / 关系入口（手机端从这里进；桌面端在左侧边栏） -->
     <div class="today-entries rise" style="--i:2">
@@ -2320,6 +2326,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div style="display:flex;gap:8px;margin-top:8px">
         <button class="btn btn-quiet" type="button" data-goto="memory">去记忆页看全部</button>
       </div>
+    </div>
+
+    <!-- B1b #62 屏蔽管理（apiOn 时 renderSuppression 拉取已屏蔽规则，可撤销） -->
+    <h2 class="sec-title">屏蔽管理</h2>
+    <div class="card">
+      <div id="suppressionList"></div>
+      <p class="small" id="suppressionEmpty" hidden style="margin-top:6px">没有屏蔽</p>
     </div>
 
     <h2 class="sec-title">语音与形象</h2>
@@ -4692,6 +4705,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function renderToday(){
     relationPersonsFetch(); renderRelationLine();
+    renderCapacity();
     var d = new Date();
     var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getDay()];
     var hd = $("#heroDate");
@@ -4717,6 +4731,75 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     renderRef();
     render34();
     renderLayoutSuggestions();
+    renderAsk();
+  }
+  /* ---------- B2 #42 主动建议：GET /api/tomorrow/ask → 有内容时今日页顶部插「我可以帮你」卡（采纳=跳对话） ---------- */
+  function renderAsk(){
+    var host = $("#askHost"); if(!host){ return; }
+    if(!apiOn()){ host.innerHTML = ""; host.hidden = true; return; }
+    TomorrowAPI.get("/api/tomorrow/ask").then(function(d){
+      if(!d || !d.question){ host.innerHTML = ""; host.hidden = true; return; }
+      var item = '<p style="font-size:var(--text-base);line-height:1.5">' + esc(d.question) + '</p>';
+      if(d.note){ item += '<p class="small" style="margin-top:6px">' + esc(d.note) + '</p>'; }
+      if(d.rule){ item += '<p class="small" style="margin-top:4px;color:var(--color-ink-4)">' + esc(d.rule) + '</p>'; }
+      item += '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary" type="button" data-ask-adopt>采纳</button></div>';
+      var card = document.createElement("article");
+      card.className = "card rise";
+      card.innerHTML = '<div class="jcard"><div class="top"><span class="tag tag-brief">主动建议</span><span class="time">我来问你</span></div><h3>我可以帮你</h3>' + item + '</div>';
+      host.innerHTML = ""; host.appendChild(card); host.hidden = false;
+      var adopt = $("[data-ask-adopt]", card);
+      if(adopt){ adopt.addEventListener("click", function(){
+        showToast("好，去对话里和我说");
+        goTab("chat");
+        var inp = $("#composerInput"); if(inp){ setTimeout(function(){ inp.focus(); }, 120); }
+      }); }
+    });
+  }
+  /* ---------- B1b #62 屏蔽管理：GET /api/tomorrow/suppression → 我的页列出已屏蔽条目，可撤销（DELETE） ---------- */
+  function renderSuppression(){
+    var list = $("#suppressionList"), empty = $("#suppressionEmpty");
+    if(!list){ return; }
+    if(!apiOn()){ list.innerHTML = ""; if(empty){ empty.hidden = true; } return; }
+    TomorrowAPI.get("/api/tomorrow/suppression").then(function(d){
+      if(!d || !Array.isArray(d.rules)){ list.innerHTML = ""; if(empty){ empty.hidden = true; } return; }
+      var SCOPE_LABEL = { task:"单任务", theme:"同主题", global:"全局" };
+      var active = d.rules.filter(function(r){ return r && r.active; });
+      list.innerHTML = "";
+      if(!active.length){ if(empty){ empty.hidden = false; } return; }
+      if(empty){ empty.hidden = true; }
+      active.forEach(function(r){
+        var label = SCOPE_LABEL[r.scope] || r.scope || "屏蔽";
+        var name = r.topic || r.taskId || "";
+        var el = document.createElement("div");
+        el.className = "taboo-item";
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(name || label) + '</p>' +
+          '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">' + esc(label) + (r.reason ? ' · ' + esc(r.reason) : '') + '</p>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">撤销</button></div>';
+        $("button", el).addEventListener("click", function(){
+          var btn = this; btn.disabled = true;
+          apiSend("DELETE", "/api/tomorrow/suppression?id=" + encodeURIComponent(r.id)).then(function(res){
+            if(!res || !res.ok){ btn.disabled = false; showToast("没撤销：" + apiErr(res)); return; }
+            showToast("已撤销屏蔽");
+            renderSuppression();
+          });
+        });
+        list.appendChild(el);
+      });
+    });
+  }
+  /* ---------- B2 #49 容量状态：GET /api/tomorrow/capacity → hero 加小标签（capacity 字段映射中文，失败/无数据不显示） ---------- */
+  function renderCapacity(){
+    var el = $("#capacityTag"); if(!el){ return; }
+    el.hidden = true; el.textContent = "";
+    if(!apiOn()){ return; }
+    TomorrowAPI.get("/api/tomorrow/capacity").then(function(d){
+      if(!d || !d.capacity){ return; }
+      var CAP_TEXT = { enough:"今天从容", tight:"今天刚好", full:"今天有点满" };
+      var txt = CAP_TEXT[d.capacity];
+      if(!txt){ return; }
+      el.textContent = txt;
+      el.hidden = false;
+    });
   }
   function cardEl(c){
     var el = document.createElement("article");
@@ -5672,6 +5755,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function renderAll(){
     renderToday(); renderTasks(); renderFacts(); renderConflicts(); renderTaboos(); renderPrefs(); renderDims();
+    renderSuppression();
     renderNotify(); checkPushChannel(); fetchCalendar();
     /* N3：启动即拉一次主链远程数据（有接口地址才发请求） */
     mainChainOnOpen("page-today", "page-today");
