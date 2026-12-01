@@ -121,7 +121,13 @@ test('16 能力 GET 返回真实清单及未配置探测；异步读取失败 50
   const resp = await capabilities(req);
   assert.equal(resp.status, 200);
   const data = await resp.json();
-  assert.deepEqual(data.items.map(i=>i.id).sort(), ['embed','search','search-paid']);
+  assert.deepEqual(data.items.map(i=>i.id).sort(), ['embed','knowledge-source','scheduler','search','search-paid']);
+  for (const id of ['knowledge-source', 'scheduler']) {
+    const item = data.items.find(i => i.id === id);
+    assert.equal(item.enabled, false);
+    assert.equal(item.probe.ok, false);
+    assert.ok(item.probe.detail.trim());
+  }
   assert.equal(data.items.find(i=>i.id==='embed').probe.ok, false);
   assert.equal((await capabilities(new Request(req.url))).status, 401);
   assert.ok(readForOwner(req, () => ({ok:true})) instanceof Response);

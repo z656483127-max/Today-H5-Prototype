@@ -4,8 +4,10 @@
 import { searchCapability } from './search/index.js';
 import { embedCapability } from './embed/index.js';
 import { searchPaidCapability } from './search-paid/index.js';
+import { knowledgeSourceCapability } from './knowledge-source/index.js';
+import { schedulerCapability } from './scheduler/index.js';
 
-const CAPABILITIES = [searchCapability, embedCapability, searchPaidCapability];
+const CAPABILITIES = [searchCapability, embedCapability, searchPaidCapability, knowledgeSourceCapability, schedulerCapability];
 
 export function listCapabilities() {
   return CAPABILITIES.map((c) => ({
