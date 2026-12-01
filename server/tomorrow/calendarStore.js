@@ -56,6 +56,8 @@ export function createCalendarStore({ filePath = calendarStorePath(), now = Date
   };
   const withLock = (fn) => {
     const lockPath = filePath + '.lock';
+    // owner 标记：仅当 openSync('wx') 成功后 fd 才非空 = 本写者确实创建并持有锁；
+    // busy（EEXIST）时 fd 保持 null，不得进入释放分支。
     let fd = null;
     try {
       fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -69,7 +71,9 @@ export function createCalendarStore({ filePath = calendarStorePath(), now = Date
     } catch (e) {
       return { ok: false, code: 'storage_error', message: e && e.code === 'EEXIST' ? 'calendar store busy' : String((e && e.message) || e) };
     } finally {
-      if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lockPath); } catch (_) {} }
+      // 修复 P1-06：只有自己成功创建锁（fd 非空）才 close+unlink；
+      // 原 `fd !== undefined` 对 null 恒真，busy 失败写者会删掉他人锁文件 → 后续写者进入原持有者临界区。
+      if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lockPath); } catch (_) {} }
     }
   };
 
