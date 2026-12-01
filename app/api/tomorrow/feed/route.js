@@ -14,6 +14,20 @@ import { matchSubscriptions } from '@/server/tomorrow/events/subscriptions';
 import { dayStateToJudge } from '@/server/tomorrow/judge/dayStateInput';
 import { readDayState } from '@/server/tomorrow/events/state';
 import { feedToDeliveryState } from '@/server/tomorrow/deliveryStates';
+import { tagBehavior } from '@/server/tomorrow/judge/behaviorTag';
+import { calendarRelationOf } from '@/server/tomorrow/calendarRelationTime';
+
+// A9 行为打标（additive，判定层地基）：给卡片按标题+正文打五类行为标签（规则拟合，低置信）
+function behaviorOfCard(i) {
+  const tag = tagBehavior({ text: (i.title || '') + ' ' + (i.brief || i.reason || '') });
+  return { behavior: tag.behavior || '', behaviorLabel: tag.label || '', behaviorBasis: tag.basis || '' };
+}
+// D7 时间锚（additive）：卡片时间锚优先取 judgment.order.dueAt（judge4 结构化时间），退回 deferredUntil
+function calendarOfCard(i) {
+  const dueAt = (i.judgment && i.judgment.order && i.judgment.order.dueAt) || i.deferredUntil || null;
+  const r = calendarRelationOf(dueAt);
+  return { calendarRelation: r.relation, calendarDayOffset: r.dayOffset, calendarLabel: r.daysLabel };
+}
 
 export const dynamic = 'force-dynamic';
 
@@ -140,7 +154,13 @@ export async function GET(request) {
   const payload = {
     object: 'feed',
     // 九态投递映射（additive）：卡片级四态 decision → deliveryState（suppressed 由屏蔽链压住标记给出）
-    items: guarded.items.map((i) => ({ ...i, deliveryState: feedToDeliveryState({ verdict: i.decision, suppressed: i.suppressed }) })),
+    // 五层补项（additive）：A9 行为打标（inform/warn/feedback/answer/wait）+ D7 时间锚（past/today/future+dayOffset）
+    items: guarded.items.map((i) => ({
+      ...i,
+      deliveryState: feedToDeliveryState({ verdict: i.decision, suppressed: i.suppressed }),
+      ...behaviorOfCard(i),
+      ...calendarOfCard(i),
+    })),
     guards: guarded.summary,
     judgment: { ...judged.state, counts: judged.counts, silent: judged.silent },
     mode: 'rule',
