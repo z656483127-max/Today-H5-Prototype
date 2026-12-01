@@ -1,4 +1,4 @@
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { composeBriefs } from '@/server/tomorrow/briefs';
 import { createMemoryStore } from '@/server/tomorrow/memory';
@@ -14,8 +14,8 @@ export const dynamic = 'force-dynamic';
 //   无数据时各简报为空字符串（不编内容）；每份由纯函数裁剪到 ≤200 字；无评分/焦虑指标词。
 export function GET(request) {
   return readForOwner(request, (actor) => {
-    store.tasks.list({ limit: 0 }); // 触发 sqlite 初始化（迁移随之执行；GET 零写入承诺不变）
-    const tasks = store.tasks.list({ limit: 500 });
+    storeForOwner(actor).tasks.list({ limit: 0 }); // 触发 sqlite 初始化（迁移随之执行；GET 零写入承诺不变）
+    const tasks = storeForOwner(actor).tasks.list({ limit: 500 });
     const mem = createMemoryStore().list({ actor, scope: 'global' });
     const facts = mem && mem.ok ? mem.items : [];
     const ds = readDayState({ actor, fields: ['bodyState'] });

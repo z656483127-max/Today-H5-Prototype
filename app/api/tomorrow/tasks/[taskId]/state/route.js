@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export async function POST(request, { params }) {
   if (!session.ok) return session.response;
   const v = session.actor;
   const tid = String(taskId || '');
-  const task = store.tasks.get(tid);
+  const task = storeForOwner(session.actor).tasks.get(tid);
   if (!task) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'task not found' }, { status: 404 });
   let body = {};
   try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json', message: '无效 JSON' }, { status: 400 }); }

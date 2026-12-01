@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
+import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { applyDisposition } from '@/server/tomorrow/taskDisposition';
 import { recoverPlan } from '@/server/tomorrow/planService';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -30,10 +29,10 @@ function projectTask(t) {
 
 export async function GET(request, { params }) {
   const { taskId } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return err(g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', g.error, g.status);
-  const task = store.tasks.get(String(taskId || ''));
+  const v = verifyOwnerRequest(request);
+  const g = gateOwnerRequest(v);
+  if (!g.ok) return err(g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), g.error, g.status);
+  const task = storeForOwner(v.actor).tasks.get(String(taskId || ''));
   if (!task) return err('demo.not_found', '任务不存在', 404);
   return NextResponse.json({ object: 'task', task: projectTask(task) });
 }
@@ -44,6 +43,7 @@ export async function POST(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const v = session.actor;
+  const store = storeForOwner(v);
   let body = {};
   try { body = await request.json(); } catch (e) { return err('demo.invalid_json', '无效 JSON', 400); }
   const action = typeof body.action === 'string' ? body.action.trim() : '';

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { complete } from '@/lib/llm.js';
 import { createMemoryStore } from '@/server/tomorrow/memory';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
@@ -41,7 +41,7 @@ export async function GET(request) {
     } catch (_) { facts = []; }
     let pending = [];
     try {
-      pending = store.tasks.list({ limit: 50 }).filter((t) => t && t.taskType === 'plan' && (t.disposition || 'pending') === 'pending').slice(0, 5).map((t) => (t.result && t.result.title) || t.name || '');
+      pending = storeForOwner(actor).tasks.list({ limit: 50 }).filter((t) => t && t.taskType === 'plan' && (t.disposition || 'pending') === 'pending').slice(0, 5).map((t) => (t.result && t.result.title) || t.name || '');
     } catch (_) { pending = []; }
     const stateText = [
       '用户记忆：' + (facts.length ? facts.join('；') : '（暂无）'),

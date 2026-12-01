@@ -1,4 +1,4 @@
-import { store } from '../store/index.js';
+import { storeForOwner } from './authn/ownerStore.js';
 import { CONTEXTS } from './contextDecision.js';
 import { defaultFeedbackStore } from './feedback.js';
 import { notificationHoldForTask } from './judge/decide.js';
@@ -23,7 +23,7 @@ export function readPushCandidates({ actor, now = Date.now() }) {
   const entries = [];
   const held = [];
   const ctx = { actor, now, fbS, suppressionRules };
-  for (const task of store.tasks.list({ limit: 100 })) {
+  for (const task of storeForOwner(actor).tasks.list({ limit: 100 })) {
     if (task?.taskType !== 'plan' || !task.result) continue;
     const entry = { taskId: task.id };
     const gate = notificationHoldForTask(task, ctx) || screenEntry({ entry, scene, hour, now });

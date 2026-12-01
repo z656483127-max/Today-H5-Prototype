@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { detectRisks, l3Profile, RISK_RULE, RISK_CONFIDENCE, RISK_DEFAULTS, RISK_MODEL_PATH_ENABLED, RISK_MODEL_DISABLED_REASON, L4_SUPPORTED } from '@/server/tomorrow/riskL3';
@@ -37,7 +37,7 @@ function risksMuseItems(warnings) {
 export async function GET(request) {
   const session = ownerSession(request);
   if (!session.ok) return session.response;
-  const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
+  const tasks = storeForOwner(session.actor).tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
   const taskStates = defaultFeedbackStore().listTaskStates({ actor: session.actor });
   const detected = detectRisks({ tasks, taskStates });
   if (!detected.ok) {

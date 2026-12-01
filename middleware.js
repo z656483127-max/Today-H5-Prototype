@@ -3,6 +3,15 @@ import { NextResponse } from 'next/server';
 // M5-1 结构化日志 + request id
 // M5-3 单操作者密钥鉴权：设置环境变量 OPERATOR_KEY 后启用（默认关闭，便于本地开发）
 const PUBLIC_PATHS = ['/api/health'];
+const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
+const SCOPED_APIS = new Set([
+  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
+  'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
+  'growth', 'insight-board', 'insight', 'insights', 'layout', 'memory', 'messages',
+  'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
+  'relations', 'risk-watch', 'runs', 'scene', 'settings', 'signals', 'suppression',
+  'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9',
+]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。
 // 注意：middleware 运行在 Edge Runtime，不能 import node:crypto 的 timingSafeEqual；
@@ -29,9 +38,30 @@ export async function middleware(request) {
   const started = Date.now();
   const { pathname } = new URL(request.url);
 
+  const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
+  if (pathname === '/diary' || pathname.startsWith('/diary/')) {
+    return authn ? new NextResponse(null, { status: 404 }) : NextResponse.next();
+  }
+  if (MUSE_PATHS.has(pathname)) {
+    if (!authn) return NextResponse.next();
+    const destination = new URL(request.url);
+    destination.pathname = '/authenticated-muse';
+    return NextResponse.rewrite(destination);
+  }
+  // Account mode only admits routes with actor-scoped data. Shared legacy routes and
+  // device push callbacks retain their demo contract when the feature is off.
+  const tomorrowApi = /^\/api\/tomorrow\/([^/]+)(?:\/|$)/.exec(pathname);
+  if (authn && !PUBLIC_PATHS.includes(pathname) && pathname !== '/api/chat' &&
+      !/^\/api\/(?:tasks|files)(?:\/|$)/.test(pathname) &&
+      (!tomorrowApi || !SCOPED_APIS.has(tomorrowApi[1]))) {
+    return NextResponse.json({ object: 'error', code: 'authn.route_unavailable' }, {
+      status: 404, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
+    });
+  }
+
   // 鉴权（仅在配置了 OPERATOR_KEY 时生效）
   const key = process.env.OPERATOR_KEY;
-  if (key && pathname.startsWith('/api/') && !PUBLIC_PATHS.includes(pathname)) {
+  if (key && !authn && pathname.startsWith('/api/') && !PUBLIC_PATHS.includes(pathname)) {
     const provided = request.headers.get('x-operator-key') || (request.cookies.get('operator_key') || {}).value;
     if (!(await timingSafeEqual(provided, key))) {
       const res = NextResponse.json({ error: 'unauthorized', code: 'auth.required' }, { status: 401 });
@@ -42,9 +72,13 @@ export async function middleware(request) {
   }
 
   const res = NextResponse.next();
+  if (authn && pathname.startsWith('/api/') && !PUBLIC_PATHS.includes(pathname)) {
+    res.headers.set('cache-control', 'private, no-store');
+    res.headers.set('vary', 'Cookie, x-tomorrow-owner');
+  }
   res.headers.set('x-request-id', id);
   console.log('[req] ' + JSON.stringify({ ts: new Date().toISOString(), id, method: request.method, path: pathname, durMs: Date.now() - started }));
   return res;
 }
 
-export const config = { matcher: ['/api/:path*'] };
+export const config = { matcher: ['/api/:path*', '/tomorrow.html', '/tomorrow-muse.html', '/diary/:path*'] };

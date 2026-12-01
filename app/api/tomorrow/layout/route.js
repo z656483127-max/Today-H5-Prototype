@@ -1,4 +1,4 @@
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { tomorrowRowOf } from '@/server/tomorrow/modeContrast';
@@ -20,12 +20,12 @@ export async function GET(request) {
   {
     const sceneVal = createSceneStore().get(actor).scene;
     const scene = CONTEXTS.includes(sceneVal) ? sceneVal : 'work';
-    const tasks = store.tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
+    const tasks = storeForOwner(actor).tasks.list({ limit: 50 }).filter((t) => t.taskType === 'plan' && t.result && t.result.title);
     const pendingCount = tasks.filter((t) => (t.disposition || 'pending') === 'pending').length;
     const todayDoneCount = tasks.filter((t) => t.disposition === 'done').length;
     const cap = inferCapacity({ pendingCount, todayDoneCount, scene, hour: null });
     const capacity = cap.ok ? cap.capacity : 'enough';
-    const prefs = store.explicitPrefs.listByOwner(actor);
+    const prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor);
     const fb = defaultFeedbackStore();
     const feedItems = tasks.map((t) => {
       const row = tomorrowRowOf({ task: t, actor, prefs, fb, scene });

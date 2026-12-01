@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { inferPatterns, l2Profile, PATTERN_CONFIDENCE, PATTERN_MIN_OBSERVATIONS, PATTERN_MODEL_PATH_ENABLED, PATTERN_MODEL_DISABLED_REASON, PATTERN_RULE } from '@/server/tomorrow/patternL2';
 
@@ -28,7 +28,7 @@ function patternsMuseItems(patterns) {
 export async function GET(request) {
   const session = ownerSession(request);
   if (!session.ok) return session.response;
-  const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan' && t.result);
+  const tasks = storeForOwner(session.actor).tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan' && t.result);
   const inferred = inferPatterns({ tasks });
   if (!inferred.ok) {
     return NextResponse.json(errorBody(inferred.error.code, inferred.error.message), { status: 400 });

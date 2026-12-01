@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +30,7 @@ function normOnOff(v) {
 
 // 文案标签（写与读共用，保证往返一致）：asr=语音输入 / tts=语音合成 / read=语音朗读
 function readSettings(actor) {
-  const rows = store.explicitPrefs.listByOwner(actor) || [];
+  const rows = storeForOwner(actor).explicitPrefs.listByOwner(actor) || [];
   const out = { theme: null, fontSize: null, voice: { asr: null, tts: null, read: null } };
   rows.forEach(function(r){
     const t = String(r.text || '').trim();
@@ -91,6 +91,7 @@ export async function POST(request) {
   if (!writes.length) {
     return NextResponse.json(errorBody('demo.invalid_input', '没有可写的设置字段（theme/fontSize/voice）'), { status: 400 });
   }
+  const store = storeForOwner(session.actor);
   writes.forEach(function(w){
     const cur = store.explicitPrefs.get(w.id);
     if (cur && cur.ownerId === session.actor) { store.explicitPrefs.updateText({ id: w.id, ownerId: session.actor, text: w.text }); }

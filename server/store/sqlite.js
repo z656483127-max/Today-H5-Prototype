@@ -239,6 +239,26 @@ export const sqliteStore = {
       return cached(db, 'SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
+  ownerPrefs: {
+    create: ({ id, ownerId, text, createdAt = new Date().toISOString(), updatedAt = createdAt }) => {
+      ensure().prepare('INSERT INTO owner_preferences(owner_id,id,text,created_at,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET text=excluded.text,updated_at=excluded.updated_at')
+        .run(ownerId, id, text, createdAt, updatedAt);
+      return { ok: true, id };
+    },
+    get: (id, ownerId) => {
+      const row = cached(ensure(), 'SELECT id, owner_id AS ownerId, text, created_at AS createdAt, updated_at AS updatedAt FROM owner_preferences WHERE owner_id=? AND id=?').get(ownerId, id);
+      return row ? { ...row } : null;
+    },
+    listByOwner: (ownerId) => cached(ensure(), 'SELECT id, owner_id AS ownerId, text, created_at AS createdAt, updated_at AS updatedAt FROM owner_preferences WHERE owner_id=? ORDER BY updated_at DESC').all(ownerId).map((row) => ({ ...row })),
+    updateText: ({ id, ownerId, text, updatedAt = new Date().toISOString() }) => {
+      const result = ensure().prepare('UPDATE owner_preferences SET text=?,updated_at=? WHERE owner_id=? AND id=?').run(text, updatedAt, ownerId, id);
+      return { ok: Number(result.changes) > 0 };
+    },
+    remove: ({ id, ownerId }) => {
+      const result = ensure().prepare('DELETE FROM owner_preferences WHERE owner_id=? AND id=?').run(ownerId, id);
+      return { ok: true, removed: Number(result.changes) > 0 };
+    },
+  },
   explicitPrefs: {
     create: ({ id, ownerId, text, createdAt, updatedAt }) => {
       const db = ensure();
@@ -266,25 +286,25 @@ export const sqliteStore = {
     },
   },
   runs: {
-    create: ({id,operationId,actor,text,payloadHash,status,memoryRefs=[],draft=null,draftVersion=0,plannerMode='rule',providerRequestId=null,taskId=null,resultRef=null,error=null,createdAt,updatedAt}) => {
-      const r=ensure().prepare('INSERT OR IGNORE INTO runs(id,operation_id,actor,text,payload_hash,status,memory_refs_json,draft_json,draft_version,planner_mode,provider_request_id,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,operationId,actor,text,payloadHash,status,JSON.stringify(memoryRefs),draft?JSON.stringify(draft):null,draftVersion,plannerMode,providerRequestId,taskId,resultRef,error,createdAt||new Date().toISOString(),updatedAt||new Date().toISOString());
+    create: ({id,operationId,actor,ownerId=null,text,payloadHash,status,memoryRefs=[],draft=null,draftVersion=0,plannerMode='rule',providerRequestId=null,taskId=null,resultRef=null,error=null,createdAt,updatedAt}) => {
+      const r=ensure().prepare('INSERT OR IGNORE INTO runs(id,operation_id,actor,owner_id,text,payload_hash,status,memory_refs_json,draft_json,draft_version,planner_mode,provider_request_id,task_id,result_ref,error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,operationId,actor,ownerId,text,payloadHash,status,JSON.stringify(memoryRefs),draft?JSON.stringify(draft):null,draftVersion,plannerMode,providerRequestId,taskId,resultRef,error,createdAt||new Date().toISOString(),updatedAt||new Date().toISOString());
       return {ok:true,id,created:Number(r.changes)>0};
     },
-    get:id=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE id=?').get(id)),
-    getByOperation:operationId=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE operation_id=?').get(operationId)),
-    listRecent:(limit=5)=>cached(ensure(), 'SELECT * FROM runs ORDER BY rowid DESC LIMIT ?').all(limit).map(mapFrozenRun),
+    get:(id, ownerId=null)=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE id=? AND owner_id IS ?').get(id,ownerId)),
+    getByOperation:(operationId, ownerId=null)=>mapFrozenRun(cached(ensure(), 'SELECT * FROM runs WHERE operation_id=? AND owner_id IS ?').get(operationId,ownerId)),
+    listRecent:(limit=5, ownerId=null)=>cached(ensure(), 'SELECT * FROM runs WHERE owner_id IS ? ORDER BY rowid DESC LIMIT ?').all(ownerId,limit).map(mapFrozenRun),
     setDraft:({id,expectedVersion,draft,plannerMode,providerRequestId=null,revisionId=null,revisionHash=null})=>{
       const r=ensure().prepare("UPDATE runs SET draft_json=?,draft_version=draft_version+1,planner_mode=?,provider_request_id=?,last_revision_id=?,last_revision_hash=?,status='previewing',error=NULL,updated_at=? WHERE id=? AND draft_version=? AND status IN ('accepted','previewing','awaiting_confirm')").run(JSON.stringify(draft),plannerMode,providerRequestId,revisionId,revisionHash,new Date().toISOString(),id,expectedVersion);
       return {ok:Number(r.changes)===1};
     },
-    claimDraft:({id,draftVersion,taskId,queuedTask})=>{
+    claimDraft:({id,draftVersion,taskId,queuedTask,ownerId=null})=>{
       const db=ensure();
       db.exec('BEGIN IMMEDIATE');
       try {
-        const r=db.prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,draftVersion);
+        const r=db.prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND owner_id IS ? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,ownerId,draftVersion);
         const ok=Number(r.changes)===1;
-        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at) VALUES (?,?,?,'queued','plan',?,'[]',?) ON CONFLICT(id) DO NOTHING")
-          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString());
+        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,'queued','plan',?,'[]',?,?) ON CONFLICT(id) DO NOTHING")
+          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId);
         db.exec('COMMIT');
         return {ok};
       } catch(error) {
@@ -309,15 +329,15 @@ export const sqliteStore = {
     list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null }) => {
       const db = ensure();
-      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString());
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString(), ownerId);
       return { ok: true, id, created: Number(r.changes) > 0 };
     },
-    get: (id) => {
+    get: (id, ownerId = null) => {
       const db = ensure();
-      const t = cached(db, 'SELECT * FROM tasks WHERE id=?').get(id);
+      const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
       return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
@@ -328,11 +348,12 @@ export const sqliteStore = {
       const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
       const workerId = opts.workerId || 'w1';
       const taskId = opts.taskId;
+      const ownerId = opts.ownerId ?? null;
       const token = randomUUID();
       const where = taskId
-        ? "id=? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)"
-        : "id=(SELECT id FROM tasks WHERE (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1)";
-      const params = taskId ? [now + leaseMs, token, workerId, taskId, now] : [now + leaseMs, token, workerId, now];
+        ? "id=? AND owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)"
+        : "id=(SELECT id FROM tasks WHERE owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1)";
+      const params = taskId ? [now + leaseMs, token, workerId, taskId, ownerId, now] : [now + leaseMs, token, workerId, ownerId, now];
       return db.prepare("UPDATE tasks SET status='running', attempt=attempt+1, lease_until=?, lease_token=?, worker_id=? WHERE " + where + " RETURNING *").get(...params) || null;
     },
     heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
@@ -383,20 +404,20 @@ export const sqliteStore = {
         id: r.id, attemptId: r.attempt_id, seq: r.seq, kind: r.kind, title: r.title, detail: r.detail, at: r.at,
       }));
     },
-    update: (id, patch) => {
+    update: (id, patch, ownerId = null) => {
       const db = ensure();
-      const cur = db.prepare('SELECT * FROM tasks WHERE id=?').get(id);
+      const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!cur) return { ok: false, error: 'not found' };
       const name = patch.name !== undefined ? patch.name : cur.name;
       const status = patch.status !== undefined ? patch.status : cur.status;
       const description = patch.description !== undefined ? patch.description : cur.description;
       const disposition = patch.disposition !== undefined ? patch.disposition : cur.disposition;
-      db.prepare('UPDATE tasks SET name=?, status=?, description=?, disposition=? WHERE id=?').run(name, status, description, disposition, id);
+      db.prepare('UPDATE tasks SET name=?, status=?, description=?, disposition=? WHERE id=? AND owner_id IS ?').run(name, status, description, disposition, id, ownerId);
       return { ok: true, id };
     },
-    remove: (id) => {
+    remove: (id, ownerId = null) => {
       const db = ensure();
-      const r = db.prepare('DELETE FROM tasks WHERE id=?').run(id);
+      const r = db.prepare('DELETE FROM tasks WHERE id=? AND owner_id IS ?').run(id, ownerId);
       return { ok: true, removed: Number(r.changes) > 0 };
     },
     receipts: {
@@ -410,9 +431,9 @@ export const sqliteStore = {
         return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at }));
       },
     },
-    list: ({ limit = 50 } = {}) => {
+    list: ({ limit = 50, ownerId = null } = {}) => {
       const db = ensure();
-      return cached(db, 'SELECT * FROM tasks ORDER BY rowid DESC LIMIT ?').all(limit).map((t) => ({
+      return cached(db, 'SELECT * FROM tasks WHERE owner_id IS ? ORDER BY rowid DESC LIMIT ?').all(ownerId, limit).map((t) => ({
         object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),

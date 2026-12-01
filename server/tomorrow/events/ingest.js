@@ -7,6 +7,7 @@ import { localDayKey } from './identity.js';
 import { normalizeTopicText } from '../feedbackShadow.js';
 import { dueOf } from '../dueTime.js';
 import { tagBehavior } from '../judge/behaviorTag.js';
+import { authnEnabled } from '../authn/index.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -71,7 +72,7 @@ export function recordPlanConfirmed({ actor, run, task }) {
   });
   // 032 投影回填：tasks.event_id ← 事件 id（任务在 sqlite，加列回填；旧任务 NULL=无事件源）
   if (res.ok && res.eventId && task && task.id) {
-    try { getDbForSupersede().prepare('UPDATE tasks SET event_id=? WHERE id=?').run(res.eventId, task.id); } catch(_) {}
+    try { getDbForSupersede().prepare('UPDATE tasks SET event_id=? WHERE id=? AND owner_id IS ?').run(res.eventId, task.id, authnEnabled() ? actor : null); } catch(_) {}
   }
   return res;
 }

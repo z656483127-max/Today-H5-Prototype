@@ -1,5 +1,5 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { buildFactRetrospective } from '@/server/tomorrow/insightL1';
 import { applyInsightGuards } from '@/server/tomorrow/riskGuards';
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ function loadMemoryFactsOnce({ actor, taskIds }) {
 
 export async function GET(request) {
   return readForOwner(request, (actor) => {
-    const tasks = store.tasks.list({ limit: 200 }).filter((t) => t && t.taskType === 'plan' && t.result);
+    const tasks = storeForOwner(actor).tasks.list({ limit: 200 }).filter((t) => t && t.taskType === 'plan' && t.result);
     const memories = loadMemoryFactsOnce({ actor, taskIds: new Set(tasks.map((t) => t.id)) });
     // #65 G5 窥视感后置校验：无出处的来源剔除；有效来源<2 整条不输出；附可撤回入口
     const guarded = applyInsightGuards(buildFactRetrospective({ tasks, memories }));

@@ -1,0 +1,159 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import {
+  allowsLoopbackHttp, AUTHN_COOKIE, authnEnabled, normalizeUsername, requestOrigin, SESSION_TTL_SECONDS, validPassword,
+} from './config.js';
+import { accountFor, replaceSession, sessionFor, transaction, withAuthDatabase } from './store.js';
+
+export { authnEnabled } from './config.js';
+
+const BCRYPT_COST = 12;
+const DUMMY_HASH = '$2b$12$02w7O8RvNhTwfV9A3dqAWep7GFQivY6w3IKm3zMOf/3jAquXMSm0a';
+const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+const fail = (status, code, error) => ({ ok: false, status, code, error });
+const unavailable = () => fail(503, 'authn.unavailable', '登录服务暂时不可用');
+const unauthorized = () => fail(401, 'authn.unauthorized', '未登录或会话已过期');
+const invalidCredentials = () => fail(401, 'authn.invalid_credentials', '账号或密码错误');
+const invalidPassword = () => fail(400, 'authn.invalid_password', '密码长度须为 8–72 个 UTF-8 字节');
+const identityOf = (row) => ({ ok: true, ownerId: row.owner_id, actor: row.owner_id, username: row.username });
+
+export function tokenHash(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function newSession() {
+  const token = randomBytes(32).toString('base64url');
+  return { token, hash: tokenHash(token) };
+}
+
+function readToken(request) {
+  const cookies = request.headers.get('cookie') || '';
+  let token = null;
+  for (const part of cookies.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0 || part.slice(0, separator).trim() !== AUTHN_COOKIE) continue;
+    const value = part.slice(separator + 1).trim();
+    if (token !== null || !TOKEN_PATTERN.test(value)) return null;
+    token = value;
+  }
+  return token;
+}
+
+function checkOwner(request, identity) {
+  const expectedOwner = request.headers.get('x-tomorrow-owner');
+  return expectedOwner && expectedOwner !== identity.ownerId
+    ? fail(403, 'authn.owner_mismatch', '登录账号已切换，请刷新页面')
+    : identity;
+}
+
+export function isSameOriginMutation(request, { env = process.env } = {}) {
+  if (request.headers.get('x-requested-with') !== 'fetch' || request.headers.get('sec-fetch-site') === 'cross-site') return false;
+  const origin = request.headers.get('origin');
+  return origin === null || origin === requestOrigin(request, env)?.origin;
+}
+
+export function sessionCookie(request, token, { env = process.env } = {}) {
+  const origin = requestOrigin(request, env);
+  const loopback = allowsLoopbackHttp(origin, env);
+  const maxAge = token ? SESSION_TTL_SECONDS : 0;
+  return AUTHN_COOKIE + '=' + (token || '') + '; Path=/; Max-Age=' + maxAge + '; HttpOnly; SameSite=Lax'
+    + (loopback ? '' : '; Secure');
+}
+
+export function secureSessionTransport(request, env = process.env) {
+  const origin = requestOrigin(request, env);
+  return origin?.protocol === 'https:' || allowsLoopbackHttp(origin, env);
+}
+
+export function authenticateRequest(request, { env = process.env, now = Date.now } = {}) {
+  if (!authnEnabled(env)) return fail(404, 'authn.disabled', '账号登录未启用');
+  const token = readToken(request);
+  if (!token || !secureSessionTransport(request, env)) return unauthorized();
+  try {
+    const row = withAuthDatabase(env, (db) => sessionFor(db, tokenHash(token), now()), { readOnly: true });
+    return row ? checkOwner(request, identityOf(row)) : unauthorized();
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function provisionAccount({ username, password }, { env = process.env } = {}) {
+  const account = normalizeUsername(username);
+  if (!account) return fail(400, 'authn.invalid_username', '账号格式无效');
+  if (!validPassword(password)) return invalidPassword();
+  try {
+    const ownerId = 'own-' + randomUUID();
+    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    const result = withAuthDatabase(env, (db) => db.prepare(
+      'INSERT INTO accounts (owner_id, username, password_hash) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING'
+    ).run(ownerId, account, passwordHash), { create: true });
+    if (!result.changes) return fail(409, 'authn.account_exists', '账号已存在');
+    return { ok: true, ownerId, actor: ownerId, username: account };
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function loginAccount({ username, password }, { env = process.env, now = Date.now } = {}) {
+  const account = normalizeUsername(username);
+  if (!account || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) return invalidCredentials();
+  try {
+    const row = withAuthDatabase(env, (db) => accountFor(db, account), { readOnly: true });
+    const matches = await bcrypt.compare(password, row?.password_hash || DUMMY_HASH);
+    if (!row || !matches) return invalidCredentials();
+
+    const session = newSession();
+    return withAuthDatabase(env, (db) => transaction(db, () => {
+      if (accountFor(db, account)?.password_hash !== row.password_hash) return invalidCredentials();
+      replaceSession(db, row.owner_id, session.hash, now() + SESSION_TTL_SECONDS * 1000);
+      return { ...identityOf(row), token: session.token };
+    }));
+  } catch {
+    return unavailable();
+  }
+}
+
+export function logoutAccount(request, { env = process.env, now = Date.now } = {}) {
+  const token = readToken(request);
+  if (!token) return unauthorized();
+  try {
+    const hash = tokenHash(token);
+    return withAuthDatabase(env, (db) => transaction(db, () => {
+      const row = sessionFor(db, hash, now());
+      if (!row) return unauthorized();
+      const identity = checkOwner(request, identityOf(row));
+      if (!identity.ok) return identity;
+      db.prepare('DELETE FROM sessions WHERE owner_id = ? AND token_hash = ?').run(row.owner_id, hash);
+      return { ok: true };
+    }));
+  } catch {
+    return unavailable();
+  }
+}
+
+export async function changePassword(request, { currentPassword, newPassword }, { env = process.env, now = Date.now } = {}) {
+  const token = readToken(request);
+  if (!token) return unauthorized();
+  try {
+    const hash = tokenHash(token);
+    const row = withAuthDatabase(env, (db) => sessionFor(db, hash, now()), { readOnly: true });
+    if (!row) return unauthorized();
+    const identity = checkOwner(request, identityOf(row));
+    if (!identity.ok) return identity;
+    if (!validPassword(newPassword)) return invalidPassword();
+    if (!validPassword(currentPassword) || !await bcrypt.compare(currentPassword, row.password_hash)) return invalidCredentials();
+
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_COST);
+    const session = newSession();
+    return withAuthDatabase(env, (db) => transaction(db, () => {
+      const current = sessionFor(db, hash, now());
+      if (current?.owner_id !== row.owner_id || current.password_hash !== row.password_hash) return unauthorized();
+      db.prepare('UPDATE accounts SET password_hash = ? WHERE owner_id = ?').run(passwordHash, row.owner_id);
+      replaceSession(db, row.owner_id, session.hash, now() + SESSION_TTL_SECONDS * 1000);
+      return { ...identity, token: session.token };
+    }));
+  } catch {
+    return unavailable();
+  }
+}

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { recordFeedbackSaved } from '@/server/tomorrow/events/ingest';
 
@@ -27,7 +27,7 @@ export async function POST(request) {
   let theme = typeof body.theme === 'string' && body.theme ? body.theme : null;
   let qualityTopic = null;
   if (body.taskId) {
-    const task = store.tasks.get(body.taskId);
+    const task = storeForOwner(session.actor).tasks.get(body.taskId);
     if (!task) return NextResponse.json({ object:'error', code:'demo.not_found', message:'任务不存在' }, { status:404 });
     // Task feedback always uses the persisted task, even if a client supplies a theme.
     qualityTopic = topicKey(topicTextOfTask(task));

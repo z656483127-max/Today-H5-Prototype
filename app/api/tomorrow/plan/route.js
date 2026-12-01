@@ -1,4 +1,4 @@
-import {store} from '@/server/store';
+import {storeForOwner,ownedOperationId} from '@/server/tomorrow/authn/ownerStore';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {acceptConfiguredRun,questionsOf,runIdOf} from '@/server/tomorrow/runService';
 import {createHash} from 'node:crypto';
@@ -15,7 +15,7 @@ export async function POST(request){
   }
   const operationId = scoped
     ? 'plan-' + createHash('sha256').update(JSON.stringify([session.actor,body.conversationId,body.turnId])).digest('hex')
-    : body.operationId;
+    : ownedOperationId(session.actor,body.operationId);
   const scope = {actor:session.actor,conversationId:body.conversationId};
   const messages = scoped ? createMessageStore() : null;
   if (messages) {
@@ -26,7 +26,7 @@ export async function POST(request){
     if (!claim.ok) return Response.json(claim,{status:claim.code === 'messages.conflict' ? 409 : 503});
   }
   const mode=process.env.TOMORROW_PLANNER_MODE||'rule';
-  const r=await acceptConfiguredRun(store,{text:body.text,operationId,actor:session.actor,memoryRefs:body.memoryRefs,signal:request.signal,mode});
+  const r=await acceptConfiguredRun(storeForOwner(session.actor),{text:body.text,operationId,actor:session.actor,memoryRefs:body.memoryRefs,signal:request.signal,mode});
   if(!r.ok)return Response.json({ok:false,object:'error',code:r.code||'run.preview_failed',message:r.error,mode},{status:r.status||500});
   if (messages) {
     const saved = messages.append({...scope,id:'assistant-'+body.turnId,role:'assistant',

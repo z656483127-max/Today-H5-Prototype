@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { deletePref } from '@/server/tomorrow/preferences';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  const r = deletePref(store, { id: String(id || ''), actor: session.actor });
+  const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor });
   if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 404 ? 'demo.not_found' : 'demo.invalid_input', message: r.error }, { status: r.status || 400 });
   return NextResponse.json({ object: 'preference', removed: true });
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { createWakeStore } from '@/server/tomorrow/judge/wakeStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
@@ -15,7 +15,7 @@ export async function POST(request) {
   try { body = await request.json(); } catch { return NextResponse.json(errorBody('demo.invalid_json', '无效 JSON'), { status: 400 }); }
   const taskId = body && typeof body.taskId === 'string' ? body.taskId.trim() : '';
   if (!taskId) return NextResponse.json(errorBody('demo.invalid_input', 'taskId 不能为空'), { status: 400 });
-  if (!store.tasks.get(taskId)) return NextResponse.json(errorBody('demo.not_found', '任务不存在'), { status: 404 });
+  if (!storeForOwner(session.actor).tasks.get(taskId)) return NextResponse.json(errorBody('demo.not_found', '任务不存在'), { status: 404 });
   let r;
   try { r = createWakeStore().wake(session.actor, taskId); } catch (e) { return NextResponse.json(errorBody('demo.storage_error', String((e && e.message) || e)), { status: 503 }); }
   if (!r.ok) return NextResponse.json(errorBody('demo.storage_error', r.message), { status: 503 });

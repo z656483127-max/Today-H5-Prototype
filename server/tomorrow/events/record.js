@@ -187,7 +187,12 @@ export function deleteEvent({ actor, eventId, reason = 'user_explicit' } = {}) {
     const now = nowIso();
     db.prepare("UPDATE tomorrow_events SET text = NULL, deleted_at = ?, delete_reason = ? WHERE event_id = ? AND actor = ? AND deleted_at IS NULL")
       .run(now, reason, eventId, actor);
-    db.prepare("UPDATE tomorrow_projections SET removed_at = ? WHERE event_id = ? AND removed_at IS NULL").run(now, eventId);
+    // The owner can retry cleanup after the event tombstone has already been committed.
+    db.prepare(`
+      UPDATE tomorrow_projections SET removed_at = ?
+      WHERE event_id = ? AND removed_at IS NULL
+        AND EXISTS (SELECT 1 FROM tomorrow_events WHERE event_id = ? AND actor = ?)
+    `).run(now, eventId, eventId, actor);
     return { ok: true, removed: eventId };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
@@ -201,7 +206,7 @@ export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit
   const db = getDb();
   const removed = [];
   try {
-    const projs = db.prepare('SELECT event_id FROM tomorrow_projections WHERE target=? AND target_id=? AND removed_at IS NULL').all(target, String(targetId));
+    const projs = db.prepare('SELECT p.event_id FROM tomorrow_projections p JOIN tomorrow_events e ON e.event_id=p.event_id WHERE e.actor=? AND p.target=? AND p.target_id=? AND p.removed_at IS NULL').all(actor, target, String(targetId));
     for (const p of projs) {
       const r = deleteEvent({ actor, eventId: p.event_id, reason });
       if (r.ok) removed.push(p.event_id);

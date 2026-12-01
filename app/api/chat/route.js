@@ -6,7 +6,7 @@ import { TOOLS, executeTool, isSideEffectTool } from '@/lib/tools';
 import { modelStatus } from '@/server/ports/model.js';
 import { recordUsage } from '@/server/tomorrow/usageLedger';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { store as appStore } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { createMemoryStore } from '@/server/tomorrow/memory';
 import { extractFacts } from '@/server/tomorrow/memoryExtract';
 import { addPending } from '@/server/tomorrow/extractStore';
@@ -33,7 +33,7 @@ const activeTurns = new Set();
 // 与 /api/tomorrow/profile 同口径：userName 存为 explicitPrefs 偏好文本「称呼：X」。
 function readOwnerUserName(actor) {
   try {
-    const prefs = appStore.explicitPrefs.listByOwner(actor) || [];
+    const prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor) || [];
     for (const p of prefs) {
       const m = /^称呼：(.+)$/.exec(String(p.text || '').trim());
       if (m && m[1].trim()) return m[1].trim();
@@ -45,7 +45,7 @@ function readOwnerUserName(actor) {
 // O17 助手人格：助手自称名从 persona 域读（仅用户确认起名后落库）；未起名/读失败退回 'Tomorrow'。
 function readAgentPersonaName(actor) {
   try {
-    const p = getPersona(appStore, actor);
+    const p = getPersona(storeForOwner(actor), actor);
     if (p && p.ok && p.persona && p.persona.name) return p.persona.name;
   } catch (_) { /* 人格读取失败只影响助手自称名，退回默认 */ }
   return 'Tomorrow';

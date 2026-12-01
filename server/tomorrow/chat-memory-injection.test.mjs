@@ -177,3 +177,40 @@ test('③ 记忆索引折叠：保留当前输入并报告省略条数', async (
   const stats = started && started.memories;
   assert.ok(stats?.indexOmitted > 0, '应报告折叠省略的记忆条数');
 });
+
+test('账号 cookie 经 /api/chat 收到 SSE，只将本人的助手名称和记忆传给本地供应商替身', async () => {
+  const { provisionAccount, loginAccount, sessionCookie } = await import('./authn/index.js');
+  const { setPersona } = await import('./persona.js');
+  const mem = memoryMod.createMemoryStore();
+  process.env.TOMORROW_AUTHN_ENABLED = '1';
+  process.env.TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK = '1';
+  const url = 'http://127.0.0.1/api/chat';
+  try {
+    for (const [username, name, other] of [['account-a', '松木助手', '浅湾助手'], ['account-b', '浅湾助手', '松木助手']]) {
+      const credentials = { username, password: 'synthetic-client-passphrase' };
+      const created = await provisionAccount(credentials);
+      assert.equal(created.ok, true);
+      const login = await loginAccount(credentials);
+      assert.equal(login.ownerId, created.ownerId);
+      assert.equal(setPersona(null, login.ownerId, { name }).ok, true);
+      assert.equal(mem.save(login.ownerId, { text: name + '的专用记忆', scope: 'global' }).ok, true);
+      const cookie = sessionCookie(new Request(url), login.token).split(';')[0];
+      captured.length = 0;
+      const res = await chatRoute.POST(new Request(url, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json', 'x-requested-with': 'fetch' },
+        body: JSON.stringify({ text: '请告诉我你的名字', noTools: true, conversationId: 'main', turnId: 'same-turn' }),
+      }));
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get('content-type'), /text\/event-stream/);
+      assert.match(await res.text(), /event: turn\.completed/);
+      const system = lastRequestBody()?.messages[0]?.content;
+      assert.ok(system?.includes('你的名字：' + name));
+      assert.ok(system.includes(name + '的专用记忆'));
+      assert.ok(!system.includes(other));
+    }
+  } finally {
+    delete process.env.TOMORROW_AUTHN_ENABLED;
+    delete process.env.TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK;
+  }
+});

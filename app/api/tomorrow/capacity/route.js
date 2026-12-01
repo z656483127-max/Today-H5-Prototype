@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { createSceneStore, SCENES } from '@/server/tomorrow/sceneContext';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { inferCapacity, capacityNoteOf, createCapacityLog } from '@/server/tomorrow/capacityInfer';
@@ -36,7 +36,7 @@ export function GET(request) {
   return readForOwner(request, (actor) => {
     const now = new Date();
     const hour = now.getHours();
-    const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
+    const tasks = storeForOwner(actor).tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
     const today = dayKey(now);
     const pendingCount = tasks.filter((t) => (t.disposition || 'pending') === 'pending' && t.status === 'succeeded').length;
     const todayDoneCount = tasks.filter((t) => t.disposition === 'done' && dayKey(t.createdAt || t.created_at) === today).length;
@@ -53,7 +53,7 @@ export function GET(request) {
     const CAPACITY_LEVEL_MUSE = { enough: '够', tight: '紧', full: '满' };
     let quietNightPref = false;
     try {
-      const prefs = store.explicitPrefs.listByOwner(actor);
+      const prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor);
       quietNightPref = (Array.isArray(prefs) ? prefs : []).some((p) => p && typeof p.text === 'string' && /安静时段|晚上.{0,4}不推|10点后不推|夜里不推/.test(p.text));
     } catch {
       quietNightPref = false;

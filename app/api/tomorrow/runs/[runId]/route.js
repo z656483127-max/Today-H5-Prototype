@@ -1,4 +1,4 @@
-import {store} from '@/server/store';
+import {storeForOwner} from '@/server/tomorrow/authn/ownerStore';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {cancelRun,retryRun,resumeRun,readbackRun,clarifyRun,acceptRun,questionsOf} from '@/server/tomorrow/runService';
 import {errorBody,ERROR_CODE} from '@/server/tomorrow/errorEnvelope';
@@ -15,10 +15,12 @@ function reply(r,headers){
 }
 export async function GET(request,{params}){
   const session=ownerSession(request);if(!session.ok)return session.response;
+  const store=storeForOwner(session.actor);
   return reply(readbackRun(store,{runId:(await params).runId,actor:session.actor}),session.headers);
 }
 export async function POST(request,{params}){
   const session=ownerSession(request);if(!session.ok)return session.response;
+  const store=storeForOwner(session.actor);
   const runId=(await params).runId;let body;
   try{body=await request.json();}catch{return Response.json(errorBody(ERROR_CODE.INVALID_JSON,'无效JSON'),{status:400});}
   if(!body||!['cancel','retry','clarify','freeze','recover'].includes(body.action))return Response.json(errorBody(ERROR_CODE.INVALID_ACTION,'不支持的action'),{status:400});

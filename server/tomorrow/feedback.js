@@ -27,6 +27,7 @@
 // ==========================================
 
 import fs from 'node:fs';
+import { authnEnabled } from './authn/config.js';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -48,9 +49,11 @@ export const QUALITY_DIMENSIONS = {
 };
 
 export function resolveStatePath(env = process.env) {
-  if (env.TOMORROW_STATE_PATH) return env.TOMORROW_STATE_PATH;
   const dataDir = env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
-  return path.join(dataDir, DEFAULT_STATE_FILENAME);
+  const demoPath = env.TOMORROW_STATE_PATH || path.join(dataDir, DEFAULT_STATE_FILENAME);
+  if (!authnEnabled(env)) return demoPath;
+  // Keep the legacy feedback ID namespace and its persisted task states intact on rollback.
+  return /\.json$/i.test(demoPath) ? demoPath.replace(/\.json$/i, '.authn.json') : demoPath + '.authn.json';
 }
 
 const err = (code, message) => ({ object: 'error', code, message });
@@ -361,9 +364,11 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       }
       const qualityVote = validQuality(vote);
       const conflict = { ok: false, ...err('conflict', 'feedbackId exists') };
+      const accountMode = authnEnabled();
+      const sameId = (f) => f.feedbackId === id && (!accountMode || f.actor === actor);
       const w = commit((s) => {
-        if (s.feedbacks.some((f) => f.feedbackId === id)) return { error: conflict };
-        const pending = s.pendingFeedbacks.find((p) => p.feedback.feedbackId === id);
+        if (s.feedbacks.some(sameId)) return { error: conflict };
+        const pending = s.pendingFeedbacks.find((p) => sameId(p.feedback));
         if (pending) {
           // Retries must describe the original request, including its owner and optional vote.
           rec.createdAt = pending.feedback.createdAt;
@@ -379,7 +384,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
           }
           const projection = updateProjection(project, { actor, fb: rec, allowReplay: Boolean(pending) });
           if (!projection.ok && projection.code !== 'conflict') return { error: projection };
-          s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => p.feedback.feedbackId !== id);
+          s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => !sameId(p.feedback));
           if (!projection.ok) return { result: { rejected: projection } };
         }
         s.feedbacks.push(rec);
@@ -392,9 +397,11 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
 
     revokeFeedback({ feedbackId, actor }, { retire, wantReceipt = false } = {}) {
       if (!feedbackId || !actor) return { ok: false, ...err('invalid_input', 'feedbackId/actor required') };
+      const accountMode = authnEnabled();
+      const sameId = (f) => f.feedbackId === feedbackId && (!accountMode || f.actor === actor);
       const w = commit((s) => {
-        const record = s.feedbacks.find((f) => f.feedbackId === feedbackId)
-          || s.pendingFeedbacks.find((p) => p.feedback.feedbackId === feedbackId)?.feedback;
+        const record = s.feedbacks.find(sameId)
+          || s.pendingFeedbacks.find((p) => sameId(p.feedback))?.feedback;
         if (record && record.actor !== actor) return { error: { ok: false, ...err('forbidden', 'not feedback owner') } };
         if (retire) {
           // Keep the owner and feedback until SQLite commits. A failed JSON rename can
@@ -410,8 +417,8 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
           }
         }
         if (!record) return { error: { ok: false, ...err('not_found', 'feedback not found') } };
-        s.feedbacks = s.feedbacks.filter((f) => f.feedbackId !== feedbackId);
-        s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => p.feedback.feedbackId !== feedbackId);
+        s.feedbacks = s.feedbacks.filter((f) => !sameId(f));
+        s.pendingFeedbacks = s.pendingFeedbacks.filter((p) => !sameId(p.feedback));
         return { result: { removed: true, feedback: record } };
       });
       return w.ok ? { ok: true, ...w.result } : w;
@@ -504,6 +511,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
 
 let defaultStore = null;
 export function defaultFeedbackStore() {
-  if (!defaultStore) defaultStore = createFeedbackStore();
+  const filePath = resolveStatePath();
+  if (defaultStore?.filePath !== filePath) defaultStore = createFeedbackStore({ filePath });
   return defaultStore;
 }

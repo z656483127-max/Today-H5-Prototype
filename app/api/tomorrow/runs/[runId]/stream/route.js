@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
-import { store } from '@/server/store';
+import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { readbackRun } from '@/server/tomorrow/runService';
 import { streamRun, sseEncode } from '@/server/tomorrow/runStream';
 
@@ -14,9 +13,10 @@ export const maxDuration = 30;
 // 消费端断连时停止写入，已累积内容与状态可经 GET /runs/[runId] 读回续接。
 export async function GET(request, { params }) {
   const { runId } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
+  const v = verifyOwnerRequest(request);
+  const g = gateOwnerRequest(v);
+  if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
+  const store = storeForOwner(v.actor);
   const run = store.runs.get(String(runId || ''));
   if (!run) return NextResponse.json({ object: 'error', code: 'demo.not_found', message: 'run not found' }, { status: 404 });
   // Codex P1：SSE 逐对象归属——不得读取他人 Run 的流

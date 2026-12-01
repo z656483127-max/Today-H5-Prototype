@@ -3,7 +3,7 @@ import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createProfileStore, buildPersonProfile, DEFAULT_MIN_OBS } from '@/server/tomorrow/personProfile';
 import { createSceneStore } from '@/server/tomorrow/sceneContext';
 import { createRelationStore } from '@/server/tomorrow/relationGraph';
-import { store as appStore } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 // FIX3-B2C：tabooCount 复用 taboos 端点的唯一去重口径（mergedTabooEntries），跨文件一致。
 import { mergedTabooEntries } from '@/app/api/tomorrow/taboos/route';
@@ -126,7 +126,7 @@ export async function GET(request) {
     }));
     // 偏好层：显式偏好逐条（用户填/改的，不推断）
     let prefs = [];
-    try { prefs = appStore.explicitPrefs.listByOwner(actor); } catch { prefs = []; }
+    try { prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor); } catch { prefs = []; }
     const prefValues = (Array.isArray(prefs) ? prefs : []).slice(0, 4).map((p, i) => {
       const modified = !!(p.updatedAt && p.createdAt && p.updatedAt !== p.createdAt);
       return {
@@ -149,7 +149,7 @@ export async function GET(request) {
       object: 'profile',
       ...profile,
       layers,
-      ...readProfileFields(appStore, actor),
+      ...readProfileFields(storeForOwner(actor), actor),
     };
   });
 }
@@ -174,10 +174,10 @@ export async function POST(request) {
   }
   for (const f of PROFILE_FIELDS) {
     if (!(f.field in picked)) continue;
-    writeProfileField(appStore, session.actor, f, picked[f.field]);
+    writeProfileField(storeForOwner(session.actor), session.actor, f, picked[f.field]);
   }
   return NextResponse.json(
-    { object: 'profile', ...readProfileFields(appStore, session.actor) },
+    { object: 'profile', ...readProfileFields(storeForOwner(session.actor), session.actor) },
     { headers: session.headers },
   );
 }

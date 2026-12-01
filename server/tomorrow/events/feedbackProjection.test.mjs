@@ -2,7 +2,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { recordFeedbackSaved } from './ingest.js';
-import { recordEvent, retireFeedbackProjection } from './record.js';
+import { cascadeDelete, deleteEvent, recordEvent, retireFeedbackProjection } from './record.js';
 import { eventIdOf } from './identity.js';
 
 const db = new DatabaseSync(':memory:');
@@ -38,6 +38,35 @@ test('同一时刻同一任务的两条反馈有独立源，重放不增加观�
   assert.deepEqual(activeLinks(anotherActor.eventId), ['fb-first']);
   assert.equal(retire(actor, 'fb-first').retired, 0);
   assert.equal(save(actor, 'fb-first').code, 'conflict');
+});
+
+test('墓碑后的投影清理可重试，且同目标的其他账号投影不受影响', () => {
+  const targetId = 'retry-scoped-projection';
+  const project = [{ target: 'memory', targetId }];
+  const owner = 'tombstone-owner';
+  const other = 'tombstone-other';
+  const own = recordEvent({ actor: owner, channel: 'memory', text: 'owner', project, forceNew: true });
+  const foreign = recordEvent({ actor: other, channel: 'memory', text: 'other', project, forceNew: true });
+  assert.ok(own.ok && foreign.ok);
+  assert.ok(source(own.eventId) && source(foreign.eventId), 'both event fixtures must be persisted');
+  deleteEvent({ actor: other, eventId: own.eventId });
+  assert.equal(source(own.eventId).text, 'owner');
+  assert.deepEqual(activeLinks(own.eventId), [targetId]);
+
+  db.exec(`CREATE TEMP TRIGGER interrupt_tombstone_projection BEFORE UPDATE ON tomorrow_projections
+    WHEN OLD.target_id = 'retry-scoped-projection' BEGIN SELECT RAISE(ABORT, 'interrupted cleanup'); END`);
+  try {
+    assert.equal(deleteEvent({ actor: owner, eventId: own.eventId }).ok, false);
+    assert.ok(source(own.eventId).deleted_at);
+    assert.deepEqual(activeLinks(own.eventId), [targetId]);
+  } finally {
+    db.exec('DROP TRIGGER interrupt_tombstone_projection');
+  }
+  const retried = cascadeDelete({ actor: owner, target: 'memory', targetId });
+  assert.deepEqual(retried, { ok: true, removed: [own.eventId] });
+  assert.deepEqual(activeLinks(own.eventId), []);
+  assert.deepEqual(activeLinks(foreign.eventId), [targetId]);
+  assert.equal(source(foreign.eventId).text, 'other');
 });
 
 test('旧共用源可逐条撤回，保留另一条投影，原文在首次撤回时清除', () => {

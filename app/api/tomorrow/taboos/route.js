@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { createSuppressionStore, isRuleActive, SUPPRESSION_SCOPES } from '@/server/tomorrow/suppression';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -20,8 +20,8 @@ export const dynamic = 'force-dynamic';
 //   mergedTabooEntries 为唯一去重口径，profile 的 tabooCount 复用本函数（跨文件一致）。
 // D2：重复 DELETE 返回 alreadyRevoked 语义标注（与 /suppression 一致）。
 
-function taskTitle(taskId) {
-  const t = store.tasks.get(taskId);
+function taskTitle(taskId, actor) {
+  const t = storeForOwner(actor).tasks.get(taskId);
   if (!t) return String(taskId || '');
   return String(t.name || (t.result && t.result.title) || t.id || '');
 }
@@ -50,8 +50,8 @@ export function mergedTabooEntries(actor) {
     for (const rec of (Array.isArray(states) ? states : [])) {
       if (!rec || rec.state !== 'muted') continue;
       const taskId = String(rec.taskId || '');
-      const title = taskTitle(rec.taskId);
-      const t = store.tasks.get(taskId);
+      const title = taskTitle(rec.taskId, actor);
+      const t = storeForOwner(actor).tasks.get(taskId);
       const keys = ['task:' + taskId];
       const tk = topicKey(topicTextOfTask(t || { id: taskId, name: title }) || title);
       if (tk) keys.push('topic:' + tk);
@@ -65,7 +65,7 @@ export function mergedTabooEntries(actor) {
       if (!isRuleActive(rule)) continue;
       const scopeLabel = { task: '单任务', theme: '同主题', global: '全局' }[rule.scope] || rule.scope;
       const text = rule.scope === 'task'
-        ? taskTitle(rule.taskId)
+        ? taskTitle(rule.taskId, actor)
         : String(rule.topic || rule.taskId || rule.reason || '');
       const keys = rule.scope === 'task'
         ? ['task:' + String(rule.taskId || '')]

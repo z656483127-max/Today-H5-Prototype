@@ -1,0 +1,61 @@
+.authn-login-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 1.25rem;
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #202329;
+  background: #f5f6f8;
+}
+
+.authn-login-page .authn-card {
+  width: min(100%, 25rem);
+  box-sizing: border-box;
+  padding: 1.5rem;
+  border: 1px solid #dadee5;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.authn-card form,
+.authn-card label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.authn-card form { gap: 0.875rem; }
+.authn-card input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.65rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #9098a5;
+  border-radius: 0.5rem;
+}
+
+.authn-login-page button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.55rem;
+  color: #fff;
+  background: #1459a3;
+  font: inherit;
+}
+
+.authn-card button:disabled { opacity: 0.6; }
+.authn-card details form { margin-top: 0.75rem; }
+.authn-card #auth-logout { margin-top: 0.75rem; }
+.authn-card #auth-status:empty { display: none; }
+.authn-card #auth-status { margin-top: 0.65rem; }
+
+@media (prefers-color-scheme: dark) {
+  .authn-login-page { color: #f4f6fc; background: #17191d; }
+  .authn-login-page .authn-card { border-color: #414855; background: #24272e; }
+  .authn-login-page button { color: #111723; background: #a7cbfb; }
+}

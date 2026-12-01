@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { authenticateRequest, provisionAccount, tokenHash } from './index.js';
+import { createAuthnHandlers } from './http.js';
+import { createLoginLimiter, loginClientIp } from './loginLimiter.js';
+
+const base = 'https://tomorrow.test';
+const password = 'first-fixture-password';
+const changed = 'second-fixture-password';
+
+function request(endpoint, { baseUrl = base, body, cookie, headers } = {}) {
+  return new Request(baseUrl + '/api/tomorrow/authn/' + endpoint, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }),
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function fixture(t) {
+  const name = fs.mkdtempSync(path.join(os.tmpdir(), 'tomorrow-authn-'));
+  t.after(() => fs.rmSync(name, { recursive: true, force: true }));
+  const env = { TOMORROW_AUTHN_ENABLED: '1', TOMORROW_AUTHN_DB: path.join(name, 'authn.sqlite') };
+  return { env, handlers: createAuthnHandlers({ env, limiter: createLoginLimiter() }) };
+}
+
+test('authn defaults off and does not open the database', async (t) => {
+  const { env } = fixture(t);
+  delete env.TOMORROW_AUTHN_ENABLED;
+  const handlers = createAuthnHandlers({ env });
+  const response = await handlers.login(request('login', { body: { username: 'a', password } }));
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).code, 'authn.disabled');
+  assert.equal(handlers.session(request('session')).status, 404);
+  assert.equal(fs.existsSync(env.TOMORROW_AUTHN_DB), false);
+});
+
+test('bcrypt accounts persist only hashes, and independent sessions cannot select another owner', async (t) => {
+  const { env, handlers } = fixture(t);
+  const a = await provisionAccount({ username: '  Alice ', password }, { env });
+  const b = await provisionAccount({ username: 'Bob', password }, { env });
+  assert.ok(a.ok && b.ok);
+  assert.notEqual(a.ownerId, b.ownerId);
+  assert.equal((await provisionAccount({ username: 'ALICE', password }, { env })).status, 409);
+  assert.equal((await provisionAccount({ username: 'c', password: '中'.repeat(25) }, { env })).status, 400);
+  assert.equal((await handlers.login(request('login', { body: { username: 'alice', password: 'wrong' } }))).status, 401);
+  assert.equal((await handlers.login(request('login', { body: { username: 'absent', password: 'wrong' } }))).status, 401);
+  const aLogin = await handlers.login(request('login', { body: { username: 'ALICE', password } }));
+  const bLogin = await handlers.login(request('login', { body: { username: 'bob', password } }));
+  assert.equal(aLogin.status, 200);
+  assert.equal(bLogin.status, 200);
+  const aSet = aLogin.headers.get('set-cookie');
+  const bCookie = bLogin.headers.get('set-cookie').split(';')[0];
+  assert.match(aSet, /^tomorrow_session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=86400; HttpOnly; SameSite=Lax; Secure$/);
+  const aCookie = aSet.split(';')[0];
+  const aToken = aCookie.slice(aCookie.indexOf('=') + 1);
+  assert.deepEqual(await aLogin.json(), { ok: true, ownerId: a.ownerId, username: 'alice' });
+  assert.deepEqual(await handlers.session(request('session', { cookie: bCookie })).json(),
+    { ok: true, ownerId: b.ownerId, username: 'bob' });
+  assert.equal(handlers.session(request('session', { cookie: aCookie, headers: { 'X-Tomorrow-Owner': b.ownerId } })).status, 403);
+
+  const db = new DatabaseSync(env.TOMORROW_AUTHN_DB, { readOnly: true });
+  const account = db.prepare('SELECT password_hash FROM accounts WHERE owner_id = ?').get(a.ownerId);
+  assert.match(account.password_hash, /^\$2b\$12\$/);
+  const session = db.prepare('SELECT token_hash FROM sessions WHERE owner_id = ?').get(a.ownerId);
+  assert.equal(session.token_hash, tokenHash(aToken));
+  assert.notEqual(session.token_hash, aToken);
+  db.close();
+});
+
+test('relogin, concurrent password change, expiration and logout revoke sessions', async (t) => {
+  const { env } = fixture(t);
+  let time = 5_000;
+  const now = () => time;
+  const handlers = createAuthnHandlers({ env, now, limiter: createLoginLimiter({ now }) });
+  const user = await provisionAccount({ username: 'pilot', password }, { env });
+  const login = async (value) => handlers.login(request('login', { body: { username: 'pilot', password: value } }));
+  const cookie = (res) => res.headers.get('set-cookie').split(';')[0];
+  const auth = (value) => authenticateRequest(request('session', { cookie: value }), { env, now });
+  const original = cookie(await login(password));
+  const current = cookie(await login(password));
+  assert.equal(auth(original).status, 401);
+  assert.equal(handlers.session(request('session', { cookie: current + '; ' + current })).status, 401);
+  const change = (old, next, c = current) => handlers.password(request('password', {
+    cookie: c, body: { currentPassword: old, newPassword: next },
+  }));
+  assert.equal((await change('bad-password', changed)).status, 401);
+  assert.equal(auth(current).ownerId, user.ownerId);
+  const changes = await Promise.all([change(password, changed), change(password, changed)]);
+  assert.deepEqual(changes.map((res) => res.status).sort(), [200, 401]);
+  const rotated = cookie(changes.find((res) => res.ok));
+  assert.equal(auth(current).status, 401);
+  assert.equal(auth(rotated).ownerId, user.ownerId);
+  assert.equal((await login(password)).status, 401);
+  const logout = await handlers.logout(request('logout', { body: {}, cookie: rotated }));
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie'), /^tomorrow_session=; Path=\/; Max-Age=0; HttpOnly; SameSite=Lax; Secure$/);
+  assert.equal(auth(rotated).status, 401);
+  const last = cookie(await login(changed));
+  time += 86_400_000;
+  assert.equal(auth(last).status, 401);
+});
+
+test('login limiter independently enforces the IP and IP plus normalized account windows', () => {
+  let clock = 0;
+  const limiter = createLoginLimiter({ now: () => clock });
+  for (let i = 0; i < 10; i++) assert.equal(limiter.allow('2001:db8::1', ' User ').ok, true);
+  assert.deepEqual(limiter.allow('2001:0db8:0:0:0:0:0:1', 'user'), { ok: false, retryAfter: 300 });
+  assert.equal(limiter.allow('2001:db8::2', 'user').ok, true);
+  for (let i = 0; i < 49; i++) assert.equal(limiter.allow('2001:db8::1', 'name' + i).ok, true);
+  assert.deepEqual(limiter.allow('2001:db8::1', 'different'), { ok: false, retryAfter: 60 });
+  clock = 60_000;
+  assert.equal(limiter.allow('2001:db8::1', 'different').ok, true);
+  assert.deepEqual(limiter.allow('2001:db8::1', 'user'), { ok: false, retryAfter: 240 });
+  clock = 300_000;
+  assert.equal(limiter.allow('2001:db8::1', 'user').ok, true);
+});
+
+test('IPv4 and IPv6 source headers only influence limits after trusted ingress verification', () => {
+  const key = 'fixture-proxy-key-longer-than-32-bytes';
+  const headers = { 'X-Forwarded-For': '192.0.2.123', 'X-Tomorrow-Client-IP': '192.0.2.124' };
+  assert.equal(loginClientIp(request('session', { headers }), { TOMORROW_AUTHN_PROXY_KEY: key }), '');
+  assert.equal(loginClientIp(request('session', { headers: { ...headers, 'X-Tomorrow-Proxy-Key': key } }),
+    { TOMORROW_AUTHN_PROXY_KEY: key }), '192.0.2.124');
+  assert.equal(loginClientIp(request('session', { headers: { ...headers, 'X-Tomorrow-Proxy-Key': 'wrong' } }),
+    { TOMORROW_AUTHN_PROXY_KEY: key }), '');
+});
+
+test('only a valid login POST reaches the limiter, including on real 429', async (t) => {
+  const { env } = fixture(t);
+  let attempts = 0;
+  const limiter = { allow: () => (++attempts, { ok: false, retryAfter: 52 }) };
+  const handlers = createAuthnHandlers({ env, limiter });
+  assert.equal(handlers.session(request('session')).status, 401);
+  assert.equal((await handlers.password(request('password', { body: {} }))).status, 401);
+  assert.equal((await handlers.logout(request('logout', { body: {} }))).status, 401);
+  const body = { username: 'account', password };
+  const csrf = request('login', { body, headers: { Origin: 'https://another.test' } });
+  assert.equal((await handlers.login(csrf)).status, 403);
+  assert.equal((await handlers.login(request('login', { body: {}, headers: { 'Sec-Fetch-Site': 'cross-site' } }))).status, 403);
+  assert.equal((await handlers.login(request('login', { body: {} }))).status, 400);
+  assert.equal((await handlers.login(request('login', { body: { ...body, extra: 'x'.repeat(4500) } }))).status, 400);
+  assert.equal((await handlers.login(request('login', { body, baseUrl: 'http://public.test' }))).status, 403);
+  assert.equal(attempts, 0);
+  const response = await handlers.login(request('login', { body, headers: { Origin: base } }));
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('retry-after'), '52');
+  assert.equal(attempts, 1);
+});

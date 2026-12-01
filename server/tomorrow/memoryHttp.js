@@ -1,13 +1,14 @@
 import {NextResponse} from 'next/server';
-import {verifyRequestSession} from '../p5/auth.js';
-import {guardOwner} from './actor.js';
+import {verifyOwnerRequest,gateOwnerRequest} from './ownerRead.js';
+import {authnEnabled} from './authn/index.js';
+import {storeForOwner} from './authn/ownerStore.js';
 import {createMemoryStore} from './memory.js';
 import {recordMemorySaved, recordMemoryVersion} from './events/ingest.js';
 import {cascadeDelete} from './events/record.js';
 const codes={invalid_input:400,not_found:404,forbidden:403,conflict:409,storage_error:503};
 export async function memoryRequest(request, method, id) {
-  const v=verifyRequestSession(request.headers.get('x-p5-session')||undefined), g=guardOwner(v);
-  if(!g.ok)return NextResponse.json({object:'error',message:g.error},{status:g.status});
+  const v=verifyOwnerRequest(request), g=gateOwnerRequest(v);
+  if(!g.ok)return NextResponse.json({object:'error',message:g.error,...(g.code ? {code:g.code} : {})},{status:g.status});
   const s=createMemoryStore(); let r;
   if(method==='GET') {
     const q=new URL(request.url).searchParams;
@@ -15,6 +16,7 @@ export async function memoryRequest(request, method, id) {
   } else {
     let b;try{b=await request.json();if(!b||typeof b!=='object'||Array.isArray(b))throw Error();}
     catch{return NextResponse.json({object:'error',code:'invalid_input'},{status:400});}
+    if(authnEnabled() && b.taskId && !storeForOwner(v.actor).tasks.get(b.taskId))return NextResponse.json({object:'error',code:'not_found'},{status:404});
     if(method==='POST'&&(b.factId!==undefined||b.version!==undefined))return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});
     if(method==='PATCH'){
       // G5 记忆版本链：改记忆前读旧版，写成功后把旧版本原文写事件（supersedes 链上溯）

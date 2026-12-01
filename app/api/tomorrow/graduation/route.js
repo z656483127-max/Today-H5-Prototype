@@ -1,5 +1,5 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { graduationOf, GRADUATION_RULE, GRADUATION_NOTE, GRADUATION_MIN_GROW_DEFAULT } from '@/server/tomorrow/graduation';
 
 export const dynamic = 'force-dynamic';
@@ -8,8 +8,8 @@ export const dynamic = 'force-dynamic';
 // GET readForOwner：cling（近 7 天主动打开/提问/采纳频次计数）+ grow（growthSignals.mutual 互相成长计数）
 //   → 双态定性 phase（accompaniment|graduation），note 诚实标注「毕业=把能力还给用户，不是挽留指标」。
 //   红线：无评分/无连续天数/无完成率/无进度条/无排名/无挽留指标（输出经 assertNoScoring 自检）。
-function db() {
-  store.tasks.list({ limit: 0 }); // 触发 sqlite 初始化（迁移 024 长表/030 快照表随之执行）
+function db(actor) {
+  storeForOwner(actor).tasks.list({ limit: 0 }); // 触发 sqlite 初始化（迁移 024 长表/030 快照表随之执行）
   return globalThis.__todaySqlite;
 }
 
@@ -18,14 +18,14 @@ export function GET(request) {
     const nowMs = Date.now();
     const weekAgo = new Date(nowMs - 7 * 24 * 3600 * 1000).toISOString();
     // 主动打开/提问（规则版代理：近 7 天新建任务数 / 新建整理 Run 数——无客户端埋点，如实注明）
-    const tasks = store.tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
+    const tasks = storeForOwner(actor).tasks.list({ limit: 500 }).filter((t) => t && t.taskType === 'plan');
     const weekOpens = tasks.filter((t) => {
       const at = new Date(t.createdAt || t.created_at).getTime();
       return Number.isFinite(at) && at >= new Date(weekAgo).getTime();
     }).length;
     let weekQuestions = 0;
     try {
-      const runs = store.runs.listRecent(500) || [];
+      const runs = storeForOwner(actor).runs.listRecent(500) || [];
       weekQuestions = runs.filter((r) => r && r.actor === actor && Number.isFinite(new Date(r.createdAt || r.created_at).getTime()) && new Date(r.createdAt || r.created_at).getTime() >= new Date(weekAgo).getTime()).length;
     } catch {
       weekQuestions = 0;
@@ -35,7 +35,7 @@ export function GET(request) {
     let mutual = { adopted: 0, corrected: 0, retracted: 0 };
     let weekEvents = 0;
     try {
-      const d = db();
+      const d = db(actor);
       const week = d.prepare('SELECT kind FROM growth_events WHERE actor=? AND at>=?').all(actor, weekAgo);
       const all = d.prepare('SELECT kind FROM growth_events WHERE actor=?').all(actor);
       weekEvents = week.length;

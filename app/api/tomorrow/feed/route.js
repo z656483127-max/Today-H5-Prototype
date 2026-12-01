@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner, expectedActor } from '@/server/tomorrow/actor';
-import { store } from '@/server/store';
+import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
+import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { createSuppressionStore } from '@/server/tomorrow/suppression';
 import { applyFeedGuards } from '@/server/tomorrow/riskGuards';
@@ -99,10 +98,10 @@ function downgradeForFeedback(item) {
 }
 
 export async function GET(request) {
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  const actor = expectedActor();
+  const v = verifyOwnerRequest(request);
+  const g = gateOwnerRequest(v);
+  if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
+  const actor = v.actor;
   let suppressionRules = [];
   try { suppressionRules = createSuppressionStore().list(actor, { includeRevoked: false }).rules; } catch {
     return NextResponse.json({ ok: false, object: 'error', code: 'suppression.storage_error', message: '无法读取屏蔽规则，请稍后重试' }, { status: 503 });
@@ -111,7 +110,7 @@ export async function GET(request) {
   try { scene = createSceneStore().get(actor).scene; } catch (_) { scene = null; }
   const explicitState = parseStateHeader(request.headers.get('x-tomorrow-state'));
   // ---- 判断调用段（≤15 行）：取数 → 单一入口 decide ----
-  const all = store.tasks.list({ limit: 50 });
+  const all = storeForOwner(actor).tasks.list({ limit: 50 });
   const tasks = all.filter((t) => t.taskType === 'plan' && t.result && t.result.title);
   // 全局状态接判断（G4-G7）：读 day_state → dayStateToJudge 合并进 header（judge 认识即生效，不识别也在响应留痕）
   let dayStateApplied = {};
@@ -121,7 +120,7 @@ export async function GET(request) {
   } catch(_) { dayStateApplied = {}; }
   const fbSnapshot = defaultFeedbackStore().fresh();
   const ctx = buildDecideContext({
-    actor, tasks: all, prefs: store.explicitPrefs.listByOwner(actor), fbSnapshot,
+    actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor), fbSnapshot,
     suppressionRules, scene, header: explicitState, stateHints: dayStateApplied,
     calendarEntries: createCalendarStore().list({ actor }),
   });
