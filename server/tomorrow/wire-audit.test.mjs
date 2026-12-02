@@ -108,10 +108,13 @@ test('G13 五屏落点审计：四入口 + 对应路由/服务存在', () => {
     ['今天·判断卡片', 'app/(shell)/today/page.jsx', ['feedList', '行动清单']],
     ['任务·成果与处置', 'app/(shell)/tasks/page.jsx', ['tasksList', 'disposition', '成果']],
     ['记忆·显式偏好', 'app/(shell)/memory/page.jsx', ['prefsList', '显式偏好']],
-    ['路由·Run 受理', 'app/api/tomorrow/plan/route.js', ['acceptConfiguredRun']],
-    ['路由·Run 确认/取消', 'app/api/tomorrow/plan/confirm/route.js', ['confirmRun', 'cancelRun']],
+    ['路由·Run 受理', 'app/api/tomorrow/plan/route.js', ['previewPlan(session.actor']],
+    ['路由·Run 确认/取消', 'app/api/tomorrow/plan/confirm/route.js', ['decidePlan(session.actor']],
+    ['服务·Run 受理、确认、取消', 'server/tomorrow/application/plans.js', ['acceptConfiguredRun(', 'confirmRun(', 'cancelRun(']],
     ['路由·Run 读回', 'app/api/tomorrow/runs/[runId]/route.js', ['readbackRun']],
-    ['路由·今日呈现', 'app/api/tomorrow/feed/route.js', ['decideFeed', 'buildDecideContext']],
+    ['路由·今日呈现', 'app/api/tomorrow/feed/route.js', ['readTodayFeed(v.actor']],
+    ['服务·今日投递', 'server/tomorrow/application/feed.js', ['readJudgedFeed(input, brakeReviews)', 'feedResponse(']],
+    ['读模型·今日上下文及判断', 'server/tomorrow/readModels/feed.js', ['buildDecideContext(', 'decideFeed(tasks, ctx)']],
     ['判断·单一入口（偏好简洁同口径）', 'server/tomorrow/judge/decide.js', ['judge4', "includes('简洁')"]],
   ];
   for (const [name, rel, markers] of checks) {

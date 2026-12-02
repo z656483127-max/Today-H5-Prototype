@@ -2,7 +2,7 @@
 // （llmImplemented:false，绝不静默回退 mock），只有 L0 用户自述才映射八格标注。
 // 八格 = 权力(高/低) × 鼓励(高/低) × 压力(高/低) 的 8 种配比；自述值为自由文本，
 // 高/低判定规则：含 高|强|主导|重|大 → 高；含 低|弱|少|轻|淡 → 低；两者皆无 → 该维 unclear（无法标注）。
-import { complete } from '../../lib/llm.js';
+import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 export const EIGHT_CELLS = {
   '高-高-低': '健康整合',
@@ -109,7 +109,7 @@ export function validPpCells(arr) {
 }
 
 // 模型推断（异步）：memories/text → 八格候选；mocked/失败 → {ok:false,code}（调用方决定是否回落规则基线，绝不静默伪装）。
-export async function ppWithModel({ memories, text, signal } = {}) {
+export async function ppWithModel({ memories, text, signal } = {}, request = requestModelJson) {
   const memText = Array.isArray(memories)
     ? memories.filter((m) => m?.certainty !== 'denied' && m?.type !== 'taboo').slice(0, 20).map((m) => {
         const v = m && (m.content || m.text) != null ? (m.content || m.text) : m;
@@ -122,19 +122,17 @@ export async function ppWithModel({ memories, text, signal } = {}) {
   if (typeof text === 'string' && text.trim()) parts.push(text.trim());
   const input = parts.join('\n\n').trim().slice(0, 4000);
   if (!input) return { ok: false, code: 'empty_input', message: 'memories/text required' };
-  const r = await complete({
+  const r = await request({
     messages: [
       { role: 'system', content: PP_PROMPT },
       { role: 'user', content: input },
     ],
-    json: true,
+    mockMessage: '真实模型未启用（mock 结果不作为八格推断）',
     temperature: 0.3,
     signal,
   });
-  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
-  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为八格推断）' };
-  let parsed = null;
-  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  if (!r.ok) return r;
+  const parsed = r.value;
   if (!Array.isArray(parsed?.cells)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
   const cells = validPpCells(parsed.cells);
   const checked = checkModelAnchors(cells, input, 'evidence');
@@ -144,10 +142,10 @@ export async function ppWithModel({ memories, text, signal } = {}) {
 
 // gateway 入口：env.POWER_PRESSURE_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'）；
 // 否则规则基线（空 cells 不猜测，红线）。
-export async function ppProfile({ memories, text, env = process.env, signal } = {}) {
+export async function ppProfile({ memories, text, env = process.env, signal } = {}, request = requestModelJson) {
   const modelOn = env && env.POWER_PRESSURE_MODEL === '1';
   if (modelOn) {
-    const m = await ppWithModel({ memories, text, signal });
+    const m = await ppWithModel({ memories, text, signal }, request);
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',

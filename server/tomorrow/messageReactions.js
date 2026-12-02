@@ -1,4 +1,4 @@
-import reactions from '../../public/tomorrow-reactions.js';
+import reactions from '../../lib/contracts/messageReactions.cjs';
 
 // Old Muse offered these glyphs in addition to the four it shares with the new picker.
 const legacyGlyphs = new Set(['😂', '😮', '😢', '🙏', '😍', '🤔', '😅', '🥹', '🔥', '💡', '✅', '🙌', '🤝', '😴']);

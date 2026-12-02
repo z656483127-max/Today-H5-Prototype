@@ -1,9 +1,8 @@
 // 批次A 真实本地业务：整理并保存行动清单。
 // handler 为幂等写（同一 task 结果可重复覆盖），safeRetry=true；operationId 稳定，异载荷冲突。
 import { createHash } from 'node:crypto';
-import { generateChecklist } from './rules.js';
+import { prepareRulePlan } from '../store/planDrafts.js';
 import { completedPlanResult } from './taskProjection.js';
-import { evidenceFreshUntil } from './evidenceChain.js';
 import { runOne } from './taskWorker.js';
 
 const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
@@ -13,7 +12,7 @@ export function planTaskId(operationId) {
 }
 
 export function preview(text) {
-  return generateChecklist(text);
+  return prepareRulePlan(text);
 }
 
 // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
@@ -35,11 +34,8 @@ export async function recoverPlan({ taskId, text, taskStore, actor }) {
   if (existed.status === 'succeeded') return { ok: true, task: existed, duplicate: true, executed: false, recovered: false };
   if (existed.status === 'needs_reconciliation') return { ok: false, task: existed, status: 'needs_reconciliation', error: 'task needs reconciliation' };
   if (!['queued', 'running'].includes(existed.status)) return { ok: false, task: existed, error: 'task in state ' + existed.status };
-  const gen = generateChecklist(baseText);
+  const gen = prepareRulePlan(baseText, { historicalRecord: existed });
   if (!gen.ok) return { ok: false, error: gen.error };
-  // Rebuilding an interrupted legacy plan must not renew the evidence at recovery time.
-  const occurredAt = existed.createdAt || null;
-  gen.draft.evidence = { ...gen.draft.evidence, occurredAt, freshUntil: evidenceFreshUntil({ occurredAt }) };
   const r = await runOne(taskStore, planHandlerOf(gen, baseText), { workerId: 'plan-worker', taskId, now: Date.now });
   const t = taskStore.tasks.get(taskId);
   if (r.claimed && r.ok && t?.status === 'succeeded') return { ok: true, task: t, result: r.result, recovered: true, executed: true };
@@ -51,7 +47,7 @@ export async function recoverPlan({ taskId, text, taskStore, actor }) {
 // 幂等创建 + 执行。返回 {ok, task, result, duplicate, executed}
 export async function executePlan({ text, operationId, taskStore, actor }) {
   if (!text || !operationId || !actor) return { ok: false, error: 'text/operationId/actor required' };
-  const gen = generateChecklist(text);
+  const gen = prepareRulePlan(text);
   if (!gen.ok) return { ok: false, error: gen.error };
   const id = planTaskId(operationId);
   const existed = taskStore.tasks.get(id);

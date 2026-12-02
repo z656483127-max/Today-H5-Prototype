@@ -2,7 +2,7 @@
 // 双路径：① 真模型（TOMORROW_EXTRACT_MODEL=1 + DeepSeek key → memoryExtractionPrompt → JSON 候选）
 //         ② 规则模板（默认；显式模板句「记住/提醒我/以后/别再提」）
 // 诚实红线：候选 confirmed:false，绝不自动落库；模型失败→显式回落模板并如实标注（不静默、不伪装成功）。
-import { complete } from '../../lib/llm.js';
+import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
 
@@ -41,22 +41,20 @@ export function extractTemplateFacts(text = '') {
 }
 
 // 模型抽取（异步）：文本 → 候选 facts；失败返回 ok:false（调用方决定是否回落模板，绝不静默伪装成功）。
-export async function extractFactsWithModel({ text, signal } = {}) {
+export async function extractFactsWithModel({ text, signal } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
-  const r = await complete({
+  const r = await request({
     messages: [
       { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true }) },
       { role: 'user', content: input },
     ],
-    json: true,
+    mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
     temperature: 0.2,
     signal,
   });
-  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
-  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为记忆候选）' };
-  let parsed = null;
-  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  if (!r.ok) return r;
+  const parsed = r.value;
   if (!Array.isArray(parsed?.memories)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
   const arr = parsed.memories;
   const facts = arr
@@ -80,11 +78,11 @@ export async function extractFactsWithModel({ text, signal } = {}) {
 }
 
 // gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。
-export async function extractFacts({ text, turn, env = process.env, signal } = {}) {
+export async function extractFacts({ text, turn, env = process.env, signal } = {}, request = requestModelJson) {
   const turnId = turn && typeof turn === 'object' && typeof turn.requestId === 'string' ? turn.requestId : null;
   const modelOn = env.TOMORROW_EXTRACT_MODEL === '1';
   if (modelOn) {
-    const m = await extractFactsWithModel({ text, signal });
+    const m = await extractFactsWithModel({ text, signal }, request);
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',

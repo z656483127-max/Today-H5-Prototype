@@ -8,18 +8,8 @@ import { createHash } from 'node:crypto';
 export const SHADOW_VERSION = 2;
 export const DEFAULT_SHADOW_TTL_MS = 7 * 24 * 3600 * 1000;
 
-// 规范化：去掉时间表达/联系方式长数字/标点空白，保留核心名词与动作 → 同类输入归一同主题
-export function normalizeTopicText(text) {
-  return String(text || '')
-    .replace(/(大后天|今天|明天|后天|下周|本周|这周|下个月|本月|月底|周一|周二|周三|周四|周五|周六|周日|星期[一二三四五六日天])/g, ' ')
-    .replace(/(上午|下午|晚上|中午|早晨|凌晨|傍晚|夜里|早上)/g, ' ')
-    .replace(/\b\d{1,2}[:：]\d{2}\b/g, ' ')
-    .replace(/\d+(\.\d+)?(点|时|分|秒|日|月|年)/g, ' ')
-    .replace(/(?<!\d)1[3-9]\d{9}(?!\d)/g, ' ')
-    .replace(/[，。！？、,.!?;；:：'"“”‘’()（）【】\[\]·\-—_/\\]/g, ' ')
-    .replace(/\s+/g, '')
-    .toLowerCase();
-}
+import { normalizeTopicText } from './judge/topicText.js';
+export { normalizeTopicText };
 
 // 主题键：规范化文本的 sha256 前 16 位；无有效内容 → null（不参与影子）
 export function topicKey(text) {

@@ -2,14 +2,11 @@
 import {createHash} from 'node:crypto';
 import {createMemoryStore} from './memory.js';
 import {normalizeMemoryRefs,resolveMemoryRefs,withMemoryDraft} from './memoryContext.js';
-import {generateChecklist} from './rules.js';
+import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan } from '../store/planDrafts.js';
 import {completedPlanResult} from './taskProjection.js';
 import {runOne} from './taskWorker.js';
 import {planTaskId} from './planService.js';
 import {isCancelled,markCancelled,clearCancelled,accumulatedOf,fullTextOf,resetAccumulated} from './runStream.js';
-import {modelPreview} from './modelPreview.js';
-import {createPlannerGateway} from '../ports/plannerGateway.js';
-import {createFakePlannerProvider} from '../ports/fakePlanner.js';
 import {candidatePipelineEnabled,getPublishedSource,publishCandidate as routeCandidatePublication} from './candidatePipeline.js';
 
 const hash=s=>createHash('sha256').update(String(s)).digest('hex');
@@ -19,21 +16,6 @@ export const RUN_STATUSES=['accepted','previewing','awaiting_confirm','executing
 export function runIdOf(operationId){return 'run-'+hash('run|'+operationId).slice(0,16);}
 export function payloadHashOf(text,refs=[],mode='rule'){return hash('payload|'+String(text).trim()+(refs.length?'|memory:'+JSON.stringify(refs):'')+(mode==='rule'?'':'|mode:'+mode));}
 
-function snapshot(draft) {
-  if(!draft||typeof draft.title!=='string'||!draft.title.trim()||!Array.isArray(draft.items)||!draft.items.length||draft.items.length>20||!Array.isArray(draft.uncertainties)||draft.uncertainties.some(u=>typeof u!=='string')||typeof draft.evidence?.sourceText!=='string'||!Array.isArray(draft.evidence.quotes)||draft.evidence.quotes.some(q=>typeof q!=='string'))return null;
-  // H4：证据链新增字段按"存在才校验"（旧快照无 refs 仍合法）；类型错则拒
-  const ev=draft.evidence;
-  if((ev.refs!==undefined&&(!Array.isArray(ev.refs)||ev.refs.some(r=>typeof r!=='string')))||(ev.url!==undefined&&ev.url!==null&&typeof ev.url!=='string')||(ev.occurredAt!==undefined&&ev.occurredAt!==null&&typeof ev.occurredAt!=='string')||(ev.freshUntil!==undefined&&ev.freshUntil!==null&&typeof ev.freshUntil!=='string'))return null;
-  if(draft.items.some(i=>!i||typeof i.what!=='string'||!i.what.trim()||(i.when!==null&&typeof i.when!=='string')||typeof i.sourceQuote!=='string'||typeof i.confirmNeeded!=='boolean'))return null;
-  const {memoryContext,...base}=draft;
-  return JSON.parse(JSON.stringify({...base,schemaVersion:base.schemaVersion||'run-draft-v1'}));
-}
-function frozen(run) {
-  const draft=snapshot(run.draft);
-  if(!Number.isInteger(run.draftVersion)||run.draftVersion<1||!draft)return bad(409,'缺少有效草案快照，请重新预览','legacy_preview_required');
-  if(draft.mode!==(run.plannerMode==='fake'?'fake-model':'rule'))return bad(409,'草案模式不一致，请重新整理','invalid_snapshot');
-  return {ok:true,draft};
-}
 function input(args,mode) {
   if(typeof args.text!=='string'||!args.text.trim()||args.text.length>2000||!idOK(args.actor)||!idOK(args.operationId))return bad(400,'text/operationId/actor invalid');
   let refs;try{refs=normalizeMemoryRefs(args.memoryRefs);}catch(e){return bad(400,e.message);}
@@ -46,8 +28,8 @@ function existingResult(taskStore,run,prepared,args,mode) {
   if(!run.draftVersion){
     if(mode==='fake')return bad(run.status==='accepted'?202:409,run.status==='accepted'?'草案生成中，请读回或取消后重新整理':'生成未完成，请新建整理请求');
     if(!['accepted','previewing','awaiting_confirm'].includes(run.status))return bad(409,'旧Run未冻结，请新建整理请求');
-    const gen=generateChecklist(run.text);if(!gen.ok)return bad(400,gen.error);
-    const saved=taskStore.runs.setDraft({id:run.id,expectedVersion:0,draft:snapshot(gen.draft),plannerMode:'rule'});
+    const gen=prepareRulePlan(run.text,{freeze:true});if(!gen.ok)return bad(400,gen.error);
+    const saved=taskStore.runs.setDraft({id:run.id,expectedVersion:0,draft:gen.draft,plannerMode:'rule'});
     if(!saved.ok)return bad(409,'Run已变化，请读回');
   }
   const read=readbackRun(taskStore,{runId:run.id,actor:args.actor,memoryStore:args.memoryStore});
@@ -59,15 +41,14 @@ export function acceptRun(taskStore,args) {
   const existed=taskStore.runs.getByOperation(args.operationId);
   if(existed)return existingResult(taskStore,existed,prepared,args,'rule');
   const context=resolveMemoryRefs(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
-  const gen=generateChecklist(prepared.text);if(!gen.ok)return bad(400,gen.error);
-  const draft=snapshot(gen.draft);if(!draft)return bad(422,'规则草案不符合快照契约');
+  const gen=prepareRulePlan(prepared.text,{freeze:true});if(!gen.ok)return bad(400,gen.error);
+  const draft=gen.draft;if(!draft)return bad(422,'规则草案不符合快照契约');
   const id=runIdOf(args.operationId);
   const created=taskStore.runs.create({id,operationId:args.operationId,actor:args.actor,text:prepared.text,payloadHash:prepared.payloadHash,memoryRefs:prepared.refs,status:'previewing',draft,draftVersion:1,plannerMode:'rule'});
   if(!created.created){const row=taskStore.runs.getByOperation(args.operationId);return row?existingResult(taskStore,row,prepared,args,'rule'):bad(409,'Run ID conflict');}
   return {...readbackRun(taskStore,{runId:id,actor:args.actor,memoryStore:args.memoryStore}),duplicate:false};
 }
 
-let fakeGateway;
 export async function acceptConfiguredRun(taskStore,args) {
   const mode=args.mode ?? process.env.TOMORROW_PLANNER_MODE ?? 'rule';
   if(mode==='rule')return acceptRun(taskStore,args);
@@ -79,10 +60,9 @@ export async function acceptConfiguredRun(taskStore,args) {
   const id=runIdOf(args.operationId),providerRequestId=args.operationId;
   const reserved=taskStore.runs.create({id,operationId:args.operationId,actor:args.actor,text:prepared.text,payloadHash:prepared.payloadHash,memoryRefs:prepared.refs,status:'accepted',plannerMode:mode,providerRequestId});
   if(!reserved.created){const row=taskStore.runs.getByOperation(args.operationId);return row?existingResult(taskStore,row,prepared,args,mode):bad(409,'Run ID conflict');}
-  const gateway=args.gateway||(fakeGateway ||= createPlannerGateway({provider:createFakePlannerProvider()}));
-  const generated=await modelPreview({text:prepared.text,actor:args.actor,requestId:providerRequestId,memoryRefs:prepared.refs,memoryStore:args.memoryStore,gateway,signal:args.signal});
+  const generated=await prepareModelRunDraft({text:prepared.text,actor:args.actor,requestId:providerRequestId,memoryRefs:prepared.refs,memoryStore:args.memoryStore,gateway:args.gateway,signal:args.signal});
   if(!generated.ok){taskStore.runs.failGeneration({id,error:generated.error});return generated;}
-  const draft=snapshot(generated.draft);
+  const draft=generated.draft;
   if(!draft){taskStore.runs.failGeneration({id,error:'invalid_snapshot'});return bad(422,'草案校验失败');}
   if(!taskStore.runs.setDraft({id,expectedVersion:0,draft,plannerMode:mode,providerRequestId}).ok)return bad(409,'生成期间Run已变化，未采纳草案');
   return {...readbackRun(taskStore,{runId:id,actor:args.actor,memoryStore:args.memoryStore}),duplicate:false};
@@ -108,7 +88,7 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   if(actor!==undefined&&actor!==null&&run.actor!==actor)return bad(403,'not run owner');
   if(run.status==='accepted'&&!run.draftVersion)return bad(202,'草案尚未就绪，可稍后读回或取消');
   if(!run.draftVersion&&run.status==='succeeded')return {ok:true,run,draft:null,draftVersion:0,mode:run.plannerMode,readOnly:true,stream:{text:'',status:'legacy',replayed:false}};
-  const checked=frozen(run);if(!checked.ok)return checked;
+  const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   // Completed runs are historical records. Do not hydrate them with current memory.
   const historical = run.status === 'succeeded' && run.memoryRefs?.length > 0;
   const context = historical ? {ok:true,facts:[]} : resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);
@@ -129,7 +109,7 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
   const revisionHash=hash(JSON.stringify({draftVersion,itemIndex,field,value:value.trim()}));
   if(run.lastRevisionId===revisionId){if(run.lastRevisionHash!==revisionHash)return bad(409,'同修订ID不同内容');return {...readbackRun(taskStore,{runId,actor,memoryStore}),duplicate:true};}
   if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请读回后重试');
-  const checked=frozen(run);if(!checked.ok)return checked;
+  const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   if(itemIndex<0||itemIndex>=checked.draft.items.length)return bad(400,'事项索引非法');
   return memoryStore.withReferences(actor,run.memoryRefs||[],()=>{
     const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
@@ -237,7 +217,7 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
   if (reconciled) return reconciled;
   if(run.status==='succeeded')return {ok:true,duplicate:true,auditWarnings:auditWarningsOf(run),run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
-  const checked=frozen(run);if(!checked.ok)return checked;
+  const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
     // Let cancellation win before the atomic confirmation commit.
     await new Promise(resolve=>setImmediate(resolve));
@@ -270,7 +250,7 @@ export function retryRun(taskStore,{runId,actor}) {
   if(run.status!=='failed')return bad(409,'only failed run can retry, current: '+run.status);
   const existingTask = run.taskId ? taskStore.tasks.get(run.taskId) : null;
   if (existingTask && ['running','succeeded'].includes(existingTask.status)) return bad(409,'任务已有执行事实，请核对成果后恢复');
-  if(!frozen(run).ok)return bad(409,'没有可重放草案，请新建整理请求');
+  if(!readFrozenPlan(run).ok)return bad(409,'没有可重放草案，请新建整理请求');
   if(run.taskId&&taskStore.tasks.get(run.taskId)?.status==='needs_reconciliation')return bad(409,'任务结果未知，需要对账，不能自动重试');
   taskStore.runs.updateStatus({id:runId,status:'previewing',error:null});clearCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
 }
@@ -298,7 +278,7 @@ export async function resumeRun(taskStore,{runId,actor,workerId='recover-worker'
     if(!task)return bad(409,'任务缺失，无法恢复','task_missing');
     if(task.status==='needs_reconciliation')return {...bad(409,'任务结果未知，需要对账','reconciliation_required'),run,task,receiptStatus:'unknown'};
     if(!['queued','running'].includes(task.status))return base;
-    const checked=frozen(run);if(!checked.ok)return checked;
+    const checked=readFrozenPlan(run);if(!checked.ok)return checked;
     return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
       const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
       const draft=withMemoryDraft(checked.draft,context.facts);

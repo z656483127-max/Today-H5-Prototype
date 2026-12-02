@@ -17,7 +17,7 @@
 // 真实模型路径默认禁用：mode 只接受 'rule'，其它一律 fail-closed（不静默 mock）。
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
-import { complete } from '../../lib/llm.js';
+import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 
 export const RISK_VERSION = 1;
@@ -228,22 +228,20 @@ export function validL3Reminders(arr) {
 }
 
 // 模型提醒（异步）：text → 值得提醒的事；mocked/失败 → {ok:false,code}（调用方决定是否回落规则，绝不静默伪装）。
-export async function l3WithModel({ text, signal } = {}) {
+export async function l3WithModel({ text, signal } = {}, request = requestModelJson) {
   const input = typeof text === 'string' ? text.trim().slice(0, 4000) : '';
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
-  const r = await complete({
+  const r = await request({
     messages: [
       { role: 'system', content: L3_PROMPT },
       { role: 'user', content: input },
     ],
-    json: true,
+    mockMessage: '真实模型未启用（mock 结果不作为 L3 提醒）',
     temperature: 0.3,
     signal,
   });
-  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
-  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为 L3 提醒）' };
-  let parsed = null;
-  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  if (!r.ok) return r;
+  const parsed = r.value;
   if (!Array.isArray(parsed?.reminders)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
   const reminders = validL3Reminders(parsed.reminders);
   const checked = checkModelAnchors(reminders, input, 'basis');
@@ -253,11 +251,11 @@ export async function l3WithModel({ text, signal } = {}) {
 
 // gateway 入口：env.RISK_L3_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'，空提醒）；
 // 否则规则基线（detectRisks 结构化预警为准；自由文本不猜测 → 空提醒）。
-export async function l3Profile({ text, env = process.env, signal } = {}) {
+export async function l3Profile({ text, env = process.env, signal } = {}, request = requestModelJson) {
   const redline = 'L2/L3 只提醒不下结论（L4 替用户下结论/做决定永不做）；无焦虑指标（评分/百分比/风险等级数字）；不下诊断';
   const modelOn = env && env.RISK_L3_MODEL === '1';
   if (modelOn) {
-    const m = await l3WithModel({ text, signal });
+    const m = await l3WithModel({ text, signal }, request);
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',

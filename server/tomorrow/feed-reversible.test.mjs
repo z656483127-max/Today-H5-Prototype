@@ -182,7 +182,11 @@ test('F6 契约不扩：FEEDBACK_KINDS 冻结不变 + 源码守卫（可逆/读�
   const feedSrc = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', 'feed', 'route.js'), 'utf8');
   assert.doesNotMatch(feedSrc, /kinds\.includes\('dismiss'\)\)\s*continue/, 'dismiss 不得再 continue 隐藏卡片');
   // judge4（2026-11-30）：判断链收敛到 server/tomorrow/judge/decide.js，理由文案进理由码目录（有意更新，语义不变）
-  assert.match(feedSrc, /decideFeed/, 'feed 走判断单一入口');
+  assert.match(feedSrc, /readTodayFeed\(v\.actor,/, 'HTTP 使用本会话的 feed 服务');
+  const serviceSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'application', 'feed.js'), 'utf8');
+  assert.match(serviceSrc, /readJudgedFeed\(input, brakeReviews\)/, 'feed 服务获取经过判断的读模型');
+  const modelSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'readModels', 'feed.js'), 'utf8');
+  assert.match(modelSrc, /decideFeed\(tasks, ctx\)/, '读模型调用统一判断入口');
   const decideSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'judge', 'decide.js'), 'utf8');
   assert.doesNotMatch(decideSrc, /kinds\.includes\('dismiss'\)\)\s*(continue|return null)/, 'dismiss 不得隐藏卡片');
   const catSrc = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'judge', 'reasons', 'catalog.js'), 'utf8');

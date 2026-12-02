@@ -14,7 +14,7 @@ export const negotiableGate = gate => gate?.hold === true && SOFT_CODES.has(gate
 // Bind the correction to the current constraint sources, not just a label such as "dismiss".
 // A new feedback record, changed task disposition, or changed suppression invalidates the correction.
 export function reviewNotificationBrake(task, ctx, {scene='work',hour=new Date(ctx.now).getHours(),store=createBrakeStore({now:()=>ctx.now})}={}) {
-  const gate=notificationHoldForTask(task,ctx)||screenEntry({entry:{taskId:task.id},scene,hour,now:ctx.now});
+  const gate=notificationHoldForTask(task,ctx,withBrake)||screenEntry({entry:{taskId:task.id},scene,hour,now:ctx.now});
   if(!gate.hold)return gate;
   const basis={code:gate.code,reason:gate.reason,status:task.status,disposition:task.disposition||'pending',
     taskState:ctx.fbS.getTaskState({actor:ctx.actor,taskId:task.id})||null,

@@ -1,5 +1,5 @@
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { withdrawFeedback } from '@/server/tomorrow/withdrawFeedback';
+import { withdrawFeedback } from '@/server/tomorrow/application/feedback';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,5 +9,7 @@ export async function DELETE(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const { id } = await params;
-  return withdrawFeedback(request, session, id);
+  const receipt = request.headers.get('x-tomorrow-withdrawal-receipt') === '1';
+  const result = withdrawFeedback(session.actor, id, receipt);
+  return Response.json(result.body, { status: result.status, headers: session.headers });
 }

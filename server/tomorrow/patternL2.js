@@ -10,7 +10,7 @@
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
 import { topicKey, topicTextOfTask } from './feedbackShadow.js';
-import { complete } from '../../lib/llm.js';
+import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 
 export const PATTERN_VERSION = 1;
@@ -175,25 +175,23 @@ export function validL2Patterns(arr) {
 }
 
 // 模型推断（异步）：eventsText/text → 模式候选；mocked/失败 → {ok:false,code}（调用方决定是否回落规则基线，绝不静默伪装）。
-export async function l2WithModel({ eventsText, text, signal } = {}) {
+export async function l2WithModel({ eventsText, text, signal } = {}, request = requestModelJson) {
   const parts = [];
   if (typeof eventsText === 'string' && eventsText.trim()) parts.push(eventsText.trim());
   if (typeof text === 'string' && text.trim()) parts.push(text.trim());
   const input = parts.join('\n\n').trim().slice(0, 6000);
   if (!input) return { ok: false, code: 'empty_input', message: 'eventsText/text required' };
-  const r = await complete({
+  const r = await request({
     messages: [
       { role: 'system', content: L2_PROMPT },
       { role: 'user', content: input },
     ],
-    json: true,
+    mockMessage: '真实模型未启用（mock 结果不作为模式识别）',
     temperature: 0.3,
     signal,
   });
-  if (!r || r.ok === false) return { ok: false, code: (r && r.code) || 'provider_error', message: (r && r.message) || 'model failed' };
-  if (r.mocked) return { ok: false, code: 'model_not_enabled', message: '真实模型未启用（mock 结果不作为模式识别）' };
-  let parsed = null;
-  try { parsed = JSON.parse(r.content || '{}'); } catch (_) { return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' }; }
+  if (!r.ok) return r;
+  const parsed = r.value;
   if (!Array.isArray(parsed?.patterns)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
   const patterns = validL2Patterns(parsed.patterns);
   const checked = checkModelAnchors(patterns, input, 'evidence');
@@ -203,10 +201,10 @@ export async function l2WithModel({ eventsText, text, signal } = {}) {
 
 // gateway 入口：env.PATTERN_L2_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'）；
 // 否则规则基线（规则版模式记录以 inferPatterns 共现为准）。
-export async function l2Profile({ eventsText, env = process.env, signal } = {}) {
+export async function l2Profile({ eventsText, env = process.env, signal } = {}, request = requestModelJson) {
   const modelOn = env && env.PATTERN_L2_MODEL === '1';
   if (modelOn) {
-    const m = await l2WithModel({ eventsText, signal });
+    const m = await l2WithModel({ eventsText, signal }, request);
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',

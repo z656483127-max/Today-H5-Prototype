@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
+import { listTaskStates } from '@/server/tomorrow/application/tasks';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +12,5 @@ export async function GET(request) {
   const v = verifyOwnerRequest(request);
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
-  const fb = defaultFeedbackStore();
-  const items = fb.listTaskStates({ actor: v.actor });
-  const project = (x) => ({ taskId: x.taskId, state: x.state, deferredUntil: x.deferredUntil || null });
-  const muted = items.filter((x) => x.state === 'muted').map(project);
-  const deferred = items.filter((x) => x.state === 'deferred').map(project);
-  return NextResponse.json({ object: 'list', items, muted, deferred, counts: { muted: muted.length, deferred: deferred.length } });
+  return NextResponse.json(listTaskStates(v.actor));
 }

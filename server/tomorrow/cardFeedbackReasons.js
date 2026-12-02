@@ -1,6 +1,5 @@
-import { pickFeedbackAxes } from './feedbackAxes.js';
+import { pickFeedbackAxes } from './contracts/feedbackAxes.js';
 
-// Stable card-feedback codes, independent of message ratings and quality tags.
 export const CARD_FEEDBACK_REASONS = Object.freeze({
   incorrect: '内容有误', poor_wording: '表述不清', irrelevant: '与我无关',
   incoherent: '前后不连贯', unsupported_fact: '缺少事实依据', over_selected: '选得过多',

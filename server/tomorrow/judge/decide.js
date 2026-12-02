@@ -9,14 +9,12 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
-import { withBrake } from '../brake.js';
+import { withBrake as describeHold } from './notificationGate.js';
 import { judge4, importanceOf, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
 import { tagsOfTask } from './itemTags.js';
 import { tagBehavior } from './behaviorTag.js';
 import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
 import { createWakeStore } from './wakeStore.js';
-import { cardFeedbackItem } from '../cardFeedbackReasons.js';
-import { briefOf } from '../brief.js';
 import { shadowFor, topicTextOfTask } from '../feedbackShadow.js';
 import { applyFeedbackDecision } from '../feedbackDecision.js';
 import { checkSuppression } from '../suppression.js';
@@ -135,8 +133,8 @@ function taskSuppression(task, { suppressionRules, now }) {
 }
 
 // 手动「现在就看」只作用于页面呈现，主动通知仍尊重显式延后。
-export function notificationHoldForTask(t, ctx) {
-  return withBrake(t?.id, rawNotificationHoldForTask(t, ctx));
+export function notificationHoldForTask(t, ctx, describe = describeHold) {
+  return describe(t?.id, rawNotificationHoldForTask(t, ctx));
 }
 
 function rawNotificationHoldForTask(t, ctx) {
@@ -207,13 +205,12 @@ export function decideTask(t, ctx) {
   if (hit.blocked && !manualOverride) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
   const mainCode = reasons[0].code;
   const decision = VERDICT_TO_DECISION[verdict];
-  const brief = briefOf(t);
+  const conclusion = typeof t.result?.title === 'string' ? t.result.title : t.name || '未提供结论';
   // The content label is independent of the delivery decision.
-  const behavior = tagBehavior({ text: [t.name, brief.conclusion].filter(Boolean).join(' ') });
+  const behavior = tagBehavior({ text: [t.name, conclusion].filter(Boolean).join(' ') });
   const p = effective;
   return {
     id: t.id,
-    brief,
     behavior: behavior.behavior || '',
     behaviorLabel: behavior.label || '',
     behaviorBasis: behavior.basis || '',
@@ -224,14 +221,11 @@ export function decideTask(t, ctx) {
     calendarLabel: win.anchor.daysLabel,
     decision,
     reason: reasons.map((r) => r.text).join('；'),
-    source: '原文依据：' + (t.description || ''),
-    title: t.name,
     executionStatus: t.status,
     disposition: dis,
     taskState,
     deferredUntil: taskState === 'deferred' ? (tsRec.deferredUntil || null) : null,
     feedbackKinds: kinds,
-    feedbackItems: fbS.listFeedback({ taskId: t.id, actor }).map(cardFeedbackItem),
     shadow,
     feedbackPolicy,
     ...(brake ? { brake } : {}),
@@ -250,10 +244,12 @@ export function decideTask(t, ctx) {
 
 // 整批：条目 + 四态计数（只计数，不出百分比）+「今天没说的」分组（按理由，可唤醒/撤回）。
 export function decideFeed(tasks, ctx) {
-  const items = [];
-  for (const t of tasks) { const it = decideTask(t, ctx); if (it) items.push(it); }
-  const sorted = sortFeed(items); items.length = 0; items.push(...sorted); // 价值排序：窗口档 → 形态 → 偏好倾向 → 到期
-  return { items, ...summarizeFeed(items), state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
+  return rankFeed(tasks.map(task => decideTask(task, ctx)).filter(Boolean), ctx);
+}
+
+export function rankFeed(items, ctx) {
+  const sorted = sortFeed(items);
+  return { items: sorted, ...summarizeFeed(sorted), state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
 }
 
 export function summarizeFeed(items) {

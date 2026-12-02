@@ -300,14 +300,6 @@ test('链⑧ 屏蔽链最后拦截 → skip，带撤回入口', () => {
   const it = D.decideTask(t1, baseCtx({ rules: [rule] }));
   assert.equal(it.decision, 'skip'); assert.equal(it.suppressed, true); assert.equal(it.suppressionId, 'sup-1'); assert.equal(it.judgment.code, 'SUPPRESSED');
 });
-test('输出契约：保留旧字段 + judgment 结构化（无评分/置信度字段）', () => {
-  const it = D.decideTask(t1, baseCtx());
-  for (const k of ['id', 'brief', 'decision', 'reason', 'source', 'title', 'executionStatus', 'disposition', 'taskState', 'feedbackKinds', 'feedbackItems', 'shadow', 'feedbackPolicy']) assert.ok(k in it, k);
-  for (const k of ['engine', 'version', 'verdict', 'form', 'code', 'reasons', 'steps', 'params', 'tags']) assert.ok(k in it.judgment, k);
-  assert.equal(it.judgment.engine, 'judge4'); assert.equal(it.judgment.version, 'v1');
-  assert.doesNotMatch(JSON.stringify(it.judgment), /"(score|confidence|percent|rank|streak)"/i);
-  assert.doesNotMatch(it.reason, /OWN/);
-});
 test('decideFeed：守恒（给出+没说=总数−禁提），分组只含延后/不给', () => {
   const ts = [mkTask('p1', '整理供应商报价'), mkTask('p2', '买牛奶'), mkTask('p3', '周末陪孩子游泳'), { ...mkTask('p4', '写周报'), status: 'failed' }, mkTask('p5', '回电话')];
   const ctx = baseCtx({ fbS: fakeFb({ states: { p5: { state: 'muted' } } }) });
@@ -350,13 +342,18 @@ test('静态审计：概念样本 34 卡不进产品 UI', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
   assert.doesNotMatch(ui, /b2-cards|golden-vectors|good-morning/);
 });
-test('静态审计：feed 路由判断调用段 ≤15 行、只走 decide 单一入口、不再引用 3 值 applyContext', () => {
+test('静态审计：feed 路由保持瘦入口、服务一次判定并且不引用旧三态 context', () => {
   const src = fs.readFileSync(path.join(ROOT, 'app', 'api', 'tomorrow', 'feed', 'route.js'), 'utf8');
-  const seg = src.slice(src.indexOf('// ---- 判断调用段'), src.indexOf('// ---- /判断调用段'));
-  assert.ok(seg.length > 0);
-  assert.ok(seg.split('\n').length - 2 <= 15, 'lines=' + (seg.split('\n').length - 2));
-  assert.match(seg, /decideFeed/);
+  const handler = src.slice(src.indexOf('export async function GET'));
+  assert.ok(handler.trim().split('\n').length <= 15);
+  assert.match(handler, /readTodayFeed\(v\.actor,/);
+  const service = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'application', 'feed.js'), 'utf8');
+  assert.match(service, /readJudgedFeed\(input, brakeReviews\)/);
+  const readModel = fs.readFileSync(path.join(ROOT, 'server', 'tomorrow', 'readModels', 'feed.js'), 'utf8');
+  assert.equal((readModel.match(/decideFeed\(tasks, ctx\)/g) || []).length, 1);
   assert.doesNotMatch(src, /applyContext|contextDecision/);
+  assert.doesNotMatch(service, /applyContext|contextDecision/);
+  assert.doesNotMatch(readModel, /applyContext|contextDecision/);
 });
 
 // ---------------- feed 路由（真实调用） ----------------
@@ -374,6 +371,18 @@ function seed(id, title, when = null, createdAt) {
 }
 const snapshotDir = () => fs.readdirSync(dir).filter((f) => !/sqlite|\.db/.test(f)).map((f) => { const p = path.join(dir, f); return f + ':' + (fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8').length : 'd'); }).sort().join('|');
 const skip = typeof module.registerHooks === 'function' ? false : 'no registerHooks';
+
+test('输出契约：保留旧字段 + judgment 结构化（无评分/置信度字段）', { skip }, async () => {
+  seed(t1.id, t1.name);
+  const response = await feedRoute.GET(req());
+  assert.equal(response.status, 200);
+  const it = (await response.json()).items.find(item => item.id === t1.id);
+  for (const k of ['id', 'brief', 'decision', 'reason', 'source', 'title', 'executionStatus', 'disposition', 'taskState', 'feedbackKinds', 'feedbackItems', 'shadow', 'feedbackPolicy']) assert.ok(k in it, k);
+  for (const k of ['engine', 'version', 'verdict', 'form', 'code', 'reasons', 'steps', 'params', 'tags']) assert.ok(k in it.judgment, k);
+  assert.equal(it.judgment.engine, 'judge4'); assert.equal(it.judgment.version, 'v1');
+  assert.doesNotMatch(JSON.stringify(it.judgment), /"(score|confidence|percent|rank|streak)"/i);
+  assert.doesNotMatch(it.reason, /OWN/);
+});
 
 test('feed 路由：返回 judgment（engine/params/source/counts/silent），条目带 judgment', { skip }, async () => {
   seed('plan-r1', '整理供应商报价方案'); seed('plan-r2', '周末陪孩子游泳');

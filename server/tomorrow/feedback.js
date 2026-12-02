@@ -29,16 +29,16 @@
 import fs from 'node:fs';
 import { authnEnabled } from './authn/config.js';
 import path from 'node:path';
-import { CARD_FEEDBACK_REASONS } from './cardFeedbackReasons.js';
+import { CARD_FEEDBACK_CODES } from './contracts/cardFeedback.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { decodeMessageReaction, normalizeStoredReaction } from './messageReactions.js';
 import { DEFER_TTL_MS, TASK_STATES, effectiveTaskState } from './preferences.js';
 import { normalizeQualityTags } from './qualityTags.js';
-import { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
+import { FEEDBACK_AXES, pickFeedbackAxes } from './contracts/feedbackAxes.js';
 import { validNewFeedbackId } from './feedbackId.js';
 
-export { FEEDBACK_AXES, pickFeedbackAxes } from './feedbackAxes.js';
+export { FEEDBACK_AXES, pickFeedbackAxes } from './contracts/feedbackAxes.js';
 
 export const FEEDBACK_KINDS = ['not_interested', 'dismiss', 'rating', 'reaction'];
 export const DEFAULT_STATE_FILENAME = 'tomorrow-state.json';
@@ -367,7 +367,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       }
       if (reasonCode !== undefined && (
         !['dismiss', 'not_interested'].includes(kind) || !(tid || th)
-        || typeof reasonCode !== 'string' || !Object.hasOwn(CARD_FEEDBACK_REASONS, reasonCode)
+        || typeof reasonCode !== 'string' || !CARD_FEEDBACK_CODES.includes(reasonCode)
       )) return { ok: false, ...err('invalid_input', '卡片反馈原因无效') };
       const quality = normalizeQualityTags({ kind, rating, reasons, qualityTags });
       if (!quality.ok) return quality;

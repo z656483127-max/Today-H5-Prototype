@@ -1,5 +1,11 @@
 import {normalizeMemoryRefs,resolveMemoryRefs,withMemoryDraft} from './memoryContext.js';
 import {parsePlannerDraft} from './plannerDraft.js';
+import { getFakePlannerGateway } from '../ports/planning.js';
+
+export function configuredModelPreview(request) {
+  return modelPreview({ ...request, gateway: request.gateway || getFakePlannerGateway() });
+}
+
 // Preview-only service: no Run/Task store import and no executor access.
 export async function modelPreview({text,actor,requestId,memoryRefs=[],memoryStore,gateway,signal}) {
   if(typeof text!=='string'||!text.trim()||text.length>2000||typeof actor!=='string'||!actor.trim()||typeof requestId!=='string'||!requestId.trim())return {ok:false,status:400,error:'invalid_input'};

@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { baselineLines, classify, compareBaseline, inspectEdges, root, scan, target } from './fiveLayers.mjs';
+
+test('五层回归：全局跨级依赖按逐边清单只减不增', t => {
+  const result = scan();
+  assert.deepEqual(result.unclassified, [], '新增运行时模块需要归层');
+  assert.deepEqual(result.contractImports, [], '共享值契约新增了对业务或 UI 模块的依赖');
+  const known = readFileSync(new URL('./legacy-cross-edges.txt', import.meta.url), 'utf8')
+    .split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  assert.equal(new Set(known).size, known.length, '重复的基线边');
+  const diff = compareBaseline(known, baselineLines(result));
+  assert.deepEqual(diff.added, [], '新增违规边须消除，逐条审核清单可查历史边');
+  assert.deepEqual(diff.removed, [], '请从清单删除已经消除的边');
+  t.diagnostic('原范围补图 ' + result.originalScope.length + '，完整运行时 ' + result.complete.length +
+    '。目标 ≤' + target + '；可用 node server/tomorrow/archtest/fiveLayers.mjs --target 独立验收。');
+});
+
+test('五层反例：新增边不能以同时删除另一条抵消', () => {
+  const from = 'app/api/tomorrow/example/route.js';
+  const a = 'server/tomorrow/feedback.js', b = 'server/tomorrow/messageStore.js';
+  const before = inspectEdges(new Map([[from, new Set([a])]]));
+  const after = inspectEdges(new Map([[from, new Set([b])]]));
+  const diff = compareBaseline(baselineLines(before), baselineLines(after));
+  assert.equal(before.originalScope.length, after.originalScope.length);
+  assert.deepEqual(diff.added, ['originalScope', 'complete'].map(p => p + ' L5->L3 ' + from + ' -> ' + b));
+  assert.deepEqual(diff.removed, ['originalScope', 'complete'].map(p => p + ' L5->L3 ' + from + ' -> ' + a));
+});
+
+test('五层反例：未登记模块、伪共享依赖及历史归类盲点均能识别', () => {
+  const from = 'app/api/tomorrow/example/route.js', store = 'server/tomorrow/authn/ownerStore.js';
+  const candidate = 'server/tomorrow/application/newFeature.js', contract = 'server/tomorrow/contracts/cardFeedback.js';
+  const result = inspectEdges(new Map([[from, new Set([store])], [candidate, new Set()], [contract, new Set([store])]]));
+  assert.deepEqual(result.unclassified, [candidate]);
+  assert.deepEqual(result.contractImports, [contract + ' -> ' + store]);
+  assert.deepEqual(result.complete, ['L5->L3 ' + from + ' -> ' + store]);
+  assert.deepEqual(result.originalScope, []);
+});
+
+test('共享码表无浏览器注册与 HTTP 操作实现', () => {
+  for (const file of ['lib/contracts/messageReactions.cjs', 'server/tomorrow/contracts/cardFeedback.js',
+    'server/tomorrow/contracts/feedbackAxes.js', 'server/tomorrow/contracts/layoutSuggestions.js']) {
+    assert.equal(classify(file), 'shared-contract');
+    const source = readFileSync(path.join(root, file), 'utf8');
+    assert.doesNotMatch(source, /\b(?:window|document|fetch)\s*[.(]|\bfeedbackAction\s*:|\/api\/tomorrow\//);
+  }
+});
