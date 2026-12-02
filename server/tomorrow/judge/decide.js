@@ -16,7 +16,7 @@ import { judge4, importanceOf, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISIO
 import { tagsOfTask } from './itemTags.js';
 import { tagBehavior } from './behaviorTag.js';
 import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
-import { createWakeStore } from './wakeStore.js';
+import { createWakeStore } from '../../store/wakeStore.js';
 import { shadowFor } from '../feedbackShadow.js';
 import { applyFeedbackDecision } from '../feedbackDecision.js';
 import { inferCapacity } from '../capacityInfer.js';

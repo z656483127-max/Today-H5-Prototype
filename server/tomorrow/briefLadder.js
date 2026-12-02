@@ -8,7 +8,7 @@
 // 形态映射：one→one；conclusion→brief；full/card/voice→full（card/voice 由通道渲染，内容按全文给）。
 // 诚实标注：阶梯只裁剪已有 brief 文本，不生成新文案（无模型）。
 
-import { CAPACITY_LEVELS, capacityNoteOf } from './capacityInfer.js';
+import { CAPACITY_LEVELS, CAPACITY_LABEL, CAPACITY_COPY, CAPACITY_NOTE_TARGET, CAPACITY_NOTE_HOOK } from './contracts/capacity.js';
 
 export const LADDERS = ['one', 'brief', 'full'];
 export const LADDER_LABEL = { one: '一句话', brief: '三段', full: '完整四层' };
@@ -63,21 +63,19 @@ export function ladderOf({ form = 'full', capacity = null, text = null } = {}) {
   let cap = null;
   if (capacity === 'full') {
     // integration 挂接：capacityNoteOf 的「满→one」建议在此生效
-    const c = capacityNoteOf('full', { form, reason: '' });
     tier = 'one';
     cap = {
       capacity: 'full',
-      label: '满',
+      label: CAPACITY_LABEL.full,
       forced: true,
-      note: c.note,
-      reasonSuffix: c.reasonSuffix,
-      integration: { target: c.integration.target, hook: c.integration.hook, status: 'applied-in-ladder', note: '#56 ladderOf 已接上：容量=满 → 强制一句话' },
+      note: CAPACITY_COPY.fullPrefix + CAPACITY_COPY.originalFormPrefix + form + '；' + CAPACITY_COPY.fullSuffix,
+      reasonSuffix: CAPACITY_COPY.fullReason,
+      integration: { target: CAPACITY_NOTE_TARGET, hook: CAPACITY_NOTE_HOOK, status: 'applied-in-ladder', note: '#56 ladderOf 已接上：容量=满 → 强制一句话' },
     };
   } else if (capacity === 'tight') {
-    const c = capacityNoteOf('tight', { form, reason: '' });
-    cap = { capacity: 'tight', label: '紧', forced: false, note: c.note, reasonSuffix: c.reasonSuffix };
+    cap = { capacity: 'tight', label: CAPACITY_LABEL.tight, forced: false, note: CAPACITY_COPY.tightNote, reasonSuffix: CAPACITY_COPY.tightReason };
   } else if (capacity === 'enough') {
-    cap = { capacity: 'enough', label: '够', forced: false, note: null, reasonSuffix: '' };
+    cap = { capacity: 'enough', label: CAPACITY_LABEL.enough, forced: false, note: null, reasonSuffix: '' };
   }
   return { ok: true, tier, label: LADDER_LABEL[tier], ladder, capacity: cap, note: '长度阶梯（规则版）' };
 }

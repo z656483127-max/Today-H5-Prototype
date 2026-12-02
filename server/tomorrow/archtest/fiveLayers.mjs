@@ -36,6 +36,11 @@ addFiles(5, ['presentation/voice', 'presentation/profile', 'presentation/atlas']
 addFiles(5, ['voiceHttp']);
 addFiles(4, ['voiceNotes']);
 
+addFiles(3, ['readModels/pushInputs', 'automationDispatchJournal', 'readModels/briefInputs', 'readModels/slowLoopSignals']);
+addFiles(4, ['application/memory', 'application/taskBriefs', 'application/notificationScreen']);
+addFiles(5, ['presentation/dailyBriefs', 'presentation/contrastRow']);
+addFiles('shared-contract', ['contracts/scenes', 'contracts/capacity', 'contracts/memoryStrength']);
+
 // Original map exclusions have an explicit disposition in the complete view.
 // Both views are ratcheted, so moving calls to a previously omitted owner/legacy
 // store cannot make an existing route-to-store dependency disappear from the gate.
@@ -48,7 +53,7 @@ supplemental(4, floor + 'billing/providerDispatch.js', 'lib/scheduler.js', 'inst
 supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/cardgen.js',
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js');
-supplemental('infrastructure', 'lib/rateLimit.js', 'middleware.js',
+supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js',
   ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
 supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
@@ -114,17 +119,33 @@ export function compareBaseline(known, actual) {
   return { added: actual.filter(edge => !approved.has(edge)), removed: known.filter(edge => !current.has(edge)) };
 }
 
+// A batch can name the baseline it was assigned. The final check still covers both graphs.
+export function targetOptions(args) {
+  if (!args.length) return { limit: target, scope: 'both' };
+  const [limit, flag, scope] = args;
+  if (!/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit))) return null;
+  if (args.length === 1) return { limit: Number(limit), scope: 'both' };
+  if (args.length === 3 && flag === '--scope' && ['originalScope', 'complete'].includes(scope)) {
+    return { limit: Number(limit), scope };
+  }
+  return null;
+}
+
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const mode = process.argv[2];
-  if (!['--list', '--target'].includes(mode)) {
-    console.error('Usage: node server/tomorrow/archtest/fiveLayers.mjs --list | --target');
+  const args = process.argv.slice(3);
+  const gate = targetOptions(args);
+  if (!['--list', '--target'].includes(mode) || !gate || (mode === '--list' && args.length)) {
+    console.error('Usage: node server/tomorrow/archtest/fiveLayers.mjs --list | --target [limit [--scope originalScope|complete]]');
     process.exitCode = 2;
   } else {
     const result = scan();
     if (mode === '--list') console.log(baselineLines(result).join('\n'));
     else {
-      console.log('原范围补图 ' + result.originalScope.length + '；完整运行时 ' + result.complete.length + '；目标 ≤ ' + target);
-      if (result.originalScope.length > target || result.complete.length > target) process.exitCode = 1;
+      const profiles = gate.scope === 'both' ? ['originalScope', 'complete'] : [gate.scope];
+      console.log('原范围补图 ' + result.originalScope.length + '；完整运行时 ' + result.complete.length +
+        '；核验 ' + profiles.join(' + ') + ' ≤ ' + gate.limit);
+      if (profiles.some(profile => result[profile].length > gate.limit)) process.exitCode = 1;
     }
     if (result.unclassified.length || result.contractImports.length) {
       console.error('尚待归层或契约依赖复核', result.unclassified, result.contractImports);

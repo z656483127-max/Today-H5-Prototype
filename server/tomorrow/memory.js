@@ -2,6 +2,7 @@
 // 语义（规则版）：type='fact'|'taboo'（默认 fact）；lastRefreshedAt=最近刷新时间戳（ms）；decay=弱记忆衰减系数（null=不衰减，taboo 永不衰减）。
 // 既有 CAS 语义不变：save 仍按 (factId, version) 乐观锁；remove 仍按 (id, version)；仅新增 removeForce（显式真删，无版本）。
 import fs from 'node:fs';
+import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
@@ -194,7 +195,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       return {ok:true,fact};
     });
   }
-  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','taboo'].includes(b.type))return false;if(b.lastRefreshedAt!==undefined&&b.lastRefreshedAt!==null&&(!Number.isFinite(b.lastRefreshedAt)||b.lastRefreshedAt<0))return false;if(b.decay!==undefined&&b.decay!==null&&(!Number.isFinite(b.decay)||b.decay<0))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
+  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','taboo'].includes(b.type))return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
     selfReports(actor, start, end) {
       // The current version is authoritative after a correction, denial, expiry or deletion.
@@ -251,8 +252,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance: 'user_statement', subject, certainty, type,
-          expiresAt: b.expiresAt ?? null, lastRefreshedAt: b.lastRefreshedAt ?? old?.lastRefreshedAt ?? stamp,
-          decay: b.decay !== undefined ? b.decay : old?.decay ?? null, version: (old?.version || 0) + 1,
+          expiresAt: b.expiresAt ?? null, ...retentionFieldsOnSave(b, old, stamp), version: (old?.version || 0) + 1,
           createdAt: old?.createdAt || updatedAt, updatedAt,
           evidenceAt: old && old.text === text ? memoryEvidenceAt(s, old) : updatedAt,
           ...(old?.title !== undefined ? {title:old.title} : {}),

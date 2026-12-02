@@ -5,7 +5,7 @@
 // 存储：x9Feed.json（actor 分区），原子写；读损坏 fail-closed。
 import fs from 'node:fs';
 import path from 'node:path';
-import { persistStateAtomic } from './feedback.js';
+import { persistStateAtomic } from '../../lib/atomicJson.js';
 
 export const X9FEED_VERSION = 1;
 export const DEFAULT_FEED_PROMPT = '为我打造一个关于 AI 每日新闻资讯的动态版块。保持内容简洁直接。确保可快速浏览。尽量避免点击诱饵。';

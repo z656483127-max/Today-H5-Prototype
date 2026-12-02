@@ -1,26 +1,25 @@
 // Frozen Run drafts: POST generates once; GET/stream/confirm read the same version.
 import {createHash} from 'node:crypto';
 import {createMemoryStore} from './memory.js';
-import {normalizeMemoryRefs,resolveMemoryRefs,withMemoryDraft} from './memoryContext.js';
-import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan } from '../store/planDrafts.js';
+import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan, prepareRunPayload, resolveRunDraft } from '../store/planDrafts.js';
 import {completedPlanResult} from './taskProjection.js';
 import {runOne} from './taskWorker.js';
 import {planTaskId} from './planService.js';
 import {isCancelled,markCancelled,clearCancelled,accumulatedOf,fullTextOf,resetAccumulated} from './runStream.js';
-import {candidatePipelineEnabled,getPublishedSource,publishCandidate as routeCandidatePublication} from './candidatePipeline.js';
+import {routeCandidateForCompletedPlan} from '../store/planPublication.js';
 
 const hash=s=>createHash('sha256').update(String(s)).digest('hex');
 const bad=(status,error,code)=>({ok:false,status,error,code,...(status===403?{forbidden:true}:{})});
 const idOK=x=>typeof x==='string'&&!!x.trim()&&x.length<=128&&!x.includes('\0');
 export const RUN_STATUSES=['accepted','previewing','awaiting_confirm','executing','succeeded','failed','cancelled'];
 export function runIdOf(operationId){return 'run-'+hash('run|'+operationId).slice(0,16);}
-export function payloadHashOf(text,refs=[],mode='rule'){return hash('payload|'+String(text).trim()+(refs.length?'|memory:'+JSON.stringify(refs):'')+(mode==='rule'?'':'|mode:'+mode));}
+export {payloadHashOf} from '../store/planDrafts.js';
 
 function input(args,mode) {
   if(typeof args.text!=='string'||!args.text.trim()||args.text.length>2000||!idOK(args.actor)||!idOK(args.operationId))return bad(400,'text/operationId/actor invalid');
-  let refs;try{refs=normalizeMemoryRefs(args.memoryRefs);}catch(e){return bad(400,e.message);}
-  const text=args.text.trim();return {ok:true,text,refs,payloadHash:payloadHashOf(text,refs,mode)};
+  return prepareRunPayload(args.text.trim(),args.memoryRefs,mode);
 }
+
 function existingResult(taskStore,run,prepared,args,mode) {
   if(run.actor!==args.actor)return bad(403,'operationId owned by another actor');
   if(run.payloadHash!==prepared.payloadHash||run.plannerMode!==mode)return bad(409,'同operationId的输入、模式或引用不一致');
@@ -40,7 +39,7 @@ export function acceptRun(taskStore,args) {
   const prepared=input(args,'rule');if(!prepared.ok)return prepared;
   const existed=taskStore.runs.getByOperation(args.operationId);
   if(existed)return existingResult(taskStore,existed,prepared,args,'rule');
-  const context=resolveMemoryRefs(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
+  const context=resolveRunDraft(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
   const gen=prepareRulePlan(prepared.text,{freeze:true});if(!gen.ok)return bad(400,gen.error);
   const draft=gen.draft;if(!draft)return bad(422,'规则草案不符合快照契约');
   const id=runIdOf(args.operationId);
@@ -56,7 +55,7 @@ export async function acceptConfiguredRun(taskStore,args) {
   const prepared=input(args,mode);if(!prepared.ok)return prepared;
   const existed=taskStore.runs.getByOperation(args.operationId);
   if(existed)return existingResult(taskStore,existed,prepared,args,mode);
-  const context=resolveMemoryRefs(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
+  const context=resolveRunDraft(args.actor,prepared.refs,args.memoryStore);if(!context.ok)return context;
   const id=runIdOf(args.operationId),providerRequestId=args.operationId;
   const reserved=taskStore.runs.create({id,operationId:args.operationId,actor:args.actor,text:prepared.text,payloadHash:prepared.payloadHash,memoryRefs:prepared.refs,status:'accepted',plannerMode:mode,providerRequestId});
   if(!reserved.created){const row=taskStore.runs.getByOperation(args.operationId);return row?existingResult(taskStore,row,prepared,args,mode):bad(409,'Run ID conflict');}
@@ -91,9 +90,9 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   // Completed runs are historical records. Do not hydrate them with current memory.
   const historical = run.status === 'succeeded' && run.memoryRefs?.length > 0;
-  const context = historical ? {ok:true,facts:[]} : resolveMemoryRefs(run.actor,run.memoryRefs||[],memoryStore);
+  const context = historical ? checked : resolveRunDraft(run.actor,run.memoryRefs||[],memoryStore,checked.draft);
   if(!context.ok)return context;
-  const draft=withMemoryDraft(checked.draft,context.facts),live=historical?null:accumulatedOf(runId);
+  const draft=context.draft,live=historical?null:accumulatedOf(runId);
   const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':'streaming',chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
   return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream,auditWarnings:auditWarningsOf(run)};
 }
@@ -112,7 +111,7 @@ export async function clarifyRun(taskStore,{runId,actor,draftVersion,itemIndex,w
   const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   if(itemIndex<0||itemIndex>=checked.draft.items.length)return bad(400,'事项索引非法');
   return memoryStore.withReferences(actor,run.memoryRefs||[],()=>{
-    const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
+    const context=resolveRunDraft(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
     const draft=checked.draft,item=draft.items[itemIndex];
     if(field==='note'){
       // 非时间补答（缺对象/联系方式/指代）：写入 note 并追加来源，降级待确认
@@ -172,40 +171,8 @@ function planHandlerOf(run, draft) {
   });
 }
 
-// Task completion and candidate publication are separate durable facts. A retry may repair
-// publication after the task committed; it must never execute the task a second time.
-function publishCompletedPlan(result, actor) {
-  if (!candidatePipelineEnabled() || !result.ok) return result;
-  const {run,task} = result;
-  const evidence = run?.draft?.evidence;
-  const fact = run?.draft?.items?.map(item => item.what).filter(Boolean).join('；') || task?.name;
-  let admission;
-  try {
-    const prior = getPublishedSource({actor,sourceKind:'plan',sourceId:run?.id});
-    if (!prior.ok) admission = prior;
-    else if (prior.publication) admission = prior.publication;
-    else {
-      // User dismiss/defer/suppression are revocable presentation constraints, read
-      // afresh by Feed/push. Freezing them here would make a withdrawal ineffective.
-      admission = routeCandidatePublication({
-      actor, sourceKind:'plan', sourceId:run?.id,
-      source:{id:run?.id,name:'用户确认的任务草案',draftVersion:run?.draftVersion},
-      payload:{fact,evidences:[{text:evidence?.sourceText,url:evidence?.url,observedAt:evidence?.occurredAt}],
-        freshUntil:evidence?.freshUntil || task?.result?.freshUntil},
-      target:{type:'task',id:task?.id},
-      });
-    }
-  } catch {
-    admission = {ok:false,code:'candidate_queue.storage_error',status:503,message:'任务已保存，候选接线失败，请重试确认'};
-  }
-  if (!admission.ok) return {...result,ok:false,status:admission.status || 503,
-    code:admission.code,reasonCode:admission.reasonCode,error:admission.message,
-    taskCommitted:true,taskId:task?.id,candidateAdmission:admission};
-  return {...result,candidateAdmission:admission};
-}
-
 export async function confirmRun(taskStore,args) {
-  return publishCompletedPlan(await confirmRunCore(taskStore,args),args.actor);
+  return routeCandidateForCompletedPlan(await confirmRunCore(taskStore,args),args.actor);
 }
 
 async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-worker',memoryStore=createMemoryStore()}) {
@@ -221,8 +188,8 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
   return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
     // Let cancellation win before the atomic confirmation commit.
     await new Promise(resolve=>setImmediate(resolve));
-    const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
-    const draft=withMemoryDraft(checked.draft,context.facts);
+    const context=resolveRunDraft(actor,run.memoryRefs||[],memoryStore,checked.draft);if(!context.ok)return context;
+    const draft=context.draft;
     const taskId=planTaskId(run.operationId);
     const queuedTask={name:draft.title,description:draft.evidence.sourceText};
     if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId,queuedTask}).ok)return bad(409,'草案已被确认或修改');
@@ -246,7 +213,7 @@ export function cancelRun(taskStore,{runId,actor}) {
 export function retryRun(taskStore,{runId,actor}) {
   const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');if(run.actor!==actor)return bad(403,'not run owner');
   const reconciled = reconcileCompletedRun(taskStore, run, run.draftVersion);
-  if (reconciled) return publishCompletedPlan(reconciled,actor);
+  if (reconciled) return routeCandidateForCompletedPlan(reconciled,actor);
   if(run.status!=='failed')return bad(409,'only failed run can retry, current: '+run.status);
   const existingTask = run.taskId ? taskStore.tasks.get(run.taskId) : null;
   if (existingTask && ['running','succeeded'].includes(existingTask.status)) return bad(409,'任务已有执行事实，请核对成果后恢复');
@@ -260,8 +227,8 @@ export function recoverRun(taskStore, {runId, actor}) {
   if (!run) return bad(404, 'run not found');
   if (run.actor !== actor) return bad(403, 'not run owner');
   const reconciled = reconcileCompletedRun(taskStore, run, run.draftVersion);
-  if (reconciled) return publishCompletedPlan(reconciled,actor);
-  if (run.status === 'succeeded') return publishCompletedPlan({ok:true, duplicate:true, auditWarnings:auditWarningsOf(run), run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null},actor);
+  if (reconciled) return routeCandidateForCompletedPlan(reconciled,actor);
+  if (run.status === 'succeeded') return routeCandidateForCompletedPlan({ok:true, duplicate:true, auditWarnings:auditWarningsOf(run), run, task:run.taskId ? taskStore.tasks.get(run.taskId) : null},actor);
   return bad(409, '尚无匹配的已完成成果，不能恢复为成功');
 }
 
@@ -280,14 +247,14 @@ export async function resumeRun(taskStore,{runId,actor,workerId='recover-worker'
     if(!['queued','running'].includes(task.status))return base;
     const checked=readFrozenPlan(run);if(!checked.ok)return checked;
     return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
-      const context=resolveMemoryRefs(actor,run.memoryRefs||[],memoryStore);if(!context.ok)return context;
-      const draft=withMemoryDraft(checked.draft,context.facts);
+      const context=resolveRunDraft(actor,run.memoryRefs||[],memoryStore,checked.draft);if(!context.ok)return context;
+      const draft=context.draft;
       const result=await runOne(taskStore,planHandlerOf(run,draft),{workerId,taskId:run.taskId,operationId:run.operationId,now:Date.now});
       const after=taskStore.tasks.get(run.taskId);
       if(result.claimed&&result.ok&&after?.status==='succeeded'){
         const auditWarnings=[...new Set(result.auditWarnings||[])];
         taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:run.taskId,error:auditWarnings.length?'audit_degraded:'+auditWarnings.join(','):null});
-        return publishCompletedPlan({ok:true,recovered:true,run:taskStore.runs.get(runId),task:after,auditWarnings},actor);
+        return routeCandidateForCompletedPlan({ok:true,recovered:true,run:taskStore.runs.get(runId),task:after,auditWarnings},actor);
       }
       if(result.claimed&&!result.ok){
         if(after?.status==='needs_reconciliation'){
@@ -299,7 +266,7 @@ export async function resumeRun(taskStore,{runId,actor,workerId='recover-worker'
       }
       // 本次未认领：已被并发 recover 接管
       const reconciled=reconcileCompletedRun(taskStore,run,run.draftVersion);
-      if(reconciled)return publishCompletedPlan(reconciled,actor);
+      if(reconciled)return routeCandidateForCompletedPlan(reconciled,actor);
       const current=taskStore.tasks.get(run.taskId);
       if(current?.status==='needs_reconciliation')return {...bad(409,'任务结果未知，需要对账','reconciliation_required'),run:taskStore.runs.get(runId),task:current};
       if(current?.status==='running')return bad(409,'任务已被接管，正在执行，请稍后读回','task_in_flight');

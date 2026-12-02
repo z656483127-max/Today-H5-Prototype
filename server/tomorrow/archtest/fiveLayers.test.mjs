@@ -2,8 +2,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { baselineLines, classify, compareBaseline, inspectEdges, root, scan, target } from './fiveLayers.mjs';
+import { baselineLines, classify, compareBaseline, inspectEdges, root, scan, target, targetOptions } from './fiveLayers.mjs';
 import { importEdges } from './importGraph.mjs';
+
+test('批次预算显式选择统计范围，最终门禁仍校验两张图', () => {
+  assert.deepEqual(targetOptions([]), { limit: 40, scope: 'both' });
+  assert.deepEqual(targetOptions(['80']), { limit: 80, scope: 'both' });
+  assert.deepEqual(targetOptions(['80', '--scope', 'originalScope']), { limit: 80, scope: 'originalScope' });
+  for (const args of [['NaN'], ['-1'], ['80', '--scope'], ['80', '--scope', 'other']]) {
+    assert.equal(targetOptions(args), null);
+  }
+});
 
 test('聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约', () => {
   const graph = importEdges(root);
@@ -57,7 +66,9 @@ test('五层反例：未登记模块、伪共享依赖及历史归类盲点均�
 
 test('共享码表无浏览器注册与 HTTP 操作实现', () => {
   for (const file of ['lib/contracts/messageReactions.cjs', 'server/tomorrow/contracts/cardFeedback.js',
-    'server/tomorrow/contracts/feedbackAxes.js', 'server/tomorrow/contracts/layoutSuggestions.js']) {
+    'server/tomorrow/contracts/feedbackAxes.js', 'server/tomorrow/contracts/layoutSuggestions.js',
+    'server/tomorrow/contracts/scenes.js', 'server/tomorrow/contracts/capacity.js',
+    'server/tomorrow/contracts/memoryStrength.js']) {
     assert.equal(classify(file), 'shared-contract');
     const source = readFileSync(path.join(root, file), 'utf8');
     assert.doesNotMatch(source, /\b(?:window|document|fetch)\s*[.(]|\bfeedbackAction\s*:|\/api\/tomorrow\//);

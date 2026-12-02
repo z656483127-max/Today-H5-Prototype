@@ -1,6 +1,6 @@
 // 今日页 Stage B：把 Stage A 选定场景和已准入候选编排为呈现配方。
 // 纯规则、零 IO；不再判断准入/投递，不读时钟、不生成候选、不改写输入。
-import { SCENES } from './sceneContext.js';
+import { SCENES } from './contracts/scenes.js';
 import { selectForm } from './briefForm.js';
 
 export function rewriteRecipe(input = {}) {

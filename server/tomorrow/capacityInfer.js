@@ -24,9 +24,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SCENES } from './sceneContext.js';
 
+import { CAPACITY_LEVELS, CAPACITY_LABEL, CAPACITY_COPY, CAPACITY_NOTE_TARGET, CAPACITY_NOTE_HOOK } from './contracts/capacity.js';
+export { CAPACITY_LEVELS, CAPACITY_LABEL };
+
 export const CAPACITY_VERSION = 1;
-export const CAPACITY_LEVELS = Object.freeze(['enough', 'tight', 'full']);
-export const CAPACITY_LABEL = Object.freeze({ enough: '够', tight: '紧', full: '满' });
 export const CAPACITY_THRESHOLDS = Object.freeze({ pendingFull: 5, pendingTight: 3, doneFull: 8 });
 export const CAPACITY_RULE = '规则版容量推断（纯规则：任务计数+场景；不读传感器、不推断精力/专注力）';
 export const CAPACITY_HONESTY = '非真实精力感知：满/紧只影响本次呈现形态；不做能力判断（B1:650-653）';
@@ -94,7 +95,7 @@ export function capacityNoteOf(capacity, { form = null, reason = '' } = {}) {
   if (!CAPACITY_LEVELS.includes(capacity)) return fail('capacity.invalid_input', '非法容量档：' + String(capacity));
   const current = form === undefined || form === null ? null : String(form);
   const label = CAPACITY_LABEL[capacity];
-  const integration = { target: 'briefForm.selectForm', status: 'pending', hook: 'capacityNoteOf', note: '本批不改 briefForm.js；整合批把 capacityNoteOf 结果并入 selectForm 选择/理由' };
+  const integration = { target: CAPACITY_NOTE_TARGET, status: 'pending', hook: CAPACITY_NOTE_HOOK, note: '本批不改 briefForm.js；整合批把 capacityNoteOf 结果并入 selectForm 选择/理由' };
   if (capacity === 'full') {
     const changed = current !== 'one';
     return {
@@ -103,8 +104,8 @@ export function capacityNoteOf(capacity, { form = null, reason = '' } = {}) {
       label,
       form: 'one',
       changed,
-      note: '容量=满 → 形态改「一句话」（' + (current ? '原形态=' + current + '；' : '') + '整合批挂接 #63 selectForm，本模块不改 briefForm.js）',
-      reasonSuffix: '；容量=满，按一句话给（规则版）',
+      note: CAPACITY_COPY.fullPrefix + (current ? CAPACITY_COPY.originalFormPrefix + current + '；' : '') + CAPACITY_COPY.fullSuffix,
+      reasonSuffix: CAPACITY_COPY.fullReason,
       integration,
     };
   }
@@ -115,8 +116,8 @@ export function capacityNoteOf(capacity, { form = null, reason = '' } = {}) {
       label,
       form: current,
       changed: false,
-      note: '容量=紧 → 保持简报形态（不展开；不改 form，整合批挂接 #63）',
-      reasonSuffix: '；容量=紧，保持简报（规则版）',
+      note: CAPACITY_COPY.tightNote,
+      reasonSuffix: CAPACITY_COPY.tightReason,
       integration,
     };
   }

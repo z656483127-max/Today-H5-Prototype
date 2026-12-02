@@ -1,19 +1,17 @@
 // Capture source facts and let the event admission service classify and persist them.
 import { submitEventSource } from '../judge/eventIntake.js';
-import { calendarSourceOf, planSourceOf } from '../judge/eventSource.js';
+import { calendarSourceOf, memorySourceOf, memoryVersionSourceOf, planSourceOf } from '../judge/eventSource.js';
 
 export function recordPlanConfirmed(input) {
   return submitEventSource(planSourceOf(input));
 }
 
-export function recordMemorySaved({ actor, fact }) {
-  return submitEventSource({ actor, channel: 'memory', text: fact?.text || '', domain: fact?.domain,
-    subject: fact?.subject || 'self', certainty: fact?.certainty || 'stated', factId: fact?.factId });
+export function recordMemorySaved(input) {
+  return submitEventSource(memorySourceOf(input));
 }
 
-export function recordMemoryVersion({ actor, oldFact, newFact }) {
-  return submitEventSource({ actor, channel: 'memory', version: true, text: oldFact?.text || '',
-    domain: oldFact?.domain, subject: oldFact?.subject || 'self', factId: newFact?.factId });
+export function recordMemoryVersion(input) {
+  return submitEventSource(memoryVersionSourceOf(input));
 }
 
 export function recordTabooMoved({ actor, fact }) {

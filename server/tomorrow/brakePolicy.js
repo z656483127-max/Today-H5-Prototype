@@ -1,12 +1,8 @@
 import { createHash } from 'node:crypto';
 import { createBrakeStore, withBrake } from './brake.js';
+import { screenEntry } from './application/notificationScreen.js';
 import { notificationHoldForTask } from './readModels/notificationHold.js';
-import { screenEntry } from './pushService.js';
-import { candidatePipelineEnabled, readRoutedTasks } from './candidatePipeline.js';
-import { storeForOwner } from './authn/ownerStore.js';
-import { defaultFeedbackStore } from './feedback.js';
-import { createSuppressionStore } from './suppression.js';
-import { createSceneStore, SCENES } from './sceneContext.js';
+import { readPushContext, readPushTasks, readOwnedBrakeInputs } from './readModels/pushInputs.js';
 
 const SOFT_CODES = new Set(['user_muted','suppressed','user_deferred','not_now','user_dismiss','user_not_interested']);
 export const negotiableGate = gate => gate?.hold === true && SOFT_CODES.has(gate.code);
@@ -29,19 +25,34 @@ export function reviewNotificationBrake(task, ctx, {scene='work',hour=new Date(c
 
 export function reviewOwnedTaskBrake({actor,taskId,now=Date.now(),store=createBrakeStore()}={}) {
   try {
-    const taskStore=storeForOwner(actor),task=taskStore.tasks.get(taskId);
-    if(!task)return {ok:false,status:404,code:'brake.not_found',message:'任务不存在'};
-    if(task.status!=='succeeded')return {ok:false,status:409,code:'brake.execution_incomplete',message:'任务尚未成功完成，请先核对执行结果'};
-    if(candidatePipelineEnabled()){
-      const routed=readRoutedTasks({actor,taskStore,now,taskId,limit:1});
-      if(!routed.ok)return {...routed,status:503};
-      if(!routed.tasks.length)return {ok:false,status:409,code:'brake.candidate_ineligible',message:'来源已过期或未通过准入，请先核实来源，不能强行投递'};
-    }
-    const fbS=defaultFeedbackStore().fresh();
-    if(fbS.error)return {ok:false,status:503,code:'feedback.storage_error',message:'反馈不可读，未放行'};
-    const suppressionRules=createSuppressionStore().list(actor,{includeRevoked:false}).rules;
-    const selected=createSceneStore().get(actor).scene,scene=SCENES.includes(selected)?selected:'work';
-    const gate=reviewNotificationBrake(task,{actor,now,fbS,suppressionRules},{scene,store});
-    return {ok:true,task,gate};
-  }catch{return {ok:false,status:503,code:'brake.storage_error',message:'无法读取协商依据，请稍后重试'};}
+    const input = readOwnedBrakeInputs(actor, taskId, now);
+    if (!input.ok) return input;
+    const gate = reviewNotificationBrake(input.task, input.ctx, { scene: input.scene, store });
+    return { ok: true, task: input.task, gate };
+  } catch { return { ok: false, status: 503, code: 'brake.storage_error', message: '无法读取协商依据，请稍后重试' }; }
+}
+
+// Batch review shares one read of constraints and one brake store; each dispatch reopens its own inputs.
+export function openPushReview(actor, now, limit) {
+  const context = readPushContext(actor, now);
+  if (!context.ok) return context;
+  const options = { scene: context.scene, hour: new Date(now).getHours(), store: createBrakeStore({ now: () => now }) };
+  const tasks = readPushTasks({ actor, now, limit });
+  if (!tasks.ok) return tasks;
+  return { ok: true, tasks: tasks.tasks, review: task => reviewNotificationBrake(task, context.ctx, options) };
+}
+
+export function recheckPushCandidate({ actor, taskId, now = Date.now(), routedMode }) {
+  try {
+    const result = readPushTasks({ actor, now, taskId, limit: 1, routedMode });
+    if (!result.ok) return result;
+    const task = result.tasks.find(item => item.id === taskId && item.taskType === 'plan' && item.result);
+    if (!task) return { ok: true, ...withBrake(taskId, { hold: true, code: 'candidate_ineligible', reason: '候选已失效、被拒绝或不属于当前账号，本次不发送' }), canOverride: false };
+    const context = readPushContext(actor, now);
+    if (!context.ok) return context;
+    const gate = reviewNotificationBrake(task, context.ctx, { scene: context.scene, hour: new Date(now).getHours() });
+    return { ok: true, ...gate };
+  } catch {
+    return { ok: false, code: 'candidate_queue.storage_error', message: '无法复验推送候选，本轮停止发送' };
+  }
 }

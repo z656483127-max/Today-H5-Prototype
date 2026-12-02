@@ -93,3 +93,13 @@ export function planSourceOf({ actor, run, task }) {
       ? { ...evidence, sourceFingerprint: 'run:' + run.id } : evidence,
     freshUntil: task?.result?.freshUntil || evidence?.freshUntil };
 }
+
+export function memorySourceOf({ actor, fact }) {
+  return { actor, channel: 'memory', text: fact?.text || '', domain: fact?.domain,
+    subject: fact?.subject || 'self', certainty: fact?.certainty || 'stated', factId: fact?.factId };
+}
+
+export function memoryVersionSourceOf({ actor, oldFact, newFact }) {
+  return { actor, channel: 'memory', version: true, text: oldFact?.text || '',
+    domain: oldFact?.domain, subject: oldFact?.subject || 'self', factId: newFact?.factId };
+}

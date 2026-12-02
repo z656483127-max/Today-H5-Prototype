@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { normalizeMemoryRefs, resolveMemoryRefs, withMemoryDraft } from '../tomorrow/memoryContext.js';
 import { configuredModelPreview } from '../tomorrow/modelPreview.js';
 import { rulePlanDraft } from '../tomorrow/plannerDraft.js';
 
@@ -41,4 +43,26 @@ export function readFrozenPlan(run) {
     return { ok: false, status: 409, error: '草案模式不一致，请重新整理', code: 'invalid_snapshot' };
   }
   return { ok: true, draft };
+}
+
+export function payloadHashOf(text, refs = [], mode = 'rule') {
+  const payload = 'payload|' + String(text).trim() + (refs.length ? '|memory:' + JSON.stringify(refs) : '') + (mode === 'rule' ? '' : '|mode:' + mode);
+  return createHash('sha256').update(payload).digest('hex');
+}
+
+// The normalized references and mode are part of the persisted operation fingerprint.
+export function prepareRunPayload(text, memoryRefs, mode) {
+  let refs;
+  try {
+    refs = normalizeMemoryRefs(memoryRefs);
+  } catch (error) {
+    return {ok:false,status:400,error:error.message,code:undefined};
+  }
+  return {ok:true, text, refs, payloadHash:payloadHashOf(text,refs,mode)};
+}
+
+// Retrieve the explicitly referenced versions before letting a mutable draft use them.
+export function resolveRunDraft(actor, refs, memoryStore, draft) {
+  const context = resolveMemoryRefs(actor, refs, memoryStore);
+  return context.ok ? {ok:true, draft:withMemoryDraft(draft,context.facts)} : context;
 }

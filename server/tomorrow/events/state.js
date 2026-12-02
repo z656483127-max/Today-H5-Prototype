@@ -51,6 +51,15 @@ export function readDayState({ actor, dayKey = localDayKey(Date.now()), fields =
   }
 }
 
+// No row means zero deliveries. A malformed or unreadable quota must stop dispatch.
+export function readDeliveredCount(actor, now) {
+  const daily = readDayState({ actor, dayKey: localDayKey(now), fields: ['deliveredToday'] });
+  if (!daily.ok) return null;
+  if (!Object.hasOwn(daily.values, 'deliveredToday')) return 0;
+  const count = daily.values.deliveredToday?.count;
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
 // Stored snapshots from older versions did not track corrections or even the speaker.
 // Keep explicit day-state inputs and derive event-backed values from current owner sources.
 function readCurrentSelfReports(db, actor, dayKey, values, fields, range) {

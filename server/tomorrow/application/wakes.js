@@ -1,5 +1,5 @@
 import { storeForOwner } from '../authn/ownerStore.js';
-import { createWakeStore } from '../judge/wakeStore.js';
+import { createWakeStore } from '../../store/wakeStore.js';
 import { errorBody } from '../errorEnvelope.js';
 
 function updateWake(perform, response) {

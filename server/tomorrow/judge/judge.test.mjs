@@ -333,7 +333,7 @@ test('唤醒：文件损坏 fail-closed（抛错，不伪造空态）', () => {
 
 // ---------------- 静态审计 ----------------
 test('静态审计：judge/** 零模型依赖、零网络', () => {
-  for (const f of ['judge4.js', 'itemTags.js', 'decide.js', 'wakeStore.js', 'reasons/catalog.js']) {
+  for (const f of ['judge4.js', 'itemTags.js', 'decide.js', 'wakeStore.js', '../../store/wakeStore.js', 'reasons/catalog.js']) {
     const src = fs.readFileSync(path.join(HERE, f), 'utf8');
     assert.doesNotMatch(src, /ports\/model|lib\/llm|plannerGateway|fetch\(|deepseek/i, f);
   }

@@ -6,8 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const SCENES = ['work', 'commute', 'home', 'rest'];
-export const SCENE_LABEL = { work: '工作', commute: '通勤', home: '居家', rest: '休息' };
+import { SCENES } from './contracts/scenes.js';
+export { SCENES, SCENE_LABEL } from './contracts/scenes.js';
 
 // 纯函数：{scene, decision, reason} → 新的 {decision, reason}（不改输入对象，无副作用，不读写状态）。
 // 规则（位于决策链最末，只作用于 give_now，与四态优先级口径一致）：

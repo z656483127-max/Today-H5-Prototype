@@ -1,6 +1,5 @@
-import { storeForOwner } from '../authn/ownerStore.js';
+import { readFeedbackTask } from '../../store/feedbackTask.js';
 import { defaultFeedbackStore, pickFeedbackAxes } from '../feedback.js';
-import { topicKey, topicTextOfTask } from '../feedbackShadow.js';
 import { recordFeedbackSaved } from '../../store/eventCommands.js';
 import { retireFeedbackProjection } from '../../store/eventJournal.js';
 
@@ -29,10 +28,10 @@ export function saveFeedback(actor, body, feedbackId) {
   let theme = typeof body.theme === 'string' && body.theme ? body.theme : null;
   let qualityTopic = null;
   if (body.taskId) {
-    const task = storeForOwner(actor).tasks.get(body.taskId);
+    const task = readFeedbackTask(actor, body.taskId);
     if (!task) return { status: 404, body: { object: 'error', code: 'demo.not_found', message: '任务不存在' } };
     // A task supplies the canonical topic for both judgments and quality votes.
-    qualityTopic = topicKey(topicTextOfTask(task));
+    qualityTopic = task.qualityTopic;
     theme = body.kind === 'not_interested' ? qualityTopic : null;
   }
   const fb = defaultFeedbackStore();

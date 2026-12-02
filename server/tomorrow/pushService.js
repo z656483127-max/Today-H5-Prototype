@@ -9,12 +9,10 @@
 //     unknown（规则基线不猜）→ 放行（不冒充真实时机判断）。
 //   发送：deliver() 对 actor 全部订阅发 RFC 8291 加密请求；推送端 404/410 → 自动清订阅（权限被拒/订阅失效）。
 import crypto from 'node:crypto';
-import { withBrake } from './brake.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { persistStateAtomic } from './feedback.js';
-import { checkSuppression } from './suppression.js';
-import { timingInfer } from './timingInfer.js';
+import { persistStateAtomic } from '../../lib/atomicJson.js';
+export { screenEntry } from './application/notificationScreen.js';
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const unb64u = (s) => Buffer.from(String(s || ''), 'base64url');
@@ -144,20 +142,6 @@ export function pushRequestOf({ subscription, payload, vapid, ttl = 60, now = Da
     },
     body,
   };
-}
-
-// ---- 发送前拦截（纯函数，三条件：屏蔽链 / 时机 / 未订阅由 deliver 层处理） ----
-
-export function screenEntry({ entry, rules = [], scene = 'work', hour = null, now = Date.now } = {}) {
-  const supp = checkSuppression(rules, { taskId: entry.taskId, topic: entry.topicKey, theme: entry.topicKey }, { now });
-  if (supp.blocked) {
-    return withBrake(entry.taskId, { blocked: true, hold: true, code: 'suppressed', reason: '屏蔽链：' + (supp.reason || '命中') + '（可撤回）', suppression: supp });
-  }
-  const timing = timingInfer({ scene, hour, now });
-  if (timing.decision === 'not_now') {
-    return withBrake(entry.taskId, { blocked: true, hold: true, code: 'not_now', reason: timing.reason + '（时机不行不推）', timing });
-  }
-  return { blocked: false, hold: false, code: 'eligible', reason: timing.reason, timing };
 }
 
 // ---- 订阅存储与发送服务 ----

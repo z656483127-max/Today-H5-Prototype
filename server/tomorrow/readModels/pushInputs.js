@@ -1,0 +1,47 @@
+import { storeForOwner } from '../authn/ownerStore.js';
+import { candidatePipelineEnabled, readRoutedTasks } from '../candidatePipeline.js';
+import { defaultFeedbackStore } from '../feedback.js';
+import { createSceneStore, SCENES } from '../sceneContext.js';
+import { createSuppressionStore } from '../suppression.js';
+
+function activeRules(actor) {
+  return createSuppressionStore().list(actor, { includeRevoked: false }).rules;
+}
+
+function ownerContext(actor, now, fbS, suppressionRules) {
+  const selected = createSceneStore().get(actor).scene;
+  return { ctx: { actor, now, fbS, suppressionRules }, scene: SCENES.includes(selected) ? selected : 'work' };
+}
+
+export function readPushContext(actor, now) {
+  let rules;
+  try { rules = activeRules(actor); } catch {
+    return { ok: false, code: 'suppression.storage_error', message: '无法读取屏蔽规则，本轮停止推送' };
+  }
+  const fbS = defaultFeedbackStore().fresh();
+  if (fbS.error) return { ok: false, code: 'feedback.storage_error', message: '无法读取反馈与任务状态，本轮停止推送' };
+  return { ok: true, ...ownerContext(actor, now, fbS, rules) };
+}
+
+export function readPushTasks(query) {
+  const { actor, now, taskId, limit, routedMode = candidatePipelineEnabled() } = query;
+  const taskStore = storeForOwner(actor);
+  if (routedMode) return readRoutedTasks({ actor, now, taskStore, taskId, limit });
+  const tasks = Object.hasOwn(query, 'taskId') ? [taskStore.tasks.get(taskId)].filter(Boolean) : taskStore.tasks.list({ limit });
+  return { ok: true, tasks };
+}
+
+// A correction requires a current, successfully executed task with an eligible route.
+export function readOwnedBrakeInputs(actor, taskId, now) {
+  const taskStore = storeForOwner(actor), task = taskStore.tasks.get(taskId);
+  if (!task) return { ok: false, status: 404, code: 'brake.not_found', message: '任务不存在' };
+  if (task.status !== 'succeeded') return { ok: false, status: 409, code: 'brake.execution_incomplete', message: '任务尚未成功完成，请先核对执行结果' };
+  if (candidatePipelineEnabled()) {
+    const routed = readRoutedTasks({ actor, taskStore, now, taskId, limit: 1 });
+    if (!routed.ok) return { ...routed, status: 503 };
+    if (!routed.tasks.length) return { ok: false, status: 409, code: 'brake.candidate_ineligible', message: '来源已过期或未通过准入，请先核实来源，不能强行投递' };
+  }
+  const fbS = defaultFeedbackStore().fresh();
+  if (fbS.error) return { ok: false, status: 503, code: 'feedback.storage_error', message: '反馈不可读，未放行' };
+  return { ok: true, task, ...ownerContext(actor, now, fbS, activeRules(actor)) };
+}
