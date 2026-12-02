@@ -1,6 +1,6 @@
 // Capture source facts and let the event admission service classify and persist them.
 import { submitEventSource } from '../judge/eventIntake.js';
-import { planSourceOf } from '../judge/eventSource.js';
+import { calendarSourceOf, planSourceOf } from '../judge/eventSource.js';
 
 export function recordPlanConfirmed(input) {
   return submitEventSource(planSourceOf(input));
@@ -20,9 +20,8 @@ export function recordTabooMoved({ actor, fact }) {
   return submitEventSource({ actor, channel: 'taboo', text: fact?.text || '', domain: fact?.domain, factId: fact?.factId });
 }
 
-export function recordCalendarSaved({ actor, entry }) {
-  return submitEventSource({ actor, channel: 'calendar', text: entry?.title || entry?.text || '',
-    when: entry?.when || entry?.startAt || entry?.start || null, entryId: entry?.id });
+export function recordCalendarSaved(input) {
+  return submitEventSource(calendarSourceOf(input));
 }
 
 export function recordRelationSaved({ actor, edge }) {

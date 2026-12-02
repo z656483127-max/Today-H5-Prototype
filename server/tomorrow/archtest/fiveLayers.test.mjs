@@ -3,6 +3,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { baselineLines, classify, compareBaseline, inspectEdges, root, scan, target } from './fiveLayers.mjs';
+import { importEdges } from './importGraph.mjs';
+
+test('聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约', () => {
+  const graph = importEdges(root);
+  const routes = ['chat', ...['calendar', 'profile', 'atlas', 'voice/asr', 'voice/tts', 'voice/notes'].map(s => 'tomorrow/' + s)];
+  const allowed = new Set([4, 5, 'infrastructure', 'shared-contract']);
+  for (const name of routes) {
+    const file = 'app/api/' + name + '/route.js';
+    const dependencies = graph.get(file);
+    assert.ok(dependencies?.size, file + ' 必须有可追踪的本地服务');
+    for (const dep of dependencies) {
+      assert.ok(allowed.has(classify(dep, true)), file + ' -> ' + dep);
+      assert.ok(!/^server\/tomorrow\/voice(?:Http|Notes)\.js$/.test(dep), file + ' 不应绕回旧语音入口');
+    }
+  }
+});
 
 test('五层回归：全局跨级依赖按逐边清单只减不增', t => {
   const result = scan();

@@ -77,6 +77,11 @@ export function decideEventSource(source) {
   return { kind: 'observation', event, options: { planRunText: source.planRunText, links } };
 }
 
+export function calendarSourceOf({ actor, entry }) {
+  return { actor, channel: 'calendar', text: entry?.title || entry?.text || '',
+    when: entry?.when || entry?.startAt || entry?.start || null, entryId: entry?.id };
+}
+
 export function planSourceOf({ actor, run, task }) {
   const draft = run?.draft || {};
   const items = Array.isArray(draft.items) ? draft.items : [];

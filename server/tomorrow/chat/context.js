@@ -1,0 +1,80 @@
+import { storeForOwner } from '../authn/ownerStore.js';
+import { createMemoryStore } from '../memory.js';
+import { injectableFacts } from '../memory/extractConfirmation.js';
+import { residentOf } from '../memory/tier.js';
+import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from '../memory/inject.js';
+import { retrieveMemory } from '../memory/retrieve.js';
+import { listEventsFor } from '../discovery/eventReader.js';
+import { createRelationStore } from '../relationGraph.js';
+import { getPersona } from '../persona.js';
+import { prepareReply } from './reply.js';
+
+function readOwnerUserName(actor) {
+  try {
+    const prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor) || [];
+    for (const p of prefs) {
+      const m = /^称呼：(.+)$/.exec(String(p.text || '').trim());
+      if (m && m[1].trim()) return m[1].trim();
+    }
+  } catch (_) { /* 偏好读失败只影响称呼，退回 '你' */ }
+  return '你';
+}
+
+// O17 助手人格：助手自称名从 persona 域读（仅用户确认起名后落库）；未起名/读失败退回 'Tomorrow'。
+function readAgentPersonaName(actor) {
+  try {
+    const p = getPersona(storeForOwner(actor), actor);
+    if (p && p.ok && p.persona && p.persona.name) return p.persona.name;
+  } catch (_) { /* 人格读取失败只影响助手自称名，退回默认 */ }
+  return 'Tomorrow';
+}
+
+function loadOwnerMemories(actor, userText) {
+  try {
+    const mem = createMemoryStore();
+    const g = mem.list({ actor, scope: 'global' });
+    if (!g.ok) return null;
+    // 完整 fact（含 subject/certainty 新坐标，旧数据缺省 self/stated）
+    const facts = injectableFacts(actor, g.items);
+    // 按需检索（R1-R5）：主题键 + 关系人名
+    let personNames = [];
+    try {
+      const rs = createRelationStore();
+      const g = rs.grouped(actor);
+      for (const depth of Object.keys(g.groups || {})) {
+        for (const e of (g.groups[depth] || [])) {
+          [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
+        }
+      }
+    } catch (_) {}
+    // G4 消费侧（多 agent C 接力）：读历史「检索命中」事件 → 被检索的 fact 排到其主题组最前（「最近被用到」）
+    let retrievalTexts = [];
+    try {
+      const evs = listEventsFor(actor, { limit: 60 });
+      for (const e of evs) {
+        if (e && e.channel === 'system' && e.text && e.text.indexOf('检索命中：') === 0) {
+          retrievalTexts.push(...parseRetrievalFactIds(e.text));
+        }
+      }
+    } catch(_) {}
+    const index = buildIndexSection(facts, { retrievalTexts });
+    const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted });
+    return assembleSystemDynamic({
+      residents: residentOf(facts),
+      allFacts: facts,
+      retrieved: ret.items,
+      reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
+      nowText: new Date().toISOString(),
+      userName: readOwnerUserName(actor),
+      agentName: readAgentPersonaName(actor),
+      index,
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+export function prepareOwnerReply({ actor, text, history, replay, noTools }) {
+  const memory = replay ? null : loadOwnerMemories(actor, text);
+  return prepareReply({ history, replay, memory, noTools });
+}

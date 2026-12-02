@@ -1,11 +1,10 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { mergedTabooEntries } from '@/server/tomorrow/application/taboos';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { createSuppressionStore, isRuleActive, SUPPRESSION_SCOPES } from '@/server/tomorrow/suppression';
+import { createSuppressionStore } from '@/server/tomorrow/suppression';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
 import { recordTabooMoved } from '@/server/tomorrow/events/ingest';
 
 export const runtime = 'nodejs';
@@ -21,68 +20,7 @@ export const dynamic = 'force-dynamic';
 //   mergedTabooEntries 为唯一去重口径，profile 的 tabooCount 复用本函数（跨文件一致）。
 // D2：重复 DELETE 返回 alreadyRevoked 语义标注（与 /suppression 一致）。
 
-function taskTitle(taskId, actor) {
-  const t = storeForOwner(actor).tasks.get(taskId);
-  if (!t) return String(taskId || '');
-  return String(t.name || (t.result && t.result.title) || t.id || '');
-}
-
-// 唯一去重口径：muted + active suppression → 合并条目（键集交集合并，source 拼接）。
-// 键：task:<taskId> / topic:<topicKey> / global。
-export function mergedTabooEntries(actor) {
-  const items = [];
-  const keyToIndex = new Map();
-  const merge = (item, keys) => {
-    let idx = -1;
-    for (const k of keys) if (keyToIndex.has(k)) { idx = keyToIndex.get(k); break; }
-    if (idx >= 0) {
-      const base = items[idx];
-      for (const k of keys) if (!keyToIndex.has(k)) keyToIndex.set(k, idx);
-      if (item.source && !base.source.includes(item.source)) base.source = base.source + ' · ' + item.source;
-      return;
-    }
-    const i = items.length;
-    items.push(item);
-    for (const k of keys) keyToIndex.set(k, i);
-  };
-  // 来源一：禁提任务（listTaskStates 为扁平记录数组，取 state==='muted'）
-  try {
-    const states = defaultFeedbackStore().listTaskStates({ actor });
-    for (const rec of (Array.isArray(states) ? states : [])) {
-      if (!rec || rec.state !== 'muted') continue;
-      const taskId = String(rec.taskId || '');
-      const title = taskTitle(rec.taskId, actor);
-      const t = storeForOwner(actor).tasks.get(taskId);
-      const keys = ['task:' + taskId];
-      const tk = topicKey(topicTextOfTask(t || { id: taskId, name: title }) || title);
-      if (tk) keys.push('topic:' + tk);
-      merge({ id: 'muted-' + taskId, text: title, source: '你在任务上点了不再提醒', at: rec.updatedAt || '' }, keys);
-    }
-  } catch { /* 状态文件损坏时不伪造 */ }
-  // 来源二：屏蔽链规则（仅 active）
-  try {
-    const all = createSuppressionStore().list(actor, { includeRevoked: true });
-    for (const rule of (all && Array.isArray(all.rules) ? all.rules : [])) {
-      if (!isRuleActive(rule)) continue;
-      const scopeLabel = { task: '单任务', theme: '同主题', global: '全局' }[rule.scope] || rule.scope;
-      const text = rule.scope === 'task'
-        ? taskTitle(rule.taskId, actor)
-        : String(rule.topic || rule.taskId || rule.reason || '');
-      const keys = rule.scope === 'task'
-        ? ['task:' + String(rule.taskId || '')]
-        : (rule.scope === 'theme'
-          ? ['topic:' + topicKey(String(rule.topic || ''))]
-          : ['global']);
-      merge({
-        id: String(rule.id || ''),
-        text,
-        source: '屏蔽链 · ' + scopeLabel + (rule.reason ? ' · ' + String(rule.reason) : ''),
-        at: rule.createdAt || '',
-      }, keys);
-    }
-  } catch { /* 同上 */ }
-  return items;
-}
+export { mergedTabooEntries };
 
 function listTaboos(actor) {
   return mergedTabooEntries(actor);

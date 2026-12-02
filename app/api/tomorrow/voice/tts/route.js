@@ -1,5 +1,4 @@
-import { createVoiceHandler } from '@/server/tomorrow/voiceHttp';
-import { volcTts } from '@/server/tomorrow/voiceProviders';
+import { createConfiguredVoiceHandler } from '@/server/tomorrow/presentation/voice';
 
 export const runtime = 'nodejs';
-export const POST = createVoiceHandler('tts', (process.env.VOLC_TTS_APP_ID && process.env.VOLC_TTS_ACCESS_TOKEN) ? volcTts : undefined);
+export const POST = createConfiguredVoiceHandler('tts');

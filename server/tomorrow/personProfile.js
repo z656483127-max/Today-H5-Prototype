@@ -59,6 +59,17 @@ export function buildPersonProfile({ signals = null, scene = null, observations 
   };
 }
 
+export function profileFromHistory({ observations, selfStatements }, scene, minObs = DEFAULT_MIN_OBS) {
+  const latest = observations.at(-1);
+  return buildPersonProfile({
+    signals: latest ? { signals: latest.signals, confidence: 'low' } : null,
+    scene,
+    observations: observations.map(({ date, signals }) => ({ date, signals })),
+    selfStatements,
+    minObs,
+  });
+}
+
 // ---------- JSON 域画像状态（观察累计 + 用户自述） ----------
 const STATE_VERSION = 2;
 

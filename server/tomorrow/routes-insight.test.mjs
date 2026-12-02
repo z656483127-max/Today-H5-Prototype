@@ -141,6 +141,24 @@ test('profile：200 四层快照形状（state/trait/structure/cause 齐全；�
   assert.equal(typeof r.body.sampleCount, 'number');
 });
 
+test('profile 写入先校验全部字段，截断长称呼，区分缺省和显式清空', async () => {
+  const send = body => profileRoute.POST(mk('POST', '/api/tomorrow/profile', { body }));
+  const name = '名'.repeat(50);
+  const created = await send({ userName: '  ' + name + '额外 ', identity: '  同事  ' });
+  assert.equal(created.status, 200);
+  assert.equal(created.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await created.json(), { object: 'profile', userName: name, identity: '同事' });
+  const invalid = await send({ userName: '没有写入', identity: 3 });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).code, 'demo.invalid_input');
+  const cleared = await send({ identity: null });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(await cleared.json(), { object: 'profile', userName: name, identity: '' });
+  const saved = await profileRoute.GET(mk('GET', '/api/tomorrow/profile')).then(call);
+  assert.equal(saved.body.userName, name);
+  assert.equal(saved.body.identity, '');
+});
+
 // ---------- growth ----------
 test('growth：无会话 → 401', async () => {
   const r = await call(await growthRoute.GET(mk('GET', '/api/tomorrow/growth', { token: null })));
@@ -207,6 +225,24 @@ test('atlas POST：非法 layer → 400 demo.invalid_input', async () => {
   const r = await call(await atlasRoute.POST(mk('POST', '/api/tomorrow/atlas', { body: { layer: 'L2', x: 1 }, token: TOKEN })));
   assert.equal(r.status, 400);
   assert.equal(r.body.code, 'demo.invalid_input');
+});
+
+test('atlas 文本观察优先于同请求的自述，profile 与 atlas 读到同一条规则信号', async () => {
+  const before = await atlasRoute.GET(mk('GET', '/api/tomorrow/atlas')).then(call);
+  const text = '非常开心！完成了会议报表';
+  const write = await atlasRoute.POST(mk('POST', '/api/tomorrow/atlas', {
+    body: { observation: { text }, layer: 'L1', fourSelf: '不应覆盖' },
+  })).then(call);
+  assert.equal(write.status, 200);
+  assert.equal(write.body.kind, 'observation');
+  assert.equal(write.body.observations, before.body.sampleCount + 1);
+  const atlas = await atlasRoute.GET(mk('GET', '/api/tomorrow/atlas')).then(call);
+  const profile = await profileRoute.GET(mk('GET', '/api/tomorrow/profile')).then(call);
+  assert.equal(atlas.body.L1.fourSelf, before.body.L1.fourSelf);
+  assert.equal(atlas.body.L3.state.emotion, 'elevated');
+  assert.deepEqual(profile.body.state, atlas.body.L3.state);
+  assert.equal(profile.body.sampleCount, write.body.observations);
+  assert.equal(fs.readFileSync(process.env.TOMORROW_PROFILE_PATH, 'utf8').includes(text), false);
 });
 
 // ---------- extract ----------

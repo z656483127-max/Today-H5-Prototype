@@ -1,6 +1,6 @@
 // Shared write boundary for collected input and confirmed transactions. Both paths
 // use the same judgment and preserve the feedback journal's CAS/replay semantics.
-import { decideEventSource, planSourceOf } from '../tomorrow/judge/eventSource.js';
+import { calendarSourceOf, decideEventSource, planSourceOf } from '../tomorrow/judge/eventSource.js';
 import { recordEvent, recordFeedbackEvent } from '../tomorrow/events/record.js';
 
 export function commitEventDecision(decision) {
@@ -15,4 +15,8 @@ export function recordPlanConfirmed(input) {
 
 export function recordFeedbackSaved({ actor, fb, allowReplay = true }) {
   return commitEventDecision(decideEventSource({ actor, channel: 'feedback', fb, allowReplay }));
+}
+
+export function recordCalendarSaved(input) {
+  return commitEventDecision(decideEventSource(calendarSourceOf(input)));
 }

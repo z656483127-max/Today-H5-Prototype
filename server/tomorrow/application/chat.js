@@ -1,0 +1,82 @@
+import { createHash } from 'node:crypto';
+import { BillingDispatchError, createProviderDispatch } from '../billing/providerDispatch.js';
+import { openChatTurn } from '../chat/turn.js';
+import { prepareOwnerReply } from '../chat/context.js';
+import { storeCompletedTurnMemory } from '../chat/admission.js';
+
+export function beginChat(input) {
+  const turn = openChatTurn(input);
+  if (!turn.ok) return turn;
+  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit) };
+}
+
+async function admitMemory(turn, signal, emit) {
+  const { actor, text, conversationId, turnId, user, replay } = turn;
+  const pending = storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt: user.ts, replay, signal });
+  if (pending) {
+    const saved = await pending;
+    if (!signal.aborted) {
+      try { emit('memory.admission', { turnId, conversationId, ...saved }); } catch {}
+    }
+  }
+}
+
+async function runChat(turn, noTools, signal, emit) {
+  const { actor, turnId, conversationId, replay } = turn;
+  const cancelled = () => {
+    try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
+  };
+  let dispatch = null;
+  try {
+    if (signal.aborted) return cancelled();
+    const reply = prepareOwnerReply({ ...turn, noTools });
+    if (!reply.ok) {
+      emit('turn.failed', { turnId, ...reply });
+      return;
+    }
+    const { model } = reply;
+    if (replay) {
+      emit('turn.started', { turnId, model, memories: null, replayed: true });
+      for (const delta of reply.deltas) emit('message.delta', { delta });
+      emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
+      await admitMemory(turn, signal, emit);
+      return;
+    }
+
+    if (model.requestMode === 'real') {
+      const requestId = 'chat-' + createHash('sha256').update(JSON.stringify([conversationId, turnId])).digest('hex');
+      dispatch = createProviderDispatch({ actor, requestId, dimension: 'chat_runs', units: 1 });
+    }
+    emit('turn.started', { turnId, model, memories: reply.memories, userMessageId: turn.user.id });
+    const generated = await turn.generate(reply, { signal, dispatch, emit });
+    if (signal.aborted || generated.cancelled) return cancelled();
+    if (!generated.ok) {
+      emit('turn.failed', { turnId, ...generated });
+      return;
+    }
+
+    dispatch?.finish();
+    const { text, mode, tools } = generated;
+    if (!text.trim()) {
+      emit('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
+      return;
+    }
+    const assistant = turn.saveReply(text, mode);
+    if (!assistant.ok) {
+      const details = dispatch?.hasDispatched()
+        ? { ok: false, code: 'billing.reconciliation_required', message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false }
+        : { ...assistant, retryable: true };
+      emit('turn.failed', { turnId, ...details });
+      return;
+    }
+    emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
+    await admitMemory(turn, signal, emit);
+  } catch (error) {
+    if (signal.aborted) return cancelled();
+    const code = error instanceof BillingDispatchError ? error.code : 'upstream_error';
+    try { emit('turn.failed', { ok: false, turnId, code, message: String(error?.message || error).slice(0, 300), retryable: !dispatch }); } catch {}
+  } finally {
+    try { dispatch?.finish(); } catch { /* Keep unconfirmed reservations for reconciliation. */ }
+    turn.release();
+  }
+}

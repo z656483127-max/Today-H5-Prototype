@@ -1,6 +1,6 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession, readForOwner } from '@/server/tomorrow/ownerRead';
-import { saveVoiceNote, listVoiceNotes, validVoiceNote } from '@/server/tomorrow/voiceNotes';
+import { saveVoiceNote, listVoiceNotes } from '@/server/tomorrow/application/voiceNotes';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
@@ -17,10 +17,10 @@ export async function POST(request) {
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
-  if (!validVoiceNote({ text: body.text, operationId: body.operationId })) {
+  const r = saveVoiceNote({ actor: session.actor, text: body.text, operationId: body.operationId });
+  if (!r.ok && r.code === 'invalid_input') {
     return Response.json(errorBody('demo.invalid_input', 'text 非空且 ≤2000 字，operationId 必填（≤128）'), { status:400, headers:session.headers });
   }
-  const r = saveVoiceNote({ actor: session.actor, text: body.text, operationId: body.operationId });
   if (!r.ok) {
     const [status, code, message] = r.code === 'operation_conflict' ? [409, 'demo.conflict', '这次保存已对应另一段转写']
       : r.code === 'note_limit' ? [409, 'voice_notes.limit', '语音笔记已达 200 条上限，本次未保存']

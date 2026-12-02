@@ -25,6 +25,17 @@ addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed
 addFiles('shared-contract', ['contracts/cardFeedback', 'contracts/feedbackAxes', 'contracts/layoutSuggestions']);
 additions.set('lib/contracts/messageReactions.cjs', 'shared-contract');
 
+// Entry services coordinate owner-scoped reads, updates and protocol decisions.
+addFiles(4, ['application/calendar', 'application/chat', 'application/profile', 'application/taboos',
+  'application/voice', 'application/voiceNotes']);
+addFiles(3, ['chat/turn', 'chat/context', 'chat/admission', 'readModels/profile', 'readModels/taboos',
+  'readModels/voiceResult', 'voiceNoteStore']);
+addFiles(2, ['chat/reply']);
+addFiles(5, ['presentation/voice', 'presentation/profile', 'presentation/atlas']);
+// The old voice paths now expose only compatibility exports for HTTP and note callers.
+addFiles(5, ['voiceHttp']);
+addFiles(4, ['voiceNotes']);
+
 // Original map exclusions have an explicit disposition in the complete view.
 // Both views are ratcheted, so moving calls to a previously omitted owner/legacy
 // store cannot make an existing route-to-store dependency disappear from the gate.

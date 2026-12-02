@@ -1,5 +1,4 @@
-import { createVoiceHandler } from '@/server/tomorrow/voiceHttp';
-import { aliAsr } from '@/server/tomorrow/voiceProviders';
+import { createConfiguredVoiceHandler } from '@/server/tomorrow/presentation/voice';
 
 export const runtime = 'nodejs';
-export const POST = createVoiceHandler('asr', (process.env.DASHSCOPE_API_KEY) ? aliAsr : undefined);
+export const POST = createConfiguredVoiceHandler('asr');
