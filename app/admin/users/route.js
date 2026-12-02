@@ -11,6 +11,11 @@ export function GET(request) {
     + '<button id="search-btn" type="button">搜索</button>\n'
     + '</div>\n'
     + '<p role="status" id="status"></p>\n'
+    + '<div id="confirm-bar" style="display:none;margin:.5rem 0;padding:.5rem .75rem;border:1px solid #c9d3e0;border-radius:8px;background:#f6f8fb;align-items:center;gap:.5rem;flex-wrap:wrap">'
+    + '<span id="confirm-msg" style="flex:1 1 12rem"></span>'
+    + '<button id="confirm-yes" type="button">确认</button>'
+    + '<button id="confirm-no" type="button">取消</button>'
+    + '</div>\n'
     + '<table class="admin-table"><thead><tr>'
     + '<th>用户名</th><th>名称</th><th>角色</th><th>状态</th><th>创建时间</th><th>最近登录</th><th>操作</th>'
     + '</tr></thead><tbody id="rows"></tbody></table>\n'
@@ -21,6 +26,16 @@ export function GET(request) {
     + "  const rows = document.getElementById('rows');\n"
     + "  const total = document.getElementById('total');\n"
     + '  const fmtTime = (value) => value ? new Date(value).toLocaleString() : "—";\n'
+    + '  /* 页面内确认（不依赖浏览器 confirm，避免被浏览器拦截） */\n'
+    + '  const ask = (message) => new Promise((resolve) => {\n'
+    + "    const bar = document.getElementById('confirm-bar');\n"
+    + "    const msg = document.getElementById('confirm-msg');\n"
+    + "    const yes = document.getElementById('confirm-yes');\n"
+    + "    const no = document.getElementById('confirm-no');\n"
+    + '    msg.textContent = message; bar.style.display = "flex";\n'
+    + '    const done = (ok) => { bar.style.display = "none"; yes.onclick = null; no.onclick = null; resolve(ok); };\n'
+    + '    yes.onclick = () => done(true); no.onclick = () => done(false);\n'
+    + '  });\n'
     + '  const showError = async (res) => {\n'
     + '    let message = "请求失败，请稍后重试";\n'
     + '    try { const data = await res.json(); if (data.message) message = data.message; } catch (err) {}\n'
@@ -45,8 +60,8 @@ export function GET(request) {
     + '      resetBtn.type = "button";\n'
     + '      resetBtn.textContent = "重置密码";\n'
     + '      resetBtn.addEventListener("click", async () => {\n'
-    + '        const next = prompt("为 " + user.username + " 设置新密码（8–72 个字符）：");\n'
-    + '        if (next === null) return;\n'
+    + '        if (!(await ask("为 " + user.username + " 生成随机新密码？生成后原会话失效。"))) return;\n'
+    + '        const next = "Tp-" + Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 10);\n'
     + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/password', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newPassword: next }) });\n"
     + '        if (!res2.ok) { await showError(res2); return; }\n'
     + '        status.textContent = "已重置 " + user.username + " 的密码，原会话已失效。";\n'
@@ -58,7 +73,7 @@ export function GET(request) {
     + '      toggleBtn.addEventListener("click", async () => {\n'
     + '        const nextStatus = user.status === "suspended" ? "active" : "suspended";\n'
     + '        const verb = nextStatus === "suspended" ? "停用" : "恢复";\n'
-    + '        if (!confirm("确定要" + verb + "账号 " + user.username + " 吗？")) return;\n'
+    + '        if (!(await ask("确定要" + verb + "账号 " + user.username + " 吗？"))) return;\n'
     + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: nextStatus }) });\n"
     + '        if (!res2.ok) { await showError(res2); return; }\n'
     + '        status.textContent = "已" + verb + "账号 " + user.username + "。";\n'
@@ -68,7 +83,7 @@ export function GET(request) {
     + '      deleteBtn.type = "button";\n'
     + '      deleteBtn.textContent = "删除";\n'
     + '      deleteBtn.addEventListener("click", async () => {\n'
-    + '        if (!confirm("确定要删除账号 " + user.username + " 吗？删除后该账号无法登录（数据保留可恢复）。\")) return;\n'
+    + '        if (!(await ask("确定要删除账号 " + user.username + " 吗？删除后该账号无法登录（数据保留可恢复）。"))) return;\n'
     + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId), { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } });\n"
     + '        if (!res2.ok) { await showError(res2); return; }\n'
     + '        status.textContent = "已删除账号 " + user.username + "。";\n'
