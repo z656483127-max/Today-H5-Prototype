@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { persistStateAtomic } from '@/server/tomorrow/feedback';
+import { withFileLock } from '@/server/tomorrow/fileLock';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -46,21 +47,17 @@ function readState() {
 // 与 memory.js transaction 同模式：O_EXCL 锁内「读最新 → 变换 → 原子写」；EEXIST=busy，不丢更新。
 function transaction(fn) {
   const filePath = convosStorePath();
-  const lockPath = filePath + '.lock';
-  let fd = null;
   try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fd = fs.openSync(lockPath, 'wx');
-    const cur = readState();
-    if (!cur.ok) return { ok: false, code: 'storage_error', message: cur.error };
-    const r = fn(cur.state);
-    if (!r.ok) return r;
-    const w = persistStateAtomic(filePath, cur.state);
-    return w.ok ? r : { ok: false, code: 'storage_error', message: w.message };
+    return withFileLock(filePath, () => {
+      const cur = readState();
+      if (!cur.ok) return { ok: false, code: 'storage_error', message: cur.error };
+      const r = fn(cur.state);
+      if (!r.ok) return r;
+      const w = persistStateAtomic(filePath, cur.state);
+      return w.ok ? r : { ok: false, code: 'storage_error', message: w.message };
+    });
   } catch (e) {
     return { ok: false, code: 'storage_error', message: (e && e.code === 'EEXIST') ? 'conversations store busy' : String((e && e.message) || e) };
-  } finally {
-    if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lockPath); } catch (_) {} }
   }
 }
 

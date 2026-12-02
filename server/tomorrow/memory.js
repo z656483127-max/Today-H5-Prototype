@@ -103,10 +103,13 @@ function sameBinding(fact, input) {
 
 // A denial is retained for correction. Equal text in another scope or about
 // another person has a different meaning and stays eligible.
+export function withoutDeniedMemories(facts) {
+  const key = f => JSON.stringify([f.actor, f.scope, f.theme ?? null, f.taskId ?? null, f.subject || 'self', f.type || 'fact', f.text]);
+  const denied = new Set(facts.filter(f => f.certainty === 'denied').map(key));
+  return facts.filter(f => !denied.has(key(f)));
+}
 export function currentAffirmedFacts(facts) {
-  const key = f => JSON.stringify([f.actor, f.scope, f.theme ?? null, f.taskId ?? null, f.subject || 'self', f.text]);
-  const denied = new Set(facts.filter(f => (f.type || 'fact') === 'fact' && f.certainty === 'denied').map(key));
-  return facts.filter(f => (f.type || 'fact') === 'fact' && !denied.has(key(f)));
+  return withoutDeniedMemories(facts.filter(f => (f.type || 'fact') === 'fact'));
 }
 export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now}={}) {
   function read() {

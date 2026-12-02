@@ -59,10 +59,11 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now() } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
   const pushService = createPushService({ env });
-  const vapid = pushService.ensureConfigured();
-  if (!vapid.ok) return { ok: false, code: vapid.code, message: vapid.message };
   const deliveryState = pushService.deliverySnapshot(actor);
   if (!deliveryState.ok) return { ok: false, code: 'storage_error', note: deliveryState.message };
+  if (!deliveryState.consent.enabled || !deliveryState.consent.pushNow) return { ok: true, skipped: 'consent_blocked' };
+  const vapid = pushService.ensureConfigured();
+  if (!vapid.ok) return { ok: false, code: vapid.code, message: vapid.message };
   if (!deliveryState.subscriptions.length) return { ok: true, skipped: 'no_subscriptions' };
 
   // G8 每日上限（打断防轰炸）；红线审核 G：day_state 读失败按 0 会放行推送 → fail-closed。
@@ -123,14 +124,12 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
       });
       if (!r.ok) {
-        settleGuardianDelivery({ ...attempt, outcome: 'failed' });
+        settleGuardianDelivery({ ...attempt, outcome: r.code === 'push.delivery_unconfirmed' ? 'unknown' : 'failed' });
         return { ok: false, code: 'storage_error', note: r.message, sent, skipped, removedSubscriptions: removed };
       }
       removed += r.removed;
       // An intermediary timeout can arrive after the upstream accepted a push.
-      const unknown = r.failures?.some((f) =>
-        f.status === 408 || f.status === 504 ||
-        ((!Number.isInteger(f.status) || f.status === 0) && !f.error?.startsWith('encrypt failed: ')));
+      const unknown = r.reason === 'delivery_unconfirmed';
       const outcome = r.sent > 0 ? 'sent' : unknown ? 'unknown' : 'failed';
       settleGuardianDelivery({ ...attempt, outcome });
       if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
@@ -144,9 +143,9 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
 }
 
 // 已读回写（G8 readToday）：notificationclick 由 sw 调，按 endpoint 反查 actor
-export function markRead({ endpoint, env = process.env, nowMs = Date.now() } = {}) {
+export function markRead({ actor: viewer, endpoint, recipient, env = process.env, nowMs = Date.now() } = {}) {
   if (!endpoint) return { ok: false, error: 'endpoint required' };
-  const actor = listActors(env).find((a) => createPushService({ env }).listByActor(a).some((s) => s.endpoint === endpoint));
+  const actor = createPushService({ env }).interactionOwner({ actor: viewer, endpoint, recipient });
   if (!actor) return { ok: false, error: 'endpoint not subscribed' };
   const ds = readDayState({ actor, fields: ['readToday'] });
   const cur = Number((ds.ok && ds.values.readToday && ds.values.readToday.count) || 0);
@@ -155,11 +154,8 @@ export function markRead({ endpoint, env = process.env, nowMs = Date.now() } = {
 }
 
 // G7 打扰感写入口：打断 AI 说话（前端）/ 滑掉通知（sw）→ interrupted+1
-export function markInterrupted({ actor, endpoint, env = process.env, nowMs = Date.now() } = {}) {
-  let target = actor;
-  if (!target && endpoint) {
-    target = listActors(env).find((a) => createPushService({ env }).listByActor(a).some((s) => s.endpoint === endpoint));
-  }
+export function markInterrupted({ actor, endpoint, recipient, env = process.env, nowMs = Date.now() } = {}) {
+  const target = endpoint ? createPushService({ env }).interactionOwner({ actor, endpoint, recipient }) : actor;
   if (!target) return { ok: false, error: 'actor or subscribed endpoint required' };
   const ds = readDayState({ actor: target, fields: ['interrupted'] });
   const cur = Number((ds.ok && ds.values.interrupted && ds.values.interrupted.count) || 0);

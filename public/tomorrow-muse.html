@@ -3457,6 +3457,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             .then(function(r){
               if(timer){ clearTimeout(timer); }
               if(!r || !r.ok){ return null; }
+              if(path === TomorrowAPI.endpoints.pushSubscribe && body && body.action === "consent"){
+                return r.json().then(function(j){ return j && j.object === "push-consent" && j.ok === true ? j : null; }, function(){ return null; });
+              }
               return r.json().then(function(j){ return j || { ok:true }; }, function(){ return { ok:true }; });
             })
             .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
@@ -4329,6 +4332,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function checkPushChannel(){
     var base = TomorrowAPI.base();
     if(base === null){ notifySub.status = "local"; renderNotifySub(); return; }
+    if(!notifyConsentBusy){
+      var revision = ++notifyConsentRevision, owner = notifyPageOwner();
+      TomorrowAPI.get(TomorrowAPI.endpoints.pushSubscribe + "?view=consent").then(function(saved){
+        if(notifyConsentBusy || revision !== notifyConsentRevision || base !== TomorrowAPI.base() || owner !== notifyPageOwner() ||
+           !saved || saved.object !== "push-consent" || (owner && saved.ownerId !== owner)){ return; }
+        if(saved.explicit || saved.subscribed){
+          ["enabled","pushNow","pushBrief","pushRemind"].forEach(function(key){ S.notify[key] = saved[key]; });
+          save(); renderNotify();
+        }
+      });
+    }
     notifySub.status = "checking"; renderNotifySub();
     TomorrowAPI.get(TomorrowAPI.endpoints.pushVapid).then(function(res){
       if(!res || typeof res.publicKey !== "string" || !res.publicKey){
@@ -4351,7 +4365,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(notifySub.publicKey) })
         .then(function(sub){
           var json = sub.toJSON ? sub.toJSON() : null;
-          var body = json ? { endpoint: json.endpoint, keys: json.keys } : null;
+          var body = json ? { endpoint: json.endpoint, keys: json.keys, consent: Object.assign({}, S.notify) } : null;
           if(!body){ throw new Error("subscription shape"); }
           return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, body).then(function(ok){
             if(ok){ notifySub.status = "subscribed"; showToast("已订阅推送"); }
@@ -4389,18 +4403,43 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return arr;
   }
   var notifyMasterBtn = $("#notifyMaster"), notifySubBtn = $("#notifySubBtn");
+  var notifyConsentBusy = false, notifyConsentRevision = 0;
+  function notifyPageOwner(){
+    if(typeof document === "undefined"){ return ""; }
+    var page = document.documentElement;
+    if(page.style.visibility === "hidden"){ return null; } /* 账号切换中，丢弃旧请求回包 */
+    return page.dataset.authOwner || "";
+  }
+  function toggleNotify(key, label){
+    if(notifyConsentBusy || notifyPageOwner() === null){ return; }
+    var next = Object.assign({}, S.notify);
+    next[key] = !next[key];
+    function apply(){
+      S.notify = next; save(); renderNotify();
+      showToast("「" + label + "」已" + (next[key] ? "打开" : "关闭"));
+    }
+    if(TomorrowAPI.base() === null){ apply(); return; }
+    notifyConsentBusy = true;
+    notifyConsentRevision += 1;
+    var owner = notifyPageOwner(), base = TomorrowAPI.base();
+    TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, Object.assign({action:"consent"}, next)).then(function(result){
+      notifyConsentBusy = false;
+      if(owner !== notifyPageOwner() || base !== TomorrowAPI.base()){ return; }
+      if(result === true || (result && result.object === "push-consent" && result.ok && (!owner || result.ownerId === owner) &&
+          ["enabled","pushNow","pushBrief","pushRemind"].every(function(flag){ return result[flag] === next[flag]; }))){ apply(); }
+      else { showToast("推送设置未确认，请重试"); if(typeof checkPushChannel === "function"){ checkPushChannel(); } }
+    }, function(){ notifyConsentBusy = false; showToast("推送设置未确认，请重试"); });
+  }
   if(notifyMasterBtn){
     notifyMasterBtn.addEventListener("click", function(){
-      S.notify.enabled = !S.notify.enabled; save(); renderNotify();
-      showToast("「允许推送」已" + (S.notify.enabled ? "打开" : "关闭"));
+      toggleNotify("enabled", "允许推送");
     });
   }
   NOTIFY_DEFS.forEach(function(d){
     var sw = $("[data-notify=" + d.key + "]");
     if(sw){ sw.addEventListener("click", function(){
       if(!S.notify.enabled){ return; }
-      S.notify[d.key] = !S.notify[d.key]; save(); renderNotify();
-      showToast("「" + d.label + "」已" + (S.notify[d.key] ? "打开" : "关闭"));
+      toggleNotify(d.key, d.label);
     }); }
   });
   if(notifySubBtn){ notifySubBtn.addEventListener("click", function(){

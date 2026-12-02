@@ -3,8 +3,8 @@
 //   VAPID 密钥：PUSH_VAPID_PRIVATE（base64url 32 字节 EC 私钥标量，必填）；PUSH_VAPID_PUBLIC（base64url
 //     未压缩点，可选——缺省从私钥推导）。两者皆缺 → configured()=false → 端点 503 push.unconfigured（fail-closed）。
 //   订阅存储：JSON 域 push-subscriptions.json（env PUSH_SUBSCRIPTIONS_PATH → STORE_DATA_DIR → cwd/data），
-//     原子写（tmp+fsync+rename，复用 feedback.persistStateAtomic）+ .lock 简单互斥；sent[] 存 dedup key（上限 500）。
-//   幂等：dedupKey = 'push|<actor>|<taskId>|<YYYY-MM-DD>'，markSent 后同批次不重推。
+//     授权、发送预占和确认记录同锁原子写入。待核对预占保留，确认记录保留本日和最近 500 条。
+//   幂等：dedupKey = 'push|<actor>|<taskId>|<YYYY-MM-DD>'，取得持久化预占后才派发。
 //   拦截（screenEntry 纯函数）：屏蔽链 checkSuppression 命中 → 不推；时机 timingInfer=not_now → 不推；
 //     unknown（规则基线不猜）→ 放行（不冒充真实时机判断）。
 //   发送：deliver() 对 actor 全部订阅发 RFC 8291 加密请求；推送端 404/410 → 自动清订阅（权限被拒/订阅失效）。
@@ -147,7 +147,33 @@ export function pushRequestOf({ subscription, payload, vapid, ttl = 60, now = Da
 // ---- 订阅存储与发送服务 ----
 
 function emptyState() {
-  return { version: PUSH_STORE_VERSION, subs: [], sent: [] };
+  return { version: PUSH_STORE_VERSION, subs: [], sent: [], pending: [], consents: [] };
+}
+
+const CONSENT_FLAGS = ['enabled', 'pushNow', 'pushBrief', 'pushRemind'];
+const NOTIFICATION_CATEGORIES = CONSENT_FLAGS.slice(1);
+const SUBSCRIPTION_DEFAULTS = { enabled: true, pushNow: true, pushBrief: true, pushRemind: true };
+function consentFor(state, actor) {
+  const saved = state.consents.find(row => row.actor === actor);
+  const { enabled, pushNow, pushBrief, pushRemind } = saved || SUBSCRIPTION_DEFAULTS;
+  return { enabled, pushNow, pushBrief, pushRemind, explicit: !!saved };
+}
+
+function endpointOwner(state, { actor, endpoint, recipient }) {
+  if (!endpoint) return null;
+  const owners = state.subs.filter(item => item.endpoint === endpoint);
+  if (recipient !== undefined) return actor && recipient === actor && owners.some(item => item.actor === actor) ? actor : null;
+  if (owners.length !== 1 || (actor && owners[0].actor !== actor)) return null;
+  return owners[0].actor;
+}
+
+function recordConfirmed(state, key) {
+  if (state.sent.includes(key)) return;
+  state.sent.push(key);
+  if (state.sent.length > SENT_CAP) {
+    const currentDay = key.slice(key.lastIndexOf('|'));
+    state.sent = state.sent.filter((value, index) => index >= state.sent.length - SENT_CAP || value.endsWith(currentDay));
+  }
 }
 
 export function createPushService({ env = process.env, now = Date.now, fetchImpl = fetch } = {}) {
@@ -157,6 +183,12 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
     try {
       const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
       if (!s || s.version !== PUSH_STORE_VERSION || !Array.isArray(s.subs) || !Array.isArray(s.sent) || !s.sent.every(key => typeof key === 'string')) throw new Error('invalid push store');
+      // Version 1 stores predating consent and pre-dispatch claims have only subs/sent.
+      if (s.consents === undefined) s.consents = [];
+      if (s.pending === undefined) s.pending = [];
+      if (!Array.isArray(s.pending) || !s.pending.every(key => typeof key === 'string') ||
+          !Array.isArray(s.consents) || !s.consents.every(row => row && typeof row.actor === 'string' &&
+            CONSENT_FLAGS.every(key => typeof row[key] === 'boolean'))) throw new Error('invalid push consent or claims');
       return { ok: true, state: s };
     } catch (e) {
       if (e?.code === 'ENOENT') return { ok: true, state: emptyState() };
@@ -174,7 +206,7 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       const cur = read();
       if (!cur.ok) return { ok: false, code: 'storage_error', message: cur.error };
       const r = fn(cur.state);
-      if (!r.ok) return r;
+      if (!r.ok || r.reason) return r;
       const w = persistStateAtomic(filePath, cur.state);
       return w.ok ? r : { ok: false, code: 'storage_error', message: w.message };
     } catch (e) {
@@ -215,12 +247,53 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
     deliverySnapshot(actor) {
       const cur = read();
       if (!cur.ok) return { ok: false, code: 'push.storage_error', message: '无法核对推送记录，本轮停止发送' };
-      return { ok: true, subscriptions: cur.state.subs.filter((s) => s.actor === actor), sentKeys: new Set(cur.state.sent) };
+      return { ok: true, subscriptions: cur.state.subs.filter((s) => s.actor === actor), sentKeys: new Set(cur.state.sent), consent: consentFor(cur.state, actor) };
+    },
+    getConsent(actor) {
+      const snapshot = this.deliverySnapshot(actor);
+      if (!snapshot.ok) return snapshot;
+      return { ok: true, ...snapshot.consent, subscribed: snapshot.subscriptions.length > 0 };
+    },
+    mayDisplay({ actor, endpoint, recipient, category = 'pushNow' }) {
+      const cur = read();
+      if (!cur.ok) return { ok: false, code: 'push.storage_error', message: '无法核对通知设置' };
+      const consent = consentFor(cur.state, actor);
+      // Older encrypted payloads omitted their recipient. They remain usable only
+      // when this endpoint unambiguously belongs to the current session.
+      const allowed = endpointOwner(cur.state, { actor, endpoint, recipient }) === actor &&
+        !!actor && consent.enabled && NOTIFICATION_CATEGORIES.includes(category) && consent[category];
+      return { ok: true, allowed };
+    },
+    interactionOwner(input) {
+      const cur = read();
+      return cur.ok ? endpointOwner(cur.state, input) : null;
+    },
+    setConsent(actor, patch) {
+      if (typeof actor !== 'string' || !actor || typeof patch?.enabled !== 'boolean' ||
+          CONSENT_FLAGS.some(key => key in patch && typeof patch[key] !== 'boolean')) {
+        return { ok: false, code: 'invalid_input', message: '推送设置须为布尔值' };
+      }
+      return withLock(state => {
+        const row = { actor };
+        const previous = consentFor(state, actor);
+        for (const key of CONSENT_FLAGS) row[key] = patch[key] ?? previous[key];
+        state.consents = state.consents.filter(item => item.actor !== actor);
+        state.consents.push(row);
+        return { ok: true, ...consentFor(state, actor), subscribed: state.subs.some(item => item.actor === actor) };
+      });
     },
     upsertSubscription({ actor, subscription }) {
       if (!actor || typeof actor !== 'string') return { ok: false, code: 'invalid_input', message: 'actor required' };
       if (!validSubscription(subscription)) return { ok: false, code: 'invalid_input', message: '订阅非法：需 https endpoint 与 keys.p256dh/auth' };
+      const initialConsent = subscription.consent;
+      if (initialConsent !== undefined && !CONSENT_FLAGS.every(key => typeof initialConsent?.[key] === 'boolean'))
+        return { ok: false, code: 'invalid_input', message: '初始推送设置须包含四项布尔值' };
       return withLock((state) => {
+        if (initialConsent && !state.consents.some(row => row.actor === actor)) {
+          const choice = { actor };
+          for (const key of CONSENT_FLAGS) choice[key] = initialConsent[key];
+          state.consents.push(choice);
+        }
         const idx = state.subs.findIndex((s) => s.actor === actor && s.endpoint === subscription.endpoint);
         const rec = {
           actor,
@@ -250,8 +323,7 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
     markSent(dedupKey) {
       return withLock((state) => {
         if (state.sent.includes(dedupKey)) return { ok: true, duplicated: true };
-        state.sent.push(dedupKey);
-        if (state.sent.length > SENT_CAP) state.sent = state.sent.slice(-SENT_CAP);
+        recordConfirmed(state, dedupKey);
         return { ok: true, duplicated: false };
       });
     },
@@ -259,18 +331,35 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       const d = new Date(Number.isFinite(nowMs) ? nowMs : ts());
       return ['push', actor, taskId, d.toLocaleDateString('sv-SE')].join('|');
     },
-    async deliver({ actor, payload, target, dedupKey, vapid }) {
-      // Recheck just before dispatch, while reading the subscriptions required for that send.
-      const snapshot = this.deliverySnapshot(actor);
-      if (!snapshot.ok) return snapshot;
-      if (snapshot.sentKeys.has(dedupKey)) return { ok: true, sent: 0, reason: 'dedup', removed: 0 };
-      const subs = snapshot.subscriptions;
-      if (!subs.length) return { ok: true, sent: 0, reason: 'no_subscriptions', removed: 0 };
-      const body = { ...payload, url: target };
+    async deliver({ actor, payload, target, dedupKey, vapid, category = 'pushNow' }) {
+      if (!actor || typeof dedupKey !== 'string' || !dedupKey || !NOTIFICATION_CATEGORIES.includes(category))
+        return { ok: false, code: 'push.invalid_input', message: '推送缺少有效归属、去重键或类型' };
+      const skip = reason => ({ ok: true, sent: 0, removed: 0, reason });
+      // Persist the claim before any remote call. An interrupted transport or receipt
+      // leaves this key reserved across requests, workers, and process restarts.
+      const claim = withLock(state => {
+        const consent = consentFor(state, actor);
+        if (!consent.enabled || !consent[category]) return skip('consent_blocked');
+        if (state.sent.includes(dedupKey)) return skip('dedup');
+        if (state.pending.includes(dedupKey)) return skip('delivery_unconfirmed');
+        const subs = state.subs.filter(item => item.actor === actor);
+        if (!subs.length) return skip('no_subscriptions');
+        state.pending.push(dedupKey);
+        return { ok: true, subs };
+      });
+      if (!claim.ok) return { ...claim, code: 'push.storage_error' };
+      if (claim.reason) return claim;
+      const body = { ...payload, url: target, recipient: actor, category };
       let sent = 0;
       let removed = 0;
+      let uncertain = false;
+      let blocked = false;
       const failures = [];
-      for (const s of subs) {
+      for (const s of claim.subs) {
+        const current = this.deliverySnapshot(actor);
+        if (!current.ok) return { ok: false, code: 'push.delivery_unconfirmed', message: '无法核对推送设置与回执，本轮停止' };
+        if (!current.consent.enabled || !current.consent[category]) { blocked = true; break; }
+        if (!current.subscriptions.some(sub => sub.endpoint === s.endpoint)) continue;
         let req;
         try {
           req = pushRequestOf({ subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload: body, vapid, ttl: 60, now });
@@ -281,18 +370,26 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
         try {
           const res = await fetchImpl(req.url, { method: req.method, headers: req.headers, body: req.body });
           if (res && (res.status === 404 || res.status === 410)) {
-            this.removeSubscription({ actor, endpoint: s.endpoint });
-            removed += 1;
+            if (this.removeSubscription({ actor, endpoint: s.endpoint }).removed) removed += 1;
           } else if (res && res.status >= 200 && res.status < 300) {
             sent += 1;
           } else {
             failures.push({ endpoint: s.endpoint, status: res ? res.status : null });
+            if (!res?.status || res.status === 408 || res.status === 504) uncertain = true;
           }
         } catch (e) {
+          uncertain = true;
           failures.push({ endpoint: s.endpoint, error: String((e && e.message) || e) });
         }
       }
-      if (sent > 0) this.markSent(dedupKey);
+      if (!sent && uncertain) return { ok: true, sent, removed, failures, reason: 'delivery_unconfirmed' };
+      const receipt = withLock(state => {
+        state.pending = state.pending.filter(key => key !== dedupKey);
+        if (sent) recordConfirmed(state, dedupKey);
+        return { ok: true };
+      });
+      if (!receipt.ok) return { ok: false, code: 'push.delivery_unconfirmed', message: '推送回执未保存，等待核对' };
+      if (!sent && blocked) return { ...skip('consent_blocked'), removed, failures };
       return { ok: true, sent, removed, failures };
     },
   };

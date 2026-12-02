@@ -16,6 +16,13 @@ export const dynamic = 'force-dynamic';
 const pushService = createDefaultPushService();
 
 export function GET(request) {
+  if (new URL(request.url).searchParams.get('view') === 'consent') {
+    return readForOwner(request, actor => {
+      const consent = pushService.getConsent(actor);
+      if (!consent.ok) return Response.json({ ok: false, ...errorBody(consent.code, consent.message) }, { status: 503 });
+      return { object: 'push-consent', ownerId: actor, ...consent };
+    });
+  }
   const keys = pushService.vapidKeys();
   if (!keys.ok) return Response.json(errorBody('push.unconfigured', keys.reason), { status: 503 });
   return Response.json({ object: 'push-vapid', publicKey: keys.publicKey, configured: true });
@@ -27,6 +34,17 @@ export async function POST(request) {
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
+  if (body.action === 'may_display') {
+    const result = pushService.mayDisplay({ actor: session.actor, recipient: body.recipient, endpoint: body.endpoint, category: body.category });
+    return Response.json(result, { status: result.ok ? 200 : 503, headers: session.headers });
+  }
+  if (body.action === 'consent') {
+    const result = pushService.setConsent(session.actor, body);
+    if (!result.ok) return Response.json({ ok: false, ...errorBody(result.code, result.message) }, {
+      status: result.code === 'invalid_input' ? 400 : 503, headers: session.headers,
+    });
+    return Response.json({ object: 'push-consent', ownerId: session.actor, ...result }, { headers: session.headers });
+  }
   if (body.endpoint || body.action === 'send') {
     if (body.endpoint) {
       // 订阅
@@ -42,11 +60,17 @@ export async function POST(request) {
       }, { headers: session.headers });
     }
     // 发送（内部触发）
+    const actor = session.actor;
+    const deliveryState = pushService.deliverySnapshot(actor);
+    if (!deliveryState.ok) return Response.json({ ok: false, ...errorBody(deliveryState.code, deliveryState.message) }, { status: 503, headers: session.headers });
+    if (!deliveryState.consent.enabled || !deliveryState.consent.pushNow) {
+      return Response.json({ object: 'push-send', mode: 'rule', queue: { entries: 0, shielded: 0 },
+        sent: [], skipped: [{ reason: 'consent_blocked' }], removedSubscriptions: 0 }, { headers: session.headers });
+    }
     const vapid = pushService.ensureConfigured();
     if (!vapid.ok) return Response.json(errorBody(vapid.code, vapid.message), { status: 503 });
-    const actor = session.actor;
     const nowMs = Date.now();
-    const candidates = readPushCandidates({ actor, now: nowMs, pushService });
+    const candidates = readPushCandidates({ actor, now: nowMs, pushService, deliveryState });
     if (!candidates.ok) {
       return Response.json({ ok: false, ...errorBody(candidates.code, candidates.message) }, { status: 503, headers: session.headers });
     }
@@ -73,6 +97,7 @@ export async function POST(request) {
       if (r.reason === 'dedup') skipped.push({ taskId: entry.taskId, reason: duplicateReason });
       else if (r.reason === 'no_subscriptions') skipped.push({ taskId: entry.taskId, reason: '未订阅（no_subscriptions）' });
       else if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
+      else if (r.reason) skipped.push({ taskId: entry.taskId, reason: r.reason });
       else skipped.push({ taskId: entry.taskId, reason: '发送失败或全部订阅失效', failures: r.failures });
     }
     return Response.json({

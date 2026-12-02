@@ -42,7 +42,9 @@ export function buildFactRetrospective({ tasks = [], memories = [], now = Date.n
   }
 
   for (const m of Array.isArray(memories) ? memories : []) {
-    if (!m || typeof m !== 'object') continue;
+    // Retrospectives cite individual records. A denial is never a source;
+    // independently confirmed records and task evidence keep their provenance.
+    if (!m || typeof m !== 'object' || m.certainty === 'denied') continue;
     const text = (typeof m.text === 'string' && m.text)
       || (typeof m.fullContent === 'string' && m.fullContent)
       || (typeof m.plainContent === 'string' && m.plainContent)

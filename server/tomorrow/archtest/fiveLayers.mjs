@@ -53,7 +53,7 @@ supplemental(4, floor + 'billing/providerDispatch.js', 'lib/scheduler.js', 'inst
 supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/cardgen.js',
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js');
-supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js',
+supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
   ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
 supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');

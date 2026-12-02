@@ -19,16 +19,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+
+import { backupsDir, configuredStores, dataDir, dbPath, listComponents, withBackupDirectoryLock } from './backup-scope.mjs';
 
 const root = process.cwd();
-// 与旧脚本/验收脚本契约一致：默认备份 cwd/data。仅当 cwd/data 没有主库（隔离实例从
-// 仓库根运行）时才回退到 STORE_DATA_DIR，避免仓库根同时存在旧库时误备份另一份数据。
-const cwdDataDir = path.join(root, 'data');
-const envDataDir = process.env.STORE_DATA_DIR ? path.resolve(process.env.STORE_DATA_DIR) : null;
-const dataDir = (!fs.existsSync(path.join(cwdDataDir, 'app.sqlite')) && envDataDir) ? envDataDir : cwdDataDir;
-const dbPath = path.join(dataDir, 'app.sqlite');
-const backupsDir = path.join(root, 'backups');
-
 const keepRaw = process.argv[2];
 const keep = keepRaw === undefined || keepRaw === '' ? 7 : Number(keepRaw);
 if (!Number.isInteger(keep) || keep < 1) {
@@ -207,21 +202,6 @@ function copyJsonFile(sourcePath, targetPath) {
   throw lastError;
 }
 
-function walkFiles(baseDir) {
-  const files = [];
-  if (!fs.existsSync(baseDir)) return files;
-  const stack = [baseDir];
-  while (stack.length > 0) {
-    const current = stack.pop();
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) stack.push(full);
-      else if (entry.isFile()) files.push(full);
-    }
-  }
-  return files;
-}
-
 function artifactRelativePath(filePath) {
   const absolute = path.resolve(filePath);
   const relative = path.relative(root, absolute);
@@ -240,49 +220,6 @@ function uniqueDestination(baseDir, relativePath) {
     index++;
   }
   return candidate;
-}
-
-function collectCompanionSqlite() {
-  const seen = new Set([path.resolve(dbPath)]);
-  // 数据目录若被指到仓库根，避免把 backups/ 里的历史快照再快照一遍。
-  const backupsResolved = path.resolve(backupsDir);
-  const sources = [];
-  const add = (candidate) => {
-    const absolute = path.resolve(candidate);
-    if (seen.has(absolute)) return;
-    if (absolute === backupsResolved || absolute.startsWith(backupsResolved + path.sep)) return;
-    if (!fs.existsSync(absolute) || !fs.statSync(absolute).isFile()) return;
-    seen.add(absolute);
-    sources.push(absolute);
-  };
-  for (const file of walkFiles(dataDir)) {
-    if (/\.sqlite$/i.test(file)) add(file);
-  }
-  for (const key of ['TOMORROW_AUTHN_DB', 'TOMORROW_BILLING_DB']) {
-    if (process.env[key]) add(process.env[key]);
-  }
-  return sources;
-}
-
-function collectJsonSources(sqliteSources) {
-  const excluded = new Set(sqliteSources.map((file) => path.resolve(file)));
-  excluded.add(path.resolve(dbPath));
-  const backupsResolved = path.resolve(backupsDir);
-  const bases = [dataDir];
-  const dotData = path.join(root, '.data');
-  if (path.resolve(dotData) !== path.resolve(dataDir)) bases.push(dotData);
-  const sources = [];
-  for (const base of bases) {
-    for (const file of walkFiles(base)) {
-      const absolute = path.resolve(file);
-      if (excluded.has(absolute)) continue;
-      if (absolute === backupsResolved || absolute.startsWith(backupsResolved + path.sep)) continue;
-      if (!/\.(json|jsonl|ndjson)$/i.test(file)) continue;
-      if (/[.](lock|tmp)([.-].*)?$/i.test(path.basename(file))) continue;
-      sources.push(absolute);
-    }
-  }
-  return sources;
 }
 
 function prune(keepCount) {
@@ -304,7 +241,40 @@ function prune(keepCount) {
   }
 }
 
-function backup() {
+// Each SQLite connection observes commits from other connections. If any
+// domain changes during capture, discard the whole package rather than publish
+// otherwise valid individual files from different instants.
+function duringStableScope(work) {
+  const files = listComponents();
+  const observers = [];
+  const identity = file => {
+    const { dev, ino, birthtimeNs } = fs.statSync(file, { bigint: true });
+    return [dev, ino, birthtimeNs];
+  };
+  const jsonStamp = file => {
+    const { dev, ino, size, mtimeNs, ctimeNs } = fs.statSync(file, { bigint: true });
+    return [dev, ino, size, mtimeNs, ctimeNs];
+  };
+  try {
+    for (const file of [dbPath, ...files.sqlite]) {
+      const db = openSqlite(file, { readOnly: true });
+      observers.push({ file, db });
+    }
+    const dbStamp = ({ file, db }) => [identity(file), db.prepare('PRAGMA data_version').get().data_version];
+    const before = { sqlite: observers.map(dbStamp), json: files.json.map(jsonStamp) };
+    const publish = work(files);
+    if (!isDeepStrictEqual(files, listComponents())
+      || !isDeepStrictEqual(before.sqlite, observers.map(dbStamp))
+      || !isDeepStrictEqual(before.json, files.json.map(jsonStamp))) {
+      throw new Error('备份期间业务数据已变化，请在写入平稳时重试');
+    }
+    publish();
+  } finally {
+    for (const observer of observers) observer.db.close();
+  }
+}
+
+function backup({ sqlite: sqliteSources, json: jsonSources }) {
   fs.mkdirSync(backupsDir, { recursive: true });
 
   // 1) 主库 checkpoint 状态只读诊断：不再“checkpoint 后复制主文件”。
@@ -322,12 +292,10 @@ function backup() {
   const main = verifySqliteSnapshot(target, 'app.sqlite');
   const mainBytes = fs.statSync(target).size;
   const mainSha256 = sha256File(target);
-  const completedAt = new Date().toISOString();
 
   // 3) 账号/账本 SQLite 与 JSON 域一并快照到同名 .assets/ 目录。
   fs.mkdirSync(assetsDir, { recursive: true });
   const companionSqlite = [];
-  const sqliteSources = collectCompanionSqlite();
   for (const source of sqliteSources) {
     const destination = uniqueDestination(assetsDir, artifactRelativePath(source));
     fs.mkdirSync(path.dirname(destination), { recursive: true });
@@ -343,7 +311,7 @@ function backup() {
   }
 
   const companionJson = [];
-  for (const source of collectJsonSources(sqliteSources)) {
+  for (const source of jsonSources) {
     const destination = uniqueDestination(assetsDir, artifactRelativePath(source));
     const copied = copyJsonFile(source, destination);
     companionJson.push({ source, file: path.relative(assetsDir, destination), ...copied });
@@ -354,18 +322,24 @@ function backup() {
     version: 1,
     snapshotAt,
     snapshotAtLocal: formatLocalTime(snapshotAt),
-    completedAt,
+    completedAt: new Date().toISOString(),
     generatedAt: new Date().toISOString(),
-    source: { root, dataDir, mainDatabase: dbPath },
+    source: { root, dataDir, mainDatabase: dbPath, configuredStores: configuredStores() },
     main: { file: path.basename(target), bytes: mainBytes, sha256: mainSha256, ...main },
     checkpoint: { live: liveCheckpoint },
     companions: { sqlite: companionSqlite, json: companionJson },
   };
-  fs.writeFileSync(path.join(assetsDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  return () => publishManifest(assetsDir, manifest);
+}
 
-  // 5) 报告快照时点与校验后的行数。
+function publishManifest(assetsDir, manifest) {
+  const { snapshotAt, main, checkpoint, companions } = manifest;
+  const { file, bytes: mainBytes, sha256: mainSha256 } = main;
+  const liveCheckpoint = checkpoint.live;
+  fs.writeFileSync(path.join(assetsDir, 'manifest.json.tmp'), JSON.stringify(manifest, null, 2), { flag: 'wx' });
+  fs.renameSync(path.join(assetsDir, 'manifest.json.tmp'), path.join(assetsDir, 'manifest.json'));
   console.log('快照时点 ' + snapshotAt + '（本地 ' + formatLocalTime(snapshotAt) + '）');
-  console.log('备份完成 ' + path.basename(target) + ' (' + Math.round(mainBytes / 1024) + 'KB, batches='
+  console.log('备份完成 ' + file + ' (' + Math.round(mainBytes / 1024) + 'KB, batches='
     + (main.batches === null ? 'n/a' : main.batches) + ', tables=' + Object.keys(main.tables).length
     + ', rows=' + main.rows + ', 完整性=' + main.integrity + ')');
   console.log('快照校验通过：独立打开 integrity_check=' + main.integrity + '，恢复行数 batches='
@@ -375,8 +349,8 @@ function backup() {
       + ', checkpointed=' + liveCheckpoint.checkpointed + '），快照由在线备份包含 WAL 已提交行生成');
   }
   const covered = [];
-  for (const item of companionSqlite) covered.push(item.file + '(行数=' + item.rows + ',完整性=' + item.integrity + ')');
-  for (const item of companionJson) covered.push(item.file);
+  for (const item of companions.sqlite) covered.push(item.file + '(行数=' + item.rows + ',完整性=' + item.integrity + ')');
+  for (const item of companions.json) covered.push(item.file);
   if (covered.length > 0) {
     console.log('附加覆盖 ' + covered.join(', ') + ' -> ' + path.basename(assetsDir) + '/');
   }
@@ -388,19 +362,19 @@ if (!fs.existsSync(dbPath)) {
   process.exit(1);
 }
 try {
-  backup();
+  withBackupDirectoryLock(backupsDir, () => {
+    try {
+      duringStableScope(backup);
+    } catch (error) {
+      if (created.target) {
+        safeUnlink(created.target);
+        fs.rmSync(created.assetsDir, { recursive: true, force: true });
+      }
+      throw error;
+    }
+    prune(keep);
+  });
 } catch (error) {
-  console.error('备份失败: ' + (error && error.message ? error.message : String(error)));
-  if (created.target) {
-    safeUnlink(created.target);
-    fs.rmSync(created.assetsDir, { recursive: true, force: true });
-  }
-  process.exit(1);
-}
-
-try {
-  prune(keep);
-} catch (error) {
-  console.error('清理旧备份失败: ' + (error && error.message ? error.message : String(error)));
+  console.error('备份或保留策略失败: ' + (error?.message || String(error)));
   process.exitCode = 1;
 }

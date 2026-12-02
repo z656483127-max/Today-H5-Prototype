@@ -4,6 +4,14 @@ import { NextResponse } from 'next/server';
 // M5-3 单操作者密钥鉴权：设置环境变量 OPERATOR_KEY 后启用（默认关闭，便于本地开发）
 const PUBLIC_PATHS = ['/api/health'];
 const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
+function isOwnerPushRoute(request, url) {
+  const method = request.method;
+  if (url.pathname === '/api/tomorrow/push') {
+    return method === 'POST' || method === 'DELETE' || (method === 'GET' && url.searchParams.get('view') === 'consent');
+  }
+  if (url.pathname === '/api/tomorrow/push/vapid') return method === 'GET';
+  return method === 'POST' && (url.pathname === '/api/tomorrow/push/read' || url.pathname === '/api/tomorrow/push/interrupted');
+}
 const SCOPED_APIS = new Set([
   'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
@@ -36,7 +44,8 @@ export async function middleware(request) {
   const incoming = request.headers.get('x-request-id');
   const id = incoming && /^[A-Za-z0-9_-]{8,64}$/.test(incoming) ? incoming : crypto.randomUUID();
   const started = Date.now();
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
   if (pathname === '/diary' || pathname.startsWith('/diary/')) {
@@ -54,7 +63,7 @@ export async function middleware(request) {
   const candidateApi = process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' &&
     ['/api/tomorrow/candidates', '/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
   if (authn && !PUBLIC_PATHS.includes(pathname) && pathname !== '/api/chat' &&
-      !/^\/api\/(?:tasks|files)(?:\/|$)/.test(pathname) &&
+      !isOwnerPushRoute(request, url) && !/^\/api\/(?:tasks|files)(?:\/|$)/.test(pathname) &&
       (!candidateApi && (!tomorrowApi || !SCOPED_APIS.has(tomorrowApi[1])))) {
     return NextResponse.json({ object: 'error', code: 'authn.route_unavailable' }, {
       status: 404, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },

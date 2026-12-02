@@ -44,6 +44,29 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// A message can arrive after opt-out or account change. Check the current
+// browser session and the subscription before displaying even a queued message.
+async function pushCallback(path, body) {
+  const opts = {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+    body: JSON.stringify(body),
+  };
+  if (body.recipient) opts.headers['x-tomorrow-owner'] = body.recipient;
+  try {
+    let result = await fetch(path, opts);
+    if (result.status === 401 || result.status === 403) {
+      const session = await fetch('/api/tomorrow/session', { method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+      if (!session.ok) return null;
+      const demo = await session.json();
+      if (!demo.token || (body.recipient && demo.actor !== body.recipient)) return null;
+      opts.headers['x-p5-session'] = demo.token;
+      result = await fetch(path, opts);
+    }
+    return result.ok ? await result.json() : null;
+  } catch { return null; }
+}
+
 // ① 推送接收（恢复 G4 前的推送能力）：payload = { title, body, url?, tag?, data? }
 // 2026-11-30：data 里带 endpoint（G8 readToday 回写用——点击时按 endpoint 反查 actor 计数）
 self.addEventListener('push', (event) => {
@@ -56,8 +79,13 @@ self.addEventListener('push', (event) => {
     try {
       const sub = await self.registration.pushManager.getSubscription();
       endpoint = sub ? sub.endpoint : '';
-    } catch (e) { /* 拿不到就空，不影响展示 */ }
-    const data = Object.assign({}, base, { endpoint });
+    } catch (e) { /* 无订阅，不能核对本机归属 */ }
+    if (!endpoint) return;
+    const consent = await pushCallback('/api/tomorrow/push', {
+      action: 'may_display', endpoint, recipient: payload.recipient, category: payload.category,
+    });
+    if (consent?.ok !== true || consent.allowed !== true) return;
+    const data = Object.assign({}, base, { endpoint, recipient: payload.recipient });
     return self.registration.showNotification(title, {
       body: payload.body || '',
       icon: '/icon-192.png',
@@ -80,18 +108,14 @@ function notificationTarget(raw) {
   }
 }
 
-// ① 点击通知跳转（优先复用已开窗口）+ G8 readToday 回写（无会话端点，按 endpoint 定位）
+// ① 点击通知跳转（优先复用已开窗口）；G8 按当前会话及设备确认归属。
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const endpoint = (event.notification.data && event.notification.data.endpoint) || '';
-  if (endpoint) {
-    try {
-      fetch('/api/tomorrow/push/read', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
-    } catch (e) { /* 回写失败不影响跳转 */ }
-  }
-  const target = notificationTarget(event.notification.data && event.notification.data.url);
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (list) => {
+  const { endpoint, recipient, url } = event.notification.data || {};
+  event.waitUntil((async () => {
+      const receipt = endpoint ? await pushCallback('/api/tomorrow/push/read', { endpoint, recipient }) : null;
+      const target = notificationTarget(endpoint && !receipt ? DEFAULT_URL : url);
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of list) {
         try {
           if (!client.url || new URL(client.url).origin !== self.location.origin) continue;
@@ -101,16 +125,13 @@ self.addEventListener('notificationclick', (event) => {
         } catch (e) { /* 换一个窗口，必要时新开 */ }
       }
       return self.clients.openWindow(target);
-    })
-  );
+  })());
 });
 
-// G7 打扰感写入口：滑掉通知 = 被打扰（按 endpoint 定位，无会话）
+// G7 打扰感写入口：只给实际收到这条通知的账号记账。
 self.addEventListener('notificationclose', (event) => {
-  const endpoint = (event.notification.data && event.notification.data.endpoint) || '';
+  const { endpoint, recipient } = event.notification.data || {};
   if (endpoint) {
-    try {
-      fetch('/api/tomorrow/push/interrupted', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) }).catch(function(){});
-    } catch (e) { /* 回写失败不影响 */ }
+    event.waitUntil(pushCallback('/api/tomorrow/push/interrupted', { endpoint, recipient }));
   }
 });
