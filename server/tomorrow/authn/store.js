@@ -124,7 +124,9 @@ export function listAccounts(db, { search = '', limit = 50, offset = 0 } = {}) {
   const pattern = search
     ? '%' + String(search).replace(/[%_\\]/g, (char) => '\\' + char) + '%'
     : null;
-  const clause = pattern ? "WHERE username LIKE ? ESCAPE '\\' OR display_name LIKE ? ESCAPE '\\'" : '';
+  const searchClause = pattern ? " AND (username LIKE ? ESCAPE '\\' OR display_name LIKE ? ESCAPE '\\')" : '';
+  // 已删除账号（status='deleted'）不进入管理列表
+  const clause = "WHERE status != 'deleted'" + searchClause;
   const args = pattern ? [pattern, pattern] : [];
   const rows = db.prepare(
     'SELECT ' + ACCOUNT_COLUMNS + ' FROM accounts ' + clause + ' ORDER BY username ASC LIMIT ? OFFSET ?',

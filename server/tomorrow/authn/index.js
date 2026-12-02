@@ -137,6 +137,8 @@ export async function loginAccount({ username, password }, { env = process.env, 
     const matches = await bcrypt.compare(password, row?.password_hash || DUMMY_HASH);
     if (!row || !matches) return invalidCredentials();
     if (row.status === 'suspended') return fail(403, 'authn.account_suspended', '账号已被停用，请联系管理员');
+  // 已删除账号按"账号或密码错误"处理（不泄露账号曾存在）
+  if (row.status === 'deleted') return invalidCredentials();
 
     const session = newSession();
     return withAuthDatabase(env, (db) => transaction(db, () => {

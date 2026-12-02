@@ -168,3 +168,35 @@ export function listAudit({ action, actorOwnerId, page, pageSize } = {}, { env =
     return unavailable();
   }
 }
+
+// 删除用户（软删除）：status -> 'deleted'，撤销全部会话，写审计。
+// 不允许删除自己；deleted 账号无法登录且不出现在默认列表（list 通过 status 过滤）。
+export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.env } = {}) {
+  if (typeof ownerId !== 'string' || !ownerId) return invalidInput('用户标识无效');
+  if (ownerId === actor) return { ok: false, status: 400, code: "admin.cannot_delete_self", error: "不能删除当前登录的管理员账号" };
+  try {
+    return withAuthDatabase(env, (db) => {
+      const account = accountByOwnerId(db, ownerId);
+      if (!account) return { ok: false, status: 404, code: "admin.not_found", error: "用户不存在" };
+      if (account.role === "admin") {
+        // 仍允许删除其他管理员，但必须至少保留一个可用管理员
+        const admins = listAccounts(db, { limit: 1000 }).rows.filter((row) => row.role === "admin" && row.status === "active");
+        if (admins.length <= 1) return { ok: false, status: 400, code: "admin.last_admin", error: "不能删除最后一个管理员" };
+      }
+      const update = db.prepare("UPDATE accounts SET status = 'deleted' WHERE owner_id = ?");
+      update.run(ownerId);
+      revokeSessions(db, ownerId);
+      insertAuditLog(db, {
+        at: Date.now(),
+        actorOwnerId: actor || null,
+        action: "delete",
+        targetOwnerId: ownerId,
+        detail: account.username,
+        ip: ip ?? null,
+      });
+      return { ok: true, ownerId, username: account.username, status: "deleted" };
+    });
+  } catch {
+    return { ok: false, status: 503, code: "admin.unavailable", error: "存储暂不可用" };
+  }
+}
