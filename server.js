@@ -1,0 +1,101 @@
+process.env.TZ = 'Asia/Shanghai';
+// server.js —— 3701 custom server：Next.js + /api/voice/ws 升级代理到语音桥（8091）
+const { createServer } = require('node:http');
+const { parse } = require('node:url');
+const next = require('next');
+const WS = require('next/dist/compiled/ws');
+const { WebSocket } = WS;
+
+const dev = process.env.NODE_ENV !== 'production';
+const hostname = '0.0.0.0';
+const port = Number(process.env.PORT || 3701);
+const VOICE_BRIDGE = 'ws://127.0.0.1:8091/api/voice/ws';
+
+const app = next({ dev, hostname, port });
+const handle = app.getRequestHandler();
+
+app.prepare().then(() => {
+  const server = createServer((req, res) => {
+    const parsedUrl = parse(req.url, true);
+    handle(req, res, parsedUrl);
+  });
+
+  // WS 升级：用原生 upgrade 事件（原始 socket），转发到语音桥
+  const wss = new WS.WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    const path = (req.url || '').split('?')[0];
+    if (path !== '/api/voice/ws') {
+      socket.destroy();
+      return;
+    }
+    try {
+      const bridge = new WebSocket(VOICE_BRIDGE);
+      const timer = setTimeout(() => { socket.destroy(); }, 8000);
+      bridge.on('open', () => {
+        clearTimeout(timer);
+        wss.handleUpgrade(req, socket, head, (client) => {
+          client.on('message', (data, isBinary) => {
+            if (bridge.readyState === WebSocket.OPEN) bridge.send(data, { binary: isBinary });
+          });
+          client.on('close', () => { try { bridge.close(); } catch (_) {} });
+          client.on('error', () => { try { bridge.close(); } catch (_) {} });
+          bridge.on('message', (data, isBinary) => {
+            if (client.readyState === WS.WebSocket.OPEN) client.send(data, { binary: isBinary });
+          });
+          bridge.on('close', () => { try { client.close(); } catch (_) {} });
+          bridge.on('error', () => { try { client.close(); } catch (_) {} });
+        });
+      });
+      bridge.on('error', () => { clearTimeout(timer); socket.destroy(); });
+    } catch (e) {
+      socket.destroy();
+    }
+  });
+
+    // 推送守护定时器（DSH 2026-11-30）：每 5 分钟内部 tick（token 对齐 .env.local GUARDIAN_TOKEN）
+  const guardianToken = process.env.GUARDIAN_TOKEN || '';
+  const guardianMs = Number(process.env.GUARDIAN_INTERVAL_MS || 5 * 60 * 1000);
+  const guardianTickOnce = () => {
+    fetch(`http://${hostname}:${port}/api/tomorrow/push/tick`, {
+      method: 'POST',
+      headers: { 'x-guardian-token': guardianToken },
+    }).catch(() => { /* tick 失败静默，下轮再试 */ });
+  };
+  setInterval(guardianTickOnce, guardianMs).unref();
+  console.log(`> 推送守护：每 ${Math.round(guardianMs / 1000)}s tick（GUARDIAN_TOKEN ${guardianToken ? '已配' : '未配（tick 端点不校验，仅本机可达）'})`);
+
+  // 夜间重建 + 中回路 hook（DSH 2026-11-30）：每小时打印一次占位计划（nightlyRebuildPlan/bundlePlan 为 ESM，待接入业务写入口）
+  setInterval(() => {
+    console.log('[guardian] 夜间重建/中回路 hook 已预留（nightlyRebuildPlan/bundlePlan 待接入业务写入口）');
+  }, 60 * 60 * 1000).unref();
+
+  // 夜间重建调度（DSH 2026-11-30）：每天凌晨 3 点（本地时间）触发一次内部端点；端点不存在则跳过并记录
+  let nightlyLastRunDay = '';
+  const nightlyCheck = () => {
+    const now = new Date();
+    if (now.getHours() === 3) {
+      const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+      if (nightlyLastRunDay !== dayKey) {
+        nightlyLastRunDay = dayKey;
+        fetch(`http://${hostname}:${port}/api/tomorrow/nightly/rebuild`, {
+          method: 'POST',
+          headers: { 'x-guardian-token': guardianToken },
+        }).then((res) => {
+          if (res.status === 404) {
+            console.log('[guardian] 夜间重建跳过：/api/tomorrow/nightly/rebuild 端点不存在（仓库未提供，仅调度占位）');
+          } else {
+            console.log(`[guardian] 夜间重建触发：HTTP ${res.status}`);
+          }
+        }).catch((err) => {
+          console.log(`[guardian] 夜间重建触发失败：${err && err.message ? err.message : err}`);
+        });
+      }
+    }
+  };
+  setInterval(nightlyCheck, 60 * 1000).unref();
+  nightlyCheck();
+
+  server.listen(port, hostname, () => {
+    console.log(`> Tomorrow ready on http://${hostname}:${port}（/api/voice/ws → ${VOICE_BRIDGE}）`);
+  });
+});
