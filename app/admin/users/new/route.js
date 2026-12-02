@@ -52,5 +52,5 @@ export function GET(request) {
     + '  });\n'
     + '})();\n'
     + '</script>';
-  return new Response(adminShell({ title: '新建账号', username: guard.admin.username, body }), { headers: ADMIN_PAGE_HEADERS });
+  return new Response(adminShell({ title: '新建账号', username: guard.admin.username, body, active: '/admin/users/new' }), { headers: ADMIN_PAGE_HEADERS });
 }

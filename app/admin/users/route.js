@@ -16,9 +16,9 @@ export function GET(request) {
     + '<button id="confirm-yes" type="button">确认</button>'
     + '<button id="confirm-no" type="button">取消</button>'
     + '</div>\n'
-    + '<table class="admin-table"><thead><tr>'
+    + '<div class="table-wrap"><table class="admin-table"><thead><tr>'
     + '<th>用户名</th><th>名称</th><th>角色</th><th>状态</th><th>创建时间</th><th>最近登录</th><th>操作</th>'
-    + '</tr></thead><tbody id="rows"></tbody></table>\n'
+    + '</tr></thead><tbody id="rows"></tbody></table></div>\n'
     + '<p class="admin-muted" id="total"></p>\n'
     + '<script>\n'
     + '(async () => {\n'
@@ -50,10 +50,19 @@ export function GET(request) {
     + '    status.textContent = "";\n'
     + "    total.textContent = '共 ' + data.total + ' 个账号';\n"
     + '    rows.replaceChildren();\n'
+    + '    if (!data.users.length) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 7; td.className = "empty-row"; td.textContent = "暂无账号"; tr.appendChild(td); rows.appendChild(tr); }\n'
     + '    for (const user of data.users) {\n'
     + '      const tr = document.createElement("tr");\n'
-    + '      const cells = [user.username, user.displayName || "—", user.role, user.status === "suspended" ? "已停用" : "正常", fmtTime(user.createdAt), fmtTime(user.lastLoginAt)];\n'
-    + '      for (const value of cells) { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); }\n'
+    + '      const roleBadge = document.createElement("span");\n'
+    + '      roleBadge.className = "badge " + (user.role === "admin" ? "badge-admin" : "badge-user");\n'
+    + '      roleBadge.textContent = user.role === "admin" ? "管理员" : "用户";\n'
+    + '      const statusMeta = { active: ["badge-active", "正常"], suspended: ["badge-suspended", "已停用"], deleted: ["badge-deleted", "已删除"] };\n'
+    + '      const st = statusMeta[user.status] || ["badge-user", user.status];\n'
+    + '      const statusBadge = document.createElement("span");\n'
+    + '      statusBadge.className = "badge " + st[0];\n'
+    + '      statusBadge.textContent = st[1];\n'
+    + '      const cells = [user.username, user.displayName || "—", roleBadge, statusBadge, fmtTime(user.createdAt), fmtTime(user.lastLoginAt)];\n'
+    + '      for (const value of cells) { const td = document.createElement("td"); if (value instanceof Element) { td.appendChild(value); } else { td.textContent = value; } tr.appendChild(td); }\n'
     + '      const actions = document.createElement("td");\n'
     + '      actions.className = "admin-actions";\n'
     + '      const resetBtn = document.createElement("button");\n'
@@ -81,6 +90,7 @@ export function GET(request) {
     + '      });\n'
     + '      const deleteBtn = document.createElement("button");\n'
     + '      deleteBtn.type = "button";\n'
+    + '      deleteBtn.className = "danger";\n'
     + '      deleteBtn.textContent = "删除";\n'
     + '      deleteBtn.addEventListener("click", async () => {\n'
     + '        if (!(await ask("确定要删除账号 " + user.username + " 吗？删除后该账号无法登录（数据保留可恢复）。"))) return;\n'
@@ -99,5 +109,5 @@ export function GET(request) {
     + '  await load();\n'
     + '})();\n'
     + '</script>';
-  return new Response(adminShell({ title: '用户管理', username: guard.admin.username, body }), { headers: ADMIN_PAGE_HEADERS });
+  return new Response(adminShell({ title: '用户管理', username: guard.admin.username, body, active: '/admin/users' }), { headers: ADMIN_PAGE_HEADERS });
 }

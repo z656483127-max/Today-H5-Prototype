@@ -15,9 +15,9 @@ export function GET(request) {
     + '<button id="filter-btn" type="button">筛选</button>\n'
     + '</div>\n'
     + '<p role="status" id="status"></p>\n'
-    + '<table class="admin-table"><thead><tr>'
+    + '<div class="table-wrap"><table class="admin-table"><thead><tr>'
     + '<th>时间</th><th>操作人</th><th>操作</th><th>对象</th><th>详情</th><th>IP</th>'
-    + '</tr></thead><tbody id="rows"></tbody></table>\n'
+    + '</tr></thead><tbody id="rows"></tbody></table></div>\n'
     + '<p class="admin-muted" id="total"></p>\n'
     + '<script>\n'
     + '(async () => {\n'
@@ -49,5 +49,5 @@ export function GET(request) {
     + '  await load();\n'
     + '})();\n'
     + '</script>';
-  return new Response(adminShell({ title: '审计日志', username: guard.admin.username, body }), { headers: ADMIN_PAGE_HEADERS });
+  return new Response(adminShell({ title: '审计日志', username: guard.admin.username, body, active: '/admin/audit' }), { headers: ADMIN_PAGE_HEADERS });
 }
