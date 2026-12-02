@@ -1,7 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createSceneStore, SCENES, SCENE_LABEL } from '@/server/tomorrow/sceneContext';
+import { createSceneStore, SCENES, SCENE_LABEL } from '@/server/tomorrow/application/capacity';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';

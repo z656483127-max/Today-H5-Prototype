@@ -18,7 +18,7 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
 
   try {
     const extracted = await Promise.race([
-      extractFacts({ text, turn: { requestId: turnId }, signal: extractionSignal }), interrupted,
+      extractFacts({ actor, text, turn: { requestId: turnId }, signal: extractionSignal }), interrupted,
     ]);
     if (!extracted?.ok) return extracted || { ok: false, code: 'extract.failed', message: '记忆抽取未完成' };
     if (extractionSignal.aborted) {
@@ -45,7 +45,8 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
   }
   if (!replay) {
     // The legacy queue runs in the background and only receives new answers.
-    extractFacts({ text }).then((extracted) => {
+    extractFacts({ actor, text }).then((extracted) => {
+      if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       if (extracted?.ok && Array.isArray(extracted.facts) && extracted.facts.length) {
         const saved = addPending(actor, extracted.facts, { originText: text });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);

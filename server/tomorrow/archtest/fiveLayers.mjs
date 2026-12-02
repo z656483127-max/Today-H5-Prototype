@@ -172,6 +172,16 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       console.log('原范围补图 ' + result.originalScope.length + '；完整运行时 ' + result.complete.length +
         '；核验 ' + profiles.map(profile => profile + ' ≤ ' + caps[profile]).join(' + '));
       if (profiles.some(profile => result[profile].length > caps[profile])) process.exitCode = 1;
+      const known = readFileSync(new URL('./legacy-cross-edges.txt', import.meta.url), 'utf8')
+        .split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+      const added = compareBaseline(known, baselineLines(result)).added;
+      for (const edge of added) {
+        const [, from, , to] = edge.split(' ').slice(1);
+        const lines = readFileSync(path.join(root, from), 'utf8').split(/\r?\n/);
+        const line = lines.findIndex(text => text.includes(to.replace(/\.js$/, '')) || text.includes(path.posix.basename(to, '.js')));
+        console.error('新增跨级边 ' + edge + ' @ ' + from + ':' + (line + 1));
+      }
+      if (added.length) process.exitCode = 1;
     }
     if (result.unclassified.length || result.contractImports.length) {
       console.error('尚待归层或契约依赖复核', result.unclassified, result.contractImports);

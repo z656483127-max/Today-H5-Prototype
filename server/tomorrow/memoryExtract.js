@@ -2,6 +2,7 @@
 // 双路径：① 真模型（TOMORROW_EXTRACT_MODEL=1 + DeepSeek key → memoryExtractionPrompt → JSON 候选）
 //         ② 规则模板（默认；显式模板句「记住/提醒我/以后/别再提」）
 // 诚实红线：候选 confirmed:false，绝不自动落库；模型失败→显式回落模板并如实标注（不静默、不伪装成功）。
+import { judgeMemoryWorth } from './memory/judgeModel.js';
 import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
@@ -78,7 +79,7 @@ export async function extractFactsWithModel({ text, signal } = {}, request = req
 }
 
 // gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。
-export async function extractFacts({ text, turn, env = process.env, signal } = {}, request = requestModelJson) {
+async function extractUnchecked({ text, turn, env = process.env, signal } = {}, request = requestModelJson) {
   const turnId = turn && typeof turn === 'object' && typeof turn.requestId === 'string' ? turn.requestId : null;
   const modelOn = env.TOMORROW_EXTRACT_MODEL === '1';
   if (modelOn) {
@@ -112,4 +113,35 @@ export async function extractFacts({ text, turn, env = process.env, signal } = {
     facts: facts.map((f) => ({ ...f, turnId })),
     note: '候选不自动落库：需用户确认后经 POST /api/tomorrow/memory 写入',
   };
+}
+
+// Chat supplies an actor. Other extraction callers retain their existing contract.
+export async function extractFacts(args = {}, request = requestModelJson) {
+  if (!args.actor) return extractUnchecked(args, request);
+  const { actor, text, signal, env = process.env } = args;
+  const templates = extractTemplateFacts(text);
+  const llm = { async run({ prompt, input }) {
+    if (env.TOMORROW_EXTRACT_MODEL !== '1') return { ok: false, code: 'model_not_enabled' };
+    const response = await request({ messages: [
+      { role: 'system', content: prompt },
+      { role: 'user', content: input.text },
+    ], temperature: 0, signal, mockMessage: '记忆判定模型未启用' });
+    return response.ok ? { ok: true, text: JSON.stringify(response.value) } : response;
+  } };
+  // Explicit memory/taboo instructions already have a deterministic parser.
+  const explicitTemplate = templates.length && !/^(不要记|别记|不用记|不要保存)/u.test(String(text).trim());
+  const judgment = explicitTemplate ? null : await judgeMemoryWorth({ actor, text, llm });
+  if (judgment && !judgment.ok) return judgment;
+  if (!judgment || judgment.decision.basis === 'rule') {
+    const facts = judgment?.decision.worth === false ? [] : templates.length ? templates : [{
+      text: text.trim(), scope: 'global', type: 'fact', subject: 'self', certainty: 'stated',
+      source: '对话抽取（规则判定 · 待确认）', confirmed: false,
+    }];
+    const turnId = typeof args.turn?.requestId === 'string' ? args.turn.requestId : null;
+    return { ok: true, mode: 'rule', llmImplemented: false,
+      facts: facts.map(fact => ({ ...fact, turnId })), anchorCount: anchorAudit(), judgment,
+      rule: EXTRACT_RULE_NOTE, note: '候选需用户确认后落库' };
+  }
+  if (!judgment.decision.worth) return { ok: true, mode: 'model', llmImplemented: true, facts: [], judgment };
+  return { ...await extractUnchecked(args, request), judgment };
 }

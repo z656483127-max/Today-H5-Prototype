@@ -5,7 +5,7 @@ import { load, now } from '@/lib/store';
 import { ownerSession, readForOwner } from '@/server/tomorrow/ownerRead';
 import { authnEnabled } from '@/server/tomorrow/authn';
 import { todayCards } from '@/lib/cards';
-import { hasKey } from '@/lib/llm';
+import { hasKey } from '@/server/tomorrow/application/capabilities';
 import { modelStatus } from '@/server/ports/model.js';
 
 export const runtime = 'nodejs';
