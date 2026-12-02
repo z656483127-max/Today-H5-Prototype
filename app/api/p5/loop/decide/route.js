@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { loadProposal, decide } from '@/server/p5/proposalService';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
 export const dynamic = 'force-dynamic';
 // W3 闭环：批准/拒绝（OWN 模拟执行）；需 x-p5-session；权限与载荷绑定在服务层
 export async function POST(request) {

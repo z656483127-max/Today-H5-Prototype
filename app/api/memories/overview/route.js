@@ -1,4 +1,4 @@
-import {store} from '@/server/store';
+import {store} from '@/server/tomorrow/application/persistence';
 import {readForOwner} from '@/server/tomorrow/ownerRead';
 export const dynamic='force-dynamic';
 export async function GET(request) {

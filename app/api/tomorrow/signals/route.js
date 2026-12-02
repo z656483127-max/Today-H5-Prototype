@@ -1,8 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { extractSignals } from '@/server/tomorrow/signalExtract';
-import { createProfileStore } from '@/server/tomorrow/personProfile';
+import { extractSignals, createProfileStore } from '@/server/tomorrow/application/signals';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';

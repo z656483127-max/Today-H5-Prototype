@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
-import { deletePref } from '@/server/tomorrow/preferences';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { deletePref } from '@/server/tomorrow/application/preferences';
 
 export const dynamic = 'force-dynamic';
 

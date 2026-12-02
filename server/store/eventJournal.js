@@ -36,7 +36,7 @@ function frozenSource(db, {actor, eventId, text, tags, recordedAt, observation})
 // Candidate admission, its route and the observation commit share one SQLite savepoint.
 // Refused and failed candidates still leave a raw audit observation and frozen evidence.
 export function appendObservation(data, { publish, updateState } = {}) {
-  const { eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags, depth, supersedes, observation, project, taskId } = data;
+  const { eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags, depth, supersedes, observation, project, taskId, hashes } = data;
   const db = ensureSqlite();
   db.exec('SAVEPOINT record_observation');
   try {
@@ -51,12 +51,20 @@ export function appendObservation(data, { publish, updateState } = {}) {
       }
     }
     const inserted = db.prepare(
-      'INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision, evidence_count, unique_count, fresh_until) VALUES (?,?,?,?,?,?,?,?,?,?,1,0,0,?) ON CONFLICT(event_id) DO NOTHING'
-    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags), depth, supersedes, observation.freshUntil);
+      'INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision, evidence_count, unique_count, fresh_until, hashes_json) VALUES (?,?,?,?,?,?,?,?,?,?,1,0,0,?,?) ON CONFLICT(event_id) DO NOTHING'
+    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags), depth, supersedes, observation.freshUntil, hashes ? JSON.stringify(hashes) : null);
     if (shouldBumpObservation(inserted.changes)) {
       const updated = db.prepare(`UPDATE tomorrow_events SET observation_count=observation_count+1,
         fresh_until=MAX(COALESCE(fresh_until,''),?) WHERE event_id=? AND actor=? AND deleted_at IS NULL`).run(observation.freshUntil, eventId, actor);
       if (!updated.changes) throw new Error('event unavailable');
+    }
+    // Persisted hashes are the single source (a deduped observation keeps its first envelope).
+    let storedHashes = null;
+    try {
+      const row = db.prepare('SELECT hashes_json FROM tomorrow_events WHERE event_id=? AND actor=?').get(eventId, actor);
+      if (row && row.hashes_json) storedHashes = JSON.parse(row.hashes_json);
+    } catch (_) {
+      storedHashes = null;
     }
     if (source) {
       db.prepare('INSERT OR IGNORE INTO tomorrow_event_candidate_sources(event_id,actor,payload_json) VALUES(?,?,?)')
@@ -76,7 +84,7 @@ export function appendObservation(data, { publish, updateState } = {}) {
       // Legacy tasks may lack a writable backlink. The event and its projection are still authoritative.
       try { db.prepare('UPDATE tasks SET event_id=? WHERE id=? AND owner_id IS ?').run(eventId, taskId, authnEnabled() ? actor : null); } catch {}
     }
-    return candidateAdmission;
+    return { candidateAdmission, hashes: storedHashes };
   } catch (err) {
     db.exec('ROLLBACK TO record_observation; RELEASE record_observation');
     throw err;

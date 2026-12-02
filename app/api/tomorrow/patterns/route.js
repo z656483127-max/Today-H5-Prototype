@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { inferPatterns, l2Profile, PATTERN_CONFIDENCE, PATTERN_MIN_OBSERVATIONS, PATTERN_MODEL_PATH_ENABLED, PATTERN_MODEL_DISABLED_REASON, PATTERN_RULE } from '@/server/tomorrow/patternL2';
 

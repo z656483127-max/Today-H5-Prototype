@@ -1,6 +1,5 @@
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { createProfileStore } from '@/server/tomorrow/personProfile';
-import { powerPressureOf, ppProfile } from '@/server/tomorrow/powerPressure';
+import { createProfileStore, powerPressureOf, ppProfile } from '@/server/tomorrow/application/powerPressure';
 
 export const dynamic = 'force-dynamic';
 

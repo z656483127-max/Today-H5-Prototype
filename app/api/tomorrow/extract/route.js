@@ -1,9 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { extractFacts } from '@/server/tomorrow/memoryExtract';
-import { anchorExtractMeta } from '@/server/tomorrow/anchorCheck';
-import { addPending, listPending, removePending } from '@/server/tomorrow/extractStore';
+import { extractFacts, anchorExtractMeta, addPending, listPending, removePending } from '@/server/tomorrow/application/extract';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 

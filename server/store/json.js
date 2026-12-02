@@ -280,6 +280,12 @@ export const jsonStore = {
         else delete t.completedAt;
         t.disposition = patch.disposition;
       }
+      // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null）。
+      for (const key of ['dueAt', 'freshUntil']) {
+        if (patch[key] === undefined) continue;
+        if (patch[key] !== null && !Number.isFinite(patch[key])) continue;
+        t[key] = patch[key];
+      }
       saveDb(db);
       return { ok: true, id };
     },

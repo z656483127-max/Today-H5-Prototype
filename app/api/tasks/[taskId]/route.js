@@ -1,4 +1,4 @@
-import {storeForOwner} from '@/server/tomorrow/authn/ownerStore';
+import {storeForOwner} from '@/server/tomorrow/application/persistence';
 import {readForOwner} from '@/server/tomorrow/ownerRead';
 export const dynamic='force-dynamic';
 

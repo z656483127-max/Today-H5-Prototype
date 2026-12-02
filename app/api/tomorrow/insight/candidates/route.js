@@ -5,11 +5,10 @@
 // 红线：候选是推断，文案带推断口吻；不自动写记忆。
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
-import { findCandidates } from '@/server/tomorrow/discovery/finder';
-import { saveCandidates, listPending, hasStalePending, decideCandidate } from '@/server/tomorrow/discovery/candidateStore';
-import { graduateCandidate } from '@/server/tomorrow/discovery/graduate';
-import { createMemoryStore } from '@/server/tomorrow/memory';
-import { listEventsFor, currentFeedbackIds } from '@/server/tomorrow/discovery/eventReader';
+import {
+  findCandidates, saveCandidates, listPending, hasStalePending, decideCandidate,
+  graduateCandidate, createMemoryStore, listEventsFor, currentFeedbackIds,
+} from '@/server/tomorrow/application/insightCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';

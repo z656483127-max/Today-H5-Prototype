@@ -5,6 +5,39 @@ import { matchSubscriptions } from '../events/subscriptions.js';
 import { feedToDeliveryState } from '../deliveryStates.js';
 import { rewriteRecipe } from '../recipeRewrite.js';
 import { feedResponse } from '../presentation/feedResponse.js';
+import { escapedBytesOf, P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
+
+// P6 强制截断接线（1MiB / JSON 转义字节口径）：feed 卡片文本进入下游（前端 body）前统一截断，
+// 超长原文不再原样透传；截断带显式标记（truncateMiddle 的「…（中间省略 N 字符）…」）并可观测（body.truncation）。
+// 放在 application(L4)→textTruncate(L3)，不新增 presentation(L5)→L3 的跨层边。
+function truncateCardText(value, at, items) {
+  if (typeof value === 'string') {
+    const escaped = escapedBytesOf(value);
+    if (escaped <= P6_MAX_BYTES) return value;
+    const cut = truncateMiddle(value, P6_MAX_BYTES);
+    if (!cut.truncated) return value;
+    items.push({ path: at, keptBytes: cut.keptBytes, droppedBytes: escaped - cut.keptBytes });
+    return cut.text;
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry, index) => truncateCardText(entry, at + '[' + index + ']', items));
+  }
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const key of Object.keys(value)) out[key] = truncateCardText(value[key], at + '.' + key, items);
+    return out;
+  }
+  return value;
+}
+
+// 契约：对 body.items 递归所有字符串做 P6 截断；发生截断时 body.truncation 必须存在。
+function truncateFeedBody(body) {
+  if (!body || !Array.isArray(body.items)) return body;
+  const truncated = [];
+  const items = body.items.map((item, index) => truncateCardText(item, 'items[' + index + ']', truncated));
+  if (!truncated.length) return body;
+  return { ...body, items, truncation: { truncated: true, count: truncated.length, items: truncated } };
+}
 
 function matchFeedSubscriptions(items) {
   const ids = new Set();
@@ -55,5 +88,5 @@ export function readTodayFeed(actor, stateHeader) {
   const delivery = prepareDelivery(judged.items, actor, scene, brakeNow);
   const body = feedResponse({ ...judged, ...delivery, matchedSubscriptions: matchFeedSubscriptions(judged.items),
     brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden) });
-  return { status: 200, body };
+  return { status: 200, body: truncateFeedBody(body) };
 }

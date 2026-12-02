@@ -37,11 +37,17 @@ export function listEventsFor(actor, { limit = 500, feedbackIds = currentFeedbac
       let tags = {};
       try { tags = JSON.parse(r.tags_json || '{}'); } catch (_) {}
       const topicKey = (tags.T1 && tags.T1.value) || String((r.identity_key || '').split('|')[0] || '');
-      const { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count = 1 } = r;
+      const { event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at, observation_count = 1, hashes_json } = r;
+      let hashes;
+      try {
+        const parsed = JSON.parse(hashes_json || 'null');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) hashes = parsed;
+      } catch (_) {}
       return {
         event_id, identity_key, channel, text, tags_json, depth, supersedes, occurred_at, recorded_at, deleted_at,
         observation_count, evidence_count: r.evidence_count, unique_count: r.unique_count,
         sourceFingerprints: JSON.parse(r.source_fingerprints), freshUntil: r.fresh_until, topicKey, tags,
+        ...(hashes ? { hashes } : {}),
       };
     });
   } catch (_) {

@@ -1,4 +1,4 @@
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { boardOf, recordOutcome, projectRecord, growthEventIdOf, OUTCOME_EVENT_KIND, GRID_TYPES, GRID_LAYERS, STAGE_ZONES, OUTCOMES } from '@/server/tomorrow/insightBoard';

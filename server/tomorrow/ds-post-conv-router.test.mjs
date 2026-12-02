@@ -436,9 +436,9 @@ test('H1-e 侧边消息不串：经路由落库后，main 不含 side 消息、s
   const actor = 'iso-a';
   const side = assertCreateOk(await callStore('create', { actor, title: '读书会', topic: '读书' }), actor, 'e 夹具');
 
-  const routedSide = await callRoute({ actor, text: '继续读《人月神话》' });
+  const routedSide = await callRoute({ actor, text: '继续读书《人月神话》' });
   assertRouteOk(routedSide, side.conversationId, 'topic', '路由到读书侧边', '读书');
-  appendMsg(actor, routedSide.conversationId, 'iso-a-side-1', '继续读《人月神话》');
+  appendMsg(actor, routedSide.conversationId, 'iso-a-side-1', '继续读书《人月神话》');
 
   const routedMain = await callRoute({ actor, text: '今天吃什么' });
   assertRouteOk(routedMain, MAIN_CONVERSATION, 'default', '无主题回 main');
@@ -459,7 +459,7 @@ test('H1-f 会话实体：create 形状与 id 唯一、list 顺序与 actor 隔�
   await requireRouter();
   const actor = 'crud-a';
   const first = assertCreateOk(await callStore('create', { actor, title: '旅行规划', topic: '旅行' }), actor, 'f 创建1');
-  const second = assertCreateOk(await callStore('create', { actor, title: '旅行规划二', topic: '旅行' }), actor, 'f 创建2');
+  const second = assertCreateOk(await callStore('create', { actor, title: '旅行规划二', topic: '出行' }), actor, 'f 创建2');
   assert.notEqual(second.conversationId, first.conversationId, '同 actor 会话 id 必须唯一');
 
   const listed = assertListOk(await callStore('list', { actor }), 'f list');

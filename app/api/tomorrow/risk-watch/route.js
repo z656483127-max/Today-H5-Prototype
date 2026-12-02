@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { detectRisks, l3Profile, RISK_RULE, RISK_CONFIDENCE, RISK_DEFAULTS, RISK_MODEL_PATH_ENABLED, RISK_MODEL_DISABLED_REASON, L4_SUPPORTED } from '@/server/tomorrow/riskL3';

@@ -1,6 +1,5 @@
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { createProfileStore } from '@/server/tomorrow/personProfile';
-import { fourSelfOf, selfProfile } from '@/server/tomorrow/fourSelf';
+import { createProfileStore, fourSelfOf, selfProfile } from '@/server/tomorrow/application/fourSelf';
 
 export const dynamic = 'force-dynamic';
 

@@ -1,7 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';

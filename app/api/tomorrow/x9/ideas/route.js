@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { complete } from '@/lib/llm.js';
-import { createMemoryStore } from '@/server/tomorrow/memory';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { complete, createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';

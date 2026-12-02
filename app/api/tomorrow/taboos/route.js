@@ -2,10 +2,8 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { mergedTabooEntries } from '@/server/tomorrow/application/taboos';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { createSuppressionStore } from '@/server/tomorrow/suppression';
+import { defaultFeedbackStore, createSuppressionStore, recordTabooMoved } from '@/server/tomorrow/application/taboosAdmin';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { recordTabooMoved } from '@/server/tomorrow/events/ingest';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { listCapabilities, probeAll } from '@/server/tomorrow/capabilities/registry';
+import { listCapabilities, probeAll } from '@/server/tomorrow/application/capabilities';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

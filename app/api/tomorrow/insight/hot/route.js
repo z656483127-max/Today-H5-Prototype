@@ -6,8 +6,7 @@
 // 注：本文件被 server/tomorrow/hot.test.mjs 直接 import（hotOf 纯函数可测），
 //     故服务端依赖用相对路径（等效于 '@/server/...' 别名），保证 node --test 可直接加载本模块。
 import { readForOwner } from '../../../../../server/tomorrow/ownerRead.js';
-import { listEventsFor } from '../../../../../server/tomorrow/discovery/eventReader.js';
-import { eventGroupingKey } from '../../../../../server/tomorrow/events/identity.js';
+import { listEventsFor, eventGroupingKey } from '../../../../../server/tomorrow/application/hot.js';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

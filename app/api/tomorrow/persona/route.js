@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { store } from '@/server/store';
-import { getPersona, setPersona } from '@/server/tomorrow/persona';
+import { store } from '@/server/tomorrow/application/persistence';
+import { getPersona, setPersona } from '@/server/tomorrow/application/persona';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';

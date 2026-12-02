@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { baselineLines, classify, compareBaseline, inspectEdges, root, scan, target, targetOptions } from './fiveLayers.mjs';
+import { baselineLines, classify, compareBaseline, completeTarget, inspectEdges, root, scan, target, targetOptions } from './fiveLayers.mjs';
 import { importEdges } from './importGraph.mjs';
 
 test('批次预算显式选择统计范围，最终门禁仍校验两张图', () => {
@@ -40,7 +40,16 @@ test('五层回归：全局跨级依赖按逐边清单只减不增', t => {
   assert.deepEqual(diff.added, [], '新增违规边须消除，逐条审核清单可查历史边');
   assert.deepEqual(diff.removed, [], '请从清单删除已经消除的边');
   t.diagnostic('原范围补图 ' + result.originalScope.length + '，完整运行时 ' + result.complete.length +
-    '。目标 ≤' + target + '；可用 node server/tomorrow/archtest/fiveLayers.mjs --target 独立验收。');
+    '。目标 ≤' + target + '（完整运行时棘轮基线 ≤' + completeTarget + '）；可用 node server/tomorrow/archtest/fiveLayers.mjs --target 独立验收。');
+});
+
+test('收敛门禁：原范围跨级 ≤40 写死，完整运行时只减不增', () => {
+  const result = scan();
+  assert.ok(result.originalScope.length <= target,
+    '原范围跨级 ' + result.originalScope.length + ' 条 > 目标 ' + target + '：新增跨级依赖须消除');
+  assert.ok(result.complete.length <= completeTarget,
+    '完整运行时跨级 ' + result.complete.length + ' 条 > 棘轮基线 ' + completeTarget +
+    '：只允许逐批下调 completeTarget，不允许回升');
 });
 
 test('五层反例：新增边不能以同时删除另一条抵消', () => {

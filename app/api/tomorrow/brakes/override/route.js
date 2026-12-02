@@ -2,7 +2,7 @@ import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { createBrakeStore } from '@/server/tomorrow/brake';
 import { reviewOwnedTaskBrake } from '@/server/tomorrow/brakePolicy';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 
 export const dynamic='force-dynamic';
 export async function POST(request) {

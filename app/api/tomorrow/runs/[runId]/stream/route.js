@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { readbackRun } from '@/server/tomorrow/runService';
 import { streamRun, sseEncode } from '@/server/tomorrow/runStream';
 

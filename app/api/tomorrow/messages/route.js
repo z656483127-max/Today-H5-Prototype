@@ -1,7 +1,5 @@
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { createMessageStore, MAIN_CONVERSATION } from '@/server/tomorrow/messageStore';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { withMessageReactions } from '@/server/tomorrow/messageReactions';
+import { createMessageStore, MAIN_CONVERSATION, defaultFeedbackStore, withMessageReactions } from '@/server/tomorrow/application/messages';
 
 export const dynamic = 'force-dynamic';
 

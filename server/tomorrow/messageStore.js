@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
 
@@ -149,6 +150,189 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         missingItems: recovered,
         unresolvedIds,
       };
+    },
+  };
+}
+
+// ================== H1 主/旁对话归属（Muse 式）· 会话实体 ==================
+// 冻结契约：server/tomorrow/ds-post-conv-router.test.mjs（H1 的唯一验收口径）。
+// 与 H2 的 conversationStore.js 共用同一份 conversations.json 行格式（status/archived/updatedAt 超集）：
+//   { conversationId, actor, title, topic, status, archived, createdAt, updatedAt, archivedAt? }
+// 本工厂按 H1 契约：rename 必须同时更新 title 与 topic；archive 幂等保留首个 archivedAt。
+// router 只读复用本工厂 list（同一路径、同一文件），不得创建/改写会话文件。
+const CONVERSATION_VERSION = 1;
+const CONVERSATION_TITLE_MAX = 200;
+const CONVERSATION_TOPIC_MAX = 200; // H1 契约：title/topic ≤200（H2 写入侧更严，读取侧容忍 200）
+
+export const conversationFilePath = (env = process.env) =>
+  env.TOMORROW_CONVERSATIONS_PATH
+  || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'conversations.json');
+
+const validConversationActor = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+const validIsoStamp = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+
+// 行格式的唯一解析入口：H1 本文件与 H2 conversationStore.js 共用（同一 conversations.json）。
+export function normalizeConversationRow(row) {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
+  if (!validMessageKey(row.conversationId) || row.conversationId === MAIN_CONVERSATION) return null;
+  if (!validConversationActor(row.actor)) return null;
+  if (typeof row.title !== 'string' || !row.title.trim() || row.title.trim().length > CONVERSATION_TITLE_MAX) return null;
+  if (typeof row.topic !== 'string' || !row.topic.trim() || row.topic.trim().length > CONVERSATION_TOPIC_MAX) return null;
+  if (!validIsoStamp(row.createdAt)) return null;
+  const archived = row.archived === true || row.status === 'archived';
+  const updatedAt = validIsoStamp(row.updatedAt) ? row.updatedAt : row.createdAt;
+  const conversation = {
+    conversationId: row.conversationId,
+    actor: row.actor,
+    title: row.title.trim(),
+    topic: row.topic.trim(),
+    status: archived ? 'archived' : 'active',
+    archived,
+    createdAt: row.createdAt,
+    updatedAt,
+  };
+  if (archived) conversation.archivedAt = validIsoStamp(row.archivedAt) ? row.archivedAt : updatedAt;
+  return conversation;
+}
+
+export function readConversationRows(filePath) {
+  let raw;
+  try {
+    raw = fs.readFileSync(filePath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return { ok: true, rows: [] };
+    return fail('conv.storage_error', '会话存储不可读');
+  }
+  try {
+    const state = JSON.parse(raw);
+    if (state?.version !== CONVERSATION_VERSION || !Array.isArray(state.conversations)) throw new Error('invalid state');
+    const rows = [];
+    const scopes = new Set();
+    for (const rawRow of state.conversations) {
+      const row = normalizeConversationRow(rawRow);
+      if (!row) throw new Error('invalid row');
+      const scope = JSON.stringify([row.actor, row.conversationId]);
+      if (scopes.has(scope)) throw new Error('duplicate row');
+      scopes.add(scope);
+      rows.push(row);
+    }
+    return { ok: true, rows };
+  } catch {
+    return fail('conv.storage_error', '会话存储损坏或版本不受支持');
+  }
+}
+
+export function writeConversationRows(filePath, rows) {
+  return persistStateAtomic(filePath, { version: CONVERSATION_VERSION, conversations: rows }).ok
+    ? { ok: true }
+    : fail('conv.storage_error', '会话写入失败');
+}
+
+export function withConversationLock(filePath, work) {
+  try {
+    return withFileLock(filePath, work);
+  } catch (error) {
+    return error.code === 'EEXIST'
+      ? fail('conv.storage_error', '会话存储正忙，请重试')
+      : fail('conv.storage_error', '会话写入失败');
+  }
+}
+
+export function createConversationStore({ filePath = conversationFilePath(), now = () => new Date().toISOString() } = {}) {
+  const pathOf = () => filePath || conversationFilePath();
+  const stamp = () => {
+    let value;
+    try {
+      value = typeof now === 'function' ? now() : now;
+    } catch {
+      return new Date().toISOString();
+    }
+    if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString();
+    return validIsoStamp(value) ? new Date(Date.parse(value)).toISOString() : new Date().toISOString();
+  };
+
+  return {
+    create({ actor, title, topic } = {}) {
+      if (!validConversationActor(actor)
+        || typeof title !== 'string' || !title.trim() || title.trim().length > CONVERSATION_TITLE_MAX
+        || typeof topic !== 'string' || !topic.trim() || topic.trim().length > CONVERSATION_TOPIC_MAX) {
+        return fail('conv.invalid_input', '会话字段不合法（actor/title/topic 均为非空字符串）');
+      }
+      return withConversationLock(pathOf(), () => {
+        const current = readConversationRows(pathOf());
+        if (!current.ok) return current;
+        const rows = current.rows;
+        let conversationId = '';
+        do {
+          conversationId = 'conv-' + randomUUID();
+        } while (conversationId === MAIN_CONVERSATION
+          || rows.some((row) => row.actor === actor && row.conversationId === conversationId));
+        const createdAt = stamp();
+        const conversation = {
+          conversationId,
+          actor,
+          title: title.trim(),
+          topic: topic.trim(),
+          status: 'active',
+          archived: false,
+          createdAt,
+          updatedAt: createdAt,
+        };
+        const written = writeConversationRows(pathOf(), [...rows, conversation]);
+        return written.ok ? { ok: true, conversation } : written;
+      });
+    },
+
+    list({ actor } = {}) {
+      if (!validConversationActor(actor)) return fail('conv.invalid_input', 'actor 必须是非空字符串（≤200）');
+      const current = readConversationRows(pathOf());
+      if (!current.ok) return current;
+      return { ok: true, conversations: current.rows.filter((row) => row.actor === actor) };
+    },
+
+    rename({ actor, conversationId, title, topic } = {}) {
+      if (!validConversationActor(actor)
+        || typeof conversationId !== 'string' || !conversationId
+        || typeof title !== 'string' || !title.trim() || title.trim().length > CONVERSATION_TITLE_MAX
+        || typeof topic !== 'string' || !topic.trim() || topic.trim().length > CONVERSATION_TOPIC_MAX) {
+        return fail('conv.invalid_input', 'rename 需要 actor/conversationId + 非空 title 与 topic');
+      }
+      return withConversationLock(pathOf(), () => {
+        const current = readConversationRows(pathOf());
+        if (!current.ok) return current;
+        const rows = current.rows;
+        const index = rows.findIndex((row) => row.conversationId === conversationId);
+        if (index === -1 || rows[index].actor !== actor || conversationId === MAIN_CONVERSATION) {
+          return fail('conv.not_found', '会话不存在或不属于当前 actor');
+        }
+        const conversation = { ...rows[index], title: title.trim(), topic: topic.trim(), updatedAt: stamp() };
+        const next = rows.slice();
+        next[index] = conversation;
+        const written = writeConversationRows(pathOf(), next);
+        return written.ok ? { ok: true, conversation } : written;
+      });
+    },
+
+    archive({ actor, conversationId } = {}) {
+      if (!validConversationActor(actor) || typeof conversationId !== 'string' || !conversationId) {
+        return fail('conv.invalid_input', 'archive 需要 actor 与非空 conversationId');
+      }
+      return withConversationLock(pathOf(), () => {
+        const current = readConversationRows(pathOf());
+        if (!current.ok) return current;
+        const rows = current.rows;
+        const index = rows.findIndex((row) => row.conversationId === conversationId);
+        if (index === -1 || rows[index].actor !== actor || conversationId === MAIN_CONVERSATION) {
+          return fail('conv.not_found', '会话不存在或不属于当前 actor');
+        }
+        if (rows[index].status === 'archived') return { ok: true, conversation: rows[index] };
+        const archivedAt = stamp();
+        const conversation = { ...rows[index], status: 'archived', archived: true, archivedAt, updatedAt: archivedAt };
+        const next = rows.slice();
+        next[index] = conversation;
+        const written = writeConversationRows(pathOf(), next);
+        return written.ok ? { ok: true, conversation } : written;
+      });
     },
   };
 }

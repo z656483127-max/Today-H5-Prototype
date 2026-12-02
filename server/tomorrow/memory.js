@@ -7,6 +7,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
 import {withAsyncFileLock, withFileLock} from './fileLock.js';
+import { computeFourHashes } from './fourHashes.js';
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail=(code,message)=>({ok:false,object:'error',code,message});
 const validId = value => typeof value === 'string' && !!value.trim();
@@ -65,6 +66,19 @@ export function memoryEvidenceAt(state, fact) {
   return null;
 }
 
+// A5 四哈希：版本快照写盘时统一生成（单一来源），并挂到当前事实对象，使 get()/getMemoryHistory() 读回可见。
+// 读路径不做哈希校验（篡改识别归 fourHashes.verifyHashChain），旧数据无 hashes 仍可读取。
+function versionHashes(fact, previousFact, snapshot) {
+  const result = computeFourHashes({
+    content: fact.text,
+    parentContent: previousFact ? previousFact.text : null,
+    version: fact.version,
+    actor: fact.actor,
+    at: Date.parse(snapshot.changedAt),
+  });
+  return result.ok ? result.hashes : null;
+}
+
 // Pure state mutation, called only inside the caller's memory.json.lock transaction.
 // The nightly runner uses the same helper and commits facts + histories in one rename.
 export function appendMemoryVersion(state, fact, op, previousFact = null) {
@@ -76,6 +90,11 @@ export function appendMemoryVersion(state, fact, op, previousFact = null) {
   if (tail && fact.version !== tail.version + 1) throw Error('memory history version conflict');
   const snapshot = versionSnapshot(fact, op, tail ? Date.parse(tail.changedAt) : -Infinity);
   if (!snapshot) throw Error('invalid memory history timestamp');
+  const hashes = versionHashes(fact, previousFact, snapshot);
+  if (hashes) {
+    snapshot.hashes = hashes;
+    fact.hashes = hashes;
+  }
   const next = { ...row, versions: [...row.versions, snapshot] };
   state.histories = [...(state.histories || []).filter(item => !(item.actor === fact.actor && item.factId === fact.factId)), next];
 }

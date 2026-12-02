@@ -1,9 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createRelationStore } from '@/server/tomorrow/relationGraph';
-import { recordRelationSaved } from '@/server/tomorrow/events/ingest';
-import { cascadeDelete } from '@/server/tomorrow/events/record';
+import { createRelationStore, recordRelationSaved, cascadeDelete } from '@/server/tomorrow/application/relations';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // B1b #44 关系库端点：GET 按 depth 分组返回（readForOwner，读不限流）；

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
-import { createSceneStore, SCENES } from '@/server/tomorrow/sceneContext';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { createSceneStore, SCENES } from '@/server/tomorrow/application/capacity';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
-import { inferCapacity, capacityNoteOf, createCapacityLog } from '@/server/tomorrow/capacityInfer';
+import { inferCapacity, capacityNoteOf, createCapacityLog } from '@/server/tomorrow/application/capacity';
 
 export const dynamic = 'force-dynamic';
 

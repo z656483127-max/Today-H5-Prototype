@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
 import { buildBatch } from '@/server/pipeline/generate';
 import { buildJudgedBatch } from '@/server/pipeline/judge';
 

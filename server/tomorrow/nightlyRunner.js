@@ -231,6 +231,25 @@ export function runNightlyReflection(input = {}) {
   } catch (error) { return fail('storage_error', '夜间存储失败：' + error.message); }
 }
 
+// C3 调度接线：按入参 now 自动推导三时间窗（morning[6,12) / evening[18,22) / night>=22 或 <6，
+// 服务器本地时间，与 runNightlyReflection 的 inWindow 同一口径）并直接执行夜间重建。
+// 只按 now 判定、不读墙钟；窗口外 fail-closed 显式 nightly.out_of_window 且不写盘；
+// 幂等/版本递增/回滚沿用 runNightlyReflection 的冻结口径（同 actor+now 重复 → duplicate:true、built:[]）。
+function windowOf(now) {
+  return WINDOWS.find(window => inWindow(now, window)) || null;
+}
+
+export function scheduleNightlyReflection(input = {}) {
+  const { actor, now } = input || {};
+  if (!validText(actor)) return fail('invalid_actor', '需要有效账号');
+  if (!Number.isFinite(now) || !Number.isFinite(new Date(now).getTime())) return fail('invalid_input', 'now 必须是有效毫秒时间戳');
+  const window = windowOf(now);
+  if (!window) return fail('out_of_window', '当前不在任何夜间反思时间窗内（morning 06:00-11:59 / evening 18:00-21:59 / night 22:00-05:59），未执行');
+  const result = runNightlyReflection({ actor, now, window });
+  if (!result.ok) return result;
+  return { ...result, window, scheduled: { window, at: now } };
+}
+
 export function rollbackNightly(input = {}) {
   const { actor, rollbackToken } = input || {};
   if (!validText(actor)) return fail('invalid_actor', '需要有效账号');

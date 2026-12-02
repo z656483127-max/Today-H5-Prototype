@@ -340,7 +340,7 @@ export const sqliteStore = {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -409,10 +409,17 @@ export const sqliteStore = {
       const db = ensure();
       // Preserve unrelated worker updates. Bind the date to the actual transition in the same UPDATE.
       const columns = ['name', 'status', 'description', 'disposition'].filter((key) => patch[key] !== undefined);
-      if (!columns.length) return db.prepare('SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId)
-        ? { ok: true, id } : { ok: false, error: 'not found' };
       const assignments = columns.map((key) => key + '=?');
       const params = columns.map((key) => patch[key]);
+      // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null），只落 tasks 两列。
+      for (const [key, column] of [['dueAt', 'due_at'], ['freshUntil', 'fresh_until']]) {
+        if (patch[key] === undefined) continue;
+        if (patch[key] !== null && !Number.isFinite(patch[key])) continue;
+        assignments.push(column + '=?');
+        params.push(patch[key]);
+      }
+      if (!assignments.length) return db.prepare('SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId)
+        ? { ok: true, id } : { ok: false, error: 'not found' };
       if (patch.disposition !== undefined) {
         assignments.push("completed_at=CASE WHEN ? IS NOT 'done' THEN NULL WHEN disposition IS 'done' THEN completed_at ELSE ? END");
         params.push(patch.disposition, new Date().toISOString());
@@ -444,6 +451,7 @@ export const sqliteStore = {
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
         createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
         workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
+        ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));
     },

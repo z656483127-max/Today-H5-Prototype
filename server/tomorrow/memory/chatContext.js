@@ -1,4 +1,5 @@
 import { computeBudget, estimateTokensFromBytes, fitInputBudget } from '../../ports/contextBudget.js';
+import { escapedBytesOf, P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 
 // Conservative application budget. Leave room for completion even when legacy tools are available.
 const { inputBudget, maxOutput } = computeBudget();
@@ -6,6 +7,22 @@ const empty = { text: '', included: [], stats: { residentCount:0, indexCount:0, 
 const estimatedToolTokens = (tools) => tools?.length ? estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(tools), 'utf8')) : 0;
 const withSystem = (persona, memory, tail) => [persona, memory, tail].filter(Boolean).join('\n\n');
 const fit = (system, history, limit) => fitInputBudget({ messages: [{ role:'system', content:system }, ...history], inputBudget:limit });
+
+// P6 强制截断：下游（lib/llm 请求体）读到的 messages 每条 content 必须 escapedBytesOf ≤ 1MiB。
+// 预算裁剪（fitInputBudget）只按 token 取舍，不保证单条 ≤1MiB；拼装后的 system 整体在此兜底截断。
+function truncateMessages(messages) {
+  const items = [];
+  const truncatedMessages = messages.map((message, index) => {
+    if (!message || typeof message.content !== 'string') return message;
+    const escaped = escapedBytesOf(message.content);
+    if (escaped <= P6_MAX_BYTES) return message;
+    const cut = truncateMiddle(message.content, P6_MAX_BYTES);
+    if (!cut.truncated) return message;
+    items.push({ path: 'messages[' + index + '].content', keptBytes: cut.keptBytes, droppedBytes: escaped - cut.keptBytes });
+    return { ...message, content: cut.text };
+  });
+  return { messages: truncatedMessages, items };
+}
 
 export function fitChatContext({ persona, history, memory, tools }) {
   const limit = inputBudget - estimatedToolTokens(tools);
@@ -32,9 +49,11 @@ export function fitChatContext({ persona, history, memory, tools }) {
   if (!attempt.ok) return { ok: false, code: 'chat.context_budget_exceeded' };
   const omittedMessages = history.length + 1 - attempt.trimmed.length;
   reason ??= omittedMessages ? 'context_budget' : null;
+  const truncated = truncateMessages(attempt.trimmed);
   return {
     ok: true,
-    messages: attempt.trimmed,
+    messages: truncated.messages,
+    ...(truncated.items.length ? { truncation: { truncated: true, count: truncated.items.length, items: truncated.items } } : {}),
     included: selected.included,
     maxTokens: maxOutput,
     memories: { ...selected.stats, mode, fallbackApplied: !!reason, fallbackReason:reason,
@@ -46,4 +65,41 @@ export function fitToolFollowUp(messages, toolContext) {
   const [system, ...history] = messages;
   const followUp = fit(withSystem(system.content, null, toolContext), history, inputBudget);
   return followUp.ok ? followUp.trimmed : null;
+}
+
+// H2 主题侧边记忆注入（冻结契约：server/tomorrow/ds-post-conv-spaces.test.mjs）：
+// facts = 主题匹配事实（scope='theme' 且 theme===topic）在前 + 全局事实（scope='global'）在后；
+// 组内保持存储顺序，只含本 actor、不含其它主题 / 任务 / 过期 / 已删除事实。
+// 既有 fitChatContext / fitToolFollowUp 保持不变（g 组护栏）。
+import { createMemoryStore } from '../memory.js';
+
+const CHAT_ACTOR_MAX = 200;
+
+export function buildChatContext({ actor, topic } = {}) {
+  if (typeof actor !== 'string' || !actor.trim() || actor.length > CHAT_ACTOR_MAX) {
+    return { ok: false, code: 'chat.invalid_actor', message: 'actor 必须是非空字符串（≤200）' };
+  }
+  let store;
+  try {
+    store = createMemoryStore();
+  } catch {
+    return { ok: false, code: 'chat.storage_error', message: '记忆存储不可读' };
+  }
+  const readFacts = (scope, theme) => {
+    try {
+      const listed = theme === undefined
+        ? store.list({ actor, scope })
+        : store.list({ actor, scope, theme });
+      if (!listed || listed.ok !== true || !Array.isArray(listed.items)) return null;
+      return listed.items;
+    } catch {
+      return null;
+    }
+  };
+  const themeFacts = typeof topic === 'string' && topic.trim() ? readFacts('theme', topic.trim()) : [];
+  const globalFacts = readFacts('global');
+  if (themeFacts === null || globalFacts === null) {
+    return { ok: false, code: 'chat.storage_error', message: '记忆存储不可读' };
+  }
+  return { ok: true, facts: [...themeFacts, ...globalFacts] };
 }

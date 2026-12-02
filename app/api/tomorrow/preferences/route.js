@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
-import { listPrefs, upsertPref } from '@/server/tomorrow/preferences';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { listPrefs, upsertPref } from '@/server/tomorrow/application/preferences';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';

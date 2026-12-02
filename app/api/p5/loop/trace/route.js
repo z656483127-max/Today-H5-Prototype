@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyRequestSession } from '@/server/p5/auth';
 import { traceOf } from '@/server/p5/proposalService';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
 export const dynamic = 'force-dynamic';
 // W3 闭环：correlationId 轨迹（输入→proposal→批准→执行→反馈）
 export async function GET(request) {

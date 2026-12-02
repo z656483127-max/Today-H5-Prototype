@@ -1,4 +1,4 @@
-import {storeForOwner} from '@/server/tomorrow/authn/ownerStore';
+import {storeForOwner} from '@/server/tomorrow/application/persistence';
 import {readForOwner} from '@/server/tomorrow/ownerRead';
 export const dynamic='force-dynamic';
 // Files are a local task-output projection, not a recovered independent cloud contract.

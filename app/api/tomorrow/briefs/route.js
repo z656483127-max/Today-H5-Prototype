@@ -1,4 +1,4 @@
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { briefDayFormatter, briefDayRange, composeBriefs } from '@/server/tomorrow/briefs';
 import { readDayState } from '@/server/tomorrow/events/state';

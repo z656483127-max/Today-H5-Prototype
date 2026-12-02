@@ -5,6 +5,9 @@ import { dependencies, importEdges, localTarget, parseProgram } from './importGr
 import { layerOf as historicalLayerOf } from './fiveLayersHistorical.mjs';
 
 export const target = 40;
+// 完整运行时图（complete）的棘轮基线：批次前 111；本批收敛后实测 37。
+// 按“只减不增、随收敛逐批下调”记 56（本批记录值，含并行整合余量），下一批下调至实测值。
+export const completeTarget = 56;
 export const root = fileURLToPath(new URL('../../../', import.meta.url));
 const floor = 'server/tomorrow/';
 const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.test(file);
@@ -40,6 +43,24 @@ addFiles(3, ['readModels/pushInputs', 'automationDispatchJournal', 'readModels/b
 addFiles(4, ['application/memory', 'application/taskBriefs', 'application/notificationScreen']);
 addFiles(5, ['presentation/dailyBriefs', 'presentation/contrastRow']);
 addFiles('shared-contract', ['contracts/scenes', 'contracts/capacity', 'contracts/memoryStrength']);
+
+// 第四批架构收敛：HTTP 入口只依赖应用服务（L4），应用服务经读取模型（L3）聚合判定（L2）
+// 与基础能力（L1）。新增模块按职责归层，跨级直连由逐边清单继续只减不增。
+addFiles(3, ['readModels/relations', 'readModels/taboosAdmin', 'readModels/insightCandidates',
+  'readModels/extract', 'readModels/capacity', 'readModels/personSignals', 'readModels/insights',
+  'readModels/signals', 'readModels/x9Ideas', 'readModels/capabilities', 'readModels/growth', 'readModels/hot']);
+addFiles(4, ['application/persistence', 'application/relations', 'application/taboosAdmin',
+  'application/insightCandidates', 'application/messages', 'application/extract', 'application/capacity',
+  'application/fourSelf', 'application/powerPressure', 'application/insights', 'application/signals',
+  'application/x9Ideas', 'application/hot', 'application/capabilities', 'application/usage',
+  'application/growth', 'application/persona', 'application/preferences']);
+// 2026-12-02 并行批次新增运行时模块（不属于本批写域，但按职责归层以避免“未登记模块”）。
+// conversationRouter/proactiveSpeak 是纯判定（L2）；fourHashes 由 memory/events/record/discovery
+// 共用的数据留痕哈希（L3，与存储/读取同层最邻接）；conversationStore 是主题会话存储（L3）；
+// calendarRecording 是日历录音入口服务（L4，同 voiceNotes 的入口服务模式）。
+addFiles(2, ['conversationRouter', 'proactiveSpeak']);
+addFiles(3, ['fourHashes', 'conversationStore']);
+addFiles(4, ['calendarRecording']);
 
 // Original map exclusions have an explicit disposition in the complete view.
 // Both views are ratcheted, so moving calls to a previously omitted owner/legacy
@@ -143,9 +164,13 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     if (mode === '--list') console.log(baselineLines(result).join('\n'));
     else {
       const profiles = gate.scope === 'both' ? ['originalScope', 'complete'] : [gate.scope];
+      // 默认双图门禁：原范围 ≤ target（写死 40）；完整运行时 ≤ completeTarget（只减不增）。
+      // 显式 --scope 时仍按传入上限核验单图。
+      const caps = {};
+      for (const profile of profiles) caps[profile] = gate.scope === 'both' && profile === 'complete' ? completeTarget : gate.limit;
       console.log('原范围补图 ' + result.originalScope.length + '；完整运行时 ' + result.complete.length +
-        '；核验 ' + profiles.join(' + ') + ' ≤ ' + gate.limit);
-      if (profiles.some(profile => result[profile].length > gate.limit)) process.exitCode = 1;
+        '；核验 ' + profiles.map(profile => profile + ' ≤ ' + caps[profile]).join(' + '));
+      if (profiles.some(profile => result[profile].length > caps[profile])) process.exitCode = 1;
     }
     if (result.unclassified.length || result.contractImports.length) {
       console.error('尚待归层或契约依赖复核', result.unclassified, result.contractImports);

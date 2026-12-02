@@ -1,5 +1,5 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { storeForOwner } from '@/server/tomorrow/authn/ownerStore';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { graduationOf, GRADUATION_RULE, GRADUATION_NOTE, GRADUATION_MIN_GROW_DEFAULT } from '@/server/tomorrow/graduation';
 
 export const dynamic = 'force-dynamic';

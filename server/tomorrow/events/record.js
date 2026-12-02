@@ -5,6 +5,7 @@ import { eventObservation } from './observation.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
 import { behaviorTagsOf } from '../judge/behaviorTag.js';
 import { validNewFeedbackId } from '../feedbackId.js';
+import { computeFourHashes } from '../fourHashes.js';
 export { deleteEvent, retireFeedbackProjection } from '../../store/eventJournal.js';
 
 const candidateEvent = input => !input.forceNew && ['chat','voice','calendar','relation','memory'].includes(input.channel);
@@ -61,12 +62,21 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
     const supersedes = input.supersedes || previous || link.supersedes;
     const observation = eventObservation(input, recordedAt);
     const publish = candidatePipelineEnabled() && candidateEvent(input);
-    const candidateAdmission = appendObservation({ eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags,
-      depth, supersedes, observation, project, taskId: links.taskId }, {
+    // A5 四哈希：新建事件 content=text（null→''）、parentContent=null、version=1、at=recorded_at 的 epoch ms。
+    const eventAt = Date.parse(String(recordedAt));
+    const computed = Number.isFinite(eventAt)
+      ? computeFourHashes({ content: text == null ? '' : String(text), parentContent: null, version: 1, actor, at: eventAt })
+      : null;
+    const hashes = computed && computed.ok ? computed.hashes : null;
+    const appended = appendObservation({ eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags,
+      depth, supersedes, observation, project, taskId: links.taskId, hashes }, {
       publish: publish ? source => publishSource(actor, channel, eventId, source) : undefined,
       updateState: () => updateDayState(actor, channel, text, tags, recordedAt),
     });
-    return { ok: true, eventId, identityKey, supersedes, linkMode: link.mode, ...(publish ? {candidateAdmission} : {}) };
+    const persisted = appended && appended.hashes ? appended.hashes : hashes;
+    return { ok: true, eventId, identityKey, supersedes, linkMode: link.mode,
+      ...(persisted ? { hashes: persisted } : {}),
+      ...(publish ? {candidateAdmission: appended && appended.candidateAdmission} : {}) };
   } catch (error) {
     return { ok: false, code: error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };
   }

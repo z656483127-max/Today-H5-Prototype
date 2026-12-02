@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
 
 export const dynamic = 'force-dynamic';
 export async function POST(request, ctx) {

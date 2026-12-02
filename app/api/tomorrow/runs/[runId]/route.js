@@ -1,5 +1,5 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
-import {storeForOwner} from '@/server/tomorrow/authn/ownerStore';
+import {storeForOwner} from '@/server/tomorrow/application/persistence';
 import {ownerSession} from '@/server/tomorrow/ownerRead';
 import {cancelRun,retryRun,resumeRun,readbackRun,clarifyRun,acceptRun,questionsOf} from '@/server/tomorrow/runService';
 import {errorBody,ERROR_CODE} from '@/server/tomorrow/errorEnvelope';
