@@ -45,6 +45,18 @@ details{border:1px solid #232832;border-radius:10px;background:#171a21;padding:1
 summary{cursor:pointer;color:#93c5fd;font-weight:700;font-size:13px}
 #detail{position:fixed;right:16px;top:16px;width:300px;max-height:80vh;overflow:auto;background:#171a21;border:1px solid #3b82f6;border-radius:12px;padding:14px;display:none;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:9}
 #detail .close{float:right;cursor:pointer;color:#8c94a0}
+.live{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#171a21;border:1px solid #1d4ed8;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px}
+.live .lv{display:inline-flex;align-items:center;gap:6px;color:#4ade80;font-weight:700}
+.live .pulse{width:7px;height:7px;border-radius:99px;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:pl 2s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.live .li{color:#9aa2ae}
+.live .li b{color:#e4e7eb;font-family:Consolas,monospace}
+.live .dim{color:#5b6270;font-size:11px}
+.redbar{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+.rc{font-size:10.5px;padding:2px 8px;border-radius:99px;border:1px solid;font-family:Consolas,monospace}
+.rc.g{color:#4ade80;border-color:#14532d;background:#0f1f16}
+.rc.r{color:#f87171;border-color:#7f1d1d;background:#1f1113}
+.rc b{font-weight:700}
 footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
 </style>
 </head>
@@ -60,11 +72,23 @@ footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
 <span><span class="dot" style="background:#38bdf8"></span>L1</span><span><span class="dot" style="background:#4ade80"></span>L2</span><span><span class="dot" style="background:#facc15"></span>L3</span><span><span class="dot" style="background:#f472b6"></span>L4</span><span><span class="dot" style="background:#c084fc"></span>L5</span>
 </div>
 
+<div class="live" id="live">
+  <span class="lv"><span class="pulse"></span>实时</span>
+  <span class="li">基线 <b id="lvHead">…</b></span>
+  <span class="li">全量 <b id="lvFull">…</b></span>
+  <span class="li">反例 <b id="lvRed">…</b></span>
+  <span class="li">任务 <b id="lvTasks">…</b></span>
+  <span class="li">跨级 <b id="lvCross">112</b> 条</span>
+  <span class="li dim" id="lvTs">…</span>
+</div>
+
 <div class="tree">
-<div class="root" onclick="detail('root')">Tomorrow 系统<span class="rs">Today 逆向重建 · 机制 15/22 已做 · 反例 23 组全绿</span></div>
+<div class="root" onclick="detail('root')">Tomorrow 系统<span class="rs" id="rootStats">Today 逆向重建 · 机制 15/22 已做 · 反例 23 组全绿</span></div>
 <div class="trunk"></div>
 <div class="branches" id="branches"></div>
 </div>
+
+<div class="redbar" id="redbar"></div>
 
 <div class="flow" id="flow"></div>
 <div class="links" id="links"></div>
@@ -172,6 +196,38 @@ document.getElementById('flow').innerHTML = '<span class="fxb">数据流</span>'
 document.getElementById('links').innerHTML = DB.links.map(function(l){
   return '<div class="link"><div class="lt">'+esc(l.t)+'</div><div class="lb">'+esc(l.b)+'</div><div class="lpath">'+esc(l.path)+'</div></div>';
 }).join('');
+
+// ===== 实时数据（每 8 秒拉 dev-progress.json，与进度看板同源）=====
+function refreshLive(){
+  fetch('/dev-progress.json?_=' + Date.now(), { cache:'no-store' })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(d){
+      var red = d.red || [];
+      var green = red.filter(function(x){ return x.status === 'green'; }).length;
+      var head = d.head || '?';
+      var full = d.full ? (d.full.pass + '/' + d.full.tests) : '?';
+      var counts = d.counts || {};
+      var doneN = counts.done || 0, totalN = counts.total || 0;
+      document.getElementById('lvHead').textContent = head;
+      document.getElementById('lvFull').textContent = full;
+      document.getElementById('lvRed').textContent = green + '/' + red.length;
+      document.getElementById('lvTasks').textContent = doneN + '/' + totalN;
+      document.getElementById('lvTs').textContent = '更新 ' + new Date(d.ts || Date.now()).toLocaleTimeString('zh-CN');
+      document.getElementById('rootStats').textContent =
+        'Today 逆向重建 · 机制 15/22 已做 · 反例 ' + green + '/' + red.length + ' 全绿 · 任务 ' + doneN + '/' + totalN;
+      // 反例徽章条
+      document.getElementById('redbar').innerHTML = red.map(function(x){
+        var cls = x.status === 'green' ? 'g' : 'r';
+        var txt = x.status === 'green' ? '🟢' : ('🔴 ' + (x.pass || 0) + '/' + (x.pass + x.fail || '?'));
+        return '<span class="rc ' + cls + '">' + esc(x.key) + ' <b>' + txt + '</b></span>';
+      }).join('');
+    })
+    .catch(function(e){
+      document.getElementById('lvTs').textContent = '数据加载失败：' + e.message;
+    });
+}
+refreshLive();
+setInterval(refreshLive, 8000);
 </script>
 </body>
 </html>
