@@ -72,7 +72,7 @@ footer{color:#5b6270;font-size:11px;text-align:center;margin:18px 0}
 </div>
 
 <div class="kpis">
-<div class="kpi"><div class="v c-blue">68%</div><div class="k">M 机制对照（15/22）</div><div class="bar"><i class="bg-blue" style="width:68%"></i></div></div>
+<div class="kpi"><div class="v c-green">86%</div><div class="k">M 机制对照（19/22）</div><div class="bar"><i class="bg-green" style="width:86%"></i></div></div>
 <div class="kpi"><div class="v c-green">62%</div><div class="k">五层组件（15/24）</div><div class="bar"><i class="bg-green" style="width:62%"></i></div></div>
 <div class="kpi"><div class="v c-green">100%</div><div class="k">判断层 L2（7/7）</div><div class="bar"><i class="bg-green" style="width:100%"></i></div></div>
 <div class="kpi"><div class="v c-red">29%</div><div class="k">数据源（2/7）</div><div class="bar"><i class="bg-red" style="width:29%"></i></div></div>
@@ -104,7 +104,7 @@ layers: [
  {id:"P1",nm:"设备连接器",st:"drop",td:"18 种 Tool-call / 硬件握手",us:"Electron 边界，H5 无",gap:"去掉"},
  {id:"D7",nm:"任务时间锚",st:"done",td:"离你多远 calendarRelation",us:"calendarRelation / dueTime 已接",gap:"已做",gok:1},
  {id:"F3",nm:"条件触发",st:"part",td:"环境条件满足 trigger",us:"trigger 散落各处，无统一条件引擎",gap:"无统一条件引擎"},
- {id:"O9",nm:"日历录音",st:"miss",td:"提醒 → 录音 → 对照",us:"无",gap:"未做（B5-2 计划）"},
+ {id:"O9",nm:"日历录音",st:"done",td:"提醒 → 录音 → 对照",us:"calendarRecording 已接（start/finish/list）",gap:"已做",gok:1},
 ]},
 { n:"L2 分类判断层（核心红框与路由机制）", p:"7/7 全绿 ⭐ 唯一全绿层", items:[
  {id:"C2",nm:"记忆判定",st:"done",td:"是否值得记（小 Agent）",us:"三档检索+注入拼装，chat 接线",gap:"已做",gok:1},
@@ -117,20 +117,20 @@ layers: [
 ]},
 { n:"L3 存储层（数据沉淀与时空解耦）", p:"3/5", items:[
  {id:"N3/N4",nm:"结构化持久化",st:"done",td:"7表8索引 / scopeKey 隔离",us:"SQLite+JSON 回退、owner 隔离、40+ 表",gap:"已做",gok:1},
- {id:"P6",nm:"强制截断",st:"part",td:"上限 1MiB / 头60%+尾40%",us:"textTruncate 实现+测试齐，但生产零接线",gap:"未接真实链路（B5-2）"},
- {id:"A5",nm:"四哈希留痕",st:"miss",td:"留痕与回溯",us:"散列字段分散，无统一四哈希链",gap:"未做（B5-2）"},
+ {id:"P6",nm:"强制截断",st:"done",td:"上限 1MiB / 头60%+尾40%",us:"已接 feed 卡片+chat 上下文",gap:"已做",gok:1},
+ {id:"A5",nm:"四哈希留痕",st:"done",td:"留痕与回溯",us:"fourHashes 四哈希链（content/parent/version/audit）",gap:"已做",gok:1},
  {id:"C7",nm:"版本历史",st:"done",td:"版本迭代",us:"memory CAS 版本链",gap:"已做",gok:1},
  {id:"N5",nm:"物理边界",st:"drop",td:"192 能力通道 wireName",us:"Electron 边界",gap:"去掉"},
 ]},
 { n:"L4 更新层（动态演进与状态机流转）", p:"3/4", items:[
- {id:"C3",nm:"夜间反思更新",st:"part",td:"凌晨 3 点批量重建记忆",us:"runNightlyReflection 实现+测试齐，未接调度",gap:"Today 灵魂功能未自动跑（B5-2）"},
+ {id:"C3",nm:"夜间反思更新",st:"done",td:"凌晨 3 点批量重建记忆",us:"scheduleNightlyReflection 三时间窗已接+回滚",gap:"已做",gok:1},
  {id:"O12",nm:"跨周期事件更新",st:"done",td:"同项目累积/新决定覆盖旧状态",us:"state/identity 已接",gap:"已做",gok:1},
  {id:"B4/A8",nm:"状态机流转",st:"done",td:"拨号 8 态 / 投递 9 态",us:"deliveryStates 九态",gap:"已做",gok:1},
  {id:"C6",nm:"记忆指令联动",st:"done",td:"7 大命令触发卡片同步",us:"7 命令 + 版本",gap:"已做",gok:1},
 ]},
 { n:"L5 呈现层（UI 展示与物理执行）", p:"2.5/4（另 2 高危去掉）", items:[
  {id:"O14/M4",nm:"极度克制呈现",st:"done",td:"主动沉默 / 不开口",us:"riskGuards 六条校验",gap:"已做",gok:1},
- {id:"M3/O10",nm:"主动涌现式呈现",st:"part",td:"无需提问主动发起 / 锁屏提议",us:"推送基础有；主动发起未做",gap:"被动响应为主，不会主动开口"},
+ {id:"M3/O10",nm:"主动涌现式呈现",st:"done",td:"无需提问主动发起 / 锁屏提议",us:"proactiveSpeak 已实现（三触发+克制+日上限）",gap:"已做",gok:1},
  {id:"A1/A3",nm:"视图与卡片流",st:"done",td:"4 种 Tab / 3 种简报",us:"4 Tab + 3 简报 + recipe 渲染",gap:"已做",gok:1},
  {id:"O17/B3",nm:"拟人化富媒体",st:"part",td:"6 种人格 / 18 根情绪柱",us:"6 人格有；情绪柱未做",gap:"情绪表现弱"},
  {id:"H5",nm:"浏览器代操作",st:"drop",td:"网页点击/填表/抓取",us:"高危物理执行区，不做",gap:"去掉"},

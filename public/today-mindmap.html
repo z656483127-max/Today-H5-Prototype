@@ -83,7 +83,7 @@ footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
 </div>
 
 <div class="tree">
-<div class="root" onclick="detail('root')">Tomorrow 系统<span class="rs" id="rootStats">Today 逆向重建 · 机制 15/22 已做 · 反例 23 组全绿</span></div>
+<div class="root" onclick="detail('root')">Tomorrow 系统<span class="rs" id="rootStats">Today 逆向重建 · 机制 19/22 已做 · 反例 35 组全绿</span></div>
 <div class="trunk"></div>
 <div class="branches" id="branches"></div>
 </div>
@@ -111,7 +111,7 @@ footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
 
 <script>
 var DB = {
-root:{n:"Tomorrow 系统",d:"Today 逆向重建：<b>架构=五层摆放+层间规矩</b>，<b>机制=M-01~M-25 具体能力</b>。当前机制 15/22（68%），判断层 7/7 全绿，跨级收敛 193→149（目标 ≤40）。",r:"本体"},
+root:{n:"Tomorrow 系统",d:"Today 逆向重建：<b>架构=五层摆放+层间规矩</b>，<b>机制=M-01~M-25 具体能力</b>。当前机制 19/22（86%），判断层 7/7 全绿，跨级收敛 193→26（达标 ≤40）。",r:"本体"},
 layers:[
 {id:"L1",cls:"l1",n:"信息来源层",p:"4/7 可用",d:"架构位置：<b>系统入口</b>。只能把「候选」交给 L2 判断，自己不许写库。<br>机制：采集与外部触角。",kids:[
 {id:"B2",n:"语音笔记",st:"done",ds:"录音→ASR→确认→保存；已接 Muse 语音 Tab"},
@@ -120,7 +120,7 @@ layers:[
 {id:"P1",n:"设备连接器",st:"drop",ds:"Electron 边界，去掉"},
 {id:"D7",n:"任务时间锚",st:"done",ds:"calendarRelation / dueTime"},
 {id:"F3",n:"条件触发",st:"part",ds:"trigger 散落，无统一条件引擎"},
-{id:"O9",n:"日历录音",st:"miss",ds:"提醒→录音→对照，未做（B5-2）"},
+{id:"O9",n:"日历录音",st:"done",ds:"calendarRecording 已接（提醒→录音→对照）"},
 ]},
 {id:"L2",cls:"l2",n:"分类判断层",p:"7/7 全绿 ⭐",d:"架构位置：<b>核心红框</b>（决定生死的层）。上接 L1 候选，下写 L3 结果；不得反向依赖 L5。<br>机制：7 个小 Agent 独立判定。",kids:[
 {id:"C2",n:"记忆判定",st:"done",ds:"是否值得记；三档检索+注入"},
@@ -133,20 +133,20 @@ layers:[
 ]},
 {id:"L3",cls:"l3",n:"存储层",p:"3/5",d:"架构位置：<b>数据沉淀</b>。只被 L2 写、被 L4 更新、被 L5 读；自己不主动发起。<br>机制：持久化与留痕。",kids:[
 {id:"N3/N4",n:"结构化持久化",st:"done",ds:"SQLite+JSON 回退；owner 隔离；40+ 表"},
-{id:"P6",n:"强制截断",st:"part",ds:"实现+测试齐；生产零接线（B5-2）"},
-{id:"A5",n:"四哈希留痕",st:"miss",ds:"散列分散；无统一链（B5-2）"},
+{id:"P6",n:"强制截断",st:"done",ds:"已接 feed+chat（1MiB，头60%+尾40%）"},
+{id:"A5",n:"四哈希留痕",st:"done",ds:"fourHashes 四哈希链+篡改检测"},
 {id:"C7",n:"版本历史",st:"done",ds:"memory CAS 版本链"},
 {id:"N5",n:"物理边界",st:"drop",ds:"192 通道；Electron 边界"},
 ]},
 {id:"L4",cls:"l4",n:"更新层",p:"3/4",d:"架构位置：<b>动态演进</b>。读取 L3 状态做演进，产物交回 L2 再注入或直出 L5；不自己造信息源。<br>机制：状态机与周期更新。",kids:[
-{id:"C3",n:"夜间反思更新",st:"part",ds:"凌晨 3 点批量重建；实现齐、调度未接（P0）"},
+{id:"C3",n:"夜间反思更新",st:"done",ds:"scheduleNightlyReflection 已接调度+回滚"},
 {id:"O12",n:"跨周期事件更新",st:"done",ds:"同项目累积/新决定覆盖"},
 {id:"B4/A8",n:"状态机流转",st:"done",ds:"投递 9 态"},
 {id:"C6",n:"记忆指令联动",st:"done",ds:"7 大命令触发卡片同步"},
 ]},
 {id:"L5",cls:"l5",n:"呈现层",p:"2.5/4",d:"架构位置：<b>最终终端</b>。只读 L3/L4 的输出做展示，不做判定；含高危物理执行区（⛔）。<br>机制：呈现与克制。",kids:[
 {id:"O14/M4",n:"极度克制呈现",st:"done",ds:"riskGuards 六条校验"},
-{id:"M3/O10",n:"主动涌现式呈现",st:"part",ds:"主动发起/锁屏提议未做（P0）"},
+{id:"M3/O10",n:"主动涌现式呈现",st:"done",ds:"proactiveSpeak 已实现（reminder/proposal/nudge+克制）"},
 {id:"A1/A3",n:"视图与卡片流",st:"done",ds:"4 Tab + 3 简报 + recipe 渲染"},
 {id:"O17/B3",n:"拟人化富媒体",st:"part",ds:"6 人格有；18 情绪柱未做"},
 {id:"H5",n:"浏览器代操作",st:"drop",ds:"高危，去掉"},
