@@ -64,6 +64,22 @@ export async function middleware(request) {
   const { pathname } = url;
 
   const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
+  const internalGuardian = request.method === 'POST' &&
+    ['/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild'].includes(pathname);
+  if (internalGuardian) {
+    const expected = process.env.GUARDIAN_TOKEN;
+    const provided = request.headers.get('x-guardian-token');
+    if (!expected || !provided || !(await timingSafeEqual(provided, expected))) {
+      return NextResponse.json({ object: 'error', code: 'guardian.forbidden' }, {
+        status: 403, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
+      });
+    }
+    const response = NextResponse.next();
+    response.headers.set('cache-control', 'private, no-store');
+    response.headers.set('x-request-id', id);
+    return response;
+  }
+
   if (pathname === '/diary' || pathname.startsWith('/diary/')) {
     return authn ? new NextResponse(null, { status: 404 }) : NextResponse.next();
   }

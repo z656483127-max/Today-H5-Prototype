@@ -1,4 +1,4 @@
-import { readCalendar, sourceForEntry, saveEntry, calendarEntries } from '../../store/calendarEntries.js';
+import { readCalendar, derivationSources, sourceForEntry, saveEntry, calendarEntries } from '../../store/calendarEntries.js';
 import { recordCalendarSaved } from '../../store/eventCommands.js';
 import { errorBody } from '../errorEnvelope.js';
 
@@ -43,4 +43,9 @@ export function removeEntry(actor, id) {
   const result = calendarEntries.remove({ actor, id });
   if (!result.ok) return failure(400, 'invalid_input', result.message);
   return { status: 200, body: { object: 'calendar-delete', removed: result.removed, id } };
+}
+
+export function listDerivationSources(actor) {
+  const result = derivationSources(actor);
+  return result.ok ? result : Response.json(result, { status: 503 });
 }

@@ -1,11 +1,11 @@
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
-import { listCalendar, scheduleEntry, removeEntry } from '@/server/tomorrow/application/calendar';
+import { listCalendar, listDerivationSources, scheduleEntry, removeEntry } from '@/server/tomorrow/application/calendar';
 
 export const dynamic = 'force-dynamic';
 
 export function GET(request) {
-  return readForOwner(request, listCalendar);
+  return readForOwner(request, new URL(request.url).searchParams.get('view') === 'derive-sources' ? listDerivationSources : listCalendar);
 }
 
 export async function POST(request) {

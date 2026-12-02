@@ -15,6 +15,9 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+// Pure predicates have no layer-specific dependencies and are shared scheduling contracts.
+additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
+additions.set('server/tomorrow/application/videoFrames.js', 4);
 additions.set('server/tomorrow/emotion.js', 2);
 additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {

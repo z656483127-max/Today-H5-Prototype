@@ -68,3 +68,14 @@ export function readVoiceNotes({ actor, filePath }, count) {
   if (!cur.ok) return { ok: false, code: 'storage_error' };
   return { ok: true, items: notesFor(cur.state, actor).slice(0, count) };
 }
+
+// Clear only one owner's confirmed notes under the same lock used by appends.
+export function clearConfirmedNotes({ actor, filePath }) {
+  if (typeof actor !== 'string' || !actor.trim()) return { ok: false, code: 'invalid_actor' };
+  return tx(filePath, (state) => {
+    const removed = notesFor(state, actor).length;
+    if (!removed) return { ok: true, created: false, removed: 0 };
+    state.actors = { ...state.actors, [actor]: [] };
+    return { ok: true, created: true, removed };
+  });
+}

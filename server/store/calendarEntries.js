@@ -37,3 +37,22 @@ export function saveEntry(actor, input, inferred) {
   const relation = relationOf({ entry: result.entry });
   return { ...result, relation: relation.ok ? { bucket: relation.bucket, distanceHours: relation.distanceHours } : null };
 }
+
+export function derivationSources(actor) {
+  try {
+    const rows = discoveryDb().prepare(`SELECT e.event_id,e.text,e.tags_json FROM tomorrow_events e
+      WHERE e.actor=$actor AND ${CURRENT_EVENT_SQL} ORDER BY e.recorded_at DESC`)
+      .all({ actor, feedbackIds: currentFeedbackIds(actor) });
+    const items = [];
+    for (const row of rows) {
+      let tags;
+      try { tags = JSON.parse(row.tags_json); } catch { continue; }
+      const derived = deriveCalendarEntries({ events: [{ id: row.event_id, title: row.text, startAt: tags?.T3?.value }] });
+      if (derived.entries.length === 1) items.push({ eventId: row.event_id, title: row.text, startAt: derived.entries[0].startAt });
+      if (items.length === 100) break;
+    }
+    return { ok: true, object: 'calendar-derivation-sources', items };
+  } catch {
+    return { ok: false, code: 'calendar.storage_error', message: '无法读取可推断事件，请重试' };
+  }
+}

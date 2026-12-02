@@ -1,3 +1,4 @@
+import { evaluateCondition } from './conditionEngine.js';
 import { judgeSpeakForSend } from './brakePolicy.js';
 // 推送守护（最小版）：定时 tick → 队列 → 拦截（屏蔽链/时机/每日上限）→ 幂等 → 推送 → 计数
 // 依据：分工 DSH 自动推送；施工任务书期三 G7/G8 消费者。
@@ -53,7 +54,7 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
   if (!hasDefer9) return { deferUntilNext9: false };
   const today9 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0, 0, 0).getTime();
   // 今天 9 点前 → 延后到 9 点；9 点后 → 放行（当天正常推）
-  return { deferUntilNext9: nowMs < today9, next9Ms: today9 };
+  return { deferUntilNext9: evaluateCondition({ actor: 'scheduler', condition: 'push.before-nine', now: nowMs }).satisfied, next9Ms: today9 };
 }
 
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）

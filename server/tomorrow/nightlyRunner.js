@@ -1,3 +1,4 @@
+import { evaluateCondition } from './conditionEngine.js';
 // Nightly execution has one commit point: memory facts, histories and committed run
 // receipts are atomically replaced together. The separate runs file is a prepared
 // journal only; its presence never proves that a memory write succeeded.
@@ -117,9 +118,7 @@ function atomic(file, state) {
 }
 
 function inWindow(now, window) {
-  const hour = new Date(now).getHours();
-  return window === 'morning' ? hour >= 6 && hour < 12 :
-    window === 'evening' ? hour >= 18 && hour < 22 : hour >= 22 || hour < 6;
+  return evaluateCondition({ actor: 'scheduler', condition: 'nightly.' + window, now }).satisfied;
 }
 
 function compatible(first, extra) {

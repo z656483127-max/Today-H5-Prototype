@@ -236,6 +236,11 @@
     "server/tomorrow/bugfix-recovery.test.mjs",
     "server/tomorrow/authn/admin-core.test.mjs",
     "server/tomorrow/authn/loginPage.test.mjs",
-    "server/tomorrow/application/admin.test.mjs"
+    "server/tomorrow/application/admin.test.mjs",
+    "server/tomorrow/multi-followup.test.mjs",
+    "server/tomorrow/videoFrames.test.mjs",
+    "server/tomorrow/conditionEngine.test.mjs",
+    "server/tomorrow/five-blocks.integration.test.mjs",
+    "scripts/video-frame-client.test.mjs"
   ]
 }

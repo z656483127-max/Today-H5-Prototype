@@ -1994,6 +1994,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 @media (min-width: 1100px) { #page-today > .today-discovery { display: none; } }
 
 </style>
+<script src="/video-frames.js" defer></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -2438,6 +2439,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 <!-- ============ 对话（FE1 对话与草案 · 打开即主对话框 · 底部 Tab 第 1 项）============ -->
 <section class="page page-chat active" id="page-chat" aria-label="对话">
   <div class="chat-head">
+    <details id="videoFramePanel" style="margin:8px"><summary>摄像头快照</summary>
+<p class="small">开启后约每秒上传一帧，最多120帧。只保存画面，不进行视觉识别。</p>
+<video id="framePreview" muted playsinline style="width:180px;max-width:100%"></video>
+<button type="button" id="frameStart" class="btn btn-quiet">开启摄像头</button>
+<button type="button" id="frameStop" class="btn btn-quiet">停止采集</button>
+<button type="button" id="frameClear" class="btn btn-quiet">清理已保存画面</button>
+<span id="frameStatus" role="status" aria-live="polite">未开启</span></details>
     <button class="chat-menu-btn" type="button" id="drawerBtn" aria-label="打开菜单" aria-expanded="false" aria-controls="drawerWrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8.5h16M4 15.5h16"/></svg>
     </button>
@@ -4729,8 +4737,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function subscribePush(){
     if(notifySub.status !== "ready"){ return; }
     notifySub.status = "subscribing"; renderNotifySub();
-    navigator.serviceWorker.register("/sw.js").then(function(reg){
-      return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(notifySub.publicKey) })
+    navigator.serviceWorker.register("/sw.js").then(function(){
+      return navigator.serviceWorker.ready;
+    }).then(function(reg){
+      return reg.pushManager.getSubscription().then(function(existing){
+        return existing || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(notifySub.publicKey) });
+      })
         .then(function(sub){
           var json = sub.toJSON ? sub.toJSON() : null;
           var body = json ? { endpoint: json.endpoint, keys: json.keys, consent: Object.assign({}, S.notify) } : null;
@@ -4905,22 +4917,31 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       renderCalCard();
     }, function(){ calData = { items: [], source: "remote-fail" }; renderCalCard(); });
   }
-  /* 批次3 ③：「从事件推断日程」→ POST /api/tomorrow/calendar {action:'derive'} → 成功刷新今天列表；
-     失败 toast 带 code/message（后端若要求 eventId 会明确返回 demo.invalid_input，不假装成功） */
   var calDeriveBtn = $("#calDeriveBtn");
   if(calDeriveBtn){
     calDeriveBtn.addEventListener("click", function(){
       calDeriveBtn.disabled = true;
-      apiSend("POST", TomorrowAPI.endpoints.calendar, { action:"derive" }).then(function(r){
-        calDeriveBtn.disabled = false;
-        if(!r || !r.ok){
-          var d = (r && r.data) || {};
-          showToast("没推断成：" + apiErr(r) + (d.code ? "（" + d.code + "）" : ""));
-          return;
-        }
-        showToast((r.data && r.data.note) || "已从事件推断日程，列表已刷新");
-        fetchCalendar();
-      });
+      apiSend("GET", TomorrowAPI.endpoints.calendar + "?view=derive-sources").then(function(r){
+        if(!r.ok){ throw new Error(apiErr(r)); }
+        var items = r.data.items || [];
+        if(!items.length){ showToast("还没有带明确时间的事件，先在对话中记下一个安排。"); return; }
+        var previous = $("#calDerivePicker"); if(previous){ previous.remove(); }
+        var panel = document.createElement("div"); panel.id = "calDerivePicker";
+        var label = document.createElement("label"); label.textContent = "选择要加入日历的事件"; label.htmlFor = "calDeriveSource";
+        var select = document.createElement("select"); select.id = "calDeriveSource"; select.style.cssText = "display:block;width:100%;margin:8px 0";
+        items.forEach(function(item){ var option = document.createElement("option"); option.value = item.eventId; option.textContent = item.title; select.appendChild(option); });
+        var confirm = document.createElement("button"); confirm.className = "btn btn-primary"; confirm.textContent = "加入日历"; confirm.type = "button";
+        var cancel = document.createElement("button"); cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.type = "button"; cancel.onclick = function(){ panel.remove(); };
+        confirm.onclick = function(){
+          confirm.disabled = true;
+          apiSend("POST", TomorrowAPI.endpoints.calendar, { action:"derive", eventId:select.value }).then(function(result){
+            if(!result.ok){ throw new Error(apiErr(result)); }
+            showToast(result.data.created === false ? "这条日程已在日历中" : "已加入日历，时间根据事件推断");
+            panel.remove(); fetchCalendar();
+          }).catch(function(error){ showToast("没推断成：" + error.message); }).finally(function(){ confirm.disabled = false; });
+        };
+        panel.appendChild(label); panel.appendChild(select); panel.appendChild(confirm); panel.appendChild(cancel); calDeriveBtn.parentNode.after(panel);
+      }).catch(function(error){ showToast("没读取到事件：" + error.message); }).finally(function(){ calDeriveBtn.disabled = false; });
     });
   }
   /* 语音偏好开关（我的页静态三枚，按标签映射到偏好键） */
@@ -7145,6 +7166,22 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 
   /* ---------- 虚拟形象 · 实时状态（全站同步：对话头 / 明天 / 我的 / 消息内小头像 / 引导） ---------- */
   var avatarState = "idle";
+  function showEmotionCue(emotion){
+    var hues = {"好奇":205,"开心":40,"期待":45,"平静":175,"满足":35,"感激":25,"喜爱":330,"焦虑":245,"难过":215,"生气":5,"疲惫":230,"压力":260,"困惑":200,"犹豫":210,"警惕":25,"无聊":210,"失望":220,"自豪":45};
+    if(!emotion || !Object.prototype.hasOwnProperty.call(hues, emotion.primary) || typeof emotion.intensity !== "number" || !isFinite(emotion.intensity)){ return; }
+    var strength = Math.max(0, Math.min(1, emotion.intensity));
+    var cue = $("#emotionCue");
+    if(!cue){
+      var avatar = $("#chatAvatarBtn"); if(!avatar){ return; }
+      cue = document.createElement("span"); cue.id = "emotionCue"; cue.setAttribute("role", "status"); cue.setAttribute("aria-live", "polite");
+      cue.style.cssText = "font-size:12px;padding:3px 8px;border-radius:12px;white-space:nowrap";
+      avatar.after(cue);
+    }
+    cue.hidden = false; cue.textContent = emotion.primary + " · " + Math.round(strength * 100) + "%";
+    cue.style.backgroundColor = "hsl(" + hues[emotion.primary] + " 60% 92%)"; cue.style.color = "#24313d";
+    $$(".tav").forEach(function(avatar){ avatar.setAttribute("data-emotion", emotion.primary); avatar.style.boxShadow = "0 0 " + (8 + strength * 12) + "px hsl(" + hues[emotion.primary] + " 65% 70% / .55)"; });
+  }
+
   function setAvatarState(state){
     avatarState = state;
     $$(".tav").forEach(function(el){ el.setAttribute("data-state", state); });
@@ -8414,6 +8451,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(focus && composerInput){ setTimeout(function(){ composerInput.focus(); }, 90); }
       return;
     }
+    var cue = $("#emotionCue"); if(cue){ cue.hidden = true; }
+    $$(".tav").forEach(function(avatar){ avatar.removeAttribute("data-emotion"); avatar.style.boxShadow = ""; });
+    if(window.tomorrowFrames){ window.tomorrowFrames.stop(); }
     if(vsOpen){ closeVoice(false); }
     historyLoadRevision++;
     if(streaming){ if(streamTimer){ clearInterval(streamTimer); } finishStream(); }
@@ -9849,6 +9889,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.done(t); logActivity("记忆 · 把「" + mi.topic + "」转入禁忌"); refreshMain(["page-memory","page-today"]); return t;
     });
   }
+  function setupFrameCapture(){
+    if(!window.createTomorrowFrameCapture){ return; }
+    var video = $("#framePreview"), status = $("#frameStatus"); if(!video || !status){ return; }
+    window.tomorrowFrames = window.createTomorrowFrameCapture({video:video,onStatus:function(text){status.textContent=text;},
+      remove:function(){ return apiSend("DELETE","/api/tomorrow/voice/frames").then(function(result){return Object.assign({},result.data,{ok:result.ok});}); },
+      upload:function(body){ return apiSend("POST","/api/tomorrow/voice/frames",body).then(function(result){ return Object.assign({},result.data,{ok:result.ok}); }); }});
+    $("#frameStart").onclick = function(){ window.tomorrowFrames.start(); };
+    $("#frameStop").onclick = function(){ window.tomorrowFrames.stop(); };
+    $("#frameClear").onclick = function(){ window.tomorrowFrames.clear(); };
+  }
+  if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded",setupFrameCapture); } else { setupFrameCapture(); }
   var serverAbort = null;
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
@@ -9865,7 +9916,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(voice){ voice.controller = ctl; }
     // Codex M14 接线：conversationId=当前会话（主/旁聊隔离）；turnId 复用=同轮重试（后端不重复落盘）
     var convId = voice ? voice.conversationId : (S.activeConv || "main");
-    var model = null, out = "", gotDelta = false, completed = false;
+    var model = null, out = "", gotDelta = false, completed = false, pendingEmotion = null;
+    var emotionCue = $("#emotionCue"); if(emotionCue){ emotionCue.hidden = true; }
+    $$(".tav").forEach(function(avatar){ avatar.removeAttribute("data-emotion"); avatar.style.boxShadow = ""; });
     return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
@@ -9879,8 +9932,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         else if(ev === "turn.completed" && data.turnId === tid){
           /* 05：只有这个事件（服务端确认完成）才允许进入完成态（落缓存 / 反馈 / 朗读） */
           completed = true;
+          if(pendingEmotion && S.activeConv === convId){ showEmotionCue(pendingEmotion); }
           if(data.messageId){ b.wrap.setAttribute("data-mid", data.messageId); }
           b.wrap.removeAttribute("data-chat-pending"); b.wrap._fbTarget = "chat_reply";
+        }
+        else if(ev === "emotion.updated" && data.turnId === tid && S.activeConv === convId && !ctl.signal.aborted){
+          pendingEmotion = data.emotion;
+          if(completed){ showEmotionCue(pendingEmotion); }
         }
         else if(ev === "message.delta"){
           if(!gotDelta){ gotDelta = true; if(b.typing.parentNode){ b.typing.remove(); } b.wrap.classList.add("streaming"); if(streamWrap === b.wrap){ setAvatarState("speaking"); } }

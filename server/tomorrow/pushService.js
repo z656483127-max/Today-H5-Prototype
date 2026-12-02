@@ -368,7 +368,18 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
           continue;
         }
         try {
-          const res = await fetchImpl(req.url, { method: req.method, headers: req.headers, body: req.body });
+          const controller = new AbortController();
+          const configured = Number(env.PUSH_TRANSPORT_TIMEOUT_MS);
+          const timeoutMs = Number.isFinite(configured) && configured > 0 ? Math.min(configured, 60000) : 15000;
+          let timer;
+          let res;
+          try {
+            const timeout = new Promise((_, reject) => {
+              timer = setTimeout(() => { controller.abort(); reject(new Error('push.transport_timeout')); }, timeoutMs);
+            });
+            res = await Promise.race([fetchImpl(req.url, { method: req.method, headers: req.headers, body: req.body, signal: controller.signal }), timeout]);
+          } finally { clearTimeout(timer); }
+          if (res?.body) res.body.cancel().catch(() => {});
           if (res && (res.status === 404 || res.status === 410)) {
             if (this.removeSubscription({ actor, endpoint: s.endpoint }).removed) removed += 1;
           } else if (res && res.status >= 200 && res.status < 300) {

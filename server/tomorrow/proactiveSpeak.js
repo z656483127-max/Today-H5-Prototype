@@ -1,3 +1,4 @@
+import { evaluateCondition } from './conditionEngine.js';
 // proactiveSpeak.js — A2 主动涌现式呈现（M3/O10）的评估层（纯判断：不写盘、不派发、不 bump 配额）。
 //
 // 依据（冻结反例 ds-post-proactive.test.mjs 文件头契约）：
@@ -116,9 +117,9 @@ function dueCandidates(tasks, now) {
     if (task.dueAt === null || task.dueAt === undefined) continue;
     const dueAt = Number(task.dueAt);
     if (!Number.isFinite(dueAt)) continue;
-    if (now >= dueAt - DUE_AHEAD_MS && now < dueAt) {
+    if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.ahead', ctx: { dueAt }, now }).satisfied) {
       rows.push({ kind: 'proposal', taskId: task.id, ref: task.id, dueAt, task });
-    } else if (now >= dueAt && now <= dueAt + DUE_TRAIL_MS) {
+    } else if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now }).satisfied) {
       rows.push({ kind: 'reminder', taskId: task.id, ref: task.id, dueAt, task });
     }
   }
