@@ -17,11 +17,11 @@ function addFiles(layer, names) {
 }
 addFiles(4, ['application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
-addFiles(3, ['readModels/briefContext', 'readModels/feed']);
+addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold']);
 // Gates model/rule/fallback and checks anchors; it never reads persisted state.
 addFiles(2, ['readModels/layoutProfile']);
 addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed', 'presentation/feedResponse',
-  'contracts/notificationAction', 'judge/notificationGate']);
+  'contracts/notificationAction', 'presentation/notificationHold']);
 addFiles('shared-contract', ['contracts/cardFeedback', 'contracts/feedbackAxes', 'contracts/layoutSuggestions']);
 additions.set('lib/contracts/messageReactions.cjs', 'shared-contract');
 

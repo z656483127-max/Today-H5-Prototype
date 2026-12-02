@@ -11,7 +11,9 @@ const modelUses = new Set(['dynamicLayout','fourSelf','memoryExtract','patternL2
 
 export function p0Violation(source, target) {
   if (source === domain+'events/ingest.js' && storage.test(target)) return 'P0-1';
-  if ((source.startsWith(domain+'judge/') || storage.test(source) || source === domain+'messageReactions.js') &&
+  // The L4 brake workflow owns manual overrides and assembles their response. Routes must still call a service.
+  const storageOwner = storage.test(source) && source !== domain+'brake.js';
+  if ((source.startsWith(domain+'judge/') || storageOwner || source === domain+'messageReactions.js') &&
       (presentation.test(target) || /^(?:public|components|app)\//.test(target))) return 'P0-3';
   if (coreRoutes.has(source) && (storage.test(target) || target.startsWith(domain+'judge/'))) return 'P0-4';
   if (source.startsWith(domain+'judge/') && /^server\/tomorrow\/brake(?:Policy)?\.js$/.test(target)) return 'P0-5';

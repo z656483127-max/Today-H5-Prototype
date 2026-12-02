@@ -5,13 +5,11 @@ originalScope L1->L3 server/tomorrow/rules.js -> server/tomorrow/evidenceChain.j
 originalScope L1->L3 server/tomorrow/voiceNotes.js -> server/tomorrow/feedback.js
 originalScope L1->L3 server/tomorrow/x9Feed.js -> server/tomorrow/feedback.js
 originalScope L2->L4 server/tomorrow/memory/tier.js -> server/tomorrow/memoryDecay.js
-originalScope L2->L5 server/tomorrow/judge/decide.js -> server/tomorrow/judge/notificationGate.js
 originalScope L4->L2 server/tomorrow/application/feedback.js -> server/tomorrow/feedbackShadow.js
 originalScope L4->L2 server/tomorrow/application/layoutProfile.js -> server/tomorrow/readModels/layoutProfile.js
 originalScope L4->L2 server/tomorrow/application/wakes.js -> server/tomorrow/judge/wakeStore.js
 originalScope L4->L2 server/tomorrow/automationScheduler.js -> server/tomorrow/candidatePipeline.js
 originalScope L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/candidatePipeline.js
-originalScope L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/judge/decide.js
 originalScope L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/suppression.js
 originalScope L4->L2 server/tomorrow/runService.js -> server/tomorrow/candidatePipeline.js
 originalScope L4->L2 server/tomorrow/runService.js -> server/tomorrow/memoryContext.js
@@ -159,13 +157,11 @@ complete L1->L3 server/tomorrow/x9Feed.js -> server/tomorrow/feedback.js
 complete L1->L4 lib/llm.js -> server/tomorrow/billing/providerDispatch.js
 complete L1->L4 server/tomorrow/capabilities/search-paid/index.js -> server/tomorrow/billing/providerDispatch.js
 complete L2->L4 server/tomorrow/memory/tier.js -> server/tomorrow/memoryDecay.js
-complete L2->L5 server/tomorrow/judge/decide.js -> server/tomorrow/judge/notificationGate.js
 complete L4->L2 server/tomorrow/application/feedback.js -> server/tomorrow/feedbackShadow.js
 complete L4->L2 server/tomorrow/application/layoutProfile.js -> server/tomorrow/readModels/layoutProfile.js
 complete L4->L2 server/tomorrow/automationScheduler.js -> server/tomorrow/candidatePipeline.js
 complete L4->L2 server/tomorrow/automationScheduler.js -> server/tomorrow/events/identity.js
 complete L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/candidatePipeline.js
-complete L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/judge/decide.js
 complete L4->L2 server/tomorrow/brakePolicy.js -> server/tomorrow/suppression.js
 complete L4->L2 server/tomorrow/guardianQuota.js -> server/tomorrow/events/identity.js
 complete L4->L2 server/tomorrow/pushGuardian.js -> server/tomorrow/events/identity.js

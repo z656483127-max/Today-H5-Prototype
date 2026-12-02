@@ -9,16 +9,16 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
-import { withBrake as describeHold } from './notificationGate.js';
+import { readTaskSignals } from '../readModels/notificationHold.js';
+import { taskSuppression } from './notificationPolicy.js';
+export { notificationHoldForTask } from '../readModels/notificationHold.js';
 import { judge4, importanceOf, formOf, ENGINE, PARAMS, LABEL, VERDICT_TO_DECISION } from './judge4.js';
 import { tagsOfTask } from './itemTags.js';
 import { tagBehavior } from './behaviorTag.js';
 import { reasonOf, groupOf, SILENT_GROUPS } from './reasons/catalog.js';
 import { createWakeStore } from './wakeStore.js';
-import { shadowFor, topicTextOfTask } from '../feedbackShadow.js';
+import { shadowFor } from '../feedbackShadow.js';
 import { applyFeedbackDecision } from '../feedbackDecision.js';
-import { checkSuppression } from '../suppression.js';
-import { effectiveTaskState } from '../preferences.js';
 import { inferCapacity } from '../capacityInfer.js';
 import { SCENES } from '../sceneContext.js';
 import { buildDayState } from './dayState.js';
@@ -112,48 +112,10 @@ export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressio
   };
 }
 
-function taskPresentationSignals(t, { fbS, actor, now }) {
-  const task = { taskId: t.id, actor };
-  const tsRec = fbS.getTaskState(task) || { state: 'pending' };
-  const taskState = effectiveTaskState(tsRec, now);
-
-  const kinds = fbS.feedbackKindsFor(task);
-  const dis = t.disposition || 'pending';
-  const deferred = taskState === 'deferred' || dis === 'deferred';
-  let drop = null;
-  if (t.status !== 'succeeded') drop = { code: 'EXEC_FAILED', text: '执行状态：' + t.status };
-  else if (kinds.includes('dismiss')) drop = { code: 'USER_DISMISS', text: '你的显式反馈「忽略」，优先于参数判断' };
-  else if (kinds.includes('not_interested')) drop = { code: 'USER_NOT_INTERESTED', text: '你的显式反馈「不感兴趣」，优先于参数判断' };
-  return { tsRec, taskState, kinds, dis, deferred, drop };
-}
-
-function taskSuppression(task, { suppressionRules, now }) {
-  const themeText = topicTextOfTask(task);
-  return checkSuppression(suppressionRules, { taskId: task.id, theme: themeText, topic: themeText }, { now });
-}
-
-// 手动「现在就看」只作用于页面呈现，主动通知仍尊重显式延后。
-export function notificationHoldForTask(t, ctx, describe = describeHold) {
-  return describe(t?.id, rawNotificationHoldForTask(t, ctx));
-}
-
-function rawNotificationHoldForTask(t, ctx) {
-  const { taskState, kinds, deferred, drop } = taskPresentationSignals(t, ctx);
-  if (taskState === 'muted') return { hold: true, code: 'user_muted', reason: reasonOf('MUTED').text };
-  const hit = taskSuppression(t, ctx);
-  if (hit.blocked) {
-    return { hold: true, code: 'suppressed', reason: '屏蔽链：' + (hit.reason || '命中') + '（可撤回）' };
-  }
-  const code = drop?.code || (deferred ? 'USER_DEFERRED' : null);
-  if (!code) return null;
-  const reason = reasonOf(code, { status: t.status, alsoNotInterested: kinds.includes('not_interested') });
-  return { hold: true, code: code.toLowerCase(), reason: reason.text };
-}
-
 // 单条任务 → feed 条目（null = 不进 feed：禁提）。
 export function decideTask(t, ctx) {
   const { fbS, actor, now } = ctx;
-  const { tsRec, taskState, kinds, dis, deferred, drop } = taskPresentationSignals(t, ctx);
+  const { tsRec, taskState, kinds, dis, deferred, drop } = readTaskSignals(t, ctx);
   const brake = ctx.brakeReviews?.get(t.id);
   const manualOverride = brake?.overridden === true && brake.hold === false && t.status === 'succeeded';
   if (taskState === 'muted' && !manualOverride) return null; // ①

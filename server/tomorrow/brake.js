@@ -3,8 +3,8 @@ import path from 'node:path';
 import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
 
-import { brakeRecordOf } from './judge/notificationGate.js';
-export { BRAKE_RULES, brakeRuleForCode, brakeRecordOf, withBrake } from './judge/notificationGate.js';
+import { brakeRecordOf } from './presentation/notificationHold.js';
+export { BRAKE_RULES, brakeRuleForCode, brakeRecordOf, withBrake } from './presentation/notificationHold.js';
 
 const validId = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 512 && !value.includes('\0');
 const fail = () => ({ok:false,code:'brake.storage_error',message:'刹车协商记录不可用，请稍后重试'});

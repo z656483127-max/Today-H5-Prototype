@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createBrakeStore, withBrake } from './brake.js';
-import { notificationHoldForTask } from './judge/decide.js';
+import { notificationHoldForTask } from './readModels/notificationHold.js';
 import { screenEntry } from './pushService.js';
 import { candidatePipelineEnabled, readRoutedTasks } from './candidatePipeline.js';
 import { storeForOwner } from './authn/ownerStore.js';

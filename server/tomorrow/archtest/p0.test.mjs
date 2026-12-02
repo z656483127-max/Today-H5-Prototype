@@ -17,6 +17,9 @@ test('architecture rules distinguish data stores, presentation and concrete prov
   for (const [rule, source, target] of [
     ['P0-1',domain+'events/ingest.js','server/store/sqlite.js'],
     ['P0-3',domain+'judge/decide.js',domain+'presentation/feed.js'],
+    ['P0-3',domain+'judge/notificationPolicy.js',domain+'presentation/notificationHold.js'],
+    ['P0-3',domain+'readModels/notificationHold.js',domain+'presentation/notificationHold.js'],
+    [null,domain+'brake.js',domain+'presentation/notificationHold.js'],
     ['P0-3',domain+'feedback.js','public/tomorrow-reactions.js'],
     ['P0-4','app/api/tomorrow/tasks/[taskId]/state/route.js',domain+'authn/ownerStore.js'],
     ['P0-4','app/api/tomorrow/feed/route.js',domain+'judge/decide.js'],
