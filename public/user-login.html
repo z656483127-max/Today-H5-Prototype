@@ -1,0 +1,1627 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Tomorrow · 登录</title>
+<!--
+════════════════════════════════════════════════════════════════════════════
+  界面名：Tomorrow 登录页（/login）· 内测用登录壳子
+  版本：tokens v0.3 · 与 tomorrow-h5-ui（纯净版）同一套令牌与质感
+  2026-12-03：验证码登录改为分两步（先手机号点发送验证码，再输 6 位码登录），一步只做一件事
+  文件性质：单文件自包含，内联 CSS / JS，零外部依赖，可直接整页插入。
+  本页性质：用户端登录页（已接后端）—— 密码登录走 /api/auth/login/password，
+  登录成功跳 /tomorrow.html；短信验证码后端未接入（内测暂用密码登录）。
+  工作区、不进主界面、不做引导。登录成功就停在本页（圆球庆祝 +
+  欢迎语），后续跳转等后端接好后由宿主接管。
+
+  ── 交付附注（商用合规留档）──────────────────────────────────
+    本设计为原创；图形为纯 CSS 自绘，无外部图片；字体为系统字体
+    栈，无外部字体；无第三方产品名。
+
+  ── 流程状态机（只有 login，含成功态）──────────────────────────
+    login ──登录成功──▶ login·success（停在本页，不跳转）
+      └── 庆祝动画 0.9s + 欢迎语 ──┘
+
+    login（两种方式，分段切换，默认「验证码」）：
+      ① 手机号 + 短信验证码（分两步）：第一步输手机号点「发送验证码」，第二步输 6 位码登录
+         - 发送验证码：手机号格式不对 → 行内红字，不发码
+         - 发码后 60 秒倒计时，倒计时内按钮禁用并显示剩余秒数
+      ② 账号密码：账号（手机号 / 邮箱）/ 密码（眼睛显隐）/ 记住我 / 忘记密码
+      通用状态：
+        - 输入为空或未填完 → 登录按钮禁用
+        - 格式错误 → 对应输入框下方行内红字 + 输入框描边变红，不用 toast
+        - 登录中 → 按钮 loading 转圈、文案「登录中…」、全表单禁用、防重复提交
+        - 登录失败 → 行内红字明确说原因（文案照《多账号前端设计说明》第四节）：
+            · 验证码不对，再试一次（验证码框下方红字）
+            · 账号或密码不对，再试一次（密码框下方红字，不区分账号 / 密码错）
+            · 尝试次数太多，5 分钟后再试（行内提示 + 按钮禁用，5 分钟倒计时）
+            · 限流 429 → 同「尝试次数太多」处理；发码 429 → 验证码框下提示
+        - 会话过期 → 回到本页时顶部条提示「登录已过期，请重新登录」
+          （演示：地址带 ?expired=1 打开本页即可见；接后端后任意接口
+          401 调 showSessionExpired() 显示，本文件已实现）
+        - 忘记密码 → 行内展开说明：联系管理员重置，或改用验证码登录
+      登录成功：圆球庆祝（弹跳 + 开心眼 + 腮红 + 光晕扩散，0.9s），
+      欢迎语按时间切换（白天「欢迎回来，今天也陪着你」／夜里「欢迎
+      回来，月亮替太阳守着你」），然后停在本页成功态，不跳转、
+      不进任何界面。本页没有引导、工作区、主界面这几步。
+
+  ── 动态日月 Living Orb ──────────────────────────────────────────
+    - 常驻生命感：呼吸缩放 + 上下浮动 6s 一循环，光晕同周期呼吸；
+      太阳形态：光线层极慢旋转（90s 一圈）；月亮形态：周围星尘闪烁。
+      动效只在圆球与光晕上，表单保持安静克制。
+    - 眼睛：JS 随机 4–6s 眨一次；视线跟随 —— 聚焦手机号 / 验证码输入框
+      时眼睛微微下看；验证码满 6 位格式正确时变开心弯弯眼；
+      点「发送验证码」圆球小跳一下（0.45s）；登录成功庆祝动画（见上）。
+    - 输入反馈（圆球对每一步输入都有回应，动效只在圆球与输入框上，
+      不拖慢流程、无开场表演动画）：
+      · 手机号：视线随已输入位数横移；输满 11 位且格式对 → 开心眼 +
+        框下轻声肯定「看起来不错」。
+      · 密码：聚焦即礼貌闭眼（.shy），输入时保持闭眼安静；点眼睛显隐
+        显示密码时偷看一眼（.peek，约 1.1s 后闭回）。
+      · 验证码：每填一位眼睛亮一点（box-shadow 光晕递增），视线跟一位；
+        发码成功 → 框下暖文案「验证码已发送，N 秒后可重发」随倒计时更新。
+      · 输错：圆球垂眼（.droopy）+ 轻轻摇头（.shake），验证码文案用
+        「别着急，验证码不对，再试一次」；密码文案仍照文案表。
+      · 登录中：圆球思考态（.thinking，眼睛上看 + 轻摇摆），不只按钮转圈。
+      · 登录成功：弹跳 + 开心眼 + 腮红（.blush）+ 光晕扩散收尾，欢迎语
+        按时间切到「欢迎回来，今天也陪着你」／「欢迎回来，月亮替太阳
+        守着你」，停在本页成功态，不跳转。
+      · 记住我 / 忘记密码 / 显隐按钮：:active 轻微缩放按压反馈。
+      · prefers-reduced-motion：摇头 / 弹跳 / 摇摆 / 眨眼全停，姿态
+        （闭眼 / 垂眼 / 开心眼 / 腮红）直接切换，流程不等待动画。
+    - 日月形态跟随明暗：浅色 = 太阳，深色 = 月亮；系统切换或手动点
+      右上角太阳 / 月亮按钮时，两层球面交叉淡化变形过渡 0.6s，不硬切；
+      点切换按钮时圆球小跳一下回应。
+    - 入场：页面打开时圆球像日出一样升起（上浮 + 淡入，0.85s），
+      表单随后轻微上浮淡入，1 秒内全部落位，不挡输入；标题问候按
+      时间走（早上好 / 下午好 / 晚上好 / 夜深了）。
+    - 更多反馈触点：勾选「记住我」圆球小跳回应；验证码倒计时带
+      进度环 + 呼吸感；验证码填满 6 位且格式对 → 输入框边微光确认；
+      登录按钮按压有回弹（spring 曲线）。
+    - prefers-reduced-motion：只保留呼吸，其余动效（旋转 / 闪烁 /
+      眨眼 / 跳跃 / 庆祝 / 入场）全部停掉，姿态直接切换。
+    - 键盘弹起（任一输入框 focus）：圆球缩小上收，不挡输入框与登录
+      按钮；收起键盘恢复。
+
+  ── 断点 ────────────────────────────────────────────────────────
+    - 360 / 390 手机：卡片通栏、无边框感，左右内边距 24px
+    - 768 平板：卡片居中，最大宽 420px，轻边框
+    - ≥1024 桌面：居中白卡，最大宽 400px，极轻阴影，上下留白大；
+      卡片背后有随时间段变化的天空渐变 + 日月柔光，卡片本身不变
+    - ≤380 宽：验证码按钮与前缀收紧；≤720 高（约 667 矮屏）：圆球
+      缩到 64px、标题 22px，保证登录按钮不被顶到折叠线下
+
+  ── UI 加强（本轮）────────────────────────────────────────────
+    - 对比度：slogan / 法律文案改用 --text-2；小字号橙色文字用
+      --accent-text #A84E0E（白 / 灰底约 4.9:1，过 WCAG AA；原
+      #D96F27 约 3.4:1 不达标）；禁用按钮下方有提示「填完手机号
+      和验证码即可登录」，填完自动消失（保留禁用模式）。
+    - 死文本清零：《用户协议》《隐私政策》是真按钮，打开页内弹窗
+      （内测占位文案）；「请联系管理员开通」可点开说明；验证码页
+      补「收不到验证码？」入口，与密码页「忘记密码？」对称。
+    - 主题按钮显示目标状态（浅色显月亮、深色显太阳，aria-label
+      同步）；手机号输入自动 3-4-4 分组，提交仍用原始 11 位；
+      倒计时环放大到 26px、呼吸透明度不低于 .72、倒计时文字用
+      --text-2；成功态圆球落对勾 + 收尾文案「已登录 · 内测壳子
+      到此为止」。
+    - 无障碍：分段切换带 aria-controls / tabpanel 与左右方向键
+      导航；密码框带 Caps Lock 提示。背景在所有宽度上都有随时间
+      段（data-sky）与日月状态走的极淡天空渐变，表单区保持安静。
+    - 截图复核打磨：slogan 只在两个语义段之间断行（.nw 不换行），
+      360px 下不再剩单字一行；顶部横条（过期 / 锁定）显示时 body
+      加 .has-banner，页面底部留 76px 空隙，法律行不贴折叠线；
+      任一字段报错显示时报错态优先（updateHappy 先查 .invalid），
+      圆球不摆开心眼 / 腮红；第 5 次失败进锁定时同样走垂眼 + 轻摇
+      反应，并清掉验证码框残留的 code-ok 绿光。
+
+  ── 缓存与账号隔离（硬规则，照《多账号前端设计说明》第五节）──────
+    - 一个账号 = 一个独立数据域（ownerId）；所有本地缓存 key 必须带
+      账号前缀：tomorrow:v1:<ownerId>:<key>（如 …:chat / …:memory /
+      …:token）。禁止无前缀的全局 key，禁止跨账号复用任何本机状态
+      （聊天、卡片已读 / 隐藏、记忆、草稿、语音笔记列表）。
+    - 登出 / 切换账号：按当前 ownerId 前缀清理本机缓存后回登录页；
+      B 登录后只拉 B 的数据，绝不闪现 A 的聊天 / 卡片 / 记忆残留。
+    - 多账号是服务端开关：开关关闭时不插入本页，现有单用户演示的
+      外观与行为完全不变；本页只在开关打开时作为 /login 使用。
+    - 会话过期：任意接口 401 → 清会话 → 回 /login 并显示顶部条
+      「登录已过期，请重新登录」；服务端数据不清，只清本机会话。
+
+  ── 接口合同（只写合同，不实现调用；下方 JS 中 TomorrowAuth 为空壳）──
+    发码   POST /api/auth/sms/send
+           req  { phone: string }                       // 11 位，不带 +86
+           res  { cooldown: number }                    // 秒，前端按此倒计时
+           err  { code: 'PHONE_INVALID' | 'SMS_TOO_FREQUENT' }
+    验证码登录 POST /api/auth/login/sms
+           req  { phone: string, code: string, remember: boolean }
+    密码登录   POST /api/auth/login/password
+           req  { account: string, password: string, remember: boolean }
+           res  { token: string, refreshToken: string,
+                  user: { id, ownerId, name, phone } }
+           err  { code: 'CODE_INVALID'        → 验证码不对，再试一次
+                        'ACCOUNT_NOT_FOUND'  → 与密码错合并显示（见下）
+                        'PASSWORD_WRONG'     → 与账号错合并显示：
+                                               「账号或密码不对，再试一次」
+                        'TOO_MANY_ATTEMPTS'  → 尝试次数太多，5 分钟后再试
+                        'RATE_LIMITED'       → HTTP 429，同上锁定处理 }
+
+  ── 给 DSH 的插入说明 ───────────────────────────────────────────
+    1. 本页是内测用登录壳子：作为 /login 路由整页插入宿主应用即可，
+       不调真实接口、不写任何存储，登录成功停在本页成功态。
+    2. 后端接好后由宿主接管登录成功后的跳转：把下方 TomorrowAuth
+       空壳换成合同里的接口调用，登录成功回调里由宿主决定去向；
+       本页自身不跳转、不进工作区、不进主界面、不做引导。
+    3. token 存哪（宿主侧）：key 必须带 ownerId 前缀
+       tomorrow:v1:<ownerId>:token；勾选「记住我」→ localStorage，
+       未勾选 → sessionStorage（值含 refreshToken）。
+    4. 登出 / 会话过期（宿主侧）：清当前 ownerId 前缀的全部本机缓存
+       + 清会话 → 回 /login；任意接口 401 时调 showSessionExpired()
+       显示顶部「登录已过期，请重新登录」。
+    5. 变量名沿用 tokens v0.3（--bg / --surface / --text /
+       --hairline / --accent …），不要另起一套。
+════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+  /* ── Tokens v0.3（与主应用同名同义） ─────────────────────────── */
+  :root{
+    --bg:#F6F6F4;
+    --surface:#FFFFFF;
+    --surface-2:#F1F1EE;
+    --surface-3:#E9E9E5;
+    --text:#1B1B18;
+    --text-2:#6E6E66;
+    --text-3:#A3A39A;
+    --hairline:rgba(27,27,24,.09);
+    --hairline-strong:rgba(27,27,24,.16);
+    --accent:#D96F27;
+    --accent-pressed:#C2611D;
+    --accent-soft:rgba(217,111,39,.10);
+    --accent-text:#A84E0E; /* 小字号橙色文字专用：在白 / 灰底上过 WCAG AA（原 #D96F27 仅约 3.4:1） */
+    --sky-top:#FBF0DC;    /* 背景顶部天空色，随时间段由 data-sky 切换 */
+    --danger:#D92D20;
+    --danger-soft:rgba(217,45,32,.07);
+    --success:#1F9D66;
+    /* 日月球面（常数，不随主题变；形态由 body.orb-moon 切换） */
+    --sun-hi:#FFEFC2;
+    --sun-mid:#FFC46B;
+    --sun-lo:#F0922F;
+    --sun-glow:rgba(245,158,11,.38);
+    --sun-eye:#5B3A14;
+    --moon-hi:#FBF4DF;
+    --moon-mid:#EAD9B4;
+    --moon-lo:#C9B183;
+    --moon-glow:rgba(234,217,180,.30);
+    --moon-eye:#4A3E26;
+    --shadow-card:0 1px 2px rgba(27,27,24,.04),0 12px 40px rgba(27,27,24,.07);
+    --radius-card:28px;
+    --radius-pill:999px;
+    --radius-input:16px;
+    --spring:cubic-bezier(.32,1.25,.36,1);
+    --ease:cubic-bezier(.25,.8,.35,1);
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0E0E0D;
+      --surface:#171716;
+      --surface-2:#1F1F1D;
+      --surface-3:#2A2A27;
+      --text:#F2F1EC;
+      --text-2:#A8A8A0;
+      --text-3:#6E6E66;
+      --hairline:rgba(242,241,236,.10);
+      --hairline-strong:rgba(242,241,236,.20);
+      --accent:#E8863B;
+      --accent-pressed:#D97730;
+      --accent-soft:rgba(232,134,59,.13);
+      --danger:#FF6B5E;
+      --danger-soft:rgba(255,107,94,.10);
+      --shadow-card:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0E0E0D;
+    --surface:#171716;
+    --surface-2:#1F1F1D;
+    --surface-3:#2A2A27;
+    --text:#F2F1EC;
+    --text-2:#A8A8A0;
+    --text-3:#6E6E66;
+    --hairline:rgba(242,241,236,.10);
+    --hairline-strong:rgba(242,241,236,.20);
+    --accent:#E8863B;
+    --accent-pressed:#D97730;
+    --accent-soft:rgba(232,134,59,.13);
+    --danger:#FF6B5E;
+    --danger-soft:rgba(255,107,94,.10);
+    --shadow-card:0 1px 2px rgba(0,0,0,.4),0 12px 40px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+
+  /* 天空色：随时间段（data-sky）与明暗切换；深色下橙色文字沿用 --accent（已过 AA） */
+  :root[data-sky="day"]{--sky-top:#E9F0F2}
+  :root[data-sky="dusk"]{--sky-top:#F8DCC3}
+  :root[data-sky="night"]{--sky-top:#E2E5EE}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){--sky-top:#12151D;--accent-text:#E8863B}
+    :root:not([data-theme="light"])[data-sky="dawn"]{--sky-top:#191410}
+    :root:not([data-theme="light"])[data-sky="day"]{--sky-top:#0F141C}
+    :root:not([data-theme="light"])[data-sky="dusk"]{--sky-top:#1A130D}
+    :root:not([data-theme="light"])[data-sky="night"]{--sky-top:#090C14}
+  }
+  :root[data-theme="dark"]{--sky-top:#12151D;--accent-text:#E8863B}
+  :root[data-theme="dark"][data-sky="dawn"]{--sky-top:#191410}
+  :root[data-theme="dark"][data-sky="day"]{--sky-top:#0F141C}
+  :root[data-theme="dark"][data-sky="dusk"]{--sky-top:#1A130D}
+  :root[data-theme="dark"][data-sky="night"]{--sky-top:#090C14}
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+    background-color:var(--bg);
+    background-image:linear-gradient(180deg,var(--sky-top) 0%,transparent 62%);
+    color:var(--text);
+    font-size:15px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+    min-height:100dvh;
+    transition:background .6s var(--ease);
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+  input{font:inherit;color:inherit}
+  button:focus-visible,a:focus-visible,input:focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px;
+  }
+
+  /* ── 顶部工具行：主题切换 ─────────────────────────────────────── */
+  .topbar{
+    position:fixed;top:0;right:0;z-index:20;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 0 0;
+  }
+  .theme-btn{
+    width:44px;height:44px;border-radius:var(--radius-pill);
+    display:flex;align-items:center;justify-content:center;
+    color:var(--text-2);
+    transition:background .2s var(--ease),transform .15s var(--ease);
+  }
+  .theme-btn:active{transform:scale(.94)}
+  .theme-btn svg{width:21px;height:21px}
+  /* 显示的是「点下去会去的状态」：浅色显示月亮，深色显示太阳 */
+  .theme-btn .icon-sun{display:none}
+  :root[data-theme="dark"] .theme-btn .icon-sun{display:block}
+  :root[data-theme="dark"] .theme-btn .icon-moon{display:none}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme]) .theme-btn .icon-sun{display:block}
+    :root:not([data-theme]) .theme-btn .icon-moon{display:none}
+    :root[data-theme="light"] .theme-btn .icon-sun{display:none}
+    :root[data-theme="light"] .theme-btn .icon-moon{display:block}
+  }
+
+  /* ── 版式 ─────────────────────────────────────────────────────── */
+  .page{
+    min-height:100dvh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:56px 0 calc(28px + env(safe-area-inset-bottom));
+  }
+  /* 顶部横条（会话过期 / 锁定）出现时内容变高：底部多留空隙，
+     法律行不贴折叠线，滚动可达 */
+  body.has-banner .page{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .card{
+    width:100%;max-width:480px;position:relative;z-index:1;
+    padding:8px 24px 0;
+    transition:padding .3s var(--ease),background .6s var(--ease);
+  }
+  @media (min-width:600px){
+    .page{padding:72px 20px 48px}
+    .card{
+      max-width:420px;background:var(--surface);
+      border:1px solid var(--hairline);border-radius:var(--radius-card);
+      box-shadow:var(--shadow-card);
+      padding:40px 36px 32px;
+    }
+  }
+  @media (min-width:1024px){
+    .card{max-width:400px;padding:44px 36px 34px}
+    /* 桌面存在感：卡片背后一团随日月走的柔光，天空渐变在 body 上，卡片本身不变 */
+    .page{position:relative}
+    .page::before{
+      content:"";position:absolute;top:5%;left:50%;transform:translateX(-50%);
+      width:min(800px,92vw);height:560px;border-radius:50%;pointer-events:none;
+      background:radial-gradient(closest-side,var(--sun-glow),transparent 72%);opacity:.38;
+    }
+    body.orb-moon .page::before{background:radial-gradient(closest-side,var(--moon-glow),transparent 72%)}
+  }
+
+  /* ── Living Orb：动态日月 ─────────────────────────────────────── */
+  .hero{text-align:center;margin-bottom:26px;transition:margin .3s var(--ease)}
+  .orb-wrap{
+    width:88px;height:88px;margin:0 auto 16px;position:relative;
+    transition:width .3s var(--spring),height .3s var(--spring),margin .3s var(--ease);
+  }
+  /* 光晕：跟随呼吸 */
+  .orb-halo{
+    position:absolute;inset:-26%;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,var(--sun-glow) 0%,transparent 62%);
+    animation:halo-breathe 6s ease-in-out infinite;
+    transition:background .6s var(--ease);
+  }
+  body.orb-moon .orb-halo{background:radial-gradient(circle,var(--moon-glow) 0%,transparent 62%)}
+  @keyframes halo-breathe{0%,100%{transform:scale(.94);opacity:.75}50%{transform:scale(1.07);opacity:1}}
+  /* 太阳光线：极慢旋转，月亮形态淡出 */
+  .orb-rays{
+    position:absolute;inset:-17%;border-radius:50%;pointer-events:none;
+    background:repeating-conic-gradient(from 0deg,rgba(245,158,11,.34) 0deg 5deg,transparent 5deg 30deg);
+    -webkit-mask-image:radial-gradient(circle,transparent 56%,#000 60%,#000 76%,transparent 82%);
+            mask-image:radial-gradient(circle,transparent 56%,#000 60%,#000 76%,transparent 82%);
+    animation:rays-spin 90s linear infinite;
+    opacity:1;transition:opacity .6s var(--ease);
+  }
+  body.orb-moon .orb-rays{opacity:0}
+  @keyframes rays-spin{to{transform:rotate(360deg)}}
+  /* 月亮星尘：月亮形态才闪烁 */
+  .orb-stars{position:absolute;inset:-14%;pointer-events:none;opacity:0;transition:opacity .6s var(--ease)}
+  body.orb-moon .orb-stars{opacity:1}
+  .orb-stars i{
+    position:absolute;width:3px;height:3px;border-radius:50%;
+    background:#F3E5C0;opacity:.25;
+    animation:star-twinkle 2.8s ease-in-out infinite;
+  }
+  .orb-stars i:nth-child(1){top:6%;left:16%}
+  .orb-stars i:nth-child(2){top:0;right:22%;animation-delay:.7s;width:2px;height:2px}
+  .orb-stars i:nth-child(3){top:34%;right:-2%;animation-delay:1.3s}
+  .orb-stars i:nth-child(4){bottom:10%;right:12%;animation-delay:.4s;width:2px;height:2px}
+  .orb-stars i:nth-child(5){bottom:2%;left:26%;animation-delay:1.8s}
+  .orb-stars i:nth-child(6){top:22%;left:-3%;animation-delay:2.2s;width:2px;height:2px}
+  @keyframes star-twinkle{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.95;transform:scale(1.25)}}
+  /* 呼吸层：缩放 + 浮动 6s */
+  .orb-breathe{width:100%;height:100%;animation:orb-breathe 6s ease-in-out infinite}
+  @keyframes orb-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5px) scale(1.035)}}
+  /* 小跳 / 庆祝：临时替换呼吸动画，结束后自动恢复 */
+  .orb-wrap.hop .orb-breathe{animation:orb-hop .45s var(--spring)}
+  @keyframes orb-hop{0%{transform:translateY(0) scale(1)}38%{transform:translateY(-11px) scale(1.04)}72%{transform:translateY(1px) scale(.99)}100%{transform:translateY(0) scale(1)}}
+  .orb-wrap.celebrate .orb-breathe{animation:orb-celebrate .9s var(--ease)}
+  @keyframes orb-celebrate{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-13px) scale(1.07)}70%{transform:translateY(-9px) scale(1.04)}100%{transform:translateY(0) scale(1)}}
+  .orb-wrap.celebrate .orb-halo{animation:halo-burst .9s ease-out}
+  @keyframes halo-burst{0%{transform:scale(.9);opacity:.8}45%{transform:scale(1.65);opacity:1}100%{transform:scale(1);opacity:.85}}
+  /* 球体：日月两层交叉淡化变形 */
+  .orb{
+    width:100%;height:100%;border-radius:50%;position:relative;
+    box-shadow:0 10px 28px var(--sun-glow),inset 0 -8px 16px rgba(120,60,0,.10),inset 0 6px 12px rgba(255,255,255,.45);
+    transition:box-shadow .6s var(--ease);
+  }
+  body.orb-moon .orb{box-shadow:0 10px 28px var(--moon-glow),inset 0 -8px 16px rgba(90,70,20,.10),inset 0 6px 12px rgba(255,255,255,.5)}
+  .orb-face{position:absolute;inset:0;border-radius:50%;transition:opacity .6s var(--ease)}
+  .face-sun{background:radial-gradient(circle at 34% 28%,var(--sun-hi) 0%,var(--sun-mid) 52%,var(--sun-lo) 100%);opacity:1}
+  .face-moon{background:radial-gradient(circle at 34% 28%,var(--moon-hi) 0%,var(--moon-mid) 52%,var(--moon-lo) 100%);opacity:0}
+  body.orb-moon .face-sun{opacity:0}
+  body.orb-moon .face-moon{opacity:1}
+  /* 眼睛：视线用 --gx / --gy 变量驱动，JS 眨眼加 .blink */
+  .orb .eye{
+    position:absolute;top:44%;width:7px;height:10px;border-radius:4px;z-index:2;
+    background:var(--sun-eye);
+    transform:translate(var(--gx,0px),var(--gy,0px));
+    transition:transform .35s var(--ease),background .6s var(--ease);
+  }
+  body.orb-moon .orb .eye{background:var(--moon-eye)}
+  .orb .eye.left{left:31%}
+  .orb .eye.right{right:31%}
+  .orb.blink .eye{animation:blink-once .22s ease-in-out}
+  @keyframes blink-once{
+    0%,100%{transform:translate(var(--gx,0px),var(--gy,0px)) scaleY(1)}
+    45%,55%{transform:translate(var(--gx,0px),var(--gy,0px)) scaleY(.06)}
+  }
+  /* 开心眼：弯弯眼 */
+  .orb.happy .eye{
+    width:11px;height:6px;background:transparent !important;
+    border:2.6px solid var(--sun-eye);border-bottom:0;
+    border-radius:12px 12px 0 0;
+  }
+  body.orb-moon .orb.happy .eye{border-color:var(--moon-eye)}
+  .orb.happy .eye.left{left:28%}
+  .orb.happy .eye.right{right:28%}
+  /* 腮红：开心 / 庆祝时才浮现 */
+  .orb .blush{
+    position:absolute;top:57%;width:15px;height:8px;border-radius:50%;z-index:1;
+    background:radial-gradient(ellipse at center,rgba(244,114,80,.75) 0%,rgba(244,114,80,0) 70%);
+    opacity:0;transition:opacity .35s var(--ease);pointer-events:none;
+  }
+  .orb .blush.left{left:15%}
+  .orb .blush.right{right:15%}
+  .orb.happy .blush,.orb-wrap.celebrate .blush{opacity:.9}
+  /* 输密码时礼貌闭眼；点显隐偷看一眼（右眼微微睁开） */
+  .orb.shy .eye{height:2.5px;top:47.5%;border-radius:2px}
+  .orb.shy.peek .eye.right{height:8px;top:45%}
+  /* 输错时垂眼：眼睛变短、下移、微微倾斜 */
+  .orb.droopy .eye{height:5px;top:49%;opacity:.8}
+  .orb.droopy .eye.left{transform:translate(var(--gx,0px),var(--gy,0px)) rotate(16deg)}
+  .orb.droopy .eye.right{transform:translate(var(--gx,0px),var(--gy,0px)) rotate(-16deg)}
+  /* 登录中思考态：眼睛微微上看 + 轻轻摇摆，不用光秃秃的转圈 */
+  .orb.thinking .eye{transform:translate(calc(var(--gx,0px) + 2px),calc(var(--gy,0px) - 2.5px))}
+  .orb-wrap.thinking .orb-breathe{animation:orb-think 1.5s ease-in-out infinite}
+  @keyframes orb-think{0%,100%{transform:translateY(0) rotate(-2.5deg)}50%{transform:translateY(-3px) rotate(2.5deg)}}
+  /* 输错时轻轻摇头 */
+  .orb-wrap.shake .orb-breathe{animation:orb-shake .5s ease-in-out}
+  @keyframes orb-shake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-6px) rotate(-2deg)}55%{transform:translateX(5px) rotate(2deg)}80%{transform:translateX(-3px) rotate(-1deg)}}
+  .hero h1{
+    margin:0;font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.25;
+  }
+  .hero .tagline{
+    margin:7px 0 0;color:var(--text-2);font-size:14px;
+    max-height:48px;overflow:hidden;
+    transition:opacity .25s var(--ease),max-height .3s var(--ease),margin .3s var(--ease);
+  }
+  .hero .slogan{
+    margin:10px 0 0;font-size:12.5px;color:var(--text-2);letter-spacing:.02em;
+    transition:opacity .25s var(--ease);
+  }
+  /* slogan 只在两个语义段之间断行，窄屏也不会剩单字一行 */
+  .hero .slogan .nw{white-space:nowrap}
+  /* 键盘弹起：圆球缩小上收，装饰收起 */
+  body.is-typing .orb-wrap{width:42px;height:42px;margin-bottom:8px}
+  body.is-typing .orb .eye{width:4px;height:6px}
+  body.is-typing .hero{margin-bottom:14px}
+  body.is-typing .hero .tagline,body.is-typing .hero .slogan{
+    opacity:0;max-height:0;margin-top:0;pointer-events:none;
+  }
+  body.is-typing .card{padding-top:0}
+  body.is-typing .page{justify-content:flex-start}
+
+  /* ── 入场：圆球如日出升起，表单轻微上浮淡入（1 秒内落位） ────── */
+  @keyframes step-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes orb-rise{0%{opacity:0;transform:translateY(30px) scale(.9)}60%{opacity:1}100%{opacity:1;transform:translateY(0) scale(1)}}
+  .orb-wrap{animation:orb-rise .85s var(--spring) both}
+  .hero{animation:rise-in .55s var(--ease) both}
+  .segmented{animation:rise-in .55s var(--ease) .1s both}
+  body.boot .panel.active{animation:step-in .5s var(--ease) .18s both}
+  body.boot .no-account,body.boot .legal{animation:rise-in .55s var(--ease) .26s both}
+
+  /* ── 会话过期顶部条 ───────────────────────────────────────────── */
+  .session-note{
+    display:none;background:var(--accent-soft);color:var(--accent-text);
+    border-radius:14px;padding:11px 14px;font-size:13.5px;font-weight:600;
+    text-align:center;margin-bottom:18px;
+  }
+  .session-note.show{display:block;animation:step-in .28s var(--ease)}
+  /* ── 登录成功条（停在本页的成功态） ───────────────────────────── */
+  .success-note{
+    display:none;background:rgba(31,157,102,.10);color:var(--success);
+    border-radius:14px;padding:11px 14px;font-size:13.5px;font-weight:600;
+    text-align:center;margin-bottom:18px;
+  }
+  .success-note.show{display:block;animation:step-in .3s var(--ease)}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .success-note{color:#3ECF8E}
+  }
+  :root[data-theme="dark"] .success-note{color:#3ECF8E}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .session-note{color:var(--accent)}
+  }
+  :root[data-theme="dark"] .session-note{color:var(--accent)}
+
+  /* ── 分段切换 ─────────────────────────────────────────────────── */
+  .segmented{
+    position:relative;display:flex;background:var(--surface-2);
+    border-radius:var(--radius-pill);padding:3px;margin-bottom:22px;
+  }
+  .segmented .thumb{
+    position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);
+    background:var(--surface);border-radius:var(--radius-pill);
+    box-shadow:0 1px 4px rgba(27,27,24,.10),0 0 0 1px var(--hairline);
+    transition:transform .3s var(--spring);
+  }
+  .segmented[data-active="password"] .thumb{transform:translateX(100%)}
+  .segmented button{
+    flex:1;position:relative;z-index:1;min-height:40px;
+    border-radius:var(--radius-pill);font-size:14.5px;font-weight:500;
+    color:var(--text-2);transition:color .2s var(--ease);
+  }
+  .segmented button[aria-selected="true"]{color:var(--text);font-weight:600}
+
+  /* ── 表单 ─────────────────────────────────────────────────────── */
+  .panel{display:none}
+  .panel.active{display:block;animation:step-in .28s var(--ease)}
+  /* 验证码登录分两步：一步只做一件事，步与步之间淡入 */
+  .sms-step{display:none}
+  .sms-step.active{display:block;animation:step-in .28s var(--ease)}
+  /* 第二步顶部的「已发送到」：手机号打码 + 修改入口 */
+  .sent-to{
+    margin:0 4px 16px;font-size:13.5px;color:var(--text-2);line-height:1.5;
+  }
+  .sent-to strong{color:var(--text);font-weight:600}
+  .sent-to .link-btn{margin-left:6px}
+  .field{margin-bottom:16px}
+  .field label{
+    display:block;font-size:13px;font-weight:600;color:var(--text-2);
+    margin:0 0 8px 4px;
+  }
+  .control{
+    display:flex;align-items:center;gap:0;
+    background:var(--surface-2);border:1px solid transparent;
+    border-radius:var(--radius-input);min-height:52px;
+    transition:border-color .2s var(--ease),background .2s var(--ease);
+  }
+  .control:focus-within{border-color:var(--hairline-strong);background:var(--surface);box-shadow:0 0 0 4px var(--accent-soft)}
+  .field.invalid .control{border-color:var(--danger);background:var(--danger-soft);box-shadow:none}
+  /* 验证码填对：框边一圈微光，轻轻确认一下 */
+  .field.code-ok .control{border-color:rgba(31,157,102,.45);box-shadow:0 0 0 4px rgba(31,157,102,.12)}
+  .field.code-ok:focus-within .control{box-shadow:0 0 0 4px rgba(31,157,102,.16)}
+  .control .prefix{
+    padding:0 4px 0 16px;font-size:16px;color:var(--text-2);
+    border-right:1px solid var(--hairline);padding-right:12px;margin-right:12px;
+    line-height:1.2;flex:none;
+  }
+  .control input{
+    flex:1;min-width:0;border:0;background:transparent;
+    font-size:16px; /* 16px 防移动端聚焦放大 */
+    padding:0 16px;height:52px;outline:none;
+  }
+  .control input::placeholder{color:var(--text-3)}
+  .control input:disabled{opacity:.55}
+  .field-error{
+    display:none;margin:7px 4px 0;font-size:12.5px;color:var(--danger);line-height:1.45;
+  }
+  .field.invalid .field-error{display:block}
+  /* 轻声肯定 / 温暖状态行：不是错误，不用红色 */
+  .field-affirm{
+    display:none;margin:7px 4px 0;font-size:12.5px;color:var(--success);line-height:1.45;
+  }
+  .field-affirm.show{display:block;animation:step-in .25s var(--ease)}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .field-affirm{color:#3ECF8E}
+  }
+  :root[data-theme="dark"] .field-affirm{color:#3ECF8E}
+  /* 次要操作的轻微按压反馈 */
+  .remember{transition:transform .12s var(--ease)}
+  .remember:active{transform:scale(.97)}
+  .link-btn{transition:transform .12s var(--ease)}
+  .link-btn:active{transform:scale(.95)}
+  .eye-btn{transition:transform .12s var(--ease)}
+  .eye-btn:active{transform:scale(.9)}
+
+  .code-btn{
+    flex:none;min-height:44px;margin-right:6px;padding:0 14px;
+    border-radius:12px;font-size:14px;font-weight:600;color:var(--accent-text);
+    white-space:nowrap;transition:opacity .2s var(--ease),transform .12s var(--ease);
+  }
+  .code-btn:active{transform:scale(.96)}
+  .code-btn:disabled{color:var(--text-2);font-weight:500;cursor:default}
+  /* 倒计时：进度环 + 呼吸感 */
+  .code-wrap{flex:none;display:flex;align-items:center}
+  .code-wrap .code-btn{margin-right:0}
+  .code-ring{width:26px;height:26px;flex:none;margin-left:2px;transform:rotate(-90deg);display:none}
+  .code-ring.show{display:block}
+  .code-ring .ring-track{stroke:var(--surface-3)}
+  .code-ring .ring-prog{stroke:var(--accent);transition:stroke-dashoffset .95s linear}
+  .code-btn.counting{animation:code-breathe 2.4s ease-in-out infinite}
+  @keyframes code-breathe{0%,100%{opacity:1}50%{opacity:.72}}
+  .eye-btn{
+    flex:none;width:44px;height:44px;margin-right:6px;border-radius:12px;
+    display:flex;align-items:center;justify-content:center;color:var(--text-2);
+  }
+  .eye-btn svg{width:21px;height:21px}
+  .eye-btn .icon-eye-off{display:none}
+  .eye-btn.showing .icon-eye{display:none}
+  .eye-btn.showing .icon-eye-off{display:block}
+
+  .form-row{
+    display:flex;align-items:center;justify-content:space-between;
+    margin:2px 2px 20px;min-height:32px;
+  }
+  .remember{
+    display:flex;align-items:center;gap:9px;cursor:pointer;
+    font-size:13.5px;color:var(--text-2);padding:6px 4px 6px 2px;user-select:none;
+    position:relative;
+  }
+  .remember input{position:absolute;opacity:0;width:0;height:0}
+  .remember .box{
+    width:20px;height:20px;border-radius:6px;flex:none;
+    border:1.5px solid var(--hairline-strong);background:var(--surface);
+    display:flex;align-items:center;justify-content:center;
+    transition:background .18s var(--ease),border-color .18s var(--ease);
+  }
+  .remember .box svg{width:12px;height:12px;color:#fff;opacity:0;transform:scale(.6);transition:opacity .15s var(--ease),transform .18s var(--spring)}
+  .remember input:checked + .box{background:var(--accent);border-color:var(--accent)}
+  .remember input:checked + .box svg{opacity:1;transform:scale(1)}
+  .remember input:focus-visible + .box{outline:2px solid var(--accent);outline-offset:2px}
+  .link-btn{
+    font-size:13.5px;color:var(--accent-text);font-weight:500;
+    min-height:36px;padding:0 6px;border-radius:8px;
+  }
+
+  .forgot-note{
+    display:none;background:var(--surface-2);border-radius:14px;
+    padding:12px 14px;font-size:13px;color:var(--text-2);line-height:1.6;
+    margin:-8px 0 18px;
+  }
+  .forgot-note.show{display:block;animation:step-in .28s var(--ease)}
+  .forgot-note button{color:var(--accent-text);font-weight:600;font-size:13px;padding:2px 0}
+
+  /* 表单级错误条：明确说原因 */
+  .form-error{
+    display:none;background:var(--danger-soft);color:var(--danger);
+    border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.55;
+    margin-bottom:16px;font-weight:500;
+  }
+  .form-error.show{display:block;animation:step-in .28s var(--ease)}
+
+  .btn-primary{
+    width:100%;min-height:52px;border-radius:var(--radius-pill);
+    background:var(--accent);color:#fff;font-size:16px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:0 6px 16px rgba(217,111,39,.22);
+    transition:background .2s var(--ease),opacity .2s var(--ease),transform .38s var(--spring),box-shadow .2s var(--ease);
+  }
+  .btn-primary:active:not(:disabled){transform:scale(.965);background:var(--accent-pressed);box-shadow:0 2px 8px rgba(217,111,39,.18)}
+  .btn-primary:disabled{box-shadow:none}
+  .btn-primary:disabled{background:var(--surface-3);color:var(--text-3);cursor:default}
+  .btn-primary .spinner{
+    width:18px;height:18px;border-radius:50%;flex:none;display:none;
+    border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;
+    animation:spin .7s linear infinite;
+  }
+  .btn-primary.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .no-account{
+    text-align:center;margin:16px 0 0;font-size:13.5px;color:var(--text-2);
+  }
+  .legal{
+    margin:26px 0 4px;text-align:center;font-size:12px;color:var(--text-2);line-height:1.7;
+  }
+
+  /* ── 按钮下提示：没填完时说清差什么，填完自动消失 ────────────── */
+  .btn-hint{display:none;text-align:center;font-size:12.5px;color:var(--text-2);margin:10px 0 0}
+  .btn-hint.show{display:block;animation:step-in .25s var(--ease)}
+  /* 大写锁定提示（密码框下方，非错误色） */
+  .caps-note{display:none;margin:7px 4px 0;font-size:12.5px;color:var(--text-2);line-height:1.45}
+  .caps-note.show{display:block}
+  /* 成功对勾：落在圆球右下角收尾 */
+  .orb-check{
+    position:absolute;right:-3px;bottom:-3px;width:30px;height:30px;z-index:3;
+    border-radius:50%;background:var(--success);border:2.5px solid var(--surface);
+    display:flex;align-items:center;justify-content:center;pointer-events:none;
+    box-shadow:0 4px 12px rgba(31,157,102,.35);
+    opacity:0;transform:scale(.4);
+    transition:opacity .3s var(--ease),transform .45s var(--spring);
+  }
+  .orb-wrap.done .orb-check{opacity:1;transform:scale(1)}
+  .orb-check svg{width:15px;height:15px}
+  .success-sub{display:block;font-size:12px;font-weight:500;opacity:.78;margin-top:2px}
+  /* 法律链接：真按钮，下划线示意可点 */
+  .legal-link{
+    color:var(--text);font-weight:600;font-size:12px;padding:2px 1px;border-radius:4px;
+    text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--hairline-strong);
+  }
+  /* 管理员开通说明：点开才出现 */
+  .admin-note{
+    display:none;background:var(--surface-2);border-radius:14px;
+    padding:12px 14px;font-size:13px;color:var(--text-2);line-height:1.6;
+    margin:10px 0 0;text-align:left;
+  }
+  .admin-note.show{display:block;animation:step-in .28s var(--ease)}
+
+  /* ── 法律弹窗（页内小弹窗，内测占位文案） ─────────────────────── */
+  .modal-scrim{
+    position:fixed;inset:0;z-index:40;background:rgba(20,18,14,.42);
+    display:flex;align-items:flex-end;justify-content:center;padding:16px;
+  }
+  .modal-scrim[hidden]{display:none}
+  .modal{
+    background:var(--surface);border-radius:22px;padding:24px 22px 20px;
+    width:100%;max-width:420px;box-shadow:var(--shadow-card);
+    animation:step-in .3s var(--ease);
+  }
+  .modal h2{margin:0 0 10px;font-size:17px;font-weight:700}
+  .modal-body{font-size:13.5px;color:var(--text-2);line-height:1.7;margin-bottom:18px}
+  .modal-body p{margin:0 0 8px}
+  .modal-body p:last-child{margin-bottom:0}
+  @media (min-width:600px){.modal-scrim{align-items:center}}
+
+  /* ── 小屏（≤380 宽）：验证码按钮在码框里最挤，先收紧它 ────────── */
+  @media (max-width:380px){
+    .card{padding-left:18px;padding-right:18px}
+    .hero h1{font-size:24px}
+    .code-btn{padding:0 10px;font-size:13.5px}
+    .control .prefix{padding-left:12px;padding-right:10px;margin-right:10px}
+    .control input{padding:0 10px}
+  }
+  /* ── 矮屏（≤720 高，约 667 一类）：缩小圆球与标题，保住登录按钮 ── */
+  @media (max-height:720px){
+    .page{padding-top:40px}
+    .orb-wrap{width:64px;height:64px;margin-bottom:12px}
+    .hero{margin-bottom:18px}
+    .hero h1{font-size:22px}
+    .hero .tagline{margin-top:5px}
+    .hero .slogan{margin-top:6px}
+    .segmented{margin-bottom:16px}
+    .field{margin-bottom:12px}
+    .form-row{margin-bottom:14px}
+    .legal{margin-top:18px}
+  }
+
+  /* ── 减弱动效：只保留呼吸 ─────────────────────────────────────── */
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+    .orb-breathe{animation:orb-breathe 6s ease-in-out infinite !important}
+    .orb-halo{animation:halo-breathe 6s ease-in-out infinite !important}
+    .orb-rays,.orb-stars i{animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="切换到深色">
+    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.2A8.5 8.5 0 1 1 9.8 3.6a7 7 0 1 0 10.6 10.6Z"/></svg>
+  </button>
+</div>
+
+<main class="page">
+  <div class="card">
+
+    <!-- ═══ 登录（本页只有这一步，含成功态） ═══ -->
+    <section id="stepLogin" aria-label="登录">
+      <div class="session-note" id="sessionNote" role="status">登录已过期，请重新登录</div>
+      <div class="success-note" id="successNote" role="status"></div>
+      <div class="hero">
+        <div class="orb-wrap" id="orbWrap" aria-hidden="true">
+          <div class="orb-halo"></div>
+          <div class="orb-rays"></div>
+          <div class="orb-stars"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="orb-breathe">
+            <div class="orb" id="orb">
+              <div class="orb-face face-sun"></div>
+              <div class="orb-face face-moon"></div>
+              <span class="eye left"></span><span class="eye right"></span>
+              <span class="blush left"></span><span class="blush right"></span>
+              <span class="orb-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5 9.8 17.8 19.5 7"/></svg></span>
+            </div>
+          </div>
+        </div>
+        <h1 id="heroGreeting">欢迎回来</h1>
+        <p class="tagline" id="heroTagline">登录 Tomorrow，回到你的每一天</p>
+        <p class="slogan"><span class="nw">白天是太阳，夜里是月亮 ——</span> <span class="nw">今天明天，始终在场</span></p>
+      </div>
+
+      <div class="segmented" id="segmented" data-active="sms" role="tablist" aria-label="登录方式">
+        <span class="thumb" aria-hidden="true"></span>
+        <button type="button" role="tab" id="tabSms" aria-selected="true" aria-controls="panelSms">验证码登录</button>
+        <button type="button" role="tab" id="tabPwd" aria-selected="false" aria-controls="panelPwd" tabindex="-1">密码登录</button>
+      </div>
+
+      <div class="form-error" id="formError" role="alert"></div>
+
+      <!-- ① 手机号 → ② 验证码：分两步，一步只做一件事 -->
+      <form class="panel active" id="panelSms" role="tabpanel" aria-labelledby="tabSms" novalidate>
+        <!-- 第一步：手机号 -->
+        <div class="sms-step active" id="smsStep1">
+          <div class="field" id="fieldPhone">
+            <label for="phoneInput">手机号</label>
+            <div class="control">
+              <span class="prefix">+86</span>
+              <input id="phoneInput" type="tel" inputmode="numeric" autocomplete="tel-national"
+                     placeholder="请输入手机号" maxlength="13" />
+            </div>
+            <p class="field-error" id="phoneError"></p>
+            <p class="field-affirm" id="phoneAffirm">看起来不错</p>
+          </div>
+          <button class="btn-primary" id="sendCodeBtn" type="button" disabled>
+            <span class="spinner" aria-hidden="true"></span><span class="btn-label">发送验证码</span>
+          </button>
+          <p class="btn-hint" id="sendHint">输入手机号，点发送验证码</p>
+        </div>
+        <!-- 第二步：验证码 -->
+        <div class="sms-step" id="smsStep2">
+          <p class="sent-to" aria-live="polite">验证码已发送至 <strong id="sentPhone"></strong><button class="link-btn" id="editPhoneBtn" type="button">修改</button></p>
+          <div class="field" id="fieldCode">
+            <label for="codeInput">验证码</label>
+            <div class="control">
+              <input id="codeInput" type="text" inputmode="numeric" autocomplete="one-time-code"
+                     placeholder="6 位验证码" maxlength="6" style="padding-left:16px" />
+              <span class="code-wrap">
+                <button class="code-btn" id="codeBtn" type="button">重新获取</button>
+                <svg class="code-ring" id="codeRing" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle class="ring-track" cx="10" cy="10" r="8" fill="none" stroke-width="2.5"/>
+                  <circle class="ring-prog" id="codeRingProg" cx="10" cy="10" r="8" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="50.27" stroke-dashoffset="0"/>
+                </svg>
+              </span>
+            </div>
+            <p class="field-error" id="codeError"></p>
+            <p class="field-affirm" id="codeSentNote" aria-live="polite"></p>
+          </div>
+          <div class="form-row">
+            <label class="remember">
+              <input type="checkbox" id="rememberSms" />
+              <span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>
+              记住我
+            </label>
+            <button class="link-btn" id="noCodeBtn" type="button">收不到验证码？</button>
+          </div>
+          <div class="forgot-note" id="noCodeNote">
+            先看看手机号有没有填错、信号是否正常；倒计时结束后可以重新获取一次。还是收不到，请联系管理员确认你的账号是否已开通。
+            <button type="button" id="noCodeToPwd">改用密码登录</button>
+          </div>
+          <button class="btn-primary" id="loginSmsBtn" type="submit" disabled>
+            <span class="spinner" aria-hidden="true"></span><span class="btn-label">登录</span>
+          </button>
+          <p class="btn-hint" id="smsHint">输入 6 位验证码即可登录</p>
+        </div>
+      </form>
+
+      <!-- ② 账号 + 密码 -->
+      <form class="panel" id="panelPwd" role="tabpanel" aria-labelledby="tabPwd" novalidate>
+        <div class="field" id="fieldAccount">
+          <label for="accountInput">账号</label>
+          <div class="control">
+            <input id="accountInput" type="text" autocomplete="username"
+                   placeholder="手机号 / 邮箱" style="padding-left:16px" />
+          </div>
+          <p class="field-error" id="accountError"></p>
+        </div>
+        <div class="field" id="fieldPassword">
+          <label for="passwordInput">密码</label>
+          <div class="control">
+            <input id="passwordInput" type="password" autocomplete="current-password"
+                   placeholder="请输入密码" style="padding-left:16px" />
+            <button class="eye-btn" id="eyeBtn" type="button" aria-label="显示密码">
+              <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M9.9 5.9A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.6 17.6 0 0 1-3.3 3.7M6 8.5A16.9 16.9 0 0 0 2.5 12S6 18.5 12 18.5c1.2 0 2.3-.3 3.3-.7"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+            </button>
+          </div>
+          <p class="field-error" id="passwordError"></p>
+          <p class="caps-note" id="capsNote">大写锁定（Caps Lock）已打开，密码区分大小写</p>
+        </div>
+        <div class="form-row">
+          <label class="remember">
+            <input type="checkbox" id="rememberPwd" />
+            <span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg></span>
+            记住我
+          </label>
+          <button class="link-btn" id="forgotBtn" type="button">忘记密码？</button>
+        </div>
+        <div class="forgot-note" id="forgotNote">
+          密码由管理员统一管理，本页不提供自助重置。请联系你的管理员重置密码，或切换到「验证码登录」用手机号验证码进入。
+          <button type="button" id="forgotToSms">改用验证码登录</button>
+        </div>
+        <button class="btn-primary" id="loginPwdBtn" type="submit" disabled>
+          <span class="spinner" aria-hidden="true"></span><span class="btn-label">登录</span>
+        </button>
+        <p class="btn-hint" id="pwdHint">填完账号和密码即可登录</p>
+      </form>
+
+      <p class="no-account">没有账号？<button class="link-btn" id="adminBtn" type="button">请联系管理员开通</button></p>
+      <div class="admin-note" id="adminNote">账号由管理员统一开通。内测期间请在项目群里联系管理员，备注你的姓名；开通后管理员会通知你，再回来登录即可。</div>
+      <p class="legal">登录即代表你已阅读并同意<button class="legal-link" id="termsBtn" type="button">《用户协议》</button>与<button class="legal-link" id="privacyBtn" type="button">《隐私政策》</button></p>
+    </section>
+
+  </div>
+</main>
+
+<!-- 法律弹窗：内测占位文案，正式版替换为全文 -->
+<div class="modal-scrim" id="legalModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+    <h2 id="legalTitle"></h2>
+    <div class="modal-body" id="legalBody"></div>
+    <button class="btn-primary" id="legalClose" type="button">知道了</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════════════
+   Tomorrow 登录页 · 前端逻辑
+   纯前端 UI：不发任何真实请求，不写任何存储。
+   接后端时，把 TomorrowAuth 三个方法的空壳换成合同里的接口调用，
+   resolve / reject 的形状已按合同定好，UI 层不用改。
+   ════════════════════════════════════════════════════════════════ */
+'use strict';
+
+/* ── 接口空壳（合同见文件头注释） ───────────────────────────────
+   本页是内测用登录壳子：不发任何真实请求。接后端时由宿主把这
+   三个方法换成合同里的接口调用，并在登录成功后接管跳转 ——
+   本页自身在成功后只停在成功态，不跳转。
+   sendSms(phone)            → Promise<{ cooldown:number }>
+   loginSms(payload)         → Promise<{ token, user }>
+   loginPassword(payload)    → Promise<{ token, user }>
+   失败时 reject { code: 'CODE_INVALID' | 'ACCOUNT_NOT_FOUND'
+                        | 'PASSWORD_WRONG' | 'TOO_MANY_ATTEMPTS' }
+   当前演示实现：格式通过即 resolve（壳子演示，无真实数据）。
+   UI 状态演示触发（接后端后整段删除）：
+     · 验证码填 000000        → CODE_INVALID
+     · 账号填 notfound 开头    → ACCOUNT_NOT_FOUND
+     · 密码填 wrongpass       → PASSWORD_WRONG
+     · 连续失败 5 次           → TOO_MANY_ATTEMPTS（锁定 5 分钟）  */
+var TomorrowAuth = {
+  /* 已接后端：密码登录 /api/auth/login/password；短信未接（内测暂用密码登录） */
+  sendSms: function () { return Promise.reject({ code: 'SMS_DISABLED' }); },
+  loginSms: function () { return Promise.reject({ code: 'SMS_DISABLED' }); },
+  loginPassword: function (payload) {
+    return fetch('/api/auth/login/password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+      body: JSON.stringify({ account: payload.account, password: payload.password, remember: payload.remember })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (res.ok && data.ok) return data;
+        throw { code: data.code || 'PASSWORD_WRONG' };
+      });
+    });
+  },
+};
+
+var $ = function (id) { return document.getElementById(id); };
+var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+var state = {
+  mode: 'sms',            // 'sms' | 'password'
+  smsStep: 1,             // 验证码登录当前步：1 手机号 / 2 验证码
+  codeCooldown: 0,        // 发码倒计时（秒）
+  codeTimer: null,
+  failCount: 0,           // 连续失败次数
+  lockUntil: 0,           // 尝试过多锁定截止时间戳
+  lockTimer: null,
+  submitting: false,
+  succeeded: false        // 已进入成功态（停在本页，不跳转）
+};
+
+/* ── 主题与日月形态：跟随系统 + 手动切换，平滑变形 ────────────── */
+function effectiveDark() {
+  var t = document.documentElement.getAttribute('data-theme');
+  if (t) return t === 'dark';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+function syncOrbMode() {
+  document.body.classList.toggle('orb-moon', effectiveDark());
+}
+function syncThemeBtn() {
+  /* 按钮显示的是目标状态：现在浅色 → 提示「切换到深色」，反之亦然 */
+  var label = effectiveDark() ? '切换到浅色' : '切换到深色';
+  $('themeBtn').setAttribute('aria-label', label);
+  $('themeBtn').setAttribute('title', label);
+}
+$('themeBtn').addEventListener('click', function () {
+  document.documentElement.setAttribute('data-theme', effectiveDark() ? 'light' : 'dark');
+  syncOrbMode();
+  syncThemeBtn();
+  orbHop(); /* 切换日月，圆球小跳一下回应 */
+});
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+  syncOrbMode(); syncThemeBtn();
+});
+syncOrbMode();
+syncThemeBtn();
+/* 背景天空色按本地时间段走：清晨 / 白天 / 傍晚 / 夜里 */
+(function () {
+  var h = new Date().getHours();
+  var sky = (h >= 5 && h < 8) ? 'dawn' : (h >= 8 && h < 17) ? 'day' : (h >= 17 && h < 20) ? 'dusk' : 'night';
+  document.documentElement.setAttribute('data-sky', sky);
+})();
+
+/* ── 入场与时间问候 ─────────────────────────────────────────────
+   打开页面：圆球升起 + 表单上浮淡入（CSS 动画，1 秒内落位）；
+   标题问候按本地时间走，太阳 / 月亮都在同一句问候里。 */
+document.body.classList.add('boot');
+setTimeout(function () { document.body.classList.remove('boot'); }, 1200);
+function isNightTime() {
+  var h = new Date().getHours();
+  return h >= 19 || h < 6;
+}
+function timeGreeting() {
+  var h = new Date().getHours();
+  if (h >= 6 && h < 12) return '早上好';
+  if (h >= 12 && h < 14) return '中午好';
+  if (h >= 14 && h < 19) return '下午好';
+  if (h >= 19 && h < 23) return '晚上好';
+  return '夜深了';
+}
+$('heroGreeting').textContent = timeGreeting();
+/* 成功欢迎语：白天太阳陪着，夜里月亮替太阳守着 */
+function successWelcome() {
+  return isNightTime() || effectiveDark()
+    ? '欢迎回来，月亮替太阳守着你'
+    : '欢迎回来，今天也陪着你';
+}
+
+/* ── Living Orb：眨眼 / 视线 / 小跳 / 庆祝 ─────────────────────── */
+var orb = $('orb'), orbWrap = $('orbWrap');
+(function scheduleBlink() {
+  var delay = 4000 + Math.random() * 2000;
+  setTimeout(function () {
+    if (!reduceMotion.matches && orbWrap.offsetParent !== null) {
+      orb.classList.remove('blink');
+      void orb.offsetWidth;
+      orb.classList.add('blink');
+    }
+    scheduleBlink();
+  }, delay);
+})();
+function setGaze(gx, gy) {
+  orb.style.setProperty('--gx', gx + 'px');
+  orb.style.setProperty('--gy', gy + 'px');
+}
+function orbHop() {
+  if (reduceMotion.matches) return;
+  orbWrap.classList.remove('hop');
+  void orbWrap.offsetWidth;
+  orbWrap.classList.add('hop');
+}
+orbWrap.addEventListener('animationend', function (e) {
+  if (e.animationName === 'orb-hop') orbWrap.classList.remove('hop');
+  if (e.animationName === 'orb-celebrate') orbWrap.classList.remove('celebrate');
+  if (e.animationName === 'orb-shake') orbWrap.classList.remove('shake');
+});
+function orbCelebrate(done) {
+  /* 减弱动效：姿态直接切换（开心眼 + 腮红），不弹跳、直接落成功态 */
+  orb.classList.add('happy');
+  if (reduceMotion.matches) { done(); return; }
+  orbWrap.classList.add('celebrate');
+  setTimeout(done, 920);
+}
+/* 轻轻摇头：减弱动效时跳过摇晃，只保留垂眼姿态 */
+function orbShake() {
+  if (reduceMotion.matches) return;
+  orbWrap.classList.remove('shake');
+  void orbWrap.offsetWidth;
+  orbWrap.classList.add('shake');
+}
+/* 输错时的回应：垂眼 + 轻摇头，姿态停留一会儿再恢复 */
+var droopyTimer = null;
+function orbSad() {
+  orb.classList.remove('happy');
+  orb.classList.add('droopy');
+  orbShake();
+  clearTimeout(droopyTimer);
+  droopyTimer = setTimeout(function () { orb.classList.remove('droopy'); }, 1800);
+}
+/* 开心眼的统一判定：手机号格式对，或验证码填满 6 位；
+   但任一字段正显示报错时，报错态优先，圆球不摆开心态 */
+function anyFieldError() {
+  return !!document.querySelector('#stepLogin .field.invalid');
+}
+function updateHappy() {
+  var ok;
+  if (state.mode === 'sms') {
+    /* 只看当前这一步的字段：第一步看手机号，第二步看验证码 */
+    ok = state.smsStep === 1 ? isValidPhone(phoneDigits()) : /^\d{6}$/.test($('codeInput').value.trim());
+  } else {
+    ok = isValidPhone(phoneDigits()) || /^\d{6}$/.test($('codeInput').value.trim());
+  }
+  var happy = !anyFieldError() && ok;
+  if (!orb.classList.contains('droopy')) orb.classList.toggle('happy', happy);
+}
+/* 验证码每多填对一位，眼睛亮一点（0 位时无光） */
+function brightenEyes(n) {
+  var glow = n <= 0 ? '' : '0 0 ' + (n * 1.8).toFixed(1) + 'px rgba(255,176,66,.95)';
+  orb.querySelectorAll('.eye').forEach(function (eye) { eye.style.boxShadow = glow; });
+}
+
+/* ── 键盘弹起：装饰收起；视线跟随输入框 ───────────────────────── */
+document.querySelectorAll('input').forEach(function (input) {
+  input.addEventListener('focus', function () {
+    document.body.classList.add('is-typing');
+    if (input.id === 'passwordInput') {
+      /* 输密码：圆球礼貌闭眼，不看 */
+      orb.classList.add('shy'); setGaze(0, 0);
+      return;
+    }
+    orb.classList.remove('shy', 'peek');
+    if (input.id === 'phoneInput') {
+      var n = input.value.replace(/\D/g, '').length;
+      setGaze(-3 + n / 11 * 6, 3);
+    } else if (input.id === 'codeInput') {
+      setGaze(-2 + input.value.length / 6 * 4, 3);
+    } else {
+      setGaze(0, 3);
+    }
+  });
+  input.addEventListener('blur', function () {
+    setTimeout(function () {
+      if (!document.querySelector('input:focus')) {
+        document.body.classList.remove('is-typing');
+        orb.classList.remove('shy', 'peek');
+        setGaze(0, 0);
+      }
+    }, 60);
+  });
+});
+
+/* ── 分段切换 ─────────────────────────────────────────────────── */
+var segmented = $('segmented');
+function setMode(mode) {
+  state.mode = mode;
+  segmented.setAttribute('data-active', mode);
+  $('tabSms').setAttribute('aria-selected', mode === 'sms' ? 'true' : 'false');
+  $('tabPwd').setAttribute('aria-selected', mode === 'password' ? 'true' : 'false');
+  $('tabSms').tabIndex = mode === 'sms' ? 0 : -1;
+  $('tabPwd').tabIndex = mode === 'password' ? 0 : -1;
+  $('panelSms').classList.toggle('active', mode === 'sms');
+  $('panelPwd').classList.toggle('active', mode === 'password');
+  hideFormError();
+}
+$('tabSms').addEventListener('click', function () { setMode('sms'); });
+$('tabPwd').addEventListener('click', function () { setMode('password'); });
+/* 分段切换方向键导航：左右键在两个登录方式间切换并跟随焦点 */
+segmented.addEventListener('keydown', function (e) {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  var next = state.mode === 'sms' ? 'password' : 'sms';
+  setMode(next);
+  (next === 'sms' ? $('tabSms') : $('tabPwd')).focus();
+});
+
+/* ── 校验 ─────────────────────────────────────────────────────── */
+function isValidPhone(v) { return /^1[3-9]\d{9}$/.test(v); }
+function isValidAccount(v) {
+  if (!v) return false;
+  if (v.indexOf('@') > -1) return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  if (isValidPhone(v)) return true;
+  /* 内测账号：字母数字 . _ -（3-32 位），如 admin / alice / 内测编号 */
+  return /^[A-Za-z0-9._-]{3,32}$/.test(v);
+}
+function setFieldError(fieldId, errorId, msg) {
+  var field = $(fieldId);
+  if (msg) { field.classList.add('invalid'); $(errorId).textContent = msg; }
+  else { field.classList.remove('invalid'); $(errorId).textContent = ''; }
+  /* 报错出现 / 清除都即时重判开心态：有报错时不许开心 */
+  updateHappy();
+}
+/* 手机号在框里显示为 3-4-4 分组，校验 / 提交一律用原始 11 位 */
+function phoneDigits() { return $('phoneInput').value.replace(/\D/g, ''); }
+function validatePhone(show) {
+  var v = phoneDigits();
+  if (!v) { if (show) setFieldError('fieldPhone', 'phoneError', '请输入手机号'); return false; }
+  if (!isValidPhone(v)) { if (show) setFieldError('fieldPhone', 'phoneError', '手机号格式不对，请输入 11 位大陆手机号'); return false; }
+  setFieldError('fieldPhone', 'phoneError', '');
+  return true;
+}
+function validateCode(show) {
+  var v = $('codeInput').value.trim();
+  if (!v) { if (show) setFieldError('fieldCode', 'codeError', '请输入验证码'); return false; }
+  if (!/^\d{6}$/.test(v)) { if (show) setFieldError('fieldCode', 'codeError', '验证码是 6 位数字'); return false; }
+  setFieldError('fieldCode', 'codeError', '');
+  return true;
+}
+function validateAccount(show) {
+  var v = $('accountInput').value.trim();
+  if (!v) { if (show) setFieldError('fieldAccount', 'accountError', '请输入账号'); return false; }
+  if (!isValidAccount(v)) { if (show) setFieldError('fieldAccount', 'accountError', '账号格式不对，请输入手机号或邮箱'); return false; }
+  setFieldError('fieldAccount', 'accountError', '');
+  return true;
+}
+function validatePassword(show) {
+  var v = $('passwordInput').value;
+  if (!v) { if (show) setFieldError('fieldPassword', 'passwordError', '请输入密码'); return false; }
+  if (v.length < 6) { if (show) setFieldError('fieldPassword', 'passwordError', '密码至少 6 位'); return false; }
+  setFieldError('fieldPassword', 'passwordError', '');
+  return true;
+}
+
+/* 输入只留数字 */
+$('phoneInput').addEventListener('input', function (e) {
+  /* 显示成 3-4-4 分组（138 0013 8000），内部仍是原始 11 位；
+     粘贴带 +86 的号码时先去掉国家码再取 11 位 */
+  var digits = e.target.value.replace(/\D/g, '');
+  if (digits.length > 11) {
+    if (digits.indexOf('0086') === 0) digits = digits.slice(4);
+    else if (digits.indexOf('86') === 0) digits = digits.slice(2);
+  }
+  digits = digits.slice(0, 11);
+  if (digits.length > 7) e.target.value = digits.slice(0, 3) + ' ' + digits.slice(3, 7) + ' ' + digits.slice(7);
+  else if (digits.length > 3) e.target.value = digits.slice(0, 3) + ' ' + digits.slice(3);
+  else e.target.value = digits;
+  setFieldError('fieldPhone', 'phoneError', '');
+  /* 视线跟着已输入的数字走；输满 11 位且格式对 → 轻声肯定 + 开心眼 */
+  var n = digits.length;
+  if (document.activeElement === e.target) setGaze(-3 + n / 11 * 6, 3);
+  $('phoneAffirm').classList.toggle('show', isValidPhone(digits));
+  updateHappy();
+  refreshButtons();
+});
+$('codeInput').addEventListener('input', function (e) {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+  setFieldError('fieldCode', 'codeError', '');
+  /* 每填对一位眼睛亮一点、视线跟一位；填满 6 位变开心眼 + 框边微光确认 */
+  var n = e.target.value.length;
+  $('fieldCode').classList.toggle('code-ok', /^\d{6}$/.test(e.target.value));
+  brightenEyes(n);
+  if (document.activeElement === e.target) setGaze(-2 + n / 6 * 4, 3);
+  updateHappy();
+  refreshButtons();
+});
+$('accountInput').addEventListener('input', function () {
+  setFieldError('fieldAccount', 'accountError', ''); refreshButtons();
+});
+$('passwordInput').addEventListener('input', function () {
+  setFieldError('fieldPassword', 'passwordError', '');
+  /* 输入密码时圆球保持闭眼安静，不盯着看 */
+  orb.classList.add('shy');
+  refreshButtons();
+});
+/* 大写锁定提示：Caps Lock 开着时在密码框下方提醒一句 */
+function syncCapsNote(e) {
+  if (e.getModifierState) $('capsNote').classList.toggle('show', e.getModifierState('CapsLock'));
+}
+$('passwordInput').addEventListener('keydown', syncCapsNote);
+$('passwordInput').addEventListener('keyup', syncCapsNote);
+$('passwordInput').addEventListener('blur', function () { $('capsNote').classList.remove('show'); });
+/* 记住我：勾选 / 取消，圆球小跳一下回应 */
+['rememberSms', 'rememberPwd'].forEach(function (id) {
+  $(id).addEventListener('change', function () {
+    /* 记住我是同一个偏好：两栏勾选状态保持一致 */
+    var other = id === 'rememberSms' ? $('rememberPwd') : $('rememberSms');
+    other.checked = $(id).checked;
+    orbHop();
+  });
+});
+$('phoneInput').addEventListener('blur', function () { if ($('phoneInput').value) validatePhone(true); });
+$('codeInput').addEventListener('blur', function () { if ($('codeInput').value) validateCode(true); });
+$('accountInput').addEventListener('blur', function () { if ($('accountInput').value) validateAccount(true); });
+$('passwordInput').addEventListener('blur', function () { if ($('passwordInput').value) validatePassword(true); });
+
+function refreshButtons() {
+  var locked = Date.now() < state.lockUntil;
+  var off = state.submitting || state.succeeded || locked;
+  /* 第一步只看手机号有没有；第二步只看 6 位码有没有；
+     重发按钮也归这里管：锁定中不许重发，倒计时内同样点不动 */
+  var phoneOk = !!phoneDigits();
+  var codeOk = !!$('codeInput').value.trim();
+  $('sendCodeBtn').disabled = off || !phoneOk;
+  $('loginSmsBtn').disabled = off || !codeOk;
+  $('codeBtn').disabled = off || state.codeCooldown > 0;
+  var pwdIncomplete = !($('accountInput').value.trim() && $('passwordInput').value);
+  $('loginPwdBtn').disabled = off || pwdIncomplete;
+  /* 按钮禁用时在下方说清差什么；填完 / 锁定 / 登录中 / 已成功都不显示 */
+  $('sendHint').classList.toggle('show', state.smsStep === 1 && !phoneOk && !off);
+  $('smsHint').classList.toggle('show', state.smsStep === 2 && !codeOk && !off);
+  $('pwdHint').classList.toggle('show', pwdIncomplete && !off);
+}
+
+/* ── 发验证码：一步只做一件事 ───────────────────────────────────
+   第一步点「发送验证码」发码，成功后进第二步输码；第二步的
+   「重新获取」走同一条路（倒计时内点不动）。发码只认手机号，
+   码的对错第二步登录时再验。 */
+function maskPhone(digits) {
+  return digits.slice(0, 3) + '****' + digits.slice(7);
+}
+function setSmsStep(n) {
+  state.smsStep = n;
+  $('smsStep1').classList.toggle('active', n === 1);
+  $('smsStep2').classList.toggle('active', n === 2);
+  if (n === 2) $('sentPhone').textContent = '+86 ' + maskPhone(phoneDigits());
+  refreshButtons();
+  updateHappy();
+}
+function startCodeCountdown(total) {
+  var btn = $('codeBtn');
+  state.codeCooldown = total;
+  btn.disabled = true;
+  btn.textContent = state.codeCooldown + ' 秒后重发';
+  /* 倒计时进度环 + 呼吸感：环随秒数收拢，按钮轻轻呼吸 */
+  var ring = $('codeRing'), prog = $('codeRingProg'), CIRC = 50.27;
+  ring.classList.add('show'); btn.classList.add('counting');
+  prog.style.strokeDashoffset = '0';
+  /* 带温度的倒计时文案，写在验证码框下方 */
+  var note = $('codeSentNote');
+  note.textContent = '验证码已发送，' + state.codeCooldown + ' 秒后可重发';
+  note.classList.add('show');
+  clearInterval(state.codeTimer);
+  state.codeTimer = setInterval(function () {
+    state.codeCooldown -= 1;
+    if (state.codeCooldown <= 0) {
+      clearInterval(state.codeTimer);
+      btn.textContent = '重新获取';
+      btn.classList.remove('counting'); ring.classList.remove('show');
+      note.textContent = '没收到？可以重新获取一次';
+      refreshButtons(); /* 倒计时结束：重发按钮能否点，由锁定状态说了算 */
+    } else {
+      btn.textContent = state.codeCooldown + ' 秒后重发';
+      prog.style.strokeDashoffset = (CIRC * (1 - state.codeCooldown / total)).toFixed(2);
+      note.textContent = '验证码已发送，' + state.codeCooldown + ' 秒后可重发';
+    }
+  }, 1000);
+}
+function sendCode(fromStep1) {
+  var btn = fromStep1 ? $('sendCodeBtn') : $('codeBtn');
+  /* 正在发就别再点了：按钮已禁用是唯一可靠的在途判断（回车连点也会走到这里） */
+  if (btn.disabled) return;
+  /* 第二步的「重新获取」守 60 秒倒计时；第一步改号重发不限（后端限流会 429） */
+  if (state.codeCooldown > 0 && !fromStep1) return;
+  if (!validatePhone(true)) { $('phoneInput').focus(); return; }
+  orbHop();
+  var label = btn.querySelector('.btn-label');
+  if (label) label.textContent = '发送中…'; else btn.textContent = '发送中…';
+  btn.disabled = true;
+  TomorrowAuth.sendSms(phoneDigits()).then(function (res) {
+    var total = (res && res.cooldown) || 60;
+    if (label) label.textContent = '发送验证码';
+    startCodeCountdown(total);
+    setSmsStep(2);
+    $('codeInput').focus();
+  }).catch(function () {
+    if (label) label.textContent = '发送验证码'; else btn.textContent = '重新获取';
+    btn.disabled = false;
+    refreshButtons();
+    /* 发码失败的报错要落在用户看得见的那一步 */
+    if (fromStep1) setFieldError('fieldPhone', 'phoneError', '验证码发送太频繁，请稍后再试');
+    else setFieldError('fieldCode', 'codeError', '验证码发送太频繁，请稍后再试');
+  });
+}
+$('sendCodeBtn').addEventListener('click', function () { sendCode(true); });
+$('codeBtn').addEventListener('click', function () { sendCode(false); });
+/* 第二步顶部的「修改」：回第一步改手机号，码框清空重来 */
+$('editPhoneBtn').addEventListener('click', function () {
+  if (state.submitting || state.succeeded) return;
+  $('codeInput').value = '';
+  $('fieldCode').classList.remove('code-ok');
+  brightenEyes(0);
+  setFieldError('fieldCode', 'codeError', '');
+  setSmsStep(1);
+  $('phoneInput').focus();
+});
+
+/* ── 密码显隐 ─────────────────────────────────────────────────── */
+$('eyeBtn').addEventListener('click', function () {
+  var input = $('passwordInput');
+  var showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  $('eyeBtn').classList.toggle('showing', !showing);
+  $('eyeBtn').setAttribute('aria-label', showing ? '显示密码' : '隐藏密码');
+  /* 点开显隐：圆球偷看一眼，马上又闭回去；隐藏时不偷看 */
+  if (!showing) {
+    orb.classList.add('peek');
+    setTimeout(function () { orb.classList.remove('peek'); }, 1100);
+  } else {
+    orb.classList.remove('peek');
+  }
+  input.focus();
+});
+
+/* ── 忘记密码 ─────────────────────────────────────────────────── */
+$('forgotBtn').addEventListener('click', function () {
+  $('forgotNote').classList.toggle('show');
+});
+$('forgotToSms').addEventListener('click', function () {
+  $('forgotNote').classList.remove('show');
+  setMode('sms');
+  /* 回到验证码登录时，焦点落在当前这一步的输入框 */
+  if (state.smsStep === 2) $('codeInput').focus();
+  else $('phoneInput').focus();
+});
+
+/* ── 收不到验证码：与密码页「忘记密码？」对称的入口 ────────────── */
+$('noCodeBtn').addEventListener('click', function () {
+  $('noCodeNote').classList.toggle('show');
+});
+$('noCodeToPwd').addEventListener('click', function () {
+  $('noCodeNote').classList.remove('show');
+  setMode('password');
+  $('accountInput').focus();
+});
+
+/* ── 联系管理员开通：点开给内测期间的联系说明 ────────────────── */
+$('adminBtn').addEventListener('click', function () {
+  $('adminNote').classList.toggle('show');
+});
+
+/* ── 《用户协议》/《隐私政策》：页内小弹窗（内测占位文案） ────── */
+var LEGAL_DOCS = {
+  terms: {
+    title: '用户协议',
+    body: '<p>这里是《用户协议》的占位文案，仅供内测阶段的界面演示。</p><p>正式版本上线前，这里会替换为完整的协议文本，包括服务说明、账号使用规范，以及双方的权利与义务。</p>'
+  },
+  privacy: {
+    title: '隐私政策',
+    body: '<p>这里是《隐私政策》的占位文案，仅供内测阶段的界面演示。</p><p>正式版本上线前，这里会替换为完整的政策文本，包括信息的收集范围、使用方式、保存期限，以及你享有的权利。</p>'
+  }
+};
+var legalReturnFocus = null;
+function openLegal(kind) {
+  var doc = LEGAL_DOCS[kind];
+  if (!doc) return;
+  $('legalTitle').textContent = doc.title;
+  $('legalBody').innerHTML = doc.body;
+  legalReturnFocus = document.activeElement;
+  $('legalModal').hidden = false;
+  $('legalClose').focus();
+}
+function closeLegal() {
+  $('legalModal').hidden = true;
+  if (legalReturnFocus && legalReturnFocus.focus) legalReturnFocus.focus();
+}
+$('termsBtn').addEventListener('click', function () { openLegal('terms'); });
+$('privacyBtn').addEventListener('click', function () { openLegal('privacy'); });
+$('legalClose').addEventListener('click', closeLegal);
+$('legalModal').addEventListener('click', function (e) {
+  if (e.target === $('legalModal')) closeLegal();
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape' && !$('legalModal').hidden) closeLegal();
+});
+
+/* ── 表单级提示：锁定 / 限流 / 兜底（文案照设计说明第四节） ────── */
+var ERROR_TEXT = {
+  TOO_MANY_ATTEMPTS: '尝试次数太多，5 分钟后再试。',
+  GENERIC: '登录失败，请稍后再试。'
+};
+function showFormError(code) {
+  var el = $('formError');
+  el.textContent = ERROR_TEXT[code] || ERROR_TEXT.GENERIC;
+  el.classList.add('show');
+  syncBannerSpace();
+  el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function hideFormError() { $('formError').classList.remove('show'); syncBannerSpace(); }
+
+/* ── 会话过期：回登录页时显示顶部条 ─────────────────────────────
+   接后端后，任意接口 401 → 清会话回 /login → 调本函数显示。
+   演示：地址带 ?expired=1 打开本页即可见。 */
+function showSessionExpired() { $('sessionNote').classList.add('show'); syncBannerSpace(); }
+function hideSessionExpired() { $('sessionNote').classList.remove('show'); syncBannerSpace(); }
+/* 顶部横条（过期条 / 表单级错误条）任一显示时，页面底部留出空隙 */
+function syncBannerSpace() {
+  var on = $('sessionNote').classList.contains('show') || $('formError').classList.contains('show');
+  document.body.classList.toggle('has-banner', on);
+}
+window.showSessionExpired = showSessionExpired;
+if (/[?&]expired=1(&|$)/.test(location.search)) showSessionExpired();
+
+/* 尝试过多 / 限流 429：锁定 5 分钟，行内提示 + 按钮禁用倒计时 */
+function fmtLeft(ms) {
+  var s = Math.max(0, Math.ceil(ms / 1000));
+  return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+}
+function startLock() {
+  state.lockUntil = Date.now() + 5 * 60 * 1000;
+  showFormError('TOO_MANY_ATTEMPTS');
+  var labels = document.querySelectorAll('#stepLogin .btn-primary .btn-label');
+  clearInterval(state.lockTimer);
+  state.lockTimer = setInterval(function () {
+    var leftMs = state.lockUntil - Date.now();
+    if (leftMs <= 0) {
+      clearInterval(state.lockTimer);
+      labels.forEach(function (l) { l.textContent = '登录'; });
+      /* 发验证码按钮不叫登录：解锁后恢复它自己的文案 */
+      $('sendCodeBtn').querySelector('.btn-label').textContent = '发送验证码';
+      hideFormError(); refreshButtons();
+    } else {
+      labels.forEach(function (l) { l.textContent = fmtLeft(leftMs) + ' 后再试'; });
+      refreshButtons();
+    }
+  }, 500);
+  refreshButtons();
+}
+
+function onLoginFail(err) {
+  if (err && err.code === 'SMS_DISABLED') {
+    showFormError('短信验证码暂未开放，请改用「密码登录」');
+    return;
+  }
+  state.failCount += 1;
+  orb.classList.remove('happy');
+  var code = err && err.code;
+  if (code === 'TOO_MANY_ATTEMPTS' || code === 'RATE_LIMITED' || state.failCount >= 5) {
+    state.failCount = 0;
+    /* 进锁定的这次失败也和普通输错一样回应：垂眼 + 轻摇头，
+       并清掉验证码框上残留的 code-ok 绿光（那串码是错的） */
+    $('fieldCode').classList.remove('code-ok');
+    orbSad();
+    startLock();
+    return;
+  }
+  /* 账号错与密码错不区分，统一红字在密码框下方（文案表）；
+     圆球垂眼 + 轻摇头回应，不指责 */
+  if (code === 'PASSWORD_WRONG' || code === 'ACCOUNT_NOT_FOUND') {
+    setFieldError('fieldPassword', 'passwordError', '账号或密码不对，再试一次');
+    orbSad();
+    $('passwordInput').select();
+    return;
+  }
+  if (code === 'CODE_INVALID') {
+    setFieldError('fieldCode', 'codeError', '别着急，验证码不对，再试一次');
+    orbSad();
+    $('codeInput').select();
+    return;
+  }
+  orbSad();
+  showFormError('GENERIC');
+}
+
+function setSubmitting(on, btn) {
+  state.submitting = on;
+  /* 登录中：圆球进入等待 / 思考态（眼睛上看、轻轻摇摆），不只靠按钮转圈 */
+  orb.classList.toggle('thinking', on);
+  orbWrap.classList.toggle('thinking', on);
+  if (on) orb.classList.remove('shy', 'peek', 'droopy');
+  btn.classList.toggle('loading', on);
+  btn.querySelector('.btn-label').textContent = on ? '登录中…' : '登录';
+  document.querySelectorAll('#stepLogin input, #stepLogin .code-btn, #stepLogin .eye-btn')
+    .forEach(function (el) { el.disabled = on; });
+  if (state.codeCooldown > 0) $('codeBtn').disabled = true;
+  refreshButtons();
+}
+
+/* ── 登录成功：庆祝 + 欢迎语，停在本页成功态，不跳转 ───────────
+   本页是壳子，成功后的去向等后端接好后由宿主接管（见文件头
+   DSH 插入说明）；这里只把页面落到成功态就停住。 */
+function onLoginSuccess() {
+  /* 跳转不依赖庆祝动画（reduced-motion 下也能走）：默认产品 H5，带安全 next 时跳 next */
+  (function () {
+    var qs = new URLSearchParams(location.search);
+    var nextTarget = qs.get('next');
+    if (!nextTarget || nextTarget.charAt(0) !== '/' || nextTarget.charAt(1) === '/') nextTarget = '/tomorrow.html';
+    setTimeout(function () { location.href = nextTarget; }, 1100);
+  })();
+  state.failCount = 0;
+  state.succeeded = true;
+  document.body.classList.remove('is-typing');
+  setGaze(0, 0);
+  /* 欢迎语按时间走：白天太阳陪着，夜里月亮替太阳守着 */
+  var welcome = successWelcome();
+  $('heroTagline').textContent = welcome;
+  orbWrap.classList.add('done'); /* 圆球右下角落一个对勾收尾 */
+  /* 庆祝：弹跳 + 开心眼 + 腮红 + 光晕扩散收尾，随后落成功态 */
+  orbCelebrate(function () {
+    var note = $('successNote');
+    note.innerHTML = '登录成功 · ' + welcome + '<span class="success-sub">正在进入 Tomorrow…</span>';
+    note.classList.add('show');
+    document.querySelectorAll('#stepLogin input, #stepLogin .code-btn, #stepLogin .eye-btn, #stepLogin .btn-primary')
+      .forEach(function (el) { el.disabled = true; });
+    document.querySelectorAll('#stepLogin .btn-primary .btn-label')
+      .forEach(function (l) { l.textContent = '已登录'; });
+  });
+}
+
+/* ── 提交 ─────────────────────────────────────────────────────── */
+$('panelSms').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (state.submitting || state.succeeded || Date.now() < state.lockUntil) return;
+  /* 第一步回车 = 发验证码；第二步回车 = 登录 */
+  if (state.smsStep === 1) { sendCode(true); return; }
+  var okCode = validateCode(true);
+  if (!okCode) return;
+  hideFormError(); hideSessionExpired();
+  var btn = $('loginSmsBtn');
+  setSubmitting(true, btn);
+  TomorrowAuth.loginSms({
+    phone: phoneDigits(),
+    code: $('codeInput').value.trim(),
+    remember: $('rememberSms').checked
+  }).then(function (result) {
+    setSubmitting(false, btn);
+    onLoginSuccess(result);
+  }).catch(function (err) {
+    setSubmitting(false, btn);
+    onLoginFail(err);
+  });
+});
+
+$('panelPwd').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (state.submitting || state.succeeded || Date.now() < state.lockUntil) return;
+  var okAccount = validateAccount(true), okPwd = validatePassword(true);
+  if (!okAccount || !okPwd) return;
+  hideFormError(); hideSessionExpired();
+  var btn = $('loginPwdBtn');
+  setSubmitting(true, btn);
+  TomorrowAuth.loginPassword({
+    account: $('accountInput').value.trim(),
+    password: $('passwordInput').value,
+    remember: $('rememberPwd').checked
+  }).then(function (result) {
+    setSubmitting(false, btn);
+    onLoginSuccess(result);
+  }).catch(function (err) {
+    setSubmitting(false, btn);
+    onLoginFail(err);
+  });
+});
+
+refreshButtons();
+</script>
+</body>
+</html>

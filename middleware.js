@@ -17,7 +17,7 @@ const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
 // /share/* is the public read-only share page (app/share/[token]); it is
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
-const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/authenticated-muse', '/api/health']);
+const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health']);
 const PROTECTION_PUBLIC_PREFIXES = ['/share/'];
 const AUTHN_API_PREFIX = '/api/tomorrow/authn/';
 function isOwnerPushRoute(request, url) {
