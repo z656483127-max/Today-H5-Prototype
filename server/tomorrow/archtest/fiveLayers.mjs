@@ -15,6 +15,7 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
