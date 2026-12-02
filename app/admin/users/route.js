@@ -1,0 +1,78 @@
+import { ADMIN_PAGE_HEADERS, adminPageGuard, adminShell } from '../view.js';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export function GET(request) {
+  const guard = adminPageGuard(request, '/admin/users');
+  if (guard.response) return guard.response;
+  const body = '<div class="admin-row">\n'
+    + '<label>搜索<input id="search" type="search" placeholder="用户名或名称" autocomplete="off"></label>\n'
+    + '<button id="search-btn" type="button">搜索</button>\n'
+    + '</div>\n'
+    + '<p role="status" id="status"></p>\n'
+    + '<table class="admin-table"><thead><tr>'
+    + '<th>用户名</th><th>名称</th><th>角色</th><th>状态</th><th>创建时间</th><th>最近登录</th><th>操作</th>'
+    + '</tr></thead><tbody id="rows"></tbody></table>\n'
+    + '<p class="admin-muted" id="total"></p>\n'
+    + '<script>\n'
+    + '(async () => {\n'
+    + "  const status = document.getElementById('status');\n"
+    + "  const rows = document.getElementById('rows');\n"
+    + "  const total = document.getElementById('total');\n"
+    + '  const fmtTime = (value) => value ? new Date(value).toLocaleString() : "—";\n'
+    + '  const showError = async (res) => {\n'
+    + '    let message = "请求失败，请稍后重试";\n'
+    + '    try { const data = await res.json(); if (data.message) message = data.message; } catch (err) {}\n'
+    + '    status.textContent = message;\n'
+    + '  };\n'
+    + '  const load = async () => {\n'
+    + "    const search = document.getElementById('search').value.trim();\n"
+    + "    const res = await fetch('/api/admin/users?search=' + encodeURIComponent(search) + '&pageSize=100', { credentials: 'same-origin' });\n"
+    + "    if (res.status === 401 || res.status === 403) { location.href = '/login?next=/admin/users'; return; }\n"
+    + '    if (!res.ok) { await showError(res); return; }\n'
+    + '    const data = await res.json();\n'
+    + '    status.textContent = "";\n'
+    + "    total.textContent = '共 ' + data.total + ' 个账号';\n"
+    + '    rows.replaceChildren();\n'
+    + '    for (const user of data.users) {\n'
+    + '      const tr = document.createElement("tr");\n'
+    + '      const cells = [user.username, user.displayName || "—", user.role, user.status === "suspended" ? "已停用" : "正常", fmtTime(user.createdAt), fmtTime(user.lastLoginAt)];\n'
+    + '      for (const value of cells) { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); }\n'
+    + '      const actions = document.createElement("td");\n'
+    + '      actions.className = "admin-actions";\n'
+    + '      const resetBtn = document.createElement("button");\n'
+    + '      resetBtn.type = "button";\n'
+    + '      resetBtn.textContent = "重置密码";\n'
+    + '      resetBtn.addEventListener("click", async () => {\n'
+    + '        const next = prompt("为 " + user.username + " 设置新密码（8–72 个字符）：");\n'
+    + '        if (next === null) return;\n'
+    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/password', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ newPassword: next }) });\n"
+    + '        if (!res2.ok) { await showError(res2); return; }\n'
+    + '        status.textContent = "已重置 " + user.username + " 的密码，原会话已失效。";\n'
+    + '        await load();\n'
+    + '      });\n'
+    + '      const toggleBtn = document.createElement("button");\n'
+    + '      toggleBtn.type = "button";\n'
+    + '      toggleBtn.textContent = user.status === "suspended" ? "恢复使用" : "停用";\n'
+    + '      toggleBtn.addEventListener("click", async () => {\n'
+    + '        const nextStatus = user.status === "suspended" ? "active" : "suspended";\n'
+    + '        const verb = nextStatus === "suspended" ? "停用" : "恢复";\n'
+    + '        if (!confirm("确定要" + verb + "账号 " + user.username + " 吗？")) return;\n'
+    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: nextStatus }) });\n"
+    + '        if (!res2.ok) { await showError(res2); return; }\n'
+    + '        status.textContent = "已" + verb + "账号 " + user.username + "。";\n'
+    + '        await load();\n'
+    + '      });\n'
+    + '      actions.append(resetBtn, toggleBtn);\n'
+    + '      tr.appendChild(actions);\n'
+    + '      rows.appendChild(tr);\n'
+    + '    }\n'
+    + '  };\n'
+    + "  document.getElementById('search-btn').addEventListener('click', load);\n"
+    + "  document.getElementById('search').addEventListener('keydown', (event) => { if (event.key === 'Enter') load(); });\n"
+    + '  await load();\n'
+    + '})();\n'
+    + '</script>';
+  return new Response(adminShell({ title: '用户管理', username: guard.admin.username, body }), { headers: ADMIN_PAGE_HEADERS });
+}

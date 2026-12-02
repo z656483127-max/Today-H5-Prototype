@@ -3,7 +3,23 @@ import { NextResponse } from 'next/server';
 // M5-1 结构化日志 + request id
 // M5-3 单操作者密钥鉴权：设置环境变量 OPERATOR_KEY 后启用（默认关闭，便于本地开发）
 const PUBLIC_PATHS = ['/api/health'];
+// P0: /tomorrow.html stays on the baseline rewrite to the authenticated entry.
+// A dedicated app/tomorrow.html route was tried and reverted: Next.js
+// refuses a public file and a page file on the same path ("conflicting
+// public file and page file"), and public/tomorrow.html is read as a
+// template by the baseline route and by frozen tests, so it cannot move.
+// Protection does NOT depend on the rewrite: the block above intercepts
+// /tomorrow.html first and 302s unauthenticated requests to /login; only
+// a live session reaches this rewrite, which serves the account-injected
+// page via the existing authenticated entry route.
 const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
+// Page protection: these paths never require a session.
+// /share/* is the public read-only share page (app/share/[token]); it is
+// NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
+// it is exempted here explicitly so public share links keep working.
+const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/authenticated-muse', '/api/health']);
+const PROTECTION_PUBLIC_PREFIXES = ['/share/'];
+const AUTHN_API_PREFIX = '/api/tomorrow/authn/';
 function isOwnerPushRoute(request, url) {
   const method = request.method;
   if (url.pathname === '/api/tomorrow/push') {
@@ -51,23 +67,63 @@ export async function middleware(request) {
   if (pathname === '/diary' || pathname.startsWith('/diary/')) {
     return authn ? new NextResponse(null, { status: 404 }) : NextResponse.next();
   }
-  if (MUSE_PATHS.has(pathname)) {
-    if (!authn) return NextResponse.next();
-    const destination = new URL(request.url);
-    destination.pathname = '/authenticated-muse';
-    return NextResponse.rewrite(destination);
-  }
+  // P0: availability first — a route the deployment does not offer answers 404
+  // to everyone (authn or not); only offered routes reach the session check below.
   // Account mode only admits routes with actor-scoped data. Shared legacy routes and
   // device push callbacks retain their demo contract when the feature is off.
   const tomorrowApi = /^\/api\/tomorrow\/([^/]+)(?:\/|$)/.exec(pathname);
   const candidateApi = process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' &&
     ['/api/tomorrow/candidates', '/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
-  if (authn && !PUBLIC_PATHS.includes(pathname) && pathname !== '/api/chat' &&
+  // (The gate is API-only: pages are never "unavailable" — they are either
+  // public or protection-gated below. Without this scope the gate would 404
+  // every page in account mode, since a page path is not a scoped API.)
+  // (The gate is tomorrow-API-only: a non-tomorrow API such as /api/state or
+  // /api/admin/* is not "unavailable" — it reaches the protection block and
+  // its own handler. Without this scope the gate 404'd those routes too.)
+  if (authn && pathname.startsWith('/api/') && !PUBLIC_PATHS.includes(pathname) && pathname !== '/api/chat' &&
       !isOwnerPushRoute(request, url) && !/^\/api\/(?:tasks|files)(?:\/|$)/.test(pathname) &&
-      (!candidateApi && (!tomorrowApi || !SCOPED_APIS.has(tomorrowApi[1])))) {
+      (!candidateApi && tomorrowApi && !SCOPED_APIS.has(tomorrowApi[1]))) {
     return NextResponse.json({ object: 'error', code: 'authn.route_unavailable' }, {
       status: 404, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
     });
+  }
+
+  // Page protection (account mode only): every non-public page and API route
+  // requires a live session. The session route itself is public, so the
+  // internal check below never recurses into this branch.
+  if (authn && !PROTECTION_PUBLIC_PATHS.has(pathname)
+    && !PROTECTION_PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    && !pathname.startsWith(AUTHN_API_PREFIX)) {
+    let loggedIn = false;
+    let protectionOff = false;
+    try {
+      const sessionRes = await fetch(new URL('/api/tomorrow/authn/session', request.url), {
+        headers: { cookie: request.headers.get('cookie') || '' },
+        cache: 'no-store',
+      });
+      if (sessionRes.status === 404) {
+        protectionOff = true;
+      } else if (sessionRes.status === 200) {
+        const body = await sessionRes.json().catch(() => null);
+        loggedIn = !!(body && body.ok);
+      }
+    } catch {
+      console.log('[req] ' + JSON.stringify({ ts: new Date().toISOString(), id, method: request.method, path: pathname, sessionCheck: 'error' }));
+    }
+    if (!protectionOff && !loggedIn) {
+      if (pathname.startsWith('/api/')) {
+        return NextResponse.json({ object: 'error', code: 'authn.unauthorized', message: '未登录或会话已过期' }, {
+          status: 401, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
+        });
+      }
+      return NextResponse.redirect(new URL('/login?next=' + encodeURIComponent(pathname + url.search), request.url), 302);
+    }
+  }
+  if (MUSE_PATHS.has(pathname)) {
+    if (!authn) return NextResponse.next();
+    const destination = new URL(request.url);
+    destination.pathname = '/authenticated-muse';
+    return NextResponse.rewrite(destination);
   }
 
   // 鉴权（仅在配置了 OPERATOR_KEY 时生效）
@@ -92,4 +148,4 @@ export async function middleware(request) {
   return res;
 }
 
-export const config = { matcher: ['/api/:path*', '/tomorrow.html', '/tomorrow-muse.html', '/diary/:path*'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map|txt|xml|json|woff|woff2|ttf|eot)$).*)'] };

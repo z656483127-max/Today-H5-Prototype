@@ -63,6 +63,8 @@ addFiles(4, ['application/persistence', 'application/relations', 'application/ta
 addFiles(2, ['conversationRouter', 'proactiveSpeak']);
 addFiles(3, ['fourHashes', 'conversationStore']);
 addFiles(4, ['calendarRecording']);
+// 2026-12-03 P0 管理平台：账号管理应用服务（L4）。
+addFiles(4, ['application/admin']);
 
 // Original map exclusions have an explicit disposition in the complete view.
 // Both views are ratcheted, so moving calls to a previously omitted owner/legacy

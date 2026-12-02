@@ -1,5 +1,5 @@
 const MUSE_STORAGE_KEYS = ['tomorrow.v1', 'tm-layout-adopted', 'tm-brief-len'];
-const ACCOUNT_ASSETS = '<link rel="stylesheet" href="/muse-authn.css"><script src="/muse-authn.js"></script>';
+const ACCOUNT_ASSETS = '<link rel="stylesheet" href="/authn.css"><script src="/authn.js"></script>';
 
 function replaceOnce(source, marker, replacement) {
   const index = source.indexOf(marker);

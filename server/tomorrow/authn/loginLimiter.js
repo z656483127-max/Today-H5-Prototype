@@ -31,7 +31,7 @@ export function createLoginLimiter({ now = Date.now, maxKeys = 20_000 } = {}) {
       const address = normalizeIp(ip) || 'unknown';
       const account = normalizeUsername(username);
       const retryAfter = admit(JSON.stringify(['ip', address]), 60, IP_WINDOW_MS, time)
-        || (account ? admit(JSON.stringify(['account', address, account]), 10, ACCOUNT_WINDOW_MS, time) : 0);
+        || (account ? admit(JSON.stringify(['account', address, account]), 5, ACCOUNT_WINDOW_MS, time) : 0);
       return { ok: retryAfter === 0, retryAfter };
     },
   };

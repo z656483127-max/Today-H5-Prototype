@@ -1,9 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
 import {
-  allowsLoopbackHttp, AUTHN_COOKIE, authnEnabled, normalizeUsername, requestOrigin, SESSION_TTL_SECONDS, validPassword,
+  allowsLoopbackHttp, AUTHN_COOKIE, authnDbPath, authnEnabled, normalizeUsername, requestOrigin, SESSION_TTL_SECONDS, validPassword,
 } from './config.js';
-import { accountFor, replaceSession, sessionFor, transaction, withAuthDatabase } from './store.js';
+import {
+  accountFor, ensureAdminSchema, replaceSession, sessionFor, transaction, updateAccountRole, withAuthDatabase,
+} from './store.js';
 
 export { authnEnabled } from './config.js';
 
@@ -53,6 +56,37 @@ export function isSameOriginMutation(request, { env = process.env } = {}) {
   return origin === null || origin === requestOrigin(request, env)?.origin;
 }
 
+// Native form posts carry no X-Requested-With header, so they use the
+// browser's own origin signals instead: the Origin header (when present)
+// must match this site, and Sec-Fetch-Site (when present) must be same-origin.
+export function isSameOriginFormPost(request, { env = process.env } = {}) {
+  const site = request.headers.get('sec-fetch-site');
+  if (site !== null && site !== 'same-origin') return false;
+  const origin = request.headers.get('origin');
+  return origin === null || origin === requestOrigin(request, env)?.origin;
+}
+
+// Promote the bootstrap account to admin on startup. Never throws: every
+// outcome is reported as a plain result so startup can never be blocked.
+export function ensureBootstrapAdmin(env = process.env) {
+  try {
+    if (!authnEnabled(env)) return { ok: false, reason: 'disabled' };
+    const account = normalizeUsername(env.BOOTSTRAP_ADMIN_USERNAME);
+    if (!account) return { ok: false, reason: 'unset' };
+    if (!fs.existsSync(authnDbPath(env))) return { ok: false, reason: 'no-db' };
+    return withAuthDatabase(env, (db) => {
+      ensureAdminSchema(db);
+      const row = accountFor(db, account);
+      if (!row) return { ok: false, reason: 'missing-account' };
+      if (row.role === 'admin') return { ok: true, already: true };
+      updateAccountRole(db, row.owner_id, 'admin');
+      return { ok: true };
+    });
+  } catch (error) {
+    return { ok: false, reason: 'error', error: String(error) };
+  }
+}
+
 export function sessionCookie(request, token, { env = process.env } = {}) {
   const origin = requestOrigin(request, env);
   const loopback = allowsLoopbackHttp(origin, env);
@@ -86,8 +120,8 @@ export async function provisionAccount({ username, password }, { env = process.e
     const ownerId = 'own-' + randomUUID();
     const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
     const result = withAuthDatabase(env, (db) => db.prepare(
-      'INSERT INTO accounts (owner_id, username, password_hash) VALUES (?, ?, ?) ON CONFLICT(username) DO NOTHING'
-    ).run(ownerId, account, passwordHash), { create: true });
+      'INSERT INTO accounts (owner_id, username, password_hash, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING'
+    ).run(ownerId, account, passwordHash, Date.now()), { create: true });
     if (!result.changes) return fail(409, 'authn.account_exists', '账号已存在');
     return { ok: true, ownerId, actor: ownerId, username: account };
   } catch {
@@ -102,11 +136,22 @@ export async function loginAccount({ username, password }, { env = process.env, 
     const row = withAuthDatabase(env, (db) => accountFor(db, account), { readOnly: true });
     const matches = await bcrypt.compare(password, row?.password_hash || DUMMY_HASH);
     if (!row || !matches) return invalidCredentials();
+    if (row.status === 'suspended') return fail(403, 'authn.account_suspended', '账号已被停用，请联系管理员');
 
     const session = newSession();
     return withAuthDatabase(env, (db) => transaction(db, () => {
-      if (accountFor(db, account)?.password_hash !== row.password_hash) return invalidCredentials();
+      const current = accountFor(db, account);
+      if (current?.password_hash !== row.password_hash) return invalidCredentials();
+      if (current?.status === 'suspended') return fail(403, 'authn.account_suspended', '账号已被停用，请联系管理员');
+      // BOOTSTRAP_ADMIN_USERNAME: first-admin promotion at login. A startup
+      // hook cannot do this (instrumentation.js is edge-bundled and cannot
+      // import the authn store), so the named account is promoted on its
+      // first successful login instead — exact username match only.
+      if (current?.role === 'user' && normalizeUsername(env.BOOTSTRAP_ADMIN_USERNAME || '') === account) {
+        db.prepare("UPDATE accounts SET role = 'admin' WHERE owner_id = ?").run(row.owner_id);
+      }
       replaceSession(db, row.owner_id, session.hash, now() + SESSION_TTL_SECONDS * 1000);
+      db.prepare('UPDATE accounts SET last_login_at = ? WHERE owner_id = ?').run(now(), row.owner_id);
       return { ...identityOf(row), token: session.token };
     }));
   } catch {

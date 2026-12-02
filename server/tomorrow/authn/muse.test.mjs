@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { renderAuthenticatedMuse, renderLogin } from '../../../app/authenticated-muse/view.js';
 
 const template = readFileSync(new URL('../../../public/tomorrow.html', import.meta.url), 'utf8');
-const client = readFileSync(new URL('../../../public/muse-authn.js', import.meta.url), 'utf8');
+const client = readFileSync(new URL('../../../public/authn.js', import.meta.url), 'utf8');
 
 test('authn Muse: anonymous document and authenticated template have disjoint storage access', () => {
   const login = renderLogin();
@@ -38,10 +38,12 @@ test('authn Muse: API transport binds requests to the rendered owner and clears 
   let reloads = 0;
   let checkSession;
   const sessionRechecked = new Promise((resolve) => { checkSession = resolve; });
+  const broadcasts = [];
   const localStorage = {
     get length() { return sessions.length; },
     key: (index) => sessions[index]?.key,
     removeItem: (key) => sessions.splice(sessions.findIndex((row) => row.key === key), 1),
+    setItem: (key, value) => { broadcasts.push(key + '=' + value); },
   };
   const documentElement = { dataset: { authOwner: 'account-a' }, style: {} };
   const document = { documentElement, addEventListener() {} };
@@ -56,8 +58,14 @@ test('authn Muse: API transport binds requests to the rendered owner and clears 
       return Promise.resolve(Response.json({ ok: false }, { status: 403 }));
     },
   };
-  const location = { origin: 'http://localhost', href: 'http://localhost/tomorrow.html', reload() { reloads++; } };
-  vm.runInNewContext(client, { window, document, location, localStorage, URL, Headers, Request });
+  const location = {
+    origin: 'http://localhost',
+    href: 'http://localhost/tomorrow.html',
+    pathname: '/tomorrow.html',
+    search: '',
+    reload() { reloads++; },
+  };
+  vm.runInNewContext(client, { window, document, location, localStorage, URL, Headers, Request, Date, Math });
   await assert.rejects(window.fetch('https://external.invalid/api/chat'), /当前 Tomorrow 服务/);
   assert.equal(calls.length, 0);
   const reply = await window.fetch('/api/chat', { method: 'POST', body: '{"text":"hello"}', headers: { 'x-p5-session': 'legacy' } });
@@ -70,7 +78,10 @@ test('authn Muse: API transport binds requests to the rendered owner and clears 
   assert.equal(calls[0].init.body, '{"text":"hello"}');
   assert.equal(calls[0].init.credentials, 'same-origin');
   assert.equal(calls[0].init.redirect, 'error');
-  assert.equal(reloads, 1);
+  assert.equal(reloads, 0);
+  assert.equal(location.href, '/login?next=' + encodeURIComponent('/tomorrow.html'));
+  assert.equal(broadcasts.length, 1);
+  assert.ok(broadcasts[0].startsWith('tomorrow.authn.session-change='));
   assert.equal(documentElement.style.visibility, 'hidden');
   assert.deepEqual(sessions.map((row) => row.key), ['tomorrow.owner.account-b.tomorrow.v1', 'tomorrow.v1']);
 });

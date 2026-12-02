@@ -93,7 +93,7 @@ export function readbackRun(taskStore,{runId,actor,memoryStore=createMemoryStore
   const context = historical ? checked : resolveRunDraft(run.actor,run.memoryRefs||[],memoryStore,checked.draft);
   if(!context.ok)return context;
   const draft=context.draft,live=historical?null:accumulatedOf(runId);
-  const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':'streaming',chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
+  const stream=live&&live.draftVersion===run.draftVersion?{status:live.done?'done':(live.status || 'streaming'),chunks:live.chunks,text:live.text,replayed:false}:{status:'idle',chunks:0,text:fullTextOf(run,draft),replayed:true};
   return {ok:true,run,draft,draftVersion:run.draftVersion,mode:run.plannerMode,stream,auditWarnings:auditWarningsOf(run)};
 }
 

@@ -28,6 +28,9 @@ export async function GET(request, { params }) {
   const requested=new URL(request.url).searchParams.get('draftVersion');
   if(requested!==null&&(!Number.isInteger(Number(requested))||Number(requested)!==run.draftVersion))return NextResponse.json({object:'error',message:'草案版本已变化'},{status:409});
 
+  const afterChunk = Number(new URL(request.url).searchParams.get('afterChunk') || 0);
+  if (!Number.isSafeInteger(afterChunk) || afterChunk < 0) return NextResponse.json({ object: 'error', message: 'afterChunk 必须是非负整数' }, { status: 400 });
+
   const encoder = new TextEncoder();
   const consumer = new AbortController();
   const signal = AbortSignal.any([request.signal, consumer.signal]);
@@ -36,7 +39,7 @@ export async function GET(request, { params }) {
     async start(controller) {
       const send = (ev) => controller.enqueue(encoder.encode(sseEncode(ev)));
       try {
-        for await (const ev of streamRun(run, { draft, delayMs: 40, signal, isCurrent:()=>{const current=store.runs.get(run.id);return current?.draftVersion===run.draftVersion&&current.status!=='cancelled';} })) {
+        for await (const ev of streamRun(run, { draft, delayMs: 40, signal, afterChunk, isCurrent:()=>{const current=store.runs.get(run.id);return current?.draftVersion===run.draftVersion&&current.status!=='cancelled';} })) {
           send(ev);
         }
       } catch (e) {

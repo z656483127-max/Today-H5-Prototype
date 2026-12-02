@@ -91,12 +91,25 @@ function atomicWrite(filePath, value) {
 export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => {
-    if (!fs.existsSync(filePath)) return { version: STATE_VERSION, actor: null, entries: {} };
+    if (!fs.existsSync(filePath)) return { version: STATE_VERSION, actors: {} };
     const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!s || s.version !== STATE_VERSION || typeof s.entries !== 'object' || Array.isArray(s.entries)) {
-      throw new Error('invalid quota state');
+    if (!s || s.version !== STATE_VERSION) throw new Error('invalid quota state');
+    if (s.actors !== undefined) {
+      if (!s.actors || typeof s.actors !== 'object' || Array.isArray(s.actors)) throw new Error('invalid quota owners');
+      for (const [owner, state] of Object.entries(s.actors)) {
+        if (!state?.entries || typeof state.entries !== 'object' || Array.isArray(state.entries)) throw new Error('invalid quota entries');
+        if (Object.values(state.entries).some(entry => !entry || entry.actor !== owner)) throw new Error('invalid quota owner');
+      }
+      return s;
     }
-    return s;
+    if (!s.entries || typeof s.entries !== 'object' || Array.isArray(s.entries)) throw new Error('invalid quota state');
+    const actors = {};
+    for (const [key, entry] of Object.entries(s.entries)) {
+      if (!entry || typeof entry.actor !== 'string') throw new Error('invalid quota entry');
+      if (!Object.hasOwn(actors, entry.actor)) Object.defineProperty(actors, entry.actor, { value: { entries: {} }, enumerable: true });
+      Object.defineProperty(actors[entry.actor].entries, key, { value: entry, enumerable: true });
+    }
+    return { version: STATE_VERSION, actors };
   };
   const write = (s) => {
     atomicWrite(filePath, s);
@@ -104,13 +117,13 @@ export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now }
   // 读某主题：跨天自动重置（主题层计数，重置口径 = 当日）
   const entryOf = (s, actor, key) => {
     const today = dayKey(ts());
-    const e = s.entries[key];
+    const e = Object.hasOwn(s.actors, actor) ? s.actors[actor].entries[key] : null;
     if (!e || e.actor !== actor || e.day !== today) return null;
     return e;
   };
   const get = (actor, topicText, { quotaN = DEFAULT_QUOTA_N } = {}) => {
     const s = read();
-    if (s.actor !== actor) return { actor, key: quotaKeyOf(topicText), topic: String(topicText || ''), timesAsked: 0, phase: 'accommodate', quotaN: quotaN > 0 ? quotaN : DEFAULT_QUOTA_N, day: dayKey(ts()) };
+
     const key = quotaKeyOf(topicText);
     const e = entryOf(s, actor, key);
     const count = e ? e.count : 0;
@@ -123,11 +136,12 @@ export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now }
       const s = read();
       const today = dayKey(ts());
       const key = quotaKeyOf(topicText);
-      const prev = (s.actor === actor && s.entries[key] && s.entries[key].day === today) ? s.entries[key].count : 0;
+      const owned = Object.hasOwn(s.actors, actor) ? s.actors[actor].entries : {};
+      const prev = owned[key]?.day === today ? owned[key].count : 0;
       const count = prev + 1;
-      const entries = { ...s.entries };
+      const entries = { ...owned };
       entries[key] = { actor, topic: String(topicText || ''), count, day: today, updatedAt: new Date(ts()).toISOString() };
-      write({ version: STATE_VERSION, actor, entries });
+      write({ version: STATE_VERSION, actors: { ...s.actors, [actor]: { entries } } });
       return { actor, key, topic: String(topicText || ''), timesAsked: count, phase: quotaPhase({ count, quotaN: n }).phase, quotaN: n, day: today };
     });
   };
@@ -136,7 +150,7 @@ export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now }
     const s = read();
     const today = dayKey(ts());
     const out = [];
-    for (const [key, e] of Object.entries(s.entries || {})) {
+    for (const [key, e] of Object.entries(Object.hasOwn(s.actors, actor) ? s.actors[actor].entries : {})) {
       if (e.actor === actor && e.day === today) {
         out.push({ key, topic: e.topic, timesAsked: e.count, phase: quotaPhase({ count: e.count }).phase, day: e.day, updatedAt: e.updatedAt });
       }

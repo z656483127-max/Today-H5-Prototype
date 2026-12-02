@@ -32,14 +32,24 @@
     location.reload();
   }
 
+  function goLogin() {
+    if (leaving) return;
+    leaving = true;
+    document.documentElement.style.visibility = 'hidden';
+    clearOwnerCache();
+    try { localStorage.setItem(changeKey, Date.now() + ':' + Math.random()); } catch {}
+    const here = (location.pathname || '') + (location.search || '');
+    location.href = '/login?next=' + encodeURIComponent(here || '/');
+  }
+
   function recheck() {
     if (!ownerId || leaving || rechecking) return;
     rechecking = nativeFetch(apiRoot + 'session', { cache: 'no-store', credentials: 'same-origin' })
       .then(async (response) => {
-        if (response.status === 401 || response.status === 404) return reload({ clear: true });
+        if (response.status === 401 || response.status === 404) return goLogin();
         if (!response.ok) return;
         const session = await response.json();
-        if (session.ownerId !== ownerId) reload({ clear: true });
+        if (session.ownerId !== ownerId) goLogin();
       })
       .catch(() => {})
       .finally(() => { rechecking = undefined; });
@@ -114,10 +124,27 @@
       }
     }
 
+  function validNext(value) {
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('://')) return null;
+    return value;
+  }
+
     login?.addEventListener('submit', async (event) => {
       event.preventDefault();
       const ok = await action('login', Object.fromEntries(new FormData(login)), login.querySelector('button'));
-      if (ok) reload({ broadcast: true });
+      if (!ok) return;
+      const fromForm = login.querySelector('input[name="next"]')?.value;
+      const fromUrl = new URLSearchParams(location.search || '').get('next');
+      const next = validNext(fromForm || fromUrl);
+      if (next) {
+        if (leaving) return;
+        leaving = true;
+        document.documentElement.style.visibility = 'hidden';
+        try { localStorage.setItem(changeKey, Date.now() + ':' + Math.random()); } catch {}
+        location.href = next;
+        return;
+      }
+      reload({ broadcast: true });
     });
     password?.addEventListener('submit', async (event) => {
       event.preventDefault();

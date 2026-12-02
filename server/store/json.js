@@ -199,6 +199,10 @@ export const jsonStore = {
       const now=new Date().toISOString();
       if(queuedTask){
         db.tasks??=[];
+        const previous = db.tasks.find(task => task.id === taskId);
+        if (previous?.status === 'failed') {
+          Object.assign(previous, { status: 'queued', result_json: null, lease_until: null, lease_token: null, worker_id: null });
+        }
         if(!db.tasks.some(task=>task.id===taskId))db.tasks.push({
           object:'task',id:taskId,name:queuedTask.name,description:queuedTask.description,
           status:'queued',taskType:'plan',labels:['tomorrow-plan'],outputFiles:[],

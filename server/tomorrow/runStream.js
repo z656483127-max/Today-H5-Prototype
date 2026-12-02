@@ -15,7 +15,7 @@ export function chunkPlanOf(run,draft){
   for(const u of draft?.uncertainties||[])parts.push('待确认：'+u);return parts;
 }
 export function fullTextOf(run,draft){return chunkPlanOf(run,draft).join('\n');}
-export async function* streamRun(run,{draft=run.draft,delayMs=0,signal=null,isCurrent=()=>true}={}){
+export async function* streamRun(run,{draft=run.draft,delayMs=0,signal=null,isCurrent=()=>true,afterChunk=0}={}){
   const runId=run.id,draftVersion=run.draftVersion||0;
   const current=()=>!isCancelled(runId)&&!signal?.aborted&&isCurrent();
   if(!draft||!current())return;
@@ -30,13 +30,18 @@ export async function* streamRun(run,{draft=run.draft,delayMs=0,signal=null,isCu
       if(delayMs>0)await new Promise(resolve=>setTimeout(resolve,delayMs));
       if(!current())return;
       if(live.get(runId)===entry)accumulateChunk(runId,part,draftVersion);
-      yield {type:'run.chunk',runId,draftVersion,index:++index,text:part};
+      index++;
+      if (index > afterChunk) yield {type:'run.chunk',runId,draftVersion,index,text:part};
     }
     if(!current())return;
     if(live.get(runId)===entry)accumulateDone(runId,draftVersion);
     yield {type:'run.done',runId,draftVersion,chunks:index,text:parts.join('\n')};
   } finally {
-    if(live.get(runId)===entry&&!entry.done)live.delete(runId);
+    if (live.get(runId) === entry && !entry.done) {
+      if (isCancelled(runId) || !isCurrent()) live.delete(runId);
+      else if (signal?.aborted) entry.status = 'interrupted';
+      else live.delete(runId);
+    }
   }
 }
 export function sseEncode(ev){const {type,...rest}=ev;return 'event: '+type+'\ndata: '+JSON.stringify(rest)+'\n\n';}

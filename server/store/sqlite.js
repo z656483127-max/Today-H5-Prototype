@@ -306,6 +306,11 @@ export const sqliteStore = {
         const ok=Number(r.changes)===1;
         if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,'queued','plan',?,'[]',?,?) ON CONFLICT(id) DO NOTHING")
           .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId);
+        if (ok && queuedTask) {
+          // Explicit Run retry reuses the failed task and preserves attempt history.
+          db.prepare("UPDATE tasks SET status='queued',result_json=NULL,lease_until=NULL,lease_token=NULL,worker_id=NULL WHERE id=? AND owner_id IS ? AND status='failed'")
+            .run(taskId, ownerId);
+        }
         db.exec('COMMIT');
         return {ok};
       } catch(error) {

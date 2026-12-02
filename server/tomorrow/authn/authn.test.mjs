@@ -111,10 +111,10 @@ test('relogin, concurrent password change, expiration and logout revoke sessions
 test('login limiter independently enforces the IP and IP plus normalized account windows', () => {
   let clock = 0;
   const limiter = createLoginLimiter({ now: () => clock });
-  for (let i = 0; i < 10; i++) assert.equal(limiter.allow('2001:db8::1', ' User ').ok, true);
+  for (let i = 0; i < 5; i++) assert.equal(limiter.allow('2001:db8::1', ' User ').ok, true);
   assert.deepEqual(limiter.allow('2001:0db8:0:0:0:0:0:1', 'user'), { ok: false, retryAfter: 300 });
   assert.equal(limiter.allow('2001:db8::2', 'user').ok, true);
-  for (let i = 0; i < 49; i++) assert.equal(limiter.allow('2001:db8::1', 'name' + i).ok, true);
+  for (let i = 0; i < 54; i++) assert.equal(limiter.allow('2001:db8::1', 'name' + i).ok, true);
   assert.deepEqual(limiter.allow('2001:db8::1', 'different'), { ok: false, retryAfter: 60 });
   clock = 60_000;
   assert.equal(limiter.allow('2001:db8::1', 'different').ok, true);

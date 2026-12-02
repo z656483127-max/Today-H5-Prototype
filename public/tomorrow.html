@@ -1945,6 +1945,54 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   transition:background-color .6s var(--easing-standard),border-color .6s var(--easing-standard),color .6s var(--easing-standard)}
 .onboarding .ob-say::before{transition:background-color .6s var(--easing-standard),border-color .6s var(--easing-standard)}
 @media (prefers-reduced-motion: reduce){.onboarding::before,.onboarding::after{transition:none}}
+
+/* Compact secondary entry points while preserving mobile access. */
+.ui-secondary { margin: 16px 0; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; }
+.ui-secondary > summary { padding: 14px 16px; cursor: pointer; font-size: 14px; color: var(--muted, #64748b); }
+.ui-secondary[open] > summary { margin-bottom: 8px; }
+.ui-secondary > .card { margin: 0 12px 12px; }
+.ui-secondary > h2, .ui-secondary > h3 { margin: 12px 16px; }
+.ui-acceptance-records { margin: 14px 0; }
+.ui-acceptance-records > summary { padding: 12px 14px; cursor: pointer; font-size: 13px; color: var(--muted, #64748b); }
+.ui-acceptance-records > p { margin: 0 14px 12px; font-size: 12px; color: var(--muted, #64748b); }
+.ui-acceptance-records > article { margin-top: 10px; }
+@media (min-width: 1100px) { #page-today .today-entries { display: none; } }
+
+
+/* Tomorrow hierarchy: existing Muse surfaces, task-focused reading order. */
+#page-today > .hero { padding-bottom: 8px; }
+#page-today .hero-t { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.2; }
+#page-today > .brief-card { margin-top: 0; }
+#page-today .jcard h3 { font-size: 20px; line-height: 1.4; }
+#page-today .conclusion { font-size: 16px; line-height: 1.65; }
+#page-today .card-actions { gap: 8px; flex-wrap: wrap; }
+#page-today .fold-toggle { min-height: 44px; color: var(--color-ink-3); }
+.card-complete-state { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--radius-full); color: var(--color-success); background: var(--color-success-weak); font-size: 14px; }
+.sb-discovery { margin: 10px 0; padding: 8px 0; border-top: 1px solid var(--color-line-soft); border-bottom: 1px solid var(--color-line-soft); }
+.sb-discovery > summary { cursor: pointer; padding: 10px 12px; font-size: 13px; color: var(--color-ink-3); }
+.sb-discovery .sb-item { min-height: 42px; font-size: 14px; }
+#page-today > .strip { font-size: 12px; color: var(--color-ink-3); }
+#page-today > .ui-secondary { grid-column: 1 / -1; }
+#page-today .silence-item { padding: 14px 0; }
+#page-today .silence-item .wake { min-height: 36px; margin-top: 8px; }
+@media (min-width: 1100px) {
+  #page-today { max-width: 1120px; padding-top: 28px; }
+  #page-today > .hero, #page-today > #todayCards, #page-today > #askHost { grid-column: 1 / -1; }
+  #page-today > #askHost:empty { display: none; }
+}
+@media (max-width: 599px) {
+  #page-today .hero { gap: 10px; }
+  #page-today .jcard h3 { font-size: 18px; }
+  #page-today .card { border-radius: 18px; }
+}
+
+
+.today-discovery { margin: 0 0 14px; grid-column: 1 / -1; }
+.today-discovery > summary, .daily-reports > summary { cursor: pointer; color: var(--color-ink-3); font-size: 13px; padding: 10px 2px; }
+.today-discovery .today-entries { margin-top: 10px; }
+.daily-reports { margin: 0 18px 12px; border-top: 1px solid var(--color-line-soft); }
+@media (min-width: 1100px) { #page-today > .today-discovery { display: none; } }
+
 </style>
 </head>
 <body>
@@ -2065,6 +2113,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <div id="askHost"></div>
 
     <!-- 照见 / 关系入口（手机端从这里进；桌面端在左侧边栏） -->
+    <details class="today-discovery"><summary>发现与资料</summary>
     <div class="today-entries rise" style="--i:2">
       <button class="today-entry" type="button" data-sub="insight">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/></svg></span>
@@ -2080,6 +2129,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </button>
     </div>
 
+    </details>
     <!-- STATE: memory-strip（我已经记住的 · 摘要条，01/04 原型） -->
     <div class="strip rise" style="--i:2" aria-label="记忆摘要">
       <span>已记住：事实 <b id="stripFacts">0 条</b></span><span aria-hidden="true">·</span>
@@ -2096,7 +2146,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <p id="briefText"></p>
       </div>
       <!-- 简报三份（后端 /api/tomorrow/briefs：早报 / 晚报 / 健康；后端没数据时本机简报不动） -->
-      <div id="brief3Host" hidden></div>
+      <details class="daily-reports"><summary>早报与晚报</summary><div id="brief3Host" hidden></div></details>
     </article>
 
     <!-- judge4：此刻情境（4 档，你声明的，写 /api/tomorrow/scene；未选=不按情境判断）+ 四态计数（只计数） -->
@@ -2114,6 +2164,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <div id="todayCards"></div>
 
     <!-- STATE: dual-mode（B2 双模式：同一批卡，原版按重要性全推 / Tomorrow 按信息×人×此刻判断；纯净版不预置卡，条目由真实消息流或后端 /api/cards 填充，没有数据时如实空状态） -->
+    <details class="ui-secondary"><summary>查看判断方式对照</summary>
     <h2 class="sec-title">同一批卡，两种判断</h2>
     <div class="card">
       <div class="mode-seg" role="group" aria-label="判断模式">
@@ -2124,6 +2175,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div id="cards34"></div>
     </div>
 
+    </details>
     <!-- STATE: silence（今天压下的：识别 / 推了 / 压下 + 双轨原则，沉默记录由数据算出） -->
     <h2 class="sec-title">今天压下的</h2>
     <div class="card silence">
@@ -2380,25 +2432,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </div>
     </div>
 
-    <h2 class="sec-title">常用入口</h2>
-    <div class="card" style="padding-top:6px;padding-bottom:6px">
-      <button class="mine-row" type="button" data-goto="chat">
-        <span class="t">去对话<span class="sub">说一件事，我来整理成草案</span></span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
-      <button class="mine-row" type="button" data-goto="today">
-        <span class="t">打开 Tomorrow<span class="sub">卡片都在明天页：完成、延后、不再提醒都在卡片上点</span></span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
-      <button class="mine-row" type="button" data-goto="tasks">
-        <span class="t">看我的任务<span class="sub">点开任务看结果，再完成、延后或恢复</span></span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
-      <button class="mine-row" type="button" data-goto="memory">
-        <span class="t">改我的记忆<span class="sub">更正事实，或把一条移入禁忌</span></span>
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
-      </button>
-    </div>
   </section>
 </div>
 
@@ -2741,6 +2774,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </div>
     </div>
 
+    <details class="ui-secondary"><summary>反馈与同步说明</summary>
     <h3 class="tier-lab">反馈机制 · 消息反馈（交接说明）</h3>
     <div class="card" data-endpoint="POST /api/feedback">
       <div id="fbStats" class="small"></div>
@@ -2805,6 +2839,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <p class="small" style="margin-top:12px">注意一：和明天页卡片的「有用 / 不感兴趣 / 忽略」是两套——那是卡片级反馈（S.feedback，即时作用于留痕）；这里是消息级反馈（S.msgFeedback，走上报队列），接后端时不要合并。注意二：撤回已接上 DELETE /api/feedback/{id}（端点已有）——已同步的记录撤回时先标待删、界面立刻按已撤回算，DELETE 成功后本地才真正删；失败留在撤回队列，随打开页面、保存接口地址、点「立即同步」重试。还没同步上去的记录后端还没有，直接删本地。</p>
     </div>
 
+    </details>
+    <details class="ui-secondary"><summary>开发者接口说明</summary>
     <h3 class="tier-lab">接口对照 · 云端流程 8 步数据合同</h3>
     <div class="card">
       <p class="small">后端按这张表供数：云端核心流程的每一步，前端需要哪个端点、哪些字段、没数据时显示什么，都列在这里。端点沿用脚本里 TomorrowAPI 的端点表；标「待定」的是还没定下来的，不要当已实现来对接。没填接口地址时全部读本地同结构数据（那是「未连接」，不是回落）；填了地址但接口读不到或返回的形状对不上，就回落本地并明确标注「已回落本地数据」，不把本地数据静默当成后端数据展示。</p>
@@ -2893,6 +2929,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <p class="small" id="apiBaseState" style="margin-top:8px"></p>
     </div>
 
+    </details>
   </div>
 </section>
 
@@ -3023,12 +3060,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <button class="btn btn-ghost" type="button" id="guardGotoActivity">看完整动态</button>
     </div>
 
+    <details class="ui-secondary"><summary>守护接入说明</summary>
     <h3 class="tier-lab">接入说明 · 后端 B4</h3>
     <div class="card">
       <p class="small">这台云端电脑对应后端 65 算法 B4「24h guardian」，目前还是设计文档，所以这一页先把状态面和数据口留好：状态只读真实来源，读不到就如实显示未连接，不拿本地数据冒充云端在线。</p>
       <div class="ep-row" style="margin-top:10px"><code>待定</code><span>守护状态端点（在线 / 心跳 / 上次活跃）——B4 定稿后补进 TomorrowAPI 端点表，renderGuardian 换数据源即可，状态面不用动</span></div>
       <div class="ep-row"><code>动态同源</code><span>后台工作记录不另起一份：与动态页共用同一条事件流（本地 S.activity，接后端后由服务端事件流填充），云端在你不在时做的事汇入同一条流</span></div>
     </div>
+    </details>
   </div>
 </section>
 
@@ -4064,6 +4103,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function goTab(name){
     if(name !== "memory"){ voiceNoteCancelRecording(); }
     if(name === "insight" || name === "relations" || name === "system" || name === "search" || name === "activity" || name === "ideas" || name === "library" || name === "viz" || name === "guardian"){ openSub(name); return; }
+    closeSubs();
     document.documentElement.setAttribute("data-tab", name);
     $$(".tab").forEach(function(t){
       var on = t.getAttribute("data-tab") === name;
@@ -4092,7 +4132,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function openSub(name){
     var el = document.getElementById("page-" + name);
     if(!el){ return; }
+    closeSubs();
     el.hidden = false;
+    document.querySelectorAll("[data-nav]").forEach(function (button) {
+      var selected = button.getAttribute("data-nav") === name;
+      button.classList.toggle("active", selected);
+      if (selected) button.setAttribute("aria-current", "page"); else button.removeAttribute("aria-current");
+    });
     if(name === "insight"){ renderInsights(); mainChainOnOpen("page-insight", "page-insight"); } else if(name === "relations"){ renderRelations(); mainChainOnOpen("page-relations", "page-relations"); } else if(name === "system"){ renderSystem(); mainChainOnOpen("page-system", "page-system"); }
     else if(name === "activity"){ renderActivity(); var fp = $("#feedPromptBtn"); if(fp && !fp._bound){ fp._bound = true; fp.addEventListener("click", openFeedPrompt); } } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
     else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
@@ -5108,7 +5154,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var host = $("#askHost"); if(!host){ return; }
     if(!apiOn()){ host.innerHTML = ""; host.hidden = true; return; }
     TomorrowAPI.get("/api/tomorrow/ask").then(function(d){
-      if(!d || !d.question){ host.innerHTML = ""; host.hidden = true; return; }
+      if(!d || !d.question || /^我理解成[「“]这件事[」”][，,]?对吗[？?]$/.test(d.question.trim())){ host.innerHTML = ""; host.hidden = true; return; }
       var item = '<p style="font-size:var(--text-base);line-height:1.5">' + esc(d.question) + '</p>';
       if(d.note){ item += '<p class="small" style="margin-top:6px">' + esc(d.note) + '</p>'; }
       if(d.rule){ item += '<p class="small" style="margin-top:4px;color:var(--color-ink-4)">' + esc(d.rule) + '</p>'; }
@@ -5185,7 +5231,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     el.className = "card jcard";
     el.setAttribute("data-card-id", c.id);
-    var primary = c.decision === "later"
+    var primary = c.disposition === "done"
+      ? '<span class="card-complete-state">已完成</span>'
+      : c.decision === "later"
       ? '<button class="btn btn-primary" type="button" data-cact="wake">现在就看</button>'
       : '<button class="btn btn-primary" type="button" data-cact="done">完成</button>';
     var secondary = c.decision === "later"
@@ -5194,9 +5242,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var html = '<div class="top"><span class="tag ' + tag.cls + '">' + tag.label + (c.decision === "later" ? " · " + deferLabel() + "再给" : "") + '</span><span class="time">' + esc(c.timeLabel || "") + '</span></div>' +
       '<h3>' + esc(c.title) + '</h3>' +
       /* 批次3 ④：有配方槽位时用 slot.text 作一句话概述；没有配方时保持原来的 conclusion */
-      '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' +
+      ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim() ? '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' : '') +
       '<div class="card-actions">' + primary + '</div>' +
-      '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>详情</span>' +
+      '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>依据与更多操作</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body">' +
       '<p class="layer-lab">判断</p><p style="font-size:var(--text-md);color:var(--color-ink-2);line-height:1.5">' + esc(c.reason) + '</p>' +
@@ -10661,17 +10709,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var fAnchor = document.getElementById('factList');
       if (fAnchor) { var fc = fAnchor.closest('.card'); if (fc) fc.parentNode.insertBefore(ex.firstChild, fc); }
     }
-    if (!document.getElementById('briefCard')) {
-      var bc = document.createElement('article');
-      bc.className = 'card';
-      bc.id = 'briefCard';
-      bc.style.margin = '0 0 14px';
-      bc.innerHTML = '<div class="top"><span class="tag tag-brief">简洁形态 · 简报</span><span class="time">今天</span></div><h3>今日简报</h3>' +
-        '<div class="av-chips" role="group" aria-label="简报长度" id="briefLenChips">' +
-        '<button class="av-chip" type="button" data-brief-len="s">一句话</button><button class="av-chip on" type="button" data-brief-len="m">三句</button><button class="av-chip" type="button" data-brief-len="l">展开</button></div>' +
-        '<p id="briefText" style="font-size:17px;line-height:1.6;margin:8px 0 0"></p>';
-      var tAnchor = document.getElementById('todayCards');
-      if (tAnchor) tAnchor.parentNode.insertBefore(bc, tAnchor);
+    var existingBrief = document.querySelector('#page-today .brief-card');
+    if (existingBrief && !document.getElementById('briefLenChips')) {
+      existingBrief.id = 'briefCard';
+      var lengthControl = document.createElement('div');
+      lengthControl.className = 'av-chips';
+      lengthControl.id = 'briefLenChips';
+      lengthControl.setAttribute('role', 'group');
+      lengthControl.setAttribute('aria-label', '简报长度');
+      lengthControl.innerHTML = '<button class="av-chip" type="button" data-brief-len="s">一句话</button><button class="av-chip on" type="button" data-brief-len="m">三句</button><button class="av-chip" type="button" data-brief-len="l">展开</button>';
+      existingBrief.querySelector('.jcard').insertBefore(lengthControl, document.getElementById('briefText'));
     }
     if (!document.getElementById('growthText')) {
       var g = document.createElement('div');
@@ -10723,5 +10770,76 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   mountAll();
 })();
 </script>
+
+
+<script>
+(function () {
+  var acceptanceTitle = /^(?:P1去重任务-|P1否定测试事实-|交叉验证D：|REV-D 写后读任务|全链路复审-任务|双反馈形状探针|接缝1(?:测试任务|二次验证任务))/;
+  function foldAcceptanceRecords(host) {
+    var group = host.querySelector(':scope > .ui-acceptance-records');
+    var rows = Array.from(host.children).filter(function (row) {
+      if (row === group) return false;
+      var title = row.querySelector('h3, .title, .task-title, .t');
+      var text = title ? title.textContent.trim() : row.textContent.trim();
+      return acceptanceTitle.test(text);
+    });
+    if (!rows.length) return;
+    if (!group) {
+      group = document.createElement('details');
+      group.className = 'ui-acceptance-records';
+      group.innerHTML = '<summary></summary><p>这些记录按明确的验收命名归组，仍计入总数。展开后可查看和操作。</p>';
+      host.appendChild(group);
+    }
+    rows.forEach(function (row) { group.appendChild(row); });
+    group.querySelector('summary').textContent = '验收记录（' + (group.children.length - 2) + ' 条）';
+  }
+  ['todayCards', 'taskList', 'factList', 'silenceList'].forEach(function (id) {
+    var host = document.getElementById(id);
+    if (!host) return;
+    var queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        if (id === 'silenceList') {
+          var parents = new Set(Array.from(host.querySelectorAll('.silence-item')).filter(function (row) { return !row.closest('.ui-acceptance-records'); }).map(function (row) { return row.parentElement; }));
+          parents.forEach(foldAcceptanceRecords);
+        } else foldAcceptanceRecords(host);
+      });
+    }).observe(host, { childList: true, subtree: id === 'silenceList' });
+    foldAcceptanceRecords(host);
+  });
+})();
+</script>
+
+<script>
+(function () {
+  var sidebar = document.querySelector('[aria-label="桌面导航"] nav');
+  if (sidebar) {
+    var buttons = {};
+    sidebar.querySelectorAll('[data-nav]').forEach(function (button) { buttons[button.getAttribute('data-nav')] = button; });
+    // Move the actual buttons, retaining their existing listeners and destinations.
+    Array.from(sidebar.children).forEach(function (child) { if (child.tagName === 'P') child.remove(); });
+    ['today', 'tasks', 'memory'].forEach(function (key) { if (buttons[key]) sidebar.appendChild(buttons[key]); });
+    var discovery = document.createElement('details');
+    discovery.className = 'sb-discovery';
+    discovery.innerHTML = '<summary>发现与资料</summary>';
+    ['activity', 'insight', 'relations', 'ideas', 'library', 'system', 'guardian'].forEach(function (key) {
+      if (buttons[key]) discovery.appendChild(buttons[key]);
+    });
+    sidebar.appendChild(discovery);
+    if (buttons.mine) sidebar.appendChild(buttons.mine);
+    var appearance = document.getElementById('sbAppearance');
+    if (appearance) discovery.appendChild(appearance);
+  }
+  var cards = document.getElementById('todayCards');
+  var ask = document.getElementById('askHost');
+  if (cards && ask) cards.after(ask);
+  var memory = document.querySelector('#page-today [aria-label="记忆摘要"]');
+  if (memory && ask) ask.after(memory);
+})();
+</script>
+
 </body>
 </html>

@@ -558,16 +558,19 @@ test('T2.5 middleware opens only the three exact routes in account mode when the
     }
   }
   process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED = '1';
+  // P0 page protection: the switch opens the routes past the availability gate
+  // (flag off above answers 404), but an unauthenticated request now answers
+  // 401 instead of passing through — the route itself used to be the auth gate.
   for (const endpoint of exact) {
     const opened = await run(endpoint);
-    assert.equal(opened.status, 200);
-    assert.equal(opened.headers.get('x-middleware-next'), '1');
+    assert.equal(opened.status, 401);
+    assert.equal((await opened.json()).code, 'authn.unauthorized');
     assert.equal(opened.headers.get('cache-control'), 'private, no-store');
   }
   for (const endpoint of ['candidates/', 'candidates/other', 'candidates-extra', 'push/', 'push/other', 'push/tick/', 'push/tick/other', 'push-other']) {
     assert.equal((await run(endpoint)).status, 404, endpoint);
   }
-  assert.equal((await run('feed')).headers.get('x-middleware-next'), '1');
+  assert.equal((await run('feed')).status, 401, 'scoped business APIs answer 401 without a session');
   process.env.TOMORROW_AUTHN_ENABLED = '0';
   delete process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED;
   for (const endpoint of exact) assert.equal((await run(endpoint)).headers.get('x-middleware-next'), '1', 'single-owner legacy middleware remains unchanged');

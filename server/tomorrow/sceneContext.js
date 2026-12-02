@@ -94,23 +94,29 @@ function atomicWrite(filePath, value) {
 export function createSceneStore({ filePath = sceneStatePath(), now = Date.now } = {}) {
   const ts = () => (typeof now === 'function' ? now() : now);
   const read = () => {
-    if (!fs.existsSync(filePath)) return { version: STATE_VERSION, actor: null, scene: null, updatedAt: null };
-    const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!s || s.version !== STATE_VERSION || !(s.scene === null || SCENES.includes(s.scene))) {
-      throw new Error('invalid scene state');
+    if (!fs.existsSync(filePath)) return { version: STATE_VERSION, actors: {} };
+    const saved = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (!saved || saved.version !== STATE_VERSION) throw new Error('invalid scene state');
+    if (saved.actors !== undefined) {
+      if (!saved.actors || typeof saved.actors !== 'object' || Array.isArray(saved.actors)) throw new Error('invalid scene owners');
+      for (const [owner, entry] of Object.entries(saved.actors)) {
+        if (!entry || entry.actor !== owner || !(entry.scene === null || SCENES.includes(entry.scene))) throw new Error('invalid scene owner');
+      }
+      return saved;
     }
-    return s;
+    if (!(saved.scene === null || SCENES.includes(saved.scene))) throw new Error('invalid scene state');
+    return { version: STATE_VERSION, actors: typeof saved.actor === 'string' ? { [saved.actor]: saved } : {} };
   };
   const get = (actor) => {
-    const s = read();
-    if (s.actor !== actor) return { actor, scene: null, updatedAt: null };
-    return s;
+    const saved = read();
+    return Object.hasOwn(saved.actors, actor) ? saved.actors[actor] : { actor, scene: null, updatedAt: null };
   };
   const set = (actor, scene) => {
-    // 锁内 read-modify-write：并发 set 序列化，最后写入者不丢别人的字段（本域 actor 单值，仍需防半写/锁竞争）。
+    if (typeof actor !== 'string' || !actor.trim() || !(scene === null || SCENES.includes(scene))) throw new Error('invalid scene input');
     return withWriteLock(filePath, () => {
-      const next = { version: STATE_VERSION, actor, scene, updatedAt: new Date(ts()).toISOString() };
-      atomicWrite(filePath, next);
+      const saved = read();
+      const next = { actor, scene, updatedAt: new Date(ts()).toISOString() };
+      atomicWrite(filePath, { version: STATE_VERSION, actors: { ...saved.actors, [actor]: next } });
       return { ok: true, ...next };
     });
   };
