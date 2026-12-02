@@ -12,7 +12,12 @@ export function createVoiceCapability(kind, env, options) {
     if (!asr && env.VOLC_TTS_APP_ID && env.VOLC_TTS_ACCESS_TOKEN) provider = volcTts;
   }
   return {
-    provider,
+    async dispatch(input, signal) {
+      const request = asr ? { audio: input.audio, contentType: input.contentType, signal } : { text: input.text, signal };
+      const result = await provider(request);
+      signal.throwIfAborted();
+      return result;
+    },
     unavailable() {
       if (env[flag] !== '1') return 'voice.disabled';
       if (typeof provider !== 'function') return 'voice.provider_not_configured';

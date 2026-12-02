@@ -2,6 +2,9 @@ import { ownerSession } from '../ownerRead.js';
 import { parseJsonObjectText } from '../parseJsonObject.js';
 import { createVoiceService } from '../application/voice.js';
 
+// The HTTP handler's public API includes the configuration and PCM helpers used to prepare its input.
+export { trimLeadingSilence, voiceConfig } from '../application/voice.js';
+
 const maxAudioBytes = 8 * 1024 * 1024;
 const failures = {
   'voice.disabled': [503, '语音能力尚未开启'],

@@ -210,3 +210,26 @@ test('aliAsr 取消竞态：已 aborted 直接拒绝（AbortError），不建立
     (e) => e && e.name === 'AbortError'
   );
 });
+
+
+test('旧语音入口与新 HTTP、笔记接口共享配置、稳定 ID 和操作的原始绑定', async () => {
+  const http = await import('./voiceHttp.js');
+  const presentation = await import('./presentation/voice.js');
+  const service = await import('./application/voice.js');
+  assert.equal(http.createVoiceHandler, presentation.createVoiceHandler);
+  for (const name of ['voiceConfig', 'trimLeadingSilence']) {
+    assert.equal(http[name], presentation[name], name);
+    assert.equal(http[name], service[name], name);
+  }
+
+  const notes = await import('./voiceNotes.js');
+  const application = await import('./application/voiceNotes.js');
+  const store = await import('./voiceNoteStore.js');
+  for (const name of ['validVoiceNote', 'saveVoiceNote', 'listVoiceNotes', 'VOICE_NOTE_MAX', 'VOICE_NOTE_SOURCE']) {
+    assert.equal(notes[name], application[name], name);
+  }
+  for (const name of ['voiceNoteIdOf', 'resolveVoiceNotesPath', 'VOICE_NOTES_VERSION']) {
+    assert.equal(notes[name], application[name], name);
+    assert.equal(notes[name], store[name], name);
+  }
+});

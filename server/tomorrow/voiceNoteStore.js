@@ -54,18 +54,17 @@ export function voiceNoteIdOf({ actor, operationId } = {}) {
 }
 
 // Decide against the latest actor partition while holding the existing exclusive lock.
-export function appendConfirmedNote({ actor, operationId, env }, decide) {
-  const id = voiceNoteIdOf({ actor, operationId });
-  return tx(resolveVoiceNotesPath(env), (state) => {
+export function appendConfirmedNote({ actor, filePath }, decide) {
+  return tx(filePath, (state) => {
     const notes = notesFor(state, actor);
-    const result = decide(id, notes);
+    const result = decide(notes);
     if (result.ok && result.created) state.actors = { ...state.actors, [actor]: [result.note, ...notes] };
     return result;
   });
 }
 
-export function readVoiceNotes({ actor, env }, count) {
-  const cur = loadState(resolveVoiceNotesPath(env));
+export function readVoiceNotes({ actor, filePath }, count) {
+  const cur = loadState(filePath);
   if (!cur.ok) return { ok: false, code: 'storage_error' };
   return { ok: true, items: notesFor(cur.state, actor).slice(0, count) };
 }

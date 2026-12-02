@@ -1,4 +1,8 @@
-import { appendConfirmedNote, readVoiceNotes } from '../voiceNoteStore.js';
+import {
+  appendConfirmedNote, readVoiceNotes, resolveVoiceNotesPath, voiceNoteIdOf, VOICE_NOTES_VERSION,
+} from '../voiceNoteStore.js';
+
+export { resolveVoiceNotesPath, voiceNoteIdOf, VOICE_NOTES_VERSION };
 
 export const VOICE_NOTE_MAX = 2000;
 const VOICE_NOTE_LIMIT = 200;
@@ -19,7 +23,8 @@ export function validVoiceNote(input) {
 export function saveVoiceNote({ actor, text, operationId, env = process.env, now = Date.now() } = {}) {
   if (!actor) return { ok: false, code: 'invalid_input', message: '缺 actor' };
   if (!validVoiceNote({ text, operationId })) return { ok: false, code: 'invalid_input', message: 'text 非空 ≤2000 且 operationId 必填' };
-  return appendConfirmedNote({ actor, operationId, env }, (id, notes) => {
+  const id = voiceNoteIdOf({ actor, operationId });
+  return appendConfirmedNote({ actor, filePath: resolveVoiceNotesPath(env) }, (notes) => {
     const hit = notes.find((note) => note.id === id);
     const normalized = text.trim();
     if (hit) return hit.text === normalized
@@ -32,5 +37,5 @@ export function saveVoiceNote({ actor, text, operationId, env = process.env, now
 
 export function listVoiceNotes({ actor, limit = 50, env = process.env } = {}) {
   const count = Math.max(1, Math.min(VOICE_NOTE_LIMIT, Number(limit) || 50));
-  return readVoiceNotes({ actor, env }, count);
+  return readVoiceNotes({ actor, filePath: resolveVoiceNotesPath(env) }, count);
 }
