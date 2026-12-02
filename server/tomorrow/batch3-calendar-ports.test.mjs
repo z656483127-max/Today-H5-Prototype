@@ -56,6 +56,19 @@ test('derive preserves source identity and input, including distinct Unicode ids
   }
 });
 
+test('derive accepts epoch milliseconds including zero, preserves ISO offsets, and skips invalid anchors', () => {
+  const offset = '2026-12-01T09:30:00-08:00';
+  const anchors = [0, -1, offset, NaN, Infinity, 8640000000000001, -8640000000000001, null, false, []];
+  const events = anchors.map((startAt, i) => ({ id: 'anchor-' + i, title: '日程', startAt }));
+  const result = deriveCalendarEntries({ events });
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.entries.map(e => [e.derivedFrom[0], e.startAt]), [
+    ['anchor-0', '1970-01-01T00:00:00.000Z'],
+    ['anchor-1', '1969-12-31T23:59:59.999Z'],
+    ['anchor-2', offset],
+  ]);
+});
+
 test('inferred provenance survives a fresh store instance; arrays are copied and ordered', () => {
   const store = storeAt('durable');
   const sources = ['evt-b', ' evt-a '];
@@ -175,6 +188,32 @@ test('derive API uses an active owned event, preserves its title, and replays wi
     headers: { 'x-p5-session': issueSession('demo-operator') },
   }))).json();
   assert.deepEqual(grouped.items.find((entry) => entry.id === first.entry.id).derivedFrom, [source.eventId]);
+});
+
+test('derive API reads the numeric T3 written on plan confirmation', async () => {
+  const { issueSession } = await import('../p5/auth.js');
+  const { recordPlanConfirmed } = await import('../store/eventCommands.js');
+  const { ensureSqlite } = await import('../store/sqlite.js');
+  const route = await import('../../app/api/tomorrow/calendar/route.js');
+  const actor = 'demo-operator';
+  const source = recordPlanConfirmed({ actor,
+    run: { draft: { items: [{ what: '核对计划日程', when: '明天下午三点' }] } },
+    task: { id: 'plan-calendar-numeric' },
+  });
+  assert.equal(source.ok, true);
+  const row = ensureSqlite().prepare('SELECT tags_json FROM tomorrow_events WHERE actor=? AND event_id=?')
+    .get(actor, source.eventId);
+  const epochMs = JSON.parse(row.tags_json).T3.value;
+  assert.ok(Number.isFinite(epochMs));
+  const response = await route.POST(new Request('http://local/api/tomorrow/calendar', {
+    method: 'POST', headers: { 'x-p5-session': issueSession(actor), 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'derive', eventId: source.eventId }),
+  }));
+  assert.equal(response.status, 200);
+  const { entry } = await response.json();
+  assert.equal(entry.startAt, new Date(epochMs).toISOString());
+  assert.equal(entry.inferred, true);
+  assert.deepEqual(entry.derivedFrom, [source.eventId]);
 });
 
 test('derive API rejects foreign, missing, deleted, withdrawn, unanchored, or forged event sources without writes', async () => {

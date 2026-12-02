@@ -28,12 +28,18 @@ export function deriveCalendarEntries(input = {}) {
   for (const event of events) {
     if (!event || typeof event !== 'object' || Array.isArray(event)
       || typeof event.id !== 'string' || !event.id.trim()
-      || typeof event.title !== 'string' || !event.title.trim()
-      || typeof event.startAt !== 'string' || !Number.isFinite(Date.parse(event.startAt))) continue;
+      || typeof event.title !== 'string' || !event.title.trim()) continue;
+    // Plan events store T3 as epoch milliseconds. Keep existing string anchors verbatim.
+    let startAt = event.startAt;
+    if (typeof startAt === 'number') {
+      const date = new Date(startAt);
+      if (!Number.isFinite(date.getTime())) continue;
+      startAt = date.toISOString();
+    } else if (typeof startAt !== 'string' || !Number.isFinite(Date.parse(startAt))) continue;
     entries.push({
       id: 'cal-derived-' + createHash('sha256').update(event.id, 'utf16le').digest('hex'),
       title: event.title,
-      startAt: event.startAt,
+      startAt,
       inferred: true,
       derivedFrom: [event.id],
     });
