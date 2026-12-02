@@ -3,7 +3,7 @@ import { createBrakeStore } from '../brake.js';
 import { reviewNotificationBrake } from '../brakePolicy.js';
 import { matchSubscriptions } from '../events/subscriptions.js';
 import { feedToDeliveryState } from '../deliveryStates.js';
-import { rewriteRecipe } from '../recipeRewrite.js';
+import { rewriteRecipe, rewriteSlotText } from '../recipeRewrite.js';
 import { feedResponse } from '../presentation/feedResponse.js';
 import { escapedBytesOf, P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 
@@ -68,7 +68,7 @@ function prepareDelivery(items, actor, scene, now) {
   };
 }
 
-export function readTodayFeed(actor, stateHeader) {
+function readFeedBaseline(actor, stateHeader) {
   const input = readFeedInputs(actor, stateHeader);
   if (!input.ok) return { status: 503, body: input.body };
   const { tasks, fbSnapshot, suppressionRules, scene } = input;
@@ -89,4 +89,32 @@ export function readTodayFeed(actor, stateHeader) {
   const body = feedResponse({ ...judged, ...delivery, matchedSubscriptions: matchFeedSubscriptions(judged.items),
     brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden) });
   return { status: 200, body: truncateFeedBody(body) };
+}
+
+
+async function rewriteFeedText(result, actor, options) {
+  if (result.status !== 200) return result;
+  const scene = result.body.recipe?.scene || 'work';
+  const items = [];
+  const texts = new Map();
+  for (const item of result.body.items) {
+    const presented = ['give_now', 'give_brief'].includes(item.decision) && item.suppressed !== true;
+    const rewritten = await rewriteSlotText({ actor, scene,
+      candidate: { id: item.id, fact: item.brief?.conclusion }, llm: presented ? options?.llm : undefined });
+    const text = { text: rewritten.text, textBasis: rewritten.basis };
+    if (rewritten.fallbackReason) text.textFallbackReason = rewritten.fallbackReason;
+    texts.set(item.id, rewritten);
+    items.push({ ...item, ...text });
+  }
+  const recipe = result.body.recipe ? { ...result.body.recipe, slots: result.body.recipe.slots.map(slot => {
+    const text = texts.get(slot.candidateId);
+    return text ? { ...slot, text: text.text, basis: text.basis,
+      ...(text.fallbackReason ? { fallbackReason: text.fallbackReason } : {}) } : slot;
+  }) } : result.body.recipe;
+  return { ...result, body: truncateFeedBody({ ...result.body, items, recipe }) };
+}
+
+export function readTodayFeed(actor, stateHeader, options) {
+  if (arguments.length < 3) return readFeedBaseline(actor, stateHeader);
+  return Promise.resolve().then(() => rewriteFeedText(readFeedBaseline(actor, stateHeader), actor, options));
 }

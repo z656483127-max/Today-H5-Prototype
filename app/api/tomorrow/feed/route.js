@@ -8,6 +8,6 @@ export async function GET(request) {
   const v = verifyOwnerRequest(request);
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
-  const result = readTodayFeed(v.actor, request.headers.get('x-tomorrow-state'));
+  const result = await readTodayFeed(v.actor, request.headers.get('x-tomorrow-state'), {});
   return NextResponse.json(result.body, { status: result.status });
 }

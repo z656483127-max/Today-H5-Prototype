@@ -21,6 +21,12 @@ async function admitMemory(turn, signal, emit) {
   }
 }
 
+function emitEmotion(turn, signal, emit) {
+  if (signal.aborted) return;
+  const result = turn.emotion();
+  if (result.ok) emit('emotion.updated', { turnId: turn.turnId, basis: result.basis, emotion: result.emotion });
+}
+
 async function runChat(turn, noTools, signal, emit) {
   const { actor, turnId, conversationId, replay } = turn;
   const cancelled = () => {
@@ -39,6 +45,7 @@ async function runChat(turn, noTools, signal, emit) {
       emit('turn.started', { turnId, model, memories: null, replayed: true });
       for (const delta of reply.deltas) emit('message.delta', { delta });
       emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
+      emitEmotion(turn, signal, emit);
       await admitMemory(turn, signal, emit);
       return;
     }
@@ -70,7 +77,8 @@ async function runChat(turn, noTools, signal, emit) {
       return;
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
-    await admitMemory(turn, signal, emit);
+    emitEmotion(turn, signal, emit);
+      await admitMemory(turn, signal, emit);
   } catch (error) {
     if (signal.aborted) return cancelled();
     const code = error instanceof BillingDispatchError ? error.code : 'upstream_error';

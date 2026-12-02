@@ -99,3 +99,26 @@ export async function judgeSpeakWorth(args) {
     return { ok: true, decision, stats: speakStats() };
   } catch { return speakUnavailable(); }
 }
+
+
+export async function judgeSpeakForSend({ actor, taskId, now = Date.now(), llm = null } = {}) {
+  if (typeof actor !== 'string' || !actor.trim() || typeof taskId !== 'string' || !taskId.trim() || typeof now !== 'number' || !Number.isFinite(now)) {
+    return { ok: false, code: 'invalid_input' };
+  }
+  try {
+    const tasks = readPushTasks({ actor, taskId, now, limit: 1 });
+    if (!tasks.ok) return { ok: false, code: 'brake.storage_error', message: tasks.message };
+    const task = tasks.tasks.find(item => item.id === taskId);
+    if (!task) return { ok: false, code: 'candidate_ineligible', message: '任务已不在候选范围' };
+    const context = readPushContext(actor, now);
+    if (!context.ok) return { ok: false, code: 'brake.storage_error', message: context.message };
+    const result = await judgeSpeakWorth({ actor, task, ctx: context.ctx, llm });
+    if (result.ok) return { ok: true, taskId, allowed: result.decision.speak, judged: true,
+      blocked: !result.decision.speak, ...(result.decision.speak ? {} : { reason: 'speak_blocked' }),
+      decision: result.decision, stats: result.stats };
+    if (llm != null) return { ok: true, taskId, allowed: false, judged: true, blocked: true,
+      failClosed: true, reason: 'speak_fail_closed', code: result.code };
+    return { ok: true, taskId, allowed: true, judged: false, blocked: false, baseline: true,
+      reason: 'speak_judge_unavailable', code: result.code };
+  } catch { return { ok: false, code: 'brake.storage_error', message: '无法读取发送判定依据' }; }
+}

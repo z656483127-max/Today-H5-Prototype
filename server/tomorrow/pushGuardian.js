@@ -1,3 +1,4 @@
+import { judgeSpeakForSend } from './brakePolicy.js';
 // 推送守护（最小版）：定时 tick → 队列 → 拦截（屏蔽链/时机/每日上限）→ 幂等 → 推送 → 计数
 // 依据：分工 DSH 自动推送；施工任务书期三 G7/G8 消费者。
 // 现状边界（如实标注）：
@@ -56,7 +57,7 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
 }
 
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
-export async function guardianTick({ actor, env = process.env, nowMs = Date.now() } = {}) {
+export async function guardianTick({ actor, env = process.env, nowMs = Date.now(), llm = null } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
   const pushService = createPushService({ env });
   const deliveryState = pushService.deliverySnapshot(actor);
@@ -102,6 +103,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
   if (!candidates.ok) return { ok: false, code: 'storage_error', note: candidates.message };
   const sent = [];
+  const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
   const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: 'dedup' }))];
   let removed = 0;
   for (const entry of candidates.entries) {
@@ -112,6 +114,22 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     }
     const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
     if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
+    const judged = await judgeSpeakForSend({ actor, taskId: entry.taskId, now: nowMs, llm });
+    if (!judged.ok) return { ok: false, code: 'storage_error', note: judged.message, sent, skipped, removedSubscriptions: removed };
+    speak.total += 1;
+    if (judged.stats) speak.stats = judged.stats;
+    if (judged.allowed) speak.allowed += 1;
+    else speak.blocked += 1;
+    if (judged.failClosed) speak.failClosed += 1;
+    if (judged.baseline) speak.baseline += 1;
+    if (!judged.allowed) {
+      skipped.push({ taskId: entry.taskId, reason: judged.reason, hold: false, speak: false, judged: true,
+        ...(judged.failClosed ? { failClosed: true, code: judged.code } : { basis: judged.decision.basis, judgeReason: judged.decision.reason }) });
+      continue;
+    }
+    const speakResult = judged.baseline
+      ? { speak: true, judged: false, baseline: true, reason: judged.reason }
+      : { speak: true, basis: judged.decision.basis, judged: true };
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
       const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
@@ -132,14 +150,14 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       const unknown = r.reason === 'delivery_unconfirmed';
       const outcome = r.sent > 0 ? 'sent' : unknown ? 'unknown' : 'failed';
       settleGuardianDelivery({ ...attempt, outcome });
-      if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
+      if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent, speak: speakResult });
       else skipped.push({ taskId: entry.taskId, reason: unknown ? 'delivery_unconfirmed' : r.reason || 'fail', failures: r.failures || [] });
     } catch {
       // A durable, unresolved claim remains in force if settlement was interrupted.
       return { ok: false, code: 'storage_error', note: '推送回执或额度无法核对，本轮停止', sent, skipped, removedSubscriptions: removed };
     }
   }
-  return { ok: true, sent, skipped, removedSubscriptions: removed, dayState: { deliveredToday: delivered + sent.length, interrupted } };
+  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, dayState: { deliveredToday: delivered + sent.length, interrupted } };
 }
 
 // 已读回写（G8 readToday）：notificationclick 由 sw 调，按 endpoint 反查 actor

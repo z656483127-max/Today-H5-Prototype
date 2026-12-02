@@ -1,3 +1,4 @@
+import { judgeSpeakForSend } from '@/server/tomorrow/brakePolicy';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
@@ -75,6 +76,7 @@ export async function POST(request) {
       return Response.json({ ok: false, ...errorBody(candidates.code, candidates.message) }, { status: 503, headers: session.headers });
     }
     const sent = [];
+  const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
     const duplicateReason = '幂等去重：本批次已推（dedup）';
     const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: duplicateReason }))];
     let removed = 0;
@@ -85,6 +87,23 @@ export async function POST(request) {
         if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason, brakeRuleId:current.brakeRuleId, negotiable:current.negotiable, feedbackAction:current.feedbackAction }); continue; }
       }
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
+      if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: duplicateReason }); continue; }
+    const judged = await judgeSpeakForSend({ actor, taskId: entry.taskId, now: Date.now() });
+    if (!judged.ok) return Response.json({ ok: false, ...errorBody(judged.code, judged.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
+    speak.total += 1;
+    if (judged.stats) speak.stats = judged.stats;
+    if (judged.allowed) speak.allowed += 1;
+    else speak.blocked += 1;
+    if (judged.failClosed) speak.failClosed += 1;
+    if (judged.baseline) speak.baseline += 1;
+    if (!judged.allowed) {
+      skipped.push({ taskId: entry.taskId, reason: judged.reason, hold: false, speak: false, judged: true,
+        ...(judged.failClosed ? { failClosed: true, code: judged.code } : { basis: judged.decision.basis, judgeReason: judged.decision.reason }) });
+      continue;
+    }
+    const speakResult = judged.baseline
+      ? { speak: true, judged: false, baseline: true, reason: judged.reason }
+      : { speak: true, basis: judged.decision.basis, judged: true };
       const r = await pushService.deliver({
         actor,
         payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
@@ -96,13 +115,14 @@ export async function POST(request) {
       removed += r.removed;
       if (r.reason === 'dedup') skipped.push({ taskId: entry.taskId, reason: duplicateReason });
       else if (r.reason === 'no_subscriptions') skipped.push({ taskId: entry.taskId, reason: '未订阅（no_subscriptions）' });
-      else if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent });
+      else if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent, speak: speakResult });
       else if (r.reason) skipped.push({ taskId: entry.taskId, reason: r.reason });
       else skipped.push({ taskId: entry.taskId, reason: '发送失败或全部订阅失效', failures: r.failures });
     }
     return Response.json({
       object: 'push-send',
       mode: 'rule',
+      speak,
       queue: { entries: candidates.entries.length, shielded: candidates.held.length },
       sent,
       skipped,

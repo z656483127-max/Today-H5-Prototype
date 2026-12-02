@@ -1,3 +1,4 @@
+import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
 import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
@@ -44,6 +45,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     generate(reply, { signal, dispatch, emit }) {
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },
+    emotion() { return deriveEmotion({ actor, text: text.trim() }); },
     saveReply(text, mode) {
       return store.append({ ...scope, id: assistantId, role: 'assistant', text, mode });
     },
