@@ -167,7 +167,7 @@ routines-tick.ps1 定时器（例程+心跳，每60秒）
 
 | 功能 | 接入方式 | 成熟度 | 测试覆盖 | 产品化建议 |
 |---|---|---|---|---|
-| 定时任务（例程） | agent-32 交付 | ✅ 稳 | routines.test.mjs 11/11 | 保留 |
+| 定时任务（例程） | agent-32 交付 | ✅ 机制稳（单测11/11）·暂无实例 | routines.test.mjs 11/11 | 保留 |
 | 技能 6 个 | agent-32 交付 | ✅ 稳 | skills.test.mjs 15/15 | 保留 |
 | 场景接线（applyScene） | feed 决策链接入 | ✅ 稳 | sceneContext.test.mjs 10/10 | 保留 |
 | 关系自动抽取 | extractStore 扩展 | ✅ 稳 | relations.test.mjs 6/6（本批新增） | 保留；补更多人名模式 |
