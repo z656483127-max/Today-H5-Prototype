@@ -2441,6 +2441,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </div>
 
     <div class="card" style="padding-top:6px;padding-bottom:6px">
+      <div style="text-align:center;color:var(--color-ink-3);font-size:11px;padding:14px 0 4px;letter-spacing:.02em">Tomorrow 内测版 · <span id="buildTag">v?</span> · <span id="buildTime">--</span></div>
       <button class="mine-row" type="button" id="logoutRow">
         <span class="t">退出登录<span class="sub">退出当前账号，回登录页换一个账号</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
@@ -7749,7 +7750,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var turn = {id:"v-"+uuid(),conversationId:voiceConversation,cancelled:false};
       voiceTurn = turn;
       var user = addUserMsg(res.text,null,"user-"+turn.id);
-      return serverRespond(res.text,turn.id,user,turn).then(function(reply){
+      var respondWithRetry = function(){
+        return serverRespond(res.text,turn.id,user,turn).catch(function(err1){
+          var m1 = String((err1 && err1.message) || err1);
+          /* 计费对账抖动（模型流回执不完整/预占保留）→ 静默重试一次，同 turnId 后端不重复落盘 */
+          if(/回执|reconciliation|预占/.test(m1)){
+            return serverRespond(res.text,turn.id,user,turn);
+          }
+          throw err1;
+        });
+      };
+      return respondWithRetry().then(function(reply){
         if(seq !== vsTurnSeq){ return; }
         vsSetState("speaking", "正在说话…", "回答也会同步出字幕");
         vsBotLine.hidden = false; $(".tx", vsBotLine).textContent = reply || "";
@@ -8329,7 +8340,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   })();
   /* 退出登录（2026-12-03 内测补）：POST /api/tomorrow/authn/logout 清服务端会话 → 回登录页换账号 */
   (function(){
-    var logoutRow = $("#logoutRow");
+  
+  /* 版本标记（内测排查用）：页面显示构建标识，便于确认手机拿到的是新版 */
+  (function(){
+    var tag = document.getElementById("buildTag"), tm = document.getElementById("buildTime");
+    var sha = (typeof __BUILD_SHA !== "undefined" && __BUILD_SHA) ? __BUILD_SHA : "2026-12-03-latest";
+    if(tag){ tag.textContent = sha; }
+    if(tm){ tm.textContent = new Date().toLocaleDateString("zh-CN"); }
+  })();
+  var logoutRow = $("#logoutRow");
     if(!logoutRow){ return; }
     logoutRow.addEventListener("click", function(){
       if(logoutRow.disabled){ return; }
@@ -10151,14 +10170,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
          新版管线走 SSE 回执时气泡已带 data-mem-tag，轮询不再重复打标。 */
       if(model && model.requestMode === "real"){
         var beforeExtract = S.extractCount;
-        [4000, 8000].forEach(function(ms){
+        [4000, 8000].forEach(function(ms, idx){
           setTimeout(function(){
             if(!b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
             apiSend("GET", "/api/tomorrow/extract").then(function(res){
               var items = res && res.ok && res.data && res.data.items;
               if(!items || !b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
+              if(typeof beforeExtract !== "number"){
+                if(idx === 0){ beforeExtract = items.length; S.extractCount = items.length; return; } /* 首轮只建基线 */
+                beforeExtract = 0; /* 基线仍未知（首轮也失败）：有候选就打标 */
+              }
               if(typeof S.extractCount === "number"){ S.extractCount = items.length; }
-              if(typeof beforeExtract === "number" && items.length > beforeExtract){
+              if(items.length > beforeExtract){
                 var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
                 var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
                 document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
