@@ -24,6 +24,13 @@ additions.set('server/tomorrow/dueTime.js', 'shared-contract');
 // routines（定时任务/例程）：schedule 是纯时间计算（shared-contract），store 是 L3 存储，
 // service 是 L4 应用服务；未引入新增跨级边。
 additions.set('server/tomorrow/routines/schedule.js', 'shared-contract');
+// 主动开口队列（L3 存储）与心跳端点（L4 应用，同层声明）
+additions.set('server/tomorrow/proactiveQueue.js', 3);
+// 心跳/收件箱端点 = L3 读入口（与既有 proactive/ask 同策略，见 L131 注释）：
+//   route(3)→proactiveSpeak(2)=1 相邻、route(3)→proactiveQueue(3)=0 同层、route(3)→pushGuardian(4)=1 相邻
+additions.set('app/api/tomorrow/proactive/tick/route.js', 3);
+additions.set('app/api/tomorrow/proactive/inbox/route.js', 3);
+
 additions.set('server/tomorrow/routines/store.js', 3);
 additions.set('server/tomorrow/routines/service.js', 4);
 // routines 端点：走 service 编排（L4），与 service 同层声明避免跨级
@@ -126,6 +133,9 @@ supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/de
 // 按读取入口归层后 route(3)→proactiveSpeak(2)=1、route(3)→pushGuardian(4)=1，无新增跨级边。
 additions.set('app/api/tomorrow/proactive/ask/route.js', 3);
 supplemental(3, 'app/api/tomorrow/proactive/ask/route.js');
+// 心跳/收件箱端点（与 proactive/ask 同策略：L3 读入口，complete 范围同步登记）
+supplemental(3, 'app/api/tomorrow/proactive/tick/route.js');
+supplemental(3, 'app/api/tomorrow/proactive/inbox/route.js');
 
 // 2026-12-03 技能清单路由：complete 视图里 app/ 默认归 L5，这里按 L2 只读入口登记，
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
