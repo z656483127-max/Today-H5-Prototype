@@ -111,7 +111,7 @@ footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
 
 <script>
 var DB = {
-root:{n:"Tomorrow 系统",d:"Today 逆向重建：<b>架构=五层摆放+层间规矩</b>，<b>机制=M-01~M-25 具体能力</b>。当前机制 19/22（86%），判断层 7/7 全绿，跨级收敛 193→26（达标 ≤40）。",r:"本体"},
+root:{n:"Tomorrow 系统",d:"Today 逆向重建：<b>架构=五层摆放+层间规矩</b>，<b>机制=M-01~M-25 具体能力</b>。当前机制 22/22（全绿），判断层 7/7 全绿，跨级收敛 24/353→26（达标 ≤40）。",r:"本体"},
 layers:[
 {id:"L1",cls:"l1",n:"信息来源层",p:"6/7 可用（P1弃置）",d:"架构位置：<b>系统入口</b>。只能把「候选」交给 L2 判断，自己不许写库。<br>机制：采集与外部触角。",kids:[
 {id:"B2",n:"语音笔记",st:"done",ds:"录音→ASR→确认→保存；已接 Muse 语音 Tab"},
@@ -214,7 +214,7 @@ function refreshLive(){
       document.getElementById('lvTasks').textContent = doneN + '/' + totalN;
       document.getElementById('lvTs').textContent = '更新 ' + new Date(d.ts || Date.now()).toLocaleTimeString('zh-CN');
       document.getElementById('rootStats').textContent =
-        'Today 逆向重建 · 机制 15/22 已做 · 反例 ' + green + '/' + red.length + ' 全绿 · 任务 ' + doneN + '/' + totalN;
+        'Today 逆向重建 · 机制 22/22 全绿 · 反例 ' + green + '/' + red.length + ' 全绿 · 任务 ' + doneN + '/' + totalN;
       // 反例徽章条
       document.getElementById('redbar').innerHTML = red.map(function(x){
         var cls = x.status === 'green' ? 'g' : 'r';
