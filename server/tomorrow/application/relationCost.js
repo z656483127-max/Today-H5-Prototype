@@ -49,3 +49,32 @@ export function relationCostNodes(edges) {
     return [{ name, category: fromRole || toRole }];
   });
 }
+
+// Feed-only advice preserves existing push behavior.
+// 方式：任务原文匹配本人事实关系。类型：亲疏与代价。时间：每次读取。
+// 权重：只收窄，不覆盖禁提、屏蔽或延期。呈现：给出人物、角色与深度依据。
+export function feedRelationAdvice({ text, scene, edges = [] } = {}) {
+  const source = typeof text === 'string' ? text : '';
+  const roleAliases = { '我爸': '爸爸', '我妈': '妈妈' };
+  const nodes = edges.flatMap(edge => {
+    const normalized = { ...edge, from: roleAliases[edge.from] || edge.from, to: roleAliases[edge.to] || edge.to };
+    return relationCostNodes([normalized]).map(node => ({
+      ...node, depth: edge.depth, role: normalized.from === node.name ? edge.to : edge.from,
+    }));
+  }).filter(node => node.name.length >= 2 && source.includes(node.name));
+  if (!nodes.length) return null;
+  const cost = relationCostOf({ text: source, scene, relations: nodes });
+  const depths = new Set(nodes.map(node => node.depth));
+  const conflict = cost.basis === 'conflicting_evidence' || depths.size !== 1;
+  const depth = conflict ? null : nodes[0].depth;
+  const detailed = !conflict && depth === 'core' && cost.stance === 'say_more';
+  const evidence = [...new Set(nodes.map(node => '关系=' + node.role + '（' + node.name + '） / 深度=' + node.depth))].join('；');
+  return {
+    basis: conflict ? 'conflicting_evidence' : cost.basis,
+    category: conflict ? 'unknown' : cost.category,
+    stance: detailed ? 'say_more' : 'say_less', narrow: !detailed,
+    reason: evidence + '；' + (conflict ? '关系证据有冲突，先简要呈现，待核对' :
+      detailed ? '核心家庭关系，保留当前完整呈现；已有简洁或时机限制仍优先' :
+      cost.category === 'business' ? '商务信息需谨慎，先简要给依据' : '先简要给依据，需要时再展开'),
+  };
+}

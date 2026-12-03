@@ -257,6 +257,7 @@
     "server/tomorrow/judgment-fix-p1-proactive-push.test.mjs",
     "server/tomorrow/judgment-fix-p2-admin.test.mjs",
     "server/tomorrow/judgment-fix-p2-ui.test.mjs",
-    "server/tomorrow/judgment-fix-purge.test.mjs"
+    "server/tomorrow/judgment-fix-purge.test.mjs",
+    "server/tomorrow/feed-relation-cost.test.mjs"
   ]
 }

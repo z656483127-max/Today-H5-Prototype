@@ -11,6 +11,8 @@ import { dayStateToJudge } from '../judge/dayStateInput.js';
 import { feedbackSignalsOf, shouldDowngrade } from '../judge/feedbackSignals.js';
 import { topicKey, topicTextOfTask } from '../feedbackShadow.js';
 import { savedResultFacts } from '../evidenceChain.js';
+import { createRelationStore } from '../relationGraph.js';
+import { feedRelationAdvice } from '../application/relationCost.js';
 
 export function readFeedInputs(actor, stateHeader) {
   let suppressionRules;
@@ -44,6 +46,12 @@ export function readJudgedFeed(input, brakeReviews) {
   const ctx = buildDecideContext({ actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor),
     fbSnapshot, suppressionRules, scene, header: explicitState, stateHints: dayStateApplied, brakeReviews,
     calendarEntries: createCalendarStore().list({ actor }) });
+  const grouped = createRelationStore().grouped(actor);
+  if (!grouped.ok) throw new Error('无法读取关系证据，请稍后重试');
+  const edges = Object.values(grouped.groups || {}).flat();
+  ctx.relationAdvice = new Map(tasks.map(task => [task.id, feedRelationAdvice({
+    text: [task.name, task.result?.title, task.description].filter(Boolean).join(' '), scene, edges,
+  })]));
   const ranked = decideFeed(tasks, ctx);
   const taskById = new Map(tasks.map(task => [task.id, task]));
   const items = ranked.items.map(decision => {

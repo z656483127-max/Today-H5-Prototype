@@ -165,6 +165,13 @@ export function decideTask(t, ctx) {
   // ⑧ 屏蔽链拦截（最后、可撤回）
   const hit = taskSuppression(t, ctx);
   if (hit.blocked && !manualOverride) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
+  // Only narrow visible cards after all explicit gates.
+  const relation = ctx.relationAdvice?.get(t.id);
+  if (relation && (verdict === 'keep' || verdict === 'reform')) {
+    if (relation.narrow && !woken && verdict === 'keep') verdict = 'reform';
+    reasons.push({ code: 'RELATION_EVIDENCE', role: 'modifier', text: relation.reason,
+      basis: relation.basis, revocable: true });
+  }
   const mainCode = reasons[0].code;
   const decision = VERDICT_TO_DECISION[verdict];
   const conclusion = typeof t.result?.title === 'string' ? t.result.title : t.name || '未提供结论';
