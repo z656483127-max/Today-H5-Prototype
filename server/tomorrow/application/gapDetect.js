@@ -25,8 +25,8 @@ const slots = [
 ];
 // 产出类指令（做 PPT/写报告/整理表格/生成文档）：用户要的是"文件"而不是"执行一件事"。
 // 缺件规则应窄化——已给标题/内容时直接产出，不再追问验收人/预算/顾虑。
-const artifactIntent = /(?:pptx?|PPTX?|幻灯片|演示(?:稿|文件)?|表格|xlsx?|excel|Excel|报告|文档|docx?|word|Word|pdf|PDF|周报|月报|清单)/u;
-const artifactContent = /(?:标题|内容|主题|大纲|要点|：|:)/u;
+const artifactIntent = /(?:pptx?|PPTX?|幻灯片|演示(?:稿|文件)?|表格|xlsx?|excel|Excel|报告|文档|docx?|word|Word|pdf|PDF|周报|月报|清单|汇总|总结|摘要|纪要|简报|汇总一下|整理一下)/u;
+const artifactContent = /(?:标题|内容|主题|大纲|要点|：|:|这周|本周|上周|今天|昨天|最近|这些|上面|下面|已经|工作|进展)/u;
 
 const evidenceRules = {
   standard: /不超过\s*[\d一二三四五六七八九十百千万两]|(?:没有|不设)预算上限/u,
