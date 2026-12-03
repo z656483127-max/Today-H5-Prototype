@@ -1,0 +1,141 @@
+﻿# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
+# 用途：把"DSH 手动映射"变成"脚本映射"——任何人跑这一个脚本，效果和我手动做的一样。
+# 用法：
+#   .\sync-demo.ps1                # 只同步 + 提示需要 build/重启
+#   .\sync-demo.ps1 -Full         # 同步 + build + 重启 3803 + 回归
+#   .\sync-demo.ps1 -Full -SkipRegression   # 不跑回归（快）
+#
+# 映射规则（和我之前手动做的一致）：
+#   · public/**            直接复制 → 前端即时生效
+#   · server/app/lib/scripts/middleware 复制 → 需要 next build + 重启
+#   · .env.local 不覆盖（demo 的配置是唯一配置源）
+
+param(
+  [switch]$Full,
+  [switch]$SkipRegression
+)
+
+$ErrorActionPreference = 'Continue'
+$SRC = 'C:\Users\Administrator\Desktop\Today-H5-Prototype'
+$DST = 'D:\chatgpt today验证路径\demo-acceptance'
+$LOGDIR = 'C:\todaycap\logs'
+if (-not (Test-Path $LOGDIR)) { New-Item -ItemType Directory -Force -Path $LOGDIR | Out-Null }
+
+function Say($msg) {
+  $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $msg
+  $line | Out-File (Join-Path $LOGDIR 'sync-demo.log') -Append -Encoding utf8
+  Write-Host $line
+}
+
+Say '=== 同步开始 ==='
+if (-not (Test-Path $SRC)) { Say ('主仓不存在: ' + $SRC); exit 1 }
+if (-not (Test-Path $DST)) { Say ('demo 不存在: ' + $DST); exit 1 }
+
+# 需要同步的目录（public 前端 + 后端源码）
+$dirs = @('public', 'server', 'app', 'lib', 'scripts')
+$copied = 0
+foreach ($d in $dirs) {
+  $srcDir = Join-Path $SRC $d
+  $dstDir = Join-Path $DST $d
+  if (-not (Test-Path $srcDir)) { continue }
+  if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Force -Path $dstDir | Out-Null }
+  # 递归复制（跳过 node_modules / .next / 测试数据目录）
+  $files = Get-ChildItem $srcDir -Recurse -File -ErrorAction SilentlyContinue
+  foreach ($f in $files) {
+    $rel = $f.FullName.Substring($srcDir.Length).TrimStart('\')
+    if ($rel -match 'node_modules|\.next|\\data\\|\\backups\\') { continue }
+    $target = Join-Path $dstDir $rel
+    $targetDir = Split-Path $target -Parent
+    if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Force -Path $targetDir | Out-Null }
+    Copy-Item $f.FullName $target -Force
+    $copied++
+  }
+}
+# 根文件
+foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js')) {
+  $p = Join-Path $SRC $f
+  if (Test-Path $p) { Copy-Item $p (Join-Path $DST $f) -Force; $copied++ }
+}
+Say ('已同步 ' + $copied + ' 个文件')
+
+if (-not $Full) {
+  Say '同步完成（未 build/重启）。后端改动需跑 -Full 或手动 build+重启'
+  Write-Host ''
+  Write-Host '下一步：' -ForegroundColor Yellow
+  Write-Host '  .\sync-demo.ps1 -Full      # 同步+build+重启+回归'
+  exit 0
+}
+
+# ---- build ----
+Say '开始 next build（约 75-90 秒）...'
+$buildLog = Join-Path $LOGDIR 'sync-build.log'
+Push-Location $DST
+& cmd.exe /c ('npx next build --no-lint > "' + $buildLog + '" 2>&1')
+$buildCode = $LASTEXITCODE
+Pop-Location
+if ($buildCode -ne 0) {
+  Say '❌ build 失败！看日志: ' + $buildLog
+  $errs = Select-String -Path $buildLog -Pattern 'Failed to compile|Error:|Syntax Error' -ErrorAction SilentlyContinue | Select-Object -First 5
+  foreach ($e in $errs) { Say ('  ' + $e.Line.Trim()) }
+  Say '修复后重跑本脚本'
+  exit 1
+}
+Say 'build 成功'
+
+# ---- 重启 3803 ----
+Say '重启 3803 ...'
+$nodes = Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -ne $null -and $_.CommandLine.Contains('server-3803') }
+foreach ($n in $nodes) {
+  Stop-Process -Id $n.ProcessId -Force -ErrorAction SilentlyContinue
+  Say ('  已停 PID ' + $n.ProcessId)
+}
+Start-Sleep -Seconds 3
+# 从 demo\.env.local 读环境后启动（复用 start-all 的逻辑）
+$envFile = Join-Path $DST '.env.local'
+if (Test-Path $envFile) {
+  foreach ($line in (Get-Content $envFile -Encoding utf8)) {
+    $t = $line.Trim()
+    if ($t.Length -eq 0 -or $t.StartsWith('#')) { continue }
+    $eq = $t.IndexOf('=')
+    if ($eq -le 0) { continue }
+    [System.Environment]::SetEnvironmentVariable($t.Substring(0, $eq).Trim(), $t.Substring($eq + 1).Trim())
+  }
+}
+[System.Environment]::SetEnvironmentVariable('NODE_ENV', 'production')
+[System.Environment]::SetEnvironmentVariable('PORT', '3803')
+[System.Environment]::SetEnvironmentVariable('TZ', 'Asia/Shanghai')
+[System.Environment]::SetEnvironmentVariable('NODE_OPTIONS', '--max-old-space-size=4096')
+Start-Process -FilePath 'D:\node.exe' -ArgumentList ('"' + $DST + '\server-3803.js"') -WorkingDirectory $DST -RedirectStandardOutput (Join-Path $DST 'view-out.log') -RedirectStandardError (Join-Path $DST 'view-err.log') -WindowStyle Hidden
+Start-Sleep -Seconds 25
+
+$health = 'ERR'
+try {
+  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3803/api/health' -UseBasicParsing -TimeoutSec 20
+  $health = $r.StatusCode
+} catch { }
+Say ('健康检查 = ' + $health)
+if ($health -ne 200) {
+  Say '❌ 服务未就绪，看 ' + (Join-Path $DST 'view-err.log')
+  exit 1
+}
+
+# ---- 回归 ----
+if (-not $SkipRegression) {
+  $reg = 'C:\todaycap\regress-global.py'
+  if (Test-Path $reg) {
+    Say '跑全局回归 ...'
+    $out = & 'C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe' $reg 2>&1
+    $tail = $out | Select-Object -Last 16
+    $tail | ForEach-Object { Say ('  ' + $_) }
+    $passLine = $out | Where-Object { $_ -match 'PASS=.*FAIL=' } | Select-Object -Last 1
+    if ($passLine -match 'FAIL=0') { Say '✅ 回归全绿' } else { Say '❌ 回归有失败，见上' }
+  } else {
+    Say '未找到回归脚本，跳过'
+  }
+}
+
+Say '=== 完成 ==='
+Write-Host ''
+Write-Host '✅ 同步+build+重启+回归 完成' -ForegroundColor Green
+Write-Host '  日志: C:\todaycap\logs\sync-demo.log'
