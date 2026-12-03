@@ -16,9 +16,14 @@ function htmlText(value) {
 }
 
 function accountControls(username) {
-  return `<section class="card authn-card" aria-label="账号">
-  <h2>账号</h2>
-  <p id="auth-username">${htmlText(username)}</p>
+  return `<section class="subpage" id="page-account-security" hidden aria-label="账号与安全">
+  <div class="backbar">
+    <button class="back-btn" type="button" data-sub-back aria-label="返回"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 6-6 6 6 6"/></svg></button>
+    <span class="title">账号与安全</span>
+  </div>
+  <div class="sp-body">
+  <div class="card authn-card">
+  <p id="auth-username">当前账号：${htmlText(username)}</p>
   <details>
     <summary>修改密码</summary>
     <form id="auth-password" method="post" action="/api/tomorrow/authn/password">
@@ -29,6 +34,8 @@ function accountControls(username) {
   </details>
   <button class="btn btn-quiet" id="auth-logout" type="button">退出登录</button>
   <p role="status" id="auth-status"></p>
+  </div>
+  </div>
 </section>`;
 }
 
@@ -83,8 +90,14 @@ export function renderAuthenticatedMuse(source, { ownerId, username }) {
   const get = muse.indexOf(baseEnd);
   if (base < 0 || get < base) throw new Error('Unexpected Muse API functions');
   muse = replaceOnce(muse, muse.slice(base, get), '    base: function(){ return ""; },');
-  const mine = '<section class="page" id="page-mine" aria-label="我的">';
-  muse = replaceOnce(muse, mine, mine + '\n' + accountControls(username));
+  const settingsRow = '      <button class="mine-row" type="button" id="briefGen">';
+  const accountRow = `      <button class="mine-row" type="button" data-sub="account-security" aria-controls="page-account-security">
+        <span class="t">账号与安全<span class="sub">修改密码、退出登录</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>`;
+  muse = replaceOnce(muse, settingsRow, accountRow + '\n' + settingsRow);
+  const subpageAnchor = '<section class="subpage" id="page-insight" hidden aria-label="照见">';
+  muse = replaceOnce(muse, subpageAnchor, accountControls(username) + '\n' + subpageAnchor);
   muse = replaceOnce(muse, '<div class="card" id="notifyCard">', '<div class="card" id="notifyCard" hidden style="display:none">');
   muse = replaceOnce(muse, '<form class="api-form" id="apiBaseForm">', '<form class="api-form" id="apiBaseForm" hidden style="display:none">');
   muse = replaceOnce(muse, '    voiceWsEnsure(); /* 全双工桥：连上走 WS 实时，连不上回落 HTTP 一轮（无感） */',

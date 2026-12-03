@@ -22,7 +22,7 @@ function runtimeConfig(env = process.env) {
 
 function createDemoServer({ handle, config, env = process.env, authorizeVoice, handleUpgrade } = {}) {
   const state = { timezone: 'Asia/Shanghai', voice: { status: config.voice ? 'starting' : 'disabled' },
-    push: { status: 'disabled' }, nightly: { status: 'disabled', behavior: 'read-only plan' } };
+    push: { status: 'disabled' }, nightly: { status: 'disabled', behavior: 'real execution via /api/tomorrow/nightly/run' } };
   const server = http.createServer((req, res) => {
     if (new URL(req.url, config.origin).pathname === '/__tomorrow/runtime-health') {
       if (!loopback(req.socket.remoteAddress)) { res.writeHead(403); res.end(); return; }
@@ -135,10 +135,12 @@ async function start() {
       runtime.state.push.status = 'scheduled'; runtime.state.nightly.status = 'scheduled';
       timers.push(setInterval(() => tick('push', '/api/tomorrow/push/tick'), config.interval));
       let lastDay = '';
+      // 夜间口径统一（2026-12-03）：凌晨 3 点调 /api/tomorrow/nightly/run 真执行重建（写记忆+回执），
+      // 与主仓 server.js、内测 server-3803.js 同口径；/api/tomorrow/nightly/rebuild 保留为只读计划端点。
       timers.push(setInterval(() => {
         const now = new Date(); const day = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
         if (now.getHours() !== 3 || lastDay === day) return;
-        lastDay = day; tick('nightly', '/api/tomorrow/nightly/rebuild');
+        lastDay = day; tick('nightly', '/api/tomorrow/nightly/run');
       }, 60000));
     } else if (config.guardians) {
       runtime.state.push.status = 'unconfigured'; runtime.state.nightly.status = 'unconfigured';

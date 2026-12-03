@@ -16,6 +16,7 @@ export function GET(request) {
     + '<li><a href="/admin/users">用户管理</a> — 查看、停用、重置与删除账号</li>\n'
     + '<li><a href="/admin/users/new">新建账号</a> — 为内测用户开号</li>\n'
     + '<li><a href="/admin/audit">审计日志</a> — 登录与管理的操作记录</li>\n'
+    + '<li><a href="/admin/camera-check">摄像头采集验证</a></li>\n'
     + '</ul></div>\n'
     + '<script>\n'
     + '(async () => {\n'
