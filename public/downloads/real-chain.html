@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 真实结构化链路</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;
+--a:#2f7bff;--b:#8b5cf6;--c:#2fd17c;--d:#ffb02e;--e:#22d3ee;--f:#f472b6}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;
+--a:#0a7cff;--b:#6d28d9;--c:#0f9d58;--d:#c07800;--e:#0891b2;--f:#db2777}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:23px;margin:0 0 3px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,var(--a),var(--b),var(--e));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:12px;margin-bottom:18px}
+.sub b{color:var(--ink2)}
+h2{font-size:15px;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .tag{font-size:10px;font-weight:800;padding:2px 9px;border-radius:999px;color:#fff}
+h2 .tag.a{background:var(--a)}h2 .tag.b{background:var(--b)}h2 .tag.c{background:var(--c)}
+h2 .tag.d{background:var(--d)}h2 .tag.e{background:var(--e)}h2 .tag.f{background:var(--f)}
+h2 .tag.g{background:#6c7690}
+.chain{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;overflow-x:auto}
+.row{display:flex;align-items:center;gap:0;min-width:max-content}
+.step{flex:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 11px;min-width:120px}
+.step b{display:block;font-size:12px;color:var(--ink);font-weight:700}
+.step span{display:block;font-size:10px;color:var(--ink3);line-height:1.45;margin-top:1px}
+.step code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:var(--ink3)}
+.arr{color:var(--ink3);font-size:14px;padding:0 5px;flex:none}
+.note{font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.7}
+.note b{color:var(--ink2)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:8px}
+.box table{width:100%;border-collapse:collapse;font-size:11.5px}
+.box th{text-align:left;color:var(--ink3);font-weight:700;padding:5px 8px;border-bottom:1px solid var(--line);font-size:10.5px}
+.box td{padding:6px 8px;border-bottom:1px solid var(--line);color:var(--ink2);line-height:1.55}
+.box td b{color:var(--ink)}
+.good{color:var(--c);font-weight:700}.bad{color:var(--d);font-weight:700}
+.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">真实结构化链路</span></h1>
+  <div class="sub">从代码提取的实际调用链（文件:行号）· HEAD <b>3395986</b> · 2026-12-03</div>
+
+  <!-- A 对话 -->
+  <h2><span class="tag a">A</span>对话（POST /api/chat）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>route.js:77</b><span>POST /api/chat</span><code>app/api/chat/route.js</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>beginChat</b><span>application/chat.js:7</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>runChat</b><span>application/chat.js:10</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>prepareOwnerReply</b><span>application/chat.js:38</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>prepareReply</b><span>chat/reply.js:156</span></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="step"><b>judgmentGuidance</b><span>reply.js:163</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>screenVoice</b><span>四声音·规则 reply.js:77</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>screenGaps + buildGapAsks</b><span>六缺件·今天接 reply.js:141/143</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>buildCausalChain</b><span>因果链 reply.js:123</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>fitChatContext</b><span>记忆注入 reply.js:167</span></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="step"><b>generateReply</b><span>reply.js:180</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>complete / visibleAnswer</b><span>lib/llm.js → DeepSeek</span><code>reply.js:210</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>runTools</b><span>lib/tools.js（天气/任务/文档/可视化/技能）</span><code>reply.js:232</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>SSE 事件</b><span>turn.started → (clarify.asks) → (tool.*) → message.delta → turn.completed</span></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="step"><b>storeCompletedTurnMemory</b><span>chat/admission.js:46</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>admitChatMemory</b><span>admission.js:48</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>extractFacts</b><span>memoryExtract.js</span><code>admission.js:21/54</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>addPending</b><span>extractStore.js</span><code>admission.js:32/57</code></div>
+      <span class="arr">→</span>
+      <div class="step" style="border-color:rgba(47,209,124,.5)"><b>extractRelations ✅今天接</b><span>关系抽取</span><code>admission.js:36/53</code></div>
+    </div>
+  </div>
+  <div class="note"><b>数据读写</b>：读 memory（注入）/scene/history；写 extract-pending.json（记忆候选）/ relations.json（关系）</div>
+
+  <!-- B feed -->
+  <h2><span class="tag b">B</span>明天页卡片（GET /api/tomorrow/feed）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>route.js:11</b><span>/api/tomorrow/feed</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>readTodayFeed</b><span>application/feed.js:128</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>readFeedBaseline</b><span>feed.js:82/129</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>readFeedInputs</b><span>readModels/feed.js:15</span><code>屏蔽/场景/任务/反馈</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>reviewNotificationBrake</b><span>brakePolicy.js</span><code>feed.js:91</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>readJudgedFeed → judge4</b><span>四态判断</span><code>feed.js:98 / readModels/feed.js:37</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>prepareDelivery</b><span>feed.js:99</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>rewriteRecipe + applyScene</b><span>feed.js:57/67（场景变换）</span></div>
+    </div>
+  </div>
+  <div class="note"><b>数据读写</b>：读 suppression-rules.json / scene-state.json / app.sqlite（任务）/ feedback；GET 不写</div>
+
+  <!-- C 主动 -->
+  <h2><span class="tag d">C</span>主动开口（心跳）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>tick:14</b><span>/api/tomorrow/proactive/tick</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>evaluateProactive</b><span>proactiveSpeak.js（纯判断）</span><code>到期/重要记忆/卡住</code></div>
+      <span class="arr">→</span>
+      <div class="step"><b>enqueueProactive</b><span>proactiveQueue.js（幂等·24h TTL）</span></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="step"><b>inbox:5</b><span>/api/tomorrow/proactive/inbox</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>listProactive</b><span>proactiveQueue.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>前端「我注意到…」卡</b><span>tomorrow.html renderClarifyAsks 旁</span></div>
+    </div>
+  </div>
+  <div class="note"><b>实际触发</b>：打开明天页时前端调 tick（renderToday 开头）；<b>后台 60s 跑的是例程 tick，不是主动开口</b></div>
+
+  <!-- D 记忆 -->
+  <h2><span class="tag c">D</span>记忆（抽取 → 确认 → 注入）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>对话完成</b><span>admission.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>extractFacts</b><span>memoryExtract.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>addPending</b><span>extract-pending.json</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>用户「确认，进记忆」</b><span>POST /api/tomorrow/memory</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>memoryRequest → normalize → 写入</b><span>memory.json</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>fitChatContext 注入</b><span>下次对话使用</span></div>
+    </div>
+  </div>
+
+  <!-- E 任务 -->
+  <h2><span class="tag g">E</span>任务（建 → 卡片 → 处置）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>对话 task_create</b><span>lib/tools.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>ctx.createTask</b><span>chat/route.js 注入</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>storeForOwner().tasks.create</b><span>owner 域 sqlite（id/name）</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>GET /api/tomorrow/tasks</b><span>listTasks → projectTask</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>POST /api/tomorrow/tasks/[id]</b><span>applyDisposition: complete/defer/restore</span></div>
+    </div>
+  </div>
+
+  <!-- F 动力学 -->
+  <h2><span class="tag f">F</span>系统动力学（事件 → 回路）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>写操作</b><span>memory confirm / feedback / proactive tick</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>emit(event)</b><span>dynamics/publish.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>bus.publish</b><span>dynamics/bus.js（订阅者隔离）</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>回路 handler</b><span>dynamics/register.js（R1/R2/B1）</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>bump(actor, signal)</b><span>dynamics-state.json</span></div>
+    </div>
+  </div>
+
+  <!-- G 例程 -->
+  <h2><span class="tag g">G</span>例程（定时任务）</h2>
+  <div class="chain">
+    <div class="row">
+      <div class="step"><b>routines-tick.ps1</b><span>每 60 秒</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>POST /api/tomorrow/routines/tick</b><span>route.js</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>service.js（L4）</b><span>扫描 due → claim（防双触发）→ 执行</span></div>
+      <span class="arr">→</span>
+      <div class="step"><b>建 task / 写提醒</b><span>更新 lastRunAt/nextRunAt</span></div>
+    </div>
+  </div>
+  <div class="note">实际状态：机制完整（单测 11/11、tick 200），<b>暂无例程实例</b>（routines.json 不存在）</div>
+
+  <!-- 差异表 -->
+  <h2>真实链路 vs 之前概念图的差异（审视后修正）</h2>
+  <div class="box">
+    <table>
+      <tr><th>概念图/文档曾说</th><th>真实链路</th><th>状态</th></tr>
+      <tr><td>关系抽取"对话自动落边"</td><td>此前只在手动 POST /extract；<b>今天接进 admission.js:36/53</b></td><td class="good">✅ 已修（实测 4→5）</td></tr>
+      <tr><td>心跳"后台每 60 秒"</td><td>打开明天页时触发；后台 60s 是例程 tick</td><td class="good">✅ 已改口径</td></tr>
+      <tr><td>空白预判"在跑"</td><td>夜间跑过 1 次，<b>0 产物</b>（built=[]）</td><td class="good">✅ 已标注</td></tr>
+      <tr><td>B1"连续不理自动降频"</td><td>只记录信号，<b>降频逻辑未实现</b></td><td class="good">✅ 已标注</td></tr>
+      <tr><td>例程"✅"</td><td>机制在，<b>0 实例</b></td><td class="good">✅ 已标 🟡</td></tr>
+    </table>
+  </div>
+
+  <div class="foot">
+    所有链路来自代码 grep（文件:行号），可用 <code>grep -n "函数名(" 文件</code> 复核<br>
+    Tomorrow 内测版 · 2026-12-03 · HEAD 3395986
+  </div>
+</div>
+</body>
+</html>
