@@ -82,6 +82,9 @@
 <link rel="icon" href="data:,">
 <title>Tomorrow H5 UI</title>
 <style>
+  /* 移动端：禁双击放大残留 + 防 iOS 文字自动放大（彻底解决放大回不去） */
+  html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+
 /* ============ 设计令牌（00-tokens 同源）============ */
 :root{
   --color-bg:#f2f2f7; --color-surface:#ffffff;
