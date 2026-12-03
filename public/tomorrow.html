@@ -8189,7 +8189,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function renderDrawerRecent(){
     var box = $("#drawerRecent"), wrap = $("#drawerRecentWrap");
     if(!box || !wrap){ return; }
+    // 2026-12-03 内测反馈：侧边栏"最近消息"显示的是用户原话（"做啊""随便做一个我看看样子"这类），
+    // 不体面也不像"最近对话"。上方对话列表（主对话/旁聊，带标题）已覆盖该需求——此区块隐藏。
+    wrap.hidden = true;
     box.innerHTML = "";
+    return;
     var seen = {}, items = [];
     if(chatBody){
       $$(".msg.user .bubble", chatBody).forEach(function(b){
