@@ -3,6 +3,7 @@ import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
+import { buildCausalChain } from '../application/causalChain.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
@@ -83,6 +84,16 @@ function judgmentGuidance(history, taskTurns) {
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
   if (gaps.triggered) parts.push('【当前任务范围】只使用当前任务的要求和补充，先前任务的标准、角色和缺件均不适用。已回答或已补齐的缺件跳过。');
+  /* A4 因果链接线（内测）：他问的是原因/依据/怎么知道 → 先摆依据再谈结论，
+     并把「看到的」与「推出来的」分开（推的标"我猜"）——这是 today 的判断透明度。 */
+  try {
+    const causalAsk = /为什么|原因|怎么会|怎么回事|依据|你怎么知道|你判断|怎么判断|凭什么/u.test(text);
+    if (causalAsk && text.length <= 200) {
+      const chain = buildCausalChain({ evidence: text });
+      const basis = (chain && (chain.evidence || chain.items || [])) || [];
+      parts.push('【给依据】他问的是原因/依据：先摆出你看到的事实与线索（只认实际观察到的），再给推断；推断明确标「我猜」。不要直接抛结论，也不要把推断说成事实。' + (basis.length ? '可用线索：' + basis.slice(0, 4).map(x => typeof x === 'string' ? x : (x && (x.text || x.label)) || '').filter(Boolean).join('；') : ''));
+    }
+  } catch (_) { /* 判断单元失败不阻断对话 */ }
   if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
   return { text: parts.join('\n\n'), questions: gaps.questions, priorTurns: gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
