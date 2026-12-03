@@ -3376,11 +3376,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
      接后端时由接口按同一结构填充（端点见 TomorrowAPI 与各组件的 data-endpoint 标记）。 */
   // 账号隔离（user-login 规范）：本机缓存 key 带 ownerId 前缀——
   // 一个账号一个数据域，新账号登录天然是空的（不再串上一个账号的对话/记忆）。
-  var LS_KEY = "tomorrow.v1";
-  try {
-    var __owner = localStorage.getItem("tm-owner");
-    if (__owner) { LS_KEY = "tomorrow.v1." + __owner; }
-  } catch(e){}
+  var __owner = "";
+  try { __owner = localStorage.getItem("tm-owner") || ""; } catch(e){}
+  var LS_KEY = __owner ? ("tomorrow.v1." + __owner) : "tomorrow.v1";
+  var TM_OWNER = __owner;
   var PREF_DEFS = [
     { key:"quietNight", label:"晚上 10 点后不推新卡", desc:"急事除外。打开后，夜间新卡一律延后到你定的时间再给。" },
     { key:"defer9", label:"明天的事，明天 9 点再推", desc:"延后类卡片与任务的默认再给时间；关掉则延后 1 小时。" },
@@ -8100,7 +8099,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     S.onboarded = true;
     // 导引完成标记单独落一个小 key：S 数据变大时 localStorage 可能写失败，
     // 只存大 S 会导致"完成过但每次重弹"。小 key 独立可靠。
-    try { localStorage.setItem("tm-onboarded", "1"); } catch(e){}
+    try { localStorage.setItem("tm-onboarded." + (TM_OWNER || "_"), "1"); } catch(e){}
     if(obName){ S.name = obName; }
     if(obIdentity){ S.identity = obIdentity; }
     if(obFocus){ S.focus = obFocus; }
@@ -8278,7 +8277,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           var o = localStorage.getItem("tm-owner");
           if (o) { localStorage.removeItem("tomorrow.v1." + o); }
           localStorage.removeItem("tm-owner");
-          localStorage.removeItem("tm-onboarded");
+          if (o) { localStorage.removeItem("tm-onboarded." + o); } else { localStorage.removeItem("tm-onboarded._"); }
         } catch(e){}
         location.href = "/user-login.html";
       };
@@ -10631,7 +10630,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   flushFeedback(); /* 打开页面先补发一次队列里积压的反馈（没填接口地址时自动跳过） */
   if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); x9Fetch(); brief3Fetch(); }
   var fromTaskLink = openTaskLink();
-  var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded') === '1'; } catch(e){ return false; } })();
+  var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
   if(__obDone || fromTaskLink){
     onboarding.hidden = true;
     obDone = true;
