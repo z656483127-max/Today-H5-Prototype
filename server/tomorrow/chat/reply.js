@@ -126,7 +126,15 @@ function judgmentGuidance(history, taskTurns, memory) {
     }
   } catch (_) { /* 判断单元失败不阻断对话 */ }
   if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
-  return { text: parts.join('\n\n'), questions: gaps.questions, priorTurns: gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
+  /* 明确任务指令（「建个任务/提醒我/待办」）→ 直接执行，不做六缺件追问。
+     实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
+     → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。 */
+  const explicitTask = /(?:建个?任务|加个?任务|建个?提醒|提醒我|待办|帮我记|记一下)/u.test(text);
+  const questions = explicitTask ? [] : gaps.questions;
+  if (explicitTask) {
+    parts.push('【直接执行】他明确要建任务/记待办：直接调用 task_create 建（title 用他说的内容，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。');
+  }
+  return { text: parts.join('\n\n'), questions, priorTurns: explicitTask ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
 export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking }) {
