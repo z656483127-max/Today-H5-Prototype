@@ -2,6 +2,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
+import { renderDocument } from '@/server/tomorrow/documents/service.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,9 @@ export async function POST(req) {
 
   const abort = new AbortController();
   const signal = AbortSignal.any([req.signal, abort.signal]);
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal });
+  // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
+  const toolContext = { generateDocument: (input) => renderDocument(input) };
+  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

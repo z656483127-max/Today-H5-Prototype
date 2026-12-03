@@ -4,10 +4,10 @@ import { openChatTurn } from '../chat/turn.js';
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 
-export function beginChat(input) {
+export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
-  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit) };
+  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit, toolContext) };
 }
 
 async function admitMemory(turn, signal, emit) {
@@ -27,7 +27,7 @@ function emitEmotion(turn, signal, emit) {
   if (result.ok) emit('emotion.updated', { turnId: turn.turnId, basis: result.basis, emotion: result.emotion });
 }
 
-async function runChat(turn, noTools, signal, emit) {
+async function runChat(turn, noTools, signal, emit, toolContext = null) {
   const { actor, turnId, conversationId, replay } = turn;
   const cancelled = () => {
     try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
@@ -35,7 +35,7 @@ async function runChat(turn, noTools, signal, emit) {
   let dispatch = null;
   try {
     if (signal.aborted) return cancelled();
-    const reply = prepareOwnerReply({ ...turn, noTools });
+    const reply = prepareOwnerReply({ ...turn, noTools, toolContext });
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;

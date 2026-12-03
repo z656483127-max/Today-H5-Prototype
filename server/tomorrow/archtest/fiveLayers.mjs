@@ -21,6 +21,15 @@ additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
 // L4 planService/runService（due_at 生产写入）消费——同 conditionEngine 的跨层共享契约，
 // 归 shared-contract 避免 L4→L1 新增跨级边（既有 judge→dueTime 边不受影响）。
 additions.set('server/tomorrow/dueTime.js', 'shared-contract');
+// 2026-12-03 文档生成（移植自 xagent documents）+ 反问工具：
+// documents 六模块属 L4 更新层（渲染产物交 L5 下载，不读 L1/L2）；askUser 归 L2 判断层（结构化反问）。
+additions.set('server/tomorrow/documents/zip.js', 4);
+additions.set('server/tomorrow/documents/ooxml.js', 4);
+additions.set('server/tomorrow/documents/pptx.js', 4);
+additions.set('server/tomorrow/documents/xlsx.js', 4);
+additions.set('server/tomorrow/documents/pdf.js', 4);
+additions.set('server/tomorrow/documents/service.js', 4);
+additions.set('server/tomorrow/application/askUser.js', 2);
 additions.set('server/tomorrow/application/videoFrames.js', 4);
 additions.set('server/tomorrow/emotion.js', 2);
 additions.set('server/tomorrow/memory/judgeModel.js', 2);

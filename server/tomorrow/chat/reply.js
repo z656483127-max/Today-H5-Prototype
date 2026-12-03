@@ -48,7 +48,7 @@ function chunkText(text) {
   return String(text).match(/[\s\S]{1,8}/g) || [];
 }
 
-async function runTools(calls, emit) {
+async function runTools(calls, emit, toolContext = null) {
   const notes = [];
   for (const call of calls) {
     const name = call.function?.name;
@@ -60,7 +60,7 @@ async function runTools(calls, emit) {
       continue;
     }
     emit('tool.started', { tool: name, args, risk: 'low', approval: 'read-only', demo: true });
-    const result = await executeTool(name, args);
+    const result = await executeTool(name, args, toolContext || undefined);
     emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true });
     notes.push({ name, text: result.text });
   }
@@ -87,7 +87,7 @@ function judgmentGuidance(history, taskTurns) {
   return { text: parts.join('\n\n'), questions: gaps.questions, priorTurns: gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -157,7 +157,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     return { ok: true, text, tools: [], mode: decision.mocked ? 'mock' : model.requestMode };
   }
 
-  const notes = await runTools(decision.toolCalls || [], emit);
+  const notes = await runTools(decision.toolCalls || [], emit, toolContext);
   let finalText = '';
   const deliver = (delta) => {
     finalText += delta;
