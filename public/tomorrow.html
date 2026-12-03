@@ -8937,7 +8937,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function renderActivity(){
     var box = $("#activityList"); if(!box){ return; }
     box.innerHTML = '<div class="card"><p class="empty-note">正在看今天的资讯…</p></div>';
-    feedGet(false).then(function(d){
+    /* 动态页数据源 = x9/feed（真实 RSS 资讯流，server/tomorrow/x9Feed.js 抓取）
+       此前误用 feedGet（明天卡片 feed）→ 永远 posts=0，页面显示「抓不到」 */
+    TomorrowAPI.get("/api/tomorrow/x9/feed").then(function(d){
       box.innerHTML = "";
       if(!apiOn()){
         box.innerHTML = '<div class="card"><p class="empty-note">动态需要连上服务端才能抓真实资讯。现在是离线模式。</p></div>';
@@ -8948,25 +8950,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         box.innerHTML = '<div class="card"><p class="empty-note">资讯暂时抓不到（' + esc((d && d.message) || "网络异常") + '）。一会儿再刷新，或者点右上角改版块说明。</p></div>';
         return;
       }
-      /* 场景未设定（recipe.invalid_scene）：动态资讯按场景筛，先让用户一句话选场景 */
-      if(d.recipeStatus && d.recipeStatus.ok === false && d.recipeStatus.code === "recipe.invalid_scene"){
-        box.innerHTML = '<div class="card"><p class="empty-note">先告诉我你现在在哪——我按场景帮你筛资讯，不乱塞。</p><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">'
-          + [["work","在工作"],["commute","在通勤"],["home","在家"],["rest","在休息"]].map(function(x){
-              return '<button class="btn btn-quiet" type="button" data-set-scene="' + x[0] + '">' + x[1] + '</button>';
-            }).join('')
-          + '</div></div>';
-        box.querySelectorAll("[data-set-scene]").forEach(function(b){
-          b.addEventListener("click", function(){
-            var sc = b.getAttribute("data-set-scene");
-            b.disabled = true;
-            TomorrowAPI.post("/api/tomorrow/scene", { scene: sc }).then(function(r){
-              if(r && r.ok){ showToast("记住了：现在" + ({"work":"在工作","commute":"在通勤","home":"在家","rest":"在休息"}[sc] || sc)); renderActivity(); }
-              else { b.disabled = false; showToast("没设上：" + ((r && r.message) || "稍后再试")); }
-            }).catch(function(){ b.disabled = false; showToast("网络不太好，稍后再试"); });
-          });
-        });
-        return;
-      }
+
       var posts = Array.isArray(d.posts) ? d.posts : [];
       if(!posts.length){
         box.innerHTML = '<div class="card"><p class="empty-note">这个版块还没有帖子。点右上角「版块说明」写下你想看什么，我会按它去筛。</p></div>';
