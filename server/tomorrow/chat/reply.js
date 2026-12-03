@@ -68,7 +68,7 @@ async function runTools(calls, emit, toolContext = null) {
   return notes;
 }
 
-function judgmentGuidance(history, taskTurns) {
+function judgmentGuidance(history, taskTurns, memory) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
 
@@ -84,14 +84,45 @@ function judgmentGuidance(history, taskTurns) {
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
   if (gaps.triggered) parts.push('【当前任务范围】只使用当前任务的要求和补充，先前任务的标准、角色和缺件均不适用。已回答或已补齐的缺件跳过。');
-  /* A4 因果链接线（内测）：他问的是原因/依据/怎么知道 → 先摆依据再谈结论，
-     并把「看到的」与「推出来的」分开（推的标"我猜"）——这是 today 的判断透明度。 */
+  /* A4 因果链接线（内测·真接线）：他问原因/依据时——
+     ① 从记忆里取最近 3 条带时间的记录，按 buildCausalChain 的严格结构构造证据链
+        （id/dimension(body|mind|task|relationship)/at 时间戳/text，linkedFrom 串链；维度≥2）
+     ② 链成立 → 用它的 wording（"这几项变化是否常一起出现？记录顺序：…"）做依据骨架
+     ③ 链不成立/数据不足 → 明确降级为提示词（先摆依据、推断标我猜），不假装有链 */
   try {
     const causalAsk = /为什么|原因|怎么会|怎么回事|依据|你怎么知道|你判断|怎么判断|凭什么/u.test(text);
     if (causalAsk && text.length <= 200) {
-      const chain = buildCausalChain({ evidence: text });
-      const basis = (chain && (chain.evidence || chain.items || [])) || [];
-      parts.push('【给依据】他问的是原因/依据：先摆出你看到的事实与线索（只认实际观察到的），再给推断；推断明确标「我猜」。不要直接抛结论，也不要把推断说成事实。' + (basis.length ? '可用线索：' + basis.slice(0, 4).map(x => typeof x === 'string' ? x : (x && (x.text || x.label)) || '').filter(Boolean).join('；') : ''));
+      let wording = null;
+      try {
+        const mem = Array.isArray(memory) ? memory : [];
+        const dimOf = (m) => {
+          const d = String((m && (m.domain || m.kind)) || 'task');
+          if (/health|body|健|身体|睡|运动/.test(d)) return 'body';
+          if (/mind|情绪|心情|心态/.test(d)) return 'mind';
+          if (/people|relation|关系|人/.test(d)) return 'relationship';
+          return 'task';
+        };
+        const pts = mem
+          .filter((m) => m && m.content && (m.createdAt || m.updatedAt || m.at))
+          .map((m) => ({
+            id: String(m.id || m.factId || ('m' + (m.createdAt || ''))).slice(0, 128),
+            dimension: dimOf(m),
+            at: Number(new Date(m.createdAt || m.updatedAt || m.at).getTime()),
+            text: String(m.content).slice(0, 160),
+          }))
+          .filter((x) => Number.isFinite(x.at) && x.text && /^[^\n]{1,128}$/.test(x.id))
+          .sort((a, b) => a.at - b.at)
+          .slice(-3);
+        if (pts.length === 3 && new Set(pts.map((p) => p.dimension)).size >= 2 &&
+            new Set(pts.map((p) => p.id)).size === 3 && pts[0].at < pts[1].at && pts[1].at < pts[2].at) {
+          pts[1].linkedFrom = pts[0].id;
+          pts[2].linkedFrom = pts[1].id;
+          const built = buildCausalChain({ evidence: pts });
+          if (built && built.ok && built.wording) wording = built.wording;
+        }
+      } catch (_) { wording = null; }
+      parts.push('【给依据】他问的是原因/依据：先摆出你看到的事实与线索（只认实际观察到的），再给推断；推断明确标「我猜」。不要直接抛结论，也不要把推断说成事实。' +
+        (wording ? '\n可核对的记录顺序：' + wording : '\n（手上还没有能串成时间链的三条记录：只说你能看到的和你的推断，不编因果。）'));
     }
   } catch (_) { /* 判断单元失败不阻断对话 */ }
   if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
@@ -105,7 +136,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   }
 
   const persona = systemPrompt();
-  const { text: guidance, firstScopedTurn, questions, priorTurns } = judgmentGuidance(history, taskTurns);
+  const { text: guidance, firstScopedTurn, questions, priorTurns } = judgmentGuidance(history, taskTurns, memory);
   const tools = noTools || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];

@@ -21,6 +21,26 @@ additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
 // L4 planService/runService（due_at 生产写入）消费——同 conditionEngine 的跨层共享契约，
 // 归 shared-contract 避免 L4→L1 新增跨级边（既有 judge→dueTime 边不受影响）。
 additions.set('server/tomorrow/dueTime.js', 'shared-contract');
+// routines（定时任务/例程）：schedule 是纯时间计算（shared-contract），store 是 L3 存储，
+// service 是 L4 应用服务；未引入新增跨级边。
+additions.set('server/tomorrow/routines/schedule.js', 'shared-contract');
+additions.set('server/tomorrow/routines/store.js', 3);
+additions.set('server/tomorrow/routines/service.js', 4);
+additions.set('app/api/tomorrow/routines/route.js', 2);
+additions.set('app/api/tomorrow/routines/[id]/route.js', 2);
+additions.set('app/api/tomorrow/routines/tick/route.js', 2);
+// 2026-12-03 技能（Skills）内测：lib/skills.js 只做声明+分发（L1，不 import L3/L4）；
+// 执行器 engine（LLM 调用）归 L2，owner 当天摘要 ownerDigest 归 L3（读取层）。
+// GET /api/tomorrow/skills 是只读清单入口：登记为 L2 读入口，避免 L5→L1 新增跨级边
+// （与 proactive/ask 路由登记为 L3 读入口同一策略）。
+additions.set('lib/skills.js', 1);
+additions.set('server/tomorrow/skills/engine.js', 2);
+additions.set('server/tomorrow/skills/ownerDigest.js', 3);
+additions.set('server/tomorrow/skills/ownerTasks.js', 3);
+additions.set('app/api/tomorrow/skills/route.js', 2);
+// 2026-12-03 既有漏登记补齐：documents 可视化 HTML 渲染器属 L4（与 documents 六模块同层）。
+// 该文件自 245433a 起存在但未登记，导致五层门禁报“新增运行时模块需要归层”。
+additions.set('server/tomorrow/documents/htmlVisual.js', 4);
 // 2026-12-03 文档生成（移植自 xagent documents）+ 反问工具：
 // documents 六模块属 L4 更新层（渲染产物交 L5 下载，不读 L1/L2）；askUser 归 L2 判断层（结构化反问）。
 additions.set('server/tomorrow/documents/zip.js', 4);
@@ -105,6 +125,10 @@ supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/de
 // 按读取入口归层后 route(3)→proactiveSpeak(2)=1、route(3)→pushGuardian(4)=1，无新增跨级边。
 additions.set('app/api/tomorrow/proactive/ask/route.js', 3);
 supplemental(3, 'app/api/tomorrow/proactive/ask/route.js');
+
+// 2026-12-03 技能清单路由：complete 视图里 app/ 默认归 L5，这里按 L2 只读入口登记，
+// 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
+supplemental(2, 'app/api/tomorrow/skills/route.js');
 
 export function classify(file, complete = false) {
   if (complete && completeMap.has(file)) return completeMap.get(file);

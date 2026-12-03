@@ -33,7 +33,7 @@ const SCOPED_APIS = new Set([
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
   'growth', 'insight-board', 'insight', 'insights', 'layout', 'memory', 'messages',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
-  'relations', 'risk-watch', 'runs', 'scene', 'settings', 'signals', 'suppression',
+  'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression',
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents',
 ]);
 
