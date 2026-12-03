@@ -1,6 +1,7 @@
 import { readFeedInputs, readJudgedFeed } from '../readModels/feed.js';
 import { createBrakeStore } from '../brake.js';
 import { reviewNotificationBrake } from '../brakePolicy.js';
+import { applyScene } from '../contracts/scenes.js';
 import { matchSubscriptions } from '../events/subscriptions.js';
 import { feedToDeliveryState } from '../deliveryStates.js';
 import { rewriteRecipe, rewriteSlotText } from '../recipeRewrite.js';
