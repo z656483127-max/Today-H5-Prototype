@@ -2432,6 +2432,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </div>
     </div>
 
+    <div class="card" style="padding-top:6px;padding-bottom:6px">
+      <button class="mine-row" type="button" id="logoutRow">
+        <span class="t">退出登录<span class="sub">退出当前账号，回登录页换一个账号</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    </div>
+
   </section>
 </div>
 
@@ -8254,6 +8261,21 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var apPage = $("#appearancePage");
   function openAppearance(){ apPage.hidden = false; window.scrollTo(0,0); }
   $("#appearanceOpen").addEventListener("click", openAppearance);
+  /* 退出登录（2026-12-03 内测补）：POST /api/tomorrow/authn/logout 清服务端会话 → 回登录页换账号 */
+  (function(){
+    var logoutRow = $("#logoutRow");
+    if(!logoutRow){ return; }
+    logoutRow.addEventListener("click", function(){
+      if(logoutRow.disabled){ return; }
+      logoutRow.disabled = true;
+      var done = function(){ location.href = "/user-login.html"; };
+      try {
+        fetch("/api/tomorrow/authn/logout", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: "{}" })
+          .then(done, done);
+      } catch(e){ done(); }
+    });
+  })();
   /* 点居中形象进形象页：对话顶栏 / 明天页问候 / 我的资料头 / 桌面边栏四处一致（照 Jenna 式：头像即入口） */
   $$(".tav-open-ap").forEach(function(el){ el.addEventListener("click", openAppearance); });
 
