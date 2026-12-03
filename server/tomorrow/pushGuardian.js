@@ -40,6 +40,22 @@ export function listActors(env = process.env, { scope } = {}) {
   }
 }
 
+// The tick endpoint must distinguish an empty subscription store from a damaged one.
+// Keep listActors()'s legacy/default and nightly contracts unchanged.
+export function readPushTickActors(env = process.env) {
+  const failure = () => ({ ok: false, code: 'push.storage_error', message: '无法读取推送订阅，本轮停止' });
+  let state;
+  try { state = JSON.parse(fs.readFileSync(pushStorePath(env), 'utf8')); }
+  catch (error) {
+    return error?.code === 'ENOENT' ? { ok: true, actors: [] } : failure();
+  }
+  if (!Array.isArray(state?.subs) || state.subs.some(row =>
+    typeof row?.actor !== 'string' || !row.actor.trim())) return failure();
+  // Reuse the push store's version/consent/reservation validation, without writing.
+  if (!createPushService({ env }).deliverySnapshot('').ok) return failure();
+  return { ok: true, actors: [...new Set(state.subs.map(row => row.actor))] };
+}
+
 // M09 推送间隔下限（纯函数）：lastPushAt 为空/非法 → 放行；now-lastPushAt < minIntervalMs → 挡 + 剩余等待
 export function intervalThrottle({ lastPushAt, now = Date.now(), minIntervalMs = MIN_INTERVAL_MS } = {}) {
   const at = lastPushAt ? new Date(lastPushAt).getTime() : NaN;
@@ -83,6 +99,7 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
     if (!Array.isArray(tasks)) return [];
     for (const task of tasks) {
       if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id.trim()) continue;
+      if (task.disposition === 'done') continue;
       const dueAt = Number(task.dueAt);
       if (!Number.isFinite(dueAt)) continue;
       if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now: nowMs }).satisfied) {
@@ -182,6 +199,28 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     const speakResult = judged.baseline
       ? { speak: true, judged: false, baseline: true, reason: judged.reason }
       : { speak: true, basis: judged.decision.basis, judged: true };
+    // Judgment may await a model. A new mute, defer or suppression during that
+    // await is authoritative before any reservation or provider request.
+    const latest = recheckPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
+    if (!latest.ok) return { ok: false, code: latest.code, note: latest.message, sent, skipped, removedSubscriptions: removed };
+    if (latest.hold) {
+      skipped.push({ taskId: entry.taskId, hold: true, code: latest.code, reason: latest.reason,
+        brakeRuleId: latest.brakeRuleId, negotiable: latest.negotiable, feedbackAction: latest.feedbackAction });
+      continue;
+    }
+    // Completion is the user's disposition, separate from successful worker execution.
+    let currentTask;
+    try { currentTask = storeForOwner(actor).tasks.get(entry.taskId); }
+    catch {
+      return { ok: false, code: 'storage_error', note: '无法核对任务最新处置，本轮停止发送',
+        sent, skipped, removedSubscriptions: removed };
+    }
+    if (!currentTask || currentTask.disposition === 'done') {
+      skipped.push({ taskId: entry.taskId, hold: true, code: currentTask ? 'task_done' : 'candidate_ineligible',
+        reason: currentTask ? '你已完成这条任务，停止提醒；恢复任务后重新判断' : '任务已不在当前账号范围，本次不发送',
+        canOverride: false });
+      continue;
+    }
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
       const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
@@ -203,14 +242,22 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       const unknown = r.reason === 'delivery_unconfirmed';
       const outcome = r.sent > 0 ? 'sent' : unknown ? 'unknown' : 'failed';
       settleGuardianDelivery({ ...attempt, outcome });
-      if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent, speak: speakResult });
+      if (r.sent > 0) sent.push({ taskId: entry.taskId, subscriptions: r.sent, speak: speakResult,
+        ...(r.failures?.length ? { failures: r.failures } : {}) });
       else skipped.push({ taskId: entry.taskId, reason: unknown ? 'delivery_unconfirmed' : r.reason || 'fail', failures: r.failures || [] });
     } catch {
       // A durable, unresolved claim remains in force if settlement was interrupted.
       return { ok: false, code: 'storage_error', note: '推送回执或额度无法核对，本轮停止', sent, skipped, removedSubscriptions: removed };
     }
   }
-  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, dayState: { deliveredToday: delivered + sent.length, interrupted } };
+  // A provider acceptance is not a device delivery receipt. Preserve the existing
+  // per-actor ok/skip contract while exposing failed and uncertain transport states.
+  const unconfirmed = skipped.some(row => row.reason === 'delivery_unconfirmed');
+  const failed = skipped.some(row => row.reason === 'fail') || sent.some(row => row.failures?.length);
+  const deliveryStatus = unconfirmed ? 'unconfirmed' : failed ? (sent.length ? 'partial' : 'failed') :
+    sent.length ? 'accepted' : 'idle';
+  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, deliveryStatus,
+    dayState: { deliveredToday: delivered + sent.length, interrupted } };
 }
 
 // 已读回写（G8 readToday）：notificationclick 由 sw 调，按 endpoint 反查 actor

@@ -18,6 +18,11 @@ export function readPushCandidates({ actor, now = Date.now(), strategy = process
   for (const task of batch.tasks) {
     if (task?.taskType !== 'plan' || !task.result) continue;
     const entry = { taskId: task.id };
+    if (task.disposition === 'done') {
+      held.push({ taskId: task.id, hold: true, code: 'task_done',
+        reason: '你已完成这条任务，停止提醒；恢复任务后重新判断', canOverride: false });
+      continue;
+    }
     let gate;
     try { gate = batch.review(task); }
     catch { return { ok: false, code: 'brake.storage_error', message: '无法读取协商记录，本轮停止推送' }; }
