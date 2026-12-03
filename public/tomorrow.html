@@ -2344,7 +2344,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 
     <!-- N5：通知与提醒（本地四开关 + 订阅状态 + 安静/汇总回执；开关只定用户意图，不承诺通道） -->
     <h2 class="sec-title">通知与提醒</h2>
-    <div class="card" id="notifyCard">
+    <div class="card" id="notifyCard" data-more="1">
       <div class="pref-row">
         <span class="tx"><b>允许推送</b><span>关掉后，判断、简报和提醒都不会再推给你；已经压下的事还在明天页留着。</span></span>
         <button class="switch" type="button" role="switch" aria-checked="false" id="notifyMaster" aria-label="允许推送"></button>
@@ -4707,7 +4707,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       local: "未填接口地址：订阅暂不可用，开关先存本地（只定意图，不承诺送达）。",
       checking: "正在检查推送通道…",
       noconfig: "推送通道未配置（后端 vapid 未设置）——订阅暂不可用。",
-      unsupported: "当前浏览器不支持推送订阅；开关仍按你的意图保存。",
+      unsupported: "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
       denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。",
       ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。",
       subscribing: "正在订阅…",
@@ -8328,7 +8328,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   (function(){
     var moreBtn = $("#mineMore");
     if(!moreBtn){ return; }
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#page-mine .mine-row[data-more="1"]'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#page-mine .mine-row[data-more="1"], #page-mine .card[data-more="1"]'));
     rows.forEach(function(r){ r.classList.add("mine-more-hidden"); });
     moreBtn.addEventListener("click", function(){
       var open = moreBtn.getAttribute("aria-expanded") !== "true";
