@@ -6898,6 +6898,30 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     el.innerHTML = html;
     return true;
   }
+  /* 代码块处理（观感修复 2026-12-03）：回复里出现 ```html/```js 等大段源码——
+     不能把源码直接糊在气泡里（实测用户截图：整个 HTML 文档贴脸）。
+     渲染成默认收起的「代码」卡：显示语言+行数，点开看全文，再点收起。 */
+  function renderCodeBlocks(el, text){
+    var src = String(text || '');
+    var re = /```(\w*)\n?([\s\S]*?)```/g;
+    var m, out = '', last = 0, count = 0;
+    while((m = re.exec(src))){
+      out += escHtml(src.slice(last, m.index));
+      var lang = (m[1] || '代码').slice(0, 12);
+      var code = m[2] || '';
+      var lines = code.split('\n').length;
+      count++;
+      out += '<details class="code-fold"><summary><span class="code-lang">' + escHtml(lang) +
+        '</span><span class="code-meta">' + lines + ' 行 · 点开看</span>' +
+        '<svg class="code-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>' +
+        '<pre class="code-pre"><code>' + escHtml(code) + '</code></pre></details>';
+      last = m.index + m[0].length;
+    }
+    if(!count){ return false; }
+    out += escHtml(src.slice(last));
+    el.innerHTML = out;
+    return true;
+  }
   function finishStream(){
     streaming = false; streamTimer = null;
     if(streamWrap){
@@ -10744,7 +10768,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if(ev === "turn.started"){ model = data.model || null; }
         else if(ev === "turn.completed" && data.turnId === tid){
           /* 流式完成：把结构化内容渲染成组件（KPI/清单/表格） */
-          try { if(renderStructured(b.txt, out)){ b.txt.setAttribute('data-structured', '1'); } } catch(_) {}
+          /* 先处理代码块（观感最差的问题优先）；有代码块就不再结构化，避免互相覆盖 */
+          try {
+            if(renderCodeBlocks(b.txt, out)){ b.txt.setAttribute('data-codefold', '1'); }
+            else if(renderStructured(b.txt, out)){ b.txt.setAttribute('data-structured', '1'); }
+          } catch(_) {}
 
           /* 05：只有这个事件（服务端确认完成）才允许进入完成态（落缓存 / 反馈 / 朗读） */
           completed = true;
@@ -11901,6 +11929,16 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 .fc-fact .k{display:block;font-size:10.5px;color:var(--color-ink-3);letter-spacing:.02em}
 .fc-fact b{display:block;font-size:12.5px;font-weight:680;color:var(--color-ink-1);margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-why-line{font-size:12px;color:var(--color-ink-2);line-height:1.5;margin:0 0 8px;padding-left:2px}
+/* 代码块折叠卡（观感：不把源码贴脸上） */
+.code-fold{margin:8px 0;border:1px solid var(--color-line);border-radius:12px;overflow:hidden;background:var(--color-fill)}
+.code-fold summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-size:12.5px;color:var(--color-ink-2)}
+.code-fold summary::-webkit-details-marker{display:none}
+.code-lang{font-weight:680;color:var(--color-brand-ink);background:var(--color-brand-weak);padding:1px 8px;border-radius:999px;font-size:11px}
+.code-meta{color:var(--color-ink-3);font-size:11.5px}
+.code-chev{margin-left:auto;transition:transform .2s}
+.code-fold[open] .code-chev{transform:rotate(180deg)}
+.code-pre{margin:0;padding:12px;max-height:320px;overflow:auto;background:#0e0e10;color:#e8e8ec;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.code-pre code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 </style>
 
 <script>
