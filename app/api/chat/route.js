@@ -27,7 +27,24 @@ export async function POST(req) {
   const abort = new AbortController();
   const signal = AbortSignal.any([req.signal, abort.signal]);
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
-  const toolContext = { generateDocument: (input) => renderDocument(input) };
+  const toolContext = {
+    generateDocument: (input) => renderDocument(input),
+    generateVisual: async (input) => {
+      try {
+        const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
+        const { mkdir, writeFile } = await import('node:fs/promises');
+        const path = await import('node:path');
+        const html = renderVisualHtml(input || {});
+        const filename = visualFileName(input && input.title);
+        const dir = path.join(process.cwd(), 'public', 'downloads');
+        await mkdir(dir, { recursive: true });
+        await writeFile(path.join(dir, filename), html, 'utf8');
+        return { ok: true, filename, url: '/downloads/' + filename, size: Buffer.byteLength(html, 'utf8') };
+      } catch (e) {
+        return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
+      }
+    },
+  };
   const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   const encoder = new TextEncoder();
