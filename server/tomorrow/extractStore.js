@@ -197,3 +197,60 @@ export function clearPending(actor) {
     return { ok: true };
   });
 }
+
+
+// ---------- 关系自动抽取（内测判断精准度）：对话里出现"我爸/王总/客户"这类明确关系人
+// → 落一条关系边（from=actor, to=称呼/人名, kind=fact, depth 按关系类型）。
+// 目的：relationCostOf 的判断此前恒 insufficient_evidence（关系库空）→ nudge/推送只能保守 say_less。
+// 不新建概念、不加新数据源——只把对话里本来就有的关系信息落到既有关系图。
+const RELATION_PATTERNS = [
+  { re: /我爸|我爸爸|父亲|老妈|我妈|我妈妈|母亲|伴侣|老婆|老公|媳妇|丈夫|妻子|孩子|儿子|女儿/u, depth: 'core', category: 'family' },
+  { re: /老板|领导|上司|客户|供应商|合作方|合伙人|投资人/u, depth: 'core', category: 'business' },
+  { re: /同事|同学|朋友|邻居|下属|助理/u, depth: 'peripheral', category: 'social' },
+];
+// 人名/称呼：常见「老王/王总/李经理/张工/小陈/老李」或「我爸/我妈」
+const PERSON_RE = /(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤][总工处师哥姐弟妹叔姨伯]|老[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|小[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|[A-Z][a-z]{1,12})/u;
+const SELF_RELATION_RE = /(?:我爸|我爸爸|父亲|老妈|我妈|我妈妈|母亲|伴侣|老婆|老公|媳妇|丈夫|妻子|孩子|儿子|女儿)/gu;
+
+export async function extractRelations(actor, text) {
+  if (typeof actor !== 'string' || !actor.trim() || typeof text !== 'string' || !text.trim()) return { added: 0 };
+  let added = 0;
+  let upsert = null;
+  try {
+    /* ESM 动态 import（本文件是 ESM，不能用 require） */
+    const { createRelationStore } = await import('./relationGraph.js');
+    const store = createRelationStore();
+    upsert = (input) => store.upsert(actor, input);
+  } catch (_) { upsert = null; }
+  if (!upsert) return { added: 0 };
+  const targets = new Set();
+  for (const p of RELATION_PATTERNS) {
+    const m = p.re.exec(text);
+    if (!m) continue;
+    let to;
+    if (p.category === 'family') {
+      /* 家人用对话里的原称呼（"我爸"/"我妈"）——不能拿文本里别的人名顶替 */
+      to = m[0];
+    } else {
+      /* 商务/社交：优先显式人名（王总/李经理），没有就用类别词（客户/同事） */
+      to = PERSON_RE.exec(text)?.[0] || p.category;
+    }
+    if (to) targets.add(JSON.stringify({ to, depth: p.depth }));
+  }
+  /* 显式人名（王总/李经理/小陈）即使没命中商务词，也建关系边——判断"这人多重要"要有数据。
+     老板/领导 → core；其余同事/朋友 → peripheral。家人已在上面用原称呼处理，不重复。 */
+  const nameHits = typeof text.match === 'function' ? (text.match(new RegExp(PERSON_RE.source, 'gu')) || []) : [];
+  for (const name of nameHits.slice(0, 3)) {
+    if (/^(?:我爸|我妈|爸爸|妈妈|父亲|母亲|老婆|老公|孩子|儿子|女儿)$/u.test(name)) continue;
+    const depth = /老板|领导|上司/u.test(name) ? 'core' : 'peripheral';
+    targets.add(JSON.stringify({ to: name, depth }));
+  }
+  for (const t of targets) {
+    try {
+      const { to, depth } = JSON.parse(t);
+      const r = upsert({ from: actor, to, kind: 'fact', depth });
+      if (r && r.ok) added++;
+    } catch (_) { /* 单条失败不影响其他 */ }
+  }
+  return { added };
+}

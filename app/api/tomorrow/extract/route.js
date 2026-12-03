@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { extractFacts, anchorExtractMeta, addPending, listPending, removePending } from '@/server/tomorrow/application/extract';
+import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations } from '@/server/tomorrow/application/extract';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +40,11 @@ export async function POST(request) {
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.capability_disabled', message: r.message }, { status: 503 });
   if (body.enqueue !== false && Array.isArray(r.facts) && r.facts.length) {
     const saved = addPending(session.actor, r.facts, { originText: body.text });
+    /* 关系自动抽取：对话里的"我爸/王总/客户"落到既有关系图（L3 同域，不新增层间边） */
+    let relationAdds = 0;
+    try {
+      relationAdds = ((await extractRelations(session.actor, body.text)) || {}).added || 0;
+    } catch (_) { /* 关系抽取失败不影响记忆候选 */ }
     if (!saved.ok) return NextResponse.json({ object: 'error', ...saved }, { status: 503 });
   }
   return NextResponse.json({
