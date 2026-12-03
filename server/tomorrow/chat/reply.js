@@ -67,7 +67,7 @@ async function runTools(calls, emit) {
   return notes;
 }
 
-function judgmentGuidance(history) {
+function judgmentGuidance(history, taskTurns) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
 
@@ -77,23 +77,27 @@ function judgmentGuidance(history) {
     /别人期待|他们都要求|被期待/u.test(text) ? 'pressure' : null;
   const strategy = responseStrategy(voice, blocker);
 
-  const gaps = trackTaskGaps(turns.map(message => message.content));
+  const source = taskTurns || turns.map(message => message.content);
+  const gaps = trackTaskGaps(source);
+  const scopedIndex = gaps.scopeStart === null ? -1 : gaps.scopeStart - (source.length - turns.length);
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
   if (gaps.triggered) parts.push('【当前任务范围】只使用当前任务的要求和补充，先前任务的标准、角色和缺件均不适用。已回答或已补齐的缺件跳过。');
-  if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
-  return { text: parts.join('\n\n'), firstScopedTurn: gaps.scopeStart === null ? null : turns[gaps.scopeStart] };
+  if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
+  return { text: parts.join('\n\n'), questions: gaps.questions, priorTurns: gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, replay, memory, noTools }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools }) {
   const model = modelStatus();
   if (replay) {
-    return { ok: true, model: { ...model, requestMode: replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
+    return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
   }
-  const tools = noTools ? undefined : TOOLS;
+
   const persona = systemPrompt();
-  const { text: guidance, firstScopedTurn } = judgmentGuidance(history);
+  const { text: guidance, firstScopedTurn, questions, priorTurns } = judgmentGuidance(history, taskTurns);
+  const tools = noTools || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
+  if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
   let context = fitChatContext({ persona: guidance ? persona + '\n\n' + guidance : persona, history, memory, tools });
   if (guidance && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona, history, memory, tools });
@@ -103,13 +107,30 @@ export function prepareReply({ history, replay, memory, noTools }) {
   if (!context.ok) {
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }
-  return { ...context, model, tools };
+  const rule = questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1';
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
-  const { messages, maxTokens, model, tools, included } = reply;
+  const { messages, maxTokens, model, tools, included, questions } = reply;
+  if (model.requestMode === 'rule') {
+    if (signal.aborted) return { cancelled: true };
+    const text = questions.join('\n');
+    emit('message.delta', { delta: text });
+    return { ok: true, text, tools: [], mode: 'rule' };
+  }
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }
+  }
+  if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
+    let text = '';
+    for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true })) {
+      if (signal.aborted) return { cancelled: true };
+      text += delta;
+      emit('message.delta', { delta });
+    }
+    if (signal.aborted) return { cancelled: true };
+    return { ok: true, text, tools: [], mode: 'real' };
   }
   let decision;
   try {
@@ -126,6 +147,15 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
   }
   if (!decision.mocked) onUsage(decision.usage || {});
+
+  if (questions?.length) {
+    const expected = questions.join('\n');
+    const candidate = typeof decision.content === 'string' ? decision.content.trim() : '';
+    const text = candidate === expected ? candidate : expected;
+    if (signal.aborted) return { cancelled: true };
+    emit('message.delta', { delta: text });
+    return { ok: true, text, tools: [], mode: decision.mocked ? 'mock' : model.requestMode };
+  }
 
   const notes = await runTools(decision.toolCalls || [], emit);
   let finalText = '';

@@ -68,7 +68,7 @@ const taskTopics = [
   /创业|跳槽/u,
 ];
 const naturalFields = {
-  standard: /^(?:简单弄弄(?:就行)?|(?:只要|能)[^。！？；]{1,35}(?:就行|就可以|即可))$/u,
+  standard: /^(?:(?:就\s*)?(?:随便\s*)?(?:简单弄弄|弄弄|弄一下)(?:就行)?|(?:只要|能)[^。！？；]{1,35}(?:就行|就可以|即可))$/u,
   executor: /^(?:(?:我|你)(?:自己|来)?负责|(?:我|你)来(?:做|执行|推进))(?:就行|吧)?$/u,
   acceptor: /^(?:我|你)(?:自己|来)?验收(?:就行|吧)?$/u,
 };
@@ -86,8 +86,10 @@ function updateTaskEvidence(fields, text) {
     if (/^(?:不是|别|不用|不要|不需要|假如|如果|不是说)/u.test(phrase)) continue;
     const content = phrase.replace(/^(?:可能|也许|大概)\s*/u, '').replace(namedTask, '');
     for (const [field, rule] of Object.entries(evidenceRules)) {
+      const explicitStandard = field === 'standard' && naturalFields.standard.test(content) &&
+        !/^(?:可能|也许)/u.test(phrase) && !/[？?]$/u.test(phrase);
       if (naturalFields[field]?.test(content) || (!/[？?]/u.test(content) && rule.test(content))) {
-        fields.set(field, tentative.test(phrase) ? 'answered' : 'satisfied');
+        fields.set(field, !explicitStandard && tentative.test(phrase) ? 'answered' : 'satisfied');
       }
     }
   }
@@ -127,17 +129,39 @@ export function screenGaps({ text, context = '' } = {}) {
 
 // Rebuild only from the current owner/conversation history. Each new request
 // owns a fresh set of fields. An unrelated turn neither answers nor asks.
+const returnToTask = /^(?:回到|切回|继续聊)(?:之前的|刚才的)?(.{1,50})(?:[。！？?!]|$)/u;
+const taskName = /(?:任务|项目)[：:\s]*([A-Za-z][A-Za-z0-9_-]{0,19})(?![A-Za-z0-9_-])/iu;
+
 export function trackTaskGaps(userTurns) {
   let active = null;
   let relevant = false;
   let scopeStart = null;
+  const tasks = [];
+  let ambiguous = false;
   for (const [index, value] of userTurns.entries()) {
     relevant = false;
+    ambiguous = false;
     if (typeof value !== 'string' || value.length > 2000) {
       active = null;
       continue;
     }
     const text = value.trim();
+    const returning = returnToTask.exec(text)?.[1];
+    if (returning) {
+      const name = taskName.exec(returning)?.[1].toLowerCase();
+      const namedTopics = taskTopics.filter(pattern => pattern.test(returning));
+      const matched = tasks.filter(task => name ? task.name === name :
+        namedTopics.length > 0 && namedTopics.every(topic => task.topics.includes(topic)));
+      scopeStart = index;
+      active = matched.length === 1 ? matched[0] : null;
+      if (active) {
+        active.priorTurns = active.evidence.slice();
+        relevant = true;
+      } else {
+        ambiguous = true;
+      }
+      continue;
+    }
     const switched = newTask.test(text);
     if (switched) {
       active = null;
@@ -149,16 +173,21 @@ export function trackTaskGaps(userTurns) {
     const continuation = active && !otherTopic && resume.test(text);
     if (request && !continuation) {
       if (active || scopeStart !== null) scopeStart = index;
-      active = { fields: new Map(), topics };
+      active = { fields: new Map(), topics, name: taskName.exec(text)?.[1].toLowerCase(), evidence: [], priorTurns: [] };
+      tasks.push(active);
       relevant = true;
     }
     if (!active || (!request && !continuation && otherTopic)) continue;
     const updates = new Map();
     updateTaskEvidence(updates, text);
     for (const [field, state] of updates) active.fields.set(field, state);
+    if (updates.size || request) active.evidence.push(text);
     relevant ||= !!continuation || updates.size > 0;
   }
-  return { ...(active ? gapResult(active.fields, relevant) : noGaps()), scopeStart };
+  if (ambiguous) return { ...noGaps(), triggered: true, scopeStart,
+    questions: ['你想接着聊哪一个任务？请说一下任务名称。'] };
+  return { ...(active ? gapResult(active.fields, relevant) : noGaps()), scopeStart,
+    ...(active?.priorTurns.length ? { priorTurns: active.priorTurns.slice(-10) } : {}) };
 }
 
 export async function detectGaps(input = {}) {

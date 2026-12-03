@@ -5,6 +5,7 @@
 // B2 四值枚举（工作/通勤/居家/休息）+ 场景状态落库，为 feed 决策链的情境数据源（x-tomorrow-context 演示头已摘除）。
 import fs from 'node:fs';
 import path from 'node:path';
+import { withFileLock } from './fileLock.js';
 
 import { SCENES } from './contracts/scenes.js';
 export { SCENES, SCENE_LABEL } from './contracts/scenes.js';
@@ -31,46 +32,6 @@ const STATE_VERSION = 1;
 
 export function sceneStatePath(env = process.env) {
   return env.TOMORROW_SCENE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'scene-state.json');
-}
-
-// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
-function isStaleLock(lockPath) {
-  try {
-    const raw = fs.readFileSync(lockPath, 'utf8').trim();
-    const pid = parseInt(raw, 10);
-    if (!Number.isInteger(pid) || pid <= 0) return true; // 旧格式锁（无 PID）→ stale
-    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
-  } catch (_) {
-    return true;
-  }
-}
-
-function withWriteLock(filePath, fn) {
-  const lockPath = filePath + '.lock';
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  let fd = null;
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    try {
-      fd = fs.openSync(lockPath, 'wx');
-      break;
-    } catch (e) {
-      if (!e || e.code !== 'EEXIST') throw e;
-      if (isStaleLock(lockPath)) {
-        try { fs.unlinkSync(lockPath); } catch (_) {}
-        continue;
-      }
-      const until = Date.now() + 5;
-      while (Date.now() < until) { /* 短暂等待锁释放 */ }
-    }
-  }
-  if (fd === null) throw new Error('state store busy (lock held)');
-  try {
-    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
-    return fn();
-  } finally {
-    try { fs.closeSync(fd); } catch (_) {}
-    try { fs.unlinkSync(lockPath); } catch (_) {}
-  }
 }
 
 function atomicWrite(filePath, value) {
@@ -113,12 +74,12 @@ export function createSceneStore({ filePath = sceneStatePath(), now = Date.now }
   };
   const set = (actor, scene) => {
     if (typeof actor !== 'string' || !actor.trim() || !(scene === null || SCENES.includes(scene))) throw new Error('invalid scene input');
-    return withWriteLock(filePath, () => {
+    return withFileLock(filePath, () => {
       const saved = read();
       const next = { actor, scene, updatedAt: new Date(ts()).toISOString() };
       atomicWrite(filePath, { version: STATE_VERSION, actors: { ...saved.actors, [actor]: next } });
       return { ok: true, ...next };
-    });
+    }, { waitMs: 1000 });
   };
   return { get, set };
 }

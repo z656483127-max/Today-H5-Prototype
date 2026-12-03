@@ -46,7 +46,7 @@ async function runChat(turn, noTools, signal, emit) {
       for (const delta of reply.deltas) emit('message.delta', { delta });
       emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
       emitEmotion(turn, signal, emit);
-      await admitMemory(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
       return;
     }
 
@@ -78,7 +78,7 @@ async function runChat(turn, noTools, signal, emit) {
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
     emitEmotion(turn, signal, emit);
-      await admitMemory(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
   } catch (error) {
     if (signal.aborted) return cancelled();
     const code = error instanceof BillingDispatchError ? error.code : 'upstream_error';

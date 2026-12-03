@@ -326,3 +326,112 @@ test('multi-turn task and conversation boundaries isolate earlier requirements',
   await submit('multiturn-other', '标准是能验收，我自己验收', { turnId: 'd' });
   assert.doesNotMatch(prompt(), /【任务缺件】/);
 });
+
+test('clarifications replace unordered, incomplete or extra provider output before SSE', async t => {
+  const calls = capture(t, () => Response.json({
+    choices: [{ message: { content: '另外，你确定只要简单弄弄吗？', tool_calls: [
+      { function: { name: 'unexpected_tool', arguments: '{}' } },
+    ] } }],
+  }));
+  await submit('clarification-contract', '把客厅装一下吧', { turnId: 'a', noTools: false });
+  const events = await submit('clarification-contract', '就简单弄弄，我自己验收', { turnId: 'b', noTools: false });
+  assert.equal(event(events, 'turn.completed')?.turnId, 'b');
+  assert.equal(calls.at(-1).tools, undefined);
+  assert.equal(events.filter(([type]) => type === 'message.delta').map(([, data]) => data.delta).join(''),
+    ['谁负责推进？', '这个结果主要给谁用？', '要解决谁遇到的什么问题？'].join('\n'));
+  assert.equal(events.some(([type]) => type.startsWith('tool.')), false);
+});
+
+test('local clarification persists, replays, and uses no provider even with real mode enabled', async t => {
+  const previous = process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS;
+  process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS;
+    else process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS = previous;
+  });
+  const calls = capture(t);
+  const turns = [await submit('local-clarification', '把客厅装一下吧'), await submit('local-clarification', '把客厅装一下吧')];
+  assert.equal(calls.length, 0);
+  const done = turns.map(events => event(events, 'turn.completed'));
+  assert.equal(done[0].model.requestMode, 'rule');
+  assert.equal(done[1].model.requestMode, 'rule');
+  assert.equal(done[0].messageId, done[1].messageId);
+  assert.equal(done[1].replayed, true);
+});
+
+test('native answer sends a delta before the provider finishes', async t => {
+  const previous = process.env.TOMORROW_CHAT_NATIVE_STREAM;
+  process.env.TOMORROW_CHAT_NATIVE_STREAM = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.TOMORROW_CHAT_NATIVE_STREAM;
+    else process.env.TOMORROW_CHAT_NATIVE_STREAM = previous;
+  });
+  const encode = value => new TextEncoder().encode(value);
+  let upstream;
+  const calls = capture(t, () => new Response(new ReadableStream({
+    start(controller) {
+      upstream = controller;
+      controller.enqueue(encode('data: {"choices":[{"delta":{"content":"先到了"}}]}\n\n'));
+    },
+  })));
+  const res = await POST(new Request('http://local/api/chat', {
+    method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json' },
+    body: JSON.stringify({ text: '早上好', conversationId: 'native-stream-order', noTools: true }),
+  }));
+  const decoder = new TextDecoder();
+  const reader = res.body.getReader();
+  let received = '';
+  try {
+    while (!received.includes('先到了')) {
+      const part = await reader.read();
+      assert.equal(part.done, false);
+      received += decoder.decode(part.value, { stream: true });
+    }
+    assert.equal(calls[0].stream, true);
+    assert.doesNotMatch(received, /turn.completed/u);
+    upstream.enqueue(encode('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+    upstream.close();
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      received += decoder.decode(part.value, { stream: true });
+    }
+    assert.match(received, /turn.completed/u);
+  } finally { await reader.cancel(); }
+});
+
+test('long task context recovers answered fields beyond the model history window', async t => {
+  const previous = process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT;
+  process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT;
+    else process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = previous;
+  });
+  const calls = capture(t);
+  const conversationId = 'long-task-saved';
+  const store = createMessageStore();
+  for (const [i, text] of ['把客厅装一下吧', '就简单弄弄，我自己验收', ...Array(14).fill('今天天气真好')].entries()) {
+    assert.equal(store.append({ actor, conversationId, id: 'old-' + i, text, role: 'user' }).ok, true);
+  }
+  await submit(conversationId, '继续装修');
+  const system = calls.at(-1).messages[0].content;
+  assert.match(system, /谁负责推进/u);
+  assert.doesNotMatch(system, /什么样才算合格|最后由谁验收/u);
+  assert.equal(calls.at(-1).messages.some(message => message.content === '把客厅装一下吧'), false);
+});
+
+test('returning to A recovers its answers without sending B history', async t => {
+  const calls = capture(t);
+  const id = 'switch-a-b-a';
+  await submit(id, '把客厅装一下吧，标准：保留地板，验收人：我', { turnId: 'a' });
+  await submit(id, '换个事，帮我推进展台项目，标准：周五交付', { turnId: 'b' });
+  await submit(id, '回到客厅装修', { turnId: 'back' });
+  const messages = calls.at(-1).messages;
+  assert.doesNotMatch(messages[0].content, /什么样才算合格|最后由谁验收/u);
+  assert.match(messages[0].content, /谁负责推进/u);
+  assert.ok(messages.some(item => item.content.includes('保留地板')));
+  assert.ok(messages.every(item => !item.content.includes('周五交付')));
+  await submit(id, '换个事，帮我装修卧室', { turnId: 'second' });
+  await submit(id, '回到装修', { turnId: 'ambiguous' });
+  assert.match(calls.at(-1).messages[0].content, /你想接着聊哪一个任务/u);
+});

@@ -112,3 +112,9 @@ for (const [name, turns, check] of [
     assert.equal(r.questions.length, 0);
   }],
 ]) test(name, () => check(trackTaskGaps(turns)));
+
+for (const text of ['简单弄弄', '就简单弄弄', '随便弄弄就行', '能住就行', '就随便弄一下']) {
+  test('自然口语标准：' + text, () => {
+    assert.equal(status(trackTaskGaps([start, text]), 'standard').state, 'satisfied');
+  });
+}

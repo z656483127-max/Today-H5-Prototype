@@ -37,3 +37,19 @@ test('two owner processes preserve independent scenes and counters concurrently'
   assert.equal(scene.get('A').scene, 'work'); assert.equal(scene.get('B').scene, 'rest');
   assert.equal(quota.get('A', 'shared-topic').timesAsked, 12); assert.equal(quota.get('B', 'shared-topic').timesAsked, 12);
 });
+
+test('Windows scene write retries transient lock publication before committing', { skip: process.platform !== 'win32' }, t => {
+  const files = fixture(t);
+  const link = fs.linkSync;
+  let attempts = 0;
+  t.mock.method(fs, 'linkSync', (source, destination) => {
+    if (destination === files.scene + '.lock' && ++attempts === 1) {
+      throw Object.assign(new Error('transient lock contention'), { code: 'EPERM' });
+    }
+    return link(source, destination);
+  });
+  const scene = createSceneStore({ filePath: files.scene });
+  scene.set('A', 'work');
+  assert.equal(attempts, 2);
+  assert.equal(scene.get('A').scene, 'work');
+});

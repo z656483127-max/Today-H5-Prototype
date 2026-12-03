@@ -4,6 +4,7 @@
 // 诚实标注：这是"第几次问同一主题"的计数状态机，不是对用户情绪/信任度的推断。
 import fs from 'node:fs';
 import path from 'node:path';
+import { withFileLock } from './fileLock.js';
 import { topicKey } from './feedbackShadow.js';
 
 export const DEFAULT_QUOTA_N = 3;
@@ -28,46 +29,6 @@ function dayKey(ms) { return new Date(ms).toISOString().slice(0, 10); }
 
 export function quotaStatePath(env = process.env) {
   return env.TOMORROW_QUOTA_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'engagement-quota.json');
-}
-
-// ---------- 并发写锁 + 原子写（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理 + tmp/fsync/rename） ----------
-function isStaleLock(lockPath) {
-  try {
-    const raw = fs.readFileSync(lockPath, 'utf8').trim();
-    const pid = parseInt(raw, 10);
-    if (!Number.isInteger(pid) || pid <= 0) return true;
-    try { process.kill(pid, 0); return false; } catch (e) { return e && e.code === 'ESRCH'; }
-  } catch (_) {
-    return true;
-  }
-}
-
-function withWriteLock(filePath, fn) {
-  const lockPath = filePath + '.lock';
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  let fd = null;
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    try {
-      fd = fs.openSync(lockPath, 'wx');
-      break;
-    } catch (e) {
-      if (!e || e.code !== 'EEXIST') throw e;
-      if (isStaleLock(lockPath)) {
-        try { fs.unlinkSync(lockPath); } catch (_) {}
-        continue;
-      }
-      const until = Date.now() + 5;
-      while (Date.now() < until) { /* 短暂等待锁释放 */ }
-    }
-  }
-  if (fd === null) throw new Error('state store busy (lock held)');
-  try {
-    try { fs.writeFileSync(fd, String(process.pid), 'utf8'); } catch (_) {}
-    return fn();
-  } finally {
-    try { fs.closeSync(fd); } catch (_) {}
-    try { fs.unlinkSync(lockPath); } catch (_) {}
-  }
 }
 
 function atomicWrite(filePath, value) {
@@ -132,7 +93,7 @@ export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now }
   // 记录一次提问 → 返回记录后的 {phase, timesAsked}（锁内 read-modify-write，防并发丢计数）
   const record = (actor, topicText, { quotaN = DEFAULT_QUOTA_N } = {}) => {
     const n = quotaN > 0 ? quotaN : DEFAULT_QUOTA_N;
-    return withWriteLock(filePath, () => {
+    return withFileLock(filePath, () => {
       const s = read();
       const today = dayKey(ts());
       const key = quotaKeyOf(topicText);
@@ -143,7 +104,7 @@ export function createQuotaStore({ filePath = quotaStatePath(), now = Date.now }
       entries[key] = { actor, topic: String(topicText || ''), count, day: today, updatedAt: new Date(ts()).toISOString() };
       write({ version: STATE_VERSION, actors: { ...s.actors, [actor]: { entries } } });
       return { actor, key, topic: String(topicText || ''), timesAsked: count, phase: quotaPhase({ count, quotaN: n }).phase, quotaN: n, day: today };
-    });
+    }, { waitMs: 1000 });
   };
   // 全部主题计数（供主动调度读）——仅当日且 actor 匹配
   const list = (actor) => {

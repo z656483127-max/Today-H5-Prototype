@@ -25,7 +25,7 @@ function validMessage(item) {
     && typeof item.text === 'string' && item.text.trim().length > 0 && item.text.length <= MAX_TEXT
     && typeof item.ts === 'string' && Number.isFinite(Date.parse(item.ts))
     && (item.planRunId === undefined || (typeof item.planRunId === 'string' && /^run-[a-f0-9]{16}$/.test(item.planRunId)))
-    && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock'].includes(item.mode)));
+    && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock', 'rule'].includes(item.mode)));
 }
 
 function readState(filePath) {
@@ -102,7 +102,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       });
     },
 
-    list({ actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [] } = {}) {
+    list({ actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [], includeTaskTurns = false } = {}) {
       if (!validActor(actor) || !validMessageKey(conversationId)
         || !Number.isSafeInteger(limit) || limit < 1 || limit > MESSAGE_PAGE_LIMIT
         || (cursor !== undefined && since !== undefined)
@@ -147,6 +147,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         changeCursor: since === undefined ? highWatermark : end,
         highWatermark,
         hasMore: since === undefined ? start > 0 : end < highWatermark,
+        ...(includeTaskTurns ? { taskTurns: items.slice(0, end).filter(item => item.role === 'user').slice(-200).map(item => item.text) } : {}),
         missingItems: recovered,
         unresolvedIds,
       };

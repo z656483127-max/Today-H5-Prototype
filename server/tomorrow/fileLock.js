@@ -59,10 +59,28 @@ function releaseLock(fd, lockPath) {
   try { fs.unlinkSync(lockPath); } catch {}
 }
 
-export function withFileLock(filePath, write) {
+const lockWait = new Int32Array(new SharedArrayBuffer(4));
+
+function acquireWithWait(lockPath, waitMs) {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    try {
+      return acquireLock(lockPath);
+    } catch (error) {
+      // Windows can report transient access errors while another process releases a lock.
+      const contention = error.code === 'EEXIST' ||
+        (process.platform === 'win32' && ['EPERM', 'EBUSY'].includes(error.code));
+      const remaining = deadline - Date.now();
+      if (!contention || remaining <= 0) throw error;
+      Atomics.wait(lockWait, 0, 0, Math.min(remaining, 5));
+    }
+  }
+}
+
+export function withFileLock(filePath, write, { waitMs = 0 } = {}) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const lockPath = filePath + '.lock';
-  const fd = acquireLock(lockPath);
+  const fd = acquireWithWait(lockPath, waitMs);
   try {
     return write();
   } finally {

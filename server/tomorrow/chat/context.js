@@ -74,7 +74,7 @@ function loadOwnerMemories(actor, userText) {
   }
 }
 
-export function prepareOwnerReply({ actor, text, history, replay, noTools }) {
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
-  return prepareReply({ history, replay, memory, noTools });
+  return prepareReply({ history, taskTurns, replay, memory, noTools });
 }

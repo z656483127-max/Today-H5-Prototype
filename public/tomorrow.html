@@ -9965,7 +9965,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       b.wrap.removeAttribute("data-chat-pending");
       b.wrap.removeAttribute("data-turn-text"); b.wrap.removeAttribute("data-turn-id");
-      if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
+      if(model?.requestMode === "rule"){ b.tag("任务澄清"); } else if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
       if(streamWrap === b.wrap){
         finishStream();
         if(S.activeConv === convId){ persistConv(convById(convId)); save(); }
@@ -9974,7 +9974,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         b.wrap.classList.remove("streaming");
         if(b.wrap._fbTarget){ attachFeedback(b.wrap, b.wrap._fbTarget); }
       }
-      return voice && (!model || model.requestMode !== "real") ? "演示回复：" + out : out;
+      return voice && (!model || !["real", "rule"].includes(model.requestMode)) ? "演示回复：" + out : out;
     }).catch(function(e){
       if(serverAbort === ctl){ serverAbort = null; }
       var aborted = ctl.signal.aborted;

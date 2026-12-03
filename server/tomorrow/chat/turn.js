@@ -28,7 +28,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const assistantId = 'assistant-' + turnId;
   const seq = user.item.seq;
   const read = store.list({
-    ...scope, cursor: seq > 1 ? seq + ':' + seq : undefined, limit: 11, missing: [assistantId],
+    ...scope, cursor: seq > 1 ? seq + ':' + seq : undefined, limit: 11, missing: [assistantId], includeTaskTurns: process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT === '1',
   });
   if (!read.ok) return fail(read.code, read.message, 503);
   const replay = read.missingItems.find((item) => item.role === 'assistant');
@@ -41,7 +41,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
 
   activeTurns.add(turnKey);
   return {
-    ok: true, actor, conversationId, turnId, text, history, replay, user: user.item,
+    ok: true, actor, conversationId, turnId, text, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item,
     generate(reply, { signal, dispatch, emit }) {
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },
