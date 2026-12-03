@@ -5648,18 +5648,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim() ? '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' : '') +
       /* 事实依据区（对标 today 的 blocks）：卡片正面直接摆判断依据——四个条件做成数据格 + 一句为什么给你。
          不下结论只摆依据，用户一眼看清"凭什么"。 */
-      '<div class="fc-facts" aria-label="这条卡片的判断依据">' +
-        [["精力", c.inputs && c.inputs.capacity], ["场合", c.inputs && c.inputs.context],
-         ["关系", c.inputs && c.inputs.relation], ["时机", c.inputs && c.inputs.timing]]
-          .filter(function(pair){
-            var v = String(inputValue(pair[1]) || '').trim();
-            /* 空占位不算依据：未设/未定/—/null/无/未知 全部不显示（today 卡片上没有"待定"格） */
-            return v && !/^(?:未设|未定|未知|无|—|-|null|undefined|待定)$/.test(v);
-          })
-          .map(function(pair){
-            return '<div class="fc-fact"><span class="k">' + pair[0] + '</span><b>' + esc(inputValue(pair[1])) + '</b></div>';
-          }).join('') +
-      '</div>' +
+      /* 事实块（对标 today 的 blocks）：先摆「这件事本身的事实」——时间/来源/我注意到的；
+         再摆判断依据（场合/时机）。空值一律不占位，绝不用套话填空。 */
+      (function(){
+        var cells = [];
+        function push(k, v){
+          var s = String(v == null ? '' : v).trim();
+          if(!s || /^(?:未设|未定|未知|无|—|-|null|undefined|待定|没有明显的行为特征.*)$/.test(s)){ return; }
+          cells.push('<div class="fc-fact"><span class="k">' + k + '</span><b>' + esc(s) + '</b></div>');
+        }
+        push('时间', c.timeLabel || c.when || c.dueLabel);
+        push('来源', c.source || c.sourceLabel);
+        push('我注意到', c.behaviorLabel ? (c.behaviorLabel + (c.behaviorBasis && !/没有明显/.test(c.behaviorBasis) ? ' · ' + c.behaviorBasis : '')) : '');
+        push('场合', inputValue(c.inputs && c.inputs.context));
+        push('时机', inputValue(c.inputs && c.inputs.timing));
+        push('精力', inputValue(c.inputs && c.inputs.capacity));
+        return cells.length ? '<div class="fc-facts" aria-label="这条卡片的事实与依据">' + cells.join('') + '</div>' : '';
+      })() +
       (c.reason ? '<p class="fc-why-line">' + esc(c.reason) + '</p>' : '') +
       '<div class="card-actions fc-actions">' + primary + secondary + '</div>' +
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
