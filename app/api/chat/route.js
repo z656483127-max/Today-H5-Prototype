@@ -29,6 +29,25 @@ export async function POST(req) {
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = {
     generateDocument: (input) => renderDocument(input),
+    // task_create 工具写正式任务存储（owner 域 SQLite/JSON），不能写 legacy store——
+    // 否则回复说「建好了」但任务页读不到（两套存储不通）。
+    createTask: async (input) => {
+      try {
+        const { storeForOwner } = await import('@/server/tomorrow/authn/ownerStore.js');
+        const store = storeForOwner(session.actor);
+        const task = store.tasks.create({
+          title: String((input && input.title) || '未命名任务').slice(0, 120),
+          status: 'queued',
+          taskType: 'plan',
+          dueAt: (input && input.dueAt) || null,
+          source: 'tool',
+          createdAt: new Date().toISOString(),
+        });
+        return { ok: true, task };
+      } catch (e) {
+        return { ok: false, message: String((e && e.message) || e) };
+      }
+    },
     generateVisual: async (input) => {
       try {
         const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
