@@ -1,3 +1,4 @@
+import { relationCostOf } from './application/relationCost.js';
 import { evaluateCondition } from './conditionEngine.js';
 // proactiveSpeak.js — A2 主动涌现式呈现（M3/O10）的评估层（纯判断：不写盘、不派发、不 bump 配额）。
 //
@@ -197,7 +198,11 @@ export function evaluateProactive(input = {}) {
         text: textOf(candidate, now),
         suppressed: false,
       };
-      if (candidate.taskId) item.taskId = candidate.taskId;
+      if (candidate.taskId) {
+        item.taskId = candidate.taskId;
+        const cost = relationCostOf({text:[candidate.task?.name,candidate.task?.description].filter(Boolean).join(' ')});
+        if (cost.category !== 'unknown') item.relationCost = cost;
+      }
       // 日上限优先：超限时该次评估全部候选显式 quota_exceeded（不再产出可投递项，也不静默丢）。
       if (overCap) {
         item.suppressed = true;

@@ -11,6 +11,8 @@ import { withFileLock } from './fileLock.js';
 import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, validateMemoryHistories } from './memory.js';
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
+import { buildNightlyInference } from './readModels/nightlyEvidence.js';
+
 const WINDOWS = ['morning', 'evening', 'night'];
 const validText = value => typeof value === 'string' && !!value.trim();
 const fail = (code, message) => ({ ok: false, code: 'nightly.' + code, message });
@@ -207,6 +209,12 @@ export function runNightlyReflection(input = {}) {
       const plan = nightlyRebuildPlan({ facts: before, now });
       const result = executePlan(state, actor, now, plan);
       if (!result.ok) return result;
+      const inference = buildNightlyInference({ state, actor, now });
+      if (inference) {
+        appendMemoryVersion(state, inference, 'nightly_infer');
+        state.facts.push(inference);
+        result.built.push({ factId: inference.factId });
+      }
       const run = { id: 'nightly-' + randomUUID(), window, startedAt: now, finishedAt: now,
         built: result.built, rollbackToken: 'rollback-' + randomUUID() };
       const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);

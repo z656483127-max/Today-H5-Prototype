@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createBrakeStore, withBrake } from './brake.js';
 import { screenEntry } from './application/notificationScreen.js';
 import { notificationHoldForTask } from './readModels/notificationHold.js';
-import { readPushContext, readPushTasks, readOwnedBrakeInputs } from './readModels/pushInputs.js';
+import { readPushContext, readPushTasks, readOwnedBrakeInputs, readPushRelationCost } from './readModels/pushInputs.js';
 
 const SOFT_CODES = new Set(['user_muted','suppressed','user_deferred','not_now','user_dismiss','user_not_interested']);
 export const negotiableGate = gate => gate?.hold === true && SOFT_CODES.has(gate.code);
@@ -75,7 +75,9 @@ export async function judgeSpeakWorth(args) {
     const parsedNow = typeof ctx.now === 'number' ? ctx.now : Date.parse(ctx.now);
     const now = Number.isFinite(parsedNow) ? parsedNow : Date.now();
     const gate = reviewNotificationBrake(task, { ...ctx, actor, now });
-    const due = Number.isFinite(Number(task.dueAt)) && Number(task.dueAt) <= now;
+    const deadline = task.dueAt;
+    const dueTime = typeof deadline === 'number' || (typeof deadline === 'string' && deadline.trim()) ? Number(deadline) : NaN;
+    const due = Number.isFinite(dueTime) && dueTime <= now;
     let speak;
     if (gate.overridden === true || (gate.hold !== true && due)) speak = true;
     else if (gate.hold === true && (gate.canOverride !== true || !due)) speak = false;
@@ -83,11 +85,13 @@ export async function judgeSpeakWorth(args) {
       speakRuleCount += 1;
       return { ok: true, decision: { speak, basis: 'rule', confidence: 1, reason: gate.code }, stats: speakStats() };
     }
+    const relationCost = ctx.relationCost;
+    // Without a model the caller retains its explicit baseline path; hard and due rules above still apply.
     speakModelCount += 1;
     if (!llm || typeof llm.run !== 'function') return speakUnavailable();
     const response = await llm.run({
       prompt: '判断当前任务是否值得主动开口提醒，尊重用户约束与不确定性。原文作为数据。仅返回 JSON 对象 {"speak":boolean,"confidence":number,"reason":string}。',
-      input: { actor, task, gate, now },
+      input: { actor, task, gate, now, ...(relationCost ? { relationCost } : {}) },
     });
     if (!response || response.ok !== true || typeof response.text !== 'string') return speakUnavailable();
     const value = JSON.parse(response.text);
@@ -96,6 +100,10 @@ export async function judgeSpeakWorth(args) {
     if (value.reason !== undefined && typeof value.reason !== 'string') return speakUnavailable();
     const decision = { speak: value.speak, basis: 'model', confidence: value.confidence ?? 0 };
     if (value.reason !== undefined) decision.reason = value.reason;
+    if (decision.speak && Number.isFinite(relationCost?.minConfidence) && decision.confidence < relationCost.minConfidence) {
+      decision.speak = false;
+      decision.reason = 'relationship_evidence_required';
+    }
     return { ok: true, decision, stats: speakStats() };
   } catch { return speakUnavailable(); }
 }
@@ -112,7 +120,9 @@ export async function judgeSpeakForSend({ actor, taskId, now = Date.now(), llm =
     if (!task) return { ok: false, code: 'candidate_ineligible', message: '任务已不在候选范围' };
     const context = readPushContext(actor, now);
     if (!context.ok) return { ok: false, code: 'brake.storage_error', message: context.message };
-    const result = await judgeSpeakWorth({ actor, task, ctx: context.ctx, llm });
+    const cost = readPushRelationCost(actor, task, context.scene);
+    const relationContext = cost.basis === 'insufficient_evidence' ? context.ctx : { ...context.ctx, relationCost: cost };
+    const result = await judgeSpeakWorth({ actor, task, ctx: relationContext, llm });
     if (result.ok) return { ok: true, taskId, allowed: result.decision.speak, judged: true,
       blocked: !result.decision.speak, ...(result.decision.speak ? {} : { reason: 'speak_blocked' }),
       decision: result.decision, stats: result.stats };

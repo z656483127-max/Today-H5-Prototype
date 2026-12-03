@@ -239,3 +239,16 @@ test('仅记忆段触顶时仍送完整可容纳的命中，避免误用 lean �
   assert.ok(calls[0].messages[0].content.includes(marker));
   assert.ok(event(events,'turn.completed'));
 });
+
+test('judgment guides the actual provider system prompt without changing SSE', async t => {
+  const calls=capture(t);
+  let output=await submit('judgment-voice','烦死了！总是这样！');
+  assert.ok(event(output,'turn.completed'));
+  assert.match(calls.at(-1).messages[0].content,/先接住/);
+  output=await submit('judgment-gaps','把客厅装一下吧');
+  assert.ok(event(output,'turn.completed'));
+  assert.match(calls.at(-1).messages[0].content,/任务缺件.*澄清问题/);
+  output=await submit('judgment-neutral','早上好');
+  assert.ok(event(output,'turn.completed'));
+  assert.doesNotMatch(calls.at(-1).messages[0].content,/【此刻状态】|【任务缺件】/);
+});

@@ -1,7 +1,9 @@
 import { complete, streamText } from '../../../lib/llm.js';
-import { systemPrompt } from '../../../lib/prompts.js';
+import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
+import { screenVoice } from '../application/voiceDetect.js';
+import { screenGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
 
@@ -65,13 +67,46 @@ async function runTools(calls, emit) {
   return notes;
 }
 
+function judgmentGuidance(history) {
+  const turns = history.filter(message => message.role === 'user');
+  const text = turns.at(-1)?.content ?? '';
+
+  const voice = screenVoice({text}).voices[0]?.voice;
+  const blocker = /应付不过来|顾不过来|事太多/u.test(text) ? 'overloaded' :
+    /想做.{0,8}(?:动不了|做不动|下不了手)/u.test(text) ? 'stuck' :
+    /别人期待|他们都要求|被期待/u.test(text) ? 'pressure' : null;
+  const strategy = responseStrategy(voice, blocker);
+  const isSupplement = value => /^(?:补充[：:]|需求方[：:]|标准[：:]|执行人[：:]|验收人[：:]|现状[：:]|顾虑[：:]|问题[：:])/u.test(value);
+  let taskContext = '';
+  if (isSupplement(text)) {
+    const context = [];
+    for (const message of turns.slice(-5, -1).reverse()) {
+      context.unshift(message.content);
+      if (!isSupplement(message.content)) break;
+    }
+    taskContext = context.join('；');
+  }
+  const gaps = screenGaps({ text, context: taskContext });
+  const parts = [];
+  if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
+  if (gaps.questions.length) parts.push('【任务缺件】先用下面的澄清问题。用户补齐之前不拟方案、不声称已执行。\n' + gaps.questions.join('\n'));
+  return parts.join('\n\n');
+}
+
 export function prepareReply({ history, replay, memory, noTools }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
   }
   const tools = noTools ? undefined : TOOLS;
-  const context = fitChatContext({ persona: systemPrompt(), history, memory, tools });
+  const persona = systemPrompt();
+  const guidance = judgmentGuidance(history);
+  let context = fitChatContext({ persona: guidance ? persona + '\n\n' + guidance : persona, history, memory, tools });
+  if (guidance && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
+    const baseline = fitChatContext({ persona, history, memory, tools });
+    if (baseline.ok && (!context.ok || baseline.memories.budget.omittedMessages < context.memories.budget.omittedMessages ||
+      (baseline.memories.mode !== context.memories.mode && (baseline.memories.mode === 'full' || context.memories.mode === 'none')))) context = baseline;
+  }
   if (!context.ok) {
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }

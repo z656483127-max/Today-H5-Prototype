@@ -1,3 +1,5 @@
+import { relationCostOf, relationCostNodes } from '../application/relationCost.js';
+import { createRelationStore } from '../relationGraph.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { candidatePipelineEnabled, readRoutedTasks } from '../candidatePipeline.js';
 import { defaultFeedbackStore } from '../feedback.js';
@@ -44,4 +46,14 @@ export function readOwnedBrakeInputs(actor, taskId, now) {
   const fbS = defaultFeedbackStore().fresh();
   if (fbS.error) return { ok: false, status: 503, code: 'feedback.storage_error', message: '反馈不可读，未放行' };
   return { ok: true, task, ...ownerContext(actor, now, fbS, activeRules(actor)) };
+}
+
+export function readPushRelationCost(actor, task, scene) {
+  const text = [task.name, task.result?.title, task.description].filter(Boolean).join(' ');
+  let relations = [];
+  try {
+    const grouped = createRelationStore().grouped(actor).groups;
+    relations = relationCostNodes(Object.values(grouped || {}).flat()).filter(node => node.name !== actor);
+  } catch { /* Explicit task wording still works when the graph is unavailable. */ }
+  return relationCostOf({text,scene,relations});
 }

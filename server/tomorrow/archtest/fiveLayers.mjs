@@ -25,7 +25,7 @@ function addFiles(layer, names) {
 }
 addFiles(4, ['application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
-addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold']);
+addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);
 // Gates model/rule/fallback and checks anchors; it never reads persisted state.
 addFiles(2, ['readModels/layoutProfile']);
 addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed', 'presentation/feedResponse',
@@ -38,7 +38,7 @@ addFiles(4, ['application/calendar', 'application/chat', 'application/profile', 
   'application/voice', 'application/voiceNotes']);
 addFiles(3, ['chat/turn', 'chat/context', 'chat/admission', 'readModels/profile', 'readModels/taboos',
   'readModels/voiceResult', 'voiceNoteStore']);
-addFiles(2, ['chat/reply']);
+addFiles(2, ['chat/reply', 'application/voiceDetect', 'application/gapDetect', 'application/relationCost', 'application/gapInfer', 'application/causalChain']);
 addFiles(5, ['presentation/voice', 'presentation/profile', 'presentation/atlas']);
 // The old voice paths now expose only compatibility exports for HTTP and note callers.
 addFiles(5, ['voiceHttp']);

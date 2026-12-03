@@ -241,6 +241,11 @@
     "server/tomorrow/videoFrames.test.mjs",
     "server/tomorrow/conditionEngine.test.mjs",
     "server/tomorrow/five-blocks.integration.test.mjs",
-    "scripts/video-frame-client.test.mjs"
+    "scripts/video-frame-client.test.mjs",
+    "server/tomorrow/judgment-voice.test.mjs",
+    "server/tomorrow/judgment-gaps.test.mjs",
+    "server/tomorrow/judgment-relation.test.mjs",
+    "server/tomorrow/judgment-span.test.mjs",
+    "server/tomorrow/judgment-causal.test.mjs"
   ]
 }
