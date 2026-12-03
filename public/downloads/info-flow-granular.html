@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 颗粒化信息流结构图</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#11141c;
+--brand:#2f7bff;--ok:#2fd17c;--warn:#ffb02e;--violet:#8b5cf6;--cyan:#22d3ee;--pink:#f472b6}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;
+--brand:#0a7cff;--ok:#0f9d58;--warn:#c07800;--violet:#6d28d9;--cyan:#0891b2;--pink:#db2777}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:hidden}
+.wrap{max-width:1240px;margin:0 auto;padding:14px 10px 30px}
+h1{font-size:20px;margin:4px 0 2px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,var(--brand),var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:11px;margin-bottom:10px}
+.svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px}
+svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;transition:width .2s}
+svg.zoomed{width:1400px;max-width:none}
+.zoombar{display:flex;gap:8px;margin-top:8px;justify-content:center}
+.zbtn{font-size:11.5px;padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;font-weight:600}
+.zbtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.hint{font-size:10.5px;color:var(--ink3);margin-top:6px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">颗粒化信息流</span></h1>
+  <div class="sub">20 源 · 5 判断单元 · 5 去向 · 16 动作 · 13 存储文件 · 11 呈现面 · 3 回路（2026-12-03 实测）</div>
+
+  <div class="svgwrap"><svg id="map" viewBox="0 0 1400 1520" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6b8c"/></marker>
+      <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f7bff"/></marker>
+      <marker id="arrV" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b5cf6"/></marker>
+      <marker id="arrW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb02e"/></marker>
+    </defs>
+
+    <!-- ============ L1：20 源（每个独立节点） ============ -->
+    <text x="14" y="24" fill="#6c7690" font-size="11" font-weight="800" letter-spacing="1">L1 信息源 · 20 个（每个独立）</text>
+    <g font-size="9.5">
+      <!-- 外部3 -->
+      <rect x="14" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#22d3ee" stroke-opacity=".5"/>
+      <text x="24" y="46" fill="#22d3ee" font-size="9" font-weight="800">外部1</text>
+      <text x="24" y="60" fill="#a7b0c2">天气 open-meteo</text>
+      <rect x="152" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#22d3ee" stroke-opacity=".5"/>
+      <text x="162" y="46" fill="#22d3ee" font-size="9" font-weight="800">外部2</text>
+      <text x="162" y="60" fill="#a7b0c2">资讯 RSS</text>
+      <rect x="290" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#22d3ee" stroke-opacity=".5"/>
+      <text x="300" y="46" fill="#22d3ee" font-size="9" font-weight="800">外部3</text>
+      <text x="300" y="60" fill="#a7b0c2">语音 ASR+TTS</text>
+      <!-- 用户3 -->
+      <rect x="428" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#8b5cf6" stroke-opacity=".55"/>
+      <text x="438" y="46" fill="#8b5cf6" font-size="9" font-weight="800">用户1</text>
+      <text x="438" y="60" fill="#a7b0c2">文字输入</text>
+      <rect x="566" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#8b5cf6" stroke-opacity=".55"/>
+      <text x="576" y="46" fill="#8b5cf6" font-size="9" font-weight="800">用户2</text>
+      <text x="576" y="60" fill="#a7b0c2">语音输入</text>
+      <rect x="704" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#8b5cf6" stroke-opacity=".55"/>
+      <text x="714" y="46" fill="#8b5cf6" font-size="9" font-weight="800">用户3</text>
+      <text x="714" y="60" fill="#a7b0c2">引导流程</text>
+      <!-- 存储6 -->
+      <rect x="842" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="852" y="46" fill="#2fd17c" font-size="9" font-weight="800">存储1</text>
+      <text x="852" y="60" fill="#a7b0c2">记忆</text>
+      <rect x="980" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="990" y="46" fill="#2fd17c" font-size="9" font-weight="800">存储2</text>
+      <text x="990" y="60" fill="#a7b0c2">任务</text>
+      <rect x="1118" y="32" width="132" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="1128" y="46" fill="#2fd17c" font-size="9" font-weight="800">存储3</text>
+      <text x="1128" y="60" fill="#a7b0c2">关系图</text>
+      <rect x="1256" y="32" width="130" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="1266" y="46" fill="#2fd17c" font-size="9" font-weight="800">存储4</text>
+      <text x="1266" y="60" fill="#a7b0c2">日历</text>
+
+      <!-- 存储5/6 + 生成5 -->
+      <rect x="14" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="24" y="86" fill="#2fd17c" font-size="9" font-weight="800">存储5</text>
+      <text x="24" y="100" fill="#a7b0c2">反馈/禁提</text>
+      <rect x="152" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".5"/>
+      <text x="162" y="86" fill="#2fd17c" font-size="9" font-weight="800">存储6</text>
+      <text x="162" y="100" fill="#a7b0c2">场景</text>
+      <rect x="290" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="300" y="86" fill="#ffb02e" font-size="9" font-weight="800">生成1</text>
+      <text x="300" y="100" fill="#a7b0c2">卡片流</text>
+      <rect x="428" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="438" y="86" fill="#ffb02e" font-size="9" font-weight="800">生成2</text>
+      <text x="438" y="100" fill="#a7b0c2">主动开口</text>
+      <rect x="566" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="576" y="86" fill="#ffb02e" font-size="9" font-weight="800">生成3</text>
+      <text x="576" y="100" fill="#a7b0c2">点子库</text>
+      <rect x="704" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="714" y="86" fill="#ffb02e" font-size="9" font-weight="800">生成4</text>
+      <text x="714" y="100" fill="#a7b0c2">文档/可视化</text>
+      <rect x="842" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="852" y="86" fill="#ffb02e" font-size="9" font-weight="800">生成5</text>
+      <text x="852" y="100" fill="#a7b0c2">消息历史</text>
+      <!-- 后台3 -->
+      <rect x="980" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#f472b6" stroke-opacity=".5"/>
+      <text x="990" y="86" fill="#f472b6" font-size="9" font-weight="800">后台1</text>
+      <text x="990" y="100" fill="#a7b0c2">例程 tick(60s)</text>
+      <rect x="1118" y="72" width="132" height="34" rx="7" fill="#161a24" stroke="#f472b6" stroke-opacity=".5"/>
+      <text x="1128" y="86" fill="#f472b6" font-size="9" font-weight="800">后台2</text>
+      <text x="1128" y="100" fill="#a7b0c2">夜间整备(0产物)</text>
+      <rect x="1256" y="72" width="130" height="34" rx="7" fill="#161a24" stroke="#f472b6" stroke-opacity=".5"/>
+      <text x="1266" y="86" fill="#f472b6" font-size="9" font-weight="800">后台3</text>
+      <text x="1266" y="100" fill="#a7b0c2">动力学信号</text>
+    </g>
+
+    <!-- L1 → L2 -->
+    <g stroke="#5b6b8c" stroke-width="1.2" fill="none" marker-end="url(#arr)" opacity=".7">
+      <path d="M700,106 C700,126 700,134 700,150"/>
+    </g>
+
+    <!-- ============ L2：5 判断单元（每个带输入/规则/输出） ============ -->
+    <rect x="14" y="154" width="1372" height="152" rx="13" fill="#0f141f" stroke="#2f7bff" stroke-opacity=".55"/>
+    <text x="28" y="174" fill="#6aa6ff" font-size="11" font-weight="800">L2 判断（5 单元 + 场景/容量；每个标：输入 → 规则 → 输出）</text>
+    <g font-size="9">
+      <rect x="28" y="184" width="256" height="110" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".45"/>
+      <text x="38" y="201" fill="#6aa6ff" font-size="9.5" font-weight="800">① 四声音</text>
+      <text x="38" y="216" fill="#6c7690">输入：本轮原话 ≤2000 字 + 上下文</text>
+      <text x="38" y="231" fill="#6c7690">规则：正则扫 aware/clear/social；</text>
+      <text x="38" y="244" fill="#6c7690">       emotional 由短句+强烈词触发</text>
+      <text x="38" y="259" fill="#2fd17c">输出：{voices,confidence} →回复策略</text>
+      <text x="38" y="274" fill="#6c7690">已接：reply.js:77（规则路径）</text>
+      <text x="38" y="288" fill="#ffb02e">模型路径 detectVoice 无消费方</text>
+
+      <rect x="292" y="184" width="256" height="110" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".45"/>
+      <text x="302" y="201" fill="#6aa6ff" font-size="9.5" font-weight="800">② 六缺件</text>
+      <text x="302" y="216" fill="#6c7690">输入：用户原话 + 任务上下文</text>
+      <text x="302" y="231" fill="#6c7690">规则：任务请求判断→逐槽 pending/</text>
+      <text x="302" y="244" fill="#6c7690">       answered；>2000 字 fail-closed</text>
+      <text x="302" y="259" fill="#2fd17c">输出：gaps/questions(≤3) → 选择题卡</text>
+      <text x="302" y="274" fill="#2fd17c">已接：reply.js:141/143（今天接·实测）</text>
+      <text x="302" y="288" fill="#6c7690">screenGaps + buildGapAsks</text>
+
+      <rect x="556" y="184" width="256" height="110" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".45"/>
+      <text x="566" y="201" fill="#6aa6ff" font-size="9.5" font-weight="800">③ 关系代价</text>
+      <text x="566" y="216" fill="#6c7690">输入：文本 + 场景 + 关系节点</text>
+      <text x="566" y="231" fill="#6c7690">规则：四类代价表（家庭/商务/心情/</text>
+      <text x="566" y="244" fill="#6c7690">       未知）；多类冲突=unknown</text>
+      <text x="566" y="259" fill="#2fd17c">输出：{stance,say_less/think/say_more}</text>
+      <text x="566" y="274" fill="#6c7690">已接：pushInputs（推送链）</text>
+      <text x="566" y="288" fill="#ffb02e">feed 判断链未接（已知偏移）</text>
+
+      <rect x="820" y="184" width="256" height="110" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".45"/>
+      <text x="830" y="201" fill="#6aa6ff" font-size="9.5" font-weight="800">④ 因果链</text>
+      <text x="830" y="216" fill="#6c7690">输入：恰好 3 个观察点 {id,维度,</text>
+      <text x="830" y="231" fill="#6c7690">       时间戳,文本,linkedFrom}</text>
+      <text x="830" y="244" fill="#6c7690">规则：严格递增+≥2维度+链式关联</text>
+      <text x="830" y="259" fill="#2fd17c">输出：{chain,wording} 可核对序列</text>
+      <text x="830" y="274" fill="#6c7690">已接：reply.js:123</text>
+      <text x="830" y="288" fill="#6c7690">不足 → 降级提示词（不硬编）</text>
+
+      <rect x="1084" y="184" width="288" height="110" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".45"/>
+      <text x="1094" y="201" fill="#6aa6ff" font-size="9.5" font-weight="800">⑤ 空白预判 + 场景/容量</text>
+      <text x="1094" y="216" fill="#6c7690">输入：同一天早晚两个观测点</text>
+      <text x="1094" y="231" fill="#6c7690">规则：≥2 类信号；before<after</text>
+      <text x="1094" y="244" fill="#2fd17c">输出：「（我猜）…待核对」事实</text>
+      <text x="1094" y="259" fill="#ffb02e">已接：nightlyEvidence（夜间·0产物）</text>
+      <text x="1094" y="274" fill="#6c7690">场景/容量 → applyScene（已接 feed）</text>
+      <text x="1094" y="288" fill="#6c7690">通勤→give_brief；休息→later</text>
+    </g>
+
+    <!-- L2 → 分叉 -->
+    <g stroke="#5b6b8c" stroke-width="1.2" fill="none" marker-end="url(#arr)" opacity=".7">
+      <path d="M700,306 C700,326 700,334 700,348"/>
+    </g>
+
+    <!-- ============ 5 条分叉去向 ============ -->
+    <rect x="14" y="352" width="1372" height="150" rx="13" fill="#0f141f" stroke="#8b5cf6" stroke-opacity=".5"/>
+    <text x="28" y="372" fill="#b39cff" font-size="11" font-weight="800">分叉点 → 5 条真实去向（每条标：谁触发 / 落到哪）</text>
+    <g font-size="9">
+      <rect x="28" y="382" width="262" height="108" rx="9" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="38" y="400" fill="#2fd17c" font-size="9.5" font-weight="800">① 直接回答</text>
+      <text x="38" y="416" fill="#6c7690">触发：信息够 + 不需要动作</text>
+      <text x="38" y="431" fill="#6c7690">处理：LLM 真流式 → SSE</text>
+      <text x="38" y="446" fill="#6c7690">落到：L5 对话（结构化呈现）</text>
+      <text x="38" y="461" fill="#22d3ee">例：闲聊/问原因/简单提问</text>
+      <text x="38" y="476" fill="#6c7690">代码：generateReply→visibleAnswer</text>
+
+      <rect x="298" y="382" width="262" height="108" rx="9" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="308" y="400" fill="#2fd17c" font-size="9.5" font-weight="800">② 记下来</text>
+      <text x="308" y="416" fill="#6c7690">触发：值得记（事实/偏好/禁忌/任务/关系）</text>
+      <text x="308" y="431" fill="#6c7690">处理：extractFacts → 候选入队</text>
+      <text x="308" y="446" fill="#6c7690">落到：L3 存储（记忆候选/任务/关系）</text>
+      <text x="308" y="461" fill="#22d3ee">例："记住芒果过敏"</text>
+      <text x="308" y="476" fill="#6c7690">代码：admission.js:21/32/36</text>
+
+      <rect x="568" y="382" width="262" height="108" rx="9" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="578" y="400" fill="#ffb02e" font-size="9.5" font-weight="800">③ 要做点事（动作）</text>
+      <text x="578" y="416" fill="#6c7690">触发：需要动作，不是回答</text>
+      <text x="578" y="431" fill="#6c7690">处理：调工具/生成文档/执行技能</text>
+      <text x="578" y="446" fill="#6c7690">落到：结果→存储或呈现</text>
+      <text x="578" y="461" fill="#22d3ee">例：做PPT→generateDocument</text>
+      <text x="578" y="476" fill="#6c7690">代码：runTools→executeTool</text>
+
+      <rect x="838" y="382" width="262" height="108" rx="9" fill="#161a24" stroke="#f472b6" stroke-opacity=".45"/>
+      <text x="848" y="400" fill="#f472b6" font-size="9.5" font-weight="800">④ 该说 / 该提醒</text>
+      <text x="848" y="416" fill="#6c7690">触发：现在不该说（时机/容量/暂存）</text>
+      <text x="848" y="431" fill="#6c7690">处理：主动队列 / 例程 tick</text>
+      <text x="848" y="446" fill="#6c7690">落到：明天页「我注意到…」</text>
+      <text x="848" y="461" fill="#22d3ee">例：到点提醒/重要记忆新落</text>
+      <text x="848" y="476" fill="#6c7690">代码：evaluateProactive→enqueue</text>
+
+      <rect x="1108" y="382" width="264" height="108" rx="9" fill="#161a24" stroke="#6c7690" stroke-opacity=".55"/>
+      <text x="1118" y="400" fill="#94a3b8" font-size="9.5" font-weight="800">⑤ 先不给（压下）</text>
+      <text x="1118" y="416" fill="#6c7690">触发：时机/容量不对</text>
+      <text x="1118" y="431" fill="#6c7690">处理：按下（留痕·可唤醒）</text>
+      <text x="1118" y="446" fill="#6c7690">落到：L3 暂存（九态 deliveryState）</text>
+      <text x="1118" y="461" fill="#22d3ee">例：休息时压到明天</text>
+      <text x="1118" y="476" fill="#6c7690">代码：judge4 later + 刹车 reviewNotificationBrake</text>
+    </g>
+
+    <!-- 分叉 → 动作 -->
+    <g stroke="#5b6b8c" stroke-width="1.2" fill="none" marker-end="url(#arr)" opacity=".65">
+      <path d="M699,502 C699,522 699,530 699,544"/>
+    </g>
+
+    <!-- ============ 动作层：16 个（每个独立节点） ============ -->
+    <text x="14" y="524" fill="#6c7690" font-size="11" font-weight="800" letter-spacing="1">动作 / 工作环节 · 16 个（每个独立 · 带真实函数）</text>
+    <g font-size="9">
+      <rect x="14" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="24" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A1 天气查询</text>
+      <text x="24" y="566" fill="#6c7690">executeTool→getWeather</text>
+      <text x="24" y="579" fill="#6c7690">lib/sources.js</text>
+      <rect x="186" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="196" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A2 资讯搜索</text>
+      <text x="196" y="566" fill="#6c7690">executeTool→getNews</text>
+      <text x="196" y="579" fill="#6c7690">lib/sources.js</text>
+      <rect x="358" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="368" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A3 建任务</text>
+      <text x="368" y="566" fill="#6c7690">task_create→ctx.createTask</text>
+      <text x="368" y="579" fill="#6c7690">lib/tools.js</text>
+      <rect x="530" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="540" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A4 生成文档</text>
+      <text x="540" y="566" fill="#6c7690">generateDocument</text>
+      <text x="540" y="579" fill="#6c7690">documents/service.js</text>
+      <rect x="702" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="712" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A5 生成可视化</text>
+      <text x="712" y="566" fill="#6c7690">generateVisual</text>
+      <text x="712" y="579" fill="#6c7690">documents/htmlVisual.js</text>
+      <rect x="874" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="884" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A6 技能执行</text>
+      <text x="884" y="566" fill="#6c7690">executeSkill</text>
+      <text x="884" y="579" fill="#6c7690">lib/skills.js（6个）</text>
+      <rect x="1046" y="534" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="1056" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A7 主动判断</text>
+      <text x="1056" y="566" fill="#6c7690">evaluateProactive</text>
+      <text x="1056" y="579" fill="#6c7690">proactiveSpeak.js</text>
+      <rect x="1218" y="534" width="154" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="1228" y="551" fill="#ffb02e" font-size="9.5" font-weight="800">A8 主动入队</text>
+      <text x="1228" y="566" fill="#6c7690">enqueueProactive</text>
+      <text x="1228" y="579" fill="#6c7690">proactiveQueue.js</text>
+
+      <rect x="14" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="24" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A9 例程执行</text>
+      <text x="24" y="626" fill="#6c7690">routines service</text>
+      <text x="24" y="639" fill="#6c7690">claim→执行（0实例）</text>
+      <rect x="186" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="196" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A10 记忆抽取</text>
+      <text x="196" y="626" fill="#6c7690">extractFacts</text>
+      <text x="196" y="639" fill="#6c7690">memoryExtract.js</text>
+      <rect x="358" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="368" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A11 关系抽取</text>
+      <text x="368" y="626" fill="#6c7690">extractRelations</text>
+      <text x="368" y="639" fill="#6c7690">extractStore.js（今天接）</text>
+      <rect x="530" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="540" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A12 刹车判断</text>
+      <text x="540" y="626" fill="#6c7690">reviewNotificationBrake</text>
+      <text x="540" y="639" fill="#6c7690">brakePolicy.js</text>
+      <rect x="702" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="712" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A13 场景变换</text>
+      <text x="712" y="626" fill="#6c7690">applyScene</text>
+      <text x="712" y="639" fill="#6c7690">contracts/scenes.js</text>
+      <rect x="874" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="884" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A14 四态判断</text>
+      <text x="884" y="626" fill="#6c7690">judge4</text>
+      <text x="884" y="639" fill="#6c7690">judge4.js</text>
+      <rect x="1046" y="594" width="164" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="1056" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A15 任务处置</text>
+      <text x="1056" y="626" fill="#6c7690">applyDisposition</text>
+      <text x="1056" y="639" fill="#6c7690">taskDisposition.js</text>
+      <rect x="1218" y="594" width="154" height="52" rx="8" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="1228" y="611" fill="#ffb02e" font-size="9.5" font-weight="800">A16 主动展示</text>
+      <text x="1228" y="626" fill="#6c7690">listProactive</text>
+      <text x="1228" y="639" fill="#6c7690">proactiveQueue.js</text>
+    </g>
+
+    <!-- 动作 → 存储 -->
+    <g stroke="#5b6b8c" stroke-width="1.2" fill="none" marker-end="url(#arr)" opacity=".65">
+      <path d="M699,646 C699,666 699,674 699,688"/>
+    </g>
+
+    <!-- ============ 存储：13 个文件（每个独立） ============ -->
+    <text x="14" y="668" fill="#6c7690" font-size="11" font-weight="800" letter-spacing="1">存储 · 13 个文件（动作落点 · 下次判断输入）</text>
+    <g font-size="8.5">
+      <rect x="14" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="22" y="693" fill="#2fd17c" font-size="9" font-weight="800">memory.json</text>
+      <text x="22" y="705" fill="#6c7690">40KB 记忆</text>
+      <text x="22" y="717" fill="#6c7690">永不删除</text>
+      <rect x="126" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="134" y="693" fill="#2fd17c" font-size="9" font-weight="800">extract-pending</text>
+      <text x="134" y="705" fill="#6c7690">13KB 候选</text>
+      <text x="134" y="717" fill="#6c7690">待确认</text>
+      <rect x="238" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="246" y="693" fill="#2fd17c" font-size="9" font-weight="800">app.sqlite</text>
+      <text x="246" y="705" fill="#6c7690">780KB 任务</text>
+      <text x="246" y="717" fill="#6c7690">状态机</text>
+      <rect x="350" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="358" y="693" fill="#2fd17c" font-size="9" font-weight="800">relations.json</text>
+      <text x="358" y="705" fill="#6c7690">2KB 关系</text>
+      <text x="358" y="717" fill="#6c7690">core/peripheral</text>
+      <rect x="462" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="470" y="693" fill="#2fd17c" font-size="9" font-weight="800">app.db.json</text>
+      <text x="470" y="705" fill="#6c7690">56KB 卡片</text>
+      <text x="470" y="717" fill="#6c7690">batch/widgets</text>
+      <rect x="574" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="582" y="693" fill="#2fd17c" font-size="9" font-weight="800">scene-state</text>
+      <text x="582" y="705" fill="#6c7690">0.5KB 场景</text>
+      <text x="582" y="717" fill="#6c7690">手动切换</text>
+      <rect x="686" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#ffb02e" stroke-opacity=".45"/>
+      <text x="694" y="693" fill="#ffb02e" font-size="9" font-weight="800">routines.json</text>
+      <text x="694" y="705" fill="#6c7690">不存在</text>
+      <text x="694" y="717" fill="#6c7690">0 实例</text>
+      <rect x="798" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#f472b6" stroke-opacity=".45"/>
+      <text x="806" y="693" fill="#f472b6" font-size="9" font-weight="800">proactive-queue</text>
+      <text x="806" y="705" fill="#6c7690">44KB 主动队列</text>
+      <text x="806" y="717" fill="#6c7690">24h TTL·幂等</text>
+      <rect x="910" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#f472b6" stroke-opacity=".45"/>
+      <text x="918" y="693" fill="#f472b6" font-size="9" font-weight="800">dynamics-state</text>
+      <text x="918" y="705" fill="#6c7690">0.2KB 信号</text>
+      <text x="918" y="717" fill="#6c7690">trust1/learn2/brake9</text>
+      <rect x="1022" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="1030" y="693" fill="#2fd17c" font-size="9" font-weight="800">suppression</text>
+      <text x="1030" y="705" fill="#6c7690">3.4KB 禁提</text>
+      <text x="1030" y="717" fill="#6c7690">全模块屏蔽</text>
+      <rect x="1134" y="678" width="104" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="1142" y="693" fill="#2fd17c" font-size="9" font-weight="800">calendar.json</text>
+      <text x="1142" y="705" fill="#6c7690">1.4KB 日历</text>
+      <text x="1142" y="717" fill="#6c7690">3 条</text>
+      <rect x="1246" y="678" width="126" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".45"/>
+      <text x="1254" y="693" fill="#2fd17c" font-size="9" font-weight="800">x9feed.json</text>
+      <text x="1254" y="705" fill="#6c7690">66KB 资讯</text>
+      <text x="1254" y="717" fill="#6c7690">12/账号（库84）</text>
+    </g>
+
+    <!-- 存储 → 判断 回流（虚线） -->
+    <path d="M66,678 C40,640 24,560 20,480 C16,400 16,320 24,306" fill="none" stroke="#2f7bff" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrB)" opacity=".85"/>
+    <text x="4" y="500" fill="#6aa6ff" font-size="8.5" font-weight="700" transform="rotate(-90 4 500)">记忆/任务/关系/场景 → 下次判断输入（回流）</text>
+
+    <!-- 存储 → 呈现 -->
+    <g stroke="#5b6b8c" stroke-width="1.2" fill="none" marker-end="url(#arr)" opacity=".65">
+      <path d="M699,724 C699,744 699,752 699,766"/>
+    </g>
+
+    <!-- ============ 呈现：11 个面 ============ -->
+    <text x="14" y="750" fill="#6c7690" font-size="11" font-weight="800" letter-spacing="1">L5 呈现 · 11 个面（每个独立）</text>
+    <g font-size="8.5">
+      <rect x="14" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="22" y="775" fill="#a7b0c2" font-size="9">对话（真流式）</text>
+      <text x="22" y="787" fill="#6c7690">结构化/代码折叠</text>
+      <text x="22" y="799" fill="#6c7690">澄清选项卡（今天）</text>
+      <rect x="144" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="152" y="775" fill="#a7b0c2" font-size="9">明天页</text>
+      <text x="152" y="787" fill="#6c7690">卡片流/事实块</text>
+      <text x="152" y="799" fill="#6c7690">我注意到/四堆</text>
+      <rect x="274" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="282" y="775" fill="#a7b0c2" font-size="9">任务页</text>
+      <text x="282" y="787" fill="#6c7690">任务卡片</text>
+      <text x="282" y="799" fill="#6c7690">状态/相对时间/操作</text>
+      <rect x="404" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="412" y="775" fill="#a7b0c2" font-size="9">记忆页</text>
+      <text x="412" y="787" fill="#6c7690">候选/确认/纠正</text>
+      <text x="412" y="799" fill="#6c7690">禁提恢复</text>
+      <rect x="534" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="542" y="775" fill="#a7b0c2" font-size="9">动态</text>
+      <text x="542" y="787" fill="#6c7690">12 条资讯/账号</text>
+      <text x="542" y="799" fill="#6c7690">真实 RSS</text>
+      <rect x="664" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="672" y="775" fill="#a7b0c2" font-size="9">点子库</text>
+      <text x="672" y="787" fill="#6c7690">LLM 建议</text>
+      <text x="672" y="799" fill="#6c7690">禁提过滤</text>
+      <rect x="794" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="802" y="775" fill="#a7b0c2" font-size="9">我的</text>
+      <text x="802" y="787" fill="#6c7690">设置/偏好</text>
+      <text x="802" y="799" fill="#6c7690">4行+更多设置</text>
+      <rect x="924" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="932" y="775" fill="#a7b0c2" font-size="9">语音</text>
+      <text x="932" y="787" fill="#6c7690">连续对话</text>
+      <text x="932" y="799" fill="#6c7690">2秒/指令词</text>
+      <rect x="1054" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="1062" y="775" fill="#a7b0c2" font-size="9">文档</text>
+      <text x="1062" y="787" fill="#6c7690">pptx/xlsx/pdf/docx</text>
+      <text x="1062" y="799" fill="#6c7690">下载</text>
+      <rect x="1184" y="760" width="122" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="1192" y="775" fill="#a7b0c2" font-size="9">可视化 H5</text>
+      <text x="1192" y="787" fill="#6c7690">零依赖数据页</text>
+      <text x="1192" y="799" fill="#6c7690">链接打开</text>
+      <rect x="1314" y="760" width="72" height="46" rx="7" fill="#161a24" stroke="#2fd17c" stroke-opacity=".4"/>
+      <text x="1322" y="775" fill="#a7b0c2" font-size="9">洞察/全景</text>
+      <text x="1322" y="787" fill="#6c7690">次级数据页</text>
+    </g>
+
+    <!-- ============ 三条回路 ============ -->
+    <text x="14" y="836" fill="#6c7690" font-size="11" font-weight="800" letter-spacing="1">三条回路 · 真实状态（2026-12-03 实测）</text>
+    <g font-size="9">
+      <rect x="14" y="846" width="440" height="64" rx="9" fill="#161a24" stroke="#2f7bff" stroke-opacity=".5"/>
+      <text x="26" y="864" fill="#6aa6ff" font-size="10" font-weight="800">R1 信任复利（信号记录）</text>
+      <text x="26" y="880" fill="#a7b0c2">判断准 → 你更愿说 → 数据多 → 更准</text>
+      <text x="26" y="896" fill="#ffb02e">⚠ trust.memoryConfirmed=1；数据增长→判断增强未实现</text>
+      <text x="26" y="906" fill="#6c7690">register.js R1.trust（只 bump 信号）</text>
+
+      <rect x="470" y="846" width="440" height="64" rx="9" fill="#161a24" stroke="#8b5cf6" stroke-opacity=".5"/>
+      <text x="482" y="864" fill="#b39cff" font-size="10" font-weight="800">R2 反馈学习（偏好链路真实）</text>
+      <text x="482" y="880" fill="#a7b0c2">说"说短点" → 偏好入库 → 下次按你的来</text>
+      <text x="482" y="896" fill="#2fd17c">✅ 实测：写简报偏好 → feed form=one（真实生效）</text>
+      <text x="482" y="906" fill="#6c7690">dynamics 信号 learning=2 未消费（仅记录）</text>
+
+      <rect x="926" y="846" width="440" height="64" rx="9" fill="#161a24" stroke="#ffb02e" stroke-opacity=".5"/>
+      <text x="938" y="864" fill="#ffb02e" font-size="10" font-weight="800">B1 打扰刹车（信号记录）</text>
+      <text x="938" y="880" fill="#a7b0c2">主动多 → 刹车 → 打扰少</text>
+      <text x="938" y="896" fill="#ffb02e">⚠ brake.proactiveQueued=9；降频逻辑未实现</text>
+      <text x="938" y="906" fill="#6c7690">register.js B1.brake（只 bump 信号）</text>
+    </g>
+
+    <!-- 反馈弧线 -->
+    <path d="M1370,760 C1396,740 1396,600 1396,480 C1396,380 1396,320 1390,306" fill="none" stroke="#8b5cf6" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrV)" opacity=".85"/>
+    <text x="1384" y="560" fill="#b39cff" font-size="8.5" font-weight="700" transform="rotate(90 1384 560)">处置→偏好→判断（真实）</text>
+
+    <!-- 底部说明 -->
+    <rect x="14" y="926" width="1372" height="54" rx="10" fill="#0f131a" stroke="#242a38"/>
+    <text x="28" y="946" fill="#6c7690" font-size="9.5">图例：实线=真实调用；虚线=回流/反馈；每个节点都是独立实体（源/动作/文件/页面），不是概括分组。</text>
+    <text x="28" y="962" fill="#6c7690" font-size="9.5">颗粒度：20 源 · 5 判断单元（输入/规则/输出） · 5 去向 · 16 动作（带函数） · 13 存储文件（带大小） · 11 呈现面 · 3 回路（带信号值）</text>
+    <text x="28" y="976" fill="#6c7690" font-size="9.5">数据：feed2 · 任务15 · 例程0 · 记忆12 · 关系4 · 主动队列44KB · trust1/learning2/brake9 · 回归13/13 · archtest 24/40·35/56</text>
+  </svg></div>
+
+  <div class="zoombar">
+    <button class="zbtn on" type="button" id="zFit">适应屏幕</button>
+    <button class="zbtn" type="button" id="zBig">放大看细节</button>
+  </div>
+  <div class="hint">「适应屏幕」看全貌 · 「放大看细节」左右滑动看字（1400px 宽颗粒化图）</div>
+</div>
+<script>
+(function(){
+  var svg = document.getElementById('map');
+  var fit = document.getElementById('zFit');
+  var big = document.getElementById('zBig');
+  if(!svg || !fit || !big){ return; }
+  fit.addEventListener('click', function(){ svg.classList.remove('zoomed'); fit.classList.add('on'); big.classList.remove('on'); });
+  big.addEventListener('click', function(){
+    svg.classList.add('zoomed'); big.classList.add('on'); fit.classList.remove('on');
+    var wrap = svg.parentNode;
+    wrap.scrollLeft = Math.max(0, (svg.getBoundingClientRect().width - wrap.clientWidth) / 2);
+  });
+})();
+</script>
+</body>
+</html>
