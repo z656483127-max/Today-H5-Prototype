@@ -5703,7 +5703,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim()
       ? (function(){
           var full = c.recipeText || c.conclusion || '';
-          var brief = c.recipeForm === 'one';
+          var brief = c.recipeForm === 'one' || c.decision === 'reform'; /* GPT 收口对齐：give_brief(reform) 卡片正面一句概述，完整在可展开区域 */
           var shown = brief ? firstSentence(full) : full;
           var moreBtn = (brief && shown.length < full.length)
             ? ' <button class="txt-more" type="button" data-more="' + esc(c.id) + '">展开全文</button>' : '';
