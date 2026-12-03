@@ -523,6 +523,9 @@ html[data-effective="dark"] .jcard.feed-card{background:linear-gradient(180deg,r
 .jcard.feed-card .fold-toggle{margin-top:12px;border-top:1px solid var(--color-line-soft);padding:10px 2px 0;
   color:var(--color-brand-ink);font-size:13px;font-weight:600}
 .fc-detail{padding:2px 0 0}
+/* 简版正文（recipeForm=one：一句话 + 展开全文） */
+.conclusion.brief{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.txt-more{font-size:var(--text-xs);color:var(--color-brand,var(--brand));background:none;border:none;padding:0;margin-left:4px;cursor:pointer;font-weight:600}
 /* 对外黑盒（2026-12-03）：判断依据不对外展示，?debug=1 内部排查才显示 */
 .fc-why-label,.fc-reason{display:none}
 body.debug .fc-why-label,body.debug .fc-reason{display:block}
@@ -5697,7 +5700,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var html = '<div class="fc-head"><span class="tag ' + tag.cls + '">' + tag.label + (c.decision === "later" ? " · " + deferLabel() + "再给" : "") + '</span><span class="time">' + esc(c.timeLabel || "") + '</span></div>' +
       '<h3 class="fc-title">' + esc(c.title) + '</h3>' +
       /* 批次3 ④：有配方槽位时用 slot.text 作一句话概述；没有配方时保持原来的 conclusion */
-      ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim() ? '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' : '') +
+      ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim()
+      ? (function(){
+          var full = c.recipeText || c.conclusion || '';
+          var brief = c.recipeForm === 'one';
+          var shown = brief ? firstSentence(full) : full;
+          var moreBtn = (brief && shown.length < full.length)
+            ? ' <button class="txt-more" type="button" data-more="' + esc(c.id) + '">展开全文</button>' : '';
+          return '<p class="conclusion' + (brief ? ' brief' : '') + '" data-full="' + esc(full).replace(/"/g, '&quot;') + '" data-card="' + esc(c.id) + '">' + esc(shown) + moreBtn + '</p>';
+        })()
+      : '') +
       /* 事实依据区（对标 today 的 blocks）：卡片正面直接摆判断依据——四个条件做成数据格 + 一句为什么给你。
          不下结论只摆依据，用户一眼看清"凭什么"。 */
       /* 事实块（对标 today 的 blocks）：先摆「这件事本身的事实」——时间/来源/我注意到的；
@@ -6953,7 +6965,24 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* 代码块处理（观感修复 2026-12-03）：回复里出现 ```html/```js 等大段源码——
      不能把源码直接糊在气泡里（实测用户截图：整个 HTML 文档贴脸）。
      渲染成默认收起的「代码」卡：显示语言+行数，点开看全文，再点收起。 */
+  /* 简版正文（GPT 任务A 收口：recipeForm='one' 只显示一句概述，展开看全文） */
+  function firstSentence(s){
+    var t = String(s || "");
+    var m = t.match(/^[^。.!?\n]{4,60}[。.!?]?/);
+    if(!m){ return t.slice(0, 60); }
+    return m[0].length >= t.length ? t : m[0] + (t.length > m[0].length ? "" : "");
+  }
   /* 内部 debug 开关：?debug=1 显示判断依据（对外默认黑盒，同 today） */
+  /* 展开全文（简版卡片正文） */
+  document.addEventListener('click', function(ev){
+    var btn = ev.target.closest && ev.target.closest('[data-more]');
+    if(!btn){ return; }
+    var p = btn.closest('.conclusion');
+    if(!p){ return; }
+    p.classList.remove('brief');
+    p.innerHTML = p.getAttribute('data-full') + '';
+    ev.preventDefault();
+  });
   if(/[?&]debug=1/.test(location.search)){ document.body.classList.add('debug'); }
   function renderCodeBlocks(el, text){
     var src = String(text || '');
