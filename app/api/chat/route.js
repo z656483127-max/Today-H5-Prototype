@@ -36,7 +36,7 @@ export async function POST(req) {
     // 否则回复说「建好了」但任务页读不到（两套存储不通）。
     createTask: async (input) => {
       try {
-        const { storeForOwner } = await import('@/server/tomorrow/authn/ownerStore.js');
+        const { storeForOwner } = await import('@/server/tomorrow/application/persistence');
         const store = storeForOwner(session.actor);
         const title = String((input && input.title) || '未命名任务').slice(0, 120);
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报

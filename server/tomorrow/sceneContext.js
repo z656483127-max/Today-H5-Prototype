@@ -16,14 +16,9 @@ export { SCENES, SCENE_LABEL } from './contracts/scenes.js';
 //   commute + give_now → give_brief，reason 追加「情境=通勤，只能读短」
 //   rest + give_now → later，reason 追加「情境=休息，稍后再给」
 //   非法/缺省 scene → 不改变；give_brief/later/skip 不被任何场景覆盖
-export function applyScene({ scene, decision, reason } = {}) {
-  const base = typeof reason === 'string' ? reason : '';
-  if (!SCENES.includes(scene)) return { decision, reason: base };
-  if (scene === 'work' || scene === 'home') return { decision, reason: base };
-  if (decision !== 'give_now') return { decision, reason: base };
-  if (scene === 'commute') return { decision: 'give_brief', reason: base + '；情境=通勤，只能读短' };
-  return { decision: 'later', reason: base + '；情境=休息，稍后再给' }; // rest
-}
+// applyScene 已移到 contracts/scenes.js（shared-contract，纯函数）供 feed 决策链引用，
+// 这里 re-export 保持既有调用方不变。
+export { applyScene } from './contracts/scenes.js';
 
 // ---------- 场景状态 JSON 域落库（actor 级单值；与 feedback/memory 状态文件同构） ----------
 // 路径：TOMORROW_SCENE_PATH || STORE_DATA_DIR/scene-state.json；写为临时文件 + rename 原子替换；

@@ -58,9 +58,19 @@ function prepareDelivery(items, actor, scene, now) {
   const recipe = result.ok ? { ...result.recipe, slots: result.recipe.slots.map(slot =>
     forms.get(slot.candidateId) === 'one' ? { ...slot, form: 'one' } : slot) } : null;
   const slots = new Map((recipe?.slots || []).map(slot => [slot.candidateId, slot.form]));
+  /* 场景呈现变换接线（B1a #38）：通勤时 give_now → 一句话；休息时 give_now → 压后。
+     场景来自场景库（用户手动切换），规则版非环境感知——如实标注在 reason 里。 */
+  const sceneAdjusted = items.map(item => {
+    if (!scene || item.decision !== 'give_now' || item.suppressed) return item;
+    const reasonText = typeof item.reason === 'string' ? item.reason : (item.reason && (item.reason.text || '') || '');
+    const r = applyScene({ scene, decision: item.decision, reason: reasonText });
+    if (r.decision === item.decision) return item;
+    return { ...item, decision: r.decision, reason: r.reason, sceneApplied: scene,
+      ...(r.decision === 'give_brief' ? { presentationForm: 'one' } : {}) };
+  });
   return {
     recipe, recipeStatus: { ok: result.ok, ...(result.code ? { code: result.code, message: result.message } : {}) },
-    items: items.map(item => ({
+    items: sceneAdjusted.map(item => ({
       ...item,
       ...(slots.has(item.id) ? { presentationForm: slots.get(item.id) } : {}),
       deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed }),

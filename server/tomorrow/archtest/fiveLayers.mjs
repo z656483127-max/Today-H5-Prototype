@@ -26,9 +26,10 @@ additions.set('server/tomorrow/dueTime.js', 'shared-contract');
 additions.set('server/tomorrow/routines/schedule.js', 'shared-contract');
 additions.set('server/tomorrow/routines/store.js', 3);
 additions.set('server/tomorrow/routines/service.js', 4);
-additions.set('app/api/tomorrow/routines/route.js', 2);
-additions.set('app/api/tomorrow/routines/[id]/route.js', 2);
-additions.set('app/api/tomorrow/routines/tick/route.js', 2);
+// routines 端点：走 service 编排（L4），与 service 同层声明避免跨级
+additions.set('app/api/tomorrow/routines/route.js', 4);
+additions.set('app/api/tomorrow/routines/[id]/route.js', 4);
+additions.set('app/api/tomorrow/routines/tick/route.js', 4);
 // 2026-12-03 技能（Skills）内测：lib/skills.js 只做声明+分发（L1，不 import L3/L4）；
 // 执行器 engine（LLM 调用）归 L2，owner 当天摘要 ownerDigest 归 L3（读取层）。
 // GET /api/tomorrow/skills 是只读清单入口：登记为 L2 读入口，避免 L5→L1 新增跨级边
