@@ -4,6 +4,8 @@ import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
 import { buildCausalChain } from '../application/causalChain.js';
+import { screenGaps } from '../application/gapDetect.js';
+import { buildGapAsks } from '../application/askUser.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
@@ -80,6 +82,7 @@ function judgmentGuidance(history, taskTurns, memory) {
 
   const source = taskTurns || turns.map(message => message.content);
   const gaps = trackTaskGaps(source);
+
   const scopedIndex = gaps.scopeStart === null ? -1 : gaps.scopeStart - (source.length - turns.length);
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
@@ -130,11 +133,24 @@ function judgmentGuidance(history, taskTurns, memory) {
      实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
      → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。 */
   const explicitTask = /(?:建个?任务|加个?任务|建个?提醒|提醒我|待办|帮我记|记一下)/u.test(text);
-  const questions = explicitTask ? [] : gaps.questions;
+  /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
+     前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本兜底。显式任务指令不问。 */
+  let asks = [];
+  if (!explicitTask) {
+    try {
+      const g = screenGaps({ text, context: (taskTurns || []).join('\n') });
+      if (g.ok && g.triggered && Array.isArray(g.gaps) && g.gaps.length) {
+        const built = buildGapAsks({ gaps: g.gaps });
+        if (built.ok && Array.isArray(built.asks)) asks = built.asks.slice(0, 3);
+      }
+    } catch (_) { asks = []; }
+  }
+  const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
+  const questions = explicitTask ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
   if (explicitTask) {
     parts.push('【直接执行】他明确要建任务/记待办：直接调用 task_create 建（title 用他说的内容，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。');
   }
-  return { text: parts.join('\n\n'), questions, priorTurns: explicitTask ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
+  return { text: parts.join('\n\n'), questions, asks, priorTurns: explicitTask ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
 export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking }) {
@@ -144,7 +160,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   }
 
   const persona = systemPrompt();
-  const { text: guidance, firstScopedTurn, questions, priorTurns } = judgmentGuidance(history, taskTurns, memory);
+  const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory);
   const tools = noTools || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
@@ -158,16 +174,22 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }
   const rule = questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1';
-  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, toolContext, thinking };
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, tools, included, questions, toolContext, thinking } = reply;
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
-    const text = questions.join('\n');
+    /* 结构化提问（对齐 today 问卷式选择卡）：把 asks 单独发事件，前端渲染选项卡 */
+    const asks = Array.isArray(reply.asks) ? reply.asks : [];
+    if (asks.length) {
+      emit('clarify.asks', { asks, total: asks.length });
+    }
+    /* 有结构化提问卡时不再发重复文本（卡片本身是问题），只发一句引导 */
+    const text = asks.length ? '先答一下上面这几个，答完我就动手。' : questions.join('\n');
     emit('message.delta', { delta: text });
-    return { ok: true, text, tools: [], mode: 'rule' };
+    return { ok: true, text, tools: [], mode: 'rule', asks };
   }
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }

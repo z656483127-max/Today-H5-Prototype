@@ -9952,6 +9952,53 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     logActivity("可视化 · 生成了一张「" + VIZ_KIND[kind].label + "」页");
     return page;
   }
+  /* 六缺件结构化提问卡（对齐 today 的问卷式选择卡）：
+     问题 + 选项按钮（点选即答）+ 进度 1/N。
+     点选项 → 把答案带进输入框（可编辑）→ 用户按回车发送。
+     这解决"打字追问"的体验差距：today 是点选，我们之前是打字。 */
+  function renderClarifyAsks(data, bubble){
+    var asks = (data && Array.isArray(data.asks)) ? data.asks : [];
+    if(!asks.length){ return; }
+    var host = (bubble && bubble.wrap) ? bubble.wrap.parentNode : document.getElementById("chatBody");
+    if(!host){ return; }
+    if(document.getElementById("clarifyCard")){ var old = document.getElementById("clarifyCard"); if(old.parentNode) old.parentNode.removeChild(old); }
+    var card = document.createElement("div");
+    card.id = "clarifyCard";
+    card.className = "clarify-card";
+    var html = '<div class="cc-head"><span class="cc-icon">?</span>先问' + asks.length + '件事，答完我就动手</div>';
+    asks.forEach(function(ask, idx){
+      var q = String(ask.question || "");
+      var opts = Array.isArray(ask.options) ? ask.options : [];
+      html += '<div class="cc-q"><b>' + (idx + 1) + '.</b> ' + esc(q) + '</div>';
+      if(opts.length){
+        html += '<div class="cc-opts">' + opts.map(function(o){
+          var label = String(o.label || o.id || o.value || "");
+          return '<button class="cc-opt" type="button" data-ans="' + esc(label) + '">' + esc(label) + '</button>';
+        }).join("") + '</div>';
+      } else {
+        html += '<div class="cc-free">直接说就行（打字发我）</div>';
+      }
+    });
+    html += '<div class="cc-foot"><span class="cc-progress">进度 1/' + asks.length + '</span><span class="cc-tip">点选项即可，也可自己打字补充</span></div>';
+    card.innerHTML = html;
+    // 点选项 → 填入输入框
+    card.querySelectorAll(".cc-opt").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var ans = btn.getAttribute("data-ans") || "";
+        var input = document.getElementById("composerInput");
+        if(input){
+          input.value = (input.value ? input.value.replace(/\s+$/,'') + "，" : "") + ans;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.focus();
+        }
+        btn.classList.add("on");
+        card.querySelectorAll(".cc-opt").forEach(function(x){ if(x !== btn) x.classList.remove("on"); });
+      });
+    });
+    bubble.wrap.appendChild(card);
+    scrollDrawer();
+    logActivity("追问 · 结构化提问卡");
+  }
   function appendVizCard(page){
     var card = document.createElement("div");
     card.className = "viz-card viz-card--" + page.kind;
@@ -10632,6 +10679,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* P0 修复（QA）：「今天还有什么安排？」曾被"安排"误判成建任务草案——
        疑问句必须先生效（问号/吗/呢收尾 → 只是问，不是让办）。 */
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
+    /* 产出类请求不本地生成草案（2026-12-03）：周报/PPT/报告/文档/清单/总结/纪要/表格/可视化
+       → 交给服务器：服务器会判断该不该追问（clarify.asks）或直接生成，前端不要劫持。 */
+    if(/(周报|月报|季度报告|PPT|ppt|幻灯片|演示文稿|报告|文档|清单|总结|纪要|表格|可视化|汇报|方案)/.test(t)){ return false; }
     if(/(提醒我|提醒一下|帮我|记得|安排|待办|建个任务|加个任务)/.test(t)){ return true; }
     return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
   }
@@ -10836,6 +10886,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         else if(ev === "message.delta"){
           if(!gotDelta){ gotDelta = true; if(b.typing.parentNode){ b.typing.remove(); } b.wrap.classList.add("streaming"); if(streamWrap === b.wrap){ setAvatarState("speaking"); } }
           out += data.delta || ""; b.txt.textContent = out; scrollDrawer();
+        }
+        else if(ev === "clarify.asks"){
+          /* 六缺件结构化提问（对齐 today 问卷式选择卡）：问题 + 选项 + 进度 1/N */
+          try { renderClarifyAsks(data, b); } catch(_) {}
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
         else if(ev === "turn.failed"){
@@ -11998,6 +12052,19 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 .proactive-card .pc-acts{display:flex;gap:8px}
 .proactive-card .pc-btn{font-size:12px;padding:7px 13px;border-radius:9px;border:none;background:var(--color-brand);color:#fff;font-weight:600;cursor:pointer}
 .proactive-card .pc-btn.pc-ghost{background:transparent;color:var(--color-ink-2);border:1px solid var(--color-line)}
+/* 六缺件结构化提问卡（对齐 today 问卷式选择卡） */
+.clarify-card{margin:10px 0 4px;padding:13px 14px;border-radius:16px;border:1px solid rgba(47,123,255,.28);background:linear-gradient(160deg,rgba(47,123,255,.09),rgba(139,92,246,.06));max-width:92%}
+.clarify-card .cc-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--color-brand-ink);margin-bottom:9px}
+.clarify-card .cc-icon{display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--color-brand);color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:800}
+.clarify-card .cc-q{font-size:13.5px;line-height:1.55;color:var(--color-ink-1);margin:8px 0 7px}
+.clarify-card .cc-q b{color:var(--color-brand-ink)}
+.clarify-card .cc-opts{display:flex;flex-wrap:wrap;gap:7px}
+.clarify-card .cc-opt{font-size:12.5px;padding:8px 13px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-bg-2, #fff);color:var(--color-ink-2);cursor:pointer;font-weight:550;transition:all .15s}
+.clarify-card .cc-opt:active,.clarify-card .cc-opt.on{background:var(--color-brand);border-color:var(--color-brand);color:#fff}
+.clarify-card .cc-free{font-size:12px;color:var(--color-ink-3);padding:6px 0}
+.clarify-card .cc-foot{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--color-line)}
+.clarify-card .cc-progress{font-size:11px;font-weight:700;color:var(--color-brand-ink);background:rgba(47,123,255,.10);padding:2px 9px;border-radius:999px}
+.clarify-card .cc-tip{font-size:10.5px;color:var(--color-ink-3)}
 </style>
 
 <script>
