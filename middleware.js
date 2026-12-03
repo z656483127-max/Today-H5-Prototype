@@ -113,7 +113,10 @@ export async function middleware(request) {
     let loggedIn = false;
     let protectionOff = false;
     try {
-      const sessionRes = await fetch(new URL('/api/tomorrow/authn/session', request.url), {
+      // 内部会话回查地址：公网穿透/反代下 Host 是外部地址（HTTPS 自签或公网），
+      // 回查必须固定到本机 loopback，否则 fetch 会绕到外部入口（证书/超时）导致 401。
+      const sessionCheckBase = process.env.TOMORROW_AUTHN_SESSION_CHECK_BASE || request.url;
+      const sessionRes = await fetch(new URL('/api/tomorrow/authn/session', sessionCheckBase), {
         headers: { cookie: request.headers.get('cookie') || '' },
         cache: 'no-store',
       });
@@ -138,10 +141,11 @@ export async function middleware(request) {
     }
   }
   if (MUSE_PATHS.has(pathname)) {
-    if (!authn) return NextResponse.next();
-    const destination = new URL(request.url);
-    destination.pathname = '/authenticated-muse';
-    return NextResponse.rewrite(destination);
+    // 2026-12-03 内测修复：账号注入版页面（/authenticated-muse）实测有缺陷——
+    // 直接访问返回 1KB 登录页（authenticateRequest 失败）且 view.js 把 voiceWsEnsure 注释掉
+    // （语音连续对话失效）。而 public 原版页面在 cookie 认证下功能全部正常（语音/记忆/对话已验）。
+    // 因此暂时关闭重写，统一返回原版页面；账号隔离改用 tm-owner + tomorrow.v1.<ownerId> 客户端方案。
+    return NextResponse.next();
   }
 
   // 鉴权（仅在配置了 OPERATOR_KEY 时生效）
