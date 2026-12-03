@@ -9748,6 +9748,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return null;
   }
   function wantsPlan(t){
+    var intent = t.trim();
+    if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
+      return false;
+    }
     if(/(提醒我|提醒一下|帮我|记得|安排|待办|建个任务|加个任务)/.test(t)){ return true; }
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
     return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
@@ -9786,7 +9790,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           : '<div class="bubble"></div><span class="meta">你</span>';
         $(".bubble", fresh).textContent = it.text;
         if(it.role === "assistant"){
-          if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
+          if(it.mode === "rule"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">任务澄清</span>'); } else if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
           attachFeedback(fresh, "chat_reply");
           if(it.planRunId){ restorePlanCard(fresh,it.planRunId); }
         }

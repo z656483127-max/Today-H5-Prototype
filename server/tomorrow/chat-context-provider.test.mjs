@@ -435,3 +435,53 @@ test('returning to A recovers its answers without sending B history', async t =>
   await submit(id, '回到装修', { turnId: 'ambiguous' });
   assert.match(calls.at(-1).messages[0].content, /你想接着聊哪一个任务/u);
 });
+
+test('same-category tasks support precise names and one-word selection replies', async t => {
+  const calls = capture(t);
+  const id = 'two-rooms-return';
+  await submit(id, '把客厅装一下吧，标准：保留地板', { turnId: 'a' });
+  await submit(id, '换个事，帮我装修卧室，标准：保留衣柜', { turnId: 'b' });
+  await submit(id, '回到客厅装修', { turnId: 'named' });
+  const latest = () => calls.at(-1).messages.map(message => message.content).join('\n');
+  assert.match(latest(), /保留地板/u);
+  assert.doesNotMatch(latest(), /保留衣柜|哪一个任务/u);
+  await submit(id, '回到装修', { turnId: 'ambiguous' });
+  assert.match(latest(), /哪一个任务/u);
+  await submit(id, '卧室', { turnId: 'selected' });
+  assert.match(latest(), /保留衣柜/u);
+  assert.doesNotMatch(latest(), /保留地板|什么样才算合格/u);
+});
+
+test('native stream error beats a valid-looking DONE without billing', async t => {
+  const before = process.env.TOMORROW_CHAT_NATIVE_STREAM;
+  process.env.TOMORROW_CHAT_NATIVE_STREAM = '1';
+  t.after(() => {
+    if (before === undefined) delete process.env.TOMORROW_CHAT_NATIVE_STREAM;
+    else process.env.TOMORROW_CHAT_NATIVE_STREAM = before;
+  });
+  capture(t, () => new Response('data: {"choices":[{"delta":{"content":"部分回复"}}]}\n\nevent: error\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+  const id = 'native-explicit-event-error';
+  const events = await submit(id, '早上好');
+  assert.ok(event(events, 'turn.failed'));
+  assert.equal(event(events, 'turn.completed'), undefined);
+  assert.ok(createMessageStore().list({ actor, conversationId:id }).items.every(item => item.role !== 'assistant'));
+});
+
+test('a missing named task cannot silently resume a different task in the same category', async t => {
+  const calls = capture(t);
+  const id = 'task-name-not-found';
+  await submit(id, '把客厅装一下吧，标准：保留地板', { turnId: 'existing' });
+  await submit(id, '回到厨房装修', { turnId: 'missing' });
+  const prompt = calls.at(-1).messages;
+  assert.match(prompt[0].content, /请说一下任务名称/);
+  assert.ok(prompt.every(message => !message.content.includes('保留地板')));
+});
+
+test('Muse directs task selection and field answers into Chat before date heuristics', async () => {
+  const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+  const router = Function(html.slice(html.indexOf('  function wantsPlan(t)'), html.indexOf('  function serverRespond(')) + 'return wantsPlan;')();
+  for (const text of ['标准：明天下午能验收', '回到明天的展台项目', '帮我把客厅装一下吧']) assert.equal(router(text), false);
+  assert.equal(router('帮我现在整理展台物料清单'), true);
+  const { trackTaskGaps } = await import('./application/gapDetect.js');
+  assert.ok(trackTaskGaps(['帮我把客厅装一下吧']).questions.length > 0);
+});

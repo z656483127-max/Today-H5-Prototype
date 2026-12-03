@@ -52,7 +52,7 @@ function isTaskRequest(text) {
   return clauses(text).some(part => {
     const phrase = part.replace(/[？?]+$/u, '').trimEnd();
     if (label.test(phrase) || supplement.test(phrase) || /^(?:请(?:你)?|麻烦你?)\s*(?:别|不要|先别)/u.test(phrase)) return false;
-    return (requestPrefix.test(phrase) && action.test(phrase)) || decisions.test(phrase) ||
+    return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });
 }
@@ -132,12 +132,26 @@ export function screenGaps({ text, context = '' } = {}) {
 const returnToTask = /^(?:回到|切回|继续聊)(?:之前的|刚才的)?(.{1,50})(?:[。！？?!]|$)/u;
 const taskName = /(?:任务|项目)[：:\s]*([A-Za-z][A-Za-z0-9_-]{0,19})(?![A-Za-z0-9_-])/iu;
 
+function matchingTasks(selector, tasks) {
+  const name = taskName.exec(selector)?.[1].toLowerCase();
+  if (name) return tasks.filter(task => task.name === name);
+  const subject = selector.replace(/^(?:是|我说的是)/u, '').replace(/[。？！!?.]+$/u, '').trim();
+  const label = subject.replace(/(?:装修|项目|任务|交付)+$/u, '').trim();
+  if (label.length >= 2) {
+    return tasks.filter(task => task.subject.includes(label));
+
+  }
+  const topics = taskTopics.filter(pattern => pattern.test(subject));
+  return tasks.filter(task => topics.length && topics.every(topic => task.topics.includes(topic)));
+}
+
 export function trackTaskGaps(userTurns) {
   let active = null;
   let relevant = false;
   let scopeStart = null;
   const tasks = [];
   let ambiguous = false;
+  let selection = null;
   for (const [index, value] of userTurns.entries()) {
     relevant = false;
     ambiguous = false;
@@ -147,13 +161,12 @@ export function trackTaskGaps(userTurns) {
     }
     const text = value.trim();
     const returning = returnToTask.exec(text)?.[1];
-    if (returning) {
-      const name = taskName.exec(returning)?.[1].toLowerCase();
-      const namedTopics = taskTopics.filter(pattern => pattern.test(returning));
-      const matched = tasks.filter(task => name ? task.name === name :
-        namedTopics.length > 0 && namedTopics.every(topic => task.topics.includes(topic)));
+    const answer = selection && text.length <= 32 && !isTaskRequest(text) && !newTask.test(text) && !isTaskSupplement(text);
+    const matched = returning ? matchingTasks(returning, tasks) : answer ? matchingTasks(text, selection) : [];
+    if (returning || (answer && matched.length)) {
       scopeStart = index;
       active = matched.length === 1 ? matched[0] : null;
+      selection = active ? null : matched.length ? matched : tasks;
       if (active) {
         active.priorTurns = active.evidence.slice();
         relevant = true;
@@ -164,6 +177,7 @@ export function trackTaskGaps(userTurns) {
     }
     const switched = newTask.test(text);
     if (switched) {
+      selection = null;
       active = null;
       scopeStart = index;
     }
@@ -173,7 +187,8 @@ export function trackTaskGaps(userTurns) {
     const continuation = active && !otherTopic && resume.test(text);
     if (request && !continuation) {
       if (active || scopeStart !== null) scopeStart = index;
-      active = { fields: new Map(), topics, name: taskName.exec(text)?.[1].toLowerCase(), evidence: [], priorTurns: [] };
+      selection = null;
+      active = { fields: new Map(), topics, subject: clauses(text).filter(part => !label.test(part)).join(' '), name: taskName.exec(text)?.[1].toLowerCase(), evidence: [], priorTurns: [] };
       tasks.push(active);
       relevant = true;
     }

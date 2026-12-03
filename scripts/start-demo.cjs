@@ -99,7 +99,7 @@ async function start() {
   const next = require('next');
   const { pathToFileURL } = require('node:url');
   const sourceConfig = (await import(pathToFileURL(path.join(root, 'next.config.mjs')).href)).default;
-  const app = next({ dev: process.env.NODE_ENV !== 'production', dir: root,
+  const app = next({ dev: process.env.NODE_ENV !== 'production', dir: root, hostname: config.host, port: config.port,
     conf: { ...sourceConfig, ...(process.env.TOMORROW_DIST_DIR ? { distDir: process.env.TOMORROW_DIST_DIR } : {}) } });
   await app.prepare();
   const runtime = createDemoServer({ handle: app.getRequestHandler(), handleUpgrade: app.getUpgradeHandler(), config });
