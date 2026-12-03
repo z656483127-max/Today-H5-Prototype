@@ -52,7 +52,7 @@
 <html lang="zh-CN" data-tab="chat">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f5f5f7">
 <!-- PWA 引用：manifest + 图标 + SW v4（G4 修复：SW 正常存活接推送；不缓存页面，不会再有旧 UI） -->
@@ -9423,7 +9423,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '.viz-cmp-col em{font-style:normal;color:#6e6e73}.viz-legend{display:flex;gap:12px;font-size:12px;color:#6e6e73;margin-bottom:8px}' +
       '.viz-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}' +
       '.viz-legend .lg-a{background:#008AFF}.viz-legend .lg-b{background:#f0b429}';
-    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title><style>' + css + '</style></head>' +
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head>' +
       '<body><div class="wrap"><h1>' + esc(title) + '</h1>' + content + '</div></body></html>';
   }
   function shareVizPage(){
