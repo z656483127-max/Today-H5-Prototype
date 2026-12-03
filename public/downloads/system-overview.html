@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 系统全景</title>
+<style>
+:root{
+  --bg:#0b0d12;--bg2:#11141c;--card:#161a24;--line:#242a38;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;
+  --brand:#2f7bff;--brand2:#6aa6ff;--ok:#2fd17c;--warn:#ffb02e;--bad:#ff5d5d;--violet:#8b5cf6;--cyan:#22d3ee;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#f4f6fb;--bg2:#fff;--card:#fff;--line:#e4e8f1;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;
+  --brand:#0a7cff;--brand2:#3d95ff;--ok:#0f9d58;--warn:#c07800;--bad:#d32f2f;--violet:#6d28d9;--cyan:#0891b2}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro SC","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:30px;letter-spacing:-.03em;margin:0 0 6px;font-weight:800}
+h1 .grad{background:linear-gradient(90deg,var(--brand),var(--violet) 60%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:13px;margin-bottom:26px}
+.sub b{color:var(--ink2);font-weight:600}
+h2{font-size:17px;margin:34px 0 12px;letter-spacing:.01em;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-flex;width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--brand),var(--violet));color:#fff;font-size:11.5px;align-items:center;justify-content:center;font-weight:700;flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.muted{color:var(--ink3);font-size:12.5px}
+.grid{display:grid;gap:10px}
+@media(min-width:640px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}}
+.badge{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:999px;letter-spacing:.02em}
+.b-ok{background:rgba(47,209,124,.14);color:var(--ok)}
+.b-warn{background:rgba(255,176,46,.14);color:var(--warn)}
+.b-plan{background:rgba(139,92,246,.16);color:var(--violet)}
+.b-info{background:rgba(47,123,255,.14);color:var(--brand2)}
+/* 五层 */
+.layers{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.layer{display:flex;align-items:stretch;border-radius:13px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(90deg,rgba(47,123,255,.10),transparent 65%)}
+.layer .tag{flex:none;width:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800;font-size:13px;background:rgba(47,123,255,.14);color:var(--brand2)}
+.layer .tag small{font-size:9px;font-weight:600;color:var(--ink3);letter-spacing:.1em}
+.layer .body{padding:10px 12px;min-width:0}
+.layer .body b{font-size:13.5px}
+.layer .body p{margin:2px 0 0;font-size:12px;color:var(--ink2);line-height:1.5}
+.layer.l2{background:linear-gradient(90deg,rgba(139,92,246,.12),transparent 65%)}.layer.l2 .tag{background:rgba(139,92,246,.15);color:var(--violet)}
+.layer.l3{background:linear-gradient(90deg,rgba(34,211,238,.10),transparent 65%)}.layer.l3 .tag{background:rgba(34,211,238,.13);color:var(--cyan)}
+.layer.l4{background:linear-gradient(90deg,rgba(255,176,46,.10),transparent 65%)}.layer.l4 .tag{background:rgba(255,176,46,.13);color:var(--warn)}
+.layer.l5{background:linear-gradient(90deg,rgba(47,209,124,.10),transparent 65%)}.layer.l5 .tag{background:rgba(47,209,124,.13);color:var(--ok)}
+.arrow{align-self:center;color:var(--ink3);font-size:11px;line-height:1}
+/* 判断单元 */
+.jcards{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:640px){.jcards{grid-template-columns:1fr 1fr}}
+.jcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--card);position:relative;overflow:hidden}
+.jcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--brand),var(--violet))}
+.jcard h3{margin:0 0 4px;font-size:14px}
+.jcard p{margin:0;font-size:12px;color:var(--ink2);line-height:1.55}
+.jcard .out{display:inline-block;margin-top:7px;font-size:11px;color:var(--brand2);background:rgba(47,123,255,.1);padding:2px 8px;border-radius:6px}
+/* 功能矩阵 */
+.matrix{display:grid;gap:8px}
+@media(min-width:700px){.matrix{grid-template-columns:1fr 1fr}}
+.fitem{display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.fitem .dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-top:7px}
+.fitem.D .dot{background:var(--ok)}
+.fitem .nm{font-size:12.5px;font-weight:650;min-width:78px}
+.fitem .ds{font-size:11.5px;color:var(--ink2);line-height:1.45}
+/* 覆盖度条形 */
+.bars{display:flex;flex-direction:column;gap:11px;margin-top:6px}
+.bar .lab{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+.bar .lab b{font-weight:650}
+.bar .lab span{color:var(--ink3)}
+.bar .tr{height:8px;border-radius:99px;background:var(--bg2);overflow:hidden;border:1px solid var(--line)}
+.bar .fl{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand),var(--cyan))}
+/* 链路 */
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px}
+.flow .st{font-size:11.5px;padding:6px 10px;border-radius:9px;background:var(--bg2);border:1px solid var(--line);color:var(--ink2);white-space:nowrap}
+.flow .ar{color:var(--ink3);font-size:11px}
+/* 红线 & 遗留 */
+.rules{display:grid;gap:7px}
+.rule{display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:var(--ink2);padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line)}
+.rule b{color:var(--ink);font-weight:650}
+.todo{display:grid;gap:7px}
+.titem{display:flex;gap:9px;align-items:baseline;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--bg2);border:1px solid var(--line)}
+.titem .no{font-size:10.5px;font-weight:800;color:var(--warn);flex:none}
+.foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);text-align:center;line-height:1.8}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px}
+.kpi b{display:block;font-size:22px;font-weight:800;letter-spacing:-.03em;background:linear-gradient(90deg,var(--brand),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi span{display:block;font-size:11px;color:var(--ink3);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Tomorrow <span class="grad">系统全景</span></h1>
+  <div class="sub">内测版 · <b>2026-12-03</b> · HEAD b292257 · 公网 beta 运行中</div>
+
+  <div class="kpis">
+    <div class="kpi"><b>5</b><span>架构层</span></div>
+    <div class="kpi"><b>5</b><span>判断单元</span></div>
+    <div class="kpi"><b>36</b><span>功能项覆盖</span></div>
+    <div class="kpi"><b>8</b><span>架构红线</span></div>
+    <div class="kpi"><b>13/13</b><span>全局链路回归</span></div>
+  </div>
+
+  <h2><span class="n">1</span>五层架构（L1→L5，只允许相邻层交互）</h2>
+  <div class="layers">
+    <div class="layer">
+      <div class="tag"><small>L1</small>信息源</div>
+      <div class="body"><b>天气 · 资讯(RSS) · 日历 · 时间 · 用户输入 · 记忆 · 关系</b><p>一切判断的事实来源；不加工、不解释</p></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer l2">
+      <div class="tag"><small>L2</small>判断</div>
+      <div class="body"><b>四声音 · 六缺件 · 关系代价 · 因果链 · 空白预判</b><p>判断层只说"怎么判断"，不存数据；场景/容量/情境/时机在这里汇合</p></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer l3">
+      <div class="tag"><small>L3</small>存储</div>
+      <div class="body"><b>记忆(事实/偏好/禁忌) · 关系图 · 任务 · 卡片 · 反馈 · 场景 · 例程</b><p>按 owner 隔离；记忆永不删除，只转禁忌</p></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer l4">
+      <div class="tag"><small>L4</small>更新</div>
+      <div class="body"><b>反馈→偏好 · 记忆抽取→确认 · 任务状态机 · 例程 tick · 刹车协商</b><p>让系统随你变化；每步都可撤回</p></div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="layer l5">
+      <div class="tag"><small>L5</small>呈现</div>
+      <div class="body"><b>对话(真流式) · 明天页 · 任务页 · 记忆页 · 我的 · 语音/动态/点子库</b><p>只呈现判断结果与依据，不越过判断说话</p></div>
+    </div>
+  </div>
+
+  <h2><span class="n">2</span>判断系统（真正的差异化）</h2>
+  <div class="jcards">
+    <div class="jcard"><h3>四声音</h3><p>社会撑着演 / 情绪上头 / 自省 / 清醒决断——先听出你在哪一层，再决定怎么回。</p><span class="out">输出：回复策略</span></div>
+    <div class="jcard"><h3>六缺件</h3><p>验收标准 / 负责人 / 预算 / 现状 / 顾虑 / 给谁用——缺哪块直接问，最多三个，让你看见少了什么。</p><span class="out">输出：结构化追问</span></div>
+    <div class="jcard"><h3>关系代价</h3><p>家里的事说错了最多嫌你想多，生意上的说错了整个团队慌——同一句话场合不同代价不同。</p><span class="out">输出：说多/说少/先想</span></div>
+    <div class="jcard"><h3>因果链</h3><p>恰好 3 个可定位的观察点、严格时间序、至少两种维度——给依据不给结论，推断标"我猜"。</p><span class="out">输出：依据序列+可验证问题</span></div>
+    <div class="jcard"><h3>空白预判</h3><p>只看到早晚两头时，推中间发生了什么（≥2 类可比信号才开口）。</p><span class="out">输出：（我猜）…待核对</span></div>
+  </div>
+
+  <h2><span class="n">3</span>功能覆盖（36 项，全部实测）</h2>
+  <div class="matrix">
+    <div class="fitem"><span class="dot"></span><div><span class="nm">对话</span><span class="ds">真 SSE 流式 · 结构化呈现(KPI/清单/表格) · 代码折叠 · 追问缺件 · 给依据 · 6 工具</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">记忆</span><span class="ds">抽取(规则+模型)→确认→纠正→禁提→注入；四类；永不删除（45/45 验收）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">任务</span><span class="ds">对话直接建(不被追问拦) · 任务卡片(状态/相对时间/快捷操作) · 状态机可恢复</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">明天页</span><span class="ds">卡片事实块 · 四堆处置(给/短/延后/不要) · 场景变换 · 实时组件 · 判断透明化</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">语音</span><span class="ds">连续对话(点一次一直说) · 2 秒延迟 · 指令词"停/别说了"</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">定时任务</span><span class="ds">例程 once/daily · tick 定时器(60s, at-most-once 防双触发)</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">技能</span><span class="ds">会议纪要 / 周报 / 待办拆解 / 数据表格 / 邮件草稿 / 每日复盘 + 清单 API</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">文档</span><span class="ds">pptx 演示 / xlsx 表格 / pdf 文档 / docx 报告（Markdown→文件）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">可视化</span><span class="ds">对话生成 H5 数据页（KPI 卡/表格/分节/深浅色），返回链接可打开</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">动态</span><span class="ds">12 条真实 RSS 资讯（非占位）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">点子库</span><span class="ds">基于记忆/任务/称呼的个性化建议；禁提过滤（穿透已修）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">关系</span><span class="ds">core/peripheral/stranger 三档 + 对话自动抽取（我爸/王总→落边）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">账户</span><span class="ds">登录 · 按账号隔离 · 退出后刷新回登录页</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">引导/我的</span><span class="ds">三步引导 · 设置与偏好（夜间静默等）</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">洞察/全景</span><span class="ds">判断输入与状态一览的次级数据页</span></div></div>
+    <div class="fitem"><span class="dot"></span><div><span class="nm">真实数据</span><span class="ds">天气/资讯/记忆/任务/关系全部真实落库，无假数据</span></div></div>
+  </div>
+
+  <h2><span class="n">4</span>两条主链路</h2>
+  <div class="card" style="margin-bottom:10px">
+    <div class="muted" style="margin-bottom:7px;font-weight:650;color:var(--ink2)">对话链路</div>
+    <div class="flow">
+      <span class="st">你说话</span><span class="ar">→</span>
+      <span class="st">四声音/六缺件/因果链</span><span class="ar">→</span>
+      <span class="st">LLM 真流式</span><span class="ar">→</span>
+      <span class="st">工具调用</span><span class="ar">→</span>
+      <span class="st">结构化呈现</span><span class="ar">→</span>
+      <span class="st">记忆候选</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="muted" style="margin-bottom:7px;font-weight:650;color:var(--ink2)">卡片链路</div>
+    <div class="flow">
+      <span class="st">信息源</span><span class="ar">→</span>
+      <span class="st">四参数判断</span><span class="ar">→</span>
+      <span class="st">四态决策</span><span class="ar">→</span>
+      <span class="st">刹车/场景</span><span class="ar">→</span>
+      <span class="st">明天页卡片(带依据)</span><span class="ar">→</span>
+      <span class="st">你的处置</span><span class="ar">→</span>
+      <span class="st">反馈入偏好</span>
+    </div>
+  </div>
+
+  <h2><span class="n">5</span>覆盖度</h2>
+  <div class="card">
+    <div class="bars">
+      <div class="bar"><div class="lab"><b>核心域（对话/记忆/任务/卡片/语音/判断）</b><span>100%</span></div><div class="tr"><div class="fl" style="width:100%"></div></div></div>
+      <div class="bar"><div class="lab"><b>扩展功能（定时/技能/文档/可视化/关系）</b><span>95%</span></div><div class="tr"><div class="fl" style="width:95%"></div></div></div>
+      <div class="bar"><div class="lab"><b>判断系统接线（规则路径）</b><span>90%</span></div><div class="tr"><div class="fl" style="width:90%"></div></div></div>
+      <div class="bar"><div class="lab"><b>外部集成（浏览器/连接器/渠道）</b><span>0%（内测不做）</span></div><div class="tr"><div class="fl" style="width:2%"></div></div></div>
+    </div>
+  </div>
+
+  <h2><span class="n">6</span>架构红线（不可违反）</h2>
+  <div class="rules">
+    <div class="rule"><b>①</b>五层分层，只相邻层交互；L1 不许 import L3/L4（archtest 守护 24/40、35/56）</div>
+    <div class="rule"><b>②</b>判断在你这里不换——SOUL 第一条</div>
+    <div class="rule"><b>③</b>给依据不给结论：推断标"我猜"、可被推翻</div>
+    <div class="rule"><b>④</b>记忆永不删除：只转禁忌，可恢复</div>
+    <div class="rule"><b>⑤</b>一切降级可撤回（反馈/禁提/延后/屏蔽）</div>
+    <div class="rule"><b>⑥</b>失败如实说，不假装成功</div>
+    <div class="rule"><b>⑦</b>判断透明化：为什么给你 / 为什么压着</div>
+    <div class="rule"><b>⑧</b>不诊断用户：无评分、无百分比、无画像评判</div>
+  </div>
+
+  <h2><span class="n">7</span>遗留（按优先级）</h2>
+  <div class="todo">
+    <div class="titem"><span class="no">P1</span>反馈闭环加固：处置 → 下次同类判断的实测验证</div>
+    <div class="titem"><span class="no">P2</span>追问收窄：产出类请求不触发缺件追问</div>
+    <div class="titem"><span class="no">P3</span>依据具体化：引用记忆原话（"按你 X 说的"）</div>
+    <div class="titem"><span class="no">P4</span>卡片可执行操作：一键重排/分组（today 有）</div>
+    <div class="titem"><span class="no">P5</span>空白预判：同一天早晚两观测点 → 推中间（数据积累后可跑）</div>
+    <div class="titem"><span class="no">P6</span>关系抽取增强：更多人名模式（"李经理"等未覆盖）</div>
+  </div>
+
+  <div class="foot">
+    Tomorrow · 内测版 · 每个数字都有实测证据（C:\todaycap\ 下各 REPORT.md）<br>
+    架构文档：SYSTEM-OVERVIEW-20261203.md · 代码主仓：Today-H5-Prototype
+  </div>
+</div>
+</body>
+</html>
