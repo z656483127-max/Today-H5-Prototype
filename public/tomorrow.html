@@ -615,6 +615,8 @@ html[data-effective="light"] .vs-mode-btn.on{background:#17181c;color:#f5f5f7;bo
 .small{font-size:var(--text-sm);color:var(--color-ink-3)}
 
 /* ============ 我的页 ============ */
+  /* 开发用内容（接口对照端点表）不显示给用户 */
+  .ep-row[hidden],.tier-lab[hidden]{display:none!important}
   /* 我的页精简：非核心行默认收起，点「更多设置」展开 */
   .mine-more-hidden{display:none!important}
 
@@ -2753,7 +2755,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <h3 class="tier-lab">模式识别 · 预判 L2</h3>
     <div class="card" data-endpoint="GET /api/patterns">
       <div id="patternList"></div>
-      <p class="small" style="margin-top:8px">只报“这两件事总一起出现”，不编因果；置信度最高只到低置信，样本不足就留空。</p>
+      <p class="small" style="margin-top:8px">只告诉你“这两件事总一起出现”，不替你下因果结论；数据不够就先留空，不瞎猜。</p>
     </div>
 
     <h3 class="tier-lab">风险观察 · 预判 L3</h3>
@@ -2833,32 +2835,32 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 }</pre>
 
       <p class="small" style="margin-top:12px"><b>Tomorrow 的回应</b>　当对话返回 avatar.reaction 时，页面把对应的回应显示在用户刚发的消息上。</p>
-      <div class="ep-row"><code>greet</code><span>👋 打招呼</span></div>
-      <div class="ep-row"><code>thanks / happy</code><span>❤️ 喜欢</span></div>
-      <div class="ep-row"><code>praise</code><span>🎉 庆祝</span></div>
-      <div class="ep-row"><code>question</code><span>👀 正在查看</span></div>
-      <div class="ep-row"><code>help / do</code><span>👌 收到</span></div>
-      <div class="ep-row"><code>tired / soft</code><span>❤️ 鼓励、安慰</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>greet</code><span>👋 打招呼</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>thanks / happy</code><span>❤️ 喜欢</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>praise</code><span>🎉 庆祝</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>question</code><span>👀 正在查看</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>help / do</code><span>👌 收到</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>tired / soft</code><span>❤️ 鼓励、安慰</span></div>
 
       <p class="small" style="margin-top:12px"><b>后端消费映射</b>（原因枚举 → 回流去向）</p>
-      <div class="ep-row"><code>wrong_judgment</code><span>进判断复核样本，回流判断链校准</span></div>
-      <div class="ep-row"><code>wrong_timing</code><span>该类消息给法降一档（now→brief→later），并核对偏好时段</span></div>
-      <div class="ep-row"><code>fact_error</code><span>生成记忆更正候选，走记忆页冲突确认流程，不直接改事实</span></div>
-      <div class="ep-row"><code>too_verbose</code><span>呈现布局长度阶梯降档候选（本页布局区确认）</span></div>
-      <div class="ep-row"><code>too_intrusive</code><span>「先问再发」偏好候选；同类攒够 3 条再提示用户确认，命中主题的可转禁忌候选</span></div>
-      <div class="ep-row"><code>reaction</code><span>回应随消息保存，可在原消息中查看或撤回。</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>wrong_judgment</code><span>进判断复核样本，回流判断链校准</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>wrong_timing</code><span>该类消息给法降一档（now→brief→later），并核对偏好时段</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>fact_error</code><span>生成记忆更正候选，走记忆页冲突确认流程，不直接改事实</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>too_verbose</code><span>呈现布局长度阶梯降档候选（本页布局区确认）</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>too_intrusive</code><span>「先问再发」偏好候选；同类攒够 3 条再提示用户确认，命中主题的可转禁忌候选</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>reaction</code><span>回应随消息保存，可在原消息中查看或撤回。</span></div>
 
       <p class="small" style="margin-top:12px"><b>端点</b></p>
-      <div class="ep-row"><code>POST /api/feedback</code><span>单条上报，id 幂等；返回 {"ok":true}</span></div>
-      <div class="ep-row"><code>GET /api/feedback/summary</code><span>{up, down, reactions, byReason, byEmoji}，本卡统计用</span></div>
-      <div class="ep-row"><code>DELETE /api/feedback/{id}</code><span>撤回已同步的记录（端点已有，前端已接）；返回 2xx 才算删成功</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>POST /api/feedback</code><span>单条上报，id 幂等；返回 {"ok":true}</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>GET /api/feedback/summary</code><span>{up, down, reactions, byReason, byEmoji}，本卡统计用</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>DELETE /api/feedback/{id}</code><span>撤回已同步的记录（端点已有，前端已接）；返回 2xx 才算删成功</span></div>
 
       <p class="small" style="margin-top:12px">注意一：和明天页卡片的「有用 / 不感兴趣 / 忽略」是两套——那是卡片级反馈（S.feedback，即时作用于留痕）；这里是消息级反馈（S.msgFeedback，走上报队列），接后端时不要合并。注意二：撤回已接上 DELETE /api/feedback/{id}（端点已有）——已同步的记录撤回时先标待删、界面立刻按已撤回算，DELETE 成功后本地才真正删；失败留在撤回队列，随打开页面、保存接口地址、点「立即同步」重试。还没同步上去的记录后端还没有，直接删本地。</p>
     </div>
 
     </details>
     <details class="ui-secondary"><summary>开发者接口说明</summary>
-    <h3 class="tier-lab">接口对照 · 云端流程 8 步数据合同</h3>
+    <h3 class="tier-lab" hidden aria-hidden="true">接口对照 · 云端流程 8 步数据合同</h3>
     <div class="card">
       <p class="small">后端按这张表供数：云端核心流程的每一步，前端需要哪个端点、哪些字段、没数据时显示什么，都列在这里。端点沿用脚本里 TomorrowAPI 的端点表；标「待定」的是还没定下来的，不要当已实现来对接。没填接口地址时全部读本地同结构数据（那是「未连接」，不是回落）；填了地址但接口读不到或返回的形状对不上，就回落本地并明确标注「已回落本地数据」，不把本地数据静默当成后端数据展示。</p>
       <p style="margin-top:10px"><span class="api-fallback-pill js-fallback-pill" role="status" hidden>已回落本地数据 · 接口暂时读不到，这一页现在显示的是本机数据</span></p>
@@ -2866,8 +2868,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">1 · 采集</p>
         <p class="api-d">消息和数据从哪进来：你在对话里说的话先从这里进；日程、天气这类外部数据接进来后也先落到这一步，还没开始判断。</p>
-        <div class="ep-row"><code>POST /api/chat</code><span>对话输入入口——用户消息从这里进，判断结果随回复一起返回（第 2 步）</span></div>
-        <div class="ep-row"><code>待定</code><span>外部数据源连接器（日程 / 天气 / 第三方消息流）的接入方式未定</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>POST /api/chat</code><span>对话输入入口——用户消息从这里进，判断结果随回复一起返回（第 2 步）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>待定</code><span>外部数据源连接器（日程 / 天气 / 第三方消息流）的接入方式未定</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：消息正文、来源 source、产生时间。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：参考数据区显示「还没有参考数据。日程、天气这类接进来后会出现在这里——只是参考，不会变成任务。」；演示消息流显示「还没有消息流进来。」</p>
       </div>
@@ -2875,8 +2877,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">2 · 判断</p>
         <p class="api-d">每条进来的东西先过判断：现在给、改形态、延后，还是不给只留痕——连同依据和不确定项一起返回，前端照着呈现。</p>
-        <div class="ep-row"><code>POST /api/chat</code><span>回复体里带判断部分（脑的返回合同）：decision / reason / confidence / uncertain，另有 avatar.reaction 供前端给用户消息点表情回应</span></div>
-        <div class="ep-row"><code>待定</code><span>AI 打签 → 触发动作的精确规则未定（架构图里的开放问题），定了再补进这张表</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>POST /api/chat</code><span>回复体里带判断部分（脑的返回合同）：decision / reason / confidence / uncertain，另有 avatar.reaction 供前端给用户消息点表情回应</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>待定</code><span>AI 打签 → 触发动作的精确规则未定（架构图里的开放问题），定了再补进这张表</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：decision（now 现在给 / reform 改形态 / later 延后 / drop 不给、只留痕）、reason 判断依据、confidence、uncertain 不确定项。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：判断结果落在卡片上呈现；没有新输入时，明天页简报说「今天还没有卡片要给你，有新的我会放在这里。」</p>
       </div>
@@ -2884,7 +2886,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">3 · 分类</p>
         <p class="api-d">判断完的条目按给法分堆，变成明天页上的卡片：现在给的进卡片流，延后的排队，不给的只留痕。</p>
-        <div class="ep-row"><code>GET /api/cards</code><span>判断后的卡片列表，前端按 decision 分组渲染</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/cards</code><span>判断后的卡片列表，前端按 decision 分组渲染</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：id、title、decision、timeLabel、conclusion、basis、sources。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：明天页显示「今天还没有卡片要给你，有新的我会放在这里。」；被压下的卡只在留痕里出现，不占卡片流。</p>
       </div>
@@ -2892,9 +2894,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">4 · 存储</p>
         <p class="api-d">长期留下的东西分三处存：事实记忆、禁忌名单、关系——都是带来源的，改动留版本，不直接覆盖。</p>
-        <div class="ep-row"><code>GET /api/facts</code><span>事实记忆（记忆页同源）</span></div>
-        <div class="ep-row"><code>GET /api/taboos</code><span>禁忌名单（本页禁忌读口和记忆页禁忌区同源）</span></div>
-        <div class="ep-row"><code>GET /api/people</code><span>关系名单（关系页三层同源）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/facts</code><span>事实记忆（记忆页同源）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/taboos</code><span>禁忌名单（本页禁忌读口和记忆页禁忌区同源）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/people</code><span>关系名单（关系页三层同源）</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：facts {id, text, source, version, updated}；taboos {id, text, source, at}；people {id, name, role, tier（core 核心 / often 经常 / rare 偶尔）}。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：记忆页「还没有事实记忆。在对话里说“记住：……”，或用下面的输入框记一条。」；禁忌读口「名单是空的：屏蔽链现在不拦任何主题。」；关系页「还没有记下任何人。」</p>
       </div>
@@ -2902,7 +2904,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">5 · 管理</p>
         <p class="api-d">变成任务的事在这里管：处置状态（待处置 / 延后 / 禁提）和执行状态（执行中 / 排队 / 失败）分开记，进度按步骤走。</p>
-        <div class="ep-row"><code>GET /api/tasks</code><span>任务列表与详情（任务页同源）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/tasks</code><span>任务列表与详情（任务页同源）</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：id、title、time、disp {key}（pending / deferred / muted）、exec {key}（running / queued / failed）、steps、conclusion、basis、uncertain、sources。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：任务页显示「现在没有待处理的任务。在对话里交代一件事，我会建成任务留在这里。」</p>
       </div>
@@ -2910,8 +2912,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">6 · 呈现</p>
         <p class="api-d">给你的东西长什么样、多长，在这一步定：形态五种 × 长度三档，就是本页「呈现布局」区在管的设置。</p>
-        <div class="ep-row"><code>GET /api/layout</code><span>呈现布局设置（本页布局区读写同一份）</span></div>
-        <div class="ep-row"><code>GET /api/cards</code><span>呈现内容本身来自第 3 步的卡片，按布局设置渲染</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/layout</code><span>呈现布局设置（本页布局区读写同一份）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/cards</code><span>呈现内容本身来自第 3 步的卡片，按布局设置渲染</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：form（card 完整卡片 / brief 简报 / line 一句话 / list 列表行 / trace 仅留痕迹）、len（s 短 / m 中 / l 长）。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：布局区预览只用格式示例文字，不借真实条目充数；没有卡片时呈现层不生成任何内容。</p>
       </div>
@@ -2919,11 +2921,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">7 · 实时更新 / 复盘 / 总结</p>
         <p class="api-d">攒下的数据回头看：哪些事总一起出现、哪些苗头值得摆出来、照见的发现、反馈的汇总，都在这一步产出。</p>
-        <div class="ep-row"><code>GET /api/patterns</code><span>模式识别 L2（本页模式区同源）：只报共现，不推因果</span></div>
-        <div class="ep-row"><code>GET /api/risk-watch</code><span>风险观察 L3（本页风险区同源）：只摆依据，不下结论</span></div>
-        <div class="ep-row"><code>GET /api/insights</code><span>照见发现（照见页同源）</span></div>
-        <div class="ep-row"><code>GET /api/feedback/summary</code><span>反馈汇总（本页反馈卡统计）：{up, down, reactions, byReason, byEmoji}</span></div>
-        <div class="ep-row"><code>待定</code><span>实时推送通道未定（轮询还是长连接）——现在是打开页面时拉取一次</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/patterns</code><span>模式识别 L2（本页模式区同源）：只报共现，不推因果</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/risk-watch</code><span>风险观察 L3（本页风险区同源）：只摆依据，不下结论</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/insights</code><span>照见发现（照见页同源）</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/feedback/summary</code><span>反馈汇总（本页反馈卡统计）：{up, down, reactions, byReason, byEmoji}</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>待定</code><span>实时推送通道未定（轮询还是长连接）——现在是打开页面时拉取一次</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：patterns {t, n 共现次数, conf}；risks {t, basis[]}；insights {cat, layer, title, text, basis, step, state}。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：模式「还没有攒够共现记录，先空着。」；风险「现在没有需要摆出来的依据。」；照见「这一类暂时没有新发现。」</p>
       </div>
@@ -2931,9 +2933,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="api-step">
         <p class="api-t">8 · 全局 / 关联更新</p>
         <p class="api-d">一处变了，相关的地方跟着更新：人群图谱的四层归因是全局视图，关系层级变化也会回头影响判断时的打扰尺度。</p>
-        <div class="ep-row"><code>GET /api/atlas</code><span>人群图谱四层归因（本页图谱区同源）：每层攒够 8 条观察才给说法</span></div>
-        <div class="ep-row"><code>GET /api/people</code><span>关系层级（第 4 步同一份）：判断时按 tier 决定该不该打扰</span></div>
-        <div class="ep-row"><code>待定</code><span>一处变化触发哪些关联回写的规则未定，定了再补进这张表</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/atlas</code><span>人群图谱四层归因（本页图谱区同源）：每层攒够 8 条观察才给说法</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>GET /api/people</code><span>关系层级（第 4 步同一份）：判断时按 tier 决定该不该打扰</span></div>
+        <div class="ep-row" hidden aria-hidden="true"><code>待定</code><span>一处变化触发哪些关联回写的规则未定，定了再补进这张表</span></div>
         <p class="small" style="margin-top:6px"><b>关键字段</b>：atlas {layers [{name, title, desc, obs 观察数, state}], updated}。</p>
         <p class="small" style="margin-top:4px"><b>空状态</b>：图谱区显示「还没有观察数据攒进来，四层先都空着——攒够 8 条才给说法。」</p>
       </div>
@@ -3080,9 +3082,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <details class="ui-secondary"><summary>守护接入说明</summary>
     <h3 class="tier-lab">接入说明 · 后端 B4</h3>
     <div class="card">
-      <p class="small">这台云端电脑对应后端 65 算法 B4「24h guardian」，目前还是设计文档，所以这一页先把状态面和数据口留好：状态只读真实来源，读不到就如实显示未连接，不拿本地数据冒充云端在线。</p>
+      <p class="small">这台云端电脑会 24 小时替你盯着（内测阶段还在完善中）。这里只显示真实状态：连上了就是连上了，没连上就如实告诉你——不拿本地数据冒充云端在线。</p>
       <div class="ep-row" style="margin-top:10px"><code>待定</code><span>守护状态端点（在线 / 心跳 / 上次活跃）——B4 定稿后补进 TomorrowAPI 端点表，renderGuardian 换数据源即可，状态面不用动</span></div>
-      <div class="ep-row"><code>动态同源</code><span>后台工作记录不另起一份：与动态页共用同一条事件流（本地 S.activity，接后端后由服务端事件流填充），云端在你不在时做的事汇入同一条流</span></div>
+      <div class="ep-row" hidden aria-hidden="true"><code>动态同源</code><span>后台工作记录不另起一份：与动态页共用同一条事件流（本地 S.activity，接后端后由服务端事件流填充），云端在你不在时做的事汇入同一条流</span></div>
     </div>
     </details>
   </div>
