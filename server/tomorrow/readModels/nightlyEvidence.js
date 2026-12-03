@@ -8,7 +8,7 @@ import { inferSpan } from '../application/gapInfer.js';
 import { evaluateCondition } from '../conditionEngine.js';
 import { localDayKey } from '../events/identity.js';
 import { bodyStateOf, moodOf } from '../events/state.js';
-import { currentAffirmedFacts, memoryEvidenceAt } from '../memory.js';
+import { currentNightlySources, memoryEvidenceAt, nightlySourceFingerprint } from '../memory.js';
 
 const POSITIVE_MOOD = new Set(['开心', '高兴', '兴奋', '心情好']);
 const LABELS = { straining: '持续吃力', recovering: '压力有所缓解', worsening: '压力有所增加' };
@@ -20,10 +20,15 @@ const EXPLICIT = {
   taskStrain: /^(?:我|我今天)(?:没能完成计划|任务没有进展)$/u,
 };
 
-function pointSignals(text) {
+function pointSignals(text, at) {
+  // Quote and reported-speech boundaries must be checked before splitting sentences.
+  if (/[「」『』“”"']|(?:说|告诉我)[：:]/u.test(text)) return {};
+  const hour = new Date(at).getHours();
   const levels = new Map();
   for (const sentence of text.split(/[。！!\n]+/u)) {
     const note = sentence.trim();
+    if (/昨天|昨晚|前天|上(?:周|个月|个月份)|明天|后天/u.test(note) ||
+        (hour < 12 ? /今晚|今天晚上|下午/u : /今早|今天早上|上午/u).test(note)) continue;
     const mood = moodOf(note);
     const entries = {
       body: bodyStateOf(note) ? 1 : EXPLICIT.body.test(note) ? 0 : undefined,
@@ -49,14 +54,13 @@ export function buildNightlyInference({ state, actor, now }) {
   const cutoff = new Date(day);
   cutoff.setHours(30, 0, 0, 0);
   const factId = 'nightly-span-' + createHash('sha256').update(JSON.stringify([actor, dayKey])).digest('hex').slice(0, 32);
-  if (state.facts.some(fact => fact.factId === factId)) return null;
-  const owned = currentAffirmedFacts(state.facts.filter(fact => fact.actor === actor && fact.scope === 'global' &&
-    (fact.subject || 'self') === 'self' && (fact.expiresAt == null || fact.expiresAt > now)));
-  const points = owned.flatMap(fact => {
+  if (state.facts.some(fact => fact.factId === factId) ||
+      state.nightlyRuns?.some(run => run.actor === actor && run.inferenceId === factId)) return null;
+  const points = currentNightlySources(state, actor, now).flatMap(fact => {
     if (!['stated', 'confirmed'].includes(fact.certainty || 'stated') || typeof fact.text !== 'string') return [];
     const at = Date.parse(memoryEvidenceAt(state, fact));
     if (!Number.isFinite(at) || at > now || localDayKey(at) !== dayKey) return [];
-    const signals = pointSignals(fact.text);
+    const signals = pointSignals(fact.text, at);
     if (!Object.keys(signals).length) return [];
     return [{ at, signals, fact }];
   }).sort((a, b) => b.at - a.at);
@@ -78,6 +82,7 @@ export function buildNightlyInference({ state, actor, now }) {
     expiresAt: Math.min(+cutoff, first.fact.expiresAt ?? Infinity, last.fact.expiresAt ?? Infinity),
     version: 1, createdAt: stamp, updatedAt: stamp, evidenceAt: null,
     inferenceBasis: { ...inferred.basis, trajectory: inferred.trajectory, confidence: inferred.confidence,
-      sourceIds: [first.fact.factId, last.fact.factId] },
+      sourceIds: [first.fact.factId, last.fact.factId],
+      fingerprints: [first.fact, last.fact].map(source => nightlySourceFingerprint(state, source)) },
   };
 }

@@ -25,3 +25,18 @@ test('silence, invalid input and fabricated evidence remain distinct', async () 
   input.llm.run = async () => ({ok:true,text:'{"voices":[{"voice":"clear","confidence":0.8,"evidence":"今天照常"}]}'});
   assert.equal((await detectVoice(input)).basis,'model');
 });
+
+test('the four acceptance examples run from the current utterance alone', async () => {
+ const inputs = [
+  ['我不干了！烦死了这破活！', 'emotional'],
+  ['我不干了，下周去新公司报到。', 'clear'],
+  ['我不干了……你说我是不是该再忍忍？', 'aware'],
+  ['我不干了，客户那边我还得交代一下。', 'social'],
+  ['我应该多陪陪家人。', 'social'],
+ ];
+ for (const [text, expected] of inputs) {
+  const result = await detectVoice({ text });
+  assert.equal(result.voices[0]?.voice, expected, text);
+  assert.ok(text.includes(result.voices[0].evidence));
+ }
+});

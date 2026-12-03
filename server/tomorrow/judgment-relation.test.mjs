@@ -49,3 +49,24 @@ test('真实关系节点按 owner 读取，模糊空期限下三个尺度有不�
   const unavailable = await judgeSpeakWorth({ actor, task, ctx: { ...ctx, relationCost: { category: 'business', ...costTable('business') } } });
   assert.equal(unavailable.code, 'brake.judge_model_unavailable');
 });
+
+test('证据明确的样本可分流，模糊信号保留未知', () => {
+  const cases = [
+    ['你妈这三个月通话少了四成。', 'family'],
+    ['孩子最近老躲着自己。', 'family'],
+    ['爸妈身体最近都不太好。', 'family'],
+    ['这个客户可能要跑。', 'business'],
+    ['团队里有人想走。', 'business'],
+    ['这个数据有点异常。', 'unknown'],
+    ['你最近好像不对劲。', 'unknown'],
+    ['你是不是压力太大了？', 'mood'],
+    ['感觉你最近变了。', 'unknown'],
+  ];
+  for (const [text, category] of cases) assert.equal(relationCostOf({ text }).category, category, text);
+});
+
+test('场景标签不补证，设备压力不等于心情，多尺度证据保持冲突', () => {
+  assert.equal(relationCostOf({ text: '数据有点异常', scene: 'work' }).basis, 'insufficient_evidence');
+  assert.equal(relationCostOf({ text: '设备压力太大了' }).category, 'unknown');
+  assert.equal(relationCostOf({ text: '我妈说她最近压力太大' }).basis, 'conflicting_evidence');
+});

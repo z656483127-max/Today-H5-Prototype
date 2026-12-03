@@ -29,3 +29,30 @@ test('空标准与空验收人不会被当作已确认信息', () => {
   assert.equal(result.gaps.find(row => row.slot === 'standard').missing, true);
   assert.equal(result.gaps.find(row => row.slot === 'owner').missing, true);
 });
+
+test('task intent distinguishes a request from a report or a negated decision', () => {
+ const examples = [
+  ['计划已经交付了，晚安。', false],
+  ['这不是我的决定。', false],
+  ['上周我们安排了会。', false],
+  ['你该管管孩子了。', true],
+  ['我该换个活法了。', true],
+  ['这房子该不该买？', true],
+  ['这个项目推进一下？', true],
+  ['请先别安排会议。', false],
+  ['明年我想创业。', true],
+  ['会议已结束，请帮我整理行动清单。', true],
+ ];
+ for (const [text, triggered] of examples) assert.equal(screenGaps({ text }).triggered, triggered, text);
+});
+
+test('latest field update replaces earlier evidence and acceptance roles are independent', () => {
+ const missing = (input, slot) => screenGaps(input).gaps.find(row => row.slot === slot)?.missing;
+ const context = '把客厅装一下吧；标准：明天验收；执行人：小张；验收人：小李';
+ assert.equal(missing({ text: '标准：待定', context }, 'standard'), true);
+ assert.equal(missing({ text: '补充：验收人：暂未确定。', context }, 'owner'), true);
+ assert.equal(missing({ text: '验收人：小周。执行人：小张', context: '把客厅装一下吧' }, 'owner'), false);
+ assert.equal(missing({ text: '负责人：小张。由客户出钱。', context: '把客厅装一下吧' }, 'owner'), true);
+ assert.equal(missing({ text: '预算：不设上限。', context: '把客厅装一下吧' }, 'standard'), false);
+ assert.equal(screenGaps({ text: '标准：待定' }).triggered, false);
+});

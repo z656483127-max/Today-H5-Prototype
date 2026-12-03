@@ -3,7 +3,7 @@ import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
-import { screenGaps } from '../application/gapDetect.js';
+import { isTaskSupplement, screenGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
 
@@ -76,13 +76,13 @@ function judgmentGuidance(history) {
     /想做.{0,8}(?:动不了|做不动|下不了手)/u.test(text) ? 'stuck' :
     /别人期待|他们都要求|被期待/u.test(text) ? 'pressure' : null;
   const strategy = responseStrategy(voice, blocker);
-  const isSupplement = value => /^(?:补充[：:]|需求方[：:]|标准[：:]|执行人[：:]|验收人[：:]|现状[：:]|顾虑[：:]|问题[：:])/u.test(value);
+
   let taskContext = '';
-  if (isSupplement(text)) {
+  if (isTaskSupplement(text)) {
     const context = [];
     for (const message of turns.slice(-5, -1).reverse()) {
       context.unshift(message.content);
-      if (!isSupplement(message.content)) break;
+      if (!isTaskSupplement(message.content)) break;
     }
     taskContext = context.join('；');
   }

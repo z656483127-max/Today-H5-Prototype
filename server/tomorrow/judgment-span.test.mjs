@@ -8,6 +8,8 @@ import { createMemoryStore } from './memory.js';
 import { scheduleNightlyReflection, rollbackNightly } from './nightlyRunner.js';
 import { tierOf } from './memory/tier.js';
 import { retrieveMemory } from './memory/retrieve.js';
+import { buildChatContext } from './memory/chatContext.js';
+import { buildFactRetrospective } from './insightL1.js';
 
 const hr = (hour, day = 2) => new Date(2026, 11, day, hour).getTime();
 const point = (at, signals) => ({ at, signals });
@@ -112,4 +114,100 @@ test('凌晨只复盘昨日同一自然日的早晚，晨窗后推断过期', t 
   assert.equal(fact.inferenceBasis.trajectory, 'recovering');
   assert.equal(fact.expiresAt, hr(6, 3));
   assert.equal(storeAt(hr(6, 3)).get('owner-a', built.factId).ok, false);
+});
+
+function inferenceFixture(t) {
+  const { storeAt, save } = fixture(t);
+  const actor = 'owner-a';
+  const before = save(hr(8), '我太累。今天我心烦。');
+  save(hr(20), '我休息充分。今天我开心。');
+  const result = scheduleNightlyReflection({ actor, now: hr(21) });
+  const id = result.run.built[0].factId;
+  const store = storeAt(hr(21) + 1000);
+  return { actor, before, id, store, save, token: result.run.rollbackToken };
+}
+
+function assertInferenceHidden(store, actor, id) {
+  assert.equal(store.get(actor, id).code, 'not_found');
+  assert.equal(store.getMemoryHistory({ actor, factId: id }).code, 'not_found');
+  assert.equal(store.list({ actor, scope: 'global' }).items.some(fact => fact.factId === id), false);
+}
+
+test('更正锚点立即撤下推断，回滚不能恢复旧依据', t => {
+  const { actor, before, id, store, token } = inferenceFixture(t);
+  assert.equal(store.save(actor, { ...before, text: '订正：早上未记录状态。' }).ok, true);
+  assertInferenceHidden(store, actor, id);
+  assert.equal(rollbackNightly({ actor, rollbackToken: token }).ok, false);
+  assert.equal(store.get(actor, before.factId).fact.text, '订正：早上未记录状态。');
+});
+
+test('同文否定会永久撤下旧推断，删掉否定条目不恢复推断', t => {
+  const { actor, before, id, store, save } = inferenceFixture(t);
+  const denial = save(hr(21) + 1000, before.text, actor, { certainty: 'denied' });
+  assertInferenceHidden(store, actor, id);
+  assert.equal(store.remove(actor, denial.factId, denial.version).ok, true);
+  assertInferenceHidden(store, actor, id);
+});
+
+test('删除源事实时撤下推断、历史和回滚镜像', t => {
+  const { actor, before, id, store, token } = inferenceFixture(t);
+  assert.equal(store.remove(actor, before.factId, before.version).ok, true);
+  assertInferenceHidden(store, actor, id);
+  const snapshot = JSON.parse(fs.readFileSync(process.env.TOMORROW_MEMORY_PATH, 'utf8'));
+  assert.equal(snapshot.facts.some(row => row.factId === id), false);
+  assert.equal(snapshot.histories.some(row => row.factId === id), false);
+  assert.equal(snapshot.nightlyRuns.some(row => row.after.some(fact => fact.factId === id)), false);
+  assert.equal(rollbackNightly({ actor, rollbackToken: token }).ok, false);
+});
+
+test('锚点标题变更保留证据，改到私有主题撤下全局推断', t => {
+  const { actor, before, id, store } = inferenceFixture(t);
+  const renamed = store.renameMemory({ actor, factId: before.factId, version: before.version, title: '早间记录' });
+  assert.equal(renamed.ok, true);
+  assert.equal(store.get(actor, id).ok, true);
+  assert.equal(store.save(actor, { ...renamed.fact, scope: 'theme', theme: '仅日记' }).ok, true);
+  assertInferenceHidden(store, actor, id);
+});
+
+test('通用写入口不能将系统推断变成用户事实，用户仍可撤下推断', t => {
+  const { actor, id, store } = inferenceFixture(t);
+  const { fact } = store.get(actor, id);
+  assert.equal(store.save(actor, { ...fact, certainty: 'confirmed' }).code, 'conflict');
+  assert.equal(store.insertIntoMemory({ actor, factId: id, text: '补一句' }).code, 'conflict');
+  assert.equal(store.remove(actor, id, fact.version).ok, true);
+  assertInferenceHidden(store, actor, id);
+});
+
+test('已撤下的系统推断不重新进入 Chat，推断不能计为事实回溯来源', t => {
+  const { actor, before, id, store } = inferenceFixture(t);
+  const { fact } = store.get(actor, id);
+  assert.deepEqual(buildFactRetrospective({ memories: [fact, { ...fact, factId: 'another' }] }), []);
+  assert.equal(store.remove(actor, before.factId, before.version).ok, true);
+  // The Chat reader uses its real clock, so use an otherwise active isolated fixture.
+  const state = JSON.parse(fs.readFileSync(process.env.TOMORROW_MEMORY_PATH, 'utf8'));
+  for (const row of state.facts) {
+    if (row.factId === id) row.expiresAt = Date.now() + 60_000;
+  }
+  fs.writeFileSync(process.env.TOMORROW_MEMORY_PATH, JSON.stringify(state));
+  assert.equal(buildChatContext({ actor }).facts.some(row => row.factId === id), false);
+});
+
+for (const [label, morning] of [
+  ['昨日回顾', '昨天我太累。昨天我心烦。'],
+  ['多句转述', '小李说：「我还行。我太累。现在我心烦。明天再聊。」'],
+]) {
+  test('夜间复盘跳过' + label, t => {
+    const { save } = fixture(t);
+    save(hr(8), morning);
+    save(hr(20), '我休息充分。今天我开心。');
+    assert.deepEqual(scheduleNightlyReflection({ actor: 'owner-a', now: hr(21) }).run.built, []);
+  });
+}
+
+test('手动撤下推断后换毫秒运行也不会恢复同日推断', t => {
+  const { actor, id, store } = inferenceFixture(t);
+  const { fact } = store.get(actor, id);
+  assert.equal(store.remove(actor, id, fact.version).ok, true);
+  assert.deepEqual(scheduleNightlyReflection({ actor, now: hr(22) }).run.built, []);
+  assertInferenceHidden(store, actor, id);
 });

@@ -52,3 +52,25 @@ test('D2 保留原有不确定性，允许有依据的普通改写', async () =>
   assert.equal((await rewrite('可能要复盘', '有可能需要复盘')).basis, 'model');
   assert.equal((await rewrite('行动清单复盘')).basis, 'model');
 });
+
+for (const [name, original, generated] of [
+  ['擦掉不确定性', '档期可能有变', '档期有变'],
+  ['把未定事项写成结果', '档期可能有变', '档期已经变更'],
+  ['把计划写成已执行', '明天核对发票', '发票已核对并提交'],
+  ['把拒绝写成已批准', '申请未获批准', '申请已经批准'],
+  ['添加未记录的推断', '明天核对发票', '此事恐怕无法完成'],
+  ['添加精确时间', '明天核对发票', '明天 16:30 核对发票'],
+  ['改写数量', '核对 3 份发票', '核对 8 份发票'],
+]) {
+  test('D2 文案护栏拒绝' + name, async () => {
+    assert.deepEqual(await rewrite(generated, original), {
+      ok: true, text: original, basis: 'template', fallbackReason: 'model_output_invalid',
+    });
+  });
+}
+
+test('D2 允许明确时间数量和已记录状态的等义重排', async () => {
+  const modelText = '３份发票已经核对，16：30 整理';
+  const result = await rewrite(modelText, '16:30 整理，已核对 3 份发票');
+  assert.deepEqual(result, { ok: true, text: modelText, basis: 'model' });
+});

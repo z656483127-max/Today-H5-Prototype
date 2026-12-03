@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
 import {withAsyncFileLock, withFileLock} from './fileLock.js';
 import { computeFourHashes } from './fourHashes.js';
@@ -109,7 +109,8 @@ function eraseMemoryHistory(state, fact) {
     if (!containsFact) return record;
     // Preserve the committed key so retrying an old run cannot edit newly-created facts.
     const {id, window, startedAt, finishedAt, rollbackToken} = record.run;
-    return {actor:record.actor, key:record.key, status:'invalidated',
+    const inferenceId = record.inferenceId || record.after.find(isNightlyInference)?.factId;
+    return {actor:record.actor, key:record.key, status:'invalidated', ...(inferenceId ? { inferenceId } : {}),
       run:{id, window, startedAt, finishedAt, rollbackToken, built:[]},
       before:[], after:[], beforeHistories:[], afterHistories:[]};
   });
@@ -130,6 +131,47 @@ export function withoutDeniedMemories(facts) {
 export function currentAffirmedFacts(facts) {
   return withoutDeniedMemories(facts.filter(f => (f.type || 'fact') === 'fact'));
 }
+function isNightlyInference(fact) {
+  return fact?.provenance === 'nightly_inference';
+}
+const activeAt = (fact, at) => fact.expiresAt == null || fact.expiresAt > at;
+
+export function currentNightlySources(state, actor, at) {
+  return currentAffirmedFacts(state.facts.filter(fact =>
+    fact.actor === actor && fact.scope === 'global' && (fact.subject || 'self') === 'self' && activeAt(fact, at)))
+    .filter(fact => ['stated', 'confirmed'].includes(fact.certainty || 'stated') && !isNightlyInference(fact));
+}
+
+export function nightlySourceFingerprint(state, fact) {
+  return createHash('sha256').update(JSON.stringify([fact.text, memoryEvidenceAt(state, fact)])).digest('hex');
+}
+
+function hasNightlySources(state, fact, sources) {
+  const { sourceIds, fingerprints } = fact.inferenceBasis || {};
+  // Older derived rows have no snapshot to verify. Their source records stay intact.
+  return Array.isArray(sourceIds) && sourceIds.length === 2 && sourceIds[0] !== sourceIds[1] &&
+    Array.isArray(fingerprints) && fingerprints.length === 2 && sourceIds.every((id, index) => {
+      const source = sources.get(id);
+      return source && nightlySourceFingerprint(state, source) === fingerprints[index];
+    });
+}
+
+function nightlySourceIndex(state, actor, at) {
+  return new Map(currentNightlySources(state, actor, at).map(fact => [fact.factId, fact]));
+}
+
+function retireUnsupportedInferences(state, actor, at) {
+  const derived = state.facts.filter(fact => fact.actor === actor && isNightlyInference(fact) && activeAt(fact, at));
+  if (!derived.length) return;
+  const sources = nightlySourceIndex(state, actor, at);
+  const retired = new Set(derived.filter(fact => !hasNightlySources(state, fact, sources)));
+  if (!retired.size) return;
+  state.facts = state.facts.filter(fact => !retired.has(fact));
+  for (const fact of retired) eraseMemoryHistory(state, fact);
+}
+
+const derivedConflict = () => fail('conflict', '系统推断可撤下。请另存本人确认的事实，或更正原始依据。');
+
 export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now}={}) {
   function read() {
     let state;
@@ -145,11 +187,12 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     validateHistories(state, factsById);
     return state;
   }
-  function transaction(fn) {
+  function transaction(fn, actor) {
     try {
       return withFileLock(filePath, () => {
         const state = read(), result = fn(state);
         if (!result.ok) return result;
+        if (actor) retireUnsupportedInferences(state, actor, now());
         const write = persistStateAtomic(filePath, state);
         return write.ok ? result : fail('storage_error', write.message);
       });
@@ -158,6 +201,10 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     }
   }
   const active=(f, at=now())=>f.expiresAt===null||f.expiresAt>at;
+  function visible(state, fact, at, sourceIndex) {
+    return !!fact && active(fact, at) && (!isNightlyInference(fact) ||
+      hasNightlySources(state, fact, sourceIndex ?? nightlySourceIndex(state, fact.actor, at)));
+  }
   function removeFact(actor, id, version, force, projection) {
     if (!validActor(actor)) return fail('invalid_input','actor required');
     return transaction(state => {
@@ -181,7 +228,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       state.facts = state.facts.filter(row => row !== fact);
       eraseMemoryHistory(state, fact);
       return force ? {ok:true,removed:id} : {ok:true};
-    });
+    }, actor);
   }
   function command(input, op) {
     if (!input || !validActor(input.actor) || !validId(input.factId)) return fail('invalid_input','actor and factId required');
@@ -193,6 +240,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       const stamp = now();
       if (!old || !active(old, stamp)) return fail('not_found','fact not found');
       if (old.actor !== input.actor) return fail('forbidden','owner mismatch');
+      if (isNightlyInference(old)) return derivedConflict();
       if (input.version !== undefined && old.version !== input.version) return fail('conflict','fact changed; reload');
       let text = old.text;
       if (op === 'insert') {
@@ -215,7 +263,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       appendMemoryVersion(state, fact, op, old);
       state.facts[state.facts.indexOf(old)] = fact;
       return {ok:true,fact};
-    });
+    }, input.actor);
   }
   function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','taboo'].includes(b.type))return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
@@ -237,7 +285,15 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return {ok:false,status:503,error:e.code === 'EEXIST' ? '参考记忆正在修改，请重试' : '记忆锁失败：' + e.message};
       }
     },
-    get(actor,id){if(!validActor(actor))return fail('invalid_input','actor required');try{const fact=read().facts.find(f=>f.factId===id);if(!fact||!active(fact))return fail('not_found','fact not found');if(fact.actor!==actor)return fail('forbidden','owner mismatch');return {ok:true,fact};}catch(e){return fail('storage_error',e.message);}},
+    get(actor, id) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      try {
+        const state = read(), fact = state.facts.find(row => row.factId === id);
+        if (!fact || !active(fact)) return fail('not_found', 'fact not found');
+        if (fact.actor !== actor) return fail('forbidden', 'owner mismatch');
+        return visible(state, fact, now()) ? { ok: true, fact } : fail('not_found', 'fact not found');
+      } catch (error) { return fail('storage_error', error.message); }
+    },
     insertIntoMemory(input) { return command(input, 'insert'); },
     renameMemory(input) { return command(input, 'rename'); },
     getMemoryHistory(input) {
@@ -246,18 +302,36 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const state = read(), fact = state.facts.find(f => f.factId === input.factId);
         if (!fact || !active(fact)) return fail('not_found','fact not found');
         if (fact.actor !== input.actor) return fail('forbidden','owner mismatch');
+        if (!visible(state, fact, now())) return fail('not_found', 'fact not found');
         const history = historyRow(state, fact);
         return {ok:true,versions:history.versions,complete:history.complete,
           ...(!history.complete ? {note:'旧版本正文未被记录，无法恢复；仅返回有存储依据的版本'} : {})};
       } catch (error) { return fail('storage_error',error.message); }
     },
-    list({actor,scope,theme,taskId,type}={}){if(!validActor(actor)||!['global','theme','task'].includes(scope)||(scope==='theme'&&!theme)||(scope==='task'&&!taskId))return fail('invalid_input','actor and explicit scope context required');try{return {ok:true,items:read().facts.filter(f=>f.actor===actor&&f.scope===scope&&active(f)&&(scope!=='theme'||f.theme===theme)&&(scope!=='task'||f.taskId===taskId)&&(type===undefined||type===null||(f.type||'fact')===type))};}catch(e){return fail('storage_error',e.message);}},
+    list({ actor, scope, theme, taskId, type } = {}) {
+      if (!validActor(actor) || !['global', 'theme', 'task'].includes(scope) ||
+          (scope === 'theme' && !theme) || (scope === 'task' && !taskId)) {
+        return fail('invalid_input', 'actor and explicit scope context required');
+      }
+      try {
+        const state = read(), at = now();
+        let sourceIndex;
+        const items = state.facts.filter(fact => {
+          if (fact.actor !== actor || fact.scope !== scope || (scope === 'theme' && fact.theme !== theme) ||
+              (scope === 'task' && fact.taskId !== taskId) || (type != null && (fact.type || 'fact') !== type)) return false;
+          if (isNightlyInference(fact)) sourceIndex ??= nightlySourceIndex(state, actor, at);
+          return visible(state, fact, at, sourceIndex);
+        });
+        return { ok: true, items };
+      } catch (error) { return fail('storage_error', error.message); }
+    },
     save(actor, b) {
       if (!validActor(actor) || !validate(b)) return fail('invalid_input','invalid fact');
       return transaction(s => {
         const old = b.factId ? s.facts.find(f => f.factId === b.factId) : null;
         if (b.factId && !old) return fail('not_found','fact not found');
         if (old && old.actor !== actor) return fail('forbidden','owner mismatch');
+        if (isNightlyInference(old)) return derivedConflict();
         if (old && b.version !== old.version) return fail('conflict','fact changed; reload');
         const text = b.text.trim();
         const type = b.type || old?.type || 'fact';
@@ -283,7 +357,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         if (old) s.facts[s.facts.indexOf(old)] = f;
         else s.facts.push(f);
         return {ok:true,fact:f};
-      });
+      }, actor);
     },
     remove(actor,id,version,projection) { return removeFact(actor,id,version,false,projection); },
     // B1a #47：显式真删（removeForce）——不校验版本，仅供「mode:clear」等显式入口使用；路由层负责防误删门禁。

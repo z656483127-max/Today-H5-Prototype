@@ -252,3 +252,47 @@ test('judgment guides the actual provider system prompt without changing SSE', a
   assert.ok(event(output,'turn.completed'));
   assert.doesNotMatch(calls.at(-1).messages[0].content,/【此刻状态】|【任务缺件】/);
 });
+
+test('judgment applies corrected task fields and omits guidance for a status report', async t => {
+  const calls = capture(t);
+  const prompt = () => calls.at(-1).messages[0].content;
+  const current = 'judgment-corrections';
+  await submit(current, '把客厅装一下吧。', { turnId: 'plan' });
+  await submit(current, '标准：能安全入住；执行人：小张；验收人：小李', { turnId: 'labels' });
+  assert.doesNotMatch(prompt(), /什么样才算合格|最后由谁验收/);
+  const changed = await submit(current, '验收人：暂未确定。', { turnId: 'corrected' });
+  assert.ok(event(changed, 'turn.completed'));
+  assert.equal(event(changed, 'turn.completed').turnId, 'corrected');
+  assert.match(prompt(), /最后由谁验收/);
+  assert.doesNotMatch(prompt(), /什么样才算合格/);
+  await submit('judgment-status', '计划已经交付了，晚安。');
+  assert.doesNotMatch(prompt(), /【任务缺件】/);
+});
+
+test('judgment guides the provider for concrete next steps and explicit self-questioning', async t => {
+  const calls = capture(t);
+  for (const [turnId, text, instruction] of [
+    ['clear', '我不干了，下周去新公司报到。', /只摆已知事实/],
+    ['aware', '我不干了……你说我是不是该再忍忍？', /顺着用户已经察觉/],
+  ]) {
+    const output = await submit('judgment-voice-acceptance', text, { turnId });
+    assert.ok(event(output, 'turn.completed'));
+    assert.match(calls.at(-1).messages[0].content, instruction);
+  }
+});
+
+test('chat uses explicit reflection and trade-offs while leaving ambiguous remarks unclassified', async t => {
+  const calls = capture(t);
+  for (const [turnId, text, guidance] of [
+    ['reflection', '可能是我自己太较真了。', /顺着用户已经察觉/],
+    ['tradeoff', '两个方案各有利弊，我还得掂量。', /只摆已知事实/],
+    ['outburst', '这破工作我一天都待不下去了。', /先接住/],
+    ['ambiguous', '别管我了，真的。', null],
+  ]) {
+    const output = await submit('judgment-voice-precision', text, { turnId });
+    assert.equal(event(output, 'turn.completed')?.turnId, turnId);
+    const system = calls.at(-1).messages[0].content;
+    if (guidance) assert.match(system, guidance);
+    else assert.doesNotMatch(system, /【此刻状态】|【任务缺件】/u);
+  }
+});

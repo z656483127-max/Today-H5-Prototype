@@ -55,11 +55,32 @@ const SLOT_DEFAULTS = Object.freeze({
   rest: '休息好了，明天再出发。',
 });
 const PREACHING = /你应该|建议你|要记得/u;
-const UNCERTAINTY = /不确定|可能|也许|或许|大概|似乎|待核实|待确认|未确认|尚无定论|说不准/gu;
+const UNCERTAINTY = /不确定|可能|也许|或许|大概|似乎|恐怕|疑似|未必|待核实|待确认|未确认|尚无定论|说不准/gu;
+const ACTIONS = '完成|办妥|核对|审核|检查|更新|通过|批准|交付|归档|验收|提交|发出|发送|发布|处理|修复|解决|变更';
+const STATUS_CLAIM = new RegExp(
+  '(?:尚未|未能|未获|还没|没有|未)\\s*(?<pending>' + ACTIONS + ')|' +
+  '(?:已经|业已|已)\\s*(?<doneBefore>' + ACTIONS + ')|' +
+  '(?<doneAfter>' + ACTIONS + ')\\s*(?:完毕|完成|成功|好了|了)', 'gu');
+const NUMBER_CLAIM = /(?<![A-Za-z0-9_])(?:\d{1,2}:\d{2}|\d+(?:\.\d+)?(?:\s*(?:%|小时|分钟|元|万|件|份|封|个|次|天|周|月|年|日|点))?)(?![A-Za-z0-9_])/gu;
 
-function addsUncertainty(original, rewritten) {
-  const anchored = new Set(original.match(UNCERTAINTY) || []);
-  return (rewritten.match(UNCERTAINTY) || []).some(marker => !anchored.has(marker));
+function statusClaims(text) {
+  return Array.from(text.matchAll(STATUS_CLAIM), ({ groups }) =>
+    groups.pending ? 'pending:' + groups.pending : 'done:' + (groups.doneBefore || groups.doneAfter));
+}
+
+function changesAnchors(source, output) {
+  return source.some(anchor => !output.includes(anchor)) || output.some(anchor => !source.includes(anchor));
+}
+
+// Guard explicit lexical anchors before accepting the optional model's wording.
+function changesSourceClaims(original, rewritten) {
+  const source = original.normalize('NFKC');
+  const output = rewritten.normalize('NFKC');
+  if (changesAnchors(source.match(UNCERTAINTY) || [], output.match(UNCERTAINTY) || [])) return true;
+  if (changesAnchors(statusClaims(source), statusClaims(output))) return true;
+  const numbers = text => (text.match(NUMBER_CLAIM) || []).map(value => value.replace(/\s/g, ''));
+  const sourceNumbers = numbers(source);
+  return numbers(output).some(value => !sourceNumbers.includes(value));
 }
 
 export async function rewriteSlotText(args) {
@@ -82,7 +103,7 @@ export async function rewriteSlotText(args) {
     if (typeof response.text !== 'string' || !response.text.trim()) return { ...template, fallbackReason: 'model_output_invalid' };
     const rewritten = response.text.trim();
     if (rewritten.length > SLOT_TEXT_MAX) return { ...template, fallbackReason: 'model_output_too_long' };
-    if (PREACHING.test(rewritten) || addsUncertainty(text, rewritten)) {
+    if (PREACHING.test(rewritten) || changesSourceClaims(text, rewritten)) {
       return { ...template, fallbackReason: 'model_output_invalid' };
     }
     return { ok: true, text: rewritten, basis: 'model' };

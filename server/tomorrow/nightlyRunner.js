@@ -220,7 +220,7 @@ export function runNightlyReflection(input = {}) {
       const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);
       const after = owned(state, actor), afterHistories = histories(state, actor);
       const changed = row => touched.has(row.factId);
-      const record = { actor, key, status: 'committed', run,
+      const record = { actor, key, status: 'committed', run, ...(inference ? { inferenceId: inference.factId } : {}),
         before: before.filter(changed), beforeHistories: beforeHistories.filter(changed),
         after: after.filter(changed), afterHistories: afterHistories.filter(changed),
         delta: { beforeHash: imageHash(before, beforeHistories), afterHash: imageHash(after, afterHistories),

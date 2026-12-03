@@ -17,13 +17,19 @@ const roles = {
   mood: /心情|情绪|不开心|难过|焦虑|伤心/u,
 };
 
+const explicitContext = {
+  family: /(?:我|你|他|她)(?:妈|爸)(?!的?老板|的?客户)/u,
+  business: /团队(?:里|内|中)[^。！？；\n]{0,10}(?:想走|离职|辞职|离开团队)/u,
+  mood: /(?:我|你|他|她)(?:最近|这几天|是不是|会不会|感觉|好像|现在){0,3}(?:工作|生活|心理)?压力(?:太大|很大|有点大|过大)/u,
+};
+
 export function relationCostOf({ text, scene, relations = [] } = {}) {
   const source = typeof text === 'string' ? text : '';
   const nodes = Array.isArray(relations) ? relations.filter(node => typeof node?.name === 'string' && node.name.trim() &&
     node.name.length >= 2 && source.includes(node.name) && Object.hasOwn(roles, node.category)) : [];
   const categories = new Set(nodes.map(node => node.category));
   for (const [category, pattern] of Object.entries(roles)) {
-    if (pattern.test(source)) categories.add(category);
+    if (pattern.test(source) || explicitContext[category].test(source)) categories.add(category);
   }
   const category = categories.size === 1 ? [...categories][0] : 'unknown';
   const basis = categories.size > 1 ? 'conflicting_evidence' : category === 'unknown' ? 'insufficient_evidence' :
