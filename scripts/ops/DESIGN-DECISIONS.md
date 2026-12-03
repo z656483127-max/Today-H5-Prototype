@@ -73,7 +73,7 @@
 
 **为什么**：加一条联动就要改发布点 → 系统越连越死。事件驱动后：加联动=加订阅者（发布方不改）、停回路=setLoopEnabled。
 
-**现状**：R1 信任/R2 学习/B1 刹车三条回路已注册；发布点接了 memory/feedback/proactive（learning 发布点有 bug 待修）。
+**现状**：R1 信任/R2 学习/B1 刹车三条回路已注册；发布点接了 memory/feedback/proactive（learning 发布点 bug 已修并实测 trust=1/learning=2/brake=9）。
 
 **接手注意**：新联动**优先加订阅者**，不要改发布方；这才是系统动力学"跑起来"的方式。
 
