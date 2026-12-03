@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · Mermaid 图集</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;--brand:#2f7bff}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;--brand:#0a7cff}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:22px;margin:0 0 3px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,#2f7bff,#8b5cf6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:12px;margin-bottom:16px}
+h2{font-size:15px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .tag{font-size:10px;font-weight:800;padding:2px 9px;border-radius:999px;color:#fff;background:var(--brand)}
+h2 .tag.b{background:#8b5cf6}h2 .tag.c{background:#2fd17c}h2 .tag.d{background:#ffb02e}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;overflow-x:auto}
+pre.mermaid{margin:0;background:transparent;color:var(--ink2);font:11px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow-x:auto}
+pre.mermaid.rendered{white-space:normal;overflow:visible}
+.err{color:#f87171;font-size:12px;padding:8px;display:none}
+.note{font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.7}
+.note b{color:var(--ink2)}
+.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">Mermaid 图集</span></h1>
+  <div class="sub">7 张图 · 总览/模型/对话时序/任务状态机/卡片处置/支撑Agent/回路 · 2026-12-03</div>
+
+  <h2><span class="tag">图1</span>总览（L1→L2→分叉→动作→存储→呈现）</h2>
+  <div class="mbox"><pre class="mermaid">
+flowchart TD
+    subgraph L1["L1 信息源（20 个）"]
+        L1a["外部3：天气/资讯RSS/语音"]
+        L1b["用户3：文字/语音/引导"]
+        L1c["存储6：记忆/任务/关系/日历/反馈/场景"]
+        L1d["生成5：卡片/主动/点子库/文档可视化/消息"]
+        L1e["后台3：例程tick/夜间整备/动力学信号"]
+    end
+    subgraph L2["L2 判断（5 单元 + 场景容量）"]
+        J1["1 四声音 · 听你状态"]
+        J2["2 六缺件 · 你说全了没"]
+        J3["3 关系代价 · 啥事多重要"]
+        J4["4 因果链 · 凭啥这么说"]
+        J5["5 空白预判 · 中间发生了啥"]
+        J6["场景/容量 → 四态决策"]
+    end
+    subgraph L25["L2.5 分叉（5 条去向）"]
+        F1["1 直接回答"]
+        F2["2 记下来"]
+        F3["3 要做点事（动作）"]
+        F4["4 该说/该提醒"]
+        F5["5 先不给（压下）"]
+    end
+    subgraph L3["L3 动作（16 个）"]
+        A1["工具6：天气/资讯/建任务/生成文档/可视化/技能"]
+        A2["主动例程4：主动判断/入队/例程执行/主动展示"]
+        A3["判断类4：刹车/场景变换/四态/任务处置"]
+        A4["抽取2：记忆抽取/关系抽取"]
+    end
+    subgraph L4["L4 存储（13 个文件）"]
+        D1["memory.json 40KB 永不删除"]
+        D2["app.sqlite 780KB 任务状态机"]
+        D3["relations.json 2KB 关系图"]
+        D4["proactive-queue 44KB 主动队列"]
+        D5["dynamics-state R1/R2/B1 信号"]
+        D6["其它：extract-pending/app.db/scene/routines0/suppression/calendar/x9feed/messages"]
+    end
+    subgraph L5["L5 呈现（11 个面）"]
+        P1["对话 真流式+结构化+追问卡"]
+        P2["明天页 卡片流+我注意到"]
+        P3["任务页/记忆页/动态/点子库"]
+        P4["我的/语音/文档/可视化/洞察"]
+    end
+    L1 --> L2
+    L2 --> L25
+    F1 --> P1
+    F2 --> L4
+    F3 --> L3
+    F4 --> L3
+    F5 --> L4
+    L3 --> L4
+    L3 --> L5
+    L4 --> L5
+    L4 -.->|"记忆/任务/关系 → 下次判断输入"| L2
+    L5 -.->|"处置→偏好→判断（R2真实）"| L2
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag">图2</span>模型 / 外部 AI（8 个）</h2>
+  <div class="mbox"><pre class="mermaid">
+flowchart LR
+    Chat["对话链路"] --> M1["M1 DeepSeek deepseek-chat 主对话 thinking=1 effort=high"]
+    Chat --> M4["M4 memoryExtract LLM 记忆抽取 规则优先备用"]
+    Chat --> M5["M5 x9Ideas LLM 点子库建议"]
+    Chat --> M6["M6 Tavily API 网络搜索"]
+    Voice["语音链路 8091"] --> M7["M7 Qwen ASR 语音转写"]
+    Voice --> M8["M8 火山 TTS seed-tts-2.0"]
+    Judge["L2 判断"] -.->|"模型路径未接"| M2["M2 detectVoice 四声音 已实现未接线"]
+    Judge -.->|"模型路径未接"| M3["M3 detectGaps 六缺件 已实现未接线"]
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag b">图3</span>一条对话的完整时序</h2>
+  <div class="mbox"><pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant FE as 前端
+    participant R as chat route
+    participant J as 判断层
+    participant M as 记忆注入
+    participant LLM as DeepSeek
+    participant T as 工具
+    participant SSE as SSE流
+    participant AD as 抽取
+    participant DB as 存储
+    U->>FE: 打字/语音
+    FE->>R: POST /api/chat
+    R->>J: prepareReply → judgmentGuidance
+    J->>J: screenVoice(四声音·规则)
+    J->>J: screenGaps(六缺件·今天接)
+    J->>J: buildCausalChain(因果链)
+    J-->>R: guidance + questions + asks
+    R->>M: fitChatContext(读记忆)
+    M-->>R: 注入 system prompt
+    opt 有结构化提问
+        R-->>SSE: clarify.asks 事件
+        SSE-->>FE: 渲染选择题卡
+    end
+    R->>LLM: 流式请求
+    LLM-->>SSE: message.delta 真流式
+    R->>T: 需要动作时调工具
+    T-->>SSE: tool.result 如生成文档
+    SSE-->>FE: turn.completed
+    FE-->>U: 结构化渲染
+    R->>AD: storeCompletedTurnMemory
+    AD->>AD: extractFacts(记忆候选)
+    AD->>AD: extractRelations(关系·今天接)
+    AD->>DB: extract-pending.json / relations.json
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag c">图4</span>任务状态机</h2>
+  <div class="mbox"><pre class="mermaid">
+stateDiagram-v2
+    [*] --> queued: 对话/例程创建
+    queued --> in_progress: 开始执行
+    in_progress --> done: 完成
+    in_progress --> at_risk: 超时风险
+    at_risk --> in_progress: 继续
+    at_risk --> missed: 过期
+    queued --> done: 直接完成
+    queued --> deferred: 延后
+    deferred --> queued: 恢复
+    missed --> queued: 恢复
+    done --> [*]
+    note right of at_risk: 判断给「快到头了」提醒
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag d">图5</span>卡片处置（四堆 + 反馈）</h2>
+  <div class="mbox"><pre class="mermaid">
+flowchart TD
+    Card["明天页卡片 judge4 四态"] --> Now["give_now 现在给"]
+    Card --> Brief["give_brief 简短给"]
+    Card --> Later["later 晚点给"]
+    Card --> Skip["skip 不给留痕"]
+    Now --> D1["处置 我来做"]
+    Now --> D2["处置 先不用"]
+    Now --> D3["处置 说短点"]
+    Now --> D4["处置 推给他人"]
+    D1 --> FB["feedback 落库"]
+    D2 --> FB
+    D3 --> PREF["偏好落库 不drop"]
+    D4 --> FB
+    PREF --> R2["R2 反馈学习 下次按你的来"]
+    FB --> R2
+    R2 -.->|"真实生效 form=one"| Card
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag">图6</span>支撑系统 + 开发期 Agent</h2>
+  <div class="mbox"><pre class="mermaid">
+flowchart LR
+    subgraph S["L7 支撑系统（8 项）"]
+        S1["登录鉴权 真实"]
+        S2["管理后台 真实"]
+        S3["定时器60s 0例程"]
+        S4["每日备份 真实"]
+        S5["cpolar隧道 真实"]
+        S6["推送订阅 未实现"]
+        S7["分享 未实现"]
+        S8["错误日志 真实"]
+    end
+    subgraph A["L8 开发期 Agent（4 组）"]
+        A1["agent-32 定时任务+6技能"]
+        A2["agent-33 实时组件+任务卡"]
+        A3["agent-34 基准报告"]
+        A4["复盘Agents 12并行+客观审视"]
+    end
+  </pre><div class="err"></div></div>
+
+  <h2><span class="tag c">图7</span>三条回路真实状态</h2>
+  <div class="mbox"><pre class="mermaid">
+flowchart LR
+    subgraph R1["R1 信任复利"]
+        R1a["判断准"] --> R1b["你更愿说"] --> R1c["数据更多"] --> R1d["判断更准"]
+        R1d -. "循环" .-> R1a
+    end
+    subgraph R2["R2 反馈学习"]
+        R2a["你说说短点"] --> R2b["偏好入库"] --> R2c["下次按你的来"]
+    end
+    subgraph B1["B1 打扰刹车"]
+        B1a["主动变多"] --> B1b["刹车 容量/情境/上限"] --> B1c["打扰减少"]
+    end
+    R1 --- st1["信号 trust=1 数据增长→判断增强未实现"]
+    R2 --- st2["偏好链路实测真实 dynamics信号未消费"]
+    B1 --- st3["信号 brake=9 降频逻辑未实现"]
+  </pre><div class="err"></div></div>
+
+  <div class="note">
+    <b>使用方式</b>：这张页面的每张图都是 Mermaid 代码（可直接复制到 GitHub/Typora/Obsidian/飞书文档）；<br>
+    源文件：<code>C:\todaycap\mermaid\INFO-FLOW.md</code>（含全部代码块）<br>
+    <b>状态标注</b>与 2026-12-03 实测一致（R1/B1 仅信号、R2 偏好真实、例程 0 实例、推送未实现）
+  </div>
+
+  <div class="foot">
+    Tomorrow 内测版 · Mermaid 图集 · 2026-12-03<br>
+    渲染：mermaid.js CDN（若网络不可用会显示源码，可复制到本地渲染）
+  </div>
+</div>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
+const blocks = [...document.querySelectorAll('pre.mermaid')];
+for (const el of blocks) {
+  try {
+    const code = el.textContent.trim();
+    const { svg } = await mermaid.render('m' + Math.random().toString(36).slice(2), code);
+    el.innerHTML = svg;
+    el.classList.add('rendered');
+  } catch (e) {
+    const box = el.parentNode.querySelector('.err');
+    if (box) { box.style.display = 'block'; box.textContent = '渲染失败（源码可见，可复制到编辑器）：' + String(e.message || e).slice(0, 200); }
+  }
+}
+</script>
+</body>
+</html>
