@@ -7434,7 +7434,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         clearTimeout(ws.readyTimer);
         if(msg.turn_routing !== "client" || msg.conversation_id !== voiceConversation){ ws.close(); return; }
         vsWsReady = true;
-        if(!vsWsStream && !vsBusy && vsOpen){ vsSetState("listening", "点「说话」开始连续对话", ""); }
+        if(!vsWsStream && !vsBusy && vsOpen){
+          if(vsContinuous){ voiceWsStartListening(); } /* 点击时补建的桥：连上自动开麦进入连续模式 */
+          else { vsSetState("listening", "点「说话」开始连续对话", ""); }
+        }
         return;
       }
       if(msg.type === "asr.partial"){
@@ -7672,6 +7675,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!vsOpen || vsMuted){ return; }
     if(vsBusy){ vsInterrupt(); return; }
     if(!apiOn()){ vsSetState("idle", "离线模式", "实时语音需要连上 Tomorrow 服务，先用打字吧"); return; }
+    /* 账号版页面（/authenticated-muse 注入）会把 openVoice 里的建连调用替换成注释；
+       这里兜底：桥没建就在点按钮时补建（同源 cookie 认证，桥已支持），连上自动进入连续模式 */
+    if(!vsWs && vsOpen){
+      voiceWsEnsure();
+      vsContinuous = true;
+      vsSetState("listening", "正在连接语音…", "连上后自动开始连续对话");
+      return;
+    }
     /* 全双工分流：桥已就绪 → 连续对话；否则走原 HTTP 一轮 */
     if(vsWsReady){
       if(vsContinuous){
@@ -7687,6 +7698,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       return;
     }
+    /* HTTP 回落路径也做连续模式（2026-12-03）：点一次 = 一直聊；空闲时再点 = 暂停连续。
+       桥不可用时（WS 没就绪）用户体验同样"点一次连续对话"。 */
+    if(vsContinuous && !vsRec){
+      vsContinuous = false; vsTalkReset();
+      vsSetState("idle", "已暂停连续对话", "点「说话」继续，或点挂断结束");
+      showToast("已暂停连续对话");
+      return;
+    }
+    vsContinuous = true;
     vsBusy = true; vsTalkBusy();
     vsUserLine.hidden = true; vsBotLine.hidden = true; $(".tx", vsUserLine).textContent = ""; $(".tx", vsBotLine).textContent = "";
     vsSetState("listening", "正在聆听…", "说完停一下，我就开始听");
@@ -7701,11 +7721,30 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var rec = vsRec; vsRec = null; if(!rec){ return; }
     var seq = ++vsTurnSeq;
     vsSetState("thinking", "正在听写…", "");
-    var back = function(label, sub){ if(seq !== vsTurnSeq){ return; } vsBusy = false; vsTalkReset(); vsSetState("listening", label || "在听 · 点「说话」再来一轮", sub || ""); };
+    var back = function(label, sub){
+      if(seq !== vsTurnSeq){ return; }
+      vsBusy = false; vsTalkReset();
+      /* 连续模式：一轮结束自动开始下一轮（不用再点），直到用户点按钮/静音/说停止词 */
+      if(vsContinuous && vsOpen && !vsMuted){
+        vsSetState("listening", "在听 · 继续说就行", "");
+        setTimeout(function(){
+          if(vsContinuous && vsOpen && !vsMuted && !vsBusy && !vsRec){ vsTalk.click(); }
+        }, 260);
+        return;
+      }
+      vsSetState("listening", label || "在听 · 点「说话」再来一轮", sub || "");
+    };
     rec.stop().then(asrSend).then(function(res){
       if(seq !== vsTurnSeq){ return; }
       if(!res.ok){ back("没听清", res.message); return; }
       vsUserLine.hidden = false; $(".tx", vsUserLine).textContent = res.text;
+      /* 说「停 / 停止 / 别说了 / 挂断」等 → 退出连续模式（不再自动续轮） */
+      if(vsContinuous && vsStopWords && vsStopWords(res.text)){
+        vsContinuous = false; vsTalkReset();
+        vsSetState("idle", "已结束连续对话", "点「说话」再开始，或点挂断");
+        showToast("已结束连续对话");
+        return;
+      }
       vsSetState("thinking", "正在思考…", "");
       var turn = {id:"v-"+uuid(),conversationId:voiceConversation,cancelled:false};
       voiceTurn = turn;
@@ -10087,8 +10126,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         else if(ev === "memory.admission"){
           if(data.turnId !== tid || S.activeConv !== convId || ctl.signal.aborted) return;
           if(data.ok === false){ showToast("记忆未抽成，可重发"); }
-          else if(data.added > 0){
-            b.tag("有记忆候选待确认");
+          else if(data.added > 0 && !b.wrap.querySelector('[data-mem-tag]')){
+            var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
+            var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
             document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
           }
         }
@@ -10106,6 +10146,27 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.wrap.removeAttribute("data-chat-pending");
       b.wrap.removeAttribute("data-turn-text"); b.wrap.removeAttribute("data-turn-id");
       if(model?.requestMode === "rule"){ b.tag("任务澄清"); } else if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
+      /* 记忆抽取回执兜底（2026-12-03）：旧版管线后台抽取、SSE 没有 memory.admission 事件，
+         回复完成后延迟轮询待确认候选数，比本轮开始时多就在这轮气泡上补「有记忆候选待确认」；
+         新版管线走 SSE 回执时气泡已带 data-mem-tag，轮询不再重复打标。 */
+      if(model && model.requestMode === "real"){
+        var beforeExtract = S.extractCount;
+        [4000, 8000].forEach(function(ms){
+          setTimeout(function(){
+            if(!b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
+            apiSend("GET", "/api/tomorrow/extract").then(function(res){
+              var items = res && res.ok && res.data && res.data.items;
+              if(!items || !b.wrap.isConnected || b.wrap.querySelector('[data-mem-tag]')){ return; }
+              if(typeof S.extractCount === "number"){ S.extractCount = items.length; }
+              if(typeof beforeExtract === "number" && items.length > beforeExtract){
+                var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
+                var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
+                document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
+              }
+            });
+          }, ms);
+        });
+      }
       if(streamWrap === b.wrap){
         finishStream();
         if(S.activeConv === convId){ persistConv(convById(convId)); save(); }
@@ -10429,6 +10490,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if (empty) empty.hidden = true;
         return;
       }
+      S.extractCount = d.items.length; /* 打标兜底的基线：记忆页/回执轮询都按候选数变化判断 */
       box.innerHTML = d.items.map(function (c) {
         return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</p>' +
           '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
