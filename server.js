@@ -18,7 +18,34 @@ const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
+  // GZIP_STATIC —— public/tomorrow.html 约 1.6MB，Next 不压缩 public 静态文件，
+  // 公网首屏要 12-28 秒；这里在 Next 之前直接返回 gzip 版本（~250KB，首屏 2 秒内）。
+  const zlib = require('node:zlib');
+  const fsMod = require('node:fs');
+  const pathMod = require('node:path');
+  const gzipCache = new Map();
   const server = createServer((req, res) => {
+    const reqPath = (req.url || '').split('?')[0];
+    const accept = String(req.headers['accept-encoding'] || '');
+    if (req.method === 'GET' && (reqPath === '/tomorrow.html' || reqPath === '/tomorrow-muse.html') && /gzip/.test(accept)) {
+      try {
+        const file = pathMod.join(__dirname, 'public', reqPath.slice(1));
+        if (!gzipCache.has(file)) {
+          const buf = fsMod.readFileSync(file);
+          gzipCache.set(file, { gz: zlib.gzipSync(buf), ts: fsMod.statSync(file).mtimeMs });
+        } else {
+          const ts = fsMod.statSync(file).mtimeMs;
+          if (gzipCache.get(file).ts !== ts) {
+            const buf = fsMod.readFileSync(file);
+            gzipCache.set(file, { gz: zlib.gzipSync(buf), ts });
+          }
+        }
+        const gz = gzipCache.get(file).gz;
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': gz.length, 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' });
+        res.end(gz);
+        return;
+      } catch (e) { /* fall through to Next */ }
+    }
     const parsedUrl = parse(req.url, true);
     handle(req, res, parsedUrl);
   });
@@ -32,7 +59,15 @@ app.prepare().then(() => {
       return;
     }
     try {
-      const bridge = new WebSocket(VOICE_BRIDGE);
+      // 转发浏览器头（cookie/origin/x-p5-session）给语音桥——公网穿透下桥靠 cookie 认证、
+      // 靠 Origin 白名单校验；不转发则认证必失败（voice.unauthorized）。
+      const bridge = new WebSocket(VOICE_BRIDGE, {
+        headers: {
+          cookie: req.headers.cookie || '',
+          origin: req.headers.origin || '',
+          'x-p5-session': req.headers['x-p5-session'] || '',
+        },
+      });
       const timer = setTimeout(() => { socket.destroy(); }, 8000);
       bridge.on('open', () => {
         clearTimeout(timer);
