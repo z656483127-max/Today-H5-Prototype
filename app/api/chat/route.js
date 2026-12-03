@@ -16,7 +16,7 @@ export async function POST(req) {
   const failure = (code, message, status) => Response.json(
     { ok: false, object: 'error', code, message }, { status, headers: session.headers },
   );
-  const { text, turnId, conversationId, noTools } = parsed.body;
+  const { text, turnId, conversationId, noTools, thinking } = parsed.body;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
     return failure('demo.invalid_input', 'text 需为1–2000字的非空文本', 400);
   }
@@ -28,7 +28,7 @@ export async function POST(req) {
   const signal = AbortSignal.any([req.signal, abort.signal]);
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = { generateDocument: (input) => renderDocument(input) };
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal }, toolContext);
+  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

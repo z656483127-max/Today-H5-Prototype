@@ -87,7 +87,7 @@ function judgmentGuidance(history, taskTurns) {
   return { text: parts.join('\n\n'), questions: gaps.questions, priorTurns: gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -108,11 +108,11 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }
   const rule = questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1';
-  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, toolContext };
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, toolContext, thinking };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
-  const { messages, maxTokens, model, tools, included, questions, toolContext } = reply;
+  const { messages, maxTokens, model, tools, included, questions, toolContext, thinking } = reply;
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     const text = questions.join('\n');
@@ -124,7 +124,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
     let text = '';
-    for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true })) {
+    for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
       if (signal.aborted) return { cancelled: true };
       text += delta;
       emit('message.delta', { delta });
@@ -134,7 +134,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   let decision;
   try {
-    const options = { messages, maxTokens, signal, dispatch, temperature: 0.2 };
+    const options = { messages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
     decision = await complete(tools ? { ...options, tools, toolChoice: 'auto' } : options);
   } catch (error) {
     console.error('[chat] decision failed:', error.message);
