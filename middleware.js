@@ -18,7 +18,7 @@ const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
 const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
-const PROTECTION_PUBLIC_PREFIXES = ['/share/'];
+const PROTECTION_PUBLIC_PREFIXES = ['/share/', '/downloads/']; // /downloads/：DSH 生成的可视化 H5/报告等产物，需免登录直接打开分享
 const AUTHN_API_PREFIX = '/api/tomorrow/authn/';
 function isOwnerPushRoute(request, url) {
   const method = request.method;
