@@ -2248,6 +2248,39 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </div>
     </header>
 
+    <!-- STATE: live-widgets（实时组件：现在/接下来 + 今日进展）
+         数据只读真实接口（tasks / calendar / memory）：现在/接下来 30 秒原地更新，今日进展 60 秒拉一次轻量计数；
+         document.visibilityState=hidden 时暂停；失败如实标注，不假装实时。 -->
+    <section class="live-widgets" id="liveWidgets" aria-label="实时组件">
+      <article class="lw-card lw-now" id="liveNow" data-live="now">
+        <div class="lw-head">
+          <span class="lw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.1 1.9"/></svg></span>
+          <span class="lw-title">现在 / 接下来</span>
+          <span class="lw-live"><i aria-hidden="true"></i>实时</span>
+        </div>
+        <p class="lw-clock"><b id="lwClock">--:--</b><span class="lw-day" id="lwDay"></span></p>
+        <div class="lw-next">
+          <span class="lw-next-lab" id="lwNextLab">接下来</span>
+          <p class="lw-next-title" id="lwNextTitle">正在读取接下来的安排…</p>
+          <p class="lw-next-meta" id="lwNextMeta"></p>
+        </div>
+        <p class="lw-updated" id="lwNowUpdated"></p>
+      </article>
+      <article class="lw-card lw-progress" id="liveProgress" data-live="progress">
+        <div class="lw-head">
+          <span class="lw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V6.5M4 20h16"/><path d="M8.5 16.5v-4M13 16.5V8.5M17.5 16.5v-6.5"/></svg></span>
+          <span class="lw-title">今日进展</span>
+          <button class="lw-more" type="button" data-goto="tasks">任务页 ›</button>
+        </div>
+        <div class="lw-stats">
+          <div class="lw-stat"><b id="lwDone">—</b><span>今天完成</span></div>
+          <div class="lw-stat"><b id="lwMemNew">—</b><span>新增记忆</span></div>
+          <div class="lw-stat"><b id="lwPending">—</b><span>待处置</span></div>
+        </div>
+        <p class="lw-updated" id="lwProgressUpdated"></p>
+      </article>
+    </section>
+
     <!-- B2 #42 主动建议（apiOn 时 renderAsk 注入「我可以帮你」卡） -->
     <div id="askHost"></div>
 
@@ -4385,23 +4418,91 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
   }
+  /* 任务卡上的相对时间：有到期时间就说到期（还剩多久 / 已过多久），没有就只说建了多久——
+     两种都只写真实已知的时间，不拿创建时间冒充到期时间。 */
+  function taskDueRel(task){
+    if(!task){ return ""; }
+    var due = Number(task.dueAt);
+    if(Number.isFinite(due) && due > 0){
+      var diff = due - Date.now(), abs = Math.abs(diff);
+      var m = Math.round(abs / 60000), txt;
+      if(m < 1){ txt = "不到 1 分钟"; }
+      else if(m < 60){ txt = m + " 分钟"; }
+      else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + " 小时" + (mm ? " " + mm + " 分" : ""); }
+      else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
+      return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
+    }
+    if(!task.time){ return ""; }
+    return task.remote ? ("建了 " + task.time) : task.time;
+  }
+  /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred、done/deferred → restore） */
+  function taskQuickActions(task){
+    if(!task){ return []; }
+    if(!task.remote){ return [{ key:"view", label:"查看" }]; }
+    var k = task.disp && task.disp.key;
+    if(k === "done"){ return [{ key:"restore", label:"恢复" }, { key:"view", label:"查看" }]; }
+    if(k === "deferred"){ return [{ key:"restore", label:"恢复" }, { key:"view", label:"查看" }]; }
+    return [{ key:"done", label:"完成" }, { key:"later", label:"延后" }, { key:"view", label:"查看" }];
+  }
+  function runTaskQuickAct(task, act, btn){
+    if(!task){ return; }
+    if(act === "view"){ openDetail(S.tasks.indexOf(task)); return; }
+    if(!task.remote){
+      if(act === "done"){ setDisp(task, "done"); save(); renderTasks(); showToast("已完成"); }
+      else if(act === "later"){ setDisp(task, "deferred"); save(); renderTasks(); showToast("已延后，" + deferLabel() + "再给——存着，不丢"); }
+      else if(act === "restore"){ setDisp(task, "pending"); save(); renderTasks(); showToast("已恢复到待处置"); }
+      return;
+    }
+    if(btn){ btn.disabled = true; }
+    var back = function(){ if(btn && btn.isConnected){ btn.disabled = false; } };
+    remoteTaskAct(task, act).then(back, back);
+  }
   function taskCardEl(task, idx){
     var el = document.createElement("article");
     el.className = "task-card rise";
     el.style.setProperty("--i", idx);
     el.setAttribute("role","button"); el.setAttribute("tabindex","0");
     el.setAttribute("aria-label","查看任务：" + task.title);
+    el.setAttribute("data-task-id", task.id);
+    var dueAbs = (Number.isFinite(Number(task.dueAt)) && task.dueAt) ? ("到期 " + fmtWhen(new Date(task.dueAt).toISOString())) : "";
+    var EXEC_CARD_LABEL = { running:"执行中", succeeded:"整理完成", failed:"执行失败", queued:"排队中", needs_reconciliation:"结果待核对" };
+    var execCard = EXEC_CARD_LABEL[task.exec && task.exec.key] || (task.exec && task.exec.label) || "";
+    var subBits = [];
+    if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
+    if(task.subtitle){ subBits.push(esc(task.subtitle)); }
     var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
-      '<span class="time">' + esc(task.time) + '</span></span>' +
-      (task.subtitle ? '<span class="sub">' + esc(task.subtitle) + '</span>' : "") +
-      '<span class="axes"><span class="tag ' + task.exec.cls + '">' + task.exec.label + '</span>' +
-      '<span class="tag ' + task.disp.cls + '">' + task.disp.label + '</span>' +
+      '<span class="time">' + esc(taskDueRel(task)) + '</span></span>' +
+      (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
+      '<span class="axes"><span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
+      '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
       (task.delivery ? '<span class="tag ' + task.delivery.cls + '">' + task.delivery.label + '</span>' : "") + '</span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
     if(task.hint){ html += '<span class="hint">' + esc(task.hint) + '</span>'; }
+    var quickActs = taskQuickActions(task);
+    if(quickActs.length){
+      html += '<span class="task-quick">' + quickActs.map(function(a){
+        return '<button class="task-act" type="button" data-task-act="' + a.key + '">' + a.label + '</button>';
+      }).join("") + '</span>';
+    }
     el.innerHTML = html;
-    el.addEventListener("click", function(){ openDetail(S.tasks.indexOf(task)); });
-    el.addEventListener("keydown", function(e){ if(e.key === "Enter" || e.key === " "){ e.preventDefault(); openDetail(S.tasks.indexOf(task)); } });
+    var quick = el.querySelector(".task-quick");
+    if(quick){
+      quick.addEventListener("click", function(e){
+        var b = e.target && e.target.closest ? e.target.closest("[data-task-act]") : null;
+        if(!b){ return; }
+        e.preventDefault(); e.stopPropagation();
+        runTaskQuickAct(task, b.getAttribute("data-task-act"), b);
+      });
+    }
+    el.addEventListener("click", function(e){
+      if(e.target && e.target.closest && e.target.closest(".task-quick")){ return; }
+      openDetail(S.tasks.indexOf(task));
+    });
+    el.addEventListener("keydown", function(e){
+      if(e.key !== "Enter" && e.key !== " ") { return; }
+      if(e.target !== el){ return; } /* 快捷按钮自己的按键不冒泡成「打开详情」 */
+      e.preventDefault(); openDetail(S.tasks.indexOf(task));
+    });
     return el;
   }
   function renderTasks(){
@@ -4431,6 +4532,62 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function openDetail(idx){
     showTaskDetail(S.tasks[idx]);
   }
+  /* 任务详情补充块：来源 / 创建时间 / 相关记忆 / 处置记录。
+     只用服务端真实存在的字段：创建时间、到期、完成处置时间、执行状态、推送状态、result.memoryRefs；
+     服务端还没开放逐条处置历史的读取，就如实写「只列此刻能核对到的」，不补写假记录。 */
+  function fmtFullTime(ms){
+    if(!Number.isFinite(ms)){ return ""; }
+    var d = new Date(ms);
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function taskDispositionLog(task){
+    var rows = [];
+    var cms = task.remote && task.createdAt ? Date.parse(task.createdAt) : NaN;
+    if(Number.isFinite(cms)){ rows.push({ t: "创建任务", d: fmtFullTime(cms) + "（" + relTime(cms) + "）" }); }
+    var execText = (task.exec && task.exec.label) || "执行状态未知";
+    rows.push({ t: "整理执行", d: execText + (Number.isFinite(task.progress) ? " · 进度 " + task.progress + "%" : "") });
+    if(task.hint){ rows.push({ t: "失败原因", d: task.hint }); }
+    if(Number.isFinite(Number(task.completedAt)) && task.completedAt){
+      rows.push({ t: "处置：已完成", d: fmtFullTime(Number(task.completedAt)) + "（" + relTime(Number(task.completedAt)) + "）" });
+    } else {
+      rows.push({ t: "当前处置", d: (task.disp && task.disp.label) || "待处置" });
+    }
+    if(task.delivery){ rows.push({ t: "推送状态", d: task.delivery.label }); }
+    return rows;
+  }
+  function fillTaskRelatedMemory(task){
+    var box = document.getElementById("taskRelatedMem");
+    if(!box){ return; }
+    var refs = Array.isArray(task.memoryRefs) ? task.memoryRefs : [];
+    if(!refs.length){
+      box.innerHTML = '<p class="small" style="margin:0">这次任务没有引用记忆：判断只用到了你这次说的话。</p>';
+      return;
+    }
+    if(!apiOn()){
+      box.innerHTML = '<p class="small" style="margin:0">引用了 ' + refs.length + ' 条记忆；本机模式读不到内容。</p>';
+      return;
+    }
+    TomorrowAPI.get("/api/tomorrow/memory?scope=global").then(function(d){
+      var alive = document.getElementById("taskRelatedMem");
+      if(!alive){ return; }
+      var items = d && Array.isArray(d.items) ? d.items : null;
+      if(!items){
+        alive.innerHTML = '<p class="small" style="margin:0">引用的记忆暂时读不到，稍后重试。</p>';
+        return;
+      }
+      var byId = {};
+      items.forEach(function(it){ if(it && it.factId){ byId[it.factId] = it; } });
+      alive.innerHTML = refs.map(function(r){
+        var it = byId[r.factId];
+        var text = it ? it.text : "这条记忆现在读不到（可能已更正或移进禁忌）";
+        var meta = "引用版本 v" + (Number(r.version) || 1) + (it ? (" · 来源：" + String(it.source || "未记录")) : "");
+        return '<div class="mem-item"><p class="txt">' + esc(text) + '</p><p class="src">' + esc(meta) + '</p></div>';
+      }).join("");
+    }, function(){
+      var alive = document.getElementById("taskRelatedMem");
+      if(alive){ alive.innerHTML = '<p class="small" style="margin:0">引用的记忆暂时读不到，稍后重试。</p>'; }
+    });
+  }
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
@@ -4443,21 +4600,39 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       }
       return '<li class="' + cls + '"><span class="dot"></span><span class="tt">' + esc(st.t) + '</span><br><span class="td">' + esc(st.d) + '</span>' + extra + '</li>';
     }).join("");
+    var taskLogHtml = taskDispositionLog(task).map(function(row){
+      return '<li class="ok"><span class="dot"></span><span class="tt">' + esc(row.t) + '</span><br><span class="td">' + esc(row.d) + '</span></li>';
+    }).join("");
+    var createdMs = task.remote && task.createdAt ? Date.parse(task.createdAt) : NaN;
     detailBody.innerHTML =
       '<div class="card">' +
         '<h3 style="font-size:var(--text-lg)">' + esc(task.title) + '</h3>' +
-        '<p class="detail-meta">' + esc(task.id) + ' · ' + esc(task.time) + '</p>' +
-        '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span></p>' +
+        '<p class="detail-meta">' + esc(task.id) + ' · ' +
+          (Number.isFinite(createdMs)
+            ? ('创建于 ' + esc(fmtFullTime(createdMs)) + '（' + esc(relTime(createdMs)) + '）')
+            : esc(task.time)) + '</p>' +
+        (task.remote && task.sourceQuote ? '<p class="ax-note" style="margin-top:6px"><b style="color:var(--color-ink-3)">来源：</b>' + esc(task.sourceQuote) + '</p>' : "") +
+        '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span>' +
+          (Number.isFinite(task.dueAt) && task.dueAt ? '<span class="due-chip">到期 ' + esc(fmtWhen(new Date(Number(task.dueAt)).toISOString())) + ' · ' + esc(taskDueRel(task).replace(/^到期 · /, "")) + '</span>' : "") + '</p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
         (task.remote ? '<div class="ax-block"><p class="lab">整理执行进度</p><p class="ax-line">' + (Number.isFinite(task.progress) ? task.progress + "%" : "暂无记录") + '</p></div>' : "") +
         '<div class="ax-block"><p class="lab">处理状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
+      '</div>' +
+      '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">相关记忆</h3><div id="taskRelatedMem"><p class="small" style="margin:0">正在核对这次任务引用了哪些记忆…</p></div></div>' +
+      '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">处置记录</h3>' +
+        '<ol class="timeline">' + taskLogHtml + '</ol>' +
+        (task.remote
+          ? '<p class="small" style="margin-top:8px">服务端目前只保留当前状态和最晚一次完成时间，更早的逐条处置历史还没开放读取，这里不补写。</p>'
+          : '<p class="small" style="margin-top:8px">这是本机任务，处置记录存在本机，刷新不丢。</p>') +
       '</div>' +
       '<div class="card layer"><h4>结论</h4><p>' + esc(task.conclusion) + '</p>' +
         '<h4>依据</h4><blockquote>' + esc(task.basis) + '</blockquote>' +
         '<h4>还没把握的</h4><p>' + esc(task.uncertain || "无。") + '</p>' +
         '<h4>出处</h4><ul>' + task.sources.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>' +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">执行过程</h3>' +
-        '<p class="small">每一步都留痕：失败写原因，换路要先经你确认，已完成的步骤可以回退。</p>' +
+        (task.remote
+          ? '<p class="small">这里是任务整理出的动作项；逐条处置记录见上面的「处置记录」。</p>'
+          : '<p class="small">每一步都留痕：失败写原因，换路要先经你确认，已完成的步骤可以回退。</p>') +
         '<ol class="timeline">' + stepsHtml + '</ol></div>' +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">我是怎么想的</h3>' +
         '<p style="font-size:var(--text-md);color:var(--color-ink-2);line-height:1.5">为什么这样处理：' + esc(task.why || "按当时的情况判断。") + '</p>' +
@@ -4468,6 +4643,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div style="height:64px"></div>';
     listView.hidden = true; detailView.hidden = false;
     detailActions.classList.add("show");
+    fillTaskRelatedMemory(task);
     window.scrollTo(0,0);
     $$("[data-gate]", detailBody).forEach(function(b){
       b.addEventListener("click", function(){
@@ -10249,6 +10425,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var DELIVERY_MAP = { deferred_dnd:{cls:"tag-later",label:"推送 · 已延后"}, suppressed:{cls:"tag-mute",label:"推送 · 已压下"}, quarantined:{cls:"tag-fail",label:"推送 · 待处理"}, not_run:{cls:"tag-mute",label:"推送 · 未推送"}, unknown:{cls:"tag-mute",label:"推送 · 未知"} };
   function mapTaskItem(t){
     var res = t.result || {}, items = Array.isArray(res.items) ? res.items : [];
+    /* 服务端 completedAt 是 ISO 字符串、dueAt 是毫秒数：统一转成毫秒，缺失就是 NaN（不猜时间） */
+    var completedMs = Number.isFinite(t.completedAt) ? t.completedAt : Date.parse(t.completedAt || "");
     var ok = t.status === "succeeded";
     var steps = [{ t:"整理成草案", d:"你确认后建成任务", s:"ok" }].concat(items.map(function(x){
       return { t: x.what, d: x.when || "时间待确认", s: ok ? "ok" : (t.status === "failed" ? "fail" : "wait") };
@@ -10264,6 +10442,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(single && items[0].when){ subtitle = items[0].when; }
     return { id: t.id, remote: true, title: single || t.name || res.title || t.id,
       subtitle: subtitle,
+      /* 任务卡与详情用的真实时间轴：创建 / 到期 / 完成处置 / 引用的记忆（都可缺省，缺省就不显示，不猜） */
+      createdAt: t.createdAt || null,
+      dueAt: Number.isFinite(t.dueAt) ? t.dueAt : null,
+      completedAt: Number.isFinite(completedMs) ? completedMs : null,
+      memoryRefs: Array.isArray(res.memoryRefs) ? res.memoryRefs.filter(function(r){ return r && typeof r.factId === "string"; }) : [],
+      sourceQuote: (res.evidence && res.evidence.sourceText) || t.description || "",
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
       exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
       progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
@@ -10824,6 +11008,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function afterWrite(r, okMsg, pages){
     if(!r.ok){ showToast("没改成：" + apiErr(r) + "（什么都没变）"); return false; }
     if(okMsg){ showToast(okMsg); }
+    /* 写成功后广播一次：实时组件据此立刻重拉计数（不然要等下一次 60 秒轮询） */
+    try { document.dispatchEvent(new Event("tomorrow:data-changed")); } catch(e){}
     refreshMain(pages || ["page-today","page-tasks"]); return true;
   }
   function remoteCardAct(c, act){
@@ -10851,9 +11037,20 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     }
     if(want === "reform"){
-      return apiSend("POST", "/api/tomorrow/feedback", { taskId: uid, kind:"not_interested" }).then(function(r){
-        if(afterWrite(r, DISPO_DONE.reform, ["page-today"])){ return true; }
-        return false;
+      /* P0 修复（GAP 实测）：说短点≠不感兴趣。之前发 not_interested 会把卡片收走（用户以为按钮坏了）。
+         正确语义：① 记下「这类说短点」的偏好（简报简洁）② 本卡当场变简短形态、留在原地。 */
+      return apiSend("POST", "/api/tomorrow/preferences", { text: PREF_TEXT.brief3 }).then(function(r){
+        c.decision = "reform";
+        c.timeLabel = "以后这类我说短点";
+        save();
+        afterWrite(r, DISPO_DONE.reform || "好，这类以后说短点", ["page-today"]);
+        return true;
+      }).catch(function(){
+        /* 偏好没写上也要让卡片变短（本机生效），并如实告知没存上 */
+        c.decision = "reform"; c.timeLabel = "这次说短点 · 偏好没存上";
+        save(); renderToday();
+        showToast("这条说短点了，但「以后都短」没存上，稍后再点一次");
+        return true;
       });
     }
     if(want === "later"){
@@ -10892,9 +11089,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function remoteTaskAct(task, a){
     var map = { done:"complete", later:"defer", restore:"restore" };
-    if(!map[a]){ return; }
-    apiSend("POST", "/api/tomorrow/tasks/" + encodeURIComponent(task.id), { action: map[a] }).then(function(r){
+    if(!map[a]){ return Promise.resolve(false); }
+    return apiSend("POST", "/api/tomorrow/tasks/" + encodeURIComponent(task.id), { action: map[a] }).then(function(r){
       if(afterWrite(r, a === "done" ? "已标记完成" : a === "later" ? "已延后——存着，不丢" : "已恢复到待处置") && currentDetail?.id === task.id){ closeDetail(); }
+      return r.ok;
     });
   }
   function remoteAddFact(text, source){
@@ -11591,6 +11789,428 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   if (cards && ask) cards.after(ask);
   var memory = document.querySelector('#page-today [aria-label="记忆摘要"]');
   if (memory && ask) ask.after(memory);
+})();
+</script>
+
+<style>
+/* ============ 实时组件 Live Widget（现在/接下来 · 今日进展） ============ */
+.live-widgets{display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 var(--space-3)}
+.lw-card{position:relative;background:var(--color-surface);border:1px solid var(--color-line);border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-card);padding:14px 16px 13px;overflow:hidden;transition:border-color .25s var(--easing-standard)}
+.lw-card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(120% 100% at 100% 0,rgba(0,138,255,.08),rgba(0,138,255,0) 62%)}
+.lw-now::after{background:radial-gradient(120% 100% at 100% 0,rgba(255,154,61,.13),rgba(255,154,61,0) 62%)}
+html[data-effective="dark"] .lw-card{background:#2C2C2E}
+html[data-effective="dark"] .lw-card::after{opacity:.6}
+.lw-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;position:relative;z-index:1}
+.lw-ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;
+  color:var(--color-brand-ink);background:var(--color-brand-weak)}
+.lw-now .lw-ic{color:#B25B00;background:rgba(255,154,61,.16)}
+html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154,61,.18)}
+.lw-ic svg{width:16px;height:16px}
+.lw-title{font-size:13px;font-weight:650;letter-spacing:.01em;color:var(--color-ink-1)}
+.lw-live{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--color-ink-3)}
+.lw-live i{width:6px;height:6px;border-radius:50%;background:var(--color-success);animation:lwPulse 2.2s var(--easing-standard) infinite}
+@keyframes lwPulse{0%{box-shadow:0 0 0 0 rgba(21,128,61,.42)}70%{box-shadow:0 0 0 6px rgba(21,128,61,0)}100%{box-shadow:0 0 0 0 rgba(21,128,61,0)}}
+.lw-card[data-state="error"] .lw-live i,.lw-card[data-state="stale"] .lw-live i{background:var(--color-warn);animation:none}
+.lw-card[data-paused="1"] .lw-live i{animation:none;opacity:.5}
+.lw-clock{display:flex;align-items:baseline;gap:9px;margin:0 0 10px;position:relative;z-index:1}
+.lw-clock b{font-size:34px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
+.lw-day{font-size:12px;color:var(--color-ink-3)}
+.lw-next{padding:10px 12px;border-radius:14px;background:var(--color-fill);border:1px solid var(--color-line-soft);position:relative;z-index:1}
+.lw-next-lab{display:inline-flex;align-items:center;font-size:11px;font-weight:650;color:var(--color-brand-ink);
+  background:var(--color-brand-weak);border-radius:var(--radius-full);padding:1px 8px;letter-spacing:.01em}
+.lw-next-title{font-size:15px;font-weight:650;line-height:1.35;margin-top:6px;color:var(--color-ink-1);overflow-wrap:anywhere}
+.lw-next-meta{font-size:12.5px;color:var(--color-ink-3);line-height:1.45;margin-top:3px}
+.lw-updated{font-size:11px;color:var(--color-ink-4);line-height:1.4;margin-top:9px;position:relative;z-index:1}
+.lw-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px;position:relative;z-index:1}
+.lw-stat{padding:11px 6px 9px;border-radius:14px;background:var(--color-fill);text-align:center}
+.lw-stat b{display:block;font-size:23px;font-weight:700;line-height:1.15;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
+.lw-stat span{display:block;font-size:11.5px;color:var(--color-ink-3);margin-top:3px}
+.lw-more{margin-left:auto;min-height:32px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
+.lw-card[data-state="error"] .lw-updated,.lw-card[data-state="stale"] .lw-updated{color:var(--color-warn)}
+@media (min-width:768px){
+  .live-widgets{grid-template-columns:1fr 1fr;gap:14px}
+  #page-today>.live-widgets{grid-column:1/-1}
+}
+@media (min-width:1100px){ #page-today>.live-widgets{grid-column:1/-1} }
+@media (max-width:359.98px){
+  .lw-clock b{font-size:30px}
+  .lw-stat b{font-size:20px}
+}
+
+/* ============ 任务卡升级：到期/相对时间 + 快捷操作 ============ */
+.task-card{position:relative}
+.task-card .line1 .time{font-weight:600;color:var(--color-ink-3);font-variant-numeric:tabular-nums}
+.task-card .sub .due-abs{color:var(--color-ink-4);font-weight:500}
+.task-card .task-quick{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-line-soft)}
+.task-card .task-act{min-height:36px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+  background:var(--color-surface);font-size:13px;font-weight:600;color:var(--color-ink-2);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
+.task-card .task-act:first-child{color:var(--color-brand-ink);border-color:rgba(0,138,255,.32);background:var(--color-brand-weak)}
+.task-card .task-act:active{transform:scale(.96)}
+.task-card .task-act:disabled{opacity:.55}
+html[data-effective="dark"] .task-card .task-act{background:#3A3A3C;border-color:rgba(255,255,255,.14);color:var(--color-ink-2)}
+html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,138,255,.18);border-color:rgba(0,138,255,.38);color:#7cc4ff}
+.due-chip{display:inline-flex;align-items:center;font-size:12px;color:var(--color-ink-3);background:var(--color-fill);
+  border:1px solid var(--color-line-soft);border-radius:var(--radius-full);padding:1px 9px;font-variant-numeric:tabular-nums}
+</style>
+
+<script>
+/* ============ 实时组件（Live Widget）：现在/接下来 + 今日进展 ============
+   数据只读真实接口（同源 GET /api/tomorrow/tasks、/api/tomorrow/calendar、/api/tomorrow/memory），不发写请求。
+   - 「现在/接下来」每 30 秒原地更新（时钟 + 下一个日程/任务 + 距现在多久）
+   - 「今日进展」随同一次拉取（约每 60 秒）更新轻量计数：今天完成 / 今天新增记忆 / 待处置
+   - 不重建 DOM，只改 textContent，避免闪屏
+   - document.visibilityState === "hidden" 时暂停全部计时器和请求，回到前台立刻补一次
+   - 失败如实说：读不到就写读不到，有旧数据就标「数据停在 HH:MM:SS」；本地模式标「本机数据」 */
+(function(){
+  "use strict";
+  if (window.__tomorrowLiveInstalled) { return; }
+  window.__tomorrowLiveInstalled = true;
+  var TICK_MS = 30000, FETCH_MS = 55000;
+  var now = function(){ return Date.now(); };
+  var ROOT = null, NOWCARD = null, PROGCARD = null;
+  var M = { tick:0, tasks:null, calendar:null, memory:null, fetchedAt:0, source:"loading",
+            busy:false, timer:null, retryTimer:null, started:false };
+  var OWNER = "";
+  try { OWNER = localStorage.getItem("tm-owner") || ""; } catch(e){}
+  function $id(id){ return document.getElementById(id); }
+  function setText(el, text){ if(el && el.textContent !== text){ el.textContent = text; } }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function connected(){
+    try { return !!(window.TomorrowAPI && typeof TomorrowAPI.base === "function" && TomorrowAPI.base() !== null && typeof fetch === "function"); }
+    catch(e){ return false; }
+  }
+  function apiGet(path){
+    try { return window.TomorrowAPI && TomorrowAPI.get ? TomorrowAPI.get(path) : Promise.resolve(null); }
+    catch(e){ return Promise.resolve(null); }
+  }
+  function todayActive(){
+    return document.documentElement.getAttribute("data-tab") === "today";
+  }
+  function localStore(){
+    var key = OWNER ? ("tomorrow.v1." + OWNER) : "tomorrow.v1";
+    var raw = null;
+    try { raw = localStorage.getItem(key); } catch(e){}
+    if(!raw){ return null; }
+    try { var s = JSON.parse(raw); return s && typeof s === "object" ? s : null; } catch(e){ return null; }
+  }
+  function tsOf(v){
+    if(Number.isFinite(v)){ return v; }
+    if(typeof v === "string"){ var p = Date.parse(v); return Number.isFinite(p) ? p : NaN; }
+    return NaN;
+  }
+  function sameDay(ts){
+    if(!Number.isFinite(ts)){ return false; }
+    var a = new Date(ts), b = new Date();
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  function dayLabel(ts){
+    var d = new Date(ts), t = new Date();
+    var startT = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    var startD = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var diff = Math.round((startD - startT) / 86400000);
+    if(diff === 0){ return "今天"; }
+    if(diff === 1){ return "明天"; }
+    if(diff === 2){ return "后天"; }
+    if(diff === -1){ return "昨天"; }
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+  function hm(ts){ var d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function hms(ts){ if(!Number.isFinite(ts) || !ts){ return "--:--:--"; } var d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
+  function absLabel(ts){ return dayLabel(ts) + " " + hm(ts); }
+  function spanText(ms){
+    var abs = Math.abs(ms), m = Math.round(abs / 60000);
+    if(m < 1){ return "不到 1 分钟"; }
+    if(m < 60){ return m + " 分钟"; }
+    var h = Math.floor(m / 60), mm = m % 60;
+    if(h < 24){ return h + " 小时" + (mm ? " " + mm + " 分" : ""); }
+    var d = Math.floor(h / 24), hh = h % 24;
+    return d + " 天" + (hh ? " " + hh + " 小时" : "");
+  }
+  /* 下一个日程/任务：日历未来条目 + 未完成且有到期时间的任务，取最近的；
+     已经过去超过 30 分钟的不再算「接下来」。 */
+  function pickNext(){
+    var t = now(), out = [];
+    if(M.calendar && Array.isArray(M.calendar.items)){
+      M.calendar.items.forEach(function(it){
+        if(!it || typeof it !== "object"){ return; }
+        var ms = Date.parse(it.startAt || it.when || "");
+        if(!Number.isFinite(ms) || it.expired === true || ms < t - 1800000){ return; }
+        out.push({ kind: "日程", at: ms, title: it.title || "日程",
+                   note: it.inferred ? "推断，待你确认" : "" });
+      });
+    }
+    if(Array.isArray(M.tasks)){
+      M.tasks.forEach(function(x){
+        if(!x || x.disposition === "done"){ return; }
+        var ms = Number(x.dueAt);
+        if(!Number.isFinite(ms) || !ms || ms < t - 1800000){ return; }
+        out.push({ kind: "任务", at: ms, title: x.title || x.name || "任务", note: "" });
+      });
+    }
+    out.sort(function(a, b){ return a.at - b.at; });
+    return out[0] || null;
+  }
+  function renderClock(){
+    var d = new Date();
+    setText($id("lwClock"), pad(d.getHours()) + ":" + pad(d.getMinutes()));
+    var wk = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][d.getDay()];
+    setText($id("lwDay"), (d.getMonth() + 1) + "月" + d.getDate() + "日 · " + wk);
+    if(ROOT){ ROOT.setAttribute("data-clock", pad(d.getHours()) + ":" + pad(d.getMinutes())); }
+  }
+  function renderNext(){
+    var labEl = $id("lwNextLab"), titleEl = $id("lwNextTitle"), metaEl = $id("lwNextMeta");
+    if(!connected()){
+      setText(labEl, "接下来");
+      setText(titleEl, "本机模式：读不到日程和任务");
+      setText(metaEl, "连上服务后，这里会自动显示下一个日程或任务，还有距现在多久");
+      if(ROOT){ ROOT.setAttribute("data-next-kind", "none"); ROOT.removeAttribute("data-next-at"); }
+      return;
+    }
+    if(M.source === "loading" && !M.fetchedAt){
+      setText(labEl, "接下来");
+      setText(titleEl, "正在读取接下来的安排…");
+      setText(metaEl, "");
+      if(ROOT){ ROOT.setAttribute("data-next-kind", "loading"); }
+      return;
+    }
+    var next = pickNext();
+    if(!next){
+      setText(labEl, "接下来");
+      setText(titleEl, "接下来没有日程或到期的任务");
+      setText(metaEl, M.source === "error" ? "实时数据暂时读不到，正在自动重试" : "新建日程或任务后，这里会自动出现");
+      if(ROOT){ ROOT.setAttribute("data-next-kind", "none"); ROOT.removeAttribute("data-next-at"); }
+      return;
+    }
+    var diff = next.at - now();
+    var when = diff >= 0 ? ("还有 " + spanText(diff)) : ("已开始 " + spanText(diff));
+    setText(labEl, "接下来 · " + next.kind);
+    setText(titleEl, next.title);
+    setText(metaEl, absLabel(next.at) + " · " + when + (next.note ? " · " + next.note : ""));
+    if(ROOT){
+      ROOT.setAttribute("data-next-kind", next.kind);
+      ROOT.setAttribute("data-next-at", new Date(next.at).toISOString());
+      ROOT.setAttribute("data-countdown", String(Math.round(diff / 60000)));
+    }
+  }
+  function countsFromRemote(){
+    var out = { done: null, memNew: null, pending: null };
+    if(Array.isArray(M.tasks)){
+      var done = 0, pend = 0;
+      M.tasks.forEach(function(x){
+        if(!x){ return; }
+        var cms = tsOf(x.completedAt);
+        if(x.disposition === "done" && Number.isFinite(cms) && sameDay(cms)){ done++; }
+        if((x.disposition || "pending") === "pending"){ pend++; }
+      });
+      out.done = done; out.pending = pend;
+    }
+    if(Array.isArray(M.memory)){
+      var n = 0;
+      M.memory.forEach(function(f){
+        if(!f){ return; }
+        var ms = Date.parse(f.createdAt || f.updatedAt || "");
+        if(Number.isFinite(ms) && sameDay(ms)){ n++; }
+      });
+      out.memNew = n;
+    }
+    return out;
+  }
+  function countsFromLocal(){
+    var s = localStore();
+    if(!s || !Array.isArray(s.tasks)){ return { done: null, pending: null, memNew: null }; }
+    var done = 0, pend = 0;
+    s.tasks.forEach(function(t){
+      if(!t){ return; }
+      var k = t.disp && t.disp.key;
+      if(k === "done"){ done++; }
+      if(k === "pending"){ pend++; }
+    });
+    return { done: done, pending: pend, memNew: null };
+  }
+  function renderProgress(){
+    var doneEl = $id("lwDone"), memEl = $id("lwMemNew"), pendEl = $id("lwPending");
+    var c;
+    if(!connected()){
+      c = countsFromLocal();
+    } else if((M.source === "remote" || M.source === "partial" || M.source === "stale") && (M.tasks || M.memory)){
+      c = countsFromRemote();
+    } else {
+      c = { done: null, pending: null, memNew: null };
+    }
+    setText(doneEl, c.done === null ? "—" : String(c.done));
+    setText(memEl, c.memNew === null ? "—" : String(c.memNew));
+    setText(pendEl, c.pending === null ? "—" : String(c.pending));
+  }
+  function renderStatus(){
+    var state = M.source;
+    if(!connected()){ state = "local"; }
+    var nowText, progText;
+    if(state === "local"){
+      nowText = "本机数据 · 没连服务，读不到日程和任务";
+      progText = "本机数据 · 完成/待处置按本机任务算；新增记忆要连服务才能算";
+    } else if(state === "remote"){
+      nowText = "30 秒自动刷新 · 最近刷新 " + hms(M.fetchedAt);
+      progText = "60 秒拉一次计数 · 最近刷新 " + hms(M.fetchedAt);
+    } else if(state === "partial"){
+      nowText = "部分数据没读到 · 上次有数据 " + hms(M.fetchedAt) + "，正在自动重试";
+      progText = "部分计数没读到 · 上次有数据 " + hms(M.fetchedAt) + "，正在自动重试";
+    } else if(state === "stale"){
+      nowText = "网络不稳 · 显示上次数据（" + hms(M.fetchedAt) + "），正在自动重试";
+      progText = "网络不稳 · 计数停在 " + hms(M.fetchedAt) + "，正在自动重试";
+    } else if(state === "error"){
+      nowText = "实时数据暂时读不到，正在自动重试；不影响页面其他功能";
+      progText = "实时计数暂时读不到，正在自动重试";
+    } else {
+      nowText = "正在读取实时数据…";
+      progText = "正在读取今日计数…";
+    }
+    setText($id("lwNowUpdated"), nowText);
+    setText($id("lwProgressUpdated"), progText);
+    if(ROOT){
+      ROOT.setAttribute("data-source", state);
+      ROOT.setAttribute("data-paused", document.visibilityState === "hidden" ? "1" : "0");
+      ROOT.setAttribute("data-fetched-at", M.fetchedAt ? new Date(M.fetchedAt).toISOString() : "");
+    }
+    var visual = state === "remote" ? "ok" : (state === "partial" ? "stale" : state);
+    if(NOWCARD){ NOWCARD.setAttribute("data-state", visual); }
+    if(PROGCARD){ PROGCARD.setAttribute("data-state", visual); }
+  }
+  function renderAll(){
+    if(!ROOT){ return; }
+    renderClock();
+    renderNext();
+    renderProgress();
+    renderStatus();
+  }
+  function fetchData(){
+    if(!ROOT || !connected() || M.busy){ return; }
+    if(document.visibilityState === "hidden"){ return; }
+    M.busy = true;
+    var t0 = now();
+    Promise.all([
+      apiGet("/api/tomorrow/tasks?limit=50"),
+      apiGet("/api/tomorrow/calendar"),
+      apiGet("/api/tomorrow/memory?scope=global")
+    ]).then(function(res){
+      M.busy = false;
+      var tasksOk = !!(res[0] && Array.isArray(res[0].items));
+      var calOk = !!(res[1] && Array.isArray(res[1].items));
+      var memOk = !!(res[2] && Array.isArray(res[2].items));
+      if(tasksOk){ M.tasks = res[0].items; }
+      if(calOk){ M.calendar = res[1]; }
+      if(memOk){ M.memory = res[2].items; }
+      var any = tasksOk || calOk || memOk;
+      var all = tasksOk && calOk && memOk;
+      if(any){ M.fetchedAt = t0; }
+      M.source = all ? "remote" : (any ? "partial" : (M.fetchedAt ? "stale" : "error"));
+      renderAll();
+      /* 部分/全没读到 → 8 秒后自动重试一次（网络抖一下就恢复，不用等下一轮 60 秒） */
+      if(!all){ scheduleRetry(); }
+    }).then(null, function(){
+      M.busy = false;
+      M.source = M.fetchedAt ? "stale" : "error";
+      renderAll();
+      scheduleRetry();
+    });
+  }
+  function scheduleRetry(){
+    if(M.retryTimer || document.visibilityState === "hidden"){ return; }
+    M.retryTimer = setTimeout(function(){
+      M.retryTimer = null;
+      if(document.visibilityState === "hidden"){ return; }
+      if(todayActive() || !M.fetchedAt){ fetchData(); }
+    }, 8000);
+  }
+  function tick(){
+    if(!ROOT){ return; }
+    M.tick++;
+    ROOT.setAttribute("data-tick", String(M.tick));
+    var shaky = M.source === "partial" || M.source === "stale" || M.source === "error";
+    var interval = shaky ? 15000 : FETCH_MS;
+    if(todayActive() && connected() && (!M.fetchedAt || now() - M.fetchedAt >= interval)){
+      fetchData();
+    }
+    renderClock();
+    renderNext();
+    renderStatus();
+  }
+  function stopTimers(){
+    if(M.timer){ clearInterval(M.timer); M.timer = null; }
+    if(M.retryTimer){ clearTimeout(M.retryTimer); M.retryTimer = null; }
+    M.started = false;
+  }
+  function startTimers(){
+    if(M.timer){ return; }
+    M.started = true;
+    M.timer = setInterval(function(){
+      if(document.visibilityState === "hidden"){ return; } /* 双保险：隐藏态一律不动 */
+      tick();
+    }, TICK_MS);
+  }
+  function onVisibility(){
+    if(document.visibilityState === "hidden"){
+      stopTimers();
+      if(ROOT){ ROOT.setAttribute("data-paused", "1"); }
+      return;
+    }
+    if(ROOT){ ROOT.setAttribute("data-paused", "0"); }
+    startTimers();
+    tick();
+    if(document.visibilityState !== "hidden" && connected()){
+      if(M.retryTimer){ clearTimeout(M.retryTimer); M.retryTimer = null; }
+      fetchData();
+    }
+  }
+  function refreshIfStale(){
+    if(document.visibilityState === "hidden"){ return; }
+    renderAll();
+    if(connected() && (!M.fetchedAt || now() - M.fetchedAt > 20000)){ fetchData(); }
+  }
+  function init(){
+    ROOT = $id("liveWidgets");
+    NOWCARD = $id("liveNow");
+    PROGCARD = $id("liveProgress");
+    if(!ROOT || !NOWCARD || !PROGCARD){ return; }
+    if(!connected()){ M.source = "local"; }
+    ROOT.setAttribute("data-tick", "0");
+    renderAll();
+    if(document.visibilityState !== "hidden"){
+      startTimers();
+      if(connected()){ fetchData(); }
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    /* 写成功后（完成/延后/恢复/记忆变更）立刻重拉计数，不必等下一次轮询；
+       晚 600ms 再拉，避开写请求刚结束时的读写竞态 */
+    document.addEventListener("tomorrow:data-changed", function(){
+      if(document.visibilityState === "hidden"){ return; }
+      renderAll();
+      if(connected()){ setTimeout(function(){ fetchData(); }, 600); }
+    });
+    /* 切回「明天」页：补渲染 + 数据旧了就拉一次 */
+    document.addEventListener("click", function(e){
+      var tab = e.target && e.target.closest ? e.target.closest('[data-tab="today"],[data-nav="today"]') : null;
+      if(tab){ setTimeout(refreshIfStale, 450); }
+    }, true);
+    /* 给验收/排查用的只读状态（不含任何隐私内容，只有时间戳和来源） */
+    window.__tomorrowLive = {
+      tick: tick,
+      fetch: fetchData,
+      read: function(){
+        var next = null;
+        try { next = pickNext(); } catch(e){}
+        return { tick: M.tick, source: M.source, fetchedAt: M.fetchedAt, paused: document.visibilityState === "hidden",
+                 tickMs: TICK_MS, fetchMs: FETCH_MS,
+                 next: next ? { kind: next.kind, at: new Date(next.at).toISOString(), title: next.title } : null };
+      }
+    };
+  }
+  if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", init); }
+  else { init(); }
 })();
 </script>
 

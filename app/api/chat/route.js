@@ -28,6 +28,9 @@ export async function POST(req) {
   const signal = AbortSignal.any([req.signal, abort.signal]);
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = {
+    // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
+    // 其余工具忽略该字段；这里只加数据，不改既有工具行为。
+    actor: session.actor,
     generateDocument: (input) => renderDocument(input),
     // task_create 工具写正式任务存储（owner 域 SQLite/JSON），不能写 legacy store——
     // 否则回复说「建好了」但任务页读不到（两套存储不通）。
@@ -35,8 +38,15 @@ export async function POST(req) {
       try {
         const { storeForOwner } = await import('@/server/tomorrow/authn/ownerStore.js');
         const store = storeForOwner(session.actor);
+        const title = String((input && input.title) || '未命名任务').slice(0, 120);
+        /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
+           "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
+        const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
         const task = store.tasks.create({
-          title: String((input && input.title) || '未命名任务').slice(0, 120),
+          id: taskId,
+          taskId: taskId,
+          name: title,
+          title: title,
           status: 'queued',
           taskType: 'plan',
           dueAt: (input && input.dueAt) || null,
