@@ -9165,7 +9165,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* ---------- 点子 = AI 能力提案「我可以为你做的事」（2026-12-01 形态改造）：LLM 按真实状态生成分组 ---------- */
   function renderIdeas(){
     var box = $("#ideaList"); if(!box){ return; }
-    box.innerHTML = '<div class="card"><p class="empty-note">正在想能帮你做点什么…</p></div>';
+    box.innerHTML = '<div class="card"><p class="empty-note">正在按你的记忆和任务想点子…（模型生成，通常十几秒，慢一点别急）</p></div>';
     if(!apiOn()){
       box.innerHTML = '<div class="card"><p class="empty-note">点子需要连上服务端（按你的真实记忆和任务生成）。现在是离线模式。</p></div>';
       return;
