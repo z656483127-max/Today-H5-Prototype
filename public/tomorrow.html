@@ -5651,7 +5651,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div class="fc-facts" aria-label="这条卡片的判断依据">' +
         [["精力", c.inputs && c.inputs.capacity], ["场合", c.inputs && c.inputs.context],
          ["关系", c.inputs && c.inputs.relation], ["时机", c.inputs && c.inputs.timing]]
-          .filter(function(pair){ var v = String(inputValue(pair[1]) || '').trim(); return v && v !== '—' && v !== '未定' && v !== 'null'; })
+          .filter(function(pair){
+            var v = String(inputValue(pair[1]) || '').trim();
+            /* 空占位不算依据：未设/未定/—/null/无/未知 全部不显示（today 卡片上没有"待定"格） */
+            return v && !/^(?:未设|未定|未知|无|—|-|null|undefined|待定)$/.test(v);
+          })
           .map(function(pair){
             return '<div class="fc-fact"><span class="k">' + pair[0] + '</span><b>' + esc(inputValue(pair[1])) + '</b></div>';
           }).join('') +

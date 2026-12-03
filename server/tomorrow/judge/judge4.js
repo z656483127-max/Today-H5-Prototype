@@ -82,7 +82,13 @@ function evaluateVerdict(item, P) {
     return finish('reform', 'TIMING_LATER', {}, 'timing', steps);
   }
   steps.push({ key: 'later', status: 'pass', text: P.timing === 'later' ? '时机可延后，但重要度高' : '时机合适，无需延后' });
-  return finish('keep', 'ALL_FIT', {}, null, steps);
+  /* 理由要具体（不是套话）：把卡片自己的场合/此刻场合/标题带给理由模板，
+       让每张卡的「为什么给你」带上它自己的事实。 */
+  return finish('keep', 'ALL_FIT', {
+    itemCtx,
+    here,
+    title: (item && (item.title || item.name)) || '',
+  }, null, steps);
 }
 
 // 形态（A3）：keep → 完整四层；reform → 一句话。结论+依据 / 卡片 / 语音 三种预留。

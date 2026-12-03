@@ -12,7 +12,13 @@ export const REASONS = Object.freeze({
   CTX_MISMATCH: { group: 'CTX_MISMATCH', revocable: true, text: (c) => '适合「' + c.itemCtx + '」，你此刻在' + c.here + ' —— 换个场合再给' },
   CAP_TIGHT: { group: null, revocable: true, text: (c) => (c.capacity === 'full' ? '容量已满' : '容量偏紧') + ' —— 只留要点，细节收进入口' },
   TIMING_LATER: { group: null, revocable: true, text: () => '时机可延后，这条不急 —— 先给一句，细节稍后' },
-  ALL_FIT: { group: null, revocable: false, text: () => '信息、人、时刻都合适 —— 现在给' },
+  ALL_FIT: { group: null, revocable: false, text: (c) => {
+    /* 具体化（不是每张卡同一句套话）：带上这张卡自己的场合与此刻场景。 */
+    const bits = [];
+    if (c && c.itemCtx) bits.push('适合「' + c.itemCtx + '」');
+    if (c && c.here) bits.push(c.here === c.itemCtx ? '此刻就在' + c.here : '你此刻在' + c.here);
+    return '信息、人、时刻都合适 —— 现在给' + (bits.length ? '。' + bits.join('，') : '');
+  } },
   // ---- 决策链显式信号 ----
   MUTED: { group: 'MUTED', revocable: true, text: () => '你设了不再提醒（可在禁忌区恢复）' },
   SUPPRESSED: { group: 'SUPPRESSED', revocable: true, text: () => '已按屏蔽规则不给（可撤回）' },
