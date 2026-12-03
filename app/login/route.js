@@ -19,12 +19,14 @@ export function GET(request) {
     const url = new URL(request.url);
     const session = authenticateRequest(request);
     if (session.ok) {
-      const destination = new URL(safeNext(url.searchParams.get('next')), request.url);
-      // NOTE: Response.redirect() returns immutable headers in this
-      // runtime, so build the 302 manually instead of mutating them.
+      // 已登录访问 /login：跳回目标页。
+      // 用相对路径而不是 new URL(..., request.url)——服务端监听 0.0.0.0 时
+      // request.url 的 host 是内部的 0.0.0.0:3803，浏览器跳过去打不开
+      // （公网/反代/隧道下 admin 会表现为"登录不上"）。相对 Location 由浏览器按当前源解析。
+      const nextPath = safeNext(url.searchParams.get('next'));
       return new Response(null, {
         status: 302,
-        headers: { Location: destination.toString(), 'Cache-Control': 'private, no-store' },
+        headers: { Location: nextPath, 'Cache-Control': 'private, no-store' },
       });
     }
 
