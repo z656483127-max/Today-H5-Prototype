@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomorrow 全系统架构图 · 功能→模块→单元路径</title>
+<style>
+  :root {
+    --bg: #0f1218; --panel: #161b24; --panel2: #1c2230; --line: #2a3242;
+    --text: #e8ecf2; --muted: #8b95a7; --l1: #38bdf8; --l2: #f472b6;
+    --l3: #a78bfa; --l4: #fbbf24; --l5: #34d399; --accent: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    padding: 24px 18px 60px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .stats {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 12px; font-size: 12px; color: var(--muted);
+  }
+  .stat b { color: var(--text); font-size: 15px; margin-right: 4px; }
+
+  .layer {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px 16px; margin-bottom: 8px;
+  }
+  .layer-head {
+    display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px;
+    padding-bottom: 10px; border-bottom: 1px dashed var(--line);
+  }
+  .layer-tag {
+    font-weight: 700; font-size: 13px; padding: 2px 9px; border-radius: 6px;
+    color: #0b0e14;
+  }
+  .layer-name { font-size: 15px; font-weight: 600; }
+  .layer-desc { color: var(--muted); font-size: 12px; }
+  .layer-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+  .card {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; position: relative;
+  }
+  .card .fn { font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
+  .card .zh { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .card .path {
+    font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
+    color: var(--accent); background: #10141c; border: 1px solid #222b3a;
+    border-radius: 6px; padding: 4px 6px; word-break: break-all; line-height: 1.45;
+  }
+  .card .path span { color: var(--muted); }
+  .badge {
+    position: absolute; top: 8px; right: 8px; font-size: 9.5px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px;
+  }
+  .badge.p0 { color: #fca5a5; border-color: #7f1d1d; }
+  .badge.new { color: #86efac; border-color: #14532d; }
+
+  .arrow {
+    text-align: center; color: var(--muted); font-size: 12px; padding: 2px 0 6px;
+  }
+  .arrow b { color: var(--l4); }
+
+  .flows { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .flow {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  }
+  .flow h3 { font-size: 13.5px; margin: 0 0 8px; }
+  .flow .chain { font-size: 12px; color: var(--muted); line-height: 1.9; }
+  .flow .chain code {
+    color: var(--accent); background: #10141c; border: 1px solid #222b3a;
+    border-radius: 5px; padding: 1px 5px; font-size: 11px;
+  }
+  .foot { color: var(--muted); font-size: 12px; margin-top: 20px; line-height: 1.8; }
+  .foot b { color: var(--text); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4f6fa; --panel: #fff; --panel2: #f8fafc; --line: #dbe1ea; --text: #1a2230; --muted: #5c6675; }
+    .card .path { background: #eef2f8; border-color: #dbe1ea; }
+    .flow .chain code { background: #eef2f8; border-color: #dbe1ea; }
+  }
+</style>
+</head>
+<body>
+<h1>Tomorrow 全系统架构图</h1>
+<div class="sub">功能呈现 → 后端模块 → 单元路径 · 五层信息流（L1 采集 → L2 判断 → L3 存储 → L4 更新 → L5 呈现）· 反馈回流 L5→L2</div>
+
+<div class="stats">
+  <div class="stat"><b>全量</b>2229/2229</div>
+  <div class="stat"><b>反例</b>42 组全绿</div>
+  <div class="stat"><b>架构</b>13/13</div>
+  <div class="stat"><b>跨级</b>24/35（门禁 ≤40）</div>
+  <div class="stat"><b>基线</b>cdef873</div>
+</div>
+
+<!-- L1 -->
+<div class="layer">
+  <div class="layer-head">
+    <span class="layer-tag" style="background:var(--l1)">L1</span>
+    <span class="layer-name">信息来源层</span>
+    <span class="layer-desc">采集与外部触角 · 只采集+打标，不判断不存储</span>
+    <span class="layer-count">7 类输入</span>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="fn">对话输入</div><div class="zh">用户消息进入判断链</div>
+      <div class="path">app/api/chat/route.js → server/tomorrow/chat/turn.js</div></div>
+    <div class="card"><div class="fn">语音笔记 B2</div><div class="zh">录音→ASR→事件</div>
+      <div class="path">voice-bridge(8091) · application/voiceNotes.js · voiceNoteStore</div></div>
+    <div class="card"><div class="fn">视频帧 M1/M2</div><div class="zh">1FPS 帧捕获+清理</div>
+      <div class="path">application/videoFrames.js · public/video-frames.js · api/tomorrow/voice/frames</div></div>
+    <div class="card"><div class="fn">任务时间锚 D7</div><div class="zh">when→dueAt 唯一计算</div>
+      <div class="path">server/tomorrow/dueTime.js（共享契约）</div></div>
+    <div class="card"><div class="fn">条件触发 F3</div><div class="zh">时间窗/到期/场景/状态</div>
+      <div class="path">server/tomorrow/conditionEngine.js</div></div>
+    <div class="card"><div class="fn">日历录音 O9</div><div class="zh">提醒→录音→对照</div>
+      <div class="path">calendarRecording.js · calendarRelationTime.js</div></div>
+    <div class="card"><div class="fn">事件/行为打标 A9</div><div class="zh">事件入库+5 种打标</div>
+      <div class="path">events/（ingest·record·tagger·identity）· insightL1.js</div></div>
+  </div>
+</div>
+<div class="arrow">▼ <b>信息流转</b> L1 → L2（原始材料进判断，不越级）</div>
+
+<!-- L2 -->
+<div class="layer">
+  <div class="layer-head">
+    <span class="layer-tag" style="background:var(--l2)">L2</span>
+    <span class="layer-name">分类判断层</span>
+    <span class="layer-desc">核心判断与路由 · 决定"记不记/说不说/怎么答"</span>
+    <span class="layer-count">10 个判断单元</span>
+  </div>
+  <div class="cards">
+    <div class="card"><span class="badge new">本阶段</span><div class="fn">四声音 voiceDetect</div><div class="zh">此刻谁在说话（社会/情绪/觉察/全局）</div>
+      <div class="path">application/voiceDetect.js</div></div>
+    <div class="card"><span class="badge new">本阶段</span><div class="fn">六缺件 gapDetect</div><div class="zh">缺件识别+多轮状态勾销</div>
+      <div class="path">application/gapDetect.js（trackTaskGaps）</div></div>
+    <div class="card"><span class="badge new">本阶段</span><div class="fn">关系代价 relationCost</div><div class="zh">家/生意/心情 三尺度</div>
+      <div class="path">application/relationCost.js</div></div>
+    <div class="card"><span class="badge new">本阶段</span><div class="fn">因果链 causalChain</div><div class="zh">给依据不给结论</div>
+      <div class="path">application/causalChain.js</div></div>
+    <div class="card"><span class="badge new">本阶段</span><div class="fn">空白预判 gapInfer</div><div class="zh">前后两头推中间</div>
+      <div class="path">application/gapInfer.js</div></div>
+    <div class="card"><div class="fn">记忆判定 D1</div><div class="zh">规则快筛+模型深判双轨</div>
+      <div class="path">memory/judgeModel.js</div></div>
+    <div class="card"><div class="fn">主动克制 D3</div><div class="zh">该不该开口/刹车</div>
+      <div class="path">brakePolicy.js · brake.js</div></div>
+    <div class="card"><div class="fn">模型路由 O5</div><div class="zh">分配供应商/模型</div>
+      <div class="path">billing/providerDispatch.js · lib/llm.js</div></div>
+    <div class="card"><div class="fn">注入判定 C5</div><div class="zh">Full/Lean 降级路由</div>
+      <div class="path">contextDecision.js · memory/inject.js</div></div>
+    <div class="card"><div class="fn">两阶段加工 A6</div><div class="zh">场景选择→配方重写</div>
+      <div class="path">application/chat.js · recipeRewrite.js</div></div>
+  </div>
+</div>
+<div class="arrow">▼ <b>状态存储/版本迭代</b> L2 → L3（判定结果落库，不回头改 L1）</div>
+
+<!-- L3 -->
+<div class="layer">
+  <div class="layer-head">
+    <span class="layer-tag" style="background:var(--l3)">L3</span>
+    <span class="layer-name">存储层</span>
+    <span class="layer-desc">数据沉淀与时空解耦 · 持久化/留痕/截断/账本</span>
+    <span class="layer-count">7 个存储件</span>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="fn">结构化持久化 N3/N4</div><div class="zh">SQLite+JSON 回退 · owner 隔离</div>
+      <div class="path">server/store/（sqlite.js·json.js）· authn/store.js</div></div>
+    <div class="card"><div class="fn">记忆三档 C2</div><div class="zh">resident/index/never + 按需检索</div>
+      <div class="path">memory.js · memory/tier.js · memory/retrieve.js</div></div>
+    <div class="card"><div class="fn">四哈希留痕 A5</div><div class="zh">篡改检测+回溯</div>
+      <div class="path">server/tomorrow/fourHashes.js</div></div>
+    <div class="card"><div class="fn">版本历史 C7</div><div class="zh">memory CAS 版本链</div>
+      <div class="path">memory.js（appendMemoryVersion）</div></div>
+    <div class="card"><div class="fn">强制截断 P6</div><div class="zh">1MiB 头60%+尾40%</div>
+      <div class="path">memory/chatContext.js（fitChatContext）</div></div>
+    <div class="card"><div class="fn">计费账本</div><div class="zh">预占/结算/待核对记录</div>
+      <div class="path">server/tomorrow/billingLedger.js</div></div>
+    <div class="card"><span class="badge">本阶段</span><div class="fn">purge 逐域清除</div><div class="zh">删除账号业务数据</div>
+      <div class="path">application/admin.js（purgeUser）</div></div>
+  </div>
+</div>
+<div class="arrow">▼ <b>输出最新态</b> L3 → L4（演进读状态，产物回 L2/L5）</div>
+
+<!-- L4 -->
+<div class="layer">
+  <div class="layer-head">
+    <span class="layer-tag" style="background:var(--l4)">L4</span>
+    <span class="layer-name">更新层</span>
+    <span class="layer-desc">动态演进与状态机流转 · 定时/主动/推送/抽取</span>
+    <span class="layer-count">6 个更新引擎</span>
+  </div>
+  <div class="cards">
+    <div class="card"><span class="badge new">已激活</span><div class="fn">夜间重建 C3</div><div class="zh">凌晨三时间窗批量重建+回滚</div>
+      <div class="path">nightlyRunner.js · api/tomorrow/nightly/run（真执行）· rebuild（只读计划）</div></div>
+    <div class="card"><span class="badge new">已激活</span><div class="fn">主动开口 M3/O10</div><div class="zh">到期/记忆/搁置三触发+克制</div>
+      <div class="path">proactiveSpeak.js · api/tomorrow/proactive/ask</div></div>
+    <div class="card"><div class="fn">推送守护</div><div class="zh">到期判据+预占+去重+投递</div>
+      <div class="path">pushGuardian.js（duePushTargets）· pushService.js · api/tomorrow/push</div></div>
+    <div class="card"><div class="fn">状态机 B4/A8</div><div class="zh">任务 9 态流转</div>
+      <div class="path">taskWorker.js · application/plans.js · runService.js</div></div>
+    <div class="card"><div class="fn">记忆抽取链路</div><div class="zh">消息→候选→确认→落库</div>
+      <div class="path">memoryExtract.js · memory/extractConfirmation.js</div></div>
+    <div class="card"><div class="fn">跨周期更新 O12</div><div class="zh">同项目累积/新决定覆盖</div>
+      <div class="path">nightlyRunner.js（refresh/compress/expire）</div></div>
+  </div>
+</div>
+<div class="arrow">▼ <b>控制能否呈现</b> L4 → L5（克制后再呈现，不直连）</div>
+
+<!-- L5 -->
+<div class="layer">
+  <div class="layer-head">
+    <span class="layer-tag" style="background:var(--l5)">L5</span>
+    <span class="layer-name">呈现层</span>
+    <span class="layer-desc">UI 展示与克制 · 用户看到的一切</span>
+    <span class="layer-count">7 个入口</span>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="fn">Chat 三路径</div><div class="zh">规则追问/真实流式/任务确认</div>
+      <div class="path">chat/reply.js · chat/turn.js（SSE）· public/tomorrow.html</div></div>
+    <div class="card"><div class="fn">Feed 卡片流 A1/A3</div><div class="zh">多 Tab+简报+卡片</div>
+      <div class="path">application/feed.js · api/tomorrow/feed</div></div>
+    <div class="card"><div class="fn">情绪呈现 O17/B3</div><div class="zh">18 柱→形象/SSE</div>
+      <div class="path">emotion.js（emotion.updated）· public/tomorrow.html</div></div>
+    <div class="card"><div class="fn">用户登录</div><div class="zh">H5 登录→产品</div>
+      <div class="path">public/user-login.html · api/auth/login/password</div></div>
+    <div class="card"><div class="fn">管理平台</div><div class="zh">用户/建号/重置/封禁/删除/审计</div>
+      <div class="path">app/admin/（users·audit）· api/admin/</div></div>
+    <div class="card"><div class="fn">权限保护</div><div class="zh">页面/API 会话门禁</div>
+      <div class="path">middleware.js</div></div>
+    <div class="card"><div class="fn">管理端登录</div><div class="zh">/login → /admin</div>
+      <div class="path">app/login/ · api/tomorrow/authn/</div></div>
+  </div>
+</div>
+
+<!-- 跨层链路 -->
+<div class="flows">
+  <div class="flow"><h3>主数据流（相邻合规）</h3>
+    <div class="chain">信息的唯一正道：<code>L1 采集</code> → <code>L2 判断</code> → <code>L3 存储</code> → <code>L4 更新</code> → <code>L5 呈现</code><br>跨级（点直接跳两层）= 架构 bug（门禁 24/35 ≤40）</div></div>
+
+  <div class="flow"><h3>用户反馈回流（相邻）</h3>
+    <div class="chain"><code>L5 呈现</code> → <code>L2 判断</code>（feedback / 刹车纠正）<br>显式反馈 + 隐式信号（忽略/修改）</div></div>
+
+  <div class="flow"><h3>Chat 三路径（本阶段）</h3>
+    <div class="chain">规则追问（<code>gapDetect</code> 零模型调用）→ 真实流式（<code>lib/llm.js</code> streamText）→ 任务确认（<code>plan/confirm</code> 唯一 taskId）<br>断流/取消：半截不保存、预占保留待核对</div></div>
+
+  <div class="flow"><h3>夜间链路（已激活）</h3>
+    <div class="chain"><code>nightly/run</code>（真执行）→ <code>nightlyRunner</code> 重建 → <code>L3 记忆</code> → 次日 <code>L2 注入</code> → <code>L5</code><br>回滚：rollbackNightly 双哈希</div></div>
+
+  <div class="flow"><h3>推送链路</h3>
+    <div class="chain"><code>L4 duePushTargets</code>（到期）→ <code>brakePolicy</code>（克制）→ <code>pushService</code>（预占 30min 释放）→ <code>L5 通知</code></div></div>
+
+  <div class="flow"><h3>对账链路（本批）</h3>
+    <div class="chain">断流 → <code>L3 billingLedger</code> 待核对 → <code>L5 管理入口</code> → settle/release（幂等+同事务+审计）</div></div>
+</div>
+
+<div class="foot">
+  <b>点线面体单元系统</b>：点=一个函数（如 gapDetect）· 线=一条链路（chat 三路径）· 面=一个模块（判断系统）· 体=子系统（记忆体=判定+存储+更新）· 单元=一层（L2 判断层）· 系统=整体 Tomorrow<br>
+  <b>架构管</b>「面/体/单元/系统」怎么摆；<b>机制管</b>「点/线」干什么。跨级（点直接跳两层）= 架构 bug。
+</div>
+</body>
+</html>
