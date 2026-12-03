@@ -8,6 +8,17 @@ import { saveFeedback, withdrawFeedback } from '@/server/tomorrow/application/fe
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
+  // 动力学事件：用户反馈 = R2 反馈学习流入 + B1 刹车信号（clone 同步读 body）
+  try {
+    const text = await request.clone().text().catch(() => '');
+    let body = {};
+    try { body = JSON.parse(text || '{}'); } catch (_) { body = {}; }
+    const { emit, EVENTS } = await import('@/server/tomorrow/dynamics/publish');
+    await emit(EVENTS.FEEDBACK_GIVEN, { actor: (session && session.ok && session.actor) || null, kind: String((body && body.kind) || ''), taskId: (body && body.taskId) || null, at: Date.now() });
+    if (['not_interested', 'dismiss'].includes(String((body && body.kind) || ''))) {
+      await emit(EVENTS.CARD_DISPOSITIONED, { actor: (session && session.ok && session.actor) || null, decision: String(body.kind), at: Date.now() });
+    }
+  } catch (_) { /* 不影响反馈写入 */ }
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
   const parsed = await parseJsonObject(request);

@@ -77,6 +77,13 @@ export async function POST(request) {
       results.push({ actor: a, ok: false, code: 'proactive.tick_failed', message: String((error && error.message) || error) });
     }
   }
+  // 动力学事件：主动消息入队 = B1 刹车计数（防轰炸）
+  try {
+    const { emit, EVENTS } = await import('@/server/tomorrow/dynamics/publish');
+    for (const r of results) {
+      if (r.queued > 0) await emit(EVENTS.PROACTIVE_QUEUED, { actor: r.actor, count: r.queued, at: now });
+    }
+  } catch (_) { /* 不影响心跳返回 */ }
   return NextResponse.json({
     object: 'proactive-tick', ok: true, now, mode: guardian ? 'guardian' : 'session',
     actors: actors.length, queued: totalQueued, results,

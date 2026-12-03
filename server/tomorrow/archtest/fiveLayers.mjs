@@ -26,6 +26,14 @@ additions.set('server/tomorrow/dueTime.js', 'shared-contract');
 additions.set('server/tomorrow/routines/schedule.js', 'shared-contract');
 // 主动开口队列（L3 存储）与心跳端点（L4 应用，同层声明）
 additions.set('server/tomorrow/proactiveQueue.js', 3);
+// 系统动力学（L3 基础设施：事件总线/回路注册；publish/register 同层编排，供 L4/L5 调用）
+additions.set('server/tomorrow/dynamics/bus.js', 3);
+additions.set('server/tomorrow/dynamics/loops.js', 3);
+additions.set('server/tomorrow/dynamics/register.js', 3);
+// publish = L4 应用编排（route(L5)→publish(L4) 相邻、publish(L4)→bus/register(L3) 相邻）
+additions.set('server/tomorrow/dynamics/publish.js', 4);
+// dynamics 观测端点 = L3 读入口（与 proactive/ask 同策略）
+additions.set('app/api/tomorrow/dynamics/route.js', 3);
 // 心跳/收件箱端点 = L3 读入口（与既有 proactive/ask 同策略，见 L131 注释）：
 //   route(3)→proactiveSpeak(2)=1 相邻、route(3)→proactiveQueue(3)=0 同层、route(3)→pushGuardian(4)=1 相邻
 additions.set('app/api/tomorrow/proactive/tick/route.js', 3);
@@ -136,6 +144,7 @@ supplemental(3, 'app/api/tomorrow/proactive/ask/route.js');
 // 心跳/收件箱端点（与 proactive/ask 同策略：L3 读入口，complete 范围同步登记）
 supplemental(3, 'app/api/tomorrow/proactive/tick/route.js');
 supplemental(3, 'app/api/tomorrow/proactive/inbox/route.js');
+supplemental(3, 'app/api/tomorrow/dynamics/route.js');
 
 // 2026-12-03 技能清单路由：complete 视图里 app/ 默认归 L5，这里按 L2 只读入口登记，
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。

@@ -26,6 +26,16 @@ export async function GET(r){
   return res;
 }
 export async function POST(r){
+  // 动力学事件：记忆确认 = 用户把事交给我们（R1 信任复利流入）
+  // 用 clone().text() 同步读 body（request 的 body 只能消费一次，clone 保原请求可用）
+  try {
+    const text = await r.clone().text().catch(() => '');
+    let body = {};
+    try { body = JSON.parse(text || '{}'); } catch (_) { body = {}; }
+    const { emit, EVENTS } = await import('@/server/tomorrow/dynamics/publish');
+    const sess = ownerWriteSession(r);
+    await emit(EVENTS.MEMORY_CONFIRMED, { actor: (sess && sess.ok && sess.actor) || null, text: String((body && body.text) || '').slice(0, 120), at: Date.now() });
+  } catch (_) { /* 动力学失败不影响记忆写入 */ }
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
   return normalize(await memoryRequest(r,'POST'));
 }
