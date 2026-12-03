@@ -101,3 +101,22 @@ test('a corrupt relationship graph fails explicitly instead of presenting unveri
   assert.throws(() => read(), /无法读取关系证据/);
   clear();
 });
+
+test('production actorId-to-name fact edges participate without inventing a role or exposing owner IDs', () => {
+  clear();
+  const owner = 'own-fixture-beta05';
+  const edge = {from:owner, to:'王总', kind:'fact', depth:'core'};
+  assert.ok(graph.upsert(owner, edge).ok);
+  const meeting = {...task, name:'跟王总开会', description:'讨论王总的安排', result:{title:'王总会议事项', items:[]}};
+  const card = read(owner, {all:[meeting], tasks:[meeting]});
+  assert.equal(card.judgment.form, 'one');
+  const evidence = card.judgment.reasons.find(row => row.code === 'RELATION_EVIDENCE');
+  assert.ok(evidence);
+  assert.match(evidence.text, /王总.*core/u);
+  assert.doesNotMatch(evidence.text, /own-fixture|爸爸|客户/u);
+  assert.equal(feedRelationAdvice({text:meeting.name, edges:[{...edge,kind:'intent'}]}), null);
+  assert.equal(feedRelationAdvice({text:'无关安排', edges:[edge]}), null);
+  assert.equal(read('beta-other', {all:[meeting],tasks:[meeting]}).judgment.reasons.some(r => r.code === 'RELATION_EVIDENCE'), false);
+  assert.equal(relationCostNodes([edge]).length, 0, 'legacy push interpretation remains unchanged');
+  clear();
+});

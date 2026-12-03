@@ -23,7 +23,7 @@ export async function POST(request) {
     return Response.json(errorBody('demo.forbidden', 'guardian token mismatch'), { status: 403 });
   }
 
-  const actors = listActors();
+  const actors = listActors(process.env, { scope: 'nightly' });
   const results = [];
   for (const actor of actors) {
     try {

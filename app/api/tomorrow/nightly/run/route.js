@@ -49,7 +49,7 @@ export async function POST(request) {
     }
   }
 
-  const actors = listActors();
+  const actors = listActors(process.env, { scope: 'nightly' });
   const results = [];
   for (const actor of actors) {
     try {

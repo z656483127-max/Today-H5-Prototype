@@ -14,6 +14,7 @@ const POSITIVE_MOOD = new Set(['开心', '高兴', '兴奋', '心情好']);
 const LABELS = { straining: '持续吃力', recovering: '压力有所缓解', worsening: '压力有所增加' };
 const EXPLICIT = {
   body: /^(?:我|我现在)(?:休息充分|睡得好|不觉得累)$/u,
+  bodyStrain: /^(?:我|我现在|我今天)(?:还是)?(?:很|有点)累(?:了)?$/u,
   activity: /^(?:我|我今天)(?:已经活动过|已经出门活动)$/u,
   activityStrain: /^(?:我|我今天)(?:没力气活动|完全动不了)$/u,
   task: /^(?:我|我今天)(?:已完成计划|完成了任务)$/u,
@@ -31,7 +32,7 @@ function pointSignals(text, at) {
         (hour < 12 ? /今晚|今天晚上|下午/u : /今早|今天早上|上午/u).test(note)) continue;
     const mood = moodOf(note);
     const entries = {
-      body: bodyStateOf(note) ? 1 : EXPLICIT.body.test(note) ? 0 : undefined,
+      body: bodyStateOf(note) || EXPLICIT.bodyStrain.test(note) ? 1 : EXPLICIT.body.test(note) ? 0 : undefined,
       emotion: mood ? Number(!POSITIVE_MOOD.has(mood)) : undefined,
       activity: EXPLICIT.activityStrain.test(note) ? 1 : EXPLICIT.activity.test(note) ? 0 : undefined,
       task: EXPLICIT.taskStrain.test(note) ? 1 : EXPLICIT.task.test(note) ? 0 : undefined,

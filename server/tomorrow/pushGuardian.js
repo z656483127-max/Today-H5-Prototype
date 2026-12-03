@@ -11,6 +11,7 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 //   P1 同轮统一时钟：tick 内复验/判定/预占时龄一律用 nowMs，不混读墙钟。
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
+import { withAuthDatabase } from './authn/store.js';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
 import { readPushCandidates, recheckPushCandidate } from './pushCandidates.js';
 import { storeForOwner } from './authn/ownerStore.js';
@@ -22,8 +23,15 @@ const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
 const MIN_INTERVAL_MS = 90 * 60 * 1000; // M09：推送间隔下限 90 分钟（4次/6h 舒适上限的最小实现）
 
-// 所有订阅过的 actor（从 push store JSON 读，多用户各跑各的）
-export function listActors(env = process.env) {
+// nightly 显式选项且启用认证时，以有效账号为复盘主体；推送默认口径不变。
+// 旧演示模式保留订阅列表；guardianTick 仍独立检查推送同意和订阅。
+export function listActors(env = process.env, { scope } = {}) {
+  // Fail explicitly on account-store errors; never fall back to stale subscriptions.
+  if (scope === 'nightly' && env.TOMORROW_AUTHN_ENABLED === '1') {
+    return withAuthDatabase(env, db =>
+      db.prepare("SELECT owner_id FROM accounts WHERE status = 'active' ORDER BY owner_id").all()
+        .map(row => row.owner_id), { readOnly: true });
+  }
   try {
     const s = JSON.parse(fs.readFileSync(pushStorePath(env), 'utf8'));
     return [...new Set((Array.isArray(s.subs) ? s.subs : []).map((x) => x && x.actor).filter(Boolean))];

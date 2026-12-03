@@ -58,9 +58,16 @@ export function feedRelationAdvice({ text, scene, edges = [] } = {}) {
   const roleAliases = { '我爸': '爸爸', '我妈': '妈妈' };
   const nodes = edges.flatMap(edge => {
     const normalized = { ...edge, from: roleAliases[edge.from] || edge.from, to: roleAliases[edge.to] || edge.to };
-    return relationCostNodes([normalized]).map(node => ({
+    const named = relationCostNodes([normalized]);
+    if (named.length) return named.map(node => ({
       ...node, depth: edge.depth, role: normalized.from === node.name ? edge.to : edge.from,
     }));
+    // Extraction persists ownerId -> person, without a role. A name is evidence
+    // of a relation, not evidence of family/business identity. Never show owner IDs.
+    if (edge.kind !== 'fact' || typeof edge.to !== 'string' ||
+        [normalized.from, normalized.to].some(value => Object.values(roles).some(pattern => pattern.exec(value)?.[0] === value)) ||
+        /^(?:本人|自己|我|用户|own-.+)$/u.test(edge.to)) return [];
+    return [{ name: edge.to, category: 'unknown', depth: edge.depth, role: null }];
   }).filter(node => node.name.length >= 2 && source.includes(node.name));
   if (!nodes.length) return null;
   const cost = relationCostOf({ text: source, scene, relations: nodes });
@@ -68,7 +75,7 @@ export function feedRelationAdvice({ text, scene, edges = [] } = {}) {
   const conflict = cost.basis === 'conflicting_evidence' || depths.size !== 1;
   const depth = conflict ? null : nodes[0].depth;
   const detailed = !conflict && depth === 'core' && cost.stance === 'say_more';
-  const evidence = [...new Set(nodes.map(node => '关系=' + node.role + '（' + node.name + '） / 深度=' + node.depth))].join('；');
+  const evidence = [...new Set(nodes.map(node => '关系=' + (node.role ? node.role + '（' + node.name + '）' : node.name + '（角色未注明）') + ' / 深度=' + node.depth))].join('；');
   return {
     basis: conflict ? 'conflicting_evidence' : cost.basis,
     category: conflict ? 'unknown' : cost.category,
