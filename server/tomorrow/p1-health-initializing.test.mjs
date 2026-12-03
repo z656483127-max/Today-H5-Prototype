@@ -12,6 +12,43 @@ registerHooks({
 });
 const { GET } = await import('../../app/api/health/route.js');
 
+
+test('release detail is session protected and returns only version and the three actual switches', async t => {
+  const dir = sandbox(t, 'sqlite');
+  const env = {
+    TOMORROW_AUTHN_ENABLED: '1', TOMORROW_AUTHN_DB: path.join(dir, 'authn.sqlite'),
+    TOMORROW_BUILD_SHA: 'cdef87342b', TOMORROW_CHAT_RULE_CLARIFICATIONS: '1',
+    TOMORROW_CHAT_LONG_TASK_CONTEXT: '0', TOMORROW_CHAT_NATIVE_STREAM: '1',
+  };
+  const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const url = 'https://tomorrow.test/api/health?detail=1';
+  assert.equal((await GET(new Request(url))).status, 401);
+  const { provisionAccount, loginAccount } = await import('./authn/index.js');
+  const credentials = { username: 'release-fixture', password: 'synthetic-release-password' };
+  assert.equal((await provisionAccount(credentials, { env })).ok, true);
+  const account = await loginAccount(credentials, { env });
+  assert.ok(account.ok);
+  const request = () => new Request(url, { headers: { Cookie: 'tomorrow_session=' + account.token } });
+  const response = await GET(request());
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /no-store/u);
+  const data = await response.json();
+  assert.deepEqual(data, { version: 'cdef873', flags: {
+    TOMORROW_CHAT_RULE_CLARIFICATIONS: true,
+    TOMORROW_CHAT_LONG_TASK_CONTEXT: false,
+    TOMORROW_CHAT_NATIVE_STREAM: true,
+  } });
+  process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = '1';
+  assert.equal((await (await GET(request())).json()).flags.TOMORROW_CHAT_LONG_TASK_CONTEXT, true);
+});
+
 function sandbox(t, backend) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p1-health-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

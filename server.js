@@ -2,6 +2,9 @@ process.env.TZ = 'Asia/Shanghai';
 // server.js —— 3701 custom server：Next.js + /api/voice/ws 升级代理到语音桥（8091）
 const { createServer } = require('node:http');
 const { parse } = require('node:url');
+const { logRelease } = require('./app/api/health/release.cjs');
+require('@next/env').loadEnvConfig(__dirname);
+logRelease(__dirname);
 const next = require('next');
 const WS = require('next/dist/compiled/ws');
 const { WebSocket } = WS;

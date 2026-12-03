@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
+import { authenticateRequest } from '../../../server/tomorrow/authn/index.js';
+import release from './release.cjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,14 @@ function checkInitializationDirectory(dataDir) {
   fs.accessSync(dir, fs.constants.W_OK | fs.constants.X_OK);
 }
 
-export async function GET() {
+export async function GET(request) {
+  if (request && new URL(request.url).searchParams.get('detail') === '1') {
+    const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
+    const session = authenticateRequest(request);
+    if (!session.ok) return NextResponse.json({ code: session.code }, { status: session.status, headers });
+    return NextResponse.json(release.releaseState(), { headers });
+  }
+
   const startedAt = process.env.__APP_STARTED_AT ? Number(process.env.__APP_STARTED_AT) : null;
   const backend = process.env.STORE_BACKEND === 'json' ? 'json' : 'sqlite';
 

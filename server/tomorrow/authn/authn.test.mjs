@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { authenticateRequest, provisionAccount, tokenHash } from './index.js';
 import { createAuthnHandlers } from './http.js';
+import { deleteUser, resetUserPassword, setUserStatus } from '../application/admin.js';
 import { createLoginLimiter, loginClientIp } from './loginLimiter.js';
 
 const base = 'https://tomorrow.test';
@@ -75,7 +76,7 @@ test('bcrypt accounts persist only hashes, and independent sessions cannot selec
   db.close();
 });
 
-test('relogin, concurrent password change, expiration and logout revoke sessions', async (t) => {
+test('device sessions coexist, and concurrent password change, expiration and logout revoke sessions', async (t) => {
   const { env } = fixture(t);
   let time = 5_000;
   const now = () => time;
@@ -86,7 +87,8 @@ test('relogin, concurrent password change, expiration and logout revoke sessions
   const auth = (value) => authenticateRequest(request('session', { cookie: value }), { env, now });
   const original = cookie(await login(password));
   const current = cookie(await login(password));
-  assert.equal(auth(original).status, 401);
+  assert.equal(auth(original).ownerId, user.ownerId);
+  assert.equal(auth(current).ownerId, user.ownerId);
   assert.equal(handlers.session(request('session', { cookie: current + '; ' + current })).status, 401);
   const change = (old, next, c = current) => handlers.password(request('password', {
     cookie: c, body: { currentPassword: old, newPassword: next },
@@ -96,6 +98,7 @@ test('relogin, concurrent password change, expiration and logout revoke sessions
   const changes = await Promise.all([change(password, changed), change(password, changed)]);
   assert.deepEqual(changes.map((res) => res.status).sort(), [200, 401]);
   const rotated = cookie(changes.find((res) => res.ok));
+  assert.equal(auth(original).status, 401);
   assert.equal(auth(current).status, 401);
   assert.equal(auth(rotated).ownerId, user.ownerId);
   assert.equal((await login(password)).status, 401);
@@ -106,6 +109,79 @@ test('relogin, concurrent password change, expiration and logout revoke sessions
   const last = cookie(await login(changed));
   time += 86_400_000;
   assert.equal(auth(last).status, 401);
+});
+
+
+test('admin reset, suspend and delete revoke both devices, while logout revokes only the requesting device', async t => {
+  const { env, handlers } = fixture(t);
+  const user = await provisionAccount({ username: 'devices', password }, { env });
+  const admin = await provisionAccount({ username: 'device-admin', password }, { env });
+  assert.ok(user.ok && admin.ok);
+  const actor = admin.ownerId;
+  const ownerId = user.ownerId;
+  let pair = await loginPair(password);
+  assert.equal((await handlers.logout(request('logout', { body: {}, cookie: pair[0] }))).status, 200);
+  assert.equal(read(pair[0]).status, 401);
+  assert.equal(read(pair[1]).ownerId, ownerId);
+  assert.equal((await resetUserPassword({ ownerId, newPassword: changed }, { env, actor })).ok, true);
+  assert.equal(read(pair[1]).status, 401);
+
+  for (const [revoke, reactivate] of [
+    [() => resetUserPassword({ ownerId, newPassword: changed }, { env, actor }), false],
+    [() => setUserStatus({ ownerId, status: 'suspended' }, { env, actor }), true],
+    [() => deleteUser({ ownerId, actor }, { env }), false],
+  ]) {
+    // Use independent limiter instances to represent separate time windows.
+    pair = await loginPair(changed, createAuthnHandlers({ env, limiter: createLoginLimiter() }));
+    assert.equal((await revoke()).ok, true);
+    assert.deepEqual(pair.map(cookie => read(cookie).status), [401, 401]);
+    if (reactivate) assert.equal((await setUserStatus({ ownerId, status: 'active' }, { env, actor })).ok, true);
+  }
+
+  function read(cookie) {
+    return authenticateRequest(request('session', { cookie }), { env });
+  }
+
+  async function loginPair(value, endpoint = handlers) {
+    const pair = [];
+    for (let device = 0; device < 2; device++) {
+      const response = await endpoint.login(request('login', { body: { username: 'devices', password: value } }));
+      assert.equal(response.status, 200);
+      const cookie = response.headers.get('set-cookie').split(';')[0];
+      assert.equal(read(cookie).ownerId, ownerId);
+      pair.push(cookie);
+    }
+    assert.notEqual(pair[0], pair[1]);
+    assert.deepEqual(pair.map(cookie => read(cookie).ownerId), [ownerId, ownerId]);
+    return pair;
+  }
+});
+
+test('a pre-upgrade valid cookie stays alive when a second device migrates the SQLite schema', async t => {
+  const { env, handlers } = fixture(t);
+  const user = await provisionAccount({ username: 'upgrade', password }, { env });
+  assert.ok(user.ok);
+  const oldToken = 'A'.repeat(43);
+  const db = new DatabaseSync(env.TOMORROW_AUTHN_DB);
+  try {
+    db.exec(`
+      DROP TABLE sessions;
+      CREATE TABLE sessions (
+        owner_id TEXT PRIMARY KEY REFERENCES accounts(owner_id),
+        token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL
+      ) STRICT;
+    `);
+    db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(user.ownerId, tokenHash(oldToken), Date.now() + 60_000);
+  } finally {
+    db.close();
+  }
+  const old = request('session', { cookie: 'tomorrow_session=' + oldToken });
+  assert.equal(authenticateRequest(old, { env }).ownerId, user.ownerId);
+  const second = await handlers.login(request('login', { body: { username: 'upgrade', password } }));
+  assert.equal(second.status, 200);
+  assert.equal(authenticateRequest(old, { env }).ownerId, user.ownerId);
+  const secondCookie = second.headers.get('set-cookie').split(';')[0];
+  assert.equal(authenticateRequest(request('session', { cookie: secondCookie }), { env }).ownerId, user.ownerId);
 });
 
 test('login limiter independently enforces the IP and IP plus normalized account windows', () => {

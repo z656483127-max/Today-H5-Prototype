@@ -10,6 +10,122 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as ledger from './usageLedger.js';
 
 const exec = promisify(execFile);
+
+test('administrator reconciliation verifies all five release-gate cases through the HTTP handlers', async t => {
+  const setup = fixture(t, { TOMORROW_BILLING_CHAT_RUNS_LIMIT: '2', TOMORROW_AUTHN_ENABLED: '1',
+    BOOTSTRAP_ADMIN_USERNAME: 'billing-pilot-admin' });
+  setup.env.TOMORROW_AUTHN_DB = path.join(path.dirname(setup.env.TOMORROW_BILLING_DB), 'accounts.sqlite');
+  const previous = Object.fromEntries(Object.keys(setup.env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, setup.env);
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const { provisionAccount, loginAccount } = await import('./authn/index.js');
+  const { GET } = await import('../../app/api/admin/billing/route.js');
+  const { POST } = await import('../../app/api/admin/billing/[recordId]/[action]/route.js');
+  const password = 'synthetic-billing-gate-password';
+  const users = [];
+  for (const username of ['billing-pilot-admin', 'billing-pilot-user']) {
+    const account = must(await provisionAccount({ username, password }, { env: setup.env }));
+    const loggedIn = must(await loginAccount({ username, password }, { env: setup.env }));
+    users.push({ owner: account.ownerId, cookie: 'tomorrow_session=' + loggedIn.token });
+  }
+  const [admin, ordinary] = users;
+  const root = 'https://tomorrow.test/api/admin/billing';
+  const key = (owner, id) => Buffer.from(JSON.stringify([owner, id])).toString('base64url');
+  const get = (params, cookie = admin.cookie) =>
+    GET(new Request(root + '?' + new URLSearchParams(params), { headers: { cookie } }));
+  const post = (id, action, body = {}, cookie = admin.cookie) =>
+    POST(new Request(root + '/' + id + '/' + action, {
+      method: 'POST', headers: { cookie, 'x-requested-with': 'fetch', 'content-type': 'application/json' },
+      body: JSON.stringify({ reason: '虚构验收供应商凭据', ...body }),
+    }), { params: Promise.resolve({ recordId: id, action }) });
+  const seed = (id, unknown = true) => {
+    must(setup.begin(id));
+    if (unknown) must(setup.settle(id, 'unknown'));
+    return key(ownerA, id);
+  };
+  const SQL = process.getBuiltinModule('node:sqlite').DatabaseSync;
+  const inspect = work => {
+    const db = new SQL(setup.env.TOMORROW_BILLING_DB);
+    try { return work(db); } finally { db.close(); }
+  };
+
+  await t.test('断线待核对可按 owner/requestId 查出；结算一次，重复返回已处理', async () => {
+    const id = seed('drop-confirmed');
+    const listed = must(await (await get({ owner: ownerA, requestId: 'drop-confirmed', state: 'pending' })).json());
+    assert.deepEqual(listed.records.map(row => [row.recordId, row.owner, row.state]), [[id, ownerA, 'unknown']]);
+    const first = must(await (await post(id, 'settle', { owner: ownerA })).json());
+    assert.equal(first.usage.state, 'confirmed');
+    assert.equal(first.audit.operator, admin.owner);
+    assert.equal(first.audit.decision, 'settle');
+    assert.equal(first.audit.reason, '虚构验收供应商凭据');
+    assert.ok(Number.isSafeInteger(first.audit.decidedAt));
+    const again = must(await (await post(id, 'settle', { reason: '第二次请求依据' })).json());
+    assert.equal(again.message, '已处理');
+    assert.equal(again.duplicate, true);
+    assert.deepEqual(again.audit, first.audit);
+    assert.equal((await post(id, 'release')).status, 409);
+    assert.equal(inspect(db => db.prepare('SELECT COUNT(*) AS n FROM billing_reconciliations').get().n), 1);
+    dimension(setup.remaining(), 'chat_runs', 2, 1, 0);
+  });
+
+  await t.test('断线 release 后当天额度可用于新请求', async () => {
+    const id = seed('drop-release');
+    dimension(setup.remaining(), 'chat_runs', 2, 1, 1);
+    const response = await post(id, 'release');
+    assert.equal(response.status, 200);
+    assert.equal(must(await response.json()).usage.state, 'not_sent');
+    assert.equal(must(await (await post(id, 'release')).json()).duplicate, true);
+    dimension(setup.remaining(), 'chat_runs', 2, 1, 0);
+    must(setup.begin('retry-with-new-id'));
+  });
+
+  await t.test('普通用户拿到他人 ID 也看不到存在性，管理员指定错误 owner 返回 403', async () => {
+    const id = key(ownerA, 'retry-with-new-id');
+    assert.equal((await get({ owner: ownerA }, ordinary.cookie)).status, 403);
+    const known = await post(id, 'settle', {}, ordinary.cookie);
+    const absent = await post(key(ownerA, 'missing'), 'settle', {}, ordinary.cookie);
+    assert.equal(known.status, 403);
+    assert.equal(absent.status, 403);
+    assert.deepEqual(await known.json(), await absent.json());
+    assert.equal((await post(id, 'settle', { owner: ordinary.owner })).status, 403);
+  });
+
+  await t.test('仍在生成的请求禁止手工处理，预占保留', async () => {
+    const id = key(ownerA, 'retry-with-new-id');
+    for (const action of ['settle', 'release']) {
+      const response = await post(id, action);
+      assert.equal(response.status, 409);
+      assert.equal((await response.json()).code, 'billing.in_progress');
+    }
+    dimension(setup.remaining(), 'chat_runs', 2, 1, 1);
+    must(setup.settle('retry-with-new-id', 'not_sent'));
+  });
+
+  await t.test('账本或审计写入出错，核对状态和额度同时回滚', async () => {
+    const id = seed('drop-rollback');
+    for (const [table, verb] of [['billing_periods', 'UPDATE'], ['billing_reconciliations', 'INSERT']]) {
+      inspect(db => db.exec('CREATE TRIGGER reject_gate BEFORE ' + verb + ' ON ' + table
+        + " BEGIN SELECT RAISE(ABORT, 'fixture failure'); END;"));
+      try {
+        assert.equal((await post(id, 'settle')).status, 503);
+        const result = must(await (await get({ owner: ownerA, requestId: 'drop-rollback' })).json());
+        assert.equal(result.records[0].state, 'unknown');
+        dimension(setup.remaining(), 'chat_runs', 2, 1, 1);
+        assert.equal(inspect(db => db.prepare('SELECT COUNT(*) AS n FROM billing_reconciliations WHERE request_id = ?')
+          .get('drop-rollback').n), 0);
+      } finally {
+        inspect(db => db.exec('DROP TRIGGER reject_gate'));
+      }
+    }
+    assert.equal((await post(id, 'settle')).status, 200);
+    dimension(setup.remaining(), 'chat_runs', 2, 2, 0);
+  });
+});
 const ownerA = 'owner-billing-fixture-a';
 const ownerB = 'owner-billing-fixture-b';
 const time = Date.parse('2026-12-01T15:59:59.900Z');

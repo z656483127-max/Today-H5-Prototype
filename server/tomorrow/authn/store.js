@@ -9,8 +9,8 @@ const SCHEMA = [
   'display_name TEXT, last_login_at INTEGER, created_at INTEGER',
   ') STRICT;',
   'CREATE TABLE IF NOT EXISTS sessions (',
-  'owner_id TEXT PRIMARY KEY REFERENCES accounts(owner_id),',
-  'token_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL',
+  'owner_id TEXT NOT NULL REFERENCES accounts(owner_id),',
+  'token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL',
   ') STRICT;',
   'CREATE TABLE IF NOT EXISTS audit_logs (',
   'id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor_owner_id TEXT,',
@@ -109,11 +109,24 @@ export function sessionFor(db, tokenHash, now) {
   ).get(tokenHash, now);
 }
 
-export function replaceSession(db, ownerId, tokenHash, expiresAt) {
-  db.prepare(
-    'INSERT INTO sessions (owner_id, token_hash, expires_at) VALUES (?, ?, ?) '
-    + 'ON CONFLICT(owner_id) DO UPDATE SET token_hash = excluded.token_hash, expires_at = excluded.expires_at',
-  ).run(ownerId, tokenHash, expiresAt);
+export function addSession(db, ownerId, tokenHash, expiresAt, now) {
+  // The caller holds a write transaction. Existing cookies survive the schema upgrade.
+  if (db.prepare('PRAGMA table_info(sessions)').all().some(column => column.name === 'owner_id' && column.pk)) {
+    db.exec(`
+      CREATE TABLE sessions_multi (
+        owner_id TEXT NOT NULL REFERENCES accounts(owner_id),
+        token_hash TEXT PRIMARY KEY,
+        expires_at INTEGER NOT NULL
+      ) STRICT;
+      INSERT INTO sessions_multi (owner_id, token_hash, expires_at)
+        SELECT owner_id, token_hash, expires_at FROM sessions;
+      DROP TABLE sessions;
+      ALTER TABLE sessions_multi RENAME TO sessions;
+    `);
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS sessions_by_owner ON sessions(owner_id, expires_at)');
+  db.prepare('DELETE FROM sessions WHERE owner_id = ? AND expires_at <= ?').run(ownerId, now);
+  db.prepare('INSERT INTO sessions (owner_id, token_hash, expires_at) VALUES (?, ?, ?)').run(ownerId, tokenHash, expiresAt);
 }
 
 export function revokeSessions(db, ownerId) {

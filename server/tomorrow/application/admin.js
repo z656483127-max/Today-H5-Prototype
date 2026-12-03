@@ -11,6 +11,8 @@ import {
   transaction, updateAccountPassword, updateAccountStatus, withAuthDatabase,
 } from '../authn/store.js';
 
+export { listBillingRecords, reconcileBillingRecord } from '../billingLedger.js';
+
 const BCRYPT_COST = 12;
 
 const fail = (status, code, error) => ({ ok: false, status, code, error });

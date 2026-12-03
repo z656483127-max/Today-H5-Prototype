@@ -5,7 +5,7 @@ import {
   allowsLoopbackHttp, AUTHN_COOKIE, authnDbPath, authnEnabled, normalizeUsername, requestOrigin, SESSION_TTL_SECONDS, validPassword,
 } from './config.js';
 import {
-  accountFor, ensureAdminSchema, replaceSession, sessionFor, transaction, updateAccountRole, withAuthDatabase,
+  accountFor, addSession, ensureAdminSchema, revokeSessions, sessionFor, transaction, updateAccountRole, withAuthDatabase,
 } from './store.js';
 
 export { authnEnabled } from './config.js';
@@ -152,8 +152,9 @@ export async function loginAccount({ username, password }, { env = process.env, 
       if (current?.role === 'user' && normalizeUsername(env.BOOTSTRAP_ADMIN_USERNAME || '') === account) {
         db.prepare("UPDATE accounts SET role = 'admin' WHERE owner_id = ?").run(row.owner_id);
       }
-      replaceSession(db, row.owner_id, session.hash, now() + SESSION_TTL_SECONDS * 1000);
-      db.prepare('UPDATE accounts SET last_login_at = ? WHERE owner_id = ?').run(now(), row.owner_id);
+      const issuedAt = now();
+      addSession(db, row.owner_id, session.hash, issuedAt + SESSION_TTL_SECONDS * 1000, issuedAt);
+      db.prepare('UPDATE accounts SET last_login_at = ? WHERE owner_id = ?').run(issuedAt, row.owner_id);
       return { ...identityOf(row), token: session.token };
     }));
   } catch {
@@ -197,7 +198,9 @@ export async function changePassword(request, { currentPassword, newPassword }, 
       const current = sessionFor(db, hash, now());
       if (current?.owner_id !== row.owner_id || current.password_hash !== row.password_hash) return unauthorized();
       db.prepare('UPDATE accounts SET password_hash = ? WHERE owner_id = ?').run(passwordHash, row.owner_id);
-      replaceSession(db, row.owner_id, session.hash, now() + SESSION_TTL_SECONDS * 1000);
+      revokeSessions(db, row.owner_id);
+      const issuedAt = now();
+      addSession(db, row.owner_id, session.hash, issuedAt + SESSION_TTL_SECONDS * 1000, issuedAt);
       return { ...identity, token: session.token };
     }));
   } catch {

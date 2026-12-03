@@ -94,6 +94,7 @@ async function callGuardian({ state, name, url, token, fetchImpl = fetch }) {
 async function start() {
   const root = path.resolve(__dirname, '..');
   require('@next/env').loadEnvConfig(root);
+  require('../app/api/health/release.cjs').logRelease(root);
   process.env.TZ = 'Asia/Shanghai';
   const config = runtimeConfig();
   const next = require('next');

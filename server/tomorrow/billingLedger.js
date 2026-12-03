@@ -265,6 +265,94 @@ export function settleUsageDispatch({ actor, requestId, state, actualUnits, env 
   }
 }
 
+
+const RECONCILIATION_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS billing_reconciliations (
+    actor TEXT NOT NULL,
+    request_id TEXT NOT NULL,
+    operator TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('settle', 'release')),
+    decided_at INTEGER NOT NULL,
+    PRIMARY KEY (actor, request_id),
+    FOREIGN KEY (actor, request_id) REFERENCES billing_dispatches (actor, request_id)
+  ) STRICT;
+`;
+
+const recordIdFor = (actor, requestId) => Buffer.from(JSON.stringify([actor, requestId])).toString('base64url');
+
+function recordKey(recordId) {
+  if (typeof recordId !== 'string' || recordId.length > 4096 || !/^[A-Za-z0-9_-]+$/u.test(recordId)) return null;
+  try {
+    const fields = JSON.parse(Buffer.from(recordId, 'base64url').toString('utf8'));
+    if (!Array.isArray(fields) || fields.length !== 2 || !fields.every(validIdentity)) return null;
+    return recordIdFor(...fields) === recordId ? fields : null;
+  } catch {
+    return null;
+  }
+}
+
+export function listBillingRecords({ owner, requestId, state = 'pending' } = {}, { env = process.env } = {}) {
+  if ((owner !== undefined && !validIdentity(owner)) || (requestId !== undefined && !validIdentity(requestId))
+    || (state !== 'pending' && state !== 'dispatching' && !BILLING_STATES.has(state))) return invalidInput();
+  try {
+    const filePath = billingPath(env);
+    if (!exists(filePath)) return { ok: true, records: [], truncated: false };
+    const records = useDatabase(filePath, { write: false }, (db) => db.prepare(`
+      SELECT d.*, p.period_end FROM billing_dispatches d
+      JOIN billing_periods p USING (actor, dimension, period_start)
+      WHERE d.state = ? AND (? IS NULL OR d.actor = ?) AND (? IS NULL OR d.request_id = ?)
+      ORDER BY d.updated_at DESC, d.actor, d.request_id LIMIT 101
+    `).all(state === 'pending' ? 'unknown' : state, owner ?? null, owner ?? null, requestId ?? null, requestId ?? null));
+    return { ok: true, truncated: records.length > 100, records: records.slice(0, 100).map(row => ({
+      recordId: recordIdFor(row.actor, row.request_id),
+      owner: row.actor,
+      ...mapDispatch(row),
+    })) };
+  } catch {
+    return unavailable();
+  }
+}
+
+export function reconcileBillingRecord({ recordId, owner, decision, reason, operator } = {},
+  { env = process.env, now = Date.now() } = {}) {
+  const key = recordKey(recordId);
+  if (!key || !validIdentity(operator) || !validTime(now) || !['settle', 'release'].includes(decision)
+    || typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) return invalidInput();
+  const [actor, requestId] = key;
+  if (owner !== undefined && owner !== actor) return fail(403, 'owner_mismatch', '记录与指定账号不一致');
+  try {
+    const filePath = billingPath(env);
+    if (!exists(filePath)) return notFound();
+    return useDatabase(filePath, { write: true }, (db) => {
+      const row = dispatchOf(db, actor, requestId);
+      if (!row) return notFound();
+      if (row.state === 'dispatching') return fail(409, 'in_progress', '生成中，不能核对');
+      db.exec(RECONCILIATION_SCHEMA);
+      const prior = db.prepare(`
+        SELECT operator, reason, decision, decided_at AS decidedAt
+        FROM billing_reconciliations WHERE actor = ? AND request_id = ?
+      `).get(actor, requestId);
+      if (prior) {
+        if (prior.decision !== decision) return conflict();
+        return { ok: true, duplicate: true, message: '已处理', usage: mapDispatch(row), audit: prior };
+      }
+      if (row.state !== 'unknown') return conflict();
+      const state = decision === 'settle' ? 'confirmed' : 'not_sent';
+      const result = settle(db, { actor, requestId, state, actualUnits: state === 'confirmed' ? row.units : null, now });
+      if (!result.ok) return result;
+      const audit = { operator, reason: reason.trim(), decision, decidedAt: now };
+      db.prepare(`
+        INSERT INTO billing_reconciliations (actor, request_id, operator, reason, decision, decided_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(actor, requestId, audit.operator, audit.reason, audit.decision, audit.decidedAt);
+      return { ...result, audit };
+    });
+  } catch {
+    return unavailable();
+  }
+}
+
 function remainingFor(db, actor, env, { start, end }) {
   const dimensions = {};
   for (const dimension of BILLING_DIMENSIONS) {
