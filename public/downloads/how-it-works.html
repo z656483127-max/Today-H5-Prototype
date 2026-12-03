@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow 是怎么工作的 · 一张图看懂</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;
+--b1:#2f7bff;--b2:#8b5cf6;--b3:#2fd17c;--b4:#ffb02e;--b5:#22d3ee}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;
+--b1:#0a7cff;--b2:#6d28d9;--b3:#0f9d58;--b4:#c07800;--b5:#0891b2}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em;font-weight:800;line-height:1.3}
+h1 .g{background:linear-gradient(90deg,var(--b1),var(--b2),var(--b5));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:13px;margin-bottom:24px}
+/* 大步骤块 */
+.step{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px;margin-bottom:14px;position:relative}
+.step .no{position:absolute;left:-1px;top:18px;width:5px;height:34px;border-radius:0 4px 4px 0}
+.step h2{margin:0 0 10px;font-size:17px;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.step h2 .num{display:inline-flex;width:24px;height:24px;border-radius:8px;color:#fff;font-size:12.5px;align-items:center;justify-content:center;font-weight:800;flex:none}
+.step .desc{font-size:13px;color:var(--ink3);margin:-4px 0 12px;line-height:1.6}
+.step .items{display:grid;gap:8px}
+@media(min-width:620px){.step .items.two{grid-template-columns:1fr 1fr}}
+.item{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.item b{font-size:14px;font-weight:700;display:block;margin-bottom:2px}
+.item span{font-size:12.5px;color:var(--ink2);line-height:1.6;display:block}
+.item em{font-size:10.5px;color:var(--ink3);font-style:normal;display:block;margin-top:4px;letter-spacing:.01em}
+/* 箭头 */
+.arrow{display:flex;justify-content:center;color:var(--ink3);font-size:20px;line-height:1;margin:-2px 0 10px}
+/* 闭环 */
+.loops{display:grid;gap:10px;margin-top:22px}
+@media(min-width:620px){.loops{grid-template-columns:1fr 1fr 1fr}}
+.loop{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;position:relative;overflow:hidden}
+.loop::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px}
+.loop.l1::before{background:var(--b1)}.loop.l2::before{background:var(--b2)}.loop.l3::before{background:var(--b4)}
+.loop h3{margin:0 0 5px;font-size:14px;display:flex;align-items:center;gap:6px}
+.loop .tag{font-size:10px;font-weight:800;padding:1px 8px;border-radius:999px}
+.loop.l1 .tag{background:rgba(47,123,255,.15);color:var(--b1)}
+.loop.l2 .tag{background:rgba(139,92,246,.15);color:var(--b2)}
+.loop.l3 .tag{background:rgba(255,176,46,.15);color:var(--b4)}
+.loop p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.65}
+.loop p b{color:var(--ink)}
+.foot{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);line-height:1.9}
+.foot b{color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">是怎么工作的</span></h1>
+  <div class="sub">一张图看懂：它从哪听到你、先想什么、记什么、怎么学、给你看什么</div>
+
+  <!-- 1 -->
+  <div class="step"><span class="no" style="background:var(--b5)"></span>
+    <h2><span class="num" style="background:var(--b5)">1</span>它从哪里知道事</h2>
+    <div class="desc">不是等你问才动——它一直在这些地方收集。</div>
+    <div class="items two">
+      <div class="item"><b>你说话的</b><span>打字、说语音</span><em>对话输入 / 语音转写</em></div>
+      <div class="item"><b>外面的</b><span>天气、新闻（少数派·36氪·知乎热榜）</span><em>天气 API / RSS</em></div>
+      <div class="item"><b>你给过的</b><span>让它记的事、交办的事、提到的人、日程</span><em>记忆 / 任务 / 关系 / 日历</em></div>
+      <div class="item"><b>它自己查的</b><span>每 60 秒醒一次，看到点的事、重要的事</span><em>例程 tick / 心跳</em></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <!-- 2 -->
+  <div class="step"><span class="no" style="background:var(--b1)"></span>
+    <h2><span class="num" style="background:var(--b1)">2</span>它会先想清楚 5 件事（这是它跟普通助手最大的不同）</h2>
+    <div class="desc">不是有问必答，是先判断再开口。</div>
+    <div class="items">
+      <div class="item"><b>① 你现在是什么状态</b><span>听出来你是在情绪上头、在硬撑、在反省，还是清醒决断 → 决定用什么方式回你</span><em>四声音（规则版，每次对话都跑）</em></div>
+      <div class="item"><b>② 你说全了吗</b><span>没说全 → 不反问你"到底要什么"，而是弹出选择题卡，一次问清几个关键点</span><em>六缺件 → 结构化追问卡（今天刚接）</em></div>
+      <div class="item"><b>③ 这事、这人多重要</b><span>家里的事多说两句；生意上的少说；没把握的先想清楚 → 决定分寸</span><em>关系代价（推送已接，卡片还没接）</em></div>
+      <div class="item"><b>④ 凭什么这么说</b><span>先摆你看到的事实，再给推断；推断会标"我猜"；你可以推翻它</span><em>因果链（≥3 个观察点才用，不够就不硬编）</em></div>
+      <div class="item"><b>⑤ 只看到早晚两头</b><span>推中间发生了什么，标"（我猜）…待核对"</span><em>空白预判（夜间整备在跑）</em></div>
+      <div class="item"><b>最后落到四种给法</b><span>现在给你 / 简短给你 / 晚点再给 / 先不给（留痕）</span><em>四态决策 + 场景（通勤→简短、休息→晚点）</em></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <!-- 3 -->
+  <div class="step"><span class="no" style="background:var(--b3)"></span>
+    <h2><span class="num" style="background:var(--b3)">3</span>它记下来什么</h2>
+    <div class="desc">记的东西分四种，都按你账号隔离。</div>
+    <div class="items two">
+      <div class="item"><b>你让它记的事</b><span>事实 / 偏好 / 禁忌（禁提）—— <b style="color:var(--b3)">记忆永不删除，转禁忌可恢复</b></span><em>memory.json</em></div>
+      <div class="item"><b>你交办的事</b><span>任务（排队中/执行中/完成/失败）+ 到期时间</span><em>tasks（sqlite）</em></div>
+      <div class="item"><b>你提到的人</b><span>家人 / 商务 / 同事（对话里出现"我爸""王总"就记）</span><em>关系图 core/peripheral/stranger</em></div>
+      <div class="item"><b>你的环境</b><span>日程（日历）+ 此刻场景（工作/通勤/居家/休息，你手动切）</span><em>calendar / scene</em></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <!-- 4 -->
+  <div class="step"><span class="no" style="background:var(--b4)"></span>
+    <h2><span class="num" style="background:var(--b4)">4</span>它会从你的反应里学</h2>
+    <div class="desc">你每次点一下、说一句，它都会调整——不是摆设。</div>
+    <div class="items two">
+      <div class="item"><b>你说"说短点"</b><span>以后这类都简短；这张卡当场变短（不再把卡收走）</span><em>写偏好，不是"不感兴趣"</em></div>
+      <div class="item"><b>你说"不要了"</b><span>这类不再推给你（可撤回）</span><em>反馈 → 刹车</em></div>
+      <div class="item"><b>你说"别再提"</b><span>对话、卡片、点子库、动态——所有地方都不提</span><em>禁提 → 全模块屏蔽（已实测）</em></div>
+      <div class="item"><b>你确认一条记忆</b><span>它更敢用这条判断；你纠正，它立刻改</span><em>记忆确认 → 注入对话</em></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <!-- 5 -->
+  <div class="step"><span class="no" style="background:var(--b2)"></span>
+    <h2><span class="num" style="background:var(--b2)">5</span>它给你看什么</h2>
+    <div class="desc">所有东西都带"为什么给你 / 依据是什么"。</div>
+    <div class="items two">
+      <div class="item"><b>对话</b><span>像人一样回，边打边出；要 PPT/表格/网页就真给你做出来</span><em>真流式 + 结构化呈现 + 工具</em></div>
+      <div class="item"><b>明天页</b><span>卡片流：事实块 + 为什么给你 + 四堆处置；还会主动说"我注意到…"</span><em>feed + 主动队列</em></div>
+      <div class="item"><b>任务页</b><span>任务卡片：状态、还有多久、完成/延后/恢复</span><em>任务卡片</em></div>
+      <div class="item"><b>记忆页</b><span>它记了什么、来源是什么、可确认/纠正/禁提</span><em>记忆四类</em></div>
+      <div class="item"><b>动态 / 点子库</b><span>12 条真实新闻；按你情况给建议（禁提的不出现）</span><em>RSS / LLM 建议</em></div>
+      <div class="item"><b>我的 / 语音</b><span>设置偏好；点一次一直说话（连续对话）</span><em>设置 / 语音桥</em></div>
+    </div>
+  </div>
+
+  <!-- 闭环 -->
+  <h2 style="font-size:18px;margin:30px 0 12px">它为什么会越用越懂你（三个循环）</h2>
+  <div class="loops">
+    <div class="loop l1"><h3>判断准 <span class="tag">越用越准</span></h3>
+      <p><b>判断准</b> → 你更愿意说 → 它记得更多 → <b>判断更准</b>。这就是"用得越多越懂你"。</p></div>
+    <div class="loop l2"><h3>你反馈它调整 <span class="tag">越用越顺</span></h3>
+      <p>你点"说短点/不要了" → 它记下偏好 → <b>下次直接按你的来</b>。不用每次重复要求。</p></div>
+    <div class="loop l3"><h3>打扰多了会刹车 <span class="tag">不烦你</span></h3>
+      <p>主动开口有上限；你连续不理或说"别烦我"，它 <b>自动降低主动频率</b>。</p></div>
+  </div>
+
+  <div class="foot">
+    <b>这图怎么读</b>：从上往下 = 信息流动方向（知道事 → 先判断 → 记下来 → 学反馈 → 给你看）；三个循环 = 它为什么越用越准。<br>
+    <b>对应真实系统</b>：每块下面小字是实际模块名（五层架构：信息来源 / 判断 / 存储 / 更新 / 展示），与技术版全局关联图一致。<br>
+    Tomorrow 内测版 · 2026-12-03
+  </div>
+</div>
+</body>
+</html>
