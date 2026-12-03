@@ -6853,6 +6853,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(k && /^\d/.test(k[1])){ kpis.push({n:k[1].trim(), l:k[2].trim()}); continue; }   // KPI 行
       var m = s.match(/^(?:#{1,4})\s+(.{2,60})$/);   // 小节标题
       if(m){ flushBuf(); blocks.push({type:"h", text:m[1]}); continue; }
+      /* 中文枚举：一是…/二是…/①②③/（1）——模型常用这种（实测它爱写"一是…二是…"） */
+      var cn = s.match(/^(?:[-*+]\s*)?(?:([一二三四五六七八九十])是|([①②③④⑤⑥⑦⑧]))[\s、:：]*(.{2,80})$/);
+      if(cn){
+        flushBuf();
+        var lastCn = blocks[blocks.length-1];
+        var label = cn[1] ? (cn[1] + '是') : cn[2];
+        var body = cn[3].trim();
+        if(lastCn && lastCn.type === "ul"){ lastCn.items.push((cn[1] ? label + ' ' : '') + body); }
+        else { blocks.push({type:"ul", items:[(cn[1] ? label + ' ' : '') + body]}); }
+        continue;
+      }
       if(/^(?:[-*+]|\d+[.)])\s+/.test(s)){          // 列表项
         flushBuf();
         var last = blocks[blocks.length-1];
@@ -6866,7 +6877,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     flushBuf(); flushTable();
     // 结构太少就不动（避免破坏正常短回复）
     var structCount = kpis.length + blocks.filter(function(b){ return b.type !== "p"; }).length;
-    if(structCount < 2 && !(kpis.length >= 2)){ return false; }
+    /* 门槛：有 2 个 KPI，或至少 1 个结构化块且正文不太短（否则不动，避免破坏普通回复） */
+    if(!(kpis.length >= 2 || (structCount >= 1 && text.length >= 60))){ return false; }
     var html = "";
     if(kpis.length){
       html += '<div class="msg-kpis">' + kpis.slice(0, 6).map(function(k){
@@ -10732,7 +10744,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if(ev === "turn.started"){ model = data.model || null; }
         else if(ev === "turn.completed" && data.turnId === tid){
           /* 流式完成：把结构化内容渲染成组件（KPI/清单/表格） */
-          try { renderStructured(b.txt, out); } catch(_) {}
+          try { if(renderStructured(b.txt, out)){ b.txt.setAttribute('data-structured', '1'); } } catch(_) {}
 
           /* 05：只有这个事件（服务端确认完成）才允许进入完成态（落缓存 / 反馈 / 朗读） */
           completed = true;
