@@ -3,264 +3,326 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tomorrow 全系统架构图 · 功能→模块→单元路径</title>
+<title>Tomorrow 全系统架构 · 一张图看懂</title>
 <style>
   :root {
-    --bg: #0f1218; --panel: #161b24; --panel2: #1c2230; --line: #2a3242;
-    --text: #e8ecf2; --muted: #8b95a7; --l1: #38bdf8; --l2: #f472b6;
-    --l3: #a78bfa; --l4: #fbbf24; --l5: #34d399; --accent: #60a5fa;
+    --bg: #0b0e14; --panel: #131824; --panel2: #1a2232; --line: #28324a;
+    --text: #eef2f8; --muted: #93a0b8; --dim: #66748f;
+    --l1: #38bdf8; --l2: #f472b6; --l3: #a78bfa; --l4: #fbbf24; --l5: #34d399;
+    --accent: #6ea8fe; --maxw: 1720px;
   }
   * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
+    background: var(--bg); color: var(--text);
     font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    padding: 24px 18px 60px;
+    line-height: 1.6; padding: 0 0 80px;
   }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
-  .stats {
-    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;
-  }
-  .stat {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
-    padding: 8px 12px; font-size: 12px; color: var(--muted);
-  }
-  .stat b { color: var(--text); font-size: 15px; margin-right: 4px; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 32px; }
 
-  .layer {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
-    padding: 14px 16px 16px; margin-bottom: 8px;
+  /* 顶栏 */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(11,14,20,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); padding: 12px 0 10px;
   }
-  .layer-head {
-    display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px;
-    padding-bottom: 10px; border-bottom: 1px dashed var(--line);
+  .topbar .wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { font-size: 17px; font-weight: 700; }
+  .brand span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 10px; }
+  .spacer { flex: 1; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    background: var(--panel); border-radius: 999px; padding: 4px 11px;
   }
-  .layer-tag {
-    font-weight: 700; font-size: 13px; padding: 2px 9px; border-radius: 6px;
-    color: #0b0e14;
+  .pill b { color: var(--text); }
+  button.full {
+    font: inherit; font-size: 13px; cursor: pointer; color: var(--text);
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 14px;
   }
-  .layer-name { font-size: 15px; font-weight: 600; }
-  .layer-desc { color: var(--muted); font-size: 12px; }
-  .layer-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+  button.full:hover { border-color: var(--accent); color: var(--accent); }
 
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
-  .card {
-    background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
-    padding: 10px 12px; position: relative;
-  }
-  .card .fn { font-size: 13.5px; font-weight: 600; margin-bottom: 2px; }
-  .card .zh { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
-  .card .path {
-    font-family: ui-monospace, Consolas, monospace; font-size: 10.5px;
-    color: var(--accent); background: #10141c; border: 1px solid #222b3a;
-    border-radius: 6px; padding: 4px 6px; word-break: break-all; line-height: 1.45;
-  }
-  .card .path span { color: var(--muted); }
-  .badge {
-    position: absolute; top: 8px; right: 8px; font-size: 9.5px; color: var(--muted);
-    border: 1px solid var(--line); border-radius: 999px; padding: 1px 6px;
-  }
-  .badge.p0 { color: #fca5a5; border-color: #7f1d1d; }
-  .badge.new { color: #86efac; border-color: #14532d; }
+  /* Hero */
+  .hero { padding: 40px 0 10px; }
+  .hero h1 { font-size: 30px; margin: 0 0 10px; letter-spacing: .5px; }
+  .hero p { color: var(--muted); max-width: 980px; font-size: 15px; margin: 0; }
+  .hero p b { color: var(--text); }
 
-  .arrow {
-    text-align: center; color: var(--muted); font-size: 12px; padding: 2px 0 6px;
+  /* 总览流 */
+  .flowmap { margin: 32px 0 8px; }
+  .flowmap h2, .section-h { font-size: 15px; color: var(--muted); letter-spacing: 2px; margin: 0 0 14px; font-weight: 500; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; position: relative; }
+  .step {
+    background: var(--panel); border: 1px solid var(--line); padding: 18px 18px 16px;
+    position: relative; min-height: 132px;
   }
-  .arrow b { color: var(--l4); }
+  .step:first-child { border-radius: 14px 0 0 14px; }
+  .step:last-child { border-radius: 0 14px 14px 0; }
+  .step + .step { border-left: none; }
+  .step .num {
+    font-size: 11px; font-weight: 700; letter-spacing: 1px; opacity: .95;
+    display: inline-block; padding: 2px 8px; border-radius: 5px; color: #0b0e14; margin-bottom: 10px;
+  }
+  .step .big { font-size: 16.5px; font-weight: 650; margin-bottom: 6px; }
+  .step .small { font-size: 12.5px; color: var(--muted); }
+  .step .who { font-size: 11.5px; color: var(--dim); margin-top: 8px; }
+  .step::after {
+    content: ''; position: absolute; right: -9px; top: 50%; transform: translateY(-50%) rotate(45deg);
+    width: 16px; height: 16px; background: var(--panel); border-top: 1px solid var(--line);
+    border-right: 1px solid var(--line); z-index: 2;
+  }
+  .step:last-child::after { display: none; }
 
-  .flows { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
-  .flow {
-    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  /* 分层区块 */
+  .layer-sec { margin-top: 44px; }
+  .layer-head { display: flex; align-items: flex-start; gap: 18px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .layer-badge {
+    font-size: 13px; font-weight: 800; letter-spacing: .5px; color: #0b0e14;
+    border-radius: 8px; padding: 6px 12px; margin-top: 2px; white-space: nowrap;
   }
-  .flow h3 { font-size: 13.5px; margin: 0 0 8px; }
-  .flow .chain { font-size: 12px; color: var(--muted); line-height: 1.9; }
-  .flow .chain code {
-    color: var(--accent); background: #10141c; border: 1px solid #222b3a;
-    border-radius: 5px; padding: 1px 5px; font-size: 11px;
+  .layer-title { font-size: 21px; font-weight: 700; margin: 0 0 2px; }
+  .layer-say { color: var(--muted); font-size: 14px; max-width: 900px; margin: 0; }
+  .layer-feel { margin-left: auto; font-size: 12.5px; color: var(--dim); text-align: right; min-width: 220px; }
+  .layer-feel b { color: var(--muted); font-weight: 500; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .unit {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px;
+    transition: border-color .15s; position: relative;
   }
-  .foot { color: var(--muted); font-size: 12px; margin-top: 20px; line-height: 1.8; }
-  .foot b { color: var(--text); }
+  .unit:hover { border-color: var(--accent); }
+  .unit .what { font-size: 15.5px; font-weight: 650; }
+  .unit .how { font-size: 13px; color: var(--muted); }
+  .unit .tech {
+    margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line);
+    font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; color: var(--dim);
+    word-break: break-all; line-height: 1.5;
+  }
+  .unit .tech b { color: var(--accent); font-family: inherit; font-weight: 500; }
+  .tag {
+    align-self: flex-start; font-size: 10.5px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-bottom: 2px;
+  }
+  .tag.new { color: #86efac; border-color: #14532d; }
+  .tag.live { color: #fcd34d; border-color: #713f12; }
+
+  /* 链路 */
+  .chains { margin-top: 48px; }
+  .chain-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
+  .chain {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+  }
+  .chain h3 { font-size: 14.5px; margin: 0 0 8px; }
+  .chain .desc { font-size: 13px; color: var(--muted); }
+  .chain .desc em { color: var(--text); font-style: normal; font-weight: 600; }
+
+  /* 底部 */
+  .foot { margin-top: 52px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .foot .grid { margin-top: 12px; }
+  .foot .f {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12.5px;
+  }
+  .foot .f b { color: var(--text); display: block; margin-bottom: 4px; font-size: 13px; }
+
+  @media (max-width: 1100px) {
+    .steps { grid-template-columns: 1fr; }
+    .step { border-radius: 10px !important; border-left: 1px solid var(--line) !important; }
+    .step + .step { border-top: none; }
+    .step::after { display: none; }
+    .layer-feel { margin-left: 0; text-align: left; }
+  }
   @media (prefers-color-scheme: light) {
-    :root { --bg: #f4f6fa; --panel: #fff; --panel2: #f8fafc; --line: #dbe1ea; --text: #1a2230; --muted: #5c6675; }
-    .card .path { background: #eef2f8; border-color: #dbe1ea; }
-    .flow .chain code { background: #eef2f8; border-color: #dbe1ea; }
+    :root { --bg:#f3f5fa; --panel:#fff; --panel2:#eef2f8; --line:#d8dfe9; --text:#141b27; --muted:#566175; --dim:#7a869c; }
+    .topbar { background: rgba(243,245,250,.92); }
   }
 </style>
 </head>
 <body>
-<h1>Tomorrow 全系统架构图</h1>
-<div class="sub">功能呈现 → 后端模块 → 单元路径 · 五层信息流（L1 采集 → L2 判断 → L3 存储 → L4 更新 → L5 呈现）· 反馈回流 L5→L2</div>
 
-<div class="stats">
-  <div class="stat"><b>全量</b>2229/2229</div>
-  <div class="stat"><b>反例</b>42 组全绿</div>
-  <div class="stat"><b>架构</b>13/13</div>
-  <div class="stat"><b>跨级</b>24/35（门禁 ≤40）</div>
-  <div class="stat"><b>基线</b>cdef873</div>
+<div class="topbar"><div class="wrap">
+  <div class="brand">Tomorrow 全系统架构<span>一张图看懂 · 功能 → 模块 → 单元</span></div>
+  <div class="spacer"></div>
+  <div class="pills">
+    <div class="pill">全量 <b>2229</b> 测试</div>
+    <div class="pill">反例 <b>42</b> 组全绿</div>
+    <div class="pill">架构 <b>13/13</b></div>
+    <div class="pill">跨级 <b>24/35</b></div>
+  </div>
+  <button class="full" onclick="toggleFull()">⛶ 全屏</button>
+</div></div>
+
+<div class="wrap">
+
+  <div class="hero">
+    <h1>Tomorrow 是怎么运转的</h1>
+    <p>把用户的一句话，变成<b>能记住、能判断、能主动帮忙</b>的长期陪伴。信息只有一条正道：
+      <b>材料进来 → 想明白 → 记住 → 自己更新 → 给你看</b>。每一层只跟相邻层打交道，不跳级——这就是"稳"的来源。</p>
+  </div>
+
+  <!-- 总览 -->
+  <div class="flowmap">
+    <h2>一张图看全（从上到下五层，信息只走这条路）</h2>
+    <div class="steps">
+      <div class="step"><span class="num" style="background:var(--l1)">L1 材料进来</span>
+        <div class="big">采集信息</div><div class="small">对话、语音、日历、事件、视频——把原材料收进来，只采集和打标，不判断</div>
+        <div class="who">用户感知：我说话/拍照/记日程，它都收着</div></div>
+      <div class="step"><span class="num" style="background:var(--l2)">L2 想明白</span>
+        <div class="big">判断与路由</div><div class="small">此刻是什么心情？缺了什么信息？该提醒还是闭嘴？</div>
+        <div class="who">用户感知：它像懂我，回答在点上</div></div>
+      <div class="step"><span class="num" style="background:var(--l3)">L3 记住</span>
+        <div class="big">存储与留痕</div><div class="small">记忆分档存、版本可回溯、超长自动截断、账本可对账</div>
+        <div class="who">用户感知：它记得住，也不会记乱</div></div>
+      <div class="step"><span class="num" style="background:var(--l4)">L4 自己更新</span>
+        <div class="big">进化与状态机</div><div class="small">趁你睡觉整理记忆、到点主动开口、该推送才推送</div>
+        <div class="who">用户感知：它会自己"长脑子"，不是死工具</div></div>
+      <div class="step"><span class="num" style="background:var(--l5)">L5 给你看</span>
+        <div class="big">呈现与克制</div><div class="small">聊天、今天卡片、情绪形象、管理后台——所见即所得</div>
+        <div class="who">用户感知：界面顺手，不打扰</div></div>
+    </div>
+  </div>
+
+  <!-- L1 -->
+  <div class="layer-sec">
+    <div class="layer-head">
+      <span class="layer-badge" style="background:var(--l1)">L1</span>
+      <div><h3 class="layer-title">信息来源层 · 把材料收进来</h3>
+        <p class="layer-say">用户的每一种表达方式都是原材料。这一层只负责"收到 + 打标签"，不判断、不存储，保证判断层的输入干净。</p></div>
+      <div class="layer-feel"><b>用户能感知：</b>我说话、拍视频、记日程、开语音，它都能接住</div>
+    </div>
+    <div class="grid">
+      <div class="unit"><span class="tag">日常</span><div class="what">你说的话</div><div class="how">每条消息、每次对话，作为最基本的信息来源</div><div class="tech"><b>app/api/chat/route.js</b> → chat/turn.js</div></div>
+      <div class="unit"><span class="tag">日常</span><div class="what">语音速记</div><div class="how">录一段话 → 转成文字 → 当事件收进来</div><div class="tech"><b>voice-bridge(8091)</b> · application/voiceNotes.js</div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">摄像头画面</div><div class="how">一秒一帧抓取，用完即清，不长期留</div><div class="tech"><b>application/videoFrames.js</b> · api/voice/frames</div></div>
+      <div class="unit"><span class="tag">基础</span><div class="what">时间换算</div><div class="how">"明天下午三点"→ 统一算成几点到期（唯一算法，不各算各的）</div><div class="tech"><b>server/tomorrow/dueTime.js</b></div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">条件判断</div><div class="how">什么时间、什么场景、什么状态才触发——统一成一个引擎</div><div class="tech"><b>server/tomorrow/conditionEngine.js</b></div></div>
+      <div class="unit"><span class="tag">日常</span><div class="what">日历与录音</div><div class="how">提醒 → 录音 → 事后对照，让日程闭环</div><div class="tech"><b>calendarRecording.js</b> · calendarRelationTime.js</div></div>
+      <div class="unit"><span class="tag">日常</span><div class="what">行为事件</div><div class="how">你做了什么（点开/忽略/完成）都记成事件并打标</div><div class="tech"><b>events/</b> · insightL1.js</div></div>
+    </div>
+  </div>
+
+  <!-- L2 -->
+  <div class="layer-sec">
+    <div class="layer-head">
+      <span class="layer-badge" style="background:var(--l2)">L2</span>
+      <div><h3 class="layer-title">分类判断层 · 想明白</h3>
+        <p class="layer-say">系统的"脑子"。判断一件事：值不值得记、此刻该说什么、还缺什么信息、这话说出去代价多大。判断错了，后面全错。</p></div>
+      <div class="layer-feel"><b>用户能感知：</b>同一句"我不干了"，它知道我是发牢骚还是真决定</div>
+    </div>
+    <div class="grid">
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">听懂此刻的心情</div><div class="how">同一句话分辨四种声音：撑着演、情绪上头、自己在反省、清醒决断——不同声音用不同方式回</div><div class="tech"><b>application/voiceDetect.js</b></div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">发现你没说全的事</div><div class="how">你说"把客厅装一下"，它发现你还缺标准、验收人、预算——先问清楚，不瞎给方案</div><div class="tech"><b>application/gapDetect.js</b>（含多轮补齐）</div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">看场合说话</div><div class="how">家里的事宁可多说，生意上的事宁可少说，心情的事想清楚再说</div><div class="tech"><b>application/relationCost.js</b></div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">给你一条想通的线</div><div class="how">不说"你该早睡"，而是说"深睡少了→白天硬撑→情绪容易炸"——给依据不给结论</div><div class="tech"><b>application/causalChain.js</b></div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">猜你没说那段</div><div class="how">只看到早晚两头，推出中间发生了什么（并标"这是猜的"）</div><div class="tech"><b>application/gapInfer.js</b></div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">值不值得记</div><div class="how">规则先筛（明确值得/不值得），拿不准再问模型——省成本又不漏</div><div class="tech"><b>memory/judgeModel.js</b></div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">该不该开口</div><div class="how">到点/搁置/值得说 → 再判断克制，防止打扰</div><div class="tech"><b>brakePolicy.js</b> · brake.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">用哪个模型</div><div class="how">按任务难度分配：简单用便宜模型，复杂才用大模型</div><div class="tech"><b>billing/providerDispatch.js</b> · lib/llm.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">给多少记忆</div><div class="how">记忆多时自动给"精简版"，避免塞爆上下文</div><div class="tech"><b>contextDecision.js</b> · memory/inject.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">两步答好</div><div class="how">先选场景（工作/通勤/居家/休息），再按场景组织回答</div><div class="tech"><b>application/chat.js</b> · recipeRewrite.js</div></div>
+    </div>
+  </div>
+
+  <!-- L3 -->
+  <div class="layer-sec">
+    <div class="layer-head">
+      <span class="layer-badge" style="background:var(--l3)">L3</span>
+      <div><h3 class="layer-title">存储层 · 记住</h3>
+        <p class="layer-say">记忆要记得住，也要经得起查。分层存、版本可回溯、超长自动截断、每一笔花费都有账本。</p></div>
+      <div class="layer-feel"><b>用户能感知：</b>它一直记得我，换手机也不丢；给我的信息不会张冠李戴</div>
+    </div>
+    <div class="grid">
+      <div class="unit"><span class="tag">核心</span><div class="what">每个人的数据分开存</div><div class="how">账号之间物理隔离，谁也看不到谁的</div><div class="tech"><b>server/store/</b> · authn/store.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">记忆分三档</div><div class="how">常用的常驻眼前、不常用的进目录、需要时再检索——像人脑一样分优先级</div><div class="tech"><b>memory/tier.js</b> · memory/retrieve.js</div></div>
+      <div class="unit"><span class="tag">安全</span><div class="what">改动留痕</div><div class="how">每次改记忆都有哈希链，能查是谁什么时候改的</div><div class="tech"><b>fourHashes.js</b></div></div>
+      <div class="unit"><span class="tag">安全</span><div class="what">历史版本</div><div class="how">改过的记忆保留旧版本，说错了能回滚</div><div class="tech"><b>memory.js</b>（版本链）</div></div>
+      <div class="unit"><span class="tag">安全</span><div class="what">超长自动压缩</div><div class="how">内容太长时保留头尾关键部分，防止系统崩</div><div class="tech"><b>memory/chatContext.js</b></div></div>
+      <div class="unit"><span class="tag">计费</span><div class="what">花费账本</div><div class="how">每次模型调用记一笔：预占→结算→对账，断线也能查到</div><div class="tech"><b>server/tomorrow/billingLedger.js</b></div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">彻底删除</div><div class="how">删账号时把它所有数据一起清干净，不留残渣</div><div class="tech"><b>application/admin.js</b>（purge）</div></div>
+    </div>
+  </div>
+
+  <!-- L4 -->
+  <div class="layer-sec">
+    <div class="layer-head">
+      <span class="layer-badge" style="background:var(--l4)">L4</span>
+      <div><h3 class="layer-title">更新层 · 自己更新</h3>
+        <p class="layer-say">这是它"活"起来的地方——不用你催，它趁你睡觉整理记忆，到点主动提醒你，重要的事才推送。</p></div>
+      <div class="layer-feel"><b>用户能感知：</b>第二天它像想清楚了事；该提醒时真提醒，不该打扰时安静</div>
+    </div>
+    <div class="grid">
+      <div class="unit"><span class="tag live">已激活</span><div class="what">趁你睡觉想一遍</div><div class="how">凌晨自动整理当天记忆：刷新、压缩、清理过期，可回滚</div><div class="tech"><b>nightlyRunner.js</b> · api/nightly/run</div></div>
+      <div class="unit"><span class="tag live">已激活</span><div class="what">该说话时说话</div><div class="how">到期的事、搁置的承诺、值得推进的机会——判断后才开口，不啰嗦</div><div class="tech"><b>proactiveSpeak.js</b> · api/proactive/ask</div></div>
+      <div class="unit"><span class="tag live">已修</span><div class="what">推送守护</div><div class="how">到期任务进候选、预占超时释放、同一件事不重复推</div><div class="tech"><b>pushGuardian.js</b> · pushService.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">任务状态流转</div><div class="how">确认→执行→完成/失败，每一步有状态，断点能恢复</div><div class="tech"><b>taskWorker.js</b> · plans.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">从对话里学</div><div class="how">聊着聊着抽出值得记的，等你确认后入库</div><div class="tech"><b>memoryExtract.js</b> · extractConfirmation.js</div></div>
+      <div class="unit"><span class="tag">核心</span><div class="what">跨天更新</div><div class="how">同一件事的新进展覆盖旧状态，不会记岔</div><div class="tech"><b>nightlyRunner.js</b>（refresh/expire）</div></div>
+    </div>
+  </div>
+
+  <!-- L5 -->
+  <div class="layer-sec">
+    <div class="layer-head">
+      <span class="layer-badge" style="background:var(--l5)">L5</span>
+      <div><h3 class="layer-title">呈现层 · 给你看</h3>
+        <p class="layer-say">用户能摸到的所有界面。呈现之前还要过一道"克制"——不该出现的不出现。</p></div>
+      <div class="layer-feel"><b>用户能感知：</b>聊天流畅、卡片顺手、后台能管账号，登录不卡壳</div>
+    </div>
+    <div class="grid">
+      <div class="unit"><span class="tag live">已验收</span><div class="what">聊天三条路</div><div class="how">信息不全时直接问、信息够了真流式回答、改任务时先确认</div><div class="tech"><b>chat/reply.js</b> · turn.js · public/tomorrow.html</div></div>
+      <div class="unit"><span class="tag">日常</span><div class="what">今天卡片流</div><div class="how">把今天的事整理成卡片，一眼看完</div><div class="tech"><b>application/feed.js</b> · api/feed</div></div>
+      <div class="unit"><span class="tag new">本阶段</span><div class="what">情绪形象</div><div class="how">情绪变化实时反映在形象上，不做作</div><div class="tech"><b>emotion.js</b> · public/tomorrow.html</div></div>
+      <div class="unit"><span class="tag">入口</span><div class="what">用户登录页</div><div class="how">账号密码登录 → 进产品；记住我 30 天</div><div class="tech"><b>public/user-login.html</b> · api/auth/login/password</div></div>
+      <div class="unit"><span class="tag">管理</span><div class="what">管理后台</div><div class="how">建号、重置密码、停用、删除、看审计——管理员用</div><div class="tech"><b>app/admin/</b> · api/admin/</div></div>
+      <div class="unit"><span class="tag">安全</span><div class="what">权限门禁</div><div class="how">没登录进不来，管理员才能进后台</div><div class="tech"><b>middleware.js</b></div></div>
+      <div class="unit"><span class="tag">入口</span><div class="what">管理端登录</div><div class="how">/login → /admin，和用户登录分开两个入口</div><div class="tech"><b>app/login/</b> · api/tomorrow/authn/</div></div>
+    </div>
+  </div>
+
+  <!-- 链路 -->
+  <div class="chains">
+    <h2 class="section-h">六条关键链路（系统怎么"动起来"）</h2>
+    <div class="chain-grid">
+      <div class="chain"><h3>① 主数据流：信息的唯一正道</h3>
+        <div class="desc">材料进来 <em>→</em> 想明白 <em>→</em> 记住 <em>→</em> 自己更新 <em>→</em> 给你看。<br>每层只找相邻层，不跳级——跳级就会出"记错了/答歪了"的怪问题。</div></div>
+      <div class="chain"><h3>② 用户反馈回流</h3>
+        <div class="desc">你纠正它 → 反馈回到判断层重新评估。<br>你忽略的、改掉的，也是信号（不用专门说"别推"）。</div></div>
+      <div class="chain"><h3>③ 聊天三条路（本阶段交付）</h3>
+        <div class="desc">信息不全 <em>→</em> 直接问你（不花一次模型钱）<br>信息够了 <em>→</em> 真模型边想边答<br>要改任务 <em>→</em> 先给预览再确认</div></div>
+      <div class="chain"><h3>④ 夜间整理（已激活）</h3>
+        <div class="desc">凌晨 <em>→</em> 自动整理当天记忆 <em>→</em> 存回 <em>→</em> 第二天回答更准。<br>整理可回滚，出错能退回。</div></div>
+      <div class="chain"><h3>⑤ 到点提醒</h3>
+        <div class="desc">到期任务进入候选 <em>→</em> 判断该不该说 <em>→</em> 预占防重复 <em>→</em> 推给你。<br>同一件事当天只推一次，超时自动释放重试。</div></div>
+      <div class="chain"><h3>⑥ 花费对账（本批做）</h3>
+        <div class="desc">断线了 → 花费先"待核对" → 管理员查得到 → 确认结算或释放。<br>处理一次就生效一次，不会重复扣。</div></div>
+    </div>
+  </div>
+
+  <!-- 底部 -->
+  <div class="foot">
+    <h2 class="section-h">怎么理解这套系统（点线面体）</h2>
+    <div class="grid">
+      <div class="f"><b>点 = 一个功能</b>比如"判断该不该开口"</div>
+      <div class="f"><b>线 = 一条链路</b>比如"聊天三条路"从进到出</div>
+      <div class="f"><b>面 = 一个模块</b>比如整个"判断系统"</div>
+      <div class="f"><b>体 = 一个子系统</b>比如"记忆体"=判断+存储+更新</div>
+      <div class="f"><b>单元 = 一层</b>比如 L2 判断层</div>
+      <div class="f"><b>系统 = 整体</b>你看到的 Tomorrow</div>
+    </div>
+    <p style="margin-top:16px">架构管"层与层怎么摆"，机制管"每层里干什么"。<br>一句话记住：<b>材料进来 → 想明白 → 记住 → 自己更新 → 给你看</b>，每一步都不跳级。</p>
+  </div>
+
 </div>
 
-<!-- L1 -->
-<div class="layer">
-  <div class="layer-head">
-    <span class="layer-tag" style="background:var(--l1)">L1</span>
-    <span class="layer-name">信息来源层</span>
-    <span class="layer-desc">采集与外部触角 · 只采集+打标，不判断不存储</span>
-    <span class="layer-count">7 类输入</span>
-  </div>
-  <div class="cards">
-    <div class="card"><div class="fn">对话输入</div><div class="zh">用户消息进入判断链</div>
-      <div class="path">app/api/chat/route.js → server/tomorrow/chat/turn.js</div></div>
-    <div class="card"><div class="fn">语音笔记 B2</div><div class="zh">录音→ASR→事件</div>
-      <div class="path">voice-bridge(8091) · application/voiceNotes.js · voiceNoteStore</div></div>
-    <div class="card"><div class="fn">视频帧 M1/M2</div><div class="zh">1FPS 帧捕获+清理</div>
-      <div class="path">application/videoFrames.js · public/video-frames.js · api/tomorrow/voice/frames</div></div>
-    <div class="card"><div class="fn">任务时间锚 D7</div><div class="zh">when→dueAt 唯一计算</div>
-      <div class="path">server/tomorrow/dueTime.js（共享契约）</div></div>
-    <div class="card"><div class="fn">条件触发 F3</div><div class="zh">时间窗/到期/场景/状态</div>
-      <div class="path">server/tomorrow/conditionEngine.js</div></div>
-    <div class="card"><div class="fn">日历录音 O9</div><div class="zh">提醒→录音→对照</div>
-      <div class="path">calendarRecording.js · calendarRelationTime.js</div></div>
-    <div class="card"><div class="fn">事件/行为打标 A9</div><div class="zh">事件入库+5 种打标</div>
-      <div class="path">events/（ingest·record·tagger·identity）· insightL1.js</div></div>
-  </div>
-</div>
-<div class="arrow">▼ <b>信息流转</b> L1 → L2（原始材料进判断，不越级）</div>
-
-<!-- L2 -->
-<div class="layer">
-  <div class="layer-head">
-    <span class="layer-tag" style="background:var(--l2)">L2</span>
-    <span class="layer-name">分类判断层</span>
-    <span class="layer-desc">核心判断与路由 · 决定"记不记/说不说/怎么答"</span>
-    <span class="layer-count">10 个判断单元</span>
-  </div>
-  <div class="cards">
-    <div class="card"><span class="badge new">本阶段</span><div class="fn">四声音 voiceDetect</div><div class="zh">此刻谁在说话（社会/情绪/觉察/全局）</div>
-      <div class="path">application/voiceDetect.js</div></div>
-    <div class="card"><span class="badge new">本阶段</span><div class="fn">六缺件 gapDetect</div><div class="zh">缺件识别+多轮状态勾销</div>
-      <div class="path">application/gapDetect.js（trackTaskGaps）</div></div>
-    <div class="card"><span class="badge new">本阶段</span><div class="fn">关系代价 relationCost</div><div class="zh">家/生意/心情 三尺度</div>
-      <div class="path">application/relationCost.js</div></div>
-    <div class="card"><span class="badge new">本阶段</span><div class="fn">因果链 causalChain</div><div class="zh">给依据不给结论</div>
-      <div class="path">application/causalChain.js</div></div>
-    <div class="card"><span class="badge new">本阶段</span><div class="fn">空白预判 gapInfer</div><div class="zh">前后两头推中间</div>
-      <div class="path">application/gapInfer.js</div></div>
-    <div class="card"><div class="fn">记忆判定 D1</div><div class="zh">规则快筛+模型深判双轨</div>
-      <div class="path">memory/judgeModel.js</div></div>
-    <div class="card"><div class="fn">主动克制 D3</div><div class="zh">该不该开口/刹车</div>
-      <div class="path">brakePolicy.js · brake.js</div></div>
-    <div class="card"><div class="fn">模型路由 O5</div><div class="zh">分配供应商/模型</div>
-      <div class="path">billing/providerDispatch.js · lib/llm.js</div></div>
-    <div class="card"><div class="fn">注入判定 C5</div><div class="zh">Full/Lean 降级路由</div>
-      <div class="path">contextDecision.js · memory/inject.js</div></div>
-    <div class="card"><div class="fn">两阶段加工 A6</div><div class="zh">场景选择→配方重写</div>
-      <div class="path">application/chat.js · recipeRewrite.js</div></div>
-  </div>
-</div>
-<div class="arrow">▼ <b>状态存储/版本迭代</b> L2 → L3（判定结果落库，不回头改 L1）</div>
-
-<!-- L3 -->
-<div class="layer">
-  <div class="layer-head">
-    <span class="layer-tag" style="background:var(--l3)">L3</span>
-    <span class="layer-name">存储层</span>
-    <span class="layer-desc">数据沉淀与时空解耦 · 持久化/留痕/截断/账本</span>
-    <span class="layer-count">7 个存储件</span>
-  </div>
-  <div class="cards">
-    <div class="card"><div class="fn">结构化持久化 N3/N4</div><div class="zh">SQLite+JSON 回退 · owner 隔离</div>
-      <div class="path">server/store/（sqlite.js·json.js）· authn/store.js</div></div>
-    <div class="card"><div class="fn">记忆三档 C2</div><div class="zh">resident/index/never + 按需检索</div>
-      <div class="path">memory.js · memory/tier.js · memory/retrieve.js</div></div>
-    <div class="card"><div class="fn">四哈希留痕 A5</div><div class="zh">篡改检测+回溯</div>
-      <div class="path">server/tomorrow/fourHashes.js</div></div>
-    <div class="card"><div class="fn">版本历史 C7</div><div class="zh">memory CAS 版本链</div>
-      <div class="path">memory.js（appendMemoryVersion）</div></div>
-    <div class="card"><div class="fn">强制截断 P6</div><div class="zh">1MiB 头60%+尾40%</div>
-      <div class="path">memory/chatContext.js（fitChatContext）</div></div>
-    <div class="card"><div class="fn">计费账本</div><div class="zh">预占/结算/待核对记录</div>
-      <div class="path">server/tomorrow/billingLedger.js</div></div>
-    <div class="card"><span class="badge">本阶段</span><div class="fn">purge 逐域清除</div><div class="zh">删除账号业务数据</div>
-      <div class="path">application/admin.js（purgeUser）</div></div>
-  </div>
-</div>
-<div class="arrow">▼ <b>输出最新态</b> L3 → L4（演进读状态，产物回 L2/L5）</div>
-
-<!-- L4 -->
-<div class="layer">
-  <div class="layer-head">
-    <span class="layer-tag" style="background:var(--l4)">L4</span>
-    <span class="layer-name">更新层</span>
-    <span class="layer-desc">动态演进与状态机流转 · 定时/主动/推送/抽取</span>
-    <span class="layer-count">6 个更新引擎</span>
-  </div>
-  <div class="cards">
-    <div class="card"><span class="badge new">已激活</span><div class="fn">夜间重建 C3</div><div class="zh">凌晨三时间窗批量重建+回滚</div>
-      <div class="path">nightlyRunner.js · api/tomorrow/nightly/run（真执行）· rebuild（只读计划）</div></div>
-    <div class="card"><span class="badge new">已激活</span><div class="fn">主动开口 M3/O10</div><div class="zh">到期/记忆/搁置三触发+克制</div>
-      <div class="path">proactiveSpeak.js · api/tomorrow/proactive/ask</div></div>
-    <div class="card"><div class="fn">推送守护</div><div class="zh">到期判据+预占+去重+投递</div>
-      <div class="path">pushGuardian.js（duePushTargets）· pushService.js · api/tomorrow/push</div></div>
-    <div class="card"><div class="fn">状态机 B4/A8</div><div class="zh">任务 9 态流转</div>
-      <div class="path">taskWorker.js · application/plans.js · runService.js</div></div>
-    <div class="card"><div class="fn">记忆抽取链路</div><div class="zh">消息→候选→确认→落库</div>
-      <div class="path">memoryExtract.js · memory/extractConfirmation.js</div></div>
-    <div class="card"><div class="fn">跨周期更新 O12</div><div class="zh">同项目累积/新决定覆盖</div>
-      <div class="path">nightlyRunner.js（refresh/compress/expire）</div></div>
-  </div>
-</div>
-<div class="arrow">▼ <b>控制能否呈现</b> L4 → L5（克制后再呈现，不直连）</div>
-
-<!-- L5 -->
-<div class="layer">
-  <div class="layer-head">
-    <span class="layer-tag" style="background:var(--l5)">L5</span>
-    <span class="layer-name">呈现层</span>
-    <span class="layer-desc">UI 展示与克制 · 用户看到的一切</span>
-    <span class="layer-count">7 个入口</span>
-  </div>
-  <div class="cards">
-    <div class="card"><div class="fn">Chat 三路径</div><div class="zh">规则追问/真实流式/任务确认</div>
-      <div class="path">chat/reply.js · chat/turn.js（SSE）· public/tomorrow.html</div></div>
-    <div class="card"><div class="fn">Feed 卡片流 A1/A3</div><div class="zh">多 Tab+简报+卡片</div>
-      <div class="path">application/feed.js · api/tomorrow/feed</div></div>
-    <div class="card"><div class="fn">情绪呈现 O17/B3</div><div class="zh">18 柱→形象/SSE</div>
-      <div class="path">emotion.js（emotion.updated）· public/tomorrow.html</div></div>
-    <div class="card"><div class="fn">用户登录</div><div class="zh">H5 登录→产品</div>
-      <div class="path">public/user-login.html · api/auth/login/password</div></div>
-    <div class="card"><div class="fn">管理平台</div><div class="zh">用户/建号/重置/封禁/删除/审计</div>
-      <div class="path">app/admin/（users·audit）· api/admin/</div></div>
-    <div class="card"><div class="fn">权限保护</div><div class="zh">页面/API 会话门禁</div>
-      <div class="path">middleware.js</div></div>
-    <div class="card"><div class="fn">管理端登录</div><div class="zh">/login → /admin</div>
-      <div class="path">app/login/ · api/tomorrow/authn/</div></div>
-  </div>
-</div>
-
-<!-- 跨层链路 -->
-<div class="flows">
-  <div class="flow"><h3>主数据流（相邻合规）</h3>
-    <div class="chain">信息的唯一正道：<code>L1 采集</code> → <code>L2 判断</code> → <code>L3 存储</code> → <code>L4 更新</code> → <code>L5 呈现</code><br>跨级（点直接跳两层）= 架构 bug（门禁 24/35 ≤40）</div></div>
-
-  <div class="flow"><h3>用户反馈回流（相邻）</h3>
-    <div class="chain"><code>L5 呈现</code> → <code>L2 判断</code>（feedback / 刹车纠正）<br>显式反馈 + 隐式信号（忽略/修改）</div></div>
-
-  <div class="flow"><h3>Chat 三路径（本阶段）</h3>
-    <div class="chain">规则追问（<code>gapDetect</code> 零模型调用）→ 真实流式（<code>lib/llm.js</code> streamText）→ 任务确认（<code>plan/confirm</code> 唯一 taskId）<br>断流/取消：半截不保存、预占保留待核对</div></div>
-
-  <div class="flow"><h3>夜间链路（已激活）</h3>
-    <div class="chain"><code>nightly/run</code>（真执行）→ <code>nightlyRunner</code> 重建 → <code>L3 记忆</code> → 次日 <code>L2 注入</code> → <code>L5</code><br>回滚：rollbackNightly 双哈希</div></div>
-
-  <div class="flow"><h3>推送链路</h3>
-    <div class="chain"><code>L4 duePushTargets</code>（到期）→ <code>brakePolicy</code>（克制）→ <code>pushService</code>（预占 30min 释放）→ <code>L5 通知</code></div></div>
-
-  <div class="flow"><h3>对账链路（本批）</h3>
-    <div class="chain">断流 → <code>L3 billingLedger</code> 待核对 → <code>L5 管理入口</code> → settle/release（幂等+同事务+审计）</div></div>
-</div>
-
-<div class="foot">
-  <b>点线面体单元系统</b>：点=一个函数（如 gapDetect）· 线=一条链路（chat 三路径）· 面=一个模块（判断系统）· 体=子系统（记忆体=判定+存储+更新）· 单元=一层（L2 判断层）· 系统=整体 Tomorrow<br>
-  <b>架构管</b>「面/体/单元/系统」怎么摆；<b>机制管</b>「点/线」干什么。跨级（点直接跳两层）= 架构 bug。
-</div>
+<script>
+function toggleFull() {
+  if (!document.fullscreenElement) {
+    (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || function(){}).call(document.documentElement);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+  }
+}
+</script>
 </body>
 </html>
