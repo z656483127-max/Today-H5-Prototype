@@ -4282,6 +4282,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function findTask(id){ for(var i=0;i<S.tasks.length;i++){ if(S.tasks[i].id===id){ return S.tasks[i]; } } return null; }
   function deferLabel(){ return S.prefs.defer9 ? "明天 9:00" : "1 小时后"; }
   /* B9：没实际算出的判断输入一律显示「待定」，不拿写死值冒充算过 */
+  /* 判断依据取值：兼容字符串/对象（{label,value,source}），取人类可读的那层 */
+  function inputValue(v){
+    if(v == null) return '';
+    if(typeof v === 'string') return v;
+    if(typeof v === 'object') return v.label || v.value || v.text || '';
+    return String(v);
+  }
   function inputOr(v){ return v ? v : "待定"; }
   /* 显示标签说明（判断行展开 / 任务详情判断记录 / 卡片折叠区三处同）：判断输入 timing 的显示标签用「此刻」，
      不用「时机」——它算的是此刻适不适合打扰（白天、没开安静时段 → 合适）；而投递理由里的「时机未到」
@@ -5639,6 +5646,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<h3 class="fc-title">' + esc(c.title) + '</h3>' +
       /* 批次3 ④：有配方槽位时用 slot.text 作一句话概述；没有配方时保持原来的 conclusion */
       ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim() ? '<p class="conclusion">' + esc(c.recipeText || c.conclusion) + '</p>' : '') +
+      /* 事实依据区（对标 today 的 blocks）：卡片正面直接摆判断依据——四个条件做成数据格 + 一句为什么给你。
+         不下结论只摆依据，用户一眼看清"凭什么"。 */
+      '<div class="fc-facts" aria-label="这条卡片的判断依据">' +
+        [["精力", c.inputs && c.inputs.capacity], ["场合", c.inputs && c.inputs.context],
+         ["关系", c.inputs && c.inputs.relation], ["时机", c.inputs && c.inputs.timing]]
+          .filter(function(pair){ var v = String(inputValue(pair[1]) || '').trim(); return v && v !== '—' && v !== '未定' && v !== 'null'; })
+          .map(function(pair){
+            return '<div class="fc-fact"><span class="k">' + pair[0] + '</span><b>' + esc(inputValue(pair[1])) + '</b></div>';
+          }).join('') +
+      '</div>' +
+      (c.reason ? '<p class="fc-why-line">' + esc(c.reason) + '</p>' : '') +
       '<div class="card-actions fc-actions">' + primary + secondary + '</div>' +
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
@@ -11856,6 +11874,12 @@ html[data-effective="dark"] .task-card .task-act{background:#3A3A3C;border-color
 html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,138,255,.18);border-color:rgba(0,138,255,.38);color:#7cc4ff}
 .due-chip{display:inline-flex;align-items:center;font-size:12px;color:var(--color-ink-3);background:var(--color-fill);
   border:1px solid var(--color-line-soft);border-radius:var(--radius-full);padding:1px 9px;font-variant-numeric:tabular-nums}
+/* ============ 卡片事实依据区（对标 today blocks：数据格 + 为什么给你）============ */
+.fc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:8px 0 6px}
+.fc-fact{background:var(--color-fill);border:1px solid var(--color-line);border-radius:10px;padding:7px 9px;min-width:0}
+.fc-fact .k{display:block;font-size:10.5px;color:var(--color-ink-3);letter-spacing:.02em}
+.fc-fact b{display:block;font-size:12.5px;font-weight:680;color:var(--color-ink-1);margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-why-line{font-size:12px;color:var(--color-ink-2);line-height:1.5;margin:0 0 8px;padding-left:2px}
 </style>
 
 <script>
