@@ -15,7 +15,12 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:13px/1.5
 h1{font-size:20px;margin:4px 0 2px;letter-spacing:-.02em;font-weight:800}
 h1 .g{background:linear-gradient(90deg,var(--brand),var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--ink3);font-size:11px;margin-bottom:10px}
-svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.svgwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px}
+svg{width:100%;min-width:0;height:auto;display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;transition:width .2s}
+svg.zoomed{width:1150px;max-width:none}
+.zoombar{display:flex;gap:8px;margin-top:8px;justify-content:center}
+.zbtn{font-size:11.5px;padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink2);cursor:pointer;font-weight:600}
+.zbtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:10.5px;color:var(--ink3)}
 .legend span{display:flex;align-items:center;gap:4px}
 .legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
@@ -27,7 +32,7 @@ svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid
   <h1>Tomorrow <span class="g">全局关联图</span></h1>
   <div class="sub">20 信息源 → 判断 → 存储 → 更新 → 呈现 + 三条闭环 · 2026-12-03</div>
 
-  <svg viewBox="0 0 1220 1030" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tomorrow 全局关联图">
+  <div class="svgwrap"><svg id="gmap" viewBox="0 0 1220 1030" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tomorrow 全局关联图">
     <defs>
       <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
         <path d="M0,0 L10,5 L0,10 z" fill="#5b6b8c"/>
@@ -295,7 +300,11 @@ svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid
     <rect x="92" y="940" width="1084" height="58" rx="12" fill="#0f131a" stroke="#242a38"/>
     <text x="108" y="962" fill="#6c7690" font-size="10.5">图例：实线=主链路（信息正向流动） · 虚线=回路（反馈/增强/调节） · 蓝=信任复利 R1 · 紫=反馈学习 R2 · 橙=刹车 B1</text>
     <text x="108" y="982" fill="#6c7690" font-size="10.5">数据：20 源 · 回归 13/13 · 对话矩阵 7/7 · archtest 24/40 · 35/56 · 三闭环信号已累积 · 已知偏移：关系代价未进 feed、空白预判只在夜间</text>
-  </svg>
+  </svg></div>
+  <div class="zoombar">
+    <button class="zbtn on" type="button" id="zFit">适应屏幕</button>
+    <button class="zbtn" type="button" id="zBig">放大看细节</button>
+  </div>
 
   <div class="legend">
     <span><i style="background:#2f7bff"></i>R1 信任复利</span>
@@ -305,7 +314,26 @@ svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid
     <span><i style="background:#2fd17c"></i>存储/呈现</span>
     <span><i style="background:#f472b6"></i>后台/动力学</span>
   </div>
-  <div class="hint">手机上可双指缩放看全；横屏更清楚</div>
+  <div class="hint">「适应屏幕」看全貌 · 「放大看细节」可左右滑动看字</div>
+<script>
+(function(){
+  var svg = document.getElementById('gmap');
+  var fit = document.getElementById('zFit');
+  var big = document.getElementById('zBig');
+  if(!svg || !fit || !big){ return; }
+  fit.addEventListener('click', function(){
+    svg.classList.remove('zoomed');
+    fit.classList.add('on'); big.classList.remove('on');
+  });
+  big.addEventListener('click', function(){
+    svg.classList.add('zoomed');
+    big.classList.add('on'); fit.classList.remove('on');
+    var wrap = svg.parentNode;
+    var target = Math.max(0, (svg.getBoundingClientRect().width - wrap.clientWidth) / 2);
+    wrap.scrollLeft = target;
+  });
+})();
+</script>
 </div>
 </body>
 </html>
