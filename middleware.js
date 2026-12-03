@@ -132,7 +132,9 @@ export async function middleware(request) {
           status: 401, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
         });
       }
-      return NextResponse.redirect(new URL('/login?next=' + encodeURIComponent(pathname + url.search), request.url), 302);
+      // 未登录页面跳转：管理页（/admin）去管理登录页 /login；用户产品页（tomorrow.html 等）去用户登录页 user-login.html。
+      const loginPage = pathname.startsWith('/admin') ? '/login' : '/user-login.html';
+      return NextResponse.redirect(new URL(loginPage + '?next=' + encodeURIComponent(pathname + url.search), request.url), 302);
     }
   }
   if (MUSE_PATHS.has(pathname)) {
