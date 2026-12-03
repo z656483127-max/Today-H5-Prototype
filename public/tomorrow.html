@@ -2405,9 +2405,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <p class="small" id="suppressionEmpty" hidden style="margin-top:6px">没有屏蔽</p>
     </div>
 
-    <h2 class="sec-title">语音与形象</h2>
-    <div class="card">
-      <div style="display:flex;gap:14px;align-items:center">
+    <h2 class="sec-title" data-more="1">语音与形象</h2>
+    <div class="card" data-more="1">
+      <div style="display:none" aria-hidden="true">
         <span class="tav" id="avPreview" data-state="idle" role="img" aria-label="形象状态预览" style="width:64px;height:64px">
           <img src="/assets/ob-2239d67fc50e0d4b.png" alt="">
         </span>
@@ -2416,7 +2416,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           <span class="small">聆听时眼睛会放大，思考时往上看，说话时眼睛轻轻起伏，干活时眼睛往下。</span>
         </span>
       </div>
-      <div class="av-chips" style="margin-top:12px" role="group" aria-label="预览形象状态">
+      <div class="av-chips" style="margin-top:12px;display:none" role="group" aria-label="预览形象状态" aria-hidden="true">
         <button class="av-chip on" type="button" data-avstate="idle">在场</button>
         <button class="av-chip" type="button" data-avstate="listening">聆听</button>
         <button class="av-chip" type="button" data-avstate="thinking">思考</button>
@@ -2441,12 +2441,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </div>
 
     <div class="card" style="padding-top:6px;padding-bottom:6px">
-      <div style="text-align:center;color:var(--color-ink-3);font-size:11px;padding:14px 0 4px;letter-spacing:.02em">Tomorrow 内测版 · <span id="buildTag">v?</span> · <span id="buildTime">--</span></div>
       <button class="mine-row" type="button" id="logoutRow">
         <span class="t">退出登录<span class="sub">退出当前账号，回登录页换一个账号</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
     </div>
+
+    <div style="text-align:center;color:var(--color-ink-3);font-size:11px;padding:10px 0 18px;letter-spacing:.02em">Tomorrow 内测版 · <span id="buildTag">v?</span> · <span id="buildTime">--</span></div>
 
   </section>
 </div>
@@ -4143,7 +4144,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* N3 主链远程装载：打开主链页时拉后端数据（有接口地址才发；失败回落本地+显式标注） */
     if(name === "today"){ mainChainOnOpen("page-today", "page-today"); }
     if(name === "tasks"){ mainChainOnOpen("page-tasks", "page-tasks"); }
-    if(name === "memory"){ mainChainOnOpen("page-memory", "page-memory"); }
+    if(name === "memory"){ mainChainOnOpen("page-memory", "page-memory"); /* 候选列表每次进页都刷新：加载期失败/新候选到达都能补上 */ document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); }
     if(name !== "tasks"){
       detailActions.classList.remove("show");
       var dv = $("#taskDetailView"), lv = $("#taskListView");
@@ -8328,7 +8329,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   (function(){
     var moreBtn = $("#mineMore");
     if(!moreBtn){ return; }
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#page-mine .mine-row[data-more="1"], #page-mine .card[data-more="1"]'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#page-mine .mine-row[data-more="1"], #page-mine .card[data-more="1"], #page-mine .sec-title[data-more="1"]'));
     rows.forEach(function(r){ r.classList.add("mine-more-hidden"); });
     moreBtn.addEventListener("click", function(){
       var open = moreBtn.getAttribute("aria-expanded") !== "true";
