@@ -23,6 +23,11 @@ const slots = [
   ['context', '现在已经做到哪里，有哪些限制？'],
   ['subtext', '有没有没说出来的顾虑或要兼顾的要求？'],
 ];
+// 产出类指令（做 PPT/写报告/整理表格/生成文档）：用户要的是"文件"而不是"执行一件事"。
+// 缺件规则应窄化——已给标题/内容时直接产出，不再追问验收人/预算/顾虑。
+const artifactIntent = /(?:pptx?|PPTX?|幻灯片|演示(?:稿|文件)?|表格|xlsx?|excel|Excel|报告|文档|docx?|word|Word|pdf|PDF|周报|月报|清单)/u;
+const artifactContent = /(?:标题|内容|主题|大纲|要点|：|:)/u;
+
 const evidenceRules = {
   standard: /不超过\s*[\d一二三四五六七八九十百千万两]|(?:没有|不设)预算上限/u,
   executor: /(?:我|你|由[^。；，,\n]{1,12})负责/u,
@@ -104,9 +109,10 @@ function updateTaskEvidence(fields, text) {
 }
 
 const noGaps = () => ({ ok: true, triggered: false, basis: 'rule', gaps: [], questions: [] });
-function gapResult(fields, triggered = true) {
+function gapResult(fields, triggered = true, narrowSlots = null) {
   const status = field => fields.get(field) || 'pending';
-  const gaps = slots.map(([slot, defaultQuestion]) => {
+  const narrow = narrowSlots ? new Set(narrowSlots) : null;
+  const gaps = slots.filter(([slot]) => !narrow || narrow.has(slot)).map(([slot, defaultQuestion]) => {
     if (slot !== 'owner') {
       const state = status(slot);
       return { slot, state, missing: state !== 'satisfied', question: state === 'pending' ? defaultQuestion : null };
@@ -129,9 +135,14 @@ export function screenGaps({ text, context = '' } = {}) {
   }
   const followsTask = isTaskSupplement(text) && isTaskRequest(context);
   if (!isTaskRequest(text) && !followsTask) return noGaps();
+  // 产出类指令：用户要的是文件。已给标题/内容 → 不缺件（直接交给工具生成）；
+  // 未给内容 → 只问"给谁用"一个必要槽，不问验收人/预算/顾虑。
+  const artifact = artifactIntent.test(text);
+  if (artifact && artifactContent.test(text)) return noGaps();
   const fields = new Map();
   if (followsTask) updateTaskEvidence(fields, context);
   updateTaskEvidence(fields, text);
+  if (artifact) return gapResult(fields, true, ['need']);
   return gapResult(fields);
 }
 
@@ -193,6 +204,14 @@ export function trackTaskGaps(userTurns) {
     const topics = taskTopics.filter(pattern => pattern.test(text));
     const otherTopic = active && topics.length && !topics.some(topic => active.topics.includes(topic));
     const continuation = active && !otherTopic && resume.test(text);
+    // 产出类指令（做 PPT/写报告/整理表格）且已给标题/内容：这是"要文件"不是"执行任务"，
+    // 不建缺件任务、不追问（直接把原文交给工具层生成）。
+    if (request && !continuation && artifactIntent.test(text) && artifactContent.test(text)) {
+      selection = null;
+      active = null;
+      relevant = false;
+      continue;
+    }
     if (request && !continuation) {
       if (active || scopeStart !== null) scopeStart = index;
       selection = null;

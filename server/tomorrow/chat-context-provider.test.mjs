@@ -197,7 +197,7 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   const events = await submit('context-tools',text,{noTools:false});
   assert.ok(event(events,'tool.refused'));
   assert.equal(calls.length,2);
-  assert.equal(calls[0].tools.length,3);
+  assert.equal(calls[0].tools.length,5); // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）
   assert.equal(calls[1].stream,true);
   assert.equal(calls[1].tools,undefined);
   for (const body of calls) {

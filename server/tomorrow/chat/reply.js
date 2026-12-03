@@ -108,11 +108,11 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }
   const rule = questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1';
-  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions };
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, toolContext };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
-  const { messages, maxTokens, model, tools, included, questions } = reply;
+  const { messages, maxTokens, model, tools, included, questions, toolContext } = reply;
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     const text = questions.join('\n');
