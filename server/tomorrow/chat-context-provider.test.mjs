@@ -319,6 +319,8 @@ test('multi-turn task and conversation boundaries isolate earlier requirements',
   assert.doesNotMatch(prompt(), /什么样才算合格/);
   await submit('multiturn-isolation', '这个项目推进一下', { turnId: 'b' });
   assert.match(prompt(), /什么样才算合格/);
+  const modelHistory = calls.at(-1).messages.filter(message => message.role !== 'system').map(message => message.content);
+  assert.deepEqual(modelHistory, ['这个项目推进一下']);
   await submit('multiturn-isolation', '对了，换个事', { turnId: 'c' });
   assert.doesNotMatch(prompt(), /【任务缺件】/);
   await submit('multiturn-other', '标准是能验收，我自己验收', { turnId: 'd' });

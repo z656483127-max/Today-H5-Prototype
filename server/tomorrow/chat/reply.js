@@ -81,8 +81,8 @@ function judgmentGuidance(history) {
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
   if (gaps.triggered) parts.push('【当前任务范围】只使用当前任务的要求和补充，先前任务的标准、角色和缺件均不适用。已回答或已补齐的缺件跳过。');
-  if (gaps.questions.length) parts.push('【任务缺件】先用下面的澄清问题。用户补齐之前不拟方案、不声称已执行。\n' + gaps.questions.join('\n'));
-  return parts.join('\n\n');
+  if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
+  return { text: parts.join('\n\n'), firstScopedTurn: gaps.scopeStart === null ? null : turns[gaps.scopeStart] };
 }
 
 export function prepareReply({ history, replay, memory, noTools }) {
@@ -92,7 +92,8 @@ export function prepareReply({ history, replay, memory, noTools }) {
   }
   const tools = noTools ? undefined : TOOLS;
   const persona = systemPrompt();
-  const guidance = judgmentGuidance(history);
+  const { text: guidance, firstScopedTurn } = judgmentGuidance(history);
+  if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   let context = fitChatContext({ persona: guidance ? persona + '\n\n' + guidance : persona, history, memory, tools });
   if (guidance && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona, history, memory, tools });

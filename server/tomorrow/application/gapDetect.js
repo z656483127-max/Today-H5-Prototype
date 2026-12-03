@@ -130,7 +130,8 @@ export function screenGaps({ text, context = '' } = {}) {
 export function trackTaskGaps(userTurns) {
   let active = null;
   let relevant = false;
-  for (const value of userTurns) {
+  let scopeStart = null;
+  for (const [index, value] of userTurns.entries()) {
     relevant = false;
     if (typeof value !== 'string' || value.length > 2000) {
       active = null;
@@ -138,12 +139,16 @@ export function trackTaskGaps(userTurns) {
     }
     const text = value.trim();
     const switched = newTask.test(text);
-    if (switched) active = null;
+    if (switched) {
+      active = null;
+      scopeStart = index;
+    }
     const request = isTaskRequest(text);
     const topics = taskTopics.filter(pattern => pattern.test(text));
     const otherTopic = active && topics.length && !topics.some(topic => active.topics.includes(topic));
     const continuation = active && !otherTopic && resume.test(text);
     if (request && !continuation) {
+      if (active || scopeStart !== null) scopeStart = index;
       active = { fields: new Map(), topics };
       relevant = true;
     }
@@ -153,7 +158,7 @@ export function trackTaskGaps(userTurns) {
     for (const [field, state] of updates) active.fields.set(field, state);
     relevant ||= !!continuation || updates.size > 0;
   }
-  return active ? gapResult(active.fields, relevant) : noGaps();
+  return { ...(active ? gapResult(active.fields, relevant) : noGaps()), scopeStart };
 }
 
 export async function detectGaps(input = {}) {
