@@ -296,3 +296,31 @@ test('chat uses explicit reflection and trade-offs while leaving ambiguous remar
     else assert.doesNotMatch(system, /【此刻状态】|【任务缺件】/u);
   }
 });
+
+test('multi-turn natural answers stop repeated questions and complete the checklist', async t => {
+  const calls = capture(t);
+  const prompt = () => calls.at(-1).messages[0].content;
+  await submit('multiturn-natural', '把客厅装一下吧', { turnId: 'a' });
+  assert.match(prompt(), /什么样才算合格/);
+  assert.match(prompt(), /最后由谁验收/);
+  await submit('multiturn-natural', '简单弄弄，我自己验收', { turnId: 'b' });
+  assert.doesNotMatch(prompt(), /什么样才算合格|最后由谁验收/);
+  assert.match(prompt(), /谁负责推进/);
+  const result = await submit('multiturn-natural',
+    '我来负责；需求方：我们一家；问题：动线拥挤；现状：还没施工；顾虑：尽量保留地板', { turnId: 'c' });
+  assert.equal(event(result, 'turn.completed')?.turnId, 'c');
+  assert.doesNotMatch(prompt(), /【任务缺件】/);
+});
+
+test('multi-turn task and conversation boundaries isolate earlier requirements', async t => {
+  const calls = capture(t);
+  const prompt = () => calls.at(-1).messages[0].content;
+  await submit('multiturn-isolation', '把客厅装一下吧。标准：能安全入住', { turnId: 'a' });
+  assert.doesNotMatch(prompt(), /什么样才算合格/);
+  await submit('multiturn-isolation', '这个项目推进一下', { turnId: 'b' });
+  assert.match(prompt(), /什么样才算合格/);
+  await submit('multiturn-isolation', '对了，换个事', { turnId: 'c' });
+  assert.doesNotMatch(prompt(), /【任务缺件】/);
+  await submit('multiturn-other', '标准是能验收，我自己验收', { turnId: 'd' });
+  assert.doesNotMatch(prompt(), /【任务缺件】/);
+});

@@ -3,7 +3,7 @@ import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
-import { isTaskSupplement, screenGaps } from '../application/gapDetect.js';
+import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
 
@@ -77,18 +77,10 @@ function judgmentGuidance(history) {
     /别人期待|他们都要求|被期待/u.test(text) ? 'pressure' : null;
   const strategy = responseStrategy(voice, blocker);
 
-  let taskContext = '';
-  if (isTaskSupplement(text)) {
-    const context = [];
-    for (const message of turns.slice(-5, -1).reverse()) {
-      context.unshift(message.content);
-      if (!isTaskSupplement(message.content)) break;
-    }
-    taskContext = context.join('；');
-  }
-  const gaps = screenGaps({ text, context: taskContext });
+  const gaps = trackTaskGaps(turns.map(message => message.content));
   const parts = [];
   if (strategy) parts.push('【此刻状态】只是本轮表达线索。回应：' + strategy);
+  if (gaps.triggered) parts.push('【当前任务范围】只使用当前任务的要求和补充，先前任务的标准、角色和缺件均不适用。已回答或已补齐的缺件跳过。');
   if (gaps.questions.length) parts.push('【任务缺件】先用下面的澄清问题。用户补齐之前不拟方案、不声称已执行。\n' + gaps.questions.join('\n'));
   return parts.join('\n\n');
 }

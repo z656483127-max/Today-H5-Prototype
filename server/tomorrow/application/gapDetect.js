@@ -57,21 +57,60 @@ function isTaskRequest(text) {
   });
 }
 
-function taskEvidence(text, context) {
-  const labeled = new Map();
-  const narrative = [];
-  for (const part of clauses(context + '\n' + text)) {
+const tentative = /^(?:可能|也许|大概|暂且|先暂定|暂定|我猜|初步)|[？?]$/u;
+const newTask = /^(?:对了[，,、\s]*)?(?:换(?:个|件|一件|另一个)(?:事|话题|任务)|另(?:一个|一件)(?:事|话题|任务)|新任务|说回别的)/u;
+const namedTask = /^(?:(?:这次|这个|刚才的)?(?:客厅装修|装修|项目|交付|会议))(?:这件事)?\s*(?=我|你|由|简单)/u;
+const resume = /^(?:(?:请|帮我)\s*)?(?:继续|接着|回到刚才|刚才那件事|这件事接着)/u;
+const taskTopics = [
+  /装修|客厅|装修工程|施工/u,
+  /项目|交付/u,
+  /会议|开会/u,
+  /创业|跳槽/u,
+];
+const naturalFields = {
+  standard: /^(?:简单弄弄(?:就行)?|(?:只要|能)[^。！？；]{1,35}(?:就行|就可以|即可))$/u,
+  executor: /^(?:(?:我|你)(?:自己|来)?负责|(?:我|你)来(?:做|执行|推进))(?:就行|吧)?$/u,
+  acceptor: /^(?:我|你)(?:自己|来)?验收(?:就行|吧)?$/u,
+};
+
+function updateTaskEvidence(fields, text) {
+  for (const part of clauses(text)) {
     const phrase = part.replace(supplement, '');
     const match = label.exec(phrase);
-    if (!match) {
-      narrative.push(phrase);
+    if (match) {
+      const value = match[2].trim();
+      const state = !value || unresolved.test(value) ? 'pending' : tentative.test(value) ? 'answered' : 'satisfied';
+      fields.set(fieldOf[match[1]], state);
       continue;
     }
-    const value = match[2].trim();
-    labeled.set(fieldOf[match[1]], !!value && !unresolved.test(value));
+    if (/^(?:不是|别|不用|不要|不需要|假如|如果|不是说)/u.test(phrase)) continue;
+    const content = phrase.replace(/^(?:可能|也许|大概)\s*/u, '').replace(namedTask, '');
+    for (const [field, rule] of Object.entries(evidenceRules)) {
+      if (naturalFields[field]?.test(content) || (!/[？?]/u.test(content) && rule.test(content))) {
+        fields.set(field, tentative.test(phrase) ? 'answered' : 'satisfied');
+      }
+    }
   }
-  const source = narrative.join('；');
-  return field => labeled.get(field) ?? evidenceRules[field].test(source);
+}
+
+const noGaps = () => ({ ok: true, triggered: false, basis: 'rule', gaps: [], questions: [] });
+function gapResult(fields, triggered = true) {
+  const status = field => fields.get(field) || 'pending';
+  const gaps = slots.map(([slot, defaultQuestion]) => {
+    if (slot !== 'owner') {
+      const state = status(slot);
+      return { slot, state, missing: state !== 'satisfied', question: state === 'pending' ? defaultQuestion : null };
+    }
+    const executor = status('executor'), acceptor = status('acceptor');
+    const state = executor === 'satisfied' && acceptor === 'satisfied' ? 'satisfied' :
+      executor === 'pending' && acceptor === 'pending' ? 'pending' : 'answered';
+    // A combined slot can be partially answered. Ask only about its pending role.
+    const question = state === 'pending' ? defaultQuestion : executor === 'pending' ? '谁负责推进？' :
+      acceptor === 'pending' ? '最后由谁验收？' : null;
+    return { slot, state, missing: state !== 'satisfied', question, roles: { executor, acceptor } };
+  });
+  return { ok: true, triggered, basis: 'rule', gaps,
+    questions: triggered ? gaps.map(row => row.question).filter(Boolean).slice(0, 3) : [] };
 }
 
 export function screenGaps({ text, context = '' } = {}) {
@@ -79,15 +118,42 @@ export function screenGaps({ text, context = '' } = {}) {
     return { ok: false, code: 'invalid_input', triggered: false, gaps: [], questions: [] };
   }
   const followsTask = isTaskSupplement(text) && isTaskRequest(context);
-  const triggered = isTaskRequest(text) || followsTask;
-  if (!triggered) return { ok: true, triggered: false, basis: 'rule', gaps: [], questions: [] };
-  const present = taskEvidence(text, followsTask ? context : '');
-  const gaps = slots.map(([slot, question]) => {
-    const missing = slot === 'owner' ? !present('executor') || !present('acceptor') : !present(slot);
-    return { slot, missing, question: missing ? question : null };
-  });
-  return { ok: true, triggered: true, basis: 'rule', gaps,
-    questions: gaps.filter(row => row.missing).slice(0, 3).map(row => row.question) };
+  if (!isTaskRequest(text) && !followsTask) return noGaps();
+  const fields = new Map();
+  if (followsTask) updateTaskEvidence(fields, context);
+  updateTaskEvidence(fields, text);
+  return gapResult(fields);
+}
+
+// Rebuild only from the current owner/conversation history. Each new request
+// owns a fresh set of fields. An unrelated turn neither answers nor asks.
+export function trackTaskGaps(userTurns) {
+  let active = null;
+  let relevant = false;
+  for (const value of userTurns) {
+    relevant = false;
+    if (typeof value !== 'string' || value.length > 2000) {
+      active = null;
+      continue;
+    }
+    const text = value.trim();
+    const switched = newTask.test(text);
+    if (switched) active = null;
+    const request = isTaskRequest(text);
+    const topics = taskTopics.filter(pattern => pattern.test(text));
+    const otherTopic = active && topics.length && !topics.some(topic => active.topics.includes(topic));
+    const continuation = active && !otherTopic && resume.test(text);
+    if (request && !continuation) {
+      active = { fields: new Map(), topics };
+      relevant = true;
+    }
+    if (!active || (!request && !continuation && otherTopic)) continue;
+    const updates = new Map();
+    updateTaskEvidence(updates, text);
+    for (const [field, state] of updates) active.fields.set(field, state);
+    relevant ||= !!continuation || updates.size > 0;
+  }
+  return active ? gapResult(active.fields, relevant) : noGaps();
 }
 
 export async function detectGaps(input = {}) {
