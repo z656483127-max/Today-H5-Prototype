@@ -3506,6 +3506,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function apiSessionHeader(token, method, path){
     var h = {};
+    // 同源写校验要求（authn isSameOriginMutation）：缺 x-requested-with 会被 403「请求来源不受信任」
+    h["X-Requested-With"] = "fetch";
     if(token){ h["x-p5-session"] = token; }
     if(method === "DELETE" && (path === "/api/tomorrow/feedback" || path.indexOf("/api/tomorrow/feedback/") === 0)){ h["x-tomorrow-withdrawal-receipt"] = "1"; }
     return h;
@@ -10559,7 +10561,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function asrSend(buf, signal){
     if(!buf || buf.byteLength < 3200){ return Promise.resolve({ ok:false, status:0, message:"录音太短，没听到内容" }); }
     return apiSessionToken().then(function(tk){
-      var h = { "Content-Type":"audio/pcm" }; if(tk){ h["x-p5-session"] = tk; }
+      var h = { "Content-Type":"audio/pcm", "X-Requested-With":"fetch" }; if(tk){ h["x-p5-session"] = tk; }
       return fetch(TomorrowAPI.base() + "/api/tomorrow/voice/asr", { method:"POST", headers: h, body: buf, signal:signal });
     }).then(function(r){
       return r.json().catch(function(){ return {}; }).then(function(j){
