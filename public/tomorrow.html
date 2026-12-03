@@ -523,6 +523,9 @@ html[data-effective="dark"] .jcard.feed-card{background:linear-gradient(180deg,r
 .jcard.feed-card .fold-toggle{margin-top:12px;border-top:1px solid var(--color-line-soft);padding:10px 2px 0;
   color:var(--color-brand-ink);font-size:13px;font-weight:600}
 .fc-detail{padding:2px 0 0}
+/* 对外黑盒（2026-12-03）：判断依据不对外展示，?debug=1 内部排查才显示 */
+.fc-why-label,.fc-reason{display:none}
+body.debug .fc-why-label,body.debug .fc-reason{display:block}
 .fc-reason{font-size:15px;color:var(--color-ink-2);line-height:1.58;margin:0 0 8px}
 .jcard.feed-card .judge span{background:var(--color-fill);border-color:transparent;border-radius:10px;padding:4px 9px;font-size:11px}
 .jcard.feed-card .judge span b{font-weight:650}
@@ -5719,7 +5722,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body"><div class="fc-detail">' +
-      '<p class="layer-lab">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' +
+      '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' +
       '<div class="judge" aria-label="我心里的四个条件"><span>精力 <b>' + esc(inputOr(c.inputs && c.inputs.capacity)) + '</b></span><span>场合 <b>' + esc(inputOr(c.inputs && c.inputs.context)) + '</b></span><span>关系 <b>' + esc(inputOr(c.inputs && c.inputs.relation)) + '</b></span><span>时机 <b>' + esc(inputOr(c.inputs && c.inputs.timing)) + '</b></span></div>';
     /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」兜底，那是真实状态之一） */
     if(c.behaviorLabel){
@@ -6950,6 +6953,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* 代码块处理（观感修复 2026-12-03）：回复里出现 ```html/```js 等大段源码——
      不能把源码直接糊在气泡里（实测用户截图：整个 HTML 文档贴脸）。
      渲染成默认收起的「代码」卡：显示语言+行数，点开看全文，再点收起。 */
+  /* 内部 debug 开关：?debug=1 显示判断依据（对外默认黑盒，同 today） */
+  if(/[?&]debug=1/.test(location.search)){ document.body.classList.add('debug'); }
   function renderCodeBlocks(el, text){
     var src = String(text || '');
     var re = /```(\w*)\n?([\s\S]*?)```/g;

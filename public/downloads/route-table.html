@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · intent×urgency 路由表（today 原版口径）</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;
+--inform:#22d3ee;--act:#ffb02e;--decide:#8b5cf6;--record:#2fd17c;--later:#6c7690}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;
+--inform:#0891b2;--act:#c07800;--decide:#6d28d9;--record:#0f9d58;--later:#8a94a8}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:21px;margin:0 0 3px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,var(--inform),var(--decide),var(--act));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:12px;margin-bottom:18px}
+.sub b{color:var(--ink2)}
+h2{font-size:14.5px;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-flex;width:21px;height:21px;border-radius:6px;background:linear-gradient(135deg,var(--inform),var(--decide));color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:700;flex:none}
+.grid{display:grid;grid-template-columns:84px 1fr 1fr 1fr 1fr;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cell{padding:12px 10px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;background:var(--card)}
+.cell.hd{background:var(--card);color:var(--ink3);font-weight:800;font-size:11px;text-align:center;padding:10px 6px;letter-spacing:.03em}
+.cell.row{font-weight:800;color:var(--ink2);font-size:11.5px;text-align:center;display:flex;align-items:center;justify-content:center;background:var(--card)}
+.cell b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:3px}
+.cell span{font-size:10.5px;color:var(--ink3);display:block;line-height:1.5}
+.cell.imp{background:rgba(34,211,238,.07)}
+.cell.ac{background:rgba(255,176,46,.07)}
+.cell.dec{background:rgba(139,92,246,.07)}
+.cell.rec{background:rgba(47,209,124,.07)}
+.cell.lat{background:rgba(108,118,144,.06)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:11px;color:var(--ink3)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.map{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.map table{width:100%;border-collapse:collapse;font-size:12px}
+.map th{text-align:left;color:var(--ink3);font-weight:700;font-size:10.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.map td{padding:8px;border-bottom:1px solid var(--line);color:var(--ink2);line-height:1.55}
+.map td b{color:var(--ink)}
+.note{font-size:11px;color:var(--ink3);margin-top:10px;line-height:1.8}
+.note b{color:var(--ink2)}
+.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">intent × urgency 路由表</span></h1>
+  <div class="sub">信息通道第一步分化（today 原版口径）· <b>对外黑盒、对内可解释</b> · 2026-12-03</div>
+
+  <h2><span class="n">1</span>16 格路由表（原版 intent(4) × urgency(4)）</h2>
+  <div class="grid">
+    <div class="cell hd">intent ↓ / urgency →</div>
+    <div class="cell hd">now 现在</div>
+    <div class="cell hd">today 今天</div>
+    <div class="cell hd">week 本周</div>
+    <div class="cell hd">later 以后</div>
+
+    <div class="cell row" style="color:var(--inform)">inform<br>告知</div>
+    <div class="cell imp"><b>→ 卡片</b><span>现在给（give_now）</span></div>
+    <div class="cell imp"><b>→ 卡片</b><span>今天内给（give_brief）</span></div>
+    <div class="cell imp"><b>→ 卡片（简报）</b><span>本周简报聚合</span></div>
+    <div class="cell lat"><b>→ 暂存</b><span>压下留痕（later）</span></div>
+
+    <div class="cell row" style="color:var(--act)">act<br>行动</div>
+    <div class="cell ac"><b>→ 卡片+通知+待办</b><span>立刻建任务+提醒</span></div>
+    <div class="cell ac"><b>→ 卡片+待办</b><span>今天建任务</span></div>
+    <div class="cell ac"><b>→ 待办+提醒</b><span>本周内到点提醒</span></div>
+    <div class="cell ac"><b>→ 例程/队列</b><span>定时任务（routines）</span></div>
+
+    <div class="cell row" style="color:var(--decide)">decide<br>决策</div>
+    <div class="cell dec"><b>→ 询问卡</b><span>现在问（六缺件选项卡）</span></div>
+    <div class="cell dec"><b>→ 询问卡</b><span>今天内问</span></div>
+    <div class="cell dec"><b>→ 询问卡</b><span>本周内问</span></div>
+    <div class="cell lat"><b>→ 暂存</b><span>以后问</span></div>
+
+    <div class="cell row" style="color:var(--record)">record<br>记录</div>
+    <div class="cell rec"><b>→ 记忆</b><span>立刻落候选（extractFacts）</span></div>
+    <div class="cell rec"><b>→ 记忆/日记</b><span>当天日记叙事</span></div>
+    <div class="cell rec"><b>→ 日记</b><span>本周复盘</span></div>
+    <div class="cell lat"><b>→ 暂存</b><span>以后记</span></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--inform)"></i>inform 告知</span>
+    <span><i style="background:var(--act)"></i>act 行动</span>
+    <span><i style="background:var(--decide)"></i>decide 决策</span>
+    <span><i style="background:var(--record)"></i>record 记录</span>
+    <span><i style="background:var(--later)"></i>later 暂存</span>
+  </div>
+
+  <h2><span class="n">2</span>我们 5 去向 → 原版 16 格映射</h2>
+  <div class="map">
+    <table>
+      <tr><th>我们现状（5 去向）</th><th>原版 intent</th><th>原版 urgency</th><th>路由动作</th><th>落地状态</th></tr>
+      <tr><td><b>① 直接回答</b></td><td>inform</td><td>now / today</td><td>→ 卡片 / 对话回复</td><td>✅ 已实现（SSE 流式）</td></tr>
+      <tr><td><b>② 记下来</b></td><td>record</td><td>now</td><td>→ 记忆候选 / 关系</td><td>✅ 已实现（admission 抽取）</td></tr>
+      <tr><td><b>③ 要做点事</b></td><td>act</td><td>now / today</td><td>→ 卡片+通知+待办</td><td>✅ 已实现（任务+工具）</td></tr>
+      <tr><td><b>④ 该说/该提醒</b></td><td>act</td><td>today / week / later</td><td>→ 主动队列 / 例程</td><td>🟡 队列有、例程 0 实例</td></tr>
+      <tr><td><b>⑤ 先不给</b></td><td>（任意）</td><td>later</td><td>→ 暂存（留痕可唤醒）</td><td>✅ 已实现（judge4 later）</td></tr>
+      <tr><td><b>追问（六缺件）</b></td><td>decide</td><td>now</td><td>→ 询问卡</td><td>✅ 今天接（选项卡）</td></tr>
+    </table>
+  </div>
+
+  <h2><span class="n">3</span>对外口径（黑盒原则）</h2>
+  <div class="note">
+    <b>对外（用户）</b>：只给结果 + 事实层（时间/来源/「我注意到」）——同 today 卡片的事实层<br>
+    <b>对外不给</b>：判断依据（为什么这么判/规则/权重/「我为什么现在给你」）——防逆向，同 today 黑盒<br>
+    <b>对内（debug/QA）</b>：reason/依据保留在 API 与 DOM，前端加 <code>?debug=1</code> 才显示<br>
+    <b>红线变更</b>：「给依据不给结论」→「对外给结果+事实，对内可解释」
+  </div>
+
+  <div class="foot">
+    Tomorrow 内测版 · intent×urgency 路由表 · 2026-12-03<br>
+    依据：target/SPEC-第4层机制规格-v2.md（4.1 分类）+ ARCH-Today总系统框架树-v1.md（⑤ 决策内核）
+  </div>
+</div>
+</body>
+</html>
