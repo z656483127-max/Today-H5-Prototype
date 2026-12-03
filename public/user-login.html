@@ -1548,7 +1548,11 @@ function setSubmitting(on, btn) {
 /* ── 登录成功：庆祝 + 欢迎语，停在本页成功态，不跳转 ───────────
    本页是壳子，成功后的去向等后端接好后由宿主接管（见文件头
    DSH 插入说明）；这里只把页面落到成功态就停住。 */
-function onLoginSuccess() {
+function onLoginSuccess(result) {
+  /* 账号隔离：记住本次登录的 ownerId，产品页据此使用独立的本机缓存 key（tomorrow.v1.<ownerId>） */
+  try {
+    if (result && result.ownerId) localStorage.setItem("tm-owner", result.ownerId);
+  } catch (e) {}
   /* 跳转不依赖庆祝动画（reduced-motion 下也能走）：默认产品 H5，带安全 next 时跳 next */
   (function () {
     var qs = new URLSearchParams(location.search);

@@ -3374,7 +3374,13 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
      所有页面都从 S 渲染、改完即 save()，所以列表与详情、今天页与任务页永远一致。
      纯净版：初始全空、没有任何种子或演示数据；只有用户在对话 / 引导 / 表单里产生的数据才写进来，
      接后端时由接口按同一结构填充（端点见 TomorrowAPI 与各组件的 data-endpoint 标记）。 */
+  // 账号隔离（user-login 规范）：本机缓存 key 带 ownerId 前缀——
+  // 一个账号一个数据域，新账号登录天然是空的（不再串上一个账号的对话/记忆）。
   var LS_KEY = "tomorrow.v1";
+  try {
+    var __owner = localStorage.getItem("tm-owner");
+    if (__owner) { LS_KEY = "tomorrow.v1." + __owner; }
+  } catch(e){}
   var PREF_DEFS = [
     { key:"quietNight", label:"晚上 10 点后不推新卡", desc:"急事除外。打开后，夜间新卡一律延后到你定的时间再给。" },
     { key:"defer9", label:"明天的事，明天 9 点再推", desc:"延后类卡片与任务的默认再给时间；关掉则延后 1 小时。" },
@@ -7385,7 +7391,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/api/voice/ws";
   }
   function voiceWsEnsure(){
-    try{ console.log("[vsdbg] voiceWsEnsure enter vsOpen=" + vsOpen + " vsWs=" + !!vsWs + " loc=" + location.href); }catch(e){}
     if(vsWs || !vsOpen){ return; }
     try {
       var ws = new WebSocket(voiceWsUrl());
@@ -7579,7 +7584,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     vsWs = null; vsWsReady = false;
   }
   function openVoice(){
-    try{ console.log("[vsdbg] openVoice enter"); }catch(e){}
     if(vsOpen){ return; }
     ensureAudioUnlocked(); /* iOS：手势栈内解锁音频，实时语音的 TTS 回话才能出声 */
     vsOpen = true; vsBusy = false; vsMuted = false; vsContinuous = false; vsSecs = 0;
@@ -7627,7 +7631,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       showToast("语音对话已结束，记录已放回对话");
     }
   }
-  $$("[data-voice-open]").forEach(function(b){ b.addEventListener("click", function(ev){ try{ console.log("[vsdbg] data-voice-open clicked " + (b.getAttribute('aria-label')||b.textContent)); }catch(e){} openVoice(); }); });
+  $$("[data-voice-open]").forEach(function(b){ b.addEventListener("click", openVoice); });
   /* 点太阳球本身：一轮进行中 = 打断（GPT 式点球插话），空闲时 = 开始说话一轮 */
   vsAvatar.addEventListener("click", function(){
     if(!vsOpen){ return; }
@@ -7664,7 +7668,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(vsContinuous){
         vsContinuous = false;
         voiceWsStopMic();
-        vsClearTimers();
+        vsClearTimers(); vsTalkReset();
         vsSetState("idle", "已暂停连续对话", "点「说话」继续，或点挂断结束");
         showToast("已暂停连续对话");
       } else {
@@ -8268,7 +8272,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     logoutRow.addEventListener("click", function(){
       if(logoutRow.disabled){ return; }
       logoutRow.disabled = true;
-      var done = function(){ location.href = "/user-login.html"; };
+      var done = function(){
+        // 退出 = 清本机该账号数据域（切账号后新账号从空开始；tm-onboarded 也清，新账号重走引导）
+        try {
+          var o = localStorage.getItem("tm-owner");
+          if (o) { localStorage.removeItem("tomorrow.v1." + o); }
+          localStorage.removeItem("tm-owner");
+          localStorage.removeItem("tm-onboarded");
+        } catch(e){}
+        location.href = "/user-login.html";
+      };
       try {
         fetch("/api/tomorrow/authn/logout", { method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: "{}" })
