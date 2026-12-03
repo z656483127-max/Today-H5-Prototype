@@ -1,4 +1,4 @@
-import { ADMIN_PAGE_HEADERS, adminPageGuard, adminShell } from '../view.js';
+﻿import { ADMIN_PAGE_HEADERS, adminPageGuard, adminShell } from '../view.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -94,7 +94,7 @@ export function GET(request) {
     + '        const nextStatus = user.status === "suspended" ? "active" : "suspended";\n'
     + '        const verb = nextStatus === "suspended" ? "停用" : "恢复";\n'
     + '        if (!(await ask("确定要" + verb + "账号 " + user.username + " 吗？"))) return;\n'
-    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: nextStatus }) });\n"
+    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId) + '/status', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify({ status: nextStatus }) });\n"
     + '        if (!res2.ok) { await showError(res2); return; }\n'
     + '        status.textContent = "已" + verb + "账号 " + user.username + "。";\n'
     + '        await load();\n'
@@ -105,7 +105,7 @@ export function GET(request) {
     + '      deleteBtn.textContent = "删除";\n'
     + '      deleteBtn.addEventListener("click", async () => {\n'
     + '        if (!(await ask("确定要删除账号 " + user.username + " 吗？删除后该账号无法登录（数据保留可恢复）。"))) return;\n'
-    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId), { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' } });\n"
+    + "        const res2 = await fetch('/api/admin/users/' + encodeURIComponent(user.ownerId), { method: 'DELETE', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' } });\n"
     + '        if (!res2.ok) { await showError(res2); return; }\n'
     + '        status.textContent = "已删除账号 " + user.username + "。";\n'
     + '        await load();\n'

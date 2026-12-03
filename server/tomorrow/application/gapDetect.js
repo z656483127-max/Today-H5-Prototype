@@ -68,7 +68,10 @@ const taskTopics = [
   /创业|跳槽/u,
 ];
 const naturalFields = {
-  standard: /^(?:(?:就\s*)?(?:随便\s*)?(?:简单弄弄|弄弄|弄一下)(?:就行)?|(?:只要|能)[^。！？；]{1,35}(?:就行|就可以|即可))$/u,
+  // 语气词前缀容忍（就|随便|大概，至多两连）与尾缀变体（就行/就可以/即可 + 了/吧/嘛/呗/呀）：
+  // “就简单弄弄/随便弄弄就行/能住就行/大概弄弄就行/能住就可以了”都视为明确口径；
+  // 原精确匹配（简单弄弄/弄弄/弄一下/能…就行）不变。
+  standard: /^(?:(?:(?:就|随便|大概)\s*){0,2}(?:简单弄弄|弄弄|弄一下)(?:(?:就行|就可以|即可)了?)?(?:吧|嘛|呗|呀)?|(?:(?:就|随便|大概)\s*)?(?:只要|能)[^。！？；]{1,35}(?:就行|就可以|即可)了?(?:吧|嘛|呗|呀)?)$/u,
   executor: /^(?:(?:我|你)(?:自己|来)?负责|(?:我|你)来(?:做|执行|推进))(?:就行|吧)?$/u,
   acceptor: /^(?:我|你)(?:自己|来)?验收(?:就行|吧)?$/u,
 };
@@ -79,8 +82,13 @@ function updateTaskEvidence(fields, text) {
     const match = label.exec(phrase);
     if (match) {
       const value = match[2].trim();
-      const state = !value || unresolved.test(value) ? 'pending' : tentative.test(value) ? 'answered' : 'satisfied';
-      fields.set(fieldOf[match[1]], state);
+      const fieldName = fieldOf[match[1]];
+      // 语气词前缀（就/随便/大概）后接明确口径（弄弄就行/能…就行）是明确标准而非 tentative；
+      // 其余模糊表达（大概月底/暂定…/问句）仍记 answered。
+      const explicitStandard = fieldName === 'standard' && naturalFields.standard.test(value);
+      const state = !value || unresolved.test(value) ? 'pending'
+        : (explicitStandard || !tentative.test(value)) ? 'satisfied' : 'answered';
+      fields.set(fieldName, state);
       continue;
     }
     if (/^(?:不是|别|不用|不要|不需要|假如|如果|不是说)/u.test(phrase)) continue;

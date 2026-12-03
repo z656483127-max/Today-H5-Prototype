@@ -64,12 +64,15 @@ app.prepare().then(() => {
   setInterval(guardianTickOnce, guardianMs).unref();
   console.log(`> 推送守护：每 ${Math.round(guardianMs / 1000)}s tick（GUARDIAN_TOKEN ${guardianToken ? '已配' : '未配（tick 端点不校验，仅本机可达）'})`);
 
-  // 夜间重建 + 中回路 hook（DSH 2026-11-30）：每小时打印一次占位计划（nightlyRebuildPlan/bundlePlan 为 ESM，待接入业务写入口）
+  // 中回路 hook（DSH 2026-11-30）：每小时打印一次占位计划（bundlePlan 为 ESM，待接入业务写入口）；
+  // 夜间重建已接真实执行：下方每天凌晨 3 点调度 POST /api/tomorrow/nightly/run。
   setInterval(() => {
-    console.log('[guardian] 夜间重建/中回路 hook 已预留（nightlyRebuildPlan/bundlePlan 待接入业务写入口）');
+    console.log('[guardian] 中回路 hook 已预留（bundlePlan 待接入业务写入口）；夜间重建已接 /api/tomorrow/nightly/run');
   }, 60 * 60 * 1000).unref();
 
-  // 夜间重建调度（DSH 2026-11-30）：每天凌晨 3 点（本地时间）触发一次内部端点；端点不存在则跳过并记录
+  // 夜间重建调度（DSH 2026-12-02）：每天凌晨 3 点（本地时间，night 反思窗口内）触发一次
+  // /api/tomorrow/nightly/run 真执行重建（写 memory.json + 运行回执）；端点不存在/未配 token 则跳过并记录。
+  // /api/tomorrow/nightly/rebuild 仍是只读计划端点，不自动改记忆。
   let nightlyLastRunDay = '';
   const nightlyCheck = () => {
     const now = new Date();
@@ -77,17 +80,27 @@ app.prepare().then(() => {
       const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
       if (nightlyLastRunDay !== dayKey) {
         nightlyLastRunDay = dayKey;
-        fetch(`http://${hostname}:${port}/api/tomorrow/nightly/rebuild`, {
+        fetch(`http://${hostname}:${port}/api/tomorrow/nightly/run`, {
           method: 'POST',
           headers: { 'x-guardian-token': guardianToken },
-        }).then((res) => {
+        }).then(async (res) => {
           if (res.status === 404) {
-            console.log('[guardian] 夜间重建跳过：/api/tomorrow/nightly/rebuild 端点不存在（仓库未提供，仅调度占位）');
-          } else {
-            console.log(`[guardian] 夜间重建触发：HTTP ${res.status}`);
+            console.log('[guardian] 夜间重建执行跳过：/api/tomorrow/nightly/run 端点不存在');
+            return;
           }
+          let detail = `HTTP ${res.status}`;
+          try {
+            const payload = await res.json();
+            if (payload && typeof payload.actors === 'number') {
+              const wrote = Array.isArray(payload.results)
+                ? payload.results.filter((row) => row && row.ok && row.summary && row.summary.builtCount > 0).length
+                : 0;
+              detail += `（actors=${payload.actors}，本轮写产物 actor=${wrote}）`;
+            }
+          } catch (_) { /* 响应体非 JSON 时仅记录状态码 */ }
+          console.log(`[guardian] 夜间重建执行：${detail}`);
         }).catch((err) => {
-          console.log(`[guardian] 夜间重建触发失败：${err && err.message ? err.message : err}`);
+          console.log(`[guardian] 夜间重建执行失败：${err && err.message ? err.message : err}`);
         });
       }
     }

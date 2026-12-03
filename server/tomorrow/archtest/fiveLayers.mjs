@@ -17,6 +17,10 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 const additions = new Map();
 // Pure predicates have no layer-specific dependencies and are shared scheduling contracts.
 additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
+// dueTime 是零依赖纯时间计算器（dueOf 单一口径），2026-12-02 起同时被 L2 judge 与
+// L4 planService/runService（due_at 生产写入）消费——同 conditionEngine 的跨层共享契约，
+// 归 shared-contract 避免 L4→L1 新增跨级边（既有 judge→dueTime 边不受影响）。
+additions.set('server/tomorrow/dueTime.js', 'shared-contract');
 additions.set('server/tomorrow/application/videoFrames.js', 4);
 additions.set('server/tomorrow/emotion.js', 2);
 additions.set('server/tomorrow/memory/judgeModel.js', 2);
@@ -85,6 +89,13 @@ supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middlew
   ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
 supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+
+// 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
+// （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。
+// 登记为 L3 读取入口：若按 app/* 缺省 L5 直连 L2 会新增 L5→L2 跨级边（逐边清单只减不增）；
+// 按读取入口归层后 route(3)→proactiveSpeak(2)=1、route(3)→pushGuardian(4)=1，无新增跨级边。
+additions.set('app/api/tomorrow/proactive/ask/route.js', 3);
+supplemental(3, 'app/api/tomorrow/proactive/ask/route.js');
 
 export function classify(file, complete = false) {
   if (complete && completeMap.has(file)) return completeMap.get(file);

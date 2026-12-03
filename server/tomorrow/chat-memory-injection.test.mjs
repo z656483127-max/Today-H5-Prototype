@@ -161,9 +161,11 @@ test('④ 检索命中的记忆确实进入模型请求（区分「检索测试�
 
 test('③ 记忆索引折叠：保留当前输入并报告省略条数', async () => {
   const mem = memoryMod.createMemoryStore();
-  // 同主题条目超过三条会折叠，验证这个统计不会丢
+  // 同主题条目超过三条会折叠，验证这个统计不会丢。
+  // certainty 用 inferred：这些条目走索引档（stated 会常驻，常驻已渲染的事实不再进索引——⑥ 去重），
+  // 折叠统计验证的是索引段本身，与常驻段无关。
   for (let i = 0; i < 12; i++) {
-    mem.save('c5-actor-a', { text: 'C5-长记忆-' + i + '-' + '号'.repeat(200), scope: 'global', certainty: 'stated', source: '合成数据' });
+    mem.save('c5-actor-a', { text: 'C5-长记忆-' + i + '-' + '号'.repeat(200), scope: 'global', certainty: 'inferred', source: '合成数据' });
   }
   captured.length = 0;
   const userText = 'C5当前输入必须保留';

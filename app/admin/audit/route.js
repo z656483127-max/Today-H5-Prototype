@@ -11,6 +11,7 @@ export function GET(request) {
     + '<option value="all">全部</option><option value="login">登录</option><option value="logout">退出登录</option>'
     + '<option value="create">新建账号</option><option value="reset">重置密码</option>'
     + '<option value="suspend">停用</option><option value="unsuspend">恢复使用</option>'
+    + '<option value="delete">删除账号</option>'
     + '</select></label>\n'
     + '<button id="filter-btn" type="button">筛选</button>\n'
     + '</div>\n'

@@ -10,6 +10,23 @@ function failure(status, code, message) {
   return { status, body: errorBody('demo.' + code, message) };
 }
 
+// P1-04：日历证据写失败显式上报（原 try/catch 静默吞，客户端无法感知）。
+// 日历条目本身已由 saveEntry 落库；此处仅证据事件。写失败（返回 ok:false 或抛异常）
+// 一律显式返回失败（503 + event_write_failed），绝不吞掉。
+function recordEvidence(actor, entry) {
+  try {
+    const written = recordCalendarSaved({ actor, entry });
+    if (!written || written.ok === false) {
+      return { ok: false, status: 503, code: 'event_write_failed',
+        message: '日历条目已保存，但事件写入失败，请重试' };
+    }
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, status: 503, code: 'event_write_failed',
+      message: '日历条目已保存，但事件写入失败：' + String((error && error.message) || error) };
+  }
+}
+
 export function scheduleEntry(actor, body) {
   const inferred = body.action === 'derive';
   let input = body;
@@ -33,7 +50,11 @@ export function scheduleEntry(actor, body) {
   }
   if (!inferred && result.entry && result.created !== false) {
     // A new manual entry is evidence. An inferred or replayed entry already has a source.
-    try { recordCalendarSaved({ actor, entry: result.entry }); } catch {}
+    const evidence = recordEvidence(actor, result.entry);
+    if (!evidence.ok) {
+      return { status: evidence.status,
+        body: { ok: false, object: 'error', code: 'demo.' + evidence.code, message: evidence.message } };
+    }
   }
   return { status: 200, body: { object: 'calendar-entry', entry: result.entry, created: result.created !== false,
     ...(inferred ? { note: '根据事件时间推断，待确认' } : {}), relation: result.relation } };

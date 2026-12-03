@@ -6,6 +6,9 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 //   G8 deliveredToday：本模块拦截 + 计数（每日上限 5 条）✅
 //   G8 readToday：read 端点 + sw notificationclick 回写 ✅
 //   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
+//   P1 推送到期判据：dueAt 到期窗口任务进候选（duePushTargets，与 proactiveSpeak TRIGGER_DUE 同一窗口口径），
+//     到期候选优先；delivery_unconfirmed 预占由 pushService 超时释放（30 分钟/当日重试一次）。
+//   P1 同轮统一时钟：tick 内复验/判定/预占时龄一律用 nowMs，不混读墙钟。
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
@@ -57,6 +60,34 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
   return { deferUntilNext9: evaluateCondition({ actor: 'scheduler', condition: 'push.before-nine', now: nowMs }).satisfied, next9Ms: today9 };
 }
 
+// P1 推送到期判据：dueAt 到期窗口（now ∈ [dueAt, dueAt+60min]，与 conditionEngine 'proactive.due'、
+// proactiveSpeak TRIGGER_DUE 同一口径）内的任务进候选。recent-first 候选读取（openPushReview 上限 100）
+// 会漏掉窗口内老任务，本判据补上。只读任务域，读失败 fail-closed 返回空（不阻 tick；候选读取失败
+// 有既有 storage_error 路径兜底）。一律按入参 now 判定，不读墙钟。
+const DUE_SCAN_LIMIT = 100000;
+
+export function duePushTargets({ actor, now = Date.now() } = {}) {
+  if (typeof actor !== 'string' || !actor.trim()) return [];
+  const nowMs = Number.isFinite(now) ? now : Date.now();
+  const rows = [];
+  try {
+    const tasks = storeForOwner(actor).tasks.list({ limit: DUE_SCAN_LIMIT });
+    if (!Array.isArray(tasks)) return [];
+    for (const task of tasks) {
+      if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id.trim()) continue;
+      const dueAt = Number(task.dueAt);
+      if (!Number.isFinite(dueAt)) continue;
+      if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now: nowMs }).satisfied) {
+        rows.push({ taskId: task.id, dueAt, task });
+      }
+    }
+  } catch {
+    return [];
+  }
+  rows.sort((a, b) => a.dueAt - b.dueAt || (a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0));
+  return rows;
+}
+
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now(), llm = null } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
@@ -80,7 +111,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
   if (delivered >= DAILY_CAP) return { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
-  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（不区分急事——dueAt 未进 entry，急事判据留给批次 4）
+  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（到期任务不豁免；急事豁免留待后续批次）
   if (interrupted >= INTERRUPT_LIMIT) {
     return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
   }
@@ -103,12 +134,24 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
 
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
   if (!candidates.ok) return { ok: false, code: 'storage_error', note: candidates.message };
+  // P1 推送到期判据：到期任务进候选且到期优先（排在既有候选之前）。recent-first 候选读取
+  // （openPushReview 上限 100）会漏掉窗口内老任务；已进候选的到期任务按原顺序去重不重复追加。
+  // 候选管线启用时由管线自持候选准入口径（路由表），不在此旁路——路由表外任务不进候选。
+  if (env.TOMORROW_CANDIDATE_PIPELINE_ENABLED !== '1') {
+    const present = new Set(candidates.entries.map((entry) => entry.taskId));
+    const due = duePushTargets({ actor, now: nowMs })
+      .filter((row) => !present.has(row.taskId))
+      .map((row) => ({ taskId: row.taskId, dueEntry: true }));
+    if (due.length) candidates.entries.unshift(...due);
+  }
   const sent = [];
   const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
   const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: 'dedup' }))];
   let removed = 0;
   for (const entry of candidates.entries) {
     {
+      // 发送前复验必须用【最新时钟】——发送过程时间会前进（注入时钟/真实耗时），
+      // 用 tick 开头的 nowMs 会把"途中到期"判成未过期（T2.5 冻结契约）。
       const current = recheckPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
       if (!current.ok) return { ok: false, code: current.code, note: current.message, sent, skipped, removedSubscriptions: removed };
       if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason, brakeRuleId:current.brakeRuleId, negotiable:current.negotiable, feedbackAction:current.feedbackAction }); continue; }
@@ -141,6 +184,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
         target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+        nowMs,
       });
       if (!r.ok) {
         settleGuardianDelivery({ ...attempt, outcome: r.code === 'push.delivery_unconfirmed' ? 'unknown' : 'failed' });

@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { normalizeUsername, validPassword } from '../authn/config.js';
 import { authenticateRequest } from '../authn/index.js';
+import { withFileLock } from '../fileLock.js';
 import {
   accountByOwnerId, accountFor, insertAuditLog, listAccounts, listAuditLogs, revokeSessions,
   transaction, updateAccountPassword, updateAccountStatus, withAuthDatabase,
@@ -172,6 +176,13 @@ export function listAudit({ action, actorOwnerId, page, pageSize } = {}, { env =
 // 删除用户（软删除）：status -> 'deleted'，撤销全部会话，写审计。
 // 不允许删除自己；deleted 账号无法登录且不出现在默认列表（list 通过 status 过滤）。
 export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.env } = {}) {
+  return softDeleteAccount({ actor, ownerId, ip, action: 'delete' }, env);
+}
+
+// 软删账号 + 撤销会话 + 审计（deleteUser 与 purgeUser 共用；行为与冻结契约一致）。
+// purge 的审计口径：action='purge'、detail='purge'（账号行保留 status='deleted'，
+// target_owner_id 仍可回联 accounts 得到 username）。
+function softDeleteAccount({ actor, ownerId, ip = null, action = 'delete' }, env) {
   if (typeof ownerId !== 'string' || !ownerId) return invalidInput('用户标识无效');
   if (ownerId === actor) return { ok: false, status: 400, code: "admin.cannot_delete_self", error: "不能删除当前登录的管理员账号" };
   try {
@@ -189,9 +200,9 @@ export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.e
       insertAuditLog(db, {
         at: Date.now(),
         actorOwnerId: actor || null,
-        action: "delete",
+        action,
         targetOwnerId: ownerId,
-        detail: account.username,
+        detail: action === 'purge' ? 'purge' : account.username,
         ip: ip ?? null,
       });
       return { ok: true, ownerId, username: account.username, status: "deleted" };
@@ -199,4 +210,169 @@ export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.e
   } catch {
     return { ok: false, status: 503, code: "admin.unavailable", error: "存储暂不可用" };
   }
+}
+
+// ---------- P1 账号 purge：业务数据逐域清除 ----------
+// deleteUser 只改 authn.sqlite，业务数据残留。purgeUser 在软删（守卫/审计与 deleteUser
+// 完全一致）之后，按 owner 清除各业务域：
+//   app.sqlite —— tasks / runs / preferences / owner_preferences 的 owner_id 行（白名单表，
+//                 缺表/缺 owner_id 列的未迁移库跳过，不视为失败）；
+//   JSON 域 —— messages / conversations / memory / persona / relations 的 actor 分区。
+// 任一域文件损坏/版本不符/写入失败 → fail-closed 返回 502（账号软删与审计已保留，
+// purge 幂等，修复后重试即可）。清理与 authn 分属不同存储，无法同事务。
+// 路径推导与各域所属模块一致：env 覆盖 → STORE_DATA_DIR → cwd/data。
+
+const dataDirOf = (env) => env.STORE_DATA_DIR || process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
+
+function actorRowBelongs(row, ownerId) {
+  return !!row && typeof row === 'object' && row.actor === ownerId;
+}
+
+// 每个域：path 推导、最小结构校验（版本 + 容器数组）、按 owner 剥离分区行。
+// 只删 actor === ownerId 的行，其他 owner 与无 actor 行原样保留。
+const PURGE_JSON_DOMAINS = [
+  {
+    name: 'messages',
+    path: (env) => env.TOMORROW_MESSAGES_PATH || path.join(dataDirOf(env), 'messages.json'),
+    validate: (state) => state && state.version === 1 && Array.isArray(state.conversations),
+    strip: (state, ownerId) => {
+      const before = state.conversations.length;
+      state.conversations = state.conversations.filter((row) => !actorRowBelongs(row, ownerId));
+      return { removed: before - state.conversations.length };
+    },
+  },
+  {
+    name: 'conversations',
+    path: (env) => env.TOMORROW_CONVERSATIONS_PATH || path.join(dataDirOf(env), 'conversations.json'),
+    validate: (state) => state && state.version === 1 && Array.isArray(state.conversations),
+    strip: (state, ownerId) => {
+      const before = state.conversations.length;
+      state.conversations = state.conversations.filter((row) => !actorRowBelongs(row, ownerId));
+      return { removed: before - state.conversations.length };
+    },
+  },
+  {
+    name: 'memory',
+    path: (env) => env.TOMORROW_MEMORY_PATH || path.join(dataDirOf(env), 'memory.json'),
+    validate: (state) => state && state.version === 1 && Array.isArray(state.facts),
+    strip: (state, ownerId) => {
+      let removed = 0;
+      for (const key of ['facts', 'histories', 'nightlyRuns', 'pendingProjectionDeletes']) {
+        if (!Array.isArray(state[key])) continue;
+        const before = state[key].length;
+        state[key] = state[key].filter((row) => !actorRowBelongs(row, ownerId));
+        removed += before - state[key].length;
+      }
+      return { removed };
+    },
+  },
+  {
+    name: 'persona',
+    path: (env) => env.TOMORROW_PERSONA_PATH || path.join(dataDirOf(env), 'persona.json'),
+    validate: (state) => state && state.version === 1 && Array.isArray(state.personas),
+    strip: (state, ownerId) => {
+      const before = state.personas.length;
+      state.personas = state.personas.filter((row) => !actorRowBelongs(row, ownerId));
+      return { removed: before - state.personas.length };
+    },
+  },
+  {
+    name: 'relations',
+    path: (env) => env.TOMORROW_RELATIONS_PATH || path.join(dataDirOf(env), 'relations.json'),
+    validate: (state) => state && state.version === 1 && Array.isArray(state.edges),
+    strip: (state, ownerId) => {
+      const before = state.edges.length;
+      state.edges = state.edges.filter((row) => !actorRowBelongs(row, ownerId));
+      return { removed: before - state.edges.length };
+    },
+  },
+];
+
+function purgeJsonDomain(domain, ownerId, env) {
+  const filePath = domain.path(env);
+  if (!fs.existsSync(filePath)) return { name: domain.name, removed: 0, skipped: true };
+  try {
+    return withFileLock(filePath, () => {
+      let state;
+      try {
+        state = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      } catch (error) {
+        return { name: domain.name, failed: true, reason: error.code === 'ENOENT' ? 'missing' : 'corrupt' };
+      }
+      if (!domain.validate(state)) return { name: domain.name, failed: true, reason: 'unsupported' };
+      const { removed } = domain.strip(state, ownerId);
+      if (removed === 0) return { name: domain.name, removed: 0 };
+      const write = persistStateAtomic(filePath, state);
+      return write.ok
+        ? { name: domain.name, removed }
+        : { name: domain.name, failed: true, reason: String(write.message || write) };
+    });
+  } catch (error) {
+    return { name: domain.name, failed: true, reason: error?.code === 'EEXIST' ? 'busy' : String(error?.message || error) };
+  }
+}
+
+// 白名单固定表名（内部常量，无注入面）；只删 owner_id 行，其他表不读不写。
+const PURGE_SQLITE_TABLES = ['tasks', 'runs', 'preferences', 'owner_preferences'];
+
+function purgeSqliteOwnerRows(ownerId, env) {
+  const filePath = path.join(dataDirOf(env), 'app.sqlite');
+  if (!fs.existsSync(filePath)) return { name: 'app.sqlite', removed: 0, skipped: true };
+  let db = null;
+  try {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    db = new DatabaseSync(filePath);
+    db.exec('PRAGMA busy_timeout = 1500;');
+    const columns = new Map();
+    for (const table of PURGE_SQLITE_TABLES) {
+      columns.set(table, new Set(db.prepare('PRAGMA table_info(' + table + ')').all().map((row) => row.name)));
+    }
+    let removed = 0;
+    db.exec('BEGIN');
+    try {
+      for (const table of PURGE_SQLITE_TABLES) {
+        if (!columns.get(table).has('owner_id')) continue;
+        removed += Number(db.prepare('DELETE FROM ' + table + ' WHERE owner_id = ?').run(ownerId).changes);
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return { name: 'app.sqlite', removed };
+  } catch (error) {
+    return { name: 'app.sqlite', failed: true, reason: String(error?.message || error) };
+  } finally {
+    if (db) { try { db.close(); } catch { /* already closed */ } }
+  }
+}
+
+function purgeOwnerDomains(ownerId, env) {
+  return [...PURGE_JSON_DOMAINS.map((domain) => purgeJsonDomain(domain, ownerId, env)), purgeSqliteOwnerRows(ownerId, env)];
+}
+
+// 删除账号并清除业务数据（purge）：软删默认行为保留（守卫/状态/审计与 deleteUser 一致，
+// 审计 action='purge'、detail='purge'），随后按 owner 逐域清除业务数据。
+// 业务域失败 → 502 + 失败清单（authn 软删已生效，purge 幂等可重试）。
+export function purgeUser({ actor, ownerId, ip = null } = {}, { env = process.env } = {}) {
+  const soft = softDeleteAccount({ actor, ownerId, ip, action: 'purge' }, env);
+  if (!soft.ok) return soft;
+  const domains = purgeOwnerDomains(ownerId, env);
+  const failed = domains.filter((domain) => domain.failed);
+  if (failed.length) {
+    return {
+      ok: false,
+      status: 502,
+      code: 'admin.purge_partial',
+      error: '账号已删除，但部分业务数据清除失败：' + failed.map((domain) => domain.name).join('、'),
+      ownerId,
+      username: soft.username,
+      domains,
+    };
+  }
+  return {
+    ...soft,
+    purged: true,
+    domains: Object.fromEntries(domains.map((domain) => [domain.name, domain.removed])),
+  };
 }

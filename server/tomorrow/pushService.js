@@ -3,7 +3,8 @@
 //   VAPID 密钥：PUSH_VAPID_PRIVATE（base64url 32 字节 EC 私钥标量，必填）；PUSH_VAPID_PUBLIC（base64url
 //     未压缩点，可选——缺省从私钥推导）。两者皆缺 → configured()=false → 端点 503 push.unconfigured（fail-closed）。
 //   订阅存储：JSON 域 push-subscriptions.json（env PUSH_SUBSCRIPTIONS_PATH → STORE_DATA_DIR → cwd/data），
-//     授权、发送预占和确认记录同锁原子写入。待核对预占保留，确认记录保留本日和最近 500 条。
+//     授权、发送预占和确认记录同锁原子写入。待核对预占（delivery_unconfirmed）超时释放：30 分钟未确认
+//     释放且当日可重试一次（去重键按天，次日自然换新键）；确认记录保留本日和最近 500 条。
 //   幂等：dedupKey = 'push|<actor>|<taskId>|<YYYY-MM-DD>'，取得持久化预占后才派发。
 //   拦截（screenEntry 纯函数）：屏蔽链 checkSuppression 命中 → 不推；时机 timingInfer=not_now → 不推；
 //     unknown（规则基线不猜）→ 放行（不冒充真实时机判断）。
@@ -20,6 +21,17 @@ const unb64u = (s) => Buffer.from(String(s || ''), 'base64url');
 export const PUSH_SUBSCRIPTIONS_FILENAME = 'push-subscriptions.json';
 export const PUSH_STORE_VERSION = 1;
 export const SENT_CAP = 500;
+// P1 推送到期判据配套：delivery_unconfirmed 预占 30 分钟未确认 → 释放；当日最多重试一次
+// （首次派发 + 一次重试）。attempts 与 claimedAt 随预占条目同锁原子落盘，跨进程/重启不丢。
+export const PENDING_RELEASE_MS = 30 * 60 * 1000;
+export const PENDING_MAX_ATTEMPTS = 2;
+
+// 预占条目 = 旧版字符串 key 或 { key, claimedAt, attempts }；其它形状一律判损坏（fail-closed）。
+function isPendingEntry(item) {
+  if (typeof item === 'string' && item) return true;
+  return !!item && typeof item === 'object' && typeof item.key === 'string' && !!item.key &&
+    Number.isFinite(item.claimedAt) && Number.isSafeInteger(item.attempts) && item.attempts >= 1;
+}
 
 export function pushStorePath(env = process.env) {
   if (env.PUSH_SUBSCRIPTIONS_PATH) return env.PUSH_SUBSCRIPTIONS_PATH;
@@ -186,9 +198,14 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       // Version 1 stores predating consent and pre-dispatch claims have only subs/sent.
       if (s.consents === undefined) s.consents = [];
       if (s.pending === undefined) s.pending = [];
-      if (!Array.isArray(s.pending) || !s.pending.every(key => typeof key === 'string') ||
+      if (!Array.isArray(s.pending) || !s.pending.every(isPendingEntry) ||
           !Array.isArray(s.consents) || !s.consents.every(row => row && typeof row.actor === 'string' &&
             CONSENT_FLAGS.every(key => typeof row[key] === 'boolean'))) throw new Error('invalid push consent or claims');
+      // P1 预占超时释放：旧版字符串预占没有时龄——按「已过释放窗口」归一（当日可重试一次），
+      // 让升级前卡死的 delivery_unconfirmed 预占获得一次重试机会，而不是永久锁死。
+      s.pending = s.pending.map(item => typeof item === 'string'
+        ? { key: item, claimedAt: ts() - PENDING_RELEASE_MS - 1, attempts: 1 }
+        : item);
       return { ok: true, state: s };
     } catch (e) {
       if (e?.code === 'ENOENT') return { ok: true, state: emptyState() };
@@ -331,20 +348,36 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       const d = new Date(Number.isFinite(nowMs) ? nowMs : ts());
       return ['push', actor, taskId, d.toLocaleDateString('sv-SE')].join('|');
     },
-    async deliver({ actor, payload, target, dedupKey, vapid, category = 'pushNow' }) {
+    async deliver({ actor, payload, target, dedupKey, vapid, category = 'pushNow', nowMs } = {}) {
       if (!actor || typeof dedupKey !== 'string' || !dedupKey || !NOTIFICATION_CATEGORIES.includes(category))
         return { ok: false, code: 'push.invalid_input', message: '推送缺少有效归属、去重键或类型' };
       const skip = reason => ({ ok: true, sent: 0, removed: 0, reason });
+      // P1 同轮统一时钟：预占时龄一律取调用方时钟（nowMs），缺省退回本服务注入时钟。
+      const claimNow = Number.isFinite(nowMs) ? nowMs : ts();
       // Persist the claim before any remote call. An interrupted transport or receipt
       // leaves this key reserved across requests, workers, and process restarts.
+      // 待核对预占超时释放（P1）：同键预占 30 分钟未确认 → 释放且当日可重试一次（attempts 上限 2）；
+      // 重试后仍不确定 → 当日不再派发；无订阅不消耗重试次数。
       const claim = withLock(state => {
         const consent = consentFor(state, actor);
         if (!consent.enabled || !consent[category]) return skip('consent_blocked');
         if (state.sent.includes(dedupKey)) return skip('dedup');
-        if (state.pending.includes(dedupKey)) return skip('delivery_unconfirmed');
+        const idx = state.pending.findIndex(item => (typeof item === 'string' ? item : item.key) === dedupKey);
+        if (idx >= 0) {
+          const prior = typeof state.pending[idx] === 'string'
+            ? { key: state.pending[idx], claimedAt: claimNow - PENDING_RELEASE_MS - 1, attempts: 1 }
+            : state.pending[idx];
+          if (claimNow - prior.claimedAt < PENDING_RELEASE_MS || prior.attempts >= PENDING_MAX_ATTEMPTS) {
+            return skip('delivery_unconfirmed');
+          }
+          const subs = state.subs.filter(item => item.actor === actor);
+          if (!subs.length) return skip('no_subscriptions');
+          state.pending[idx] = { key: dedupKey, claimedAt: claimNow, attempts: prior.attempts + 1 };
+          return { ok: true, subs };
+        }
         const subs = state.subs.filter(item => item.actor === actor);
         if (!subs.length) return skip('no_subscriptions');
-        state.pending.push(dedupKey);
+        state.pending.push({ key: dedupKey, claimedAt: claimNow, attempts: 1 });
         return { ok: true, subs };
       });
       if (!claim.ok) return { ...claim, code: 'push.storage_error' };
@@ -395,7 +428,7 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       }
       if (!sent && uncertain) return { ok: true, sent, removed, failures, reason: 'delivery_unconfirmed' };
       const receipt = withLock(state => {
-        state.pending = state.pending.filter(key => key !== dedupKey);
+        state.pending = state.pending.filter(item => (typeof item === 'string' ? item : item.key) !== dedupKey);
         if (sent) recordConfirmed(state, dedupKey);
         return { ok: true };
       });

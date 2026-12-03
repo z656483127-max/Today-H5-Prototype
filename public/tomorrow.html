@@ -9956,6 +9956,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           fe.retryable = data.retryable !== false;
           throw fe;
         }
+        else if(ev === "memory.admission"){
+          /* P2②：记忆抽取回执。抽失败只轻提示「可重发」，不打断正文、不把本轮标成失败 */
+          if(data && data.ok === false && !ctl.signal.aborted){ showToast("记忆未抽成，可重发"); }
+        }
         else if(ev === "turn.cancelled"){ throw new Error("已停止生成"); }
       });
     }).then(function(){

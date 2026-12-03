@@ -65,7 +65,7 @@ export async function middleware(request) {
 
   const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
   const internalGuardian = request.method === 'POST' &&
-    ['/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild'].includes(pathname);
+    ['/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild', '/api/tomorrow/nightly/run'].includes(pathname);
   if (internalGuardian) {
     const expected = process.env.GUARDIAN_TOKEN;
     const provided = request.headers.get('x-guardian-token');

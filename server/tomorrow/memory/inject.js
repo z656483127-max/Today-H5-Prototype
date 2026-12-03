@@ -4,7 +4,7 @@
 //         ② PERSONA 静态前缀逐字不变，动态段只 append 在其后
 //         ③ 预算硬闸：动态段 ≤ 3500 字、索引 ≤ 40 行、单行 ≤ 50 字
 //         ④ 不静默省略：截断必须上报 indexOmitted/truncated
-import { subjectOf, certaintyOf, tierOf } from './tier.js';
+import { subjectOf, certaintyOf, tierOf, residentOf } from './tier.js';
 
 const RESIDENT_ABOUT_YOU_LIMIT = 12;   // 常驻「关于你」条数上限
 const RESIDENT_AGENT_LIMIT = 8;        // 常驻「关于 AI 自己」条数上限
@@ -46,6 +46,20 @@ function indexLine(f) {
 
 function topicKeyOf(f) {
   return f.theme || f.domain || f.scope || 'other';
+}
+
+// ⑥ 常驻段实际渲染过的 factId 集合：桶序与裁剪与 buildInjection 完全一致。
+// 已渲染的常驻事实不再进索引段（去重、不再重复占行）；超出常驻上限的仍进索引（不丢，验收2 保护）。
+export function renderedResidentIds(residents) {
+  const agent = (residents || []).filter((f) => subjectOf(f) === 'agent');
+  const tools = (residents || []).filter((f) => subjectOf(f) === 'self' && f.domain === 'tools');
+  const self = (residents || []).filter((f) => subjectOf(f) === 'self' && f.domain !== 'tools');
+  const ids = [
+    ...agent.slice(0, RESIDENT_AGENT_LIMIT),
+    ...tools.slice(0, RESIDENT_TOOLS_LIMIT),
+    ...self.slice(0, RESIDENT_ABOUT_YOU_LIMIT),
+  ].map((f) => f && f.factId);
+  return new Set(ids.filter((id) => id != null && id !== ''));
 }
 
 // 主入口：拼装动态段。返回 { text, stats }
@@ -100,15 +114,22 @@ export function parseRetrievalFactIds(text) {
   return ids;
 }
 
-// 索引段（供 inject 总装）：facts = 全部非 resident 的 active 事实
+// 索引段（供 inject 总装）：facts = 全部 active 事实（含常驻候选）。
+// ⑥ 去重：已在常驻段实际渲染（【关于我自己】/【工具偏好】/【关于你】）的事实不再进索引；
+//    超出常驻上限未展开的 resident 仍进索引（保证不丢）。
 // opts.retrievalTexts（可选）：被检索事件解析出的 factId 列表（parseRetrievalFactIds 输出，由调用方传）。
 // 传了且非空时，被检索的 fact 排到它所在主题组最前（G4 消费侧）；没传则维持旧排序不变。
+// opts.residents（可选）：调用方显式声明的常驻名单；不传时按 facts 自身档位推导（residentOf）。
+//    原契约是调用方只传非 resident 事实——传空数组 [] 表示「无任何常驻渲染」，不去重。
 export function buildIndexSection(facts, opts = {}) {
   const retrievalTexts = Array.isArray(opts && opts.retrievalTexts) ? opts.retrievalTexts : null;
   const hasRetrieval = Array.isArray(retrievalTexts) && retrievalTexts.length > 0;
+  const residents = Array.isArray(opts && opts.residents) ? opts.residents : residentOf(facts);
+  const rendered = renderedResidentIds(residents);
   const candidates = (facts || [])
     .filter((f) => tierOf(f) !== 'never')
     .filter((f) => (f.type || 'fact') !== 'taboo') // taboo 只在常驻「别再提：主题名」出现，索引不重复（内容不注入）
+    .filter((f) => f.factId == null || f.factId === '' || !rendered.has(f.factId)) // ⑥ 常驻已渲染的跳过
     .sort((a, b) => {
       const ca = certaintyOf(a) === 'inferred' ? 1 : 0;
       const cb = certaintyOf(b) === 'inferred' ? 1 : 0;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tierOf, residentOf, subjectOf, certaintyOf } from './tier.js';
-import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from './inject.js';
+import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds, renderedResidentIds } from './inject.js';
 import { retrieveMemory } from './retrieve.js';
 
 function f(over = {}) {
@@ -132,10 +132,10 @@ test('G4 消费侧：buildIndexSection 传 retrievalTexts 时被检索的排主�
     f({ factId: 'c', text: '被检索其二', theme: 'work', lastRefreshedAt: 200 }),
   ];
   // 不传 retrievalTexts：旧行为不变（lastRefreshedAt 降序，a 排最前）
-  const oldIdx = buildIndexSection(facts);
+  const oldIdx = buildIndexSection(facts, { residents: [] });
   assert.ok(oldIdx.text.indexOf('未检索但最新') < oldIdx.text.indexOf('被检索其一'), '未传时维持旧排序');
   // 传 retrievalTexts：被检索的排组最前，rank 升序，-1（未检索）排后
-  const newIdx = buildIndexSection(facts, { retrievalTexts: ['b', 'c'] });
+  const newIdx = buildIndexSection(facts, { retrievalTexts: ['b', 'c'], residents: [] });
   const iA = newIdx.text.indexOf('未检索但最新');
   const iB = newIdx.text.indexOf('被检索其一');
   const iC = newIdx.text.indexOf('被检索其二');
@@ -143,10 +143,10 @@ test('G4 消费侧：buildIndexSection 传 retrievalTexts 时被检索的排主�
   assert.ok(iB < iC, 'rank 0 先于 rank 1');
   assert.ok(iC < iA, '被检索的排未检索的前');
   // 反转 retrievalTexts 顺序 → 排序跟随
-  const revIdx = buildIndexSection(facts, { retrievalTexts: ['c', 'b'] });
+  const revIdx = buildIndexSection(facts, { retrievalTexts: ['c', 'b'], residents: [] });
   assert.ok(revIdx.text.indexOf('被检索其二') < revIdx.text.indexOf('被检索其一'), '跟随 retrievalTexts 顺序');
   // 空数组：无事实被检索，不改变旧排序（a 仍最前）
-  const emptyIdx = buildIndexSection(facts, { retrievalTexts: [] });
+  const emptyIdx = buildIndexSection(facts, { retrievalTexts: [], residents: [] });
   assert.ok(emptyIdx.text.indexOf('未检索但最新') < emptyIdx.text.indexOf('被检索其一'), '空 retrievalTexts 保持旧排序');
 });
 
@@ -156,11 +156,69 @@ test('G4 消费侧：被检索只影响其所在主题组（不跨组插队）',
     f({ factId: 'z2', text: '主题甲被检索', theme: 'alpha', lastRefreshedAt: 100 }),
     f({ factId: 'w1', text: '主题乙最新', theme: 'beta', lastRefreshedAt: 800 }),
   ];
-  const idx = buildIndexSection(facts, { retrievalTexts: ['z2'] });
+  const idx = buildIndexSection(facts, { retrievalTexts: ['z2'], residents: [] });
   const iA = idx.text.indexOf('主题甲未检索');
   const iB = idx.text.indexOf('主题甲被检索');
   const iW = idx.text.indexOf('主题乙最新');
   assert.ok(iB < iA, 'alpha 组内被检索的排最前');
   assert.ok(iA < iW, 'alpha 组整体仍在 beta 组前（组序不变，不跨组插队）');
+});
+
+// ---- ⑥ 常驻事实索引去重（P2 边角批）----
+test('⑥ 常驻段已渲染的事实不再进索引段（不重复占行）', () => {
+  const facts = [
+    f({ factId: 'r1', text: '我喜欢喝美式咖啡' }),
+    f({ factId: 'r2', text: '我每周三开会', theme: 'work' }),
+    f({ factId: 'i1', text: '你最近压力大', certainty: 'inferred' }),
+  ];
+  const residents = residentOf(facts); // r1/r2 常驻，i1 进索引
+  assert.deepEqual(residents.map((x) => x.factId).sort(), ['r1', 'r2']);
+  const idx = buildIndexSection(facts);
+  assert.ok(idx.text.includes('你最近压力大'), '非 resident 仍进索引');
+  assert.ok(!idx.text.includes('美式咖啡'), '已渲染常驻事实不得在索引重复占行');
+  assert.ok(!idx.text.includes('每周三开会'), '已渲染常驻事实不得在索引重复占行');
+  // 总装同口径：正文里常驻事实只出现一次（常驻段），不在【记忆索引】重复
+  const out = assembleSystemDynamic({ residents, allFacts: facts, retrieved: [], nowText: 't' });
+  const afterIndex = out.text.indexOf('【记忆索引】');
+  assert.ok(afterIndex > -1, '仍有索引段（inferred 事实在）');
+  const residentPart = out.text.slice(0, afterIndex);
+  assert.equal(residentPart.split('美式咖啡').length - 1, 1, '常驻事实正文只出现一次');
+  assert.equal(out.text.split('每周三开会').length - 1, 1, '常驻事实正文只出现一次');
+});
+
+test('⑥ 超出常驻上限未展开的 resident 仍进索引（不丢，验收2 保护）', () => {
+  // 20 条全部 resident：前 12 渲染进【关于你】，13-20 必须仍能在索引里找到
+  // （各自独立主题，避免同主题折叠把正文收进「共 N 条」）
+  const facts = Array.from({ length: 20 }, (_, i) => f({ factId: 'f' + i, text: '偏好第 ' + i + ' 条', theme: '主题' + i }));
+  const out = assembleSystemDynamic({ residents: residentOf(facts), allFacts: facts, retrieved: [], nowText: 't' });
+  assert.ok(out.text.includes('（还有 8 条偏好未展开'), '常驻段应报告溢出');
+  for (let i = 12; i < 20; i++) {
+    assert.ok(out.text.includes('偏好第 ' + i + ' 条'), '第 ' + i + ' 条不得因去重而消失');
+  }
+  // 已渲染的前 12 条不重复：索引段里不得出现它们的摘要
+  const idxPart = out.text.slice(out.text.indexOf('【记忆索引】'));
+  assert.ok(!idxPart.includes('偏好第 0 条'), '前 12 条已在常驻段，索引不重复');
+  assert.ok(out.stats.indexCount > 0);
+});
+
+test('⑥ renderedResidentIds 与 buildInjection 桶/裁剪一致（三桶分开计数）', () => {
+  const residents = [
+    f({ factId: 'a1', subject: 'agent', text: '我承诺周五复盘' }),
+    f({ factId: 't1', subject: 'self', domain: 'tools', text: '我喜欢简洁界面' }),
+    f({ factId: 's1', subject: 'self', text: '我叫小张' }),
+  ];
+  const ids = renderedResidentIds(residents);
+  assert.deepEqual([...ids].sort(), ['a1', 's1', 't1'], '三桶都算已渲染');
+  // 超限部分不算已渲染
+  const many = Array.from({ length: 15 }, (_, i) => f({ factId: 'm' + i, subject: 'self', text: '条 ' + i }));
+  const idsMany = renderedResidentIds(many);
+  for (let i = 0; i < 12; i++) assert.ok(idsMany.has('m' + i), '前 12 已渲染');
+  for (let i = 12; i < 15; i++) assert.ok(!idsMany.has('m' + i), '第 13 条起未渲染，留给索引');
+});
+
+test('⑥ 显式 residents: [] 表示调用方只传非 resident 事实（旧契约），不做去重', () => {
+  const facts = [f({ factId: 'x1', text: '旧契约直接传非 resident' })];
+  const idx = buildIndexSection(facts, { residents: [] });
+  assert.ok(idx.text.includes('旧契约直接传非 resident'), '显式空 residents 不去重');
 });
 

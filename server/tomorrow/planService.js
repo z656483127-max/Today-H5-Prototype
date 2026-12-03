@@ -4,8 +4,23 @@ import { createHash } from 'node:crypto';
 import { prepareRulePlan } from '../store/planDrafts.js';
 import { completedPlanResult } from './taskProjection.js';
 import { runOne } from './taskWorker.js';
+import { dueOf } from './dueTime.js';
 
 const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
+
+// P1 补写：任务行 due_at 生产写入（此前 plan/confirm 落库均不写 due_at，
+// proactiveSpeak/brakePolicy/calendarRelationTime 等读端因此拿不到任务到期时间）。
+// 口径：草案事项 when → dueOf（单一来源）→ 取最早有限 dueAt；全无时间 → null（不写，不编造）。
+export function earliestDueAtOf(draft) {
+  const items = Array.isArray(draft && draft.items) ? draft.items : [];
+  let best = null;
+  for (const item of items) {
+    if (!item || typeof item.when !== 'string' || !item.when.trim()) continue;
+    const due = dueOf(item.when).dueAt;
+    if (due !== null && (best === null || due < best)) best = due;
+  }
+  return best;
+}
 
 export function planTaskId(operationId) {
   return 'plan-' + hashOf('plan|' + operationId).slice(0, 16);
@@ -70,6 +85,9 @@ export async function executePlan({ text, operationId, taskStore, actor }) {
   }
   const created = taskStore.tasks.create({ id, name: gen.draft.title, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null, createdAt: gen.draft.evidence.occurredAt });
   if (!created.ok) return { ok: false, error: created.error };
+  // P1 补写：任务行 due_at（仅在有时间的草案上写；写失败仅缺该列，不改变创建结果）。
+  const dueAt = earliestDueAtOf(gen.draft);
+  if (dueAt !== null) taskStore.tasks.update(id, { dueAt });
   // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
   const handler = planHandlerOf(gen, text);
   const r = await runOne(taskStore, handler, { workerId: 'plan-worker', taskId: id, operationId, now: Date.now });

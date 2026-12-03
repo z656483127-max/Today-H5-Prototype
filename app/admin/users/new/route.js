@@ -40,7 +40,7 @@ export function GET(request) {
     + "      displayName: document.getElementById('display-name').value,\n"
     + "      role: document.getElementById('role').value,\n"
     + '    };\n'
-    + "    const res = await fetch('/api/admin/users', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });\n"
+    + "    const res = await fetch('/api/admin/users', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body) });\n"
     + "    if (res.status === 401 || res.status === 403) { location.href = '/login?next=/admin/users/new'; return; }\n"
     + '    const data = await res.json().catch(() => null);\n'
     + '    if (!res.ok || !data || !data.ok) { status.textContent = (data && data.message) || "创建失败，请稍后重试"; return; }\n'

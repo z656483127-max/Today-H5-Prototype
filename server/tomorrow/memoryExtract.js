@@ -120,18 +120,45 @@ export async function extractFacts(args = {}, request = requestModelJson) {
   if (!args.actor) return extractUnchecked(args, request);
   const { actor, text, signal, env = process.env } = args;
   const templates = extractTemplateFacts(text);
+  // judgeMemoryWorth 只回笼统的 memory.judge_model_unavailable；在 llm.run 内记录真实失败码，
+  // 供回落标注 fallbackCode（不静默、可追溯来源）。
+  let llmFailureCode = null;
   const llm = { async run({ prompt, input }) {
-    if (env.TOMORROW_EXTRACT_MODEL !== '1') return { ok: false, code: 'model_not_enabled' };
+    if (env.TOMORROW_EXTRACT_MODEL !== '1') {
+      llmFailureCode = 'model_not_enabled';
+      return { ok: false, code: 'model_not_enabled' };
+    }
     const response = await request({ messages: [
       { role: 'system', content: prompt },
       { role: 'user', content: input.text },
     ], temperature: 0, signal, mockMessage: '记忆判定模型未启用' });
+    if (!response.ok) llmFailureCode = response.code || 'judge_model_request_failed';
     return response.ok ? { ok: true, text: JSON.stringify(response.value) } : response;
   } };
   // Explicit memory/taboo instructions already have a deterministic parser.
   const explicitTemplate = templates.length && !/^(不要记|别记|不用记|不要保存)/u.test(String(text).trim());
   const judgment = explicitTemplate ? null : await judgeMemoryWorth({ actor, text, llm });
-  if (judgment && !judgment.ok) return judgment;
+  if (judgment && !judgment.ok) {
+    // judge 不可用（TOMORROW_EXTRACT_MODEL≠1 或模型请求失败）：与手动端点 extractUnchecked 对齐——
+    // 显式回落规则模板基线并标注 fallbackCode 来源（不静默、不伪装成功）。
+    // 冻结口径保留 ok:false + code='memory.judge_model_unavailable'（chat admission 反例 ds-wire-d1-chat 仍绿）；
+    // 其余失效码（如 invalid_input）原样透传，不掩盖调用方错误。
+    if (judgment.code !== 'memory.judge_model_unavailable') return judgment;
+    const fallbackCode = llmFailureCode || judgment.code;
+    const fallbackFacts = extractTemplateFacts(text);
+    const turnId = typeof args.turn?.requestId === 'string' ? args.turn.requestId : null;
+    return {
+      ok: false, code: judgment.code, message: judgment.message || '记忆判定模型不可用',
+      llmImplemented: env.TOMORROW_EXTRACT_MODEL === '1', mode: 'rule-fallback',
+      fallbackReason: judgment.message || ('判定模型不可用（' + fallbackCode + '）'),
+      fallbackCode,
+      anchorCount: anchorAudit(),
+      rule: EXTRACT_RULE_NOTE,
+      facts: fallbackFacts.map(fact => ({ ...fact, turnId })),
+      judgment,
+      note: '判定模型不可用，已回落规则模板基线（如实标注）；候选需用户确认后落库',
+    };
+  }
   if (!judgment || judgment.decision.basis === 'rule') {
     const facts = judgment?.decision.worth === false ? [] : templates.length ? templates : [{
       text: text.trim(), scope: 'global', type: 'fact', subject: 'self', certainty: 'stated',

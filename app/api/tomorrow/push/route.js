@@ -82,13 +82,14 @@ export async function POST(request) {
     let removed = 0;
     for (const entry of candidates.entries) {
       {
-        const current = recheckPushCandidate({ actor, taskId: entry.taskId, now: Date.now() });
+        // P1 同轮统一时钟：复验/判定一律用本轮 nowMs，不混读墙钟 Date.now()。
+        const current = recheckPushCandidate({ actor, taskId: entry.taskId, now: nowMs });
         if (!current.ok) return Response.json({ ok: false, ...errorBody(current.code, current.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
         if (current.hold) { skipped.push({ taskId: entry.taskId, hold: true, code: current.code, reason: current.reason, brakeRuleId:current.brakeRuleId, negotiable:current.negotiable, feedbackAction:current.feedbackAction }); continue; }
       }
       const dedupKey = pushService.dedupKeyOf({ actor, taskId: entry.taskId, nowMs });
       if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: duplicateReason }); continue; }
-    const judged = await judgeSpeakForSend({ actor, taskId: entry.taskId, now: Date.now() });
+    const judged = await judgeSpeakForSend({ actor, taskId: entry.taskId, now: nowMs });
     if (!judged.ok) return Response.json({ ok: false, ...errorBody(judged.code, judged.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
     speak.total += 1;
     if (judged.stats) speak.stats = judged.stats;
@@ -110,6 +111,7 @@ export async function POST(request) {
         target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
+        nowMs,
       });
       if (!r.ok) return Response.json({ ok: false, ...errorBody(r.code, r.message), sent, skipped, removedSubscriptions: removed }, { status: 503, headers: session.headers });
       removed += r.removed;

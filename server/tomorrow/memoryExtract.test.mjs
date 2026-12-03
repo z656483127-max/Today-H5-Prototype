@@ -60,3 +60,50 @@ test('确定性：同输入多次输出一致', async () => {
   const b = JSON.stringify(await extractFacts({ text: '记住供应商按含税价沟通' }));
   assert.equal(a, b);
 });
+
+test('gateway 自动路径（actor）：judge 不可用 → 显式回落规则模板基线 + fallbackCode 标注（不静默、不伪装成功）', async () => {
+  // 普通语句（无模板句）+ 模型关闭：判定模型不可用 → 显式 ok:false + 冻结 code，
+  // 同时带规则基线候选（此处为空）与 fallbackCode/mode/rule/note 来源标注。
+  const a = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '0' } });
+  assert.equal(a.ok, false, '判定模型不可用必须显式失败（冻结口径），不得伪装成功');
+  assert.equal(a.code, 'memory.judge_model_unavailable');
+  assert.equal(a.mode, 'rule-fallback');
+  assert.equal(a.fallbackCode, 'model_not_enabled');
+  assert.equal(a.llmImplemented, false);
+  assert.deepEqual(a.facts, []);
+  assert.equal(a.rule, EXTRACT_RULE_NOTE);
+  assert.ok(String(a.note || '').length > 0, '回落必须带说明');
+  assert.ok(String(a.fallbackReason || '').includes('model_not_enabled'), 'fallbackReason 必须标注来源');
+  // 带模板句 + actor：显式模板直通规则基线（judge 不被调用），候选待确认。
+  const b = await extractFacts({ actor: 'a', text: '记住我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '0' } });
+  assert.equal(b.ok, true);
+  assert.equal(b.mode, 'rule');
+  assert.equal(b.facts.length, 1);
+  assert.equal(b.facts[0].text, '我最近在学钢琴');
+  assert.equal(b.facts[0].confirmed, false);
+});
+
+test('gateway 自动路径（actor）：模型开启但判定请求失败 → 回落规则基线并透传真实失败码', async () => {
+  const failing = async () => ({ ok: false, code: 'provider_down', message: '上游 500' });
+  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1' } }, failing);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'memory.judge_model_unavailable');
+  assert.equal(r.mode, 'rule-fallback');
+  assert.equal(r.fallbackCode, 'provider_down');
+  assert.equal(r.llmImplemented, true);
+  assert.deepEqual(r.facts, []);
+});
+
+test('gateway 自动路径（actor）：判定成功走模型抽取；抽取失败同样回落并标注', async () => {
+  const mixed = async ({ messages } = {}) => {
+    const system = String(messages?.[0]?.content || '');
+    if (system.includes('值得未来保留')) return { ok: true, value: { worth: true, confidence: 0.8, reason: 'explicit' } };
+    return { ok: false, code: 'extract_down', message: '抽取服务不可用' };
+  };
+  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1' } }, mixed);
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, 'rule-fallback');
+  assert.equal(r.fallbackCode, 'extract_down');
+  assert.equal(r.judgment.decision.basis, 'model');
+  assert.equal(r.facts.length, 0);
+});
