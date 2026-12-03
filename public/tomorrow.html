@@ -9590,8 +9590,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(kind === "report"){ return "任务进展、最近动静、记忆和反馈，一页看完。"; }
     return "同一批卡片，全部推给你 vs 按你的情况给，差多少一眼看到。";
   }
-  function createVizPage(kind){
-    var page = { id:"viz-" + Date.now().toString(36), kind:kind, title:vizTitle(kind), at:Date.now() };
+  function createVizPage(kind, extra){
+    // extra：{title, preview, url, source} —— 真实对话产出的内容（不再只有模板页）
+    extra = extra || {};
+    var page = { id:"viz-" + Date.now().toString(36), kind:kind, title:extra.title || vizTitle(kind), at:Date.now(),
+      preview: extra.preview || "", url: extra.url || "", source: extra.source || "" };
     S.vizPages.unshift(page);
     if(S.vizPages.length > 20){ S.vizPages.length = 20; }
     save();
@@ -9605,9 +9608,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div class="viz-card-main"><span class="viz-ic" aria-hidden="true">' + VIZ_ICON[page.kind] + '</span>' +
       '<div style="flex:1;min-width:0"><h3></h3><p class="viz-prev"></p></div></div>' +
       '<div class="viz-mini"></div>' +
-      '<button class="viz-open" type="button" data-vizopen="' + page.id + '">打开完整页' + VIZ_ARROW + '</button>';
+      (page.url
+        ? '<a class="viz-open" href="' + page.url + '" target="_blank" rel="noreferrer">打开完整页' + VIZ_ARROW + '</a>'
+        : '<button class="viz-open" type="button" data-vizopen="' + page.id + '">打开完整页' + VIZ_ARROW + '</button>');
     $("h3", card).textContent = page.title;
-    $(".viz-prev", card).textContent = vizPreview(page.kind);
+    $(".viz-prev", card).textContent = (page.preview ? page.preview : vizPreview(page.kind));
     var mini = $(".viz-mini", card);
     vizMiniStats(page.kind).forEach(function(s){
       var d = document.createElement("div"); d.className = "m";
@@ -10409,6 +10414,20 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   var serverAbort = null;
+
+  /* 服务端错误原文 → 用户语言（内部术语「回执/预占/计费/reconciliation」绝不给用户看） */
+  function humanizeServerError(msg){
+    var s = String(msg || "").trim();
+    if(!s){ return "刚才没接上，这次没成立"; }
+    if(/回执|预占|计费|reconciliation|billing|对账/i.test(s)){ return "刚才网络抖了一下，这轮被打断了（没扣你的用度）"; }
+    if(/timeout|超时|ETIMEDOUT/i.test(s)){ return "响应太久，这轮超时了"; }
+    if(/rate|限流|429/i.test(s)){ return "刚才请求太密，缓一下再来"; }
+    if(/upstream|provider|模型/i.test(s)){ return "模型那边刚才没应答，这轮没成"; }
+    if(/storage|sqlite|存储|database/i.test(s)){ return "存的时候出了点小状况"; }
+    if(/unauthorized|401|403/i.test(s)){ return "这轮没通过身份校验，刷新一下再试"; }
+    return "刚才出了点小状况，这轮没成";
+  }
+
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     historyLoadRevision++;
@@ -10532,10 +10551,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       } else if(serverFailed){
         if(e.retryable === false){
           /* 11：已响应但保存失败且不可重试 → 明说没保存成功，只给核对入口，不重发同一 turnId */
-          failText = (partial ? partial + "\n\n" : "") + "这条没保存成功，请刷新后重试或联系管理员。" + (e.serverMessage ? "（服务端回执：" + e.serverMessage + "）" : "");
+          failText = (partial ? partial + "\n\n" : "") + "这条没保存成功：" + humanizeServerError(e.serverMessage) + "。刷新后重试一次。";
           addRefreshHistory(b.wrap, convId);
         } else {
-          failText = (partial ? partial + "\n\n" : "") + "这条没有被处理：" + (e.serverMessage || "服务端没能完成这轮") + "。可以重试。";
+          failText = (partial ? partial + "\n\n" : "") + "这条没处理成：" + humanizeServerError(e.serverMessage) + "。可以重试。";
           addRetry(b.wrap, text, tid);
         }
       } else if(interrupted){
@@ -10544,10 +10563,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         markChatInterrupted(b.wrap, text, tid);
         addChatRecovery(b.wrap, text, tid);
       } else if(e && e.chatHttp){
-        failText = "这轮没发出去：" + ((e && e.message) || "请求失败") + "。没有写入任何回复，可以重试。";
+        failText = "这轮没发出去：" + humanizeServerError(e && e.message) + "。没有写入回复，可以重试。";
         addRetry(b.wrap, text, tid);
       } else {
-        failText = "没连上 Tomorrow 的回复服务：" + ((e && e.message) || e) + "。这条没有被处理。";
+        failText = "没连上回复服务：" + humanizeServerError(e && e.message) + "。这条没成。";
         addRetry(b.wrap, text, tid);
       }
       b.txt.textContent = failText;
