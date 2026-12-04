@@ -1,0 +1,714 @@
+<!-- 任务：今日页批次流（任务 #7 / Issue #24）- batch-feed.html / 日期：2026-12-04 -->
+<!-- 数据来源：GET /api/tomorrow/feed/batches?limit=5（需 FEED_BATCHES=1）→ {object:'feed-batches',batches,nextCursor,hasMore,serverTime} -->
+<!-- 独立验证页：不进 tomorrow.html；卡片直接复用 public/card-v2-renderer.js 的 renderEnvelope（{card, taskVersion}） -->
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今日批次流</title>
+<style>
+  /* [开始] 设计令牌：优先复用渲染器注入的 --cv-*（同一设计系统），注入前用同值 fallback 保证骨架屏不裸奔 */
+  :root {
+    --feed-bg: var(--cv-bg, #f5f5f7);
+    --feed-surface: var(--cv-surface, #ffffff);
+    --feed-surface-2: var(--cv-surface-2, #f5f5f7);
+    --feed-surface-3: var(--cv-surface-3, #ebebf0);
+    --feed-ink: var(--cv-ink, #1d1d1f);
+    --feed-ink-2: var(--cv-ink-2, #4b4b50);
+    --feed-ink-3: var(--cv-ink-3, #6e6e73);
+    --feed-on-brand: var(--cv-on-brand, #ffffff);
+    --feed-brand: var(--cv-brand, #0071e3);
+    --feed-brand-hover: var(--cv-brand-hover, #0068d1);
+    --feed-brand-soft: var(--cv-brand-soft, rgba(0, 113, 227, 0.1));
+    --feed-danger: var(--cv-danger, #d70015);
+    --feed-danger-soft: color-mix(in srgb, var(--feed-danger) 8%, var(--feed-surface));
+    --feed-warning: var(--cv-warning, #a85a00);
+    --feed-warning-soft: var(--cv-warning-soft, rgba(168, 90, 0, 0.08));
+    --feed-line: var(--cv-line-soft, rgba(0, 0, 0, 0.06));
+    --feed-line-strong: var(--cv-line-strong, rgba(0, 0, 0, 0.16));
+    --feed-line-card: var(--cv-line-card, rgba(0, 0, 0, 0.04));
+    --feed-shadow-card: var(--cv-shadow-card, 0 2px 16px rgba(0, 0, 0, 0.08));
+    --feed-shadow-float: var(--cv-shadow-floating, 0 8px 28px rgba(0, 0, 0, 0.12));
+    --feed-radius-card: var(--cv-radius-card, 16px);
+    --feed-radius-btn: var(--cv-radius-btn, 10px);
+    --feed-radius-badge: var(--cv-radius-badge, 6px);
+    --feed-radius-full: var(--cv-radius-full, 999px);
+    --feed-space-1: var(--cv-space-1, 4px);
+    --feed-space-2: var(--cv-space-2, 8px);
+    --feed-space-3: var(--cv-space-3, 12px);
+    --feed-space-4: var(--cv-space-4, 16px);
+    --feed-space-5: var(--cv-space-5, 24px);
+    --feed-space-6: var(--cv-space-6, 32px);
+    --feed-font-stack: var(--cv-font-stack, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
+    --feed-text-title: var(--cv-font-title, 20px);
+    --feed-text-subtitle: var(--cv-font-subtitle, 17px);
+    --feed-text-body: var(--cv-font-body, 15px);
+    --feed-text-aux: var(--cv-font-aux, 13px);
+    --feed-text-label: var(--cv-font-label, 11px);
+    --feed-weight-title: var(--cv-weight-title, 600);
+    --feed-weight-strong: var(--cv-weight-strong, 600);
+    --feed-weight-body: var(--cv-weight-body, 400);
+    --feed-lh-body: var(--cv-lh-body, 1.6);
+    --feed-lh-aux: var(--cv-lh-aux, 1.5);
+    --feed-focus-ring: var(--cv-focus-ring, rgba(0, 113, 227, 0.4));
+    --feed-focus-width: var(--cv-focus-width, 3px);
+    --feed-press-scale: var(--cv-press-scale, 0.98);
+    --feed-transition-fast: var(--cv-transition-fast, 150ms ease-out);
+    /* 页面布局令牌 */
+    --feed-page-max: 1080px;
+    --feed-page-title: 32px;
+    --feed-page-gutter: var(--feed-space-4);
+    --feed-card-min: 320px;
+  }
+  /* [结束] 设计令牌 */
+
+  * { box-sizing: border-box; }
+  /* 纪律：hidden 必须压过组件 display（否则骨架屏/横幅/footer 按钮会一直可见） */
+  [hidden] { display: none !important; }
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--feed-bg);
+    color: var(--feed-ink);
+    font-family: var(--feed-font-stack);
+    font-size: var(--feed-text-body);
+    font-weight: var(--feed-weight-body);
+    line-height: var(--feed-lh-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* [开始] 组件：页面容器与头部 */
+  .feed-page {
+    max-width: var(--feed-page-max);
+    margin: 0 auto;
+    padding: var(--feed-space-5) var(--feed-page-gutter) var(--feed-space-6);
+  }
+  .feed-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--feed-space-4);
+  }
+  .feed-eyebrow {
+    margin: 0;
+    color: var(--feed-ink-3);
+    font-size: var(--feed-text-label);
+    font-weight: var(--feed-weight-strong);
+    letter-spacing: 0.06em;
+  }
+  .feed-head h1 {
+    margin: var(--feed-space-2) 0 0;
+    font-size: var(--feed-page-title);
+    font-weight: var(--feed-weight-title);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .feed-head .feed-sub {
+    margin: var(--feed-space-2) 0 0;
+    color: var(--feed-ink-2);
+    font-size: var(--feed-text-aux);
+    line-height: var(--feed-lh-aux);
+  }
+  .feed-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--feed-space-2);
+  }
+  .feed-meta {
+    margin: var(--feed-space-3) 0 0;
+    color: var(--feed-ink-3);
+    font-size: var(--feed-text-label);
+    line-height: var(--feed-lh-aux);
+    font-variant-numeric: tabular-nums;
+  }
+  /* [结束] 组件：页面容器与头部 */
+
+  /* [开始] 组件：按钮 */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--feed-space-1);
+    min-height: 36px;
+    padding: var(--feed-space-2) var(--feed-space-3);
+    color: var(--feed-ink);
+    background: var(--feed-surface);
+    border: 1px solid var(--feed-line-strong);
+    border-radius: var(--feed-radius-btn);
+    font-family: var(--feed-font-stack);
+    font-size: var(--feed-text-aux);
+    font-weight: var(--feed-weight-strong);
+    line-height: var(--feed-lh-aux);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--feed-transition-fast), border-color var(--feed-transition-fast), color var(--feed-transition-fast), transform var(--feed-transition-fast), box-shadow var(--feed-transition-fast);
+  }
+  .btn:hover { background: var(--feed-surface-2); border-color: var(--feed-ink-3); }
+  .btn:active { transform: scale(var(--feed-press-scale)); }
+  .btn:focus-visible { outline: none; box-shadow: 0 0 0 var(--feed-focus-width) var(--feed-focus-ring); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: default; transform: none; }
+  .btn-primary {
+    color: var(--feed-on-brand);
+    background: var(--feed-brand);
+    border-color: var(--feed-brand);
+  }
+  .btn-primary:hover { background: var(--feed-brand-hover); border-color: var(--feed-brand-hover); }
+  .btn-sm { min-height: 30px; padding: var(--feed-space-1) var(--feed-space-3); }
+  .btn-block { width: 100%; }
+  /* [结束] 组件：按钮 */
+
+  /* [开始] 组件：提示横幅（409 冲突 / 失败提示） */
+  .banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--feed-space-2);
+    margin-top: var(--feed-space-4);
+    padding: var(--feed-space-3) var(--feed-space-4);
+    color: var(--feed-ink-2);
+    background: var(--feed-warning-soft);
+    border: 1px solid var(--feed-line);
+    border-radius: var(--feed-radius-btn);
+    font-size: var(--feed-text-aux);
+    line-height: var(--feed-lh-aux);
+  }
+  .banner.is-error { background: var(--feed-danger-soft); color: var(--feed-danger); }
+  .banner .btn { margin-left: auto; }
+  /* [结束] 组件：提示横幅 */
+
+  /* [开始] 组件：批次分组 */
+  .feed-batches {
+    display: flex;
+    flex-direction: column;
+    gap: var(--feed-space-6);
+    margin-top: var(--feed-space-5);
+  }
+  .batch { display: flex; flex-direction: column; gap: var(--feed-space-3); }
+  .batch-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--feed-space-2);
+    padding-bottom: var(--feed-space-2);
+    border-bottom: 1px solid var(--feed-line);
+  }
+  .batch-label {
+    margin: 0;
+    color: var(--feed-ink);
+    font-size: var(--feed-text-subtitle);
+    font-weight: var(--feed-weight-title);
+    line-height: var(--feed-lh-aux);
+  }
+  .batch-date {
+    color: var(--feed-ink-3);
+    font-size: var(--feed-text-aux);
+    line-height: var(--feed-lh-aux);
+    font-variant-numeric: tabular-nums;
+  }
+  .batch-count {
+    margin-left: auto;
+    padding: 0 var(--feed-space-2);
+    color: var(--feed-ink-3);
+    background: var(--feed-surface-2);
+    border: 1px solid var(--feed-line);
+    border-radius: var(--feed-radius-badge);
+    font-size: var(--feed-text-label);
+    line-height: var(--feed-lh-aux);
+    font-variant-numeric: tabular-nums;
+  }
+  .batch-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--feed-space-3);
+    align-items: start;
+  }
+  .card-slot { min-width: 0; }
+  .card-slot > .card-v2 { width: 100%; }
+  .batch-actions { display: flex; justify-content: center; }
+  .batch-actions .btn { min-width: 160px; }
+  .feed-footer-actions { display: flex; justify-content: center; margin-top: var(--feed-space-5); }
+  .feed-footer-actions .btn { min-width: 200px; }
+  /* [结束] 组件：批次分组 */
+
+  /* [开始] 组件：骨架屏 */
+  .feed-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--feed-space-5);
+    margin-top: var(--feed-space-5);
+  }
+  .skel {
+    background: linear-gradient(90deg, var(--feed-surface-2) 25%, var(--feed-surface-3) 37%, var(--feed-surface-2) 63%);
+    background-size: 400% 100%;
+    animation: feed-shimmer 1.4s ease infinite;
+    border-radius: var(--feed-radius-btn);
+  }
+  .skel-head { width: 32%; height: 20px; }
+  .skel-card { height: 168px; border-radius: var(--feed-radius-card); }
+  .skel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--feed-space-3); }
+  @keyframes feed-shimmer {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+  }
+  /* [结束] 组件：骨架屏 */
+
+  /* [开始] 组件：空态 / 失败态面板 */
+  .state-panel {
+    margin-top: var(--feed-space-6);
+    padding: var(--feed-space-6) var(--feed-space-4);
+    text-align: center;
+    background: var(--feed-surface);
+    border: 1px solid var(--feed-line-card);
+    border-radius: var(--feed-radius-card);
+    box-shadow: var(--feed-shadow-card);
+  }
+  .state-panel h2 {
+    margin: 0;
+    font-size: var(--feed-text-subtitle);
+    font-weight: var(--feed-weight-title);
+    line-height: var(--feed-lh-aux);
+  }
+  .state-panel p {
+    margin: var(--feed-space-2) 0 0;
+    color: var(--feed-ink-2);
+    font-size: var(--feed-text-aux);
+    line-height: var(--feed-lh-aux);
+  }
+  .state-panel .btn { margin-top: var(--feed-space-4); }
+  /* [结束] 组件：空态 / 失败态面板 */
+
+  /* [开始] 组件：轻提示 */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: var(--feed-space-6);
+    transform: translateX(-50%);
+    max-width: calc(100% - var(--feed-space-6));
+    padding: var(--feed-space-2) var(--feed-space-3);
+    color: var(--feed-surface);
+    background: var(--feed-ink);
+    border-radius: var(--feed-radius-btn);
+    box-shadow: var(--feed-shadow-float);
+    font-size: var(--feed-text-aux);
+    line-height: var(--feed-lh-aux);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--feed-transition-fast);
+  }
+  .toast.is-show { opacity: 1; }
+  /* [结束] 组件：轻提示 */
+
+  /* [开始] 响应式：768 双列卡片；1280 放宽内容宽度 */
+  @media (min-width: 768px) {
+    .batch-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .skel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1280px) {
+    .feed-page { padding-top: var(--feed-space-6); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  /* [结束] 响应式 */
+</style>
+</head>
+<body>
+<main class="feed-page">
+  <!-- [开始] 页面头部 -->
+  <header class="feed-head">
+    <div>
+      <p class="feed-eyebrow">今日 · 批次流</p>
+      <h1>今天的卡片</h1>
+      <p class="feed-sub">按日期归拢的卡片流：今天、昨天、更早各自成批，先看最近的。</p>
+    </div>
+    <div class="feed-tools" role="group" aria-label="页面操作">
+      <a class="btn btn-sm" href="/tomorrow.html">返回今日</a>
+      <button class="btn btn-sm" id="refreshBtn" type="button">刷新</button>
+      <button class="btn btn-sm" id="themeBtn" type="button" aria-pressed="false">深色</button>
+    </div>
+  </header>
+  <p class="feed-meta" id="feedMeta" aria-live="polite"></p>
+  <!-- [结束] 页面头部 -->
+
+  <div class="banner" id="conflictBanner" role="alert" hidden>
+    <span id="conflictText">内容有更新，请刷新后查看最新批次。</span>
+    <button class="btn btn-sm" id="conflictRefreshBtn" type="button">刷新</button>
+  </div>
+
+  <!-- [开始] 骨架屏 -->
+  <div class="feed-skeleton" id="feedSkeleton" aria-hidden="true">
+    <div class="skel skel-head"></div>
+    <div class="skel-grid">
+      <div class="skel skel-card"></div>
+      <div class="skel skel-card"></div>
+    </div>
+    <div class="skel skel-head"></div>
+    <div class="skel-grid">
+      <div class="skel skel-card"></div>
+    </div>
+  </div>
+  <!-- [结束] 骨架屏 -->
+
+  <!-- [开始] 批次列表 -->
+  <div id="feedBatches" aria-live="polite"></div>
+  <!-- [结束] 批次列表 -->
+
+  <!-- [开始] 空态 -->
+  <section class="state-panel" id="emptyState" hidden>
+    <h2>今天还没有卡片，聊聊吧</h2>
+    <p>说一句今天要做什么，生成好的卡片会按批次出现在这里。</p>
+    <a class="btn btn-primary" href="/tomorrow.html">去聊聊</a>
+  </section>
+  <!-- [结束] 空态 -->
+
+  <!-- [开始] 失败态 -->
+  <section class="state-panel" id="errorState" hidden>
+    <h2>暂无数据</h2>
+    <p id="errorText">批次流暂时没加载出来，请稍后重试。</p>
+    <button class="btn btn-primary" id="retryBtn" type="button">重试</button>
+  </section>
+  <!-- [结束] 失败态 -->
+
+  <div class="feed-footer-actions" id="olderWrap" hidden>
+    <button class="btn" id="olderBtn" type="button">加载更早批次</button>
+  </div>
+</main>
+
+<!-- [开始] 轻提示 -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- [结束] 轻提示 -->
+
+<script src="./card-v2-renderer.js"></script>
+<script>
+/* 任务：今日页批次流（任务 #7 / Issue #24）—— 独立验证页，单向数据流：state → render，事件 → load */
+(function () {
+  'use strict';
+
+  // [开始] 常量与状态
+  var API_URL = '/api/tomorrow/feed/batches';
+  var PAGE_LIMIT = 5;
+  var state = {
+    groups: [],        // [{dayKey,label,batchId,items:[],hasMore,count}]
+    cursor: null,
+    hasMore: false,
+    serverTime: null,
+    loading: false,
+    loaded: false
+  };
+  var toastTimer = null;
+  var inFlight = false;
+  // [结束] 常量与状态
+
+  // [开始] 工具：DOM / 格式化 / 提示
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined && text !== null) { node.textContent = String(text); }
+    return node;
+  }
+  function show(id, visible) {
+    var node = document.getElementById(id);
+    if (node) { node.hidden = !visible; }
+  }
+  function setText(id, value) {
+    var node = document.getElementById(id);
+    if (node) { node.textContent = (value === undefined || value === null || value === '') ? '' : String(value); }
+  }
+  function fmtTime(value) {
+    if (!value) { return ''; }
+    var date = new Date(value);
+    if (isNaN(date.getTime())) { return ''; }
+    return date.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' });
+  }
+  function fmtDay(dayKey) {
+    if (typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) { return ''; }
+    var year = Number(dayKey.slice(0, 4));
+    var month = Number(dayKey.slice(5, 7));
+    var day = Number(dayKey.slice(8, 10));
+    var date = new Date(Date.UTC(year, month - 1, day));
+    if (isNaN(date.getTime())) { return ''; }
+    return date.toLocaleDateString('zh-CN', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+  }
+  function toast(text) {
+    var node = document.getElementById('toast');
+    if (!node) { return; }
+    node.textContent = text;
+    node.classList.add('is-show');
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { node.classList.remove('is-show'); }, 2600);
+  }
+  // [结束] 工具：DOM / 格式化 / 提示
+
+  // [开始] 组件：卡片渲染（复用 card-v2-renderer 的 renderEnvelope）
+  function onCardFeedback(payload) {
+    var phase = payload.done ? '已生效' : (payload.accepted ? '已受理/未完成' : '未提交');
+    toast('反馈状态：' + phase);
+  }
+  function renderCardInto(slot, item) {
+    if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function') {
+      slot.appendChild(el('div', 'state-panel', '卡片渲染器未加载，请刷新重试'));
+      return;
+    }
+    var view;
+    try {
+      view = window.CardV2Renderer.renderEnvelope(
+        { card: item.card, taskVersion: item.taskVersion },
+        { hostSlots: {}, hostContext: { taskId: item.id, onFeedback: onCardFeedback } }
+      );
+    } catch (error) {
+      view = el('div', 'state-panel', '这张卡暂时无法展示');
+    }
+    slot.appendChild(view);
+  }
+  // [结束] 组件：卡片渲染
+
+  // [开始] 组件：批次列表渲染
+  function renderMeta() {
+    var bits = [];
+    if (state.serverTime) { bits.push('更新于 ' + fmtTime(state.serverTime)); }
+    var total = 0;
+    state.groups.forEach(function (group) { total += group.items.length; });
+    if (state.loaded) { bits.push('共 ' + total + ' 张卡片'); }
+    setText('feedMeta', bits.join(' · '));
+  }
+  function createBatch(group, index) {
+    var section = el('section', 'batch');
+    section.setAttribute('aria-label', group.label + '的卡片批次');
+
+    var head = el('div', 'batch-head');
+    head.appendChild(el('h2', 'batch-label', group.label));
+    var dateText = fmtDay(group.dayKey);
+    if (dateText) { head.appendChild(el('span', 'batch-date', dateText)); }
+    head.appendChild(el('span', 'batch-count', group.items.length + ' 张'));
+    section.appendChild(head);
+
+    var grid = el('div', 'batch-cards');
+    group.items.forEach(function (item) {
+      if (!item || item.suppressed === true) { return; }
+      var slot = el('div', 'card-slot');
+      renderCardInto(slot, item);
+      grid.appendChild(slot);
+    });
+    section.appendChild(grid);
+
+    if (group.hasMore) {
+      var actions = el('div', 'batch-actions');
+      var more = el('button', 'btn', '加载更多');
+      more.type = 'button';
+      more.setAttribute('data-batch-index', String(index));
+      more.setAttribute('aria-label', group.label + ' 加载更多卡片');
+      more.addEventListener('click', function () { loadMore(more); });
+      actions.appendChild(more);
+      section.appendChild(actions);
+    }
+    return section;
+  }
+  function renderBatches() {
+    var host = document.getElementById('feedBatches');
+    host.replaceChildren();
+    if (state.groups.length === 0) { return; }
+    state.groups.forEach(function (group, index) {
+      host.appendChild(createBatch(group, index));
+    });
+  }
+  function renderOlderButton() {
+    var anyBatchMore = state.groups.some(function (group) { return group.hasMore; });
+    var hasOlder = state.loaded && state.hasMore && !anyBatchMore;
+    show('olderWrap', hasOlder);
+    if (hasOlder) {
+      var btn = document.getElementById('olderBtn');
+      if (btn) { btn.disabled = inFlight; btn.textContent = inFlight ? '加载中…' : '加载更早批次'; }
+    }
+  }
+  function renderContent() {
+    show('feedSkeleton', false);
+    show('errorState', false);
+    show('emptyState', state.loaded && state.groups.length === 0);
+    renderMeta();
+    renderBatches();
+    renderOlderButton();
+  }
+  // [结束] 组件：批次列表渲染
+
+  // [开始] 数据：请求与合并（把新页按 dayKey 合并进既有批次）
+  function mergeBatches(batches, append) {
+    if (!append) { state.groups = []; }
+    (batches || []).forEach(function (batch) {
+      if (!batch || typeof batch.dayKey !== 'string') { return; }
+      var target = null;
+      for (var i = 0; i < state.groups.length; i++) {
+        if (state.groups[i].dayKey === batch.dayKey) { target = state.groups[i]; break; }
+      }
+      var items = Array.isArray(batch.items) ? batch.items : [];
+      if (target) {
+        target.items = target.items.concat(items);
+        target.hasMore = batch.hasMore === true;
+        target.batchId = batch.batchId || target.batchId;
+        target.count += items.length;
+      } else {
+        state.groups.push({
+          dayKey: batch.dayKey,
+          label: typeof batch.label === 'string' && batch.label ? batch.label : '更早',
+          batchId: batch.batchId || null,
+          items: items.slice(),
+          hasMore: batch.hasMore === true,
+          count: items.length
+        });
+      }
+    });
+    state.cursor = state.cursor || null;
+  }
+  function applyPage(data, append) {
+    mergeBatches(data.batches, append);
+    state.cursor = data.nextCursor || null;
+    state.hasMore = data.hasMore === true;
+    state.serverTime = data.serverTime || state.serverTime;
+    state.loaded = true;
+  }
+  // [结束] 数据：请求与合并
+
+  // [开始] 数据：拉取与错误分类
+  async function apiGetBatches(cursor) {
+    var query = '?limit=' + PAGE_LIMIT;
+    if (cursor) { query += '&cursor=' + encodeURIComponent(cursor); }
+    try {
+      var response = await fetch(API_URL + query, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } });
+      var data = null;
+      try { data = await response.json(); } catch (error) { data = null; }
+      return { status: response.status, ok: response.ok, data: data };
+    } catch (error) {
+      return { status: 0, ok: false, data: null };
+    }
+  }
+  function errorKind(result) {
+    var data = result && result.data ? result.data : {};
+    var code = data.code || '';
+    if (result.status === 409 || code === 'feed_batches.snapshot_changed') { return 'conflict'; }
+    if (result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor') { return 'conflict'; }
+    if (result.status === 404 && code === 'feed_batches.disabled') { return 'disabled'; }
+    if (result.status === 401) { return 'auth'; }
+    return 'error';
+  }
+  function errorMessage(kind) {
+    if (kind === 'disabled') { return '批次流暂未开启（需 FEED_BATCHES=1），请联系维护者。'; }
+    if (kind === 'auth') { return '登录已失效，请重新登录后再看批次流。'; }
+    return '批次流暂时没加载出来，请稍后重试。';
+  }
+  function showConflict(message) {
+    setText('conflictText', message || '内容有更新，请刷新后查看最新批次。');
+    show('conflictBanner', true);
+  }
+  function hideConflict() { show('conflictBanner', false); }
+  function showError(kind, retry) {
+    show('feedSkeleton', false);
+    show('emptyState', false);
+    setText('errorText', errorMessage(kind));
+    var button = document.getElementById('retryBtn');
+    if (button) {
+      button.disabled = !!retry;
+      button.textContent = retry === 'auth' ? '重新登录' : '重试';
+      button.onclick = function () {
+        if (retry === 'auth') { window.location.href = '/user-login.html?next=' + encodeURIComponent('/batch-feed.html'); return; }
+        loadFirst();
+      };
+    }
+    show('errorState', true);
+  }
+  // [结束] 数据：拉取与错误分类
+
+  // [开始] 流程：首屏加载 / 加载更多
+  async function loadFirst() {
+    if (inFlight) { return; }
+    inFlight = true;
+    state.loading = true;
+    state.groups = [];
+    state.cursor = null;
+    state.hasMore = false;
+    state.loaded = false;
+    hideConflict();
+    show('feedSkeleton', true);
+    show('errorState', false);
+    show('emptyState', false);
+    document.getElementById('feedBatches').replaceChildren();
+    show('olderWrap', false);
+    setText('feedMeta', '正在加载批次…');
+    var result = await apiGetBatches(null);
+    inFlight = false;
+    state.loading = false;
+    if (result.ok && result.data && Array.isArray(result.data.batches)) {
+      applyPage(result.data, false);
+      renderContent();
+      return;
+    }
+    var kind = errorKind(result);
+    show('feedSkeleton', false);
+    if (kind === 'conflict') {
+      // 409/410：只提示“内容有更新，请刷新”，不重复渲染“暂无数据”失败面板（横幅内已有刷新按钮）
+      showConflict('内容有更新，请刷新后查看最新批次。');
+      setText('feedMeta', '内容有更新，请刷新后查看最新批次。');
+      return;
+    }
+    showError(kind, kind === 'auth' ? 'auth' : false);
+    renderMeta();
+  }
+  async function loadMore(trigger) {
+    if (inFlight || !state.hasMore || !state.cursor) { return; }
+    inFlight = true;
+    var buttons = document.querySelectorAll('.batch-actions .btn, #olderBtn');
+    Array.prototype.forEach.call(buttons, function (button) { button.disabled = true; button.dataset.idleText = button.textContent; button.textContent = '加载中…'; });
+    var result = await apiGetBatches(state.cursor);
+    inFlight = false;
+    Array.prototype.forEach.call(buttons, function (button) {
+      button.disabled = false;
+      button.textContent = button.dataset.idleText || (button.id === 'olderBtn' ? '加载更早批次' : '加载更多');
+    });
+    if (result.ok && result.data && Array.isArray(result.data.batches)) {
+      applyPage(result.data, true);
+      renderContent();
+      if (trigger && trigger.scrollIntoView) { trigger.scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+    var kind = errorKind(result);
+    if (kind === 'conflict') {
+      showConflict('内容有更新，请刷新后查看最新批次。');
+      return;
+    }
+    toast(kind === 'auth' ? '登录已失效，请刷新页面重新登录' : '加载更多失败，请稍后重试');
+  }
+  // [结束] 流程：首屏加载 / 加载更多
+
+  // [开始] 事件绑定与初始化
+  function bindEvents() {
+    document.getElementById('refreshBtn').addEventListener('click', loadFirst);
+    document.getElementById('conflictRefreshBtn').addEventListener('click', loadFirst);
+    document.getElementById('olderBtn').addEventListener('click', function () { loadMore(document.getElementById('olderBtn')); });
+    document.getElementById('retryBtn').addEventListener('click', loadFirst);
+    var themeBtn = document.getElementById('themeBtn');
+    themeBtn.addEventListener('click', function () {
+      var root = document.documentElement;
+      var dark = root.getAttribute('data-theme') !== 'dark';
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+      themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      themeBtn.textContent = dark ? '浅色' : '深色';
+    });
+  }
+  function init() {
+    bindEvents();
+    // 提前触发一次渲染器样式注入（页面骨架屏依赖 --cv-* 令牌；renderNode 会 ensureStyle）
+    try {
+      if (window.CardV2Renderer && typeof window.CardV2Renderer.renderNode === 'function') {
+        window.CardV2Renderer.renderNode({ id: 'style-probe', type: 'divider' });
+      }
+    } catch (error) { /* 样式探测失败不影响主流程 */ }
+    loadFirst();
+  }
+  // [结束] 事件绑定与初始化
+
+  init();
+})();
+</script>
+</body>
+</html>
