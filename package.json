@@ -269,6 +269,7 @@
     "server/tomorrow/judge/features/evaluation-foundation.test.mjs",
     "server/tomorrow/judge/classify/classify.test.mjs",
     "server/tomorrow/collect/collect.test.mjs",
-    "server/tomorrow/generate/generate.test.mjs"
+    "server/tomorrow/generate/generate.test.mjs",
+    "server/tomorrow/store-profile.test.mjs"
   ]
 }

@@ -74,7 +74,8 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
-addFiles(3, ['readModels/cardActions', 'collect/index']);
+addFiles(3, ['readModels/cardActions', 'collect/index', 'memory/profile']);
+addFiles(2, ['judge/storeContext']);
 addFiles(2, ['judge/classify/index']);
 addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
 additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
