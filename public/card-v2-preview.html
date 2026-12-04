@@ -339,21 +339,30 @@ line-height:var(--cv-lh-aux);
   </section>
   <!-- [结束] 结构 fail-closed 四连演示 -->
 
-  <!-- [开始] 版本未知 → 反馈禁用演示 -->
-  <section class="demo-group" aria-label="版本未知反馈禁用演示">
-    <h2>九、版本未知 → 反馈禁用</h2>
-    <p class="demo-desc">演示数据：未传 hostContext.taskVersion（card.version=1 是卡片迁移版本，不是任务版本）。报告/反馈按钮应灰掉并提示“版本未知”，不得提交。</p>
-    <div class="card-mount" id="mountNoVersion"></div>
-    <p class="feedback-note" id="noteNoVersion">待核对：无 hostContext 时反馈按钮应禁用。</p>
+  <!-- [开始] 反馈禁用原因对照演示（taskVersion / taskId 缺失分开提示） -->
+  <section class="demo-group" aria-label="反馈禁用原因对照演示">
+    <h2>九、反馈禁用原因对照</h2>
+    <p class="demo-desc">信封 {card, taskVersion} 缺 taskVersion → “版本未知”；有 taskVersion 但宿主未传 taskId 且卡内 evidence.sources 无 taskId → “缺少任务 id”。两种原因文案不同，按钮均禁用、不提交。</p>
+    <div class="reject-grid">
+      <div class="reject-item">
+        <div class="card-mount" id="mountNoVersion"></div>
+        <p class="feedback-note" id="noteNoVersion">待核对：缺少 taskVersion 的禁用原因。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountNoTaskId"></div>
+        <p class="feedback-note" id="noteNoTaskId">待核对：缺少 taskId 的禁用原因。</p>
+      </div>
+    </div>
   </section>
-  <!-- [结束] 版本未知 → 反馈禁用演示 -->
+  <!-- [结束] 反馈禁用原因对照演示 -->
   </div>
   <!-- [结束] 演示分组列表 -->
 
   <!-- [开始] 页面脚注 -->
   <footer class="page-foot">
+    <p>卡片 API 信封：真实接口返回 {card, taskVersion}（409：task_version_unavailable / task_version_conflict），本页用 CardV2Renderer.renderEnvelope 消费；taskVersion 是任务权威版本，不是 card.version。</p>
     <p>反馈入口：POST /api/tomorrow/manage（report / useful / not-interested / adjust，operationId + targetType/targetId/targetVersion）。预览为静态页无后端，点击后如实显示“管理接口未启用/未提交”，不装成功。</p>
-    <p>依据/来源/不确定性来自 card.evidence，以灰字小号展示在正文之后、footer 之前（P1-6）；报告类按钮需要宿主传入 taskVersion，否则灰掉（P1-5）。</p>
+    <p>依据/来源/不确定性来自 card.evidence，以灰字小号展示在正文之后、footer 之前（P1-6）；反馈启用需 hostContext.taskVersion + taskId（taskId 可来自 evidence.sources，可用 CardV2Renderer.resolveFeedbackTargetState 诊断禁用原因）。宿主接入说明见 docs/api/card-v2-host-integration.md。</p>
     <p>数据来源：CARD-SCHEMA rev3（样式 fail-soft / 结构 fail-closed）；卡片内容均为演示数据（mock）。</p>
     <p id="rendererStatus">渲染器状态：待与渲染器联调。</p>
   </footer>
@@ -633,16 +642,28 @@ var MOCK_REJECT_SLOT = cloneCard(MOCK_SIMPLE);
 MOCK_REJECT_SLOT.id = 'preview-reject-slot';
 MOCK_REJECT_SLOT.name = '未知槽位 → 整卡拒绝';
 
+/* 反馈禁用原因对照：把 evidence.sources 清空，且宿主不传 taskId → 应提示“缺少任务 id”（不是“版本未知”） */
+var MOCK_NO_TASKID = cloneCard(MOCK_SIMPLE);
+MOCK_NO_TASKID.id = 'preview-no-taskid';
+MOCK_NO_TASKID.name = '缺少 taskId → 反馈禁用';
+MOCK_NO_TASKID.evidence.sources = [];
+
 /* 运行时注入的槽位：仅注入 updatedAt，不覆盖整张卡 */
 var HOST_SLOTS_SIMPLE = {
   updatedAt: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' }
 };
 
-/* P1-5：宿主上下文。taskVersion 是任务权威版本（不是 card.version=1）；缺失时反馈按钮灰掉。
+/* P1-5 / 卡片 API 信封：真实接口返回 {card, taskVersion}，taskVersion 是任务权威版本（不是 card.version=1）。
+   预览用 envelope(card, taskVersion) 构造信封，mountCard 走 CardV2Renderer.renderEnvelope；
+   taskId 缺省时由 evidence.sources[].taskId 解析（真实管线 A 场景）。
    onFeedback 接收真实状态（accepted/done/status），宿主据此更新卡外 UI。 */
+var ENVELOPE_TASK_VERSION = 3;
+function envelope(card, taskVersion) {
+  var value = { card: card };
+  if (taskVersion !== undefined) { value.taskVersion = taskVersion; }
+  return value;
+}
 var HOST_CONTEXT = {
-  taskId: 'task-preview-1',
-  taskVersion: 3,
   onFeedback: function (payload) {
     var phase = payload.done ? '已生效' : (payload.accepted ? '已受理/未完成' : '未提交');
     showToast('反馈状态：' + phase + (payload.status ? '（' + payload.status + '）' : ''));
@@ -805,26 +826,27 @@ function noteRejectCheck(mountId, noteId, label) {
   if (!ok) { note.classList.add('is-missing'); }
 }
 
-/* P1-5 核对：无 hostContext.taskVersion 时反馈按钮全部禁用，并显示“版本未知”提示 */
-function noteNoVersionCheck(mountId, noteId) {
+/* P1-5 核对：反馈禁用时按钮全灰 + 显示对应原因文案（taskVersion 缺失 / taskId 缺失分开） */
+function noteDisabledReason(mountId, noteId, expectedText) {
   var mount = document.getElementById(mountId);
   var note = document.getElementById(noteId);
   if (!mount || !note) { return; }
   var buttons = Array.prototype.slice.call(mount.querySelectorAll('.card-v2-feedback-btn'));
   var allDisabled = buttons.length > 0 && buttons.every(function (button) { return button.disabled; });
-  var hasHint = mount.textContent.indexOf('版本未知') !== -1;
-  var ok = allDisabled && hasHint;
+  var reasonNode = mount.querySelector('.card-v2-feedback-note');
+  var reasonText = reasonNode ? reasonNode.textContent : '';
+  var ok = allDisabled && reasonText.indexOf(expectedText) !== -1;
   note.textContent = ok
-    ? '无 hostContext.taskVersion：' + buttons.length + ' 个反馈按钮已灰掉，并显示“版本未知”提示（不提交）。'
-    : '未通过：按钮 ' + buttons.length + ' 个 / 全部禁用=' + allDisabled + ' / 版本未知提示=' + hasHint;
+    ? buttons.length + ' 个反馈按钮已灰掉，原因文案：“' + reasonText + '”（未提交）。'
+    : '未通过：按钮 ' + buttons.length + ' 个 / 全部禁用=' + allDisabled + ' / 实际文案：' + (reasonText || '(空)');
   if (!ok) { note.classList.add('is-missing'); }
 }
 
-function mountCard(mountId, card, hostSlots, hostContext) {
+function mountCard(mountId, envelopeValue, hostSlots, hostContext) {
   var mount = document.getElementById(mountId);
   if (!mount) { return false; }
-  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderCard !== 'function') { return false; }
-  var el = window.CardV2Renderer.renderCard(card, { hostSlots: hostSlots || {}, hostContext: hostContext || null });
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function') { return false; }
+  var el = window.CardV2Renderer.renderEnvelope(envelopeValue, { hostSlots: hostSlots || {}, hostContext: hostContext || null });
   if (!el) { return false; }
   mount.replaceChildren(el);
   return true;
@@ -834,18 +856,19 @@ function init() {
   bindDemoEvents();
   bindSwitches();
   var ok = true;
-  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
-  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountNested', MOCK_NESTED, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountTheme', MOCK_THEME, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountFailsoft', MOCK_FAILSOFT, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountStructBad', MOCK_STRUCT_BAD, {}) && ok;
-  ok = mountCard('mountSoftValue', MOCK_SOFT_VALUE, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectBlock', MOCK_REJECT_BLOCK, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectAction', MOCK_REJECT_ACTION, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectContainer', MOCK_REJECT_CONTAINER, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectSlot', MOCK_REJECT_SLOT, { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
-  ok = mountCard('mountNoVersion', MOCK_SIMPLE, {}) && ok;
+  ok = mountCard('mountSimple', envelope(MOCK_SIMPLE, ENVELOPE_TASK_VERSION), HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
+  ok = mountCard('mountComposite', envelope(MOCK_COMPOSITE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNested', envelope(MOCK_NESTED, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountTheme', envelope(MOCK_THEME, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountFailsoft', envelope(MOCK_FAILSOFT, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountStructBad', envelope(MOCK_STRUCT_BAD, ENVELOPE_TASK_VERSION), {}) && ok;
+  ok = mountCard('mountSoftValue', envelope(MOCK_SOFT_VALUE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectBlock', envelope(MOCK_REJECT_BLOCK, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectAction', envelope(MOCK_REJECT_ACTION, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectContainer', envelope(MOCK_REJECT_CONTAINER, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectSlot', envelope(MOCK_REJECT_SLOT, ENVELOPE_TASK_VERSION), { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNoVersion', envelope(MOCK_SIMPLE), HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNoTaskId', envelope(MOCK_NO_TASKID, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
   var status = document.getElementById('rendererStatus');
   applyDensity(document.documentElement.getAttribute('data-density') === 'coarse');
   if (status) {
@@ -860,7 +883,8 @@ function init() {
   noteRejectCheck('mountRejectAction', 'noteRejectAction', '未知动作名');
   noteRejectCheck('mountRejectContainer', 'noteRejectContainer', '未知容器布局');
   noteRejectCheck('mountRejectSlot', 'noteRejectSlot', '未知槽位');
-  noteNoVersionCheck('mountNoVersion', 'noteNoVersion');
+  noteDisabledReason('mountNoVersion', 'noteNoVersion', '版本未知');
+  noteDisabledReason('mountNoTaskId', 'noteNoTaskId', '缺少任务 id');
   checkFeedback('mountSimple', 'noteSimple');
   checkFeedback('mountComposite', 'noteComposite');
   checkFeedback('mountNested', 'noteNested');
