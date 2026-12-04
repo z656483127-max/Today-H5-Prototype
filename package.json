@@ -279,6 +279,7 @@
     "server/tomorrow/manage-closeout.test.mjs",
     "server/tomorrow/manage-profile.test.mjs",
     "server/tomorrow/card-api.test.mjs",
-    "server/tomorrow/report-entry.test.mjs"
+    "server/tomorrow/report-entry.test.mjs",
+    "server/tomorrow/pref-delete.test.mjs"
   ]
 }

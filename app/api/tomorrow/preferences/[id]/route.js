@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import {parseJsonObject} from '@/server/tomorrow/parseJsonObject';
 import { deletePref } from '@/server/tomorrow/application/preferences';
 
 export const dynamic = 'force-dynamic';
@@ -10,8 +11,8 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  const cas=process.env.MANAGE_BYPASS==='1'?await request.json().catch(()=>({})):{};
+  let cas={};if(process.env.MANAGE_BYPASS==='1'){const parsed=await parseJsonObject(request);if(!parsed.ok)return NextResponse.json(parsed.error,{status:parsed.status,headers:session.headers});cas=parsed.body;if(Object.keys(cas).some(key=>!['expectedVersion','expectedHash','operationId'].includes(key)))return NextResponse.json({object:'error',code:'demo.invalid_input'},{status:400,headers:session.headers});}
   const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor,expectedVersion:cas.expectedVersion,expectedHash:cas.expectedHash,operationId:cas.operationId });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code || (r.status === 404 ? 'demo.not_found' : 'demo.invalid_input'), message: r.error }, { status: r.status || 400 });
-  return NextResponse.json({ object: 'preference', removed: true });
+  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code || (r.status === 404 ? 'demo.not_found' : 'demo.invalid_input'), message: r.error }, { status: r.status || 400,headers:session.headers });
+  return NextResponse.json({ object: 'preference', removed: true,...(r.snapshot?{snapshot:r.snapshot}:{}) },{headers:session.headers});
 }
