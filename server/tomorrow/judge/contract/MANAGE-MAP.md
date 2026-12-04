@@ -48,3 +48,21 @@ contentHash=SHA-256(canonical JSON({schemaVersion,content}))；键递归排序�
 
 MANAGE_BYPASS=1 显式开启，默认关。开关不授予权限，用户授权仍逐项检查。第一阶段只有契约与隔离测试，生产入口采用待复审另派。回滚停新增采用，保留用户已确认的有效数据与审计，不恢复已撤销授权。
 验收需专项反例、全量、架构及真实入口记录分别报告；仅文件存在不得称管理闭环完成。未定枚举映射与现有端点接入点由实现前调研明确，不虚构现状。
+
+
+---
+
+## 八、DSH 复审补充（2026-12-04，定稿）
+
+GPT 提案骨架通过，DSH 补 2 处后定稿：
+
+1. **adjust 202 异步合并**（反馈回流关键机制）：
+   - 用户 adjust（调整某判断/分类）→ 立即 202（Accepted）不阻塞
+   - 异步合并到偏好/规则（幂等：同 adjust 重放不重复生效）
+   - 合并冲突 → version_conflict 返回，不静默覆盖
+2. **复用现有代码对齐**（不新建）：
+   - 禁忌通道 = 复用现有 suppression/taboos（记忆移入「不再提」链路）
+   - 编辑通道 = 复用现有 memory/editor + preferences 写口
+   - 反馈四类（useful/not-interested/adjust/report）挂现有 feedback.js 的
+     appendFeedbackEvent（report 为负样本，回流判断阈值）
+   - 本契约不引入新的存储引擎/表
