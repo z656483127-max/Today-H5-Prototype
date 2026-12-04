@@ -316,6 +316,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
   const restoreTaskState = ({ taskId, actor }) => setTaskState({ taskId, actor, state: 'pending' });
 
   return {
+    manageQueued({limit=100}={}){const r=read();if(!r.ok)return r;const items=[];for(const [actor,state] of Object.entries(r.state.management||{}))for(const op of Object.values(state.operations||{}))if(op.status==='queued')items.push({actor,operationId:op.operationId});return {ok:true,items:items.sort((a,b)=>(a.actor+a.operationId).localeCompare(b.actor+b.operationId)).slice(0,limit)};},
     manageRead(actor) {const r=read();return r.ok?{ok:true,state:structuredClone(r.state.management?.[actor]??{version:0,capabilities:{},operations:{}})}:r;},
     manageCommit(actor, transform) {return commit(next=>{next.management??={};const current=next.management[actor]??{version:0,capabilities:{},operations:{}};const outcome=transform(current);if(outcome?.error)return {error:outcome.error};next.management[actor]=current;return {result:outcome?.result};});},
     filePath,
@@ -326,7 +327,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       return h.ok ? { ok: true, degraded: false } : { ok: false, degraded: true, code: h.code, message: h.message };
     },
 
-    recordFeedback({ feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
+    recordFeedback({ reportTargetVersion, feedbackId, taskId = null, theme = null, kind, actor, msgId = null, target = null, rating = null, reasons = null, emoji = null, by = null, comment = null, snapshot = null, reasonCode, qualityTags, qualityTopic = null,
       reactionCode, conversationId = 'main', ...axisInput }, { project, quality: vote } = {}) {
       if (!actor) return { ok: false, ...err('invalid_input', 'actor required') };
       if (!kind || !FEEDBACK_KINDS.includes(kind)) return { ok: false, ...err('invalid_input', 'kind invalid') };
@@ -359,6 +360,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
       if (!quality.ok) return quality;
       const id = feedbackId || 'fb-' + randomUUID().slice(0, 12);
       const rec = { feedbackId: id, taskId: tid, theme: th, kind, actor, createdAt: new Date(ts(now)).toISOString(), ...axes };
+      if(reportTargetVersion!==undefined){if(kind!=='rating'||rating!=='down'||!tid||!['string','number'].includes(typeof reportTargetVersion))return {ok:false,code:'invalid_input'};rec.reportTargetVersion=reportTargetVersion;rec.reportScope='task_version';}
       if (reasonCode !== undefined) rec.reasonCode = reasonCode;
       if (mid) rec.msgId = mid;
       if (target) rec.target = String(target);

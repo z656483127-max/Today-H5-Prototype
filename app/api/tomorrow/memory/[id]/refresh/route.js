@@ -1,3 +1,4 @@
+import {requireMemoryEdit} from '@/server/tomorrow/application/memory';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createMemoryStore } from '@/server/tomorrow/memory';
@@ -17,6 +18,7 @@ const RULE = '记忆刷新（规则版）· 无模型重推：新证据追加置
 export async function POST(request, { params }) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
+  const denied=requireMemoryEdit(session.actor);if(denied)return Response.json(denied,{status:denied.status});
   const id = (await params).id;
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });

@@ -16,6 +16,10 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
 additions.set('server/tomorrow/generate/service.js',4);
+// 生成层 v2 扩展（2026-12-04 rev3）：schemaV2 是纯声明校验器，dialects 是显式方言迁移适配器；
+// 两者只被 generate/service（L4）与彼此引用，无任何跨层导入，按生成层同层登记。
+additions.set('server/tomorrow/generate/schemaV2.js',4);
+additions.set('server/tomorrow/generate/dialects.js',4);
 additions.set('app/api/generate/v1/artifacts/[hash]/route.js',3);
 // Pure predicates have no layer-specific dependencies and are shared scheduling contracts.
 additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
@@ -74,7 +78,7 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
-addFiles(3, ['readModels/cardActions', 'collect/index', 'memory/profile']);
+addFiles(3, ['readModels/reportPolicy', 'readModels/cardActions', 'collect/index', 'memory/profile']);
 addFiles(2, ['judge/storeContext']);
 addFiles(2, ['judge/classify/index']);
 addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
@@ -82,6 +86,7 @@ additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
 addFiles(4, ['application/cardActions', 'application/manage','application/managedBriefs']);
 additions.set('server/store/managementPreferences.js',3);
 additions.set('app/api/tomorrow/manage/route.js',4);
+additions.set('app/api/tomorrow/manage/recover/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
 addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);

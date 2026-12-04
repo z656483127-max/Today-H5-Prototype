@@ -1,3 +1,4 @@
+import {objectReportFor} from '../readModels/reportPolicy.js';
 // decide.js —— 判断单一入口（J1）。feed 路由只取数并调用 buildDecideContext + decideFeed。
 // 优先级链（任务书 §3.3）：
 //   ① 禁提 muted ………… 不进 feed（禁忌区可恢复）
@@ -164,6 +165,8 @@ export function decideTask(t, ctx) {
   const fbIn = verdict === 'keep' && !woken ? 'give_now' : VERDICT_TO_DECISION[verdict];
   const feedbackPolicy = applyFeedbackDecision(fbIn, shadow).policy; // 只在 keep 上生效（与既有口径一致）
   if (feedbackPolicy.applied) { verdict = 'reform'; reasons.push(reasonOf('SHADOW_TOPIC', {}, 'modifier')); }
+  const report=objectReportFor({actor,task:t,feedback:fbS});
+  if(report.active&&verdict==='keep'){verdict='reform';reasons.push({code:'OBJECT_REPORT',role:'modifier',text:'你举报过此版本，先简要呈现，待核对（可撤回）'});}
   // ⑧ 屏蔽链拦截（最后、可撤回）
   const hit = taskSuppression(t, ctx);
   if (hit.blocked && !manualOverride) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }

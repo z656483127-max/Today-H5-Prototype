@@ -31,7 +31,7 @@ function isOwnerPushRoute(request, url) {
 const SCOPED_APIS = new Set([
   'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
-  'growth', 'insight-board', 'insight', 'insights', 'layout', 'memory', 'messages',
+  'growth', 'insight-board', 'insight', 'insights', 'layout', 'manage', 'memory', 'messages',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
   'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression', 'collect',
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics',
@@ -65,7 +65,7 @@ export async function middleware(request) {
 
   const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
   const internalGuardian = request.method === 'POST' &&
-    ['/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild', '/api/tomorrow/nightly/run'].includes(pathname);
+    ['/api/tomorrow/manage/recover', '/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild', '/api/tomorrow/nightly/run'].includes(pathname);
   if (internalGuardian) {
     const expected = process.env.GUARDIAN_TOKEN;
     const provided = request.headers.get('x-guardian-token');
