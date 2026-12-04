@@ -1,0 +1,212 @@
+<!-- 任务：采集前端三页（任务 #2）- 健康仪表盘 / 日期：2026-12-04 / 数据来源：GET /api/tomorrow/collect/health-mock -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健康仪表盘</title>
+<style>
+  :root {
+    --color-bg:#f2f2f7;
+    --color-ink:#1d1d1f;
+    --color-ink-2:#6e6e73;
+    --color-brand:#0071e3;
+    --text-sm:13px;
+    --text-xs:11px;
+    --radius:10px;
+    --color-card:#ffffff;
+    --color-border:#e5e5ea;
+    --color-success:#34c759;
+    --color-danger:#ff3b30;
+    --color-muted:#8e8e93;
+    --text-base:16px;
+    --text-title:18px;
+    --text-value:28px;
+    --space-1:4px;
+    --space-2:8px;
+    --space-3:12px;
+    --space-4:16px;
+    --space-5:20px;
+    --space-6:24px;
+    --page-max-width:720px;
+    --card-min-width:160px;
+    --border-width:1px;
+    --line-height:1.5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: var(--text-base);
+    line-height: var(--line-height);
+  }
+  .page {
+    max-width: var(--page-max-width);
+    margin: 0 auto;
+    padding: var(--space-4);
+  }
+  .title {
+    margin: 0 0 var(--space-1);
+    font-size: var(--text-title);
+  }
+  .date {
+    margin: 0 0 var(--space-4);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+  }
+  .banner {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-brand);
+    border-radius: var(--radius);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-min-width), 1fr));
+    gap: var(--space-3);
+  }
+  .metric-card {
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-4);
+  }
+  .metric-name {
+    margin: 0 0 var(--space-2);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+  }
+  .metric-value {
+    margin: 0;
+    font-size: var(--text-value);
+    font-weight: 700;
+  }
+  .metric-unit {
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+  .metric-trend {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .metric-trend.up { color: var(--color-success); }
+  .metric-trend.down { color: var(--color-danger); }
+  .metric-trend.flat { color: var(--color-muted); }
+  .metric-trend.none { color: var(--color-muted); }
+  .metric-note {
+    margin: var(--space-2) 0 0;
+    color: var(--color-ink-2);
+    font-size: var(--text-xs);
+  }
+  .empty {
+    padding: var(--space-6) var(--space-4);
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  .footer {
+    margin: var(--space-4) 0 0;
+    color: var(--color-ink-2);
+    font-size: var(--text-xs);
+  }
+  .footer:empty { display: none; }
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- 组件：页面标题 [开始] -->
+  <header>
+    <h1 class="title">健康仪表盘</h1>
+    <p class="date" id="dayKey"></p>
+  </header>
+  <!-- 组件：页面标题 [结束] -->
+
+  <!-- 组件：模拟横幅 [开始] -->
+  <div class="banner" id="simBanner" hidden>模拟数据——H5 版演示；真实健康采集为原生能力（即将支持）</div>
+  <!-- 组件：模拟横幅 [结束] -->
+
+  <!-- 组件：指标列表 [开始] -->
+  <section class="metrics" id="metrics"></section>
+  <!-- 组件：指标列表 [结束] -->
+
+  <!-- 组件：暂无数据 [开始] -->
+  <div class="empty" id="emptyState" hidden>暂无数据</div>
+  <!-- 组件：暂无数据 [结束] -->
+
+  <!-- 组件：页脚说明 [开始] -->
+  <footer class="footer" id="apiNote"></footer>
+  <!-- 组件：页脚说明 [结束] -->
+</main>
+<script>
+async function apiGet(path) { try { const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
+  function render(data) {
+    const banner = document.getElementById('simBanner');
+    const metricsEl = document.getElementById('metrics');
+    const emptyEl = document.getElementById('emptyState');
+    const dayKeyEl = document.getElementById('dayKey');
+    const noteEl = document.getElementById('apiNote');
+    const trendMap = { up: '↑', down: '↓', flat: '→' };
+    const trendClass = { up: 'up', down: 'down', flat: 'flat' };
+    metricsEl.textContent = '';
+    if (!data) {
+      banner.hidden = true;
+      dayKeyEl.textContent = '';
+      noteEl.textContent = '';
+      emptyEl.hidden = false;
+      return;
+    }
+    emptyEl.hidden = true;
+    banner.hidden = !(data.simulated === true);
+    dayKeyEl.textContent = data.dayKey ? data.dayKey : '';
+    const metrics = Array.isArray(data.metrics) ? data.metrics : [];
+    if (metrics.length === 0) {
+      emptyEl.hidden = false;
+    }
+    metrics.forEach(function (metric) {
+      metricsEl.appendChild(document.createComment(' 组件：指标卡 [开始] '));
+      const card = document.createElement('article');
+      card.className = 'metric-card';
+      const nameEl = document.createElement('h2');
+      nameEl.className = 'metric-name';
+      nameEl.textContent = metric.name ? metric.name : '';
+      card.appendChild(nameEl);
+      const valueEl = document.createElement('p');
+      valueEl.className = 'metric-value';
+      valueEl.textContent = (metric.value === null || metric.value === undefined || metric.value === '') ? '—' : String(metric.value);
+      const unitEl = document.createElement('span');
+      unitEl.className = 'metric-unit';
+      unitEl.textContent = metric.unit ? ' ' + metric.unit : '';
+      valueEl.appendChild(unitEl);
+      card.appendChild(valueEl);
+      const trendEl = document.createElement('p');
+      const trendKey = metric.trend ? metric.trend : '';
+      trendEl.className = 'metric-trend ' + (trendClass[trendKey] || 'none');
+      trendEl.textContent = trendMap[trendKey] || '—';
+      card.appendChild(trendEl);
+      if (metric.note) {
+        const noteItem = document.createElement('p');
+        noteItem.className = 'metric-note';
+        noteItem.textContent = metric.note;
+        card.appendChild(noteItem);
+      }
+      metricsEl.appendChild(card);
+      metricsEl.appendChild(document.createComment(' 组件：指标卡 [结束] '));
+    });
+    noteEl.textContent = data.note ? data.note : '';
+  }
+  async function init() { const data = await apiGet('/api/tomorrow/collect/health-mock'); render(data); }
+  init();
+</script>
+</body>
+</html>
