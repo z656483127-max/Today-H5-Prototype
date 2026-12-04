@@ -21,7 +21,11 @@
     --radius-btn:10px;
     --radius-badge:6px;
     --radius:10px;
-    --shadow-card:0 2px 12px rgba(0,0,0,0.06);
+    --shadow-card:0 2px 16px rgba(0,0,0,0.08);
+    --border-card:1px solid rgba(0,0,0,0.04);
+    --pad-card:20px;
+    --font-weight-title:600;
+    --font-weight-body:400;
     --space-1:4px;
     --space-2:8px;
     --space-3:12px;
@@ -44,7 +48,8 @@
     --color-ink-2:#a1a1a6;
     --color-card:#1c1c1e;
     --color-border:#38383a;
-    --shadow-card:0 2px 12px rgba(0,0,0,0.35);
+    --shadow-card:0 2px 16px rgba(0,0,0,0.4);
+    --border-card:1px solid rgba(255,255,255,0.08);
   }
   * { box-sizing:border-box; }
   body {
@@ -71,7 +76,7 @@
   .page-head h1 {
     margin:0;
     font-size:var(--text-title);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
     line-height:var(--line-height);
   }
   .page-head p {
@@ -88,14 +93,14 @@
   .btn {
     font-family:var(--font-stack);
     font-size:var(--text-base);
-    font-weight:400;
+    font-weight:var(--font-weight-body);
     padding:var(--space-2) var(--space-4);
     border-radius:var(--radius-btn);
     border:1px solid var(--color-border);
     background:var(--color-card);
     color:var(--color-ink);
     cursor:pointer;
-    transition:background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast);
+    transition:background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), opacity var(--transition-fast), filter var(--transition-fast);
   }
   .btn:hover { background-color:var(--color-bg); }
   .btn:active { transform:scale(0.98); }
@@ -106,7 +111,7 @@
     border-color:var(--color-brand);
     color:#ffffff;
   }
-  .btn-primary:hover { background-color:var(--color-brand-hover); border-color:var(--color-brand-hover); }
+  .btn-primary:hover { filter:brightness(0.92); }
   .btn-danger {
     color:var(--color-danger);
     border-color:var(--color-danger);
@@ -124,15 +129,15 @@
   /* 组件：卡片 */
   .card {
     background:var(--color-card);
-    border:1px solid var(--color-border);
+    border:var(--border-card);
     border-radius:var(--radius-card);
     box-shadow:var(--shadow-card);
-    padding:var(--space-4);
+    padding:var(--pad-card);
   }
   .card-title {
     margin:0 0 var(--space-3);
     font-size:var(--text-card-title);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
     line-height:var(--line-height);
   }
   .card-desc {
@@ -161,7 +166,7 @@
     margin-bottom:var(--space-3);
     padding:var(--space-3) var(--space-4);
     background:var(--color-card);
-    border:1px solid var(--color-border);
+    border:var(--border-card);
     border-radius:var(--radius-card);
     box-shadow:var(--shadow-card);
   }
@@ -173,7 +178,7 @@
   }
   .status-num {
     font-size:var(--text-card-title);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
   }
   .status-label {
     font-size:var(--text-xs);
@@ -187,13 +192,14 @@
     gap:var(--space-3);
     padding:var(--space-3) 0;
     border-bottom:1px solid var(--color-border);
+    line-height:1.6;
   }
   .row:last-child { border-bottom:none; }
   .row-main { min-width:0; flex:1; }
   .row-title {
     margin:0;
     font-size:var(--text-base);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
     overflow-wrap:break-word;
   }
   .row-meta {
@@ -213,7 +219,7 @@
     display:inline-flex;
     align-items:center;
     font-size:var(--text-xs);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
     padding:var(--space-1) var(--space-2);
     border-radius:var(--radius-badge);
     border:1px solid var(--color-muted);
@@ -320,6 +326,8 @@
     font-size:var(--text-sm);
     color:var(--color-ink-2);
   }
+  #prefActionStatus { margin:0 0 var(--space-3); }
+  #prefActionStatus:empty { display:none; }
   .inline-status.is-error { color:var(--color-danger); }
   .inline-status.is-ok { color:var(--color-success); }
   .conflict {
@@ -353,20 +361,21 @@
   .brief-summary h3 {
     margin:0 0 var(--space-2);
     font-size:var(--text-base);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
   }
   .brief-item { margin-bottom:var(--space-3); }
   .brief-item:last-child { margin-bottom:0; }
   .brief-item h4 {
     margin:0 0 var(--space-1);
     font-size:var(--text-sm);
-    font-weight:700;
+    font-weight:var(--font-weight-title);
   }
   .brief-text {
     margin:0;
     font-size:var(--text-sm);
     color:var(--color-ink-2);
     overflow-wrap:break-word;
+    line-height:1.6;
   }
   .brief-text.clamped {
     display:-webkit-box;
@@ -490,6 +499,7 @@
     <section class="card" aria-label="偏好管理">
       <h2 class="card-title">偏好管理</h2>
       <p class="card-desc">偏好文本单条不超过 500 字。</p>
+      <p class="inline-status" id="prefActionStatus"></p>
       <!-- [开始] 新建偏好 -->
       <div class="field-row">
         <label class="char-count" for="newPrefText">新建偏好</label>
@@ -636,26 +646,28 @@ function snapshotOf() {
   return (m && typeof m === 'object' && m.snapshot && typeof m.snapshot === 'object') ? m.snapshot : null;
 }
 
-// 偏好写/删的 CAS 字段必须来自最新 manage 快照（MANAGE_BYPASS=1 时 managementPreferences.compareAndSet 强制要求）
+// 偏好写口的 CAS 字段：取自当前 manage 快照；快照不存在时不发这两个字段。
 function casFields() {
   const snap = snapshotOf();
-  if (!snap || snap.version === undefined || typeof snap.contentHash !== 'string') { return null; }
-  return { expectedVersion: snap.version, expectedHash: snap.contentHash };
+  const fields = {};
+  if (snap && snap.version !== undefined) { fields.expectedVersion = snap.version; }
+  if (snap && snap.contentHash !== undefined) { fields.expectedHash = snap.contentHash; }
+  return fields;
 }
 
-function manageErrorText(res) {
-  if (!res || res.status === 0) { return '网络不可用，请重试'; }
-  if (res.status === 401) { return '未登录或会话失效，请重新登录'; }
-  if (res.status === 403) { return '缺少偏好编辑授权（preferences.edit）'; }
-  if (res.status === 404) { return '目标不存在（可能已删除），请刷新'; }
-  if (res.status === 409) { return '版本冲突：数据已变化，请刷新后重试'; }
-  if (res.status === 503) { return '存储暂不可用，请稍后重试'; }
-  const code = res.data && (res.data.code || (res.data.error && res.data.error.code));
-  return code ? ('失败：' + code) : '失败，请重试';
+// 反馈操作字段优先读 input.*（后端真实形状），缺失时回退顶层同名字段。
+function opField(op, key) {
+  if (op && op.input && typeof op.input === 'object' && op.input[key] !== undefined && op.input[key] !== null) { return op.input[key]; }
+  return op ? op[key] : undefined;
 }
 
-function feedbackActionOf(op) {
-  return (op && op.input && typeof op.input.action === 'string') ? op.input.action : '';
+function opTime(op) {
+  const keys = ['updatedAt', 'createdAt', 'time', 'timestamp'];
+  for (let i = 0; i < keys.length; i++) {
+    const v = opField(op, keys[i]);
+    if (v !== undefined && v !== null && v !== '') { return v; }
+  }
+  return undefined;
 }
 
 function setBusy(btn, busy, busyText) {
@@ -940,52 +952,54 @@ function startEditPref(row, item) {
   cancelBtn.addEventListener('click', function () { renderPreferences(); });
   saveBtn.addEventListener('click', async function () {
     const text = area.value.trim();
-    status.classList.remove('is-ok');
     if (!text) { status.textContent = '偏好文本不能为空'; status.classList.add('is-error'); return; }
-    const cas = casFields();
-    if (!cas) { status.textContent = '缺少管理快照，无法保存，请刷新后重试'; status.classList.add('is-error'); return; }
     setBusy(saveBtn, true);
-    status.textContent = '';
-    status.classList.remove('is-error');
-    const res = await apiPost('/api/tomorrow/preferences', {
-      id: item.id, text: text, operationId: newOperationId(),
-      expectedVersion: cas.expectedVersion, expectedHash: cas.expectedHash
-    });
+    const editBody = { id: item.id, text: text, operationId: newOperationId() };
+    Object.assign(editBody, casFields());
+    const res = await apiPost('/api/tomorrow/preferences', editBody);
     setBusy(saveBtn, false);
     if (res.ok) {
-      show('prefConflict', false);
       await refreshManage();
       await refreshPreferences();
+    } else if (res.status === 409) {
+      show('prefConflict', true);
     } else {
-      status.textContent = manageErrorText(res);
+      status.textContent = '保存失败，请重试';
       status.classList.add('is-error');
-      if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
     }
   });
 }
 
 async function deletePref(row, item, delBtn) {
-  if (!window.confirm('确定删除这条偏好？删除后不可恢复。')) { return; }
-  const cas = casFields();
-  if (!cas) {
-    row.appendChild(el('p', 'inline-status is-error', '缺少管理快照，无法删除，请刷新后重试'));
+  const statusEl = document.getElementById('prefActionStatus');
+  if (statusEl) { statusEl.textContent = ''; statusEl.classList.remove('is-ok', 'is-error'); }
+  if (!item.id) {
+    const note = el('p', 'inline-status is-error', '无法删除：缺少偏好编号');
+    const main0 = row.querySelector('.row-main');
+    if (main0) { main0.appendChild(note); } else { row.appendChild(note); }
     return;
   }
   setBusy(delBtn, true, '删除中…');
-  const res = await apiDelete('/api/tomorrow/preferences/' + encodeURIComponent(item.id), {
-    operationId: newOperationId(),
-    expectedVersion: cas.expectedVersion,
-    expectedHash: cas.expectedHash
-  });
+  const delBody = { operationId: newOperationId() };
+  Object.assign(delBody, casFields());
+  const res = await apiDelete('/api/tomorrow/preferences/' + encodeURIComponent(item.id), delBody);
   setBusy(delBtn, false);
-  if (res.ok) {
-    show('prefConflict', false);
+  if (res.ok && res.data && res.data.removed === true) {
+    if (statusEl) { statusEl.textContent = '已删除'; statusEl.classList.add('is-ok'); }
     await refreshManage();
     await refreshPreferences();
-  } else {
-    row.appendChild(el('p', 'inline-status is-error', manageErrorText(res)));
-    if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
+    return;
   }
+  const main = row.querySelector('.row-main');
+  if (main) { main.querySelectorAll('.inline-status').forEach(function (n) { n.remove(); }); }
+  let note;
+  if (res.status === 404) {
+    note = el('p', 'inline-status is-error', '删除接口待接线');
+  } else {
+    const msg = (res.data && (res.data.message || res.data.code)) || ('删除失败（HTTP ' + res.status + '），请重试');
+    note = el('p', 'inline-status is-error', msg);
+  }
+  if (main) { main.appendChild(note); } else { row.appendChild(note); }
 }
 
 function renderFeedback() {
@@ -995,37 +1009,26 @@ function renderFeedback() {
   if (!manageEnabled()) { show('feedbackEmpty', false); return; }
   const m = state.manage;
   const ops = Array.isArray(m.operations) ? m.operations : [];
-  // 真实 manage 返回结构：operations[].input.{action,targetType,targetId,targetVersion}
-  const feedbackOps = ops.filter(function (op) { return feedbackActionOf(op) !== ''; });
   const filtered = state.feedbackFilter === 'all'
-    ? feedbackOps
-    : feedbackOps.filter(function (op) { return feedbackActionOf(op) === state.feedbackFilter; });
-  const emptyNode = document.getElementById('feedbackEmpty');
-  if (emptyNode && emptyNode.firstChild) {
-    emptyNode.firstChild.nodeValue = state.feedbackFilter === 'all' ? '暂无数据' : '暂无该类反馈';
-  }
+    ? ops
+    : ops.filter(function (op) { return opField(op, 'action') === state.feedbackFilter; });
   if (filtered.length === 0) { show('feedbackEmpty', true); return; }
   show('feedbackEmpty', false);
   filtered.forEach(function (op) {
-    const input = (op && typeof op.input === 'object' && op.input) ? op.input : {};
-    const action = typeof input.action === 'string' ? input.action : '';
+    const action = opField(op, 'action');
     const row = el('div', 'row');
     const main = el('div', 'row-main');
     main.appendChild(el('p', 'row-title', FEEDBACK_ACTIONS[action] || action || '反馈'));
     const metaParts = [];
-    if (input.targetType) { metaParts.push('目标类型 ' + input.targetType); }
-    if (input.targetId) { metaParts.push('目标 ' + input.targetId); }
-    if (input.targetVersion !== undefined && input.targetVersion !== null) { metaParts.push('版本 v' + input.targetVersion); }
-    if (op.operationId) { metaParts.push('操作 ' + shortHash(op.operationId)); }
-    metaParts.push(fmtTime(op.updatedAt || op.createdAt));
+    const targetId = opField(op, 'targetId');
+    if (targetId) { metaParts.push('目标 ' + targetId); }
+    const targetVersion = opField(op, 'targetVersion');
+    if (targetVersion !== undefined && targetVersion !== null) { metaParts.push('版本 v' + targetVersion); }
+    metaParts.push(fmtTime(opTime(op)));
     main.appendChild(el('p', 'row-meta', metaParts.join(' · ')));
-    if (action === 'adjust' && input.content && typeof input.content.text === 'string') {
-      main.appendChild(el('p', 'row-meta', '调整文本：' + input.content.text));
-    }
-    if (op.feedbackId) { main.appendChild(el('p', 'row-meta', 'feedbackId ' + shortHash(op.feedbackId))); }
     row.appendChild(main);
     const side = el('div', 'row-side');
-    side.appendChild(el('span', 'badge', op.status || op.state || '—'));
+    side.appendChild(el('span', 'badge', opField(op, 'status') || opField(op, 'state') || '—'));
     row.appendChild(side);
     list.appendChild(row);
   });
@@ -1075,6 +1078,15 @@ async function refreshPreferences() {
   renderPreferences();
 }
 
+async function refreshFeedback() {
+  show('feedbackSkeleton', true);
+  show('feedbackEmpty', false);
+  state.manage = await apiGet('/api/tomorrow/manage');
+  renderStatus();
+  renderManageDisabled();
+  renderFeedback();
+}
+
 async function init() {
   showSkeletons();
   const results = await Promise.all([
@@ -1094,7 +1106,7 @@ function bindStatic() {
   document.getElementById('briefRetryBtn').addEventListener('click', init);
   document.getElementById('briefsRetryBtn').addEventListener('click', init);
   document.getElementById('prefRetryBtn').addEventListener('click', init);
-  document.getElementById('feedbackRetryBtn').addEventListener('click', init);
+  document.getElementById('feedbackRetryBtn').addEventListener('click', refreshFeedback);
   document.getElementById('capRefreshBtn').addEventListener('click', init);
   document.getElementById('briefRefreshBtn').addEventListener('click', init);
   document.getElementById('prefRefreshBtn').addEventListener('click', init);
@@ -1106,30 +1118,26 @@ function bindStatic() {
     const btn = document.getElementById('newPrefSaveBtn');
     const status = document.getElementById('newPrefStatus');
     const text = newText.value.trim();
-    status.classList.remove('is-ok');
     if (!text) { status.textContent = '偏好文本不能为空'; status.classList.add('is-error'); return; }
-    const cas = casFields();
-    if (!cas) { status.textContent = '缺少管理快照，无法保存，请刷新后重试'; status.classList.add('is-error'); return; }
     setBusy(btn, true);
     status.textContent = '';
     status.classList.remove('is-error', 'is-ok');
-    const res = await apiPost('/api/tomorrow/preferences', {
-      text: text, operationId: newOperationId(),
-      expectedVersion: cas.expectedVersion, expectedHash: cas.expectedHash
-    });
+    const newBody = { text: text, operationId: newOperationId() };
+    Object.assign(newBody, casFields());
+    const res = await apiPost('/api/tomorrow/preferences', newBody);
     setBusy(btn, false);
     if (res.ok) {
       status.textContent = '已保存';
       status.classList.add('is-ok');
       newText.value = '';
       newCount.textContent = '0/500';
-      show('prefConflict', false);
       await refreshManage();
       await refreshPreferences();
+    } else if (res.status === 409) {
+      show('prefConflict', true);
     } else {
-      status.textContent = manageErrorText(res);
+      status.textContent = '保存失败，请重试';
       status.classList.add('is-error');
-      if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
     }
   });
 
