@@ -14,3 +14,28 @@ test('four renderers reused, deterministic artifacts and Office download',async(
 test('tampering is fail closed',async()=>{const a=await generateArtifact({...input,payload:{...input.payload,title:'tamper'}},options);const dir=path.join(root,Buffer.from('u1').toString('base64url'),a.artifact.hash);fs.writeFileSync(path.join(dir,'payload'),'corrupt');assert.equal(readArtifact('u1',a.artifact.hash,{root}).ok,false);});
 
 test('corrupt metadata rejected before delivery',async()=>{const a=await generateArtifact({...input,payload:{...input.payload,title:'meta'}},options);const file=path.join(root,Buffer.from('u1').toString('base64url'),a.artifact.hash,'meta.json');const meta=JSON.parse(fs.readFileSync(file));meta.createdAt='bad';fs.writeFileSync(file,JSON.stringify(meta));assert.equal(readArtifact('u1',a.artifact.hash,{root}).ok,false);});
+
+test('actual GET handler enforces owner gate and private download headers',async()=>{
+ const source=fs.readFileSync(new URL('../../../app/api/generate/v1/artifacts/[hash]/route.js',import.meta.url),'utf8').replace(/import[^;]+;/g,'');
+ const injected=`const verifyOwnerRequest=()=>({actor:'u1'});const gateOwnerRequest=()=>globalThis.__generateGate;const readArtifact=(owner,hash)=>{globalThis.__generateReadOwner=owner;return globalThis.__generateRead;};`;
+ const {GET}=await import('data:text/javascript;base64,'+Buffer.from(injected+source).toString('base64'));
+ const old=process.env.GENERATE_BYPASS;process.env.GENERATE_BYPASS='1';
+ try{globalThis.__generateGate={ok:false,status:403,code:'forbidden'};assert.equal((await GET(new Request('https://example.test/a'),{params:{hash:'a'.repeat(64)}})).status,403);
+ globalThis.__generateGate={ok:true};globalThis.__generateRead={ok:true,buffer:Buffer.from('x'),artifact:{mime:'application/pdf',previewUrl:'/a'},meta:{filename:'a.pdf'}};
+ const res=await GET(new Request('https://example.test/a?dl=1'),{params:{hash:'a'.repeat(64)}});assert.equal(globalThis.__generateReadOwner,'u1');assert.equal(res.headers.get('cache-control'),'private, no-store');assert.match(res.headers.get('content-disposition'),/^attachment/);assert.equal(res.headers.get('x-content-type-options'),'nosniff');
+ }finally{if(old===undefined)delete process.env.GENERATE_BYPASS;else process.env.GENERATE_BYPASS=old;delete globalThis.__generateGate;delete globalThis.__generateRead;delete globalThis.__generateReadOwner;}
+});
+
+test('route handler enforces owner boundary and no-store even at a content-addressed URL',async()=>{
+ const a=await generateArtifact({...input,payload:{...input.payload,title:'route-check'}},options);
+ let code=fs.readFileSync(new URL('../../../app/api/generate/v1/artifacts/[hash]/route.js',import.meta.url),'utf8');
+ code=code.replace(/^import .*;$/mg,'');
+ code='const {verifyOwnerRequest,gateOwnerRequest,readArtifact}=globalThis.__generateRouteTest;\n'+code;
+ globalThis.__generateRouteTest={verifyOwnerRequest:r=>r.headers.get('x-test-owner')?{ok:true,actor:r.headers.get('x-test-owner')}:{ok:false,status:401,code:'unauthorized'},gateOwnerRequest:s=>s,readArtifact:(actor,hash)=>readArtifact(actor,hash,{root})};
+ const previous=process.env.GENERATE_BYPASS;process.env.GENERATE_BYPASS='1';
+ try{const {GET}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+ const invoke=owner=>GET(new Request('https://fixture/api/generate/v1/artifacts/'+a.artifact.hash,{headers:owner?{'x-test-owner':owner}:{}}),{params:Promise.resolve({hash:a.artifact.hash})});
+ assert.equal((await invoke(null)).status,401);assert.equal((await invoke('u2')).status,404);
+ const response=await invoke('u1');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');assert.match(response.headers.get('vary'),/Cookie/);assert.match(response.headers.get('content-type'),/json/);
+ }finally{if(previous===undefined)delete process.env.GENERATE_BYPASS;else process.env.GENERATE_BYPASS=previous;delete globalThis.__generateRouteTest;}
+});
