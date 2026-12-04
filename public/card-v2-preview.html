@@ -1,0 +1,579 @@
+<!-- 任务：五层卡片渲染器预览页（任务 #3）- card-v2-preview.html / 日期：2026-12-04 / 数据来源：server/tomorrow/judge/contract/CARD-SCHEMA.md（CARD-SCHEMA v2），演示数据为 mock -->
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-density="fine">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五层卡片渲染器预览</title>
+<style>
+  :root {
+    --color-bg:#f2f2f7;
+    --color-ink:#1d1d1f;
+    --color-ink-2:#6e6e73;
+    --color-brand:#0071e3;
+    --text-sm:13px;
+    --text-xs:11px;
+    --radius:10px;
+    --color-card:#ffffff;
+    --color-border:#e5e5ea;
+    --color-success:#34c759;
+    --color-danger:#ff3b30;
+    --color-muted:#8e8e93;
+    --color-warn:#ff9500;
+    --text-lg:20px;
+    --text-md:16px;
+    --text-base:15px;
+    --gap-xs:6px;
+    --gap-sm:8px;
+    --gap-md:12px;
+    --gap-lg:16px;
+    --pad-sm:10px;
+    --pad-md:12px;
+    --pad-lg:16px;
+    --max-width:720px;
+    --radius-sm:8px;
+    --line-height:1.55;
+    --btn-min-height:32px;
+    --touch-target:44px;
+    --font-stack:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --accent-sky:#0a84ff;
+    --accent-teal:#30b0c7;
+    --accent-cyan:#32ade6;
+    --accent-amber:#ff9f0a;
+    --accent-rose:#ff375f;
+    --accent-emerald:#30d158;
+    --accent-indigo:#5856d6;
+    --accent-red:#ff453a;
+    --accent-green:#30d158;
+    --accent-slate:#8e8e93;
+    --accent-orange:#ff9500;
+  }
+  html[data-theme="dark"] {
+    --color-bg:#1c1c1e;
+    --color-ink:#f5f5f7;
+    --color-ink-2:#a1a1a6;
+    --color-brand:#0a84ff;
+    --color-card:#2c2c2e;
+    --color-border:#48484a;
+    --color-success:#30d158;
+    --color-danger:#ff453a;
+    --color-muted:#98989d;
+    --color-warn:#ffd60a;
+  }
+  html[data-density="coarse"] {
+    --btn-min-height:44px;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0;
+    background:var(--color-bg);
+    color:var(--color-ink);
+    font-family:var(--font-stack);
+    font-size:var(--text-base);
+    line-height:var(--line-height);
+  }
+  .page {
+    max-width:var(--max-width);
+    margin:0 auto;
+    padding:var(--pad-lg);
+  }
+  /* 组件：页面头部 */
+  .page-head h1 {
+    margin:0;
+    font-size:var(--text-lg);
+  }
+  .page-head p {
+    margin:var(--gap-xs) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+  }
+  .demo-tag {
+    display:inline-block;
+    margin-top:var(--gap-sm);
+    padding:var(--gap-xs) var(--gap-sm);
+    border:1px solid var(--color-warn);
+    border-radius:var(--radius-sm);
+    color:var(--color-warn);
+    font-size:var(--text-xs);
+  }
+  /* 组件：主题切换 */
+  .toolbar {
+    display:flex;
+    flex-wrap:wrap;
+    gap:var(--gap-sm);
+    margin-top:var(--gap-lg);
+  }
+  .btn {
+    min-height:var(--btn-min-height);
+    padding:var(--gap-sm) var(--pad-md);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius);
+    background:var(--color-card);
+    color:var(--color-ink);
+    font-size:var(--text-sm);
+    font-family:var(--font-stack);
+    cursor:pointer;
+  }
+  .btn.is-active {
+    border-color:var(--color-brand);
+    color:var(--color-brand);
+  }
+  html[data-density="coarse"] .btn {
+    min-height:var(--touch-target);
+  }
+  html[data-density="coarse"] .card-mount button {
+    min-height:var(--touch-target);
+  }
+  /* 组件：模拟输入框 */
+  .composer-box {
+    margin-top:var(--gap-lg);
+    padding:var(--pad-md);
+    background:var(--color-card);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius);
+  }
+  .composer-box label {
+    display:block;
+    font-size:var(--text-sm);
+    font-weight:700;
+    margin-bottom:var(--gap-sm);
+  }
+  .composer-box input {
+    width:100%;
+    min-height:var(--btn-min-height);
+    padding:var(--gap-sm) var(--pad-sm);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius-sm);
+    background:var(--color-bg);
+    color:var(--color-ink);
+    font-size:var(--text-sm);
+    font-family:var(--font-stack);
+  }
+  html[data-density="coarse"] .composer-box input {
+    min-height:var(--touch-target);
+  }
+  .composer-hint {
+    margin:var(--gap-sm) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-xs);
+  }
+  /* 组件：演示分组 */
+  .demo-group {
+    margin-top:var(--gap-lg);
+  }
+  .demo-group h2 {
+    margin:0;
+    font-size:var(--text-md);
+  }
+  .demo-group .demo-desc {
+    margin:var(--gap-xs) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+  }
+  .card-mount {
+    margin-top:var(--gap-md);
+  }
+  .card-mount:empty::before {
+    content:"渲染器未加载，待与渲染器联调";
+    display:block;
+    padding:var(--pad-lg);
+    text-align:center;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    background:var(--color-card);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius);
+  }
+  .feedback-note {
+    margin-top:var(--gap-sm);
+    color:var(--color-ink-2);
+    font-size:var(--text-xs);
+  }
+  .feedback-note.is-missing {
+    color:var(--color-warn);
+  }
+  /* 组件：轻提示 */
+  .toast {
+    position:fixed;
+    left:50%;
+    bottom:var(--pad-lg);
+    transform:translateX(-50%);
+    max-width:calc(100% - var(--pad-lg) * 2);
+    padding:var(--pad-sm) var(--pad-md);
+    background:var(--color-ink);
+    color:var(--color-card);
+    border-radius:var(--radius);
+    font-size:var(--text-sm);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 200ms;
+  }
+  .toast.is-show {
+    opacity:1;
+  }
+  /* 组件：页面脚注 */
+  .page-foot {
+    margin-top:var(--gap-lg);
+    padding-top:var(--gap-md);
+    border-top:1px solid var(--color-border);
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+  }
+  .page-foot p {
+    margin:var(--gap-xs) 0;
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- [开始] 页面头部 -->
+  <header class="page-head">
+    <h1>五层卡片渲染器预览</h1>
+    <p>任务 #3：把五层卡片 JSON 渲染成卡片界面</p>
+    <span class="demo-tag">演示数据：以下卡片均为 mock 数据，非真实数据</span>
+  </header>
+  <!-- [结束] 页面头部 -->
+
+  <!-- [开始] 主题切换 -->
+  <div class="toolbar" role="group" aria-label="主题与密度切换">
+    <button class="btn is-active" id="themeLightBtn" type="button" aria-pressed="true">浅色主题</button>
+    <button class="btn" id="themeDarkBtn" type="button" aria-pressed="false">深色主题</button>
+    <button class="btn is-active" id="densityFineBtn" type="button" aria-pressed="true">细密度</button>
+    <button class="btn" id="densityCoarseBtn" type="button" aria-pressed="false">粗密度（按钮 ≥44px）</button>
+  </div>
+  <!-- [结束] 主题切换 -->
+
+  <!-- [开始] 模拟输入框 -->
+  <section class="composer-box" aria-label="模拟输入框">
+    <label for="composerInput">模拟输入框（演示 chat.composer.fill 填入效果）</label>
+    <input id="composerInput" data-composer type="text" placeholder="点击卡片上的“写入输入框”动作，这里会被填入文字">
+    <p class="composer-hint">填入只填文字，不自动发送。</p>
+  </section>
+  <!-- [结束] 模拟输入框 -->
+
+  <!-- [开始] 简单卡片演示 -->
+  <section class="demo-group" aria-label="简单卡片演示">
+    <h2>一、简单卡片</h2>
+    <p class="demo-desc">演示叶子块 text + list + kv，footer 挂载两个动作（chat.composer.fill 与 web.open），以及 slots.updatedAt 时间标签。</p>
+    <div class="card-mount" id="mountSimple"></div>
+    <p class="feedback-note" id="noteSimple">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 简单卡片演示 -->
+
+  <!-- [开始] 复合卡演示 -->
+  <section class="demo-group" aria-label="复合卡演示">
+    <h2>二、复合卡</h2>
+    <p class="demo-desc">演示复合块 statTile（带 delta 与 miniBar）+ sparkline 图表 + progressGroup。</p>
+    <div class="card-mount" id="mountComposite"></div>
+    <p class="feedback-note" id="noteComposite">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 复合卡演示 -->
+
+  <!-- [开始] 嵌套容器演示 -->
+  <section class="demo-group" aria-label="嵌套容器演示">
+    <h2>三、嵌套容器</h2>
+    <p class="demo-desc">演示任意嵌套：外层 col 套 row 再套 grid（tracks 用 fr 结构化数组），内含 stageBadge、dotStreak、eventRow、newsRow、timeline。</p>
+    <div class="card-mount" id="mountNested"></div>
+    <p class="feedback-note" id="noteNested">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 嵌套容器演示 -->
+
+  <!-- [开始] 主题密度演示 -->
+  <section class="demo-group" aria-label="主题密度演示">
+    <h2>四、双主题 + 密度演示</h2>
+    <p class="demo-desc">同一张卡片跟随页面顶部的主题与密度切换：浅色 / 深色切换 data-theme，粗密度下按钮不小于 44px。</p>
+    <div class="card-mount" id="mountTheme"></div>
+    <p class="feedback-note" id="noteTheme">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 主题密度演示 -->
+
+  <!-- [开始] 页面脚注 -->
+  <footer class="page-foot">
+    <p>反馈接口待接线：反馈按钮点击后调用 /api/tomorrow/manage/feedback，目前尚未接线。</p>
+    <p>数据来源：CARD-SCHEMA v2；卡片内容均为演示数据（mock）。</p>
+    <p id="rendererStatus">渲染器状态：待与渲染器联调。</p>
+  </footer>
+  <!-- [结束] 页面脚注 -->
+</main>
+
+<!-- [开始] 轻提示 -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- [结束] 轻提示 -->
+
+<script src="./card-v2-renderer.js"></script>
+<script>
+/* 演示数据：以下四组卡片均为 mock，按 CARD-SCHEMA v2 信封书写 */
+var MOCK_SIMPLE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-simple', version: 1, kind: 'task', name: '今日待办摘要',
+  summary: '演示数据：今日三项待办与关键信息',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 's-title', type: 'text', text: '今日待办摘要' }] },
+    { role: 'body', children: [
+      { id: 's-text', type: 'text', text: '演示数据：今天有三项待办，其中一项需要下午三点前确认。' },
+      { id: 's-list', type: 'list', items: ['上午十点：团队周会', '下午三点：客户会，确认方案', '晚上：整理本周复盘'] },
+      { id: 's-kv', type: 'kv', items: [
+        { k: '负责人', v: '演示账号' },
+        { k: '截止', v: '今日 18:00' },
+        { k: '优先级', v: '高' }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 's-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '帮我把“下午三点客户会”加入日程' }, variant: 'primary', color: 'sky' },
+    { id: 's-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['s-fill', 's-open'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_COMPOSITE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-composite', version: 1, kind: 'brief', name: '健康与专注',
+  summary: '演示数据：睡眠、步数与专注时长',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'teal', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'c-title', type: 'text', text: '健康与专注' }] },
+    { role: 'body', children: [
+      { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [5.8, 6.5, 7.0, 7.4] },
+      { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] },
+      { id: 'c-spark', type: 'chart', kind: 'sparkline', series: [4200, 5800, 6100, 7900, 8432], ariaLabel: '近 5 日步数趋势' },
+      { id: 'c-progress', type: 'progressGroup', items: [
+        { label: '专注时长', ratio: 0.62, value: '186 分钟' },
+        { label: '运动目标', ratio: 0.45, value: '45%' }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [],
+  slots: {
+    actions: { defaultValue: [] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_NESTED = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-nested', version: 1, kind: 'feed', name: '今日动态',
+  summary: '演示数据：采集阶段徽标、连续打卡、事件与资讯、时间线',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'indigo', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'n-title', type: 'text', text: '今日动态' }] },
+    { role: 'body', children: [
+      { id: 'n-col', type: 'container', layout: 'col', gap: 12, children: [
+        { id: 'n-row', type: 'container', layout: 'row', gap: 12, children: [
+          { id: 'n-stage-1', type: 'stageBadge', number: 1, label: '采集', state: 'done' },
+          { id: 'n-stage-2', type: 'stageBadge', number: 2, label: '判断', state: 'active' },
+          { id: 'n-stage-3', type: 'stageBadge', number: 3, label: '分类', state: 'todo' }
+        ] },
+        { id: 'n-streak', type: 'dotStreak', days: [
+          { date: '2026-11-28', state: 'done' },
+          { date: '2026-11-29', state: 'done' },
+          { date: '2026-11-30', state: 'done' },
+          { date: '2026-12-01', state: 'done' },
+          { date: '2026-12-02', state: 'missed' },
+          { date: '2026-12-03', state: 'done' },
+          { date: '2026-12-04', state: 'today' }
+        ] },
+        { id: 'n-grid', type: 'container', layout: 'grid', gap: 12,
+          tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
+          children: [
+            { id: 'n-event', type: 'eventRow', at: null, displayTime: '15:00', title: '客户会', place: '会议室 A', tone: 'sky' },
+            { id: 'n-news', type: 'newsRow', badge: '资讯', title: '演示数据：本周行业简报已更新', description: '演示数据：摘要内容为 mock，不代表真实资讯。', source: '演示来源', date: '12-04' }
+          ] },
+        { id: 'n-timeline', type: 'timeline', items: [
+          { at: null, displayTime: '09:00', text: '演示数据：周会结束，待办已整理' },
+          { at: null, displayTime: '12:30', text: '演示数据：午间简报已生成' },
+          { at: null, displayTime: '15:00', text: '演示数据：客户会即将开始' }
+        ] }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 'n-nav', label: '打开日历设置', action: 'connector.navigate', payload: { connectorId: 'calendar' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['n-nav'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_THEME = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-theme', version: 1, kind: 'brief', name: '主题与密度演示卡',
+  summary: '演示数据：同一张卡片跟随页面主题与密度切换',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'amber', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 't-title', type: 'text', text: '主题与密度演示卡' }] },
+    { role: 'body', children: [
+      { id: 't-text', type: 'text', text: '演示数据：点页面顶部的浅色 / 深色切换主题，点细密度 / 粗密度切换按钮大小。' },
+      { id: 't-kv', type: 'kv', items: [
+        { k: '当前主题', v: '跟随页面 data-theme' },
+        { k: '当前密度', v: '跟随页面 data-density' }
+      ] },
+      { id: 't-progress', type: 'progress', label: '今日目标完成度', current: 7, total: 10, unit: '项' }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 't-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '帮我总结今天的完成情况' }, variant: 'primary', color: 'sky' },
+    { id: 't-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['t-fill', 't-open'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+/* 运行时注入的槽位：仅注入 updatedAt，不覆盖整张卡 */
+var HOST_SLOTS_SIMPLE = {
+  updatedAt: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' }
+};
+
+var toastTimer = null;
+function showToast(text) {
+  var toast = document.getElementById('toast');
+  if (!toast) { return; }
+  toast.textContent = text;
+  toast.classList.add('is-show');
+  if (toastTimer) { clearTimeout(toastTimer); }
+  toastTimer = setTimeout(function () { toast.classList.remove('is-show'); }, 3200);
+}
+
+function eventText(detail) {
+  if (!detail) { return ''; }
+  if (typeof detail.text === 'string') { return detail.text; }
+  if (detail.payload && typeof detail.payload.text === 'string') { return detail.payload.text; }
+  if (detail.payload && typeof detail.payload.url === 'string') { return detail.payload.url; }
+  if (typeof detail.url === 'string') { return detail.url; }
+  if (detail.payload && typeof detail.payload.connectorId === 'string') { return detail.payload.connectorId; }
+  if (typeof detail.connectorId === 'string') { return detail.connectorId; }
+  return '';
+}
+
+function bindDemoEvents() {
+  document.addEventListener('card-v2:composer-fill', function (e) {
+    var text = eventText(e.detail);
+    var input = document.querySelector('[data-composer]');
+    if (input && text) { input.value = text; }
+    showToast(text ? '将填入输入框：' + text : '将填入输入框（不自动发送）');
+  });
+  document.addEventListener('card-v2:web-open', function (e) {
+    var url = eventText(e.detail);
+    showToast(url ? '将在新窗口打开：' + url : '将在新窗口打开外链');
+  });
+  document.addEventListener('card-v2:connector-navigate', function (e) {
+    var id = eventText(e.detail);
+    showToast(id ? '将跳转到连接器配置页：' + id + '（不等于已授权连接）' : '将跳转到连接器配置页（不等于已授权连接）');
+  });
+}
+
+function setPressed(lightBtn, darkBtn, isLight) {
+  lightBtn.classList.toggle('is-active', isLight);
+  darkBtn.classList.toggle('is-active', !isLight);
+  lightBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+  darkBtn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
+}
+
+function bindSwitches() {
+  var root = document.documentElement;
+  var lightBtn = document.getElementById('themeLightBtn');
+  var darkBtn = document.getElementById('themeDarkBtn');
+  var fineBtn = document.getElementById('densityFineBtn');
+  var coarseBtn = document.getElementById('densityCoarseBtn');
+  lightBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', 'light');
+    setPressed(lightBtn, darkBtn, true);
+    showToast('已切换到浅色主题');
+  });
+  darkBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', 'dark');
+    setPressed(lightBtn, darkBtn, false);
+    showToast('已切换到深色主题');
+  });
+  fineBtn.addEventListener('click', function () {
+    root.setAttribute('data-density', 'fine');
+    setPressed(fineBtn, coarseBtn, true);
+    showToast('已切换到细密度');
+  });
+  coarseBtn.addEventListener('click', function () {
+    root.setAttribute('data-density', 'coarse');
+    setPressed(fineBtn, coarseBtn, false);
+    showToast('已切换到粗密度，按钮不小于 44px');
+  });
+}
+
+function checkFeedback(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var hasFeedback = mount.querySelector('[data-feedback], [data-action="feedback"], .card-v2-feedback, .card-v2-feedback-btn, [aria-label*="反馈"]');
+  if (!hasFeedback) {
+    note.textContent = '反馈按钮由渲染器渲染（当前渲染结果中未检测到，待联调确认）。';
+    note.classList.add('is-missing');
+  }
+}
+
+function mountCard(mountId, card, hostSlots) {
+  var mount = document.getElementById(mountId);
+  if (!mount) { return false; }
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderCard !== 'function') { return false; }
+  var el = window.CardV2Renderer.renderCard(card, hostSlots || {});
+  if (!el) { return false; }
+  mount.replaceChildren(el);
+  return true;
+}
+
+function init() {
+  bindDemoEvents();
+  bindSwitches();
+  var ok = true;
+  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE) && ok;
+  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}) && ok;
+  ok = mountCard('mountNested', MOCK_NESTED, {}) && ok;
+  ok = mountCard('mountTheme', MOCK_THEME, {}) && ok;
+  var status = document.getElementById('rendererStatus');
+  if (status) {
+    status.textContent = ok
+      ? '渲染器状态：已加载，四组卡片均已渲染。'
+      : '渲染器状态：待与渲染器联调（card-v2-renderer.js 未加载或 renderCard 不可用）。';
+  }
+  checkFeedback('mountSimple', 'noteSimple');
+  checkFeedback('mountComposite', 'noteComposite');
+  checkFeedback('mountNested', 'noteNested');
+  checkFeedback('mountTheme', 'noteTheme');
+}
+
+init();
+</script>
+</body>
+</html>
