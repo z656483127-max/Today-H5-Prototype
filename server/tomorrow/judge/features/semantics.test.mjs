@@ -21,7 +21,7 @@ test('反例3：跨账号新颖性不串（owner 隔离）', () => {
   const history = [{ owner: 'A', identityKey: 'k1', observedAt: now - 1000, contentHash: 'h1' }];
   const r = noveltyFeature({ owner: 'B', identityKey: 'k1', history, nowMs: now });
   assert.equal(r.value, 'unknown'); // B 没有历史覆盖，不能借 A 的结果判首现
-  const r2 = noveltyFeature({ owner: 'A', identityKey: 'k1', history, nowMs: now });
+  const r2 = noveltyFeature({ owner: 'A', identityKey: 'k1', contentHash:'h1', history, nowMs: now });
   assert.equal(r2.value, 'duplicate');
 });
 

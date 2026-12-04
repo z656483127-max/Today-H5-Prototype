@@ -265,6 +265,7 @@
     "server/tomorrow/card-actions-chain.test.mjs",
     "server/tomorrow/card-actions-ui.test.mjs",
     "server/tomorrow/judge/features/semantics.test.mjs",
-    "server/tomorrow/judge/features/holdout.test.mjs"
+    "server/tomorrow/judge/features/holdout.test.mjs",
+    "server/tomorrow/judge/features/evaluation-foundation.test.mjs"
   ]
 }

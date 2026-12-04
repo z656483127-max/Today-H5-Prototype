@@ -1,0 +1,52 @@
+(node:29948) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+留出集错误明细：
+  ho-017 novelty: 期望=duplicate 实际=unknown | {"owner":"A","identityKey":"k-开会","history":[{"owner":"A","identityKey":"k-开会","
+  ho-019 novelty: 期望=first_seen 实际=unknown | {"owner":"A","identityKey":"k-新事","contentHash":"h9","history":[{"owner":"A","id
+✖ 留出集：30 例逐例对比（不写统计显著，只给逐例结果与错误数） (7.649ms)
+✔ 留出集冻结纪律：meta.frozen 必须 true（期望标签冻结后不改） (0.256ms)
+(node:23972) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 反例1：缺依据不能自动判不重要——unknown 保留，不塌缩 (1.3721ms)
+✔ 反例2：高重要度不压过禁提（特征层不产生门禁覆盖——禁提在门禁层，特征不参与） (0.8194ms)
+✔ 反例3：跨账号新颖性不串（owner 隔离） (0.7048ms)
+✔ 反例4：过期信息不因分高复活（validUntil 语义在证据层——特征绑定 evaluatedAt，过期证据→待核实） (1.7856ms)
+✔ 反例5：可行动但未授权不能执行（特征层不产生执行授权——执行鉴权在动作层） (0.2667ms)
+✔ 反例6：模型不可用规则主链仍运行（basis=rule 特征不依赖模型） (1.2658ms)
+✔ 组合反例：unknown × 容量超出/情境不符/时机延后/截止时间——unknown 不被当"不重要"用 (0.3377ms)
+✔ fingerprint 确定性：同输入同指纹，异输入异指纹 (1.3776ms)
+✔ 紧急性随时钟变化：同输入不同 nowMs 结果不同（时间推导是确定性计算） (0.2401ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 10
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100.1133
+
+✖ failing tests:
+
+test at server\tomorrow\judge\features\holdout.test.mjs:31:1
+✖ 留出集：30 例逐例对比（不写统计显著，只给逐例结果与错误数） (7.649ms)
+  AssertionError [ERR_ASSERTION]: 留出集错误 2 处（详见明细）
+  
+  2 !== 0
+  
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/holdout.test.mjs:46:10)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

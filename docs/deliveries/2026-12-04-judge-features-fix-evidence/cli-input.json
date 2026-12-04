@@ -1,0 +1,64 @@
+{
+  "owner": "fixture",
+  "nowMs": 1796464800000,
+  "baselinePolicyVersion": "synthetic-baseline.v1",
+  "candidatePolicyVersion": "synthetic-candidate.v2",
+  "tasks": [
+    {
+      "id": "both-wrong",
+      "name": "虚构事项A"
+    },
+    {
+      "id": "improved",
+      "name": "虚构事项B"
+    },
+    {
+      "id": "shape",
+      "name": "虚构事项C"
+    }
+  ],
+  "baseline": [
+    {
+      "id": "both-wrong",
+      "decision": "keep"
+    },
+    {
+      "id": "improved",
+      "decision": "keep"
+    },
+    {
+      "id": "shape",
+      "decision": "give_now",
+      "form": "full"
+    }
+  ],
+  "candidate": [
+    {
+      "id": "both-wrong",
+      "decision": "keep"
+    },
+    {
+      "id": "improved",
+      "decision": "skip"
+    },
+    {
+      "id": "shape",
+      "decision": "give_brief",
+      "form": "one"
+    }
+  ],
+  "labels": [
+    {
+      "id": "both-wrong",
+      "expected": "hide"
+    },
+    {
+      "id": "improved",
+      "expected": "hide"
+    },
+    {
+      "id": "shape",
+      "expected": "show"
+    }
+  ]
+}

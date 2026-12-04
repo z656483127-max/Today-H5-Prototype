@@ -1,0 +1,23 @@
+✔ 架构依赖：主仓运行代码的违规边与逐文件基线完全一致 (619.159ms)
+ℹ 扫描 570 个源文件，识别 1045 次本地依赖，既有违规边 2 条
+✔ 架构反例：路由反向导入、客户端直连服务和 ports 依赖领域实现均被捕获 (5.7345ms)
+✔ 架构正例：服务端页面调用服务合法，注释、文案和第三方包不形成内部依赖 (0.4922ms)
+✔ 批次预算显式选择统计范围，最终门禁仍校验两张图 (1.5955ms)
+✔ 聊天、日历、语音与画像的七个 HTTP 入口只依赖入口服务、呈现和公共契约 (603.3419ms)
+✔ 五层回归：全局跨级依赖按逐边清单只减不增 (319.1564ms)
+ℹ 原范围补图 24，完整运行时 35。目标 ≤40（完整运行时棘轮基线 ≤56）；可用 node server/tomorrow/archtest/fiveLayers.mjs --target 独立验收。
+✔ 收敛门禁：原范围跨级 ≤40 写死，完整运行时只减不增 (293.5343ms)
+✔ 五层反例：新增边不能以同时删除另一条抵消 (0.3814ms)
+✔ 五层反例：未登记模块、伪共享依赖及历史归类盲点均能识别 (0.1997ms)
+✔ 共享码表无浏览器注册与 HTTP 操作实现 (0.8211ms)
+✔ P0 boundaries hold for production imports, including re-exports and literal dynamic imports (606.9935ms)
+✔ architecture rules distinguish data stores, presentation and concrete providers from ports (0.3226ms)
+✔ the event intake contains no database primitive and tagging functions have one implementation (40.5977ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1373.3099

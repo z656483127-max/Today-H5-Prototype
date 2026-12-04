@@ -1,0 +1,189 @@
+(node:42700) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ review regression negated-small (2.7453ms)
+✔ review regression explicit-wins (0.2265ms)
+✔ review regression invalid-evidence (0.2774ms)
+✔ review regression no-content-hash (0.2178ms)
+✔ review regression future-is-not-history (0.2119ms)
+✔ review regression partial-history-not-first-seen (0.1321ms)
+✔ all features use one explicit clock including epoch zero and expiry equality (0.5842ms)
+✔ identical snapshot ignores wall clock completely (0.9029ms)
+✔ evidence validates records and freshness; identical assertions do not conflict (0.1873ms)
+✔ stance conflicts and quoted third-party opinion remain unknown (0.2944ms)
+✔ novelty sorts ISO timestamps, validates coverage and requires comparison hashes (0.2192ms)
+✔ fingerprint binds feature dependencies and canonical key ordering (0.4611ms)
+✔ real task adapter reads saved evidence and rejects cross-owner records (1.0193ms)
+✔ bad gap records never authorize actionability (0.132ms)
+✔ metrics report both-wrong, improvements, regressions and form changes independently (0.6315ms)
+✔ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.3134ms)
+✔ simulator supports form-only changes but respects snapshot gates and unknown (0.1626ms)
+✔ legacy 31 cases and expected labels remain byte-frozen (0.2852ms)
+✔ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (287.6757ms)
+✖ missing comparison clock is rejected instead of borrowing wall time (0.6885ms)
+✖ snapshot rejects evidence explicitly attributed to another owner (0.3528ms)
+✖ negative importance wording and explicit conflicts do not become positive (0.556ms)
+✖ real snapshot report is independent of wall time even with relative saved items (2.554ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 19
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 391.1758
+
+✖ failing tests:
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:93:1
+✖ missing comparison clock is rejected instead of borrowing wall time (0.6885ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:94:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /clock|nowMs/i,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:96:1
+✖ snapshot rejects evidence explicitly attributed to another owner (0.3528ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:98:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /owner/i,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:100:1
+✖ negative importance wording and explicit conflicts do not become positive (0.556ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'important'
+  - 'unknown'
+  
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:101:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'important',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:104:1
+✖ real snapshot report is independent of wall time even with relative saved items (2.554ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+  
+    {
+      comparison: null,
+      comparisonStatus: 'features_only_no_adoption_claim',
+      distribution: {
+        actionability: {
+  ...
+            evaluatedAt: '1970-01-01T00:00:00.000Z',
+  +         inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -         inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+            ruleVersion: 'features.v2',
+            validUntil: null
+          },
+          disposition: 'pending',
+  +       dueAt: 1797472800000,
+  -       dueAt: 1796608800000,
+          features: {
+            actionability: {
+              basis: 'rule',
+              evaluatedAt: '1970-01-01T00:00:00.000Z',
+              evidenceRef: [],
+  +           inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -           inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+              reasons: [
+                'missing_or_invalid_action_inputs'
+              ],
+              ruleVersion: 'features.v2',
+              validUntil: null,
+  ...
+              evidenceRef: [],
+  +           inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -           inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+              reasons: [
+                'no_valid_evidence'
+              ],
+              ruleVersion: 'features.v2',
+              validUntil: null,
+  ...
+              evidenceRef: [],
+  +           inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -           inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+              reasons: [
+                'no_importance_evidence'
+              ],
+              ruleVersion: 'features.v2',
+              validUntil: null,
+  ...
+              evidenceRef: [],
+  +           inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -           inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+              reasons: [
+                'missing_scope_or_comparison_hash'
+              ],
+              ruleVersion: 'features.v2',
+              validUntil: null,
+  ...
+              basis: 'rule',
+  +           deltaMs: 1797472800000,
+  -           deltaMs: 1796608800000,
+              evaluatedAt: '1970-01-01T00:00:00.000Z',
+              evidenceRef: [],
+  +           inputFingerprint: '61f450d436ed93b8dc58f547853671478db88dcae0bc3dab4b11736bbcbf04d8',
+  -           inputFingerprint: 'bda844bbb5d72b12c3810b9d6e6b7220ec8eba9eec6662502095dc08fe570bf9',
+              reasons: [
+                'future_deadline'
+              ],
+              ruleVersion: 'features.v2',
+              validUntil: null,
+  
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:106:144)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { enabled: true, mode: 'offline', generatedAt: '1970-01-01T00:00:00.000Z', fixedNowMs: 0, total: 1, distribution: { importance: [Object], urgency: [Object], novelty: [Object], actionability: [Object], evidenceStatus: [Object] }, rows: [ [Object] ], comparison: null, metrics: null, comparisonStatus: 'features_only_no_adoption_claim' },
+    expected: { enabled: true, mode: 'offline', generatedAt: '1970-01-01T00:00:00.000Z', fixedNowMs: 0, total: 1, distribution: { importance: [Object], urgency: [Object], novelty: [Object], actionability: [Object], evidenceStatus: [Object] }, rows: [ [Object] ], comparison: null, metrics: null, comparisonStatus: 'features_only_no_adoption_claim' },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

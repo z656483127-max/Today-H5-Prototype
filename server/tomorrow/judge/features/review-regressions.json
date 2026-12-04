@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "frozen": true,
+  "purpose": "review-reproductions; regression validation, not independent held-out evidence",
+  "nowMs": 1796464800000,
+  "cases": [
+    {
+      "id": "negated-small",
+      "input": {
+        "text": "这不是小事，必须认真处理"
+      },
+      "field": "importance",
+      "expected": "important"
+    },
+    {
+      "id": "explicit-wins",
+      "input": {
+        "text": "这件事很重要，排版随便",
+        "explicitStance": "important"
+      },
+      "field": "importance",
+      "expected": "important"
+    },
+    {
+      "id": "invalid-evidence",
+      "input": {
+        "evidence": [
+          null
+        ]
+      },
+      "field": "evidenceStatus",
+      "expected": "missing"
+    },
+    {
+      "id": "no-content-hash",
+      "input": {
+        "owner": "a",
+        "identityKey": "k",
+        "history": [
+          {
+            "owner": "a",
+            "identityKey": "k",
+            "observedAt": 1796464799000,
+            "contentHash": "h"
+          }
+        ]
+      },
+      "field": "novelty",
+      "expected": "unknown"
+    },
+    {
+      "id": "future-is-not-history",
+      "input": {
+        "owner": "a",
+        "identityKey": "k",
+        "contentHash": "h",
+        "history": [
+          {
+            "owner": "a",
+            "identityKey": "k",
+            "observedAt": 1796551200000,
+            "contentHash": "h"
+          }
+        ]
+      },
+      "field": "novelty",
+      "expected": "unknown"
+    },
+    {
+      "id": "partial-history-not-first-seen",
+      "input": {
+        "owner": "a",
+        "identityKey": "new",
+        "contentHash": "h",
+        "history": [
+          {
+            "owner": "a",
+            "identityKey": "old",
+            "observedAt": 1796464799000,
+            "contentHash": "old"
+          }
+        ]
+      },
+      "field": "novelty",
+      "expected": "unknown"
+    }
+  ]
+}

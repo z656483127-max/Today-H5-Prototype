@@ -73,6 +73,8 @@ function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
 addFiles(3, ['readModels/cardActions']);
+addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
+additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
 addFiles(4, ['application/cardActions']);
 addFiles(4, ['application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
