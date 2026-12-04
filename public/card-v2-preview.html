@@ -338,12 +338,22 @@ line-height:var(--cv-lh-aux);
     </div>
   </section>
   <!-- [结束] 结构 fail-closed 四连演示 -->
+
+  <!-- [开始] 版本未知 → 反馈禁用演示 -->
+  <section class="demo-group" aria-label="版本未知反馈禁用演示">
+    <h2>九、版本未知 → 反馈禁用</h2>
+    <p class="demo-desc">演示数据：未传 hostContext.taskVersion（card.version=1 是卡片迁移版本，不是任务版本）。报告/反馈按钮应灰掉并提示“版本未知”，不得提交。</p>
+    <div class="card-mount" id="mountNoVersion"></div>
+    <p class="feedback-note" id="noteNoVersion">待核对：无 hostContext 时反馈按钮应禁用。</p>
+  </section>
+  <!-- [结束] 版本未知 → 反馈禁用演示 -->
   </div>
   <!-- [结束] 演示分组列表 -->
 
   <!-- [开始] 页面脚注 -->
   <footer class="page-foot">
-    <p>反馈接口待接线：反馈按钮点击后调用 /api/tomorrow/manage/feedback，目前尚未接线。</p>
+    <p>反馈入口：POST /api/tomorrow/manage（report / useful / not-interested / adjust，operationId + targetType/targetId/targetVersion）。预览为静态页无后端，点击后如实显示“管理接口未启用/未提交”，不装成功。</p>
+    <p>依据/来源/不确定性来自 card.evidence，以灰字小号展示在正文之后、footer 之前（P1-6）；报告类按钮需要宿主传入 taskVersion，否则灰掉（P1-5）。</p>
     <p>数据来源：CARD-SCHEMA rev3（样式 fail-soft / 结构 fail-closed）；卡片内容均为演示数据（mock）。</p>
     <p id="rendererStatus">渲染器状态：待与渲染器联调。</p>
   </footer>
@@ -390,7 +400,14 @@ var MOCK_SIMPLE = {
     actions: { defaultValue: ['s-fill', 's-open'] },
     updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
   },
-  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  evidence: {
+    basis: ['用户原话：下午三点客户会，确认方案', '今日待办清单聚合（3 项）'],
+    uncertainty: { recorded: true, items: ['会议时间以下午三点为口头约定，未收到正式日历邀请'] },
+    sources: [
+      { type: 'task', taskId: 'task-preview-1', id: 'task-preview-1', label: '计划任务 plan-43d3…' },
+      { type: 'user_input', label: '文字摘要' }
+    ]
+  },
   unknown: []
 };
 
@@ -621,6 +638,17 @@ var HOST_SLOTS_SIMPLE = {
   updatedAt: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' }
 };
 
+/* P1-5：宿主上下文。taskVersion 是任务权威版本（不是 card.version=1）；缺失时反馈按钮灰掉。
+   onFeedback 接收真实状态（accepted/done/status），宿主据此更新卡外 UI。 */
+var HOST_CONTEXT = {
+  taskId: 'task-preview-1',
+  taskVersion: 3,
+  onFeedback: function (payload) {
+    var phase = payload.done ? '已生效' : (payload.accepted ? '已受理/未完成' : '未提交');
+    showToast('反馈状态：' + phase + (payload.status ? '（' + payload.status + '）' : ''));
+  }
+};
+
 var toastTimer = null;
 function showToast(text) {
   var toast = document.getElementById('toast');
@@ -777,11 +805,26 @@ function noteRejectCheck(mountId, noteId, label) {
   if (!ok) { note.classList.add('is-missing'); }
 }
 
-function mountCard(mountId, card, hostSlots) {
+/* P1-5 核对：无 hostContext.taskVersion 时反馈按钮全部禁用，并显示“版本未知”提示 */
+function noteNoVersionCheck(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var buttons = Array.prototype.slice.call(mount.querySelectorAll('.card-v2-feedback-btn'));
+  var allDisabled = buttons.length > 0 && buttons.every(function (button) { return button.disabled; });
+  var hasHint = mount.textContent.indexOf('版本未知') !== -1;
+  var ok = allDisabled && hasHint;
+  note.textContent = ok
+    ? '无 hostContext.taskVersion：' + buttons.length + ' 个反馈按钮已灰掉，并显示“版本未知”提示（不提交）。'
+    : '未通过：按钮 ' + buttons.length + ' 个 / 全部禁用=' + allDisabled + ' / 版本未知提示=' + hasHint;
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
+function mountCard(mountId, card, hostSlots, hostContext) {
   var mount = document.getElementById(mountId);
   if (!mount) { return false; }
   if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderCard !== 'function') { return false; }
-  var el = window.CardV2Renderer.renderCard(card, hostSlots || {});
+  var el = window.CardV2Renderer.renderCard(card, { hostSlots: hostSlots || {}, hostContext: hostContext || null });
   if (!el) { return false; }
   mount.replaceChildren(el);
   return true;
@@ -791,17 +834,18 @@ function init() {
   bindDemoEvents();
   bindSwitches();
   var ok = true;
-  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE) && ok;
-  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}) && ok;
-  ok = mountCard('mountNested', MOCK_NESTED, {}) && ok;
-  ok = mountCard('mountTheme', MOCK_THEME, {}) && ok;
-  ok = mountCard('mountFailsoft', MOCK_FAILSOFT, {}) && ok;
+  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
+  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNested', MOCK_NESTED, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountTheme', MOCK_THEME, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountFailsoft', MOCK_FAILSOFT, {}, HOST_CONTEXT) && ok;
   ok = mountCard('mountStructBad', MOCK_STRUCT_BAD, {}) && ok;
-  ok = mountCard('mountSoftValue', MOCK_SOFT_VALUE, {}) && ok;
-  ok = mountCard('mountRejectBlock', MOCK_REJECT_BLOCK, {}) && ok;
-  ok = mountCard('mountRejectAction', MOCK_REJECT_ACTION, {}) && ok;
-  ok = mountCard('mountRejectContainer', MOCK_REJECT_CONTAINER, {}) && ok;
-  ok = mountCard('mountRejectSlot', MOCK_REJECT_SLOT, { bogusSlot: { defaultValue: 1 } }) && ok;
+  ok = mountCard('mountSoftValue', MOCK_SOFT_VALUE, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectBlock', MOCK_REJECT_BLOCK, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectAction', MOCK_REJECT_ACTION, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectContainer', MOCK_REJECT_CONTAINER, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectSlot', MOCK_REJECT_SLOT, { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNoVersion', MOCK_SIMPLE, {}) && ok;
   var status = document.getElementById('rendererStatus');
   applyDensity(document.documentElement.getAttribute('data-density') === 'coarse');
   if (status) {
@@ -816,6 +860,7 @@ function init() {
   noteRejectCheck('mountRejectAction', 'noteRejectAction', '未知动作名');
   noteRejectCheck('mountRejectContainer', 'noteRejectContainer', '未知容器布局');
   noteRejectCheck('mountRejectSlot', 'noteRejectSlot', '未知槽位');
+  noteNoVersionCheck('mountNoVersion', 'noteNoVersion');
   checkFeedback('mountSimple', 'noteSimple');
   checkFeedback('mountComposite', 'noteComposite');
   checkFeedback('mountNested', 'noteNested');

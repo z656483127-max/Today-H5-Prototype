@@ -13,7 +13,9 @@
   var MAX_JSON_BYTES = 256 * 1024;
   var MAX_ACTIONS = 20;
   var MAX_CHART_POINTS = 1000;
-  var FEEDBACK_URL = '/api/tomorrow/manage/feedback';
+  // 反馈唯一入口（docs/api/report-entry.md）：旧 /api/tomorrow/manage/feedback 路由不存在，禁止再调。
+  var MANAGE_URL = '/api/tomorrow/manage';
+  var ADJUST_MAX_LENGTH = 2000; // CARD-SCHEMA feedback.adjustMaxLength（契约上限；服务端写口另有更严实现，失败时如实展示）
   // [结束] 常量 VERSION
 
   // [开始] 常量 ACCENTS（11 个色板）
@@ -38,6 +40,21 @@
   // [开始] 函数 apiPost（反馈专用，同风格 POST JSON）
   async function apiPost(path, body) { try { const r = await fetch(path, { method: 'POST', credentials: 'include', headers: { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
   // [结束] 函数 apiPost
+
+  // [开始] 函数 apiManage（manage API 请求：保留 HTTP status 与 JSON，用于区分 202/200/409）
+  async function apiManage(method, body) {
+    try {
+      var init = { method: method, credentials: 'include', headers: { 'X-Requested-With': 'fetch' } };
+      if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
+      var response = await fetch(MANAGE_URL, init);
+      var data = null;
+      try { data = await response.json(); } catch (e) { data = null; }
+      return { status: response.status, ok: response.ok, data: data };
+    } catch (error) {
+      return { status: 0, ok: false, data: null, error: error && error.message ? error.message : 'network_error' };
+    }
+  }
+  // [结束] 函数 apiManage
 
   // [开始] 函数 isPlainObject（判断纯对象）
   function isPlainObject(value) {
@@ -100,6 +117,7 @@
       "--cv-ink:#1d1d1f;--cv-ink-2:#4b4b50;--cv-ink-3:#6e6e73;--cv-on-brand:#ffffff;",
       "--cv-brand:#0071e3;--cv-brand-hover:color-mix(in srgb, var(--cv-brand), #000 8%);",
       "--cv-brand-soft:color-mix(in srgb, var(--cv-brand) 10%, var(--cv-surface));",
+      "--cv-warning:#a85a00;--cv-warning-soft:color-mix(in srgb, var(--cv-warning) 8%, var(--cv-surface));",
       "--cv-success:#34c759;--cv-danger:#ff3b30;",
       "--cv-danger-soft:color-mix(in srgb, var(--cv-danger) 8%, var(--cv-surface));",
       "--cv-line-card:rgba(0,0,0,0.04);--cv-line-soft:rgba(0,0,0,0.06);--cv-line-strong:rgba(0,0,0,0.16);",
@@ -126,7 +144,7 @@
       "[data-theme=\"dark\"]{",
       "--cv-bg:#000000;--cv-surface:#1c1c1e;--cv-surface-2:#2c2c2e;--cv-surface-3:#3a3a3c;",
       "--cv-ink:#f5f5f7;--cv-ink-2:#a1a1a6;--cv-ink-3:#8e8e93;",
-      "--cv-brand:#0a84ff;--cv-success:#30d158;--cv-danger:#ff453a;",
+      "--cv-brand:#0a84ff;--cv-success:#30d158;--cv-danger:#ff453a;--cv-warning:#ff9f0a;",
       "--cv-line-card:rgba(255,255,255,0.06);--cv-line-soft:rgba(255,255,255,0.08);--cv-line-strong:rgba(255,255,255,0.18);",
       "--cv-shadow-card:0 2px 16px rgba(0,0,0,0.5);--cv-shadow-tile:0 1px 2px rgba(0,0,0,0.4);",
       "--cv-shadow-floating:0 8px 28px rgba(0,0,0,0.6);",
@@ -240,6 +258,19 @@
       ".card-v2-dot.is-today{background:var(--cv-brand-soft);box-shadow:inset 0 0 0 var(--cv-hairline) var(--cv-brand);}",
       ".card-v2-mini-track{height:var(--cv-space-2);margin-top:var(--cv-space-1);overflow:hidden;background:var(--cv-surface-3);border-radius:var(--cv-radius-full);}",
       ".card-v2-mini-fill{height:100%;background:var(--cv-accent,var(--cv-brand));border-radius:var(--cv-radius-full);}",
+      "",
+      "/* ===== 反馈表单 / 状态 / 证据区（P1-4 / P1-6） ===== */",
+      ".card-v2-feedback-form{display:flex;flex-direction:column;gap:var(--cv-space-2);width:100%;margin-top:var(--cv-space-1);}",
+      ".card-v2-feedback-input{width:100%;min-height:var(--cv-space-6);padding:var(--cv-space-2) var(--cv-space-3);color:var(--cv-ink);background:var(--cv-surface-2);border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-btn);font-family:var(--cv-font-stack);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);resize:vertical;}",
+      ".card-v2-feedback-input:focus-visible{outline:none;border-color:var(--cv-brand);box-shadow:0 0 0 var(--cv-focus-width) var(--cv-focus-ring);}",
+      ".card-v2-feedback-note.is-error{color:var(--cv-danger);}",
+      ".card-v2-evidence{display:flex;flex-direction:column;gap:var(--cv-space-1);padding-top:var(--cv-space-3);border-top:var(--cv-hairline) solid var(--cv-line-soft);color:var(--cv-ink-3);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
+      ".card-v2-evidence-details summary{cursor:pointer;color:var(--cv-ink-2);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
+      ".card-v2-evidence-title{color:var(--cv-ink-3);font-size:var(--cv-font-label);font-weight:var(--cv-weight-strong);letter-spacing:var(--cv-tracking-label);}",
+      ".card-v2-evidence-basis{margin:0;padding-left:var(--cv-space-4);display:flex;flex-direction:column;gap:var(--cv-space-1);color:var(--cv-ink-2);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
+      ".card-v2-evidence-sources{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cv-space-1) var(--cv-space-2);}",
+      ".card-v2-evidence-source{display:inline-flex;align-items:center;max-width:100%;padding:0 var(--cv-space-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-badge);background:var(--cv-surface-2);color:var(--cv-ink-3);font-size:var(--cv-font-label);line-height:var(--cv-lh-aux);}",
+      ".card-v2-evidence-warning{display:flex;flex-direction:column;gap:var(--cv-space-1);padding:var(--cv-space-2) var(--cv-space-3);border-left:var(--cv-quote-bar) solid var(--cv-warning);background:var(--cv-warning-soft);border-radius:var(--cv-radius-xs);color:var(--cv-ink-2);}",
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -259,7 +290,11 @@
       kind: card && card.kind ? String(card.kind) : '',
       feedbackNoteEl: null,
       // CARD-SCHEMA rev3：结构/块/动作/槽位未知 → 整卡拒绝（fail-closed）；样式未知只丢属性（fail-soft）
-      structureFailed: false
+      structureFailed: false,
+      // 宿主上下文（P1-5）：taskId/taskVersion 是任务权威版本（不是 card.version）/ onFeedback 回调
+      hostContext: null,
+      reportTarget: null,
+      manageSnapshot: null
     };
   }
   // [结束] 函数 createContext
@@ -605,73 +640,221 @@
   }
   // [结束] 函数 renderActionRefs
 
-  // [开始] 函数 markFeedbackPending（标记反馈待接线）
-  function markFeedbackPending(ctx) {
-    if (ctx.feedbackNoteEl) {
-      ctx.feedbackNoteEl.textContent = '反馈接口待接线';
-      ctx.feedbackNoteEl.hidden = false;
+  // [开始] 函数 feedbackTarget（P1-5：报告类反馈只认宿主传入的任务权威版本；card.version 不得当任务版本）
+  function feedbackTarget(card, hostContext) {
+    if (!isPlainObject(hostContext)) { return null; }
+    var taskId = typeof hostContext.taskId === 'string' && hostContext.taskId ? hostContext.taskId : null;
+    if (!taskId && isPlainObject(card.evidence) && Array.isArray(card.evidence.sources)) {
+      var sources = card.evidence.sources;
+      for (var i = 0; i < sources.length; i++) {
+        var source = sources[i];
+        if (isPlainObject(source) && typeof source.taskId === 'string' && source.taskId) { taskId = source.taskId; break; }
+        if (isPlainObject(source) && source.type === 'task' && typeof source.id === 'string' && source.id) { taskId = source.id; break; }
+      }
+    }
+    if (!taskId) { return null; }
+    if (hostContext.taskVersion === undefined || hostContext.taskVersion === null) { return null; } // 版本未知 → 禁用
+    return { taskId: taskId, taskVersion: hostContext.taskVersion };
+  }
+  // [结束] 函数 feedbackTarget
+
+  // [开始] 函数 newOperationId（客户端唯一 operationId，每次提交生成）
+  function newOperationId() {
+    return 'cardfb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  // [结束] 函数 newOperationId
+
+  // [开始] 函数 notifyHost（把受理/完成/失败真实状态交还宿主；回调异常不影响渲染）
+  function notifyHost(ctx, payload) {
+    if (ctx.hostContext && typeof ctx.hostContext.onFeedback === 'function') {
+      try { ctx.hostContext.onFeedback(payload); } catch (e) { /* 宿主回调异常忽略 */ }
     }
   }
-  // [结束] 函数 markFeedbackPending
+  // [结束] 函数 notifyHost
 
-  // [开始] 函数 postFeedback（提交反馈，失败时显示待接线）
-  async function postFeedback(kind, extra, ctx, button) {
-    var body = { cardId: ctx.cardId, version: ctx.version, kind: kind };
-    if (extra) {
-      if (extra.suggestions) { body.suggestions = extra.suggestions; }
-      if (extra.type) { body.type = extra.type; }
+  // [开始] 函数 markFeedback（反馈状态提示：普通灰字 / 失败红字，不隐藏）
+  function markFeedback(ctx, text, isError) {
+    if (ctx.feedbackNoteEl) {
+      ctx.feedbackNoteEl.textContent = text;
+      ctx.feedbackNoteEl.hidden = false;
+      if (isError) { ctx.feedbackNoteEl.classList.add('is-error'); } else { ctx.feedbackNoteEl.classList.remove('is-error'); }
     }
-    // 即时视觉反馈：点击后立刻显示“发送中…”并禁用，避免静默与重复点击；结果分支随后改写文案。
-    if (button) { button.textContent = '发送中…'; button.disabled = true; }
-    var result = await apiPost(FEEDBACK_URL, body);
-    if (result === null) {
-      if (button) { button.textContent = '待接线'; button.disabled = true; }
-      markFeedbackPending(ctx);
+  }
+  // [结束] 函数 markFeedback
+
+  // [开始] 函数 feedbackFailureText（错误码 → 明确文案，不装成功）
+  function feedbackFailureText(result) {
+    if (result && result.status === 0) { return '网络不可用，反馈未提交（' + (result.error || 'network_error') + '）'; }
+    if (result && result.status === 404) { return '管理接口未启用（需 MANAGE_BYPASS=1），反馈未提交'; }
+    if (result && result.status === 401) { return '未登录或会话失效，反馈未提交'; }
+    var code = result && result.data && result.data.code ? result.data.code : '';
+    if (code === 'version_conflict') { return '目标版本已变化，请刷新后重试（本次未生效）'; }
+    if (code === 'capability_denied') { return '缺少 preferences.edit 授权，调整未生效'; }
+    if (code === 'unsupported_target' || code === 'target_not_found') { return '目标任务不可用，反馈未提交'; }
+    if (code === 'invalid_content') { return '调整文本不合法（服务端拒绝），反馈未提交'; }
+    if (code === 'operation_conflict') { return '同一 operationId 载荷冲突，反馈未提交'; }
+    if (code) { return '反馈失败：' + code + '（未生效）'; }
+    return '反馈失败：HTTP ' + (result ? result.status : 'unknown') + '（未生效）';
+  }
+  // [结束] 函数 feedbackFailureText
+
+  // [开始] 函数 readOperationStatus（GET manage 按 operationId 查真实状态；未知返回 operation:null）
+  async function readOperationStatus(operationId) {
+    var res = await apiManage('GET');
+    if (!res.ok || !res.data || !Array.isArray(res.data.operations)) { return { ok: false, operation: null, result: res }; }
+    for (var i = 0; i < res.data.operations.length; i++) {
+      if (res.data.operations[i] && res.data.operations[i].operationId === operationId) { return { ok: true, operation: res.data.operations[i], result: res }; }
+    }
+    return { ok: true, operation: null, result: res };
+  }
+  // [结束] 函数 readOperationStatus
+
+  // [开始] 函数 finishFeedback（202 已受理 ≠ 实际完成：查状态 + 一次 process 重试，明确区分）
+  async function finishFeedback(operationId) {
+    var poll = await readOperationStatus(operationId);
+    var op = poll.operation;
+    if (op && op.status === 'applied') { return { accepted: true, done: true, status: 'applied' }; }
+    if (op && op.status && op.status !== 'queued') { return { accepted: true, done: false, status: op.status }; }
+    var retry = await apiManage('POST', { type: 'process', operationId: operationId });
+    if (retry.ok) {
+      var again = await readOperationStatus(operationId);
+      var op2 = again.operation;
+      if (op2 && op2.status === 'applied') { return { accepted: true, done: true, status: 'applied' }; }
+      if (op2 && op2.status && op2.status !== 'queued') { return { accepted: true, done: false, status: op2.status }; }
+    }
+    return { accepted: true, done: false, status: 'queued' };
+  }
+  // [结束] 函数 finishFeedback
+
+  // [开始] 函数 postFeedback（P1-4：report/useful/not_interested/adjust 统一走 POST /api/tomorrow/manage）
+  async function postFeedback(action, extra, ctx, button) {
+    var target = ctx.reportTarget;
+    if (!target) {
+      markFeedback(ctx, '版本未知，反馈未提交（需宿主提供 hostContext.taskVersion）', true);
+      notifyHost(ctx, { action: action, accepted: false, done: false, reason: 'version_unknown' });
       return false;
     }
-    if (button) { button.textContent = '已反馈'; button.disabled = true; }
-    return true;
+    var body = {
+      action: action,
+      operationId: newOperationId(),
+      targetType: 'task',
+      targetId: target.taskId,
+      targetVersion: target.taskVersion
+    };
+    var baseLabel = button ? (button.getAttribute('data-label') || button.textContent) : '';
+    if (button) { button.disabled = true; button.textContent = '提交中…'; }
+    markFeedback(ctx, '', false);
+    if (action === 'adjust') {
+      var rawText = extra && extra.text !== undefined ? String(extra.text) : '';
+      var text = rawText.trim();
+      var chars = Array.from(text).length;
+      if (!chars || chars > ADJUST_MAX_LENGTH) {
+        markFeedback(ctx, '调整文本需 1–' + ADJUST_MAX_LENGTH + ' 字，未提交', true);
+        if (button) { button.disabled = false; button.textContent = baseLabel; }
+        return false;
+      }
+      var snapshot = ctx.manageSnapshot;
+      if (!snapshot) {
+        var state = await apiManage('GET');
+        if (!state.ok || !state.data || !state.data.snapshot) {
+          markFeedback(ctx, feedbackFailureText(state), true);
+          if (button) { button.disabled = false; button.textContent = baseLabel; }
+          return false;
+        }
+        var capabilities = Array.isArray(state.data.capabilities) ? state.data.capabilities : [];
+        var editCap = capabilities.filter(function (capability) { return capability && capability.capabilityId === 'preferences.edit'; })[0];
+        if (!editCap || editCap.state !== 'granted') {
+          markFeedback(ctx, '缺少 preferences.edit 授权，调整未生效（未提交）', true);
+          if (button) { button.disabled = false; button.textContent = baseLabel; }
+          return false;
+        }
+        ctx.manageSnapshot = state.data.snapshot;
+        snapshot = ctx.manageSnapshot;
+      }
+      body.content = { text: text };
+      body.expectedVersion = snapshot.version;
+      body.expectedHash = snapshot.contentHash;
+    }
+    var result = await apiManage('POST', body);
+    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: result.ok, done: false, status: result.status, code: result.data && result.data.code ? result.data.code : null });
+    if (!result.ok) {
+      markFeedback(ctx, feedbackFailureText(result), true);
+      if (button) { button.disabled = false; button.textContent = baseLabel; }
+      return false;
+    }
+    if (result.status === 202) { markFeedback(ctx, '已受理（queued），正在确认是否生效…', false); }
+    else { markFeedback(ctx, '接口已响应，正在确认操作状态…', false); }
+    var finish = await finishFeedback(body.operationId);
+    var statusText;
+    if (finish.done) { statusText = '已生效（applied）'; }
+    else if (finish.status === 'queued') { statusText = '已受理（queued），尚未完成——202 不等于已生效，可稍后重试'; }
+    else { statusText = '处理失败：' + finish.status + '（未生效）'; }
+    markFeedback(ctx, statusText, !finish.done);
+    if (button) { button.textContent = finish.done ? '已生效' : '已受理'; }
+    notifyHost(ctx, { action: action, operationId: body.operationId, accepted: true, done: finish.done, status: finish.status });
+    return finish.done;
   }
   // [结束] 函数 postFeedback
 
-  // [开始] 函数 renderFeedback（渲染四类反馈按钮）
+  // [开始] 函数 renderFeedback（四类反馈按钮；report 入口为 manage API，版本未知时全部灰掉并提示）
   function renderFeedback(card, ctx) {
     var wrap = makeEl('div', 'card-v2-feedback');
     var note = makeEl('p', 'card-v2-feedback-note', '');
     note.hidden = true;
     ctx.feedbackNoteEl = note;
     var labels = { useful: '有用', not_interested: '不感兴趣', adjust: '调整', report: '反馈问题' };
+    var actions = { useful: 'useful', not_interested: 'not-interested', adjust: 'adjust', report: 'report' };
+    var disabled = !ctx.reportTarget;
     FEEDBACK_KINDS.forEach(function (kind) {
       var btn = makeEl('button', 'card-v2-feedback-btn', labels[kind]);
       btn.type = 'button';
       btn.setAttribute('data-feedback', kind);
+      btn.setAttribute('data-label', labels[kind]);
+      if (disabled) {
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.title = '版本未知，反馈已禁用';
+      }
       if (kind === 'useful' || kind === 'not_interested') {
-        btn.addEventListener('click', function () { postFeedback(kind, null, ctx, btn); });
+        btn.addEventListener('click', function () { if (!disabled) { postFeedback(actions[kind], null, ctx, btn); } });
       } else if (kind === 'adjust') {
         btn.addEventListener('click', function () {
-          var options = makeEl('div', 'card-v2-actions');
-          ['keep_following', 'show_first'].forEach(function (choice) {
-            var opt = makeEl('button', 'card-v2-feedback-btn', choice === 'keep_following' ? '继续跟进' : '优先展示');
+          if (disabled) { return; }
+          var form = makeEl('div', 'card-v2-feedback-form');
+          var input = document.createElement('textarea');
+          input.className = 'card-v2-feedback-input';
+          input.maxLength = ADJUST_MAX_LENGTH;
+          input.rows = 2;
+          input.placeholder = '说明希望如何调整（1–' + ADJUST_MAX_LENGTH + ' 字）';
+          var quick = makeEl('div', 'card-v2-actions');
+          [['继续跟进', '保持当前方向继续跟进'], ['优先展示', '这类内容优先展示']].forEach(function (pair) {
+            var opt = makeEl('button', 'card-v2-feedback-btn', pair[0]);
             opt.type = 'button';
-            opt.addEventListener('click', function () { postFeedback('adjust', { suggestions: choice }, ctx, btn); });
-            options.appendChild(opt);
+            opt.addEventListener('click', function () { input.value = pair[1]; input.focus(); });
+            quick.appendChild(opt);
           });
-          wrap.appendChild(options);
+          var submit = makeEl('button', 'card-v2-feedback-btn', '提交调整');
+          submit.type = 'button';
+          submit.addEventListener('click', function () {
+            var text = input.value.trim();
+            if (!text) { markFeedback(ctx, '调整文本不能为空，未提交', true); input.focus(); return; }
+            if (Array.from(text).length > ADJUST_MAX_LENGTH) { markFeedback(ctx, '调整文本超过 ' + ADJUST_MAX_LENGTH + ' 字，未提交', true); return; }
+            postFeedback('adjust', { text: text }, ctx, submit);
+          });
+          form.appendChild(quick);
+          form.appendChild(input);
+          form.appendChild(submit);
+          wrap.appendChild(form);
         });
       } else if (kind === 'report') {
-        btn.addEventListener('click', function () {
-          var options = makeEl('div', 'card-v2-actions');
-          ['inaccurate', 'duplicate'].forEach(function (choice) {
-            var opt = makeEl('button', 'card-v2-feedback-btn', choice === 'inaccurate' ? '内容不准确' : '内容重复');
-            opt.type = 'button';
-            opt.addEventListener('click', function () { postFeedback('report', { type: choice }, ctx, btn); });
-            options.appendChild(opt);
-          });
-          wrap.appendChild(options);
-        });
+        btn.addEventListener('click', function () { if (!disabled) { postFeedback('report', null, ctx, btn); } });
       }
       wrap.appendChild(btn);
     });
+    if (disabled) {
+      note.hidden = false;
+      note.textContent = '版本未知：反馈已禁用（宿主需传入 hostContext.taskVersion）';
+    }
     wrap.appendChild(note);
     return wrap;
   }
@@ -1077,8 +1260,83 @@
   }
   // [结束] 函数 applySurface
 
+  // [开始] 函数 evidenceText（依据/来源/不确定性条目的防御式文本提取）
+  function evidenceText(item) {
+    if (typeof item === 'string') { return item; }
+    if (typeof item === 'number' || typeof item === 'boolean') { return String(item); }
+    if (!isPlainObject(item)) { return ''; }
+    var keys = ['text', 'label', 'title', 'quote', 'sourceText', 'summary', 'name', 'value', 'description'];
+    for (var i = 0; i < keys.length; i++) {
+      if (typeof item[keys[i]] === 'string' && item[keys[i]]) { return item[keys[i]]; }
+    }
+    if (typeof item.url === 'string' && item.url) { return item.url; }
+    if (typeof item.taskId === 'string' && item.taskId) { return item.taskId; }
+    return '';
+  }
+  // [结束] 函数 evidenceText
+
+  // [开始] 函数 sourceTypeLabel（来源类型 → 用户可读标签）
+  function sourceTypeLabel(item) {
+    var type = isPlainObject(item) ? (item.type || item.kind || item.sourceType || '') : '';
+    var map = { task: '任务', user_input: '用户输入', userInput: '用户输入', memory: '记忆', brief: '简报', web: '网页', web_fetch: '网页', text: '文字摘要', summary: '文字摘要', model: '模型', feed: '信息流' };
+    return map[type] || (typeof type === 'string' && type ? type : '来源');
+  }
+  // [结束] 函数 sourceTypeLabel
+
+  // [开始] 函数 renderEvidence（P1-6：依据折叠 / 来源标签 / 不确定性提示；灰字小号，视觉层级低于正文）
+  function renderEvidence(card, ctx) {
+    var evidence = isPlainObject(card.evidence) ? card.evidence : null;
+    if (!evidence) { return null; }
+    var basis = Array.isArray(evidence.basis) ? evidence.basis : [];
+    var sources = Array.isArray(evidence.sources) ? evidence.sources : [];
+    var uncertainty = isPlainObject(evidence.uncertainty) ? evidence.uncertainty : null;
+    var items = uncertainty && Array.isArray(uncertainty.items) ? uncertainty.items : [];
+    if (basis.length === 0 && sources.length === 0 && items.length === 0 && !(uncertainty && uncertainty.recorded === true)) { return null; }
+    var section = makeEl('section', 'card-v2-evidence');
+    section.setAttribute('aria-label', '依据与来源');
+    if (basis.length) {
+      var details = document.createElement('details');
+      details.className = 'card-v2-evidence-details';
+      details.appendChild(makeEl('summary', '', '依据（' + basis.length + '）'));
+      var list = makeEl('ul', 'card-v2-evidence-basis');
+      basis.forEach(function (item) {
+        var text = evidenceText(item);
+        if (text) { list.appendChild(makeEl('li', '', text)); }
+      });
+      if (list.children.length) { details.appendChild(list); }
+      section.appendChild(details);
+    }
+    if (sources.length) {
+      var row = makeEl('div', 'card-v2-evidence-sources');
+      row.appendChild(makeEl('span', 'card-v2-evidence-title', '来源'));
+      sources.forEach(function (item) {
+        var label = sourceTypeLabel(item);
+        var text = evidenceText(item);
+        row.appendChild(makeEl('span', 'card-v2-evidence-source', text ? label + '：' + text : label));
+      });
+      section.appendChild(row);
+    }
+    if (items.length || (uncertainty && uncertainty.recorded === true)) {
+      var warning = makeEl('div', 'card-v2-evidence-warning');
+      warning.appendChild(makeEl('span', 'card-v2-evidence-title', '不确定性'));
+      if (items.length) {
+        var uncertaintyList = makeEl('ul', 'card-v2-evidence-basis');
+        items.forEach(function (item) {
+          var text = evidenceText(item);
+          if (text) { uncertaintyList.appendChild(makeEl('li', '', text)); }
+        });
+        warning.appendChild(uncertaintyList);
+      } else {
+        warning.appendChild(makeEl('span', '', '已记录不确定性（未列明细）'));
+      }
+      section.appendChild(warning);
+    }
+    return section.children.length ? section : null;
+  }
+  // [结束] 函数 renderEvidence
+
   // [开始] 函数 renderCard（渲染整卡，输入 JSON 输出 DOM）
-  function renderCard(card, hostSlots) {
+  function renderCard(card, hostSlotsOrOptions, maybeHostContext) {
     ensureStyle();
     var fallback = makeEl('article', 'card-v2');
     fallback.setAttribute('data-theme', 'light');
@@ -1090,7 +1348,21 @@
     }
     var jsonSize = 0;
     try { jsonSize = JSON.stringify(card).length; } catch (e) { jsonSize = MAX_JSON_BYTES + 1; }
+    // 宿主入参兼容两种写法：
+    //   renderCard(card, hostSlots, hostContext)   ——旧 hostSlots 直传 + 追加第三参
+    //   renderCard(card, { hostSlots, hostContext }) ——P1-5 新签名
+    // hostContext = { taskId, taskVersion, onFeedback, manageSnapshot? }；taskVersion 缺失 → 反馈按钮灰掉
+    var hostSlots = hostSlotsOrOptions;
+    var hostContext = maybeHostContext;
+    if (isPlainObject(hostSlotsOrOptions) && (Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostContext') || Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostSlots'))) {
+      hostSlots = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostSlots') ? hostSlotsOrOptions.hostSlots : undefined;
+      hostContext = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostContext') ? hostSlotsOrOptions.hostContext : maybeHostContext;
+    }
     var ctx = createContext(card);
+    ctx.hostContext = isPlainObject(hostContext) ? hostContext : null;
+    if (ctx.hostContext && isPlainObject(ctx.hostContext.manageSnapshot) && Number.isSafeInteger(ctx.hostContext.manageSnapshot.version) && typeof ctx.hostContext.manageSnapshot.contentHash === 'string') {
+      ctx.manageSnapshot = ctx.hostContext.manageSnapshot;
+    }
     if (jsonSize > MAX_JSON_BYTES) {
       recordUnknown(ctx, '整卡 JSON 超限');
       fallback.appendChild(makeEl('div', 'card-v2-unknown', '卡片数据超限'));
@@ -1137,6 +1409,8 @@
     var slots = resolveSlots(card, hostSlots);
     var slotActionObjs = collectSlotActions(slots.actions, ctx);
     if (slotActionObjs === null) { return rejectCard(); }
+    // P1-5：报告类反馈只认 hostContext.taskVersion（card.version 是迁移版本，不能当任务版本）
+    ctx.reportTarget = feedbackTarget(card, ctx.hostContext);
     // 结构/块/动作/槽位全部通过后，才进入样式层（样式未知 fail-soft，只丢属性并继续渲染）
     var theme = 'light';
     if (card.theme !== undefined) {
@@ -1162,6 +1436,11 @@
       });
       root.appendChild(secEl);
     });
+    // P1-6：evidence 展示在正文之后、footer 之前，灰字小号不抢主内容
+    var evidenceEl = renderEvidence(card, ctx);
+    if (evidenceEl) {
+      if (footerEl) { root.insertBefore(evidenceEl, footerEl); } else { root.appendChild(evidenceEl); }
+    }
     var slotList = Array.isArray(slotActionObjs) ? slotActionObjs : [];
     var mountTarget = footerEl || root;
     if (slotList.length > 0) {
@@ -1199,7 +1478,9 @@
     renderActions: renderActions,
     renderFeedback: renderFeedback,
     resolveSlots: resolveSlots,
+    resolveFeedbackTarget: feedbackTarget,
     ACCENTS: ACCENTS,
+    ADJUST_MAX_LENGTH: ADJUST_MAX_LENGTH,
     VERSION: VERSION
   };
 

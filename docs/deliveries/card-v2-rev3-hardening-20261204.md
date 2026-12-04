@@ -71,3 +71,69 @@
 - 真实宿主集成（宿主 chrome/授权/slots 运行时）未跑。
 - 令牌仍注入全局 `:root`（`--cv-*` 命名空间 + 预览页旧令牌双轨已删除）；如需严格 scoped 需宿主侧另行改造。
 - 未覆盖 renderer 全部块类型视觉（如 table/expandable 的极端内容）。
+
+## 六、追加 P1-4 / P1-5 / P1-6（宿主反馈契约 + evidence，2026-12-04 晚）
+
+### P1-4 反馈入口改接真实 manage API
+
+旧实现调用 `POST /api/tomorrow/manage/feedback`（**该路由不存在**），且 body `{cardId,version,kind}` 不符合协议。现改为
+`POST /api/tomorrow/manage`（`docs/api/report-entry.md`）：
+
+- `{action:'report'|'useful'|'not-interested'|'adjust', operationId, targetType:'task', targetId, targetVersion}`
+- `operationId` 每次点击由客户端生成（`cardfb-<ts36>-<rand>`，满足 `[A-Za-z0-9._-]{1,100}`）；
+- report 直接提交，不再伪造 `reportType` 字段（服务端会 unknown_field 拒绝）；
+- adjust 弹内联输入（文本 ≤2000 字，契约 `feedback.adjustMaxLength`），提交前 GET manage 读 `snapshot.version/contentHash`
+  并校验 `preferences.edit` 已授权，再带 `content.text + expectedVersion + expectedHash` 提交；
+- 202 只显示“已受理（queued）”，随后 GET manage 按 operationId 查真实状态 + 一次 `{type:'process'}` 重试：
+  applied 才显示“已生效（applied）”；仍 queued 显示“尚未完成——202 不等于已生效，可稍后重试”；
+  404/401/409/version_conflict/capability_denied 等按码给出明确失败文案，不装成功。
+- 新增 `hostContext.onFeedback(payload)` 回调，把 `{action, operationId, accepted, done, status, code}` 交还宿主。
+
+### P1-5 卡片版本 ≠ 任务版本
+
+`renderCard` 增加宿主上下文（兼容两种签名）：
+
+```js
+renderCard(card, { hostSlots, hostContext })     // 新签名
+renderCard(card, hostSlots, hostContext)         // 兼容旧 hostSlots 直传
+hostContext = { taskId, taskVersion, onFeedback, manageSnapshot? }
+```
+
+- `targetVersion` 只取 `hostContext.taskVersion`（任务权威版本），**绝不使用 card.version**；
+- `taskVersion` 缺失（或 undefined/null）→ 四个反馈按钮全部 `disabled` + `aria-disabled`，并显示
+  “版本未知：反馈已禁用（宿主需传入 hostContext.taskVersion）”，不提交任何请求；
+- `taskId` 优先取 `hostContext.taskId`，缺省时回退 `evidence.sources[].taskId`；
+- `manageSnapshot` 可选覆盖（宿主可避免 adjust 时的额外 GET）。
+
+### P1-6 evidence 展示
+
+渲染正文之后、footer 之前新增 `section.card-v2-evidence`（灰字 13/11、hairline 分隔，视觉层级低于正文）：
+
+- `evidence.basis` → 折叠区「依据（N）」（details/summary + 列表，默认收起）；
+- `evidence.sources` → 来源标签（task→任务、user_input→用户输入、memory→记忆、text→文字摘要… + 摘要文本，chip 样式）；
+- `evidence.uncertainty.items` 非空（或 `recorded===true`）→ 黄/棕左边条提示块「不确定性」+ 明细；`recorded` 但无明细时显示“已记录不确定性（未列明细）”；
+- evidence 形状非法记 unknown 并跳过，不整卡拒绝（展示层数据）。
+
+### 验证（Playwright 真实浏览器，mock manage API）
+
+| 用例 | 结果 |
+|---|---|
+| report 请求体 | `{action:'report', operationId:'cardfb-…', targetType:'task', targetId:'task-preview-1', targetVersion:3}` ✅ |
+| 202→applied | note/按钮均显示「已生效（applied）」✅ |
+| 仅 202/queued | 显示「已受理（queued），尚未完成——202 不等于已生效」且按钮「已受理」✅ |
+| 404 | 显示「管理接口未启用…反馈未提交」，按钮恢复可点、不装成功 ✅ |
+| useful / not_interested | action 分别为 `useful` / `not-interested` ✅ |
+| adjust | GET snapshot+capability 后 POST 带 `content.text/expectedVersion/expectedHash` ✅ |
+| 无 hostContext.taskVersion | 4 按钮禁用 + “版本未知”提示，不提交 ✅ |
+| evidence | 依据折叠（2 条）/ 来源 chips（任务、用户输入）/ 不确定性提示均渲染 ✅ |
+| onFeedback 回调 | 202 accepted → applied done 两阶段回传 ✅ |
+| 响应式 | 375/768/1280 无横向溢出（证据区含长 chip 也不溢出）✅ |
+
+预览页新增第九组「版本未知 → 反馈禁用」对照；MOCK_SIMPLE 补真实形状 evidence（basis/sources/uncertainty）与
+`HOST_CONTEXT`（taskId/taskVersion=3/onFeedback）。证据截图：`C:\todaycap\shots\card-v2-evidence-{375,1280}.png`。
+
+### 边界（如实保留）
+
+- 预览为静态页无后端：真实点击会显示“管理接口未启用/未提交”（不装成功），真实成功链需在 MANAGE_BYPASS=1 环境联调。
+- adjust 契约上限 2000 字，但服务端 `manage` 写口当前实现上限 500 字：>500 会返回 invalid_content，前端如实展示失败，未静默截断。
+- 未修改服务端 manage API（本批只改渲染器/预览页）。
