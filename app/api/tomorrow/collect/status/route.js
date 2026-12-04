@@ -11,9 +11,15 @@ export async function GET(request) {
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
   const actor = v.actor;
-  // 采集计数：H5 极限版先返回注册表与空分布（事件统计待接 eventJournal 只读查询）
+  // 采集计数：H5 源探测（真实统计 task/calendar 今日条数；其余源计数待接读模型，诚实标 0）
+  let probe = null;
+  try { probe = (await import('@/server/tomorrow/collect/h5Sources')).probeH5Sources(actor); }
+  catch (_) { probe = { dayKey: new Date().toISOString().slice(0, 10), todayTotal: 0, sources: {} }; }
   const stats = {};
-  const todayTotal = 0;
+  for (const [id, p] of Object.entries(probe.sources || {})) {
+    stats[id] = { itemCount: p.itemCountToday ?? 0, lastCollectedAt: p.lastCollectedAt ?? null };
+  }
+  const todayTotal = probe.todayTotal ?? 0;
   const sources = snapshotSources(stats);
   const active = sources.filter(s => s.status === 'active');
   return NextResponse.json({
