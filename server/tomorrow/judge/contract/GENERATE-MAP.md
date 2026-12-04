@@ -146,3 +146,17 @@ server/tomorrow/generate/artifacts/<hash>/meta.json       元数据
 复用：documents/*（四格式渲染，不新建渲染器）
 开关：GENERATE_BYPASS=1 默认关（行为零变化）；GENERATE_USE_DEFAULT=1 默认关（unknown 才降级）
 ```
+
+
+---
+
+## 八、偏差裁定（DSH 2026-12-04，rev2）
+
+GPT 实现与契约的 2 处偏差，DSH 裁定【接受实现、以本节为准】：
+
+1. **产物缓存策略**：契约原写"公共永久缓存（immutable）"→ 裁定改为
+   **owner 隔离目录 + private, no-store**。
+   理由：安全优先——防止同浏览器切换账号后复用他人旧内容；内测规模缓存收益可忽略。
+2. **产物目录结构**：契约原写"全局 hash 目录"→ 裁定改为 **owner 子目录**。
+   理由：同上（隔离优先）；hash 仍作子目录内文件名（同 owner 同内容幂等不破坏）。
+3. 其他条款不变（JSON 卡片六块/kind 配方/SHA-384 寻址/下载鉴权/旁路默认关）。
