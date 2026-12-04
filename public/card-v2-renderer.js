@@ -196,7 +196,7 @@
   function applyStyle(node, el, ctx) {
     if (!isPlainObject(node.style)) { return true; }
     var style = node.style;
-    var allowed = ['accent', 'tone', 'fontSizePx', 'radiusPx', 'gapPx', 'opacity', 'lineHeight', 'letterSpacingEm', 'color', 'backgroundColor', 'theme'];
+    var allowed = ['accent', 'tone', 'fontSizePx', 'radiusPx', 'gapPx', 'opacity', 'lineHeight', 'letterSpacingEm', 'color', 'backgroundColor', 'theme', 'density'];
     var keys = Object.keys(style);
     for (var i = 0; i < keys.length; i++) {
       if (allowed.indexOf(keys[i]) === -1) {
@@ -243,6 +243,10 @@
     if (style.backgroundColor !== undefined) {
       if (!isValidHexColor(style.backgroundColor)) { recordUnknown(ctx, 'backgroundColor 非严格十六进制'); return false; }
       el.style.backgroundColor = style.backgroundColor;
+    }
+    if (style.density !== undefined) {
+      if (style.density !== 'fine' && style.density !== 'coarse') { recordUnknown(ctx, '未知 density：' + style.density); return false; }
+      el.classList.add('card-v2-density-' + style.density);
     }
     return true;
   }
@@ -883,7 +887,7 @@
     var theme = card.theme === 'dark' || card.theme === 'light' ? card.theme : 'light';
     var root = makeEl('article', 'card-v2');
     root.setAttribute('data-theme', theme);
-    var density = card.density === 'coarse' ? 'coarse' : 'fine';
+    var density = card.density === 'coarse' ? 'coarse' : (card.style && card.style.density === 'coarse' ? 'coarse' : 'fine');
     root.classList.add('card-v2-density-' + density);
     if (card.id) { root.setAttribute('data-card-id', String(card.id)); }
     if (card.kind) { root.setAttribute('data-kind', String(card.kind)); }
@@ -895,7 +899,9 @@
         return root;
       }
     }
-    var sections = Array.isArray(card.sections) ? card.sections : [];
+    // 主路径是契约的 card.sections（[{role, children:[...]}]）；card.blocks 仅作兼容：
+    // 旧格式无 sections 时把 blocks 当作单个 body 章节的 children，不作为主路径。
+    var sections = Array.isArray(card.sections) ? card.sections : (Array.isArray(card.blocks) ? [{ role: 'body', children: card.blocks }] : []);
     var footerEl = null;
     sections.forEach(function (section) {
       if (!isPlainObject(section) || !Array.isArray(section.children)) { recordUnknown(ctx, '章节结构不合法'); return; }
