@@ -34,9 +34,9 @@ To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\
 test at server\tomorrow\judge\features\holdout.test.mjs:31:1
 ✖ 留出集：30 例逐例对比（不写统计显著，只给逐例结果与错误数） (7.649ms)
   AssertionError [ERR_ASSERTION]: 留出集错误 2 处（详见明细）
-  
+
   2 !== 0
-  
+
       at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/holdout.test.mjs:46:10)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)

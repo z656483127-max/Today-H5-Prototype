@@ -87,3 +87,5 @@ node server/tomorrow/judge/features/bypassRunner.mjs --tasks docs/deliveries/202
 主仓core.autocrlf=true，原holdout工作树是CRLF，Git blob是LF。已核对Git blob/LF摘要为`df90cef492aa64dfbf974a355561bda01ded3d75df2e9c0789e946df53076478`，Windows原工作树摘要仍为`76ac3780f1184d238839f7eae73ef7eff6f65f0eb6c6029c49061f9cea8598e5`；源文件未改。冻结测试以LF规范化摘要校验，防止GitHub/Linux检出时误报原集变化；没有放松标签或JSON内容校验。
 
 最终复核另补一项先红后绿边界：失效的矛盾证据不能继续作为当前冲突依据，统一返回to_verify。expiry-red.txt记录新增反例首次失败；最终专项38/38、全量2333/2333均已在此修复后重跑。
+
+日志入库说明：为保持git diff --check通过，文本捕获仅规范换行及行尾空格，未修改断言、错误或计数；规范化策略与摘要见log-normalization.json。

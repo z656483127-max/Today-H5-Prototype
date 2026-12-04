@@ -78,10 +78,10 @@ test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:100:1
 ✖ negative importance wording and explicit conflicts do not become positive (0.556ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
   + actual - expected
-  
+
   + 'important'
   - 'unknown'
-  
+
       at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:101:9)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)
@@ -103,7 +103,7 @@ test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:104:1
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
   ... Skipped lines
-  
+
     {
       comparison: null,
       comparisonStatus: 'features_only_no_adoption_claim',
@@ -171,7 +171,7 @@ test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:104:1
               ],
               ruleVersion: 'features.v2',
               validUntil: null,
-  
+
       at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:106:144)
       at Test.runInAsyncScope (node:async_hooks:228:14)
       at Test.run (node:internal/test_runner/test:1118:25)

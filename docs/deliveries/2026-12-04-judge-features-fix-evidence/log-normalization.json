@@ -1,0 +1,25 @@
+{
+  "policy": "Text captures preserve all lines/content; only line endings and trailing horizontal whitespace are normalized for repository review. Test counts/assertions/errors are not changed.",
+  "captures": [
+    {
+      "file": "expiry-red.txt",
+      "originalCaptureSHA256": "b9c2c917855844ee685a2328dacb5c185701f73ed3d4cc0ef71fff8d6092026d",
+      "repositoryTextSHA256": "59bbdfbfac9c36d9f9afb30e1759b036c69b546c736cfc31c6b35a0c028a3f7f"
+    },
+    {
+      "file": "legacy-first.txt",
+      "originalCaptureSHA256": "1d7eaf30b7bf7b04d1d58b500f4ddabe94efd8e5e40aef9afa6718f54f057cb1",
+      "repositoryTextSHA256": "fc36f1ca9b871f77fff3c4f5717e39f34f0ab4f3e2b30a4fd0c590d9ef23a7d0"
+    },
+    {
+      "file": "review-red.txt",
+      "originalCaptureSHA256": "157ae6aaca23c67a45ffc24773a9e6780f9c890cc082eef332229c9464f71ee0",
+      "repositoryTextSHA256": "d0fb417a05c23130f5ce3d4ce6367405df689be0ba6fe30b692c2e128ab576d7"
+    },
+    {
+      "file": "review2-red.txt",
+      "originalCaptureSHA256": "4b486b4fb53fcd0adf6e95ccc5055126e09099ad3753a85a5188e09189375aa8",
+      "repositoryTextSHA256": "fe47385f1c7a3ff8f5caf1c6c3835ad73ac37b1b02fdee3a415241b77ae7565d"
+    }
+  ]
+}
