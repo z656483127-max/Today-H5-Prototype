@@ -15,6 +15,7 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+additions.set('app/api/generate/v1/card/route.js',4);
 additions.set('server/tomorrow/generate/service.js',4);
 // 生成层 v2 扩展（2026-12-04 rev3）：schemaV2 是纯声明校验器，dialects 是显式方言迁移适配器；
 // 两者只被 generate/service（L4）与彼此引用，无任何跨层导入，按生成层同层登记。
