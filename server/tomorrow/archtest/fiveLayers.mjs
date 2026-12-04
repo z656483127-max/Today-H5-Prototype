@@ -15,6 +15,8 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+additions.set('server/tomorrow/generate/service.js',4);
+additions.set('app/api/generate/v1/artifacts/[hash]/route.js',3);
 // Pure predicates have no layer-specific dependencies and are shared scheduling contracts.
 additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
 // dueTime 是零依赖纯时间计算器（dueOf 单一口径），2026-12-02 起同时被 L2 judge 与
