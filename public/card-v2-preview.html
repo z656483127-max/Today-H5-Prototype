@@ -220,6 +220,65 @@ line-height:var(--cv-lh-aux);
 .reject-item{min-width:0;}
 .reject-item .card-mount{margin-top:0;}
 @media (min-width:768px){.reject-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* 变异测试矩阵 */
+.matrix{margin-top:var(--cv-space-5);}
+.matrix h2{
+margin:0;
+font-size:var(--cv-font-subtitle);
+font-weight:var(--cv-weight-title);
+line-height:var(--cv-lh-aux);
+}
+.matrix-desc{
+margin:var(--cv-space-1) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.matrix-summary-line{
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:var(--cv-space-2);
+margin-top:var(--cv-space-3);
+}
+.matrix-summary{
+color:var(--cv-ink);
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+}
+.matrix-grid{
+display:grid;
+grid-template-columns:1fr;
+gap:var(--cv-space-3);
+margin-top:var(--cv-space-3);
+}
+.matrix-item{
+padding:var(--cv-space-3) var(--cv-space-4);
+background:var(--cv-surface);
+border:var(--cv-hairline) solid var(--cv-line-card);
+border-radius:var(--cv-radius-card);
+box-shadow:var(--cv-shadow-card);
+}
+.matrix-item h3{
+margin:0;
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+}
+.matrix-status{
+margin:var(--cv-space-1) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.matrix-item.is-fail .matrix-status{color:var(--cv-danger);}
+@media (min-width:768px){
+.matrix-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (min-width:1280px){
+.matrix-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
 </style>
 </head>
 <body>
@@ -357,6 +416,18 @@ line-height:var(--cv-lh-aux);
   <!-- [结束] 反馈禁用原因对照演示 -->
   </div>
   <!-- [结束] 演示分组列表 -->
+
+  <!-- [开始] 变异测试矩阵 -->
+  <section class="matrix" aria-label="变异测试矩阵">
+    <h2>变异测试（17 组）</h2>
+    <p class="matrix-desc">与任务 #6 同款变异规格：12 组样式 fail-soft（非法样式值只丢该属性，卡片照常渲染）与 5 组结构 fail-closed（未知结构整卡拒绝）。每组实时渲染判定，状态行由实际渲染结果算出，不写死通过/未通过。</p>
+    <div class="matrix-summary-line">
+      <span class="matrix-summary" id="matrixSummary">待检测</span>
+      <button class="btn" id="matrixRerunBtn" type="button">重新检测</button>
+    </div>
+    <div class="matrix-grid" id="matrixGrid"></div>
+  </section>
+  <!-- [结束] 变异测试矩阵 -->
 
   <!-- [开始] 页面脚注 -->
   <footer class="page-foot">
@@ -852,6 +923,73 @@ function mountCard(mountId, envelopeValue, hostSlots, hostContext) {
   return true;
 }
 
+/* ===== 变异测试矩阵（17 组）：与任务 #6 同款变异规格，实时渲染判定 ===== */
+function matrixBaseCard(id) {
+  return {
+    object: 'card', schemaVersion: 2, manifestVersion: 3, id: id, version: 1, kind: 'task', name: '变异',
+    sections: [{ role: 'body', children: [{ id: 't1', type: 'text', text: '变异卡内容' }] }],
+    actions: [], slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } }
+  };
+}
+var MATRIX_CASES = [
+  { id: 'FS-01', kind: 'fail-soft', label: '未知样式属性', mutate: function (card) { card.style = { bogusGlow: 'yes' }; } },
+  { id: 'FS-02', kind: 'fail-soft', label: '非法 accent', mutate: function (card) { card.style = { accent: 'hotpink' }; } },
+  { id: 'FS-03', kind: 'fail-soft', label: 'fontSizePx 越界', mutate: function (card) { card.style = { fontSizePx: 999 }; } },
+  { id: 'FS-04', kind: 'fail-soft', label: 'radiusPx 越界', mutate: function (card) { card.style = { radiusPx: 99 }; } },
+  { id: 'FS-05', kind: 'fail-soft', label: 'gapPx 越界', mutate: function (card) { card.style = { gapPx: 100 }; } },
+  { id: 'FS-06', kind: 'fail-soft', label: 'opacity 越界', mutate: function (card) { card.style = { opacity: 2 }; } },
+  { id: 'FS-07', kind: 'fail-soft', label: 'lineHeight 越界', mutate: function (card) { card.style = { lineHeight: 5 }; } },
+  { id: 'FS-08', kind: 'fail-soft', label: 'letterSpacingEm 越界', mutate: function (card) { card.style = { letterSpacingEm: 1 }; } },
+  { id: 'FS-09', kind: 'fail-soft', label: '非法颜色值', mutate: function (card) { card.style = { color: '#zzz' }; } },
+  { id: 'FS-10', kind: 'fail-soft', label: '非法 density', mutate: function (card) { card.style = { density: 'wide' }; } },
+  { id: 'FS-11', kind: 'fail-soft', label: '非法 theme', mutate: function (card) { card.style = { theme: 'sepia' }; } },
+  { id: 'FS-12', kind: 'fail-soft', label: 'surface 三色渐变', mutate: function (card) { card.surface = { variant: 'gradient', colors: ['#ff0000', '#00ff00', '#0000ff'], angle: 135 }; } },
+  { id: 'FC-01', kind: 'fail-closed', label: '未知块类型', mutate: function (card) { card.sections[0].children.push({ id: 'm1', type: 'mysteryBlock' }); } },
+  { id: 'FC-02', kind: 'fail-closed', label: '未知动作名', mutate: function (card) { card.actions = [{ id: 'a9', label: '传送', action: 'teleport.open' }]; card.slots.actions.defaultValue = ['a9']; } },
+  { id: 'FC-03', kind: 'fail-closed', label: '未知容器布局', mutate: function (card) { card.sections[0].children.push({ id: 'c1', type: 'container', layout: 'masonry', children: [] }); } },
+  { id: 'FC-04', kind: 'fail-closed', label: '未知槽位', mutate: function (card) { card.slots = { weirdSlot: { defaultValue: [] } }; } },
+  { id: 'FC-05', kind: 'fail-closed', label: 'sections 非数组', mutate: function (card) { card.sections = 'broken-structure'; } }
+];
+function runMatrix() {
+  var grid = document.getElementById('matrixGrid');
+  var summary = document.getElementById('matrixSummary');
+  if (!grid || !summary) { return; }
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function') {
+    summary.textContent = '渲染器未加载，无法检测。';
+    return;
+  }
+  grid.replaceChildren();
+  var passed = 0;
+  MATRIX_CASES.forEach(function (item) {
+    var card = matrixBaseCard('mut-' + item.id);
+    item.mutate(card);
+    var view = window.CardV2Renderer.renderEnvelope({ card: card, taskVersion: 3 }, {});
+    var text = (view && view.textContent) || '';
+    var unknown = (view && view.unknown) || [];
+    var hasContent = text.indexOf('变异卡内容') !== -1;
+    var rejected = text.indexOf('卡片结构不合法') !== -1;
+    var ok = item.kind === 'fail-soft'
+      ? (hasContent && unknown.length > 0)
+      : (rejected && !hasContent && unknown.length > 0);
+    if (ok) { passed++; }
+    var wrap = document.createElement('div');
+    wrap.className = 'matrix-item' + (ok ? ' is-pass' : ' is-fail');
+    wrap.id = 'matrixItem' + item.id.replace('-', '');
+    var title = document.createElement('h3');
+    title.textContent = item.id + ' · ' + item.label + '（' + (item.kind === 'fail-soft' ? 'fail-soft' : 'fail-closed') + '）';
+    var status = document.createElement('p');
+    status.className = 'matrix-status';
+    status.id = 'matrixStatus' + item.id.replace('-', '');
+    status.textContent = ok
+      ? '通过：' + (item.kind === 'fail-soft' ? '卡片照常渲染，unknown 已记录（' + unknown.length + ' 条）' : '整卡拒绝，unknown 已记录（' + unknown.length + ' 条）')
+      : '未通过：内容=' + (hasContent ? '有' : '无') + ' / 拒绝=' + (rejected ? '是' : '否') + ' / unknown=' + unknown.length + ' 条';
+    wrap.appendChild(title);
+    wrap.appendChild(status);
+    grid.appendChild(wrap);
+  });
+  summary.textContent = '17 组变异：' + passed + '/17 通过';
+}
+
 function init() {
   bindDemoEvents();
   bindSwitches();
@@ -890,6 +1028,9 @@ function init() {
   checkFeedback('mountNested', 'noteNested');
   checkFeedback('mountTheme', 'noteTheme');
   checkFeedback('mountFailsoft', 'noteFailsoft');
+  var matrixRerunBtn = document.getElementById('matrixRerunBtn');
+  if (matrixRerunBtn) { matrixRerunBtn.addEventListener('click', runMatrix); }
+  runMatrix();
 }
 
 init();
