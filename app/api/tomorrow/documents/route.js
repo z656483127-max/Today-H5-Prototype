@@ -1,3 +1,5 @@
+// GENERATE_BYPASS=1: owner-scoped content-addressed persistence; binary attachment remains compatible.
+// Disabled: original render-only path. Artifact references are returned in X-Artifact-* headers.
 // 方式：POST /api/tomorrow/documents 先过 ownerWriteSession（authn 会话 + 同源写 + 限流），
 //       再解析 JSON 交给 documents/service.renderDocument 生成字节，最后以附件下载返回。
 // 类型：请求 { format: 'docx'|'xlsx'|'pptx'|'pdf', title, markdown }；成功返回对应 MIME 的二进制，
@@ -7,6 +9,7 @@
 // 呈现：Content-Disposition: attachment（含 RFC 5987 中文文件名），X-Content-Type-Options: nosniff。
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+import { generateArtifact, readArtifact } from '@/server/tomorrow/generate/service';
 import { renderDocument } from '@/server/tomorrow/documents/service';
 
 export const runtime = 'nodejs';
@@ -33,18 +36,25 @@ export async function POST(request) {
     return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   }
 
-  const result = await renderDocument(parsed.body);
+  let generated;
+  let result;
+  if(process.env.GENERATE_BYPASS==='1' && ['pptx','docx','pdf','xlsx'].includes(parsed.body.format)) {
+    generated=await generateArtifact({format:parsed.body.format,payload:{title:parsed.body.title,markdown:parsed.body.markdown},labels:{kind:'unknown'},owner:session.actor,source:'documents.render',turnId:null,nowMs:Date.now()});
+    if(generated.ok){const saved=readArtifact(session.actor,generated.artifact.hash);result=saved.ok?{ok:true,buffer:saved.buffer,mime:saved.artifact.mime,filename:saved.artifact.filename}:saved;}
+    else result=generated;
+  } else result=await renderDocument(parsed.body);
   const headers = new Headers(session.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
 
   if (!result.ok) {
     headers.set('Content-Type', 'application/json; charset=utf-8');
     return new Response(JSON.stringify({ object: 'error', code: result.code, message: result.message }), {
-      status: result.status,
+      status: result.status || 500,
       headers,
     });
   }
 
+  if(generated?.ok){headers.set('X-Artifact-Id',generated.artifact.hash);headers.set('X-Artifact-Hash',generated.artifact.hash);headers.set('X-Artifact-Download-Url',generated.artifact.downloadUrl);}
   headers.set('Content-Type', result.mime);
   headers.set('Content-Disposition', attachmentDisposition(result.filename));
   headers.set('Content-Length', String(result.buffer.length));
