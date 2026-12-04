@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {generateCardJson} from './generate/service.js';
 import {presentTask} from './presentation/feed.js';
@@ -22,6 +23,23 @@ test('actual presentTask source object survives both in-process and HTTP JSON sh
 
 test('wire normalization still rejects nonfinite values, undefined array entries and cyclic data',()=>{
  const base=presentTask({id:'task-invalid-wire',title:'任务',decision:'give_now',feedbackItems:[],brief:{conclusion:'安排',evidence:[],uncertainties:[],sourceText:'原文'}}).card;
- for(const source of [{bad:NaN},{bad:[undefined]}]){const card=structuredClone(base);card.elements.sources=source;assert.equal(generateCardJson(card,{env:{CARD_SCHEMA_V2:'1'},dialect:'feed/v1',kind:'task',actionPayloads:{reply:{text:'任务'}}}).ok,false);}
+ for(const source of [{bad:NaN},{bad:[undefined]},{oversized:'x'.repeat(262145)}]){const card=structuredClone(base);card.elements.sources=source;assert.equal(generateCardJson(card,{env:{CARD_SCHEMA_V2:'1'},dialect:'feed/v1',kind:'task',actionPayloads:{reply:{text:'任务'}}}).ok,false);}
  const cyclic=structuredClone(base);cyclic.elements.sources=cyclic;assert.equal(generateCardJson(cyclic,{env:{CARD_SCHEMA_V2:'1'},dialect:'feed/v1',kind:'task'}).ok,false);
+});
+
+test('Feed mounts registered actions and keeps brief content expandable without losing full text',()=>{
+ const full='这是第一句。这里还有完整正文。';
+ const item=presentTask({id:'task-brief-mount',title:'任务',decision:'give_brief',feedbackItems:[],brief:{conclusion:full,evidence:[],uncertainties:[],sourceText:'原文'}});
+ const r=generateCardJson(item.card,{env:{CARD_SCHEMA_V2:'1'},dialect:'feed/v1',kind:'task',actionPayloads:{reply:{text:'任务'}}});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.card.slots.actions.defaultValue[0].id,'reply');const block=r.card.sections[1].children[0];assert.equal(block.type,'expandable');assert.equal(block.initialExpanded,false);assert.ok(Array.from(block.summary).length<=60);assert.equal(block.children[0].text,full);
+});
+
+test('actual renderer code mounts Feed reply button and collapsed details in a structural DOM harness',()=>{
+ class Element{constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.style={setProperty(){}};this.attributes={};this.classList={add(){}};}appendChild(child){this.children.push(child);return child;}setAttribute(k,v){this.attributes[k]=v;}addEventListener(){} }
+ const document={createElement:t=>new Element(t),getElementById:()=>({}),head:new Element('head'),createTextNode:t=>({textContent:t}),createDocumentFragment:()=>new Element('fragment')};
+ const sandbox={document,console,URL,TextEncoder,TextDecoder,setTimeout,clearTimeout};sandbox.window=sandbox;
+ vm.runInNewContext(fs.readFileSync(new URL('../../public/card-v2-renderer.js',import.meta.url),'utf8'),sandbox);
+ const item=presentTask({id:'task-render',title:'任务',decision:'give_brief',feedbackItems:[],brief:{conclusion:'完整内容。',evidence:[],uncertainties:[],sourceText:'原文'}});
+ const r=generateCardJson(item.card,{env:{CARD_SCHEMA_V2:'1'},dialect:'feed/v1',kind:'task',actionPayloads:{reply:{text:'任务'}}});assert.equal(r.ok,true);
+ const root=sandbox.CardV2Renderer.renderCard(r.card);const all=[];const visit=n=>{all.push(n);for(const child of n.children??[])visit(child);};visit(root);
+ assert.ok(all.some(n=>n.tagName==='button'&&n.textContent==='回应这件事'));assert.ok(all.some(n=>n.tagName==='details'&&!n.open));assert.deepEqual(Array.from(root.unknownBlocks??[]),[]);
 });

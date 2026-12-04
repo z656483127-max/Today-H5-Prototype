@@ -10,13 +10,15 @@ const isFiniteNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const isPlainObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // Feed producers are in-process objects: omit undefined optional object fields exactly as
 // the HTTP JSON envelope does; never coerce non-finite values, array holes or cycles.
-function feedWire(value,seen=new Set(),depth=0){
+function feedWire(value,seen=new Set(),depth=0,budget={nodes:0,bytes:0}){
+ if(++budget.nodes>20000)throw Error('feed_nodes');
  if(depth>24)throw Error('feed_depth');
+ if(typeof value==='string'){budget.bytes+=Buffer.byteLength(JSON.stringify(value));if(budget.bytes>262144)throw Error('feed_bytes');}
  if(value===null||typeof value!=='object')return value;
  if(seen.has(value))throw Error('feed_cycle');
  if(!Array.isArray(value)&&![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error('feed_non_json_object');
  seen.add(value);
- const out=Array.isArray(value)?Array.from(value,x=>feedWire(x,seen,depth+1)):Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,feedWire(v,seen,depth+1)]));
+ const out=Array.isArray(value)?Array.from(value,x=>feedWire(x,seen,depth+1,budget)):Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,feedWire(v,seen,depth+1,budget)]));
  seen.delete(value);return out;
 }
 export function adaptCardV2(value,{dialect,kind,actionPayloads={},...options}={}){
@@ -97,7 +99,9 @@ export function adaptCardV2(value,{dialect,kind,actionPayloads={},...options}={}
  if(!isStr(e.sources)&&!Array.isArray(e.sources)&&!isPlainObject(e.sources))throw Error('feed_sources_required');
  const enabled=e.actions.filter(a=>a.enabled===true);if(enabled.length!==e.actions.length)notes.push('feed_actions_filtered_by_enabled');
  base.id=input.taskId;base.name=e.title;base.summary=e.conclusion;base.evidence={basis:e.basis,uncertainty:e.uncertainty,sources:Array.isArray(e.sources)?e.sources:[e.sources]};
- base.sections=[{role:'title',children:[{id:'migrated-title',type:'text',text:e.title}]},{role:'body',children:[{id:'migrated-conclusion',type:'text',text:e.conclusion}]}];base.actions=actions(enabled);notes.push('task_id_is_not_artifact_hash','feed_contract_version_not_business_version');
+ base.sections=[{role:'title',children:[{id:'migrated-title',type:'text',text:e.title}]},{role:'body',children:[{id:'migrated-conclusion',type:'text',text:e.conclusion}]}];base.actions=actions(enabled);base.slots.actions.defaultValue=clone(base.actions);
+ if(input.decision==='give_brief'){const full=e.conclusion;const sentence=full.split(/(?<=[。！？.!?])/u)[0]||e.title;const summary=Array.from(sentence).slice(0,60).join('')||e.title;base.sections[1].children=[{id:'migrated-brief',type:'expandable',summary,initialExpanded:false,children:[{id:'migrated-conclusion',type:'text',text:full}]}];notes.push('brief_keeps_full_content_collapsed');}
+ notes.push('task_id_is_not_artifact_hash','feed_contract_version_not_business_version');
  }
  const sourceVersion=input.manifest?.version??null;
  if(Number.isSafeInteger(sourceVersion)&&sourceVersion>=1)base.version=sourceVersion;else if(sourceVersion!==null)notes.push('source_version_not_integer');else notes.push('initial_migration_version_not_source_semver');
