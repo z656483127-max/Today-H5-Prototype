@@ -172,6 +172,9 @@ function retireUnsupportedInferences(state, actor, at) {
 
 const derivedConflict = () => fail('conflict', '系统推断可撤下。请另存本人确认的事实，或更正原始依据。');
 
+function validProfileBody(p){
+ return !!p&&p.schemaVersion==='store-profile/1'&&p.generatedFrom&&Array.isArray(p.generatedFrom.sourceIds)&&p.generatedFrom.sourceIds.every(validId)&&Array.isArray(p.generatedFrom.fingerprints)&&p.generatedFrom.fingerprints.length===p.generatedFrom.sourceIds.length&&p.generatedFrom.fingerprints.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))&&(p.expiresAt==null||Number.isFinite(p.expiresAt))&&(p.kind==='userFacts'?Array.isArray(p.facts)&&p.facts.every(f=>f&&typeof f==='object'&&Array.isArray(f.basis)&&f.basis.every(validId))&&Array.isArray(p.tabooRefs)&&p.tabooRefs.every(validId):p.kind==='memorySummary'&&typeof p.text==='string');
+}
 export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now}={}) {
   function read() {
     let state;
@@ -184,6 +187,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         !Number.isSafeInteger(fact.version) || fact.version < 1 || factsById.has(fact.factId)) throw Error('invalid memory store');
       factsById.set(fact.factId, fact);
     }
+    if(state.profiles!==undefined&&(!Array.isArray(state.profiles)||state.profiles.some(p=>!p||!validActor(p.actor)||!validId(p.profileId)||!validProfileBody(p)||!Number.isSafeInteger(p.version)||p.version<1)))throw Error('invalid profiles');
     validateHistories(state, factsById);
     return state;
   }
@@ -267,6 +271,25 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
   }
   function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','taboo'].includes(b.type))return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
+    profileSnapshot(actor) {
+      if (!validActor(actor)) return fail('invalid_input','actor required');
+      try { const state=read(); return {ok:true,state:{facts:state.facts.filter(f=>f.actor===actor),histories:(state.histories||[]).filter(h=>h.actor===actor),profiles:(state.profiles||[]).filter(p=>p.actor===actor)}}; }
+      catch(error){return fail('storage_error',error.message);}
+    },
+    saveProfile(actor, input) {
+      if(!validActor(actor)||input?.actor!==actor||!['userFacts','memorySummary'].includes(input.kind)||!validId(input.profileId)||input.schemaVersion!=='store-profile/1'||!Number.isSafeInteger(input.version)||input.version<0||!Number.isFinite(Date.parse(input.updatedAt)))return fail('invalid_input','invalid profile');
+      if(!input.generatedFrom||!Array.isArray(input.generatedFrom.sourceIds)||!Array.isArray(input.generatedFrom.fingerprints)||input.generatedFrom.sourceIds.length!==input.generatedFrom.fingerprints.length||input.generatedFrom.fingerprints.some(h=>typeof h!=='string'||! /^[a-f0-9]{64}$/.test(h))||(input.expiresAt!=null&&!Number.isFinite(input.expiresAt))||(input.kind==='userFacts'&&(!Array.isArray(input.facts)||!Array.isArray(input.tabooRefs)))||(input.kind==='memorySummary'&&typeof input.text!=='string'))return fail('invalid_input','invalid profile body');
+      if(!validProfileBody(input))return fail('invalid_input','invalid profile body');
+      return transaction(state=>{
+        if(state.profiles!==undefined&&!Array.isArray(state.profiles))return fail('storage_error','invalid profiles');
+        const old=(state.profiles||[]).find(p=>p.actor===actor&&p.profileId===input.profileId);
+        if((old?.version??0)!==input.version)return fail('conflict','profile version conflict');
+        const next={...input,version:input.version+1};delete next.hashes;
+        const h=computeFourHashes({content:JSON.stringify(next),parentContent:old?JSON.stringify(Object.fromEntries(Object.entries(old).filter(([k])=>k!=='hashes'))):null,version:next.version,actor,at:input.updatedAt});
+        if(!h.ok)return fail('invalid_input',h.message);
+        next.hashes=h.hashes;state.profiles=[...(state.profiles||[]).filter(p=>!(p.actor===actor&&p.profileId===input.profileId)),next];return {ok:true,profile:next};
+      });
+    },
     selfReports(actor, start, end) {
       // The current version is authoritative after a correction, denial, expiry or deletion.
       const state = read();
