@@ -59,6 +59,32 @@ export function writeProfileFields(actor, patch) {
   return profileFields(readPreferences(explicitPrefs, actor));
 }
 
+// MANAGE_BYPASS=1：资料写口与偏好写口同源，统一提交到新管理 CAS 权威
+// （expectedVersion + expectedHash + operationId，缺 operationId → 409 version_required）。
+// 一次请求 = 一条原子提交：称呼/身份要么都生效、要么都不变；同 operationId 重放幂等，
+// 版本/哈希失配返回 version_conflict 且不改写。关态不进入本函数（旧 explicitPrefs 直写路径原样保留）。
+export function writeManagedProfileFields(actor, patch, cas = {}) {
+  const entries = [];
+  for (const { id, label, field } of PROFILE_FIELDS) {
+    if (!(field in patch)) continue;
+    const value = patch[field];
+    entries.push(value ? { id, text: label + '：' + value } : { id, remove: true });
+  }
+  const port = storeForOwner(actor);
+  if (!entries.length) return { ok: true, fields: profileFields(readPreferences(port.explicitPrefs, actor)) };
+  if (!cas || typeof cas.operationId !== 'string' || !cas.operationId.trim()) return { ok: false, code: 'version_required', status: 409 };
+  const result = port.managementPreferences.compareAndSet({
+    actor,
+    operationId: cas.operationId,
+    expectedVersion: cas.expectedVersion,
+    expectedHash: cas.expectedHash,
+    payload: { type: 'preferenceEntries', entries },
+    nowMs: Date.now(),
+  });
+  if (!result.ok) return { ok: false, code: result.code, status: result.status || 400 };
+  return { ok: true, fields: profileFields(readPreferences(port.explicitPrefs, actor)), snapshot: result.snapshot, replayed: !!result.replayed };
+}
+
 export function readOwnerAtlas(actor) {
   return atlasFromProfile(readProfileAndScene(actor).profile);
 }

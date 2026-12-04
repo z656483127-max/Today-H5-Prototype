@@ -276,6 +276,7 @@
     "server/tomorrow/store-feedback.test.mjs",
     "server/tomorrow/manage-impl.test.mjs",
     "server/tomorrow/generate/schemaV2.test.mjs",
-    "server/tomorrow/manage-closeout.test.mjs"
+    "server/tomorrow/manage-closeout.test.mjs",
+    "server/tomorrow/manage-profile.test.mjs"
   ]
 }

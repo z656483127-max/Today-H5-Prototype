@@ -36,6 +36,20 @@ export function commitManagement(current,input){
   if(payload.remove!==true&&(typeof payload.text!=='string'||!payload.text.trim()||Array.from(payload.text).length>500))return fail('invalid_content');
   if(!requireCapability('preferences.edit'))return fail('capability_denied',403);
   if(payload.id==='manage-text')next.content.text=payload.remove===true?'':payload.text.trim();else{next.content.preferenceEntries??={};next.content.preferenceEntries[payload.id]=payload.remove===true?null:{id:payload.id,text:payload.text.trim(),ownerId:actor,updatedAt:at};}
+ }else if(payload.type==='preferenceEntries'){
+  // 一次提交多条偏好条目（资料页「称呼+身份」这类一次保存多行的入口），原子生效：
+  // 先整体形状/ID/内容校验，再能力校验，最后写入；任一条非法则整批拒绝，不留半写入。
+  if(Object.keys(payload).some(k=>!['type','entries'].includes(k))||!Array.isArray(payload.entries)||payload.entries.length<1||payload.entries.length>16)return fail('invalid_content');
+  const seen=new Set();
+  for(const entry of payload.entries){
+   if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).some(k=>!['id','text','remove'].includes(k))||!validManageId(entry.id)||seen.has(entry.id))return fail('invalid_content');
+   if(entry.remove!==true&&(typeof entry.text!=='string'||!entry.text.trim()||Array.from(entry.text).length>500))return fail('invalid_content');
+   seen.add(entry.id);
+  }
+  if(!requireCapability('preferences.edit'))return fail('capability_denied',403);
+  for(const entry of payload.entries){
+   if(entry.id==='manage-text')next.content.text=entry.remove===true?'':entry.text.trim();else{next.content.preferenceEntries??={};next.content.preferenceEntries[entry.id]=entry.remove===true?null:{id:entry.id,text:entry.text.trim(),ownerId:actor,updatedAt:at};}
+  }
  }else if(payload.type==='brief'){
   if(Object.keys(payload).some(k=>!['type','briefId','enabled','schedule'].includes(k))||!validManageId(payload.briefId)||(!Object.hasOwn(payload,'enabled')&&!Object.hasOwn(payload,'schedule')))return fail('invalid_brief_override');
   const change={};
