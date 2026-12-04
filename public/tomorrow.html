@@ -10932,7 +10932,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function humanizeServerError(msg){
     var s = String(msg || "").trim();
     if(!s){ return "刚才没接上，这次没成立"; }
-    if(/回执|预占|计费|reconciliation|billing|对账/i.test(s)){ return "刚才网络抖了一下，这轮被打断了（没扣你的用度）"; }
+    if(/回执|预占|计费|reconciliation|billing|对账/i.test(s)){ return "这次回复没有完整结束，暂未确认为完成。已收到的内容仅供参考，本轮用量还在核对，请稍后查看记录。"; }
     if(/timeout|超时|ETIMEDOUT/i.test(s)){ return "响应太久，这轮超时了"; }
     if(/rate|限流|429/i.test(s)){ return "刚才请求太密，缓一下再来"; }
     if(/upstream|provider|模型/i.test(s)){ return "模型那边刚才没应答，这轮没成"; }
@@ -10959,7 +10959,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var model = null, out = "", gotDelta = false, completed = false, pendingEmotion = null;
     var emotionCue = $("#emotionCue"); if(emotionCue){ emotionCue.hidden = true; }
     $$(".tav").forEach(function(avatar){ avatar.removeAttribute("data-emotion"); avatar.style.boxShadow = ""; });
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: true, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
+    /* 内测承诺兑现（GPT 对齐 2026-12-03）：文档产出类请求开工具（生成文档），其余保持 noTools。
+     不全局打开所有工具——只开放文档生成路径；意图路由模型版（P0-2）后会更准。 */
+    var wantsDoc = /(?:做|生成|给我|要|整|来|弄)[^。！？]{0,14}(?:PPT|ppt|幻灯片|文档|表格|Excel|PDF|pdf|周报|月报|季报|报告|纪要|总结|清单|方案)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text);
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !wantsDoc, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));
@@ -11075,7 +11078,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       } else if(serverFailed){
         if(e.retryable === false){
           /* 11：已响应但保存失败且不可重试 → 明说没保存成功，只给核对入口，不重发同一 turnId */
-          failText = (partial ? partial + "\n\n" : "") + "这条没保存成功：" + humanizeServerError(e.serverMessage) + "。刷新后重试一次。";
+          failText = (partial ? partial + "\n\n" : "") + "这条没保存成功：" + humanizeServerError(e.serverMessage) + "。刷新核对记录，请勿立即重发。";
           addRefreshHistory(b.wrap, convId);
         } else {
           failText = (partial ? partial + "\n\n" : "") + "这条没处理成：" + humanizeServerError(e.serverMessage) + "。可以重试。";
