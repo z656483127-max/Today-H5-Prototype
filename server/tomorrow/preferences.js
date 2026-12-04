@@ -1,11 +1,29 @@
 // 批次B：显式偏好（持久化查看/修改/删除）。owner 由服务端 context 提供，body 不得授予。
 import { randomUUID } from 'node:crypto';
 
+export function mergeManagedPreferences(rows,state){
+ const values=new Map((rows||[]).map(row=>[row.id,row]));
+ for(const [id,row] of Object.entries(state.content.preferenceEntries||{})){if(row===null)values.delete(id);else values.set(id,row);}
+ if(state.content.text)values.set('manage-text',{id:'manage-text',ownerId:state.owner,text:state.content.text,updatedAt:state.updatedAt});
+ return [...values.values()];
+}
 export function listPrefs(taskStore, actor) {
-  return taskStore.explicitPrefs.listByOwner(actor);
+  const rows=taskStore.explicitPrefs.listByOwner(actor);
+  if(process.env.MANAGE_BYPASS!=='1')return rows;
+  const r=taskStore.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);
+  return mergeManagedPreferences(rows,r.state);
 }
 
-export function upsertPref(taskStore, { id, text, actor }) {
+export function upsertPref(taskStore, { id, text, actor, expectedVersion, expectedHash, operationId }) {
+  if(process.env.MANAGE_BYPASS==='1'){
+   if(id){let exists=false;try{exists=listPrefs(taskStore,actor).some(row=>row.id===id);}catch{return {ok:false,code:'storage_error',error:'preference storage unavailable',status:503};}if(!exists)return {ok:false,code:'not_found',error:'preference not found',status:404};}
+   if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};
+   const pid=id||'pref-'+operationId;
+   const r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id:pid,text},nowMs:Date.now()});
+   const entries=r.ok?(r.snapshot.content.preferenceEntries||{}):{};
+   const preference=r.ok?(entries[pid]??(pid==='manage-text'?{id:pid,ownerId:actor,text:r.snapshot.content.text,updatedAt:r.snapshot.updatedAt}:undefined)):undefined;
+   return r.ok?{ok:true,preference,snapshot:r.snapshot,created:!id,modified:!!id}: {...r,error:r.code};
+  }
   if (!actor) return { ok: false, error: 'actor required' };
   if (!text || !String(text).trim()) return { ok: false, error: 'text required' };
   const body = String(text).trim().slice(0, 500);
@@ -22,7 +40,13 @@ export function upsertPref(taskStore, { id, text, actor }) {
   return { ok: true, preference: taskStore.explicitPrefs.get(pid), created: true };
 }
 
-export function deletePref(taskStore, { id, actor }) {
+export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash, operationId }) {
+  if(process.env.MANAGE_BYPASS==='1'){
+   if(!id)return {ok:false,code:'invalid_input',error:'id required',status:400};
+   if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};
+   const r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id,remove:true},nowMs:Date.now()});
+   return r.ok?{ok:true,removed:true,snapshot:r.snapshot}:{...r,error:r.code};
+  }
   if (!actor || !id) return { ok: false, error: 'id/actor required', status: 400 };
   const r = taskStore.explicitPrefs.remove({ id, ownerId: actor });
   if (!r.removed) return { ok: false, error: 'preference not found', status: 404 };

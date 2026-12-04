@@ -31,6 +31,11 @@ export function commitManagement(current,input){
   if(Object.keys(payload).some(k=>!['type','text'].includes(k))||typeof payload.text!=='string'||!payload.text.trim()||Array.from(payload.text).length>500)return fail('invalid_content');
   if(!requireCapability('preferences.edit'))return fail('capability_denied',403);
   next.content.text=payload.text.trim();
+ }else if(payload.type==='preferenceEntry'){
+  if(Object.keys(payload).some(k=>!['type','id','text','remove'].includes(k))||!validManageId(payload.id))return fail('invalid_content');
+  if(payload.remove!==true&&(typeof payload.text!=='string'||!payload.text.trim()||Array.from(payload.text).length>500))return fail('invalid_content');
+  if(!requireCapability('preferences.edit'))return fail('capability_denied',403);
+  if(payload.id==='manage-text')next.content.text=payload.remove===true?'':payload.text.trim();else{next.content.preferenceEntries??={};next.content.preferenceEntries[payload.id]=payload.remove===true?null:{id:payload.id,text:payload.text.trim(),ownerId:actor,updatedAt:at};}
  }else if(payload.type==='brief'){
   if(Object.keys(payload).some(k=>!['type','briefId','enabled','schedule'].includes(k))||!validManageId(payload.briefId)||(!Object.hasOwn(payload,'enabled')&&!Object.hasOwn(payload,'schedule')))return fail('invalid_brief_override');
   const change={};

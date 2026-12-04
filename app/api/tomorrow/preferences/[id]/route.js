@@ -10,7 +10,8 @@ export async function DELETE(request, { params }) {
   const { id } = await params;
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
-  const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 404 ? 'demo.not_found' : 'demo.invalid_input', message: r.error }, { status: r.status || 400 });
+  const cas=process.env.MANAGE_BYPASS==='1'?await request.json().catch(()=>({})):{};
+  const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor,expectedVersion:cas.expectedVersion,expectedHash:cas.expectedHash,operationId:cas.operationId });
+  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code || (r.status === 404 ? 'demo.not_found' : 'demo.invalid_input'), message: r.error }, { status: r.status || 400 });
   return NextResponse.json({ object: 'preference', removed: true });
 }

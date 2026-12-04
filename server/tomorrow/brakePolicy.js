@@ -1,3 +1,4 @@
+import {objectReportFor} from './readModels/reportPolicy.js';
 import { createHash } from 'node:crypto';
 import { createBrakeStore, withBrake } from './brake.js';
 import { screenEntry } from './application/notificationScreen.js';
@@ -11,7 +12,7 @@ export const negotiableGate = gate => gate?.hold === true && SOFT_CODES.has(gate
 // A new feedback record, changed task disposition, or changed suppression invalidates the correction.
 export function reviewNotificationBrake(task, ctx, {scene='work',hour=new Date(ctx.now).getHours(),store=createBrakeStore({now:()=>ctx.now})}={}) {
   const gate=notificationHoldForTask(task,ctx,withBrake)||screenEntry({entry:{taskId:task.id},scene,hour,now:ctx.now});
-  if(!gate.hold)return gate;
+  if(!gate.hold){const report=objectReportFor({actor:ctx.actor,task,feedback:ctx.fbS});return report.active?{hold:true,blocked:true,code:'user_report',reason:'你举报过此版本，暂停自动投递，核实或撤回后重判',canOverride:false}:gate;}
   const basis={code:gate.code,reason:gate.reason,status:task.status,disposition:task.disposition||'pending',
     taskState:ctx.fbS.getTaskState({actor:ctx.actor,taskId:task.id})||null,
     feedbacks:ctx.fbS.listFeedback({actor:ctx.actor,taskId:task.id}),rules:ctx.suppressionRules,scene};
