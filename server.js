@@ -116,6 +116,11 @@ app.prepare().then(() => {
 
     // 推送守护定时器（DSH 2026-11-30）：每 5 分钟内部 tick（token 对齐 .env.local GUARDIAN_TOKEN）
   const guardianToken = process.env.GUARDIAN_TOKEN || '';
+  if(process.env.MANAGE_BYPASS==='1'&&guardianToken){
+    let recovering=false;
+    const recoverManage=()=>{if(recovering)return;recovering=true;fetch(`http://127.0.0.1:${port}/api/tomorrow/manage/recover`,{method:'POST',headers:{'x-guardian-token':guardianToken}}).catch(error=>console.error('[manage] recovery failed:',error.message)).finally(()=>{recovering=false;});};
+    setTimeout(recoverManage,1000).unref();setInterval(recoverManage,60000).unref();
+  }
   const guardianMs = Number(process.env.GUARDIAN_INTERVAL_MS || 5 * 60 * 1000);
   const guardianTickOnce = () => {
     fetch(`http://${hostname}:${port}/api/tomorrow/push/tick`, {

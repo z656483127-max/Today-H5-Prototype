@@ -1,3 +1,4 @@
+import {mergeManagedPreferences} from '../preferences.js';
 import { createHash } from 'node:crypto';
 import { store, storeBackend } from '../../store/index.js';
 import { authnEnabled } from './index.js';
@@ -10,9 +11,15 @@ export function ownedOperationId(actor, operationId) {
   return 'op-' + createHash('sha256').update(JSON.stringify([actor, operationId])).digest('hex');
 }
 
+// MANAGE_BYPASS=1: the legacy owner-preference port keeps its shape but every write
+// goes through the single new CAS authority; reads merge the authoritative snapshot.
+function managedAdapter(actor,legacy){
+ const apply=(input,remove)=>{if(!input||!input.operationId)return {ok:false,code:'version_required',status:409};const payload=remove?{type:'preferenceEntry',id:input.id,remove:true}:{type:'preferenceEntry',id:input.id,text:input.text};return store.managementPreferences.compareAndSet({actor,operationId:input.operationId,expectedVersion:input.expectedVersion,expectedHash:input.expectedHash,payload,nowMs:Date.now()});};
+ return {...legacy,listByOwner:()=>{const r=store.managementPreferences.read(actor);if(!r.ok)throw Error(r.code);return mergeManagedPreferences(legacy.listByOwner(actor),r.state);},create:input=>apply(input,false),updateText:input=>apply(input,false),remove:input=>apply(input,true)};
+}
 // Route callers bind the verified actor once. Every list filters before LIMIT.
 export function storeForOwner(actor) {
-  if (!authnEnabled()) return store;
+  if (!authnEnabled()) return process.env.MANAGE_BYPASS==='1'?{...store,explicitPrefs:managedAdapter(actor,store.explicitPrefs)}:store;
   if (!actor || storeBackend !== 'sqlite') throw new Error('Owner store unavailable');
   return {
     managementPreferences: {read: () => store.managementPreferences.read(actor), compareAndSet: input => store.managementPreferences.compareAndSet({...input,actor})},
@@ -33,7 +40,7 @@ export function storeForOwner(actor) {
       listRecent: (limit) => store.runs.listRecent(limit, actor),
       claimDraft: (input) => store.runs.claimDraft({ ...input, ownerId: actor }),
     },
-    explicitPrefs: {
+    explicitPrefs: process.env.MANAGE_BYPASS==='1'?managedAdapter(actor,{get:id=>store.ownerPrefs.get(id,actor),listByOwner:()=>store.ownerPrefs.listByOwner(actor)}):{
       get: (id) => store.ownerPrefs.get(id, actor),
       listByOwner: () => store.ownerPrefs.listByOwner(actor),
       create: (input) => store.ownerPrefs.create({ ...input, ownerId: actor }),

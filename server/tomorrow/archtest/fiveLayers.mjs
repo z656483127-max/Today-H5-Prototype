@@ -78,7 +78,7 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
-addFiles(3, ['readModels/cardActions', 'collect/index', 'memory/profile']);
+addFiles(3, ['readModels/reportPolicy', 'readModels/cardActions', 'collect/index', 'memory/profile']);
 addFiles(2, ['judge/storeContext']);
 addFiles(2, ['judge/classify/index']);
 addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
@@ -86,6 +86,7 @@ additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
 addFiles(4, ['application/cardActions', 'application/manage','application/managedBriefs']);
 additions.set('server/store/managementPreferences.js',3);
 additions.set('app/api/tomorrow/manage/route.js',4);
+additions.set('app/api/tomorrow/manage/recover/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
 addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);

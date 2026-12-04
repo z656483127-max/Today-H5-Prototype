@@ -9,7 +9,7 @@ export const CAPABILITIES=MANAGEMENT_CAPABILITIES;
 const fail=(code,status=400)=>({ok:false,code,status});
 export function createManageService({feedback=defaultFeedbackStore,ownerStore=storeForOwner,project=recordFeedbackSaved,now=Date.now,env=process.env,briefCatalog=()=>storePort.briefs.list()}={}){
  const enabled=()=>env.MANAGE_BYPASS==='1';
- function read(actor){if(!enabled())return {enabled:false};if(!validManageId(actor))return fail('invalid_actor');try{const r=ownerStore(actor).managementPreferences.read(actor);if(!r.ok)return r;const f=feedback().manageRead(actor);if(!f.ok)return f;return {ok:true,snapshot:r.snapshot,capabilities:CAPABILITIES.map(capabilityId=>({capabilityId,owner:actor,state:r.state.capabilities[capabilityId]?.state??'unknown',scope:'self',version:r.state.capabilities[capabilityId]?.version??0,updatedAt:r.state.capabilities[capabilityId]?.updatedAt??null,basis:r.state.capabilities[capabilityId]?.basis??null,applySupported:capabilityId!=='memory.edit'})),operations:Object.values(f.state.operations),editChannels:{memory:'/api/tomorrow/memory',preferences:'/api/tomorrow/manage'}};}catch{return fail('storage_error',503);}}
+ function read(actor){if(!enabled())return {enabled:false};if(!validManageId(actor))return fail('invalid_actor');try{const r=ownerStore(actor).managementPreferences.read(actor);if(!r.ok)return r;const f=feedback().manageRead(actor);if(!f.ok)return f;return {ok:true,snapshot:r.snapshot,capabilities:CAPABILITIES.map(capabilityId=>({capabilityId,owner:actor,state:r.state.capabilities[capabilityId]?.state??'unknown',scope:'self',version:r.state.capabilities[capabilityId]?.version??0,updatedAt:r.state.capabilities[capabilityId]?.updatedAt??null,basis:r.state.capabilities[capabilityId]?.basis??null,applySupported:true})),operations:Object.values(f.state.operations),editChannels:{memory:'/api/tomorrow/memory',preferences:'/api/tomorrow/manage'}};}catch{return fail('storage_error',503);}}
  function write(actor,input){
  if(!enabled())return {enabled:false};if(!validManageId(actor)||!input||!validManageId(input.operationId))return fail('invalid_input');
  try{
@@ -45,15 +45,24 @@ export function createManageService({feedback=defaultFeedbackStore,ownerStore=st
   const receipt=port.managementPreferences.read(actor);if(!receipt.ok)return receipt;
   // A durable new-authority receipt, not coincidental equal text, proves this exact operation applied.
   const payload={type:'preferences',text:input.content.text};const durable=receipt.state.receipts[operationId];
-  if(!durable){const target=port.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)outcome=fail('version_conflict',409);}
+  if(!durable){
+   // Re-verify the delegated capability before applying a queued correction; a revocation
+   // after enqueue must refuse here, even if the queued expectedVersion is now stale.
+   if(receipt.state.capabilities['preferences.edit']?.state!=='granted')outcome=fail('capability_denied',403);
+   else{const target=port.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)outcome=fail('version_conflict',409);}
+  }
   if(!outcome)outcome=port.managementPreferences.compareAndSet({actor,operationId,expectedVersion:input.expectedVersion,expectedHash:input.expectedHash,payload,receiptContext:{sourceDigest:op.digest},nowMs:now()});
  }else{
   const target=port.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)outcome=fail('version_conflict',409);
-  else {const kind=input.action==='not-interested'?'not_interested':'rating';outcome=f.recordFeedback({actor,feedbackId:'manage-'+manageHash([actor,operationId]),taskId:input.targetId,theme:null,kind,...(kind==='rating'?{rating:input.action==='useful'?'up':'down'}:{})},{project});}
+  else {const kind=input.action==='not-interested'?'not_interested':'rating';const feedbackId='manage-'+manageHash([actor,operationId]);
+  const already=f.listFeedback({actor,taskId:input.targetId}).find(row=>row.feedbackId===feedbackId);
+  if(already){const matching=already.kind===kind&&(kind!=='rating'||already.rating===(input.action==='useful'?'up':'down'))&&(input.action!=='report'||already.reportTargetVersion===input.targetVersion);outcome=matching?{ok:true,feedback:already}:fail('operation_conflict',409);}
+  else outcome=f.recordFeedback({actor,feedbackId,taskId:input.targetId,theme:null,kind,...(input.action==='report'?{reportTargetVersion:input.targetVersion}:{}),...(kind==='rating'?{rating:input.action==='useful'?'up':'down'}:{})},{project});}
  }
  if(!outcome.ok&&outcome.code!=='version_conflict'&&outcome.code!=='capability_denied')return outcome;
- return f.manageCommit(actor,state=>{const pending=state.operations[operationId];if(!pending)return {error:fail('not_found',404)};if(pending.digest!==op.digest)return {error:fail('operation_conflict',409)};if(pending.status!=='queued')return {result:pending};pending.status=outcome.ok?'applied':outcome.code;pending.updatedAt=new Date(now()).toISOString();if(outcome.receipt)pending.receipt=outcome.receipt;if(outcome.feedback)pending.feedbackId=outcome.feedback.feedbackId;if(input.action==='report'){pending.negativeSample=true;pending.thresholdChanged=false;}return {result:pending};});
+ return f.manageCommit(actor,state=>{const pending=state.operations[operationId];if(!pending)return {error:fail('not_found',404)};if(pending.digest!==op.digest)return {error:fail('operation_conflict',409)};if(pending.status!=='queued')return {result:pending};pending.status=outcome.ok?'applied':outcome.code;pending.updatedAt=new Date(now()).toISOString();if(outcome.receipt)pending.receipt=outcome.receipt;if(outcome.feedback)pending.feedbackId=outcome.feedback.feedbackId;if(input.action==='report'){pending.negativeSample=true;pending.thresholdChanged=false;pending.objectPolicy='narrow_current_version';}return {result:pending};});
  }catch{return fail('storage_error',503);}
  }
- return {read,write,process};
+ function recover({limit=100}={}){if(!enabled())return {enabled:false};const queued=feedback().manageQueued({limit});if(!queued.ok)return queued;const results=queued.items.map(({actor,operationId})=>{const r=process(actor,operationId);return {actor,operationId,ok:r.ok,status:r.result?.status??r.code};});return {ok:true,processed:results.length,results};}
+ return {read,write,process,recover};
 }

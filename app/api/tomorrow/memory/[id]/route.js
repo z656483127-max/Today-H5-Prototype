@@ -1,3 +1,4 @@
+import {requireMemoryEdit} from '@/server/tomorrow/application/memory';
 import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { memoryRequest } from '@/server/tomorrow/memoryHttp';
@@ -29,6 +30,7 @@ async function modeResponse(result) {
 export async function GET(r,{params}){return normalize(await memoryRequest(r,'GET',(await params).id));}
 export async function PATCH(r,{params}){
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
+  const denied=requireMemoryEdit(session.actor);if(denied)return NextResponse.json(denied,{status:denied.status});
   const id=(await params).id;
   const parsed = await parseJsonObject(r);
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
@@ -46,6 +48,7 @@ export async function PATCH(r,{params}){
 }
 export async function DELETE(r,{params}){
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
+  const denied=requireMemoryEdit(session.actor);if(denied)return NextResponse.json(denied,{status:denied.status});
   const id=(await params).id;
   const parsed = await parseJsonObject(r, { optional: true });
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
