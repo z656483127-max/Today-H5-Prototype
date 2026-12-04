@@ -8,10 +8,23 @@ const CHART_KINDS=Object.freeze(['line','bar','donut','gauge','stacked','gantt',
 const isStr=v=>typeof v==='string';
 const isFiniteNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const isPlainObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+// Feed producers are in-process objects: omit undefined optional object fields exactly as
+// the HTTP JSON envelope does; never coerce non-finite values, array holes or cycles.
+function feedWire(value,seen=new Set(),depth=0,budget={nodes:0,bytes:0}){
+ if(++budget.nodes>20000)throw Error('feed_nodes');
+ if(depth>24)throw Error('feed_depth');
+ if(typeof value==='string'){budget.bytes+=Buffer.byteLength(JSON.stringify(value));if(budget.bytes>262144)throw Error('feed_bytes');}
+ if(value===null||typeof value!=='object')return value;
+ if(seen.has(value))throw Error('feed_cycle');
+ if(!Array.isArray(value)&&![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error('feed_non_json_object');
+ seen.add(value);
+ const out=Array.isArray(value)?Array.from(value,x=>feedWire(x,seen,depth+1,budget)):Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,feedWire(v,seen,depth+1,budget)]));
+ seen.delete(value);return out;
+}
 export function adaptCardV2(value,{dialect,kind,actionPayloads={},...options}={}){
  try{
  if(!own(DIALECT_SOURCES,dialect))throw Error('explicit_dialect_required');if(dialect==='card/v2')return validateCardV2(value,options);
- assertCardJson(value);const input=clone(value);if(!isPlainObject(input))throw Error('invalid_input');
+ const wire=dialect==='feed/v1'?feedWire(value):value;assertCardJson(wire);const input=clone(wire);if(!isPlainObject(input))throw Error('invalid_input');
  const permitted={
  'cards/v1':['id','version','kind','title','subtitle','body','actions','meta','feedback'],
  'cardgen/v1':['id','version','kind','title','subtitle','tagLabel','accent','body','actions','meta','feedback','createdAt'],
@@ -82,13 +95,16 @@ export function adaptCardV2(value,{dialect,kind,actionPayloads={},...options}={}
  if(input.version!==1||!isPlainObject(e))throw Error('feed_version');if(Object.keys(e).some(k=>!['title','conclusion','basis','uncertainty','sources','timing','actions'].includes(k)))throw Error('unsupported_feed_element');
  if(!isStr(e.title)||!isStr(e.conclusion)||!isPlainObject(e.uncertainty)||!Array.isArray(e.actions))throw Error('feed_elements_required');
  if(!Array.isArray(e.basis))throw Error('feed_basis_required');
- if(!isStr(e.sources)&&!Array.isArray(e.sources))throw Error('feed_sources_required');
+ if(e.timing!=null&&(!isPlainObject(e.timing)||Object.keys(e.timing).some(k=>!['label','freshUntil'].includes(k))))throw Error('feed_timing_invalid');
+ if(!isStr(e.sources)&&!Array.isArray(e.sources)&&!isPlainObject(e.sources))throw Error('feed_sources_required');
  const enabled=e.actions.filter(a=>a.enabled===true);if(enabled.length!==e.actions.length)notes.push('feed_actions_filtered_by_enabled');
  base.id=input.taskId;base.name=e.title;base.summary=e.conclusion;base.evidence={basis:e.basis,uncertainty:e.uncertainty,sources:Array.isArray(e.sources)?e.sources:[e.sources]};
- base.sections=[{role:'title',children:[{id:'migrated-title',type:'text',text:e.title}]},{role:'body',children:[{id:'migrated-conclusion',type:'text',text:e.conclusion}]}];base.actions=actions(enabled);notes.push('task_id_is_not_artifact_hash','feed_contract_version_not_business_version');
+ base.sections=[{role:'title',children:[{id:'migrated-title',type:'text',text:e.title}]},{role:'body',children:[{id:'migrated-conclusion',type:'text',text:e.conclusion}]}];base.actions=actions(enabled);base.slots.actions.defaultValue=clone(base.actions);
+ if(input.decision==='give_brief'){const full=e.conclusion;const sentence=full.split(/(?<=[。！？.!?])/u)[0]||e.title;const summary=Array.from(sentence).slice(0,60).join('')||e.title;base.sections[1].children=[{id:'migrated-brief',type:'expandable',summary,initialExpanded:false,children:[{id:'migrated-conclusion',type:'text',text:full}]}];notes.push('brief_keeps_full_content_collapsed');}
+ notes.push('task_id_is_not_artifact_hash','feed_contract_version_not_business_version');
  }
  const sourceVersion=input.manifest?.version??null;
  if(Number.isSafeInteger(sourceVersion)&&sourceVersion>=1)base.version=sourceVersion;else if(sourceVersion!==null)notes.push('source_version_not_integer');else notes.push('initial_migration_version_not_source_semver');
- base.migration={dialect,notes,feedbackActions,sourceVersion,...(dialect==='feed/v1'?{timing:input.elements.timing??null}:{})};return validateCardV2(base,options);
+ base.migration={dialect,notes,feedbackActions,sourceVersion,...(dialect==='feed/v1'?{timing:input.elements.timing?{label:input.elements.timing.label??null,freshUntil:input.elements.timing.freshUntil??null}:null}:{})};return validateCardV2(base,options);
  }catch(error){return {ok:false,code:'card_v2.dialect_invalid',message:String(error.message)};}
 }
