@@ -272,6 +272,7 @@
     "server/tomorrow/generate/generate.test.mjs",
     "server/tomorrow/store-profile.test.mjs",
     "server/tomorrow/generate-prod.test.mjs",
-    "server/tomorrow/h5-source-counts.test.mjs"
+    "server/tomorrow/h5-source-counts.test.mjs",
+    "server/tomorrow/store-feedback.test.mjs"
   ]
 }
