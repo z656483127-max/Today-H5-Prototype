@@ -35,14 +35,17 @@ export function validateBlocks(blocks){
 const preview=new Set(['application/pdf','image/png','image/jpeg','text/plain','text/markdown','application/json']);
 const office=new Set(['application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation']);
 export function artifactLinks(meta){const url='/api/generate/v1/artifacts/'+meta.hash;const safe=preview.has(meta.mime)||office.has(meta.mime);return {downloadUrl:url+'?dl=1',previewUrl:preview.has(meta.mime)?url:null,mime:safe?meta.mime:'application/octet-stream',filename:meta.filename,bytes:meta.bytes};}
-const root=options=>path.resolve(options.root??path.join(process.cwd(),'server/tomorrow/generate/artifacts'));
+export const artifactRoot = ({root,env=process.env}={}) => path.resolve(root ?? (env.GENERATE_ARTIFACTS_DIR || path.join(env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'artifacts')));
+export const legacyArtifactRoot = () => path.resolve(process.cwd(),'server/tomorrow/generate/artifacts');
+const root=artifactRoot;
 const ownerKey=owner=>Buffer.from(owner).toString('base64url');
 export function readArtifact(owner,hash,options={}){
- try{if(typeof owner!=='string'||!owner||!validHash(hash))return fail('not found','generate.not_found');const dir=path.join(root(options),ownerKey(owner),hash);const meta=JSON.parse(fs.readFileSync(path.join(dir,'meta.json'),'utf8'));const bytes=fs.readFileSync(path.join(dir,'payload'));
+ try{if(typeof owner!=='string'||!owner||!validHash(hash))return fail('not found','generate.not_found');let dir=path.join(root(options),ownerKey(owner),hash);if(!Object.hasOwn(options,'root')&&!fs.existsSync(dir))dir=path.join(legacyArtifactRoot(),ownerKey(owner),hash);const meta=JSON.parse(fs.readFileSync(path.join(dir,'meta.json'),'utf8'));const bytes=fs.readFileSync(path.join(dir,'payload'));
  if(meta.owner!==owner||!meta.source||typeof meta.source!=='string'||!Object.hasOwn(TEMPLATES,meta.kind)&&meta.kind!=='unknown'||typeof meta.createdAt!=='string'||!Number.isFinite(Date.parse(meta.createdAt))||!(meta.turnId===null||typeof meta.turnId==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(meta.turnId))||meta.hash!==hash||typeof meta.filename!=='string'||/[\\/\x00-\x1f"<>]/.test(meta.filename)||typeof meta.mime!=='string'||/[\r\n]/.test(meta.mime)||contentHash(bytes)!==hash||bytes.length!==meta.bytes)return fail('artifact corrupt','generate.corrupt');return {ok:true,meta,buffer:bytes,artifact:{hash,...artifactLinks(meta)}};}catch{return fail('not found','generate.not_found');}
 }
 export async function generateArtifact(input,{env=process.env,...options}={}){
  if(env.GENERATE_BYPASS!=='1')return {enabled:false};
+ options={...options,env};
  try{
  const {owner,source,turnId,nowMs}=input;
  if(typeof owner!=='string'||!owner||owner.length>200||typeof source!=='string'||!source||typeof nowMs!=='number'||!Number.isFinite(nowMs)||Math.abs(nowMs)>8.64e15||!(turnId===null||(typeof turnId==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(turnId))))return fail('metadata invalid');

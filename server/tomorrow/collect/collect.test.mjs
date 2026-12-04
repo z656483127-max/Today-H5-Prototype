@@ -37,7 +37,7 @@ test('counterexample 6: identity uses existing derivation, type/source/owner sep
  assert.notEqual(a.id,normalizeCollected({...input('Sample'),source:'file'}).id);
 });
 test('four hashes reuse exact existing implementation with typed content',()=>{
- const e=normalizeCollected(input('Sample'));assert.deepEqual(e.hashes,computeFourHashes({content:e.recordInput.text,parentContent:null,version:1,actor:'u1',at:input().occurredAt}).hashes); // 契约：内容哈希用发生时间 occurredAt（不是记录时刻 recordedAt）
+ const e=normalizeCollected(input('Sample'));assert.deepEqual(e.hashes,computeFourHashes({content:e.recordInput.text,parentContent:null,version:1,actor:'u1',at:input().recordedAt}).hashes);
 });
 test('existing Event projection preserves journal identity and hashes',()=>{
  const record={event_id:'evt-existing',actor:'u1',channel:'chat',identity_key:'old-key',occurred_at:input().occurredAt,text:'old',hashes_json:JSON.stringify(computeFourHashes({content:'old',version:1,actor:'u1',at:input().recordedAt}).hashes)};
@@ -46,7 +46,7 @@ test('existing Event projection preserves journal identity and hashes',()=>{
 test('off switch never inspects input, missing hash metadata is explicit unknown',()=>{
  assert.deepEqual(runCollectTypes(new Proxy({},{get(){throw Error('read');}}),{env:{}}),{enabled:false});
  const e=normalizeCollected({type:'Document',owner:'u1',source:'file',payload:{text:'hi'}});assert.equal(e.contentHash,null);assert.ok(e.unknown.includes('hashes'));
- assert.equal(runCollectTypes(input(),{env:{COLLECT_TYPES:'1'}}).enabled,true);
+ assert.equal(runCollectTypes(input('Document'),{env:{COLLECT_TYPES:'1'}}).enabled,true);
 });
 
 test('ambiguous type, invalid explicit type and inherited type do not guess',()=>{
@@ -57,7 +57,7 @@ test('ambiguous type, invalid explicit type and inherited type do not guess',()=
 });
 test('unknown dates do not create a record handoff that would silently fill time',()=>{
  assert.equal(normalizeCollected({...input(),occurredAt:'bad'}).recordInput,null);
- assert.ok(normalizeCollected({...input(),recordedAt:'bad'}).contentHash); // recordedAt 是元数据：坏不影响内容哈希
+ assert.equal(normalizeCollected({...input(),recordedAt:'bad'}).hashes,null); // Invalid audit time must not mint audit hashes.
  assert.equal(normalizeCollected({...input(),occurredAt:1e30}).occurredAt,null);
 });
 test('owner mismatch on existing journal projection is explicit rejection',()=>{

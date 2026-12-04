@@ -1,12 +1,9 @@
-import {requireMemoryEdit} from '@/server/tomorrow/application/memory';
+import {requireMemoryEdit,ownerMemory} from '@/server/tomorrow/application/memory';
 import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { memoryRequest } from '@/server/tomorrow/memoryHttp';
 import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createMemoryStore } from '@/server/tomorrow/memory';
-import { tabooize, restoreFact, correctFact } from '@/server/tomorrow/memoryTaboo';
-import { deleteMemory } from '@/server/tomorrow/memory/delete';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // W2-B：错误信封统一（同 memory/route.js）；W3-A：写端点限流。
@@ -38,11 +35,11 @@ export async function PATCH(r,{params}){
   if(body.mode==='taboo'||body.mode==='fact'||body.mode==='correct'){
     const ver=Number(body.version);
     if(!Number.isInteger(ver)||ver<1)return NextResponse.json({object:'error',code:'demo.invalid_input',message:'mode 操作需要 version（CAS 防误改）'},{status:400});
-    const store=createMemoryStore();
-    if(body.mode==='taboo')return modeResponse(tabooize(store,session.actor,id,ver));
-    if(body.mode==='fact')return modeResponse(restoreFact(store,session.actor,id,ver));
+    const store=ownerMemory(session.actor);
+    if(body.mode==='taboo')return modeResponse(store.setMode(id,{...body,version:ver}));
+    if(body.mode==='fact')return modeResponse(store.setMode(id,{...body,version:ver}));
     if(typeof body.text!=='string')return NextResponse.json({object:'error',code:'demo.invalid_input',message:"mode:'correct' 需要 text"},{status:400});
-    return modeResponse(correctFact(store,session.actor,id,ver,body.text,{source:body.source}));
+    return modeResponse(store.setMode(id,{...body,version:ver}));
   }
   return normalize(await memoryRequest(r,'PATCH',id,parsed));
 }
@@ -54,7 +51,7 @@ export async function DELETE(r,{params}){
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
   if(body.mode==='clear'){
-    return modeResponse(deleteMemory(createMemoryStore(),session.actor,id,{force:true}));
+    return modeResponse(ownerMemory(session.actor).clear(id));
   }
   if(body.mode===undefined && body.version===undefined){
     return NextResponse.json({object:'error',code:'demo.invalid_input',message:"DELETE 需要显式 mode:'clear'（真删）或 version（CAS 删除）"},{status:400});

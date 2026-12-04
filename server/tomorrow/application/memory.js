@@ -1,9 +1,11 @@
+import {setMemoryMode,refreshMemory} from '../readModels/memoryCommands.js';
 import { authnEnabled } from '../authn/config.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { createMemoryStore } from '../memory.js';
 import { deleteMemory, projectWrittenFact, saveSubmittedFact } from '../../store/memoryFacts.js';
 
-export function requireMemoryEdit(actor){if(process.env.MANAGE_BYPASS!=='1')return null;try{const r=storeForOwner(actor).managementPreferences.read(actor);return r.ok&&r.state.capabilities['memory.edit']?.state==='granted'?null:{ok:false,code:r.ok?'forbidden':r.code,status:r.ok?403:503,message:'memory.edit authorization required'};}catch{return {ok:false,code:'storage_error',status:503,message:'memory authorization unavailable'};}}
+import {requireMemoryEdit} from '../readModels/memoryAuthorization.js';
+export {requireMemoryEdit};
 
 // Keep the owner and the fact store bound across validation, CAS and projection.
 export function ownerMemory(actor) {
@@ -20,6 +22,9 @@ export function ownerMemory(actor) {
   }
 
   return {
+    setMode: (id,body) => setMemoryMode(store,actor,id,body),
+    clear: id => authorize() || deleteMemory(store,actor,id,{force:true}),
+    refresh: (id,body) => refreshMemory(store,actor,id,body),
     acceptsTask: id => !(authnEnabled() && id && !storeForOwner(actor).tasks.get(id)),
     get: id => store.get(actor,id),
     list: query => store.list({actor,...query}),

@@ -2,8 +2,7 @@
 
 `runCollectTypes(input, {env, aliases})` returns `{enabled:false}` unless COLLECT_TYPES is exactly
 `1`. Disabled execution does not inspect input. Enabled output is `{enabled:true,envelope}`.
-No storage, model, network or wall-clock access. Registered L3 because it composes L2 identity
-and L3 fourHashes. No production caller was added.
+normalizeCollected remains pure. Enabled runCollectTypes now routes valid Event envelopes to the existing recordEvent/eventJournal; Sample/Document stay envelope-only. No new storage engine or HTTP entry is introduced.
 
 ## Input and unknown
 
@@ -25,19 +24,15 @@ Two role aliases merge only if explicit dictionary rows share an entityId.
 
 ## Reuse, not a second journal
 
-Imports existing `identityKeyOf/eventIdOf` and `computeFourHashes` only; no new hash or dedup engine.
+Reuses existing `identityKeyOf/eventIdOf`, `computeFourHashes` and `recordEvent`; no new hash or dedup engine.
 Type+source+content identity is encoded as an unambiguous JSON tuple before existing identityKeyOf.
 Sample/Document prefix serialized content with their type before existing four-hash calculation.
 Owner remains scoped by eventIdOf. Existing journal Events keep their original identity untouched.
 New first-version valid envelopes expose `recordInput` for the existing recordEvent entry;
-this is an unexecuted handoff descriptor, not a write or a persisted typed schema.
-It uses the existing system channel to avoid treating Sample/Document as owner speech.
-The descriptor's text is canonical typed content; raw payload remains in the envelope.
-Invalid occurredAt and non-first-version/parented envelopes have no write handoff because the
-current recordEvent entry defaults missing time and only supports its original version contract.
-The integration test explicitly invokes recordEvent in a temporary child-process database and
-proves same-type dedup, cross-type separation and exact persisted four hashes.
-
-No production record.js wiring, schema migration or persistent entity dictionary is included.
-Those remain a later adoption task. A future consumer must authorize owner, transport raw payload
-and type metadata appropriately, and preserve unknown time semantics before enabling writes.
+the pure normalizer does not execute it. runCollectTypes executes it only for valid Event envelopes,
+retaining type in existing tags_json.collection.type; Sample/Document are never written by this router.
+It uses the system channel so collected content cannot assert the owner's chat/voice state.
+Invalid occurredAt/recordedAt and non-first-version/parented Events are explicitly rejected.
+Repeated Events return the first journal audit receipt; identity/content conflicts are explicit errors.
+Existing journal projections retain their identity/hashes without being appended again.
+COLLECT_TYPES unset stays zero-write. No model call, new database or persistent alias dictionary.

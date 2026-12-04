@@ -23,6 +23,7 @@
     "zod": "3.24.1"
   },
   "p5TestFiles": [
+    "server/tomorrow/audit-p1a.test.mjs",
     "server/tomorrow/ds-p1-backup-restore.test.mjs",
     "scripts/backup-concurrency.test.mjs",
     "server/tomorrow/ds-p1-memory-negation.test.mjs",

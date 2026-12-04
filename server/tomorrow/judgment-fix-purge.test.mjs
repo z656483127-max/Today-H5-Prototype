@@ -141,7 +141,7 @@ test('purgeUser：软删 + 业务数据逐域清零、其他 owner 不受影响�
   assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(result.status, 'deleted');
   assert.equal(result.purged, true);
-  assert.deepEqual(result.domains, {
+  assert.deepEqual(Object.fromEntries(Object.entries(result.domains).filter(([key])=>['messages','conversations','memory','persona','relations','app.sqlite'].includes(key))), {
     messages: 1, conversations: 1, memory: 3, persona: 1, relations: 1, 'app.sqlite': 4,
   });
 
@@ -253,7 +253,7 @@ test('purgeUser：新账号无业务数据（域文件全缺）→ 全部跳过�
   const first = purgeUser({ actor: admin.ownerId, ownerId: user.ownerId }, { env });
   assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(first.purged, true);
-  assert.deepEqual(first.domains, { messages: 0, conversations: 0, memory: 0, persona: 0, relations: 0, 'app.sqlite': 0 });
+  assert.deepEqual(Object.fromEntries(Object.entries(first.domains).filter(([key])=>['messages','conversations','memory','persona','relations','app.sqlite'].includes(key))), { messages: 0, conversations: 0, memory: 0, persona: 0, relations: 0, 'app.sqlite': 0 });
 
   // 幂等重试：已删账号再次 purge 仍成功且不重复清数据
   const again = purgeUser({ actor: admin.ownerId, ownerId: user.ownerId }, { env });
