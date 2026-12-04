@@ -116,10 +116,13 @@ app.prepare().then(() => {
 
     // 推送守护定时器（DSH 2026-11-30）：每 5 分钟内部 tick（token 对齐 .env.local GUARDIAN_TOKEN）
   const guardianToken = process.env.GUARDIAN_TOKEN || '';
+  // 队列恢复轮询（manage-closeout P1-2）：仅 MANAGE_BYPASS=1 且 GUARDIAN_TOKEN 已配时启动；
+  // 首轮 1s、之后 60s——重启后把持久 queued 操作逐条 replay（与 server-3803.js 部署入口同实现，测试断言逐字一致）。
   if(process.env.MANAGE_BYPASS==='1'&&guardianToken){
     let recovering=false;
-    const recoverManage=()=>{if(recovering)return;recovering=true;fetch(`http://127.0.0.1:${port}/api/tomorrow/manage/recover`,{method:'POST',headers:{'x-guardian-token':guardianToken}}).catch(error=>console.error('[manage] recovery failed:',error.message)).finally(()=>{recovering=false;});};
+    const recoverManage=()=>{if(recovering)return;recovering=true;fetch(`http://127.0.0.1:${port}/api/tomorrow/manage/recover`,{method:'POST',headers:{'x-guardian-token':guardianToken}}).then(res=>{if(!res.ok)console.warn('[manage] recovery poll HTTP',res.status);}).catch(error=>console.error('[manage] recovery failed:',error.message)).finally(()=>{recovering=false;});};
     setTimeout(recoverManage,1000).unref();setInterval(recoverManage,60000).unref();
+    console.log('[manage] 队列恢复轮询已启用（首轮 1s / 周期 60s）');
   }
   const guardianMs = Number(process.env.GUARDIAN_INTERVAL_MS || 5 * 60 * 1000);
   const guardianTickOnce = () => {

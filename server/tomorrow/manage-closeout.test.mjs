@@ -474,6 +474,18 @@ test('server.js 接线：仅 MANAGE_BYPASS 开 + GUARDIAN_TOKEN 配时才启动�
   assert.match(source, /setTimeout\(recoverManage,1000\)/);
 });
 
+test('server-3803.js 部署入口：recover 轮询与 server.js 逐字一致（1s/60s + 同一开关，防再次漂移）', () => {
+  const read = (name) => fs.readFileSync(path.join(ROOT, name), 'utf8');
+  const entry = read('server-3803.js');
+  // 只比恢复轮询相关行：入口缺块、或与 server.js 分叉，都会失败（此前 3803 入口缺块，开 MANAGE_BYPASS=1 也不恢复队列）
+  const recoverLines = (source) => source.split('\n')
+    .filter((line) => /recoverManage|manage\/recover|MANAGE_BYPASS==='1'&&guardianToken|队列恢复轮询已启用/.test(line))
+    .join('\n');
+  assert.ok(recoverLines(entry), '部署入口缺少 manage.recover 轮询块');
+  assert.equal(recoverLines(entry), recoverLines(read('server.js')), '部署入口与 server.js 的 recover 轮询块必须逐字一致');
+  for (const pattern of [/MANAGE_BYPASS==='1'&&guardianToken/, /\/api\/tomorrow\/manage\/recover/, /setInterval\(recoverManage,60000\)/, /setTimeout\(recoverManage,1000\)/]) assert.match(entry, pattern);
+});
+
 // ============ 10. 能力读面：memory.edit 已可应用 ============
 test('manage 读面：memory.edit 标记 applySupported=true（路由已接入授权检查）', () => {
   const actor = 'manage-read-owner';
