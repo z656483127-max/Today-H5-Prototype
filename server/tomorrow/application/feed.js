@@ -79,8 +79,8 @@ function prepareDelivery(items, actor, scene, now) {
   };
 }
 
-function readFeedBaseline(actor, stateHeader) {
-  const input = readFeedInputs(actor, stateHeader);
+function readFeedBaseline(actor, stateHeader, options) {
+  const input = readFeedInputs(actor, stateHeader, options);
   if (!input.ok) return { status: 503, body: input.body };
   const { tasks, fbSnapshot, suppressionRules, scene } = input;
   const brakeReviews = new Map();
@@ -127,5 +127,5 @@ async function rewriteFeedText(result, actor, options) {
 
 export function readTodayFeed(actor, stateHeader, options) {
   if (arguments.length < 3) return readFeedBaseline(actor, stateHeader);
-  return Promise.resolve().then(() => rewriteFeedText(readFeedBaseline(actor, stateHeader), actor, options));
+  return Promise.resolve().then(() => rewriteFeedText(readFeedBaseline(actor, stateHeader, options), actor, options));
 }
