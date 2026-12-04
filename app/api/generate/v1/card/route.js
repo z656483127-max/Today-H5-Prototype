@@ -15,7 +15,7 @@ export async function POST(request){
  const feed=await readTodayFeed(session.actor,request.headers.get('x-tomorrow-state'));
  if(feed.status!==200)return error('card_v2.feed_unavailable',503);
  const item=feed.body.items.find(x=>x.id===id);if(!item||!item.card||!['give_now','give_brief'].includes(item.decision)||item.suppressed)return error('card_v2.not_found',404);
- const actionPayloads={};for(const a of item.card.elements.actions??[]){if(a.type==='chat.composer.fill')actionPayloads[a.id]={text:item.card.elements.title};else if(a.type==='web.open'&&item.brief?.url)actionPayloads[a.id]={url:item.brief.url};}
+ const actionPayloads={};for(const a of item.card.elements.actions??[]){if(a.type==='chat.composer.fill')actionPayloads[a.id]={text:item.card.elements.title};else if(a.type==='web.open'&&(item.brief?.source?.url??item.brief?.url))actionPayloads[a.id]={url:item.brief.source?.url??item.brief.url};}
  const result=generateCardJson(item.card,{dialect:'feed/v1',kind:'task',actionPayloads});
  if(!result.ok)return error(result.code??'card_v2.invalid_contract',422);
  return Response.json(result.card,{headers});
