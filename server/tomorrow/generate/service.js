@@ -1,3 +1,4 @@
+import {adaptCardV2} from './dialects.js';
 import {createHash,randomUUID} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,10 +47,17 @@ export async function generateArtifact(input,{env=process.env,...options}={}){
  const {owner,source,turnId,nowMs}=input;
  if(typeof owner!=='string'||!owner||owner.length>200||typeof source!=='string'||!source||typeof nowMs!=='number'||!Number.isFinite(nowMs)||Math.abs(nowMs)>8.64e15||!(turnId===null||(typeof turnId==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(turnId))))return fail('metadata invalid');
  const kind=input.labels?.kind;const known=Object.hasOwn(TEMPLATES,kind)&&kind!=='default';const template=known?kind:env.GENERATE_USE_DEFAULT==='1'?'default':null;
- let bytes,mime,filename;
+ let bytes,mime,filename,schemaVersion=null;
+ const v2Input=input.dialect==='card/v2'||input.payload?.schemaVersion===2;
+ if(input.format&&v2Input)return fail('card v2 cannot be mixed with document format','card_v2.format_conflict');
  if(input.format){const rendered=await renderDocument({format:input.format,title:input.payload?.title,markdown:input.payload?.markdown});if(!rendered.ok)return rendered;bytes=rendered.buffer;mime=rendered.mime;filename=rendered.filename;
  if(input.format!=='pdf')bytes=writeZip(readZipEntries(bytes).map(e=>({name:e.name,content:e.name==='docProps/core.xml'?e.content.toString('utf8').replace(/(<dcterms:(?:created|modified)[^>]*>)[^<]*(<\/dcterms:(?:created|modified)>)/g,'$12000-01-01T00:00:00Z$2'):e.content})),{mtime:new Date('2000-01-01T00:00:00Z')});
+ }else if(env.CARD_SCHEMA_V2==='1'){
+ const validated=adaptCardV2(input.payload,{...options.validation,dialect:input.dialect,kind:input.labels?.kind,cardId:input.cardId});if(!validated.ok)return validated;
+ if(validated.card.kind!==input.labels?.kind)return fail('classification kind mismatch');
+ bytes=Buffer.from(canonicalJson(validated.card));mime='application/json';filename='card-v2.json';schemaVersion=2;
  }else{
+ if(input.dialect==='card/v2'||input.payload?.schemaVersion===2)return fail('v2 disabled','card_v2.disabled');
  if(!template)return fail('kind unknown; pending confirmation','generate.pending_confirmation');
  const payload=input.payload??{};const v=validateBlocks(payload.blocks);if(!v.ok)return v;if(template==='default'&&v.blocks.some(b=>b.type!=='text'))return fail('default permits text only');
  const actions=payload.actions??[];if(!Array.isArray(actions)||actions.length>20||actions.some(a=>!a||!['chat.composer.fill','web.open'].includes(a.action)||!str(a.id,100)||!str(a.label,200)||(a.action==='web.open'&&!/^https?:\/\//i.test(a.payload?.url??''))))return fail('invalid action');
@@ -57,7 +65,7 @@ export async function generateArtifact(input,{env=process.env,...options}={}){
  bytes=Buffer.from(canonicalJson({object:'card',schemaVersion:1,kind:known?kind:'unknown',title:payload.title,summary:payload.summary,blocks:v.blocks,actions,unknown:v.unknown}));mime='application/json';filename='card.json';
  }
  const hash=contentHash(bytes);if(input.hash!==undefined&&input.hash!==hash)return fail('hash mismatch');
- const meta={owner,source,kind:known?kind:'unknown',hash,createdAt:new Date(nowMs).toISOString(),turnId,mime,filename,bytes:bytes.length};
+ const meta={owner,source,kind:known?kind:'unknown',hash,createdAt:new Date(nowMs).toISOString(),turnId,mime,filename,bytes:bytes.length,...(schemaVersion===null?{}:{schemaVersion})};
  const dir=path.join(root(options),ownerKey(owner),hash);fs.mkdirSync(path.dirname(dir),{recursive:true});
  if(fs.existsSync(dir)){const old=readArtifact(owner,hash,options);return old.ok?{...old,buffer:undefined,alreadyExists:true}:old;}
  let raced=false;const tmp=dir+'.tmp-'+randomUUID();fs.mkdirSync(tmp);try{fs.writeFileSync(path.join(tmp,'payload'),bytes,{flag:'wx'});fs.writeFileSync(path.join(tmp,'meta.json'),canonicalJson(meta),{flag:'wx'});try{fs.renameSync(tmp,dir);}catch(error){if(!fs.existsSync(dir))throw error;raced=true;}}finally{fs.rmSync(tmp,{recursive:true,force:true});}

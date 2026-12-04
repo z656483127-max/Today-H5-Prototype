@@ -1,0 +1,50 @@
+生成层 rev3 补完交付 · 原始验证输出摘要
+日期：2026-12-04；分支：gpt/generate-rev3；工作树：D:/chatgpt today验证路径/worktrees/gpt-generate-rev3
+环境：Windows / Node v24.14.0；本工作树 npm ci 安装依赖后运行。
+
+一、生成层专项（schemaV2 六组契约 + 既有 generate/generate-prod）
+命令：node --test server/tomorrow/generate/schemaV2.test.mjs server/tomorrow/generate/generate.test.mjs server/tomorrow/generate-prod.test.mjs
+结果：tests 19 / pass 19 / fail 0
+通过项（逐条）：
+  ✔ contract1 five explicit dialects unify real source shapes without invented quantities
+  ✔ contract2 rejects deep/wide/cyclic/unknown nodes, duplicate IDs and out-of-range spans at the frozen limits
+  ✔ contract3 style allows bounded tokens and rejects code/SVG/raw CSS, unknown properties and reduced-motion overrides
+  ✔ contract4 actions/slots use three explicit names, reject nested mounts and never rewrite the immutable card
+  ✔ contract5 feedback declarations stay bounded and cannot execute or forge owner/threshold authority
+  ✔ contract6 dual switches preserve v1, write canonical v2 artifacts only, and keep host slots outside the immutable hash
+  ✔ generate.test.mjs 12 项（含 off zero access / 幂等原子存储 / 四渲染器复用 / owner 门禁 / 路由头）
+  ✔ generate-prod.test.mjs 1 项（生产 POST 切换与持久化回读）
+
+二、全量 p5（package.json p5TestFiles，含新测试 server/tomorrow/generate/schemaV2.test.mjs）
+命令：node scripts/run-p5.cjs
+结果：exit 0；tests 2400 / pass 2400 / fail 0 / cancelled 0 / skipped 0 / todo 0；duration_ms 41441.455
+原始日志（未入库）：C:\Windows\TEMP\p5-generate-rev3b.log
+日志 SHA256：1509BBBA6981F530E32614644678FE5294FB76C784D706C5D45DCA508D40C776（625858 bytes）
+日志尾部摘要行：
+  ℹ tests 2400
+  ℹ pass 2400
+  ℹ fail 0
+  ℹ cancelled 0
+  ℹ skipped 0
+  ℹ todo 0
+  ℹ duration_ms 41441.455
+
+三、架构门禁（dependencies / p0 / fiveLayers）
+命令：node --test server/tomorrow/archtest/dependencies.test.mjs server/tomorrow/archtest/p0.test.mjs server/tomorrow/archtest/fiveLayers.test.mjs
+结果：tests 13 / pass 13 / fail 0
+诊断行：原范围补图 24，完整运行时 35。目标 ≤40（完整运行时棘轮基线 ≤56）。
+说明：schemaV2/dialects 按生成层 L4 登记后，无“新增运行时模块需要归层”；无新增跨级边。
+依赖扫描行：扫描 587 个源文件，识别 1084 次本地依赖，既有违规边 2 条。
+
+四、空白检查
+命令：git diff --check
+结果：exit 0（无输出）。
+
+五、环境说明（诚实记录）
+本工作树最初没有本地 node_modules；为跑测试曾创建指向桌面主仓 node_modules 的跨盘 junction。
+该状态下 p5 出现 159 个与本次实现无关的 `next/server` 解析/导出失败（route 测试的自定义 resolve 钩子跨盘 junction 时返回空导出）。
+工作树内执行 npm ci 安装真实依赖后，同版本代码：专项 19/19、全量 2400/2400、架构 13/13 全绿。
+该现象只作为测试环境说明，不作为代码或产品结论；junction 已删除，node_modules 为本地安装且被 .gitignore 忽略。
+
+六、未运行
+产品回归 13 条、真实 HTTP/浏览器、真实模型、生产 3803 部署/重启、git push。
