@@ -64,7 +64,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>
+<script src="./card-v2-renderer.js"></script>
+    <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），
    跟随系统时按设备 prefers-color-scheme 先算出实际深浅写到 data-effective，避免页面先闪一下浅色再跳深色。
    正文脚本里的 applyMode 会再同步一次并接管后续的系统变化监听。 */
@@ -2253,6 +2254,67 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span>在场 · 你不用找我，我一直都在</span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
       </div>
     </header>
+
+    <!-- ============ 任务 B：今日页批次流（五层卡片，按日期分批：今天/昨天/更早） ============ -->
+    <style>
+      /* [开始] 组件：今日页批次流（任务 B） */
+      [hidden]{display:none !important}
+      .today-batches{display:flex;flex-direction:column;gap:32px;margin-top:16px}
+      .tb-meta{margin:0;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-group{display:flex;flex-direction:column;gap:12px}
+      .tb-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+      .tb-label{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-date{font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+      .tb-slot{min-width:0}
+      .tb-slot>.card-v2{width:100%}
+      .tb-actions{display:flex;justify-content:center}
+      .today-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+      .tb-empty{text-align:center;padding:32px 16px}
+      .tb-empty h3{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-empty p{margin:8px 0 0;font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-empty .btn{margin-top:16px}
+      .tb-skel-wrap{display:flex;flex-direction:column;gap:12px}
+      .tb-skel{border-radius:10px;background:currentColor;opacity:.08;animation:tb-shimmer 1.4s ease infinite}
+      .tb-skel-head{width:32%;height:20px}
+      .tb-skel-card{height:168px;border-radius:16px}
+      @keyframes tb-shimmer{0%{opacity:.06}50%{opacity:.12}100%{opacity:.06}}
+      @media (min-width:768px){.tb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media (prefers-reduced-motion:reduce){.tb-skel{animation:none}}
+      /* [结束] 组件：今日页批次流 */
+    </style>
+    <section class="today-batches" id="todayBatches" aria-label="今日批次流" hidden>
+      <p class="tb-meta" id="todayBatchesMeta" aria-live="polite"></p>
+      <div class="card" id="todayBatchesBanner" role="alert" hidden>
+        <p class="small" id="todayBatchesConflictText" style="margin:0">内容有更新，请刷新后查看最新批次。</p>
+        <button class="btn btn-ghost" type="button" id="todayBatchesConflictRefresh" style="margin-top:8px">刷新</button>
+      </div>
+      <div class="tb-skel-wrap" id="todayBatchesSkeleton" aria-hidden="true" hidden>
+        <div class="tb-skel tb-skel-head"></div>
+        <div class="tb-cards">
+          <div class="tb-skel tb-skel-card"></div>
+          <div class="tb-skel tb-skel-card"></div>
+        </div>
+      </div>
+      <div id="todayBatchesList"></div>
+      <section class="card tb-empty" id="todayBatchesEmpty" hidden>
+        <h3>今天还没有卡片，聊聊吧</h3>
+        <p>说一句今天要做什么，生成好的卡片会按批次出现在这里。</p>
+        <button class="btn btn-primary" type="button" id="todayBatchesEmptyChat">去聊聊</button>
+      </section>
+      <div class="tb-actions" id="todayBatchesOlderWrap" hidden>
+        <button class="btn btn-ghost" type="button" id="todayBatchesOlderBtn">加载更早批次</button>
+      </div>
+    </section>
+    <!-- 任务 B：快捷入口（复用对话页同一组 chips 文案；点一下进对话、填好问题、等你点发送） -->
+    <div class="today-quick" id="todayQuick" aria-label="快捷入口">
+      <button class="btn btn-quiet" type="button" data-today-quick="今天还有什么安排？">今天还有什么安排？</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="帮我整理今天的任务。">帮我整理今天的任务。</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="今天有什么重要的事？">今天有什么重要的事？</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="帮我记一件事。">帮我记一件事。</button>
+    </div>
+    <!-- ============ 任务 B 补丁 ① 结束 ============ -->
 
     <!-- STATE: live-widgets（实时组件：现在/接下来 + 今日进展）
          数据只读真实接口（tasks / calendar / memory）：现在/接下来 30 秒原地更新，今日进展 60 秒拉一次轻量计数；
@@ -5668,6 +5730,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     brief3Fetch(); renderBrief3(); /* 简报三份：后端有早报/晚报/健康时追加显示，没有则本机简报不动 */
     renderCounts();
     renderNowPanel();
+    renderTodayBatches();
     renderTodayCards();
     renderSilence();
     renderRef();
@@ -5973,6 +6036,288 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       box.appendChild(more);
     }
   }
+  /* ---------- 任务 B：今日页批次流（GET /api/tomorrow/feed/batches + renderEnvelope） ----------
+     行为：首次调用拉取批次（limit=5，每批 3–7 张）；成功则渲染批次流并隐藏旧 #todayCards；
+     409/410 显示冲突横幅（点刷新重拉）；404/401/网络失败则静默回落到旧 #todayCards（页面行为与补丁前一致）；
+     200 但 0 批显示空态。tab 切回来只重渲染缓存，不重复拉取；冲突横幅里的刷新强制重拉。
+     反馈走真实链路：卡片反馈按钮由渲染器直连 POST /api/tomorrow/manage（再 GET 确认操作状态），
+     成功显示“已生效”，失败不假装成功。 */
+  var todayBatchesCursor = null;
+  var todayBatchesHasMore = false;
+  var todayBatchesLoading = false;
+  var todayBatchesLoaded = false;
+  var todayBatchesGroups = [];
+  var todayBatchesServerTime = null;
+  var todayBatchesBound = false;
+  function todayBatchesFmtDay(dayKey){
+    if(typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)){ return ''; }
+    var d = new Date(Date.UTC(+dayKey.slice(0, 4), +dayKey.slice(5, 7) - 1, +dayKey.slice(8, 10)));
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleDateString('zh-CN', { timeZone:'UTC', month:'long', day:'numeric', weekday:'short' });
+  }
+  function todayBatchesFmtTime(value){
+    if(!value){ return ''; }
+    var d = new Date(value);
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit' });
+  }
+  function todayBatchesShow(id, on){ var n = document.getElementById(id); if(n){ n.hidden = !on; } }
+  function todayBatchesOnFeedback(p){
+    var phase = p.done ? '已生效' : (p.accepted ? '已受理/未完成' : '未提交');
+    showToast('反馈状态：' + phase);
+  }
+  function todayBatchesRenderCard(slot, item){
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){
+      var bad = document.createElement('div');
+      bad.className = 'card';
+      bad.textContent = '卡片渲染器未加载，请刷新重试';
+      slot.appendChild(bad);
+      return;
+    }
+    var view;
+    try{
+      view = window.CardV2Renderer.renderEnvelope(
+        { card:item.card, taskVersion:item.taskVersion },
+        { hostSlots:{}, hostContext:{ taskId:item.id, onFeedback:todayBatchesOnFeedback } }
+      );
+    }catch(e){
+      view = document.createElement('div');
+      view.className = 'card';
+      view.textContent = '这张卡暂时无法展示';
+    }
+    slot.appendChild(view);
+  }
+  function todayBatchesCreateGroup(group){
+    var section = document.createElement('section');
+    section.className = 'tb-group';
+    section.setAttribute('aria-label', group.label + '的卡片批次');
+    var head = document.createElement('div');
+    head.className = 'tb-head';
+    var label = document.createElement('h2');
+    label.className = 'tb-label';
+    label.textContent = group.label;
+    head.appendChild(label);
+    var dateText = todayBatchesFmtDay(group.dayKey);
+    if(dateText){
+      var date = document.createElement('span');
+      date.className = 'tb-date';
+      date.textContent = dateText;
+      head.appendChild(date);
+    }
+    var count = document.createElement('span');
+    count.className = 'tb-count';
+    count.textContent = group.items.length + ' 张';
+    head.appendChild(count);
+    section.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'tb-cards';
+    group.items.forEach(function(item){
+      if(!item || item.suppressed === true){ return; }
+      var slot = document.createElement('div');
+      slot.className = 'tb-slot';
+      todayBatchesRenderCard(slot, item);
+      grid.appendChild(slot);
+    });
+    section.appendChild(grid);
+    if(group.hasMore){
+      var actions = document.createElement('div');
+      actions.className = 'tb-actions';
+      var more = document.createElement('button');
+      more.className = 'btn btn-ghost';
+      more.type = 'button';
+      more.textContent = '加载更多';
+      more.setAttribute('aria-label', group.label + ' 加载更多卡片');
+      more.addEventListener('click', function(){ todayBatchesLoadMore(more); });
+      actions.appendChild(more);
+      section.appendChild(actions);
+    }
+    return section;
+  }
+  function todayBatchesRender(){
+    var host = document.getElementById('todayBatchesList');
+    if(!host){ return; }
+    host.innerHTML = '';
+    todayBatchesGroups.forEach(function(group){
+      host.appendChild(todayBatchesCreateGroup(group));
+    });
+    var total = 0;
+    todayBatchesGroups.forEach(function(g){ total += g.items.length; });
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){
+      var bits = [];
+      if(todayBatchesServerTime){ bits.push('更新于 ' + todayBatchesFmtTime(todayBatchesServerTime)); }
+      if(todayBatchesLoaded){ bits.push('共 ' + total + ' 张卡片'); }
+      meta.textContent = bits.join(' · ');
+    }
+    var anyMore = todayBatchesGroups.some(function(g){ return g.hasMore; });
+    var older = document.getElementById('todayBatchesOlderWrap');
+    if(older){ older.hidden = !(todayBatchesLoaded && todayBatchesHasMore && !anyMore); }
+    var olderBtn = document.getElementById('todayBatchesOlderBtn');
+    if(olderBtn){ olderBtn.disabled = todayBatchesLoading; olderBtn.textContent = todayBatchesLoading ? '加载中…' : '加载更早批次'; }
+  }
+  function todayBatchesShowContent(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesEmpty', todayBatchesLoaded && todayBatchesGroups.length === 0);
+    todayBatchesRender();
+  }
+  function todayBatchesMerge(batches, append){
+    if(!append){ todayBatchesGroups = []; }
+    (batches || []).forEach(function(batch){
+      if(!batch || typeof batch.dayKey !== 'string'){ return; }
+      var target = null;
+      for(var i = 0; i < todayBatchesGroups.length; i++){
+        if(todayBatchesGroups[i].dayKey === batch.dayKey){ target = todayBatchesGroups[i]; break; }
+      }
+      var items = Array.isArray(batch.items) ? batch.items : [];
+      if(target){
+        target.items = target.items.concat(items);
+        target.hasMore = batch.hasMore === true;
+        target.batchId = batch.batchId || target.batchId;
+        target.count += items.length;
+      }else{
+        todayBatchesGroups.push({
+          dayKey:batch.dayKey,
+          label:(typeof batch.label === 'string' && batch.label) ? batch.label : '更早',
+          batchId:batch.batchId || null,
+          items:items.slice(),
+          hasMore:batch.hasMore === true,
+          count:items.length
+        });
+      }
+    });
+  }
+  function todayBatchesFetch(cursor){
+    var q = '?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+    return fetch('/api/tomorrow/feed/batches' + q, { credentials:'include', headers:{ 'X-Requested-With':'fetch' } }).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(d){
+        return { status:r.status, ok:r.ok, data:d };
+      });
+    }).catch(function(){ return { status:0, ok:false, data:null }; });
+  }
+  function todayBatchesErrorKind(result){
+    var data = (result && result.data) || {};
+    var code = data.code || '';
+    if(result.status === 409 || code === 'feed_batches.snapshot_changed'){ return 'conflict'; }
+    if(result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor'){ return 'conflict'; }
+    return 'fallback';
+  }
+  function todayBatchesFallback(){
+    /* 批次流不可用时静默回落：藏起批次区，恢复旧 #todayCards（页面行为与补丁前一致）。 */
+    todayBatchesShow('todayBatches', false);
+    var box = document.getElementById('todayCards');
+    if(box){ box.hidden = false; }
+  }
+  function todayBatchesShowConflict(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    var text = document.getElementById('todayBatchesConflictText');
+    if(text){ text.textContent = '内容有更新，请刷新后查看最新批次。'; }
+    todayBatchesShow('todayBatchesBanner', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '内容有更新，请刷新后查看最新批次。'; }
+  }
+  function todayBatchesLoadFirst(force){
+    if(todayBatchesLoading){ return Promise.resolve(false); }
+    if(todayBatchesLoaded && !force){ todayBatchesShowContent(); return Promise.resolve(true); }
+    var section = document.getElementById('todayBatches');
+    var box = document.getElementById('todayCards');
+    if(!section || !box){ return Promise.resolve(false); }
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){ return Promise.resolve(false); }
+    if(typeof apiOn === 'function' && !apiOn()){ return Promise.resolve(false); }
+    todayBatchesLoading = true;
+    todayBatchesGroups = [];
+    todayBatchesCursor = null;
+    todayBatchesHasMore = false;
+    todayBatchesLoaded = false;
+    todayBatchesServerTime = null;
+    todayBatchesShow('todayBatchesBanner', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    box.hidden = true;
+    section.hidden = false;
+    todayBatchesShow('todayBatchesSkeleton', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '正在加载批次…'; }
+    return todayBatchesFetch(null).then(function(result){
+      todayBatchesLoading = false;
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, false);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesLoaded = true;
+        todayBatchesServerTime = result.data.serverTime || null;
+        todayBatchesShowContent();
+        return true;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return false; }
+      todayBatchesFallback();
+      return false;
+    });
+  }
+  function todayBatchesLoadMore(trigger){
+    if(todayBatchesLoading || !todayBatchesHasMore || !todayBatchesCursor){ return; }
+    todayBatchesLoading = true;
+    var buttons = document.querySelectorAll('.tb-actions .btn, #todayBatchesOlderBtn');
+    Array.prototype.forEach.call(buttons, function(b){ b.disabled = true; b.dataset.idleText = b.textContent; b.textContent = '加载中…'; });
+    todayBatchesFetch(todayBatchesCursor).then(function(result){
+      todayBatchesLoading = false;
+      Array.prototype.forEach.call(buttons, function(b){
+        b.disabled = false;
+        b.textContent = b.dataset.idleText || (b.id === 'todayBatchesOlderBtn' ? '加载更早批次' : '加载更多');
+      });
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, true);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesShowContent();
+        if(trigger && typeof trigger.scrollIntoView === 'function'){ trigger.scrollIntoView({ block:'nearest' }); }
+        return;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return; }
+      showToast('加载更多失败，请稍后重试');
+    });
+  }
+  function renderTodayBatches(){
+    /* 供 renderToday() 调用：首次拉取，之后只重渲染缓存。失败时静默回落到旧卡片流。 */
+    todayBatchesBindQuick();
+    todayBatchesLoadFirst(false);
+  }
+  function todayBatchesBindQuick(){
+    if(todayBatchesBound){ return; }
+    todayBatchesBound = true;
+    var quick = document.getElementById('todayQuick');
+    if(quick){
+      var chips = quick.querySelectorAll('[data-today-quick]');
+      Array.prototype.forEach.call(chips, function(chip){
+        chip.addEventListener('click', function(){
+          var text = chip.getAttribute('data-today-quick') || '';
+          goTab('chat');
+          var inp = document.getElementById('composerInput');
+          if(inp){
+            inp.value = text;
+            setTimeout(function(){ inp.focus(); }, 120);
+          }
+        });
+      });
+    }
+    var refresh = document.getElementById('todayBatchesConflictRefresh');
+    if(refresh){ refresh.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var older = document.getElementById('todayBatchesOlderBtn');
+    if(older){ older.addEventListener('click', function(){ todayBatchesLoadMore(older); }); }
+    var emptyChat = document.getElementById('todayBatchesEmptyChat');
+    if(emptyChat){ emptyChat.addEventListener('click', function(){ goTab('chat'); }); }
+  }
+  /* 五层卡片动作：chat.composer.fill 由宿主接管（填对话输入框并切到对话页）；web.open 由渲染器默认走 window.open；connector.navigate 按契约只在配置页处理，本页不接管。 */
+  document.addEventListener('card-v2:composer-fill', function(e){
+    var text = (e.detail && e.detail.payload && e.detail.payload.text) || '';
+    if(!text){ return; }
+    goTab('chat');
+    var inp = document.getElementById('composerInput');
+    if(inp){
+      inp.value = text;
+      setTimeout(function(){ inp.focus(); }, 120);
+    }
+  });
+  /* ---------- 任务 B 片段 ② 结束 ---------- */
   function renderSilence(){
     var counts = $("#silenceCounts"), list = $("#silenceList");
     if(!counts || !list){ return; }
