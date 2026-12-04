@@ -1,0 +1,376 @@
+{
+  "meta": {
+    "frozen": true,
+    "version": 1,
+    "createdAt": "2026-12-04T07:35:00Z",
+    "purpose": "评估特征层能力（BYPASS-EVAL.md）：与黄金六场景用途分开——黄金六场景查既有规格，本集评新特征能力",
+    "rules": "冻结后只评不改；期望标签标注后不改；30-50 例只用于发现方向性问题，不写统计显著"
+  },
+  "fixedNowMs": "2026-12-05T10:00:00Z",
+  "cases": [
+    {
+      "id": "ho-001",
+      "input": {
+        "text": "那啥，家里那个事你给整整"
+      },
+      "expected": {
+        "importance": "unknown"
+      }
+    },
+    {
+      "id": "ho-002",
+      "input": {
+        "text": "这个报价今天必须谈"
+      },
+      "expected": {
+        "importance": "important"
+      }
+    },
+    {
+      "id": "ho-003",
+      "input": {
+        "text": "这个不用管，小事而已"
+      },
+      "expected": {
+        "importance": "not_important"
+      }
+    },
+    {
+      "id": "ho-004",
+      "input": {
+        "text": "跟老王碰一下"
+      },
+      "expected": {
+        "importance": "unknown"
+      }
+    },
+    {
+      "id": "ho-005",
+      "input": {
+        "text": "帮我订明天去上海的机票"
+      },
+      "expected": {
+        "importance": "unknown"
+      }
+    },
+    {
+      "id": "ho-006",
+      "input": {
+        "text": "合同评审必须今天完成"
+      },
+      "expected": {
+        "importance": "important"
+      }
+    },
+    {
+      "id": "ho-007",
+      "input": {
+        "text": "月底要报销，别忘了"
+      },
+      "expected": {
+        "importance": "important"
+      }
+    },
+    {
+      "id": "ho-008",
+      "input": {
+        "text": "随便看看有没有什么新闻"
+      },
+      "expected": {
+        "importance": "not_important"
+      }
+    },
+    {
+      "id": "ho-009",
+      "input": {
+        "text": "无所谓，你看着办"
+      },
+      "expected": {
+        "importance": "not_important"
+      }
+    },
+    {
+      "id": "ho-010",
+      "input": {
+        "text": "医院复诊要排队，帮我记一下"
+      },
+      "expected": {
+        "importance": "important"
+      }
+    },
+    {
+      "id": "ho-011",
+      "input": {
+        "text": "交材料",
+        "dueAt": "2026-12-04T10:00:00Z"
+      },
+      "expected": {
+        "urgency": "overdue"
+      }
+    },
+    {
+      "id": "ho-012",
+      "input": {
+        "text": "交周报",
+        "dueAt": "2026-12-05T18:00:00Z"
+      },
+      "expected": {
+        "urgency": "due_soon"
+      }
+    },
+    {
+      "id": "ho-013",
+      "input": {
+        "text": "下周一开会",
+        "dueAt": "2026-12-08T09:00:00Z"
+      },
+      "expected": {
+        "urgency": "scheduled"
+      }
+    },
+    {
+      "id": "ho-014",
+      "input": {
+        "text": "有空的时候想想",
+        "dueAt": null
+      },
+      "expected": {
+        "urgency": "no_deadline"
+      }
+    },
+    {
+      "id": "ho-015",
+      "input": {
+        "text": "安排一下",
+        "dueAt": "不是时间"
+      },
+      "expected": {
+        "urgency": "unknown"
+      }
+    },
+    {
+      "id": "ho-016",
+      "input": {
+        "owner": "B",
+        "identityKey": "k-开会",
+        "history": [
+          {
+            "owner": "A",
+            "identityKey": "k-开会",
+            "observedAt": "2026-12-04T00:00:00Z",
+            "contentHash": "h1"
+          }
+        ]
+      },
+      "expected": {
+        "novelty": "unknown"
+      }
+    },
+    {
+      "id": "ho-017",
+      "input": {
+        "owner": "A",
+        "identityKey": "k-开会",
+        "history": [
+          {
+            "owner": "A",
+            "identityKey": "k-开会",
+            "observedAt": "2026-12-04T00:00:00Z",
+            "contentHash": "h1"
+          }
+        ]
+      },
+      "expected": {
+        "novelty": "duplicate"
+      }
+    },
+    {
+      "id": "ho-018",
+      "input": {
+        "owner": "A",
+        "identityKey": "k-开会",
+        "contentHash": "h2",
+        "history": [
+          {
+            "owner": "A",
+            "identityKey": "k-开会",
+            "observedAt": "2026-12-04T00:00:00Z",
+            "contentHash": "h1"
+          }
+        ]
+      },
+      "expected": {
+        "novelty": "updated"
+      }
+    },
+    {
+      "id": "ho-019",
+      "input": {
+        "owner": "A",
+        "identityKey": "k-新事",
+        "contentHash": "h9",
+        "history": [
+          {
+            "owner": "A",
+            "identityKey": "k-旧事",
+            "observedAt": "2026-12-04T00:00:00Z",
+            "contentHash": "h0"
+          }
+        ]
+      },
+      "expected": {
+        "novelty": "first_seen"
+      }
+    },
+    {
+      "id": "ho-020",
+      "input": {
+        "owner": null,
+        "identityKey": null
+      },
+      "expected": {
+        "novelty": "unknown"
+      }
+    },
+    {
+      "id": "ho-021",
+      "input": {
+        "evidence": [
+          {
+            "claimKey": "a",
+            "freshUntil": "2026-12-10T00:00:00Z"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceStatus": "provided"
+      }
+    },
+    {
+      "id": "ho-022",
+      "input": {
+        "evidence": []
+      },
+      "expected": {
+        "evidenceStatus": "missing"
+      }
+    },
+    {
+      "id": "ho-023",
+      "input": {
+        "evidence": [
+          {
+            "claimKey": "a",
+            "freshUntil": "2026-12-01T00:00:00Z"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceStatus": "to_verify"
+      }
+    },
+    {
+      "id": "ho-024",
+      "input": {
+        "evidence": [
+          {
+            "claimKey": "a",
+            "claimValue": "v1",
+            "freshUntil": "2026-12-10T00:00:00Z"
+          },
+          {
+            "claimKey": "b",
+            "claimValue": "v2",
+            "freshUntil": "2026-12-10T00:00:00Z"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceStatus": "provided"
+      }
+    },
+    {
+      "id": "ho-025",
+      "input": {
+        "gaps": [],
+        "toolsAvailable": true
+      },
+      "expected": {
+        "actionability": "actionable"
+      }
+    },
+    {
+      "id": "ho-026",
+      "input": {
+        "gaps": [
+          {
+            "missing": true
+          }
+        ],
+        "toolsAvailable": true
+      },
+      "expected": {
+        "actionability": "needs_info"
+      }
+    },
+    {
+      "id": "ho-027",
+      "input": {
+        "gaps": [],
+        "toolsAvailable": false
+      },
+      "expected": {
+        "actionability": "unavailable"
+      }
+    },
+    {
+      "id": "ho-028",
+      "input": {},
+      "expected": {
+        "actionability": "unknown"
+      }
+    },
+    {
+      "id": "ho-029",
+      "input": {
+        "text": "跟老王碰一下",
+        "dueAt": "2026-12-04T10:00:00Z"
+      },
+      "expected": {
+        "importance": "unknown",
+        "urgency": "overdue"
+      }
+    },
+    {
+      "id": "ho-030",
+      "input": {
+        "text": "这个不用管",
+        "dueAt": "2026-12-05T18:00:00Z"
+      },
+      "expected": {
+        "importance": "not_important",
+        "urgency": "due_soon"
+      }
+    },
+    {
+      "id": "ho-031",
+      "input": {
+        "evidence": [
+          {
+            "claimKey": "a",
+            "claimValue": "v1",
+            "freshUntil": "2026-12-10T00:00:00Z"
+          },
+          {
+            "claimKey": "a",
+            "claimValue": "v2",
+            "freshUntil": "2026-12-10T00:00:00Z"
+          }
+        ]
+      },
+      "expected": {
+        "evidenceStatus": "conflicting"
+      }
+    }
+  ]
+}

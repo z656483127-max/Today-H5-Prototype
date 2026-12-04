@@ -58,7 +58,10 @@ export function urgencyFeature({ dueAt = null, nowMs = Date.now() } = {}) {
 export function noveltyFeature({ owner = null, identityKey = null, history = [], contentHash = null, windowMs = 7 * 24 * 3600 * 1000, nowMs = Date.now() } = {}) {
   if (!owner || !identityKey) return { value: 'unknown', basis: ['missing_scope'] };
   // 同账号、同 identityKey、时间窗口内的历史
-  const same = history.filter(h => h.owner === owner && h.identityKey === identityKey && (nowMs - (h.observedAt || 0)) <= windowMs);
+  const same = history.filter(h => {
+    const t = typeof h.observedAt === 'string' ? Date.parse(h.observedAt) : (h.observedAt || 0);
+    return h.owner === owner && h.identityKey === identityKey && Number.isFinite(t) && (nowMs - t) <= windowMs;
+  });
   if (same.length === 0) {
     // 无法可靠匹配（历史缺失/范围外）→ unknown；有完整历史且确实无 → first_seen
     const hasHistoryCoverage = history.some(h => h.owner === owner);
@@ -86,7 +89,9 @@ export function actionabilityFeature({ gaps = null, toolsAvailable = null } = {}
 export function evidenceStatusFeature({ evidence = [] } = {}) {
   if (!Array.isArray(evidence) || evidence.length === 0) return { value: 'missing', basis: ['no_evidence'] };
   const nowMs = Date.now();
-  const conflicts = new Set(evidence.map(e => e && e.claimKey)).size !== evidence.length;
+  const byKey = new Map();
+  for (const e of evidence) { if (!e || !e.claimKey) continue; const k = e.claimKey; const v = e.claimValue ?? e.quote ?? 'same'; if (byKey.has(k) && byKey.get(k) !== v) { byKey.set('__conflict__', true); } else if (!byKey.has(k)) { byKey.set(k, v); } }
+  const conflicts = byKey.has('__conflict__');
   if (conflicts) return { value: 'conflicting', basis: ['claim_conflict'] };
   const stale = evidence.filter(e => e && e.freshUntil && new Date(e.freshUntil).getTime() < nowMs);
   if (stale.length === evidence.length) return { value: 'to_verify', basis: ['all_stale'] };
