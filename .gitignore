@@ -16,3 +16,6 @@ data/messages.json*
 
 # 内部进度看板运行时数据
 public/dev-progress.json
+
+# 生成产物（开态落盘目录，不入库）
+data/artifacts/
