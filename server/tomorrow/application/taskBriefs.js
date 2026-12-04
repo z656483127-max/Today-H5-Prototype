@@ -15,12 +15,12 @@ export function tomorrowRowOf({ task, actor, prefs, fb, scene = 'work' }) {
   return { ...row, brief: briefOf(task) };
 }
 
-export function composeBriefs({ tasks = [], dayState = {}, nowText = Date.now(), calendar = briefDayFormatter() } = {}) {
+export function composeBriefs({ tasks = [], dayState = {}, nowText = Date.now(), calendar = briefDayFormatter(), enabled = null } = {}) {
   const { planned, done, pending } = dailyTaskCounts(tasks, nowText, calendar);
   return {
-    morning: morningOf(planned),
-    evening: eveningOf(done, pending),
-    health: healthOf(dayState),
+    morning: enabled?.morning===false?'':morningOf(planned),
+    evening: enabled?.evening===false?'':eveningOf(done, pending),
+    health: enabled?.health===false?'':healthOf(dayState),
   };
 }
 

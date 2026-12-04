@@ -1,3 +1,6 @@
+import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
+import {withFileLock} from '../tomorrow/fileLock.js';
+import {persistStateAtomic} from '../../lib/atomicJson.js';
 // EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）
@@ -164,6 +167,17 @@ export const jsonStore = {
       return { id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: now };
     },
     list: ({ limit = 50 } = {}) => { const db = seedIfEmpty(); return (db.object_feedbacks || []).slice(-limit).reverse().map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at })); },
+  },
+  managementPreferences: {
+    read(actor) {
+      if(!validManageId(actor))return {ok:false,code:'invalid_actor'};
+      try{const db=fs.existsSync(DB_PATH)?JSON.parse(fs.readFileSync(DB_PATH,'utf8')):emptyDb();if(!db||typeof db!=='object'||Array.isArray(db))throw Error('corrupt');const rows=db.owner_preferences??[];if(!Array.isArray(rows))throw Error('corrupt');const row=rows.find(r=>r.owner_id===managementPartition(actor)&&r.id==='state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),actor):emptyManagement(actor);return {ok:true,state:structuredClone(state),snapshot:managementSnapshot(state)};}catch{return {ok:false,code:'storage_error',status:503};}
+    },
+    compareAndSet(input) {
+      if(!validManageId(input?.actor))return {ok:false,code:'invalid_actor'};
+      if(process.env.MANAGE_JSON_ISOLATED_TEST!=='1')return {ok:false,code:'manage.sqlite_required',status:503};
+      try{return withFileLock(DB_PATH,()=>{const db=fs.existsSync(DB_PATH)?JSON.parse(fs.readFileSync(DB_PATH,'utf8')):emptyDb();if(!db||typeof db!=='object'||Array.isArray(db))throw Error('corrupt');db.owner_preferences??=[];if(!Array.isArray(db.owner_preferences))throw Error('corrupt');const partition=managementPartition(input.actor);const row=db.owner_preferences.find(r=>r.owner_id===partition&&r.id==='state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),input.actor):emptyManagement(input.actor);const result=commitManagement(state,input);if(result.ok&&result.changed){const next={owner_id:partition,id:'state',text:'',created_at:row?.created_at??result.state.updatedAt,updated_at:result.state.updatedAt,management_state_json:JSON.stringify(result.state)};db.owner_preferences=db.owner_preferences.filter(r=>!(r.owner_id===partition&&r.id==='state'));db.owner_preferences.push(next);const written=persistStateAtomic(DB_PATH,db);if(!written.ok)return {ok:false,code:'storage_error',status:503};}return result;});}catch{return {ok:false,code:'storage_error',status:503};}
+    },
   },
   explicitPrefs: {
     create: ({ id, ownerId, text, createdAt, updatedAt }) => {

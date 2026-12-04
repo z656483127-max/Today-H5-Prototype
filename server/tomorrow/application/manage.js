@@ -1,77 +1,59 @@
-// L4 owner management facade. Existing feedback file owns durable operations; existing preference port owns text.
-import {createHash} from 'node:crypto';
+import {store as storePort} from '../../store/index.js';
+// L4 management: the new StorePort CAS is the sole management preference/grant authority.
+// Existing feedback JSON contains accepted queue/projection status only; replay checks authoritative receipts.
 import {defaultFeedbackStore} from '../feedback.js';
 import {storeForOwner} from '../authn/ownerStore.js';
-import {upsertPref} from '../preferences.js';
 import {recordFeedbackSaved} from '../../store/eventCommands.js';
-export const CAPABILITIES=Object.freeze(['briefs.enabled','briefs.schedule','preferences.edit','memory.edit']);
-const canonical=v=>{const walk=x=>{if(x===null||typeof x==='string'||typeof x==='boolean')return x;if(typeof x==='number'&&Number.isFinite(x))return x;if(Array.isArray(x))return Array.from(x,walk);if(x&&Object.getPrototypeOf(x)===Object.prototype)return Object.fromEntries(Object.keys(x).sort().map(k=>[k,walk(x[k])]));throw Error('invalid JSON');};return JSON.stringify(walk(v));};
-const hash=v=>createHash('sha256').update(canonical(v)).digest('hex');
-const failure=(code,status=400)=>({ok:false,code,status});
-const validKey=v=>typeof v==='string'&&!['__proto__','constructor','prototype'].includes(v)&&/^[A-Za-z0-9._-]{1,100}$/.test(v);
-export function createManageService({feedback=defaultFeedbackStore,ownerStore=storeForOwner,project=recordFeedbackSaved,now=Date.now,env=process.env}={}) {
- const on=()=>env.MANAGE_BYPASS==='1';
- const prefIdOf=actor=>'manage-pref-'+hash(actor).slice(0,32);
- const snapshot=(actor,store,state)=>{const row=store.explicitPrefs.get(prefIdOf(actor));if(row&&row.ownerId!==actor)throw Error('owner mismatch');const content={text:row?.text??''};return {owner:actor,schemaVersion:'manage/1',version:state.version,contentHash:hash({schemaVersion:'manage/1',content}),content,updatedAt:row?.updatedAt??null};};
- function read(actor){if(!on())return {enabled:false};if(!validKey(actor))return failure('invalid_actor');try{const f=feedback(),r=f.manageRead(actor);if(!r.ok)return r;const store=ownerStore(actor);return {ok:true,snapshot:snapshot(actor,store,r.state),capabilities:CAPABILITIES.map(capabilityId=>({capabilityId,owner:actor,state:r.state.capabilities[capabilityId]?.state??'unknown',scope:'self',version:r.state.capabilities[capabilityId]?.version??0,updatedAt:r.state.capabilities[capabilityId]?.updatedAt??null,basis:r.state.capabilities[capabilityId]?.basis??null,...(['briefs.enabled','briefs.schedule'].includes(capabilityId)?{applySupported:false,note:'unsupported_owner_scope: legacy briefs are globally shared'}:capabilityId==='memory.edit'?{applySupported:false,note:'existing memory editor remains delegated; management grant is not yet enforced there'}:{applySupported:true})})),operations:Object.values(r.state.operations),editChannels:{memory:'/api/tomorrow/memory',preferences:'/api/tomorrow/preferences'}};}catch{return failure('storage_error',503);}}
+import {MANAGEMENT_CAPABILITIES,canonicalJson,manageHash,validManageId} from '../../store/managementPreferences.js';
+export const CAPABILITIES=MANAGEMENT_CAPABILITIES;
+const fail=(code,status=400)=>({ok:false,code,status});
+export function createManageService({feedback=defaultFeedbackStore,ownerStore=storeForOwner,project=recordFeedbackSaved,now=Date.now,env=process.env,briefCatalog=()=>storePort.briefs.list()}={}){
+ const enabled=()=>env.MANAGE_BYPASS==='1';
+ function read(actor){if(!enabled())return {enabled:false};if(!validManageId(actor))return fail('invalid_actor');try{const r=ownerStore(actor).managementPreferences.read(actor);if(!r.ok)return r;const f=feedback().manageRead(actor);if(!f.ok)return f;return {ok:true,snapshot:r.snapshot,capabilities:CAPABILITIES.map(capabilityId=>({capabilityId,owner:actor,state:r.state.capabilities[capabilityId]?.state??'unknown',scope:'self',version:r.state.capabilities[capabilityId]?.version??0,updatedAt:r.state.capabilities[capabilityId]?.updatedAt??null,basis:r.state.capabilities[capabilityId]?.basis??null,applySupported:capabilityId!=='memory.edit'})),operations:Object.values(f.state.operations),editChannels:{memory:'/api/tomorrow/memory',preferences:'/api/tomorrow/manage'}};}catch{return fail('storage_error',503);}}
  function write(actor,input){
- if(!on())return {enabled:false};if(!validKey(actor)||!input||!validKey(input.operationId))return failure('invalid_input');
+ if(!enabled())return {enabled:false};if(!validManageId(actor)||!input||!validManageId(input.operationId))return fail('invalid_input');
  try{
- if(Object.keys(input).some(k=>!['type','action','operationId','capabilityId','state','expectedVersion','expectedHash','content','targetType','targetId','targetVersion'].includes(k))||input.content&&Object.keys(input.content).some(k=>k!=='text'))return failure('unknown_field');
- const f=feedback(),store=ownerStore(actor),digest=hash(input),at=new Date(now()).toISOString();
- const result=f.manageCommit(actor,state=>{
-  const prior=state.operations[input.operationId];if(prior)return prior.digest===digest?{result:{...prior,replayed:true}}:{error:failure('operation_conflict',409)};
-  if(input.type==='grant'){
-   if(!CAPABILITIES.includes(input.capabilityId)||!['granted','revoked'].includes(input.state))return {error:failure('unknown_capability')};
-   const old=state.capabilities[input.capabilityId];if(input.expectedVersion!==(old?.version??0))return {error:failure('version_conflict',409)};
-   state.capabilities[input.capabilityId]={state:input.state,version:(old?.version??0)+1,updatedAt:at,basis:'user_explicit'};
-  }else if(input.type==='preferences'||input.action==='adjust'){
-   if(state.capabilities['preferences.edit']?.state!=='granted')return {error:failure('capability_denied',403)};
-   if(typeof input.content?.text!=='string'||!input.content.text.trim()||Array.from(input.content.text).length>500)return {error:failure('invalid_content')};
-   const current=snapshot(actor,store,state);if(input.expectedVersion!==current.version||input.expectedHash!==current.contentHash)return {error:{...failure('version_conflict',409),current}};
-  }else if(!['useful','not-interested','report'].includes(input.action))return {error:failure('unsupported_action')};
-  if(input.type!=='grant'&&input.type!=='preferences'){
-   if(input.targetType!=='task'||!validKey(input.targetId))return {error:failure('unsupported_target')};
-   const target=store.tasks.get(input.targetId);if(!target)return {error:failure('target_not_found',404)};
-   const version=target.version??target.updatedAt??target.createdAt;if(version===undefined||input.targetVersion!==version)return {error:failure('version_conflict',409)};
-  }
-  const operation={operationId:input.operationId,digest,input,status:input.type==='grant'?'applied':'queued',createdAt:at};state.operations[input.operationId]=operation;return {result:operation};
- });
- if(!result.ok)return result;const op=result.result;return {ok:true,status:op.status==='queued'?202:200,operation:op};
- }catch{return failure('storage_error',503);}
+ if(Object.keys(input).some(k=>!['type','action','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion','content','briefId','enabled','schedule','targetType','targetId','targetVersion'].includes(k)))return fail('unknown_field');
+ const port=ownerStore(actor),authority=port.managementPreferences;
+ if(['grant','preferences','brief'].includes(input.type)){
+  const fields={grant:['type','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion'],preferences:['type','operationId','content','expectedVersion','expectedHash'],brief:['type','operationId','briefId','enabled','schedule','expectedVersion','expectedHash']};
+  if(Object.keys(input).some(key=>!fields[input.type].includes(key)))return fail('unknown_field');
+  let payload;if(input.type==='grant')payload={type:'grant',capabilityId:input.capabilityId,state:input.state,expectedCapabilityVersion:input.expectedCapabilityVersion};
+  else if(input.type==='preferences'){if(!input.content||Object.keys(input.content).some(k=>k!=='text'))return fail('invalid_content');payload={type:'preferences',text:input.content.text};}
+  else {if(!briefCatalog().some(brief=>brief.id===input.briefId))return fail('brief_not_found',404);payload={type:'brief',briefId:input.briefId,...(Object.hasOwn(input,'enabled')?{enabled:input.enabled}:{}),...(Object.hasOwn(input,'schedule')?{schedule:input.schedule}:{})};}
+  const r=authority.compareAndSet({actor,operationId:input.operationId,expectedVersion:input.expectedVersion,expectedHash:input.expectedHash,payload,nowMs:now()});return r.ok?{ok:true,status:200,snapshot:r.snapshot,receipt:r.receipt,replayed:r.replayed}:r;
+ }
+ if(!['useful','not-interested','adjust','report'].includes(input.action))return fail('unsupported_action');
+ if(input.targetType!=='task'||!validManageId(input.targetId))return fail('unsupported_target');
+ const digest=manageHash(input),f=feedback();
+ const existing=f.manageRead(actor);if(!existing.ok)return existing;const prior=existing.state.operations[input.operationId];if(prior)return prior.digest===digest?{ok:true,status:prior.status==='queued'?202:200,operation:{...prior,replayed:true}}:fail('operation_conflict',409);
+ const target=port.tasks.get(input.targetId);if(!target)return fail('target_not_found',404);if((target.version??target.updatedAt??target.createdAt)!==input.targetVersion)return fail('version_conflict',409);
+ if(input.action==='adjust'){
+  if(!input.content||Object.keys(input.content).some(k=>k!=='text')||typeof input.content.text!=='string'||!input.content.text.trim()||Array.from(input.content.text).length>500)return fail('invalid_content');
+  const current=authority.read(actor);if(!current.ok)return current;if(current.state.capabilities['preferences.edit']?.state!=='granted')return fail('capability_denied',403);if(input.expectedVersion!==current.snapshot.version||input.expectedHash!==current.snapshot.contentHash)return {...fail('version_conflict',409),current:current.snapshot};
+ }
+ const committed=f.manageCommit(actor,state=>{const old=state.operations[input.operationId];if(old)return old.digest===digest?{result:{...old,replayed:true}}:{error:fail('operation_conflict',409)};const operation={operationId:input.operationId,digest,input:structuredClone(input),authority:'manage/2',status:'queued',createdAt:new Date(now()).toISOString()};state.operations[input.operationId]=operation;return {result:operation};});return committed.ok?{ok:true,status:202,operation:committed.result}:committed;
+ }catch{return fail('storage_error',503);}
  }
  function process(actor,operationId){
- if(!on())return {enabled:false};if(!validKey(actor)||!validKey(operationId))return failure('invalid_input');
- try{const f=feedback(),store=ownerStore(actor);
- const before=f.manageRead(actor);if(!before.ok)return before;const pending=before.state.operations[operationId];
- let recorded=null;
- if(pending?.status==='queued'&&pending.input.type!=='preferences'&&pending.input.action!=='adjust'){
-  const input=pending.input,target=store.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)return failure('version_conflict',409);
-  const kind=input.action==='not-interested'?'not_interested':'rating';
-  recorded=f.recordFeedback({actor,feedbackId:'manage-'+hash([actor,operationId]),taskId:input.targetId,theme:null,kind,...(kind==='rating'?{rating:input.action==='useful'?'up':'down'}:{})},{project});
-  if(!recorded.ok)return recorded;
- }
- return f.manageCommit(actor,state=>{
- const op=state.operations[operationId];if(!op)return {error:failure('not_found',404)};if(op.status!=='queued')return {result:op};const input=op.input;
- if(input.type==='preferences'||input.action==='adjust'){
-  if(state.capabilities['preferences.edit']?.state!=='granted'){op.status='capability_denied';return {result:op};}
-  if(input.action==='adjust'){const target=store.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion){op.status='version_conflict';return {result:op};}}
-  const current=snapshot(actor,store,state),desired={text:input.content.text.trim()};
-  if(current.version!==input.expectedVersion||current.contentHash!==input.expectedHash){op.status='version_conflict';return {result:op};}
-  // Fail closed on ambiguous lost acknowledgements; no content-equality shortcut around CAS.
-  if(current.contentHash!==hash({schemaVersion:'manage/1',content:desired})){
-   if(current.version!==input.expectedVersion||current.contentHash!==input.expectedHash){op.status='version_conflict';return {result:op};}
-   const row=store.explicitPrefs.get(prefIdOf(actor));const saved=row?upsertPref(store,{actor,text:desired.text,id:prefIdOf(actor)}):store.explicitPrefs.create({id:prefIdOf(actor),ownerId:actor,text:desired.text});
-   if(!saved.ok)return {error:failure('preference_write_failed',503)};
-   // The existing owner preference port remains the sole text authority.
-  }
-  state.version++;op.status='applied';
+ if(!enabled())return {enabled:false};if(!validManageId(actor)||!validManageId(operationId))return fail('invalid_input');
+ try{const port=ownerStore(actor),f=feedback(),loaded=f.manageRead(actor);if(!loaded.ok)return loaded;const op=loaded.state.operations[operationId];if(!op)return fail('not_found',404);if(op.status!=='queued')return {ok:true,result:op};const input=op.input;
+ if(manageHash(input)!==op.digest)return fail('operation_conflict',409);
+ if(op.authority!=='manage/2')return fail('version_conflict',409);
+ let outcome;
+ if(input.action==='adjust'){
+  const receipt=port.managementPreferences.read(actor);if(!receipt.ok)return receipt;
+  // A durable new-authority receipt, not coincidental equal text, proves this exact operation applied.
+  const payload={type:'preferences',text:input.content.text};const durable=receipt.state.receipts[operationId];
+  if(!durable){const target=port.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)outcome=fail('version_conflict',409);}
+  if(!outcome)outcome=port.managementPreferences.compareAndSet({actor,operationId,expectedVersion:input.expectedVersion,expectedHash:input.expectedHash,payload,receiptContext:{sourceDigest:op.digest},nowMs:now()});
  }else{
-  const target=store.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion){op.status='version_conflict';return {result:op};}
-  op.status='applied';op.feedbackId=recorded.feedback.feedbackId;op.negativeSample=input.action==='report';op.thresholdChanged=false;
+  const target=port.tasks.get(input.targetId);if(!target||(target.version??target.updatedAt??target.createdAt)!==input.targetVersion)outcome=fail('version_conflict',409);
+  else {const kind=input.action==='not-interested'?'not_interested':'rating';outcome=f.recordFeedback({actor,feedbackId:'manage-'+manageHash([actor,operationId]),taskId:input.targetId,theme:null,kind,...(kind==='rating'?{rating:input.action==='useful'?'up':'down'}:{})},{project});}
  }
- op.updatedAt=new Date(now()).toISOString();return {result:op};
- });}catch{return failure('storage_error',503);}
+ if(!outcome.ok&&outcome.code!=='version_conflict'&&outcome.code!=='capability_denied')return outcome;
+ return f.manageCommit(actor,state=>{const pending=state.operations[operationId];if(!pending)return {error:fail('not_found',404)};if(pending.digest!==op.digest)return {error:fail('operation_conflict',409)};if(pending.status!=='queued')return {result:pending};pending.status=outcome.ok?'applied':outcome.code;pending.updatedAt=new Date(now()).toISOString();if(outcome.receipt)pending.receipt=outcome.receipt;if(outcome.feedback)pending.feedbackId=outcome.feedback.feedbackId;if(input.action==='report'){pending.negativeSample=true;pending.thresholdChanged=false;}return {result:pending};});
+ }catch{return fail('storage_error',503);}
  }
  return {read,write,process};
 }
