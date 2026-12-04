@@ -1,0 +1,329 @@
+<!-- 任务：采集前端三页（任务 #2）- 数据源管理页 / 日期：2026-12-04 / 数据来源：GET /api/tomorrow/collect/sources -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据源管理</title>
+<style>
+  :root {
+    --color-bg:#f2f2f7;
+    --color-ink:#1d1d1f;
+    --color-ink-2:#6e6e73;
+    --color-brand:#0071e3;
+    --text-sm:13px;
+    --text-xs:11px;
+    --radius:10px;
+    --color-card:#ffffff;
+    --color-border:#e5e5ea;
+    --color-success:#34c759;
+    --color-muted:#8e8e93;
+    --text-lg:20px;
+    --text-md:16px;
+    --text-base:15px;
+    --gap-xs:6px;
+    --gap-sm:8px;
+    --gap-md:12px;
+    --gap-lg:16px;
+    --pad-sm:10px;
+    --pad-md:12px;
+    --pad-lg:16px;
+    --max-width:720px;
+    --card-min:160px;
+    --dot-size:8px;
+    --radius-sm:8px;
+    --opacity-dim:0.62;
+    --border-width:1px;
+    --line-height:1.55;
+    --font-stack:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0;
+    background:var(--color-bg);
+    color:var(--color-ink);
+    font-family:var(--font-stack);
+    font-size:var(--text-base);
+    line-height:var(--line-height);
+  }
+  .page {
+    max-width:var(--max-width);
+    margin:0 auto;
+    padding:var(--pad-lg);
+  }
+  .page-head h1 {
+    margin:0;
+    font-size:var(--text-lg);
+    line-height:var(--line-height);
+  }
+  .page-head p {
+    margin:var(--gap-xs) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+  }
+  /* 组件：统计条 */
+  .stat-bar {
+    display:flex;
+    flex-wrap:wrap;
+    gap:var(--gap-md);
+    margin-top:var(--gap-lg);
+    padding:var(--pad-md) var(--pad-lg);
+    background:var(--color-card);
+    border:var(--border-width) solid var(--color-border);
+    border-radius:var(--radius);
+  }
+  .stat {
+    flex:1;
+    min-width:var(--card-min);
+    display:flex;
+    flex-direction:column;
+    gap:var(--gap-xs);
+  }
+  .stat-num {
+    font-size:var(--text-lg);
+    font-weight:700;
+    color:var(--color-ink);
+  }
+  .stat-label {
+    font-size:var(--text-xs);
+    color:var(--color-ink-2);
+  }
+  /* 组件：源列表 */
+  .source-list {
+    display:flex;
+    flex-direction:column;
+    gap:var(--gap-lg);
+    margin-top:var(--gap-lg);
+  }
+  .source-group-title {
+    margin:0 0 var(--gap-md);
+    font-size:var(--text-md);
+  }
+  .source-group-title span {
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+  }
+  .source-cards {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(var(--card-min), 1fr));
+    gap:var(--gap-md);
+  }
+  /* 组件：源卡片 */
+  .source-card {
+    background:var(--color-card);
+    border:var(--border-width) solid var(--color-border);
+    border-radius:var(--radius);
+    padding:var(--pad-md);
+    display:flex;
+    flex-direction:column;
+    gap:var(--gap-sm);
+  }
+  .source-card.is-reserved {
+    opacity:var(--opacity-dim);
+    background:var(--color-bg);
+  }
+  .source-name {
+    font-size:var(--text-base);
+    font-weight:700;
+  }
+  .source-meta {
+    display:flex;
+    align-items:center;
+    gap:var(--gap-sm);
+    flex-wrap:wrap;
+  }
+  .kind-badge {
+    font-size:var(--text-xs);
+    color:var(--color-brand);
+    border:var(--border-width) solid var(--color-brand);
+    border-radius:var(--radius-sm);
+    padding:var(--gap-xs) var(--gap-sm);
+  }
+  .status {
+    display:inline-flex;
+    align-items:center;
+    gap:var(--gap-xs);
+    font-size:var(--text-xs);
+    color:var(--color-ink-2);
+  }
+  .status-dot {
+    width:var(--dot-size);
+    height:var(--dot-size);
+    border-radius:50%;
+    background:var(--color-muted);
+    flex-shrink:0;
+  }
+  .status-dot.is-active {
+    background:var(--color-success);
+  }
+  .source-note {
+    margin:0;
+    font-size:var(--text-sm);
+    color:var(--color-ink-2);
+  }
+  /* 组件：暂无数据 */
+  .empty {
+    margin-top:var(--gap-lg);
+    padding:var(--pad-lg);
+    text-align:center;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    background:var(--color-card);
+    border:var(--border-width) solid var(--color-border);
+    border-radius:var(--radius);
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- 组件：页面标题 [开始] -->
+  <header class="page-head">
+    <h1>数据源管理</h1>
+    <p>查看各数据源的采集状态</p>
+  </header>
+  <!-- 组件：页面标题 [结束] -->
+
+  <!-- 组件：统计条 [开始] -->
+  <section class="stat-bar" id="statBar" aria-label="统计">
+    <div class="stat">
+      <span class="stat-num" id="statTotal">—</span>
+      <span class="stat-label">总计</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" id="statH5">—</span>
+      <span class="stat-label">可采集</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" id="statMock">—</span>
+      <span class="stat-label">演示</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num" id="statReserved">—</span>
+      <span class="stat-label">预留</span>
+    </div>
+  </section>
+  <!-- 组件：统计条 [结束] -->
+
+  <!-- 组件：源列表 [开始] -->
+  <div class="source-list" id="sourceList"></div>
+  <!-- 组件：源列表 [结束] -->
+
+  <!-- 组件：暂无数据 [开始] -->
+  <div class="empty" id="emptyState" hidden>暂无数据</div>
+  <!-- 组件：暂无数据 [结束] -->
+</main>
+
+<script>
+async function apiGet(path) { try { const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
+
+const GROUP_ORDER = [
+  { kind: 'h5', title: 'H5 可采集', badge: 'H5' },
+  { kind: 'mock', title: '演示', badge: '演示' },
+  { kind: 'native', title: '原生预留', badge: '原生预留' }
+];
+
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.textContent = (value === undefined || value === null || value === '') ? '—' : String(value);
+  }
+}
+
+function createStatusDot(status) {
+  const wrap = document.createElement('span');
+  wrap.className = 'status';
+  const dot = document.createElement('span');
+  dot.className = 'status-dot' + (status === 'active' ? ' is-active' : '');
+  wrap.appendChild(dot);
+  if (status === 'reserved') {
+    wrap.appendChild(document.createTextNode('即将支持'));
+  }
+  return wrap;
+}
+
+function createSourceCard(source, badgeText) {
+  // 组件：源卡片
+  const card = document.createElement('article');
+  card.className = 'source-card' + (source.status === 'reserved' ? ' is-reserved' : '');
+  const name = document.createElement('div');
+  name.className = 'source-name';
+  name.textContent = source.name || '';
+  card.appendChild(name);
+  const meta = document.createElement('div');
+  meta.className = 'source-meta';
+  const badge = document.createElement('span');
+  badge.className = 'kind-badge';
+  badge.textContent = badgeText;
+  meta.appendChild(badge);
+  meta.appendChild(createStatusDot(source.status));
+  card.appendChild(meta);
+  if (source.note) {
+    const note = document.createElement('p');
+    note.className = 'source-note';
+    note.textContent = source.note;
+    card.appendChild(note);
+  }
+  return card;
+}
+
+function createSourceGroup(group, sources) {
+  // 组件：源分组
+  const section = document.createElement('section');
+  section.appendChild(document.createComment(' 组件：源分组 [开始] '));
+  const title = document.createElement('h2');
+  title.className = 'source-group-title';
+  title.textContent = group.title + ' ';
+  const count = document.createElement('span');
+  count.textContent = String(sources.length);
+  title.appendChild(count);
+  section.appendChild(title);
+  const grid = document.createElement('div');
+  grid.className = 'source-cards';
+  sources.forEach(function (source) {
+    grid.appendChild(document.createComment(' 组件：源卡片 [开始] '));
+    grid.appendChild(createSourceCard(source, group.badge));
+    grid.appendChild(document.createComment(' 组件：源卡片 [结束] '));
+  });
+  section.appendChild(grid);
+  section.appendChild(document.createComment(' 组件：源分组 [结束] '));
+  return section;
+}
+
+function render(data) {
+  const statBar = document.getElementById('statBar');
+  const sourceList = document.getElementById('sourceList');
+  const emptyState = document.getElementById('emptyState');
+  if (!data || !Array.isArray(data.sources)) {
+    statBar.hidden = true;
+    sourceList.hidden = true;
+    emptyState.hidden = false;
+    return;
+  }
+  emptyState.hidden = true;
+  statBar.hidden = false;
+  sourceList.hidden = false;
+  setText('statTotal', data.total);
+  setText('statH5', data.h5);
+  setText('statMock', data.mock);
+  setText('statReserved', data.reserved);
+  sourceList.replaceChildren();
+  GROUP_ORDER.forEach(function (group) {
+    const groupSources = data.sources.filter(function (source) {
+      return source && source.kind === group.kind;
+    });
+    if (groupSources.length > 0) {
+      sourceList.appendChild(createSourceGroup(group, groupSources));
+    }
+  });
+}
+
+async function init() {
+  const data = await apiGet('/api/tomorrow/collect/sources');
+  render(data);
+}
+
+init();
+</script>
+</body>
+</html>
