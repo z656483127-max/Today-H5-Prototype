@@ -90,6 +90,11 @@
       ':root{',
       '--color-bg:#f2f2f7;--color-ink:#1d1d1f;--color-ink-2:#6e6e73;--color-brand:#0071e3;',
       '--text-sm:13px;--text-xs:11px;--radius:10px;',
+      '--radius-card:16px;--radius-btn:10px;--radius-badge:6px;',
+      '--shadow-card:0 2px 12px rgba(0,0,0,0.06);',
+      '--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;',
+      '--text-title:20px;--text-card-title:17px;',
+      '--transition-fast:150ms ease-out;--transition-med:200ms ease-out;',
       '--accent-sky:#0a84ff;--accent-teal:#64d2ff;--accent-cyan:#32ade6;--accent-amber:#ff9f0a;',
       '--accent-rose:#ff375f;--accent-emerald:#30d158;--accent-indigo:#5e5ce6;--accent-red:#ff453a;',
       '--accent-green:#34c759;--accent-slate:#8e8e93;--accent-orange:#ff6a00;',
@@ -98,8 +103,8 @@
       '--gap-xs:6px;--gap-sm:8px;--gap-md:12px;--gap-lg:16px;--pad-sm:10px;--pad-md:12px;--pad-lg:16px;',
       '--radius-sm:8px;--line-height:1.55;--font-stack:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;',
       '}',
-      '[data-theme="dark"]{--color-bg:#000000;--color-ink:#f5f5f7;--color-ink-2:#a1a1a6;--color-card:#1c1c1e;--color-border:#38383a;}',
-      '.card-v2{background:var(--color-card);color:var(--color-ink);border:1px solid var(--color-border);border-radius:var(--radius);padding:var(--pad-lg);font-family:var(--font-stack);font-size:var(--text-base);line-height:var(--line-height);box-sizing:border-box;}',
+      '[data-theme="dark"]{--color-bg:#000000;--color-ink:#f5f5f7;--color-ink-2:#a1a1a6;--color-card:#1c1c1e;--color-border:#38383a;--shadow-card:0 2px 12px rgba(0,0,0,0.35);}',
+      '.card-v2{background:var(--color-card);color:var(--color-ink);border:1px solid var(--color-border);border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:var(--pad-lg);font-family:var(--font-stack);font-size:var(--text-base);line-height:var(--line-height);box-sizing:border-box;}',
       '.card-v2 *{box-sizing:border-box;}',
       '.card-v2-surface-gradient{background:linear-gradient(var(--card-v2-gradient-angle,135deg),var(--card-v2-gradient-from),var(--card-v2-gradient-to));}',
       '.card-v2-header,.card-v2-title{font-size:var(--text-lg);font-weight:700;}',
@@ -121,7 +126,7 @@
       '.card-v2-table th,.card-v2-table td{border:1px solid var(--color-border);padding:var(--pad-sm);text-align:left;}',
       '.card-v2-progress{font-size:var(--text-sm);}.card-v2-progress-track{height:8px;background:var(--color-bg);border-radius:var(--radius-sm);overflow:hidden;margin-top:var(--gap-xs);}',
       '.card-v2-progress-fill{height:100%;background:var(--color-brand);}',
-      '.card-v2-badge,.card-v2-chip{display:inline-block;font-size:var(--text-xs);padding:2px 8px;border-radius:var(--radius-sm);border:1px solid var(--color-border);color:var(--color-ink-2);}',
+      '.card-v2-badge,.card-v2-chip{display:inline-block;font-size:var(--text-xs);padding:2px 8px;border-radius:var(--radius-badge);border:1px solid var(--color-border);color:var(--color-ink-2);}',
       '.card-v2-divider{border:none;border-top:1px solid var(--color-border);margin:var(--gap-sm) 0;}',
       '.card-v2-link{color:var(--color-brand);font-size:var(--text-sm);}',
       '.card-v2-image{max-width:100%;border-radius:var(--radius-sm);}',
@@ -133,7 +138,7 @@
       '.card-v2-news-row{padding:var(--pad-md);border:1px solid var(--color-border);border-radius:var(--radius);}',
       '.card-v2-news-title{font-weight:700;font-size:var(--text-base);}',
       '.card-v2-news-desc{font-size:var(--text-sm);color:var(--color-ink-2);}',
-      '.card-v2-news-meta{font-size:var(--text-xs);color:var(--color-muted);}',
+      '.card-v2-news-meta{font-size:var(--text-xs);color:var(--color-ink-2);}',
       '.card-v2-stage-badge{display:inline-flex;gap:var(--gap-sm);align-items:center;font-size:var(--text-sm);}',
       '.card-v2-dot-streak{display:flex;gap:var(--gap-xs);}',
       '.card-v2-dot{width:10px;height:10px;border-radius:50%;background:var(--color-border);}',
@@ -143,17 +148,25 @@
       '.card-v2-spark-bar{flex:1;background:var(--color-brand);border-radius:2px 2px 0 0;min-height:2px;}',
       '.card-v2-expandable summary{cursor:pointer;font-size:var(--text-sm);font-weight:700;}',
       '.card-v2-actions{display:flex;flex-wrap:wrap;gap:var(--gap-sm);}',
-      '.card-v2-action{font-size:var(--text-sm);padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--color-brand);background:var(--color-card);color:var(--color-brand);cursor:pointer;}',
+      '.card-v2-action{font-size:var(--text-sm);padding:8px 12px;border-radius:var(--radius-btn);border:1px solid var(--color-brand);background:var(--color-card);color:var(--color-brand);cursor:pointer;transition:background-color var(--transition-fast),opacity var(--transition-med),transform var(--transition-fast);}',
+      '.card-v2-action:hover{background:var(--color-bg);}',
+      '.card-v2-action:active{transform:scale(0.98);}',
+      '.card-v2-action:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px;}',
       '.card-v2-action.is-primary{background:var(--color-brand);color:#ffffff;}',
+      '.card-v2-action.is-primary:hover{background:var(--color-brand);opacity:0.88;}',
       '.card-v2-action.is-red{border-color:var(--accent-red);color:var(--accent-red);}',
       '.card-v2-action.is-red.is-primary{background:var(--accent-red);color:#ffffff;}',
       '.card-v2-action-icon{padding:8px;min-width:36px;}',
       '.card-v2-density-coarse .card-v2-action{min-height:44px;}',
       '.card-v2-density-coarse .card-v2-feedback-btn{min-height:44px;}',
       '.card-v2-feedback{display:flex;flex-wrap:wrap;gap:var(--gap-sm);margin-top:var(--gap-md);}',
-      '.card-v2-feedback-btn{font-size:var(--text-xs);padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--color-border);background:var(--color-card);color:var(--color-ink-2);cursor:pointer;}',
+      '.card-v2-feedback-btn{font-size:var(--text-xs);padding:6px 10px;border-radius:var(--radius-btn);border:1px solid var(--color-border);background:var(--color-card);color:var(--color-ink-2);cursor:pointer;transition:background-color var(--transition-fast),opacity var(--transition-med),transform var(--transition-fast);}',
+      '.card-v2-feedback-btn:hover{background:var(--color-bg);}',
+      '.card-v2-feedback-btn:active{transform:scale(0.98);}',
+      '.card-v2-feedback-btn:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px;}',
+      '.card-v2-feedback-btn:disabled{opacity:0.6;cursor:default;}',
       '.card-v2-feedback-note{font-size:var(--text-xs);color:var(--color-ink-2);margin-top:var(--gap-sm);}',
-      '.card-v2-updated{font-size:var(--text-xs);color:var(--color-muted);}',
+      '.card-v2-updated{font-size:var(--text-xs);color:var(--color-ink-2);}',
       '.card-v2-unknown{padding:var(--pad-md);border:1px dashed var(--color-danger);border-radius:var(--radius-sm);font-size:var(--text-sm);color:var(--color-danger);}',
       '.card-v2-accent-sky{--card-v2-accent:var(--accent-sky);}.card-v2-accent-teal{--card-v2-accent:var(--accent-teal);}',
       '.card-v2-accent-cyan{--card-v2-accent:var(--accent-cyan);}.card-v2-accent-amber{--card-v2-accent:var(--accent-amber);}',
@@ -162,8 +175,7 @@
       '.card-v2-accent-green{--card-v2-accent:var(--accent-green);}.card-v2-accent-slate{--card-v2-accent:var(--accent-slate);}',
       '.card-v2-accent-orange{--card-v2-accent:var(--accent-orange);}',
       '@media (prefers-reduced-motion: reduce){.card-v2 *{transition:none !important;}}',
-      '.card-v2-action,.card-v2-feedback-btn{transition:opacity 200ms ease;}',
-      '.card-v2-action:hover,.card-v2-feedback-btn:hover{opacity:0.8;}'
+      '.card-v2-action:disabled{opacity:0.6;cursor:default;}'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -198,10 +210,11 @@
     var style = node.style;
     var allowed = ['accent', 'tone', 'fontSizePx', 'radiusPx', 'gapPx', 'opacity', 'lineHeight', 'letterSpacingEm', 'color', 'backgroundColor', 'theme', 'density'];
     var keys = Object.keys(style);
+    // CARD-SCHEMA rev3 分层拒绝：未知【样式】属性 fail-soft——只丢该属性、记 unknown、
+    // 其余样式照常应用、卡片照常渲染；结构/块/动作未知仍 fail-closed（见 renderCard）。
     for (var i = 0; i < keys.length; i++) {
       if (allowed.indexOf(keys[i]) === -1) {
-        recordUnknown(ctx, '未知样式属性：' + keys[i]);
-        return false;
+        recordUnknown(ctx, '未知样式属性已丢弃：' + keys[i]);
       }
     }
     if (style.accent !== undefined) {
@@ -412,6 +425,8 @@
       if (extra.suggestions) { body.suggestions = extra.suggestions; }
       if (extra.type) { body.type = extra.type; }
     }
+    // 即时视觉反馈：点击后立刻显示“发送中…”并禁用，避免静默与重复点击；结果分支随后改写文案。
+    if (button) { button.textContent = '发送中…'; button.disabled = true; }
     var result = await apiPost(FEEDBACK_URL, body);
     if (result === null) {
       if (button) { button.textContent = '待接线'; button.disabled = true; }
@@ -882,6 +897,15 @@
     }
     if (card.manifestVersion !== undefined && card.manifestVersion !== MANIFEST_VERSION) {
       recordUnknown(ctx, 'manifestVersion 不符');
+    }
+    // CARD-SCHEMA rev3 校验顺序：先结构/块/动作（fail-closed）→ 后样式（fail-soft）。
+    // 结构 fail-closed：sections 存在但不是数组 → 整卡拒绝（与非对象/超限同一 fallback）。
+    if (card.sections !== undefined && !Array.isArray(card.sections) && !Array.isArray(card.blocks)) {
+      recordUnknown(ctx, '章节结构不合法：sections 不是数组');
+      fallback.appendChild(makeEl('div', 'card-v2-unknown', '卡片结构不合法'));
+      fallback.unknown = ctx.unknown;
+      fallback.unknownBlocks = ctx.unknownBlocks;
+      return fallback;
     }
     buildActionMap(card.actions, ctx);
     var theme = card.theme === 'dark' || card.theme === 'light' ? card.theme : 'light';
