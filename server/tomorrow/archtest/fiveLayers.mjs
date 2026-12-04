@@ -79,7 +79,8 @@ addFiles(2, ['judge/storeContext']);
 addFiles(2, ['judge/classify/index']);
 addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
 additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
-addFiles(4, ['application/cardActions']);
+addFiles(4, ['application/cardActions', 'application/manage']);
+additions.set('app/api/tomorrow/manage/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
 addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);
