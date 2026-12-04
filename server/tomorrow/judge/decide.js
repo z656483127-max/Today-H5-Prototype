@@ -9,6 +9,7 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
+import { withStoreProfile } from './storeContext.js';
 import { readTaskSignals } from '../readModels/notificationHold.js';
 import { taskSuppression } from './notificationPolicy.js';
 export { notificationHoldForTask } from '../readModels/notificationHold.js';
@@ -101,11 +102,12 @@ export function judgeWithState(tags, state) {
 const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
 
 // 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
-export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], brakeReviews = new Map(), now = Date.now(), wakeStore = createWakeStore() }) {
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], brakeReviews = new Map(), now = Date.now(), wakeStore = createWakeStore(), profileStore, env = process.env }) {
+  const profileInput = withStoreProfile({}, {actor,nowMs:now,store:profileStore,env});
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
-    actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
+    ...profileInput, actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
     state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
