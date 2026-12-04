@@ -12,7 +12,7 @@ const PUBLIC_PATHS = ['/api/health'];
 // /tomorrow.html first and 302s unauthenticated requests to /login; only
 // a live session reaches this rewrite, which serves the account-injected
 // page via the existing authenticated entry route.
-const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html', '/collect-sources.html', '/collect-status.html', '/health-mock.html', '/card-v2-preview.html', '/manage.html']);
+const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html', '/collect-sources.html', '/collect-status.html', '/health-mock.html', '/card-v2-preview.html', '/manage.html', '/batch-feed.html']);
 // Page protection: these paths never require a session.
 // /share/* is the public read-only share page (app/share/[token]); it is
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
