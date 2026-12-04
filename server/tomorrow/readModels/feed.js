@@ -14,7 +14,7 @@ import { savedResultFacts } from '../evidenceChain.js';
 import { createRelationStore } from '../relationGraph.js';
 import { feedRelationAdvice } from '../application/relationCost.js';
 
-export function readFeedInputs(actor, stateHeader) {
+export function readFeedInputs(actor, stateHeader, {history = false} = {}) {
   let suppressionRules;
   try {
     suppressionRules = createSuppressionStore().list(actor, { includeRevoked: false }).rules;
@@ -26,13 +26,13 @@ export function readFeedInputs(actor, stateHeader) {
   const explicitState = parseStateHeader(stateHeader);
   const taskStore = storeForOwner(actor);
   const routedMode = candidatePipelineEnabled();
-  const routed = routedMode ? readRoutedTasks({ actor, taskStore, now: Date.now(), limit: 50 }) : null;
+  const routed = routedMode ? readRoutedTasks({ actor, taskStore, now: Date.now(), limit: history ? Number.MAX_SAFE_INTEGER : 50 }) : null;
   if (routed && !routed.ok) return { ok: false, body: { ok: false, object: 'error', code: routed.code, message: routed.message } };
   const fbSnapshot = defaultFeedbackStore().fresh();
   if (fbSnapshot?.error) return { ok: false, body: { ok: false, object: 'error', code: 'feedback.storage_error', message: '无法读取反馈与任务状态，请稍后重试' } };
-  const all = routedMode ? routed.tasks : taskStore.tasks.list({ limit: 50 });
+  const all = routedMode ? routed.tasks : taskStore.tasks.list({ limit: history ? -1 : 50 });
   const tasks = all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
-  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState };
+  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState, ...(history ? {history:true} : {}) };
 }
 
 // Read day state, preferences and calendar once per request, after mandatory notification checks.
@@ -57,6 +57,7 @@ export function readJudgedFeed(input, brakeReviews) {
   const items = ranked.items.map(decision => {
     const task = taskById.get(decision.id);
     return { ...decision, title: task.name, source: String(task.description || ''), brief: savedResultFacts(task),
+      ...(input.history ? {taskVersion:task.version??task.updatedAt??task.createdAt??null,createdAt:task.createdAt} : {}),
       feedbackItems: fbSnapshot.listFeedback({ actor, taskId: task.id }) };
   });
   return {
