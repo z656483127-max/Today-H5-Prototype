@@ -17,7 +17,7 @@
 | **② 判断 Judge** | 🟡 半刀（离线底座 ✅，生产未接） | 特征专项 **38/38**；老 31 例冻结集 29 精确一致+2 项已批准差异 | ✅ **判断契约 5 件 rev3**（INPUT-MAP/EVIDENCE-VERSION/BYPASS-EVAL/ADOPT-ROLLBACK/PERIPHERAL-INPUTS） | ✅ 5 语义特征单实现（importance/urgency/novelty/actionability/evidenceStatus）+ 离线对照 CLI（`FEATURE_BYPASS` 默认关）；unknown 三态不吞 | 生产 judge4 没接 unknown；没有采用开关/生产特征库/线上回滚器；独立冻结评估集未建（30–50 例自评集=A-K14） |
 | **③ 分类 Classify** | 🟡 半刀（契约+旁路 ✅，打标器缺） | 分类专项 **14/14**（640 种有效组合+8 类反例） | ✅ **CLASSIFY-MAP v2**（4 轴+6 组路由表+P5 保守映射：仅 now→now，其余 unknown） | ✅ 4 轴校验+组合路由+unknown 进待确认+冷却 nThreshold（`CLASSIFY_BYPASS` 默认关） | 没有 NLP 自动打标（裸文本→unknown，将来接模型）；路由只出建议（executed:false），生产采用没做 |
 | **④ 生成 Generate** | ❌ 缺整刀（机制已逆向，契约没写） | 无专项（run-p5 覆盖生成器基础） | ❌ 无（**下一步先定契约**） | 现状=确定性投影生成（早报/卡片）+模板库；Today 真身已破解：builder→bundler→内容寻址（bundle{hash,bytes}）→沙箱宿主，未复刻 | 生成契约（builder/bundler/内容寻址/沙箱）→ 旁路实现 → LLM 文案 |
-| **⑤ 存储 Store** | 🟡 半刀 | db-check / parity / smoke 覆盖 | ❌ 无独立契约（**下一步先定契约**） | SQLite 12+ 表+迁移；原始样本（events/journal）有；中间层（记忆/摘要/画像 userFacts）部分；呈现层（批次/卡片）有 | 三层结构契约+画像闭环（样本→memorySummary→userFacts→回喂判断层） |
+| **⑤ 存储 Store** | 🟡 半刀 | db-check / parity / smoke 覆盖 | ✅ STORE-MAP v1 已写（三层+画像闭环+旁路开关），实现待做 | SQLite 12+ 表+迁移；原始样本（events/journal）有；中间层（记忆/摘要/画像 userFacts）部分；呈现层（批次/卡片）有 | 三层结构契约+画像闭环（样本→memorySummary→userFacts→回喂判断层） |
 | **⑥ 管理 Manage** | 🟡 半刀 | feedback/偏好相关用例在 p5 全量内 | 无独立契约（散落在能力/偏好/反馈） | capabilities 部分（feature-flags 28 项）、偏好哈希版本、反馈回流（H3 影子回流+7 天降档） | 连接器授权 6 态状态机（A16，A 级字节证据在手，P1）；反馈三维+12 码 |
 | **⑦ 呈现 Present** | ✅ 基本有 | smoke/浏览器回归 13 条 | 批次/manifest/卡片 schema 按实测对齐（A 级） | beta H5（public/tomorrow.html）批次流+卡片+多入口 ✅ | **FINAL-GAP-LIST A 层 31 项**（批次 1 主攻：文档生成接通/三态补齐/卡片 7 要素/批次流重排/简报三件套/白名单/意图路由/灵感面板/性格六档…） |
 | 横向·实时（WS） | 🟡 协议 A/帧 C | — | ws-ticket fixture 有 | 票据有、事件流未接 | WS 实时帧（主进程黑盒，P1-11） |
