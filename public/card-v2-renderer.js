@@ -16,6 +16,7 @@
   // 反馈唯一入口（docs/api/report-entry.md）：旧 /api/tomorrow/manage/feedback 路由不存在，禁止再调。
   var MANAGE_URL = '/api/tomorrow/manage';
   var ADJUST_MAX_LENGTH = 2000; // CARD-SCHEMA feedback.adjustMaxLength（契约上限；服务端写口另有更严实现，失败时如实展示）
+  var hostContextWarned = false; // 第二参误传 hostContext 时只 warn 一次
   // [结束] 常量 VERSION
 
   // [开始] 常量 ACCENTS（11 个色板）
@@ -294,6 +295,7 @@
       // 宿主上下文（P1-5）：taskId/taskVersion 是任务权威版本（不是 card.version）/ onFeedback 回调
       hostContext: null,
       reportTarget: null,
+      reportTargetState: null,
       manageSnapshot: null
     };
   }
@@ -640,23 +642,57 @@
   }
   // [结束] 函数 renderActionRefs
 
-  // [开始] 函数 feedbackTarget（P1-5：报告类反馈只认宿主传入的任务权威版本；card.version 不得当任务版本）
-  function feedbackTarget(card, hostContext) {
+  // [开始] 函数 resolveTaskId（任务 id 来源放宽：hostContext.taskId/targetId → evidence.sources 数组或单对象/{type:'task',id}）
+  function resolveTaskId(card, hostContext) {
     if (!isPlainObject(hostContext)) { return null; }
-    var taskId = typeof hostContext.taskId === 'string' && hostContext.taskId ? hostContext.taskId : null;
-    if (!taskId && isPlainObject(card.evidence) && Array.isArray(card.evidence.sources)) {
-      var sources = card.evidence.sources;
-      for (var i = 0; i < sources.length; i++) {
-        var source = sources[i];
-        if (isPlainObject(source) && typeof source.taskId === 'string' && source.taskId) { taskId = source.taskId; break; }
-        if (isPlainObject(source) && source.type === 'task' && typeof source.id === 'string' && source.id) { taskId = source.id; break; }
-      }
+    var direct = hostContext.taskId !== undefined ? hostContext.taskId : hostContext.targetId;
+    if (typeof direct === 'string' && direct) { return direct; }
+    if (typeof direct === 'number' && Number.isFinite(direct)) { return String(direct); }
+    if (!isPlainObject(card.evidence)) { return null; }
+    var sources = card.evidence.sources;
+    if (isPlainObject(sources) || typeof sources === 'string') { sources = [sources]; } // 兼容单对象/字符串来源
+    if (!Array.isArray(sources)) { return null; }
+    for (var i = 0; i < sources.length; i++) {
+      var source = sources[i];
+      if (!isPlainObject(source)) { continue; }
+      if (typeof source.taskId === 'string' && source.taskId) { return source.taskId; }
+      if (typeof source.taskId === 'number' && Number.isFinite(source.taskId)) { return String(source.taskId); }
+      if (source.type === 'task' && typeof source.id === 'string' && source.id) { return source.id; }
+      if (typeof source.targetId === 'string' && source.targetId) { return source.targetId; }
     }
-    if (!taskId) { return null; }
-    if (hostContext.taskVersion === undefined || hostContext.taskVersion === null) { return null; } // 版本未知 → 禁用
-    return { taskId: taskId, taskVersion: hostContext.taskVersion };
+    return null;
+  }
+  // [结束] 函数 resolveTaskId
+
+  // [开始] 函数 feedbackTargetState（P1-5 诊断：hostContext / taskVersion / taskId 三条件分别给出原因）
+  // 返回 {target:{taskId,taskVersion}|null, reason:'host_context_missing'|'task_version_missing'|'task_version_invalid'|'task_id_missing'}
+  function feedbackTargetState(card, hostContext) {
+    if (!isPlainObject(hostContext)) { return { target: null, reason: 'host_context_missing' }; }
+    var version = hostContext.taskVersion;
+    if (version === undefined || version === null) { return { target: null, reason: 'task_version_missing' }; }
+    var validVersion = (typeof version === 'number' && Number.isFinite(version)) || (typeof version === 'string' && version.length > 0);
+    if (!validVersion) { return { target: null, reason: 'task_version_invalid' }; }
+    var taskId = resolveTaskId(card, hostContext);
+    if (!taskId) { return { target: null, reason: 'task_id_missing' }; }
+    return { target: { taskId: taskId, taskVersion: version }, reason: '' };
+  }
+  // [结束] 函数 feedbackTargetState
+
+  // [开始] 函数 feedbackTarget（兼容旧调用：启用时返回 target，否则 null）
+  function feedbackTarget(card, hostContext) {
+    return feedbackTargetState(card, hostContext).target;
   }
   // [结束] 函数 feedbackTarget
+
+  // [开始] 函数 feedbackDisabledText（按原因给出可操作提示，不再一律“版本未知”）
+  function feedbackDisabledText(reason) {
+    if (reason === 'host_context_missing') { return '未提供 hostContext：反馈已禁用（宿主需传 hostContext.taskId + taskVersion）'; }
+    if (reason === 'task_version_missing') { return '版本未知：反馈已禁用（宿主需传 hostContext.taskVersion）'; }
+    if (reason === 'task_version_invalid') { return '任务版本不合法：反馈已禁用（需 number 或非空字符串）'; }
+    if (reason === 'task_id_missing') { return '缺少任务 id：反馈已禁用（宿主需传 hostContext.taskId，或卡片 evidence.sources 携带 taskId）'; }
+    return '反馈已禁用：缺少宿主上下文';
+  }
+  // [结束] 函数 feedbackDisabledText
 
   // [开始] 函数 newOperationId（客户端唯一 operationId，每次提交生成）
   function newOperationId() {
@@ -730,8 +766,9 @@
   async function postFeedback(action, extra, ctx, button) {
     var target = ctx.reportTarget;
     if (!target) {
-      markFeedback(ctx, '版本未知，反馈未提交（需宿主提供 hostContext.taskVersion）', true);
-      notifyHost(ctx, { action: action, accepted: false, done: false, reason: 'version_unknown' });
+      var reason = (ctx.reportTargetState && ctx.reportTargetState.reason) || 'host_context_missing';
+      markFeedback(ctx, feedbackDisabledText(reason) + '，未提交', true);
+      notifyHost(ctx, { action: action, accepted: false, done: false, reason: reason });
       return false;
     }
     var body = {
@@ -805,6 +842,7 @@
     var labels = { useful: '有用', not_interested: '不感兴趣', adjust: '调整', report: '反馈问题' };
     var actions = { useful: 'useful', not_interested: 'not-interested', adjust: 'adjust', report: 'report' };
     var disabled = !ctx.reportTarget;
+    var disabledReason = (ctx.reportTargetState && ctx.reportTargetState.reason) || 'host_context_missing';
     FEEDBACK_KINDS.forEach(function (kind) {
       var btn = makeEl('button', 'card-v2-feedback-btn', labels[kind]);
       btn.type = 'button';
@@ -813,7 +851,7 @@
       if (disabled) {
         btn.disabled = true;
         btn.setAttribute('aria-disabled', 'true');
-        btn.title = '版本未知，反馈已禁用';
+        btn.title = feedbackDisabledText(disabledReason);
       }
       if (kind === 'useful' || kind === 'not_interested') {
         btn.addEventListener('click', function () { if (!disabled) { postFeedback(actions[kind], null, ctx, btn); } });
@@ -853,7 +891,7 @@
     });
     if (disabled) {
       note.hidden = false;
-      note.textContent = '版本未知：反馈已禁用（宿主需传入 hostContext.taskVersion）';
+      note.textContent = feedbackDisabledText(disabledReason);
     }
     wrap.appendChild(note);
     return wrap;
@@ -1288,7 +1326,9 @@
     var evidence = isPlainObject(card.evidence) ? card.evidence : null;
     if (!evidence) { return null; }
     var basis = Array.isArray(evidence.basis) ? evidence.basis : [];
-    var sources = Array.isArray(evidence.sources) ? evidence.sources : [];
+    var sources = evidence.sources;
+    if (isPlainObject(sources) || typeof sources === 'string') { sources = [sources]; } // 兼容单对象/字符串来源
+    if (!Array.isArray(sources)) { sources = []; }
     var uncertainty = isPlainObject(evidence.uncertainty) ? evidence.uncertainty : null;
     var items = uncertainty && Array.isArray(uncertainty.items) ? uncertainty.items : [];
     if (basis.length === 0 && sources.length === 0 && items.length === 0 && !(uncertainty && uncertainty.recorded === true)) { return null; }
@@ -1354,9 +1394,23 @@
     // hostContext = { taskId, taskVersion, onFeedback, manageSnapshot? }；taskVersion 缺失 → 反馈按钮灰掉
     var hostSlots = hostSlotsOrOptions;
     var hostContext = maybeHostContext;
-    if (isPlainObject(hostSlotsOrOptions) && (Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostContext') || Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostSlots'))) {
-      hostSlots = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostSlots') ? hostSlotsOrOptions.hostSlots : undefined;
-      hostContext = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostContext') ? hostSlotsOrOptions.hostContext : maybeHostContext;
+    if (isPlainObject(hostSlotsOrOptions)) {
+      var optionKeys = Object.keys(hostSlotsOrOptions);
+      var wrappedOptions = optionKeys.indexOf('hostContext') !== -1 || optionKeys.indexOf('hostSlots') !== -1;
+      var contextKeys = ['taskVersion', 'taskId', 'targetId', 'onFeedback', 'manageSnapshot'];
+      var looksLikeHostContext = !wrappedOptions && optionKeys.some(function (key) { return contextKeys.indexOf(key) !== -1; });
+      if (wrappedOptions) {
+        hostSlots = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostSlots') ? hostSlotsOrOptions.hostSlots : undefined;
+        hostContext = Object.prototype.hasOwnProperty.call(hostSlotsOrOptions, 'hostContext') ? hostSlotsOrOptions.hostContext : maybeHostContext;
+      } else if (looksLikeHostContext) {
+        // 兼容宿主误把 hostContext 当第二参：按 hostContext 处理，避免被当 hostSlots 整卡拒绝
+        hostSlots = undefined;
+        hostContext = hostSlotsOrOptions;
+        if (!hostContextWarned && typeof console !== 'undefined' && console.warn) {
+          hostContextWarned = true;
+          console.warn('[card-v2] renderCard 第二参疑似 hostContext（未用 {hostContext:...} 包装），已按 hostContext 处理；推荐 renderCard(card, {hostSlots, hostContext})');
+        }
+      }
     }
     var ctx = createContext(card);
     ctx.hostContext = isPlainObject(hostContext) ? hostContext : null;
@@ -1410,7 +1464,8 @@
     var slotActionObjs = collectSlotActions(slots.actions, ctx);
     if (slotActionObjs === null) { return rejectCard(); }
     // P1-5：报告类反馈只认 hostContext.taskVersion（card.version 是迁移版本，不能当任务版本）
-    ctx.reportTarget = feedbackTarget(card, ctx.hostContext);
+    ctx.reportTargetState = feedbackTargetState(card, ctx.hostContext);
+    ctx.reportTarget = ctx.reportTargetState.target;
     // 结构/块/动作/槽位全部通过后，才进入样式层（样式未知 fail-soft，只丢属性并继续渲染）
     var theme = 'light';
     if (card.theme !== undefined) {
@@ -1455,8 +1510,31 @@
   }
   // [结束] 函数 renderCard
 
+  // [开始] 函数 renderEnvelope（卡片 API 新信封 {card, taskVersion} → DOM；taskVersion 自动进 hostContext）
+  // 宿主取 GET/POST /api/generate/v1/card 的响应直接传入；taskVersion 是任务权威版本，不是 card.version。
+  // 409 语义：card_v2.task_version_unavailable / task_version_conflict 由宿主 fetch 层处理（未拿到信封时不要渲染半张卡）。
+  function renderEnvelope(envelope, options) {
+    ensureStyle();
+    var opts = isPlainObject(options) ? options : {};
+    if (!isPlainObject(envelope) || !isPlainObject(envelope.card)) {
+      var failed = makeEl('article', 'card-v2');
+      failed.setAttribute('data-theme', 'light');
+      failed.appendChild(makeEl('div', 'card-v2-unknown', '卡片信封不合法：缺少 card'));
+      failed.unknown = ['卡片信封不合法：缺少 card'];
+      failed.unknownBlocks = [];
+      return failed;
+    }
+    var hostContext = isPlainObject(opts.hostContext) ? Object.assign({}, opts.hostContext) : {};
+    if (envelope.taskVersion !== undefined && envelope.taskVersion !== null && !Object.prototype.hasOwnProperty.call(hostContext, 'taskVersion')) {
+      hostContext.taskVersion = envelope.taskVersion;
+    }
+    return renderCard(envelope.card, { hostSlots: opts.hostSlots, hostContext: hostContext });
+  }
+  // [结束] 函数 renderEnvelope
+
   var CardV2Renderer = {
     renderCard: renderCard,
+    renderEnvelope: renderEnvelope,
     renderNode: function (node, hostSlots) {
       ensureStyle();
       var ctx = createContext({ id: '', version: 1, kind: '' });
@@ -1479,6 +1557,8 @@
     renderFeedback: renderFeedback,
     resolveSlots: resolveSlots,
     resolveFeedbackTarget: feedbackTarget,
+    resolveFeedbackTargetState: feedbackTargetState,
+    resolveTaskId: resolveTaskId,
     ACCENTS: ACCENTS,
     ADJUST_MAX_LENGTH: ADJUST_MAX_LENGTH,
     VERSION: VERSION
