@@ -72,3 +72,9 @@ export async function generateArtifact(input,{env=process.env,...options}={}){
  const saved=readArtifact(owner,hash,options);return saved.ok?{ok:true,artifact:saved.artifact,meta:saved.meta,alreadyExists:raced,template:template?TEMPLATES[template]:null}:saved;
  }catch(error){return fail(String(error.message),'generate.failed');}
 }
+
+// Shared card-only projection: no artifact persistence, model call or flag escalation.
+export function generateCardJson(payload,{env=process.env,...options}={}){
+ if(env.CARD_SCHEMA_V2!=='1')return {ok:false,code:'card_v2.disabled',status:404};
+ return adaptCardV2(payload,options);
+}
