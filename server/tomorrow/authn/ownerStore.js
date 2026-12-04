@@ -15,6 +15,7 @@ export function storeForOwner(actor) {
   if (!authnEnabled()) return store;
   if (!actor || storeBackend !== 'sqlite') throw new Error('Owner store unavailable');
   return {
+    managementPreferences: {read: () => store.managementPreferences.read(actor), compareAndSet: input => store.managementPreferences.compareAndSet({...input,actor})},
     tasks: {
       ...store.tasks,
       create: (input) => store.tasks.create({ ...input, ownerId: actor }),

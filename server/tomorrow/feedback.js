@@ -156,12 +156,14 @@ export function loadState(filePath) {  if (!fs.existsSync(filePath)) return { ok
     || parsed.pendingFeedbacks.some((p) => !p?.feedback?.feedbackId || !p.feedback.actor))) {
     return { ok: false, code: 'corrupt', message: 'invalid pending feedbacks' };
   }
+  if(parsed.management!==undefined&&(!parsed.management||typeof parsed.management!=='object'||Array.isArray(parsed.management)||Object.values(parsed.management).some(m=>!m||!Number.isSafeInteger(m.version)||m.version<0||!m.capabilities||typeof m.capabilities!=='object'||Array.isArray(m.capabilities)||!m.operations||typeof m.operations!=='object'||Array.isArray(m.operations))))return {ok:false,code:'corrupt',message:'invalid management state'};
   return {
     ok: true,
     state: {
       version: STATE_VERSION,
       feedbacks: Array.isArray(parsed.feedbacks) ? parsed.feedbacks : [],
       pendingFeedbacks: parsed.pendingFeedbacks ?? [],
+      management: parsed.management ?? {},
       taskStates: Array.isArray(parsed.taskStates) ? parsed.taskStates : [],
       // M07：qualityLogs 读侧缺省 {}（旧文件无此域安全读）
       qualityLogs: parsed.qualityLogs && typeof parsed.qualityLogs === 'object' && !Array.isArray(parsed.qualityLogs) ? parsed.qualityLogs : {},
@@ -265,6 +267,7 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
         version: STATE_VERSION,
         feedbacks: r.state.feedbacks.slice(),
         pendingFeedbacks: r.state.pendingFeedbacks.slice(),
+        management: structuredClone(r.state.management ?? {}),
         taskStates: r.state.taskStates.slice(),
         qualityLogs: { ...r.state.qualityLogs }, // M07：与反馈域同锁同原子写
       };
@@ -313,6 +316,8 @@ export function createFeedbackStore({ filePath = resolveStatePath(), now = Date.
   const restoreTaskState = ({ taskId, actor }) => setTaskState({ taskId, actor, state: 'pending' });
 
   return {
+    manageRead(actor) {const r=read();return r.ok?{ok:true,state:structuredClone(r.state.management?.[actor]??{version:0,capabilities:{},operations:{}})}:r;},
+    manageCommit(actor, transform) {return commit(next=>{next.management??={};const current=next.management[actor]??{version:0,capabilities:{},operations:{}};const outcome=transform(current);if(outcome?.error)return {error:outcome.error};next.management[actor]=current;return {result:outcome?.result};});},
     filePath,
 
     // 每次读磁盘，反映真实健康状态（不含缓存）

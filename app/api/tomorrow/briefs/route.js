@@ -1,3 +1,4 @@
+import {resolveManagedBriefs} from '@/server/tomorrow/application/managedBriefs';
 import { readBriefBatch } from '@/server/tomorrow/application/taskBriefs';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
@@ -21,6 +22,8 @@ export function GET(request) {
         .then(result => Response.json(result.body, { status: result.status }));
     }
     const now = new Date();
+    const managed=resolveManagedBriefs(actor,{nowMs:now.getTime(),trigger:query.get('trigger')==='scheduled'?'scheduled':'manual'});
+    if(managed.ok===false)return Response.json({object:'error',code:managed.code},{status:managed.status??503});
     const timeZone = new URL(request.url).searchParams.get('timeZone') || undefined;
     let calendar;
     try { calendar = briefDayFormatter(timeZone); } catch {
@@ -36,6 +39,7 @@ export function GET(request) {
       dayState,
       nowText: now.toISOString(),
       calendar,
+      ...(managed.enabled===true?{enabled:managed.allowed}:{}),
     });
     return {
       object: 'briefs',
@@ -43,6 +47,7 @@ export function GET(request) {
       evening,
       health,
       generatedAt: now.toISOString(),
+      ...(managed.enabled===true?{management:{version:managed.version,briefs:managed.briefs}}:{}),
     };
   });
 }

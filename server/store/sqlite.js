@@ -1,3 +1,4 @@
+import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
 // EVIDENCE: A —— 表结构与实测一致；node:sqlite 已在 Next 服务端实测可用
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
@@ -238,6 +239,18 @@ export const sqliteStore = {
     list: ({ limit = 50 } = {}) => {
       const db = ensure();
       return cached(db, 'SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
+    },
+  },
+  managementPreferences: {
+    read(actor) {
+      if(!validManageId(actor))return {ok:false,code:'invalid_actor'};
+      try{const row=ensure().prepare('SELECT management_state_json FROM owner_preferences WHERE owner_id=? AND id=?').get(managementPartition(actor),'state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),actor):emptyManagement(actor);return {ok:true,state:structuredClone(state),snapshot:managementSnapshot(state)};}catch{return {ok:false,code:'storage_error',status:503};}
+    },
+    compareAndSet(input) {
+      if(!validManageId(input?.actor))return {ok:false,code:'invalid_actor'};const db=ensure();
+      try{db.exec('BEGIN IMMEDIATE');const partition=managementPartition(input.actor);const row=db.prepare('SELECT management_state_json FROM owner_preferences WHERE owner_id=? AND id=?').get(partition,'state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),input.actor):emptyManagement(input.actor);const result=commitManagement(state,input);
+      if(result.ok&&result.changed)db.prepare('INSERT INTO owner_preferences(owner_id,id,text,created_at,updated_at,management_state_json) VALUES (?,?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET management_state_json=excluded.management_state_json,updated_at=excluded.updated_at').run(partition,'state','',result.state.updatedAt,result.state.updatedAt,JSON.stringify(result.state));db.exec('COMMIT');return result;
+      }catch{try{db.exec('ROLLBACK');}catch{}return {ok:false,code:'storage_error',status:503};}
     },
   },
   ownerPrefs: {
