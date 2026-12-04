@@ -1,0 +1,365 @@
+{
+  "enabled": true,
+  "mode": "offline",
+  "timeZone": "America/Tijuana",
+  "generatedAt": "2026-12-05T10:00:00.000Z",
+  "fixedNowMs": 1796464800000,
+  "total": 3,
+  "distribution": {
+    "importance": {
+      "unknown": 3
+    },
+    "urgency": {
+      "no_deadline": 3
+    },
+    "novelty": {
+      "unknown": 3
+    },
+    "actionability": {
+      "unknown": 3
+    },
+    "evidenceStatus": {
+      "missing": 3
+    }
+  },
+  "rows": [
+    {
+      "id": "both-wrong",
+      "title": "虚构事项A",
+      "dueAt": null,
+      "disposition": "pending",
+      "features": {
+        "importance": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "no_importance_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "urgency": {
+          "value": "no_deadline",
+          "basis": "rule",
+          "reasons": [
+            "explicit_no_deadline"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "novelty": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_scope_or_comparison_hash"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "actionability": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_or_invalid_action_inputs"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "evidenceStatus": {
+          "value": "missing",
+          "basis": "rule",
+          "reasons": [
+            "no_valid_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        }
+      },
+      "bindings": {
+        "basis": "rule",
+        "inputFingerprint": "e132d09ab9df81d9778be6b73a8ef9f7e95028e86ec08196231be2c6db2b3c0b",
+        "ruleVersion": "features.v2",
+        "evaluatedAt": "2026-12-05T10:00:00.000Z",
+        "validUntil": null
+      }
+    },
+    {
+      "id": "improved",
+      "title": "虚构事项B",
+      "dueAt": null,
+      "disposition": "pending",
+      "features": {
+        "importance": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "no_importance_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "urgency": {
+          "value": "no_deadline",
+          "basis": "rule",
+          "reasons": [
+            "explicit_no_deadline"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "novelty": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_scope_or_comparison_hash"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "actionability": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_or_invalid_action_inputs"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "evidenceStatus": {
+          "value": "missing",
+          "basis": "rule",
+          "reasons": [
+            "no_valid_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        }
+      },
+      "bindings": {
+        "basis": "rule",
+        "inputFingerprint": "605e7736eaafd75a909f71621c3e150b4d2f25b82d02bdf0c1eb2cabf75414b0",
+        "ruleVersion": "features.v2",
+        "evaluatedAt": "2026-12-05T10:00:00.000Z",
+        "validUntil": null
+      }
+    },
+    {
+      "id": "shape",
+      "title": "虚构事项C",
+      "dueAt": null,
+      "disposition": "pending",
+      "features": {
+        "importance": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "no_importance_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "urgency": {
+          "value": "no_deadline",
+          "basis": "rule",
+          "reasons": [
+            "explicit_no_deadline"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "novelty": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_scope_or_comparison_hash"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "actionability": {
+          "value": "unknown",
+          "basis": "rule",
+          "reasons": [
+            "missing_or_invalid_action_inputs"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        },
+        "evidenceStatus": {
+          "value": "missing",
+          "basis": "rule",
+          "reasons": [
+            "no_valid_evidence"
+          ],
+          "evidenceRef": [],
+          "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+          "ruleVersion": "features.v2",
+          "evaluatedAt": "2026-12-05T10:00:00.000Z",
+          "validUntil": null
+        }
+      },
+      "bindings": {
+        "basis": "rule",
+        "inputFingerprint": "99cdd503aa234e562aab9b6084346ff3c4892c5322486ee22a49a63ec6f71ea4",
+        "ruleVersion": "features.v2",
+        "evaluatedAt": "2026-12-05T10:00:00.000Z",
+        "validUntil": null
+      }
+    }
+  ],
+  "comparison": {
+    "snapshotMeta": {
+      "owner": "fixture",
+      "nowMs": 1796464800000,
+      "baselinePolicyVersion": "synthetic-baseline.v1",
+      "candidatePolicyVersion": "synthetic-candidate.v2"
+    },
+    "generatedAt": "2026-12-05T10:00:00.000Z",
+    "rows": [
+      {
+        "id": "both-wrong",
+        "baselinePresent": true,
+        "candidatePresent": true,
+        "baselineDecision": "keep",
+        "candidateDecision": "keep",
+        "baselineForm": "full",
+        "candidateForm": "full",
+        "attribution": []
+      },
+      {
+        "id": "improved",
+        "baselinePresent": true,
+        "candidatePresent": true,
+        "baselineDecision": "keep",
+        "candidateDecision": "drop",
+        "baselineForm": "full",
+        "candidateForm": null,
+        "attribution": []
+      },
+      {
+        "id": "shape",
+        "baselinePresent": true,
+        "candidatePresent": true,
+        "baselineDecision": "keep",
+        "candidateDecision": "reform",
+        "baselineForm": "full",
+        "candidateForm": "one",
+        "attribution": []
+      }
+    ]
+  },
+  "metrics": {
+    "baseline": {
+      "tp": 1,
+      "tn": 0,
+      "fp": 2,
+      "fn": 0,
+      "correct": 1,
+      "errors": 2,
+      "evaluated": 3,
+      "missing": 0,
+      "errorRate": 0.6666666666666666,
+      "coverage": 1
+    },
+    "candidate": {
+      "tp": 1,
+      "tn": 1,
+      "fp": 1,
+      "fn": 0,
+      "correct": 2,
+      "errors": 1,
+      "evaluated": 3,
+      "missing": 0,
+      "errorRate": 0.3333333333333333,
+      "coverage": 1
+    },
+    "changes": {
+      "improvements": 1,
+      "regressions": 0,
+      "bothWrong": 1,
+      "bothCorrect": 1,
+      "formChanges": 1,
+      "added": 0,
+      "removed": 0
+    },
+    "coverage": {
+      "totalRows": 3,
+      "labeled": 3,
+      "unlabeled": 0,
+      "unknownLabels": 0,
+      "labelOnly": 0
+    },
+    "complete": true,
+    "matched": 1,
+    "falsePos": 1,
+    "falseNeg": 0,
+    "formDiffs": 1,
+    "unlabeled": 0,
+    "unknownSamples": 0,
+    "labeledDenominator": 3,
+    "errorRate": 0.3333333333333333,
+    "errors": [
+      {
+        "id": "both-wrong",
+        "policy": "baseline",
+        "kind": "false_positive",
+        "attribution": []
+      },
+      {
+        "id": "both-wrong",
+        "policy": "candidate",
+        "kind": "false_positive",
+        "attribution": []
+      },
+      {
+        "id": "improved",
+        "policy": "baseline",
+        "kind": "false_positive",
+        "attribution": []
+      }
+    ]
+  },
+  "comparisonStatus": "supplied_policy_outputs"
+}

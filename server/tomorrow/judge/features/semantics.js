@@ -1,121 +1,123 @@
-// 5 语义特征计算（旁路评估用）——纯函数、零 IO、零模型调用。
-// 契约：server/tomorrow/judge/contract/INPUT-MAP.md（rev2）
-// 铁律：unknown 三态贯穿——"没有识别到依据"≠"不重要"；禁止 value||'low' 兜底吞 unknown。
-import { createHash } from 'node:crypto';
-
-export const IMPORTANCE_STATES = ['important', 'not_important', 'unknown'];
-export const URGENCY_STATES = ['overdue', 'due_soon', 'scheduled', 'no_deadline', 'unknown'];
-export const NOVELTY_STATES = ['first_seen', 'updated', 'duplicate', 'unknown'];
-export const ACTION_STATES = ['actionable', 'needs_info', 'unavailable', 'unknown'];
-export const EVIDENCE_STATES = ['provided', 'to_verify', 'missing', 'conflicting'];
-
-function fingerprint(input) {
-  // 确定性输入指纹：sha256(原文+截止+处置)——不用编造版本号
-  return createHash('sha256').update(String(input)).digest('hex').slice(0, 16);
+// Offline feature authority. No storage/model access; every time-dependent feature receives one clock.
+import {createHash} from 'node:crypto';
+export const RULE_VERSION = 'features.v2';
+export const IMPORTANCE_STATES = Object.freeze(['important','not_important','unknown']);
+export const URGENCY_STATES = Object.freeze(['overdue','due_soon','scheduled','no_deadline','unknown']);
+export const NOVELTY_STATES = Object.freeze(['first_seen','updated','duplicate','unknown']);
+export const ACTION_STATES = Object.freeze(['actionable','needs_info','unavailable','unknown']);
+export const EVIDENCE_STATES = Object.freeze(['provided','to_verify','missing','conflicting']);
+export function timestamp(value) {
+  if(typeof value==='number')return Number.isFinite(value)&&Math.abs(value)<=8.64e15?value:NaN;
+  if(typeof value!=='string'||!value.trim())return NaN;
+  return Date.parse(value);
 }
-
-// F1 重要性：有依据的重要 / 有依据的不重要 / unknown
-// 依据来源优先级：用户明确表达 > 关系增强 + 金额/截止规则证据 > 模型推断（本层不做）
-export function importanceFeature({ text = '', explicitStance = null, relAdvice = null, deadline = null } = {}) {
-  const t = String(text || '');
-  const basis = [];
-  // 有依据的不重要：用户明确表达（有原文证据）
-  if (explicitStance === 'not_important' || /(?:不重要|无所谓|随便|不用管|小事)/u.test(t)) {
-    return { value: 'not_important', basis: ['user_explicit'], evidenceRef: [] };
-  }
-  // 有依据的重要：用户明确表达
-  if (explicitStance === 'important' || /(?:很重要|必须|务必|一定(?:要|得)|关键)/u.test(t)) {
-    basis.push('user_explicit');
-    return { value: 'important', basis, evidenceRef: [] };
-  }
-  // 关系增强（relationAdvice：核心关系+完整→重要依据之一）
-  if (relAdvice && relAdvice.core && relAdvice.form === 'full') {
-    basis.push('relation_core');
-  }
-  // 规则证据：金额/截止关键词（有原文可定位）
-  const ruleHit = t.match(/(?:报价|合同|评审|截止|月底|报销|付款|面试|医院|考试|客户|上线|封版|交付|签约|急)/u);
-  if (ruleHit) {
-    basis.push('rule_keyword:' + ruleHit[0]);
-    return { value: 'important', basis, evidenceRef: [] };
-  }
-  // 无明确依据 → unknown（不是不重要！）
-  return { value: 'unknown', basis: [], evidenceRef: [] };
+export function clock(value) {
+  if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>8.64e15)throw new TypeError('invalid nowMs clock');
+  return value;
 }
-
-// F2 紧急性：windowOf(task, nowMs) 的语义映射（契约 rev2：实际函数是 windowOf，输入任务时间）
-export function urgencyFeature({ dueAt = null, nowMs = Date.now() } = {}) {
-  if (dueAt === null || dueAt === undefined) return { value: 'no_deadline', basis: ['no_deadline'] };
-  const due = new Date(dueAt).getTime();
-  if (Number.isNaN(due)) return { value: 'unknown', basis: ['unparseable_due'] };
-  const delta = due - nowMs;
-  if (delta < 0) return { value: 'overdue', basis: ['past_due'], deltaMs: delta };
-  if (delta <= 24 * 3600 * 1000) return { value: 'due_soon', basis: ['within_24h'], deltaMs: delta };
-  return { value: 'scheduled', basis: ['future'], deltaMs: delta };
+function canonical(value) {
+  if(value===undefined)return {$undefined:true};
+  if(typeof value==='number'&&!Number.isFinite(value))return {$number:String(value)};
+  if(Array.isArray(value))return value.map(canonical);
+  if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));
+  return value;
 }
-
-// F3 新颖性（旁路）：identityKey 只是关联依据，不是权威
-// 权威 = 当前账号 + 同对象/同主题 + 指定时间范围的历史比较 + 内容/版本差异
-export function noveltyFeature({ owner = null, identityKey = null, history = [], contentHash = null, windowMs = 7 * 24 * 3600 * 1000, nowMs = Date.now() } = {}) {
-  if (!owner || !identityKey) return { value: 'unknown', basis: ['missing_scope'] };
-  // 同账号、同 identityKey、时间窗口内的历史
-  const same = history.filter(h => {
-    const t = typeof h.observedAt === 'string' ? Date.parse(h.observedAt) : (h.observedAt || 0);
-    return h.owner === owner && h.identityKey === identityKey && Number.isFinite(t) && (nowMs - t) <= windowMs;
-  });
-  if (same.length === 0) {
-    // 无法可靠匹配（历史缺失/范围外）→ unknown；有完整历史且确实无 → first_seen
-    const hasHistoryCoverage = history.some(h => h.owner === owner);
-    if (!hasHistoryCoverage) return { value: 'unknown', basis: ['no_history_coverage'] };
-    return { value: 'first_seen', basis: ['no_match_in_window'] };
+export const inputFingerprint=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+const result=(value,reasons=[],basis='rule')=>({value,basis,reasons,evidenceRef:[]});
+export function importanceFeature({text='',explicitStance=null,relAdvice=null}={}) {
+  if(IMPORTANCE_STATES.includes(explicitStance))return result(explicitStance,['explicit_stance'],'user');
+  if(explicitStance!==null&&explicitStance!==undefined)return result('unknown',['invalid_explicit_stance']);
+  const t=String(text??'');
+  if(/(?:不是|并非|不太)(?:很)?重要/u.test(t))return result('unknown',['negated_importance']);
+  // Unresolved attribution/quotation is insufficient to call something the user's own stance.
+  if(/他说|她说|对方说|[“”「」]/u.test(t))return result('unknown',['attribution_unresolved']);
+  const positive=/(很重要|重要|必须|务必|一定(?:要|得)|关键)/u.exec(t);
+  const negative=/(不重要|无所谓|随便|不用管|小事)/u.exec(t);
+  const negatedSmall=/不是(?:什么)?小事|不算小事|并非小事/u.test(t);
+  const meaningfulNegative=negative&&!negatedSmall;
+  // Negated positive expressions are not positive evidence.
+  const meaningfulPositive=/(很重要|重要|必须|务必|一定(?:要|得)|关键)/u.test(t.replace(/不重要|不必|不用|无需|不一定/gu,''));
+  if(meaningfulPositive&&meaningfulNegative)return result('unknown',['conflicting_text_stances']);
+  if(meaningfulPositive||negatedSmall)return {...result('important',['explicit_positive'],'user'),matchedQuote:positive?.[0]||'不是小事'};
+  if(meaningfulNegative)return {...result('not_important',['explicit_negative'],'user'),matchedQuote:negative[0]};
+  if(/不急|不需要|无需|不用|没有|不是|并非/u.test(t))return result('unknown',['negated_or_ambiguous']);
+  const hit=/(报价|合同|评审|截止|月底|报销|付款|面试|医院|考试|客户|上线|封版|交付|签约|急)/u.exec(t);
+  if(hit)return {...result('important',['rule_keyword:'+hit[0]]),matchedQuote:hit[0]};
+  // Core relation alone does not establish importance; business relations may need restraint.
+  return result('unknown',[relAdvice?'relation_without_importance_evidence':'no_importance_evidence']);
+}
+// v2 explicitly uses absolute deadlines/rolling 24h, not the calendar policy windowOf.
+// Snapshot adapter supplies dueOfTask precision/grace; this does not change production ordering.
+export function urgencyFeature({dueAt,graceUntil=null,nowMs=Date.now()}={}) {
+  const now=clock(nowMs);
+  if(dueAt===null)return result('no_deadline',['explicit_no_deadline']);
+  const due=timestamp(dueAt);if(!Number.isFinite(due))return result('unknown',['missing_or_invalid_deadline']);
+  const grace=timestamp(graceUntil),effective=Number.isFinite(grace)?Math.max(due,grace):due;
+  if(now>=effective)return {...result('overdue',['deadline_reached']),deltaMs:due-now};
+  if(due-now<=86400000)return {...result('due_soon',['within_24h_or_grace']),deltaMs:due-now};
+  return {...result('scheduled',['future_deadline']),deltaMs:due-now};
+}
+export function noveltyFeature({owner=null,identityKey=null,history=[],contentHash=null,windowMs=604800000,nowMs=Date.now(),historyCoverage=null,observationId=null}={}) {
+  const now=clock(nowMs);
+  if(!owner||!identityKey||typeof contentHash!=='string'||!contentHash)return result('unknown',['missing_scope_or_comparison_hash']);
+  if(!Array.isArray(history)||!Number.isFinite(windowMs)||windowMs<=0)return result('unknown',['invalid_history']);
+  const comparable=history.filter(h=>h&&h.owner===owner&&h.identityKey===identityKey&&(!observationId||h.id!==observationId)).map(h=>({...h,time:timestamp(h.observedAt)}))
+    .filter(h=>Number.isFinite(h.time)&&h.time>=now-windowMs&&h.time<=now)
+    .sort((a,b)=>b.time-a.time||String(a.id??'').localeCompare(String(b.id??'')));
+  if(!comparable.length){
+    const c=historyCoverage;
+    const covered=c?.complete===true&&c.owner===owner&&timestamp(c.fromMs)<=now-windowMs&&timestamp(c.throughMs)>=now;
+    return result(covered?'first_seen':'unknown',[covered?'complete_window_no_match':'incomplete_history_coverage']);
   }
-  const latest = same.sort((a, b) => (b.observedAt || 0) - (a.observedAt || 0))[0];
-  if (contentHash && latest.contentHash && contentHash !== latest.contentHash) {
-    return { value: 'updated', basis: ['content_changed'] };
+  const latest=comparable[0];
+  if(typeof latest.contentHash!=='string'||!latest.contentHash)return result('unknown',['missing_historical_hash']);
+  const tied=comparable.filter(h=>h.time===latest.time);
+  if(new Set(tied.map(h=>h.contentHash)).size>1)return result('unknown',['ambiguous_latest_revision']);
+  return result(contentHash===latest.contentHash?'duplicate':'updated',[contentHash===latest.contentHash?'same_content':'content_changed']);
+}
+export function actionabilityFeature({gaps=null,toolsAvailable=null}={}) {
+  if(!Array.isArray(gaps)||typeof toolsAvailable!=='boolean'||gaps.some(g=>!g||typeof g.missing!=='boolean'))return result('unknown',['missing_or_invalid_action_inputs']);
+  const missing=gaps.filter(g=>g.missing).length;
+  if(missing)return result('needs_info',['pending_gaps:'+missing]);
+  return result(toolsAvailable?'actionable':'unavailable',[toolsAvailable?'gaps_satisfied_and_tool_available':'tool_unavailable']);
+}
+export function evidenceStatusFeature({evidence=[],nowMs=Date.now()}={}) {
+  const now=clock(nowMs);
+  if(!Array.isArray(evidence))return result('missing',['invalid_evidence_container']);
+  const rows=evidence.filter(e=>e&&typeof e==='object'&&!Array.isArray(e)&&(typeof e.quote==='string'&&e.quote.trim()||typeof e.claimKey==='string'&&e.claimKey.trim()));
+  if(!rows.length)return result('missing',['no_valid_evidence']);
+  const claims=new Map();let conflict=false;
+  for(const e of rows){
+    if(typeof e.claimKey!=='string'||e.claimValue===undefined)continue;
+    const key=JSON.stringify([e.claimKey,e.claimScope??null]);
+    const value=JSON.stringify(canonical(e.claimValue));
+    if(claims.has(key)&&claims.get(key)!==value)conflict=true;
+    claims.set(key,value);
   }
-  return { value: 'duplicate', basis: ['same_content'] };
+  if(rows.length!==evidence.length||rows.some(e=>!Number.isFinite(timestamp(e.freshUntil))||now>=timestamp(e.freshUntil)))return result('to_verify',['invalid_or_expired_freshness']);
+  if(conflict)return result('conflicting',['explicit_claim_conflict']);
+  // Provided means evidence records exist; it is not a calibrated truth probability.
+  return result('provided',['fresh_evidence_records']);
 }
-
-// F4 可行动性：≠ cap（cap=要多少精力；F4=有没有明确下一步）
-export function actionabilityFeature({ gaps = null, toolsAvailable = null } = {}) {
-  if (gaps === null || toolsAvailable === null) return { value: 'unknown', basis: ['no_input'] };
-  const missing = Array.isArray(gaps) ? gaps.filter(g => g && g.missing).length : gaps;
-  if (missing === 0 && toolsAvailable === true) return { value: 'actionable', basis: ['no_gaps', 'tools_ready'] };
-  if (missing > 0) return { value: 'needs_info', basis: ['gaps:' + missing] };
-  if (toolsAvailable === false) return { value: 'unavailable', basis: ['no_tool'] };
-  return { value: 'unknown', basis: ['indeterminate'] };
+function references(input,matchedQuote) {
+  if(!input.owner||!input.objectId||typeof input.sourceText!=='string')return [];
+  const refs=[];
+  for(const e of Array.isArray(input.evidence)?input.evidence:[]){
+    if(!e||e.owner&&e.owner!==input.owner||typeof e.quote!=='string'||!e.quote||!input.sourceText.includes(e.quote))continue;
+    if(matchedQuote&&!e.quote.includes(matchedQuote)&&!matchedQuote.includes(e.quote))continue;
+    refs.push({owner:input.owner,objectType:input.objectType||'task',objectId:input.objectId,quote:e.quote,itemRef:e.itemRef??null,occurredAt:e.occurredAt??null});
+  }
+  return refs;
 }
-
-// F5 证据状态：复用 evidence.js 的 freshUntil（不新建第二套证据真相）
-export function evidenceStatusFeature({ evidence = [] } = {}) {
-  if (!Array.isArray(evidence) || evidence.length === 0) return { value: 'missing', basis: ['no_evidence'] };
-  const nowMs = Date.now();
-  const byKey = new Map();
-  for (const e of evidence) { if (!e || !e.claimKey) continue; const k = e.claimKey; const v = e.claimValue ?? e.quote ?? 'same'; if (byKey.has(k) && byKey.get(k) !== v) { byKey.set('__conflict__', true); } else if (!byKey.has(k)) { byKey.set(k, v); } }
-  const conflicts = byKey.has('__conflict__');
-  if (conflicts) return { value: 'conflicting', basis: ['claim_conflict'] };
-  const stale = evidence.filter(e => e && e.freshUntil && new Date(e.freshUntil).getTime() < nowMs);
-  if (stale.length === evidence.length) return { value: 'to_verify', basis: ['all_stale'] };
-  if (stale.length > 0) return { value: 'to_verify', basis: ['partial_stale'] };
-  return { value: 'provided', basis: ['fresh_evidence'] };
-}
-
-// 组合特征（一次算齐 5 项 + 版本绑定）
-export function evaluateFeatures(input = {}) {
-  const nowMs = input.nowMs || Date.now();
-  const fp = fingerprint(JSON.stringify([input.text || '', input.dueAt || null, input.disposition || '']));
-  const features = {
-    importance: importanceFeature(input),
-    urgency: urgencyFeature({ dueAt: input.dueAt, nowMs }),
-    novelty: noveltyFeature(input),
-    actionability: actionabilityFeature(input),
-    evidenceStatus: evidenceStatusFeature({ evidence: input.evidence }),
-  };
-  const bindings = {
-    basis: 'rule',            // 本层纯规则；模型推断在上游落库后以 basis:'model' 传入
-    inputFingerprint: fp,
-    ruleVersion: 'features.v1',
-    evaluatedAt: new Date(nowMs).toISOString(),
-    validUntil: null,          // null ≠ 永不过期：读取时仍查输入指纹与证据新鲜度（契约 rev2）
-  };
-  return { features, bindings };
+export function evaluateFeatures(input={}) {
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new TypeError('feature input must be an object');
+  const now=clock(input.nowMs??Date.now()),{nowMs:ignored,...dependencies}=input;
+  const fp=inputFingerprint(dependencies);
+  const features={importance:importanceFeature(input),urgency:urgencyFeature({...input,nowMs:now}),novelty:noveltyFeature({...input,nowMs:now}),actionability:actionabilityFeature(input),evidenceStatus:evidenceStatusFeature({...input,nowMs:now})};
+  for(const f of Object.values(features)){
+    f.evidenceRef=references(input,f.matchedQuote);f.inputFingerprint=fp;f.ruleVersion=RULE_VERSION;f.evaluatedAt=new Date(now).toISOString();
+    const expiries=(Array.isArray(input.evidence)?input.evidence:[]).map(e=>timestamp(e?.freshUntil)).filter(Number.isFinite);
+    f.validUntil=expiries.length?new Date(Math.min(...expiries)).toISOString():null;
+  }
+  return {features,bindings:{basis:'rule',inputFingerprint:fp,ruleVersion:RULE_VERSION,evaluatedAt:new Date(now).toISOString(),validUntil:null}};
 }

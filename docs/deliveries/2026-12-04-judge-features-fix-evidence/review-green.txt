@@ -1,0 +1,31 @@
+(node:17280) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ review regression negated-small (2.9587ms)
+✔ review regression explicit-wins (0.2172ms)
+✔ review regression invalid-evidence (0.3393ms)
+✔ review regression no-content-hash (0.2057ms)
+✔ review regression future-is-not-history (0.2152ms)
+✔ review regression partial-history-not-first-seen (0.1111ms)
+✔ all features use one explicit clock including epoch zero and expiry equality (0.6174ms)
+✔ identical snapshot ignores wall clock completely (0.945ms)
+✔ evidence validates records and freshness; identical assertions do not conflict (0.2273ms)
+✔ stance conflicts and quoted third-party opinion remain unknown (0.3062ms)
+✔ novelty sorts ISO timestamps, validates coverage and requires comparison hashes (0.2184ms)
+✔ fingerprint binds feature dependencies and canonical key ordering (0.4045ms)
+✔ real task adapter reads saved evidence and rejects cross-owner records (0.9335ms)
+✔ bad gap records never authorize actionability (0.1ms)
+✔ metrics report both-wrong, improvements, regressions and form changes independently (0.6216ms)
+✔ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.3533ms)
+✔ simulator supports form-only changes but respects snapshot gates and unknown (0.1773ms)
+✔ legacy 31 cases and expected labels remain byte-frozen (0.352ms)
+✔ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (321.4983ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 432.3882
