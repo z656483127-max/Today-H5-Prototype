@@ -44,6 +44,11 @@ export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash
   if(process.env.MANAGE_BYPASS==='1'){
    if(!id)return {ok:false,code:'invalid_input',error:'id required',status:400};
    if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};
+   try {
+     const current=taskStore.managementPreferences.read(actor);if(!current.ok)return {...current,error:current.code};
+     const replay=Object.hasOwn(current.state.receipts||{},operationId);
+     if(!replay&&!listPrefs(taskStore,actor).some(row=>row.id===id))return {ok:false,code:'not_found',error:'preference not found',status:404};
+   } catch{return {ok:false,code:'storage_error',error:'preference storage unavailable',status:503};}
    const r=taskStore.managementPreferences.compareAndSet({actor,operationId,expectedVersion,expectedHash,payload:{type:'preferenceEntry',id,remove:true},nowMs:Date.now()});
    return r.ok?{ok:true,removed:true,snapshot:r.snapshot}:{...r,error:r.code};
   }
