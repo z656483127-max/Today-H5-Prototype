@@ -46,7 +46,7 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
  }else{
   let content=null;
   try{const serialized=JSON.stringify(canonical(payload));if(serialized!==undefined)content=(type==='Event'?'':type+':')+serialized;}catch{}
-  const at=iso(input.recordedAt);
+  const at=iso(input.occurredAt); // 契约：occurredAt=内容时间（发生时间）；recordedAt 是元数据不参与内容哈希
   if(content!==null&&owner&&source&&type!=='unknown'&&at){
    const parent=typeof input.parentContent==='string'?(type==='Event'?'':type+':')+input.parentContent:input.parentContent;
    const h=computeFourHashes({content,parentContent:parent,version:input.version??1,actor:owner,at});
@@ -54,7 +54,11 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
     hashes=h.hashes;
     // Reuse the identity primitive; type/source are unambiguous structured content keys.
     const key=text(input.identityKey)??hashes.contentHash;
-    identityKey=identityKeyOf({topicKey:JSON.stringify([type,source,key]),recordedDay:'nodate'});
+    // P0 修正（架构评审 2026-12-04）：
+      // ① Sample 时间维度进 identity：同值不同日=不同采样（修复时间序列被去重吞掉）
+      // ② source 保留为 identity 分量：跨来源隔离（宁可多存不误合并——有意的设计，非缺陷）
+      const dayKey = type === 'Sample' && at ? String(at).slice(0,10) : 'nodate';
+      identityKey=identityKeyOf({topicKey:JSON.stringify([type,source,key]),recordedDay:dayKey});
     id=eventIdOf(owner,identityKey);
     // Optional future handoff to existing recordEvent; never invoked by this adapter.
     if(occurredAt&&(input.version??1)===1&&input.parentContent==null)recordInput={actor:owner,channel:'system',sourceKey:identityKey,occurredAt,recordedAt:at,text:content};
