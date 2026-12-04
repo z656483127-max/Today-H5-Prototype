@@ -53,3 +53,15 @@ export function listTaskStates(actor) {
   const deferred = items.filter((x) => x.state === 'deferred').map(project);
   return { object: 'list', items, muted, deferred, counts: { muted: muted.length, deferred: deferred.length } };
 }
+
+
+export async function getTaskDetail(actor,id,stateHeader){
+  const task=getTask(actor,id);
+  if(!task)return {status:404,body:errorBody('demo.not_found','任务不存在')};
+  const {readTaskCard}=await import('./cardActions.js');
+  let current;
+  try { current=await readTaskCard(actor,id,stateHeader); }
+  catch { return {status:503,body:errorBody('card.storage_error','详情暂时不可用，请重试')}; }
+  if(current.status!==200)return current;
+  return {status:200,body:{object:'task',task:{...task,card:current.body.card}}};
+}

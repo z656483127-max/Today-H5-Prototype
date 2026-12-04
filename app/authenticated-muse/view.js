@@ -90,7 +90,9 @@ export function renderAuthenticatedMuse(source, { ownerId, username }) {
   const get = muse.indexOf(baseEnd);
   if (base < 0 || get < base) throw new Error('Unexpected Muse API functions');
   muse = replaceOnce(muse, muse.slice(base, get), '    base: function(){ return ""; },');
-  const settingsRow = '      <button class="mine-row" type="button" id="briefGen">';
+  const settingsRows = muse.match(/<button\b(?=[^>]*\bid=["']briefGen["'])[^>]*>/g) || [];
+  if (settingsRows.length !== 1) throw new Error('Expected one briefGen settings button');
+  const settingsRow = settingsRows[0];
   const accountRow = `      <button class="mine-row" type="button" data-sub="account-security" aria-controls="page-account-security">
         <span class="t">账号与安全<span class="sub">修改密码、退出登录</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
@@ -98,7 +100,9 @@ export function renderAuthenticatedMuse(source, { ownerId, username }) {
   muse = replaceOnce(muse, settingsRow, accountRow + '\n' + settingsRow);
   const subpageAnchor = '<section class="subpage" id="page-insight" hidden aria-label="照见">';
   muse = replaceOnce(muse, subpageAnchor, accountControls(username) + '\n' + subpageAnchor);
-  muse = replaceOnce(muse, '<div class="card" id="notifyCard">', '<div class="card" id="notifyCard" hidden style="display:none">');
+  const notifyTags = muse.match(/<div\b(?=[^>]*\bid=["']notifyCard["'])[^>]*>/g) || [];
+  if (notifyTags.length !== 1) throw new Error('Expected one notifyCard');
+  muse = replaceOnce(muse, notifyTags[0], notifyTags[0].replace(/>$/, ' hidden style="display:none">'));
   muse = replaceOnce(muse, '<form class="api-form" id="apiBaseForm">', '<form class="api-form" id="apiBaseForm" hidden style="display:none">');
   muse = replaceOnce(muse, '    voiceWsEnsure(); /* 全双工桥：连上走 WS 实时，连不上回落 HTTP 一轮（无感） */',
     '    /* 账号模式的语音使用已认证的 HTTP 接口。 */');

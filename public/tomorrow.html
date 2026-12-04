@@ -4542,8 +4542,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var listView = $("#taskListView"), detailView = $("#taskDetailView"), detailBody = $("#detailBody");
   var currentDetail = null;
   var BACKEND9 = ["推送","不投递","延后至免打扰结束","抑制合并","待定","隔离复核","取消","未运行","未知"];
+  var taskDetailReadRevision=0;
   function openDetail(idx){
-    showTaskDetail(S.tasks[idx]);
+    var task=S.tasks[idx], revision=++taskDetailReadRevision;
+    if(!task){ return; }
+    if(!task.remote){ showTaskDetail(task); return; }
+    return apiSend("GET","/api/tomorrow/tasks/"+encodeURIComponent(task.id)).then(function(r){
+      if(revision !== taskDetailReadRevision || document.documentElement.getAttribute("data-tab") !== "tasks"){ return; }
+      if(!r.ok || !r.data || !r.data.task){ showToast("任务详情读取失败："+apiErr(r)); return; }
+      showTaskDetail(mapTaskItem(r.data.task));
+    });
   }
   /* 任务详情补充块：来源 / 创建时间 / 相关记忆 / 处置记录。
      只用服务端真实存在的字段：创建时间、到期、完成处置时间、执行状态、推送状态、result.memoryRefs；
@@ -4601,6 +4609,65 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(alive){ alive.innerHTML = '<p class="small" style="margin:0">引用的记忆暂时读不到，稍后重试。</p>'; }
     });
   }
+  function cardActionButtons(c, attribute){
+    var contract = c && c.cardContract, elements = contract && contract.elements;
+    if(!elements || !Array.isArray(elements.actions)){ return ""; }
+    return elements.actions.filter(function(a){ return a.enabled && (a.id === "reply" || a.id === "open"); }).map(function(a){
+      return '<button class="btn btn-ghost" type="button" '+attribute+'="'+a.id+'">'+esc(a.label)+'</button>';
+    }).join("");
+  }
+  function cardDetailElements(task){
+    var e=task.cardContract && task.cardContract.elements;
+    if(!e){ return ""; }
+    var src=e.sources || {}, uncertainty=e.uncertainty || {};
+    var times=e.timing || {};
+    var timing=times.label || (times.dueAt ? fmtWhen(new Date(times.dueAt).toISOString()) : "未指定到期时间");
+    return '<div class="card" data-card-contract="1"><h3>任务核对</h3>'+
+      '<p><b>结论：</b>'+esc(e.conclusion || "未记录")+'</p>'+
+      '<p><b>依据：</b>'+esc((e.basis || []).join("；") || "未记录")+'</p>'+
+      '<p><b>还没把握的：</b>'+esc(uncertainty.recorded ? ((uncertainty.items || []).join("；") || "当前未记录不确定项") : "尚未记录，不能据此认为没有不确定性")+'</p>'+
+      '<p><b>出处：</b>'+esc(src.text || "未记录原文")+'</p>'+
+      '<p class="small">任务 '+esc(src.taskId || task.id)+' · '+esc(src.runId ? ("整理批次 "+src.runId) : "未记录整理批次")+'</p>'+
+      '<p><b>时间：</b>'+esc(timing)+'</p>'+
+      '<div class="card-actions">'+cardActionButtons(task,'data-task-card-action')+'</div></div>';
+  }
+  // Prepared is not executed. Acknowledgement records a browser report, never page-load success.
+  async function performCardAction(c,action){
+    if(c.cardActionBusy){ return false; }
+    if(action === "reply" && composerInput && composerInput.value.trim()){ showToast("输入框已有草稿，请先发送或保存，再回应任务"); return false; }
+    c.cardActionBusy=true;
+    var popup=null, receipt=null, outcome=null;
+    try {
+      if(action === "open"){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      var taskId=c.taskId || c.id;
+      var requestId="card-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+      var result=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{action:action,requestId:requestId});
+      if(!result.ok || !result.data || !result.data.receipt){ throw Error("动作未准备完成，请刷新后重试"); }
+      receipt=result.data.receipt;
+      if(receipt.type === "web.open"){
+        if(popup && !popup.closed){
+          var address=new URL(receipt.url,window.location.href);
+          if(address.protocol !== "http:" && address.protocol !== "https:"){ throw Error("链接不可打开"); }
+          popup.location.href=address.href; outcome="opened";
+        } else { outcome="blocked"; }
+      } else if(receipt.type === "chat.composer.fill"){
+        var context=receipt.replyContext || {};
+        if(context.conversationId && convById(context.conversationId)){ switchConv(context.conversationId,false); }
+        else { closeSubs(); goTab("chat"); closeDrawer(); }
+        if(!composerInput){ throw Error("输入框尚未就绪"); }
+        if(composerInput.value.trim()){ throw Error("输入框已有草稿，请先发送或保存，再回应任务"); }
+        composerInput.value="关于「"+(context.title || c.title || "这件事")+"」（任务 "+taskId+"）：";
+        autoGrow(); composerInput.focus(); outcome="filled";
+      } else { throw Error("未知卡片动作"); }
+      var ack=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{stage:"ack",receiptId:receipt.id,outcome:outcome});
+      if(!ack.ok){ showToast("操作已尝试，但回执未保存，请刷新核对"); return false; }
+      showToast(outcome === "blocked" ? "浏览器拦截了新窗口，请允许弹窗后重试" : (outcome === "filled" ? "已放入输入框，补充后再发送" : "已请求打开来源；页面是否加载成功请在新窗口核对"));
+      return outcome !== "blocked";
+    } catch(error){
+      if(popup && !outcome){ try { popup.close(); } catch(ignore){} }
+      showToast(error && error.message || "操作未完成，请重试"); return false;
+    } finally { c.cardActionBusy=false; }
+  }
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
@@ -4631,6 +4698,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         (task.remote ? '<div class="ax-block"><p class="lab">整理执行进度</p><p class="ax-line">' + (Number.isFinite(task.progress) ? task.progress + "%" : "暂无记录") + '</p></div>' : "") +
         '<div class="ax-block"><p class="lab">处理状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
       '</div>' +
+      cardDetailElements(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">相关记忆</h3><div id="taskRelatedMem"><p class="small" style="margin:0">正在核对这次任务引用了哪些记忆…</p></div></div>' +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">处置记录</h3>' +
         '<ol class="timeline">' + taskLogHtml + '</ol>' +
@@ -4638,10 +4706,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           ? '<p class="small" style="margin-top:8px">服务端目前只保留当前状态和最晚一次完成时间，更早的逐条处置历史还没开放读取，这里不补写。</p>'
           : '<p class="small" style="margin-top:8px">这是本机任务，处置记录存在本机，刷新不丢。</p>') +
       '</div>' +
-      '<div class="card layer"><h4>结论</h4><p>' + esc(task.conclusion) + '</p>' +
+      (task.cardContract ? '' : '<div class="card layer"><h4>结论</h4><p>' + esc(task.conclusion) + '</p>' +
         '<h4>依据</h4><blockquote>' + esc(task.basis) + '</blockquote>' +
         '<h4>还没把握的</h4><p>' + esc(task.uncertain || "无。") + '</p>' +
-        '<h4>出处</h4><ul>' + task.sources.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>' +
+        '<h4>出处</h4><ul>' + task.sources.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul></div>') +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">执行过程</h3>' +
         (task.remote
           ? '<p class="small">这里是任务整理出的动作项；逐条处置记录见上面的「处置记录」。</p>'
@@ -4657,6 +4725,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     listView.hidden = true; detailView.hidden = false;
     detailActions.classList.add("show");
     fillTaskRelatedMemory(task);
+    $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){ performCardAction(task,button.getAttribute("data-task-card-action")); }); });
     window.scrollTo(0,0);
     $$("[data-gate]", detailBody).forEach(function(b){
       b.addEventListener("click", function(){
@@ -4681,6 +4750,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   function closeDetail(){
+    taskDetailReadRevision++;
     detailView.hidden = true; listView.hidden = false;
     detailActions.classList.remove("show");
     currentDetail = null;
@@ -5730,7 +5800,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return cells.length ? '<div class="fc-facts" aria-label="这条卡片的事实与依据">' + cells.join('') + '</div>' : '';
       })() +
       (c.reason ? '<p class="fc-why-line">' + esc(c.reason) + '</p>' : '') +
-      '<div class="card-actions fc-actions">' + primary + secondary + '</div>' +
+      '<div class="card-actions fc-actions">' + primary + secondary + cardActionButtons(c, 'data-cact') + '</div>' +
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body"><div class="fc-detail">' +
@@ -5841,7 +5911,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $$("[data-cact]", el).forEach(function(btn){
       btn.addEventListener("click", function(){
         var act = btn.getAttribute("data-cact");
-        if(c.remote){ remoteCardAct(c, act); return; }
+        if(c.remote){ Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return; }
         var task = c.taskId ? findTask(c.taskId) : null;
         if(act === "done"){
           if(task){ setDisp(task, "done"); }
@@ -10572,7 +10642,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var FEED_DEC = { give_now:"now", give_brief:"reform", later:"later", skip:"drop" };
   function mapFeedItem(it){
     var br = it.brief || {};
-    return { id: it.id, taskId: it.id, remote: true, title: it.title || it.id,
+    return { id: it.id, taskId: it.id, remote: true, cardContract:it.card || null, title: it.title || it.id,
       reason: it.reason || "", why: it.reason || "", decision: FEED_DEC[it.decision] || "later",
       timeLabel: it.deferredUntil ? ("稍后 · 到期 " + fmtWhen(it.deferredUntil)) : (it.calendarLabel || ""),
       behaviorLabel: it.behaviorLabel || "", behaviorBasis: it.behaviorBasis || "", deliveryAction: it.deliveryAction || null,
@@ -10633,7 +10703,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       ? items.slice(0, 3).map(function(x){ return (x.what || "") + (x.when ? "（" + x.when + "）" : ""); }).join("；") + (items.length > 3 ? " 等 " + items.length + " 项" : "")
       : (t.description ? String(t.description).slice(0, 60) : "");
     if(single && items[0].when){ subtitle = items[0].when; }
-    return { id: t.id, remote: true, title: single || t.name || res.title || t.id,
+    return { id: t.id, remote: true, cardContract:t.card || null, title: single || t.name || res.title || t.id,
       subtitle: subtitle,
       /* 任务卡与详情用的真实时间轴：创建 / 到期 / 完成处置 / 引用的记忆（都可缺省，缺省就不显示，不猜） */
       createdAt: t.createdAt || null,
@@ -10646,7 +10716,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
       delivery: DELIVERY_MAP[t.deliveryState] || null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
-      uncertain: (res.uncertainties || []).join("；") || "无。",
+      uncertain: Array.isArray(res.uncertainties) ? (res.uncertainties.join("；") || "当前未记录不确定项") : "尚未记录，不能据此认为没有不确定性",
       sources: (ev.quotes && ev.quotes.length) ? ev.quotes.slice(0, 3) : ["你在对话里的原话"],
       steps: steps, why: "你确认了草案，我才建成这个任务。", decision: null, inputs: null,
       hint: t.status === "failed" ? ("失败原因：" + ((t.error && (t.error.message || t.error)) || "未知")) : "" };
@@ -11217,6 +11287,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     refreshMain(pages || ["page-today","page-tasks"]); return true;
   }
   function remoteCardAct(c, act){
+    if(act === "reply" || act === "open"){ return performCardAction(c,act); }
     var id = encodeURIComponent(c.taskId || c.id), p;
     if(act === "done"){ p = apiSend("POST", "/api/tomorrow/tasks/" + id, { action:"complete" }).then(function(r){ afterWrite(r, "已标记完成，任务页同步更新了"); }); }
     else if(act === "later"){ p = apiSend("POST", "/api/tomorrow/tasks/" + id, { action:"defer" }).then(function(r){ afterWrite(r, "已延后——存着，不丢；随时可提前"); }); }

@@ -1,7 +1,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { getTask, changeTaskDisposition } from '@/server/tomorrow/application/tasks';
+import { getTaskDetail, changeTaskDisposition } from '@/server/tomorrow/application/tasks';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -11,9 +11,9 @@ export async function GET(request, { params }) {
   const v = verifyOwnerRequest(request);
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json(errorBody(g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), g.error), { status: g.status });
-  const task = getTask(v.actor, String(taskId || ''));
-  if (!task) return NextResponse.json(errorBody('demo.not_found', '任务不存在'), { status: 404 });
-  return NextResponse.json({ object: 'task', task });
+  const result=await getTaskDetail(v.actor,String(taskId||''),request.headers.get('x-tomorrow-state'));
+  return NextResponse.json(result.body,{status:result.status,headers:{'Cache-Control':'private, no-store'}});
+
 }
 
 export async function POST(request, { params }) {

@@ -72,6 +72,8 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
+addFiles(3, ['readModels/cardActions']);
+addFiles(4, ['application/cardActions']);
 addFiles(4, ['application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
 addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);

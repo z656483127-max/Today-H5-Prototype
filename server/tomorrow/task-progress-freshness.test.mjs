@@ -103,19 +103,23 @@ test('异常读数不夹成 0 或 100；旧证据和 JSON 后端按真实来源�
   assert.equal(projectTask({ result: { evidence: { freshUntil: 'invalid' } }, createdAt: stamp }).freshUntil, null);
 });
 
-test('Muse 两个可访问页面实际渲染执行进度，0 有显示，缺值不冒充完成', () => {
+test('Muse 两个可访问页面实际渲染执行进度，0 有显示，缺值不冒充完成', async () => {
   for (const file of ['tomorrow.html', 'tomorrow-muse.html']) {
     const html = fs.readFileSync(path.join(root, 'public', file), 'utf8');
     const code = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
     const context = vm.createContext({
       S: {}, listView: {}, detailBody: {}, detailView: {}, currentDetail: null,
+      taskDetailReadRevision:0,
+      document: { getElementById: () => null, documentElement:{getAttribute:()=> 'tasks'} },
       detailActions: { classList: { add() {} } }, window: { scrollTo() {} },
       esc: String, inputOr: () => '', $$: () => [], relTime: () => '',
     });
     vm.runInContext(code('var EXEC_MAP =', 'function mapFactItem(') + code('function openDetail(', 'function closeDetail('), context);
     for (const value of [0, 43, 100, null, 101]) {
-      context.S.tasks = [context.mapTaskItem({ id: 'viewable', status: 'succeeded', progress: value })];
-      context.openDetail(0);
+      const raw={ id: 'viewable', status: 'succeeded', progress: value };
+      context.apiSend=async()=>({ok:true,data:{task:raw}});
+      context.S.tasks = [context.mapTaskItem(raw)];
+      await context.openDetail(0);
       const expected = value != null && value <= 100 ? value + '%' : '暂无记录';
       assert.ok(context.detailBody.innerHTML.includes('整理执行进度</p><p class="ax-line">' + expected + '</p>'), file + ' ' + value);
     }

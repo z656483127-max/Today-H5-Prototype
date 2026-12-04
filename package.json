@@ -261,6 +261,8 @@
     "server/tomorrow/feed-relation-cost.test.mjs",
     "server/tomorrow/nightly-inference-chain.test.mjs",
     "server/tomorrow/push-production-chain.test.mjs",
-    "server/tomorrow/brief-batch-chain.test.mjs"
+    "server/tomorrow/brief-batch-chain.test.mjs",
+    "server/tomorrow/card-actions-chain.test.mjs",
+    "server/tomorrow/card-actions-ui.test.mjs"
   ]
 }

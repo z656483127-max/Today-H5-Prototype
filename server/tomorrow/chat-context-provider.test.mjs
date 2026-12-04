@@ -195,9 +195,9 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
     : Response.json({choices:[{message:{tool_calls:[{function:{name:'task_create',arguments:'{}'}}]}}]}));
   const text = '这条工具路径用合成数据';
   const events = await submit('context-tools',text,{noTools:false});
-  assert.ok(event(events,'tool.refused'));
+  assert.ok(event(events,'tool.result')); // task_create is now an allowed owner-scoped tool
   assert.equal(calls.length,2);
-  assert.equal(calls[0].tools.length,5); // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）
+  assert.deepEqual(calls[0].tools.map(t=>t.function.name),(await import('../../lib/tools.js')).TOOLS.map(t=>t.function.name)); // 2026-12-03：TOOLS 增 generate_document + ask_user（3→5）
   assert.equal(calls[1].stream,true);
   assert.equal(calls[1].tools,undefined);
   for (const body of calls) {
@@ -206,7 +206,7 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
     assert.equal(body.messages.filter(m=>m.role==='system').length,1);
     assert.equal(body.messages.at(-1).content,text);
   }
-  assert.match(calls[1].messages[0].content,/该动作未执行.*统一审批/);
+  assert.match(calls[1].messages[0].content,/工具结果仅作参考资料/);
   assert.ok(event(events,'turn.completed'));
 });
 
@@ -481,7 +481,8 @@ test('Muse directs task selection and field answers into Chat before date heuris
   const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
   const router = Function(html.slice(html.indexOf('  function wantsPlan(t)'), html.indexOf('  function serverRespond(')) + 'return wantsPlan;')();
   for (const text of ['标准：明天下午能验收', '回到明天的展台项目', '帮我把客厅装一下吧']) assert.equal(router(text), false);
-  assert.equal(router('帮我现在整理展台物料清单'), true);
+  assert.equal(router('帮我现在整理展台物料清单'), false); // artifact requests go to server tools
+  assert.equal(router('提醒我明天买牛奶'), true);
   const { trackTaskGaps } = await import('./application/gapDetect.js');
   assert.ok(trackTaskGaps(['帮我把客厅装一下吧']).questions.length > 0);
 });

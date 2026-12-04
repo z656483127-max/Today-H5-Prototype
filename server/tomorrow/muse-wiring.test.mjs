@@ -160,7 +160,7 @@ function voicePlaybackFixture() {
   const nodes = [], commands = [], labels = [];
   const socket = { send: (data) => commands.push(JSON.parse(data)) };
   const context = vm.createContext({
-    vsOpen:true, vsPlay:null, voiceTurn:null, vsWs:socket, vsBusy:false, vsTalkReset(){}, vsTalkBusy(){},
+    vsOpen:true, vsPlay:null, voiceTurn:null, vsWs:socket, vsBusy:false, vsContinuous:true, vsWsStream:{}, vsBumpIdle(){}, vsTalkReset(){}, vsTalkBusy(){},
     vsSetState: (...args) => labels.push(args), vsBotLine:{}, vsUserLine:{}, $:()=>({}),
     sharedAC:{
       currentTime:2, createBuffer:(_c,n)=>({getChannelData:()=>new Float32Array(n)}),
@@ -184,14 +184,14 @@ test('实时语音：供应商结束后完整播完队列，后续帧保持连�
   nodes[0].onended(); assert.equal(context.vsBusy,true);
   nodes[1].onended(); assert.equal(context.vsBusy,false);
 });
-test('实时语音：仅检测到声音不打断，有转写的插话取消当前代', () => {
+test('实时语音：连续模式VAD立即打断，同代后续转写不重复取消', () => {
   const {context,nodes,commands,event,packet} = voicePlaybackFixture();
   packet();
   event('asr.speech_started');
-  assert.equal(commands.length,0); assert.ok(!nodes[0].stopped);
+  assert.equal(commands.length,1); assert.ok(nodes[0].stopped);
   event('asr.partial',{text:'停一下'});
   assert.equal(nodes[0].stopped,true);
-  assert.equal(commands[0].generation,7);
+  assert.equal(commands[0].generation,7); assert.equal(commands.length,1);
   packet(); assert.equal(nodes.length,1);
 });
 
@@ -203,7 +203,7 @@ test('Muse 实时语音仅处理当前会话的最终转写，同一转写最多
   const turns = [], speak = [], users = [];
   const sock = { voiceIds:new Set(), voiceQueue:Promise.resolve(), send: raw => speak.push(JSON.parse(raw)) };
   const env = vm.createContext({
-    voiceConversation:'side-a', voiceTurn:null, vsWsReady:true, vsWs:sock,
+    voiceConversation:'side-a', voiceTurn:null, vsWsReady:true, vsWs:sock, vsWsStream:{}, vsContinuous:true, vsBumpIdle(){}, vsStopWords:()=>false,
     S:{activeConv:'side-a',prefs:{}}, vsOpen:true, streaming:false, vsBotLine:{}, vsUserLine:{},
     $:()=>({}), vsSetState(){}, convById:()=>({}), persistConv(){}, save(){},
     addUserMsg:(t,q,id)=>{ users.push(id); return {}; },
