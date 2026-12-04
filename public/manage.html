@@ -646,13 +646,24 @@ function snapshotOf() {
   return (m && typeof m === 'object' && m.snapshot && typeof m.snapshot === 'object') ? m.snapshot : null;
 }
 
-// 偏好写口的 CAS 字段：取自当前 manage 快照；快照不存在时不发这两个字段。
+// 偏好写/删的 CAS 字段：取自当前 manage 快照；缺失时返回 null（调用方拒绝提交，避免“必然 409”）
 function casFields() {
   const snap = snapshotOf();
-  const fields = {};
-  if (snap && snap.version !== undefined) { fields.expectedVersion = snap.version; }
-  if (snap && snap.contentHash !== undefined) { fields.expectedHash = snap.contentHash; }
-  return fields;
+  if (!snap || !Number.isSafeInteger(snap.version) || typeof snap.contentHash !== 'string' || !snap.contentHash) { return null; }
+  return { expectedVersion: snap.version, expectedHash: snap.contentHash };
+}
+
+// 真实接口错误码 → 用户可读文案（不把失败伪装成空数据/成功）
+function manageErrorText(res) {
+  if (!res || res.status === 0) { return '网络不可用，请重试'; }
+  if (res.status === 401) { return '未登录或会话失效，请重新登录'; }
+  if (res.status === 403) { return '缺少权限（preferences.edit），请先授权'; }
+  if (res.status === 404) { return '目标不存在或已删除，请刷新后重试'; }
+  if (res.status === 409) { return '版本冲突：数据已变化，请刷新后重试'; }
+  if (res.status === 503) { return '存储暂不可用，请稍后重试'; }
+  const code = res.data && (res.data.code || (res.data.error && res.data.error.code));
+  const message = res.data && (res.data.message || (res.data.error && res.data.error.message));
+  return code ? ('失败：' + code + (message ? '（' + message + '）' : '')) : '失败，请重试';
 }
 
 // 反馈操作字段优先读 input.*（后端真实形状），缺失时回退顶层同名字段。
@@ -953,19 +964,22 @@ function startEditPref(row, item) {
   saveBtn.addEventListener('click', async function () {
     const text = area.value.trim();
     if (!text) { status.textContent = '偏好文本不能为空'; status.classList.add('is-error'); return; }
+    const cas = casFields();
+    if (!cas) { status.textContent = '缺少管理快照，无法保存，请刷新后重试'; status.classList.add('is-error'); return; }
     setBusy(saveBtn, true);
-    const editBody = { id: item.id, text: text, operationId: newOperationId() };
-    Object.assign(editBody, casFields());
+    status.textContent = '';
+    status.classList.remove('is-error', 'is-ok');
+    const editBody = Object.assign({ id: item.id, text: text, operationId: newOperationId() }, cas);
     const res = await apiPost('/api/tomorrow/preferences', editBody);
     setBusy(saveBtn, false);
     if (res.ok) {
+      show('prefConflict', false);
       await refreshManage();
       await refreshPreferences();
-    } else if (res.status === 409) {
-      show('prefConflict', true);
     } else {
-      status.textContent = '保存失败，请重试';
+      status.textContent = manageErrorText(res);
       status.classList.add('is-error');
+      if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
     }
   });
 }
@@ -979,27 +993,31 @@ async function deletePref(row, item, delBtn) {
     if (main0) { main0.appendChild(note); } else { row.appendChild(note); }
     return;
   }
+  const cas = casFields();
+  if (!cas) {
+    row.appendChild(el('p', 'inline-status is-error', '缺少管理快照，无法删除，请刷新后重试'));
+    return;
+  }
+  if (!window.confirm('确定删除这条偏好？删除后不可恢复。')) { return; }
   setBusy(delBtn, true, '删除中…');
-  const delBody = { operationId: newOperationId() };
-  Object.assign(delBody, casFields());
+  const delBody = Object.assign({ operationId: newOperationId() }, cas);
   const res = await apiDelete('/api/tomorrow/preferences/' + encodeURIComponent(item.id), delBody);
   setBusy(delBtn, false);
   if (res.ok && res.data && res.data.removed === true) {
+    // 删除路由加固后返回权威 snapshot：直接前进本地快照（下次写不再用旧版本），无需再 GET
+    if (res.data.snapshot && typeof res.data.snapshot === 'object') {
+      state.manage = Object.assign({}, state.manage, { snapshot: res.data.snapshot });
+      renderStatus();
+    }
     if (statusEl) { statusEl.textContent = '已删除'; statusEl.classList.add('is-ok'); }
-    await refreshManage();
     await refreshPreferences();
     return;
   }
   const main = row.querySelector('.row-main');
   if (main) { main.querySelectorAll('.inline-status').forEach(function (n) { n.remove(); }); }
-  let note;
-  if (res.status === 404) {
-    note = el('p', 'inline-status is-error', '删除接口待接线');
-  } else {
-    const msg = (res.data && (res.data.message || res.data.code)) || ('删除失败（HTTP ' + res.status + '），请重试');
-    note = el('p', 'inline-status is-error', msg);
-  }
+  const note = el('p', 'inline-status is-error', manageErrorText(res));
   if (main) { main.appendChild(note); } else { row.appendChild(note); }
+  if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
 }
 
 function renderFeedback() {
@@ -1020,12 +1038,29 @@ function renderFeedback() {
     const main = el('div', 'row-main');
     main.appendChild(el('p', 'row-title', FEEDBACK_ACTIONS[action] || action || '反馈'));
     const metaParts = [];
+    const targetType = opField(op, 'targetType');
+    if (targetType) { metaParts.push('类型 ' + targetType); }
     const targetId = opField(op, 'targetId');
     if (targetId) { metaParts.push('目标 ' + targetId); }
     const targetVersion = opField(op, 'targetVersion');
     if (targetVersion !== undefined && targetVersion !== null) { metaParts.push('版本 v' + targetVersion); }
+    const opId = opField(op, 'operationId');
+    if (opId) { metaParts.push('操作 ' + shortHash(opId)); }
     metaParts.push(fmtTime(opTime(op)));
     main.appendChild(el('p', 'row-meta', metaParts.join(' · ')));
+    // manage 真实 operation 新字段：adjust 文本 + report 负样本/阈值/对象级标记 + feedbackId
+    const input = (op && typeof op.input === 'object' && op.input) ? op.input : {};
+    if (action === 'adjust' && input.content && typeof input.content.text === 'string') {
+      main.appendChild(el('p', 'row-meta', '调整文本：' + input.content.text));
+    }
+    if (action === 'report') {
+      const markers = [];
+      if (op.negativeSample === true) { markers.push('负样本'); }
+      if (op.thresholdChanged === false) { markers.push('阈值未改'); }
+      if (typeof op.objectPolicy === 'string' && op.objectPolicy) { markers.push('对象级：' + op.objectPolicy); }
+      if (markers.length) { main.appendChild(el('p', 'row-meta', markers.join(' · '))); }
+    }
+    if (op.feedbackId) { main.appendChild(el('p', 'row-meta', 'feedbackId ' + shortHash(op.feedbackId))); }
     row.appendChild(main);
     const side = el('div', 'row-side');
     side.appendChild(el('span', 'badge', opField(op, 'status') || opField(op, 'state') || '—'));
@@ -1119,11 +1154,12 @@ function bindStatic() {
     const status = document.getElementById('newPrefStatus');
     const text = newText.value.trim();
     if (!text) { status.textContent = '偏好文本不能为空'; status.classList.add('is-error'); return; }
+    const cas = casFields();
+    if (!cas) { status.textContent = '缺少管理快照，无法保存，请刷新后重试'; status.classList.add('is-error'); return; }
     setBusy(btn, true);
     status.textContent = '';
     status.classList.remove('is-error', 'is-ok');
-    const newBody = { text: text, operationId: newOperationId() };
-    Object.assign(newBody, casFields());
+    const newBody = Object.assign({ text: text, operationId: newOperationId() }, cas);
     const res = await apiPost('/api/tomorrow/preferences', newBody);
     setBusy(btn, false);
     if (res.ok) {
@@ -1131,13 +1167,13 @@ function bindStatic() {
       status.classList.add('is-ok');
       newText.value = '';
       newCount.textContent = '0/500';
+      show('prefConflict', false);
       await refreshManage();
       await refreshPreferences();
-    } else if (res.status === 409) {
-      show('prefConflict', true);
     } else {
-      status.textContent = '保存失败，请重试';
+      status.textContent = manageErrorText(res);
       status.classList.add('is-error');
+      if (res.status === 409) { show('prefConflict', true); await refreshManage(); }
     }
   });
 
