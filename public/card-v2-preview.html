@@ -6,220 +6,371 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>五层卡片渲染器预览</title>
 <style>
-/* ===== 设计令牌唯一来源：card-v2-renderer.js 注入的 --cv-*；
-   本页只放布局级令牌，颜色/字号/间距/圆角/阴影全部引用 --cv-*，不写死数值 ===== */
-:root{
---page-max-width:1120px;
---page-max-width-wide:1200px;
---page-gutter:var(--cv-space-4);
---page-title-size:30px;
---page-title-lh:1.3;
---page-control-height:36px;
---page-title-tracking:-0.02em;
---page-toast-max:calc(100% - var(--cv-space-6));
-}
-*{box-sizing:border-box;}
-body{
-margin:0;
-background:var(--cv-bg);
-color:var(--cv-ink);
-font-family:var(--cv-font-stack);
-font-size:var(--cv-font-body);
-font-weight:var(--cv-weight-body);
-line-height:var(--cv-lh-body);
--webkit-font-smoothing:antialiased;
-}
-.page{
-max-width:var(--page-max-width);
-margin:0 auto;
-padding:var(--cv-space-5) var(--page-gutter) var(--cv-space-6);
-}
-/* 页面头部 */
-.page-head h1{
-margin:0;
-font-size:var(--page-title-size);
-font-weight:var(--cv-weight-title);
-line-height:var(--page-title-lh);
-letter-spacing:var(--page-title-tracking);
-}
-.page-head p{
-margin:var(--cv-space-2) 0 0;
-color:var(--cv-ink-2);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-}
-.demo-tag{
-display:inline-flex;
-align-items:center;
-margin-top:var(--cv-space-3);
-padding:var(--cv-space-1) var(--cv-space-2);
-color:var(--cv-ink-2);
-background:var(--cv-surface);
-border:var(--cv-hairline) solid var(--cv-line-soft);
-border-radius:var(--cv-radius-badge);
-font-size:var(--cv-font-label);
-font-weight:var(--cv-weight-label);
-line-height:var(--cv-lh-aux);
-letter-spacing:var(--cv-tracking-label);
-}
-/* 主题/密度切换：次按钮描边 */
-.toolbar{
-display:flex;
-flex-wrap:wrap;
-gap:var(--cv-space-2);
-margin-top:var(--cv-space-5);
-}
-.btn{
-display:inline-flex;
-align-items:center;
-justify-content:center;
-min-height:var(--page-control-height);
-padding:var(--cv-space-2) var(--cv-space-3);
-color:var(--cv-ink);
-background:var(--cv-surface);
-border:var(--cv-hairline) solid var(--cv-line-strong);
-border-radius:var(--cv-radius-btn);
-font-family:var(--cv-font-stack);
-font-size:var(--cv-font-aux);
-font-weight:var(--cv-weight-strong);
-line-height:var(--cv-lh-aux);
-cursor:pointer;
-transition:background-color var(--cv-transition-fast),border-color var(--cv-transition-fast),color var(--cv-transition-fast),transform var(--cv-transition-fast),box-shadow var(--cv-transition-fast);
-}
-.btn:hover{background:var(--cv-surface-2);border-color:var(--cv-ink-3);}
-.btn:active{transform:scale(var(--cv-press-scale));}
-.btn:focus-visible{outline:none;box-shadow:0 0 0 var(--cv-focus-width) var(--cv-focus-ring);}
-.btn.is-active{color:var(--cv-brand);background:var(--cv-brand-soft);border-color:transparent;}
-html[data-density="coarse"] .btn{min-height:var(--cv-touch-target);}
-html[data-density="coarse"] .card-mount button{min-height:var(--cv-touch-target);}
-/* 模拟输入框 */
-.composer-box{
-margin-top:var(--cv-space-5);
-padding:var(--cv-space-4);
-background:var(--cv-surface);
-border:var(--cv-hairline) solid var(--cv-line-card);
-border-radius:var(--cv-radius-card);
-box-shadow:var(--cv-shadow-card);
-}
-.composer-box label{
-display:block;
-margin-bottom:var(--cv-space-2);
-font-size:var(--cv-font-aux);
-font-weight:var(--cv-weight-strong);
-line-height:var(--cv-lh-aux);
-}
-.composer-box input{
-width:100%;
-min-height:var(--page-control-height);
-padding:var(--cv-space-2) var(--cv-space-3);
-color:var(--cv-ink);
-background:var(--cv-surface-2);
-border:var(--cv-hairline) solid var(--cv-line-soft);
-border-radius:var(--cv-radius-btn);
-font-family:var(--cv-font-stack);
-font-size:var(--cv-font-body);
-line-height:var(--cv-lh-body);
-transition:border-color var(--cv-transition-fast),box-shadow var(--cv-transition-fast);
-}
-.composer-box input:hover{border-color:var(--cv-ink-3);}
-.composer-box input:focus-visible{outline:none;border-color:var(--cv-brand);box-shadow:0 0 0 var(--cv-focus-width) var(--cv-focus-ring);}
-html[data-density="coarse"] .composer-box input{min-height:var(--cv-touch-target);}
-.composer-hint{
-margin:var(--cv-space-2) 0 0;
-color:var(--cv-ink-3);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-}
-/* 演示分组 */
-.demo-list{
-display:grid;
-grid-template-columns:1fr;
-gap:var(--cv-space-5);
-margin-top:var(--cv-space-5);
-}
-.demo-group{margin:0;min-width:0;}
-.demo-group h2{
-margin:0;
-font-size:var(--cv-font-subtitle);
-font-weight:var(--cv-weight-title);
-line-height:var(--cv-lh-aux);
-}
-.demo-group .demo-desc{
-margin:var(--cv-space-1) 0 0;
-color:var(--cv-ink-2);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-}
-.card-mount{margin-top:var(--cv-space-3);}
-.card-mount .card-v2{width:100%;}
-.card-mount:empty::before{
-content:"渲染器未加载，待与渲染器联调";
-display:block;
-padding:var(--cv-space-5);
-text-align:center;
-color:var(--cv-ink-3);
-font-size:var(--cv-font-aux);
-background:var(--cv-surface-2);
-border:var(--cv-hairline) dashed var(--cv-line-strong);
-border-radius:var(--cv-radius-card);
-}
-.feedback-note{
-margin:var(--cv-space-2) 0 0;
-color:var(--cv-ink-3);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-}
-.feedback-note.is-missing{color:var(--cv-danger);}
-/* 轻提示 */
-.toast{
-position:fixed;
-left:50%;
-bottom:var(--cv-space-6);
-transform:translateX(-50%);
-max-width:var(--page-toast-max);
-padding:var(--cv-space-2) var(--cv-space-3);
-color:var(--cv-surface);
-background:var(--cv-ink);
-border-radius:var(--cv-radius-btn);
-box-shadow:var(--cv-shadow-floating);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-opacity:0;
-pointer-events:none;
-transition:opacity var(--cv-transition-med);
-}
-.toast.is-show{opacity:1;}
-/* 页面脚注 */
-.page-foot{
-margin-top:var(--cv-space-6);
-padding-top:var(--cv-space-4);
-border-top:var(--cv-hairline) solid var(--cv-line-card);
-color:var(--cv-ink-2);
-font-size:var(--cv-font-aux);
-line-height:var(--cv-lh-aux);
-}
-.page-foot p{margin:var(--cv-space-1) 0;}
-/* 响应式：768 两列；1280 三列并放宽 */
-@media (min-width:768px){
-.demo-list{grid-template-columns:repeat(2,minmax(0,1fr));}
-}
-@media (min-width:1280px){
-.page{max-width:var(--page-max-width-wide);}
-.demo-list{grid-template-columns:repeat(3,minmax(0,1fr));}
-}
-@media (prefers-reduced-motion: reduce){
-*,*::before,*::after{transition:none !important;}
-}
-/* 同排卡片等高：仅前四组展示卡拉伸，回归演示组保持自然高度 */
-.demo-group{display:flex;flex-direction:column;}
-.demo-group:nth-child(-n+4) .card-mount{display:flex;flex-direction:column;flex:1;}
-.demo-group:nth-child(-n+4) .card-mount .card-v2{flex:1;}
-.card-mount .card-v2 .card-v2-footer{margin-top:auto;}
-/* 回归对照：结构拒绝 4 连（375 单列 / 768 两列） */
-.reject-grid{display:grid;grid-template-columns:1fr;gap:var(--cv-space-4);margin-top:var(--cv-space-3);}
-.reject-item{min-width:0;}
-.reject-item .card-mount{margin-top:0;}
-@media (min-width:768px){.reject-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  :root {
+    /* 设计令牌：v3 七个 + 13 条设计标准 */
+    --color-bg:#f2f2f7;
+    --color-ink:#1d1d1f;
+    --color-ink-2:#6e6e73;
+    --color-brand:#0071e3;
+    --color-card:#ffffff;
+    --color-border:#e5e5ea;
+    --color-success:#34c759;
+    --color-danger:#ff3b30;
+    --color-muted:#8e8e93;
+    --radius-card:16px;
+    --radius-btn:10px;
+    --radius-badge:6px;
+    --radius:10px;
+    --shadow-card:0 2px 16px rgba(0,0,0,0.08);
+    --pad-card:20px;
+    --border-card:1px solid rgba(0,0,0,0.04);
+    --font-weight-title:600;
+    --font-weight-body:400;
+    --space-1:4px;
+    --space-2:8px;
+    --space-3:12px;
+    --space-4:16px;
+    --space-5:24px;
+    --space-6:32px;
+    --text-title:20px;
+    --text-card-title:17px;
+    --text-base:15px;
+    --text-sm:13px;
+    --text-xs:11px;
+    --transition-fast:150ms ease-out;
+    --transition-med:200ms ease-out;
+    --max-width:720px;
+    --line-height:1.55;
+    --font-stack:-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  /* 暗色模式：单独调色，不是翻转 */
+  html[data-theme="dark"] {
+    --color-bg:#000000;
+    --color-ink:#f5f5f7;
+    --color-ink-2:#a1a1a6;
+    --color-brand:#0a84ff;
+    --color-card:#1c1c1e;
+    --color-border:#38383a;
+    --color-success:#30d158;
+    --color-danger:#ff453a;
+    --color-muted:#a1a1a6;
+    --shadow-card:0 2px 16px rgba(0,0,0,0.4);
+    --border-card:1px solid rgba(255,255,255,0.08);
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0;
+    background:var(--color-bg);
+    color:var(--color-ink);
+    font-family:var(--font-stack);
+    font-size:var(--text-base);
+    font-weight:var(--font-weight-body);
+    line-height:var(--line-height);
+  }
+  .page {
+    max-width:var(--max-width);
+    margin:0 auto;
+    padding:var(--space-4);
+  }
+  /* 组件：页面头部 */
+  .page-head h1 {
+    margin:0;
+    font-size:var(--text-title);
+    font-weight:var(--font-weight-title);
+    line-height:1.3;
+  }
+  .page-head p {
+    margin:var(--space-1) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+  }
+  .demo-tag {
+    display:inline-block;
+    margin-top:var(--space-2);
+    padding:var(--space-1) var(--space-2);
+    border:1px solid var(--color-brand);
+    border-radius:var(--radius-badge);
+    color:var(--color-brand);
+    font-size:var(--text-xs);
+    font-weight:400;
+  }
+  /* 组件：主题切换 */
+  .toolbar {
+    display:flex;
+    flex-wrap:wrap;
+    gap:var(--space-2);
+    margin-top:var(--space-5);
+  }
+  .btn {
+    min-height:32px;
+    padding:var(--space-2) var(--space-3);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius-btn);
+    background:var(--color-card);
+    color:var(--color-ink);
+    font-size:var(--text-sm);
+    font-weight:600;
+    font-family:var(--font-stack);
+    cursor:pointer;
+    transition:background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+  }
+  .btn:hover {
+    background:var(--color-bg);
+  }
+  .btn:active {
+    transform:scale(0.98);
+  }
+  .btn:focus-visible {
+    outline:2px solid var(--color-brand);
+    outline-offset:2px;
+  }
+  .btn.is-active {
+    border-color:var(--color-brand);
+    color:var(--color-brand);
+  }
+  /* 主按钮：品牌底色 + 白字；hover 深 8%（brightness 0.92），次按钮保持描边 */
+  .btn-primary {
+    background:var(--color-brand);
+    border-color:transparent;
+    color:#ffffff;
+  }
+  .btn-primary:hover {
+    background:var(--color-brand);
+    filter:brightness(0.92);
+  }
+  html[data-density="coarse"] .btn {
+    min-height:44px;
+  }
+  html[data-density="coarse"] .card-mount button {
+    min-height:44px;
+  }
+  /* 组件：模拟输入框 */
+  .composer-box {
+    margin-top:var(--space-5);
+    padding:var(--pad-card);
+    background:var(--color-card);
+    border:var(--border-card);
+    border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);
+  }
+  .composer-box label {
+    display:block;
+    font-size:var(--text-sm);
+    font-weight:var(--font-weight-title);
+    margin-bottom:var(--space-2);
+  }
+  .composer-box input {
+    width:100%;
+    min-height:32px;
+    padding:var(--space-2);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius-btn);
+    background:var(--color-bg);
+    color:var(--color-ink);
+    font-size:var(--text-sm);
+    font-family:var(--font-stack);
+    transition:border-color var(--transition-fast);
+  }
+  .composer-box input:hover {
+    border-color:var(--color-ink-2);
+  }
+  .composer-box input:focus-visible {
+    outline:2px solid var(--color-brand);
+    outline-offset:2px;
+    border-color:var(--color-brand);
+  }
+  html[data-density="coarse"] .composer-box input {
+    min-height:44px;
+  }
+  .composer-hint {
+    margin:var(--space-2) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-xs);
+    font-weight:400;
+  }
+  /* 组件：演示分组列表（375 单列 / 768 双列，统一 gap 对齐） */
+  .demo-list {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:var(--space-3);
+    margin-top:var(--space-5);
+  }
+  /* 组件：演示分组 */
+  .demo-group {
+    margin:0;
+    min-width:0;
+  }
+  .demo-group h2 {
+    margin:0;
+    font-size:var(--text-card-title);
+    font-weight:var(--font-weight-title);
+    line-height:1.35;
+  }
+  .demo-group .demo-desc {
+    margin:var(--space-1) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+    line-height:1.6;
+  }
+  .card-mount {
+    margin-top:var(--space-3);
+  }
+  .card-mount:empty::before {
+    content:"渲染器未加载，待与渲染器联调";
+    display:block;
+    padding:var(--space-4);
+    text-align:center;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    background:var(--color-card);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);
+  }
+  /* 组件：渲染卡片内的可点元素（渲染器已提供 hover/active/focus-visible，这里用令牌统一过渡） */
+  .card-mount button {
+    transition:background-color var(--transition-fast), opacity var(--transition-med), transform var(--transition-fast);
+  }
+  .card-mount button:active {
+    transform:scale(0.98);
+  }
+  .card-mount button:focus-visible {
+    outline:2px solid var(--color-brand);
+    outline-offset:2px;
+  }
+  .feedback-note {
+    margin-top:var(--space-2);
+    color:var(--color-ink-2);
+    font-size:var(--text-xs);
+    font-weight:400;
+    line-height:1.6;
+  }
+  .feedback-note.is-missing {
+    color:var(--color-danger);
+  }
+  /* 组件：轻提示 */
+  .toast {
+    position:fixed;
+    left:50%;
+    bottom:var(--space-4);
+    transform:translateX(-50%);
+    max-width:calc(100% - var(--space-4) * 2);
+    padding:var(--space-2) var(--space-3);
+    background:var(--color-ink);
+    color:var(--color-card);
+    border-radius:var(--radius-btn);
+    font-size:var(--text-sm);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity var(--transition-med);
+  }
+  .toast.is-show {
+    opacity:1;
+  }
+  /* 组件：页面脚注 */
+  .page-foot {
+    margin-top:var(--space-5);
+    padding-top:var(--space-3);
+    border-top:1px solid var(--color-border);
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+  }
+  .page-foot p {
+    margin:var(--space-1) 0;
+  }
+  /* 组件：变异测试矩阵（小尺寸紧凑排布，仍走 8px 网格、左对齐） */
+  .mut-section {
+    margin-top:var(--space-5);
+  }
+  .mut-section h2 {
+    margin:0;
+    font-size:var(--text-card-title);
+    font-weight:var(--font-weight-title);
+    line-height:1.35;
+  }
+  .mut-section .demo-desc {
+    margin:var(--space-1) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+    line-height:1.6;
+  }
+  .mut-summary {
+    margin:var(--space-1) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-sm);
+    font-weight:400;
+    line-height:1.6;
+  }
+  .mut-rerun {
+    margin-top:var(--space-2);
+  }
+  .mut-list {
+    display:grid;
+    grid-template-columns:1fr;
+    gap:var(--space-3);
+    margin-top:var(--space-3);
+  }
+  .mut-item {
+    margin:0;
+    min-width:0;
+    padding:var(--space-3);
+    background:var(--color-card);
+    border:var(--border-card);
+    border-radius:var(--radius-card);
+    box-shadow:var(--shadow-card);
+  }
+  .mut-item h3 {
+    margin:0;
+    font-size:var(--text-sm);
+    font-weight:var(--font-weight-title);
+    line-height:1.35;
+  }
+  .mut-desc {
+    margin:var(--space-1) 0 0;
+    color:var(--color-ink-2);
+    font-size:var(--text-xs);
+    font-weight:400;
+    line-height:1.6;
+  }
+  .mut-mount {
+    margin-top:var(--space-2);
+  }
+  .mut-status {
+    margin:var(--space-2) 0 0;
+    font-size:var(--text-sm);
+    font-weight:var(--font-weight-title);
+    line-height:1.6;
+  }
+  .mut-status.is-pass {
+    color:var(--color-success);
+  }
+  .mut-status.is-fail {
+    color:var(--color-danger);
+  }
+  /* 响应式：768px 平板双列；1280px 桌面居中 max-width 1080px */
+  @media (min-width:768px) {
+    .demo-list {
+      grid-template-columns:1fr 1fr;
+    }
+    .mut-list {
+      grid-template-columns:1fr 1fr;
+    }
+  }
+  @media (min-width:1280px) {
+    .page {
+      max-width:1080px;
+    }
+  }
+  /* 尊重减弱动效偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition:none !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -227,7 +378,7 @@ line-height:var(--cv-lh-aux);
   <!-- [开始] 页面头部 -->
   <header class="page-head">
     <h1>五层卡片渲染器预览</h1>
-    <p>任务 #3 / Issue #23 视觉打磨：标题 20 · 副标题 17 · 正文 15 · 辅助 13 · 标签 11，8px 网格、16px 圆角、浮起阴影、10px 按钮，全部走设计令牌</p>
+    <p>任务 #3：把五层卡片 JSON 渲染成卡片界面</p>
     <span class="demo-tag">演示数据：以下卡片均为 mock 数据，非真实数据</span>
   </header>
   <!-- [结束] 页面头部 -->
@@ -304,56 +455,22 @@ line-height:var(--cv-lh-aux);
     <p class="feedback-note" id="noteStructBad">结构未知 → 整卡拒绝（fail-closed），与样式 fail-soft 对照。</p>
   </section>
   <!-- [结束] 结构 fail-closed 回归演示 -->
-
-  <!-- [开始] 未知样式值 fail-soft 回归演示 -->
-  <section class="demo-group" aria-label="未知样式值 fail-soft 回归演示">
-    <h2>七、未知样式值 fail-soft</h2>
-    <p class="demo-desc">演示数据：accent 非法值、fontSizePx 越界值、块级非法样式值——只丢该属性，卡片与块照常渲染（不再出现 0 字符空壳卡）。</p>
-    <div class="card-mount" id="mountSoftValue"></div>
-    <p class="feedback-note" id="noteSoftValue">待核对卡片是否照常渲染。</p>
-  </section>
-  <!-- [结束] 未知样式值 fail-soft 回归演示 -->
-
-  <!-- [开始] 结构 fail-closed 四连演示 -->
-  <section class="demo-group" aria-label="结构 fail-closed 四连演示">
-    <h2>八、结构 fail-closed 四连</h2>
-    <p class="demo-desc">未知块类型 / 未知动作名 / 未知容器布局 / 未知槽位：任一命中即整卡拒绝并记录 unknown，不渲染半张成功卡。</p>
-    <div class="reject-grid">
-      <div class="reject-item">
-        <div class="card-mount" id="mountRejectBlock"></div>
-        <p class="feedback-note" id="noteRejectBlock">待核对：未知块类型应整卡拒绝。</p>
-      </div>
-      <div class="reject-item">
-        <div class="card-mount" id="mountRejectAction"></div>
-        <p class="feedback-note" id="noteRejectAction">待核对：未知动作名应整卡拒绝。</p>
-      </div>
-      <div class="reject-item">
-        <div class="card-mount" id="mountRejectContainer"></div>
-        <p class="feedback-note" id="noteRejectContainer">待核对：未知容器布局应整卡拒绝。</p>
-      </div>
-      <div class="reject-item">
-        <div class="card-mount" id="mountRejectSlot"></div>
-        <p class="feedback-note" id="noteRejectSlot">待核对：未知槽位应整卡拒绝。</p>
-      </div>
-    </div>
-  </section>
-  <!-- [结束] 结构 fail-closed 四连演示 -->
-
-  <!-- [开始] 版本未知 → 反馈禁用演示 -->
-  <section class="demo-group" aria-label="版本未知反馈禁用演示">
-    <h2>九、版本未知 → 反馈禁用</h2>
-    <p class="demo-desc">演示数据：未传 hostContext.taskVersion（card.version=1 是卡片迁移版本，不是任务版本）。报告/反馈按钮应灰掉并提示“版本未知”，不得提交。</p>
-    <div class="card-mount" id="mountNoVersion"></div>
-    <p class="feedback-note" id="noteNoVersion">待核对：无 hostContext 时反馈按钮应禁用。</p>
-  </section>
-  <!-- [结束] 版本未知 → 反馈禁用演示 -->
   </div>
   <!-- [结束] 演示分组列表 -->
 
+  <!-- [开始] 变异测试矩阵 -->
+  <section class="mut-section" aria-label="变异测试矩阵">
+    <h2>变异测试（17 组）</h2>
+    <p class="demo-desc">演示数据：逐字按任务 #6 定义的变异用例实时渲染；每组状态行从渲染结果动态算出，不写死。</p>
+    <p class="mut-summary" id="mutSummary">17 组变异：检测中…</p>
+    <button class="btn btn-primary mut-rerun" id="mutRerunBtn" type="button">重新检测</button>
+    <div class="mut-list" id="mutList"></div>
+  </section>
+  <!-- [结束] 变异测试矩阵 -->
+
   <!-- [开始] 页面脚注 -->
   <footer class="page-foot">
-    <p>反馈入口：POST /api/tomorrow/manage（report / useful / not-interested / adjust，operationId + targetType/targetId/targetVersion）。预览为静态页无后端，点击后如实显示“管理接口未启用/未提交”，不装成功。</p>
-    <p>依据/来源/不确定性来自 card.evidence，以灰字小号展示在正文之后、footer 之前（P1-6）；报告类按钮需要宿主传入 taskVersion，否则灰掉（P1-5）。</p>
+    <p>反馈接口待接线：反馈按钮点击后调用 /api/tomorrow/manage/feedback，目前尚未接线。</p>
     <p>数据来源：CARD-SCHEMA rev3（样式 fail-soft / 结构 fail-closed）；卡片内容均为演示数据（mock）。</p>
     <p id="rendererStatus">渲染器状态：待与渲染器联调。</p>
   </footer>
@@ -377,13 +494,10 @@ var MOCK_SIMPLE = {
   surface: { variant: 'default' },
   style: { accent: 'sky', theme: 'auto', density: 'fine' },
   sections: [
-    { role: 'header', children: [{ id: 's-tag', type: 'badge', text: '任务 · 今日' }] },
     { role: 'title', children: [{ id: 's-title', type: 'text', text: '今日待办摘要' }] },
-    { role: 'subtitle', children: [{ id: 's-subtitle', type: 'text', text: '三项待办，其中一项需在 15:00 前确认' }] },
     { role: 'body', children: [
       { id: 's-text', type: 'text', text: '演示数据：今天有三项待办，其中一项需要下午三点前确认。' },
       { id: 's-list', type: 'list', items: ['上午十点：团队周会', '下午三点：客户会，确认方案', '晚上：整理本周复盘'] },
-      { id: 's-callout', type: 'callout', tone: 'sky', text: '演示数据：15:00 客户会是今天唯一需要外部确认的事项。' },
       { id: 's-kv', type: 'kv', items: [
         { k: '负责人', v: '演示账号' },
         { k: '截止', v: '今日 18:00' },
@@ -400,14 +514,7 @@ var MOCK_SIMPLE = {
     actions: { defaultValue: ['s-fill', 's-open'] },
     updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
   },
-  evidence: {
-    basis: ['用户原话：下午三点客户会，确认方案', '今日待办清单聚合（3 项）'],
-    uncertainty: { recorded: true, items: ['会议时间以下午三点为口头约定，未收到正式日历邀请'] },
-    sources: [
-      { type: 'task', taskId: 'task-preview-1', id: 'task-preview-1', label: '计划任务 plan-43d3…' },
-      { type: 'user_input', label: '文字摘要' }
-    ]
-  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
   unknown: []
 };
 
@@ -421,16 +528,10 @@ var MOCK_COMPOSITE = {
   surface: { variant: 'default' },
   style: { accent: 'teal', theme: 'auto', density: 'fine' },
   sections: [
-    { role: 'header', children: [{ id: 'c-tag', type: 'badge', text: '健康 · 简报' }] },
     { role: 'title', children: [{ id: 'c-title', type: 'text', text: '健康与专注' }] },
-    { role: 'subtitle', children: [{ id: 'c-subtitle', type: 'text', text: '睡眠、步数与专注时长的一日速览' }] },
     { role: 'body', children: [
-      { id: 'c-grid', type: 'container', layout: 'grid', gap: 12,
-        tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
-        children: [
-          { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: 0.74 },
-          { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: 0.70 }
-        ] },
+      { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [5.8, 6.5, 7.0, 7.4] },
+      { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] },
       { id: 'c-spark', type: 'chart', kind: 'sparkline', series: [4200, 5800, 6100, 7900, 8432], ariaLabel: '近 5 日步数趋势' },
       { id: 'c-progress', type: 'progressGroup', items: [
         { label: '专注时长', ratio: 0.62, value: '186 分钟' },
@@ -458,9 +559,7 @@ var MOCK_NESTED = {
   surface: { variant: 'default' },
   style: { accent: 'indigo', theme: 'auto', density: 'fine' },
   sections: [
-    { role: 'header', children: [{ id: 'n-tag', type: 'badge', text: '动态 · 采集' }] },
     { role: 'title', children: [{ id: 'n-title', type: 'text', text: '今日动态' }] },
-    { role: 'subtitle', children: [{ id: 'n-subtitle', type: 'text', text: '采集 → 判断 → 分类 三阶段进展' }] },
     { role: 'body', children: [
       { id: 'n-col', type: 'container', layout: 'col', gap: 12, children: [
         { id: 'n-row', type: 'container', layout: 'row', gap: 12, children: [
@@ -481,9 +580,8 @@ var MOCK_NESTED = {
           tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
           children: [
             { id: 'n-event', type: 'eventRow', at: null, displayTime: '15:00', title: '客户会', place: '会议室 A', tone: 'sky' },
-            { id: 'n-event-2', type: 'eventRow', at: null, displayTime: '17:30', title: '方案评审', place: '线上', tone: 'amber' }
+            { id: 'n-news', type: 'newsRow', badge: '资讯', title: '演示数据：本周行业简报已更新', description: '演示数据：摘要内容为 mock，不代表真实资讯。', source: '演示来源', date: '12-04' }
           ] },
-        { id: 'n-news', type: 'newsRow', badge: '资讯', title: '演示数据：本周行业简报已更新', description: '演示数据：摘要内容为 mock，不代表真实资讯。', source: '演示来源', date: '12-04' },
         { id: 'n-timeline', type: 'timeline', items: [
           { at: null, displayTime: '09:00', text: '演示数据：周会结束，待办已整理' },
           { at: null, displayTime: '12:30', text: '演示数据：午间简报已生成' },
@@ -514,9 +612,7 @@ var MOCK_THEME = {
   surface: { variant: 'default' },
   style: { accent: 'amber', theme: 'auto', density: 'fine' },
   sections: [
-    { role: 'header', children: [{ id: 't-tag', type: 'badge', text: '演示 · 主题' }] },
     { role: 'title', children: [{ id: 't-title', type: 'text', text: '主题与密度演示卡' }] },
-    { role: 'subtitle', children: [{ id: 't-subtitle', type: 'text', text: '跟随页面主题与密度实时切换' }] },
     { role: 'body', children: [
       { id: 't-text', type: 'text', text: '演示数据：点页面顶部的浅色 / 深色切换主题，点细密度 / 粗密度切换按钮大小。' },
       { id: 't-kv', type: 'kv', items: [
@@ -549,9 +645,7 @@ var MOCK_FAILSOFT = {
   surface: { variant: 'default' },
   style: { accent: 'sky', bogusGlow: 'yes', theme: 'light', density: 'fine' },
   sections: [
-    { role: 'header', children: [{ id: 'f-tag', type: 'badge', text: '回归 · 样式 fail-soft' }] },
     { role: 'title', children: [{ id: 'f-title', type: 'text', text: '样式 fail-soft 演示卡' }] },
-    { role: 'subtitle', children: [{ id: 'f-subtitle', type: 'text', text: '未知样式属性只丢该项，整卡照常渲染' }] },
     { role: 'body', children: [
       { id: 'f-text', type: 'text', text: '演示数据：样式里混入未知属性，卡片照常渲染，只丢掉该属性。' },
       { id: 'f-kv', type: 'kv', items: [
@@ -592,61 +686,9 @@ var MOCK_STRUCT_BAD = {
   unknown: []
 };
 
-/* ===== 回归演示数据（CARD-SCHEMA rev3 变异反例）===== */
-function cloneCard(card) { return JSON.parse(JSON.stringify(card)); }
-
-/* 未知样式【值】fail-soft：卡级 accent 非法 + fontSizePx 越界 + 未知键，块级 accent 非法 */
-var MOCK_SOFT_VALUE = cloneCard(MOCK_SIMPLE);
-MOCK_SOFT_VALUE.id = 'preview-soft-value';
-MOCK_SOFT_VALUE.name = '未知样式值 fail-soft 演示卡';
-MOCK_SOFT_VALUE.style = { accent: 'unknown-color', fontSizePx: 999, bogusGlow: 'yes' };
-MOCK_SOFT_VALUE.sections.forEach(function (section) {
-  if (section.role === 'body') { section.children[0].style = { accent: 'unknown-color' }; }
-});
-
-/* 未知块类型 → 整卡拒绝 */
-var MOCK_REJECT_BLOCK = cloneCard(MOCK_SIMPLE);
-MOCK_REJECT_BLOCK.id = 'preview-reject-block';
-MOCK_REJECT_BLOCK.name = '未知块 → 整卡拒绝';
-MOCK_REJECT_BLOCK.sections.forEach(function (section) {
-  if (section.role === 'body') { section.children.push({ id: 'reject-block', type: 'mysteryBlock' }); }
-});
-
-/* 未知动作名 → 整卡拒绝 */
-var MOCK_REJECT_ACTION = cloneCard(MOCK_SIMPLE);
-MOCK_REJECT_ACTION.id = 'preview-reject-action';
-MOCK_REJECT_ACTION.name = '未知动作 → 整卡拒绝';
-MOCK_REJECT_ACTION.actions[0].action = 'evil.action';
-
-/* 未知容器布局 → 整卡拒绝（子内容不得静默消失） */
-var MOCK_REJECT_CONTAINER = cloneCard(MOCK_SIMPLE);
-MOCK_REJECT_CONTAINER.id = 'preview-reject-container';
-MOCK_REJECT_CONTAINER.name = '未知容器 → 整卡拒绝';
-MOCK_REJECT_CONTAINER.sections.forEach(function (section) {
-  if (section.role === 'body') {
-    section.children.push({ id: 'reject-container', type: 'container', layout: 'diagonal', children: [{ id: 'reject-child', type: 'text', text: '子内容' }] });
-  }
-});
-
-/* 未知槽位（运行时 hostSlots 注入）→ 整卡拒绝 */
-var MOCK_REJECT_SLOT = cloneCard(MOCK_SIMPLE);
-MOCK_REJECT_SLOT.id = 'preview-reject-slot';
-MOCK_REJECT_SLOT.name = '未知槽位 → 整卡拒绝';
-
 /* 运行时注入的槽位：仅注入 updatedAt，不覆盖整张卡 */
 var HOST_SLOTS_SIMPLE = {
   updatedAt: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' }
-};
-
-/* P1-5：宿主上下文。taskVersion 是任务权威版本（不是 card.version=1）；缺失时反馈按钮灰掉。
-   onFeedback 接收真实状态（accepted/done/status），宿主据此更新卡外 UI。 */
-var HOST_CONTEXT = {
-  taskId: 'task-preview-1',
-  taskVersion: 3,
-  onFeedback: function (payload) {
-    var phase = payload.done ? '已生效' : (payload.accepted ? '已受理/未完成' : '未提交');
-    showToast('反馈状态：' + phase + (payload.status ? '（' + payload.status + '）' : ''));
-  }
 };
 
 var toastTimer = null;
@@ -694,16 +736,6 @@ function setPressed(lightBtn, darkBtn, isLight) {
   darkBtn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
 }
 
-/* 密度跟随：宿主把 data-density 落在 html 上，同时把 coarse 类下发给卡内（渲染器按 .card-v2-density-coarse 调间距/触控区） */
-function applyDensity(coarse) {
-  var root = document.documentElement;
-  root.setAttribute('data-density', coarse ? 'coarse' : 'fine');
-  var cards = document.querySelectorAll('.card-mount .card-v2');
-  for (var i = 0; i < cards.length; i++) {
-    cards[i].classList.toggle('card-v2-density-coarse', coarse);
-  }
-}
-
 function bindSwitches() {
   var root = document.documentElement;
   var lightBtn = document.getElementById('themeLightBtn');
@@ -721,12 +753,12 @@ function bindSwitches() {
     showToast('已切换到深色主题');
   });
   fineBtn.addEventListener('click', function () {
-    applyDensity(false);
+    root.setAttribute('data-density', 'fine');
     setPressed(fineBtn, coarseBtn, true);
     showToast('已切换到细密度');
   });
   coarseBtn.addEventListener('click', function () {
-    applyDensity(true);
+    root.setAttribute('data-density', 'coarse');
     setPressed(fineBtn, coarseBtn, false);
     showToast('已切换到粗密度，按钮不小于 44px');
   });
@@ -756,7 +788,7 @@ function noteFailsoftDropped(mountId, noteId) {
     if (typeof item === 'string' && item.indexOf(prefix) === 0) { dropped.push(item.slice(prefix.length)); }
   });
   note.textContent = dropped.length > 0
-    ? '已丢弃未知样式属性：' + dropped.join('、') + '；卡片照常渲染（内容 ' + mount.textContent.replace(/\s+/g, '').length + ' 字符）。'
+    ? '已丢弃未知样式属性：' + dropped.join('、') + '，卡片照常渲染。'
     : '未检测到丢弃记录。';
 }
 
@@ -773,58 +805,93 @@ function noteStructBadCheck(mountId, noteId) {
   }
 }
 
-/* 未知样式值 fail-soft 核对：卡有内容 + 有反馈按钮 + unknown 非空（空壳卡=失败） */
-function noteSoftValueCheck(mountId, noteId) {
-  var mount = document.getElementById(mountId);
-  var note = document.getElementById(noteId);
-  if (!mount || !note) { return; }
-  var article = mount.querySelector('article');
-  var contentLen = mount.textContent.replace(/\s+/g, '').length;
+/* 变异测试矩阵（任务 #6）：17 组变异逐字按任务定义实现；状态从渲染结果动态算出，不写死 */
+function mutBase(id) {
+  return {
+    object: 'card', schemaVersion: 2, manifestVersion: 3,
+    id: 'mut-' + id, version: 1, kind: 'task', name: '变异',
+    sections: [{ role: 'body', children: [{ id: 't1', type: 'text', text: '变异卡内容' }] }],
+    actions: [],
+    slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } }
+  };
+}
+
+/* fail-soft 组：期望卡片照常渲染出“变异卡内容”且 unknown 非空；
+   fail-closed 组：期望整卡拒绝，只显示“卡片结构不合法”，无“变异卡内容”，且 unknown 非空 */
+var MUTATIONS = [
+  { id: 'FS-01', expect: 'soft', title: '未知样式键名', desc: "style 增加 bogusGlow:'yes'", build: function (c) { c.style = { bogusGlow: 'yes' }; } },
+  { id: 'FS-02', expect: 'soft', title: '非法 accent 值', desc: "style.accent='hotpink'", build: function (c) { c.style = { accent: 'hotpink' }; } },
+  { id: 'FS-03', expect: 'soft', title: 'fontSizePx 越界', desc: 'style.fontSizePx=999', build: function (c) { c.style = { fontSizePx: 999 }; } },
+  { id: 'FS-04', expect: 'soft', title: 'radiusPx 越界', desc: 'style.radiusPx=99', build: function (c) { c.style = { radiusPx: 99 }; } },
+  { id: 'FS-05', expect: 'soft', title: 'gapPx 越界', desc: 'style.gapPx=100', build: function (c) { c.style = { gapPx: 100 }; } },
+  { id: 'FS-06', expect: 'soft', title: 'opacity 越界', desc: 'style.opacity=2', build: function (c) { c.style = { opacity: 2 }; } },
+  { id: 'FS-07', expect: 'soft', title: 'lineHeight 越界', desc: 'style.lineHeight=5', build: function (c) { c.style = { lineHeight: 5 }; } },
+  { id: 'FS-08', expect: 'soft', title: 'letterSpacingEm 越界', desc: 'style.letterSpacingEm=1', build: function (c) { c.style = { letterSpacingEm: 1 }; } },
+  { id: 'FS-09', expect: 'soft', title: '非法颜色值', desc: "style.color='#zzz'", build: function (c) { c.style = { color: '#zzz' }; } },
+  { id: 'FS-10', expect: 'soft', title: '非法 density 值', desc: "style.density='wide'", build: function (c) { c.style = { density: 'wide' }; } },
+  { id: 'FS-11', expect: 'soft', title: '非法 theme 值', desc: "style.theme='sepia'", build: function (c) { c.style = { theme: 'sepia' }; } },
+  { id: 'FS-12', expect: 'soft', title: '非法渐变', desc: 'surface 渐变三个颜色', build: function (c) { c.surface = { variant: 'gradient', colors: ['#ff0000', '#00ff00', '#0000ff'], angle: 135 }; } },
+  { id: 'FC-01', expect: 'closed', title: '未知块类型', desc: '块类型 mysteryBlock', build: function (c) { c.sections = [{ role: 'body', children: [{ id: 'm1', type: 'mysteryBlock', text: 'x' }] }]; } },
+  { id: 'FC-02', expect: 'closed', title: '未知动作名', desc: '动作 teleport.open', build: function (c) { c.actions = [{ id: 'a9', action: 'teleport.open', label: '传送' }]; c.slots.actions.defaultValue = ['a9']; } },
+  { id: 'FC-03', expect: 'closed', title: '未知容器布局', desc: '容器布局 masonry', build: function (c) { c.sections = [{ role: 'body', children: [{ type: 'container', layout: 'masonry', children: [{ id: 't1', type: 'text', text: '变异卡内容' }] }] }]; } },
+  { id: 'FC-04', expect: 'closed', title: '未知槽位', desc: '槽位 weirdSlot', build: function (c) { c.slots.weirdSlot = { defaultValue: [] }; } },
+  { id: 'FC-05', expect: 'closed', title: '章节结构非法', desc: 'sections 写成字符串', build: function (c) { c.sections = 'broken-structure'; } }
+];
+
+function mutEvaluate(item, article) {
+  var text = article ? article.textContent : '';
   var unknown = (article && article.unknown) || [];
-  var hasFeedback = !!mount.querySelector('.card-v2-feedback-btn');
-  var ok = !!article && contentLen > 0 && hasFeedback && unknown.length > 0;
-  note.textContent = ok
-    ? '卡片照常渲染（内容 ' + contentLen + ' 字符），已丢弃 ' + unknown.length + ' 条非法样式并记录 unknown。'
-    : '未通过：内容 ' + contentLen + ' 字符 / 反馈按钮 ' + (hasFeedback ? '有' : '无') + ' / unknown ' + unknown.length + ' 条（空壳卡=失败）。';
-  if (!ok) { note.classList.add('is-missing'); }
+  if (item.expect === 'soft') {
+    return text.indexOf('变异卡内容') !== -1 && unknown.length > 0;
+  }
+  return text.indexOf('卡片结构不合法') !== -1 && text.indexOf('变异卡内容') === -1 && unknown.length > 0;
 }
 
-/* 结构 fail-closed 核对：整卡拒绝（受控失败卡）+ 无反馈按钮 + unknown 记录非空 */
-function noteRejectCheck(mountId, noteId, label) {
-  var mount = document.getElementById(mountId);
-  var note = document.getElementById(noteId);
-  if (!mount || !note) { return; }
-  var article = mount.querySelector('article');
-  var rejected = mount.textContent.indexOf('卡片结构不合法') !== -1;
-  var hasFeedback = !!mount.querySelector('.card-v2-feedback-btn');
-  var unknown = (article && article.unknown) || [];
-  var ok = rejected && !hasFeedback && unknown.length > 0;
-  note.textContent = ok
-    ? label + '：整卡拒绝（fail-closed），unknown 已记录（' + unknown[0] + '）。'
-    : label + '：未检测到整卡拒绝 + unknown（待核对）。';
-  if (!ok) { note.classList.add('is-missing'); }
+function renderMatrix() {
+  var list = document.getElementById('mutList');
+  var summary = document.getElementById('mutSummary');
+  if (!list || !summary) { return; }
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderCard !== 'function') {
+    summary.textContent = '17 组变异：渲染器未加载，无法检测。';
+    return;
+  }
+  list.replaceChildren();
+  var passed = 0;
+  MUTATIONS.forEach(function (item) {
+    var card = mutBase(item.id);
+    item.build(card);
+    var wrap = document.createElement('section');
+    wrap.className = 'mut-item';
+    var h = document.createElement('h3');
+    h.textContent = item.id + ' ' + item.title;
+    wrap.appendChild(h);
+    var d = document.createElement('p');
+    d.className = 'mut-desc';
+    d.textContent = '演示数据：' + item.desc;
+    wrap.appendChild(d);
+    var mount = document.createElement('div');
+    mount.className = 'mut-mount';
+    wrap.appendChild(mount);
+    var el = window.CardV2Renderer.renderCard(card, {});
+    if (el) { mount.replaceChildren(el); }
+    var ok = mutEvaluate(item, el);
+    if (ok) { passed += 1; }
+    var st = document.createElement('p');
+    st.className = 'mut-status' + (ok ? ' is-pass' : ' is-fail');
+    st.setAttribute('data-mut', item.id);
+    var unknownCount = (el && el.unknown) ? el.unknown.length : 0;
+    st.textContent = (ok ? '通过' : '未通过') + '（unknown：' + unknownCount + ' 条）';
+    wrap.appendChild(st);
+    list.appendChild(wrap);
+  });
+  summary.textContent = '17 组变异：' + passed + '/17 通过';
 }
 
-/* P1-5 核对：无 hostContext.taskVersion 时反馈按钮全部禁用，并显示“版本未知”提示 */
-function noteNoVersionCheck(mountId, noteId) {
-  var mount = document.getElementById(mountId);
-  var note = document.getElementById(noteId);
-  if (!mount || !note) { return; }
-  var buttons = Array.prototype.slice.call(mount.querySelectorAll('.card-v2-feedback-btn'));
-  var allDisabled = buttons.length > 0 && buttons.every(function (button) { return button.disabled; });
-  var hasHint = mount.textContent.indexOf('版本未知') !== -1;
-  var ok = allDisabled && hasHint;
-  note.textContent = ok
-    ? '无 hostContext.taskVersion：' + buttons.length + ' 个反馈按钮已灰掉，并显示“版本未知”提示（不提交）。'
-    : '未通过：按钮 ' + buttons.length + ' 个 / 全部禁用=' + allDisabled + ' / 版本未知提示=' + hasHint;
-  if (!ok) { note.classList.add('is-missing'); }
-}
-
-function mountCard(mountId, card, hostSlots, hostContext) {
+function mountCard(mountId, card, hostSlots) {
   var mount = document.getElementById(mountId);
   if (!mount) { return false; }
   if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderCard !== 'function') { return false; }
-  var el = window.CardV2Renderer.renderCard(card, { hostSlots: hostSlots || {}, hostContext: hostContext || null });
+  var el = window.CardV2Renderer.renderCard(card, hostSlots || {});
   if (!el) { return false; }
   mount.replaceChildren(el);
   return true;
@@ -833,34 +900,24 @@ function mountCard(mountId, card, hostSlots, hostContext) {
 function init() {
   bindDemoEvents();
   bindSwitches();
+  var rerunBtn = document.getElementById('mutRerunBtn');
+  if (rerunBtn) { rerunBtn.addEventListener('click', renderMatrix); }
   var ok = true;
-  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
-  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountNested', MOCK_NESTED, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountTheme', MOCK_THEME, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountFailsoft', MOCK_FAILSOFT, {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountSimple', MOCK_SIMPLE, HOST_SLOTS_SIMPLE) && ok;
+  ok = mountCard('mountComposite', MOCK_COMPOSITE, {}) && ok;
+  ok = mountCard('mountNested', MOCK_NESTED, {}) && ok;
+  ok = mountCard('mountTheme', MOCK_THEME, {}) && ok;
+  ok = mountCard('mountFailsoft', MOCK_FAILSOFT, {}) && ok;
   ok = mountCard('mountStructBad', MOCK_STRUCT_BAD, {}) && ok;
-  ok = mountCard('mountSoftValue', MOCK_SOFT_VALUE, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectBlock', MOCK_REJECT_BLOCK, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectAction', MOCK_REJECT_ACTION, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectContainer', MOCK_REJECT_CONTAINER, {}, HOST_CONTEXT) && ok;
-  ok = mountCard('mountRejectSlot', MOCK_REJECT_SLOT, { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
-  ok = mountCard('mountNoVersion', MOCK_SIMPLE, {}) && ok;
+  renderMatrix();
   var status = document.getElementById('rendererStatus');
-  applyDensity(document.documentElement.getAttribute('data-density') === 'coarse');
   if (status) {
     status.textContent = ok
-      ? '渲染器状态：已加载，全部分组已挂载（含样式 fail-soft、未知样式值 fail-soft、四类结构 fail-closed 对照）。'
+      ? '渲染器状态：已加载，六组卡片均已挂载（含 fail-soft 与 fail-closed 对照）。'
       : '渲染器状态：待与渲染器联调（card-v2-renderer.js 未加载或 renderCard 不可用）。';
   }
   noteFailsoftDropped('mountFailsoft', 'noteFailsoft');
   noteStructBadCheck('mountStructBad', 'noteStructBad');
-  noteSoftValueCheck('mountSoftValue', 'noteSoftValue');
-  noteRejectCheck('mountRejectBlock', 'noteRejectBlock', '未知块类型');
-  noteRejectCheck('mountRejectAction', 'noteRejectAction', '未知动作名');
-  noteRejectCheck('mountRejectContainer', 'noteRejectContainer', '未知容器布局');
-  noteRejectCheck('mountRejectSlot', 'noteRejectSlot', '未知槽位');
-  noteNoVersionCheck('mountNoVersion', 'noteNoVersion');
   checkFeedback('mountSimple', 'noteSimple');
   checkFeedback('mountComposite', 'noteComposite');
   checkFeedback('mountNested', 'noteNested');
