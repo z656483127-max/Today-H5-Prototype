@@ -29,8 +29,11 @@
   "feature": "importance",
   "value": "unknown",
   "basis": "rule | user | model",      // 产生方式
-  "evidenceRef": ["ev_..."],            // 引现有证据链 ID
-  "inputVersion": "task.v3",            // 输入数据版本
+  "evidenceRef": [                      // 真实可解析引用（见下）
+    { "owner": "own-…", "objectType": "task", "objectId": "task-…",
+      "quote": "原文片段原文片段…", "itemIndex": "item:0", "occurredAt": "ISO" }
+  ],
+  "inputFingerprint": "sha256(输入原文+截止时间+处置)",  // 确定性输入指纹（不用编造的版本号）
   "ruleVersion": "itemTags.v2",         // 规则版本
   "evaluatedAt": "ISO 时间",
   "validUntil": "ISO 时间 | null"       // 评估有效期
@@ -61,3 +64,21 @@
 2. 输入版本变化 → 旧特征不复用
 3. 模型失败 → 特征 unknown，主链照常裁决
 4. 特征有效期内重复读取 → 不重算（幂等）
+
+
+---
+
+## 五、GPT 复审修正（rev2）
+
+### 5.1 证据引用落实到真实结构（evidenceChain.js:21 现状）
+
+- 现有任务证据链：sourceText / quotes / refs / occurredAt / freshUntil
+- 引用可能是条目级 `item:0`——**不保证存在统一 ev_... ID，也没有 task.v3 版本号**
+- 引用契约（每个引用至少含）：owner（哪个账号）/ objectType（任务|事件|记忆）/ objectId / quote（原文片段）/ itemIndex / occurredAt
+- 版本绑定用**确定性输入指纹**（sha256(原文+截止+处置)），不编造版本号
+
+### 5.2 时间规则补两条
+
+- **validUntil=null 不代表永不过期**——仍检查输入指纹与引用证据新鲜度
+- **紧急性随时钟变化**：任务文本没改、输入指纹没变，跨过时间窗口也要更新——读取时做零副作用确定性时间推导（windowOf(task, nowMs)），或后台边界刷新；两者都不需要 GET 调模型
+- "有效期内重复读取不重算"不阻止必要的时间推导（时间推导是确定性计算，不是模型重算）
