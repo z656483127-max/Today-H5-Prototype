@@ -64,5 +64,5 @@ GPT 提案骨架通过，DSH 补 2 处后定稿：
    - 禁忌通道 = 复用现有 suppression/taboos（记忆移入「不再提」链路）
    - 编辑通道 = 复用现有 memory/editor + preferences 写口
    - 反馈四类（useful/not-interested/adjust/report）挂现有 feedback.js 的
-     appendFeedbackEvent（report 为负样本，回流判断阈值）
+     appendFeedbackEvent（report 语义修订 2026-12-04：对象级收窄——本人对目标版本提交有效 report 后，只收窄该版本的呈现/自动投递；不扩为主题偏好、不自动改算法参数；撤回或换版本后重新判定）
    - 本契约不引入新的存储引擎/表
