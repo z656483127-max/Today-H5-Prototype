@@ -70,3 +70,24 @@ export function briefDayRange(now, calendar) {
   }
   return { dayKey, startMs: boundary(day => day >= dayKey), endMs: boundary(day => day > dayKey) };
 }
+
+
+// Already eligible members only: presentation never admits or restores a task.
+// Internal decision reasons are returned separately and never used as summary copy.
+export function presentBriefBatch({ id, members } = {}) {
+  if (!Array.isArray(members) || !members.length) return null;
+  const titles = members.map(member => {
+    const conclusion = member.brief?.conclusion;
+    return typeof conclusion === 'string' && conclusion.trim() ? conclusion.trim() :
+      typeof member.title === 'string' ? member.title.trim() : '';
+  }).filter(Boolean);
+  const shown = titles.slice(0, MORNING_TITLE_MAX);
+  const raw = '本次可查看 ' + members.length + ' 项' +
+    (shown.length ? '：' + shown.join('、') + (titles.length > shown.length ? '等' : '') : '') + '。';
+  return {
+    id, count: members.length, memberTaskIds: members.map(member => member.taskId),
+    summary: truncate(raw, BRIEF_MAX),
+    summaryTruncated: raw.length > BRIEF_MAX || titles.length > shown.length,
+    members,
+  };
+}
