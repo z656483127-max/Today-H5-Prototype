@@ -153,14 +153,29 @@ export async function POST(req) {
   };
   const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
+  // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
+  //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的
+  //     字段集与相对顺序——冻结契约 ds-wire-e1 第 5 组的既有结构护栏不受影响；
+  //   - 短流（< 心跳间隔，如冻结反例的即时替身回复）不产生任何 heartbeat 帧；
+  //   - 前端 sseConsume 对未知事件类型忽略（public/tomorrow.html 既有行为），无需前端改动；
+  //   - 帧格式与既有分块同构：event: heartbeat\ndata: {"t":<epoch ms>}\n\n（data 单行合法 JSON）；
+  //   - SSE_HEARTBEAT_MS 仅供测试/运维调参（缺省 15000，即生产默认 15s；钳制 200ms–60s）。
+  const heartbeatMs = Math.min(Math.max(Number(process.env.SSE_HEARTBEAT_MS) || 15000, 200), 60000);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
+      const heartbeat = setInterval(() => {
+        if (signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode('event: heartbeat\ndata: ' + JSON.stringify({ t: Date.now() }) + '\n\n'));
+        } catch { /* 流已关闭/断开：心跳只作保活，绝不影响任何既有事件 */ }
+      }, heartbeatMs);
       try {
         await turn.run((event, data) => {
           controller.enqueue(encoder.encode('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
         });
       } finally {
+        clearInterval(heartbeat);
         try { controller.close(); } catch { /* The reader disconnected. */ }
       }
     },

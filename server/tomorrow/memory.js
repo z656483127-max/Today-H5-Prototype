@@ -343,6 +343,62 @@ export function memorySearchStatus({filePath = process.env.TOMORROW_MEMORY_PATH 
   }
 }
 
+// ══ #19 记忆导出：memory.json facts → Markdown（纯只读派生层）══════════════════════════════
+// 红线：只读派生——不写 memory.json、不改任何既有读/写路径与返回形状；导出可见集与 list() 完全一致
+// （同 actor/scope 绑定 + 同 active/夜间推断可见性口径），含 denied 事实（用「#已否认」标记透出，
+// 与 list 读回一致，不隐瞒否定记录）。
+// factId → permalink：每条 fact 一个「## <factId>」锚点标题（store 的 factId 本身即 fact- 前缀的锚点安全 id），
+// permalink = <baseUrl>#<factId>（无 baseUrl 时仅锚点链接）。
+// 人可读格式：每条 fact 一段正文 + 类别标记行（类型/范围/置信度）+ 永久链接行；正文原样输出
+// （不做 markdown 转义，避免与权威文本不一致）。
+const FACT_TYPE_LABELS = Object.freeze({ fact: '#记忆', taboo: '#禁忌' });
+const FACT_SCOPE_LABELS = Object.freeze({ global: '#全局', theme: '#主题', task: '#任务' });
+const FACT_CERTAINTY_LABELS = Object.freeze({ stated: '#本人所述', confirmed: '#已确认', inferred: '#推断', denied: '#已否认' });
+
+export function memoryFactPermalink(factId, baseUrl = null) {
+  return (baseUrl ? String(baseUrl).replace(/\/+$/, '') : '') + '#' + String(factId);
+}
+
+export function factCategoryMarkers(fact) {
+  const type = (fact && fact.type) || 'fact';
+  const scope = (fact && fact.scope) || 'global';
+  const certainty = (fact && fact.certainty) || 'stated';
+  const scopeMarker = FACT_SCOPE_LABELS[scope] === undefined ? '#全局'
+    : FACT_SCOPE_LABELS[scope] + (scope === 'theme' ? '·' + String(fact.theme ?? '') : scope === 'task' ? '·' + String(fact.taskId ?? '') : '');
+  return [
+    FACT_TYPE_LABELS[type] || '#记忆',
+    scopeMarker,
+    FACT_CERTAINTY_LABELS[certainty] || '#本人所述',
+  ];
+}
+
+// 纯渲染（无 fs、无 store）：facts（list()/visibleItems 同形状）→ Markdown 字符串。
+export function renderMemoryMarkdown(facts, { baseUrl = null, actor = null, exportedAt = null } = {}) {
+  const list = Array.isArray(facts) ? facts : [];
+  const stamp = exportedAt || new Date().toISOString();
+  const lines = [];
+  lines.push('# 记忆导出' + (actor ? '（' + String(actor) + '）' : ''));
+  lines.push('');
+  lines.push('> 导出时间：' + stamp + ' · 共 ' + list.length + ' 条');
+  lines.push('> 本文件由 memory.json 只读派生；事实以 memory.json 为唯一权威。');
+  for (const fact of list) {
+    if (!fact || typeof fact !== 'object' || typeof fact.factId !== 'string' || !fact.factId) continue;
+    lines.push('');
+    lines.push('## ' + fact.factId);
+    lines.push('');
+    if (typeof fact.title === 'string' && fact.title.trim()) {
+      lines.push('**' + fact.title.replace(/\s*\n+\s*/g, ' ').trim() + '**');
+      lines.push('');
+    }
+    lines.push(String(fact.text ?? '').trim());
+    lines.push('');
+    lines.push('类别：' + factCategoryMarkers(fact).join(' '));
+    lines.push('');
+    lines.push('永久链接：[' + '#' + fact.factId + '](' + memoryFactPermalink(fact.factId, baseUrl) + ')');
+  }
+  return lines.join('\n').trimEnd() + '\n';
+}
+
 export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now,fts=true}={}) {
   function read() {
     let state;
@@ -597,6 +653,18 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         }
         return {ok:true};
       });
+    },
+    // #19 记忆导出（纯只读派生层）：与 list() 同校验、同可见集；只读 state，不落盘、不改 memory.json。
+    exportMarkdown(actor, { scope, theme, taskId, type, baseUrl = null, exportedAt = null } = {}) {
+      if (!validActor(actor) || !['global', 'theme', 'task'].includes(scope) ||
+          (scope === 'theme' && !theme) || (scope === 'task' && !taskId)) {
+        return fail('invalid_input', 'actor and explicit scope context required');
+      }
+      try {
+        const state = read();
+        const items = visibleItems(state, { actor, scope, theme, taskId, type }, now());
+        return { ok: true, count: items.length, markdown: renderMemoryMarkdown(items, { baseUrl, actor, exportedAt }) };
+      } catch (error) { return fail('storage_error', error.message); }
     }
   };
 }
@@ -604,3 +672,5 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
 export const insertIntoMemory = input => createMemoryStore().insertIntoMemory(input);
 export const renameMemory = input => createMemoryStore().renameMemory(input);
 export const getMemoryHistory = input => createMemoryStore().getMemoryHistory(input);
+// #19 记忆导出：模块级入口（默认 memory.json 路径，只读派生，绝不写盘）。
+export const exportMemoryMarkdown = (actor, options) => createMemoryStore().exportMarkdown(actor, options);
