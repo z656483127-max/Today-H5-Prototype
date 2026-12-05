@@ -299,6 +299,8 @@
     "server/tomorrow/intentRouter.test.mjs",
     "server/tomorrow/feed-batches-history.test.mjs",
     "server/tomorrow/brief-jobs.test.mjs",
-    "server/tomorrow/evals.test.mjs"
+    "server/tomorrow/evals.test.mjs",
+    "server/store/task-version-json.test.mjs",
+    "server/store/task-version-cas.test.mjs"
   ]
 }

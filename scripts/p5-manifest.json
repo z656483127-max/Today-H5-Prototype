@@ -276,7 +276,9 @@
     "server/tomorrow/intentRouter.test.mjs",
     "server/tomorrow/feed-batches-history.test.mjs",
     "server/tomorrow/brief-jobs.test.mjs",
-    "server/tomorrow/evals.test.mjs"
+    "server/tomorrow/evals.test.mjs",
+    "server/store/task-version-json.test.mjs",
+    "server/store/task-version-cas.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -312,6 +314,8 @@
     "server/ports/modelBoundaries.test.mjs": "9e32ebe490f67c0fc1bbfe210e33d32ef08aac6739252aa9e37ed8e6a5b3bb7e",
     "server/ports/retryPolicy.test.mjs": "7d9ac997cc2ba699a71f1091e4d6572d93afca38f643eb2f8f0918dc0d3b504f",
     "server/store/store-path.test.mjs": "6ab6262fedfc7d4a7fb665326e2a8e97f53a75e5c38b42b37d5293fe856b6615",
+    "server/store/task-version-cas.test.mjs": "320bf1e475c03518e52f08e14ccd701ee5cf05ff494f661a741744dc540cf5ac",
+    "server/store/task-version-json.test.mjs": "33ca8537f0b61b2be50c39ba1c1cf7d1721354e155c615c2864bf89e404e1ae6",
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
@@ -577,5 +581,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2586
+  "cases": 2599
 }
