@@ -100,7 +100,9 @@ export async function POST(req) {
           createdAt: new Date().toISOString(),
         });
         if (!created || created.ok === false) {
-          return { ok: false, message: String((created && (created.error || created.message)) || '任务存储不可用') };
+          // 积压上游信封：超限（queue_capacity_exceeded）等存储拒绝必须显式反馈给用户/模型，
+          // 透传真实原因并带上稳定 code——绝不静默（「建好了」假成功或笼统吞因都不允许）。
+          return { ok: false, code: (created && created.code) || 'task.create_failed', message: String((created && (created.error || created.message)) || '任务存储不可用') };
         }
         /* 接缝①：dueAt 必须真正落到任务。tasks.create 的 INSERT 不含 due_at 列（JSON 后端
            同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null——先归一再 update，

@@ -1,6 +1,9 @@
 import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
 import {withFileLock} from '../tomorrow/fileLock.js';
 import {persistStateAtomic} from '../../lib/atomicJson.js';
+// 8 状态机封口（JSON 侧与 sqlite 同口径）：直接复用 sqlite 导出的执行轴 5 态矩阵——
+// 矩阵是纯数据/纯函数（sqlite 连接惰性建立，import 无副作用），单一定义防两后端口径漂移。
+import { TASK_EXECUTION_STATUSES, legalTaskStatusTransition } from './sqlite.js';
 // EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）
@@ -71,6 +74,25 @@ function expectedVersionOfTaskPatch(patch, options) {
   if (options && Object.hasOwn(options, 'expectedVersion')) return options.expectedVersion;
   if (patch && Object.hasOwn(patch, 'expectedVersion')) return patch.expectedVersion;
   return undefined;
+}
+
+// 10 积压水位（JSON 侧与 sqlite 同口径）：未终态积压（queued+running）计数上限。
+// JSON 后端无 owner 分区 → 全表计数；开关口径与 sqlite 一致：create 的 maxQueued 参数优先，
+// 否则读 env TASK_QUEUE_CAP（正整数）；两者皆无 → 不设闸（向后兼容）。
+function backlogCapOf(maxQueued) {
+  if (Number.isInteger(maxQueued) && maxQueued >= 1) return maxQueued;
+  const envCap = Number(process.env.TASK_QUEUE_CAP);
+  return Number.isInteger(envCap) && envCap >= 1 ? envCap : null;
+}
+function backlogCountsOf(tasks) {
+  let queued = 0;
+  let running = 0;
+  for (const row of tasks || []) {
+    if (!row || typeof row !== 'object') continue;
+    if (row.status === 'queued') queued += 1;
+    else if (row.status === 'running') running += 1;
+  }
+  return { queued, running, backlog: queued + running };
 }
 
 // 首次启动用 A 级 fixture 灌库
@@ -302,12 +324,24 @@ export const jsonStore = {
       const now=new Date().toISOString();
       if(queuedTask){
         db.tasks??=[];
+        const exists=db.tasks.some(task=>task&&task.id===taskId);
+        // 10 积压水位（与 sqlite 同口径）：内联物化任务同样过闸——复用既有任务（不占新积压）不设闸；
+        // 仅新建行受闸，超限在写盘前显式拒绝（runs 不落 executing，等价 sqlite 事务整体回滚），不静默丢弃。
+        if(!exists){
+          const cap=backlogCapOf(null);
+          if(cap!==null){
+            const counts=backlogCountsOf(db.tasks);
+            if(counts.backlog>=cap){
+              return {ok:false,code:'queue_capacity_exceeded',status:409,cap,...counts,error:'未完成任务积压已达上限 '+cap};
+            }
+          }
+        }
         const previous = db.tasks.find(task => task.id === taskId);
         if (previous?.status === 'failed') {
           Object.assign(previous, { status: 'queued', result_json: null, lease_until: null, lease_token: null, worker_id: null });
           if (!validTaskVersion(previous.version)) previous.version = 1; // 写路径补基线（非内容推进）
         }
-        if(!db.tasks.some(task=>task.id===taskId))db.tasks.push({
+        if(!exists)db.tasks.push({
           object:'task',id:taskId,name:queuedTask.name,description:queuedTask.description,
           status:'queued',taskType:'plan',labels:['tomorrow-plan'],outputFiles:[],
           conversationId:null,threadId:null,createdAt:now,version:1,updatedAt:now,
@@ -335,13 +369,23 @@ export const jsonStore = {
     list: () => { const db = seedIfEmpty(); return db.feedbacks; },
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, dueAt, version, updatedAt, ownerId = null }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, dueAt, version, updatedAt, ownerId = null, maxQueued }) => {
       // ownerId 仅为与 sqlite StorePort 形状兼容；JSON 后端无 owner 分区。
       return withFileLock(DB_PATH, () => {
         const db = seedIfEmpty();
         db.tasks ||= [];
         const existing = findTaskById(db, id);
         if (existing) return { ok: true, id, created: false, version: taskVersionOf(existing) }; // 不覆写用户编辑/已有合法版本
+        // 10 积压水位：幂等命中（同 id 重放）先于计数——重放不占新积压、不拒绝；
+        // 新行 status 属未终态（queued/running）才受积压约束；超限显式拒绝（与 sqlite 同 shape），绝不静默截断。
+        const cap = backlogCapOf(maxQueued);
+        const addsBacklog = status === 'queued' || status === 'running';
+        if (cap !== null && addsBacklog) {
+          const counts = backlogCountsOf(db.tasks);
+          if (counts.backlog >= cap) {
+            return { ok: false, id, created: false, code: 'queue_capacity_exceeded', status: 409, cap, ...counts, error: '未完成任务积压已达上限 ' + cap + '（queued ' + counts.queued + ' / running ' + counts.running + '），请先处理或对账' };
+          }
+        }
         const now = createdAt || new Date().toISOString();
         // 接缝③+①：create 默认 1 号内容基线；显式合法 version 保留，非法回落 1（与 sqlite 一致）。
         const safeVersion = validTaskVersion(version) ? version : 1;
@@ -362,10 +406,35 @@ export const jsonStore = {
         const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
         const workerId = opts.workerId || 'w1';
         const taskId = opts.taskId;
-        const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
+        // 6 attempt 闸（与 sqlite 同口径）：maxAttempts（正整数）激活时 attempt 已达上限的行不可再认领——
+        // taskId 指定则整体返回 null（同「不可认领」）；FIFO 则跳过封顶行取下一个。缺省/非法值不设闸。
+        const maxAttempts = Number.isInteger(opts.maxAttempts) && opts.maxAttempts >= 1 ? opts.maxAttempts : null;
+        const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now) && (maxAttempts === null || (x.attempt || 0) < maxAttempts));
         if (!t) return null;
         t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.lease_token = randomUUID(); t.worker_id = workerId;
         saveDb(db); return { ...t };
+      }, { waitMs: 2000 });
+    },
+    // 5 租约 reaper（JSON 侧与 sqlite 同口径）：扫描 running 且 lease_until 已过期（< now）的任务 →
+    // 原子回收为 queued（清租约/worker），返回 {ok,reaped,taskIds}。JSON 后端无 attempt 台账表，
+    // 只做状态回收不写事件（同其不实现 H1 台账的整体口径）；未过期/非 running 行不动。
+    reapExpiredLeases: ({ now = Date.now() } = {}) => {
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = Number.isFinite(now) ? now : Date.now();
+        const stamp = new Date().toISOString();
+        const taskIds = [];
+        for (const task of (db.tasks || [])) {
+          if (!task || task.status !== 'running' || task.lease_until == null || !(task.lease_until < t)) continue;
+          task.status = 'queued';
+          task.lease_until = null;
+          task.lease_token = null;
+          task.worker_id = null;
+          task.updatedAt = stamp;
+          taskIds.push(task.id);
+        }
+        if (taskIds.length) saveDb(db);
+        return { ok: true, reaped: taskIds.length, taskIds };
       }, { waitMs: 2000 });
     },
     heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
@@ -393,6 +462,11 @@ export const jsonStore = {
       }, { waitMs: 2000 });
     },
     finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
+      // 8 状态机封口（与 sqlite 同口径）：finishRun 只允许 running → succeeded/failed/queued(可重试回落)/
+      // needs_reconciliation(对账)；白名单外（含 5 态以外任意值）一律 409 拒绝不落库、租约保留。
+      if (!legalTaskStatusTransition('running', status)) {
+        return { ok: false, code: 'invalid_status_transition', status: 409, from: 'running', to: status, taskId };
+      }
       // result（非空生成内容）变化 → 权威版本 +1；空 result 的状态回落不推进（与 sqlite 对齐）。
       return withFileLock(DB_PATH, () => {
         const db = seedIfEmpty();
@@ -434,7 +508,16 @@ export const jsonStore = {
           if (t.name !== input.name) { t.name = input.name; contentChanged = true; changed = true; }
         }
         if (input.description !== undefined && t.description !== input.description) { t.description = input.description; contentChanged = true; changed = true; }
-        if (input.status !== undefined && t.status !== input.status) { t.status = input.status; changed = true; }
+        if (input.status !== undefined && t.status !== input.status) {
+          // 8 状态机封口（与 sqlite 同口径）：5 态之间的 status 补丁必须走合法流转白名单，
+          // 非法转换显式拒绝（409）；非 5 态的历史/扩展状态值（如 'stuck'）不属执行轴矩阵管辖，原样透传。
+          const fromInEnum = TASK_EXECUTION_STATUSES.includes(t.status);
+          const toInEnum = TASK_EXECUTION_STATUSES.includes(input.status);
+          if (fromInEnum && toInEnum && !legalTaskStatusTransition(t.status, input.status)) {
+            return { ok: false, code: 'invalid_status_transition', status: 409, id, from: t.status, to: input.status };
+          }
+          t.status = input.status; changed = true;
+        }
         if (input.disposition !== undefined && input.disposition !== t.disposition) {
           t.disposition = input.disposition;
           if (input.disposition === 'done') t.completedAt = now; else delete t.completedAt;

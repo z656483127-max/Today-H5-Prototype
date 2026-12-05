@@ -27,6 +27,7 @@ additions.set('server/tomorrow/readModels/memoryCommands.js',3);
 additions.set('server/tomorrow/application/feedBatches.js',4);
 additions.set('server/tomorrow/application/briefJobs.js',4);
 additions.set('server/tomorrow/evals/runner.mjs',2);
+additions.set('server/tomorrow/application/trace.js',4);
 additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
 additions.set('app/api/generate/v1/card/route.js',4);
@@ -65,6 +66,9 @@ additions.set('server/tomorrow/routines/service.js', 4);
 // 例程驱动接线（2026-12-05 第5轮）：部署入口轮询调用的薄适配器，同 briefJobs 的 L4 入口服务归层；
 // driver(4)→service(4) 同层；server-3803.js 归 infrastructure，不产生跨级边。
 additions.set('server/tomorrow/routines/driver.js', 4);
+// 任务租约 reaper 接线（2026-12-05 第6轮 · 任务四件套收尾）：部署入口轮询调用的薄适配器，
+// 同 routines/driver 的 L4 归层；taskReaper(4)→store/index(3) 相邻；server-3803.js 归 infrastructure，不产生跨级边。
+additions.set('server/tomorrow/taskReaper.js', 4);
 // routines 端点：走 service 编排（L4），与 service 同层声明避免跨级
 additions.set('app/api/tomorrow/routines/route.js', 4);
 additions.set('app/api/tomorrow/routines/[id]/route.js', 4);

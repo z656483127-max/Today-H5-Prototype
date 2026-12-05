@@ -202,6 +202,33 @@ app.prepare().then(() => {
     });
   }
 
+  // 任务租约 reaper（DSH 2026-12-05 第6轮 · 任务四件套收尾）：仅 MANAGE_BYPASS=1 或
+  // TASK_REAPER_TICK=1 时启动；周期默认 60s（TASK_REAPER_TICK_INTERVAL_MS 可配，<1s 回退默认）。
+  // 直连 store.tasks.reapExpiredLeases({now}) 无 actor 全表扫描，把租约过期的 running 任务回收
+  // 为 queued + 台账留痕（与 routines 驱动同一范式：直连不经 HTTP，少一份 token/路由依赖）。
+  // 回收语义在 store 层（sqlite/json 同口径）；本块只做「60s 一轮」的接线，异常不打死轮询。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.TASK_REAPER_TICK === '1') {
+    import('./server/tomorrow/taskReaper.js').then(({ reaperTickIntervalMs, runReaperTick }) => {
+      const reaperIntervalMs = reaperTickIntervalMs(process.env);
+      const reaperTick = () => {
+        const run = runReaperTick({ now: Date.now() });
+        if (!run.ok) {
+          console.log(`[guardian] 任务租约回收调度失败：${run.error}`);
+          return;
+        }
+        const reaped = run.result && run.result.reaped;
+        if (typeof reaped === 'number' && reaped > 0) {
+          console.log(`[guardian] 任务租约回收：reaped=${reaped} taskIds=${Array.isArray(run.result.taskIds) ? run.result.taskIds.length : 0}`);
+        }
+      };
+      setInterval(reaperTick, reaperIntervalMs).unref();
+      reaperTick();
+      console.log(`[guardian] 任务租约回收已启用（MANAGE_BYPASS/TASK_REAPER_TICK；周期 ${Math.round(reaperIntervalMs / 1000)}s；无 actor 全表扫描）`);
+    }).catch((err) => {
+      console.log(`[guardian] 任务租约回收加载失败：${err && err.message ? err.message : err}`);
+    });
+  }
+
   server.listen(port, hostname, () => {
     console.log(`> Tomorrow ready on http://${hostname}:${port}（/api/voice/ws → ${VOICE_BRIDGE}）`);
   });

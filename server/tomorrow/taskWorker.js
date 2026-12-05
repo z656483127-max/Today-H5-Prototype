@@ -6,7 +6,9 @@ import { randomUUID } from 'node:crypto';
 export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 60000, workerId = 'w1', maxAttempts = 3, operationId, taskId, heartbeatIntervalMs } = {}) {
   const nowMs = () => (typeof now === 'function' ? now() : now);
   const nowIso = () => new Date(nowMs()).toISOString();
-  const t = taskStore.tasks.claimQueued({ now: nowMs(), leaseMs, workerId, taskId });
+  // ⑤ attempt 闸接线：runOne 的 maxAttempts 透传 claimQueued——attempt 已达上限的行不再认领
+  // （taskId 指定 → null 同「不可认领」；FIFO → 跳过封顶行取下一个），与 store 层闸口径一致。
+  const t = taskStore.tasks.claimQueued({ now: nowMs(), leaseMs, workerId, taskId, maxAttempts });
   if (!t) return { ok: true, claimed: false };
   const attempt = t.attempt || 1;
   const leaseToken = t.lease_token;

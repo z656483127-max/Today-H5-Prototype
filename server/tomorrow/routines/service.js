@@ -163,7 +163,12 @@ function executeAction(owner, routine, nowMs) {
       sourceKind: 'routine',
       createdAt: iso(nowMs),
     });
-    if (!created || created.ok === false) return { ok: false, error: '任务存储不可用' };
+    // 积压上游信封：store 的显式拒绝（如 queue_capacity_exceeded 超限）必须透传真实原因，
+    // 落进 lastRun.error 供排障/前端可见——绝不静默吞成笼统的「任务存储不可用」。
+    if (!created || created.ok === false) {
+      const reason = String((created && (created.error || created.message || created.code)) || '任务存储不可用');
+      return { ok: false, error: '任务创建失败：' + reason };
+    }
     return { ok: true, targetId: taskId };
   } catch (error) {
     return { ok: false, error: '执行失败：' + truncate((error && error.message) || error, 300) };
