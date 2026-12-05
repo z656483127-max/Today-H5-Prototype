@@ -2,11 +2,25 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
-import { renderDocument } from '@/server/tomorrow/documents/service.js';
+import { dueOf } from '@/server/tomorrow/dueTime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
+
+// 接缝①：dueAt 归一成 store 唯一接受的形状——有限 epoch ms 或 null。
+// 工具契约给 ISO 字符串、技能给中文 when（“明天下午三点”）；中文时间走 dueOf 单一口径
+// （dueTime.js），解不出时间就是 null（不硬掰、不编造）。
+function dueAtMillis(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const parsed = Date.parse(text);
+  if (Number.isFinite(parsed)) return parsed;
+  const due = dueOf(text);
+  return due && Number.isFinite(due.dueAt) ? due.dueAt : null;
+}
 
 export async function POST(req) {
   const session = ownerSession(req);
@@ -31,7 +45,40 @@ export async function POST(req) {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
     // 其余工具忽略该字段；这里只加数据，不改既有工具行为。
     actor: session.actor,
-    generateDocument: (input) => renderDocument(input),
+    // 接缝②：文档统一走受控产物层（generate/service.generateArtifact）——owner 内容寻址落盘
+    // （data/artifacts/<ownerKey>/<hash>），下载走 /api/generate/v1/artifacts/<hash>（owner 会话鉴权）。
+    // 不再返回只活在内存里的 buffer；聊天文档生成是已上线入口，不随 GENERATE_BYPASS 特性开关
+    // 启停（开关只管理独立 generate 特性），所以这里只在本调用内强制持久化开关。
+    generateDocument: async (input) => {
+      try {
+        const { generateArtifact, readArtifact } = await import('@/server/tomorrow/generate/service');
+        const result = await generateArtifact({
+          format: input && input.format,
+          payload: { title: (input && input.title) || '', markdown: input && input.markdown },
+          labels: { kind: 'unknown' },
+          owner: session.actor,
+          source: 'chat.document',
+          turnId: turnId ?? null,
+          nowMs: Date.now(),
+        }, { env: { ...process.env, GENERATE_BYPASS: '1' } });
+        if (!result.ok) return result;
+        // 写后读回：下载链接必须真实可用——持久化/校验失败一律报失败，绝不显示“可下载”。
+        const saved = readArtifact(session.actor, result.artifact.hash);
+        if (!saved.ok) return saved;
+        return {
+          ok: true,
+          filename: saved.meta.filename,
+          mime: saved.artifact.mime,
+          buffer: saved.buffer,
+          size: saved.meta.bytes,
+          hash: saved.artifact.hash,
+          downloadUrl: saved.artifact.downloadUrl,
+          previewUrl: saved.artifact.previewUrl,
+        };
+      } catch (e) {
+        return { ok: false, code: 'documents.render_failed', message: String((e && e.message) || e).slice(0, 200) };
+      }
+    },
     // task_create 工具写正式任务存储（owner 域 SQLite/JSON），不能写 legacy store——
     // 否则回复说「建好了」但任务页读不到（两套存储不通）。
     createTask: async (input) => {
@@ -42,33 +89,63 @@ export async function POST(req) {
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
            "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
         const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-        const task = store.tasks.create({
+        const created = store.tasks.create({
           id: taskId,
           taskId: taskId,
           name: title,
           title: title,
           status: 'queued',
           taskType: 'plan',
-          dueAt: (input && input.dueAt) || null,
           source: 'tool',
           createdAt: new Date().toISOString(),
         });
-        return { ok: true, task };
+        if (!created || created.ok === false) {
+          return { ok: false, message: String((created && (created.error || created.message)) || '任务存储不可用') };
+        }
+        /* 接缝①：dueAt 必须真正落到任务。tasks.create 的 INSERT 不含 due_at 列（JSON 后端
+           同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null——先归一再 update，
+           写失败如实失败，绝不“回复说建好了、时间却没存上”。 */
+        const dueMs = dueAtMillis(input && input.dueAt);
+        if (dueMs !== null && typeof store.tasks.update === 'function') {
+          const updated = store.tasks.update(taskId, { dueAt: dueMs });
+          if (!updated || updated.ok === false) {
+            return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
+          }
+        }
+        let task = null;
+        try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
+        return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMs } };
       } catch (e) {
         return { ok: false, message: String((e && e.message) || e) };
       }
     },
+    // 接缝②：可视化页不再写 public/downloads（公开路径：middleware 免登录 + 自定义 server 直读），
+    // 统一走受控产物层：owner 内容寻址落盘，链接仍可直接点开（受控产物层内联预览），
+    // 匿名/他人账号访问一律被 owner 会话校验拦下。
     generateVisual: async (input) => {
       try {
         const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
-        const { mkdir, writeFile } = await import('node:fs/promises');
-        const path = await import('node:path');
+        const { persistChatArtifact } = await import('@/server/tomorrow/generate/service');
         const html = renderVisualHtml(input || {});
         const filename = visualFileName(input && input.title);
-        const dir = path.join(process.cwd(), 'public', 'downloads');
-        await mkdir(dir, { recursive: true });
-        await writeFile(path.join(dir, filename), html, 'utf8');
-        return { ok: true, filename, url: '/downloads/' + filename, size: Buffer.byteLength(html, 'utf8') };
+        const saved = persistChatArtifact({
+          owner: session.actor,
+          source: 'chat.visual',
+          mime: 'text/html',
+          filename,
+          bytes: Buffer.from(html, 'utf8'),
+          turnId: turnId ?? null,
+          nowMs: Date.now(),
+        });
+        if (!saved.ok) return { ok: false, code: 'visual.render_failed', message: saved.message || '页面生成失败' };
+        return {
+          ok: true,
+          filename,
+          url: '/api/generate/v1/artifacts/' + saved.artifact.hash,
+          downloadUrl: saved.artifact.downloadUrl,
+          size: saved.meta.bytes,
+          hash: saved.artifact.hash,
+        };
       } catch (e) {
         return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
       }

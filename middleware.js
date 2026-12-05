@@ -18,7 +18,10 @@ const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html', '/collect-s
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
 const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
-const PROTECTION_PUBLIC_PREFIXES = ['/share/', '/downloads/']; // /downloads/：DSH 生成的可视化 H5/报告等产物，需免登录直接打开分享
+// 2026-12-04 接缝②：/downloads/ 免登录豁免已移除。聊天产物（可视化页/文档）统一改走
+// owner 会话鉴权的受控产物层 /api/generate/v1/artifacts/<hash>，不再写 public/downloads 公开路径；
+// 私人下载必须登录且仅限本人，与显式分享（/share/）分开。/share/* 保持公开（公开只读分享页）。
+const PROTECTION_PUBLIC_PREFIXES = ['/share/'];
 const AUTHN_API_PREFIX = '/api/tomorrow/authn/';
 function isOwnerPushRoute(request, url) {
   const method = request.method;

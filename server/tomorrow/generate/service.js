@@ -81,3 +81,37 @@ export function generateCardJson(payload,{env=process.env,...options}={}){
  if(env.CARD_SCHEMA_V2!=='1')return {ok:false,code:'card_v2.disabled',status:404};
  return adaptCardV2(payload,options);
 }
+
+// 受控产物层的原始字节写入口（chat 可视化页等聊天产物）。
+// 与 GENERATE_BYPASS 无关：聊天是已上线入口，其产物必须持久化且 owner 隔离、内容寻址、可校验；
+// 开关只管理独立 generate 特性。布局与校验完全复用 readArtifact 的口径（meta/hash/长度一致），
+// 失败不落半成品；同内容同 owner 幂等（返回已存在产物）。
+export function persistChatArtifact({ owner, source, mime, filename, bytes, turnId = null, nowMs = Date.now(), env = process.env, ...options }) {
+  if (typeof owner !== 'string' || !owner || owner.length > 200
+    || typeof source !== 'string' || !source
+    || typeof mime !== 'string' || !mime || /[\r\n]/.test(mime)
+    || typeof filename !== 'string' || !filename || /[\\/\x00-\x1f"<>]/.test(filename)
+    || !Buffer.isBuffer(bytes) || bytes.length === 0
+    || !Number.isFinite(nowMs)
+    || !(turnId === null || (typeof turnId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(turnId)))) {
+    return fail('metadata invalid');
+  }
+  const hash = contentHash(bytes);
+  const meta = { owner, source, kind: 'unknown', hash, createdAt: new Date(nowMs).toISOString(), turnId, mime, filename, bytes: bytes.length };
+  const dir = path.join(root({ env, ...options }), ownerKey(owner), hash);
+  fs.mkdirSync(path.dirname(dir), { recursive: true });
+  if (fs.existsSync(dir)) {
+    const old = readArtifact(owner, hash, { env, ...options });
+    return old.ok ? { ok: true, artifact: old.artifact, meta: old.meta, alreadyExists: true } : old;
+  }
+  let raced = false;
+  const tmp = dir + '.tmp-' + randomUUID();
+  fs.mkdirSync(tmp);
+  try {
+    fs.writeFileSync(path.join(tmp, 'payload'), bytes, { flag: 'wx' });
+    fs.writeFileSync(path.join(tmp, 'meta.json'), canonicalJson(meta), { flag: 'wx' });
+    try { fs.renameSync(tmp, dir); } catch (error) { if (!fs.existsSync(dir)) throw error; raced = true; }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const saved = readArtifact(owner, hash, { env, ...options });
+  return saved.ok ? { ok: true, artifact: saved.artifact, meta: saved.meta, alreadyExists: raced } : saved;
+}
