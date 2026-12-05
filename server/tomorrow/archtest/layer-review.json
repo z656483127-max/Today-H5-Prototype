@@ -210,6 +210,13 @@
     "evidence": "import { createHash, timingSafeEqual } from 'node:crypto';"
   },
   {
+    "file": "server/tomorrow/routines/driver.js",
+    "layer": 4,
+    "responsibility": "// 例程驱动接线（DSH 2026-12-05 第5轮 · P0「建了例程到点不跑 → 真执行」）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 ROUTINES_TICK=1 时启动）， // 只做三件事、不复制业务规则（与 application/briefJobs.js 同一范式）：",
+    "evidenceLine": 10,
+    "evidence": "import { tickRoutines } from './service.js';"
+  },
+  {
     "file": "lib/skills.js",
     "layer": 1,
     "responsibility": "// 技能（Skills）——一组可被模型直接调用的能力包（内测版）。 // // 对标 today 的「技能」：不是零散的查询工具，而是带目标、带输出结构的「技能包」——",

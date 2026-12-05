@@ -175,6 +175,33 @@ app.prepare().then(() => {
     console.log('[guardian] 早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS；窗口 08:00/21:00，store lastRunDay 幂等）');
   }
 
+  // 例程驱动（P0：建了例程到点不跑 → 真执行，DSH 2026-12-05 第5轮）：仅 MANAGE_BYPASS=1 或
+  // ROUTINES_TICK=1 时启动；周期默认 60s（ROUTINES_TICK_INTERVAL_MS 可配，<1s 回退默认）。
+  // 直连 tickRoutines({all:true}) 全量扫描所有 owner 的到期例程，不经 HTTP（与 briefTick 同一范式，
+  // 少一份 token/路由依赖）。幂等由存储/服务层保证：claimDue 锁内原子认领（同一到点只执行一次，
+  // 重启后重跑命中已推进状态）；任务动作 id 由 routineTaskIdOf 确定性派生（同例程同天同参数同 id，
+  // 重复执行不重复建任务）。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.ROUTINES_TICK === '1') {
+    import('./server/tomorrow/routines/driver.js').then(({ routinesTickIntervalMs, runRoutinesTick }) => {
+      const routinesIntervalMs = routinesTickIntervalMs(process.env);
+      const routinesTick = () => {
+        const run = runRoutinesTick({ now: Date.now() });
+        if (!run.ok) {
+          console.log(`[guardian] 例程驱动调度失败：${run.error}`);
+          return;
+        }
+        const totals = run.result && run.result.body && run.result.body.totals;
+        if (!totals) return;
+        console.log(`[guardian] 例程驱动：owners=${totals.owners} 认领=${totals.claimed} 执行=${totals.executed} 失败=${totals.failed}`);
+      };
+      setInterval(routinesTick, routinesIntervalMs).unref();
+      routinesTick();
+      console.log(`[guardian] 例程驱动已启用（MANAGE_BYPASS/ROUTINES_TICK；周期 ${Math.round(routinesIntervalMs / 1000)}s；claimDue 锁内幂等 + routineTaskIdOf 确定性 id）`);
+    }).catch((err) => {
+      console.log(`[guardian] 例程驱动加载失败：${err && err.message ? err.message : err}`);
+    });
+  }
+
   server.listen(port, hostname, () => {
     console.log(`> Tomorrow ready on http://${hostname}:${port}（/api/voice/ws → ${VOICE_BRIDGE}）`);
   });

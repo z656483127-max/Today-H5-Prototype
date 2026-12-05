@@ -62,6 +62,9 @@ additions.set('app/api/tomorrow/proactive/inbox/route.js', 3);
 
 additions.set('server/tomorrow/routines/store.js', 3);
 additions.set('server/tomorrow/routines/service.js', 4);
+// 例程驱动接线（2026-12-05 第5轮）：部署入口轮询调用的薄适配器，同 briefJobs 的 L4 入口服务归层；
+// driver(4)→service(4) 同层；server-3803.js 归 infrastructure，不产生跨级边。
+additions.set('server/tomorrow/routines/driver.js', 4);
 // routines 端点：走 service 编排（L4），与 service 同层声明避免跨级
 additions.set('app/api/tomorrow/routines/route.js', 4);
 additions.set('app/api/tomorrow/routines/[id]/route.js', 4);
