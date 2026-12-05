@@ -339,6 +339,7 @@
     "lib/llm-circuit-retry.test.mjs",
     "lib/chat-loop-ui.test.mjs",
     "lib/card-actions-confirm-ui.test.mjs",
-    "lib/chat-handoff-ui.test.mjs"
+    "lib/chat-handoff-ui.test.mjs",
+    "lib/chat-route-failed-ui.test.mjs"
   ]
 }
