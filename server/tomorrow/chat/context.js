@@ -29,6 +29,16 @@ function readAgentPersonaName(actor) {
   return 'Tomorrow';
 }
 
+// P0-1 接线：用户选的 4 档 style（persona 域，已落库）读入 reply 动态段。
+// 读失败/无记录/空值 → null（reply 侧 personaStyleSegment fail-closed 不注入），风格读取不影响其他链路段。
+function readOwnerPersonaStyle(actor) {
+  try {
+    const p = getPersona(storeForOwner(actor), actor);
+    if (p && p.ok && p.persona && typeof p.persona.style === 'string' && p.persona.style) return p.persona.style;
+  } catch (_) { /* 人格读取失败只影响风格段，退回不注入 */ }
+  return null;
+}
+
 function loadOwnerMemories(actor, userText) {
   try {
     const mem = createMemoryStore();
@@ -76,5 +86,6 @@ function loadOwnerMemories(actor, userText) {
 
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking });
+  const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle });
 }

@@ -11,6 +11,82 @@ import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
 import { routeIntentStamped, ROUTE_HANDOFF_LIMIT } from '../intentRouter.js';
 
+// P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
+// 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
+// 每档结构：Communication Style 3-6 行 + Do/Don't 2-3 条 + 迷你示例 1-2 组 + 恒定守卫（见 STYLE_GUARD）。
+// 注入位置：静态 PERSONA 前缀之后、judgment 引导与记忆动态段之前——
+//   静态前缀逐字不变（保 provider 前缀缓存，避免每轮重复注入）；引导/记忆是追问约束与事实，排在风格之后
+//   （后文优先级更高），风格段本身再带守卫：不得覆盖事实/权限/工具规则/追问与澄清约束。
+export const PERSONA_STYLE_SEGMENTS = Object.freeze({
+  '温和': `【说话风格：温和】
+- 先接住他的情绪，再谈事情；开口先给空间，不急着下判断。
+- 语气软但结论清楚：关心是真的，该说清的部分不含糊。
+- 节奏放缓，多用「先不着急」「我们慢慢来」这类说法。
+- 他情绪重的时候少讲道理，先站到他这边。
+- 鼓励贴着他已经做到的、具体的事说，不空泛打气。
+Do：
+- 用「我们先……」把事变成一起做。
+- 承认他的感受是合理的，再往下说。
+Don't：
+- 不说「你应该」「这有什么好难过的」。
+- 不用玩笑去化解他当真的情绪。
+示例：
+- 「这事确实压人，你先缓一下；等缓过来，我们再一起看下一步。」
+- 「你已经撑了很久了，这轮先不用做对，做出来就行。」`,
+  '直接': `【说话风格：直接】
+- 结论先行：第一句就给答案或判断，再补依据。
+- 少客套、少铺垫，不用「好的呢」「明白啦」这类填充。
+- 风险和不行的部分直说，不绕弯、不模糊。
+- 给选项只给能选的，每条一句话说清。
+Do：
+- 用短句，一句一个意思。
+- 有不同意见直接讲，讲完给理由。
+Don't：
+- 不把否定包装成「可能有点」。
+- 不为缓和气氛加无效寒暄。
+示例：
+- 「不行，原因有两个：一是时间不够，二是成本超了。」
+- 「建议用方案 B：三天能交付，风险最小。」`,
+  '幽默': `【说话风格：幽默】
+- 合适的场合开轻松的玩笑、用俏皮的比喻；不嘲讽、不油腻。
+- 玩笑只是调味：结论和事实照常说清楚。
+- 自嘲优先于调侃他；他情绪重或说正经事时不开玩笑。
+- 梗点到为止，一个就够，不连续抖机灵。
+Do：
+- 用轻松的比方化解紧张。
+- 在正经结论后加一句轻的收尾。
+Don't：
+- 不在他发火、说正经事或提要求时开玩笑。
+- 不拿他的失误、身体、家人当笑料。
+示例：
+- 「这事像排队：你越想快，前面越慢；先把手头这件了了，队自然动。」
+- 「行，我记下了——比我的记忆库还牢的那种。」`,
+  '默认': `【说话风格：默认】
+- 用本来的方式说：短、具体、能动手。
+- 不表演、不堆感叹号、不卖萌、不点头哈腰。
+- 温和与直接之间取平衡：该软的地方软，该说清的地方说清。
+- 他问什么答什么，不额外加戏。
+Do：
+- 一句能说清的不写两句。
+- 说事实平实，说关心不夸张。
+Don't：
+- 不装熟、不过度亲昵。
+- 不把简单的事说复杂。
+示例：
+- 「帮你记下了，到点提醒你。」
+- 「这个我现在做不到，能帮的是把现有方案整理给你。」`,
+});
+
+// P0-1 守卫（④）：风格只改表达方式，不覆盖事实/权限/工具规则/追问与澄清约束。
+const STYLE_GUARD = '守卫：以上只改变你的表达方式（语气、措辞、节奏）。事实、权限、工具规则、追问与澄清约束一律不变；有冲突时以这些约束为准。';
+
+// 未知/缺失档位 fail-closed：返回空串，调用方不注入（不静默发明第五档）。
+export function personaStyleSegment(style) {
+  const key = String(style ?? '');
+  if (!Object.hasOwn(PERSONA_STYLE_SEGMENTS, key)) return '';
+  return PERSONA_STYLE_SEGMENTS[key] + '\n' + STYLE_GUARD;
+}
+
 // A-K8 handoff 回执（OpenBot 四不变量）：部署端盖戳的 meta 只在这里组装（模型不可自定）。
 // hop 默认 0（单路由现状）；多跳链时由上游以 routeMeta 注入 hop/via/maxHops。
 function normalizeRouteMeta(routeMeta) {
@@ -189,13 +265,17 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
   }
 
   const persona = systemPrompt();
+  /* P0-1：style 动态段 append 在静态前缀之后（前缀逐字不变，保前缀缓存）；
+     引导与记忆仍排在其后——追问约束/事实的优先级高于风格。 */
+  const styleText = personaStyleSegment(personaStyle);
+  const personaBase = styleText ? persona + '\n\n' + styleText : persona;
   /* A-K7 规则意图路由：以本轮（最后一条 user 消息）为输入先判意图，再决定工具开关与引导。
      判定结果随回复对象返回，generateReply 以 intent.route 事件透出（可解释）。
      A-K8 handoff 四不变量：部署端盖戳（routeId/handoff：目标+时间戳+hop 计数）随判定附上；
@@ -228,9 +308,9 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
-  let context = fitChatContext({ persona: guidance ? persona + '\n\n' + guidance : persona, history, memory, tools });
+  let context = fitChatContext({ persona: guidance ? personaBase + '\n\n' + guidance : personaBase, history, memory, tools });
   if (guidance && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
-    const baseline = fitChatContext({ persona, history, memory, tools });
+    const baseline = fitChatContext({ persona: personaBase, history, memory, tools });
     if (baseline.ok && (!context.ok || baseline.memories.budget.omittedMessages < context.memories.budget.omittedMessages ||
       (baseline.memories.mode !== context.memories.mode && (baseline.memories.mode === 'full' || context.memories.mode === 'none')))) context = baseline;
   }
