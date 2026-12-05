@@ -307,6 +307,7 @@
     "server/tomorrow/env-registry.test.mjs",
     "server/tomorrow/events-state-shared-db.test.mjs",
     "server/tomorrow/sqlite-opener-ratchet.test.mjs",
+    "server/tomorrow/business-day.test.mjs",
     "server/tomorrow/prompt-prefix-cache.test.mjs",
     "server/tomorrow/chat-handoff-loop.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",
@@ -411,6 +412,7 @@
     "server/tomorrow/briefLadder.test.mjs": "92a910aef4596316189099bc7897c8f84c0d3183ac31b7974a3298c18c46d4f7",
     "server/tomorrow/briefs.test.mjs": "d3a1fbc41fe5a1ccd88aef3e631c1fe228ab3d06296d3142399911bf2e6dc6f7",
     "server/tomorrow/bugfix-recovery.test.mjs": "425be21f5154c82dab9dc1565fd46369ffbee6815c5beee6a5045080a4b49740",
+    "server/tomorrow/business-day.test.mjs": "d6023f5752c7874e9091a8e5de14d652b220ece1bbfff5a485f9cca1e621b4c7",
     "server/tomorrow/calendar.test.mjs": "9d66a86326bf88002d79edb98d6f9bc17ca7fb9d53d24693a7141c8154ed2b2d",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
@@ -655,5 +657,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2852
+  "cases": 2854
 }

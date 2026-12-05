@@ -612,6 +612,13 @@
       "documented": false
     },
     {
+      "name": "TOMORROW_BUSINESS_TZ",
+      "category": "runtime",
+      "default": null,
+      "description": "业务日时区（businessDay.js），缺省 Asia/Shanghai",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CALENDAR_PATH",
       "category": "storage-path",
       "default": null,

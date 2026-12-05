@@ -2,6 +2,7 @@
 // 契约：docs/plan/collect-h5-limit.md——前端必须显著标注"模拟数据"
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
+import { businessDayKey } from '@/server/tomorrow/businessDay';
 
 export const runtime = 'nodejs';
 
@@ -24,7 +25,7 @@ export async function GET(request) {
   const g = gateOwnerRequest(v);
   if (!g.ok) return NextResponse.json({ object: 'error', code: g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), message: g.error }, { status: g.status });
   const actor = v.actor;
-  const dayKey = new Date().toISOString().slice(0, 10);
+  const dayKey = businessDayKey();
   const seed = daySeed(dayKey);
   const metrics = METRICS.map((m, i) => {
     const drift = ((seed >> (i * 4)) % 200) / 100 - 1; // -1..1

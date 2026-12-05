@@ -330,6 +330,7 @@
     "server/tomorrow/env-registry.test.mjs",
     "server/tomorrow/events-state-shared-db.test.mjs",
     "server/tomorrow/sqlite-opener-ratchet.test.mjs",
+    "server/tomorrow/business-day.test.mjs",
     "server/tomorrow/prompt-prefix-cache.test.mjs",
     "server/tomorrow/chat-handoff-loop.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",

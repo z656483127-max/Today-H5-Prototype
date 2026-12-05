@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest } from '@/server/tomorrow/ownerRead';
 import { listSources, snapshotSources } from '@/server/tomorrow/collect/collector';
+import { businessDayKey } from '@/server/tomorrow/businessDay';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +15,7 @@ export async function GET(request) {
   // 采集计数：H5 源探测（真实统计 task/calendar 今日条数；其余源计数待接读模型，诚实标 0）
   let probe = null;
   try { probe = (await import('@/server/tomorrow/collect/h5Sources')).probeH5Sources(actor); }
-  catch (_) { probe = { dayKey: new Date().toISOString().slice(0, 10), todayTotal: 0, sources: {} }; }
+  catch (_) { probe = { dayKey: businessDayKey(), todayTotal: 0, sources: {} }; }
   const stats = {};
   for (const [id, p] of Object.entries(probe.sources || {})) {
     stats[id] = { itemCount: p.itemCountToday ?? 0, lastCollectedAt: p.lastCollectedAt ?? null };
@@ -24,7 +25,7 @@ export async function GET(request) {
   const active = sources.filter(s => s.status === 'active');
   return NextResponse.json({
     object: 'collect-status',
-    dayKey: new Date().toISOString().slice(0, 10),
+    dayKey: businessDayKey(),
     todayTotal,
     activeSources: active.length,
     reservedSources: sources.filter(s => s.status === 'reserved').length,
