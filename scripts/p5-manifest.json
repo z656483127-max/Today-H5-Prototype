@@ -303,6 +303,7 @@
     "server/tomorrow/task-reaper.test.mjs",
     "server/tomorrow/taskWorker-maxattempts-gate.test.mjs",
     "server/tomorrow/taskWorker-backoff.test.mjs",
+    "server/tomorrow/prompt-prefix-cache.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",
     "server/tomorrow/ds-memory-heat.test.mjs",
     "server/tomorrow/ds-memory-fusion.test.mjs",
@@ -579,6 +580,7 @@
     "server/tomorrow/priorityOf.test.mjs": "ca56accd7b752dc7f56579ec12957e94f734fa3f4c6d912bd4a5f63937c34ab2",
     "server/tomorrow/proactiveAsk.test.mjs": "da72ea4b0da25a8a2c286a63a20da47c7f505b0b51844a2e68c86440e1dec9a2",
     "server/tomorrow/proactiveScheduler.test.mjs": "5c3da53c667d095a0bf63c57e78b7d1fd4a2199b9e469e0d38bc66971f03b585",
+    "server/tomorrow/prompt-prefix-cache.test.mjs": "f1a3c35384aee60fd06f7e389561d96cd2ba7993bcdfd601d0f005b7fdaa3e22",
     "server/tomorrow/push-consent-boundary.test.mjs": "04288d00aa3093b3b9a6bcf7a9ed0c0411822ac2f01310108aadc04070243182",
     "server/tomorrow/push-production-chain.test.mjs": "4fdc9f2f3b1e094f7348ccd77dc272348f84a0b4753dc11d0a0adf77ac7f4e9c",
     "server/tomorrow/pushGuardian.test.mjs": "dc0a7032ed1bdda548d8615550fa07e3d4e25dc307fe6f44cce3b5426631b00f",
@@ -639,5 +641,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2799
+  "cases": 2804
 }

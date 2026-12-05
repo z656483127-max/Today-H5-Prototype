@@ -326,6 +326,7 @@
     "server/tomorrow/task-reaper.test.mjs",
     "server/tomorrow/taskWorker-maxattempts-gate.test.mjs",
     "server/tomorrow/taskWorker-backoff.test.mjs",
+    "server/tomorrow/prompt-prefix-cache.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",
     "server/tomorrow/ds-memory-heat.test.mjs",
     "server/tomorrow/ds-memory-fusion.test.mjs",

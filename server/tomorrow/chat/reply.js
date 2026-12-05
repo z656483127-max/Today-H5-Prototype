@@ -1,4 +1,4 @@
-import { complete, streamText } from '../../../lib/llm.js';
+import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
@@ -583,9 +583,21 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     if (signal.aborted) return { cancelled: true };
     return { ok: true, text: finalText, tools: [], mode: 'real', ...deliverClose() };
   }
+  /* 动态前缀缓存（TOMORROW_PROMPT_PREFIX_CACHE='1'，默认关 = 事件序列/请求形状零变化）：
+     每轮决策前 observe 消息窗（命中前缀 + 变化尾巴），决策后用该轮 provider 回报的 usage 发 prompt.cache 观察事件。
+     只读观察——不改消息窗、不改 usage、不影响 onUsage 记账（每轮仍恰好一次原样 onUsage）。 */
+  const prefixTracker = process.env.TOMORROW_PROMPT_PREFIX_CACHE === '1' ? createPromptPrefixTracker() : null;
+  let pendingPrefix = null;
+  const observePrefix = (msgs) => { pendingPrefix = prefixTracker ? prefixTracker.observe(msgs) : null; };
+  const reportPrefix = (usage) => {
+    if (!pendingPrefix) return;
+    const plan = pendingPrefix; pendingPrefix = null;
+    try { emit('prompt.cache', { ...plan, ...readCacheUsage(usage) }); } catch { /* 观察事件失败不阻断生成 */ }
+  };
   let decision;
   try {
     const options = { messages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
+    observePrefix(messages);
     decision = await complete(tools ? { ...options, tools, toolChoice: 'auto' } : options);
   } catch (error) {
     console.error('[chat] decision failed:', error.message);
@@ -597,7 +609,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     return { ok: false, code, message: String(decision.message || 'provider_error'),
       retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
   }
-  if (!decision.mocked) onUsage(decision.usage || {});
+  if (!decision.mocked) { onUsage(decision.usage || {}); reportPrefix(decision.usage); }
 
   if (questions?.length) {
     const expected = questions.join('\n');
@@ -665,6 +677,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     /* billing 多轮预占：同一预约内后续决策经 loopRoundDispatch 映射唯一 phase（'decision.r<r>'），
        llm.js 内部 phase 'decision' 只能派发一次；不映射会触发 billing.reconciliation_required。 */
     try {
+      observePrefix(fitted.messages);
       const roundOptions = { messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 1), temperature: 0.2, thinking };
       latest = await complete({ ...roundOptions, tools, toolChoice: 'auto' });
     } catch (error) {
@@ -677,7 +690,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       return { ok: false, code, message: String(latest.message || 'provider_error'),
         retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
     }
-    if (!latest.mocked) onUsage(latest.usage || {});
+    if (!latest.mocked) { onUsage(latest.usage || {}); reportPrefix(latest.usage); }
   }
   if (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0) {
     /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限且模型仍要工具 →
