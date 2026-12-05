@@ -2282,6 +2282,21 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       @keyframes tb-shimmer{0%{opacity:.06}50%{opacity:.12}100%{opacity:.06}}
       @media (min-width:768px){.tb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media (prefers-reduced-motion:reduce){.tb-skel{animation:none}}
+      /* A-K2/A-K3：批次卡收口——左侧竖条 / 右上 ⋯ 菜单 / 固定「问问」/ 副标题 / 免责声明 */
+      .tb-slot{position:relative}
+      .tb-slot .card-v2::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:4px;border-radius:2px;background:var(--cv-accent,var(--cv-brand))}
+      .tb-slot .card-v2-title{display:flex;align-items:flex-start;gap:var(--cv-space-2,8px)}
+      .tb-slot .card-v2-title .card-v2-text{flex:1;min-width:0}
+      .tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
+      .tb-more:hover,.tb-more[aria-expanded="true"]{background:var(--color-fill)}
+      .tb-more-menu{position:absolute;top:62px;right:10px;z-index:40;min-width:148px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
+      .tb-more-menu button{appearance:none;border:none;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--color-ink-1);font-size:var(--text-sm);line-height:1.5;overflow-wrap:anywhere}
+      .tb-more-menu button:hover{background:var(--color-fill)}
+      .tb-more-menu button:disabled{opacity:.5;cursor:default}
+      .tb-more-menu button:disabled:hover{background:transparent}
+      .tb-more-menu[hidden]{display:none}
+      .tb-ask-wrap{justify-content:flex-end}
+      .tb-disclaimer{margin:0;padding-top:4px;font-size:var(--text-xs);color:var(--color-ink-4);line-height:1.5;text-align:center}
       /* [结束] 组件：今日页批次流 */
     </style>
     <section class="today-batches" id="todayBatches" aria-label="今日批次流" hidden>
@@ -2297,6 +2312,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           <div class="tb-skel tb-skel-card"></div>
         </div>
       </div>
+      <section class="card tb-empty" id="todayBatchesError" hidden>
+        <h3>批次流暂时打不开</h3>
+        <p id="todayBatchesErrorText">连不上服务，请检查网络后重试。</p>
+        <button class="btn btn-primary" type="button" id="todayBatchesRetry">重试</button>
+      </section>
       <div id="todayBatchesList"></div>
       <section class="card tb-empty" id="todayBatchesEmpty" hidden>
         <h3>今天还没有卡片，聊聊吧</h3>
@@ -2306,6 +2326,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div class="tb-actions" id="todayBatchesOlderWrap" hidden>
         <button class="btn btn-ghost" type="button" id="todayBatchesOlderBtn">加载更早批次</button>
       </div>
+      <p class="tb-disclaimer" id="todayBatchesDisclaimer" hidden>内容由 AI 整理生成，可能不准确或已过时，重要的事请以原始来源为准。</p>
     </section>
     <!-- 任务 B：快捷入口（复用对话页同一组 chips 文案；点一下进对话、填好问题、等你点发送） -->
     <div class="today-quick" id="todayQuick" aria-label="快捷入口">
@@ -5875,7 +5896,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body"><div class="fc-detail">' +
-      '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' +
+      (c.reason && String(c.reason).trim() ? '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' : '') +
       '<div class="judge" aria-label="我心里的四个条件"><span>精力 <b>' + esc(inputOr(c.inputs && c.inputs.capacity)) + '</b></span><span>场合 <b>' + esc(inputOr(c.inputs && c.inputs.context)) + '</b></span><span>关系 <b>' + esc(inputOr(c.inputs && c.inputs.relation)) + '</b></span><span>时机 <b>' + esc(inputOr(c.inputs && c.inputs.timing)) + '</b></span></div>';
     /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」兜底，那是真实状态之一） */
     if(c.behaviorLabel){
@@ -5898,11 +5919,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(c.uncertain){
       html += '<p class="uncertain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg><span>还没把握的：' + esc(c.uncertain) + '</span></p>';
     }
-    if(c.basis){
+    if(c.basis && String(c.basis).trim()){
       html += '<p class="layer-lab">依据</p><blockquote>' + esc(c.basis) + '</blockquote>';
     }
-    if(c.sources && c.sources.length){
-      html += '<p class="layer-lab">出处</p><ul>' + c.sources.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>';
+    if(c.sources && c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).length){
+      html += '<p class="layer-lab">出处</p><ul>' + c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>';
     }
     if(S.shadow[c.id]){
       html += '<p class="shadow-note">你之前对类似内容说过「不用多给」，所以这类我会说得短一点。只影响这一类的说法，不影响别的。</p>';
@@ -6086,6 +6107,166 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       view.textContent = '这张卡暂时无法展示';
     }
     slot.appendChild(view);
+    todayBatchesDecorateCard(slot, view, item);
+  }
+  /* ---------- A-K2/A-K3：批次卡收口（宿主后处理，渲染器不动） ----------
+     四态分清：加载（骨架）/ 空数据（todayBatchesEmpty）/ 失败（todayBatchesError + 重试）/ 未启用（feed_batches.disabled → 旧卡片流）。
+     卡片七要素补最缺的：副标题 / 右上 ⋯ 菜单 / 左侧竖条——全部只用真实数据，缺的字段不占位不编。
+     「问问 明天」绑定真实卡片对象：真实任务 id + 标题带进对话输入框（与 performCardAction 的 reply 同一口径）。
+     证据空块清理：渲染器边界（依据条目无文字 / 来源无文字 / 空结论段）在这里补一刀，不显示空「依据」。 */
+  function todayBatchesAccentForKind(kind){
+    var map = { task:'#0a84ff', brief:'#30d158', news:'#ff9f0a', insight:'#5e5ce6', reminder:'#ff375f', memo:'#64d2ff' };
+    return Object.prototype.hasOwnProperty.call(map, kind) ? map[kind] : null;
+  }
+  function todayBatchesCleanFakeEvidence(root){
+    var bases = root.querySelectorAll('.card-v2-evidence-details');
+    Array.prototype.forEach.call(bases, function(d){
+      var ul = d.querySelector('ul.card-v2-evidence-basis');
+      if(!ul || !ul.querySelector('li')){ if(d.parentNode){ d.parentNode.removeChild(d); } }
+    });
+    var srcs = root.querySelectorAll('.card-v2-evidence-source');
+    Array.prototype.forEach.call(srcs, function(s){
+      if((s.textContent || '').indexOf('：') === -1){ if(s.parentNode){ s.parentNode.removeChild(s); } }
+    });
+    var rows = root.querySelectorAll('.card-v2-evidence-sources');
+    Array.prototype.forEach.call(rows, function(r){
+      if(r.children.length <= 1){ if(r.parentNode){ r.parentNode.removeChild(r); } }
+    });
+    var bodies = root.querySelectorAll('.card-v2-body .card-v2-text');
+    Array.prototype.forEach.call(bodies, function(p){
+      if(!(p.textContent || '').trim()){ if(p.parentNode){ p.parentNode.removeChild(p); } }
+    });
+    var ev = root.querySelector('.card-v2-evidence');
+    if(ev && !ev.children.length && ev.parentNode){ ev.parentNode.removeChild(ev); }
+  }
+  function todayBatchesSubtitleText(item){
+    var parts = [];
+    var timing = (item && item.card && item.card.migration && item.card.migration.timing && item.card.migration.timing.label) || (item && item.calendarLabel) || '';
+    if(typeof timing === 'string' && timing.trim()){ parts.push(timing.trim()); }
+    var behavior = item && item.behaviorLabel;
+    if(typeof behavior === 'string' && behavior.trim()){ parts.push(behavior.trim()); }
+    return parts.join(' · ');
+  }
+  function todayBatchesAsk(item){
+    var inp = document.getElementById('composerInput');
+    if(!inp){ return; }
+    if(inp.value.trim()){ showToast('输入框已有草稿，请先发送或保存，再问问'); return; }
+    var title = (item && (item.title || (item.card && item.card.name))) || '';
+    var parts = [];
+    if(title){ parts.push('关于「' + title + '」'); }
+    if(item && item.id){ parts.push('（任务 ' + item.id + '）'); }
+    closeSubs(); goTab('chat'); closeDrawer();
+    inp.value = parts.length ? parts.join('') + '：' : '';
+    autoGrow(); inp.focus();
+    showToast('已带上这张卡片，接着问就行');
+  }
+  function todayBatchesAddAsk(root, item){
+    var wrap = document.createElement('div');
+    wrap.className = 'card-v2-actions tb-ask-wrap';
+    wrap.setAttribute('data-mount', 'footer');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card-v2-action tb-ask';
+    btn.textContent = '问问 明天';
+    btn.setAttribute('aria-label', '问问明天：关于「' + ((item && (item.title || (item.card && item.card.name))) || '这张卡片') + '」');
+    btn.addEventListener('click', function(){ todayBatchesAsk(item); });
+    wrap.appendChild(btn);
+    var feedback = root.querySelector('.card-v2-feedback');
+    if(feedback){ root.insertBefore(wrap, feedback); } else { root.appendChild(wrap); }
+  }
+  function todayBatchesAddMenu(slot, root, item){
+    var titleSec = root.querySelector('.card-v2-title');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tb-more';
+    btn.setAttribute('aria-label', '这张卡片的更多操作');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.textContent = '⋯';
+    var menu = document.createElement('div');
+    menu.className = 'tb-more-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    var items = 0;
+    function menuItem(label, onClick){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = label;
+      b.addEventListener('click', function(){
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        onClick();
+      });
+      menu.appendChild(b);
+      items += 1;
+    }
+    function findAction(label){
+      var acts = root.querySelectorAll('.card-v2-action');
+      for(var i = 0; i < acts.length; i++){
+        if((acts[i].textContent || '').indexOf(label) === 0){ return acts[i]; }
+      }
+      return null;
+    }
+    /* 菜单项全部落到真实动作：点渲染器已渲染的真实按钮（走真实事件链），没有按钮才用本机真实数据兜底 */
+    var reply = findAction('回应这件事');
+    var open = findAction('打开来源');
+    if(reply){ menuItem('回应这件事', function(){ reply.click(); }); }
+    if(open){
+      menuItem('打开来源', function(){ open.click(); });
+    }else{
+      var src = item && item.brief && item.brief.source && item.brief.source.url;
+      if(typeof src === 'string' && /^https?:\/\//i.test(src)){ menuItem('打开来源', function(){ window.open(src, '_blank', 'noopener,noreferrer'); }); }
+    }
+    ['useful','not_interested','report'].forEach(function(k){
+      var fb = root.querySelector('.card-v2-feedback-btn[data-feedback="' + k + '"]');
+      if(fb && !fb.disabled){
+        menuItem(k === 'useful' ? '有用' : (k === 'not_interested' ? '不感兴趣' : '反馈问题'), function(){ fb.click(); });
+      }
+    });
+    if(!items){ return; }
+    if(titleSec){ titleSec.appendChild(btn); }
+    else { btn.style.position = 'absolute'; btn.style.top = '10px'; btn.style.right = '10px'; root.appendChild(btn); }
+    slot.appendChild(menu);
+    btn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var willOpen = menu.hidden;
+      var host = slot.closest ? (slot.closest('#todayBatchesList') || document) : document;
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more-menu:not([hidden])'), function(m){ m.hidden = true; });
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more'), function(b){ b.setAttribute('aria-expanded', 'false'); });
+      if(willOpen){ menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+    });
+  }
+  function todayBatchesDecorateCard(slot, view, item){
+    var root = view;
+    if(!root || !root.classList || !root.classList.contains('card-v2')){ return; }
+    todayBatchesCleanFakeEvidence(root);
+    /* 左侧竖条：按 kind 上色；卡片自带 accent 类时尊重原样 */
+    var kind = root.getAttribute('data-kind') || '';
+    var hasAccent = false;
+    for(var i = 0; i < root.classList.length; i++){
+      if(root.classList[i].indexOf('card-v2-accent-') === 0){ hasAccent = true; break; }
+    }
+    if(!hasAccent){
+      var accent = todayBatchesAccentForKind(kind);
+      if(accent){ root.style.setProperty('--cv-accent', accent); }
+    }
+    /* 副标题：只有真实数据（批次日期标签 / 行为标签）才插入 */
+    var sub = todayBatchesSubtitleText(item);
+    if(sub){
+      var sec = document.createElement('section');
+      sec.className = 'card-v2-subtitle';
+      sec.setAttribute('role', 'subtitle');
+      var sp = document.createElement('p');
+      sp.className = 'card-v2-text';
+      sp.textContent = sub;
+      sec.appendChild(sp);
+      var titleEl = root.querySelector('.card-v2-title');
+      if(titleEl && titleEl.nextSibling){ root.insertBefore(sec, titleEl.nextSibling); }
+      else if(root.firstChild){ root.insertBefore(sec, root.firstChild); }
+      else { root.appendChild(sec); }
+    }
+    todayBatchesAddMenu(slot, root, item);
+    todayBatchesAddAsk(root, item);
   }
   function todayBatchesCreateGroup(group){
     var section = document.createElement('section');
@@ -6149,6 +6330,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(todayBatchesLoaded){ bits.push('共 ' + total + ' 张卡片'); }
       meta.textContent = bits.join(' · ');
     }
+    /* A-K2：AI 内容免责声明——只在确有卡片内容时显示，加载/空/失败/未启用都不显示 */
+    var disc = document.getElementById('todayBatchesDisclaimer');
+    if(disc){ disc.hidden = !(todayBatchesLoaded && total > 0); }
     var anyMore = todayBatchesGroups.some(function(g){ return g.hasMore; });
     var older = document.getElementById('todayBatchesOlderWrap');
     if(older){ older.hidden = !(todayBatchesLoaded && todayBatchesHasMore && !anyMore); }
@@ -6157,6 +6341,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function todayBatchesShowContent(){
     todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
     todayBatchesShow('todayBatchesEmpty', todayBatchesLoaded && todayBatchesGroups.length === 0);
     todayBatchesRender();
   }
@@ -6199,16 +6384,34 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var code = data.code || '';
     if(result.status === 409 || code === 'feed_batches.snapshot_changed'){ return 'conflict'; }
     if(result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor'){ return 'conflict'; }
-    return 'fallback';
+    if(result.status === 404 && code === 'feed_batches.disabled'){ return 'disabled'; }
+    return 'failure';
+  }
+  function todayBatchesFailText(result){
+    if(!result || result.status === 0){ return '连不上服务，请检查网络后重试。'; }
+    if(result.status === 401){ return '登录状态失效，请重新登录后再试。'; }
+    return '服务暂时不可用（HTTP ' + result.status + '），稍后再试。';
+  }
+  function todayBatchesShowError(message){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    var text = document.getElementById('todayBatchesErrorText');
+    if(text && message){ text.textContent = message; }
+    todayBatchesShow('todayBatchesError', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '批次流暂时打不开'; }
   }
   function todayBatchesFallback(){
-    /* 批次流不可用时静默回落：藏起批次区，恢复旧 #todayCards（页面行为与补丁前一致）。 */
+    /* 批次流未启用（feed_batches.disabled 或本地未连服务）：静默回落到旧 #todayCards。这是「未启用」态，与「失败」态分开显示。 */
     todayBatchesShow('todayBatches', false);
     var box = document.getElementById('todayCards');
     if(box){ box.hidden = false; }
   }
   function todayBatchesShowConflict(){
     todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', false);
     var text = document.getElementById('todayBatchesConflictText');
     if(text){ text.textContent = '内容有更新，请刷新后查看最新批次。'; }
     todayBatchesShow('todayBatchesBanner', true);
@@ -6230,6 +6433,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     todayBatchesLoaded = false;
     todayBatchesServerTime = null;
     todayBatchesShow('todayBatchesBanner', false);
+    todayBatchesShow('todayBatchesError', false);
     todayBatchesShow('todayBatchesEmpty', false);
     todayBatchesShow('todayBatchesOlderWrap', false);
     box.hidden = true;
@@ -6249,7 +6453,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return true;
       }
       if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return false; }
-      todayBatchesFallback();
+      if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesFallback(); return false; }
+      todayBatchesShowError(todayBatchesFailText(result));
       return false;
     });
   }
@@ -6277,7 +6482,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   function renderTodayBatches(){
-    /* 供 renderToday() 调用：首次拉取，之后只重渲染缓存。失败时静默回落到旧卡片流。 */
+    /* 供 renderToday() 调用：首次拉取，之后只重渲染缓存。失败显示失败态（可重试）；未启用静默回落到旧卡片流。 */
     todayBatchesBindQuick();
     todayBatchesLoadFirst(false);
   }
@@ -6301,10 +6506,22 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     var refresh = document.getElementById('todayBatchesConflictRefresh');
     if(refresh){ refresh.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var retry = document.getElementById('todayBatchesRetry');
+    if(retry){ retry.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
     var older = document.getElementById('todayBatchesOlderBtn');
     if(older){ older.addEventListener('click', function(){ todayBatchesLoadMore(older); }); }
     var emptyChat = document.getElementById('todayBatchesEmptyChat');
     if(emptyChat){ emptyChat.addEventListener('click', function(){ goTab('chat'); }); }
+    /* ⋯ 菜单：点菜单外任意处收起（卡片内点击由菜单自身逻辑处理） */
+    document.addEventListener('click', function(e){
+      var menus = document.querySelectorAll('.tb-more-menu:not([hidden])');
+      Array.prototype.forEach.call(menus, function(m){
+        var host = m.parentNode;
+        if(host && host.contains(e.target)){ return; }
+        m.hidden = true;
+        if(host){ var b = host.querySelector('.tb-more'); if(b){ b.setAttribute('aria-expanded', 'false'); } }
+      });
+    });
   }
   /* 五层卡片动作：chat.composer.fill 由宿主接管（填对话输入框并切到对话页）；web.open 由渲染器默认走 window.open；connector.navigate 按契约只在配置页处理，本页不接管。 */
   document.addEventListener('card-v2:composer-fill', function(e){
