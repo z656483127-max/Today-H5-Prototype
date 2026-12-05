@@ -315,7 +315,8 @@
     "server/tomorrow/ds-memory-confidence.test.mjs",
     "lib/llm-circuit-retry.test.mjs",
     "lib/chat-loop-ui.test.mjs",
-    "lib/card-actions-confirm-ui.test.mjs"
+    "lib/card-actions-confirm-ui.test.mjs",
+    "lib/chat-handoff-ui.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -324,6 +325,7 @@
     "lib/admission-structured-extract.test.mjs": "29b1a4043a82eeffb876a5187a99da13e6b1b3900eb0fe0a3b979eb348bf0643",
     "lib/card-actions-confirm-ui.test.mjs": "a6c403d5a1b5d3caa5127fd1bfe54f7e6a2d818dd6f5e9a18ea8f59671d7684a",
     "lib/chat-guard-g7.test.mjs": "10c9a980c2acaac7f788d8ada6230c2c4834ed2464b1758972f499fa2eafa2af",
+    "lib/chat-handoff-ui.test.mjs": "a12818d5214661f1f5076b0e81a77e34fb672870c38f4e9f03f767c640dd7501",
     "lib/chat-loop-ui.test.mjs": "bc2e7bc27b1d097abe8065843abdd25c16b8fa77c771bf16256dfa1ae84b3cde",
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
@@ -655,5 +657,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2852
+  "cases": 2838
 }
