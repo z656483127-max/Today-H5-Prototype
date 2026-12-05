@@ -647,6 +647,17 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 .mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}
 .mem-item .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
+/* P1 消费面 A1（2026-12-05）：批量记忆确认——样式只作用于记忆确认区（#extractList），三档（0/几条/33条）不溢出 */
+.ex-batch-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 10px;border-bottom:1px solid var(--color-line-soft);margin-bottom:2px}
+.ex-batch-bar .btn{min-height:36px;padding:0 12px;font-size:var(--text-sm)}
+.ex-batch-bar .ex-check{font-size:var(--text-xs);color:var(--color-ink-3);align-items:center}
+.ex-batch-bar input[type="checkbox"]{margin:0}
+.ex-batch-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-4);white-space:nowrap}
+.ex-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;user-select:none}
+.ex-check input[type="checkbox"]{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--color-brand);cursor:pointer}
+.ex-check .ex-txt{min-width:0;flex:1}
+#extractList .mem-item .txt{display:block}
+#extractList .mem-item .src{display:block}
 .decl{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:var(--radius-full);
   background:var(--color-fill);color:var(--color-ink-3);border:1px dashed var(--color-line);
   font-size:12px;font-weight:600;margin-left:6px;vertical-align:2px}
@@ -11986,6 +11997,25 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var extractReadVersion = 0;
   var savedExtractIds = new Set();
   var busyExtractIds = new Set();
+  /* P1 消费面 A1（2026-12-05）：批量记忆确认。默认不全选；一次 PATCH 批量请求，逐项回执驱动结果。 */
+  var extractSelected = new Set();
+  var extractBatchBusy = false;
+  function extractBatchState(){
+    var cards = document.querySelectorAll('#extractList [data-ex]');
+    var total = cards.length, sel = 0;
+    cards.forEach(function(card){
+      var cb = card.querySelector('[data-ex-select]');
+      if(!cb){ return; }
+      cb.checked = extractSelected.has(card.getAttribute('data-ex'));
+      cb.disabled = extractBatchBusy;
+      if(cb.checked){ sel++; }
+    });
+    var all = document.getElementById('extractSelectAll');
+    if(all){ all.checked = total > 0 && sel === total; all.disabled = extractBatchBusy || total === 0; }
+    var count = document.getElementById('extractBatchCount');
+    if(count){ count.textContent = '已选 ' + sel + ' / ' + total + ' 条'; }
+    document.querySelectorAll('[data-ex-batch]').forEach(function(btn){ btn.disabled = extractBatchBusy || sel === 0; });
+  }
   function syncExtractButtons(id){
     document.querySelectorAll("#extractList [data-ex]").forEach(function(card){
       if(card.getAttribute("data-ex") !== id){ return; }
@@ -11996,7 +12026,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
     if (!box) return;
     var version = ++extractReadVersion;
-    apiSend('GET', '/api/tomorrow/extract').then(function (result) {
+    apiSend('GET', '/api/tomorrow/extract?limit=100').then(function (result) {
       if (version !== extractReadVersion || !box.isConnected) return;
       var d = result.data;
       if (!result.ok || !d || !Array.isArray(d.items)) {
@@ -12005,10 +12035,22 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return;
       }
       S.extractCount = d.items.length; /* 打标兜底的基线：记忆页/回执轮询都按候选数变化判断 */
-      box.innerHTML = d.items.map(function (c) {
-        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</p>' +
+      /* 重绘时把选择集修剪到仍存在的候选（失败项保留选中，重试只针对它们） */
+      var known = new Set(d.items.map(function (c) { return c.id; }));
+      extractSelected = new Set(Array.from(extractSelected).filter(function (id) { return known.has(id); }));
+      var bar = '<div class="ex-batch-bar" id="extractBatchBar">' +
+        '<label class="ex-check"><input type="checkbox" id="extractSelectAll" aria-label="全选候选">全选</label>' +
+        '<button class="btn btn-primary" type="button" data-ex-batch="ack">批量确认</button>' +
+        '<button class="btn btn-quiet" type="button" data-ex-batch="reject">批量不对</button>' +
+        '<span class="ex-batch-count" id="extractBatchCount"></span></div>';
+      box.innerHTML = (d.items.length ? bar : '') + d.items.map(function (c) {
+        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"' +
+          (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
+          '<label class="ex-check"><input type="checkbox" data-ex-select="' + esc(c.id) + '" aria-label="选择这条候选">' +
+          '<span class="ex-txt"><span class="txt">' + esc(c.text) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
           '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
+      extractBatchState();
       busyExtractIds.forEach(syncExtractButtons);
       if (empty) empty.hidden = d.items.length > 0;
     });
@@ -12055,6 +12097,69 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           savedExtractIds.delete(id); setPending(false); showToast("已忽略这条候选"); document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
         });
       }
+    });
+  })();
+  /* P1 消费面 A1（2026-12-05）：批量确认/批量不对。
+     一次 PATCH 批量请求（candidateIds+每项 decision），按逐项回执渲染结果——
+     部分失败时失败项保留并继续选中，不在浏览器循环单条请求后谎报"全部成功"。 */
+  (function(){
+    document.addEventListener('change', function(e){
+      var t = e.target;
+      if(!t || !t.matches){ return; }
+      if(t.id === 'extractSelectAll'){
+        document.querySelectorAll('#extractList [data-ex-select]').forEach(function(cb){
+          var id = cb.getAttribute('data-ex-select');
+          if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
+        });
+        extractBatchState();
+        return;
+      }
+      if(t.matches('#extractList [data-ex-select]')){
+        var id = t.getAttribute('data-ex-select');
+        if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
+        extractBatchState();
+      }
+    });
+    document.addEventListener('click', function(e){
+      var t = e.target && e.target.closest ? e.target.closest('[data-ex-batch]') : null;
+      if(!t || t.disabled || extractBatchBusy){ return; }
+      var decision = t.getAttribute('data-ex-batch');
+      var items = [];
+      document.querySelectorAll('#extractList [data-ex]').forEach(function(card){
+        var id = card.getAttribute('data-ex');
+        if(!extractSelected.has(id)){ return; }
+        var item = { id: id, decision: decision };
+        var at = card.getAttribute('data-ex-at');
+        if(at){ item.at = at; }
+        items.push(item);
+      });
+      if(!items.length){ return; }
+      extractBatchBusy = true;
+      extractBatchState();
+      apiSend('PATCH', '/api/tomorrow/extract', { batch: items }).then(function(res){
+        extractBatchBusy = false;
+        var d = (res && res.data) || {};
+        var results = Array.isArray(d.results) ? d.results : [];
+        if(!res || !res.ok || !results.length){
+          showToast("批量处理失败：" + apiErr(res) + "，候选原样保留");
+          extractBatchState();
+          return;
+        }
+        var okRows = results.filter(function(r){ return r.ok; });
+        var badRows = results.filter(function(r){ return !r.ok; });
+        /* 失败项保留：继续选中，重试只针对失败项 */
+        extractSelected = new Set(badRows.map(function(r){ return r.id; }).filter(Boolean));
+        if(badRows.length){
+          var first = badRows[0];
+          var why = first && first.error ? ("首条：" + first.error) : "";
+          showToast("批量处理完成：" + okRows.length + " 条成功，" + badRows.length + " 条失败。" + why + "；失败项仍在列表里并保持选中");
+        } else {
+          showToast("批量处理完成：" + okRows.length + " 条" + (decision === "ack" ? "已进记忆" : "已移除"));
+        }
+        logActivity("记忆 · 批量" + (decision === "ack" ? "确认" : "不对") + " " + okRows.length + " 条抽取候选");
+        refreshMain(["page-memory"]);
+        document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
+      });
     });
   })();
   /* 偏好：四个开关 ↔ 后端显式偏好（文本）。规则版 feed 目前只用到含「简洁」的那条，其余如实说明 */
