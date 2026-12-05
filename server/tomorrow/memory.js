@@ -1,6 +1,7 @@
 // B1a 记住域：#46 遗忘衰减 + #47 记忆三档删除（type/lastRefreshedAt/decay 字段扩展）。
 // 语义（规则版）：type='fact'|'taboo'（默认 fact）；lastRefreshedAt=最近刷新时间戳（ms）；decay=弱记忆衰减系数（null=不衰减，taboo 永不衰减）。
 // 既有 CAS 语义不变：save 仍按 (factId, version) 乐观锁；remove 仍按 (id, version)；仅新增 removeForce（显式真删，无版本）。
+// P0 检索升级：新增 search()（FTS5 全文检索 + IDF 排序，见下方 P0 注释段）；list/get 等既有读路径与返回形状不变。
 import fs from 'node:fs';
 import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
 import path from 'node:path';
@@ -175,7 +176,174 @@ const derivedConflict = () => fail('conflict', '系统推断可撤下。请另�
 function validProfileBody(p){
  return !!p&&p.schemaVersion==='store-profile/1'&&p.generatedFrom&&Array.isArray(p.generatedFrom.sourceIds)&&p.generatedFrom.sourceIds.every(validId)&&Array.isArray(p.generatedFrom.fingerprints)&&p.generatedFrom.fingerprints.length===p.generatedFrom.sourceIds.length&&p.generatedFrom.fingerprints.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))&&(p.expiresAt==null||Number.isFinite(p.expiresAt))&&(p.kind==='userFacts'?Array.isArray(p.facts)&&p.facts.every(f=>f&&typeof f==='object'&&Array.isArray(f.basis)&&f.basis.every(validId))&&Array.isArray(p.tabooRefs)&&p.tabooRefs.every(validId):p.kind==='memorySummary'&&typeof p.text==='string');
 }
-export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now}={}) {
+// ══ P0 记忆检索升级：FTS5 全文检索（engram 机制）+ IDF 加权（nanoMuse CJK bigram）════════════════════
+// search({actor,scope,theme,taskId,type,q,limit}) 在 list 同一可见集内检索；list 等既有读路径形状不变。
+//   ① 索引：SQLite FTS5 侧车（<memory.json>.fts.sqlite，node:sqlite 内置模块，零外部依赖），
+//      token 流 = 中文连续段逐字 bigram + 字母数字词（大小写折叠）；FTS5 只做候选召回与 df 统计，不决定排序。
+//   ② 排序（nanoMuse IDF）：score = Σ log(N/df)（N=可见语料条数，df=可见语料中含该 token 的条数）
+//      + 整句命中加分 log(N)+1；「匹配优先、最近兜底」——命中者按分降序在前，
+//      未命中按 updatedAt 近者补后，limit 截断（缺省全量，保底最新一条语义）。
+//   ③ fallback：node:sqlite 不可用 / 无 FTS5 模块 / MEMORY_FTS=0 / fts:false / 索引异常
+//      → 线性扫同款 IDF 排序（结果与 FTS5 一致，仅返回 engine:'scan' 标记）。
+//   ④ 同步：索引是 memory.json 的派生缓存，search 时按 facts 内容 digest 惰性重建（DELETE+INSERT，
+//      覆盖含 nightly 直写的全部写入口）；list/get 读路径永不建索引；memory.json 仍是唯一权威。
+//   ⑤ 红线：score 仅用于内部排序，不进入任何返回对象。
+const sqliteDatabaseSync = (() => {
+  try { return process.getBuiltinModule?.('node:sqlite')?.DatabaseSync ?? null; } catch { return null; }
+})();
+
+const isHan = ch => /\p{Script=Han}/u.test(ch);
+
+// nanoMuse tokenize：中文连续段逐字 bigram（单字段自成 token）+ 字母数字词（大小写折叠）。
+// 与索引端共用同一函数，保证 FTS5 召回集必然覆盖全部命中者。
+export function tokenizeCjkBigrams(text) {
+  const chars = Array.from(String(text ?? '').toLowerCase());
+  const out = [];
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i];
+    if (isHan(ch)) {
+      const run = [];
+      while (i < chars.length && isHan(chars[i])) run.push(chars[i++]);
+      for (let j = 0; j + 1 < run.length; j++) out.push(run[j] + run[j + 1]);
+      if (run.length === 1) out.push(run[0]);
+    } else if (/[0-9a-z]/.test(ch)) {
+      let run = '';
+      while (i < chars.length && /[0-9a-z]/.test(chars[i])) run += chars[i++];
+      out.push(run);
+    } else i += 1;
+  }
+  return out;
+}
+
+const uniqueTokens = tokens => [...new Set(tokens)];
+const factTokens = fact => uniqueTokens(tokenizeCjkBigrams(String(fact?.text ?? '') + '\n' + String(fact?.title ?? '')));
+
+// 内容指纹：任何事实的增删/文本或版本变化都会改变 digest；按 factId 排序使纯顺序变化不触发重建。
+function memoryFactsDigest(state) {
+  const rows = state.facts
+    .map(f => [f.factId, f.version, f.text, f.title ?? null])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+}
+
+const memoryRecencyAt = fact => {
+  const at = Date.parse(fact?.updatedAt || fact?.createdAt);
+  return Number.isFinite(at) ? at : 0;
+};
+
+const byRecency = (a, b) => memoryRecencyAt(b) - memoryRecencyAt(a) || (a.factId < b.factId ? -1 : 1);
+
+// 线性扫引擎的语料统计（fallback 口径）：df 由可见集逐条 tokenize 得出，候选=全集。
+function scanCorpus(items, qTokens) {
+  const df = new Map();
+  for (const item of items) for (const t of factTokens(item)) df.set(t, (df.get(t) || 0) + 1);
+  return { df, candidates: null };
+}
+
+// FTS5 引擎的语料统计：df 与候选都来自倒排索引（与索引同源的 token 流，限于可见集）。
+// 整句命中者可能不共享任何 bigram token（如单字查询「我」命中「我住在北京」），
+// 做一遍轻量子串检查补进候选，保证两引擎命中集完全一致。
+function ftsCorpus(db, items, query, qTokens) {
+  const visible = new Set(items.map(f => f.factId));
+  const trimmed = String(query).trim().toLowerCase();
+  const quote = t => '"' + t.replace(/"/g, '""') + '"';
+  const df = new Map();
+  for (const t of qTokens) {
+    let count = 0;
+    for (const row of db.prepare('SELECT fact_id FROM memory_fts WHERE memory_fts MATCH ?').all(quote(t))) {
+      if (visible.has(row.fact_id)) count += 1;
+    }
+    if (count > 0) df.set(t, count);
+  }
+  const candidates = new Set();
+  for (const row of db.prepare('SELECT fact_id FROM memory_fts WHERE memory_fts MATCH ?')
+    .all(qTokens.map(quote).join(' OR '))) {
+    if (visible.has(row.fact_id)) candidates.add(row.fact_id);
+  }
+  for (const item of items) {
+    if (trimmed && (String(item.text).toLowerCase().includes(trimmed) ||
+        String(item.title ?? '').toLowerCase().includes(trimmed))) candidates.add(item.factId);
+  }
+  return { df, candidates };
+}
+
+// 纯排序（两引擎共用）：IDF 降序 → 最近优先 → factId 稳定序。
+// candidates 为 null 时对全集打分（扫描口径）；否则仅对候选打分——候选集已证明覆盖全部 score>0 者。
+function rankSearchItems(items, query, limit, corpus) {
+  if (!items.length) return { ordered: [], matchedCount: 0 };
+  const { df, candidates } = corpus;
+  const qTokens = uniqueTokens(tokenizeCjkBigrams(query));
+  const trimmed = String(query).trim().toLowerCase();
+  if (!qTokens.length) {
+    const recency = [...items].sort(byRecency);
+    return { ordered: limit != null ? recency.slice(0, limit) : recency, matchedCount: 0 };
+  }
+  const N = items.length;
+  const eligible = item => !candidates || candidates.has(item.factId);
+  const scored = items.map(item => {
+    if (!eligible(item)) return { item, score: 0 };
+    const own = new Set(factTokens(item));
+    let score = 0;
+    for (const t of qTokens) if (own.has(t) && df.has(t)) score += Math.log(N / df.get(t));
+    if (trimmed && (String(item.text).toLowerCase().includes(trimmed) ||
+        String(item.title ?? '').toLowerCase().includes(trimmed))) score += Math.log(N) + 1; // 整句命中加分
+    return { item, score };
+  });
+  const ordered = scored.sort((a, b) => b.score - a.score || byRecency(a.item, b.item)).map(s => s.item);
+  const matchedCount = scored.reduce((n, s) => n + (s.score > 0 ? 1 : 0), 0);
+  return { ordered: limit != null ? ordered.slice(0, limit) : ordered, matchedCount };
+}
+
+const memoryFtsPath = filePath => filePath + '.fts.sqlite';
+
+function openMemoryIndex(filePath) {
+  if (!sqliteDatabaseSync) return null;
+  const db = new sqliteDatabaseSync(memoryFtsPath(filePath));
+  db.exec('PRAGMA busy_timeout = 3000');
+  db.exec('CREATE TABLE IF NOT EXISTS memory_fts_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(tokens, fact_id UNINDEXED)');
+  return db;
+}
+
+// digest 一致则复用索引；不一致则事务内 DELETE+INSERT 全量重建（幂等、自愈；跨进程由 busy_timeout 串行）。
+function syncMemoryIndex(db, state) {
+  const digest = memoryFactsDigest(state);
+  const row = db.prepare("SELECT value FROM memory_fts_meta WHERE key='digest'").get();
+  if (row?.value === digest) return;
+  const insert = db.prepare('INSERT INTO memory_fts(tokens, fact_id) VALUES (?, ?)');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec('DELETE FROM memory_fts');
+    for (const fact of state.facts) {
+      const tokens = factTokens(fact).join(' ');
+      if (tokens) insert.run(tokens, fact.factId);
+    }
+    db.prepare("INSERT INTO memory_fts_meta(key,value) VALUES('digest',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(digest);
+    db.exec('COMMIT');
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch { /* 回滚失败不掩盖原错误 */ }
+    throw error;
+  }
+}
+
+// 诊断出口（测试/验收用）：索引可用性、当前条数与 digest。
+export function memorySearchStatus({filePath = process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json')} = {}) {
+  if (!sqliteDatabaseSync) return { available: false, reason: 'node:sqlite unavailable' };
+  let db = null;
+  try {
+    db = openMemoryIndex(filePath);
+    const row = db.prepare("SELECT value FROM memory_fts_meta WHERE key='digest'").get();
+    const count = db.prepare('SELECT COUNT(*) AS c FROM memory_fts').get().c;
+    return { available: true, filePath: memoryFtsPath(filePath), docs: count, digest: row?.value ?? null };
+  } catch (error) {
+    return { available: false, reason: error.message };
+  } finally {
+    try { db?.close(); } catch { /* 忽略 */ }
+  }
+}
+
+export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now,fts=true}={}) {
   function read() {
     let state;
     try { state = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
@@ -205,9 +373,20 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     }
   }
   const active=(f, at=now())=>f.expiresAt===null||f.expiresAt>at;
+  const ftsEnabled = fts !== false && !['0', 'false', 'off'].includes(String(process.env.MEMORY_FTS ?? '').trim().toLowerCase());
   function visible(state, fact, at, sourceIndex) {
     return !!fact && active(fact, at) && (!isNightlyInference(fact) ||
       hasNightlySources(state, fact, sourceIndex ?? nightlySourceIndex(state, fact.actor, at)));
+  }
+  // list 与 search 共用的可见集过滤（同 actor/scope 绑定 + 同可见性语义）。
+  function visibleItems(state, { actor, scope, theme, taskId, type }, at) {
+    let sourceIndex;
+    return state.facts.filter(fact => {
+      if (fact.actor !== actor || fact.scope !== scope || (scope === 'theme' && fact.theme !== theme) ||
+          (scope === 'task' && fact.taskId !== taskId) || (type != null && (fact.type || 'fact') !== type)) return false;
+      if (isNightlyInference(fact)) sourceIndex ??= nightlySourceIndex(state, actor, at);
+      return visible(state, fact, at, sourceIndex);
+    });
   }
   function removeFact(actor, id, version, force, projection) {
     if (!validActor(actor)) return fail('invalid_input','actor required');
@@ -337,15 +516,40 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return fail('invalid_input', 'actor and explicit scope context required');
       }
       try {
+        const state = read();
+        return { ok: true, items: visibleItems(state, { actor, scope, theme, taskId, type }, now()) };
+      } catch (error) { return fail('storage_error', error.message); }
+    },
+    // P0 检索：FTS5 候选召回 + IDF 排序；无索引/异常时线性扫（结果一致）。q 必填，limit 可选。
+    search({ actor, scope, theme, taskId, type, q, limit } = {}) {
+      if (!validActor(actor) || !['global', 'theme', 'task'].includes(scope) ||
+          (scope === 'theme' && !theme) || (scope === 'task' && !taskId)) {
+        return fail('invalid_input', 'actor and explicit scope context required');
+      }
+      if (typeof q !== 'string' || !q.trim()) return fail('invalid_input', 'non-empty q required');
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) return fail('invalid_input', 'invalid limit');
+      try {
         const state = read(), at = now();
-        let sourceIndex;
-        const items = state.facts.filter(fact => {
-          if (fact.actor !== actor || fact.scope !== scope || (scope === 'theme' && fact.theme !== theme) ||
-              (scope === 'task' && fact.taskId !== taskId) || (type != null && (fact.type || 'fact') !== type)) return false;
-          if (isNightlyInference(fact)) sourceIndex ??= nightlySourceIndex(state, actor, at);
-          return visible(state, fact, at, sourceIndex);
-        });
-        return { ok: true, items };
+        const items = visibleItems(state, { actor, scope, theme, taskId, type }, at);
+        if (!items.length) return { ok: true, items: [], engine: 'scan' };
+        const qTokens = uniqueTokens(tokenizeCjkBigrams(q));
+        let corpus = null, engine = 'scan';
+        if (ftsEnabled && qTokens.length > 0 && qTokens.length <= 64) {
+          let db = null;
+          try {
+            db = openMemoryIndex(filePath);
+            syncMemoryIndex(db, state);
+            corpus = ftsCorpus(db, items, q, qTokens);
+            engine = 'fts5';
+          } catch {
+            engine = 'scan';
+            corpus = null;
+          } finally {
+            try { db?.close(); } catch { /* 关闭失败不影响检索结果 */ }
+          }
+        }
+        const { ordered } = rankSearchItems(items, q, limit, corpus ?? scanCorpus(items, qTokens));
+        return { ok: true, items: ordered, engine };
       } catch (error) { return fail('storage_error', error.message); }
     },
     save(actor, b) {
