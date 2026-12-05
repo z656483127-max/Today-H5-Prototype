@@ -41,7 +41,7 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
   const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, depth = 'shallow', project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
   const tags = behaviorTagsOf(input, planRunText);
-  if (input.type === 'Event') tags.collection = {type:'Event', source:'collect', why:'explicit collection type'};
+  if (input.type === 'Event') tags.collection = {type:'Event', source:'collect', why:'explicit collection type',...(typeof input.collectionSource==='string'?{originSource:input.collectionSource}:{}),...(Array.isArray(input.collectionEntities)?{entityRefs:input.collectionEntities}:{})};
   const t1 = (tags.T1 && tags.T1.value) || '';
   const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
   const t3 = (tags.T3 && tags.T3.dayKey) || '';
@@ -70,7 +70,7 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
       : null;
     const hashes = computed && computed.ok ? computed.hashes : null;
     const appended = appendObservation({ eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags,
-      depth, supersedes, observation, project, taskId: links.taskId, hashes }, {
+      depth, supersedes, observation, project, taskId: links.taskId, hashes, collectType:input.type }, {
       publish: publish ? source => publishSource(actor, channel, eventId, source) : undefined,
       updateState: () => updateDayState(actor, channel, text, tags, recordedAt),
     });
@@ -79,7 +79,7 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
       ...(persisted ? { hashes: persisted } : {}),
       ...(publish ? {candidateAdmission: appended && appended.candidateAdmission} : {}) };
   } catch (error) {
-    return { ok: false, code: error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };
+    return { ok: false, code: error.code==='collect.event_conflict'?'collect.event_conflict':error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };
   }
 }
 

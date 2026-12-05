@@ -40,6 +40,10 @@ export function appendObservation(data, { publish, updateState } = {}) {
   const db = ensureSqlite();
   db.exec('SAVEPOINT record_observation');
   try {
+    if(data.collectType==='Event'){
+      const prior=db.prepare('SELECT actor,text FROM tomorrow_events WHERE event_id=?').get(eventId);
+      if(prior&&(prior.actor!==actor||prior.text!==text)){const error=Error('typed event identity/content conflict');error.code='collect.event_conflict';throw error;}
+    }
     let source, candidateAdmission;
     if (publish) {
       try {

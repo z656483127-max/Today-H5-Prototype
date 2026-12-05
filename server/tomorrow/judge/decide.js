@@ -79,14 +79,14 @@ export function canFilter(param, state) {
 }
 
 // ⑤ 带 A5 约束的四参数判断。未设参数（null）按「不限制」处理：context→条目自身情境、relation→外围层（都放行）。
-export function judgeWithState(tags, state) {
+export function judgeWithState(tags, state, importanceOptions = {}) {
   const P = {
     capacity: state.params.capacity,
     context: state.params.context || ({ 工作: 'work', 通勤: 'commute', 居家: 'home', 休息: 'rest' }[(tags.ctx || [])[0]] || 'work'),
     relation: state.params.relation || 'low',
     timing: state.params.timing,
   };
-  const j = judge4(tags, P);
+  const j = judge4(tags, P, importanceOptions);
   if (state.params.context === null) j.steps = j.steps.map((s) => (s.key === 'context' && s.status !== 'skip' ? { ...s, text: '情境未设，不按情境判断' } : s));
   if (state.params.relation === null) j.steps = j.steps.map((s) => (s.key === 'relation' && s.status !== 'skip' ? { ...s, text: '此刻关系范围未设，不按关系筛' } : s));
   let verdict = j.verdict;
@@ -108,7 +108,7 @@ export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressio
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
-    ...profileInput, actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
+    ...profileInput, importanceMode:env.JUDGE_IMPORTANCE_V2==='1'?'tristate':'legacy', actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
     state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
@@ -123,6 +123,7 @@ export function decideTask(t, ctx) {
   const manualOverride = brake?.overridden === true && brake.hold === false && t.status === 'succeeded';
   if (taskState === 'muted' && !manualOverride) return null; // ①
   const tags = tagsOfTask(t);
+  const importanceOptions={importanceMode:ctx.importanceMode,text:[t.name,t.description,t.result?.title,...(Array.isArray(t.result?.items)?t.result.items.map(x=>x?.what):[])].filter(Boolean).join(' ')};
   const steps = [];
   const reasons = [];
   let verdict;
@@ -147,7 +148,7 @@ export function decideTask(t, ctx) {
       if (tw) st = { ...st, params: { ...st.params, timing: tw.timing }, source: { ...st.source, timing: 'derived' }, timingWhy: tw.why };
     }
     effective = st;
-    judged = judgeWithState(tags, st); // ⑤
+    judged = judgeWithState(tags, st, importanceOptions); // ⑤
     if (st.timingWhy) judged.steps = judged.steps.map((x) => (x.key === 'timing' && x.status !== 'skip' ? { ...x, text: x.text + '（' + st.timingWhy + '）' } : x));
     const sf = stateFormOnly(judged.verdict, judged.code, win.window);
     if (sf) { judged.verdict = 'reform'; combined = sf.why; }
@@ -204,9 +205,9 @@ export function decideTask(t, ctx) {
     feedbackPolicy,
     ...(brake ? { brake } : {}),
     judgment: {
-      importance: judged?.importance ?? importanceOf(tags),
+      importance: judged?.importance ?? importanceOf(tags, importanceOptions),
       order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: win.bumped ? '优先查看' : win.overdue ? '已过到期时间' : WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ ...win, leaning, combined }) }; })(),
-      engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
+      engine: ENGINE.name, version: ctx.importanceMode==='tristate'?'v2-tristate':ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
       group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),
       woken, reasons, steps,
       params: { capacity: p.params.capacity, context: p.params.context, relation: p.params.relation, timing: p.params.timing, source: { ...p.source }, samples: { ...p.samples } },

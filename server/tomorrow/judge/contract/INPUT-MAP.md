@@ -38,3 +38,20 @@ urgency：明确null为无期限；缺失/非法值为unknown；到截止边界�
 - 对外judgment仍不得含score/confidence/percent/rank/streak等禁字段；离线报告不是Feed输出。
 
 每特征带value、basis（rule/user/model来源）、reasons（理由数组）、evidenceRef、inputFingerprint、ruleVersion、evaluatedAt、validUntil。单一来源见semantics.js；无CLI实现副本。
+
+## rev4 · P1c 显式三态采用（优先于以上rev3的“未来采用”说明）
+
+因冻结 ds-batch1-fairness 明确锁定二态，新语义不能直接替换默认调用。judge4/importanceOf 第三/第二参数可显式传 importanceMode=tristate；生产由 JUDGE_IMPORTANCE_V2=1 启用，默认关闭。上下文、判断、绕过分支输出投影均传同一模式；关态原样回滚。版本标注 v2-tristate，旧模式仍 v1。
+
+映射：无原文时 high→important、mid/low/缺失/非法→unknown；有原文时复用 importanceFeature 的否定/归属/冲突判定，只有有依据的明确负向才 not_important。low 旧默认不是负向证据；mid/low 不强行分别充当一个语义状态。当前原文规则推导不等同于人工确认。
+
+|分支|important|not_important|unknown|
+|---|---|---|---|
+|关系超范围|drop|drop|drop|
+|时机no|defer|defer|defer|
+|所需容量超出|reform|defer|defer（独立容量约束）|
+|情境不符|reform|defer|defer（独立情境约束）|
+|容量tight/full但未超出|keep|reform|keep（不按未知重要性减量）|
+|timing=later且前项通过|keep|reform|keep（不按未知重要性减量）|
+
+产品层仍保留禁提/屏蔽/延期/显式状态门禁及A5；unknown不贡献重要性排序，原有截止/稳定顺序不变。不开模型、不写画像、不绕过门禁。冻结旧测试不改；新增采用模式用独立反例验收。

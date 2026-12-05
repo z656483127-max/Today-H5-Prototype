@@ -18,15 +18,17 @@ function canonical(v){
 }
 export function normalizeEntities(mentions=[],{owner,source,aliases=[]}={}){
  return (Array.isArray(mentions)?mentions:[]).map(raw=>{
-  const matches=(owner&&source&&typeof raw==='string'&&Array.isArray(aliases)?aliases:[]).filter(a=>a&&a.owner===owner&&a.source===source&&a.alias===raw&&['user_explicit','memory_fixed'].includes(a.basis)&&text(a.entityId));
+  const matches=(owner&&source&&typeof raw==='string'&&Array.isArray(aliases)?aliases:[]).filter(a=>a&&['owner','source','alias','basis','entityId'].every(k=>own(a,k))&&a.owner===owner&&a.source===source&&a.alias===raw&&['user_explicit','memory_fixed'].includes(a.basis)&&text(a.entityId));
   const ids=[...new Set(matches.map(a=>a.entityId))];
   return ids.length===1?{raw,status:'resolved',entityId:ids[0],basis:matches[0].basis}:{raw,status:'unknown',entityId:null,basis:ids.length?'ambiguous_alias':'missing_explicit_alias'};
  });
 }
 export function normalizeCollected(value={}, {aliases=[]}={}){
- const raw=object(value),input=Object.fromEntries(Object.keys(raw).map(k=>[k,raw[k]])),record=object(input.record),existing=Boolean(text(record.event_id));
+ const raw=object(value),input=Object.fromEntries(Object.keys(raw).map(k=>[k,raw[k]])),recordRaw=object(input.record),record=Object.fromEntries(Object.keys(recordRaw).map(k=>[k,recordRaw[k]])),existing=Boolean(text(record.event_id));
+ let collection=null;try{collection=object(JSON.parse(record.tags_json??'{}').collection);}catch{}
+ if(existing&&own(input,'type')&&input.type!==undefined&&input.type!=='Event')return {ok:false,code:'collect.type_mismatch'};
  if(existing&&text(input.owner)&&input.owner!==record.actor)return {ok:false,code:'collect.owner_mismatch'};
- const owner=text(existing?record.actor:input.owner),source=text(existing?record.channel:input.source);
+ const owner=text(existing?record.actor:input.owner),source=text(existing?(collection?.type==='Event'&&text(collection.originSource)?collection.originSource:record.channel):input.source);
  const unknown=[];
  let type='unknown';
  if(existing)type='Event';
@@ -38,8 +40,9 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
  }
  if(type==='unknown')unknown.push('type');if(!owner)unknown.push('owner');if(!source)unknown.push('source');
  const occurredAt=iso(existing?record.occurred_at:input.occurredAt);if(!occurredAt)unknown.push('occurredAt');
- const payload=existing?{text:record.text??null}:own(input,'payload')?input.payload:Object.fromEntries(['text','metric','value','unit','filename','mime'].filter(k=>own(input,k)).map(k=>[k,input[k]]));
- const entityRefs=normalizeEntities(input.entities,{owner,source,aliases});if(entityRefs.some(e=>e.status==='unknown'))unknown.push('entityRefs');
+ let existingPayload={text:record.text??null};if(existing&&collection?.type==='Event'&&collection.originSource)try{existingPayload=JSON.parse(record.text);}catch{}
+ const payload=existing?existingPayload:own(input,'payload')?input.payload:Object.fromEntries(['text','metric','value','unit','filename','mime'].filter(k=>own(input,k)).map(k=>[k,input[k]]));
+ const entityRefs=existing&&Array.isArray(collection?.entityRefs)?structuredClone(collection.entityRefs):normalizeEntities(input.entities,{owner,source,aliases});if(entityRefs.some(e=>e.status==='unknown'))unknown.push('entityRefs');
  let hashes=null,identityKey=null,id=null,recordInput=null;
  if(existing){
   id=record.event_id;identityKey=text(record.identity_key);
@@ -56,13 +59,13 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
     // Reuse the identity primitive; type/source are unambiguous structured content keys.
     const key=text(input.identityKey)??hashes.contentHash;
     // P0 修正（架构评审 2026-12-04）：
-      // ① Sample 时间维度进 identity：同值不同日=不同采样（修复时间序列被去重吞掉）
+      // ① Sample 完整发生时点进 identity：同日同值不同时间也不是重复采样
       // ② source 保留为 identity 分量：跨来源隔离（宁可多存不误合并——有意的设计，非缺陷）
-      const dayKey = type === 'Sample' && occurredAt ? String(occurredAt).slice(0,10) : 'nodate';
-      identityKey=identityKeyOf({topicKey:JSON.stringify([type,source,key]),recordedDay:dayKey});
-    id=eventIdOf(owner,identityKey);
+      const dayKey = type === 'Sample' ? occurredAt : 'nodate';
+      if(type!=='Sample'||occurredAt)identityKey=identityKeyOf({topicKey:JSON.stringify([type,source,key]),recordedDay:dayKey});
+    id=identityKey?eventIdOf(owner,identityKey):null;
     // Pure handoff descriptor; runCollectTypes executes it only for valid Events.
-    if(occurredAt&&(input.version??1)===1&&input.parentContent==null)recordInput={type,actor:owner,channel:'system',sourceKey:identityKey,occurredAt,recordedAt:at,text:content};
+    if(occurredAt&&(input.version??1)===1&&input.parentContent==null)recordInput={type,collectionSource:source,collectionEntities:entityRefs,actor:owner,channel:'system',sourceKey:identityKey,occurredAt,recordedAt:at,text:content};
    }
   }
  }
@@ -74,7 +77,7 @@ export function runCollectTypes(input,{env=process.env,...options}={}){
  const envelope=normalizeCollected(input,options);
  if(envelope.ok===false)return {enabled:true,...envelope};
  // Only Event enters the existing journal. Samples/documents remain typed envelopes.
- if(envelope.type!=='Event'||input?.record?.event_id)return {enabled:true,envelope};
+ if(envelope.type!=='Event'||(own(input,'record')&&own(input.record,'event_id')&&input.record.event_id))return {enabled:true,envelope};
  if(!envelope.recordInput)return {enabled:true,ok:false,code:'collect.event_invalid',envelope};
  const recorded=recordEvent(envelope.recordInput);
  if(recorded.ok&&recorded.hashes?.contentHash!==envelope.contentHash)return {enabled:true,ok:false,code:'collect.event_conflict',envelope};
