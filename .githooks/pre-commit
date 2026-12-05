@@ -1,0 +1,4 @@
+#!/bin/sh
+# Install explicitly: git config core.hooksPath .githooks
+node scripts/run-p5.cjs || exit $?
+node server/tomorrow/archtest/fiveLayers.mjs --target 40 || exit $?

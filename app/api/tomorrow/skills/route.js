@@ -6,7 +6,7 @@
 // 权重：清单很小（6 条），不涉及存储读取与模型调用；失败由 readForOwner 统一成错误信封。
 // 呈现：前端“我能做这些”面板可直接渲染 items；对话里说需求即可触发同名技能。
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { listSkills } from '@/lib/skills';
+import { listSkills } from '@/server/tomorrow/contracts/skillsCatalog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

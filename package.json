@@ -282,6 +282,16 @@
     "server/tomorrow/card-api.test.mjs",
     "server/tomorrow/report-entry.test.mjs",
     "server/tomorrow/pref-delete.test.mjs",
-    "server/tomorrow/feed-batches.test.mjs"
+    "server/tomorrow/feed-batches.test.mjs",
+    "server/tomorrow/extractStore.relations.test.mjs",
+    "server/tomorrow/judgment-ask-user.test.mjs",
+    "server/tomorrow/dynamics/dynamics.test.mjs",
+    "server/tomorrow/routines/routines.test.mjs",
+    "server/tomorrow/skills/skills.test.mjs",
+    "evals/scorer.test.mjs",
+    "evals/rules-abstain.test.mjs",
+    "server/tomorrow/archtest/layerReview.test.mjs",
+    "server/tomorrow/audit-test-integrity.test.mjs",
+    "server/tomorrow/audit-entry-security.test.mjs"
   ]
 }

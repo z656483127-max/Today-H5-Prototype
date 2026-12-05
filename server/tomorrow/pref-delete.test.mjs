@@ -1,7 +1,8 @@
+// TEST SCOPE: unit-level re-host with injected ports; not evidence of CSRF/session/rate-limit enforcement. See audit-entry-security.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pref-delete-'));process.env.STORE_DATA_DIR=dir;process.env.MANAGE_BYPASS='1';
-const {sqliteStore}=await import('../store/sqlite.js');const {deletePref,listPrefs}=await import('./preferences.js');
-const port=actor=>({managementPreferences:sqliteStore.managementPreferences,explicitPrefs:{listByOwner:()=>sqliteStore.ownerPrefs.listByOwner(actor)}});
+process.env.STORE_BACKEND='sqlite';process.env.TOMORROW_AUTHN_ENABLED='0';const {storeForOwner}=await import('./authn/ownerStore.js');const {store:sqliteStore}=await import('../store/index.js');const {deletePref,listPrefs}=await import('./preferences.js');
+const port=actor=>storeForOwner(actor);
 const write=(actor,operationId,payload)=>{const s=sqliteStore.managementPreferences.read(actor).snapshot;return sqliteStore.managementPreferences.compareAndSet({actor,operationId,payload,expectedVersion:s.version,expectedHash:s.contentHash,nowMs:1000});};
 test('actual DELETE route uses owner CAS, rejects stale/cross-owner, reads back deletion and replays safely',async()=>{
  for(const actor of ['a','b']){assert.equal(write(actor,'grant',{type:'grant',capabilityId:'preferences.edit',state:'granted',expectedCapabilityVersion:0}).ok,true);assert.equal(write(actor,'create',{type:'preferenceEntry',id:'pref-'+actor,text:'简洁'}).ok,true);}

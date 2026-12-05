@@ -15,6 +15,12 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+// Application gateway ports; existing rule evaluation is read via its L3 model.
+additions.set('server/tomorrow/application/proactiveGateway.js',4);
+additions.set('server/tomorrow/application/dynamicsGateway.js',4);
+additions.set('server/tomorrow/readModels/proactiveEvaluation.js',3);
+// Immutable skill catalog is pure, shared by L1 dispatch and L5 listing.
+additions.set('server/tomorrow/contracts/skillsCatalog.js','shared-contract');
 additions.set('server/tomorrow/application/ownerPurge.js',4);
 additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
 additions.set('server/tomorrow/readModels/memoryCommands.js',3);
@@ -171,7 +177,12 @@ supplemental(3, 'app/api/tomorrow/dynamics/route.js');
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
 supplemental(2, 'app/api/tomorrow/skills/route.js');
 
+// HTTP adapters cannot inherit a domain layer, even from a historical exception.
+for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
+export const reviewedAdditions = () => new Map(additions);
 export function classify(file, complete = false) {
+  if(file.startsWith('app/api/')&&file.endsWith('/route.js'))return 5;
+  if(['server.js','server-3803.js'].includes(file)||file.startsWith('scripts/voice-bridge/'))return 'infrastructure';
   if (complete && completeMap.has(file)) return completeMap.get(file);
   if (complete && file.endsWith('.css')) return 'asset';
   if (complete && file.startsWith('app/')) return 5;

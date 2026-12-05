@@ -1,3 +1,4 @@
+// TEST SCOPE: unit-level re-host with injected ports; not evidence of CSRF/session/rate-limit enforcement. See audit-entry-security.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {generateArtifact,readArtifact,contentHash,canonicalJson,validHash,validateBlocks,artifactLinks,TEMPLATES} from './service.js';
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'generate-light-'));const options={root,env:{GENERATE_BYPASS:'1'}};

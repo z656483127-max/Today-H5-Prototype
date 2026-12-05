@@ -1,3 +1,4 @@
+// TEST SCOPE: unit-level re-host with injected ports; not evidence of CSRF/session/rate-limit enforcement. See audit-entry-security.test.mjs.
 // error-envelope.test.mjs —— W2-B 错误信封统一测试。
 // 覆盖：errorBody/demoError/ERROR_CODE 纯函数 + normalizeMemoryError 全分支 +
 //       端点错误体断言（route handler 直调模式：直接调 memoryRequest，因为 route 文件含 '@/' 别名，

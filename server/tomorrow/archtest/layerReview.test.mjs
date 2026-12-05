@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {runtimeSources} from './importGraph.mjs';import {reviewedAdditions,classify,root} from './fiveLayers.mjs';import {validateLayerReviews} from './layerReview.mjs';
+const rows=JSON.parse(fs.readFileSync(new URL('./layer-review.json',import.meta.url)));
+test('all additions have responsibility and live source evidence; HTTP adapters remain L5',()=>assert.deepEqual(validateLayerReviews(rows,reviewedAdditions(),classify,root),[]));
+test('missing review, stale evidence and lowered HTTP layers are rejected',()=>{assert.ok(validateLayerReviews(rows.slice(1),reviewedAdditions(),classify,root).length);assert.ok(validateLayerReviews([{...rows[0],evidence:'stale'},...rows.slice(1)],reviewedAdditions(),classify,root).length);assert.equal(classify('app/api/tomorrow/skills/route.js'),5);});
+test('production bootstrap and complete voice bridge are in runtime graph',()=>{const files=runtimeSources(root);for(const f of ['server.js','server-3803.js','scripts/voice-bridge/server.mjs','scripts/voice-bridge/client-turns.mjs'])assert.ok(files.has(f),f);});
