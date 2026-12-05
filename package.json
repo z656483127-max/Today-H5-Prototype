@@ -294,6 +294,8 @@
     "server/tomorrow/audit-test-integrity.test.mjs",
     "server/tomorrow/audit-entry-security.test.mjs",
     "server/tomorrow/audit-p1c.test.mjs",
-    "server/store/task-version.test.mjs"
+    "server/store/task-version.test.mjs",
+    "server/tomorrow/card-context.test.mjs",
+    "server/tomorrow/intentRouter.test.mjs"
   ]
 }
