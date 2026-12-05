@@ -5,6 +5,18 @@
 // 其余 → chat.plain（普通聊天）。判断不了（只有时间没说事 / 多类意图冲突）→ ask 先反问，绝不硬走。
 // 路由结果可解释：decision/reasonCode/reason 随 SSE intent.route 事件原样透出。
 // 与 dueTime/conditionEngine 同策略：纯判定、零依赖，作为跨层共享契约（shared-contract）。
+//
+// A-K8 handoff 回执（2026-12-05，OpenBot 四不变量参考，见 docs/deliveries/oss-distill-plan-20261205.md）：
+//   ① 结构化 ask：decision/reasonCode/reason/asks 即既有结构化提问口径（任务/边界/好答案），不变。
+//   ② 部署端盖戳：routeIntentStamped(text, meta)——meta 只能由部署端（chat/reply.js）传入
+//      { turnId, conversationId, hop, maxHops, via, nowMs }；输出附 routeId + handoff
+//      { target, hop, maxHops, stampedAt, via, status }，模型不可自定这些字段。
+//   ③ depth 防环：hop > maxHops → 拒绝（ak7-hop-limit-exceeded）；目标已在本链 via →
+//      拒绝（ak7-handoff-loop）。超限/回环一律显式拒绝，不截断、不硬走、不静默。
+//   ④ 失败 hop 显式回执：拒绝即回执对象（ok:false + decision:'route_failed' + routeId +
+//      handoff.status:'refused'）；聊天链路必须把它“说出口”（reply.js 转规则模式文案 +
+//      route.failed 事件），绝不静默。
+//   契约不回归：不传 meta 时输出与 A-K7 完全一致（同 shape、同确定性）。
 const SAFE = (text) => String(text ?? '').trim().slice(0, 500);
 
 // 文档：产出动词 + 文档制品词（跟随前端 wantsDoc 与系统提示「产出类请求」口径，但去掉「要」等
@@ -96,4 +108,87 @@ export function routeIntent(text) {
   }
   if (TIME_ONLY_RE.test(s)) return ask(s, [], 'ak7-ask-time-only', 'low');
   return chatFallback();
+}
+
+// —— A-K8 handoff 回执（OpenBot 四不变量）：部署端盖戳 + depth 防环 + 显式失败回执 ——
+// 路由跳数上限（对齐 OpenBot BOT_HANDOFF_MAX_DEPTH：封顶是必选项不是打磨项）。
+// hop 从 0 起计数（第 1 跳 = 0）；hop > maxHops 时拒绝，默认上限 3（最多 4 跳链）。
+export const ROUTE_HANDOFF_LIMIT = 3;
+
+// FNV-1a 32bit（纯函数、零依赖）：routeId 只做本轮回执关联，不是安全凭据。
+function digest(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+// routeId：部署端坐标（conversationId/turnId/hop）+ 路由目标的确定性编号。
+// 同一轮的 intent.route 事件、tool.result 回执与失败回执用同一个 routeId 关联。
+export function routeIdOf(meta, target = null) {
+  const hop = Number.isInteger(meta && meta.hop) ? meta.hop : 0;
+  const seed = [
+    meta && meta.conversationId ? String(meta.conversationId) : '',
+    meta && meta.turnId ? String(meta.turnId) : '',
+    String(hop),
+    target ? String(target) : '',
+  ].join('|');
+  return 'rt-' + digest(seed);
+}
+
+function normalizeRouteMeta(meta) {
+  const m = meta && typeof meta === 'object' ? meta : {};
+  const hop = Number.isInteger(m.hop) ? m.hop : 0;
+  return {
+    turnId: m.turnId === undefined || m.turnId === null ? null : String(m.turnId).slice(0, 64),
+    conversationId: m.conversationId === undefined || m.conversationId === null ? null : String(m.conversationId).slice(0, 64),
+    hop,
+    maxHops: Number.isInteger(m.maxHops) ? m.maxHops : ROUTE_HANDOFF_LIMIT,
+    via: Array.isArray(m.via) ? m.via.map((v) => String(v)).filter(Boolean).slice(0, 32) : [],
+    nowMs: Number.isFinite(m.nowMs) ? m.nowMs : null,
+  };
+}
+
+// ④ 失败 hop 显式回执：拒绝即回执对象（ok:false + decision:'route_failed' + routeId + handoff.status:'refused'）。
+// 调用方（reply.js）必须把 reason 说出口并透出 route.failed 事件——绝不静默。
+function refuseHandoff(meta, code, reason) {
+  return {
+    ok: false, intent: null, decision: 'route_failed', target: null, reasonCode: code, reason,
+    confidence: 'high', asks: [], formatHint: null, memoryKind: null,
+    routeId: routeIdOf(meta, null),
+    handoff: { target: null, hop: meta.hop, maxHops: meta.maxHops, stampedAt: meta.nowMs, via: meta.via, status: 'refused' },
+  };
+}
+
+// ② 部署端盖戳：判定结果附 routeId + handoff（路由目标/时间戳/hop 计数），模型不可自定。
+function stampHandoff(decision, meta) {
+  return {
+    ...decision,
+    routeId: routeIdOf(meta, decision.target),
+    handoff: { target: decision.target || null, hop: meta.hop, maxHops: meta.maxHops, stampedAt: meta.nowMs, via: meta.via, status: 'stamped' },
+  };
+}
+
+// A-K8 版路由入口：不传 meta = A-K7 原行为（shape/确定性不回退）；传 meta = 部署端盖戳 +
+// depth 防环 + 显式失败回执。routeIntent 是纯判定（零依赖），盖戳字段全部来自部署端 meta。
+export function routeIntentStamped(text, meta) {
+  const s = SAFE(text);
+  if (meta === undefined || meta === null) return routeIntent(s);
+  const norm = normalizeRouteMeta(meta);
+  // ③ depth 防环（超限拒绝而非截断）：链深超过部署端上限 → 显式失败回执。
+  if (norm.hop > norm.maxHops) {
+    return refuseHandoff(norm, 'ak7-hop-limit-exceeded',
+      '路由链深 hop=' + norm.hop + ' 已超过部署端上限 maxHops=' + norm.maxHops +
+      '：超限拒绝，停止继续路由（防 A→B→…→A 死循环），绝不静默。');
+  }
+  const result = routeIntent(s);
+  // ③ depth 防环（回环断言）：目标已在本链出现过 → 拒绝，不形成回跳死循环。
+  if (result.target && norm.via.includes(result.target)) {
+    return refuseHandoff(norm, 'ak7-handoff-loop',
+      '路由目标 ' + result.target + ' 已在本链出现过（via: ' + norm.via.join('→') +
+      '）：按防环断言拒绝，不再回跳形成死循环。');
+  }
+  return stampHandoff(result, norm);
 }

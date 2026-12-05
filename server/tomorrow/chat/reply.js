@@ -9,7 +9,21 @@ import { buildGapAsks } from '../application/askUser.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
-import { routeIntent } from '../intentRouter.js';
+import { routeIntentStamped, ROUTE_HANDOFF_LIMIT } from '../intentRouter.js';
+
+// A-K8 handoff 回执（OpenBot 四不变量）：部署端盖戳的 meta 只在这里组装（模型不可自定）。
+// hop 默认 0（单路由现状）；多跳链时由上游以 routeMeta 注入 hop/via/maxHops。
+function normalizeRouteMeta(routeMeta) {
+  const m = routeMeta && typeof routeMeta === 'object' ? routeMeta : {};
+  return {
+    turnId: m.turnId === undefined || m.turnId === null ? null : String(m.turnId).slice(0, 64),
+    conversationId: m.conversationId === undefined || m.conversationId === null ? null : String(m.conversationId).slice(0, 64),
+    hop: Number.isInteger(m.hop) ? m.hop : 0,
+    maxHops: Number.isInteger(m.maxHops) ? m.maxHops : ROUTE_HANDOFF_LIMIT,
+    via: Array.isArray(m.via) ? m.via.map((v) => String(v)).filter(Boolean).slice(0, 32) : [],
+    nowMs: Number.isFinite(m.nowMs) ? m.nowMs : Date.now(),
+  };
+}
 
 // Provider deltas may split whitespace or either tool delimiter at any character.
 function* visibleChunks(state, piece, end = false) {
@@ -52,7 +66,7 @@ function chunkText(text) {
   return String(text).match(/[\s\S]{1,8}/g) || [];
 }
 
-async function runTools(calls, emit, toolContext = null) {
+async function runTools(calls, emit, toolContext = null, handoff = null) {
   const notes = [];
   for (const call of calls) {
     const name = call.function?.name;
@@ -65,7 +79,9 @@ async function runTools(calls, emit, toolContext = null) {
     }
     emit('tool.started', { tool: name, args, risk: 'low', approval: 'read-only', demo: true });
     const result = await executeTool(name, args, toolContext || undefined);
-    emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true });
+    /* A-K8：任务/记忆/文档路由的执行结果回执带上 handoff 标识（routeId + 目标/时间戳/hop），
+       与 intent.route 事件同 routeId 关联；普通聊天（无 handoff）时字段不出现，既有契约不变。 */
+    emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true, ...(handoff ? { handoff } : {}) });
     notes.push({ name, text: result.text });
   }
   return notes;
@@ -173,7 +189,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -181,9 +197,30 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
 
   const persona = systemPrompt();
   /* A-K7 规则意图路由：以本轮（最后一条 user 消息）为输入先判意图，再决定工具开关与引导。
-     判定结果随回复对象返回，generateReply 以 intent.route 事件透出（可解释）。 */
+     判定结果随回复对象返回，generateReply 以 intent.route 事件透出（可解释）。
+     A-K8 handoff 四不变量：部署端盖戳（routeId/handoff：目标+时间戳+hop 计数）随判定附上；
+     hop 超上限/回环时 routeIntentStamped 返回显式失败回执，这里绝不静默——转规则模式说出口。 */
   const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
-  const intent = routeIntent(lastUser && lastUser.content);
+  const stampedMeta = normalizeRouteMeta(routeMeta);
+  const intent = routeIntentStamped(lastUser && lastUser.content, stampedMeta);
+  if (intent && intent.ok === false && intent.decision === 'route_failed') {
+    /* ②③④ hop 超上限/回环：显式“路由失败回执”——规则模式、不调模型、不开工具；
+       文案说出口（message.delta），route.failed 事件透出，绝不与“问了不回=慢”混淆。 */
+    const receiptText = '【路由失败回执】' + intent.reason +
+      (intent.routeId ? '（回执编号：' + intent.routeId + '）' : '') +
+      '请直接重述要求，我不会继续自动转发。';
+    return {
+      ok: true,
+      intent,
+      model: { ...model, requestMode: 'rule' },
+      tools: undefined,
+      questions: [receiptText],
+      asks: [],
+      toolContext,
+      thinking,
+      routeReceipt: { ...intent.handoff, routeId: intent.routeId, reasonCode: intent.reasonCode, reason: intent.reason, message: receiptText },
+    };
+  }
   const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory, intent);
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
@@ -210,8 +247,11 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   const { messages, maxTokens, model, tools, included, questions, toolContext, thinking } = reply;
   /* A-K7 路由结果可解释：intent.route 事件携带 decision/reasonCode/reason（规则 id + 中文理由）。
      普通聊天（chat.plain）不额外发事件——既保证“不误路由”时事件序列与冻结契约完全一致，
-     也让前端只按非聊天判定渲染“判定胶囊”；前端当前忽略未知事件，不会受影响。 */
-  if (reply.intent && (reply.intent.intent !== 'chat' || reply.intent.decision === 'ask')) {
+     也让前端只按非聊天判定渲染“判定胶囊”；前端当前忽略未知事件，不会受影响。
+     A-K8：hop 超上限/回环的显式失败回执走 route.failed 事件（不静默）；带 routeId/handoff 盖戳。 */
+  if (reply.routeReceipt) {
+    try { emit('route.failed', reply.routeReceipt); } catch { /* 观察事件失败不阻断生成 */ }
+  } else if (reply.intent && (reply.intent.intent !== 'chat' || reply.intent.decision === 'ask')) {
     try { emit('intent.route', { ...reply.intent }); } catch { /* 观察事件失败不阻断生成 */ }
   }
   if (model.requestMode === 'rule') {
@@ -224,7 +264,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     /* 有结构化提问卡时不再发重复文本（卡片本身是问题），只发一句引导 */
     const text = asks.length ? '先答一下上面这几个，答完我就动手。' : questions.join('\n');
     emit('message.delta', { delta: text });
-    return { ok: true, text, tools: [], mode: 'rule', asks };
+    return { ok: true, text, tools: [], mode: 'rule', asks, routeReceipt: reply.routeReceipt || null };
   }
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }
@@ -264,7 +304,13 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     return { ok: true, text, tools: [], mode: decision.mocked ? 'mock' : model.requestMode };
   }
 
-  const notes = await runTools(decision.toolCalls || [], emit, toolContext);
+  /* A-K8：任务/记忆/文档路由的执行回执带 handoff 标识（routeId + 盖戳），与 intent.route 同 routeId；
+     普通聊天（chat.plain）/反问不产生 handoff。 */
+  const routeHandoff = reply.intent && reply.intent.ok !== false && reply.intent.decision === 'route' &&
+    typeof reply.intent.target === 'string' && reply.intent.target !== 'chat.plain' && reply.intent.handoff
+    ? { routeId: reply.intent.routeId, ...reply.intent.handoff }
+    : null;
+  const notes = await runTools(decision.toolCalls || [], emit, toolContext, routeHandoff);
   let finalText = '';
   const deliver = (delta) => {
     finalText += delta;
@@ -293,5 +339,5 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch })) deliver(delta);
     }
   }
-  return { ok: true, text: finalText, tools: notes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode };
+  return { ok: true, text: finalText, tools: notes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff };
 }
