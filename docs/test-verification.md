@@ -1,0 +1,11 @@
+# Verification ownership
+
+Use Node 24 and Python 3.13. Run node scripts/run-p5.cjs from any directory. The runner expands the registered glob list, refuses unregistered Tomorrow/evals tests, checks canonical LF SHA-256 per test file and exact case/pass count with zero skips/todos. The version-controlled .githooks/pre-commit runs this same command after explicit installation: git config core.hooksPath .githooks. A GitHub Actions template is provided at docs/ci/verify-workflow.yml; deployment requires workflow-scoped credentials.
+
+Reviewed test changes require running the changed tests, reviewing the inventory diff, then explicitly running node scripts/update-p5-manifest.cjs <verified-case-count>. The hook/CI template never refreshes the manifest. Git/CI alone cannot prevent a reviewer from approving an invalid new baseline; branch protection remains repository administration.
+
+Eight re-host tests retain domain/response assertions and are labeled unit-level port doubles. audit-entry-security.test.mjs imports actual production login and settings/DELETE handlers: real authn cookie, 401, CSRF 403, 429, JSON management 503. This is not a full Next middleware/browser test.
+
+Run live regression with an isolated pre-provisioned account via REGRESS_BASE / REGRESS_USER / REGRESS_PASSWORD, then python scripts/regress-global.py. MANAGE_BYPASS accounts need preferences.edit explicitly granted. No embedded credentials, real model calls or insecure TLS default. The 13 checks now include read envelopes, preference CAS/readback/idempotency/cleanup, logout and subsequent 401. The old chat task_create assertion was removed because the document-only chat tool allowlist no longer offers that action; this script does not certify chat task creation. A fixture HTTP test checks all 13, failure exit 1, cleanup. Production remains DSH acceptance.
+
+All app/api route adapters are L5. Existing pure judgment modules under application/ and the layout judgment gateway under readModels/ have individually listed naming exceptions in layer-review.json. Code-line anchors and responsibility/directory policy are machine checked; metadata is not a proof that business semantics are correct. Runtime scanning includes both bootstrap scripts and voice bridge files, but cannot infer dynamic network fetch dependencies. No legacy cross-edge baseline expansion was used.

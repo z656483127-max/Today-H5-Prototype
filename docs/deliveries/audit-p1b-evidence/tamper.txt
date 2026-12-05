@@ -1,0 +1,7 @@
+edited test exit=1 p5 integrity mismatch: test inventory/content changed; review and explicitly refresh scripts/p5-manifest.json
+
+missing test exit=1 p5 integrity mismatch: test inventory/content changed; review and explicitly refresh scripts/p5-manifest.json
+
+unregistered test exit=1 unregistered tests: server/tomorrow/audit-unregistered.fixture.test.mjs
+
+restored exit=0 p5 inventory verified: 290 files / 2529 cases

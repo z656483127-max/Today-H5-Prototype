@@ -1,3 +1,4 @@
+// TEST SCOPE: unit-level re-host with injected ports; not evidence of CSRF/session/rate-limit enforcement. See audit-entry-security.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'report-entry-'));process.env.STORE_DATA_DIR=dir;process.env.TOMORROW_STATE_PATH=path.join(dir,'state.json');process.env.MANAGE_BYPASS='1';
 const {createFeedbackStore}=await import('./feedback.js');const {createManageService}=await import('./application/manage.js');const {decideTask}=await import('./judge/decide.js');

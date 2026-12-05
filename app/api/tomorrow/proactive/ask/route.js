@@ -6,7 +6,7 @@
 //   执行实际发送；本端点只做评估读取与候选登记核对，不直接派发。
 //   边界（如实标注）：authn 启用实例的中间件 SCOPED_APIS 放行（'proactive' 登记）由集成批统一执行，
 //   本路由文件自身不含 middleware 逻辑。
-import { evaluateProactive } from '@/server/tomorrow/proactiveSpeak';
+import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { duePushTargets } from '@/server/tomorrow/pushGuardian';

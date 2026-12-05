@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -51,7 +51,7 @@ export function localTarget(file, specifier, files) {
   if (specifier.startsWith('.')) target = path.posix.join(path.posix.dirname(file), specifier);
   else target = path.posix.normalize(specifier.replace(/^@\//, ''));
   if (target.startsWith('public/')) return target;
-  if (!sourceRoots.includes(target.split('/')[0])) return null;
+  if (!sourceRoots.includes(target.split('/')[0])&&!target.startsWith('scripts/voice-bridge/')&&!['server.js','server-3803.js'].includes(target)) return null;
   if (files.has(target)) return target;
   for (const ext of extensions) {
     if (files.has(target + ext)) return target + ext;
@@ -71,7 +71,7 @@ export function parseProgram(file, source) {
 }
 
 export function runtimeSources(root) {
-  return new Set(sourceRoots.flatMap(dir => [...runtimeFiles(root, dir)]));
+  return new Set([...sourceRoots.flatMap(dir => [...runtimeFiles(root, dir)]),...['server.js','server-3803.js'].filter(f=>existsSync(path.join(root,f))),...(existsSync(path.join(root,'scripts/voice-bridge'))?[...runtimeFiles(root,'scripts/voice-bridge')]:[])]);
 }
 
 export function importEdges(root) {

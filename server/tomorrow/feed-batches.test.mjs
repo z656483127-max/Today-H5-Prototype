@@ -1,3 +1,4 @@
+// TEST SCOPE: unit-level re-host with injected ports; not evidence of CSRF/session/rate-limit enforcement. See audit-entry-security.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 process.env.STORE_DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'feed-batches-'));process.env.TOMORROW_AUTHN_ENABLED='0';process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED='0';
 const {readFeedBatches}=await import('./application/feedBatches.js');

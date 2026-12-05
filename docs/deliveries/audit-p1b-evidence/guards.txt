@@ -1,0 +1,14 @@
+✔ all additions have responsibility and live source evidence; HTTP adapters remain L5 (9.9245ms)
+✔ missing review, stale evidence and lowered HTTP layers are rejected (14.2584ms)
+✔ production bootstrap and complete voice bridge are in runtime graph (12.8705ms)
+✔ integrity rejects removed or edited tests, including contents with same file count (0.8269ms)
+✔ host deployment flags and keys never leak into default test process (0.4678ms)
+✔ repository regression CLI exits 1 on failure, validates readback/idempotency and cleans test data (724.57ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 802.5134

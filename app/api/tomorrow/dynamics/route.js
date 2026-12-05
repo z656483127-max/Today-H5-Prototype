@@ -2,10 +2,10 @@
 //   不是用户画像评分（红线），只是"回路有没有在转"的仪表盘。
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { listLoops } from '@/server/tomorrow/dynamics/loops';
-import { registerCoreLoops } from '@/server/tomorrow/dynamics/register';
-import { readDynamics } from '@/server/tomorrow/dynamics/register';
-import { stats } from '@/server/tomorrow/dynamics/bus';
+import { listLoops } from '@/server/tomorrow/application/dynamicsGateway';
+import { registerCoreLoops } from '@/server/tomorrow/application/dynamicsGateway';
+import { readDynamics } from '@/server/tomorrow/application/dynamicsGateway';
+import { stats } from '@/server/tomorrow/application/dynamicsGateway';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

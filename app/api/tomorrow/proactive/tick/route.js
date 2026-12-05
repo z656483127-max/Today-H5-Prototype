@@ -4,8 +4,8 @@
 //   guardian token 走全量账号；会话 cookie 走本账号。
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { evaluateProactive } from '@/server/tomorrow/proactiveSpeak';
-import { enqueueProactive } from '@/server/tomorrow/proactiveQueue';
+import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';
+import { enqueueProactive } from '@/server/tomorrow/application/proactiveGateway';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,7 @@ async function listActors() {
     for (const a of pushActors() || []) if (a) actors.add(a);
   } catch (_) { /* 推送订阅不可读时退化 */ }
   try {
-    const { createSceneStore } = await import('@/server/tomorrow/sceneContext');
+    const { createSceneStore } = await import('@/server/tomorrow/application/proactiveGateway');
     const store = createSceneStore();
     if (typeof store.listActors === 'function') {
       for (const a of store.listActors() || []) if (a) actors.add(a);
@@ -32,7 +32,7 @@ async function listActors() {
   } catch (_) { /* 场景库不可读时退化 */ }
   if (!actors.size) {
     try {
-      const { defaultFeedbackStore } = await import('@/server/tomorrow/feedback');
+      const { defaultFeedbackStore } = await import('@/server/tomorrow/application/proactiveGateway');
       const snap = defaultFeedbackStore().fresh();
       for (const f of (snap && snap.feedbacks) || []) if (f && f.actor) actors.add(f.actor);
     } catch (_) { /* 反馈库不可读时退化 */ }

@@ -2,7 +2,7 @@
 //   用户打开 App / 明天页加载时调用；默认读后标记已读（可 ?peek=1 只看不读）。
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { listProactive, countProactive } from '@/server/tomorrow/proactiveQueue';
+import { listProactive, countProactive } from '@/server/tomorrow/application/proactiveGateway';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
