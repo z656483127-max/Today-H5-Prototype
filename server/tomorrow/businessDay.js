@@ -19,3 +19,24 @@ export function businessDayKey(ms = Date.now(), zone = businessTimeZone()) {
   const f = formatterOf(zone) || formatterOf('Asia/Shanghai');
   return f.format(at);
 }
+
+// 给模型看的「当前时间」：业务时区、分钟精度、带星期与 UTC 偏移（如 2026-12-05 03:06 周六（Asia/Shanghai, UTC+08:00））。
+// 修复：此前直接给模型 UTC ISO（含毫秒），北京 0–8 点说「明天」会被模型按 UTC 日期解析成当天；
+// 分钟精度也让同一分钟内的前缀字节稳定（利于 provider 前缀缓存）。
+const NOW_FORMATTERS = new Map();
+export function modelNowText(ms = Date.now(), zone = businessTimeZone()) {
+  const n = Number(ms);
+  const at = new Date(Number.isFinite(n) ? n : Date.now());
+  let f = NOW_FORMATTERS.get(zone);
+  if (f === undefined) {
+    try { f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, weekday: 'short', timeZoneName: 'longOffset' }); }
+    catch { f = null; }
+    NOW_FORMATTERS.set(zone, f);
+  }
+  if (!f) return modelNowText(at.getTime(), 'Asia/Shanghai');
+  const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
+  const WEEK = { Mon: '周一', Tue: '周二', Wed: '周三', Thu: '周四', Fri: '周五', Sat: '周六', Sun: '周日' };
+  const hour = p.hour === '24' ? '00' : p.hour;
+  const offset = (p.timeZoneName || 'GMT').replace('GMT', 'UTC') || 'UTC';
+  return `${p.year}-${p.month}-${p.day} ${hour}:${p.minute} ${WEEK[p.weekday] || p.weekday}（${zone}, ${offset === 'UTC' ? 'UTC+00:00' : offset}）`;
+}
