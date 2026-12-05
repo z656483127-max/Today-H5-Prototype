@@ -1,0 +1,930 @@
+{
+  "version": 1,
+  "note": "default：字符串 \"0\"/\"1\" 为已核实默认；\"unverified\" = 开关已登记但默认值尚未逐项核实；null = 非开关或密钥。documented:false = 说明待补。",
+  "vars": [
+    {
+      "name": "BIND_HOST",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "BOOTSTRAP_ADMIN_USERNAME",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "BRIEF_JOBS",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "CARD_SCHEMA_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "卡片 schema v2；需匹配渲染器",
+      "documented": true
+    },
+    {
+      "name": "CLASSIFY_BYPASS",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "COLLECT_TYPES",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DASHSCOPE_API_KEY",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_API_KEY",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_BASE_URL",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_CHAT_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_REASONER_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_REASONING_EFFORT",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_SEARCH_BASE_URL",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_SEARCH_MAX_USES",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_SEARCH_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DEEPSEEK_THINKING",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "DYNAMIC_LAYOUT_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "ENGAGEMENT_QUOTA_N",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "EXTERNAL_ACTION_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "外部动作门禁",
+      "documented": true
+    },
+    {
+      "name": "FEATURE_BYPASS",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "FEED_BATCHES",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "按日批次流；客户端验证后开启",
+      "documented": true
+    },
+    {
+      "name": "FEED_BATCHES_CURSOR_SECRET",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "FITTED_PIPELINE",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "FOUR_SELF_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "GENERATE_ARTIFACTS_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "GENERATE_BYPASS",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "GENERATE_USE_DEFAULT",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "GUARDIAN_INTERVAL_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "GUARDIAN_TOKEN",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "JUDGE_IMPORTANCE_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "语义重要性三态 v2-tristate；关闭回滚 v1",
+      "documented": true
+    },
+    {
+      "name": "LABEL_PRODUCER_ENABLED",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "LEGACY_STORE_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "LLM_RETRY_DELAYS_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "MANAGE_BYPASS",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "所有者授权与 CAS；需 SQLite，JSON 管理写返回 503",
+      "documented": true
+    },
+    {
+      "name": "MANAGE_JSON_ISOLATED_TEST",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "MEMORY_FTS",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "NEXT_RUNTIME",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "NODE_ENV",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "OPERATOR_KEY",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "P5_ENABLED",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "P5_LLM",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "P5_SESSION_ALLOW_INSECURE",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "P5_SESSION_SECRET",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "P5_STORE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PATTERN_L2_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PORT",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "POWER_PRESSURE_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PUSH_SUBSCRIPTIONS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PUSH_TRANSPORT_TIMEOUT_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PUSH_VAPID_PRIVATE",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "PUSH_VAPID_PUBLIC",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "RATE_LIMIT_MAX",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "REAL_MODEL_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "真实模型外呼门禁；关则 mock",
+      "documented": true
+    },
+    {
+      "name": "REAL_OBSERVATION_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "真实观察（天气等）外呼门禁",
+      "documented": true
+    },
+    {
+      "name": "RISK_L3_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "ROUTINES_TICK",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "ROUTINES_TICK_INTERVAL_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "SCHEDULER_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "调度器",
+      "documented": true
+    },
+    {
+      "name": "SSE_HEARTBEAT_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "STORE_BACKEND",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "STORE_DATA_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "STORE_PROFILE",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TASK_QUEUE_CAP",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TASK_REAPER_TICK",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TASK_REAPER_TICK_INTERVAL_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TASK_RETRY_BACKOFF",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "任务 safeRetry 指数退避+jitter（taskWorker）",
+      "documented": true
+    },
+    {
+      "name": "TAVILY_API_KEY",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TAVILY_BASE_URL",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ASK_LOG_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ASR_TRIM_MIN_SILENCE_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ASR_TRIM_PRE_ROLL_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ASR_TRIM_SILENCE",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ASR_TRIM_THRESHOLD",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_DB",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "账号认证",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_AUTHN_ORIGIN",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_PROXY_KEY",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTHN_SESSION_CHECK_BASE",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_AUTOMATION_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_BILLING_DB",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_BILLING_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "计费",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_BRAKE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_BRIEF_SCHEDULE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_BRIEF_TIMEZONE",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CALENDAR_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CANDIDATE_PIPELINE_ENABLED",
+      "category": "feature-flag",
+      "default": "unverified",
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CAPACITY_LOG_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CHAT_HANDOFF",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "显式 handoff；需同时开 TOMORROW_CHAT_TOOL_LOOP",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CHAT_LONG_TASK_CONTEXT",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CHAT_LOOP_HARD_STOP",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "超 max_turns 硬停；设 0 仅降级为 warn 事件",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CHAT_MAX_TOOL_TURNS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CHAT_NATIVE_STREAM",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CHAT_RULE_CLARIFICATIONS",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CHAT_TOOL_LOOP",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "聊天工具回填多轮循环",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CONVERSATIONS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_CONVOS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_DELIVERY_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_DEMO_ACTOR",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_DEMO_SESSION",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_DYNAMICS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_EXTRACT_MODEL",
+      "category": "model",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_EXTRACT_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_MEMORY_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_MESSAGES_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_NIGHTLY_RUNS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PAUSE_SUBMIT_MS",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PERSONA_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PLANNER_MODE",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PROACTIVE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PROFILE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_PROMPT_PREFIX_CACHE",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "发 prompt.cache 前缀命中观察事件",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_PUSH_SELECTION_STRATEGY",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_QUOTA_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_RELATIONS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_ROUTINES_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_SCENE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_STATE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_SUPPRESSION_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_USAGE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_VOICE_NOTES_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_WAKE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_WEAK_ECHO_THRESHOLD",
+      "category": "tuning",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_X9FEED_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TOMORROW_X9_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "TZ",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "VOLC_TTS_ACCESS_TOKEN",
+      "category": "secret",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "VOLC_TTS_APP_ID",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "VOLC_TTS_RESOURCE_ID",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    },
+    {
+      "name": "VOLC_TTS_SPEAKER",
+      "category": "runtime",
+      "default": null,
+      "description": null,
+      "documented": false
+    }
+  ]
+}
