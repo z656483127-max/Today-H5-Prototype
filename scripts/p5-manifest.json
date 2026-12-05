@@ -286,13 +286,15 @@
     "lib/admission-structured-extract.test.mjs",
     "lib/labelProducer.test.mjs",
     "lib/llm-matrix.test.mjs",
-    "server/tomorrow/intentRouter.handoff.test.mjs"
+    "server/tomorrow/intentRouter.handoff.test.mjs",
+    "lib/chat-style-wiring.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
     "evals/rules-abstain.test.mjs": "bd4fa1fd3901300057f77bcc24468dd409d7c639f89566f1bfb7ecee54be2d0e",
     "evals/scorer.test.mjs": "fc4ea10e4fd1a36457df39667734f7b005c6a69038f8d0eed6545c33e5b10803",
     "lib/admission-structured-extract.test.mjs": "29b1a4043a82eeffb876a5187a99da13e6b1b3900eb0fe0a3b979eb348bf0643",
+    "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
     "lib/labelProducer.test.mjs": "9fd564a48ed64024033cd4d59b95b2688502365494d7564c60dc7e756b688a19",
     "lib/llm-matrix.test.mjs": "93c5067487b82029f12fe574ab296242e7e8f54b635c0c216032318d1451a820",
     "lib/llm.test.mjs": "ec7fc3f512c6b5a148a9f8f5e4bc04cb1a9cacfa0598987918eb24b7a81c5dd3",
@@ -597,5 +599,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2669
+  "cases": 2675
 }
