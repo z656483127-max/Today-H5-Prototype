@@ -765,6 +765,10 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .chat-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 /* ④ 工具回填多轮循环护栏：loop.hard_stop → 「已达最大步骤，点击继续」按钮行 */
 .loop-continue{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* 显式 handoff 消费（卡 D1）：轻提示行；正文仍由 message.delta 流式渲染，不拦截不拼接 */
+.handoff-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--color-ink-2)}
+/* 路由失败回执（卡 D2）：「路由已停止（原因码）」提示行；正文仍由 message.delta 显示，不重复渲染 */
+.route-failed-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:600;color:var(--color-warn);background:var(--color-warn-weak);border:1px solid var(--color-warn-line);border-radius:8px;padding:4px 8px}
 /* 三层展开 · 第 1 层：状态条（头像即状态，一行当前动作，点开看清单） */
 .workbar{flex:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;
   padding:8px 16px;background:var(--color-brand-weak);border-bottom:1px solid var(--color-line-soft);
@@ -11658,6 +11662,48 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     scrollDrawer();
     return row;
   }
+  /* 显式 handoff 消费（卡 D1）：SSE handoff 事件 → 该轮气泡挂「已交接给 <to 中文名>」轻提示行。
+     to 中文名：tasks.create=任务助手 / documents.generate=文档助手 / memory.append=记忆助手 / chat.plain=普通聊天。
+     正文照常经 message.delta 流式渲染（换 agent 后的回复），绝不拦截、绝不拼接；同一气泡重复交接只更新不堆行。 */
+  var HANDOFF_TARGET_LABEL = { "tasks.create":"任务助手", "documents.generate":"文档助手", "memory.append":"记忆助手", "chat.plain":"普通聊天" };
+  function handoffTargetLabel(target){
+    var t = String(target || "").trim();
+    return Object.prototype.hasOwnProperty.call(HANDOFF_TARGET_LABEL, t) ? HANDOFF_TARGET_LABEL[t] : t;
+  }
+  function addHandoffNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var to = handoffTargetLabel(d.to) || "对方";
+    var row = wrap.querySelector('[data-handoff-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "handoff-note";
+      row.setAttribute("data-handoff-note", "1");
+      wrap.appendChild(row);
+    }
+    row.textContent = "已交接给 " + to;
+    scrollDrawer();
+    return row;
+  }
+  /* 路由失败回执消费（卡 D2）：SSE route.failed 事件 → 挂「路由已停止（原因码）」提示行。
+     事件字段 {target:null,hop,maxHops,via,status:'refused',routeId,reasonCode,reason,message}；
+     reasonCode ∈ ak7-hop-limit-exceeded / ak7-handoff-loop / ak7-handoff-unknown-target。
+     reason/message 绝不在此重复渲染——回执文案仍由服务端经 message.delta 说出口；同一气泡只更新一行。 */
+  function addRouteFailedNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var row = wrap.querySelector('[data-route-failed-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "route-failed-note";
+      row.setAttribute("data-route-failed-note", "1");
+      wrap.appendChild(row);
+    }
+    var code = String(d.reasonCode || "").trim().slice(0, 64);
+    row.textContent = code ? ("路由已停止（" + code + "）") : "路由已停止";
+    scrollDrawer();
+    return row;
+  }
 
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
@@ -11730,6 +11776,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(S.activeConv === convId && !ctl.signal.aborted){ showToast(loopWarnText(warnData)); }
         }
         else if(ev === "loop.round"){ /* ④ 已识别：每轮工具执行边界（round/maxTurns/tools），不产生 UI */ }
+        else if(ev === "handoff"){
+          /* 卡 D1：工具轮决定交接 → 服务端换 agent 上下文重跑。挂「已交接给 <to 中文名>」轻提示；
+             后续正文照常经 message.delta 流式渲染。 */
+          addHandoffNote(b.wrap, data || {});
+        }
+        else if(ev === "route.failed"){
+          /* 卡 D2：路由失败回执（四不变量显式拒绝）→ 挂「路由已停止（原因码）」提示行。
+             回执文案仍由服务端经 message.delta 说出口——正文渲染路径零改动、不重复渲染。 */
+          addRouteFailedNote(b.wrap, data || {});
+        }
         else if(ev === "turn.failed"){
           /* 11：服务端回执带 retryable，错误对象保留回执，交给 catch 按真实响应呈现 */
           var fe = new Error(data.message || "模型回复失败");
@@ -11802,6 +11858,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.wrap.removeAttribute("data-chat-pending"); /* 05：任何失败/中断都不把 DOM 留在 pending */
       var lcRow = b.wrap.querySelector('[data-loop-continue]'); /* ④ 失败/中断轮次不保留「点击继续」 */
       if(lcRow){ lcRow.remove(); }
+      var hfRow = b.wrap.querySelector('[data-handoff-note]'); /* 卡 D1：失败/中断轮次不保留交接提示 */
+      if(hfRow){ hfRow.remove(); }
+      var rfRow = b.wrap.querySelector('[data-route-failed-note]'); /* 卡 D2：失败/中断轮次不保留路由失败提示 */
+      if(rfRow){ rfRow.remove(); }
       var partial = (out || "").trim();
       var serverFailed = !!(e && e.chatFailed);
       var interrupted = !aborted && !serverFailed && (!!(e && e.chatInterrupted) || !!partial);

@@ -257,10 +257,12 @@ const PURGE_JSON_DOMAINS = [
   {
     name: 'memory',
     path: (env) => env.TOMORROW_MEMORY_PATH || path.join(dataDirOf(env), 'memory.json'),
-    validate: (state) => state && state.version === 1 && Array.isArray(state.facts) && ['profiles','histories','nightlyRuns','pendingProjectionDeletes'].every(k=>state[k]===undefined||Array.isArray(state[k])),
+    // 18 归档精华（state.archive，行带 actor）与 facts 同属 owner 域：purge 必须一并清除——
+    // 此前漏清 archive，账号已删但归档行残留。archive 存在但非数组 → 域损坏 fail-closed（502）。
+    validate: (state) => state && state.version === 1 && Array.isArray(state.facts) && (state.archive === undefined || Array.isArray(state.archive)) && ['profiles','histories','nightlyRuns','pendingProjectionDeletes'].every(k=>state[k]===undefined||Array.isArray(state[k])),
     strip: (state, ownerId) => {
       let removed = 0;
-      for (const key of ['facts', 'histories', 'profiles', 'nightlyRuns', 'pendingProjectionDeletes']) {
+      for (const key of ['facts', 'histories', 'profiles', 'nightlyRuns', 'pendingProjectionDeletes', 'archive']) {
         if (!Array.isArray(state[key])) continue;
         const before = state[key].length;
         state[key] = state[key].filter((row) => !actorRowBelongs(row, ownerId));

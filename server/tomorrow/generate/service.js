@@ -36,6 +36,20 @@ export function validateBlocks(blocks){
 const preview=new Set(['application/pdf','image/png','image/jpeg','text/plain','text/markdown','application/json']);
 const office=new Set(['application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation']);
 export function artifactLinks(meta){const url='/api/generate/v1/artifacts/'+meta.hash;const safe=preview.has(meta.mime)||office.has(meta.mime);return {downloadUrl:url+'?dl=1',previewUrl:preview.has(meta.mime)?url:null,mime:safe?meta.mime:'application/octet-stream',filename:meta.filename,bytes:meta.bytes};}
+// 产物开关唯一口径（统一读取侧与写入侧对 GENERATE_BYPASS 的解释）：
+//   GENERATE_BYPASS='1' → 独立 generate 特性开启，所有产物可用；
+//   聊天产物（meta.source 以 'chat.' 开头）是已上线入口 → 不随特性开关启停，恒可用；
+//   其余产物在开关关闭时不可访问（读取侧 404，写入侧 enabled:false）。
+export function artifactGateEnabled(env, meta) {
+  if (env && env.GENERATE_BYPASS === '1') return true;
+  const source = meta && typeof meta === 'object' && meta.source !== undefined ? meta.source : null;
+  return typeof source === 'string' && source.startsWith('chat.');
+}
+// 聊天产物恒开的写入侧约定：聊天入口（已上线）生成的产物必须持久化——由本函数提供该入口的
+// 调用环境（统一写法，调用方不再手写 env 注入）；不修改调用方传入的 env 对象。
+export function chatArtifactEnv(env = process.env) {
+  return { ...env, GENERATE_BYPASS: '1' };
+}
 export const artifactRoot = ({root,env=process.env}={}) => path.resolve(root ?? (env.GENERATE_ARTIFACTS_DIR || path.join(env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'artifacts')));
 export const legacyArtifactRoot = () => path.resolve(process.cwd(),'server/tomorrow/generate/artifacts');
 const root=artifactRoot;

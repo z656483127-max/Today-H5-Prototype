@@ -30,3 +30,13 @@
 
 ## 不要碰
 `server/tomorrow/taskWorker.js`、`server/tomorrow/chat/reply.js`、`server/tomorrow/intentRouter.js`、`lib/llm.js`（后端主线由 Claude 维护）；任何已有测试文件的断言。
+
+## 卡 D6 · 采集探测吞错（E13）
+- 位置：`server/tomorrow/collect/h5Sources.js` 的 `safeCount`：task/calendar 读面抛错被吞，仍报 `status:'active', itemCountToday:0`。
+- 改动：读面抛错 → 该源 `status:'unavailable'` + `note:<错误信息>`（owner/cal 本就为空时已是 unavailable，保持）；不得影响五个 readers 源的既有分支。
+- 验收：在 `h5-source-counts.test.mjs`（或新文件）加 ≥2 例：task 读面抛错→unavailable+note；calendar 同理；既有用例全绿。
+
+## 卡 D7 · 合并后收口验证（Claude 合并 master 后立即做）
+- 在完整环境跑 `npm run test:p5` 与 `node --test server/tomorrow/archtest/*.test.mjs`，贴数字。
+- 重算 manifest：以真实通过数为准运行 `node scripts/update-p5-manifest.cjs <数>`（Claude 沙箱计数法比完整环境多算约 18，必须以完整环境为准）。
+- 验收：test:p5 fail=0；archtest 全绿（Claude 已修 businessDay.js 归层与 atlas.js 证据行，若仍红请贴红项）。

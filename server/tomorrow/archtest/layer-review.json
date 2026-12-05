@@ -780,7 +780,7 @@
     "file": "server/tomorrow/presentation/atlas.js",
     "layer": 5,
     "responsibility": "Explicit module responsibility: server/tomorrow/presentation/atlas.js",
-    "evidenceLine": 1,
+    "evidenceLine": 2,
     "evidence": "export function renderAtlas(snap) {"
   },
   {
@@ -1195,5 +1195,12 @@
     "responsibility": "// 18 confidence synthesis + archive essence: four-state base, event increments, decay to floor.",
     "evidenceLine": 8,
     "evidence": "export const CERTAINTY_BASE = Object.freeze({ stated: 0.5, confirmed: 0.9, inferred: 0.3, denied: 0 });"
+  },
+  {
+    "file": "server/tomorrow/businessDay.js",
+    "layer": "shared-contract",
+    "responsibility": "// 业务日（唯一口径）：按业务时区（默认 Asia/Shanghai）取 YYYY-MM-DD，并给模型提供分钟精度的当前时间文本。纯函数、仅依赖 Intl，被采集/配额/聊天上下文多层消费。",
+    "evidenceLine": 4,
+    "evidence": "const FORMATTERS = new Map();"
   }
 ]

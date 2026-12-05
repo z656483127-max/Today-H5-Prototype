@@ -13,7 +13,7 @@ import { businessDayKey } from '../businessDay.js';
 function dayKeyOf(v) {
   if (v == null) return null;
   const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); /* 日历日期串本身已是日历日，原样保留 */
   const t = Date.parse(s);
   return Number.isFinite(t) ? businessDayKey(t) : null;
 }
