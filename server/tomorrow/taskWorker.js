@@ -3,11 +3,34 @@
 // H1：attempt/event 台账（task_attempts/task_events）+ handler 执行期间 heartbeat 生产循环 + settled/lost_lease 落状态。
 import { randomUUID } from 'node:crypto';
 
-export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 60000, workerId = 'w1', maxAttempts = 3, operationId, taskId, heartbeatIntervalMs } = {}) {
+// 退避：delay = min(cap, base * 2^(attempt-1))，再套 equal jitter（[d/2, d]）。attempt 为刚失败的那次（从 1 起）。
+// random 可注入（测试确定性）；非法入参回落默认值。纯函数，不触 store。
+export function computeBackoffMs(attempt, { baseMs = 1000, capMs = 60000, random = Math.random } = {}) {
+  const a = Number.isInteger(attempt) && attempt >= 1 ? attempt : 1;
+  const base = Number.isFinite(baseMs) && baseMs > 0 ? baseMs : 1000;
+  const cap = Number.isFinite(capMs) && capMs > 0 ? capMs : 60000;
+  const d = Math.min(cap, base * 2 ** Math.min(a - 1, 30));
+  const r = Math.min(1, Math.max(0, Number(random()) || 0));
+  return Math.round(d / 2 + (d / 2) * r);
+}
+
+export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 60000, workerId = 'w1', maxAttempts = 3, operationId, taskId, heartbeatIntervalMs, backoff, actionClass, random = Math.random } = {}) {
   const nowMs = () => (typeof now === 'function' ? now() : now);
   const nowIso = () => new Date(nowMs()).toISOString();
   // ⑤ attempt 闸接线：runOne 的 maxAttempts 透传 claimQueued——attempt 已达上限的行不再认领
   // （taskId 指定 → null 同「不可认领」；FIFO → 跳过封顶行取下一个），与 store 层闸口径一致。
+  // 退避开关：显式 backoff 选项优先，否则 TASK_RETRY_BACKOFF=1 开启；默认关（既有立即重排行为逐字节不变）。
+  // backoff 可为 true 或 { baseMs, capMs }。
+  const backoffOn = backoff !== undefined ? !!backoff : process.env.TASK_RETRY_BACKOFF === '1';
+  const backoffCfg = backoff && typeof backoff === 'object' ? backoff : {};
+  // 退避闸（仅 taskId 指定时可 peek；FIFO 认领无法在不改 store 的前提下跳过未到期行）：
+  // 上次 safeRetry 回落写入 result.retryAt，未到点则不认领（同「不可认领」）。认领本身仍由 claimQueued 原子完成。
+  if (backoffOn && taskId && typeof taskStore.tasks.get === 'function') {
+    let peek = null;
+    try { peek = taskStore.tasks.get(taskId); } catch { peek = null; }
+    const retryAt = peek && peek.status === 'queued' && peek.result && Number(peek.result.retryAt);
+    if (Number.isFinite(retryAt) && retryAt > nowMs()) return { ok: true, claimed: false, backoff: true, retryAt };
+  }
   const t = taskStore.tasks.claimQueued({ now: nowMs(), leaseMs, workerId, taskId, maxAttempts });
   if (!t) return { ok: true, claimed: false };
   const attempt = t.attempt || 1;
@@ -79,13 +102,21 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
     guard();
   } catch (e) {
     const msg = String((e && e.message) || e).slice(0, 200);
-    const safeRetry = !leaseFailure && !!(e && e.safeRetry);
+    // 写类动作不自动重试：actionClass==='write' 或异常自带 writeClass/write 标记 → 一律按未知结果走对账（F4 口径，fail-closed）。
+    const isWrite = actionClass === 'write' || !!(e && (e.writeClass === true || e.actionClass === 'write'));
+    const safeRetry = !leaseFailure && !isWrite && !!(e && e.safeRetry);
+    let retryDelayMs = 0;
     let next;
     let done;
     let receiptStatus = 'failed';
     if (safeRetry && attempt < maxAttempts) {
       next = 'queued';
-      done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'queued', result: { error: msg, retryable: true }, now: nowMs() });
+      let retryResult = { error: msg, retryable: true };
+      if (backoffOn) {
+        retryDelayMs = computeBackoffMs(attempt, { baseMs: backoffCfg.baseMs, capMs: backoffCfg.capMs, random });
+        retryResult = { ...retryResult, retryAfterMs: retryDelayMs, retryAt: nowMs() + retryDelayMs };
+      }
+      done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'queued', result: retryResult, now: nowMs() });
     } else if (safeRetry) {
       next = 'failed';
       done = taskStore.tasks.finishRun({ taskId: t.id, leaseToken, status: 'failed', result: { error: msg, exhausted: true }, now: nowMs() });
@@ -106,7 +137,7 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
     if (next === 'needs_reconciliation') {
       return { ok: false, claimed: true, taskId: t.id, attempt, status: next, receiptStatus, lostLease: false, error: msg, attemptId };
     }
-    return { ok: next === 'queued', claimed: true, taskId: t.id, attempt, status: next, receiptStatus, error: msg, attemptId };
+    return { ok: next === 'queued', claimed: true, taskId: t.id, attempt, status: next, receiptStatus, error: msg, attemptId, ...(retryDelayMs ? { retryAfterMs: retryDelayMs } : {}) };
   } finally {
     if (hb) clearInterval(hb);
   }

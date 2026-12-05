@@ -720,7 +720,7 @@
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
     "evidenceLine": 1,
-    "evidence": "import { complete, streamText } from '../../../lib/llm.js';"
+    "evidence": "import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';"
   },
   {
     "file": "server/tomorrow/application/voiceDetect.js",
