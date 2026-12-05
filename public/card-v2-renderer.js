@@ -295,6 +295,10 @@
       ".card-v2-evidence-basis{margin:0;padding-left:var(--cv-space-4);display:flex;flex-direction:column;gap:var(--cv-space-1);color:var(--cv-ink-2);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
       ".card-v2-evidence-sources{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cv-space-1) var(--cv-space-2);}",
       ".card-v2-evidence-source{display:inline-flex;align-items:center;max-width:100%;padding:0 var(--cv-space-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-badge);background:var(--cv-surface-2);color:var(--cv-ink-3);font-size:var(--cv-font-label);line-height:var(--cv-lh-aux);}",
+      "/* A2 来源锚：valid → 可点击跳原始对话/记忆；其余状态 → 来源不可用（不裸报错） */",
+      ".card-v2-evidence-source.is-link{color:var(--cv-brand);cursor:pointer;text-decoration:none;}",
+      ".card-v2-evidence-source.is-link:hover{text-decoration:underline;}",
+      ".card-v2-evidence-source.is-unavailable{color:var(--cv-ink-3);opacity:0.75;cursor:default;}",
       ".card-v2-evidence-warning{display:flex;flex-direction:column;gap:var(--cv-space-1);padding:var(--cv-space-2) var(--cv-space-3);border-left:var(--cv-quote-bar) solid var(--cv-warning);background:var(--cv-warning-soft);border-radius:var(--cv-radius-xs);color:var(--cv-ink-2);}",
     ].join('\n');
     document.head.appendChild(style);
@@ -1803,6 +1807,8 @@
       if (typeof item[keys[i]] === 'string' && item[keys[i]]) { return item[keys[i]]; }
     }
     if (typeof item.url === 'string' && item.url) { return item.url; }
+    if (typeof item.factId === 'string' && item.factId) { return item.factId; }
+    if (typeof item.conversationId === 'string' && item.conversationId) { return item.conversationId; }
     if (typeof item.taskId === 'string' && item.taskId) { return item.taskId; }
     return '';
   }
@@ -1815,6 +1821,57 @@
     return map[type] || (typeof type === 'string' && type ? type : '来源');
   }
   // [结束] 函数 sourceTypeLabel
+
+  // [开始] 函数 isSafePermalink（A2 来源锚跳转白名单：同页锚点/站内相对路径/绝对 http(s)；javascript:/data: 一律拒绝）
+  function isSafePermalink(value) {
+    if (typeof value !== 'string' || !value) { return false; }
+    if (value.charAt(0) === '#' || value.charAt(0) === '/') { return true; }
+    return isValidHttpUrl(value);
+  }
+  // [结束] 函数 isSafePermalink
+
+  // [开始] 函数 sourceUnavailableText（A2：跨账号/已删除/不可访问 → 统一「来源不可用」提示，不裸报错）
+  function sourceUnavailableText(status) {
+    var map = {
+      stale: '来源不可用（已更正）',
+      missing: '来源不可用（已删除）',
+      foreign: '来源不可用（跨账号）',
+      unknown: '来源不可用（不可访问）',
+      unavailable: '来源不可用（无有效来源引用）'
+    };
+    return map[status] || '来源不可用';
+  }
+  // [结束] 函数 sourceUnavailableText
+
+  // [开始] 函数 renderEvidenceSource（A2 来源锚消费：valid → <a> 点击链跳原始对话/记忆；其余 → 来源不可用）
+  function renderEvidenceSource(item, ctx) {
+    var label = sourceTypeLabel(item);
+    var text = evidenceText(item);
+    var anchor = isPlainObject(item) ? item.anchor : null;
+    var ref = isPlainObject(anchor) && typeof anchor.ref === 'string' ? anchor.ref : '';
+    var target = isPlainObject(anchor) ? (typeof anchor.factId === 'string' ? anchor.factId : (typeof anchor.conversationId === 'string' ? anchor.conversationId : '')) : '';
+    var title = text ? label + '：' + text : (target ? label + '：' + target : label);
+    if (ref !== 'fact' && ref !== 'conversation') {
+      // 无来源锚或 ref:'none'（task/web 等，跳转走既有动作）→ 遗留纯标签渲染
+      return makeEl('span', 'card-v2-evidence-source', title);
+    }
+    var status = isPlainObject(anchor) && typeof anchor.status === 'string' ? anchor.status : '';
+    var permalink = isPlainObject(anchor) && typeof anchor.permalink === 'string' ? anchor.permalink : '';
+    if (status === 'valid' && isSafePermalink(permalink)) {
+      var link = makeEl('a', 'card-v2-evidence-source is-link', title);
+      link.setAttribute('href', permalink); // 点击链：来源 → 原始对话/记忆锚点
+      link.setAttribute('data-source-status', status);
+      if (target) { link.setAttribute('data-source-target', target); }
+      if (isValidHttpUrl(permalink)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+      return link;
+    }
+    var unavailable = makeEl('span', 'card-v2-evidence-source is-unavailable', label + '：来源不可用');
+    unavailable.setAttribute('data-source-status', status || 'unknown');
+    if (target) { unavailable.setAttribute('data-source-target', target); }
+    unavailable.setAttribute('title', sourceUnavailableText(status));
+    return unavailable;
+  }
+  // [结束] 函数 renderEvidenceSource
 
   // [开始] 函数 renderEvidence（P1-6：依据折叠 / 来源标签 / 不确定性提示；灰字小号，视觉层级低于正文）
   function renderEvidence(card, ctx) {
@@ -1845,9 +1902,7 @@
       var row = makeEl('div', 'card-v2-evidence-sources');
       row.appendChild(makeEl('span', 'card-v2-evidence-title', '来源'));
       sources.forEach(function (item) {
-        var label = sourceTypeLabel(item);
-        var text = evidenceText(item);
-        row.appendChild(makeEl('span', 'card-v2-evidence-source', text ? label + '：' + text : label));
+        row.appendChild(renderEvidenceSource(item, ctx));
       });
       section.appendChild(row);
     }

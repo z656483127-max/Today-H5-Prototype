@@ -4,7 +4,7 @@ import { createProfileStore, profileFromHistory } from '../personProfile.js';
 import { createRelationStore } from '../relationGraph.js';
 import { createSceneStore } from '../sceneContext.js';
 import { listProfile } from '../memory/profile.js';
-import { createMemoryStore } from '../memory.js';
+import { createMemoryStore, memoryFactPermalink } from '../memory.js';
 
 export const PROFILE_FIELDS = [
   { id: 'profile-name', label: '称呼', field: 'userName' },
@@ -133,4 +133,41 @@ export function readMemoryProfileCitations(store, actor, options = {}) {
     return { ok: true, profileStatus: entries.length || tabooRefs.length ? 'provided' : 'unknown', profileId: profile.profileId,
       entries, byFact, sourceStatus, tabooRefs, conflicts: profile.conflicts || [], unknown: profile.unknown || [] };
   } catch { return { ok: false, code: 'storage_error', profileStatus: 'unknown' }; }
+}
+
+// A2 卡片来源锚的单条解析面（与 readMemoryProfileCitations 同一权威，不另起一套来源判定）：
+//   factId → status + permalink。status 词汇：
+//     valid    事实存在、属当前 actor、且（若有画像记录）指纹未变 → 卡片来源可点击跳转；
+//     stale    画像记录过但已更正（权威 sourceStatus=stale）→ 来源不可用（已更正）；
+//     missing  已删除/已过期（权威 missing 或存在性探针 not_found）→ 来源不可用（已删除）；
+//     foreign  事实存在但属其他账号（探针 forbidden）→ 来源不可用（跨账号）；
+//     unknown  事实库不可读或无法判定 → 来源不可用（不可访问）。
+//   判定顺序：画像 citations 权威记录（stale 优先撤下）→ 所有权/存在性探针（get 区分 foreign 与 missing）。
+//   只读、不写回、不缓存；store 不可读不抛错（unknown）。permalink 复用 memoryFactPermalink 锚点约定。
+export function resolveMemoryCitation(store, actor, factId, options = {}) {
+  if (typeof factId !== 'string' || !/^[A-Za-z0-9._-]{1,100}$/.test(factId)) {
+    return { ok: false, code: 'invalid_input', factId: String(factId), status: 'unavailable', permalink: null };
+  }
+  const memoryStore = store ?? createMemoryStore();
+  let recorded = null;
+  // 画像 citations 是审计视图，需要时钟；调用方未传 nowMs 时按实时（卡片消费是活视图）。
+  const citationOptions = { ...options, ...(Number.isFinite(options.nowMs) ? {} : { nowMs: Date.now() }) };
+  try { recorded = readMemoryProfileCitations(memoryStore, actor, citationOptions); } catch { recorded = null; }
+  const authority = recorded && recorded.ok === true ? recorded.sourceStatus[factId] : undefined;
+  let status = 'unknown';
+  if (typeof actor === 'string' && actor) {
+    try {
+      if (typeof memoryStore.get === 'function') {
+        const probe = memoryStore.get(actor, factId);
+        if (probe && probe.ok === true) status = 'valid';
+        else if (probe && probe.code === 'forbidden') status = 'foreign';
+        else if (probe && probe.code === 'not_found') status = 'missing';
+      }
+    } catch { /* 事实库不可读 → unknown */ }
+  }
+  // citations 权威优先：已记录来源的更正/删除以权威为准；权威 valid 时不推翻探针（foreign 仍不可用）。
+  if (authority === 'stale') status = 'stale';
+  else if (authority === 'missing' && status !== 'valid') status = 'missing';
+  const permalink = status === 'valid' ? memoryFactPermalink(factId, options.baseUrl ?? null) : null;
+  return { ok: true, factId, status, permalink };
 }

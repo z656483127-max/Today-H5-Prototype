@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {renderDocument} from '../documents/service.js';
 import {readZipEntries,writeZip} from '../documents/zip.js';
+import {resolveMemoryCitation} from '../readModels/profile.js';
 export const TEMPLATES=Object.freeze({weather:['text','kv'],brief:['text','list'],news:['text','list'],market:['kv','progress'],health:['timeline','progress'],task:['text','list','progress'],memory:['text','kv'],insight:['text'],default:['text']});
 export const validHash=h=>typeof h==='string'&&/^[A-Za-z0-9_-]{64}$/.test(h);
 const fail=(message,code='generate.invalid')=>({ok:false,code,message});
@@ -79,7 +80,60 @@ export async function generateArtifact(input,{env=process.env,...options}={}){
 // Shared card-only projection: no artifact persistence, model call or flag escalation.
 export function generateCardJson(payload,{env=process.env,...options}={}){
  if(env.CARD_SCHEMA_V2!=='1')return {ok:false,code:'card_v2.disabled',status:404};
- return adaptCardV2(payload,options);
+ const result=adaptCardV2(payload,options);
+ if(!result.ok)return result;
+ // A2 来源锚接线：调用方传 citations:{store,actor,baseUrl,conversationBaseUrl,conversationExists,env}
+ // → 卡片 evidence.sources 逐条挂来源锚（指向画像 citations 权威）；不传则行为与基线完全一致。
+ const citations=options.citations;
+ if(citations&&typeof citations==='object'&&typeof citations.actor==='string'&&citations.actor){
+  return annotateCardEvidenceSources(result.card,citations);
+ }
+ return result;
+}
+
+const FACT_REF=/^[A-Za-z0-9._-]{1,100}$/;
+function sourceFactId(source){
+ const obj=source&&typeof source==='object'&&!Array.isArray(source)?source:null;
+ if(!obj)return null;
+ if(typeof obj.factId==='string'&&obj.factId)return obj.factId;
+ if((obj.type==='memory'||obj.kind==='memory')&&typeof obj.id==='string'&&obj.id)return obj.id;
+ return null;
+}
+
+// A2 来源锚（纯只读派生，不改写来源条目本身）：卡片 evidence.sources 逐条挂 anchor，
+// 状态一律经画像 citations 权威 resolveMemoryCitation（同一权威 readMemoryProfileCitations）。
+// 锚形状（schemaV2 只校验 evidence.sources 为数组，条目为自由 JSON，追加字段不破坏校验）：
+//   {ref:'fact', factId, status:'valid'|'stale'|'missing'|'foreign'|'unknown'|'unavailable', permalink|null}
+//   {ref:'conversation', conversationId, status:'valid'|'missing'|'unknown'|'unavailable', permalink|null}
+//   {ref:'none', status:'available'} —— 无 factId/conversationId 的来源（task/web 等，跳转走既有动作）
+// 字符串来源（遗留形状）原样保留，不挂锚。conversationId 存在性由调用方注入 conversationExists
+// 探针判定（原对话已删除 → missing）；无探针 → unknown（不可访问）。失败不抛错、不半挂。
+export function annotateCardEvidenceSources(card,{store=null,actor=null,baseUrl=null,conversationBaseUrl=null,conversationExists=null,env=process.env,nowMs=null}={}){
+ if(!card||typeof card!=='object'||Array.isArray(card)||!card.evidence||!Array.isArray(card.evidence.sources))return {ok:false,code:'generate.invalid',message:'card evidence.sources required'};
+ const out=structuredClone(card);
+ const citationOptions={env,baseUrl,...(Number.isFinite(nowMs)?{nowMs}:{})};
+ out.evidence.sources=out.evidence.sources.map(source=>{
+  if(typeof source!=='object'||Array.isArray(source)||source===null)return source;
+  const factId=sourceFactId(source);
+  if(factId){
+   if(!FACT_REF.test(factId))return {...source,anchor:{ref:'fact',factId,status:'unavailable',permalink:null}};
+   const resolved=resolveMemoryCitation(store,actor,factId,citationOptions);
+   return {...source,anchor:{ref:'fact',factId,status:resolved.status,permalink:resolved.permalink??null}};
+  }
+  const rawConversationId=typeof source.conversationId==='string'&&source.conversationId?source.conversationId:null;
+  if(rawConversationId){
+   if(!FACT_REF.test(rawConversationId))return {...source,anchor:{ref:'conversation',conversationId:rawConversationId,status:'unavailable',permalink:null}};
+   // conversationExists 契约：true=存在、false=已删除、null/undefined/抛错=不可判定（unknown）
+   let status='unknown';
+   if(typeof conversationExists==='function'){
+    try{const verdict=conversationExists(actor,rawConversationId);status=verdict===true?'valid':verdict===false?'missing':'unknown';}catch{status='unknown';}
+   }
+   const permalink=status==='valid'?String(conversationBaseUrl??'').replace(/\/+$/,'')+'#'+rawConversationId:null;
+   return {...source,anchor:{ref:'conversation',conversationId:rawConversationId,status,permalink}};
+  }
+  return {...source,anchor:{ref:'none',status:'available'}};
+ });
+ return {ok:true,card:out};
 }
 
 // 受控产物层的原始字节写入口（chat 可视化页等聊天产物）。
