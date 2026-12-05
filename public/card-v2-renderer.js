@@ -253,6 +253,10 @@
       ".card-v2-action.is-red.is-primary:hover{background:var(--cv-danger-btn-hover);border-color:var(--cv-danger-btn-hover);}",
       ".card-v2-action-icon{padding:var(--cv-space-2);min-width:var(--cv-icon-min);}",
       ".card-v2-action:disabled{opacity:var(--cv-disabled-opacity);cursor:default;transform:none;}",
+      "/* A3 消费面：pending_confirmation 确认集群（确认按钮 + 链接预览/说明，替换原动作按钮） */",
+      ".card-v2-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cv-space-2);}",
+      ".card-v2-confirm-url{display:inline-flex;align-items:center;max-width:min(320px,100%);padding:0 var(--cv-space-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--cv-ink-2);background:var(--cv-surface-2);border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-badge);font-size:var(--cv-font-label);line-height:var(--cv-lh-aux);}",
+      ".card-v2-confirm-note{color:var(--cv-ink-3);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
       ".card-v2-feedback{display:flex;flex-wrap:wrap;align-items:center;gap:var(--cv-space-2);}",
       ".card-v2-feedback-btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;padding:var(--cv-space-1) var(--cv-space-3);color:var(--cv-ink-2);background:transparent;border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-btn);font-family:var(--cv-font-stack);font-size:var(--cv-font-aux);font-weight:var(--cv-weight-body);line-height:var(--cv-lh-aux);white-space:nowrap;cursor:pointer;transition:background-color var(--cv-transition-fast),border-color var(--cv-transition-fast),color var(--cv-transition-fast),transform var(--cv-transition-fast),box-shadow var(--cv-transition-fast);}",
       ".card-v2-feedback-btn:hover{color:var(--cv-ink);background:var(--cv-surface-2);border-color:var(--cv-line-strong);}",
@@ -483,7 +487,7 @@
   // [结束] 函数 renderTextContent
 
   // [开始] 函数 dispatchBridgeAction（派发桥动作事件，同一动作单次点击只调度一次）
-  function dispatchBridgeAction(action, ctx) {
+  function dispatchBridgeAction(action, ctx, button) {
     if (ctx.dispatched.has(action.id)) { return; }
     ctx.dispatched.add(action.id);
     var eventName = '';
@@ -491,7 +495,9 @@
     else if (action.action === 'web.open') { eventName = 'card-v2:web-open'; }
     else if (action.action === 'connector.navigate') { eventName = 'card-v2:connector-navigate'; }
     else { recordUnknown(ctx, '未知桥动作：' + action.action); ctx.dispatched.delete(action.id); return; }
-    var event = new CustomEvent(eventName, { detail: { actionId: action.id, action: action.action, payload: action.payload || {} }, cancelable: true });
+    // A3 消费面：detail.element 携带被点击的按钮元素——宿主拦截（preventDefault）后需要原位替换
+    // 成 pending_confirmation 确认集群（renderActionConfirmation）。字段只增不改，既有消费方不受影响。
+    var event = new CustomEvent(eventName, { detail: { actionId: action.id, action: action.action, payload: action.payload || {}, element: button || null }, cancelable: true });
     var notCancelled = document.dispatchEvent(event);
     if (action.action === 'web.open' && notCancelled) {
       var url = action.payload && action.payload.url;
@@ -766,7 +772,7 @@
       btn.classList.add('card-v2-action-icon');
       btn.setAttribute('aria-label', ariaLabel || registered.label || registered.id);
     }
-    btn.addEventListener('click', function () { dispatchBridgeAction(registered, ctx); });
+    btn.addEventListener('click', function () { dispatchBridgeAction(registered, ctx, btn); });
     return btn;
   }
   // [结束] 函数 renderActionButton
@@ -818,6 +824,64 @@
     return wrap.children.length ? wrap : null;
   }
   // [结束] 函数 renderActionRefs
+
+  // [开始] 函数 renderActionConfirmation（A3 消费面：pending_confirmation 状态渲染）
+  // 服务端动作审批 L3（web.open 等）先只登记待确认意图（confirmationRequired，无回执）：
+  // 宿主（tomorrow.html）拿到待确认状态后调本函数，把被点击的原动作按钮原位替换成确认集群——
+  // 「确认打开链接」按钮 + 链接预览（url 为合法 http(s) 时）或说明文字（note）。
+  // 渲染器不持有任务 API、绝不直接发请求：点击确认按钮 → opts.onConfirm(cluster)（宿主执行
+  // POST stage:'confirm' consent:true 拿 prepared 回执再执行）；未给 onConfirm 时退回派发
+  // 'card-v2:action-confirm' 事件（宿主接管）。同一集群点击后禁用按钮，onConfirm 返回
+  // thenable 时等它落定再按结果处理（成功由宿主移除集群；失败恢复按钮可重试）。
+  function renderActionConfirmation(button, opts) {
+    if (!button || !isPlainObject(opts) || !button.parentNode || typeof button.parentNode.replaceChild !== 'function') { return null; }
+    var label = typeof opts.label === 'string' && opts.label.trim() ? opts.label.trim() : '确认打开链接';
+    var url = typeof opts.url === 'string' && isValidHttpUrl(opts.url) ? opts.url : '';
+    var cluster = makeEl('div', 'card-v2-confirm');
+    cluster.setAttribute('data-card-v2-confirm', '1');
+    if (opts.actionId !== undefined && opts.actionId !== null) { cluster.setAttribute('data-action-id', String(opts.actionId)); }
+    if (url) {
+      var preview = makeEl('span', 'card-v2-confirm-url', url);
+      preview.setAttribute('title', url);
+      cluster.appendChild(preview);
+    } else {
+      var note = makeEl('span', 'card-v2-confirm-note', (typeof opts.note === 'string' && opts.note.trim()) ? opts.note.trim() : '确认后执行这条任务动作');
+      cluster.appendChild(note);
+    }
+    var confirmBtn = makeEl('button', 'card-v2-action is-primary card-v2-confirm-btn');
+    confirmBtn.type = 'button';
+    confirmBtn.textContent = label;
+    confirmBtn.setAttribute('aria-label', label);
+    confirmBtn.addEventListener('click', function () {
+      if (confirmBtn.disabled) { return; }
+      confirmBtn.disabled = true;
+      var done = function (ok) {
+        /* 成功（回执已记录）时宿主会移除集群；失败恢复按钮允许重试。 */
+        if (!ok) { confirmBtn.disabled = false; }
+      };
+      try {
+        if (typeof opts.onConfirm === 'function') {
+          var ret = opts.onConfirm(cluster);
+          if (ret && typeof ret.then === 'function') {
+            ret.then(function (ok) { done(ok !== false); }, function () { done(false); });
+          } else {
+            done(ret === true); /* 同步返回：true=已消费；false/未返回=恢复按钮防死锁 */
+          }
+        } else {
+          var event = new CustomEvent('card-v2:action-confirm', {
+            detail: { actionId: opts.actionId, action: opts.action, payload: opts.payload || {}, url: url, cluster: cluster },
+            cancelable: true,
+          });
+          document.dispatchEvent(event);
+          done(false); /* 事件路径不消费集群：恢复按钮，由宿主决定后续 */
+        }
+      } catch (ignore) { done(false); }
+    });
+    cluster.appendChild(confirmBtn);
+    button.parentNode.replaceChild(cluster, button);
+    return cluster;
+  }
+  // [结束] 函数 renderActionConfirmation
 
   // [开始] 函数 resolveTaskId（任务 id 来源放宽：hostContext.taskId/targetId → evidence.sources 数组或单对象/{type:'task',id}）
   function resolveTaskId(card, hostContext) {
@@ -2115,6 +2179,7 @@
       return renderContainer(node, context, 0);
     },
     renderActions: renderActions,
+    renderActionConfirmation: renderActionConfirmation,
     renderFeedback: renderFeedback,
     resolveSlots: resolveSlots,
     resolveFeedbackTarget: feedbackTarget,

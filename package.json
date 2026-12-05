@@ -333,6 +333,8 @@
     "server/tomorrow/ds-memory-heat.test.mjs",
     "server/tomorrow/ds-memory-fusion.test.mjs",
     "server/tomorrow/ds-memory-confidence.test.mjs",
-    "lib/llm-circuit-retry.test.mjs"
+    "lib/llm-circuit-retry.test.mjs",
+    "lib/chat-loop-ui.test.mjs",
+    "lib/card-actions-confirm-ui.test.mjs"
   ]
 }
