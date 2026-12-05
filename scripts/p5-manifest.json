@@ -275,7 +275,8 @@
     "server/tomorrow/card-context.test.mjs",
     "server/tomorrow/intentRouter.test.mjs",
     "server/tomorrow/feed-batches-history.test.mjs",
-    "server/tomorrow/brief-jobs.test.mjs"
+    "server/tomorrow/brief-jobs.test.mjs",
+    "server/tomorrow/evals.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -424,6 +425,7 @@
     "server/tomorrow/dynamics/dynamics.test.mjs": "c15eabcec9e4aaf87bd172a7e07ce56a8368f104a0ce2900f6bc53ba28e6c45f",
     "server/tomorrow/engagementQuota.test.mjs": "c98d56bca1f80936e6d5d5b7b412256ab20ab7eef3dcc8b57b1890fa885bf98e",
     "server/tomorrow/error-envelope.test.mjs": "5e3a3d8168a28a6ee8983b98e09e2c6c33bc0472dc814d5f5ff19ed63e44dd65",
+    "server/tomorrow/evals.test.mjs": "9eaa6bf9c8ce42d499d9dbc3b7e52ee49d676806b2e09d82bde5e6c2e0f2bd16",
     "server/tomorrow/events/counts.test.mjs": "baf8fd756c31401a9384f714383dceb193f38a3701c607793339edfe625e30d2",
     "server/tomorrow/events/depth.test.mjs": "1d868fe0528efe53ae81c4ac683dbbd99dba65814f8999283069c5f0cc1e0583",
     "server/tomorrow/events/feedbackProjection.test.mjs": "66572f0a777a2581ca1c7cc5530d79b1e89698eb3963514c8b97cf8172b57192",
@@ -575,5 +577,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2571
+  "cases": 2586
 }

@@ -298,6 +298,7 @@
     "server/tomorrow/card-context.test.mjs",
     "server/tomorrow/intentRouter.test.mjs",
     "server/tomorrow/feed-batches-history.test.mjs",
-    "server/tomorrow/brief-jobs.test.mjs"
+    "server/tomorrow/brief-jobs.test.mjs",
+    "server/tomorrow/evals.test.mjs"
   ]
 }

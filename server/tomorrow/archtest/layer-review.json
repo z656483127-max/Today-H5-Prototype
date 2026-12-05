@@ -1139,5 +1139,12 @@
     "responsibility": "// 早晚简报定时任务（L4 最小闭环）——窗口判定/复用 composeBriefs 生成/幂等 lastRunDay。",
     "evidenceLine": 10,
     "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/evals/runner.mjs",
+    "layer": 2,
+    "responsibility": "// L4 offline evaluation runner: judge/classify eval sets, baseline/contrast reports.",
+    "evidenceLine": 5,
+    "evidence": "import { existsSync, readFileSync, writeFileSync } from 'node:fs';"
   }
 ]
