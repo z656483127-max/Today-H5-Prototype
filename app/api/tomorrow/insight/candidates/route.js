@@ -7,7 +7,7 @@ import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import {
   findCandidates, saveCandidates, listPending, hasStalePending, decideCandidate,
-  graduateCandidate, createMemoryStore, listEventsFor, currentFeedbackIds,
+  graduateCandidate, acknowledgeCandidate, createMemoryStore, listEventsFor, currentFeedbackIds,
 } from '@/server/tomorrow/application/insightCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
@@ -33,6 +33,7 @@ export function GET(request) {
 }
 
 function failedDecision(result, headers) {
+  if (result.status === 403) return Response.json({ok:false,...errorBody(result.code,result.message)}, {status:403,headers});
   const missing = result.code === 'demo.not_found';
   const code = missing ? 'demo.not_found' : 'store.unavailable';
   const message = missing ? '候选不存在或依据已失效' : '候选状态暂时无法保存，请重试';
@@ -56,15 +57,7 @@ export async function POST(request) {
     if (!g.ok) return failedDecision(g, session.headers);
     return Response.json({ object: 'insight-decision', ok: g.ok, graduated: g.graduated, memoryCorrected: g.memoryCorrected, correctedFactIds: g.correctedFactIds }, { headers: session.headers });
   }
-  const r = decideCandidate({ actor: session.actor, candidateId, decision });
+  const r = decision === 'ack' ? acknowledgeCandidate({actor:session.actor,candidateId}) : decideCandidate({ actor: session.actor, candidateId, decision });
   if (!r.ok) return failedDecision(r, session.headers);
-  // ack：写一条推断记忆候选（certainty=inferred，走既有确认流，不直接落 confirmed）
-  let memoryWritten = false;
-  if (decision === 'ack') {
-    try {
-      const m = createMemoryStore().save(session.actor, { text: '照见候选：' + candidateId, scope: 'global', certainty: 'inferred', source: '照见 · 你认的候选' });
-      memoryWritten = m.ok;
-    } catch (_) { memoryWritten = false; }
-  }
-  return Response.json({ object: 'insight-decision', ...r, memoryWritten }, { headers: session.headers });
+  return Response.json({ object:'insight-decision', ...r, memoryWritten:r.memoryWritten ?? false }, {headers:session.headers});
 }

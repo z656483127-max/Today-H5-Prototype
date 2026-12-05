@@ -1,8 +1,6 @@
-import {requireMemoryEdit} from '@/server/tomorrow/application/memory';
+import {requireMemoryEdit,ownerMemory} from '@/server/tomorrow/application/memory';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { createMemoryStore } from '@/server/tomorrow/memory';
-import { refresh } from '@/server/tomorrow/memoryRefresh';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
@@ -23,7 +21,7 @@ export async function POST(request, { params }) {
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
-  const r = refresh(createMemoryStore(), session.actor, id, body.version, { evidence: body.evidence });
+  const r = ownerMemory(session.actor).refresh(id,body);
   if (!r.ok) {
     return Response.json(errorBody('demo.' + r.code, r.message), { status: STATUS[r.code] || 400 });
   }

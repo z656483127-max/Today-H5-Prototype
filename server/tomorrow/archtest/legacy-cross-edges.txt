@@ -8,8 +8,6 @@ originalScope L5->L2 app/api/tomorrow/ask/route.js -> server/tomorrow/engagement
 originalScope L5->L2 app/api/tomorrow/candidates/route.js -> server/tomorrow/candidatePipeline.js
 originalScope L5->L2 app/api/tomorrow/graduation/route.js -> server/tomorrow/graduation.js
 originalScope L5->L2 app/api/tomorrow/insight/bundles/route.js -> server/tomorrow/midLoop.js
-originalScope L5->L2 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memory/delete.js
-originalScope L5->L2 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memoryTaboo.js
 originalScope L5->L2 app/api/tomorrow/patterns/route.js -> server/tomorrow/patternL2.js
 originalScope L5->L2 app/api/tomorrow/push/tick/route.js -> server/tomorrow/candidatePipeline.js
 originalScope L5->L2 app/api/tomorrow/quota/route.js -> server/tomorrow/engagementQuota.js
@@ -20,8 +18,6 @@ originalScope L5->L3 app/api/tomorrow/ask/route.js -> server/tomorrow/proactiveA
 originalScope L5->L3 app/api/tomorrow/briefs/route.js -> server/tomorrow/events/state.js
 originalScope L5->L3 app/api/tomorrow/conversations/route.js -> server/tomorrow/feedback.js
 originalScope L5->L3 app/api/tomorrow/insight/bundles/route.js -> server/tomorrow/discovery/eventReader.js
-originalScope L5->L3 app/api/tomorrow/memory/[id]/refresh/route.js -> server/tomorrow/memory.js
-originalScope L5->L3 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memory.js
 originalScope L5->L3 app/api/tomorrow/nightly/rebuild/route.js -> server/tomorrow/memory.js
 originalScope L5->L3 app/api/tomorrow/risk-watch/route.js -> server/tomorrow/feedback.js
 originalScope L5->L3 app/api/tomorrow/x9/route.js -> server/tomorrow/x9Store.js
@@ -40,8 +36,6 @@ complete L5->L2 app/api/tomorrow/ask/route.js -> server/tomorrow/engagementQuota
 complete L5->L2 app/api/tomorrow/candidates/route.js -> server/tomorrow/candidatePipeline.js
 complete L5->L2 app/api/tomorrow/graduation/route.js -> server/tomorrow/graduation.js
 complete L5->L2 app/api/tomorrow/insight/bundles/route.js -> server/tomorrow/midLoop.js
-complete L5->L2 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memory/delete.js
-complete L5->L2 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memoryTaboo.js
 complete L5->L2 app/api/tomorrow/patterns/route.js -> server/tomorrow/patternL2.js
 complete L5->L2 app/api/tomorrow/push/tick/route.js -> server/tomorrow/candidatePipeline.js
 complete L5->L2 app/api/tomorrow/quota/route.js -> server/tomorrow/engagementQuota.js
@@ -54,8 +48,6 @@ complete L5->L3 app/api/tomorrow/ask/route.js -> server/tomorrow/proactiveAsk.js
 complete L5->L3 app/api/tomorrow/briefs/route.js -> server/tomorrow/events/state.js
 complete L5->L3 app/api/tomorrow/conversations/route.js -> server/tomorrow/feedback.js
 complete L5->L3 app/api/tomorrow/insight/bundles/route.js -> server/tomorrow/discovery/eventReader.js
-complete L5->L3 app/api/tomorrow/memory/[id]/refresh/route.js -> server/tomorrow/memory.js
-complete L5->L3 app/api/tomorrow/memory/[id]/route.js -> server/tomorrow/memory.js
 complete L5->L3 app/api/tomorrow/nightly/rebuild/route.js -> server/tomorrow/memory.js
 complete L5->L3 app/api/tomorrow/risk-watch/route.js -> server/tomorrow/feedback.js
 complete L5->L3 app/api/tomorrow/x9/route.js -> server/tomorrow/x9Store.js

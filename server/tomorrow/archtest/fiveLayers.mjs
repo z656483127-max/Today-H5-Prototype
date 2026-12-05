@@ -15,6 +15,9 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+additions.set('server/tomorrow/application/ownerPurge.js',4);
+additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
+additions.set('server/tomorrow/readModels/memoryCommands.js',3);
 additions.set('server/tomorrow/application/feedBatches.js',4);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
 additions.set('app/api/generate/v1/card/route.js',4);

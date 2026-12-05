@@ -41,6 +41,7 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
   const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, depth = 'shallow', project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
   if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
   const tags = behaviorTagsOf(input, planRunText);
+  if (input.type === 'Event') tags.collection = {type:'Event', source:'collect', why:'explicit collection type'};
   const t1 = (tags.T1 && tags.T1.value) || '';
   const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
   const t3 = (tags.T3 && tags.T3.dayKey) || '';

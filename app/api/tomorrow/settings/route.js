@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 // 读取 = 按文案前缀解析，listByOwner 已按 updated_at DESC，同一标签先出现（较新）生效；
 //   未设置一律 null（不猜默认值）；voice 布尔用文案「开/关」。
 // 协议：theme ∈ light|dark|system；fontSize ∈ small|medium|large；voice.{asr,tts,read} 为布尔。
-// 前端仍是本机 localStorage 为主、本端点为增强同步（写失败前端静默），映射见 tomorrow.html（O8+J2）。
+// 前端仍是本机 localStorage 为主、本端点为增强同步（写失败返回非 200 错误信封），映射见 tomorrow.html（O8+J2）。
 
 const THEME_VALUES = ['light', 'dark', 'system'];
 const THEME_ALIAS = { 深色: 'dark', 浅色: 'light', 系统: 'system', 跟随系统: 'system' };
@@ -90,11 +90,21 @@ export async function POST(request) {
   if (!writes.length) {
     return NextResponse.json(errorBody('demo.invalid_input', '没有可写的设置字段（theme/fontSize/voice）'), { status: 400 });
   }
-  const store = storeForOwner(session.actor);
-  writes.forEach(function(w){
-    const cur = store.explicitPrefs.get(w.id);
-    if (cur && cur.ownerId === session.actor) { store.explicitPrefs.updateText({ id: w.id, ownerId: session.actor, text: w.text }); }
-    else { store.explicitPrefs.create({ id: w.id, ownerId: session.actor, text: w.text }); }
-  });
-  return NextResponse.json(readSettings(session.actor), { headers: session.headers });
+  try {
+    const store = storeForOwner(session.actor);
+    if (process.env.MANAGE_BYPASS === '1') {
+      const result = store.managementPreferences.compareAndSet({actor:session.actor,operationId:body.operationId,expectedVersion:body.expectedVersion,expectedHash:body.expectedHash,payload:{type:'preferenceEntries',entries:writes},nowMs:Date.now()});
+      if (!result?.ok) return NextResponse.json(errorBody(result?.code || 'settings.write_failed', result?.message || '设置未保存，请刷新后重试'), {status:result?.status || 503,headers:session.headers});
+      return NextResponse.json({...readSettings(session.actor),version:result.snapshot.version,contentHash:result.snapshot.contentHash}, {headers:session.headers});
+    }
+    for (const w of writes) {
+      const cur = store.explicitPrefs.get(w.id);
+      const input = {...w, ownerId:session.actor};
+      const result = cur && cur.ownerId === session.actor ? store.explicitPrefs.updateText(input) : store.explicitPrefs.create(input);
+      if (!result?.ok) return NextResponse.json(errorBody(result?.code || 'settings.write_failed', result?.message || '设置未保存，请刷新后重试'), {status:result?.status || 503,headers:session.headers});
+    }
+    return NextResponse.json(readSettings(session.actor), { headers: session.headers });
+  } catch {
+    return NextResponse.json(errorBody('settings.storage_error','设置未保存或回执读取失败，请刷新核对'),{status:503,headers:session.headers});
+  }
 }

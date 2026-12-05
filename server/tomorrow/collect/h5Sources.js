@@ -1,7 +1,7 @@
 import {createMessageStore,createConversationStore} from '../messageStore.js';
 import {createMemoryStore} from '../memory.js';
 import {readVoiceNotes,resolveVoiceNotesPath} from '../voiceNoteStore.js';
-import {readArtifact} from '../generate/service.js';
+import {readArtifact,artifactRoot,legacyArtifactRoot} from '../generate/service.js';
 import fs from 'node:fs';
 import path from 'node:path';
 // H5 源探测（probe + 今日计数）——采集状态/前端数据源管理页的数据来源
@@ -55,7 +55,7 @@ export function probeH5Sources(actor, {env=process.env, nowMs=Date.now(), reader
     chat:()=>{const conversations=createConversationStore().list({actor});if(!conversations.ok)throw Error(conversations.code);const store=createMessageStore(),rows=[];for(const id of new Set(['main',...conversations.conversations.map(c=>c.conversationId)])){let cursor;do{const page=store.list({actor,conversationId:id,limit:50,...(cursor?{cursor}:{})});if(!page.ok)throw Error(page.code);rows.push(...page.items);cursor=page.nextCursor;}while(cursor);}return rows;},
     memory:()=>{const r=createMemoryStore().profileSnapshot(actor);if(!r.ok)throw Error(r.code);return r.state.facts.filter(f=>f.certainty!=='denied'&&(f.expiresAt==null||f.expiresAt>nowMs));},
     voice:()=>{const r=readVoiceNotes({actor,filePath:resolveVoiceNotesPath(env)},Infinity);if(!r.ok)throw Error(r.code);return r.items;},
-    file:()=>{const root=path.join(process.cwd(),'server/tomorrow/generate/artifacts');const dir=path.join(root,Buffer.from(actor).toString('base64url'));let entries;try{entries=fs.readdirSync(dir);}catch(e){if(e.code==='ENOENT')return [];throw e;}return entries.filter(h=>/^[A-Za-z0-9_-]{64}$/.test(h)).map(h=>{const r=readArtifact(actor,h,{root});if(!r.ok)throw Error(r.code);return r.meta;});},
+    file:()=>{const hashes=new Set();for(const root of new Set([artifactRoot({env}),legacyArtifactRoot()])){let entries;try{entries=fs.readdirSync(path.join(root,Buffer.from(actor).toString('base64url')));}catch(e){if(e.code==='ENOENT')continue;throw e;}for(const h of entries)if(/^[A-Za-z0-9_-]{64}$/.test(h))hashes.add(h);}return [...hashes].map(h=>{const r=readArtifact(actor,h,{env});if(!r.ok)throw Error(r.code);return r.meta;});},
     mcp:()=>{throw Error('无已核实的账号级 MCP 清单读面；fixtures 不作为真实连接');}
   };
   for(const source of ['chat','memory','file','voice','mcp']){

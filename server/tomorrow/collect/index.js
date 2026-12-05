@@ -1,4 +1,5 @@
-// L3 normalization adapter: structure only; no store/model/clock access or implicit writes.
+import {recordEvent} from '../events/record.js';
+// L3 normalizer is pure; the opt-in Event entry explicitly reuses recordEvent/eventJournal.
 // Method: explicit evidence; types: three envelopes; time: preserve unknown;
 // weight: none; presentation: original payload and explainable entity references.
 import {identityKeyOf,eventIdOf} from '../events/identity.js';
@@ -46,7 +47,7 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
  }else{
   let content=null;
   try{const serialized=JSON.stringify(canonical(payload));if(serialized!==undefined)content=(type==='Event'?'':type+':')+serialized;}catch{}
-  const at=iso(input.occurredAt); // 契约：occurredAt=内容时间（发生时间）；recordedAt 是元数据不参与内容哈希
+  const at=iso(input.recordedAt);if(!at)unknown.push('recordedAt'); // Audit time is when the system recorded it; occurrence time stays independent.
   if(content!==null&&owner&&source&&type!=='unknown'&&at){
    const parent=typeof input.parentContent==='string'?(type==='Event'?'':type+':')+input.parentContent:input.parentContent;
    const h=computeFourHashes({content,parentContent:parent,version:input.version??1,actor:owner,at});
@@ -57,11 +58,11 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
     // P0 修正（架构评审 2026-12-04）：
       // ① Sample 时间维度进 identity：同值不同日=不同采样（修复时间序列被去重吞掉）
       // ② source 保留为 identity 分量：跨来源隔离（宁可多存不误合并——有意的设计，非缺陷）
-      const dayKey = type === 'Sample' && at ? String(at).slice(0,10) : 'nodate';
+      const dayKey = type === 'Sample' && occurredAt ? String(occurredAt).slice(0,10) : 'nodate';
       identityKey=identityKeyOf({topicKey:JSON.stringify([type,source,key]),recordedDay:dayKey});
     id=eventIdOf(owner,identityKey);
-    // Optional future handoff to existing recordEvent; never invoked by this adapter.
-    if(occurredAt&&(input.version??1)===1&&input.parentContent==null)recordInput={actor:owner,channel:'system',sourceKey:identityKey,occurredAt,recordedAt:at,text:content};
+    // Pure handoff descriptor; runCollectTypes executes it only for valid Events.
+    if(occurredAt&&(input.version??1)===1&&input.parentContent==null)recordInput={type,actor:owner,channel:'system',sourceKey:identityKey,occurredAt,recordedAt:at,text:content};
    }
   }
  }
@@ -70,5 +71,13 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
 }
 export function runCollectTypes(input,{env=process.env,...options}={}){
  if(env.COLLECT_TYPES!=='1')return {enabled:false};
- return {enabled:true,envelope:normalizeCollected(input,options)};
+ const envelope=normalizeCollected(input,options);
+ if(envelope.ok===false)return {enabled:true,...envelope};
+ // Only Event enters the existing journal. Samples/documents remain typed envelopes.
+ if(envelope.type!=='Event'||input?.record?.event_id)return {enabled:true,envelope};
+ if(!envelope.recordInput)return {enabled:true,ok:false,code:'collect.event_invalid',envelope};
+ const recorded=recordEvent(envelope.recordInput);
+ if(recorded.ok&&recorded.hashes?.contentHash!==envelope.contentHash)return {enabled:true,ok:false,code:'collect.event_conflict',envelope};
+ // Replays report the authoritative journal hashes, including the first audit receipt.
+ return {enabled:true,...recorded,envelope:recorded.ok?{...envelope,hashes:recorded.hashes,contentHash:recorded.hashes.contentHash}:envelope};
 }
