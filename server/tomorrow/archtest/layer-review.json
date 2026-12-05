@@ -52,7 +52,7 @@
     "file": "server/tomorrow/application/feedBatches.js",
     "layer": 4,
     "responsibility": "// L4 read-only date projections. Existing Feed remains the sole admission/judgment authority.",
-    "evidenceLine": 2,
+    "evidenceLine": 10,
     "evidence": "import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';"
   },
   {
@@ -1132,5 +1132,12 @@
     "responsibility": "// A-K7 规则意图路由：纯函数零依赖判定聊天输入意图（task/memory/document/chat，歧义 ask 反问）， // 被 chat/reply（L2 判定引导与工具开关）与聊天入口链消费——同 dueTime 归 shared-contract。",
     "evidenceLine": 8,
     "evidence": "const SAFE = (text) => String(text ?? '').trim().slice(0, 500);"
+  },
+  {
+    "file": "server/tomorrow/application/briefJobs.js",
+    "layer": 4,
+    "responsibility": "// 早晚简报定时任务（L4 最小闭环）——窗口判定/复用 composeBriefs 生成/幂等 lastRunDay。",
+    "evidenceLine": 10,
+    "evidence": "import { randomUUID } from 'node:crypto';"
   }
 ]
