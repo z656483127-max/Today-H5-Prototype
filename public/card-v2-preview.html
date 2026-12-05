@@ -138,6 +138,8 @@ gap:var(--cv-space-5);
 margin-top:var(--cv-space-5);
 }
 .demo-group{margin:0;min-width:0;}
+/* P1 契约形状组：横跨 demo-list 整行，避免宽屏三列下卡片过窄 */
+.demo-group.contract-wide{grid-column:1 / -1;}
 .demo-group h2{
 margin:0;
 font-size:var(--cv-font-subtitle);
@@ -168,6 +170,7 @@ margin:var(--cv-space-2) 0 0;
 color:var(--cv-ink-3);
 font-size:var(--cv-font-aux);
 line-height:var(--cv-lh-aux);
+overflow-wrap:anywhere;
 }
 .feedback-note.is-missing{color:var(--cv-danger);}
 /* 轻提示 */
@@ -414,6 +417,35 @@ line-height:var(--cv-lh-aux);
     </div>
   </section>
   <!-- [结束] 反馈禁用原因对照演示 -->
+
+  <!-- [开始] P1 契约形状回归演示（K1–K6） -->
+  <section class="demo-group contract-wide" aria-label="P1 契约形状回归演示">
+    <h2>十、P1 契约形状回归（K1–K6）</h2>
+    <p class="demo-desc">契约形状用例（对照 server/tomorrow/generate/schemaV2.js，已按 validateCardV2 校验通过）：chart 九种 kind、actionRefs 对象数组三挂载点（mount 唯一）、surface 渐变 from/to/angle/padding、miniBar 数值数组（max 归一化）、显式主题对。判定：卡片渲染成功（非“卡片结构不合法”）且 unknown 为空。</p>
+    <div class="reject-grid">
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractChart"></div>
+        <p class="feedback-note" id="noteContractChart">待核对：chart 九种 kind 渲染。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractRefs"></div>
+        <p class="feedback-note" id="noteContractRefs">待核对：actionRefs 三挂载点。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractSurface"></div>
+        <p class="feedback-note" id="noteContractSurface">待核对：surface 渐变 from/to/angle/padding。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractBlocks"></div>
+        <p class="feedback-note" id="noteContractBlocks">待核对：miniBar 数组 / progressGroup / timeline / tracks / table。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractTheme"></div>
+        <p class="feedback-note" id="noteContractTheme">待核对：显式主题对（暗宿主下仍显浅色）。</p>
+      </div>
+    </div>
+  </section>
+  <!-- [结束] P1 契约形状回归演示 -->
   </div>
   <!-- [结束] 演示分组列表 -->
 
@@ -508,10 +540,10 @@ var MOCK_COMPOSITE = {
       { id: 'c-grid', type: 'container', layout: 'grid', gap: 12,
         tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
         children: [
-          { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: 0.74 },
-          { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: 0.70 }
+          { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [6.8, 7.1, 7.4, 6.9, 7.6] },
+          { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] }
         ] },
-      { id: 'c-spark', type: 'chart', kind: 'sparkline', series: [4200, 5800, 6100, 7900, 8432], ariaLabel: '近 5 日步数趋势' },
+      { id: 'c-spark', type: 'chart', kind: 'sparkline', series: [{ label: '近 5 日步数', points: [4200, 5800, 6100, 7900, 8432] }], ariaLabel: '近 5 日步数趋势' },
       { id: 'c-progress', type: 'progressGroup', items: [
         { label: '专注时长', ratio: 0.62, value: '186 分钟' },
         { label: '运动目标', ratio: 0.45, value: '45%' }
@@ -546,28 +578,28 @@ var MOCK_NESTED = {
         { id: 'n-row', type: 'container', layout: 'row', gap: 12, children: [
           { id: 'n-stage-1', type: 'stageBadge', number: 1, label: '采集', state: 'done' },
           { id: 'n-stage-2', type: 'stageBadge', number: 2, label: '判断', state: 'active' },
-          { id: 'n-stage-3', type: 'stageBadge', number: 3, label: '分类', state: 'todo' }
+          { id: 'n-stage-3', type: 'stageBadge', number: 3, label: '分类', state: 'locked' }
         ] },
         { id: 'n-streak', type: 'dotStreak', days: [
           { date: '2026-11-28', state: 'done' },
           { date: '2026-11-29', state: 'done' },
           { date: '2026-11-30', state: 'done' },
           { date: '2026-12-01', state: 'done' },
-          { date: '2026-12-02', state: 'missed' },
+          { date: '2026-12-02', state: 'pending' },
           { date: '2026-12-03', state: 'done' },
-          { date: '2026-12-04', state: 'today' }
+          { date: '2026-12-04', state: 'pending' }
         ] },
         { id: 'n-grid', type: 'container', layout: 'grid', gap: 12,
           tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
           children: [
-            { id: 'n-event', type: 'eventRow', at: null, displayTime: '15:00', title: '客户会', place: '会议室 A', tone: 'sky' },
-            { id: 'n-event-2', type: 'eventRow', at: null, displayTime: '17:30', title: '方案评审', place: '线上', tone: 'amber' }
+            { id: 'n-event', type: 'eventRow', at: '2026-12-04T15:00:00+08:00', displayTime: '15:00', title: '客户会', place: '会议室 A', tone: 'sky' },
+            { id: 'n-event-2', type: 'eventRow', at: '2026-12-04T17:30:00+08:00', displayTime: '17:30', title: '方案评审', place: '线上', tone: 'amber' }
           ] },
         { id: 'n-news', type: 'newsRow', badge: '资讯', title: '演示数据：本周行业简报已更新', description: '演示数据：摘要内容为 mock，不代表真实资讯。', source: '演示来源', date: '12-04' },
         { id: 'n-timeline', type: 'timeline', items: [
-          { at: null, displayTime: '09:00', text: '演示数据：周会结束，待办已整理' },
-          { at: null, displayTime: '12:30', text: '演示数据：午间简报已生成' },
-          { at: null, displayTime: '15:00', text: '演示数据：客户会即将开始' }
+          { at: '2026-12-04T09:00:00+08:00', displayTime: '09:00', text: '演示数据：周会结束，待办已整理' },
+          { at: '2026-12-04T12:30:00+08:00', displayTime: '12:30', text: '演示数据：午间简报已生成' },
+          { at: '2026-12-04T15:00:00+08:00', displayTime: '15:00', text: '演示数据：客户会即将开始' }
         ] }
       ] }
     ] },
@@ -674,6 +706,137 @@ var MOCK_STRUCT_BAD = {
 
 /* ===== 回归演示数据（CARD-SCHEMA rev3 变异反例）===== */
 function cloneCard(card) { return JSON.parse(JSON.stringify(card)); }
+
+/* ===== P1 契约形状回归数据（K1–K6）：形状经 server/tomorrow/generate/schemaV2.js validateCardV2 校验通过 ===== */
+var MOCK_CONTRACT_CHART = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-chart', version: 1, kind: 'market', name: 'P1 契约图表全枚举',
+  summary: '契约形状：chart kind line/bar/donut/gauge/stacked/gantt/route/sparkline/dots',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cc-title', type: 'text', text: 'P1 契约图表全枚举（K1）' }] },
+    { role: 'body', children: [
+      { id: 'cc-line', type: 'chart', kind: 'line', ariaLabel: '折线示例', series: [{ label: '访问量', points: [10, 24, 18, 32, 26], tone: 'sky' }] },
+      { id: 'cc-bar', type: 'chart', kind: 'bar', ariaLabel: '柱状示例', series: [{ label: '完成', points: [3, 6, 4, 8, 5], tone: 'emerald' }] },
+      { id: 'cc-donut', type: 'chart', kind: 'donut', ariaLabel: '环形示例', series: [{ label: '完成', points: [3, 6, 4, 8, 5], tone: 'emerald' }] },
+      { id: 'cc-gauge', type: 'chart', kind: 'gauge', ariaLabel: '仪表示例', series: [{ label: '进度', points: [0, 20, 40, 62], tone: 'sky' }] },
+      { id: 'cc-stacked', type: 'chart', kind: 'stacked', ariaLabel: '堆叠示例', series: [{ label: '工作', points: [3, 4, 2, 5, 3], tone: 'sky' }, { label: '生活', points: [1, 2, 3, 1, 2], tone: 'amber' }] },
+      { id: 'cc-gantt', type: 'chart', kind: 'gantt', ariaLabel: '甘特示例', series: [{ label: '阶段', points: [{ start: 0, end: 5, label: 'A' }, { start: 3, end: 9, label: 'B' }], tone: 'indigo' }] },
+      { id: 'cc-route', type: 'chart', kind: 'route', ariaLabel: '路径示例', series: [{ label: '轨迹', points: [{ x: 0, y: 0 }, { x: 1, y: 2 }, { x: 2, y: 1 }, { x: 3, y: 3 }], tone: 'rose' }] },
+      { id: 'cc-spark', type: 'chart', kind: 'sparkline', ariaLabel: '迷你折线示例', series: [{ label: '步数', points: [4200, 5800, 6100, 7900, 8432] }] },
+      { id: 'cc-dots', type: 'chart', kind: 'dots', ariaLabel: '点阵示例', series: [{ label: '得分', points: [2, 5, 3, 7, 4], tone: 'cyan' }] }
+    ] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_REFS = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-refs', version: 1, kind: 'task', name: 'P1 契约 actionRefs 挂载',
+  summary: '契约形状：actionRefs [{id, mount, ariaLabel?}]，mount inline/footer/icon 且全卡唯一',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cr-title', type: 'text', text: 'P1 契约 actionRefs 三挂载点（K2）' }] },
+    { role: 'body', children: [
+      { id: 'cr-text', type: 'text', text: '演示数据：inline 挂载在块内，icon 挂载带 ariaLabel，footer 挂载到卡底动作区。', actionRefs: [{ id: 'r-open', mount: 'inline' }] },
+      { id: 'cr-kv', type: 'kv', items: [{ k: 'icon 挂载', v: '日历设置（ariaLabel）' }], actionRefs: [{ id: 'r-nav', mount: 'icon', ariaLabel: '打开日历设置' }] },
+      { id: 'cr-callout', type: 'callout', tone: 'sky', text: '演示数据：本块动作挂载到卡片 footer。', actionRefs: [{ id: 'r-fill', mount: 'footer' }] }
+    ] }
+  ],
+  actions: [
+    { id: 'r-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '演示数据：footer 挂载动作' }, variant: 'primary', color: 'sky' },
+    { id: 'r-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' },
+    { id: 'r-nav', label: '打开日历设置', action: 'connector.navigate', payload: { connectorId: 'calendar' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_SURFACE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-surface', version: 1, kind: 'brief', name: 'P1 契约渐变表面',
+  summary: '契约形状：surface {variant:gradient, from, to, angle, padding}',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'gradient', from: 'sky', to: '#1d1d1f', angle: 135, padding: 'lg' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cs-title', type: 'text', text: 'P1 契约渐变表面（K3）' }] },
+    { role: 'body', children: [{ id: 'cs-text', type: 'text', text: '演示数据：from 色板名 sky → to 十六进制 #1d1d1f，135°，lg 内边距。' }] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_BLOCKS = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-blocks', version: 1, kind: 'health', name: 'P1 契约块形状',
+  summary: '契约形状：miniBar 数组 / progressGroup / timeline / tracks / table',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cb-title', type: 'text', text: 'P1 契约块形状（K4 / K6–K8）' }] },
+    { role: 'body', children: [
+      { id: 'cb-grid', type: 'container', layout: 'grid', tracks: [{ unit: 'auto' }, { unit: 'fr', value: 2 }], gap: 12, children: [
+        { id: 'cb-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [6.8, 7.1, 7.4, 6.9, 7.6] },
+        { id: 'cb-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] }
+      ] },
+      { id: 'cb-progress', type: 'progressGroup', items: [{ label: '专注时长', ratio: 0.62, value: '186 分钟' }, { label: '运动目标', ratio: 0.45, value: '45%' }] },
+      { id: 'cb-timeline', type: 'timeline', items: [
+        { at: '2026-12-04T09:00:00+08:00', text: '演示数据：周会结束，待办已整理' },
+        { at: '2026-12-04T12:30:00+08:00', displayTime: '12:30', text: '演示数据：午间简报已生成' }
+      ] },
+      { id: 'cb-table', type: 'table', columns: ['指标', '今日', '目标'], rows: [['步数', 8432, 10000], ['专注分钟', 186, 240]] }
+    ] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_THEME = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-theme', version: 1, kind: 'brief', name: 'P1 契约显式主题对',
+  summary: '契约形状：style.theme {light:{foreground,background,border}, dark:{...}}',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: {
+    accent: 'sky', density: 'fine',
+    theme: {
+      light: { foreground: '#1d1d1f', background: '#ffffff', border: '#e5e5ea' },
+      dark: { foreground: '#f5f5f7', background: '#1c1c1e', border: '#3a3a3c' }
+    }
+  },
+  sections: [
+    { role: 'title', children: [{ id: 'ct-title', type: 'text', text: 'P1 契约显式主题对（K5 / K6）' }] },
+    { role: 'body', children: [{ id: 'ct-text', type: 'text', text: '演示数据：浅色对 1d1d1f/ffffff，深色对 f5f5f7/1c1c1e；暗色宿主下本卡仍显浅色。' }] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
 
 /* 未知样式【值】fail-soft：卡级 accent 非法 + fontSizePx 越界 + 未知键，块级 accent 非法 */
 var MOCK_SOFT_VALUE = cloneCard(MOCK_SIMPLE);
@@ -913,6 +1076,23 @@ function noteDisabledReason(mountId, noteId, expectedText) {
   if (!ok) { note.classList.add('is-missing'); }
 }
 
+/* P1 契约形状核对：卡片渲染成功（非“卡片结构不合法”）且 unknown 为空 = 契约形状被完整消费 */
+function checkContractGroup(mountId, noteId, label) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var article = mount.querySelector('article');
+  var rejected = mount.textContent.indexOf('卡片结构不合法') !== -1;
+  var unknown = (article && article.unknown) || [];
+  var charts = mount.querySelectorAll('.card-v2-chart, .card-v2-sparkline').length;
+  var actions = mount.querySelectorAll('.card-v2-action').length;
+  var ok = !!article && !rejected && unknown.length === 0;
+  note.textContent = ok
+    ? label + '：契约形状已渲染（图表 ' + charts + ' 个 / 动作按钮 ' + actions + ' 个 / unknown ' + unknown.length + ' 条）。'
+    : label + '：未通过（拒绝=' + rejected + ' / unknown=' + unknown.length + ' 条）。';
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
 function mountCard(mountId, envelopeValue, hostSlots, hostContext) {
   var mount = document.getElementById(mountId);
   if (!mount) { return false; }
@@ -1007,6 +1187,11 @@ function init() {
   ok = mountCard('mountRejectSlot', envelope(MOCK_REJECT_SLOT, ENVELOPE_TASK_VERSION), { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
   ok = mountCard('mountNoVersion', envelope(MOCK_SIMPLE), HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
   ok = mountCard('mountNoTaskId', envelope(MOCK_NO_TASKID, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractChart', envelope(MOCK_CONTRACT_CHART, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractRefs', envelope(MOCK_CONTRACT_REFS, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractSurface', envelope(MOCK_CONTRACT_SURFACE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractBlocks', envelope(MOCK_CONTRACT_BLOCKS, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractTheme', envelope(MOCK_CONTRACT_THEME, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
   var status = document.getElementById('rendererStatus');
   applyDensity(document.documentElement.getAttribute('data-density') === 'coarse');
   if (status) {
@@ -1028,6 +1213,11 @@ function init() {
   checkFeedback('mountNested', 'noteNested');
   checkFeedback('mountTheme', 'noteTheme');
   checkFeedback('mountFailsoft', 'noteFailsoft');
+  checkContractGroup('mountContractChart', 'noteContractChart', 'chart 九种 kind');
+  checkContractGroup('mountContractRefs', 'noteContractRefs', 'actionRefs 三挂载点');
+  checkContractGroup('mountContractSurface', 'noteContractSurface', 'surface 渐变');
+  checkContractGroup('mountContractBlocks', 'noteContractBlocks', 'miniBar/progressGroup/timeline/tracks/table');
+  checkContractGroup('mountContractTheme', 'noteContractTheme', '显式主题对');
   var matrixRerunBtn = document.getElementById('matrixRerunBtn');
   if (matrixRerunBtn) { matrixRerunBtn.addEventListener('click', runMatrix); }
   runMatrix();

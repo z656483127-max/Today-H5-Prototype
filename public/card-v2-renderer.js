@@ -25,6 +25,11 @@
   var ACTION_NAMES = ['chat.composer.fill', 'web.open', 'connector.navigate'];
   var FEEDBACK_KINDS = ['useful', 'not_interested', 'adjust', 'report'];
   var MOUNTS = ['footer', 'inline', 'icon'];
+  // [开始] 常量 CHART_KINDS（K1 契约对齐：schemaV2.js chart.kind 枚举，含 dots）
+  var CHART_KINDS = ['line', 'bar', 'donut', 'gauge', 'stacked', 'gantt', 'sparkline', 'route', 'dots'];
+  var STAGE_STATES = ['locked', 'active', 'done'];
+  var STREAK_STATES = ['done', 'pending', 'unknown'];
+  // [结束] 常量 CHART_KINDS
   // [结束] 常量 ACCENTS
 
   // [开始] 常量 结构白名单（CARD-SCHEMA §三/§四/§十一：结构/块/动作/槽位 fail-closed 共用）
@@ -113,7 +118,9 @@
     style.id = 'card-v2-style';
     style.textContent = [
       "/* ===== 设计令牌（唯一来源）===== */",
-      ":root{",
+      "/* K5 主题显式对称：light 令牌同时挂在 :root 与 [data-theme=\"light\"]，",
+      "   保证暗色宿主内的浅色卡仍然显式使用浅色令牌（反之 dark 同理） */",
+      ":root,[data-theme=\"light\"]{",
       "--cv-bg:#f2f2f7;--cv-surface:#ffffff;--cv-surface-2:#f5f5f7;--cv-surface-3:#ebebf0;",
       "--cv-ink:#1d1d1f;--cv-ink-2:#4b4b50;--cv-ink-3:#6e6e73;--cv-on-brand:#ffffff;",
       "--cv-brand:#0071e3;--cv-brand-hover:color-mix(in srgb, var(--cv-brand), #000 8%);",
@@ -133,7 +140,7 @@
       "--cv-radius-card:16px;--cv-radius-btn:10px;--cv-radius-tile:12px;--cv-radius-badge:6px;",
       "--cv-radius-xs:2px;--cv-radius-full:999px;",
       "--cv-hairline:1px;--cv-touch-target:44px;--cv-focus-width:3px;",
-      "--cv-progress-height:8px;--cv-dot-size:10px;--cv-sparkline-height:48px;--cv-spark-gap:2px;",
+      "--cv-progress-height:8px;--cv-dot-size:10px;--cv-sparkline-height:48px;--cv-spark-gap:2px;--cv-chart-height:96px;",
       "--cv-icon-min:36px;--cv-quote-bar:3px;--cv-gradient-angle:135deg;",
       "--cv-shadow-card:0 2px 16px rgba(0,0,0,0.08);--cv-shadow-tile:0 1px 2px rgba(0,0,0,0.04);",
       "--cv-shadow-floating:0 8px 28px rgba(0,0,0,0.12);",
@@ -152,6 +159,9 @@
       "--cv-shadow-card:0 2px 16px rgba(0,0,0,0.5);--cv-shadow-tile:0 1px 2px rgba(0,0,0,0.4);",
       "--cv-shadow-floating:0 8px 28px rgba(0,0,0,0.6);",
       "}",
+      "/* K6：style.theme 显式主题对 {light:{foreground,background,border}, dark:{...}} → 覆盖卡面三元色 */",
+      ".card-v2[data-theme=\"light\"]{color:var(--card-v2-tl-fg,var(--cv-ink));background:var(--card-v2-tl-bg,var(--cv-surface));border-color:var(--card-v2-tl-bd,var(--cv-line-card));}",
+      ".card-v2[data-theme=\"dark\"]{color:var(--card-v2-td-fg,var(--cv-ink));background:var(--card-v2-td-bg,var(--cv-surface));border-color:var(--card-v2-td-bd,var(--cv-line-card));}",
       "/* ===== 卡片外壳：16px 圆角 + 柔阴影 + 0.04 边框 ===== */",
       ".card-v2{position:relative;display:flex;flex-direction:column;gap:var(--cv-space-section);max-width:100%;padding:var(--cv-space-card);background:var(--cv-surface);color:var(--cv-ink);border:var(--cv-hairline) solid var(--cv-line-card);border-radius:var(--cv-radius-card);box-shadow:var(--cv-shadow-card);font-family:var(--cv-font-stack);font-size:var(--cv-font-body);font-weight:var(--cv-weight-body);line-height:var(--cv-lh-body);text-align:left;-webkit-font-smoothing:antialiased;}",
       ".card-v2 *{box-sizing:border-box;}",
@@ -173,7 +183,9 @@
       ".card-v2-footer .card-v2-updated{margin-left:auto;}",
       ".card-v2-container-row{display:flex;flex-wrap:wrap;gap:var(--cv-space-3);}",
       ".card-v2-container-col{display:flex;flex-direction:column;gap:var(--cv-space-3);}",
-      ".card-v2-container-grid{display:grid;gap:var(--cv-space-3);}",
+      "/* K7 溢出防御：grid 子项允许收缩到 0；容器内容超出时改为容器内滚动（契约 fr 语义不变） */",
+      ".card-v2-container-grid > *{min-width:0;}",
+      ".card-v2-container-grid{display:grid;gap:var(--cv-space-3);overflow-x:auto;}",
       "/* ===== 文本 / 列表 / 键值 ===== */",
       ".card-v2-text{color:var(--cv-ink);font-size:var(--cv-font-body);line-height:var(--cv-lh-body);}",
       ".card-v2-list{display:flex;flex-direction:column;gap:var(--cv-space-1);margin:0;padding-left:var(--cv-space-5);color:var(--cv-ink);font-size:var(--cv-font-body);line-height:var(--cv-lh-body);}",
@@ -188,8 +200,8 @@
       ".card-v2-timeline{display:flex;flex-direction:column;gap:var(--cv-space-1);margin:0;padding:0;list-style:none;font-size:var(--cv-font-body);line-height:var(--cv-lh-body);}",
       ".card-v2-timeline li{display:flex;gap:var(--cv-space-2);align-items:baseline;}",
       ".card-v2-timeline time{flex:none;min-width:var(--cv-space-6);color:var(--cv-ink-3);font-size:var(--cv-font-aux);font-variant-numeric:tabular-nums;}",
-      ".card-v2-table{width:100%;overflow:hidden;border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-tile);border-collapse:separate;border-spacing:0;color:var(--cv-ink);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
-      ".card-v2-table th,.card-v2-table td{padding:var(--cv-space-2) var(--cv-space-3);text-align:left;border-bottom:var(--cv-hairline) solid var(--cv-line-soft);}",
+      ".card-v2-table{width:100%;table-layout:fixed;overflow:hidden;border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-tile);border-collapse:separate;border-spacing:0;color:var(--cv-ink);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
+      ".card-v2-table th,.card-v2-table td{padding:var(--cv-space-2) var(--cv-space-3);text-align:left;border-bottom:var(--cv-hairline) solid var(--cv-line-soft);overflow-wrap:anywhere;}",
       ".card-v2-table th{background:var(--cv-surface-2);color:var(--cv-ink-2);font-weight:var(--cv-weight-strong);}",
       ".card-v2-table tr:last-child td{border-bottom:none;}",
       ".card-v2-progress{color:var(--cv-ink-2);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);}",
@@ -220,6 +232,12 @@
       ".card-v2-event-row time{color:var(--cv-ink-3);font-size:var(--cv-font-aux);font-variant-numeric:tabular-nums;}",
       ".card-v2-sparkline{display:flex;align-items:flex-end;gap:var(--cv-spark-gap);height:var(--cv-sparkline-height);}",
       ".card-v2-spark-bar{flex:1;min-height:var(--cv-radius-xs);background:var(--cv-brand);border-radius:var(--cv-radius-xs) var(--cv-radius-xs) 0 0;opacity:var(--cv-spark-opacity);}",
+      "/* ===== K1 契约图表：line/bar/donut/gauge/stacked/gantt/route/dots（简单 SVG/CSS 渲染，受控占位兜底）===== */",
+      ".card-v2-chart{display:block;width:100%;height:var(--cv-chart-height);overflow:hidden;background:var(--cv-surface-2);border:var(--cv-hairline) solid var(--cv-line-soft);border-radius:var(--cv-radius-tile);padding:var(--cv-space-2);}",
+      ".card-v2-chart svg{display:block;width:100%;height:100%;}",
+      ".card-v2-chart .card-v2-chart-caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}",
+      ".card-v2-chart-gauge-center{font-size:var(--cv-font-aux);font-weight:var(--cv-weight-strong);fill:var(--cv-ink);}",
+      ".card-v2-chart-placeholder{display:flex;align-items:center;justify-content:center;height:var(--cv-chart-height);padding:var(--cv-space-3);color:var(--cv-ink-2);background:var(--cv-surface-2);border:var(--cv-hairline) dashed var(--cv-line-strong);border-radius:var(--cv-radius-tile);font-size:var(--cv-font-aux);line-height:var(--cv-lh-aux);text-align:center;}",
       ".card-v2-expandable summary{cursor:pointer;color:var(--cv-brand);font-size:var(--cv-font-aux);font-weight:var(--cv-weight-strong);line-height:var(--cv-lh-aux);}",
       ".card-v2-expandable[open] summary{margin-bottom:var(--cv-space-2);}",
       "/* ===== 按钮：主实色 / 次描边；圆角 10，hover 深 8%，按下 0.98 ===== */",
@@ -262,6 +280,9 @@
       ".card-v2-dot.is-today{background:var(--cv-brand-soft);box-shadow:inset 0 0 0 var(--cv-hairline) var(--cv-brand);}",
       ".card-v2-mini-track{height:var(--cv-space-2);margin-top:var(--cv-space-1);overflow:hidden;background:var(--cv-surface-3);border-radius:var(--cv-radius-full);}",
       ".card-v2-mini-fill{height:100%;background:var(--cv-accent,var(--cv-brand));border-radius:var(--cv-radius-full);}",
+      "/* K4：miniBar 契约数值数组 → 竖向分段条组，max 归一化显示比例 */",
+      ".card-v2-mini-bars{display:flex;align-items:flex-end;gap:var(--cv-spark-gap);height:var(--cv-sparkline-height);margin-top:var(--cv-space-1);}",
+      ".card-v2-mini-seg{flex:1;min-height:var(--cv-radius-xs);background:var(--cv-accent,var(--cv-brand));border-radius:var(--cv-radius-xs) var(--cv-radius-xs) 0 0;opacity:0.85;}",
       "",
       "/* ===== 反馈表单 / 状态 / 证据区（P1-4 / P1-6） ===== */",
       ".card-v2-feedback-form{display:flex;flex-direction:column;gap:var(--cv-space-2);width:100%;margin-top:var(--cv-space-1);}",
@@ -288,6 +309,10 @@
       nodeCount: 0,
       actionMap: new Map(),
       actionIds: new Set(),
+      // K2：actionRef 挂载唯一性（契约：同一动作 id 全卡只能挂载一次）
+      mountedActionIds: new Set(),
+      // K2：footer 挂载的 actionRefs 收集（renderCard 阶段渲染到卡 footer）
+      footerActionRefs: [],
       dispatched: new Set(),
       cardId: card && card.id ? String(card.id) : '',
       version: card && card.version !== undefined ? card.version : 1,
@@ -366,6 +391,31 @@
     }
     if (style.theme !== undefined) {
       if (style.theme === 'light' || style.theme === 'dark' || style.theme === 'auto') { el.setAttribute('data-theme', style.theme); }
+      else if (isPlainObject(style.theme)) {
+        // K6 契约：显式主题对 {light:{foreground,background,border}, dark:{foreground,background,border}}
+        var pairOk = isPlainObject(style.theme.light) && isPlainObject(style.theme.dark) &&
+          ['foreground', 'background', 'border'].every(function (k) {
+            return typeof style.theme.light[k] === 'string' && typeof style.theme.dark[k] === 'string';
+          });
+        if (!pairOk) { recordUnknown(ctx, 'style.theme 对象需 light/dark 成对且含 foreground/background/border，已丢弃'); }
+        else {
+          var tlFg = surfaceColor(style.theme.light.foreground);
+          var tlBg = surfaceColor(style.theme.light.background);
+          var tlBd = surfaceColor(style.theme.light.border);
+          var tdFg = surfaceColor(style.theme.dark.foreground);
+          var tdBg = surfaceColor(style.theme.dark.background);
+          var tdBd = surfaceColor(style.theme.dark.border);
+          if (!tlFg || !tlBg || !tlBd || !tdFg || !tdBg || !tdBd) { recordUnknown(ctx, 'style.theme 颜色必须是受控色板名或十六进制，已丢弃'); }
+          else {
+            el.style.setProperty('--card-v2-tl-fg', tlFg);
+            el.style.setProperty('--card-v2-tl-bg', tlBg);
+            el.style.setProperty('--card-v2-tl-bd', tlBd);
+            el.style.setProperty('--card-v2-td-fg', tdFg);
+            el.style.setProperty('--card-v2-td-bg', tdBg);
+            el.style.setProperty('--card-v2-td-bd', tdBd);
+          }
+        }
+      }
       else { recordUnknown(ctx, '未知 style.theme，已丢弃：' + style.theme); }
     }
     if (style.density !== undefined) {
@@ -513,35 +563,128 @@
       if (type === 'container') {
         if (node.layout !== 'row' && node.layout !== 'col' && node.layout !== 'grid') { return failStructure(ctx, '未知容器布局：' + node.layout); }
         if (node.tracks !== undefined) {
-          if (!Array.isArray(node.tracks) || node.tracks.length > 8) { return failStructure(ctx, '轨道结构不合法'); }
+          // K7 契约：tracks 只允许 grid 布局；1..8 条；unit auto（不得带 value）或 fr（value 1..12）
+          if (node.layout !== 'grid') { return failStructure(ctx, '轨道只允许 grid 布局'); }
+          if (!Array.isArray(node.tracks) || node.tracks.length === 0 || node.tracks.length > 8) { return failStructure(ctx, '轨道结构不合法'); }
           for (var t = 0; t < node.tracks.length; t++) {
             var track = node.tracks[t];
-            var trackOk = isPlainObject(track) && (track.unit === 'auto' || (track.unit === 'fr' && inRange(track.value, 1, 12)));
+            var trackOk = isPlainObject(track) && ((track.unit === 'auto' && !Object.prototype.hasOwnProperty.call(track, 'value')) || (track.unit === 'fr' && inRange(track.value, 1, 12)));
             if (!trackOk) { return failStructure(ctx, '轨道结构不合法'); }
           }
         }
         if (node.gap !== undefined && !(typeof node.gap === 'number' && inRange(node.gap, 0, 48))) { return failStructure(ctx, '容器 gap 只接受字段化数值'); }
         if (!validateNodeTree(node.children, ctx, depth + 1, counter, actionIds)) { return false; }
       } else if (LEAF_TYPES.indexOf(type) !== -1 || COMPOSITE_TYPES.indexOf(type) !== -1) {
-        if (type === 'list' || type === 'checklist' || type === 'kv' || type === 'timeline') {
+        if (type === 'list' || type === 'checklist' || type === 'kv' || type === 'timeline' || type === 'progressGroup') {
           if (!Array.isArray(node.items)) { return failStructure(ctx, '块结构不合法：' + type + '.items'); }
         }
-        if (type === 'table') {
-          if (!Array.isArray(node.columns) || !Array.isArray(node.rows)) { return failStructure(ctx, '块结构不合法：table'); }
-          for (var r = 0; r < node.rows.length; r++) {
-            if (Array.isArray(node.rows[r]) && node.rows[r].length !== node.columns.length) { return failStructure(ctx, '表格行宽不一致'); }
+        if (type === 'timeline') {
+          if (node.at !== undefined && node.time !== undefined) { return failStructure(ctx, '时间线冲突字段 at/time'); }
+          // K6 契约：items ≤24；text 必填字符串；at 缺失/非法 ISO 记 unknown（fail-soft，与服务端 unknown 语义一致）
+          if (node.items.length > 24) { return failStructure(ctx, '时间线超限：' + node.items.length); }
+          for (var ti = 0; ti < node.items.length; ti++) {
+            var titem = node.items[ti];
+            if (!isPlainObject(titem) || typeof titem.text !== 'string' || titem.text.length === 0) { return failStructure(ctx, '时间线条目形状不合法'); }
+            if (!Object.prototype.hasOwnProperty.call(titem, 'at') || titem.at === null || !isValidIsoWithZone(titem.at)) { recordUnknown(ctx, '时间线 at 非法时间戳，已置空：' + ti); }
+            if (titem.displayTime !== undefined && typeof titem.displayTime !== 'string') { return failStructure(ctx, '时间线 displayTime 不合法'); }
           }
         }
-        if (type === 'timeline' && node.at !== undefined && node.time !== undefined) { return failStructure(ctx, '时间线冲突字段 at/time'); }
+        if (type === 'table') {
+          // K7 契约：columns 1..8 列字符串；rows ≤40；每行标量数组且长度 === 列数
+          if (!Array.isArray(node.columns) || !Array.isArray(node.rows)) { return failStructure(ctx, '块结构不合法：table'); }
+          if (node.columns.length === 0 || node.columns.length > 8 || !node.columns.every(function (c) { return typeof c === 'string'; })) { return failStructure(ctx, '表格列结构不合法'); }
+          if (node.rows.length > 40) { return failStructure(ctx, '表格行数超限：' + node.rows.length); }
+          for (var r = 0; r < node.rows.length; r++) {
+            if (!Array.isArray(node.rows[r]) || node.rows[r].length !== node.columns.length) { return failStructure(ctx, '表格行宽不一致'); }
+            for (var c = 0; c < node.rows[r].length; c++) {
+              var cell = node.rows[r][c];
+              if (!(typeof cell === 'string' || (typeof cell === 'number' && isFinite(cell)))) { return failStructure(ctx, '表格单元格不合法'); }
+            }
+          }
+        }
+        if (type === 'progressGroup') {
+          // K6 契约：items ≤12；每项 {label str, ratio 0..1, value scalar}
+          if (node.items.length > 12) { return failStructure(ctx, '进度组超限：' + node.items.length); }
+          for (var pi = 0; pi < node.items.length; pi++) {
+            var pitem = node.items[pi];
+            if (!isPlainObject(pitem) || typeof pitem.label !== 'string' || !inRange(pitem.ratio, 0, 1) || !(typeof pitem.value === 'string' || (typeof pitem.value === 'number' && isFinite(pitem.value)))) { return failStructure(ctx, '进度组条目形状不合法'); }
+          }
+        }
+        if (type === 'statTile') {
+          // K4 契约：label/value 必填；miniBar 是 ≤100 的有限数值数组
+          if (typeof node.label !== 'string' || node.label.length === 0) { return failStructure(ctx, 'statTile 缺少 label'); }
+          if (!(typeof node.value === 'string' || (typeof node.value === 'number' && isFinite(node.value)))) { return failStructure(ctx, 'statTile.value 不合法'); }
+          if (node.delta !== undefined && !(typeof node.delta === 'string' || (typeof node.delta === 'number' && isFinite(node.delta)))) { return failStructure(ctx, 'statTile.delta 不合法'); }
+          if (node.tone !== undefined && ACCENTS.indexOf(node.tone) === -1) { return failStructure(ctx, 'statTile.tone 不合法'); }
+          if (node.miniBar !== undefined && (!Array.isArray(node.miniBar) || node.miniBar.length > 100 || !node.miniBar.every(function (v) { return typeof v === 'number' && isFinite(v); }))) { return failStructure(ctx, 'statTile.miniBar 需为 ≤100 的有限数值数组'); }
+        }
+        if (type === 'stageBadge') {
+          // K6 契约：number 整数 0..1000；state ∈ locked/active/done
+          if (!Number.isInteger(node.number) || !inRange(node.number, 0, 1000) || typeof node.label !== 'string' || STAGE_STATES.indexOf(node.state) === -1) { return failStructure(ctx, 'stageBadge 形状不合法'); }
+        }
+        if (type === 'dotStreak') {
+          // K6 契约：days ≤366；每项 {date: YYYY-MM-DD, state ∈ done/pending/unknown}
+          if (!Array.isArray(node.days) || node.days.length > 366) { return failStructure(ctx, 'dotStreak 形状不合法'); }
+          for (var d = 0; d < node.days.length; d++) {
+            var day = node.days[d];
+            if (!isPlainObject(day) || typeof day.date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day.date) || STREAK_STATES.indexOf(day.state) === -1) { return failStructure(ctx, 'dotStreak 条目形状不合法'); }
+          }
+        }
+        if (type === 'eventRow') {
+          // K6 契约：title 必填字符串；at 缺失/非法 ISO 记 unknown（fail-soft）
+          if (typeof node.title !== 'string' || node.title.length === 0) { return failStructure(ctx, 'eventRow 缺少 title'); }
+          if (node.displayTime !== undefined && typeof node.displayTime !== 'string') { return failStructure(ctx, 'eventRow.displayTime 不合法'); }
+          if (node.place !== undefined && typeof node.place !== 'string') { return failStructure(ctx, 'eventRow.place 不合法'); }
+          if (node.tone !== undefined && ACCENTS.indexOf(node.tone) === -1) { return failStructure(ctx, 'eventRow.tone 不合法'); }
+          if (!Object.prototype.hasOwnProperty.call(node, 'at') || node.at === null || !isValidIsoWithZone(node.at)) { recordUnknown(ctx, 'eventRow at 非法时间戳，已置空'); }
+        }
         if (type === 'expandable') {
           if (!Array.isArray(node.children)) { return failStructure(ctx, '块结构不合法：expandable.children'); }
           if (!validateNodeTree(node.children, ctx, depth + 1, counter, actionIds)) { return false; }
         }
-        if (type === 'chart' && node.kind !== 'sparkline') { return failStructure(ctx, '未知图表类型：' + node.kind); }
+        if (type === 'chart') {
+          // K1 契约：kind 枚举（line/bar/donut/gauge/stacked/gantt/sparkline/route/dots）；
+          // series [{label, points, tone?}]；points 元素为 finite 或 {x,y} / {start,end}（可带 label）
+          if (CHART_KINDS.indexOf(node.kind) === -1) { return failStructure(ctx, '未知图表类型：' + node.kind); }
+          if (typeof node.ariaLabel !== 'string' || node.ariaLabel.length === 0) { return failStructure(ctx, '图表缺少 ariaLabel'); }
+          if (!Array.isArray(node.series) || node.series.length === 0 || node.series.length > 40) { return failStructure(ctx, '图表 series 结构不合法'); }
+          var chartPointCount = 0;
+          for (var si = 0; si < node.series.length; si++) {
+            var s = node.series[si];
+            if (!isPlainObject(s) || typeof s.label !== 'string') { return failStructure(ctx, '图表 series 结构不合法'); }
+            if (s.tone !== undefined && ACCENTS.indexOf(s.tone) === -1) { return failStructure(ctx, '图表 tone 不合法'); }
+            if (!Array.isArray(s.points) || s.points.length === 0 || s.points.length > 1000) { return failStructure(ctx, '图表 points 结构不合法'); }
+            for (var qi = 0; qi < s.points.length; qi++) {
+              chartPointCount += 1;
+              if (chartPointCount > MAX_CHART_POINTS) { return failStructure(ctx, '图表数据点超限'); }
+              var point = s.points[qi];
+              if (typeof point === 'number' && isFinite(point)) { continue; }
+              if (!isPlainObject(point)) { return failStructure(ctx, '图表数据点不合法'); }
+              var xyOk = (typeof point.x === 'number' && isFinite(point.x)) && (typeof point.y === 'number' && isFinite(point.y));
+              var rangeOk = (typeof point.start === 'number' && isFinite(point.start)) && (typeof point.end === 'number' && isFinite(point.end)) && point.end >= point.start;
+              if (!xyOk && !rangeOk) { return failStructure(ctx, '图表数据点不合法'); }
+              if (point.label !== undefined && typeof point.label !== 'string') { return failStructure(ctx, '图表数据点 label 不合法'); }
+            }
+          }
+        }
         if (node.actionRefs !== undefined) {
-          if (!Array.isArray(node.actionRefs)) { return failStructure(ctx, 'actionRefs 不是数组'); }
+          // K2 契约：actionRefs 是 [{id, mount, ariaLabel?}] 对象数组；mount ∈ inline/footer/icon；
+          // 同一动作 id 全卡只允许挂载一次（mount 唯一性）。旧 string[] 兼容为 inline。
+          if (!Array.isArray(node.actionRefs) || node.actionRefs.length > 20) { return failStructure(ctx, 'actionRefs 不是数组或超限'); }
           for (var a = 0; a < node.actionRefs.length; a++) {
-            if (typeof node.actionRefs[a] !== 'string' || !actionIds.has(node.actionRefs[a])) { return failStructure(ctx, '孤立 actionRef：' + node.actionRefs[a]); }
+            var ref = node.actionRefs[a];
+            var refId = null;
+            var refMount = 'inline';
+            if (typeof ref === 'string') { refId = ref; }
+            else if (isPlainObject(ref) && typeof ref.id === 'string') {
+              refId = ref.id;
+              if (ref.mount !== undefined) { refMount = ref.mount; }
+              if (MOUNTS.indexOf(refMount) === -1) { return failStructure(ctx, 'actionRef 挂载点不合法：' + refMount); }
+              if (refMount === 'icon' && (typeof ref.ariaLabel !== 'string' || ref.ariaLabel.length === 0)) { return failStructure(ctx, 'icon 挂载缺少 ariaLabel'); }
+            } else { return failStructure(ctx, 'actionRef 形状不合法'); }
+            if (!actionIds.has(refId)) { return failStructure(ctx, '孤立 actionRef：' + refId); }
+            if (ctx.mountedActionIds.has(refId)) { return failStructure(ctx, 'actionRef 重复挂载：' + refId); }
+            ctx.mountedActionIds.add(refId);
           }
         }
       } else {
@@ -607,6 +750,23 @@
   }
   // [结束] 函数 collectSlotActions
 
+  // [开始] 函数 renderActionButton（单个动作按钮；icon 挂载带 aria-label，K2 契约对齐）
+  function renderActionButton(action, mount, ctx, ariaLabel) {
+    var registered = ctx.actionMap.get(action.id);
+    if (!registered) { recordUnknown(ctx, '孤立 actionRef：' + action.id); return null; }
+    var btn = makeEl('button', 'card-v2-action', registered.label || '');
+    btn.type = 'button';
+    if (registered.variant === 'primary') { btn.classList.add('is-primary'); }
+    if (registered.color === 'red') { btn.classList.add('is-red'); }
+    if (mount === 'icon') {
+      btn.classList.add('card-v2-action-icon');
+      btn.setAttribute('aria-label', ariaLabel || registered.label || registered.id);
+    }
+    btn.addEventListener('click', function () { dispatchBridgeAction(registered, ctx); });
+    return btn;
+  }
+  // [结束] 函数 renderActionButton
+
   // [开始] 函数 renderActions（渲染动作按钮，三动作 + 三挂载点）
   function renderActions(actions, mount, ctx) {
     var list = actions;
@@ -614,34 +774,44 @@
     var wrap = makeEl('div', 'card-v2-actions');
     wrap.setAttribute('data-mount', mount || 'footer');
     list.forEach(function (action) {
-      var registered = ctx.actionMap.get(action.id);
-      if (!registered) { recordUnknown(ctx, '孤立 actionRef：' + action.id); return; }
-      var btn = makeEl('button', 'card-v2-action', registered.label || '');
-      btn.type = 'button';
-      if (registered.variant === 'primary') { btn.classList.add('is-primary'); }
-      if (registered.color === 'red') { btn.classList.add('is-red'); }
-      if (mount === 'icon') {
-        btn.classList.add('card-v2-action-icon');
-        btn.setAttribute('aria-label', registered.label || registered.id);
-      }
-      btn.addEventListener('click', function () { dispatchBridgeAction(registered, ctx); });
-      wrap.appendChild(btn);
+      var btn = renderActionButton(action, mount, ctx);
+      if (btn) { wrap.appendChild(btn); }
     });
     return wrap;
   }
   // [结束] 函数 renderActions
 
-  // [开始] 函数 renderActionRefs（按引用渲染块内动作）
+  // [开始] 函数 renderActionRefs（K2 契约：actionRefs 对象数组，按 mount 挂载 inline/footer/icon）
   function renderActionRefs(node, ctx) {
     if (!Array.isArray(node.actionRefs) || node.actionRefs.length === 0) { return null; }
-    var actions = [];
-    node.actionRefs.forEach(function (id) {
-      var action = ctx.actionMap.get(id);
-      if (!action) { recordUnknown(ctx, '孤立 actionRef：' + id); return; }
-      actions.push(action);
+    var inline = [];
+    var icon = [];
+    var footer = [];
+    node.actionRefs.forEach(function (ref) {
+      var refId = typeof ref === 'string' ? ref : (isPlainObject(ref) && typeof ref.id === 'string' ? ref.id : null);
+      var mount = (isPlainObject(ref) && ref.mount) ? ref.mount : 'inline';
+      if (typeof refId !== 'string') { recordUnknown(ctx, 'actionRef 形状不合法'); return; }
+      var action = ctx.actionMap.get(refId);
+      if (!action) { recordUnknown(ctx, '孤立 actionRef：' + refId); return; }
+      if (mount === 'footer') { footer.push(action); return; }
+      if (mount === 'icon') { icon.push({ action: action, ariaLabel: (isPlainObject(ref) && ref.ariaLabel) ? ref.ariaLabel : null }); return; }
+      inline.push(action);
     });
-    if (actions.length === 0) { return null; }
-    return renderActions(actions, 'inline', ctx);
+    if (footer.length) {
+      // footer 挂载收集到 ctx.footerActionRefs，由 renderCard 渲染到卡 footer
+      ctx.footerActionRefs.push.apply(ctx.footerActionRefs, footer);
+    }
+    var wrap = makeEl('div', 'card-v2-actions');
+    wrap.setAttribute('data-mount', 'inline');
+    inline.forEach(function (action) {
+      var btn = renderActionButton(action, 'inline', ctx);
+      if (btn) { wrap.appendChild(btn); }
+    });
+    icon.forEach(function (item) {
+      var btn = renderActionButton(item.action, 'icon', ctx, item.ariaLabel);
+      if (btn) { wrap.appendChild(btn); }
+    });
+    return wrap.children.length ? wrap : null;
   }
   // [结束] 函数 renderActionRefs
 
@@ -995,9 +1165,13 @@
       el = makeEl('ul', 'card-v2-timeline');
       node.items.forEach(function (item) {
         var li = makeEl('li', '');
-        var at = item.displayTime || item.at || item.time || '';
-        if (at) { li.appendChild(makeEl('time', '', at)); }
-        li.appendChild(document.createTextNode(item.text || ''));
+        // K6 契约：displayTime 优先；at 是机器 ISO 时间戳，缺 displayTime 时格式化显示（旧 time 字段兼容）
+        var label = '';
+        if (isPlainObject(item) && typeof item.displayTime === 'string' && item.displayTime) { label = item.displayTime; }
+        else if (isPlainObject(item) && typeof item.at === 'string' && isValidIsoWithZone(item.at)) { label = new Date(item.at).toLocaleString('zh-CN', { hour: '2-digit', minute: '2-digit' }); }
+        else if (isPlainObject(item) && typeof item.time === 'string') { label = item.time; }
+        if (label) { li.appendChild(makeEl('time', '', label)); }
+        li.appendChild(document.createTextNode(isPlainObject(item) ? (item.text || '') : String(item || '')));
         el.appendChild(li);
       });
       return el;
@@ -1079,35 +1253,311 @@
   }
   // [结束] 函数 renderLeafBlock
 
-  // [开始] 函数 renderSparkline（渲染迷你折线，用 div 竖条，禁止 SVG）
+  // [开始] 函数 chartColor（tone 色板名 → CSS 变量；默认品牌色）
+  function chartColor(tone) {
+    return (tone && ACCENTS.indexOf(tone) !== -1) ? 'var(--cv-accent-' + tone + ')' : 'var(--cv-brand)';
+  }
+  // [结束] 函数 chartColor
+
+  // [开始] 函数 svgEl（受控命名空间 SVG 元素）
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'text') { el.textContent = String(attrs[k]); }
+        else { el.setAttribute(k, String(attrs[k])); }
+      });
+    }
+    return el;
+  }
+  // [结束] 函数 svgEl
+
+  // [开始] 函数 normalizeChartSeries（K1 契约 series [{label, points, tone?}] → [{label, values, tone}]；兼容旧数值数组）
+  function normalizeChartSeries(node, ctx) {
+    var raw = Array.isArray(node.series) ? node.series : [];
+    // 旧形状兼容：series 本身是数值数组（仅旧 sparkline 数据）
+    if (raw.length && typeof raw[0] === 'number') {
+      return [{ label: '', values: raw.filter(function (v) { return typeof v === 'number' && isFinite(v); }), tone: '' }];
+    }
+    var out = [];
+    raw.forEach(function (s) {
+      if (!isPlainObject(s) || !Array.isArray(s.points)) { return; }
+      var values = [];
+      s.points.forEach(function (p) {
+        if (typeof p === 'number' && isFinite(p)) { values.push(p); }
+        else if (isPlainObject(p) && typeof p.y === 'number' && isFinite(p.y)) { values.push(p.y); }
+        else if (isPlainObject(p) && typeof p.start === 'number' && typeof p.end === 'number' && isFinite(p.start) && isFinite(p.end)) { values.push(p.end - p.start); }
+      });
+      if (values.length) { out.push({ label: s.label || '', values: values, tone: s.tone || '' }); }
+    });
+    if (out.length === 0) { recordUnknown(ctx, '图表无可渲染数据点'); }
+    return out;
+  }
+  // [结束] 函数 normalizeChartSeries
+
+  // [开始] 函数 chartExtent（全部系列的 min/max）
+  function chartExtent(seriesList) {
+    var min = Infinity;
+    var max = -Infinity;
+    seriesList.forEach(function (s) {
+      s.values.forEach(function (v) {
+        if (v < min) { min = v; }
+        if (v > max) { max = v; }
+      });
+    });
+    if (!isFinite(min) || !isFinite(max)) { return { min: 0, max: 1 }; }
+    if (min === max) { max = min + 1; }
+    return { min: min, max: max };
+  }
+  // [结束] 函数 chartExtent
+
+  // [开始] 函数 renderChartWrap（受控图表容器：role img + aria-label）
+  function renderChartWrap(node) {
+    var wrap = makeEl('div', 'card-v2-chart');
+    wrap.setAttribute('role', 'img');
+    wrap.setAttribute('aria-label', node.ariaLabel || '图表');
+    return wrap;
+  }
+  // [结束] 函数 renderChartWrap
+
+  // [开始] 函数 renderChartPlaceholder（实现不了/数据不可用 → 受控占位，不整卡拒绝）
+  function renderChartPlaceholder(node, ctx, reason) {
+    if (reason) { recordUnknown(ctx, '图表 ' + (node.kind || '') + '：' + reason); }
+    var el = makeEl('div', 'card-v2-chart-placeholder', (node.ariaLabel || '图表') + '（受控占位）');
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', node.ariaLabel || '图表');
+    return el;
+  }
+  // [结束] 函数 renderChartPlaceholder
+
+  // [开始] 函数 renderSparkline（K1 契约：series[{label, points}]，取 points 值画竖条）
   function renderSparkline(node, ctx) {
-    var series = Array.isArray(node.series) ? node.series : (Array.isArray(node.data) ? node.data : []);
-    if (series.length > MAX_CHART_POINTS) { recordUnknown(ctx, '图表数据点超限：' + series.length); return null; }
-    var values = series.map(function (item) { return typeof item === 'number' ? item : (item && typeof item.value === 'number' ? item.value : 0); });
-    var max = values.length ? Math.max.apply(null, values) : 0;
-    var min = values.length ? Math.min.apply(null, values) : 0;
-    var range = max - min;
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '迷你折线无可渲染数据'); }
+    var values = [];
+    series.forEach(function (s) { values = values.concat(s.values); });
+    if (values.length > MAX_CHART_POINTS) { recordUnknown(ctx, '图表数据点超限：' + values.length); return null; }
+    var extent = chartExtent(series);
     var wrap = makeEl('div', 'card-v2-sparkline');
     wrap.setAttribute('role', 'img');
-    wrap.setAttribute('aria-label', '趋势图');
+    wrap.setAttribute('aria-label', node.ariaLabel || '趋势图');
     values.forEach(function (value) {
       var bar = makeEl('div', 'card-v2-spark-bar');
-      var height = range > 0 ? Math.round(((value - min) / range) * 100) : 50;
-      bar.style.height = Math.max(4, height) + '%';
+      var height = Math.round(((value - extent.min) / (extent.max - extent.min)) * 100);
+      bar.style.height = Math.max(4, Math.min(100, height)) + '%';
       wrap.appendChild(bar);
     });
     return wrap;
   }
   // [结束] 函数 renderSparkline
 
+  // [开始] 函数 renderLineChart（line / route：SVG 折线；route 用虚线 + 端点圆）
+  function renderLineChart(node, ctx, isRoute) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '折线无可渲染数据'); }
+    var extent = chartExtent(series);
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+    series.forEach(function (s) {
+      var n = s.values.length;
+      var points = s.values.map(function (v, i) {
+        var x = n === 1 ? 50 : Math.round((i / (n - 1)) * 100);
+        var y = Math.max(4, Math.min(96, Math.round(100 - ((v - extent.min) / (extent.max - extent.min)) * 92) - 4));
+        return x + ',' + y;
+      });
+      var attrs = {
+        points: points.join(' '), fill: 'none', stroke: chartColor(s.tone),
+        'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: '0.95'
+      };
+      if (isRoute) { attrs['stroke-width'] = '2.5'; attrs['stroke-dasharray'] = '4 3'; }
+      svg.appendChild(svgEl('polyline', attrs));
+      if (isRoute) {
+        s.values.forEach(function (v, i) {
+          var x = n === 1 ? 50 : Math.round((i / (n - 1)) * 100);
+          var y = Math.max(4, Math.min(96, Math.round(100 - ((v - extent.min) / (extent.max - extent.min)) * 92) - 4));
+          svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 2.5, fill: chartColor(s.tone) }));
+        });
+      }
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderLineChart
+
+  // [开始] 函数 renderBarChart（bar：每系列一组竖条）
+  function renderBarChart(node, ctx) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '柱状无可渲染数据'); }
+    var extent = chartExtent(series);
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+    var groups = Math.max.apply(null, series.map(function (s) { return s.values.length; }));
+    var slot = groups === 0 ? 1 : 100 / groups;
+    var width = Math.max(1.5, (slot / Math.max(1, series.length)) * 0.7);
+    series.forEach(function (s, si) {
+      s.values.forEach(function (v, i) {
+        var h = Math.max(2, Math.round(((v - extent.min) / (extent.max - extent.min)) * 92));
+        var x = Math.round(i * slot + (slot - width * series.length) / 2 + si * width);
+        svg.appendChild(svgEl('rect', { x: x, y: 100 - h, width: width, height: h, fill: chartColor(s.tone), rx: 1.5, opacity: '0.95' }));
+      });
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderBarChart
+
+  // [开始] 函数 renderStackedChart（stacked：每索引位置多系列堆叠）
+  function renderStackedChart(node, ctx) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '堆叠无可渲染数据'); }
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+    var groups = Math.max.apply(null, series.map(function (s) { return s.values.length; }));
+    var totals = [];
+    for (var i = 0; i < groups; i++) {
+      var sum = 0;
+      series.forEach(function (s) { if (typeof s.values[i] === 'number') { sum += Math.abs(s.values[i]); } });
+      totals.push(sum);
+    }
+    var maxTotal = Math.max.apply(null, totals.concat([1]));
+    var slot = groups === 0 ? 1 : 100 / groups;
+    var width = Math.max(1.5, slot * 0.7);
+    series.forEach(function (s) {
+      var acc = 0;
+      s.values.forEach(function (v, i) {
+        var h = Math.round((Math.abs(v) / maxTotal) * 92);
+        if (h <= 0) { return; }
+        var x = Math.round(i * slot + (slot - width) / 2);
+        svg.appendChild(svgEl('rect', { x: x, y: 100 - acc - h, width: width, height: h, fill: chartColor(s.tone), opacity: '0.95' }));
+        acc += h;
+      });
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderStackedChart
+
+  // [开始] 函数 renderDotsChart（dots：每系列散点）
+  function renderDotsChart(node, ctx) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '点阵无可渲染数据'); }
+    var extent = chartExtent(series);
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+    series.forEach(function (s) {
+      var n = s.values.length;
+      s.values.forEach(function (v, i) {
+        var x = n === 1 ? 50 : Math.round((i / (n - 1)) * 96) + 2;
+        var y = Math.max(4, Math.min(96, Math.round(100 - ((v - extent.min) / (extent.max - extent.min)) * 92) - 4));
+        svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 2.8, fill: chartColor(s.tone), opacity: '0.9' }));
+      });
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderDotsChart
+
+  // [开始] 函数 renderGanttChart（gantt：{start,end} 区间条，按时间轴归一化分行）
+  function renderGanttChart(node, ctx) {
+    var allRanges = [];
+    var minStart = Infinity;
+    var maxEnd = -Infinity;
+    (Array.isArray(node.series) ? node.series : []).forEach(function (s) {
+      if (!isPlainObject(s) || !Array.isArray(s.points)) { return; }
+      s.points.forEach(function (p) {
+        if (isPlainObject(p) && typeof p.start === 'number' && typeof p.end === 'number' && isFinite(p.start) && isFinite(p.end)) {
+          allRanges.push({ start: p.start, end: p.end, tone: s.tone || '' });
+          if (p.start < minStart) { minStart = p.start; }
+          if (p.end > maxEnd) { maxEnd = p.end; }
+        }
+      });
+    });
+    if (!allRanges.length) { return renderChartPlaceholder(node, ctx, '甘特需要 {start,end} 数据点'); }
+    var span = maxEnd - minStart;
+    if (span <= 0) { span = 1; }
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
+    var lane = Math.min(18, Math.floor(88 / allRanges.length));
+    allRanges.forEach(function (range, i) {
+      var y = 4 + i * (lane + 2);
+      var x = Math.round(((range.start - minStart) / span) * 96);
+      var w = Math.max(1.5, Math.round(((range.end - range.start) / span) * 96));
+      svg.appendChild(svgEl('rect', { x: x, y: y, width: w, height: lane, fill: chartColor(range.tone), rx: 2, opacity: '0.95' }));
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderGanttChart
+
+  // [开始] 函数 renderDonutChart（donut：每系列总值 → 弧段环）
+  function renderDonutChart(node, ctx) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '环形无可渲染数据'); }
+    var totals = series.map(function (s) { return s.values.reduce(function (a, b) { return a + Math.abs(b); }, 0); });
+    var sum = totals.reduce(function (a, b) { return a + b; }, 0);
+    if (sum <= 0) { return renderChartPlaceholder(node, ctx, '环形数值总和为 0'); }
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 100' });
+    var circumference = 2 * Math.PI * 15.9; // ≈100
+    var offset = 0;
+    totals.forEach(function (total, i) {
+      if (total <= 0) { return; }
+      var frac = total / sum;
+      var dash = Math.max(1, frac * circumference - 1);
+      svg.appendChild(svgEl('circle', {
+        cx: 50, cy: 50, r: 15.9, fill: 'none', stroke: chartColor(series[i].tone), 'stroke-width': 9,
+        'stroke-dasharray': dash + ' ' + (circumference - dash), 'stroke-dashoffset': -offset, opacity: '0.95'
+      }));
+      offset += frac * circumference;
+    });
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderDonutChart
+
+  // [开始] 函数 renderGaugeChart（gauge：单系列末值 → 半圆仪表 + 中心百分比）
+  function renderGaugeChart(node, ctx) {
+    var series = normalizeChartSeries(node, ctx);
+    if (!series.length) { return renderChartPlaceholder(node, ctx, '仪表无可渲染数据'); }
+    var s = series[0];
+    var value = s.values[s.values.length - 1];
+    var max = Math.max.apply(null, s.values);
+    if (max <= 0) { max = 1; }
+    var ratio = Math.max(0, Math.min(1, value / max));
+    var wrap = renderChartWrap(node);
+    var svg = svgEl('svg', { viewBox: '0 0 100 62' });
+    var half = Math.PI * 30;
+    svg.appendChild(svgEl('path', {
+      d: 'M 20 55 A 30 30 0 0 1 80 55',
+      fill: 'none', stroke: 'var(--cv-surface-3)', 'stroke-width': 9, 'stroke-linecap': 'round'
+    }));
+    svg.appendChild(svgEl('path', {
+      d: 'M 20 55 A 30 30 0 0 1 80 55',
+      fill: 'none', stroke: chartColor(s.tone), 'stroke-width': 9, 'stroke-linecap': 'round',
+      'stroke-dasharray': Math.max(0.01, ratio * half) + ' ' + half
+    }));
+    svg.appendChild(svgEl('text', { x: 50, y: 46, 'text-anchor': 'middle', 'class': 'card-v2-chart-gauge-center', text: String(Math.round(ratio * 100)) + '%' }));
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  // [结束] 函数 renderGaugeChart
+
   // [开始] 函数 renderCompositeBlock（渲染复合块）
   function renderCompositeBlock(node, ctx) {
     var type = node.type;
     var el = null;
     if (type === 'chart') {
+      // K1 契约：全 kind 渲染；line/bar/donut/gauge/stacked/gantt/route/dots 用简单 SVG/CSS，实现不了走受控占位（不整卡拒绝）
       if (node.kind === 'sparkline') { return renderSparkline(node, ctx); }
-      recordUnknown(ctx, '未知图表类型：' + node.kind);
-      return null;
+      if (node.kind === 'line') { return renderLineChart(node, ctx, false); }
+      if (node.kind === 'route') { return renderLineChart(node, ctx, true); }
+      if (node.kind === 'bar') { return renderBarChart(node, ctx); }
+      if (node.kind === 'stacked') { return renderStackedChart(node, ctx); }
+      if (node.kind === 'dots') { return renderDotsChart(node, ctx); }
+      if (node.kind === 'gantt') { return renderGanttChart(node, ctx); }
+      if (node.kind === 'donut') { return renderDonutChart(node, ctx); }
+      if (node.kind === 'gauge') { return renderGaugeChart(node, ctx); }
+      return renderChartPlaceholder(node, ctx, '未知图表类型：' + node.kind);
     }
     if (type === 'statTile') {
       el = makeEl('div', 'card-v2-stat-tile');
@@ -1116,13 +1566,33 @@
       if (node.delta !== undefined) { el.appendChild(makeEl('div', 'card-v2-stat-delta', String(node.delta))); }
       if (node.tone && ACCENTS.indexOf(node.tone) !== -1) { el.classList.add('card-v2-accent-' + node.tone); }
       if (node.miniBar !== undefined) {
-        // 视觉打磨：miniBar 是 0..1 的比例 → 细进度条（旧实现按垂直 bar 高度画，数字/数组会退化成一条线）
-        var ratio = inRange(node.miniBar, 0, 1) ? node.miniBar : 0;
-        var miniTrack = makeEl('div', 'card-v2-mini-track');
-        var miniFill = makeEl('div', 'card-v2-mini-fill');
-        miniFill.style.width = Math.round(ratio * 100) + '%';
-        miniTrack.appendChild(miniFill);
-        el.appendChild(miniTrack);
+        // K4 契约：miniBar 是 ≤100 的有限数值数组 → 竖向分段条组，max 归一化显示比例；
+        // 0..1 标量为旧形状兼容（renderNode 直调路径），仍渲染为细进度条
+        var mb = node.miniBar;
+        if (Array.isArray(mb)) {
+          if (mb.length > 100 || !mb.every(function (v) { return typeof v === 'number' && isFinite(v); })) {
+            recordUnknown(ctx, 'miniBar 数组不合法，已忽略');
+          } else {
+            var mbMax = Math.max.apply(null, mb) || 0;
+            var bars = makeEl('div', 'card-v2-mini-bars');
+            bars.setAttribute('role', 'img');
+            bars.setAttribute('aria-label', (node.label || '') + ' 迷你趋势');
+            mb.forEach(function (v) {
+              var seg = makeEl('div', 'card-v2-mini-seg');
+              seg.style.height = mbMax > 0 ? Math.max(4, Math.round((v / mbMax) * 100)) + '%' : '0%';
+              bars.appendChild(seg);
+            });
+            el.appendChild(bars);
+          }
+        } else if (inRange(mb, 0, 1)) {
+          var miniTrack = makeEl('div', 'card-v2-mini-track');
+          var miniFill = makeEl('div', 'card-v2-mini-fill');
+          miniFill.style.width = Math.round(mb * 100) + '%';
+          miniTrack.appendChild(miniFill);
+          el.appendChild(miniTrack);
+        } else {
+          recordUnknown(ctx, 'miniBar 非法值，已忽略');
+        }
       }
       var refs = renderActionRefs(node, ctx);
       if (refs) { el.appendChild(refs); }
@@ -1142,21 +1612,22 @@
       return el;
     }
     if (type === 'stageBadge') {
+      // K6 契约：state ∈ locked/active/done，渲染为中文状态文案
       el = makeEl('div', 'card-v2-stage-badge');
       el.appendChild(makeEl('span', 'card-v2-badge', node.number !== undefined ? String(node.number) : ''));
       el.appendChild(makeEl('span', '', node.label || ''));
-      if (node.state) { el.appendChild(makeEl('span', 'card-v2-badge', node.state)); }
+      var stageStateLabel = { locked: '未解锁', active: '进行中', done: '已完成' }[node.state] || node.state;
+      if (node.state) { el.appendChild(makeEl('span', 'card-v2-badge', stageStateLabel)); }
       return el;
     }
     if (type === 'dotStreak') {
+      // K6 契约：state ∈ done/pending/unknown；pending/unknown 渲染为默认灰点
       el = makeEl('div', 'card-v2-dot-streak');
       var days = Array.isArray(node.days) ? node.days : [];
       days.forEach(function (day) {
         var dot = makeEl('span', 'card-v2-dot');
         dot.title = day.date || '';
         if (day.state === 'done') { dot.classList.add('is-done'); }
-        if (day.state === 'missed') { dot.classList.add('is-missed'); }
-        if (day.state === 'today') { dot.classList.add('is-today'); }
         el.appendChild(dot);
       });
       return el;
@@ -1247,7 +1718,8 @@
       node.tracks.forEach(function (track) {
         if (!isPlainObject(track)) { valid = false; return; }
         if (track.unit === 'auto') { parts.push('auto'); }
-        else if (track.unit === 'fr' && inRange(track.value, 1, 12)) { parts.push(track.value + 'fr'); }
+        // K7：fr 轨道映射为 minmax(0, Xfr)，允许收缩，避免窄容器下轨道 min-content 横向溢出
+        else if (track.unit === 'fr' && inRange(track.value, 1, 12)) { parts.push('minmax(0,' + track.value + 'fr)'); }
         else { valid = false; }
       });
       if (!valid) { recordUnknown(ctx, '轨道结构不合法，已整体拒绝'); return null; }
@@ -1281,23 +1753,43 @@
   }
   // [结束] 函数 renderNode
 
-  // [开始] 函数 applySurface（应用 surface 变体与渐变）
+  // [开始] 函数 surfaceColor（K3 契约：from/to 允许 11 色板名或严格十六进制 → CSS 颜色值）
+  function surfaceColor(value) {
+    if (typeof value !== 'string') { return null; }
+    if (isValidHexColor(value)) { return value; }
+    if (ACCENTS.indexOf(value) !== -1) { return 'var(--cv-accent-' + value + ')'; }
+    return null;
+  }
+  // [结束] 函数 surfaceColor
+
+  // [开始] 函数 applySurface（K3 契约：variant gradient 消费 from/to/angle/padding（CSS linear-gradient））
   function applySurface(card, el, ctx) {
     var surface = isPlainObject(card.surface) ? card.surface : {};
     if (surface.variant === 'gradient') {
-      var colors = Array.isArray(surface.colors) ? surface.colors : [];
-      if (colors.length !== 2 || !isValidHexColor(colors[0]) || !isValidHexColor(colors[1])) {
-        recordUnknown(ctx, '渐变仅允许两个受控颜色');
+      var from = surfaceColor(surface.from);
+      var to = surfaceColor(surface.to);
+      if (!from || !to) {
+        recordUnknown(ctx, '渐变 from/to 必须是受控色板名或十六进制颜色');
         return;
       }
       var angle = surface.angle !== undefined ? surface.angle : 135;
       if (!inRange(angle, 0, 360)) { recordUnknown(ctx, '渐变角度超限'); return; }
       el.classList.add('card-v2-surface-gradient');
-      el.style.setProperty('--card-v2-gradient-from', colors[0]);
-      el.style.setProperty('--card-v2-gradient-to', colors[1]);
+      el.style.setProperty('--card-v2-gradient-from', from);
+      el.style.setProperty('--card-v2-gradient-to', to);
       el.style.setProperty('--card-v2-gradient-angle', angle + 'deg');
     }
     if (surface.variant === 'bleed') { el.style.borderRadius = '0px'; }
+    if (surface.padding !== undefined) {
+      // K3 契约：padding ∈ none/sm/md/lg（fail-soft：非法值只丢该属性）
+      var pad = null;
+      if (surface.padding === 'none') { pad = '0px'; }
+      else if (surface.padding === 'sm') { pad = 'var(--cv-space-3)'; }
+      else if (surface.padding === 'md') { pad = 'var(--cv-space-4)'; }
+      else if (surface.padding === 'lg') { pad = 'var(--cv-space-5)'; }
+      if (pad === null) { recordUnknown(ctx, 'surface.padding 只接受 none/sm/md/lg'); }
+      else { el.style.padding = pad; }
+    }
   }
   // [结束] 函数 applySurface
 
@@ -1503,6 +1995,17 @@
     var mountTarget = footerEl || root;
     if (slotList.length > 0) {
       mountTarget.appendChild(renderActions(slotList, 'footer', ctx));
+    }
+    // K2：footer 挂载的 actionRefs 渲染到卡 footer（排除已被槽位动作渲染的 id，避免同一按钮出现两次）
+    var footerRefActions = Array.isArray(ctx.footerActionRefs) ? ctx.footerActionRefs : [];
+    if (footerRefActions.length > 0) {
+      var slotIds = {};
+      slotList.forEach(function (action) { slotIds[action.id] = true; });
+      var uniqFooter = [];
+      footerRefActions.forEach(function (action) {
+        if (!slotIds[action.id] && uniqFooter.indexOf(action) === -1) { uniqFooter.push(action); }
+      });
+      if (uniqFooter.length > 0) { mountTarget.appendChild(renderActions(uniqFooter, 'footer', ctx)); }
     }
     var updatedEl = renderUpdatedAt(slots.updatedAt, ctx);
     if (updatedEl) { mountTarget.appendChild(updatedEl); }
