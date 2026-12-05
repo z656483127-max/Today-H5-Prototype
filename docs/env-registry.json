@@ -181,8 +181,8 @@
       "name": "GENERATE_ARTIFACTS_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "产物根目录覆盖（默认 STORE_DATA_DIR/artifacts）",
+      "documented": true
     },
     {
       "name": "GENERATE_BYPASS",
@@ -230,8 +230,8 @@
       "name": "LEGACY_STORE_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "旧 JSON 存储目录（迁移期兼容读）",
+      "documented": true
     },
     {
       "name": "LLM_RETRY_DELAYS_MS",
@@ -314,8 +314,8 @@
       "name": "P5_STORE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "P5 SQLite 存储路径（p5.sqlite）",
+      "documented": true
     },
     {
       "name": "PATTERN_L2_MODEL",
@@ -342,8 +342,8 @@
       "name": "PUSH_SUBSCRIPTIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送订阅 JSON（push-subscriptions.json）",
+      "documented": true
     },
     {
       "name": "PUSH_TRANSPORT_TIMEOUT_MS",
@@ -433,8 +433,8 @@
       "name": "STORE_DATA_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运行时数据目录（多数 JSON 域默认根）",
+      "documented": true
     },
     {
       "name": "STORE_PROFILE",
@@ -489,8 +489,8 @@
       "name": "TOMORROW_ASK_LOG_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "追问日志 JSON（ask-log.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_MIN_SILENCE_MS",
@@ -538,8 +538,8 @@
       "name": "TOMORROW_AUTHN_DB",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "账号认证 SQLite（authn.sqlite）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ENABLED",
@@ -573,15 +573,15 @@
       "name": "TOMORROW_AUTOMATION_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "自动化任务 JSON（automations.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BILLING_DB",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "计费 SQLite（billing.sqlite）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BILLING_ENABLED",
@@ -594,15 +594,15 @@
       "name": "TOMORROW_BRAKE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "刹车（可协商 hold）JSON（brake.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BRIEF_SCHEDULE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "简报调度状态 JSON（briefJobs 窗口幂等落盘）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BRIEF_TIMEZONE",
@@ -615,8 +615,8 @@
       "name": "TOMORROW_CALENDAR_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "日历 JSON（calendar.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CANDIDATE_PIPELINE_ENABLED",
@@ -629,8 +629,8 @@
       "name": "TOMORROW_CAPACITY_LOG_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "容量日志 JSON（capacity-log.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_HANDOFF",
@@ -685,22 +685,22 @@
       "name": "TOMORROW_CONVERSATIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "对话元数据 JSON（conversations.json，H1/H2 共用行格式）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CONVOS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "对话快照 JSON（convos.json，按 actor 分区）",
+      "documented": true
     },
     {
       "name": "TOMORROW_DELIVERY_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "送达状态 JSON（delivery-states.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_DEMO_ACTOR",
@@ -720,8 +720,8 @@
       "name": "TOMORROW_DYNAMICS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "动态状态 JSON（dynamics-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_EXTRACT_MODEL",
@@ -734,29 +734,29 @@
       "name": "TOMORROW_EXTRACT_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "抽取待确认 JSON（extract-pending.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "记忆库 JSON（memory.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_MESSAGES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "消息 JSON（messages.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_NIGHTLY_RUNS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "夜间巡检 JSON（nightly-runs.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PAUSE_SUBMIT_MS",
@@ -769,8 +769,8 @@
       "name": "TOMORROW_PERSONA_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "人格 JSON（persona.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PLANNER_MODE",
@@ -783,15 +783,15 @@
       "name": "TOMORROW_PROACTIVE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "主动队列 JSON（proactive-queue.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROFILE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "人物画像 JSON（person-profile.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROMPT_PREFIX_CACHE",
@@ -811,64 +811,64 @@
       "name": "TOMORROW_QUOTA_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "参与配额 JSON（engagement-quota.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_RELATIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "关系图 JSON（relations.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_ROUTINES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "例程 JSON（routines.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_SCENE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "场景状态 JSON（scene-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_STATE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "全局状态 JSON（tomorrow-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_SUPPRESSION_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "屏蔽规则 JSON（suppression-rules.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_USAGE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "用量台账 JSON（usage.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_VOICE_NOTES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音笔记 JSON（voice-notes.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_WAKE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "唤醒判定 JSON（judge-wake.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_WEAK_ECHO_THRESHOLD",
@@ -881,15 +881,15 @@
       "name": "TOMORROW_X9FEED_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "X9 灵感 feed JSON（x9feed.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_X9_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "X9 灵感 JSON（x9.json）",
+      "documented": true
     },
     {
       "name": "TZ",
