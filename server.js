@@ -27,24 +27,7 @@ app.prepare().then(() => {
   // DOWNLOADS_STATIC —— Next 生产模式在启动时枚举 public/，运行期新生成的文件
   // （可视化 H5、导出文件）会 404。这里对 /downloads/* 直接读盘返回，保证对话里刚生成的页面立即可打开。
   const server = createServer((req, res) => {
-    const dlPath = (req.url || '').split('?')[0];
-    if (req.method === 'GET' && dlPath.startsWith('/downloads/')) {
-      try {
-        const safe = pathMod.join(__dirname, 'public', decodeURIComponent(dlPath));
-        if (safe.startsWith(pathMod.join(__dirname, 'public') + pathMod.sep) && fsMod.existsSync(safe) && fsMod.statSync(safe).isFile()) {
-          const ext = pathMod.extname(safe).toLowerCase();
-          const ctype = ext === '.html' ? 'text/html; charset=utf-8'
-            : ext === '.json' ? 'application/json; charset=utf-8'
-            : ext === '.pdf' ? 'application/pdf'
-            : ext === '.png' ? 'image/png'
-            : 'application/octet-stream';
-          const buf = fsMod.readFileSync(safe);
-          res.writeHead(200, { 'Content-Type': ctype, 'Content-Length': buf.length, 'Cache-Control': 'no-cache' });
-          res.end(buf);
-          return;
-        }
-      } catch (_) { /* 落到 Next */ }
-    }
+
     const reqPath = (req.url || '').split('?')[0];
     const accept = String(req.headers['accept-encoding'] || '');
     // 登录保护：GZIP 直出绕过了 Next/middleware——必须自己先确认有会话 cookie，
