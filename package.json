@@ -288,6 +288,7 @@
     "server/tomorrow/judgment-ask-user.test.mjs",
     "server/tomorrow/dynamics/dynamics.test.mjs",
     "server/tomorrow/routines/routines.test.mjs",
+    "server/tomorrow/routines/routines-idempotency.test.mjs",
     "server/tomorrow/skills/skills.test.mjs",
     "evals/scorer.test.mjs",
     "evals/rules-abstain.test.mjs",

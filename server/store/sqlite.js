@@ -61,6 +61,18 @@ function ensureTaskVersionColumns(db) {
   if (!cols.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
 }
 
+// P0-2：initiator 审计列。migrations 不在本批写域，故同样在 ensure 里幂等补列：
+// tasks.source_kind / receipts.source_kind = 任务发起方（routine/manual/chat/deployment）。
+// tasks 在 create 时写入（routine 路径已写 'routine'；manual/chat/deployment 由各自写路径接入）；
+// receipts 在 create 时优先取显式 sourceKind，缺省从所属任务行派生（保证审计链不断）。
+const TASK_SOURCE_KINDS = ['routine', 'manual', 'chat', 'deployment'];
+function ensureTaskSourceKindColumns(db) {
+  const taskCols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
+  const rcptCols = new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
+  if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
+}
+
 export function seedIfEmpty(db) {
   const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
   if (n > 0) return;
@@ -134,6 +146,7 @@ function ensure() {
   if (initializedDb !== db) {
     migrate(db);
     ensureTaskVersionColumns(db);
+    ensureTaskSourceKindColumns(db);
     seedIfEmpty(db);
     seedContent(db);
     backfillSources(db);
@@ -405,21 +418,27 @@ export const sqliteStore = {
     list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, version, updatedAt }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, version, updatedAt, sourceKind = null }) => {
       const db = ensure();
       const now = createdAt || new Date().toISOString();
       // 接缝③+①：tasks.create 接收 dueAt（有限数字 epoch ms 或 null，与 update 同契约）；非法值不落库。
       const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
       const safeVersion = Number.isInteger(version) && version >= 1 ? version : 1;
-      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now);
+      // P0-2：sourceKind 只接受枚举的发起方；其余（缺省/非法）落 NULL，不编造。
+      const safeSourceKind = typeof sourceKind === 'string' && TASK_SOURCE_KINDS.includes(sourceKind) ? sourceKind : null;
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now, safeSourceKind);
+      // P0-2：幂等命中（同一确定性 id 重放）时，若旧行尚无审计标记则补写（不覆盖已有值）。
+      if (Number(r.changes) === 0 && safeSourceKind !== null) {
+        db.prepare('UPDATE tasks SET source_kind=? WHERE id=? AND source_kind IS NULL').run(safeSourceKind, id);
+      }
       return { ok: true, id, created: Number(r.changes) > 0 };
     },
     get: (id, ownerId = null) => {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -566,14 +585,17 @@ export const sqliteStore = {
       return { ok: true, removed: Number(r.changes) > 0 };
     },
     receipts: {
-      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt }) => {
+      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt, sourceKind = null }) => {
         const db = ensure();
-        db.prepare('INSERT OR REPLACE INTO receipts(id,task_id,attempt,lease_token,operation_id,status,result_ref,error,created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(id, taskId, attempt, leaseToken, operationId, status, resultRef, error, createdAt || new Date().toISOString());
+        // P0-2：显式 sourceKind 优先；缺省从所属任务行派生（审计链不因回执写入方而断）。
+        const safeSourceKind = typeof sourceKind === 'string' && TASK_SOURCE_KINDS.includes(sourceKind) ? sourceKind : null;
+        db.prepare('INSERT OR REPLACE INTO receipts(id,task_id,attempt,lease_token,operation_id,status,result_ref,error,created_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,COALESCE(?,(SELECT source_kind FROM tasks WHERE id=?)))')
+          .run(id, taskId, attempt, leaseToken, operationId, status, resultRef, error, createdAt || new Date().toISOString(), safeSourceKind, taskId);
         return { ok: true, id };
       },
       listByTask: (taskId) => {
         const db = ensure();
-        return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at }));
+        return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, sourceKind: r.source_kind || null }));
       },
     },
     list: ({ limit = 50, ownerId = null } = {}) => {
@@ -583,7 +605,7 @@ export const sqliteStore = {
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
         createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
-        workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
+        workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
         ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));

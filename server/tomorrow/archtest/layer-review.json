@@ -186,7 +186,7 @@
     "layer": 4,
     "responsibility": "// 例程应用服务（L4 入口服务）：例程 CRUD + 到点触发（tick）。 // HTTP 入口只依赖本服务与 ownerRead 会话；存储（L3 routines/store.js）与 // 动作落地（任务域 owner store / 消息存储）都在本层编排。",
     "evidenceLine": 6,
-    "evidence": "import { randomUUID } from 'node:crypto';"
+    "evidence": "import { createHash } from 'node:crypto';"
   },
   {
     "file": "app/api/tomorrow/routines/route.js",

@@ -265,6 +265,7 @@
     "server/tomorrow/judgment-ask-user.test.mjs",
     "server/tomorrow/dynamics/dynamics.test.mjs",
     "server/tomorrow/routines/routines.test.mjs",
+    "server/tomorrow/routines/routines-idempotency.test.mjs",
     "server/tomorrow/skills/skills.test.mjs",
     "evals/scorer.test.mjs",
     "evals/rules-abstain.test.mjs",
@@ -439,7 +440,7 @@
     "server/tomorrow/dynamics/dynamics.test.mjs": "c15eabcec9e4aaf87bd172a7e07ce56a8368f104a0ce2900f6bc53ba28e6c45f",
     "server/tomorrow/engagementQuota.test.mjs": "c98d56bca1f80936e6d5d5b7b412256ab20ab7eef3dcc8b57b1890fa885bf98e",
     "server/tomorrow/error-envelope.test.mjs": "5e3a3d8168a28a6ee8983b98e09e2c6c33bc0472dc814d5f5ff19ed63e44dd65",
-    "server/tomorrow/evals.test.mjs": "9eaa6bf9c8ce42d499d9dbc3b7e52ee49d676806b2e09d82bde5e6c2e0f2bd16",
+    "server/tomorrow/evals.test.mjs": "71dd32d52981907692cbaf1e9004fe31b6c237cd723e91d8011014f6f3de00dc",
     "server/tomorrow/events/counts.test.mjs": "baf8fd756c31401a9384f714383dceb193f38a3701c607793339edfe625e30d2",
     "server/tomorrow/events/depth.test.mjs": "1d868fe0528efe53ae81c4ac683dbbd99dba65814f8999283069c5f0cc1e0583",
     "server/tomorrow/events/feedbackProjection.test.mjs": "66572f0a777a2581ca1c7cc5530d79b1e89698eb3963514c8b97cf8172b57192",
@@ -560,6 +561,7 @@
     "server/tomorrow/routes-insight.test.mjs": "ae21b67292394281de37a29e642ca5f68df2bf5caca9ae52cad9e3dab3c1839f",
     "server/tomorrow/routes-rate.test.mjs": "9045122ca84cdaf76e26a281f6a8eb367ea1c8dab8d75751dd411e26bdf2f7a4",
     "server/tomorrow/routes-voice.test.mjs": "bd480e6ea69855af16673aa35bbc8224ef60bc2f2d9daa6c803cf3afc3f945e9",
+    "server/tomorrow/routines/routines-idempotency.test.mjs": "f3167a66db6e1b4f9d24e176b4bca3c9c01d4c826a0d8aad1a92a0ce299fe0c3",
     "server/tomorrow/routines/routines.test.mjs": "decc3faf0cf64e2341ddb32aeba2495d9068fb03579e2963cf5236f3fe8eab2a",
     "server/tomorrow/rules-refs.test.mjs": "9c2bbe6c51b08f9f52012acbf4624a4c63ff5010c9093e95a297ace9c3578b45",
     "server/tomorrow/runService.test.mjs": "881bca10d0f786d86c2b70ce2e85fcf6f3f9d673d8d38a1276f3e89af2f594f5",
@@ -595,5 +597,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2650
+  "cases": 2655
 }
