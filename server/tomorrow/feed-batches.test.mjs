@@ -27,7 +27,11 @@ test('invalid/tampered/expired/config-mismatched cursors and changed snapshots f
  for(const limit of [0,11,'abc','3.5'])assert.equal((await readFeedBatches('a',null,opts({limit}))).status,400);
 });
 test('suppression gates remain authoritative and off path does not touch dependencies',async()=>{
- seed([['2026-12-04',2]]);rows[0].suppressed=true;rows[1].decision='skip';assert.deepEqual((await readFeedBatches('a',null,opts())).body.batches,[]);
+ seed([['2026-12-04',2]]);rows[0].suppressed=true;rows[1].decision='skip';
+ // 今日浏览视图：非禁提的卡（含 drop/skip）进今日批次；禁提仍被排除。
+ const live=await readFeedBatches('a',null,opts());assert.equal(live.body.batches.length,1);
+ assert.deepEqual(live.body.batches[0].items.map(item=>item.id),[rows[1].id]);
+ assert.equal(live.body.batches[0].items[0].suppressed,false);
  assert.equal((await readFeedBatches(null,null,{env:{},feed(){throw Error('called');},ownerStore(){throw Error('called');}})).status,404);
 });
 test('actual GET handler returns off404 before auth and forwards owner/query with no-store',async()=>{

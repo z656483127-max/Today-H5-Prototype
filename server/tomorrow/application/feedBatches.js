@@ -1,10 +1,11 @@
 // L4 read-only date projections + 历史日读取（第4轮最小闭环）：
-//   - 列表 readFeedBatches = 「当前分组」：实时计算日期分组；batchId 只按 dayKey 派生
-//     （day-YYYY-MM-DD，同日分页 day-YYYY-MM-DD-<offset>），内容指纹不再进入身份——
-//     内容变化不影响已发布批次身份。
-//   - readFeedBatches({dayKey}) = 「指定历史日」：只服务该日批次（可游标翻页），并把当前
-//     被撤回（不再给/降档）或禁提（屏蔽链）的卡保留下来、复用 suppressed 标记（ADOPT-ROLLBACK：
-//     不静默丢掉历史里已受控的卡）。
+//   - 列表 readFeedBatches = 「当前分组」：用户主动打开今日页 → 数据源用 Feed 的「今日浏览视图」
+//     （view=today：今天相关的全部任务，含判定 later/skip；判定结果照常保留），实时计算日期分组；
+//     batchId 只按 dayKey 派生（day-YYYY-MM-DD，同日分页 day-YYYY-MM-DD-<offset>），
+//     内容指纹不再进入身份——内容变化不影响已发布批次身份。
+//   - readFeedBatches({dayKey}) = 「指定历史日」：只服务该日批次（可游标翻页），历史读取语义不变
+//     （仍走默认 Feed：把当前被撤回（不再给/降档）或禁提（屏蔽链）的卡保留下来、复用 suppressed
+//     标记，ADOPT-ROLLBACK：不静默丢掉历史里已受控的卡）。
 //   - readFeedBatch = 单批兼容读（day-* id），按 dayKey 最小重算历史日，不做持久快照。
 // Existing Feed remains the sole admission/judgment authority.
 import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
@@ -38,14 +39,18 @@ export async function readFeedBatches(actor,stateHeader,{env=process.env,cursor,
  if(position&&(position.v!==1||position.scope!==scope||position.limit!==size||!Number.isFinite(position.at)||position.at>nowMs||!Array.isArray(position.pending)||position.pending.length>3))return fail('feed_batches.invalid_cursor');
  if(position&&nowMs-position.at>ttl)return fail('feed_batches.cursor_expired',410);
  try{
- const result=await feed(actor,stateHeader,{history:true});if(result.status!==200)return result;
+ // 当前分组 = 用户主动看今日页（浏览语义）：取「今日浏览视图」数据源，今天相关的全部任务都进批次
+ // （判定为 later/skip 的也进，decision 照常保留），不再只取「此刻该给」的推送候选；
+ // 指定历史日 = 历史读取语义不变：仍走默认 Feed（撤回/禁提复用 suppressed 标记，不新增可见性）。
+ const result=await feed(actor,stateHeader,historical?{history:true}:{history:true,view:'today',timeZone,now:nowMs});if(result.status!==200)return result;
  const store=ownerStore(actor),groups=new Map();
  for(const item of result.body.items){
   const presented=['give_now','give_brief'].includes(item.decision)&&item.suppressed!==true;
   // 历史日读取：被撤回（当前不给/降档）或禁提（屏蔽链）的卡保留，内容不变、复用 suppressed 标记；
-  // 默认「当前分组」维持既有准入（只呈现可给卡）——off 路径行为不变。
+  // 今日浏览视图（当前分组）：Feed 已按「今天相关」过滤，这里只排除禁提，defer/drop 如实进入今日批次。
+  const browsed=!historical&&item.suppressed!==true;
   const controlled=historical&&!presented&&(item.suppressed===true||item.decision==='skip');
-  if(!presented&&!controlled)continue;
+  if(!presented&&!browsed&&!controlled)continue;
   const task=store.tasks.get(item.id);if(!task)throw Error('missing_task');
   const at=stamp(Object.hasOwn(item,'createdAt')?item.createdAt:task.createdAt);const day=at===null?'unknown':calendar(at);
   if(historical&&day!==dayKey)continue;
@@ -53,7 +58,7 @@ export async function readFeedBatches(actor,stateHeader,{env=process.env,cursor,
   const taskVersion=task.version??task.updatedAt??task.createdAt??null;
   let card=item.card;
   if(env.CARD_SCHEMA_V2==='1'){const actionPayloads={};for(const a of card?.elements?.actions??[]){if(a.type==='chat.composer.fill')actionPayloads[a.id]={text:card.elements.title};else if(a.type==='web.open'&&(item.brief?.source?.url??item.brief?.url))actionPayloads[a.id]={url:item.brief.source?.url??item.brief.url};}const converted=generateCardJson(card,{env,dialect:'feed/v1',kind:'task',actionPayloads});if(!converted.ok)return fail('feed_batches.card_invalid',422);card=converted.card;}
-  const rows=groups.get(day)??[];rows.push({...item,card,taskVersion,suppressed:presented?item.suppressed===true:true});groups.set(day,rows);
+  const rows=groups.get(day)??[];rows.push({...item,card,taskVersion,suppressed:presented?item.suppressed===true:(historical?true:false)});groups.set(day,rows);
  }
  const days=[...groups.keys()].sort((a,b)=>a==='unknown'?1:b==='unknown'?-1:b.localeCompare(a));
  // Bind full payload: a changed decision, version, source, order or membership invalidates pagination.

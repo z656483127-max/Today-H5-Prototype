@@ -99,7 +99,9 @@ function readFeedBaseline(actor, stateHeader, options) {
   const delivery = prepareDelivery(judged.items, actor, scene, brakeNow);
   const body = feedResponse({ ...judged, ...delivery, matchedSubscriptions: matchFeedSubscriptions(judged.items),
     brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden) });
-  return { status: 200, body: truncateFeedBody(body) };
+  // 视图标记（additive）：view=today 时显式告诉调用方这是「今日浏览」数据源；默认推送语义不带该字段。
+  const marked = input.view === 'today' ? { ...body, view: 'today' } : body;
+  return { status: 200, body: truncateFeedBody(marked) };
 }
 
 

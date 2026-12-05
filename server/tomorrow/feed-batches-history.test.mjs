@@ -52,7 +52,7 @@ test('dayKey query reads one specified historical day only, with day-scoped pagi
  assert.equal((await readFeedBatches('a',null,opts({dayKey:'2026-12-04',cursor:p1.body.nextCursor}))).status,400,'a cursor issued for one historical day cannot page another day');
 });
 
-test('historical day keeps withdrawn/banned cards visible with the existing suppressed mark, while the live grouping stays gated',async()=>{
+test('historical day keeps withdrawn/banned cards visible with the existing suppressed mark; live grouping uses the today browsing view',async()=>{
  seed([['2026-12-04',4]]);
  rows[1].suppressed=true;rows[1].suppression={ruleId:'sup-1',scope:'task',reason:'不想看',expiresAt:'2099-01-01T00:00:00Z',revocable:{kind:'suppression',id:'sup-1',method:'DELETE',path:'/api/tomorrow/suppression/sup-1'}};
  rows[2].decision='skip';
@@ -67,10 +67,12 @@ test('historical day keeps withdrawn/banned cards visible with the existing supp
  assert.equal(byId.get(rows[0].id).suppressed,false);
  assert.ok(!byId.has(rows[3].id));
  assert.equal(hist.body.batches[0].items.filter(item=>item.suppressed).length,2);
- // off 路径不变：默认「当前分组」仍只呈现可给卡，屏蔽链权威不变
+ // 当前分组=用户主动看今日页（今日浏览视图）：今天相关的卡（撤回收起与延后也）如实进今天批次、判定保留；禁提仍被排除。
  const live=await readFeedBatches('a',null,opts());
  assert.equal(live.body.batches.length,1);
- assert.deepEqual(live.body.batches[0].items.map(item=>item.id),[rows[0].id]);
+ assert.deepEqual(live.body.batches[0].items.map(item=>item.id),[rows[0].id,rows[2].id,rows[3].id]);
+ assert.deepEqual(live.body.batches[0].items.map(item=>item.decision),['give_now','skip','later'],'defer/drop decisions stay truthful in the browsing view');
+ assert.equal(live.body.batches[0].items.filter(item=>item.suppressed).length,0,'banned card stays out of the live today grouping');
 });
 
 test('permanent-link compatibility read resolves day-derived ids and rejects malformed/unknown ones',async()=>{

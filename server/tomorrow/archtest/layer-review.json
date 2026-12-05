@@ -52,7 +52,7 @@
     "file": "server/tomorrow/application/feedBatches.js",
     "layer": 4,
     "responsibility": "// L4 read-only date projections. Existing Feed remains the sole admission/judgment authority.",
-    "evidenceLine": 10,
+    "evidenceLine": 11,
     "evidence": "import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';"
   },
   {
