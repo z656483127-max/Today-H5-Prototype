@@ -104,8 +104,8 @@
       "name": "DEEPSEEK_SEARCH_MAX_USES",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索功能使用上限（默认 5，钳 1..10）",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_MODEL",
@@ -132,8 +132,8 @@
       "name": "ENGAGEMENT_QUOTA_N",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "参与配额阈值（默认 3）",
+      "documented": true
     },
     {
       "name": "EXTERNAL_ACTION_ENABLED",
@@ -202,8 +202,8 @@
       "name": "GUARDIAN_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "守护巡检周期毫秒（默认 5 分钟）",
+      "documented": true
     },
     {
       "name": "GUARDIAN_TOKEN",
@@ -237,8 +237,8 @@
       "name": "LLM_RETRY_DELAYS_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "LLM 重试退避序列覆盖（逗号分隔；默认 500/1500/3000）",
+      "documented": true
     },
     {
       "name": "MANAGE_BYPASS",
@@ -349,8 +349,8 @@
       "name": "PUSH_TRANSPORT_TIMEOUT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送传输超时毫秒",
+      "documented": true
     },
     {
       "name": "PUSH_VAPID_PRIVATE",
@@ -370,8 +370,8 @@
       "name": "RATE_LIMIT_MAX",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "写端点限流次数/分钟（默认 120）",
+      "documented": true
     },
     {
       "name": "REAL_MODEL_ENABLED",
@@ -405,8 +405,8 @@
       "name": "ROUTINES_TICK_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "例程轮询周期（默认 60s，<1s 回退默认）",
+      "documented": true
     },
     {
       "name": "SCHEDULER_ENABLED",
@@ -419,8 +419,8 @@
       "name": "SSE_HEARTBEAT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "SSE 心跳间隔毫秒（默认 15000，钳 200..60000）",
+      "documented": true
     },
     {
       "name": "STORE_BACKEND",
@@ -447,8 +447,8 @@
       "name": "TASK_QUEUE_CAP",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "任务队列容量上限",
+      "documented": true
     },
     {
       "name": "TASK_REAPER_TICK",
@@ -461,8 +461,8 @@
       "name": "TASK_REAPER_TICK_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "租约回收轮询周期（默认 60s，<1s 回退默认）",
+      "documented": true
     },
     {
       "name": "TASK_RETRY_BACKOFF",
@@ -496,29 +496,29 @@
       "name": "TOMORROW_ASR_TRIM_MIN_SILENCE_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 最小静音裁剪毫秒",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_PRE_ROLL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 前导保留毫秒",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_SILENCE",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 静音裁剪开关",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_THRESHOLD",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 静音幅度阈值",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
@@ -657,8 +657,8 @@
       "name": "TOMORROW_CHAT_MAX_TOOL_TURNS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "工具轮数上限（默认 3，钳 1..8）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_NATIVE_STREAM",
@@ -762,8 +762,8 @@
       "name": "TOMORROW_PAUSE_SUBMIT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音前端停顿提交阈值契约参考（默认 650）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PERSONA_PATH",
@@ -874,8 +874,8 @@
       "name": "TOMORROW_WEAK_ECHO_THRESHOLD",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音弱回声/误触发振幅阈值契约参考（默认 0.02）",
+      "documented": true
     },
     {
       "name": "TOMORROW_X9FEED_PATH",
