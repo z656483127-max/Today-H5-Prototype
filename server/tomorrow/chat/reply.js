@@ -9,6 +9,7 @@ import { buildGapAsks } from '../application/askUser.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
+import { routeIntent } from '../intentRouter.js';
 
 // Provider deltas may split whitespace or either tool delimiter at any character.
 function* visibleChunks(state, piece, end = false) {
@@ -70,7 +71,7 @@ async function runTools(calls, emit, toolContext = null) {
   return notes;
 }
 
-function judgmentGuidance(history, taskTurns, memory) {
+function judgmentGuidance(history, taskTurns, memory, intent = null) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
 
@@ -133,10 +134,12 @@ function judgmentGuidance(history, taskTurns, memory) {
      实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
      → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。 */
   const explicitTask = /(?:建个?任务|加个?任务|建个?提醒|提醒我|待办|帮我记|记一下)/u.test(text);
+  /* A-K7 规则意图路由：routeIntent 是单一判定来源；规则判定 task 与既有显式任务句式合并口径。 */
+  const taskRouted = intent?.intent === 'task' || explicitTask;
   /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
      前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本兜底。显式任务指令不问。 */
   let asks = [];
-  if (!explicitTask) {
+  if (!taskRouted) {
     try {
       const g = screenGaps({ text, context: (taskTurns || []).join('\n') });
       if (g.ok && g.triggered && Array.isArray(g.gaps) && g.gaps.length) {
@@ -146,11 +149,28 @@ function judgmentGuidance(history, taskTurns, memory) {
     } catch (_) { asks = []; }
   }
   const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
-  const questions = explicitTask ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
-  if (explicitTask) {
-    parts.push('【直接执行】他明确要建任务/记待办：直接调用 task_create 建（title 用他说的内容，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。');
+  let questions = taskRouted ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
+  if (taskRouted) {
+    parts.push('【意图路由·任务】规则判定这轮要建任务/提醒：直接调用 task_create 建（title 用他说的事，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。');
   }
-  return { text: parts.join('\n\n'), questions, asks, priorTurns: explicitTask ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
+  /* A-K7 规则意图路由（document/memory 分支）与歧义反问：判定结果可解释（intent.route 事件），
+     歧义时直接走规则反问，绝不硬把任务/记忆/文档服务塞给模型乱执行。 */
+  if (intent?.intent === 'document') {
+    const fmt = intent.formatHint || 'docx';
+    parts.push('【意图路由·文档】规则判定这轮要产出文档（格式倾向：' + fmt + '）。必须调用 generate_document 工具直接生成文件交付：标题取他说的事，正文从这句话、上下文和记忆里组织。不要只口头回答、不要反问“要不要生成”，也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个）。');
+  }
+  if (intent?.intent === 'memory') {
+    const kind = intent.memoryKind === 'taboo'
+      ? '这类「别推荐/别再提」会按偏好记下来，之后不再主动提'
+      : '这句话里关于你的情况/偏好会记下来';
+    parts.push('【意图路由·记忆】规则判定这轮是记记忆：' + kind + '。自然确认一句即可，不要解释技术细节。');
+  }
+  if (intent?.decision === 'ask' && Array.isArray(intent.asks) && intent.asks.length) {
+    // 歧义反问覆盖六缺件问题：只问“这轮到底要做什么”，不混入字段追问。
+    questions = intent.asks.slice(0, 3);
+    asks = [];
+  }
+  return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
 export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking }) {
@@ -160,8 +180,15 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   }
 
   const persona = systemPrompt();
-  const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory);
-  const tools = noTools || questions.length ? undefined : TOOLS;
+  /* A-K7 规则意图路由：以本轮（最后一条 user 消息）为输入先判意图，再决定工具开关与引导。
+     判定结果随回复对象返回，generateReply 以 intent.route 事件透出（可解释）。 */
+  const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
+  const intent = routeIntent(lastUser && lastUser.content);
+  const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory, intent);
+  /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
+     “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
+  const needsTools = intent?.intent === 'task' || intent?.intent === 'document';
+  const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
   let context = fitChatContext({ persona: guidance ? persona + '\n\n' + guidance : persona, history, memory, tools });
@@ -173,12 +200,20 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   if (!context.ok) {
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
   }
-  const rule = questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1';
-  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking };
+  /* A-K7：歧义反问不依赖 TOMORROW_CHAT_RULE_CLARIFICATIONS 开关——判断不了就必须先问，绝不硬走。 */
+  const rule = (questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1') ||
+    (intent?.decision === 'ask' && questions.length > 0);
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, tools, included, questions, toolContext, thinking } = reply;
+  /* A-K7 路由结果可解释：intent.route 事件携带 decision/reasonCode/reason（规则 id + 中文理由）。
+     普通聊天（chat.plain）不额外发事件——既保证“不误路由”时事件序列与冻结契约完全一致，
+     也让前端只按非聊天判定渲染“判定胶囊”；前端当前忽略未知事件，不会受影响。 */
+  if (reply.intent && (reply.intent.intent !== 'chat' || reply.intent.decision === 'ask')) {
+    try { emit('intent.route', { ...reply.intent }); } catch { /* 观察事件失败不阻断生成 */ }
+  }
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     /* 结构化提问（对齐 today 问卷式选择卡）：把 asks 单独发事件，前端渲染选项卡 */

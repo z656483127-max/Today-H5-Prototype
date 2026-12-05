@@ -1125,5 +1125,12 @@
     "responsibility": "// P1 主动开口接线：POST /api/tomorrow/proactive/ask //   会话校验（ownerWriteSession：demo x-p5-session / authn 账号 cookie，同一入口）→ 调 evaluateProactive //   （L2 纯评估：候选 + O14 克制判定，不写盘、不派发、不 bump 配额）→ 返回评估 JSON。",
     "evidenceLine": 9,
     "evidence": "import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';"
+  },
+  {
+    "file": "server/tomorrow/intentRouter.js",
+    "layer": "shared-contract",
+    "responsibility": "// A-K7 规则意图路由：纯函数零依赖判定聊天输入意图（task/memory/document/chat，歧义 ask 反问）， // 被 chat/reply（L2 判定引导与工具开关）与聊天入口链消费——同 dueTime 归 shared-contract。",
+    "evidenceLine": 8,
+    "evidence": "const SAFE = (text) => String(text ?? '').trim().slice(0, 500);"
   }
 ]

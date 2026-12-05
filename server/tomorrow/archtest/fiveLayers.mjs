@@ -75,6 +75,9 @@ additions.set('app/api/tomorrow/skills/route.js', 2);
 // 2026-12-03 既有漏登记补齐：documents 可视化 HTML 渲染器属 L4（与 documents 六模块同层）。
 // 该文件自 245433a 起存在但未登记，导致五层门禁报“新增运行时模块需要归层”。
 additions.set('server/tomorrow/documents/htmlVisual.js', 4);
+// A-K7 规则意图路由（2026-12-04）：纯判定、零依赖，同时被 L5 聊天入口链（chat/reply L2 判定引导）
+// 与路由层消费——同 dueTime/conditionEngine 归 shared-contract（无新增跨级边）。
+additions.set('server/tomorrow/intentRouter.js', 'shared-contract');
 // 2026-12-03 文档生成（移植自 xagent documents）+ 反问工具：
 // documents 六模块属 L4 更新层（渲染产物交 L5 下载，不读 L1/L2）；askUser 归 L2 判断层（结构化反问）。
 additions.set('server/tomorrow/documents/zip.js', 4);
