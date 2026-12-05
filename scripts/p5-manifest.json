@@ -320,7 +320,8 @@
     "lib/chat-handoff-ui.test.mjs",
     "server/tomorrow/artifact-gate-unified.test.mjs",
     "server/tomorrow/purge-archive.test.mjs",
-    "lib/chat-route-failed-ui.test.mjs"
+    "lib/chat-route-failed-ui.test.mjs",
+    "server/tomorrow/h5-source-probe-errors.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -532,6 +533,7 @@
     "server/tomorrow/growthSignals.test.mjs": "a69a0c0e96feaa885d5da805df054bc3768f6d377671a385eb262158369f455d",
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
     "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
+    "server/tomorrow/h5-source-probe-errors.test.mjs": "5ef0adc2584289f50d607aeb50fca253296154fed3cc5bc8fcee9cdc52dec14c",
     "server/tomorrow/hot.test.mjs": "80ef4282039a0d92a4ae574226611060a5e5cde05cfb209a09aff9ea9a02cb43",
     "server/tomorrow/insightBoard.test.mjs": "efbd6c9cfd1b74bb2cc0507ef7de89f6fcd1bc923cb0b6c921e71b01ae8f8267",
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
@@ -665,5 +667,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2855
+  "cases": 2857
 }
