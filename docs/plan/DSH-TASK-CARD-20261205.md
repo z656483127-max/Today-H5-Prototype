@@ -25,6 +25,7 @@
 
 ## 卡 D5 · 完整环境全量回归（阻塞项，请优先）
 - 在有 `node_modules` 的环境跑 `npm run test:p5`，贴出 `# tests/# pass/# fail`。
+- 同时单独跑 `node --test server/tomorrow/archtest/*.test.mjs`（沙箱缺 next 跑不了），贴出结果；这是分层结论的官方依据。
 - 验收：fail = 0；若非 0，贴出失败名单，我来判定是否与本分支改动有关（沙箱基线 160 个失败均为缺依赖，须在完整环境复核为 0）。
 
 ## 不要碰
