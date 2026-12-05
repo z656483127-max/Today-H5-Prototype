@@ -171,6 +171,30 @@ app.prepare().then(() => {
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
 
+  // 早晚简报定时任务（DSH 2026-12-05 第4轮）：仅 MANAGE_BYPASS=1 或 BRIEF_JOBS=1 时启动；
+  // 每 60s 检查本地 08:00（早报）/ 21:00（晚报）窗口，调用 briefJobs.runBriefJobsTick 直接生成，
+  // 不经 HTTP（部署入口少一份 token/路由依赖）。幂等由 store.lastRunDay 保证：
+  // 同一天同 actor 同 kind 只生成一次——重复 tick、进程重启后重跑都命中 duplicate:true 不重复写。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.BRIEF_JOBS === '1') {
+    const briefTick = () => {
+      Promise.all([
+        import('./server/tomorrow/application/briefJobs.js'),
+        import('./server/tomorrow/pushGuardian.js').catch(() => null),
+      ]).then(([briefJobs, guardian]) => {
+        let actors = [];
+        try { actors = guardian && typeof guardian.listActors === 'function' ? guardian.listActors(process.env) : []; } catch (_) { actors = []; }
+        const tick = briefJobs.runBriefJobsTick({ now: Date.now(), env: process.env, actors });
+        if (tick.skipped === 'out_of_window') return;
+        console.log(`[guardian] 早晚简报（${tick.kind}）：actors=${actors.length} 新生成=${tick.generated} 幂等=${tick.duplicates} 跳过=${tick.skipped} 失败=${tick.failed}`);
+      }).catch((err) => {
+        console.log(`[guardian] 早晚简报调度失败：${err && err.message ? err.message : err}`);
+      });
+    };
+    setInterval(briefTick, 60 * 1000).unref();
+    briefTick();
+    console.log('[guardian] 早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS；窗口 08:00/21:00，store lastRunDay 幂等）');
+  }
+
   server.listen(port, hostname, () => {
     console.log(`> Tomorrow ready on http://${hostname}:${port}（/api/voice/ws → ${VOICE_BRIDGE}）`);
   });
