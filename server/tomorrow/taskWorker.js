@@ -28,7 +28,10 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   if (backoffOn && taskId && typeof taskStore.tasks.get === 'function') {
     let peek = null;
     try { peek = taskStore.tasks.get(taskId); } catch { peek = null; }
-    const retryAt = peek && peek.status === 'queued' && peek.result && Number(peek.result.retryAt);
+    // sqlite 的 get 返回已解析的 result；json 后端返回原始行（result_json 字符串）——两种形状都读，避免 json 后端退避静默失效。
+    let peekResult = peek && peek.result;
+    if (!peekResult && peek && typeof peek.result_json === 'string') { try { peekResult = JSON.parse(peek.result_json); } catch { peekResult = null; } }
+    const retryAt = peek && peek.status === 'queued' && peekResult && Number(peekResult.retryAt);
     if (Number.isFinite(retryAt) && retryAt > nowMs()) return { ok: true, claimed: false, backoff: true, retryAt };
   }
   const t = taskStore.tasks.claimQueued({ now: nowMs(), leaseMs, workerId, taskId, maxAttempts });

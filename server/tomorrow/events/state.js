@@ -1,19 +1,16 @@
 // 全局状态落库（期三）：G4-G8 按天分键写 tomorrow_day_state
 // 依据：施工任务书 §四。现算字段（G1 情境/G2 负载/G3 安静/G9 重要事件）不落库（GET 零写入红线）。
 // bodyState/mood 按定稿：仅亲口说（识别「没睡好/累/头疼/不舒服」自述），不是推测情绪（推测= L4 红线）。
-import path from 'node:path';
 import { localDayKey } from './identity.js';
 import { createMemoryStore } from '../memory.js';
+import { ensureSqlite } from '../../store/sqlite.js';
 
-const DATA_DIR = process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data');
 
+// 共享连接只能由 store 层创建并完成配置（WAL/foreign_keys/迁移）——此处不得自行开库：
+// 先于 store 调用时自开的裸连接会被发布成全局共享连接，导致整个进程 foreign_keys=OFF 且缺表。
 function getDb() {
-  if (globalThis.__todaySqlite) return globalThis.__todaySqlite;
-  const DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync;
-  const db = new DatabaseSync(path.join(DATA_DIR, 'app.sqlite'));
-  db.exec('PRAGMA busy_timeout = 3000');
-  globalThis.__todaySqlite = db;
-  return db;
+  // 已有共享连接（store 已建，或测试注入的夹具连接）→ 原样复用；没有 → 经 store 层创建并配置，不自行开库。
+  return globalThis.__todaySqlite || ensureSqlite();
 }
 
 // 写一个字段（UPSERT，按天分键）

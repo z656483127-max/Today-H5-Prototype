@@ -303,6 +303,10 @@
     "server/tomorrow/task-reaper.test.mjs",
     "server/tomorrow/taskWorker-maxattempts-gate.test.mjs",
     "server/tomorrow/taskWorker-backoff.test.mjs",
+    "server/tomorrow/taskWorker-backoff-json.test.mjs",
+    "server/tomorrow/env-registry.test.mjs",
+    "server/tomorrow/events-state-shared-db.test.mjs",
+    "server/tomorrow/sqlite-opener-ratchet.test.mjs",
     "server/tomorrow/prompt-prefix-cache.test.mjs",
     "server/tomorrow/chat-handoff-loop.test.mjs",
     "server/tomorrow/chat-tool-loop.test.mjs",
@@ -486,8 +490,10 @@
     "server/tomorrow/dynamicLayout.test.mjs": "f9348bd69f6bc19cfbe94e90c1658e3594f399e647e211adfea2c46d171aa5af",
     "server/tomorrow/dynamics/dynamics.test.mjs": "c15eabcec9e4aaf87bd172a7e07ce56a8368f104a0ce2900f6bc53ba28e6c45f",
     "server/tomorrow/engagementQuota.test.mjs": "c98d56bca1f80936e6d5d5b7b412256ab20ab7eef3dcc8b57b1890fa885bf98e",
+    "server/tomorrow/env-registry.test.mjs": "30f1ebabda77524b21d50df448a0f4380a4314d11ef9bb56e2edf9a389c25b83",
     "server/tomorrow/error-envelope.test.mjs": "5e3a3d8168a28a6ee8983b98e09e2c6c33bc0472dc814d5f5ff19ed63e44dd65",
     "server/tomorrow/evals.test.mjs": "e44439f15ae8f9f80e51b30c10134cbaf174ce2b02c041e0545070fbc461b2c3",
+    "server/tomorrow/events-state-shared-db.test.mjs": "f77c53b5b573121817a9265776f11aa76326d61309d14f0b2d466030dfacb311",
     "server/tomorrow/events/counts.test.mjs": "baf8fd756c31401a9384f714383dceb193f38a3701c607793339edfe625e30d2",
     "server/tomorrow/events/depth.test.mjs": "1d868fe0528efe53ae81c4ac683dbbd99dba65814f8999283069c5f0cc1e0583",
     "server/tomorrow/events/feedbackProjection.test.mjs": "66572f0a777a2581ca1c7cc5530d79b1e89698eb3963514c8b97cf8172b57192",
@@ -623,6 +629,7 @@
     "server/tomorrow/signalExtract.test.mjs": "8aa50b8326e90fb79ece826e40184864e98d363127ceea266c0abc31e2e3ee81",
     "server/tomorrow/skills/skills.test.mjs": "9e734ea242d8f6ab06d258b1d63675608add8f123673fc68a98dbde7604bca45",
     "server/tomorrow/slowLoop.test.mjs": "cf8ca8269cf295bf7d32975ee3196f7d4746d554f7599a3eb4eb85c79868bceb",
+    "server/tomorrow/sqlite-opener-ratchet.test.mjs": "753e38a2bfe3a8c34c1bd2d4dc6c372b95a19df0b6be7d73b53eb29504440f38",
     "server/tomorrow/storage-ownership.test.mjs": "f2140c844b99dabaab6a2c4775e276ce8187edacf3415b5b84ee5743662bb1eb",
     "server/tomorrow/store-feedback.test.mjs": "370659fbf9b7c13e6d9aa5992e7cd72cb1d7f0ca4345e7d5a3a2f6ed67a708c3",
     "server/tomorrow/store-profile-citations.test.mjs": "e9c5798ccac4948d9291af50a2cad2e43e0b1de8225167603509040837560771",
@@ -638,6 +645,7 @@
     "server/tomorrow/task-reaper.test.mjs": "99b7a3b2f39b04e1cc2c152f71fd41f3feb2b5ed6900a08fec430369abb10c51",
     "server/tomorrow/taskDisposition.test.mjs": "6a72c8ceafb18b44a6b676a69cb53d720d8b30423abc01dd1bace5fc69d93960",
     "server/tomorrow/taskWorker-attempts.test.mjs": "5692461b00d6f5c43312fcd4062a091db6f7df968c213ef5e80fb19808304beb",
+    "server/tomorrow/taskWorker-backoff-json.test.mjs": "5af1eea9993c29fcf9e0e57bfcf0dd0af3432c3901c542699bee1ddc080f292f",
     "server/tomorrow/taskWorker-backoff.test.mjs": "c6bf96e8afc5f62ad94d3747147ef993cc5cadfc21a7211bff7e190d3ea30d27",
     "server/tomorrow/taskWorker-maxattempts-gate.test.mjs": "edfbcf907200ffa685b146d08e94aeedca1428868d1813681f04f82fbc67f0a9",
     "server/tomorrow/textTruncate.test.mjs": "10ca336d9b6e2804f80d02ebc2ca5d99a298cce8c3e7488cad16b03045e4a706",
@@ -652,6 +660,5 @@
     "server/tomorrow/worker-heartbeat.test.mjs": "0b4545ee0fbf65a52af4d12f58d7a0e7bdb17b3f5e46767af536488d58f1ac0e",
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
-  },
-  "cases": 2838
+  }
 }
