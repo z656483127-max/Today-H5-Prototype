@@ -27,7 +27,50 @@ export function loadDb() {
 
 export function saveDb(db) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), 'utf8');
+  const written = persistStateAtomic(DB_PATH, db);
+  if (!written.ok) throw Object.assign(new Error(written.message || 'json store write failed'), { code: 'storage_error' });
+}
+
+// 接缝③+①（JSON 侧）：任务内容权威版本契约与 sqlite 对齐。
+// version=内容权威版本（create/迁移基线=1；name/description 变化、result/checkpoint 内容变化时 +1）；
+// updatedAt=最近一次写入时间（只作元数据，不参与版本语义；读取/心跳/租约不触碰）。
+// 关键约束：读取路径（get/list）与 GET 派生读永远不补写 version —— 旧行必须先显式迁移。
+const TASK_VERSION_BACKUP_DIR = path.join(DATA_DIR, 'backups');
+
+function validTaskVersion(value) { return Number.isSafeInteger(value) && value >= 1; }
+
+// 结构化内容稳定比较：对象键递归排序、数组顺序保留；不可序列化输入视为“不同”。
+// 小标量字段直接 ===；只有 checkpoint/result 这类结构化结果才需要此规范化。
+function canonicalJsonValue(value) {
+  const walk = (x) => {
+    if (x === null || typeof x === 'string' || typeof x === 'boolean') return x;
+    if (typeof x === 'number' && Number.isFinite(x)) return x;
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === 'object' && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null)) {
+      const out = {};
+      for (const key of Object.keys(x).sort()) { if (x[key] === undefined) continue; out[key] = walk(x[key]); }
+      return out;
+    }
+    throw new Error('unsupported_json_value');
+  };
+  return JSON.stringify(walk(value));
+}
+
+function sameStructuredJson(storedJson, value) {
+  if (storedJson == null) return value == null;
+  try { return canonicalJsonValue(JSON.parse(storedJson)) === canonicalJsonValue(value); } catch { return false; }
+}
+
+function taskVersionOf(task) { return validTaskVersion(task?.version) ? task.version : null; }
+function findTaskById(db, id) { return (db.tasks || []).find((task) => task && task.id === id) || null; }
+function findLeasedTask(db, { taskId, leaseToken, now }) {
+  return (db.tasks || []).find((task) => task && task.id === taskId && task.lease_token === leaseToken && task.status === 'running' && task.lease_until >= now) || null;
+}
+// 承接 CAS 选参：优先第 4 参数 options，其次 patch.expectedVersion；未提供则不做 CAS（内部调用）。
+function expectedVersionOfTaskPatch(patch, options) {
+  if (options && Object.hasOwn(options, 'expectedVersion')) return options.expectedVersion;
+  if (patch && Object.hasOwn(patch, 'expectedVersion')) return patch.expectedVersion;
+  return undefined;
 }
 
 // 首次启动用 A 级 fixture 灌库
@@ -71,6 +114,52 @@ export function seedIfEmpty() {
 
 function mapFrozenRun(r) {
   return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
+}
+
+// 显式版本迁移：为旧任务建立 1 号内容基线，保留已有合法版本。
+// 约束：写锁内先备份、再原子写、写后校验；幂等可重复（无待迁移行时不写不备份）。
+// 读取路径不调用本函数（GET 零补写）；JSON 后端在 store 模块初始化时调用一次，也可显式重调。
+export function migrateTaskVersions() {
+  const at = new Date().toISOString();
+  try {
+    if (!fs.existsSync(DB_PATH)) return { ok: true, migrated: 0, alreadyMigrated: true, backupPath: null, at };
+    return withFileLock(DB_PATH, () => {
+      let raw;
+      try { raw = fs.readFileSync(DB_PATH, 'utf8'); } catch (error) { return { ok: false, code: 'storage_error', message: String(error?.message || error), at }; }
+      let db;
+      try { db = JSON.parse(raw); } catch { return { ok: false, code: 'invalid_json', at }; }
+      if (!db || typeof db !== 'object' || Array.isArray(db)) return { ok: false, code: 'invalid_shape', at };
+      const tasks = Array.isArray(db.tasks) ? db.tasks : [];
+      const legacy = tasks.filter((task) => !task || typeof task !== 'object' || !validTaskVersion(task.version));
+      if (!legacy.length) return { ok: true, migrated: 0, alreadyMigrated: true, backupPath: null, at };
+      // 备份先于任何写入：备份失败即放弃迁移，原文件保持原样。
+      fs.mkdirSync(TASK_VERSION_BACKUP_DIR, { recursive: true });
+      const backupPath = path.join(TASK_VERSION_BACKUP_DIR, path.basename(DB_PATH) + '.task-version-' + at.replace(/[:.]/g, '-') + '-' + Math.random().toString(36).slice(2, 8) + '.bak');
+      try { fs.copyFileSync(DB_PATH, backupPath, fs.constants.COPYFILE_EXCL); } catch (error) { return { ok: false, code: 'backup_failed', message: String(error?.message || error), at }; }
+      let migrated = 0;
+      for (const task of legacy) { if (task && typeof task === 'object') { task.version = 1; migrated += 1; } }
+      const written = persistStateAtomic(DB_PATH, db);
+      if (!written.ok) return { ok: false, code: 'storage_error', message: written.message || 'write failed', backupPath, at };
+      // 可重复/可校验：迁移后所有任务行都必须持有合法版本；否则如实失败（备份仍在）。
+      let verify = null;
+      try { verify = JSON.parse(fs.readFileSync(DB_PATH, 'utf8')); } catch { verify = null; }
+      if (!verify || !Array.isArray(verify.tasks) || verify.tasks.some((task) => !validTaskVersion(task?.version))) return { ok: false, code: 'verify_failed', backupPath, at };
+      return { ok: true, migrated, alreadyMigrated: false, backupPath, at };
+    }, { waitMs: 2000 });
+  } catch (error) {
+    return { ok: false, code: 'storage_error', message: String(error?.message || error), at };
+  }
+}
+
+// 仅当 JSON 是实际选中的后端时才在 store 初始化时迁移（默认 sqlite 模式不写 JSON 文件）。
+// 读取路径绝不触发迁移；显式调用 migrateTaskVersions() 可随时重试。
+function jsonBackendSelected() {
+  if (process.env.STORE_BACKEND === 'json') return true;
+  if (process.env.STORE_BACKEND) return false;
+  try { return !(process.getBuiltinModule && process.getBuiltinModule('node:sqlite')?.DatabaseSync); } catch { return true; }
+}
+if (jsonBackendSelected()) {
+  try { migrateTaskVersions(); } catch { /* 存储不可用时不阻断读取；显式迁移可重试 */ }
 }
 
 export const jsonStore = {
@@ -216,11 +305,12 @@ export const jsonStore = {
         const previous = db.tasks.find(task => task.id === taskId);
         if (previous?.status === 'failed') {
           Object.assign(previous, { status: 'queued', result_json: null, lease_until: null, lease_token: null, worker_id: null });
+          if (!validTaskVersion(previous.version)) previous.version = 1; // 写路径补基线（非内容推进）
         }
         if(!db.tasks.some(task=>task.id===taskId))db.tasks.push({
           object:'task',id:taskId,name:queuedTask.name,description:queuedTask.description,
           status:'queued',taskType:'plan',labels:['tomorrow-plan'],outputFiles:[],
-          conversationId:null,threadId:null,createdAt:now,
+          conversationId:null,threadId:null,createdAt:now,version:1,updatedAt:now,
         });
       }
       run.status='executing';
@@ -245,77 +335,145 @@ export const jsonStore = {
     list: () => { const db = seedIfEmpty(); return db.feedbacks; },
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt }) => {
-      const db = seedIfEmpty();
-      if (!db.tasks) db.tasks = [];
-      const row = { object: 'task', id, conversationId, name, description, status, taskType, threadId, labels: labels || [], outputFiles: outputFiles || [], createdAt: createdAt || new Date().toISOString() };
-      const i = db.tasks.findIndex((x) => x.id === id);
-      if (i >= 0) return { ok: true, id, created: false }; // 不覆写用户编辑
-      db.tasks.push(row);
-      saveDb(db);
-      return { ok: true, id, created: true };
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, dueAt, version, updatedAt, ownerId = null }) => {
+      // ownerId 仅为与 sqlite StorePort 形状兼容；JSON 后端无 owner 分区。
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        db.tasks ||= [];
+        const existing = findTaskById(db, id);
+        if (existing) return { ok: true, id, created: false, version: taskVersionOf(existing) }; // 不覆写用户编辑/已有合法版本
+        const now = createdAt || new Date().toISOString();
+        // 接缝③+①：create 默认 1 号内容基线；显式合法 version 保留，非法回落 1（与 sqlite 一致）。
+        const safeVersion = validTaskVersion(version) ? version : 1;
+        const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
+        const row = { object: 'task', id, conversationId, name, description, status, taskType, threadId, labels: labels || [], outputFiles: outputFiles || [], createdAt: now, version: safeVersion, updatedAt: updatedAt || now };
+        if (safeDue !== null) row.dueAt = safeDue;
+        db.tasks.push(row);
+        saveDb(db);
+        return { ok: true, id, created: true, version: safeVersion };
+      }, { waitMs: 2000 });
     },
     get: (id) => { const db = seedIfEmpty(); return (db.tasks || []).find((x) => x.id === id) || null; },
     claimQueued: (opts = {}) => {
-      const db = seedIfEmpty();
-      const now = Number.isFinite(opts.now) ? opts.now : Date.now();
-      const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
-      const workerId = opts.workerId || 'w1';
-      const taskId = opts.taskId;
-      const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
-      if (!t) return null;
-      t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.lease_token = randomUUID(); t.worker_id = workerId;
-      saveDb(db); return { ...t };
+      // 认领只迁移状态/租约，不推进内容版本；写锁内读取避免与并发认领重复。
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+        const leaseMs = Number.isFinite(opts.leaseMs) && opts.leaseMs > 0 ? opts.leaseMs : 60000;
+        const workerId = opts.workerId || 'w1';
+        const taskId = opts.taskId;
+        const t = (db.tasks || []).find((x) => (taskId ? x.id === taskId : true) && (x.status === 'queued' || x.status === 'running') && (!x.lease_until || x.lease_until < now));
+        if (!t) return null;
+        t.status = 'running'; t.attempt = (t.attempt || 0) + 1; t.lease_until = now + leaseMs; t.lease_token = randomUUID(); t.worker_id = workerId;
+        saveDb(db); return { ...t };
+      }, { waitMs: 2000 });
     },
     heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
-      const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
-      if (!t) return { ok: false };
-      t.lease_until = now + leaseMs; saveDb(db); return { ok: true };
+      // 心跳只续租约，不推进内容版本、不写 updatedAt（与 sqlite 对齐）。
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
+        if (!t) return { ok: false };
+        t.lease_until = now + leaseMs; saveDb(db); return { ok: true };
+      }, { waitMs: 2000 });
     },
     checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
-      const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
-      if (!t) return { ok: false };
-      t.checkpoint_json = JSON.stringify(data); saveDb(db); return { ok: true };
+      // checkpoint 是内容写入 → 内容变化时权威版本 +1；同值不写、版本不变（与 sqlite 对齐）。
+      if (data === undefined) return { ok: true, changed: false };
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = findLeasedTask(db, { taskId, leaseToken, now });
+        if (!t) return { ok: false };
+        const changed = !sameStructuredJson(t.checkpoint_json ?? null, data);
+        if (!changed) return { ok: true, changed: false, version: taskVersionOf(t) };
+        t.checkpoint_json = JSON.stringify(data);
+        t.version = validTaskVersion(t.version) ? t.version + 1 : 1;
+        t.updatedAt = new Date().toISOString();
+        saveDb(db); return { ok: true, changed: true, version: t.version };
+      }, { waitMs: 2000 });
     },
     finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
-      const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === taskId && x.lease_token === leaseToken && x.status === 'running' && x.lease_until >= now);
-      if (!t) return { ok: false };
-      t.status = status; t.result_json = result ? JSON.stringify(result) : null; t.lease_until = null; t.lease_token = null; t.worker_id = null;
-      saveDb(db); return { ok: true };
+      // result（非空生成内容）变化 → 权威版本 +1；空 result 的状态回落不推进（与 sqlite 对齐）。
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = findLeasedTask(db, { taskId, leaseToken, now });
+        if (!t) return { ok: false };
+        const resultJson = result === undefined || result === null ? null : JSON.stringify(result);
+        const contentChanged = resultJson !== null && !sameStructuredJson(t.result_json, result);
+        const storeChanged = t.status !== status || (t.result_json ?? null) !== resultJson || t.lease_until != null || t.lease_token != null || t.worker_id != null;
+        if (!storeChanged) return { ok: true, changed: false, version: taskVersionOf(t) };
+        t.status = status; t.result_json = resultJson; t.lease_until = null; t.lease_token = null; t.worker_id = null;
+        if (contentChanged) t.version = validTaskVersion(t.version) ? t.version + 1 : 1;
+        else if (!validTaskVersion(t.version)) t.version = 1;
+        t.updatedAt = new Date().toISOString();
+        saveDb(db); return { ok: true, changed: contentChanged, version: taskVersionOf(t) };
+      }, { waitMs: 2000 });
     },
-    update: (id, patch) => {
-      const db = seedIfEmpty();
-      const t = (db.tasks || []).find((x) => x.id === id);
-      if (!t) return { ok: false, error: 'not found' };
-      if (patch.name !== undefined) t.name = patch.name;
-      if (patch.status !== undefined) t.status = patch.status;
-      if (patch.description !== undefined) t.description = patch.description;
-      if (patch.disposition !== undefined && patch.disposition !== t.disposition) {
-        if (patch.disposition === 'done') t.completedAt = new Date().toISOString();
-        else delete t.completedAt;
-        t.disposition = patch.disposition;
+    update: (id, patch, ownerId = null, options = {}) => {
+      const input = patch && typeof patch === 'object' ? patch : {};
+      const expectedVersion = expectedVersionOfTaskPatch(input, options);
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, code: 'invalid_expected_version', status: 400, id };
       }
-      // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null）。
-      for (const key of ['dueAt', 'freshUntil']) {
-        if (patch[key] === undefined) continue;
-        if (patch[key] !== null && !Number.isFinite(patch[key])) continue;
-        t[key] = patch[key];
-      }
-      saveDb(db);
-      return { ok: true, id };
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        db.tasks ||= [];
+        const t = findTaskById(db, id);
+        if (!t) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
+        const currentVersion = taskVersionOf(t);
+        // CAS 先于同值判定：陈旧 expectedVersion 即使内容相同也必须 409，不能用同值绕过。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, code: 'task_version_unavailable', status: 409, id };
+          if (expectedVersion !== currentVersion) return { ok: false, code: 'version_conflict', status: 409, id, currentVersion };
+        }
+        const now = new Date().toISOString();
+        let contentChanged = false;
+        let changed = false;
+        if (input.name !== undefined) {
+          if (input.name === null) return { ok: false, code: 'invalid_input', status: 400, id, error: 'name cannot be null' };
+          if (t.name !== input.name) { t.name = input.name; contentChanged = true; changed = true; }
+        }
+        if (input.description !== undefined && t.description !== input.description) { t.description = input.description; contentChanged = true; changed = true; }
+        if (input.status !== undefined && t.status !== input.status) { t.status = input.status; changed = true; }
+        if (input.disposition !== undefined && input.disposition !== t.disposition) {
+          t.disposition = input.disposition;
+          if (input.disposition === 'done') t.completedAt = now; else delete t.completedAt;
+          changed = true;
+        }
+        // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null；null 按契约清空）。
+        for (const key of ['dueAt', 'freshUntil']) {
+          if (input[key] === undefined) continue;
+          if (input[key] !== null && !Number.isFinite(input[key])) continue;
+          if (t[key] !== input[key]) { t[key] = input[key]; changed = true; }
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        if (contentChanged) t.version = validTaskVersion(t.version) ? t.version + 1 : 1;
+        else if (!validTaskVersion(t.version)) t.version = 1;
+        t.updatedAt = now;
+        saveDb(db);
+        return { ok: true, id, changed: true, contentChanged, version: taskVersionOf(t) };
+      }, { waitMs: 2000 });
     },
-    remove: (id) => { const db = seedIfEmpty(); const before = (db.tasks || []).length; db.tasks = (db.tasks || []).filter((x) => x.id !== id); if (db.tasks.length !== before) saveDb(db); return { ok: true, removed: db.tasks.length !== before }; },
+    remove: (id) => {
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const before = (db.tasks || []).length;
+        db.tasks = (db.tasks || []).filter((x) => x.id !== id);
+        const removed = db.tasks.length !== before;
+        if (removed) saveDb(db);
+        return { ok: true, removed };
+      }, { waitMs: 2000 });
+    },
     receipts: {
       create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt }) => {
-        const db = seedIfEmpty();
-        if (!db.receipts) db.receipts = [];
-        const i = db.receipts.findIndex((x) => x.id === id);
-        const row = { id, task_id: taskId, attempt, lease_token: leaseToken, operation_id: operationId, status, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString() };
-        if (i >= 0) db.receipts[i] = row; else db.receipts.push(row);
-        saveDb(db); return { ok: true, id };
+        return withFileLock(DB_PATH, () => {
+          const db = seedIfEmpty();
+          if (!db.receipts) db.receipts = [];
+          const i = db.receipts.findIndex((x) => x.id === id);
+          const row = { id, task_id: taskId, attempt, lease_token: leaseToken, operation_id: operationId, status, result_ref: resultRef, error, created_at: createdAt || new Date().toISOString() };
+          if (i >= 0) db.receipts[i] = row; else db.receipts.push(row);
+          saveDb(db); return { ok: true, id };
+        }, { waitMs: 2000 });
       },
       listByTask: (taskId) => {
         const db = seedIfEmpty();

@@ -160,6 +160,53 @@ function mapFrozenRun(r) {
   return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
 }
 
+// 接缝③+①（sqlite 侧）：任务内容权威版本契约。
+// version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容变化时 +1），
+// updated_at=写入时间（只作元数据；读取/心跳/租约不触碰）。
+// 同值写：事务内读最新行 → 规范化比较 → 只有真实变化才写；同值返回 changed:false 且版本不变。
+function validTaskVersion(value) { return Number.isSafeInteger(value) && value >= 1; }
+
+// 结构化内容稳定比较：对象键递归排序、数组顺序保留；不可序列化输入视为“不同”。
+function canonicalJsonValue(value) {
+  const walk = (x) => {
+    if (x === null || typeof x === 'string' || typeof x === 'boolean') return x;
+    if (typeof x === 'number' && Number.isFinite(x)) return x;
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === 'object' && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null)) {
+      const out = {};
+      for (const key of Object.keys(x).sort()) { if (x[key] === undefined) continue; out[key] = walk(x[key]); }
+      return out;
+    }
+    throw new Error('unsupported_json_value');
+  };
+  return JSON.stringify(walk(value));
+}
+
+function sameStructuredJson(storedJson, value) {
+  if (storedJson == null) return value == null;
+  try { return canonicalJsonValue(JSON.parse(storedJson)) === canonicalJsonValue(value); } catch { return false; }
+}
+
+// 承接 CAS 选参：优先第 4 参数 options，其次 patch.expectedVersion；未提供则不做 CAS（内部调用）。
+function expectedVersionOfTaskPatch(patch, options) {
+  if (options && Object.hasOwn(options, 'expectedVersion')) return options.expectedVersion;
+  if (patch && Object.hasOwn(patch, 'expectedVersion')) return patch.expectedVersion;
+  return undefined;
+}
+
+// 任务写事务：BEGIN IMMEDIATE 内读最新值、比较、写；异常回滚，不留半写。
+function withWriteTx(db, work) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
+}
+
 export { ensure as ensureSqlite };
 
 export const sqliteStore = {
@@ -327,8 +374,8 @@ export const sqliteStore = {
       try {
         const r=db.prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND owner_id IS ? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,ownerId,draftVersion);
         const ok=Number(r.changes)===1;
-        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,'queued','plan',?,'[]',?,?) ON CONFLICT(id) DO NOTHING")
-          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId);
+        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id,updated_at) VALUES (?,?,?,'queued','plan',?,'[]',?,?,?) ON CONFLICT(id) DO NOTHING")
+          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId,new Date().toISOString());
         if (ok && queuedTask) {
           // Explicit Run retry reuses the failed task and preserves attempt history.
           db.prepare("UPDATE tasks SET status='queued',result_json=NULL,lease_until=NULL,lease_token=NULL,worker_id=NULL WHERE id=? AND owner_id IS ? AND status='failed'")
@@ -396,16 +443,33 @@ export const sqliteStore = {
     },
     checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
       const db = ensure();
-      // 接缝③+①：checkpoint 是内容写入 → 权威版本推进；心跳（lease_until）不推进。
-      const r = db.prepare("UPDATE tasks SET checkpoint_json=?, version=version+1, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), new Date().toISOString(), taskId, leaseToken, now);
-      return { ok: Number(r.changes) > 0 };
+      // 接缝③+①：checkpoint 是内容写入 → 内容变化才推进权威版本；同值不写、版本不变；心跳（lease_until）不推进。
+      if (data === undefined) return { ok: true, changed: false };
+      return withWriteTx(db, () => {
+        const t = db.prepare("SELECT * FROM tasks WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").get(taskId, leaseToken, now);
+        if (!t) return { ok: false };
+        const changed = !sameStructuredJson(t.checkpoint_json ?? null, data);
+        if (!changed) return { ok: true, changed: false, version: t.version };
+        db.prepare("UPDATE tasks SET checkpoint_json=?, version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?")
+          .run(JSON.stringify(data), new Date().toISOString(), taskId, leaseToken, now);
+        return { ok: true, changed: true, version: validTaskVersion(t.version) ? t.version + 1 : 1 };
+      });
     },
     finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
       const db = ensure();
-      const resultJson = result ? JSON.stringify(result) : null;
-      // 接缝③+①：result（生成内容）非空 → 权威版本推进；空 result（纯状态回落）不推进。
-      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL, version=CASE WHEN ? IS NOT NULL THEN version+1 ELSE version END, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, resultJson, resultJson, new Date().toISOString(), taskId, leaseToken, now);
-      return { ok: Number(r.changes) > 0 };
+      // 接缝③+①：result（生成内容）变化 → 权威版本 +1；空/同值 result 的状态回落不推进。
+      return withWriteTx(db, () => {
+        const t = db.prepare("SELECT * FROM tasks WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").get(taskId, leaseToken, now);
+        if (!t) return { ok: false };
+        const resultJson = result === undefined || result === null ? null : JSON.stringify(result);
+        const contentChanged = resultJson !== null && !sameStructuredJson(t.result_json, result);
+        const storeChanged = t.status !== status || (t.result_json ?? null) !== resultJson || t.lease_until != null || t.lease_token != null || t.worker_id != null;
+        if (!storeChanged) return { ok: true, changed: false, version: t.version };
+        const versionAssign = contentChanged ? ', version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END' : '';
+        db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL" + versionAssign + ", updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?")
+          .run(status, resultJson, new Date().toISOString(), taskId, leaseToken, now);
+        return { ok: true, changed: contentChanged, version: contentChanged ? (validTaskVersion(t.version) ? t.version + 1 : 1) : t.version };
+      });
     },
     // H1：任务执行台账（013_task_attempts.sql）。仅新增方法，不动既有行为。
     beginAttempt: ({ taskId, attempt, workerId, leaseToken, now }) => {
@@ -440,31 +504,61 @@ export const sqliteStore = {
         id: r.id, attemptId: r.attempt_id, seq: r.seq, kind: r.kind, title: r.title, detail: r.detail, at: r.at,
       }));
     },
-    update: (id, patch, ownerId = null) => {
+    update: (id, patch, ownerId = null, options = {}) => {
       const db = ensure();
-      // Preserve unrelated worker updates. Bind the date to the actual transition in the same UPDATE.
-      const columns = ['name', 'status', 'description', 'disposition'].filter((key) => patch[key] !== undefined);
-      const assignments = columns.map((key) => key + '=?');
-      const params = columns.map((key) => patch[key]);
-      // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null），只落 tasks 两列。
-      for (const [key, column] of [['dueAt', 'due_at'], ['freshUntil', 'fresh_until']]) {
-        if (patch[key] === undefined) continue;
-        if (patch[key] !== null && !Number.isFinite(patch[key])) continue;
-        assignments.push(column + '=?');
-        params.push(patch[key]);
+      const input = patch && typeof patch === 'object' ? patch : {};
+      const expectedVersion = expectedVersionOfTaskPatch(input, options);
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, code: 'invalid_expected_version', status: 400, id };
       }
-      if (!assignments.length) return db.prepare('SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId)
-        ? { ok: true, id } : { ok: false, error: 'not found' };
-      if (patch.disposition !== undefined) {
-        assignments.push("completed_at=CASE WHEN ? IS NOT 'done' THEN NULL WHEN disposition IS 'done' THEN completed_at ELSE ? END");
-        params.push(patch.disposition, new Date().toISOString());
-      }
-      // 接缝③+①：内容字段（name/description）变化推进权威版本；status/disposition/dueAt/freshUntil 与心跳/读取不推进。
-      if (patch.name !== undefined || patch.description !== undefined) assignments.push('version=version+1');
-      assignments.push('updated_at=?');
-      params.push(new Date().toISOString());
-      const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
-      return updated.changes ? { ok: true, id } : { ok: false, error: 'not found' };
+      // 事务内读最新值 → 规范化比较 → 只写真实变化；同值返回 changed:false 且 version 不变。
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        // CAS 先于同值判定：陈旧 expectedVersion 即使内容相同也必须 409，不能用同值绕过。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, code: 'task_version_unavailable', status: 409, id };
+          if (expectedVersion !== currentVersion) return { ok: false, code: 'version_conflict', status: 409, id, currentVersion };
+        }
+        const now = new Date().toISOString();
+        const assignments = [];
+        const params = [];
+        let contentChanged = false;
+        let changed = false;
+        if (input.name !== undefined) {
+          if (input.name === null) return { ok: false, code: 'invalid_input', status: 400, id, error: 'name cannot be null' };
+          if (cur.name !== input.name) { assignments.push('name=?'); params.push(input.name); contentChanged = true; changed = true; }
+        }
+        if (input.description !== undefined && cur.description !== input.description) {
+          assignments.push('description=?'); params.push(input.description); contentChanged = true; changed = true;
+        }
+        if (input.status !== undefined && cur.status !== input.status) {
+          assignments.push('status=?'); params.push(input.status); changed = true;
+        }
+        if (input.disposition !== undefined && input.disposition !== cur.disposition) {
+          assignments.push('disposition=?'); params.push(input.disposition);
+          // 与旧 CASE 语义一致：非 done → 清空；已 done → 保留原时间；其余 → 本次时间。
+          let completedAt = null;
+          if (input.disposition === 'done') completedAt = cur.disposition === 'done' ? (cur.completed_at ?? null) : now;
+          assignments.push('completed_at=?'); params.push(completedAt);
+          changed = true;
+        }
+        // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null；null 按契约清空）。
+        for (const [key, column] of [['dueAt', 'due_at'], ['freshUntil', 'fresh_until']]) {
+          if (input[key] === undefined) continue;
+          if (input[key] !== null && !Number.isFinite(input[key])) continue;
+          if ((cur[column] ?? null) !== input[key]) { assignments.push(column + '=?'); params.push(input[key]); changed = true; }
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        // 接缝③+①：只有内容字段（name/description）变化才推进权威版本；status/disposition/dueAt/freshUntil 不推进。
+        if (contentChanged) assignments.push('version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END');
+        assignments.push('updated_at=?');
+        params.push(now);
+        const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
+        if (!updated.changes) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
+        return { ok: true, id, changed: true, contentChanged, version: contentChanged ? (currentVersion === null ? 1 : currentVersion + 1) : currentVersion };
+      });
     },
     remove: (id, ownerId = null) => {
       const db = ensure();
