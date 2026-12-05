@@ -311,7 +311,10 @@
     "server/tomorrow/ds-memory-confidence.test.mjs",
     "lib/llm-circuit-retry.test.mjs",
     "lib/chat-loop-ui.test.mjs",
-    "lib/card-actions-confirm-ui.test.mjs"
+    "lib/card-actions-confirm-ui.test.mjs",
+    "lib/chat-handoff-ui.test.mjs",
+    "server/tomorrow/artifact-gate-unified.test.mjs",
+    "server/tomorrow/purge-archive.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -320,6 +323,7 @@
     "lib/admission-structured-extract.test.mjs": "29b1a4043a82eeffb876a5187a99da13e6b1b3900eb0fe0a3b979eb348bf0643",
     "lib/card-actions-confirm-ui.test.mjs": "a6c403d5a1b5d3caa5127fd1bfe54f7e6a2d818dd6f5e9a18ea8f59671d7684a",
     "lib/chat-guard-g7.test.mjs": "10c9a980c2acaac7f788d8ada6230c2c4834ed2464b1758972f499fa2eafa2af",
+    "lib/chat-handoff-ui.test.mjs": "a46a9fc9226852f0ace74f3fd0365f6b167609a2845a65bc2162269a5f6e57d1",
     "lib/chat-loop-ui.test.mjs": "bc2e7bc27b1d097abe8065843abdd25c16b8fa77c771bf16256dfa1ae84b3cde",
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
@@ -373,6 +377,7 @@
     "server/tomorrow/archtest/fiveLayers.test.mjs": "8ce855d55ec68ac70dd8c856946267e09a1c6997119a6e098ec5c5eb50a57102",
     "server/tomorrow/archtest/layerReview.test.mjs": "12360dbbaa38afc1641efdf5dd46fe117becb7ab3bf3930b9eb09cd829c77993",
     "server/tomorrow/archtest/p0.test.mjs": "51bd4b6dfba086d74fe3956c1b58fd3aa49377801f1367c77bcc03dc03761a58",
+    "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
     "server/tomorrow/audit-entry-security.test.mjs": "ee3a5a308b49641d0653f9c1cdfc277cbf4f22aa30db3bc14931e79afa15aa00",
     "server/tomorrow/audit-p1a.test.mjs": "a407b541429019062cbff0d37bf49c8bc1eb2d9f3c92289cd71a3cb38a73e2dc",
     "server/tomorrow/audit-p1c.test.mjs": "6a8e5ba00fc31bda6e04ef232739816bbaa2f3019902a9f4bd295084026665f2",
@@ -516,7 +521,7 @@
     "server/tomorrow/graduation.test.mjs": "d101b1febd713249d34d36ecea478dc4cf625dff92577014818862bf9b388496",
     "server/tomorrow/growthSignals.test.mjs": "a69a0c0e96feaa885d5da805df054bc3768f6d377671a385eb262158369f455d",
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
-    "server/tomorrow/h5-source-counts.test.mjs": "4a5f8d53a96028934b3980b7c669d979b6893c005462423f8710eee1b4100506",
+    "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
     "server/tomorrow/hot.test.mjs": "80ef4282039a0d92a4ae574226611060a5e5cde05cfb209a09aff9ea9a02cb43",
     "server/tomorrow/insightBoard.test.mjs": "efbd6c9cfd1b74bb2cc0507ef7de89f6fcd1bc923cb0b6c921e71b01ae8f8267",
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
@@ -587,6 +592,7 @@
     "server/tomorrow/proactiveAsk.test.mjs": "da72ea4b0da25a8a2c286a63a20da47c7f505b0b51844a2e68c86440e1dec9a2",
     "server/tomorrow/proactiveScheduler.test.mjs": "5c3da53c667d095a0bf63c57e78b7d1fd4a2199b9e469e0d38bc66971f03b585",
     "server/tomorrow/prompt-prefix-cache.test.mjs": "f1a3c35384aee60fd06f7e389561d96cd2ba7993bcdfd601d0f005b7fdaa3e22",
+    "server/tomorrow/purge-archive.test.mjs": "8a2183c6989d89b09d788def8fedf42e0fd8f8a5cd9286f756caa3fbf969429b",
     "server/tomorrow/push-consent-boundary.test.mjs": "04288d00aa3093b3b9a6bcf7a9ed0c0411822ac2f01310108aadc04070243182",
     "server/tomorrow/push-production-chain.test.mjs": "4fdc9f2f3b1e094f7348ccd77dc272348f84a0b4753dc11d0a0adf77ac7f4e9c",
     "server/tomorrow/pushGuardian.test.mjs": "dc0a7032ed1bdda548d8615550fa07e3d4e25dc307fe6f44cce3b5426631b00f",
@@ -647,5 +653,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2825
+  "cases": 2838
 }

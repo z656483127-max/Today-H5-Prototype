@@ -9,12 +9,22 @@ import path from 'node:path';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { createCalendarStore } from '../calendarStore.js';
 
+// 北京日历日（与 feedBatches 同一口径 en-CA + Asia/Shanghai）：全站「今天」边界是北京日。
+// 修复（跨日反例）：此前用 toISOString().slice(0,10)（UTC 日界）——北京凌晨 00:30 前的事件
+// 会被算到昨天、23:59 后被算到明天，今日计数跨日错位。
+const beijingDay = (() => {
+  const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+  return (value) => {
+    const parts = Object.fromEntries(f.formatToParts(value).map((p) => [p.type, p.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  };
+})();
 function dayKeyOf(v) {
   if (v == null) return null;
   const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); /* 日历日期串本身已是日历日，原样保留 */
   const t = Date.parse(s);
-  return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
+  return Number.isFinite(t) ? beijingDay(t) : null;
 }
 
 function safeCount(fn) {
@@ -24,7 +34,7 @@ function safeCount(fn) {
 // 每源返回 { status, itemCountToday, lastCollectedAt }
 export function probeH5Sources(actor, {env=process.env, nowMs=Date.now(), readers={}}={}) {
   if(env.COLLECT_TYPES!=='1')return {enabled:false};
-  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const today = beijingDay(nowMs);
   const out = {};
   const owner = (() => { try { return storeForOwner(actor); } catch (_) { return null; } })();
   const cal = (() => { try { return createCalendarStore(); } catch (_) { return null; } })();
@@ -59,7 +69,7 @@ export function probeH5Sources(actor, {env=process.env, nowMs=Date.now(), reader
     mcp:()=>{throw Error('无已核实的账号级 MCP 清单读面；fixtures 不作为真实连接');}
   };
   for(const source of ['chat','memory','file','voice','mcp']){
-    try{if(typeof actor!=='string'||!actor.trim())throw Error('缺账号');const rows=(readers[source]??load[source])(actor);if(!Array.isArray(rows))throw Error('读面无有效清单');let count=0,last=null;for(const row of rows){const raw=row.ts??row.createdAt??row.at;const ms=typeof raw==='number'?raw:Date.parse(raw);if(!Number.isFinite(ms)||ms>nowMs)continue;const at=new Date(ms).toISOString();if(at.slice(0,10)===today)count++;if(ms<=nowMs&&(!last||at>last))last=at;}out[source]={status:'active',itemCountToday:count,lastCollectedAt:last,note:source==='file'?'仅已落盘生成产物，不包括尚无权威清单的上传附件':source==='voice'?'仅已确认语音记录，不代表所有通话':'按现有账号读面统计'};
+    try{if(typeof actor!=='string'||!actor.trim())throw Error('缺账号');const rows=(readers[source]??load[source])(actor);if(!Array.isArray(rows))throw Error('读面无有效清单');let count=0,last=null;for(const row of rows){const raw=row.ts??row.createdAt??row.at;const ms=typeof raw==='number'?raw:Date.parse(raw);if(!Number.isFinite(ms)||ms>nowMs)continue;const at=new Date(ms).toISOString();if(beijingDay(ms)===today)count++;if(ms<=nowMs&&(!last||at>last))last=at;}out[source]={status:'active',itemCountToday:count,lastCollectedAt:last,note:source==='file'?'仅已落盘生成产物，不包括尚无权威清单的上传附件':source==='voice'?'仅已确认语音记录，不代表所有通话':'按现有账号读面统计'};
     }catch(e){out[source]={status:'unavailable',itemCountToday:0,lastCollectedAt:null,note:String(e.message)};}
   }
   out.device={status:'unavailable',itemCountToday:0,lastCollectedAt:null,note:'无持久化设备采集记录，不把访问冒充采集'};

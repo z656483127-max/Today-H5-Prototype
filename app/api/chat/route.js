@@ -51,7 +51,7 @@ export async function POST(req) {
     // 启停（开关只管理独立 generate 特性），所以这里只在本调用内强制持久化开关。
     generateDocument: async (input) => {
       try {
-        const { generateArtifact, readArtifact } = await import('@/server/tomorrow/generate/service');
+        const { generateArtifact, readArtifact, chatArtifactEnv } = await import('@/server/tomorrow/generate/service');
         const result = await generateArtifact({
           format: input && input.format,
           payload: { title: (input && input.title) || '', markdown: input && input.markdown },
@@ -60,7 +60,7 @@ export async function POST(req) {
           source: 'chat.document',
           turnId: turnId ?? null,
           nowMs: Date.now(),
-        }, { env: { ...process.env, GENERATE_BYPASS: '1' } });
+        }, { env: chatArtifactEnv() });
         if (!result.ok) return result;
         // 写后读回：下载链接必须真实可用——持久化/校验失败一律报失败，绝不显示“可下载”。
         const saved = readArtifact(session.actor, result.artifact.hash);

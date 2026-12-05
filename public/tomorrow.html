@@ -765,6 +765,9 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .chat-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 /* ④ 工具回填多轮循环护栏：loop.hard_stop → 「已达最大步骤，点击继续」按钮行 */
 .loop-continue{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* 显式 handoff（后端 9b86f62）消费：交接提示行 + 路由失败回执行（正文渲染不受影响） */
+.handoff-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--color-ink-2)}
+.route-failed-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:600;color:var(--color-warn);background:var(--color-warn-weak);border:1px solid var(--color-warn-line);border-radius:8px;padding:4px 8px}
 /* 三层展开 · 第 1 层：状态条（头像即状态，一行当前动作，点开看清单） */
 .workbar{flex:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;
   padding:8px 16px;background:var(--color-brand-weak);border-bottom:1px solid var(--color-line-soft);
@@ -11658,6 +11661,48 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     scrollDrawer();
     return row;
   }
+  /* 显式 handoff 消费（后端 9b86f62）：SSE handoff 事件 → 气泡挂「已交接给「X」继续」提示行。
+     正文随后仍经 message.delta 流式渲染（换 agent 后的回复），这里绝不拦截、绝不拼接正文。
+     同一气泡多次交接只更新文案不堆行；内部术语（hop/via/routeId/stampedAt）不进用户可见文案。 */
+  var HANDOFF_TARGET_LABEL = { "tasks.create":"任务助手", "documents.generate":"文档助手", "memory.append":"记忆助手", "chat.plain":"普通聊天" };
+  function handoffTargetLabel(target){
+    var t = String(target || "").trim();
+    return Object.prototype.hasOwnProperty.call(HANDOFF_TARGET_LABEL, t) ? HANDOFF_TARGET_LABEL[t] : t;
+  }
+  function addHandoffNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var raw = String(d.to || "").trim();
+    var to = handoffTargetLabel(raw) || "对方";
+    var row = wrap.querySelector('[data-handoff-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "handoff-note";
+      row.setAttribute("data-handoff-note", "1");
+      wrap.appendChild(row);
+    }
+    row.textContent = "已交接给「" + to + "」继续";
+    scrollDrawer();
+    return row;
+  }
+  /* route.failed 回执消费（四不变量显式拒绝）：专门展示「路由交接失败」回执行（原因 + 回执编号）。
+     服务端同时把回执文案经 message.delta 说出口——这里只加回执行，不改写、不追加、不拦截正文。 */
+  function addRouteFailedNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var row = wrap.querySelector('[data-route-failed-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "route-failed-note";
+      row.setAttribute("data-route-failed-note", "1");
+      wrap.appendChild(row);
+    }
+    var reason = String(d.reason || "").trim().slice(0, 80) || "交接未成功";
+    var routeId = typeof d.routeId === "string" && d.routeId.trim() ? d.routeId.trim() : "";
+    row.textContent = "路由交接失败：" + reason + (routeId ? ("（回执编号 " + routeId + "）") : "");
+    scrollDrawer();
+    return row;
+  }
 
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
@@ -11730,6 +11775,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(S.activeConv === convId && !ctl.signal.aborted){ showToast(loopWarnText(warnData)); }
         }
         else if(ev === "loop.round"){ /* ④ 已识别：每轮工具执行边界（round/maxTurns/tools），不产生 UI */ }
+        else if(ev === "handoff"){
+          /* 显式 handoff（后端 9b86f62）：工具轮决定交接 → 服务端换 agent 上下文重跑。
+             挂「已交接给「X」继续」提示行；后续正文照常经 message.delta 流式渲染。 */
+          addHandoffNote(b.wrap, data || {});
+        }
+        else if(ev === "route.failed"){
+          /* 路由失败回执（四不变量显式拒绝，后端 9b86f62）：专门展示回执行（原因 + 回执编号）。
+             回执文案同时由服务端经 message.delta 说出口——正文渲染路径零改动。 */
+          addRouteFailedNote(b.wrap, data || {});
+        }
         else if(ev === "turn.failed"){
           /* 11：服务端回执带 retryable，错误对象保留回执，交给 catch 按真实响应呈现 */
           var fe = new Error(data.message || "模型回复失败");
@@ -11802,6 +11857,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.wrap.removeAttribute("data-chat-pending"); /* 05：任何失败/中断都不把 DOM 留在 pending */
       var lcRow = b.wrap.querySelector('[data-loop-continue]'); /* ④ 失败/中断轮次不保留「点击继续」 */
       if(lcRow){ lcRow.remove(); }
+      var hfRow = b.wrap.querySelector('[data-handoff-note]'); /* 失败/中断轮次同样不保留交接提示 */
+      if(hfRow){ hfRow.remove(); }
+      var rfRow = b.wrap.querySelector('[data-route-failed-note]'); /* 失败/中断轮次同样不保留路由失败回执行 */
+      if(rfRow){ rfRow.remove(); }
       var partial = (out || "").trim();
       var serverFailed = !!(e && e.chatFailed);
       var interrupted = !aborted && !serverFailed && (!!(e && e.chatInterrupted) || !!partial);
