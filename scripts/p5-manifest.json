@@ -318,7 +318,8 @@
     "lib/card-actions-confirm-ui.test.mjs",
     "lib/chat-handoff-ui.test.mjs",
     "server/tomorrow/artifact-gate-unified.test.mjs",
-    "server/tomorrow/purge-archive.test.mjs"
+    "server/tomorrow/purge-archive.test.mjs",
+    "lib/chat-route-failed-ui.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -327,8 +328,9 @@
     "lib/admission-structured-extract.test.mjs": "29b1a4043a82eeffb876a5187a99da13e6b1b3900eb0fe0a3b979eb348bf0643",
     "lib/card-actions-confirm-ui.test.mjs": "a6c403d5a1b5d3caa5127fd1bfe54f7e6a2d818dd6f5e9a18ea8f59671d7684a",
     "lib/chat-guard-g7.test.mjs": "10c9a980c2acaac7f788d8ada6230c2c4834ed2464b1758972f499fa2eafa2af",
-    "lib/chat-handoff-ui.test.mjs": "a46a9fc9226852f0ace74f3fd0365f6b167609a2845a65bc2162269a5f6e57d1",
+    "lib/chat-handoff-ui.test.mjs": "a12818d5214661f1f5076b0e81a77e34fb672870c38f4e9f03f767c640dd7501",
     "lib/chat-loop-ui.test.mjs": "bc2e7bc27b1d097abe8065843abdd25c16b8fa77c771bf16256dfa1ae84b3cde",
+    "lib/chat-route-failed-ui.test.mjs": "76e9f22458e29270b4f0ffd5325cbf8649badaf2d049af00b3a4dff28aac5c2a",
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
     "lib/labelProducer.test.mjs": "9fd564a48ed64024033cd4d59b95b2688502365494d7564c60dc7e756b688a19",

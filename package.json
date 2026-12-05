@@ -340,7 +340,8 @@
     "lib/chat-loop-ui.test.mjs",
     "lib/card-actions-confirm-ui.test.mjs",
     "lib/chat-handoff-ui.test.mjs",
-    "server/tomorrow/artifact-gate-unified.test.mjs",
-    "server/tomorrow/purge-archive.test.mjs"
+"server/tomorrow/artifact-gate-unified.test.mjs",
+      "server/tomorrow/purge-archive.test.mjs",
+      "lib/chat-route-failed-ui.test.mjs"
   ]
 }

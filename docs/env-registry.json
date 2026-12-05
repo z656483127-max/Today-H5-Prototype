@@ -6,22 +6,22 @@
       "name": "BIND_HOST",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "监听地址",
+      "documented": true
     },
     {
       "name": "BOOTSTRAP_ADMIN_USERNAME",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "引导管理员用户名",
+      "documented": true
     },
     {
       "name": "BRIEF_JOBS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "早晚简报定时任务（server-3803 轮询启用；MANAGE_BYPASS=1 时同样启用）",
+      "documented": true
     },
     {
       "name": "CARD_SCHEMA_V2",
@@ -33,107 +33,107 @@
     {
       "name": "CLASSIFY_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "judge/classify 旁路执行默认关（==='1' 才跑，否则 enabled:false）",
+      "documented": true
     },
     {
       "name": "COLLECT_TYPES",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "采集类型收口（collect/h5Sources 今日计数；'1' 启用）",
+      "documented": true
     },
     {
       "name": "DASHSCOPE_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "阿里 DashScope API 密钥",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "DeepSeek API 密钥",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "DeepSeek API base URL",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_CHAT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "聊天模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "主模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_REASONER_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推理模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_REASONING_EFFORT",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推理强度选档（默认 high）",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索 API base URL",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_MAX_USES",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索功能使用上限（默认 5，钳 1..10）",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_THINKING",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "思考模式开关（=== '1' 开启，默认关）",
+      "documented": true
     },
     {
       "name": "DYNAMIC_LAYOUT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "动态布局模型名",
+      "documented": true
     },
     {
       "name": "ENGAGEMENT_QUOTA_N",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "参与配额阈值（默认 3）",
+      "documented": true
     },
     {
       "name": "EXTERNAL_ACTION_ENABLED",
@@ -145,9 +145,9 @@
     {
       "name": "FEATURE_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "离线特征评估 CLI（bypassRunner.mjs）默认关；非生产采用开关",
+      "documented": true
     },
     {
       "name": "FEED_BATCHES",
@@ -160,57 +160,57 @@
       "name": "FEED_BATCHES_CURSOR_SECRET",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "批次游标签名密钥",
+      "documented": true
     },
     {
       "name": "FITTED_PIPELINE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "拟合管线（pipeline/judge 旁路）默认关，不参与主链",
+      "documented": true
     },
     {
       "name": "FOUR_SELF_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "四我画像模型名",
+      "documented": true
     },
     {
       "name": "GENERATE_ARTIFACTS_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "产物根目录覆盖（默认 STORE_DATA_DIR/artifacts）",
+      "documented": true
     },
     {
       "name": "GENERATE_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "独立 generate 特性开关（默认关；聊天产物不随其启停）",
+      "documented": true
     },
     {
       "name": "GENERATE_USE_DEFAULT",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "unknown kind 降级 default 模板（默认关）",
+      "documented": true
     },
     {
       "name": "GUARDIAN_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "守护巡检周期毫秒（默认 5 分钟）",
+      "documented": true
     },
     {
       "name": "GUARDIAN_TOKEN",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运维守护令牌",
+      "documented": true
     },
     {
       "name": "JUDGE_IMPORTANCE_V2",
@@ -222,23 +222,23 @@
     {
       "name": "LABEL_PRODUCER_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "labelProducer 旁路入口默认关（==='1' 才调模型）",
+      "documented": true
     },
     {
       "name": "LEGACY_STORE_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "旧 JSON 存储目录（迁移期兼容读）",
+      "documented": true
     },
     {
       "name": "LLM_RETRY_DELAYS_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "LLM 重试退避序列覆盖（逗号分隔；默认 500/1500/3000）",
+      "documented": true
     },
     {
       "name": "MANAGE_BYPASS",
@@ -250,128 +250,128 @@
     {
       "name": "MANAGE_JSON_ISOLATED_TEST",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "JSON 后端管理写入隔离守卫（非 '1' 时管理写入 503 sqlite_required）",
+      "documented": true
     },
     {
       "name": "MEMORY_FTS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "1",
+      "description": "记忆 FTS 索引（默认开；'0'/'false'/'off' 或模块不可用时回退）",
+      "documented": true
     },
     {
       "name": "NEXT_RUNTIME",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Next.js 运行时",
+      "documented": true
     },
     {
       "name": "NODE_ENV",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Node 环境（production/development）",
+      "documented": true
     },
     {
       "name": "OPERATOR_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运营操作密钥",
+      "documented": true
     },
     {
       "name": "P5_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "P5 演示 API 启用（默认关）",
+      "documented": true
     },
     {
       "name": "P5_LLM",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "P5 LLM 预留开关（默认关，未实现）",
+      "documented": true
     },
     {
       "name": "P5_SESSION_ALLOW_INSECURE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许不安全演示会话（测试隔离专用，默认关）",
+      "documented": true
     },
     {
       "name": "P5_SESSION_SECRET",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "P5 会话 HMAC 签名密钥",
+      "documented": true
     },
     {
       "name": "P5_STORE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "P5 SQLite 存储路径（p5.sqlite）",
+      "documented": true
     },
     {
       "name": "PATTERN_L2_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "模式识别 L2 模型名",
+      "documented": true
     },
     {
       "name": "PORT",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "服务端口",
+      "documented": true
     },
     {
       "name": "POWER_PRESSURE_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "权力压力画像模型名",
+      "documented": true
     },
     {
       "name": "PUSH_SUBSCRIPTIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送订阅 JSON（push-subscriptions.json）",
+      "documented": true
     },
     {
       "name": "PUSH_TRANSPORT_TIMEOUT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送传输超时毫秒",
+      "documented": true
     },
     {
       "name": "PUSH_VAPID_PRIVATE",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送 VAPID 私钥",
+      "documented": true
     },
     {
       "name": "PUSH_VAPID_PUBLIC",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送 VAPID 公钥",
+      "documented": true
     },
     {
       "name": "RATE_LIMIT_MAX",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "写端点限流次数/分钟（默认 120）",
+      "documented": true
     },
     {
       "name": "REAL_MODEL_ENABLED",
@@ -391,22 +391,22 @@
       "name": "RISK_L3_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "风险观察 L3 模型名",
+      "documented": true
     },
     {
       "name": "ROUTINES_TICK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "例程驱动轮询（server-3803；MANAGE_BYPASS=1 时同样启用，默认关）",
+      "documented": true
     },
     {
       "name": "ROUTINES_TICK_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "例程轮询周期（默认 60s，<1s 回退默认）",
+      "documented": true
     },
     {
       "name": "SCHEDULER_ENABLED",
@@ -419,50 +419,50 @@
       "name": "SSE_HEARTBEAT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "SSE 心跳间隔毫秒（默认 15000，钳 200..60000）",
+      "documented": true
     },
     {
       "name": "STORE_BACKEND",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "存储后端（sqlite/json）",
+      "documented": true
     },
     {
       "name": "STORE_DATA_DIR",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运行时数据目录（多数 JSON 域默认根）",
+      "documented": true
     },
     {
       "name": "STORE_PROFILE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "画像存储（memory/profile saveProfile；'1' 启用）",
+      "documented": true
     },
     {
       "name": "TASK_QUEUE_CAP",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "任务队列容量上限",
+      "documented": true
     },
     {
       "name": "TASK_REAPER_TICK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "任务租约回收轮询（server-3803；默认关）",
+      "documented": true
     },
     {
       "name": "TASK_REAPER_TICK_INTERVAL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "租约回收轮询周期（默认 60s，<1s 回退默认）",
+      "documented": true
     },
     {
       "name": "TASK_RETRY_BACKOFF",
@@ -475,71 +475,71 @@
       "name": "TAVILY_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Tavily API 密钥",
+      "documented": true
     },
     {
       "name": "TAVILY_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Tavily 搜索 API base URL",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASK_LOG_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "追问日志 JSON（ask-log.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_MIN_SILENCE_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 最小静音裁剪毫秒",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_PRE_ROLL_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 前导保留毫秒",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_SILENCE",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 静音裁剪开关",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASR_TRIM_THRESHOLD",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音 ASR 静音幅度阈值",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许 LAN 内 HTTP 登录（安全放宽，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许回环 HTTP 登录（安全放宽，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_DB",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "账号认证 SQLite（authn.sqlite）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ENABLED",
@@ -552,36 +552,36 @@
       "name": "TOMORROW_AUTHN_ORIGIN",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "认证同源 Origin",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_PROXY_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "认证代理密钥",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_SESSION_CHECK_BASE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "会话校验 base URL（默认当前请求 URL）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTOMATION_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "自动化任务 JSON（automations.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BILLING_DB",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "计费 SQLite（billing.sqlite）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BILLING_ENABLED",
@@ -594,43 +594,43 @@
       "name": "TOMORROW_BRAKE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "刹车（可协商 hold）JSON（brake.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BRIEF_SCHEDULE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "简报调度状态 JSON（briefJobs 窗口幂等落盘）",
+      "documented": true
     },
     {
       "name": "TOMORROW_BRIEF_TIMEZONE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "简报时区",
+      "documented": true
     },
     {
       "name": "TOMORROW_CALENDAR_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "日历 JSON（calendar.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CANDIDATE_PIPELINE_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "候选管线（push/feed 旁路）默认关",
+      "documented": true
     },
     {
       "name": "TOMORROW_CAPACITY_LOG_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "容量日志 JSON（capacity-log.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_HANDOFF",
@@ -643,8 +643,8 @@
       "name": "TOMORROW_CHAT_LONG_TASK_CONTEXT",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "长任务上下文注入（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_LOOP_HARD_STOP",
@@ -657,22 +657,22 @@
       "name": "TOMORROW_CHAT_MAX_TOOL_TURNS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "工具轮数上限（默认 3，钳 1..8）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_NATIVE_STREAM",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "原生流式（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_RULE_CLARIFICATIONS",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "规则澄清输出（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_TOOL_LOOP",
@@ -685,113 +685,113 @@
       "name": "TOMORROW_CONVERSATIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "对话元数据 JSON（conversations.json，H1/H2 共用行格式）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CONVOS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "对话快照 JSON（convos.json，按 actor 分区）",
+      "documented": true
     },
     {
       "name": "TOMORROW_DELIVERY_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "送达状态 JSON（delivery-states.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_DEMO_ACTOR",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "演示账号 owner",
+      "documented": true
     },
     {
       "name": "TOMORROW_DEMO_SESSION",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "演示会话令牌",
+      "documented": true
     },
     {
       "name": "TOMORROW_DYNAMICS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "动态状态 JSON（dynamics-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_EXTRACT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "事实抽取模型名",
+      "documented": true
     },
     {
       "name": "TOMORROW_EXTRACT_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "抽取待确认 JSON（extract-pending.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "记忆库 JSON（memory.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_MESSAGES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "消息 JSON（messages.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_NIGHTLY_RUNS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "夜间巡检 JSON（nightly-runs.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PAUSE_SUBMIT_MS",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音前端停顿提交阈值契约参考（默认 650）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PERSONA_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "人格 JSON（persona.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PLANNER_MODE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "规划器模式（默认 rule）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROACTIVE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "主动队列 JSON（proactive-queue.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROFILE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "人物画像 JSON（person-profile.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROMPT_PREFIX_CACHE",
@@ -804,127 +804,127 @@
       "name": "TOMORROW_PUSH_SELECTION_STRATEGY",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送候选选择策略",
+      "documented": true
     },
     {
       "name": "TOMORROW_QUOTA_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "参与配额 JSON（engagement-quota.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_RELATIONS_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "关系图 JSON（relations.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_ROUTINES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "例程 JSON（routines.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_SCENE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "场景状态 JSON（scene-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_STATE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "全局状态 JSON（tomorrow-state.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_SUPPRESSION_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "屏蔽规则 JSON（suppression-rules.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_USAGE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "用量台账 JSON（usage.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_VOICE_NOTES_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音笔记 JSON（voice-notes.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_WAKE_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "唤醒判定 JSON（judge-wake.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_WEAK_ECHO_THRESHOLD",
       "category": "tuning",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "语音弱回声/误触发振幅阈值契约参考（默认 0.02）",
+      "documented": true
     },
     {
       "name": "TOMORROW_X9FEED_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "X9 灵感 feed JSON（x9feed.json）",
+      "documented": true
     },
     {
       "name": "TOMORROW_X9_PATH",
       "category": "storage-path",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "X9 灵感 JSON（x9.json）",
+      "documented": true
     },
     {
       "name": "TZ",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "时区",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_ACCESS_TOKEN",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 访问令牌",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_APP_ID",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 应用 ID",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_RESOURCE_ID",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 资源 ID",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_SPEAKER",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 音色",
+      "documented": true
     }
   ]
 }
