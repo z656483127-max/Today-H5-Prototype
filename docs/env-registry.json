@@ -69,29 +69,29 @@
       "name": "DEEPSEEK_CHAT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "聊天模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "主模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_REASONER_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推理模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_REASONING_EFFORT",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推理强度选档（默认 high）",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_BASE_URL",
@@ -111,22 +111,22 @@
       "name": "DEEPSEEK_SEARCH_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索模型名",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_THINKING",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "思考模式开关（=== '1' 开启，默认关）",
+      "documented": true
     },
     {
       "name": "DYNAMIC_LAYOUT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "动态布局模型名",
+      "documented": true
     },
     {
       "name": "ENGAGEMENT_QUOTA_N",
@@ -174,8 +174,8 @@
       "name": "FOUR_SELF_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "四我画像模型名",
+      "documented": true
     },
     {
       "name": "GENERATE_ARTIFACTS_DIR",
@@ -321,8 +321,8 @@
       "name": "PATTERN_L2_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "模式识别 L2 模型名",
+      "documented": true
     },
     {
       "name": "PORT",
@@ -335,8 +335,8 @@
       "name": "POWER_PRESSURE_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "权力压力画像模型名",
+      "documented": true
     },
     {
       "name": "PUSH_SUBSCRIPTIONS_PATH",
@@ -391,8 +391,8 @@
       "name": "RISK_L3_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "风险观察 L3 模型名",
+      "documented": true
     },
     {
       "name": "ROUTINES_TICK",
@@ -727,8 +727,8 @@
       "name": "TOMORROW_EXTRACT_MODEL",
       "category": "model",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "事实抽取模型名",
+      "documented": true
     },
     {
       "name": "TOMORROW_EXTRACT_PATH",
