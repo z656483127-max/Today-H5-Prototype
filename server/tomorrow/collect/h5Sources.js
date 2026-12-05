@@ -46,7 +46,12 @@ export function probeH5Sources(actor, {env=process.env, nowMs=Date.now(), reader
   // calendar
   let calCount = 0, calLast = null;
   const calError = safeCount(() => {
-    const rows = cal ? (cal.list({ actor }) ?? []) : [];
+    let rows = [];
+    if (cal && typeof cal.listChecked === 'function') {
+      const r = cal.listChecked({ actor });
+      if (!r.ok) throw new Error(r.error);
+      rows = r.entries;
+    } else if (cal) rows = cal.list({ actor }) ?? [];
     for (const c of rows) {
       const d = dayKeyOf(c.date ?? c.startAt ?? c.occurredAt);
       if (d === today) { calCount++; if (!calLast || (c.date > calLast)) calLast = c.date; }
