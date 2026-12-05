@@ -1174,5 +1174,26 @@
     "responsibility": "// L4 trace query: operationId to receipts/attempts/events chain.",
     "evidenceLine": 4,
     "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/heat.js",
+    "layer": "shared-contract",
+    "responsibility": "// ② heat registry + boost multiplier: in-process search-hit accounting, batch flush triggers, no I/O here.",
+    "evidenceLine": 8,
+    "evidence": "export const HEAT_DEFAULTS = Object.freeze({ flushAfterHits: 64, flushAfterMs: 60_000, boostWeight: 0.25 });"
+  },
+  {
+    "file": "server/tomorrow/memory/fusion.js",
+    "layer": "shared-contract",
+    "responsibility": "// ⑤ RRF fusion: rank-only consumption, relation branch relevance, vector branch weight 0 (no embedding).",
+    "evidenceLine": 5,
+    "evidence": "export const RRF_K = 60;"
+  },
+  {
+    "file": "server/tomorrow/memory/confidence.js",
+    "layer": "shared-contract",
+    "responsibility": "// 18 confidence synthesis + archive essence: four-state base, event increments, decay to floor.",
+    "evidenceLine": 8,
+    "evidence": "export const CERTAINTY_BASE = Object.freeze({ stated: 0.5, confirmed: 0.9, inferred: 0.3, denied: 0 });"
   }
 ]

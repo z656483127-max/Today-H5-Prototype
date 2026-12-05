@@ -100,6 +100,13 @@ additions.set('server/tomorrow/application/askUser.js', 2);
 additions.set('server/tomorrow/application/videoFrames.js', 4);
 additions.set('server/tomorrow/emotion.js', 2);
 additions.set('server/tomorrow/memory/judgeModel.js', 2);
+// 2026-12-05 记忆域三件套（热度/RRF 融合/置信度，filter-21 #14/#17/#18）：纯规则与纯计算模块
+// （heat=进程内挂账注册表+排序乘数；fusion=RRF 排名融合；confidence=置信度合成+归档精华行），
+// 仅依赖 node 内置或 shared-contract（contracts/memoryStrength），由 memory.js（L3）消费——
+// 同 memoryDecay/conditionEngine 归 shared-contract，避免新增跨级边。
+additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
+additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
+additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }

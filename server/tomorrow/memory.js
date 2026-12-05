@@ -9,6 +9,10 @@ import {createHash, randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
 import {withAsyncFileLock, withFileLock} from './fileLock.js';
 import { computeFourHashes } from './fourHashes.js';
+import { HEAT_DEFAULTS, heatOf, heatFactor, recordSearchHits, pendingHeatOf, clearPendingHeat, shouldFlushHeat } from './memory/heat.js';
+import { RRF_K, RRF_WEIGHTS, rrfFuse, rankByRelation } from './memory/fusion.js';
+import { synthesizeConfidence, shouldArchive, archiveRowOf } from './memory/confidence.js';
+import { createRelationStore } from './relationGraph.js';
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail=(code,message)=>({ok:false,object:'error',code,message});
 const validId = value => typeof value === 'string' && !!value.trim();
@@ -270,14 +274,16 @@ function ftsCorpus(db, items, query, qTokens) {
 
 // 纯排序（两引擎共用）：IDF 降序 → 最近优先 → factId 稳定序。
 // candidates 为 null 时对全集打分（扫描口径）；否则仅对候选打分——候选集已证明覆盖全部 score>0 者。
-function rankSearchItems(items, query, limit, corpus) {
-  if (!items.length) return { ordered: [], matchedCount: 0 };
+// heatIndex（可选）：factId → 有效热度（已落盘 + 挂账）；热度乘数只放大命中分数（score>0），
+// 未命中兜底（score=0）保持「最近兜底」语义不变。
+function rankSearchItems(items, query, limit, corpus, heatIndex = null) {
+  if (!items.length) return { ordered: [], matchedCount: 0, matchedIds: [] };
   const { df, candidates } = corpus;
   const qTokens = uniqueTokens(tokenizeCjkBigrams(query));
   const trimmed = String(query).trim().toLowerCase();
   if (!qTokens.length) {
     const recency = [...items].sort(byRecency);
-    return { ordered: limit != null ? recency.slice(0, limit) : recency, matchedCount: 0 };
+    return { ordered: limit != null ? recency.slice(0, limit) : recency, matchedCount: 0, matchedIds: [] };
   }
   const N = items.length;
   const eligible = item => !candidates || candidates.has(item.factId);
@@ -288,11 +294,13 @@ function rankSearchItems(items, query, limit, corpus) {
     for (const t of qTokens) if (own.has(t) && df.has(t)) score += Math.log(N / df.get(t));
     if (trimmed && (String(item.text).toLowerCase().includes(trimmed) ||
         String(item.title ?? '').toLowerCase().includes(trimmed))) score += Math.log(N) + 1; // 整句命中加分
+    if (score > 0) score *= heatFactor(heatIndex?.get(item.factId) ?? 0); // ② 热度排序乘数（越用越前）
     return { item, score };
   });
   const ordered = scored.sort((a, b) => b.score - a.score || byRecency(a.item, b.item)).map(s => s.item);
   const matchedCount = scored.reduce((n, s) => n + (s.score > 0 ? 1 : 0), 0);
-  return { ordered: limit != null ? ordered.slice(0, limit) : ordered, matchedCount };
+  const matchedIds = scored.filter(s => s.score > 0).map(s => s.item.factId);
+  return { ordered: limit != null ? ordered.slice(0, limit) : ordered, matchedCount, matchedIds };
 }
 
 const memoryFtsPath = filePath => filePath + '.fts.sqlite';
@@ -399,7 +407,9 @@ export function renderMemoryMarkdown(facts, { baseUrl = null, actor = null, expo
   return lines.join('\n').trimEnd() + '\n';
 }
 
-export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now,fts=true}={}) {
+export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now,fts=true,heat={},relationsPath=null,relationStore=null}={}) {
+  const heatOptions = { ...HEAT_DEFAULTS, ...(heat && typeof heat === 'object' ? heat : {}) };
+  const relations = relationStore || createRelationStore({ filePath: relationsPath || undefined });
   function read() {
     let state;
     try { state = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
@@ -412,17 +422,85 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       factsById.set(fact.factId, fact);
     }
     if(state.profiles!==undefined&&(!Array.isArray(state.profiles)||state.profiles.some(p=>!p||!validActor(p.actor)||!validId(p.profileId)||!validProfileBody(p)||!Number.isSafeInteger(p.version)||p.version<1)))throw Error('invalid profiles');
+    if (state.archive !== undefined && (!Array.isArray(state.archive) || state.archive.some(row =>
+      !validId(row?.factId) || !validActor(row?.actor) || typeof row.text !== 'string' ||
+      typeof row.reason !== 'string' || !Number.isFinite(Date.parse(row?.archivedAt))))) throw Error('invalid memory archive');
     validateHistories(state, factsById);
     return state;
+  }
+  // 热度挂账搭车合并（写路径本来就写盘）：同锁内读-改-写；合并成功（persist ok）后才清注册表，
+  // 写失败保留挂账（不丢更新）；已删事实的挂账自然丢弃。
+  function applyPendingHeat(state) {
+    const pending = pendingHeatOf(filePath);
+    if (!pending.size) return 0;
+    let applied = 0;
+    for (const fact of state.facts) {
+      const delta = pending.get(fact.factId);
+      if (!delta || delta <= 0) continue;
+      fact.heat = Math.round((heatOf(fact) + delta) * 1000) / 1000;
+      applied += delta;
+    }
+    return applied;
+  }
+  // 18 归档巡检：置信度衰减到底（非 denied、active）→ 移出 facts 进 archive（精华行），历史一并擦除。
+  function sweepArchivedFacts(state, at, actorFilter = null) {
+    const archived = [];
+    const keep = [];
+    for (const fact of state.facts) {
+      const scoped = actorFilter == null || fact.actor === actorFilter;
+      if (scoped && shouldArchive(fact, at, f => active(f, at))) {
+        (state.archive ??= []).push(archiveRowOf(fact, at));
+        eraseMemoryHistory(state, fact);
+        archived.push(fact);
+      } else keep.push(fact);
+    }
+    if (archived.length) state.facts = keep;
+    return archived;
   }
   function transaction(fn, actor) {
     try {
       return withFileLock(filePath, () => {
         const state = read(), result = fn(state);
         if (!result.ok) return result;
+        applyPendingHeat(state);
         if (actor) retireUnsupportedInferences(state, actor, now());
         const write = persistStateAtomic(filePath, state);
+        if (write.ok) clearPendingHeat(filePath);
         return write.ok ? result : fail('storage_error', write.message);
+      });
+    } catch (error) {
+      return fail('storage_error', error.code === 'EEXIST' ? 'memory busy' : error.message);
+    }
+  }
+  // ⑤ RRF 第二分路数据源：读关系边（失败/无库 → 空数组，融合退化为文本单路）。
+  function readRelationEdges(actor) {
+    try {
+      const result = relations.grouped(actor);
+      if (!result.ok) return [];
+      return [...(result.groups?.core || []), ...(result.groups?.peripheral || []), ...(result.groups?.stranger || [])];
+    } catch { return []; }
+  }
+  // ② 批量落盘：锁内读-改-写合并挂账（含归档巡检同一写事务）；写失败保留挂账（fail-soft，不丢更新）。
+  function flushHeat() {
+    const pending = pendingHeatOf(filePath);
+    if (!pending.size) return { ok: true, applied: 0 };
+    try {
+      return withFileLock(filePath, () => {
+        const state = read();
+        let applied = 0;
+        for (const fact of state.facts) {
+          const delta = pending.get(fact.factId);
+          if (!delta || delta <= 0) continue;
+          fact.heat = Math.round((heatOf(fact) + delta) * 1000) / 1000;
+          applied += delta;
+        }
+        if (applied > 0) {
+          sweepArchivedFacts(state, now());
+          const write = persistStateAtomic(filePath, state);
+          if (!write.ok) return fail('storage_error', write.message);
+        }
+        clearPendingHeat(filePath);
+        return { ok: true, applied };
       });
     } catch (error) {
       return fail('storage_error', error.code === 'EEXIST' ? 'memory busy' : error.message);
@@ -522,7 +600,18 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const next={...input,version:input.version+1};delete next.hashes;
         const h=computeFourHashes({content:JSON.stringify(next),parentContent:old?JSON.stringify(Object.fromEntries(Object.entries(old).filter(([k])=>k!=='hashes'))):null,version:next.version,actor,at:input.updatedAt});
         if(!h.ok)return fail('invalid_input',h.message);
-        next.hashes=h.hashes;state.profiles=[...(state.profiles||[]).filter(p=>!(p.actor===actor&&p.profileId===input.profileId)),next];return {ok:true,profile:next};
+        next.hashes=h.hashes;state.profiles=[...(state.profiles||[]).filter(p=>!(p.actor===actor&&p.profileId===input.profileId)),next];
+        // 18 置信度：引用事件 = 画像条目 basis 引用的源事实 citations+1（同 actor 内记账）。
+        if(next.kind==='userFacts'){
+          const basisIds=new Set((next.facts||[]).flatMap(entry=>Array.isArray(entry?.basis)?entry.basis:[]));
+          for(const fact of state.facts){
+            if(fact.actor===actor&&basisIds.has(fact.factId)){
+              const basis=fact.confidenceBasis&&typeof fact.confidenceBasis==='object'?fact.confidenceBasis:(fact.confidenceBasis={});
+              basis.citations=(Number(basis.citations)||0)+1;
+            }
+          }
+        }
+        return {ok:true,profile:next};
       });
     },
     selfReports(actor, start, end) {
@@ -577,7 +666,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       } catch (error) { return fail('storage_error', error.message); }
     },
     // P0 检索：FTS5 候选召回 + IDF 排序；无索引/异常时线性扫（结果一致）。q 必填，limit 可选。
-    search({ actor, scope, theme, taskId, type, q, limit } = {}) {
+    // ② 热度：命中只挂内存账（recordSearchHits），达到批量阈值/超时才落盘（fail-soft）——读路径不实时写盘。
+    // ⑤ RRF：fuse=true 时加 relationGraph 第二分路（只消费排名；向量分路权重 0 退化，不引 embedding）。
+    search({ actor, scope, theme, taskId, type, q, limit, fuse } = {}) {
       if (!validActor(actor) || !['global', 'theme', 'task'].includes(scope) ||
           (scope === 'theme' && !theme) || (scope === 'task' && !taskId)) {
         return fail('invalid_input', 'actor and explicit scope context required');
@@ -589,6 +680,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const items = visibleItems(state, { actor, scope, theme, taskId, type }, at);
         if (!items.length) return { ok: true, items: [], engine: 'scan' };
         const qTokens = uniqueTokens(tokenizeCjkBigrams(q));
+        // 有效热度 = 已落盘 heat + 本进程挂账（同文件多实例共享注册表，两引擎排序口径一致）
+        const pending = pendingHeatOf(filePath);
+        const heatIndex = new Map(items.map(f => [f.factId, heatOf(f) + (pending.get(f.factId) || 0)]));
         let corpus = null, engine = 'scan';
         if (ftsEnabled && qTokens.length > 0 && qTokens.length <= 64) {
           let db = null;
@@ -604,8 +698,23 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
             try { db?.close(); } catch { /* 关闭失败不影响检索结果 */ }
           }
         }
-        const { ordered } = rankSearchItems(items, q, limit, corpus ?? scanCorpus(items, qTokens));
-        return { ok: true, items: ordered, engine };
+        const ranking = rankSearchItems(items, q, null, corpus ?? scanCorpus(items, qTokens), heatIndex);
+        // 检索命中挂账：只计 score>0 的命中者（最近兜底的非命中者不算命中）
+        recordSearchHits(filePath, ranking.matchedIds, now);
+        // 批量落盘：达到阈值/超时 → fail-soft flush（写失败保留挂账，不阻塞检索）
+        if (shouldFlushHeat(filePath, heatOptions, now)) flushHeat();
+        let ordered = ranking.ordered;
+        let fuseMeta = null;
+        if (fuse) {
+          const edges = readRelationEdges(actor);
+          const relationBranch = rankByRelation(items, q, edges);
+          ordered = rrfFuse(
+            [{ id: 'text', items: ranking.ordered }, { id: 'relation', items: relationBranch }],
+            { weights: RRF_WEIGHTS, k: RRF_K });
+          fuseMeta = { method: 'rrf', k: RRF_K, weights: { ...RRF_WEIGHTS }, relationBranch: relationBranch.length };
+        }
+        return { ok: true, items: limit != null ? ordered.slice(0, limit) : ordered, engine,
+          ...(fuseMeta ? { fuse: fuseMeta } : {}) };
       } catch (error) { return fail('storage_error', error.message); }
     },
     save(actor, b) {
@@ -627,6 +736,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           if (duplicate) return {ok:true, fact:duplicate, duplicate:true};
         }
         const stamp = now(), updatedAt = new Date(stamp).toISOString();
+        // 18 置信度：确认事件 = 显式 certainty:'confirmed' 的写入；搜索增量复用热度计数（不重复记账）。
+        const basis = old?.confidenceBasis && typeof old.confidenceBasis === 'object' ? { ...old.confidenceBasis } : {};
+        if (b.certainty === 'confirmed') basis.confirmations = (Number(basis.confirmations) || 0) + 1;
         const f = {
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
@@ -635,6 +747,8 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           createdAt: old?.createdAt || updatedAt, updatedAt,
           evidenceAt: old && old.text === text ? memoryEvidenceAt(s, old) : updatedAt,
           ...(old?.title !== undefined ? {title:old.title} : {}),
+          heat: heatOf(old),
+          confidenceBasis: basis,
         };
         appendMemoryVersion(s, f, old ? 'update' : 'create', old);
         if (old) s.facts[s.facts.indexOf(old)] = f;
@@ -653,6 +767,24 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         }
         return {ok:true};
       });
+    },
+    // ② 热度批量落盘（显式入口；search 达阈值/写事务搭车也会触发）。返回落盘增量（未命中挂账 → 0）。
+    flushHeat() { return flushHeat(); },
+    // 18 归档巡检（显式入口）：置信度衰减到底的 fact 移入 archive；actor 可空=全量巡检。
+    archiveSweep(actor = null) {
+      if (actor != null && !validActor(actor)) return fail('invalid_input', 'actor required');
+      return transaction(state => {
+        const archived = sweepArchivedFacts(state, now(), actor);
+        return { ok: true, archived: archived.map(fact => fact.factId) };
+      }, actor ?? undefined);
+    },
+    // 18 归档精华只读面：返回该 actor 的归档行（factId/actor/text/title/certainty/confidence/archivedAt/reason）。
+    archived(actor) {
+      if (!validActor(actor)) return fail('invalid_input','actor required');
+      try {
+        const state = read();
+        return { ok: true, items: (state.archive || []).filter(row => row.actor === actor) };
+      } catch (error) { return fail('storage_error', error.message); }
     },
     // #19 记忆导出（纯只读派生层）：与 list() 同校验、同可见集；只读 state，不落盘、不改 memory.json。
     exportMarkdown(actor, { scope, theme, taskId, type, baseUrl = null, exportedAt = null } = {}) {
