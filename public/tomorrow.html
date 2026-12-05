@@ -763,6 +763,8 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .intr-tag{font-size:12px;font-weight:600;color:var(--color-warn);background:var(--color-warn-weak);
   border:1px solid var(--color-warn-line);border-radius:var(--radius-full);padding:1px 7px}
 .chat-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* ④ 工具回填多轮循环护栏：loop.hard_stop → 「已达最大步骤，点击继续」按钮行 */
+.loop-continue{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 /* 三层展开 · 第 1 层：状态条（头像即状态，一行当前动作，点开看清单） */
 .workbar{flex:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;
   padding:8px 16px;background:var(--color-brand-weak);border-bottom:1px solid var(--color-line-soft);
@@ -4734,41 +4736,106 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div class="card-actions">'+cardActionButtons(task,'data-task-card-action')+'</div></div>';
   }
   // Prepared is not executed. Acknowledgement records a browser report, never page-load success.
-  async function performCardAction(c,action){
+  // A3（6ccce36）消费面：L3（web.open 等）服务端先只登记待确认意图（confirmationRequired，无回执）。
+  // 旧前端 fail-closed 报「动作未准备完成」；现在把待确认状态交给调用方渲染「确认打开链接」，
+  // 确认（confirmCardAction → stage:'confirm' consent:true）拿到 prepared 回执后才执行。
+  async function executeCardReceipt(c, receipt, popup){
+    var taskId=c.taskId || c.id;
+    var outcome=null;
+    if(receipt.type === "web.open"){
+      if(!popup){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      if(popup && !popup.closed){
+        var address=new URL(receipt.url,window.location.href);
+        if(address.protocol !== "http:" && address.protocol !== "https:"){ throw Error("链接不可打开"); }
+        popup.location.href=address.href; outcome="opened";
+      } else { outcome="blocked"; }
+    } else if(receipt.type === "chat.composer.fill"){
+      var context=receipt.replyContext || {};
+      if(context.conversationId && convById(context.conversationId)){ switchConv(context.conversationId,false); }
+      else { closeSubs(); goTab("chat"); closeDrawer(); }
+      if(!composerInput){ throw Error("输入框尚未就绪"); }
+      if(composerInput.value.trim()){ throw Error("输入框已有草稿，请先发送或保存，再回应任务"); }
+      composerInput.value="关于「"+(context.title || c.title || "这件事")+"」（任务 "+taskId+"）：";
+      autoGrow(); composerInput.focus(); outcome="filled";
+    } else { throw Error("未知卡片动作"); }
+    var ack=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{stage:"ack",receiptId:receipt.id,outcome:outcome});
+    if(!ack.ok){ showToast("操作已尝试，但回执未保存，请刷新核对"); return { ok:false, acked:false }; }
+    showToast(outcome === "blocked" ? "浏览器拦截了新窗口，请允许弹窗后重试" : (outcome === "filled" ? "已放入输入框，补充后再发送" : "已请求打开来源；页面是否加载成功请在新窗口核对"));
+    return { ok:outcome !== "blocked", acked:true };
+  }
+  async function performCardAction(c,action,onPending,opts){
     if(c.cardActionBusy){ return false; }
     if(action === "reply" && composerInput && composerInput.value.trim()){ showToast("输入框已有草稿，请先发送或保存，再回应任务"); return false; }
     c.cardActionBusy=true;
-    var popup=null, receipt=null, outcome=null;
+    var popup=null, receipt=null;
     try {
-      if(action === "open"){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      /* deferPopup：确认流（五层卡 web.open 必经 L3 confirm）不先开空窗口——确认点击时才开，
+         避免每次点「打开来源」都闪一下 about:blank。旧直接路径保持先开窗（冻结测试契约）。 */
+      if(action === "open" && !(opts && opts.deferPopup === true)){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
       var taskId=c.taskId || c.id;
       var requestId="card-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
       var result=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{action:action,requestId:requestId});
-      if(!result.ok || !result.data || !result.data.receipt){ throw Error("动作未准备完成，请刷新后重试"); }
+      if(!result.ok || !result.data){
+        /* A3：403（tier_denied）等会带服务端文案——如实透出；其余保持冻结的失败文案 */
+        var deniedMsg = result && result.data && result.data.message ? result.data.message : "";
+        throw Error(deniedMsg ? ("动作未准备完成：" + deniedMsg) : "动作未准备完成，请刷新后重试");
+      }
+      if(result.data.confirmationRequired === true){
+        /* A3：服务端只登记了待确认意图（pending_confirmation，没有可执行回执）。
+           绝不未确认执行：关掉预开的空窗口，把确认状态交给调用方渲染。 */
+        if(popup && !popup.closed){ try { popup.close(); } catch(ignore){} }
+        var pending={ pendingConfirmation:true, taskId:taskId, action:action, requestId:requestId,
+          tier:result.data.tier || null, policy:result.data.policy || null, taskVersion:result.data.taskVersion };
+        if(typeof onPending === "function"){ try { onPending(pending); } catch(ignore){} }
+        return pending;
+      }
+      if(!result.data.receipt){ throw Error("动作未准备完成，请刷新后重试"); }
       receipt=result.data.receipt;
-      if(receipt.type === "web.open"){
-        if(popup && !popup.closed){
-          var address=new URL(receipt.url,window.location.href);
-          if(address.protocol !== "http:" && address.protocol !== "https:"){ throw Error("链接不可打开"); }
-          popup.location.href=address.href; outcome="opened";
-        } else { outcome="blocked"; }
-      } else if(receipt.type === "chat.composer.fill"){
-        var context=receipt.replyContext || {};
-        if(context.conversationId && convById(context.conversationId)){ switchConv(context.conversationId,false); }
-        else { closeSubs(); goTab("chat"); closeDrawer(); }
-        if(!composerInput){ throw Error("输入框尚未就绪"); }
-        if(composerInput.value.trim()){ throw Error("输入框已有草稿，请先发送或保存，再回应任务"); }
-        composerInput.value="关于「"+(context.title || c.title || "这件事")+"」（任务 "+taskId+"）：";
-        autoGrow(); composerInput.focus(); outcome="filled";
-      } else { throw Error("未知卡片动作"); }
-      var ack=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{stage:"ack",receiptId:receipt.id,outcome:outcome});
-      if(!ack.ok){ showToast("操作已尝试，但回执未保存，请刷新核对"); return false; }
-      showToast(outcome === "blocked" ? "浏览器拦截了新窗口，请允许弹窗后重试" : (outcome === "filled" ? "已放入输入框，补充后再发送" : "已请求打开来源；页面是否加载成功请在新窗口核对"));
-      return outcome !== "blocked";
+      var executed=await executeCardReceipt(c, receipt, popup);
+      return executed.ok;
     } catch(error){
-      if(popup && !outcome){ try { popup.close(); } catch(ignore){} }
+      if(popup){ try { popup.close(); } catch(ignore){} }
       showToast(error && error.message || "操作未完成，请重试"); return false;
     } finally { c.cardActionBusy=false; }
+  }
+  /* A3 确认回执命令：pending（prepare 拿到的待确认意图）→ POST {action,requestId,stage:'confirm',consent:true}
+     → 服务端复验 owner/revision/有效期后把意图翻转为 prepared 回执 → 执行 + ack 回执。
+     返回 acked（浏览器报告回执已记录）供调用方决定是否移除确认集群。 */
+  async function confirmCardAction(pending){
+    var popup=null;
+    try {
+      if(!pending || pending.pendingConfirmation !== true || typeof pending.requestId !== "string"){ throw Error("确认状态无效，请重新发起动作"); }
+      var taskId=pending.taskId;
+      if(pending.action === "open"){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      var result=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{action:pending.action,requestId:pending.requestId,stage:"confirm",consent:true});
+      if(!result.ok || !result.data || !result.data.receipt){ throw Error("确认未生效：" + apiErr(result)); }
+      var executed=await executeCardReceipt({taskId:taskId,id:taskId}, result.data.receipt, popup);
+      return executed.acked;
+    } catch(error){
+      if(popup){ try { popup.close(); } catch(ignore){} }
+      showToast(error && error.message || "操作未完成，请重试"); return false;
+    }
+  }
+  /* A3：把待确认状态渲染进卡片动作区——调渲染器 renderActionConfirmation 把被点按钮原位换成
+     「确认打开链接」+ 链接预览；渲染器缺位时退化为轻提示（fail-closed，绝不直接执行）。 */
+  function mountCardConfirm(pending, button, url, label){
+    if(window.CardV2Renderer && typeof window.CardV2Renderer.renderActionConfirmation === "function"){
+      return window.CardV2Renderer.renderActionConfirmation(button, {
+        actionId: (pending && pending.action ? pending.action : "action") + ":" + (pending && pending.taskId),
+        action: pending && pending.action === "open" ? "web.open" : "chat.composer.fill",
+        label: label || "确认打开链接",
+        url: url || "",
+        note: url ? "" : "确认后执行这条任务动作",
+        onConfirm: function(cluster){
+          return confirmCardAction(pending).then(function(acked){
+            if(acked && cluster && cluster.parentNode){ cluster.parentNode.removeChild(cluster); }
+            return acked;
+          });
+        }
+      });
+    }
+    showToast("这条动作需要你确认；卡片渲染器未就绪，请刷新后重试");
+    return null;
   }
   function showTaskDetail(task){
     if(!task){ return; }
@@ -4827,7 +4894,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     listView.hidden = true; detailView.hidden = false;
     detailActions.classList.add("show");
     fillTaskRelatedMemory(task);
-    $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){ performCardAction(task,button.getAttribute("data-task-card-action")); }); });
+    $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){
+      /* A3：L3（web.open 等）服务端回 confirmationRequired → 把该按钮原位换成「确认打开链接」集群 */
+      performCardAction(task,button.getAttribute("data-task-card-action"),function(pending){
+        mountCardConfirm(pending, button, "", button.getAttribute("data-task-card-action") === "open" ? "确认打开链接" : "确认填入输入框");
+      });
+    }); });
     window.scrollTo(0,0);
     $$("[data-gate]", detailBody).forEach(function(b){
       b.addEventListener("click", function(){
@@ -6014,7 +6086,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $$("[data-cact]", el).forEach(function(btn){
       btn.addEventListener("click", function(){
         var act = btn.getAttribute("data-cact");
-        if(c.remote){ Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return; }
+        if(c.remote){
+          /* A3：reply/open 走服务端动作审批——confirmationRequired 时原位渲染「确认打开链接」集群 */
+          if(act === "reply" || act === "open"){
+            performCardAction(c, act, function(pending){
+              mountCardConfirm(pending, btn, "", act === "open" ? "确认打开链接" : "确认填入输入框");
+            });
+            return;
+          }
+          Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return;
+        }
         var task = c.taskId ? findTask(c.taskId) : null;
         if(act === "done"){
           if(task){ setDisp(task, "done"); }
@@ -6118,6 +6199,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       view.textContent = '这张卡暂时无法展示';
     }
     slot.appendChild(view);
+    /* A3 消费面：把批次条目挂在卡片根上——web.open 拦截器靠它拿真实任务 id 走服务端动作审批 */
+    try { view.__batchItem = item; } catch(ignore){}
     todayBatchesDecorateCard(slot, view, item);
   }
   /* ---------- A-K2/A-K3：批次卡收口（宿主后处理，渲染器不动） ----------
@@ -6544,6 +6627,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       inp.value = text;
       setTimeout(function(){ inp.focus(); }, 120);
     }
+  });
+  /* A3 消费面：五层卡 web.open（L3）一律走服务端动作审批——拦截渲染器默认的 window.open
+     （preventDefault），先 prepare；服务端回 confirmationRequired（pending_confirmation，无回执）→
+     调渲染器把被点按钮原位换成「确认打开链接」+链接预览；确认点击 → stage:'confirm' consent:true
+     → 拿 prepared 回执再执行 + ack。渲染器缺位/缺任务编号时 fail-closed，绝不直接开链接。 */
+  document.addEventListener('card-v2:web-open', function(e){
+    var detail=(e && e.detail) || {};
+    var button=detail.element;
+    if(!button || !button.classList || !button.classList.contains('card-v2-action')){ return; }
+    e.preventDefault();
+    var root=button.closest ? button.closest('.card-v2') : null;
+    var item=root && root.__batchItem;
+    var taskId=item && item.id;
+    if(!taskId){ showToast("这张卡缺少任务编号，动作未执行"); return; }
+    performCardAction({taskId:taskId,id:taskId}, "open", function(pending){
+      mountCardConfirm(pending, button, (detail.payload && detail.payload.url) || "", "确认打开链接");
+    }, {deferPopup:true});
   });
   /* ---------- 任务 B 片段 ② 结束 ---------- */
   function renderSilence(){
@@ -11522,6 +11622,43 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return "刚才出了点小状况，这轮没成";
   }
 
+  /* ④ 工具回填多轮循环（第二批 ④，服务端 loop.warn/loop.hard_stop）——前端消费面：
+     · loop.hard_stop：达 max_turns 硬停（服务端不再执行、不再调模型，兜底文案随 message.delta 到达）
+       → 给这轮气泡挂「已达最大步骤，点击继续」按钮；点击重发一条「继续」（新 turnId、新一轮预算）。
+     · loop.warn：同集工具重复（疑似原地打转）/ 逼近上限 —— 服务端记录后继续，前端只轻提示不打断；
+       降级形态（downgraded:true + max_turns_exceeded）行为与硬停相同，同样给「点击继续」按钮。
+     · loop.round：每轮工具执行边界（round/maxTurns/tools），已识别、不产生 UI。
+     内部术语（round/maxTurns/tools）不进用户可见文案。 */
+  function loopWarnText(data){
+    var d = data || {};
+    var round = Number(d.round) > 0 ? Number(d.round) : 0;
+    var max = Number(d.maxTurns) > 0 ? Number(d.maxTurns) : 0;
+    var near = round && max ? ("（第 " + round + "/" + max + " 轮）") : "";
+    if(d.reason === "same_tool_repeat"){ return "这轮工具调用在重复（疑似原地打转），我先继续看看" + near; }
+    if(d.reason === "approaching_limit"){ return "工具轮数快到上限了" + near; }
+    if(d.reason === "max_turns_exceeded" && d.downgraded === true){ return "已达本轮工具步数上限，回一句「继续」我就接着做"; }
+    return "本轮工具执行有提醒" + near;
+  }
+  function addLoopContinue(wrap){
+    if(!wrap || wrap.querySelector('[data-loop-continue]')){ return null; }
+    var row = document.createElement("div");
+    row.className = "loop-continue";
+    row.setAttribute("data-loop-continue", "1");
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-primary";
+    btn.textContent = "已达最大步骤，点击继续";
+    btn.addEventListener("click", function(){
+      if(streaming){ return; }
+      if(row.parentNode){ row.parentNode.removeChild(row); }
+      addUserMsg("继续");
+      botReply("继续");
+    });
+    row.appendChild(btn);
+    wrap.appendChild(row);
+    scrollDrawer();
+    return row;
+  }
+
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     historyLoadRevision++;
@@ -11580,6 +11717,19 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           try { renderClarifyAsks(data, b); } catch(_) {}
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
+        else if(ev === "loop.hard_stop"){
+          /* ④ 硬停（默认开，fail-closed）：服务端已达 max_turns 且模型仍要工具——不再执行、不再调模型，
+             兜底文案随后经 message.delta 到达。这里只追加「已达最大步骤，点击继续」按钮，不碰正文渲染。 */
+          addLoopContinue(b.wrap);
+        }
+        else if(ev === "loop.warn"){
+          /* ④ 轻提示：重复工具 / 接近上限——服务端记录后继续，前端不打断。
+             降级形态（downgraded:true + max_turns_exceeded）与硬停同行为：也挂「点击继续」按钮。 */
+          var warnData = data || {};
+          if(warnData.downgraded === true && warnData.reason === "max_turns_exceeded"){ addLoopContinue(b.wrap); }
+          if(S.activeConv === convId && !ctl.signal.aborted){ showToast(loopWarnText(warnData)); }
+        }
+        else if(ev === "loop.round"){ /* ④ 已识别：每轮工具执行边界（round/maxTurns/tools），不产生 UI */ }
         else if(ev === "turn.failed"){
           /* 11：服务端回执带 retryable，错误对象保留回执，交给 catch 按真实响应呈现 */
           var fe = new Error(data.message || "模型回复失败");
@@ -11650,6 +11800,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(b.typing.parentNode){ b.typing.remove(); }
       b.wrap.classList.remove("streaming");
       b.wrap.removeAttribute("data-chat-pending"); /* 05：任何失败/中断都不把 DOM 留在 pending */
+      var lcRow = b.wrap.querySelector('[data-loop-continue]'); /* ④ 失败/中断轮次不保留「点击继续」 */
+      if(lcRow){ lcRow.remove(); }
       var partial = (out || "").trim();
       var serverFailed = !!(e && e.chatFailed);
       var interrupted = !aborted && !serverFailed && (!!(e && e.chatInterrupted) || !!partial);
