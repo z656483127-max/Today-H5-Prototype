@@ -326,7 +326,7 @@
     "file": "server/tomorrow/readModels/reportPolicy.js",
     "layer": 3,
     "responsibility": "// User-ratified object/version policy: a report narrows only the reported object // version (presentation/auto-delivery). No topic generalization, score or threshold. // Withdrawal = the feedback row is gone, so the narrowing stops on the next read.",
-    "evidenceLine": 5,
+    "evidenceLine": 6,
     "evidence": "export function objectReportFor({actor,task,feedback,env=process.env}){"
   },
   {

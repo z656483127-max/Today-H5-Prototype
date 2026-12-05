@@ -52,6 +52,15 @@ function readFixture(name) {
   try { return JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8')); } catch { return null; }
 }
 
+// 接缝③+①：任务内容权威版本列。migrations 不在本批写域，故在 ensure 里幂等补列：
+// version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容写入时 +1），
+// updated_at=最近一次修改时间（只作元数据，不参与版本语义；读取/心跳不触碰）。
+function ensureTaskVersionColumns(db) {
+  const cols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  if (!cols.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  if (!cols.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+}
+
 export function seedIfEmpty(db) {
   const n = db.prepare('SELECT COUNT(*) AS c FROM batches').get().c;
   if (n > 0) return;
@@ -124,6 +133,7 @@ function ensure() {
   const db = connect();
   if (initializedDb !== db) {
     migrate(db);
+    ensureTaskVersionColumns(db);
     seedIfEmpty(db);
     seedContent(db);
     backfillSources(db);
@@ -348,17 +358,21 @@ export const sqliteStore = {
     list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, version, updatedAt }) => {
       const db = ensure();
-      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString(), ownerId);
+      const now = createdAt || new Date().toISOString();
+      // 接缝③+①：tasks.create 接收 dueAt（有限数字 epoch ms 或 null，与 update 同契约）；非法值不落库。
+      const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
+      const safeVersion = Number.isInteger(version) && version >= 1 ? version : 1;
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now);
       return { ok: true, id, created: Number(r.changes) > 0 };
     },
     get: (id, ownerId = null) => {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -382,12 +396,15 @@ export const sqliteStore = {
     },
     checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET checkpoint_json=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), taskId, leaseToken, now);
+      // 接缝③+①：checkpoint 是内容写入 → 权威版本推进；心跳（lease_until）不推进。
+      const r = db.prepare("UPDATE tasks SET checkpoint_json=?, version=version+1, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), new Date().toISOString(), taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
     finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, leaseToken, now);
+      const resultJson = result ? JSON.stringify(result) : null;
+      // 接缝③+①：result（生成内容）非空 → 权威版本推进；空 result（纯状态回落）不推进。
+      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL, version=CASE WHEN ? IS NOT NULL THEN version+1 ELSE version END, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, resultJson, resultJson, new Date().toISOString(), taskId, leaseToken, now);
       return { ok: Number(r.changes) > 0 };
     },
     // H1：任务执行台账（013_task_attempts.sql）。仅新增方法，不动既有行为。
@@ -442,6 +459,10 @@ export const sqliteStore = {
         assignments.push("completed_at=CASE WHEN ? IS NOT 'done' THEN NULL WHEN disposition IS 'done' THEN completed_at ELSE ? END");
         params.push(patch.disposition, new Date().toISOString());
       }
+      // 接缝③+①：内容字段（name/description）变化推进权威版本；status/disposition/dueAt/freshUntil 与心跳/读取不推进。
+      if (patch.name !== undefined || patch.description !== undefined) assignments.push('version=version+1');
+      assignments.push('updated_at=?');
+      params.push(new Date().toISOString());
       const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
       return updated.changes ? { ok: true, id } : { ok: false, error: 'not found' };
     },
@@ -467,7 +488,7 @@ export const sqliteStore = {
         object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
-        createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
+        createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
         workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
         ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,

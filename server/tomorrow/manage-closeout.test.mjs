@@ -138,7 +138,7 @@ test('report 落库：合法形状=rating/down+taskId+目标版本；非法组�
 });
 
 // ============ 2. 判定/推送消费者：只收窄呈现与自动投递 ============
-const mkTask = (id, text, extra = {}) => ({ id, name: text, description: text, taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), result: { title: text, items: [{ what: text }], evidence: { sourceText: text, quotes: [text] }, uncertainties: [] }, ...extra });
+const mkTask = (id, text, extra = {}) => ({ id, name: text, description: text, taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), version: 1, result: { title: text, items: [{ what: text }], evidence: { sourceText: text, quotes: [text] }, uncertainties: [] }, ...extra });
 function fakeFb({ states = {}, kinds = {}, items = {} } = {}) {
   return {
     getTaskState: ({ taskId }) => states[taskId] || null,
@@ -181,7 +181,7 @@ test('判定链：report 失配（换版本/他人/关态）不改变判定', ()
 
 test('推送刹停：report 生效时暂停自动投递（不可协商），撤回/换版本/关态恢复', () => {
   const brake = () => createBrakeStore({ filePath: path.join(dir, 'brake-batch.json'), now: () => NOW });
-  const task = { id: 'plan-push', name: '整理供应商报价', description: '整理供应商报价', taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), dueAt: NOW - 1000, result: { title: '整理供应商报价', items: [{ what: '整理供应商报价' }] } };
+  const task = { id: 'plan-push', name: '整理供应商报价', description: '整理供应商报价', taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), version: 1, dueAt: NOW - 1000, result: { title: '整理供应商报价', items: [{ what: '整理供应商报价' }] } };
   const ctx = (items) => ({ actor: 'demo-operator', now: NOW, fbS: { listFeedback: () => items, getTaskState: () => null, feedbackKindsFor: () => [] }, suppressionRules: [] });
   assert.equal(reviewNotificationBrake(task, ctx([]), { store: brake() }).hold, false, '基线：可推送');
   const held = reviewNotificationBrake(task, ctx([reportRow(task)]), { store: brake() });
@@ -194,7 +194,7 @@ test('推送刹停：report 生效时暂停自动投递（不可协商），撤�
 });
 
 test('推送刹停：judgeSpeakWorth 在 report 生效时判不开口；无 report 按规则开口', async () => {
-  const task = { id: 'plan-speak', name: '整理供应商报价', description: '整理供应商报价', taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), dueAt: Date.now() - 1000 };
+  const task = { id: 'plan-speak', name: '整理供应商报价', description: '整理供应商报价', taskType: 'plan', status: 'succeeded', disposition: 'pending', createdAt: new Date().toISOString(), version: 1, dueAt: Date.now() - 1000 };
   const ctx = (items) => ({ actor: 'demo-operator', now: task.dueAt + 500, fbS: { listFeedback: () => items, getTaskState: () => null, feedbackKindsFor: () => [] }, suppressionRules: [] });
   const open = await judgeSpeakWorth({ actor: 'demo-operator', task, ctx: ctx([]) });
   assert.equal(open.ok, true);
@@ -427,9 +427,11 @@ test('recover 路由：关态 404 / 错 token 403 / 正确 token 恢复队列并
   assert.equal(created.ok, true);
   const stored = store.tasks.get('task-closeout-recover');
   assert.ok(stored);
+  assert.equal(stored.version, 1, '真实任务行必须返回权威 version（不再以 createdAt 冒充）');
+  assert.equal(typeof stored.updatedAt, 'string', '真实任务行必须返回 updatedAt');
   const api = createManageService();
   const stamped = snapshot(actor);
-  const queued = api.write(actor, { action: 'adjust', operationId: 'recover-route-adjust', targetType: 'task', targetId: 'task-closeout-recover', targetVersion: stored.createdAt, content: { text: '默认简洁' }, expectedVersion: stamped.version, expectedHash: stamped.contentHash });
+  const queued = api.write(actor, { action: 'adjust', operationId: 'recover-route-adjust', targetType: 'task', targetId: 'task-closeout-recover', targetVersion: stored.version, content: { text: '默认简洁' }, expectedVersion: stamped.version, expectedHash: stamped.contentHash });
   assert.equal(queued.status, 202, JSON.stringify(queued));
   assert.ok(defaultFb.manageQueued({ limit: 500 }).items.some((x) => x.actor === actor && x.operationId === 'recover-route-adjust'), '默认反馈域里可见 queued（重启可恢复）');
   process.env.MANAGE_BYPASS = '0';

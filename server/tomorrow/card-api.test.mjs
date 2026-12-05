@@ -45,7 +45,7 @@ test('actual renderer code mounts Feed reply button and collapsed details in a s
  assert.ok(all.some(n=>n.tagName==='button'&&n.textContent==='回应这件事'));assert.ok(all.some(n=>n.tagName==='details'&&!n.open));assert.deepEqual(Array.from(root.unknownBlocks??[]),[]);
 });
 
-test('taskVersion equals the authoritative task GET value, preserves type and detects read races',async()=>{
+test('taskVersion equals the authoritative task version; no version fails explicit; read races detected',async()=>{
  let row={id:'task-version',version:9},reads=0,drift=false;
  const item=presentTask({id:row.id,title:'版本',decision:'give_now',feedbackItems:[],brief:{conclusion:'安排',evidence:[],uncertainties:[]}});
  const storeForOwner=()=>({tasks:{get:()=>{reads++;return drift&&reads>1?{...row,version:10}:row;}}});
@@ -53,7 +53,13 @@ test('taskVersion equals the authoritative task GET value, preserves type and de
  const source=fs.readFileSync(new URL('../../app/api/generate/v1/card/route.js',import.meta.url),'utf8').replace(/^import .*;$/mg,'');const api=await import('data:text/javascript;base64,'+Buffer.from('const {storeForOwner,ownerWriteSession,parseJsonObject,readTodayFeed,generateCardJson}=globalThis.__versionApi;'+source).toString('base64'));
  const taskCode=fs.readFileSync(new URL('../../app/api/tasks/[taskId]/route.js',import.meta.url),'utf8').replace(/^import .*;$/mg,'');globalThis.__taskGet={storeForOwner,readForOwner:async(r,fn)=>{const result=fn('a');return result instanceof Response?result:Response.json(result);}};const taskApi=await import('data:text/javascript;base64,'+Buffer.from('const {storeForOwner,readForOwner}=globalThis.__taskGet;'+taskCode).toString('base64'));
  const old=process.env.CARD_SCHEMA_V2;process.env.CARD_SCHEMA_V2='1';try{
- for(const task of [{id:row.id,version:9},{id:row.id,updatedAt:'2026-12-04T10:00:00Z'},{id:row.id,createdAt:'2026-12-01T10:00:00Z'}]){row=task;reads=0;const result=await api.POST(new Request('https://fixture',{method:'POST',body:JSON.stringify({taskId:row.id})}));assert.equal(result.status,200);const body=await result.json();const authoritative=(await(await taskApi.GET(new Request('https://fixture'),{params:{taskId:row.id}})).json()).data;assert.equal(body.taskVersion,authoritative.version??authoritative.updatedAt??authoritative.createdAt);assert.equal(body.card.version,1);}
- row={id:row.id,version:9};reads=0;drift=true;assert.equal((await api.POST(new Request('https://fixture',{method:'POST',body:JSON.stringify({taskId:row.id})}))).status,409);
+ // 权威版本：只认 task.version，number 类型保持
+ row={id:row.id,version:9};reads=0;drift=false;
+ const result=await api.POST(new Request('https://fixture',{method:'POST',body:JSON.stringify({taskId:row.id})}));assert.equal(result.status,200);const body=await result.json();const authoritative=(await(await taskApi.GET(new Request('https://fixture'),{params:{taskId:row.id}})).json()).data;
+ assert.equal(body.taskVersion,authoritative.version);assert.equal(body.taskVersion,9);assert.equal(body.card.version,1);
+ // 无 version：明确 409 task_version_unavailable——updatedAt/createdAt 不得冒充任务版本
+ for(const noVersion of [{id:row.id,updatedAt:'2026-12-04T10:00:00Z'},{id:row.id,createdAt:'2026-12-01T10:00:00Z'},{id:row.id}]){row=noVersion;reads=0;const rejected=await api.POST(new Request('https://fixture',{method:'POST',body:JSON.stringify({taskId:row.id})}));assert.equal(rejected.status,409);assert.equal((await rejected.json()).code,'card_v2.task_version_unavailable');}
+ // 读竞态：两次读取间版本变化 → 409 task_version_conflict
+ row={id:row.id,version:9};reads=0;drift=true;const conflicted=await api.POST(new Request('https://fixture',{method:'POST',body:JSON.stringify({taskId:row.id})}));assert.equal(conflicted.status,409);assert.equal((await conflicted.json()).code,'card_v2.task_version_conflict');
  }finally{if(old===undefined)delete process.env.CARD_SCHEMA_V2;else process.env.CARD_SCHEMA_V2=old;delete globalThis.__versionApi;delete globalThis.__taskGet;}
 });
