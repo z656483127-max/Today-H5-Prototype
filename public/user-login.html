@@ -25,7 +25,7 @@
     login ──登录成功──▶ login·success（停在本页，不跳转）
       └── 庆祝动画 0.9s + 欢迎语 ──┘
 
-    login（两种方式，分段切换，默认「验证码」）：
+    login（两种方式，分段切换；短信未开放时默认「密码」，短信接入后默认「验证码」）：
       ① 手机号 + 短信验证码（分两步）：第一步输手机号点「发送验证码」，第二步输 6 位码登录
          - 发送验证码：手机号格式不对 → 行内红字，不发码
          - 发码后 60 秒倒计时，倒计时内按钮禁用并显示剩余秒数
@@ -791,16 +791,16 @@
         <p class="slogan"><span class="nw">白天是太阳，夜里是月亮 ——</span> <span class="nw">今天明天，始终在场</span></p>
       </div>
 
-      <div class="segmented" id="segmented" data-active="sms" role="tablist" aria-label="登录方式">
+      <div class="segmented" id="segmented" data-active="password" role="tablist" aria-label="登录方式">
         <span class="thumb" aria-hidden="true"></span>
-        <button type="button" role="tab" id="tabSms" aria-selected="true" aria-controls="panelSms">验证码登录</button>
-        <button type="button" role="tab" id="tabPwd" aria-selected="false" aria-controls="panelPwd" tabindex="-1">密码登录</button>
+        <button type="button" role="tab" id="tabSms" aria-selected="false" aria-controls="panelSms" tabindex="-1">验证码登录</button>
+        <button type="button" role="tab" id="tabPwd" aria-selected="true" aria-controls="panelPwd">密码登录</button>
       </div>
 
       <div class="form-error" id="formError" role="alert"></div>
 
       <!-- ① 手机号 → ② 验证码：分两步，一步只做一件事 -->
-      <form class="panel active" id="panelSms" role="tabpanel" aria-labelledby="tabSms" novalidate>
+      <form class="panel" id="panelSms" role="tabpanel" aria-labelledby="tabSms" novalidate>
         <!-- 第一步：手机号 -->
         <div class="sms-step active" id="smsStep1">
           <div class="field" id="fieldPhone">
@@ -857,7 +857,7 @@
       </form>
 
       <!-- ② 账号 + 密码 -->
-      <form class="panel" id="panelPwd" role="tabpanel" aria-labelledby="tabPwd" novalidate>
+      <form class="panel active" id="panelPwd" role="tabpanel" aria-labelledby="tabPwd" novalidate>
         <div class="field" id="fieldAccount">
           <label for="accountInput">账号</label>
           <div class="control">
@@ -959,8 +959,11 @@ var TomorrowAuth = {
 
 var $ = function (id) { return document.getElementById(id); };
 var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+/* 短信未开放时不默认进短信入口：宿主接入短信后注入 window.TOMORROW_SMS_ENABLED = true
+   即可恢复默认「验证码登录」；本构建 sendSms/loginSms 恒拒绝，故默认密码登录。 */
+var SMS_ENABLED = window.TOMORROW_SMS_ENABLED === true;
 var state = {
-  mode: 'sms',            // 'sms' | 'password'
+  mode: SMS_ENABLED ? 'sms' : 'password',   // 'sms' | 'password'（默认入口由短信可用性决定）
   smsStep: 1,             // 验证码登录当前步：1 手机号 / 2 验证码
   codeCooldown: 0,        // 发码倒计时（秒）
   codeTimer: null,
@@ -1627,6 +1630,8 @@ $('panelPwd').addEventListener('submit', function (e) {
   });
 });
 
+/* 启动即按默认入口落位：短信未开放时默认密码登录，分段与 aria 状态统一以 JS 状态为准 */
+setMode(state.mode);
 refreshButtons();
 </script>
 </body>
