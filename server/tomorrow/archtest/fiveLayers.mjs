@@ -26,7 +26,8 @@ additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
 additions.set('server/tomorrow/readModels/memoryCommands.js',3);
 additions.set('server/tomorrow/application/feedBatches.js',4);
 additions.set('server/tomorrow/application/briefJobs.js',4);
-additions.set('server/tomorrow/evals/runner.mjs',2);
+additions.set('server/tomorrow/evals/runner.mjs',2)
+additions.set('server/tomorrow/businessDay.js','shared-contract');
 additions.set('server/tomorrow/application/trace.js',4);
 additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
@@ -43,9 +44,6 @@ additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
 // L4 planService/runService（due_at 生产写入）消费——同 conditionEngine 的跨层共享契约，
 // 归 shared-contract 避免 L4→L1 新增跨级边（既有 judge→dueTime 边不受影响）。
 additions.set('server/tomorrow/dueTime.js', 'shared-contract');
-// 业务日/给模型的当前时间（businessDay.js）：纯函数、仅依赖 Intl，被采集/配额/聊天上下文多层消费——
-// 同 dueTime/conditionEngine 归 shared-contract，不新增跨级边。
-additions.set('server/tomorrow/businessDay.js', 'shared-contract');
 // routines（定时任务/例程）：schedule 是纯时间计算（shared-contract），store 是 L3 存储，
 // service 是 L4 应用服务；未引入新增跨级边。
 additions.set('server/tomorrow/routines/schedule.js', 'shared-contract');

@@ -780,8 +780,8 @@
     "file": "server/tomorrow/presentation/atlas.js",
     "layer": 5,
     "responsibility": "Explicit module responsibility: server/tomorrow/presentation/atlas.js",
-    "evidenceLine": 2,
-    "evidence": "export function renderAtlas(snap) {"
+    "evidenceLine": 1,
+    "evidence": "import { businessDayKey } from '../businessDay.js';"
   },
   {
     "file": "server/tomorrow/voiceHttp.js",
@@ -1199,7 +1199,7 @@
   {
     "file": "server/tomorrow/businessDay.js",
     "layer": "shared-contract",
-    "responsibility": "// 业务日（唯一口径）：按业务时区（默认 Asia/Shanghai）取 YYYY-MM-DD，并给模型提供分钟精度的当前时间文本。纯函数、仅依赖 Intl，被采集/配额/聊天上下文多层消费。",
+    "responsibility": "// L2 shared business-day (Beijing) key contract.",
     "evidenceLine": 4,
     "evidence": "const FORMATTERS = new Map();"
   }

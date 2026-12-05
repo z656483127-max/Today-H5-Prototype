@@ -13,13 +13,15 @@ import { businessDayKey } from '../businessDay.js';
 function dayKeyOf(v) {
   if (v == null) return null;
   const s = String(v);
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); /* 日历日期串本身已是日历日，原样保留 */
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
   const t = Date.parse(s);
   return Number.isFinite(t) ? businessDayKey(t) : null;
 }
 
+// 卡 D6（E13）：读面抛错必须显式（unavailable + note），不得吞错伪装 active+0。
+// safeCount 返回错误信息（null=成功）；"无记录"（读面正常且为空）仍报 active+0，两者区分。
 function safeCount(fn) {
-  try { return fn(); } catch (_) { return 0; }
+  try { fn(); return null; } catch (error) { return String((error && error.message) || error).slice(0, 200); }
 }
 
 // 每源返回 { status, itemCountToday, lastCollectedAt }
@@ -32,25 +34,25 @@ export function probeH5Sources(actor, {env=process.env, nowMs=Date.now(), reader
 
   // task
   let taskCount = 0, taskLast = null;
-  safeCount(() => {
+  const taskError = safeCount(() => {
     const rows = owner ? (owner.tasks.list({ limit: 200 }) ?? []) : [];
     for (const t of rows) {
       const d = dayKeyOf(t.createdAt ?? t.dueAt);
       if (d === today) { taskCount++; if (!taskLast || (t.createdAt > taskLast)) taskLast = t.createdAt; }
     }
   });
-  out.task = { status: owner ? 'active' : 'unavailable', itemCountToday: taskCount, lastCollectedAt: taskLast };
+  out.task = { status: owner ? (taskError ? 'unavailable' : 'active') : 'unavailable', itemCountToday: taskError ? 0 : taskCount, lastCollectedAt: taskError ? null : taskLast, ...(taskError ? { note: taskError } : {}) };
 
   // calendar
   let calCount = 0, calLast = null;
-  safeCount(() => {
+  const calError = safeCount(() => {
     const rows = cal ? (cal.list({ actor }) ?? []) : [];
     for (const c of rows) {
       const d = dayKeyOf(c.date ?? c.startAt ?? c.occurredAt);
       if (d === today) { calCount++; if (!calLast || (c.date > calLast)) calLast = c.date; }
     }
   });
-  out.calendar = { status: cal ? 'active' : 'unavailable', itemCountToday: calCount, lastCollectedAt: calLast };
+  out.calendar = { status: cal ? (calError ? 'unavailable' : 'active') : 'unavailable', itemCountToday: calError ? 0 : calCount, lastCollectedAt: calError ? null : calLast, ...(calError ? { note: calError } : {}) };
 
   const load={
     chat:()=>{const conversations=createConversationStore().list({actor});if(!conversations.ok)throw Error(conversations.code);const store=createMessageStore(),rows=[];for(const id of new Set(['main',...conversations.conversations.map(c=>c.conversationId)])){let cursor;do{const page=store.list({actor,conversationId:id,limit:50,...(cursor?{cursor}:{})});if(!page.ok)throw Error(page.code);rows.push(...page.items);cursor=page.nextCursor;}while(cursor);}return rows;},
