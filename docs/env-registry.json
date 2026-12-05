@@ -48,15 +48,15 @@
       "name": "DASHSCOPE_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "阿里 DashScope API 密钥",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "DeepSeek API 密钥",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_BASE_URL",
@@ -160,8 +160,8 @@
       "name": "FEED_BATCHES_CURSOR_SECRET",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "批次游标签名密钥",
+      "documented": true
     },
     {
       "name": "FITTED_PIPELINE",
@@ -209,8 +209,8 @@
       "name": "GUARDIAN_TOKEN",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运维守护令牌",
+      "documented": true
     },
     {
       "name": "JUDGE_IMPORTANCE_V2",
@@ -279,8 +279,8 @@
       "name": "OPERATOR_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "运营操作密钥",
+      "documented": true
     },
     {
       "name": "P5_ENABLED",
@@ -307,8 +307,8 @@
       "name": "P5_SESSION_SECRET",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "P5 会话 HMAC 签名密钥",
+      "documented": true
     },
     {
       "name": "P5_STORE_PATH",
@@ -356,8 +356,8 @@
       "name": "PUSH_VAPID_PRIVATE",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送 VAPID 私钥",
+      "documented": true
     },
     {
       "name": "PUSH_VAPID_PUBLIC",
@@ -475,8 +475,8 @@
       "name": "TAVILY_API_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Tavily API 密钥",
+      "documented": true
     },
     {
       "name": "TAVILY_BASE_URL",
@@ -559,8 +559,8 @@
       "name": "TOMORROW_AUTHN_PROXY_KEY",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "认证代理密钥",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_SESSION_CHECK_BASE",
@@ -902,8 +902,8 @@
       "name": "VOLC_TTS_ACCESS_TOKEN",
       "category": "secret",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 访问令牌",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_APP_ID",
