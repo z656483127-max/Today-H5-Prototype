@@ -3,7 +3,7 @@ import {withFileLock} from '../tomorrow/fileLock.js';
 import {persistStateAtomic} from '../../lib/atomicJson.js';
 // 8 状态机封口（JSON 侧与 sqlite 同口径）：直接复用 sqlite 导出的执行轴 5 态矩阵——
 // 矩阵是纯数据/纯函数（sqlite 连接惰性建立，import 无副作用），单一定义防两后端口径漂移。
-import { TASK_EXECUTION_STATUSES, legalTaskStatusTransition } from './sqlite.js';
+import { TASK_EXECUTION_STATUSES, legalTaskStatusTransition } from './taskStatus.js';
 // EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）

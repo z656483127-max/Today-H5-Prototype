@@ -311,6 +311,15 @@
     "lib/labelProducer.test.mjs",
     "lib/llm-matrix.test.mjs",
     "server/tomorrow/intentRouter.handoff.test.mjs",
-    "lib/chat-style-wiring.test.mjs"
+    "lib/chat-style-wiring.test.mjs",
+    "server/store/task-mech.test.mjs",
+    "server/store/trace-query.test.mjs",
+    "lib/chat-sse-heartbeat.test.mjs",
+    "lib/chat-guard-g7.test.mjs",
+    "lib/memory-export.test.mjs",
+    "server/store/task-json-mech.test.mjs",
+    "server/tomorrow/routines/routines-backlog-envelope.test.mjs",
+    "server/tomorrow/task-reaper.test.mjs",
+    "server/tomorrow/taskWorker-maxattempts-gate.test.mjs"
   ]
 }

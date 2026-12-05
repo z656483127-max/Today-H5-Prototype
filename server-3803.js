@@ -210,8 +210,8 @@ app.prepare().then(() => {
   if (process.env.MANAGE_BYPASS === '1' || process.env.TASK_REAPER_TICK === '1') {
     import('./server/tomorrow/taskReaper.js').then(({ reaperTickIntervalMs, runReaperTick }) => {
       const reaperIntervalMs = reaperTickIntervalMs(process.env);
-      const reaperTick = () => {
-        const run = runReaperTick({ now: Date.now() });
+      const reaperTick = async () => {
+        const run = await runReaperTick({ now: Date.now() }).catch((e) => ({ ok: false, error: (e && e.message) || String(e) }));
         if (!run.ok) {
           console.log(`[guardian] 任务租约回收调度失败：${run.error}`);
           return;

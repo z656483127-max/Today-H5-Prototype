@@ -71,18 +71,9 @@ const TASK_SOURCE_KINDS = ['routine', 'manual', 'chat', 'deployment'];
 // 认领 queued/running(租约过期) → running；完成 running → succeeded/failed/queued(可重试回落)/needs_reconciliation(结果未知对账)；
 // failed → queued 仅限显式重试（runs.claimDraft 复用原任务）；succeeded → failed 仅限事后认定失败（frozen 口径 batch3-brake 夹具）；
 // needs_reconciliation 为终态不可动（F4：未知结果不自动重试）。
-export const TASK_EXECUTION_STATUSES = Object.freeze(['queued', 'running', 'succeeded', 'failed', 'needs_reconciliation']);
-export const TASK_STATUS_TRANSITIONS = Object.freeze({
-  queued: Object.freeze(['running', 'failed', 'needs_reconciliation']),
-  running: Object.freeze(['queued', 'succeeded', 'failed', 'needs_reconciliation']),
-  failed: Object.freeze(['queued']),
-  succeeded: Object.freeze(['failed']),
-  needs_reconciliation: Object.freeze([]),
-});
-export function legalTaskStatusTransition(from, to) {
-  const allowed = TASK_STATUS_TRANSITIONS[from];
-  return Array.isArray(allowed) && allowed.includes(to);
-}
+// 5 态常量与流转矩阵从零副作用模块引入（避免 json.js import 本文件时触发顶层建库）。
+import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition } from './taskStatus.js';
+export { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition };
 
 // 10 积压水位：每 owner 未终态积压（queued+running）计数上限。显式拒绝（409 + 原因），绝不静默截断。
 // 开关：create 的 maxQueued 参数优先；否则读 env TASK_QUEUE_CAP（正整数）；两者皆无 → 不设闸（向后兼容）。

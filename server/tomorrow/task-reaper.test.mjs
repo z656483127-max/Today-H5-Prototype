@@ -65,36 +65,36 @@ test('① 周期：默认 60s；TASK_REAPER_TICK_INTERVAL_MS 可配；非法/过
 });
 
 // ==================== ② runReaperTick 薄封装 ====================
-test('② runReaperTick：直连 store.tasks.reapExpiredLeases({now})；异常收敛 ok:false 不抛出', () => {
+test('② runReaperTick：直连 store.tasks.reapExpiredLeases({now})；异常收敛 ok:false 不抛出', async () => {
   const calls = [];
   const fake = { tasks: { reapExpiredLeases: (args) => { calls.push(args); return { ok: true, reaped: 2, taskIds: ['a', 'b'] }; } } };
-  const run = driver.runReaperTick({ now: 1234567890, store: fake });
+  const run = await driver.runReaperTick({ now: 1234567890, store: fake });
   assert.equal(run.ok, true);
   assert.deepEqual(calls, [{ now: 1234567890 }], 'now 透传 + 无 actor 全表口径（不传 ownerId）');
   assert.deepEqual(run.result, { ok: true, reaped: 2, taskIds: ['a', 'b'] });
-  const broken = driver.runReaperTick({ now: 1, store: { tasks: { reapExpiredLeases: () => { throw new Error('store down'); } } } });
+  const broken = await driver.runReaperTick({ now: 1, store: { tasks: { reapExpiredLeases: () => { throw new Error('store down'); } } } });
   assert.equal(broken.ok, false, '异常收敛');
   assert.match(broken.error, /store down/);
   assert.equal(broken.result, undefined);
 });
 
 // ==================== ③ 真回收链路 ====================
-test('③ 真回收链路：runReaperTick 直连全局 store，过期 running 回收 queued；未过期不动', () => {
+test('③ 真回收链路：runReaperTick 直连全局 store，过期 running 回收 queued；未过期不动', async () => {
   const id = 'reap-tick-1';
   const r = store.tasks.create({ id, name: 't', description: 'x', status: 'queued', taskType: 'plan' });
   assert.equal(r.ok, true, JSON.stringify(r));
   const claimed = store.tasks.claimQueued({ taskId: id, now: 1000, leaseMs: 60_000, workerId: 'reaper-test' });
   assert.ok(claimed);
-  const early = driver.runReaperTick({ now: 1000 + 30_000 });
+  const early = await driver.runReaperTick({ now: 1000 + 30_000 });
   assert.deepEqual(early.result, { ok: true, reaped: 0, taskIds: [] }, '未过期租约不动');
-  const run = driver.runReaperTick({ now: 1000 + 60_001 });
+  const run = await driver.runReaperTick({ now: 1000 + 60_001 });
   assert.equal(run.ok, true);
   assert.deepEqual(run.result, { ok: true, reaped: 1, taskIds: [id] });
   const t = store.tasks.get(id);
   assert.equal(t.status, 'queued', '过期 running 回收为 queued');
   assert.equal(t.leaseUntil, null, '租约清空');
   assert.equal(t.workerId, null, 'worker 清空');
-  const again = driver.runReaperTick({ now: 1000 + 120_000 });
+  const again = await driver.runReaperTick({ now: 1000 + 120_000 });
   assert.equal(again.result.reaped, 0, '已回收的再扫不动（幂等）');
 });
 
