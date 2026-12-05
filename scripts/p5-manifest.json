@@ -269,7 +269,8 @@
     "evals/rules-abstain.test.mjs",
     "server/tomorrow/archtest/layerReview.test.mjs",
     "server/tomorrow/audit-test-integrity.test.mjs",
-    "server/tomorrow/audit-entry-security.test.mjs"
+    "server/tomorrow/audit-entry-security.test.mjs",
+    "server/tomorrow/audit-p1c.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -317,6 +318,7 @@
     "server/tomorrow/archtest/p0.test.mjs": "51bd4b6dfba086d74fe3956c1b58fd3aa49377801f1367c77bcc03dc03761a58",
     "server/tomorrow/audit-entry-security.test.mjs": "ee3a5a308b49641d0653f9c1cdfc277cbf4f22aa30db3bc14931e79afa15aa00",
     "server/tomorrow/audit-p1a.test.mjs": "a407b541429019062cbff0d37bf49c8bc1eb2d9f3c92289cd71a3cb38a73e2dc",
+    "server/tomorrow/audit-p1c.test.mjs": "6a8e5ba00fc31bda6e04ef232739816bbaa2f3019902a9f4bd295084026665f2",
     "server/tomorrow/audit-test-integrity.test.mjs": "fd4e4c2cd7fc02c8a963dfdb9cf864df95627df7439544fbfde089cf2be12eac",
     "server/tomorrow/authn-isolation.test.mjs": "38b468bedd20a49297cc73772379f9025bd6b9281f184c48fd39113a0238471b",
     "server/tomorrow/authn/admin-core.test.mjs": "619167d9c0c5e8f2b1612bafb7199d30a09711ca6f577ba0f253b6abc73c8c46",
@@ -563,5 +565,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2529
+  "cases": 2539
 }

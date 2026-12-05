@@ -36,3 +36,5 @@ Invalid occurredAt/recordedAt and non-first-version/parented Events are explicit
 Repeated Events return the first journal audit receipt; identity/content conflicts are explicit errors.
 Existing journal projections retain their identity/hashes without being appended again.
 COLLECT_TYPES unset stays zero-write. No model call, new database or persistent alias dictionary.
+
+P1c: Sample身份使用完整occurredAt而非仅日期，同日同值不同时点不误合并；未知采样时间保持id=null。已有Event类型冲突显式拒绝；原型字段不作显式依据。新typed Event把原始source和entityRefs附加到既有tags_json.collection，投影读回恢复JSON payload/source/entityRefs；旧无元数据记录保持旧原文/通道口径，无法恢复的信息不猜。Event身份正文冲突在journal事务内、任何派生/计数更新前拒绝。

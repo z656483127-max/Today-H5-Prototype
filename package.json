@@ -292,6 +292,7 @@
     "evals/rules-abstain.test.mjs",
     "server/tomorrow/archtest/layerReview.test.mjs",
     "server/tomorrow/audit-test-integrity.test.mjs",
-    "server/tomorrow/audit-entry-security.test.mjs"
+    "server/tomorrow/audit-entry-security.test.mjs",
+    "server/tomorrow/audit-p1c.test.mjs"
   ]
 }

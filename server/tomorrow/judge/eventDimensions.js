@@ -59,15 +59,14 @@ export function sensitivityOf(text, domain, subject) {
 // 施工任务书 §1.3：匹配已知关系名单（knownPersons）→ 未匹配记字符串并标 unresolved
 export function personsOf(text, knownPersons = []) {
   const s = String(text || '');
-  const known = new Set((knownPersons || []).map((n) => String(n || '').trim()).filter(Boolean));
+  const known = new Set((Array.isArray(knownPersons) ? knownPersons : []).map((n) => String(n || '').trim()).filter(Boolean));
   const out = [];
   for (const m of s.matchAll(/(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤])/g)) {
     // 姓后跟"总/经理/哥/姐/老师"或 2-3 字名（简化：姓+后缀）
-    const after = s.slice(m.index + 1, m.index + 4);
-    if (/(总|经理|哥|姐|老师|叔|姨|董|同学)/.test(after.slice(0, 2))) {
-      const name = m[0] + after.slice(0, after.match(/^(总|经理|哥|姐|老师|叔|姨|董|同学)/)[0].length);
-      if (name.length >= 2) out.push(name);
-    }
+    const after = s.slice(m.index + 1, m.index + 5);
+    // Anchor once; an interior 姨/叔 does not imply a successful prefix match.
+    const title = /^(阿姨|大叔|大爷|大妈|小姨|叔叔|伯伯|阿伯|总|经理|哥|姐|老师|叔|姨|董|同学)/u.exec(after);
+    if (title) out.push(m[0] + title[0]);
   }
   // 亲属称谓
   for (const k of ['妈妈', '爸爸', '孩子', '老婆', '老公', '妻子', '丈夫', '儿子', '女儿']) {
