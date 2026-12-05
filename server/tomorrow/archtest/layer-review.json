@@ -781,7 +781,7 @@
     "layer": 5,
     "responsibility": "Explicit module responsibility: server/tomorrow/presentation/atlas.js",
     "evidenceLine": 1,
-    "evidence": "export function renderAtlas(snap) {"
+    "evidence": "import { businessDayKey } from '../businessDay.js';"
   },
   {
     "file": "server/tomorrow/voiceHttp.js",
@@ -1195,5 +1195,12 @@
     "responsibility": "// 18 confidence synthesis + archive essence: four-state base, event increments, decay to floor.",
     "evidenceLine": 8,
     "evidence": "export const CERTAINTY_BASE = Object.freeze({ stated: 0.5, confirmed: 0.9, inferred: 0.3, denied: 0 });"
+  },
+  {
+    "file": "server/tomorrow/businessDay.js",
+    "layer": "shared-contract",
+    "responsibility": "// L2 shared business-day (Beijing) key contract.",
+    "evidenceLine": 4,
+    "evidence": "const FORMATTERS = new Map();"
   }
 ]

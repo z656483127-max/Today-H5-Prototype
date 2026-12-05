@@ -8,6 +8,7 @@ import { listEventsFor } from '../discovery/eventReader.js';
 import { createRelationStore } from '../relationGraph.js';
 import { getPersona } from '../persona.js';
 import { prepareReply } from './reply.js';
+import { modelNowText } from '../businessDay.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -74,7 +75,7 @@ function loadOwnerMemories(actor, userText) {
       allFacts: facts,
       retrieved: ret.items,
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
-      nowText: new Date().toISOString(),
+      nowText: modelNowText(),
       userName: readOwnerUserName(actor),
       agentName: readAgentPersonaName(actor),
       index,

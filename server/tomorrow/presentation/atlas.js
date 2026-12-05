@@ -1,6 +1,7 @@
+import { businessDayKey } from '../businessDay.js';
 export function renderAtlas(snap) {
   const obs = Number(snap.sampleCount) || 0;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = businessDayKey();
   const j = (arr) => arr.filter(Boolean).join('；') || null;
   const l0cause = snap.L0 && snap.L0.cause;
   const l0desc = j([

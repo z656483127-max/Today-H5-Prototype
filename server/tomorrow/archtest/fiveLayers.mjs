@@ -26,7 +26,8 @@ additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
 additions.set('server/tomorrow/readModels/memoryCommands.js',3);
 additions.set('server/tomorrow/application/feedBatches.js',4);
 additions.set('server/tomorrow/application/briefJobs.js',4);
-additions.set('server/tomorrow/evals/runner.mjs',2);
+additions.set('server/tomorrow/evals/runner.mjs',2)
+additions.set('server/tomorrow/businessDay.js','shared-contract');;
 additions.set('server/tomorrow/application/trace.js',4);
 additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
