@@ -1,6 +1,75 @@
 import { extractFacts } from '../memoryExtract.js';
 import { addPending, extractRelations } from '../extractStore.js';
 import { candidatePipelineEnabled } from '../candidatePipeline.js';
+// L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
+import { complete } from '../judge/modelAccess.js';
+
+// ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
+// 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
+// 拼进首条 system（官方未文档化顶层 output_schema 字段，本客户端不发明 wire 字段）；本端口对解析结果做
+// 本地形状校验兜底——extractFacts 结果始终是稳定 JSON（{memories:[...]}），模型偏离形状 → 显式 bad_shape
+// （fail closed），由 extractFacts 既有逻辑回落规则模板并如实标注。模型档不在此覆盖：lib/llm 默认 chat 档。
+export const MEMORY_OUTPUT_SCHEMA = Object.freeze({
+  name: 'memory_extraction',
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['memories'],
+    properties: {
+      memories: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          required: ['content'],
+          properties: {
+            content: { type: 'string', maxLength: 1000 },
+            domain: { type: 'string' },
+            kind: { type: 'string' },
+            subject: { type: 'string' },
+            evidence: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+});
+
+// 判定（judgeMemoryWorth）与抽取（extractFactsWithModel）共用同一 request 签名（见 memoryExtract.js）：
+// 只有抽取调用（system 含抽取提示的 "memories" 形状）挂 outputSchema；判定调用保持裸 json 请求原样，
+// 不改变判定协议。返回形状与 server/ports/structuredModel.js 的 requestModelJson 对齐。
+export function createStructuredExtractRequest({ transport = complete, schema = MEMORY_OUTPUT_SCHEMA, model } = {}) {
+  return async function structuredExtractRequest({ messages, temperature, signal, mockMessage } = {}) {
+    const system = Array.isArray(messages) && messages[0] && messages[0].role === 'system' ? String(messages[0].content || '') : '';
+    const isExtraction = system.includes('"memories"');
+    const reply = await transport({
+      messages,
+      json: true,
+      temperature,
+      signal,
+      ...(isExtraction ? { outputSchema: schema } : {}),
+      ...(model !== undefined ? { model } : {}),
+    });
+    if (!reply || reply.ok === false) {
+      return { ok: false, code: reply?.code || 'provider_error', message: reply?.message || 'model failed' };
+    }
+    if (reply.mocked) return { ok: false, code: 'model_not_enabled', message: mockMessage };
+    let value;
+    try {
+      value = JSON.parse(reply.content || '{}');
+    } catch {
+      return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' };
+    }
+    if (!isExtraction) return { ok: true, value };
+    // 本地形状校验兜底（output_schema 客户端契约）：偏离即显式失败，不静默、不伪装成功。
+    if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.memories)) {
+      return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单（memories）' };
+    }
+    return { ok: true, value };
+  };
+}
+
+const structuredExtractRequest = createStructuredExtractRequest();
 
 // The answer is already durable. Bound the independent candidate receipt even
 // when an extraction provider ignores cancellation.
@@ -18,7 +87,7 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
 
   try {
     const extracted = await Promise.race([
-      extractFacts({ actor, text, turn: { requestId: turnId }, signal: extractionSignal }), interrupted,
+      extractFacts({ actor, text, turn: { requestId: turnId }, signal: extractionSignal }, structuredExtractRequest), interrupted,
     ]);
     if (!extracted?.ok) return extracted || { ok: false, code: 'extract.failed', message: '记忆抽取未完成' };
     if (extractionSignal.aborted) {
@@ -51,7 +120,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
     // The legacy queue runs in the background and only receives new answers.
     // 关系抽取（legacy 分支，fire-and-forget；与候选管线并行）
     try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
-    extractFacts({ actor, text }).then((extracted) => {
+    extractFacts({ actor, text }, structuredExtractRequest).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       if (extracted?.ok && Array.isArray(extracted.facts) && extracted.facts.length) {
         const saved = addPending(actor, extracted.facts, { originText: text });
