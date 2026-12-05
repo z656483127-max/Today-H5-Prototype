@@ -19,9 +19,9 @@
     {
       "name": "BRIEF_JOBS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "早晚简报定时任务（server-3803 轮询启用；MANAGE_BYPASS=1 时同样启用）",
+      "documented": true
     },
     {
       "name": "CARD_SCHEMA_V2",
@@ -33,16 +33,16 @@
     {
       "name": "CLASSIFY_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "judge/classify 旁路执行默认关（==='1' 才跑，否则 enabled:false）",
+      "documented": true
     },
     {
       "name": "COLLECT_TYPES",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "采集类型收口（collect/h5Sources 今日计数；'1' 启用）",
+      "documented": true
     },
     {
       "name": "DASHSCOPE_API_KEY",
@@ -145,9 +145,9 @@
     {
       "name": "FEATURE_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "离线特征评估 CLI（bypassRunner.mjs）默认关；非生产采用开关",
+      "documented": true
     },
     {
       "name": "FEED_BATCHES",
@@ -166,9 +166,9 @@
     {
       "name": "FITTED_PIPELINE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "拟合管线（pipeline/judge 旁路）默认关，不参与主链",
+      "documented": true
     },
     {
       "name": "FOUR_SELF_MODEL",
@@ -187,16 +187,16 @@
     {
       "name": "GENERATE_BYPASS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "独立 generate 特性开关（默认关；聊天产物不随其启停）",
+      "documented": true
     },
     {
       "name": "GENERATE_USE_DEFAULT",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "unknown kind 降级 default 模板（默认关）",
+      "documented": true
     },
     {
       "name": "GUARDIAN_INTERVAL_MS",
@@ -222,9 +222,9 @@
     {
       "name": "LABEL_PRODUCER_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "labelProducer 旁路入口默认关（==='1' 才调模型）",
+      "documented": true
     },
     {
       "name": "LEGACY_STORE_DIR",
@@ -250,16 +250,16 @@
     {
       "name": "MANAGE_JSON_ISOLATED_TEST",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "JSON 后端管理写入隔离守卫（非 '1' 时管理写入 503 sqlite_required）",
+      "documented": true
     },
     {
       "name": "MEMORY_FTS",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "1",
+      "description": "记忆 FTS 索引（默认开；'0'/'false'/'off' 或模块不可用时回退）",
+      "documented": true
     },
     {
       "name": "NEXT_RUNTIME",
@@ -285,23 +285,23 @@
     {
       "name": "P5_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "P5 演示 API 启用（默认关）",
+      "documented": true
     },
     {
       "name": "P5_LLM",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "P5 LLM 预留开关（默认关，未实现）",
+      "documented": true
     },
     {
       "name": "P5_SESSION_ALLOW_INSECURE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许不安全演示会话（测试隔离专用，默认关）",
+      "documented": true
     },
     {
       "name": "P5_SESSION_SECRET",
@@ -397,9 +397,9 @@
     {
       "name": "ROUTINES_TICK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "例程驱动轮询（server-3803；MANAGE_BYPASS=1 时同样启用，默认关）",
+      "documented": true
     },
     {
       "name": "ROUTINES_TICK_INTERVAL_MS",
@@ -439,9 +439,9 @@
     {
       "name": "STORE_PROFILE",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "画像存储（memory/profile saveProfile；'1' 启用）",
+      "documented": true
     },
     {
       "name": "TASK_QUEUE_CAP",
@@ -453,9 +453,9 @@
     {
       "name": "TASK_REAPER_TICK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "任务租约回收轮询（server-3803；默认关）",
+      "documented": true
     },
     {
       "name": "TASK_REAPER_TICK_INTERVAL_MS",
@@ -523,16 +523,16 @@
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许 LAN 内 HTTP 登录（安全放宽，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "允许回环 HTTP 登录（安全放宽，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_DB",
@@ -621,9 +621,9 @@
     {
       "name": "TOMORROW_CANDIDATE_PIPELINE_ENABLED",
       "category": "feature-flag",
-      "default": "unverified",
-      "description": null,
-      "documented": false
+      "default": "0",
+      "description": "候选管线（push/feed 旁路）默认关",
+      "documented": true
     },
     {
       "name": "TOMORROW_CAPACITY_LOG_PATH",
