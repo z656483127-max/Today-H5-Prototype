@@ -1,0 +1,3 @@
+
+# Git executes hooks through sh; preserve LF on Windows checkouts.
+.githooks/* text eol=lf
