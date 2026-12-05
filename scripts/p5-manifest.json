@@ -297,7 +297,12 @@
     "server/store/task-json-mech.test.mjs",
     "server/tomorrow/routines/routines-backlog-envelope.test.mjs",
     "server/tomorrow/task-reaper.test.mjs",
-    "server/tomorrow/taskWorker-maxattempts-gate.test.mjs"
+    "server/tomorrow/taskWorker-maxattempts-gate.test.mjs",
+    "server/tomorrow/chat-tool-loop.test.mjs",
+    "server/tomorrow/ds-memory-heat.test.mjs",
+    "server/tomorrow/ds-memory-fusion.test.mjs",
+    "server/tomorrow/ds-memory-confidence.test.mjs",
+    "lib/llm-circuit-retry.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -308,6 +313,7 @@
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
     "lib/labelProducer.test.mjs": "9fd564a48ed64024033cd4d59b95b2688502365494d7564c60dc7e756b688a19",
+    "lib/llm-circuit-retry.test.mjs": "60b6bd2501aeb594969e40d073d6ea37086e530915650ac50d3812a9c310af55",
     "lib/llm-matrix.test.mjs": "93c5067487b82029f12fe574ab296242e7e8f54b635c0c216032318d1451a820",
     "lib/llm.test.mjs": "ec7fc3f512c6b5a148a9f8f5e4bc04cb1a9cacfa0598987918eb24b7a81c5dd3",
     "lib/memory-export.test.mjs": "f28296c091766c62a88df5e3aa93adfa4e9254d33782e7fade06a141986eb320",
@@ -403,6 +409,7 @@
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
+    "server/tomorrow/chat-tool-loop.test.mjs": "56560beaf2d11bef268df09c4469e577e0fc0a7b935a52b77a4a41549caa2231",
     "server/tomorrow/collect/collect.test.mjs": "1bdfada09dc0b01b53fd60f8f8e49a7f5a9f56d5a70d49050b9a11e5ca3f08d7",
     "server/tomorrow/conditionEngine.test.mjs": "53c88995b17de71577f65f58bb806c1074ce4ff4d65df48dfe8b4edfc1b8335d",
     "server/tomorrow/contextDecision.test.mjs": "b1c3977c524d0f546c0bb7e6be1f354ed4999df45ab55d6f149cc3e89e9a8135",
@@ -437,6 +444,9 @@
     "server/tomorrow/ds-d2-a6-model.test.mjs": "74c31d03cc3bbd5525f784124b59b8452073531831d5728a9ff3752edcf6ee27",
     "server/tomorrow/ds-d3-o14-model.test.mjs": "810cd4172dff3726eb952df21b762c4374e7f430d86728c3bdad6df5880c400c",
     "server/tomorrow/ds-e1-emotion.test.mjs": "20648ee1015da334c047f3906078c7285df528ce6ef4236575660e548939389d",
+    "server/tomorrow/ds-memory-confidence.test.mjs": "695495810d45b9c3aa1793e68ca4e1320a52563b67cec941e4a126f0d02d2263",
+    "server/tomorrow/ds-memory-fusion.test.mjs": "093252a77a02f76baadfe8e4396ac5b455a556ee3b41c3161c92935d93946e93",
+    "server/tomorrow/ds-memory-heat.test.mjs": "9b9355c6bef67e1c1ff5dcc7a49e87b04319e6bdf5121e0c5d5b6d995631c16a",
     "server/tomorrow/ds-p1-backup-restore.test.mjs": "cb9f41a77dfcbbdf76a99ac426cf727dbfe6967c45029a3f7b9ebbc3a6c85ae7",
     "server/tomorrow/ds-p1-memory-negation.test.mjs": "59b667f368b8fa6620fd40d891bbc048291f14af13a35d7119bf82687dca2ba7",
     "server/tomorrow/ds-p1-push-consent.test.mjs": "986e5d7360ab2bbd6c9ad219840ee692213149beedcc9350f30650c6819fffd8",
@@ -576,7 +586,7 @@
     "server/tomorrow/routes-basic.test.mjs": "145b45571405d3aca888db60c41fd3718dc9b75c1dba7f8b157094408953efe0",
     "server/tomorrow/routes-core.test.mjs": "54f477f899540fa50699bb82e2b3fcb1b2ca47faa8aa7212ee99be5fcb0c5de8",
     "server/tomorrow/routes-domain.test.mjs": "ac87f1c763a3a275d8d8102318acdcc3a1dc8c352fb85cafcc8e0eee65037865",
-    "server/tomorrow/routes-insight.test.mjs": "ae21b67292394281de37a29e642ca5f68df2bf5caca9ae52cad9e3dab3c1839f",
+    "server/tomorrow/routes-insight.test.mjs": "e43b0acf09eb015ae789f60fa9d009466b3bfd584d97b1909848d8ef60be4491",
     "server/tomorrow/routes-rate.test.mjs": "9045122ca84cdaf76e26a281f6a8eb367ea1c8dab8d75751dd411e26bdf2f7a4",
     "server/tomorrow/routes-voice.test.mjs": "bd480e6ea69855af16673aa35bbc8224ef60bc2f2d9daa6c803cf3afc3f945e9",
     "server/tomorrow/routines/routines-backlog-envelope.test.mjs": "5a32c007e6416de6f00360f7b5032c8fad16e2a148e8be23ef882022c8055712",
@@ -619,5 +629,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2721
+  "cases": 2767
 }

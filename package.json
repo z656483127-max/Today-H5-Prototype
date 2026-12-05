@@ -320,6 +320,11 @@
     "server/store/task-json-mech.test.mjs",
     "server/tomorrow/routines/routines-backlog-envelope.test.mjs",
     "server/tomorrow/task-reaper.test.mjs",
-    "server/tomorrow/taskWorker-maxattempts-gate.test.mjs"
+    "server/tomorrow/taskWorker-maxattempts-gate.test.mjs",
+    "server/tomorrow/chat-tool-loop.test.mjs",
+    "server/tomorrow/ds-memory-heat.test.mjs",
+    "server/tomorrow/ds-memory-fusion.test.mjs",
+    "server/tomorrow/ds-memory-confidence.test.mjs",
+    "lib/llm-circuit-retry.test.mjs"
   ]
 }
