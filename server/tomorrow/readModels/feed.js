@@ -70,7 +70,12 @@ export function readFeedInputs(actor, stateHeader, {history = false, view, now, 
   const fbSnapshot = defaultFeedbackStore().fresh();
   if (fbSnapshot?.error) return { ok: false, body: { ok: false, object: 'error', code: 'feedback.storage_error', message: '无法读取反馈与任务状态，请稍后重试' } };
   const all = routedMode ? routed.tasks : taskStore.tasks.list({ limit: unlimited ? -1 : 50 });
-  const tasks = all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
+  /* 今日浏览视图（用户主动看今日页）：plan 任务即纳入，不要求 result.title——
+     否则 chat 刚建的 queued 任务（无执行结果）会被整体过滤，用户建了任务却看不到。
+     默认（推送语义）保持原样：只处理有 result 的 plan 任务。 */
+  const tasks = browsing
+    ? all.filter(t => t.taskType === 'plan')
+    : all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
   return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState,
     ...(history ? {history:true} : {}), ...(browsing ? {view:'today'} : {}),
     ...(Number.isFinite(now) ? {now} : {}), ...(typeof timeZone === 'string' && timeZone ? {timeZone} : {}) };
