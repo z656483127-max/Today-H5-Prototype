@@ -303,6 +303,11 @@
     "server/tomorrow/evals.test.mjs",
     "server/store/task-version-json.test.mjs",
     "server/store/task-version-cas.test.mjs",
-    "server/tomorrow/feed-today-view.test.mjs"
+    "server/tomorrow/feed-today-view.test.mjs",
+    "server/tomorrow/memorySearch.test.mjs",
+    "lib/admission-structured-extract.test.mjs",
+    "lib/labelProducer.test.mjs",
+    "lib/llm-matrix.test.mjs",
+    "server/tomorrow/intentRouter.handoff.test.mjs"
   ]
 }

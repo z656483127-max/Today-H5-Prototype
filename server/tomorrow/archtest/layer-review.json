@@ -1130,7 +1130,7 @@
     "file": "server/tomorrow/intentRouter.js",
     "layer": "shared-contract",
     "responsibility": "// A-K7 规则意图路由：纯函数零依赖判定聊天输入意图（task/memory/document/chat，歧义 ask 反问）， // 被 chat/reply（L2 判定引导与工具开关）与聊天入口链消费——同 dueTime 归 shared-contract。",
-    "evidenceLine": 8,
+    "evidenceLine": 20,
     "evidence": "const SAFE = (text) => String(text ?? '').trim().slice(0, 500);"
   },
   {
@@ -1146,5 +1146,12 @@
     "responsibility": "// L4 offline evaluation runner: judge/classify eval sets, baseline/contrast reports.",
     "evidenceLine": 5,
     "evidence": "import { existsSync, readFileSync, writeFileSync } from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/judge/classify/labelProducer.js",
+    "layer": 2,
+    "responsibility": "// L2 label producer: chat+few-shot four-axis labels, bypass only, confidence+unknown.",
+    "evidenceLine": 8,
+    "evidence": "import { complete, CHAT_MODEL } from '../../../../lib/llm.js';"
   }
 ]
