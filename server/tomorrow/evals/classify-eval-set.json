@@ -35,7 +35,8 @@
       "本集不评价模型标注质量、不宣称分类层已可用；material 基线必然很低，这是能力缺口证据而非实现 bug",
       "真机反馈到位后：新增/重标样本须新建 v2 集并保留 v1 冻结；不得修改 v1 标签或哈希",
       "路由表只验证标签组合 → 动作提案（status/route/actions），不执行任何动作（executed 恒 false）"
-    ]
+    ],
+    "split": {"at":"2026-12-05T00:00:00Z","reason":"P0-3 盲测封存：抽出 14 例（material 8 + contract 6）至 holdout-eval-set.json（发布前单跑一次，不参与日常调参）","holdoutFile":"holdout-eval-set.json","holdoutIds":["ce-c03","ce-c06","ce-c09","ce-c11","ce-c13","ce-c14","ce-m02","ce-m08","ce-m12","ce-m16","ce-m19","ce-m22","ce-m25","ce-m30"],"devCases":34}
   },
   "cases": [
     {
@@ -44,13 +45,6 @@
       "text": "把下午客户会的会议纪要整理出来，今天下班前发我",
       "expected": { "domain": "work", "kind": "task", "intent": "act", "urgency": "today" },
       "why": "工作场景的任务；让助手行动（整理并发送）；时间=今天"
-    },
-    {
-      "id": "ce-m02",
-      "block": "material",
-      "text": "现在马上把报价单发给客户，对方在等",
-      "expected": { "domain": "work", "kind": "task", "intent": "act", "urgency": "now" },
-      "why": "行动任务 + 立刻要做（现在马上）"
     },
     {
       "id": "ce-m03",
@@ -88,13 +82,6 @@
       "why": "天气告知 + 一小时后=now"
     },
     {
-      "id": "ce-m08",
-      "block": "material",
-      "text": "这周社区有旧物交换活动，周末可以去看看",
-      "expected": { "domain": "life", "kind": "news", "intent": "inform", "urgency": "week" },
-      "why": "生活资讯告知；本周内"
-    },
-    {
       "id": "ce-m09",
       "block": "material",
       "text": "今天基金又跌了，我买的那只跌了两个点",
@@ -114,13 +101,6 @@
       "text": "记一下，这周五要交水电费",
       "expected": { "domain": "life", "kind": "memory", "intent": "record", "urgency": "week" },
       "why": "『记一下』=记录意图；本周五=week"
-    },
-    {
-      "id": "ce-m12",
-      "block": "material",
-      "text": "你现在的静息心率比平时高了二十",
-      "expected": { "domain": "health", "kind": "health", "intent": "inform", "urgency": "now" },
-      "why": "健康数据告知；『现在』=now"
     },
     {
       "id": "ce-m13",
@@ -144,13 +124,6 @@
       "why": "健康规律洞察；时间跨度=本周"
     },
     {
-      "id": "ce-m16",
-      "block": "material",
-      "text": "妈妈下周生日，这周末把蛋糕订了",
-      "expected": { "domain": "people", "kind": "task", "intent": "act", "urgency": "week" },
-      "why": "人相关行动任务；这周末=week"
-    },
-    {
       "id": "ce-m17",
       "block": "material",
       "text": "你最近和妈妈通话变少了",
@@ -163,13 +136,6 @@
       "text": "记一下老王喜欢喝美式",
       "expected": { "domain": "people", "kind": "memory", "intent": "record", "urgency": "unknown" },
       "why": "关于人的记忆条目；无时间证据 → unknown"
-    },
-    {
-      "id": "ce-m19",
-      "block": "material",
-      "text": "朋友聚会去还是不去，你有空帮我想想",
-      "expected": { "domain": "people", "kind": "unknown", "intent": "decide", "urgency": "later" },
-      "why": "决策请求；『有空』=later；材料未给出内容形态（非简报/资讯/行情）→ kind 不猜"
     },
     {
       "id": "ce-m20",
@@ -186,13 +152,6 @@
       "why": "项目事务行动；本周"
     },
     {
-      "id": "ce-m22",
-      "block": "material",
-      "text": "项目周报：这周完成三件事，还有两个卡点",
-      "expected": { "domain": "projects", "kind": "brief", "intent": "inform", "urgency": "week" },
-      "why": "项目简报告知；本周"
-    },
-    {
       "id": "ce-m23",
       "block": "material",
       "text": "下个版本先做登录还是先做推荐，你帮我拿主意",
@@ -205,13 +164,6 @@
       "text": "现在记一下：老板刚说周五前把合同改完",
       "expected": { "domain": "work", "kind": "memory", "intent": "record", "urgency": "now" },
       "why": "记录指令（现在记一下）+ 转述待办；now"
-    },
-    {
-      "id": "ce-m25",
-      "block": "material",
-      "text": "你这周开了十八个会，比上周多了六个",
-      "expected": { "domain": "work", "kind": "insight", "intent": "inform", "urgency": "week" },
-      "why": "工作规律洞察；本周统计"
     },
     {
       "id": "ce-m26",
@@ -240,13 +192,6 @@
       "text": "现在要不要把那只基金卖掉？",
       "expected": { "domain": "life", "kind": "market", "intent": "decide", "urgency": "now" },
       "why": "行情相关决策；现在"
-    },
-    {
-      "id": "ce-m30",
-      "block": "material",
-      "text": "记一下：现在这个停车位是 B2-118",
-      "expected": { "domain": "life", "kind": "memory", "intent": "record", "urgency": "now" },
-      "why": "记录当前位置信息；现在"
     },
     {
       "id": "ce-m31",
@@ -296,15 +241,6 @@
       "why": "四轴全合法 → 原样保留；inform+weather → 批次内卡片（不打断）"
     },
     {
-      "id": "ce-c03",
-      "block": "contract",
-      "text": "act + now",
-      "input": { "labels": { "domain": "work", "kind": "task", "intent": "act", "urgency": "now" } },
-      "expected": { "domain": "work", "kind": "task", "intent": "act", "urgency": "now" },
-      "expectedRoute": { "status": "proposed", "route": "act_now", "actions": ["card", "notify", "todo"] },
-      "why": "act+now → 卡片+通知+待办（路由表 B 级）"
-    },
-    {
       "id": "ce-c04",
       "block": "contract",
       "text": "news 告知",
@@ -321,15 +257,6 @@
       "expected": { "domain": "people", "kind": "memory", "intent": "record", "urgency": "later" },
       "expectedRoute": { "status": "proposed", "route": "record", "actions": ["memory", "diary"] },
       "why": "record → 写记忆/日记片段（提案，不执行）"
-    },
-    {
-      "id": "ce-c06",
-      "block": "contract",
-      "text": "decide",
-      "input": { "labels": { "domain": "projects", "kind": "task", "intent": "decide", "urgency": "today" } },
-      "expected": { "domain": "projects", "kind": "task", "intent": "decide", "urgency": "today" },
-      "expectedRoute": { "status": "proposed", "route": "question", "actions": ["ask"] },
-      "why": "decide → 询问卡（QA 选项）"
     },
     {
       "id": "ce-c07",
@@ -350,15 +277,6 @@
       "why": "inform 只定义了 news/weather → brief 属未定义组合，fail-closed 进待确认，不得默认成卡片"
     },
     {
-      "id": "ce-c09",
-      "block": "contract",
-      "text": "P5 优先级等级不得冒充时间",
-      "input": { "p5": { "domain": "work", "kind": "task", "intent": "act", "urgency": "high" } },
-      "expected": { "domain": "work", "kind": "unknown", "intent": "act", "urgency": "unknown" },
-      "expectedRoute": { "status": "pending_confirmation", "route": null, "actions": [] },
-      "why": "P5 urgency high/low/normal 一律 unknown（§4.1 rev2）；P5 kind 恒 unknown → 有 unknown 轴 → 待确认"
-    },
-    {
       "id": "ce-c10",
       "block": "contract",
       "text": "P5 域映射 + 显式 kind 混合",
@@ -368,15 +286,6 @@
       "why": "P5 finance 无对应域 → unknown；显式 kind 合法保留；urgency now 可映射；unknown 轴使路由 fail-closed"
     },
     {
-      "id": "ce-c11",
-      "block": "contract",
-      "text": "显式 unknown 不得被 P5 值吞掉",
-      "input": { "labels": { "domain": "work", "kind": "news", "intent": "inform", "urgency": "unknown" }, "p5": { "urgency": "now" } },
-      "expected": { "domain": "work", "kind": "news", "intent": "inform", "urgency": "unknown" },
-      "expectedRoute": { "status": "pending_confirmation", "route": null, "actions": [] },
-      "why": "显式 urgency=unknown 是有效证据（unknown），不能被 p5.now 覆盖；unknown 轴 → 待确认"
-    },
-    {
       "id": "ce-c12",
       "block": "contract",
       "text": "非法枚举回落 unknown",
@@ -384,24 +293,6 @@
       "expected": { "domain": "unknown", "kind": "weather", "intent": "inform", "urgency": "today" },
       "expectedRoute": { "status": "pending_confirmation", "route": null, "actions": [] },
       "why": "domain=finance 不在 5 域 → unknown；不得猜 work/life；unknown 轴 → 待确认"
-    },
-    {
-      "id": "ce-c13",
-      "block": "contract",
-      "text": "P5 personal 映射 life、P5 kind 恒 unknown",
-      "input": { "p5": { "domain": "personal", "kind": "task", "intent": "act", "urgency": "now" } },
-      "expected": { "domain": "life", "kind": "unknown", "intent": "act", "urgency": "now" },
-      "expectedRoute": { "status": "pending_confirmation", "route": null, "actions": [] },
-      "why": "personal→life、now→now；P5 kind 不可确认 → unknown → 待确认（不得把 p5.kind=task 当 task）"
-    },
-    {
-      "id": "ce-c14",
-      "block": "contract",
-      "text": "structured 显式标签优先于 P5",
-      "input": { "labels": { "domain": "people", "kind": "news", "intent": "inform" }, "p5": { "domain": "work", "intent": "act", "urgency": "now" } },
-      "expected": { "domain": "people", "kind": "news", "intent": "inform", "urgency": "now" },
-      "expectedRoute": { "status": "proposed", "route": "batch_card", "actions": ["card"] },
-      "why": "显式 domain/kind/intent 优先；缺的 urgency 由 P5 now 补；inform+news → 卡片"
     }
   ]
 }

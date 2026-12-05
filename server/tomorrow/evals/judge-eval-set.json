@@ -41,19 +41,10 @@
       "item.imp/cap/ctx/rel 是 INPUT-MAP 规定的判断输入（来自条目标签）；text 同时供 tristate 模式做重要度语义特征抽取",
       "rel=core 只用于用户自有任务；外部信息用 mid/low。relation 参数为用户此刻可见范围",
       "本集不评价排序、投递九态、A5、禁提/屏蔽门禁；那属于 decide 产品层与外围门禁"
-    ]
+    ],
+    "split": {"at":"2026-12-05T00:00:00Z","reason":"P0-3 盲测封存：抽出 12 例至 holdout-eval-set.json（发布前单跑一次，不参与日常调参）","holdoutFile":"holdout-eval-set.json","holdoutIds":["je-001","je-006","je-009","je-011","je-013","je-017","je-018","je-019","je-023","je-025","je-028","je-034"],"devCases":30}
   },
   "cases": [
-    {
-      "id": "je-001",
-      "kind": "event",
-      "text": "行业协会通知：合同评审下个月起收紧，资质审核要提前报备",
-      "item": { "imp": "high", "cap": "low", "ctx": ["工作"], "rel": "low" },
-      "params": { "capacity": "ok", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "drop", "code": "REL_TOO_FAR", "category": "relation", "reasonGroup": "REL_TOO_FAR" },
-      "why": "外部协会信息（外围层）+ 此刻只看核心层；即便内容重要也先不给（关系一票在分支①最高优先）"
-    },
     {
       "id": "je-002",
       "kind": "event",
@@ -95,16 +86,6 @@
       "why": "优先级验证：关系超出（low < mid）先于容量超出判定 → drop 而非 reform/defer"
     },
     {
-      "id": "je-006",
-      "kind": "task",
-      "text": "投标文件下午五点截止，必须今天交上去",
-      "item": { "imp": "high", "cap": "low", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "ok", "context": "work", "relation": "core", "timing": "no" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "defer", "code": "TIMING_NO", "category": "timing", "reasonGroup": "TIMING_NO" },
-      "why": "重要任务也会因『此刻时机不行』延后；不丢、不失真（时机一票在关系之后）"
-    },
-    {
       "id": "je-007",
       "kind": "task",
       "text": "那个材料你方便的时候处理下",
@@ -125,16 +106,6 @@
       "why": "明确负向（随便/不急）→ not_important；时机不行 → defer（不是 drop）"
     },
     {
-      "id": "je-009",
-      "kind": "task",
-      "text": "帮我写完季度评审报告，明天领导要看",
-      "item": { "imp": "high", "cap": "high", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "tight", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "reform", "code": "CAP_OVER_IMPORTANT", "category": "capacity", "reasonGroup": null },
-      "why": "所需容量 high 超出此刻 tight；内容重要 → 压成一句话（reform），不整条压下"
-    },
-    {
       "id": "je-010",
       "kind": "task",
       "text": "那个方案你整理一下，我这边不催",
@@ -145,16 +116,6 @@
       "why": "无重要度依据 → unknown；容量不满足（mid 需 > full）→ defer（unknown 不升级为 reform）"
     },
     {
-      "id": "je-011",
-      "kind": "task",
-      "text": "小事一桩，有空把那份资料整理一下",
-      "item": { "imp": "mid", "cap": "mid", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "full", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "not_important",
-      "expected": { "verdict": "defer", "code": "CAP_OVER", "category": "capacity", "reasonGroup": "CAP_OVER" },
-      "why": "明确负向（小事）→ not_important；容量超出 → defer（低价值也不硬塞，延后到有余力）"
-    },
-    {
       "id": "je-012",
       "kind": "task",
       "text": "医院复诊的报告下午要拿给医生，别耽误",
@@ -163,16 +124,6 @@
       "expectedImportance": "important",
       "expected": { "verdict": "reform", "code": "CTX_MISMATCH_IMPORTANT", "category": "context", "reasonGroup": null },
       "why": "内容重要、容量够；但适合居家拿报告，此刻在工作场景 → 只压成一句（情境不匹配不等于不重要的 defer）"
-    },
-    {
-      "id": "je-013",
-      "kind": "task",
-      "text": "那个视频你路上看下",
-      "item": { "imp": "low", "cap": "low", "ctx": ["通勤"], "rel": "core" },
-      "params": { "capacity": "ok", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "unknown",
-      "expected": { "verdict": "defer", "code": "CTX_MISMATCH", "category": "context", "reasonGroup": "CTX_MISMATCH" },
-      "why": "无重要度依据 → unknown；适合通勤、此刻在工作 → 情境独立约束生效（unknown 也 defer）"
     },
     {
       "id": "je-014",
@@ -205,36 +156,6 @@
       "why": "容量已满但条目只需 low（未超出）→ 进入容量减量分支；not_important → reform（修正1覆盖『满了』）"
     },
     {
-      "id": "je-017",
-      "kind": "task",
-      "text": "无所谓，有空把订阅邮件清一清",
-      "item": { "imp": "low", "cap": "low", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "ok", "context": "work", "relation": "core", "timing": "later" },
-      "expectedImportance": "not_important",
-      "expected": { "verdict": "reform", "code": "TIMING_LATER", "category": "timing", "reasonGroup": null },
-      "why": "时机可延后 + 低价值 → 先给一句（reform）；不是 defer，信息仍可见但要收敛"
-    },
-    {
-      "id": "je-018",
-      "kind": "task",
-      "text": "麻烦把那份资料整理一下，我这边不催",
-      "item": { "imp": "low", "cap": "mid", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "tight", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "unknown",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "unknown 边界：容量紧但条目容量够，未知重要性不得当作负向减量 → keep（legacy 会误 reform）"
-    },
-    {
-      "id": "je-019",
-      "kind": "task",
-      "text": "客户报价下午三点前发出，我已经核对完，你帮我点发送",
-      "item": { "imp": "high", "cap": "mid", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "tight", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "重要 + 容量紧但够（mid ≤ tight）+ 情境时机都合适 → 完整给出；紧容量下重要项不减量"
-    },
-    {
       "id": "je-020",
       "kind": "task",
       "text": "合同评审的修改意见今天下班前给我",
@@ -265,16 +186,6 @@
       "why": "unknown 边界：全部约束通过时 unknown 不降级 → keep（两种模式应一致）"
     },
     {
-      "id": "je-023",
-      "kind": "task",
-      "text": "医院复诊别忘了，明天上午先去取号",
-      "item": { "imp": "high", "cap": "low", "ctx": ["居家"], "rel": "core" },
-      "params": { "capacity": "tight", "context": "home", "relation": "core", "timing": "yes" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "居家场景下健康提醒：重要 + 容量 tight 但条目只需 low → keep"
-    },
-    {
       "id": "je-024",
       "kind": "task",
       "text": "路上有空把资料整理一下",
@@ -283,16 +194,6 @@
       "expectedImportance": "unknown",
       "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
       "why": "unknown 边界（第二例，验证非文本巧合）：容量紧够放 → keep；legacy 无第三态会误判 reform"
-    },
-    {
-      "id": "je-025",
-      "kind": "task",
-      "text": "那个视频你有空再看",
-      "item": { "imp": "low", "cap": "low", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "ok", "context": "work", "relation": "core", "timing": "later" },
-      "expectedImportance": "unknown",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "unknown 边界：时机可延后不是对 unknown 的减量理由 → keep；legacy 会误判 TIMING_LATER"
     },
     {
       "id": "je-026",
@@ -313,16 +214,6 @@
       "expectedImportance": "unknown",
       "expected": { "verdict": "defer", "code": "CTX_MISMATCH", "category": "context", "reasonGroup": "CTX_MISMATCH" },
       "why": "unknown + 情境不符（通勤/居家 vs 工作）→ 情境独立约束生效 defer；多情境标签取交集判断"
-    },
-    {
-      "id": "je-028",
-      "kind": "task",
-      "text": "这个很重要，但也不重要，先放放",
-      "item": { "imp": "low", "cap": "mid", "ctx": ["工作"], "rel": "core" },
-      "params": { "capacity": "tight", "context": "work", "relation": "core", "timing": "yes" },
-      "expectedImportance": "unknown",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "文本自相矛盾（重要+不重要）→ unknown；紧容量下 unknown 不减量 → keep（不是 reform）"
     },
     {
       "id": "je-029",
@@ -373,16 +264,6 @@
       "expectedImportance": "important",
       "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
       "why": "通勤场景下重要电话：容量紧但所需低、情境匹配 → keep"
-    },
-    {
-      "id": "je-034",
-      "kind": "event",
-      "text": "供应商发来邮件：合同条款变更，需要分析后今天确认",
-      "item": { "imp": "high", "cap": "high", "ctx": ["工作"], "rel": "mid" },
-      "params": { "capacity": "ok", "context": "work", "relation": "mid", "timing": "yes" },
-      "expectedImportance": "important",
-      "expected": { "verdict": "keep", "code": "ALL_FIT", "category": "all_fit", "reasonGroup": null },
-      "why": "外部信息但关系层到 mid、此刻允许 mid 层 → 关系通过；重要+容量够+情境合适 → keep（event 不一律 drop）"
     },
     {
       "id": "je-035",

@@ -20,6 +20,16 @@ export const REPORT_SCHEMA = 'tomorrow-evals-report.v1';
 // 固定报告时钟：相同数据集+相同实现必须逐字节产出相同报告（不得用 Date.now）。
 export const REPORT_GENERATED_AT = '2026-12-05T00:00:00.000Z';
 
+// ---------- 盲测 holdout（P0-3）----------
+export const HOLDOUT_SCHEMA = 'tomorrow-holdout-eval-set.v1';
+export const HOLDOUT_REPORT_SCHEMA = 'tomorrow-holdout-report.v1';
+export const HOLDOUT_STATE_SCHEMA = 'tomorrow-holdout-state.v1';
+export const DIFF_SCHEMA = 'tomorrow-evals-diff.v1';
+export const HOLDOUT_FILE = 'holdout-eval-set.json';
+export const HOLDOUT_BASELINE_FILE = 'holdout-baseline-report.json';
+export const HOLDOUT_STATE_FILE = 'holdout-state.json';
+export const HOLDOUT_REPORT_FILE = 'holdout-report.json';
+
 export const VERDICT_ORDER = Object.freeze(['keep', 'reform', 'defer', 'drop']);
 export const IMPORTANCE_ORDER = Object.freeze(['important', 'not_important', 'unknown']);
 export const CATEGORY_ORDER = Object.freeze(['relation', 'timing', 'capacity', 'context', 'all_fit']);
@@ -123,12 +133,16 @@ function axesOf(value) {
 }
 
 // ---------- 评估集格式校验（runner 与测试共用） ----------
-export function validateJudgeDataset(data, name = DATASET_FILES.judge) {
+// opts: { schema, minCases, maxCases } —— holdout 复用同一逐条校验，只放宽条数与 schema。
+export function validateJudgeDataset(data, name = DATASET_FILES.judge, opts = {}) {
+  const schema = opts.schema ?? 'tomorrow-judge-eval-set.v1';
+  const minCases = opts.minCases ?? 30;
+  const maxCases = opts.maxCases ?? 50;
   assert(isPlainObject(data), `${name}: 顶层必须是对象`);
-  assert(data.meta?.schema === 'tomorrow-judge-eval-set.v1', `${name}: meta.schema 不符`);
+  assert(data.meta?.schema === schema, `${name}: meta.schema 不符`);
   assert(data.meta?.frozen === true, `${name}: meta.frozen 必须为 true`);
   assert(Array.isArray(data.cases), `${name}: cases 必须是数组`);
-  assert(data.cases.length >= 30 && data.cases.length <= 50, `${name}: 样本数须在 30-50，实际 ${data.cases.length}`);
+  assert(data.cases.length >= minCases && data.cases.length <= maxCases, `${name}: 样本数须在 ${minCases}-${maxCases}，实际 ${data.cases.length}`);
   const ids = new Set();
   const verdictCount = Object.fromEntries(VERDICT_ORDER.map((v) => [v, 0]));
   const importanceCount = Object.fromEntries(IMPORTANCE_ORDER.map((v) => [v, 0]));
@@ -179,12 +193,17 @@ export function validateJudgeDataset(data, name = DATASET_FILES.judge) {
   };
 }
 
-export function validateClassifyDataset(data, name = DATASET_FILES.classify) {
+export function validateClassifyDataset(data, name = DATASET_FILES.classify, opts = {}) {
+  const schema = opts.schema ?? 'tomorrow-classify-eval-set.v1';
+  const minCases = opts.minCases ?? 30;
+  const maxCases = opts.maxCases ?? 50;
+  const minContract = opts.minContract ?? 8;
+  const requireMaterialCoverage = opts.requireMaterialCoverage ?? true;
   assert(isPlainObject(data), `${name}: 顶层必须是对象`);
-  assert(data.meta?.schema === 'tomorrow-classify-eval-set.v1', `${name}: meta.schema 不符`);
+  assert(data.meta?.schema === schema, `${name}: meta.schema 不符`);
   assert(data.meta?.frozen === true, `${name}: meta.frozen 必须为 true`);
   assert(Array.isArray(data.cases), `${name}: cases 必须是数组`);
-  assert(data.cases.length >= 30 && data.cases.length <= 50, `${name}: 样本数须在 30-50，实际 ${data.cases.length}`);
+  assert(data.cases.length >= minCases && data.cases.length <= maxCases, `${name}: 样本数须在 ${minCases}-${maxCases}，实际 ${data.cases.length}`);
   const ids = new Set();
   const blocks = { material: [], contract: [] };
   for (const c of data.cases) {
@@ -212,14 +231,17 @@ export function validateClassifyDataset(data, name = DATASET_FILES.classify) {
     }
   }
   // material 必须覆盖 5 域 × 8 类型 × 4 意图 × 4 紧迫的每个取值（unknown 单独出现也算覆盖不足）。
+  // holdout 是从开发集抽出的子集，不要求全轴覆盖（requireMaterialCoverage=false 时跳过）。
   const coverage = {};
-  for (const axis of Object.keys(AXES)) {
-    const seen = new Set(blocks.material.map((c) => c.expected[axis]));
-    const missing = AXES[axis].filter((value) => !seen.has(value));
-    assert(missing.length === 0, `${name}: material 未覆盖 ${axis} 取值 ${missing.join('/')}`);
-    coverage[axis] = Object.fromEntries(AXES[axis].map((value) => [value, blocks.material.filter((c) => c.expected[axis] === value).length]));
+  if (requireMaterialCoverage) {
+    for (const axis of Object.keys(AXES)) {
+      const seen = new Set(blocks.material.map((c) => c.expected[axis]));
+      const missing = AXES[axis].filter((value) => !seen.has(value));
+      assert(missing.length === 0, `${name}: material 未覆盖 ${axis} 取值 ${missing.join('/')}`);
+      coverage[axis] = Object.fromEntries(AXES[axis].map((value) => [value, blocks.material.filter((c) => c.expected[axis] === value).length]));
+    }
   }
-  assert(blocks.contract.length >= 8, `${name}: contract 样本过少`);
+  assert(blocks.contract.length >= minContract, `${name}: contract 样本过少`);
   return {
     cases: data.cases.length,
     blocks: { material: blocks.material.length, contract: blocks.contract.length },
@@ -284,8 +306,8 @@ function diagnosisOf(c, mode, actual) {
 const CODE_LABELS = Object.freeze([...Object.keys(CODE_CATEGORY), 'unknown_code']);
 const CATEGORY_LABELS = Object.freeze([...CATEGORY_ORDER, 'unclassified']);
 
-export function runJudgeEval(dataset, { impl = judge4, importance = importanceOf } = {}) {
-  validateJudgeDataset(dataset);
+export function runJudgeEval(dataset, { impl = judge4, importance = importanceOf, validateName = DATASET_FILES.judge, validateOpts = {} } = {}) {
+  validateJudgeDataset(dataset, validateName, validateOpts);
   const rowsByMode = {};
   const modes = {};
   for (const mode of MODE_ORDER) {
@@ -299,7 +321,7 @@ export function runJudgeEval(dataset, { impl = judge4, importance = importanceOf
         category: actual.category !== c.expected.category,
         importance: actual.importance !== c.expectedImportance,
       };
-      rows.push({ id: c.id, expected: c.expected, expectedImportance: c.expectedImportance, actual, mismatched });
+      rows.push({ id: c.id, kind: c.kind, text: c.text, expected: c.expected, expectedImportance: c.expectedImportance, actual, mismatched });
       if (Object.values(mismatched).some(Boolean)) {
         errors.push({
           id: c.id,
@@ -345,6 +367,25 @@ export function runJudgeEval(dataset, { impl = judge4, importance = importanceOf
       perVerdict: verdictMetrics.perClass,
       confusion: verdictMetrics.confusion,
       importanceConfusion: importanceMetrics.confusion,
+      // 逐条记录：供 --baseline 跨版本 diff 与 holdout 背离检查使用（错误集只含错例，无法反推全量正确性）。
+      caseRecords: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        text: row.text,
+        expected: {
+          verdict: row.expected.verdict,
+          code: row.expected.code,
+          category: row.expected.category,
+          importance: row.expectedImportance,
+        },
+        actual: {
+          verdict: row.actual.verdict,
+          code: row.actual.code,
+          category: row.actual.category,
+          importance: row.actual.importance,
+        },
+        mismatched: { ...row.mismatched },
+      })),
       errors,
     };
   }
@@ -365,12 +406,12 @@ export function runJudgeEval(dataset, { impl = judge4, importance = importanceOf
   return {
     modes,
     comparison,
-    coverage: validateJudgeDataset(dataset),
+    coverage: validateJudgeDataset(dataset, validateName, validateOpts),
   };
 }
 
-export function runClassifyEval(dataset, { classify = classifyItem, route = routeClassification } = {}) {
-  validateClassifyDataset(dataset);
+export function runClassifyEval(dataset, { classify = classifyItem, route = routeClassification, validateName = DATASET_FILES.classify, validateOpts = {} } = {}) {
+  validateClassifyDataset(dataset, validateName, validateOpts);
   const materialCases = dataset.cases.filter((c) => c.block === 'material');
   const contractCases = dataset.cases.filter((c) => c.block === 'contract');
 
@@ -399,6 +440,14 @@ export function runClassifyEval(dataset, { classify = classifyItem, route = rout
       perLabel: materialPerAxis[axis].perClass,
       confusion: materialPerAxis[axis].confusion,
     }])),
+    // 逐条记录：供 --baseline 跨版本 diff 与 holdout 背离检查使用。
+    caseRecords: materialRows.map((row) => ({
+      id: row.id,
+      text: row.text,
+      expected: { ...row.expected },
+      actual: { ...row.actual },
+      mismatchedAxes: [...row.mismatchedAxes],
+    })),
     errors: materialRows.filter((row) => row.mismatchedAxes.length).map((row) => ({
       id: row.id,
       text: row.text,
@@ -416,7 +465,7 @@ export function runClassifyEval(dataset, { classify = classifyItem, route = rout
     const routeMatches = actualRoute?.status === c.expectedRoute.status &&
       (actualRoute?.route ?? null) === c.expectedRoute.route &&
       JSON.stringify(actualRoute?.actions ?? null) === JSON.stringify(c.expectedRoute.actions);
-    return { id: c.id, expected: c.expected, actual: actualLabels, mismatchedAxes, expectedRoute: c.expectedRoute, actualRoute, routeMatches };
+    return { id: c.id, text: c.text, expected: c.expected, actual: actualLabels, mismatchedAxes, expectedRoute: c.expectedRoute, actualRoute, routeMatches };
   });
   const contractPerAxis = {};
   for (const axis of Object.keys(AXES)) {
@@ -438,6 +487,17 @@ export function runClassifyEval(dataset, { classify = classifyItem, route = rout
       perLabel: contractPerAxis[axis].perClass,
       confusion: contractPerAxis[axis].confusion,
     }])),
+    // 逐条记录：供 --baseline 跨版本 diff 与 holdout 背离检查使用（含路由）。
+    caseRecords: contractRows.map((row) => ({
+      id: row.id,
+      text: row.text,
+      expected: { ...row.expected },
+      actual: { ...row.actual },
+      mismatchedAxes: [...row.mismatchedAxes],
+      expectedRoute: { status: row.expectedRoute.status, route: row.expectedRoute.route, actions: [...row.expectedRoute.actions] },
+      actualRoute: { status: row.actualRoute?.status ?? null, route: row.actualRoute?.route ?? null, actions: row.actualRoute?.actions ?? null },
+      routeMatches: row.routeMatches,
+    })),
     errors: contractRows.filter((row) => row.mismatchedAxes.length || !row.routeMatches).map((row) => ({
       id: row.id,
       expected: row.expected,
@@ -449,7 +509,7 @@ export function runClassifyEval(dataset, { classify = classifyItem, route = rout
     })),
   };
 
-  return { material, contract, coverage: validateClassifyDataset(dataset) };
+  return { material, contract, coverage: validateClassifyDataset(dataset, validateName, validateOpts) };
 }
 
 export function buildReport({
@@ -499,6 +559,234 @@ export function serializeReport(report) {
   return JSON.stringify(report, null, 2) + '\n';
 }
 
+// ---------- 盲测 holdout：加载 / 密封校验 / 单跑标记（P0-3） ----------
+// 密封口径：seal.sha256 = sha256(去掉 seal 字段后按固定缩进重新序列化的全文)。
+// 文件由 JSON.stringify(data, null, 2)+'\n' 写成，校验时“解析→删 seal→同格式重排→哈希”与写入时一致；
+// 任何改动（改标签/改政策/换行差异）都会让密封失配，必须重建密封并视为新盲测。
+export function canonicalHoldoutText(data) {
+  const stripped = JSON.parse(JSON.stringify(data));
+  delete stripped.seal;
+  return JSON.stringify(stripped, null, 2) + '\n';
+}
+export function sealOfHoldout(data) {
+  return sha256Text(canonicalHoldoutText(data));
+}
+export function verifyHoldoutSeal(data) {
+  const declared = data?.seal?.sha256;
+  return typeof declared === 'string' && declared === sealOfHoldout(data);
+}
+export function loadHoldout({ directory = HERE } = {}) {
+  const filePath = path.resolve(directory, HOLDOUT_FILE);
+  const text = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new TypeError(`${HOLDOUT_FILE}: 不是合法 JSON`);
+  }
+  if (data?.meta?.schema !== HOLDOUT_SCHEMA) throw new TypeError(`${HOLDOUT_FILE}: meta.schema 不符`);
+  if (!verifyHoldoutSeal(data)) throw new TypeError(`${HOLDOUT_FILE}: 盲测密封被破坏（seal.sha256 与内容不一致），拒绝运行；如需新盲测请重新抽取并重建密封`);
+  return { file: HOLDOUT_FILE, path: filePath, text, sha256: sha256Text(text), data };
+}
+export function readHoldoutState({ directory = HERE } = {}) {
+  const filePath = path.resolve(directory, HOLDOUT_STATE_FILE);
+  if (!existsSync(filePath)) return { schema: HOLDOUT_STATE_SCHEMA, completed: false, runs: 0, missing: true };
+  return JSON.parse(readFileSync(filePath, 'utf8'));
+}
+export function writeHoldoutState(state, { directory = HERE } = {}) {
+  writeFileSync(path.resolve(directory, HOLDOUT_STATE_FILE), JSON.stringify(state, null, 2) + '\n', 'utf8');
+}
+export function markHoldoutConsumed({ directory = HERE, reportSha256, completedAt }) {
+  const state = {
+    schema: HOLDOUT_STATE_SCHEMA,
+    completed: true,
+    runs: 1,
+    completedAt,
+    reportSha256,
+    note: '盲测已消费：不得再次运行查看同一盲测结果；需要新盲测时重新抽取新样本、重建密封并重置本状态文件',
+  };
+  writeHoldoutState(state, { directory });
+  return state;
+}
+
+// 开发集口径的 holdout 报告（与 buildReport 同结构，datasets 下只有一个 holdout 条目）。
+export function buildHoldoutReport({
+  holdout = loadHoldout(),
+  judgeImpl = judge4,
+  importanceImpl = importanceOf,
+  classifyImpl = classifyItem,
+  routeImpl = routeClassification,
+} = {}) {
+  const judgeDataset = { meta: holdout.data.meta, cases: holdout.data.judge.cases };
+  const classifyDataset = { meta: holdout.data.meta, cases: holdout.data.classify.cases };
+  const judgeOpts = { schema: HOLDOUT_SCHEMA, minCases: 10, maxCases: 50 };
+  const classifyOpts = { schema: HOLDOUT_SCHEMA, minCases: 10, maxCases: 50, minContract: 6, requireMaterialCoverage: false };
+  const judge = runJudgeEval(judgeDataset, { impl: judgeImpl, importance: importanceImpl, validateName: HOLDOUT_FILE, validateOpts: judgeOpts });
+  const classify = runClassifyEval(classifyDataset, { classify: classifyImpl, route: routeImpl, validateName: HOLDOUT_FILE, validateOpts: classifyOpts });
+  return {
+    schema: HOLDOUT_REPORT_SCHEMA,
+    generatedAt: REPORT_GENERATED_AT,
+    seal: { sha256: holdout.sha256 },
+    datasets: {
+      holdout: {
+        file: HOLDOUT_FILE,
+        sha256: holdout.sha256,
+        judgeCases: judgeDataset.cases.length,
+        classifyCases: classifyDataset.cases.length,
+        schema: holdout.data.meta.schema,
+        createdAt: holdout.data.meta.createdAt,
+      },
+    },
+    judge: { modes: judge.modes, comparison: judge.comparison, coverage: judge.coverage },
+    classify: { material: classify.material, contract: classify.contract, coverage: classify.coverage },
+  };
+}
+
+// ---------- 跨版本 diff（--baseline / holdout 背离检查共用） ----------
+// 口径：同数据集（sha256 一致）才做逐条对照；数据集漂移本身即 divergence（背离即失败）。
+// 改善 = 基线错→当前对；退步 = 基线对→当前错；背离 = 数据集漂移 / 样本增删 / 期望标签被改。
+function compactDatasetIdentity(datasets, key) {
+  const entry = datasets?.[key];
+  return entry ? { file: entry.file, sha256: entry.sha256 } : null;
+}
+function judgeRowDiff(scope, bRows, cRows, { improvements, regressions, divergences }) {
+  for (const id of [...new Set([...bRows.keys(), ...cRows.keys()])]) {
+    const b = bRows.get(id);
+    const c = cRows.get(id);
+    if (!b || !c) {
+      divergences.push({ scope, id, reason: b ? 'case_added' : 'case_removed', detail: { baseline: !!b, current: !!c } });
+      continue;
+    }
+    if (JSON.stringify(b.expected) !== JSON.stringify(c.expected)) {
+      divergences.push({ scope, id, reason: 'expected_changed', detail: { baseline: b.expected, current: c.expected } });
+      continue;
+    }
+    const bWrong = b.mismatched.verdict;
+    const cWrong = c.mismatched.verdict;
+    if (bWrong && !cWrong) {
+      improvements.push({ scope, id, text: b.text, expected: b.expected.verdict, from: b.actual.verdict, to: c.actual.verdict });
+    } else if (!bWrong && cWrong) {
+      regressions.push({ scope, id, text: b.text, expected: b.expected.verdict, from: b.actual.verdict, to: c.actual.verdict });
+    }
+  }
+}
+function materialRowDiff(scope, bRows, cRows, { improvements, regressions, divergences }) {
+  for (const id of [...new Set([...bRows.keys(), ...cRows.keys()])]) {
+    const b = bRows.get(id);
+    const c = cRows.get(id);
+    if (!b || !c) {
+      divergences.push({ scope, id, reason: b ? 'case_added' : 'case_removed', detail: { baseline: !!b, current: !!c } });
+      continue;
+    }
+    if (JSON.stringify(b.expected) !== JSON.stringify(c.expected)) {
+      divergences.push({ scope, id, reason: 'expected_changed', detail: { baseline: b.expected, current: c.expected } });
+      continue;
+    }
+    const bWrong = b.mismatchedAxes.length > 0;
+    const cWrong = c.mismatchedAxes.length > 0;
+    if (bWrong && !cWrong) improvements.push({ scope, id, text: b.text, from: b.actual, to: c.actual });
+    else if (!bWrong && cWrong) regressions.push({ scope, id, text: b.text, from: b.actual, to: c.actual });
+  }
+}
+function contractRowDiff(scope, bRows, cRows, { improvements, regressions, divergences }) {
+  for (const id of [...new Set([...bRows.keys(), ...cRows.keys()])]) {
+    const b = bRows.get(id);
+    const c = cRows.get(id);
+    if (!b || !c) {
+      divergences.push({ scope, id, reason: b ? 'case_added' : 'case_removed', detail: { baseline: !!b, current: !!c } });
+      continue;
+    }
+    if (JSON.stringify(b.expected) !== JSON.stringify(c.expected)) {
+      divergences.push({ scope, id, reason: 'expected_changed', detail: { baseline: b.expected, current: c.expected } });
+      continue;
+    }
+    const bBad = b.mismatchedAxes.length > 0 || !b.routeMatches;
+    const cBad = c.mismatchedAxes.length > 0 || !c.routeMatches;
+    if (bBad && !cBad) improvements.push({ scope, id, text: b.text, from: { labels: b.actual, route: b.actualRoute }, to: { labels: c.actual, route: c.actualRoute } });
+    else if (!bBad && cBad) regressions.push({ scope, id, text: b.text, from: { labels: b.actual, route: b.actualRoute }, to: { labels: c.actual, route: c.actualRoute } });
+  }
+}
+export function diffReports(baseline, current) {
+  const improvements = [];
+  const regressions = [];
+  const divergences = [];
+  const bKeys = new Set(Object.keys(baseline?.datasets ?? {}));
+  const cKeys = new Set(Object.keys(current?.datasets ?? {}));
+  const commonKeys = [...bKeys].filter((key) => cKeys.has(key));
+  const driftKeys = new Set();
+  for (const key of [...new Set([...bKeys, ...cKeys])]) {
+    if (!bKeys.has(key) || !cKeys.has(key)) {
+      divergences.push({ scope: `datasets.${key}`, reason: 'missing_dataset_section', detail: { baseline: !!bKeys.has(key), current: !!cKeys.has(key) } });
+      driftKeys.add(key);
+      continue;
+    }
+    const b = compactDatasetIdentity(baseline.datasets, key);
+    const c = compactDatasetIdentity(current.datasets, key);
+    if (b.sha256 !== c.sha256 || b.file !== c.file) {
+      divergences.push({ scope: `datasets.${key}`, reason: 'dataset_drift', detail: { baseline: b, current: c } });
+      driftKeys.add(key);
+    }
+  }
+  const judgeKey = commonKeys.find((key) => key === 'judge' || key === 'holdout');
+  const classifyKey = commonKeys.find((key) => key === 'classify' || key === 'holdout');
+  const judge = { legacy: { improvements: 0, regressions: 0 }, tristate: { improvements: 0, regressions: 0 } };
+  const classify = { material: { improvements: 0, regressions: 0 }, contract: { improvements: 0, regressions: 0 } };
+  if (judgeKey && !driftKeys.has(judgeKey) && baseline.judge?.modes && current.judge?.modes) {
+    for (const mode of MODE_ORDER) {
+      const beforeImprovements = improvements.length;
+      const beforeRegressions = regressions.length;
+      const bRows = new Map((baseline.judge.modes[mode]?.caseRecords ?? []).map((row) => [row.id, row]));
+      const cRows = new Map((current.judge.modes[mode]?.caseRecords ?? []).map((row) => [row.id, row]));
+      judgeRowDiff(`judge.${mode}`, bRows, cRows, { improvements, regressions, divergences });
+      judge[mode] = { improvements: improvements.length - beforeImprovements, regressions: regressions.length - beforeRegressions };
+    }
+  } else if (judgeKey) {
+    divergences.push({ scope: 'judge', reason: 'incomparable', detail: { drift: driftKeys.has(judgeKey) } });
+  }
+  if (classifyKey && !driftKeys.has(classifyKey) && baseline.classify && current.classify) {
+    const beforeImprovements = improvements.length;
+    const beforeRegressions = regressions.length;
+    const bMaterial = new Map((baseline.classify.material?.caseRecords ?? []).map((row) => [row.id, row]));
+    const cMaterial = new Map((current.classify.material?.caseRecords ?? []).map((row) => [row.id, row]));
+    materialRowDiff('classify.material', bMaterial, cMaterial, { improvements, regressions, divergences });
+    classify.material = { improvements: improvements.length - beforeImprovements, regressions: regressions.length - beforeRegressions };
+    const bContract = new Map((baseline.classify.contract?.caseRecords ?? []).map((row) => [row.id, row]));
+    const cContract = new Map((current.classify.contract?.caseRecords ?? []).map((row) => [row.id, row]));
+    const contractBeforeImprovements = improvements.length;
+    const contractBeforeRegressions = regressions.length;
+    contractRowDiff('classify.contract', bContract, cContract, { improvements, regressions, divergences });
+    classify.contract = { improvements: improvements.length - contractBeforeImprovements, regressions: regressions.length - contractBeforeRegressions };
+  } else if (classifyKey) {
+    divergences.push({ scope: 'classify', reason: 'incomparable', detail: { drift: driftKeys.has(classifyKey) } });
+  }
+  return {
+    schema: DIFF_SCHEMA,
+    generatedAt: REPORT_GENERATED_AT,
+    baseline: {
+      schema: baseline?.schema ?? null,
+      generatedAt: baseline?.generatedAt ?? null,
+      datasets: Object.fromEntries([...bKeys].map((key) => [key, compactDatasetIdentity(baseline.datasets, key)])),
+    },
+    current: {
+      schema: current?.schema ?? null,
+      generatedAt: current?.generatedAt ?? null,
+      datasets: Object.fromEntries([...cKeys].map((key) => [key, compactDatasetIdentity(current.datasets, key)])),
+    },
+    improvements,
+    regressions,
+    divergences,
+    judge,
+    classify,
+    gate: {
+      passed: regressions.length === 0 && divergences.length === 0,
+      improvements: improvements.length,
+      regressions: regressions.length,
+      divergences: divergences.length,
+      criterion: 'regressions=0 且 divergences=0（背离即失败）',
+    },
+  };
+}
+
 // ---------- 候选注入（基线/候选同集对照） ----------
 export async function loadCandidate(modulePath) {
   const resolved = path.resolve(modulePath);
@@ -538,12 +826,13 @@ export async function main(argv = process.argv.slice(2)) {
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     if (flag === '--force') { options.force = true; continue; }
-    if ((flag === '--out' || flag === '--candidate') && argv[i + 1] !== undefined) {
-      options[flag.slice(2)] = argv[i + 1];
+    if (flag === '--holdout') { options.holdout = true; continue; }
+    if (['--out', '--candidate', '--baseline', '--holdout-dir'].includes(flag) && argv[i + 1] !== undefined) {
+      options[flag.slice(2).replace('-', '_')] = argv[i + 1];
       i += 1;
       continue;
     }
-    throw new Error('用法: node server/tomorrow/evals/runner.mjs [--out <path> [--force]] [--candidate <module.mjs>]');
+    throw new Error('用法: node server/tomorrow/evals/runner.mjs [--out <path> [--force]] [--candidate <module.mjs>] [--baseline <report.json>] [--holdout [--holdout-dir <dir>]]');
   }
   let overrides = {};
   if (options.candidate) {
@@ -555,7 +844,55 @@ export async function main(argv = process.argv.slice(2)) {
       routeImpl: candidate.routeClassification ?? routeClassification,
     };
   }
+
+  // 盲测 holdout：单跑一次 + 背离检查 + 永久标记（P0-3）。
+  if (options.holdout) {
+    const directory = path.resolve(options.holdout_dir ?? HERE);
+    const holdout = loadHoldout({ directory });
+    const baselinePath = path.resolve(directory, HOLDOUT_BASELINE_FILE);
+    if (!existsSync(baselinePath)) throw new Error(`盲测基线快照不存在: ${baselinePath}`);
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+    const state = readHoldoutState({ directory });
+    if (state.completed) {
+      throw new Error('盲测已跑过（holdout-state.json 标记 completed=true）：同一盲测不得重复查看；需要新盲测请重新抽取样本、重建密封并重置状态文件');
+    }
+    const reportPath = path.resolve(directory, HOLDOUT_REPORT_FILE);
+    if (existsSync(reportPath)) throw new Error(`盲测状态不一致：${HOLDOUT_STATE_FILE} 未标记但 ${HOLDOUT_REPORT_FILE} 已存在，拒绝覆盖`);
+    const report = buildHoldoutReport({ holdout, ...overrides });
+    const reportText = serializeReport(report);
+    const diff = diffReports(baseline, report);
+    writeFileSync(reportPath, reportText, 'utf8');
+    markHoldoutConsumed({ directory, reportSha256: sha256Text(reportText), completedAt: new Date().toISOString() });
+    process.stdout.write(JSON.stringify({
+      holdout: 'consumed',
+      seal: 'verified',
+      reportWritten: reportPath,
+      stateMarked: path.resolve(directory, HOLDOUT_STATE_FILE),
+      summary: summaryOf(report),
+      diff: {
+        improvements: diff.improvements,
+        regressions: diff.regressions,
+        divergences: diff.divergences,
+        gate: diff.gate,
+      },
+    }, null, 2) + '\n');
+    process.exitCode = diff.gate.passed ? 0 : 1;
+    return report;
+  }
+
   const report = buildReport({ datasets: loadDatasets(), ...overrides });
+
+  // 跨版本 diff 门禁：--baseline <冻结报告> —— regressions>0 或 divergences>0 即失败。
+  if (options.baseline) {
+    const baselinePath = path.resolve(options.baseline);
+    if (!existsSync(baselinePath)) throw new Error(`基线报告不存在: ${baselinePath}`);
+    const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+    const diff = diffReports(baseline, report);
+    process.stdout.write(JSON.stringify(diff, null, 2) + '\n');
+    process.exitCode = diff.gate.passed ? 0 : 1;
+    return diff;
+  }
+
   const reportText = serializeReport(report);
   if (options.out) {
     const target = path.resolve(options.out);
