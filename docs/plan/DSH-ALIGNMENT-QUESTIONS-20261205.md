@@ -25,3 +25,13 @@
 ## E. 已知待办的确认
 13. 采集「探测异常显示 active+0」（吞错）是否已修？我这边只修了日界。
 14. `docs/plan/PROGRESS.md` 仍是 12-04 版本（落后），谁来更新？
+
+## F. 通读后追加（第二轮）
+15. **CI**：仓库没有 `.github/workflows/`，只有模板 `docs/ci/verify-workflow.yml`（windows-latest、Node 24）；门禁只靠 `.githooks/pre-commit`，且需手动 `git config core.hooksPath .githooks` 才生效。请确认：真实合并前的门禁是在 DSH 本机执行，还是有别处的 CI？是否愿意把模板启用到 `.github/workflows/`？
+16. **部署流程**：`server-3803.js` 注释写「由 scripts/ops/sync-demo.ps1 同步到 demo-acceptance」。公网部署是否就是 PowerShell 同步一份工作目录（非容器/非 CI）？回滚靠什么？
+17. **两个入口分叉**：`server.js`（Dockerfile/`npm start` 用）与 `server-3803.js`（demo 用）有 ~150 行差异（如夜间重建、`/downloads` 处理、fetch 回环地址 0.0.0.0 vs 127.0.0.1）。哪个是线上真实入口？是否计划合并为一份？
+18. **日志误导**：入口启动时若 `GUARDIAN_TOKEN` 未配会打印「tick 端点不校验」，但各 tick 路由实际是 fail-closed（503）。结果是推送守护/夜间重建/routines tick 在未配 token 时静默全部不工作（定时器的 fetch 错误被 `.catch` 吞掉）。线上是否已配 `GUARDIAN_TOKEN`？
+19. **Node 版本**：模板写 Node 24，沙箱是 22.23（`node:sqlite`、`process.getBuiltinModule` 都能用）。线上到底跑哪个版本？
+20. **muse 页**：`public/tomorrow-muse.html` 只有安全修复在碰，`tomorrow.html` 才是 `next.config` 重定向的主入口——请确认 muse 是否可标注为冻结/归档。
+21. **fixture 路由**：`app/api` 181 个路由里约 50 个是「today 实测响应 fixture 回放」（EVIDENCE: A），93 个在 `/api/tomorrow`。请给出这 50 个里哪些前端真的在调（`/api/people`、`/api/cards`、`/api/feedback` 前端有调用）。
+22. **迁移**：46 个只进不退的 SQL（`server/data/migrations`），在每次 `ensure()` 首次连接时自动执行；一个迁移失败会让所有 store 调用持续抛错（我在沙箱里复现过 `031_tomorrow_events` 失败的形态）。线上升级前是否有迁移预演/备份步骤？
