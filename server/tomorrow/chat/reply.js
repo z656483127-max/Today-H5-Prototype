@@ -11,7 +11,7 @@ import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { computeBudget, fitInputBudget } from '../../ports/contextBudget.js';
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
-import { routeIntentStamped, ROUTE_HANDOFF_LIMIT } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT } from '../intentRouter.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -317,6 +317,41 @@ export function loopRoundDispatch(dispatch, round) {
   };
 }
 
+// ── 显式 handoff（OpenAI 规则 b：工具轮决定交接 → 换 agent → 重跑）──────────────────────────
+// 默认关闭（TOMORROW_CHAT_HANDOFF='1' 且工具循环开启才生效；关闭时请求形状/事件序列逐字不变）。
+// 模型通过 handoff_to 工具“请求”交接到路由层既有目标；hop/via/maxHops/routeId 全由部署端盖戳并经
+// intentRouter.routeHandoffRequest 复用四不变量校验（超 hop 上限/回环/未知目标 → 显式 route.failed 回执，不静默）。
+// 交接成功 = 发 handoff 事件 + 换 agent 上下文（系统提示追加交接段、工具集按目标重选）+ 重跑下一轮决策；
+// 交接占用一轮 max_turns（机械封顶仍在，handoff 不可绕过循环护栏）。
+export const HANDOFF_TOOL_NAME = 'handoff_to';
+export const HANDOFF_TOOL = Object.freeze({
+  type: 'function',
+  function: {
+    name: HANDOFF_TOOL_NAME,
+    description: '把本轮交给更合适的处理方继续（tasks.create 建任务 / documents.generate 生成文档 / memory.append 记忆 / chat.plain 普通聊天）。只在确需换处理方时调用。',
+    parameters: { type: 'object', properties: { target: { type: 'string', enum: ['tasks.create', 'documents.generate', 'memory.append', 'chat.plain'] }, reason: { type: 'string' } }, required: ['target'], additionalProperties: false },
+  },
+});
+export function handoffPolicy(env = process.env) {
+  return { enabled: env.TOMORROW_CHAT_HANDOFF === '1' && env.TOMORROW_CHAT_TOOL_LOOP === '1' };
+}
+const HANDOFF_AGENT_NOTE = Object.freeze({
+  'tasks.create': '你现在作为「任务助手」继续本轮：只处理建任务/提醒，需要时调用 task_create；不要重复前序已做的事。',
+  'documents.generate': '你现在作为「文档助手」继续本轮：只处理文档产出，需要时调用 generate_document；不要重复前序已做的事。',
+  'memory.append': '你现在作为「记忆助手」继续本轮：只确认并复述要记住的内容，不调用工具。',
+  'chat.plain': '你现在回到「普通聊天」继续本轮：直接用自然语言回答，不调用工具。',
+});
+const HANDOFF_TOOLED = new Set(['tasks.create', 'documents.generate']);
+// 把交接段追加到首条 system（换 agent 上下文）。注意：这会让前缀缓存在 system 处失配——换 agent 的必然代价，prompt.cache 事件如实反映。
+function withHandoffContext(messages, target, from) {
+  const note = '【交接上下文】本轮已由「' + from + '」交接给「' + target + '」。' + (HANDOFF_AGENT_NOTE[target] || '');
+  const list = Array.isArray(messages) ? messages.slice() : [];
+  const i = list.findIndex((m) => m && m.role === 'system');
+  if (i >= 0) list[i] = { ...list[i], content: String(list[i].content ?? '') + '\n\n' + note };
+  else list.unshift({ role: 'system', content: note });
+  return list;
+}
+
 // 一轮工具调用的名字集（排序拼接）：护栏 same_tool_repeat 判定用（同集重复 = 疑似原地打转）。
 function toolCallKeys(calls) {
   return (Array.isArray(calls) ? calls : [])
@@ -594,11 +629,15 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const plan = pendingPrefix; pendingPrefix = null;
     try { emit('prompt.cache', { ...plan, ...readCacheUsage(usage) }); } catch { /* 观察事件失败不阻断生成 */ }
   };
+  const loop = toolLoopPolicy();
+  const handoffOn = loop.enabled && handoffPolicy().enabled && !!tools;
+  const baseTools = tools;
+  let activeTools = handoffOn ? [...tools, HANDOFF_TOOL] : tools;
   let decision;
   try {
     const options = { messages, maxTokens, signal, dispatch, temperature: 0.2, thinking };
     observePrefix(messages);
-    decision = await complete(tools ? { ...options, tools, toolChoice: 'auto' } : options);
+    decision = await complete(activeTools ? { ...options, tools: activeTools, toolChoice: 'auto' } : options);
   } catch (error) {
     console.error('[chat] decision failed:', error.message);
     decision = { ok: false, message: String(error.message || error) };
@@ -637,8 +676,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
        (b) rounds 达到 max_turns 且最新决策仍有 tool_calls → 护栏硬停（默认开，fail-closed），
            不再执行、不再调模型，兜底文案说出口；
        (c) 循环关闭（默认）→ 只执行一轮，其后走冻结的单次 follow-up 流（行为逐字不变）。 */
-  const loop = toolLoopPolicy();
   const toolNotes = [];
+  const handoffChain = [];
+  let handoffRefusal = null;
+  const stampedFrom = reply.intent && reply.intent.handoff ? reply.intent.handoff : null;
+  let curTarget = (reply.intent && reply.intent.target) || 'chat.plain';
+  let curHop = stampedFrom && Number.isInteger(stampedFrom.hop) ? stampedFrom.hop : 0;
+  const curMax = stampedFrom && Number.isInteger(stampedFrom.maxHops) ? stampedFrom.maxHops : ROUTE_HANDOFF_LIMIT;
+  const curVia = [...(stampedFrom && Array.isArray(stampedFrom.via) ? stampedFrom.via : []), curTarget];
   let rounds = 0;
   let lastKeys = '';
   let latest = decision;
@@ -661,12 +706,47 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       /* ⑤ SSE 每轮事件序列：loop.round 标记每轮工具执行边界（新事件只增不改，既有序列不动）。 */
       try { emit('loop.round', { round: rounds + 1, maxTurns: loop.maxTurns, tools: keys ? keys.split(',') : [] }); } catch { /* 观察事件失败不阻断生成 */ }
     }
-    const notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff);
-    toolNotes.push(...notes);
+    const callIdOf = (call, index) => (typeof call.id === 'string' && call.id ? call.id : 'tool-' + index);
+    const handoffCall = handoffOn ? latest.toolCalls.find((call) => call && call.function && call.function.name === HANDOFF_TOOL_NAME) : null;
+    let handoffAccepted = null;
+    let notes;
+    if (handoffCall) {
+      /* 规则 b：本轮决定交接——handoff 优先于同轮其它工具（不执行，回填“被交接取代”），部署端复用四不变量校验。 */
+      let requested = null;
+      try { requested = JSON.parse(handoffCall.function.arguments || '{}').target; } catch { /* 解析失败 → 未知目标，显式拒绝 */ }
+      const verdict = routeHandoffRequest(requested, { hop: curHop + 1, maxHops: curMax, via: curVia, nowMs: Date.now() });
+      const superseded = '（未执行：本轮已决定交接）';
+      notes = latest.toolCalls.map((call, index) => {
+        const isHandoff = call === handoffCall;
+        const text = !isHandoff ? superseded : verdict.ok === false ? '交接被拒绝：' + verdict.reason : '交接已受理：现在由 ' + verdict.target + ' 继续';
+        return { name: call && call.function && call.function.name, text, callId: callIdOf(call, index), ok: isHandoff && verdict.ok !== false, backfill: text };
+      });
+      if (verdict.ok === false) {
+        const message = '【路由失败回执】' + verdict.reason + (verdict.routeId ? '（回执编号：' + verdict.routeId + '）' : '') + '请直接重述要求，我不会继续自动转发。';
+        handoffRefusal = { ...verdict.handoff, routeId: verdict.routeId, reasonCode: verdict.reasonCode, reason: verdict.reason, message };
+        try { emit('route.failed', handoffRefusal); } catch { /* 观察事件失败不阻断生成 */ }
+      } else {
+        handoffAccepted = verdict;
+        try { emit('handoff', { from: curTarget, to: verdict.target, routeId: verdict.routeId, ...verdict.handoff, round: rounds + 1 }); } catch { /* 观察事件失败不阻断生成 */ }
+      }
+    } else {
+      notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff);
+      toolNotes.push(...notes);
+    }
     /* ① 回填重跑：本轮 assistant.tool_calls + 每条 tool 结果成对追加进消息窗。 */
     working = [...working, ...buildToolBackfill(latest, notes)];
     rounds += 1;
     lastKeys = keys;
+    if (handoffRefusal) break; /* 四不变量④：失败 hop 显式回执后停止，不再调模型、不硬走。 */
+    if (handoffAccepted) {
+      /* 换 agent：交接段进 system、工具集按目标重选；hop/via 由部署端推进（模型不可自定）。 */
+      handoffChain.push({ from: curTarget, to: handoffAccepted.target, hop: handoffAccepted.handoff.hop, routeId: handoffAccepted.routeId });
+      working = withHandoffContext(working, handoffAccepted.target, curTarget);
+      activeTools = HANDOFF_TOOLED.has(handoffAccepted.target) && baseTools ? [...baseTools, HANDOFF_TOOL] : undefined;
+      curTarget = handoffAccepted.target;
+      curHop = handoffAccepted.handoff.hop;
+      curVia.push(handoffAccepted.target);
+    }
     if (!loop.enabled) break; /* 循环关闭：单轮后走冻结 follow-up（既有行为逐字不变） */
     if (signal.aborted) return { cancelled: true };
     /* 预算：回填后的消息窗重新 fitInputBudget；超限显式失败（绝不静默截断工具结果）。 */
@@ -679,7 +759,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     try {
       observePrefix(fitted.messages);
       const roundOptions = { messages: fitted.messages, maxTokens, signal, dispatch: loopRoundDispatch(dispatch, rounds + 1), temperature: 0.2, thinking };
-      latest = await complete({ ...roundOptions, tools, toolChoice: 'auto' });
+      latest = await complete(activeTools ? { ...roundOptions, tools: activeTools, toolChoice: 'auto' } : roundOptions);
     } catch (error) {
       console.error('[chat] loop decision failed:', error.message);
       latest = { ok: false, message: String(error.message || error) };
@@ -691,6 +771,11 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
     }
     if (!latest.mocked) { onUsage(latest.usage || {}); reportPrefix(latest.usage); }
+  }
+  if (handoffRefusal) {
+    if (signal.aborted) return { cancelled: true };
+    deliver(handoffRefusal.message);
+    return { ok: true, text: finalText, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain, ...deliverClose() };
   }
   if (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0) {
     /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限且模型仍要工具 →
@@ -764,5 +849,5 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch })) deliver(delta);
     }
   }
-  return { ok: true, text: finalText, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...deliverClose() };
+  return { ok: true, text: finalText, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}), ...deliverClose() };
 }

@@ -192,3 +192,33 @@ export function routeIntentStamped(text, meta) {
   }
   return stampHandoff(result, norm);
 }
+
+// —— 显式 handoff（OpenAI 循环规则 b：工具轮决定交接 → 换 agent → 重跑）——
+// 目标集 = 路由层既有服务目标（四个）；模型只能“请求”交接到其中之一，盖戳字段（hop/via/maxHops/routeId/时间戳）
+// 一律部署端给：调用方传入的是「交接后」的 meta（hop = 当前 hop + 1，via = 本链已走过的目标含当前目标）。
+// 复用四不变量：hop > maxHops → ak7-hop-limit-exceeded；目标已在 via → ak7-handoff-loop；未知目标 → 显式拒绝；
+// 拒绝一律回执对象（decision:'route_failed'），绝不静默、不截断。
+export const HANDOFF_TARGETS = Object.freeze(['tasks.create', 'memory.append', 'documents.generate', 'chat.plain']);
+const INTENT_OF_TARGET = Object.freeze({ 'tasks.create': 'task', 'memory.append': 'memory', 'documents.generate': 'document', 'chat.plain': 'chat' });
+
+export function routeHandoffRequest(target, meta) {
+  const norm = normalizeRouteMeta(meta);
+  if (norm.hop > norm.maxHops) {
+    return refuseHandoff(norm, 'ak7-hop-limit-exceeded',
+      '路由链深 hop=' + norm.hop + ' 已超过部署端上限 maxHops=' + norm.maxHops +
+      '：超限拒绝，停止继续路由（防 A→B→…→A 死循环），绝不静默。');
+  }
+  const t = typeof target === 'string' ? target : '';
+  if (!HANDOFF_TARGETS.includes(t)) {
+    return refuseHandoff(norm, 'ak7-handoff-unknown-target', '交接目标「' + String(target ?? '').slice(0, 40) + '」不在可交接目标集内：拒绝，不硬走。');
+  }
+  if (norm.via.includes(t)) {
+    return refuseHandoff(norm, 'ak7-handoff-loop',
+      '路由目标 ' + t + ' 已在本链出现过（via: ' + norm.via.join('→') + '）：按防环断言拒绝，不再回跳形成死循环。');
+  }
+  return stampHandoff({
+    ok: true, intent: INTENT_OF_TARGET[t], decision: 'handoff', target: t, reasonCode: 'ak7-handoff-accepted',
+    reason: '工具轮请求交接 → ' + t + '（部署端校验通过：未超 hop 上限、未回环）',
+    confidence: 'high', asks: [], formatHint: null, memoryKind: null,
+  }, norm);
+}
