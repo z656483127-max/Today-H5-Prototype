@@ -16,3 +16,8 @@ HEAD：10e3df3+ · 全量 2586/2586 全绿 · 回归 13/13 · archtest 20/31 · 
 
 ## 核心验收通过
 隔离账号记忆闭环：A 写虚构事实 → 读回包含 → B 账号不可见 ✅
+
+## 交叉验证（2026-12-05）
+5 线独立验证（HEAD 10e3df3）：测试体系/前端真实 ✅；抓出 2 个 P0（server-3803 直读盘/部署滞后）——已修（8b5e034+全量同步+运行级验证）
+遗留 5 项（P1/P2/P3）已交 GPT 出方案：JSON version/manage 回退链/同值写/评估集方法论/docs 口径
+报告：docs/deliveries/global-reverify-20261205.md + C:\todaycap\reverify-*.md（116KB）
