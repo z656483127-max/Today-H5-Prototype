@@ -21,3 +21,8 @@ HEAD：10e3df3+ · 全量 2586/2586 全绿 · 回归 13/13 · archtest 20/31 · 
 5 线独立验证（HEAD 10e3df3）：测试体系/前端真实 ✅；抓出 2 个 P0（server-3803 直读盘/部署滞后）——已修（8b5e034+全量同步+运行级验证）
 遗留 5 项（P1/P2/P3）已交 GPT 出方案：JSON version/manage 回退链/同值写/评估集方法论/docs 口径
 报告：docs/deliveries/global-reverify-20261205.md + C:\todaycap\reverify-*.md（116KB）
+
+## 全系统交叉验证（2026-12-05 二次）
+4 线验证：数据/幂等/架构/前端全绿 ✅；抓出 1 个 P0 部署缺陷（demo 缺 routeIntentStamped → 线上聊天断）+ Origin 过期 + cpolar 下线——已修（全量同步 42 文件+build+重启+Origin 更新新地址）
+新公网：https://34f35e6e.r16.cpolar.top（聊天 SSE/偏好写/批次流全恢复）
+报告：C:\todaycap\maturity-*.md
