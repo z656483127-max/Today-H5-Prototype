@@ -6,15 +6,15 @@
       "name": "BIND_HOST",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "监听地址",
+      "documented": true
     },
     {
       "name": "BOOTSTRAP_ADMIN_USERNAME",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "引导管理员用户名",
+      "documented": true
     },
     {
       "name": "BRIEF_JOBS",
@@ -62,8 +62,8 @@
       "name": "DEEPSEEK_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "DeepSeek API base URL",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_CHAT_MODEL",
@@ -97,8 +97,8 @@
       "name": "DEEPSEEK_SEARCH_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "搜索 API base URL",
+      "documented": true
     },
     {
       "name": "DEEPSEEK_SEARCH_MAX_USES",
@@ -265,15 +265,15 @@
       "name": "NEXT_RUNTIME",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Next.js 运行时",
+      "documented": true
     },
     {
       "name": "NODE_ENV",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Node 环境（production/development）",
+      "documented": true
     },
     {
       "name": "OPERATOR_KEY",
@@ -328,8 +328,8 @@
       "name": "PORT",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "服务端口",
+      "documented": true
     },
     {
       "name": "POWER_PRESSURE_MODEL",
@@ -363,8 +363,8 @@
       "name": "PUSH_VAPID_PUBLIC",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送 VAPID 公钥",
+      "documented": true
     },
     {
       "name": "RATE_LIMIT_MAX",
@@ -426,8 +426,8 @@
       "name": "STORE_BACKEND",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "存储后端（sqlite/json）",
+      "documented": true
     },
     {
       "name": "STORE_DATA_DIR",
@@ -482,8 +482,8 @@
       "name": "TAVILY_BASE_URL",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "Tavily 搜索 API base URL",
+      "documented": true
     },
     {
       "name": "TOMORROW_ASK_LOG_PATH",
@@ -552,8 +552,8 @@
       "name": "TOMORROW_AUTHN_ORIGIN",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "认证同源 Origin",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_PROXY_KEY",
@@ -566,8 +566,8 @@
       "name": "TOMORROW_AUTHN_SESSION_CHECK_BASE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "会话校验 base URL（默认当前请求 URL）",
+      "documented": true
     },
     {
       "name": "TOMORROW_AUTOMATION_PATH",
@@ -608,8 +608,8 @@
       "name": "TOMORROW_BRIEF_TIMEZONE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "简报时区",
+      "documented": true
     },
     {
       "name": "TOMORROW_CALENDAR_PATH",
@@ -643,8 +643,8 @@
       "name": "TOMORROW_CHAT_LONG_TASK_CONTEXT",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "长任务上下文注入（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_LOOP_HARD_STOP",
@@ -664,15 +664,15 @@
       "name": "TOMORROW_CHAT_NATIVE_STREAM",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "原生流式（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_RULE_CLARIFICATIONS",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "规则澄清输出（=== '1' 启用，默认关）",
+      "documented": true
     },
     {
       "name": "TOMORROW_CHAT_TOOL_LOOP",
@@ -706,15 +706,15 @@
       "name": "TOMORROW_DEMO_ACTOR",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "演示账号 owner",
+      "documented": true
     },
     {
       "name": "TOMORROW_DEMO_SESSION",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "演示会话令牌",
+      "documented": true
     },
     {
       "name": "TOMORROW_DYNAMICS_PATH",
@@ -776,8 +776,8 @@
       "name": "TOMORROW_PLANNER_MODE",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "规划器模式（默认 rule）",
+      "documented": true
     },
     {
       "name": "TOMORROW_PROACTIVE_PATH",
@@ -804,8 +804,8 @@
       "name": "TOMORROW_PUSH_SELECTION_STRATEGY",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "推送候选选择策略",
+      "documented": true
     },
     {
       "name": "TOMORROW_QUOTA_PATH",
@@ -895,8 +895,8 @@
       "name": "TZ",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "时区",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_ACCESS_TOKEN",
@@ -909,22 +909,22 @@
       "name": "VOLC_TTS_APP_ID",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 应用 ID",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_RESOURCE_ID",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 资源 ID",
+      "documented": true
     },
     {
       "name": "VOLC_TTS_SPEAKER",
       "category": "runtime",
       "default": null,
-      "description": null,
-      "documented": false
+      "description": "火山 TTS 音色",
+      "documented": true
     }
   ]
 }
