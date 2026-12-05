@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { withFileLock } from './fileLock.js';
 import { topicKey } from './feedbackShadow.js';
+import { businessDayKey } from './businessDay.js';
 
 export const DEFAULT_QUOTA_N = 3;
 export const QUOTA_PHASES = ['accommodate', 'truth'];
@@ -25,7 +26,7 @@ export function quotaKeyOf(text) {
 
 // ---------- JSON 域落库（actor 级 × 主题级计数；跨天重置） ----------
 const STATE_VERSION = 1;
-function dayKey(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function dayKey(ms) { return businessDayKey(ms); }
 
 export function quotaStatePath(env = process.env) {
   return env.TOMORROW_QUOTA_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'engagement-quota.json');

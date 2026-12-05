@@ -412,7 +412,7 @@
     "server/tomorrow/briefLadder.test.mjs": "92a910aef4596316189099bc7897c8f84c0d3183ac31b7974a3298c18c46d4f7",
     "server/tomorrow/briefs.test.mjs": "d3a1fbc41fe5a1ccd88aef3e631c1fe228ab3d06296d3142399911bf2e6dc6f7",
     "server/tomorrow/bugfix-recovery.test.mjs": "425be21f5154c82dab9dc1565fd46369ffbee6815c5beee6a5045080a4b49740",
-    "server/tomorrow/business-day.test.mjs": "d6023f5752c7874e9091a8e5de14d652b220ece1bbfff5a485f9cca1e621b4c7",
+    "server/tomorrow/business-day.test.mjs": "6e2d55f9222ca23712cd65944b7e990c08d49105d9ef3f7587a06d02f7e0c311",
     "server/tomorrow/calendar.test.mjs": "9d66a86326bf88002d79edb98d6f9bc17ca7fb9d53d24693a7141c8154ed2b2d",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
@@ -576,7 +576,7 @@
     "server/tomorrow/nightly-inference-chain.test.mjs": "bca60ff6237908940b3cb1420aa0d0cbc24a095de6d5938dd049b46acaf80a40",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
-    "server/tomorrow/owner-slots.test.mjs": "9aadfa662970226ef8ddc2dc0c6b7cb1da38e30cff032ff6cdb238a73cfec295",
+    "server/tomorrow/owner-slots.test.mjs": "ab5fc77fd182577b7a27c9edaedaaa7b32aa648f673ac13c00aa8eabe612863a",
     "server/tomorrow/ownerRead.test.mjs": "93f83c8112288f373734a5682403248c24e0ef4e2b11f973e38ee817d377d387",
     "server/tomorrow/p1-health-initializing.test.mjs": "e79f75322becc8e5a5e52c5cfc36741f082e85bf212dea825bbb9b55b16b409b",
     "server/tomorrow/p1-json-object.test.mjs": "6f7eea6a1270fcc02cfad76663c4681c2d7b83b5e9c29f22d4841cdb47985b88",
@@ -657,5 +657,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2854
+  "cases": 2855
 }

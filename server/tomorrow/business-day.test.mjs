@@ -21,3 +21,18 @@ test('时区可覆盖；非法时区/非法毫秒回落，不产出 NaN', () => 
   assert.match(businessDayKey(NaN), /^\d{4}-\d{2}-\d{2}$/);
   assert.match(businessDayKey(undefined), /^\d{4}-\d{2}-\d{2}$/);
 });
+
+test('提问配额日界与业务日一致：北京 0:30 提问记为北京当天，同一天内不重置，跨北京日才重置', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { createQuotaStore } = await import('./engagementQuota.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bd-quota-'));
+  try {
+    let t = BJ_0030;
+    const store = createQuotaStore({ filePath: path.join(dir, 'q.json'), now: () => t });
+    assert.equal(store.record('a1', '周报怎么写').day, '2026-12-05');
+    t = Date.parse('2026-12-05T20:00:00+08:00');
+    assert.equal(store.get('a1', '周报怎么写').timesAsked, 1);
+    t = Date.parse('2026-12-06T00:10:00+08:00');
+    assert.equal(store.get('a1', '周报怎么写').timesAsked, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
