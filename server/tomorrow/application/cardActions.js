@@ -1,11 +1,61 @@
 import { createHash } from 'node:crypto';
-import { readCardTask, cardReceiptCommand } from '../readModels/cardActions.js';
+import { readCardTask, cardReceiptCommand, cardActionConfirmCommand } from '../readModels/cardActions.js';
 import { readTodayFeed } from './feed.js';
 import { savedResultFacts } from '../evidenceChain.js';
 import { presentBrief } from '../presentation/brief.js';
 import { presentCardContract } from '../presentation/feed.js';
+import { storeForOwner } from '../authn/ownerStore.js';
+import { ACTION_POLICY_TIERS, ACTION_POLICY_FLOORS, ACTION_POLICY_ALLOWED } from '../../store/managementPreferences.js';
 
 const fail=(status,code,message)=>({status,body:{ok:false,object:'error',code,message}});
+
+// ============ A3 三级动作风险矩阵（P1 消费面，安全底线） ============
+// 分级口径：L1 读取/可逆=直接执行；L2 内部可撤回写入=执行前复验 owner；
+// L3 外部或不可逆=需用户确认回执（确认前不签发可执行回执）。
+// 本矩阵在服务端执行口 runCardAction 强制（不是前端提示）；每级默认策略可经
+// 管理偏好（manage/2 CAS content.actionPolicies）配置，且只允许 ≥ 级地板（收紧不降级）。
+export const ACTION_TIERS=Object.freeze({
+  'connector.navigate':'L1',  // 仅跳转已注册连接器配置页：内部导航、无副作用（读取/可逆）
+  'chat.composer.fill':'L2',  // 写入用户自己的输入框：不自动发送、用户可撤回（内部可撤回写入）
+  'web.open':'L3',            // 打开外部链接：外发请求、无法撤回（外部）
+});
+export function actionTierOf(type){return Object.hasOwn(ACTION_TIERS,type)?ACTION_TIERS[type]:null;}
+// 管理偏好 → 每级生效策略：只采纳允许集内的值，非法/缺失一律回级地板（fail-closed）。
+export function effectiveActionPolicies(stored){
+  const out={...ACTION_POLICY_FLOORS};
+  if(stored&&typeof stored==='object'&&!Array.isArray(stored)){
+    for(const tier of ACTION_POLICY_TIERS){
+      if(ACTION_POLICY_ALLOWED[tier].includes(stored[tier]))out[tier]=stored[tier];
+    }
+  }
+  return out;
+}
+// 单动作审批判定（纯函数）：auto=直接；owner=执行前复验 owner；confirm=需确认回执；deny=拒绝。
+export function actionApproval(type,policies){
+  const tier=actionTierOf(type);
+  if(!tier)return {tier:null,policy:null,unknown:true,refused:true,ownerVerify:false,confirmRequired:false};
+  const floor=ACTION_POLICY_FLOORS[tier];
+  const policy=ACTION_POLICY_ALLOWED[tier].includes(policies?.[tier])?policies[tier]:floor;
+  return {tier,policy,unknown:false,
+    refused:policy==='deny',
+    ownerVerify:policy==='owner',
+    confirmRequired:policy==='confirm'};
+}
+// 读取管理偏好的每级策略；存储异常/损坏一律回地板（绝不弱于安全底线）。
+function readActionPolicies(actor){
+  try{
+    const r=storeForOwner(actor).managementPreferences.read(actor);
+    if(!r?.ok||!r.state)return effectiveActionPolicies(null);
+    return effectiveActionPolicies(r.state.content?.actionPolicies);
+  }catch{return effectiveActionPolicies(null);}
+}
+// A3 L2：执行前复验 owner——签发回执前用同一 actor 绑定再读一次任务；
+// 会话与存储之间的绑定漂移在此 fail-closed，绝不为错误 owner 签发可执行回执。
+function reverifyOwner(actor,taskId){
+  const fresh=readCardTask(actor,taskId);
+  if(!fresh||fresh.id!==taskId)return {ok:false,status:404,code:'card.owner_reverify_failed',message:'任务归属复核失败，请刷新后重试'};
+  return {ok:true};
+}
 
 // ③ 第 1 轮版本权威联动：任务内容版本只认 store 投影的权威 task.version（正整数）；
 // 缺失/非法视为「暂无权威版本」，不用 updatedAt/createdAt 冒充（口径与 card-api/reportPolicy 一致）。
@@ -92,16 +142,49 @@ export async function runCardAction({actor,taskId,input,origin,stateHeader}){
       const r=cardReceiptCommand(actor,{taskId,receiptId:input.receiptId,outcome:input.outcome,revision:current.body.revision},false);
       return r.ok?{status:200,body:{object:'card-action',...r,receiptKind:'browser_report_only'}}:fail(r.status,r.code,'动作回执未写入，请刷新核对');
     }
+    if(input.stage==='confirm'){
+      // ① A3 确认回执（L3 默认，或收紧后的 L2）：绑定 requestId+consent，复验 owner/revision/有效期，
+      // 通过后才把待确认意图翻转为可执行回执；consent 缺失/非 true 一律拒绝。
+      if(input.consent!==true||typeof input.requestId!=='string'||!/^[A-Za-z0-9._-]{1,100}$/.test(input.requestId))
+        return fail(400,'card.invalid_confirmation','确认回执无效：需 requestId 与 consent');
+      const recheck=reverifyOwner(actor,taskId);
+      if(!recheck.ok)return fail(recheck.status,recheck.code,recheck.message);
+      const r=cardActionConfirmCommand(actor,{taskId,requestId:input.requestId,revision:current.body.revision});
+      if(!r.ok)return fail(r.status,r.code,r.code==='card.action_expired'?'确认已过期，请重新发起动作':'确认未生效，请刷新核对');
+      return {status:200,body:{object:'card-action',...r,taskVersion:authoritativeTaskVersion(task),executed:false,receiptKind:'browser_report_only'}};
+    }
     if(!['open','reply'].includes(input.action)||typeof input.requestId!=='string'||!/^[A-Za-z0-9._-]{1,100}$/.test(input.requestId))
       return fail(400,'card.invalid_action','动作或请求编号无效');
+    const type=input.action==='open'?'web.open':'chat.composer.fill';
     const url=input.action==='open'?link(task,origin):null;
     if(input.action==='open'&&!url)return fail(409,'card.no_safe_link','这条任务没有可打开的有效链接');
-    // ①「问问」上下文：任务 + 权威版本 + 原卡片 kind/summary 引用（供对话下一句话引用）。
+    // ① A3 三级矩阵：服务端执行口校验（不是前端提示）。策略读取失败一律回地板（fail-closed）。
+    const policies=readActionPolicies(actor);
+    const gate=actionApproval(type,policies);
+    if(gate.unknown)return fail(400,'action.unknown_tier','该动作类型未登记风险级别，拒绝执行');
+    if(gate.refused)return fail(403,'action.tier_denied','该级动作已被管理偏好禁止，如需执行请先调整策略');
     const taskVersion=authoritativeTaskVersion(task);
-    const r=cardReceiptCommand(actor,{taskId,requestId:input.requestId,type:input.action==='open'?'web.open':'chat.composer.fill',
-      revision:current.body.revision,url,taskVersion,
-      replyContext:{taskId,taskVersion,card:cardReferenceOf(current.body.card?.decision,current.body.card?.elements),
-        conversationId:task.conversationId||'main',title:task.name}},true);
-    return r.ok?{status:200,body:{object:'card-action',...r,taskVersion,executed:false,receiptKind:'browser_report_only'}}:fail(r.status,r.code,'请求编号已绑定其他动作');
+    // ②「问问」上下文：任务 + 权威版本 + 原卡片 kind/summary 引用（供对话下一句话引用）。
+    const replyContext={taskId,taskVersion,card:cardReferenceOf(current.body.card?.decision,current.body.card?.elements),
+      conversationId:task.conversationId||'main',title:task.name};
+    if(gate.confirmRequired){
+      // L3（或收紧后的 L2）：prepare 只登记待确认意图，不签发可执行回执；用户确认（stage=confirm）后才可执行。
+      const r=cardReceiptCommand(actor,{taskId,requestId:input.requestId,type,revision:current.body.revision,url,taskVersion,
+        tier:gate.tier,policy:gate.policy,replyContext},true,true);
+      if(!r.ok)return fail(r.status,r.code,'请求编号已绑定其他动作');
+      if(r.receipt.state!=='pending_confirmation')
+        return {status:200,body:{object:'card-action',...r,tier:gate.tier,policy:gate.policy,taskVersion,executed:false,receiptKind:'browser_report_only'}};
+      return {status:200,body:{object:'card-action',tier:gate.tier,policy:gate.policy,confirmationRequired:true,
+        requestId:input.requestId,taskVersion,executed:false,receiptKind:'browser_report_only'}};
+    }
+    // L2（默认 owner）：执行前复验 owner，复验通过并留痕（ownerVerified）后才签发回执。
+    if(gate.ownerVerify){
+      const recheck=reverifyOwner(actor,taskId);
+      if(!recheck.ok)return fail(recheck.status,recheck.code,recheck.message);
+    }
+    const r=cardReceiptCommand(actor,{taskId,requestId:input.requestId,type,revision:current.body.revision,url,taskVersion,
+      tier:gate.tier,policy:gate.policy,ownerVerified:gate.ownerVerify?true:undefined,replyContext},true);
+    return r.ok?{status:200,body:{object:'card-action',...r,tier:gate.tier,policy:gate.policy,
+      ownerVerified:gate.ownerVerify?true:undefined,taskVersion,executed:false,receiptKind:'browser_report_only'}}:fail(r.status,r.code,'请求编号已绑定其他动作');
   }catch{return fail(503,'card.storage_error','卡片动作暂时不可用，请重试');}
 }

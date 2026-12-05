@@ -21,13 +21,14 @@ export function createManageService({feedback=defaultFeedbackStore,ownerStore=st
  function write(actor,input){
  if(!enabled())return {enabled:false};if(!validManageId(actor)||!input||!validManageId(input.operationId))return fail('invalid_input');
  try{
- if(Object.keys(input).some(k=>!['type','action','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion','content','briefId','enabled','schedule','targetType','targetId','targetVersion'].includes(k)))return fail('unknown_field');
+ if(Object.keys(input).some(k=>!['type','action','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion','content','briefId','enabled','schedule','targetType','targetId','targetVersion','actionPolicies'].includes(k)))return fail('unknown_field');
  const port=ownerStore(actor),authority=port.managementPreferences;
- if(['grant','preferences','brief'].includes(input.type)){
-  const fields={grant:['type','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion'],preferences:['type','operationId','content','expectedVersion','expectedHash'],brief:['type','operationId','briefId','enabled','schedule','expectedVersion','expectedHash']};
+ if(['grant','preferences','brief','actionPolicy'].includes(input.type)){
+  const fields={grant:['type','operationId','capabilityId','state','expectedVersion','expectedHash','expectedCapabilityVersion'],preferences:['type','operationId','content','expectedVersion','expectedHash'],brief:['type','operationId','briefId','enabled','schedule','expectedVersion','expectedHash'],actionPolicy:['type','operationId','actionPolicies','expectedVersion','expectedHash']};
   if(Object.keys(input).some(key=>!fields[input.type].includes(key)))return fail('unknown_field');
   let payload;if(input.type==='grant')payload={type:'grant',capabilityId:input.capabilityId,state:input.state,expectedCapabilityVersion:input.expectedCapabilityVersion};
   else if(input.type==='preferences'){if(!input.content||Object.keys(input.content).some(k=>k!=='text'))return fail('invalid_content');payload={type:'preferences',text:input.content.text};}
+  else if(input.type==='actionPolicy'){if(!input.actionPolicies||typeof input.actionPolicies!=='object'||Array.isArray(input.actionPolicies)||Object.keys(input.actionPolicies).length<1)return fail('invalid_content');payload={type:'actionPolicy',actionPolicies:input.actionPolicies};}
   else {if(!briefCatalog().some(brief=>brief.id===input.briefId))return fail('brief_not_found',404);payload={type:'brief',briefId:input.briefId,...(Object.hasOwn(input,'enabled')?{enabled:input.enabled}:{}),...(Object.hasOwn(input,'schedule')?{schedule:input.schedule}:{})};}
   const r=authority.compareAndSet({actor,operationId:input.operationId,expectedVersion:input.expectedVersion,expectedHash:input.expectedHash,payload,nowMs:now()});return r.ok?{ok:true,status:200,snapshot:r.snapshot,receipt:r.receipt,replayed:r.replayed}:r;
  }

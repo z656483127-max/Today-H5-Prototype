@@ -242,6 +242,10 @@
     "server/tomorrow/brief-batch-chain.test.mjs",
     "server/tomorrow/card-actions-chain.test.mjs",
     "server/tomorrow/card-actions-ui.test.mjs",
+    "server/tomorrow/card-actions-tiers.test.mjs",
+    "server/tomorrow/citations-anchor.test.mjs",
+    "server/tomorrow/extractBatch.test.mjs",
+    "server/tomorrow/extractBatchUi.test.mjs",
     "server/tomorrow/judge/features/semantics.test.mjs",
     "server/tomorrow/judge/features/holdout.test.mjs",
     "server/tomorrow/judge/features/evaluation-foundation.test.mjs",
@@ -403,13 +407,15 @@
     "server/tomorrow/capabilities/reserved-ports.test.mjs": "3631f06f2ae7699d89fa822c7451fe675e77af34d0b772c7a2bdac0852477601",
     "server/tomorrow/capabilities/search-paid/search-paid.test.mjs": "5ec96bada5f8a724634d308382d0704dc22b46e5e2189a13b5dc5162fcc731ee",
     "server/tomorrow/capacityInfer.test.mjs": "a178e721dbdf455aa02c23c1640e78c150f86a97ae808d3cf04ab407e81db6c0",
-    "server/tomorrow/card-actions-chain.test.mjs": "9172e187c05ddb2d26c39e9f119eb47dafdaa5f1831a3840b1fe39f411f269e9",
+    "server/tomorrow/card-actions-chain.test.mjs": "a66f4bcb084895398b93a015338ca3d7cc0607c7bbcd768f8df506df2c799224",
+    "server/tomorrow/card-actions-tiers.test.mjs": "ca81b1c0755c56f47fa5d2b62183093dc793e4c360279727a455afec3a71f5fa",
     "server/tomorrow/card-actions-ui.test.mjs": "e3acf938addec115baa1af78020c2fb36c07a16ce497013f4a3fe0176a2f5d45",
     "server/tomorrow/card-api.test.mjs": "e5b6a03ac7a6fe0b68c8aad8c15b852397d8933171acf091ba34480e4bd72e5a",
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
     "server/tomorrow/chat-tool-loop.test.mjs": "56560beaf2d11bef268df09c4469e577e0fc0a7b935a52b77a4a41549caa2231",
+    "server/tomorrow/citations-anchor.test.mjs": "45b485cbe122a6e80a657c887da289781c671f8794568d0c0f0e003bd5a1f20a",
     "server/tomorrow/collect/collect.test.mjs": "1bdfada09dc0b01b53fd60f8f8e49a7f5a9f56d5a70d49050b9a11e5ca3f08d7",
     "server/tomorrow/conditionEngine.test.mjs": "53c88995b17de71577f65f58bb806c1074ce4ff4d65df48dfe8b4edfc1b8335d",
     "server/tomorrow/contextDecision.test.mjs": "b1c3977c524d0f546c0bb7e6be1f354ed4999df45ab55d6f149cc3e89e9a8135",
@@ -478,6 +484,8 @@
     "server/tomorrow/events/subscriptions.test.mjs": "7899d9fb840f693dd6f9700444614df748cdd0ff4ccc7cf78847c10eef4857d3",
     "server/tomorrow/events/tagger.test.mjs": "dd982b4525a6d676ec35858d58ca5f98535476a888eaf9938789620e9cb70b9b",
     "server/tomorrow/evidenceChain.test.mjs": "11ab38ccafd036cfd67167c133b148cf5b582af81dd72959ce54a40a50484ee4",
+    "server/tomorrow/extractBatch.test.mjs": "3e6c301e1f900ed5c6030797a5a57e5658b7ebfb6c7ceb8c5b2580b40c536733",
+    "server/tomorrow/extractBatchUi.test.mjs": "f591ca5f2291921f659008b91d806edf9e7b470f86f6ac845882641d99891374",
     "server/tomorrow/extractStore.relations.test.mjs": "0fd117a4234c1572ba8d2a5fc53119b5a08b65321fea57365bf8d6be55d52c91",
     "server/tomorrow/extractStore.test.mjs": "37df6e7b5e8de330eb52cd589efd54c24126e6487751f5d1a752f0b763fc8436",
     "server/tomorrow/f1f7-regression.test.mjs": "4425ac2578e76637d0809c897255786598c7b1a0814f7fb7059de15dc659cd7b",
@@ -629,5 +637,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2767
+  "cases": 2793
 }
