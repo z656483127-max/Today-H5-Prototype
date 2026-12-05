@@ -3,6 +3,8 @@ import { atlasFromProfile, recordSelfStatement, recordTextObservation } from '..
 import { createProfileStore, profileFromHistory } from '../personProfile.js';
 import { createRelationStore } from '../relationGraph.js';
 import { createSceneStore } from '../sceneContext.js';
+import { listProfile } from '../memory/profile.js';
+import { createMemoryStore } from '../memory.js';
 
 export const PROFILE_FIELDS = [
   { id: 'profile-name', label: '称呼', field: 'userName' },
@@ -95,4 +97,40 @@ export function appendAtlasObservation(actor, text) {
 
 export function saveAtlasStatement(actor, body) {
   return recordSelfStatement(createProfileStore(), actor, body);
+}
+
+// P1 画像溯源（MemMachine citations 模式）：memory 画像（userFacts）的双向溯源查询面。
+//   正向：entries[].basis —— 每条画像事实记录来源 factId（citations 溯源，profile entry ↔ source fact）；
+//   反向：byFact[factId] —— 每条来源事实可查到引用它的画像条目（删除/更正失效传播的检查入口）；
+//   sourceStatus[factId] —— 画像生成时记录的来源在当前事实库中的状态：
+//     valid（仍存在且指纹一致）/ missing（已删除）/ stale（已更正/被否定/过期）/ unknown（事实库不可读）。
+// 与 listProfile 同一套只读有效性校验（删除/更正 → 对应条目失效），不写回、不缓存；
+// entries 与 sourceStatus 各自即时读取，是审计视图而非跨读事务快照。
+export function readMemoryProfileCitations(store, actor, options = {}) {
+  const memoryStore = store ?? createMemoryStore();
+  try {
+    const result = listProfile(memoryStore, actor, options);
+    if (!result.ok) return result;
+    const profile = result.items.find(p => p.kind === 'userFacts' && p.actor === actor);
+    if (!profile) return { ok: true, profileStatus: 'unknown', profileId: null, entries: [], byFact: {}, sourceStatus: {} };
+    const entries = profile.facts.map(f => ({ profileId: profile.profileId, key: f.key, value: f.value, basis: [...f.basis], certainty: f.certainty || 'stated' }));
+    const byFact = {};
+    for (const entry of entries) for (const id of entry.basis) (byFact[id] ??= []).push({ profileId: entry.profileId, key: entry.key, value: entry.value });
+    const tabooRefs = profile.tabooRefs || [];
+    const valid = new Set([...entries.flatMap(e => e.basis), ...tabooRefs]);
+    const sourceIds = profile.generatedFrom?.sourceIds || [];
+    let factsById = null;
+    try {
+      const snapshot = memoryStore.profileSnapshot(actor);
+      if (snapshot.ok) factsById = new Map(snapshot.state.facts.map(f => [f.factId, f]));
+    } catch { /* 事实库不可读时来源状态按 unknown 处理 */ }
+    const sourceStatus = {};
+    for (const id of sourceIds) {
+      if (valid.has(id)) sourceStatus[id] = 'valid';
+      else if (factsById === null) sourceStatus[id] = 'unknown';
+      else sourceStatus[id] = factsById.has(id) ? 'stale' : 'missing';
+    }
+    return { ok: true, profileStatus: entries.length || tabooRefs.length ? 'provided' : 'unknown', profileId: profile.profileId,
+      entries, byFact, sourceStatus, tabooRefs, conflicts: profile.conflicts || [], unknown: profile.unknown || [] };
+  } catch { return { ok: false, code: 'storage_error', profileStatus: 'unknown' }; }
 }
