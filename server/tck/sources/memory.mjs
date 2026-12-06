@@ -1,4 +1,4 @@
-// TCK 信息源：memory —— 对话沉淀的记忆（memory.json 只读投影）。
+// TCK 信息源：memory —— 对话沉淀的记忆（memory.json 只读投影）【L4 采集刀】。
 // 与 memory.js 同路径口径（TOMORROW_MEMORY_PATH / STORE_DATA_DIR / cwd/data），
 // 只读不触发写锁/热度挂账；taboo 与过期事实不进素材。
 // 读失败抛错：注册表统一捕获 → 记 sourceRuns（ok:false），不拖垮整体采集。

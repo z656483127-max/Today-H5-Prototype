@@ -1,4 +1,4 @@
-// TCK 信息源：task —— 对话转成的任务（store.tasks.list 投影）。
+// TCK 信息源：task —— 对话转成的任务（store.tasks.list 投影）【L4 采集刀】。
 // authn 开（TOMORROW_AUTHN_ENABLED=1）时按 actor 过滤 owner_id；demo 单 owner 模式读 owner_id IS NULL 全集。
 // 默认读取器走 server/store（sqlite 惰性打开）；测试注入 stores.tasks 即可，无需 sqlite。
 // 读失败抛错：注册表统一捕获 → 记 sourceRuns（ok:false），不拖垮整体采集。

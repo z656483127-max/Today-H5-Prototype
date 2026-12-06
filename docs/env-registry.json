@@ -517,7 +517,7 @@
       "name": "TCK_PREGEN",
       "category": "feature-flag",
       "default": "0",
-      "description": "TCK 今日卡定时预生成（需同时 TCK_CARD=1）：早/晚窗口为近 3 天活跃者提前备好卡",
+      "description": "TCK 今日卡定时预生成（需同时 TCK_CARD=1）：早/晚窗口为近 3 天活跃者提前备好卡；部署入口轮询与例程 tick 附跑共用同一实现（application/tckPregen），按 owner+天+批次幂等",
       "documented": true
     },
     {

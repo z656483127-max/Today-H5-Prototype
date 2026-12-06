@@ -1,4 +1,4 @@
-// TCK 卡片包存储（任务卡⑧）：
+// TCK 卡片包存储（任务卡⑧）【L3 存储层 · 五层归层 2026-12-06】：
 //   - 内容寻址：zip 按 hash（=SHA-384(widget.mjs)，buildTckb 产出，64 位 base64url）落盘
 //     <dir>/bundles/<hash>.tckb，同内容同 hash 去重（zip 字节只存一份）；
 //   - 归属：index.json 记每笔生成的 hash/ownerId/cardId/title/createdAt/dayKey（本地日）；

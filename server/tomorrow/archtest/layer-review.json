@@ -219,8 +219,8 @@
   {
     "file": "server/tomorrow/routines/driver.js",
     "layer": 4,
-    "responsibility": "// 例程驱动接线（DSH 2026-12-05 第5轮 · P0「建了例程到点不跑 → 真执行」）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 ROUTINES_TICK=1 时启动）， // 只做三件事、不复制业务规则（与 application/briefJobs.js 同一范式）：",
-    "evidenceLine": 10,
+    "responsibility": "// 例程驱动接线（DSH 2026-12-05 第5轮 · P0「建了例程到点不跑 → 真执行」；2026-12-06 任务卡⑥ 追加晨间预生成附跑）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 ROUTINES_TICK=1 时启动）， // 只做四件事、不复制业务规则（与 application/briefJobs.js 同一范式）：",
+    "evidenceLine": 14,
     "evidence": "import { tickRoutines } from './service.js';"
   },
   {
@@ -1258,5 +1258,47 @@
     "responsibility": "// contracts/askCardV2.js —— QA 卡 v2 提问结构的共享契约（shared-contract，QA-ANSWER-PROTOCOL-20261206 第二节/四）。",
     "evidenceLine": 6,
     "evidence": "export const QA_V2_VERSION = 2;"
+  },
+  {
+    "file": "server/tck/sources/index.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；仅被 L5 生成入口消费，各源读 L3 存储相邻。",
+    "evidenceLine": 15,
+    "evidence": "export const BASE_SOURCES = [conversation, memory, task];"
+  },
+  {
+    "file": "server/tck/sources/conversation.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 conversation（L4 采集刀）：读 messageStore/conversationStore（L3）投影最近问答；L4→L3 相邻。",
+    "evidenceLine": 13,
+    "evidence": "export const CONVERSATION_SOURCE = 'conversation';"
+  },
+  {
+    "file": "server/tck/sources/memory.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 memory（L4 采集刀）：memory.json 只读投影，仅依赖 node 内置；与各源同层。",
+    "evidenceLine": 8,
+    "evidence": "export const MEMORY_SOURCE = 'memory';"
+  },
+  {
+    "file": "server/tck/sources/task.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 task（L4 采集刀）：经 server/store（L3）惰性读任务投影；L4→L3 相邻。",
+    "evidenceLine": 5,
+    "evidence": "export const TASK_SOURCE = 'task';"
+  },
+  {
+    "file": "server/tck/sources/ask.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 ask（L4 采集刀）：包装 collect/facts/ask（L4）的 QA 卡 v2 提问-答复投影；同层。",
+    "evidenceLine": 6,
+    "evidence": "export const ASK_SOURCE = 'ask';"
+  },
+  {
+    "file": "server/tck/store/index.mjs",
+    "layer": 3,
+    "responsibility": "// TCK 卡片包存储（L3 存储层，对照 server/store 的 L3 层号）：内容寻址 zip 落盘 + index.json 归属/配额；只依赖 fileLock/atomicJson（infrastructure）。",
+    "evidenceLine": 13,
+    "evidence": "export const TCK_STORE_VERSION = 1;"
   }
 ]

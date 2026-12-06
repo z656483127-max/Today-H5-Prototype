@@ -53,9 +53,10 @@ export async function runTckPregenTick(deps = {}) {
   const key = (o) => o + '|' + day + '|' + slot;
   if (attempted.size > 5000) attempted.clear();
   const todo = active.items.filter((o) => !attempted.has(key(o)) && !ranThisSlot(store, o, day, slot)).slice(0, deps.maxPerTick ?? PREGEN_MAX_PER_TICK);
+  // 先整批占位：部署入口轮询与例程 tick 可能同进程并发进来，避免两路同时认领同一人
+  for (const owner of todo) attempted.add(key(owner));
   const results = [];
   for (const owner of todo) {
-    attempted.add(key(owner));
     let r;
     // 每人用自己的"现在"（串行处理多人时不沿用 tick 开始时刻）；测试注入 now 时保持固定
     try { r = await (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, trigger: 'pregen', env, now: deps.now ?? Date.now() }); }

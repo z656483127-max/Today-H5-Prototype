@@ -2,17 +2,23 @@
 # 用途：把"DSH 手动映射"变成"脚本映射"——任何人跑这一个脚本，效果和我手动做的一样。
 # 用法：
 #   .\sync-demo.ps1                # 只同步 + 提示需要 build/重启
-#   .\sync-demo.ps1 -Full         # 同步 + build + 重启 3803 + 回归
+#   .\sync-demo.ps1 -Full         # 同步 + npm install + build + 重启 3803 + 回归
 #   .\sync-demo.ps1 -Full -SkipRegression   # 不跑回归（快）
+#   .\sync-demo.ps1 -Full -SkipInstall      # 确信 demo 依赖已齐时跳过 npm install
 #
 # 映射规则（和我之前手动做的一致）：
 #   · public/**            直接复制 → 前端即时生效
 #   · server/app/lib/scripts/middleware 复制 → 需要 next build + 重启
 #   · .env.local 不覆盖（demo 的配置是唯一配置源）
+#
+# -Full 内置 npm install（2026-12-07 起）：esbuild / @tailwindcss/node 等打包依赖是
+#   运行时依赖（POST /api/tomorrow/tck/generate 时 bundler 现场 require），同步不复制
+#   node_modules，不在 demo 侧安装会 build 绿但生成 502（静默坑）。
 
 param(
   [switch]$Full,
-  [switch]$SkipRegression
+  [switch]$SkipRegression,
+  [switch]$SkipInstall
 )
 
 $ErrorActionPreference = 'Continue'
@@ -51,8 +57,9 @@ foreach ($d in $dirs) {
     $copied++
   }
 }
-# 根文件
-foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js')) {
+# 根文件（next.config.mjs 含 serverExternalPackages，漏同步会让 TCK 路由运行期炸；
+# package-lock.json 供 npm install 按主仓口径装齐新增依赖）
+foreach ($f in @('middleware.js', 'instrumentation.js', 'package.json', 'server-3803.js', 'next.config.mjs', 'package-lock.json')) {
   $p = Join-Path $SRC $f
   if (Test-Path $p) { Copy-Item $p (Join-Path $DST $f) -Force; $copied++ }
 }
@@ -62,8 +69,39 @@ if (-not $Full) {
   Say '同步完成（未 build/重启）。后端改动需跑 -Full 或手动 build+重启'
   Write-Host ''
   Write-Host '下一步：' -ForegroundColor Yellow
-  Write-Host '  .\sync-demo.ps1 -Full      # 同步+build+重启+回归'
+  Write-Host '  .\sync-demo.ps1 -Full      # 同步+npm install+build+重启+回归'
   exit 0
+}
+
+# ---- 依赖安装（-Full 且未 -SkipInstall）----
+if (-not $SkipInstall) {
+  Say 'npm install（主仓 package.json/lock 的新增依赖，约 1-3 分钟）...'
+  $installLog = Join-Path $LOGDIR 'sync-install.log'
+  Push-Location $DST
+  & cmd.exe /c ('npm install --no-audit --no-fund > "' + $installLog + '" 2>&1')
+  $installCode = $LASTEXITCODE
+  Pop-Location
+  if ($installCode -ne 0) {
+    Say '❌ npm install 失败！看日志: ' + $installLog
+    $errs = Select-String -Path $installLog -Pattern 'npm error|ERR!' -ErrorAction SilentlyContinue | Select-Object -First 5
+    foreach ($e in $errs) { Say ('  ' + $e.Line.Trim()) }
+    Say '修复后重跑本脚本（确信依赖已齐可用 -Full -SkipInstall）'
+    exit 1
+  }
+  Say 'npm install 成功，校验打包依赖可加载 ...'
+  Push-Location $DST
+  foreach ($dep in @('esbuild', '@tailwindcss/node')) {
+    & 'D:\node.exe' -e ("require('" + $dep + "')") *> $null
+    if ($LASTEXITCODE -ne 0) {
+      Say ('❌ 打包依赖不可加载: ' + $dep + '（demo node_modules 缺失；TCK 生成会 502）')
+      Pop-Location
+      exit 1
+    }
+  }
+  Pop-Location
+  Say '打包依赖校验通过'
+} else {
+  Say '已跳过 npm install（-SkipInstall）'
 }
 
 # ---- build ----
