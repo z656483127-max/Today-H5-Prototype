@@ -9,6 +9,7 @@
 // 这里只做「60s 一轮」的接线，不实现回收规则。异常一律收敛为 {ok:false,error} 不抛出。
 // 惰性加载 store（不在模块顶层 import——避免"仅加载模块就初始化 sqlite"破坏
 // p1-health 的 fresh-directories 惰性初始化契约）。
+import { beatLoop } from './loopHeartbeat.js';
 
 // 调度开关（部署入口据此决定是否起轮询）：MANAGE_BYPASS 或 TASK_REAPER_TICK=1。
 // 默认关闭——定时写盘是显式启用的运营能力，不在默认部署里静默运行（同 briefJobs/routines 口径）。
@@ -27,7 +28,7 @@ export function reaperTickIntervalMs(env = process.env) {
 // 执行一轮全量回收：store 可注入（测试用假实现），缺省用全局 store（无 actor 全表扫描，
 // 不依赖 authn/ownerStore 的 actor 分区——reapExpiredLeases 本就是无 actor 全表方法）。
 // 异常一律收敛为 {ok:false,error} 不抛出——一次失败不能打死整条轮询（同 runRoutinesTick 口径）。
-export async function runReaperTick({ now = Date.now(), store: injected } = {}) {
+async function runReaperTickCore({ now = Date.now(), store: injected } = {}) {
   try {
     const s = injected || (await import('../store/index.js')).store;
     const result = s.tasks.reapExpiredLeases({ now });
@@ -36,3 +37,13 @@ export async function runReaperTick({ now = Date.now(), store: injected } = {}) 
     return { ok: false, error: (error && error.message) || String(error) };
   }
 }
+
+// L1 回路心跳（cc 2026-12-06）：定时器每轮都打点，连败可见。
+export async function runReaperTick(...args) {
+  let out;
+  try { out = await runReaperTickCore(...args); }
+  catch (error) { beatLoop('task_reaper', { ok: false, note: String(error && error.message || error) }); throw error; }
+  beatLoop('task_reaper', { ok: !out || out.ok !== false, note: out && out.error ? String(out.error) : '' });
+  return out;
+}
+

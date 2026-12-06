@@ -227,7 +227,7 @@
     "file": "server/tomorrow/taskReaper.js",
     "layer": 4,
     "responsibility": "// 任务租约 reaper 接线（DSH 2026-12-05 第6轮 · 任务四件套收尾）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 TASK_REAPER_TICK=1 时启动）， // 直连全局 store（无 actor 全表版）调 tasks.reapExpiredLeases({now})，不经 HTTP，不复制回收规则。",
-    "evidenceLine": 15,
+    "evidenceLine": 16,
     "evidence": "export function reaperTickEnabled(env = process.env) {"
   },
   {

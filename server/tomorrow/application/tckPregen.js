@@ -6,6 +6,7 @@
 // 逐人串行：一次只占一路模型调用；单 tick 有人数上限，余下的人下一分钟继续。
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { generateTodayTckCards, slotOf } from './tckCards.js';
+import { beatLoop } from '../loopHeartbeat.js';
 
 export const DEFAULT_PREGEN_HOURS = Object.freeze({ morning: 7, evening: 17 });
 export const PREGEN_MAX_PER_TICK = 5;
@@ -39,7 +40,7 @@ const ranThisSlot = (store, owner, day, slot) => {
  * 一次轮询。deps：{ store, collectFacts, generate?, now?, env?, maxPerTick? }
  * @returns {Promise<{ok:true, slot:string|null, skipped?:string, results:Array<{owner,status,code?}>}>}
  */
-export async function runTckPregenTick(deps = {}) {
+async function runTckPregenTickCore(deps = {}) {
   const env = deps.env || process.env;
   const now = deps.now ?? Date.now();
   if (!tckPregenEnabled(env)) return { ok: true, slot: null, skipped: 'disabled', results: [] };
@@ -70,3 +71,13 @@ export async function runTckPregenTick(deps = {}) {
   }
   return { ok: true, slot, results };
 }
+
+// L1 回路心跳（cc 2026-12-06）：定时器每轮都打点（含窗口外跳过），连败可见。
+export async function runTckPregenTick(...args) {
+  let out;
+  try { out = await runTckPregenTickCore(...args); }
+  catch (error) { beatLoop('tck_pregen', { ok: false, note: String(error && error.message || error) }); throw error; }
+  beatLoop('tck_pregen', { ok: !out || out.ok !== false, note: out && (out.skipped || out.error || out.kind || out.slot) ? String(out.skipped || out.error || out.kind || out.slot) : '' });
+  return out;
+}
+

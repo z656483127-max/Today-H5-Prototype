@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { authenticateRequest } from '../../../server/tomorrow/authn/index.js';
 import release from './release.cjs';
+import { loopSnapshot } from '../../../server/tomorrow/loopHeartbeat.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,8 @@ export async function GET(request) {
     const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' };
     const session = authenticateRequest(request);
     if (!session.ok) return NextResponse.json({ code: session.code }, { status: session.status, headers });
-    return NextResponse.json(release.releaseState(), { headers });
+    // L1 回路心跳台账（cc 2026-12-06）：登录后可见每条定时回路的最近运行 / 连败 / 是否从未跑过
+    return NextResponse.json({ ...release.releaseState(), loops: loopSnapshot() }, { headers });
   }
 
   const startedAt = process.env.__APP_STARTED_AT ? Number(process.env.__APP_STARTED_AT) : null;
