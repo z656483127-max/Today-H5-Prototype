@@ -1,0 +1,57 @@
+// 日常说法真机回归（手动跑，不进 CI）：真浏览器逐句发、看走哪条路、回复有没有"假装做了"/垃圾草案。
+//   1) 起服务（真模型，见 docs/plan/TCK-DEPLOY-CHECKLIST）：TOMORROW_DEMO_SESSION=1 REAL_MODEL_ENABLED=1 … npx next dev -p 3530
+//   2) node scripts/everyday-e2e.cjs [http://localhost:3530] [--only=分组]
+// 每句期望：route = chat | plan；自动判：
+//   route   走错路（家常话进了任务草案 / 要办的事没进草案）
+//   fake    走聊天却声称已建/已取消/到点提醒（聊天里没有这些权限）
+//   junk    任务草案的事项名就是原句（没拆出事项 = 不该建）
+//   remember 顺口自述被说成"记下了"（实际只是候选）
+const { chromium, devices } = require('playwright');
+const BASE = process.argv.find((a) => /^https?:/.test(a)) || 'http://localhost:3530';
+const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+
+const CASES = [
+  ['闲聊', '今天好累', 'chat'], ['闲聊', '给我讲个笑话', 'chat'], ['闲聊', '我今天心情不好', 'chat'],
+  ['咨询', '推荐个下午茶零食', 'chat'], ['咨询', '周末去哪玩好', 'chat'], ['咨询', '明天天气怎么样', 'chat'],
+  ['咨询', '我胃不舒服', 'chat'], ['咨询', '你能做什么', 'chat'],
+  ['任务', '提醒我明天买牛奶', 'plan'], ['任务', '明天早上8点叫我起床', 'plan'], ['任务', '下周三提醒我交房租', 'plan'],
+  ['任务', '今晚八点和老王吃饭', 'plan'], ['任务', '明天下午三点面试', 'plan'],
+  ['改动', '取消明天的面试', 'chat'], ['改动', '把牛奶那个提醒改到后天', 'chat'], ['改动', '刚才说的那个事算了', 'chat'],
+  ['记忆', '我叫小林，在杭州做产品经理', 'chat'], ['记忆', '我最近在减肥', 'chat'], ['记忆', '我女儿今年上一年级', 'chat'],
+  ['聊安排', '我们聊聊周末安排吧', 'chat'],
+];
+const FAKE = /(已取消|帮你取消了|撤了|已撤|已删|删掉了|改好了|已改到|已经改|到点提醒你|到点叫你|会提醒你|闹钟定好|已设好)/;
+const REMEMBER = /(记下了|记住了|已记住)/;
+
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
+  let route = null;
+  p.on('request', (r) => { if (r.method() === 'POST') { if (/\/api\/chat\b/.test(r.url())) route = 'chat'; else if (/\/api\/tomorrow\/plan\b/.test(r.url())) route = 'plan'; } });
+  await p.goto(BASE + '/tomorrow.html'); await p.waitForTimeout(2500);
+  await p.click('#obSkipAll').catch(() => {}); await p.waitForTimeout(800);
+  const issues = [];
+  for (const [group, text, want] of CASES.filter((c) => !only || c[0] === only)) {
+    route = null;
+    const before = await p.evaluate(() => document.querySelectorAll('.msg, .bubble').length);
+    await p.fill('#composerInput', text); await p.click('#sendBtn');
+    // 等回复稳定（最多 40s）
+    let last = '', stable = 0;
+    for (let i = 0; i < 80 && stable < 4; i++) {
+      await p.waitForTimeout(500);
+      const now = await p.evaluate((n) => { const m = [...document.querySelectorAll('.msg, .bubble')]; return m.length > n ? m.at(-1).innerText : ''; }, before);
+      stable = now && now === last ? stable + 1 : 0; last = now;
+    }
+    const reply = last.replace(/\n+/g, ' | ').slice(0, 160);
+    const found = [];
+    if (route !== want) found.push('route:' + route + '≠' + want);
+    if (route === 'chat' && FAKE.test(last)) found.push('fake:' + last.match(FAKE)[0]);
+    if (route === 'plan' && new RegExp('第1项：' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[（\\s])').test(last)) found.push('junk');
+    if (group === '记忆' && REMEMBER.test(last) && !/候选/.test(last)) found.push('remember');
+    console.log((found.length ? '✗ ' : '✓ ') + '[' + group + '] ' + text + ' → ' + route + (found.length ? '  ' + found.join(' ') : '') + '\n    ' + reply);
+    for (const f of found) issues.push({ group, text, issue: f });
+  }
+  console.log('\n合计 ' + issues.length + ' 个问题 ' + JSON.stringify(issues.reduce((o, i) => ((o[i.issue.split(':')[0]] = (o[i.issue.split(':')[0]] || 0) + 1), o), {})));
+  await b.close();
+  process.exitCode = issues.length ? 1 : 0;
+})();
