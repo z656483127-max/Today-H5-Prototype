@@ -33,6 +33,9 @@ const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); 
  * - exclude：调用方给出的回避素材编号（反馈回避/提醒疲劳）在截断前剔除，不白占名额；
  * - 按时间新→旧排序；限 60 条且按来源保底（非对话源各保 min(10, 60/来源数) 条），避免旧但未完成的任务/长期记忆被新对话挤出判断窗口。
  */
+// 与 server/tck/sources/contract.mjs KIND_LABEL 同表（应用层不反向依赖采集刀，故抄一份；契约测试保证一致）
+export const CONNECTOR_KIND_LABEL = Object.freeze({ event: '日程', email: '邮件', document: '文档', contact: '联系人', reminder: '提醒事项', message: '消息' });
+
 export function classifyFacts(facts = [], { now = Date.now(), exclude = null } = {}) {
   const cutoff = now - MAX_FACT_AGE_DAYS * 86400e3;
   const skip = exclude instanceof Set ? exclude : new Set(Array.isArray(exclude) ? exclude : []);
@@ -52,6 +55,9 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
       continue;
     }
     if (f.kind === 'qa_answer') { out.push({ ...f, text: '用户回答了提问：' + clip(f.text, 400) }); continue; }
+    // 连接器素材（预留）：过了新鲜度截止的不进；按来源性质加前缀（日程：/邮件：…），模型据此分清不是用户亲口说的
+    if (f.freshUntil && Date.parse(f.freshUntil) < now) continue;
+    if (CONNECTOR_KIND_LABEL[f.kind]) { out.push({ ...f, text: CONNECTOR_KIND_LABEL[f.kind] + '：' + clip(f.text, 400) }); continue; }
     out.push({ ...f, text: clip(f.text, 400) });
   }
   const byTime = (a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0);
@@ -94,7 +100,7 @@ export function slotOf(ms = Date.now(), zone = businessTimeZone()) {
   return hour >= EVENING_FROM_HOUR ? 'evening' : 'morning';
 }
 
-async function judgeContext(actor, deps, store, { day = null, todayKey = null, facts = [] } = {}) {
+async function judgeContext(actor, deps, store, { day = null, todayKey = null, slot = null } = {}) {
   let feedItems = [], taboos = [], avoid = [], pins = [];
   try { const f = deps.feed ? await deps.feed(actor) : readTodayFeed(actor, null); feedItems = f?.status === 200 ? (f.body.items || []) : []; } catch {}
   try { taboos = (deps.taboos ? await deps.taboos(actor) : mergedTabooEntries(actor)).map((t) => t.text).filter(Boolean); } catch {}
@@ -105,12 +111,10 @@ async function judgeContext(actor, deps, store, { day = null, todayKey = null, f
   let recent = [], fatigued = [];
   try {
     const r = store.recentShown?.({ ownerId: actor, days: 3 });
-    // 同日同批（手动刷新）是重新排序，不算"已提醒过"，也不计入疲劳：
-    // 记录 dayKey 等于今天（与存储同一口径，避免业务时区与存储本地日错位）且 factIds 与当前候选素材重叠 → 排除；
-    // 不同天的旧卡照算已提醒。todayKey 取存储 usage.dayKey，缺失时回退业务日 day。
+    // 同日同批（手动刷新）是重新排序，不算"已提醒过"，也不计入疲劳；同日别的批（早批之于晚批）照算已提醒。
+    // "今天"用存储自己的日口径（usage.dayKey，DSH 修：避免业务时区与存储本地日错位），缺失回退业务日 day。
     const today = typeof todayKey === 'string' && todayKey ? todayKey : day;
-    const currentIds = new Set(Array.isArray(facts) ? facts.map((f) => f?.id).filter((id) => typeof id === 'string') : []);
-    const resorted = (c) => !!today && c.dayKey === today && (c.factIds || []).some((id) => currentIds.has(String(id)));
+    const resorted = (c) => !!today && c.dayKey === today && c.slot === slot;
     const shown = (r?.ok ? r.items : []).filter((c) => !resorted(c));
     recent = [...new Map(shown.map((c) => [c.title, c])).values()].filter((c) => c.title).slice(0, 12)
       .map(({ title, dayKey, factIds, pinned }) => ({ title, dayKey, factIds: factIds || [], ...(pinned ? { pinned: true } : {}) }));
@@ -181,7 +185,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
       return { status: 200, body: { object: 'tckCards', dayKey: day, batchId: jobId, slot, items: [{ hash: s.hash, cardId: saved.record.cardId, title: saved.record.title, createdAt: saved.record.createdAt, meta }], topicBasis: 'starter', quota: saved.quota, sourceRuns: collected.sourceRuns } };
     }
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）、提醒疲劳
-    const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, facts: collected.facts });
+    const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, slot });
     const facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
     const generate = deps.generateCards || generateTckCards;
     const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),

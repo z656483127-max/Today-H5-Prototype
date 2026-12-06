@@ -1,3 +1,4 @@
+import '../../scripts/test-isolated-store.mjs';
 // qa-context-injection.test.mjs —— 11b QA 卡 v2 上下文注入（QA-ANSWER-PROTOCOL-20261206 第五/七.5）：
 // answered/skipped 两种提示文案出现在发给模型的 messages 里；开关关 = 不注入（旧行为逐字不变）。
 import test from 'node:test';

@@ -1263,7 +1263,7 @@
     "file": "server/tck/sources/index.mjs",
     "layer": 4,
     "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；仅被 L5 生成入口消费，各源读 L3 存储相邻。",
-    "evidenceLine": 15,
+    "evidenceLine": 16,
     "evidence": "export const BASE_SOURCES = [conversation, memory, task];"
   },
   {
@@ -1293,6 +1293,13 @@
     "responsibility": "// TCK 信息源 ask（L4 采集刀）：包装 collect/facts/ask（L4）的 QA 卡 v2 提问-答复投影；同层。",
     "evidenceLine": 6,
     "evidence": "export const ASK_SOURCE = 'ask';"
+  },
+  {
+    "file": "server/tck/sources/contract.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源契约（预留，L4 采集刀）：对齐 Today connectorId/事件对象核心字段的素材校验、去重与连接器源工厂；只依赖 node 内置。",
+    "evidenceLine": 12,
+    "evidence": "import { createHash } from 'node:crypto';"
   },
   {
     "file": "server/tck/store/index.mjs",

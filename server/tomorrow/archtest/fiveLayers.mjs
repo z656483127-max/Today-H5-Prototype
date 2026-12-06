@@ -199,6 +199,8 @@ additions.set('server/tck/sources/conversation.mjs', 4);
 additions.set('server/tck/sources/memory.mjs', 4);
 additions.set('server/tck/sources/task.mjs', 4);
 additions.set('server/tck/sources/ask.mjs', 4);
+// 信息源契约（预留，对齐 Today connectorId）：同属采集刀 L4，只依赖 node 内置。
+additions.set('server/tck/sources/contract.mjs', 4);
 // TCK 卡片包存储 = L3 存储层（对照 server/store 的 L3 层号）：内容寻址文件存储，
 // 只依赖 fileLock/atomicJson（infrastructure），消费者 feature.mjs 仍为外部域——不新增跨级边。
 additions.set('server/tck/store/index.mjs', 3);

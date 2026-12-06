@@ -1,3 +1,4 @@
+import '../../scripts/test-isolated-store.mjs';
 // qa-collect-facts.test.mjs —— 11b QA 卡 v2 采集源（QA-ANSWER-PROTOCOL-20261206 第五/七.6）：
 // answered → kind 'qa_answer'（问题+答案）；skipped/expired → kind 'qa_unanswered'；
 // tck 源注册：QA_CARD_V2=1 才进采集（关 = 与既有 3 源口径逐字一致）。

@@ -44,7 +44,7 @@ test('① 选题/写卡 prompt 与模板卡用业务时区时间，不再出现 
   assert.match(topic, /\[conv:m:2\] \(qa · 12-06 01:30\)/);
   assert.doesNotMatch(topic, /2026-12-06 10:10|12-05 17:30/);
   const write = JSON.stringify(buildWritePrompt({ topic: { title: 't' }, facts, nowText: NOW_TEXT }));
-  assert.match(write, /12-06 18:10/); assert.doesNotMatch(write, /2026-12-06 10:10/);
+  assert.match(write, /今天 18:10/); assert.doesNotMatch(write, /2026-12-06 10:10/);
   const src = templateSource({ topic: { title: '季度 PPT' }, facts: [facts[1]] });
   assert.match(src, /"12\/06"/, '模板卡日期按业务时区（UTC 12-05 17:30 = 上海 12-06）');
   assert.doesNotMatch(src, /"12\/05"/);
@@ -244,4 +244,62 @@ test('theme：选题保留主题名（去时间词、≤12 字），prompt 要�
   assert.equal('theme' in validateTopics({ topics: [{ title: 'd', factIds: ['conv:m:1'], theme: '明天' }] }, { facts, feedItems: [] }).topics[0], false, '只剩时间词 → 不给 theme');
   assert.equal(cleanTheme('下周三季度复盘'), '季度复盘');
   assert.match(buildTopicPrompt({ facts, feedItems: [] })[0].content, /"theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店"/);
+});
+
+test('时间口语化：素材时间按"现在"换成今天/昨天；打点时间开头或今天/昨天的打点被拦下重写', async () => {
+  const { relativeTimeText, stampLeaks, buildWritePrompt } = await import('./generate/tckCard.js');
+  const now = '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）';
+  assert.equal(relativeTimeText('2026-12-06T10:47:00Z', now), '今天 18:47');
+  assert.equal(relativeTimeText('2026-12-05T10:47:00Z', now), '昨天 18:47');
+  assert.equal(relativeTimeText('2026-12-01T10:47:00Z', now), '12-01 18:47');
+  assert.equal(relativeTimeText('2026-12-05T17:00:00Z', now), '今天 01:00', '业务时区跨日');
+  assert.deepEqual(stampLeaks(['12/06 18:47', '12-01 09:00', '12-01 09:00 我说过要把报价单理一下'], now), ['12/06 18:47', '12-01 09:00']);
+  assert.deepEqual(stampLeaks(['今天 18:47 你说下周一回报价单', '周四交 PPT'], now), []);
+  const msgs = buildWritePrompt({ topic: { title: 't' }, facts: [{ id: 'f1', source: 'conversation', text: '用户：下周一回报价单', occurredAt: '2026-12-06T10:47:00Z' }], nowText: now });
+  assert.match(msgs[1].content, /今天 18:47/);
+});
+
+test('防串事：写卡素材不含助手回复（除非这张卡只有助手素材）', async () => {
+  const { writeTckCard } = await import('./generate/tckCard.js');
+  const facts = [
+    { id: 'u1', kind: 'qa', source: 'conversation', text: '用户：下周一要给客户回报价单', occurredAt: '2026-12-06T11:00:05Z' },
+    { id: 'a1', kind: 'qa_reply', source: 'conversation', text: '助手：周三数据到之前报价单可以先出草稿', occurredAt: '2026-12-06T11:00:06Z' },
+  ];
+  const seen = [];
+  const llm = { complete: async ({ messages }) => { seen.push(messages.map((m) => m.content).join('\n')); return { ok: true, mocked: true }; } };
+  await writeTckCard({ topic: { title: '报价单', factIds: ['u1', 'a1'] }, facts, id: 'card.x', nowText: '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
+  assert.match(seen[0], /\[u1\]/);
+  assert.doesNotMatch(seen[0], /\[a1\]|周三数据/);
+  seen.length = 0;
+  await writeTckCard({ topic: { title: '建议', factIds: ['a1'] }, facts, id: 'card.y', nowText: '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
+  assert.match(seen[0], /\[a1\]/, '只有助手素材时保留');
+});
+
+test('模型不可用兜底：没有任务时用用户原话出题（最新在前、不取助手、跳过今天已提醒）；有任务只出任务', async () => {
+  const { ruleTopics } = await import('./judge/cardTopics.js');
+  const facts = [
+    { id: 'u1', kind: 'qa', source: 'conversation', text: '用户：周四要交Q4汇报PPT。', occurredAt: '2026-12-06T10:00:00Z' },
+    { id: 'a1', kind: 'qa_reply', source: 'conversation', text: '助手：先出草稿', occurredAt: '2026-12-06T10:00:01Z' },
+    { id: 'u2', kind: 'qa', source: 'conversation', text: '用户：周六带爸妈去杭州', occurredAt: '2026-12-06T11:00:00Z' },
+    { id: 'u3', kind: 'qa', source: 'conversation', text: '用户：下周一回报价单', occurredAt: '2026-12-06T12:00:00Z' },
+  ];
+  const t = ruleTopics([], facts, { recent: [{ factIds: ['u3'] }] });
+  assert.deepEqual(t.map((x) => x.factIds[0]), ['u2', 'u1']);
+  assert.equal(t[1].title, '周四要交Q4汇报PPT');
+  assert.ok(t.every((x) => x.basis === 'rule' && !/助手|用户：/.test(x.title)));
+  const withTask = ruleTopics([{ id: 'k1', title: '交 PPT', decision: 'now' }], facts);
+  assert.deepEqual(withTask.map((x) => x.id), ['rule:k1']);
+});
+
+test('模板卡按钮：用户原话与题目相同不重复', () => {
+  const src = templateSource({ topic: { title: '周六带爸妈去杭州' }, facts: [{ id: 'u', kind: 'qa', text: '用户：周六带爸妈去杭州', occurredAt: '2026-12-06T10:00:00Z' }] });
+  assert.match(src, /接着之前聊的「周六带爸妈去杭州」。请帮我/);
+});
+
+test('按钮里"我今天 HH:mm 说…"也算打点时间', async () => {
+  const { stampLeaks } = await import('./generate/tckCard.js');
+  const now = '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）';
+  assert.deepEqual(stampLeaks(['我今天 19:21 说周末想把《原则》读完'], now), ['今天 19:21']);
+  assert.deepEqual(stampLeaks(['今天 18:40 我说过这周开始跑步'], now), ['今天 18:40']);
+  assert.deepEqual(stampLeaks(['今天 19:21 你说周末想读完'], now), [], '卡片正文"今天 HH:mm 你说"是正常写法');
 });

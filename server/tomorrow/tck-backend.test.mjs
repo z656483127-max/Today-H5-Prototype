@@ -1,4 +1,6 @@
+import '../../scripts/test-isolated-store.mjs';
 // TCK 今日卡生成主流程（任务 ⑩）：分类刀 / 应用服务（接 DSH 的三源与卡包存储）/ 事实核对。
+import { businessDayKey } from './businessDay.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -532,4 +534,17 @@ test('选题理由（meta.why，随清单返回前端）命中禁忌同义词就
     collectFacts: collect([fact('conv:main:1', 'qa', '请假', '2026-12-05T02:00:00Z', { role: 'user' })]),
     generateCards: async () => ({ topicBasis: 'model', topics: [{}], cards: [{ ok: true, hash: H('w'), zip: Buffer.from('w'), basis: 'model', manifest: { id: 'c', name: '周二请假' }, topic: { title: '周二请假', why: '周二要空腹抽血' } }] }) });
   assert.equal(r.body.items[0].meta.why, '');
+});
+
+test('早批已提醒的事，晚批仍算"已提醒过"（只排除同日同批的重新排序，不排除同日别的批）', async () => {
+  let clock = NOW; // 上海 11:00 早批
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-app-')), dailyLimit: 5, now: () => clock, dayKey: (ms) => businessDayKey(ms) });
+  s.save({ hash: H('m'), zip: Buffer.from('m'), ownerId: 'u1', title: '西湖酒店待订', batchId: 'b1', meta: { factIds: ['conv:main:1'], slot: 'morning' } });
+  clock = NOW + 9 * 3600_000; // 上海 20:00 晚批
+  let seen;
+  await generateTodayTckCards('u1', { store: s, ports: {}, now: clock, taboos: async () => [], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('conv:main:1', 'qa', '订酒店', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('y')(input); } });
+  assert.equal(seen.slot, 'evening');
+  assert.deepEqual(seen.recent.map((r) => r.title), ['西湖酒店待订'], '早批的卡进晚批的"已提醒过"，避免晚上原样再出一遍');
 });
