@@ -117,7 +117,7 @@ test('应用服务：把今日 feed、禁忌、反馈回避交给判断层，并
   assert.deepEqual(seen.avoid.map((a) => [a.title, a.action]), [['旧卡', 'dismiss']]);
   const runs = s.runs({ ownerId: 'u1' }).items;
   assert.equal(runs.length, 1);
-  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1, pins: 0 });
+  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1, pins: 0, recent: 0, fatigued: 0 });
   assert.ok(!JSON.stringify(runs).includes('发票'), '留痕不含素材原文');
 });
 
@@ -293,4 +293,110 @@ test('定时预生成：开关/窗口/只照顾近 3 天活跃者/同批幂等�
   assert.equal(calls.length, 0, '同批已跑过（含 423）不重试');
   t = E; await runTckPregenTick({ env, now: E, store: s, generate, maxPerTick: 1 });
   assert.equal(calls.length, 1, '晚批重新跑，每 tick 人数受限');
+});
+
+// ---- 链路机制补强（2026-12-06 第二轮）：分类保底 / 提醒疲劳 / 已提醒过 / 整体截止 / 保留期 ----
+import { fatiguedFactIds, FACTS_CAP } from './application/tckCards.js';
+import { gateInputs } from './judge/cardTopics.js';
+import { writeTckCard } from './generate/tckCard.js';
+
+test('分类保底：超过 60 条时非对话源各保 10 条（旧但未完成的任务/记忆不被新对话挤出），结果仍按时间新→旧', () => {
+  const at = (m) => new Date(NOW - m * 60e3).toISOString();
+  const facts = [
+    ...Array.from({ length: 80 }, (_, i) => fact('conv:main:' + i, 'qa', '对话' + i, at(i), { role: 'user' })),
+    ...Array.from({ length: 15 }, (_, i) => fact('task:' + i, 'task', '任务' + i, at(5000 + i), { status: 'queued' })),
+    ...Array.from({ length: 15 }, (_, i) => fact('mem:' + i, 'memory', '记忆' + i, at(6000 + i))),
+  ];
+  const out = classifyFacts(facts, { now: NOW });
+  assert.equal(out.length, FACTS_CAP);
+  const count = (k) => out.filter((f) => f.source === k).length;
+  assert.equal(count('task'), 10); assert.equal(count('memory'), 10); assert.equal(count('conversation'), 40);
+  assert.ok(out.every((f, i) => i === 0 || Date.parse(out[i - 1].occurredAt) >= Date.parse(f.occurredAt)), '仍按时间新→旧');
+  assert.equal(classifyFacts(facts.slice(0, 30), { now: NOW }).length, 30, '不足 60 条原样返回');
+});
+
+test('提醒疲劳：同素材 ≥2 个不同日子进卡且无正反馈 → 疲劳；点过/有用、任务、常驻主题豁免；只出现 1 天不算', () => {
+  const shown = [
+    { title: 'A', dayKey: '2026-12-05', factIds: ['conv:main:1', 'conv:main:2', 'task:9', 'mem:1'] },
+    { title: 'A2', dayKey: '2026-12-06', factIds: ['conv:main:1', 'conv:main:2', 'task:9', 'mem:1'] },
+    { title: 'B', dayKey: '2026-12-06', factIds: ['conv:main:3'] },
+    { title: 'C', dayKey: '2026-12-05', factIds: ['conv:main:2'], positive: true },
+  ];
+  assert.deepEqual(fatiguedFactIds(shown, { pinnedFactIds: ['mem:1'] }), ['conv:main:1']);
+  const g = gateInputs({ facts: [fact('conv:main:1', 'qa', 'x', '2026-12-06T01:00:00Z'), fact('conv:main:4', 'qa', '新进展', '2026-12-06T02:00:00Z')],
+    avoid: [{ action: 'fatigue', factIds: ['conv:main:1'] }] });
+  assert.deepEqual(g.facts.map((f) => f.id), ['conv:main:4'], '疲劳素材走硬闸；新消息是新编号，照常可选');
+});
+
+test('recentShown：只含近 3 日、不含已隐藏；有曝光上报后只算真正看到的卡；正反馈标记', () => {
+  let t = Date.parse('2026-12-03T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-shown-')), now: () => t });
+  const put = (d, c, meta) => { t = Date.parse(`2026-12-0${d}T03:00:00Z`); s.save({ hash: H(c), zip: Buffer.from(c), ownerId: 'u1', title: c, batchId: 'b' + d + c, meta }); };
+  put(3, 'o', { factIds: ['x'] }); put(4, 'a', { factIds: ['conv:main:1'] }); put(5, 'b', { factIds: ['conv:main:1'] }); put(5, 'h', { factIds: ['y'] });
+  s.feedback({ hash: H('h'), ownerId: 'u1', action: 'dismiss' });
+  s.feedback({ hash: H('b'), ownerId: 'u1', action: 'opened' });
+  t = Date.parse('2026-12-06T03:00:00Z');
+  let r = s.recentShown({ ownerId: 'u1', days: 3 }).items;
+  assert.deepEqual(r.map((x) => [x.title, x.positive]), [['b', true], ['a', false]], '不含 3 天前、不含已隐藏；opened 为正反馈');
+  s.markSeen({ ownerId: 'u1', hashes: [H('a')] });
+  r = s.recentShown({ ownerId: 'u1', days: 3 }).items;
+  assert.deepEqual(r.map((x) => x.title), ['a'], '有曝光上报后只算看到的卡');
+});
+
+test('应用服务：前两天都提过且没回应的素材被硬闸剔除；"已提醒过"标题交给判断层；常驻主题素材豁免', async () => {
+  let t = Date.parse('2026-12-04T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-fatigue-')), now: () => t });
+  s.save({ hash: H('a'), zip: Buffer.from('a'), ownerId: 'u1', title: '报销抬头', batchId: 'd4', meta: { factIds: ['conv:main:1', 'conv:main:7'] } });
+  t = Date.parse('2026-12-05T03:00:00Z');
+  s.save({ hash: H('b'), zip: Buffer.from('b'), ownerId: 'u1', title: '报销抬头没定', batchId: 'd5', meta: { factIds: ['conv:main:1', 'conv:main:7'] } });
+  s.pin({ ownerId: 'u1', hash: H('b') });
+  s.unpin({ ownerId: 'u1', id: s.pins({ ownerId: 'u1' }).items[0].id });
+  t = NOW;
+  let seen;
+  await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, taboos: async () => [], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('conv:main:1', 'qa', '报销抬头', '2026-12-04T02:00:00Z', { role: 'user' }), fact('conv:main:9', 'qa', '财务说抬头用全称', '2026-12-06T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('n')(input); } });
+  const fat = seen.avoid.find((a) => a.action === 'fatigue');
+  assert.deepEqual(fat.factIds.sort(), ['conv:main:1', 'conv:main:7']);
+  assert.deepEqual(gateInputs({ facts: seen.facts, avoid: seen.avoid }).facts.map((f) => f.id), ['conv:main:9'], '只剩新进展');
+  assert.deepEqual(seen.recent.map((r) => r.title), ['报销抬头没定', '报销抬头']);
+  const p = buildTopicPrompt({ facts: [], feedItems: [], recent: seen.recent, avoid: seen.avoid })[1].content;
+  assert.match(p, /最近已经提醒过的事/); assert.match(p, /报销抬头没定/);
+  assert.doesNotMatch(p, /用户已处理或不想再看的事/, '疲劳只走硬闸，不冒充用户反馈');
+  // 常驻主题豁免
+  s.pin({ ownerId: 'u1', hash: H('b') });
+  await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, taboos: async () => [], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('conv:main:1', 'qa', '报销抬头', '2026-12-04T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('m')(input); } });
+  assert.ok(!seen.avoid.some((a) => a.action === 'fatigue'), '常驻主题的素材不算疲劳');
+});
+
+test('整体截止：到点中止模型调用（signal 传到生成）；写卡遇中止落规则模板卡', async () => {
+  const hold = setTimeout(() => {}, 5000); // AbortSignal.timeout 的计时器不占事件循环（服务进程常驻无此问题），测试里手动保活
+  let aborted = null;
+  const r = await generateTodayTckCards('u1', { store: store(), ports: {}, now: NOW, deadlineMs: 30,
+    collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { await new Promise((ok) => input.signal.addEventListener('abort', ok, { once: true })); aborted = input.signal.aborted; return cardsOf('a')(input); } });
+  assert.equal(aborted, true); assert.equal(r.status, 200);
+  const llm = { complete: ({ signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('aborted')), { once: true })) };
+  const built = await writeTckCard({ topic: { title: '报销', factIds: [] }, facts: [], id: 'card.x', llm, signal: AbortSignal.timeout(20),
+    build: async () => ({ ok: true, hash: H('t'), zip: Buffer.from('t'), manifest: { id: 'card.x' } }) });
+  assert.equal(built.ok, true); assert.equal(built.basis, 'template');
+  assert.match(built.errors[0], /aborted/);
+  clearTimeout(hold);
+});
+
+test('保留期：超 30 天的本人记录在保存时出索引，无人引用的包文件删除；他人共享包保留', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-retain-'));
+  let t = Date.parse('2026-11-01T03:00:00Z');
+  const s = createTckBundleStore({ dir, now: () => t });
+  s.save({ hash: H('o'), zip: Buffer.from('o'), ownerId: 'u1', title: '旧' });
+  s.save({ hash: H('s'), zip: Buffer.from('s'), ownerId: 'u1', title: '共享旧' });
+  s.save({ hash: H('s'), zip: Buffer.from('s'), ownerId: 'u2', title: '他人' });
+  t = Date.parse('2026-12-06T03:00:00Z');
+  s.save({ hash: H('n'), zip: Buffer.from('n'), ownerId: 'u1', title: '新' });
+  const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
+  assert.deepEqual(idx.records.map((r) => r.ownerId + ':' + r.title).sort(), ['u1:新', 'u2:他人']);
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('o') + '.tckb')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('s') + '.tckb')), true);
 });

@@ -177,10 +177,10 @@ export async function starterCard({ id = 'card.tck.starter', build = buildTckb, 
   return build(templateSource({ topic, facts: [] }), { id, ...(nodePaths ? { nodePaths } : {}) });
 }
 
-export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
-  const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, slot, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, recent, slot, nowText, llm: topicLlm || llm, dispatchFor, signal });
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts: allowed, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });

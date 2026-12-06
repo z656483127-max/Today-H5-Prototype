@@ -15,6 +15,10 @@ import { mergedTabooEntries } from './taboos.js';
 export const MAX_FACT_AGE_DAYS = 14;
 export const ASSISTANT_TEXT_MAX = 160;
 export const EVENING_FROM_HOUR = 17;
+export const FACTS_CAP = 60;            // 判断层一次只看 60 条（与 cardTopics.MAX_FACTS_IN_PROMPT 一致）
+export const RESERVED_PER_SOURCE = 10;  // 非对话源（任务/记忆/提问…）每源保底名额，防止被大量新对话挤出窗口
+export const FATIGUE_DAYS = 2;          // 同一素材连续 ≥2 天进过卡、用户都没回应 → 视为"提醒疲劳"，无新进展不再提
+export const GENERATE_DEADLINE_MS = 100_000; // 整体截止：到点中止模型调用，已选题目落规则模板卡（路由 maxDuration 120s 内收尾）
 const CLOSED_TASK = new Set(['done', 'completed', 'cancelled', 'canceled', 'archived', 'closed']);
 const running = new Set();
 
@@ -24,7 +28,7 @@ const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); 
  * 分类刀（纯函数）：把三源原始 Fact 整理成判断层能直接用的素材。
  * - 对话：按角色加前缀（"用户："原话 / "助手："短摘——选题与写卡 prompt 据此区分"建议"与"决定"）；
  * - 去掉 14 天前的对话与记忆；去掉已完成/取消的任务；
- * - 按时间新→旧排序（判断层只看前 60 条）。
+ * - 按时间新→旧排序；限 60 条且按来源保底（非对话源各保 10 条），避免旧但未完成的任务/长期记忆被新对话挤出判断窗口。
  */
 export function classifyFacts(facts = [], { now = Date.now() } = {}) {
   const cutoff = now - MAX_FACT_AGE_DAYS * 86400e3;
@@ -45,7 +49,36 @@ export function classifyFacts(facts = [], { now = Date.now() } = {}) {
     }
     out.push({ ...f, text: clip(f.text, 400) });
   }
-  return out.sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0));
+  const byTime = (a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0);
+  out.sort(byTime);
+  if (out.length <= FACTS_CAP) return out;
+  const sourceOf = (f) => f.source || (f.kind === 'qa' || f.kind === 'qa_reply' ? 'conversation' : f.kind) || 'other';
+  const picked = new Set(); const used = new Map();
+  for (const f of out) {
+    const src = sourceOf(f);
+    if (src === 'conversation' || (used.get(src) || 0) >= RESERVED_PER_SOURCE) continue;
+    picked.add(f); used.set(src, (used.get(src) || 0) + 1);
+  }
+  for (const f of out) { if (picked.size >= FACTS_CAP) break; picked.add(f); }
+  return out.filter((f) => picked.has(f));
+}
+
+/**
+ * 提醒疲劳（主动克制，对齐 Today Proactive Restraint / 降频双信号）：近 3 天里，同一素材在 ≥FATIGUE_DAYS 个不同日子的卡里出现过、
+ * 这些卡用户既没点按钮也没标有用 → 返回这些素材编号，判断层当"已提醒过"回避；有新消息 = 新素材编号，自然重新可选。
+ * 豁免：任务素材（有真实截止时间，由判断层投递规则管）、常驻主题卡用到的素材（用户要求每天看）。
+ */
+export function fatiguedFactIds(shown = [], { pinnedFactIds = [] } = {}) {
+  const exempt = new Set(pinnedFactIds);
+  const positive = new Set(); const days = new Map();
+  for (const c of shown) {
+    for (const id of c.factIds || []) {
+      if (c.positive) positive.add(id);
+      if (!days.has(id)) days.set(id, new Set());
+      days.get(id).add(c.dayKey);
+    }
+  }
+  return [...days].filter(([id, d]) => d.size >= FATIGUE_DAYS && !positive.has(id) && !exempt.has(id) && !id.startsWith('task:')).map(([id]) => id);
 }
 
 /** 早/晚两批（对齐 Today 早安/晚间两份简报）：业务时区 17 点起为 evening。 */
@@ -59,8 +92,18 @@ async function judgeContext(actor, deps, store) {
   try { const f = deps.feed ? await deps.feed(actor) : readTodayFeed(actor, null); feedItems = f?.status === 200 ? (f.body.items || []) : []; } catch {}
   try { taboos = (deps.taboos ? await deps.taboos(actor) : mergedTabooEntries(actor)).map((t) => t.text).filter(Boolean); } catch {}
   try { const fb = store.recentFeedback?.({ ownerId: actor }); avoid = fb?.ok ? fb.items.filter((x) => x.action !== 'useful') : []; } catch {}
-  try { const p = store.pins?.({ ownerId: actor }); pins = p?.ok ? p.items.map(({ title, why }) => ({ title, why })) : []; } catch {}
-  return { feedItems, taboos, avoid, pins, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length } };
+  let pinnedFactIds = [];
+  try { const p = store.pins?.({ ownerId: actor }); const items = p?.ok ? p.items : []; pins = items.map(({ title, why }) => ({ title, why })); pinnedFactIds = items.flatMap((x) => x.factIds || []); } catch {}
+  // 已提醒过：今天更早批次 + 前两天展示过的卡（标题进 prompt 软约束"无新进展不重复"；疲劳素材进硬闸）
+  let recent = [], fatigued = [];
+  try {
+    const r = store.recentShown?.({ ownerId: actor, days: 3 });
+    const shown = r?.ok ? r.items : [];
+    recent = [...new Map(shown.map((c) => [c.title, c])).values()].filter((c) => c.title).slice(0, 12).map(({ title, dayKey }) => ({ title, dayKey }));
+    fatigued = fatiguedFactIds(shown, { pinnedFactIds });
+  } catch {}
+  if (fatigued.length) avoid = [...avoid, { title: '（连续多天提醒未回应的素材）', action: 'fatigue', factIds: fatigued }];
+  return { feedItems, taboos, avoid, pins, recent, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length, recent: recent.length, fatigued: fatigued.length } };
 }
 
 /** 运维留痕：写入卡片存储的运行记录 + 一行结构化日志（不含素材原文）。失败不影响生成。 */
@@ -114,7 +157,8 @@ export async function generateTodayTckCards(actor, deps = {}) {
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）
     const ctx = await judgeContext(actor, deps, store);
     const generate = deps.generateCards || generateTckCards;
-    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, slot, nowText: modelNowText(now),
+    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
+      signal: AbortSignal.timeout(deps.deadlineMs ?? GENERATE_DEADLINE_MS),
       dispatchFor: (phase) => createProviderDispatch({ actor, requestId: 'tck:' + jobId + ':' + phase, dimension: 'chat_runs', units: 1, env }),
       idFor: (t, i) => 'card.tck.' + day + '.' + i });
     const built = (r.cards || []).filter((c) => c.ok);

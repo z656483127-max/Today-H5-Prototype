@@ -18,6 +18,7 @@ const HIDDEN_FEEDBACK = new Set(['dismiss', 'done']); // 不想看 / 已处理�
 export const MAX_RUNS_PER_OWNER = 30;
 export const MAX_PINS_PER_OWNER = 3;
 export const PAUSE_AFTER_IDLE_DAYS = 3;
+export const RETENTION_DAYS = 30; // 卡片记录保留期：超期记录与不再被引用的包文件在保存时顺手清理（常驻主题、运行留痕另有口径）
 
 export function defaultTckDir(env = process.env) {
   return path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tck');
@@ -106,8 +107,16 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
             return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包写入失败' };
           }
           state.records.push(record);
+          // 保留期清理（只清本人）：超过 RETENTION_DAYS 的记录出索引；其包文件若已无人引用则删除
+          const cutoff = at - RETENTION_DAYS * 86400e3;
+          const expired = state.records.filter((r) => r.ownerId === ownerId && Date.parse(r.createdAt) < cutoff);
+          if (expired.length) state.records = state.records.filter((r) => !expired.includes(r));
           const persisted = persistStateAtomic(indexFile(), state);
           if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引写入失败' };
+          if (expired.length) {
+            const live = new Set(state.records.map((r) => r.hash));
+            for (const h of new Set(expired.map((r) => r.hash))) if (!live.has(h)) { try { fs.rmSync(bundleFile(h), { force: true }); } catch {} }
+          }
           return { ok: true, created: true, record, quota: { ...quota, used: quota.used + 1 } };
         });
       } catch (error) {
@@ -250,7 +259,8 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
           const title = String(rec.title || '').slice(0, 40);
           if (mine.some((p) => p.title === title)) return { ok: true, pins: mine };
           if (mine.length >= MAX_PINS_PER_OWNER) return { ok: false, status: 409, code: 'tck.pin_limit', message: '最多常驻 ' + MAX_PINS_PER_OWNER + ' 个主题' };
-          const pin = { id: hash.slice(0, 12), ownerId, title, why: String(rec.meta?.why || '').slice(0, 120), at: new Date(nowMs()).toISOString() };
+          const pin = { id: hash.slice(0, 12), ownerId, title, why: String(rec.meta?.why || '').slice(0, 120),
+            factIds: Array.isArray(rec.meta?.factIds) ? rec.meta.factIds.slice(0, 10) : [], at: new Date(nowMs()).toISOString() };
           state.pins = [...pins, pin];
           const persisted = persistStateAtomic(indexFile(), state);
           return persisted.ok ? { ok: true, pins: [...mine, pin] } : { ok: false, status: 503, code: 'tck.store_error' };
@@ -281,6 +291,23 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       let state;
       try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
       return { ok: true, items: (state.pins || []).filter((p) => p.ownerId === ownerId) };
+    },
+
+    // 近 N 个本地日展示过的卡（给判断层"已提醒过"与提醒疲劳用）：不含已隐藏（另走反馈回避）。
+    // 已上报过曝光的人只算真正被看到的卡；还没有曝光上报时按生成即展示计。
+    recentShown({ ownerId, days = 3 } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const from = dayKey(nowMs() - (days - 1) * 86400e3);
+      const mine = state.records.filter((r) => r.ownerId === ownerId);
+      const tracked = mine.some((r) => r.seenAt);
+      const items = mine
+        .filter((r) => r.dayKey >= from && !HIDDEN_FEEDBACK.has(r.feedback?.action) && (!tracked || r.seenAt))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+        .map((r) => ({ title: r.title, dayKey: r.dayKey, factIds: Array.isArray(r.meta?.factIds) ? r.meta.factIds : [],
+          positive: !!(r.opened || r.feedback?.action === 'useful') }));
+      return { ok: true, items };
     },
 
     // 近 N 天的反馈（给判断层回避用）：[{title, action, factIds, at}]
