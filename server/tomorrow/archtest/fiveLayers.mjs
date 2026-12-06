@@ -183,6 +183,10 @@ supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middlew
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
   'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+// TCK 内测信息源三件套+注册表（任务卡③）：独立外部域（与既有 tck 打包/闸门同层归层），
+// 只依赖 node 内置/既有存储，不引入新的跨级边。
+supplemental('external-domain', 'server/tck/sources/index.mjs', 'server/tck/sources/conversation.mjs',
+  'server/tck/sources/memory.mjs', 'server/tck/sources/task.mjs');
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。

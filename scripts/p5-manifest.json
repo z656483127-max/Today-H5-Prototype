@@ -161,6 +161,7 @@
     "server/tomorrow/discovery/graduate.test.mjs",
     "server/ports/capability.test.mjs",
     "server/tck/actions.test.mjs",
+    "server/tck/sources/sources.test.mjs",
     "server/tomorrow/routes-b1c-shape.test.mjs",
     "server/tomorrow/routes-b2c-shape.test.mjs",
     "server/tomorrow/judge/judge.test.mjs",
@@ -377,6 +378,7 @@
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/store/trace-query.test.mjs": "94d1dc551d5d02ed808ebbd9cf751566f4b91ceb332b4403889a5193c6c8bcbc",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
+    "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
     "server/tck/tck.test.mjs": "d4c7ae287d70acf78318a6a731809e65d6e75be8c33016bdefb4d8c436712dc5",
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
@@ -669,5 +671,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2863
+  "cases": 2869
 }
