@@ -25,6 +25,7 @@ export function tckToday(request, deps = {}) {
       const runs = store.runs({ ownerId: actor });
       return runs.ok ? { object: 'tckRuns', items: runs.items } : NextResponse.json({ object: 'error', code: runs.code ?? 'tck.store_error' }, { status: runs.status ?? 503 });
     }
+    try { store.touchVisit?.({ ownerId: actor }); } catch {} // 打开今天页 = 活跃信号（定时预生成只照顾近 3 天打开过的人）
     const result = store.list({ ownerId: actor });
     if (!result.ok) {
       return NextResponse.json({ object: 'error', code: result.code ?? 'tck.store_error' }, { status: result.status ?? 503 });

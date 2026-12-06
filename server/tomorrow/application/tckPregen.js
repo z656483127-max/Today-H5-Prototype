@@ -1,13 +1,16 @@
 // TCK 今日卡定时预生成（应用服务 L4）：早/晚两个窗口在用户打开前把卡备好，打开今天页即见、免等 5–15 秒。
 // 只编排、不复制业务规则：生成仍走 generateTodayTckCards（auto=true → 尊重简报暂停 423；每日上限 429；同人互斥 409）。
-// 对象：近 3 天用过今天页（有生成留痕）的 owner；新用户仍由页面首次打开时现生成。
-// 幂等：该 owner 当天同一批（slot）已有运行留痕 → 跳过（进程重启也不重复；失败/无题同样算"跑过"，不每分钟重试烧模型）。
+// 对象：近 3 天真正打开过今天页 / 页面触发过生成的 owner（预生成自己的留痕不算活跃）；新用户仍由页面首次打开时现生成。
+// 幂等：该 owner 当天同一批（slot）已有运行留痕 → 跳过（进程重启也不重复；失败/无题同样算"跑过"，不每分钟重试烧模型）；
+// 留痕写盘失败时由进程内集合兜底。
 // 逐人串行：一次只占一路模型调用；单 tick 有人数上限，余下的人下一分钟继续。
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { generateTodayTckCards, slotOf } from './tckCards.js';
 
 export const DEFAULT_PREGEN_HOURS = Object.freeze({ morning: 7, evening: 17 });
 export const PREGEN_MAX_PER_TICK = 5;
+// 进程内兜底（owner|day|slot）：留痕写盘失败时也不在同一窗口里每分钟重跑模型
+const attempted = (globalThis.__tckPregenAttempted ??= new Set());
 
 export function tckPregenEnabled(env = process.env) {
   return env.TCK_CARD === '1' && env.TCK_PREGEN === '1';
@@ -47,14 +50,18 @@ export async function runTckPregenTick(deps = {}) {
   const active = store.activeOwners({ days: 3 });
   if (!active.ok) return { ok: true, slot, skipped: 'store_error', results: [] };
   const day = businessDayKey(now);
-  const todo = active.items.filter((o) => !ranThisSlot(store, o, day, slot)).slice(0, deps.maxPerTick ?? PREGEN_MAX_PER_TICK);
+  const key = (o) => o + '|' + day + '|' + slot;
+  if (attempted.size > 5000) attempted.clear();
+  const todo = active.items.filter((o) => !attempted.has(key(o)) && !ranThisSlot(store, o, day, slot)).slice(0, deps.maxPerTick ?? PREGEN_MAX_PER_TICK);
   const results = [];
   for (const owner of todo) {
+    attempted.add(key(owner));
     let r;
-    try { r = await (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, env, now }); }
+    // 每人用自己的"现在"（串行处理多人时不沿用 tick 开始时刻）；测试注入 now 时保持固定
+    try { r = await (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, trigger: 'pregen', env, now: deps.now ?? Date.now() }); }
     catch (e) { r = { status: 502, body: { code: 'tck.generate_failed' } }; }
     // 未写留痕的结局（暂停 423 / 上限 429 / 忙 409 / 异常）补一条，保证本批不再重试
-    if (!ranThisSlot(store, owner, day, slot)) { try { store.logRun({ ownerId: owner, run: { slot, pregen: true, status: r.status, code: r.body?.code || null } }); } catch {} }
+    if (!ranThisSlot(store, owner, day, slot)) { try { store.logRun({ ownerId: owner, run: { slot, pregen: true, trigger: 'pregen', status: r.status, code: r.body?.code || null } }); } catch {} }
     results.push({ owner: String(owner).slice(0, 8) + '…', status: r.status, ...(r.body?.code ? { code: r.body.code } : {}) });
   }
   return { ok: true, slot, results };

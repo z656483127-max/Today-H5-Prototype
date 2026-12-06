@@ -371,19 +371,22 @@ test('应用服务：前两天都提过且没回应的素材被硬闸剔除；"�
   assert.ok(!seen.avoid.some((a) => a.action === 'fatigue'), '常驻主题的素材不算疲劳');
 });
 
-test('整体截止：到点中止模型调用（signal 传到生成）；写卡遇中止落规则模板卡', async () => {
-  const hold = setTimeout(() => {}, 5000); // AbortSignal.timeout 的计时器不占事件循环（服务进程常驻无此问题），测试里手动保活
-  let aborted = null;
-  const r = await generateTodayTckCards('u1', { store: store(), ports: {}, now: NOW, deadlineMs: 30,
+test('软截止：过点不再发起新的模型调用（不中止在途调用，计费派发正常结算）；选题落规则、写卡落模板', async () => {
+  let got = null;
+  const r = await generateTodayTckCards('u1', { store: store(), ports: {}, now: NOW, deadlineMs: 5000,
     collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]),
-    generateCards: async (input) => { await new Promise((ok) => input.signal.addEventListener('abort', ok, { once: true })); aborted = input.signal.aborted; return cardsOf('a')(input); } });
-  assert.equal(aborted, true); assert.equal(r.status, 200);
-  const llm = { complete: ({ signal }) => new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('aborted')), { once: true })) };
-  const built = await writeTckCard({ topic: { title: '报销', factIds: [] }, facts: [], id: 'card.x', llm, signal: AbortSignal.timeout(20),
+    generateCards: async (input) => { got = input; return cardsOf('a')(input); } });
+  assert.equal(r.status, 200);
+  assert.ok(got.deadlineAt > Date.now() && got.deadlineAt <= Date.now() + 5000, 'deadlineAt 传到生成');
+  assert.equal(got.signal, undefined, '不再用中止信号打断在途调用');
+  let calls = 0;
+  const llm = { complete: async () => { calls++; return { ok: true, content: '' }; } };
+  const built = await writeTckCard({ topic: { title: '报销', factIds: [] }, facts: [], id: 'card.x', llm, deadlineAt: Date.now() - 1,
     build: async () => ({ ok: true, hash: H('t'), zip: Buffer.from('t'), manifest: { id: 'card.x' } }) });
-  assert.equal(built.ok, true); assert.equal(built.basis, 'template');
-  assert.match(built.errors[0], /aborted/);
-  clearTimeout(hold);
+  assert.equal(calls, 0); assert.equal(built.basis, 'template');
+  const { selectCardTopics } = await import('./judge/cardTopics.js');
+  const sel = await selectCardTopics({ facts: [fact('conv:main:1', 'qa', '用户：发票', '2026-12-05T02:00:00Z')], llm, deadlineAt: Date.now() - 1 });
+  assert.equal(calls, 0); assert.equal(sel.model.code, 'deadline');
 });
 
 test('保留期：超 30 天的本人记录在保存时出索引，无人引用的包文件删除；他人共享包保留', () => {
@@ -399,4 +402,126 @@ test('保留期：超 30 天的本人记录在保存时出索引，无人引用�
   assert.deepEqual(idx.records.map((r) => r.ownerId + ':' + r.title).sort(), ['u1:新', 'u2:他人']);
   assert.equal(fs.existsSync(path.join(dir, 'bundles', H('o') + '.tckb')), false);
   assert.equal(fs.existsSync(path.join(dir, 'bundles', H('s') + '.tckb')), true);
+});
+
+// ---- 交叉复核修复（2026-12-06 第三轮，独立复核 13 条）----
+test('复核1：定时预生成的留痕不算活跃；打开今天页（每日最多写一次）与页面触发生成才算', () => {
+  let t = Date.parse('2026-12-01T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-active-')), now: () => t });
+  s.logRun({ ownerId: 'pg', run: { trigger: 'pregen', slot: 'morning' } });
+  s.logRun({ ownerId: 'pg2', run: { pregen: true, slot: 'morning' } });
+  s.logRun({ ownerId: 'page', run: { trigger: 'auto', slot: 'morning' } });
+  assert.deepEqual(s.activeOwners({ days: 3 }).items, ['page']);
+  assert.equal(s.touchVisit({ ownerId: 'v' }).written, true);
+  assert.equal(s.touchVisit({ ownerId: 'v' }).written, false, '同日不重复写盘');
+  assert.deepEqual(s.activeOwners({ days: 3 }).items.sort(), ['page', 'v']);
+  s.save({ hash: H('v'), zip: Buffer.from('v'), ownerId: 'v', title: 'v' });
+  s.purgeOwner({ ownerId: 'v' });
+  assert.deepEqual(s.activeOwners({ days: 3 }).items, ['page'], '删除我的数据连打开记录一起清');
+  t = Date.parse('2026-12-05T03:00:00Z');
+  assert.deepEqual(s.activeOwners({ days: 3 }).items, [], '3 天没打开、只有预生成 → 不再预生成');
+});
+
+test('复核2：没曝光上报时，定时预生成（没人打开过）的卡不算"已提醒过"，回来时真事不被疲劳挡掉', () => {
+  let t = Date.parse('2026-12-04T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-unseen-')), now: () => t });
+  s.save({ hash: H('a'), zip: Buffer.from('a'), ownerId: 'u1', title: '报销', batchId: 'p4', meta: { factIds: ['conv:c1:m1'], trigger: 'pregen', slot: 'morning' } });
+  t = Date.parse('2026-12-05T03:00:00Z');
+  s.save({ hash: H('b'), zip: Buffer.from('b'), ownerId: 'u1', title: '报销', batchId: 'p5', meta: { factIds: ['conv:c1:m1'], trigger: 'pregen', slot: 'morning' } });
+  s.save({ hash: H('c'), zip: Buffer.from('c'), ownerId: 'u1', title: '页面卡', batchId: 'm5', meta: { factIds: ['conv:c1:m2'], trigger: 'auto', slot: 'evening' } });
+  t = Date.parse('2026-12-06T03:00:00Z');
+  const shown = s.recentShown({ ownerId: 'u1' }).items;
+  assert.deepEqual(shown.map((x) => [x.title, x.slot]), [['页面卡', 'evening']]);
+  assert.deepEqual(fatiguedFactIds(shown), []);
+});
+
+test('复核3：冷启动卡只给从没有过卡的人；老用户近期无素材 → 422 不新开批次；信息源全挂 → 503 不入库', async () => {
+  const s = store();
+  s.save({ hash: H('r'), zip: Buffer.from('r'), ownerId: 'u1', title: '真卡', batchId: 'b1' });
+  const starter = async ({ id }) => ({ ok: true, hash: H('s'), zip: Buffer.from('s'), manifest: { id } });
+  const old = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, collectFacts: collect([]), buildStarter: starter });
+  assert.equal(old.status, 422); assert.equal(old.body.code, 'tck.no_facts');
+  const dead = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, buildStarter: starter,
+    collectFacts: async () => ({ facts: [], sourceRuns: [{ name: 'conversation', ok: false, error: 'EIO' }, { name: 'memory', ok: false, error: 'EIO' }, { name: 'ask', ok: true, skipped: true }] }) });
+  assert.equal(dead.status, 503); assert.equal(dead.body.code, 'tck.sources_failed');
+  const threw = await generateTodayTckCards('u2', { store: s, ports: {}, now: NOW, buildStarter: starter, collectFacts: async () => { throw new Error('boom'); } });
+  assert.equal(threw.status, 503, '采集抛错不当成新用户出冷启动卡');
+  assert.deepEqual(s.list({ ownerId: 'u1' }).items.map((i) => i.title), ['真卡'], '今天已有的卡不被顶掉');
+  const fresh = await generateTodayTckCards('u3', { store: s, ports: {}, now: NOW, collectFacts: collect([]), buildStarter: starter });
+  assert.equal(fresh.status, 200); assert.equal(fresh.body.topicBasis, 'starter');
+});
+
+test('复核4：并发互斥挂在 globalThis（路由打包实例与部署入口原生 import 实例共用一把锁）', async () => {
+  globalThis.__tckGenerating.add('u-lock');
+  try {
+    const r = await generateTodayTckCards('u-lock', { store: store(), ports: {}, now: NOW, collectFacts: async () => { throw new Error('不应采集'); } });
+    assert.equal(r.status, 409);
+  } finally { globalThis.__tckGenerating.delete('u-lock'); }
+});
+
+test('复核6：留痕写盘失败时，预生成在同一窗口不重复调模型（进程内兜底）', async () => {
+  const { runTckPregenTick } = await import('./application/tckPregen.js');
+  const env = { TCK_CARD: '1', TCK_PREGEN: '1', TOMORROW_BUSINESS_TZ: 'Asia/Shanghai' };
+  const M = Date.parse('2026-12-07T23:30:00Z');
+  const broken = { activeOwners: () => ({ ok: true, items: ['w1'] }), runs: () => ({ ok: true, items: [] }), logRun: () => ({ ok: false, status: 503 }) };
+  let calls = 0;
+  const generate = async () => { calls++; return { status: 200, body: {} }; };
+  for (let i = 0; i < 5; i++) await runTckPregenTick({ env, now: M + i * 60e3, store: broken, generate });
+  assert.equal(calls, 1);
+});
+
+test('复核7：被标为常驻主题的卡所用素材（含 pin 之后的新素材）不算疲劳', () => {
+  const shown = [
+    { title: 'P', dayKey: '2026-12-05', factIds: ['mem:5'], pinned: true },
+    { title: 'P', dayKey: '2026-12-06', factIds: ['mem:5'], pinned: true },
+    { title: 'Q', dayKey: '2026-12-05', factIds: ['conv:main:8'] },
+    { title: 'Q', dayKey: '2026-12-06', factIds: ['conv:main:8'] },
+  ];
+  assert.deepEqual(fatiguedFactIds(shown, { pinnedFactIds: [] }), ['conv:main:8']);
+});
+
+test('复核8/11：多来源时保底总量不超上限且对话有份；qa_answer 标注用户回答；无 source 的 qa* 归对话；回避素材先剔除再截断', () => {
+  const at = (m) => new Date(NOW - m * 60e3).toISOString();
+  const facts = [...Array.from({ length: 30 }, (_, i) => ({ id: 'conv:main:' + i, kind: 'qa', text: '对话' + i, occurredAt: at(i), meta: { role: 'user' } }))];
+  for (const src of ['s1', 's2', 's3', 's4', 's5', 's6']) for (let i = 0; i < 12; i++) facts.push({ id: src + ':' + i, source: src, kind: 'memory', text: src + i, occurredAt: at(1000 + i) });
+  const out = classifyFacts(facts, { now: NOW });
+  assert.equal(out.length, FACTS_CAP);
+  assert.ok(out.filter((f) => f.id.startsWith('conv:')).length >= 8, '对话至少保一份');
+  const qa = classifyFacts([{ id: 'ask:1', source: 'ask', kind: 'qa_answer', text: '想几点提醒你？早上', occurredAt: at(1) }], { now: NOW });
+  assert.match(qa[0].text, /^用户回答了提问：/);
+  const many = [...Array.from({ length: 70 }, (_, i) => fact('conv:main:' + i, 'qa', 'x' + i, at(i), { role: 'user' }))];
+  const ex = classifyFacts(many, { now: NOW, exclude: new Set(Array.from({ length: 10 }, (_, i) => 'conv:main:' + i)) });
+  assert.equal(ex.length, 60); assert.ok(!ex.some((f) => f.id === 'conv:main:0')); assert.ok(ex.some((f) => f.id === 'conv:main:69'), '剔除后更旧但合格的素材补进来');
+});
+
+test('复核10：进 prompt 的"已提醒过/已处理"标题同样过禁忌', () => {
+  const p = buildTopicPrompt({ facts: [], feedItems: [], taboos: ['失眠'], recent: [{ title: '失眠还没好转', dayKey: '2026-12-05' }, { title: '报销', dayKey: '2026-12-05' }],
+    avoid: [{ title: '失眠记录', action: 'dismiss', factIds: [] }] })[1].content;
+  assert.doesNotMatch(p, /失眠还没好转|失眠记录/); assert.match(p, /报销/);
+});
+
+test('复核12：restore 不删"有用"反馈；无批次旧记录找回后并入当天最新一批', () => {
+  let t = Date.parse('2026-12-06T01:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-restore2-')), now: () => t });
+  s.save({ hash: H('u'), zip: Buffer.from('u'), ownerId: 'u1', title: 'U' });
+  s.save({ hash: H('n'), zip: Buffer.from('n'), ownerId: 'u1', title: 'N' });
+  s.feedback({ hash: H('u'), ownerId: 'u1', action: 'useful' });
+  s.feedback({ hash: H('u'), ownerId: 'u1', action: 'restore' });
+  assert.equal(s.recentFeedback({ ownerId: 'u1' }).items[0].action, 'useful');
+  s.feedback({ hash: H('n'), ownerId: 'u1', action: 'dismiss' });
+  t += 3600e3; s.save({ hash: H('b'), zip: Buffer.from('b'), ownerId: 'u1', title: 'B', batchId: 'e' });
+  s.feedback({ hash: H('n'), ownerId: 'u1', action: 'restore' });
+  assert.deepEqual(s.list({ ownerId: 'u1' }).items.map((i) => i.title).sort(), ['B', 'N']);
+});
+
+test('同日同批重生成是重新排序：不进"已提醒过"、不计疲劳；常驻主题名优先存选题给的 theme', async () => {
+  const s = store();
+  s.save({ hash: H('a'), zip: Buffer.from('a'), ownerId: 'u1', title: '西湖酒店今晚得订掉', batchId: 'b1', meta: { factIds: ['conv:main:1'], slot: 'morning', theme: '杭州出行订酒店' } });
+  let seen;
+  await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, taboos: async () => [], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('conv:main:1', 'qa', '订酒店', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('x')(input); } });
+  assert.equal(seen.slot, 'morning');
+  assert.deepEqual(seen.recent, [], '同日同批不算已提醒过');
+  assert.equal(s.pin({ ownerId: 'u1', hash: H('a') }).pins[0].title, '杭州出行订酒店');
 });

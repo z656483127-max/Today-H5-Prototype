@@ -118,7 +118,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
             for (const h of new Set(expired.map((r) => r.hash))) if (!live.has(h)) { try { fs.rmSync(bundleFile(h), { force: true }); } catch {} }
           }
           return { ok: true, created: true, record, quota: { ...quota, used: quota.used + 1 } };
-        });
+        }, { waitMs: 2000 }); // 已付费生成的入库不因短暂锁竞争失败
       } catch (error) {
         return { ok: false, status: 503, code: error.code === 'EEXIST' ? 'tck.busy' : 'tck.store_error', message: '卡片包存储暂不可用' };
       }
@@ -190,11 +190,12 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
           const at = new Date(nowMs()).toISOString();
           for (const r of own) {
             if (action === 'restore') {
-              // 找回：撤销不想看/已处理，选题不再回避；若当天已有更新的一批，并入最新一批（今天页只展示最新一批）
+              // 找回：只撤销不想看/已处理（不动"有用"）；若当天已有更新的一批，并入最新一批（今天页只展示最新一批，无批次旧记录同样并入）
+              if (!HIDDEN_FEEDBACK.has(r.feedback?.action)) continue;
               delete r.feedback;
               const latest = state.records.filter((x) => x.ownerId === ownerId && x.dayKey === r.dayKey && x.batchId)
                 .reduce((m, x) => (!m || Date.parse(x.createdAt) > Date.parse(m.createdAt) ? x : m), null);
-              if (latest && r.batchId && latest.batchId !== r.batchId) r.batchId = latest.batchId;
+              if (latest && latest.batchId !== r.batchId) r.batchId = latest.batchId;
             }
             else if (action === 'opened') r.opened = { at }; // 点了卡片按钮去聊天：隐式正反馈，不覆盖显式反馈
             else r.feedback = { action, at };
@@ -256,7 +257,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
             : { ok: false, status: 404, code: 'tck.not_found', message: '卡片不存在' };
           const pins = Array.isArray(state.pins) ? state.pins : [];
           const mine = pins.filter((p) => p.ownerId === ownerId);
-          const title = String(rec.title || '').slice(0, 40);
+          const title = String(rec.meta?.theme || rec.title || '').slice(0, 40); // 优先存选题给的主题名（不带时间/状态词）
           if (mine.some((p) => p.title === title)) return { ok: true, pins: mine };
           if (mine.length >= MAX_PINS_PER_OWNER) return { ok: false, status: 409, code: 'tck.pin_limit', message: '最多常驻 ' + MAX_PINS_PER_OWNER + ' 个主题' };
           const pin = { id: hash.slice(0, 12), ownerId, title, why: String(rec.meta?.why || '').slice(0, 120),
@@ -294,7 +295,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
     },
 
     // 近 N 个本地日展示过的卡（给判断层"已提醒过"与提醒疲劳用）：不含已隐藏（另走反馈回避）。
-    // 已上报过曝光的人只算真正被看到的卡；还没有曝光上报时按生成即展示计。
+    // 已上报过曝光的人只算真正被看到的卡；还没有曝光上报时，只算页面触发生成的卡（定时预生成的卡没人打开过不算"提醒过"）。
     recentShown({ ownerId, days = 3 } = {}) {
       validateOwner(ownerId);
       let state;
@@ -303,10 +304,10 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       const mine = state.records.filter((r) => r.ownerId === ownerId);
       const tracked = mine.some((r) => r.seenAt);
       const items = mine
-        .filter((r) => r.dayKey >= from && !HIDDEN_FEEDBACK.has(r.feedback?.action) && (!tracked || r.seenAt))
+        .filter((r) => r.dayKey >= from && !HIDDEN_FEEDBACK.has(r.feedback?.action) && (tracked ? r.seenAt : r.meta?.trigger !== 'pregen'))
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-        .map((r) => ({ title: r.title, dayKey: r.dayKey, factIds: Array.isArray(r.meta?.factIds) ? r.meta.factIds : [],
-          positive: !!(r.opened || r.feedback?.action === 'useful') }));
+        .map((r) => ({ title: r.title, dayKey: r.dayKey, slot: r.meta?.slot ?? null, factIds: Array.isArray(r.meta?.factIds) ? r.meta.factIds : [],
+          positive: !!(r.opened || r.feedback?.action === 'useful'), ...(r.meta?.pinned ? { pinned: true } : {}) }));
       return { ok: true, items };
     },
 
@@ -341,12 +342,39 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       }
     },
 
-    // 近 N 天有过生成运行的 owner（定时预生成只照顾"最近在用今天页"的人，新用户走页面现生成）。
+    // 近 N 天真正用过今天页的 owner（定时预生成只照顾他们；新用户走页面现生成）。
+    // 只认用户侧信号：打开今天页（visits）、页面/手动触发的生成；定时预生成自己的留痕不算，否则预生成会让人"永远活跃"。
     activeOwners({ days = 3 } = {}) {
       let state;
       try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
       const cutoff = nowMs() - days * 86400e3;
-      return { ok: true, items: [...new Set((state.runs || []).filter((r) => Date.parse(r.at) >= cutoff).map((r) => r.ownerId))] };
+      const fromRuns = (state.runs || []).filter((r) => Date.parse(r.at) >= cutoff && r.trigger !== 'pregen' && !r.pregen).map((r) => r.ownerId);
+      const fromVisits = Object.entries(state.visits || {}).filter(([, at]) => Date.parse(at) >= cutoff).map(([o]) => o);
+      return { ok: true, items: [...new Set([...fromRuns, ...fromVisits])] };
+    },
+
+    // 打开今天页留痕（每 owner 每本地日最多写一次盘）：活跃判断用。
+    touchVisit({ ownerId } = {}) {
+      validateOwner(ownerId);
+      try {
+        const peek = readIndex();
+        const prev = peek.visits?.[ownerId];
+        if (prev && dayKey(Date.parse(prev)) === dayKey(nowMs())) return { ok: true, written: false };
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          state.visits = { ...(state.visits || {}), [ownerId]: new Date(nowMs()).toISOString() };
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true, written: true } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 500 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    // 是否有过任何卡（冷启动卡只给从没有过卡的人）。读失败按"有"处理（宁可不出冷启动卡，也不顶掉已有卡）。
+    hasRecords({ ownerId } = {}) {
+      validateOwner(ownerId);
+      try { return readIndex().records.some((r) => r.ownerId === ownerId); } catch { return true; }
     },
 
     runs({ ownerId } = {}) {
@@ -366,6 +394,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
         state.records = state.records.filter((r) => r.ownerId !== ownerId);
         state.runs = (state.runs || []).filter((r) => r.ownerId !== ownerId);
         if (state.pins) state.pins = state.pins.filter((p) => p.ownerId !== ownerId);
+        if (state.visits) { const { [ownerId]: _gone, ...rest } = state.visits; state.visits = rest; }
         const live = new Set(state.records.map((r) => r.hash));
         const persisted = persistStateAtomic(indexFile(), state);
         if (!persisted.ok) throw new Error('tck index write failed');

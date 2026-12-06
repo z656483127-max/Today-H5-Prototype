@@ -242,3 +242,25 @@ test('对照 Today 补齐：today 返回 hidden/updatedAt/slot/currentSlot/pause
     process.env.TCK_CARD = '0';
   }
 });
+
+test('跨 owner：他人卡 opened/restore/pin 403；他人 pinId unpin 404；seen 他人 hash 标记 0；打开今天页记一次访问', async () => {
+  process.env.TCK_CARD = '1';
+  try {
+    const store = createTckBundleStore({ dir: STORE_DIR });
+    const theirs = H64('xo1');
+    store.save({ hash: theirs, zip: Buffer.from('x'), ownerId: 'other-owner', title: '他人卡', batchId: 'xo' });
+    const theirPin = store.pin({ ownerId: 'other-owner', hash: theirs }).pins[0].id;
+    for (const action of ['opened', 'restore', 'pin']) {
+      const r = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: theirs, action } })));
+      assert.equal(r.status, 403, action);
+    }
+    assert.equal((await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { action: 'unpin', pinId: theirPin } })))).status, 404);
+    assert.equal(store.pins({ ownerId: 'other-owner' }).items.length, 1, '他人常驻主题不受影响');
+    const seen = await json(await seenRoute.POST(mk('POST', '/api/tomorrow/tck/seen', { body: { hashes: [theirs] } })));
+    assert.equal(seen.body.marked, 0);
+    await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today'));
+    assert.ok(store.activeOwners({ days: 3 }).items.includes(ACTOR), '打开今天页 = 活跃');
+  } finally {
+    process.env.TCK_CARD = '0';
+  }
+});
