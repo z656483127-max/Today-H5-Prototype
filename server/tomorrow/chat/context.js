@@ -189,10 +189,10 @@ function loadOwnerTaskContext(actor) {
   catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
 }
 
-export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null }) {
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
   const taskContext = replay ? null : loadOwnerTaskContext(actor);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, spokenDone, earlier });
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, spokenDone, earlier, remembered });
 }

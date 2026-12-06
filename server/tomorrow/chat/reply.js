@@ -539,7 +539,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, spokenDone = null, earlier = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -587,7 +587,9 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     '工具说对不上/有好几件 → 照实问是哪件。没调用工具就不能说「标好了/已完成」。清单外的事正常聊，别调工具。' : '';
   const doneNotice = spokenDone && spokenDone.name ? '【刚刚已标完成】他说办完了，系统已把「' + String(spokenDone.name).slice(0, 60) + '」标成完成（任务页能撤回）。回执一句即可，不要再调 task_complete。' : '';
   const earlierText = earlier && typeof earlier.text === 'string' ? earlier.text.trim() : '';
-  const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice].filter(Boolean).join('\n\n');
+  const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).slice(0, 80) +
+    '」系统已写进记忆（记忆页能看、能改、能删）。回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
+  const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid;
@@ -610,7 +612,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, ...(spokenDone ? { spokenDone } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {

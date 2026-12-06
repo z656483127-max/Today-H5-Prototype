@@ -111,6 +111,8 @@ additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
 additions.set('server/tomorrow/taskSalience.js', 'shared-contract');
 additions.set('server/tomorrow/application/cardTaskSync.js', 4);
+// cc 2026-12-06 明说「记住 X」当场写入（Today memoryUpdatedFromChat）
+additions.set('server/tomorrow/application/explicitMemory.js', 4);
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
 additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
 // cc 2026-12-06 M1 对话压缩：窗口外旧轮 → 前情摘要（纯函数）

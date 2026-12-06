@@ -744,6 +744,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance: 'user_statement', subject, certainty, type,
+          domain: typeof b.domain === 'string' && b.domain.trim() ? b.domain.trim().slice(0, 40) : (old?.domain ?? null),
           expiresAt: b.expiresAt ?? null, ...retentionFieldsOnSave(b, old, stamp), version: (old?.version || 0) + 1,
           createdAt: old?.createdAt || updatedAt, updatedAt,
           evidenceAt: old && old.text === text ? memoryEvidenceAt(s, old) : updatedAt,

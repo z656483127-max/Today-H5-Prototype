@@ -130,7 +130,7 @@ test('T4 nightly extra: later edits prevent rollback; explicit deletion erases r
   assert.equal(f.store.getMemoryHistory({ actor, factId: fact.factId }).code, 'not_found');
 });
 
-test('T4 nightly extra: denied and incompatible subject/scope compression refuses atomically without laundering evidence', () => {
+test('T4 nightly extra: denied and incompatible subject/scope compression skip the unsafe group without laundering evidence (Today: run continues)', () => {
   for (const fields of [{ certainty: 'denied' }, { subject: 'other' }, { scope: 'task', taskId: 'task-other' }]) {
     const f = fixture();
     for (let i=0;i<3;i++) f.add('已确认事项-' + i, { scope: 'theme', theme: 'same' });
@@ -140,9 +140,13 @@ test('T4 nightly extra: denied and incompatible subject/scope compression refuse
       const data = state(f.memory); data.facts.find(row => row.factId === fourth.factId).domain = 'same';
       fs.writeFileSync(f.memory, JSON.stringify(data));
     }
-    const before = bytes(f.memory);
-    assert.equal(runNow().code, 'nightly.unsafe_plan');
-    assert.equal(bytes(f.memory), before); assert.equal(bytes(f.journal), null);
+    const original = state(f.memory).facts.map(x => [x.factId, x.text, x.certainty]);
+    // cc 2026-12-06 按 Today 原版机制改：不安全的组原样跳过、整轮照常，否定依据不被移除或并入
+    const result = runNow();
+    assert.equal(result.ok, true);
+    assert.equal(result.run.build.truncated, true);
+    assert.equal(result.run.build.skipped.some(row => row.reason === 'incompatible_group'), true);
+    assert.deepEqual(state(f.memory).facts.map(x => [x.factId, x.text, x.certainty]), original, '不合并、不删、不洗白');
   }
 });
 
@@ -162,10 +166,13 @@ test('T4 nightly extra: compression cannot launder an affirmative duplicate alre
   f.add('我喜欢咖啡', { scope: 'theme', theme: 'preferences', certainty: 'denied' });
   f.add('第三条有效信息', { scope: 'theme', theme: 'preferences', certainty: 'confirmed' });
   f.add('第四条有效信息', { scope: 'theme', theme: 'preferences', certainty: 'confirmed' });
-  const before = bytes(f.memory);
-  assert.equal(runNow().code, 'nightly.unsafe_plan');
-  assert.equal(bytes(f.memory), before);
-  assert.equal(bytes(f.journal), null);
+  const original = state(f.memory).facts.map(x => [x.factId, x.text, x.certainty]);
+  // cc 2026-12-06 按 Today 原版机制改：不安全的组原样跳过、整轮照常，否定依据不被移除或并入
+  const result = runNow();
+  assert.equal(result.ok, true);
+  assert.equal(result.run.build.truncated, true);
+  assert.equal(result.run.build.skipped.some(row => row.reason === 'incompatible_group'), true);
+  assert.deepEqual(state(f.memory).facts.map(x => [x.factId, x.text, x.certainty]), original, '不合并、不删、不洗白');
 });
 
 test('T4 nightly extra: no-op run has a durable token and configuration paths resolve at call time', () => {

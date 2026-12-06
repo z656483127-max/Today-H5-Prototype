@@ -40,10 +40,13 @@ test('nightly compression preserves both source and target expiration boundaries
     for (const [i, expiresAt] of [first, null, null, fourth].entries()) {
       f.add('term-' + i, { scope: 'theme', theme: 'travel', expiresAt });
     }
-    const original = fs.readFileSync(f.memory);
-    assert.equal(run().code, 'nightly.unsafe_plan');
-    assert.deepEqual(fs.readFileSync(f.memory), original);
-    assert.equal(fs.existsSync(f.journal), false);
+    const original = f.state().facts.map(x => [x.factId, x.text]);
+    // cc 2026-12-06 按 Today 原版机制改：不安全的组原样跳过（不合并、不删、不洗白），其余照常，整轮不停摆；缺失诚实标 truncated
+    const result = run();
+    assert.equal(result.ok, true);
+    assert.equal(result.run.build.truncated, true);
+    assert.equal(result.run.build.skipped[0].reason, 'incompatible_group');
+    assert.deepEqual(f.state().facts.map(x => [x.factId, x.text]), original, '不安全的组不合并、不删');
   }
 });
 
@@ -180,10 +183,13 @@ test('compression cannot attribute an independent source or domain to the retain
       state.facts[3][field] = 'different';
       fs.writeFileSync(f.memory, JSON.stringify(state));
     }
-    const before = fs.readFileSync(f.memory);
-    assert.equal(run().code, 'nightly.unsafe_plan');
-    assert.deepEqual(fs.readFileSync(f.memory), before);
-    assert.equal(fs.existsSync(f.journal), false);
+    const original = f.state().facts.map(x => [x.factId, x.text]);
+    // cc 2026-12-06 按 Today 原版机制改：不安全的组原样跳过（不合并、不删、不洗白），其余照常，整轮不停摆；缺失诚实标 truncated
+    const result = run();
+    assert.equal(result.ok, true);
+    assert.equal(result.run.build.truncated, true);
+    assert.equal(result.run.build.skipped[0].reason, 'incompatible_group');
+    assert.deepEqual(f.state().facts.map(x => [x.factId, x.text]), original, '不安全的组不合并、不删');
   }
 });
 

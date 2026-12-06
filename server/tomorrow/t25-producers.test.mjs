@@ -254,6 +254,7 @@ test('发布后 JSON 写失败显式报错，重试复用首次证据时间且�
   assert.equal(count('tomorrow_candidate_routes',actor),1);
 });
 
+// cc 2026-12-06：明说「记住 X」按 Today 原版当场写入（不再进候选），本例改用同为模板句的「以后…」驱动候选准入管线。
 test('真实 chat handler在回复完成后发送独立准入回执；失败重放可补接线且不改聊天成功事实',async t=>{
   const root=fileURLToPath(new URL('../../',import.meta.url));
   const hooks=registerHooks({resolve(specifier,context,next){
@@ -270,7 +271,7 @@ test('真实 chat handler在回复完成后发送独立准入回执；失败重�
   const {issueSession}=await import('../p5/auth.js');
   const submit=()=>POST(new Request('http://localhost/api/chat',{method:'POST',
     headers:{'x-p5-session':issueSession('chat-admission')},
-    body:JSON.stringify({text:'记住聊天准入反例',turnId:'admission-turn',conversationId:'main',noTools:true}),
+    body:JSON.stringify({text:'以后聊天准入反例',turnId:'admission-turn',conversationId:'main',noTools:true}),
   }));
   db.exec("CREATE TRIGGER fail_chat_admission BEFORE INSERT ON tomorrow_route_queue WHEN NEW.actor='chat-admission' BEGIN SELECT RAISE(ABORT,'injected'); END");
   let failed;

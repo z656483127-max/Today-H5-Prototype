@@ -97,6 +97,10 @@ DSH 回报 D1、D2、isOpenTask、task.completed 前端、⑩⑪ 文案都**已�
 | D3b | 前端接 `memory.updated` → 消息内一行「记忆已更新：…」 | 20 分钟 | **cc 的 M3 推上之后** | 截图 |
 | D6 | 收尾报告 | 10 分钟 | 无 | `AUTO-RUN-20261206-dsh.md` |
 
+## 3.4 DSH 新增（第二轮按 Today 原版拍板后）
+- D3b 改为：前端收到 SSE `memory.updated`（`{turnId, via:'explicit', items:[{factId,text,op}]}`）→ 在该轮消息下加一行「记忆已更新：X」（op=duplicate 显示「早就记着了：X」）。
+- D7：内测部署变量加 `ROUTINES_TICK=1`、`TASK_REAPER_TICK=1`（对齐 Today 定时任务到点自动跑），部署后看 `/api/health?detail=1` 的 loops 台账确认 routines / task_reaper 状态为 ok。
+
 ## 3.5 分支与合并节奏（v3 新增）
 - cc 开工第一步：把 `origin/master` 合进 `claude/serene-dijkstra-vb1n9x`，重跑绿灯门，以合并后的数字为基线。
 - **建议节奏**：cc 每完成一个「记忆单元」（M1、M2+M3、M4+M5+M6、J1+J2+L1）就推一次，并在提交说明里写「可合」。DSH 按这个节点合进 master，部署攒到最后一次。理由：DSH 的 D3b 依赖 M3，按单元合能尽早解锁；部署一次能少折腾。
