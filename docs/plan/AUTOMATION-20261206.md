@@ -29,7 +29,7 @@ v2 相对 v1 的变化：
 
 | 命令 | 通过标准 |
 |---|---|
-| `npm run test:p5` | 全过（当前 3139 过 + 1 跳过） |
+| `npm run test:p5` | 全过（基线以**合并 master 后**实测为准；master 7ba6538 = 3195 全绿，cc 新增测试另计） |
 | `node --test server/tomorrow/archtest/*.test.mjs` | 16/16 |
 | `node scripts/p5-isolation-check.mjs` | `unchanged: true` |
 | `node scripts/tck-scenarios.mjs` | 0 issues |
@@ -86,26 +86,28 @@ v2 相对 v1 的变化：
 - 对话摘要要不要给用户看。
 - 「记忆已更新」用弹出提示还是消息内一行。
 
-## 3. DSH 自动化任务（简单 / 重复，3 小时）
+## 3. DSH 自动化任务（v3 按 DSH 回报重排，约 1.5 小时）
 
-DSH 按顺序做，每做完一项跑绿灯门、commit 一次。
+DSH 回报 D1、D2、isOpenTask、task.completed 前端、⑩⑪ 文案都**已在 master 完成**（aae19fa、6180abf、7ba6538、f1da136）。剩余：
 
-| 顺序 | 任务 | 时限 | 验收 |
-|---|---|---|---|
-| D1 | 15 个读原始请求体的入口统一改用 `parseJsonObject`（原清单 #2） | 40 分钟 | 坏 JSON 一律返回 400，并有测试 |
-| D2 | 任务页加取消 / 删除 / 改期（#3） | 40 分钟 | 刷新后状态保持，有截图 |
-| D3 | 前端接 cc 的新事件：`memory.updated` 显示「记忆已更新：…」；收到 `task.completed` 刷新列表（#12） | 30 分钟 | 截图前后对比。**cc 的 M3 推上去之后再做**，没推就先跳到 D4 |
-| D4 | 推送前判断 isOpenTask 和 snoozed（#4） | 20 分钟 | 已完成、已暂缓的任务不推，有测试 |
-| D5 | 长尾回归（v1 里原本属于 cc）：造 40 句口语路由、30 句计划、20 句口头完成。**只记录漏判，不改** `intentRouter.js` / `rules.js` | 40 分钟 | 回放表，漏判清单交 cc |
-| D6 | 文案 / 子任务标注（#10、#11）+ 收尾报告 | 20 分钟 | `AUTO-RUN-20261206-dsh.md` |
+| 顺序 | 任务 | 时限 | 依赖 | 验收 |
+|---|---|---|---|---|
+| D4b | 推送前加 `phase==='snoozed'`（刚点延后 1 小时内）不推，与 isOpenTask 并列 | 20 分钟 | 无 | 有测试：snoozed 不推、过 1 小时恢复推 |
+| D5 | 完整长尾回归：造 40 句口语路由、30 句计划、20 句口头完成。**只记录漏判，不改 intentRouter / rules** | 45 分钟 | 无 | 回放表 + 漏判清单交 cc |
+| D3b | 前端接 `memory.updated` → 消息内一行「记忆已更新：…」 | 20 分钟 | **cc 的 M3 推上之后** | 截图 |
+| D6 | 收尾报告 | 10 分钟 | 无 | `AUTO-RUN-20261206-dsh.md` |
 
-**DSH 不碰的文件（归 cc）**：
-- `server/tomorrow/memory/**`、`memory*.js`、`nightly*.js`
-- `chat/**`、`intentRouter.js`、`rules.js`
-- `judge/**`、`deliveryStates.js`
-- `server/tck/**`
+## 3.5 分支与合并节奏（v3 新增）
+- cc 开工第一步：把 `origin/master` 合进 `claude/serene-dijkstra-vb1n9x`，重跑绿灯门，以合并后的数字为基线。
+- **建议节奏**：cc 每完成一个「记忆单元」（M1、M2+M3、M4+M5+M6、J1+J2+L1）就推一次，并在提交说明里写「可合」。DSH 按这个节点合进 master，部署攒到最后一次。理由：DSH 的 D3b 依赖 M3，按单元合能尽早解锁；部署一次能少折腾。
+- cc 推之前先 `git fetch origin master` 再合一次，避免两边越走越远。
 
-碰到冲突就停手，写进报告。
+## 3.6 拍板项（DSH 建议，等你确认）
+| 问题 | DSH 建议 | cc 意见 |
+|---|---|---|
+| 后台循环 ROUTINES_TICK / TASK_REAPER_TICK 默认开？ | 不开（内测期显式开） | 同意 |
+| 对话前情摘要给用户看？ | 不给看 | 同意（它只是喂模型的上下文） |
+| 「记忆已更新」形式？ | 消息内一行 | 同意（与 Today 原文案 `memoryUpdatedFromChat` 一致） |
 
 ## 4. 醒来后怎么看
 1. 两份报告：`docs/deliveries/AUTO-RUN-20261206-*.md`
