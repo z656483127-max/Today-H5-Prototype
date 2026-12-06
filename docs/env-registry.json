@@ -486,6 +486,20 @@
       "documented": true
     },
     {
+      "name": "TCK_CARD",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "TCK 内测卡总开关（today/generate/bundle 三接口，关=404 零读）",
+      "documented": true
+    },
+    {
+      "name": "TCK_DAILY_LIMIT",
+      "category": "tuning",
+      "default": "12",
+      "description": "TCK 每账号每本地日卡片生成次数上限（未设/非法回落 12，超限 429）",
+      "documented": true
+    },
+    {
       "name": "TCK_NODE_PATH",
       "category": "storage-path",
       "default": null,

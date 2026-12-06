@@ -1,5 +1,6 @@
 export default {
   reactStrictMode: true,
+  serverExternalPackages: ['esbuild', '@tailwindcss/node', 'lightningcss'],
   async redirects() {
     return [
       {source:'/', destination:'/tomorrow.html', permanent:false},
