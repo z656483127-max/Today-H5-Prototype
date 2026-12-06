@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { normalizeMemoryRefs, resolveMemoryRefs, withMemoryDraft } from '../tomorrow/memoryContext.js';
 import { configuredModelPreview } from '../tomorrow/modelPreview.js';
 import { rulePlanDraft } from '../tomorrow/plannerDraft.js';
+import { buildEvidence } from '../tomorrow/judge/evidence.js';
 
 // Persist detached JSON and the original evidence. Referenced memory is revalidated on read.
 function snapshot(draft) {
@@ -65,4 +66,23 @@ export function prepareRunPayload(text, memoryRefs, mode) {
 export function resolveRunDraft(actor, refs, memoryStore, draft) {
   const context = resolveMemoryRefs(actor, refs, memoryStore);
   return context.ok ? {ok:true, draft:withMemoryDraft(draft,context.facts)} : context;
+}
+
+// 一件事一条任务（cc 2026-12-06 全链审计：采集刀拆成了 N 件事，存储刀却合成一条任务——
+// 任务 dueAt 只取最早那件，推送按「任务+天」去重只推第一件，显著度在第一件过点后把整条判成「已过去」，
+// 「明天下午3点开会，晚上8点交报告」的报告永远不提醒）。
+// 口径：草案里各件事的时间不同 → 确认时拆成各自一条任务（主任务 = 第 1 件，沿用 Run↔任务 1:1 与对账；其余为兄弟任务，确定性 id 幂等补建）；
+// 时间都相同（同一场合的购物清单「明天买牛奶，买面包」）→ 仍是一张清单。聊天里的草案卡照旧显示全部事项。
+export function splitDraft(draft) {
+  const items = Array.isArray(draft?.items) ? draft.items : [];
+  if (items.length < 2) return null;
+  if (new Set(items.map((i) => (i && i.when) || '')).size < 2) return null;
+  const sourceText = draft.evidence?.sourceText ?? '';
+  return items.map((item) => {
+    const uncertainties = [];
+    if (!item.when) uncertainties.push('未给出时间，已标为待确认');
+    if (item.note && /对象|联系/.test(item.note)) uncertainties.push('涉及联系人/对象信息缺失，未编造，请自行补充');
+    return { ...draft, title: String(item.what || '').trim() || draft.title, items: [item], uncertainties,
+      evidence: buildEvidence({ sourceText, quotes: [item.sourceQuote || sourceText], refs: ['item:0'] }) };
+  });
 }

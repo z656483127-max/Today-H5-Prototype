@@ -59,6 +59,9 @@ function isTaskRequest(text) {
     if (label.test(phrase) || supplement.test(phrase) || /^(?:请(?:你)?|麻烦你?)\s*(?:别|不要|先别)/u.test(phrase)) return false;
     // 「聊聊/说说周末安排吧」是想聊天，不是派活：不触发验收人/预算等六缺件追问（cc 2026-12-06 真机）
     if (/^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u.test(phrase)) return false;
+    // 「帮我整理今天的任务/理一下这周的安排」是要把已有的事排给他看（快捷入口原句），不是派一件新活：
+    // 不追问验收人/预算（cc 2026-12-06 真机：快捷入口点了反问「什么样才算合格」）。与 intentRouter 的 ORGANIZE 同口径。
+    if (/^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?|看看|过一?遍)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)[。！!]?$/u.test(phrase)) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });

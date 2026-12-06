@@ -1342,5 +1342,19 @@
     "responsibility": "// TCK 信息源 voiceNotes（L4 采集刀，⑦ 补信息源）：voiceNotes 门面（L4）只读投影语音速记；同层。",
     "evidenceLine": 9,
     "evidence": "export const VOICE_NOTES_SOURCE = 'voiceNotes';"
+  },
+  {
+    "file": "server/tomorrow/taskSalience.js",
+    "layer": "shared-contract",
+    "responsibility": "// 任务「还该不该提、该多重要」的唯一口径（cc 2026-12-06）【shared-contract，纯函数】。",
+    "evidenceLine": 19,
+    "evidence": "export const SALIENCE = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/application/cardTaskSync.js",
+    "layer": 4,
+    "responsibility": "// 卡片反馈 → 任务处置（cc 2026-12-06）【应用服务 L4】。",
+    "evidenceLine": 6,
+    "evidence": "import { changeTaskDisposition } from './tasks.js';"
   }
 ]

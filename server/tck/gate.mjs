@@ -11,6 +11,7 @@
 //   7) 可选：根容器 className 逐字（生成卡强制，Today 兼容验证时关闭）
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { FORBIDDEN_TAGS as TAG_LIST, FORBIDDEN_PROPS as PROP_LIST, RUNTIME_FORBIDDEN_PROPS, FORBIDDEN_PAYLOAD_KEYS } from './runtime/elementGuard.mjs';
 
 export const ALLOWED_IMPORTS = Object.freeze(['react', 'react/jsx-runtime', '@tomorrow/tck', 'lucide-react']);
 export const ACTION_WHITELIST = Object.freeze(['chat.composer.fill', 'web.open', 'connector.navigate']);
@@ -34,8 +35,14 @@ const FORBIDDEN_MEMBERS = new Set(['constructor', '__proto__', 'prototype', '__d
   // 也能摸到 Function 构造器）——卡片不需要反射能力（cc 2026-12-06，DSH 审计 ① 的同类路径）
   '__lookupSetter__', 'getPrototypeOf', 'setPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors',
   'getOwnPropertyNames', 'defineProperty', 'defineProperties', 'caller', 'callee']);
-const FORBIDDEN_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'form', 'a', 'link', 'meta', 'base', 'style', 'frame', 'frameset', 'portal']);
-const FORBIDDEN_PROPS = new Set(['dangerouslySetInnerHTML', 'ref', 'srcDoc', 'formAction']);
+// 禁用标签/属性与宿主运行时元素闸同一份表（runtime/elementGuard.mjs），两头不再各写各的
+const FORBIDDEN_TAGS = new Set(TAG_LIST);
+const FORBIDDEN_PROPS = new Set(PROP_LIST);
+// HTML 注入相关名字：属性键（计算或不计算）、成员访问、字符串里出现都拒（DSH 审计 🔴：计算字面量键 + 展开绕过）
+const HTML_SINKS = new Set([...RUNTIME_FORBIDDEN_PROPS, ...FORBIDDEN_PAYLOAD_KEYS]);
+const HTML_SINK_STR = /dangerouslysetinnerhtml|__html|\$\$typeof|srcdoc|formaction/i;
+// 运行时键闸禁表 = 危险成员 ∪ HTML 注入名（a[k] / {[k]: v} 的 k 运行时拼出也拦）
+const KEY_GUARD_LIST = [...new Set([...FORBIDDEN_MEMBERS, ...HTML_SINKS])];
 
 // 运行时键闸（cc 2026-12-06，DSH 审计 ①）：静态审查只认得字面量键，挡不住
 //   const {constructor:c}=f（解构别名）、f[k]（k 由 'constr'+'uctor' / join / fromCharCode 运行时拼出）。
@@ -45,7 +52,7 @@ const FORBIDDEN_PROPS = new Set(['dangerouslySetInnerHTML', 'ref', 'srcDoc', 'fo
 export const KEY_GUARD = '__tckKey';
 export function keyGuardPrelude() {
   return 'const ' + KEY_GUARD + ' = (k) => { const s = typeof k === "symbol" || typeof k === "number" ? k : String(k); ' +
-    'if (typeof s === "string" && ' + JSON.stringify([...FORBIDDEN_MEMBERS]) + '.includes(s)) throw new TypeError("tck: blocked key " + s); return s; };\n';
+    'if (typeof s === "string" && ' + JSON.stringify(KEY_GUARD_LIST) + '.includes(s)) throw new TypeError("tck: blocked key " + s); return s; };\n';
 }
 function guardComputedKeys(js, ranges) {
   if (!ranges.length) return js;
@@ -170,17 +177,24 @@ export async function gateSource(source, { nodePaths, requireRootClass = true } 
     if (node.type === 'MemberExpression') {
       const name = !node.computed && node.property.type === 'Identifier' ? node.property.name : strOf(node.property);
       if (name && FORBIDDEN_MEMBERS.has(name)) errors.push('禁止访问属性：' + name);
+      if (name && HTML_SINKS.has(name)) errors.push('禁止访问属性：' + name);
       if (node.computed && (node.property.type === 'BinaryExpression' || (node.property.type === 'TemplateLiteral' && node.property.expressions.length))) errors.push('禁止拼接式计算属性访问');
     }
     const s = strOf(node);
     if (s !== null) {
       if (/^\s*(javascript:|vbscript:|data:text\/html)/i.test(s)) errors.push('禁止危险 URL 字符串');
       if (/(^|[^a-z])(constructor|__proto__)([^a-z]|$)/i.test(s)) errors.push('禁止敏感字符串：' + s.slice(0, 40));
+      if (HTML_SINK_STR.test(s)) errors.push('禁止敏感字符串：' + s.slice(0, 40));
       if (s === ROOT_CLASS) rootClassSeen = true;
+    }
+    // 计算字面量键 {["dangerouslySetInnerHTML"]: …} / {[`__html`]: …}：与非计算键同样按禁表拒
+    if (node.type === 'Property' && node.computed) {
+      const k = strOf(node.key);
+      if (k != null && (FORBIDDEN_PROPS.has(k) || HTML_SINKS.has(k) || FORBIDDEN_MEMBERS.has(k))) errors.push('禁止属性：' + k);
     }
     if (node.type === 'Property' && !node.computed) {
       const k = node.key.type === 'Identifier' ? node.key.name : node.key.value;
-      if (FORBIDDEN_PROPS.has(k)) errors.push('禁止属性：' + k);
+      if (FORBIDDEN_PROPS.has(k) || HTML_SINKS.has(k)) errors.push('禁止属性：' + k);
       if (k === 'action' && parent && parent.type === 'ObjectExpression') {
         const v = strOf(node.value);
         // 字面量动作名必须在白名单；动态取值（如 slots 里的 a.action）由运行时 Action 白名单 + 宿主 A3 审批再拦

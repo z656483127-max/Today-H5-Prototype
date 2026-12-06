@@ -7,9 +7,11 @@ import { createRoot } from 'react-dom/client';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
 import * as runtime from '../runtime/index.mjs';
 import { TCKB_FORMAT, TCK_ABI_VERSION } from '../runtime/manifest.mjs';
+import { guardReact, guardJsxRuntime, watchShadow } from '../runtime/elementGuard.mjs';
 
 const deps = (globalThis.__TCK_HOST_DEPS__ ||= {});
-deps.react ||= React; deps['react/jsx-runtime'] ||= ReactJsxRuntime; deps.tck ||= runtime;
+// 卡片拿到的是过闸的元素工厂（禁 dangerouslySetInnerHTML/srcDoc/formAction 与禁用标签，fail-closed）；宿主自己用原版。
+deps.react ||= guardReact(React); deps['react/jsx-runtime'] ||= guardJsxRuntime(ReactJsxRuntime); deps.tck ||= runtime;
 
 export const HOST_VERSION = 1;
 
@@ -134,6 +136,9 @@ export async function mountTck(el, opts = {}) {
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   root.replaceChildren();
   root.adoptedStyleSheets = [baselineSheet, sheet];
+  // DOM 兜底：伪造 React 元素绕开元素工厂时，on*/javascript:/禁用标签一出现即清（React 本身不写 on* 属性）
+  try { el.__tckUnwatch?.(); } catch {}
+  el.__tckUnwatch = watchShadow(root, (n) => opts.onError?.(Object.assign(new Error('tck: scrubbed ' + n + ' unsafe node(s)'), { code: 'tck.scrub' })));
   const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches;
   el.setAttribute('data-tck-pointer', coarse ? 'coarse' : 'fine');
   el.setAttribute('data-tck-hash', hash.slice(0, 16));
@@ -150,7 +155,7 @@ export async function mountTck(el, opts = {}) {
       createElement(Boundary, { onError: opts.onError, fallback: fallbackNode(manifest, true) }, createElement(mod.default))));
   };
   render();
-  el.__tckUnmount = () => { el.__tckUnmount = null; reactRoot.unmount(); };
+  el.__tckUnmount = () => { el.__tckUnmount = null; try { el.__tckUnwatch?.(); } catch {} el.__tckUnwatch = null; reactRoot.unmount(); };
   return { manifest, hash, unmount: () => el.__tckUnmount?.(), setTheme(t) { theme = t === 'dark' ? 'dark' : 'light'; render(); } };
 }
 

@@ -12,6 +12,7 @@ import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
 import { isOpenTask } from '../taskOpen.js';
+import { taskSalience, dateAnchorAhead } from '../taskSalience.js';
 import { normalizeLabels, ruleLabels } from '../../tck/sources/contract.mjs';
 
 export const MAX_FACT_AGE_DAYS = 14;
@@ -29,7 +30,9 @@ const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); 
 /**
  * 分类刀（纯函数）：把三源原始 Fact 整理成判断层能直接用的素材。
  * - 对话：按角色加前缀（"用户："原话 / "助手："短摘——选题与写卡 prompt 据此区分"建议"与"决定"）；
- * - 去掉 14 天前的对话与记忆；去掉已完成/取消的任务；
+ * - 去掉 14 天前的对话与记忆（记忆里写了日子、7 天内就到的例外：生日/纪念日临近要能提）；去掉已完成/取消的任务；
+ * - 任务按显著度（taskSalience：到点类过了就收、截止类逾期标「已过期 N 天」、久无动静改问「还要吗」、延后/划掉先不提）
+ *   决定进不进、怎么标；「还要吗」一次最多 CONFIRM_PER_RUN 件，免得一屏全是追问；
  * - QA 卡答复（qa_answer）标注"用户回答了提问"，与助手建议区分；
  * - exclude：调用方给出的回避素材编号（反馈回避/提醒疲劳）在截断前剔除，不白占名额；
  * - 按时间新→旧排序；限 60 条且按来源保底（非对话源各保 min(10, 60/来源数) 条），避免旧但未完成的任务/长期记忆被新对话挤出判断窗口。
@@ -37,7 +40,12 @@ const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); 
 // 与 server/tck/sources/contract.mjs KIND_LABEL 同表（应用层不反向依赖采集刀，故抄一份；契约测试保证一致）
 export const CONNECTOR_KIND_LABEL = Object.freeze({ event: '日程', email: '邮件', document: '文档', contact: '联系人', reminder: '提醒事项', message: '消息' });
 
-export function classifyFacts(facts = [], { now = Date.now(), exclude = null } = {}) {
+export const CONFIRM_PER_RUN = 2;      // 「这件还要吗」类任务一次最多进 2 件
+const taskOfFact = (f) => ({ name: f.text, dueAt: f.meta?.dueAt ?? null, createdAt: f.meta?.createdAt ?? f.occurredAt, updatedAt: f.meta?.updatedAt ?? null,
+  disposition: f.meta?.disposition ?? null, status: f.meta?.status, taskType: f.meta?.taskType, completedAt: f.meta?.completedAt });
+const INTENT_OF_PHASE = { confirm: 'decide', review: 'record' };
+
+export function classifyFacts(facts = [], { now = Date.now(), exclude = null, taskSignals = null } = {}) {
   const cutoff = now - MAX_FACT_AGE_DAYS * 86400e3;
   const skip = exclude instanceof Set ? exclude : new Set(Array.isArray(exclude) ? exclude : []);
   const out = [];
@@ -47,9 +55,24 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
     if (f.kind === 'task') {
       // 未完成口径与对话出口共用（taskOpen.js）：后台作业跑完=办完；plan 类 succeeded=已建成的待办，仍要办
       if (!isOpenTask(f.meta)) continue;
+      // 显著度与对话出口共用（taskSalience.js）：不删任务，只决定今天提不提、怎么提
+      const sig = taskSignals && typeof taskSignals.get === 'function' ? taskSignals.get(f.id) : null;
+      const s = taskSalience(taskOfFact(f), { now, dismissals: sig?.dismissals || 0, lastDismissedAt: sig?.lastAt || null });
+      if (!s.card) continue;
       const due = f.meta?.dueAt ? localTimeText(f.meta.dueAt) : '';
-      out.push({ ...f, text: '任务：' + clip(f.text, 400) + (due ? '（截止 ' + due + '）' : '') });
+      const tags = [due ? '截止 ' + due : '', s.label, s.hint].filter(Boolean).join('；');
+      out.push({ ...f, text: '任务：' + clip(f.text, 400) + (tags ? '（' + tags + '）' : ''),
+        salience: { phase: s.phase, weight: s.weight, cls: s.cls, importance: s.importance },
+        labels: { kind: 'task', intent: INTENT_OF_PHASE[s.phase] || 'act', ...(s.urgency ? { urgency: s.urgency } : {}), by: 'rule' } });
       continue;
+    }
+    if (f.kind === 'memory') {
+      // 记忆里写了具体日子（生日/纪念日/考试…）、7 天内就到 → 不论记了多久都重新变重要（像人一样「快到了才想起来提」）
+      const anchor = dateAnchorAhead(f.text, { now });
+      if (anchor) {
+        out.push({ ...f, text: clip(f.text, 400) + '（' + (anchor.days ? '还有 ' + anchor.days + ' 天' : '就是今天') + '）', salience: { phase: 'anchor', weight: 0.8 } });
+        continue;
+      }
     }
     if (Number.isFinite(at) && at < cutoff) continue;
     if (f.kind === 'qa') {
@@ -69,19 +92,38 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
     if (labels) out[i] = { ...out[i], labels }; else if ('labels' in out[i]) { const { labels: _drop, ...rest } = out[i]; out[i] = rest; }
   }
   const byTime = (a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0);
+  // 「还要吗」一次最多 CONFIRM_PER_RUN 件：重要的、逾期近的先问；其余这次不进（下次轮到，任务本身不动）
+  const confirms = out.filter((f) => f.salience?.phase === 'confirm')
+    .sort((a, b) => (a.salience.importance === 'high' ? 0 : 1) - (b.salience.importance === 'high' ? 0 : 1) || byTime(a, b));
+  if (confirms.length > CONFIRM_PER_RUN) { const drop = new Set(confirms.slice(CONFIRM_PER_RUN)); for (let i = out.length - 1; i >= 0; i--) if (drop.has(out[i])) out.splice(i, 1); }
   out.sort(byTime);
   if (out.length <= FACTS_CAP) return out;
   const sourceOf = (f) => f.source || (/^qa/.test(String(f.kind)) ? 'conversation' : f.kind) || 'other';
   const others = new Set(out.map(sourceOf).filter((x) => x !== 'conversation'));
   const reserve = Math.min(RESERVED_PER_SOURCE, Math.floor(FACTS_CAP / (others.size + 1))); // 保底总量不超上限，对话至少留一份
   const picked = new Set(); const used = new Map();
-  for (const f of out) {
+  // 保底名额按显著度挑（今天到期/逾期的任务、快到日子的记忆先进），同权重再按新近——不是谁新谁占
+  const pickOrder = [...out].sort((a, b) => (b.salience?.weight ?? -1) - (a.salience?.weight ?? -1) || byTime(a, b));
+  for (const f of pickOrder) {
     const src = sourceOf(f);
     if (src === 'conversation' || (used.get(src) || 0) >= reserve) continue;
     picked.add(f); used.set(src, (used.get(src) || 0) + 1);
   }
   for (const f of out) { if (picked.size >= FACTS_CAP) break; picked.add(f); }
   return out.filter((f) => picked.has(f));
+}
+
+/** 这次不该提的任务编号（已过去/很久没动/延后中/刚被划掉）：旧判断层 feed 里的同一件也一并不交给选题——两条路同一口径。 */
+export function quietTaskIds(facts = [], { now = Date.now(), taskSignals = null } = {}) {
+  const out = new Set();
+  for (const f of Array.isArray(facts) ? facts : []) {
+    if (!f || f.kind !== 'task' || typeof f.id !== 'string' || !isOpenTask(f.meta)) continue;
+    const sig = taskSignals && typeof taskSignals.get === 'function' ? taskSignals.get(f.id) : null;
+    if (!taskSalience(taskOfFact(f), { now, dismissals: sig?.dismissals || 0, lastDismissedAt: sig?.lastAt || null }).card) {
+      out.add(String(f.ref?.taskId ?? f.id.replace(/^task:/, '')));
+    }
+  }
+  return out;
 }
 
 /**
@@ -112,7 +154,25 @@ async function judgeContext(actor, deps, store, { day = null, todayKey = null, s
   let feedItems = [], taboos = [], avoid = [], pins = [];
   try { const f = deps.feed ? await deps.feed(actor) : readTodayFeed(actor, null); feedItems = f?.status === 200 ? (f.body.items || []) : []; } catch {}
   try { taboos = (deps.taboos ? await deps.taboos(actor) : mergedTabooEntries(actor)).map((t) => t.text).filter(Boolean); } catch {}
-  try { const fb = store.recentFeedback?.({ ownerId: actor }); avoid = fb?.ok ? fb.items.filter((x) => x.action !== 'useful') : []; } catch {}
+  const taskSignals = new Map();
+  try {
+    const fb = store.recentFeedback?.({ ownerId: actor });
+    const items = fb?.ok ? fb.items : [];
+    // 任务素材的「不想看」不再一刀切回避 14 天（逾期的房租也跟着消失 = 人工智障）：记成次数交给 taskSalience
+    // （冷却 2 天、到期/逾期等阶段升级就回来、划掉 3 次改问「还要吗」、问的时候再划掉才收起）。「已处理」照旧硬回避。
+    for (const x of items) {
+      if (x.action !== 'dismiss') continue;
+      for (const id of x.factIds || []) {
+        if (!String(id).startsWith('task:')) continue;
+        const cur = taskSignals.get(id) || { dismissals: 0, lastAt: null };
+        cur.dismissals += 1;
+        if (!cur.lastAt || Date.parse(x.at) > Date.parse(cur.lastAt)) cur.lastAt = x.at;
+        taskSignals.set(id, cur);
+      }
+    }
+    avoid = items.filter((x) => x.action !== 'useful')
+      .map((x) => (x.action === 'dismiss' ? { ...x, factIds: (x.factIds || []).filter((id) => !String(id).startsWith('task:')) } : x));
+  } catch {}
   let pinnedFactIds = [];
   try { const p = store.pins?.({ ownerId: actor }); const items = p?.ok ? p.items : []; pins = items.map(({ title, why }) => ({ title, why })); pinnedFactIds = items.flatMap((x) => x.factIds || []); } catch {}
   // 已提醒过：今天更早批次 + 前两天展示过的卡（标题进 prompt 软约束"无新进展不重复"；疲劳素材进硬闸）
@@ -130,7 +190,7 @@ async function judgeContext(actor, deps, store, { day = null, todayKey = null, s
   } catch {}
   if (fatigued.length) avoid = [...avoid, { title: '（连续多天提醒未回应的素材）', action: 'fatigue', factIds: fatigued }];
   const avoidIds = new Set(avoid.flatMap((a) => (Array.isArray(a?.factIds) ? a.factIds.map(String) : [])));
-  return { feedItems, taboos, avoid, avoidIds, pins, recent, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length, recent: recent.length, fatigued: fatigued.length } };
+  return { feedItems, taboos, avoid, avoidIds, taskSignals, pins, recent, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length, recent: recent.length, fatigued: fatigued.length, taskSignals: taskSignals.size } };
 }
 
 /** 运维留痕：写入卡片存储的运行记录 + 一行结构化日志（不含素材原文）。失败不影响生成。 */
@@ -219,10 +279,12 @@ export async function generateTodayTckCards(actor, deps = {}) {
     }
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）、提醒疲劳
     const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, slot });
-    let facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
+    let facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds, taskSignals: ctx.taskSignals }); // 回避素材先剔除再截断，不白占 60 条名额
     facts = await withModelLabels(facts, deps, env, ctx.taboos);
+    const quiet = quietTaskIds(collected.facts, { now, taskSignals: ctx.taskSignals });
+    const feedItems = quiet.size ? ctx.feedItems.filter((i) => !quiet.has(String(i?.id))) : ctx.feedItems;
     const generate = deps.generateCards || generateTckCards;
-    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
+    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
       deadlineAt: Date.now() + (deps.deadlineMs ?? GENERATE_DEADLINE_MS),
       dispatchFor: (phase) => createProviderDispatch({ actor, requestId: 'tck:' + jobId + ':' + phase, dimension: 'chat_runs', units: 1, env }),
       idFor: (t, i) => 'card.tck.' + day + '.' + i });

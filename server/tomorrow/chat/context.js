@@ -10,8 +10,9 @@ import { getPersona } from '../persona.js';
 import { prepareReply } from './reply.js';
 import { modelNowText } from '../businessDay.js';
 import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
-import { isOpenTask, sortOpenTasks } from '../taskOpen.js';
-import { localTimeText } from '../businessDay.js';
+import { isOpenTask } from '../taskOpen.js';
+import { taskSalience, rankBySalience } from '../taskSalience.js';
+import { localTimeText, businessDayKey } from '../businessDay.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -132,22 +133,38 @@ function loadOwnerAskContext(actor, conversationId) {
 }
 
 // 对话出口的任务视图（cc 2026-12-06 全链审计）：任务存储里有、对话里看不到 = 断点——新开对话问
-// "我明天要做什么"，助手只能说"看不到你的任务清单"。这里给最多 8 条未完成任务（与今天卡片同一口径），
-// 只读；改/删仍走任务页。读失败 = 不注入（不影响对话）。
+// "我明天要做什么"，助手只能说"看不到你的任务清单"。这里给最多 8 条未完成任务，只读；改/删仍走任务页。
+// 排序与标注用任务显著度（taskSalience，与今天卡片同一口径）：今天的、过期没办的在前并标「已过期 N 天」；
+// 到点类过了标「已过去」；很久没动静的不逐条列，只报件数（不删，任务页都在）——此前按截止先后排，三周前的面试排第一。
+// 读失败 = 不注入（不影响对话）。
 export const TASK_CONTEXT_LIMIT = 8;
-export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT) {
-  const open = sortOpenTasks((Array.isArray(tasks) ? tasks : []).filter(isOpenTask)).slice(0, limit);
-  if (!open.length) return null;
-  const lines = open.map((t) => {
+// 真机交叉验证（cc 2026-12-06）：只给「已过期 9 天一直没动静」，模型照样当成最急的催——分寸要写在行内
+const CHAT_HINT = { confirm: '多半已办完，问一句办了没，别催', review: '最多问一句结果，别当待办' };
+// 真机交叉验证（cc 2026-12-06）：只给「12-09 21:00」，模型把后天的吃药说成「今晚」——相对日写在行内，别让模型自己算
+const REL_DAY = { '-1': '昨天', 0: '今天', 1: '明天', 2: '后天' };
+function relativeDay(dueMs, nowMs) {
+  const dayNo = (ms) => Date.parse(businessDayKey(ms) + 'T00:00:00Z') / 86400e3;
+  const d = Math.round(dayNo(dueMs) - dayNo(nowMs));
+  return Number.isFinite(d) ? (REL_DAY[d] || '') : '';
+}
+export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.now() } = {}) {
+  const rows = (Array.isArray(tasks) ? tasks : []).filter(isOpenTask).map((t) => ({ t, s: taskSalience(t, { now }) }));
+  const live = rankBySalience(rows.filter((r) => r.s.phase !== 'dormant'));
+  const dormant = rows.length - live.length;
+  const lines = live.slice(0, limit).map(({ t, s }) => {
     const name = String(t.name || t.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!name) return null;
-    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? localTimeText(Number(t.dueAt)) : '';
-    const tags = [due ? '截止 ' + due : '', t.disposition === 'deferred' ? '已延后' : ''].filter(Boolean).join('，');
+    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? [relativeDay(Number(t.dueAt), now), localTimeText(Number(t.dueAt))].filter(Boolean).join(' ') : '';
+    const tags = [due ? '截止 ' + due : '', s.label, CHAT_HINT[s.phase] || ''].filter(Boolean).join('，');
     return '- ' + name + (tags ? '（' + tags + '）' : '');
   }).filter(Boolean);
-  if (!lines.length) return null;
-  return '【他在任务页的未完成事项（按截止先后，只读）】\n' + lines.join('\n') +
-    '\n问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答；清单里没有的别编。改时间或删除你在聊天里做不了，告诉他任务页可完成/延后，也能取消/删除/改时间。';
+  if (!lines.length && !dormant) return null;
+  const more = Math.max(0, live.length - limit);
+  const tail = [more ? '另有 ' + more + ' 件没列出' : '',
+    dormant ? '另有 ' + dormant + ' 件很久没动的（早已过去、过期很久或建了很久没动静），多半办完了或不需要了，他问起再说' : ''].filter(Boolean).join('；');
+  return '【他在任务页的未完成事项（按轻重排，只读）】\n' + (lines.length ? lines.join('\n') + '\n' : '') + (tail ? '（' + tail + '；都还在任务页里。）\n' : '') +
+    '问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答（清单已按轻重排好）：今天的、刚逾期还能补的先说；标了「已过去」的别再当成要办的事，' +
+    '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。改时间或删除你在聊天里做不了，告诉他任务页可完成/延后，也能取消/删除/改时间。';
 }
 function loadOwnerTaskContext(actor) {
   try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })); }

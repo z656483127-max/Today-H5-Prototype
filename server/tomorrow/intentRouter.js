@@ -31,12 +31,21 @@ const ARTIFACT_ONLY_RE = /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf|报告|周报|
 // 动作词只收具体动作（开会/提交/买/取/体检…），不收“做/写”（留给文档规则，避免“明天写周报”双命中）。
 const TASK_EXPLICIT_RE = /(?:建个?任务|加个?任务|新建任务|创建任务|建个?提醒|加个?提醒|提醒我|待办|帮我记|记一下|别忘了|别忘)/u;
 const TIME_RE = /(?:明天|后天|大后天|今晚|明早|明晚|上午|中午|下午|傍晚|晚上|凌晨|半夜|[0-9０-９一二三四五六七八九十]{1,2}\s*[点时半]|周[一二三四五六日天]|下周|这周|周末|下个?月|月底|月末|年初|年底|年前|放假|过节|圣诞|元旦|国庆|春节)/u;
-const ACTION_RE = /(?:开会|会议|有会|提醒|提交|上交|报销|缴费|付钱|付款|转账|预约|体检|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|完成|截止|上线|搬家|收房|过户|办证|办手续|报名|充值|签到|买|订|寄|约|送|取快递|取钱|取件|取报告|取药|取货|还钱|还款|还书|还信用卡|还房贷|还车贷|还债|还愿|接孩子|接娃|接机|接站|接货|接人|接单|接活|(?<!直)接|(?<!出)发|交报告|交方案|交材料|交作业|交费|交钱|交表|交房|交车|交款|交税|交保险|交话费|交电费|交水费|交燃气|交物业|交稿|交论文|(?<!社)(?<!外)交(?!通|往|流|易))/u;
-const TASK_QUESTION_RE = /(?:吗|？|\?|什么|怎么|如何|为什么|好不好|要不要|行不行|多少|几点|几号)/u;
+const ACTION_RE = /(?:开会|会议|有会|提醒|提交|上交|报销|缴费|付钱|付款|转账|预约|体检|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|完成|截止|上线|搬家|收房|过户|办证|办手续|报名|充值|签到|买|订|寄|约|送|取快递|取钱|取件|取报告|取药|取货|还钱|还款|还书|还信用卡|还房贷|还车贷|还债|还愿|接孩子|接娃|接机|接站|接货|接人|接单|接活|(?<!直)接|(?<!出)发(?!工资|薪|奖金|年终|补贴|福利|烧|热|胖|呆|愁|火|霉|抖|炎|现|生|明|展|达|育|音|型|芽|财)|交报告|交方案|交材料|交作业|交费|交钱|交表|交房|交车|交款|交税|交保险|交话费|交电费|交水费|交燃气|交物业|交稿|交论文|(?<!社)(?<!外)交(?!通|往|流|易))/u;
+// 疑问口径（cc 2026-12-06 DSH 复测）：输入框分流与聊天建任务工具共用这一条——两层各有词表时「明天有没有会」前端走聊天、服务端却判任务。
+// 句尾语气（吗/么/嘛/呢/吧/不/没/是吧/对吧…）+ 句中正反问（是不是/有没有/要不要/会不会/能不能/X不X/X没X）+ 疑问代词。
+// 显式命令（提醒我/叫醒我…）在两层都先判，所以「能不能提醒我明天开会？」仍是建提醒。
+const QUESTION_RE = /(?:[？?]|吗|么|嘛|呢|吧|不|没|没有|是吧|对吧|对不对|好吗|行吗)\s*[。！!～~…]*$|什么|啥|怎么|如何|为什么|哪|几点|几号|多少|有没有|要不要|是不是|会不会|能不能|可不可以|好不好|行不行|对不对|([\u4e00-\u9fff])[不没]\1/u;
+const TASK_QUESTION_RE = QUESTION_RE;
+// 否定的提醒用语（别提醒我/不用叫我/以后别催我）是禁忌偏好，不是命令：判命令前先把这段剥掉，免得「提醒我」子串穿透成建任务。
+const NEGATED_COMMAND_RE = /(?:别|不要|不用|甭|不必|无需|没必要)(?:再|老|总|每天)?(?:提醒|叫|喊|催)(?:醒)?(?:我|一下)?/gu;
+const stripNegated = (s) => s.replace(NEGATED_COMMAND_RE, '');
+// 裸「叫我/喊我」只在「时间 + 句尾叫我」时算闹钟式提醒（「明早8点叫我」）；「妈妈叫我回家」「叫我小王」不算。
+const CALL_ME_RE = /(?:叫|喊)(?:醒)?我(?:一下|一声|起床|起来)?[。！!～~]*$/u;
 
 // 记忆：自述事实（“我养了…”“我喜欢…”）或偏好/禁忌指令（“别推荐…”“别再提…”“以后别…”）。
 // “记住：X”与 memoryExtract 模板同口径 → fact；“别推荐/别再提/以后别” → taboo。
-const MEMORY_STATEMENT_RE = /(?:我(?:家|们家)?(?:养了?|养)|我(?:是|住在?)|我(?:很|特别|比较|最|挺|还蛮|就)?(?:喜欢|爱(?:吃|喝|看|听)?|讨厌|怕|烦)|我(?:不|别)(?:喜欢|爱|吃|喝)|我(?:对(?:海鲜|花粉|猫毛|尘螨)?)?过敏|我忌口|我吃素|我(?:老家|籍贯|家乡)在)/u;
+const MEMORY_STATEMENT_RE = /(?:我(?:家|们家)?(?:养了?|养)|我(?:是|住在?)|我(?:很|特别|比较|最|挺|还蛮|就)?(?:喜欢|爱(?:吃|喝|看|听)?|讨厌|怕|烦)|我(?:不|别)(?:喜欢|爱|吃|喝)|我(?:对[^，。！？,!?]{1,8})?过敏|我忌口|我吃素|我(?:老家|籍贯|家乡)在)/u;
 const MEMORY_KEEP_RE = /记住[：:，,]?\s*/u;
 const MEMORY_TABOO_RE = /(?:别再提|不要再提|别推荐|不要推荐|别(?:给我|跟我)?(?:推|推送|发)|不要(?:给我|跟我)?(?:推|推送|发)|以后(?:都|也)?(?:别|不要|不用|少)(?:推荐|推|推送|发|提|打扰|提醒)|别(?:打扰|提醒)我)/u;
 
@@ -55,7 +64,7 @@ function formatOf(text) {
 const base = (extra) => ({ ok: true, decision: 'route', confidence: 'high', asks: [], formatHint: null, memoryKind: null, ...extra });
 
 function routeTask(s) {
-  if (TASK_EXPLICIT_RE.test(s)) {
+  if (explicitCommand(s)) {
     return base({ intent: 'task', target: 'tasks.create', reasonCode: 'ak7-task-explicit',
       reason: '命中规则 ak7-task-explicit（显式建任务/提醒/待办用语）→ 路由任务服务 tasks.create' });
   }
@@ -99,7 +108,7 @@ export function routeIntent(text) {
   const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s);
   // 与输入框分流同一口径（cc 2026-12-06）：取消改期/致谢/替问代拟/情绪等"像任务其实不是"的，聊天里也不开建任务工具——
   // 否则「明天的会我不想去」前端走了聊天，服务端又判成任务、模型调 task_create 反向建出一条任务。
-  const task = (TASK_EXPLICIT_RE.test(s) || (TIME_RE.test(s) && ACTION_RE.test(s) && !TASK_QUESTION_RE.test(s))) && !composerChatReason(s);
+  const task = (explicitCommand(s) || (TIME_RE.test(s) && ACTION_RE.test(s) && !TASK_QUESTION_RE.test(s))) && !composerChatReason(s);
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
   const hits = [doc && 'document', task && 'task', memory && 'memory'].filter(Boolean);
   if (hits.length > 1) return ask(s, hits, 'ak7-ask-conflict');
@@ -239,19 +248,32 @@ const COMPOSER_CHAT_RULES = [
   ['composer-delegate', /^(?:请|麻烦你?)?(?:你)?帮我(?:问问?|查(?:一下|查)?|看看|看一下|写|拟|起草|润色|改改|翻译|想(?:想|个|一下|一想)?|分析|总结|算(?:算|一下)?|搜|找|挑|选|推荐|解释)/u],
   ['composer-talk', /^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u],
   ['composer-ask-me', /(?:问我|问你|问几个)/u],
+  ['composer-organize', null],
   ['composer-emotion', /(?:紧张|好累|好烦|累死|心情|开心|难过|郁闷|无聊|焦虑|害怕|担心|崩溃|委屈)/u],
-  ['composer-question', /(?:[？?]|吗|呢|吧)\s*$|什么|怎么|如何|为什么|哪|几点|几号|多少|有没有|要不要|好不好|行不行/u],
+  ['composer-question', QUESTION_RE],
   ['composer-document', null],
-  ['composer-memory', MEMORY_STATEMENT_RE],
+  ['composer-memory', new RegExp(MEMORY_STATEMENT_RE.source + '|' + MEMORY_TABOO_RE.source, 'u')],
 ];
 const PLAN_TIME_RE = new RegExp(TIME_RE.source + '|今天|今早|早上|下班前|下班后|上班前|午饭后|睡前', 'u');
 const PLAN_ACTION_RE = new RegExp(ACTION_RE.source + '|吃饭|聚餐|起床|复查|看病|看牙|拿药|去|回|带|见|拜访|打电话|回电话|回复|收衣服|办卡|办理|安排|评审|复盘|讨论|对接|碰头|上[^，。！？\\s]{0,4}课', 'u');
 
+// 显式命令：去掉否定段后命中提醒/建任务用语，或「时间 + 句尾叫我」。两层共用（聊天层另认 待办/帮我记/记一下）。
+function planCommand(s) {
+  const t = stripNegated(s);
+  return PLAN_COMMAND_RE.test(t) || (PLAN_TIME_RE.test(t) && CALL_ME_RE.test(t));
+}
+function explicitCommand(s) {
+  return planCommand(s) || TASK_EXPLICIT_RE.test(stripNegated(s));
+}
+// 整理当天/当周已有的事（快捷入口原句「帮我整理今天的任务。」）→ 聊天：聊天已带「按轻重排」的任务上下文，能直接排给你看。
+// 不走 plan：生产整理器是规则版，会把这句话本身建成一条叫「整理今天的任务」的新任务（交叉验证实测，人工智障）。
+const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
+
 function composerChatReason(s) {
-  if (PLAN_COMMAND_RE.test(s)) return null;
+  if (planCommand(s)) return null;
   for (const [code, re] of COMPOSER_CHAT_RULES) {
     if (code === 'composer-document' || code === 'composer-memory' || code === 'composer-question') continue; // 这三类 routeIntent 自有口径
-    if (re.test(s)) return code;
+    if (code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s)) return code;
   }
   return null;
 }
@@ -259,9 +281,9 @@ function composerChatReason(s) {
 export function composerRoute(text) {
   const s = SAFE(text);
   if (!s) return { route: 'chat', reasonCode: 'composer-empty' };
-  if (PLAN_COMMAND_RE.test(s)) return { route: 'plan', reasonCode: 'composer-command' };
+  if (planCommand(s)) return { route: 'plan', reasonCode: 'composer-command' };
   for (const [code, re] of COMPOSER_CHAT_RULES) {
-    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : re.test(s);
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
