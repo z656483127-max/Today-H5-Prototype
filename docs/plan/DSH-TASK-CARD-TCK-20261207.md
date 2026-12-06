@@ -39,7 +39,7 @@ export default {
 | # | 任务 | 负责 | 时间 | 验收 |
 |---|---|---|---|---|
 | 1 | 完整环境装依赖：esbuild / tailwindcss@4 / @tailwindcss/node / lucide-react / acorn，写进 package.json，验证 `npm ci` 通过 | DSH | D1 上午 | 依赖可装、现有 p5 全绿 |
-| 2 | 演示素材：测试账号在 H5 里真实聊 3～5 段（没解决的问题 / 说过要做的事 / 反复问的话题 / 前后结论变化），去个人信息 | DSH | D1 上午 | 对话在 messageStore 可查 |
+| 2 | ~~演示素材~~ → **后置**。跑通阶段用测试账号随手聊 1～2 句即可（有对话就能出卡） | DSH | — | — |
 | 3 | 信息源接口 + 注册表 + `conversation` 源（读 messageStore/conversationStore） | DSH | D1 | 单测：多源、单源失败不拖垮、sourceRuns 正确 |
 | 4 | `memory`、`task` 两个源 | DSH | D1 | 单测 |
 | 5 | **运行时 5 函数 + 宿主**（import map / React 单例 / Shadow DOM / 主题与触屏属性 / 失败兜底）；无头浏览器加载 38 真包 | **cc** | D1 | 38 包渲染成功率报告 |
@@ -47,7 +47,7 @@ export default {
 | 7 | **安全闸门**（AST：import 白名单 / 禁全局与网络与动态执行 / 动作名白名单 / 根容器样式逐字） | **cc** | D1 | 恶意样例全拦 |
 | 8 | 卡片包存储（按指纹存、记归属人、每日次数上限 `TCK_DAILY_LIMIT`） | DSH | D2 上午 | 单测：同内容同指纹、越权读 403、超限 429 |
 | 9 | 接口 3 个：`GET /api/tomorrow/tck/today`、`POST /api/tomorrow/tck/generate`、`GET /api/tomorrow/tck/bundle/[hash]`（开关 `TCK_CARD` 关=404 零读） | DSH | D2 上午 | 单测 + env 登记 |
-| 10 | **生成**：选题 prompt（可返回空）→ 写卡 prompt（规范+正反例）→ 闸门 → 打包；**事实核对**（卡里数字/日期必须出现在 Fact 原文）；失败重试 1 次再退旧卡 | **cc** | D2 上午 | 演示对话生成 ≥2 张合规卡 |
+| 10 | **生成**：选题 prompt（可返回空）→ 写卡 prompt（规范+正反例）→ 闸门 → 打包；**事实核对**（卡里数字/日期必须出现在 Fact 原文）；失败重试 1 次再退旧卡 | **cc** | D2 上午 | 任意已有对话能生成 ≥1 张卡并渲染（质量不作要求） |
 | 11 | 页面接入：今天页顶部 TCK 区（开关开才显示），按钮复用 `card-v2:composer-fill` 事件；web.open 走现有 A3，无任务号拒绝 | DSH | D2 下午 | 实机点按钮填入聊天框 |
 | 12 | 测试登记、p5 manifest、archtest 账本、全量 p5 + archtest、手机实机截图 | DSH | D2 下午 | 全绿 + 截图 |
 
@@ -58,5 +58,8 @@ export default {
 - 卡住超过 1 小时的问题直接转 cc。
 
 ## 四、不做（本轮）
+
+**跑通优先**：本轮目标是前后端链路完整可展示；以下属于调参，统一后置：演示剧本与自动回放、prompt/few-shot 调优、选题规则细化、事实核对严格度、卡片视觉。
+
 
 前端整体迁移、投递 9 态、任务 8 态、计费维度、H5 以外信息源。
