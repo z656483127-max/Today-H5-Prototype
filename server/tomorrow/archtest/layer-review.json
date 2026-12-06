@@ -77,6 +77,13 @@
     "evidence": "import {adaptCardV2} from './dialects.js';"
   },
   {
+    "file": "server/tomorrow/generate/tckCard.js",
+    "layer": 4,
+    "responsibility": "// L4 TCK card generation application service: AI writes TSX to spec, gate+package, one error-guided rewrite, template-card fallback; model calls go through billing dispatch.",
+    "evidenceLine": 6,
+    "evidence": "import { buildTckb } from '../../tck/bundler.mjs';"
+  },
+  {
     "file": "server/tomorrow/generate/schemaV2.js",
     "layer": 4,
     "responsibility": "// L4 declarative validator. No evaluation, HTML/SVG/CSS compilation, network or business writes.",
@@ -1204,39 +1211,11 @@
     "evidence": "const FORMATTERS = new Map();"
   },
   {
-    "file": "server/tomorrow/collect/facts/index.js",
-    "layer": 4,
-    "responsibility": "采集刀：信息源注册表，按注册顺序调用各源，单源失败只记录不抛，返回 facts 与 sourceRuns。",
-    "evidenceLine": 3,
-    "evidence": "import conversation from './conversation.js';"
-  },
-  {
-    "file": "server/tomorrow/collect/facts/conversation.js",
-    "layer": 4,
-    "responsibility": "采集刀：conversation 源，只读主对话与活跃旁对话的近 14 天问答，产出可追溯 Fact。",
-    "evidenceLine": 3,
-    "evidence": "import { createMessageStore, createConversationStore, MAIN_CONVERSATION } from '../../messageStore.js';"
-  },
-  {
-    "file": "server/tomorrow/generate/tckCard.js",
-    "layer": 4,
-    "responsibility": "生成刀：AI 写 TCK 卡（事实核对→闸门→打包），失败重写 1 次再退规则模板卡；模型与选题由调用方经读取模型注入。",
-    "evidenceLine": 6,
-    "evidence": "import { buildTckb } from '../../tck/bundler.mjs';"
-  },
-  {
     "file": "server/tomorrow/application/tckCards.js",
     "layer": 4,
-    "responsibility": "应用服务：TCK 今日卡编排（采集→判断→生成→存储），后台任务、每日上限、按人读卡与包。",
-    "evidenceLine": 5,
+    "responsibility": "应用服务：TCK 今日卡生成主流程（采集三源→分类→AI 选题→AI 写卡→卡包存储），批次、每日上限、并发互斥。",
+    "evidenceLine": 7,
     "evidence": "import { randomUUID } from 'node:crypto';"
-  },
-  {
-    "file": "server/tomorrow/tckStore.js",
-    "layer": 3,
-    "responsibility": "存储刀：TCK 卡包按指纹存、记归属人、按人按天记今日卡与生成次数，7 天清理。",
-    "evidenceLine": 6,
-    "evidence": "import fs from 'node:fs';"
   },
   {
     "file": "server/tomorrow/readModels/tckGeneration.js",

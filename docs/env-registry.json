@@ -489,14 +489,14 @@
       "name": "TCK_CARD",
       "category": "feature-flag",
       "default": "0",
-      "description": "TCK 今日卡总开关：=1 开启 /api/tomorrow/tck/*（关=404 零读）",
+      "description": "TCK 内测卡总开关（today/generate/bundle 三接口，关=404 零读）",
       "documented": true
     },
     {
       "name": "TCK_DAILY_LIMIT",
       "category": "tuning",
-      "default": "3",
-      "description": "每人每天 TCK 卡生成次数上限（失败也计次）",
+      "default": "12",
+      "description": "TCK 每账号每本地日卡片生成次数上限（未设/非法回落 12，超限 429）",
       "documented": true
     },
     {
@@ -504,13 +504,6 @@
       "category": "storage-path",
       "default": null,
       "description": "TCK 打包依赖目录（esbuild/tailwind 等），缺省用项目 node_modules",
-      "documented": true
-    },
-    {
-      "name": "TCK_SOURCE_CONVERSATION",
-      "category": "feature-flag",
-      "default": "1",
-      "description": "TCK 信息源：对话源开关，=0 关闭",
       "documented": true
     },
     {
@@ -882,13 +875,6 @@
       "category": "storage-path",
       "default": null,
       "description": "屏蔽规则 JSON（suppression-rules.json）",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_TCK_DIR",
-      "category": "storage-path",
-      "default": null,
-      "description": "TCK 卡片包存储目录，缺省 STORE_DATA_DIR/tck",
       "documented": true
     },
     {

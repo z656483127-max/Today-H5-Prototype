@@ -1,14 +1,38 @@
-import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { tckEnabled, startTckGeneration } from '@/server/tomorrow/application/tckCards';
+// POST /api/tomorrow/tck/generate —— 生成今日卡（任务卡⑨ 接口 + ⑩ 主流程）。
+// 开关 TCK_CARD 关 = 404 零读；开 = owner 会话（写端点限流）→ 应用服务 generateTodayTckCards
+// （采集三源 → 分类 → AI 选题 → AI 写卡/事实核对/闸门/打包 → 存储，批次 + 每日上限 429）。
+// 成功 200 {object:'tckCards', items:[{hash,cardId,title,createdAt,meta}], topicBasis, quota}；同时生成中 409。
+import { NextResponse } from 'next/server';
+import { tckEnabled, defaultTckBundleStore } from '@/server/tck/feature.mjs';
+import { collectFacts } from '@/server/tck/sources/index.mjs';
+import { generateTodayTckCards } from '@/server/tomorrow/application/tckCards';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
 
-export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 120;
 
-// 后台生成：立即 202；页面轮询 GET /api/tomorrow/tck/today 看 generating 与 cards。超每日上限 429。
 export function POST(request) {
-  if (!tckEnabled()) return new Response(null, { status: 404 });
-  const session = ownerWriteSession(request);
+  return tckGenerate(request);
+}
+
+export async function tckGenerate(request, deps = {}) {
+  const enabled = deps.tckEnabled ?? tckEnabled;
+  if (!enabled()) {
+    return NextResponse.json({ object: 'error', code: 'tck.disabled' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  const session = (deps.ownerSession ?? ownerSession)(request);
   if (!session.ok) return session.response;
-  const r = startTckGeneration(session.actor);
-  return Response.json(r.body, { status: r.status, headers: session.headers });
+  let result;
+  try {
+    result = await (deps.generate ?? generateTodayTckCards)(session.actor, {
+      store: (deps.store ?? defaultTckBundleStore)(),
+      collectFacts: deps.collectFacts ?? collectFacts,
+      ...(deps.generateCards ? { generateCards: deps.generateCards } : {}),
+      ...(deps.ports ? { ports: deps.ports } : {}),
+    });
+  } catch (error) {
+    result = { status: 502, body: { object: 'error', code: 'tck.generate_failed', message: String((error && error.message) || error).slice(0, 200) } };
+  }
+  return NextResponse.json(result.body, { status: result.status, headers: session.headers });
 }

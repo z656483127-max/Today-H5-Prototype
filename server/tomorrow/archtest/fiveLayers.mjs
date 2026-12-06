@@ -181,12 +181,21 @@ supplemental('shared-contract', floor + 'feedbackId.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
   ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
-// 2026-12-06 TCK 今日卡后端（七刀对位）：采集 collect/facts（L4，同 collect/collector）→ 判断 judge/cardTopics（L2）
-// → 生成 generate/tckCard（L4，同 generate/service）→ 存储 tckStore（L3）→ 应用服务 application/tckCards（L4）。
-addFiles(4, ['collect/facts/index', 'collect/facts/conversation', 'generate/tckCard', 'application/tckCards']);
-addFiles(3, ['tckStore', 'readModels/tckGeneration']);
+// 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
+// → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。
+// 采集三源与卡包存储沿用 DSH 的 server/tck/sources、server/tck/store（external-domain，P1 归位到 collect/store 刀）。
+addFiles(4, ['generate/tckCard', 'application/tckCards']);
+addFiles(3, ['readModels/tckGeneration']);
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
   'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+// TCK 内测信息源三件套+注册表（任务卡③）：独立外部域（与既有 tck 打包/闸门同层归层），
+// 只依赖 node 内置/既有存储，不引入新的跨级边。
+supplemental('external-domain', 'server/tck/sources/index.mjs', 'server/tck/sources/conversation.mjs',
+  'server/tck/sources/memory.mjs', 'server/tck/sources/task.mjs');
+// TCK 卡片包存储（任务卡⑧）：独立外部域（内容寻址文件存储，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/store/index.mjs');
+// TCK 开关配额与生成缝（任务卡⑨）：独立外部域（路由装配的薄服务，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/feature.mjs');
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。

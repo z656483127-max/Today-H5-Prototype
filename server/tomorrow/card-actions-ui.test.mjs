@@ -12,7 +12,8 @@ function fixture({popup=true,prepare=true,ack=true,draft=''}={}){
  vm.createContext(c);vm.runInContext(functions,c);return {c,calls,messages,input,win};
 }
 test('real UI scripts compile and production mappings consume server card contract',()=>{
- for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
+ /* import map tag content is JSON, not a UI script (task card section 8 hook); excluded from the "real UI scripts compile" assertion */
+  for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))if(!/type=["']importmap["']/.test(m[0]))new vm.Script(m[1]);
  assert.match(source,/cardContract:it\.card \|\| null/);assert.match(source,/cardContract:t\.card \|\| null/);
  assert.match(source,/cardActionButtons\(c, 'data-cact'\)/);assert.match(source,/performCardAction\(task,button\.getAttribute/);
 });

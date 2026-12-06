@@ -52,6 +52,7 @@
 <html lang="zh-CN" data-tab="chat">
 <head>
 <meta charset="utf-8">
+<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f5f5f7">
@@ -2316,6 +2317,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       .tb-disclaimer{margin:0;padding-top:4px;font-size:var(--text-xs);color:var(--color-ink-4);line-height:1.5;text-align:center}
       /* [结束] 组件：今日页批次流 */
     </style>
+    <div id="tckToday" hidden></div>
     <section class="today-batches" id="todayBatches" aria-label="今日批次流" hidden>
       <p class="tb-meta" id="todayBatchesMeta" aria-live="polite"></p>
       <div class="card" id="todayBatchesBanner" role="alert" hidden>
@@ -6649,6 +6651,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       mountCardConfirm(pending, button, (detail.payload && detail.payload.url) || "", "确认打开链接");
     }, {deferPopup:true});
   });
+  window.__tmCardAction = performCardAction;
   /* ---------- 任务 B 片段 ② 结束 ---------- */
   function renderSilence(){
     var counts = $("#silenceCounts"), list = $("#silenceList");
@@ -13417,6 +13420,7 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
   else { init(); }
 })();
 </script>
+<script type="module" src="/tck/today-tck.js"></script>
 
 </body>
 </html>

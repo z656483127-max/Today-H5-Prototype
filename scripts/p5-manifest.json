@@ -163,6 +163,10 @@
     "server/tomorrow/discovery/graduate.test.mjs",
     "server/ports/capability.test.mjs",
     "server/tck/actions.test.mjs",
+    "server/tck/sources/sources.test.mjs",
+    "server/tck/store/store.test.mjs",
+    "server/tck/tck-routes.test.mjs",
+    "server/tck/today-tck.test.mjs",
     "server/tomorrow/routes-b1c-shape.test.mjs",
     "server/tomorrow/routes-b2c-shape.test.mjs",
     "server/tomorrow/judge/judge.test.mjs",
@@ -379,7 +383,11 @@
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/store/trace-query.test.mjs": "94d1dc551d5d02ed808ebbd9cf751566f4b91ceb332b4403889a5193c6c8bcbc",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
+    "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
+    "server/tck/store/store.test.mjs": "24ff35a285c991aafba41a9e588277927e1d7480c55a292d79bc63a8f153df84",
+    "server/tck/tck-routes.test.mjs": "8f09fccdb1f0ea1aac7a5d5f2c9b2ff6db7a492c18e6d5856473f0efe3c623d6",
     "server/tck/tck.test.mjs": "7ba15e0f8696b64e4a0d5fa7a08a052950e989b1dd8de131050665f94b1e492c",
+    "server/tck/today-tck.test.mjs": "5f2dcb41f7f69e1f359f8f5c92b0684ca03a7160ea9aaf94e42065a02731fa5a",
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
@@ -434,7 +442,7 @@
     "server/tomorrow/capacityInfer.test.mjs": "a178e721dbdf455aa02c23c1640e78c150f86a97ae808d3cf04ab407e81db6c0",
     "server/tomorrow/card-actions-chain.test.mjs": "a66f4bcb084895398b93a015338ca3d7cc0607c7bbcd768f8df506df2c799224",
     "server/tomorrow/card-actions-tiers.test.mjs": "ca81b1c0755c56f47fa5d2b62183093dc793e4c360279727a455afec3a71f5fa",
-    "server/tomorrow/card-actions-ui.test.mjs": "e3acf938addec115baa1af78020c2fb36c07a16ce497013f4a3fe0176a2f5d45",
+    "server/tomorrow/card-actions-ui.test.mjs": "d1f398e3a5a338ae48926877cc05030d222aca004d3d6d1c9ae827389b1eab71",
     "server/tomorrow/card-api.test.mjs": "e5b6a03ac7a6fe0b68c8aad8c15b852397d8933171acf091ba34480e4bd72e5a",
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
@@ -658,7 +666,7 @@
     "server/tomorrow/taskWorker-backoff-json.test.mjs": "5af1eea9993c29fcf9e0e57bfcf0dd0af3432c3901c542699bee1ddc080f292f",
     "server/tomorrow/taskWorker-backoff.test.mjs": "c6bf96e8afc5f62ad94d3747147ef993cc5cadfc21a7211bff7e190d3ea30d27",
     "server/tomorrow/taskWorker-maxattempts-gate.test.mjs": "edfbcf907200ffa685b146d08e94aeedca1428868d1813681f04f82fbc67f0a9",
-    "server/tomorrow/tck-backend.test.mjs": "dbef3d1eff5f7887ebb6fd94d9274d486c368bbeeba380e11dcaf1ff604ebb76",
+    "server/tomorrow/tck-backend.test.mjs": "d6476ebc0c3ca5190c0f5e340348f66c24701b9357b388477d9e9527300a9b27",
     "server/tomorrow/tck-generate.test.mjs": "cfa61e91695170b1cbac91b657c131d3fdd12e2b72d7735e3036809b6c1a4f53",
     "server/tomorrow/textTruncate.test.mjs": "10ca336d9b6e2804f80d02ebc2ca5d99a298cce8c3e7488cad16b03045e4a706",
     "server/tomorrow/timingInfer.test.mjs": "d5492b211e083bd74cd9a0dceb22aea38f272455de27c8f1fceb74fb0e8ffe64",
@@ -673,5 +681,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2875
+  "cases": 2904
 }
