@@ -187,6 +187,8 @@ supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 
 // 只依赖 node 内置/既有存储，不引入新的跨级边。
 supplemental('external-domain', 'server/tck/sources/index.mjs', 'server/tck/sources/conversation.mjs',
   'server/tck/sources/memory.mjs', 'server/tck/sources/task.mjs');
+// TCK 卡片包存储（任务卡⑧）：独立外部域（内容寻址文件存储，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/store/index.mjs');
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。
