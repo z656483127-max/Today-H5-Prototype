@@ -40,3 +40,21 @@ export function modelNowText(ms = Date.now(), zone = businessTimeZone()) {
   const offset = (p.timeZoneName || 'GMT').replace('GMT', 'UTC') || 'UTC';
   return `${p.year}-${p.month}-${p.day} ${hour}:${p.minute} ${WEEK[p.weekday] || p.weekday}（${zone}, ${offset === 'UTC' ? 'UTC+00:00' : offset}）`;
 }
+
+// 给模型/卡片看的「素材时间」：业务时区（与 modelNowText 同一口径）的 "MM-DD HH:mm"。
+// 修复：素材时间此前直接截 UTC ISO（slice(0,16)），与业务时区的"现在"混用，北京 18:10 的对话被写成"上午 10:11"。
+// 非法时间返回 ''（调用方据此不写时间）；非法时区回落 Asia/Shanghai。
+const LOCAL_FORMATTERS = new Map();
+export function localTimeText(iso, zone = businessTimeZone()) {
+  const ms = typeof iso === 'number' ? iso : Date.parse(String(iso ?? ''));
+  if (!Number.isFinite(ms)) return '';
+  let f = LOCAL_FORMATTERS.get(zone);
+  if (f === undefined) {
+    try { f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+    catch { f = null; }
+    LOCAL_FORMATTERS.set(zone, f);
+  }
+  if (!f) return zone === 'Asia/Shanghai' ? '' : localTimeText(ms, 'Asia/Shanghai');
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}:${p.minute}`;
+}

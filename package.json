@@ -31,6 +31,7 @@
     "server/tck/tck.test.mjs",
     "server/tomorrow/tck-generate.test.mjs",
     "server/tomorrow/tck-backend.test.mjs",
+    "server/tomorrow/tck-quality.test.mjs",
     "server/tck/page-csp.test.mjs",
     "server/tck/pregen-entry-sync.test.mjs",
     "server/tomorrow/audit-p1a.test.mjs",
