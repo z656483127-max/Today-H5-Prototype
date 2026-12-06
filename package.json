@@ -194,6 +194,7 @@
     "server/tck/sources/sources.test.mjs",
     "server/tck/store/store.test.mjs",
     "server/tck/tck-routes.test.mjs",
+    "server/tck/today-tck.test.mjs",
     "server/tomorrow/routes-b1c-shape.test.mjs",
     "server/tomorrow/routes-b2c-shape.test.mjs",
     "server/tomorrow/judge/judge.test.mjs",
