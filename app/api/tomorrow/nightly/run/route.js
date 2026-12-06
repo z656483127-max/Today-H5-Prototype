@@ -11,6 +11,7 @@
 import { listActors } from '@/server/tomorrow/pushGuardian';
 import { scheduleNightlyReflection } from '@/server/tomorrow/nightlyRunner';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -30,23 +31,16 @@ export async function POST(request) {
 
   // 可选 now（epoch ms）覆盖：生产调度不传 → 服务器当前时间；人工复核/测试可指定窗口内时刻（确定性）。
   let now = Date.now();
-  let body = null;
-  const raw = await request.text().catch(() => null);
-  if (raw !== null && raw.trim()) {
-    try {
-      body = JSON.parse(raw);
-    } catch {
-      return Response.json(errorBody('demo.invalid_json', '请求体必须是合法 JSON'), { status: 400 });
+  // ② 裸读收口（DSH 任务② 第二轮）：统一 parseJsonObject，流式计数 413/非法 JSON 400/非对象 400；
+  // optional：空请求体放行，照旧走服务器当前时间默认（生产调度不带体）。
+  const parsed = await parseJsonObject(request, { optional: true });
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if (body.now !== undefined) {
+    if (!Number.isFinite(Number(body.now))) {
+      return Response.json(errorBody('demo.invalid_input', 'now 必须是有限数字（epoch ms）'), { status: 400 });
     }
-    if (typeof body !== 'object' || Array.isArray(body) || body === null) {
-      return Response.json(errorBody('demo.invalid_input', '请求体必须是对象'), { status: 400 });
-    }
-    if (body.now !== undefined) {
-      if (!Number.isFinite(Number(body.now))) {
-        return Response.json(errorBody('demo.invalid_input', 'now 必须是有限数字（epoch ms）'), { status: 400 });
-      }
-      now = Number(body.now);
-    }
+    now = Number(body.now);
   }
 
   const actors = listActors(process.env, { scope: 'nightly' });

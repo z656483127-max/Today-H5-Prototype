@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';
 import { enqueueProactive } from '@/server/tomorrow/application/proactiveGateway';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,11 +50,12 @@ export async function POST(request) {
     actor = session.actor;
   }
   let now = Date.now();
-  try {
-    const text = await request.text();
-    const body = text ? JSON.parse(text) : {};
-    if (typeof body.now === 'number' && Number.isFinite(body.now)) now = body.now;
-  } catch (_) { /* 无 body 用墙钟 */ }
+  // ② 裸读收口（DSH 任务② 第二轮）：统一 parseJsonObject，流式计数 413/非法 JSON 400/非对象 400；
+  // optional：空请求体放行，照旧走墙钟默认（心跳定时器不带体）。
+  const parsed = await parseJsonObject(request, { optional: true });
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if (typeof body.now === 'number' && Number.isFinite(body.now)) now = body.now;
 
   const actors = guardian ? await listActors() : [actor];
   const results = [];

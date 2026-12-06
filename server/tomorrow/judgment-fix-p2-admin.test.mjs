@@ -1,4 +1,4 @@
-// P2 边角批（agent-13）：④ admin 写 API CSRF（isSameOriginMutation）+ readJson content-length 上限
+// P2 边角批（agent-13）：④ admin 写 API CSRF（isSameOriginMutation）+ 请求体上限（parseJsonObject 流式计数，超限 413）
 // 覆盖：三个写路由（users 创建 / password 重置 / status 停用恢复）的跨站拒绝、同源放行、超大请求体拒绝。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,19 +97,19 @@ test('④ 同源 fetch（X-Requested-With: fetch）通过 CSRF 到达业务逻�
   assert.equal((await status.json()).code, 'admin.not_found');
 });
 
-test('④ readJson 上限：content-length 超限直接 400「请求体过大」，不解析不落库', async (t) => {
+test('④ readJson 上限：content-length 超限直接 413「请求体过大」，不解析不落库', async (t) => {
   const { cookie } = await fixture(t);
   // 超过 64 KiB 的 JSON 体（undici 自动写 content-length）
   const big = JSON.stringify({ username: 'huge-user', password: 'p'.repeat(70 * 1024) });
   const res = await postUsers(mk('POST', '/api/admin/users', {
     cookie, headers: { 'X-Requested-With': 'fetch' }, rawBody: big,
   }));
-  assert.equal(res.status, 400);
+  assert.equal(res.status, 413);
   const data = await res.json();
-  assert.equal(data.code, 'admin.invalid_input');
-  assert.equal(data.message, '请求体过大');
+  assert.equal(data.code, 'demo.invalid_input');
+  assert.match(data.message, /请求体过大/);
   // 未被当普通 JSON 解析（不会走到「密码长度」业务报错），且账号未创建
-  assert.ok(data.message !== '密码长度须为 8–72 个 UTF-8 字节');
+  assert.ok(!/密码长度/.test(data.message || ''));
 });
 
 test('④ 管理员 UI 的写 fetch 都带 X-Requested-With（与 API 同源护栏配对）', () => {

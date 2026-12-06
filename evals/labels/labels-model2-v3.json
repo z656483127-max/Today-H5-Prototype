@@ -1,0 +1,300 @@
+{
+  "meta": {
+    "route": "model2",
+    "model": "deepseek-reasoner",
+    "manual": "C:/todaycap/label-manual.md",
+    "temperature": 0,
+    "thinking": false,
+    "labeled_at": "2026-12-06T15:55:38.085Z",
+    "note": "第二路独立标注：与 DSH 路共用 label-manual.md，不使用 labelProducer prompt/少样本"
+  },
+  "usage": {
+    "calls": 20,
+    "promptTokens": 42797,
+    "completionTokens": 403,
+    "failed": 0,
+    "fallbacks": 0
+  },
+  "items": [
+    {
+      "id": "C01",
+      "text": "非法枚举回落 unknown",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}",
+      "fallback": 0,
+      "ms": 468,
+      "ok": true
+    },
+    {
+      "id": "C02",
+      "text": "inform + 未定义 kind",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 409,
+      "ok": true
+    },
+    {
+      "id": "C03",
+      "text": "显式 unknown 不得被 P5 值吞掉",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 388,
+      "ok": true
+    },
+    {
+      "id": "C04",
+      "text": "只有一句文本、没有任何上游标签",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 348,
+      "ok": true
+    },
+    {
+      "id": "C05",
+      "text": "下周会降温，记得添衣服",
+      "labels": {
+        "domain": "life",
+        "kind": "memory",
+        "intent": "record",
+        "urgency": "later"
+      },
+      "raw": "{\"domain\":\"life\",\"kind\":\"memory\",\"intent\":\"record\",\"urgency\":\"later\"}",
+      "fallback": 0,
+      "ms": 260,
+      "ok": true
+    },
+    {
+      "id": "C06",
+      "text": "这一周你每天只睡了五小时",
+      "labels": {
+        "domain": "health",
+        "kind": "health",
+        "intent": "inform",
+        "urgency": "unknown"
+      },
+      "raw": "{\"domain\":\"health\",\"kind\":\"health\",\"intent\":\"inform\",\"urgency\":\"unknown\"}",
+      "fallback": 0,
+      "ms": 247,
+      "ok": true
+    },
+    {
+      "id": "C07",
+      "text": "现在要不要把那只基金卖掉？",
+      "labels": {
+        "domain": "life",
+        "kind": "unknown",
+        "intent": "decide",
+        "urgency": "unknown"
+      },
+      "raw": "{\"domain\":\"life\",\"kind\":\"unknown\",\"intent\":\"decide\",\"urgency\":\"unknown\"}",
+      "fallback": 0,
+      "ms": 329,
+      "ok": true
+    },
+    {
+      "id": "C08",
+      "text": "news 告知",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 350,
+      "ok": true
+    },
+    {
+      "id": "C09",
+      "text": "记一下老王喜欢喝美式",
+      "labels": {
+        "domain": "people",
+        "kind": "memory",
+        "intent": "record",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"people\",\"kind\":\"memory\",\"intent\":\"record\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 429,
+      "ok": true
+    },
+    {
+      "id": "C10",
+      "text": "把下午客户会的会议纪要整理出来，今天下班前发我",
+      "labels": {
+        "domain": "work",
+        "kind": "task",
+        "intent": "act",
+        "urgency": "today"
+      },
+      "raw": "{\"labels\":{\"domain\":\"work\",\"kind\":\"task\",\"intent\":\"act\",\"urgency\":\"today\"}}",
+      "fallback": 0,
+      "ms": 299,
+      "ok": true
+    },
+    {
+      "id": "C11",
+      "text": "记一下，这周五要交水电费",
+      "labels": {
+        "domain": "life",
+        "kind": "memory",
+        "intent": "record",
+        "urgency": "week"
+      },
+      "raw": "{\"labels\":{\"domain\":\"life\",\"kind\":\"memory\",\"intent\":\"record\",\"urgency\":\"week\"}}",
+      "fallback": 0,
+      "ms": 289,
+      "ok": true
+    },
+    {
+      "id": "C12",
+      "text": "现在立刻把药吃了",
+      "labels": {
+        "domain": "health",
+        "kind": "task",
+        "intent": "act",
+        "urgency": "now"
+      },
+      "raw": "{\"labels\":{\"domain\":\"health\",\"kind\":\"task\",\"intent\":\"act\",\"urgency\":\"now\"}}",
+      "fallback": 0,
+      "ms": 331,
+      "ok": true
+    },
+    {
+      "id": "C13",
+      "text": "项目周报：这周完成三件事，还有两个卡点",
+      "labels": {
+        "domain": "projects",
+        "kind": "brief",
+        "intent": "inform",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"projects\",\"kind\":\"brief\",\"intent\":\"inform\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 267,
+      "ok": true
+    },
+    {
+      "id": "C14",
+      "text": "decide",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}",
+      "fallback": 0,
+      "ms": 416,
+      "ok": true
+    },
+    {
+      "id": "C15",
+      "text": "有空把阳台的花浇一下",
+      "labels": {
+        "domain": "life",
+        "kind": "task",
+        "intent": "act",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"life\",\"kind\":\"task\",\"intent\":\"act\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 473,
+      "ok": true
+    },
+    {
+      "id": "C16",
+      "text": "记一下：我对青霉素过敏",
+      "labels": {
+        "domain": "health",
+        "kind": "memory",
+        "intent": "record",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"health\",\"kind\":\"memory\",\"intent\":\"record\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 308,
+      "ok": true
+    },
+    {
+      "id": "C17",
+      "text": "weather 告知 + 立刻",
+      "labels": {
+        "domain": "unknown",
+        "kind": "unknown",
+        "intent": "unknown",
+        "urgency": "unknown"
+      },
+      "raw": "{\"labels\":{\"domain\":\"unknown\",\"kind\":\"unknown\",\"intent\":\"unknown\",\"urgency\":\"unknown\"}}",
+      "fallback": 0,
+      "ms": 313,
+      "ok": true
+    },
+    {
+      "id": "C18",
+      "text": "今日工作简报：上午评审、下午客户回访，两件事别忘了",
+      "labels": {
+        "domain": "work",
+        "kind": "brief",
+        "intent": "act",
+        "urgency": "today"
+      },
+      "raw": "{\"domain\":\"work\",\"kind\":\"brief\",\"intent\":\"act\",\"urgency\":\"today\"}",
+      "fallback": 0,
+      "ms": 275,
+      "ok": true
+    },
+    {
+      "id": "C19",
+      "text": "公司内网通知：今天下午三点起停电检修",
+      "labels": {
+        "domain": "work",
+        "kind": "news",
+        "intent": "inform",
+        "urgency": "today"
+      },
+      "raw": "{\"labels\":{\"domain\":\"work\",\"kind\":\"news\",\"intent\":\"inform\",\"urgency\":\"today\"}}",
+      "fallback": 0,
+      "ms": 510,
+      "ok": true
+    },
+    {
+      "id": "C20",
+      "text": "这周找时间去把体检预约了",
+      "labels": {
+        "domain": "health",
+        "kind": "task",
+        "intent": "act",
+        "urgency": "week"
+      },
+      "raw": "{\"labels\":{\"domain\":\"health\",\"kind\":\"task\",\"intent\":\"act\",\"urgency\":\"week\"}}",
+      "fallback": 0,
+      "ms": 369,
+      "ok": true
+    }
+  ]
+}

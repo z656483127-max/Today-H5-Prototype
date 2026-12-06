@@ -6,15 +6,23 @@
 //   - 返回 { facts, sourceRuns: [{name, ok, count, error?, ms}] }（对齐 Today 的 sourceRuns 思路）。
 // 11b QA 卡源：QA_CARD_V2='1' 才注册进采集（开关关 = 与既有 3 源口径逐字一致，
 //   冻结测试 sources.test.mjs 的 3 源断言不受影响）。
+// ⑦ 今天卡片补信息源（DSH 2026-12-06）：calendar/relations/voiceNotes 三源默认关
+//   （TCK_SOURCE_<NAME>=1 才进采集），挂在 SOURCES 注册表但不进默认 sourceRuns——
+//   开关全关时 sourcesFor 与既有源集合逐字一致（冻结断言不受影响）。
 import conversation from './conversation.mjs';
 import memory from './memory.mjs';
 import task from './task.mjs';
 import ask from './ask.mjs';
-import { CONNECTOR_IDS, connectorFlag, connectorSource } from './contract.mjs';
+import calendar from './calendar.mjs';
+import relations from './relations.mjs';
+import voiceNotes from './voiceNotes.mjs';
+import { CONNECTOR_IDS, connectorFlag, connectorSource, sourceFlag } from './contract.mjs';
 
-// 基线 3 源（默认关态下的完整源集合；既有测试直接向该数组注入探针）。
+// 基线 3 源（默认关态下的完整源集合；既有测试直接向 SOURCES 数组注入探针）。
 export const BASE_SOURCES = [conversation, memory, task];
-export const SOURCES = BASE_SOURCES;
+// 补信息源三源（默认关）：进 SOURCES 注册表，开关关时被 sourcesFor 过滤、不进 sourceRuns。
+export const EXTRA_SOURCES = [calendar, relations, voiceNotes];
+export const SOURCES = [...BASE_SOURCES, ...EXTRA_SOURCES];
 // QA_CARD_V2 开启时追加的源。
 export const QA_SOURCES = [ask];
 export const DEFAULT_SOURCE_LIMIT = 50;
@@ -31,9 +39,13 @@ export function unregisterConnector(connectorId) { return CONNECTORS.delete(conn
 export const connectorIds = () => [...CONNECTORS.keys()].filter((id) => CONNECTOR_IDS.includes(id));
 
 export function sourcesFor(env = process.env) {
-  const base = env.QA_CARD_V2 === '1' ? [...BASE_SOURCES, ...QA_SOURCES] : [...BASE_SOURCES];
+  const qaOn = env.QA_CARD_V2 === '1';
+  // 补信息源（calendar/relations/voiceNotes）默认关：开关关时被过滤，sourceRuns 与既有口径逐字一致；
+  // 探针（既有测试 push 进 SOURCES 的对象）不属于 EXTRA_SOURCES，始终保留。
+  const live = SOURCES.filter((s) => (EXTRA_SOURCES.includes(s) ? env[sourceFlag(s.name)] === '1' : true));
+  const qa = qaOn ? [...QA_SOURCES] : [];
   const connectors = [...CONNECTORS.values()].filter((s) => env[connectorFlag(s.name)] === '1');
-  return [...base, ...connectors];
+  return [...live, ...qa, ...connectors];
 }
 
 export async function collectFacts({ actor, now = new Date(), env = process.env, limit = DEFAULT_SOURCE_LIMIT, stores } = {}) {

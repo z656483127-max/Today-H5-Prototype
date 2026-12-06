@@ -35,6 +35,43 @@ export async function changeTaskDisposition(actor, taskId, action) {
   return { status: 200, body: { object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action } };
 }
 
+// DSH 任务单 ③（2026-12-06）：任务页「改时间」。dueAt 更新走版本 CAS（expectedVersion 放进 patch，
+// store 的 expectedVersionOfTaskPatch 会优先从 options 再 patch 取，owner 包装不传第 4 参也能生效）——
+// 陈旧版本 409，绝不盲写。dueAt 本身不推进权威版本（与 store 契约一致：只有内容字段推进）。
+export function changeTaskDueAt(actor, taskId, { dueAt, expectedVersion } = {}) {
+  const store = storeForOwner(actor);
+  const task = store.tasks.get(taskId);
+  if (!task) return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+  if (dueAt !== null && !Number.isFinite(dueAt)) {
+    return { status: 400, body: errorBody('demo.invalid_input', '到期时间无效（毫秒时间戳或 null）') };
+  }
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+    return { status: 400, body: errorBody('demo.invalid_input', '任务版本无效，请刷新后重试') };
+  }
+  const disp = String(task.disposition || 'pending');
+  if (disp === 'done' || disp === 'cancelled') {
+    return { status: 409, body: errorBody('demo.illegal_transition', '已完成或已取消的任务不能再改时间') };
+  }
+  const r = store.tasks.update(taskId, { dueAt, expectedVersion });
+  if (!r || r.ok === false) {
+    if (r && r.code === 'version_conflict') return { status: 409, body: errorBody('demo.version_conflict', '任务在别处变过，已读回最新版本，请再试一次') };
+    if (r && r.code === 'task_version_unavailable') return { status: 409, body: errorBody('demo.task_version_unavailable', '该任务暂无权威版本，请刷新后重试') };
+    if (r && r.code === 'not_found') return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+    return { status: 500, body: errorBody('demo.storage_error', (r && r.error) || '存储更新失败') };
+  }
+  return { status: 200, body: { object: 'task', task: projectTask(store.tasks.get(taskId)), action: 'reschedule', dueAt } };
+}
+
+// DSH 任务单 ③（2026-12-06）：任务页「删除」。最小实现：删 tasks 行本身；
+// 相关回执/台账/推送额度等派生数据不级联清理（账号级 purge 已有独立流程）。
+export function deleteTask(actor, taskId) {
+  const store = storeForOwner(actor);
+  if (!store.tasks.get(taskId)) return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+  const r = store.tasks.remove(taskId);
+  if (!r || !r.removed) return { status: 500, body: errorBody('demo.storage_error', '删除未生效，请重试') };
+  return { status: 200, body: { object: 'task', id: taskId, removed: true } };
+}
+
 export function changeTaskState(actor, taskId, state) {
   if (!storeForOwner(actor).tasks.get(taskId)) {
     return { status: 404, body: errorBody('demo.not_found', 'task not found') };

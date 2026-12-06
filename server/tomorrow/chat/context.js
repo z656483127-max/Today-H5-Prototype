@@ -164,7 +164,7 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.
     dormant ? '另有 ' + dormant + ' 件很久没动的（早已过去、过期很久或建了很久没动静），多半办完了或不需要了，他问起再说' : ''].filter(Boolean).join('；');
   return '【他在任务页的未完成事项（按轻重排，只读）】\n' + (lines.length ? lines.join('\n') + '\n' : '') + (tail ? '（' + tail + '；都还在任务页里。）\n' : '') +
     '问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答（清单已按轻重排好）：今天的、刚逾期还能补的先说；标了「已过去」的别再当成要办的事，' +
-    '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。他说清单里某件已经办完了（交了/去过了/搞定了）→ 调 task_complete（name 用清单里的名字）标完成，一句话回执；对不上或拿不准是哪件就问，别说已标。改时间或删除你做不了，告诉他在任务页点「延后」或「完成」。';
+    '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。他说清单里某件已经办完了（交了/去过了/搞定了）→ 调 task_complete（name 用清单里的名字）标完成，一句话回执；对不上或拿不准是哪件就问，别说已标。改时间或删除你在聊天里做不了，告诉他任务页可完成/延后，也能取消/删除/改时间。';
 }
 function loadOwnerTaskContext(actor) {
   try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })); }

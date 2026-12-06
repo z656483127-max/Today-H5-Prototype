@@ -206,6 +206,11 @@ additions.set('server/tck/sources/conversation.mjs', 4);
 additions.set('server/tck/sources/memory.mjs', 4);
 additions.set('server/tck/sources/task.mjs', 4);
 additions.set('server/tck/sources/ask.mjs', 4);
+// ⑦ 今天卡片补信息源三源（2026-12-06）：同属采集刀 L4；各源读 L3 存储相邻（calendarStore/relationGraph 均为 L3，
+//   voiceNotes 门面为 L4 同层）、契约 contract.mjs 为 L4 同层——不新增跨级边。
+additions.set('server/tck/sources/calendar.mjs', 4);
+additions.set('server/tck/sources/relations.mjs', 4);
+additions.set('server/tck/sources/voiceNotes.mjs', 4);
 // 信息源契约（预留，对齐 Today connectorId）：同属采集刀 L4，只依赖 node 内置。
 additions.set('server/tck/sources/contract.mjs', 4);
 // TCK 卡片包存储 = L3 存储层（对照 server/store 的 L3 层号）：内容寻址文件存储，

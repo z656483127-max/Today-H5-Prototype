@@ -127,6 +127,10 @@ export function normalizeFacts(list, { now = Date.now() } = {}) {
 
 export const connectorFlag = (connectorId) => 'TCK_SOURCE_' + String(connectorId).toUpperCase();
 
+// 通用开关族前缀（连接器与本地新源共用，⑦ 今天卡片补信息源 2026-12-06）：
+// TCK_SOURCE_<NAME>=1 才进采集；env-registry patterns 已按前缀登记（默认关）。
+export const sourceFlag = (name) => 'TCK_SOURCE_' + String(name).toUpperCase();
+
 /**
  * 连接器源工厂（预留）。deps：
  *   - fetch({actor, now, limit, env}) → raw fact[]（后期接入时实现：调连接器 API、映射成素材形状）；

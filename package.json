@@ -89,6 +89,8 @@
     "server/store/store-path.test.mjs",
     "server/p5/tm0-boundary.test.mjs",
     "server/tomorrow/taskDisposition.test.mjs",
+    "server/tomorrow/task-page-actions.test.mjs",
+    "server/tomorrow/task-salience-ui.test.mjs",
     "server/p5/g09-expiry.test.mjs",
     "server/tomorrow/g10-worker.test.mjs",
     "server/tomorrow/planService.test.mjs",
@@ -386,6 +388,10 @@
       "server/tomorrow/server-entry-ticks.test.mjs",
       "server/store/store-provider.test.mjs",
       "server/tomorrow/push-provider.test.mjs",
-      "server/tomorrow/capabilities/connector/connector-exec.test.mjs"
+      "server/tomorrow/capabilities/connector/connector-exec.test.mjs",
+      "server/tomorrow/api-body-cap-13routes.test.mjs",
+      "server/tomorrow/api-body-cap-2routes.test.mjs",
+      "server/tck/sources/extra-sources.test.mjs",
+      "server/tomorrow/mem-badge-viz-unified.test.mjs"
   ]
 }

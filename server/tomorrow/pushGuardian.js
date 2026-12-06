@@ -15,6 +15,7 @@ import { withAuthDatabase } from './authn/store.js';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
 import { readPushCandidates, recheckPushCandidate } from './pushCandidates.js';
 import { storeForOwner } from './authn/ownerStore.js';
+import { isOpenTask } from './taskOpen.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
@@ -103,7 +104,8 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
     if (!Array.isArray(tasks)) return [];
     for (const task of tasks) {
       if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id.trim()) continue;
-      if (task.disposition === 'done') continue;
+      // ④「办完没有」统一用 isOpenTask（未办完=开放任务）：已完成/已取消/已归档/后台作业跑完都不再推
+      if (!isOpenTask(task)) continue;
       const dueAt = Number(task.dueAt);
       if (!Number.isFinite(dueAt)) continue;
       if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now: nowMs }).satisfied) {
@@ -230,9 +232,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       return { ok: false, code: 'storage_error', note: '无法核对任务最新处置，本轮停止发送',
         sent, skipped, removedSubscriptions: removed };
     }
-    if (!currentTask || currentTask.disposition === 'done') {
+    // ④「办完没有」统一用 isOpenTask：done/cancelled/archived/后台作业跑完 = 已闭合，发送前复验拦下
+    if (!currentTask || !isOpenTask(currentTask)) {
       skipped.push({ taskId: entry.taskId, hold: true, code: currentTask ? 'task_done' : 'candidate_ineligible',
-        reason: currentTask ? '你已完成这条任务，停止提醒；恢复任务后重新判断' : '任务已不在当前账号范围，本次不发送',
+        reason: currentTask ? '这条任务已办完或已取消，停止提醒' : '任务已不在当前账号范围，本次不发送',
         canOverride: false });
       continue;
     }
