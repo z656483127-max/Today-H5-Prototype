@@ -1276,8 +1276,8 @@
   {
     "file": "server/tck/sources/index.mjs",
     "layer": 4,
-    "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；仅被 L5 生成入口消费，各源读 L3 存储相邻。",
-    "evidenceLine": 16,
+    "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；补信息源三源（calendar/relations/voiceNotes）默认关（TCK_SOURCE_<NAME>=1 才进采集），开关全关与既有 3 源口径逐字一致。",
+    "evidenceLine": 22,
     "evidence": "export const BASE_SOURCES = [conversation, memory, task];"
   },
   {
@@ -1321,5 +1321,26 @@
     "responsibility": "// TCK 卡片包存储（L3 存储层，对照 server/store 的 L3 层号）：内容寻址 zip 落盘 + index.json 归属/配额；只依赖 fileLock/atomicJson（infrastructure）。",
     "evidenceLine": 13,
     "evidence": "export const TCK_STORE_VERSION = 1;"
+  },
+  {
+    "file": "server/tck/sources/calendar.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 calendar（L4 采集刀，⑦ 补信息源）：calendarStore（L3）只读投影日历条目；L4→L3 相邻。",
+    "evidenceLine": 9,
+    "evidence": "export const CALENDAR_SOURCE = 'calendar';"
+  },
+  {
+    "file": "server/tck/sources/relations.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 relations（L4 采集刀，⑦ 补信息源）：relationGraph（L3）只读投影人物关系边；L4→L3 相邻。",
+    "evidenceLine": 10,
+    "evidence": "export const RELATIONS_SOURCE = 'relations';"
+  },
+  {
+    "file": "server/tck/sources/voiceNotes.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 voiceNotes（L4 采集刀，⑦ 补信息源）：voiceNotes 门面（L4）只读投影语音速记；同层。",
+    "evidenceLine": 9,
+    "evidence": "export const VOICE_NOTES_SOURCE = 'voiceNotes';"
   }
 ]
