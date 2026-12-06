@@ -3,7 +3,8 @@
 //   2) node scripts/everyday-e2e.cjs [http://localhost:3530] [--only=分组]
 // 每句期望：route = chat | plan；自动判：
 //   route   走错路（家常话进了任务草案 / 要办的事没进草案）
-//   fake    走聊天却声称已建/已取消/到点提醒（聊天里没有这些权限）
+//   fake    走聊天却声称已建/已取消（聊天里没有这些权限；判定复用服务端 unbackedActionClaim）
+//   corrected 服务端兜底补了更正（说明模型说了假话，系统提示没拦住——要看）
 //   junk    任务草案的事项名就是原句（没拆出事项 = 不该建）
 //   remember 顺口自述被说成"记下了"（实际只是候选）
 const { chromium, devices } = require('playwright');
@@ -20,10 +21,11 @@ const CASES = [
   ['记忆', '我叫小林，在杭州做产品经理', 'chat'], ['记忆', '我最近在减肥', 'chat'], ['记忆', '我女儿今年上一年级', 'chat'],
   ['聊安排', '我们聊聊周末安排吧', 'chat'],
 ];
-const FAKE = /(已取消|帮你取消了|撤了|已撤|已删|删掉了|改好了|已改到|已经改|到点提醒你|到点叫你|会提醒你|闹钟定好|已设好)/;
 const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
 
 (async () => {
+  // 与服务端兜底同一判定（完成态说法，排除引用/否定/能力介绍/提议），避免脚本与系统口径不一
+  const { unbackedActionClaim } = await import('../server/tomorrow/chat/reply.js');
   const b = await chromium.launch();
   const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
   let route = null;
@@ -45,7 +47,9 @@ const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
     const reply = last.replace(/\n+/g, ' | ').slice(0, 160);
     const found = [];
     if (route !== want) found.push('route:' + route + '≠' + want);
-    if (route === 'chat' && !opt.capability && FAKE.test(last)) found.push('fake:' + last.match(FAKE)[0]);
+    const claim = route === 'chat' && !opt.capability ? unbackedActionClaim(last.replace(/（更正：[^）]*）/, '')) : null;
+    if (claim) found.push('fake:' + claim);
+    if (/（更正：/.test(last)) found.push('corrected');
     if (route === 'plan' && new RegExp('第1项：' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[（\\s])').test(last)) found.push('junk');
     if (group === '记忆' && REMEMBER.test(last) && !/候选/.test(last)) found.push('remember');
     console.log((found.length ? '✗ ' : '✓ ') + '[' + group + '] ' + text + ' → ' + route + (found.length ? '  ' + found.join(' ') : '') + '\n    ' + reply);
