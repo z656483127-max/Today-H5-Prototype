@@ -189,6 +189,9 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
               : { ok: false, status: 404, code: 'tck.not_found', message: '卡片不存在' };
           }
           const at = new Date(nowMs()).toISOString();
+          // 回给路由：这张卡是关于哪件任务的（卡片「已处理」要同步把任务标完成，找回时撤销）——cc 2026-12-06
+          const taskIds = [...new Set(own.map((r) => r.meta?.taskId).filter((x) => typeof x === 'string' && x))];
+          const before = own.find((r) => r.feedback?.action)?.feedback?.action || null;
           for (const r of own) {
             if (action === 'restore') {
               // 找回：只撤销不想看/已处理（不动"有用"）；若当天已有更新的一批，并入最新一批（今天页只展示最新一批，无批次旧记录同样并入）
@@ -203,7 +206,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
           }
           const persisted = persistStateAtomic(indexFile(), state);
           if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '反馈写入失败' };
-          return { ok: true, action, at };
+          return { ok: true, action, at, taskIds, before };
         }, { waitMs: 2000 });
       } catch {
         return { ok: false, status: 503, code: 'tck.store_error', message: '卡片存储暂不可用' };

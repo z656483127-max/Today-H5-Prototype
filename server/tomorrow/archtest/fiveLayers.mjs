@@ -108,6 +108,9 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
 additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
+// cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
+additions.set('server/tomorrow/taskSalience.js', 'shared-contract');
+additions.set('server/tomorrow/application/cardTaskSync.js', 4);
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
 additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
 function addFiles(layer, names) {

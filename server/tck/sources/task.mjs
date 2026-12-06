@@ -44,6 +44,10 @@ export default {
         // 截止时间（cc 2026-12-06）：此前没带，规则标签 urgency 永远算不出、选题看不到"明天截止"
         ...(Number.isFinite(task.dueAt) ? { dueAt: new Date(task.dueAt).toISOString() } : {}),
         ...(task.completedAt ? { completedAt: task.completedAt } : {}),
+        // 显著度要用（cc 2026-12-06）：延后了多久（disposition + updatedAt）、建了多久没动静（createdAt）
+        ...(task.disposition ? { disposition: task.disposition } : {}),
+        ...(typeof task.createdAt === 'string' ? { createdAt: task.createdAt } : {}),
+        ...(typeof task.updatedAt === 'string' ? { updatedAt: task.updatedAt } : {}),
       },
     }));
   },

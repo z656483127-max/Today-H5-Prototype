@@ -49,7 +49,9 @@ export function normalizeLabels(labels, by = 'rule') {
 /**
  * 规则标签（零模型调用，只打有确定依据的轴，其余 unknown 留给 labelProducer）：
  *   task → kind task / intent act；memory → kind memory / intent record；qa_answer → intent inform；
- *   meta.domain 合法则用；meta.dueAt 有 → 按 now 算 urgency（过期/2 小时内 now，当天 today，7 天内 week，更远 later）。
+ *   meta.domain 合法则用；meta.dueAt 有 → 按 now 算 urgency（2 小时内/刚过期一天内 now，当天 today，7 天内 week，更远 later）。
+ *   过期超过一天不再一律算 now（cc 2026-12-06：三周前的面试至今被标「现在就要办」）——还急不急要看是什么事，
+ *   规则这里说不准就留 unknown，由任务显著度（server/tomorrow/taskSalience.js）或模型标签给。
  * 不按文字猜（"明天""报价"这类留给模型），宁可 unknown。
  */
 export function ruleLabels(fact, { now = Date.now(), dayEnd = null } = {}) {
@@ -62,7 +64,7 @@ export function ruleLabels(fact, { now = Date.now(), dayEnd = null } = {}) {
   const due = Date.parse(fact.meta?.dueAt ?? '');
   if (Number.isFinite(due)) {
     const left = due - Number(now);
-    l.urgency = left <= 2 * 3600e3 ? 'now' : (dayEnd != null ? due <= dayEnd : left <= 24 * 3600e3) ? 'today' : left <= 7 * 86400e3 ? 'week' : 'later';
+    if (left >= -24 * 3600e3) l.urgency = left <= 2 * 3600e3 ? 'now' : (dayEnd != null ? due <= dayEnd : left <= 24 * 3600e3) ? 'today' : left <= 7 * 86400e3 ? 'week' : 'later';
   }
   return normalizeLabels(l, 'rule');
 }

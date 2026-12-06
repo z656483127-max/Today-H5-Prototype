@@ -1321,5 +1321,19 @@
     "responsibility": "// TCK 卡片包存储（L3 存储层，对照 server/store 的 L3 层号）：内容寻址 zip 落盘 + index.json 归属/配额；只依赖 fileLock/atomicJson（infrastructure）。",
     "evidenceLine": 13,
     "evidence": "export const TCK_STORE_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/taskSalience.js",
+    "layer": "shared-contract",
+    "responsibility": "// 任务「还该不该提、该多重要」的唯一口径（cc 2026-12-06）【shared-contract，纯函数】。",
+    "evidenceLine": 19,
+    "evidence": "export const SALIENCE = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/application/cardTaskSync.js",
+    "layer": 4,
+    "responsibility": "// 卡片反馈 → 任务处置（cc 2026-12-06）【应用服务 L4】。",
+    "evidenceLine": 6,
+    "evidence": "import { changeTaskDisposition } from './tasks.js';"
   }
 ]

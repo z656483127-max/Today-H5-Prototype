@@ -23,7 +23,7 @@ test('分类刀：对话加角色前缀、助手短摘、去 14 天前、去已�
     fact('conv:main:1', 'qa', '发票抬头写全称吗', '2026-12-03T02:00:00Z', { role: 'user' }),
     fact('conv:main:2', 'qa', '答'.repeat(500), '2026-12-03T02:01:00Z', { role: 'assistant' }),
     fact('conv:main:0', 'qa', '很久以前', '2026-10-01T00:00:00Z', { role: 'user' }),
-    fact('task:1', 'task', '季度PPT', '2026-09-01T00:00:00Z', { status: 'open' }),
+    fact('task:1', 'task', '季度PPT', '2026-09-01T00:00:00Z', { status: 'open', updatedAt: '2026-12-04T00:00:00Z' }), // 建得早、最近动过（显著度按「多久没动静」算）
     fact('task:2', 'task', '已完成的事', '2026-12-05T00:00:00Z', { status: 'done' }),
     fact('mem:1', 'memory', '喜欢早上开会', '2026-12-05T00:00:00Z'),
     { id: 'bad', text: '' },
@@ -119,7 +119,7 @@ test('应用服务：把今日 feed、禁忌、反馈回避交给判断层，并
   assert.deepEqual(seen.avoid.map((a) => [a.title, a.action]), [['旧卡', 'dismiss']]);
   const runs = s.runs({ ownerId: 'u1' }).items;
   assert.equal(runs.length, 1);
-  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1, pins: 0, recent: 0, fatigued: 0 });
+  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1, pins: 0, recent: 0, fatigued: 0, taskSignals: 0 });
   assert.ok(!JSON.stringify(runs).includes('发票'), '留痕不含素材原文');
 });
 

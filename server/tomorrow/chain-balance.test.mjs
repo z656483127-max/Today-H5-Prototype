@@ -88,15 +88,16 @@ test('未完成口径：对话出口与今天卡片同一判断', () => {
 test('对话任务视图：列未完成事项、带截止/延后标记、限 8 条；无事项不注入', () => {
   assert.equal(taskContextText([]), null);
   assert.equal(taskContextText([{ name: 'x', status: 'done' }]), null);
+  const now = Date.parse('2026-12-06T02:00:00Z');
   const text = taskContextText([
     { name: '吃药', status: 'succeeded', taskType: 'plan', dueAt: Date.parse('2026-12-07T00:00:00Z') },
     { name: '读书', status: 'succeeded', taskType: 'plan', disposition: 'deferred' },
     { name: '已完成', status: 'succeeded', taskType: 'plan', disposition: 'done' },
-  ]);
+  ], undefined, { now });
   assert.match(text, /- 吃药（截止 \d\d-\d\d \d\d:\d\d）/);
   assert.match(text, /- 读书（已延后）/);
   assert.doesNotMatch(text, /已完成/);
   assert.match(text, /清单里没有的别编/);
   const many = Array.from({ length: 20 }, (_, i) => ({ name: '事' + i, status: 'queued', taskType: 'plan' }));
-  assert.equal(taskContextText(many).split('\n').filter((l) => l.startsWith('- ')).length, 8);
+  assert.equal(taskContextText(many, undefined, { now }).split('\n').filter((l) => l.startsWith('- ')).length, 8);
 });

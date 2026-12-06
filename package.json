@@ -203,6 +203,7 @@
     "server/tomorrow/chain-balance.test.mjs",
     "server/tomorrow/audit-20261206.test.mjs",
     "server/tck/gate-bypass.test.mjs",
+    "server/tomorrow/salience.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
