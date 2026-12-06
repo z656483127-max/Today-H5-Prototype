@@ -19,3 +19,6 @@ public/dev-progress.json
 
 # 鐢熸垚浜х墿锛堝紑鎬佽惤鐩樼洰褰曪紝涓嶅叆搴擄級
 data/artifacts/
+
+# 运行时产物（data 目录不跟踪）
+data/
