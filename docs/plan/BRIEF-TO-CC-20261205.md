@@ -17,22 +17,97 @@
 
 ## 二、Today 真身（全盘理解的核心，写后端前必知）
 
+### 2.1 架构七层（L0-L7，全层）
+
 ```
-双平面桌面 Agent：
+L0 证据底座    128 路由（81 页 + 47 API，其中 30 条 opal 路由）
+L1 客户端外壳  Electron 进程模型 + 34 WebBridge 契约 + 79 IPC
+L2 原生宿主    PlatformHost：45 本地工具 schema（27 细化/2 完整/20 缺）
+L3 前端应用层  87 页面 + 1,740 条文案（24 域，health 283 最大/today 18）
+L4 TCK 卡片层  6 文件包 + SHA-384 寻址 + Shadow DOM
+L5 接口层      推送判断管道（7 源 → router → 9 态）
+L6 云端执行层  microsandbox（6 组件+6 wrapper 白名单）+ 11 办公 CLI
+L7 数据层      9 IndexedDB 库 + 7 表 + 8 版本迁移
+```
+
+### 2.2 双平面 + 认证
+
+```
 【消息平面】五 part 消息结构；发送侧无 tool-call/tool-result（工具在远端 agent 内）
 【设备平面】WS Invocation（设备侧工具调用，/ws?framesEnabled=false&ticket=）
-判断管道：7 源（connector/news/open/life_options/deep_work/explorer/legacy_outreach）
-  → sourceRuns → candidates（fact≤32768 + evidences≤100 带 statement/source/ref/url/occurredAt + freshUntil）
-  → router 三路（fast/queue/refuse + reasonCode + confidence 0-1）
-  → importance（important/notImportant → selected/pendingImportant）
-  → act → relay（plannedRelay）
-  → 9 态 actOutcome：push/noDelivery/deferredDnd/suppressed/pending/quarantined/canceled/notRun/unknown
-记忆：Markdown 外存 + 凌晨 3 点夜间重建（build_up_memory）+ full/lean 注入可降级 + 超限标 truncated
-TCK 卡片：6 文件包 + SHA-384 内容寻址（/api/widgets/v1/[hash]/bundle.tckb）+ Shadow DOM
-数据：9 IndexedDB 库 + 7 表 + 8 迁移（客户端）；服务端 WebDAV
-任务：8 态（含 planning/pending_user_answer/stopped）+ cron/once 定时 + 云端 microsandbox 执行
-边界值：上下文 950KB 收/1000KB 报 400（官方 200k；截断头 60%+尾 40%）/附件 20MB/
-  回复 30min（第三方常量待核）/空闲 90s/WS 8s/轮询 700ms/50 条/倍率 1-16×
+双层认证：Cookie → 3600s JWT（提前 60s 续期）；no completion endpoint 不可禁用
+OS Agent 云本双轨
+/v1/messages 只吃单 content → 记忆/历史/人格全在服务端拼（解释"prompt 组装挖不到"）
+```
+
+### 2.3 判断管道（7 源 → 9 态，Today 的核心）
+
+```
+7 源：connector · news · open · life_options · deep_work · explorer · legacy_outreach
+  （pipelineVersion v5；7 源 → identityKey 去重）
+每源 sourceRuns：taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary（6 字段）
+  ↓
+candidates：fact≤32768 字 + evidences≤100 条（statement/source/ref/url/occurredAt）+ freshUntil
+  ↓
+router 三路：fast / queue / refuse + reasonCode + confidence 0-1
+  ↓
+importance：classificationInputs → important/notImportant → selected/pendingImportant
+  ↓
+选择策略：none / model_priority / aged_fairness（破低分死循环）
+  ↓
+act → relay（plannedRelay 中继）
+  ↓
+9 态 actOutcome：push · noDelivery · deferredDnd · suppressed · pending ·
+                quarantined · canceled · notRun · unknown
+三中间态语义：时间不对=deferredDnd / 不应发=suppressed / 不能发=quarantined
+notifyPolicy：仅 always | if_action
+判断的是「信息」不是「人」；feedback 双阶段三维；决策任务 24 字段
+```
+
+### 2.4 记忆机制
+
+```
+记忆不在上下文——Markdown 外存 + 凌晨 3 点夜间批量重建（build_up_memory 独立任务）
+每轮 full/lean 注入可降级；超限标 truncated；存储无限（cursor 分页）、注入有限
+双向记忆 + 凌晨 3 点反思（官方口径）
+```
+
+### 2.5 卡片（TCK）+ 分类 + 数据
+
+```
+TCK 卡片：6 文件包（build.json 构建期剥离后：format.json/integrity.json/manifest.json/
+  widget.css/widget.mjs/widget.properties.css）+ SHA-384 内容寻址
+  （/api/widgets/v1/[hash]/bundle.tckb）+ Shadow DOM（:host + @property + tck-coarse/tck-pointer 双指针）
+分类枚举：TASK_DOMAINS 11 类 + morning/evening_brief + 两动作名；242 枚举（实际<20 组用到）
+数据层：9 IndexedDB 库（canonical-chat/chat-v2/chat-v2-composer/chat-composer-attachments/
+  today-query-cache/today-feeds-query-cache-v2/today-agent-profile/today-artifacts/...）
+  + 7 表 + 8 迁移（客户端）；服务端 WebDAV
+任务：8 态（含 planning/pending_user_answer/stopped）+ cron/once 定时 + 云端 microsandbox
+```
+
+### 2.6 产品定义与功能边界（官方口径）
+
+```
+产品三主张：六个连接 / 双向记忆 / 主动推荐
+硬约束：≥2 连接器 + 通知权限；三档套餐 $20/$200（全球）/ 国内永久免费+3 亿 tokens
+三层资产：连接器(98/55) → 技能(aexSkillHash) → 卡片(37)
+隐私：不用于训练、删除不保留；安全是确认式非防护式（无提示注入防护/凭证隔离/审计）
+不提供独立邮箱/号码/钱包（与 Muse Poppy 相反）；macOS 权限最深
+融资 2 亿美元 8 家（含蚂蚁）；零用户数字披露；可靠性官方零数字；主动性自评"二三十分"
+连接器 6 类数据源
+```
+
+### 2.7 实测边界值 + APK 结论
+
+```
+上下文 950KB≈237k 收下 / 1000KB≈250k 报 400（官方 200k；单条 1MiB；截断头 60%+尾 40%）
+附件 20MB；回复 30min（第三方 magpie 常量待核）；空闲断流 90s；WS 8s
+轮询 700ms/50 条；progress=已用 vs progressText=剩余；倍率 1/4/5/8/16×
+不注册握手→4003；错 optionId→403；设备 ID web_<uuid>
+APK 实测（1.26.1）：打通 Cookie→JWT/设备注册/工具注册/WS 握手/心跳 30s/online=true
+  ——唯一未通：设备不在云端 agent 可见列表（"有通道，差最后握手"）
+功能完整性：39 项对照 20 缺失；81 页覆盖 35 页；27 工具仅 2 完整；
+  三缺口：打电话（8 态枚举）/ Skills / 模板目录；102 项=17 实现(16.7%)/63 未做
 ```
 
 ## 三、六链路对照结论（我们 vs 原版，差距大 7 项）
