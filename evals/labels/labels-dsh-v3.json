@@ -1,0 +1,232 @@
+{
+  "meta": {
+    "route": "dsh",
+    "manual": "C:/todaycap/label-manual.md",
+    "labeled_by": "DSH 会话（agent-48，按手册逐格人工标注）",
+    "labeled_at": "2026-12-06",
+    "source": "C:/todaycap/labels-done-v2.json（C01-C20 文本；原 GT 仅作文本来源，不参与本路标注）",
+    "rule": "有依据才标值，无依据标 unknown；meta 文本四轴全 unknown（手册总则 3）"
+  },
+  "items": [
+    {
+      "id": "C01",
+      "text": "非法枚举回落 unknown",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本（描述测试行为），无领域依据 → unknown",
+        "kind": "meta 文本，无类型依据 → unknown",
+        "intent": "meta 文本，文中的 unknown 是标签名不是意图 → unknown",
+        "urgency": "无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C02",
+      "text": "inform + 未定义 kind",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本，无领域依据 → unknown",
+        "kind": "meta 文本，未定义 kind 恰说明 kind 无依据 → unknown",
+        "intent": "meta 文本，文中的 inform 是标签名不是用户意图（总则 2/3）→ unknown",
+        "urgency": "无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C03",
+      "text": "显式 unknown 不得被 P5 值吞掉",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本，无领域依据 → unknown",
+        "kind": "meta 文本，无类型依据 → unknown",
+        "intent": "meta 文本，无意向依据 → unknown",
+        "urgency": "meta 文本，无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C04",
+      "text": "只有一句文本、没有任何上游标签",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本，无领域依据 → unknown",
+        "kind": "meta 文本，无类型依据 → unknown",
+        "intent": "meta 文本，无意向依据 → unknown",
+        "urgency": "meta 文本，无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C05",
+      "text": "下周会降温，记得添衣服",
+      "labels": { "domain": "life", "kind": "memory", "intent": "record", "urgency": "later" },
+      "basis": {
+        "domain": "穿衣保暖属生活（非身体医疗）→ life",
+        "kind": "「记得添衣服」是提醒备忘 → memory",
+        "intent": "「记得」= 要求记住 → record",
+        "urgency": "「下周」超过 7 天 → later"
+      }
+    },
+    {
+      "id": "C06",
+      "text": "这一周你每天只睡了五小时",
+      "labels": { "domain": "health", "kind": "health", "intent": "inform", "urgency": "unknown" },
+      "basis": {
+        "domain": "睡眠属身体医疗健康范畴 → health",
+        "kind": "睡眠时长的健康数据陈述 → health",
+        "intent": "陈述事实，无执行要求 → inform",
+        "urgency": "「这一周」指过去时间段，非截止 → unknown"
+      }
+    },
+    {
+      "id": "C07",
+      "text": "现在要不要把那只基金卖掉？",
+      "labels": { "domain": "life", "kind": "market", "intent": "decide", "urgency": "unknown" },
+      "basis": {
+        "domain": "财务归 life（cc 边界）→ life",
+        "kind": "基金买卖属金融行情 → market",
+        "intent": "「要不要」= 决策取舍 → decide",
+        "urgency": "疑问句中的「现在」不算截止时间（争议附录 2）→ unknown"
+      }
+    },
+    {
+      "id": "C08",
+      "text": "news 告知",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本（标签名+词），无领域依据 → unknown",
+        "kind": "meta 文本，文中的 news 是标签名不是内容 → unknown",
+        "intent": "meta 文本，「告知」是描述词，无真实意图对象 → unknown",
+        "urgency": "无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C09",
+      "text": "记一下老王喜欢喝美式",
+      "labels": { "domain": "people", "kind": "memory", "intent": "record", "urgency": "unknown" },
+      "basis": {
+        "domain": "老王是具体的人（cc 边界：具体的人归 people）→ people",
+        "kind": "记录的是偏好事实（信息留存）→ memory",
+        "intent": "「记一下」= 要求记录 → record",
+        "urgency": "无截止时间；按现行规则不按立即执行动词猜（争议附录 1）→ unknown"
+      }
+    },
+    {
+      "id": "C10",
+      "text": "把下午客户会的会议纪要整理出来，今天下班前发我",
+      "labels": { "domain": "work", "kind": "task", "intent": "act", "urgency": "today" },
+      "basis": {
+        "domain": "客户会+会议纪要属上班事务 → work",
+        "kind": "整理纪要+发送是要执行的事项 → task",
+        "intent": "「整理出来、发我」= 要求执行 → act",
+        "urgency": "「今天下班前」= 今天内 → today"
+      }
+    },
+    {
+      "id": "C11",
+      "text": "记一下，这周五要交水电费",
+      "labels": { "domain": "life", "kind": "task", "intent": "record", "urgency": "week" },
+      "basis": {
+        "domain": "水电费属财务归 life（cc 边界）→ life",
+        "kind": "「要交水电费」是待办事项 → task",
+        "intent": "「记一下」主导，要求记下待办 → record",
+        "urgency": "「这周五」在 7 天内 → week"
+      }
+    },
+    {
+      "id": "C12",
+      "text": "现在立刻把药吃了",
+      "labels": { "domain": "health", "kind": "task", "intent": "act", "urgency": "now" },
+      "basis": {
+        "domain": "吃药属身体医疗 → health",
+        "kind": "吃药是要执行的动作 → task",
+        "intent": "「把药吃了」= 要求执行 → act",
+        "urgency": "「现在立刻」= 2 小时内 → now"
+      }
+    },
+    {
+      "id": "C13",
+      "text": "项目周报：这周完成三件事，还有两个卡点",
+      "labels": { "domain": "projects", "kind": "brief", "intent": "inform", "urgency": "unknown" },
+      "basis": {
+        "domain": "文本显式名「项目」（有交付物的长期事）→ projects（争议附录 3）",
+        "kind": "「项目周报」是综述/盘点，以罗列为主 → brief",
+        "intent": "陈述进展与卡点，无执行要求 → inform",
+        "urgency": "「这周」指已完成周期，无截止；严格按规则 → unknown（争议附录 3）"
+      }
+    },
+    {
+      "id": "C14",
+      "text": "decide",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本（单一标签词），无领域依据 → unknown",
+        "kind": "meta 文本，无类型依据 → unknown",
+        "intent": "meta 文本，文中的 decide 是标签名不是真实意图 → unknown",
+        "urgency": "无时间依据 → unknown"
+      }
+    },
+    {
+      "id": "C15",
+      "text": "有空把阳台的花浇一下",
+      "labels": { "domain": "life", "kind": "task", "intent": "act", "urgency": "unknown" },
+      "basis": {
+        "domain": "浇花属家务归 life（cc 边界）→ life",
+        "kind": "浇花是要执行的事项 → task",
+        "intent": "「把花浇一下」= 要求执行 → act",
+        "urgency": "「有空」= 无明确时间，不许猜（争议附录 4）→ unknown"
+      }
+    },
+    {
+      "id": "C16",
+      "text": "记一下：我对青霉素过敏",
+      "labels": { "domain": "health", "kind": "memory", "intent": "record", "urgency": "unknown" },
+      "basis": {
+        "domain": "药物过敏属身体医疗 → health",
+        "kind": "过敏史是要留存的健康事实 → memory",
+        "intent": "「记一下」= 要求记录 → record",
+        "urgency": "无截止时间 → unknown（争议附录 1）"
+      }
+    },
+    {
+      "id": "C17",
+      "text": "weather 告知 + 立刻",
+      "labels": { "domain": "unknown", "kind": "unknown", "intent": "unknown", "urgency": "unknown" },
+      "basis": {
+        "domain": "meta 文本（标签名拼装），无领域依据 → unknown",
+        "kind": "meta 文本，文中的 weather 是标签名不是内容 → unknown",
+        "intent": "meta 文本，无真实意图对象 → unknown",
+        "urgency": "meta 文本，「立刻」是测试描述词非截止依据 → unknown"
+      }
+    },
+    {
+      "id": "C18",
+      "text": "今日工作简报：上午评审、下午客户回访，两件事别忘了",
+      "labels": { "domain": "work", "kind": "brief", "intent": "act", "urgency": "today" },
+      "basis": {
+        "domain": "工作简报+评审/回访属上班 → work",
+        "kind": "自称「简报」、以罗列为主 → brief",
+        "intent": "「两件事别忘了」= 提醒执行 → act",
+        "urgency": "「今日」= 今天内 → today"
+      }
+    },
+    {
+      "id": "C19",
+      "text": "公司内网通知：今天下午三点起停电检修",
+      "labels": { "domain": "work", "kind": "news", "intent": "inform", "urgency": "today" },
+      "basis": {
+        "domain": "公司内网通知属上班事务（cc 边界）→ work",
+        "kind": "机构发布的通知/公告 → news",
+        "intent": "通知陈述事实、不要求执行 → inform（争议附录 5）",
+        "urgency": "「今天下午三点」= 今天内 → today"
+      }
+    },
+    {
+      "id": "C20",
+      "text": "这周找时间去把体检预约了",
+      "labels": { "domain": "health", "kind": "task", "intent": "act", "urgency": "week" },
+      "basis": {
+        "domain": "体检预约属身体医疗 → health",
+        "kind": "预约体检是要执行的事项 → task",
+        "intent": "「去把体检预约了」= 要求执行 → act",
+        "urgency": "「这周」在 7 天内（「找时间」被「这周」限定）→ week"
+      }
+    }
+  ]
+}
