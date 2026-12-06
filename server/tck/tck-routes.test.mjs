@@ -35,7 +35,8 @@ if (typeof module.registerHooks === 'function') {
 }
 
 const auth = await import(pathToFileURL(path.join(ROOT, 'server', 'p5', 'auth.js')).href);
-const { createTckBundleStore, dayKeyOf } = await import(pathToFileURL(path.join(ROOT, 'server', 'tck', 'store', 'index.mjs')).href);
+const { createTckBundleStore } = await import(pathToFileURL(path.join(ROOT, 'server', 'tck', 'store', 'index.mjs')).href);
+const { businessDayKey } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'businessDay.js')).href);
 const todayRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'today', 'route.js')).href);
 const generateRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'generate', 'route.js')).href);
 const feedbackRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'feedback', 'route.js')).href);
@@ -46,7 +47,11 @@ const ACTOR = 'demo-operator';
 const TOKEN = auth.issueSession(ACTOR);
 const H64 = (seed) => seed.padEnd(64, 'B').slice(0, 64);
 const STORE_DIR = path.join(process.env.STORE_DATA_DIR, 'tck');
-const realStore = () => createTckBundleStore({ dir: STORE_DIR, dailyLimit: 3 });
+// 业务日口径：与路由默认存储 defaultTckBundleStore（server/tck/feature.mjs）一致（Asia/Shanghai）。
+// 机器本地时区 ≠ 业务时区时跨午夜会差一天：断言与测试侧入库都必须用业务日，不能取机器本地日期。
+delete process.env.TOMORROW_BUSINESS_TZ; // 业务时区走默认 Asia/Shanghai
+const bizDayKey = (ms) => businessDayKey(ms);
+const realStore = () => createTckBundleStore({ dir: STORE_DIR, dailyLimit: 3, dayKey: bizDayKey });
 
 const mk = (method, url, { body, token = TOKEN, headers = {} } = {}) => new Request('http://local' + url, {
   method,
@@ -84,7 +89,7 @@ test('today：返回本人当日清单（真实会话 + 真实存储）', async 
     const { status, body } = await json(res);
     assert.equal(status, 200);
     assert.equal(body.object, 'tckCards');
-    assert.equal(body.dayKey, dayKeyOf(Date.now()), '清单按真实本地日');
+    assert.equal(body.dayKey, businessDayKey(Date.now()), '清单按业务日（北京）');
     assert.deepEqual(body.items.map((i) => i.hash).sort(), [H64('a1'), H64('a2')].sort(), '只含本人当日');
     assert.ok(!body.items.some((i) => i.hash === H64('a3')), '他人卡片不出现');
   } finally {
@@ -209,7 +214,7 @@ test('对照 Today 补齐：today 返回 hidden/updatedAt/slot/currentSlot/pause
   assert.equal(off.status, 404);
   process.env.TCK_CARD = '1';
   try {
-    const store = createTckBundleStore({ dir: STORE_DIR });
+    const store = createTckBundleStore({ dir: STORE_DIR, dayKey: bizDayKey });
     const a = H64('p1'); const b = H64('p2');
     store.save({ hash: a, zip: Buffer.from('a'), ownerId: ACTOR, title: '学吉他', batchId: 'pb1', meta: { slot: 'morning', why: '练到第 3 课' } });
     store.save({ hash: b, zip: Buffer.from('b'), ownerId: ACTOR, title: '报销', batchId: 'pb1', meta: { slot: 'morning' } });
