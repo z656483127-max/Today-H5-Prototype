@@ -1,5 +1,7 @@
 export default {
   reactStrictMode: true,
+  // TCK 打包器在服务端运行时加载这些包（含原生二进制），不交给 webpack 打包
+  serverExternalPackages: ['esbuild', '@tailwindcss/node', '@tailwindcss/oxide', 'lightningcss', 'acorn'],
   async redirects() {
     return [
       {source:'/', destination:'/tomorrow.html', permanent:false},

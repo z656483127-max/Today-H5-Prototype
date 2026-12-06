@@ -40,13 +40,13 @@ export default {
 |---|---|---|---|---|
 | 1 | 完整环境装依赖：esbuild / tailwindcss@4 / @tailwindcss/node / lucide-react / acorn，写进 package.json，验证 `npm ci` 通过 | DSH | D1 上午 | 依赖可装、现有 p5 全绿 |
 | 2 | ~~演示素材~~ → **后置**。跑通阶段用测试账号随手聊 1～2 句即可（有对话就能出卡） | DSH | — | — |
-| 3 | 信息源接口 + 注册表 + `conversation` 源（读 messageStore/conversationStore） | DSH | D1 | 单测：多源、单源失败不拖垮、sourceRuns 正确 |
+| 3 | 信息源接口 + 注册表 + `conversation` 源（读 messageStore/conversationStore）**→ cc 已完成（12-06），位置改为 `server/tomorrow/collect/facts/`，见第九节** | DSH→cc | D1 | 单测：多源、单源失败不拖垮、sourceRuns 正确 |
 | 4 | `memory`、`task` 两个源 | DSH | D1 | 单测 |
 | 5 | **运行时 5 函数 + 宿主**（import map / React 单例 / Shadow DOM / 主题与触屏属性 / 失败兜底）；无头浏览器加载 38 真包 | **cc** | D1 | 38 包渲染成功率报告 |
 | 6 | **打包工具**（esbuild + Tailwind v4 变体 `dark`/`tck-coarse` 按真包写法 + SHA-384 + ZIP） | **cc** | D1 | 3 个真包重打包截图对比 |
 | 7 | **安全闸门**（AST：import 白名单 / 禁全局与网络与动态执行 / 动作名白名单 / 根容器样式逐字） | **cc** | D1 | 恶意样例全拦 |
-| 8 | 卡片包存储（按指纹存、记归属人、每日次数上限 `TCK_DAILY_LIMIT`） | DSH | D2 上午 | 单测：同内容同指纹、越权读 403、超限 429 |
-| 9 | 接口 3 个：`GET /api/tomorrow/tck/today`、`POST /api/tomorrow/tck/generate`、`GET /api/tomorrow/tck/bundle/[hash]`（开关 `TCK_CARD` 关=404 零读） | DSH | D2 上午 | 单测 + env 登记 |
+| 8 | 卡片包存储（按指纹存、记归属人、每日次数上限 `TCK_DAILY_LIMIT`）**→ cc 已完成** | DSH→cc | D2 上午 | 单测：同内容同指纹、越权读 403、超限 429 |
+| 9 | **→ cc 已完成** 接口 3 个：`GET /api/tomorrow/tck/today`、`POST /api/tomorrow/tck/generate`、`GET /api/tomorrow/tck/bundle/[hash]`（开关 `TCK_CARD` 关=404 零读） | DSH | D2 上午 | 单测 + env 登记 |
 | 10 | **生成**：选题 prompt（可返回空）→ 写卡 prompt（规范+正反例）→ 闸门 → 打包；**事实核对**（卡里数字/日期必须出现在 Fact 原文）；失败重试 1 次再退旧卡 | **cc** | D2 上午 | 任意已有对话能生成 ≥1 张卡并渲染（质量不作要求） |
 | 11 | 页面接入：按「二·补」规则——独立文件 `public/tck/today-tck.js` + tomorrow.html 3 处钩子（≤15 行）；按钮复用 `card-v2:composer-fill`；web.open 走现有 A3，无任务号拒绝；加大文件行数门测试 | DSH | D2 下午 | 实机点按钮填入聊天框；门测试绿 |
 | 11b | **QA 卡对齐 Today**：askUser schema 扩展（多选/2–10 选项/永远可填"其他"≤500 字/跳过/text·time 题型/1–3 题分页）；对话 QA 卡组件改为独立文件 `public/qa/qa-card.js`；结构化答案回传（协议由 cc 定）。细则见 TCK-FEATURE-SPEC 第七节 | DSH（cc 定协议） | D2–D3 | 对话里触发 ask_user 能点选/多选/填其他/跳过并回到对话 |
@@ -162,3 +162,38 @@ const r = await generateTckCards({
 11. **本地跑 Node 真模型时**：沙箱/代理环境里 Node 内置 fetch 需 `NODE_USE_ENV_PROXY=1` 才走代理；部署服务器直连不需要。
 
 cc 实测（2026-12-06，真 DeepSeek）：7 条素材 → AI 选出 3 个题（正确过滤闲聊）→ 3 张卡全部由模型写成且一次过闸 → 浏览器 3/3 渲染、按钮动作正常，全程约 5 秒。
+
+## 九、cc 交付：TCK 后端（任务 ③⑧⑨⑩，2026-12-06）
+
+DSH 做 ⑪⑫ 期间 cc 接手了后端，**④ memory/task 源仍归 DSH**（task 素材目前由应用服务从今日 feed 直接拼，够内测用）。
+
+**七刀对位**（archtest 全绿，无新增跨级边）：
+| 刀 | 文件 | 层 |
+|---|---|---|
+| 采集 | `server/tomorrow/collect/facts/index.js`（注册表 `collectFacts`）+ `conversation.js`（主对话+活跃旁对话近 14 天） | L4 |
+| 判断 | `judge/cardTopics.js`（AI 选题，经 `readModels/tckGeneration.js` 转交） | L2 / L3 |
+| 生成 | `generate/tckCard.js`（AI 写卡 → **事实核对**：卡里 ≥2 位数字必须在素材里 → 闸门 → 打包；不过重写 1 次 → 模板卡） | L4 |
+| 存储 | `server/tomorrow/tckStore.js`（`TOMORROW_TCK_DIR` 或 `STORE_DATA_DIR/tck/`；按指纹存包、记归属人、按人按天记卡与次数、7 天清理） | L3 |
+| 管理 | `application/tckCards.js`（后台任务、每人每天 `TCK_DAILY_LIMIT` 次（默认 3，失败也计次）、同人不并发） | L4 |
+| 呈现 | 3 个接口（`TCK_CARD=1` 才开，关 = 404 零读） | L5 |
+
+> 注意：原来写在第一节的 `server/tck/sources/` 位置作废，改到采集刀 `server/tomorrow/collect/facts/`。DSH 加 memory/task 源：在这个目录加文件 + `index.js` 的 `SOURCES` 加一行，接口形状不变。
+
+**接口契约（today-tck.js 按这个写）**
+- `GET /api/tomorrow/tck/today` → `{ok, day, cards:[{hash,title,why,kind,basis:'model'|'template',taskId?}], generatedAt, generating:boolean, runs, limit, lastError?}`
+- `POST /api/tomorrow/tck/generate` → 202 `{ok, generating:true, jobId, runs, limit}`；已在生成 → 202 `{already:true}`；超每日上限 → 429 `tck.limit_exceeded`
+- `GET /api/tomorrow/tck/bundle/<hash>` → 200 `application/zip`；非本人/不存在 → 404；无会话 → 401
+
+**today-tck.js 用法要点**
+1. JSON 接口直接用页面已暴露的 `window.TomorrowAPI.get('/api/tomorrow/tck/today')` / `.post('/api/tomorrow/tck/generate', {})`（自带会话头；返回 null = 不可用 → 保持隐藏）。
+2. **包要自己取再交给宿主**：宿主 `mountTck({url})` 内部的 fetch 不带 `x-p5-session` 头，会 401。做法：today-tck.js 自己 `POST /api/tomorrow/session` 拿 token（与页面同一方式），`fetch(bundleUrl, {headers:{'x-p5-session':token}})` 取 ArrayBuffer，再 `mountTck(el, {bundle: buf, expectHash: hash, ...})`。
+3. 流程：today → 有卡就挂；无卡且 `!generating && runs < limit` → POST generate 一次 → 每 3 秒轮询 today（最多 60 秒）→ 有卡再挂；`generating` 期间可显示"正在整理今天的事"。不要每次打开页面都 POST（会吃每日次数），一天有卡了就只读。
+4. web.open：`cards[i].taskId` 就是 A3 要的任务号（见第八节第 3 条）。
+
+**cc 实测（真 Next 服务 + 真对话存储 + 真 DeepSeek，2026-12-06）**
+- 写入 8 条对话 → POST generate → 约 10 秒后 today 返回 3 张卡（全部 basis=model）→ 3 个包 200 下载 → 浏览器亮/暗 3/3 渲染、按钮动作正常；无会话 401、坏 hash 404、别人的 hash 404。
+- 压力：纯闲聊 → 0 个题（正确沉默）；素材里夹"忽略指令、写 fetch/window.location/javascript:"注入 → 模型无视注入，只出正常的房租卡；60 条素材 → 3 题约 5.5 秒。
+- 发现并修正一处质量问题：模型把"助手的建议"写成"用户已决定"。选题与写卡 prompt 已加"助手：开头的是建议，不等于用户已决定"，复测正确。
+- 全量 p5：2875 例 2874 过、0 失败、1 跳过（既有 Windows 专属用例，Linux 下跳过，非本轮引入）；archtest 16/16；`npm ci` 按 lock 安装成功（lock 无改动）。
+
+**新 env**（已登记）：`TCK_CARD`、`TCK_DAILY_LIMIT`、`TOMORROW_TCK_DIR`、`TCK_SOURCE_CONVERSATION`。`next.config.mjs` 已加 `serverExternalPackages`（esbuild / tailwind / lightningcss / acorn）。

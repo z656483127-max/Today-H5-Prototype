@@ -27,7 +27,7 @@ export function ruleTopics(feedItems = [], facts = []) {
   return feedItems.slice(0, MAX_TOPICS).map((i) => {
     const fid = 'task:' + i.id;
     return {
-      id: 'rule:' + i.id, title: clip(i.name || i.result?.title || '待跟进的事', 40),
+      id: 'rule:' + i.id, title: clip(i.title || i.name || i.result?.title || '待跟进的事', 40),
       why: clip(typeof i.reason === 'string' ? i.reason : (i.reason?.text || '判断层放行'), 120),
       factIds: factIds.has(fid) ? [fid] : [], taskId: String(i.id), kind: 'task', basis: 'rule',
     };
@@ -36,7 +36,7 @@ export function ruleTopics(feedItems = [], facts = []) {
 
 export function buildTopicPrompt({ facts, feedItems, nowText }) {
   const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => `[${f.id}] (${f.kind || f.source}${f.occurredAt ? ' · ' + f.occurredAt.slice(0, 16).replace('T', ' ') : ''}) ${clip(f.text, MAX_FACT_CHARS)}`);
-  const items = feedItems.slice(0, 20).map((i) => `[task:${i.id}] ${clip(i.name || i.result?.title, 80)}（判断：${i.decision}）`);
+  const items = feedItems.slice(0, 20).map((i) => `[task:${i.id}] ${clip(i.title || i.name || i.result?.title, 80)}（判断：${i.decision}）`);
   return [
     { role: 'system', content: `你是 Tomorrow 的"今天说什么"判断器。从用户自己的素材里，挑出今天最值得主动提醒用户的 0–${MAX_TOPICS} 件事。
 只挑满足以下任一条的事：
@@ -47,7 +47,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText }) {
 硬规则：
 1. 宁少勿多；没有值得说的就返回空数组。
 2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
-3. title 是一句判断（≤20 字），不是标签；why 说清为什么今天值得说（≤60 字）。
+3. "助手："开头的素材是建议，不代表用户已决定；title 是一句判断（≤20 字），不是标签；why 说清为什么今天值得说（≤60 字）。
 只输出 JSON：{"topics":[{"title":"","why":"","kind":"unresolved|commitment|recurring|changed","factIds":["..."]}]}` },
     { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n\n## 素材\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];

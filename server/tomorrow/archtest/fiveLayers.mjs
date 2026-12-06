@@ -181,6 +181,10 @@ supplemental('shared-contract', floor + 'feedbackId.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
   ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
+// 2026-12-06 TCK 今日卡后端（七刀对位）：采集 collect/facts（L4，同 collect/collector）→ 判断 judge/cardTopics（L2）
+// → 生成 generate/tckCard（L4，同 generate/service）→ 存储 tckStore（L3）→ 应用服务 application/tckCards（L4）。
+addFiles(4, ['collect/facts/index', 'collect/facts/conversation', 'generate/tckCard', 'application/tckCards']);
+addFiles(3, ['tckStore', 'readModels/tckGeneration']);
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
   'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
 

@@ -1,6 +1,8 @@
 // tckCard.js —— 明天页卡写卡（生成层）。输入：判断层选出的题目 + 关联素材；输出：.tckb 卡片包。
 // 流程：AI 按规范写 TSX → 安全闸门 + 打包（server/tck/bundler）→ 失败带错误让 AI 改 1 次 → 仍失败用规则模板卡（同为 TCK 包，basis=template）。
 // 规则模板卡保证"模型不可用时首页仍有卡"，且永远能过闸门（文本经转义/净化）。
+// 分层：本文件（生成层 L4）不直连判断层/模型；选题函数 selectTopics 与模型入口 llm 由应用服务经读取模型
+// readModels/tckGeneration（L3）注入（L4→L3→L2），与既有链路的逐层约束一致。llm 缺省 = 不调模型，直接规则模板卡。
 import { buildTckb } from '../../tck/bundler.mjs';
 import { ROOT_CLASS } from '../../tck/gate.mjs';
 
@@ -65,7 +67,7 @@ export function buildWritePrompt({ topic, facts, nowText }) {
 3. 必须 export default 一个函数组件；根容器 className 逐字为：${ROOT_CLASS}
 4. 按钮只用 <Action>，动作写在 defineSlots 的 actions.defaultValue 里，action 只能是 'chat.composer.fill'；payload.text 是一句完整、可直接发送的追问，带上时间和具体内容。
 5. 禁止：window/document/fetch/定时器/存储/eval/dangerouslySetInnerHTML/<a>/<iframe>/<script>/<form>；不写注释。
-6. 只用素材里出现过的事实，不编造；name 是判断句（≤20 字）；summary ≤80 字且含素材里的具体时间或数字（素材没有就不写数字）。
+6. 只用素材里出现过的事实，不编造；分清谁说的："助手："开头的是建议，不等于用户已决定或已做；没有证据的事不写成"没做/没核实"，写"还没看到结论"；name 是判断句（≤20 字）；summary ≤80 字且含素材里的具体时间或数字（素材没有就不写数字）。
 7. 版式自由发挥（列表/对比/进度/时间线都可以），用 Tailwind 类；颜色从 sky/teal/amber/rose/slate 里选一个主色；同时写 dark: 变体。
 ## 正例
 \`\`\`tsx
@@ -73,6 +75,32 @@ ${EXAMPLE}
 \`\`\`` },
     { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n题目：${topic.title}\n为什么今天说：${topic.why || ''}\n类型：${topic.kind || ''}\n\n## 素材（只能用这些事实）\n${lines.join('\n') || '（无）'}` },
   ];
+}
+
+/**
+ * 事实核对（任务 ⑩）：卡里出现的 ≥2 位数字（日期、时间、金额、次数）必须能在素材原文 / 素材时间 / 当前时间 / 选题里找到。
+ * 取卡片源码里的字符串字面量与 JSX 文本；跳过 className / import / id / key / action / icon 等非展示值。
+ * 单个数字不查（"3 件事"之类低风险，查了误报多）。返回找不到的数字列表（空 = 通过）。
+ */
+export function factCheck(source, { facts = [], nowText = '', topic = {} } = {}) {
+  const corpus = new Set();
+  const addNums = (t) => { for (const m of String(t || '').matchAll(/\d+(?:\.\d+)?/g)) { corpus.add(m[0]); corpus.add(String(Number(m[0]))); } };
+  for (const f of facts) { addNums(f.text); addNums(f.occurredAt); }
+  addNums(nowText); addNums(topic.title); addNums(topic.why);
+  const shown = [];
+  const SKIP = /(className|from|import|id|key|action|icon|href|src|version|layout|type|aria-[\w-]+|data-[\w-]+)\s*[=:]\s*\{?\s*$/;
+  for (const m of String(source).matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
+    const before = source.slice(Math.max(0, m.index - 40), m.index);
+    if (SKIP.test(before) || m[2].includes('${')) continue;
+    shown.push(m[2]);
+  }
+  for (const m of String(source).matchAll(/>([^<>{}]+)</g)) shown.push(m[1]);
+  const bad = new Set();
+  for (const t of shown) for (const m of t.matchAll(/\d+(?:\.\d+)?/g)) {
+    if (m[0].replace('.', '').length < 2) continue;
+    if (!corpus.has(m[0]) && !corpus.has(String(Number(m[0])))) bad.add(m[0]);
+  }
+  return [...bad];
 }
 
 export function extractCode(content) {
@@ -116,7 +144,6 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
   const material = used.length ? used : facts.slice(0, 6);
   const errors = [];
   let access = llm;
-  if (!access) { try { access = await import('../judge/modelAccess.js'); } catch { access = null; } }
   let messages = buildWritePrompt({ topic, facts: material, nowText });
   for (let attempt = 1; access && attempt <= 2; attempt++) {
     let res; let dispatch = null;
@@ -125,7 +152,9 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
     finally { try { dispatch?.finish(); } catch {} }
     if (!res || res.ok === false || res.mocked) { errors.push('model:' + (res?.code || (res?.mocked ? 'mocked' : 'error'))); break; }
     const code = extractCode(res.content);
-    const r = await build(code, { id, ...(nodePaths ? { nodePaths } : {}) });
+    const invented = factCheck(code, { facts: material, nowText, topic });
+    const r = invented.length ? { ok: false, stage: 'factcheck', errors: [`这些数字在素材里找不到，不许编造：${invented.join('、')}`] }
+      : await build(code, { id, ...(nodePaths ? { nodePaths } : {}) });
     if (r.ok) return { ...r, basis: 'model', attempts: attempt, source: code };
     errors.push(`${r.stage}:${r.errors.join('；')}`);
     messages = [...messages, { role: 'assistant', content: res.content }, { role: 'user', content: `上面的代码没有通过检查：${r.errors.join('；')}。请修正后输出完整 TSX（只输出代码块）。` }];
@@ -142,10 +171,10 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
  * dispatchFor(phase) 每次模型调用都会被调一次（phase 如 topics / card0:1 / card0:2），须返回新的 createProviderDispatch（requestId 唯一）。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], nowText, llm, topicLlm, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
   const t0 = Date.now();
-  const { selectCardTopics } = await import('../judge/cardTopics.js');
-  const sel = await selectCardTopics({ facts, feedItems, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
+  const sel = await selectTopics({ facts, feedItems, nowText, llm: topicLlm || llm, dispatchFor, signal });
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
     return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors }

@@ -66,7 +66,7 @@ test('编排：选题 → 并行写卡，返回卡片包与依据', async () => 
   const llm = stub((a) => a.json
     ? { content: JSON.stringify({ topics: [{ title: '报销抬头还没定', why: '周五截止', factIds: ['conv:c1:m1'] }] }) }
     : { content: '```tsx\n' + SAMPLE + '\n```' });
-  const r = await generateTckCards({ facts, feedItems, llm });
+  const r = await generateTckCards({ facts, feedItems, llm, selectTopics: selectCardTopics });
   assert.equal(r.topicBasis, 'model'); assert.equal(r.cards.length, 1);
   assert.equal(r.cards[0].ok, true); assert.equal(r.cards[0].hash.length, 64);
 });
