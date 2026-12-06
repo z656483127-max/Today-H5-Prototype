@@ -289,9 +289,14 @@ export function starterSource() {
  * @param {{ topic, facts, taboos?, id, nowText?, llm?, dispatchFor?:(phase)=>any, signal?, build?, nodePaths? }} input（每次模型调用一个新派发，调用后 finish）
  * @returns {{ ok:true, hash, zip, manifest, basis:'model'|'template', attempts, errors? } | { ok:false, stage, errors }}
  */
+export const isAssistantFact = (f) => f?.kind === 'qa_reply' || /^\s*助手\s*[：:]/.test(String(f?.text ?? ''));
+
 export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths } = {}) {
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
-  const material = used.length ? used : facts.slice(0, 6);
+  // 写卡只用用户自己的话 / 任务 / 提问答复：助手回复（qa_reply，"助手："短摘）常把别的事顺嘴带进来
+  // （实测：报价单卡被并进 Q4 汇报的"周三数据才到"、助手建议的房型被写成用户需求），只在一张卡除此之外没有素材时才保留。
+  const own = used.filter((f) => !isAssistantFact(f));
+  const material = own.length ? own : used.length ? used : facts.filter((f) => !isAssistantFact(f)).slice(0, 6);
   const errors = [];
   let access = llm;
   let messages = buildWritePrompt({ topic, facts: material, nowText, taboos });

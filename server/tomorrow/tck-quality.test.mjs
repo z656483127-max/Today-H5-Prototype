@@ -258,3 +258,19 @@ test('时间口语化：素材时间按"现在"换成今天/昨天；打点时�
   const msgs = buildWritePrompt({ topic: { title: 't' }, facts: [{ id: 'f1', source: 'conversation', text: '用户：下周一回报价单', occurredAt: '2026-12-06T10:47:00Z' }], nowText: now });
   assert.match(msgs[1].content, /今天 18:47/);
 });
+
+test('防串事：写卡素材不含助手回复（除非这张卡只有助手素材）', async () => {
+  const { writeTckCard } = await import('./generate/tckCard.js');
+  const facts = [
+    { id: 'u1', kind: 'qa', source: 'conversation', text: '用户：下周一要给客户回报价单', occurredAt: '2026-12-06T11:00:05Z' },
+    { id: 'a1', kind: 'qa_reply', source: 'conversation', text: '助手：周三数据到之前报价单可以先出草稿', occurredAt: '2026-12-06T11:00:06Z' },
+  ];
+  const seen = [];
+  const llm = { complete: async ({ messages }) => { seen.push(messages.map((m) => m.content).join('\n')); return { ok: true, mocked: true }; } };
+  await writeTckCard({ topic: { title: '报价单', factIds: ['u1', 'a1'] }, facts, id: 'card.x', nowText: '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
+  assert.match(seen[0], /\[u1\]/);
+  assert.doesNotMatch(seen[0], /\[a1\]|周三数据/);
+  seen.length = 0;
+  await writeTckCard({ topic: { title: '建议', factIds: ['a1'] }, facts, id: 'card.y', nowText: '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
+  assert.match(seen[0], /\[a1\]/, '只有助手素材时保留');
+});
