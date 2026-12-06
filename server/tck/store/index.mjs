@@ -13,6 +13,9 @@ import { persistStateAtomic } from '../../../lib/atomicJson.js';
 export const TCK_STORE_VERSION = 1;
 export const HASH_PATTERN = /^[A-Za-z0-9_-]{64}$/;
 export const MAX_ZIP_BYTES = 5 * 1024 * 1024;
+export const FEEDBACK_ACTIONS = Object.freeze(['dismiss', 'done', 'useful']);
+const HIDDEN_FEEDBACK = new Set(['dismiss', 'done']); // 不想看 / 已处理：今天页不再显示，选题回避
+export const MAX_RUNS_PER_OWNER = 30;
 
 export function defaultTckDir(env = process.env) {
   return path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tck');
@@ -145,7 +148,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       }
       const key = typeof day === 'string' && day ? day : dayKey(nowMs());
       let rows = state.records
-        .filter((r) => r.ownerId === ownerId && r.dayKey === key)
+        .filter((r) => r.ownerId === ownerId && r.dayKey === key && !HIDDEN_FEEDBACK.has(r.feedback?.action))
         .reverse() // 同一时刻写入的按写入顺序新→旧（稳定排序保留该顺序）
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
       // 有批次（AI 一次生成多张）时只展示最新一批；无批次的旧记录保持原口径（全部倒序）。
@@ -153,6 +156,86 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       if (latestBatch) rows = rows.filter((r) => r.batchId === latestBatch);
       const items = rows.map(({ hash, cardId, title, createdAt, meta }) => ({ hash, cardId, title, createdAt, ...(meta ? { meta } : {}) }));
       return { ok: true, dayKey: key, items };
+    },
+
+    // 卡片反馈（管理刀 → 回喂判断刀）：本人才可反馈；dismiss/done 后今天页隐藏、后续选题回避该事。
+    feedback({ hash, ownerId, action } = {}) {
+      validateHash(hash);
+      validateOwner(ownerId);
+      if (!FEEDBACK_ACTIONS.includes(action)) return { ok: false, status: 400, code: 'tck.invalid_feedback', message: '反馈类型不合法' };
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const own = state.records.filter((r) => r.hash === hash && r.ownerId === ownerId);
+          if (!own.length) {
+            return state.records.some((r) => r.hash === hash)
+              ? { ok: false, status: 403, code: 'tck.forbidden', message: '无权反馈该卡片' }
+              : { ok: false, status: 404, code: 'tck.not_found', message: '卡片不存在' };
+          }
+          const at = new Date(nowMs()).toISOString();
+          for (const r of own) r.feedback = { action, at };
+          const persisted = persistStateAtomic(indexFile(), state);
+          if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '反馈写入失败' };
+          return { ok: true, action, at };
+        }, { waitMs: 2000 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error', message: '卡片存储暂不可用' };
+      }
+    },
+
+    // 近 N 天的反馈（给判断层回避用）：[{title, action, factIds, at}]
+    recentFeedback({ ownerId, days = 14 } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const cutoff = nowMs() - days * 86400e3;
+      const items = state.records
+        .filter((r) => r.ownerId === ownerId && r.feedback && Date.parse(r.feedback.at) >= cutoff)
+        .map((r) => ({ title: r.title, action: r.feedback.action, factIds: Array.isArray(r.meta?.factIds) ? r.meta.factIds : [], at: r.feedback.at }));
+      return { ok: true, items };
+    },
+
+    // 生成运行留痕（运维刀）：每 owner 保留最近 MAX_RUNS_PER_OWNER 条摘要（不含素材原文）。
+    logRun({ ownerId, run } = {}) {
+      validateOwner(ownerId);
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const runs = Array.isArray(state.runs) ? state.runs : [];
+          runs.push({ ownerId, at: new Date(nowMs()).toISOString(), ...run });
+          const mine = runs.filter((r) => r.ownerId === ownerId);
+          const drop = new Set(mine.slice(0, Math.max(0, mine.length - MAX_RUNS_PER_OWNER)));
+          state.runs = runs.filter((r) => !drop.has(r));
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 2000 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    runs({ ownerId } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      return { ok: true, items: (state.runs || []).filter((r) => r.ownerId === ownerId).reverse() };
+    },
+
+    // 删除本人全部卡片数据（"删除我的数据"）：记录、反馈、运行留痕；不再被任何人引用的包文件一并删除。
+    purgeOwner({ ownerId } = {}) {
+      validateOwner(ownerId);
+      if (!fs.existsSync(indexFile())) return { ok: true, removed: 0 };
+      return withFileLock(indexFile(), () => {
+        const state = readIndex();
+        const mine = state.records.filter((r) => r.ownerId === ownerId);
+        state.records = state.records.filter((r) => r.ownerId !== ownerId);
+        state.runs = (state.runs || []).filter((r) => r.ownerId !== ownerId);
+        const live = new Set(state.records.map((r) => r.hash));
+        const persisted = persistStateAtomic(indexFile(), state);
+        if (!persisted.ok) throw new Error('tck index write failed');
+        for (const h of new Set(mine.map((r) => r.hash))) if (!live.has(h)) fs.rmSync(bundleFile(h), { force: true });
+        return { ok: true, removed: mine.length };
+      }, { waitMs: 2000 });
     },
 
     // 当日已用次数（生成前预检）。

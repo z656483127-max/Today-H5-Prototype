@@ -76,3 +76,77 @@ test('事实核对：素材里没有的数字被拦，日期时间可由素材�
   assert.deepEqual(factCheck('<p>预算 3500 元，12/25 前</p>', { facts }).sort(), ['25', '3500']);
   assert.deepEqual(factCheck('<div className="text-[13px] p-4">x</div>; defineManifest({version:"0.1.0"})', { facts }), []);
 });
+
+test('判断硬闸：禁忌 / 判断层屏蔽 / 卡片反馈回避的素材不进选题，也不进写卡（含规则兜底路径）', async () => {
+  const { gateInputs, selectCardTopics } = await import('./judge/cardTopics.js');
+  const { generateTckCards } = await import('./generate/tckCard.js');
+  const facts = [
+    fact('conv:main:1', 'qa', '用户：体检报告出来了血糖偏高', '2026-12-05T01:00:00Z'),
+    fact('conv:main:2', 'qa', '用户：发票抬头写全称吗', '2026-12-05T02:00:00Z'),
+    fact('conv:main:3', 'qa', '用户：周五交季度PPT', '2026-12-05T03:00:00Z'),
+    { ...fact('task:t1', 'task', '任务：给老王回电话', '2026-12-05T03:00:00Z'), ref: { taskId: 't1' } },
+  ];
+  const feedItems = [{ id: 't1', title: '给老王回电话', decision: 'give_now', suppressed: true }];
+  const g = gateInputs({ facts, feedItems, taboos: ['体检'], avoid: [{ title: '发票', action: 'done', factIds: ['conv:main:2'] }] });
+  assert.deepEqual(g.facts.map((f) => f.id), ['conv:main:3']);
+  assert.equal(g.feedItems.length, 0);
+  // 模型被禁用 → 规则兜底；写卡只能拿到过闸素材
+  const sel = await selectCardTopics({ facts, feedItems: [{ id: 't9', title: '季度PPT', decision: 'give_now' }], taboos: ['体检'], avoid: [{ factIds: ['conv:main:2'] }], llm: { complete: async () => ({ ok: false, code: 'x' }) } });
+  assert.equal(sel.basis, 'rule');
+  assert.deepEqual(sel.gatedFacts.map((f) => f.id), ['conv:main:3', 'task:t1']);
+  let written;
+  await generateTckCards({ facts, feedItems: [], taboos: ['体检'], avoid: [{ factIds: ['conv:main:2'] }],
+    selectTopics: async (i) => ({ ...(await selectCardTopics({ ...i, llm: { complete: async () => ({ content: JSON.stringify({ topics: [{ title: '季度PPT周五交', factIds: ['conv:main:3'] }] }) }) } })) }),
+    llm: { complete: async (a) => { written = JSON.stringify(a.messages); return { ok: false, code: 'stop' }; } } });
+  assert.ok(written.includes('conv:main:3') && !written.includes('血糖') && !written.includes('conv:main:2') && !written.includes('conv:main:1'), '写卡 prompt 不含被挡素材（示例卡里的"发票"不算）');
+});
+
+test('应用服务：把今日 feed、禁忌、反馈回避交给判断层，并写运行留痕（不含素材原文）', async () => {
+  const s = store();
+  s.save({ hash: H('z'), zip: Buffer.from('z'), ownerId: 'u1', title: '旧卡', batchId: 'old', meta: { factIds: ['conv:main:9'] } });
+  s.feedback({ hash: H('z'), ownerId: 'u1', action: 'dismiss' });
+  let seen;
+  const r = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW,
+    collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    feed: async () => ({ status: 200, body: { items: [{ id: 't1', title: 'x', decision: 'skip' }] } }),
+    taboos: async () => [{ text: '体检' }],
+    generateCards: async (input) => { seen = input; return cardsOf('a')(input); } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(seen.taboos, ['体检']);
+  assert.equal(seen.feedItems[0].id, 't1');
+  assert.deepEqual(seen.avoid.map((a) => [a.title, a.action]), [['旧卡', 'dismiss']]);
+  const runs = s.runs({ ownerId: 'u1' }).items;
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1 });
+  assert.ok(!JSON.stringify(runs).includes('发票'), '留痕不含素材原文');
+});
+
+test('删除我的数据：清本人卡片记录/反馈/留痕与无人引用的包，保留他人共享包', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-purge-'));
+  const s = createTckBundleStore({ dir, now: () => NOW });
+  s.save({ hash: H('p'), zip: Buffer.from('p'), ownerId: 'u1' });
+  s.save({ hash: H('q'), zip: Buffer.from('q'), ownerId: 'u1' });
+  s.save({ hash: H('q'), zip: Buffer.from('q'), ownerId: 'u2' });
+  s.logRun({ ownerId: 'u1', run: { jobId: 'x' } });
+  const { purgeAdditionalDomains } = await import('./application/ownerPurge.js');
+  const result = purgeAdditionalDomains('u1', { STORE_DATA_DIR: path.dirname(dir) + '/' + path.basename(dir) + '-root' });
+  assert.ok(result.some((d) => d.name === 'tck'), 'purge 清单包含 tck 域');
+  assert.equal(s.purgeOwner({ ownerId: 'u1' }).removed, 2);
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('p') + '.tckb')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('q') + '.tckb')), true, '他人仍引用的包保留');
+  assert.equal(s.runs({ ownerId: 'u1' }).items.length, 0);
+  assert.equal(s.get({ hash: H('q'), ownerId: 'u2' }).ok, true);
+});
+
+test('禁忌也交给模型做语义回避，且模型换说法命中禁忌字面的题目被复核丢弃', async () => {
+  const { selectCardTopics, buildTopicPrompt } = await import('./judge/cardTopics.js');
+  const facts = [fact('conv:main:1', 'qa', '用户：最近总是睡不好', '2026-12-05T01:00:00Z'), fact('conv:main:2', 'qa', '用户：周五交PPT', '2026-12-05T02:00:00Z')];
+  const prompt = JSON.stringify(buildTopicPrompt({ facts, feedItems: [], taboos: ['失眠'] }));
+  assert.match(prompt, /不想被提起的话题[\s\S]*失眠/);
+  let sent;
+  const r = await selectCardTopics({ facts, taboos: ['失眠'], llm: { complete: async (a) => { sent = a; return { content: JSON.stringify({ topics: [
+    { title: '失眠反复出现', factIds: ['conv:main:1'] }, { title: 'PPT周五交', factIds: ['conv:main:2'] }] }) }; } } });
+  assert.match(JSON.stringify(sent.messages), /失眠/);
+  assert.deepEqual(r.topics.map((t) => t.title), ['PPT周五交']);
+  assert.ok(r.dropped.some((d) => d.reason === 'taboo'));
+});

@@ -5,6 +5,7 @@ import {managementPartition} from '../../store/managementPreferences.js';
 import {withFileLock} from '../fileLock.js';
 import {persistStateAtomic} from '../../../lib/atomicJson.js';
 import {artifactRoot} from '../generate/service.js';
+import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
 
 const jsonDomains = [
  ['feedback','TOMORROW_STATE_PATH','tomorrow-state.json'],
@@ -91,6 +92,10 @@ function purgeArtifacts(root,owner,name) {
  fs.rmSync(target,{recursive:true,force:false});return {name,removed:1};
  }catch(error){return {name,failed:true,reason:String(error.message)};}
 }
+function purgeTck(owner,env) {
+ try { const r=createTckBundleStore({dir:defaultTckDir(env)}).purgeOwner({ownerId:owner}); return {name:'tck',removed:r.removed}; }
+ catch(error){ return {name:'tck',failed:true,reason:String(error.message)}; }
+}
 export function purgeAdditionalDomains(owner,env) {
  const domains=[];
  for(const [name,key,filename] of jsonDomains){
@@ -103,5 +108,7 @@ export function purgeAdditionalDomains(owner,env) {
  domains.push(purgeSqlite(env.TOMORROW_BILLING_DB||path.join(dataDir(env),'billing.sqlite'),owner,'billing.sqlite'));
  domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));
  domains.push(purgeArtifacts(path.join(process.cwd(),'server/tomorrow/generate/artifacts'),owner,'legacy-artifacts'));
+ // TCK 今日卡：卡片包含对话原文摘录，按归属人删记录/反馈/运行留痕及无人引用的包文件
+ domains.push(purgeTck(owner,env));
  return domains;
 }

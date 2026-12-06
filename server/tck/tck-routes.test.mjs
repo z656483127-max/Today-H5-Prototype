@@ -38,6 +38,7 @@ const auth = await import(pathToFileURL(path.join(ROOT, 'server', 'p5', 'auth.js
 const { createTckBundleStore, dayKeyOf } = await import(pathToFileURL(path.join(ROOT, 'server', 'tck', 'store', 'index.mjs')).href);
 const todayRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'today', 'route.js')).href);
 const generateRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'generate', 'route.js')).href);
+const feedbackRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'feedback', 'route.js')).href);
 const bundleRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'bundle', '[hash]', 'route.js')).href);
 
 const ACTOR = 'demo-operator';
@@ -170,6 +171,32 @@ test('bundle：本人取包 → zip 字节；他人 → 403；不存在/非法�
     assert.equal(invalid.status, 404);
     const unauthorized = await bundleRoute.GET(mk('GET', '/api/tomorrow/tck/bundle/' + hash, { token: null }), pHash(hash));
     assert.equal(unauthorized.status, 401);
+  } finally {
+    process.env.TCK_CARD = '0';
+  }
+});
+
+test('feedback：本人卡反馈后今天页隐藏、近期反馈可读；他人 403；非法动作 400；不存在 404；开关关 404；运行留痕可查', async () => {
+  const off = await feedbackRoute.tckFeedback(mk('POST', '/api/tomorrow/tck/feedback', { body: {} }), { tckEnabled: () => false, ownerSession: () => { throw new Error('不得触碰'); } });
+  assert.equal(off.status, 404);
+  process.env.TCK_CARD = '1';
+  try {
+    const store = createTckBundleStore({ dir: STORE_DIR }); // 不设上限：前面用例已用掉当日配额
+    const mine = H64('f1'); const other = H64('f2');
+    store.save({ hash: mine, zip: Buffer.from('m'), ownerId: ACTOR, title: '发票抬头', batchId: 'fb1', meta: { factIds: ['conv:main:1'] } });
+    store.save({ hash: other, zip: Buffer.from('o'), ownerId: 'other-owner', batchId: 'fb2' });
+    const bad = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: mine, action: 'explode' } })));
+    assert.equal(bad.status, 400);
+    const forbidden = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: other, action: 'dismiss' } })));
+    assert.equal(forbidden.status, 403);
+    assert.equal((await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: H64('zz'), action: 'done' } })))).status, 404);
+    const ok = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: mine, action: 'done' } })));
+    assert.equal(ok.status, 200); assert.equal(ok.body.action, 'done');
+    assert.ok(!store.list({ ownerId: ACTOR }).items.some((i) => i.hash === mine), '已处理的卡今天页不再显示');
+    assert.deepEqual(store.recentFeedback({ ownerId: ACTOR }).items.map((x) => [x.title, x.action, x.factIds]), [['发票抬头', 'done', ['conv:main:1']]]);
+    store.logRun({ ownerId: ACTOR, run: { jobId: 'j1', topicBasis: 'model' } });
+    const runs = await json(await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today?view=runs')));
+    assert.equal(runs.body.object, 'tckRuns'); assert.equal(runs.body.items[0].jobId, 'j1');
   } finally {
     process.env.TCK_CARD = '0';
   }

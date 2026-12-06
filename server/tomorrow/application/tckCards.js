@@ -1,6 +1,6 @@
 // TCK 今日卡生成主流程（应用服务 L4，任务 ⑩）。七刀对位：
 //   采集 server/tck/sources（三源 collectFacts）→ 分类 classifyFacts（本文件：角色标注/去旧/去已完成/按时间排序）
-//   → 判断 judge/cardTopics（AI 选题，经读取模型 readModels/tckGeneration L3 转交）
+//   → 判断 judge/cardTopics（规则硬闸：判断层屏蔽/压制项 + 用户禁忌 + 卡片反馈回避；再 AI 选题，经读取模型 readModels/tckGeneration L3 转交）
 //   → 生成 generate/tckCard（AI 写卡 → 事实核对 → 闸门 → 打包；不过重写 1 次 → 规则模板卡）
 //   → 存储 server/tck/store（指纹去重、归属人、每日上限、批次）→ 呈现（/api/tomorrow/tck/* + public/tck/today-tck.js）。
 // 同步执行（单次约 5–15 秒）；同一 actor 同时只跑一个（进程内互斥），并发请求返回 409。
@@ -9,6 +9,8 @@ import { modelNowText, businessDayKey } from '../businessDay.js';
 import { createProviderDispatch } from '../billing/providerDispatch.js';
 import { tckModelPorts } from '../readModels/tckGeneration.js';
 import { generateTckCards } from '../generate/tckCard.js';
+import { readTodayFeed } from './feed.js';
+import { mergedTabooEntries } from './taboos.js';
 
 export const MAX_FACT_AGE_DAYS = 14;
 export const ASSISTANT_TEXT_MAX = 160;
@@ -45,6 +47,20 @@ export function classifyFacts(facts = [], { now = Date.now() } = {}) {
   return out.sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0));
 }
 
+async function judgeContext(actor, deps, store) {
+  let feedItems = [], taboos = [], avoid = [];
+  try { const f = deps.feed ? await deps.feed(actor) : readTodayFeed(actor, null); feedItems = f?.status === 200 ? (f.body.items || []) : []; } catch {}
+  try { taboos = (deps.taboos ? await deps.taboos(actor) : mergedTabooEntries(actor)).map((t) => t.text).filter(Boolean); } catch {}
+  try { const fb = store.recentFeedback?.({ ownerId: actor }); avoid = fb?.ok ? fb.items.filter((x) => x.action !== 'useful') : []; } catch {}
+  return { feedItems, taboos, avoid, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length } };
+}
+
+/** 运维留痕：写入卡片存储的运行记录 + 一行结构化日志（不含素材原文）。失败不影响生成。 */
+function trace(store, actor, run) {
+  try { store.logRun?.({ ownerId: actor, run }); } catch {}
+  try { console.info('[tck.run] ' + JSON.stringify({ actor: String(actor).slice(0, 8) + '…', ...run, sourceRuns: undefined })); } catch {}
+}
+
 /**
  * 生成今日卡并入库。deps：{ collectFacts, store, generateCards, ports, now, env }（测试注入）。
  * @returns {{status:number, body:object}}
@@ -67,18 +83,24 @@ export async function generateTodayTckCards(actor, deps = {}) {
     if (!facts.length) return { status: 422, body: { object: 'error', code: 'tck.no_facts', message: '没有可用于生成卡片的素材（先聊两句再生成）', sourceRuns: collected.sourceRuns } };
     const jobId = randomUUID().replace(/-/g, '').slice(0, 16);
     const day = businessDayKey(now);
+    const t0 = Date.now();
+    // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）
+    const ctx = await judgeContext(actor, deps, store);
     const generate = deps.generateCards || generateTckCards;
-    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: [], nowText: modelNowText(now),
+    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, nowText: modelNowText(now),
       dispatchFor: (phase) => createProviderDispatch({ actor, requestId: 'tck:' + jobId + ':' + phase, dimension: 'chat_runs', units: 1, env }),
       idFor: (t, i) => 'card.tck.' + day + '.' + i });
     const built = (r.cards || []).filter((c) => c.ok);
+    trace(store, actor, { jobId, ms: Date.now() - t0, topicBasis: r.topicBasis || null, model: r.model?.code || (r.model?.ok ? 'ok' : null),
+      topics: (r.topics || []).length, cards: (r.cards || []).map((c) => ({ ok: !!c.ok, basis: c.basis || null, errors: (c.errors || []).map((e) => String(e).slice(0, 160)).slice(0, 3) })),
+      facts: facts.length, gate: ctx.stats, sourceRuns: (collected.sourceRuns || []).map(({ name, ok, count, error }) => ({ name, ok, count, ...(error ? { error: String(error).slice(0, 120) } : {}) })) });
     if (!built.length) {
       const code = (r.topics || []).length ? 'tck.bundle_failed' : 'tck.no_topic';
       return { status: 422, body: { object: 'error', code, message: code === 'tck.no_topic' ? '今天没有值得提醒的事' : '卡片未通过检查', topicBasis: r.topicBasis, sourceRuns: collected.sourceRuns } };
     }
     const items = []; let quota = usage;
     for (const c of built) {
-      const meta = { why: clip(c.topic?.why, 160), kind: c.topic?.kind || null, basis: c.basis, ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
+      const meta = { why: clip(c.topic?.why, 160), kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
       let saved;
       try { saved = store.save({ hash: c.hash, zip: c.zip, ownerId: actor, cardId: c.manifest?.id ?? null, title: clip(c.manifest?.name || c.topic?.title, 200), batchId: jobId, meta }); }
       catch { saved = { ok: false, status: 503, code: 'tck.store_error' }; }

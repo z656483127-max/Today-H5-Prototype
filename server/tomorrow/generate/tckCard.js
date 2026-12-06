@@ -171,12 +171,13 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
  * dispatchFor(phase) 每次模型调用都会被调一次（phase 如 topics / card0:1 / card0:2），须返回新的 createProviderDispatch（requestId 唯一）。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
-  const sel = await selectTopics({ facts, feedItems, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  const sel = await selectTopics({ facts, feedItems, taboos, avoid, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
-    const r = await writeTckCard({ topic, facts, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
+    const r = await writeTckCard({ topic, facts: allowed, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
     return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors }
       : { topic, ok: false, errors: r.errors };
   }));

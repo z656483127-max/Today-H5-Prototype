@@ -12,12 +12,27 @@ const PASS_DECISIONS = new Set(['give_now', 'give_brief', 'keep', 'reform']);
 
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 
-/** ① 规则硬闸：只把可以说的素材交给模型。被屏蔽/压制/跳过的任务及其关联素材一律不进。 */
-export function gateInputs({ facts = [], feedItems = [] } = {}) {
+const norm = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
+/** 禁忌命中：禁忌文本（≥2 字）出现在素材里即算命中（禁忌通常是话题/任务名，宁可多挡）。 */
+export function hitsTaboo(text, taboos = []) {
+  const t = norm(text);
+  return taboos.some((x) => { const k = norm(typeof x === 'string' ? x : x?.text); return k.length >= 2 && t.includes(k); });
+}
+
+/**
+ * ① 规则硬闸（模型不可推翻）：只把可以说的素材交给模型。
+ * - 判断层屏蔽/压制/跳过/丢弃的任务及其素材不进；
+ * - 命中用户禁忌（不再提醒 / 屏蔽链）的素材不进；
+ * - 用户对卡片反馈过"不想看/已处理"的那件事（avoid.factIds）的素材不进。
+ */
+export function gateInputs({ facts = [], feedItems = [], taboos = [], avoid = [] } = {}) {
   const blockedTasks = new Set(feedItems.filter((i) => i && (i.suppressed === true || i.decision === 'skip' || i.decision === 'drop')).map((i) => String(i.id)));
+  const avoidFacts = new Set(avoid.flatMap((a) => (Array.isArray(a?.factIds) ? a.factIds.map(String) : [])));
   const okFacts = facts.filter((f) => f && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim()
-    && !(f.kind === 'task' && blockedTasks.has(String(f.ref?.taskId ?? f.id.replace(/^task:/, '')))));
-  const okItems = feedItems.filter((i) => i && !blockedTasks.has(String(i.id)) && PASS_DECISIONS.has(i.decision));
+    && !(f.kind === 'task' && blockedTasks.has(String(f.ref?.taskId ?? f.id.replace(/^task:/, ''))))
+    && !avoidFacts.has(f.id) && !hitsTaboo(f.text, taboos));
+  const okItems = feedItems.filter((i) => i && !blockedTasks.has(String(i.id)) && PASS_DECISIONS.has(i.decision)
+    && !avoidFacts.has('task:' + i.id) && !hitsTaboo(i.title || i.name, taboos));
   return { facts: okFacts, feedItems: okItems };
 }
 
@@ -34,7 +49,8 @@ export function ruleTopics(feedItems = [], facts = []) {
   });
 }
 
-export function buildTopicPrompt({ facts, feedItems, nowText }) {
+export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos = [] }) {
+  const tabooText = taboos.map((t) => clip(typeof t === 'string' ? t : t?.text, 30)).filter(Boolean).slice(0, 30);
   const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => `[${f.id}] (${f.kind || f.source}${f.occurredAt ? ' · ' + f.occurredAt.slice(0, 16).replace('T', ' ') : ''}) ${clip(f.text, MAX_FACT_CHARS)}`);
   const items = feedItems.slice(0, 20).map((i) => `[task:${i.id}] ${clip(i.title || i.name || i.result?.title, 80)}（判断：${i.decision}）`);
   return [
@@ -49,7 +65,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText }) {
 2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
 3. "助手："开头的素材是建议，不代表用户已决定；title 是一句判断（≤20 字），不是标签；why 说清为什么今天值得说（≤60 字）。
 只输出 JSON：{"topics":[{"title":"","why":"","kind":"unresolved|commitment|recurring|changed","factIds":["..."]}]}` },
-    { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n\n## 素材\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
+    { role: 'user', content: `现在：${nowText || new Date().toISOString()}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoid.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoid.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}\n\n## 素材\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];
 }
 
@@ -80,23 +96,26 @@ function parseJson(content) {
  * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatchFor?:(phase:string)=>any, signal?:AbortSignal }} input
  * dispatchFor：每次模型调用新建一个计费派发（providerDispatch 同一派发内同 phase 不可二次调用），调用后 finish() 结算。
  */
-export async function selectCardTopics({ facts = [], feedItems = [], nowText, llm, dispatchFor = null, signal } = {}) {
-  const gated = gateInputs({ facts, feedItems });
-  const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), model: { ok: false, code } });
-  if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], model: { ok: false, code: 'no_input' } };
+export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], nowText, llm, dispatchFor = null, signal } = {}) {
+  const gated = gateInputs({ facts, feedItems, taboos, avoid });
+  // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由兜底路径进卡
+  const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), gatedFacts: gated.facts, model: { ok: false, code } });
+  if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], gatedFacts: [], model: { ok: false, code: 'no_input' } };
   let access = llm;
   if (!access) { try { access = await import('./modelAccess.js'); } catch { return fallback('model_unavailable'); } }
   let res; let dispatch = null;
   try {
     dispatch = dispatchFor ? dispatchFor('topics') : null;
-    res = await access.complete({ messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText }), json: true, temperature: 0.3, maxTokens: 800, dispatch, signal });
+    res = await access.complete({ messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos }), json: true, temperature: 0.3, maxTokens: 800, dispatch, signal });
   } catch (e) { return fallback('model_error'); } finally { try { dispatch?.finish(); } catch {} }
   if (!res || res.ok === false) return fallback(res?.code || 'model_error');
   if (res.mocked) return fallback('model_mocked');
   const parsed = parseJson(res.content);
   if (!parsed) return fallback('model_bad_json');
   const v = validateTopics(parsed, gated);
+  // 禁忌复核（模型可能换说法绕开字面过滤；题目字面命中禁忌一律丢弃）
+  v.topics = v.topics.filter((t) => { const hit = hitsTaboo(t.title + ' ' + (t.why || ''), taboos); if (hit) v.dropped.push({ title: t.title, reason: 'taboo' }); return !hit; });
   // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才兜底
   if (!v.topics.length && v.dropped.length) return { ...fallback('model_all_invalid'), dropped: v.dropped };
-  return { ok: true, basis: 'model', topics: v.topics, dropped: v.dropped, model: { ok: true } };
+  return { ok: true, basis: 'model', topics: v.topics, dropped: v.dropped, gatedFacts: gated.facts, model: { ok: true } };
 }
