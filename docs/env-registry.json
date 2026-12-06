@@ -486,6 +486,13 @@
       "documented": true
     },
     {
+      "name": "TCK_NODE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "TCK 打包依赖目录（esbuild/tailwind 等），缺省用项目 node_modules",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASK_LOG_PATH",
       "category": "storage-path",
       "default": null,

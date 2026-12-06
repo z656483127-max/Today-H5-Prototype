@@ -16,13 +16,19 @@
     "test:tck": "node --test server/tck/actions.test.mjs"
   },
   "dependencies": {
+    "@tailwindcss/node": "4.3.5",
+    "acorn": "8.19.0",
     "bcryptjs": "3.0.3",
+    "esbuild": "0.25.12",
+    "lucide-react": "1.88.0",
     "next": "^15.5.10",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
+    "tailwindcss": "4.3.5",
     "zod": "3.24.1"
   },
   "p5TestFiles": [
+    "server/tck/tck.test.mjs",
     "server/tomorrow/audit-p1a.test.mjs",
     "server/tomorrow/ds-p1-backup-restore.test.mjs",
     "scripts/backup-concurrency.test.mjs",

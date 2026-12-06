@@ -2,7 +2,7 @@
 // Action / defineManifest / defineSlots / useResolvedSlots / useTheme（其余 API 无证据，不实现）。
 // 由宿主注册为单例（globalThis.__TCK_HOST_DEPS__.tck），卡片经 import map 拿到同一实例。
 import React, { createContext, useContext, createElement } from 'react';
-import { normalizeManifest, TCK_ABI_VERSION, TCK_MANIFEST_VERSION } from './manifest.js';
+import { normalizeManifest, TCK_ABI_VERSION, TCK_MANIFEST_VERSION } from './manifest.mjs';
 
 export { TCK_ABI_VERSION, TCK_MANIFEST_VERSION };
 export const ACTION_WHITELIST = Object.freeze(['chat.composer.fill', 'web.open', 'connector.navigate']);

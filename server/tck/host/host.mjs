@@ -5,8 +5,8 @@
 import React, { createElement, Component } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
-import * as runtime from '../runtime/index.js';
-import { TCKB_FORMAT, TCK_ABI_VERSION } from '../runtime/manifest.js';
+import * as runtime from '../runtime/index.mjs';
+import { TCKB_FORMAT, TCK_ABI_VERSION } from '../runtime/manifest.mjs';
 
 const deps = (globalThis.__TCK_HOST_DEPS__ ||= {});
 deps.react ||= React; deps['react/jsx-runtime'] ||= ReactJsxRuntime; deps.tck ||= runtime;

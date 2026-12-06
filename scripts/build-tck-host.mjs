@@ -21,7 +21,7 @@ const themeVars = [...themeCss.matchAll(/^\s*(--[a-z0-9-]+(?:\\.[0-9]+)?[a-z0-9-
   .filter(([, k]) => !k.startsWith('--spacing') && !k.includes('*'))
   .map(([, k, v]) => `${k}:${v.trim()};`).join('') + '--spacing:calc(0.25 * var(--tck-rem, 16px));';
 await esbuild.build({
-  entryPoints: [path.join(root, 'server/tck/host/host.js')], bundle: true, format: 'esm', target: 'es2022',
+  entryPoints: [path.join(root, 'server/tck/host/host.mjs')], bundle: true, format: 'esm', target: 'es2022',
   outfile: path.join(out, 'host.mjs'), nodePaths, minify: true, legalComments: 'none',
   define: { 'process.env.NODE_ENV': '"production"', __TCK_THEME_VARS__: JSON.stringify(themeVars) }, logLevel: 'warning',
 });
