@@ -1,5 +1,6 @@
 import { extractFacts } from '../memoryExtract.js';
 import { addPending, extractRelations } from '../extractStore.js';
+import { withoutKnownFacts } from '../memory/extractConfirmation.js';
 import { candidatePipelineEnabled } from '../candidatePipeline.js';
 // L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
 import { complete } from '../judge/modelAccess.js';
@@ -95,10 +96,12 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
     }
     const { mode, llmImplemented, note, fallbackCode, fallbackReason } = extracted;
     const metadata = { mode, llmImplemented, note, fallbackCode, fallbackReason };
-    if (!Array.isArray(extracted.facts) || !extracted.facts.length) {
+    // 已在记忆里的说法不再进候选（NOOP），避免让用户反复确认已知的事
+    const fresh = withoutKnownFacts(actor, extracted.facts).facts;
+    if (!Array.isArray(fresh) || !fresh.length) {
       return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
     }
-    const saved = addPending(actor, extracted.facts, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
+    const saved = addPending(actor, fresh, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
     // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
     // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
     let relationAdds = 0;
@@ -122,8 +125,9 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
     try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
     extractFacts({ actor, text }, structuredExtractRequest).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
-      if (extracted?.ok && Array.isArray(extracted.facts) && extracted.facts.length) {
-        const saved = addPending(actor, extracted.facts, { originText: text });
+      const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
+      if (fresh.length) {
+        const saved = addPending(actor, fresh, { originText: text });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
       }
     }).catch(() => {});

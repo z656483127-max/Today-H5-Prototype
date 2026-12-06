@@ -10,6 +10,8 @@ import { getPersona } from '../persona.js';
 import { prepareReply } from './reply.js';
 import { modelNowText } from '../businessDay.js';
 import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
+import { isOpenTask, sortOpenTasks } from '../taskOpen.js';
+import { localTimeText } from '../businessDay.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -129,9 +131,33 @@ function loadOwnerAskContext(actor, conversationId) {
   return null;
 }
 
+// 对话出口的任务视图（cc 2026-12-06 全链审计）：任务存储里有、对话里看不到 = 断点——新开对话问
+// "我明天要做什么"，助手只能说"看不到你的任务清单"。这里给最多 8 条未完成任务（与今天卡片同一口径），
+// 只读；改/删仍走任务页。读失败 = 不注入（不影响对话）。
+export const TASK_CONTEXT_LIMIT = 8;
+export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT) {
+  const open = sortOpenTasks((Array.isArray(tasks) ? tasks : []).filter(isOpenTask)).slice(0, limit);
+  if (!open.length) return null;
+  const lines = open.map((t) => {
+    const name = String(t.name || t.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!name) return null;
+    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? localTimeText(Number(t.dueAt)) : '';
+    const tags = [due ? '截止 ' + due : '', t.disposition === 'deferred' ? '已延后' : ''].filter(Boolean).join('，');
+    return '- ' + name + (tags ? '（' + tags + '）' : '');
+  }).filter(Boolean);
+  if (!lines.length) return null;
+  return '【他在任务页的未完成事项（按截止先后，只读）】\n' + lines.join('\n') +
+    '\n问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答；清单里没有的别编。改时间或删除你做不了，告诉他在任务页点「完成」或「延后」。';
+}
+function loadOwnerTaskContext(actor) {
+  try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })); }
+  catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
+}
+
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext });
+  const taskContext = replay ? null : loadOwnerTaskContext(actor);
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext });
 }

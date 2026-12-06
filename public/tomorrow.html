@@ -11463,6 +11463,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(m){ return { kind:"fact", fact: m[1].trim() }; }
     return null;
   }
+  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）：分流口径收归服务端 composerRoute（/api/tomorrow/intent）；本地 wantsPlan 只作断网/超时兜底 */ var local = function(){ return wantsPlan(t) ? "plan" : "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? r.data.route : local(); }), new Promise(function(res){ setTimeout(function(){ res(local()); }, 2500); })]).catch(local); }
   function wantsPlan(t){
     var intent = t.trim();
     if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
@@ -11478,17 +11479,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
        → 交给服务器：服务器会判断该不该追问（clarify.asks）或直接生成，前端不要劫持。 */
     if(/(周报|月报|季度报告|PPT|ppt|幻灯片|演示文稿|报告|文档|清单|总结|纪要|表格|可视化|汇报|方案)/.test(t)){ return false; }
     /* cc 2026-12-06 真机：推荐/咨询/闲聊/情绪且无显式提醒 → 聊天（「推荐个下午茶零食」曾因"下午"进草案）；只有时间词不算任务，须时间+具体动作（服务端 intentRouter 同口径子集，不用后行断言兼容旧 Safari） */
-    var explicitTask = /(提醒我|提醒一下|叫我起|喊我起|叫醒我|定个闹钟|记得|别忘|待办|建个?任务|加个?任务|建个?提醒)/.test(t); if(/^(?:帮我)?(?:取消|删掉|删除|撤销|撤掉)/.test(t)){ return false; }
+    var explicitTask = /(提醒我|提醒一下|叫我起|喊我起|叫醒我|定个闹钟|记得|别忘|待办|建个?任务|加个?任务|建个?提醒)/.test(t); if(!/^(?:请)?(?:提醒我|记得)/.test(t) && /(取消|删掉|删除|撤销|撤掉|撤了)/.test(t)){ return false; }
     if(!explicitTask && /(推荐|介绍|讲讲|聊聊|说说|解释|翻译|建议|意见|怎么样|好不好|去哪|哪里|哪儿|哪个|哪家|什么|为什么|怎么|如何|好累|好烦|累死|心情|开心|难过|郁闷|无聊)/.test(t)){ return false; }
     return explicitTask || /帮我/.test(t) || (/(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|周末|月底|\d{1,2}\s*[点:：时])/.test(t) && /(开会|会议|有会|提交|上交|交报告|交材料|交作业|交钱|交费|报销|缴费|付款|转账|预约|体检|复查|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|截止|上线|搬家|报名|签到|买|订|寄|约|送|取快递|取件|取药|取钱|还款|还钱|还书|接孩子|接娃|接机|接人|见面|见客户|拜访|出发|去|回|办|看医生|看牙|理发|洗车|年检|聚餐|吃饭|家长会|生日|安排|发)/.test(t));
   }
   function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
-    if(mi){ return doMemoryIntent(mi); }
+    if(mi){ return doMemoryIntent(mi, text); }
     /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
     var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
-    return (!qaAnswer && wantsPlan(text)) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
+    return (qaAnswer ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -11604,18 +11605,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text, turnId); });
     wrap.appendChild(btn);
   }
-  function doMemoryIntent(mi){
+  function doMemoryIntent(mi, said){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; /* DSH 审计⑥：指令轮由服务端落进会话账本 */
     var b = botBubble();
     if(mi.kind === "fact"){
       if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
-      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的" }).then(function(r){
+      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
         if(!r.ok){ var m = "没记上：" + apiErr(r) + "。什么都没改。"; b.done(m, "记住：" + mi.fact); return m; }
         var t = "记下了：「" + mi.fact + "」。已进记忆页，标了来源（你说的 · 未核实），版本 v1。";
         b.done(t); logActivity("记忆 · 记下一条事实"); refreshMain(["page-memory"]); return t;
       });
     }
     if(!mi.topic){ b.done("哪件事以后别再提？说一下名字，我转进禁忌区（不删除，可恢复）。"); return Promise.resolve("哪件事以后别再提？"); }
-    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提" }).then(function(r){
+    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提", turn: cmdTurn }).then(function(r){
       if(!r.ok){ var m = "没转成禁忌：" + apiErr(r) + "。什么都没改。"; b.done(m, mi.topic + "别再提了"); return m; }
       var t = "好，「" + mi.topic + "」转进禁忌区了——不删除，只是以后不拿它打扰你；想恢复，去记忆页点「恢复提醒」。";
       b.done(t); logActivity("记忆 · 把「" + mi.topic + "」转入禁忌"); refreshMain(["page-memory","page-today"]); return t;
@@ -12043,9 +12044,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(r.ok){
         st.status = decision === "approved" ? "saved" : "rejected"; st.note = "";
         if(decision === "approved"){
-          st.note = "已建成任务（" + (r.data.taskId || "") + "），在任务页能看到";
+          st.note = "已建成任务「" + ((st.draft && st.draft.title) || "") + "」，在任务页能看到";
           logActivity("任务 · 新建「" + ((st.draft && st.draft.title) || "") + "」");
-          showToast("任务已建，在任务页能看到");
+          showToast("任务已建，在任务页能看到"); /* 链路审计 cc 12-06：没订阅推送时到点提醒到不了手机，当场说清楚而不是静默 */ (navigator.serviceWorker && window.PushManager ? navigator.serviceWorker.getRegistration().then(function(g){ return g && g.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(sub){ if(!sub && st.status === "saved"){ st.note += "。要到点收到通知，去「我的」打开「订阅推送」" + (/iP(hone|ad)/.test(navigator.userAgent) && !navigator.standalone ? "（iPhone 需先在 Safari 里「添加到主屏幕」，再从主屏打开）" : ""); renderPlanCard(st); } }).catch(function(){});
           refreshMain(["page-tasks","page-today"]);
         }
         renderPlanCard(st); return;

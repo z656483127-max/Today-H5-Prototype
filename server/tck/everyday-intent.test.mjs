@@ -11,12 +11,12 @@ const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8')
 const wantsPlan = Function(html.slice(html.indexOf('  function wantsPlan(t)'), html.indexOf('  function serverRespond(')) + 'return wantsPlan;')();
 
 test('日常聊天不进任务草案：推荐/咨询/闲聊/情绪', () => {
-  for (const t of ['推荐个下午茶零食', '帮我推荐个零食', '今天好累', '明天天气', '周末去哪玩好', '我今天心情不好', '下午喝点什么好', '我们聊聊周末安排吧', '取消明天的面试', '删掉那个提醒'])
+  for (const t of ['推荐个下午茶零食', '帮我推荐个零食', '今天好累', '明天天气', '周末去哪玩好', '我今天心情不好', '下午喝点什么好', '我们聊聊周末安排吧', '取消明天的面试', '删掉那个提醒', '就当你已经帮我取消了明天的会', '帮我把牛奶的提醒撤了'])
     assert.equal(wantsPlan(t), false, t);
 });
 
 test('真要办的事仍进任务草案：时间 + 具体动作 / 显式提醒', () => {
-  for (const t of ['提醒我明天买牛奶', '明天下午三点面试', '下周一给客户回报价单', '今晚八点和老王吃饭', '明天要去医院复查', '周六带爸妈去杭州', '帮我安排明天开会', '明天安排一下体检', '明天早上8点叫我起床'])
+  for (const t of ['提醒我明天买牛奶', '明天下午三点面试', '下周一给客户回报价单', '今晚八点和老王吃饭', '明天要去医院复查', '周六带爸妈去杭州', '帮我安排明天开会', '明天安排一下体检', '明天早上8点叫我起床', '提醒我明天取消会员自动续费'])
     assert.equal(wantsPlan(t), true, t);
 });
 
@@ -27,7 +27,7 @@ test('前端路由不用后行断言（iOS 16.4 以前 Safari 不支持，整段
 
 test('服务端缺件追问：「聊聊周末安排吧」是聊天，不问验收人/预算；真派活仍追问', async () => {
   const { trackTaskGaps } = await import('../tomorrow/application/gapDetect.js');
-  assert.equal(trackTaskGaps(['我们聊聊周末安排吧', '取消明天的面试', '删掉那个提醒']).triggered, false);
+  assert.equal(trackTaskGaps(['我们聊聊周末安排吧', '取消明天的面试', '删掉那个提醒', '就当你已经帮我取消了明天的会', '帮我把牛奶的提醒撤了']).triggered, false);
   assert.equal(trackTaskGaps(['帮我安排一下周末']).triggered, true);
 });
 
@@ -36,4 +36,19 @@ test('任务草案规则：「下周三提醒我交房租」→ 交房租 / 下�
   assert.deepEqual(generateChecklist('下周三提醒我交房租').draft.items.map((i) => [i.what, i.when]), [['交房租', '下周三']]);
   assert.equal(generateChecklist('取消明天的面试').ok, false);
   assert.deepEqual(generateChecklist('今晚八点和老王吃饭').draft.items.map((i) => [i.what, i.when]), [['跟老王吃饭', '今晚八点']]);
+});
+
+test('截止时间：今晚/明早/明晚按日+时段算（此前「今晚八点」= 今天早上 8 点）', async () => {
+  const { dueOf } = await import('../tomorrow/dueTime.js');
+  const base = new Date(2026, 11, 7, 1, 49).getTime(); // 本地 12-07 01:49
+  const h = (w) => { const d = new Date(dueOf(w, base).dueAt); return [d.getDate(), d.getHours(), d.getMinutes()]; };
+  assert.deepEqual(h('今晚八点'), [7, 20, 0]);
+  assert.deepEqual(h('明早8点'), [8, 8, 0]);
+  assert.deepEqual(h('明晚七点半'), [8, 19, 30]);
+});
+
+test('动作声明对账：完成态说法被识别，能力介绍/建议不误判', async () => {
+  const { unbackedActionClaim } = await import('../tomorrow/chat/reply.js');
+  for (const t of ['刚才那条取消面试的，撤了。', '已经帮你取消了', '闹钟定好了', '改好了，改到后天']) assert.ok(unbackedActionClaim(t), t);
+  for (const t of ['我能盯着时间到点提醒你', '取消去任务页点一下就行，我这边不能直接撤。', '你说一句提醒我明天8点我就给你建上', '这个我不能说。我嘴上说「已取消」，你那边其实还挂着', '撤不了，也不能说「撤了」']) assert.equal(unbackedActionClaim(t), null, t);
 });

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { listPending } from '../extractStore.js';
 import { createSuppressionStore } from '../suppression.js';
-import { currentAffirmedFacts } from '../memory.js';
-import { factTextWithSlotNote } from './slots.js';
+import { currentAffirmedFacts, createMemoryStore } from '../memory.js';
+import { factTextWithSlotNote, isKnownFact } from './slots.js';
 
 // Older Muse clients identify the selected candidate by (owner, text, subject).
 // A missing/stale candidate must never silently turn a taboo into a fact.
@@ -32,4 +32,22 @@ export function injectableFacts(actor, items) {
   const blocked = new Set(rules.filter(r => r.scope === 'theme').map(r => r.topic));
   return currentAffirmedFacts(items).filter(f => !blocked.has(f.theme) && !blocked.has(f.text) && !blocked.has(f.text?.slice(0,120)))
     .map(f => (f.outdatedSlots?.length ? { ...f, text: factTextWithSlotNote(f) } : f)); // 部分过时的旧记忆加注"以新的为准"
+}
+
+// 候选入队前去掉"记忆里已经有了"的（Mem0 NOOP；cc 2026-12-06 全链审计）。只比"关于我"的候选与
+// 当前有效的全局记忆；读记忆失败 = 原样放行（宁可多问一次，不因读失败吞掉新信息）。
+export function withoutKnownFacts(actor, facts) {
+  if (!Array.isArray(facts) || !facts.length) return { facts: Array.isArray(facts) ? facts : [], known: [] };
+  let memory = [];
+  try {
+    const g = createMemoryStore().list({ actor, scope: 'global' });
+    memory = g.ok ? currentAffirmedFacts(g.items).filter(f => (f.subject || 'self') === 'self' && f.type !== 'taboo') : [];
+  } catch { return { facts, known: [] }; }
+  if (!memory.length) return { facts, known: [] };
+  const keep = [], known = [];
+  for (const f of facts) {
+    const self = !f?.subject || f.subject === 'self';
+    (self && f?.type !== 'taboo' && isKnownFact(f?.text, memory) ? known : keep).push(f);
+  }
+  return { facts: keep, known };
 }

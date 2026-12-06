@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { memoryRequest } from '@/server/tomorrow/memoryHttp';
 import { normalizeMemoryError } from '@/server/tomorrow/errorEnvelope';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { recordCommandTurn } from '@/server/tomorrow/application/messages';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 // W2-B：错误信封统一。memoryHttp 旧形状（401/403 缺 code、裸码 not_found/conflict、无效 JSON 缺 message）
@@ -37,5 +38,15 @@ export async function POST(r){
     await emit(EVENTS.MEMORY_CONFIRMED, { actor: (sess && sess.ok && sess.actor) || null, text: String((body && body.text) || '').slice(0, 120), at: Date.now() });
   } catch (_) { /* 动力学失败不影响记忆写入 */ }
   const session=ownerWriteSession(r);if(!session.ok)return session.response;
-  return normalize(await memoryRequest(r,'POST'));
+  const turnBody = await r.clone().json().catch(() => null);
+  const res = await normalize(await memoryRequest(r,'POST'));
+  if (!res.ok || !turnBody || !turnBody.turn) return res;
+  // 「记住：X」指令轮落进会话账本（DSH 审计 ⑥）：回执由服务端拼，不收客户端文案
+  const json = await res.clone().json().catch(() => null);
+  const fact = json && (json.fact || json.item);
+  const dup = !!(json && json.duplicate);
+  const receipt = dup ? '这条已经记过了：「' + String(turnBody.text || '').slice(0, 200) + '」，没有重复添加。'
+    : '记下了：「' + String(turnBody.text || '').slice(0, 200) + '」。已进记忆页，标了来源（你说的）' + (fact && fact.version ? '，版本 v' + fact.version : '') + '。';
+  const recorded = recordCommandTurn(session.actor, turnBody.turn, receipt);
+  return NextResponse.json({ ...json, turnRecorded: !!(recorded && recorded.ok) }, { status: res.status });
 }
