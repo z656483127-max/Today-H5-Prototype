@@ -479,3 +479,12 @@ test('十三节 13.3：不新增全局事件（仅复用 card-v2:composer-fill�
   assert.ok(source.includes('tck.autogen.'), '自动生成本地键按 dayKey.slot 计次');
   assert.ok(!source.includes('eval(') && !source.includes('new Function'), 'CSP 安全（页面开 CSP 无 unsafe-eval）');
 });
+
+// cc 2026-12-06 真机回归：卡片反馈后整区重渲染必须作用在整区容器上（此前传卡片 wrapper，整区被渲染进卡里层层叠加）；
+// 并发渲染按代次丢弃旧一轮；卡全隐藏且没生成出新卡时仍保留"已隐藏 N 张 / 恢复"。
+test('反馈重渲染：作用在整区容器、按代次防叠加、全隐藏仍可恢复', () => {
+  assert.match(source, /renderCardFooter\(wrap, item, env, container\)/);
+  for (const fn of ['dismissCard', 'doneCard', 'usefulCard', 'pinCard']) assert.match(source, new RegExp(fn + '\\(target, env, item\\)'));
+  assert.match(source, /const renderGen = new WeakMap\(\)/);
+  assert.match(source, /if \(hiddenCount\) \{ renderHeader\(container, data, env\); renderHiddenRow\(container, data, env\); \}/);
+});

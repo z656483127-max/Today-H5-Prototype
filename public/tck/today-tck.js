@@ -203,8 +203,11 @@ function renderHeader(container, data, env) {
 
 /* 十三节第 1/7 条：卡下小按钮（不想看/已处理/有用/每天给我看这个）。shadow host 的 light DOM 不渲染，
    按钮行放在卡的 wrapper 上（wrapper 仅在有反馈能力时创建，测试无 postFeedback 时结构不变）。 */
-function renderCardFooter(wrap, item, env) {
+/* area = 整个今天卡区容器：反馈后重拉清单要重渲染的是整区，不是这张卡的 wrapper
+   （cc 2026-12-06 修：此前传 wrap，整区被渲染进卡片内部，头部/卡片层层叠加）。 */
+function renderCardFooter(wrap, item, env, area) {
   if (typeof env.postFeedback !== 'function') return;
+  const target = area || wrap;
   const row = env.createElement('div');
   row.className = 'tck-card-actions';
   const add = function (text, onClick) {
@@ -214,10 +217,10 @@ function renderCardFooter(wrap, item, env) {
     btn.onclick = onClick;
     row.appendChild(btn);
   };
-  add('不想看', function () { dismissCard(wrap, env, item); });
-  add('已处理', function () { doneCard(wrap, env, item); });
-  add('有用', function () { usefulCard(wrap, env, item); });
-  add('每天给我看这个', function () { pinCard(wrap, env, item); });
+  add('不想看', function () { dismissCard(target, env, item); });
+  add('已处理', function () { doneCard(target, env, item); });
+  add('有用', function () { usefulCard(target, env, item); });
+  add('每天给我看这个', function () { pinCard(target, env, item); });
   wrap.appendChild(row);
 }
 
@@ -411,9 +414,17 @@ async function mountOne(slot, item, env) {
    manualGenerate, postFeedback, refreshTck, toast, observeSeen }（测试注入）。
    降级：supported 为假（不请求接口）/ 接口失败 / mountTck 抛错 → 该卡不显示或整块 hidden（第八节第 6 条）。
    十三节第 5/6 条：items 空或 slot≠currentSlot → 自动生成一次（auto，尊重暂停 423）；paused → 暂停行。 */
+/* 渲染代次（cc 2026-12-06 修重复叠加）：反馈/刷新/首屏的多次渲染会并发（各自 await 取清单、逐卡挂载），
+   旧一轮的 append 会叠在新一轮后面（实测：头部 3 行、卡 3→4）。每轮领一个代次，await 之后发现已不是最新就停手；
+   真正开始落 DOM 前再清一次容器（refreshTck 先清、这里再清，二者都保留）。 */
+const renderGen = new WeakMap();
 async function renderTckArea(container, env) {
   if (!hostSupported(env.supported)) return;
+  const gen = (renderGen.get(container) || 0) + 1;
+  renderGen.set(container, gen);
+  const stale = function () { return renderGen.get(container) !== gen; };
   let data = await env.fetchTodayCards();
+  if (stale()) return;
   if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) return;
 
   const needsBatch = data.items.length === 0 || (data.currentSlot ? data.slot !== data.currentSlot : false);
@@ -428,19 +439,28 @@ async function renderTckArea(container, env) {
     catch (err) { recordError(env.warn, container, err); }
     try { note.remove(); } catch (e) {}
     if (made && made.status === 423) { renderPausedRow(container, env); container.hidden = false; return; }
+    if (stale()) return;
     if (made && made.status === 200) {
       data = await env.fetchTodayCards();
+      if (stale()) return;
       if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) { container.hidden = true; return; }
-    } else {
+    } else if (!(Array.isArray(data.hidden) && data.hidden.length)) {
       container.hidden = true;
       return;
     }
+    // 生成没出新卡但有已隐藏的卡（用户把卡全点掉了）：仍显示"已隐藏 N 张 / 恢复"，不整块消失（cc 2026-12-06）
   }
 
   if (!data.items.length) {
-    if (data.paused) { renderPausedRow(container, env); container.hidden = false; }
+    const hiddenCount = Array.isArray(data.hidden) ? data.hidden.length : 0;
+    if (!data.paused && !hiddenCount) return;
+    clearContainer(container);
+    container.hidden = false;
+    if (data.paused) renderPausedRow(container, env);
+    if (hiddenCount) { renderHeader(container, data, env); renderHiddenRow(container, data, env); }
     return;
   }
+  clearContainer(container);
   container.hidden = false;
   if (data.paused) renderPausedRow(container, env);
   renderHeader(container, data, env);
@@ -455,7 +475,8 @@ async function renderTckArea(container, env) {
     else container.appendChild(slot);
     try {
       await mountOne(slot, item, env);
-      if (wrap) renderCardFooter(wrap, item, env);
+      if (stale()) { try { (wrap || slot).remove(); } catch (e) {} return; }
+      if (wrap) renderCardFooter(wrap, item, env, container);
     } catch (err) {
       recordError(env.warn, slot, err);
       try { (wrap || slot).remove(); } catch (e) {}
