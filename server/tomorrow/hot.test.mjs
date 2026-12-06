@@ -166,3 +166,14 @@ test('证据与观察同事务；证据或投影写失败可重试，墓碑清�
   assert.deepEqual(events(), []);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tomorrow_event_evidence').get().n, 0);
 });
+
+test('J1 feed skip 分来源：用户忽略/屏蔽 → suppressed；判断层低价值 → no_delivery（Today：不给 ≠ 压住）', () => {
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'user_dismiss' }), 'suppressed');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'suppressed' }), 'suppressed');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'USER_DISMISS' }), 'suppressed', 'feed 里 judgment.code 是大写');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'MUTED' }), 'suppressed');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'DONE' }), 'no_delivery');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'CAP_OVER' }), 'no_delivery');
+  assert.equal(feedToDeliveryState({ verdict: 'skip', code: 'low_value' }), 'no_delivery');
+  assert.equal(feedToDeliveryState({ verdict: 'skip' }), 'suppressed', '无 code 的旧调用方不变');
+});

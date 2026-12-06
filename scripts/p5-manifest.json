@@ -181,6 +181,9 @@
     "server/tomorrow/rule-entry.test.mjs",
     "server/tomorrow/plan-split.test.mjs",
     "server/tomorrow/spoken-done.test.mjs",
+    "server/tomorrow/chat-digest.test.mjs",
+    "server/tomorrow/memory-today-parity.test.mjs",
+    "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
@@ -500,6 +503,7 @@
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chain-balance.test.mjs": "cabaa606115bbc2770385d1a17fbf2be7fc339941ed2371eb72a3e412d99939f",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
+    "server/tomorrow/chat-digest.test.mjs": "bd47749417acaedea0abf1ceb922668a1910ca5f16f10e582a75a4df651c84d2",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
     "server/tomorrow/chat-tool-loop.test.mjs": "56560beaf2d11bef268df09c4469e577e0fc0a7b935a52b77a4a41549caa2231",
@@ -600,7 +604,7 @@
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
     "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
     "server/tomorrow/h5-source-probe-errors.test.mjs": "a0593265f75eb131cb9c48541cb351bffef9d3eeffbb31618a4b110b6e3ad834",
-    "server/tomorrow/hot.test.mjs": "80ef4282039a0d92a4ae574226611060a5e5cde05cfb209a09aff9ea9a02cb43",
+    "server/tomorrow/hot.test.mjs": "4444d9f15b960112dbae12a8f6785a95921ed2c6d359a53f0d7fdc00607669fb",
     "server/tomorrow/insightBoard.test.mjs": "efbd6c9cfd1b74bb2cc0507ef7de89f6fcd1bc923cb0b6c921e71b01ae8f8267",
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
     "server/tomorrow/intentRouter.handoff.test.mjs": "ed1b5f2fa40f6131e7d0fbf5c9f77d3d43384be99b9b77320c228ceafb1ead48",
@@ -632,10 +636,12 @@
     "server/tomorrow/judgment-span.test.mjs": "3f2b94c236663a6af547ad271b2cfe15535a280cc9781e5e82935331052169f9",
     "server/tomorrow/judgment-voice.test.mjs": "3b945af1baedc8d6f1b26e49a46677eb3b82dfa4e63f2369800b6fb49705a697",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
+    "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
     "server/tomorrow/manage-closeout.test.mjs": "51c725302ec9d48f6d4e1339643aba3d7007c98ab015077c51d15c56e374cbf6",
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "e044e3e67c49e1e0dc3924d55f23e5e5a8edc15e0034ad7203920b8241e4c42c",
+    "server/tomorrow/memory-today-parity.test.mjs": "e2e8d84c5b72eebcf3ef0fbf0769425c496c684478a40b80e11aaf5adef1bba8",
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
     "server/tomorrow/memory/inject.test.mjs": "d9c1a7501bd02ce6a9e78df9604f245273cc42e4806397506468640a49ec27b6",
@@ -750,6 +756,5 @@
     "server/tomorrow/worker-heartbeat.test.mjs": "0b4545ee0fbf65a52af4d12f58d7a0e7bdb17b3f5e46767af536488d58f1ac0e",
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
-  },
-  "cases": 3202
+  }
 }

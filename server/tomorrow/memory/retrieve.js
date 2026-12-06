@@ -17,7 +17,7 @@ function hitsText(keyList, text) {
 // 主入口：判断触发并取数
 // facts = 全部 active 事实（含历史版本？——R2 需要历史版本，由调用方传入 versions）
 // opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted }
-export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], planItems = [], indexOmitted = 0 } = {}) {
+export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
   const text = String(userText || '');
   const out = { triggered: false, reasons: [], items: [] };
   const active = facts.filter((f) => f.certainty !== 'denied' && (f.type || 'fact') === 'fact');
@@ -52,6 +52,11 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
       const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], planText));
       push(hit, 'R3-计划用');
     }
+  }
+  // R4 内容相关（cc 2026-12-06）：调用方用记忆库 FTS 按这句话取回、且确有词面重合的事实（已过 denied/归属过滤）
+  if (Array.isArray(contentHits) && contentHits.length) {
+    const ids = new Set(activeIndexable.map((f) => f.factId));
+    push(contentHits.filter((f) => f && ids.has(f.factId)), 'R4-内容相关');
   }
   // R5 索引省略过且问题笼统
   if (indexOmitted > 0 && /我有什么|我的偏好|关于我/.test(text)) {

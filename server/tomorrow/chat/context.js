@@ -1,5 +1,5 @@
 import { storeForOwner } from '../authn/ownerStore.js';
-import { createMemoryStore } from '../memory.js';
+import { createMemoryStore, tokenizeCjkBigrams } from '../memory.js';
 import { injectableFacts } from '../memory/extractConfirmation.js';
 import { residentOf } from '../memory/tier.js';
 import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from '../memory/inject.js';
@@ -44,6 +44,10 @@ function readOwnerPersonaStyle(actor) {
   return null;
 }
 
+// 内容检索的停用二元组：问句骨架词，单靠它们重合不算相关
+const CONTENT_STOP = new Set(['什么', '怎么', '一下', '可以', '我的', '你的', '现在', '今天', '明天', '帮我', '给我', '有没', '没有',
+  '一个', '这个', '那个', '还有', '我们', '你们', '他们', '的话', '是不', '不是', '吗吧', '一点', '点啥', '干点', '推荐', '觉得']);
+
 function loadOwnerMemories(actor, userText) {
   try {
     const mem = createMemoryStore();
@@ -73,7 +77,21 @@ function loadOwnerMemories(actor, userText) {
       }
     } catch(_) {}
     const index = buildIndexSection(facts, { retrievalTexts });
-    const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted });
+    // M5b 内容检索（cc 2026-12-06，Today「检索式注入」：常驻有限、细节需要时再检索）：
+    // R1 只认主题/人物键，全局事实大多没有主题 → 常驻挤不下的几百条只剩「共 N 条」一行、问到也翻不出来。
+    // 用记忆库自带的 FTS 检索按这句话的内容取回最相关的几条（只收真有词面重合的，非命中兜底不收）。
+    let contentHits = [];
+    try {
+      const q = String(userText || '').slice(0, 200);
+      const qt = new Set(tokenizeCjkBigrams(q).filter((t) => t.length >= 2 && !CONTENT_STOP.has(t)));
+      if (qt.size) {
+        const found = mem.search({ actor, scope: 'global', q, limit: 12 });
+        const allowed = new Set(facts.map((f) => f.factId));
+        if (found.ok) contentHits = found.items.filter((f) => allowed.has(f.factId) &&
+          tokenizeCjkBigrams(f.text).some((t) => qt.has(t))).slice(0, 5);
+      }
+    } catch (_) { contentHits = []; }
+    const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted, contentHits });
     return assembleSystemDynamic({
       residents: residentOf(facts),
       allFacts: facts,
@@ -171,10 +189,10 @@ function loadOwnerTaskContext(actor) {
   catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
 }
 
-export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null }) {
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
   const taskContext = replay ? null : loadOwnerTaskContext(actor);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, spokenDone });
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, spokenDone, earlier });
 }

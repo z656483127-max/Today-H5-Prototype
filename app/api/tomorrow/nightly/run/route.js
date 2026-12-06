@@ -12,13 +12,14 @@ import { listActors } from '@/server/tomorrow/pushGuardian';
 import { scheduleNightlyReflection } from '@/server/tomorrow/nightlyRunner';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+import { beatLoop } from '@/server/tomorrow/loopHeartbeat';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 const NOTE = '真实执行：产物已写记忆存储（memory.json）；/api/tomorrow/nightly/rebuild 仍为只读计划';
 
-export async function POST(request) {
+async function handlePost(request) {
   // 内部调度认证（fail-closed）：配了 token 必须匹配；未配 token 直接拒绝（无法证明调度方身份）。
   const token = request.headers.get('x-guardian-token') || '';
   const expected = process.env.GUARDIAN_TOKEN || '';
@@ -78,3 +79,13 @@ export async function POST(request) {
     results,
   });
 }
+
+// L1 回路心跳（cc 2026-12-06）：每次被定时器调用都打点；401/403（token 不对）也算失败，暴露配置问题。
+export async function POST(request) {
+  let response;
+  try { response = await handlePost(request); }
+  catch (error) { beatLoop('nightly_rebuild', { ok: false, note: String(error && error.message || error) }); throw error; }
+  beatLoop('nightly_rebuild', { ok: !!response && response.status < 400, note: response ? 'HTTP ' + response.status : '' });
+  return response;
+}
+

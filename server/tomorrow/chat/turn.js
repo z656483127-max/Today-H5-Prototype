@@ -1,8 +1,9 @@
 import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
-import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messageStore.js';
+import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
 import { generateReply } from './reply.js';
+import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 
 const activeTurns = new Set();
 
@@ -38,10 +39,22 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const history = read.items.filter((item) => item.seq < seq && item.mode !== 'mock').reverse()
     .map((item) => ({ role: item.role, content: item.text }));
   history.push({ role: 'user', content: text });
+  // M1 对话压缩：窗口外的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
+  let earlier = null;
+  if (!replay && read.hasMore && read.nextCursor) {
+    try {
+      const older = store.list({ ...scope, cursor: read.nextCursor, limit: Math.min(DIGEST_SOURCE_LIMIT, MESSAGE_PAGE_LIMIT) });
+      if (older.ok) {
+        const digest = buildEarlierDigest(older.items.filter((item) => item.mode !== 'mock').reverse()
+          .map((item) => ({ role: item.role, content: item.text })));
+        if (digest.text) earlier = { ...digest, sourceMore: !!older.hasMore };
+      }
+    } catch { earlier = null; }
+  }
 
   activeTurns.add(turnKey);
   return {
-    ok: true, actor, conversationId, turnId, text, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item,
+    ok: true, actor, conversationId, turnId, text, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item, earlier,
     generate(reply, { signal, dispatch, emit }) {
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },

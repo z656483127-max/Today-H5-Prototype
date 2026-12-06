@@ -248,6 +248,20 @@
       "documented": true
     },
     {
+      "name": "LOOP_HEARTBEAT",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "回路心跳台账；=0 关闭打点（cc 2026-12-06 L1）",
+      "documented": true
+    },
+    {
+      "name": "LOOP_HEARTBEAT_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "回路心跳台账 JSON（默认 STORE_DATA_DIR/loop-heartbeats.json）",
+      "documented": true
+    },
+    {
       "name": "MANAGE_BYPASS",
       "category": "feature-flag",
       "default": "0",

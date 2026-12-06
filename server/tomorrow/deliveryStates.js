@@ -302,7 +302,14 @@ export function feedToDeliveryState(input) {
     : String(j.verdict);
   const verdict = FEED_J_VERDICT[raw] || raw;
   const suppressed = j.suppressed === true;
-  if (suppressed || verdict === 'skip') return 'suppressed';
+  if (suppressed) return 'suppressed';
+  // J1（cc 2026-12-06）：skip 有两种来源，Today 口径区分（orig-L5 §16-17：drop 不给→no_delivery；suppressed 专指屏蔽/禁提压住）。
+  // 用户自己的忽略/不感兴趣/静音/主题屏蔽/反馈降档（judgment.code = user_* / suppressed / feedback_*）→ suppressed；
+  // 判断层自己判「不值得给」（低价值、重复、过期等）→ no_delivery。没给 code 的旧调用方保持原口径。
+  if (verdict === 'skip') {
+    const code = typeof j.code === 'string' ? j.code : '';
+    return !code || /^(?:user_|suppress|feedback_|muted)/i.test(code) ? 'suppressed' : 'no_delivery';
+  }
   if (verdict === 'give_now') return 'push';
   if (verdict === 'give_brief') return 'pending';
   if (verdict === 'later') return 'deferred_dnd';

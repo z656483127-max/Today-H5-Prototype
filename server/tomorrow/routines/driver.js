@@ -14,6 +14,7 @@
 import { tickRoutines } from './service.js';
 import { listActors } from '../pushGuardian.js';
 import { runTckPregenerateTick } from '../../tck/pregenerate.mjs';
+import { beatLoop } from '../loopHeartbeat.js';
 
 // 调度开关（部署入口据此决定是否起轮询）：MANAGE_BYPASS 或 ROUTINES_TICK=1。
 // 默认关闭——定时写盘是显式启用的运营能力，不在默认部署里静默运行（同 briefJobs 口径）。
@@ -33,7 +34,7 @@ export function routinesTickIntervalMs(env = process.env) {
 // 异常一律收敛为 {ok:false,error} 不抛出——一次失败不能打死整条轮询（同 briefTick 口径）。
 // 任务卡⑥：同一轮内附跑晨间预生成（pregenerate 可注入），结果挂 run.pregen（Promise）。
 // 预生成失败只记在 pregen 上、不反向影响例程 tick 结果；actor 清单与 briefTick 同源（pushGuardian.listActors）。
-export function runRoutinesTick({ now = Date.now(), tick = tickRoutines, pregenerate = runTckPregenerateTick, env = process.env } = {}) {
+function runRoutinesTickCore({ now = Date.now(), tick = tickRoutines, pregenerate = runTckPregenerateTick, env = process.env } = {}) {
   let run;
   try {
     run = { ok: true, result: tick({ all: true, now }) };
@@ -49,3 +50,13 @@ export function runRoutinesTick({ now = Date.now(), tick = tickRoutines, pregene
   pregen = pregen.catch((error) => ({ ok: false, skipped: 'error', error: (error && error.message) || String(error) }));
   return { ...run, pregen };
 }
+
+// L1 回路心跳（cc 2026-12-06）：定时器每轮都打点（含窗口外跳过），连败可见。
+export function runRoutinesTick(...args) {
+  let out;
+  try { out = runRoutinesTickCore(...args); }
+  catch (error) { beatLoop('routines', { ok: false, note: String(error && error.message || error) }); throw error; }
+  beatLoop('routines', { ok: !out || out.ok !== false, note: out && (out.skipped || out.error || out.kind || out.slot) ? String(out.skipped || out.error || out.kind || out.slot) : '' });
+  return out;
+}
+

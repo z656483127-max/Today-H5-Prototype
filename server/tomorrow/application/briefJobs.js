@@ -18,6 +18,7 @@ import { resolveManagedBriefs } from './managedBriefs.js';
 import { selectForm } from '../briefForm.js';
 import { readDayState } from '../events/state.js';
 import { storeForOwner } from '../authn/ownerStore.js';
+import { beatLoop } from '../loopHeartbeat.js';
 
 export const BRIEF_JOB_KINDS = ['morning', 'evening'];
 export const DEFAULT_MORNING_HOUR = 8;
@@ -189,7 +190,7 @@ export function generateDailyBrief(actor, kind, { now = Date.now(), env = proces
 
 // 轮询入口：判断窗口 → 对 actors 逐人生成。窗口外直接 skipped（不读不写），
 // 当天已生成过的 actor 由 generateDailyBrief 的 store.lastRunDay 幂等命中。
-export function runBriefJobsTick({ now = Date.now(), env = process.env, actors = [], deps = {} } = {}) {
+function runBriefJobsTickCore({ now = Date.now(), env = process.env, actors = [], deps = {} } = {}) {
   const kind = shouldRunMorning(now, { hour: hourOf(env, 'TOMORROW_BRIEF_MORNING_HOUR', DEFAULT_MORNING_HOUR) })
     ? 'morning'
     : shouldRunEvening(now, { hour: hourOf(env, 'TOMORROW_BRIEF_EVENING_HOUR', DEFAULT_EVENING_HOUR) })
@@ -209,3 +210,13 @@ export function runBriefJobsTick({ now = Date.now(), env = process.env, actors =
     results,
   };
 }
+
+// L1 回路心跳（cc 2026-12-06）：定时器每轮都打点（含窗口外跳过），连败可见。
+export function runBriefJobsTick(...args) {
+  let out;
+  try { out = runBriefJobsTickCore(...args); }
+  catch (error) { beatLoop('brief_jobs', { ok: false, note: String(error && error.message || error) }); throw error; }
+  beatLoop('brief_jobs', { ok: !out || out.ok !== false, note: out && (out.skipped || out.error || out.kind || out.slot) ? String(out.skipped || out.error || out.kind || out.slot) : '' });
+  return out;
+}
+
