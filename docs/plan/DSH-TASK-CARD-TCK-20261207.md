@@ -217,3 +217,11 @@ DSH 三源 `collectFacts` → **分类**（对话加"用户：/助手："前缀�
 **部署开关**：`TCK_CARD=1`、`REAL_MODEL_ENABLED=1`、`DEEPSEEK_API_KEY`（不提交）、`TCK_DAILY_LIMIT`（按"卡片张数"计，默认 12 ≈ 4 次生成）。Docker（Alpine/musl）下 esbuild 与 Tailwind 原生包未实测，部署后先调一次 generate 看日志。
 
 **已知债务（P1）**：`server/tck/sources`、`server/tck/store` 目前登记为 external-domain，逻辑上属于采集刀/存储刀，P1 拆页时归位到 `server/tomorrow/` 对应层并纳入跨级检查。
+
+## 十一、页面 CSP 已上（2026-12-06，cc；原第七节第 2 条 / 第八节第 8 条"顺延 P1"作废）
+
+`next.config.mjs` 给 `/tomorrow.html`（及 `/card-v2-preview.html`）加响应头：
+`script-src 'self' 'unsafe-inline' blob:; object-src 'none'; base-uri 'self'`——**不带 'unsafe-eval'**。
+- 不需要 nonce、不改大文件：页面现有内联脚本与 import map 照常（'unsafe-inline'），宿主 blob 模块照常（blob:）；样式/图片/接口不受约束。
+- 实测：真页面今天区 3 张卡正常渲染、按钮正常、零 CSP 违规；在页面里以 blob 模块（卡片同路径）执行 `new Function` / `eval` → 均 EvalError 被拦；对照未加 CSP 的页面则可执行。
+- 测试 `server/tck/page-csp.test.mjs`：头存在且无 unsafe-eval；页面与宿主脚本不得依赖 eval / new Function / 字符串定时器（否则开 CSP 会自伤）。**以后往这些文件里写这类代码会被测试拦下。**

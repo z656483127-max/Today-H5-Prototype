@@ -3,6 +3,7 @@
     "server/tck/tck.test.mjs",
     "server/tomorrow/tck-generate.test.mjs",
     "server/tomorrow/tck-backend.test.mjs",
+    "server/tck/page-csp.test.mjs",
     "server/tomorrow/audit-p1a.test.mjs",
     "server/tomorrow/ds-p1-backup-restore.test.mjs",
     "scripts/backup-concurrency.test.mjs",
@@ -383,6 +384,7 @@
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/store/trace-query.test.mjs": "94d1dc551d5d02ed808ebbd9cf751566f4b91ceb332b4403889a5193c6c8bcbc",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
+    "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
     "server/tck/store/store.test.mjs": "24ff35a285c991aafba41a9e588277927e1d7480c55a292d79bc63a8f153df84",
     "server/tck/tck-routes.test.mjs": "8f09fccdb1f0ea1aac7a5d5f2c9b2ff6db7a492c18e6d5856473f0efe3c623d6",
@@ -681,5 +683,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2904
+  "cases": 2906
 }
