@@ -137,7 +137,7 @@ export function buildWritePrompt({ topic, facts, nowText, taboos = [] }) {
     `按钮只用 <Action>，动作写在 defineSlots 的 actions.defaultValue 里，action 只能是 'chat.composer.fill'；payload.text 是用户点按钮后自己发给助手的一句话（用户口吻："帮我…/我想…"），完整、可直接发送，带上具体内容；时间用自然说法（下周一、周四、今晚），不要以"MM-DD HH:mm"这类打点时间开头或夹在句中。`,
     `禁止：window/document/fetch/定时器/存储/eval/dangerouslySetInnerHTML/<a>/<iframe>/<script>/<form>；不写注释。`,
     `只用素材里出现过的事实，不编造。素材开头的"用户：""助手：""任务：""用户回答了提问："是给你分清谁说的标签，卡片上任何文字（name/summary/正文/按钮/payload）都不许出现这些标签。`,
-    `分清谁说的：只有"用户："素材里用户自己说过的，才能写"你说/你提到"；"助手："是之前给过的建议，不是用户的待办，也不是用户的状态，提到时写"之前建议…"；"日程：/邮件：/文档：/联系人：/提醒事项：/消息："是从日历、邮箱等同步来的记录，提到时写"日历里…/邮件里…"，不写"你说"；素材没写的状态（做没做、开没开始、有没有结论）一律不写，不替用户下判断。`,
+    `分清谁说的：只有"用户："素材里用户自己说过的，才能写"你说/你提到"；"助手："是之前给过的建议，不是用户的待办，也不是用户的状态，提到时写"之前建议…"；"日程：/邮件：/文档：/联系人：/提醒事项：/消息："是从日历、邮箱等同步来的记录，提到时写"日历里…/邮件里…"，不写"你说"；素材没写的状态（做没做、开没开始、有没有结论、期限是不是快到了/已经到了）一律不写，不替用户下判断。"第几天/还剩几天/距今多久"只能用素材里的具体日期和"现在"算出来，素材没给具体日期（如"上周买的"）就不写天数。`,
     `语气：陈述事实和时间，不下命令、不催促（不写"得/该/必须/赶紧/记得/今晚要"）；不套"…还没X"的句式。name 是一句带时间的事实（≤20 字），如"华东数据周三才到，周四交 PPT"；summary ≤80 字，含素材里的具体时间或数字（素材没有就不写数字）。`,
     `时间：素材括号里是发生时间（今天/昨天/MM-DD），与"现在"同一时区；卡上提到用户什么时候说的，照括号写法（如"今天 18:47"），不改写成纯日期打点；"今天/明天/还有几天"一律按"现在"重新算，不照抄素材里的相对说法；"下周X/这周X"这类本身有歧义的说法（如周日说"下周一"）照用户原话写，不擅自改成"明天"或具体日期。`,
     ...(tabooText.length ? [`用户明确不想被提起的话题：${tabooText.join('、')}。卡片文字和按钮 payload 都不许出现这些话题及其同义/相关说法（如 体检→复查/抽血/化验）；一条素材里混着这些内容时，只用与它无关的部分，需要交代原因时写"有私事"。`] : []),
@@ -151,7 +151,7 @@ ${rules.map((r, i) => `${i + 1}. ${r}`).join('\n')}
 \`\`\`tsx
 ${EXAMPLE}
 \`\`\`` },
-    { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n题目：${topic.title}\n为什么今天说：${topic.why || ''}\n类型：${topic.kind || ''}\n\n## 素材（只能用这些事实；括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}` },
+    { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n题目：${topic.title}\n为什么今天说（只供你理解轻重，里面素材没有的内容不许写上卡）：${topic.why || ''}\n类型：${topic.kind || ''}\n\n## 素材（只能用这些事实；括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}` },
   ];
 }
 
@@ -217,6 +217,8 @@ export function stampLeaks(shown, nowText = '') {
       if (near.has(Number(x[1]) + '-' + Number(x[2])) || (leading && String(t).length > x[0].length + 4)) bad.add(x[0]);
     }
   }
+  // 按钮里的话以"今天/昨天 HH:mm"开头再接"我…"（读着像日志）
+  for (const t of shown) { const m = /^\s*((?:今天|昨天)\s*\d{1,2}:\d{2})\s*我|我\s*((?:今天|昨天)\s*\d{1,2}:\d{2})/.exec(String(t)); if (m) bad.add(m[1] || m[2]); }
   return [...bad];
 }
 
@@ -339,7 +341,7 @@ export async function generateTckCards({ facts = [], feedItems = [], taboos = []
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts: allowed, taboos, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, deadlineAt, nodePaths });
-    return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors }
+    return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors, ...(r.source ? { source: r.source } : {}) }
       : { topic, ok: false, errors: r.errors };
   }));
   return { ok: true, topicBasis: sel.basis, model: sel.model, topics: sel.topics, cards, ms: Date.now() - t0 };

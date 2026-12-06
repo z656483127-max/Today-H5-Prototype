@@ -295,3 +295,11 @@ test('模板卡按钮：用户原话与题目相同不重复', () => {
   const src = templateSource({ topic: { title: '周六带爸妈去杭州' }, facts: [{ id: 'u', kind: 'qa', text: '用户：周六带爸妈去杭州', occurredAt: '2026-12-06T10:00:00Z' }] });
   assert.match(src, /接着之前聊的「周六带爸妈去杭州」。请帮我/);
 });
+
+test('按钮里"我今天 HH:mm 说…"也算打点时间', async () => {
+  const { stampLeaks } = await import('./generate/tckCard.js');
+  const now = '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）';
+  assert.deepEqual(stampLeaks(['我今天 19:21 说周末想把《原则》读完'], now), ['今天 19:21']);
+  assert.deepEqual(stampLeaks(['今天 18:40 我说过这周开始跑步'], now), ['今天 18:40']);
+  assert.deepEqual(stampLeaks(['今天 19:21 你说周末想读完'], now), [], '卡片正文"今天 HH:mm 你说"是正常写法');
+});
