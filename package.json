@@ -367,6 +367,7 @@
 "server/tomorrow/artifact-gate-unified.test.mjs",
       "server/tomorrow/purge-archive.test.mjs",
       "lib/chat-route-failed-ui.test.mjs",
-      "server/tomorrow/h5-source-probe-errors.test.mjs"
+      "server/tomorrow/h5-source-probe-errors.test.mjs",
+      "server/tomorrow/server-entry-ticks.test.mjs"
   ]
 }
