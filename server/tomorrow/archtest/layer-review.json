@@ -1209,5 +1209,33 @@
     "responsibility": "// L2 shared business-day (Beijing) key contract.",
     "evidenceLine": 4,
     "evidence": "const FORMATTERS = new Map();"
+  },
+  {
+    "file": "server/tomorrow/askStore.js",
+    "layer": 3,
+    "responsibility": "// askStore.js —— QA 卡 v2 提问-答复记录存储（L3，QA-ANSWER-PROTOCOL-20261206 第三节）。",
+    "evidenceLine": 14,
+    "evidence": "export const ASKS_STORE_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/application/asks.js",
+    "layer": 4,
+    "responsibility": "// application/asks.js —— QA 卡 v2 答案回传编排（L4，QA-ANSWER-PROTOCOL-20261206 第四/五节）。",
+    "evidenceLine": 9,
+    "evidence": "export { qaCardV2Enabled };"
+  },
+  {
+    "file": "server/tomorrow/collect/facts/ask.js",
+    "layer": 4,
+    "responsibility": "// collect/facts/ask.js —— QA 卡 v2 提问-答复记录 → TCK 卡片素材（L4，QA-ANSWER-PROTOCOL-20261206 第五节 2）。",
+    "evidenceLine": 8,
+    "evidence": "export const ASK_FACT_SOURCE = 'ask';"
+  },
+  {
+    "file": "server/tomorrow/contracts/askCardV2.js",
+    "layer": "shared-contract",
+    "responsibility": "// contracts/askCardV2.js —— QA 卡 v2 提问结构的共享契约（shared-contract，QA-ANSWER-PROTOCOL-20261206 第二节/四）。",
+    "evidenceLine": 6,
+    "evidence": "export const QA_V2_VERSION = 2;"
   }
 ]

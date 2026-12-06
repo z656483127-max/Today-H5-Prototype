@@ -367,6 +367,13 @@
       "documented": true
     },
     {
+      "name": "QA_CARD_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "QA 卡 v2 总开关（askUser schema 扩展/提问记录/答案接口/前端问答卡；关=旧行为不变、接口 404）",
+      "documented": true
+    },
+    {
       "name": "RATE_LIMIT_MAX",
       "category": "tuning",
       "default": null,
@@ -504,6 +511,13 @@
       "category": "storage-path",
       "default": null,
       "description": "TCK 打包依赖目录（esbuild/tailwind 等），缺省用项目 node_modules",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ASKS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "QA 卡 v2 提问-答复记录 JSON（asks.json，缺省 STORE_DATA_DIR/asks.json）",
       "documented": true
     },
     {

@@ -3,6 +3,8 @@ import { BillingDispatchError, createProviderDispatch } from '../billing/provide
 import { openChatTurn } from '../chat/turn.js';
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
+import { qaCardV2Enabled } from '../askStore.js';
+import { recordAsk } from './asks.js';
 
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
@@ -39,6 +41,18 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;
+    }
+    /* 11b QA 卡生成入口（规则路径）：QA_CARD_V2=1 且本轮有结构化提问 → 规范化 v2 + 落 pending 记录
+       + 把 askId/askV2 挂到 reply（generateReply 的 clarify.asks 带 v2 结构）。
+       落记录失败不阻断对话：askId 缺失时前端退回旧选项卡（clarify.asks 旧形状）。 */
+    if (qaCardV2Enabled() && Array.isArray(reply.asks) && reply.asks.length) {
+      try {
+        const recorded = recordAsk({ actor, conversationId, input: { asks: reply.asks } });
+        if (recorded.ok && recorded.askId) {
+          reply.askId = recorded.askId;
+          reply.askV2 = recorded.ask;
+        }
+      } catch { /* 存储不可用只影响结构化回传，不阻断对话 */ }
     }
     const { model } = reply;
     if (replay) {

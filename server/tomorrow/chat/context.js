@@ -9,6 +9,7 @@ import { createRelationStore } from '../relationGraph.js';
 import { getPersona } from '../persona.js';
 import { prepareReply } from './reply.js';
 import { modelNowText } from '../businessDay.js';
+import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -85,8 +86,52 @@ function loadOwnerMemories(actor, userText) {
   }
 }
 
-export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking }) {
+// 11b QA 卡 v2：已答/跳过提问 → 系统提示段（协议第五节 1）。
+// answered：用户已回答你的提问：「T」→ L（选项）；补充：X。
+// skipped：用户跳过了：「T」，不要再追问同一件事
+// 只注入 askStore 内容，不改消息本身；读失败/开关关 → null（不影响对话）。
+export function askContextText(records) {
+  const lines = [];
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!r || !r.ask || !Array.isArray(r.ask.questions) || !r.ask.questions.length) continue;
+    const title = String(r.ask.questions[0].title || '');
+    if (!title) continue;
+    if (r.status === 'skipped') {
+      lines.push('用户跳过了：「' + title + '」，不要再追问同一件事');
+      continue;
+    }
+    if (r.status !== 'answered') continue;
+    const q = r.ask.questions[0];
+    const ans = (Array.isArray(r.answers) ? r.answers : []).find((a) => a && a.qid === q.qid) || null;
+    if (!ans) continue;
+    const labels = (Array.isArray(ans.optionIds) ? ans.optionIds : [])
+      .map((id) => { const o = (Array.isArray(q.options) ? q.options : []).find((x) => x.id === id); return o ? o.label : id; });
+    let main = '';
+    if (labels.length) main = labels.join('、') + '（选项）';
+    else if (typeof ans.other === 'string' && ans.other) main = ans.other + '（补充）';
+    else if (typeof ans.text === 'string' && ans.text) main = ans.text + '（文字回答）';
+    else if (typeof ans.time === 'string' && ans.time) main = ans.time + '（时间）';
+    if (!main) continue;
+    const other = (typeof ans.other === 'string' && ans.other && labels.length) ? '；补充：' + ans.other + '。' : '。';
+    lines.push('用户已回答你的提问：「' + title + '」→ ' + main + other);
+  }
+  return lines.join('\n');
+}
+
+function loadOwnerAskContext(actor, conversationId) {
+  if (!conversationId || !qaCardV2Enabled()) return null;
+  try {
+    const store = createAskStore({ filePath: asksStorePath() });
+    const r = store.recentResolved({ actor, conversationId, limit: ASK_CONTEXT_LIMIT });
+    if (!r.ok || !r.items.length) return null;
+    return askContextText(r.items.slice().reverse());
+  } catch (_) { /* 提问记录读失败只影响注入，不阻断对话 */ }
+  return null;
+}
+
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle });
+  const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext });
 }
