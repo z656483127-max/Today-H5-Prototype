@@ -70,3 +70,14 @@ test('编排：选题 → 并行写卡，返回卡片包与依据', async () => 
   assert.equal(r.topicBasis, 'model'); assert.equal(r.cards.length, 1);
   assert.equal(r.cards[0].ok, true); assert.equal(r.cards[0].hash.length, 64);
 });
+
+test('计费：每次模型调用新建派发并结算（重写不复用同一派发）', async () => {
+  const bad = '```tsx\nexport default function C(){ window.x=1; return null }\n```';
+  const llm = stub({ content: bad }, { content: '```tsx\n' + SAMPLE + '\n```' });
+  const made = []; const dispatchFor = (phase) => { const d = { phase, finished: 0, finish() { this.finished++; } }; made.push(d); return d; };
+  const r = await writeTckCard({ topic: { title: 't', factIds: ['conv:c1:m1'] }, facts, id: 'card.x', llm, dispatchFor });
+  assert.equal(r.ok, true);
+  assert.deepEqual(made.map((d) => d.phase), ['card:1', 'card:2']);
+  assert.ok(made.every((d) => d.finished === 1));
+  assert.notEqual(llm.calls[0].dispatch, llm.calls[1].dispatch);
+});

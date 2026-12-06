@@ -130,6 +130,7 @@ export async function mountTck(el, opts = {}) {
   if (typeof mod.default !== 'function') throw Object.assign(new Error('widget.mjs 缺默认导出组件'), { code: 'tck.module' });
 
   baselineSheet ||= (() => { const s = new CSSStyleSheet(); s.replaceSync(BASELINE); return s; })();
+  try { el.__tckUnmount?.(); } catch {}
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   root.replaceChildren();
   root.adoptedStyleSheets = [baselineSheet, sheet];
@@ -149,7 +150,8 @@ export async function mountTck(el, opts = {}) {
       createElement(Boundary, { onError: opts.onError, fallback: fallbackNode(manifest, true) }, createElement(mod.default))));
   };
   render();
-  return { manifest, hash, unmount: () => reactRoot.unmount(), setTheme(t) { theme = t === 'dark' ? 'dark' : 'light'; render(); } };
+  el.__tckUnmount = () => { el.__tckUnmount = null; reactRoot.unmount(); };
+  return { manifest, hash, unmount: () => el.__tckUnmount?.(), setTheme(t) { theme = t === 'dark' ? 'dark' : 'light'; render(); } };
 }
 
 /** 导入映射（宿主页 <head> 里注入，须早于任何卡片模块加载）。base：静态资源前缀。 */

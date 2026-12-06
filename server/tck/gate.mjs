@@ -24,7 +24,12 @@ const FORBIDDEN_GLOBALS = new Set(['window', 'document', 'globalThis', 'self', '
   'WebAssembly', 'Atomics', 'SharedArrayBuffer', 'Blob', 'URL', 'Image', 'Audio', 'Notification', 'BroadcastChannel']);
 const FORBIDDEN_MEMBERS = new Set(['constructor', '__proto__', 'prototype', '__defineGetter__', '__defineSetter__',
   '__lookupGetter__', 'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'ownerDocument', 'getRootNode', 'defaultView',
-  'shadowRoot', 'contentWindow', 'srcdoc', 'cookie']);
+  'shadowRoot', 'contentWindow', 'srcdoc', 'cookie',
+  // DOM/事件遍历可从卡内摸到宿主文档与 window（e.view、node.host/parentNode → document），卡片不需要这些能力
+  'view', 'host', 'parentNode', 'parentElement', 'nativeEvent', 'target', 'currentTarget', 'srcElement', 'relatedTarget',
+  'composedPath', 'location', 'document', 'children', 'childNodes', 'firstChild', 'lastChild', 'nextSibling',
+  'previousSibling', 'nextElementSibling', 'previousElementSibling', 'offsetParent', 'closest', 'querySelector',
+  'querySelectorAll', 'getElementById', 'getElementsByTagName', 'getElementsByClassName', 'assignedSlot']);
 const FORBIDDEN_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'form', 'a', 'link', 'meta', 'base', 'style', 'frame', 'frameset', 'portal']);
 const FORBIDDEN_PROPS = new Set(['dangerouslySetInnerHTML', 'ref', 'srcDoc', 'formAction']);
 

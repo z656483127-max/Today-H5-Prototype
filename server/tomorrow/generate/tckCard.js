@@ -108,10 +108,10 @@ export default function Card() {
 
 /**
  * 写一张卡。
- * @param {{ topic, facts, id, nowText?, llm?, dispatch?, signal?, build?, nodePaths? }} input
+ * @param {{ topic, facts, id, nowText?, llm?, dispatchFor?:(phase)=>any, signal?, build?, nodePaths? }} input（每次模型调用一个新派发，调用后 finish）
  * @returns {{ ok:true, hash, zip, manifest, basis:'model'|'template', attempts, errors? } | { ok:false, stage, errors }}
  */
-export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispatch = null, signal, build = buildTckb, nodePaths } = {}) {
+export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispatchFor = null, signal, build = buildTckb, nodePaths } = {}) {
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
   const material = used.length ? used : facts.slice(0, 6);
   const errors = [];
@@ -119,8 +119,10 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
   if (!access) { try { access = await import('../judge/modelAccess.js'); } catch { access = null; } }
   let messages = buildWritePrompt({ topic, facts: material, nowText });
   for (let attempt = 1; access && attempt <= 2; attempt++) {
-    let res;
-    try { res = await access.complete({ messages, temperature: 0.7, maxTokens: 3000, dispatch, signal }); } catch (e) { errors.push('model:' + e.message); break; }
+    let res; let dispatch = null;
+    try { dispatch = dispatchFor ? dispatchFor('card:' + attempt) : null; res = await access.complete({ messages, temperature: 0.7, maxTokens: 3000, dispatch, signal }); }
+    catch (e) { errors.push('model:' + e.message); break; }
+    finally { try { dispatch?.finish(); } catch {} }
     if (!res || res.ok === false || res.mocked) { errors.push('model:' + (res?.code || (res?.mocked ? 'mocked' : 'error'))); break; }
     const code = extractCode(res.content);
     const r = await build(code, { id, ...(nodePaths ? { nodePaths } : {}) });
@@ -136,15 +138,16 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
 
 /**
  * 编排：判断层选题 → 每题并行写卡。供接口层（/api/tomorrow/tck/generate）调用。
- * @param {{ facts, feedItems, nowText?, llm?, topicLlm?, dispatchFor?:(phase)=>any, idFor?:(topic,i)=>string, nodePaths? }} input
+ * @param {{ facts, feedItems, nowText?, llm?, topicLlm?, dispatchFor?:(phase:string)=>any, idFor?:(topic,i)=>string, nodePaths? }} input
+ * dispatchFor(phase) 每次模型调用都会被调一次（phase 如 topics / card0:1 / card0:2），须返回新的 createProviderDispatch（requestId 唯一）。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], nowText, llm, topicLlm, dispatchFor = () => null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], nowText, llm, topicLlm, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
   const t0 = Date.now();
   const { selectCardTopics } = await import('../judge/cardTopics.js');
-  const sel = await selectCardTopics({ facts, feedItems, nowText, llm: topicLlm || llm, dispatch: dispatchFor('topics'), signal });
+  const sel = await selectCardTopics({ facts, feedItems, nowText, llm: topicLlm || llm, dispatchFor, signal });
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
-    const r = await writeTckCard({ topic, facts, id: idFor(topic, i), nowText, llm, dispatch: dispatchFor('card'), signal, nodePaths });
+    const r = await writeTckCard({ topic, facts, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
     return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors }
       : { topic, ok: false, errors: r.errors };
   }));

@@ -127,9 +127,20 @@ const r = await generateTckCards({
 // r.cards[i] = { topic, ok, hash, manifest, zip, basis:'model'|'template' } → 存储按 hash 存 zip；ok:false 的跳过（页面走旧卡）
 // r.topicBasis = 'model'|'rule'（AI 选题 / 规则兜底）
 ```
+- 计费（2026-12-06 复盘修正）：`dispatchFor(phase)` 每次模型调用都会被调一次，phase 依次为 `topics`、`card0:1`、`card0:2`（重写）…，所以 requestId 天然唯一；**每次调用后链路内部会 `finish()` 结算**，调用方不用再管。不要把同一个派发对象复用给多次调用（providerDispatch 同 phase 二次 beforeFetch 会直接抛错）。
 - 选题：`server/tomorrow/judge/cardTopics.js`（规则硬闸 → AI 选题经 modelAccess → 校验引用 → 失败退规则），decide.js 不变。
 - 写卡：`server/tomorrow/generate/tckCard.js`（AI 写 TSX → 闸门+打包 → 不过带错误重写 1 次 → 仍失败用规则模板卡，模板卡也是合规 TCK 包）。
 - 耗时：单张真实模型约 20–60 秒，接口请做成异步（POST 返回后台任务，页面显示"正在整理今天的事"）。
-- 测试：`tck-generate.test.mjs` 6 例（模型桩，沙箱全过）；p5 清单 2863→2869 待完整环境确认。
+- 测试：`tck-generate.test.mjs` 7 例（含计费派发用例）（模型桩，沙箱全过）；p5 清单 2863→2870 待完整环境确认。
 - archtest：新增 judge/cardTopics.js、generate/tckCard.js（generate → server/tck、generate → judge 两条边），请在完整环境跑并按需补 layer-review 账本。
 - 真实模型效果（选题质量/写卡质量）需要在有 DEEPSEEK key 的环境实测，结果回填给我调 prompt。
+
+## 七、复盘补充（2026-12-06，cc）
+
+1. **package-lock 已同步**：新增 5 个依赖（esbuild / acorn / tailwindcss / @tailwindcss/node / lucide-react）已写入 lock，原有 52 条 npmmirror 地址未动，新增项走 npmjs。请在完整环境跑一次 `npm ci` 确认，并确认 Alpine（musl）镜像里 esbuild / @tailwindcss/oxide 的 musl 二进制装得上。
+2. **页面 CSP（任务 9 页面挂钩时一起做）**：给 tomorrow.html 的响应加 `Content-Security-Policy`，`script-src` 里**不要**带 `'unsafe-eval'`（现页面 0 处 eval/new Function，不受影响；importmap 需要 `'unsafe-inline'` 或 nonce，blob: 需允许，用于加载卡片 widget.mjs）。作用：即使有卡片绕过静态闸门构造出 Function，也执行不了。
+3. **闸门加严**：禁止卡片代码访问 `e.view / e.target / .parentNode / .host / .location / querySelector` 等 DOM 遍历属性（这些能从卡里摸到页面和 window）。卡片交互只能走 `<Action>`。
+4. **`public/tck/host.mjs` 是构建产物**：改了 `server/tck/host/host.mjs` 必须重跑 `node scripts/build-tck-host.mjs` 再提交。建议在 CI 里加一步"重建后 git diff 为空"。
+5. 同一个容器元素重复 `mountTck` 已会自动卸载上一张（之前会泄漏）。
+6. `@todayai-labs/tck` 映射只为兼容测试 Today 真包，生产页面的 importmap 只放 `@tomorrow/tck`。
+7. 存储增长：AI 写的卡每次哈希都不同，按天上限控制（每人每天生成次数），旧包按天清理。

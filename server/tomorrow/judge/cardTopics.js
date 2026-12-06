@@ -77,18 +77,20 @@ function parseJson(content) {
 }
 
 /**
- * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatch?:any, signal?:AbortSignal }} input
+ * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatchFor?:(phase:string)=>any, signal?:AbortSignal }} input
+ * dispatchFor：每次模型调用新建一个计费派发（providerDispatch 同一派发内同 phase 不可二次调用），调用后 finish() 结算。
  */
-export async function selectCardTopics({ facts = [], feedItems = [], nowText, llm, dispatch = null, signal } = {}) {
+export async function selectCardTopics({ facts = [], feedItems = [], nowText, llm, dispatchFor = null, signal } = {}) {
   const gated = gateInputs({ facts, feedItems });
   const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), model: { ok: false, code } });
   if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], model: { ok: false, code: 'no_input' } };
   let access = llm;
   if (!access) { try { access = await import('./modelAccess.js'); } catch { return fallback('model_unavailable'); } }
-  let res;
+  let res; let dispatch = null;
   try {
+    dispatch = dispatchFor ? dispatchFor('topics') : null;
     res = await access.complete({ messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText }), json: true, temperature: 0.3, maxTokens: 800, dispatch, signal });
-  } catch (e) { return fallback('model_error'); }
+  } catch (e) { return fallback('model_error'); } finally { try { dispatch?.finish(); } catch {} }
   if (!res || res.ok === false) return fallback(res?.code || 'model_error');
   if (res.mocked) return fallback('model_mocked');
   const parsed = parseJson(res.content);
