@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { modelNowText, businessDayKey, businessTimeZone } from '../businessDay.js';
 import { createProviderDispatch } from '../billing/providerDispatch.js';
 import { tckModelPorts } from '../readModels/tckGeneration.js';
-import { generateTckCards, starterCard } from '../generate/tckCard.js';
+import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.js';
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
 
@@ -193,7 +193,9 @@ export async function generateTodayTckCards(actor, deps = {}) {
     }
     const items = []; let quota = usage;
     for (const c of built) {
-      const meta = { why: clip(c.topic?.why, 160), kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
+      // why 会随清单返回给前端：命中禁忌（含同义词）就不存，宁可空着
+      const why = tabooHitsIn(c.topic?.why || '', ctx.taboos).length ? '' : clip(c.topic?.why, 160);
+      const meta = { why, kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
       let saved;
       try { saved = store.save({ hash: c.hash, zip: c.zip, ownerId: actor, cardId: c.manifest?.id ?? null, title: clip(c.manifest?.name || c.topic?.title, 200), batchId: jobId, meta }); }
       catch { saved = { ok: false, status: 503, code: 'tck.store_error' }; }

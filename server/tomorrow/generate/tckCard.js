@@ -30,7 +30,7 @@ const stripLabels = (s) => String(s ?? '').replace(LABEL_ANYWHERE, '').trim();
 
 // ---- 禁忌（生成层本地实现：L4 不得引用判断层 judge/）----
 // 字面命中 + 一张很小的同义词表，兜住实测泄漏（禁忌"体检"，混在"去医院复查抽血，周会去不了"里，卡上写成"复查抽血"）。宁可多挡：多挡只是重写一次。
-const TABOO_SYNONYMS = Object.freeze({ 体检: ['复查', '抽血', '化验', '验血'], 失眠: ['睡不好', '睡不着'] });
+const TABOO_SYNONYMS = Object.freeze({ 体检: ['复查', '抽血', '化验', '验血', '医院', '空腹', '门诊', '看病'], 失眠: ['睡不好', '睡不着'] });
 const normText = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
 export function tabooTerms(taboos = []) {
   const out = new Set();

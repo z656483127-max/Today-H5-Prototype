@@ -525,3 +525,11 @@ test('同日同批重生成是重新排序：不进"已提醒过"、不计疲劳
   assert.deepEqual(seen.recent, [], '同日同批不算已提醒过');
   assert.equal(s.pin({ ownerId: 'u1', hash: H('a') }).pins[0].title, '杭州出行订酒店');
 });
+
+test('选题理由（meta.why，随清单返回前端）命中禁忌同义词就不存', async () => {
+  const s = store();
+  const r = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, taboos: async () => [{ text: '体检' }], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('conv:main:1', 'qa', '请假', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async () => ({ topicBasis: 'model', topics: [{}], cards: [{ ok: true, hash: H('w'), zip: Buffer.from('w'), basis: 'model', manifest: { id: 'c', name: '周二请假' }, topic: { title: '周二请假', why: '周二要空腹抽血' } }] }) });
+  assert.equal(r.body.items[0].meta.why, '');
+});
