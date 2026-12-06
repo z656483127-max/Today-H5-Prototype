@@ -1,7 +1,7 @@
 // P5 隔离核查：1) P5 代码引用主库/主 store=0；2) 跑 test:p5 全清单前后主库不变
 import fs from 'node:fs';
 import path from 'node:path';
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 const root = process.cwd();
 const mainDb = path.join(root, 'data', 'app.sqlite');
 const p5Dir = path.join(root, 'server', 'p5');
@@ -16,9 +16,11 @@ if (!testList) { console.error('package.json p5TestFiles 为空'); process.exit(
 const snap = (suf) => { const f = mainDb + suf; return fs.existsSync(f) ? { size: fs.statSync(f).size, mtime: fs.statSync(f).mtimeMs } : null; };
 const before = { size: fs.statSync(mainDb).size, mtime: fs.statSync(mainDb).mtimeMs };
 const beforeW = snap('-wal'); const beforeS = snap('-shm');
-execSync('node scripts/run-p5.cjs', { cwd: root, stdio: 'pipe' });
+// 隔离核查只管"主库没被动过"；用例过没过由 test:p5 自己判（Linux 上有 1 例 Windows-only 跳过会让 run-p5 退 1，不能因此中断核查）
+const run = spawnSync(process.execPath, ['scripts/run-p5.cjs'], { cwd: root, stdio: 'pipe', maxBuffer: 256 * 1024 * 1024 });
+const p5Status = run.status;
 const after = { size: fs.statSync(mainDb).size, mtime: fs.statSync(mainDb).mtimeMs };
 const afterW = snap('-wal'); const afterS = snap('-shm');
 const unchanged = before.size === after.size && before.mtime === after.mtime && JSON.stringify(beforeW) === JSON.stringify(afterW) && JSON.stringify(beforeS) === JSON.stringify(afterS);
-console.log(JSON.stringify({ p5Files: files.length, mainDbRefs: refs, testList, before, after, beforeWal: beforeW, afterWal: afterW, unchanged }));
+console.log(JSON.stringify({ p5Files: files.length, mainDbRefs: refs, p5Status, testList, before, after, beforeWal: beforeW, afterWal: afterW, unchanged }));
 if (refs.length > 0 || !unchanged) process.exit(1);
