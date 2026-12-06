@@ -194,7 +194,7 @@ supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middlew
 addFiles(4, ['generate/tckCard', 'application/tckCards', 'application/tckPregen']);
 addFiles(3, ['readModels/tckGeneration']);
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
-  'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+  'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/runtime/elementGuard.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
 // TCK 信息源/存储归层（2026-12-06 P2 开头提前做）：从七刀架构外（external-domain）纳入五层门禁。
 // sources = L4 采集刀（对照 server/tomorrow/collect 的 collector/h5Sources/facts-ask 层号）：
 //   只被 L5 生成入口消费（route(5)→sources(4) 相邻）；各源读 L3 存储相邻（conversation/task→L3、

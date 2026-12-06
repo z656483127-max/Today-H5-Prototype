@@ -71,3 +71,86 @@ test('③ 不误伤：正常的计算访问（数组下标、按字段取值、�
   const out = await run(r.js);
   assert.equal(out.t, 'div');
 });
+
+// —— DSH 审计 🔴（cc 2026-12-06）：dangerouslySetInnerHTML 经「计算字面量键 + 展开」绕过，闸门两头落空 ——
+const { guardJsxRuntime, guardReact, checkElement, scrubNode } = await import('./runtime/elementGuard.mjs');
+
+async function runGuarded(js, props = {}) {
+  const stub = (code) => JSON.stringify('data:text/javascript,' + encodeURIComponent(code));
+  const guardUrl = JSON.stringify(new URL('./runtime/elementGuard.mjs', import.meta.url).href);
+  const rt = `import { guardJsxRuntime } from ${guardUrl}; const g = guardJsxRuntime({ jsx: (t, p) => ({ t, p }), jsxs: (t, p) => ({ t, p }), Fragment: 'f' }); export const jsx = g.jsx; export const jsxs = g.jsxs; export const Fragment = g.Fragment;`;
+  const src = js
+    .replace(/from\s+["']react\/jsx-runtime["']/g, 'from ' + stub(rt))
+    .replace(/from\s+["']@tomorrow\/tck["']/g, 'from ' + stub('export const defineManifest=x=>x;export const defineSlots=x=>x;'));
+  const mod = await import('data:text/javascript,' + encodeURIComponent(src));
+  return mod.default(props);
+}
+const htmlCard = (body, el) => `import { defineManifest } from '@tomorrow/tck';
+export const manifest = defineManifest({ type: 'feed', name: 't', version: '0.1.0' });
+export default function Card(props) {
+  ${body}
+  return <div className="${ROOT_CLASS}">${el}</div>;
+}`;
+
+test('④ 静态拒绝：dangerouslySetInnerHTML 的计算字面量键 / 模板键 / __html / 成员赋值 / 字符串载荷', async () => {
+  const cases = {
+    '计算字面量键 + 展开（DSH PoC）': htmlCard('const p = { ["dangerouslySetInnerHTML"]: { ["__ht" + "ml"]: props.x } };', '<div {...p} />'),
+    '模板字面量键': htmlCard('const p = { [`dangerouslySetInnerHTML`]: 1 };', '<div {...p} />'),
+    '__html 明文键': htmlCard('const h = { __html: props.x };', '<div />'),
+    '成员赋值': htmlCard('const p = {}; p.dangerouslySetInnerHTML = props.x;', '<div {...p} />'),
+    '计算字面量成员赋值': htmlCard('const p = {}; p["srcDoc"] = props.x;', '<div {...p} />'),
+    'JSON.parse 载荷字符串': htmlCard('const p = JSON.parse(\'{"dangerouslySetInnerHTML":{"__html":"x"}}\');', '<div {...p} />'),
+    '伪造元素标记': htmlCard('const k = "$$typeof";', '<div />'),
+    '直接写属性': htmlCard('', '<div dangerouslySetInnerHTML={{ __html: props.x }} />'),
+  };
+  for (const [name, src] of Object.entries(cases)) {
+    const r = await gateSource(src, { nodePaths });
+    assert.equal(r.ok, false, name + ' 应被静态拒绝');
+  }
+});
+
+test('④ 运行时：静态看不出的拼键 / fromEntries / 动态标签，元素工厂或键闸执行时拦下（fail-closed）', async () => {
+  const cases = {
+    '拼出来的计算键': ['const k = "dangerously" + props.tail; const p = { [k]: { a: 1 } };', '<div {...p} />', /tck: blocked key/],
+    'fromEntries 拼键 + 展开': ['const p = Object.fromEntries([["dangerously" + props.tail, { a: 1 }]]);', '<div {...p} />', /tck: blocked prop dangerouslySetInnerHTML/],
+    '拼出来的标签': ['const T = "scr" + props.t2;', '<T />', /tck: blocked tag <script>/],
+    '字符串事件属性': ['const p = Object.fromEntries([["on" + props.ev, "alert(1)"]]);', '<img {...p} />', /tck: blocked prop onerror/],
+  };
+  for (const [name, [body, el, re]] of Object.entries(cases)) {
+    const r = await gateSource(htmlCard(body, el), { nodePaths });
+    assert.equal(r.ok, true, name + '：静态层看不出 ' + JSON.stringify(r.errors));
+    await assert.rejects(async () => runGuarded(r.js, { tail: 'SetInnerHTML', t2: 'ipt', ev: 'error' }), re, name + ' 必须在运行时被拦');
+  }
+  // 不误伤：正常卡（含展开普通属性、函数型事件）照常
+  const ok = await gateSource(htmlCard('const p = { title: "a", onClick: () => {} };', '<span {...p}>x</span>'), { nodePaths });
+  assert.equal(ok.ok, true, JSON.stringify(ok.errors));
+  assert.equal((await runGuarded(ok.js)).t, 'div');
+});
+
+test('④ 元素工厂过闸：react.createElement / cloneElement / jsx 三个入口同一张禁表', () => {
+  const React = { createElement: (t, p) => ({ type: t, props: p }), cloneElement: (e, p) => ({ ...e, props: { ...e.props, ...p } }), Fragment: 'f' };
+  const R = guardReact(React); const J = guardJsxRuntime({ jsx: React.createElement, jsxs: React.createElement });
+  assert.throws(() => R.createElement('div', { dangerouslySetInnerHTML: { __html: 'x' } }), /blocked prop/);
+  assert.throws(() => R.cloneElement({ type: 'div', props: {} }, { srcDoc: 'x' }), /blocked prop/);
+  assert.throws(() => J.jsx('iframe', {}), /blocked tag/);
+  assert.throws(() => checkElement('IFRAME', null), /blocked tag/);
+  assert.equal(R.createElement('div', { className: 'a', onClick() {} }).type, 'div');
+  assert.equal(R.default, R, 'shim 用 m.default ?? m，default 必须指回过闸对象');
+});
+
+test('④ DOM 兜底：伪造元素绕开工厂时，on* / javascript: / 禁用标签被清掉', () => {
+  const mk = (tag, attrs = {}, children = []) => {
+    const el = { nodeType: 1, localName: tag, children, removed: false,
+      attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })),
+      removeAttribute(n) { this.attributes = this.attributes.filter((a) => a.name !== n); },
+      remove() { this.removed = true; } };
+    return el;
+  };
+  const script = mk('script'); const img = mk('img', { src: 'x', onerror: 'alert(1)', class: 'a' });
+  const link = mk('span', { href: ' javascript:alert(1)' });
+  const root = mk('div', {}, [img, script, link]);
+  assert.equal(scrubNode(root), 3);
+  assert.deepEqual(img.attributes.map((a) => a.name), ['src', 'class']);
+  assert.equal(script.removed, true);
+  assert.deepEqual(link.attributes, []);
+});

@@ -412,7 +412,7 @@
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "7a6e9fb76e871897849b7f0792736c69abee3cfe8bc953cdeb3b5cfc263be8ca",
-    "server/tck/gate-bypass.test.mjs": "017695c32f47e5e47d97e43dbf04c4d2234066bc97ba21c56f9abd43f328a50a",
+    "server/tck/gate-bypass.test.mjs": "f8653b1441f09c7ed77275cdec0f4e069b66b9304b537a3a3ae8913f35cbd14a",
     "server/tck/labelFacts.test.mjs": "53cd9cece1b536a30792ce7416b1c883664be562bccdab2868e9b7b0ee0916fb",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
@@ -437,7 +437,7 @@
     "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
     "server/tomorrow/ask-routes.test.mjs": "0e5a735d38132dc2d0f62baef69745f78c82bba56239ab65ddecf1c74f084d58",
     "server/tomorrow/askStore.test.mjs": "a9342b95b69fbc699a919b1d981e51d371cbb0eb0059619fd5ff70309a854926",
-    "server/tomorrow/audit-20261206.test.mjs": "0c9b7269d7ea3dadcdb7041d33de4b45dd6e5d6d654298dfad67f889d9526af4",
+    "server/tomorrow/audit-20261206.test.mjs": "b0277dd22803cca0cea099bcad17b6a48d39b986751bb20c49514f149d9d6b92",
     "server/tomorrow/audit-entry-security.test.mjs": "ee3a5a308b49641d0653f9c1cdfc277cbf4f22aa30db3bc14931e79afa15aa00",
     "server/tomorrow/audit-p1a.test.mjs": "a407b541429019062cbff0d37bf49c8bc1eb2d9f3c92289cd71a3cb38a73e2dc",
     "server/tomorrow/audit-p1c.test.mjs": "6a8e5ba00fc31bda6e04ef232739816bbaa2f3019902a9f4bd295084026665f2",
@@ -733,5 +733,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3116
+  "cases": 3122
 }

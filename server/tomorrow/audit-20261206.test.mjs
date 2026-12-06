@@ -15,6 +15,7 @@ after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { 
 const { composerRoute, routeIntent } = await import('./intentRouter.js');
 const { COMPOSER_REPLAY } = await import('../../evals/intent/composer-replay.mjs');
 const { COMPOSER_HOLDOUT } = await import('../../evals/intent/composer-holdout.mjs');
+const { COMPOSER_RESIDUAL } = await import('../../evals/intent/composer-residual.mjs');
 const { parseJsonObject, DEFAULT_MAX_JSON_BYTES } = await import('./parseJsonObject.js');
 const { recordCommandTurn, createMessageStore } = await import('./application/messages.js');
 
@@ -36,6 +37,21 @@ test('② 服务端聊天路由同口径：取消/改期/情绪不判成任务�
     assert.notEqual(routeIntent(t).intent, 'task', t);
   }
   assert.equal(routeIntent('提醒我明天取消会员自动续费').intent, 'task', '以"提醒我"开头的仍是任务');
+});
+
+test('② 复测残留集：输入框与聊天建任务工具两层都对（叫我/正反问/否定提醒/单字发/快捷入口）', () => {
+  const wrong = [];
+  for (const [t, route, intent] of COMPOSER_RESIDUAL) {
+    const c = composerRoute(t).route; const r = routeIntent(t).intent;
+    if (c !== route || r !== intent) wrong.push(t + ' 期望 ' + route + '/' + intent + ' 实际 ' + c + '/' + r);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('② 两层不打架：输入框判聊天的句子，聊天层一律不开建任务工具（不反向建任务）', () => {
+  const all = [...COMPOSER_REPLAY, ...COMPOSER_HOLDOUT, ...COMPOSER_RESIDUAL];
+  const clash = all.filter(([t]) => composerRoute(t).route === 'chat' && routeIntent(t).intent === 'task').map(([t]) => t);
+  assert.deepEqual(clash, []);
 });
 
 const req = (body, headers = {}) => new Request('http://x/api', { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } });
