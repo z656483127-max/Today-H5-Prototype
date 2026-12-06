@@ -1,9 +1,19 @@
 ﻿# Tomorrow 内测版 · 一键启动
 # 用法: powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1
+#       powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1 -CheckOnly   # 只校验运行中实例的开关，不启动
 # 说明: 从 demo\.env.local 读全部配置；起 3803 / 8091 / cpolar / tick；健康检查。
+# D-P0（2026-12-07）：8 个运行态开关（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/
+#   ROUTINES_TICK/TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT）由
+#   scripts/ops/runtime-switches.ps1 统一清单显式注入 + 启动后校验，不再依赖父 shell env。
+#   任一重启路径（本脚本 / sync-demo / watchdog）都必须走同一清单，见 checklist ⑥。
+
+param(
+  [switch]$CheckOnly
+)
 
 $ErrorActionPreference = 'Continue'
 $DEMO = 'D:\chatgpt today验证路径\demo-acceptance'
+$REPO = 'C:\Users\Administrator\Desktop\Today-H5-Prototype'
 $NODE = 'D:\node.exe'
 $LOGDIR = 'C:\todaycap\logs'
 if (-not (Test-Path $LOGDIR)) { New-Item -ItemType Directory -Force -Path $LOGDIR | Out-Null }
@@ -24,6 +34,34 @@ function PortOpen($port) {
   } finally {
     try { $c.Close() } catch {}
   }
+}
+
+# ---------- 0. 运行态开关固化（D-P0）----------
+# 唯一清单：scripts/ops/runtime-switches.ps1。值优先级：demo .env.local > 主仓 .env.local > 固化默认。
+$HELPER = Join-Path $PSScriptRoot 'runtime-switches.ps1'
+if (-not (Test-Path $HELPER)) { $HELPER = Join-Path $REPO 'scripts\ops\runtime-switches.ps1' }
+if (-not (Test-Path $HELPER)) { Say ('❌ 缺少运行态开关库 runtime-switches.ps1（开关无法固化，拒绝启动）: ' + $HELPER); exit 1 }
+. $HELPER
+$RT = Resolve-RuntimeSwitches -DemoEnvPath (Join-Path $DEMO '.env.local') -MainEnvPath (Join-Path $REPO '.env.local')
+if ($RT.Missing.Count -gt 0) { Say ('❌ 运行态开关解析缺键: ' + ($RT.Missing -join ',')); exit 1 }
+Say ('[runtime-switches] ' + (Format-RuntimeSwitchSummary -Resolution $RT))
+foreach ($k in $RT.Switches.Keys) {
+  Say ('  ' + $k.PadRight(24) + '=' + ([string]$RT.Switches[$k]).PadRight(4) + ' <- ' + $RT.Sources[$k])
+}
+$rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Path $LOGDIR 'runtime-switches.resolved.json')
+Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + $RT.Fingerprint + ')')
+
+if ($CheckOnly) {
+  $rtPid = 0
+  try {
+    $conn = Get-NetTCPConnection -LocalPort 3803 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -ne $conn) { $rtPid = [int]$conn.OwningProcess }
+  } catch { }
+  $rtLog = Get-LatestServerOutLog -PreferPath (Join-Path $DEMO 'view-out.log')
+  $rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath $rtLog -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
+  if ($rtVerify.Ok) { Say '✅ 运行态开关校验通过（8 键）'; exit 0 }
+  Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
+  exit 1
 }
 
 # ---------- 1. 主服务 3803 ----------
@@ -47,6 +85,8 @@ if (PortOpen 3803) {
       }
     }
   }
+  # D-P0：8 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，任何重启都带
+  $null = Set-RuntimeSwitchProcessEnv -Resolution $RT
   [System.Environment]::SetEnvironmentVariable('NODE_ENV', 'production')
   [System.Environment]::SetEnvironmentVariable('PORT', '3803')
   [System.Environment]::SetEnvironmentVariable('TZ', 'Asia/Shanghai')
@@ -121,6 +161,20 @@ try {
 }
 Say ('健康检查 /api/health = ' + $code)
 
+# ---------- 6. 运行态开关启动后校验（D-P0）----------
+$rtPid = 0
+try {
+  $conn = Get-NetTCPConnection -LocalPort 3803 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($null -ne $conn) { $rtPid = [int]$conn.OwningProcess }
+} catch { }
+$rtLog = Get-LatestServerOutLog -PreferPath (Join-Path $DEMO 'view-out.log')
+$rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath $rtLog -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
+if ($rtVerify.Ok) {
+  Say ('✅ 运行态开关校验通过（8 键，pid=' + $rtPid + '）')
+} else {
+  Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
+}
+
 Write-Host ''
 Write-Host '=== 启动完成 ===' -ForegroundColor Green
 Write-Host '  本地:  http://127.0.0.1:3803'
@@ -128,3 +182,5 @@ Write-Host '  LAN:   https://192.168.18.4:8443'
 Write-Host '  公网:  https://31529052.r3.cpolar.cn'
 Write-Host '  日志:  C:\todaycap\logs\start-all.log'
 Write-Host '  账号:  beta01~beta05 / Tomorrow2026 ; admin / admin-2026'
+
+if (-not $rtVerify.Ok) { exit 1 }
