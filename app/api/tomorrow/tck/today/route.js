@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server';
 import { tckEnabled, defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
-import { slotOf } from '@/server/tomorrow/application/tckCards';
+import { slotOf, settleTodayCards } from '@/server/tomorrow/application/tckCards';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,9 @@ export function tckToday(request, deps = {}) {
     let paused = false, pins = [];
     try { const e = store.engagement?.({ ownerId: actor }); paused = !!(e?.ok && e.paused); } catch {}
     try { const p = store.pins?.({ ownerId: actor }); pins = p?.ok ? p.items.map(({ id, title }) => ({ id, title })) : []; } catch {}
-    return { object: 'tckCards', dayKey: result.dayKey, items: result.items, hidden: result.hidden ?? [], updatedAt: result.updatedAt ?? null,
+    // 任务已办完的卡移到 resolved（任务页/聊天里办完了，早上的卡别再挂着催）
+    const settled = (deps.settleTodayCards ?? settleTodayCards)(actor, result.items);
+    return { object: 'tckCards', dayKey: result.dayKey, items: settled.items, resolved: settled.resolved, hidden: result.hidden ?? [], updatedAt: result.updatedAt ?? null,
       slot: result.slot ?? null, currentSlot: (deps.slotOf ?? slotOf)(), paused, pins };
   });
 }

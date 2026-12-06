@@ -75,3 +75,16 @@ test('进程在主任务与兄弟任务之间退出：确认不报成功，重�
   assert.equal(again.ok, true);
   assert.equal(st.tasks.get(mainId + '-1')?.name, '吃药', '重试确认补齐兄弟任务');
 });
+
+test('聊天里建的提醒落库后收口为已记下（不再永远「排队中」），到期照常', async () => {
+  const { settleChatTask } = await import('./application/tasks.js');
+  const id = 'task-chat-1';
+  st.tasks.create({ id, name: '给妈妈打电话', status: 'queued', taskType: 'plan', createdAt: new Date().toISOString() });
+  st.tasks.update(id, { dueAt: Date.parse('2026-12-08T20:00:00+08:00') });
+  const r = await settleChatTask(st, id, '给妈妈打电话');
+  assert.equal(r.ok, true);
+  const t = st.tasks.get(id);
+  assert.equal(t.status, 'succeeded');
+  assert.equal(Number(t.dueAt), Date.parse('2026-12-08T20:00:00+08:00'));
+  assert.equal(taskSalience(t, { now: Date.parse('2026-12-07T10:00:00+08:00') }).open, true, '收口≠办完：仍是待办');
+});

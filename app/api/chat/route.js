@@ -114,12 +114,19 @@ export async function POST(req) {
             return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
           }
         }
+        // 没有要执行的整理步骤：直接收口为已记下，任务页不再永远「排队中」（收口失败不影响已建成）
+        try { const { settleChatTask } = await import('@/server/tomorrow/application/tasks'); await settleChatTask(store, taskId, title); } catch { /* 留在 queued，下次仍可见 */ }
         let task = null;
         try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
         return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMs } };
       } catch (e) {
         return { ok: false, message: String((e && e.message) || e) };
       }
+    },
+    // 聊天里说「X 办完了」→ 按名字把未完成任务里唯一对上的那件标完成（cc 2026-12-06 更新刀）
+    completeTask: async (input) => {
+      const { completeTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return completeTaskByName(session.actor, input && input.name);
     },
     // 接缝②：可视化页不再写 public/downloads（公开路径：middleware 免登录 + 自定义 server 直读），
     // 统一走受控产物层：owner 内容寻址落盘，链接仍可直接点开（受控产物层内联预览），

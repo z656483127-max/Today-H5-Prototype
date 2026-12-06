@@ -249,6 +249,7 @@ const COMPOSER_CHAT_RULES = [
   ['composer-talk', /^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u],
   ['composer-ask-me', /(?:问我|问你|问几个)/u],
   ['composer-organize', null],
+  ['composer-done', null],
   ['composer-emotion', /(?:紧张|好累|好烦|累死|心情|开心|难过|郁闷|无聊|焦虑|害怕|担心|崩溃|委屈)/u],
   ['composer-question', QUESTION_RE],
   ['composer-document', null],
@@ -265,6 +266,20 @@ function planCommand(s) {
 function explicitCommand(s) {
   return planCommand(s) || TASK_EXPLICIT_RE.test(stripNegated(s));
 }
+// 办完了的陈述（cc 2026-12-06 全链审计·更新刀）：「房租交了」「今天的会开完了」「交了房租」是在告诉你一件事办完了，
+// 不是让你再建一件——此前「明天的报告交了」因为「时间+交」被判成建任务，反向建出一条「的报告交了」。
+// 聊天层据此开 task_complete（按名字在未完成任务里对上才标完成，对不上不动）。
+const DONE_VERB = '(?:交|办|弄|搞|做|写|买|还|付|缴|寄|取|开|考|面|去|见|打|发|看|吃|订|约|报|签|填|改|收|洗|修|处理|完成|结束|回)';
+const DONE_TAIL_RE = new RegExp(DONE_VERB + '(?:完|好|过|定|妥|掉)?了(?:吧|啊|哈|呀)?[。！!~～…]*$', 'u');
+const DONE_HEAD_RE = new RegExp('^(?:我|我们)?(?:已经|刚|刚刚|今天|昨天|早就|都)?' + DONE_VERB + '(?:完|好|过)?了[^，,。？?！!]{1,12}[。！!]?$', 'u');
+const DONE_SET_RE = /(?:把[^，。？?]{1,10}(?:交|发|寄|还|付|给|送|办|弄|做|改)[^，。？?]{0,8}了|搞定了|弄好了|办妥了|处理好了|完事了|结束了|已经(?:交|办|做|弄|搞|完成|处理|还|付)[^，。？?]{0,10})[。！!~～]*$/u;
+const NOT_DONE_RE = /要|快|准备|打算|将|就要|该|想|得|没|还没|别|不/u;
+export function doneStatement(text) {
+  const s = SAFE(text);
+  if (!s || s.length > 40 || QUESTION_RE.test(s) || NOT_DONE_RE.test(s.replace(/已经|了$/gu, ''))) return false;
+  return DONE_TAIL_RE.test(s) || DONE_HEAD_RE.test(s) || DONE_SET_RE.test(s);
+}
+
 // 整理当天/当周已有的事（快捷入口原句「帮我整理今天的任务。」）→ 聊天：聊天已带「按轻重排」的任务上下文，能直接排给你看。
 // 不走 plan：生产整理器是规则版，会把这句话本身建成一条叫「整理今天的任务」的新任务（交叉验证实测，人工智障）。
 const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
@@ -273,7 +288,7 @@ function composerChatReason(s) {
   if (planCommand(s)) return null;
   for (const [code, re] of COMPOSER_CHAT_RULES) {
     if (code === 'composer-document' || code === 'composer-memory' || code === 'composer-question') continue; // 这三类 routeIntent 自有口径
-    if (code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s)) return code;
+    if (code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s)) return code;
   }
   return null;
 }
@@ -283,7 +298,7 @@ export function composerRoute(text) {
   if (!s) return { route: 'chat', reasonCode: 'composer-empty' };
   if (planCommand(s)) return { route: 'plan', reasonCode: 'composer-command' };
   for (const [code, re] of COMPOSER_CHAT_RULES) {
-    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s);
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
