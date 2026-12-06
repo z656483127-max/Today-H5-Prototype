@@ -341,7 +341,10 @@
     "server/tomorrow/purge-archive.test.mjs",
     "lib/chat-route-failed-ui.test.mjs",
     "server/tomorrow/h5-source-probe-errors.test.mjs",
-    "server/tomorrow/server-entry-ticks.test.mjs"
+    "server/tomorrow/server-entry-ticks.test.mjs",
+    "server/store/store-provider.test.mjs",
+    "server/tomorrow/push-provider.test.mjs",
+    "server/tomorrow/capabilities/connector/connector-exec.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -389,6 +392,7 @@
     "server/ports/modelBoundaries.test.mjs": "9e32ebe490f67c0fc1bbfe210e33d32ef08aac6739252aa9e37ed8e6a5b3bb7e",
     "server/ports/retryPolicy.test.mjs": "7d9ac997cc2ba699a71f1091e4d6572d93afca38f643eb2f8f0918dc0d3b504f",
     "server/store/store-path.test.mjs": "6ab6262fedfc7d4a7fb665326e2a8e97f53a75e5c38b42b37d5293fe856b6615",
+    "server/store/store-provider.test.mjs": "f1e395616c193f1147b77bc193244cf44b1b2dce1ac938749d10a7799c70613e",
     "server/store/task-json-mech.test.mjs": "0c060c81cc8be6d4ddaffe9c273301216b50ab5a581ad8e9750f229ac16293d7",
     "server/store/task-mech.test.mjs": "ce8d2609cadf023261d30d56d44a15540c14ec3fb24b5df0302ac565ef131778",
     "server/store/task-version-cas.test.mjs": "320bf1e475c03518e52f08e14ccd701ee5cf05ff494f661a741744dc540cf5ac",
@@ -455,6 +459,7 @@
     "server/tomorrow/business-day.test.mjs": "20b83c6138cb8828270f939d5151a4ea8ff80fed4e689f5ac5dcc71110f62892",
     "server/tomorrow/calendar.test.mjs": "456c22e829b7e10f74f209f5b7d6fc4f0c34926b9898df4ae391b6d63aac3752",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
+    "server/tomorrow/capabilities/connector/connector-exec.test.mjs": "b19065e89adc69bc31f7a0f8fd23084be42bb8b3630f14524aa32254745552af",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
     "server/tomorrow/capabilities/registry.test.mjs": "52f69bb949a2b0b5c78391854b5d401733808fc2378ad85943c64f31d7855233",
     "server/tomorrow/capabilities/reserved-ports.test.mjs": "3631f06f2ae7699d89fa822c7451fe675e77af34d0b772c7a2bdac0852477601",
@@ -639,6 +644,7 @@
     "server/tomorrow/purge-archive.test.mjs": "8a2183c6989d89b09d788def8fedf42e0fd8f8a5cd9286f756caa3fbf969429b",
     "server/tomorrow/push-consent-boundary.test.mjs": "04288d00aa3093b3b9a6bcf7a9ed0c0411822ac2f01310108aadc04070243182",
     "server/tomorrow/push-production-chain.test.mjs": "4fdc9f2f3b1e094f7348ccd77dc272348f84a0b4753dc11d0a0adf77ac7f4e9c",
+    "server/tomorrow/push-provider.test.mjs": "0646d45487ce6965d4ece891c5a5dcb99455e1355dc6e407e3d8c02d2196fba6",
     "server/tomorrow/pushGuardian.test.mjs": "dc0a7032ed1bdda548d8615550fa07e3d4e25dc307fe6f44cce3b5426631b00f",
     "server/tomorrow/pushService.test.mjs": "230894a64eddd080d8bf16bc6f4b8189cc8ff03e3e244b920a93b625d62ff33d",
     "server/tomorrow/qa-card.test.mjs": "fc46dea8d888514c2b2306ee8b9a453d9b98b0ff82134fddf6f467741fe50761",
@@ -707,5 +713,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3017
+  "cases": 3044
 }
