@@ -202,6 +202,8 @@ additions.set('server/tck/sources/ask.mjs', 4);
 additions.set('server/tck/store/index.mjs', 3);
 // TCK 开关配额与生成缝（任务卡⑨）：独立外部域（路由装配的薄服务，与既有 tck 同层归层）。
 supplemental('external-domain', 'server/tck/feature.mjs', 'server/tck/generate.mjs');
+// TCK 晨间预生成（任务卡⑥）：独立外部域（例程 tick 附跑的薄编排，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/pregenerate.mjs');
 // 11b QA 卡 v2（任务卡 11b 协议第八节）：askStore = L3 存储；application/asks = L4 编排；
 // collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask 同层（L4）。
 additions.set('server/tomorrow/askStore.js', 3);

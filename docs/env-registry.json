@@ -514,6 +514,13 @@
       "documented": true
     },
     {
+      "name": "TCK_PREGEN",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "TCK 晨间预生成开关（与 TCK_CARD 双门控，每天 07:30 本地时区自动生成一次）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASKS_PATH",
       "category": "storage-path",
       "default": null,
