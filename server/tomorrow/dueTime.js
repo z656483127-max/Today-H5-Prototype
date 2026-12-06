@@ -43,9 +43,14 @@ function parseClock(t) {
 }
 
 // when + 基准时间 → { dueAt(ms)|null, precision, graceUntil(ms)|null }
+// 「今晚/明早/明晚/今早」= 日 + 时段（cc 2026-12-06：此前不认，「今晚八点」被算成今天早上 8 点）
+const DAY_SLOT_WORDS = { 今晚: ['今天', '晚上'], 明晚: ['明天', '晚上'], 今早: ['今天', '早上'], 明早: ['明天', '早上'] };
+// 时区口径：本文件与判断层统一用进程本地时区（见 valueOrder D7 测试）；部署须让进程 TZ = 业务时区
+// （Docker 设 TZ=Asia/Shanghai，见 DEPLOY-DOCKER；启动时 server-entry 会对不一致告警）。
 export function dueOf(when, baseMs = Date.now()) {
-  const t = String(when || '').trim();
+  let t = String(when || '').trim();
   if (!t) return { dueAt: null, precision: null, graceUntil: null };
+  for (const [w, [d, sl]] of Object.entries(DAY_SLOT_WORDS)) if (t.includes(w)) t = t.replace(w, d + sl);
   const dayWord = Object.keys(DAY_OFFSET).find((d) => t.includes(d));
   const slot = Object.keys(SLOT_END).find((s) => t.includes(s));
   const clock = parseClock(t);

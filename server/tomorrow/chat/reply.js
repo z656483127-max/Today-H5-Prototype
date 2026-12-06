@@ -142,6 +142,21 @@ export function guardChatText(text) {
 // 流式守卫（跨分片边界容忍）：deliver() 每片 delta 过 push()，尾部长前缀暂扣（防止敏感串被
 // 流分片切开后漏检）；生成结束 flush() 冲刷暂留尾巴。finalText 只累计已过滤文本——
 // 保存的正文 === 用户看到的正文，重放（replay 直发已存正文）不会二次泄露。
+// 动作声明对账（cc 2026-12-06）：完成态说法——只认"已经做完"的措辞，不管能力介绍（"能到点提醒你"）。
+export const UNBACKED_CLAIM_RE = /(已(?:经)?(?:帮你)?(?:取消|撤销|撤掉|删除|删掉|改好|改到|改成|设好|定好|建好|设置好)|帮你(?:取消|撤|删|改|设|定|建)(?:了|好了)|(?:闹钟|提醒)(?:已|都)?(?:设|定|建)好了|撤了|删掉了|改好了)/u;
+export const UNBACKED_CLAIM_NOTE = '\n（更正：这类操作我在聊天里还做不了——要建提醒就说「提醒我…」，改动或取消请在任务页点一下。）';
+export function unbackedActionClaim(text) {
+  // 引号里的是引用（「我不能说『已取消』」），否定/转述语境（不能/没/别/说了就…）不是声明
+  const s = String(text || '').replace(/[「“"『][^」”"』]{0,20}[」”"』]/gu, '');
+  const re = new RegExp(UNBACKED_CLAIM_RE.source, 'gu');
+  for (const m of s.matchAll(re)) {
+    const before = s.slice(Math.max(0, m.index - 6), m.index);
+    if (/(不能|不会|没法|没有|没|别|不|说了|假装|如果|要是)[^，。！？]*$/u.test(before)) continue;
+    return m[0];
+  }
+  return null;
+}
+
 export function createChatOutputGuard() {
   const violations = [];
   let pending = '';
@@ -620,6 +635,21 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     } catch { /* 观察事件失败不阻断生成 */ }
     return { guard: summary };
   };
+  /* 收尾单点（cc 2026-12-06）：① 先冲刷守卫尾巴再取 finalText（此前对象字面量先读 text 后调 deliverClose，
+     暂留尾巴会发给前端却不进保存正文）；② 动作声明对账：本轮没有任何工具真执行，正文却说"已取消/改好了/
+     闹钟定好了"这类完成态 → 补一句如实说明并发 chat.claim 观察事件（聊天里没有这些权限，见系统提示）。 */
+  const closeWith = (result) => {
+    const extra = deliverClose();
+    const ran = Array.isArray(result.tools) && result.tools.length > 0;
+    const claim = ran ? null : unbackedActionClaim(finalText);
+    if (claim) {
+      deliver(UNBACKED_CLAIM_NOTE);
+      const tail = chatGuard.flush();
+      if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
+      try { emit('chat.claim', { claim, corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    return { ...result, text: finalText, ...extra };
+  };
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     /* 结构化提问（对齐 today 问卷式选择卡）：把 asks 单独发事件，前端渲染选项卡 */
@@ -637,7 +667,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     /* 有结构化提问卡时不再发重复文本（卡片本身是问题），只发一句引导 */
     const text = asks.length ? '先答一下上面这几个，答完我就动手。' : questions.join('\n');
     deliver(text);
-    return { ok: true, text: finalText, tools: [], mode: 'rule', asks, routeReceipt: reply.routeReceipt || null, ...deliverClose() };
+    return closeWith({ ok: true, tools: [], mode: 'rule', asks, routeReceipt: reply.routeReceipt || null });
   }
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }
@@ -648,7 +678,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       deliver(delta);
     }
     if (signal.aborted) return { cancelled: true };
-    return { ok: true, text: finalText, tools: [], mode: 'real', ...deliverClose() };
+    return closeWith({ ok: true, tools: [], mode: 'real' });
   }
   /* 动态前缀缓存（TOMORROW_PROMPT_PREFIX_CACHE='1'，默认关 = 事件序列/请求形状零变化）：
      每轮决策前 observe 消息窗（命中前缀 + 变化尾巴），决策后用该轮 provider 回报的 usage 发 prompt.cache 观察事件。
@@ -688,7 +718,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const text = candidate === expected ? candidate : expected;
     if (signal.aborted) return { cancelled: true };
     deliver(text);
-    return { ok: true, text: finalText, tools: [], mode: decision.mocked ? 'mock' : model.requestMode, ...deliverClose() };
+    return closeWith({ ok: true, tools: [], mode: decision.mocked ? 'mock' : model.requestMode });
   }
 
   /* A-K8：任务/记忆/文档路由的执行回执带 handoff 标识（routeId + 盖戳），与 intent.route 同 routeId；
@@ -807,7 +837,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   if (handoffRefusal) {
     if (signal.aborted) return { cancelled: true };
     deliver(handoffRefusal.message);
-    return { ok: true, text: finalText, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain, ...deliverClose() };
+    return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, routeReceipt: handoffRefusal, handoffChain });
   }
   if (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0) {
     /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限且模型仍要工具 →
@@ -881,5 +911,5 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch })) deliver(delta);
     }
   }
-  return { ok: true, text: finalText, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}), ...deliverClose() };
+  return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });
 }
