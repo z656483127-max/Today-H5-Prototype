@@ -4,6 +4,7 @@
     "server/tomorrow/tck-generate.test.mjs",
     "server/tomorrow/tck-backend.test.mjs",
     "server/tck/page-csp.test.mjs",
+    "server/tck/pregen-entry-sync.test.mjs",
     "server/tomorrow/audit-p1a.test.mjs",
     "server/tomorrow/ds-p1-backup-restore.test.mjs",
     "scripts/backup-concurrency.test.mjs",
@@ -394,6 +395,7 @@
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
+    "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
     "server/tck/qa-card-static.test.mjs": "9b88a22d0ed17b09d884b3d9df2e091ebc3f792d9d10b1da1c4cb62be18fc7db",
     "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
     "server/tck/store/store.test.mjs": "24ff35a285c991aafba41a9e588277927e1d7480c55a292d79bc63a8f153df84",
@@ -699,5 +701,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 2960
+  "cases": 2961
 }

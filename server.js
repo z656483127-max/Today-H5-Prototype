@@ -161,6 +161,28 @@ app.prepare().then(() => {
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
 
+  // TCK 今日卡定时预生成（cc 2026-12-06）：仅 TCK_CARD=1 且 TCK_PREGEN=1 时启动；每 60s 看业务时区早/晚窗口
+  // （默认 07 / 17 点），为近 3 天用过今天页的人提前备好卡（打开即见）。生成走同一应用服务（auto → 尊重暂停/上限），
+  // 同批幂等落在卡片存储的运行留痕里；上一轮没跑完不叠加。
+  if (process.env.TCK_CARD === '1' && process.env.TCK_PREGEN === '1') {
+    let pregenBusy = false;
+    const pregenTick = () => {
+      if (pregenBusy) return;
+      pregenBusy = true;
+      Promise.all([
+        import('./server/tomorrow/application/tckPregen.js'),
+        import('./server/tck/feature.mjs'),
+        import('./server/tck/sources/index.mjs'),
+      ]).then(([pregen, feature, sources]) => pregen.runTckPregenTick({ store: feature.defaultTckBundleStore(), collectFacts: sources.collectFacts }))
+        .then((tick) => { if (tick.results.length) console.log(`[guardian] TCK 预生成（${tick.slot}）：${JSON.stringify(tick.results)}`); })
+        .catch((err) => { console.log(`[guardian] TCK 预生成失败：${err && err.message ? err.message : err}`); })
+        .finally(() => { pregenBusy = false; });
+    };
+    setInterval(pregenTick, 60 * 1000).unref();
+    pregenTick();
+    console.log('[guardian] TCK 今日卡预生成已启用（TCK_PREGEN；窗口 07:00/17:00 业务时区，运行留痕幂等）');
+  }
+
   server.listen(port, hostname, () => {
     console.log(`> Tomorrow ready on http://${hostname}:${port}（/api/voice/ws → ${VOICE_BRIDGE}）`);
   });
