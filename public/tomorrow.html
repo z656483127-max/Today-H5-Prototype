@@ -1133,10 +1133,12 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   #page-today>.skip-line,#page-today>.card.silence,#page-today>.card.ref-card,#page-today>.today-entries{grid-column:1/-1}
   #page-today>.sec-title{margin-top:8px}
   #todayCards{display:contents}
-  /* 任务页：列表双列，详情仍是单列全宽（点开后占满） */
+  /* 任务页：列表双列，详情仍是单列全宽（点开后占满）；⑨ 分组跨整行、组内再双列 */
   #taskList{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   #taskList .task-card{margin-bottom:0}
   #taskList .empty-note{grid-column:1/-1}
+  #taskList .task-group{grid-column:1/-1}
+  #taskList .task-group-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   /* 记忆 / 我的：双列，页头与摘要跨列 */
   #page-memory.active{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   #page-memory>.page-head,#page-memory>.strip,#page-memory>.banner,#page-memory>#conflictBox{grid-column:1/-1}
@@ -4602,7 +4604,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
     if(task.subtitle){ subBits.push(esc(task.subtitle)); }
     var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
-      '<span class="time">' + esc(taskDueRel(task)) + '</span></span>' +
+      '<span class="time">' + esc(taskDueRel(task)) + '</span>' +
+      (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
       '<span class="axes"><span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
       '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
@@ -4636,14 +4639,46 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
     return el;
   }
+  /* ⑨ 任务页按轻重分组（规则 cc 文档 #9；phase 只读接口给的 salience，前端不算）：
+     今天/逾期还能补（today/due/overdue）→ 接下来（upcoming/open/routine/snoozed）→ 问一句（confirm）→
+     「已过期 / 较早」折叠组（review/dormant，默认收起，不删）。没有 salience 的（已完成/取消/本机任务）也进折叠组，不删。 */
+  var TASK_GROUP_OF = { today:"now", due:"now", overdue:"now", upcoming:"next", open:"next", routine:"next", snoozed:"next", confirm:"confirm", review:"fold", dormant:"fold" };
+  var TASK_GROUPS = [
+    { key:"now", title:"今天 / 逾期还能补", fold:false },
+    { key:"next", title:"接下来", fold:false },
+    { key:"confirm", title:"问一句", fold:false },
+    { key:"fold", title:"已过期 / 较早", fold:true }
+  ];
+  function taskSalienceGroup(task){
+    var phase = task && task.salience && typeof task.salience.phase === "string" ? task.salience.phase : "";
+    return TASK_GROUP_OF[phase] || "fold";
+  }
   function renderTasks(){
     TASKS = S.tasks;
     if(!taskList){ return; }
     taskList.innerHTML = "";
     var visible = 0;
-    S.tasks.forEach(function(task, i){
-      if(task.disp.key === "muted"){ return; }
-      taskList.appendChild(taskCardEl(task, visible)); visible++;
+    TASK_GROUPS.forEach(function(g){
+      var bucket = S.tasks.filter(function(task){ return task.disp.key !== "muted" && taskSalienceGroup(task) === g.key; });
+      if(!bucket.length){ return; }
+      var sec = document.createElement("section");
+      sec.className = "task-group" + (g.fold ? " task-fold" : "");
+      var title = document.createElement(g.fold ? "button" : "h2");
+      title.className = "task-group-title";
+      if(g.fold){
+        title.type = "button";
+        title.setAttribute("data-fold", "");
+        title.setAttribute("aria-expanded", "false");
+        title.textContent = g.title + " · " + bucket.length + " 条";
+      } else {
+        title.textContent = g.title;
+      }
+      sec.appendChild(title);
+      var body = document.createElement("div");
+      body.className = "task-group-body";
+      bucket.forEach(function(task){ body.appendChild(taskCardEl(task, visible)); visible++; });
+      sec.appendChild(body);
+      taskList.appendChild(sec);
     });
     if(!visible){
       taskList.innerHTML = '<p class="empty-note">现在没有待处理的任务。在对话里交代一件事，我会建成任务留在这里。</p>';
@@ -4895,6 +4930,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
     cancel.addEventListener("click", hideRescheduleEditor);
   }
+  /* ⑪ 兄弟任务一句话标注（cc ⑪ 拆出来的）：labels 含 'plan-item'、主任务 id 在 labels[1] 的任务，
+     详情里加一行「和「<主任务名>」是同一句话里说的」；不做合并显示，各自完成/延后。 */
+  function taskPlanItemNote(task){
+    var labels = Array.isArray(task.labels) ? task.labels : [];
+    if(labels.indexOf("plan-item") === -1 || !labels[1]){ return ""; }
+    var main = TASKS.find(function(x){ return x.id === labels[1]; });
+    var name = main ? (main.title || main.id) : labels[1];
+    return '<p class="ax-note" style="margin-top:6px">和「' + esc(name) + '」是同一句话里说的</p>';
+  }
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
@@ -4919,6 +4963,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             ? ('创建于 ' + esc(fmtFullTime(createdMs)) + '（' + esc(relTime(createdMs)) + '）')
             : esc(task.time)) + '</p>' +
         (task.remote && task.sourceQuote ? '<p class="ax-note" style="margin-top:6px"><b style="color:var(--color-ink-3)">来源：</b>' + esc(task.sourceQuote) + '</p>' : "") +
+        taskPlanItemNote(task) +
         '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span>' +
           (Number.isFinite(task.dueAt) && task.dueAt ? '<span class="due-chip">到期 ' + esc(fmtWhen(new Date(Number(task.dueAt)).toISOString())) + ' · ' + esc(taskDueRel(task).replace(/^到期 · /, "")) + '</span>' : "") + '</p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
@@ -11444,6 +11489,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var DISP_MAP = { done:{cls:"tag-ok",label:"已完成",key:"done"}, deferred:{cls:"tag-later",label:"延后",key:"deferred"}, pending:{cls:"tag-now",label:"待处置",key:"pending"}, cancelled:{cls:"tag-mute",label:"已取消",key:"cancelled"} };
   /* 九态推送标签：deliveryState 非 push/pending 默认态才显示；不在映射里的值不显示 */
   var DELIVERY_MAP = { deferred_dnd:{cls:"tag-later",label:"推送 · 已延后"}, suppressed:{cls:"tag-mute",label:"推送 · 已压下"}, quarantined:{cls:"tag-fail",label:"推送 · 待处理"}, not_run:{cls:"tag-mute",label:"推送 · 未推送"}, unknown:{cls:"tag-mute",label:"推送 · 未知"} };
+  /* ⑨ 延后标签只读接口给的 salience（前端不算）：snoozed = 还在 1 小时延后窗口 → 「晚点再说 · …」；
+     窗口过了 phase 就不再是 snoozed → 「延后过」，别让人以为还在等（cc 文档 #9）。 */
+  function taskDispOf(t){
+    var d = DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending;
+    var s = t.salience && typeof t.salience.phase === "string" ? t.salience : null;
+    if(d.key === "deferred" && s){ d = { cls:"tag-later", label: s.phase === "snoozed" ? ("晚点再说 · " + deferLabel()) : "延后过", key:"deferred" }; }
+    return d;
+  }
   function mapTaskItem(t){
     var res = t.result || {}, items = Array.isArray(res.items) ? res.items : [];
     /* 服务端 completedAt 是 ISO 字符串、dueAt 是毫秒数：统一转成毫秒，缺失就是 NaN（不猜时间） */
@@ -11471,7 +11524,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       memoryRefs: Array.isArray(res.memoryRefs) ? res.memoryRefs.filter(function(r){ return r && typeof r.factId === "string"; }) : [],
       sourceQuote: (res.evidence && res.evidence.sourceText) || t.description || "",
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
-      exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
+      exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: taskDispOf(t),
+      /* ⑨ 任务页轻重与短标、⑪ 兄弟任务标注：只读接口给的字段，前端不算 salience */
+      salience: (t.salience && typeof t.salience === "object") ? t.salience : null,
+      labels: Array.isArray(t.labels) ? t.labels : [],
       progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
       delivery: DELIVERY_MAP[t.deliveryState] || null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
@@ -13122,6 +13178,14 @@ html[data-effective="dark"] .task-card .task-act{background:#3A3A3C;border-color
 html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,138,255,.18);border-color:rgba(0,138,255,.38);color:#7cc4ff}
 .due-chip{display:inline-flex;align-items:center;font-size:12px;color:var(--color-ink-3);background:var(--color-fill);
   border:1px solid var(--color-line-soft);border-radius:var(--radius-full);padding:1px 9px;font-variant-numeric:tabular-nums}
+
+/* ============ ⑨ 任务页按轻重分组 + salience 短标（只读接口字段，前端不算） ============ */
+#taskList .task-group{margin-bottom:16px}
+#taskList .task-group-title{display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 8px;
+  font-size:var(--text-sm);font-weight:600;color:var(--color-ink-3)}
+#taskList .task-fold .task-group-body{max-height:0;overflow:hidden}
+.task-card .sal-label{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:var(--color-brand-ink);
+  background:var(--color-brand-weak);border:1px solid rgba(0,138,255,.2);border-radius:var(--radius-full);padding:1px 8px;white-space:nowrap}
 /* ============ 卡片事实依据区（对标 today blocks：数据格 + 为什么给你）============ */
 .fc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:8px 0 6px}
 .fc-fact{background:var(--color-fill);border:1px solid var(--color-line);border-radius:10px;padding:7px 9px;min-width:0}

@@ -1,7 +1,8 @@
 // public/tck/today-tck.js —— 今天页 TCK 区（任务卡⑪ 页面接入 + ⑫ 反馈回路 + 十三节对照 Today 补齐）。
 // 二·补规则：全部逻辑放 public/tck/；tomorrow.html 只保留钩子（import map / #tckToday 容器 / 本模块脚本
 // + web.open 的 A3 动作桥一行）。本文件不调用页面内部函数、绝不直接开窗（fail-closed）。
-// 十三节（cc 后端已上线，前端 7 件在此）：① 反馈按钮（不想看/已处理/有用/每天给我看这个）② composer.fill
+// 十三节（cc 后端已上线，前端 7 件在此）：① 反馈按钮（不想看/已处理/有用/每天给我看这个；
+// ⑩「还要吗」卡按任务 phase=confirm 文案换 不要了/办了，动作不变）② composer.fill
 // 派发前异步发 opened（隐式正反馈，失败静默）③ 已隐藏 N 张折叠行 + 恢复 ④ 更新于 HH:MM + 手动刷新（429 提示）
 // ⑤ 早晚两批自动生成（{auto:true} + tck.autogen.<dayKey>.<slot> 键）⑥ 简报暂停行（paused / auto 423，恢复=手动生成）
 // ⑦ IntersectionObserver ≥50% 曝光批量 /seen + 常驻主题 pin/unpin。
@@ -10,6 +11,7 @@
 import { mountTck, supported } from '/tck/host.mjs';
 
 const TODAY_ENDPOINT = '/api/tomorrow/tck/today';
+const TASKS_ENDPOINT = '/api/tomorrow/tasks';
 const BUNDLE_PREFIX = '/api/tomorrow/tck/bundle/';
 const GENERATE_ENDPOINT = '/api/tomorrow/tck/generate';
 const FEEDBACK_ENDPOINT = '/api/tomorrow/tck/feedback';
@@ -84,6 +86,15 @@ function formatHHMM(iso) {
 }
 
 /* ---------- 十三节渲染与动作（env 注入） ---------- */
+
+/* ⑩ 「还要吗」卡文案判断（cc 文档 #10）：卡片 meta.factIds 含任务、且该任务 phase=confirm 时，
+   「不想看」显示成「不要了」、「已处理」显示成「办了」（语义：已处理 = 任务完成；「还要吗」时不想看 = 收起）。
+   只改文案，不改反馈动作。phase 只读接口（前端不算）：tasks 列表把 'task:<id>' 映射到 salience.phase。 */
+function confirmCardMode(item, taskPhases) {
+  if (!taskPhases) return false;
+  const ids = item && item.meta && Array.isArray(item.meta.factIds) ? item.meta.factIds : [];
+  return ids.some(function (id) { return taskPhases[String(id)] === 'confirm'; });
+}
 
 function clearContainer(container) {
   try {
@@ -202,10 +213,11 @@ function renderHeader(container, data, env) {
 }
 
 /* 十三节第 1/7 条：卡下小按钮（不想看/已处理/有用/每天给我看这个）。shadow host 的 light DOM 不渲染，
-   按钮行放在卡的 wrapper 上（wrapper 仅在有反馈能力时创建，测试无 postFeedback 时结构不变）。 */
+   按钮行放在卡的 wrapper 上（wrapper 仅在有反馈能力时创建，测试无 postFeedback 时结构不变）。
+   ⑩：「还要吗」卡（meta.factIds 里任务 phase=confirm）文案换成 不要了/办了，动作仍是 dismiss/done。 */
 /* area = 整个今天卡区容器：反馈后重拉清单要重渲染的是整区，不是这张卡的 wrapper
    （cc 2026-12-06 修：此前传 wrap，整区被渲染进卡片内部，头部/卡片层层叠加）。 */
-function renderCardFooter(wrap, item, env, area) {
+function renderCardFooter(wrap, item, env, area, taskPhases) {
   if (typeof env.postFeedback !== 'function') return;
   const target = area || wrap;
   const row = env.createElement('div');
@@ -217,8 +229,9 @@ function renderCardFooter(wrap, item, env, area) {
     btn.onclick = onClick;
     row.appendChild(btn);
   };
-  add('不想看', function () { dismissCard(target, env, item); });
-  add('已处理', function () { doneCard(target, env, item); });
+  const confirm = confirmCardMode(item, taskPhases);
+  add(confirm ? '不要了' : '不想看', function () { dismissCard(target, env, item); });
+  add(confirm ? '办了' : '已处理', function () { doneCard(target, env, item); });
   add('有用', function () { usefulCard(target, env, item); });
   add('每天给我看这个', function () { pinCard(target, env, item); });
   wrap.appendChild(row);
@@ -336,6 +349,24 @@ async function fetchTodayCards() {
   const res = await fetch(TODAY_ENDPOINT, { credentials: 'same-origin', headers });
   if (!res || !res.ok) return null;
   try { return await res.json(); } catch (err) { return null; }
+}
+
+/* ⑩ 只读任务 phase（前端不算 salience）：tasks 列表 → { 'task:<id>': salience.phase }。
+   读失败/无 salience 返回 null，文案回退原样（不想看/已处理）。 */
+async function fetchTaskPhases() {
+  const headers = await sessionHeaders();
+  const res = await fetch(TASKS_ENDPOINT + '?limit=50', { credentials: 'same-origin', headers });
+  if (!res || !res.ok) return null;
+  try {
+    const j = await res.json();
+    const items = j && Array.isArray(j.items) ? j.items : null;
+    if (!items) return null;
+    const map = {};
+    for (const t of items) {
+      if (t && t.id && t.salience && typeof t.salience.phase === 'string') map['task:' + t.id] = t.salience.phase;
+    }
+    return map;
+  } catch (err) { return null; }
 }
 
 /* 取包必须带会话头（宿主 mountTck({url}) 内部 fetch 不带 x-p5-session，会 401）：自己取 ArrayBuffer 交给宿主。 */
@@ -466,6 +497,11 @@ async function renderTckArea(container, env) {
   container.hidden = false;
   if (data.paused) renderPausedRow(container, env);
   renderHeader(container, data, env);
+  let taskPhases = null;
+  if (typeof env.fetchTaskPhases === 'function') {
+    try { taskPhases = await env.fetchTaskPhases(); } catch (err) {}
+    if (stale()) return;
+  }
   for (const item of data.items) {
     const withFooter = typeof env.postFeedback === 'function';
     const wrap = withFooter ? env.createElement('div') : null;
@@ -478,7 +514,7 @@ async function renderTckArea(container, env) {
     try {
       await mountOne(slot, item, env);
       if (stale()) { try { (wrap || slot).remove(); } catch (e) {} return; }
-      if (wrap) renderCardFooter(wrap, item, env, container);
+      if (wrap) renderCardFooter(wrap, item, env, container, taskPhases);
     } catch (err) {
       recordError(env.warn, slot, err);
       try { (wrap || slot).remove(); } catch (e) {}
@@ -507,6 +543,7 @@ function browserEnv() {
   return {
     supported: supported,
     fetchTodayCards: fetchTodayCards,
+    fetchTaskPhases: fetchTaskPhases,
     fetchBundle: fetchBundle,
     requestGenerate: requestGenerate,
     manualGenerate: manualGenerate,

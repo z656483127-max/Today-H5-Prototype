@@ -80,10 +80,10 @@ function renderEnv({ supported, fetchTodayCards, mountTck, warn } = {}) {
   };
 }
 
-test('行数门：tomorrow.html 只许减不许增（基线 13422 + 本轮 15 行豁免 + ③任务页三操作 87 行豁免 = 13524）', () => {
+test('行数门：tomorrow.html 只许减不许增（基线 13524 + 本轮 ⑨⑩⑪任务页 salience 分组 64 行豁免 = 13588）', () => {
   const lines = html.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13524, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13524，不允许再往大文件堆代码');
+  assert.ok(lines.length <= 13588, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13588，不允许再往大文件堆代码');
 });
 
 test('钩子：import map 3 映射（第八节第 1 条）/ tckToday 容器在 #todayBatches 之前 / 模块脚本 / __tmCardAction 桥', () => {
@@ -222,8 +222,9 @@ test('主题：初值从 documentElement.dataset.effective 读，applyTheme 调�
 
 /* ==================== 十三节（对照 Today 补齐，cc 后端已上线） ==================== */
 
-/* 行为测试口径同第八节第 10 条：注入假 env。比 renderEnv 多反馈/生成/刷新/曝光桩。 */
-function renderEnv2({ supported, fetchTodayCards, mountTck, requestGenerate, manualGenerate, postFeedback, refreshTck, toast, observeSeen, warn } = {}) {
+/* 行为测试口径同第八节第 10 条：注入假 env。比 renderEnv 多反馈/生成/刷新/曝光桩。
+   env.fetchTaskPhases（⑩「还要吗」卡文案判断）注入假实现即可：null = 读不到 phase，回退原文案。 */
+function renderEnv2({ supported, fetchTodayCards, mountTck, requestGenerate, manualGenerate, postFeedback, refreshTck, toast, observeSeen, warn, fetchTaskPhases } = {}) {
   const slots = [];
   const container = {
     hidden: true, children: [], appendChild(s) { this.children.push(s); },
@@ -232,6 +233,7 @@ function renderEnv2({ supported, fetchTodayCards, mountTck, requestGenerate, man
   const env = {
     supported: supported || (() => true),
     fetchTodayCards: fetchTodayCards || (async () => null),
+    fetchTaskPhases: fetchTaskPhases || null,
     mountTck: mountTck || (async () => ({ setTheme() {} })),
     requestGenerate: requestGenerate || null,
     manualGenerate: manualGenerate || null,
@@ -308,6 +310,60 @@ test('十三节第 1 条：卡下反馈按钮四枚；不想看/已处理 → fe
   footer.children[1].onclick(); // 已处理
   await tick();
   assert.deepEqual(JSON.parse(JSON.stringify(posts[1])), { hash: 'h11', action: 'done' });
+});
+
+/* ==================== ⑩ 「还要吗」卡按钮文案（cc 文档 #10，只改文案不改动作） ==================== */
+
+test('⑩ 「还要吗」卡：meta.factIds 里任务 phase=confirm → 不想看/已处理 文案换成 不要了/办了，动作仍是 dismiss/done', async () => {
+  const m = loadModule();
+  const posts = [];
+  const fetchSeq = [
+    { object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h21', meta: { factIds: ['task:t1', 'conv:c1'] } }] },
+    { object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [] },
+  ];
+  const { container, env } = renderEnv2({
+    fetchTodayCards: async () => fetchSeq.shift(),
+    fetchTaskPhases: async () => ({ 'task:t1': 'confirm', 'task:t2': 'overdue' }),
+    postFeedback: (body) => { posts.push(body); return Promise.resolve({ status: 200, data: { object: 'tckFeedback' } }); },
+  });
+  env.refreshTck = () => m.refreshTck(container, env);
+  await m.renderTckArea(container, env);
+  const wrap = container.children.find((c) => c.className === 'tck-card');
+  const footer = wrap && wrap.children.find((c) => c.className === 'tck-card-actions');
+  assert.ok(footer, '卡下有反馈按钮行');
+  assert.deepEqual(footer.children.map((b) => b.textContent), ['不要了', '办了', '有用', '每天给我看这个'], 'confirm 相文案');
+  footer.children[0].onclick(); // 不要了
+  await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(posts[0])), { hash: 'h21', action: 'dismiss' }, '文案换、动作不变（dismiss）');
+  footer.children[1].onclick(); // 办了
+  await tick();
+  assert.deepEqual(JSON.parse(JSON.stringify(posts[1])), { hash: 'h21', action: 'done' }, '文案换、动作不变（done）');
+});
+
+test('⑩ 非「还要吗」卡：phase 不是 confirm / phase 读不到 → 文案保持 不想看/已处理', async () => {
+  const m = loadModule();
+  {
+    const { container, env } = renderEnv2({
+      fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h22', meta: { factIds: ['task:t2'] } }] }),
+      fetchTaskPhases: async () => ({ 'task:t2': 'overdue' }),
+      postFeedback: async () => ({ status: 200, data: {} }),
+    });
+    await m.renderTckArea(container, env);
+    const wrap = container.children.find((c) => c.className === 'tck-card');
+    const footer = wrap && wrap.children.find((c) => c.className === 'tck-card-actions');
+    assert.deepEqual(footer.children.map((b) => b.textContent), ['不想看', '已处理', '有用', '每天给我看这个'], 'phase 非 confirm 不改文案');
+  }
+  {
+    const { container, env } = renderEnv2({
+      fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h23', meta: { factIds: ['task:t1'] } }] }),
+      fetchTaskPhases: async () => null, // 接口读不到 phase → 回退原文案
+      postFeedback: async () => ({ status: 200, data: {} }),
+    });
+    await m.renderTckArea(container, env);
+    const wrap = container.children.find((c) => c.className === 'tck-card');
+    const footer = wrap && wrap.children.find((c) => c.className === 'tck-card-actions');
+    assert.deepEqual(footer.children.map((b) => b.textContent), ['不想看', '已处理', '有用', '每天给我看这个'], '读不到 phase 不改文案');
+  }
 });
 
 test('十三节第 3 条：已隐藏 N 张折叠行，展开见标题，恢复 → restore → 重拉清单', async () => {
@@ -483,7 +539,7 @@ test('十三节 13.3：不新增全局事件（仅复用 card-v2:composer-fill�
 // cc 2026-12-06 真机回归：卡片反馈后整区重渲染必须作用在整区容器上（此前传卡片 wrapper，整区被渲染进卡里层层叠加）；
 // 并发渲染按代次丢弃旧一轮；卡全隐藏且没生成出新卡时仍保留"已隐藏 N 张 / 恢复"。
 test('反馈重渲染：作用在整区容器、按代次防叠加、全隐藏仍可恢复', () => {
-  assert.match(source, /renderCardFooter\(wrap, item, env, container\)/);
+  assert.match(source, /renderCardFooter\(wrap, item, env, container, taskPhases\)/);
   for (const fn of ['dismissCard', 'doneCard', 'usefulCard', 'pinCard']) assert.match(source, new RegExp(fn + '\\(target, env, item\\)'));
   assert.match(source, /const renderGen = new WeakMap\(\)/);
   assert.match(source, /if \(hiddenCount\) \{ renderHeader\(container, data, env\); renderHiddenRow\(container, data, env\); \}/);
