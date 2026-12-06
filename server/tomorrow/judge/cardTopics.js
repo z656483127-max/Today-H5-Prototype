@@ -1,0 +1,100 @@
+// cardTopics.js —— 明天页卡选题（判断层 L2）。用户裁决 2026-12-06：选题由 AI 决定。
+// 落位沿用 brakePolicy.judgeSpeakWorth 先例：① 规则硬闸（模型不可推翻）→ ② AI 选题（经 judge/modelAccess）
+// → ③ 校验（引用的素材必须真实存在且属于本人）→ ④ 兜底（模型不可用/失败/全不合格 → 规则结果）→ ⑤ 留痕 basis=model|rule。
+// decide.js（feed 排序主链）保持零模型调用，本模块不被 decide.js 引用。
+// 输入：facts（信息源接口 Fact[]：{id, source, kind, text, occurredAt, ref}）+ feedItems（feed 读模型条目，含 decision/suppressed）。
+// 输出：{ ok:true, topics:[{ id, title, why, factIds, kind, basis }], basis, model:{ok,code?} }，最多 MAX_TOPICS 个，可为空。
+
+export const MAX_TOPICS = 3;
+export const MAX_FACTS_IN_PROMPT = 60;
+const MAX_FACT_CHARS = 400;
+const PASS_DECISIONS = new Set(['give_now', 'give_brief', 'keep', 'reform']);
+
+const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
+
+/** ① 规则硬闸：只把可以说的素材交给模型。被屏蔽/压制/跳过的任务及其关联素材一律不进。 */
+export function gateInputs({ facts = [], feedItems = [] } = {}) {
+  const blockedTasks = new Set(feedItems.filter((i) => i && (i.suppressed === true || i.decision === 'skip' || i.decision === 'drop')).map((i) => String(i.id)));
+  const okFacts = facts.filter((f) => f && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim()
+    && !(f.kind === 'task' && blockedTasks.has(String(f.ref?.taskId ?? f.id.replace(/^task:/, '')))));
+  const okItems = feedItems.filter((i) => i && !blockedTasks.has(String(i.id)) && PASS_DECISIONS.has(i.decision));
+  return { facts: okFacts, feedItems: okItems };
+}
+
+/** ④ 规则兜底：判断层已放行的条目按原顺序取前 N 个。 */
+export function ruleTopics(feedItems = [], facts = []) {
+  const factIds = new Set(facts.map((f) => f.id));
+  return feedItems.slice(0, MAX_TOPICS).map((i) => {
+    const fid = 'task:' + i.id;
+    return {
+      id: 'rule:' + i.id, title: clip(i.name || i.result?.title || '待跟进的事', 40),
+      why: clip(typeof i.reason === 'string' ? i.reason : (i.reason?.text || '判断层放行'), 120),
+      factIds: factIds.has(fid) ? [fid] : [], taskId: String(i.id), kind: 'task', basis: 'rule',
+    };
+  });
+}
+
+export function buildTopicPrompt({ facts, feedItems, nowText }) {
+  const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => `[${f.id}] (${f.kind || f.source}${f.occurredAt ? ' · ' + f.occurredAt.slice(0, 16).replace('T', ' ') : ''}) ${clip(f.text, MAX_FACT_CHARS)}`);
+  const items = feedItems.slice(0, 20).map((i) => `[task:${i.id}] ${clip(i.name || i.result?.title, 80)}（判断：${i.decision}）`);
+  return [
+    { role: 'system', content: `你是 Tomorrow 的"今天说什么"判断器。从用户自己的素材里，挑出今天最值得主动提醒用户的 0–${MAX_TOPICS} 件事。
+只挑满足以下任一条的事：
+- 提了没解决：问过但没得到结论；
+- 说过要做：用户承诺/计划过，还没完成，且时间临近；
+- 反复在问：同一话题多次出现，背后有真实需求；
+- 结论变了：后面的内容推翻或补充了之前的结论。
+硬规则：
+1. 宁少勿多；没有值得说的就返回空数组。
+2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
+3. title 是一句判断（≤20 字），不是标签；why 说清为什么今天值得说（≤60 字）。
+只输出 JSON：{"topics":[{"title":"","why":"","kind":"unresolved|commitment|recurring|changed","factIds":["..."]}]}` },
+    { role: 'user', content: `现在：${nowText || new Date().toISOString()}\n\n## 素材\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
+  ];
+}
+
+/** ③ 校验模型输出：只保留引用了真实素材的题目。 */
+export function validateTopics(raw, { facts, feedItems }) {
+  const known = new Set([...facts.map((f) => f.id), ...feedItems.map((i) => 'task:' + i.id)]);
+  const arr = Array.isArray(raw?.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
+  const out = []; const dropped = [];
+  for (const t of arr) {
+    if (out.length >= MAX_TOPICS) break;
+    const title = clip(t?.title, 40); const ids = Array.isArray(t?.factIds) ? t.factIds.map(String).filter((x) => known.has(x)) : [];
+    if (!title || !ids.length) { dropped.push({ title, reason: ids.length ? 'no_title' : 'no_valid_fact' }); continue; }
+    const taskRef = ids.find((x) => x.startsWith('task:'));
+    out.push({ id: 'model:' + out.length, title, why: clip(t.why, 120), kind: ['unresolved', 'commitment', 'recurring', 'changed'].includes(t.kind) ? t.kind : 'unresolved',
+      factIds: [...new Set(ids)], ...(taskRef ? { taskId: taskRef.slice(5) } : {}), basis: 'model' });
+  }
+  return { topics: out, dropped };
+}
+
+function parseJson(content) {
+  const s = String(content || '').trim();
+  try { return JSON.parse(s); } catch {}
+  const m = s.match(/\{[\s\S]*\}/); if (m) { try { return JSON.parse(m[0]); } catch {} }
+  return null;
+}
+
+/**
+ * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatch?:any, signal?:AbortSignal }} input
+ */
+export async function selectCardTopics({ facts = [], feedItems = [], nowText, llm, dispatch = null, signal } = {}) {
+  const gated = gateInputs({ facts, feedItems });
+  const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), model: { ok: false, code } });
+  if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], model: { ok: false, code: 'no_input' } };
+  let access = llm;
+  if (!access) { try { access = await import('./modelAccess.js'); } catch { return fallback('model_unavailable'); } }
+  let res;
+  try {
+    res = await access.complete({ messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText }), json: true, temperature: 0.3, maxTokens: 800, dispatch, signal });
+  } catch (e) { return fallback('model_error'); }
+  if (!res || res.ok === false) return fallback(res?.code || 'model_error');
+  if (res.mocked) return fallback('model_mocked');
+  const parsed = parseJson(res.content);
+  if (!parsed) return fallback('model_bad_json');
+  const v = validateTopics(parsed, gated);
+  // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才兜底
+  if (!v.topics.length && v.dropped.length) return { ...fallback('model_all_invalid'), dropped: v.dropped };
+  return { ok: true, basis: 'model', topics: v.topics, dropped: v.dropped, model: { ok: true } };
+}

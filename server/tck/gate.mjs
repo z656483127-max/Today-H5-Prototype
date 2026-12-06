@@ -135,7 +135,7 @@ export async function gateSource(source, { nodePaths, requireRootClass = true } 
     }
     const s = strOf(node);
     if (s !== null) {
-      if (/^\s*(javascript|vbscript|data:text\/html)/i.test(s)) errors.push('禁止危险 URL 字符串');
+      if (/^\s*(javascript:|vbscript:|data:text\/html)/i.test(s)) errors.push('禁止危险 URL 字符串');
       if (/(^|[^a-z])(constructor|__proto__)([^a-z]|$)/i.test(s)) errors.push('禁止敏感字符串：' + s.slice(0, 40));
       if (s === ROOT_CLASS) rootClassSeen = true;
     }

@@ -112,3 +112,24 @@ await mountTck(el, {
 - 容器背景色由页面提供（卡片本身透明）；切主题调用返回值的 `setTheme('dark')`。
 
 **验证结果**：完整解出的 29 个 Today 生产包 29/29 渲染成功、动作上报正常；样例卡亮/暗主题正常；`server/tck/tck.test.mjs` 5/5（沙箱）。
+
+## 六、cc 交付：生成链路（判断层 AI 选题 + 生成层写卡）
+
+```js
+import { generateTckCards } from '@/server/tomorrow/generate/tckCard.js';
+const r = await generateTckCards({
+  facts,                         // 信息源注册表 collectFacts() 的 facts
+  feedItems,                     // readTodayFeed(actor, null, { view:'today' }).body.items
+  nowText,                       // modelNowText()
+  dispatchFor: (phase) => createProviderDispatch({ actor, requestId: reqId + ':' + phase, dimension: 'chat_runs', units: 1 }), // 计费关口（维度后置，先用 chat_runs，可议）
+  idFor: (topic, i) => 'card.' + dayKey + '.' + i,
+});
+// r.cards[i] = { topic, ok, hash, manifest, zip, basis:'model'|'template' } → 存储按 hash 存 zip；ok:false 的跳过（页面走旧卡）
+// r.topicBasis = 'model'|'rule'（AI 选题 / 规则兜底）
+```
+- 选题：`server/tomorrow/judge/cardTopics.js`（规则硬闸 → AI 选题经 modelAccess → 校验引用 → 失败退规则），decide.js 不变。
+- 写卡：`server/tomorrow/generate/tckCard.js`（AI 写 TSX → 闸门+打包 → 不过带错误重写 1 次 → 仍失败用规则模板卡，模板卡也是合规 TCK 包）。
+- 耗时：单张真实模型约 20–60 秒，接口请做成异步（POST 返回后台任务，页面显示"正在整理今天的事"）。
+- 测试：`tck-generate.test.mjs` 6 例（模型桩，沙箱全过）；p5 清单 2863→2869 待完整环境确认。
+- archtest：新增 judge/cardTopics.js、generate/tckCard.js（generate → server/tck、generate → judge 两条边），请在完整环境跑并按需补 layer-review 账本。
+- 真实模型效果（选题质量/写卡质量）需要在有 DEEPSEEK key 的环境实测，结果回填给我调 prompt。
