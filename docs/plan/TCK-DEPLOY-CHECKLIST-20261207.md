@@ -160,6 +160,8 @@
 
 **改法**：demo `.env.local` 加/改一行（如 `TCK_CARD=1`）→ 重启 3803 生效。`.env.local` 是唯一配置源，不在主仓改。
 
+> **内测期各开关的"应该是什么值"**（含 MANAGE_BYPASS/ROUTINES_TICK/TASK_REAPER_TICK/LABEL_PRODUCER_ENABLED/TOMORROW_EXTRACT_MODEL 五个本表外开关）见 **附 C「内测开关表」**（2026-12-07 P1-7 追加），含逐开关回滚与"env 关、运行时开"不一致的核对方法。
+
 ---
 
 ## ④ 部署后验证清单（curl / 开关开合 / 真机截图）
@@ -267,3 +269,37 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | `-Full` 默认执行 `npm install --no-audit --no-fund` + 校验 esbuild / @tailwindcss/node 可加载（`-SkipInstall` 跳过） | demo `node_modules` 无 esbuild / @tailwindcss/node（旧脚本从不装依赖），build 会成功但 `POST /generate` 必 502（静默坑） |
 
 增强后用法不变：`-Full`（同步+build+重启+回归，含装依赖）、`-Full -SkipInstall`（确信依赖已齐时省时间）、无参（只同步）。
+
+---
+
+## 附 C：内测开关表（2026-12-07 P1-7 追加 · 避免"env 关、运行时开"不一致）
+
+> 覆盖 TCK 灰度涉及的 7 个开关（`TCK_CARD`/`TCK_PREGEN`/`QA_CARD_V2`/`TCK_DAILY_LIMIT`/`MANAGE_BYPASS`/`ROUTINES_TICK`/`TASK_REAPER_TICK`）+ `LABEL_PRODUCER_ENABLED` + `TOMORROW_EXTRACT_MODEL`，每个给「内测期值 / 含义 / 为什么 / 回滚」。
+> demo `.env.local` 现况（2026-12-06 已核）：`TOMORROW_EXTRACT_MODEL=1`；其余 8 项无任何行 = 全默认关。含义/默认以 `docs/env-registry.json` 与代码（`server.js`/`server-3803.js` 轮询块、`server/tck/**`、`server/tomorrow/**`）为唯一口径。
+
+### C.1 开关矩阵（9 开关 × 5 列）
+
+| 开关 | 内测期值 | 含义（代码口径） | 为什么 | 回滚 |
+|---|---|---|---|---|
+| `TCK_CARD` | **1** | TCK 内测卡总开关：关 = today/generate/bundle 三接口 404 零读（不碰会话/认证/存储）、页面 `#tckToday` 保持 hidden | 本次灰度目标就是 TCK 卡，开是灰度起点（2.1 七项指标） | `=0` → 三接口 404、今天页回旧 JSON 卡流程（旧链从未被替换，只是并列新增）；`data/tck/` 保留不读 |
+| `TCK_PREGEN` | **1** | 今日卡定时预生成：需 `TCK_CARD=1` 双门控；业务时区早 7/晚 17 整点小时内为近 3 天活跃 owner 预生成（按 owner+业务日+早/晚批次幂等，单 tick 最多 5 人，软删除账号不预生成） | 内测要验证"到点提前备好卡 + 异步生成"体验（任务卡第六节）；部署入口轮询与例程 tick 附跑共用同一实现（`application/tckPregen`），**不依赖 `ROUTINES_TICK`** | `=0` → 回到手动 `POST /generate`；已生成的卡保留 |
+| `QA_CARD_V2` | **1**（第 3 步，2.1/2.2 观察通过后开） | QA 卡 v2 总开关：askUser schema 扩展（time 题型/options≤10/title 必填/skipLabel/collects）+ `asks.json` 提问记录 + asks/answer 2 接口 + `public/qa/qa-card.js` 新问答卡 + TCK 第 4 源 ask + 上下文注入 | 内测验证对话问答卡全链路（2.3 六项指标）；影响面最大故放最后开 | `=0` → 2 接口 404、schema 逐字回旧口径、对话回旧 ask 卡；`asks.json` 保留不读 |
+| `TCK_DAILY_LIMIT` | **12**（默认；不设或显式 12） | 每账号每本地日卡片生成次数上限；手动生成与预生成同口径计次，超限 429 `tck.daily_limit`；同 owner 同 hash 重复保存去重不计次 | 内测账号少，12 次/人/天足够验证生成/去重/429 口径，又不无限烧模型计费（预生成也占 `chat_runs` 维度，计费口径待产品拍板） | 删行即回默认 12；需收紧时改小（如 3）——纯配额非开关，改后重启生效 |
+| `MANAGE_BYPASS` | **0（保持关）** | 管理 CAS 权威（preferences/profile 写口迁 CAS）+ 队列恢复轮询；**=1 时隐式启动例程/租约回收/早晚简报三块轮询**（即使 `ROUTINES_TICK` 等没写也会跑） | 与 TCK 无关的另一条线；demo 现无此行（关）。**开着 = 手动制造"env 关、运行时开"的不一致**（启动日志会打 `[guardian] 例程驱动已启用（MANAGE_BYPASS/…）`），污染内测归因 | 误开 → `=0` 重启即回基线；已写入的管理数据保留（CAS 数据不回滚） |
+| `ROUTINES_TICK` | **0（保持关）** | 例程驱动 60s tick（建了例程到点真执行；claimDue 锁内幂等 + routineTaskIdOf 确定性 id；周期 `ROUTINES_TICK_INTERVAL_MS` 默认 60s） | TCK 预生成**不依赖**它（双门控 `TCK_CARD+TCK_PREGEN`，部署入口独立轮询块）；例程真执行是另一条灰度线，内测不引入；注意会被 `MANAGE_BYPASS=1` 隐式拉起 | 误开 → `=0` 重启；已执行过的例程数据保留 |
+| `TASK_REAPER_TICK` | **0（保持关）** | 任务租约 reaper 60s tick（无 actor 全表扫描回收过期租约；周期 `TASK_REAPER_TICK_INTERVAL_MS` 默认 60s） | 与 TCK 无关（任务四件套收尾线）；同样会被 `MANAGE_BYPASS=1` 隐式拉起 | 误开 → `=0` 重启 |
+| `LABEL_PRODUCER_ENABLED` | **1**（第 4 步，前三步观察通过后开） | TCK 素材四轴模型标签：只补规则为 `unknown` 的轴（规则轴不被覆盖）、最多 20 条、失败不影响生成；关 = 零模型调用、规则标签路径逐字不变 | labelProducer v5 已合 master（基线 09c0fc9）：独立留出集 31/32=96.9%（`evals/labels/cc-holdout.mjs`）、temp0×3 三指标全达标（物证 `evals/labels/`）、场景回归开/关均 13 卡 0 问题；开 = 验证带标签的选题 prompt 与真实标注体验，风险低故放第 4 步 | `=0` → 零模型调用，回规则标签路径（关态与"不设"逐字等价）；无需清数据 |
+| `TOMORROW_EXTRACT_MODEL` | **1（保持开）** | 聊天记忆抽取走真模型；关 = 只有少数固定句式（"记住：/我叫…"）能进候选，日常自述（"我搬到上海了"等）抽不到 | TCK 素材来自 conversation/memory 源，记忆素材质量直接影响卡片；env-registry 注明"内测建议开"；demo 现已是 `1`，且 `REAL_MODEL_ENABLED=1` + DeepSeek key 已配（前置 0 已核） | `=0` → 规则固定句式路径（行为不破坏，仅候选素材变少），重启生效 |
+
+### C.2 运行时一致性核对（每步开/关后必查，防"env 关、运行时开"）
+
+1. **四块轮询的运行时状态只有两个来源**：显式 env（`ROUTINES_TICK=1` / `TASK_REAPER_TICK=1` / `BRIEF_JOBS=1`）或 `MANAGE_BYPASS=1` 隐式全开。内测期 `MANAGE_BYPASS=0` 且三开关不设 → 三块轮询都不起。**任何人在 demo 开 `MANAGE_BYPASS=1` 之前，必须先确认能接受这三块被联动拉起。**
+2. **TCK 预生成的运行时状态** = `TCK_CARD=1` 且 `TCK_PREGEN=1`（双门控，`server/tck/pregenerate.mjs` 单测锁定）；与 `ROUTINES_TICK` 无关——**不要为了预生成去开例程 tick**。
+3. **`LABEL_PRODUCER_ENABLED` 运行时状态** = env 值（`==='1'` 才调模型）；关态与"不设"逐字等价（零调用）。
+4. **核对方法**：重启后看 3803 启动日志的四行启用声明——`[guardian] TCK 今日卡预生成已启用（TCK_PREGEN…）`、`例程驱动已启用（MANAGE_BYPASS/ROUTINES_TICK…）`、`任务租约回收已启用（MANAGE_BYPASS/TASK_REAPER_TICK…）`、`早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS…）`——并结合 4.2/4.3 接口探针。日志出现未预期的"已启用"行 = 不一致，立即按 C.1 回滚列处理。（`/api/health?detail=1` 的 release.cjs flags 列表不含 TCK 开关，不能作为 TCK 状态依据，见 4.1。）
+
+### C.3 与主单的关系
+
+- 开关顺序在 ② 已定：`TCK_CARD → TCK_PREGEN → QA_CARD_V2`；本表补充**第 4 步 `LABEL_PRODUCER_ENABLED=1`**（前三步全过才开；开/关对比用 `scripts/tck-scenarios.mjs`，命令见 `evals/labels/README.md` §2.4）。
+- 其余 5 个开关内测期**不动**：`MANAGE_BYPASS` / `ROUTINES_TICK` / `TASK_REAPER_TICK` 保持 0；`TCK_DAILY_LIMIT` 保持默认 12；`TOMORROW_EXTRACT_MODEL` 保持 1。
+- 全关基线（2.0）存档仍以 4.2 探针为准；C.2 的运行时核对作为每步观察的一部分，不改数据、不改代码。
