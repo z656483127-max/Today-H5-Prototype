@@ -3,6 +3,7 @@
 import { NextResponse } from 'next/server';
 import { tckEnabled, defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { slotOf } from '@/server/tomorrow/application/tckCards';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,12 @@ export function tckToday(request, deps = {}) {
     if (!result.ok) {
       return NextResponse.json({ object: 'error', code: result.code ?? 'tck.store_error' }, { status: result.status ?? 503 });
     }
-    return { object: 'tckCards', dayKey: result.dayKey, items: result.items };
+    // 增量字段（旧前端忽略即可）：hidden 今天已隐藏可找回；updatedAt/slot 本批时间与早晚批；
+    // currentSlot 现在该是哪一批（slot≠currentSlot → 前端可触发晚间那批）；paused 简报暂停；pins 常驻主题。
+    let paused = false, pins = [];
+    try { const e = store.engagement?.({ ownerId: actor }); paused = !!(e?.ok && e.paused); } catch {}
+    try { const p = store.pins?.({ ownerId: actor }); pins = p?.ok ? p.items.map(({ id, title }) => ({ id, title })) : []; } catch {}
+    return { object: 'tckCards', dayKey: result.dayKey, items: result.items, hidden: result.hidden ?? [], updatedAt: result.updatedAt ?? null,
+      slot: result.slot ?? null, currentSlot: (deps.slotOf ?? slotOf)(), paused, pins };
   });
 }

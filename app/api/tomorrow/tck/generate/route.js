@@ -7,6 +7,7 @@ import { tckEnabled, defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { collectFacts } from '@/server/tck/sources/index.mjs';
 import { generateTodayTckCards } from '@/server/tomorrow/application/tckCards';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,13 +24,18 @@ export async function tckGenerate(request, deps = {}) {
   }
   const session = (deps.ownerSession ?? ownerSession)(request);
   if (!session.ok) return session.response;
+  // 体可选：{ auto:true } = 页面自动触发（尊重简报暂停，423 tck.paused）；缺省/手动 = 用户主动生成（同时恢复暂停）。
+  let auto = false;
+  try { const parsed = await (deps.parseJsonObject ?? parseJsonObject)(request, { optional: true }); auto = !!(parsed.ok && parsed.body.auto === true); } catch {}
   let result;
   try {
     result = await (deps.generate ?? generateTodayTckCards)(session.actor, {
+      auto,
       store: (deps.store ?? defaultTckBundleStore)(),
       collectFacts: deps.collectFacts ?? collectFacts,
       ...(deps.generateCards ? { generateCards: deps.generateCards } : {}),
       ...(deps.ports ? { ports: deps.ports } : {}),
+      ...(deps.buildStarter ? { buildStarter: deps.buildStarter } : {}),
     });
   } catch (error) {
     result = { status: 502, body: { object: 'error', code: 'tck.generate_failed', message: String((error && error.message) || error).slice(0, 200) } };

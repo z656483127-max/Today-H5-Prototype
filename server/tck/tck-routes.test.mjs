@@ -39,6 +39,7 @@ const { createTckBundleStore, dayKeyOf } = await import(pathToFileURL(path.join(
 const todayRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'today', 'route.js')).href);
 const generateRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'generate', 'route.js')).href);
 const feedbackRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'feedback', 'route.js')).href);
+const seenRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'seen', 'route.js')).href);
 const bundleRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'bundle', '[hash]', 'route.js')).href);
 
 const ACTOR = 'demo-operator';
@@ -131,7 +132,8 @@ test('generate：主流程——采集 actor → 分类 → AI 生成多张 → 
 test('generate：无素材 422 / 无题 422 / 超限 429 / 生成失败 502 / 未登录 401', async () => {
   const base = { tckEnabled: () => true, ports: {}, collectFacts: async () => ({ facts: [{ id: 'f1', kind: 'memory', text: '记忆' }], sourceRuns: [] }) };
   const noFacts = await generateRoute.tckGenerate(mk('POST', '/api/tomorrow/tck/generate', { body: {} }), {
-    ...base, collectFacts: async () => ({ facts: [], sourceRuns: [] }), store: fakeStore({}),
+    ...base, collectFacts: async () => ({ facts: [], sourceRuns: [] }), store: () => ({ ...fakeStore({})(), logRun() {} }),
+    buildStarter: async () => ({ ok: false, stage: 'build', errors: ['x'] }),
     generateCards: async () => { throw new Error('不应调用生成'); },
   });
   assert.equal((await json(noFacts)).body.code, 'tck.no_facts');
@@ -197,6 +199,45 @@ test('feedback：本人卡反馈后今天页隐藏、近期反馈可读；他人
     store.logRun({ ownerId: ACTOR, run: { jobId: 'j1', topicBasis: 'model' } });
     const runs = await json(await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today?view=runs')));
     assert.equal(runs.body.object, 'tckRuns'); assert.equal(runs.body.items[0].jobId, 'j1');
+  } finally {
+    process.env.TCK_CARD = '0';
+  }
+});
+
+test('对照 Today 补齐：today 返回 hidden/updatedAt/slot/currentSlot/paused/pins；restore 找回；pin/unpin；seen 曝光；generate auto 透传', async () => {
+  const off = await seenRoute.tckSeen(mk('POST', '/api/tomorrow/tck/seen', { body: {} }), { tckEnabled: () => false, ownerSession: () => { throw new Error('不得触碰'); } });
+  assert.equal(off.status, 404);
+  process.env.TCK_CARD = '1';
+  try {
+    const store = createTckBundleStore({ dir: STORE_DIR });
+    const a = H64('p1'); const b = H64('p2');
+    store.save({ hash: a, zip: Buffer.from('a'), ownerId: ACTOR, title: '学吉他', batchId: 'pb1', meta: { slot: 'morning', why: '练到第 3 课' } });
+    store.save({ hash: b, zip: Buffer.from('b'), ownerId: ACTOR, title: '报销', batchId: 'pb1', meta: { slot: 'morning' } });
+    await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: b, action: 'dismiss' } }));
+    let t = await json(await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today')));
+    assert.equal(t.status, 200);
+    assert.ok(t.body.hidden.some((h) => h.hash === b));
+    assert.equal(t.body.slot, 'morning'); assert.ok(['morning', 'evening'].includes(t.body.currentSlot));
+    assert.equal(t.body.paused, false); assert.ok(t.body.updatedAt);
+    const r = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: b, action: 'restore' } })));
+    assert.equal(r.status, 200);
+    t = await json(await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today')));
+    assert.ok(t.body.items.some((i) => i.hash === b) && !t.body.hidden.some((h) => h.hash === b), '找回后重新显示');
+    const pin = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { hash: a, action: 'pin' } })));
+    assert.equal(pin.status, 200); assert.equal(pin.body.items[0].title, '学吉他');
+    t = await json(await todayRoute.GET(mk('GET', '/api/tomorrow/tck/today')));
+    assert.equal(t.body.pins[0].title, '学吉他');
+    const un = await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { action: 'unpin', pinId: pin.body.items[0].id } })));
+    assert.equal(un.status, 200); assert.equal(un.body.items.length, 0);
+    assert.equal((await json(await feedbackRoute.POST(mk('POST', '/api/tomorrow/tck/feedback', { body: { action: 'unpin', pinId: 'nope' } })))).status, 404);
+    const seen = await json(await seenRoute.POST(mk('POST', '/api/tomorrow/tck/seen', { body: { hashes: [a, b, 'x'] } })));
+    assert.equal(seen.status, 200); assert.equal(seen.body.marked, 2);
+    assert.equal((await seenRoute.POST(mk('POST', '/api/tomorrow/tck/seen', { body: { hashes: [a] }, token: null }))).status, 401);
+    let got;
+    await generateRoute.tckGenerate(mk('POST', '/api/tomorrow/tck/generate', { body: { auto: true } }), { tckEnabled: () => true, store: fakeStore({}), generate: async (actor, d) => { got = d.auto; return { status: 200, body: {} }; } });
+    assert.equal(got, true);
+    await generateRoute.tckGenerate(new Request('http://local/api/tomorrow/tck/generate', { method: 'POST', headers: { 'x-p5-session': TOKEN, 'X-Requested-With': 'fetch', origin: 'http://local' } }), { tckEnabled: () => true, store: fakeStore({}), generate: async (actor, d) => { got = d.auto; return { status: 200, body: {} }; } });
+    assert.equal(got, false, '空体 = 手动生成');
   } finally {
     process.env.TCK_CARD = '0';
   }

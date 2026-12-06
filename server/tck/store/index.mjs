@@ -13,9 +13,11 @@ import { persistStateAtomic } from '../../../lib/atomicJson.js';
 export const TCK_STORE_VERSION = 1;
 export const HASH_PATTERN = /^[A-Za-z0-9_-]{64}$/;
 export const MAX_ZIP_BYTES = 5 * 1024 * 1024;
-export const FEEDBACK_ACTIONS = Object.freeze(['dismiss', 'done', 'useful']);
+export const FEEDBACK_ACTIONS = Object.freeze(['dismiss', 'done', 'useful', 'restore', 'opened']);
 const HIDDEN_FEEDBACK = new Set(['dismiss', 'done']); // 不想看 / 已处理：今天页不再显示，选题回避
 export const MAX_RUNS_PER_OWNER = 30;
+export const MAX_PINS_PER_OWNER = 3;
+export const PAUSE_AFTER_IDLE_DAYS = 3;
 
 export function defaultTckDir(env = process.env) {
   return path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tck');
@@ -147,15 +149,19 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
         return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引不可读' };
       }
       const key = typeof day === 'string' && day ? day : dayKey(nowMs());
-      let rows = state.records
-        .filter((r) => r.ownerId === ownerId && r.dayKey === key && !HIDDEN_FEEDBACK.has(r.feedback?.action))
+      const today = state.records
+        .filter((r) => r.ownerId === ownerId && r.dayKey === key)
         .reverse() // 同一时刻写入的按写入顺序新→旧（稳定排序保留该顺序）
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      let rows = today.filter((r) => !HIDDEN_FEEDBACK.has(r.feedback?.action));
       // 有批次（AI 一次生成多张）时只展示最新一批；无批次的旧记录保持原口径（全部倒序）。
-      const latestBatch = rows.find((r) => r.batchId)?.batchId;
-      if (latestBatch) rows = rows.filter((r) => r.batchId === latestBatch);
+      const latest = today.find((r) => r.batchId);
+      if (latest) rows = rows.filter((r) => r.batchId === latest.batchId);
       const items = rows.map(({ hash, cardId, title, createdAt, meta }) => ({ hash, cardId, title, createdAt, ...(meta ? { meta } : {}) }));
-      return { ok: true, dayKey: key, items };
+      // 今天已隐藏的卡（不想看/已处理）：可在今天页"已隐藏 N 张"里找回（feedback action:'restore'）
+      const hidden = today.filter((r) => HIDDEN_FEEDBACK.has(r.feedback?.action))
+        .map((r) => ({ hash: r.hash, title: r.title, action: r.feedback.action, at: r.feedback.at }));
+      return { ok: true, dayKey: key, items, hidden, updatedAt: latest?.createdAt ?? rows[0]?.createdAt ?? null, slot: latest?.meta?.slot ?? null };
     },
 
     // 卡片反馈（管理刀 → 回喂判断刀）：本人才可反馈；dismiss/done 后今天页隐藏、后续选题回避该事。
@@ -173,7 +179,17 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
               : { ok: false, status: 404, code: 'tck.not_found', message: '卡片不存在' };
           }
           const at = new Date(nowMs()).toISOString();
-          for (const r of own) r.feedback = { action, at };
+          for (const r of own) {
+            if (action === 'restore') {
+              // 找回：撤销不想看/已处理，选题不再回避；若当天已有更新的一批，并入最新一批（今天页只展示最新一批）
+              delete r.feedback;
+              const latest = state.records.filter((x) => x.ownerId === ownerId && x.dayKey === r.dayKey && x.batchId)
+                .reduce((m, x) => (!m || Date.parse(x.createdAt) > Date.parse(m.createdAt) ? x : m), null);
+              if (latest && r.batchId && latest.batchId !== r.batchId) r.batchId = latest.batchId;
+            }
+            else if (action === 'opened') r.opened = { at }; // 点了卡片按钮去聊天：隐式正反馈，不覆盖显式反馈
+            else r.feedback = { action, at };
+          }
           const persisted = persistStateAtomic(indexFile(), state);
           if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '反馈写入失败' };
           return { ok: true, action, at };
@@ -181,6 +197,90 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       } catch {
         return { ok: false, status: 503, code: 'tck.store_error', message: '卡片存储暂不可用' };
       }
+    },
+
+    // 曝光上报（呈现刀 → 管理刀）：卡片进入视野时记首次 seenAt；只记本人记录，未知 hash 忽略。
+    markSeen({ ownerId, hashes } = {}) {
+      validateOwner(ownerId);
+      const list = [...new Set((Array.isArray(hashes) ? hashes : []).filter((h) => typeof h === 'string' && HASH_PATTERN.test(h)))].slice(0, 20);
+      if (!list.length) return { ok: true, marked: 0 };
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const at = new Date(nowMs()).toISOString();
+          let marked = 0;
+          for (const r of state.records) if (r.ownerId === ownerId && list.includes(r.hash) && !r.seenAt) { r.seenAt = at; marked++; }
+          if (!marked) return { ok: true, marked };
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true, marked } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 2000 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    // 简报暂停判断（对齐 Today pausedBrief）：最近 PAUSE_AFTER_IDLE_DAYS 个"今天以前有卡的日子"全部无曝光/无点击/无反馈 → paused。
+    // 只对已有曝光记录的人生效（前端还没上报曝光时，任何人都不会被误判暂停）。
+    engagement({ ownerId } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const mine = state.records.filter((r) => r.ownerId === ownerId);
+      const tracked = mine.some((r) => r.seenAt);
+      const key = dayKey(nowMs());
+      const days = [...new Set(mine.filter((r) => r.dayKey < key).map((r) => r.dayKey))].sort().reverse().slice(0, PAUSE_AFTER_IDLE_DAYS);
+      const touched = (d) => mine.some((r) => r.dayKey === d && (r.seenAt || r.opened || r.feedback));
+      const idleDays = days.filter((d) => !touched(d)).length;
+      return { ok: true, tracked, idleDays, paused: tracked && days.length >= PAUSE_AFTER_IDLE_DAYS && idleDays >= PAUSE_AFTER_IDLE_DAYS };
+    },
+
+    // 常驻主题（对齐 Today pinned-feed）：用户把某张卡设为"每天给我看这个"，之后每天选题优先保留该主题。
+    pin({ ownerId, hash } = {}) {
+      validateHash(hash);
+      validateOwner(ownerId);
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const rec = [...state.records].reverse().find((r) => r.hash === hash && r.ownerId === ownerId);
+          if (!rec) return state.records.some((r) => r.hash === hash)
+            ? { ok: false, status: 403, code: 'tck.forbidden', message: '无权操作该卡片' }
+            : { ok: false, status: 404, code: 'tck.not_found', message: '卡片不存在' };
+          const pins = Array.isArray(state.pins) ? state.pins : [];
+          const mine = pins.filter((p) => p.ownerId === ownerId);
+          const title = String(rec.title || '').slice(0, 40);
+          if (mine.some((p) => p.title === title)) return { ok: true, pins: mine };
+          if (mine.length >= MAX_PINS_PER_OWNER) return { ok: false, status: 409, code: 'tck.pin_limit', message: '最多常驻 ' + MAX_PINS_PER_OWNER + ' 个主题' };
+          const pin = { id: hash.slice(0, 12), ownerId, title, why: String(rec.meta?.why || '').slice(0, 120), at: new Date(nowMs()).toISOString() };
+          state.pins = [...pins, pin];
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true, pins: [...mine, pin] } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 2000 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    unpin({ ownerId, id } = {}) {
+      validateOwner(ownerId);
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const before = (state.pins || []).length;
+          state.pins = (state.pins || []).filter((p) => !(p.ownerId === ownerId && p.id === id));
+          if (state.pins.length === before) return { ok: false, status: 404, code: 'tck.not_found', message: '常驻主题不存在' };
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true, pins: state.pins.filter((p) => p.ownerId === ownerId) } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 2000 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    pins({ ownerId } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      return { ok: true, items: (state.pins || []).filter((p) => p.ownerId === ownerId) };
     },
 
     // 近 N 天的反馈（给判断层回避用）：[{title, action, factIds, at}]
@@ -230,6 +330,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
         const mine = state.records.filter((r) => r.ownerId === ownerId);
         state.records = state.records.filter((r) => r.ownerId !== ownerId);
         state.runs = (state.runs || []).filter((r) => r.ownerId !== ownerId);
+        if (state.pins) state.pins = state.pins.filter((p) => p.ownerId !== ownerId);
         const live = new Set(state.records.map((r) => r.hash));
         const persisted = persistStateAtomic(indexFile(), state);
         if (!persisted.ok) throw new Error('tck index write failed');

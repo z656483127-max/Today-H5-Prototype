@@ -239,3 +239,34 @@ DSH 三源 `collectFacts` → **分类**（对话加"用户：/助手："前缀�
 
 **真模型实测**：加禁忌"失眠" + 把"发票抬头"卡标为已处理 → 连续再生成 3 次，均只出"季度复盘 PPT"，失眠与发票不再出现。（首轮只做字面过滤时，模型曾从"睡不好"换说法出了一张睡眠卡——已改为禁忌同时进 prompt + 题目复核，复测通过。）
 全量 p5 2911（2910 过 + 1 Windows 专属跳过）；archtest 16/16。
+
+---
+
+## 十三、对照 Today 补齐（cc 后端已完成，DSH 前端小包——等 ④QA 卡 + 部署清单完成后做）
+
+来源：对照 Today 今天页/卡片层（L4 TCK 呈现层、i18n today.*、pinned-feed、pausedBrief）找到 6 条 H5 可做缺口。
+后端全部为**增量字段/动作**，旧前端不改也照常工作。前端只改 `public/tck/today-tck.js`（+ tck.css），一次改完。
+
+### 13.1 接口变化（全部已上线、已测）
+
+| 接口 | 变化 |
+|---|---|
+| `GET /api/tomorrow/tck/today` | 新增 `hidden:[{hash,title,action,at}]`（今天已隐藏）、`updatedAt`（本批时间）、`slot`（本批 morning/evening）、`currentSlot`（现在该是哪批，17 点起 evening）、`paused`（简报暂停）、`pins:[{id,title}]`（常驻主题） |
+| `POST /api/tomorrow/tck/generate` | 体可带 `{auto:true}`：页面自动触发时必须带；暂停中返回 **423 `tck.paused`**（不计次）。空体/手动 = 用户主动生成（同时恢复暂停）。无素材时返回 200 一张"先认识一下"冷启动卡（`meta.kind:'starter'`） |
+| `POST /api/tomorrow/tck/feedback` | `action` 新增：`restore`（找回已隐藏）、`opened`（点按钮去聊天，隐式正反馈，不覆盖显式反馈）、`pin`（每天给我看这个，上限 3，超限 409 `tck.pin_limit`）、`unpin`（体 `{action:'unpin', pinId}`）。pin/unpin 返回 `{object:'tckPins', items:[{id,title}]}` |
+| `POST /api/tomorrow/tck/seen`（新） | 体 `{hashes:[...]}`（≤20），卡片进入视野时上报首次曝光；返回 `{object:'tckSeen', marked}` |
+
+### 13.2 前端要做的 7 件
+
+1. **反馈按钮**（原十二节）：不想看 / 已处理 → feedback；成功后卡位移除并计入"已隐藏"。
+2. **点按钮去聊天**：`chat.composer.fill` 派发前异步发 `feedback {hash, action:'opened'}`（失败静默，不阻塞填框）。
+3. **已隐藏 N 张**：`hidden.length>0` 时卡区底部折叠行"已隐藏 N 张"，展开列标题 + "恢复"按钮 → `restore` → 重新拉清单渲染。
+4. **更新时间 + 刷新**：卡区头部小字"更新于 HH:MM"（`updatedAt`）+ "刷新"按钮（手动 generate，空体）；429 提示"今天次数用完了"。
+5. **早晚两批**：自动生成条件改为 `items 为空 || slot !== currentSlot`；localStorage 键改为 `tck.autogen.<dayKey>.<currentSlot>`；请求体 `{auto:true}`。
+6. **暂停**：`paused===true` 或自动生成返回 423 → 显示一行"好几天没看了，卡片已暂停 · 恢复"，点"恢复" = 手动 generate。
+7. **曝光 + 常驻**：`IntersectionObserver`（≥50% 可见）收集 hash，去重后批量发 `/seen`（每次加载最多一次请求即可）；每张卡加"每天给我看这个"（pin）；`pins` 非空时卡区头部显示常驻主题小标签，点 × = unpin。
+
+### 13.3 验收
+- 行数门：`tomorrow.html` 不动；today-tck.js 行为测试注入假 env 覆盖 2/3/5/6（同第八节第 10 条口径）。
+- 不新增全局事件、不碰 `performCardAction`；所有新请求带 `sessionHeaders()`。
+- 手机真机：冷启动卡 → 聊两句 → 刷新出卡 → 不想看 → 恢复 → 每天给我看这个 → 次日仍在。

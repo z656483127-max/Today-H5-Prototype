@@ -50,7 +50,7 @@ test('应用服务：生成多张同批次入库；今天页只看最新一批�
   assert.deepEqual(s.list({ ownerId: 'u1' }).items.map((i) => i.hash), [H('c')], '今天页只展示最新一批');
   assert.equal(s.list({ ownerId: 'u1' }).items[0].meta.why, '原因c');
   assert.equal(s.get({ hash: H('a'), ownerId: 'u2' }).status, 403);
-  assert.equal((await generateTodayTckCards('u1', { store: s, collectFacts: collect([]), ports: {}, now: NOW, generateCards: cardsOf('x') })).body.code, 'tck.no_facts');
+  assert.equal((await generateTodayTckCards('u1', { store: s, collectFacts: collect([]), ports: {}, now: NOW, generateCards: cardsOf('x'), buildStarter: async () => ({ ok: false, stage: 'build', errors: ['x'] }) })).body.code, 'tck.no_facts');
   const noTopic = await generateTodayTckCards('u1', { store: s, collectFacts: collect(facts), ports: {}, now: NOW, generateCards: async () => ({ topicBasis: 'model', topics: [], cards: [] }) });
   assert.equal(noTopic.status, 422); assert.equal(noTopic.body.code, 'tck.no_topic');
   // 已用 3 张；上限 5：再生成 2 张到 5，之后 429 且不调模型
@@ -117,7 +117,7 @@ test('应用服务：把今日 feed、禁忌、反馈回避交给判断层，并
   assert.deepEqual(seen.avoid.map((a) => [a.title, a.action]), [['旧卡', 'dismiss']]);
   const runs = s.runs({ ownerId: 'u1' }).items;
   assert.equal(runs.length, 1);
-  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1 });
+  assert.equal(runs[0].topicBasis, 'model'); assert.deepEqual(runs[0].gate, { feedItems: 1, taboos: 1, avoid: 1, pins: 0 });
   assert.ok(!JSON.stringify(runs).includes('发票'), '留痕不含素材原文');
 });
 
@@ -149,4 +149,122 @@ test('禁忌也交给模型做语义回避，且模型换说法命中禁忌字�
   assert.match(JSON.stringify(sent.messages), /失眠/);
   assert.deepEqual(r.topics.map((t) => t.title), ['PPT周五交']);
   assert.ok(r.dropped.some((d) => d.reason === 'taboo'));
+});
+
+// ---- 对照 Today 补齐（2026-12-06）：找回 / 曝光与简报暂停 / 早晚两批 / 冷启动 / 常驻主题 / 点击隐式反馈 ----
+import { slotOf } from './application/tckCards.js';
+import { buildTopicPrompt } from './judge/cardTopics.js';
+
+test('store：已隐藏可找回（restore）；opened 不覆盖显式反馈；list 返回 hidden/updatedAt/slot', () => {
+  const s = store();
+  s.save({ hash: H('a'), zip: Buffer.from('a'), ownerId: 'u1', title: 'A', batchId: 'b1', meta: { slot: 'morning' } });
+  s.save({ hash: H('b'), zip: Buffer.from('b'), ownerId: 'u1', title: 'B', batchId: 'b1', meta: { slot: 'morning' } });
+  s.feedback({ hash: H('a'), ownerId: 'u1', action: 'dismiss' });
+  let l = s.list({ ownerId: 'u1' });
+  assert.deepEqual(l.items.map((i) => i.title), ['B']);
+  assert.deepEqual(l.hidden.map((i) => [i.title, i.action]), [['A', 'dismiss']]);
+  assert.equal(l.slot, 'morning'); assert.ok(l.updatedAt);
+  assert.equal(s.recentFeedback({ ownerId: 'u1' }).items.length, 1);
+  assert.equal(s.feedback({ hash: H('a'), ownerId: 'u1', action: 'restore' }).ok, true);
+  l = s.list({ ownerId: 'u1' });
+  assert.equal(l.items.length, 2); assert.equal(l.hidden.length, 0);
+  assert.equal(s.recentFeedback({ ownerId: 'u1' }).items.length, 0, '找回后选题不再回避');
+  s.feedback({ hash: H('b'), ownerId: 'u1', action: 'done' });
+  s.feedback({ hash: H('b'), ownerId: 'u1', action: 'opened' });
+  assert.equal(s.list({ ownerId: 'u1' }).hidden[0].action, 'done', 'opened 不覆盖显式反馈');
+  assert.equal(s.feedback({ hash: H('a'), ownerId: 'u2', action: 'restore' }).status, 403);
+});
+
+test('store：曝光上报 + 简报暂停（只对已上报过曝光的人生效；连续 3 个有卡日无任何互动 → paused）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-pause-'));
+  let t = Date.parse('2026-12-01T03:00:00Z');
+  const s = createTckBundleStore({ dir, now: () => t });
+  const day = (d, c) => { t = Date.parse(`2026-12-0${d}T03:00:00Z`); s.save({ hash: H(c), zip: Buffer.from(c), ownerId: 'u1', title: c, batchId: 'b' + d }); };
+  day(1, 'a'); day(2, 'b'); day(3, 'c'); day(4, 'd');
+  t = Date.parse('2026-12-05T03:00:00Z');
+  assert.equal(s.engagement({ ownerId: 'u1' }).paused, false, '前端未上报曝光：不误判暂停');
+  t = Date.parse('2026-12-01T04:00:00Z');
+  assert.equal(s.markSeen({ ownerId: 'u1', hashes: [H('a'), 'bad', H('z')] }).marked, 1);
+  assert.equal(s.markSeen({ ownerId: 'u2', hashes: [H('a')] }).marked, 0, '他人不能标记');
+  t = Date.parse('2026-12-05T03:00:00Z');
+  const e = s.engagement({ ownerId: 'u1' });
+  assert.equal(e.tracked, true); assert.equal(e.idleDays, 3); assert.equal(e.paused, true);
+  t = Date.parse('2026-12-04T05:00:00Z'); s.feedback({ hash: H('d'), ownerId: 'u1', action: 'opened' });
+  t = Date.parse('2026-12-05T03:00:00Z');
+  assert.equal(s.engagement({ ownerId: 'u1' }).paused, false, '有点击即恢复');
+});
+
+test('应用服务：auto 生成遇暂停 → 423 不调模型不计次；手动生成不受限', async () => {
+  const s = store();
+  const paused = { ...s, engagement: () => ({ ok: true, paused: true, idleDays: 3 }) };
+  const r = await generateTodayTckCards('u1', { store: paused, auto: true, ports: {}, now: NOW, collectFacts: async () => { throw new Error('暂停不应采集'); } });
+  assert.equal(r.status, 423); assert.equal(r.body.code, 'tck.paused');
+  const m = await generateTodayTckCards('u1', { store: paused, ports: {}, now: NOW,
+    collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]), generateCards: cardsOf('a') });
+  assert.equal(m.status, 200);
+});
+
+test('应用服务：冷启动无素材 → 固定"先认识一下"卡（不调模型、不含素材），批次与 slot 入库', async () => {
+  const s = store();
+  const r = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, collectFacts: collect([]),
+    generateCards: async () => { throw new Error('冷启动不应调模型'); },
+    buildStarter: async ({ id }) => ({ ok: true, hash: H('s'), zip: Buffer.from('s'), manifest: { id } }) });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.topicBasis, 'starter');
+  assert.equal(r.body.items[0].title, '先认识一下');
+  assert.equal(r.body.items[0].meta.kind, 'starter');
+  assert.equal(s.list({ ownerId: 'u1' }).items.length, 1);
+});
+
+test('早晚两批：业务时区 17 点切 evening；slot 写入卡片 meta 并交给判断层；晚间提示进选题 prompt', async () => {
+  assert.equal(slotOf(Date.parse('2026-12-06T08:59:00Z'), 'Asia/Shanghai'), 'morning');
+  assert.equal(slotOf(Date.parse('2026-12-06T09:00:00Z'), 'Asia/Shanghai'), 'evening');
+  const s = store(); let seen;
+  const r = await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW,
+    collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('a')(input); } });
+  assert.equal(r.body.slot, seen.slot);
+  assert.equal(r.body.items[0].meta.slot, seen.slot);
+  const p = buildTopicPrompt({ facts: [], feedItems: [], nowText: 'n', slot: 'evening' })[1].content;
+  assert.match(p, /晚间这一批/);
+});
+
+test('常驻主题：pin 上限 3、同题去重、他人 403；进入判断层 prompt；命中禁忌的常驻主题不进 prompt；purge 清除', async () => {
+  const s = store();
+  for (const c of ['a', 'b', 'c', 'd']) s.save({ hash: H(c), zip: Buffer.from(c), ownerId: 'u1', title: '题' + c, meta: { why: '因为' + c } });
+  assert.equal(s.pin({ ownerId: 'u1', hash: H('a') }).ok, true);
+  assert.equal(s.pin({ ownerId: 'u1', hash: H('a') }).pins.length, 1, '同题去重');
+  s.pin({ ownerId: 'u1', hash: H('b') }); s.pin({ ownerId: 'u1', hash: H('c') });
+  assert.equal(s.pin({ ownerId: 'u1', hash: H('d') }).code, 'tck.pin_limit');
+  assert.equal(s.pin({ ownerId: 'u2', hash: H('a') }).status, 403);
+  let seen;
+  await generateTodayTckCards('u1', { store: s, ports: {}, now: NOW, taboos: async () => [],
+    collectFacts: collect([fact('conv:main:1', 'qa', '发票', '2026-12-05T02:00:00Z', { role: 'user' })]),
+    generateCards: async (input) => { seen = input; return cardsOf('x')(input); } });
+  assert.deepEqual(seen.pins.map((p) => p.title), ['题a', '题b', '题c']);
+  const p = buildTopicPrompt({ facts: [], feedItems: [], pins: [{ title: '体检报告' }, { title: '学吉他' }], taboos: ['体检'] })[1].content;
+  assert.match(p, /学吉他/); assert.doesNotMatch(p, /体检报告/);
+  const id = s.pins({ ownerId: 'u1' }).items[0].id;
+  assert.equal(s.unpin({ ownerId: 'u1', id }).pins.length, 2);
+  s.purgeOwner({ ownerId: 'u1' });
+  assert.equal(s.pins({ ownerId: 'u1' }).items.length, 0);
+});
+
+test('冷启动卡真打包：过闸门、固定文案、不含任何素材', async () => {
+  const { starterCard } = await import('./generate/tckCard.js');
+  const r = await starterCard({ id: 'card.tck.2026-12-06.starter' });
+  assert.equal(r.ok, true, JSON.stringify(r.errors));
+  assert.equal(r.manifest.name, '先认识一下');
+  assert.equal(r.hash.length, 64);
+});
+
+test('找回旧批次的卡：并入当天最新一批，今天页可见', () => {
+  let t = Date.parse('2026-12-06T01:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-restore-')), now: () => t });
+  s.save({ hash: H('a'), zip: Buffer.from('a'), ownerId: 'u1', title: 'A', batchId: 'm' });
+  s.feedback({ hash: H('a'), ownerId: 'u1', action: 'dismiss' });
+  t += 3600e3; s.save({ hash: H('b'), zip: Buffer.from('b'), ownerId: 'u1', title: 'B', batchId: 'e' });
+  assert.deepEqual(s.list({ ownerId: 'u1' }).hidden.map((h) => h.title), ['A']);
+  s.feedback({ hash: H('a'), ownerId: 'u1', action: 'restore' });
+  assert.deepEqual(s.list({ ownerId: 'u1' }).items.map((i) => i.title).sort(), ['A', 'B']);
 });

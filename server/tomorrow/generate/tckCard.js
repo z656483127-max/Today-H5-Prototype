@@ -171,10 +171,16 @@ export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispat
  * dispatchFor(phase) 每次模型调用都会被调一次（phase 如 topics / card0:1 / card0:2），须返回新的 createProviderDispatch（requestId 唯一）。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+/** 冷启动"认识一下"卡：固定文案、不调模型、不含任何用户素材。 */
+export async function starterCard({ id = 'card.tck.starter', build = buildTckb, nodePaths } = {}) {
+  const topic = { title: '先认识一下', why: '我还在了解什么对你重要——跟我说说你最近在忙什么、有什么一直惦记着的事' };
+  return build(templateSource({ topic, facts: [] }), { id, ...(nodePaths ? { nodePaths } : {}) });
+}
+
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
-  const sel = await selectTopics({ facts, feedItems, taboos, avoid, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, slot, nowText, llm: topicLlm || llm, dispatchFor, signal });
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts: allowed, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
