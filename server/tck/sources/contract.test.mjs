@@ -1,3 +1,4 @@
+import '../../../scripts/test-isolated-store.mjs';
 // 信息源契约（预留，对齐 Today connectorId / 事件对象核心字段）：默认不改变既有采集；注册+开关后才进；
 // 校验/过期/去重/未连接跳过/失败留痕；应用层前缀表与契约同表。
 import { test } from 'node:test';

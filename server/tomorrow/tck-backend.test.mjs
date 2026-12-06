@@ -1,3 +1,4 @@
+import '../../scripts/test-isolated-store.mjs';
 // TCK 今日卡生成主流程（任务 ⑩）：分类刀 / 应用服务（接 DSH 的三源与卡包存储）/ 事实核对。
 import { businessDayKey } from './businessDay.js';
 import test from 'node:test';

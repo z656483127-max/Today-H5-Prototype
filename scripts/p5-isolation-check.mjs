@@ -8,10 +8,11 @@ const p5Dir = path.join(root, 'server', 'p5');
 // 覆盖 .js 与 .mjs（之前只扫 .js，漏 schema.mjs 等）
 const files = fs.readdirSync(p5Dir).filter((f) => /\.(m?js)$/.test(f) && !f.includes('.test.'));
 const refs = files.filter((f) => { const src = fs.readFileSync(path.join(p5Dir, f), 'utf8'); const code = src.split(/\r?\n/).filter((l) => !l.trim().startsWith('//')).join('\n'); return /data\/app\.sqlite|server\/store|@\/server/.test(code); });
-// 测试清单单一来源：package.json test:p5（去掉 --test 前缀），不再手写
+// 测试清单单一来源：package.json p5TestFiles（test:p5 已改为 run-p5.cjs 驱动，清单在 p5TestFiles；此前仍按旧的
+// "node --test 文件…"脚本串去前缀，拼出 "node --test node scripts/run-p5.cjs" 必红——cc 2026-12-06 修）
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const testCmd = (pkg.scripts && pkg.scripts['test:p5']) || '';
-const testList = testCmd.replace(/^node\s+--test\s+/, '').trim();
+const testList = (Array.isArray(pkg.p5TestFiles) ? pkg.p5TestFiles : []).join(' ');
+if (!testList) { console.error('package.json p5TestFiles 为空'); process.exit(1); }
 const snap = (suf) => { const f = mainDb + suf; return fs.existsSync(f) ? { size: fs.statSync(f).size, mtime: fs.statSync(f).mtimeMs } : null; };
 const before = { size: fs.statSync(mainDb).size, mtime: fs.statSync(mainDb).mtimeMs };
 const beforeW = snap('-wal'); const beforeS = snap('-shm');
