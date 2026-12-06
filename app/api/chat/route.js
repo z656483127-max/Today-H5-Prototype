@@ -152,6 +152,22 @@ export async function POST(req) {
         return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
       }
     },
+    // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：
+    //   qaCardV2() —— 开关口径（工具层据此走 v2 规范化）；
+    //   recordAsk() —— L4 编排：规范化 + 服务端 askId + 落 pending 记录（存储失败返回 ok:false，不阻断提问展示）。
+    qaCardV2: () => {
+      try {
+        return process.env.QA_CARD_V2 === '1';
+      } catch (_) { return false; }
+    },
+    recordAsk: async (ask) => {
+      try {
+        const { recordAsk } = await import('@/server/tomorrow/application/asks');
+        return recordAsk({ actor: session.actor, conversationId: conversationId || 'main', input: ask });
+      } catch (e) {
+        return { ok: false, code: 'ask.storage_error', message: String((e && e.message) || e).slice(0, 200) };
+      }
+    },
   };
   const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);

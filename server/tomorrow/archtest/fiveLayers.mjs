@@ -128,6 +128,8 @@ addFiles(2, ['readModels/layoutProfile']);
 addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed', 'presentation/feedResponse',
   'contracts/notificationAction', 'presentation/notificationHold']);
 addFiles('shared-contract', ['contracts/cardFeedback', 'contracts/feedbackAxes', 'contracts/layoutSuggestions']);
+// 11b QA 卡 v2：提问结构/答案校验/可读文本是 L2 与 L4 共用的纯契约（避免 L4→L2 跨级边）。
+addFiles('shared-contract', ['contracts/askCardV2']);
 additions.set('lib/contracts/messageReactions.cjs', 'shared-contract');
 
 // Entry services coordinate owner-scoped reads, updates and protocol decisions.
@@ -196,6 +198,11 @@ supplemental('external-domain', 'server/tck/sources/index.mjs', 'server/tck/sour
 supplemental('external-domain', 'server/tck/store/index.mjs');
 // TCK 开关配额与生成缝（任务卡⑨）：独立外部域（路由装配的薄服务，与既有 tck 同层归层）。
 supplemental('external-domain', 'server/tck/feature.mjs');
+// 11b QA 卡 v2（任务卡 11b 协议第八节）：askStore = L3 存储；application/asks = L4 编排；
+// collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask = 外部域源。
+additions.set('server/tomorrow/askStore.js', 3);
+addFiles(4, ['application/asks', 'collect/facts/ask']);
+supplemental('external-domain', 'server/tck/sources/ask.mjs');
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。

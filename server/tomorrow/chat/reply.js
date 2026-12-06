@@ -6,6 +6,7 @@ import { screenVoice } from '../application/voiceDetect.js';
 import { buildCausalChain } from '../application/causalChain.js';
 import { screenGaps } from '../application/gapDetect.js';
 import { buildGapAsks } from '../application/askUser.js';
+import { v2ToLegacyAsks } from '../contracts/askCardV2.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { computeBudget, fitInputBudget } from '../../ports/contextBudget.js';
@@ -242,6 +243,15 @@ function chunkText(text) {
   return String(text).match(/[\s\S]{1,8}/g) || [];
 }
 
+// 11b QA 卡 v2 → 过渡期旧字段（旧前端 renderClarifyAsks 照读 ask.question/options，新组件上线后删）。
+function legacyClarifyAsks(data) {
+  try {
+    return v2ToLegacyAsks(data);
+  } catch (_) {
+    return [];
+  }
+}
+
 async function runTools(calls, emit, toolContext = null, handoff = null) {
   const notes = [];
   for (const call of calls) {
@@ -259,6 +269,17 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     }
     emit('tool.started', { tool: name, args, risk: 'low', approval: 'read-only', demo: true });
     const result = await executeTool(name, args, toolContext || undefined);
+    /* 11b QA 卡生成入口（工具路径）：模型调 ask_user 且 QA_CARD_V2=1 时，工具结果带 v2 提问结构，
+       作为 clarify.asks 推给前端渲染问答卡（含服务端 askId 与过渡字段 asks）。开关关 = 零事件、旧行为不变。 */
+    if (name === 'ask_user' && result && result.ok && result.data && result.data.version === 2 && Array.isArray(result.data.questions)) {
+      try {
+        emit('clarify.asks', {
+          askId: result.data.askId || null, version: result.data.version, questions: result.data.questions,
+          skipLabel: result.data.skipLabel || '跳过', collects: result.data.collects || null,
+          total: result.data.questions.length, asks: legacyClarifyAsks(result.data),
+        });
+      } catch { /* 事件失败不阻断工具执行 */ }
+    }
     /* A-K8：任务/记忆/文档路由的执行结果回执带上 handoff 标识（routeId + 目标/时间戳/hop），
        与 intent.route 事件同 routeId 关联；普通聊天（无 handoff）时字段不出现，既有契约不变。 */
     emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true, ...(handoff ? { handoff } : {}) });
@@ -503,7 +524,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -540,14 +561,18 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     };
   }
   const { text: guidance, firstScopedTurn, questions, asks, priorTurns } = judgmentGuidance(history, taskTurns, memory, intent);
+  /* 11b QA 卡 v2 上下文注入（chat/context 读 askStore 后传入的已答/跳过提问提示段）：
+     有则追加在引导之后（事实优先级高于风格）；空 = 与旧行为逐字一致。 */
+  const askText = typeof askContext === 'string' ? askContext.trim() : '';
+  const guidanceText = [guidance, askText].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   const needsTools = intent?.intent === 'task' || intent?.intent === 'document';
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
-  let context = fitChatContext({ persona: guidance ? personaBase + '\n\n' + guidance : personaBase, history, memory, tools });
-  if (guidance && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
+  let context = fitChatContext({ persona: guidanceText ? personaBase + '\n\n' + guidanceText : personaBase, history, memory, tools });
+  if (guidanceText && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona: personaBase, history, memory, tools });
     if (baseline.ok && (!context.ok || baseline.memories.budget.omittedMessages < context.memories.budget.omittedMessages ||
       (baseline.memories.mode !== context.memories.mode && (baseline.memories.mode === 'full' || context.memories.mode === 'none')))) context = baseline;
@@ -600,7 +625,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     /* 结构化提问（对齐 today 问卷式选择卡）：把 asks 单独发事件，前端渲染选项卡 */
     const asks = Array.isArray(reply.asks) ? reply.asks : [];
     if (asks.length) {
-      emit('clarify.asks', { asks, total: asks.length });
+      /* 11b QA 卡 v2（QA_CARD_V2=1 且服务端已落 askId）：clarify.asks 带 v2 结构（askId/version/questions/skipLabel/collects）
+         + 过渡字段 asks（旧组件照读 question/options）。开关关/未落记录 = 旧形状 {asks, total} 逐字不变。 */
+      emit('clarify.asks', reply.askV2
+        ? {
+            askId: reply.askId || null, version: reply.askV2.version, questions: reply.askV2.questions,
+            skipLabel: reply.askV2.skipLabel, collects: reply.askV2.collects, total: asks.length, asks,
+          }
+        : { asks, total: asks.length });
     }
     /* 有结构化提问卡时不再发重复文本（卡片本身是问题），只发一句引导 */
     const text = asks.length ? '先答一下上面这几个，答完我就动手。' : questions.join('\n');
