@@ -248,6 +248,7 @@ const COMPOSER_CHAT_RULES = [
   ['composer-delegate', /^(?:请|麻烦你?)?(?:你)?帮我(?:问问?|查(?:一下|查)?|看看|看一下|写|拟|起草|润色|改改|翻译|想(?:想|个|一下|一想)?|分析|总结|算(?:算|一下)?|搜|找|挑|选|推荐|解释)/u],
   ['composer-talk', /^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u],
   ['composer-ask-me', /(?:问我|问你|问几个)/u],
+  ['composer-organize', null],
   ['composer-emotion', /(?:紧张|好累|好烦|累死|心情|开心|难过|郁闷|无聊|焦虑|害怕|担心|崩溃|委屈)/u],
   ['composer-question', QUESTION_RE],
   ['composer-document', null],
@@ -264,14 +265,15 @@ function planCommand(s) {
 function explicitCommand(s) {
   return planCommand(s) || TASK_EXPLICIT_RE.test(stripNegated(s));
 }
-// 整理当天/当周的事（快捷入口原句「帮我整理今天的任务。」）→ 行动清单草案（plan），不是聊天也不是新建一条任务。
+// 整理当天/当周已有的事（快捷入口原句「帮我整理今天的任务。」）→ 聊天：聊天已带「按轻重排」的任务上下文，能直接排给你看。
+// 不走 plan：生产整理器是规则版，会把这句话本身建成一条叫「整理今天的任务」的新任务（交叉验证实测，人工智障）。
 const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
 
 function composerChatReason(s) {
   if (planCommand(s)) return null;
   for (const [code, re] of COMPOSER_CHAT_RULES) {
     if (code === 'composer-document' || code === 'composer-memory' || code === 'composer-question') continue; // 这三类 routeIntent 自有口径
-    if (re.test(s)) return code;
+    if (code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s)) return code;
   }
   return null;
 }
@@ -281,10 +283,9 @@ export function composerRoute(text) {
   if (!s) return { route: 'chat', reasonCode: 'composer-empty' };
   if (planCommand(s)) return { route: 'plan', reasonCode: 'composer-command' };
   for (const [code, re] of COMPOSER_CHAT_RULES) {
-    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : re.test(s);
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
-  if (ORGANIZE_RE.test(s)) return { route: 'plan', reasonCode: 'composer-organize' };
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
   return { route: 'chat', reasonCode: 'composer-chat' };
 }

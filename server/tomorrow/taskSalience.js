@@ -102,7 +102,9 @@ function weightOf(phase, importance, daysLeft, ageDays) {
   switch (phase) {
     case 'today': case 'due': return 1;
     case 'overdue': return importance === 'high' ? 0.95 : importance === 'low' ? 0.7 : 0.85;
-    case 'upcoming': return (0.2 + 0.6 * Math.max(0, 14 - Math.min(14, daysLeft)) / 14) * imp; // Taskwarrior 式：越近越急
+    // Taskwarrior 式：越近越急。轻重只在同一天里分先后（加成 < 一天的步长 0.043）——
+    // 此前按比例乘，后天的体检排在明天的会前面（cc 2026-12-06 真机：「整理今天的任务」答出来先说后天）
+    case 'upcoming': return 0.2 + 0.6 * Math.max(0, 14 - Math.min(14, daysLeft)) / 14 + (imp - 0.75) * 0.08;
     case 'routine': return 0.5;
     case 'open': return 0.3 + 0.2 * Math.min(1, (ageDays || 0) / SALIENCE.UNDATED_CONFIRM_DAYS); // 年龄项：没截止的事不会永远轮不到
     case 'confirm': return 0.35;

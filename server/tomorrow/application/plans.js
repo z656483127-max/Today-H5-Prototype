@@ -59,5 +59,6 @@ export async function decidePlan(actor, input) {
   }
   return { status: 200, body: { object: 'task', runId, taskId: r.task?.id, task: r.task, run: r.run, draftVersion: r.run.draftVersion,
     duplicate: !!r.duplicate, auditWarnings: r.auditWarnings || [], mode: r.run.plannerMode,
+    ...(r.siblingTaskIds ? { siblingTaskIds: r.siblingTaskIds } : {}),
     ...(r.candidateAdmission ? { candidateAdmission: r.candidateAdmission } : {}) } };
 }

@@ -1,7 +1,8 @@
 // Frozen Run drafts: POST generates once; GET/stream/confirm read the same version.
 import {createHash} from 'node:crypto';
 import {createMemoryStore} from './memory.js';
-import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan, prepareRunPayload, resolveRunDraft } from '../store/planDrafts.js';
+import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan, prepareRunPayload, resolveRunDraft, splitDraft } from '../store/planDrafts.js';
+export { splitDraft };
 import {completedPlanResult} from './taskProjection.js';
 import {runOne} from './taskWorker.js';
 import {planTaskId, earliestDueAtOf} from './planService.js';
@@ -163,6 +164,34 @@ function auditWarningsOf(run) {
 }
 
 // 冻结草案的幂等执行体：确认与恢复共用，保证同 Run 重复执行结果一致（runId/draftVersion 回写供对账匹配）。
+// 兄弟任务（第 2..N 件）：id = 主任务 id + '-' + 序号，存在即跳过（重复确认/对账重放都只建一次）。
+async function ensureSiblingTasks(taskStore, run, draft, mainTaskId, workerId) {
+  const parts = splitDraft(draft);
+  if (!parts) return [];
+  const ids = [];
+  for (let i = 1; i < parts.length; i++) {
+    const id = mainTaskId + '-' + i;
+    ids.push(id);
+    if (taskStore.tasks.get(id)) continue;
+    const created = taskStore.tasks.create({ id, name: parts[i].title, description: draft.evidence.sourceText, status: 'queued',
+      taskType: 'plan', labels: ['plan-item', mainTaskId], createdAt: new Date().toISOString() });
+    if (created && created.ok === false) continue;
+    const dueAt = earliestDueAtOf(parts[i]);
+    if (dueAt !== null) taskStore.tasks.update(id, { dueAt });
+    const sub = parts[i];
+    await runOne(taskStore, () => ({ ...planHandlerOf(run, sub)(), itemIndex: i, splitFrom: mainTaskId }),
+      { workerId, taskId: id, operationId: run.operationId + '#' + i, now: Date.now });
+  }
+  return ids;
+}
+
+async function backfillSiblings(taskStore, run, workerId) {
+  try {
+    const frozen = readFrozenPlan(run);
+    if (frozen.ok && run.taskId) await ensureSiblingTasks(taskStore, run, frozen.draft, run.taskId, workerId);
+  } catch { /* 补建失败不改变确认结果，下次重复确认再补 */ }
+}
+
 function planHandlerOf(run, draft) {
   return () => ({
     ...completedPlanResult(draft, draft.evidence.sourceText),
@@ -181,8 +210,9 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
   if(!Number.isInteger(draftVersion)||draftVersion<0)return bad(400,'draftVersion required');
   if(run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
   const reconciled = reconcileCompletedRun(taskStore, run, draftVersion);
-  if (reconciled) return reconciled;
-  if(run.status==='succeeded')return {ok:true,duplicate:true,auditWarnings:auditWarningsOf(run),run,task:run.taskId?taskStore.tasks.get(run.taskId):null};
+  // 主任务已落、兄弟任务没来得及建（进程在两者之间退出）→ 重复确认/对账时补齐（幂等）
+  if (reconciled) { await backfillSiblings(taskStore, run, workerId); return reconciled; }
+  if(run.status==='succeeded'){await backfillSiblings(taskStore,run,workerId);return {ok:true,duplicate:true,auditWarnings:auditWarningsOf(run),run,task:run.taskId?taskStore.tasks.get(run.taskId):null};}
   if(!['previewing','awaiting_confirm'].includes(run.status))return bad(409,'当前Run状态不可确认');
   const checked=readFrozenPlan(run);if(!checked.ok)return checked;
   return memoryStore.withReferences(actor,run.memoryRefs||[],async()=>{
@@ -191,19 +221,23 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
     const context=resolveRunDraft(actor,run.memoryRefs||[],memoryStore,checked.draft);if(!context.ok)return context;
     const draft=context.draft;
     const taskId=planTaskId(run.operationId);
-    const queuedTask={name:draft.title,description:draft.evidence.sourceText};
+    // 拆分时主任务只承载第 1 件事（名字/到期/成果都是它的）；不拆时与此前逐字节一致
+    const parts=splitDraft(draft);
+    const mainDraft=parts?parts[0]:draft;
+    const queuedTask={name:mainDraft.title,description:draft.evidence.sourceText};
     if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId,queuedTask}).ok)return bad(409,'草案已被确认或修改');
     // P1 补写：任务行 due_at（确认落库后按冻结草案事项最早时间写入；
     // 写失败仅缺该列，不改变确认结果；proactiveSpeak/brakePolicy 读端依赖此列）。
-    const dueAt = earliestDueAtOf(draft);
+    const dueAt = earliestDueAtOf(mainDraft);
     if (dueAt !== null) taskStore.tasks.update(taskId, { dueAt });
-    const handler=planHandlerOf(run,draft);
+    const handler=planHandlerOf(run,mainDraft);
     const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
     const task=taskStore.tasks.get(taskId);
     if(!result.ok||task?.status!=='succeeded'){taskStore.runs.updateStatus({id:runId,status:'failed',error:result.error||'task_not_completed'});return {...bad(500,result.error||'task_not_completed'),run:taskStore.runs.get(runId),task};}
     const auditWarnings=[...new Set(result.auditWarnings||[])];
+    const siblingTaskIds=await ensureSiblingTasks(taskStore,run,draft,taskId,workerId);
     taskStore.runs.updateStatus({id:runId,status:'succeeded',resultRef:taskId,error:auditWarnings.length?'audit_degraded:'+auditWarnings.join(','):null});
-    return {ok:true,run:taskStore.runs.get(runId),task,auditWarnings,duplicate:!result.claimed};
+    return {ok:true,run:taskStore.runs.get(runId),task,auditWarnings,duplicate:!result.claimed,...(siblingTaskIds.length?{siblingTaskIds}:{})};
   });
 }
 

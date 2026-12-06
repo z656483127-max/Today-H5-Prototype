@@ -12,7 +12,7 @@ import { modelNowText } from '../businessDay.js';
 import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
 import { isOpenTask } from '../taskOpen.js';
 import { taskSalience, rankBySalience } from '../taskSalience.js';
-import { localTimeText } from '../businessDay.js';
+import { localTimeText, businessDayKey } from '../businessDay.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -140,6 +140,13 @@ function loadOwnerAskContext(actor, conversationId) {
 export const TASK_CONTEXT_LIMIT = 8;
 // 真机交叉验证（cc 2026-12-06）：只给「已过期 9 天一直没动静」，模型照样当成最急的催——分寸要写在行内
 const CHAT_HINT = { confirm: '多半已办完，问一句办了没，别催', review: '最多问一句结果，别当待办' };
+// 真机交叉验证（cc 2026-12-06）：只给「12-09 21:00」，模型把后天的吃药说成「今晚」——相对日写在行内，别让模型自己算
+const REL_DAY = { '-1': '昨天', 0: '今天', 1: '明天', 2: '后天' };
+function relativeDay(dueMs, nowMs) {
+  const dayNo = (ms) => Date.parse(businessDayKey(ms) + 'T00:00:00Z') / 86400e3;
+  const d = Math.round(dayNo(dueMs) - dayNo(nowMs));
+  return Number.isFinite(d) ? (REL_DAY[d] || '') : '';
+}
 export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.now() } = {}) {
   const rows = (Array.isArray(tasks) ? tasks : []).filter(isOpenTask).map((t) => ({ t, s: taskSalience(t, { now }) }));
   const live = rankBySalience(rows.filter((r) => r.s.phase !== 'dormant'));
@@ -147,7 +154,7 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.
   const lines = live.slice(0, limit).map(({ t, s }) => {
     const name = String(t.name || t.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!name) return null;
-    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? localTimeText(Number(t.dueAt)) : '';
+    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? [relativeDay(Number(t.dueAt), now), localTimeText(Number(t.dueAt))].filter(Boolean).join(' ') : '';
     const tags = [due ? '截止 ' + due : '', s.label, CHAT_HINT[s.phase] || ''].filter(Boolean).join('，');
     return '- ' + name + (tags ? '（' + tags + '）' : '');
   }).filter(Boolean);

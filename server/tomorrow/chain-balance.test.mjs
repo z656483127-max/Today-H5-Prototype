@@ -94,7 +94,7 @@ test('对话任务视图：列未完成事项、带截止/延后标记、限 8 �
     { name: '读书', status: 'succeeded', taskType: 'plan', disposition: 'deferred' },
     { name: '已完成', status: 'succeeded', taskType: 'plan', disposition: 'done' },
   ], undefined, { now });
-  assert.match(text, /- 吃药（截止 \d\d-\d\d \d\d:\d\d）/);
+  assert.match(text, /- 吃药（截止 (?:[今明后昨]天 )?\d\d-\d\d \d\d:\d\d）/);
   assert.match(text, /- 读书（已延后）/);
   assert.doesNotMatch(text, /已完成/);
   assert.match(text, /清单里没有的别编/);

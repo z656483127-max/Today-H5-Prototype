@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { taskSalience, timeClassOf, importanceOf, dateAnchorAhead, SALIENCE } from './taskSalience.js';
+import { taskSalience, rankBySalience, timeClassOf, importanceOf, dateAnchorAhead, SALIENCE } from './taskSalience.js';
 import { classifyFacts, quietTaskIds, CONFIRM_PER_RUN } from './application/tckCards.js';
 import { taskContextText } from './chat/context.js';
 import { ruleLabels } from '../tck/sources/contract.mjs';
@@ -129,7 +129,7 @@ test('③ 对话任务视图：按轻重排（今天/逾期在前），过去的
     T('准备周报', '2026-12-09T18:00:00'),
   ], undefined, { now: NOW });
   const lines = text.split('\n').filter((l) => l.startsWith('- '));
-  assert.match(lines[0], /^- 开会（截止 12-06 15:00）/);
+  assert.match(lines[0], /^- 开会（截止 今天 12-06 15:00）/);
   assert.match(lines[1], /^- 交房租（截止 12-04 18:00，已过期 2 天）/);
   assert.ok(lines.some((l) => /^- 跟老王吃饭（.*昨天 19:00 的，已过去，最多问一句结果，别当待办）/.test(l)));
   assert.ok(!lines.some((l) => l.includes('面试')), '三周前的面试不逐条列');
@@ -196,4 +196,13 @@ test('⑧ 任务页口径：任务投影带 salience（phase 分组 / label 短�
   assert.equal(projectTask({ id: 't2', name: '面试', status: 'queued', taskType: 'plan', dueAt: Date.now() - 20 * 86400e3 }).salience.phase, 'dormant', '不删：仍在列表里，只是归到「已过期/较早」组');
   assert.equal(projectTask({ id: 't3', name: 'x', status: 'queued', taskType: 'plan', disposition: 'done', completedAt: '2026-12-01T00:00:00Z' }).salience, null);
   assert.equal(projectTask({ id: 't4', name: '调研', status: 'succeeded', taskType: 'background' }).salience, null);
+});
+
+test('⑥ 接下来的事按天先后、轻重只在同一天里分先后（后天的体检不排在明天的会前面）', () => {
+  const now = Date.parse('2026-12-06T10:00:00+08:00');
+  const meet = { id: 'a', name: '跟老王开会', status: 'succeeded', taskType: 'plan', dueAt: Date.parse('2026-12-07T15:00:00+08:00'), createdAt: now };
+  const exam = { id: 'b', name: '体检', status: 'succeeded', taskType: 'plan', dueAt: Date.parse('2026-12-08T10:00:00+08:00'), createdAt: now };
+  const rent = { id: 'c', name: '交房租', status: 'succeeded', taskType: 'plan', dueAt: Date.parse('2026-12-07T20:00:00+08:00'), createdAt: now };
+  const order = rankBySalience([exam, meet, rent].map((t) => ({ t, s: taskSalience(t, { now }) }))).map((r) => r.t.name);
+  assert.deepEqual(order, ['交房租', '跟老王开会', '体检'], '同为明天：房租（重）先于开会；后天的体检最后');
 });

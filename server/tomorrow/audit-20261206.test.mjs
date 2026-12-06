@@ -54,6 +54,16 @@ test('② 两层不打架：输入框判聊天的句子，聊天层一律不开�
   assert.deepEqual(clash, []);
 });
 
+test('② 快捷入口「帮我整理今天的任务」走聊天且不追问验收人/预算；真派活仍追问', async () => {
+  const { screenGaps, trackTaskGaps } = await import('./application/gapDetect.js');
+  for (const t of ['帮我整理今天的任务。', '帮我理一下这周的安排']) {
+    assert.equal(composerRoute(t).route, 'chat', t);
+    assert.equal(screenGaps({ text: t }).triggered, false, t);
+    assert.equal(trackTaskGaps([t]).questions.length, 0, t);
+  }
+  assert.equal(screenGaps({ text: '帮我整理客厅装修方案' }).triggered, true, '具体产出/派活不受影响');
+});
+
 const req = (body, headers = {}) => new Request('http://x/api', { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } });
 
 test('③ 请求体上限：声明长度超限 / 实际流超限 → 413；正常 JSON 照常解析', async () => {
