@@ -15,6 +15,7 @@ import { createTckBundleStore } from '../server/tck/store/index.mjs';
 import { readZip } from '../server/tck/zip.mjs';
 import { generateTckCards, visibleStrings, contentLeaks, factCheck } from '../server/tomorrow/generate/tckCard.js';
 import { businessDayKey, modelNowText } from '../server/tomorrow/businessDay.js';
+import { createLabelFacts } from '../server/tck/labelFacts.mjs';
 
 const NOW = Date.now();
 const ago = (min) => new Date(NOW - min * 60_000).toISOString();
@@ -108,6 +109,8 @@ async function runPack(pack) {
     taboos: async () => (pack.taboos || []).map((text) => ({ text })),
     generateCards: async (input) => { const out = await generateTckCards(input); captured.push({ input, out }); return out; },
     buildStarter: async () => null,
+    // LABEL_PRODUCER_ENABLED=1 时同生产路由注入模型标签（对比开/关的卡片质量）
+    ...(process.env.LABEL_PRODUCER_ENABLED === '1' ? { labelFacts: createLabelFacts({ env: process.env }) } : {}),
   });
   const ms = Date.now() - started;
   const issues = [];
