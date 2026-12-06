@@ -507,6 +507,27 @@
       "documented": true
     },
     {
+      "name": "TCK_PREGEN",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "TCK 今日卡定时预生成（需同时 TCK_CARD=1）：早/晚窗口为近 3 天活跃者提前备好卡",
+      "documented": true
+    },
+    {
+      "name": "TCK_PREGEN_EVENING_HOUR",
+      "category": "tuning",
+      "default": "17",
+      "description": "TCK 预生成晚窗口（业务时区整点小时；须 ≥17 与晚批口径一致，否则不跑）",
+      "documented": true
+    },
+    {
+      "name": "TCK_PREGEN_MORNING_HOUR",
+      "category": "tuning",
+      "default": "7",
+      "description": "TCK 预生成早窗口（业务时区整点小时，0–23）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASK_LOG_PATH",
       "category": "storage-path",
       "default": null,

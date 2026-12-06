@@ -270,3 +270,9 @@ DSH 三源 `collectFacts` → **分类**（对话加"用户：/助手："前缀�
 - 行数门：`tomorrow.html` 不动；today-tck.js 行为测试注入假 env 覆盖 2/3/5/6（同第八节第 10 条口径）。
 - 不新增全局事件、不碰 `performCardAction`；所有新请求带 `sessionHeaders()`。
 - 手机真机：冷启动卡 → 聊两句 → 刷新出卡 → 不想看 → 恢复 → 每天给我看这个 → 次日仍在。
+
+### 13.4 定时预生成（cc 已完成，部署清单请加一行开关）
+- 部署入口 `server-3803.js` 新增 `TCK_PREGEN=1`（需同时 `TCK_CARD=1`）：每 60s 检查业务时区 07:00 / 17:00 窗口，给**近 3 天用过今天页**的人提前生成当批卡，打开今天页即见（免等 5–15 秒）。
+- 走同一应用服务（auto → 尊重暂停 423 / 每日上限 429），同批幂等记在卡片存储的运行留痕里（重启不重复）；每 tick 最多 5 人、上一轮未完成不叠加。
+- 可调：`TCK_PREGEN_MORNING_HOUR` / `TCK_PREGEN_EVENING_HOUR`（已登记 env-registry）。前端无需改动：13.2 第 5 条的 `slot !== currentSlot` 判断自然命中已备好的卡。
+- 部署清单建议：`TCK_CARD=1 REAL_MODEL_ENABLED=1 TCK_PREGEN=1` + DeepSeek key。

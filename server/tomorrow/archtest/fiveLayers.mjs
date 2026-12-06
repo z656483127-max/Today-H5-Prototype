@@ -184,7 +184,7 @@ supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middlew
 // 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
 // → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。
 // 采集三源与卡包存储沿用 DSH 的 server/tck/sources、server/tck/store（external-domain，P1 归位到 collect/store 刀）。
-addFiles(4, ['generate/tckCard', 'application/tckCards']);
+addFiles(4, ['generate/tckCard', 'application/tckCards', 'application/tckPregen']);
 addFiles(3, ['readModels/tckGeneration']);
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
   'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');

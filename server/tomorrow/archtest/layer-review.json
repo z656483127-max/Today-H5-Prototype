@@ -1223,5 +1223,12 @@
     "responsibility": "读取模型：向应用服务转交判断层选题与受控模型入口（L4→L3→L2），不读写持久状态。",
     "evidenceLine": 5,
     "evidence": "import { selectCardTopics } from '../judge/cardTopics.js';"
+  },
+  {
+    "file": "server/tomorrow/application/tckPregen.js",
+    "layer": 4,
+    "responsibility": "应用服务：TCK 今日卡早/晚窗口定时预生成编排（近 3 天活跃者、同批幂等、逐人串行），生成仍走 tckCards。",
+    "evidenceLine": 6,
+    "evidence": "import { businessDayKey, businessTimeZone } from '../businessDay.js';"
   }
 ]

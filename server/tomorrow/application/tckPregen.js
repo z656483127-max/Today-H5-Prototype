@@ -1,0 +1,61 @@
+// TCK 今日卡定时预生成（应用服务 L4）：早/晚两个窗口在用户打开前把卡备好，打开今天页即见、免等 5–15 秒。
+// 只编排、不复制业务规则：生成仍走 generateTodayTckCards（auto=true → 尊重简报暂停 423；每日上限 429；同人互斥 409）。
+// 对象：近 3 天用过今天页（有生成留痕）的 owner；新用户仍由页面首次打开时现生成。
+// 幂等：该 owner 当天同一批（slot）已有运行留痕 → 跳过（进程重启也不重复；失败/无题同样算"跑过"，不每分钟重试烧模型）。
+// 逐人串行：一次只占一路模型调用；单 tick 有人数上限，余下的人下一分钟继续。
+import { businessDayKey, businessTimeZone } from '../businessDay.js';
+import { generateTodayTckCards, slotOf } from './tckCards.js';
+
+export const DEFAULT_PREGEN_HOURS = Object.freeze({ morning: 7, evening: 17 });
+export const PREGEN_MAX_PER_TICK = 5;
+
+export function tckPregenEnabled(env = process.env) {
+  return env.TCK_CARD === '1' && env.TCK_PREGEN === '1';
+}
+
+function hourIn(ms, zone) {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(ms)));
+}
+
+/** 窗口：业务时区的早窗口小时（默认 7 点）或晚窗口小时（默认 17 点）内，返回对应 slot；否则 null。 */
+export function pregenWindow(now = Date.now(), env = process.env) {
+  const zone = businessTimeZone(env);
+  const h = hourIn(now, zone);
+  const num = (raw, d) => { if (raw === undefined || raw === '') return d; const n = Number(raw); return Number.isInteger(n) && n >= 0 && n <= 23 ? n : d; };
+  if (h === num(env.TCK_PREGEN_MORNING_HOUR, DEFAULT_PREGEN_HOURS.morning)) return 'morning';
+  if (h === num(env.TCK_PREGEN_EVENING_HOUR, DEFAULT_PREGEN_HOURS.evening)) return 'evening';
+  return null;
+}
+
+const ranThisSlot = (store, owner, day, slot) => {
+  const r = store.runs({ ownerId: owner });
+  return r.ok && r.items.some((x) => x.slot === slot && businessDayKey(Date.parse(x.at)) === day);
+};
+
+/**
+ * 一次轮询。deps：{ store, collectFacts, generate?, now?, env?, maxPerTick? }
+ * @returns {Promise<{ok:true, slot:string|null, skipped?:string, results:Array<{owner,status,code?}>}>}
+ */
+export async function runTckPregenTick(deps = {}) {
+  const env = deps.env || process.env;
+  const now = deps.now ?? Date.now();
+  if (!tckPregenEnabled(env)) return { ok: true, slot: null, skipped: 'disabled', results: [] };
+  const slot = pregenWindow(now, env);
+  // 窗口小时与生成侧的 slot 口径必须一致（晚窗口须 ≥ EVENING_FROM_HOUR），不一致则不跑，避免产出错批
+  if (!slot || slotOf(now, businessTimeZone(env)) !== slot) return { ok: true, slot: null, skipped: 'out_of_window', results: [] };
+  const store = deps.store;
+  const active = store.activeOwners({ days: 3 });
+  if (!active.ok) return { ok: true, slot, skipped: 'store_error', results: [] };
+  const day = businessDayKey(now);
+  const todo = active.items.filter((o) => !ranThisSlot(store, o, day, slot)).slice(0, deps.maxPerTick ?? PREGEN_MAX_PER_TICK);
+  const results = [];
+  for (const owner of todo) {
+    let r;
+    try { r = await (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, env, now }); }
+    catch (e) { r = { status: 502, body: { code: 'tck.generate_failed' } }; }
+    // 未写留痕的结局（暂停 423 / 上限 429 / 忙 409 / 异常）补一条，保证本批不再重试
+    if (!ranThisSlot(store, owner, day, slot)) { try { store.logRun({ ownerId: owner, run: { slot, pregen: true, status: r.status, code: r.body?.code || null } }); } catch {} }
+    results.push({ owner: String(owner).slice(0, 8) + '…', status: r.status, ...(r.body?.code ? { code: r.body.code } : {}) });
+  }
+  return { ok: true, slot, results };
+}

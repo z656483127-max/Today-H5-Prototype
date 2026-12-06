@@ -314,6 +314,14 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       }
     },
 
+    // 近 N 天有过生成运行的 owner（定时预生成只照顾"最近在用今天页"的人，新用户走页面现生成）。
+    activeOwners({ days = 3 } = {}) {
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const cutoff = nowMs() - days * 86400e3;
+      return { ok: true, items: [...new Set((state.runs || []).filter((r) => Date.parse(r.at) >= cutoff).map((r) => r.ownerId))] };
+    },
+
     runs({ ownerId } = {}) {
       validateOwner(ownerId);
       let state;

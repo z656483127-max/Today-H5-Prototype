@@ -268,3 +268,29 @@ test('找回旧批次的卡：并入当天最新一批，今天页可见', () =>
   s.feedback({ hash: H('a'), ownerId: 'u1', action: 'restore' });
   assert.deepEqual(s.list({ ownerId: 'u1' }).items.map((i) => i.title).sort(), ['A', 'B']);
 });
+
+test('定时预生成：开关/窗口/只照顾近 3 天活跃者/同批幂等（失败也不重试）/每 tick 人数上限/auto 透传', async () => {
+  const { runTckPregenTick, pregenWindow } = await import('./application/tckPregen.js');
+  const env = { TCK_CARD: '1', TCK_PREGEN: '1', TOMORROW_BUSINESS_TZ: 'Asia/Shanghai' };
+  const M = Date.parse('2026-12-06T23:30:00Z'); // 上海 12-07 07:30 早窗口
+  const E = Date.parse('2026-12-07T09:10:00Z'); // 上海 17:10 晚窗口
+  assert.equal(pregenWindow(M, env), 'morning'); assert.equal(pregenWindow(E, env), 'evening');
+  assert.equal(pregenWindow(Date.parse('2026-12-07T03:00:00Z'), env), null);
+  assert.equal((await runTckPregenTick({ env: { TCK_CARD: '1' }, now: M })).skipped, 'disabled');
+  let t = Date.parse('2026-12-05T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-pregen-')), now: () => t });
+  s.logRun({ ownerId: 'active1', run: { slot: 'morning' } }); s.logRun({ ownerId: 'active2', run: { slot: 'morning' } });
+  t = Date.parse('2026-11-20T03:00:00Z'); s.logRun({ ownerId: 'stale', run: { slot: 'morning' } });
+  t = M;
+  const calls = [];
+  const generate = async (owner, d) => { calls.push([owner, d.auto]); if (owner === 'active1') s.logRun({ ownerId: owner, run: { slot: 'morning' } }); return owner === 'active1' ? { status: 200, body: {} } : { status: 423, body: { code: 'tck.paused' } }; };
+  const r1 = await runTckPregenTick({ env, now: M, store: s, generate, collectFacts: async () => ({ facts: [] }) });
+  assert.equal(r1.slot, 'morning');
+  assert.deepEqual(calls.map((c) => c[0]).sort(), ['active1', 'active2'], '不照顾 3 天前的人');
+  assert.ok(calls.every((c) => c[1] === true), 'auto=true 尊重暂停');
+  calls.length = 0;
+  await runTckPregenTick({ env, now: M + 60e3, store: s, generate });
+  assert.equal(calls.length, 0, '同批已跑过（含 423）不重试');
+  t = E; await runTckPregenTick({ env, now: E, store: s, generate, maxPerTick: 1 });
+  assert.equal(calls.length, 1, '晚批重新跑，每 tick 人数受限');
+});
