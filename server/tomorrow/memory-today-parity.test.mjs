@@ -95,3 +95,23 @@ test('现状锁定：同主题混入不同确定度时，夜间整轮拒跑（�
   for (const t of ['喜欢跑步', '喜欢游泳', '喜欢爬山']) store.save(actor, { text: t, scope: 'theme', theme: '运动' });
   assert.equal(runNightlyReflection({ actor, now: NOW + 2, window: 'night' }).code, 'nightly.unsafe_plan');
 });
+
+test('M5 记忆 300 条：注入有硬闸不爆、省略如实上报；埋在常驻外的那条问到时能检索回来（Today 检索式注入）', () => {
+  const actor = 'bulk-owner';
+  const store = createMemoryStore();
+  const hobbies = ['做饭', '看展', '骑行', '钓鱼', '养花', '下棋', '拼图', '摄影', '写字', '烘焙'];
+  for (let i = 0; i < 300; i++) assert.ok(store.save(actor, { text: '第' + i + '个小偏好：喜欢' + hobbies[i % 10] + '的第' + i + '种玩法', scope: 'global' }).ok);
+  assert.ok(store.save(actor, { text: '我的车是一辆白色的二手卡罗拉，去年买的', scope: 'global' }).ok);
+  const turn = openChatTurn({ actor, conversationId: 'bulk', turnId: 'bulk-1', text: '卡罗拉该保养了，一般多少钱', signal: new AbortController().signal });
+  const reply = prepareOwnerReply({ ...turn, noTools: true });
+  assert.equal(reply.ok, true);
+  const sys = reply.messages[0].content;
+  assert.ok(sys.length < 12000, 'system 长度有界：' + sys.length);
+  assert.ok(reply.memories.indexOmitted > 200, '省略条数上报');
+  assert.match(sys, /白色的二手卡罗拉/, '常驻外的那条被内容检索捞回');
+  assert.ok(reply.memories.retrievedCount >= 1);
+  // 反例：无关的话不硬拽记忆（只有词面真重合才收）
+  const t2 = openChatTurn({ actor, conversationId: 'bulk-2', turnId: 'bulk-2', text: '外面天气怎么样', signal: new AbortController().signal });
+  const r2 = prepareOwnerReply({ ...t2, noTools: true });
+  assert.equal(r2.memories.retrievedCount, 0);
+});
