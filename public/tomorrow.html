@@ -11738,7 +11738,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         });
       }
       return sseConsume(resp, function(ev, data){
-        if(ev === "turn.started"){ model = data.model || null; }
+        if(ev === "turn.started"){ model = data.model || null; if(window.__qaCard && window.__qaCard.onTurnStarted){ try { window.__qaCard.onTurnStarted(data); } catch(_) {} } }
         else if(ev === "turn.completed" && data.turnId === tid){
           /* 流式完成：把结构化内容渲染成组件（KPI/清单/表格） */
           /* 先处理代码块（观感最差的问题优先）；有代码块就不再结构化，避免互相覆盖 */
@@ -11762,8 +11762,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           out += data.delta || ""; b.txt.textContent = out; scrollDrawer();
         }
         else if(ev === "clarify.asks"){
-          /* 六缺件结构化提问（对齐 today 问卷式选择卡）：问题 + 选项 + 进度 1/N */
-          try { renderClarifyAsks(data, b); } catch(_) {}
+          /* 11b QA 卡 v2（独立文件 public/qa/qa-card.js）：带 askId 的 v2 结构走新问答卡（分页/多选/其他/跳过/结构化回传）；
+             其余（开关关/未落记录）照旧走 renderClarifyAsks 选项卡。 */
+          try { if(window.__qaCard && data && data.version === 2 && data.questions && data.askId){ window.__qaCard.render(data, b, { scrollDrawer: scrollDrawer, showToast: showToast }); } else { renderClarifyAsks(data, b); } } catch(_) {}
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
         else if(ev === "loop.hard_stop"){
@@ -13421,6 +13422,6 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 })();
 </script>
 <script type="module" src="/tck/today-tck.js"></script>
-
+<script src="/qa/qa-card.js"></script>
 </body>
 </html>
