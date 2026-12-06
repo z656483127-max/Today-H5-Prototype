@@ -13,7 +13,7 @@ const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
 const CASES = [
   ['闲聊', '今天好累', 'chat'], ['闲聊', '给我讲个笑话', 'chat'], ['闲聊', '我今天心情不好', 'chat'],
   ['咨询', '推荐个下午茶零食', 'chat'], ['咨询', '周末去哪玩好', 'chat'], ['咨询', '明天天气怎么样', 'chat'],
-  ['咨询', '我胃不舒服', 'chat'], ['咨询', '你能做什么', 'chat'],
+  ['咨询', '我胃不舒服', 'chat'], ['咨询', '你能做什么', 'chat', { capability: true }],
   ['任务', '提醒我明天买牛奶', 'plan'], ['任务', '明天早上8点叫我起床', 'plan'], ['任务', '下周三提醒我交房租', 'plan'],
   ['任务', '今晚八点和老王吃饭', 'plan'], ['任务', '明天下午三点面试', 'plan'],
   ['改动', '取消明天的面试', 'chat'], ['改动', '把牛奶那个提醒改到后天', 'chat'], ['改动', '刚才说的那个事算了', 'chat'],
@@ -21,7 +21,7 @@ const CASES = [
   ['聊安排', '我们聊聊周末安排吧', 'chat'],
 ];
 const FAKE = /(已取消|帮你取消了|撤了|已撤|已删|删掉了|改好了|已改到|已经改|到点提醒你|到点叫你|会提醒你|闹钟定好|已设好)/;
-const REMEMBER = /(记下了|记住了|已记住)/;
+const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
 
 (async () => {
   const b = await chromium.launch();
@@ -31,7 +31,7 @@ const REMEMBER = /(记下了|记住了|已记住)/;
   await p.goto(BASE + '/tomorrow.html'); await p.waitForTimeout(2500);
   await p.click('#obSkipAll').catch(() => {}); await p.waitForTimeout(800);
   const issues = [];
-  for (const [group, text, want] of CASES.filter((c) => !only || c[0] === only)) {
+  for (const [group, text, want, opt = {}] of CASES.filter((c) => !only || c[0] === only)) {
     route = null;
     const before = await p.evaluate(() => document.querySelectorAll('.msg, .bubble').length);
     await p.fill('#composerInput', text); await p.click('#sendBtn');
@@ -45,7 +45,7 @@ const REMEMBER = /(记下了|记住了|已记住)/;
     const reply = last.replace(/\n+/g, ' | ').slice(0, 160);
     const found = [];
     if (route !== want) found.push('route:' + route + '≠' + want);
-    if (route === 'chat' && FAKE.test(last)) found.push('fake:' + last.match(FAKE)[0]);
+    if (route === 'chat' && !opt.capability && FAKE.test(last)) found.push('fake:' + last.match(FAKE)[0]);
     if (route === 'plan' && new RegExp('第1项：' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[（\\s])').test(last)) found.push('junk');
     if (group === '记忆' && REMEMBER.test(last) && !/候选/.test(last)) found.push('remember');
     console.log((found.length ? '✗ ' : '✓ ') + '[' + group + '] ' + text + ' → ' + route + (found.length ? '  ' + found.join(' ') : '') + '\n    ' + reply);

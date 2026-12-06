@@ -35,4 +35,5 @@ test('任务草案规则：「下周三提醒我交房租」→ 交房租 / 下�
   const { generateChecklist } = await import('../tomorrow/rules.js');
   assert.deepEqual(generateChecklist('下周三提醒我交房租').draft.items.map((i) => [i.what, i.when]), [['交房租', '下周三']]);
   assert.equal(generateChecklist('取消明天的面试').ok, false);
+  assert.deepEqual(generateChecklist('今晚八点和老王吃饭').draft.items.map((i) => [i.what, i.when]), [['跟老王吃饭', '今晚八点']]);
 });

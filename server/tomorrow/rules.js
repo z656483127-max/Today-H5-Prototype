@@ -1,7 +1,7 @@
 // Tomorrow DEMO 规则端口（rule/mock）：把用户输入的明日事项整理成结构化行动清单。
 // 诚实约束：不编造精确时间、联系人与事实；缺失标待确认；不输出未校准的自信分数。
 import { buildEvidence } from './judge/evidence.js';
-const DAY = ['明天', '后天', '今天', '本周', '下周', '月底'];
+const DAY = ['明天', '后天', '今天', '今晚', '今早', '明早', '明晚', '本周', '下周', '月底']; // 今晚/明早等此前缺，「今晚八点和老王吃饭」整句成了事项名
 const SLOT = ['凌晨', '早上', '上午', '中午', '下午', '傍晚', '晚上', '夜里'];
 const MAX_LEN = 2000;
 
@@ -83,7 +83,7 @@ export function generateChecklist(text) {
   }
   if (!items.length) return { ok: false, error: '未识别到事项，请补充具体内容（例如：明天上午整理方案）' };
 
-  const hasPreciseTime = /\d{1,2}\s*[:：]\s*\d{2}/.test(source) || items.some((i) => i.when && CLOCK_RE.test(i.when.replace(/^(明天|后天|今天|本周|下周|月底)?(凌晨|早上|上午|中午|下午|傍晚|晚上|夜里)?/, '')));
+  const hasPreciseTime = /\d{1,2}\s*[:：]\s*\d{2}/.test(source) || items.some((i) => i.when && CLOCK_RE.test(i.when.replace(new RegExp('^(' + DAY.join('|') + ')?(' + SLOT.join('|') + ')?'), '')));
   const hasContact = items.some((i) => i.note === '对象/联系方式未提供，未编造');
   const uncertainties = [];
   if (!hasPreciseTime) uncertainties.push('未提供具体时间点（仅到时段），未自动补出精确时间');

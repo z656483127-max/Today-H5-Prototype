@@ -41,6 +41,9 @@ export default {
         status: task.status ?? null,
         taskType: task.taskType ?? null,
         conversationId: task.conversationId ?? null,
+        // 截止时间（cc 2026-12-06）：此前没带，规则标签 urgency 永远算不出、选题看不到"明天截止"
+        ...(Number.isFinite(task.dueAt) ? { dueAt: new Date(task.dueAt).toISOString() } : {}),
+        ...(task.completedAt ? { completedAt: task.completedAt } : {}),
       },
     }));
   },

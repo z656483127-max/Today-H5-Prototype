@@ -5,7 +5,7 @@
 //   → 存储 server/tck/store（指纹去重、归属人、每日上限、批次）→ 呈现（/api/tomorrow/tck/* + public/tck/today-tck.js）。
 // 同步执行（单次约 5–15 秒）；同一 actor 同时只跑一个（进程内互斥），并发请求返回 409。
 import { randomUUID } from 'node:crypto';
-import { modelNowText, businessDayKey, businessTimeZone } from '../businessDay.js';
+import { modelNowText, businessDayKey, businessTimeZone, localTimeText } from '../businessDay.js';
 import { createProviderDispatch } from '../billing/providerDispatch.js';
 import { tckModelPorts } from '../readModels/tckGeneration.js';
 import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.js';
@@ -45,8 +45,11 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
     if (!f || typeof f.id !== 'string' || typeof f.text !== 'string' || !f.text.trim() || skip.has(f.id)) continue;
     const at = Date.parse(f.occurredAt);
     if (f.kind === 'task') {
-      if (CLOSED_TASK.has(String(f.meta?.status || '').toLowerCase())) continue;
-      out.push({ ...f, text: '任务：' + clip(f.text, 400) });
+      const st = String(f.meta?.status || '').toLowerCase();
+      // 后台作业（非 plan 类）跑完 = 事已办完；plan 类 succeeded 只是"草案已建成待办"，仍是要办的事（cc 2026-12-06 真机）
+      if (CLOSED_TASK.has(st) || f.meta?.completedAt || (f.meta?.taskType && f.meta.taskType !== 'plan' && (st === 'succeeded' || st === 'failed'))) continue;
+      const due = f.meta?.dueAt ? localTimeText(f.meta.dueAt) : '';
+      out.push({ ...f, text: '任务：' + clip(f.text, 400) + (due ? '（截止 ' + due + '）' : '') });
       continue;
     }
     if (Number.isFinite(at) && at < cutoff) continue;

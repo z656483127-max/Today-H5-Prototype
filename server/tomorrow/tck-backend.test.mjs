@@ -617,3 +617,16 @@ test('分类刀：classifyFacts 给素材挂四轴标签（规则 / 源自带优
   await run({ LABEL_PRODUCER_ENABLED: '1' }, async () => { throw new Error('down'); });
   assert.equal(asked[0].labels.by, 'rule', '模型失败不影响生成');
 });
+
+test('任务素材：带截止时间进选题与规则标签；后台作业跑完不算待办，plan 类 succeeded 仍是待办', () => {
+  const now = Date.parse('2026-12-06T10:00:00Z');
+  const mk = (id, status, taskType, extra = {}) => ({ id, source: 'task', kind: 'task', text: id, occurredAt: '2026-12-06T09:00:00Z', meta: { status, taskType, ...extra } });
+  const out = classifyFacts([
+    mk('买牛奶', 'succeeded', 'plan', { dueAt: '2026-12-07T15:59:00Z' }),
+    mk('后台调研', 'succeeded', 'background'),
+    mk('已完成', 'succeeded', 'plan', { completedAt: '2026-12-06T09:30:00Z' }),
+  ], { now });
+  assert.deepEqual(out.map((f) => f.id), ['买牛奶']);
+  assert.match(out[0].text, /截止 /);
+  assert.equal(out[0].labels.urgency, 'week');
+});
