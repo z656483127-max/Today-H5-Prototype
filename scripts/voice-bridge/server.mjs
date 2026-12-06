@@ -6,20 +6,42 @@
 //   TTS: wss://openspeech.bytedance.com/api/v3/tts/bidirection（X-Api-App-Key/Access-Key/Resource-Id=seed-tts-2.0/Connect-Id）
 //        二进制帧（大端）：0x11|(msgType<<4|flag)|(serial<<4)|0 + event(4B) + [sessionId len+str] + payload(len+bytes)
 //        上行 StartSession(100)/TaskRequest(200,text)/FinishSession(102)/CancelSession(101)；下行 SessionStarted(150)/TTSResponse(352=音频24k PCM)/SessionFinished(152)
+// 2026-12-07 P1-5（B2/B3）：回灌部署版补丁（自读 sibling .env.local / cookie 认证 / thinking:false / Origin 白名单），
+//   MAIN_API 默认 3701→3803（内测主服务端口，3701 已无进程）。
 
-import WS from 'next/dist/compiled/ws/index.js';
+// 桥可随主仓运行（Next 内置 ws）或独立部署（voice-bridge/node_modules/ws，内测 8091 形态）。
+let WS;
+try {
+  WS = (await import('./node_modules/ws/index.js')).default;
+} catch {
+  WS = (await import('next/dist/compiled/ws/index.js')).default;
+}
 const { WebSocketServer, WebSocket } = WS;
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ClientTurns } from './client-turns.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Startup supplies the project's environment. Never reads another checkout.
-const env = process.env;
+// 配置：独立部署形态自读 sibling 的 demo-acceptance/.env.local（与主服务同一份 key）；
+// 主仓/Docker 形态该文件不存在，直接使用启动方注入的环境变量。
+function loadEnv(file) {
+  const env = { ...process.env };
+  if (!file) return env;
+  try {
+    const txt = readFileSync(file, 'utf8');
+    for (const line of txt.split(/\r?\n/)) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m) env[m[1]] = m[2].trim();
+    }
+  } catch (_) {}
+  return env;
+}
+const envFile = path.join(__dirname, '..', 'demo-acceptance', '.env.local');
+const env = loadEnv(existsSync(envFile) ? envFile : null);
 const QWEN_KEY = env.DASHSCOPE_API_KEY || '';
 const QWEN_WS = 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime';
 const VOLC_APP_ID = env.VOLC_TTS_APP_ID || '';
@@ -27,7 +49,7 @@ const VOLC_ACCESS = env.VOLC_TTS_ACCESS_TOKEN || '';
 const VOLC_RESOURCE = env.VOLC_TTS_RESOURCE_ID || 'seed-tts-2.0';
 const VOLC_SPEAKER = env.VOLC_TTS_SPEAKER || 'zh_female_xiaohe_uranus_bigtts';
 const VOLC_WS = 'wss://openspeech.bytedance.com/api/v3/tts/bidirection';
-const MAIN_API = env.VOICE_MAIN_API || 'http://127.0.0.1:3701';
+const MAIN_API = env.VOICE_MAIN_API || 'http://127.0.0.1:3803';
 const PORT = Number(env.VOICE_BRIDGE_PORT || 8091);
 
 // ---- 工具 ----
@@ -150,7 +172,8 @@ class VolcTts {
 // ---- 主服务 chat SSE 客户端（语音桥代取回复文本，分句喂 TTS）----
 // Codex 复核修正：signal 支持打断取消——tts.cancel/session.close 时 abort 进行中的 chat 请求，旧轮次不再继续产出
 async function chatStream({ sessionToken, text, onDelta, signal }) {
-  const body = j({ text, noTools: true });
+  // 语音实时性优先：关思考（thinking:false），首字延迟从数秒降到百毫秒级（部署版补丁回灌）
+  const body = j({ text, noTools: true, thinking: false });
   const res = await fetch(MAIN_API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': sessionToken }, body, signal });
   if (!res.ok || !res.body) throw new Error('chat HTTP ' + res.status);
   const reader = res.body.getReader();
@@ -175,12 +198,17 @@ async function chatStream({ sessionToken, text, onDelta, signal }) {
 // ---- 浏览器会话 ----
 const sessions = new Map();
 
-async function canUseConversation(token, conversationId) {
-  if (!token || typeof token !== 'string') return false;
+async function canUseConversation(token, conversationId, cookie) {
+  // authn 模式下 /api/tomorrow/session 返回 403 demo.session_disabled（前端拿不到 token），
+  // 此时用 WS 握手自带的同源会话 cookie 认证；demo 模式仍走 x-p5-session。（部署版补丁回灌）
+  if ((!token || typeof token !== 'string') && !cookie) return false;
   const url = new URL('/api/tomorrow/messages', MAIN_API);
   url.search = new URLSearchParams({conversationId, limit: '1'});
+  const headers = {};
+  if (token && typeof token === 'string') headers['x-p5-session'] = token;
+  if (cookie) headers['cookie'] = cookie;
   const response = await fetch(url, {
-    headers: {'x-p5-session': token}, redirect:'error', signal:AbortSignal.timeout(5000),
+    headers, redirect:'error', signal:AbortSignal.timeout(5000),
   });
   await response.body?.cancel();
   if (response.status === 401 || response.status === 403) return false;
@@ -195,7 +223,7 @@ export function clientProtocol(ws, req, {
 } = {}) {
   const id = randomUUID();
   const sess = { id, ws, closed: false, starting: false, asr: null, tts: null, token: null, chatAbort: null,
-    origin: req.headers.origin || '', gen: 0, turns: null, Tts, chat, playbackTurnId: null };
+    origin: req.headers.origin || '', cookie: req.headers.cookie || '', gen: 0, turns: null, Tts, chat, playbackTurnId: null };
   sessions.set(id, sess);
   const send = (obj) => { if (!sess.closed) try { ws.send(j(obj)); } catch (_) {} };
   const error = (code, message) => send({type:'error', ok:false, code, message});
@@ -207,9 +235,17 @@ export function clientProtocol(ws, req, {
     sess.asr?.close();
     sess.tts?.close();
   }
-  // Codex 复核修正：Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF 混入；无 Origin 的本地脚本放行）
-  const ORIGIN_OK = origin => {
-    try { return new URL(origin).origin === new URL(env.TOMORROW_PUBLIC_ORIGIN || MAIN_API).origin; }
+  // Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF 混入；无 Origin 的本地脚本放行）。
+  // 部署版补丁回灌：白名单覆盖回环/局域网/trycloudflare/cpolar 内测入口；
+  // 其余按 TOMORROW_PUBLIC_ORIGIN（Docker/Railway 注入）或 MAIN_API 精确比对。
+  const ORIGIN_OK = (o) => {
+    if (!o) return true;
+    const re = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o)
+      || /^https?:\/\/192\.168\.[\d.]+(:\d+)?$/.test(o)
+      || /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(o)
+      || /^https:\/\/[a-z0-9-]+\.r\d+\.cpolar\.(?:cn|top)$/.test(o);
+    if (re) return true;
+    try { return new URL(o).origin === new URL(env.TOMORROW_PUBLIC_ORIGIN || MAIN_API).origin; }
     catch { return false; }
   };
 
@@ -234,7 +270,7 @@ export function clientProtocol(ws, req, {
           }
           sess.starting = true;
           try {
-            if (!await authorize(sess.token, msg.conversation_id)) { error('voice.unauthorized','语音会话认证失败'); return; }
+            if (!await authorize(sess.token, msg.conversation_id, sess.cookie)) { error('voice.unauthorized','语音会话认证失败'); return; }
           } catch { error('voice.session_unavailable','暂时无法验证语音会话'); return; }
           finally { sess.starting = false; }
           if (sess.closed) return;
