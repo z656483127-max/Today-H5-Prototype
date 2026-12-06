@@ -864,7 +864,7 @@
     "file": "server/tomorrow/presentation/contrastRow.js",
     "layer": 5,
     "responsibility": "Explicit module responsibility: server/tomorrow/presentation/contrastRow.js",
-    "evidenceLine": 1,
+    "evidenceLine": 2,
     "evidence": "import { selectForm } from '../briefForm.js';"
   },
   {

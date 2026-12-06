@@ -603,7 +603,7 @@
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
     "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
     "server/tomorrow/h5-source-probe-errors.test.mjs": "a0593265f75eb131cb9c48541cb351bffef9d3eeffbb31618a4b110b6e3ad834",
-    "server/tomorrow/hot.test.mjs": "80ef4282039a0d92a4ae574226611060a5e5cde05cfb209a09aff9ea9a02cb43",
+    "server/tomorrow/hot.test.mjs": "4444d9f15b960112dbae12a8f6785a95921ed2c6d359a53f0d7fdc00607669fb",
     "server/tomorrow/insightBoard.test.mjs": "efbd6c9cfd1b74bb2cc0507ef7de89f6fcd1bc923cb0b6c921e71b01ae8f8267",
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
     "server/tomorrow/intentRouter.handoff.test.mjs": "ed1b5f2fa40f6131e7d0fbf5c9f77d3d43384be99b9b77320c228ceafb1ead48",
@@ -755,5 +755,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3209
+  "cases": 3210
 }

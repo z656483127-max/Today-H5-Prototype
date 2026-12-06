@@ -74,7 +74,7 @@ function prepareDelivery(items, actor, scene, now) {
     items: sceneAdjusted.map(item => ({
       ...item,
       ...(slots.has(item.id) ? { presentationForm: slots.get(item.id) } : {}),
-      deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed }),
+      deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed, code: item.judgment && item.judgment.code }),
     })),
   };
 }

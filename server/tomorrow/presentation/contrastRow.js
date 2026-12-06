@@ -1,11 +1,8 @@
+import { DELIVERY_DECISION_MAP } from '../deliveryStates.js';
 import { selectForm } from '../briefForm.js';
 
-const DELIVERY_STATE_OF = {
-  give_now: 'push',
-  give_brief: 'push_reform',
-  later: 'deferred_dnd',
-  skip: 'no_delivery',
-};
+// J1（cc 2026-12-06）：第三份手抄映射改为直接读唯一表（label 列：give_brief → push_reform）
+const DELIVERY_STATE_OF = Object.fromEntries(Object.entries(DELIVERY_DECISION_MAP).map(([k, v]) => [k, v.label]));
 
 function decisionReasonOf({ dismissed, notInterested, decision, taskState }) {
   if (taskState === 'muted') return '已禁提（不再提醒，可恢复）';
