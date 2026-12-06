@@ -1,0 +1,86 @@
+// cc 2026-12-06 记忆对齐 Today（M2 构建任务化 / M4 生命周期三类 / M6 官方记忆测试四步）。
+// Today 依据：docs/research/today-original-20261205/orig-13.md §272-276（记忆五条权威定义）、
+//   forensic-rest.md §1099（记忆测试：告偏好 → 关 24h → 新对话不提 → 问相关问题 + 查看/编辑/删除）。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mem-parity-'));
+process.env.STORE_DATA_DIR = dir;
+process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
+process.env.TOMORROW_NIGHTLY_RUNS_PATH = path.join(dir, 'nightly-runs.json');
+process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
+
+const { createMemoryStore, renderMemoryMarkdown } = await import('./memory.js');
+const { tierOf, lifecycleOf } = await import('./memory/tier.js');
+const { runNightlyReflection } = await import('./nightlyRunner.js');
+const { openChatTurn } = await import('./chat/turn.js');
+const { prepareOwnerReply } = await import('./chat/context.js');
+
+const NOW = new Date(2026, 11, 1, 23).getTime();
+
+test('M4 生命周期三类：禁忌恒长期；带期限 / 挂任务 = 有时效；过期 = expired', () => {
+  assert.equal(lifecycleOf({ text: '我对花生过敏' }, NOW), 'long');
+  assert.equal(lifecycleOf({ type: 'taboo', theme: '前任', expiresAt: NOW - 1 }, NOW), 'long');
+  assert.equal(lifecycleOf({ text: '这周住西湖边', expiresAt: NOW + 86400000 }, NOW), 'timed');
+  assert.equal(lifecycleOf({ text: '这周住西湖边', expiresAt: new Date(NOW + 86400000).toISOString() }, NOW), 'timed');
+  assert.equal(lifecycleOf({ text: '方案要三页', scope: 'task', taskId: 't1' }, NOW), 'timed');
+  assert.equal(lifecycleOf({ text: '上周住西湖边', expiresAt: NOW - 1 }, NOW), 'expired');
+});
+
+test('M4 只有长期的占常驻位；有时效的进索引（不删、可检索）', () => {
+  assert.equal(tierOf({ text: '我对花生过敏', certainty: 'stated' }, NOW), 'resident');
+  assert.equal(tierOf({ text: '这周住西湖边', certainty: 'stated', expiresAt: NOW + 86400000 }, NOW), 'index');
+  assert.equal(tierOf({ type: 'taboo', theme: '前任' }, NOW), 'resident');
+});
+
+test('M2 build_up_memory：夜间构建回执带任务类型、处理量、记忆快照 sha256（可复算），重跑幂等', () => {
+  const actor = 'nightly-parity';
+  const store = createMemoryStore({ now: () => NOW });
+  for (const t of ['喜欢跑步', '喜欢游泳', '喜欢骑车', '喜欢爬山', '喜欢瑜伽']) {
+    assert.ok(store.save(actor, { text: t, scope: 'theme', theme: '运动' }).ok);
+  }
+  const r = runNightlyReflection({ actor, now: NOW, window: 'night' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const b = r.run.build;
+  assert.equal(b.taskType, 'build_up_memory');
+  assert.equal(b.factsSeen, 5);
+  assert.equal(b.compressed, 2, '同主题超过 3 条的并入首条');
+  assert.equal(b.truncated, false);
+  const facts = JSON.parse(fs.readFileSync(process.env.TOMORROW_MEMORY_PATH, 'utf8')).facts.filter((f) => f.actor === actor);
+  const sha = createHash('sha256').update(renderMemoryMarkdown(facts, { actor, exportedAt: new Date(NOW).toISOString() })).digest('hex');
+  assert.equal(b.memorySha256, sha, '快照 sha 可由落盘事实复算');
+  const again = runNightlyReflection({ actor, now: NOW, window: 'night' });
+  assert.equal(again.ok, true);
+  assert.equal(again.duplicate, true, '同一窗口重跑不重复执行');
+  assert.equal(again.run.build.memorySha256, sha);
+});
+
+test('M6 Today 官方记忆测试四步：告偏好 → 新对话不提 → 问相关 → 编辑 / 删除后立即生效', () => {
+  const actor = 'memtest-owner';
+  const store = createMemoryStore();
+  // ① 告诉它偏好（确认入库）
+  const saved = store.save(actor, { text: '我对花生过敏', scope: 'global', certainty: 'confirmed' });
+  assert.ok(saved.ok);
+  // ② 换一个全新对话、不提这件事 ③ 问相关问题：system 里必须带着它
+  const ask = (conversationId, turnId) => {
+    const turn = openChatTurn({ actor, conversationId, turnId, text: '下午茶推荐点零食吧', signal: new AbortController().signal });
+    assert.equal(turn.ok, true, JSON.stringify(turn));
+    const reply = prepareOwnerReply({ ...turn, noTools: true });
+    assert.equal(reply.ok, true);
+    return reply.messages[0].content;
+  };
+  assert.match(ask('fresh-conv-1', 'turn-a'), /花生过敏/);
+  // ④ 查看 → 编辑 → 新对话里是新说法
+  const fact = store.get(actor, saved.fact.factId);
+  assert.ok(fact.ok !== false);
+  const edited = store.save(actor, { factId: saved.fact.factId, version: saved.fact.version, text: '我对花生和芒果过敏', scope: 'global', certainty: 'confirmed' });
+  assert.ok(edited.ok, JSON.stringify(edited));
+  assert.match(ask('fresh-conv-2', 'turn-b'), /花生和芒果过敏/);
+  // ④ 删除 → 新对话里再也没有
+  assert.ok(store.remove(actor, saved.fact.factId, edited.fact.version).ok);
+  assert.doesNotMatch(ask('fresh-conv-3', 'turn-c'), /过敏/);
+});

@@ -182,6 +182,7 @@
     "server/tomorrow/plan-split.test.mjs",
     "server/tomorrow/spoken-done.test.mjs",
     "server/tomorrow/chat-digest.test.mjs",
+    "server/tomorrow/memory-today-parity.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
@@ -638,6 +639,7 @@
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "e044e3e67c49e1e0dc3924d55f23e5e5a8edc15e0034ad7203920b8241e4c42c",
+    "server/tomorrow/memory-today-parity.test.mjs": "a4ffc1fd1afc36775b58cac700e6e2c9534b6bb7b15b6e647500b7d1631f32a1",
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
     "server/tomorrow/memory/inject.test.mjs": "d9c1a7501bd02ce6a9e78df9604f245273cc42e4806397506468640a49ec27b6",
@@ -753,5 +755,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3204
+  "cases": 3208
 }

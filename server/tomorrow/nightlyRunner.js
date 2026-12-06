@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { persistStateAtomic } from './feedback.js';
 import { withFileLock } from './fileLock.js';
-import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, validateMemoryHistories } from './memory.js';
+import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, renderMemoryMarkdown, validateMemoryHistories } from './memory.js';
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 import { buildNightlyInference } from './readModels/nightlyEvidence.js';
@@ -215,8 +215,14 @@ export function runNightlyReflection(input = {}) {
         state.facts.push(inference);
         result.built.push({ factId: inference.factId });
       }
+      // M2（cc 2026-12-06）：对齐 Today build_up_memory —— 记忆构建是独立任务，回执带可追溯元数据：
+      // taskType + 本次处理量 + 构建后记忆 Markdown 快照的 sha256（同一份事实可复算，exportedAt 固定为 now）。
+      const afterFacts = owned(state, actor);
+      const build = { taskType: 'build_up_memory', factsSeen: before.length, expired: plan.expire.length,
+        compressed: plan.compress.length, refreshed: plan.refresh.length, inferred: inference ? 1 : 0, truncated: false,
+        memorySha256: createHash('sha256').update(renderMemoryMarkdown(afterFacts, { actor, exportedAt: new Date(now).toISOString() })).digest('hex') };
       const run = { id: 'nightly-' + randomUUID(), window, startedAt: now, finishedAt: now,
-        built: result.built, rollbackToken: 'rollback-' + randomUUID() };
+        built: result.built, rollbackToken: 'rollback-' + randomUUID(), build };
       const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);
       const after = owned(state, actor), afterHistories = histories(state, actor);
       const changed = row => touched.has(row.factId);
