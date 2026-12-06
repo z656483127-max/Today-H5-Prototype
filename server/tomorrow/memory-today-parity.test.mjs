@@ -84,3 +84,14 @@ test('M6 Today 官方记忆测试四步：告偏好 → 新对话不提 → 问�
   assert.ok(store.remove(actor, saved.fact.factId, edited.fact.version).ok);
   assert.doesNotMatch(ask('fresh-conv-3', 'turn-c'), /过敏/);
 });
+
+// 交叉验证发现（cc 2026-12-06，未改，待拍板）：抽取给候选打的 domain 在确认入库时被 save() 丢掉；
+// 但若直接补上，同分类里「你确认的」与「你说的」混在一组 → 夜间压缩按冻结契约整轮拒跑（unsafe_plan），
+// 刷新/过期/推断也一起停。须先改「不兼容就跳过该组、而非整轮拒」的冻结契约（b4-review-nightly / batch4-nightly-extra）。
+test('现状锁定：同主题混入不同确定度时，夜间整轮拒跑（已知问题，待拍板后改契约）', () => {
+  const actor = 'mixed-owner';
+  const store = createMemoryStore({ now: () => NOW });
+  store.save(actor, { text: '每周三打羽毛球', scope: 'theme', theme: '运动', certainty: 'confirmed' });
+  for (const t of ['喜欢跑步', '喜欢游泳', '喜欢爬山']) store.save(actor, { text: t, scope: 'theme', theme: '运动' });
+  assert.equal(runNightlyReflection({ actor, now: NOW + 2, window: 'night' }).code, 'nightly.unsafe_plan');
+});
