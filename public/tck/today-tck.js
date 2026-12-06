@@ -438,13 +438,15 @@ async function renderTckArea(container, env) {
     try { made = (await env.requestGenerate(data.dayKey, data.currentSlot || '')) || { status: 0, data: null }; }
     catch (err) { recordError(env.warn, container, err); }
     try { note.remove(); } catch (e) {}
-    if (made && made.status === 423) { renderPausedRow(container, env); container.hidden = false; return; }
+    // 423 暂停：标记后往下走，已有的卡照常显示（暂停行由下面统一画）
+    if (made && made.status === 423) data = Object.assign({}, data, { paused: true });
     if (stale()) return;
     if (made && made.status === 200) {
       data = await env.fetchTodayCards();
       if (stale()) return;
       if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) { container.hidden = true; return; }
-    } else if (!(Array.isArray(data.hidden) && data.hidden.length)) {
+    } else if (!data.items.length && !(Array.isArray(data.hidden) && data.hidden.length) && !data.paused) {
+      // 没生成出新批（422 无题 / 409 预生成正在跑 / 429 次数满）：手上已有的卡（如早批）照常显示，只有什么都没有才收起（cc 2026-12-06）
       container.hidden = true;
       return;
     }

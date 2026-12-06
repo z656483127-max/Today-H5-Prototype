@@ -10,7 +10,7 @@
 ## 0. 前置条件（部署前必须逐项打勾）
 
 - [ ] **cc 生成主流程已合并 master**：`git log --oneline -3` 最新提交在 `90619a7` 之上，包含生成主流程（选题 prompt / 写卡 prompt / 事实核对 / 重试 1 次退旧卡）与预生成。若未合并，本单不执行。
-- [ ] **`TCK_PREGEN` 已登记 env-registry**：`docs/env-registry.json` 有 `TCK_PREGEN` 条目且 `default` 写明（`server/tomorrow/env-registry.test.mjs` 强制：源码新增 `process.env.X` 必须登记）。cc 未登记则部署前必须补，否则该测试红、全量门禁过不了。
+- [ ] **`TCK_PREGEN` 已登记 env-registry**：`docs/env-registry.json` 有 `TCK_PREGEN` 条目且 `default` 写明（`server/tomorrow/env-registry.test.mjs` 强制：源码新增 `process.env.X` 必须登记）。（2026-12-06 核对：已登记，默认 "0"。）
 - [ ] **本地门禁全绿**（主仓，部署前跑）：
   - `node scripts/run-p5.cjs`（本单编写时 manifest 为 **2937 例**，以 `scripts/p5-manifest.json` 数字为准；cc 合并后会变，不以此数字卡死）；
   - `node --test server/tomorrow/archtest/fiveLayers.test.mjs`（五层门禁）；
@@ -46,13 +46,13 @@
 | `public/tck/tck.css` | TCK 卡片区样式 | 存在 |
 | `public/qa/qa-card.js` | QA 卡 v2 前端组件（QA_CARD_V2 开才被对话触发） | 存在 |
 | `public/tomorrow.html` | 3 处钩子：import map（L55）/ `#tckToday` 容器（L2320）/ 模块脚本；`window.__tmCardAction` 动作桥（L6654）；`/qa/qa-card.js` script 标签（L13425） | 行数 ≤13437（行数门测试口径） |
-| `app/api/tomorrow/tck/today/route.js` `generate/route.js` `bundle/[hash]/route.js` | TCK 三接口（TCK_CARD 关 = 404 零读） | 存在 |
+| `app/api/tomorrow/tck/today/route.js` `generate/route.js` `bundle/[hash]/route.js` `feedback/route.js` `seen/route.js` | TCK 五接口（today/generate/bundle + 反馈 feedback + 曝光 seen；TCK_CARD 关 = 404 零读） | 存在 |
 | `app/api/tomorrow/asks/route.js` `asks/[askId]/answer/route.js` | QA v2 两接口（QA_CARD_V2 关 = 404 零读） | 存在 |
 | `server/tck/**`（feature / store / sources / generate / bundler / gate / zip / runtime / host） | TCK 服务端全套 | 存在 |
 | `server/tomorrow/askStore.js` `application/asks.js` `contracts/askCardV2.js` `application/askUser.js` `application/chat.js` `chat/reply.js` `lib/tools.js` | QA v2 服务端接线 | 存在 |
 | `next.config.mjs` | `serverExternalPackages: ['esbuild','@tailwindcss/node','lightningcss']`（**旧脚本不复制它，会漏**） | demo 侧含这三行 |
 | `package.json` + `package-lock.json` | 5 个新依赖（esbuild/acorn/tailwindcss/@tailwindcss/node/lucide-react） | `-Full` 已 `npm install` |
-| `docs/env-registry.json` | 开关登记（TCK_CARD/TCK_DAILY_LIMIT/QA_CARD_V2/TCK_NODE_PATH 已在；**TCK_PREGEN 待 cc**） | 前置 0 已查 |
+| `docs/env-registry.json` | 开关登记（TCK_CARD/TCK_DAILY_LIMIT/QA_CARD_V2/TCK_NODE_PATH/TCK_PREGEN 均已在） | 前置 0 已查 |
 
 ### 1.3 同步后必查三件（部署成败关键，漏一个都是静默坑）
 
@@ -88,7 +88,7 @@
 |---|---|---|---|
 | 1 | 空清单也 200 | `GET /api/tomorrow/tck/today`（带 token，见 4.3） | 200，`{"object":"tckCards","dayKey":"…","items":[]}` |
 | 2 | 无卡时页面无变化 | 手机打开今天页 | `#tckToday` 保持 hidden；旧 JSON 卡流程照旧 |
-| 3 | 手动生成可用 | 先聊 1–2 句，再 `POST /generate` | 200 `{"object":"tckCard","hash":64位,"quota":{"used":1}}`；无素材 → 422 `tck.no_facts`（不算错） |
+| 3 | 手动生成可用 | 先聊 1–2 句，再 `POST /generate` | 200 `{"object":"tckCards","items":[{"hash":64位,…}],"quota":{"used":N}}`（一批 1–3 张）；无素材 → 422 `tck.no_facts`（不算错） |
 | 4 | 落盘 | 看 `data/tck/`（口径：`STORE_DATA_DIR` 或 cwd/data） | `bundles/<hash>.tckb` + `index.json` 生成，`quota.used+1` |
 | 5 | 卡片渲染+动作 | 手机今天页 | 出现 TCK 卡；点卡内按钮 → 输入框被填入（`chat.composer.fill`） |
 | 6 | 每日上限 | 连续生成超过 `TCK_DAILY_LIMIT` | 429 `tck.daily_limit`；同 hash 重复生成去重不计次 |
@@ -154,8 +154,8 @@
 |---|---|---|---|---|
 | `TCK_CARD` | feature-flag | `"0"` | **TCK 内测卡总开关**。关 = 三接口（today/generate/bundle）一律 404 零读（不碰会话/认证/存储）、页面 `#tckToday` 保持 hidden、旧 JSON 卡流程完全不变；开 = 三接口可用 | `server/tck/feature.mjs` `tckEnabled` → `app/api/tomorrow/tck/*` |
 | `TCK_DAILY_LIMIT` | tuning | `"12"` | **每账号每本地日卡片生成次数上限**。未设/非法回落 12；当日新生成数达上限 → 429 `tck.daily_limit`；同 owner 同 hash 重复保存 = 去重命中，不重复计次 | `feature.mjs` `dailyLimitOf` → `server/tck/store/index.mjs` |
-| `TCK_PREGEN` | feature-flag（**待 cc 登记**） | 预期 `"0"` | **今日卡预生成开关（cc 主流程）**。预期：开 = 打开今天页/到点自动预生成（异步），关 = 仅手动 `POST /generate`。部署前必须核对 env-registry 与落地代码；默认关纪律不变 | 待 cc 落地（本单编写时 master 无此开关） |
-| `QA_CARD_V2` | feature-flag | `"0"` | **QA 卡 v2 总开关**。关 = 旧行为逐字不变、2 接口（asks/answer）404 零读；开 = askUser schema 扩展（time/options≤10/title 必填/skipLabel/collects）+ 提问记录 asks.json + 答案接口 + `public/qa/qa-card.js` 新问答卡 + TCK 第 4 源 ask + 上下文注入 | `server/tomorrow/askStore.js` `qaCardV2Enabled`（路由/聊天接线/采集源共用） |
+| `TCK_PREGEN` | feature-flag | `"0"` | **今日卡预生成开关**。开 = 早/晚窗口为近 3 天活跃者自动预生成（软删除账号不再预生成）；关 = 打开今天页时现生成。见 2.2 | `server/tomorrow/application/tckPregen.js`（已登记） |
+| `QA_CARD_V2` | feature-flag | `"0"` | **QA 卡 v2 总开关**。关 = 旧行为逐字不变、2 接口（asks/answer）404 零读；开 = askUser schema 扩展（time/options≤10/title 必填/skipLabel/collects）+ 提问记录 asks.json + 答案接口 + `public/qa/qa-card.js` 新问答卡 + TCK 第 4 源 ask + 上下文注入 | `server/tomorrow/askStore.js` `qaCardV2Enabled`（路由/聊天接线/上下文注入共用；TCK 采集源 `server/tck/sources/ask.mjs` 直接读 `env.QA_CARD_V2`，口径相同） |
 | （相关）`TCK_NODE_PATH` | storage-path | `null` | TCK 打包依赖目录（esbuild/tailwindcss 等）；缺省用 `cwd/node_modules`（demo 即 demo 目录的 node_modules） | `server/tck/bundler.mjs` `defaultNodePaths` |
 
 **改法**：demo `.env.local` 加/改一行（如 `TCK_CARD=1`）→ 重启 3803 生效。`.env.local` 是唯一配置源，不在主仓改。
@@ -199,7 +199,7 @@ curl.exe -s -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' http://127.0
 
 # 生成（先聊 1–2 句再跑；无素材 422 不算失败）
 curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' http://127.0.0.1:3803/api/tomorrow/tck/generate
-# 期望 200 {"object":"tckCard","hash":"<64位>","quota":{"used":N,"limit":12}}
+# 期望 200 {"object":"tckCards","dayKey":"…","slot":"morning|evening","items":[{"hash":"<64位>",…}],"quota":{"used":N,"limit":12}}
 #     或 422 {"code":"tck.no_facts"} / 429 {"code":"tck.daily_limit"}（达到上限）
 
 # 取包：本人 200 zip；不存在 404；他人 403（用两个不同 actor 会话验证越权 403）

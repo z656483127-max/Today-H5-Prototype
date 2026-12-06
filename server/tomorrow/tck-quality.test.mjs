@@ -303,3 +303,19 @@ test('按钮里"我今天 HH:mm 说…"也算打点时间', async () => {
   assert.deepEqual(stampLeaks(['今天 18:40 我说过这周开始跑步'], now), ['今天 18:40']);
   assert.deepEqual(stampLeaks(['今天 19:21 你说周末想读完'], now), [], '卡片正文"今天 HH:mm 你说"是正常写法');
 });
+
+test('复审修复：同义禁忌在硬闸生效；模板卡题目命中禁忌换中性说法；无素材的题目不借别的事；跨年同日不算今天', async () => {
+  const { gateInputs, ruleTopics } = await import('./judge/cardTopics.js');
+  const { templateSource, contentLeaks, writeTckCard, relativeTimeText } = await import('./generate/tckCard.js');
+  const f = { id: 'u1', kind: 'qa', source: 'conversation', text: '用户：周四上午去医院抽血，周会去不了', occurredAt: '2026-12-06T02:00:00Z' };
+  assert.equal(gateInputs({ facts: [f], taboos: ['体检'] }).facts.length, 0);
+  const src = templateSource({ topic: { title: '周四上午去医院抽血，周会去不了', why: '要空腹' }, facts: [], taboos: ['体检'] });
+  assert.deepEqual(contentLeaks(src, { taboos: ['体检'] }).taboos, []);
+  assert.match(src, /有件私事待跟进/);
+  const seen = [];
+  const llm = { complete: async ({ messages }) => { seen.push(messages[1].content); return { ok: true, mocked: true }; } };
+  await writeTckCard({ topic: { title: '交季度报告', factIds: [] }, facts: [{ id: 'x', kind: 'qa', source: 'conversation', text: '用户：想换个手机', occurredAt: '2026-12-06T02:00:00Z' }], id: 'c', nowText: '2026-12-06 19:00 周日', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
+  assert.doesNotMatch(seen[0], /换个手机/);
+  assert.equal(relativeTimeText('2025-12-06T10:00:00Z', '2026-12-06 19:00 周日'), '12-06 18:00');
+  assert.ok(ruleTopics([], [f]).length === 1, 'ruleTopics 本身不管禁忌（硬闸在前）');
+});

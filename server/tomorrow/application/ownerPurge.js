@@ -24,6 +24,7 @@ const jsonDomains = [
  ['extract','TOMORROW_EXTRACT_PATH','extract-pending.json'],
  ['x9','TOMORROW_X9_PATH','x9.json'],
  ['ask','TOMORROW_ASK_LOG_PATH','ask-log.json'],
+ ['asks','TOMORROW_ASKS_PATH','asks.json'], // 问答卡 v2 提问/回答记录（含用户原话答案），cc 2026-12-06 补
  ['scene','TOMORROW_SCENE_PATH','scene-state.json'],
  ['x9feed','TOMORROW_X9FEED_PATH','x9feed.json'],
  ['suppression','TOMORROW_SUPPRESSION_PATH','suppression-rules.json'],

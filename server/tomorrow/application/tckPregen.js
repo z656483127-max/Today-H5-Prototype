@@ -47,6 +47,8 @@ export async function runTckPregenTick(deps = {}) {
   // 窗口小时与生成侧的 slot 口径必须一致（晚窗口须 ≥ EVENING_FROM_HOUR），不一致则不跑，避免产出错批
   if (!slot || slotOf(now, businessTimeZone(env)) !== slot) return { ok: true, slot: null, skipped: 'out_of_window', results: [] };
   const store = deps.store;
+  // 保留期全局清扫：不再回来的人的旧卡也按 30 天出库（save 时只在有人生成时触发）
+  try { store.sweepExpired?.(); } catch {}
   const active = store.activeOwners({ days: 3 });
   if (!active.ok) return { ok: true, slot, skipped: 'store_error', results: [] };
   const day = businessDayKey(now);

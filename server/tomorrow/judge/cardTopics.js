@@ -5,6 +5,7 @@
 // 输入：facts（信息源接口 Fact[]：{id, source, kind, text, occurredAt, ref}）+ feedItems（feed 读模型条目，含 decision/suppressed）。
 // 输出：{ ok:true, topics:[{ id, title, why, factIds, kind, basis, theme?, pinned?, taskId? }], basis, model:{ok,code?} }，最多 MAX_TOPICS 个，可为空。
 import { localTimeText } from '../businessDay.js';
+import { tabooHitsIn } from '../tabooTerms.js';
 
 export const MAX_TOPICS = 3;
 export const MAX_FACTS_IN_PROMPT = 60;
@@ -31,10 +32,9 @@ export function cleanTheme(s) {
   if (typeof s !== 'string') return '';
   return stripRelativeTime(s).replace(THEME_TIME_RE, ' ').replace(/\s+/g, ' ').replace(EDGE_PUNCT, '').slice(0, 12).trim();
 }
-/** 禁忌命中：禁忌文本（≥2 字）出现在素材里即算命中（禁忌通常是话题/任务名，宁可多挡）。 */
+/** 禁忌命中：禁忌文本（≥2 字）或其同义/相关说法出现在素材里即算命中（禁忌通常是话题/任务名，宁可多挡）。 */
 export function hitsTaboo(text, taboos = []) {
-  const t = norm(text);
-  return taboos.some((x) => { const k = norm(typeof x === 'string' ? x : x?.text); return k.length >= 2 && t.includes(k); });
+  return tabooHitsIn(text, taboos).length > 0; // 含同义/相关说法（共享契约，与写卡核对同口径）
 }
 
 /**

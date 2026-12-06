@@ -149,10 +149,11 @@ function trace(store, actor, run) {
  * 只补规则标签是 unknown 的轴（规则有确定依据的轴不被模型覆盖）；补过的标 by:'model'。失败/超时一律不影响生成。
  */
 export const LABEL_MODEL_MAX_FACTS = 20;
-async function withModelLabels(facts, deps, env) {
+async function withModelLabels(facts, deps, env, taboos = []) {
   if (env?.LABEL_PRODUCER_ENABLED !== '1' || typeof deps.labelFacts !== 'function') return facts;
   const AXES4 = ['domain', 'kind', 'intent', 'urgency'];
-  const need = facts.filter((f) => !f.labels || AXES4.some((a) => f.labels[a] === 'unknown')).slice(0, LABEL_MODEL_MAX_FACTS);
+  // 命中禁忌的素材不送模型打标（反正过不了选题硬闸）
+  const need = facts.filter((f) => !tabooHitsIn(f.text, taboos).length && (!f.labels || AXES4.some((a) => f.labels[a] === 'unknown'))).slice(0, LABEL_MODEL_MAX_FACTS);
   if (!need.length) return facts;
   let got = null;
   try { got = await deps.labelFacts(need); } catch { return facts; }
@@ -217,7 +218,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）、提醒疲劳
     const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, slot });
     let facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
-    facts = await withModelLabels(facts, deps, env);
+    facts = await withModelLabels(facts, deps, env, ctx.taboos);
     const generate = deps.generateCards || generateTckCards;
     const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
       deadlineAt: Date.now() + (deps.deadlineMs ?? GENERATE_DEADLINE_MS),
@@ -235,7 +236,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
     for (const c of built) {
       // why 会随清单返回给前端：命中禁忌（含同义词）就不存，宁可空着
       const why = tabooHitsIn(c.topic?.why || '', ctx.taboos).length ? '' : clip(c.topic?.why, 160);
-      const meta = { why, kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
+      const meta = { why, kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme && !tabooHitsIn(c.topic.theme, ctx.taboos).length ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
       let saved;
       try { saved = store.save({ hash: c.hash, zip: c.zip, ownerId: actor, cardId: c.manifest?.id ?? null, title: clip(c.manifest?.name || c.topic?.title, 200), batchId: jobId, meta }); }
       catch { saved = { ok: false, status: 503, code: 'tck.store_error' }; }

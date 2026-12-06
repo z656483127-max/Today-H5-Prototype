@@ -5,7 +5,7 @@
 // readModels/tckGeneration（L3）注入（L4→L3→L2），与既有链路的逐层约束一致。llm 缺省 = 不调模型，直接规则模板卡。
 import { buildTckb } from '../../tck/bundler.mjs';
 import { ROOT_CLASS } from '../../tck/gate.mjs';
-import { localTimeText } from '../businessDay.js';
+import { localTimeText, businessDayKey } from '../businessDay.js';
 
 export const SPEC_VERSION = 'tomorrow-card-spec/1';
 const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
@@ -30,19 +30,9 @@ const stripLabels = (s) => String(s ?? '').replace(LABEL_ANYWHERE, '').trim();
 
 // ---- 禁忌（生成层本地实现：L4 不得引用判断层 judge/）----
 // 字面命中 + 一张很小的同义词表，兜住实测泄漏（禁忌"体检"，混在"去医院复查抽血，周会去不了"里，卡上写成"复查抽血"）。宁可多挡：多挡只是重写一次。
-const TABOO_SYNONYMS = Object.freeze({ 体检: ['复查', '抽血', '化验', '验血', '医院', '空腹', '门诊', '看病'], 失眠: ['睡不好', '睡不着'] });
-const normText = (s) => String(s ?? '').replace(/\s+/g, '').toLowerCase();
-export function tabooTerms(taboos = []) {
-  const out = new Set();
-  for (const x of Array.isArray(taboos) ? taboos : []) {
-    const k = normText(typeof x === 'string' ? x : x?.text);
-    if (k.length < 2) continue;
-    out.add(k);
-    for (const [key, syn] of Object.entries(TABOO_SYNONYMS)) if (k.includes(key)) for (const w of syn) out.add(w);
-  }
-  return [...out];
-}
-export function tabooHitsIn(text, taboos = []) { const t = normText(text); return tabooTerms(taboos).filter((k) => t.includes(k)); }
+// 禁忌词展开挪到共享契约（判断层同口径），这里保持原导出名
+export { TABOO_SYNONYMS, tabooTerms, tabooHitsIn } from '../tabooTerms.js';
+import { tabooHitsIn } from '../tabooTerms.js';
 
 // ---- 中文数字归一（事实核对用）："只剩十一天" → "只剩11天"，与素材里的阿拉伯数字同口径比对 ----
 const CN_DIGIT = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -120,11 +110,14 @@ export function relativeTimeText(iso, nowText) {
   const at = localTimeText(iso);
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
   if (!at || !m) return at;
-  const today = m[2] + '-' + m[3];
+  // 带年份比较：去年同月同日的任务素材不能显示成"今天"
+  const ms = typeof iso === 'number' ? iso : Date.parse(String(iso ?? ''));
+  const dayOf = businessDayKey(ms);
+  const today = m[1] + '-' + m[2] + '-' + m[3];
   const y = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - 1));
-  const yesterday = String(y.getUTCMonth() + 1).padStart(2, '0') + '-' + String(y.getUTCDate()).padStart(2, '0');
-  const [day, hm] = at.split(' ');
-  return day === today ? '今天 ' + hm : day === yesterday ? '昨天 ' + hm : at;
+  const yesterday = y.getUTCFullYear() + '-' + String(y.getUTCMonth() + 1).padStart(2, '0') + '-' + String(y.getUTCDate()).padStart(2, '0');
+  const hm = at.split(' ')[1];
+  return dayOf === today ? '今天 ' + hm : dayOf === yesterday ? '昨天 ' + hm : at;
 }
 
 export function buildWritePrompt({ topic, facts, nowText, taboos = [] }) {
@@ -273,9 +266,16 @@ export function templateSource({ topic, facts = [], taboos = [], nowText = '' })
   const points = safe.slice(0, 4).map((f) => { const at = relativeTimeText(f.occurredAt, nowText); return [at ? (/^(今天|昨天)/.test(at) ? at.split(' ')[0] : at.slice(0, 5).replace('-', '/')) : '', clip(factDisplayText(f.text), 60)]; });
   const said = safe.find((f) => /^\s*用户(?:回答了提问)?\s*[：:]/.test(String(f.text)));
   const gist = said ? clip(factDisplayText(said.text), 50).replace(/[\s。．.，,；;、：:]+$/, '') : '';
-  const dup = gist && clip(topic.title, 40).replace(/[\s。．.，,；;、：:!！]+$/, '') === clip(gist, 40);
-  const ask = `接着之前聊的「${clip(topic.title, 40)}」${gist && !dup ? '：' + gist : ''}${/[？?！!…]$/.test(gist) ? '' : '。'}请帮我梳理现状和下一步。`;
-  return cardSource({ eyebrow: '今天值得跟进', title: topic.title, summary: stripLabels(topic.why) || topic.title, points, label: '接着聊', payload: ask });
+  // 题目/理由命中禁忌（含同义词）→ 换中性说法；模板卡不经模型、不走写卡核对，这里是最后一道
+  const titleOk = !tabooHitsIn(topic.title, taboos).length;
+  const title = titleOk ? topic.title : '有件私事待跟进';
+  const why = stripLabels(topic.why);
+  const summary = why && !tabooHitsIn(why, taboos).length ? why : title;
+  const dup = gist && clip(title, 40).replace(/[\s。．.，,；;、：:!！]+$/, '') === clip(gist, 40);
+  const ask = titleOk
+    ? `接着之前聊的「${clip(title, 40)}」${gist && !dup ? '：' + gist : ''}${/[？?！!…]$/.test(gist) ? '' : '。'}请帮我梳理现状和下一步。`
+    : '接着之前聊的那件私事，请帮我梳理现状和下一步。';
+  return cardSource({ eyebrow: '今天值得跟进', title, summary, points, label: '接着聊', payload: ask });
 }
 
 /** 冷启动"认识一下"卡文案：卡片以助手口吻打招呼；按钮发出的是用户自己的话（预填开头，用户接着说）。 */
@@ -299,7 +299,8 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
   // 写卡只用用户自己的话 / 任务 / 提问答复：助手回复（qa_reply，"助手："短摘）常把别的事顺嘴带进来
   // （实测：报价单卡被并进 Q4 汇报的"周三数据才到"、助手建议的房型被写成用户需求），只在一张卡除此之外没有素材时才保留。
   const own = used.filter((f) => !isAssistantFact(f));
-  const material = own.length ? own : used.length ? used : facts.filter((f) => !isAssistantFact(f)).slice(0, 6);
+  // 题目没有挂到任何素材（如任务素材被回避/截断）：只凭题目写，绝不借别的事的素材
+  const material = own.length ? own : used;
   const errors = [];
   let access = llm;
   let messages = buildWritePrompt({ topic, facts: material, nowText, taboos });

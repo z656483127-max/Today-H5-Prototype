@@ -13,7 +13,7 @@ function sourceFiles(dir, out = []) {
   for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const rel = path.posix.join(dir, e.name);
     if (e.isDirectory()) { if (e.name !== 'node_modules' && !e.name.startsWith('.')) sourceFiles(rel, out); }
-    else if (/\.(js|mjs|jsx)$/.test(e.name) && !/\.test\.(js|mjs)$/.test(e.name)) out.push(rel);
+    else if (/\.(js|mjs|cjs|jsx)$/.test(e.name) && !/\.test\.(js|mjs|cjs)$/.test(e.name)) out.push(rel);
   }
   return out;
 }
@@ -55,5 +55,22 @@ test('三项拼接计划开关已登记且默认关闭', () => {
   for (const n of ['TASK_RETRY_BACKOFF', 'TOMORROW_PROMPT_PREFIX_CACHE', 'TOMORROW_CHAT_HANDOFF']) {
     assert.equal(byName.get(n)?.category, 'feature-flag', n);
     assert.equal(byName.get(n)?.default, '0', n);
+  }
+});
+
+// 动态拼名的开关族（源码里不以字面出现，如 TCK_SOURCE_<连接器ID>）登记在 patterns：
+// 前缀必须在源码中以字符串字面出现，且每个 pattern 必须有 default / description。
+test('动态开关族已登记（patterns）：TCK_SOURCE_<ID> 默认关', async () => {
+  const patterns = registry.patterns || [];
+  const tck = patterns.find((p) => p.prefix === 'TCK_SOURCE_');
+  assert.ok(tck, 'TCK_SOURCE_ 前缀未登记');
+  assert.equal(tck.category, 'feature-flag');
+  assert.equal(tck.default, '0');
+  const { CONNECTOR_IDS, connectorFlag } = await import('../tck/sources/contract.mjs');
+  for (const id of CONNECTOR_IDS) assert.ok(connectorFlag(id).startsWith(tck.prefix), id);
+  for (const p of patterns) {
+    assert.ok(CATEGORIES.has(p.category) && typeof p.description === 'string' && p.description, p.prefix);
+    const hit = ['server', 'lib', 'app'].flatMap((d) => sourceFiles(d)).some((f) => fs.readFileSync(path.join(root, f), 'utf8').includes("'" + p.prefix + "'"));
+    assert.ok(hit, p.prefix + ' 源码已不用（陈旧）');
   }
 });

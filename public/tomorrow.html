@@ -11481,7 +11481,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
     if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
+    /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
+    var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
+    return (!qaAnswer && wantsPlan(text)) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */

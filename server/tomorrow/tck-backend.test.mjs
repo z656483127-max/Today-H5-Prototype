@@ -140,6 +140,21 @@ test('删除我的数据：清本人卡片记录/反馈/留痕与无人引用的
   assert.equal(s.get({ hash: H('q'), ownerId: 'u2' }).ok, true);
 });
 
+test('注销清理覆盖问答卡记录 asks.json：只删本人、他人保留、文件仍可被 askStore 读', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'purge-asks-'));
+  const { createAskStore } = await import('./askStore.js');
+  const store = createAskStore({ filePath: path.join(root, 'asks.json') });
+  const ask = { version: 2, questions: [{ qid: 'q1', type: 'select', title: '预算？', options: [{ id: 'a', label: 'a' }] }] };
+  assert.equal(store.record({ askId: 'ask_00000000000000a1', actor: 'u1', conversationId: 'main', ask }).ok, true);
+  assert.equal(store.record({ askId: 'ask_00000000000000a2', actor: 'u2', conversationId: 'main', ask }).ok, true);
+  const { purgeAdditionalDomains } = await import('./application/ownerPurge.js');
+  const result = purgeAdditionalDomains('u1', { STORE_DATA_DIR: root });
+  assert.deepEqual(result.find((d) => d.name === 'asks'), { name: 'asks', removed: 1 });
+  assert.equal(store.list({ actor: 'u1', conversationId: 'main' }).items.length, 0);
+  assert.equal(store.list({ actor: 'u2', conversationId: 'main' }).items.length, 1);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('禁忌也交给模型做语义回避，且模型换说法命中禁忌字面的题目被复核丢弃', async () => {
   const { selectCardTopics, buildTopicPrompt } = await import('./judge/cardTopics.js');
   const facts = [fact('conv:main:1', 'qa', '用户：最近总是睡不好', '2026-12-05T01:00:00Z'), fact('conv:main:2', 'qa', '用户：周五交PPT', '2026-12-05T02:00:00Z')];
@@ -149,8 +164,13 @@ test('禁忌也交给模型做语义回避，且模型换说法命中禁忌字�
   const r = await selectCardTopics({ facts, taboos: ['失眠'], llm: { complete: async (a) => { sent = a; return { content: JSON.stringify({ topics: [
     { title: '失眠反复出现', factIds: ['conv:main:1'] }, { title: 'PPT周五交', factIds: ['conv:main:2'] }] }) }; } } });
   assert.match(JSON.stringify(sent.messages), /失眠/);
+  assert.doesNotMatch(JSON.stringify(sent.messages), /睡不好/, '同义说法的素材在硬闸就被挡下，不送模型');
   assert.deepEqual(r.topics.map((t) => t.title), ['PPT周五交']);
-  assert.ok(r.dropped.some((d) => d.reason === 'taboo'));
+  assert.ok(r.dropped.length >= 1);
+  // 素材本身不含禁忌、模型换说法写出禁忌字面 → 复核丢弃（reason taboo）
+  const r2 = await selectCardTopics({ facts: [facts[1]], taboos: ['失眠'], llm: { complete: async () => ({ content: JSON.stringify({ topics: [
+    { title: '周五交PPT别熬到失眠', factIds: ['conv:main:2'] }] }) }) } });
+  assert.ok(r2.dropped.some((d) => d.reason === 'taboo'));
 });
 
 // ---- 对照 Today 补齐（2026-12-06）：找回 / 曝光与简报暂停 / 早晚两批 / 冷启动 / 常驻主题 / 点击隐式反馈 ----
@@ -391,12 +411,14 @@ test('软截止：过点不再发起新的模型调用（不中止在途调用�
   assert.equal(calls, 0); assert.equal(sel.model.code, 'deadline');
 });
 
-test('保留期：超 30 天的本人记录在保存时出索引，无人引用的包文件删除；他人共享包保留', () => {
+test('保留期：超 30 天的记录（全体）在保存时出索引，无人引用的包文件删除；他人仍在期内引用的共享包保留', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-retain-'));
   let t = Date.parse('2026-11-01T03:00:00Z');
   const s = createTckBundleStore({ dir, now: () => t });
   s.save({ hash: H('o'), zip: Buffer.from('o'), ownerId: 'u1', title: '旧' });
   s.save({ hash: H('s'), zip: Buffer.from('s'), ownerId: 'u1', title: '共享旧' });
+  s.save({ hash: H('x'), zip: Buffer.from('x'), ownerId: 'u3', title: '不再回来的人' });
+  t = Date.parse('2026-11-20T03:00:00Z');
   s.save({ hash: H('s'), zip: Buffer.from('s'), ownerId: 'u2', title: '他人' });
   t = Date.parse('2026-12-06T03:00:00Z');
   s.save({ hash: H('n'), zip: Buffer.from('n'), ownerId: 'u1', title: '新' });
@@ -404,6 +426,12 @@ test('保留期：超 30 天的本人记录在保存时出索引，无人引用�
   assert.deepEqual(idx.records.map((r) => r.ownerId + ':' + r.title).sort(), ['u1:新', 'u2:他人']);
   assert.equal(fs.existsSync(path.join(dir, 'bundles', H('o') + '.tckb')), false);
   assert.equal(fs.existsSync(path.join(dir, 'bundles', H('s') + '.tckb')), true);
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('x') + '.tckb')), false, '不再回来的人旧卡也按期清');
+  // 没人生成时：预生成 tick 调 sweepExpired 全局清扫
+  t = Date.parse('2026-12-25T03:00:00Z');
+  assert.deepEqual(s.sweepExpired(), { ok: true, removed: 1 });
+  assert.equal(fs.existsSync(path.join(dir, 'bundles', H('s') + '.tckb')), false);
+  assert.deepEqual(s.sweepExpired(), { ok: true, removed: 0 });
 });
 
 // ---- 交叉复核修复（2026-12-06 第三轮，独立复核 13 条）----
@@ -422,6 +450,21 @@ test('复核1：定时预生成的留痕不算活跃；打开今天页（每日�
   assert.deepEqual(s.activeOwners({ days: 3 }).items, ['page'], '删除我的数据连打开记录一起清');
   t = Date.parse('2026-12-05T03:00:00Z');
   assert.deepEqual(s.activeOwners({ days: 3 }).items, [], '3 天没打开、只有预生成 → 不再预生成');
+});
+
+test('账号软删除 → 标停用，不再进预生成名单；之后若再活跃（恢复）重新算', () => {
+  let t = Date.parse('2026-12-01T03:00:00Z');
+  const s = createTckBundleStore({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tck-dormant-')), now: () => t });
+  s.logRun({ ownerId: 'gone', run: { trigger: 'auto', slot: 'morning' } });
+  s.touchVisit({ ownerId: 'gone' });
+  s.touchVisit({ ownerId: 'stay' });
+  t += 60_000;
+  assert.equal(s.markDormant({ ownerId: 'gone' }).ok, true);
+  assert.deepEqual(s.activeOwners({ days: 3 }).items, ['stay']);
+  assert.equal(s.runs({ ownerId: 'gone' }).items.length, 1, '留痕不删（真删走 purgeOwner）');
+  t += 60_000;
+  s.logRun({ ownerId: 'gone', run: { trigger: 'auto', slot: 'morning' } });
+  assert.deepEqual(s.activeOwners({ days: 3 }).items.sort(), ['gone', 'stay']);
 });
 
 test('复核2：没曝光上报时，定时预生成（没人打开过）的卡不算"已提醒过"，回来时真事不被疲劳挡掉', () => {

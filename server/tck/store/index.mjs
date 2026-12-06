@@ -107,9 +107,10 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
             return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包写入失败' };
           }
           state.records.push(record);
-          // 保留期清理（只清本人）：超过 RETENTION_DAYS 的记录出索引；其包文件若已无人引用则删除
+          // 保留期清理（全体，cc 2026-12-06：此前只清本人，不再回来的人卡片永不过期）：
+          // 超过 RETENTION_DAYS 的记录出索引；其包文件若已无人引用则删除
           const cutoff = at - RETENTION_DAYS * 86400e3;
-          const expired = state.records.filter((r) => r.ownerId === ownerId && Date.parse(r.createdAt) < cutoff);
+          const expired = state.records.filter((r) => Date.parse(r.createdAt) < cutoff);
           if (expired.length) state.records = state.records.filter((r) => !expired.includes(r));
           const persisted = persistStateAtomic(indexFile(), state);
           if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引写入失败' };
@@ -348,9 +349,13 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       let state;
       try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
       const cutoff = nowMs() - days * 86400e3;
-      const fromRuns = (state.runs || []).filter((r) => Date.parse(r.at) >= cutoff && r.trigger !== 'pregen' && !r.pregen).map((r) => r.ownerId);
-      const fromVisits = Object.entries(state.visits || {}).filter(([, at]) => Date.parse(at) >= cutoff).map(([o]) => o);
-      return { ok: true, items: [...new Set([...fromRuns, ...fromVisits])] };
+      // 每人最近一次活跃时刻；被标"停用"（账号软删除）且之后没再活跃的不算（不给已删账号预生成）
+      const last = new Map();
+      const bump = (o, at) => { const t = Date.parse(at); if (t >= cutoff && !(last.get(o) >= t)) last.set(o, t); };
+      for (const r of state.runs || []) if (r.trigger !== 'pregen' && !r.pregen) bump(r.ownerId, r.at);
+      for (const [o, at] of Object.entries(state.visits || {})) bump(o, at);
+      const dormant = state.dormant || {};
+      return { ok: true, items: [...last].filter(([o, t]) => !(Date.parse(dormant[o]) >= t)).map(([o]) => o) };
     },
 
     // 打开今天页留痕（每 owner 每本地日最多写一次盘）：活跃判断用。
@@ -366,6 +371,45 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
           const persisted = persistStateAtomic(indexFile(), state);
           return persisted.ok ? { ok: true, written: true } : { ok: false, status: 503, code: 'tck.store_error' };
         }, { waitMs: 500 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    // 保留期全局清扫（预生成 tick 顺带调用；无过期则不写盘）。返回 {ok, removed}。
+    sweepExpired() {
+      if (!fs.existsSync(indexFile())) return { ok: true, removed: 0 };
+      const cutoff = nowMs() - RETENTION_DAYS * 86400e3;
+      try {
+        if (!readIndex().records.some((r) => Date.parse(r.createdAt) < cutoff)) return { ok: true, removed: 0 };
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          const expired = state.records.filter((r) => Date.parse(r.createdAt) < cutoff);
+          if (!expired.length) return { ok: true, removed: 0 };
+          state.records = state.records.filter((r) => !expired.includes(r));
+          const persisted = persistStateAtomic(indexFile(), state);
+          if (!persisted.ok) return { ok: false, status: 503, code: 'tck.store_error' };
+          const live = new Set(state.records.map((r) => r.hash));
+          for (const h of new Set(expired.map((r) => r.hash))) if (!live.has(h)) { try { fs.rmSync(bundleFile(h), { force: true }); } catch {} }
+          return { ok: true, removed: expired.length };
+        }, { waitMs: 500 });
+      } catch {
+        return { ok: false, status: 503, code: 'tck.store_error' };
+      }
+    },
+
+    // 账号软删除时调用（cc 2026-12-06）：标停用 + 清访问留痕 → 不再进预生成名单；卡/留痕不动（真删走 purgeOwner）。
+    markDormant({ ownerId } = {}) {
+      validateOwner(ownerId);
+      if (!fs.existsSync(indexFile())) return { ok: true, written: false };
+      try {
+        return withFileLock(indexFile(), () => {
+          const state = readIndex();
+          if (state.visits) { const { [ownerId]: _gone, ...rest } = state.visits; state.visits = rest; }
+          state.dormant = { ...(state.dormant || {}), [ownerId]: new Date(nowMs()).toISOString() };
+          const persisted = persistStateAtomic(indexFile(), state);
+          return persisted.ok ? { ok: true, written: true } : { ok: false, status: 503, code: 'tck.store_error' };
+        }, { waitMs: 2000 });
       } catch {
         return { ok: false, status: 503, code: 'tck.store_error' };
       }
@@ -395,6 +439,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
         state.runs = (state.runs || []).filter((r) => r.ownerId !== ownerId);
         if (state.pins) state.pins = state.pins.filter((p) => p.ownerId !== ownerId);
         if (state.visits) { const { [ownerId]: _gone, ...rest } = state.visits; state.visits = rest; }
+        if (state.dormant) { const { [ownerId]: _d, ...rest } = state.dormant; state.dormant = rest; }
         const live = new Set(state.records.map((r) => r.hash));
         const persisted = persistStateAtomic(indexFile(), state);
         if (!persisted.ok) throw new Error('tck index write failed');

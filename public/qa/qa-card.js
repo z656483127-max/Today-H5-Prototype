@@ -154,12 +154,23 @@
     var form = typeof document !== 'undefined' ? document.getElementById('composer') : null;
     var input = typeof document !== 'undefined' ? document.getElementById('composerInput') : null;
     if (!form || !input) { env.toast('输入框还没就绪'); return; }
+    // pending 先于提交登记（cc 2026-12-06）：页面的发送入口据 isAnswerText 把这条答复固定走聊天（不进"整理成任务"），
+    // 否则"1. …\n2. …"的可读答复会被意图路由当成清单 → /plan，永远等不到 turn.started，结构化答案丢失（真机实测）。
+    if (askId) {
+      pending = { askId: askId, answers: answers, messageId: null, sent: false, text: text };
+      statusOf(askId, '已发送，等待结构化回执…', false);
+      // 兜底：20 秒内没拿到 turn.started（网络/路由异常）→ 不带 messageId 直接回传（服务端 messageId 可为 null）
+      var mine = pending;
+      setTimeout(function () { if (pending === mine && !mine.sent) onTurnStarted({ userMessageId: null, fallback: true }); }, 20000);
+    }
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     form.requestSubmit();
-    if (!askId) return; // 未落记录（服务端存储不可用）：只发可读文本，无结构化回传
-    pending = { askId: askId, answers: answers, messageId: null, sent: false };
-    statusOf(askId, '已发送，等待结构化回执…', false);
+  }
+
+  // 发送入口询问：这条文本是不是问答卡刚提交的可读答复（是 → 走聊天，不走整理成任务）。
+  function isAnswerText(text) {
+    return !!(pending && !pending.sent && typeof text === 'string' && text.trim() === String(pending.text || '').trim());
   }
 
   function collectAnswers(data, state) {
@@ -177,11 +188,11 @@
 
   // turn.started 桥：拿到本条用户消息的 messageId 后回传结构化答案（协议第四节 ①）。
   function onTurnStarted(data) {
-    if (!pending || pending.sent || !data || !data.userMessageId) return;
+    if (!pending || pending.sent || !data || (!data.userMessageId && !data.fallback)) return;
     pending.sent = true;
-    pending.messageId = data.userMessageId;
+    pending.messageId = data.userMessageId || null;
     var askId = pending.askId;
-    var body = { skipped: false, messageId: data.userMessageId, answers: pending.answers };
+    var body = { skipped: false, messageId: data.userMessageId || null, answers: pending.answers };
     pending = null;
     postAnswer(askId, body).then(function (r) {
       if (r && r.ok) { statusOf(askId, '已回答', true); }
@@ -328,6 +339,7 @@
     function updateButtons() {
       head.querySelector('.qc-progress').textContent = '进度 ' + (state.page + 1) + '/' + questions.length;
       prevBtn.disabled = state.page === 0 || cardState.done;
+      nextBtn.textContent = state.page < questions.length - 1 ? '下一题' : '提交'; // 最后一页显示"提交"（此前恒为"下一题"）
       nextBtn.disabled = !canSubmit(state, data, state.page) || cardState.done;
       skipBtn.disabled = cardState.done;
     }
@@ -360,8 +372,12 @@
   async function restore(conversationId) {
     try {
       var id = conversationId || (typeof S !== 'undefined' && S && S.activeConv) || 'main';
+      // 演示会话模式要带 x-p5-session（与 postAnswer 同口径）；此前只带 X-Requested-With，恢复请求 401（cc 2026-12-06 真机实测）
+      var token = await fetchToken();
+      var rh = { 'X-Requested-With': 'fetch' };
+      if (token) rh['x-p5-session'] = token;
       var res = await fetch('/api/tomorrow/asks?conversationId=' + encodeURIComponent(id), {
-        credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' },
+        credentials: 'same-origin', headers: rh,
       });
       if (!res || !res.ok) return;
       var j = await res.json().catch(function () { return null; });
@@ -388,6 +404,7 @@
     window.__qaCard = {
       render: render,
       onTurnStarted: onTurnStarted,
+      isAnswerText: isAnswerText,
       restore: restore,
       _pure: { buildReadableText: buildReadableText, pageCount: pageCount, canSubmit: canSubmit },
     };

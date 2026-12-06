@@ -668,6 +668,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_BUILD_SHA",
+      "category": "runtime",
+      "default": null,
+      "description": "构建版本号（git sha）；/api/health 显示前 7 位，缺省启动时取 git rev-parse HEAD（app/api/health/release.cjs）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_BUSINESS_TZ",
       "category": "runtime",
       "default": null,
@@ -987,6 +994,16 @@
       "category": "runtime",
       "default": null,
       "description": "火山 TTS 音色",
+      "documented": true
+    }
+  ],
+  "patterns": [
+    {
+      "prefix": "TCK_SOURCE_",
+      "name": "TCK_SOURCE_<CONNECTOR_ID>",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "TCK 信息源连接器开关族（预留端口，默认关）：TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId）。=1 且已 registerConnector 注入 fetch 才采集",
       "documented": true
     }
   ]

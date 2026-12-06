@@ -1,4 +1,5 @@
 import {purgeAdditionalDomains,purgeSqlite} from './ownerPurge.js';
+import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -179,7 +180,10 @@ export function listAudit({ action, actorOwnerId, page, pageSize } = {}, { env =
 // 删除用户（软删除）：status -> 'deleted'，撤销全部会话，写审计。
 // 不允许删除自己；deleted 账号无法登录且不出现在默认列表（list 通过 status 过滤）。
 export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.env } = {}) {
-  return softDeleteAccount({ actor, ownerId, ip, action: 'delete' }, env);
+  const r = softDeleteAccount({ actor, ownerId, ip, action: 'delete' }, env);
+  // 软删除后不再给该账号预生成今日卡（尽力而为，失败不影响删除结果）
+  if (r.ok) { try { createTckBundleStore({ dir: defaultTckDir(env) }).markDormant({ ownerId }); } catch {} }
+  return r;
 }
 
 // 软删账号 + 撤销会话 + 审计（deleteUser 与 purgeUser 共用；行为与冻结契约一致）。
