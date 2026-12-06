@@ -1190,6 +1190,13 @@
     "evidence": "export const HEAT_DEFAULTS = Object.freeze({ flushAfterHits: 64, flushAfterMs: 60_000, boostWeight: 0.25 });"
   },
   {
+    "file": "server/tomorrow/memory/slots.js",
+    "layer": "shared-contract",
+    "responsibility": "// 记忆槽位（cc 2026-12-06）【shared-contract，纯函数零依赖】——同一件\"关于我\"的事只该有一个当前值。",
+    "evidenceLine": 6,
+    "evidence": "export const MEMORY_SLOTS = Object.freeze({"
+  },
+  {
     "file": "server/tomorrow/memory/fusion.js",
     "layer": "shared-contract",
     "responsibility": "// ⑤ RRF fusion: rank-only consumption, relation branch relevance, vector branch weight 0 (no embedding).",
@@ -1277,7 +1284,7 @@
     "file": "server/tck/sources/memory.mjs",
     "layer": 4,
     "responsibility": "// TCK 信息源 memory（L4 采集刀）：memory.json 只读投影，仅依赖 node 内置；与各源同层。",
-    "evidenceLine": 8,
+    "evidenceLine": 9,
     "evidence": "export const MEMORY_SOURCE = 'memory';"
   },
   {

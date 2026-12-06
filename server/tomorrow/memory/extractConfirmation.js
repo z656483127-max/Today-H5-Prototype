@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { listPending } from '../extractStore.js';
 import { createSuppressionStore } from '../suppression.js';
 import { currentAffirmedFacts } from '../memory.js';
+import { factTextWithSlotNote } from './slots.js';
 
 // Older Muse clients identify the selected candidate by (owner, text, subject).
 // A missing/stale candidate must never silently turn a taboo into a fact.
@@ -29,5 +30,6 @@ export function confirmExtracted(actor, input) {
 export function injectableFacts(actor, items) {
   const rules = createSuppressionStore().list(actor, {includeRevoked:false}).active;
   const blocked = new Set(rules.filter(r => r.scope === 'theme').map(r => r.topic));
-  return currentAffirmedFacts(items).filter(f => !blocked.has(f.theme) && !blocked.has(f.text) && !blocked.has(f.text?.slice(0,120)));
+  return currentAffirmedFacts(items).filter(f => !blocked.has(f.theme) && !blocked.has(f.text) && !blocked.has(f.text?.slice(0,120)))
+    .map(f => (f.outdatedSlots?.length ? { ...f, text: factTextWithSlotNote(f) } : f)); // 部分过时的旧记忆加注"以新的为准"
 }

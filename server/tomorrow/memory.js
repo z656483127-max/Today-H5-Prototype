@@ -2,6 +2,7 @@
 // 语义（规则版）：type='fact'|'taboo'（默认 fact）；lastRefreshedAt=最近刷新时间戳（ms）；decay=弱记忆衰减系数（null=不衰减，taboo 永不衰减）。
 // 既有 CAS 语义不变：save 仍按 (factId, version) 乐观锁；remove 仍按 (id, version)；仅新增 removeForce（显式真删，无版本）。
 // P0 检索升级：新增 search()（FTS5 全文检索 + IDF 排序，见下方 P0 注释段）；list/get 等既有读路径与返回形状不变。
+import { reconcileSlots } from './memory/slots.js';
 import fs from 'node:fs';
 import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
 import path from 'node:path';
@@ -753,7 +754,21 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         appendMemoryVersion(s, f, old ? 'update' : 'create', old);
         if (old) s.facts[s.facts.indexOf(old)] = f;
         else s.facts.push(f);
-        return {ok:true,fact:f};
+        // 槽位对账（cc 2026-12-06，见 memory/slots.js）：新的"关于我"全局事实 vs 同人旧事实——
+        // 槽全被覆盖 → 旧的失效（expiresAt=此刻，不删、历史可追溯）；部分覆盖 → 旧的标出过时槽。
+        const updates = [];
+        if (!old && type === 'fact' && f.scope === 'global' && subject === 'self' && certainty !== 'denied') {
+          for (const prev of s.facts) {
+            if (prev === f || prev.actor !== actor || prev.scope !== 'global' || (prev.subject || 'self') !== 'self' ||
+                (prev.type || 'fact') !== 'fact' || prev.certainty === 'denied' || !active(prev, stamp) || isNightlyInference(prev)) continue;
+            const r = reconcileSlots(text, prev.text);
+            if (!r) continue;
+            if (r.op === 'supersede') { prev.expiresAt = stamp; prev.supersededBy = f.factId; }
+            else prev.outdatedSlots = [...new Set([...(prev.outdatedSlots || []), ...r.slots])];
+            updates.push({ factId: prev.factId, op: r.op, slots: r.slots });
+          }
+        }
+        return {ok:true,fact:f,...(updates.length ? {slotUpdates:updates} : {})};
       }, actor);
     },
     remove(actor,id,version,projection) { return removeFact(actor,id,version,false,projection); },

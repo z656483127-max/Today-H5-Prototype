@@ -198,6 +198,7 @@
     "server/tck/sources/contract.test.mjs",
     "server/tck/pregenerate.test.mjs",
     "server/tck/everyday-intent.test.mjs",
+    "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
     "server/tck/tck-routes.test.mjs",

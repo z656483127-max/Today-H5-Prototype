@@ -106,6 +106,7 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 // 仅依赖 node 内置或 shared-contract（contracts/memoryStrength），由 memory.js（L3）消费——
 // 同 memoryDecay/conditionEngine 归 shared-contract，避免新增跨级边。
 additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
+additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
 additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
 function addFiles(layer, names) {

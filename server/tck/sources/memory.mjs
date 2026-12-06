@@ -2,6 +2,7 @@
 // 与 memory.js 同路径口径（TOMORROW_MEMORY_PATH / STORE_DATA_DIR / cwd/data），
 // 只读不触发写锁/热度挂账；taboo 与过期事实不进素材。
 // 读失败抛错：注册表统一捕获 → 记 sourceRuns（ok:false），不拖垮整体采集。
+import { factTextWithSlotNote } from '../../tomorrow/memory/slots.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -51,7 +52,7 @@ export default {
         id: 'mem:' + fact.factId,
         source: MEMORY_SOURCE,
         kind: 'memory',
-        text: String(fact.text ?? '').slice(0, FACT_TEXT_MAX),
+        text: factTextWithSlotNote(fact).slice(0, FACT_TEXT_MAX),
         occurredAt: fact.createdAt ?? fact.updatedAt,
         ref: { factId: fact.factId },
         meta: { scope: fact.scope ?? null, theme: fact.theme ?? null, taskId: fact.taskId ?? null },

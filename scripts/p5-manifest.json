@@ -170,6 +170,7 @@
     "server/tck/sources/contract.test.mjs",
     "server/tck/pregenerate.test.mjs",
     "server/tck/everyday-intent.test.mjs",
+    "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
     "server/tck/tck-routes.test.mjs",
@@ -615,6 +616,7 @@
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
     "server/tomorrow/memory/inject.test.mjs": "d9c1a7501bd02ce6a9e78df9604f245273cc42e4806397506468640a49ec27b6",
+    "server/tomorrow/memory/slots.test.mjs": "0b20525a3d96c3bbf2a47d7f4e950b60f1d11b2cf7715f164f615c05a7b6467c",
     "server/tomorrow/memoryContext.test.mjs": "864c5ba38171b8490cbd6c7eee04c36ff183430b7a7e7ee834314efed47ea327",
     "server/tomorrow/memoryDecay.test.mjs": "f2c77349e9a9ac54f447173302ca556a45928b3bd91f894e6bc18dcfad60869a",
     "server/tomorrow/memoryExtract.test.mjs": "14b38d87642484b925412f9dade315e78e46e3a562315bc94a59396fc827fec4",
@@ -719,5 +721,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3069
+  "cases": 3072
 }
