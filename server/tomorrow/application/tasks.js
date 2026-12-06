@@ -15,7 +15,7 @@ export function getTask(actor, id) {
   return task ? projectTask(task) : null;
 }
 
-export async function changeTaskDisposition(actor, taskId, action) {
+export async function changeTaskDisposition(actor, taskId, action, options = {}) {
   const store = storeForOwner(actor);
   if (action === 'recover') {
     const r = await recoverPlan({ taskId, taskStore: store, actor });
@@ -27,17 +27,27 @@ export async function changeTaskDisposition(actor, taskId, action) {
     return { status: 200, body: { object: 'task', task: projectTask(r.task), recovered: r.recovered,
       executed: r.executed, duplicate: r.duplicate, action } };
   }
-  const r = applyDisposition(store, taskId, action);
+  // ② cancel 的版本校验（可选）：客户端带 expectedVersion 时先做入参校验；
+  // 真正的并发保护在 store 的原子 CAS（见 taskDisposition.applyDisposition），不依赖客户端是否带版本。
+  if (options.expectedVersion !== undefined && (!Number.isInteger(options.expectedVersion) || options.expectedVersion < 1)) {
+    return { status: 400, body: errorBody('demo.invalid_input', '任务版本无效，请刷新后重试') };
+  }
+  const r = applyDisposition(store, taskId, action, options);
   if (r.status !== 200) {
-    const code = { 404: 'demo.not_found', 400: 'demo.invalid_action', 409: 'demo.illegal_transition' }[r.status] || 'demo.storage_error';
-    return { status: r.status, body: errorBody(code, r.error || '失败') };
+    const code = r.error === 'task_state_conflict' || r.error === 'version_conflict' ? 'demo.version_conflict'
+      : r.error === 'task_version_unavailable' ? 'demo.task_version_unavailable'
+      : { 404: 'demo.not_found', 400: 'demo.invalid_action', 409: 'demo.illegal_transition' }[r.status] || 'demo.storage_error';
+    const message = code === 'demo.version_conflict' ? '任务在别处变过，已读回最新版本，请再试一次' : (r.error || '失败');
+    return { status: r.status, body: errorBody(code, message) };
   }
   return { status: 200, body: { object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action } };
 }
 
-// DSH 任务单 ③（2026-12-06）：任务页「改时间」。dueAt 更新走版本 CAS（expectedVersion 放进 patch，
-// store 的 expectedVersionOfTaskPatch 会优先从 options 再 patch 取，owner 包装不传第 4 参也能生效）——
-// 陈旧版本 409，绝不盲写。dueAt 本身不推进权威版本（与 store 契约一致：只有内容字段推进）。
+// DSH 任务单 ③（2026-12-06）：任务页「改时间」。dueAt 更新走版本 CAS（expectedVersion），陈旧版本 409，绝不盲写。
+// D-01 修复（2026-12-07）：原实现把 dueAt 交给通用 update 做 CAS，但 dueAt 不是内容字段、不推进 version，
+// 客户端的 expectedVersion 永远等于当前版本 → 两次并发改时间都成功（后写覆盖先写、永不 409，审计 D-01 空转）。
+// 现改走 store 的原子原语 tasks.rescheduleDueAt：锁/事务内验 expectedVersion + 终态检查后写 dueAt，
+// 并把这次用户改期当作一次显式修订推进内容版本（+1），第二次带旧版本的改时间必然 409 demo.version_conflict。
 export function changeTaskDueAt(actor, taskId, { dueAt, expectedVersion } = {}) {
   const store = storeForOwner(actor);
   const task = store.tasks.get(taskId);
@@ -52,10 +62,14 @@ export function changeTaskDueAt(actor, taskId, { dueAt, expectedVersion } = {}) 
   if (disp === 'done' || disp === 'cancelled') {
     return { status: 409, body: errorBody('demo.illegal_transition', '已完成或已取消的任务不能再改时间') };
   }
-  const r = store.tasks.update(taskId, { dueAt, expectedVersion });
+  const r = typeof store.tasks.rescheduleDueAt === 'function'
+    ? store.tasks.rescheduleDueAt({ id: taskId, dueAt, expectedVersion })
+    : store.tasks.update(taskId, { dueAt, expectedVersion }); // 兼容无原子原语的 store（测试桩/旧后端）
   if (!r || r.ok === false) {
     if (r && r.code === 'version_conflict') return { status: 409, body: errorBody('demo.version_conflict', '任务在别处变过，已读回最新版本，请再试一次') };
     if (r && r.code === 'task_version_unavailable') return { status: 409, body: errorBody('demo.task_version_unavailable', '该任务暂无权威版本，请刷新后重试') };
+    if (r && r.code === 'illegal_transition') return { status: 409, body: errorBody('demo.illegal_transition', '已完成或已取消的任务不能再改时间') };
+    if (r && (r.code === 'invalid_input' || r.code === 'invalid_expected_version')) return { status: 400, body: errorBody('demo.invalid_input', '到期时间或任务版本无效，请刷新后重试') };
     if (r && r.code === 'not_found') return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
     return { status: 500, body: errorBody('demo.storage_error', (r && r.error) || '存储更新失败') };
   }

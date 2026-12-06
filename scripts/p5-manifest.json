@@ -62,6 +62,7 @@
     "server/p5/tm0-boundary.test.mjs",
     "server/tomorrow/taskDisposition.test.mjs",
     "server/tomorrow/task-page-actions.test.mjs",
+    "server/tomorrow/task-disposition-cas.test.mjs",
     "server/tomorrow/task-salience-ui.test.mjs",
     "server/p5/g09-expiry.test.mjs",
     "server/tomorrow/g10-worker.test.mjs",
@@ -740,7 +741,8 @@
     "server/tomorrow/t25-replay.test.mjs": "85b7c6fa557f9c333114ab1433f9796c68217e267749a05744f03dbd9bc9f367",
     "server/tomorrow/t25-routing.test.mjs": "45810692b4e6ab6b04381da5990a71df8d15d7d587180bfc08d257dd70bcb0fa",
     "server/tomorrow/task-detail.test.mjs": "052a74d9291557e642adeddb74a7d4cf66abe3c6186c8e581d47ad5f451895b4",
-    "server/tomorrow/task-page-actions.test.mjs": "7f1886aa3183d234d6c3e390676eeb1f2a956acb880677e07c46ac6d378c8b0c",
+    "server/tomorrow/task-disposition-cas.test.mjs": "e2d83355d50dd56cb27b2882622940a378c8c9d6bdef56c40864f8c4a4c696a3",
+    "server/tomorrow/task-page-actions.test.mjs": "5299d5e4076ac0367332c11a3ce31fe83efaab3cadb7de6e102fbdd1edff64f8",
     "server/tomorrow/task-progress-freshness.test.mjs": "a7b473f6fd56bb223a64c2411ea9d7edf7b1298c6876a5d69d50b96da6f9fb22",
     "server/tomorrow/task-reaper.test.mjs": "99b7a3b2f39b04e1cc2c152f71fd41f3feb2b5ed6900a08fec430369abb10c51",
     "server/tomorrow/task-salience-ui.test.mjs": "d482d507d298d62bb18b8d4c1704021d005b65a36d6d4085884d6e82bb193e7a",
@@ -765,5 +767,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3243
+  "cases": 3252
 }

@@ -3,7 +3,7 @@ import {withFileLock} from '../tomorrow/fileLock.js';
 import {persistStateAtomic} from '../../lib/atomicJson.js';
 // 8 状态机封口（JSON 侧与 sqlite 同口径）：直接复用 sqlite 导出的执行轴 5 态矩阵——
 // 矩阵是纯数据/纯函数（sqlite 连接惰性建立，import 无副作用），单一定义防两后端口径漂移。
-import { TASK_EXECUTION_STATUSES, legalTaskStatusTransition } from './taskStatus.js';
+import { TASK_EXECUTION_STATUSES, TASK_DISPOSITIONS, legalTaskStatusTransition } from './taskStatus.js';
 // EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）
@@ -535,6 +535,92 @@ export const jsonStore = {
         t.updatedAt = now;
         saveDb(db);
         return { ok: true, id, changed: true, contentChanged, version: taskVersionOf(t) };
+      }, { waitMs: 2000 });
+    },
+    // D-02 修复（2026-12-07）：处置轴原子 CAS——读-判-写在同一把文件锁内完成。
+    // 背景：applyDisposition 之前是「get → nextStatus → update」三步，读到 pending 后若 worker 写完
+    // succeeded / 另一用户先标 done，cancel 的盲写会把别人刚写的结果覆盖掉（审计 D-02）。
+    // 本方法把调用方刚读到的快照（disposition/status/version）当期望值，在锁内重读并逐项比对；
+    // 任一不符 → 409 且不写（state_conflict/version_conflict）。处置轴写入不推进内容版本（沿用批次A契约）。
+    compareAndSetDisposition: (input = {}) => {
+      const { id, ownerId = null, disposition } = input; // ownerId 仅为 StorePort 形状兼容，JSON 后端无 owner 分区
+      if (typeof disposition !== 'string' || !TASK_DISPOSITIONS.includes(disposition)) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'disposition invalid' };
+      }
+      if (input.status !== undefined && (typeof input.status !== 'string' || !input.status.trim())) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'status invalid' };
+      }
+      const expectedVersion = input.expectedVersion;
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      }
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = findTaskById(db, id);
+        if (!t) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = taskVersionOf(t);
+        // CAS 先于写入：期望不满足就是并发改动，绝不覆盖。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+          if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        }
+        const currentDisposition = t.disposition || 'pending';
+        const currentStatus = t.status ?? null;
+        if (Object.hasOwn(input, 'expectedDisposition') && currentDisposition !== (input.expectedDisposition || 'pending')) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        if (Object.hasOwn(input, 'expectedStatus') && currentStatus !== (input.expectedStatus ?? null)) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        const now = new Date().toISOString();
+        let changed = false;
+        if (t.disposition !== disposition) {
+          t.disposition = disposition;
+          if (disposition === 'done') t.completedAt = now; else delete t.completedAt;
+          changed = true;
+        }
+        if (input.status !== undefined && t.status !== input.status) { t.status = input.status; changed = true; }
+        if (input.clearLease) {
+          // cancel 是唯一跨轴动作：终态写完后清租约，reaper（只扫 running）不再留下悬挂行。
+          if (t.lease_until != null || t.lease_token != null || t.worker_id != null) {
+            t.lease_until = null; t.lease_token = null; t.worker_id = null; changed = true;
+          }
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        if (!validTaskVersion(t.version)) t.version = 1;
+        t.updatedAt = now;
+        saveDb(db);
+        return { ok: true, id, changed: true, version: taskVersionOf(t) };
+      }, { waitMs: 2000 });
+    },
+    // D-01 修复（2026-12-07）：任务页「改时间」原子 CAS。之前 dueAt 走通用 update + expectedVersion，
+    // 但 dueAt 不推进 version → 客户端的 expectedVersion 永远等于当前版本，两次并发改时间都会成功
+    // （后写覆盖先写、永不 409；审计 D-01「CAS 空转」）。本方法在锁内：校验 expectedVersion →
+    // 确认任务仍可改期（done/cancelled 终态拒绝）→ 写 dueAt，并把这次用户改期当作一次显式修订推进
+    // 内容版本（+1），后续带旧版本的改时间因此必然 409，不会再静默覆盖。
+    // 说明：内部系统写 dueAt（推送延后等）仍走通用 update，不推进版本（批次A契约不变）。
+    rescheduleDueAt: (input = {}) => {
+      const { id, ownerId = null, dueAt, expectedVersion, now = Date.now() } = input; // ownerId 仅形状兼容
+      if (dueAt !== null && !Number.isFinite(dueAt)) return { ok: false, id, code: 'invalid_input', status: 400, error: 'dueAt invalid' };
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      return withFileLock(DB_PATH, () => {
+        const db = seedIfEmpty();
+        const t = findTaskById(db, id);
+        if (!t) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = taskVersionOf(t);
+        if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+        if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        const currentDisposition = t.disposition || 'pending';
+        if (currentDisposition === 'done' || currentDisposition === 'cancelled') {
+          return { ok: false, id, code: 'illegal_transition', status: 409, currentDisposition };
+        }
+        const currentDue = t.dueAt ?? null;
+        if (currentDue === dueAt) return { ok: true, id, changed: false, version: currentVersion, dueAt };
+        t.dueAt = dueAt;
+        t.version = currentVersion + 1;
+        t.updatedAt = new Date(now).toISOString();
+        saveDb(db);
+        return { ok: true, id, changed: true, version: currentVersion + 1, dueAt };
       }, { waitMs: 2000 });
     },
     remove: (id) => {

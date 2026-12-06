@@ -72,7 +72,7 @@ const TASK_SOURCE_KINDS = ['routine', 'manual', 'chat', 'deployment'];
 // failed → queued 仅限显式重试（runs.claimDraft 复用原任务）；succeeded → failed 仅限事后认定失败（frozen 口径 batch3-brake 夹具）；
 // needs_reconciliation 为终态不可动（F4：未知结果不自动重试）。
 // 5 态常量与流转矩阵从零副作用模块引入（避免 json.js import 本文件时触发顶层建库）。
-import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition } from './taskStatus.js';
+import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, TASK_DISPOSITIONS, legalTaskStatusTransition } from './taskStatus.js';
 export { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition };
 
 // 10 积压水位：每 owner 未终态积压（queued+running）计数上限。显式拒绝（409 + 原因），绝不静默截断。
@@ -708,6 +708,100 @@ export const sqliteStore = {
         const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
         if (!updated.changes) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
         return { ok: true, id, changed: true, contentChanged, version: contentChanged ? (currentVersion === null ? 1 : currentVersion + 1) : currentVersion };
+      });
+    },
+    // D-02 修复（2026-12-07）：处置轴原子 CAS——读-判-写在同一 BEGIN IMMEDIATE 写事务内完成。
+    // 背景：applyDisposition 之前是「get → nextStatus → update」三步，读到 pending 后若 worker 写完
+    // succeeded / 另一用户先标 done，cancel 的盲写会把别人刚写的结果覆盖掉（审计 D-02）。
+    // 本方法把调用方刚读到的快照（disposition/status/version）当期望值，在事务内重读并逐项比对；
+    // 任一不符 → 409 且不写（state_conflict/version_conflict）。处置轴写入不推进内容版本（批次A契约）。
+    compareAndSetDisposition: (input = {}) => {
+      const db = ensure();
+      const { id, ownerId = null, disposition } = input;
+      if (typeof disposition !== 'string' || !TASK_DISPOSITIONS.includes(disposition)) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'disposition invalid' };
+      }
+      if (input.status !== undefined && (typeof input.status !== 'string' || !input.status.trim())) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'status invalid' };
+      }
+      const expectedVersion = input.expectedVersion;
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      }
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        // CAS 先于写入：期望不满足就是并发改动，绝不覆盖。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+          if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        }
+        const currentDisposition = cur.disposition || 'pending';
+        const currentStatus = cur.status ?? null;
+        if (Object.hasOwn(input, 'expectedDisposition') && currentDisposition !== (input.expectedDisposition || 'pending')) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        if (Object.hasOwn(input, 'expectedStatus') && currentStatus !== (input.expectedStatus ?? null)) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        const now = new Date().toISOString();
+        const assignments = [];
+        const params = [];
+        let changed = false;
+        if (cur.disposition !== disposition) {
+          assignments.push('disposition=?'); params.push(disposition);
+          // 与 update 的 completed_at 语义一致：done 记本次时间（已在 done 则保留原时间）；非 done 清空。
+          let completedAt = null;
+          if (disposition === 'done') completedAt = cur.disposition === 'done' ? (cur.completed_at ?? null) : now;
+          assignments.push('completed_at=?'); params.push(completedAt);
+          changed = true;
+        }
+        if (input.status !== undefined && cur.status !== input.status) {
+          assignments.push('status=?'); params.push(input.status); changed = true;
+        }
+        if (input.clearLease && (cur.lease_until != null || cur.lease_token != null || cur.worker_id != null)) {
+          // cancel 是唯一跨轴动作：终态写完后清租约，reaper（只扫 running）不再留下悬挂行。
+          assignments.push('lease_until=NULL', 'lease_token=NULL', 'worker_id=NULL');
+          changed = true;
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        // 处置不是内容：不推进内容版本；仅当历史行没有合法版本时补 1 号基线（与 update 的兜底一致）。
+        const nextVersion = currentVersion === null ? 1 : currentVersion;
+        if (currentVersion === null) assignments.push('version=1');
+        assignments.push('updated_at=?'); params.push(now);
+        const r = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
+        if (!Number(r.changes)) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        return { ok: true, id, changed: true, version: nextVersion };
+      });
+    },
+    // D-01 修复（2026-12-07）：任务页「改时间」原子 CAS。之前 dueAt 走通用 update + expectedVersion，
+    // 但 dueAt 不推进 version → 客户端的 expectedVersion 永远等于当前版本，两次并发改时间都会成功
+    // （后写覆盖先写、永不 409；审计 D-01「CAS 空转」）。本方法在事务内：校验 expectedVersion →
+    // 确认任务仍可改期（done/cancelled 终态拒绝）→ 写 due_at，并把这次用户改期当作一次显式修订推进
+    // 内容版本（+1），后续带旧版本的改时间因此必然 409，不会再静默覆盖。
+    // 说明：内部系统写 dueAt（推送延后等）仍走通用 update，不推进版本（批次A契约不变）。
+    rescheduleDueAt: (input = {}) => {
+      const db = ensure();
+      const { id, ownerId = null, dueAt, expectedVersion, now = Date.now() } = input;
+      if (dueAt !== null && !Number.isFinite(dueAt)) return { ok: false, id, code: 'invalid_input', status: 400, error: 'dueAt invalid' };
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+        if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        const currentDisposition = cur.disposition || 'pending';
+        if (currentDisposition === 'done' || currentDisposition === 'cancelled') {
+          return { ok: false, id, code: 'illegal_transition', status: 409, currentDisposition };
+        }
+        const currentDue = cur.due_at ?? null;
+        if (currentDue === dueAt) return { ok: true, id, changed: false, version: currentVersion, dueAt };
+        const updated = db.prepare('UPDATE tasks SET due_at=?, version=?, updated_at=? WHERE id=? AND owner_id IS ?')
+          .run(dueAt, currentVersion + 1, new Date(now).toISOString(), id, ownerId);
+        if (!Number(updated.changes)) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        return { ok: true, id, changed: true, version: currentVersion + 1, dueAt };
       });
     },
     remove: (id, ownerId = null) => {

@@ -31,7 +31,11 @@ export async function POST(request, { params }) {
     });
     return NextResponse.json(body, { status, headers: session.headers });
   }
-  const { body, status } = await changeTaskDisposition(session.actor, String(taskId || ''), action);
+  // ② 处置（cancel 等）也可带 expectedVersion：真正的并发保护是 store 原子 CAS，
+  // 客户端带版本时额外校验（陈旧 → 409 demo.version_conflict），不带也不影响原子性。
+  const { body, status } = await changeTaskDisposition(session.actor, String(taskId || ''), action, {
+    expectedVersion: parsed.body.expectedVersion,
+  });
   return NextResponse.json(body, { status, headers: session.headers });
 }
 

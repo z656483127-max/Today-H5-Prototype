@@ -29,6 +29,9 @@ export function storeForOwner(actor) {
       get: (id) => store.tasks.get(id, actor),
       list: (options) => store.tasks.list({ ...options, ownerId: actor }),
       update: (id, patch) => store.tasks.update(id, patch, actor),
+      // 处置轴原子 CAS / 改期 CAS（D-01/D-02）：owner 包装不丢第 4 参，也不允许越权改别人任务。
+      compareAndSetDisposition: (input) => store.tasks.compareAndSetDisposition({ ...input, ownerId: actor }),
+      rescheduleDueAt: (input) => store.tasks.rescheduleDueAt({ ...input, ownerId: actor }),
       remove: (id) => store.tasks.remove(id, actor),
       claimQueued: (input) => store.tasks.claimQueued({ ...input, ownerId: actor }),
     },
