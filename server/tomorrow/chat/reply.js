@@ -539,7 +539,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -579,7 +579,9 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   /* 11b QA 卡 v2 上下文注入（chat/context 读 askStore 后传入的已答/跳过提问提示段）：
      有则追加在引导之后（事实优先级高于风格）；空 = 与旧行为逐字一致。 */
   const askText = typeof askContext === 'string' ? askContext.trim() : '';
-  const guidanceText = [guidance, askText].filter(Boolean).join('\n\n');
+  // 任务视图（chat/context 读任务存储后传入）：与提问记录同级追加；超预算时随引导一起让位（见下方 baseline）
+  const taskText = typeof taskContext === 'string' ? taskContext.trim() : '';
+  const guidanceText = [guidance, askText, taskText].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   const needsTools = intent?.intent === 'task' || intent?.intent === 'document';

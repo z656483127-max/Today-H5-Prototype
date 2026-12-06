@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations } from '@/server/tomorrow/application/extract';
+import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations, withoutKnownFacts } from '@/server/tomorrow/application/extract';
 import { ownerMemory } from '@/server/tomorrow/application/memory';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,8 +51,9 @@ export async function POST(request) {
   }
   const r = await extractFacts({ text: body.text, turn: body.turn || null });
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.capability_disabled', message: r.message }, { status: 503 });
-  if (body.enqueue !== false && Array.isArray(r.facts) && r.facts.length) {
-    const saved = addPending(session.actor, r.facts, { originText: body.text });
+  const fresh = body.enqueue !== false && Array.isArray(r.facts) ? withoutKnownFacts(session.actor, r.facts).facts : [];
+  if (fresh.length) {
+    const saved = addPending(session.actor, fresh, { originText: body.text });
     /* 关系自动抽取：对话里的"我爸/王总/客户"落到既有关系图（L3 同域，不新增层间边） */
     let relationAdds = 0;
     try {

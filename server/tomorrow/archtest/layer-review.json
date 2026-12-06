@@ -1012,7 +1012,7 @@
     "layer": 4,
     "responsibility": "// 事实抽取应用服务（L4）：抽取/锚点核查/待确认候选存取；入口只调本服务。",
     "evidenceLine": 2,
-    "evidence": "export { extractFacts, anchorExtractMeta, addPending, listPending, removePending } from '../readModels/extract.js';"
+    "evidence": "export { extractFacts, anchorExtractMeta, addPending, listPending, removePending, withoutKnownFacts } from '../readModels/extract.js';"
   },
   {
     "file": "server/tomorrow/application/capacity.js",
@@ -1195,6 +1195,13 @@
     "responsibility": "// 记忆槽位（cc 2026-12-06）【shared-contract，纯函数零依赖】——同一件\"关于我\"的事只该有一个当前值。",
     "evidenceLine": 6,
     "evidence": "export const MEMORY_SLOTS = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/taskOpen.js",
+    "layer": "shared-contract",
+    "responsibility": "// 「这件事还没办完吗」的唯一口径（cc 2026-12-06 全链审计）【shared-contract，纯函数零依赖】。",
+    "evidenceLine": 4,
+    "evidence": "export const CLOSED_TASK = new Set(['done', 'completed', 'cancelled', 'canceled', 'archived', 'closed']);"
   },
   {
     "file": "server/tomorrow/memory/fusion.js",

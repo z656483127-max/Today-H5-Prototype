@@ -16,20 +16,74 @@ export function slotsOf(text) {
   return Object.entries(MEMORY_SLOTS).filter(([, d]) => d.re.test(s)).map(([k]) => k);
 }
 
+// 槽位取值（cc 2026-12-06 全链审计）：只判"有没有这个槽"会把同值复述当成更新——
+// 「用户在杭州工作生活」会把旧记忆的城市标成过时，尽管城市没变。取不出值 = null（视为未知，按"可能变了"处理）。
+const VALUE_RE = Object.freeze({
+  name: /(?:我叫|我的名字(?:是|叫)|叫我|用户(?:名|的名字)?叫)([一-龥A-Za-z]{1,6}?)(?=[，,。；;、\s]|就行|$)/u,
+  city: /(?:住在|搬(?:到|去|家到)|定居(?:在)?|现居(?:在)?|在)([一-龥]{2,6}?)(?:市)?(?=上班|工作|生活|做|读书|上学|居住|定居|住|了|[，,。；;]|$)/u,
+  job: /(?:做|当|是)(?:一名|一个|个)?([一-龥A-Za-z]{0,6}(?:经理|工程师|设计师|老师|教师|医生|护士|律师|会计|程序员|产品|运营|销售|学生|研究员|公务员|自由职业))/u,
+  diet: /(减肥|减脂|增肌|吃素|节食|戒糖|控糖|断食|不吃主食)/u,
+});
+
+/** 槽 → 当前值（取不出为 null）。只返回命中的槽。 */
+export function slotValues(text) {
+  const s = String(text ?? '');
+  const out = {};
+  for (const k of slotsOf(s)) {
+    const m = VALUE_RE[k] && s.match(VALUE_RE[k]);
+    out[k] = m && m[1] ? m[1] : null;
+  }
+  return out;
+}
+
+const sameValue = (a, b) => a != null && b != null && a === b;
+
 /**
  * 新说法 vs 旧记忆（Mem0 式判定，规则版）：
  *   - 旧记忆的槽全被新说法覆盖 → 'supersede'（旧的整体失效）；
  *   - 只部分重叠（如旧「我叫小林，在杭州做产品经理」 vs 新「我搬到上海了」）→ 'outdate'（旧的保留，
  *     标出过时的槽，注入/上卡时带一句"以新说法为准"，不丢名字和工作）；
- *   - 无重叠 → null（互不相干）。
+ *   - 无重叠，或重叠的槽新旧值相同（复述，不是更新）→ null。
  */
 export function reconcileSlots(newText, oldText) {
-  const fresh = slotsOf(newText);
-  if (!fresh.length) return null;
-  const old = slotsOf(oldText);
-  const overlap = old.filter((s) => fresh.includes(s));
+  const fresh = slotValues(newText);
+  const freshKeys = Object.keys(fresh);
+  if (!freshKeys.length) return null;
+  const old = slotValues(oldText);
+  const oldKeys = Object.keys(old);
+  const overlap = oldKeys.filter((s) => freshKeys.includes(s) && !sameValue(fresh[s], old[s]));
   if (!overlap.length) return null;
-  return overlap.length === old.length ? { op: 'supersede', slots: overlap } : { op: 'outdate', slots: overlap };
+  return overlap.length === oldKeys.length ? { op: 'supersede', slots: overlap } : { op: 'outdate', slots: overlap };
+}
+
+const FILLER_RE = /用户|本人|自己|我|他|她|的|是|了|已经|目前|现在|一直|在|也|都|和|并且|而且|[，,。．.；;：:、!！?？\s"'“”「」]/gu;
+const norm = (t) => String(t ?? '').replace(FILLER_RE, '');
+
+/**
+ * 候选是否已被现有记忆覆盖（Mem0 的 NOOP；cc 2026-12-06 全链审计）：
+ * 此前候选只和"待确认队列"比原文，不和已确认记忆比——确认过「我叫小林，在杭州做产品经理」后，
+ * 下一句提到工作又冒出「用户是产品经理」「用户在杭州工作生活」让人再确认一遍。
+ *   ① 去掉主语/虚词后，候选正文被某条记忆包含 → 已知；
+ *   ② 候选的每个槽都能在记忆里找到同值（记忆里已标过时的槽不算），且槽以外几乎没有新内容（≤2 字，如「工作生活」的「生活」）→ 已知。
+ * 宁可漏判（多问一次）也不误判（吞掉新信息）。
+ */
+export function isKnownFact(candidateText, memoryFacts = []) {
+  const c = norm(candidateText);
+  if (!c) return false;
+  const facts = (Array.isArray(memoryFacts) ? memoryFacts : []).filter((f) => f && typeof f.text === 'string');
+  if (facts.some((f) => norm(f.text).includes(c))) return true;
+  const cv = slotValues(candidateText);
+  const keys = Object.keys(cv);
+  if (!keys.length || keys.some((k) => cv[k] == null)) return false;
+  const known = {};
+  for (const f of facts) {
+    const stale = new Set(Array.isArray(f.outdatedSlots) ? f.outdatedSlots : []);
+    for (const [k, v] of Object.entries(slotValues(f.text))) if (v != null && !stale.has(k)) (known[k] ||= new Set()).add(v);
+  }
+  if (!keys.every((k) => known[k]?.has(cv[k]))) return false;
+  let rest = String(candidateText);
+  for (const k of keys) rest = rest.replace(MEMORY_SLOTS[k].re, '').replace(cv[k], '');
+  return norm(rest).length <= 2;
 }
 
 /** 注入/上卡用的正文：部分过时的旧记忆加注。 */

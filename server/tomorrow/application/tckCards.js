@@ -11,6 +11,7 @@ import { tckModelPorts } from '../readModels/tckGeneration.js';
 import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.js';
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
+import { isOpenTask } from '../taskOpen.js';
 import { normalizeLabels, ruleLabels } from '../../tck/sources/contract.mjs';
 
 export const MAX_FACT_AGE_DAYS = 14;
@@ -20,7 +21,6 @@ export const FACTS_CAP = 60;            // 判断层一次只看 60 条（与 ca
 export const RESERVED_PER_SOURCE = 10;  // 非对话源（任务/记忆/提问…）每源保底名额，防止被大量新对话挤出窗口
 export const FATIGUE_DAYS = 2;          // 同一素材连续 ≥2 天进过卡、用户都没回应 → 视为"提醒疲劳"，无新进展不再提
 export const GENERATE_DEADLINE_MS = 60_000; // 软截止：过点后不再发起新的模型调用（在途调用照常收尾，计费派发正常结算），未写成的卡落规则模板
-const CLOSED_TASK = new Set(['done', 'completed', 'cancelled', 'canceled', 'archived', 'closed']);
 // 同一 actor 同时只跑一个。挂在 globalThis：路由（打包进 Next 产物）与部署入口的预生成（原生 import）是两份模块实例，必须共用一把锁。
 const running = (globalThis.__tckGenerating ??= new Set());
 
@@ -45,9 +45,8 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
     if (!f || typeof f.id !== 'string' || typeof f.text !== 'string' || !f.text.trim() || skip.has(f.id)) continue;
     const at = Date.parse(f.occurredAt);
     if (f.kind === 'task') {
-      const st = String(f.meta?.status || '').toLowerCase();
-      // 后台作业（非 plan 类）跑完 = 事已办完；plan 类 succeeded 只是"草案已建成待办"，仍是要办的事（cc 2026-12-06 真机）
-      if (CLOSED_TASK.has(st) || f.meta?.completedAt || (f.meta?.taskType && f.meta.taskType !== 'plan' && (st === 'succeeded' || st === 'failed'))) continue;
+      // 未完成口径与对话出口共用（taskOpen.js）：后台作业跑完=办完；plan 类 succeeded=已建成的待办，仍要办
+      if (!isOpenTask(f.meta)) continue;
       const due = f.meta?.dueAt ? localTimeText(f.meta.dueAt) : '';
       out.push({ ...f, text: '任务：' + clip(f.text, 400) + (due ? '（截止 ' + due + '）' : '') });
       continue;
