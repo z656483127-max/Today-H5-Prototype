@@ -139,13 +139,14 @@ export default function Card() {
  * @param {{ topic, facts, id, nowText?, llm?, dispatchFor?:(phase)=>any, signal?, build?, nodePaths? }} input（每次模型调用一个新派发，调用后 finish）
  * @returns {{ ok:true, hash, zip, manifest, basis:'model'|'template', attempts, errors? } | { ok:false, stage, errors }}
  */
-export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispatchFor = null, signal, build = buildTckb, nodePaths } = {}) {
+export async function writeTckCard({ topic, facts = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths } = {}) {
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
   const material = used.length ? used : facts.slice(0, 6);
   const errors = [];
   let access = llm;
   let messages = buildWritePrompt({ topic, facts: material, nowText });
-  for (let attempt = 1; access && attempt <= 2; attempt++) {
+  // 软截止：过点不再发起新的模型调用（在途调用照常收尾，计费派发正常结算），直接落规则模板卡
+  for (let attempt = 1; access && attempt <= 2 && !(deadlineAt && Date.now() >= deadlineAt); attempt++) {
     let res; let dispatch = null;
     try { dispatch = dispatchFor ? dispatchFor('card:' + attempt) : null; res = await access.complete({ messages, temperature: 0.7, maxTokens: 3000, dispatch, signal }); }
     catch (e) { errors.push('model:' + e.message); break; }
@@ -177,13 +178,13 @@ export async function starterCard({ id = 'card.tck.starter', build = buildTckb, 
   return build(templateSource({ topic, facts: [] }), { id, ...(nodePaths ? { nodePaths } : {}) });
 }
 
-export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal, deadlineAt = null } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
-  const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, recent, slot, nowText, llm: topicLlm || llm, dispatchFor, signal });
+  const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, recent, slot, nowText, llm: topicLlm || llm, dispatchFor, signal, deadlineAt });
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
-    const r = await writeTckCard({ topic, facts: allowed, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, nodePaths });
+    const r = await writeTckCard({ topic, facts: allowed, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, deadlineAt, nodePaths });
     return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors }
       : { topic, ok: false, errors: r.errors };
   }));

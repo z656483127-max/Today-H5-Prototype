@@ -51,7 +51,9 @@ export function ruleTopics(feedItems = [], facts = []) {
 
 
 export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos = [], pins = [], recent = [], slot = null }) {
-  const avoidShown = avoid.filter((a) => a.action !== 'fatigue'); // 疲劳素材只走硬闸（素材已剔除），不进 prompt
+  // 进 prompt 的历史标题同样过禁忌（昨天的卡标题可能正是现在的禁忌话题）
+  const avoidShown = avoid.filter((a) => a.action !== 'fatigue' && !hitsTaboo(a.title, taboos)); // 疲劳素材只走硬闸（素材已剔除），不进 prompt
+  recent = recent.filter((r) => r?.title && !hitsTaboo(r.title, taboos));
   const pinText = pins.filter((p) => p?.title && !hitsTaboo(p.title + ' ' + (p.why || ''), taboos)).slice(0, 3);
   const tabooText = taboos.map((t) => clip(typeof t === 'string' ? t : t?.text, 30)).filter(Boolean).slice(0, 30);
   const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => `[${f.id}] (${f.kind || f.source}${f.occurredAt ? ' · ' + f.occurredAt.slice(0, 16).replace('T', ' ') : ''}) ${clip(f.text, MAX_FACT_CHARS)}`);
@@ -67,13 +69,13 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 1. 宁少勿多；没有值得说的就返回空数组。
 2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
 3. "助手："开头的素材是建议，不代表用户已决定；title 是一句判断（≤20 字），不是标签；why 说清为什么今天值得说（≤60 字）。
-只输出 JSON：{"topics":[{"title":"","why":"","kind":"unresolved|commitment|recurring|changed","factIds":["..."]}]}` },
+${pins.length ? '4. 如果某件事就是"用户要求每天都看的主题"之一，pinned 填 true，否则 false。\n' : ''}只输出 JSON：{"topics":[{"title":"","why":"","kind":"unresolved|commitment|recurring|changed","factIds":["..."]${pins.length ? ',"pinned":false' : ''}}]}` },
     { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey ? '（' + r.dayKey.slice(5) + '）' : '')).join('\n') : ''}\n\n## 素材\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];
 }
 
 /** ③ 校验模型输出：只保留引用了真实素材的题目。 */
-export function validateTopics(raw, { facts, feedItems }) {
+export function validateTopics(raw, { facts, feedItems, pinned = false }) {
   const known = new Set([...facts.map((f) => f.id), ...feedItems.map((i) => 'task:' + i.id)]);
   const arr = Array.isArray(raw?.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
   const out = []; const dropped = [];
@@ -83,7 +85,7 @@ export function validateTopics(raw, { facts, feedItems }) {
     if (!title || !ids.length) { dropped.push({ title, reason: ids.length ? 'no_title' : 'no_valid_fact' }); continue; }
     const taskRef = ids.find((x) => x.startsWith('task:'));
     out.push({ id: 'model:' + out.length, title, why: clip(t.why, 120), kind: ['unresolved', 'commitment', 'recurring', 'changed'].includes(t.kind) ? t.kind : 'unresolved',
-      factIds: [...new Set(ids)], ...(taskRef ? { taskId: taskRef.slice(5) } : {}), basis: 'model' });
+      factIds: [...new Set(ids)], ...(taskRef ? { taskId: taskRef.slice(5) } : {}), ...(pinned && t.pinned === true ? { pinned: true } : {}), basis: 'model' });
   }
   return { topics: out, dropped };
 }
@@ -99,11 +101,12 @@ function parseJson(content) {
  * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatchFor?:(phase:string)=>any, signal?:AbortSignal }} input
  * dispatchFor：每次模型调用新建一个计费派发（providerDispatch 同一派发内同 phase 不可二次调用），调用后 finish() 结算。
  */
-export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, dispatchFor = null, signal } = {}) {
+export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, dispatchFor = null, signal, deadlineAt = null } = {}) {
   const gated = gateInputs({ facts, feedItems, taboos, avoid });
   // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由兜底路径进卡
   const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), gatedFacts: gated.facts, model: { ok: false, code } });
   if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], gatedFacts: [], model: { ok: false, code: 'no_input' } };
+  if (deadlineAt && Date.now() >= deadlineAt) return fallback('deadline'); // 软截止：过点不再发起模型调用
   let access = llm;
   if (!access) { try { access = await import('./modelAccess.js'); } catch { return fallback('model_unavailable'); } }
   let res; let dispatch = null;
@@ -115,7 +118,7 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
   if (res.mocked) return fallback('model_mocked');
   const parsed = parseJson(res.content);
   if (!parsed) return fallback('model_bad_json');
-  const v = validateTopics(parsed, gated);
+  const v = validateTopics(parsed, { ...gated, pinned: pins.length > 0 });
   // 禁忌复核（模型可能换说法绕开字面过滤；题目字面命中禁忌一律丢弃）
   v.topics = v.topics.filter((t) => { const hit = hitsTaboo(t.title + ' ' + (t.why || ''), taboos); if (hit) v.dropped.push({ title: t.title, reason: 'taboo' }); return !hit; });
   // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才兜底
