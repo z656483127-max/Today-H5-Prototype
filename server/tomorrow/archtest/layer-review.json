@@ -1335,5 +1335,12 @@
     "responsibility": "// 卡片反馈 → 任务处置（cc 2026-12-06）【应用服务 L4】。",
     "evidenceLine": 6,
     "evidence": "import { changeTaskDisposition } from './tasks.js';"
+  },
+  {
+    "file": "server/tomorrow/chat/digest.js",
+    "layer": "shared-contract",
+    "responsibility": "// M1 对话压缩（cc 2026-12-06）：窗口外旧轮 → 「前情」摘要（纯规则、零模型、零 IO）。",
+    "evidenceLine": 9,
+    "evidence": "export const DIGEST_MAX_CHARS = 600;"
   }
 ]

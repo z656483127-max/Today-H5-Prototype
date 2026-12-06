@@ -179,6 +179,7 @@
     "server/tomorrow/rule-entry.test.mjs",
     "server/tomorrow/plan-split.test.mjs",
     "server/tomorrow/spoken-done.test.mjs",
+    "server/tomorrow/chat-digest.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
@@ -491,6 +492,7 @@
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chain-balance.test.mjs": "cabaa606115bbc2770385d1a17fbf2be7fc339941ed2371eb72a3e412d99939f",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
+    "server/tomorrow/chat-digest.test.mjs": "bd47749417acaedea0abf1ceb922668a1910ca5f16f10e582a75a4df651c84d2",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
     "server/tomorrow/chat-tool-loop.test.mjs": "56560beaf2d11bef268df09c4469e577e0fc0a7b935a52b77a4a41549caa2231",
@@ -739,5 +741,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3140
+  "cases": 3145
 }

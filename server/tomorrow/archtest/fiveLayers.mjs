@@ -113,6 +113,8 @@ additions.set('server/tomorrow/taskSalience.js', 'shared-contract');
 additions.set('server/tomorrow/application/cardTaskSync.js', 4);
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
 additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
+// cc 2026-12-06 M1 对话压缩：窗口外旧轮 → 前情摘要（纯函数）
+additions.set('server/tomorrow/chat/digest.js', 'shared-contract');
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }

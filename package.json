@@ -207,6 +207,7 @@
     "server/tomorrow/rule-entry.test.mjs",
     "server/tomorrow/plan-split.test.mjs",
     "server/tomorrow/spoken-done.test.mjs",
+    "server/tomorrow/chat-digest.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
