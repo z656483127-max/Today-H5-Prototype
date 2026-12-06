@@ -197,3 +197,23 @@ DSH 做 ⑪⑫ 期间 cc 接手了后端，**④ memory/task 源仍归 DSH**（t
 - 全量 p5：2875 例 2874 过、0 失败、1 跳过（既有 Windows 专属用例，Linux 下跳过，非本轮引入）；archtest 16/16；`npm ci` 按 lock 安装成功（lock 无改动）。
 
 **新 env**（已登记）：`TCK_CARD`、`TCK_DAILY_LIMIT`、`TOMORROW_TCK_DIR`、`TCK_SOURCE_CONVERSATION`。`next.config.mjs` 已加 `serverExternalPackages`（esbuild / tailwind / lightningcss / acorn）。
+
+## 十、P0 合并完成（2026-12-06，cc）
+
+**合并口径**：DSH 的三源 / 卡包存储 / 三接口 / 页面接入全部保留；cc 重复实现的 `collect/facts`、`tckStore.js` 与 cc 版三接口删除；DSH 的占位生成缝 `server/tck/generate.mjs` 由 ⑩ 主流程替换（第九节作废，以本节为准）。
+
+**⑩ 接入点**：`POST /api/tomorrow/tck/generate` → `application/tckCards.generateTodayTckCards`（L4）：
+DSH 三源 `collectFacts` → **分类**（对话加"用户：/助手："前缀、助手短摘、去 14 天前、去已完成任务、新→旧）→ AI 选题（经 `readModels/tckGeneration` L3 → `judge/cardTopics` L2）→ AI 写卡 → 事实核对 → 闸门 → 打包 → DSH 存储（同批 `batchId`，今天页只展示最新一批）。同步返回 `{object:'tckCards', items, topicBasis, quota}`；无素材/无题 422、超限 429（不调模型）、同人并发 409。
+
+**cc 对 DSH 代码的改动（请知悉）**
+1. `server/tck/store/index.mjs`：`save` 增可选 `batchId`、`meta`（why/kind/basis/taskId）；`list` 有批次时只返回最新一批；同时刻写入按写入顺序排序。DSH 原测试全过。
+2. `server/tck/feature.mjs`：本地日改按业务时区（`businessDayKey`，默认 Asia/Shanghai）——服务器 UTC 时原口径会早 8 点才换日。
+3. `public/tck/today-tck.js`：**取包改为自己带会话头取 ArrayBuffer 再交宿主**（原 `url` 方式在演示会话模式下 401）；今天还没卡时**自动生成一次**（每浏览器每天一次，显示"正在整理今天的事…"）。测试环境不注入 `fetchBundle/requestGenerate` 时行为与原来一致。
+4. 生成路由与 `tck-routes.test.mjs` 两个 generate 用例按新口径重写；删除 `server/tck/generate.mjs` 与其测试。
+5. archtest：删除账本里 4 条 `generate/tckCard → judge/*` 跨级边（已由 L3 端口消除，只减不增）。
+
+**验证**：全量 p5 2904 例（Linux 下 2903 过 + 1 例 Windows 专属跳过）；archtest 16/16；真 Next 服务 + 真 DeepSeek + 真页面（iPhone 13 视口，Playwright）：打开今天页 → 自动生成 3 张卡（约 7 秒）→ 3 包 200 → 渲染正常 → 点按钮切到对话页并填入追问。
+
+**部署开关**：`TCK_CARD=1`、`REAL_MODEL_ENABLED=1`、`DEEPSEEK_API_KEY`（不提交）、`TCK_DAILY_LIMIT`（按"卡片张数"计，默认 12 ≈ 4 次生成）。Docker（Alpine/musl）下 esbuild 与 Tailwind 原生包未实测，部署后先调一次 generate 看日志。
+
+**已知债务（P1）**：`server/tck/sources`、`server/tck/store` 目前登记为 external-domain，逻辑上属于采集刀/存储刀，P1 拆页时归位到 `server/tomorrow/` 对应层并纳入跨级检查。
