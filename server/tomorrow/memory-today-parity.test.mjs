@@ -85,15 +85,52 @@ test('M6 Today 官方记忆测试四步：告偏好 → 新对话不提 → 问�
   assert.doesNotMatch(ask('fresh-conv-3', 'turn-c'), /过敏/);
 });
 
-// 交叉验证发现（cc 2026-12-06，未改，待拍板）：抽取给候选打的 domain 在确认入库时被 save() 丢掉；
-// 但若直接补上，同分类里「你确认的」与「你说的」混在一组 → 夜间压缩按冻结契约整轮拒跑（unsafe_plan），
-// 刷新/过期/推断也一起停。须先改「不兼容就跳过该组、而非整轮拒」的冻结契约（b4-review-nightly / batch4-nightly-extra）。
-test('现状锁定：同主题混入不同确定度时，夜间整轮拒跑（已知问题，待拍板后改契约）', () => {
+// cc 2026-12-06 按 Today 原版机制改：混合确定度的同主题组原样跳过（标 truncated），其余照常，不再整夜停摆。
+test('夜间：同主题混入不同确定度 → 该组跳过不合并，其余（刷新/推断）照常，回执诚实标 truncated', () => {
   const actor = 'mixed-owner';
   const store = createMemoryStore({ now: () => NOW });
   store.save(actor, { text: '每周三打羽毛球', scope: 'theme', theme: '运动', certainty: 'confirmed' });
   for (const t of ['喜欢跑步', '喜欢游泳', '喜欢爬山']) store.save(actor, { text: t, scope: 'theme', theme: '运动' });
-  assert.equal(runNightlyReflection({ actor, now: NOW + 2, window: 'night' }).code, 'nightly.unsafe_plan');
+  const r = runNightlyReflection({ actor, now: NOW + 2, window: 'night' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.run.build.truncated, true);
+  assert.equal(r.run.build.compressed, 0);
+  assert.deepEqual(r.run.build.skipped.map((x) => x.reason), ['incompatible_group']);
+  const left = JSON.parse(fs.readFileSync(process.env.TOMORROW_MEMORY_PATH, 'utf8')).facts.filter((f) => f.actor === actor);
+  assert.equal(left.length, 4, '一条都不删');
+});
+
+test('夜间：一组不安全不拖累别组——干净的组照常压缩', () => {
+  const actor = 'mixed-two';
+  const store = createMemoryStore({ now: () => NOW });
+  store.save(actor, { text: '每周三打羽毛球', scope: 'theme', theme: '运动', certainty: 'confirmed' });
+  for (const t of ['喜欢跑步', '喜欢游泳', '喜欢爬山']) store.save(actor, { text: t, scope: 'theme', theme: '运动' });
+  for (const t of ['爱吃辣', '爱吃面', '爱喝茶', '爱吃鱼', '爱吃饺子']) store.save(actor, { text: t, scope: 'theme', theme: '饮食' });
+  const r = runNightlyReflection({ actor, now: NOW + 3, window: 'night' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.run.build.compressed, 2, '饮食组照常并入');
+  assert.equal(r.run.build.skipped.length, 1, '只跳过运动组');
+});
+
+test('分类→存储：确认抽取候选时 domain 随事实入库；全局事实能按分类整理，混确定度的组跳过不拖累', async () => {
+  const actor = 'domain-owner';
+  const { addPending } = await import('./extractStore.js');
+  const { saveSubmittedFact } = await import('../store/memoryFacts.js');
+  const store = createMemoryStore({ now: () => NOW });
+  assert.ok(addPending(actor, [{ text: '每周三晚上打羽毛球', scope: 'global', subject: 'self', domain: '运动' }], { originText: 'x' }).ok);
+  const r = saveSubmittedFact(store, actor, { text: '每周三晚上打羽毛球', scope: 'global', subject: 'self',
+    certainty: 'confirmed', source: '对话抽取 · 你确认的' }, { id: undefined, project: false });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.fact.domain, '运动', '候选的分类没丢');
+  for (const t of ['喜欢跑步', '喜欢游泳', '喜欢爬山']) assert.ok(store.save(actor, { text: t, scope: 'global', domain: '运动' }).ok);
+  for (const t of ['爱吃辣', '爱吃面', '爱喝茶', '爱吃鱼']) assert.ok(store.save(actor, { text: t, scope: 'global', domain: '饮食' }).ok);
+  const run = runNightlyReflection({ actor, now: NOW + 4, window: 'night' });
+  assert.equal(run.ok, true, JSON.stringify(run));
+  assert.equal(run.run.build.compressed, 1, '饮食（全局 + 分类）照常整理');
+  assert.equal(run.run.build.skipped.length, 1, '运动组确认/随口混在一起 → 跳过不合并');
+  // 编辑时不传 domain 不会把分类抹掉
+  const edited = store.save(actor, { factId: r.fact.factId, version: r.fact.version, text: '每周三晚上打羽毛球（新球馆）', scope: 'global' });
+  assert.equal(edited.fact.domain, '运动');
 });
 
 test('M5 记忆 300 条：注入有硬闸不爆、省略如实上报；埋在常驻外的那条问到时能检索回来（Today 检索式注入）', () => {

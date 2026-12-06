@@ -465,7 +465,7 @@
     "server/tomorrow/b4-review-automation.test.mjs": "f1598652fda47ca2d7bbd651a2c95f74650ae152cd1cacf9731333cbf95415d4",
     "server/tomorrow/b4-review-delete.test.mjs": "bcfa7e6569e55bb4c9fba847de2611fd6b36ea5716552fb0763658565fe0db13",
     "server/tomorrow/b4-review-memory.test.mjs": "60b6a97806916629ec36d653c6792b146d67df3a8cc75aaf3c1d6485853b2902",
-    "server/tomorrow/b4-review-nightly.test.mjs": "03daf9663d743f58e3eea75b3e388c852ef2b1241d7af95be399a67a28b444bc",
+    "server/tomorrow/b4-review-nightly.test.mjs": "fbf9f4a7b41f5f88f79223ca7b7e8d357967b840a97a19204918fb876a4080f7",
     "server/tomorrow/b4-review-profile-events.test.mjs": "6cc6491610bd33a87958177ec5215f9df308aec4790d1cbc66913adaf4170820",
     "server/tomorrow/batch2-wiring.test.mjs": "db1340f34103c404e686cdc2439195fbd4a32e46a394792be0851be3b26b18ff",
     "server/tomorrow/batch3-brake-integration.test.mjs": "28613f081889993bc9ce62bb4f959de1bdc327629552d09d17e934c2de7d054c",
@@ -475,7 +475,7 @@
     "server/tomorrow/batch3-timing-extra.test.mjs": "650ca8a321f6eef0a5f67e054c78f3ec2374996226885091baf78156cee417e4",
     "server/tomorrow/batch4-automation-extra.test.mjs": "4ba2ac49d3481ae387bc98278c8fdc197eae07f793f2dcc6efba7c9336ce645a",
     "server/tomorrow/batch4-memory-extra.test.mjs": "1c254b6ff290ef69337fec7c0c97eaafaba916af0d4ce29a16cad1e818db1f64",
-    "server/tomorrow/batch4-nightly-extra.test.mjs": "e4c0ae49f8ee710effb2a4958b238ddf9a6499599b31269fc0c00e326c2a0f9d",
+    "server/tomorrow/batch4-nightly-extra.test.mjs": "eb77b3f59128d16fef8fd619f466c1aa1410c591788749f9a76f561fe1268225",
     "server/tomorrow/batch4-profile-ports.test.mjs": "a91ebc204da929a721de10028d1dafa8e1ad9959a3028105334584cc6e07a467",
     "server/tomorrow/billing-provider.test.mjs": "e60bcef651ac86488c03f3333c621e42e83afd3588988deb4456bf4aefba3b8d",
     "server/tomorrow/billing.test.mjs": "d404735538a2d47e575e2533519c838fbbfbb5d9382f07ae51dac755ce560eee",
@@ -641,7 +641,7 @@
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "e044e3e67c49e1e0dc3924d55f23e5e5a8edc15e0034ad7203920b8241e4c42c",
-    "server/tomorrow/memory-today-parity.test.mjs": "e2e8d84c5b72eebcf3ef0fbf0769425c496c684478a40b80e11aaf5adef1bba8",
+    "server/tomorrow/memory-today-parity.test.mjs": "3ae365bfdaabbfc8d44de0c5ab3d009da5e2e1785eb63d3611a86aa97ea24bb2",
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
     "server/tomorrow/memory/inject.test.mjs": "d9c1a7501bd02ce6a9e78df9604f245273cc42e4806397506468640a49ec27b6",
@@ -757,5 +757,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3218
+  "cases": 3220
 }

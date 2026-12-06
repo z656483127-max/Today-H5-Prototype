@@ -1,4 +1,4 @@
-import { confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
+import { candidateDomain, confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
 import { deleteEvent, recordEvent } from '../tomorrow/events/record.js';
 import { projectCurrentMemory, withMemoryProjection } from '../tomorrow/memory/projection.js';
 import { candidatePipelineEnabled } from '../tomorrow/candidatePipeline.js';
@@ -18,7 +18,7 @@ export function projectWrittenFact(store, actor, result, priorFact) {
 }
 
 export function saveSubmittedFact(store, actor, input, {id, project}) {
-  const result = confirmExtracted(actor,input) || store.save(actor,{...input,factId:id});
+  const result = confirmExtracted(actor,input) || store.save(actor,{...input,domain:input.domain ?? candidateDomain(actor,input),factId:id});
   return project && result.ok && result.fact && !result.duplicate ? projectWrittenFact(store,actor,result) : result;
 }
 

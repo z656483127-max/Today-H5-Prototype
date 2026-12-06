@@ -27,6 +27,17 @@ export function confirmExtracted(actor, input) {
   }
 }
 
+// cc 2026-12-06 分类→存储断点（按 Today 原版：记忆带「来源 / 主题 / 时间」三层标签）：抽取给候选打了 domain，
+// 确认入库时却被丢掉 → 夜间按分类整理、注入索引分组、发现层主题都拿不到全局事实的分类。确认时从候选把分类带上。
+export function candidateDomain(actor, input) {
+  if (!input || input.source !== '对话抽取 · 你确认的') return null;
+  try {
+    const c = listPending(actor, {limit:100}).find(item => item.text === input.text && item.scope === input.scope &&
+      item.subject === input.subject && (!input.candidateId || item.id === input.candidateId));
+    return c && typeof c.domain === 'string' && c.domain.trim() ? c.domain.trim() : null;
+  } catch { return null; }
+}
+
 export function injectableFacts(actor, items) {
   const rules = createSuppressionStore().list(actor, {includeRevoked:false}).active;
   const blocked = new Set(rules.filter(r => r.scope === 'theme').map(r => r.topic));

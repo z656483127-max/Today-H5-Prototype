@@ -134,12 +134,19 @@ function compatible(first, extra) {
     (first.type || 'fact') === (extra.type || 'fact') && keys.every(key => first[key] === extra[key]);
 }
 
+// 夜间执行（cc 2026-12-06 按 Today 原版机制改）：build_up_memory 是独立任务、分组处理、缺失诚实标记（truncated），
+// 不因一处数据不齐就整夜停摆。此前任一组「确认 / 随口说」混在一起、或某条否定事实到期，整轮 unsafe_plan →
+// 刷新、过期、推断全停，而且每晚都停。现在：不安全的那一组 / 那一条原样跳过（不合并、不删、不洗白否定依据），
+// 记进 skipped 并标 truncated，其余照常执行。安全底线不变：否定事实永不被移除或并入，过期正文不复活，
+// 不同归属 / 来源 / 有效期 / 确定度不互相合并，超长不截断原文。
 function executePlan(state, actor, now, plan) {
   const before = owned(state, actor);
-  const expire = new Set(plan.expire), compress = new Set(plan.compress), refresh = new Set(plan.refresh);
-  if (before.some(fact => fact.certainty === 'denied' && (expire.has(fact.factId) || compress.has(fact.factId)))) {
-    return fail('unsafe_plan', '计划会移除否定依据，需先由用户明确纠正，未执行');
-  }
+  const skipped = [];
+  const deniedIds = new Set(before.filter(fact => fact.certainty === 'denied').map(fact => fact.factId));
+  const expire = new Set(plan.expire.filter(id => !deniedIds.has(id)));
+  for (const id of plan.expire) if (deniedIds.has(id)) skipped.push({ factId: id, reason: 'denied_kept' });
+  const refresh = new Set(plan.refresh);
+  const compress = new Set();
   const next = new Map(before.map(fact => [fact.factId, copy(fact)]));
   const affirmedIds = new Set(currentAffirmedFacts(before).map(fact => fact.factId));
   const changed = new Map();
@@ -147,28 +154,37 @@ function executePlan(state, actor, now, plan) {
   for (const fact of before) {
     const topic = String(fact.theme || fact.domain || '').trim();
     if (topic) { if (!groups.has(topic)) groups.set(topic, []); groups.get(topic).push(fact); }
-    if (refresh.has(fact.factId) && !expire.has(fact.factId) && !compress.has(fact.factId)) {
+  }
+  const planned = new Set(plan.compress);
+  for (const [topic, group] of groups) {
+    if (group.length <= MAX_PER_TOPIC) continue;
+    const first = group[0];
+    // Expired text must not be copied into a fresh fact and thereby revived.
+    const extras = group.slice(MAX_PER_TOPIC).filter(extra => planned.has(extra.factId) && !expire.has(extra.factId));
+    if (!extras.length) continue;
+    const unsafe = group.some(fact => deniedIds.has(fact.factId)) || expire.has(first.factId) || !affirmedIds.has(first.factId) ||
+      extras.some(extra => !affirmedIds.has(extra.factId) || !compatible(first, extra));
+    const merged = [first.text, ...extras.map(extra => extra.text)].join('；');
+    if (unsafe || merged.length > 1000) {
+      skipped.push({ topic, reason: unsafe ? 'incompatible_group' : 'merged_too_long', factIds: extras.map(extra => extra.factId) });
+      continue;
+    }
+    const target = next.get(first.factId);
+    let evidenceAt = memoryEvidenceAt(state, first);
+    for (const extra of extras) {
+      if (evidenceAt !== memoryEvidenceAt(state, extra)) evidenceAt = null;
+      compress.add(extra.factId);
+    }
+    target.text = merged;
+    target.evidenceAt = evidenceAt;
+    changed.set(first.factId, 'nightly_compress');
+  }
+  for (const fact of before) {
+    if (refresh.has(fact.factId) && changed.get(fact.factId) === 'nightly_compress') next.get(fact.factId).lastRefreshedAt = now;
+    if (refresh.has(fact.factId) && !expire.has(fact.factId) && !compress.has(fact.factId) && !changed.has(fact.factId)) {
       next.get(fact.factId).lastRefreshedAt = now;
       next.get(fact.factId).evidenceAt = memoryEvidenceAt(state, fact);
       changed.set(fact.factId, 'nightly_refresh');
-    }
-  }
-  for (const group of groups.values()) {
-    if (group.length <= MAX_PER_TOPIC) continue;
-    const first = group[0];
-    for (const extra of group.slice(MAX_PER_TOPIC)) {
-      // Expired text must not be copied into a fresh fact and thereby revived.
-      if (expire.has(extra.factId)) continue;
-      if (expire.has(first.factId) || !affirmedIds.has(first.factId) || !affirmedIds.has(extra.factId) || !compatible(first, extra)) {
-        return fail('unsafe_plan', '压缩依据的归属、有效期或事实性质不一致，需人工核对，未执行');
-      }
-      const target = next.get(first.factId);
-      const merged = target.text + '；' + extra.text;
-      if (merged.length > 1000) return fail('unsafe_plan', '压缩后正文超过记忆长度上限，未截断原文，未执行');
-      const previousTime = changed.get(first.factId) === 'nightly_compress' ? target.evidenceAt : memoryEvidenceAt(state, first);
-      target.evidenceAt = previousTime === memoryEvidenceAt(state, extra) ? previousTime : null;
-      target.text = merged;
-      changed.set(first.factId, 'nightly_compress');
     }
   }
   const removed = new Set([...expire, ...compress]);
@@ -184,7 +200,7 @@ function executePlan(state, actor, now, plan) {
   }
   state.facts = state.facts.flatMap(fact => fact.actor !== actor ? [fact] : removed.has(fact.factId) ? [] : [next.get(fact.factId)]);
   if (state.histories) state.histories = state.histories.filter(row => row.actor !== actor || !removed.has(row.factId));
-  return { ok: true, built };
+  return { ok: true, built, skipped, expired: [...expire], compressed: [...compress] };
 }
 
 export function runNightlyReflection(input = {}) {
@@ -218,12 +234,13 @@ export function runNightlyReflection(input = {}) {
       // M2（cc 2026-12-06）：对齐 Today build_up_memory —— 记忆构建是独立任务，回执带可追溯元数据：
       // taskType + 本次处理量 + 构建后记忆 Markdown 快照的 sha256（同一份事实可复算，exportedAt 固定为 now）。
       const afterFacts = owned(state, actor);
-      const build = { taskType: 'build_up_memory', factsSeen: before.length, expired: plan.expire.length,
-        compressed: plan.compress.length, refreshed: plan.refresh.length, inferred: inference ? 1 : 0, truncated: false,
+      const build = { taskType: 'build_up_memory', factsSeen: before.length, expired: result.expired.length,
+        compressed: result.compressed.length, refreshed: plan.refresh.length, inferred: inference ? 1 : 0,
+        truncated: result.skipped.length > 0, skipped: result.skipped,
         memorySha256: createHash('sha256').update(renderMemoryMarkdown(afterFacts, { actor, exportedAt: new Date(now).toISOString() })).digest('hex') };
       const run = { id: 'nightly-' + randomUUID(), window, startedAt: now, finishedAt: now,
         built: result.built, rollbackToken: 'rollback-' + randomUUID(), build };
-      const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);
+      const touched = new Set([...result.expired, ...result.compressed, ...run.built.map(row => row.factId)]);
       const after = owned(state, actor), afterHistories = histories(state, actor);
       const changed = row => touched.has(row.factId);
       const record = { actor, key, status: 'committed', run, ...(inference ? { inferenceId: inference.factId } : {}),
