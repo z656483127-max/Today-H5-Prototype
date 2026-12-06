@@ -11915,6 +11915,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(S.activeConv === convId && !ctl.signal.aborted){ showToast(loopWarnText(warnData)); }
         }
         else if(ev === "loop.round"){ /* ④ 已识别：每轮工具执行边界（round/maxTurns/tools），不产生 UI */ }
+        else if(ev === "task.completed"){
+          /* ⑫ 聊天里标完成（后端盖戳 {taskId,name,via}）：刷新任务页 + 今天页，卡片/任务跟着变 */
+          refreshMain(["page-tasks","page-today"]);
+        }
         else if(ev === "handoff"){
           /* 卡 D1：工具轮决定交接 → 服务端换 agent 上下文重跑。挂「已交接给 <to 中文名>」轻提示；
              后续正文照常经 message.delta 流式渲染。 */

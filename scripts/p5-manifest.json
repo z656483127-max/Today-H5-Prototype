@@ -434,7 +434,7 @@
     "server/tck/store/store.test.mjs": "24ff35a285c991aafba41a9e588277927e1d7480c55a292d79bc63a8f153df84",
     "server/tck/tck-routes.test.mjs": "66d59b2e285209074c4fd0a26595cfa54ebeb6cd78f8a220545009b8e4530eff",
     "server/tck/tck.test.mjs": "7ba15e0f8696b64e4a0d5fa7a08a052950e989b1dd8de131050665f94b1e492c",
-    "server/tck/today-tck.test.mjs": "68902f687865397c4a67151ffed9af2476fca4e196f7a90690a2829514575ec5",
+    "server/tck/today-tck.test.mjs": "82ae9b7e4665f3e11c6f27126bf620a30d8fdc16a5284c7663ec6da5c7fcf2ca",
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
@@ -751,5 +751,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3195
+  "cases": 3199
 }

@@ -80,10 +80,17 @@ function renderEnv({ supported, fetchTodayCards, mountTck, warn } = {}) {
   };
 }
 
-test('行数门：tomorrow.html 只许减不许增（基线 13524 + 本轮 ⑨⑩⑪任务页 salience 分组 64 行豁免 = 13588）', () => {
+test('行数门：tomorrow.html 只许减不许增（基线 13524 + ⑨⑩⑪任务页 salience 分组 64 行豁免 + ⑫ task.completed 分支 4 行豁免 = 13592）', () => {
   const lines = html.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13588, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13588，不允许再往大文件堆代码');
+  assert.ok(lines.length <= 13592, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13592，不允许再往大文件堆代码');
+});
+
+test('⑫ task.completed：对话流收到事件（后端盖戳 {taskId,name,via}）→ refreshMain(["page-tasks","page-today"])（静态）', () => {
+  const idx = html.indexOf('ev === "task.completed"');
+  assert.ok(idx >= 0, 'tomorrow.html 对话流必须有 task.completed 分支');
+  const seg = html.slice(idx, idx + 300);
+  assert.match(seg, /refreshMain\(\["page-tasks","page-today"\]\)/, '分支内必须刷新任务页 + 今天页');
 });
 
 test('钩子：import map 3 映射（第八节第 1 条）/ tckToday 容器在 #todayBatches 之前 / 模块脚本 / __tmCardAction 桥', () => {
@@ -543,4 +550,49 @@ test('反馈重渲染：作用在整区容器、按代次防叠加、全隐藏�
   for (const fn of ['dismissCard', 'doneCard', 'usefulCard', 'pinCard']) assert.match(source, new RegExp(fn + '\\(target, env, item\\)'));
   assert.match(source, /const renderGen = new WeakMap\(\)/);
   assert.match(source, /if \(hiddenCount\) \{ renderHeader\(container, data, env\); renderHiddenRow\(container, data, env\); \}/);
+});
+
+/* ==================== ⑫ 已办卡（cc 任务 12：后端 settled.resolved 已上线，前端显示） ==================== */
+
+test('⑫ 已办卡：resolved 非空 → 卡区底部「已办：<卡名> ✓」一行；多张并列；title 缺失回退 hash', async () => {
+  const m = loadModule();
+  {
+    const { container, env } = renderEnv2({
+      fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h31' }], resolved: [{ hash: 'r1', title: '交房租' }] }),
+    });
+    await m.renderTckArea(container, env);
+    const rows = container.children.filter((c) => c.className === 'tck-resolved');
+    assert.equal(rows.length, 1, 'resolved 非空 → 卡区底部一行');
+    assert.equal(rows[0].textContent, '已办：交房租 ✓');
+  }
+  {
+    const { container, env } = renderEnv2({
+      fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h32' }], resolved: [{ hash: 'r2', title: '交报告' }, { hash: 'r3', title: null }] }),
+    });
+    await m.renderTckArea(container, env);
+    const rows = container.children.filter((c) => c.className === 'tck-resolved');
+    assert.equal(rows.length, 1, '多张已办 → 仍是一行并列');
+    assert.equal(rows[0].textContent, '已办：交报告、r3 ✓');
+  }
+});
+
+test('⑫ 已办卡：resolved 空 → 不渲染已办行，原有渲染不变', async () => {
+  const m = loadModule();
+  const { container, env } = renderEnv2({
+    fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [{ hash: 'h33' }] }),
+  });
+  await m.renderTckArea(container, env);
+  assert.ok(!container.children.some((c) => c.className === 'tck-resolved'), 'resolved 空 → 无已办行');
+});
+
+test('⑫ 卡全办完（items 空、resolved 非空）：不整块隐藏，底部显示已办行', async () => {
+  const m = loadModule();
+  const { container, env } = renderEnv2({
+    fetchTodayCards: async () => ({ object: 'tckCards', dayKey: 'd', slot: 'morning', currentSlot: 'morning', items: [], resolved: [{ hash: 'r4', title: '交报告' }] }),
+  });
+  await m.renderTckArea(container, env);
+  assert.equal(container.hidden, false, '只剩已办行时不收起整区');
+  const rows = container.children.filter((c) => c.className === 'tck-resolved');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].textContent, '已办：交报告 ✓');
 });

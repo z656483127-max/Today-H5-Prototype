@@ -276,6 +276,22 @@ function renderHiddenRow(container, data, env) {
   container.appendChild(wrap);
 }
 
+/* ⑫ 已办卡（后端 tck/today 返回 settled.resolved：任务已办完的卡从 items 移到这里）：
+   卡区底部一行「已办：<卡名> ✓」（多张并列）。title 缺失回退 hash 前 12 位。 */
+function resolvedNames(data) {
+  return (Array.isArray(data && data.resolved) ? data.resolved : []).map(function (r) {
+    return (r && (r.title || String(r.hash || '').slice(0, 12))) || '卡片';
+  }).filter(Boolean);
+}
+function renderResolvedRow(container, data, env) {
+  const names = resolvedNames(data);
+  if (!names.length) return;
+  const row = env.createElement('div');
+  row.className = 'tck-resolved';
+  row.textContent = '已办：' + names.join('、') + ' ✓';
+  container.appendChild(row);
+}
+
 /* 十三节第 7 条：曝光上报接线——env.observeSeen 为浏览器实现（IntersectionObserver ≥50%，
    去重后一次加载最多发一次 /seen，≤20 个 hash）。测试注入假实现即可断言注册。 */
 function watchSeen(container, items, env) {
@@ -476,8 +492,9 @@ async function renderTckArea(container, env) {
       data = await env.fetchTodayCards();
       if (stale()) return;
       if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) { container.hidden = true; return; }
-    } else if (!data.items.length && !(Array.isArray(data.hidden) && data.hidden.length) && !data.paused) {
-      // 没生成出新批（422 无题 / 409 预生成正在跑 / 429 次数满）：手上已有的卡（如早批）照常显示，只有什么都没有才收起（cc 2026-12-06）
+    } else if (!data.items.length && !(Array.isArray(data.hidden) && data.hidden.length) && !data.paused && !resolvedNames(data).length) {
+      // 没生成出新批（422 无题 / 409 预生成正在跑 / 429 次数满）：手上已有的卡（如早批）照常显示，只有什么都没有才收起（cc 2026-12-06）；
+      // ⑫ 卡全办完只剩「已办」行时也不整块收掉（task12）
       container.hidden = true;
       return;
     }
@@ -486,11 +503,13 @@ async function renderTckArea(container, env) {
 
   if (!data.items.length) {
     const hiddenCount = Array.isArray(data.hidden) ? data.hidden.length : 0;
-    if (!data.paused && !hiddenCount) return;
+    const resolvedCount = resolvedNames(data).length;
+    if (!data.paused && !hiddenCount && !resolvedCount) return;
     clearContainer(container);
     container.hidden = false;
     if (data.paused) renderPausedRow(container, env);
     if (hiddenCount) { renderHeader(container, data, env); renderHiddenRow(container, data, env); }
+    if (resolvedCount) renderResolvedRow(container, data, env);
     return;
   }
   clearContainer(container);
@@ -521,6 +540,7 @@ async function renderTckArea(container, env) {
     }
   }
   renderHiddenRow(container, data, env);
+  renderResolvedRow(container, data, env);
   watchSeen(container, data.items, env);
 }
 
