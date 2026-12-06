@@ -92,7 +92,7 @@ const r = await buildTckb(tsxSource, { id: 'card.<唯一id>' });
 **前端宿主**（静态产物在 `public/tck/`，改了宿主源码需 `node scripts/build-tck-host.mjs` 重建）
 1. tomorrow.html `<head>` 最前面加 import map（必须早于任何 module 脚本）：
 ```html
-<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs","@todayai-labs/tck":"/tck/shim/tck.mjs"}}</script>
+<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs"}}</script>
 ```
 2. 挂载（today-tck.js 里）：
 ```js
@@ -104,7 +104,7 @@ await mountTck(el, {
   theme: document.documentElement.dataset.effective === 'dark' ? 'dark' : 'light',
   onAction(desc) {            // desc = { id, action, payload }
     if (desc.action === 'chat.composer.fill') document.dispatchEvent(new CustomEvent('card-v2:composer-fill', { detail: { payload: desc.payload } }));
-    else if (desc.action === 'web.open') { /* 有 taskId 走现有 A3（performCardAction），无则提示并拒绝 */ }
+    else if (desc.action === 'web.open') { /* 见第八节第 3 条：有 taskId 走 window.__tmCardAction（A3），无则 toast 拒绝 */ }
   },
   onError(err) { /* 记录；宿主已在卡内显示 summary 兜底 */ },
 });   // 抛错 = 包取不到/校验失败 → 调用方渲染旧 JSON 卡
@@ -144,3 +144,21 @@ const r = await generateTckCards({
 5. 同一个容器元素重复 `mountTck` 已会自动卸载上一张（之前会泄漏）。
 6. `@todayai-labs/tck` 映射只为兼容测试 Today 真包，生产页面的 importmap 只放 `@tomorrow/tck`。
 7. 存储增长：AI 写的卡每次哈希都不同，按天上限控制（每人每天生成次数），旧包按天清理。
+
+## 八、cc 审阅：任务 ⑪⑫ 开工前必看（2026-12-06）
+
+**开工前先合 cc 分支**：`claude/serene-dijkstra-vb1n9x` 已合入最新 master（lock 冲突取 master 版，5 个新依赖都在），无冲突可直接合。里面有：生成链路（cardTopics / tckCard）、计费派发修正、闸门加严、宿主重复挂载清理。不合的话 ⑪ 拿到的是旧宿主。
+
+1. **import map 只放 3 个映射**：react / react/jsx-runtime / @tomorrow/tck。**去掉 `@todayai-labs/tck`**（只是兼容测试 Today 真包用的，生产页面不要；第五节已改）。位置：`<head>` 内、任何 `type="module"` 脚本之前（现在页面没有 module 脚本，放 head 最前即可）。
+2. **接口还不存在**：master 里没有 `/api/tomorrow/tck/today` 和 `/api/tomorrow/tck/bundle/:hash`（任务 ⑨ 的路由+存储）。⑪ 可以先做，但 today-tck.js 拿到 404/非 200 时必须**保持 `#tckToday` hidden、什么都不做**，原有今天页流程完全不受影响。验收"可跑通"要等 ⑨ 落地。
+3. **web.open 不能复用现有 `card-v2:web-open` 事件**：那个监听要求按钮带 `.card-v2-action` 且祖先 `.card-v2` 上有 `__batchItem`，TCK 按钮在 Shadow DOM 里，事件会被静默忽略（点了没反应，也不报错）。`performCardAction` 在闭包里，外部拿不到。做法：钩子里加 1 行把它暴露出来——在 `card-v2:web-open` 监听旁边加 `window.__tmCardAction = performCardAction;`（算进 15 行，原有代码不动）。today-tck.js：卡的 `payload.taskId` 存在 → `window.__tmCardAction({taskId, id:taskId}, 'open', onPending, {deferPopup:true})`；不存在或该函数不存在 → toast"这张卡缺少任务编号，动作未执行"，**绝不 window.open**（fail-closed，与 A3 一致）。onPending 的确认按钮：先简单 toast/confirm，不要求复用 mountCardConfirm（它依赖 .card-v2 DOM）。
+4. **chat.composer.fill 可直接复用**：tomorrow.html:6625 已有 `card-v2:composer-fill` 监听（切到对话页+填输入框），today-tck.js 只需 dispatch，已实测 TCK 卡按钮能正确发出该动作。
+5. **主题跟随**：初始从 `documentElement.dataset.effective` 读；还要用 `MutationObserver` 监听 `data-effective` 变化，调每张卡返回值的 `setTheme()`，否则用户切深浅色时卡片不跟着变。
+6. **降级分支**：`supported()` 为假 / 接口失败 / `mountTck` 抛错 → 该卡不显示（或整块 hidden），旧 JSON 卡流程照走。`onError` 只记录（console + 可选上报），宿主已在卡内显示兜底。
+7. **容器位置**：`<div id="tckToday" hidden></div>` 建议放在今天页 `#todayBatches`（tomorrow.html:2319）之前，卡片容器背景由 tck.css 给（卡本身透明），深色下也要给深底。
+8. **CSP 本轮不做**：页面现在大量内联脚本，加 CSP 要 nonce 改造，超出 15 行；留到 P1 拆页时做（第七节第 2 条顺延）。
+9. **行数门**：基线 13422，上限 13437（含本轮豁免）。测试里写死上限数字即可，以后拆页只许改小。
+10. **today-tck.js 静态测试**：用 node 直接 import 不行（依赖浏览器）。建议把纯逻辑（动作分发 `routeAction(desc, env)`、降级判断）写成可导出函数，测试里传假 `env`（dispatchEvent / toast / __tmCardAction 桩）验证：composer-fill 转发、web.open 有/无 taskId 两分支、未知动作拒绝、supported 为假不请求接口。
+11. **本地跑 Node 真模型时**：沙箱/代理环境里 Node 内置 fetch 需 `NODE_USE_ENV_PROXY=1` 才走代理；部署服务器直连不需要。
+
+cc 实测（2026-12-06，真 DeepSeek）：7 条素材 → AI 选出 3 个题（正确过滤闲聊）→ 3 张卡全部由模型写成且一次过闸 → 浏览器 3/3 渲染、按钮动作正常，全程约 5 秒。
