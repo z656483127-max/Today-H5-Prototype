@@ -63,7 +63,8 @@ export async function buildTckb(source, { id, nodePaths = defaultNodePaths(), re
   let widgetMjs;
   try {
     const r = await esbuild.build({
-      stdin: { contents: source, loader: 'tsx', resolveDir: HERE, sourcefile: 'widget.tck.tsx' },
+      // 打包闸门产物（已审查 + 运行时键闸），不是原始 TSX：审查对象与上线代码同一份（cc 2026-12-06）
+      stdin: { contents: g.js, loader: 'js', resolveDir: HERE, sourcefile: 'widget.tck.js' },
       bundle: true, format: 'esm', target: 'es2022', write: false, minify: false, legalComments: 'none',
       jsx: 'automatic', external: ['react', 'react/jsx-runtime', '@tomorrow/tck'], nodePaths, logLevel: 'silent',
       define: { 'process.env.NODE_ENV': '"production"' },

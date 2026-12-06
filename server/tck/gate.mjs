@@ -29,9 +29,34 @@ const FORBIDDEN_MEMBERS = new Set(['constructor', '__proto__', 'prototype', '__d
   'view', 'host', 'parentNode', 'parentElement', 'nativeEvent', 'target', 'currentTarget', 'srcElement', 'relatedTarget',
   'composedPath', 'location', 'document', 'children', 'childNodes', 'firstChild', 'lastChild', 'nextSibling',
   'previousSibling', 'nextElementSibling', 'previousElementSibling', 'offsetParent', 'closest', 'querySelector',
-  'querySelectorAll', 'getElementById', 'getElementsByTagName', 'getElementsByClassName', 'assignedSlot']);
+  'querySelectorAll', 'getElementById', 'getElementsByTagName', 'getElementsByClassName', 'assignedSlot',
+  // 反射拿原型链（Object.values(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(()=>{}))) 不写 constructor
+  // 也能摸到 Function 构造器）——卡片不需要反射能力（cc 2026-12-06，DSH 审计 ① 的同类路径）
+  '__lookupSetter__', 'getPrototypeOf', 'setPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors',
+  'getOwnPropertyNames', 'defineProperty', 'defineProperties', 'caller', 'callee']);
 const FORBIDDEN_TAGS = new Set(['script', 'iframe', 'object', 'embed', 'form', 'a', 'link', 'meta', 'base', 'style', 'frame', 'frameset', 'portal']);
 const FORBIDDEN_PROPS = new Set(['dangerouslySetInnerHTML', 'ref', 'srcDoc', 'formAction']);
+
+// 运行时键闸（cc 2026-12-06，DSH 审计 ①）：静态审查只认得字面量键，挡不住
+//   const {constructor:c}=f（解构别名）、f[k]（k 由 'constr'+'uctor' / join / fromCharCode 运行时拼出）。
+// 做法：所有"计算键"（a[expr]、{[expr]:v}、解构 {[expr]:v}、类计算成员）改写为 a[__tckKey(expr)]——
+// 键在运行时先强转一次再比对禁表，命中即抛错（卡片渲染失败 = fail-closed，宿主走兜底）。
+// 只改键表达式不改访问本身：读/写/调用（this 绑定）语义不变；__tck 前缀标识符一律禁用，防遮蔽。
+export const KEY_GUARD = '__tckKey';
+export function keyGuardPrelude() {
+  return 'const ' + KEY_GUARD + ' = (k) => { const s = typeof k === "symbol" || typeof k === "number" ? k : String(k); ' +
+    'if (typeof s === "string" && ' + JSON.stringify([...FORBIDDEN_MEMBERS]) + '.includes(s)) throw new TypeError("tck: blocked key " + s); return s; };\n';
+}
+function guardComputedKeys(js, ranges) {
+  if (!ranges.length) return js;
+  const ev = [];
+  for (const [a, b] of ranges) { ev.push([a, 1, b - a]); ev.push([b, 0, b - a]); }
+  // 同位置：先收（短的先收）后开（长的先开）
+  ev.sort((x, y) => x[0] - y[0] || x[1] - y[1] || (x[1] ? y[2] - x[2] : x[2] - y[2]));
+  let out = ''; let at = 0;
+  for (const [pos, open] of ev) { out += js.slice(at, pos) + (open ? KEY_GUARD + '(' : ')'); at = pos; }
+  return out + js.slice(at);
+}
 
 function loadDeps(nodePaths) {
   const base = (nodePaths && nodePaths[0]) || path.join(process.cwd(), 'node_modules');
@@ -130,8 +155,17 @@ export async function gateSource(source, { nodePaths, requireRootClass = true } 
   if (!hasDefault) errors.push('缺少 export default 组件');
   if (!manifestNode || !exportsManifest) errors.push('缺少 export const manifest = defineManifest({...})');
 
+  const computedKeys = [];
   walk(ast, (node, parent, key) => {
     if (node.type === 'ImportExpression') errors.push('禁止动态 import()');
+    if (node.type === 'Identifier' && node.name.startsWith('__tck')) errors.push('禁止使用保留标识符：' + node.name);
+    if (node.type === 'MemberExpression' && node.computed && node.property.type !== 'Literal') computedKeys.push([node.property.start, node.property.end]);
+    if ((node.type === 'Property' || node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') && node.computed && node.key.type !== 'Literal') computedKeys.push([node.key.start, node.key.end]);
+    if (node.type === 'Property' && parent && parent.type === 'ObjectPattern') {
+      const k = node.computed ? strOf(node.key) : (node.key.type === 'Identifier' ? node.key.name : node.key.value);
+      if (k != null && FORBIDDEN_MEMBERS.has(String(k))) errors.push('禁止解构属性：' + k);
+    }
+    if ((node.type === 'MethodDefinition' || node.type === 'PropertyDefinition') && !node.computed && node.key && FORBIDDEN_MEMBERS.has(node.key.name ?? node.key.value) && node.kind !== 'constructor') errors.push('禁止成员名：' + (node.key.name ?? node.key.value));
     if (node.type === 'Identifier' && FORBIDDEN_GLOBALS.has(node.name) && isReference(node, parent, key) && !scope.has(node.name)) errors.push('禁止使用全局：' + node.name);
     if (node.type === 'MemberExpression') {
       const name = !node.computed && node.property.type === 'Identifier' ? node.property.name : strOf(node.property);
@@ -174,5 +208,7 @@ export async function gateSource(source, { nodePaths, requireRootClass = true } 
   }
   if (requireRootClass && !rootClassSeen) errors.push('根容器 className 必须逐字为：' + ROOT_CLASS);
   const uniq = [...new Set(errors)];
-  return uniq.length ? { ok: false, errors: uniq } : { ok: true, js, manifest, warnings: [] };
+  if (uniq.length) return { ok: false, errors: uniq };
+  // 产出加了运行时键闸的 JS（打包器只打这份，不再从原始 TSX 重新编译——审查对象与产物是同一份代码）
+  return { ok: true, js: keyGuardPrelude() + guardComputedKeys(js, computedKeys), manifest, warnings: [] };
 }

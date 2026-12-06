@@ -1005,7 +1005,7 @@
     "layer": 4,
     "responsibility": "// 消息会话应用服务（L4）：消息页读取与表情叠加；入口只调本服务。",
     "evidenceLine": 2,
-    "evidence": "export { createMessageStore, MAIN_CONVERSATION } from '../messageStore.js';"
+    "evidence": "import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messageStore.js';"
   },
   {
     "file": "server/tomorrow/application/extract.js",

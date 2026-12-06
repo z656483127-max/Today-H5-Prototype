@@ -173,6 +173,8 @@
     "server/tck/everyday-intent.test.mjs",
     "server/tomorrow/push-due-reminder.test.mjs",
     "server/tomorrow/chain-balance.test.mjs",
+    "server/tomorrow/audit-20261206.test.mjs",
+    "server/tck/gate-bypass.test.mjs",
     "server/tomorrow/memory/slots.test.mjs",
     "server/tck/qa-ask-intent.test.mjs",
     "server/tck/store/store.test.mjs",
@@ -409,6 +411,7 @@
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "7a6e9fb76e871897849b7f0792736c69abee3cfe8bc953cdeb3b5cfc263be8ca",
+    "server/tck/gate-bypass.test.mjs": "017695c32f47e5e47d97e43dbf04c4d2234066bc97ba21c56f9abd43f328a50a",
     "server/tck/labelFacts.test.mjs": "53cd9cece1b536a30792ce7416b1c883664be562bccdab2868e9b7b0ee0916fb",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
@@ -433,6 +436,7 @@
     "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
     "server/tomorrow/ask-routes.test.mjs": "0e5a735d38132dc2d0f62baef69745f78c82bba56239ab65ddecf1c74f084d58",
     "server/tomorrow/askStore.test.mjs": "a9342b95b69fbc699a919b1d981e51d371cbb0eb0059619fd5ff70309a854926",
+    "server/tomorrow/audit-20261206.test.mjs": "0c9b7269d7ea3dadcdb7041d33de4b45dd6e5d6d654298dfad67f889d9526af4",
     "server/tomorrow/audit-entry-security.test.mjs": "ee3a5a308b49641d0653f9c1cdfc277cbf4f22aa30db3bc14931e79afa15aa00",
     "server/tomorrow/audit-p1a.test.mjs": "a407b541429019062cbff0d37bf49c8bc1eb2d9f3c92289cd71a3cb38a73e2dc",
     "server/tomorrow/audit-p1c.test.mjs": "6a8e5ba00fc31bda6e04ef232739816bbaa2f3019902a9f4bd295084026665f2",
@@ -481,7 +485,7 @@
     "server/tomorrow/card-actions-ui.test.mjs": "d1f398e3a5a338ae48926877cc05030d222aca004d3d6d1c9ae827389b1eab71",
     "server/tomorrow/card-api.test.mjs": "e5b6a03ac7a6fe0b68c8aad8c15b852397d8933171acf091ba34480e4bd72e5a",
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
-    "server/tomorrow/chain-balance.test.mjs": "09ec955ed1a79dcf3e1882c0b49807dc73c973774f97bd47b19612053e74bf4b",
+    "server/tomorrow/chain-balance.test.mjs": "566b36f1d5852405a9333631bba1424b29e033b0ed0df12aee8742d1e44327e8",
     "server/tomorrow/chat-context-provider.test.mjs": "cf9d83e58241d2a2b77c14e35d08ab2df86c18e0d14c4ce12eb79b6186dd5a86",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
@@ -727,5 +731,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3096
+  "cases": 3104
 }

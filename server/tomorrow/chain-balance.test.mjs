@@ -82,7 +82,7 @@ test('未完成口径：对话出口与今天卡片同一判断', () => {
   assert.deepEqual(sortOpenTasks(rows.filter(isOpenTask)).map((t) => t.name), ['吃药', '交房租', '读书']);
   const facts = rows.map((t, i) => ({ id: 'task:' + i, kind: 'task', text: t.name, occurredAt: new Date().toISOString(),
     meta: { status: t.status, taskType: t.taskType, ...(t.completedAt ? { completedAt: t.completedAt } : {}) } }));
-  assert.deepEqual(classifyFacts(facts).map((f) => f.text.replace(/^任务：/, '')), ['交房租', '吃药', '读书']);
+  assert.deepEqual(classifyFacts(facts).map((f) => f.text.replace(/^任务：/, '')).sort(), ['交房租', '吃药', '读书'].sort(), '同一批未完成（顺序由卡片侧另排）');
 });
 
 test('对话任务视图：列未完成事项、带截止/延后标记、限 8 条；无事项不注入', () => {

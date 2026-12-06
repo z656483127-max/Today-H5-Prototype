@@ -11463,6 +11463,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(m){ return { kind:"fact", fact: m[1].trim() }; }
     return null;
   }
+  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）：分流口径收归服务端 composerRoute（/api/tomorrow/intent）；本地 wantsPlan 只作断网/超时兜底 */ var local = function(){ return wantsPlan(t) ? "plan" : "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? r.data.route : local(); }), new Promise(function(res){ setTimeout(function(){ res(local()); }, 2500); })]).catch(local); }
   function wantsPlan(t){
     var intent = t.trim();
     if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
@@ -11485,10 +11486,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
-    if(mi){ return doMemoryIntent(mi); }
+    if(mi){ return doMemoryIntent(mi, text); }
     /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
     var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
-    return (!qaAnswer && wantsPlan(text)) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
+    return (qaAnswer ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -11604,18 +11605,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text, turnId); });
     wrap.appendChild(btn);
   }
-  function doMemoryIntent(mi){
+  function doMemoryIntent(mi, said){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; /* DSH 审计⑥：指令轮由服务端落进会话账本 */
     var b = botBubble();
     if(mi.kind === "fact"){
       if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
-      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的" }).then(function(r){
+      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
         if(!r.ok){ var m = "没记上：" + apiErr(r) + "。什么都没改。"; b.done(m, "记住：" + mi.fact); return m; }
         var t = "记下了：「" + mi.fact + "」。已进记忆页，标了来源（你说的 · 未核实），版本 v1。";
         b.done(t); logActivity("记忆 · 记下一条事实"); refreshMain(["page-memory"]); return t;
       });
     }
     if(!mi.topic){ b.done("哪件事以后别再提？说一下名字，我转进禁忌区（不删除，可恢复）。"); return Promise.resolve("哪件事以后别再提？"); }
-    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提" }).then(function(r){
+    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提", turn: cmdTurn }).then(function(r){
       if(!r.ok){ var m = "没转成禁忌：" + apiErr(r) + "。什么都没改。"; b.done(m, mi.topic + "别再提了"); return m; }
       var t = "好，「" + mi.topic + "」转进禁忌区了——不删除，只是以后不拿它打扰你；想恢复，去记忆页点「恢复提醒」。";
       b.done(t); logActivity("记忆 · 把「" + mi.topic + "」转入禁忌"); refreshMain(["page-memory","page-today"]); return t;

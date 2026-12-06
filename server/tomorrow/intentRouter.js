@@ -97,7 +97,9 @@ export function routeIntent(text) {
   const s = SAFE(text);
   if (!s) return chatFallback();
   const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s);
-  const task = TASK_EXPLICIT_RE.test(s) || (TIME_RE.test(s) && ACTION_RE.test(s) && !TASK_QUESTION_RE.test(s));
+  // 与输入框分流同一口径（cc 2026-12-06）：取消改期/致谢/替问代拟/情绪等"像任务其实不是"的，聊天里也不开建任务工具——
+  // 否则「明天的会我不想去」前端走了聊天，服务端又判成任务、模型调 task_create 反向建出一条任务。
+  const task = (TASK_EXPLICIT_RE.test(s) || (TIME_RE.test(s) && ACTION_RE.test(s) && !TASK_QUESTION_RE.test(s))) && !composerChatReason(s);
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
   const hits = [doc && 'document', task && 'task', memory && 'memory'].filter(Boolean);
   if (hits.length > 1) return ask(s, hits, 'ak7-ask-conflict');
@@ -221,4 +223,47 @@ export function routeHandoffRequest(target, meta) {
     reason: '工具轮请求交接 → ' + t + '（部署端校验通过：未超 hop 上限、未回环）',
     confidence: 'high', asks: [], formatHint: null, memoryKind: null,
   }, norm);
+}
+
+// —— 输入框分流（cc 2026-12-06，DSH 代码审计 ②：前端 wantsPlan 边界重放近半错判）——
+// 意图判断收归服务端单一口径：前端只问"这句进任务草案（plan）还是进聊天（chat）"，不再自带词表。
+// plan = 用户要建一件待办/提醒（走 /plan 确认卡）；其余一律 chat（文档工具、记忆候选、反问澄清、取消改期的诚实说明都在聊天里）。
+// 判定顺序（先挡住"像任务其实不是"的，再认"真要办"的）：
+//   ① 显式提醒/建任务命令（提醒我/叫我起/别忘了/建个提醒/加个待办…）→ plan——最强信号，压过文档词（"提醒我交方案"）与问句（"能不能提醒我…？"）；
+//   ② 取消/改期、致谢、替问代拟、聊聊、问我、情绪、提问、文档、自述 → chat；
+//   ③ 时间词 + 具体动作 → plan；否则 chat。
+const PLAN_COMMAND_RE = /(?:提醒我|提醒一下|叫我起|喊我起|叫醒我|定个闹钟|别忘了?|^(?:请|麻烦你?)?记得|建个?(?:任务|提醒|待办)|加个?(?:任务|提醒|待办)|新建任务|创建任务|记个待办)/u;
+const COMPOSER_CHAT_RULES = [
+  ['composer-cancel', /(?:取消|删(?:掉|除|了)|撤(?:销|掉|了|回)|不(?:想|用|打算)?去了?|不办了|不用了|改到|改成|推迟|挪到|提前到)/u],
+  ['composer-thanks', /(?:谢谢|多谢|感谢|(?:上次|之前|昨天|刚才|刚刚)你帮我)/u],
+  ['composer-delegate', /^(?:请|麻烦你?)?(?:你)?帮我(?:问问?|查(?:一下|查)?|看看|看一下|写|拟|起草|润色|改改|翻译|想(?:想|个|一下|一想)?|分析|总结|算(?:算|一下)?|搜|找|挑|选|推荐|解释)/u],
+  ['composer-talk', /^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u],
+  ['composer-ask-me', /(?:问我|问你|问几个)/u],
+  ['composer-emotion', /(?:紧张|好累|好烦|累死|心情|开心|难过|郁闷|无聊|焦虑|害怕|担心|崩溃|委屈)/u],
+  ['composer-question', /(?:[？?]|吗|呢|吧)\s*$|什么|怎么|如何|为什么|哪|几点|几号|多少|有没有|要不要|好不好|行不行/u],
+  ['composer-document', null],
+  ['composer-memory', MEMORY_STATEMENT_RE],
+];
+const PLAN_TIME_RE = new RegExp(TIME_RE.source + '|今天|今早|早上|下班前|下班后|上班前|午饭后|睡前', 'u');
+const PLAN_ACTION_RE = new RegExp(ACTION_RE.source + '|吃饭|聚餐|起床|复查|看病|看牙|拿药|去|回|带|见|拜访|打电话|回电话|回复|收衣服|办卡|办理|安排|评审|复盘|讨论|对接|碰头|上[^，。！？\\s]{0,4}课', 'u');
+
+function composerChatReason(s) {
+  if (PLAN_COMMAND_RE.test(s)) return null;
+  for (const [code, re] of COMPOSER_CHAT_RULES) {
+    if (code === 'composer-document' || code === 'composer-memory' || code === 'composer-question') continue; // 这三类 routeIntent 自有口径
+    if (re.test(s)) return code;
+  }
+  return null;
+}
+
+export function composerRoute(text) {
+  const s = SAFE(text);
+  if (!s) return { route: 'chat', reasonCode: 'composer-empty' };
+  if (PLAN_COMMAND_RE.test(s)) return { route: 'plan', reasonCode: 'composer-command' };
+  for (const [code, re] of COMPOSER_CHAT_RULES) {
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : re.test(s);
+    if (hit) return { route: 'chat', reasonCode: code };
+  }
+  if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
+  return { route: 'chat', reasonCode: 'composer-chat' };
 }
