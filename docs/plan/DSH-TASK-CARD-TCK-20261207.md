@@ -48,8 +48,18 @@ export default {
 | 8 | 卡片包存储（按指纹存、记归属人、每日次数上限 `TCK_DAILY_LIMIT`） | DSH | D2 上午 | 单测：同内容同指纹、越权读 403、超限 429 |
 | 9 | 接口 3 个：`GET /api/tomorrow/tck/today`、`POST /api/tomorrow/tck/generate`、`GET /api/tomorrow/tck/bundle/[hash]`（开关 `TCK_CARD` 关=404 零读） | DSH | D2 上午 | 单测 + env 登记 |
 | 10 | **生成**：选题 prompt（可返回空）→ 写卡 prompt（规范+正反例）→ 闸门 → 打包；**事实核对**（卡里数字/日期必须出现在 Fact 原文）；失败重试 1 次再退旧卡 | **cc** | D2 上午 | 任意已有对话能生成 ≥1 张卡并渲染（质量不作要求） |
-| 11 | 页面接入：今天页顶部 TCK 区（开关开才显示），按钮复用 `card-v2:composer-fill` 事件；web.open 走现有 A3，无任务号拒绝 | DSH | D2 下午 | 实机点按钮填入聊天框 |
+| 11 | 页面接入：按「二·补」规则——独立文件 `public/tck/today-tck.js` + tomorrow.html 3 处钩子（≤15 行）；按钮复用 `card-v2:composer-fill`；web.open 走现有 A3，无任务号拒绝；加大文件行数门测试 | DSH | D2 下午 | 实机点按钮填入聊天框；门测试绿 |
 | 12 | 测试登记、p5 manifest、archtest 账本、全量 p5 + archtest、手机实机截图 | DSH | D2 下午 | 全绿 + 截图 |
+
+## 二·补、前端单文件 HTML 的处理（本轮起执行）
+
+规则：**新前端代码一律写成独立文件，不再写进 tomorrow.html**——这是"拆大文件"的第一步，从今天起止血。
+- TCK 前端全部放 `public/tck/`：`host.mjs`（宿主）、`today-tck.js`（今天页 TCK 区的取数/渲染/按钮转发）、`tck.css`。
+- tomorrow.html 只允许加 3 处钩子：`<head>` 里 import map 一段、今天页一个空容器 `<div id="tckToday" hidden></div>`、底部一行 `<script type="module" src="/tck/today-tck.js">`。总改动 ≤ 15 行，原有代码不动。
+- today-tck.js 通过已有全局事件（`card-v2:composer-fill`）和页面交互，不调用 tomorrow.html 内部函数——以后迁到新前端时这些文件原样搬走。
+- 加一条门测试：tomorrow.html 行数只许减不许增（基线 13422 + 本轮 15 行豁免），防止再往大文件里堆。
+
+本轮之后（不占本轮时间）：按 ENTRY-CONSOLIDATION S1–S5 + 前端迁移清单，把 tomorrow.html 按功能区逐块拆出（今天页 → 设置/记忆 → 任务 → 对话），每拆一块大文件行数下降、门测试基线同步下调。
 
 ## 三、交接点
 
