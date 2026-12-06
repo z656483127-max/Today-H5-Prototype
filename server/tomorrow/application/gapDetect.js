@@ -57,6 +57,8 @@ function isTaskRequest(text) {
   return clauses(text).some(part => {
     const phrase = part.replace(/[？?]+$/u, '').trimEnd();
     if (label.test(phrase) || supplement.test(phrase) || /^(?:请(?:你)?|麻烦你?)\s*(?:别|不要|先别)/u.test(phrase)) return false;
+    // 「聊聊/说说周末安排吧」是想聊天，不是派活：不触发验收人/预算等六缺件追问（cc 2026-12-06 真机）
+    if (/^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u.test(phrase)) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });
