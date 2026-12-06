@@ -49,6 +49,7 @@ export default {
 | 9 | 接口 3 个：`GET /api/tomorrow/tck/today`、`POST /api/tomorrow/tck/generate`、`GET /api/tomorrow/tck/bundle/[hash]`（开关 `TCK_CARD` 关=404 零读） | DSH | D2 上午 | 单测 + env 登记 |
 | 10 | **生成**：选题 prompt（可返回空）→ 写卡 prompt（规范+正反例）→ 闸门 → 打包；**事实核对**（卡里数字/日期必须出现在 Fact 原文）；失败重试 1 次再退旧卡 | **cc** | D2 上午 | 任意已有对话能生成 ≥1 张卡并渲染（质量不作要求） |
 | 11 | 页面接入：按「二·补」规则——独立文件 `public/tck/today-tck.js` + tomorrow.html 3 处钩子（≤15 行）；按钮复用 `card-v2:composer-fill`；web.open 走现有 A3，无任务号拒绝；加大文件行数门测试 | DSH | D2 下午 | 实机点按钮填入聊天框；门测试绿 |
+| 11b | **QA 卡对齐 Today**：askUser schema 扩展（多选/2–10 选项/永远可填"其他"≤500 字/跳过/text·time 题型/1–3 题分页）；对话 QA 卡组件改为独立文件 `public/qa/qa-card.js`；结构化答案回传（协议由 cc 定）。细则见 TCK-FEATURE-SPEC 第七节 | DSH（cc 定协议） | D2–D3 | 对话里触发 ask_user 能点选/多选/填其他/跳过并回到对话 |
 | 12 | 测试登记、p5 manifest、archtest 账本、全量 p5 + archtest、手机实机截图 | DSH | D2 下午 | 全绿 + 截图 |
 
 ## 二·补、前端单文件 HTML 的处理（本轮起执行）
