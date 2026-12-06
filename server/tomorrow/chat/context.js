@@ -147,7 +147,7 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT) {
   }).filter(Boolean);
   if (!lines.length) return null;
   return '【他在任务页的未完成事项（按截止先后，只读）】\n' + lines.join('\n') +
-    '\n问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答；清单里没有的别编。改时间或删除你做不了，告诉他在任务页点「完成」或「延后」。';
+    '\n问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答；清单里没有的别编。改时间或删除你在聊天里做不了，告诉他任务页可完成/延后，也能取消/删除/改时间。';
 }
 function loadOwnerTaskContext(actor) {
   try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })); }
