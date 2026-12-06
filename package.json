@@ -394,6 +394,7 @@
       "server/tomorrow/api-body-cap-13routes.test.mjs",
       "server/tomorrow/api-body-cap-2routes.test.mjs",
       "server/tck/sources/extra-sources.test.mjs",
-      "server/tomorrow/mem-badge-viz-unified.test.mjs"
+      "server/tomorrow/mem-badge-viz-unified.test.mjs",
+      "server/tomorrow/mem-candidate-content.test.mjs"
   ]
 }

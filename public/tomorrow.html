@@ -646,7 +646,7 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 .mem-item{border-top:1px solid var(--color-line-soft);padding:12px 0}
 .mem-item:first-of-type{border-top:none;padding-top:4px}
 .mem-item .txt{font-size:var(--text-base);color:var(--color-ink-1)}
-.mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}
+.mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}.mem-item .cat{font-size:var(--text-xs);color:var(--color-brand-ink);margin-top:2px}
 .mem-item .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
 /* P1 消费面 A1（2026-12-05）：批量记忆确认——样式只作用于记忆确认区（#extractList），三档（0/几条/33条）不溢出 */
@@ -659,7 +659,7 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 .ex-check input[type="checkbox"]{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--color-brand);cursor:pointer}
 .ex-check .ex-txt{min-width:0;flex:1}
 #extractList .mem-item .txt{display:block}
-#extractList .mem-item .src{display:block}
+#extractList .mem-item .src,#extractList .mem-item .cat{display:block}
 .decl{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:var(--radius-full);
   background:var(--color-fill);color:var(--color-ink-3);border:1px dashed var(--color-line);
   font-size:12px;font-weight:600;margin-left:6px;vertical-align:2px}
@@ -12391,10 +12391,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       card.querySelectorAll("button").forEach(function(btn){ btn.disabled = busyExtractIds.has(id); });
     });
   }
-  /* ⑤ 记忆标签红点（DSH 2026-12-06）：待确认候选数 = GET /api/tomorrow/extract 的 items 长度；0/读失败隐藏，不误清零 */
+  /* ⑤ 记忆标签红点（DSH 2026-12-06）：待确认候选数 = GET /api/tomorrow/extract 的 items 长度；0/读失败隐藏，不误清零。候选列表每条显示 text 摘要+类别+来源，完整原文放 data-ex-text 供确认回写 */
   var memBadgeRevision = 0;
-  function paintMemTabBadge(n){ $$("[data-mem-badge]").forEach(function(b){ b.hidden = !(n > 0); b.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : ""; }); }
+  function paintMemTabBadge(n){ $$("[data-mem-badge]").forEach(function(b){ b.hidden = !(n > 0); b.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : ""; b.title = n > 0 ? (n + " 条记忆候选待确认，点开记忆页看具体内容") : ""; b.setAttribute("aria-label", n > 0 ? (n + " 条记忆候选待确认") : "记忆"); }); }
   function refreshMemTabBadge(){ if(!apiOn()){ return; } var v = ++memBadgeRevision; apiSend("GET", "/api/tomorrow/extract?limit=100").then(function(res){ if(v !== memBadgeRevision){ return; } var n = res && res.ok && res.data && Array.isArray(res.data.items) ? res.data.items.length : 0; S.extractCount = n; paintMemTabBadge(n); }).catch(function(){}); }
+  function exSummary(t){ t = String(t == null ? '' : t); return t.length > 60 ? t.slice(0, 60) + '…' : t; } function exCategory(c){ var t = c && c.type === 'taboo' ? '禁忌' : '事实'; var d = c && c.domain ? ({work:'工作',life:'生活',health:'健康',projects:'项目',people:'人物',tools:'工具'}[c.domain] || String(c.domain)) : ''; return d ? t + ' · ' + d : t; }
   function renderExtract() {
     var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
     if (!box) return;
@@ -12417,10 +12418,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         '<button class="btn btn-quiet" type="button" data-ex-batch="reject">批量不对</button>' +
         '<span class="ex-batch-count" id="extractBatchCount"></span></div>';
       box.innerHTML = (d.items.length ? bar : '') + d.items.map(function (c) {
-        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"' +
-          (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
+        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '" data-ex-text="' + esc(c.text) + '"' + (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
           '<label class="ex-check"><input type="checkbox" data-ex-select="' + esc(c.id) + '" aria-label="选择这条候选">' +
-          '<span class="ex-txt"><span class="txt">' + esc(c.text) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
+          '<span class="ex-txt"><span class="txt" title="' + esc(c.text) + '">' + esc(exSummary(c.text)) + '</span><span class="cat">类别：' + esc(exCategory(c)) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
           '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
       extractBatchState();
@@ -12437,7 +12437,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(!t || t.disabled){ return; }
       var id = t.getAttribute('data-ex-confirm') || t.getAttribute('data-ex-dismiss');
       var card = t.closest('[data-ex]');
-      var text = card && card.querySelector('.txt') ? card.querySelector('.txt').textContent : '';
+      var text = card ? (card.getAttribute('data-ex-text') || (card.querySelector('.txt') ? card.querySelector('.txt').textContent : '')) : '';
       if(!id || !text || busyExtractIds.has(id)){ return; }
       function setPending(pending){
         if(pending){ busyExtractIds.add(id); } else { busyExtractIds.delete(id); }

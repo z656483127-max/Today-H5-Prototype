@@ -366,7 +366,8 @@
     "server/tomorrow/api-body-cap-13routes.test.mjs",
     "server/tomorrow/api-body-cap-2routes.test.mjs",
     "server/tck/sources/extra-sources.test.mjs",
-    "server/tomorrow/mem-badge-viz-unified.test.mjs"
+    "server/tomorrow/mem-badge-viz-unified.test.mjs",
+    "server/tomorrow/mem-candidate-content.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -641,6 +642,7 @@
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "e044e3e67c49e1e0dc3924d55f23e5e5a8edc15e0034ad7203920b8241e4c42c",
+    "server/tomorrow/mem-candidate-content.test.mjs": "44e180aa95f97f331a4ff5bc8e1305964a64a6d7bd32c8b2757c25f0c1641a03",
     "server/tomorrow/memory-today-parity.test.mjs": "e2e8d84c5b72eebcf3ef0fbf0769425c496c684478a40b80e11aaf5adef1bba8",
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
@@ -756,5 +758,6 @@
     "server/tomorrow/worker-heartbeat.test.mjs": "0b4545ee0fbf65a52af4d12f58d7a0e7bdb17b3f5e46767af536488d58f1ac0e",
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
-  }
+  },
+  "cases": 3224
 }
