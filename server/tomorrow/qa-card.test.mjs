@@ -1,6 +1,6 @@
 // qa-card.test.mjs —— 11b QA 卡 v2（QA-ANSWER-PROTOCOL-20261206）：
-// 规范化（旧入参兼容/1–3 题/2–10 选项/allowOther 恒真/超限报错）、工具 schema 扩展（QA_CARD_V2 门控）、
-// 结构化答案校验（协议第四节表格）、可读文本拼法（与服务端 answerTextOf 一致）。
+// 规范化（旧入参兼容/1–3 题/2–10 选项/allowOther 恒真/超限报错）、type 枚举别名兼容（single→select、multiple→multi）、
+// 工具 schema 扩展（QA_CARD_V2 门控）、结构化答案校验（协议第四节表格）、可读文本拼法（与服务端 answerTextOf 一致）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -130,14 +130,33 @@ test('answerTextOf：与服务端拼法一致（协议第六节示例"想几点�
   assert.equal(answerTextOf(time, [{ qid: 'q1', time: '2026-12-07T08:00' }]), '几点？2026-12-07T08:00');
 });
 
-test('工具 schema：默认关 = 旧 schema 逐字不变；QA_CARD_V2=1 = time 题型 + 选项放宽 10 + title 必填', () => {
+test('type 枚举别名兼容：single→select、multiple→multi（历史旧值不拒），输出统一规范名', () => {
+  const single = normalizeAskInput({ questions: [{ title: '选一个', type: 'single', options: ['a', 'b'] }] });
+  assert.equal(single.ok, true);
+  assert.equal(single.ask.questions[0].type, 'select');
+  const multiple = normalizeAskInput({ questions: [{ title: '选多个', type: 'multiple', options: ['a', 'b'] }] });
+  assert.equal(multiple.ok, true);
+  assert.equal(multiple.ask.questions[0].type, 'multi');
+  // 别名同样走 select/multi 的 2–10 选项约束
+  assertInvalid(normalizeAskInput({ questions: [{ title: '选', type: 'single', options: ['a'] }] }), '别名 single 选项不足 2');
+  assertInvalid(normalizeAskInput({ questions: [{ title: '选', type: 'multiple', options: Array.from({ length: 11 }, (_, i) => 'o' + i) }] }), '别名 multiple 选项超 10');
+  // 别名规范化后答案校验照常工作
+  const ask = single.ask;
+  assert.equal(validateAskAnswers(ask, [{ qid: 'q1', optionIds: ['a'], other: null }]).ok, true);
+  assert.equal(validateAskAnswers(ask, [{ qid: 'q1', optionIds: ['a', 'b'], other: null }]).ok, false);
+  // 未收录的旧名仍拒绝
+  assertInvalid(normalizeAskInput({ questions: [{ title: '选', type: 'multiple_choice', options: ['a', 'b'] }] }), 'multiple_choice 仍拒绝');
+  assertInvalid(normalizeAskInput({ questions: [{ title: '选', type: 'single_choice', options: ['a', 'b'] }] }), 'single_choice 仍拒绝');
+});
+
+test('工具 schema：type 枚举按协议 select/multi（QA_CARD_V2=1 再加 time 题型 + 选项放宽 10 + title 必填）', () => {
   const legacy = askUserToolSchema();
-  assert.deepEqual(legacy.function.parameters.properties.questions.items.properties.type.enum, ['single', 'multiple', 'text']);
+  assert.deepEqual(legacy.function.parameters.properties.questions.items.properties.type.enum, ['select', 'multi', 'text']);
   assert.equal(legacy.function.parameters.properties.questions.items.properties.options.maxItems, 6);
   assert.deepEqual(legacy.function.parameters.properties.questions.items.required, ['key', 'title', 'type']);
   assert.equal(legacy.function.parameters.properties.skipLabel, undefined);
   const v2 = askUserToolSchema({ QA_CARD_V2: '1' });
-  assert.deepEqual(v2.function.parameters.properties.questions.items.properties.type.enum, ['single', 'multiple', 'text', 'time']);
+  assert.deepEqual(v2.function.parameters.properties.questions.items.properties.type.enum, ['select', 'multi', 'text', 'time']);
   assert.equal(v2.function.parameters.properties.questions.items.properties.options.maxItems, 10);
   assert.deepEqual(v2.function.parameters.properties.questions.items.required, ['title', 'type']);
   assert.ok(v2.function.parameters.properties.skipLabel);

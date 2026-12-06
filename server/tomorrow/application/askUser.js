@@ -167,7 +167,8 @@ export function buildGapAsks(input = {}) {
 // 与其余消费方统一从那里导入，避免 L4→L2 跨级边。本模块保持零 import（冻结口径"纯判定模块"），
 // 只在工具 schema 里按 QA_CARD_V2 开关内联 v2 口径（time 题型 / options ≤10 / title 必填）。
 
-// 工具注册用 schema（与 xagent modules/tools/ask_user/plugin.go 的 ToolSchema 对齐）：
+// 工具注册用 schema（type 枚举以 QA-ANSWER-PROTOCOL-20261206 第二节为准：select/multi/text/time；
+// 旧名 single/multiple 由 contracts/askCardV2.js 校验器做别名兼容，schema 不再下发）：
 // 一次调用提 1-3 个问题，选择题 options 最多 6 项且必须是 {id,label} 对象。
 // QA_CARD_V2='1' 时按协议第二节扩展：type 增加 time、options 放宽到 10、title 必填。
 export function askUserToolSchema(env = {}) {
@@ -190,15 +191,15 @@ export function askUserToolSchema(env = {}) {
       type: {
         type: 'string',
         description: env.QA_CARD_V2 === '1'
-          ? 'single=单选, multiple=多选, text=自由输入, time=时间'
-          : 'single=单选, multiple=多选, text=自由输入',
-        enum: env.QA_CARD_V2 === '1' ? ['single', 'multiple', 'text', 'time'] : ['single', 'multiple', 'text'],
+          ? 'select=单选, multi=多选, text=自由输入, time=时间'
+          : 'select=单选, multi=多选, text=自由输入',
+        enum: env.QA_CARD_V2 === '1' ? ['select', 'multi', 'text', 'time'] : ['select', 'multi', 'text'],
       },
       options: {
         type: 'array',
         description: env.QA_CARD_V2 === '1'
-          ? 'single/multiple 必填且至少 2 项、最多 10 项；每项为 {id,label} 对象'
-          : 'single/multiple 必填且至少 2 项、最多 6 项；每项为 {id,label} 对象',
+          ? 'select/multi 必填且至少 2 项、最多 10 项；每项为 {id,label} 对象'
+          : 'select/multi 必填且至少 2 项、最多 6 项；每项为 {id,label} 对象',
         maxItems: env.QA_CARD_V2 === '1' ? 10 : MAX_OPTIONS,
         items: optionSchema,
       },
@@ -214,7 +215,7 @@ export function askUserToolSchema(env = {}) {
     function: {
       name: 'ask_user',
       description: '向用户提出结构化问题以澄清信息或确认方向。每个问题必须有 key、title 和 type；'
-        + 'type 仅允许 single（单选）/ multiple（多选）/ text（自由输入）' + (env.QA_CARD_V2 === '1' ? '/ time（时间）' : '') + '，禁止 multiple_choice、single_choice；'
+        + 'type 仅允许 select（单选）/ multi（多选）/ text（自由输入）' + (env.QA_CARD_V2 === '1' ? '/ time（时间）' : '') + '，禁止 multiple_choice、single_choice；'
         + '选择题 options 必须是 {id,label} 对象且最多 ' + (env.QA_CARD_V2 === '1' ? '10' : '6') + ' 个选项，禁止字符串。'
         + '一次调用只提一组问题（1-3 个），不要与其他工具混用。',
       parameters: {

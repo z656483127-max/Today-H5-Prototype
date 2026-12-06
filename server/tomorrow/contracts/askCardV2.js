@@ -5,6 +5,9 @@
 // 避免 L4→L2 跨级边；旧入参转换逻辑内联在此（不反向依赖 askUser.js）。
 export const QA_V2_VERSION = 2;
 export const QA_V2_TYPES = ['select', 'multi', 'text', 'time'];
+// 旧枚举名别名（向后兼容已生成的旧值）：single→select、multiple→multi。
+// 新生成一律用 select/multi（协议 QA-ANSWER-PROTOCOL-20261206 §2）；规范化后统一输出规范名。
+export const QA_V2_TYPE_ALIASES = { single: 'select', multiple: 'multi' };
 export const QA_V2_MAX_TITLE = 300;
 export const QA_V2_MAX_OTHER = 500;
 export const QA_V2_MAX_QUESTIONS = 3;
@@ -61,7 +64,9 @@ function normalizeV2Question(raw, index) {
   const title = typeof titleRaw === 'string' ? titleRaw.trim() : '';
   if (!title) return invalid(label + ' title 必须是非空字符串');
   if (title.length > QA_V2_MAX_TITLE) return invalid(label + ' title 最多 ' + QA_V2_MAX_TITLE + ' 个字符');
-  const type = raw.type === undefined ? ((raw.options && raw.options.length) ? 'select' : 'text') : raw.type;
+  // 旧枚举名别名兼容：single→select、multiple→multi（历史旧值不拒，输出统一规范名）。
+  let type = raw.type === undefined ? ((raw.options && raw.options.length) ? 'select' : 'text') : raw.type;
+  if (typeof type === 'string') type = QA_V2_TYPE_ALIASES[type] || type;
   if (!isV2Type(type)) return invalid(label + ' type 只能是 ' + QA_V2_TYPES.join('/'));
   const normalized = normalizeV2Options(raw.options, label);
   if (!normalized.ok) return normalized;

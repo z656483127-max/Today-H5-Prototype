@@ -123,7 +123,7 @@ test('缺件衔接的非法输入显式失败且不抛异常', () => {
   }
 });
 
-test('工具 schema 与 xagent ask_user plugin.go 对齐，且每次返回新对象', () => {
+test('工具 schema 与协议对齐（type 枚举 select/multi/text），且每次返回新对象', () => {
   const tool = askUserToolSchema();
   assert.equal(tool.type, 'function');
   assert.equal(tool.function.name, 'ask_user');
@@ -131,7 +131,7 @@ test('工具 schema 与 xagent ask_user plugin.go 对齐，且每次返回新对
   assert.equal(questions.minItems, 1);
   assert.equal(questions.maxItems, 3);
   assert.equal(questions.items.properties.options.maxItems, 6);
-  assert.deepEqual(questions.items.properties.type.enum, ['single', 'multiple', 'text']);
+  assert.deepEqual(questions.items.properties.type.enum, ['select', 'multi', 'text']);
   assert.deepEqual(questions.items.required, ['key', 'title', 'type']);
   assert.deepEqual(tool.function.parameters.required, ['questions']);
   questions.maxItems = 99;
