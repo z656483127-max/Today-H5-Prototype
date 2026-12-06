@@ -8,6 +8,9 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 //   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
 //   P1 推送到期判据：dueAt 到期窗口任务进候选（duePushTargets，与 proactiveSpeak TRIGGER_DUE 同一窗口口径），
 //     到期候选优先；delivery_unconfirmed 预占由 pushService 超时释放（30 分钟/当日重试一次）。
+//   P1-b 刚点过「延后」不推：任务页「延后」写 disposition='deferred'，taskSalience 在 1 小时内判 phase='snoozed'
+//     （SALIENCE.SNOOZE_MS，与任务页文案「1 小时后」一致）；duePushTargets 与 guardianTick 发送前复验都排除，
+//     1 小时窗口过后自动重新进候选。没有独立的 snooze/snoozedUntil 字段，唯一口径就是 taskSalience 的 phase。
 //   P1 同轮统一时钟：tick 内复验/判定/预占时龄一律用 nowMs，不混读墙钟。
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
@@ -16,6 +19,7 @@ import { createPushService, pushStorePath, taskNotificationUrl } from './pushSer
 import { readPushCandidates, recheckPushCandidate } from './pushCandidates.js';
 import { storeForOwner } from './authn/ownerStore.js';
 import { isOpenTask } from './taskOpen.js';
+import { taskSalience } from './taskSalience.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
@@ -89,6 +93,16 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
   return { deferUntilNext9: evaluateCondition({ actor: 'scheduler', condition: 'push.before-nine', now: nowMs }).satisfied, next9Ms: today9 };
 }
 
+// P1-b 刚点过「延后」的 1 小时内不推（DSH 任务①，2026-12-06）：任务页「延后」= disposition 'deferred'，
+// taskSalience 从最后一次改动（updatedAt，store 每次处置写入都会刷新）起算 1 小时内判 phase='snoozed'。
+// 这里不复制一套时间判断，直接复用同一口径（taskSalience）；disposition 前置短路只是省掉全量任务的文本分类。
+// 没有独立 snooze/snoozedUntil/snoozeAt 字段：phase==='snoozed' 是派生态，来源见 taskSalience.js SNOOZE_MS。
+export function isSnoozedTask(task, now = Date.now()) {
+  if (!task || typeof task !== 'object' || task.disposition !== 'deferred') return false;
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  return taskSalience(task, { now: nowMs }).phase === 'snoozed';
+}
+
 // P1 推送到期判据：dueAt 到期窗口（now ∈ [dueAt, dueAt+60min]，与 conditionEngine 'proactive.due'、
 // proactiveSpeak TRIGGER_DUE 同一口径）内的任务进候选。recent-first 候选读取（openPushReview 上限 100）
 // 会漏掉窗口内老任务，本判据补上。只读任务域，读失败 fail-closed 返回空（不阻 tick；候选读取失败
@@ -106,6 +120,8 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
       if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id.trim()) continue;
       // ④「办完没有」统一用 isOpenTask（未办完=开放任务）：已完成/已取消/已归档/后台作业跑完都不再推
       if (!isOpenTask(task)) continue;
+      // 刚点过「延后」的 1 小时内不推（phase==='snoozed'）：点了延后，到点也不该催
+      if (isSnoozedTask(task, nowMs)) continue;
       const dueAt = Number(task.dueAt);
       if (!Number.isFinite(dueAt)) continue;
       if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now: nowMs }).satisfied) {
@@ -237,6 +253,13 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       skipped.push({ taskId: entry.taskId, hold: true, code: currentTask ? 'task_done' : 'candidate_ineligible',
         reason: currentTask ? '这条任务已办完或已取消，停止提醒' : '任务已不在当前账号范围，本次不发送',
         canOverride: false });
+      continue;
+    }
+    // P1-b 刚点过「延后」的 1 小时内不推：与 duePushTargets 同一口径，按最新处置 + 最新时钟再核一次
+    // （延后可能发生在候选读取之后）。1 小时窗口过后本判据自动放行，回到既有处置/刹车判定。
+    if (isSnoozedTask(currentTask, Date.now())) {
+      skipped.push({ taskId: entry.taskId, hold: true, code: 'user_deferred',
+        reason: '刚点了延后（1 小时内不推），到点提醒也先压着', canOverride: false });
       continue;
     }
     const attempt = { actor, taskId: entry.taskId, nowMs };
