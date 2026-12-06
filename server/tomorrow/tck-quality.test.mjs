@@ -274,3 +274,24 @@ test('防串事：写卡素材不含助手回复（除非这张卡只有助手�
   await writeTckCard({ topic: { title: '建议', factIds: ['a1'] }, facts, id: 'card.y', nowText: '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）', llm, build: async () => ({ ok: true, hash: 'h', zip: Buffer.from(''), manifest: {} }) });
   assert.match(seen[0], /\[a1\]/, '只有助手素材时保留');
 });
+
+test('模型不可用兜底：没有任务时用用户原话出题（最新在前、不取助手、跳过今天已提醒）；有任务只出任务', async () => {
+  const { ruleTopics } = await import('./judge/cardTopics.js');
+  const facts = [
+    { id: 'u1', kind: 'qa', source: 'conversation', text: '用户：周四要交Q4汇报PPT。', occurredAt: '2026-12-06T10:00:00Z' },
+    { id: 'a1', kind: 'qa_reply', source: 'conversation', text: '助手：先出草稿', occurredAt: '2026-12-06T10:00:01Z' },
+    { id: 'u2', kind: 'qa', source: 'conversation', text: '用户：周六带爸妈去杭州', occurredAt: '2026-12-06T11:00:00Z' },
+    { id: 'u3', kind: 'qa', source: 'conversation', text: '用户：下周一回报价单', occurredAt: '2026-12-06T12:00:00Z' },
+  ];
+  const t = ruleTopics([], facts, { recent: [{ factIds: ['u3'] }] });
+  assert.deepEqual(t.map((x) => x.factIds[0]), ['u2', 'u1']);
+  assert.equal(t[1].title, '周四要交Q4汇报PPT');
+  assert.ok(t.every((x) => x.basis === 'rule' && !/助手|用户：/.test(x.title)));
+  const withTask = ruleTopics([{ id: 'k1', title: '交 PPT', decision: 'now' }], facts);
+  assert.deepEqual(withTask.map((x) => x.id), ['rule:k1']);
+});
+
+test('模板卡按钮：用户原话与题目相同不重复', () => {
+  const src = templateSource({ topic: { title: '周六带爸妈去杭州' }, facts: [{ id: 'u', kind: 'qa', text: '用户：周六带爸妈去杭州', occurredAt: '2026-12-06T10:00:00Z' }] });
+  assert.match(src, /接着之前聊的「周六带爸妈去杭州」。请帮我/);
+});

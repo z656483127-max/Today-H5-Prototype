@@ -54,10 +54,15 @@ export function gateInputs({ facts = [], feedItems = [], taboos = [], avoid = []
   return { facts: okFacts, feedItems: okItems };
 }
 
-/** ④ 规则兜底：判断层已放行的条目按原顺序取前 N 个。 */
-export function ruleTopics(feedItems = [], facts = []) {
+/**
+ * ④ 规则兜底：判断层已放行的条目按原顺序取前 N 个；一条都没有时用用户自己说过的话补（最新在前）。
+ * 补位只取用户原话 / 记忆 / 提问答复（不取助手回复、不取任务素材——任务已在上面），且跳过今天已提醒过的素材：
+ * 模型不可用时（未开真模型 / 超时 / 出错）页面也有卡，而不是 422 空白。
+ */
+const USER_SAID = /^\s*(?:用户(?:回答了提问)?)\s*[：:]\s*/;
+export function ruleTopics(feedItems = [], facts = [], { recent = [] } = {}) {
   const factIds = new Set(facts.map((f) => f.id));
-  return feedItems.slice(0, MAX_TOPICS).map((i) => {
+  const fromTasks = feedItems.slice(0, MAX_TOPICS).map((i) => {
     const fid = 'task:' + i.id;
     return {
       id: 'rule:' + i.id, title: clip(i.title || i.name || i.result?.title || '待跟进的事', 40),
@@ -65,6 +70,20 @@ export function ruleTopics(feedItems = [], facts = []) {
       factIds: factIds.has(fid) ? [fid] : [], taskId: String(i.id), kind: 'task', basis: 'rule',
     };
   });
+  // 有任务就只出任务（任务多由对话建出，再补原话会同一件事出两张）；一条任务都没有才用原话补
+  if (fromTasks.length) return fromTasks;
+  const shown = new Set((Array.isArray(recent) ? recent : []).flatMap((r) => (Array.isArray(r?.factIds) ? r.factIds.map(String) : [])));
+  const at = (f) => { const t = Date.parse(f.occurredAt ?? ''); return Number.isFinite(t) ? t : 0; };
+  const said = facts
+    .filter((f) => f.kind !== 'task' && f.kind !== 'qa_reply' && !/^\s*助手\s*[：:]/.test(f.text) && !shown.has(f.id))
+    .filter((f) => f.source !== 'conversation' || USER_SAID.test(f.text))
+    .sort((a, b) => at(b) - at(a))
+    .slice(0, MAX_TOPICS - fromTasks.length)
+    .map((f) => ({
+      id: 'rule:' + f.id, title: clip(f.text.replace(USER_SAID, '').replace(/[\s。．.!！]+$/, ''), 40),
+      why: '你之前提到的事', factIds: [f.id], kind: 'unresolved', basis: 'rule',
+    }));
+  return [...fromTasks, ...said];
 }
 
 
@@ -88,7 +107,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 硬规则：
 1. 宁少勿多；没有值得说的就返回空数组。
 2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
-3. "助手："开头的素材是之前给过的建议，不代表用户已决定，也不是用户的待办或状态；只有"用户："素材里用户自己说过的，才算用户的计划/状态。title 和 why 只写这件事自己的用户素材/任务里的事实：不把助手建议、也不把别的事（另一条素材里的日期、数据、安排）并进来。
+3. "助手："开头的素材是之前给过的建议，不代表用户已决定，也不是用户的待办或状态；只有"用户："素材里用户自己说过的，才算用户的计划/状态。title 和 why 只写这件事自己的用户素材/任务里的事实：不把助手建议、也不把别的事（另一条素材里的日期、数据、安排）并进来。"下周X/这周X"等有歧义的说法照原话写，不改成"明天"或具体日期。
 4. title 是一句陈述事实和时间的判断（≤20 字，如"华东数据周三才到，周四交 PPT"），不是标签，不套"…还没X"的句式；why 用事实说清为什么今天值得说（≤60 字），不下命令（不写 得/该/必须/今晚要）。
 5. theme 是这件事的主题名：≤8 字的名词短语，不含时间和状态（如"杭州出行订酒店"）。
 6. 素材时间是发生时间，与"现在"同一时区；"还有几天/明天"按素材时间和"现在"重新算，不照抄旧说法。
@@ -135,7 +154,7 @@ function parseJson(content) {
 export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, dispatchFor = null, signal, deadlineAt = null } = {}) {
   const gated = gateInputs({ facts, feedItems, taboos, avoid });
   // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由兜底路径进卡
-  const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts), gatedFacts: gated.facts, model: { ok: false, code } });
+  const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts, { recent }), gatedFacts: gated.facts, model: { ok: false, code } });
   if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], gatedFacts: [], model: { ok: false, code: 'no_input' } };
   if (deadlineAt && Date.now() >= deadlineAt) return fallback('deadline'); // 软截止：过点不再发起模型调用
   let access = llm;
