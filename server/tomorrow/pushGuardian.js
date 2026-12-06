@@ -22,6 +22,10 @@ import { readDayState, bumpDayState } from './events/state.js';
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
 const MIN_INTERVAL_MS = 90 * 60 * 1000; // M09：推送间隔下限 90 分钟（4次/6h 舒适上限的最小实现）
+// 用户自己要的到点提醒（dueAt 到期窗口）≠ 主动开口：不受 G8 上限 / G7 打扰感 / defer9 / M09 间隔这些
+// 「防打扰」闸约束（cc 2026-12-06 链路审计：8:00、8:30 两条提醒，第二条被 90 分钟间隔压到窗口外 → 永久丢失）。
+// 仍受：同意开关、订阅、屏蔽链/暂停（recheck hold）、已完成、同日去重；另设一个宽松的单日安全上限防异常刷屏。
+const DUE_DAILY_CAP = 30;
 
 // nightly 显式选项且启用认证时，以有效账号为复盘主体；推送默认口径不变。
 // 旧演示模式保留订阅列表；guardianTick 仍独立检查推送同意和订阅。
@@ -113,6 +117,12 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
   return rows;
 }
 
+export function notificationBody(task, dueEntry) {
+  const name = String((task && (task.name || task.title)) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!name) return dueEntry ? '你设的提醒到点了' : '有件事想跟你说一下';
+  return dueEntry ? '到点了：' + name : '想提醒你一下：' + name;
+}
+
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now(), llm = null } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
@@ -134,27 +144,33 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: false, code: 'storage_error', note: '全局状态读失败，本轮不推（fail-closed）' };
   }
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
-  if (delivered >= DAILY_CAP) return { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
+  const due = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? [] : duePushTargets({ actor, now: nowMs });
+  // 防打扰闸只拦主动开口：命中时若本轮没有到期提醒 → 原样返回（契约不变）；有 → 只发到期提醒
+  let gated = null;
+  if (delivered >= DAILY_CAP) gated = { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
-  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（到期任务不豁免；急事豁免留待后续批次）
-  if (interrupted >= INTERRUPT_LIMIT) {
-    return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
+  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停主动开口（用户自己要的到点提醒豁免）
+  if (!gated && interrupted >= INTERRUPT_LIMIT) {
+    gated = { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
   }
+  if (gated && !due.length) return gated;
 
   // O21 简报时间偏好（defer9）：读显式偏好 → 距下一个 9 点还早（现在 < next9Ms）→ 按住，9 点再推
   let prefs;
   try { prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor); }
   catch { return { ok: false, code: 'storage_error', note: '无法读取推送时间偏好，本轮不推' }; }
   const d9 = defer9Check({ now: new Date(nowMs), prefs });
-  if (d9.deferUntilNext9 && nowMs < d9.next9Ms) {
-    return { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
+  if (!gated && d9.deferUntilNext9 && nowMs < d9.next9Ms) {
+    gated = { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
+    if (!due.length) return gated;
   }
 
   // M09 推送间隔下限：距上次推送不足 90 分钟 → 本轮跳过（在 G8/G7 之后）
   const lastPushAt = (vals.deliveredToday && vals.deliveredToday.at) || null;
   const itv = intervalThrottle({ lastPushAt, now: nowMs });
-  if (itv.blocked) {
-    return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
+  if (!gated && itv.blocked) {
+    gated = { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
+    if (!due.length) return gated;
   }
 
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
@@ -163,11 +179,10 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   // （openPushReview 上限 100）会漏掉窗口内老任务；已进候选的到期任务按原顺序去重不重复追加。
   // 候选管线启用时由管线自持候选准入口径（路由表），不在此旁路——路由表外任务不进候选。
   if (env.TOMORROW_CANDIDATE_PIPELINE_ENABLED !== '1') {
-    const present = new Set(candidates.entries.map((entry) => entry.taskId));
-    const due = duePushTargets({ actor, now: nowMs })
-      .filter((row) => !present.has(row.taskId))
-      .map((row) => ({ taskId: row.taskId, dueEntry: true }));
-    if (due.length) candidates.entries.unshift(...due);
+    const dueIds = new Set(due.map((row) => row.taskId));
+    // 已在既有候选里的到期任务也标成到期提醒（走豁免口径），且排到最前
+    const rest = candidates.entries.filter((entry) => !dueIds.has(entry.taskId));
+    candidates.entries = [...due.map((row) => ({ taskId: row.taskId, dueEntry: true })), ...(gated ? [] : rest)];
   }
   const sent = [];
   const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
@@ -223,11 +238,12 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     }
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
-      const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
+      const { held } = claimGuardianDelivery({ ...attempt, ...(entry.dueEntry ? { dailyCap: DUE_DAILY_CAP, minIntervalMs: 0 } : { dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS }) });
       if (held) { skipped.push({ taskId: entry.taskId, reason: held }); continue; }
       const r = await pushService.deliver({
         actor,
-        payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
+        // 正文给人看的任务名，不是内部 ID（此前通知里显示 plan-xxxx，用户不知道是什么事）
+        payload: { title: 'Tomorrow 提醒', body: notificationBody(currentTask, !!entry.dueEntry) },
         target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
@@ -256,7 +272,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const failed = skipped.some(row => row.reason === 'fail') || sent.some(row => row.failures?.length);
   const deliveryStatus = unconfirmed ? 'unconfirmed' : failed ? (sent.length ? 'partial' : 'failed') :
     sent.length ? 'accepted' : 'idle';
-  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, deliveryStatus,
+  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, deliveryStatus, ...(gated ? { proactiveGated: gated.skipped } : {}),
     dayState: { deliveredToday: delivered + sent.length, interrupted } };
 }
 
