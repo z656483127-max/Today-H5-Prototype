@@ -114,19 +114,32 @@ export default function Card() {
 
 const tabooList = (taboos) => (Array.isArray(taboos) ? taboos : []).map((t) => clip(typeof t === 'string' ? t : t?.text, 30)).filter(Boolean).slice(0, 30);
 
+// 素材时间对用户的说法：与"现在"同一天 → "今天 HH:mm"，前一天 → "昨天 HH:mm"，更早 → "MM-DD HH:mm"。
+// 卡上和按钮里不再出现"12-06 18:47"这种打点时间（读着像机器日志）。nowText 取 modelNowText 的 "YYYY-MM-DD ..." 开头。
+export function relativeTimeText(iso, nowText) {
+  const at = localTimeText(iso);
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
+  if (!at || !m) return at;
+  const today = m[2] + '-' + m[3];
+  const y = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] - 1));
+  const yesterday = String(y.getUTCMonth() + 1).padStart(2, '0') + '-' + String(y.getUTCDate()).padStart(2, '0');
+  const [day, hm] = at.split(' ');
+  return day === today ? '今天 ' + hm : day === yesterday ? '昨天 ' + hm : at;
+}
+
 export function buildWritePrompt({ topic, facts, nowText, taboos = [] }) {
-  const lines = facts.map((f) => { const at = localTimeText(f.occurredAt); return `[${f.id}] (${f.kind || f.source}${at ? ' · ' + at : ''}) ${clip(f.text, 600)}`; });
+  const lines = facts.map((f) => { const at = relativeTimeText(f.occurredAt, nowText); return `[${f.id}] (${f.kind || f.source}${at ? ' · ' + at : ''}) ${clip(f.text, 600)}`; });
   const tabooText = tabooList(taboos);
   const rules = [
     `只许 import：'@tomorrow/tck'（Action / defineManifest / defineSlots / useResolvedSlots / useTheme）、'lucide-react'（图标）、'react'。`,
     `必须 export const manifest = defineManifest({ type:'feed', layout:'auto-height', id:'card', name, version:'0.1.0', summary, slots })，manifest 里全是字面量。`,
     `必须 export default 一个函数组件；根容器 className 逐字为：${ROOT_CLASS}`,
-    `按钮只用 <Action>，动作写在 defineSlots 的 actions.defaultValue 里，action 只能是 'chat.composer.fill'；payload.text 是用户点按钮后自己发给助手的一句话（用户口吻："帮我…/我想…"），完整、可直接发送，带上时间和具体内容。`,
+    `按钮只用 <Action>，动作写在 defineSlots 的 actions.defaultValue 里，action 只能是 'chat.composer.fill'；payload.text 是用户点按钮后自己发给助手的一句话（用户口吻："帮我…/我想…"），完整、可直接发送，带上具体内容；时间用自然说法（下周一、周四、今晚），不要以"MM-DD HH:mm"这类打点时间开头或夹在句中。`,
     `禁止：window/document/fetch/定时器/存储/eval/dangerouslySetInnerHTML/<a>/<iframe>/<script>/<form>；不写注释。`,
     `只用素材里出现过的事实，不编造。素材开头的"用户：""助手：""任务：""用户回答了提问："是给你分清谁说的标签，卡片上任何文字（name/summary/正文/按钮/payload）都不许出现这些标签。`,
     `分清谁说的：只有"用户："素材里用户自己说过的，才能写"你说/你提到"；"助手："是之前给过的建议，不是用户的待办，也不是用户的状态，提到时写"之前建议…"；素材没写的状态（做没做、开没开始、有没有结论）一律不写，不替用户下判断。`,
     `语气：陈述事实和时间，不下命令、不催促（不写"得/该/必须/赶紧/记得/今晚要"）；不套"…还没X"的句式。name 是一句带时间的事实（≤20 字），如"华东数据周三才到，周四交 PPT"；summary ≤80 字，含素材里的具体时间或数字（素材没有就不写数字）。`,
-    `时间：素材括号里是发生时间，与"现在"同一时区；"今天/明天/还有几天"一律按"现在"重新算，不照抄素材里的相对说法。`,
+    `时间：素材括号里是发生时间（今天/昨天/MM-DD），与"现在"同一时区；卡上提到用户什么时候说的，照括号写法（如"今天 18:47"），不改写成纯日期打点；"今天/明天/还有几天"一律按"现在"重新算，不照抄素材里的相对说法。`,
     ...(tabooText.length ? [`用户明确不想被提起的话题：${tabooText.join('、')}。卡片文字和按钮 payload 都不许出现这些话题及其同义/相关说法（如 体检→复查/抽血/化验）；一条素材里混着这些内容时，只用与它无关的部分，需要交代原因时写"有私事"。`] : []),
     `版式自由发挥（列表/对比/进度/时间线都可以），用 Tailwind 类；颜色从 sky/teal/amber/rose/slate 里选一个主色；同时写 dark: 变体。`,
   ];
@@ -181,21 +194,41 @@ export function factCheck(source, { facts = [], nowText = '' } = {}) {
 }
 
 /** 内容核对：卡片文字（含 name/summary/按钮/payload）里的素材标签外泄与禁忌话题（字面 + 小同义词表）。 */
-export function contentLeaks(source, { taboos = [] } = {}) {
+export function contentLeaks(source, { taboos = [], nowText = '' } = {}) {
   const shown = visibleStrings(source);
   const labels = new Set();
   for (const t of shown) for (const m of t.matchAll(LABEL_LEAK)) labels.add(m[1] + '：');
-  return { labels: [...labels], taboos: tabooHitsIn(shown.join('\n'), taboos) };
+  return { labels: [...labels], taboos: tabooHitsIn(shown.join('\n'), taboos), stamps: stampLeaks(shown, nowText) };
+}
+
+// 打点时间：今天/昨天的"MM-DD HH:mm"或"MM/DD HH:mm"该写成"今天/昨天 HH:mm"；以打点时间开头的话（按钮 payload 常见）一律不行。
+const STAMP = /(\d{1,2})[-/](\d{1,2})\s+\d{1,2}:\d{2}/g;
+export function stampLeaks(shown, nowText = '') {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
+  const near = new Set();
+  if (m) {
+    const d0 = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    for (const back of [0, 1]) { const d = new Date(d0.getTime() - back * 86400000); near.add((d.getUTCMonth() + 1) + '-' + d.getUTCDate()); }
+  }
+  const bad = new Set();
+  for (const t of shown) {
+    for (const x of String(t).matchAll(STAMP)) {
+      const leading = !String(t).slice(0, x.index).trim();
+      if (near.has(Number(x[1]) + '-' + Number(x[2])) || (leading && String(t).length > x[0].length + 4)) bad.add(x[0]);
+    }
+  }
+  return [...bad];
 }
 
 /** 打包前核对：不过 → 与闸门失败一样带原因让模型重写。errors 给模型看；log 进运行留痕（不含禁忌原文）。 */
 function precheck(code, { facts, nowText, taboos }) {
   const invented = factCheck(code, { facts, nowText });
-  const leak = contentLeaks(code, { taboos });
+  const leak = contentLeaks(code, { taboos, nowText });
   const tell = []; const log = [];
   if (invented.length) { tell.push(`这些数字在素材里找不到，不许编造：${invented.join('、')}`); log.push('factcheck:' + invented.join('、')); }
   if (leak.labels.length) { tell.push(`卡片上出现了素材标签（${leak.labels.join('、')}）：标签只是给你分清谁说的，卡片上不许出现；助手说过的写成"之前建议…"`); log.push('label:' + leak.labels.join('、')); }
   if (leak.taboos.length) { tell.push(`卡片文字或按钮里出现了用户不想被提起的话题（${leak.taboos.join('、')}）：删掉相关内容，需要交代原因时写"有私事"`); log.push('taboo:' + leak.taboos.length); }
+  if (leak.stamps.length) { tell.push(`出现了打点时间（${leak.stamps.join('、')}）：今天/昨天的写成"今天 HH:mm"/"昨天 HH:mm"，按钮里的话用自然说法（下周一、周四），不以时间开头`); log.push('stamp:' + leak.stamps.length); }
   return tell.length ? { ok: false, stage: invented.length ? 'factcheck' : 'content', errors: tell, log } : null;
 }
 
@@ -233,9 +266,9 @@ export default function Card() {
  * 规则模板卡：不依赖模型，题目 + 素材要点 + 一个"接着聊"按钮。
  * 按钮发出的是用户自己的话（接着之前聊的事 + 用户原话摘要），不夹模型写的"为什么今天说"；素材标签不上卡；命中禁忌的素材不上卡。
  */
-export function templateSource({ topic, facts = [], taboos = [] }) {
+export function templateSource({ topic, facts = [], taboos = [], nowText = '' }) {
   const safe = facts.filter((f) => !tabooHitsIn(f.text, taboos).length);
-  const points = safe.slice(0, 4).map((f) => { const at = localTimeText(f.occurredAt); return [at ? at.slice(0, 5).replace('-', '/') : '', clip(factDisplayText(f.text), 60)]; });
+  const points = safe.slice(0, 4).map((f) => { const at = relativeTimeText(f.occurredAt, nowText); return [at ? (/^(今天|昨天)/.test(at) ? at.split(' ')[0] : at.slice(0, 5).replace('-', '/')) : '', clip(factDisplayText(f.text), 60)]; });
   const said = safe.find((f) => /^\s*用户(?:回答了提问)?\s*[：:]/.test(String(f.text)));
   const gist = said ? clip(factDisplayText(said.text), 50).replace(/[\s。．.，,；;、：:]+$/, '') : '';
   const ask = `接着之前聊的「${clip(topic.title, 40)}」${gist ? '：' + gist : ''}${/[？?！!…]$/.test(gist) ? '' : '。'}请帮我梳理现状和下一步。`;
@@ -275,7 +308,7 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
     errors.push(r.log ? r.log.join('；') : `${r.stage}:${r.errors.join('；')}`);
     messages = [...messages, { role: 'assistant', content: res.content }, { role: 'user', content: `上面的代码没有通过检查：${r.errors.join('；')}。请修正后输出完整 TSX（只输出代码块）。` }];
   }
-  const src = templateSource({ topic, facts: material, taboos });
+  const src = templateSource({ topic, facts: material, taboos, nowText });
   const t = await build(src, { id, ...(nodePaths ? { nodePaths } : {}) });
   if (t.ok) return { ...t, basis: 'template', attempts: 0, errors, source: src };
   return { ok: false, stage: t.stage, errors: [...errors, ...t.errors] };

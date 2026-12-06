@@ -44,7 +44,7 @@ test('① 选题/写卡 prompt 与模板卡用业务时区时间，不再出现 
   assert.match(topic, /\[conv:m:2\] \(qa · 12-06 01:30\)/);
   assert.doesNotMatch(topic, /2026-12-06 10:10|12-05 17:30/);
   const write = JSON.stringify(buildWritePrompt({ topic: { title: 't' }, facts, nowText: NOW_TEXT }));
-  assert.match(write, /12-06 18:10/); assert.doesNotMatch(write, /2026-12-06 10:10/);
+  assert.match(write, /今天 18:10/); assert.doesNotMatch(write, /2026-12-06 10:10/);
   const src = templateSource({ topic: { title: '季度 PPT' }, facts: [facts[1]] });
   assert.match(src, /"12\/06"/, '模板卡日期按业务时区（UTC 12-05 17:30 = 上海 12-06）');
   assert.doesNotMatch(src, /"12\/05"/);
@@ -244,4 +244,17 @@ test('theme：选题保留主题名（去时间词、≤12 字），prompt 要�
   assert.equal('theme' in validateTopics({ topics: [{ title: 'd', factIds: ['conv:m:1'], theme: '明天' }] }, { facts, feedItems: [] }).topics[0], false, '只剩时间词 → 不给 theme');
   assert.equal(cleanTheme('下周三季度复盘'), '季度复盘');
   assert.match(buildTopicPrompt({ facts, feedItems: [] })[0].content, /"theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店"/);
+});
+
+test('时间口语化：素材时间按"现在"换成今天/昨天；打点时间开头或今天/昨天的打点被拦下重写', async () => {
+  const { relativeTimeText, stampLeaks, buildWritePrompt } = await import('./generate/tckCard.js');
+  const now = '2026-12-06 19:00 周日（Asia/Shanghai, UTC+08:00）';
+  assert.equal(relativeTimeText('2026-12-06T10:47:00Z', now), '今天 18:47');
+  assert.equal(relativeTimeText('2026-12-05T10:47:00Z', now), '昨天 18:47');
+  assert.equal(relativeTimeText('2026-12-01T10:47:00Z', now), '12-01 18:47');
+  assert.equal(relativeTimeText('2026-12-05T17:00:00Z', now), '今天 01:00', '业务时区跨日');
+  assert.deepEqual(stampLeaks(['12/06 18:47', '12-01 09:00', '12-01 09:00 我说过要把报价单理一下'], now), ['12/06 18:47', '12-01 09:00']);
+  assert.deepEqual(stampLeaks(['今天 18:47 你说下周一回报价单', '周四交 PPT'], now), []);
+  const msgs = buildWritePrompt({ topic: { title: 't' }, facts: [{ id: 'f1', source: 'conversation', text: '用户：下周一回报价单', occurredAt: '2026-12-06T10:47:00Z' }], nowText: now });
+  assert.match(msgs[1].content, /今天 18:47/);
 });
