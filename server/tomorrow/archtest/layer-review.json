@@ -1363,5 +1363,12 @@
     "responsibility": "// M1 对话压缩（cc 2026-12-06）：窗口外旧轮 → 「前情」摘要（纯规则、零模型、零 IO）。",
     "evidenceLine": 9,
     "evidence": "export const DIGEST_MAX_CHARS = 600;"
+  },
+  {
+    "file": "server/tomorrow/application/explicitMemory.js",
+    "layer": 4,
+    "responsibility": "// 明说「记住 X」→ 当场写入记忆并回执「记忆已更新：X」（cc 2026-12-06，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 13,
+    "evidence": "export function explicitMemoryText(text) {"
   }
 ]

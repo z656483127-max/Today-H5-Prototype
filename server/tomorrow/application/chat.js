@@ -6,6 +6,7 @@ import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
+import { rememberExplicit } from './explicitMemory.js';
 
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
@@ -42,7 +43,11 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
     let spokenDone = null;
     if (!replay) { try { spokenDone = await autoCompleteSpoken(actor, turn.text); } catch { spokenDone = null; } }
     if (spokenDone) { try { emit('task.completed', { turnId, taskId: spokenDone.taskId, name: spokenDone.name, via: 'spoken' }); } catch {} }
-    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone });
+    // 明说「记住 X」→ 先写入记忆（本轮注入就带上），再出 memory.updated（前端在消息里补一行「记忆已更新：X」）
+    let remembered = null;
+    if (!replay) { try { remembered = rememberExplicit(actor, turn.text); } catch { remembered = null; } }
+    if (remembered) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: [remembered] }); } catch {} }
+    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;
