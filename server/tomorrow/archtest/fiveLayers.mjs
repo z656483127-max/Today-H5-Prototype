@@ -209,6 +209,10 @@ additions.set('server/tck/store/index.mjs', 3);
 supplemental('external-domain', 'server/tck/feature.mjs');
 // TCK 晨间预生成（任务卡⑥）：独立外部域（例程 tick 附跑的薄编排，与既有 tck 同层归层）。
 supplemental('external-domain', 'server/tck/pregenerate.mjs');
+// 模型标签口胶水（任务卡十四 DSH 接入）：labelFacts 工厂（进程内缓存 + 只透四轴 + 开关默认关）
+// 归 external-domain（同 feature/pregenerate）——直接桥接 L2 labelProducer（外部域桥接不计数），
+// 由 L5 生成路由与预生成入口注入应用层 deps.labelFacts；应用层（tckCards/tckPregen）不新增跨级边。
+supplemental('external-domain', 'server/tck/labelFacts.mjs');
 // 11b QA 卡 v2（任务卡 11b 协议第八节）：askStore = L3 存储；application/asks = L4 编排；
 // collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask 同层（L4）。
 additions.set('server/tomorrow/askStore.js', 3);

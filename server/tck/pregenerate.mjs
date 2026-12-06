@@ -24,10 +24,14 @@ import { defaultTckBundleStore } from './feature.mjs';
 import { dayKeyOf } from './store/index.mjs';
 import { createProviderDispatch } from '../tomorrow/billing/providerDispatch.js';
 import { runTckPregenTick } from '../tomorrow/application/tckPregen.js';
+import { createLabelFacts } from './labelFacts.mjs';
 
 export const PREGEN_SCHEDULE_VERSION = 1;
 export const DEFAULT_PREGEN_HOUR = 7;
 export const DEFAULT_PREGEN_MINUTE = 30;
+// 模型标签口（任务卡十四）：生产委托路径默认注入应用层的 labelFacts 工厂
+// （LABEL_PRODUCER_ENABLED 默认关 → 零模型调用，规则标签路径不变）。导出供测试断言同一接线。
+export const defaultPregenerateLabelFacts = (env = process.env) => createLabelFacts({ env });
 // runs 日志滚动上限（每 actor 每天一条；超限丢最旧，防多年运行后 JSON 膨胀）。
 export const MAX_PREGEN_RUNS = 300;
 
@@ -270,7 +274,14 @@ export async function runTckPregenerateTick({ now = Date.now(), env = process.en
   //   - 对象为近 3 天活跃 owner（actors 参数在此路径不用），窗口为业务时区早/晚整点。
   // 注入 deps 时保持原有 07:30 单次语义（本模块单测覆盖）。
   if (!deps.collect && !deps.generate && !deps.store && !deps.schedulePath) {
-    const r = await runTckPregenTick({ store: defaultTckBundleStore(env), collectFacts, env, now });
+    const r = await runTckPregenTick({
+      store: defaultTckBundleStore(env),
+      collectFacts,
+      env,
+      now,
+      // 模型标签口（任务卡十四）：测试可注入 deps.labelFacts 覆盖；生产默认走 labelProducer 胶水（开关默认关）。
+      labelFacts: typeof deps.labelFacts === 'function' ? deps.labelFacts : defaultPregenerateLabelFacts(env),
+    });
     return { ...r, delegated: 'application/tckPregen' };
   }
   if (!shouldRunPregenerate(now)) return { ok: true, skipped: 'out_of_window', results: [] };

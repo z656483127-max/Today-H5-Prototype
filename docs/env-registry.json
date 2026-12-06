@@ -230,7 +230,7 @@
       "name": "LABEL_PRODUCER_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "labelProducer 旁路入口默认关（==='1' 才调模型）",
+      "description": "labelProducer 旁路入口默认关（==='1' 才调模型；TCK 今日卡素材模型标签口同一开关，默认走规则标签）",
       "documented": true
     },
     {

@@ -5,6 +5,7 @@
 import { NextResponse } from 'next/server';
 import { tckEnabled, defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { collectFacts } from '@/server/tck/sources/index.mjs';
+import { createLabelFacts } from '@/server/tck/labelFacts.mjs';
 import { generateTodayTckCards } from '@/server/tomorrow/application/tckCards';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
@@ -33,6 +34,9 @@ export async function tckGenerate(request, deps = {}) {
       auto,
       store: (deps.store ?? defaultTckBundleStore)(),
       collectFacts: deps.collectFacts ?? collectFacts,
+      // 模型标签口（任务卡十四）：默认注入 labelProducer 胶水；LABEL_PRODUCER_ENABLED 默认关 → 零模型调用、
+      // 规则标签路径不变；开且只补 unknown 轴（规则轴不覆盖），失败不影响生成。
+      labelFacts: deps.labelFacts ?? createLabelFacts({ env: process.env }),
       ...(deps.generateCards ? { generateCards: deps.generateCards } : {}),
       ...(deps.ports ? { ports: deps.ports } : {}),
       ...(deps.buildStarter ? { buildStarter: deps.buildStarter } : {}),
