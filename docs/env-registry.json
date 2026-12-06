@@ -45,6 +45,13 @@
       "documented": true
     },
     {
+      "name": "CONNECTOR_EXEC_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "连接器执行接口（fetch/act）总开关，默认关；开时未注入实现返回显式未接入错误（预留）",
+      "documented": true
+    },
+    {
       "name": "DASHSCOPE_API_KEY",
       "category": "secret",
       "default": null,
@@ -339,6 +346,13 @@
       "documented": true
     },
     {
+      "name": "PUSH_PROVIDER",
+      "category": "runtime",
+      "default": null,
+      "description": "推送通道 provider（vapid 默认；apns/fcm 预留扩展位，未注入实现返回显式未实现）",
+      "documented": true
+    },
+    {
       "name": "PUSH_SUBSCRIPTIONS_PATH",
       "category": "storage-path",
       "default": null,
@@ -433,7 +447,7 @@
       "name": "STORE_BACKEND",
       "category": "runtime",
       "default": null,
-      "description": "存储后端（sqlite/json）",
+      "description": "存储后端（sqlite/json 默认注册；webdav/s3 预留扩展位，未注入实现返回显式未实现）",
       "documented": true
     },
     {

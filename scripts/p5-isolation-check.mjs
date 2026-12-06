@@ -16,7 +16,7 @@ if (!testList) { console.error('package.json p5TestFiles 为空'); process.exit(
 const snap = (suf) => { const f = mainDb + suf; return fs.existsSync(f) ? { size: fs.statSync(f).size, mtime: fs.statSync(f).mtimeMs } : null; };
 const before = { size: fs.statSync(mainDb).size, mtime: fs.statSync(mainDb).mtimeMs };
 const beforeW = snap('-wal'); const beforeS = snap('-shm');
-execSync('node --test ' + testList, { cwd: root, stdio: 'pipe' });
+execSync('node scripts/run-p5.cjs', { cwd: root, stdio: 'pipe' });
 const after = { size: fs.statSync(mainDb).size, mtime: fs.statSync(mainDb).mtimeMs };
 const afterW = snap('-wal'); const afterS = snap('-shm');
 const unchanged = before.size === after.size && before.mtime === after.mtime && JSON.stringify(beforeW) === JSON.stringify(afterW) && JSON.stringify(beforeS) === JSON.stringify(afterS);

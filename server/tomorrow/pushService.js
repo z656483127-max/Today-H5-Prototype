@@ -9,6 +9,9 @@
 //   拦截（screenEntry 纯函数）：屏蔽链 checkSuppression 命中 → 不推；时机 timingInfer=not_now → 不推；
 //     unknown（规则基线不猜）→ 放行（不冒充真实时机判断）。
 //   发送：deliver() 对 actor 全部订阅发 RFC 8291 加密请求；推送端 404/410 → 自动清订阅（权限被拒/订阅失效）。
+//   通道预留（cc 指派 ②）：PUSH_PROVIDER 选择推送通道 provider，默认 vapid；
+//     apns/fcm 是预留扩展位——未注入实现时 ensureConfigured/deliver 返回显式"未实现"错误（不静默），
+//     注入（registerPushProvider）后 deliver 委托给 provider.send（契约见文件末尾）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -250,6 +253,13 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
       return vapidKeysFromEnv(env).ok;
     },
     ensureConfigured() {
+      // 非 vapid 通道：未注入 → 显式未实现；已注入 → 通道配置由 provider 自持（契约见 send）。
+      const resolved = resolvePushProvider({ env });
+      if (resolved.kind !== 'vapid') {
+        return resolved.provider
+          ? { ok: true, provider: resolved.kind }
+          : { ok: false, code: 'push.unimplemented', message: pushProviderUnimplementedError(resolved.kind).message };
+      }
       const v = vapidKeysFromEnv(env);
       return v.ok ? v : { ok: false, code: 'push.unconfigured', message: v.reason };
     },
@@ -351,6 +361,20 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
     async deliver({ actor, payload, target, dedupKey, vapid, category = 'pushNow', nowMs } = {}) {
       if (!actor || typeof dedupKey !== 'string' || !dedupKey || !NOTIFICATION_CATEGORIES.includes(category))
         return { ok: false, code: 'push.invalid_input', message: '推送缺少有效归属、去重键或类型' };
+      // 通道预留（cc 指派 ②）：PUSH_PROVIDER 非 vapid 时走 provider 分派——
+      //   未注入 → 显式"未实现"（在触碰订阅存储之前返回，零副作用、不静默）；
+      //   已注入 → 委托 provider.send（订阅/幂等语义由 provider 实现自持，契约见文件末尾）。
+      const resolved = resolvePushProvider({ env });
+      if (resolved.kind !== 'vapid') {
+        if (!resolved.provider) return pushProviderUnimplementedError(resolved.kind);
+        try {
+          const result = await resolved.provider.send({ actor, payload, target, dedupKey, category, nowMs });
+          if (result && typeof result === 'object' && (result.ok === true || result.ok === false)) return result;
+          return { ok: false, code: 'push.provider_error', message: '推送 provider 返回非法结果（需 {ok, ...}）' };
+        } catch (e) {
+          return { ok: false, code: 'push.provider_error', message: String((e && e.message) || e) };
+        }
+      }
       const skip = reason => ({ ok: true, sent: 0, removed: 0, reason });
       // P1 同轮统一时钟：预占时龄一律取调用方时钟（nowMs），缺省退回本服务注入时钟。
       const claimNow = Number.isFinite(nowMs) ? nowMs : ts();
@@ -442,3 +466,47 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
 export function createDefaultPushService() {
   return createPushService();
 }
+
+// ---- 推送通道 provider 接口（预留，cc 指派 ②）----
+// 现状：只有 vapid（Web Push）。PUSH_PROVIDER 选择通道，默认 vapid；
+//   apns/fcm 是预留扩展位——未注入实现时显式"未实现"，绝不静默回落（fail-closed）。
+// provider 契约形状（send/payload）：
+//   provider.send({ actor, payload, target, dedupKey, category, nowMs }) →
+//     { ok:true, sent, removed, failures?, reason? } | { ok:false, code, message }
+//   payload 形状：{ title, body, url, recipient, category }（与 vapid deliver 同形）。
+export const PUSH_PROVIDER_KINDS = Object.freeze(['vapid', 'apns', 'fcm']);
+export const RESERVED_PUSH_PROVIDERS = Object.freeze(['apns', 'fcm']);
+
+const pushProviders = new Map();
+
+export function pushProviderUnimplementedError(provider) {
+  return {
+    ok: false,
+    code: 'push.unimplemented',
+    message: '推送通道 ' + String(provider || '?') + ' 未实现（预留扩展位）：请通过 registerPushProvider 注入实现，或使用默认 vapid',
+  };
+}
+
+export function registerPushProvider(name, impl) {
+  if (!impl || typeof impl !== 'object' || typeof impl.send !== 'function') {
+    throw new TypeError('registerPushProvider(' + String(name) + '): provider 必须提供 send({actor,payload,target,dedupKey,category,nowMs}) 方法');
+  }
+  pushProviders.set(name, impl);
+}
+
+export function registeredPushProvider(name) {
+  return pushProviders.get(name) || null;
+}
+
+export function listRegisteredPushProviders() {
+  return [...pushProviders.keys()];
+}
+
+export function resolvePushProvider({ env = process.env } = {}) {
+  const requested = String(env.PUSH_PROVIDER || 'vapid').trim().toLowerCase() || 'vapid';
+  const kind = requested;
+  if (kind === 'vapid') return { kind: 'vapid', provider: createPushService({ env }), send: null };
+  const injected = pushProviders.get(kind) || null;
+  return { kind, provider: injected, send: injected ? injected.send : null };
+}
+
