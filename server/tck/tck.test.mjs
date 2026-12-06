@@ -41,6 +41,8 @@ export default function C() { return <div className="${ROOT_CLASS}" dangerouslyS
 export const manifest = defineManifest({ type: 'feed', id: 'a', name: 'n' });
 export default function C() { return <div className="${ROOT_CLASS}"><iframe src="https://x" /></div>; }`,
     jsUrl: wrap("const u = 'javascript:alert(1)';"),
+    eventView: wrap('const h = (e) => e.view.fetch("/x");'),
+    hostWalk: wrap('const h = (e) => e.target.parentNode;'),
     badAction: `import { Action, defineManifest } from '@tomorrow/tck';
 export const manifest = defineManifest({ type: 'feed', id: 'a', name: 'n' });
 export default function C() { return <div className="${ROOT_CLASS}"><Action action="order.pay" payload={{}}>付</Action></div>; }`,

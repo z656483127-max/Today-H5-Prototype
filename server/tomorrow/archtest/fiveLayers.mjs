@@ -33,6 +33,9 @@ additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
 additions.set('app/api/generate/v1/card/route.js',4);
 additions.set('server/tomorrow/generate/service.js',4);
+// 2026-12-06 cc 生成链路：AI 选题（judge/cardTopics L2）+ 写卡打包（generate/tckCard L4）。
+// tckCard 经动态 import 调 cardTopics（cc 交付口径，见任务卡第八节/第六节 archtest 注记）。
+additions.set('server/tomorrow/generate/tckCard.js',4);
 // 生成层 v2 扩展（2026-12-04 rev3）：schemaV2 是纯声明校验器，dialects 是显式方言迁移适配器；
 // 两者只被 generate/service（L4）与彼此引用，无任何跨层导入，按生成层同层登记。
 additions.set('server/tomorrow/generate/schemaV2.js',4);

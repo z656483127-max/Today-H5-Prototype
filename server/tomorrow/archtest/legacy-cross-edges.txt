@@ -21,6 +21,8 @@ originalScope L5->L3 app/api/tomorrow/insight/bundles/route.js -> server/tomorro
 originalScope L5->L3 app/api/tomorrow/nightly/rebuild/route.js -> server/tomorrow/memory.js
 originalScope L5->L3 app/api/tomorrow/risk-watch/route.js -> server/tomorrow/feedback.js
 originalScope L5->L3 app/api/tomorrow/x9/route.js -> server/tomorrow/x9Store.js
+originalScope L4->L2 server/tomorrow/generate/tckCard.js -> server/tomorrow/judge/cardTopics.js
+originalScope L4->L2 server/tomorrow/generate/tckCard.js -> server/tomorrow/judge/modelAccess.js
 complete L1->L3 lib/tools.js -> lib/store.js
 complete L1->L4 lib/llm.js -> server/tomorrow/billing/providerDispatch.js
 complete L1->L4 server/tomorrow/capabilities/search-paid/index.js -> server/tomorrow/billing/providerDispatch.js
@@ -52,3 +54,5 @@ complete L5->L3 app/api/tomorrow/nightly/rebuild/route.js -> server/tomorrow/mem
 complete L5->L3 app/api/tomorrow/risk-watch/route.js -> server/tomorrow/feedback.js
 complete L5->L3 app/api/tomorrow/x9/route.js -> server/tomorrow/x9Store.js
 complete L5->L3 lib/cards.js -> lib/store.js
+complete L4->L2 server/tomorrow/generate/tckCard.js -> server/tomorrow/judge/cardTopics.js
+complete L4->L2 server/tomorrow/generate/tckCard.js -> server/tomorrow/judge/modelAccess.js

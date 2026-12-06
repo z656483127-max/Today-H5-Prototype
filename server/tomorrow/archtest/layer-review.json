@@ -77,6 +77,13 @@
     "evidence": "import {adaptCardV2} from './dialects.js';"
   },
   {
+    "file": "server/tomorrow/generate/tckCard.js",
+    "layer": 4,
+    "responsibility": "// L4 TCK card generation application service: AI writes TSX to spec, gate+package, one error-guided rewrite, template-card fallback; model calls go through billing dispatch.",
+    "evidenceLine": 4,
+    "evidence": "import { buildTckb } from '../../tck/bundler.mjs';"
+  },
+  {
     "file": "server/tomorrow/generate/schemaV2.js",
     "layer": 4,
     "responsibility": "// L4 declarative validator. No evaluation, HTML/SVG/CSS compilation, network or business writes.",
