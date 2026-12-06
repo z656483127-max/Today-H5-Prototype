@@ -73,3 +73,41 @@ export default {
 
 
 前端整体迁移、投递 9 态、任务 8 态、计费维度、H5 以外信息源。
+
+## 五、cc 交付：运行时 / 宿主 / 打包 / 闸门 用法（2026-12-06）
+
+**依赖**：`package.json` dependencies 已加 esbuild 0.25.12 / acorn 8.19.0 / tailwindcss 4.3.5 / @tailwindcss/node 4.3.5 / lucide-react 1.88.0——请在完整环境 `npm install` 更新 lockfile（注意 Alpine 镜像需 musl 平台二进制）。
+
+**服务端打包**
+```js
+import { buildTckb } from '@/server/tck/bundler.mjs';
+const r = await buildTckb(tsxSource, { id: 'card.<唯一id>' });
+// 成功：{ ok:true, hash(64 位 base64url，= SHA-384(widget.mjs)), manifest, zip:Buffer, build }
+// 失败：{ ok:false, stage:'gate'|'bundle'|'css'|'manifest', errors:string[] } → 走旧 JSON 卡兜底
+```
+- 存储按 `hash` 存 `zip`；同源码同 hash（可去重）。
+- Next 里用到 bundler 的路由需在 next.config 加 `serverExternalPackages: ['esbuild','@tailwindcss/node','lightningcss']`。
+
+**前端宿主**（静态产物在 `public/tck/`，改了宿主源码需 `node scripts/build-tck-host.mjs` 重建）
+1. tomorrow.html `<head>` 最前面加 import map（必须早于任何 module 脚本）：
+```html
+<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs","@todayai-labs/tck":"/tck/shim/tck.mjs"}}</script>
+```
+2. 挂载（today-tck.js 里）：
+```js
+import { mountTck, supported } from '/tck/host.mjs';
+if (!supported()) { /* 直接渲染旧 JSON 卡 */ }
+const el = document.createElement('div');   // 一张卡一个容器，宿主在其上 attachShadow
+await mountTck(el, {
+  url: '/api/tomorrow/tck/bundle/' + hash, expectHash: hash,
+  theme: document.documentElement.dataset.effective === 'dark' ? 'dark' : 'light',
+  onAction(desc) {            // desc = { id, action, payload }
+    if (desc.action === 'chat.composer.fill') document.dispatchEvent(new CustomEvent('card-v2:composer-fill', { detail: { payload: desc.payload } }));
+    else if (desc.action === 'web.open') { /* 有 taskId 走现有 A3（performCardAction），无则提示并拒绝 */ }
+  },
+  onError(err) { /* 记录；宿主已在卡内显示 summary 兜底 */ },
+});   // 抛错 = 包取不到/校验失败 → 调用方渲染旧 JSON 卡
+```
+- 容器背景色由页面提供（卡片本身透明）；切主题调用返回值的 `setTheme('dark')`。
+
+**验证结果**：完整解出的 29 个 Today 生产包 29/29 渲染成功、动作上报正常；样例卡亮/暗主题正常；`server/tck/tck.test.mjs` 5/5（沙箱）。
