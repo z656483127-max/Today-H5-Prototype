@@ -10,6 +10,7 @@ import conversation from './conversation.mjs';
 import memory from './memory.mjs';
 import task from './task.mjs';
 import ask from './ask.mjs';
+import { CONNECTOR_IDS, connectorFlag, connectorSource } from './contract.mjs';
 
 // 基线 3 源（默认关态下的完整源集合；既有测试直接向该数组注入探针）。
 export const BASE_SOURCES = [conversation, memory, task];
@@ -18,8 +19,21 @@ export const SOURCES = BASE_SOURCES;
 export const QA_SOURCES = [ask];
 export const DEFAULT_SOURCE_LIMIT = 50;
 
+// 连接器源（预留，契约见 ./contract.mjs，对齐 Today connectorId）：registerConnector 注入取数实现后，
+// 只有 TCK_SOURCE_<ID>=1 的才进采集；默认一个都不注册 → 与既有源集合逐字一致。
+const CONNECTORS = new Map();
+export function registerConnector(connectorId, deps) {
+  const source = connectorSource(connectorId, deps);
+  CONNECTORS.set(connectorId, source);
+  return source;
+}
+export function unregisterConnector(connectorId) { return CONNECTORS.delete(connectorId); }
+export const connectorIds = () => [...CONNECTORS.keys()].filter((id) => CONNECTOR_IDS.includes(id));
+
 export function sourcesFor(env = process.env) {
-  return env.QA_CARD_V2 === '1' ? [...BASE_SOURCES, ...QA_SOURCES] : [...BASE_SOURCES];
+  const base = env.QA_CARD_V2 === '1' ? [...BASE_SOURCES, ...QA_SOURCES] : [...BASE_SOURCES];
+  const connectors = [...CONNECTORS.values()].filter((s) => env[connectorFlag(s.name)] === '1');
+  return [...base, ...connectors];
 }
 
 export async function collectFacts({ actor, now = new Date(), env = process.env, limit = DEFAULT_SOURCE_LIMIT, stores } = {}) {
@@ -36,7 +50,11 @@ export async function collectFacts({ actor, now = new Date(), env = process.env,
       const items = await source.collect({ actor, now, limit, env, stores });
       const list = Array.isArray(items) ? items : [];
       facts.push(...list);
-      sourceRuns.push({ name: source.name, ok: true, count: list.length, ms: Date.now() - started });
+      sourceRuns.push({
+        name: source.name, ok: true, count: list.length, ms: Date.now() - started,
+        ...(items && items.skippedReason ? { skipped: true, reason: items.skippedReason } : {}),
+        ...(items && items.dropped && Object.keys(items.dropped).length ? { dropped: items.dropped } : {}),
+      });
     } catch (error) {
       sourceRuns.push({
         name: source.name,

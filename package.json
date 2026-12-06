@@ -195,6 +195,7 @@
     "server/ports/capability.test.mjs",
     "server/tck/actions.test.mjs",
     "server/tck/sources/sources.test.mjs",
+    "server/tck/sources/contract.test.mjs",
     "server/tck/store/store.test.mjs",
     "server/tck/tck-routes.test.mjs",
     "server/tck/today-tck.test.mjs",

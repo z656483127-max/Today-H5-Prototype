@@ -33,6 +33,9 @@ const clip = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); 
  * - exclude：调用方给出的回避素材编号（反馈回避/提醒疲劳）在截断前剔除，不白占名额；
  * - 按时间新→旧排序；限 60 条且按来源保底（非对话源各保 min(10, 60/来源数) 条），避免旧但未完成的任务/长期记忆被新对话挤出判断窗口。
  */
+// 与 server/tck/sources/contract.mjs KIND_LABEL 同表（应用层不反向依赖采集刀，故抄一份；契约测试保证一致）
+export const CONNECTOR_KIND_LABEL = Object.freeze({ event: '日程', email: '邮件', document: '文档', contact: '联系人', reminder: '提醒事项', message: '消息' });
+
 export function classifyFacts(facts = [], { now = Date.now(), exclude = null } = {}) {
   const cutoff = now - MAX_FACT_AGE_DAYS * 86400e3;
   const skip = exclude instanceof Set ? exclude : new Set(Array.isArray(exclude) ? exclude : []);
@@ -52,6 +55,9 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
       continue;
     }
     if (f.kind === 'qa_answer') { out.push({ ...f, text: '用户回答了提问：' + clip(f.text, 400) }); continue; }
+    // 连接器素材（预留）：过了新鲜度截止的不进；按来源性质加前缀（日程：/邮件：…），模型据此分清不是用户亲口说的
+    if (f.freshUntil && Date.parse(f.freshUntil) < now) continue;
+    if (CONNECTOR_KIND_LABEL[f.kind]) { out.push({ ...f, text: CONNECTOR_KIND_LABEL[f.kind] + '：' + clip(f.text, 400) }); continue; }
     out.push({ ...f, text: clip(f.text, 400) });
   }
   const byTime = (a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0);
