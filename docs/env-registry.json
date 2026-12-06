@@ -811,7 +811,7 @@
       "name": "TOMORROW_EXTRACT_MODEL",
       "category": "model",
       "default": null,
-      "description": "事实抽取模型名",
+      "description": "聊天记忆抽取用模型判定开关（=1 开）。关时只有少数固定句式（记住：/我叫…）能进候选，「我搬到上海了」「我在减肥」这类日常自述抽不到——内测建议开",
       "documented": true
     },
     {

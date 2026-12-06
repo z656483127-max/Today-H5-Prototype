@@ -1,6 +1,7 @@
 // tck-routes.test.mjs —— TCK 三接口（任务卡⑨）：开关关=404 零读、today 清单、generate 触发（含 429/422/401）、
 // bundle 指纹取包（越权 403 / 不存在 404 / 非法指纹 404）。
 // 直调 route handler（Node registerHooks 映射 next/server 与 @/ 别名）+ 隔离数据目录（mkdtemp，不碰主仓 data）。
+import { businessDayKey } from '../tomorrow/businessDay.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,7 +47,7 @@ const ACTOR = 'demo-operator';
 const TOKEN = auth.issueSession(ACTOR);
 const H64 = (seed) => seed.padEnd(64, 'B').slice(0, 64);
 const STORE_DIR = path.join(process.env.STORE_DATA_DIR, 'tck');
-const realStore = () => createTckBundleStore({ dir: STORE_DIR, dailyLimit: 3 });
+const realStore = () => createTckBundleStore({ dir: STORE_DIR, dailyLimit: 3, dayKey: (ms) => businessDayKey(ms) });
 
 const mk = (method, url, { body, token = TOKEN, headers = {} } = {}) => new Request('http://local' + url, {
   method,
@@ -84,7 +85,7 @@ test('today：返回本人当日清单（真实会话 + 真实存储）', async 
     const { status, body } = await json(res);
     assert.equal(status, 200);
     assert.equal(body.object, 'tckCards');
-    assert.equal(body.dayKey, dayKeyOf(Date.now()), '清单按真实本地日');
+    assert.equal(body.dayKey, businessDayKey(Date.now()), '清单按业务时区本地日（与生产 defaultTckBundleStore 同口径；此前用机器时区，UTC 容器 16–24 点必红）');
     assert.deepEqual(body.items.map((i) => i.hash).sort(), [H64('a1'), H64('a2')].sort(), '只含本人当日');
     assert.ok(!body.items.some((i) => i.hash === H64('a3')), '他人卡片不出现');
   } finally {
@@ -183,7 +184,7 @@ test('feedback：本人卡反馈后今天页隐藏、近期反馈可读；他人
   assert.equal(off.status, 404);
   process.env.TCK_CARD = '1';
   try {
-    const store = createTckBundleStore({ dir: STORE_DIR }); // 不设上限：前面用例已用掉当日配额
+    const store = createTckBundleStore({ dir: STORE_DIR, dayKey: (ms) => businessDayKey(ms) }); // 不设上限：前面用例已用掉当日配额
     const mine = H64('f1'); const other = H64('f2');
     store.save({ hash: mine, zip: Buffer.from('m'), ownerId: ACTOR, title: '发票抬头', batchId: 'fb1', meta: { factIds: ['conv:main:1'] } });
     store.save({ hash: other, zip: Buffer.from('o'), ownerId: 'other-owner', batchId: 'fb2' });
@@ -209,7 +210,7 @@ test('对照 Today 补齐：today 返回 hidden/updatedAt/slot/currentSlot/pause
   assert.equal(off.status, 404);
   process.env.TCK_CARD = '1';
   try {
-    const store = createTckBundleStore({ dir: STORE_DIR });
+    const store = createTckBundleStore({ dir: STORE_DIR, dayKey: (ms) => businessDayKey(ms) });
     const a = H64('p1'); const b = H64('p2');
     store.save({ hash: a, zip: Buffer.from('a'), ownerId: ACTOR, title: '学吉他', batchId: 'pb1', meta: { slot: 'morning', why: '练到第 3 课' } });
     store.save({ hash: b, zip: Buffer.from('b'), ownerId: ACTOR, title: '报销', batchId: 'pb1', meta: { slot: 'morning' } });
@@ -246,7 +247,7 @@ test('对照 Today 补齐：today 返回 hidden/updatedAt/slot/currentSlot/pause
 test('跨 owner：他人卡 opened/restore/pin 403；他人 pinId unpin 404；seen 他人 hash 标记 0；打开今天页记一次访问', async () => {
   process.env.TCK_CARD = '1';
   try {
-    const store = createTckBundleStore({ dir: STORE_DIR });
+    const store = createTckBundleStore({ dir: STORE_DIR, dayKey: (ms) => businessDayKey(ms) });
     const theirs = H64('xo1');
     store.save({ hash: theirs, zip: Buffer.from('x'), ownerId: 'other-owner', title: '他人卡', batchId: 'xo' });
     const theirPin = store.pin({ ownerId: 'other-owner', hash: theirs }).pins[0].id;

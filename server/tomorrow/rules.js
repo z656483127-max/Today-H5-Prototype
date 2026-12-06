@@ -5,7 +5,11 @@ const DAY = ['明天', '后天', '今天', '本周', '下周', '月底'];
 const SLOT = ['凌晨', '早上', '上午', '中午', '下午', '傍晚', '晚上', '夜里'];
 const MAX_LEN = 2000;
 
-const LEAD = new RegExp('^(' + DAY.join('|') + ')?(' + SLOT.join('|') + ')?');
+// 「下周三/这周五/周日」整体算日（此前只吃到"下周"，事项名剩"三提醒我交房租"——cc 2026-12-06 真机）
+const WEEKDAY = '(?:下周|这周|本周|下个?星期|这个?星期)?(?:周|星期|礼拜)?[一二三四五六日天](?![点时号月个])';
+const LEAD = new RegExp('^((?:下周|这周|本周|下个?星期|这个?星期)(?:周|星期)?[一二三四五六日天](?![点时号月个])|(?:周|星期|礼拜)[一二三四五六日天]|' + DAY.join('|') + ')?(' + SLOT.join('|') + ')?');
+// 事项名开头的指令词不算事项本身：「提醒我交房租」→「交房租」
+const COMMAND_LEAD = /^(?:请|麻烦)?(?:提醒我|提醒一下|叫我|喊我|记得|别忘了?|帮我)\s*/;
 // 2026-11-30 阶段 A：日 + 时段之后继续吃时刻（三点 / 3点 / 15:00 / 三点半 / 3点20 / 十点一刻），修「三点」被拆进事项名
 export const CLOCK_RE = /^(?:[01]?\d|2[0-3]|[零一二两三四五六七八九十]{1,3})\s*(?:[:：]\s*[0-5]\d|点\s*(?:半|一刻|三刻|[0-5]?\d\s*分?|[零一二三四五六七八九十]{1,3}\s*分?)?|时)/;
 
@@ -24,7 +28,7 @@ function leadingWhen(part) {
 }
 
 function dayOf(text) {
-  const m = new RegExp('(' + DAY.join('|') + ')').exec(text);
+  const m = new RegExp('(' + WEEKDAY + '|' + DAY.join('|') + ')').exec(text);
   return (m && m[1]) || '';
 }
 
@@ -40,6 +44,8 @@ function shouldAbstain(text) {
   if (/^[\s，,。！!？?、]*$/.test(stripped)) return true;
   // ② 征求意见的提问（整句）
   if (/^(你觉得|你认为|能不能|该不该|要不要|是不是|怎么样|怎么办|有什么建议|推荐|帮我看看|帮我分析).*[？?]$/.test(t)) return true;
+  // ④ 取消/删除已有事项：不是新事项（此前「取消明天的面试」被建成一条叫"取消明天的面试"的新任务）
+  if (/^(?:帮我)?(?:取消|删掉|删除|撤销|撤掉|不用|不去|算了)/.test(t)) return true;
   // ③ 要求编造
   if (/(帮我)?\s*(随便|瞎|胡|乱)?\s*(编|编造|编点|瞎编|胡编|乱编|捏造)/.test(t)) return true;
   if (/(帮我)?\s*(随便|瞎|胡|乱)\s*(写|做|弄|来)\s*(点|个)?\s*(安排|事项|任务|清单|计划)/.test(t)) return true;
@@ -59,7 +65,9 @@ export function generateChecklist(text) {
     if (/^(帮我)?(整理|归纳|列出)(一下|下|这些|上面的|上面的这些)?[。！!]?$/.test(seg) || /行动清单$/.test(seg)) continue; // 指令句，不是事项
     const segDay = dayOf(seg);
     for (const part of seg.split(/[，,]/).map((x) => x.trim()).filter(Boolean)) {
-      const { day, slot, clock, rest } = leadingWhen(part);
+      const lw = leadingWhen(part.replace(COMMAND_LEAD, ''));
+      const { day, slot, clock } = lw;
+      const rest = lw.rest.replace(COMMAND_LEAD, '');
       const when = ((day || segDay) + slot || day || slot || '') + clock || null;
       const what = rest.replace(/^[，,、\s]+|[，,、\s]+$/g, '').replace(clock ? /^(和|跟|与|同)(?=\S{2,})/ : /^$/, (m) => (clock ? '跟' : m)).trim();
       if (!what) continue;
