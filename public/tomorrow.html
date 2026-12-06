@@ -11471,6 +11471,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* P0 修复（QA）：「今天还有什么安排？」曾被"安排"误判成建任务草案——
        疑问句必须先生效（问号/吗/呢收尾 → 只是问，不是让办）。 */
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
+    /* 5a 修复（QA）：提问意图（"问我/问你/问几个"）优先走 chat——「你先问我几个选择题…」
+       含"帮我"也不能被路由到 plan 生成行动草案。 */
+    if(/(?:问我|问你|问几个)/.test(t)){ return false; }
     /* 产出类请求不本地生成草案（2026-12-03）：周报/PPT/报告/文档/清单/总结/纪要/表格/可视化
        → 交给服务器：服务器会判断该不该追问（clarify.asks）或直接生成，前端不要劫持。 */
     if(/(周报|月报|季度报告|PPT|ppt|幻灯片|演示文稿|报告|文档|清单|总结|纪要|表格|可视化|汇报|方案)/.test(t)){ return false; }
@@ -11731,7 +11734,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* 内测承诺兑现（GPT 对齐 2026-12-03）：文档产出类请求开工具（生成文档），其余保持 noTools。
      不全局打开所有工具——只开放文档生成路径；意图路由模型版（P0-2）后会更准。 */
     var wantsDoc = /(?:做|生成|给我|要|整|来|弄)[^。！？]{0,14}(?:PPT|ppt|幻灯片|文档|表格|Excel|PDF|pdf|周报|月报|季报|报告|纪要|总结|清单|方案)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text);
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !wantsDoc, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
+    /* 5a 修复（QA）：提问类消息（"问我/问你/问几个"）也开工具——模型需要 ask_user 才能出问答卡。 */
+    var wantsAsk = /(?:问我|问你|问几个)/.test(text);
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));
