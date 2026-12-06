@@ -1,16 +1,27 @@
-// public/tck/today-tck.js —— 今天页 TCK 区（任务卡⑪，按任务卡第八节 cc 审阅实现）。
+// public/tck/today-tck.js —— 今天页 TCK 区（任务卡⑪ 页面接入 + ⑫ 反馈回路 + 十三节对照 Today 补齐）。
 // 二·补规则：全部逻辑放 public/tck/；tomorrow.html 只保留钩子（import map / #tckToday 容器 / 本模块脚本
 // + web.open 的 A3 动作桥一行）。本文件不调用页面内部函数、绝不直接开窗（fail-closed）。
-// 纯逻辑（routeAction / 降级判断）以 env 注入依赖，可被静态测试直接抽取验证（第八节第 10 条）。
+// 十三节（cc 后端已上线，前端 7 件在此）：① 反馈按钮（不想看/已处理/有用/每天给我看这个）② composer.fill
+// 派发前异步发 opened（隐式正反馈，失败静默）③ 已隐藏 N 张折叠行 + 恢复 ④ 更新于 HH:MM + 手动刷新（429 提示）
+// ⑤ 早晚两批自动生成（{auto:true} + tck.autogen.<dayKey>.<slot> 键）⑥ 简报暂停行（paused / auto 423，恢复=手动生成）
+// ⑦ IntersectionObserver ≥50% 曝光批量 /seen + 常驻主题 pin/unpin。
+// 所有新请求带 sessionHeaders()；不新增全局事件（仅复用 card-v2:composer-fill）、不碰页面内部动作函数（走 __tmCardAction 桥）。
+// 纯逻辑（routeAction / 渲染 / 降级判断）以 env 注入依赖，可被静态测试直接抽取验证（第八节第 10 条、十三节 13.3）。
 import { mountTck, supported } from '/tck/host.mjs';
 
 const TODAY_ENDPOINT = '/api/tomorrow/tck/today';
 const BUNDLE_PREFIX = '/api/tomorrow/tck/bundle/';
 const GENERATE_ENDPOINT = '/api/tomorrow/tck/generate';
+const FEEDBACK_ENDPOINT = '/api/tomorrow/tck/feedback';
+const SEEN_ENDPOINT = '/api/tomorrow/tck/seen';
 const GENERATING_TEXT = '正在整理今天的事…';
 const NO_TASK_TEXT = '这张卡缺少任务编号，动作未执行';
 const CONFIRM_TEXT = '这条动作需要确认后执行，请稍后在任务列表里操作';
 const UNKNOWN_ACTION_TEXT = '这个动作暂不支持执行';
+const LIMIT_TEXT = '今天次数用完了';
+const PIN_LIMIT_TEXT = '常驻主题最多 3 个';
+const PAUSED_TEXT = '好几天没看了，卡片已暂停';
+const USEFUL_TEXT = '谢谢反馈，之后会少打扰这类';
 const mountedThemes = [];
 
 /* ---------- 纯逻辑（可抽离单测） ---------- */
@@ -31,14 +42,19 @@ function hostSupported(fn) {
   try { return typeof fn === 'function' && !!fn(); } catch (err) { return false; }
 }
 
-/* 动作分发（第八节第 3/4 条 + 第 10 条测试口径）。env：{ dispatchEvent, CustomEvent, toast, tmCardAction }。
-   - chat.composer.fill：直接派发 card-v2:composer-fill（tomorrow.html 已有监听器，切对话页+填输入框）；
+/* 动作分发（第八节第 3/4 条 + 十三节第 2 条；测试口径同第八节第 10 条）。
+   env：{ dispatchEvent, CustomEvent, toast, tmCardAction, requestFeedback }；ctx：{ hash }（卡包 hash，宿主 onAction 第二参）。
+   - chat.composer.fill：派发 card-v2:composer-fill 前异步发 feedback {hash, action:'opened'}（失败静默、不阻塞填框）；
    - web.open：有 taskId 且动作桥存在 → window.__tmCardAction({taskId,id:taskId},'open',onPending,{deferPopup:true})
      （页面 A3 审批流）；无 taskId 或桥不存在 → toast 拒绝；绝不直接开窗；
    - 未知动作：拒绝并提示。 */
-function routeAction(desc, env) {
+function routeAction(desc, env, ctx) {
   if (!desc || typeof desc !== 'object') return;
   if (desc.action === 'chat.composer.fill') {
+    const hash = ctx && ctx.hash ? String(ctx.hash) : '';
+    if (hash && typeof env.requestFeedback === 'function') {
+      Promise.resolve(env.requestFeedback(hash, 'opened')).catch(function () { /* 失败静默：不阻塞填框 */ });
+    }
     env.dispatchEvent(new env.CustomEvent('card-v2:composer-fill', { detail: { payload: desc.payload } }));
     return;
   }
@@ -54,6 +70,204 @@ function routeAction(desc, env) {
     return;
   }
   env.toast(UNKNOWN_ACTION_TEXT);
+}
+
+/* 更新时间小字：ISO 时间 → 本地 HH:MM（非法输入回空串，不渲染）。 */
+function formatHHMM(iso) {
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  } catch (err) { return ''; }
+}
+
+/* ---------- 十三节渲染与动作（env 注入） ---------- */
+
+function clearContainer(container) {
+  try {
+    if (typeof container.replaceChildren === 'function') { container.replaceChildren(); return; }
+  } catch (err) {}
+  try {
+    const kids = Array.isArray(container.children) ? container.children.slice() : [];
+    for (const kid of kids) { try { if (typeof kid.remove === 'function') kid.remove(); } catch (err) {} }
+    if (Array.isArray(container.children)) container.children.length = 0;
+  } catch (err) {}
+}
+
+/* 重新拉清单整区重渲染（隐藏行/常驻/暂停/更新时间都取最新）。 */
+function refreshTck(container, env) {
+  clearContainer(container);
+  return renderTckArea(container, env);
+}
+
+/* 手动生成（空体 = 用户主动，同时恢复暂停）：200 → 重拉清单；429 → 提示次数用完。 */
+function manualGenerateAndRefresh(container, env) {
+  if (typeof env.manualGenerate !== 'function') return;
+  Promise.resolve(env.manualGenerate()).then(function (res) {
+    if (!res) return;
+    if (res.status === 429) { if (typeof env.toast === 'function') env.toast(LIMIT_TEXT); return; }
+    if (res.status === 200 && res.data && res.data.object === 'tckCards' && typeof env.refreshTck === 'function') {
+      return env.refreshTck(container, env);
+    }
+  }).catch(function (err) { recordError(env.warn, container, err); });
+}
+
+/* 反馈统一出口：200 默认重拉清单（onOk 可覆盖）；409 按 limitText 提示；异常不抛只记。 */
+function feedbackThen(container, env, body, opts) {
+  opts = opts || {};
+  if (typeof env.postFeedback !== 'function') return;
+  Promise.resolve(env.postFeedback(body)).then(function (res) {
+    if (!res) return;
+    if (res.status === 200) {
+      if (typeof opts.onOk === 'function') opts.onOk(res);
+      else if (typeof env.refreshTck === 'function') env.refreshTck(container, env);
+      return;
+    }
+    if (res.status === 409 && typeof env.toast === 'function') env.toast(opts.limitText || LIMIT_TEXT);
+  }).catch(function (err) { recordError(env.warn, container, err); });
+}
+
+function dismissCard(container, env, item) { feedbackThen(container, env, { hash: item.hash, action: 'dismiss' }); }
+function doneCard(container, env, item) { feedbackThen(container, env, { hash: item.hash, action: 'done' }); }
+function usefulCard(container, env, item) {
+  feedbackThen(container, env, { hash: item.hash, action: 'useful' }, {
+    onOk: function () {
+      if (typeof env.toast === 'function') env.toast(USEFUL_TEXT);
+      if (typeof env.refreshTck === 'function') env.refreshTck(container, env);
+    },
+  });
+}
+function pinCard(container, env, item) { feedbackThen(container, env, { hash: item.hash, action: 'pin' }, { limitText: PIN_LIMIT_TEXT }); }
+function restoreHidden(container, env, h) { feedbackThen(container, env, { hash: h.hash, action: 'restore' }); }
+function unpinChip(container, env, pin) { feedbackThen(container, env, { action: 'unpin', pinId: pin.id }); }
+
+/* 十三节第 6 条：暂停行（好几天没看了，卡片已暂停 · 恢复）。恢复 = 手动 generate（空体，同时解除暂停）。 */
+function renderPausedRow(container, env) {
+  const row = env.createElement('div');
+  row.className = 'tck-paused';
+  const text = env.createElement('span');
+  text.className = 'tck-paused-text';
+  text.textContent = PAUSED_TEXT;
+  row.appendChild(text);
+  if (typeof env.manualGenerate === 'function') {
+    const btn = env.createElement('button');
+    btn.className = 'tck-mini-btn';
+    btn.textContent = '恢复';
+    btn.onclick = function () { manualGenerateAndRefresh(container, env); };
+    row.appendChild(btn);
+  }
+  container.appendChild(row);
+}
+
+/* 十三节第 4/7 条：头部「更新于 HH:MM」+ 刷新 + 常驻主题 chips（× = unpin）。 */
+function renderHeader(container, data, env) {
+  const pins = Array.isArray(data.pins) ? data.pins : [];
+  const timeText = data.updatedAt ? formatHHMM(data.updatedAt) : '';
+  const showRefresh = typeof env.manualGenerate === 'function';
+  if (!timeText && !showRefresh && !pins.length) return;
+  const head = env.createElement('div');
+  head.className = 'tck-head';
+  if (timeText) {
+    const t = env.createElement('span');
+    t.className = 'tck-updated';
+    t.textContent = '更新于 ' + timeText;
+    head.appendChild(t);
+  }
+  if (showRefresh) {
+    const btn = env.createElement('button');
+    btn.className = 'tck-mini-btn tck-refresh';
+    btn.textContent = '刷新';
+    btn.onclick = function () { manualGenerateAndRefresh(container, env); };
+    head.appendChild(btn);
+  }
+  for (const pin of pins) {
+    const chip = env.createElement('span');
+    chip.className = 'tck-pin-chip';
+    const label = env.createElement('span');
+    label.className = 'tck-pin-title';
+    label.textContent = '常驻 · ' + (pin.title || '');
+    chip.appendChild(label);
+    if (typeof env.postFeedback === 'function') {
+      const x = env.createElement('button');
+      x.className = 'tck-mini-btn tck-pin-x';
+      x.textContent = '×';
+      x.onclick = function () { unpinChip(container, env, pin); };
+      chip.appendChild(x);
+    }
+    head.appendChild(chip);
+  }
+  container.appendChild(head);
+}
+
+/* 十三节第 1/7 条：卡下小按钮（不想看/已处理/有用/每天给我看这个）。shadow host 的 light DOM 不渲染，
+   按钮行放在卡的 wrapper 上（wrapper 仅在有反馈能力时创建，测试无 postFeedback 时结构不变）。 */
+function renderCardFooter(wrap, item, env) {
+  if (typeof env.postFeedback !== 'function') return;
+  const row = env.createElement('div');
+  row.className = 'tck-card-actions';
+  const add = function (text, onClick) {
+    const btn = env.createElement('button');
+    btn.className = 'tck-mini-btn';
+    btn.textContent = text;
+    btn.onclick = onClick;
+    row.appendChild(btn);
+  };
+  add('不想看', function () { dismissCard(wrap, env, item); });
+  add('已处理', function () { doneCard(wrap, env, item); });
+  add('有用', function () { usefulCard(wrap, env, item); });
+  add('每天给我看这个', function () { pinCard(wrap, env, item); });
+  wrap.appendChild(row);
+}
+
+/* 十三节第 3 条：已隐藏 N 张折叠行（默认收起），展开列标题 + 恢复按钮。 */
+function renderHiddenRow(container, data, env) {
+  const hidden = Array.isArray(data.hidden) ? data.hidden.filter(function (h) { return h && h.hash; }) : [];
+  if (!hidden.length) return;
+  const wrap = env.createElement('div');
+  wrap.className = 'tck-hidden';
+  const toggle = env.createElement('button');
+  toggle.className = 'tck-hidden-toggle';
+  toggle.textContent = '已隐藏 ' + hidden.length + ' 张';
+  const list = env.createElement('div');
+  list.className = 'tck-hidden-list';
+  list.hidden = true;
+  let open = false;
+  toggle.onclick = function () {
+    open = !open;
+    toggle.textContent = open ? '收起' : ('已隐藏 ' + hidden.length + ' 张');
+    list.hidden = !open;
+  };
+  wrap.appendChild(toggle);
+  for (const h of hidden) {
+    const item = env.createElement('div');
+    item.className = 'tck-hidden-item';
+    const title = env.createElement('span');
+    title.className = 'tck-hidden-title';
+    title.textContent = h.title || String(h.hash || '').slice(0, 12) || '卡片';
+    item.appendChild(title);
+    if (typeof env.postFeedback === 'function') {
+      const restore = env.createElement('button');
+      restore.className = 'tck-mini-btn';
+      restore.textContent = '恢复';
+      restore.onclick = function () { restoreHidden(container, env, h); };
+      item.appendChild(restore);
+    }
+    list.appendChild(item);
+  }
+  wrap.appendChild(list);
+  container.appendChild(wrap);
+}
+
+/* 十三节第 7 条：曝光上报接线——env.observeSeen 为浏览器实现（IntersectionObserver ≥50%，
+   去重后一次加载最多发一次 /seen，≤20 个 hash）。测试注入假实现即可断言注册。 */
+function watchSeen(container, items, env) {
+  if (!Array.isArray(items) || !items.length) return;
+  const hashes = items.map(function (i) { return i && i.hash ? String(i.hash) : ''; }).filter(Boolean);
+  if (!hashes.length) return;
+  if (typeof env.observeSeen !== 'function') return;
+  try { env.observeSeen(container, hashes); } catch (err) {}
 }
 
 /* ---------- 浏览器接线 ---------- */
@@ -74,6 +288,7 @@ function actionEnv() {
     CustomEvent: CustomEvent,
     toast: toastImpl,
     tmCardAction: (typeof window !== 'undefined' && typeof window.__tmCardAction === 'function') ? window.__tmCardAction : null,
+    requestFeedback: function (hash, action) { postFeedback({ hash: hash, action: action }).catch(function () { return null; }); },
   };
 }
 
@@ -97,7 +312,7 @@ function ensureStyle() {
 }
 
 /* 会话口径与页面一致：X-Requested-With: fetch + 演示会话 token（账号模式走 Cookie）。
-   404（开关关）与非 200 一律返回 null → 保持 hidden（第八节第 2 条）。token 每次加载取一次，供清单/生成/取包共用。 */
+   404（开关关）与非 200 一律返回 null → 保持 hidden（第八节第 2 条）。token 每次加载取一次，供清单/生成/取包/反馈/曝光共用。 */
 let sessionTokenPromise = null;
 function sessionHeaders() {
   if (!sessionTokenPromise) {
@@ -128,15 +343,55 @@ async function fetchBundle(hash) {
   return res.arrayBuffer();
 }
 
-/* 当天还没有卡：触发一次 AI 生成（同步，约 5–15 秒）。每个浏览器每天最多自动触发一次，避免反复消耗每日次数。 */
-async function requestGenerate(dayKey) {
-  const key = 'tck.autogen.' + (dayKey || '');
-  try { if (localStorage.getItem(key)) return null; localStorage.setItem(key, '1'); } catch (e) {}
+/* 十三节新增请求统一走这里：POST + sessionHeaders()，返回 {status, data}（网络失败 status=0）。 */
+async function apiPost(path, body) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, await sessionHeaders());
-  const res = await fetch(GENERATE_ENDPOINT, { method: 'POST', credentials: 'same-origin', headers, body: '{}' });
-  if (!res || !res.ok) return null;
-  try { return await res.json(); } catch (err) { return null; }
+  const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers, body: JSON.stringify(body || {}) });
+  let data = null;
+  try { data = res && res.ok ? await res.json().catch(function () { return null; }) : null; } catch (err) {}
+  return { status: res ? res.status : 0, data };
 }
+
+function postFeedback(body) { return apiPost(FEEDBACK_ENDPOINT, body); }
+
+function markSeen(hashes) { apiPost(SEEN_ENDPOINT, { hashes: hashes }).catch(function () {}); }
+
+/* 十三节第 7 条：IntersectionObserver（阈值 0.5 = 卡片 ≥50% 可见），15s 观察窗内去重收集，
+   一次加载最多发一次 /seen（≤20）。 */
+function observeSeen(container, hashes) {
+  try {
+    if (typeof IntersectionObserver !== 'function' || !container || typeof container.querySelectorAll !== 'function') return;
+    const visible = new Set();
+    let sent = false;
+    const observer = new IntersectionObserver(function (entries) {
+      for (const entry of entries) {
+        const hash = entry.target && entry.target.dataset ? entry.target.dataset.tckHash : '';
+        if (!hash) continue;
+        if (entry.isIntersecting) visible.add(hash);
+      }
+    }, { threshold: 0.5 });
+    const slots = container.querySelectorAll('.tck-slot');
+    for (const slot of slots) { observer.observe(slot); }
+    setTimeout(function () {
+      try { observer.disconnect(); } catch (err) {}
+      if (!sent && visible.size) { sent = true; markSeen(Array.from(visible).slice(0, 20)); }
+    }, 15000);
+  } catch (err) {}
+}
+
+/* 十三节第 5 条：早晚两批自动生成。键 tck.autogen.<dayKey>.<currentSlot>（每浏览器每天每批最多一次），
+   请求体 {auto:true}（暂停中 423 tck.paused 不计次）。返回 {status, data}：status 0 = 该批已生成过。 */
+async function requestGenerate(dayKey, currentSlot) {
+  const key = 'tck.autogen.' + (dayKey || '') + '.' + (currentSlot || '');
+  try {
+    if (localStorage.getItem(key)) return { status: 0, data: null };
+    localStorage.setItem(key, '1');
+  } catch (err) {}
+  return apiPost(GENERATE_ENDPOINT, { auto: true });
+}
+
+/* 手动生成（空体）：用户主动 → 同时恢复暂停；429 由调用方提示「今天次数用完了」。 */
+function manualGenerate() { return apiPost(GENERATE_ENDPOINT, {}); }
 
 async function mountOne(slot, item, env) {
   const source = typeof env.fetchBundle === 'function'
@@ -146,43 +401,68 @@ async function mountOne(slot, item, env) {
     ...source,
     expectHash: item.hash,
     theme: currentTheme(),
-    onAction: function (desc) { routeAction(desc, actionEnv()); },
+    onAction: function (desc, ctx) { routeAction(desc, actionEnv(), { hash: ctx && ctx.hash ? String(ctx.hash) : '' }); },
     onError: function (err) { recordError(env.warn, slot, err); },
   });
   if (handle && typeof handle.setTheme === 'function') mountedThemes.push(handle.setTheme);
 }
 
-/* 渲染今天卡区。env：{ supported, fetchTodayCards, mountTck, createElement, warn }（测试注入）。
-   降级：supported 为假（不请求接口）/ 接口失败 / mountTck 抛错 → 该卡不显示或整块 hidden（第八节第 6 条）。 */
+/* 渲染今天卡区。env：{ supported, fetchTodayCards, mountTck, createElement, warn, requestGenerate,
+   manualGenerate, postFeedback, refreshTck, toast, observeSeen }（测试注入）。
+   降级：supported 为假（不请求接口）/ 接口失败 / mountTck 抛错 → 该卡不显示或整块 hidden（第八节第 6 条）。
+   十三节第 5/6 条：items 空或 slot≠currentSlot → 自动生成一次（auto，尊重暂停 423）；paused → 暂停行。 */
 async function renderTckArea(container, env) {
   if (!hostSupported(env.supported)) return;
   let data = await env.fetchTodayCards();
-  /* 清单可用但今天还没卡 → 自动生成一次（env.requestGenerate 缺省 = 不生成，测试与降级路径不受影响） */
-  if (!validCards(data) && data && data.object === 'tckCards' && typeof env.requestGenerate === 'function') {
+  if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) return;
+
+  const needsBatch = data.items.length === 0 || (data.currentSlot ? data.slot !== data.currentSlot : false);
+  if (needsBatch && !data.paused && typeof env.requestGenerate === 'function') {
     const note = env.createElement('p');
     note.className = 'tck-generating';
     note.textContent = GENERATING_TEXT;
     container.hidden = false;
     container.appendChild(note);
-    let made = null;
-    try { made = await env.requestGenerate(data.dayKey); } catch (err) { recordError(env.warn, container, err); }
+    let made = { status: 0, data: null };
+    try { made = (await env.requestGenerate(data.dayKey, data.currentSlot || '')) || { status: 0, data: null }; }
+    catch (err) { recordError(env.warn, container, err); }
     try { note.remove(); } catch (e) {}
-    data = validCards(made) ? made : null;
-    if (!data) { container.hidden = true; return; }
-  }
-  if (!validCards(data)) return;
-  container.hidden = false;
-  for (const item of data.items) {
-    const slot = env.createElement('div');
-    slot.className = 'tck-slot';
-    container.appendChild(slot);
-    try {
-      await mountOne(slot, item, env);
-    } catch (err) {
-      recordError(env.warn, slot, err);
-      try { slot.remove(); } catch (e) {}
+    if (made && made.status === 423) { renderPausedRow(container, env); container.hidden = false; return; }
+    if (made && made.status === 200) {
+      data = await env.fetchTodayCards();
+      if (!data || data.object !== 'tckCards' || !Array.isArray(data.items)) { container.hidden = true; return; }
+    } else {
+      container.hidden = true;
+      return;
     }
   }
+
+  if (!data.items.length) {
+    if (data.paused) { renderPausedRow(container, env); container.hidden = false; }
+    return;
+  }
+  container.hidden = false;
+  if (data.paused) renderPausedRow(container, env);
+  renderHeader(container, data, env);
+  for (const item of data.items) {
+    const withFooter = typeof env.postFeedback === 'function';
+    const wrap = withFooter ? env.createElement('div') : null;
+    if (wrap) wrap.className = 'tck-card';
+    const slot = env.createElement('div');
+    slot.className = 'tck-slot';
+    try { slot.dataset.tckHash = item.hash; } catch (e) {}
+    if (wrap) { wrap.appendChild(slot); container.appendChild(wrap); }
+    else container.appendChild(slot);
+    try {
+      await mountOne(slot, item, env);
+      if (wrap) renderCardFooter(wrap, item, env);
+    } catch (err) {
+      recordError(env.warn, slot, err);
+      try { (wrap || slot).remove(); } catch (e) {}
+    }
+  }
+  renderHiddenRow(container, data, env);
+  watchSeen(container, data.items, env);
 }
 
 function applyTheme(theme) {
@@ -206,9 +486,14 @@ function browserEnv() {
     fetchTodayCards: fetchTodayCards,
     fetchBundle: fetchBundle,
     requestGenerate: requestGenerate,
+    manualGenerate: manualGenerate,
+    postFeedback: postFeedback,
+    refreshTck: refreshTck,
+    toast: toastImpl,
     mountTck: mountTck,
     createElement: function (tag) { return document.createElement(tag); },
     warn: function (tag, msg) { try { console.warn(tag, msg); } catch (e) {} },
+    observeSeen: observeSeen,
   };
 }
 

@@ -161,6 +161,30 @@ app.prepare().then(() => {
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
 
+  // 早晚简报定时任务（DSH 2026-12-05 第4轮）：仅 MANAGE_BYPASS=1 或 BRIEF_JOBS=1 时启动；
+  // 每 60s 检查本地 08:00（早报）/ 21:00（晚报）窗口，调用 briefJobs.runBriefJobsTick 直接生成，
+  // 不经 HTTP（部署入口少一份 token/路由依赖）。幂等由 store.lastRunDay 保证：
+  // 同一天同 actor 同 kind 只生成一次——重复 tick、进程重启后重跑都命中 duplicate:true 不重复写。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.BRIEF_JOBS === '1') {
+    const briefTick = () => {
+      Promise.all([
+        import('./server/tomorrow/application/briefJobs.js'),
+        import('./server/tomorrow/pushGuardian.js').catch(() => null),
+      ]).then(([briefJobs, guardian]) => {
+        let actors = [];
+        try { actors = guardian && typeof guardian.listActors === 'function' ? guardian.listActors(process.env) : []; } catch (_) { actors = []; }
+        const tick = briefJobs.runBriefJobsTick({ now: Date.now(), env: process.env, actors });
+        if (tick.skipped === 'out_of_window') return;
+        console.log(`[guardian] 早晚简报（${tick.kind}）：actors=${actors.length} 新生成=${tick.generated} 幂等=${tick.duplicates} 跳过=${tick.skipped} 失败=${tick.failed}`);
+      }).catch((err) => {
+        console.log(`[guardian] 早晚简报调度失败：${err && err.message ? err.message : err}`);
+      });
+    };
+    setInterval(briefTick, 60 * 1000).unref();
+    briefTick();
+    console.log('[guardian] 早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS；窗口 08:00/21:00，store lastRunDay 幂等）');
+  }
+
   // TCK 今日卡定时预生成（cc 2026-12-06）：仅 TCK_CARD=1 且 TCK_PREGEN=1 时启动；每 60s 看业务时区早/晚窗口
   // （默认 07 / 17 点），为近 3 天用过今天页的人提前备好卡（打开即见）。生成走同一应用服务（auto → 尊重暂停/上限），
   // 同批幂等落在卡片存储的运行留痕里；上一轮没跑完不叠加。
@@ -181,6 +205,60 @@ app.prepare().then(() => {
     setInterval(pregenTick, 60 * 1000).unref();
     pregenTick();
     console.log('[guardian] TCK 今日卡预生成已启用（TCK_PREGEN；窗口 07:00/17:00 业务时区，运行留痕幂等）');
+  }
+
+  // 例程驱动（P0：建了例程到点不跑 → 真执行，DSH 2026-12-05 第5轮）：仅 MANAGE_BYPASS=1 或
+  // ROUTINES_TICK=1 时启动；周期默认 60s（ROUTINES_TICK_INTERVAL_MS 可配，<1s 回退默认）。
+  // 直连 tickRoutines({all:true}) 全量扫描所有 owner 的到期例程，不经 HTTP（与 briefTick 同一范式，
+  // 少一份 token/路由依赖）。幂等由存储/服务层保证：claimDue 锁内原子认领（同一到点只执行一次，
+  // 重启后重跑命中已推进状态）；任务动作 id 由 routineTaskIdOf 确定性派生（同例程同天同参数同 id，
+  // 重复执行不重复建任务）。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.ROUTINES_TICK === '1') {
+    import('./server/tomorrow/routines/driver.js').then(({ routinesTickIntervalMs, runRoutinesTick }) => {
+      const routinesIntervalMs = routinesTickIntervalMs(process.env);
+      const routinesTick = () => {
+        const run = runRoutinesTick({ now: Date.now() });
+        if (!run.ok) {
+          console.log(`[guardian] 例程驱动调度失败：${run.error}`);
+          return;
+        }
+        const totals = run.result && run.result.body && run.result.body.totals;
+        if (!totals) return;
+        console.log(`[guardian] 例程驱动：owners=${totals.owners} 认领=${totals.claimed} 执行=${totals.executed} 失败=${totals.failed}`);
+      };
+      setInterval(routinesTick, routinesIntervalMs).unref();
+      routinesTick();
+      console.log(`[guardian] 例程驱动已启用（MANAGE_BYPASS/ROUTINES_TICK；周期 ${Math.round(routinesIntervalMs / 1000)}s；claimDue 锁内幂等 + routineTaskIdOf 确定性 id）`);
+    }).catch((err) => {
+      console.log(`[guardian] 例程驱动加载失败：${err && err.message ? err.message : err}`);
+    });
+  }
+
+  // 任务租约 reaper（DSH 2026-12-05 第6轮 · 任务四件套收尾）：仅 MANAGE_BYPASS=1 或
+  // TASK_REAPER_TICK=1 时启动；周期默认 60s（TASK_REAPER_TICK_INTERVAL_MS 可配，<1s 回退默认）。
+  // 直连 store.tasks.reapExpiredLeases({now}) 无 actor 全表扫描，把租约过期的 running 任务回收
+  // 为 queued + 台账留痕（与 routines 驱动同一范式：直连不经 HTTP，少一份 token/路由依赖）。
+  // 回收语义在 store 层（sqlite/json 同口径）；本块只做「60s 一轮」的接线，异常不打死轮询。
+  if (process.env.MANAGE_BYPASS === '1' || process.env.TASK_REAPER_TICK === '1') {
+    import('./server/tomorrow/taskReaper.js').then(({ reaperTickIntervalMs, runReaperTick }) => {
+      const reaperIntervalMs = reaperTickIntervalMs(process.env);
+      const reaperTick = async () => {
+        const run = await runReaperTick({ now: Date.now() }).catch((e) => ({ ok: false, error: (e && e.message) || String(e) }));
+        if (!run.ok) {
+          console.log(`[guardian] 任务租约回收调度失败：${run.error}`);
+          return;
+        }
+        const reaped = run.result && run.result.reaped;
+        if (typeof reaped === 'number' && reaped > 0) {
+          console.log(`[guardian] 任务租约回收：reaped=${reaped} taskIds=${Array.isArray(run.result.taskIds) ? run.result.taskIds.length : 0}`);
+        }
+      };
+      setInterval(reaperTick, reaperIntervalMs).unref();
+      reaperTick();
+      console.log(`[guardian] 任务租约回收已启用（MANAGE_BYPASS/TASK_REAPER_TICK；周期 ${Math.round(reaperIntervalMs / 1000)}s；无 actor 全表扫描）`);
+    }).catch((err) => {
+      console.log(`[guardian] 任务租约回收加载失败：${err && err.message ? err.message : err}`);
+    });
   }
 
   server.listen(port, hostname, () => {

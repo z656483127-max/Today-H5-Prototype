@@ -94,7 +94,7 @@ export function slotOf(ms = Date.now(), zone = businessTimeZone()) {
   return hour >= EVENING_FROM_HOUR ? 'evening' : 'morning';
 }
 
-async function judgeContext(actor, deps, store, { day = null, slot = null } = {}) {
+async function judgeContext(actor, deps, store, { day = null, todayKey = null, slot = null } = {}) {
   let feedItems = [], taboos = [], avoid = [], pins = [];
   try { const f = deps.feed ? await deps.feed(actor) : readTodayFeed(actor, null); feedItems = f?.status === 200 ? (f.body.items || []) : []; } catch {}
   try { taboos = (deps.taboos ? await deps.taboos(actor) : mergedTabooEntries(actor)).map((t) => t.text).filter(Boolean); } catch {}
@@ -105,8 +105,11 @@ async function judgeContext(actor, deps, store, { day = null, slot = null } = {}
   let recent = [], fatigued = [];
   try {
     const r = store.recentShown?.({ ownerId: actor, days: 3 });
-    // 同日同批（手动刷新）是重新排序，不算"已提醒过"，也不计入疲劳
-    const shown = (r?.ok ? r.items : []).filter((c) => !(day && c.dayKey === day && c.slot === slot));
+    // 同日同批（手动刷新）是重新排序，不算"已提醒过"，也不计入疲劳；同日别的批（早批之于晚批）照算已提醒。
+    // "今天"用存储自己的日口径（usage.dayKey，DSH 修：避免业务时区与存储本地日错位），缺失回退业务日 day。
+    const today = typeof todayKey === 'string' && todayKey ? todayKey : day;
+    const resorted = (c) => !!today && c.dayKey === today && c.slot === slot;
+    const shown = (r?.ok ? r.items : []).filter((c) => !resorted(c));
     recent = [...new Map(shown.map((c) => [c.title, c])).values()].filter((c) => c.title).slice(0, 12)
       .map(({ title, dayKey, factIds, pinned }) => ({ title, dayKey, factIds: factIds || [], ...(pinned ? { pinned: true } : {}) }));
     fatigued = fatiguedFactIds(shown, { pinnedFactIds });
@@ -176,7 +179,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
       return { status: 200, body: { object: 'tckCards', dayKey: day, batchId: jobId, slot, items: [{ hash: s.hash, cardId: saved.record.cardId, title: saved.record.title, createdAt: saved.record.createdAt, meta }], topicBasis: 'starter', quota: saved.quota, sourceRuns: collected.sourceRuns } };
     }
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）、提醒疲劳
-    const ctx = await judgeContext(actor, deps, store, { day, slot });
+    const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, slot });
     const facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
     const generate = deps.generateCards || generateTckCards;
     const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
