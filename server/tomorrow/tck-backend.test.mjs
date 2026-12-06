@@ -548,3 +548,29 @@ test('早批已提醒的事，晚批仍算"已提醒过"（只排除同日同批
   assert.equal(seen.slot, 'evening');
   assert.deepEqual(seen.recent.map((r) => r.title), ['西湖酒店待订'], '早批的卡进晚批的"已提醒过"，避免晚上原样再出一遍');
 });
+
+test('分类刀：classifyFacts 给素材挂四轴标签（规则 / 源自带优先）；选题 prompt 带领域/紧急度简写；模型标签口默认关、开后只补 unknown 轴', async () => {
+  const facts = classifyFacts([
+    fact('task:1', 'task', '交周报', '2026-12-05T02:00:00Z', { status: 'open' }),
+    { ...fact('conv:main:1', 'qa', '订酒店', '2026-12-05T02:00:00Z', { role: 'user' }), labels: { domain: 'life', urgency: 'week', by: 'model' } },
+    fact('conv:main:2', 'qa', '随便聊', '2026-12-05T02:00:00Z', { role: 'user' }),
+  ], { now: NOW });
+  const by = Object.fromEntries(facts.map((f) => [f.id, f.labels]));
+  assert.equal(by['task:1'].kind, 'task'); assert.equal(by['task:1'].by, 'rule');
+  assert.equal(by['conv:main:1'].domain, 'life'); assert.equal(by['conv:main:1'].by, 'model');
+  assert.equal(by['conv:main:2'], undefined, '无依据不挂空标签');
+  const { buildTopicPrompt } = await import('./judge/cardTopics.js');
+  assert.match(JSON.stringify(buildTopicPrompt({ facts, feedItems: [], nowText: 'x' })), /conv:main:1\] \(qa · [^)]*生活\/本周\)/);
+
+  let asked = null;
+  const run = (env, labelFacts) => generateTodayTckCards('u1', { store: store(), ports: {}, now: NOW, env, taboos: async () => [], feed: async () => ({ status: 200, body: { items: [] } }),
+    collectFacts: collect([fact('task:9', 'task', '交周报', '2026-12-05T02:00:00Z', { status: 'open' })]), labelFacts,
+    generateCards: async (input) => { asked = input.facts; return cardsOf('l')(input); } });
+  const lf = async (need) => Object.fromEntries(need.map((f) => [f.id, { domain: 'work', kind: 'news', intent: 'inform', urgency: 'today' }]));
+  await run({}, lf);
+  assert.equal(asked[0].labels.by, 'rule', '开关关：不调模型');
+  await run({ LABEL_PRODUCER_ENABLED: '1' }, lf);
+  assert.deepEqual(asked[0].labels, { domain: 'work', kind: 'task', intent: 'act', urgency: 'today', by: 'model' }, '只补 unknown 轴，规则轴不被覆盖');
+  await run({ LABEL_PRODUCER_ENABLED: '1' }, async () => { throw new Error('down'); });
+  assert.equal(asked[0].labels.by, 'rule', '模型失败不影响生成');
+});

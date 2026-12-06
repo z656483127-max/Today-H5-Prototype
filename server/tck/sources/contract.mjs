@@ -26,6 +26,47 @@ export const FACT_KINDS = Object.freeze([
 // 素材上给模型看的来源前缀（连接器素材进选题时按此标注，与"用户：/助手："同一机制）。
 export const KIND_LABEL = Object.freeze({ event: '日程', email: '邮件', document: '文档', contact: '联系人', reminder: '提醒事项', message: '消息' });
 
+// 素材标签（分类刀）：四轴照抄 server/tomorrow/judge/classify/index.js 的 AXES（采集刀 L4 不跨级依赖判断层 L2，
+// 故抄一份；contract.test 断言两边逐字一致）。每轴允许 'unknown'；by = rule（规则打）| model（labelProducer 打）。
+export const LABEL_AXES = Object.freeze({
+  domain: Object.freeze(['work', 'life', 'health', 'projects', 'people']),
+  kind: Object.freeze(['weather', 'brief', 'news', 'market', 'health', 'task', 'memory', 'insight']),
+  intent: Object.freeze(['inform', 'act', 'decide', 'record']),
+  urgency: Object.freeze(['now', 'today', 'week', 'later']),
+});
+export const LABEL_BY = Object.freeze(['rule', 'model']);
+
+/** 规整标签：非法/缺失 → 'unknown'；by 缺省 rule。全 unknown 返回 null（不挂空标签）。 */
+export function normalizeLabels(labels, by = 'rule') {
+  if (!labels || typeof labels !== 'object') return null;
+  const out = {};
+  for (const [axis, values] of Object.entries(LABEL_AXES)) out[axis] = values.includes(labels[axis]) ? labels[axis] : 'unknown';
+  if (Object.values(out).every((v) => v === 'unknown')) return null;
+  out.by = LABEL_BY.includes(labels.by) ? labels.by : by;
+  return out;
+}
+
+/**
+ * 规则标签（零模型调用，只打有确定依据的轴，其余 unknown 留给 labelProducer）：
+ *   task → kind task / intent act；memory → kind memory / intent record；qa_answer → intent inform；
+ *   meta.domain 合法则用；meta.dueAt 有 → 按 now 算 urgency（过期/2 小时内 now，当天 today，7 天内 week，更远 later）。
+ * 不按文字猜（"明天""报价"这类留给模型），宁可 unknown。
+ */
+export function ruleLabels(fact, { now = Date.now(), dayEnd = null } = {}) {
+  if (!fact || typeof fact !== 'object') return null;
+  const l = {};
+  if (fact.kind === 'task') { l.kind = 'task'; l.intent = 'act'; }
+  else if (fact.kind === 'memory') { l.kind = 'memory'; l.intent = 'record'; }
+  else if (fact.kind === 'qa_answer') l.intent = 'inform';
+  if (LABEL_AXES.domain.includes(fact.meta?.domain)) l.domain = fact.meta.domain;
+  const due = Date.parse(fact.meta?.dueAt ?? '');
+  if (Number.isFinite(due)) {
+    const left = due - Number(now);
+    l.urgency = left <= 2 * 3600e3 ? 'now' : (dayEnd != null ? due <= dayEnd : left <= 24 * 3600e3) ? 'today' : left <= 7 * 86400e3 ? 'week' : 'later';
+  }
+  return normalizeLabels(l, 'rule');
+}
+
 export const FACT_LIMITS = Object.freeze({ id: 512, text: 2000, evidence: 8, statement: 1000, identityKey: 512 });
 
 const isoOk = (v) => typeof v === 'string' && Number.isFinite(Date.parse(v));
@@ -63,6 +104,7 @@ export function validateFact(fact, { now = Date.now() } = {}) {
       identityKey,
       ...(fact.ref && typeof fact.ref === 'object' ? { ref: fact.ref } : {}),
       ...(fact.meta && typeof fact.meta === 'object' ? { meta: fact.meta } : {}),
+      ...(normalizeLabels(fact.labels) ? { labels: normalizeLabels(fact.labels) } : {}),
     },
   };
 }

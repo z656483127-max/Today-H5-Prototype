@@ -87,6 +87,14 @@ export function ruleTopics(feedItems = [], facts = [], { recent = [] } = {}) {
 }
 
 
+// 素材四轴标签给模型看的简写（只写已知轴；unknown 不写）：领域 + 紧急度，帮选题在工作/生活/健康/人际之间不一边倒。
+const DOMAIN_CN = { work: '工作', life: '生活', health: '健康', projects: '项目', people: '人际' };
+const URGENCY_CN = { now: '马上', today: '今天内', week: '本周', later: '以后' };
+export function labelTag(labels) {
+  if (!labels || typeof labels !== 'object') return '';
+  return [DOMAIN_CN[labels.domain], URGENCY_CN[labels.urgency]].filter(Boolean).join('/');
+}
+
 export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos = [], pins = [], recent = [], slot = null }) {
   // 进 prompt 的历史标题同样过禁忌（昨天的卡标题可能正是现在的禁忌话题）；再去掉相对时间词（只在当天成立，照抄会算错天数）
   const avoidShown = avoid.filter((a) => a.action !== 'fatigue' && !hitsTaboo(a.title, taboos)) // 疲劳素材只走硬闸（素材已剔除），不进 prompt
@@ -95,7 +103,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
   const pinText = pins.filter((p) => p?.title && !hitsTaboo(p.title + ' ' + (p.why || ''), taboos))
     .map((p) => ({ title: stripRelativeTime(p.title), why: stripRelativeTime(p.why) })).filter((p) => p.title).slice(0, 3);
   const tabooText = taboos.map((t) => clip(typeof t === 'string' ? t : t?.text, 30)).filter(Boolean).slice(0, 30);
-  const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => { const at = localTimeText(f.occurredAt); return `[${f.id}] (${f.kind || f.source}${at ? ' · ' + at : ''}) ${clip(f.text, MAX_FACT_CHARS)}`; });
+  const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => { const at = localTimeText(f.occurredAt); const tag = labelTag(f.labels); return `[${f.id}] (${f.kind || f.source}${at ? ' · ' + at : ''}${tag ? ' · ' + tag : ''}) ${clip(f.text, MAX_FACT_CHARS)}`; });
   const items = feedItems.slice(0, 20).map((i) => { const due = localTimeText(i.dueAt ?? i.judgment?.order?.dueAt); return `[task:${i.id}] ${clip(i.title || i.name || i.result?.title, 80)}（判断：${i.decision}${due ? '；截止 ' + due : ''}）`; });
   return [
     { role: 'system', content: `你是 Tomorrow 的"今天说什么"判断器。从用户自己的素材里，挑出今天最值得主动提醒用户的 0–${MAX_TOPICS} 件事。
@@ -111,6 +119,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 4. title 是一句陈述事实和时间的判断（≤20 字，如"华东数据周三才到，周四交 PPT"），不是标签，不套"…还没X"的句式；why 用事实说清为什么今天值得说（≤60 字），不下命令（不写 得/该/必须/今晚要）。
 5. theme 是这件事的主题名：≤8 字的名词短语，不含时间和状态（如"杭州出行订酒店"）。
 6. 素材时间是发生时间，与"现在"同一时区；"还有几天/明天"按素材时间和"现在"重新算，不照抄旧说法。
+素材括号里若带"工作/生活/健康/项目/人际"和"马上/今天内/本周/以后"，是这条素材的领域和紧急度标签，只作参考：几件事同样值得说时，别让一个领域占满，紧急的优先。
 ${pins.length ? '7. 如果某件事就是"用户要求每天都看的主题"之一，pinned 填 true，否则 false。\n' : ''}只输出 JSON：{"topics":[{"title":"","why":"","theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店","kind":"unresolved|commitment|recurring|changed","factIds":["..."]${pins.length ? ',"pinned":false' : ''}}]}` },
     { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见；一条素材里混着这些内容时，只能用与它无关的那部分）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍。例外：24 小时内到期的任务可以再提醒。括号里是当时提醒的日期，不是截止日；剩几天要按素材时间和"现在"重新算）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey ? '（' + r.dayKey.slice(5) + '）' : '')).join('\n') : ''}\n\n## 素材（括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];

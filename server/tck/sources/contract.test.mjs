@@ -56,3 +56,17 @@ test('注册表：默认源集合不变；注册但开关关不进；开关开+�
     assert.equal(classifyFacts([{ ...f, freshUntil: '2026-12-05T00:00:00Z' }], { now: NOW }).length, 0, '过了新鲜度不进');
   } finally { unregisterConnector('google_calendar'); }
 });
+
+test('标签契约：四轴与判断层 AXES 逐字一致；规整（非法→unknown、全 unknown→null）；规则标签只打有依据的轴', async () => {
+  const { AXES } = await import('../../tomorrow/judge/classify/index.js');
+  const { LABEL_AXES, normalizeLabels, ruleLabels } = await import('./contract.mjs');
+  assert.deepEqual(JSON.parse(JSON.stringify(LABEL_AXES)), JSON.parse(JSON.stringify(AXES)));
+  assert.deepEqual(normalizeLabels({ domain: 'work', urgency: 'soon' }), { domain: 'work', kind: 'unknown', intent: 'unknown', urgency: 'unknown', by: 'rule' });
+  assert.equal(normalizeLabels({ domain: 'x' }), null);
+  assert.deepEqual(ruleLabels({ kind: 'task', meta: { dueAt: new Date(NOW + 3 * 86400e3).toISOString() } }, { now: NOW }),
+    { domain: 'unknown', kind: 'task', intent: 'act', urgency: 'week', by: 'rule' });
+  assert.equal(ruleLabels({ kind: 'qa', text: '明天要交报价' }, { now: NOW }), null, '不按文字猜');
+  assert.equal(ruleLabels({ kind: 'memory' }).intent, 'record');
+  const v = validateFact({ ...ev(), source: 's', labels: { domain: 'work', urgency: 'today', by: 'model' } });
+  assert.equal(v.fact.labels.by, 'model');
+});

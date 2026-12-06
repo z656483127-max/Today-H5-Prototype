@@ -276,3 +276,17 @@ DSH 三源 `collectFacts` → **分类**（对话加"用户：/助手："前缀�
 - 走同一应用服务（auto → 尊重暂停 423 / 每日上限 429），同批幂等记在卡片存储的运行留痕里（重启不重复）；每 tick 最多 5 人、上一轮未完成不叠加。
 - 可调：`TCK_PREGEN_MORNING_HOUR` / `TCK_PREGEN_EVENING_HOUR`（已登记 env-registry）。前端无需改动：13.2 第 5 条的 `slot !== currentSlot` 判断自然命中已备好的卡。
 - 部署清单建议：`TCK_CARD=1 REAL_MODEL_ENABLED=1 TCK_PREGEN=1` + DeepSeek key。
+
+## 十四、素材四轴标签（全域关联·分类刀调平衡，cc 2026-12-06）
+
+**契约（cc 已落地）**
+- 素材可选字段 `labels: { domain, kind, intent, urgency, by: 'rule'|'model' }`，四轴枚举 = `judge/classify/index.js` 的 `AXES`（`server/tck/sources/contract.mjs` 的 `LABEL_AXES` 抄一份，契约测试断言逐字一致）；每轴可 `unknown`，全 unknown 不挂。
+- 素材原有 `kind`（来源性质 qa/task/memory/event…）不变；`labels.kind` 是内容类型轴，两者分开。
+- 打标顺序：源自带（连接器/模型）→ 规则标签 `ruleLabels`（零模型：task→task/act，memory→memory/record，qa_answer→inform，meta.domain 合法则用，meta.dueAt 算 urgency；**不按文字猜**）。在 `application/tckCards.js` 的 `classifyFacts` 里挂上。
+- 消费：选题 prompt 每条素材括号里带"领域/紧急度"简写（如 `生活/本周`），规则"几件事同样值得说时别让一个领域占满，紧急优先"。
+- 模型标签口（预留，默认关）：`generateTodayTckCards` 的 `deps.labelFacts(facts) → {factId: labels}`，`LABEL_PRODUCER_ENABLED=1` 且注入才调；只补规则为 unknown 的轴（规则轴不被覆盖），最多 20 条，失败不影响生成。
+
+**DSH 待做：labelProducer 40 例评估 → 接入**
+1. 评估：用主控 40 例标注跑 `produceLabels`（真模型）。达标线：domain、intent 各 ≥80%；urgency ≥70%；非法值 0；unknown 占比 ≤20%；confidence 不进任何对外接口。不达标先调 few-shot 再评。
+2. 达标后接入：在 `app/api/tomorrow/tck/generate/route.js`（L5，可依赖 L2）注入 `labelFacts = async (facts) => 逐条 produceLabels({text: f.text})` 映射成 `{[f.id]: r.labels}`（只取 `ok` 的）；建议按素材 id 做进程内缓存（同一条不重复打）。预生成入口同样注入。
+3. 跑 `scripts/tck-scenarios.mjs`（真模型）对比接入前后：问题数不升、每包卡数不降。

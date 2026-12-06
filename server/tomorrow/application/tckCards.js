@@ -11,6 +11,7 @@ import { tckModelPorts } from '../readModels/tckGeneration.js';
 import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.js';
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
+import { normalizeLabels, ruleLabels } from '../../tck/sources/contract.mjs';
 
 export const MAX_FACT_AGE_DAYS = 14;
 export const ASSISTANT_TEXT_MAX = 160;
@@ -59,6 +60,11 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null } =
     if (f.freshUntil && Date.parse(f.freshUntil) < now) continue;
     if (CONNECTOR_KIND_LABEL[f.kind]) { out.push({ ...f, text: CONNECTOR_KIND_LABEL[f.kind] + '：' + clip(f.text, 400) }); continue; }
     out.push({ ...f, text: clip(f.text, 400) });
+  }
+  // 分类刀：每条素材挂四轴标签——源自带的（连接器/模型）优先，否则规则标签（零模型调用，只打有确定依据的轴）
+  for (let i = 0; i < out.length; i++) {
+    const labels = normalizeLabels(out[i].labels, out[i].labels?.by) || ruleLabels(out[i], { now });
+    if (labels) out[i] = { ...out[i], labels }; else if ('labels' in out[i]) { const { labels: _drop, ...rest } = out[i]; out[i] = rest; }
   }
   const byTime = (a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0);
   out.sort(byTime);
@@ -137,6 +143,30 @@ function trace(store, actor, run) {
  * trigger：'manual' | 'auto'（页面）| 'pregen'（定时预生成）——写进运行留痕与卡片 meta，用于活跃判断与"是否真被看到"。
  * @returns {{status:number, body:object}}
  */
+/**
+ * 模型标签口（预留，默认关）：LABEL_PRODUCER_ENABLED=1 且注入 deps.labelFacts 才调用。
+ * labelFacts(facts) → { [factId]: {domain,kind,intent,urgency} }（实现 = labelProducer，40 例评估达标后由路由注入）。
+ * 只补规则标签是 unknown 的轴（规则有确定依据的轴不被模型覆盖）；补过的标 by:'model'。失败/超时一律不影响生成。
+ */
+export const LABEL_MODEL_MAX_FACTS = 20;
+async function withModelLabels(facts, deps, env) {
+  if (env?.LABEL_PRODUCER_ENABLED !== '1' || typeof deps.labelFacts !== 'function') return facts;
+  const AXES4 = ['domain', 'kind', 'intent', 'urgency'];
+  const need = facts.filter((f) => !f.labels || AXES4.some((a) => f.labels[a] === 'unknown')).slice(0, LABEL_MODEL_MAX_FACTS);
+  if (!need.length) return facts;
+  let got = null;
+  try { got = await deps.labelFacts(need); } catch { return facts; }
+  if (!got || typeof got !== 'object') return facts;
+  return facts.map((f) => {
+    const m = normalizeLabels(got[f.id], 'model');
+    if (!m) return f;
+    const merged = { ...m };
+    for (const a of AXES4) if (f.labels && f.labels[a] && f.labels[a] !== 'unknown') merged[a] = f.labels[a];
+    merged.by = 'model';
+    return { ...f, labels: merged };
+  });
+}
+
 export async function generateTodayTckCards(actor, deps = {}) {
   const env = deps.env || process.env;
   const now = deps.now ?? Date.now();
@@ -186,7 +216,8 @@ export async function generateTodayTckCards(actor, deps = {}) {
     }
     // 判断层硬闸输入：今日 feed 判定（屏蔽/压制/跳过）、用户禁忌、近 14 天卡片反馈（不想看/已处理）、提醒疲劳
     const ctx = await judgeContext(actor, deps, store, { day, todayKey: usage?.dayKey, slot });
-    const facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
+    let facts = classifyFacts(collected.facts, { now, exclude: ctx.avoidIds }); // 回避素材先剔除再截断，不白占 60 条名额
+    facts = await withModelLabels(facts, deps, env);
     const generate = deps.generateCards || generateTckCards;
     const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems: ctx.feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
       deadlineAt: Date.now() + (deps.deadlineMs ?? GENERATE_DEADLINE_MS),
