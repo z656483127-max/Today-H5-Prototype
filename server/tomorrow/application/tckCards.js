@@ -12,6 +12,7 @@ import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
 import { isOpenTask } from '../taskOpen.js';
+import { storeForOwner } from '../authn/ownerStore.js';
 import { taskSalience, dateAnchorAhead } from '../taskSalience.js';
 import { normalizeLabels, ruleLabels } from '../../tck/sources/contract.mjs';
 
@@ -145,6 +146,29 @@ export function fatiguedFactIds(shown = [], { pinnedFactIds = [] } = {}) {
 }
 
 /** 早/晚两批（对齐 Today 早安/晚间两份简报）：业务时区 17 点起为 evening。 */
+// 今天卡跟着任务走（cc 2026-12-06 全链审计·更新刀→呈现刀）：卡一天只生成一两批，任务却随时在变——
+// 在任务页点了完成、聊天里说了「交了」，早上那张「交房租 已过期 2 天」还挂一整天。
+// 读今天卡时：关于某件任务（meta.taskId）的卡，任务已经办完/不在了 → 从 items 移到 resolved（不删记录，前端可显示「已办」）。
+// 读任务失败 = 照旧显示（不因为读不到就藏卡）。
+export function settleResolvedCards(items, getTask) {
+  const keep = []; const resolved = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    const taskId = it?.meta?.taskId;
+    let closed = false;
+    if (typeof taskId === 'string' && taskId) {
+      try { const t = getTask(taskId); closed = t === null || (t !== undefined && !isOpenTask(t)); } catch { closed = false; }
+    }
+    if (closed) resolved.push({ hash: it.hash, title: it.title, taskId });
+    else keep.push(it);
+  }
+  return { items: keep, resolved };
+}
+
+/** 今天卡读路径用：按本人任务存储结算（读不到任务存储 = 原样返回）。 */
+export function settleTodayCards(actor, items, store = storeForOwner) {
+  try { const tasks = store(actor).tasks; return settleResolvedCards(items, (id) => tasks.get(id)); } catch { return { items, resolved: [] }; }
+}
+
 export function slotOf(ms = Date.now(), zone = businessTimeZone()) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date(ms)));
   return hour >= EVENING_FROM_HOUR ? 'evening' : 'morning';

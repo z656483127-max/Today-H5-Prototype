@@ -12,7 +12,7 @@ import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { computeBudget, fitInputBudget } from '../../ports/contextBudget.js';
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
-import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement } from '../intentRouter.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -143,8 +143,8 @@ export function guardChatText(text) {
 // 流分片切开后漏检）；生成结束 flush() 冲刷暂留尾巴。finalText 只累计已过滤文本——
 // 保存的正文 === 用户看到的正文，重放（replay 直发已存正文）不会二次泄露。
 // 动作声明对账（cc 2026-12-06）：完成态说法——只认"已经做完"的措辞，不管能力介绍（"能到点提醒你"）。
-export const UNBACKED_CLAIM_RE = /(已(?:经)?(?:帮你)?(?:取消|撤销|撤掉|删除|删掉|改好|改到|改成|设好|定好|建好|设置好)|帮你(?:取消|撤|删|改|设|定|建)(?:了|好了)|(?:闹钟|提醒)(?:已|都)?(?:设|定|建)好了|撤了|删掉了|改好了)/u;
-export const UNBACKED_CLAIM_NOTE = '\n（更正：这类操作我在聊天里还做不了——要建提醒就说「提醒我…」；不想要的任务去任务页取消或删除，改时间也在任务页改。）';
+export const UNBACKED_CLAIM_RE = /(已(?:经)?(?:帮你)?(?:取消|撤销|撤掉|删除|删掉|改好|改到|改成|设好|定好|建好|设置好|标(?:成|为|了)?完成|勾掉|划掉)|标(?:好|成完成|为完成|完成|上完成)了|(?:已|都)(?:经)?(?:帮你)?标(?:好|上)|帮你(?:取消|撤|删|改|设|定|建)(?:了|好了)|(?:闹钟|提醒)(?:已|都)?(?:设|定|建)好了|撤了|删掉了|改好了)/u;
+export const UNBACKED_CLAIM_NOTE = '\n（更正：这类操作我在聊天里还做不了——要建提醒就说「提醒我…」；不想要的任务去任务页取消或删除，改时间也在任务页改；办完的事说「X 办完了」我来标，或在任务页点「完成」「延后」。）';
 export function unbackedActionClaim(text) {
   // 引号里的是引用（「我不能说『已取消』」），否定/转述语境（不能/没/别/说了就…）不是声明
   const s = String(text || '').replace(/[「“"『][^」”"』]{0,20}[」”"』]/gu, '');
@@ -539,7 +539,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, spokenDone = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -581,10 +581,15 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const askText = typeof askContext === 'string' ? askContext.trim() : '';
   // 任务视图（chat/context 读任务存储后传入）：与提问记录同级追加；超预算时随引导一起让位（见下方 baseline）
   const taskText = typeof taskContext === 'string' ? taskContext.trim() : '';
-  const guidanceText = [guidance, askText, taskText].filter(Boolean).join('\n\n');
+  // 「房租交了」这类办完了的陈述：开工具让模型能调 task_complete（只在任务清单里对上时才标）
+  const doneSaid = !spokenDone && !!(taskText && lastUser && doneStatement(lastUser.content));
+  const doneGuide = doneSaid ? '【办完了】他在说有件事已经办完。对得上任务清单里某件 → 必须先调用 task_complete（name 用清单里的名字），看到工具结果再一句话回执；' +
+    '工具说对不上/有好几件 → 照实问是哪件。没调用工具就不能说「标好了/已完成」。清单外的事正常聊，别调工具。' : '';
+  const doneNotice = spokenDone && spokenDone.name ? '【刚刚已标完成】他说办完了，系统已把「' + String(spokenDone.name).slice(0, 60) + '」标成完成（任务页能撤回）。回执一句即可，不要再调 task_complete。' : '';
+  const guidanceText = [guidance, askText, taskText, doneGuide, doneNotice].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
-  const needsTools = intent?.intent === 'task' || intent?.intent === 'document';
+  const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid;
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
@@ -600,7 +605,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   /* A-K7：歧义反问不依赖 TOMORROW_CHAT_RULE_CLARIFICATIONS 开关——判断不了就必须先问，绝不硬走。 */
   const rule = (questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1') ||
     (intent?.decision === 'ask' && questions.length > 0);
-  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent };
+  return { ...context, model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, ...(spokenDone ? { spokenDone } : {}) };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
@@ -642,7 +647,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
      闹钟定好了"这类完成态 → 补一句如实说明并发 chat.claim 观察事件（聊天里没有这些权限，见系统提示）。 */
   const closeWith = (result) => {
     const extra = deliverClose();
-    const ran = Array.isArray(result.tools) && result.tools.length > 0;
+    // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
+    const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone;
     const claim = ran ? null : unbackedActionClaim(finalText);
     if (claim) {
       deliver(UNBACKED_CLAIM_NOTE);

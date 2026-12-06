@@ -5,6 +5,7 @@ import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
+import { autoCompleteSpoken } from './cardTaskSync.js';
 
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
@@ -37,7 +38,11 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
   let dispatch = null;
   try {
     if (signal.aborted) return cancelled();
-    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking });
+    // 「药吃了」→ 先在服务端把唯一对得上的那件标完成（失败不阻断对话，交给模型的 task_complete）
+    let spokenDone = null;
+    if (!replay) { try { spokenDone = await autoCompleteSpoken(actor, turn.text); } catch { spokenDone = null; } }
+    if (spokenDone) { try { emit('task.completed', { turnId, taskId: spokenDone.taskId, name: spokenDone.name, via: 'spoken' }); } catch {} }
+    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone });
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;

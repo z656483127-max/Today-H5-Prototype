@@ -4,6 +4,7 @@ import { applyDisposition } from '../taskDisposition.js';
 import { recoverPlan } from '../planService.js';
 import { projectTask } from '../taskProjection.js';
 import { errorBody } from '../errorEnvelope.js';
+import { runOne } from '../taskWorker.js';
 
 export function listTasks(actor, limit) {
   return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
@@ -101,4 +102,14 @@ export async function getTaskDetail(actor,id,stateHeader){
   catch { return {status:503,body:errorBody('card.storage_error','详情暂时不可用，请重试')}; }
   if(current.status!==200)return current;
   return {status:200,body:{object:'task',task:{...task,card:current.body.card}}};
+}
+
+// 聊天里建的提醒（task_create）落库后直接收口为「已记下」（cc 2026-12-06 全链审计·存储刀→呈现刀）：
+// 这类任务没有要执行的整理步骤，此前一直停在 queued，任务页永远显示「排队中」，像卡住了。
+// 走同一个 Worker 认领 → 成功，成果不另列事项（任务名就是这件事；到期由 dueAt 显示，不编造时间）。
+export async function settleChatTask(store, taskId, title) {
+  const name = String(title || '').trim() || '未命名任务';
+  return runOne(store, () => ({ title: name, items: [],
+    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100 }),
+    { workerId: 'chat-task', taskId, operationId: 'chat-task:' + taskId, now: Date.now });
 }
