@@ -188,19 +188,24 @@ supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middlew
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
 supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
   'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
-// TCK 内测信息源三件套+注册表（任务卡③）：独立外部域（与既有 tck 打包/闸门同层归层），
-// 只依赖 node 内置/既有存储，不引入新的跨级边。
-supplemental('external-domain', 'server/tck/sources/index.mjs', 'server/tck/sources/conversation.mjs',
-  'server/tck/sources/memory.mjs', 'server/tck/sources/task.mjs');
-// TCK 卡片包存储（任务卡⑧）：独立外部域（内容寻址文件存储，与既有 tck 同层归层）。
-supplemental('external-domain', 'server/tck/store/index.mjs');
+// TCK 信息源/存储归层（2026-12-06 P2 开头提前做）：从七刀架构外（external-domain）纳入五层门禁。
+// sources = L4 采集刀（对照 server/tomorrow/collect 的 collector/h5Sources/facts-ask 层号）：
+//   只被 L5 生成入口消费（route(5)→sources(4) 相邻）；各源读 L3 存储相邻（conversation/task→L3、
+//   memory 无内部依赖）、ask→collect/facts/ask(4) 同层——不新增任何跨级边。
+additions.set('server/tck/sources/index.mjs', 4);
+additions.set('server/tck/sources/conversation.mjs', 4);
+additions.set('server/tck/sources/memory.mjs', 4);
+additions.set('server/tck/sources/task.mjs', 4);
+additions.set('server/tck/sources/ask.mjs', 4);
+// TCK 卡片包存储 = L3 存储层（对照 server/store 的 L3 层号）：内容寻址文件存储，
+// 只依赖 fileLock/atomicJson（infrastructure），消费者 feature.mjs 仍为外部域——不新增跨级边。
+additions.set('server/tck/store/index.mjs', 3);
 // TCK 开关配额与生成缝（任务卡⑨）：独立外部域（路由装配的薄服务，与既有 tck 同层归层）。
 supplemental('external-domain', 'server/tck/feature.mjs', 'server/tck/generate.mjs');
 // 11b QA 卡 v2（任务卡 11b 协议第八节）：askStore = L3 存储；application/asks = L4 编排；
-// collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask = 外部域源。
+// collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask 同层（L4）。
 additions.set('server/tomorrow/askStore.js', 3);
 addFiles(4, ['application/asks', 'collect/facts/ask']);
-supplemental('external-domain', 'server/tck/sources/ask.mjs');
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。

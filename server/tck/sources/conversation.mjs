@@ -1,4 +1,4 @@
-// TCK 信息源：conversation —— 最近 N 轮问答（主素材，读 messageStore/conversationStore 共享存储）。
+// TCK 信息源：conversation —— 最近 N 轮问答（主素材，读 messageStore/conversationStore 共享存储）【L4 采集刀】。
 // 主会话（main）优先，其后按 updatedAt 倒序补读活跃旁会话；每条消息 → 一条 Fact（kind 'qa'）。
 // 读失败抛错：注册表统一捕获 → 记 sourceRuns（ok:false），不拖垮整体采集。
 import path from 'node:path';
