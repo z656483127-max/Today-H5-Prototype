@@ -19,3 +19,15 @@
 | D5 | 真实数据端到端演示、修问题 | 全量 p5 + archtest + 实机验收截图 |
 
 验收：真实数据 → 自动生成卡片 → 通过闸门 → 今天页渲染；38 真包加载成功率；10 张生成卡根 className 全一致；任一卡抛错显示兜底不白屏。
+
+## 合同范围扩展（采纳 DSH ccplan-集成点 12 项，2026-12-06）
+D1 "定合同" 不只定 6 文件，同时定：
+1. 定位：升级+并存，不是零起点。现有 schemaV2 JSON 卡（renderer 2199 行）保持原样，作为 TCK 的兜底与开关关闭时的唯一路径。
+2. 开关：新开 `TCK_CARD`（默认 0，登记 env-registry），不复用 CARD_SCHEMA_V2；关态零读零渲染变化。
+3. 信封：`{card,taskVersion}` 不改；TCK 产物以并列可选字段挂在批次项上（仅开态出现），批次流 生成→批次→渲染 同一步完成。
+4. 动作：卡片内只允许三动作名，经现有 runCardAction 走 A3 三级矩阵；AST 闸门在构建期拒绝白名单外动作，运行期 A3 再拒一次（双闸）。可执行代码本身不是"动作"，由 AST 闸门管。
+5. 计费：卡片生成的模型调用需新维度（拟 `card_generations`），涉及 CHECK 约束迁移 + billing.test，需用户批准。
+6. 前端迁移并入 ENTRY-CONSOLIDATION S1–S5，不另开迁移线。
+7. 冻结测试：先列"保持绿"清单（card-api/schemaV2/generate/feed-batches/card-actions-tiers/ds-wire-e1/env-registry），TCK 只新增不改动；确需改动逐条报批。
+8. 证据分级：运行时 5 符号 = A 级（38 包 import 语句程序化统计：Action 34、defineManifest 37、defineSlots 6、useResolvedSlots 6、useTheme 1）；其余 65 个 API 为 D 级，不实现。
+9. 已有决策冲突：旧口径"不执行 TCK（安全选择）"由用户 2026-12-06 推翻（TCK 为核心），以 AST 闸门 + A3 双闸 + 开关默认关 作为安全替代。
