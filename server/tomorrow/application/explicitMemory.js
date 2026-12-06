@@ -8,7 +8,7 @@ import { createMemoryStore } from '../memory.js';
 import { composerRoute, routeIntent } from '../intentRouter.js';
 
 const KEEP_RE = /(?:请|麻烦)?(?:帮我|你)?(?:要)?(?:记住|记牢|记得)(?:了|喽|哦|啊)?[：:，,\s]*/u;
-const SOURCE = '对话 · 你让我记住的';
+const SOURCE = '对话 · 你说的'; // 与前端「记住」直写口径一致（POST /api/tomorrow/memory），两条路径同一来源标签
 
 export function explicitMemoryText(text) {
   const s = String(text || '').trim();

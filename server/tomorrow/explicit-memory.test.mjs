@@ -33,7 +33,7 @@ test('写入：同一句不重复写；本轮注入就带上，回复引导不�
   assert.equal(b.factId, a.factId);
   const facts = createMemoryStore().list({ actor, scope: 'global' }).items;
   assert.equal(facts.length, 1);
-  assert.equal(facts[0].source, '对话 · 你让我记住的');
+  assert.equal(facts[0].source, '对话 · 你说的');
   const turn = openChatTurn({ actor, conversationId: 'c1', turnId: 't1', text: '帮我记住我女儿生日是3月6号', signal: new AbortController().signal });
   const reply = prepareOwnerReply({ ...turn, noTools: true, remembered: a });
   assert.equal(reply.ok, true);
