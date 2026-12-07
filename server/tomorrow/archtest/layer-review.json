@@ -1391,5 +1391,12 @@
     "responsibility": "// pushJudge.js —— 推送接 L1 判断层（judge/decide）的观察期读取模型 + 影子日志。",
     "evidenceLine": 47,
     "evidence": "export function pushJudgeDryRunEnabled(env = process.env) {"
+  },
+  {
+    "file": "server/tomorrow/memory/episodes.js",
+    "layer": 3,
+    "responsibility": "// S2-② 情景记忆（cc 2026-12-07，对标 Today「记得你哪天说过什么」；思路取自 Graphiti 的 episode 层 + Mem0 多信号召回）。",
+    "evidenceLine": 17,
+    "evidence": "export const EPISODE_LIMIT = 16;"
   }
 ]

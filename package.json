@@ -416,6 +416,7 @@
     "server/tomorrow/push-judge-dryrun.test.mjs",
     "server/tomorrow/context-s1.test.mjs",
     "server/tomorrow/due-provenance.test.mjs",
-    "server/tomorrow/fab-judge.test.mjs"
+    "server/tomorrow/fab-judge.test.mjs",
+    "server/tomorrow/episodes.test.mjs"
   ]
 }

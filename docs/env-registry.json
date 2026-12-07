@@ -787,6 +787,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_EPISODES",
+      "category": "feature-flag",
+      "default": "on",
+      "description": "情景记忆：聊天时检索他在别的对话里说过的原话（带日期）注入本轮；=0 关闭（S2-②，默认开）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_HANDOFF",
       "category": "feature-flag",
       "default": "0",

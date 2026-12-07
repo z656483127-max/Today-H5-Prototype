@@ -102,6 +102,20 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       });
     },
 
+    // S2-② 情景记忆的原料（cc 2026-12-07）：这个人在别的会话里说过的原话（只取用户说的，带时间）。只读；
+    // 排除当前会话（当前会话已整段进窗口，见 chat/turn.js S1）。读失败返回空，不阻断对话。
+    userEpisodes({ actor, excludeConversationId = null, limit = 2000 } = {}) {
+      if (!validActor(actor)) return [];
+      const current = readState(filePath);
+      if (!current.ok) return [];
+      const out = [];
+      for (const row of current.state.conversations) {
+        if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
+        for (const item of row.items) if (item.role === 'user') out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts });
+      }
+      return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+    },
+
     list({ actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [], includeTaskTurns = false } = {}) {
       if (!validActor(actor) || !validMessageKey(conversationId)
         || !Number.isSafeInteger(limit) || limit < 1 || limit > MESSAGE_PAGE_LIMIT

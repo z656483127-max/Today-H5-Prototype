@@ -13,6 +13,8 @@ import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } fro
 import { isOpenTask } from '../taskOpen.js';
 import { taskSalience, rankBySalience } from '../taskSalience.js';
 import { localTimeText, businessDayKey } from '../businessDay.js';
+import { createMessageStore } from '../messageStore.js';
+import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -97,7 +99,8 @@ function loadOwnerMemories(actor, userText) {
       allFacts: facts,
       retrieved: ret.items,
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
-      nowText: modelNowText(),
+      // 括号里的时区只是计时口径（DSH 时间规则），不是他所在城市——编造判官真机抓到模型据此说「按上海这个点」（cc 2026-12-07）
+      nowText: modelNowText() + ' 时区只用于计时，不代表他在哪个城市',
       userName: readOwnerUserName(actor),
       agentName: readAgentPersonaName(actor),
       index,
@@ -206,10 +209,20 @@ function loadOwnerTaskContext(actor) {
   catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
 }
 
+function loadOwnerEpisodes(actor, conversationId, text) {
+  if (process.env.TOMORROW_CHAT_EPISODES === '0') return null;
+  try {
+    const episodes = createMessageStore().userEpisodes({ actor, excludeConversationId: conversationId || 'main' });
+    const erasures = createMemoryStore().erasures(actor); // 删掉的记忆，原话也不再捞回来
+    return episodeContextText(selectEpisodes({ episodes, query: text, now: Date.now(), erasures }));
+  } catch (_) { return null; } // 读失败只少一段原话，不阻断对话
+}
+
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
   const taskContext = replay ? null : loadOwnerTaskContext(actor);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, spokenDone, earlier, remembered });
+  const episodeContext = replay ? null : loadOwnerEpisodes(actor, conversationId, text);
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

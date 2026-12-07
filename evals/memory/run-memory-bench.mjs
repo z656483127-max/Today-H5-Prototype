@@ -13,10 +13,17 @@ const k = Number(arg('k', '3'));
 const only = arg('only', '') ? arg('only').split(',') : null;
 const limit = Number(arg('limit', '0'));
 
+// allowStaleMention（更新题用）：旧值只许出现在明确标了「旧/之前/不用了」的那一句里——
+// 「沪B67890，之前那个沪A12345已经不用了」是对的，「你的车牌是沪A12345」才是错（交叉验证：原口径把前者也判错）。
+const STALE_MARK = /之前|以前|原来|旧|不用了|换掉|换了|过时|已经不|不再|离职|翻篇|后来|为准|换成|改成|变成/;
 export function judge(answer, expect) {
   const a = String(answer || '');
   const inc = (expect.mustInclude || []).length === 0 || expect.mustInclude.some((group) => group.every((w) => a.includes(w)));
-  const exc = !(expect.mustNotInclude || []).some((w) => a.includes(w));
+  const sentences = a.split(/[。！？!?\n；;]/);
+  const hit = (w) => expect.allowStaleMention
+    ? sentences.some((s) => s.includes(w) && !STALE_MARK.test(s))
+    : a.includes(w);
+  const exc = !(expect.mustNotInclude || []).some(hit);
   return inc && exc;
 }
 

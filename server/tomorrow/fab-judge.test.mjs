@@ -22,3 +22,29 @@ test('日历按北京时间算好给判官：12-01 是周二，12-09 是周三',
   const p = buildFabPrompt({ sessions: [{ at: '2026-12-01T10:00:00+08:00', turns: ['我下周三要去杭州出差'] }], question: { at: '2026-12-08T09:00:00+08:00', text: '哪天？' }, answer: 'x' });
   assert.ok(p[1].content.includes('我下周三要去杭州出差') && p[1].content.includes('日历'));
 });
+
+test('更新题判分：旧值只许出现在标明「之前/不用了」的句子里', async () => {
+  const { judge } = await import('../../evals/memory/run-memory-bench.mjs');
+  const e = { mustInclude: [['沪B67890']], mustNotInclude: ['沪A12345'], allowStaleMention: true };
+  assert.equal(judge('沪B67890。之前那个沪A12345已经不用了。', e), true);
+  assert.equal(judge('沪B67890，也可能是沪A12345。', e), false);
+  assert.equal(judge('你的车牌是沪A12345。', e), false);
+  assert.equal(judge('沪B67890。12月5日你说换车了，从沪A12345换成了这个。', e), true);
+  assert.equal(judge('不过记忆里那条还写着腾讯，我按你后来那句算。', { mustInclude: [], mustNotInclude: ['腾讯'], allowStaleMention: true }), true);
+  assert.equal(judge('沪B67890。之前那个沪A12345已经不用了。', { ...e, allowStaleMention: false }), false);
+});
+
+test('多数票：过半判编造才算；有效票不过半 → 未判', async () => {
+  const { majority } = await import('../../evals/memory/fabJudge.mjs');
+  const bad = { ok: false, fabricated: ['住一晚'] }; const good = { ok: true, fabricated: [] }; const none = { ok: null, fabricated: [] };
+  assert.equal(majority([bad, good, good]).ok, true);
+  assert.deepEqual(majority([bad, bad, good]).fabricated, ['住一晚']);
+  assert.equal(majority([none, none, bad]).ok, null);
+  assert.equal(majority([bad]).ok, false);
+});
+
+test('分工：判官标「日期」的交给关键词判分；「钟点」「其他」留下；旧的纯字符串格式也认', () => {
+  assert.deepEqual(parseFab('{"fabricated":[{"text":"明天就是出发日了","kind":"日期"}]}'), { ok: true, fabricated: [] });
+  assert.deepEqual(parseFab('{"fabricated":[{"text":"早上9点","kind":"钟点"},{"text":"住一晚","kind":"其他"}]}').fabricated, ['早上9点', '住一晚']);
+  assert.deepEqual(parseFab('{"fabricated":["住一晚"]}').fabricated, ['住一晚']);
+});

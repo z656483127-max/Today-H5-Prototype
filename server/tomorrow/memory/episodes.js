@@ -1,0 +1,109 @@
+// S2-② 情景记忆（cc 2026-12-07，对标 Today「记得你哪天说过什么」；思路取自 Graphiti 的 episode 层 + Mem0 多信号召回）。
+//
+// 为什么不是「抽成事实再确认」：记忆基准探针实测（真模型 pass^3）——顺口说的「周三面试了字节、感觉一般」
+// 只会变成待确认候选，新开对话问「上周面试的哪家」0/3 答得上；「我从腾讯离职了」之后问在哪上班，3/3 仍答腾讯。
+// 候选是模型的推断，要用户确认；而用户自己的原话是证据，不需要确认。这里检索的就是原话（带日期），
+// 不改写、不推断，所以不会把推断当事实（与候选确认的权威模型不冲突）。
+//
+// 召回信号（纯函数、零 IO、零新依赖）：
+//   ① 关键词：中文二字切分，按稀有度加权（「我的」「今天」这类到处都有的词几乎不加分）；
+//   ② 关联扩展（一跳）：取最相关几条原话里的稀有词再搜一次（问「在哪上班」→ 命中「我在腾讯上班」→ 带出「从腾讯离职了」）；
+//   ③ 时间窗：问「上周 / 这周 / 昨天…」→ 窗口内的原话全部入选（问「这周跑了几次」，「今天下雨没跑」没有关键词也要在）；
+//   ④ 新近度：同分时新的优先。
+// 输出按时间先后排，让模型看得出「先说在减肥、后来放弃了」的先后。
+
+import { tokenizeCjkBigrams, erasureFingerprint } from '../memory.js';
+
+export const EPISODE_LIMIT = 16;
+export const EPISODE_CHAR_CAP = 4000;
+const WINDOW_LIMIT = 30;
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const DAY = 864e5;
+
+function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function mondayOf(ms) { const d = new Date(startOfDay(ms)); const dow = d.getDay(); d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow)); return d.getTime(); }
+
+// 问句里的时间窗 → [from, to)；没有 → null。只认明确的相对说法，不猜。
+export function timeWindowOf(text, nowMs = Date.now()) {
+  const t = String(text || '');
+  const today = startOfDay(nowMs);
+  const shiftDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+  if (/前天/.test(t)) return [shiftDays(today, -2), shiftDays(today, -1)];
+  if (/昨天|昨晚|昨儿/.test(t)) return [shiftDays(today, -1), today];
+  if (/上上周|上上个?星期|上上个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [shiftDays(m, -14), shiftDays(m, -7)]; }
+  if (/上周|上个?星期|上个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [shiftDays(m, -7), m]; }
+  if (/这周|本周|这个?星期|这个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [m, shiftDays(m, 7)]; }
+  if (/上个月/.test(t)) { const d = new Date(today); d.setDate(1); const end = d.getTime(); d.setMonth(d.getMonth() - 1); return [d.getTime(), end]; }
+  if (/这个月|本月/.test(t)) { const d = new Date(today); d.setDate(1); const from = d.getTime(); d.setMonth(d.getMonth() + 1); return [from, d.getTime()]; }
+  if (/最近|这几天|这两天|前几天/.test(t)) return [shiftDays(today, -7), shiftDays(today, 1)];
+  if (/今天|今晚/.test(t)) return [today, shiftDays(today, 1)];
+  return null;
+}
+
+const tokensOf = (text) => [...new Set(tokenizeCjkBigrams(text).filter((w) => w.length >= 2))];
+
+// 已删记忆的原话不捞（删除指纹见 memory.js erasureFingerprint）：
+// 指纹片段有六成以上出现在这句原话里 → 视为同一件事，跳过。只看片段重合，不存也不比原文。
+export function erasedBy(text, erasures = []) {
+  if (!erasures.length) return false;
+  const mine = new Set(erasureFingerprint(text));
+  return erasures.some((grams) => grams.length >= 2 && grams.filter((g) => mine.has(g)).length >= Math.max(2, Math.ceil(grams.length * 0.6)));
+}
+
+export function selectEpisodes({ episodes = [], query = '', now = Date.now(), limit = EPISODE_LIMIT, charCap = EPISODE_CHAR_CAP, erasures = [] } = {}) {
+  const rows = (Array.isArray(episodes) ? episodes : [])
+    .map((e) => ({ ...e, at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
+    .filter((e) => Number.isFinite(e.at) && e.at <= now && e.text && !erasedBy(e.text, erasures));
+  if (!rows.length) return [];
+  for (const r of rows) r.tokens = tokensOf(r.text);
+  const df = new Map();
+  for (const r of rows) for (const w of r.tokens) df.set(w, (df.get(w) || 0) + 1);
+  const n = rows.length;
+  // 稀有度：出现在一半以上原话里的词不加分
+  const idf = (w) => { const d = df.get(w) || 0; return d === 0 || d > Math.max(2, n / 2) ? 0 : Math.log(1 + n / d); };
+  const scoreBy = (terms, weight) => {
+    const set = new Map(terms.map((w) => [w, idf(w) * weight]).filter(([, v]) => v > 0));
+    if (!set.size) return;
+    for (const r of rows) { let s = 0; for (const w of r.tokens) s += set.get(w) || 0; if (s > 0) r.score = (r.score || 0) + s; }
+  };
+  const qTokens = tokensOf(query);
+  scoreBy(qTokens, 1);
+  // 关联扩展：取前 3 条命中原话里、问句没有的稀有词，半权再搜一次
+  const seeds = rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 3);
+  const q = new Set(qTokens);
+  const expand = [...new Set(seeds.flatMap((r) => r.tokens))].filter((w) => !q.has(w) && (df.get(w) || 0) <= Math.max(2, n / 5));
+  scoreBy(expand, 0.5);
+  const picked = new Map();
+  const window = timeWindowOf(query, now);
+  if (window) {
+    for (const r of rows.filter((x) => x.at >= window[0] && x.at < window[1]).sort((a, b) => b.at - a.at).slice(0, WINDOW_LIMIT)) picked.set(r, true);
+  }
+  // 关键词 / 扩展命中：另取至多 limit 条（时间窗入选的不占这个名额）
+  let added = 0;
+  for (const r of rows.filter((x) => x.score > 0 && !picked.has(x)).sort((a, b) => b.score - a.score || b.at - a.at)) {
+    if (added >= limit) break;
+    picked.set(r, true); added++;
+  }
+  const out = [];
+  let used = 0;
+  for (const r of [...picked.keys()].sort((a, b) => (b.score || 0) - (a.score || 0) || b.at - a.at)) {
+    if (used + r.text.length > charCap) continue;
+    used += r.text.length;
+    out.push(r);
+  }
+  return out.sort((a, b) => a.at - b.at).map(({ at, text, conversationId }) => ({ at, text, conversationId }));
+}
+
+export function episodeStamp(ms) {
+  const d = new Date(ms);
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+export function episodeContextText(selected) {
+  if (!Array.isArray(selected) || !selected.length) return null;
+  return '【他在别的对话里说过的话（他的原话，按时间先后；系统按这一句检索出来的，不一定都相关）】\n' +
+    selected.map((e) => '- [' + episodeStamp(e.at) + '] ' + e.text.slice(0, 300)).join('\n') + '\n' +
+    '用法：他问起以前的事，按这些原话答，可以说「你12月3日说过…」；原话里的「今天/昨天/下周」按方括号里那天算。' +
+    '同一件事前后说法不一样，以后面的为准（先说在减肥、后来说放弃了 → 现在没在减肥；先说住院、后来说出院了 → 已经出院）；' +
+    '和记忆条目冲突时，比记忆日期新的原话为准。这里没有、记忆里也没有的，就说没听你提过，别编。';
+}

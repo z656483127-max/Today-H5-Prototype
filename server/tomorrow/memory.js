@@ -205,6 +205,13 @@ const isHan = ch => /\p{Script=Han}/u.test(ch);
 
 // nanoMuse tokenize：中文连续段逐字 bigram（单字段自成 token）+ 字母数字词（大小写折叠）。
 // 与索引端共用同一函数，保证 FTS5 召回集必然覆盖全部命中者。
+// 删除指纹（cc 2026-12-07，S2-② 情景记忆的配套）：记忆删掉后，别的对话里那句原话不能再被情景检索捞回来。
+// 删除会抹掉事实与历史；这里只留不可读的指纹（二字片段的截断哈希），不留原文。
+export function erasureFingerprint(text) {
+  return [...new Set(tokenizeCjkBigrams(text).filter((w) => w.length >= 2))]
+    .map((w) => createHash('sha256').update('ep-erase|' + w).digest('hex').slice(0, 16));
+}
+
 export function tokenizeCjkBigrams(text) {
   const chars = Array.from(String(text ?? '').toLowerCase());
   const out = [];
@@ -549,6 +556,11 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       }
       state.facts = state.facts.filter(row => row !== fact);
       eraseMemoryHistory(state, fact);
+      const grams = erasureFingerprint(fact.text);
+      if (grams.length >= 2) {
+        const all = state.erasures || [];
+        state.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams }];
+      }
       return force ? {ok:true,removed:id} : {ok:true};
     }, actor);
   }
@@ -775,6 +787,12 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         }
         return {ok:true,fact:f,...(updates.length ? {slotUpdates:updates} : {})};
       }, actor);
+    },
+    // 删除指纹（只读）：情景检索据此跳过已删记忆对应的原话
+    erasures(actor) {
+      if (!validActor(actor)) return [];
+      try { return (read().erasures || []).filter(row => row && row.actor === actor && Array.isArray(row.grams)).map(row => row.grams); }
+      catch { return []; }
     },
     remove(actor,id,version,projection) { return removeFact(actor,id,version,false,projection); },
     // B1a #47：显式真删（removeForce）——不校验版本，仅供「mode:clear」等显式入口使用；路由层负责防误删门禁。

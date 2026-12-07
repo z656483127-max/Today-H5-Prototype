@@ -558,7 +558,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -606,12 +606,16 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     '工具说对不上/有好几件 → 照实问是哪件。没调用工具就不能说「标好了/已完成」。清单外的事正常聊，别调工具。' : '';
   const doneNotice = spokenDone && spokenDone.name ? '【刚刚已标完成】他说办完了，系统已把「' + String(spokenDone.name).slice(0, 60) + '」标成完成（任务页能撤回）。回执一句即可，不要再调 task_complete。' : '';
   const earlierText = earlier && typeof earlier.text === 'string' ? earlier.text.trim() : '';
+  // S2-② 情景记忆：别的对话里的原话（chat/context 检索后传入）。属于本轮事实，预算紧时与任务清单一样保留。
+  // 任务作用域轮（回到某件任务 / 要先反问任务名）不带：作用域有意只看这件任务，别的对话的原话会把别的任务内容带回来
+  // （p5 交叉验证抓到：「回到厨房装修」找不到任务时，情景检索把另一会话的「保留地板」带进了 prompt）。
+  const episodeText = typeof episodeContext === 'string' && !firstScopedTurn && !questions.length ? episodeContext.trim() : '';
   const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).replace(/\s+/g, ' ').slice(0, 80) +
     '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
   // Q1（cc 2026-12-07）：候选提示一个会话只说一次——本会话助手已说过「候选/记忆页确认」，后面的顺口信息只自然接话。
   const candidateSaid = !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
   const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
-  let guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
+  let guidanceText = [earlierText, guidance, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
@@ -633,7 +637,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
       // 本轮事实（任务清单、刚标完成/刚记住、改任务、候选已提过）不能跟着可选引导一起丢：
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
-      const essential = [taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide].filter(Boolean).join('\n\n');
+      const essential = [episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase + '\n\n' + essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }
