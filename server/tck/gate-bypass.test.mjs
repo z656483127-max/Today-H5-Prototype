@@ -149,8 +149,9 @@ test('④ DOM 兜底：伪造元素绕开工厂时，on* / javascript: / 禁用�
   const script = mk('script'); const img = mk('img', { src: 'x', onerror: 'alert(1)', class: 'a' });
   const link = mk('span', { href: ' javascript:alert(1)' });
   const root = mk('div', {}, [img, script, link]);
-  assert.equal(scrubNode(root), 3);
-  assert.deepEqual(img.attributes.map((a) => a.name), ['src', 'class']);
+  // 2026-12-06 S01 收紧：URL 类属性只许 #片段 / data:image，相对地址 src="x" 也是一次请求，一并清（3 → 4）
+  assert.equal(scrubNode(root), 4);
+  assert.deepEqual(img.attributes.map((a) => a.name), ['class']);
   assert.equal(script.removed, true);
   assert.deepEqual(link.attributes, []);
 });

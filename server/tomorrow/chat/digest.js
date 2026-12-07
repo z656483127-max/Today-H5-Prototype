@@ -27,7 +27,7 @@ export function buildEarlierDigest(earlier, { maxChars = DIGEST_MAX_CHARS } = {}
   const seen = new Set();
   for (const m of earlier) {
     if (!m || m.role !== 'user') continue;
-    const raw = String(m.content ?? m.text ?? '').replace(/\s+/g, ' ').trim();
+    const raw = String(m.content ?? m.text ?? '').replace(/\s+/g, ' ').trim(); // 单行：用户原话进 system 长不出新的节（S06）
     if (raw.length < 2 || FILLER_RE.test(raw)) continue;
     const key = raw.replace(/[。！!？?，,.~～\s]/g, '');
     if (seen.has(key)) continue;

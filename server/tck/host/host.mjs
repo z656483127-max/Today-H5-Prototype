@@ -7,11 +7,13 @@ import { createRoot } from 'react-dom/client';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
 import * as runtime from '../runtime/index.mjs';
 import { TCKB_FORMAT, TCK_ABI_VERSION } from '../runtime/manifest.mjs';
-import { guardReact, guardJsxRuntime, watchShadow } from '../runtime/elementGuard.mjs';
+import { guardReact, guardJsxRuntime, watchShadow, createRenderGuard, unsafeCss } from '../runtime/elementGuard.mjs';
 
 const deps = (globalThis.__TCK_HOST_DEPS__ ||= {});
 // 卡片拿到的是过闸的元素工厂（禁 dangerouslySetInnerHTML/srcDoc/formAction 与禁用标签，fail-closed）；宿主自己用原版。
-deps.react ||= guardReact(React); deps['react/jsx-runtime'] ||= guardJsxRuntime(ReactJsxRuntime); deps.tck ||= runtime;
+// 渲染树闸（S02/S03）：卡片组件的渲染产物整棵过闸重建；宿主运行时导出（Action/WidgetCtx…）为可信类型。
+const renderGuard = createRenderGuard(ReactJsxRuntime, { trusted: [...Object.values(runtime), runtime.WidgetCtx.Provider] });
+deps.react ||= guardReact(React, renderGuard); deps['react/jsx-runtime'] ||= guardJsxRuntime(ReactJsxRuntime); deps.tck ||= runtime;
 
 export const HOST_VERSION = 1;
 
@@ -67,6 +69,12 @@ export async function verifyBundle(files, { expectHash } = {}) {
   if (manifest?.engines?.abi !== TCK_ABI_VERSION) throw Object.assign(new Error('abi 不支持：' + manifest?.engines?.abi), { code: 'tck.abi' });
   const integrity = json('integrity.json');
   if (!integrity['widget.mjs']) throw Object.assign(new Error('integrity 未覆盖 widget.mjs'), { code: 'tck.integrity' });
+  // 第 7 项（cc 2026-12-06）：包里每个会生效的文件都必须在清单里——原先只强制 widget.mjs，
+  // widget.css / widget.properties.css（后者注入到文档级 <head>）可被换成任意样式而不被发现。
+  for (const name of files.keys()) {
+    if (name === 'integrity.json' || name === 'format.json' || name === 'manifest.json') continue;
+    if (!integrity[name]) throw Object.assign(new Error('integrity 未覆盖 ' + name), { code: 'tck.integrity' });
+  }
   for (const [name, v] of Object.entries(integrity)) {
     const f = files.get(name);
     if (!f) throw Object.assign(new Error('integrity 列出但缺文件：' + name), { code: 'tck.integrity' });
@@ -116,6 +124,10 @@ export async function mountTck(el, opts = {}) {
   const files = await unzip(buf);
   const { manifest, hash } = await verifyBundle(files, { expectHash: opts.expectHash });
   const td = new TextDecoder();
+  // 样式外发闸（S01/S04）：url(外链) / @import / image-set 一律拒——打包端已查过，这里防存储被篡改
+  for (const n of ['widget.css', 'widget.properties.css']) {
+    if (files.has(n) && unsafeCss(td.decode(files.get(n)))) throw Object.assign(new Error('样式含外部资源：' + n), { code: 'tck.css' });
+  }
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(files.has('widget.css') ? td.decode(files.get('widget.css')) : '');
   if (files.has('widget.properties.css') && !propsInstalled.has(hash)) {
@@ -152,7 +164,7 @@ export async function mountTck(el, opts = {}) {
       dispatchAction(desc) { try { opts.onAction?.(desc, { manifest, hash, element: el }); } catch (e) { opts.onError?.(e); } },
     };
     reactRoot.render(createElement(runtime.WidgetCtx.Provider, { value: ctx },
-      createElement(Boundary, { onError: opts.onError, fallback: fallbackNode(manifest, true) }, createElement(mod.default))));
+      createElement(Boundary, { onError: opts.onError, fallback: fallbackNode(manifest, true) }, createElement(renderGuard.guardType(mod.default)))));
   };
   render();
   el.__tckUnmount = () => { el.__tckUnmount = null; try { el.__tckUnwatch?.(); } catch {} el.__tckUnwatch = null; reactRoot.unmount(); };

@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gateSource } from './gate.mjs';
+import { unsafeCss } from './runtime/elementGuard.mjs';
 import { normalizeManifest, TCKB_FORMAT } from './runtime/manifest.mjs';
 import { writeZip } from './zip.mjs';
 
@@ -78,13 +79,19 @@ export async function buildTckb(source, { id, nodePaths = defaultNodePaths(), re
   let manifest;
   try { manifest = normalizeManifest({ ...g.manifest, ...(id ? { id } : {}) }); } catch (e) { return { ok: false, stage: 'manifest', errors: [e.message] }; }
   if (!manifest.id) return { ok: false, stage: 'manifest', errors: ['manifest.id 必填（可由系统注入）'] };
+  // 样式外发闸（S01/S04，cc 2026-12-06）：Tailwind 任意值 bg-[url(https://…)] 会生成真实 url() 规则——渲染即外发
+  if (unsafeCss(styles.css) || unsafeCss(styles.properties)) return { ok: false, stage: 'css', errors: ['样式里不许引用外部资源（url()/@import/image-set）'] };
 
   const widgetCss = Buffer.from(styles.css, 'utf8');
   const propsCss = Buffer.from(styles.properties, 'utf8');
-  const integrity = { 'widget.mjs': { sha384: sha384(widgetMjs) }, 'widget.css': { sha384: sha384(widgetCss) }, 'widget.properties.css': { sha384: sha384(propsCss) } };
+  const formatJson = Buffer.from(JSON.stringify({ tckbFormat: TCKB_FORMAT }, null, 2));
+  const manifestJson = Buffer.from(JSON.stringify(manifest, null, 2));
+  // 第 7 项：清单覆盖包内全部文件（integrity.json 自身除外），宿主逐个校验
+  const integrity = { 'widget.mjs': { sha384: sha384(widgetMjs) }, 'widget.css': { sha384: sha384(widgetCss) }, 'widget.properties.css': { sha384: sha384(propsCss) },
+    'format.json': { sha384: sha384(formatJson) }, 'manifest.json': { sha384: sha384(manifestJson) } };
   const files = {
-    'format.json': Buffer.from(JSON.stringify({ tckbFormat: TCKB_FORMAT }, null, 2)),
-    'manifest.json': Buffer.from(JSON.stringify(manifest, null, 2)),
+    'format.json': formatJson,
+    'manifest.json': manifestJson,
     'widget.mjs': widgetMjs, 'widget.css': widgetCss, 'widget.properties.css': propsCss,
     'integrity.json': Buffer.from(JSON.stringify(integrity, null, 2)),
   };

@@ -11,7 +11,7 @@
 //   7) 可选：根容器 className 逐字（生成卡强制，Today 兼容验证时关闭）
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { FORBIDDEN_TAGS as TAG_LIST, FORBIDDEN_PROPS as PROP_LIST, RUNTIME_FORBIDDEN_PROPS, FORBIDDEN_PAYLOAD_KEYS } from './runtime/elementGuard.mjs';
+import { FORBIDDEN_TAGS as TAG_LIST, FORBIDDEN_PROPS as PROP_LIST, RUNTIME_FORBIDDEN_PROPS, FORBIDDEN_PAYLOAD_KEYS, unsafeCss } from './runtime/elementGuard.mjs';
 
 export const ALLOWED_IMPORTS = Object.freeze(['react', 'react/jsx-runtime', '@tomorrow/tck', 'lucide-react']);
 export const ACTION_WHITELIST = Object.freeze(['chat.composer.fill', 'web.open', 'connector.navigate']);
@@ -34,7 +34,9 @@ const FORBIDDEN_MEMBERS = new Set(['constructor', '__proto__', 'prototype', '__d
   // 反射拿原型链（Object.values(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(()=>{}))) 不写 constructor
   // 也能摸到 Function 构造器）——卡片不需要反射能力（cc 2026-12-06，DSH 审计 ① 的同类路径）
   '__lookupSetter__', 'getPrototypeOf', 'setPrototypeOf', 'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors',
-  'getOwnPropertyNames', 'defineProperty', 'defineProperties', 'caller', 'callee']);
+  'getOwnPropertyNames', 'defineProperty', 'defineProperties', 'caller', 'callee',
+  // S03（cc 2026-12-06）：拿到节点后开新 Shadow 根可躲开卡片根上的 MutationObserver；卡片不需要
+  'attachShadow', 'attachInternals', 'setHTMLUnsafe', 'parseHTMLUnsafe']);
 // 禁用标签/属性与宿主运行时元素闸同一份表（runtime/elementGuard.mjs），两头不再各写各的
 const FORBIDDEN_TAGS = new Set(TAG_LIST);
 const FORBIDDEN_PROPS = new Set(PROP_LIST);
@@ -194,6 +196,10 @@ export async function gateSource(source, { nodePaths, requireRootClass = true } 
     }
     if (node.type === 'Property' && !node.computed) {
       const k = node.key.type === 'Identifier' ? node.key.name : node.key.value;
+      // {__proto__: {...}} 字面量是"设原型"不是普通键：jsx('img', {__proto__: {src}}) 的继承属性会被 React 读到（S02）
+      if (k === '__proto__') errors.push('禁止属性：__proto__');
+      // 样式外发（S01）：字面量里写外链 url() / @import
+      { const v = strOf(node.value); if (v !== null && /url\s*\(|@import|image-set/i.test(v) && unsafeCss(v)) errors.push('禁止外部资源：' + v.slice(0, 40)); }
       if (FORBIDDEN_PROPS.has(k) || HTML_SINKS.has(k)) errors.push('禁止属性：' + k);
       if (k === 'action' && parent && parent.type === 'ObjectExpression') {
         const v = strOf(node.value);
