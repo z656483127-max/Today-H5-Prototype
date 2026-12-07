@@ -12,6 +12,9 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 //     （SALIENCE.SNOOZE_MS，与任务页文案「1 小时后」一致）；duePushTargets 与 guardianTick 发送前复验都排除，
 //     1 小时窗口过后自动重新进候选。没有独立的 snooze/snoozedUntil 字段，唯一口径就是 taskSalience 的 phase。
 //   P1 同轮统一时钟：tick 内复验/判定/预占时龄一律用 nowMs，不混读墙钟。
+//   M1 观察期（2026-12-07）：PUSH_JUDGE_DRYRUN 默认开 → 候选逐条跑 L1 判断层 decideTask，
+//     把「推/不推 + reasonCode」写 C:\todaycap\push-dryrun\<本地日期>.jsonl，但不 claim 不投递；
+//     显式 PUSH_JUDGE_DRYRUN=0 才走原有真推路径。观察期数据用于算与 Today 9 态一致率（M2）。
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
 import { withAuthDatabase } from './authn/store.js';
@@ -23,6 +26,10 @@ import { taskSalience } from './taskSalience.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
+import {
+  appendPushDryRunRecord, buildPushDryRunRecord, buildPushDryRunTickRecord, buildPushJudgeContext,
+  judgePushCandidate, pushDryRunLogPath, pushJudgeDryRunEnabled, readPushDryRunSeen,
+} from './readModels/pushJudge.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
@@ -141,9 +148,120 @@ export function notificationBody(task, dueEntry) {
   return dueEntry ? '到点了：' + name : '想提醒你一下：' + name;
 }
 
+// M1 观察期（影子模式）：把「原推送路径此刻会不会发」与「L1 判断层怎么判」都记进影子日志，但**不发送**。
+//   · pipeline.wouldAttempt：只读复演真实循环的发送前闸（复验 hold / 同日去重 / 已闭合 / 延后 1h），
+//     不 claimGuardianDelivery、不 deliver、不写 deliveredToday —— 观察期不能有投递副作用；
+//   · judge / pushState / reasonCode：judge/decide.decideTask 的裁决（推/不推按 Today 9 态口径归一）；
+//   · 同一天同一 actor+taskId 只记一条：dry-run 不 claim 投递额度，不能靠投递账本去重，改为读当天日志去重；
+//   · 日志写失败不阻塞 tick（汇总进 dryRunLog.writeErrors，由调用方/报表如实暴露）。
+async function observePushTick({ actor, env, nowMs, delivered, interrupted, deliveryState, pushService, candidates, gated }) {
+  const decisions = { push: 0, no_delivery: 0, deferred_dnd: 0, suppressed: 0, unknown: 0 };
+  const seenRead = readPushDryRunSeen({ env, nowMs, actor });
+  const seen = seenRead.ok ? seenRead.keys : new Set();
+  const observed = [];
+  const skipped = [...candidates.held, ...candidates.deduped.map((taskId) => ({ taskId, reason: 'dedup' }))];
+  let logged = 0;
+  let dedupedObservations = 0;
+  let writeErrors = 0;
+  let lastWriteError = null;
+
+  const context = buildPushJudgeContext({ actor, now: nowMs, env });
+  const judgeContextError = context.ok ? null : { code: context.code || 'push_judge.context_error', message: context.message || '判断上下文不可用' };
+
+  for (const entry of candidates.entries) {
+    const taskId = entry.taskId;
+    let task = null;
+    let taskReadError = false;
+    try { task = storeForOwner(actor).tasks.get(taskId); } catch { taskReadError = true; }
+
+    // 只读复演真推循环的发送前闸（顺序与下面真推路径一致，但不产生任何写入）。
+    let blocked = null;
+    if (taskReadError) blocked = { code: 'storage_error', reason: '无法核对任务最新处置' };
+    else {
+      const current = recheckPushCandidate({ actor, taskId, now: Date.now() });
+      if (!current.ok) blocked = { code: current.code || 'storage_error', reason: current.message || '无法复验候选' };
+      else if (current.hold) blocked = { code: current.code || 'hold', reason: current.reason || '' };
+      else {
+        const dedupKey = pushService.dedupKeyOf({ actor, taskId, nowMs });
+        if (deliveryState.sentKeys.has(dedupKey)) blocked = { code: 'dedup', reason: '这个任务今天已经推送过' };
+        else if (!task || !isOpenTask(task)) blocked = { code: task ? 'task_done' : 'candidate_ineligible', reason: task ? '这条任务已办完或已取消，停止提醒' : '任务已不在当前账号范围，本次不发送' };
+        else if (isSnoozedTask(task, Date.now())) blocked = { code: 'user_deferred', reason: '刚点了延后（1 小时内不推），到点提醒也先压着' };
+      }
+    }
+    const pipeline = { wouldAttempt: !blocked, blockedBy: blocked ? blocked.code : null, reason: blocked ? blocked.reason : null };
+
+    const judge = context.ok
+      ? judgePushCandidate({ ctx: context.ctx, task })
+      : { ok: false, code: judgeContextError.code, message: judgeContextError.message };
+    const judgeError = judge.ok ? null : { code: judge.code || 'push_judge.error', message: judge.message || '' };
+    const record = buildPushDryRunRecord({
+      actor, nowMs, taskId,
+      taskName: task ? (task.name || task.title || '') : '',
+      dueAt: task ? task.dueAt : null,
+      dueEntry: entry.dueEntry === true,
+      judge, judgeError, pipeline,
+    });
+    if (Object.hasOwn(decisions, record.pushState)) decisions[record.pushState] += 1;
+    else decisions.unknown += 1;
+
+    const seenKey = actor + '\u0000' + taskId;
+    const duplicate = seen.has(seenKey);
+    let appended = { ok: true, skipped: true };
+    if (!duplicate) {
+      appended = appendPushDryRunRecord({ env, nowMs, record });
+      if (appended.ok) { seen.add(seenKey); logged += 1; }
+      else { writeErrors += 1; lastWriteError = appended.error; }
+    } else dedupedObservations += 1;
+    observed.push({
+      taskId, pushState: record.pushState, wouldPush: record.wouldPush, reasonCode: record.reasonCode,
+      duplicate, logged: duplicate ? false : appended.ok === true,
+      pipelineWouldAttempt: pipeline.wouldAttempt, pipelineBlockedBy: pipeline.blockedBy,
+    });
+  }
+
+  const logPath = pushDryRunLogPath({ env, nowMs });
+  // 风险 d（cc/DSH T1 2026-12-07）：routed 模式下 pushGuardian 里 due=[]，到点判据整体旁路；
+  // 观察期必须在 tick 汇总里显式标注覆盖口径，M2 才能把"没看到到点候选"与"判断层不给"分开。
+  const routeMode = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? 'routed' : 'legacy';
+  const tickRecord = buildPushDryRunTickRecord({
+    actor, nowMs,
+    gate: gated ? (gated.skipped || null) : null,
+    entries: candidates.entries.length,
+    held: candidates.held.length,
+    deduped: candidates.deduped.length,
+    decisions, logged, dedupedObservations, writeErrors, logPath, judgeContextError, routeMode,
+  });
+  const tickAppend = appendPushDryRunRecord({ env, nowMs, record: tickRecord });
+  const totalWriteErrors = writeErrors + (tickAppend.ok ? 0 : 1);
+  return {
+    ok: true,
+    dryRun: true,
+    mode: 'judge_dryrun',
+    sent: [],
+    skipped,
+    removedSubscriptions: 0,
+    speak: { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null },
+    deliveryStatus: 'dry_run',
+    observed,
+    decisions,
+    dryRunLog: {
+      path: tickAppend.path || logPath,
+      logged,
+      dedupedObserved: dedupedObservations,
+      writeErrors: totalWriteErrors,
+      seenCorrupt: seenRead.corrupt || 0,
+      error: lastWriteError || (tickAppend.ok ? null : tickAppend.error),
+    },
+    dayState: { deliveredToday: delivered, interrupted },
+    ...(gated ? { proactiveGated: gated.skipped } : {}),
+  };
+}
+
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now(), llm = null } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
+  // M1 观察期：默认开（只记录判断层决定，不 claim 不投递）；=0 关闭，走原真推路径。
+  const judgeDryRun = pushJudgeDryRunEnabled(env);
   const pushService = createPushService({ env });
   const deliveryState = pushService.deliverySnapshot(actor);
   if (!deliveryState.ok) return { ok: false, code: 'storage_error', note: deliveryState.message };
@@ -171,7 +289,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   if (!gated && interrupted >= INTERRUPT_LIMIT) {
     gated = { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
   }
-  if (gated && !due.length) return gated;
+  if (gated && !due.length && !judgeDryRun) return gated;
 
   // O21 简报时间偏好（defer9）：读显式偏好 → 距下一个 9 点还早（现在 < next9Ms）→ 按住，9 点再推
   let prefs;
@@ -180,7 +298,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const d9 = defer9Check({ now: new Date(nowMs), prefs });
   if (!gated && d9.deferUntilNext9 && nowMs < d9.next9Ms) {
     gated = { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
-    if (!due.length) return gated;
+    if (!due.length && !judgeDryRun) return gated;
   }
 
   // M09 推送间隔下限：距上次推送不足 90 分钟 → 本轮跳过（在 G8/G7 之后）
@@ -188,7 +306,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const itv = intervalThrottle({ lastPushAt, now: nowMs });
   if (!gated && itv.blocked) {
     gated = { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
-    if (!due.length) return gated;
+    if (!due.length && !judgeDryRun) return gated;
   }
 
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
@@ -201,6 +319,11 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     // 已在既有候选里的到期任务也标成到期提醒（走豁免口径），且排到最前
     const rest = candidates.entries.filter((entry) => !dueIds.has(entry.taskId));
     candidates.entries = [...due.map((row) => ({ taskId: row.taskId, dueEntry: true })), ...(gated ? [] : rest)];
+  }
+  // M1 观察期：候选确定后先跑 L1 判断层并记录「推/不推 + reasonCode」，不 claim 不投递；
+  // 真推路径（skill 判断/judgeSpeakForSend/额度/发送）在下面原样保留，仅由显式 PUSH_JUDGE_DRYRUN=0 启用。
+  if (judgeDryRun) {
+    return await observePushTick({ actor, env, nowMs, delivered, interrupted, deliveryState, pushService, candidates, gated });
   }
   const sent = [];
   const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };

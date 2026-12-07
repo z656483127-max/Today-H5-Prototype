@@ -115,7 +115,7 @@
     "file": "server/tomorrow/dueTime.js",
     "layer": "shared-contract",
     "responsibility": "// dueTime.js —— 阶段 A 时间结构化（2026-11-30）：把事项的中文 when（「明天下午三点」）算成 dueAt。纯函数、零 IO。 // （口径单一来源 = 本文件 dueOf（when→dueAt 唯一计算）；rules.js 的 DAY/SLOT/CLOCK_RE 仅负责拆句取 when，为兼容保留，勿合并） // 读时计算（不改冻结草案、不加迁移）：基准时间 = 任务创建时间（「明天」相对于你说话那天）。",
-    "evidenceLine": 8,
+    "evidenceLine": 16,
     "evidence": "const DAY_OFFSET = { 今天: 0, 明天: 1, 后天: 2 };"
   },
   {
@@ -1382,7 +1382,14 @@
     "file": "server/tomorrow/application/nightlyInference.js",
     "layer": 4,
     "responsibility": "// 夜间\"我猜的\"推断：用户点「对 / 不对」（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
-    "evidenceLine": 17,
+    "evidenceLine": 19,
     "evidence": "export function resolveInference(actor, factId, verdict, { store = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/readModels/pushJudge.js",
+    "layer": 3,
+    "responsibility": "// pushJudge.js —— 推送接 L1 判断层（judge/decide）的观察期读取模型 + 影子日志。",
+    "evidenceLine": 47,
+    "evidence": "export function pushJudgeDryRunEnabled(env = process.env) {"
   }
 ]
