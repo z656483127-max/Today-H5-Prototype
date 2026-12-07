@@ -588,7 +588,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const doneNotice = spokenDone && spokenDone.name ? '【刚刚已标完成】他说办完了，系统已把「' + String(spokenDone.name).slice(0, 60) + '」标成完成（任务页能撤回）。回执一句即可，不要再调 task_complete。' : '';
   const earlierText = earlier && typeof earlier.text === 'string' ? earlier.text.trim() : '';
   const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).replace(/\s+/g, ' ').slice(0, 80) +
-    '」系统已写进记忆（记忆页能看、能改、能删）。回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
+    '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
   const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */

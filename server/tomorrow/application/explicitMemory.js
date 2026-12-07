@@ -36,8 +36,13 @@ export function rememberExplicit(actor, text, { store = null } = {}) {
   if (!body) return null;
   try {
     const mem = store || createMemoryStore();
+    let beforeText = new Map();
+    try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
     const saved = mem.save(actor, { text: body, scope: 'global', certainty: 'stated', source: SOURCE });
     if (!saved || !saved.ok || !saved.fact) return null;
-    return { factId: saved.fact.factId, text: saved.fact.text, op: saved.duplicate ? 'duplicate' : 'create' };
+    // 同一属性的新值覆盖旧值（memory/slots 槽位对账）：回执带上被替换的旧说法，回复不再反问"哪个是现在的"
+    const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
+      .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));
+    return { factId: saved.fact.factId, text: saved.fact.text, op: saved.duplicate ? 'duplicate' : 'create', ...(superseded.length ? { superseded } : {}) };
   } catch { return null; }
 }

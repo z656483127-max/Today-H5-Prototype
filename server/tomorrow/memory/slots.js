@@ -10,10 +10,26 @@ export const MEMORY_SLOTS = Object.freeze({
   diet: { label: '饮食/身材计划', re: /减肥|减脂|增肌|吃素|节食|戒糖|控糖|断食|不吃主食/u },
 });
 
+// 属性槽（cc 2026-12-07，按 Today identityKey：同一件"我的 X"只有一个当前值）。
+// 真机交叉验证发现：「帮我记住我的车牌是沪K1」说三次换三个号，三条并存，模型只好反问"哪个是现在的？"。
+// 「我的 车牌/生日/手机号/邮箱/地址/公司/学校/血型/工号/微信号 是 Y」→ 槽 attr:<规范名>，新值覆盖旧值。
+// 只认"我的/我家的 + 白名单属性 + 是/为/改成/：+ 值"这一种句式；认不出不算槽（宁可并存，不误伤）。
+const ATTR_ALIAS = Object.freeze({ 车牌: '车牌', 车牌号: '车牌', 生日: '生日', 手机: '手机号', 手机号: '手机号', 电话: '手机号', 电话号码: '手机号',
+  邮箱: '邮箱', 住址: '住址', 家庭住址: '住址', 地址: '住址', 公司: '公司', 单位: '公司', 学校: '学校', 血型: '血型', 工号: '工号', 微信: '微信号', 微信号: '微信号' });
+const ATTR_RE = /(?:^|[，,。；;\s])(?:我|本人|用户)?(?:的|家的?)(车牌号?|生日|手机号?|电话(?:号码)?|邮箱|家庭住址|住址|地址|公司|单位|学校|血型|工号|微信号?)(?:是|为|改成了?|换成了?|[：:])\s*([^，。；;！!？?\s]{1,30})/u;
+function attrOf(text) {
+  const m = ('，' + String(text ?? '')).match(ATTR_RE);
+  return m ? { key: 'attr:' + ATTR_ALIAS[m[1]], value: m[2] } : null;
+}
+export const slotLabel = (k) => (MEMORY_SLOTS[k] ? MEMORY_SLOTS[k].label : String(k).startsWith('attr:') ? String(k).slice(5) : String(k));
+
 /** 一条记忆正文命中哪些槽（只对"关于我"的全局事实有意义）。 */
 export function slotsOf(text) {
   const s = String(text ?? '');
-  return Object.entries(MEMORY_SLOTS).filter(([, d]) => d.re.test(s)).map(([k]) => k);
+  const out = Object.entries(MEMORY_SLOTS).filter(([, d]) => d.re.test(s)).map(([k]) => k);
+  const a = attrOf(s);
+  if (a) out.push(a.key);
+  return out;
 }
 
 // 槽位取值（cc 2026-12-06 全链审计）：只判"有没有这个槽"会把同值复述当成更新——
@@ -30,6 +46,7 @@ export function slotValues(text) {
   const s = String(text ?? '');
   const out = {};
   for (const k of slotsOf(s)) {
+    if (k.startsWith('attr:')) { out[k] = attrOf(s).value; continue; }
     const m = VALUE_RE[k] && s.match(VALUE_RE[k]);
     out[k] = m && m[1] ? m[1] : null;
   }
@@ -82,14 +99,14 @@ export function isKnownFact(candidateText, memoryFacts = []) {
   }
   if (!keys.every((k) => known[k]?.has(cv[k]))) return false;
   let rest = String(candidateText);
-  for (const k of keys) rest = rest.replace(MEMORY_SLOTS[k].re, '').replace(cv[k], '');
+  for (const k of keys) rest = (MEMORY_SLOTS[k] ? rest.replace(MEMORY_SLOTS[k].re, '') : rest.replace(ATTR_RE, ' ').replace(/^，/, '')).replace(cv[k], '');
   return norm(rest).length <= 2;
 }
 
 /** 注入/上卡用的正文：部分过时的旧记忆加注。 */
 export function factTextWithSlotNote(fact) {
   const text = String(fact?.text ?? '');
-  const slots = Array.isArray(fact?.outdatedSlots) ? fact.outdatedSlots.filter((s) => MEMORY_SLOTS[s]) : [];
+  const slots = Array.isArray(fact?.outdatedSlots) ? fact.outdatedSlots.filter((s) => MEMORY_SLOTS[s] || String(s).startsWith('attr:')) : [];
   if (!slots.length) return text;
-  return text + '（其中' + slots.map((s) => MEMORY_SLOTS[s].label).join('、') + '已有更新说法，以新的为准）';
+  return text + '（其中' + slots.map(slotLabel).join('、') + '已有更新说法，以新的为准）';
 }

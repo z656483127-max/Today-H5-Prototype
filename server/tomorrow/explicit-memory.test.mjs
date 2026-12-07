@@ -55,3 +55,21 @@ test('链路：runChat 发 memory.updated（Today 的「记忆已更新」回执
   assert.equal(upd[1].items[0].text, '我对花生过敏');
   assert.ok(events.findIndex(([t]) => t === 'memory.updated') < events.findIndex(([t]) => t === 'turn.started'), '先写后答');
 });
+
+test('同一属性换新值（cc 2026-12-07，Today identityKey）：「我的车牌是X」说第二次 → 旧的标过时、只剩一条当前值；回复引导不再反问', () => {
+  const actor = 'plate-owner';
+  const a = rememberExplicit(actor, '帮我记住我的车牌是沪K11111');
+  assert.equal(a.op, 'create'); assert.equal(a.superseded, undefined);
+  const b = rememberExplicit(actor, '帮我记住我的车牌是沪K22222');
+  assert.deepEqual(b.superseded, ['我的车牌是沪K11111']);
+  const live = createMemoryStore().list({ actor, scope: 'global' }).items.map((f) => f.text);
+  assert.deepEqual(live, ['我的车牌是沪K22222'], '旧号失效（历史仍可追溯），当前只剩新号');
+  const turn = openChatTurn({ actor, conversationId: 'cp', turnId: 'tp', text: '帮我记住我的车牌是沪K22222', signal: new AbortController().signal });
+  const sys = prepareOwnerReply({ ...turn, noTools: true, remembered: b }).messages[0].content;
+  assert.match(sys, /旧的说法「我的车牌是沪K11111」已自动标成过时/);
+  // 不同属性、别人的属性不互相覆盖
+  rememberExplicit(actor, '帮我记住我的生日是5月1号');
+  rememberExplicit(actor, '帮我记住我老婆的生日是3月2号');
+  const after = createMemoryStore().list({ actor, scope: 'global' }).items.map((f) => f.text).sort();
+  assert.deepEqual(after, ['我老婆的生日是3月2号', '我的生日是5月1号', '我的车牌是沪K22222'].sort());
+});
