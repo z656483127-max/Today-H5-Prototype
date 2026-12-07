@@ -1014,7 +1014,6 @@ html[data-effective="dark"] .ob-idchip.on small{color:#FFC46B}
   background:rgba(255,255,255,.16);color:#fff;font-weight:500;font-size:var(--text-sm)}
 .toast .undo[hidden]{display:none}
 
-
 /* ============ 外观设置（聊天主题 / 虚拟形象大小 / 模式 · 参考主流外观设置：预览 + 主题色圆点 + 大小 + 系统/浅/深）============ */
 /* 居中不用 transform：pagein 动画 both 填充的末帧 transform:none 会永久盖掉 translateX(-50%)，
    面板会停在 left:50% 处、右半边溢出屏幕（预览气泡 / 色板末颗 / 分段控件被右边缘裁切的根源）。
@@ -2128,7 +2127,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .ui-acceptance-records > article { margin-top: 10px; }
 @media (min-width: 1100px) { #page-today .today-entries { display: none; } }
 
-
 /* Tomorrow hierarchy: existing Muse surfaces, task-focused reading order. */
 #page-today > .hero { padding-bottom: 8px; }
 #page-today .hero-t { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.2; }
@@ -2155,7 +2153,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   #page-today .jcard h3 { font-size: 18px; }
   #page-today .card { border-radius: 18px; }
 }
-
 
 .today-discovery { margin: 0 0 14px; grid-column: 1 / -1; }
 .today-discovery > summary, .daily-reports > summary { cursor: pointer; color: var(--color-ink-3); font-size: 13px; padding: 10px 2px; }
@@ -2264,7 +2261,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </div>
     <!-- STATE: banner-stale（过期版本黄条，M1 原型：内容区顶部内嵌） -->
     
-
     <!-- STATE: hero（05 原型问候区：虚拟形象 + 日期天气 + 问候 + 一句在场小结） -->
     <header class="hero rise" style="--i:1">
       <button class="tav tav-open-ap" type="button" aria-label="Tomorrow 的形象：柔光小球，点一下进入形象页调大小">
@@ -2843,7 +2839,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   <div class="ob-body" id="obBody" aria-live="polite"></div>
   <div class="ob-controls" id="obControls"></div>
 </section>
-
 
 <!-- ============ 外观（参考主流外观设置：实时预览 + 聊天主题 + 虚拟形象大小 + 模式；全部立即生效、全站同步）============ -->
 <section class="appearance-page" id="appearancePage" hidden aria-label="形象与外观">
@@ -5439,8 +5434,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       checking: "正在检查推送通道…",
       noconfig: "推送通道未配置（后端 vapid 未设置）——订阅暂不可用。",
       unsupported: "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
-      denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。",
-      ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。",
+      denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。", needperm: "浏览器还没允许通知——点右侧「开启通知」，允许后就能订阅推送。",
+      ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。", requesting: "正在请求浏览器通知权限…",
       subscribing: "正在订阅…",
       subscribed: "已订阅：按上面开关推送；取消订阅会停止到达。",
       fail: "订阅失败：请确认浏览器允许通知，或稍后重试（开关不受影响）。"
@@ -5449,6 +5444,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!btn){ return; }
     if(notifySub.status === "ready"){ btn.disabled = false; btn.textContent = "订阅"; }
     else if(notifySub.status === "subscribed"){ btn.disabled = false; btn.textContent = "取消订阅"; }
+    else if(notifySub.status === "needperm" || notifySub.status === "requesting"){ btn.disabled = notifySub.status === "requesting"; btn.textContent = notifySub.status === "requesting" ? "请求中…" : "开启通知"; }
     else { btn.disabled = true; btn.textContent = notifySub.status === "subscribing" ? "订阅中…" : "订阅"; }
   }
   function checkPushChannel(){
@@ -5473,10 +5469,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(typeof window === "undefined" || !("PushManager" in window) || !("serviceWorker" in navigator)){
         notifySub.status = "unsupported"; renderNotifySub(); return;
       }
-      if("Notification" in window && Notification.permission === "denied"){
-        notifySub.status = "denied"; renderNotifySub(); return;
-      }
       notifySub.publicKey = res.publicKey;
+      if(!("Notification" in window) || typeof Notification.requestPermission !== "function"){ notifySub.status = "unsupported"; renderNotifySub(); return; }
+      if(Notification.permission !== "granted"){
+        notifySub.status = Notification.permission === "denied" ? "denied" : "needperm"; renderNotifySub(); return;
+      }
       notifySub.status = "ready"; renderNotifySub();
     }, function(){ notifySub.status = "noconfig"; renderNotifySub(); });
   }
@@ -5571,6 +5568,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   if(notifySubBtn){ notifySubBtn.addEventListener("click", function(){
     if(notifySub.status === "ready"){ subscribePush(); }
     else if(notifySub.status === "subscribed"){ unsubscribePush(); }
+    else if(notifySub.status === "needperm"){
+      notifySub.status = "requesting"; renderNotifySub(); Notification.requestPermission().then(function(perm){ notifySub.status = perm === "granted" ? "ready" : (perm === "denied" ? "denied" : "needperm"); renderNotifySub(); showToast(perm === "granted" ? "通知已开启——现在可以订阅推送了" : (perm === "denied" ? "没开通知权限：订阅推送需要它，可在浏览器设置里允许后重试" : "还没选择授权，可以再点一次「开启通知」")); }, function(){ notifySub.status = "needperm"; renderNotifySub(); showToast("通知授权没成功，稍后再试"); });
+    }
   }); }
   var calViewAllBtn = $("#calViewAll");
   if(calViewAllBtn){ calViewAllBtn.addEventListener("click", function(){
