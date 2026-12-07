@@ -401,11 +401,13 @@
     "server/tomorrow/mem-candidate-content.test.mjs",
     "lib/chat-memory-updated-ui.test.mjs",
     "scripts/ops/verify-build.test.mjs",
+    "scripts/ops/runtime-switches-defaults.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tomorrow/prompt-fence.test.mjs",
     "server/tomorrow/intent-longtail.test.mjs",
     "server/tomorrow/agent-commitment.test.mjs",
     "server/tomorrow/nightly-digest.test.mjs",
+    "server/tomorrow/nightly-authn-gate.test.mjs",
     "server/tomorrow/nightly-inference-confirm.test.mjs"
   ]
 }

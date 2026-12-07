@@ -34,7 +34,7 @@ function isOwnerPushRoute(request, url) {
 const SCOPED_APIS = new Set([
   'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
-  'growth', 'insight-board', 'insight', 'insights', 'layout', 'manage', 'memory', 'messages',
+  'growth', 'insight-board', 'insight', 'insights', 'layout', 'manage', 'memory', 'messages', 'nightly',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
   'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression', 'collect',
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics', 'trace',

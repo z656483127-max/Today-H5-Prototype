@@ -19,6 +19,10 @@
 #   显式注入 env（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/ROUTINES_TICK/
 #   TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT），重启后跑开关校验；
 #   校验失败 = 脚本 exit 1（不再"重启完就当成功"）。见 checklist ⑥。
+# 审核②（2026-12-07）内测口径：MANAGE_BYPASS=0（内部端点不暴露）；ROUTINES_TICK=1 /
+#   TASK_REAPER_TICK=1 独立显式开；TCK_DAILY_LIMIT=12；GUARDIAN_TOKEN=强随机
+#   （demo .env.local 未配则回退主仓 .env.local，禁止 fixture-guardian-secret）。
+#   值表与核对方法：docs/plan/内测开关值-20261207.md。
 
 param(
   [switch]$Full,
@@ -174,6 +178,26 @@ if (Test-Path $envFile) {
     if ($eq -le 0) { continue }
     [System.Environment]::SetEnvironmentVariable($t.Substring(0, $eq).Trim(), $t.Substring($eq + 1).Trim())
   }
+}
+# 审核②（2026-12-07）：GUARDIAN_TOKEN 只认强随机值（≥32 字符），脚本不内置任何固定样例值；
+# demo .env.local 未配时回退主仓 .env.local（与 watchdog 读取口径一致），两处都无则告警（内部调度 fail-closed）。
+if ([string]::IsNullOrWhiteSpace($env:GUARDIAN_TOKEN)) {
+  $mainEnvFile = Join-Path $SRC '.env.local'
+  if (Test-Path $mainEnvFile) {
+    foreach ($line in (Get-Content $mainEnvFile -Encoding utf8)) {
+      $t = $line.Trim()
+      if (-not $t.StartsWith('GUARDIAN_TOKEN=')) { continue }
+      $v = $t.Substring('GUARDIAN_TOKEN='.Length).Trim()
+      if ($v.Length -ge 2 -and (($v[0] -eq '"' -and $v[-1] -eq '"') -or ($v[0] -eq "'" -and $v[-1] -eq "'"))) { $v = $v.Substring(1, $v.Length - 2) }
+      if (-not [string]::IsNullOrWhiteSpace($v)) { [System.Environment]::SetEnvironmentVariable('GUARDIAN_TOKEN', $v.Trim()) }
+      break
+    }
+  }
+}
+if ([string]::IsNullOrWhiteSpace($env:GUARDIAN_TOKEN)) {
+  Say '⚠ GUARDIAN_TOKEN 未配置：内部调度（推送 tick / 凌晨夜间重建）将 fail-closed 不触发；按 docs/plan/内测开关值-20261207.md 配强随机值'
+} elseif ($env:GUARDIAN_TOKEN.Length -lt 32 -or $env:GUARDIAN_TOKEN -eq 'fixture-guardian-secret') {
+  Say '⚠ GUARDIAN_TOKEN 疑似弱值（长度<32 或固定样例值）：内部端点有暴露风险，按 docs/plan/内测开关值-20261207.md 换强随机值'
 }
 # D-P0：8 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，重启不再回退
 $null = Set-RuntimeSwitchProcessEnv -Resolution $RT

@@ -6,6 +6,10 @@
 #   ROUTINES_TICK/TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT）由
 #   scripts/ops/runtime-switches.ps1 统一清单显式注入 + 启动后校验，不再依赖父 shell env。
 #   任一重启路径（本脚本 / sync-demo / watchdog）都必须走同一清单，见 checklist ⑥。
+# 审核②（2026-12-07）内测口径：MANAGE_BYPASS=0（内部端点不暴露）；例程/租约用独立开关
+#   ROUTINES_TICK=1 / TASK_REAPER_TICK=1 显式开（不靠 MANAGE_BYPASS=1 联动）；
+#   TCK_DAILY_LIMIT=12；GUARDIAN_TOKEN=强随机（≥32 字符，禁止 fixture-guardian-secret）。
+#   值表与核对方法：docs/plan/内测开关值-20261207.md。
 
 param(
   [switch]$CheckOnly
@@ -50,6 +54,43 @@ foreach ($k in $RT.Switches.Keys) {
 }
 $rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Path $LOGDIR 'runtime-switches.resolved.json')
 Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + $RT.Fingerprint + ')')
+
+# ---------- 0b. 内部端点令牌（审核②2026-12-07）----------
+# GUARDIAN_TOKEN 只认强随机值（≥32 字符；禁止 fixture-guardian-secret 这类样例值）。
+# 来源优先级：部署 demo .env.local > 主仓 .env.local > 继承进程 env（继承值可能来自旧父 shell，仅兜底）。
+# 两处文件都没有 = 不注入：server.js 的推送 tick / 凌晨夜间重建 fail-closed 不触发，脚本给出告警。
+function Read-FileGuardianToken([string]$Path) {
+  if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path $Path)) { return '' }
+  try {
+    foreach ($line in (Get-Content $Path -Encoding utf8)) {
+      $t = $line.Trim()
+      if (-not $t.StartsWith('GUARDIAN_TOKEN=')) { continue }
+      $v = $t.Substring('GUARDIAN_TOKEN='.Length).Trim()
+      if ($v.Length -ge 2 -and (($v[0] -eq '"' -and $v[-1] -eq '"') -or ($v[0] -eq "'" -and $v[-1] -eq "'"))) { $v = $v.Substring(1, $v.Length - 2) }
+      return $v.Trim()
+    }
+  } catch { }
+  return ''
+}
+$guardianToken = Read-FileGuardianToken (Join-Path $DEMO '.env.local')
+$guardianSource = 'demo-env.local'
+if ([string]::IsNullOrWhiteSpace($guardianToken)) {
+  $guardianToken = Read-FileGuardianToken (Join-Path $REPO '.env.local')
+  $guardianSource = 'main-env.local'
+}
+if ([string]::IsNullOrWhiteSpace($guardianToken)) {
+  $guardianToken = [string]$env:GUARDIAN_TOKEN
+  $guardianSource = 'inherited-process-env'
+}
+if ([string]::IsNullOrWhiteSpace($guardianToken)) {
+  Say '⚠ GUARDIAN_TOKEN 未配置：内部调度（推送 tick / 凌晨夜间重建）将 fail-closed 不触发；按 docs/plan/内测开关值-20261207.md 配强随机值'
+} else {
+  if ($guardianToken.Length -lt 32 -or $guardianToken -eq 'fixture-guardian-secret') {
+    Say ('⚠ GUARDIAN_TOKEN 疑似弱值（长度=' + $guardianToken.Length + '，来源=' + $guardianSource + '）：内部端点有暴露风险，按 docs/plan/内测开关值-20261207.md 换 ≥32 字符强随机值')
+  }
+  [System.Environment]::SetEnvironmentVariable('GUARDIAN_TOKEN', $guardianToken)
+  Say ('[guardian-token] 已注入（长度=' + $guardianToken.Length + '，来源=' + $guardianSource + '；值不落日志）')
+}
 
 if ($CheckOnly) {
   $rtPid = 0
