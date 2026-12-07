@@ -328,3 +328,37 @@ export function rollbackNightly(input = {}) {
     });
   } catch (error) { return fail('storage_error', '夜间回滚存储失败：' + error.message); }
 }
+
+// 凌晨反思对用户可见（cc 2026-12-07，按 Today 原版：记忆可读、可改、可擦——夜里动过什么，第二天要说得出来）。
+// 原状：夜间重建只写 memory.json 的 nightlyRuns 回执（运维看得见，用户看不见）——醒来记忆变了却不知道为什么。
+// 本函数只读：取该账号最近一次已提交的整理，按「合并了 / 移走了过期的 / 我新猜的（待你确认）/ 没敢动的」说人话。
+// 只说文字与条数，不露 rollbackToken / 哈希；回滚、作废的运行不展示；超过 maxAgeMs（默认 36 小时）视为旧闻不展示。
+export function nightlyDigest({ actor, now = Date.now(), maxAgeMs = 36 * 3600 * 1000 } = {}) {
+  if (!validText(actor)) return { ok: false, code: 'invalid_actor' };
+  let state;
+  try { state = readMemory(paths().memory); } catch { return { ok: false, code: 'storage_error' }; }
+  const rows = (state.nightlyRuns || []).filter((row) => row && row.actor === actor && row.status === 'committed' && row.run);
+  const last = rows.sort((a, b) => (b.run.finishedAt || 0) - (a.run.finishedAt || 0))[0];
+  if (!last || now - (last.run.finishedAt || 0) > maxAgeMs) return { ok: true, digest: null };
+  const textOf = (id, side) => { const f = (last[side] || []).find((x) => x.factId === id); return f ? String(f.text || '').slice(0, 60) : null; };
+  const live = new Map(owned(state, actor).map((f) => [f.factId, f]));
+  const b = last.run.build || {};
+  const afterById = new Map((last.after || []).map((f) => [f.factId, f]));
+  const at = last.run.finishedAt || now;
+  const expired = []; const merged = [];
+  // executePlan：过期的与被并入的副本都从记忆里移除（不在 after 里）；合并目标留着、正文变成「甲；乙」
+  for (const f of last.before || []) {
+    const a = afterById.get(f.factId);
+    if (!a) { const exp = typeof f.expiresAt === 'number' ? f.expiresAt : Date.parse(f.expiresAt); if (f.expiresAt != null && exp <= at) expired.push(String(f.text || '').slice(0, 60)); }
+    else if (a.text !== f.text) merged.push(String(a.text || '').slice(0, 60));
+  }
+  const inferred = last.inferenceId && live.has(last.inferenceId) ? [{ factId: last.inferenceId, text: textOf(last.inferenceId, 'after') || String(live.get(last.inferenceId).text || '').slice(0, 60) }] : [];
+  const skipped = Array.isArray(b.skipped) ? b.skipped.length : 0;
+  const parts = [];
+  if (merged.length || b.compressed) parts.push('把重复的说法合并了 ' + (merged.length || b.compressed) + ' 处');
+  if (expired.length || b.expired) parts.push('移走了 ' + (expired.length || b.expired) + ' 条已过期的');
+  if (inferred.length) parts.push('新想到 1 条，等你确认');
+  if (skipped) parts.push('有 ' + skipped + ' 组拿不准，原样没动');
+  const line = parts.length ? '昨晚我整理了一遍记忆：' + parts.join('，') + '。' : '昨晚我过了一遍记忆，没有需要改的。';
+  return { ok: true, digest: { runId: last.run.id, at: new Date(last.run.finishedAt).toISOString(), line, merged, expired, inferred, skipped, factsSeen: b.factsSeen ?? null } };
+}

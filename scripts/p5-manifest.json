@@ -375,7 +375,9 @@
     "scripts/ops/verify-build.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tomorrow/prompt-fence.test.mjs",
-    "server/tomorrow/intent-longtail.test.mjs"
+    "server/tomorrow/intent-longtail.test.mjs",
+    "server/tomorrow/agent-commitment.test.mjs",
+    "server/tomorrow/nightly-digest.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -453,6 +455,7 @@
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
+    "server/tomorrow/agent-commitment.test.mjs": "b8d0ed173e91f3d7339a84a489a13ccd50631120a4330f20a6382333f89c907f",
     "server/tomorrow/anchorCheck.test.mjs": "1a8ced6b3d8da3ede0e5f517299808c7e5589cce5793cd82b01a36403e2a279f",
     "server/tomorrow/api-body-cap-13routes.test.mjs": "43a41760177c156fb3026e90a523eb28e341cc679892b952083525adcacb9907",
     "server/tomorrow/api-body-cap-2routes.test.mjs": "0f16c95c7cfa6b94489e5b536be7ccbeeeeaaacda0e3e49b5f5c64fab569cb24",
@@ -672,6 +675,7 @@
     "server/tomorrow/midLoop.test.mjs": "a0a12a3e82afcbe57a1a981cfc9db364be947a3591db0e84400c9c74c9c5eeec",
     "server/tomorrow/multi-followup.test.mjs": "d6fea1fbfc6557839953b2e17137ee8d90101dc23c904ad2c483e948b16fb086",
     "server/tomorrow/muse-wiring.test.mjs": "4c77102f512669972a96691d7e8eab69731f8ad8fbed0ea2fca7ce9459d77661",
+    "server/tomorrow/nightly-digest.test.mjs": "3375f90255ea8a72abf184337dff37577556d9498e03aea75aa38583ddd5fde1",
     "server/tomorrow/nightly-inference-chain.test.mjs": "bca60ff6237908940b3cb1420aa0d0cbc24a095de6d5938dd049b46acaf80a40",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
@@ -775,5 +779,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3287
+  "cases": 3293
 }

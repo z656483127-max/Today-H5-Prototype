@@ -7,6 +7,7 @@ import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
+import { rememberCommitment } from './agentCommitments.js';
 
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
@@ -101,6 +102,12 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       return;
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
+    // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
+    if (mode !== 'rule') {
+      let promised = null;
+      try { promised = rememberCommitment(actor, turn.text, text); } catch { promised = null; }
+      if (promised) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: [promised] }); } catch {} }
+    }
     emitEmotion(turn, signal, emit);
       if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
   } catch (error) {

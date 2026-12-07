@@ -403,6 +403,8 @@
     "scripts/ops/verify-build.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tomorrow/prompt-fence.test.mjs",
-    "server/tomorrow/intent-longtail.test.mjs"
+    "server/tomorrow/intent-longtail.test.mjs",
+    "server/tomorrow/agent-commitment.test.mjs",
+    "server/tomorrow/nightly-digest.test.mjs"
   ]
 }

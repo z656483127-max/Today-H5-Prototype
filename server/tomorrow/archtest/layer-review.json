@@ -1370,5 +1370,12 @@
     "responsibility": "// 明说「记住 X」→ 当场写入记忆并回执「记忆已更新：X」（cc 2026-12-06，按 Today 原版）【应用服务 L4】。",
     "evidenceLine": 13,
     "evidence": "export function explicitMemoryText(text) {"
+  },
+  {
+    "file": "server/tomorrow/application/agentCommitments.js",
+    "layer": 4,
+    "responsibility": "// 双向记忆·它自己答应过的事（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 21,
+    "evidence": "export function commitmentFrom(userText, replyText) {"
   }
 ]
