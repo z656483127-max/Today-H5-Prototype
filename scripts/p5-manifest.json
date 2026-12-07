@@ -377,7 +377,8 @@
     "server/tomorrow/prompt-fence.test.mjs",
     "server/tomorrow/intent-longtail.test.mjs",
     "server/tomorrow/agent-commitment.test.mjs",
-    "server/tomorrow/nightly-digest.test.mjs"
+    "server/tomorrow/nightly-digest.test.mjs",
+    "server/tomorrow/nightly-inference-confirm.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -439,7 +440,7 @@
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "7a6e9fb76e871897849b7f0792736c69abee3cfe8bc953cdeb3b5cfc263be8ca",
     "server/tck/gate-bypass.test.mjs": "6a337a2b0207ae3ef0b845614f2061581b32ea4ab6141f67af77b3e593ce283f",
-    "server/tck/labelFacts.test.mjs": "6bd7db1ffed050f7ae5192fac8831f057edd03ae2eff4778553925c0ee47609e",
+    "server/tck/labelFacts.test.mjs": "b419a25300093462550cf03eff5b8e2788b795d4d808aae7223e4d869ac02819",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
     "server/tck/pregenerate.test.mjs": "9cda55e7ffa9713076c582ba2e68404a438c4424e83185359363a7f2712a12f7",
@@ -651,7 +652,7 @@
     "server/tomorrow/judgment-fix-purge.test.mjs": "1892844c3d63dd93d2712e1f331f47ac6dc692111d821dfa972357dbf1bd4dbf",
     "server/tomorrow/judgment-gaps.test.mjs": "01e19a184bca50174ce887017a38c6d02fe428b184fe253164284b8304f1fed7",
     "server/tomorrow/judgment-relation.test.mjs": "3e60302feb14b987210878a7b8592f839f32e0305bf78a18e9eaca2386dc6019",
-    "server/tomorrow/judgment-span.test.mjs": "3f2b94c236663a6af547ad271b2cfe15535a280cc9781e5e82935331052169f9",
+    "server/tomorrow/judgment-span.test.mjs": "ffd98bd039c302a8f07c2fbcad4e32e606186f29e7cbbd7c0737d7274c9c8af4",
     "server/tomorrow/judgment-voice.test.mjs": "3b945af1baedc8d6f1b26e49a46677eb3b82dfa4e63f2369800b6fb49705a697",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
     "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
@@ -675,8 +676,9 @@
     "server/tomorrow/midLoop.test.mjs": "a0a12a3e82afcbe57a1a981cfc9db364be947a3591db0e84400c9c74c9c5eeec",
     "server/tomorrow/multi-followup.test.mjs": "d6fea1fbfc6557839953b2e17137ee8d90101dc23c904ad2c483e948b16fb086",
     "server/tomorrow/muse-wiring.test.mjs": "4c77102f512669972a96691d7e8eab69731f8ad8fbed0ea2fca7ce9459d77661",
-    "server/tomorrow/nightly-digest.test.mjs": "3375f90255ea8a72abf184337dff37577556d9498e03aea75aa38583ddd5fde1",
+    "server/tomorrow/nightly-digest.test.mjs": "594545985f591b0a15a16e5c6d2166076da0e33bfb1f8807dee23c8287f53bfd",
     "server/tomorrow/nightly-inference-chain.test.mjs": "bca60ff6237908940b3cb1420aa0d0cbc24a095de6d5938dd049b46acaf80a40",
+    "server/tomorrow/nightly-inference-confirm.test.mjs": "0fccf2af1e9c0f108f3dce2a242cc9684ce8fead9d42f47c0ab18a7e13b27939",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
     "server/tomorrow/o14-notify-hold.test.mjs": "86c66e16981ae8039dec73fe3df9f129522b3902cec15da80c7d9dd358812d31",
     "server/tomorrow/owner-slots.test.mjs": "ab5fc77fd182577b7a27c9edaedaaa7b32aa648f673ac13c00aa8eabe612863a",
@@ -779,5 +781,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3294
+  "cases": 3299
 }

@@ -51,11 +51,12 @@ test('没东西可改的夜里也有一句交代', () => {
   assert.ok(d && /^昨晚我/.test(d.line), JSON.stringify(d));
 });
 
-test('接线：只读路由 + 记忆页独立脚本（textContent，不拼 HTML；不涨 tomorrow.html 行数）', () => {
+test('接线：读路由 + 推断对/不对写口 + 记忆页独立脚本（textContent，不拼 HTML；不涨 tomorrow.html 行数）', () => {
   const root = new URL('../../', import.meta.url);
   const route = fs.readFileSync(new URL('app/api/tomorrow/nightly/latest/route.js', root), 'utf8');
   assert.match(route, /readForOwner/);
-  assert.doesNotMatch(route, /export (async )?function (POST|PUT|DELETE|PATCH)/);
+  assert.doesNotMatch(route, /export (async )?function (PUT|DELETE|PATCH)/);
+  assert.match(route, /export async function POST[\s\S]*ownerWriteSession[\s\S]*resolveInference/, '唯一写口：对推断点对/不对，走写会话');
   const js = fs.readFileSync(new URL('public/tomorrow-reflection.js', root), 'utf8');
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/);
   assert.match(js, /\/api\/tomorrow\/nightly\/latest/);

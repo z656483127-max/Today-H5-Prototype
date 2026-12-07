@@ -1377,5 +1377,12 @@
     "responsibility": "// 双向记忆·它自己答应过的事（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
     "evidenceLine": 21,
     "evidence": "export function commitmentFrom(userText, replyText) {"
+  },
+  {
+    "file": "server/tomorrow/application/nightlyInference.js",
+    "layer": 4,
+    "responsibility": "// 夜间\"我猜的\"推断：用户点「对 / 不对」（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 17,
+    "evidence": "export function resolveInference(actor, factId, verdict, { store = null } = {}) {"
   }
 ]

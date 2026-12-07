@@ -117,7 +117,11 @@ function eraseMemoryHistory(state, fact) {
     const {id, window, startedAt, finishedAt, rollbackToken} = record.run;
     const inferenceId = record.inferenceId || record.after.find(isNightlyInference)?.factId;
     return {actor:record.actor, key:record.key, status:'invalidated', ...(inferenceId ? { inferenceId } : {}),
-      run:{id, window, startedAt, finishedAt, rollbackToken, built:[]},
+      // 只留条数（不含任何记忆内容），夜间整理摘要仍能对用户交代"昨晚做了什么"（cc 2026-12-07）
+      run:{id, window, startedAt, finishedAt, rollbackToken, built:[], ...(record.run.build ? { build: {
+        taskType: record.run.build.taskType, factsSeen: record.run.build.factsSeen, expired: record.run.build.expired,
+        compressed: record.run.build.compressed, inferred: record.run.build.inferred,
+        skipped: Array.isArray(record.run.build.skipped) ? record.run.build.skipped.map(() => ({})) : [] } } : {})},
       before:[], after:[], beforeHistories:[], afterHistories:[]};
   });
 }

@@ -199,9 +199,9 @@ test('预生成入口：生产委托路径默认 labelFacts 工厂 = labelProduc
 
 // ==================== 第 6 项：截止 / 中止（cc 2026-12-06） ====================
 test('截止：传输层卡死（不理 signal）→ 到点即返回部分结果，不拖住生成；过点不再发起新调用', async () => {
-  let calls = 0;
+  let calls = 0; const startedAt = [];
   const transport = async ({ messages }) => {
-    calls += 1;
+    calls += 1; startedAt.push(Date.now());
     const txt = JSON.stringify(messages);
     if (txt.includes('慢')) return new Promise(() => {}); // 永不返回
     return canned(FOUR);
@@ -209,12 +209,15 @@ test('截止：传输层卡死（不理 signal）→ 到点即返回部分结果
   const lf = createLabelFacts({ env: ON, transport, concurrency: 2 });
   const facts = [{ id: 'a', text: '快A' }, { id: 's', text: '慢S' }, ...Array.from({ length: 10 }, (_, i) => ({ id: 'q' + i, text: '慢Q' + i }))];
   const t0 = Date.now();
-  const out = await lf(facts, { deadlineAt: Date.now() + 150 });
+  const deadlineAt = Date.now() + 150;
+  const out = await lf(facts, { deadlineAt });
   const ms = Date.now() - t0;
   assert.ok(ms < 1000, '到点返回，实测 ' + ms + 'ms');
   assert.deepEqual(out.a, FOUR, '已拿到的照用');
   assert.equal(out.s, undefined);
-  assert.ok(calls <= 3, '过点后不再发起新调用（并发 2 → 最多 3 次），实际 ' + calls);
+  // 负载下单次调用可能因内部超时提前失败、工人接着取下一条（正常）；要锁的是"过点后不再发起"
+  assert.ok(startedAt.every((t) => t <= deadlineAt + 5), '过点后不再发起新调用：' + startedAt.map((t) => t - deadlineAt).join(','));
+  assert.ok(calls < facts.length, '没有把 12 条全打一遍，实际 ' + calls);
 });
 
 test('中止：signal 已中止 → 零调用；中途中止 → 立即返回', async () => {

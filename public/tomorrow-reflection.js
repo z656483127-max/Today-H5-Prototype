@@ -8,6 +8,12 @@
     return fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store', headers: { 'X-Requested-With': 'fetch' } })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.token; }).catch(function () { return null; });
   }
+  function send(factId, verdict) {
+    return token().then(function (tk) {
+      var h = { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }; if (tk) h['x-p5-session'] = tk;
+      return fetch('/api/tomorrow/nightly/latest', { method: 'POST', headers: h, body: JSON.stringify({ factId: factId, verdict: verdict }) });
+    }).then(function (r) { return !!(r && r.ok); }).catch(function () { return false; });
+  }
   function render(page, d) {
     var box = document.createElement('div');
     box.className = 'nightly-digest';
@@ -17,8 +23,28 @@
     var lines = [];
     (d.merged || []).slice(0, 3).forEach(function (t) { lines.push('合并成：' + t); });
     (d.expired || []).slice(0, 3).forEach(function (t) { lines.push('过期移走：' + t); });
-    (d.inferred || []).forEach(function (f) { lines.push('我猜的（下面能确认或删掉）：' + f.text); });
     lines.forEach(function (t) { var p = document.createElement('div'); p.style.cssText = 'opacity:.7;font-size:12px'; p.textContent = '· ' + t; box.appendChild(p); });
+    // Today「我猜的，等你确认」：对 → 另存为你确认的事实；不对 → 撤下，不再用
+    (d.inferred || []).forEach(function (f) {
+      var row = document.createElement('div'); row.setAttribute('data-inference', f.factId);
+      row.style.cssText = 'margin-top:6px;font-size:12px';
+      var shownText = String(f.text).replace(/^（我猜）/, '').replace(/[，,]?中间过程待核对。?$/, '');
+      var t = document.createElement('div'); t.textContent = '我猜的：' + shownText + '——对吗？'; row.appendChild(t);
+      var btns = document.createElement('div'); btns.style.cssText = 'display:flex;gap:8px;margin-top:4px';
+      [['confirm', '对，记下'], ['deny', '不对']].forEach(function (b) {
+        var el = document.createElement('button'); el.type = 'button'; el.className = 'btn btn-ghost'; el.textContent = b[1];
+        el.setAttribute('data-verdict', b[0]); el.style.cssText = 'font-size:12px;padding:4px 10px';
+        el.addEventListener('click', function () {
+          btns.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+          send(f.factId, b[0]).then(function (ok) {
+            if (ok) { row.textContent = b[0] === 'confirm' ? '好，记下了（来源：夜间整理 · 你确认的）。' : '好，这条撤下了，不会再用。'; }
+            else { btns.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); t.textContent = '我猜的：' + shownText + '（刚才没处理成，可以再点一次）'; }
+          });
+        });
+        btns.appendChild(el);
+      });
+      row.appendChild(btns); box.appendChild(row);
+    });
     var strip = page.querySelector('.strip');
     if (strip && strip.parentNode) strip.parentNode.insertBefore(box, strip.nextSibling); else page.insertBefore(box, page.firstChild);
   }
