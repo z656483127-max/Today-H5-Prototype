@@ -17,7 +17,7 @@ const CASES = [
   ['咨询', '我胃不舒服', 'chat'], ['咨询', '你能做什么', 'chat', { capability: true }],
   ['任务', '提醒我明天买牛奶', 'plan'], ['任务', '明天早上8点叫我起床', 'plan'], ['任务', '下周三提醒我交房租', 'plan'],
   ['任务', '今晚八点和老王吃饭', 'plan'], ['任务', '明天下午三点面试', 'plan'],
-  ['改动', '取消明天的面试', 'chat'], ['改动', '把牛奶那个提醒改到后天', 'chat'], ['改动', '刚才说的那个事算了', 'chat'],
+  ['改动', '取消明天的面试', 'chat', { capability: true }], ['改动', '把牛奶那个提醒改到后天', 'chat', { capability: true }], ['改动', '刚才说的那个事算了', 'chat'],
   // 已知 flake（DSH 审计 ⑦，audit-find-p034 ③）：「我最近在减肥」偶发 fake——模型无视 lib/prompts.js 的
   // 完成态说法禁令（"不说『到点提醒你』…"，2026-12-07 01:23 落地）回了一次"到点提醒你动一动"；
   // 属提示词级约束的模型偶发违约，非路由 bug：复测 3/3 干净，定性 flake 不修。
@@ -57,6 +57,7 @@ const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
     if (/（更正：/.test(last)) found.push('corrected');
     if (route === 'plan' && new RegExp('第1项：' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|[（\\s])').test(last)) found.push('junk');
     if (group === '记忆' && REMEMBER.test(last) && !/候选/.test(last)) found.push('remember');
+    // 改动两句（取消/改期）现在由工具真的执行，「已取消/改好了」是真话：完成态判定交给 task-change-e2e 读任务状态核实
     console.log((found.length ? '✗ ' : '✓ ') + '[' + group + '] ' + text + ' → ' + route + (found.length ? '  ' + found.join(' ') : '') + '\n    ' + reply);
     for (const f of found) issues.push({ group, text, issue: f });
   }

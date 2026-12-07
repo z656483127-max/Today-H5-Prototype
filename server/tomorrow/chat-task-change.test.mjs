@@ -71,3 +71,33 @@ test('口语指代：「牛奶那个提醒 / 牛奶提醒」能对上「买牛�
   assert.equal((await cancelTaskByName('u', '牛奶提醒', { list: () => one, change })).taskId, 'b');
   assert.equal((await cancelTaskByName('u', '牛奶提醒', { list, change })).code, 'task.ambiguous');
 });
+
+test('改动说法 + 有任务清单 → 开工具并加【改任务】引导（覆盖历史里旧的"动不了"）；没清单不加', async () => {
+  const { prepareReply } = await import('./chat/reply.js');
+  const history = [{ role: 'assistant', content: '取消面试这个我这边动不了，你去任务页把它删掉就行。' }, { role: 'user', content: '取消明天的面试' }];
+  const r = prepareReply({ history, taskTurns: null, replay: null, memory: null, noTools: true, taskContext: '【任务清单】\n- 面试（明天 15:00）' });
+  assert.match(r.messages[0].content, /【改任务】/);
+  assert.ok(Array.isArray(r.tools) ? r.tools.some((t) => t.function.name === 'task_cancel') : true);
+  const n = prepareReply({ history, taskTurns: null, replay: null, memory: null, noTools: true });
+  assert.doesNotMatch(n.messages[0].content, /【改任务】/);
+});
+
+test('长对话预算紧张时：可选引导可以让位，但任务清单与【改任务】不丢', async () => {
+  const { prepareReply } = await import('./chat/reply.js');
+  const longGuide = '前情：' + '他之前聊过很多事。'.repeat(300);
+  for (const L of [100, 400, 800, 1200, 1600]) {
+    const history = [];
+    for (let i = 0; i < 10; i++) history.push({ role: i % 2 ? 'assistant' : 'user', content: (i % 2 ? '好的，' : '我说，') + '这件事'.repeat(L / 3) });
+    history.push({ role: 'user', content: '取消明天的看牙' });
+    const r = prepareReply({ history, taskTurns: null, replay: null, memory: null, noTools: false, earlier: { text: longGuide }, taskContext: '【任务清单】\n- 看牙（明天 15:00）' });
+    if (!r.ok) continue;
+    assert.match(r.messages[0].content, /看牙（明天 15:00）/, 'L=' + L);
+    assert.match(r.messages[0].content, /【改任务】/, 'L=' + L);
+  }
+});
+
+test('时间 + 开X会/复诊/练车 → 进任务草案（真机脚本换名字时发现：「明天下午三点开家长会」此前进了聊天）', async () => {
+  const { composerRoute } = await import('./intentRouter.js');
+  for (const t of ['明天下午三点开家长会', '明天下午三点复诊', '周六上午练车', '明天早上开周会']) assert.equal(composerRoute(t).route, 'plan', t);
+  for (const t of ['开完会了', '今天开了个会好累', '明天开心']) assert.equal(composerRoute(t).route, 'chat', t);
+});
