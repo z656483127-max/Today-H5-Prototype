@@ -220,13 +220,16 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
   }
 
   const logPath = pushDryRunLogPath({ env, nowMs });
+  // 风险 d（cc/DSH T1 2026-12-07）：routed 模式下 pushGuardian 里 due=[]，到点判据整体旁路；
+  // 观察期必须在 tick 汇总里显式标注覆盖口径，M2 才能把"没看到到点候选"与"判断层不给"分开。
+  const routeMode = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? 'routed' : 'legacy';
   const tickRecord = buildPushDryRunTickRecord({
     actor, nowMs,
     gate: gated ? (gated.skipped || null) : null,
     entries: candidates.entries.length,
     held: candidates.held.length,
     deduped: candidates.deduped.length,
-    decisions, logged, dedupedObservations, writeErrors, logPath, judgeContextError,
+    decisions, logged, dedupedObservations, writeErrors, logPath, judgeContextError, routeMode,
   });
   const tickAppend = appendPushDryRunRecord({ env, nowMs, record: tickRecord });
   const totalWriteErrors = writeErrors + (tickAppend.ok ? 0 : 1);

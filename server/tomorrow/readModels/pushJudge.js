@@ -225,7 +225,16 @@ export function buildPushDryRunRecord({ actor, nowMs = Date.now(), taskId, taskN
 }
 
 // 一条 tick 汇总记录（心跳/打扰计数口径；一致率只按 kind=push_dry_run 的行算）。
-export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = null, entries = 0, held = 0, deduped = 0, decisions = {}, logged = 0, dedupedObservations = 0, writeErrors = 0, logPath = null, judgeContextError = null } = {}) {
+// routeMode/dueChannel 显式标注到点通道覆盖口径（风险 d，cc/DSH T1 2026-12-07 报告）：
+//   routed（TOMORROW_CANDIDATE_PIPELINE_ENABLED=1）时 pushGuardian 里 due=[]，到点判据整体旁路——
+//   观察期数据必须能区分"这一时段根本没看到到点候选"，否则 M2 会把到点提醒的缺席误算成判断层不给。
+const CHANNEL_OF_ROUTE = Object.freeze({
+  legacy: 'merged_due_push_targets',
+  routed: 'bypassed_by_candidate_pipeline',
+});
+
+export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = null, entries = 0, held = 0, deduped = 0, decisions = {}, logged = 0, dedupedObservations = 0, writeErrors = 0, logPath = null, judgeContextError = null, routeMode = 'legacy' } = {}) {
+  const mode = routeMode === 'routed' ? 'routed' : 'legacy';
   return {
     v: PUSH_DRYRUN_LOG_VERSION,
     kind: 'push_dry_run_tick',
@@ -233,6 +242,8 @@ export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = nu
     at: new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString(),
     day: localDayKey(nowMs),
     actor: String(actor || ''),
+    routeMode: mode,
+    dueChannel: CHANNEL_OF_ROUTE[mode],
     gate: gate || null,
     entries: Number(entries) || 0,
     held: Number(held) || 0,

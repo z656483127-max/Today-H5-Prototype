@@ -48,7 +48,7 @@ const { readDayState } = await import('./events/state.js');
 const { localDayKey } = await import('./events/identity.js');
 const {
   pushJudgeDryRunEnabled, pushDryRunDir, pushDryRunLogPath, pushStateOf, judgePushCandidate,
-  PUSH_DRYRUN_DEFAULT_DIR,
+  buildPushDryRunTickRecord, PUSH_DRYRUN_DEFAULT_DIR,
 } = await import('./readModels/pushJudge.js');
 
 after(() => {
@@ -126,6 +126,14 @@ test('推/不推归一：keep/reform→push；defer→deferred_dnd；判断层 d
   assert.equal(pushStateOf({ judgment: { verdict: 'unexpected' } }), 'unknown');
   assert.equal(pushStateOf(null), 'suppressed', '静音/禁提无条目 → suppressed');
   assert.equal(judgePushCandidate({ ctx: null, task: null }).ok, false, '判断不可得时明确失败，不伪造结论');
+  // 风险 d：routed 模式到点判据被候选管线旁路，tick 汇总必须显式标注覆盖口径（M2 报表不能把缺席算成判断层不给）。
+  const legacyTick = buildPushDryRunTickRecord({ actor: 'a', nowMs: 1767873600000, routeMode: 'legacy' });
+  assert.equal(legacyTick.routeMode, 'legacy');
+  assert.equal(legacyTick.dueChannel, 'merged_due_push_targets');
+  const routedTick = buildPushDryRunTickRecord({ actor: 'a', nowMs: 1767873600000, routeMode: 'routed' });
+  assert.equal(routedTick.routeMode, 'routed');
+  assert.equal(routedTick.dueChannel, 'bypassed_by_candidate_pipeline');
+  assert.equal(buildPushDryRunTickRecord({ routeMode: 'garbage' }).routeMode, 'legacy', '未知模式按 legacy 兜底不丢字段');
 });
 
 // ============ ② 观察期默认开：记录但不推 ============
@@ -178,6 +186,8 @@ test('观察期默认开：候选跑判断层并写日志（推/不推+reasonCod
   assert.equal(tick[0].logged, 1);
   assert.equal(tick[0].decisions.push, 1);
   assert.equal(tick[0].day, '2026-01-08');
+  assert.equal(tick[0].routeMode, 'legacy', '默认部署（候选管线关）= 到点通道合并，观察覆盖到点提醒');
+  assert.equal(tick[0].dueChannel, 'merged_due_push_targets');
 });
 
 test('观察期同日去重：同一候选 5 分钟后再次 tick 不重复记录', async (t) => {

@@ -58,7 +58,7 @@
 - 路径：`C:\todaycap\push-dryrun\<本地日期 YYYY-MM-DD>.jsonl`（`localDayKey` 同源）；测试/排障用 `PUSH_JUDGE_DRYRUN_DIR` 覆盖；非 Windows 平台默认落系统临时目录（CI 用）。
 - 两种行（JSONL，一行一条）：
   - `kind: "push_dry_run"`：每个候选一条（`at/day/actor/taskId/taskName/dueAt/dueEntry/wouldPush/pushState/reasonCode/reason/judge{verdict,decision,form,code,suppressed,muted,params,tags}/judgeError/pipeline{wouldAttempt,blockedBy,reason}`）；**推/不推** = `wouldPush`，`pushState` 按 Today 9 态推送路径可达子集归一（keep/reform→push、defer→deferred_dnd、判断层 drop→no_delivery、用户约束/静音→suppressed、判断不可得→unknown）。
-  - `kind: "push_dry_run_tick"`：每 tick 每 actor 一条汇总（`gate/entries/held/deduped/decisions/logged/dedupedObservations/writeErrors/logPath/judgeContextError`），供 M2 算打扰计数与观察覆盖率。
+  - `kind: "push_dry_run_tick"`：每 tick 每 actor 一条汇总（`routeMode/dueChannel/gate/entries/held/deduped/decisions/logged/dedupedObservations/writeErrors/logPath/judgeContextError`），供 M2 算打扰计数与观察覆盖率。其中 `routeMode/dueChannel` 显式标注到点通道覆盖口径：`legacy`=到点候选已合并观察（`merged_due_push_targets`）；`routed`=候选管线开会旁路到点判据（`bypassed_by_candidate_pipeline`，风险 d，见 §四-7），M2 据此区分"没看到到点候选"与"判断层不给"。
 - 同日同一 `actor+taskId` 只记一条（dry-run 不 claim 投递额度，不能靠投递账本去重，改为读当天日志去重）；跨天各记一条。
 
 ### 2.3 默认路径实测（自检后已清理，未给观察期留假数据）
@@ -96,6 +96,7 @@ cleaned default dir = C:\todaycap\push-dryrun
 4. **未伪造 9 态**：`pending/quarantined/canceled/not_run` 是运维态，J1 不产生，记录以 `unknown` 兜底。本次**没有改 `feedToDeliveryState` 冲突项**（M1 的另一子项，未动 `deliveryStates.js`）；推送路径的 4→9 归一口径在本模块内独立实现（give_brief→push/reform，与 Today `push_reform` 对齐）。
 5. **未做 M2**：尚无 3 天影子数据，未算与 Today 的一致率、未做对比报表；「9 态各一条单测 / 候选接口 200」属 M1 其余验收项，本轮只交付观察期管线+开关+测试。
 6. 非 Windows 平台默认目录退化为系统临时目录；`.env.example` / `docs/deployment-flags.md` 未改（新开关已在 `env-registry` 登记并受门禁强制）。
+7. **风险 d（来自 DSH T1 提醒准点率实测报告 2026-12-07）**：`TOMORROW_CANDIDATE_PIPELINE_ENABLED=1`（routed）时 `pushGuardian` 里 `due=[]`，**到点判据被候选管线整体旁路**——这是既有行为，本卡**没有改**（属 M1 接线/cc 处理，改它会影响候选管线语义与其它任务）；观察期只在 tick 汇总用 `routeMode/dueChannel` 显式标注该覆盖缺口，避免 M2 把"没看到到点候选"误算成"判断层不给"。当前默认部署（候选管线默认 `0`，demo `.env.local` 无该变量）走 `legacy`，到点提醒会合并进观察（本文件 §三「到点提醒只记录不推」用例锁定）。合并方/cc 若在观察期打开 routed 模式，需先处理风险 d 再启用，否则到点提醒真实路径与影子数据都会归零。
 
 ---
 
