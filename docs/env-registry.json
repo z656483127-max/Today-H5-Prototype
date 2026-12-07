@@ -374,6 +374,20 @@
       "documented": true
     },
     {
+      "name": "PUSH_JUDGE_DRYRUN",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "推送接 L1 判断层观察期（影子模式）：默认开=只把推/不推+reasonCode 记录到日志、不真推；'0' 关闭走原真推路径",
+      "documented": true
+    },
+    {
+      "name": "PUSH_JUDGE_DRYRUN_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": "观察期影子日志目录（默认 C:\\todaycap\\push-dryrun，按本地日期写 <date>.jsonl；测试可覆盖）",
+      "documented": true
+    },
+    {
       "name": "PUSH_PROVIDER",
       "category": "runtime",
       "default": null,

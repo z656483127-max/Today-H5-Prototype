@@ -1384,5 +1384,12 @@
     "responsibility": "// 夜间\"我猜的\"推断：用户点「对 / 不对」（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
     "evidenceLine": 17,
     "evidence": "export function resolveInference(actor, factId, verdict, { store = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/readModels/pushJudge.js",
+    "layer": 3,
+    "responsibility": "// pushJudge.js —— 推送接 L1 判断层（judge/decide）的观察期读取模型 + 影子日志。",
+    "evidenceLine": 47,
+    "evidence": "export function pushJudgeDryRunEnabled(env = process.env) {"
   }
 ]

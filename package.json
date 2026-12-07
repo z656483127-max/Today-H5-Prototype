@@ -411,6 +411,7 @@
     "server/tomorrow/nightly-authn-gate.test.mjs",
     "server/tomorrow/nightly-inference-confirm.test.mjs",
     "server/tomorrow/candidate-once.test.mjs",
-    "server/tomorrow/chat-task-change.test.mjs"
+    "server/tomorrow/chat-task-change.test.mjs",
+    "server/tomorrow/push-judge-dryrun.test.mjs"
   ]
 }

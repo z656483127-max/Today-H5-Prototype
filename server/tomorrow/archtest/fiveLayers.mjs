@@ -133,7 +133,7 @@ additions.set('app/api/tomorrow/manage/route.js',4);
 additions.set('app/api/tomorrow/manage/recover/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
-addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);
+addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence', 'readModels/pushJudge']);
 // Gates model/rule/fallback and checks anchors; it never reads persisted state.
 addFiles(2, ['readModels/layoutProfile']);
 addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed', 'presentation/feedResponse',
