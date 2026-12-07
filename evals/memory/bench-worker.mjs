@@ -67,11 +67,21 @@ if (hay > 0) {
   const { createMessageStore } = await import(pathToFileURL(path.join(root, 'server/tomorrow/messageStore.js')).href);
   const store = createMessageStore();
   const avoidText = c.sessions.flatMap((s) => s.turns).join(' ') + ' ' + c.question.text;
-  for (const [i, h] of haystackPlan(hay, RealDate.parse(c.sessions[0].at), { avoidText }).entries()) {
-    const ts = new RealDate(h.at).toISOString();
-    store.append({ actor, conversationId: h.conversationId, id: 'hu' + i, role: 'user', text: h.text, ts });
-    store.append({ actor, conversationId: h.conversationId, id: 'ha' + i, role: 'assistant', text: '嗯，听起来是。', ts, mode: 'real' });
-  }
+  // 先经存储接口写一条（文件格式/版本由存储自己定），其余一次性批量写入（逐条 append 每次重写整个文件，1500 句要几分钟）
+  const plan = haystackPlan(hay, RealDate.parse(c.sessions[0].at), { avoidText });
+  const item = (h, i, role) => ({ id: (role === 'user' ? 'hu' : 'ha') + i, role, text: role === 'user' ? h.text : '嗯，听起来是。', ts: new RealDate(h.at).toISOString(), ...(role === 'user' ? {} : { mode: 'real' }) });
+  store.append({ actor, conversationId: plan[0].conversationId, ...item(plan[0], 0, 'user') });
+  const file = process.env.TOMORROW_MESSAGES_PATH;
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rows = new Map(state.conversations.map((r) => [r.conversationId, r]));
+  plan.forEach((h, i) => {
+    let row = rows.get(h.conversationId);
+    if (!row) { row = { actor, conversationId: h.conversationId, items: [] }; rows.set(h.conversationId, row); state.conversations.push(row); }
+    if (i > 0) row.items.push(item(h, i, 'user'));
+    row.items.push(item(h, i, 'assistant'));
+  });
+  fs.writeFileSync(file, JSON.stringify(state));
+  if (store.userEpisodes({ actor }).length !== hay) throw new Error('haystack seed mismatch');
 }
 
 const log = [];

@@ -20,8 +20,14 @@ export const EPISODE_LIMIT = 16;
 export const EPISODE_CHAR_CAP = 6000;
 // 全量档（R1 基线 cc 2026-12-07）：原话总量放得下就全给、按时间排——与 S1「整段会话进窗口」同一思路，
 // 检索只在放不下时才上场（关键词对不上的「17号回来」「我搬到海淀区了」此前就是这样漏掉的）。约 7k token，200k 窗口里很小。
-export const EPISODE_ALL_CAP = 12000;
+export const EPISODE_ALL_CAP = 60000; // 干草堆实验（cc 2026-12-07）：12000 字时多跳 6/20，60000 字全量 18/18——检索档留给真放不下的时候
+export function episodeAllCap(env = process.env) {
+  const n = Number(env.TOMORROW_EPISODE_ALL_CAP);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 400000) : EPISODE_ALL_CAP;
+}
 const WINDOW_LIMIT = 30;
+// 近期档：最近说的话不论关键词都带上（Letta 的 recall memory / Mem0 的 recent messages 同一思路）
+export const EPISODE_RECENT_CHARS = 0;
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const DAY = 864e5;
 
@@ -72,12 +78,12 @@ export function erasedBy(text, erasures = []) {
   return erasures.some((grams) => grams.length >= 2 && grams.filter((g) => mine.has(g)).length >= Math.max(2, Math.ceil(grams.length * 0.6)));
 }
 
-export function selectEpisodes({ episodes = [], query = '', now = Date.now(), limit = EPISODE_LIMIT, charCap = EPISODE_CHAR_CAP, erasures = [] } = {}) {
+export function selectEpisodes({ episodes = [], query = '', now = Date.now(), limit = EPISODE_LIMIT, charCap = EPISODE_CHAR_CAP, erasures = [], recentChars = EPISODE_RECENT_CHARS, allCap = episodeAllCap() } = {}) {
   const rows = (Array.isArray(episodes) ? episodes : [])
     .map((e) => ({ ...e, at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
     .filter((e) => Number.isFinite(e.at) && e.at <= now && e.text && !erasedBy(e.text, erasures));
   if (!rows.length) return [];
-  if (rows.reduce((n, r) => n + r.text.length, 0) <= EPISODE_ALL_CAP) {
+  if (rows.reduce((n, r) => n + r.text.length, 0) <= allCap) {
     const all = rows.sort((a, b) => a.at - b.at).map(({ at, text, conversationId }) => ({ at, text, conversationId }));
     all.complete = true;
     return all;
@@ -114,6 +120,10 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
     const i = byTime.indexOf(seed);
     for (const nb of [byTime[i - 1], byTime[i + 1]]) if (nb && Math.abs(nb.at - seed.at) <= 3 * DAY && !(nb.score > 0)) nb.score = seed.score * 0.3;
   }
+  if (recentChars > 0) {
+    let n = 0;
+    for (const r of [...rows].sort((a, b) => b.at - a.at)) { if (n + r.text.length > recentChars) break; n += r.text.length; picked.set(r, true); r.recent = true; }
+  }
   // 关键词 / 扩展命中：另取至多 limit 条（时间窗入选的不占这个名额）
   let added = 0;
   for (const r of rows.filter((x) => x.score > 0 && !picked.has(x)).sort((a, b) => b.score - a.score || b.at - a.at)) {
@@ -122,7 +132,7 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   }
   const out = [];
   let used = 0;
-  for (const r of [...picked.keys()].sort((a, b) => (b.score || 0) - (a.score || 0) || b.at - a.at)) {
+  for (const r of [...picked.keys()].sort((a, b) => (b.recent ? 1 : 0) - (a.recent ? 1 : 0) || (b.score || 0) - (a.score || 0) || b.at - a.at)) {
     if (used + r.text.length > charCap) continue;
     used += r.text.length;
     out.push(r);

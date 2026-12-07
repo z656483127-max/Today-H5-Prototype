@@ -885,6 +885,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EPISODE_ALL_CAP",
+      "category": "tuning",
+      "default": "60000",
+      "description": "情景记忆全量档上限（字）：他在别的对话里的原话总量不超过它就全给、按时间排；超过才走检索（cc 2026-12-07 干草堆实验）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_MODEL",
       "category": "model",
       "default": null,

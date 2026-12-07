@@ -7,6 +7,8 @@ import path from 'node:path';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'episodes-'));
 process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
+// 排序逻辑与全量档上限无关：这里把上限压到 12000，用 600 句噪声就能考检索档（默认 60000 要几千句）
+process.env.TOMORROW_EPISODE_ALL_CAP = '12000';
 const { selectEpisodes, timeWindowOf, episodeContextText, isTaskOp } = await import('./memory/episodes.js');
 const { createMessageStore } = await import('./messageStore.js');
 
@@ -111,4 +113,13 @@ test('旧的任务命令（取消/改时间/提醒我）打标：状态只看任
   assert.doesNotMatch(out, /离职了〔/);
   assert.match(out, /这些原话就是答案来源/);
   assert.match(out, /不能据此说已经取消/);
+});
+
+test('全量档上限：默认 60000 字（干草堆实验），可用 TOMORROW_EPISODE_ALL_CAP 调，非法值回默认', async () => {
+  const { episodeAllCap, EPISODE_ALL_CAP } = await import('./memory/episodes.js');
+  assert.equal(EPISODE_ALL_CAP, 60000);
+  assert.equal(episodeAllCap({}), 60000);
+  assert.equal(episodeAllCap({ TOMORROW_EPISODE_ALL_CAP: '12000' }), 12000);
+  assert.equal(episodeAllCap({ TOMORROW_EPISODE_ALL_CAP: 'abc' }), 60000);
+  assert.equal(episodeAllCap({ TOMORROW_EPISODE_ALL_CAP: '9999999' }), 400000);
 });
