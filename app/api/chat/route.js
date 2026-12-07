@@ -2,7 +2,7 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
-import { dueOf } from '@/server/tomorrow/dueTime';
+import { duePlan } from '@/server/tomorrow/dueTime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,15 +11,11 @@ export const maxDuration = 120;
 // 接缝①：dueAt 归一成 store 唯一接受的形状——有限 epoch ms 或 null。
 // 工具契约给 ISO 字符串、技能给中文 when（“明天下午三点”）；中文时间走 dueOf 单一口径
 // （dueTime.js），解不出时间就是 null（不硬掰、不编造）。
-function dueAtMillis(value) {
-  if (value === undefined || value === null || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  const text = String(value).trim();
-  if (!text) return null;
-  const parsed = Date.parse(text);
-  if (Number.isFinite(parsed)) return parsed;
-  const due = dueOf(text);
-  return due && Number.isFinite(due.dueAt) ? due.dueAt : null;
+// DSH 2026-12-07 任务页精度：duePlan 同时产出 dueTime.js T1 的 precision（minute/slot/day/week），
+// 随 dueAt 一起落库，任务页据此显示「全天/时段/具体时刻/周范围」而不是内部默认到点（09:00）。
+function dueMetaOf(value, utterance) {
+  const plan = duePlan(value, utterance);
+  return { dueAt: plan && Number.isFinite(plan.dueAt) ? plan.dueAt : null, precision: (plan && plan.precision) || null };
 }
 
 export async function POST(req) {
@@ -104,12 +100,12 @@ export async function POST(req) {
           // 透传真实原因并带上稳定 code——绝不静默（「建好了」假成功或笼统吞因都不允许）。
           return { ok: false, code: (created && created.code) || 'task.create_failed', message: String((created && (created.error || created.message)) || '任务存储不可用') };
         }
-        /* 接缝①：dueAt 必须真正落到任务。tasks.create 的 INSERT 不含 due_at 列（JSON 后端
-           同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null——先归一再 update，
-           写失败如实失败，绝不“回复说建好了、时间却没存上”。 */
-        const dueMs = dueAtMillis(input && input.dueAt);
-        if (dueMs !== null && typeof store.tasks.update === 'function') {
-          const updated = store.tasks.update(taskId, { dueAt: dueMs });
+        /* 接缝①：dueAt + 精度（dueTime.js T1 precision）必须真正落到任务。tasks.create 的 INSERT
+           不含 due_at 列（JSON 后端同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null
+           与四值精度——先归一再 update，写失败如实失败，绝不“回复说建好了、时间却没存上”。 */
+        const dueMeta = dueMetaOf(input && input.dueAt, text);
+        if ((dueMeta.dueAt !== null || dueMeta.precision !== null) && typeof store.tasks.update === 'function') {
+          const updated = store.tasks.update(taskId, { dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision });
           if (!updated || updated.ok === false) {
             return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
           }
@@ -118,7 +114,7 @@ export async function POST(req) {
         try { const { settleChatTask } = await import('@/server/tomorrow/application/tasks'); await settleChatTask(store, taskId, title); } catch { /* 留在 queued，下次仍可见 */ }
         let task = null;
         try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
-        return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMs } };
+        return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision } };
       } catch (e) {
         return { ok: false, message: String((e && e.message) || e) };
       }

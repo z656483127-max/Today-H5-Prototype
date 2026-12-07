@@ -11,15 +11,21 @@ const hashOf = (s) => createHash('sha256').update(String(s)).digest('hex');
 // P1 补写：任务行 due_at 生产写入（此前 plan/confirm 落库均不写 due_at，
 // proactiveSpeak/brakePolicy/calendarRelationTime 等读端因此拿不到任务到期时间）。
 // 口径：草案事项 when → dueOf（单一来源）→ 取最早有限 dueAt；全无时间 → null（不写，不编造）。
-export function earliestDueAtOf(draft) {
+// DSH 2026-12-07 任务页精度：dueOf 的 precision 随 dueAt 一起写（day/slot/minute/week），
+// 任务页按精度显示「全天/时段/具体时刻/周范围」，不把 day 精度的 09:00 当用户承诺时间。
+export function earliestDueOf(draft) {
   const items = Array.isArray(draft && draft.items) ? draft.items : [];
   let best = null;
   for (const item of items) {
     if (!item || typeof item.when !== 'string' || !item.when.trim()) continue;
-    const due = dueOf(item.when).dueAt;
-    if (due !== null && (best === null || due < best)) best = due;
+    const due = dueOf(item.when);
+    if (due.dueAt !== null && (best === null || due.dueAt < best.dueAt)) best = due;
   }
-  return best;
+  return best ? { dueAt: best.dueAt, precision: best.precision || null } : { dueAt: null, precision: null };
+}
+
+export function earliestDueAtOf(draft) {
+  return earliestDueOf(draft).dueAt;
 }
 
 export function planTaskId(operationId) {
@@ -85,9 +91,9 @@ export async function executePlan({ text, operationId, taskStore, actor }) {
   }
   const created = taskStore.tasks.create({ id, name: gen.draft.title, description: text, status: 'queued', taskType: 'plan', labels: ['tomorrow-plan'], conversationId: null, createdAt: gen.draft.evidence.occurredAt });
   if (!created.ok) return { ok: false, error: created.error };
-  // P1 补写：任务行 due_at（仅在有时间的草案上写；写失败仅缺该列，不改变创建结果）。
-  const dueAt = earliestDueAtOf(gen.draft);
-  if (dueAt !== null) taskStore.tasks.update(id, { dueAt });
+  // P1 补写：任务行 due_at + 精度（仅在有时间的草案上写；写失败仅缺该列，不改变创建结果）。
+  const due = earliestDueOf(gen.draft);
+  if (due.dueAt !== null) taskStore.tasks.update(id, { dueAt: due.dueAt, duePrecision: due.precision });
   // 幂等 handler：把结构化成果写进 result（同任务重复执行结果一致）
   const handler = planHandlerOf(gen, text);
   const r = await runOne(taskStore, handler, { workerId: 'plan-worker', taskId: id, operationId, now: Date.now });

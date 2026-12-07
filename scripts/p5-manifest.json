@@ -386,7 +386,9 @@
     "server/tomorrow/candidate-once.test.mjs",
     "server/tomorrow/chat-task-change.test.mjs",
     "server/tomorrow/push-judge-dryrun.test.mjs",
-    "server/tomorrow/context-s1.test.mjs"
+    "server/tomorrow/context-s1.test.mjs",
+    "server/tomorrow/due-precision-display.test.mjs",
+    "server/tomorrow/due-precision-store-json.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -590,6 +592,8 @@
     "server/tomorrow/ds-wire-d2-feed.test.mjs": "a653e4e947582c070d910efeae88c280e0c0dbc9bf09bfceeb939f0d68588569",
     "server/tomorrow/ds-wire-d3-speak.test.mjs": "4a635cb978a82ae75639c537bba37278b99df9ecab92e7f3fc0afb07ab9caeae",
     "server/tomorrow/ds-wire-e1-chat.test.mjs": "9055c869306877031334703e9cfa6bdcb90355b42fef03e0c0e7f8b7c4195484",
+    "server/tomorrow/due-precision-display.test.mjs": "6c82012192b098dd0c7b8c18a0c2022943c6e5557f81f3702deb9bfbe2bd4321",
+    "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/dueTime.test.mjs": "7d7f46ae23d9ec93763286fee8cf6fb932355b96bd5fe77d7665a23b1c6a3126",
     "server/tomorrow/dynamicLayout.test.mjs": "f9348bd69f6bc19cfbe94e90c1658e3594f399e647e211adfea2c46d171aa5af",
     "server/tomorrow/dynamics/dynamics.test.mjs": "c15eabcec9e4aaf87bd172a7e07ce56a8368f104a0ce2900f6bc53ba28e6c45f",
@@ -797,5 +801,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3345
+  "cases": 3366
 }
