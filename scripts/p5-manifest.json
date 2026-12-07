@@ -439,7 +439,7 @@
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/store/trace-query.test.mjs": "94d1dc551d5d02ed808ebbd9cf751566f4b91ceb332b4403889a5193c6c8bcbc",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
-    "server/tck/card-exfil.test.mjs": "c215b1dedf51382f921894d0a4159d02a79061191b58931a6e0ca8c311082744",
+    "server/tck/card-exfil.test.mjs": "80ec9606e2ab90fcfaa8f9f4ec7e845b249c6ced9d27110c74fc710c77a8787c",
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "7a6e9fb76e871897849b7f0792736c69abee3cfe8bc953cdeb3b5cfc263be8ca",
     "server/tck/gate-bypass.test.mjs": "6a337a2b0207ae3ef0b845614f2061581b32ea4ab6141f67af77b3e593ce283f",
@@ -459,7 +459,7 @@
     "server/tomorrow/a4-anchor-fallback.test.mjs": "cd492b0b7a13d1beed2d5a562334925f9ac63d967deeb4580de4f4403ab1b32d",
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
-    "server/tomorrow/agent-commitment.test.mjs": "b8d0ed173e91f3d7339a84a489a13ccd50631120a4330f20a6382333f89c907f",
+    "server/tomorrow/agent-commitment.test.mjs": "9747dcf5f961912e26e867a447320de62d93ee00267ba7521f72ab67e8076a4e",
     "server/tomorrow/anchorCheck.test.mjs": "1a8ced6b3d8da3ede0e5f517299808c7e5589cce5793cd82b01a36403e2a279f",
     "server/tomorrow/api-body-cap-13routes.test.mjs": "43a41760177c156fb3026e90a523eb28e341cc679892b952083525adcacb9907",
     "server/tomorrow/api-body-cap-2routes.test.mjs": "0f16c95c7cfa6b94489e5b536be7ccbeeeeaaacda0e3e49b5f5c64fab569cb24",
@@ -785,5 +785,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3303
+  "cases": 3305
 }
