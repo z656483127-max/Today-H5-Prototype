@@ -101,7 +101,7 @@ test('删掉的记忆：原话不再被情景检索捞回；指纹里没有原�
   assert.deepEqual(mem.erasures('someone-else'), [], '按人隔离');
 });
 
-test('旧的任务命令（取消/改时间/提醒我）打标：状态只看任务清单；事实陈述不打标；用法禁止主动提无关旧事', () => {
+test('旧的任务命令（取消/改时间/提醒我）打标：状态只看任务清单；事实陈述不打标；用法说明原话是近况类问题的答案来源', () => {
   for (const t of ['取消明天的面试', '把明天的会改到下午3点', '明天下午3点提醒我交报告', '帮我建个任务买牛奶']) assert.equal(isTaskOp(t), true, t);
   for (const t of ['我不去成都了', '我从腾讯离职了', '我下下周三有个答辩', '面试取消了吗']) assert.equal(isTaskOp(t), false, t);
   const sel = [{ at: at(5), text: '取消明天的面试' }, { at: at(6), text: '我从腾讯离职了' }];
@@ -109,6 +109,6 @@ test('旧的任务命令（取消/改时间/提醒我）打标：状态只看任
   const out = episodeContextText(sel);
   assert.match(out, /取消明天的面试（「明天」= [^）]+）〔当时让我办的事/);
   assert.doesNotMatch(out, /离职了〔/);
-  assert.match(out, /他没问到的旧事别主动提/);
+  assert.match(out, /这些原话就是答案来源/);
   assert.match(out, /不能据此说已经取消/);
 });

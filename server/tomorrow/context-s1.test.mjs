@@ -55,3 +55,21 @@ test('时间锚点：不是今天说的用户话标「[M月D日 周X]」，今�
   assert.equal(dayTag({ role: 'assistant', ts: '2026-12-01T10:00:00+08:00' }, now), '');
   assert.equal(dayTag({ role: 'user' }, now), '');
 });
+
+test('没回上的旧话（那轮出错）在模型副本里标出来，别让模型下一轮"补办"；正常一问一答的不标；被更正过的旧回复去毒', async () => {
+  const actor = 's1-orphan';
+  const store = createMessageStore();
+  const { UNBACKED_CLAIM_NOTE } = await import('./chat/reply.js');
+  assert.ok(store.append({ actor, id: 'u1', role: 'user', text: '取消明天的交水费' }).ok);
+  assert.ok(store.append({ actor, id: 'u2', role: 'user', text: '把买洗衣液改到后天上午十点' }).ok);
+  assert.ok(store.append({ actor, id: 'u3', role: 'user', text: '明天天气怎么样' }).ok);
+  assert.ok(store.append({ actor, id: 'a3', role: 'assistant', text: '查不了实时天气。明天那个面试已经取消了。' + UNBACKED_CLAIM_NOTE, mode: 'real' }).ok);
+  const turn = openChatTurn({ actor, turnId: 't-o', text: '今天有点累', signal: new AbortController().signal });
+  assert.equal(turn.ok, true, JSON.stringify(turn));
+  const [h1, h2, h3, a3] = turn.history;
+  assert.match(h1.content, /〔这句当时没回上/);
+  assert.match(h2.content, /〔这句当时没回上/);
+  assert.doesNotMatch(h3.content, /没回上/);
+  assert.equal(a3.content, '查不了实时天气。');
+  assert.equal(turn.history.at(-1).content, '今天有点累');
+});

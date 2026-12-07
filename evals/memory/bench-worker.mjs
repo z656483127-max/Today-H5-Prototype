@@ -60,6 +60,20 @@ async function say(conversationId, text) {
   return other ? '[' + other[0] + '] ' + (other[1].text || other[1].message || other[1].ask.question) : '';
 }
 
+// 干草堆（MEMBENCH_HAYSTACK=N）：题目历史之前直接铺 N 句无关闲聊（不走模型，只写消息存储），逼情景记忆走检索档
+const hay = Number(process.env.MEMBENCH_HAYSTACK || 0);
+if (hay > 0) {
+  const { haystackPlan } = await import(pathToFileURL(path.join(root, 'evals/memory/haystack.mjs')).href);
+  const { createMessageStore } = await import(pathToFileURL(path.join(root, 'server/tomorrow/messageStore.js')).href);
+  const store = createMessageStore();
+  const avoidText = c.sessions.flatMap((s) => s.turns).join(' ') + ' ' + c.question.text;
+  for (const [i, h] of haystackPlan(hay, RealDate.parse(c.sessions[0].at), { avoidText }).entries()) {
+    const ts = new RealDate(h.at).toISOString();
+    store.append({ actor, conversationId: h.conversationId, id: 'hu' + i, role: 'user', text: h.text, ts });
+    store.append({ actor, conversationId: h.conversationId, id: 'ha' + i, role: 'assistant', text: '嗯，听起来是。', ts, mode: 'real' });
+  }
+}
+
 const log = [];
 let conv = 'main';
 for (const [i, s] of c.sessions.entries()) {

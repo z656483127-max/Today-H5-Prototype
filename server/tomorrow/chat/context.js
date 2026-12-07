@@ -205,8 +205,11 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.
     '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。他说清单里某件已经办完了（交了/去过了/搞定了）→ 调 task_complete（name 用清单里的名字）标完成，一句话回执；对不上或拿不准是哪件就问，别说已标。他说不做了/取消某件 → 调 task_cancel；要改到别的时间 → 调 task_reschedule（没说具体到哪天几点就先问）；都是名字对上清单里唯一一件才调，拿不准先问。看到工具结果再回执，没调用就不能说「取消了/改好了」。' +
     '他这句没问到任务，就别主动报哪件任务的状态；前面聊天里他吩咐过取消/改的事，办没办只看当时的工具结果和这份清单，没有成功的工具结果就不能说已经取消/改了。';
 }
+export const EMPTY_TASKS_NOTE = '【他在任务页的未完成事项】现在一件都没有。他问「计划/安排/在忙什么」时，按他在对话里说过的话答；别说「看不到你的清单」。';
 function loadOwnerTaskContext(actor) {
-  try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })); }
+  // 清单是空的也要告诉模型（R1 r1d 交叉验证）：不说的话，问「我现在在做什么计划」它会答「我这边看不到你的任务清单」——
+  // 系统其实看得到，只是空；他说过的减肥→增肌在情景原话里，应该按原话答。
+  try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })) || EMPTY_TASKS_NOTE; }
   catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
 }
 

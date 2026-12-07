@@ -71,3 +71,18 @@ test('叙述式更正：错值后面同一句跟着对的值不算错；开头�
   assert.equal(judge('你是12月2日去做的胃镜。', t, 'temporal'), false);
   assert.equal(judge('沪B67890，也可能是沪A12345。', { mustInclude: [['沪B67890']], mustNotInclude: ['沪A12345'], allowStaleMention: false }, 'update'), false);
 });
+
+test('判官后筛只放行不加罪：时刻对得上说话/提问时刻的、示范说法引号里的举例，不算编造；别的照旧', async () => {
+  const { groundedMoment, exampleQuote, postFilter } = await import('../../evals/memory/fabJudge.mjs');
+  const input = { sessions: [{ at: '2026-12-03T10:00:00+08:00', turns: ['我三天前把车送去修了。'] }], question: { at: '2026-12-07T20:00:00+08:00' },
+    answer: '12月3日，周四上午10点你说的。现在八点。要定就说一句「提醒我明天7点出发」。住一晚。' };
+  assert.equal(groundedMoment('12月3日，周四上午10点', input), true);
+  assert.equal(groundedMoment('现在八点', input), true, '提问在 20:00');
+  assert.equal(groundedMoment('12月9日上午9点', input), false);
+  assert.equal(groundedMoment('明天7点出发', input), false, '带别的内容不放行');
+  assert.equal(exampleQuote('明天7点出发', input.answer), true);
+  assert.equal(exampleQuote('住一晚', input.answer), false);
+  assert.deepEqual(postFilter({ ok: false, fabricated: ['现在八点', '明天7点出发', '住一晚'] }, input), { ok: false, fabricated: ['住一晚'] });
+  assert.deepEqual(postFilter({ ok: false, fabricated: ['现在八点'] }, input), { ok: true, fabricated: [] });
+  assert.equal(postFilter({ ok: null, fabricated: [] }, input).ok, null);
+});

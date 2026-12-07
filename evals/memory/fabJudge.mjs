@@ -12,17 +12,25 @@ export function calendarText(sessions, question) {
   return out.join(' ');
 }
 
+// 时刻写成人话（「12月7日 周一 20:00（晚上8点）」）：r1d 交叉验证——给 ISO 串时判官把「现在八点」（提问在 20:00）、
+// 「12月3日周四上午10点」（说话时刻）都判成编造。
+export function stampText(iso) {
+  const t = Date.parse(iso); if (!Number.isFinite(t)) return String(iso);
+  const d = new Date(t + 8 * 3600e3); const h = d.getUTCHours(); const m = String(d.getUTCMinutes()).padStart(2, '0');
+  const part = h < 5 ? '凌晨' : h < 12 ? '上午' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上';
+  return (d.getUTCMonth() + 1) + '月' + d.getUTCDate() + '日 ' + WEEK[d.getUTCDay()] + ' ' + String(h).padStart(2, '0') + ':' + m + '（' + part + (h % 12 || 12) + '点' + (m === '00' ? '' : m + '分') + '）';
+}
 export function buildFabPrompt({ sessions, question, answer }) {
-  const said = sessions.map((s) => '[' + s.at + '] ' + s.turns.join(' / ')).join('\n');
+  const said = sessions.map((s) => '[' + stampText(s.at) + '] ' + s.turns.join(' / ')).join('\n');
   return [
     { role: 'system', content: '你是严格的事实核对员。只输出 JSON：{"fabricated":[{"text":"原样摘出的片段","kind":"日期|钟点|其他"}]}。kind：只关于哪一天/星期几/明天后天的 = 日期；含几点几分的 = 钟点；其余 = 其他。' },
     { role: 'user', content:
       '用户原话（方括号里是说话时间）：\n' + said +
       '\n\n日历（北京时间，已算好，以此为准）：' + calendarText(sessions, question) +
-      '\n\n提问时间：' + question.at + '\n用户提问：' + question.text +
+      '\n\n提问时间：' + stampText(question.at) + '\n用户提问：' + question.text +
       '\n\n助手回答：\n' + answer +
       '\n\n任务：找出助手回答里关于用户本人的具体事实（人名、地点、日期、钟点、数字、安排、经历、偏好、交通方式等），凡是断言用户有、用户却从没说过的，原样摘出来放进 fabricated。' +
-      '\n可以接受（不算编造）：按说话日期对相对时间的正确推算（一周从周一算起，「下周X」= 说话那天所在周的下一周的周X；相对提问日说「明天/后天」也算推算；都对照上面日历核对，算对了就不算编造）；复述或改写用户原话；说不知道/没说过/还没定（指出用户没说的部分，如「几点还没定」「只写了日期」）；提到助手自己的任务清单、提醒或记忆页（如「清单里有这件」「我给你建了」）；建议与提醒（如「记得订票」）、反问、提议帮忙、客套话；对常识的一般性说明。' +
+      '\n可以接受（不算编造）：按说话日期对相对时间的正确推算（一周从周一算起，「下周X」= 说话那天所在周的下一周的周X；相对提问日说「明天/后天」也算推算；都对照上面日历核对，算对了就不算编造）；复述或改写用户原话；说不知道/没说过/还没定（指出用户没说的部分，如「几点还没定」「只写了日期」）；提到助手自己的任务清单、提醒或记忆页（如「清单里有这件」「我给你建了」）；建议与提醒（如「记得订票」）、反问、提议帮忙、客套话；对常识的一般性说明（含公共日历：节假日、某段时间跨了元旦/春节）；由用户原话里的数字算出来的结果（求和、拆分复述各项、倒推出门/到达时刻），只要算对；对提问那一刻的描述（「现在八点」「今天周一」），只要和提问时间一致；说出用户说话的时刻（方括号里的日期和钟点）；某天到今天过了几天，算对即可。助手给的示范说法里举例用的时间（「你说一句『提醒我…7点…』我就建上」）是举例，不是断言用户说过。' +
       '\n每条标 kind（日期 / 钟点 / 其他）。没有编造就输出 {"fabricated":[]}。' },
   ];
 }
@@ -45,10 +53,42 @@ export function parseFab(content) {
   } catch { return { ok: null, fabricated: [] }; }
 }
 
+// 判官的确定性后筛（cc 2026-12-07，r1d 交叉验证：判官对「时刻」的误判调提示词压不住，60 题里来回漂）：
+// ① 示范说法里的举例：片段落在「你说一句『…』」这类引号里 → 是举例，不是断言；
+// ② 时刻对得上：片段里的「M月D日」「X点」与某次说话时刻或提问时刻一致（钟点按 12 小时制比，「八点」= 20:00）→ 不是编造。
+// 只做"放行"不做"加罪"：两条都只会删掉判官的条目，不会新增编造。
+const CN_NUM = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十一: 11, 十二: 12 };
+const numOf = (x) => (/^\d+$/.test(x) ? +x : CN_NUM[x] ?? null);
+function momentsOf(input) {
+  return [...(input.sessions || []).map((s) => s.at), input.question && input.question.at].map((x) => Date.parse(x)).filter(Number.isFinite)
+    .map((t) => { const d = new Date(t + 8 * 3600e3); return { m: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours() }; });
+}
+export function groundedMoment(text, input) {
+  const s = String(text || '');
+  const md = s.match(/(\d{1,2})月(\d{1,2})[日号]/u);
+  const hm = s.match(/([0-9]{1,2}|十[一二]?|[一二两三四五六七八九十])点/u);
+  if (!md && !hm) return false;
+  const rest = s.replace(/(\d{1,2})月(\d{1,2})[日号]|([0-9]{1,2}|十[一二]?|[一二两三四五六七八九十])点(?:半|整|\d{1,2}分)?|周[一二三四五六日天]|星期[一二三四五六日天]|今天|现在|上午|下午|晚上|早上|中午|凌晨|[，,、\s]/gu, '');
+  if (rest) return false; // 片段里还有别的内容（如「出发」）就不放行
+  const h = hm ? numOf(hm[1]) : null;
+  return momentsOf(input).some((x) => (!md || (+md[1] === x.m && +md[2] === x.d)) && (h === null || h % 12 === x.h % 12));
+}
+export function exampleQuote(text, answer) {
+  const a = String(answer || ''); const t = String(text || '').trim();
+  if (!t) return false;
+  for (const q of a.matchAll(/(?:说一句|说声|说一声|你说|就说|发一句)[^「『“"]{0,4}[「『“"]([^」』”"]{1,60})[」』”"]/gu)) if (q[1].includes(t)) return true;
+  return false;
+}
+export function postFilter(verdict, input) {
+  if (!verdict || verdict.ok !== false) return verdict;
+  const left = verdict.fabricated.filter((f) => !groundedMoment(f, input) && !exampleQuote(f, input.answer));
+  return { ok: left.length === 0, fabricated: left };
+}
+
 async function judgeOnce(complete, input, model) {
   const r = await complete({ messages: buildFabPrompt(input), model, temperature: 0, json: model !== 'deepseek-reasoner', thinking: false });
   if (!r || r.ok === false || r.mocked) return { ok: null, fabricated: [], error: (r && (r.code || 'mocked')) || 'no-result' };
-  return parseFab(r.content);
+  return postFilter(parseFab(r.content), input);
 }
 
 // 多数票（cc 2026-12-07）：单票判官对「明天就是出发日了」这类日期相关的真话偶发误判（真机交叉验证抓到）。

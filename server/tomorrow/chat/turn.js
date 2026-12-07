@@ -5,6 +5,7 @@ import { recordUsage } from '../usageLedger.js';
 import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 import { annotateRelativeDays } from '../relativeDayNote.js';
+import { isTaskOp } from '../memory/episodes.js';
 
 const activeTurns = new Set();
 
@@ -97,7 +98,15 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const nowMs = Date.now();
   // 相对日期按说话那天算好注在后面（R1 基准：模型自己算「下下周三」「下周四」常错），只进模型副本
   const noteOf = (item) => { const at = typeof item.ts === 'number' ? item.ts : Date.parse(item.ts || ''); return item.role === 'user' ? annotateRelativeDays(planEcho(item), at) : (item.planRunId ? planEcho(item) : modelCopyOfReply(item.text)); };
-  const history = kept.reverse().map((item) => ({ role: item.role, content: dayTag(item, nowMs) + noteOf(item) }));
+  // 没回上的旧请求（那一轮出错/中断，后面紧跟着又是他的话）：e2e 交叉验证（cc 2026-12-07，接口 402 期间）——
+  // 下一轮模型把这些当成待办一口气"补办"，说「交水费取消了」「买洗衣液改到后天了」，其实一件没动。
+  // 只标「让我办事」的句子（取消/改时间/提醒我…，与情景原话打标同一口径）；有没有回复按全部消息看（mock 回复也算回过）。只进模型副本。
+  const ordered = kept.reverse();
+  const all = [...items].sort((a, b) => a.seq - b.seq);
+  const answered = new Set(all.filter((it, i) => it.role === 'user' && all[i + 1] && all[i + 1].role === 'assistant').map((it) => it.id));
+  const UNANSWERED = '〔这句当时没回上（系统出错），已经过去了；他没再提就别补着办，也别说办了〕';
+  const history = ordered.map((item) => ({ role: item.role,
+    content: dayTag(item, nowMs) + noteOf(item) + (item.role === 'user' && !answered.has(item.id) && isTaskOp(item.text) ? UNANSWERED : '') }));
   history.push({ role: 'user', content: text });
   // M1 对话压缩：放不进窗口的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;
