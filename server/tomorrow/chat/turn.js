@@ -14,14 +14,24 @@ const activeTurns = new Set();
 // 真机 5 次里 3 次按今天推成 12-16（应为说话那天的下周三 12-09）。对标 Mem0 时间推理 / Today 历史带时间：
 // 不是今天说的用户话，前面标上「[12月1日 周二]」，相对时间就有了锚点。只进模型副本，不改存储与前端。
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+// 业务时区（北京）日期部件——不能用机器本地时区（UTC-8 会把 +08:00 的时间算成前一天）
+const BIZ_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
+function bizDayParts(ms) {
+  const parts = BIZ_FMT.formatToParts(new Date(ms));
+  const get = (t) => Number((parts.find((p) => p.type === t) || {}).value);
+  return { y: get('year'), m: get('month'), d: get('day') };
+}
 export function dayTag(item, nowMs = Date.now()) {
   if (!item || item.role !== 'user') return '';
   const raw = item.ts ?? item.createdAt;
   const at = typeof raw === 'number' ? raw : Date.parse(raw || '');
   if (!Number.isFinite(at)) return '';
-  const d = new Date(at); const n = new Date(nowMs);
-  if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return '';
-  return '[' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] + '] ';
+  const d = bizDayParts(at); const n = bizDayParts(nowMs);
+  if (d.y === n.y && d.m === n.m && d.d === n.d) return '';
+  // 周几按业务时区日期算
+  const utcNoon = Date.UTC(d.y, d.m - 1, d.d, 12);
+  const wd = new Date(utcNoon).getUTCDay();
+  return '[' + d.m + '月' + d.d + '日 ' + WEEK[wd] + '] ';
 }
 
 export function planEcho(item) {
