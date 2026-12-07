@@ -44,10 +44,12 @@ export const COMPOSER_REPLAY = [
 //   VIZ→chat（文档产出交服务端）；代拟→chat；待核→'待核'（只展示不比）。
 // 行格式：[句子, 期望路由, 备注, cls]；cls：bug=审计缺陷且现仍错；口径=审计缺陷但新路由可辩护；
 //   intent=route 对但服务端 intent 与审计口径不一致；待核=审计未定；pass=已修复/无问题。
-// 备注前缀「expected-fail:」= audit 表 21 句现路由≠应路由（cc 修复前必错，修复后应转 PASS）。
+// 备注前缀「expected-fail:」= audit 表中现路由≠回放期望的句子（cc 修复前必错，修复后应转 PASS）。
+// #39「周五之前把报告交了」已按 cc 2026-12-07 口径统一为期望 plan（与长尾集「周五下班前把周报交了」一致），
+// 不再标 expected-fail；其余 20 句保留前缀。
 // 直接运行：node evals/intent/composer-replay.mjs —— 输出全表 + 仍错判清单（发 cc 用）。
 export const AUDIT_REPLAY_44 = [
-  // —— audit 21 句错判（现路由≠应路由）——
+  // —— audit 原 21 句错判（#39 已按 cc 口径改期望 plan、不再带 expected-fail；余 20 句现路由≠应路由）——
   ['谢谢你帮我', 'chat', 'expected-fail: 01 误判（/帮我/兜底无致谢排除）→修复：composer-thanks', 'pass'],
   ['帮我看看这个', 'chat', 'expected-fail: 02 误判+待核（语气词改变路由）→修复：composer-delegate 拦截"看看"', '待核'],
   ['帮我问问同事明天来不来', 'chat', 'expected-fail: 03 误判（R5 漏"问问"）→修复：composer-delegate', 'pass'],
@@ -65,7 +67,7 @@ export const AUDIT_REPLAY_44 = [
   ['明天发工资', 'chat', 'expected-fail: 31 误判仍错：单字动作"发"仍在→现 plan', 'bug'],
   ['帮我翻译这个文档', 'chat', 'expected-fail: 32 工具漏开→修复：delegate+routeIntent=document 工具开', 'pass'],
   ['明天下午提醒我交方案', 'plan', 'expected-fail: 37 优先级冲突→修复：显式提醒压过文档词（placeholder 原句走对）', 'pass'],
-  ['周五之前把报告交了', 'chat', 'expected-fail: 39 工具漏开→现 plan（口径：交=任务动作；审计原口径 CHAT+tools）', '口径'],
+  ['周五之前把报告交了', 'plan', '39 已按 cc 口径统一：交=任务动作→plan，与长尾集「周五下班前把周报交了」一致；审计原口径 CHAT+tools 不再采用', '口径'],
   ['汇报一下', 'chat', 'expected-fail: 40 route=chat ✓ 但 intent=chat：裸"汇报"仍不开文档工具', 'intent'],
   ['帮我回消息', 'chat', 'expected-fail: 41 误判（wantsPlan 无代拟排除）→修复：代拟走聊天（chat 兜底）', 'pass'],
   ['帮我给小李拟一条消息', 'chat', 'expected-fail: 42 误判（页面固定话术必进草案）→修复：代拟走聊天', 'pass'],
