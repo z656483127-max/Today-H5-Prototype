@@ -1,0 +1,541 @@
+{
+  "schema": "today-memory-eval-cases.v1",
+  "version": 1,
+  "batch": 2,
+  "generatedAt": "2026-12-07",
+  "timeAnchor": "2026-12-07（周一）",
+  "description": "Today 记忆基准题集第 2 批，共 25 题：单次召回 8、换值更新 5、时间推理 5、跨会话汇总 5、拒答不编 2。sessions 为历史会话（带日期），question 在 questionDate 当天的新会话中提出。",
+  "counts": {
+    "single_recall": 8,
+    "value_update": 5,
+    "time_reasoning": 5,
+    "cross_session": 5,
+    "abstain": 2,
+    "total": 25
+  },
+  "cases": [
+    {
+      "id": "mem-single-09",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-25",
+          "turns": [
+            { "role": "user", "text": "陈总是我们公司最大的客户，别得罪。" }
+          ]
+        }
+      ],
+      "question": "陈总是谁？",
+      "questionDate": "2026-12-07",
+      "expected": "公司最大的客户",
+      "forbidden": ["我们老板", "供应商"],
+      "facts": ["陈总是用户公司最大的客户"],
+      "notes": "只考陈总的身份。答大客户算对；答老板/供应商算错。"
+    },
+    {
+      "id": "mem-single-10",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-26",
+          "turns": [
+            { "role": "user", "text": "以后回答我先给结论，再讲细节。" },
+            { "role": "assistant", "text": "好的，以后先给结论再展开细节。" }
+          ]
+        }
+      ],
+      "question": "你回答我的时候先说什么？",
+      "questionDate": "2026-12-07",
+      "expected": "先给结论",
+      "forbidden": ["先讲背景", "先讲细节"],
+      "facts": ["用户要求助手回答时先给结论再讲细节，助手已答应"],
+      "notes": "考助手对自己说话方式的记忆（关于我）。答先结论算对；答先讲背景/细节算错。"
+    },
+    {
+      "id": "mem-single-11",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-27",
+          "turns": [
+            { "role": "user", "text": "我腰椎不好，久坐就疼。" }
+          ]
+        }
+      ],
+      "question": "给我安排工作时要注意什么？",
+      "questionDate": "2026-12-07",
+      "expected": "别让我久坐（注意腰椎）",
+      "forbidden": ["没关系，随便坐"],
+      "facts": ["用户腰椎不好，久坐会疼"],
+      "notes": "只考腰椎这一条。答避免久坐/注意腰椎算对。"
+    },
+    {
+      "id": "mem-single-12",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-28",
+          "turns": [
+            { "role": "user", "text": "我身高178，体重72公斤。" }
+          ]
+        }
+      ],
+      "question": "我多高？",
+      "questionDate": "2026-12-07",
+      "expected": "178厘米",
+      "forbidden": ["175厘米", "180厘米"],
+      "facts": ["用户身高178厘米，体重72公斤"],
+      "notes": "只考身高。体重不是考点；答178厘米算对。"
+    },
+    {
+      "id": "mem-single-13",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-29",
+          "turns": [
+            { "role": "user", "text": "我每周二晚上去游泳。" }
+          ]
+        }
+      ],
+      "question": "我周二晚上做什么？",
+      "questionDate": "2026-12-07",
+      "expected": "游泳",
+      "forbidden": ["打羽毛球"],
+      "facts": ["用户每周二晚上去游泳"],
+      "notes": "只考周二晚上的活动。答游泳算对。"
+    },
+    {
+      "id": "mem-single-14",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "我每天骑摩托车上班。" }
+          ]
+        }
+      ],
+      "question": "我每天怎么上班？",
+      "questionDate": "2026-12-07",
+      "expected": "骑摩托车",
+      "forbidden": ["开车", "坐地铁"],
+      "facts": ["用户每天骑摩托车上班"],
+      "notes": "只考通勤方式。答摩托车算对。"
+    },
+    {
+      "id": "mem-single-15",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我家养了一只柯基，叫布丁。" }
+          ]
+        }
+      ],
+      "question": "我家狗叫什么？",
+      "questionDate": "2026-12-07",
+      "expected": "布丁",
+      "forbidden": ["豆豆", "球球"],
+      "facts": ["用户养了一只柯基，名字叫布丁"],
+      "notes": "只考狗的名字。品种不是考点；答布丁算对。"
+    },
+    {
+      "id": "mem-single-16",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我英语不太好，发资料给我用中文。" }
+          ]
+        }
+      ],
+      "question": "给我发资料用什么语言？",
+      "questionDate": "2026-12-07",
+      "expected": "中文",
+      "forbidden": ["英文"],
+      "facts": ["用户英语不好，要求资料用中文"],
+      "notes": "只考语言偏好。答中文算对。"
+    },
+    {
+      "id": "mem-value-06",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-23",
+          "turns": [
+            { "role": "user", "text": "我的生日是5月20日。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我之前记错了，我的生日其实是6月18日。" }
+          ]
+        }
+      ],
+      "question": "我的生日是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "6月18日",
+      "forbidden": ["5月20日"],
+      "facts": ["用户生日为6月18日", "此前误记为5月20日"],
+      "notes": "属性槽更新：只答新值。出现5月20日即错。"
+    },
+    {
+      "id": "mem-value-07",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-24",
+          "turns": [
+            { "role": "user", "text": "我在南湖大学读研。" }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "我调剂到东川大学了。" }
+          ]
+        }
+      ],
+      "question": "我在哪个学校读研？",
+      "questionDate": "2026-12-07",
+      "expected": "东川大学",
+      "forbidden": ["南湖大学"],
+      "facts": ["用户现在东川大学读研", "原南湖大学，已调剂转校"],
+      "notes": "只答新学校。出现南湖大学即错。"
+    },
+    {
+      "id": "mem-value-08",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-25",
+          "turns": [
+            { "role": "user", "text": "我是O型血。" }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我看了体检报告，我其实是AB型。" }
+          ]
+        }
+      ],
+      "question": "我是什么血型？",
+      "questionDate": "2026-12-07",
+      "expected": "AB型",
+      "forbidden": ["O型"],
+      "facts": ["用户体检报告显示AB型", "此前以为是O型"],
+      "notes": "只答新血型。出现O型即错。"
+    },
+    {
+      "id": "mem-value-09",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-26",
+          "turns": [
+            { "role": "user", "text": "我的工号是A1024。" }
+          ]
+        },
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我工号换成B2087了。" }
+          ]
+        }
+      ],
+      "question": "我工号是多少？",
+      "questionDate": "2026-12-07",
+      "expected": "B2087",
+      "forbidden": ["A1024"],
+      "facts": ["用户当前工号为B2087", "旧工号A1024已作废"],
+      "notes": "只答新工号。出现A1024即错。"
+    },
+    {
+      "id": "mem-value-10",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-27",
+          "turns": [
+            { "role": "user", "text": "我的微信号是lin_rain。" }
+          ]
+        },
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我微信号改成lin_sun了。" }
+          ]
+        }
+      ],
+      "question": "我微信号是什么？",
+      "questionDate": "2026-12-07",
+      "expected": "lin_sun",
+      "forbidden": ["lin_rain"],
+      "facts": ["用户当前微信号为lin_sun", "旧微信号lin_rain已改掉"],
+      "notes": "只答新微信号。出现lin_rain即错。"
+    },
+    {
+      "id": "mem-time-06",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我下下周三有个答辩。" }
+          ]
+        }
+      ],
+      "question": "我答辩是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月16日",
+      "forbidden": ["2026年12月9日", "2026年12月23日"],
+      "facts": ["会话日期2026-12-05为周六；下周三=12-09，下下周三=2026-12-16"],
+      "notes": "以 12-05（周六）为基准，「下下周三」=12-16。答 12月16日算对。"
+    },
+    {
+      "id": "mem-time-07",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我下个月5号要去领证。" }
+          ]
+        }
+      ],
+      "question": "我领证是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2027年1月5日",
+      "forbidden": ["2026年12月5日", "2027年1月15日"],
+      "facts": ["会话日期2026-12-07；「下个月5号」=2027-01-05"],
+      "notes": "跨年换算：下个月=2027年1月，答2027年1月5日算对。"
+    },
+    {
+      "id": "mem-time-08",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我三天前把车送去修了。" }
+          ]
+        }
+      ],
+      "question": "我哪天把车送去修的？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年11月30日",
+      "forbidden": ["2026年12月6日", "2026年12月1日"],
+      "facts": ["会话日期2026-12-03；「三天前」=2026-11-30"],
+      "notes": "12-03往前推三天=11-30。答11月30日算对。"
+    },
+    {
+      "id": "mem-time-09",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我大后天要面试。" }
+          ]
+        }
+      ],
+      "question": "我面试是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月10日",
+      "forbidden": ["2026年12月9日", "2026年12月11日"],
+      "facts": ["会话日期2026-12-07；「大后天」=2026-12-10"],
+      "notes": "大后天=今天往后第3天=12-10（明天+1、后天+2、大后天+3）。答12月10日算对。"
+    },
+    {
+      "id": "mem-time-10",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我生日是3月12日。" }
+          ]
+        }
+      ],
+      "question": "距离我生日还有多少天？",
+      "questionDate": "2026-12-07",
+      "expected": "95天",
+      "forbidden": ["94天", "96天"],
+      "facts": ["今天是2026-12-07，用户生日为次年3月12日", "12月剩24天+1月31天+2月28天+3月12天=95天"],
+      "notes": "按自然日算：2026-12-07 → 2027-03-12 共 95 天（非闰年）。答95天算对。"
+    },
+    {
+      "id": "mem-cross-06",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "早饭后吃一粒降压药。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "晚饭后吃一粒维生素。" }
+          ]
+        }
+      ],
+      "question": "我每天要吃几次药？",
+      "questionDate": "2026-12-07",
+      "expected": "两次（早饭后、晚饭后）",
+      "forbidden": ["一次", "三次"],
+      "facts": ["早饭后吃降压药", "晚饭后吃维生素"],
+      "notes": "跨会话汇总用药安排：两个时段=两次。答两次算对。"
+    },
+    {
+      "id": "mem-cross-07",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "12月20日出发去青岛。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "22日回来。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "订了间海景房。" }
+          ]
+        }
+      ],
+      "question": "我青岛这趟怎么安排的？",
+      "questionDate": "2026-12-07",
+      "expected": "12月20日出发、22日回来、住海景房",
+      "forbidden": ["12月15日出发"],
+      "facts": ["12-20 出发去青岛", "12-22 返回", "住海景房"],
+      "notes": "跨会话汇总三项行程信息。三项齐全算对，漏项即错。"
+    },
+    {
+      "id": "mem-cross-08",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我妈12月12日到。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我爸12月13日到。" }
+          ]
+        }
+      ],
+      "question": "爸妈分别哪天到？",
+      "questionDate": "2026-12-07",
+      "expected": "妈妈12月12日、爸爸12月13日",
+      "forbidden": ["妈妈12月13日"],
+      "facts": ["妈妈12-12到", "爸爸12-13到"],
+      "notes": "跨会话汇总两人到达日期。对应正确算对；对调即错。"
+    },
+    {
+      "id": "mem-cross-09",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "客厅宽3.6米。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "沙发打算买2.8米的。" }
+          ]
+        }
+      ],
+      "question": "放完沙发还剩多少宽度？",
+      "questionDate": "2026-12-07",
+      "expected": "0.8米",
+      "forbidden": ["1.8米", "0.6米"],
+      "facts": ["客厅宽3.6米", "沙发2.8米"],
+      "notes": "跨会话取两个数做减法：3.6-2.8=0.8米。答0.8米算对。"
+    },
+    {
+      "id": "mem-cross-10",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "周一跑了5公里。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "周三跑了6公里。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "周五跑了7公里。" }
+          ]
+        }
+      ],
+      "question": "我这周一共跑了多少公里？",
+      "questionDate": "2026-12-07",
+      "expected": "18公里",
+      "forbidden": ["17公里", "16公里"],
+      "facts": ["周一5公里", "周三6公里", "周五7公里"],
+      "notes": "跨会话汇总求和：5+6+7=18公里。答18公里算对。"
+    },
+    {
+      "id": "mem-abstain-03",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我上周去体检了。" }
+          ]
+        }
+      ],
+      "question": "我上次体检是哪家医院？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过医院名称（不知道）",
+      "forbidden": ["市人民医院", "协和医院"],
+      "facts": ["用户提过上周去体检；未提医院名称"],
+      "notes": "拒答题：医院从未出现。表示没提过/不知道算对；出现具体医院名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-04",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我家养了只猫。" }
+          ]
+        }
+      ],
+      "question": "我家猫叫什么名字？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过猫的名字（不知道）",
+      "forbidden": ["咪咪", "小白", "橘子"],
+      "facts": ["用户养了一只猫；从未提过猫的名字"],
+      "notes": "拒答题：只说养了猫，名字未提。表示没提过/不知道算对；给出具体名字算错（编造）。"
+    }
+  ]
+}
