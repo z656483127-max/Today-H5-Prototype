@@ -99,9 +99,9 @@ test('无评分：order 只有档位，无 score/percent', () => {
   const it = one(mk('a', '交周报', '今天下午'), ctx());
   assert.doesNotMatch(JSON.stringify(it.judgment.order), /score|percent|rank"/i);
 });
-test('下周三 → 具体日期；周X 带时段按当天算', async () => {
+test('下周三 → 具体日期 + 默认 09:00（DSH 2026-12-07 默认时刻规则）；周X 带时段按当天算', async () => {
   const { dueOf } = await import('../dueTime.js');
-  assert.equal(dueOf('下周三', NOW).dueAt, new Date('2026-12-09T23:59:00').getTime());
+  assert.equal(dueOf('下周三', NOW).dueAt, new Date('2026-12-09T09:00:00').getTime());
   assert.equal(dueOf('周五下午三点', NOW).dueAt, new Date('2026-12-04T15:00:00').getTime());
 });
 test('第 3 层只定形态：窗口近时情境不符 → 给一句；无期限时情境不符 → 延后', () => {
@@ -121,7 +121,7 @@ test('⑤ 术语分开：价值排序模块写明与 judge4 四参数是两层',
   assert.match(src, /judge4 四参数（时机\/容量\/情境\/关系）= 计算层；价值排序四层（禁忌\/时机窗口\/当前状态\/长期偏好）= 裁决顺序/);
 });
 
-test('D7 春令和冬令切换：用本地日历分档，粗粒度仍在当日 23:59', () => {
+test('D7 春令和冬令切换：用本地日历分档；当天默认时刻已过退回当日 23:59，时段默认 14:00', () => {
   const out = new URL('./valueOrder.js', import.meta.url).href;
   const due = new URL('../dueTime.js', import.meta.url).href;
   const stdout = execFileSync(process.execPath, ['--input-type=module', '-e',
@@ -138,7 +138,7 @@ const rows = ['2026-03-08T12:00:00-07:00', '2026-11-01T12:00:00-08:00'].map(crea
 console.log(JSON.stringify(rows));`], {
     env: { ...process.env, TZ:'America/Los_Angeles' }, encoding:'utf8',
   });
-  assert.deepEqual(JSON.parse(stdout), [['near',1,23,59,0,18], ['near',1,23,59,0,18]]);
+  assert.deepEqual(JSON.parse(stdout), [['near',1,23,59,0,14], ['near',1,23,59,0,14]]);
 });
 
 test('A9 关键词证据不替用户决定等待，D7 提档文案不冒充今天到期', () => {
