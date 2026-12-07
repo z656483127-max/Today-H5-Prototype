@@ -165,6 +165,23 @@ function relativeDay(dueMs, nowMs) {
   const d = Math.round(dayNo(dueMs) - dayNo(nowMs));
   return Number.isFinite(d) ? (REL_DAY[d] || '') : '';
 }
+// 时间出处（cc 2026-12-07，S2 反编造）：他只说了日期的，不把系统默认的 09:00 写给模型——
+// 真机交叉验证：写了「12-09 09:00」，问「哪天出差」模型 3/3 答「早上 9 点」，当成他说过的。
+const PRECISION_NOTE = { day: '他只说了日期，没说几点', week: '他只说了大概哪周，没说哪天几点', slot: '他只说了大概时段，钟点是默认的', guessed: '时间是估的，他没说' };
+// 两种存储形状都认：SQLite 投影给 result 对象，JSON 后端列表给 result_json 字符串（往返测试发现）
+function resultOf(t) {
+  if (t && t.result && typeof t.result === 'object') return t.result;
+  try { return t && typeof t.result_json === 'string' ? JSON.parse(t.result_json) : null; } catch { return null; }
+}
+function dueText(t, now) {
+  if (!(Number.isFinite(Number(t.dueAt)) && t.dueAt)) return '';
+  const ms = Number(t.dueAt);
+  const r = resultOf(t);
+  const p = (r && r.duePrecision && Number(r.dueFor) === ms) ? r.duePrecision : null;
+  const full = localTimeText(ms);
+  const when = p === 'day' || p === 'week' ? full.split(' ')[0] : full;
+  return [relativeDay(ms, now), when].filter(Boolean).join(' ') + (PRECISION_NOTE[p] ? '，' + PRECISION_NOTE[p] : '');
+}
 export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.now() } = {}) {
   const rows = (Array.isArray(tasks) ? tasks : []).filter(isOpenTask).map((t) => ({ t, s: taskSalience(t, { now }) }));
   const live = rankBySalience(rows.filter((r) => r.s.phase !== 'dormant'));
@@ -172,7 +189,7 @@ export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.
   const lines = live.slice(0, limit).map(({ t, s }) => {
     const name = String(t.name || t.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!name) return null;
-    const due = Number.isFinite(Number(t.dueAt)) && t.dueAt ? [relativeDay(Number(t.dueAt), now), localTimeText(Number(t.dueAt))].filter(Boolean).join(' ') : '';
+    const due = dueText(t, now);
     const tags = [due ? '截止 ' + due : '', s.label, CHAT_HINT[s.phase] || ''].filter(Boolean).join('，');
     return '- ' + name + (tags ? '（' + tags + '）' : '');
   }).filter(Boolean);

@@ -414,6 +414,8 @@
     "server/tomorrow/candidate-once.test.mjs",
     "server/tomorrow/chat-task-change.test.mjs",
     "server/tomorrow/push-judge-dryrun.test.mjs",
-    "server/tomorrow/context-s1.test.mjs"
+    "server/tomorrow/context-s1.test.mjs",
+    "server/tomorrow/due-provenance.test.mjs",
+    "server/tomorrow/fab-judge.test.mjs"
   ]
 }

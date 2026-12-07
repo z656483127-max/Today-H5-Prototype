@@ -5,6 +5,7 @@ import { recoverPlan } from '../planService.js';
 import { projectTask } from '../taskProjection.js';
 import { errorBody } from '../errorEnvelope.js';
 import { runOne } from '../taskWorker.js';
+import { dueOf } from '../dueTime.js';
 
 export function listTasks(actor, limit) {
   return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
@@ -121,9 +122,24 @@ export async function getTaskDetail(actor,id,stateHeader){
 // 聊天里建的提醒（task_create）落库后直接收口为「已记下」（cc 2026-12-06 全链审计·存储刀→呈现刀）：
 // 这类任务没有要执行的整理步骤，此前一直停在 queued，任务页永远显示「排队中」，像卡住了。
 // 走同一个 Worker 认领 → 成功，成果不另列事项（任务名就是这件事；到期由 dueAt 显示，不编造时间）。
-export async function settleChatTask(store, taskId, title) {
+// 时间出处（cc 2026-12-07，S2 反编造；记忆基准 + 编造判官交叉验证发现）：用户说「下周三去杭州出差」，
+// 模型调 task_create 时只能传一个 ISO 时刻（12-09T09:00），「他只说了日期」这件事就丢了——
+// 之后问「我哪天出差」，真机 3/3 答「早上 9 点」，把系统默认时刻当成用户说过的话。
+// 这里不改时间口径（默认时刻规则归 DSH / dueTime.js），只记出处：对照用户这句原话里的时间表达，
+// 落到同一天 → 记原话的精度（minute/slot/day/week）；原话里没有时间、模型却给了时刻 → 'guessed'。
+export function dueProvenance(userText, dueMs, nowMs = Date.now()) {
+  if (!Number.isFinite(dueMs)) return null;
+  const said = dueOf(String(userText || ''), nowMs);
+  if (said.dueAt === null) return 'guessed';
+  const day = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
+  if (day(said.dueAt) !== day(dueMs)) return 'minute'; // 模型按别的说法算了别的日子：不猜，按它给的时刻算
+  return said.precision === 'minute' ? 'minute' : said.precision || 'minute';
+}
+
+// duePrecision 绑定它描述的那个 dueAt（dueFor）：之后在任务页或聊天里改了时间，出处自动失效，不会留下过期的「没说几点」。
+export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null } = {}) {
   const name = String(title || '').trim() || '未命名任务';
   return runOne(store, () => ({ title: name, items: [],
-    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100 }),
+    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100, ...(duePrecision && Number.isFinite(dueFor) ? { duePrecision, dueFor } : {}) }),
     { workerId: 'chat-task', taskId, operationId: 'chat-task:' + taskId, now: Date.now });
 }

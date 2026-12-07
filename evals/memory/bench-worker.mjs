@@ -70,6 +70,13 @@ for (const [i, s] of c.sessions.entries()) {
 }
 setClock(c.question.at);
 const answer = await say(c.question.newSession ? 'q' : conv, c.question.text);
+// S2 反编造：第二个模型核对回答里的具体事实是否都出自用户原话（MEMBENCH_FAB=0 关闭）
+let fab = null;
+if (process.env.MEMBENCH_FAB !== '0' && answer) {
+  const { complete } = await import(pathToFileURL(path.join(root, 'lib/llm.js')).href);
+  const { judgeFabrication } = await import('./fabJudge.mjs');
+  fab = await judgeFabrication(complete, { sessions: c.sessions, question: c.question, answer });
+}
 hook.deregister();
-console.log(JSON.stringify({ answer, turns: log }));
+console.log(JSON.stringify({ answer, fab, turns: log }));
 process.exit(0);
