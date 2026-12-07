@@ -72,7 +72,7 @@ const TASK_SOURCE_KINDS = ['routine', 'manual', 'chat', 'deployment'];
 // failed → queued 仅限显式重试（runs.claimDraft 复用原任务）；succeeded → failed 仅限事后认定失败（frozen 口径 batch3-brake 夹具）；
 // needs_reconciliation 为终态不可动（F4：未知结果不自动重试）。
 // 5 态常量与流转矩阵从零副作用模块引入（避免 json.js import 本文件时触发顶层建库）。
-import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, TASK_DISPOSITIONS, legalTaskStatusTransition } from './taskStatus.js';
+import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, TASK_DISPOSITIONS, legalTaskStatusTransition, normalizeDuePrecision } from './taskStatus.js';
 export { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition };
 
 // 10 积压水位：每 owner 未终态积压（queued+running）计数上限。显式拒绝（409 + 原因），绝不静默截断。
@@ -91,6 +91,9 @@ function backlogCounts(db, ownerId) {
 function ensureTaskSourceKindColumns(db) {
   const taskCols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
   if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
+  // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
+  // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
+  if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
   const rcptCols = new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
   if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
 }
@@ -455,11 +458,13 @@ export const sqliteStore = {
     list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, version, updatedAt, sourceKind = null, maxQueued }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, duePrecision, version, updatedAt, sourceKind = null, maxQueued }) => {
       const db = ensure();
       const now = createdAt || new Date().toISOString();
       // 接缝③+①：tasks.create 接收 dueAt（有限数字 epoch ms 或 null，与 update 同契约）；非法值不落库。
       const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
+      // 精度轴：非法/缺省落 NULL（读端不猜），合法四值随 due_at 一起落库。
+      const safePrecision = normalizeDuePrecision(duePrecision);
       const safeVersion = Number.isInteger(version) && version >= 1 ? version : 1;
       // P0-2：sourceKind 只接受枚举的发起方；其余（缺省/非法）落 NULL，不编造。
       const safeSourceKind = typeof sourceKind === 'string' && TASK_SOURCE_KINDS.includes(sourceKind) ? sourceKind : null;
@@ -471,8 +476,8 @@ export const sqliteStore = {
         return withWriteTx(db, () => {
           const existing = db.prepare('SELECT id FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
           if (existing) {
-            const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-              .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now, safeSourceKind);
+            const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+              .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
             if (Number(r.changes) === 0 && safeSourceKind !== null) {
               db.prepare('UPDATE tasks SET source_kind=? WHERE id=? AND source_kind IS NULL').run(safeSourceKind, id);
             }
@@ -482,13 +487,13 @@ export const sqliteStore = {
           if (counts.backlog >= cap) {
             return { ok: false, id, created: false, code: 'queue_capacity_exceeded', status: 409, cap, ...counts, error: '未完成任务积压已达上限 ' + cap + '（queued ' + counts.queued + ' / running ' + counts.running + '），请先处理或对账' };
           }
-          const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now, safeSourceKind);
+          const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
           return { ok: true, id, created: Number(r.changes) > 0 };
         });
       }
-      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safeVersion, updatedAt || now, safeSourceKind);
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
       // P0-2：幂等命中（同一确定性 id 重放）时，若旧行尚无审计标记则补写（不覆盖已有值）。
       if (Number(r.changes) === 0 && safeSourceKind !== null) {
         db.prepare('UPDATE tasks SET source_kind=? WHERE id=? AND source_kind IS NULL').run(safeSourceKind, id);
@@ -499,7 +504,7 @@ export const sqliteStore = {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -700,6 +705,13 @@ export const sqliteStore = {
           if (input[key] !== null && !Number.isFinite(input[key])) continue;
           if ((cur[column] ?? null) !== input[key]) { assignments.push(column + '=?'); params.push(input[key]); changed = true; }
         }
+        // duePrecision：到期时间精度（四值枚举，null 清空）。非法值不落库；与 dueAt 同属时间元数据，不推进内容版本。
+        if (input.duePrecision !== undefined) {
+          const nextPrecision = input.duePrecision === null ? null : normalizeDuePrecision(input.duePrecision);
+          if (input.duePrecision === null || nextPrecision !== null) {
+            if ((cur.due_precision ?? null) !== nextPrecision) { assignments.push('due_precision=?'); params.push(nextPrecision); changed = true; }
+          }
+        }
         if (!changed) return { ok: true, id, changed: false, version: currentVersion };
         // 接缝③+①：只有内容字段（name/description）变化才推进权威版本；status/disposition/dueAt/freshUntil 不推进。
         if (contentChanged) assignments.push('version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END');
@@ -797,9 +809,11 @@ export const sqliteStore = {
           return { ok: false, id, code: 'illegal_transition', status: 409, currentDisposition };
         }
         const currentDue = cur.due_at ?? null;
-        if (currentDue === dueAt) return { ok: true, id, changed: false, version: currentVersion, dueAt };
-        const updated = db.prepare('UPDATE tasks SET due_at=?, version=?, updated_at=? WHERE id=? AND owner_id IS ?')
-          .run(dueAt, currentVersion + 1, new Date(now).toISOString(), id, ownerId);
+        // 用户手选具体时间（datetime-local / 改期接口）→ 精度=minute（清空时间则清精度）。
+        const nextPrecision = dueAt === null ? null : 'minute';
+        if (currentDue === dueAt && (cur.due_precision ?? null) === nextPrecision) return { ok: true, id, changed: false, version: currentVersion, dueAt };
+        const updated = db.prepare('UPDATE tasks SET due_at=?, due_precision=?, version=?, updated_at=? WHERE id=? AND owner_id IS ?')
+          .run(dueAt, nextPrecision, currentVersion + 1, new Date(now).toISOString(), id, ownerId);
         if (!Number(updated.changes)) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
         return { ok: true, id, changed: true, version: currentVersion + 1, dueAt };
       });
@@ -831,7 +845,7 @@ export const sqliteStore = {
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
         createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
         workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
-        ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
+        ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));
     },

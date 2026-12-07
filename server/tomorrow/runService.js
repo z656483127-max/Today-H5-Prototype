@@ -5,7 +5,7 @@ import { prepareRulePlan, prepareModelRunDraft, readFrozenPlan, prepareRunPayloa
 export { splitDraft };
 import {completedPlanResult} from './taskProjection.js';
 import {runOne} from './taskWorker.js';
-import {planTaskId, earliestDueAtOf} from './planService.js';
+import {planTaskId, earliestDueOf} from './planService.js';
 import {isCancelled,markCancelled,clearCancelled,accumulatedOf,fullTextOf,resetAccumulated} from './runStream.js';
 import {routeCandidateForCompletedPlan} from '../store/planPublication.js';
 
@@ -176,8 +176,8 @@ async function ensureSiblingTasks(taskStore, run, draft, mainTaskId, workerId) {
     const created = taskStore.tasks.create({ id, name: parts[i].title, description: draft.evidence.sourceText, status: 'queued',
       taskType: 'plan', labels: ['plan-item', mainTaskId], createdAt: new Date().toISOString() });
     if (created && created.ok === false) continue;
-    const dueAt = earliestDueAtOf(parts[i]);
-    if (dueAt !== null) taskStore.tasks.update(id, { dueAt });
+    const due = earliestDueOf(parts[i]);
+    if (due.dueAt !== null) taskStore.tasks.update(id, { dueAt: due.dueAt, duePrecision: due.precision });
     const sub = parts[i];
     await runOne(taskStore, () => ({ ...planHandlerOf(run, sub)(), itemIndex: i, splitFrom: mainTaskId }),
       { workerId, taskId: id, operationId: run.operationId + '#' + i, now: Date.now });
@@ -228,8 +228,8 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
     if(!taskStore.runs.claimDraft({id:runId,draftVersion,taskId,queuedTask}).ok)return bad(409,'草案已被确认或修改');
     // P1 补写：任务行 due_at（确认落库后按冻结草案事项最早时间写入；
     // 写失败仅缺该列，不改变确认结果；proactiveSpeak/brakePolicy 读端依赖此列）。
-    const dueAt = earliestDueAtOf(mainDraft);
-    if (dueAt !== null) taskStore.tasks.update(taskId, { dueAt });
+    const due = earliestDueOf(mainDraft);
+    if (due.dueAt !== null) taskStore.tasks.update(taskId, { dueAt: due.dueAt, duePrecision: due.precision });
     const handler=planHandlerOf(run,mainDraft);
     const result=await runOne(taskStore,handler,{workerId,taskId,operationId:run.operationId,now:Date.now});
     const task=taskStore.tasks.get(taskId);

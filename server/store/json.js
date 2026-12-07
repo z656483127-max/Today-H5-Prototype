@@ -3,7 +3,7 @@ import {withFileLock} from '../tomorrow/fileLock.js';
 import {persistStateAtomic} from '../../lib/atomicJson.js';
 // 8 状态机封口（JSON 侧与 sqlite 同口径）：直接复用 sqlite 导出的执行轴 5 态矩阵——
 // 矩阵是纯数据/纯函数（sqlite 连接惰性建立，import 无副作用），单一定义防两后端口径漂移。
-import { TASK_EXECUTION_STATUSES, TASK_DISPOSITIONS, legalTaskStatusTransition } from './taskStatus.js';
+import { TASK_EXECUTION_STATUSES, TASK_DISPOSITIONS, legalTaskStatusTransition, normalizeDuePrecision } from './taskStatus.js';
 // EVIDENCE: A —— 表结构来自实测批次/简报/偏好响应
 // 说明：S1 用 JSON 文件持久化（data/app.db.json），StorePort 形状与 SQLite 一一对应。
 // EVIDENCE: A —— JSON 文件实现（fallback / 对照用）
@@ -369,7 +369,7 @@ export const jsonStore = {
     list: () => { const db = seedIfEmpty(); return db.feedbacks; },
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, dueAt, version, updatedAt, ownerId = null, maxQueued }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, dueAt, duePrecision, version, updatedAt, ownerId = null, maxQueued }) => {
       // ownerId 仅为与 sqlite StorePort 形状兼容；JSON 后端无 owner 分区。
       return withFileLock(DB_PATH, () => {
         const db = seedIfEmpty();
@@ -390,8 +390,10 @@ export const jsonStore = {
         // 接缝③+①：create 默认 1 号内容基线；显式合法 version 保留，非法回落 1（与 sqlite 一致）。
         const safeVersion = validTaskVersion(version) ? version : 1;
         const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
+        const safePrecision = normalizeDuePrecision(duePrecision);
         const row = { object: 'task', id, conversationId, name, description, status, taskType, threadId, labels: labels || [], outputFiles: outputFiles || [], createdAt: now, version: safeVersion, updatedAt: updatedAt || now };
         if (safeDue !== null) row.dueAt = safeDue;
+        if (safePrecision !== null) row.duePrecision = safePrecision;
         db.tasks.push(row);
         saveDb(db);
         return { ok: true, id, created: true, version: safeVersion };
@@ -529,6 +531,16 @@ export const jsonStore = {
           if (input[key] !== null && !Number.isFinite(input[key])) continue;
           if (t[key] !== input[key]) { t[key] = input[key]; changed = true; }
         }
+        // duePrecision：到期时间精度（四值枚举，null 清空）。非法值不落库；与 dueAt 同属时间元数据，不推进内容版本。
+        if (input.duePrecision !== undefined) {
+          const nextPrecision = input.duePrecision === null ? null : normalizeDuePrecision(input.duePrecision);
+          if (input.duePrecision === null || nextPrecision !== null) {
+            if ((t.duePrecision ?? null) !== nextPrecision) {
+              if (nextPrecision === null) delete t.duePrecision; else t.duePrecision = nextPrecision;
+              changed = true;
+            }
+          }
+        }
         if (!changed) return { ok: true, id, changed: false, version: currentVersion };
         if (contentChanged) t.version = validTaskVersion(t.version) ? t.version + 1 : 1;
         else if (!validTaskVersion(t.version)) t.version = 1;
@@ -615,8 +627,11 @@ export const jsonStore = {
           return { ok: false, id, code: 'illegal_transition', status: 409, currentDisposition };
         }
         const currentDue = t.dueAt ?? null;
-        if (currentDue === dueAt) return { ok: true, id, changed: false, version: currentVersion, dueAt };
+        // 用户手选具体时间（datetime-local / 改期接口）→ 精度=minute（清空时间则清精度）。
+        const nextPrecision = dueAt === null ? null : 'minute';
+        if (currentDue === dueAt && (t.duePrecision ?? null) === nextPrecision) return { ok: true, id, changed: false, version: currentVersion, dueAt };
         t.dueAt = dueAt;
+        if (dueAt === null) delete t.duePrecision; else t.duePrecision = nextPrecision;
         t.version = currentVersion + 1;
         t.updatedAt = new Date(now).toISOString();
         saveDb(db);

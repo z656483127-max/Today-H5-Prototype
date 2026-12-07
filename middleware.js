@@ -32,9 +32,9 @@ function isOwnerPushRoute(request, url) {
   return method === 'POST' && (url.pathname === '/api/tomorrow/push/read' || url.pathname === '/api/tomorrow/push/interrupted');
 }
 const SCOPED_APIS = new Set([
-  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
+  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'candidates', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
-  'growth', 'insight-board', 'insight', 'insights', 'layout', 'manage', 'memory', 'messages', 'nightly',
+  'growth', 'insight-board', 'insight', 'insights', 'intent', 'layout', 'manage', 'memory', 'messages', 'nightly',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
   'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression', 'collect',
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics', 'trace',
@@ -92,8 +92,13 @@ export async function middleware(request) {
   // Account mode only admits routes with actor-scoped data. Shared legacy routes and
   // device push callbacks retain their demo contract when the feature is off.
   const tomorrowApi = /^\/api\/tomorrow\/([^/]+)(?:\/|$)/.exec(pathname);
+  // 2026-12-07 接口层修复：'intent' / 'candidates' 已登记 SCOPED_APIS（此前生产实测
+  // POST /api/tomorrow/intent、GET /api/tomorrow/candidates 恒 404 authn.route_unavailable）。
+  // candidates 的可用性不再依赖开关——路由内部自行判 candidate.disabled；开关只放开
+  // 设备推送回调（push / push/tick）这两个非 SCOPED 路由。旧接线把三者绑在一起，
+  // 开关关时 candidates 也被可用性门禁挡成 404。
   const candidateApi = process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' &&
-    ['/api/tomorrow/candidates', '/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
+    ['/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
   // (The gate is API-only: pages are never "unavailable" — they are either
   // public or protection-gated below. Without this scope the gate would 404
   // every page in account mode, since a page path is not a scoped API.)

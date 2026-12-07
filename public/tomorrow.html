@@ -4545,22 +4545,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
   }
-  /* 任务卡上的相对时间：有到期时间就说到期（还剩多久 / 已过多久），没有就只说建了多久——
-     两种都只写真实已知的时间，不拿创建时间冒充到期时间。 */
+  /* 任务卡上的相对时间：有到期时间就说到期（还剩多久 / 已过多久），没有就只说建了多久——不拿创建时间冒充到期时间。 */
   function taskDueRel(task){
     if(!task){ return ""; }
     var due = Number(task.dueAt);
-    if(Number.isFinite(due) && due > 0){
-      var diff = due - Date.now(), abs = Math.abs(diff);
-      var m = Math.round(abs / 60000), txt;
-      if(m < 1){ txt = "不到 1 分钟"; }
-      else if(m < 60){ txt = m + " 分钟"; }
-      else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + " 小时" + (mm ? " " + mm + " 分" : ""); }
-      else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
-      return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
-    }
-    if(!task.time){ return ""; }
-    return task.remote ? ("建了 " + task.time) : task.time;
+    if(!Number.isFinite(due) || due <= 0){ return task.time ? (task.remote ? "建了 " + task.time : task.time) : ""; }
+    var diff = due - Date.now(), abs = Math.abs(diff), m = Math.round(abs / 60000), txt;
+    if(m < 1){ txt = "不到 1 分钟"; } else if(m < 60){ txt = m + " 分钟"; }
+    else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + " 小时" + (mm ? " " + mm + " 分" : ""); }
+    else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
+    return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
   }
   /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred/cancelled、done/deferred → restore）。
      ③ 任务页三操作：取消（pending/deferred）、删除（done/cancelled）、改时间（pending/deferred）。 */
@@ -4595,14 +4589,15 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     el.setAttribute("role","button"); el.setAttribute("tabindex","0");
     el.setAttribute("aria-label","查看任务：" + task.title);
     el.setAttribute("data-task-id", task.id);
-    var dueAbs = (Number.isFinite(Number(task.dueAt)) && task.dueAt) ? ("到期 " + fmtWhen(new Date(task.dueAt).toISOString())) : "";
+    var dueView = dueDisplayOf(task);
+    var dueAbs = (task.remote || dueView.hasTime) ? ("到期 " + dueView.text) : "";
     var EXEC_CARD_LABEL = { running:"执行中", succeeded:"整理完成", failed:"执行失败", queued:"排队中", needs_reconciliation:"结果待核对" };
     var execCard = EXEC_CARD_LABEL[task.exec && task.exec.key] || (task.exec && task.exec.label) || "";
     var subBits = [];
     if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
     if(task.subtitle){ subBits.push(esc(task.subtitle)); }
     var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
-      '<span class="time">' + esc(taskDueRel(task)) + '</span>' +
+      '<span class="time">' + esc(dueView.hasTime ? dueView.rel : taskDueRel(task)) + '</span>' +
       (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
       '<span class="axes"><span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
@@ -4637,9 +4632,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
     return el;
   }
-  /* ⑨ 任务页按轻重分组（规则 cc 文档 #9；phase 只读接口给的 salience，前端不算）：
-     今天/逾期还能补（today/due/overdue）→ 接下来（upcoming/open/routine/snoozed）→ 问一句（confirm）→
-     「已过期 / 较早」折叠组（review/dormant，默认收起，不删）。没有 salience 的（已完成/取消/本机任务）也进折叠组，不删。 */
+  /* ⑨ 任务页按轻重分组（规则 cc 文档 #9；phase 只读接口给的 salience，前端不算）：today/due/overdue→now，upcoming/open/routine/snoozed→next，confirm→confirm，review/dormant→折叠组（默认收起，不删）。 */
   var TASK_GROUP_OF = { today:"now", due:"now", overdue:"now", upcoming:"next", open:"next", routine:"next", snoozed:"next", confirm:"confirm", review:"fold", dormant:"fold" };
   var TASK_GROUPS = [
     { key:"now", title:"今天 / 逾期还能补", fold:false },
@@ -4708,11 +4701,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* 任务详情补充块：来源 / 创建时间 / 相关记忆 / 处置记录。
      只用服务端真实存在的字段：创建时间、到期、完成处置时间、执行状态、推送状态、result.memoryRefs；
      服务端还没开放逐条处置历史的读取，就如实写「只列此刻能核对到的」，不补写假记录。 */
-  function fmtFullTime(ms){
-    if(!Number.isFinite(ms)){ return ""; }
-    var d = new Date(ms);
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
+  function fmtFullTime(ms){ if(!Number.isFinite(ms)){ return ""; } var d = new Date(ms); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function taskDispositionLog(task){
     var rows = [];
     var cms = task.remote && task.createdAt ? Date.parse(task.createdAt) : NaN;
@@ -4773,7 +4762,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!e){ return ""; }
     var src=e.sources || {}, uncertainty=e.uncertainty || {};
     var times=e.timing || {};
-    var timing=times.label || (times.dueAt ? fmtWhen(new Date(times.dueAt).toISOString()) : "未指定到期时间");
+    /* 任务核对的「时间」同样按 dueTime 精度显示（day=全天/slot=时段/…），不把内部默认到点当承诺时间；卡片自带 label 优先。 */
+    var dv = typeof dueDisplayOf === "function" ? dueDisplayOf(task) : null;
+    var timing=times.label || (dv && dv.hasTime ? dv.text : (times.dueAt ? fmtWhen(new Date(times.dueAt).toISOString()) : (dv ? dv.text : "未指定到期时间")));
     return '<div class="card" data-card-contract="1"><h3>任务核对</h3>'+
       '<p><b>结论：</b>'+esc(e.conclusion || "未记录")+'</p>'+
       '<p><b>依据：</b>'+esc((e.basis || []).join("；") || "未记录")+'</p>'+
@@ -4940,6 +4931,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
+    var dv = dueDisplayOf(task);
     var stepsHtml = task.steps.map(function(st, si){
       var cls = st.s === "fail" ? "fail" : (st.s === "gate" ? "gate" : (st.s === "wait" ? "wait" : ""));
       var extra = "";
@@ -4963,7 +4955,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         (task.remote && task.sourceQuote ? '<p class="ax-note" style="margin-top:6px"><b style="color:var(--color-ink-3)">来源：</b>' + esc(task.sourceQuote) + '</p>' : "") +
         taskPlanItemNote(task) +
         '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span>' +
-          (Number.isFinite(task.dueAt) && task.dueAt ? '<span class="due-chip">到期 ' + esc(fmtWhen(new Date(Number(task.dueAt)).toISOString())) + ' · ' + esc(taskDueRel(task).replace(/^到期 · /, "")) + '</span>' : "") + '</p>' +
+          ((task.remote || (Number.isFinite(Number(task.dueAt)) && task.dueAt)) ? '<span class="due-chip">到期 ' + esc(dv.text) + (dv.rel ? ' · ' + esc(dv.rel) : '') + '</span>' : "") + '</p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
         (task.remote ? '<div class="ax-block"><p class="lab">整理执行进度</p><p class="ax-line">' + (Number.isFinite(task.progress) ? task.progress + "%" : "暂无记录") + '</p></div>' : "") +
         '<div class="ax-block"><p class="lab">处理状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
@@ -11439,10 +11431,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     });
   });
-  function fmtWhen(iso){
-    var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); }
-    var d = new Date(t); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
+  function fmtWhen(iso){ var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); } var d = new Date(t); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
 
   /* ---------- 主链读口映射（服务端形状 → 页面形状；全部带 remote 标记，写操作据此走后端） ---------- */
   var FEED_DEC = { give_now:"now", give_brief:"reform", later:"later", skip:"drop" };
@@ -11500,6 +11489,19 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(d.key === "deferred" && s){ d = { cls:"tag-later", label: s.phase === "snoozed" ? ("晚点再说 · " + deferLabel()) : "延后过", key:"deferred" }; }
     return d;
   }
+  /* 到期时间按 dueTime.js T1 precision 显示：day=全天 / slot=时段 / minute=具体时刻 / week=周范围；无 dueAt=时间待确认。
+     只有日期/时段的任务，09:00、14:00 等默认到点只是内部到点判定，不是用户承诺的时间；无 precision 的旧任务保持具体时刻（不猜）。 */
+  var DUE_SLOT_WORD = { 5:"凌晨", 8:"早上", 10:"上午", 12:"中午", 14:"下午", 18:"傍晚", 19:"晚上", 22:"夜里" };
+  function dueDayRelOf(ms, now){ var d = Math.round((new Date(ms).setHours(0,0,0,0) - new Date(now).setHours(0,0,0,0)) / 86400000); return d === 0 ? "今天" : d === 1 ? "明天" : d === -1 ? "昨天" : d > 0 ? "还有 " + d + " 天" : "已过 " + (-d) + " 天"; }
+  function dueDisplayOf(task, nowMs){
+    var dueAt = Number(task && task.dueAt), p = task && task.duePrecision, now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if(!Number.isFinite(dueAt) || !dueAt){ return { text:"时间待确认", rel:"", hasTime:false }; }
+    var d = new Date(dueAt), day = (d.getMonth() + 1) + "月" + d.getDate() + "日", hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if(p === "day"){ return { text: day + " · 全天", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "slot"){ return { text: day + " · " + (DUE_SLOT_WORD[d.getHours()] || "时段"), rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "week"){ var end = new Date(now); end.setDate(end.getDate() + (end.getDay() === 0 ? 0 : 7 - end.getDay())); return { text: (dueAt > end.setHours(23, 59, 59, 999) ? "下周" : "本周") + "（截止 " + day + "）", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    return { text: day + " " + hm, rel: taskDueRel(task), hasTime:true };
+  }
   function mapTaskItem(t){
     var res = t.result || {}, items = Array.isArray(res.items) ? res.items : [];
     /* 服务端 completedAt 是 ISO 字符串、dueAt 是毫秒数：统一转成毫秒，缺失就是 NaN（不猜时间） */
@@ -11509,9 +11511,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return { t: x.what, d: x.when || "时间待确认", s: ok ? "ok" : (t.status === "failed" ? "fail" : "wait") };
     }));
     var ev = res.evidence || {};
-    /* 2026-11-30：任务卡不再笼统显示「XX行动清单（N 项）」——
-       单事项任务 title 直接用事项名（「跟王总开会」），subtitle 补时间（「明天下午三点」）；
-       多事项保留清单标题，subtitle 列前几项。 */
+    /* 2026-11-30：单事项任务 title 用事项名、subtitle 补时间；多事项保留清单标题、subtitle 列前几项。 */
     var single = items.length === 1 ? (items[0].what || "").trim() : "";
     var subtitle = items.length
       ? items.slice(0, 3).map(function(x){ return (x.what || "") + (x.when ? "（" + x.when + "）" : ""); }).join("；") + (items.length > 3 ? " 等 " + items.length + " 项" : "")
@@ -11521,7 +11521,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       subtitle: subtitle,
       /* 任务卡与详情用的真实时间轴：创建 / 到期 / 完成处置 / 引用的记忆（都可缺省，缺省就不显示，不猜） */
       createdAt: t.createdAt || null,
-      dueAt: Number.isFinite(t.dueAt) ? t.dueAt : null,
+      dueAt: Number.isFinite(t.dueAt) ? t.dueAt : null, duePrecision: typeof t.duePrecision === "string" ? t.duePrecision : null,
       completedAt: Number.isFinite(completedMs) ? completedMs : null,
       version: Number.isInteger(t.version) && t.version >= 1 ? t.version : null,
       memoryRefs: Array.isArray(res.memoryRefs) ? res.memoryRefs.filter(function(r){ return r && typeof r.factId === "string"; }) : [],

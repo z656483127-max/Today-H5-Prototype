@@ -134,6 +134,38 @@ function slotEndOf(d0, slot) {
   return { dueAt: localTime(d0, SLOT_END[slot]), precision: 'slot', graceUntil: localTime(d0, 24) };
 }
 
+// 任务创建时的精度归一：模型给的 dueAt（ISO / 中文 when / 数字毫秒）+ 用户原话 → { dueAt, precision }。
+// 口径（DSH 2026-12-07 任务页精度显示）：值本身能被 dueOf 解释（中文 when）→ 直接采信 dueAt/precision；
+// 值是 ISO/绝对时间（dueOf 解不出）→ 保留模型给的 dueAt，precision 由同一句用户原话的 dueOf 校准：
+//   minute 看 ±90 分钟是否对得上；day/slot/week 看是否落在同一个本地日历日（模型可能把「下周三」补成当天任意钟点）。
+// 对不上 → precision=null（不猜，前端按旧口径显示具体时刻，不把 09:00 当承诺时间猜成「全天」）。
+const MINUTE_TOLERANCE_MS = 90 * 60 * 1000;
+function sameLocalDay(a, b) {
+  const x = new Date(a), y = new Date(b);
+  return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+}
+export function duePlan(value, utterance = '', baseMs = Date.now()) {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  const numeric = typeof value === 'number' && Number.isFinite(value) ? value : NaN;
+  const parsedAbs = Number.isFinite(numeric) ? numeric : (raw ? Date.parse(raw) : NaN);
+  // ISO/绝对时间必须先按绝对时间解析：dueOf 会把 ISO 里的「09:00」误当中文时刻按基准日重算，
+  // 所以只有 Date.parse 解不出的中文 when 才交给 dueOf（单一来源）。
+  const fromValue = (!Number.isFinite(parsedAbs) && raw) ? dueOf(raw, baseMs) : { dueAt: null, precision: null };
+  if (fromValue.dueAt !== null) return { dueAt: fromValue.dueAt, precision: fromValue.precision };
+  const fromText = dueOf(String(utterance || ''), baseMs);
+  if (Number.isFinite(parsedAbs)) {
+    let precision = null;
+    if (fromText.dueAt !== null && fromText.precision) {
+      precision = fromText.precision === 'minute'
+        ? (Math.abs(fromText.dueAt - parsedAbs) <= MINUTE_TOLERANCE_MS ? 'minute' : null)
+        : (sameLocalDay(fromText.dueAt, parsedAbs) ? fromText.precision : null);
+    }
+    return { dueAt: parsedAbs, precision };
+  }
+  // 模型没给时间（或给了解析不了）→ 用同一句原话的 dueOf 结果（单一来源）；解不出 → null（不编造）
+  return { dueAt: fromText.dueAt, precision: fromText.dueAt !== null ? fromText.precision : null };
+}
+
 // 任务 → 最早的 dueAt（多事项取最早；全无时间 → null）
 export function dueOfTask(task) {
   const items = (task && task.result && Array.isArray(task.result.items)) ? task.result.items : [];

@@ -419,6 +419,10 @@
     "server/tomorrow/fab-judge.test.mjs",
     "server/tomorrow/episodes.test.mjs",
     "server/tomorrow/daily-100.test.mjs",
-    "server/tomorrow/relative-day-note.test.mjs"
+    "server/tomorrow/relative-day-note.test.mjs",
+    "server/tomorrow/due-precision-display.test.mjs",
+    "server/tomorrow/due-precision-store-json.test.mjs",
+    "server/tomorrow/intent-candidates-authn-gate.test.mjs",
+    "scripts/ops/demo-sync.test.mjs"
   ]
 }
