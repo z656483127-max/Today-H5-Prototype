@@ -184,3 +184,19 @@ export default function Card() { return <div className="${ROOT_CLASS}">ok</div>;
   assert.match(host, /unsafeCss\(td\.decode/);
   assert.equal(checkElement('div', { className: 'x' }), undefined);
 });
+
+test('S-1：非字符串属性值（new String / 数组 / toString 对象）不能绕过外发检查', async () => {
+  const { checkElement } = await import('./runtime/elementGuard.mjs');
+  const evil = 'https://evil.example/x';
+  const bad = [
+    ['img', { src: new String(evil) }],
+    ['img', { src: [evil] }],
+    ['img', { src: { toString: () => evil } }],
+    ['div', { style: { background: { toString: () => 'url(' + evil + ')' } } }],
+    ['div', { style: { background: ['url(' + evil + ')'] } }],
+    ['a', { href: () => evil }],
+  ];
+  for (const [t, p] of bad) assert.throws(() => checkElement(t, p), /tck: blocked/, t + ' ' + Object.keys(p));
+  // 正常用法不误伤
+  for (const [t, p] of [['div', { style: { width: 10, color: 'red' }, className: 'a' }], ['button', { onClick: () => {} }], ['div', { children: [1, 2] }]]) checkElement(t, p);
+});

@@ -128,6 +128,15 @@ export async function POST(req) {
       const { completeTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
       return completeTaskByName(session.actor, input && input.name);
     },
+    // Q2（cc 2026-12-07，按 Today）：聊天里取消 / 改时间，同样按名字唯一对上才动
+    cancelTask: async (input) => {
+      const { cancelTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return cancelTaskByName(session.actor, input && input.name);
+    },
+    rescheduleTask: async (input) => {
+      const { rescheduleTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return rescheduleTaskByName(session.actor, input && input.name, input && input.dueAt);
+    },
     // 接缝②：可视化页不再写 public/downloads（公开路径：middleware 免登录 + 自定义 server 直读），
     // 统一走受控产物层：owner 内容寻址落盘，链接仍可直接点开（受控产物层内联预览），
     // 匿名/他人账号访问一律被 owner 会话校验拦下。

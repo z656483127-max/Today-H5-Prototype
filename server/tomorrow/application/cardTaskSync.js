@@ -3,7 +3,7 @@
 //   「已处理」= 把那件任务标完成（延后中的先恢复再完成，处置状态机只允许 待处置→完成）；
 //   找回一张「已处理」的卡 = 把任务恢复到待处置；「不想看」不动任务（交给任务显著度冷却，见 taskSalience.js）。
 // 此前卡上点了「已处理」，任务页还挂着、对话里还说没办、到点照推。同步失败不影响卡片反馈本身（逐条回报 ok）。
-import { changeTaskDisposition } from './tasks.js';
+import { changeTaskDisposition, changeTaskDueAt } from './tasks.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { isOpenTask } from '../taskOpen.js';
 import { doneStatement } from '../intentRouter.js';
@@ -27,7 +27,7 @@ export async function syncCardTask(actor, feedback, change = changeTaskDispositi
 // 只能叫人去任务页点；第二天早上的卡还写着「交房租 已过期 2 天」，像没听见。
 // 只在未完成任务里按名字对：完全相同 > 一方包含另一方；对上唯一一件才动，对不上/多件都像 → 不动、把候选回给模型去问。
 const norm = (x) => String(x || '').replace(/[\s，,。.！!？?、「」“”"'（）()]/gu, '').toLowerCase();
-export async function completeTaskByName(actor, name, { list, change = changeTaskDisposition } = {}) {
+function matchOpenTask(actor, name, list) {
   const q = norm(name);
   if (!q) return { ok: false, code: 'task.name_required', message: '没说是哪件事' };
   let tasks;
@@ -36,12 +36,23 @@ export async function completeTaskByName(actor, name, { list, change = changeTas
     .map((t) => ({ t, n: norm(t.name || t.title) })).filter((x) => x.n);
   let hits = open.filter((x) => x.n === q);
   if (!hits.length) hits = open.filter((x) => x.n.includes(q) || q.includes(x.n));
+  // 口语指代（「牛奶那个提醒」→ 模型传「牛奶提醒」）：去掉指代/提醒类虚词再比一次（真机交叉验证 2026-12-07）
+  if (!hits.length) {
+    const core = q.replace(/那个|这个|那件|这件|提醒|任务|事情?|的/gu, '');
+    if (core.length >= 2) hits = open.filter((x) => x.n.includes(core));
+  }
   if (hits.length !== 1) {
     return { ok: false, code: hits.length ? 'task.ambiguous' : 'task.not_found',
-      message: hits.length ? '有好几件都像：' + hits.slice(0, 5).map((x) => '「' + (x.t.name || x.t.title) + '」').join('、') + '，问他是哪件' : '未完成任务里没有「' + name + '」，别标，也别说已标',
+      message: hits.length ? '有好几件都像：' + hits.slice(0, 5).map((x) => '「' + (x.t.name || x.t.title) + '」').join('、') + '，问他是哪件' : '未完成任务里没有「' + name + '」，别动，也别说已改',
       candidates: hits.slice(0, 5).map((x) => x.t.name || x.t.title) };
   }
-  const task = hits[0].t;
+  return { ok: true, task: hits[0].t };
+}
+
+export async function completeTaskByName(actor, name, { list, change = changeTaskDisposition } = {}) {
+  const m = matchOpenTask(actor, name, list);
+  if (!m.ok) return m;
+  const task = m.task;
   try {
     let res = await change(actor, task.id, 'complete');
     if (res?.status === 409) { await change(actor, task.id, 'restore'); res = await change(actor, task.id, 'complete'); }
@@ -49,6 +60,37 @@ export async function completeTaskByName(actor, name, { list, change = changeTas
     return { ok: true, taskId: task.id, name: task.name || task.title };
   } catch (e) {
     return { ok: false, code: 'task.complete_failed', message: '没标成：' + String((e && e.message) || e).slice(0, 120) };
+  }
+}
+
+// Q2（cc 2026-12-07，按 Today：对话里就能取消 / 改时间）：和标完成同一套"按名字唯一对上才动"。改时间任务页能再改；取消是终态（taskDisposition：cancel 不可 restore），回执如实说。
+export async function cancelTaskByName(actor, name, { list, change = changeTaskDisposition } = {}) {
+  const m = matchOpenTask(actor, name, list);
+  if (!m.ok) return m;
+  const task = m.task;
+  try {
+    let res = await change(actor, task.id, 'cancel');
+    if (res?.status === 409) { await change(actor, task.id, 'restore'); res = await change(actor, task.id, 'cancel'); }
+    if (res?.status !== 200) return { ok: false, code: 'task.cancel_failed', message: '没取消成：' + (res?.body?.message || '状态不允许') };
+    return { ok: true, taskId: task.id, name: task.name || task.title };
+  } catch (e) {
+    return { ok: false, code: 'task.cancel_failed', message: '没取消成：' + String((e && e.message) || e).slice(0, 120) };
+  }
+}
+
+export async function rescheduleTaskByName(actor, name, dueAt, { list, reschedule = changeTaskDueAt, now = Date.now() } = {}) {
+  const ms = typeof dueAt === 'number' ? dueAt : Date.parse(String(dueAt || ''));
+  if (!Number.isFinite(ms)) return { ok: false, code: 'task.due_required', message: '没说改到什么时候，问他具体时间' };
+  if (ms < now - 60000) return { ok: false, code: 'task.due_past', message: '这个时间已经过去了，跟他确认一下' };
+  const m = matchOpenTask(actor, name, list);
+  if (!m.ok) return m;
+  const task = m.task;
+  try {
+    const res = reschedule(actor, task.id, { dueAt: ms, expectedVersion: Number(task.version) || 1 });
+    if (res?.status !== 200) return { ok: false, code: 'task.reschedule_failed', message: '没改成：' + (res?.body?.message || '状态不允许') };
+    return { ok: true, taskId: task.id, name: task.name || task.title, dueAt: ms };
+  } catch (e) {
+    return { ok: false, code: 'task.reschedule_failed', message: '没改成：' + String((e && e.message) || e).slice(0, 120) };
   }
 }
 

@@ -47,12 +47,20 @@ export function unsafeCss(text) {
 // hostOnly=false：组件元素（<Action action="chat.composer.fill">）的 URL 名属性是组件自己的参数，不是 DOM 属性，只查样式。
 export function unsafeValue(key, value, { host = true } = {}) {
   const k = String(key).toLowerCase();
+  // S-1（DSH 审核）：非字符串值会被 React 字符串化后落进 DOM——new String(url)、[url]、{toString(){…}} 都能绕开字符串检查。
+  // 宿主元素上，除 children/style/事件回调/ref 外，属性值只许原始类型；样式值同理只许 string/number。
+  if (host && value !== null && (typeof value === 'object' || typeof value === 'symbol') && k !== 'children' && k !== 'style') return true;
+  if (host && typeof value === 'function' && !/^on/.test(k)) return true;
   if (typeof value === 'string') {
     if (host && URL_SET.has(k) && value.trim() && !SAFE_URL.test(value)) return true;
     if (/url|image-set|@import|\\/i.test(value) && /\(|@/.test(value) && unsafeCss(value)) return true;
   }
   if (k === 'style' && value && typeof value === 'object') {
-    for (const v of Object.values(value)) if (typeof v === 'string' && unsafeCss(v)) return true;
+    if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) return true;
+    for (const v of Object.values(value)) {
+      if (v !== null && v !== undefined && typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') return true;
+      if (typeof v === 'string' && unsafeCss(v)) return true;
+    }
   }
   return false;
 }
@@ -69,8 +77,8 @@ export function checkElement(type, props) {
     if (proto !== Object.prototype && proto !== null) throw blocked('props prototype');
     for (const k of Reflect.ownKeys(props)) {
       if (typeof k !== 'string') continue;
-      if (unsafeValue(k, props[k], { host: typeof type === 'string' })) throw blocked('external url in ' + k);
       if (PROPS.has(k) || FORBIDDEN_PAYLOAD_KEYS.includes(k)) throw blocked('prop ' + k);
+      if (unsafeValue(k, props[k], { host: typeof type === 'string' })) throw blocked('external url in ' + k);
       // 字符串型事件属性（onerror="…"）：React 本身会忽略，这里再拦一次，宁严勿漏
       if (typeof type === 'string' && /^on/i.test(k) && typeof props[k] === 'string') throw blocked('prop ' + k);
     }

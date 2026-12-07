@@ -59,3 +59,16 @@ test('接线：runChat 在回复落盘后记承诺并发 memory.updated(via=agen
   assert.ok(i > 0 && j > i, '在回复保存、turn.completed 之后');
   assert.match(src.slice(i, j + 300), /mode !== 'rule'[\s\S]*via: 'agent_commitment'/);
 });
+
+test('M-1：同一承诺换个说法不重复堆积；不同承诺照常写', async () => {
+  const { sameCommitment } = await import('./application/agentCommitments.js');
+  assert.equal(sameCommitment('我答应过：以后先给结论，短说', '以后我先给结论，再按需展开'), true);
+  assert.equal(sameCommitment('以后先给结论', '以后都叫你小林'), false);
+  const actor = 'commit-m1';
+  const a = rememberCommitment(actor, '以后回答简短点', '好，以后先给结论，短说。');
+  const b = rememberCommitment(actor, '以后简短点', '好的，以后我先给结论，短一点说。');
+  const c = rememberCommitment(actor, '以后叫我小林', '好的，以后我都这么叫你小林。');
+  assert.equal(a.op, 'create'); assert.equal(b.op, 'duplicate'); assert.equal(b.factId, a.factId); assert.equal(c.op, 'create');
+  const items = createMemoryStore().list({ actor, scope: 'global' }).items.filter((f) => f.subject === 'agent');
+  assert.equal(items.length, 2);
+});

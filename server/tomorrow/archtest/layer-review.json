@@ -1355,7 +1355,7 @@
     "layer": 4,
     "responsibility": "// 卡片反馈 → 任务处置（cc 2026-12-06）【应用服务 L4】。",
     "evidenceLine": 6,
-    "evidence": "import { changeTaskDisposition } from './tasks.js';"
+    "evidence": "import { changeTaskDisposition, changeTaskDueAt } from './tasks.js';"
   },
   {
     "file": "server/tomorrow/chat/digest.js",

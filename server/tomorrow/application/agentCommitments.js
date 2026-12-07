@@ -33,11 +33,24 @@ export function commitmentFrom(userText, replyText) {
   return s;
 }
 
+// M-1（DSH 审核）：真模型每次措辞略不同（「以后先给结论」「以后我先给结论，再展开」），逐字去重拦不住 → 堆积。
+// 口径：与已有承诺的字二元组 Dice ≥ 0.55 视为同一承诺，不再写（保留最早那条，回执按 duplicate）。
+const grams = (t) => { const s = String(t).replace(/^我答应过：/, '').replace(/[\s，,。！!；;、我咱]/g, ''); const g = new Set(); for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2)); return g; };
+export function sameCommitment(a, b) {
+  const x = grams(a); const y = grams(b);
+  if (!x.size || !y.size) return false;
+  let n = 0; for (const g of x) if (y.has(g)) n++;
+  return (2 * n) / (x.size + y.size) >= 0.55;
+}
+
 export function rememberCommitment(actor, userText, replyText, { store = null } = {}) {
   const body = commitmentFrom(userText, replyText);
   if (!body) return null;
   try {
     const mem = store || createMemoryStore();
+    const listed = mem.list({ actor, scope: 'global' });
+    const prior = (listed && listed.ok ? listed.items : []).find((f) => f && f.subject === 'agent' && sameCommitment(f.text, body));
+    if (prior) return { factId: prior.factId, text: prior.text, op: 'duplicate' };
     const saved = mem.save(actor, { text: '我答应过：' + body, subject: 'agent', scope: 'global', certainty: 'stated', source: COMMITMENT_SOURCE });
     if (!saved || !saved.ok || !saved.fact) return null;
     return { factId: saved.fact.factId, text: saved.fact.text, op: saved.duplicate ? 'duplicate' : 'create' };

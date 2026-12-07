@@ -7,6 +7,17 @@ import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 
 const activeTurns = new Set();
 
+// 任务草案占位（application/plans.js 写的「行动草案：X」）不是助手说过的话：原样进历史，真模型会照抄格式——
+// 交叉验证实测：建过两件任务后说「取消明天的面试」，模型回「行动草案：取消面试」，既没调工具也没回话（cc 2026-12-07）。
+// 进模型前改写成一句事实陈述；存储与前端展示不变。
+export function planEcho(item) {
+  const text = String((item && item.text) || '');
+  if (!item || item.role !== 'assistant' || !item.planRunId) return text;
+  const title = text.replace(/^行动草案[：:]\s*/u, '').trim() || '一件事';
+  // 写成一句自然的回执（模型照这个口吻说话没问题），不用括号旁白——真机二测：括号旁白也会被照抄。
+  return '好，「' + title + '」我收成任务草案了，你点确认就建成任务。';
+}
+
 function countTokens(actor, model, usage) {
   try {
     recordUsage({ actor, kind: 'chat', model: model.model || model.name || '',
@@ -37,7 +48,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     return fail('chat.turn_superseded', '这轮之后已有新消息，请重新发送', 409);
   }
   const history = read.items.filter((item) => item.seq < seq && item.mode !== 'mock').reverse()
-    .map((item) => ({ role: item.role, content: item.text }));
+    .map((item) => ({ role: item.role, content: planEcho(item) }));
   history.push({ role: 'user', content: text });
   // M1 对话压缩：窗口外的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;

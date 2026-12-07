@@ -12,7 +12,7 @@ import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
 import { computeBudget, fitInputBudget } from '../../ports/contextBudget.js';
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
-import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -589,10 +589,15 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const earlierText = earlier && typeof earlier.text === 'string' ? earlier.text.trim() : '';
   const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).replace(/\s+/g, ' ').slice(0, 80) +
     '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
-  const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice].filter(Boolean).join('\n\n');
+  // Q1（cc 2026-12-07）：候选提示一个会话只说一次——本会话助手已说过「候选/记忆页确认」，后面的顺口信息只自然接话。
+  const candidateSaid = !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
+  const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话。' : '';
+  const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
-  const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid;
+  // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
+  const changeSaid = !!(taskText && lastUser && changeStatement(lastUser.content));
+  const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid || changeSaid;
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];

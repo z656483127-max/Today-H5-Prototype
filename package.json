@@ -408,6 +408,8 @@
     "server/tomorrow/agent-commitment.test.mjs",
     "server/tomorrow/nightly-digest.test.mjs",
     "server/tomorrow/nightly-authn-gate.test.mjs",
-    "server/tomorrow/nightly-inference-confirm.test.mjs"
+    "server/tomorrow/nightly-inference-confirm.test.mjs",
+    "server/tomorrow/candidate-once.test.mjs",
+    "server/tomorrow/chat-task-change.test.mjs"
   ]
 }
