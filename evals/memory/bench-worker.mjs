@@ -1,0 +1,75 @@
+// 记忆基准·单题单次执行器（cc 2026-12-07，S0）。由 run-memory-bench.mjs 以子进程调用：一题一进程、一个全新数据目录，互不串。
+// 走真实聊天路由（app/api/chat/route.js POST，真 DeepSeek），时钟按题目里的 at 拨动（只在本进程内替换 Date）。
+// 输入：argv[2] = 题目 JSON；输出：stdout 最后一行 JSON { answer, turns }。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { registerHooks } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const c = JSON.parse(process.argv[2]);
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'membench-'));
+const actor = 'membench-owner';
+Object.assign(process.env, {
+  TZ: 'Asia/Shanghai', STORE_BACKEND: 'json', STORE_DATA_DIR: path.join(dir, 'store'), LEGACY_STORE_DIR: path.join(dir, 'legacy'),
+  TOMORROW_MEMORY_PATH: path.join(dir, 'memory.json'), TOMORROW_MESSAGES_PATH: path.join(dir, 'messages.json'),
+  TOMORROW_STATE_PATH: path.join(dir, 'state.json'), P5_STORE_PATH: path.join(dir, 'p5.sqlite'),
+  TOMORROW_DEMO_ACTOR: actor, P5_SESSION_SECRET: 'membench', TOMORROW_DEMO_SESSION: '1', SCHEDULER_ENABLED: '0',
+  REAL_MODEL_ENABLED: '1', TOMORROW_EXTRACT_MODEL: process.env.TOMORROW_EXTRACT_MODEL ?? '1',
+});
+
+// 可拨时钟：Date.now() / new Date() 都按偏移走（只影响本进程）
+const RealDate = Date;
+let offset = 0;
+class ShiftDate extends RealDate {
+  constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + offset); }
+  static now() { return RealDate.now() + offset; }
+}
+globalThis.Date = ShiftDate;
+// 拨钟后会话凭证要按新时钟重签（否则跨天的题被 demo.unauthorized:expired 挡住——跑分器自身缺陷，交叉验证时发现）
+const setClock = (iso) => { offset = RealDate.parse(iso) - RealDate.now(); if (typeof issueSession === 'function') token = issueSession(actor); };
+
+const hook = registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec === 'next/server') return { url: pathToFileURL(path.join(root, 'node_modules', 'next', 'server.js')).href, shortCircuit: true };
+    if (spec.startsWith('@/')) {
+      const base = path.join(root, spec.slice(2));
+      for (const f of [base, base + '.js', path.join(base, 'index.js')]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return { url: pathToFileURL(f).href, shortCircuit: true };
+    }
+    return next(spec, ctx);
+  },
+});
+
+var { issueSession } = await import(pathToFileURL(path.join(root, 'server/p5/auth.js')).href);
+const { POST } = await import(pathToFileURL(path.join(root, 'app/api/chat/route.js')).href);
+let token = issueSession(actor);
+let n = 0;
+async function say(conversationId, text) {
+  const res = await POST(new Request('http://local/api/chat', {
+    method: 'POST', headers: { 'x-p5-session': token, 'content-type': 'application/json', 'x-requested-with': 'fetch' },
+    body: JSON.stringify({ text, conversationId, turnId: 't' + (++n) }),
+  }));
+  const raw = await res.text();
+  const out = raw.split('\n\n').filter(Boolean).map((chunk) => { const [t, d] = chunk.split('\n'); try { return [t.slice(7), JSON.parse(d.slice(6))]; } catch { return [t, null]; } });
+  if (process.env.MEMBENCH_DEBUG) console.error('EVENTS', text, JSON.stringify(out.map(([k, d]) => [k, d && (d.code || d.message || d.delta || '')])).slice(0, 800));
+  const msg = out.filter(([k]) => k === 'message.delta').map(([, d]) => d.delta).join('');
+  if (msg) return msg;
+  // 没有流式正文：可能是反问卡 / 规则回执 / 失败——把可读内容带出来，判分时如实算错
+  const other = out.find(([k, d]) => d && (k === 'ask.created' || k === 'turn.failed' || k === 'turn.completed') && (d.text || d.message || (d.ask && d.ask.question)));
+  return other ? '[' + other[0] + '] ' + (other[1].text || other[1].message || other[1].ask.question) : '';
+}
+
+const log = [];
+let conv = 'main';
+for (const [i, s] of c.sessions.entries()) {
+  setClock(s.at);
+  conv = 's' + i;
+  for (const t of s.turns) { log.push({ u: t, a: await say(conv, t) }); }
+  await new Promise((r) => setTimeout(r, 1500)); // 让异步记忆抽取落盘
+}
+setClock(c.question.at);
+const answer = await say(c.question.newSession ? 'q' : conv, c.question.text);
+hook.deregister();
+console.log(JSON.stringify({ answer, turns: log }));
+process.exit(0);

@@ -45,3 +45,13 @@ test('整段会话进窗口：120 条历史全部带上（此前只取最近 11 
   assert.ok(turn.history[0].content.includes('小满'), '第 1 句还在原文历史里');
   assert.equal(turn.earlier, null);
 });
+
+test('时间锚点：不是今天说的用户话标「[M月D日 周X]」，今天的、助手的不标', async () => {
+  const { dayTag } = await import('./chat/turn.js');
+  const now = Date.parse('2026-12-08T09:00:00+08:00');
+  assert.equal(dayTag({ role: 'user', ts: '2026-12-01T10:00:00+08:00' }, now), '[12月1日 周二] ');
+  assert.equal(dayTag({ role: 'user', ts: Date.parse('2026-12-01T10:00:00+08:00') }, now), '[12月1日 周二] ');
+  assert.equal(dayTag({ role: 'user', ts: '2026-12-08T08:00:00+08:00' }, now), '');
+  assert.equal(dayTag({ role: 'assistant', ts: '2026-12-01T10:00:00+08:00' }, now), '');
+  assert.equal(dayTag({ role: 'user' }, now), '');
+});

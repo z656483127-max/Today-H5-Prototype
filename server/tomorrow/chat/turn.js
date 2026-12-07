@@ -10,6 +10,20 @@ const activeTurns = new Set();
 // 任务草案占位（application/plans.js 写的「行动草案：X」）不是助手说过的话：原样进历史，真模型会照抄格式——
 // 交叉验证实测：建过两件任务后说「取消明天的面试」，模型回「行动草案：取消面试」，既没调工具也没回话（cc 2026-12-07）。
 // 进模型前改写成一句事实陈述；存储与前端展示不变。
+// S2 时间推理（cc 2026-12-07，记忆基准交叉验证发现）：整段会话进窗口后，几天前说的「下周三」和今天在模型眼里没有区别——
+// 真机 5 次里 3 次按今天推成 12-16（应为说话那天的下周三 12-09）。对标 Mem0 时间推理 / Today 历史带时间：
+// 不是今天说的用户话，前面标上「[12月1日 周二]」，相对时间就有了锚点。只进模型副本，不改存储与前端。
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+export function dayTag(item, nowMs = Date.now()) {
+  if (!item || item.role !== 'user') return '';
+  const raw = item.ts ?? item.createdAt;
+  const at = typeof raw === 'number' ? raw : Date.parse(raw || '');
+  if (!Number.isFinite(at)) return '';
+  const d = new Date(at); const n = new Date(nowMs);
+  if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return '';
+  return '[' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] + '] ';
+}
+
 export function planEcho(item) {
   const text = String((item && item.text) || '');
   if (!item || item.role !== 'assistant' || !item.planRunId) return text;
@@ -69,7 +83,8 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     const len = String(item.text || '').length;
     if (!overflow.length && used + len <= cap) { kept.push(item); used += len; } else overflow.push(item);
   }
-  const history = kept.reverse().map((item) => ({ role: item.role, content: planEcho(item) }));
+  const nowMs = Date.now();
+  const history = kept.reverse().map((item) => ({ role: item.role, content: dayTag(item, nowMs) + planEcho(item) }));
   history.push({ role: 'user', content: text });
   // M1 对话压缩：放不进窗口的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;
