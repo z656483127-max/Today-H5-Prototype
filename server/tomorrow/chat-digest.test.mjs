@@ -10,6 +10,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-digest-'));
 process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
 process.env.TOMORROW_MEMORY_PATH = path.join(dir, 'memory.json');
 process.env.STORE_DATA_DIR = dir;
+// S1 扩容后窗口默认 200k、整段会话进窗口；本文件验"放不进窗口的旧轮 → 前情"，钉小窗口 + 长回复把旧轮挤出去（cc 2026-12-07）
+process.env.TOMORROW_CHAT_CONTEXT_WINDOW = '16000';
 
 const { buildEarlierDigest, DIGEST_MAX_CHARS } = await import('./chat/digest.js');
 const { createMessageStore } = await import('./messageStore.js');
@@ -47,14 +49,14 @@ test('纯函数：空 / 全寒暄 → 无摘要', () => {
   assert.equal(buildEarlierDigest([{ role: 'user', content: '嗯' }, { role: 'user', content: 'ok' }]).text, '');
 });
 
-test('链路：第 1 轮说的事到第 15 轮仍在 system 前情里（窗口 10 条之外）', () => {
+test('链路：第 1 轮说的事放不进窗口时，到第 15 轮仍在 system 前情里', () => {
   const actor = 'digest-owner';
   const store = createMessageStore();
   const turns = ['我女儿叫小满，下个月六号过生日', '帮我想想周末去哪', '天气怎么样', '晚饭吃什么', '最近有点累',
     '推荐本书', '想学游泳', '车该保养了', '下周开会多', '有没有好听的歌', '明早要早起', '健身计划', '记账习惯', '看什么电影'];
   for (const [i, t] of turns.entries()) {
     assert.ok(store.append({ actor, id: 'u' + i, role: 'user', text: t }).ok);
-    assert.ok(store.append({ actor, id: 'a' + i, role: 'assistant', text: '收到：' + t, mode: 'real' }).ok);
+    assert.ok(store.append({ actor, id: 'a' + i, role: 'assistant', text: '收到：' + t + '。'.repeat(1500), mode: 'real' }).ok);
   }
   const turn = openChatTurn({ actor, turnId: 'turn15', text: '给她准备什么礼物好？', signal: new AbortController().signal });
   assert.equal(turn.ok, true, JSON.stringify(turn));

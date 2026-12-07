@@ -2,7 +2,7 @@ import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
 import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
-import { generateReply } from './reply.js';
+import { generateReply, historyCharCap } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 
 const activeTurns = new Set();
@@ -10,6 +10,20 @@ const activeTurns = new Set();
 // 任务草案占位（application/plans.js 写的「行动草案：X」）不是助手说过的话：原样进历史，真模型会照抄格式——
 // 交叉验证实测：建过两件任务后说「取消明天的面试」，模型回「行动草案：取消面试」，既没调工具也没回话（cc 2026-12-07）。
 // 进模型前改写成一句事实陈述；存储与前端展示不变。
+// S2 时间推理（cc 2026-12-07，记忆基准交叉验证发现）：整段会话进窗口后，几天前说的「下周三」和今天在模型眼里没有区别——
+// 真机 5 次里 3 次按今天推成 12-16（应为说话那天的下周三 12-09）。对标 Mem0 时间推理 / Today 历史带时间：
+// 不是今天说的用户话，前面标上「[12月1日 周二]」，相对时间就有了锚点。只进模型副本，不改存储与前端。
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+export function dayTag(item, nowMs = Date.now()) {
+  if (!item || item.role !== 'user') return '';
+  const raw = item.ts ?? item.createdAt;
+  const at = typeof raw === 'number' ? raw : Date.parse(raw || '');
+  if (!Number.isFinite(at)) return '';
+  const d = new Date(at); const n = new Date(nowMs);
+  if (d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate()) return '';
+  return '[' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] + '] ';
+}
+
 export function planEcho(item) {
   const text = String((item && item.text) || '');
   if (!item || item.role !== 'assistant' || !item.planRunId) return text;
@@ -40,26 +54,51 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const assistantId = 'assistant-' + turnId;
   const seq = user.item.seq;
   const read = store.list({
-    ...scope, cursor: seq > 1 ? seq + ':' + seq : undefined, limit: 11, missing: [assistantId], includeTaskTurns: process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT === '1',
+    ...scope, cursor: seq > 1 ? seq + ':' + seq : undefined, limit: MESSAGE_PAGE_LIMIT, missing: [assistantId], includeTaskTurns: process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT === '1',
   });
   if (!read.ok) return fail(read.code, read.message, 503);
+  // S1 上下文扩容（cc 2026-12-07，对标 Today：整段会话进窗口）：此前每轮只取最近 11 条，其余压成前情摘要。
+  // 现在按页往前读，直到读完或原文量到窗口能装的上限（输入预算按 0.6 token/字折算）。
+  // 上限内的原文整段进历史；超出上限的部分（含再往前一页）压成「前情」——不再有"既不在窗口、也不在摘要"的消息。
   const replay = read.missingItems.find((item) => item.role === 'assistant');
   if (!replay && seq < user.highWatermark) {
     return fail('chat.turn_superseded', '这轮之后已有新消息，请重新发送', 409);
   }
-  const history = read.items.filter((item) => item.seq < seq && item.mode !== 'mock').reverse()
-    .map((item) => ({ role: item.role, content: planEcho(item) }));
+  const cap = historyCharCap();
+  const items = [...read.items];
+  let tail = read;
+  let collected = items.reduce((n, it) => n + String(it.text || '').length, 0);
+  for (let pages = 1; tail.hasMore && tail.nextCursor && collected < cap && pages < 400; pages++) {
+    const more = store.list({ ...scope, cursor: tail.nextCursor, limit: MESSAGE_PAGE_LIMIT });
+    if (!more.ok) break;
+    items.push(...more.items);
+    collected += more.items.reduce((n, it) => n + String(it.text || '').length, 0);
+    tail = more;
+  }
+  const usable = items.filter((item) => item.seq < seq && item.mode !== 'mock'); // 新→旧
+  const kept = [];
+  const overflow = [];
+  let used = String(text || '').length;
+  for (const item of usable) {
+    const len = String(item.text || '').length;
+    if (!overflow.length && used + len <= cap) { kept.push(item); used += len; } else overflow.push(item);
+  }
+  const nowMs = Date.now();
+  const history = kept.reverse().map((item) => ({ role: item.role, content: dayTag(item, nowMs) + planEcho(item) }));
   history.push({ role: 'user', content: text });
-  // M1 对话压缩：窗口外的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
+  // M1 对话压缩：放不进窗口的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;
-  if (!replay && read.hasMore && read.nextCursor) {
+  if (!replay && (overflow.length || (tail.hasMore && tail.nextCursor))) {
     try {
-      const older = store.list({ ...scope, cursor: read.nextCursor, limit: Math.min(DIGEST_SOURCE_LIMIT, MESSAGE_PAGE_LIMIT) });
-      if (older.ok) {
-        const digest = buildEarlierDigest(older.items.filter((item) => item.mode !== 'mock').reverse()
-          .map((item) => ({ role: item.role, content: item.text })));
-        if (digest.text) earlier = { ...digest, sourceMore: !!older.hasMore };
+      let source = overflow.slice(0, DIGEST_SOURCE_LIMIT);
+      let sourceMore = overflow.length > DIGEST_SOURCE_LIMIT;
+      if (source.length < DIGEST_SOURCE_LIMIT && tail.hasMore && tail.nextCursor) {
+        const older = store.list({ ...scope, cursor: tail.nextCursor, limit: Math.min(DIGEST_SOURCE_LIMIT - source.length, MESSAGE_PAGE_LIMIT) });
+        if (older.ok) { source = source.concat(older.items.filter((item) => item.mode !== 'mock')); sourceMore = !!older.hasMore; }
+        else sourceMore = true;
       }
+      const digest = buildEarlierDigest(source.reverse().map((item) => ({ role: item.role, content: item.text })));
+      if (digest.text) earlier = { ...digest, sourceMore };
     } catch { earlier = null; }
   }
 

@@ -9,7 +9,9 @@ import { buildGapAsks } from '../application/askUser.js';
 import { v2ToLegacyAsks } from '../contracts/askCardV2.js';
 import { trackTaskGaps } from '../application/gapDetect.js';
 import { fitChatContext, fitToolFollowUp } from '../memory/chatContext.js';
-import { computeBudget, fitInputBudget } from '../../ports/contextBudget.js';
+import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/contextBudget.js';
+// 会话原文读取上限（字）：窗口输入预算按 0.6 token/字折算；turn.js 据此往前翻页（不跨层直连 ports）
+export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
@@ -167,6 +169,8 @@ export function unbackedActionClaim(text) {
   for (const m of s.matchAll(re)) {
     const before = s.slice(Math.max(0, m.index - 6), m.index);
     if (/(不能|不会|没法|没有|没|别|不|说了|假装|如果|要是)[^，。！？]*$/u.test(before)) continue;
+    // 主语是他（「你在任务页撤了还是…」）不是我方声明（cc 2026-12-07 长上下文真机：回顾历史时被误更正）
+    if (/(?:你|您)[^，。！？]{0,6}$/u.test(s.slice(Math.max(0, m.index - 8), m.index))) continue;
     return m[0];
   }
   return null;
@@ -437,8 +441,8 @@ export function buildToolBackfill(decision, notes) {
 // 回填后的消息窗重新过输入预算（与 fitChatContext 同一口径：system 永留、按 user 轮边界从旧到新裁）。
 // 最新一轮（含全部工具回填）超预算 → 显式失败，绝不静默截断工具结果。
 function fitLoopDecision(messages) {
-  const { inputBudget } = computeBudget();
-  const fit = fitInputBudget({ messages, inputBudget });
+  const { inputBudget } = chatBudget();
+  const fit = fitInputBudget({ messages, inputBudget, tokensOf: estimateTextTokens });
   if (!fit.ok) return { ok: false, code: fit.code };
   return { ok: true, messages: fit.trimmed };
 }
@@ -636,6 +640,19 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   }
   if (!context.ok) {
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
+  }
+  // S1 大窗口副作用（cc 2026-12-07 真机）：整段会话进窗口后，历史里几十条旧的「我改不了，去任务页」会被模型当范例照抄，
+  // 首条 system 里的引导离得太远压不住。DeepSeek 只认第一条 system，故把本轮必须执行的指令贴在最新一条用户消息后面
+  // （只进发给模型的副本，不落库、不改前端显示）。只在改任务 / 办完了这两类"必须调工具"的轮次加。
+  const turnReminder = [changeGuide, doneGuide].filter(Boolean).join(' ');
+  if (turnReminder && Array.isArray(context.messages)) {
+    for (let i = context.messages.length - 1; i >= 0; i--) {
+      const m = context.messages[i];
+      if (m && m.role === 'user' && typeof m.content === 'string') {
+        context.messages[i] = { ...m, content: m.content + '\n\n（系统提醒，只对这一轮：' + turnReminder + '）' };
+        break;
+      }
+    }
   }
   /* A-K7：歧义反问不依赖 TOMORROW_CHAT_RULE_CLARIFICATIONS 开关——判断不了就必须先问，绝不硬走。 */
   const rule = (questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1') ||

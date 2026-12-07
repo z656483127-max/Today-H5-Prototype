@@ -780,6 +780,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_CONTEXT_WINDOW",
+      "category": "runtime",
+      "default": "200000",
+      "description": "聊天上下文窗口 token 数（默认 200000 = Today 同档；DeepSeek 实测 893k 可收，上限 800000）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_HANDOFF",
       "category": "feature-flag",
       "default": "0",

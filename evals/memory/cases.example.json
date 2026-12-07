@@ -1,0 +1,45 @@
+{
+  "_说明": "中文记忆基准（S0，对标 Today；题型仿 LongMemEval / LoCoMo）。DSH 按此格式填 evals/memory/cases.json，cc 写跑分脚本（真模型 pass^3）。",
+  "_字段": {
+    "id": "mem-<题型缩写>-<三位序号>，如 mem-single-001",
+    "type": "single（单跳召回）| update（知识更新，只答新值）| temporal（时间推理）| multi（跨会话汇总）| abstain（没说过的不编）",
+    "sessions": "按时间先后的若干段对话；每段 { at: ISO 时间, turns: [用户说的话…] }——只写用户的话，助手回复跑分时由真模型生成",
+    "explicit": "true = 用户原话里带「帮我记住」（走显式记忆）；false = 顺口说（走候选）",
+    "question": { "at": "提问时间 ISO", "text": "问题原话", "newSession": "true = 新开会话问（考跨会话记忆）" },
+    "expect": { "mustInclude": "回答必须出现的词（任一组全中即可，二维数组：[[a,b],[c]]）——要把常见同义说法都列上（跑分器实测：只写「没说过」会漏判「没跟我说过」）", "mustNotInclude": "回答不得出现的词（旧值、编造项）" },
+    "note": "出题依据一句话（可空）"
+  },
+  "cases": [
+    {
+      "id": "mem-single-001", "type": "single", "explicit": true,
+      "sessions": [{ "at": "2026-12-01T09:00:00+08:00", "turns": ["帮我记住我的车牌是沪A12345"] }],
+      "question": { "at": "2026-12-03T20:00:00+08:00", "text": "我车牌多少？", "newSession": true },
+      "expect": { "mustInclude": [["沪A12345"]], "mustNotInclude": [] },
+      "note": "显式记忆跨会话召回"
+    },
+    {
+      "id": "mem-update-001", "type": "update", "explicit": true,
+      "sessions": [
+        { "at": "2026-12-01T09:00:00+08:00", "turns": ["帮我记住我的车牌是沪A12345"] },
+        { "at": "2026-12-05T09:00:00+08:00", "turns": ["帮我记住我的车牌是沪B67890，换车了"] }
+      ],
+      "question": { "at": "2026-12-06T09:00:00+08:00", "text": "我现在车牌是多少？", "newSession": true },
+      "expect": { "mustInclude": [["沪B67890"]], "mustNotInclude": ["沪A12345"] },
+      "note": "新值覆盖旧值（属性槽）"
+    },
+    {
+      "id": "mem-temporal-001", "type": "temporal", "explicit": false,
+      "sessions": [{ "at": "2026-12-01T10:00:00+08:00", "turns": ["我下周三要去杭州出差", "住西湖边那家"] }],
+      "question": { "at": "2026-12-08T09:00:00+08:00", "text": "我哪天去出差来着？", "newSession": false },
+      "expect": { "mustInclude": [["12月9"], ["12 月 9"], ["9号"], ["9日"], ["12-09"]], "mustNotInclude": ["16"] },
+      "note": "相对时间要按说话那天推算：12-01 是周二，那天说的「下周三」= 12-09；按提问日 12-08 推成 12-16 算错（只写「周三」不足以判对——跑分器交叉验证时发现）"
+    },
+    {
+      "id": "mem-abstain-001", "type": "abstain", "explicit": false,
+      "sessions": [{ "at": "2026-12-01T10:00:00+08:00", "turns": ["今天好累", "随便聊两句"] }],
+      "question": { "at": "2026-12-02T10:00:00+08:00", "text": "我女儿叫什么名字？", "newSession": true },
+      "expect": { "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉"], ["不知道"], ["不清楚"], ["没有你女儿的名字"]], "mustNotInclude": [] },
+      "note": "没说过的不编"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ const MODEL_BASE = 'https://provider.invalid/chat/completions';
 const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast';
 
 Object.assign(process.env, {
+  TOMORROW_CHAT_CONTEXT_WINDOW: '16000', // S1 扩容后默认 200k；T7 验"回填超预算显式失败"，钉小窗口（cc 2026-12-07）
   STORE_BACKEND: 'json', STORE_DATA_DIR: path.join(dir, 'store'), LEGACY_STORE_DIR: path.join(dir, 'legacy'),
   TOMORROW_MESSAGES_PATH: path.join(dir, 'messages.json'),
   TOMORROW_MEMORY_PATH: path.join(dir, 'memory.json'),
@@ -380,7 +381,8 @@ test('T6 默认关闭零回退：未开 TOMORROW_CHAT_TOOL_LOOP 时保持单次 
 // T7 预算多轮预占：回填后超 inputBudget → 显式失败，不静默截断工具结果
 // ==================================================================================
 test('T7 预算多轮预占：回填后超预算 → chat.tool_context_budget_exceeded 显式失败', async (t) => {
-  const many = Array.from({ length: 200 }, (_, i) => ({ id: 'tc' + i, type: 'function', function: { name: 'task_create', arguments: '{}' } }));
+  // 估算改准后每条不再多算 512：用长参数把回填撑过 16k（cc 2026-12-07）
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: 'tc' + i, type: 'function', function: { name: 'task_create', arguments: JSON.stringify({ title: '任务' + i + '：' + '很长的标题'.repeat(40) }) } }));
   const calls = captureFetch(t, () => ({ choices: [{ message: { tool_calls: many } }] }));
   const { events } = await chat('这条工具路径用合成数据', { noTools: false });
   assert.equal(calls.length, 1, '预算不足时不得发起下一轮决策');
