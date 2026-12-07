@@ -1,4 +1,4 @@
-﻿# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
+# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
 # 用途：把"DSH 手动映射"变成"脚本映射"——任何人跑这一个脚本，效果和我手动做的一样。
 # 用法：
 #   .\sync-demo.ps1                # 只同步 + 提示需要 build/重启
@@ -138,6 +138,22 @@ if ($buildCode -ne 0) {
   exit 1
 }
 Say 'build 成功'
+
+# ---- build 完整性校验（2026-12-06 agent-85：防 .next 半成品 → 3803 ENOENT）----
+# 背景：多次 kill/build 中断会留下缺 chunks / prerender-manifest 的 .next，重启后 3803 直接起不来。
+# 规则：BUILD_ID 非空 + server/chunks 非空 + 关键 manifest 齐全可解析 + app/static 产物非空；
+#       不完整 = exit 1，不重启、不上线（清 .next 后全量重建）。
+$NODE = 'D:\node.exe'
+if (-not (Test-Path $NODE)) { $NODE = 'node' }
+$verifier = Join-Path $SRC 'scripts\ops\verify-build.cjs'
+if (-not (Test-Path $verifier)) { Say ('❌ 缺少 build 完整性校验器（拒绝半成品上线）: ' + $verifier); exit 1 }
+Say '校验 build 完整性（BUILD_ID / server-chunks / 关键 manifest）...'
+& $NODE $verifier $DST
+if ($LASTEXITCODE -ne 0) {
+  Say '❌ build 产物不完整（见上方 [FAIL]）——不重启 3803、不发布半成品；清 .next 后重跑本脚本'
+  exit 1
+}
+Say 'build 完整性校验通过'
 
 # ---- 重启 3803 ----
 Say '重启 3803 ...'

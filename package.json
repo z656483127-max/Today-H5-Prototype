@@ -399,6 +399,7 @@
       "server/tck/sources/extra-sources.test.mjs",
       "server/tomorrow/mem-badge-viz-unified.test.mjs",
       "server/tomorrow/mem-candidate-content.test.mjs",
-      "lib/chat-memory-updated-ui.test.mjs"
+      "lib/chat-memory-updated-ui.test.mjs",
+      "scripts/ops/verify-build.test.mjs"
   ]
 }

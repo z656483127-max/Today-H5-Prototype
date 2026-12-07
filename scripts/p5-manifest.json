@@ -371,7 +371,8 @@
     "server/tck/sources/extra-sources.test.mjs",
     "server/tomorrow/mem-badge-viz-unified.test.mjs",
     "server/tomorrow/mem-candidate-content.test.mjs",
-    "lib/chat-memory-updated-ui.test.mjs"
+    "lib/chat-memory-updated-ui.test.mjs",
+    "scripts/ops/verify-build.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -399,6 +400,7 @@
     "scripts/backup-concurrency.test.mjs": "87bd4b802612ede1d66711d1126c05d82fbe0026e647e0ac3acf5f21964816ef",
     "scripts/build-muse-reactions.test.mjs": "c3bcf96e22993159d76e9dc0762cc310938aa0561dc7ab2ba01e6abdd1d10999",
     "scripts/demo-server.test.mjs": "b5e7fe05bf8fb5c761968925f616882dcd9742a39359381b4729be791f9a5abf",
+    "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
     "server/p5/g09-expiry.test.mjs": "6813392a56c2d8bfe0ec8715462fc16063b4ded5570a26597e55d6c03444267a",
@@ -767,5 +769,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3254
+  "cases": 3264
 }
