@@ -7,7 +7,7 @@ export const CLOSED_TASK = new Set(['done', 'completed', 'cancelled', 'canceled'
 export function isOpenTask(task) {
   if (!task || typeof task !== 'object') return false;
   const st = String(task.status || '').toLowerCase();
-  if (CLOSED_TASK.has(st) || task.completedAt || task.disposition === 'done') return false;
+  if (CLOSED_TASK.has(st) || task.completedAt || task.disposition === 'done' || task.disposition === 'cancelled') return false; // 兜底：处置轴 cancelled 也算闭合（正常取消会同时把执行轴落 canceled，这里防只写了处置轴的旧行）
   // 后台作业（非 plan 类）跑完 = 事已办完；plan 类 succeeded 只是"草案已建成待办"，仍是要办的事
   if (task.taskType && task.taskType !== 'plan' && (st === 'succeeded' || st === 'failed')) return false;
   return true;

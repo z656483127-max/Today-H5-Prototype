@@ -290,6 +290,13 @@ export function doneStatement(text) {
   return DONE_TAIL_RE.test(s) || DONE_HEAD_RE.test(s) || DONE_SET_RE.test(s);
 }
 
+// Q2（cc 2026-12-07，按 Today）：改动已有任务的说法——取消 / 改时间。只用来给聊天开工具，模型仍须在清单里唯一对上才调。
+const CHANGE_RE = /取消|删掉|删了|不去了|不用去了|不办了|不做了|改到|改成|挪到|推到|推迟|延后|往后推|提前到|换到/u;
+export function changeStatement(text) {
+  const s = SAFE(text);
+  return !!s && s.length <= 60 && CHANGE_RE.test(s);
+}
+
 // 整理当天/当周已有的事（快捷入口原句「帮我整理今天的任务。」）→ 聊天：聊天已带「按轻重排」的任务上下文，能直接排给你看。
 // 不走 plan：生产整理器是规则版，会把这句话本身建成一条叫「整理今天的任务」的新任务（交叉验证实测，人工智障）。
 const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
