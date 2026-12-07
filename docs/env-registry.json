@@ -241,6 +241,20 @@
       "documented": true
     },
     {
+      "name": "LLM_CIRCUIT_COOLDOWN_MS",
+      "category": "tuning",
+      "default": null,
+      "description": "LLM 熔断冷却毫秒（默认 30000；lib/llm.js readIntEnv 动态键 process.env[name]）",
+      "documented": true
+    },
+    {
+      "name": "LLM_CIRCUIT_FAILURE_THRESHOLD",
+      "category": "tuning",
+      "default": null,
+      "description": "LLM 熔断失败次数阈值（默认 3；lib/llm.js readIntEnv 动态键 process.env[name]）",
+      "documented": true
+    },
+    {
       "name": "LLM_RETRY_DELAYS_MS",
       "category": "tuning",
       "default": null,
@@ -577,6 +591,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_ASR_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "语音转写（ASR）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASR_TRIM_MIN_SILENCE_MS",
       "category": "tuning",
       "default": null,
@@ -679,6 +700,20 @@
       "category": "storage-path",
       "default": null,
       "description": "刹车（可协商 hold）JSON（brake.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_BRIEF_EVENING_HOUR",
+      "category": "tuning",
+      "default": null,
+      "description": "晚报生成整点小时（默认 21；0–23 之外回落默认；briefJobs hourOf 动态键 env[key]）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_BRIEF_MORNING_HOUR",
+      "category": "tuning",
+      "default": null,
+      "description": "早报生成整点小时（默认 8；0–23 之外回落默认；briefJobs hourOf 动态键 env[key]）",
       "documented": true
     },
     {
@@ -948,6 +983,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TTS_ENABLED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "语音合成（TTS）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_USAGE_PATH",
       "category": "storage-path",
       "default": null,
@@ -1032,6 +1074,14 @@
       "category": "feature-flag",
       "default": "0",
       "description": "TCK 信息源连接器开关族（预留端口，默认关）：TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId）。=1 且已 registerConnector 注入 fetch 才采集",
+      "documented": true
+    },
+    {
+      "prefix": "TOMORROW_BILLING_",
+      "name": "TOMORROW_BILLING_<DIMENSION>_LIMIT",
+      "category": "tuning",
+      "default": null,
+      "description": "账单每维度周期限额族：TOMORROW_BILLING_<DIMENSION>_LIMIT（维度 chat_runs / deepseek_search_requests / tavily_credits，见 billingLedger BILLING_DIMENSIONS；未设=0 不限；非整数=配置错 503）",
       "documented": true
     }
   ]

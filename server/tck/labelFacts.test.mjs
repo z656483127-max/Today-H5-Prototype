@@ -196,3 +196,54 @@ test('预生成入口：生产委托路径默认 labelFacts 工厂 = labelProduc
   assert.equal(typeof lf, 'function');
   assert.deepEqual(await lf([{ id: 'x', text: '素材' }]), {}, '开关关 → {}');
 });
+
+// ==================== 第 6 项：截止 / 中止（cc 2026-12-06） ====================
+test('截止：传输层卡死（不理 signal）→ 到点即返回部分结果，不拖住生成；过点不再发起新调用', async () => {
+  let calls = 0;
+  const transport = async ({ messages }) => {
+    calls += 1;
+    const txt = JSON.stringify(messages);
+    if (txt.includes('慢')) return new Promise(() => {}); // 永不返回
+    return canned(FOUR);
+  };
+  const lf = createLabelFacts({ env: ON, transport, concurrency: 2 });
+  const facts = [{ id: 'a', text: '快A' }, { id: 's', text: '慢S' }, ...Array.from({ length: 10 }, (_, i) => ({ id: 'q' + i, text: '慢Q' + i }))];
+  const t0 = Date.now();
+  const out = await lf(facts, { deadlineAt: Date.now() + 150 });
+  const ms = Date.now() - t0;
+  assert.ok(ms < 1000, '到点返回，实测 ' + ms + 'ms');
+  assert.deepEqual(out.a, FOUR, '已拿到的照用');
+  assert.equal(out.s, undefined);
+  assert.ok(calls <= 3, '过点后不再发起新调用（并发 2 → 最多 3 次），实际 ' + calls);
+});
+
+test('中止：signal 已中止 → 零调用；中途中止 → 立即返回', async () => {
+  let calls = 0;
+  const lf = createLabelFacts({ env: ON, transport: async () => { calls += 1; return new Promise(() => {}); } });
+  const ac = new AbortController(); ac.abort();
+  assert.deepEqual(await lf([{ id: 'a', text: 'x' }], { signal: ac.signal }), {});
+  assert.equal(calls, 0);
+  const ac2 = new AbortController();
+  setTimeout(() => ac2.abort(), 50);
+  const t0 = Date.now();
+  await lf([{ id: 'b', text: 'y' }], { signal: ac2.signal });
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+test('生成主流程：labelFacts 卡死时，打标最多占 labelDeadlineMs，素材按规则标签继续生成', async () => {
+  const { generateTodayTckCards } = await import('../tomorrow/application/tckCards.js');
+  let gotOpts = null; let generated = null;
+  const seen = {};
+  const t0 = Date.now();
+  const r = await generateTodayTckCards('u-deadline', {
+    env: ON, store: fakeRouteStore(seen)(), labelDeadlineMs: 100,
+    collectFacts: async () => ({ facts: [taskFact], sourceRuns: [] }),
+    labelFacts: (need, opts) => { gotOpts = opts; return new Promise(() => {}); },
+    generateCards: async (a) => { generated = a; return okCards('dl')(); },
+  });
+  assert.ok(Date.now() - t0 < 3000, '没被卡死');
+  assert.ok(gotOpts && gotOpts.signal && typeof gotOpts.deadlineAt === 'number', '截止与中止信号透传给胶水');
+  assert.ok(gotOpts.signal.aborted, '到点已中止');
+  assert.ok(generated, '继续生成');
+  assert.notEqual(r.status, 500);
+});

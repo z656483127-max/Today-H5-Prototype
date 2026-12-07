@@ -235,6 +235,7 @@ function trace(store, actor, run) {
  * 只补规则标签是 unknown 的轴（规则有确定依据的轴不被模型覆盖）；补过的标 by:'model'。失败/超时一律不影响生成。
  */
 export const LABEL_MODEL_MAX_FACTS = 20;
+export const LABEL_DEADLINE_MS = 8_000; // 第 6 项：打标是生成前的旁路，最多占 8 秒；过点中止在途、已拿到的照用
 async function withModelLabels(facts, deps, env, taboos = []) {
   if (env?.LABEL_PRODUCER_ENABLED !== '1' || typeof deps.labelFacts !== 'function') return facts;
   const AXES4 = ['domain', 'kind', 'intent', 'urgency'];
@@ -242,7 +243,12 @@ async function withModelLabels(facts, deps, env, taboos = []) {
   const need = facts.filter((f) => !tabooHitsIn(f.text, taboos).length && (!f.labels || AXES4.some((a) => f.labels[a] === 'unknown'))).slice(0, LABEL_MODEL_MAX_FACTS);
   if (!need.length) return facts;
   let got = null;
-  try { got = await deps.labelFacts(need); } catch { return facts; }
+  const ac = new AbortController();
+  const ms = deps.labelDeadlineMs ?? LABEL_DEADLINE_MS;
+  // 注入实现若不理截止（卡死），这里到点也不等：中止 + 以 null 收尾，素材按规则标签继续
+  let timer;
+  const stop = new Promise((resolve) => { timer = setTimeout(() => { ac.abort(); resolve(null); }, ms); });
+  try { got = await Promise.race([deps.labelFacts(need, { signal: ac.signal, deadlineAt: Date.now() + ms }), stop]); } catch { return facts; } finally { clearTimeout(timer); }
   if (!got || typeof got !== 'object') return facts;
   return facts.map((f) => {
     const m = normalizeLabels(got[f.id], 'model');

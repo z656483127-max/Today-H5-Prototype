@@ -1,4 +1,4 @@
-﻿# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
+# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
 # 用途：把"DSH 手动映射"变成"脚本映射"——任何人跑这一个脚本，效果和我手动做的一样。
 # 用法：
 #   .\sync-demo.ps1                # 只同步 + 提示需要 build/重启
@@ -14,6 +14,11 @@
 # -Full 内置 npm install（2026-12-07 起）：esbuild / @tailwindcss/node 等打包依赖是
 #   运行时依赖（POST /api/tomorrow/tck/generate 时 bundler 现场 require），同步不复制
 #   node_modules，不在 demo 侧安装会 build 绿但生成 502（静默坑）。
+#
+# D-P0（2026-12-07 开关固化）：重启前用 scripts/ops/runtime-switches.ps1 的 8 键清单
+#   显式注入 env（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/ROUTINES_TICK/
+#   TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT），重启后跑开关校验；
+#   校验失败 = 脚本 exit 1（不再"重启完就当成功"）。见 checklist ⑥。
 
 param(
   [switch]$Full,
@@ -36,6 +41,20 @@ function Say($msg) {
 Say '=== 同步开始 ==='
 if (-not (Test-Path $SRC)) { Say ('主仓不存在: ' + $SRC); exit 1 }
 if (-not (Test-Path $DST)) { Say ('demo 不存在: ' + $DST); exit 1 }
+
+# ---------- 运行态开关固化（D-P0）：解析唯一清单（同步/重启前就打印，失败 fail-closed）----------
+$HELPER = Join-Path $PSScriptRoot 'runtime-switches.ps1'
+if (-not (Test-Path $HELPER)) { $HELPER = Join-Path $SRC 'scripts\ops\runtime-switches.ps1' }
+if (-not (Test-Path $HELPER)) { Say ('❌ 缺少运行态开关库 runtime-switches.ps1（开关无法固化，拒绝执行）: ' + $HELPER); exit 1 }
+. $HELPER
+$RT = Resolve-RuntimeSwitches -DemoEnvPath (Join-Path $DST '.env.local') -MainEnvPath (Join-Path $SRC '.env.local')
+if ($RT.Missing.Count -gt 0) { Say ('❌ 运行态开关解析缺键: ' + ($RT.Missing -join ',')); exit 1 }
+Say ('[runtime-switches] ' + (Format-RuntimeSwitchSummary -Resolution $RT))
+foreach ($k in $RT.Switches.Keys) {
+  Say ('  ' + $k.PadRight(24) + '=' + ([string]$RT.Switches[$k]).PadRight(4) + ' <- ' + $RT.Sources[$k])
+}
+$rtResolvedFile = Write-RuntimeSwitchResolvedFile -Resolution $RT -Path (Join-Path $LOGDIR 'runtime-switches.resolved.json')
+Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + $RT.Fingerprint + ')')
 
 # 需要同步的目录（public 前端 + 后端源码）
 $dirs = @('public', 'server', 'app', 'lib', 'scripts')
@@ -120,6 +139,22 @@ if ($buildCode -ne 0) {
 }
 Say 'build 成功'
 
+# ---- build 完整性校验（2026-12-06 agent-85：防 .next 半成品 → 3803 ENOENT）----
+# 背景：多次 kill/build 中断会留下缺 chunks / prerender-manifest 的 .next，重启后 3803 直接起不来。
+# 规则：BUILD_ID 非空 + server/chunks 非空 + 关键 manifest 齐全可解析 + app/static 产物非空；
+#       不完整 = exit 1，不重启、不上线（清 .next 后全量重建）。
+$NODE = 'D:\node.exe'
+if (-not (Test-Path $NODE)) { $NODE = 'node' }
+$verifier = Join-Path $SRC 'scripts\ops\verify-build.cjs'
+if (-not (Test-Path $verifier)) { Say ('❌ 缺少 build 完整性校验器（拒绝半成品上线）: ' + $verifier); exit 1 }
+Say '校验 build 完整性（BUILD_ID / server-chunks / 关键 manifest）...'
+& $NODE $verifier $DST
+if ($LASTEXITCODE -ne 0) {
+  Say '❌ build 产物不完整（见上方 [FAIL]）——不重启 3803、不发布半成品；清 .next 后重跑本脚本'
+  exit 1
+}
+Say 'build 完整性校验通过'
+
 # ---- 重启 3803 ----
 Say '重启 3803 ...'
 $nodes = Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
@@ -140,6 +175,8 @@ if (Test-Path $envFile) {
     [System.Environment]::SetEnvironmentVariable($t.Substring(0, $eq).Trim(), $t.Substring($eq + 1).Trim())
   }
 }
+# D-P0：8 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，重启不再回退
+$null = Set-RuntimeSwitchProcessEnv -Resolution $RT
 [System.Environment]::SetEnvironmentVariable('NODE_ENV', 'production')
 [System.Environment]::SetEnvironmentVariable('PORT', '3803')
 [System.Environment]::SetEnvironmentVariable('TZ', 'Asia/Shanghai')
@@ -155,6 +192,21 @@ try {
 Say ('健康检查 = ' + $health)
 if ($health -ne 200) {
   Say '❌ 服务未就绪，看 ' + (Join-Path $DST 'view-err.log')
+  exit 1
+}
+
+# ---- 开关校验（D-P0，重启后必须过；不过 = fail-closed）----
+$rtPid = 0
+try {
+  $conn = Get-NetTCPConnection -LocalPort 3803 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($null -ne $conn) { $rtPid = [int]$conn.OwningProcess }
+} catch { }
+$rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath (Join-Path $DST 'view-out.log') -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
+if ($rtVerify.Ok) {
+  Say ('✅ 运行态开关校验通过（8 键，pid=' + $rtPid + '）')
+} else {
+  Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
+  Say '   → 修 .env.local 或 scripts/ops/runtime-switches.json 后重跑；不要带着错误开关继续发布'
   exit 1
 }
 

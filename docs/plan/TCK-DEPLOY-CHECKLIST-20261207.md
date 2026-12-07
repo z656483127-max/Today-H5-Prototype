@@ -158,7 +158,7 @@
 | `QA_CARD_V2` | feature-flag | `"0"` | **QA 卡 v2 总开关**。关 = 旧行为逐字不变、2 接口（asks/answer）404 零读；开 = askUser schema 扩展（time/options≤10/title 必填/skipLabel/collects）+ 提问记录 asks.json + 答案接口 + `public/qa/qa-card.js` 新问答卡 + TCK 第 4 源 ask + 上下文注入 | `server/tomorrow/askStore.js` `qaCardV2Enabled`（路由/聊天接线/上下文注入共用；TCK 采集源 `server/tck/sources/ask.mjs` 直接读 `env.QA_CARD_V2`，口径相同） |
 | （相关）`TCK_NODE_PATH` | storage-path | `null` | TCK 打包依赖目录（esbuild/tailwindcss 等）；缺省用 `cwd/node_modules`（demo 即 demo 目录的 node_modules） | `server/tck/bundler.mjs` `defaultNodePaths` |
 
-**改法**：demo `.env.local` 加/改一行（如 `TCK_CARD=1`）→ 重启 3803 生效。`.env.local` 是唯一配置源，不在主仓改。
+**改法（D-P0 开关固化后，见 ⑥）**：demo `.env.local` 加/改一行（如 `TCK_CARD=1`）→ 用 `sync-demo.ps1 -Full` 或 `start-all.ps1` 重启 3803（这两个入口已自动把 8 键固化清单注入并通过子进程 env 继承）→ 跑 `scripts/ops/runtime-switches.ps1 -Check` 复核。`.env.local` 仍是部署侧配置源；没写进 `.env.local` 的键由 ⑥ 清单默认值兜底，不再依赖父 shell env。
 
 > **内测期各开关的"应该是什么值"**（含 MANAGE_BYPASS/ROUTINES_TICK/TASK_REAPER_TICK/LABEL_PRODUCER_ENABLED/TOMORROW_EXTRACT_MODEL 五个本表外开关）见 **附 C「内测开关表」**（2026-12-07 P1-7 追加），含逐开关回滚与"env 关、运行时开"不一致的核对方法。
 
@@ -250,6 +250,93 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 
 ---
 
+## ⑥ 运行态开关固化（D-P0，2026-12-07 追加）
+
+> **问题（full-audit C-01 / D-P0）**：8 个运行态开关过去只存在于"人工启动 3803 的那个父 shell"的 env 里，
+> repo 部署脚本与 watchdog 都不注入 → 重启 / 换环境即回退：TCK 三接口回 404、预生成停摆、QA v2 消失、
+> 管控轮询状态漂移。修复前实测（2026-12-07）：运行中 3803 进程 env = `MANAGE_BYPASS=1 / ROUTINES_TICK=1 /
+> TASK_REAPER_TICK=1 / TCK_DAILY_LIMIT=20`，而 `.env.local` 写的是 `0/0/0/12` —— 重启一次就"变天"。
+>
+> **修法**：唯一清单 `scripts/ops/runtime-switches.json` + 唯一实现 `scripts/ops/runtime-switches.ps1`；
+> 三条重启路径（start-all / sync-demo / watchdog）统一 dot-source 注入，启动后自动校验（进程 env + 启动日志 + 接口）。
+
+### 6.1 固化清单（唯一源：`scripts/ops/runtime-switches.json`）
+
+| # | 开关 | 固化值 | 运行时含义（核准点） |
+|---|---|---|---|
+| 1 | `TCK_CARD` | `1` | TCK 内测卡总开关；关 = today/generate/bundle 三接口 404 零读（`server/tck/feature.mjs`） |
+| 2 | `TCK_PREGEN` | `1` | 今日卡定时预生成；需 `TCK_CARD=1` 双门控；早/晚窗口（`server-3803.js` TCK 轮询块） |
+| 3 | `QA_CARD_V2` | `1` | QA 卡 v2 总开关；关 = asks/answer 404、askUser schema 回旧口径（`server/tomorrow/askStore.js`） |
+| 4 | `MANAGE_BYPASS` | `0` | 管理 CAS / 队列恢复轮询；=1 会隐式拉起例程/租约/简报三块轮询（附 C.1，内测保持关） |
+| 5 | `ROUTINES_TICK` | `0` | 例程驱动 60s tick；内测保持关（预生成不依赖它） |
+| 6 | `TASK_REAPER_TICK` | `0` | 任务租约回收 60s tick；内测保持关 |
+| 7 | `TOMORROW_EXTRACT_MODEL` | `1` | 聊天记忆抽取走真模型（内测建议开） |
+| 8 | `TCK_DAILY_LIMIT` | `12` | 每账号每本地日卡片生成上限（配额非开关；改后重启生效） |
+
+**值来源优先级（三条重启路径共用）**：
+
+1. 部署 `D:\chatgpt today验证路径\demo-acceptance\.env.local`（显式写的键优先 —— 回滚/临时关量走这里，不改代码）；
+2. 主仓 `C:\Users\Administrator\Desktop\Today-H5-Prototype\.env.local`（当前 8 键都在这里，值 = 上表）；
+3. `runtime-switches.json` 的 `switches` 默认值（`.env.local` 缺失/换环境时的 fail-safe，保证"换机不回退"）。
+
+> 8 键每次重启都**显式 Set**（`0` 值也写），覆盖父 shell 残留；解析结果写非密钥文件
+> `C:\todaycap\logs\runtime-switches.resolved.json`（含每键 source + fingerprint，便于对账）。
+
+### 6.2 三条重启路径全部注入（本次改动）
+
+| 重启路径 | 脚本（本仓 / 部署副本） | 注入与校验 |
+|---|---|---|
+| 冷启动（计划任务 `Tomorrow-StartAll`，登录时） | `scripts/ops/start-all.ps1` → `C:\todaycap\start-all.ps1` | 启动前 `Set-RuntimeSwitchProcessEnv`；健康检查后 `Test-RuntimeSwitchesEffective`；失败 `exit 1`。新增 `-CheckOnly`：不启动，只校验运行中实例 |
+| 发布 / 重启 | `scripts/ops/sync-demo.ps1` | `-Full` 重启前注入；health 200 后校验；失败 `exit 1`（不再"重启完就当成功"） |
+| 崩溃自动拉起（watchdog） | `C:\todaycap\beta-watch\watch3803.ps1`（**部署侧文件，不在本仓 git**） | `Resolve-RestartEnv` 在 lead-hardcoded overrides 之后合并清单 → env；拉起前日志 `[runtime-switches] …`；`[RECOVERY]` 后跑 `[SWITCH-VERIFY]` |
+
+**watchdog 补丁要点（部署侧，2026-12-07 已落机，备份 `watch3803.ps1.bak-dp0-<时间戳>`）**：
+
+1. 新增参数 `-RuntimeSwitchesHelper`（默认主仓 `scripts/ops/runtime-switches.ps1`；缺失时回退 `C:\todaycap\`、demo `scripts\ops\` 副本）+ `-RuntimeSwitchesResolvedPath`；
+2. 顶部 dot-source helper；`Resolve-RestartEnv` 在 `$LeadOverrides` 之后按 6.1 优先级合并 8 键（source 记 `runtime-switch:<来源>`），并把 8 键加入拉起前必需键检查（缺键 fail-closed 拒绝拉起）；
+3. 拉起前 `Write-RuntimeSwitchAudit`：日志 + `runtime-switches.resolved.json`；`restart-env.resolved.json` 增加 `requiredRuntimeSwitchKeys / runtimeSwitchSummary / runtimeSwitchFingerprint`；
+4. 拉起恢复后 `Test-RuntimeSwitchesEffective`：PASS → `[SWITCH-VERIFY] PASS`；FAIL → ALERT + `restarts.jsonl`（服务已起，不自动回滚，人工按 6.4 处理）；
+5. `-ResolveEnvOnly` 输出增加 8 键段（只读核对，不进入监控）。
+
+### 6.3 启动后校验（三段证据，`-Check` 一键跑）
+
+| # | 证据 | 手段 | 通过标准 |
+|---|---|---|---|
+| 1 | 进程真实 env | `scripts/ops/read-process-env.py`（Windows PEB 只读；只读 8 键、不落盘、不输出密钥） | 8 键逐键 = 清单值 |
+| 2 | 启动日志 | 最近一份 3803 out 日志：`[tomorrow-release]` banner + `[guardian]` 启用行 | banner `MANAGE_BYPASS` 与清单一致；`TCK_CARD=1 && TCK_PREGEN=1` → 有"TCK 今日卡预生成已启用"；`MANAGE_BYPASS/ROUTINES_TICK/TASK_REAPER_TICK` 全 0 → 无对应"已启用"行 |
+| 3 | 接口探针 | `/api/tomorrow/tck/today`、`/api/tomorrow/asks?conversationId=…`（路由先判开关，再进鉴权） | 开 = 非 404（鉴权开时为 401）；关 = 必须 404 |
+
+```powershell
+# 只解析（三路径解析结果 + 每键来源）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -ResolveOnly
+# 校验运行中实例（自动找 3803 pid / 最新 out log）；PASS exit 0，FAIL exit 1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check
+# 冷启动脚本只校验不启动
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\start-all.ps1 -CheckOnly
+```
+
+产物：`C:\todaycap\logs\runtime-switches.resolved.json`（解析结果，非密钥）、
+`C:\todaycap\logs\runtime-switches.verify.log`（校验历史，非密钥）、watchdog `watch.log` 的
+`[runtime-switches]` / `[SWITCH-VERIFY]` 行。
+
+### 6.4 重启演练验收（kill + watchdog 拉起）
+
+1. `git log --oneline -1` 记 HEAD；`runtime-switches.ps1 -ResolveOnly` 存解析结果；
+2. 用**新版 watchdog**替换运行中的旧实例：`watch3803.ps1 -Stop`（优雅退出）→ 后台起 `watch3803.ps1`（确认 `status.json` = running）；
+3. 模拟真崩溃：`Stop-Process -Id <3803 pid> -Force`；
+4. 等 `watch.log` 出现 `[RESTART-BEGIN]` → `[RESTART-SPAWN]` → `[RECOVERY]` → `[SWITCH-VERIFY] PASS`（默认 30s 巡检 × 2 轮判定进程缺失，通常 ≤90s）；
+5. 复核：`read-process-env.py` 8 键；banner/guardian 行；`/tck/today`、`/asks` 探针；`runtime-switches.ps1 -Check` 必须 exit 0；
+6. 记录：新 pid / out 日志 / `runtime-switches.verify.log` 结果行，贴回本单部署记录。
+
+### 6.5 回滚
+
+- **单开关回滚**（推荐）：在 demo `.env.local` 写同名键（如 `QA_CARD_V2=0`，优先级最高）→ 按 6.2 任一重启路径重启 → `-Check`；值与来源随解析文件留痕。
+- **整体回滚**：把 `scripts/ops/runtime-switches.json` 的 `switches` 改回旧值（或 demo `.env.local` 覆盖全部 8 键）→ 重启 → `-Check`；不需要回滚代码，数据不受影响。
+- **watchdog 回滚**：用 `watch3803.ps1.bak-dp0-<时间戳>` 覆盖回旧版 → `-Stop` → 重启 watchdog（旧版恢复"不注入 8 键"的旧行为）。
+- 关态行为见附 C.1"回滚"列（TCK 关 = 三接口 404、今天页回旧 JSON 卡等）。
+
+---
+
 ## 附 A：执行顺序总表（照着做）
 
 1. 第 0 节前置逐项打勾（含 cc 已合并、TCK_PREGEN 已登记、门禁全绿）→
@@ -297,6 +384,7 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 2. **TCK 预生成的运行时状态** = `TCK_CARD=1` 且 `TCK_PREGEN=1`（双门控，`server/tck/pregenerate.mjs` 单测锁定）；与 `ROUTINES_TICK` 无关——**不要为了预生成去开例程 tick**。
 3. **`LABEL_PRODUCER_ENABLED` 运行时状态** = env 值（`==='1'` 才调模型）；关态与"不设"逐字等价（零调用）。
 4. **核对方法**：重启后看 3803 启动日志的四行启用声明——`[guardian] TCK 今日卡预生成已启用（TCK_PREGEN…）`、`例程驱动已启用（MANAGE_BYPASS/ROUTINES_TICK…）`、`任务租约回收已启用（MANAGE_BYPASS/TASK_REAPER_TICK…）`、`早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS…）`——并结合 4.2/4.3 接口探针。日志出现未预期的"已启用"行 = 不一致，立即按 C.1 回滚列处理。（`/api/health?detail=1` 的 release.cjs flags 列表不含 TCK 开关，不能作为 TCK 状态依据，见 4.1。）
+   **D-P0 固化后一键核对**：`runtime-switches.ps1 -Check`（三段证据：进程 env / 启动日志 / 接口）；重启路径脚本自身也会打 `[runtime-switches]` 注入行、`[SWITCH-VERIFY]` 校验行（watchdog）/ `✅/❌ 运行态开关校验`（start-all、sync-demo），见 ⑥。
 
 ### C.3 与主单的关系
 

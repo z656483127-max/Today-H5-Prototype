@@ -20,28 +20,54 @@ const textKey = (text) => createHash('sha256').update(String(text ?? '').trim())
  * 只透四轴标签（无 confidence/unknownFlags/sources）；只取 produceLabels ok 的结果；
  * 同 text 哈希命中缓存即复用，不再调模型。
  */
-export function createLabelFacts({ env = process.env, transport, model, maxCache = LABEL_FACTS_CACHE_MAX } = {}) {
+export const LABEL_FACTS_CONCURRENCY = 4;
+// 第 6 项（cc 2026-12-06）：原实现逐条串行 await，无截止、无取消——20 条 × 单次超时可把整次生成拖住。
+// 现在：opts.deadlineAt 过点不再发起新调用；opts.signal 透传给 produceLabels（中止在途）；并发 4。
+// 过点/中止后已拿到的照常返回（部分结果），没拿到的走规则标签——与"失败一律跳过"口径一致。
+export function createLabelFacts({ env = process.env, transport, model, maxCache = LABEL_FACTS_CACHE_MAX, concurrency = LABEL_FACTS_CONCURRENCY, now = () => Date.now() } = {}) {
   const okCache = new Map(); // textHash -> 四轴标签（只缓存成功；不缓存失败与置信度）
-  return async function labelFacts(facts) {
+  return async function labelFacts(facts, { signal, deadlineAt = null } = {}) {
     if (env.LABEL_PRODUCER_ENABLED !== '1') return {};
     const out = {};
-    for (const f of Array.isArray(facts) ? facts : []) {
-      if (!f || typeof f.id !== 'string' || typeof f.text !== 'string' || !f.text.trim()) continue;
+    const list = (Array.isArray(facts) ? facts : []).filter((f) => f && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim());
+    const late = () => (signal && signal.aborted) || (deadlineAt != null && now() >= deadlineAt);
+    const inflight = new Map(); // 同批同文本只打一次
+    // 截止闸：传输层不理 signal 时也不等——过点/中止即以 null 收尾（在途调用后台自行结束，结果仍会进缓存）
+    let stopTimer = null;
+    const stop = new Promise((resolve) => {
+      if (signal) { if (signal.aborted) resolve(null); else signal.addEventListener('abort', () => resolve(null), { once: true }); }
+      if (deadlineAt != null) stopTimer = setTimeout(() => resolve(null), Math.max(0, deadlineAt - now()));
+    });
+    const one = async (f) => {
       const key = textKey(f.text);
       let labels = okCache.get(key);
       if (!labels) {
-        let r;
-        try {
-          r = await produceLabels({ text: f.text, env, ...(transport ? { transport } : {}), ...(model ? { model } : {}) });
-        } catch { r = { ok: false }; }
-        if (r && r.enabled === true && r.ok === true && r.labels && typeof r.labels === 'object') {
-          labels = { domain: r.labels.domain, kind: r.labels.kind, intent: r.labels.intent, urgency: r.labels.urgency };
-          if (okCache.size >= maxCache) okCache.clear();
-          okCache.set(key, labels);
+        if (late()) return;
+        let p = inflight.get(key);
+        if (!p) {
+          p = (async () => {
+            let r;
+            try {
+              r = await produceLabels({ text: f.text, env, ...(signal ? { signal } : {}), ...(transport ? { transport } : {}), ...(model ? { model } : {}) });
+            } catch { r = { ok: false }; }
+            if (r && r.enabled === true && r.ok === true && r.labels && typeof r.labels === 'object') {
+              const l = { domain: r.labels.domain, kind: r.labels.kind, intent: r.labels.intent, urgency: r.labels.urgency };
+              if (okCache.size >= maxCache) okCache.clear();
+              okCache.set(key, l);
+              return l;
+            }
+            return null;
+          })();
+          inflight.set(key, p);
         }
+        labels = await Promise.race([p, stop]);
       }
       if (labels) out[f.id] = labels;
-    }
+    };
+    let i = 0;
+    const worker = async () => { while (i < list.length) { const f = list[i++]; if (late()) return; await one(f); } };
+    try { await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, list.length)) }, worker)); }
+    finally { if (stopTimer) clearTimeout(stopTimer); }
     return out;
   };
 }

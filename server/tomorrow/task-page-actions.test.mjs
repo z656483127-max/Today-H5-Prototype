@@ -125,15 +125,18 @@ test('③ 改时间：dueAt 更新走版本 CAS；陈旧版本 409；缺版本/�
   assert.equal(ok.body.task.dueAt, due);
 
   // 内容变过（version 推进）→ 旧 expectedVersion 必须 409，不盲写
+  // 注：D-01 修复后「改时间」本身也推进一次内容版本（task-disposition-cas.test.mjs 验收），
+  // 因此这里以改时间后的当前版本作基线，断言「内容变更仍 +1」。
+  const versionBeforeRename = store.store.tasks.get(t.id).version;
   const renamed = store.store.tasks.update(t.id, { name: '改了名' });
-  assert.ok(renamed.ok && renamed.version === t.version + 1, '内容变更应推进权威版本');
+  assert.ok(renamed.ok && renamed.version === versionBeforeRename + 1, '内容变更应推进权威版本');
   const stale = await post(t.id, { action: 'reschedule', dueAt: due + MIN, expectedVersion: t.version });
   assert.equal(stale.status, 409);
   assert.equal(stale.body.code, 'demo.version_conflict');
   assert.equal(store.store.tasks.get(t.id).dueAt, due, '陈旧版本不得写入');
 
   // 刷新后带新版本 → 成功
-  const fresh = await post(t.id, { action: 'reschedule', dueAt: due + MIN, expectedVersion: t.version + 1 });
+  const fresh = await post(t.id, { action: 'reschedule', dueAt: due + MIN, expectedVersion: store.store.tasks.get(t.id).version });
   assert.equal(fresh.status, 200);
   assert.equal(fresh.body.task.dueAt, due + MIN);
 
