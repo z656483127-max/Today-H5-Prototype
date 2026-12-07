@@ -203,6 +203,7 @@
     "server/tck/pregenerate.test.mjs",
     "server/tck/everyday-intent.test.mjs",
     "server/tomorrow/push-due-reminder.test.mjs",
+    "server/tomorrow/push-judge-dryrun.test.mjs",
     "server/tomorrow/chain-balance.test.mjs",
     "server/tomorrow/audit-20261206.test.mjs",
     "server/tck/gate-bypass.test.mjs",
