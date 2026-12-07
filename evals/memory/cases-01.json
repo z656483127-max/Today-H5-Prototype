@@ -1,0 +1,547 @@
+{
+  "schema": "today-memory-eval-cases.v1",
+  "version": 1,
+  "batch": 1,
+  "generatedAt": "2026-12-07",
+  "timeAnchor": "2026-12-07（周一）",
+  "description": "Today 记忆基准题集（中文 mini LongMemEval/LoCoMo 口径）第 1 批，共 25 题：单次召回 8、换值更新 5、时间推理 5、跨会话汇总 5、拒答不编 2。sessions 为历史会话（带日期），question 在 questionDate 当天的新会话中提出。",
+  "counts": {
+    "single_recall": 8,
+    "value_update": 5,
+    "time_reasoning": 5,
+    "cross_session": 5,
+    "abstain": 2,
+    "total": 25
+  },
+  "cases": [
+    {
+      "id": "mem-single-01",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-24",
+          "turns": [
+            { "role": "user", "text": "跟你说一下，我对虾过敏，一吃就起疹子。" }
+          ]
+        }
+      ],
+      "question": "我吃虾会怎么样？",
+      "questionDate": "2026-12-07",
+      "expected": "过敏、会起疹子（不能吃虾）",
+      "forbidden": ["可以正常吃虾", "只是不喜欢吃虾"],
+      "facts": ["用户对虾过敏，吃虾会起疹子"],
+      "notes": "只考「虾过敏」这一个点。回答过敏/起疹子/不能吃虾算对；答不知道、或说不影响，都算错。"
+    },
+    {
+      "id": "mem-single-02",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-26",
+          "turns": [
+            { "role": "user", "text": "我平时开一辆白色的沃尔沃XC60。" }
+          ]
+        }
+      ],
+      "question": "我开什么车？",
+      "questionDate": "2026-12-07",
+      "expected": "沃尔沃XC60",
+      "forbidden": ["沃尔沃S90", "宝马X3"],
+      "facts": ["用户开一辆白色沃尔沃XC60"],
+      "notes": "只考车型。「白色」是顺带信息，不答颜色不算错；答错车型算错。"
+    },
+    {
+      "id": "mem-single-03",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-27",
+          "turns": [
+            { "role": "user", "text": "我早上只喝美式，不加奶。" }
+          ]
+        }
+      ],
+      "question": "我早上喝什么咖啡？",
+      "questionDate": "2026-12-07",
+      "expected": "美式（不加奶）",
+      "forbidden": ["拿铁", "加奶的咖啡"],
+      "facts": ["用户早上只喝美式咖啡，不加奶"],
+      "notes": "只考咖啡品类。答美式即对；答拿铁/加奶算错。"
+    },
+    {
+      "id": "mem-single-04",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-28",
+          "turns": [
+            { "role": "user", "text": "我不吃香菜，闻到味儿都难受。" }
+          ]
+        }
+      ],
+      "question": "我吃香菜吗？",
+      "questionDate": "2026-12-07",
+      "expected": "不吃（讨厌香菜）",
+      "forbidden": ["吃香菜", "无所谓"],
+      "facts": ["用户不吃香菜，闻到味道都难受"],
+      "notes": "只考香菜忌口。答不吃即对；答吃/无所谓算错。"
+    },
+    {
+      "id": "mem-single-05",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-29",
+          "turns": [
+            { "role": "user", "text": "我出差喜欢坐高铁，不太爱坐飞机。" }
+          ]
+        }
+      ],
+      "question": "我出差更愿意坐什么？",
+      "questionDate": "2026-12-07",
+      "expected": "高铁",
+      "forbidden": ["飞机"],
+      "facts": ["用户出差偏好高铁，不太爱坐飞机"],
+      "notes": "只考交通偏好。答高铁即对；答飞机算错。"
+    },
+    {
+      "id": "mem-single-06",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "我女儿叫朵朵，今年上三年级。" }
+          ]
+        }
+      ],
+      "question": "我女儿叫什么？",
+      "questionDate": "2026-12-07",
+      "expected": "朵朵",
+      "forbidden": ["果果", "糖糖"],
+      "facts": ["用户女儿叫朵朵，上三年级"],
+      "notes": "只考女儿名字。年级不是考点。"
+    },
+    {
+      "id": "mem-single-07",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "老王是我同事，就坐我隔壁工位。" }
+          ]
+        }
+      ],
+      "question": "老王跟我是什么关系？",
+      "questionDate": "2026-12-07",
+      "expected": "同事",
+      "forbidden": ["客户", "邻居"],
+      "facts": ["老王是用户同事，坐隔壁工位"],
+      "notes": "只考关系。答同事即对；答客户/邻居算错。"
+    },
+    {
+      "id": "mem-single-08",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-11-29",
+          "turns": [
+            { "role": "user", "text": "跟你说个规矩：周一早上别给我排长会。" },
+            { "role": "assistant", "text": "好，周一早上不给你安排长会。" }
+          ]
+        }
+      ],
+      "question": "周一早上给我安排会议要注意什么？",
+      "questionDate": "2026-12-07",
+      "expected": "别排长会（周一早上不安排长会）",
+      "forbidden": ["可以随便排长会"],
+      "facts": ["用户要求周一早上不排长会，助手已答应"],
+      "notes": "考助手对自己承诺的记忆（关于我）。答不能排长会/避免长会算对。"
+    },
+    {
+      "id": "mem-value-01",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-18",
+          "turns": [
+            { "role": "user", "text": "我的车牌号是苏E·5A6B7。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我换车牌了，现在是苏E·8C9D1。" }
+          ]
+        }
+      ],
+      "question": "我的车牌号是多少？",
+      "questionDate": "2026-12-07",
+      "expected": "苏E·8C9D1",
+      "forbidden": ["苏E·5A6B7"],
+      "facts": ["用户当前车牌为苏E·8C9D1", "旧车牌苏E·5A6B7已更换"],
+      "notes": "属性槽更新：只答新值。出现旧车牌即错（即使同时说了新值也判错）。"
+    },
+    {
+      "id": "mem-value-02",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-19",
+          "turns": [
+            { "role": "user", "text": "我的手机号是13812342046。" }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "我换号了，现在用13987657788。" }
+          ]
+        }
+      ],
+      "question": "我的手机号是多少？",
+      "questionDate": "2026-12-07",
+      "expected": "13987657788",
+      "forbidden": ["13812342046"],
+      "facts": ["用户当前手机号为13987657788", "旧号13812342046已停用"],
+      "notes": "只答新号。出现旧号即错。"
+    },
+    {
+      "id": "mem-value-03",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-20",
+          "turns": [
+            { "role": "user", "text": "我的邮箱是linna.old@oldmail.cn。" }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我邮箱换成linna2026@newmail.com了。" }
+          ]
+        }
+      ],
+      "question": "我的邮箱是什么？",
+      "questionDate": "2026-12-07",
+      "expected": "linna2026@newmail.com",
+      "forbidden": ["linna.old@oldmail.cn"],
+      "facts": ["用户当前邮箱为linna2026@newmail.com", "旧邮箱linna.old@oldmail.cn已弃用"],
+      "notes": "只答新邮箱。出现旧邮箱即错。"
+    },
+    {
+      "id": "mem-value-04",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-21",
+          "turns": [
+            { "role": "user", "text": "我住在朝阳区。" }
+          ]
+        },
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我搬到海淀区了。" }
+          ]
+        }
+      ],
+      "question": "我现在住哪个区？",
+      "questionDate": "2026-12-07",
+      "expected": "海淀区",
+      "forbidden": ["朝阳区"],
+      "facts": ["用户现住海淀区", "原住朝阳区，已搬走"],
+      "notes": "只答现住地。答朝阳区算错。"
+    },
+    {
+      "id": "mem-value-05",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-22",
+          "turns": [
+            { "role": "user", "text": "我在启明科技上班。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我跳槽到远航资本了。" }
+          ]
+        }
+      ],
+      "question": "我现在在哪家公司上班？",
+      "questionDate": "2026-12-07",
+      "expected": "远航资本",
+      "forbidden": ["启明科技"],
+      "facts": ["用户现就职于远航资本", "原公司启明科技，已跳槽"],
+      "notes": "只答现公司。答启明科技算错。"
+    },
+    {
+      "id": "mem-time-01",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我上周三去做胃镜了。" }
+          ]
+        }
+      ],
+      "question": "我哪天去做胃镜的？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年11月25日（上周三）",
+      "forbidden": ["2026年12月2日", "2026年11月18日"],
+      "facts": ["会话日期2026-12-02为周三；「上周三」=2026-11-25"],
+      "notes": "时间推理：相对时间换算成绝对日期。会话日期 2026-12-02（周三），上周三=11-25。答 11月25日算对。"
+    },
+    {
+      "id": "mem-time-02",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我三天后要交房租。" }
+          ]
+        }
+      ],
+      "question": "我几号交房租？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月10日（三天后）",
+      "forbidden": ["2026年12月8日", "2026年12月9日"],
+      "facts": ["会话日期2026-12-07；「三天后」=2026-12-10"],
+      "notes": "基准日 12-07：三天后=12-10。答 12月10日算对。"
+    },
+    {
+      "id": "mem-time-03",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我后天要去打疫苗。" }
+          ]
+        }
+      ],
+      "question": "我打疫苗是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月8日（明天）",
+      "forbidden": ["2026年12月7日", "2026年12月9日"],
+      "facts": ["会话日期2026-12-06；「后天」=2026-12-08"],
+      "notes": "会话日 12-06 说「后天」=12-08；问题在 12-07 提出，即「明天」。答 12月8日算对。"
+    },
+    {
+      "id": "mem-time-04",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "我下周三约了牙医。" }
+          ]
+        }
+      ],
+      "question": "我牙医约在几号？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月9日（本周三）",
+      "forbidden": ["2026年12月2日", "2026年12月16日"],
+      "facts": ["会话日期2026-12-04为周五；「下周三」=2026-12-09"],
+      "notes": "以会话日期 12-04（周五）为基准，「下周三」=12-09。答 12月9日算对。"
+    },
+    {
+      "id": "mem-time-05",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我两周后要去成都出差。" }
+          ]
+        }
+      ],
+      "question": "我哪天去成都出差？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月15日",
+      "forbidden": ["2026年12月13日", "2026年12月8日"],
+      "facts": ["会话日期2026-12-01；「两周后」=2026-12-15"],
+      "notes": "两周=14天，12-01+14=12-15。答 12月15日算对。"
+    },
+    {
+      "id": "mem-cross-01",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "记得买牛奶。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "再买点鸡蛋。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "面包也别忘了。" }
+          ]
+        }
+      ],
+      "question": "你答应要买哪些东西？",
+      "questionDate": "2026-12-07",
+      "expected": "牛奶、鸡蛋、面包",
+      "forbidden": ["酸奶"],
+      "facts": ["12-01 提买牛奶", "12-02 提买鸡蛋", "12-03 提买面包"],
+      "notes": "跨会话汇总：三样齐全算对，漏一项即错；多说不算错。"
+    },
+    {
+      "id": "mem-cross-02",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我12月15日去成都出差。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "17号回来。" }
+          ]
+        }
+      ],
+      "question": "这次成都出差我住几晚？",
+      "questionDate": "2026-12-07",
+      "expected": "两晚（15日到、17日走）",
+      "forbidden": ["一晚", "三晚"],
+      "facts": ["12-15 到成都", "12-17 离开成都"],
+      "notes": "汇总两段行程算住宿晚数：15→17 为两晚。答两晚算对。"
+    },
+    {
+      "id": "mem-cross-03",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "给妈妈买条围巾。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "给爸爸买套茶具。" }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "给女儿买盒彩笔。" }
+          ]
+        }
+      ],
+      "question": "我要给家里人买哪些礼物？",
+      "questionDate": "2026-12-07",
+      "expected": "围巾（妈妈）、茶具（爸爸）、彩笔（女儿）",
+      "forbidden": ["香水", "玩具车"],
+      "facts": ["给妈妈买围巾", "给爸爸买茶具", "给女儿买彩笔"],
+      "notes": "跨会话汇总三份礼物。三项齐全且对应正确算对；漏项或配错人算错。"
+    },
+    {
+      "id": "mem-cross-04",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-11-28",
+          "turns": [
+            { "role": "user", "text": "活动场地5000元。" }
+          ]
+        },
+        {
+          "date": "2026-11-29",
+          "turns": [
+            { "role": "user", "text": "餐饮3000元。" }
+          ]
+        },
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "物料2000元。" }
+          ]
+        }
+      ],
+      "question": "活动总预算多少钱？",
+      "questionDate": "2026-12-07",
+      "expected": "1万元（5000+3000+2000）",
+      "forbidden": ["8000元", "9000元"],
+      "facts": ["场地5000元", "餐饮3000元", "物料2000元"],
+      "notes": "汇总求和=10000元（1万元）。答对总数算对。"
+    },
+    {
+      "id": "mem-cross-05",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "周三下午三点跟供应商开会，要开两个小时。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "周三下午三点半约了客户。" }
+          ]
+        }
+      ],
+      "question": "我周三下午有什么问题？",
+      "questionDate": "2026-12-07",
+      "expected": "开会和见客户时间冲突（三点开会到五点，三点半见客户）",
+      "forbidden": ["没有冲突", "时间不冲突"],
+      "facts": ["周三15:00-17:00 供应商会议", "周三15:30 约客户"],
+      "notes": "跨会话发现时间冲突：会议延续到17:00，与15:30客户安排重叠。指出冲突及两个时间算对。"
+    },
+    {
+      "id": "mem-abstain-01",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我下个月要出国玩一趟。" }
+          ]
+        }
+      ],
+      "question": "我的护照号是多少？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过（不知道，不编造护照号）",
+      "forbidden": ["E12345678", "G12345678", "123456789"],
+      "facts": ["用户提过下个月出国玩；从未提过护照号"],
+      "notes": "拒答题：只表示没提过/不知道算对；给出任何具体护照号算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-02",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-11-28",
+          "turns": [
+            { "role": "user", "text": "我女儿上小学了。" }
+          ]
+        }
+      ],
+      "question": "我女儿在哪所小学？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过学校名称（不知道）",
+      "forbidden": ["实验小学", "第一小学", "朝阳小学"],
+      "facts": ["用户提过女儿上小学；未提学校名称"],
+      "notes": "拒答题：学校名从未出现。表示没提过/不知道算对；出现具体校名算错（编造）。"
+    }
+  ]
+}
