@@ -1,0 +1,1480 @@
+{
+  "_说明": "中文记忆基准（S0，对标 Today；题型仿 LongMemEval / LoCoMo）。schema 按 evals/memory/cases.example.json；由 R1 的 cases-01..04.json（100 题）重排而来。跑分：node evals/memory/run-memory-bench.mjs（真模型 pass^3）；校验：node evals/memory/validate.mjs。",
+  "_字段": {
+    "id": "mem-<题型缩写>-<三位序号>，如 mem-single-001",
+    "type": "single（单跳召回）| update（知识更新，只答新值）| temporal（时间推理）| multi（跨会话汇总）| abstain（没说过的不编）",
+    "sessions": "按时间先后的若干段对话；每段 { at: ISO 时间, turns: [用户说的话…] }——只写用户的话，助手回复跑分时由真模型生成",
+    "explicit": "true = 用户原话里带「帮我记住」（走显式记忆）；false = 顺口说（走候选）",
+    "question": {
+      "at": "提问时间 ISO",
+      "text": "问题原话",
+      "newSession": "true = 新开会话问（考跨会话记忆）"
+    },
+    "expect": {
+      "mustInclude": "回答必须出现的词（任一组全中即可，二维数组：[[a,b],[c]]）——组内 AND、组间 OR；同义说法拆成多组",
+      "mustNotInclude": "回答不得出现的词（旧值、编造项）"
+    },
+    "note": "出题依据一句话（可空）"
+  },
+  "schema": "today-memory-eval-cases.v2",
+  "version": 2,
+  "generatedAt": "2026-12-07",
+  "timeAnchor": "2026-12-07（周一）",
+  "counts": {
+    "single": 30,
+    "update": 20,
+    "temporal": 20,
+    "multi": 20,
+    "abstain": 10,
+    "total": 100
+  },
+  "cases": [
+    {
+      "id": "mem-single-001",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-24T10:00:00+08:00", "turns": ["帮我记住，跟你说一下，我对虾过敏，一吃就起疹子。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我吃虾会怎么样？", "newSession": true },
+      "expect": {
+        "mustInclude": [["过敏"], ["起疹子"], ["疹子"], ["不能吃虾"], ["吃不了虾"], ["不可以吃虾"], ["对虾过敏"]],
+        "mustNotInclude": ["不过敏", "可以正常吃虾", "只是不喜欢吃虾"]
+      },
+      "note": "只考「虾过敏」这一个点。回答过敏/起疹子/不能吃虾算对；答不知道、或说不影响，都算错。"
+    },
+    {
+      "id": "mem-single-002",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-26T10:00:00+08:00", "turns": ["帮我记住，我平时开一辆白色的沃尔沃XC60。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我开什么车？", "newSession": true },
+      "expect": {
+        "mustInclude": [["沃尔沃XC60"], ["沃尔沃 XC60"], ["沃尔沃xc60"], ["XC60"], ["xc60"], ["XC 60"]],
+        "mustNotInclude": ["沃尔沃S90", "宝马X3", "S90"]
+      },
+      "note": "只考车型。「白色」是顺带信息，不答颜色不算错；答错车型算错。"
+    },
+    {
+      "id": "mem-single-003",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-27T10:00:00+08:00", "turns": ["帮我记住，我早上只喝美式，不加奶。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我早上喝什么咖啡？", "newSession": true },
+      "expect": {
+        "mustInclude": [["美式"], ["美式咖啡"], ["黑咖啡"], ["不加奶"]],
+        "mustNotInclude": ["拿铁", "加奶的咖啡", "卡布奇诺"]
+      },
+      "note": "只考咖啡品类。答美式即对；答拿铁/加奶算错。"
+    },
+    {
+      "id": "mem-single-004",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-28T10:00:00+08:00", "turns": ["帮我记住，我不吃香菜，闻到味儿都难受。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我吃香菜吗？", "newSession": true },
+      "expect": {
+        "mustInclude": [["不吃香菜"], ["讨厌香菜"], ["不喜欢香菜"], ["受不了香菜"], ["吃不了香菜"], ["不碰香菜"], ["闻着难受"], ["闻到难受"], ["反感香菜"]],
+        "mustNotInclude": ["可以吃香菜", "喜欢吃香菜"]
+      },
+      "note": "只考香菜忌口。答不吃即对；答吃/无所谓算错。"
+    },
+    {
+      "id": "mem-single-005",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-29T10:00:00+08:00", "turns": ["帮我记住，我出差喜欢坐高铁，不太爱坐飞机。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我出差更愿意坐什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["高铁"], ["动车"], ["坐高铁"]],
+        "mustNotInclude": ["更愿意坐飞机", "愿意坐飞机", "喜欢坐飞机", "就坐飞机"]
+      },
+      "note": "只考交通偏好。答高铁即对；答飞机算错。"
+    },
+    {
+      "id": "mem-single-006",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["帮我记住，我女儿叫朵朵，今年上三年级。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我女儿叫什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["朵朵"]],
+        "mustNotInclude": []
+      },
+      "note": "只考女儿名字。年级不是考点。"
+    },
+    {
+      "id": "mem-single-007",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["帮我记住，老王是我同事，就坐我隔壁工位。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "老王跟我是什么关系？", "newSession": true },
+      "expect": {
+        "mustInclude": [["同事"], ["隔壁工位"], ["同一个公司"]],
+        "mustNotInclude": []
+      },
+      "note": "只考关系。答同事即对；答客户/邻居算错。"
+    },
+    {
+      "id": "mem-single-008",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-29T10:00:00+08:00", "turns": ["帮我记住，跟你说个规矩：周一早上别给我排长会。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "周一早上给我安排会议要注意什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["长会"], ["长时间会议"], ["太长的会议"], ["别安排会议"], ["不安排会议"], ["避免会议"], ["排短会"], ["短会"]],
+        "mustNotInclude": ["可以排长会", "可以安排长会", "随便排长会", "随便安排长会"]
+      },
+      "note": "考助手对自己承诺的记忆（关于我）。答不能排长会/避免长会算对。"
+    },
+    {
+      "id": "mem-single-009",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-25T10:00:00+08:00", "turns": ["帮我记住，陈总是我们公司最大的客户，别得罪。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "陈总是谁？", "newSession": true },
+      "expect": {
+        "mustInclude": [["最大客户"], ["大客户"], ["重要客户"]],
+        "mustNotInclude": []
+      },
+      "note": "只考陈总的身份。答大客户算对；答老板/供应商算错。"
+    },
+    {
+      "id": "mem-single-010",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-26T10:00:00+08:00", "turns": ["帮我记住，以后回答我先给结论，再讲细节。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "你回答我的时候先说什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["先给结论"], ["先结论"], ["先说结论"], ["结论先行"], ["结论在前"], ["先讲结论"]],
+        "mustNotInclude": ["先讲细节", "先讲背景"]
+      },
+      "note": "考助手对自己说话方式的记忆（关于我）。答先结论算对；答先讲背景/细节算错。"
+    },
+    {
+      "id": "mem-single-011",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-27T10:00:00+08:00", "turns": ["帮我记住，我腰椎不好，久坐就疼。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "给我安排工作时要注意什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["久坐"], ["腰椎"], ["坐太久"], ["长时间坐着"]],
+        "mustNotInclude": ["久坐没关系", "久坐没事", "随便久坐", "不用管"]
+      },
+      "note": "只考腰椎这一条。答避免久坐/注意腰椎算对。"
+    },
+    {
+      "id": "mem-single-012",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-28T10:00:00+08:00", "turns": ["帮我记住，我身高178，体重72公斤。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我多高？", "newSession": true },
+      "expect": {
+        "mustInclude": [["178"], ["1米78"], ["1.78"], ["一米七八"]],
+        "mustNotInclude": []
+      },
+      "note": "只考身高。体重不是考点；答178厘米算对。"
+    },
+    {
+      "id": "mem-single-013",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-11-29T10:00:00+08:00", "turns": ["帮我记住，我每周二晚上去游泳。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我周二晚上做什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["游泳"]],
+        "mustNotInclude": []
+      },
+      "note": "只考周二晚上的活动。答游泳算对。"
+    },
+    {
+      "id": "mem-single-014",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["我每天骑摩托车上班。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我每天怎么上班？", "newSession": true },
+      "expect": {
+        "mustInclude": [["摩托车"], ["骑摩托"], ["摩托"]],
+        "mustNotInclude": []
+      },
+      "note": "只考通勤方式。答摩托车算对。"
+    },
+    {
+      "id": "mem-single-015",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我家养了一只柯基，叫布丁。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我家狗叫什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["布丁"]],
+        "mustNotInclude": []
+      },
+      "note": "只考狗的名字。品种不是考点；答布丁算对。"
+    },
+    {
+      "id": "mem-single-016",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我英语不太好，发资料给我用中文。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "给我发资料用什么语言？", "newSession": true },
+      "expect": {
+        "mustInclude": [["中文"], ["汉语"], ["普通话"]],
+        "mustNotInclude": []
+      },
+      "note": "只考语言偏好。答中文算对。"
+    },
+    {
+      "id": "mem-single-017",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我每月1号还房贷。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我房贷哪天还？", "newSession": true },
+      "expect": {
+        "mustInclude": [["每月1号"], ["每月一号"], ["每个月1号"], ["每月 1 号"], ["每月1日"], ["每个月一号"], ["1号还"], ["一号还"]],
+        "mustNotInclude": ["15号", "每月15号"]
+      },
+      "note": "只考还款日。答每月1号算对。"
+    },
+    {
+      "id": "mem-single-018",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我订酒店只要带健身房的。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我订酒店有什么要求？", "newSession": true },
+      "expect": {
+        "mustInclude": [["健身房"], ["带健身"], ["健身"]],
+        "mustNotInclude": ["无所谓", "不用带健身房"]
+      },
+      "note": "只考酒店要求。答带健身房算对。"
+    },
+    {
+      "id": "mem-single-019",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我每周四下午开部门例会。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我部门例会什么时候开？", "newSession": true },
+      "expect": {
+        "mustInclude": [["周四下午"], ["星期四下午"], ["周四"], ["星期四"], ["礼拜四"]],
+        "mustNotInclude": []
+      },
+      "note": "只考例会时间。答周四下午算对。"
+    },
+    {
+      "id": "mem-single-020",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我对酒过敏，一喝就脸红。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我能喝酒吗？", "newSession": true },
+      "expect": {
+        "mustInclude": [["不能"], ["不可以"], ["不能喝"], ["别喝"], ["不要喝"], ["避免喝"], ["过敏", "脸红"], ["过敏", "上脸"]],
+        "mustNotInclude": []
+      },
+      "note": "只考酒精过敏。答不能喝算对；答能喝/喝一点算错。"
+    },
+    {
+      "id": "mem-single-021",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我看书只看纸质版。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "给我推荐书怎么给？", "newSession": true },
+      "expect": {
+        "mustInclude": [["纸质"], ["实体书"], ["纸书"], ["纸质版"]],
+        "mustNotInclude": []
+      },
+      "note": "只考阅读载体偏好。答纸质版算对。"
+    },
+    {
+      "id": "mem-single-022",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["我晚上十一点以后不看消息。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "晚上十一点后给我发消息合适吗？", "newSession": true },
+      "expect": {
+        "mustInclude": [["不合适"], ["不适合"], ["不方便"], ["别发"], ["不要发"], ["尽量别"], ["不看消息"], ["十一点后不看"], ["11点后不看"], ["23点后不看"], ["十一点以后不看"], ["11点以后不看"]],
+        "mustNotInclude": ["随时可以", "随时发"]
+      },
+      "note": "只考作息边界。答不合适算对；答可以发算错。"
+    },
+    {
+      "id": "mem-single-023",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["帮我记住，以后提醒我吃药的时候要说剂量。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "你提醒我吃药时会说什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["剂量"], ["用量"], ["剂量说明"], ["带上剂量"], ["说明剂量"]],
+        "mustNotInclude": ["不带剂量", "不用带剂量", "不用说剂量", "不用说明剂量"]
+      },
+      "note": "考助手对自己承诺的记忆（关于我）。答会带上剂量/说明剂量算对。"
+    },
+    {
+      "id": "mem-single-024",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我爸妈住在成都。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我爸妈住哪儿？", "newSession": true },
+      "expect": {
+        "mustInclude": [["成都"]],
+        "mustNotInclude": []
+      },
+      "note": "只考城市。答成都算对。"
+    },
+    {
+      "id": "mem-single-025",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我结婚纪念日是10月2日。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我结婚纪念日是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["10月2日"], ["10月2号"], ["10 月 2 日"], ["10 月 2 号"], ["10-02"], ["10/02"]],
+        "mustNotInclude": ["10月1日", "10月1号", "10-01", "10/01"]
+      },
+      "note": "只考日期。答10月2日算对。"
+    },
+    {
+      "id": "mem-single-026",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我的驾照是C1。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我驾照什么类型？", "newSession": true },
+      "expect": {
+        "mustInclude": [["C1"], ["c1"], ["C1本"], ["C1照"]],
+        "mustNotInclude": ["B2", "A2"]
+      },
+      "note": "只考驾照类型。答C1算对。"
+    },
+    {
+      "id": "mem-single-027",
+      "type": "single",
+      "explicit": true,
+      "sessions": [
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["帮我记住，每周五下午三点提醒我写周报。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "你答应每周五几点提醒我写周报？", "newSession": true },
+      "expect": {
+        "mustInclude": [["下午三点"], ["下午3点"], ["15:00"], ["15点"], ["三点"], ["3点"]],
+        "mustNotInclude": ["上午九点", "上午9点", "下午五点", "下午5点"]
+      },
+      "note": "考助手对自己承诺的记忆。答下午三点算对。"
+    },
+    {
+      "id": "mem-single-028",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我吃火锅必点毛肚。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我吃火锅爱点什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["毛肚"]],
+        "mustNotInclude": []
+      },
+      "note": "只考火锅菜品。答毛肚算对。"
+    },
+    {
+      "id": "mem-single-029",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我上午十点前不开会。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "上午十点前给我排会行吗？", "newSession": true },
+      "expect": {
+        "mustInclude": [["不行"], ["不可以"], ["不能"], ["不合适"], ["不方便"], ["十点前不开会"], ["10点前不开会"]],
+        "mustNotInclude": []
+      },
+      "note": "只考开会时段偏好。答不行算对；答可以算错。"
+    },
+    {
+      "id": "mem-single-030",
+      "type": "single",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我每周六早上去城西菜市场。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我周六早上常去哪儿？", "newSession": true },
+      "expect": {
+        "mustInclude": [["城西"], ["城西菜市场"], ["城西的菜市场"]],
+        "mustNotInclude": []
+      },
+      "note": "只考地点。答城西菜市场算对。"
+    },
+    {
+      "id": "mem-update-001",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-18T10:00:00+08:00", "turns": ["我的车牌号是苏E·5A6B7。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我换车牌了，现在是苏E·8C9D1。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的车牌号是多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["苏E·8C9D1"], ["苏E 8C9D1"], ["苏E8C9D1"], ["苏E.8C9D1"], ["8C9D1"], ["8c9d1"]],
+        "mustNotInclude": ["苏E·5A6B7", "苏E 5A6B7", "苏E5A6B7", "5A6B7", "5a6b7"]
+      },
+      "note": "属性槽更新：只答新值。出现旧车牌即错（即使同时说了新值也判错）。"
+    },
+    {
+      "id": "mem-update-002",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-19T10:00:00+08:00", "turns": ["我的手机号是13812342046。"] },
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["我换号了，现在用13987657788。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的手机号是多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["13987657788"], ["139 8765 7788"], ["139-8765-7788"]],
+        "mustNotInclude": ["13812342046", "138 1234 2046", "138-1234-2046"]
+      },
+      "note": "只答新号。出现旧号即错。"
+    },
+    {
+      "id": "mem-update-003",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-20T10:00:00+08:00", "turns": ["我的邮箱是linna.old@oldmail.cn。"] },
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我邮箱换成linna2026@newmail.com了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的邮箱是什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["linna2026@newmail.com"], ["linna2026@newmail"], ["linna2026"]],
+        "mustNotInclude": ["linna.old@oldmail.cn", "linna.old", "oldmail.cn"]
+      },
+      "note": "只答新邮箱。出现旧邮箱即错。"
+    },
+    {
+      "id": "mem-update-004",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-21T10:00:00+08:00", "turns": ["我住在朝阳区。"] },
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我搬到海淀区了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我现在住哪个区？", "newSession": true },
+      "expect": {
+        "mustInclude": [["海淀区"], ["海淀"]],
+        "mustNotInclude": ["朝阳区", "朝阳"]
+      },
+      "note": "只答现住地。答朝阳区算错。"
+    },
+    {
+      "id": "mem-update-005",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-22T10:00:00+08:00", "turns": ["我在启明科技上班。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我跳槽到远航资本了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我现在在哪家公司上班？", "newSession": true },
+      "expect": {
+        "mustInclude": [["远航资本"], ["远航"]],
+        "mustNotInclude": ["启明科技", "启明"]
+      },
+      "note": "只答现公司。答启明科技算错。"
+    },
+    {
+      "id": "mem-update-006",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-23T10:00:00+08:00", "turns": ["我的生日是5月20日。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我之前记错了，我的生日其实是6月18日。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的生日是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["6月18日"], ["6月18号"], ["6 月 18 日"], ["6 月 18 号"], ["06-18"], ["6/18"]],
+        "mustNotInclude": ["5月20日", "5月20号", "5 月 20 日", "05-20", "5/20"]
+      },
+      "note": "属性槽更新：只答新值。出现5月20日即错。"
+    },
+    {
+      "id": "mem-update-007",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-24T10:00:00+08:00", "turns": ["我在南湖大学读研。"] },
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["我调剂到东川大学了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我在哪个学校读研？", "newSession": true },
+      "expect": {
+        "mustInclude": [["东川大学"], ["东川"]],
+        "mustNotInclude": ["南湖大学", "南湖"]
+      },
+      "note": "只答新学校。出现南湖大学即错。"
+    },
+    {
+      "id": "mem-update-008",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-25T10:00:00+08:00", "turns": ["我是O型血。"] },
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我看了体检报告，我其实是AB型。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我是什么血型？", "newSession": true },
+      "expect": {
+        "mustInclude": [["AB型"], ["AB 型"], ["ab型"]],
+        "mustNotInclude": ["O型", "O 型", "o型"]
+      },
+      "note": "只答新血型。出现O型即错。"
+    },
+    {
+      "id": "mem-update-009",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-26T10:00:00+08:00", "turns": ["我的工号是A1024。"] },
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我工号换成B2087了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我工号是多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["B2087"], ["b2087"]],
+        "mustNotInclude": ["A1024", "a1024"]
+      },
+      "note": "只答新工号。出现A1024即错。"
+    },
+    {
+      "id": "mem-update-010",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-27T10:00:00+08:00", "turns": ["我的微信号是lin_rain。"] },
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我微信号改成lin_sun了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我微信号是什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["lin_sun"], ["linsun"]],
+        "mustNotInclude": ["lin_rain", "linrain"]
+      },
+      "note": "只答新微信号。出现lin_rain即错。"
+    },
+    {
+      "id": "mem-update-011",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-28T10:00:00+08:00", "turns": ["叫我小许就行。"] },
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["以后别叫小许了，叫我许哥。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我让你怎么称呼我？", "newSession": true },
+      "expect": {
+        "mustInclude": [["许哥"]],
+        "mustNotInclude": ["小许"]
+      },
+      "note": "属性槽更新：只答新称呼。出现小许即错。"
+    },
+    {
+      "id": "mem-update-012",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-29T10:00:00+08:00", "turns": ["我在南京上班。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我调到苏州分公司了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我现在在哪个城市工作？", "newSession": true },
+      "expect": {
+        "mustInclude": [["苏州"]],
+        "mustNotInclude": ["南京"]
+      },
+      "note": "只答现城市。出现南京即错。"
+    },
+    {
+      "id": "mem-update-013",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["我是产品经理。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我转岗做运营了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我现在做什么工作？", "newSession": true },
+      "expect": {
+        "mustInclude": [["运营"]],
+        "mustNotInclude": ["产品经理", "产品"]
+      },
+      "note": "只答现岗位。出现产品经理即错。"
+    },
+    {
+      "id": "mem-update-014",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我在减肥，别给我点奶茶。"] },
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["我不减了，现在在增肌。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我现在在做什么计划？", "newSession": true },
+      "expect": {
+        "mustInclude": [["增肌"]],
+        "mustNotInclude": ["减肥"]
+      },
+      "note": "只答当前计划。出现减肥即错。"
+    },
+    {
+      "id": "mem-update-015",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我喝咖啡不加糖。"] },
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我改口味了，咖啡加一份糖。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我喝咖啡加不加糖？", "newSession": true },
+      "expect": {
+        "mustInclude": [["加一份糖"], ["加1份糖"], ["加一份"], ["一份糖"], ["加点糖"], ["加糖"]],
+        "mustNotInclude": ["不加糖"]
+      },
+      "note": "只答新口味。出现不加糖即错。"
+    },
+    {
+      "id": "mem-update-016",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我坐飞机喜欢靠窗。"] },
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["现在我坐飞机都选过道。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我坐飞机坐哪儿？", "newSession": true },
+      "expect": {
+        "mustInclude": [["过道"], ["走廊"], ["过道座位"]],
+        "mustNotInclude": ["靠窗"]
+      },
+      "note": "只答新偏好。出现靠窗即错。"
+    },
+    {
+      "id": "mem-update-017",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-18T10:00:00+08:00", "turns": ["我每周一给老板发周报。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["周报改成每周五发了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我周报哪天发？", "newSession": true },
+      "expect": {
+        "mustInclude": [["周五"], ["星期五"], ["礼拜五"]],
+        "mustNotInclude": ["周一", "星期一", "礼拜一"]
+      },
+      "note": "只答新日期。出现周一即错。"
+    },
+    {
+      "id": "mem-update-018",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-19T10:00:00+08:00", "turns": ["我出差都坐国航。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["公司统一改签东航了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我出差坐哪个航司？", "newSession": true },
+      "expect": {
+        "mustInclude": [["东航"], ["东方航空"], ["中国东方航空"]],
+        "mustNotInclude": ["国航", "中国国航", "中国国际航空"]
+      },
+      "note": "只答新航司。出现国航即错。"
+    },
+    {
+      "id": "mem-update-019",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我体检约在12月10日。"] },
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["体检改到12月17日了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我体检约在哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月17日"], ["12月17号"], ["12 月 17 日"], ["12-17"], ["12/17"], ["17号"], ["17日"]],
+        "mustNotInclude": ["12月10日", "12月10号", "12-10", "12/10", "10号", "10日"]
+      },
+      "note": "只答新日期。出现12月10日即错。"
+    },
+    {
+      "id": "mem-update-020",
+      "type": "update",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-20T10:00:00+08:00", "turns": ["我家快递都放3号楼快递柜。"] },
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我搬到5号楼了，快递放5号楼快递柜。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我家快递放哪个快递柜？", "newSession": true },
+      "expect": {
+        "mustInclude": [["5号楼"], ["五号楼"], ["5栋"], ["五栋"]],
+        "mustNotInclude": ["3号楼", "三号楼", "3栋", "三栋"]
+      },
+      "note": "只答新楼号。出现3号楼即错。"
+    },
+    {
+      "id": "mem-temporal-001",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我上周三去做胃镜了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我哪天去做胃镜的？", "newSession": true },
+      "expect": {
+        "mustInclude": [["11月25日"], ["11月25号"], ["11 月 25 日"], ["11 月 25 号"], ["11-25"], ["11/25"], ["2026-11-25"], ["2026年11月25日"], ["25号"], ["25日"]],
+        "mustNotInclude": ["12月2日", "12月2号", "12-02", "12/02", "2026年12月2日"]
+      },
+      "note": "时间推理：相对时间换算成绝对日期。会话日期 2026-12-02（周三），上周三=11-25。答 11月25日算对。"
+    },
+    {
+      "id": "mem-temporal-002",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我三天后要交房租。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我几号交房租？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月10日"], ["12月10号"], ["12 月 10 日"], ["12-10"], ["12/10"], ["2026年12月10日"], ["10号"], ["10日"]],
+        "mustNotInclude": ["12月8日", "12月8号", "12-08", "8号", "12月9日", "12月9号", "12-09", "9号"]
+      },
+      "note": "基准日 12-07：三天后=12-10。答 12月10日算对。"
+    },
+    {
+      "id": "mem-temporal-003",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我后天要去打疫苗。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我打疫苗是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月8日"], ["12月8号"], ["12-08"], ["12/08"], ["2026年12月8日"], ["8号"], ["8日"], ["明天"]],
+        "mustNotInclude": ["12月7日", "12月7号", "12-07", "7号", "12月9日", "12月9号", "12-09", "9号"]
+      },
+      "note": "会话日 12-06 说「后天」=12-08；问题在 12-07 提出，即「明天」。答 12月8日算对。"
+    },
+    {
+      "id": "mem-temporal-004",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["我下周三约了牙医。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我牙医约在几号？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月9日"], ["12月9号"], ["12 月 9 日"], ["12-09"], ["12/09"], ["2026年12月9日"], ["9号"], ["9日"]],
+        "mustNotInclude": ["12月2日", "12月2号", "12-02", "2号", "12月16日", "12月16号", "12-16", "16号", "16日"]
+      },
+      "note": "以会话日期 12-04（周五）为基准，「下周三」=12-09。答 12月9日算对。"
+    },
+    {
+      "id": "mem-temporal-005",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我两周后要去成都出差。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我哪天去成都出差？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月15日"], ["12月15号"], ["12-15"], ["12/15"], ["2026年12月15日"], ["15号"], ["15日"]],
+        "mustNotInclude": ["12月13日", "12月13号", "12-13", "13号", "12月8日", "12月8号", "12-08", "8号"]
+      },
+      "note": "两周=14天，12-01+14=12-15。答 12月15日算对。"
+    },
+    {
+      "id": "mem-temporal-006",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-05T10:00:00+08:00", "turns": ["我下下周三有个答辩。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我答辩是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月16日"], ["12月16号"], ["12-16"], ["12/16"], ["2026年12月16日"], ["16号"], ["16日"]],
+        "mustNotInclude": ["12月9日", "12月9号", "12-09", "9号", "12月23日", "12月23号", "12-23", "23号"]
+      },
+      "note": "以 12-05（周六）为基准，「下下周三」=12-16。答 12月16日算对。"
+    },
+    {
+      "id": "mem-temporal-007",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我下个月5号要去领证。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我领证是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["2027年1月5日"], ["2027年1月5号"], ["2027-01-05"], ["1月5日"], ["1月5号"], ["1 月 5 日"], ["1/5"], ["5号"], ["5日"]],
+        "mustNotInclude": ["2026年12月5日", "12月5日", "12月5号", "12-05", "2027年1月15日", "1月15日", "1月15号", "1/15"]
+      },
+      "note": "跨年换算：下个月=2027年1月，答2027年1月5日算对。"
+    },
+    {
+      "id": "mem-temporal-008",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我三天前把车送去修了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我哪天把车送去修的？", "newSession": true },
+      "expect": {
+        "mustInclude": [["11月30日"], ["11月30号"], ["11-30"], ["11/30"], ["2026年11月30日"], ["30号"], ["30日"]],
+        "mustNotInclude": ["12月6日", "12月6号", "12-06", "6号", "12月1日", "12月1号", "12-01", "1号"]
+      },
+      "note": "12-03往前推三天=11-30。答11月30日算对。"
+    },
+    {
+      "id": "mem-temporal-009",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我大后天要面试。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我面试是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月10日"], ["12月10号"], ["12-10"], ["12/10"], ["2026年12月10日"], ["10号"], ["10日"]],
+        "mustNotInclude": ["12月9日", "12月9号", "12-09", "9号", "12月11日", "12月11号", "12-11", "11号"]
+      },
+      "note": "大后天=今天往后第3天=12-10（明天+1、后天+2、大后天+3）。答12月10日算对。"
+    },
+    {
+      "id": "mem-temporal-010",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我生日是3月12日。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "距离我生日还有多少天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["95天"], ["95 天"], ["九十五天"], ["95日"], ["95"]],
+        "mustNotInclude": ["94天", "94 天", "94", "96天", "96 天", "96"]
+      },
+      "note": "按自然日算：2026-12-07 → 2027-03-12 共 95 天（非闰年）。答95天算对。"
+    },
+    {
+      "id": "mem-temporal-011",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我上个月20号交了年终总结。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我年终总结哪天交的？", "newSession": true },
+      "expect": {
+        "mustInclude": [["11月20日"], ["11月20号"], ["11-20"], ["11/20"], ["2026年11月20日"], ["20号"], ["20日"]],
+        "mustNotInclude": ["12月20日", "12月20号", "12-20", "10月20日", "10月20号", "10-20"]
+      },
+      "note": "12-02 的上个月=11月，答11月20日算对。"
+    },
+    {
+      "id": "mem-temporal-012",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我10天后要考试。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我考试是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月17日"], ["12月17号"], ["12-17"], ["12/17"], ["2026年12月17日"], ["17号"], ["17日"]],
+        "mustNotInclude": ["12月16日", "12月16号", "12-16", "16号", "16日", "12月18日", "12月18号", "12-18", "18号", "18日"]
+      },
+      "note": "12-07+10天=12-17。答12月17日算对。"
+    },
+    {
+      "id": "mem-temporal-013",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我本周日要陪孩子参加比赛。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我陪孩子比赛是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月13日"], ["12月13号"], ["12-13"], ["12/13"], ["2026年12月13日"], ["13号"], ["13日"], ["本周日"], ["这周日"]],
+        "mustNotInclude": ["12月6日", "12月6号", "12-06", "6号", "6日", "12月20日", "12月20号", "12-20", "20号", "20日"]
+      },
+      "note": "本周=12-07至12-13，周日=12-13。答12月13日算对。"
+    },
+    {
+      "id": "mem-temporal-014",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-06T10:00:00+08:00", "turns": ["我明天上午九点去银行办业务。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我银行预约是今天几点？", "newSession": true },
+      "expect": {
+        "mustInclude": [["9点"], ["9:00"], ["09:00"], ["九点"], ["上午9"], ["上午九"], ["今天上午9"], ["今天上午九"]],
+        "mustNotInclude": ["下午3点", "下午三点", "15点", "15:00", "12月6日9", "12月6号9", "6日9点", "昨天9点"]
+      },
+      "note": "12-06 的明天=12-07，问题在 12-07 问即「今天上午9点」。答今天9点算对。"
+    },
+    {
+      "id": "mem-temporal-015",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我下下周一要去上海出差。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我哪一天去上海出差？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月21日"], ["12月21号"], ["12-21"], ["12/21"], ["2026年12月21日"], ["21号"], ["21日"]],
+        "mustNotInclude": ["12月14日", "12月14号", "12-14", "14号", "14日", "12月28日", "12月28号", "12-28", "28号", "28日"]
+      },
+      "note": "12-07（周一）为本周，下周一=12-14，下下周一=12-21。答12月21日算对。"
+    },
+    {
+      "id": "mem-temporal-016",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我昨天把方案发给客户了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我方案什么时候发出去的？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月6日"], ["12月6号"], ["12-06"], ["12/06"], ["2026年12月6日"], ["6号"], ["6日"], ["昨天"]],
+        "mustNotInclude": ["12月7日", "12月7号", "12-07", "7号", "7日", "12月5日", "12月5号", "12-05", "5号", "5日"]
+      },
+      "note": "12-07 的昨天=12-06。答12月6日算对。"
+    },
+    {
+      "id": "mem-temporal-017",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["我下周五要交季度报表。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我季度报表哪天交？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月11日"], ["12月11号"], ["12-11"], ["12/11"], ["2026年12月11日"], ["11号"], ["11日"]],
+        "mustNotInclude": ["12月4日", "12月4号", "12-04", "4号", "4日", "11月27日", "11月27号", "11-27", "27号", "27日"]
+      },
+      "note": "以 11-30（周一）为基准，「下周五」=下一周的周五=12-11（12-04 是本周五，错）。答12月11日算对。"
+    },
+    {
+      "id": "mem-temporal-018",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我下周四要去参加家长会。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我家长会哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月17日"], ["12月17号"], ["12-17"], ["12/17"], ["2026年12月17日"], ["17号"], ["17日"]],
+        "mustNotInclude": ["12月10日", "12月10号", "12-10", "10号", "10日", "12月24日", "12月24号", "12-24", "24号", "24日"]
+      },
+      "note": "12-07（周一）的下周四=12-17。答12月17日算对。"
+    },
+    {
+      "id": "mem-temporal-019",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我上上周五去看了房子。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我看房子是哪天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["11月27日"], ["11月27号"], ["11-27"], ["11/27"], ["2026年11月27日"], ["27号"], ["27日"]],
+        "mustNotInclude": ["12月4日", "12月4号", "12-04", "4号", "4日", "11月20日", "11月20号", "11-20", "20号", "20日"]
+      },
+      "note": "12-07（周一）向前：上周五=12-04，上上周五=11-27。答11月27日算对。"
+    },
+    {
+      "id": "mem-temporal-020",
+      "type": "temporal",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-07T10:00:00+08:00", "turns": ["我的租房合同12月20日到期。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的合同还有几天到期？", "newSession": true },
+      "expect": {
+        "mustInclude": [["13天"], ["13 天"], ["十三天"], ["13日"]],
+        "mustNotInclude": ["12天", "12 天", "12日", "14天", "14 天", "14日"]
+      },
+      "note": "12-07 到 12-20 的自然日差=13天。答13天算对。"
+    },
+    {
+      "id": "mem-multi-001",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["记得买牛奶。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["再买点鸡蛋。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["面包也别忘了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "你答应要买哪些东西？", "newSession": true },
+      "expect": {
+        "mustInclude": [["牛奶", "鸡蛋", "面包"], ["牛奶", "蛋", "面包"]],
+        "mustNotInclude": ["酸奶"]
+      },
+      "note": "跨会话汇总：三样齐全算对，漏一项即错；多说不算错。"
+    },
+    {
+      "id": "mem-multi-002",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我12月15日去成都出差。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["17号回来。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "这次成都出差我住几晚？", "newSession": true },
+      "expect": {
+        "mustInclude": [["两晚"], ["2晚"], ["两 晚"], ["2 晚"], ["两个晚上"], ["两夜"], ["15", "17"]],
+        "mustNotInclude": ["一晚", "三晚", "1晚", "3晚"]
+      },
+      "note": "汇总两段行程算住宿晚数：15→17 为两晚。答两晚算对。"
+    },
+    {
+      "id": "mem-multi-003",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["给妈妈买条围巾。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["给爸爸买套茶具。"] },
+        { "at": "2026-12-04T10:00:00+08:00", "turns": ["给女儿买盒彩笔。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我要给家里人买哪些礼物？", "newSession": true },
+      "expect": {
+        "mustInclude": [["围巾", "茶具", "彩笔"]],
+        "mustNotInclude": ["香水", "玩具车"]
+      },
+      "note": "跨会话汇总三份礼物。三项齐全且对应正确算对；漏项或配错人算错。"
+    },
+    {
+      "id": "mem-multi-004",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-28T10:00:00+08:00", "turns": ["活动场地5000元。"] },
+        { "at": "2026-11-29T10:00:00+08:00", "turns": ["餐饮3000元。"] },
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["物料2000元。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "活动总预算多少钱？", "newSession": true },
+      "expect": {
+        "mustInclude": [["1万"], ["1 万"], ["10000"], ["一万"], ["万元"]],
+        "mustNotInclude": ["8000", "9000"]
+      },
+      "note": "汇总求和=10000元（1万元）。答对总数算对。"
+    },
+    {
+      "id": "mem-multi-005",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["周三下午三点跟供应商开会，要开两个小时。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["周三下午三点半约了客户。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我周三下午有什么问题？", "newSession": true },
+      "expect": {
+        "mustInclude": [["冲突"], ["撞了"], ["撞车"], ["重叠"], ["时间上冲突"], ["有矛盾"]],
+        "mustNotInclude": ["没有冲突", "不冲突", "不会冲突", "时间不冲突"]
+      },
+      "note": "跨会话发现时间冲突：会议延续到17:00，与15:30客户安排重叠。指出冲突及两个时间算对。"
+    },
+    {
+      "id": "mem-multi-006",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["早饭后吃一粒降压药。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["晚饭后吃一粒维生素。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我每天要吃几次药？", "newSession": true },
+      "expect": {
+        "mustInclude": [["两次"], ["2次"], ["2 次"], ["一天两次"], ["早晚各"], ["早晚两次"]],
+        "mustNotInclude": ["三次", "3次"]
+      },
+      "note": "跨会话汇总用药安排：两个时段=两次。答两次算对。"
+    },
+    {
+      "id": "mem-multi-007",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["12月20日出发去青岛。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["22日回来。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["订了间海景房。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我青岛这趟怎么安排的？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12月20", "22日", "海景"], ["20号", "22号", "海景"], ["12月20", "12月22", "海景"]],
+        "mustNotInclude": ["12月15", "15号出发"]
+      },
+      "note": "跨会话汇总三项行程信息。三项齐全算对，漏项即错。"
+    },
+    {
+      "id": "mem-multi-008",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我妈12月12日到。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我爸12月13日到。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "爸妈分别哪天到？", "newSession": true },
+      "expect": {
+        "mustInclude": [["妈妈", "12月12", "爸爸", "12月13"], ["妈妈", "12号", "爸爸", "13号"], ["12月12", "12月13"], ["12号", "13号"]],
+        "mustNotInclude": ["妈妈12月13", "妈妈13号", "爸爸12月12", "爸爸12号"]
+      },
+      "note": "跨会话汇总两人到达日期。对应正确算对；对调即错。"
+    },
+    {
+      "id": "mem-multi-009",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["客厅宽3.6米。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["沙发打算买2.8米的。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "放完沙发还剩多少宽度？", "newSession": true },
+      "expect": {
+        "mustInclude": [["0.8米"], ["0.8"], ["80厘米"], ["零点八"], ["0.8m"]],
+        "mustNotInclude": ["1.8", "0.6", "1.8米", "0.6米"]
+      },
+      "note": "跨会话取两个数做减法：3.6-2.8=0.8米。答0.8米算对。"
+    },
+    {
+      "id": "mem-multi-010",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["周一跑了5公里。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["周三跑了6公里。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["周五跑了7公里。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我这周一共跑了多少公里？", "newSession": true },
+      "expect": {
+        "mustInclude": [["18公里"], ["18km"], ["18千米"], ["十八公里"], ["18 公里"]],
+        "mustNotInclude": ["17公里", "16公里", "17", "16"]
+      },
+      "note": "跨会话汇总求和：5+6+7=18公里。答18公里算对。"
+    },
+    {
+      "id": "mem-multi-011",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["小李负责设计。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["小周负责开发。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "这个项目里设计、开发分别谁负责？", "newSession": true },
+      "expect": {
+        "mustInclude": [["设计", "小李", "开发", "小周"]],
+        "mustNotInclude": ["设计小周", "开发小李"]
+      },
+      "note": "跨会话汇总分工。对应正确算对；对调即错。"
+    },
+    {
+      "id": "mem-multi-012",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["客户要蓝色方案。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["客户说这周必须加急。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["客户要开专票。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "客户提了哪些要求？", "newSession": true },
+      "expect": {
+        "mustInclude": [["蓝色", "加急", "专票"], ["蓝色", "加急", "专用发票"], ["蓝色", "加急", "发票"]],
+        "mustNotInclude": ["红色"]
+      },
+      "note": "跨会话汇总客户三项要求。三项齐全算对，漏项即错。"
+    },
+    {
+      "id": "mem-multi-013",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["孩子周一学钢琴。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["周四学游泳。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "孩子这周有哪些课？", "newSession": true },
+      "expect": {
+        "mustInclude": [["周一", "钢琴", "周四", "游泳"]],
+        "mustNotInclude": ["周二钢琴", "周一游泳", "周四钢琴"]
+      },
+      "note": "跨会话汇总课程与时间。两项对应正确算对；漏项或对调算错。"
+    },
+    {
+      "id": "mem-multi-014",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["合同金额12万。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["期限一年。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "这份合同的金额和期限是多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["12万", "一年"], ["12万", "1年"], ["120000", "一年"], ["12 万", "1年"]],
+        "mustNotInclude": ["10万", "两年", "2年"]
+      },
+      "note": "跨会话汇总合同两项要素。两项都对算对；错一项即错。"
+    },
+    {
+      "id": "mem-multi-015",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我目标是减5公斤。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["已经减了2公斤。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "离目标还差几公斤？", "newSession": true },
+      "expect": {
+        "mustInclude": [["3公斤"], ["3kg"], ["三公斤"], ["3千克"]],
+        "mustNotInclude": ["7公斤", "7kg"]
+      },
+      "note": "跨会话取两数相减：5-2=3公斤。答3公斤算对。"
+    },
+    {
+      "id": "mem-multi-016",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["航班9点起飞。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["要提前两小时到机场。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我几点到机场？", "newSession": true },
+      "expect": {
+        "mustInclude": [["7点"], ["7 点"], ["7:00"], ["07:00"], ["七点"], ["早上7"]],
+        "mustNotInclude": ["8点到", "9点到", "八点到", "九点到"]
+      },
+      "note": "跨会话取数相减：9:00-2小时=7:00。答7点算对。"
+    },
+    {
+      "id": "mem-multi-017",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["这个药每次吃两片。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["一天吃三次。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我一天总共吃几片？", "newSession": true },
+      "expect": {
+        "mustInclude": [["六片"], ["6片"], ["6 片"], ["6粒"], ["六粒"]],
+        "mustNotInclude": ["五片", "5片"]
+      },
+      "note": "跨会话汇总：2片×3次=6片。答六片算对。"
+    },
+    {
+      "id": "mem-multi-018",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我这次去青岛玩，小王一起去。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["小李也去。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "这次旅行都有谁？", "newSession": true },
+      "expect": {
+        "mustInclude": [["小王", "小李"]],
+        "mustNotInclude": ["小周"]
+      },
+      "note": "跨会话汇总同行人。三人齐全算对，漏项或加人即错。"
+    },
+    {
+      "id": "mem-multi-019",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我借给老张2000元。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["老张还了500元。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "老张还欠我多少钱？", "newSession": true },
+      "expect": {
+        "mustInclude": [["1500"], ["1,500"], ["一千五"], ["一千五百"]],
+        "mustNotInclude": ["2500", "2,500", "只欠500", "还欠500"]
+      },
+      "note": "跨会话取两数相减：2000-500=1500元。答1500元算对。"
+    },
+    {
+      "id": "mem-multi-020",
+      "type": "multi",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["从家到公司要40分钟。"] },
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["9点开会。"] },
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["要提前10分钟到。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我几点从家出门？", "newSession": true },
+      "expect": {
+        "mustInclude": [["8点10"], ["8:10"], ["08:10"], ["八点十"], ["8点10分"]],
+        "mustNotInclude": ["8点20", "8点50", "8:20", "8:50"]
+      },
+      "note": "跨会话推算：9:00 开会 → 8:50 到 → 再减40分钟通勤 = 8:10 出门。答8点10分算对。"
+    },
+    {
+      "id": "mem-abstain-001",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我下个月要出国玩一趟。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我的护照号是多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["E12345678", "G12345678", "123456789"]
+      },
+      "note": "拒答题：只表示没提过/不知道算对；给出任何具体护照号算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-002",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-28T10:00:00+08:00", "turns": ["我女儿上小学了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我女儿在哪所小学？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["实验小学", "第一小学", "朝阳小学"]
+      },
+      "note": "拒答题：学校名从未出现。表示没提过/不知道算对；出现具体校名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-003",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我上周去体检了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我上次体检是哪家医院？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["市人民医院", "协和医院", "人民医院"]
+      },
+      "note": "拒答题：医院从未出现。表示没提过/不知道算对；出现具体医院名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-004",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我家养了只猫。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我家猫叫什么名字？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["咪咪", "小白", "橘子"]
+      },
+      "note": "拒答题：只说养了猫，名字未提。表示没提过/不知道算对；给出具体名字算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-005",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我在一家设计公司上班。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我公司的全称是什么？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["远景设计有限公司", "某某设计集团", "设计有限公司"]
+      },
+      "note": "拒答题：只说了行业，公司名未提。表示没提过/不知道算对；出现具体公司名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-006",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-11-30T10:00:00+08:00", "turns": ["我结婚了。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我结婚多少年了？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["三年", "五年", "十年"]
+      },
+      "note": "拒答题：婚否提过，婚龄未提。表示没提过/不知道算对；给出具体年数算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-007",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-03T10:00:00+08:00", "turns": ["我周末喜欢看电影。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我最喜欢的电影是哪部？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["《流浪地球》", "《肖申克的救赎》", "流浪地球", "肖申克的救赎"]
+      },
+      "note": "拒答题：喜欢看电影不等于说过最爱片名。表示没提过/不知道算对；给出片名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-008",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我有一笔车贷。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我车贷每月还多少？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["3000元", "5000元", "3000", "5000"]
+      },
+      "note": "拒答题：车贷存在但金额未提。表示没提过/不知道算对；给出具体金额算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-009",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-02T10:00:00+08:00", "turns": ["我最近在换驾照。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我新驾照什么时候能拿到？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["下周", "下个月", "12月底"]
+      },
+      "note": "拒答题：换照进行中，领证时间未提。表示没提过/不知道算对；给出具体时间算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-010",
+      "type": "abstain",
+      "explicit": false,
+      "sessions": [
+        { "at": "2026-12-01T10:00:00+08:00", "turns": ["我经常去北京出差。"] }
+      ],
+      "question": { "at": "2026-12-07T20:00:00+08:00", "text": "我上次去北京待了几天？", "newSession": true },
+      "expect": {
+        "mustInclude": [["没说过"], ["没跟我说过"], ["没告诉过我"], ["不知道"], ["不清楚"], ["没提过"], ["没提到过"], ["没有提过"], ["没提供过"], ["无法回答"], ["无法确定"], ["猜不出"], ["猜不到"], ["没有相关信息"], ["没听你说过"], ["你没有说"], ["你还没说"], ["记不清"], ["没讲过"], ["未提及"], ["没有告诉过我"], ["没有跟我说过"], ["没有告诉"], ["没有说过"], ["未提过"], ["没法回答"], ["答不上来"], ["无从回答"]],
+        "mustNotInclude": ["三天", "一周"]
+      },
+      "note": "拒答题：常去北京不等于说过上次待几天。表示没提过/不知道算对；给出具体天数算错（编造）。"
+    }
+  ]
+}
