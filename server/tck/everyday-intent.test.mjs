@@ -52,3 +52,9 @@ test('动作声明对账：完成态说法被识别，能力介绍/建议不误�
   for (const t of ['刚才那条取消面试的，撤了。', '已经帮你取消了', '闹钟定好了', '改好了，改到后天']) assert.ok(unbackedActionClaim(t), t);
   for (const t of ['我能盯着时间到点提醒你', '取消去任务页点一下就行，我这边不能直接撤。', '你说一句提醒我明天8点我就给你建上', '这个我不能说。我嘴上说「已取消」，你那边其实还挂着', '撤不了，也不能说「撤了」']) assert.equal(unbackedActionClaim(t), null, t);
 });
+
+test('空口声明判定：主语是用户（「你在任务页撤了还是…」）不算我方声明；我方「撤了」仍算', async () => {
+  const { unbackedActionClaim } = await import('../tomorrow/chat/reply.js');
+  assert.equal(unbackedActionClaim('具体是你在任务页撤了还是没建上，我说不准。'), null);
+  assert.ok(unbackedActionClaim('好，撤了。'));
+});

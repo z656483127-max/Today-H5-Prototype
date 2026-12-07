@@ -101,3 +101,17 @@ test('时间 + 开X会/复诊/练车 → 进任务草案（真机脚本换名字
   for (const t of ['明天下午三点开家长会', '明天下午三点复诊', '周六上午练车', '明天早上开周会']) assert.equal(composerRoute(t).route, 'plan', t);
   for (const t of ['开完会了', '今天开了个会好累', '明天开心']) assert.equal(composerRoute(t).route, 'chat', t);
 });
+
+test('大窗口：改任务这一轮把执行提醒贴在最新用户消息后（只进模型副本），压住历史里旧的"改不了"范例', async () => {
+  const { prepareReply } = await import('./chat/reply.js');
+  const history = [];
+  for (let i = 0; i < 30; i++) history.push({ role: 'user', content: '取消面试' }, { role: 'assistant', content: '这个我改不了，得你在任务页操作。' });
+  history.push({ role: 'user', content: '取消明天的看牙' });
+  const r = prepareReply({ history, taskTurns: null, replay: null, memory: null, noTools: false, taskContext: '【任务清单】\n- 看牙（明天 15:00）' });
+  const last = r.messages.at(-1);
+  assert.equal(last.role, 'user');
+  assert.match(last.content, /^取消明天的看牙\n\n（系统提醒，只对这一轮：【改任务】/);
+  assert.equal(history.at(-1).content, '取消明天的看牙', '不改调用方的历史（不落库）');
+  const plain = prepareReply({ history: [{ role: 'user', content: '今天好累' }], taskTurns: null, replay: null, memory: null, noTools: true, taskContext: '【任务清单】\n- 看牙' });
+  assert.equal(plain.messages.at(-1).content, '今天好累', '普通轮不加');
+});
