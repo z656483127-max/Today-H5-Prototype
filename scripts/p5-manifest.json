@@ -382,6 +382,7 @@
     "server/tomorrow/nightly-digest.test.mjs",
     "server/tomorrow/nightly-authn-gate.test.mjs",
     "server/tomorrow/nightly-inference-confirm.test.mjs",
+    "server/tomorrow/nightly-expired-prompt.test.mjs",
     "server/tomorrow/candidate-once.test.mjs",
     "server/tomorrow/chat-task-change.test.mjs",
     "server/tomorrow/push-judge-dryrun.test.mjs"
@@ -687,6 +688,7 @@
     "server/tomorrow/muse-wiring.test.mjs": "4c77102f512669972a96691d7e8eab69731f8ad8fbed0ea2fca7ce9459d77661",
     "server/tomorrow/nightly-authn-gate.test.mjs": "b1974e3ef7cb6e0f3c8d9537113ec2ef28e8ee62534015e7a70b17732d341073",
     "server/tomorrow/nightly-digest.test.mjs": "594545985f591b0a15a16e5c6d2166076da0e33bfb1f8807dee23c8287f53bfd",
+    "server/tomorrow/nightly-expired-prompt.test.mjs": "bf63a6f68a2a2365cf493ab60b0c86c0bcb57bc598c12e3acdd425b522f7ba79",
     "server/tomorrow/nightly-inference-chain.test.mjs": "bca60ff6237908940b3cb1420aa0d0cbc24a095de6d5938dd049b46acaf80a40",
     "server/tomorrow/nightly-inference-confirm.test.mjs": "0fccf2af1e9c0f108f3dce2a242cc9684ce8fead9d42f47c0ab18a7e13b27939",
     "server/tomorrow/nightlyRebuild.test.mjs": "bd9337bd613b743df3bd6b94ef1bf852f9723d0294c3831f03014af58ba5a282",
@@ -793,5 +795,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3335
+  "cases": 3339
 }

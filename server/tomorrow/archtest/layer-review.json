@@ -1382,7 +1382,7 @@
     "file": "server/tomorrow/application/nightlyInference.js",
     "layer": 4,
     "responsibility": "// 夜间\"我猜的\"推断：用户点「对 / 不对」（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
-    "evidenceLine": 17,
+    "evidenceLine": 19,
     "evidence": "export function resolveInference(actor, factId, verdict, { store = null } = {}) {"
   },
   {

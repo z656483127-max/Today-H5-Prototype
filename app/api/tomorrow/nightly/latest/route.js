@@ -18,7 +18,10 @@ export function GET(request) {
   });
 }
 
-const STATUS = { invalid_input: 400, not_inference: 400, forbidden: 403, not_found: 404, conflict: 409 };
+// Y2（2026-12-07）：过期/已撤下的推断回 404 + code nightly.expired（不是笼统的 404 not_found），
+// 前端据此提示「这条推断已过期」并把按钮撤掉；只有 5xx/网络这类暂时失败才说「可以再点一次」。
+const STATUS = { invalid_input: 400, not_inference: 400, forbidden: 403, expired: 404, conflict: 409 };
+const MESSAGE = { expired: '这条推断已过期，不能再确认了' };
 export async function POST(request) {
   const session = ownerWriteSession(request);
   if (!session.ok) return session.response;
@@ -26,6 +29,6 @@ export async function POST(request) {
   if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { factId, verdict } = parsed.body || {};
   const r = resolveInference(session.actor, factId, verdict);
-  if (!r.ok) return Response.json({ object: 'error', code: 'nightly.' + r.code, message: '没处理成，请刷新后重试' }, { status: STATUS[r.code] || 503, headers: session.headers });
+  if (!r.ok) return Response.json({ object: 'error', code: 'nightly.' + r.code, message: MESSAGE[r.code] || '没处理成，请刷新后重试' }, { status: STATUS[r.code] || 503, headers: session.headers });
   return Response.json({ object: 'nightlyInferenceResolved', ...r }, { headers: session.headers });
 }
