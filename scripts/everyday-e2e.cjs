@@ -46,7 +46,8 @@ const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
     for (let i = 0; i < 80 && stable < 4; i++) {
       await p.waitForTimeout(500);
       const now = await p.evaluate((n) => { const m = [...document.querySelectorAll('.msg, .bubble')]; return m.length > n ? m.at(-1).innerText : ''; }, before);
-      stable = now && now === last ? stable + 1 : 0; last = now;
+      // 前端先做意图分流再发请求：请求没发出前，最后一条是用户自己的气泡，不能当"稳定的回复"
+      stable = route && now && now === last ? stable + 1 : 0; last = now;
     }
     const reply = last.replace(/\n+/g, ' | ').slice(0, 160);
     const found = [];

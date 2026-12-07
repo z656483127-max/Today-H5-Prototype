@@ -380,7 +380,8 @@
     "server/tomorrow/agent-commitment.test.mjs",
     "server/tomorrow/nightly-digest.test.mjs",
     "server/tomorrow/nightly-authn-gate.test.mjs",
-    "server/tomorrow/nightly-inference-confirm.test.mjs"
+    "server/tomorrow/nightly-inference-confirm.test.mjs",
+    "server/tomorrow/candidate-once.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -510,6 +511,7 @@
     "server/tomorrow/business-day.test.mjs": "20b83c6138cb8828270f939d5151a4ea8ff80fed4e689f5ac5dcc71110f62892",
     "server/tomorrow/calendar.test.mjs": "456c22e829b7e10f74f209f5b7d6fc4f0c34926b9898df4ae391b6d63aac3752",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
+    "server/tomorrow/candidate-once.test.mjs": "f362e6952129d026c91f2762131afb7804185fc3c84518831ec9c9a2a8be342a",
     "server/tomorrow/capabilities/connector/connector-exec.test.mjs": "b19065e89adc69bc31f7a0f8fd23084be42bb8b3630f14524aa32254745552af",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
     "server/tomorrow/capabilities/registry.test.mjs": "52f69bb949a2b0b5c78391854b5d401733808fc2378ad85943c64f31d7855233",
@@ -785,5 +787,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3305
+  "cases": 3306
 }
