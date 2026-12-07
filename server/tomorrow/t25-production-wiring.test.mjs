@@ -536,7 +536,7 @@ test('T2.5 receipt limits reject invalid values and broken storage returns expli
   } finally { db.exec('ALTER TABLE t25_receipts_unavailable RENAME TO tomorrow_candidate_routes'); }
 });
 
-test('T2.5 middleware opens only the three exact routes in account mode when the switch equals 1', async (t) => {
+test('T2.5 middleware availability in account mode: candidates is registered in SCOPED_APIS, push/push-tick open only when the switch equals 1', async (t) => {
   t.mock.method(console, 'log', () => {});
   const exact = ['candidates', 'push', 'push/tick'];
   const run = endpoint => middleware(new Request(origin + '/api/tomorrow/' + endpoint));
@@ -551,23 +551,32 @@ test('T2.5 middleware opens only the three exact routes in account mode when the
   for (const flag of [undefined, '0', 'true', 'false']) {
     if (flag === undefined) delete process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED;
     else process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED = flag;
-    for (const endpoint of exact) {
+    // 2026-12-07 接口层修复：candidates 已登记 SCOPED_APIS，可用性不再依赖候选管线开关；
+    // 开关关时也应先过可用性门禁、无会话回 401（旧接线 404 route_unavailable 即生产 404 根因）。
+    const candidates = await run('candidates');
+    assert.equal(candidates.status, 401, 'candidates 已登记：无会话 401（不得再 404）');
+    assert.equal((await candidates.json()).code, 'authn.unauthorized');
+    // 设备推送回调仍按开关保持 demo contract：开关关 = 可用性门禁 404。
+    for (const endpoint of ['push', 'push/tick']) {
       const blocked = await run(endpoint);
       assert.equal(blocked.status, 404);
       assert.equal((await blocked.json()).code, 'authn.route_unavailable');
     }
   }
   process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED = '1';
-  // P0 page protection: the switch opens the routes past the availability gate
-  // (flag off above answers 404), but an unauthenticated request now answers
-  // 401 instead of passing through — the route itself used to be the auth gate.
+  // P0 page protection: the switch opens push/push-tick past the availability gate,
+  // but an unauthenticated request now answers 401 instead of passing through.
   for (const endpoint of exact) {
     const opened = await run(endpoint);
     assert.equal(opened.status, 401);
     assert.equal((await opened.json()).code, 'authn.unauthorized');
     assert.equal(opened.headers.get('cache-control'), 'private, no-store');
   }
-  for (const endpoint of ['candidates/', 'candidates/other', 'candidates-extra', 'push/', 'push/other', 'push/tick/', 'push/tick/other', 'push-other']) {
+  // 已登记前缀 candidates/* 先过门禁（401）；未登记前缀（含 candidates-extra / push*）仍 404。
+  for (const endpoint of ['candidates/', 'candidates/other']) {
+    assert.equal((await run(endpoint)).status, 401, endpoint + ' 属已登记 candidates 前缀');
+  }
+  for (const endpoint of ['candidates-extra', 'push/', 'push/other', 'push/tick/', 'push/tick/other', 'push-other']) {
     assert.equal((await run(endpoint)).status, 404, endpoint);
   }
   assert.equal((await run('feed')).status, 401, 'scoped business APIs answer 401 without a session');

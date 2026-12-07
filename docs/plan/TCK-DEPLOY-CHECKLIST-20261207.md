@@ -32,7 +32,14 @@
 `.\scripts\ops\sync-demo.ps1 -Full`（主仓 `C:\Users\Administrator\Desktop\Today-H5-Prototype` → demo）。
 
 - 已覆盖目录：`public/`、`server/`、`app/`、`lib/`、`scripts/`（跳过 `node_modules` / `.next` / `data` / `backups`）。
+- **docs/evals（2026-12-07 修复）**：`docs/`、`evals/` 按 git tracked 清单同步（`scripts/ops/demo-sync.cjs`，
+  `git -c core.quotepath=false ls-files -z`）——此前手工部署用默认 `git ls-files`，非 ASCII 路径被转义成
+  `\345\...` 串，52 个中文/带圈号文件名的 docs/evals 从不进 demo。同步后日志 `[docs/evals] ... nonAscii=52 verified=284`，
+  失败 `exit 1`。
 - 根文件：`middleware.js`、`instrumentation.js`、`package.json`、`server-3803.js` —— **本次脚本增强后新增 `next.config.mjs`、`package-lock.json`**（见附 B）。
+- **发布留痕（2026-12-07）**：`-Full` 会用 `git rev-parse --short HEAD` 解析主仓 commit（解析失败 `exit 1`），
+  写入 demo `.env.local` 的 `TOMORROW_BUILD_SHA` + 重启进程 env；重启后校验 `[tomorrow-release]` banner
+  `version == 本次 SHA`（不匹配 `exit 1`），并写 `C:\todaycap\logs\deploy-manifest.json`（历史 `deploy-manifests.jsonl`）。
 - **`-Full` 现在会在 build 前自动 `npm install` 并校验 esbuild / @tailwindcss/node 可加载**（新增依赖是**运行时**依赖：`POST /generate` 时 bundler 从 `node_modules` 现场 require，不是构建期）；不想装依赖用 `-SkipInstall`。
 - `.env.local` 永不覆盖（demo 的配置是唯一配置源）。
 
@@ -175,6 +182,9 @@ curl.exe -s http://127.0.0.1:3803/api/health
 
 # 启动日志里的发布行（demo view-out.log）：[tomorrow-release] {...}
 # 期望 version = 主仓 HEAD 前 7 位。
+# 2026-12-07 起 sync-demo.ps1 -Full 已自动：解析 SHA → 写 demo .env.local/进程 env → 重启后校验
+# banner version == 本次 SHA（不匹配 exit 1）；部署清单 C:\todaycap\logs\deploy-manifest.json。
+# 修复前 demo 非 git 仓且无 TOMORROW_BUILD_SHA → banner 恒 version:"unknown"（已修）。
 # 注意：release.cjs 的 flags 列表不含 TCK_CARD/QA_CARD_V2（既有事实，本单不改 release.cjs——
 # 属主仓 app/ 目录，超出本单写域）；TCK 开关状态一律以 4.2/4.3 探针为准。
 
