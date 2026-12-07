@@ -49,6 +49,9 @@ $script:RuntimeSwitchHelperDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:RuntimeSwitchHelperDir = (Get-Location).Path }
 
 # 唯一开关清单（顺序 = 文档/日志顺序）。值默认取 runtime-switches.json，JSON 缺失时用下面保底值。
+# 内测口径（2026-12-07 审核②校准，见 docs/plan/内测开关值-20261207.md）：
+#   MANAGE_BYPASS=0（内部端点不暴露）+ ROUTINES_TICK=1 / TASK_REAPER_TICK=1（例程/租约独立显式开）
+#   ——不得用 MANAGE_BYPASS=1 当"总开闸"，它会把管理队列恢复轮询/管理接口一并打开。
 $script:RuntimeSwitchKeys = @(
   'TCK_CARD',
   'TCK_PREGEN',
@@ -64,8 +67,8 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_PREGEN'             = '1'
   'QA_CARD_V2'             = '1'
   'MANAGE_BYPASS'          = '0'
-  'ROUTINES_TICK'          = '0'
-  'TASK_REAPER_TICK'       = '0'
+  'ROUTINES_TICK'          = '1'
+  'TASK_REAPER_TICK'       = '1'
   'TOMORROW_EXTRACT_MODEL' = '1'
   'TCK_DAILY_LIMIT'        = '12'
 }

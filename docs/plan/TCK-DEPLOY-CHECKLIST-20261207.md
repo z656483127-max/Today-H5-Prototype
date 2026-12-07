@@ -267,9 +267,9 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | 1 | `TCK_CARD` | `1` | TCK 内测卡总开关；关 = today/generate/bundle 三接口 404 零读（`server/tck/feature.mjs`） |
 | 2 | `TCK_PREGEN` | `1` | 今日卡定时预生成；需 `TCK_CARD=1` 双门控；早/晚窗口（`server-3803.js` TCK 轮询块） |
 | 3 | `QA_CARD_V2` | `1` | QA 卡 v2 总开关；关 = asks/answer 404、askUser schema 回旧口径（`server/tomorrow/askStore.js`） |
-| 4 | `MANAGE_BYPASS` | `0` | 管理 CAS / 队列恢复轮询；=1 会隐式拉起例程/租约/简报三块轮询（附 C.1，内测保持关） |
-| 5 | `ROUTINES_TICK` | `0` | 例程驱动 60s tick；内测保持关（预生成不依赖它） |
-| 6 | `TASK_REAPER_TICK` | `0` | 任务租约回收 60s tick；内测保持关 |
+| 4 | `MANAGE_BYPASS` | `0` | 管理 CAS / 队列恢复轮询；=1 会打开管理面并隐式拉起例程/租约/简报三块轮询（附 C.1）。**审核②（2026-12-07）：内测保持 0——内部端点不暴露** |
+| 5 | `ROUTINES_TICK` | `1` | 例程驱动 60s tick；**审核②后由 0 改 1**（cc 2026-12-07 决定内测显式开，不依赖 `MANAGE_BYPASS` 联动） |
+| 6 | `TASK_REAPER_TICK` | `1` | 任务租约回收 60s tick；**审核②后由 0 改 1**（同上，独立开关显式开） |
 | 7 | `TOMORROW_EXTRACT_MODEL` | `1` | 聊天记忆抽取走真模型（内测建议开） |
 | 8 | `TCK_DAILY_LIMIT` | `12` | 每账号每本地日卡片生成上限（配额非开关；改后重启生效） |
 
@@ -288,7 +288,7 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 |---|---|---|
 | 冷启动（计划任务 `Tomorrow-StartAll`，登录时） | `scripts/ops/start-all.ps1` → `C:\todaycap\start-all.ps1` | 启动前 `Set-RuntimeSwitchProcessEnv`；健康检查后 `Test-RuntimeSwitchesEffective`；失败 `exit 1`。新增 `-CheckOnly`：不启动，只校验运行中实例 |
 | 发布 / 重启 | `scripts/ops/sync-demo.ps1` | `-Full` 重启前注入；health 200 后校验；失败 `exit 1`（不再"重启完就当成功"） |
-| 崩溃自动拉起（watchdog） | `C:\todaycap\beta-watch\watch3803.ps1`（**部署侧文件，不在本仓 git**） | `Resolve-RestartEnv` 在 lead-hardcoded overrides 之后合并清单 → env；拉起前日志 `[runtime-switches] …`；`[RECOVERY]` 后跑 `[SWITCH-VERIFY]` |
+| 崩溃自动拉起（watchdog） | `C:\todaycap\beta-watch\watch3803.ps1`（**部署侧文件，不在本仓 git**） | `Resolve-RestartEnv` 在 lead-hardcoded overrides 之后合并清单 → env；拉起前日志 `[runtime-switches] …`；`[RECOVERY]` 后跑 `[SWITCH-VERIFY]`。审核②（2026-12-07）：`GUARDIAN_TOKEN` 不再写死 `fixture-guardian-secret`，改读主仓 `.env.local` 强随机值（见 C.4） |
 
 **watchdog 补丁要点（部署侧，2026-12-07 已落机，备份 `watch3803.ps1.bak-dp0-<时间戳>`）**：
 
@@ -303,7 +303,7 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | # | 证据 | 手段 | 通过标准 |
 |---|---|---|---|
 | 1 | 进程真实 env | `scripts/ops/read-process-env.py`（Windows PEB 只读；只读 8 键、不落盘、不输出密钥） | 8 键逐键 = 清单值 |
-| 2 | 启动日志 | 最近一份 3803 out 日志：`[tomorrow-release]` banner + `[guardian]` 启用行 | banner `MANAGE_BYPASS` 与清单一致；`TCK_CARD=1 && TCK_PREGEN=1` → 有"TCK 今日卡预生成已启用"；`MANAGE_BYPASS/ROUTINES_TICK/TASK_REAPER_TICK` 全 0 → 无对应"已启用"行 |
+| 2 | 启动日志 | 最近一份 3803 out 日志：`[tomorrow-release]` banner + `[guardian]` 启用行 | banner `MANAGE_BYPASS` 与清单一致；`MANAGE_BYPASS=0` → 无 `[manage] 队列恢复轮询`/"早晚简报调度"启用行；`ROUTINES_TICK=1` → 有"例程驱动已启用"；`TASK_REAPER_TICK=1` → 有"任务租约回收已启用"；`TCK_CARD=1 && TCK_PREGEN=1` → 有"TCK 今日卡预生成已启用"（审核②后的正确形态） |
 | 3 | 接口探针 | `/api/tomorrow/tck/today`、`/api/tomorrow/asks?conversationId=…`（路由先判开关，再进鉴权） | 开 = 非 404（鉴权开时为 401）；关 = 必须 404 |
 
 ```powershell
@@ -361,6 +361,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\start-all.ps1 -C
 
 ## 附 C：内测开关表（2026-12-07 P1-7 追加 · 避免"env 关、运行时开"不一致）
 
+> **2026-12-07 审核②修正（覆盖下文旧值）**：`MANAGE_BYPASS` 保持 **0**（内部端点不暴露）；`ROUTINES_TICK` / `TASK_REAPER_TICK` 由 0 改为 **1**（cc 决定内测显式开，不再用 `MANAGE_BYPASS=1` 联动）；`GUARDIAN_TOKEN` = **强随机**（不是 `fixture-guardian-secret`，见 C.4）。完整值表 / 生效步骤 / 核对与回滚：`docs/plan/内测开关值-20261207.md`。
+>
 > 覆盖 TCK 灰度涉及的 7 个开关（`TCK_CARD`/`TCK_PREGEN`/`QA_CARD_V2`/`TCK_DAILY_LIMIT`/`MANAGE_BYPASS`/`ROUTINES_TICK`/`TASK_REAPER_TICK`）+ `LABEL_PRODUCER_ENABLED` + `TOMORROW_EXTRACT_MODEL`，每个给「内测期值 / 含义 / 为什么 / 回滚」。
 > demo `.env.local` 现况（2026-12-06 已核）：`TOMORROW_EXTRACT_MODEL=1`；其余 8 项无任何行 = 全默认关。含义/默认以 `docs/env-registry.json` 与代码（`server.js`/`server-3803.js` 轮询块、`server/tck/**`、`server/tomorrow/**`）为唯一口径。
 
@@ -372,15 +374,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\start-all.ps1 -C
 | `TCK_PREGEN` | **1** | 今日卡定时预生成：需 `TCK_CARD=1` 双门控；业务时区早 7/晚 17 整点小时内为近 3 天活跃 owner 预生成（按 owner+业务日+早/晚批次幂等，单 tick 最多 5 人，软删除账号不预生成） | 内测要验证"到点提前备好卡 + 异步生成"体验（任务卡第六节）；部署入口轮询与例程 tick 附跑共用同一实现（`application/tckPregen`），**不依赖 `ROUTINES_TICK`** | `=0` → 回到手动 `POST /generate`；已生成的卡保留 |
 | `QA_CARD_V2` | **1**（第 3 步，2.1/2.2 观察通过后开） | QA 卡 v2 总开关：askUser schema 扩展（time 题型/options≤10/title 必填/skipLabel/collects）+ `asks.json` 提问记录 + asks/answer 2 接口 + `public/qa/qa-card.js` 新问答卡 + TCK 第 4 源 ask + 上下文注入 | 内测验证对话问答卡全链路（2.3 六项指标）；影响面最大故放最后开 | `=0` → 2 接口 404、schema 逐字回旧口径、对话回旧 ask 卡；`asks.json` 保留不读 |
 | `TCK_DAILY_LIMIT` | **12**（默认；不设或显式 12） | 每账号每本地日卡片生成次数上限；手动生成与预生成同口径计次，超限 429 `tck.daily_limit`；同 owner 同 hash 重复保存去重不计次 | 内测账号少，12 次/人/天足够验证生成/去重/429 口径，又不无限烧模型计费（预生成也占 `chat_runs` 维度，计费口径待产品拍板） | 删行即回默认 12；需收紧时改小（如 3）——纯配额非开关，改后重启生效 |
-| `MANAGE_BYPASS` | **0（保持关）** | 管理 CAS 权威（preferences/profile 写口迁 CAS）+ 队列恢复轮询；**=1 时隐式启动例程/租约回收/早晚简报三块轮询**（即使 `ROUTINES_TICK` 等没写也会跑） | 与 TCK 无关的另一条线；demo 现无此行（关）。**开着 = 手动制造"env 关、运行时开"的不一致**（启动日志会打 `[guardian] 例程驱动已启用（MANAGE_BYPASS/…）`），污染内测归因 | 误开 → `=0` 重启即回基线；已写入的管理数据保留（CAS 数据不回滚） |
-| `ROUTINES_TICK` | **0（保持关）** | 例程驱动 60s tick（建了例程到点真执行；claimDue 锁内幂等 + routineTaskIdOf 确定性 id；周期 `ROUTINES_TICK_INTERVAL_MS` 默认 60s） | TCK 预生成**不依赖**它（双门控 `TCK_CARD+TCK_PREGEN`，部署入口独立轮询块）；例程真执行是另一条灰度线，内测不引入；注意会被 `MANAGE_BYPASS=1` 隐式拉起 | 误开 → `=0` 重启；已执行过的例程数据保留 |
-| `TASK_REAPER_TICK` | **0（保持关）** | 任务租约 reaper 60s tick（无 actor 全表扫描回收过期租约；周期 `TASK_REAPER_TICK_INTERVAL_MS` 默认 60s） | 与 TCK 无关（任务四件套收尾线）；同样会被 `MANAGE_BYPASS=1` 隐式拉起 | 误开 → `=0` 重启 |
+| `MANAGE_BYPASS` | **0（保持关）** | 管理 CAS 权威（preferences/profile 写口迁 CAS）+ 队列恢复轮询；**=1 时打开管理面并隐式启动例程/租约回收/早晚简报三块轮询**（即使 `ROUTINES_TICK` 等没写也会跑） | 与 TCK 无关的另一条线；demo 现无此行（关）。**审核②（2026-12-07）：=1 = 内部端点暴露面（管理/队列恢复轮询）+ "env 关、运行时开"不一致**，内测保持 0；例程/租约改用独立开关（下两行） | 误开 → `=0` 重启即回基线；已写入的管理数据保留（CAS 数据不回滚） |
+| `ROUTINES_TICK` | **1（审核②后改为显式开）** | 例程驱动 60s tick（建了例程到点真执行；claimDue 锁内幂等 + routineTaskIdOf 确定性 id；周期 `ROUTINES_TICK_INTERVAL_MS` 默认 60s） | **cc 2026-12-07 决定：内测要例程真执行**；独立开关显式开，不必连带打开 `MANAGE_BYPASS=1`（TCK 预生成仍**不依赖**它，双门控 `TCK_CARD+TCK_PREGEN`） | 误开/需回滚 → `=0` 重启；已执行过的例程数据保留 |
+| `TASK_REAPER_TICK` | **1（审核②后改为显式开）** | 任务租约 reaper 60s tick（无 actor 全表扫描回收过期租约；周期 `TASK_REAPER_TICK_INTERVAL_MS` 默认 60s） | **cc 2026-12-07 决定：内测要租约回收**；与 `MANAGE_BYPASS=1` 解耦，独立显式开 | 误开/需回滚 → `=0` 重启 |
 | `LABEL_PRODUCER_ENABLED` | **1**（第 4 步，前三步观察通过后开） | TCK 素材四轴模型标签：只补规则为 `unknown` 的轴（规则轴不被覆盖）、最多 20 条、失败不影响生成；关 = 零模型调用、规则标签路径逐字不变 | labelProducer v5 已合 master（基线 09c0fc9）：独立留出集 31/32=96.9%（`evals/labels/cc-holdout.mjs`）、temp0×3 三指标全达标（物证 `evals/labels/`）、场景回归开/关均 13 卡 0 问题；开 = 验证带标签的选题 prompt 与真实标注体验，风险低故放第 4 步 | `=0` → 零模型调用，回规则标签路径（关态与"不设"逐字等价）；无需清数据 |
 | `TOMORROW_EXTRACT_MODEL` | **1（保持开）** | 聊天记忆抽取走真模型；关 = 只有少数固定句式（"记住：/我叫…"）能进候选，日常自述（"我搬到上海了"等）抽不到 | TCK 素材来自 conversation/memory 源，记忆素材质量直接影响卡片；env-registry 注明"内测建议开"；demo 现已是 `1`，且 `REAL_MODEL_ENABLED=1` + DeepSeek key 已配（前置 0 已核） | `=0` → 规则固定句式路径（行为不破坏，仅候选素材变少），重启生效 |
 
 ### C.2 运行时一致性核对（每步开/关后必查，防"env 关、运行时开"）
 
-1. **四块轮询的运行时状态只有两个来源**：显式 env（`ROUTINES_TICK=1` / `TASK_REAPER_TICK=1` / `BRIEF_JOBS=1`）或 `MANAGE_BYPASS=1` 隐式全开。内测期 `MANAGE_BYPASS=0` 且三开关不设 → 三块轮询都不起。**任何人在 demo 开 `MANAGE_BYPASS=1` 之前，必须先确认能接受这三块被联动拉起。**
+1. **四块轮询的运行时状态只有两个来源**：显式 env（`ROUTINES_TICK=1` / `TASK_REAPER_TICK=1` / `BRIEF_JOBS=1`）或 `MANAGE_BYPASS=1` 隐式全开。**内测正确形态（审核②）**：`MANAGE_BYPASS=0` + `ROUTINES_TICK=1` + `TASK_REAPER_TICK=1` → 例程/租约两块起、早晚简报不起、队列恢复轮询不起。**任何人在 demo 开 `MANAGE_BYPASS=1` 之前，必须先确认能接受管理面 + 这三块被联动拉起。**
 2. **TCK 预生成的运行时状态** = `TCK_CARD=1` 且 `TCK_PREGEN=1`（双门控，`server/tck/pregenerate.mjs` 单测锁定）；与 `ROUTINES_TICK` 无关——**不要为了预生成去开例程 tick**。
 3. **`LABEL_PRODUCER_ENABLED` 运行时状态** = env 值（`==='1'` 才调模型）；关态与"不设"逐字等价（零调用）。
 4. **核对方法**：重启后看 3803 启动日志的四行启用声明——`[guardian] TCK 今日卡预生成已启用（TCK_PREGEN…）`、`例程驱动已启用（MANAGE_BYPASS/ROUTINES_TICK…）`、`任务租约回收已启用（MANAGE_BYPASS/TASK_REAPER_TICK…）`、`早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS…）`——并结合 4.2/4.3 接口探针。日志出现未预期的"已启用"行 = 不一致，立即按 C.1 回滚列处理。（`/api/health?detail=1` 的 release.cjs flags 列表不含 TCK 开关，不能作为 TCK 状态依据，见 4.1。）
@@ -389,5 +391,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\start-all.ps1 -C
 ### C.3 与主单的关系
 
 - 开关顺序在 ② 已定：`TCK_CARD → TCK_PREGEN → QA_CARD_V2`；本表补充**第 4 步 `LABEL_PRODUCER_ENABLED=1`**（前三步全过才开；开/关对比用 `scripts/tck-scenarios.mjs`，命令见 `evals/labels/README.md` §2.4）。
-- 其余 5 个开关内测期**不动**：`MANAGE_BYPASS` / `ROUTINES_TICK` / `TASK_REAPER_TICK` 保持 0；`TCK_DAILY_LIMIT` 保持默认 12；`TOMORROW_EXTRACT_MODEL` 保持 1。
+- 其余开关内测期口径（2026-12-07 审核②修正）：`MANAGE_BYPASS` 保持 **0**（内部端点不暴露）；`ROUTINES_TICK` / `TASK_REAPER_TICK` = **1**（cc 决定显式开，替代 `MANAGE_BYPASS=1` 联动）；`TCK_DAILY_LIMIT` 保持 12；`TOMORROW_EXTRACT_MODEL` 保持 1。
 - 全关基线（2.0）存档仍以 4.2 探针为准；C.2 的运行时核对作为每步观察的一部分，不改数据、不改代码。
+
+### C.4 `GUARDIAN_TOKEN`（内部端点令牌，2026-12-07 审核②追加）
+
+| 项 | 内测正确值 | 说明 |
+|---|---|---|
+| 强度 | **强随机 ≥32 字符**（建议 64 位 hex：`openssl rand -hex 32`） | 禁止 `fixture-guardian-secret`、测试 fixture 值、任何人工可猜值 |
+| 存放 | 主仓 `.env.local`（gitignored）；不进 git / 文档 / 日志 / 截图 | start-all / sync-demo：demo `.env.local` 优先，未配则回退主仓 `.env.local`；watchdog：读主仓 `.env.local`；routines-tick：env → 主仓 `.env.local`（可选 `C:\todaycap\.guardian-token`） |
+| 保护对象 | `manage/recover`、`push/tick`、`nightly/rebuild`、`nightly/run`（middleware `internalGuardian`） | 与 `MANAGE_BYPASS` 无关：`MANAGE_BYPASS=0` 后这 4 个端点仍只认 token（fail-closed） |
+| 验证 | 无 token / 错 token POST → **403 `guardian.forbidden`**；正确 token 才放行（仅内部调度方使用） | 不要用 curl 打印 token；核对只看长度/来源 |
+| 轮换 | 改主仓 `.env.local` → 重启 3803 + 重启 watchdog / routines-tick（或等其下次读取） | 旧 token 立即失效（403 fail-closed），轮换窗口内内部调度短暂中断 |
+| 为什么 | 公网（cpolar）可达，弱固定 token = 任何拿到仓库的人可触发夜间重写记忆等内部写口 | 见 `docs/plan/内测开关值-20261207.md` §2 / §6 |
