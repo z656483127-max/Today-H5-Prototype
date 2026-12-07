@@ -144,7 +144,22 @@ export function guardChatText(text) {
 // 保存的正文 === 用户看到的正文，重放（replay 直发已存正文）不会二次泄露。
 // 动作声明对账（cc 2026-12-06）：完成态说法——只认"已经做完"的措辞，不管能力介绍（"能到点提醒你"）。
 export const UNBACKED_CLAIM_RE = /(已(?:经)?(?:帮你)?(?:取消|撤销|撤掉|删除|删掉|改好|改到|改成|设好|定好|建好|设置好|标(?:成|为|了)?完成|勾掉|划掉)|标(?:好|成完成|为完成|完成|上完成)了|(?:已|都)(?:经)?(?:帮你)?标(?:好|上)|帮你(?:取消|撤|删|改|设|定|建)(?:了|好了)|(?:闹钟|提醒)(?:已|都)?(?:设|定|建)好了|撤了|删掉了|改好了)/u;
-export const UNBACKED_CLAIM_NOTE = '\n（更正：这类操作我在聊天里还做不了——要建提醒就说「提醒我…」；不想要的任务去任务页取消或删除，改时间也在任务页改；办完的事说「X 办完了」我来标，或在任务页点「完成」「延后」。）';
+export const UNBACKED_CLAIM_NOTE = '\n（更正：这一轮我其实没动任务。要取消或改时间，直接说「取消X」「把X改到几号几点」，我来改；要建提醒就说「提醒我…」；办完的事说「X 办完了」我来标。）';
+// 顺口自述被说成「记下了/我记着」：本轮没有显式记忆写入 → 如实补一句（cc 2026-12-07，真机 everyday 反复出现；Today：没写入就不能说记住了）
+export const UNBACKED_MEMORY_RE = /(?:记下了|记住了|已记住|我记着|记着了|帮你记上了)/u;
+// 只管"他刚顺口说了自己的事"这一轮（「我最近在减肥」）；回忆旧事、显式「帮我记住」、已说明候选、否定语境都不算。
+export function unbackedMemoryClaim(userText, replyText, remembered = false) {
+  const u = String(userText || '').trim();
+  const r = String(replyText || '');
+  if (remembered || /候选/.test(r)) return null;
+  if (!/^(?:我|俺)/u.test(u) || /[?？吗呢]/u.test(u) || /记住|记一下|记下/u.test(u)) return null;
+  const s = r.replace(/[「“"『][^」”"』]{0,20}[」”"』]/gu, '');
+  const m = s.match(UNBACKED_MEMORY_RE);
+  if (!m) return null;
+  if (/(不|没|别|还没)[^，。！？]{0,4}$/u.test(s.slice(0, m.index))) return null;
+  return m[0];
+}
+export const UNBACKED_MEMORY_NOTE = '\n（更正：这条还没长期记住——顺口说的先算候选，记忆页确认后才算数。）';
 export function unbackedActionClaim(text) {
   // 引号里的是引用（「我不能说『已取消』」），否定/转述语境（不能/没/别/说了就…）不是声明
   const s = String(text || '').replace(/[「“"『][^」”"』]{0,20}[」”"』]/gu, '');
@@ -591,12 +606,17 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
   // Q1（cc 2026-12-07）：候选提示一个会话只说一次——本会话助手已说过「候选/记忆页确认」，后面的顺口信息只自然接话。
   const candidateSaid = !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
-  const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话。' : '';
-  const guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
+  const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
+  let guidanceText = [earlierText, guidance, askText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
   const changeSaid = !!(taskText && lastUser && changeStatement(lastUser.content));
+  // 真机交叉验证（e2e-all 连跑）：对话历史里有它早先说过的「我这边动不了，去任务页」，模型会延续旧说法、不调工具。
+  // 这里明确告诉它现在能做、旧说法作废；工具结果说对不上才说找不到。
+  const changeGuide = changeSaid ? '【改任务】他要取消或改时间。你现在能直接做：取消 → 调 task_cancel；改时间 → 调 task_reschedule（他没说具体到哪天几点就先问）。' +
+    '对话里你早先说过的「我这边动不了/去任务页操作」已经过时，不要再那样说，也不要把他推去任务页；看工具结果再回执，工具说对不上或有好几件就照实问。' : '';
+  if (changeGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + changeGuide : changeGuide;
   const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid || changeSaid;
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
@@ -605,7 +625,14 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   if (guidanceText && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona: personaBase, history, memory, tools });
     if (baseline.ok && (!context.ok || baseline.memories.budget.omittedMessages < context.memories.budget.omittedMessages ||
-      (baseline.memories.mode !== context.memories.mode && (baseline.memories.mode === 'full' || context.memories.mode === 'none')))) context = baseline;
+      (baseline.memories.mode !== context.memories.mode && (baseline.memories.mode === 'full' || context.memories.mode === 'none')))) {
+      // 本轮事实（任务清单、刚标完成/刚记住、改任务、候选已提过）不能跟着可选引导一起丢：
+      // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
+      // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
+      const essential = [taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide].filter(Boolean).join('\n\n');
+      const kept = essential ? fitChatContext({ persona: personaBase + '\n\n' + essential, history, memory, tools }) : null;
+      context = kept && kept.ok ? kept : baseline;
+    }
   }
   if (!context.ok) {
     return { ok: false, code: context.code, message: '当前输入超过对话预算，请缩短后重发', retryable: false };
@@ -667,6 +694,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       const tail = chatGuard.flush();
       if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
       try { emit('chat.claim', { claim, corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    const lastUserText = String(((Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null) || {}).content || '');
+    const memClaim = unbackedMemoryClaim(lastUserText, finalText, !!reply.remembered);
+    if (memClaim) {
+      deliver(UNBACKED_MEMORY_NOTE);
+      const tail = chatGuard.flush();
+      if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
+      try { emit('chat.claim', { claim: memClaim, corrected: true, kind: 'memory' }); } catch { /* 观察事件失败不阻断 */ }
     }
     return { ...result, text: finalText, ...extra };
   };

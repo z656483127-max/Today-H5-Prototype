@@ -512,7 +512,7 @@
     "server/tomorrow/business-day.test.mjs": "20b83c6138cb8828270f939d5151a4ea8ff80fed4e689f5ac5dcc71110f62892",
     "server/tomorrow/calendar.test.mjs": "456c22e829b7e10f74f209f5b7d6fc4f0c34926b9898df4ae391b6d63aac3752",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
-    "server/tomorrow/candidate-once.test.mjs": "f362e6952129d026c91f2762131afb7804185fc3c84518831ec9c9a2a8be342a",
+    "server/tomorrow/candidate-once.test.mjs": "b386a32b550b1ac3d4c16b34e8eddb4639bd2e6c5a1f830e36f6e6168a54976a",
     "server/tomorrow/capabilities/connector/connector-exec.test.mjs": "b19065e89adc69bc31f7a0f8fd23084be42bb8b3630f14524aa32254745552af",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
     "server/tomorrow/capabilities/registry.test.mjs": "52f69bb949a2b0b5c78391854b5d401733808fc2378ad85943c64f31d7855233",
@@ -529,7 +529,7 @@
     "server/tomorrow/chat-digest.test.mjs": "bd47749417acaedea0abf1ceb922668a1910ca5f16f10e582a75a4df651c84d2",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
     "server/tomorrow/chat-memory-injection.test.mjs": "bff5434b1f6c974b39078f689d63dee1c72edba74ce46a57ece779fa462f1d30",
-    "server/tomorrow/chat-task-change.test.mjs": "7e72a8dcd867bd3e9ac952e2bde2b9d18ddeb560928d830ef6d30161262415ef",
+    "server/tomorrow/chat-task-change.test.mjs": "ad37ba7109121c835398cbc1c37335707beb51d6728fa6850dace705a9ad7a92",
     "server/tomorrow/chat-tool-loop.test.mjs": "56560beaf2d11bef268df09c4469e577e0fc0a7b935a52b77a4a41549caa2231",
     "server/tomorrow/citations-anchor.test.mjs": "45b485cbe122a6e80a657c887da289781c671f8794568d0c0f0e003bd5a1f20a",
     "server/tomorrow/collect/collect.test.mjs": "1bdfada09dc0b01b53fd60f8f8e49a7f5a9f56d5a70d49050b9a11e5ca3f08d7",
@@ -789,5 +789,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3312
+  "cases": 3316
 }
