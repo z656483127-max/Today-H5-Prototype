@@ -115,6 +115,8 @@ additions.set('server/tomorrow/application/cardTaskSync.js', 4);
 additions.set('server/tomorrow/application/explicitMemory.js', 4);
 // cc 2026-12-07 S2-② 情景记忆：别的对话里的原话按多信号检索（复用 memory.js 的中文切分与删除指纹，与 memory.js 同层），由 chat/context 消费
 additions.set('server/tomorrow/memory/episodes.js', 3);
+// cc 2026-12-07 相对日期注释：纯函数（只依赖 Intl），由 chat/turn、memory/episodes、application/tasks 共用
+additions.set('server/tomorrow/relativeDayNote.js', 'shared-contract');
 additions.set('server/tomorrow/application/agentCommitments.js', 4);
 additions.set('server/tomorrow/application/nightlyInference.js', 4);
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');

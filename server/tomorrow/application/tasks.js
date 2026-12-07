@@ -6,6 +6,8 @@ import { projectTask } from '../taskProjection.js';
 import { errorBody } from '../errorEnvelope.js';
 import { runOne } from '../taskWorker.js';
 import { dueOf } from '../dueTime.js';
+import { businessDayKey } from '../businessDay.js';
+import { resolveRelativeDays } from '../relativeDayNote.js';
 
 export function listTasks(actor, limit) {
   return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
@@ -131,8 +133,15 @@ export function dueProvenance(userText, dueMs, nowMs = Date.now()) {
   if (!Number.isFinite(dueMs)) return null;
   const said = dueOf(String(userText || ''), nowMs);
   if (said.dueAt === null) return 'guessed';
-  const day = (ms) => { const d = new Date(ms); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
-  if (day(said.dueAt) !== day(dueMs)) return 'minute'; // 模型按别的说法算了别的日子：不猜，按它给的时刻算
+  if (businessDayKey(said.dueAt) !== businessDayKey(dueMs)) {
+    // 第二意见（R1 交叉验证：dueOf 把「大后天」算成后天，日子对不上就误标成有钟点，对话里又说「早上 9 点」）：
+    // 原话里的相对日期按说话那天算出来正好是这一天，且原话里没有时段/钟点 → 他只说了日期
+    const day = businessDayKey(dueMs);
+    const toKey = (label) => { const m = /^(\d+)月(\d+)日/.exec(label); return m && day.slice(5) === String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0'); };
+    const noClock = !/[点时:：]|早上|上午|中午|下午|傍晚|晚上|凌晨|夜里/.test(String(userText || ''));
+    if (noClock && resolveRelativeDays(userText, nowMs).some((n) => toKey(n.date))) return 'day';
+    return 'minute'; // 模型按别的说法算了别的日子：不猜，按它给的时刻算
+  }
   return said.precision === 'minute' ? 'minute' : said.precision || 'minute';
 }
 

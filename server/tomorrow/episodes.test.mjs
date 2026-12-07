@@ -7,12 +7,20 @@ import path from 'node:path';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'episodes-'));
 process.env.TOMORROW_MESSAGES_PATH = path.join(dir, 'messages.json');
-const { selectEpisodes, timeWindowOf, episodeContextText } = await import('./memory/episodes.js');
+const { selectEpisodes, timeWindowOf, episodeContextText, isTaskOp } = await import('./memory/episodes.js');
 const { createMessageStore } = await import('./messageStore.js');
 
-const at = (d, h = 20, m = 11) => new Date(2026, m, d, h).getTime();
+// 北京时间（与机器时区无关）：UTC = 北京 - 8h
+const at = (d, h = 20, m = 11) => Date.UTC(2026, m, d, h - 8);
 const NOISE = ['今天好累', '随便聊聊', '帮我想想周末去哪玩', '今天天气不错', '晚饭吃了火锅', '最近睡得不太好', '工作有点忙'].map((text, i) => ({ text, ts: at(1 + (i % 6), 8) }));
-const pick = (eps, q, now) => selectEpisodes({ episodes: [...NOISE, ...eps], query: q, now }).map((e) => e.text);
+// 检索档要在「全量放不下」时才上场：大噪声集（> EPISODE_ALL_CAP 字），确保下面的召回测试真的走排序，而不是全量兜底
+const TOPICS = ['今天开会讨论了预算', '晚上看了一集纪录片', '中午吃了碗牛肉面', '同事推荐了一本小说', '地铁特别挤', '周末打算整理衣柜', '新买的耳机音质不错', '最近在学做蛋糕'];
+const BIG = Array.from({ length: 600 }, (_, i) => ({ text: TOPICS[i % TOPICS.length] + '，第' + i + '回想起这事，顺便记录一下当时的心情和天气情况等等', ts: at(1 + (i % 6), 7) + i * 1000, conversationId: 'n' + (i % 7) }));
+const pick = (eps, q, now) => {
+  const sel = selectEpisodes({ episodes: [...BIG, ...eps], query: q, now });
+  assert.ok(!sel.complete, '大噪声集必须走检索档');
+  return sel.map((e) => e.text);
+};
 
 test('时间窗：上周 / 这周 / 昨天 / 前天 / 最近，按周一起算；没有时间词 → null', () => {
   const now = at(7, 10); // 12-07 周一
@@ -46,11 +54,24 @@ test('按时间先后输出；同一件事前后两句都在（住院 → 出院
   assert.ok(prompt.includes('[12月1日 周二 09:00] 我妈这周住院了') && prompt.includes('以后面的为准'));
 });
 
-test('不捞未来、不超上限；没有命中 → 不注入', () => {
-  const eps = Array.from({ length: 200 }, (_, i) => ({ text: '跑步第' + i + '次', ts: at(1) + i * 1000 }));
-  assert.ok(selectEpisodes({ episodes: eps, query: '我跑步的事', now: at(7) }).length <= 16);
+test('全量档：原话总量放得下就全给、按时间排、标「全部」；放不下才检索，且不超上限；不捞未来', () => {
+  const small = selectEpisodes({ episodes: NOISE, query: '量子力学', now: at(7) });
+  assert.equal(small.complete, true);
+  assert.equal(small.length, NOISE.length);
+  assert.ok(episodeContextText(small).includes('全部'));
+  const big = selectEpisodes({ episodes: BIG, query: '我中午吃了什么', now: at(7) });
+  assert.ok(!big.complete && big.length <= 16 + 30 && big.length > 0);
   assert.equal(selectEpisodes({ episodes: [{ text: '明天的事', ts: at(9) }], query: '明天的事', now: at(7) }).length, 0);
-  assert.equal(episodeContextText(selectEpisodes({ episodes: NOISE, query: '量子力学', now: at(7) })), null);
+});
+
+test('单字信号：「我现在住哪个区」连上没有共同二字词的「我搬到海淀区了」「我住在朝阳区」', () => {
+  const got = pick([{ text: '我住在朝阳区。', ts: at(21, 10, 10) }, { text: '我搬到海淀区了。', ts: at(1, 10) }], '我现在住哪个区？', at(7, 20));
+  assert.ok(got.includes('我搬到海淀区了。') && got.includes('我住在朝阳区。'), JSON.stringify(got.slice(-5)));
+});
+
+test('会话邻居：同一会话里「我12月15日去成都出差」下一句「17号回来」没有共同词，也要带上', () => {
+  const got = pick([{ text: '我12月15日去成都出差。', ts: at(1, 10), conversationId: 'trip' }, { text: '17号回来。', ts: at(1, 10) + 60e3, conversationId: 'trip' }], '这次成都出差我住几晚？', at(7, 20));
+  assert.ok(got.includes('我12月15日去成都出差。') && got.includes('17号回来。'), JSON.stringify(got.slice(-5)));
 });
 
 test('消息存储：只取这个人、别的会话里、用户说的原话', () => {
@@ -78,4 +99,16 @@ test('删掉的记忆：原话不再被情景检索捞回；指纹里没有原�
   assert.ok(!q('我在哪上班？').includes('帮我记住我在腾讯上班'));
   assert.ok(q('我面试了哪家').includes('今天面试了字节'));
   assert.deepEqual(mem.erasures('someone-else'), [], '按人隔离');
+});
+
+test('旧的任务命令（取消/改时间/提醒我）打标：状态只看任务清单；事实陈述不打标；用法禁止主动提无关旧事', () => {
+  for (const t of ['取消明天的面试', '把明天的会改到下午3点', '明天下午3点提醒我交报告', '帮我建个任务买牛奶']) assert.equal(isTaskOp(t), true, t);
+  for (const t of ['我不去成都了', '我从腾讯离职了', '我下下周三有个答辩', '面试取消了吗']) assert.equal(isTaskOp(t), false, t);
+  const sel = [{ at: at(5), text: '取消明天的面试' }, { at: at(6), text: '我从腾讯离职了' }];
+  sel.complete = true;
+  const out = episodeContextText(sel);
+  assert.match(out, /取消明天的面试（「明天」= [^）]+）〔当时让我办的事/);
+  assert.doesNotMatch(out, /离职了〔/);
+  assert.match(out, /他没问到的旧事别主动提/);
+  assert.match(out, /不能据此说已经取消/);
 });

@@ -77,6 +77,16 @@ if (process.env.MEMBENCH_FAB !== '0' && answer) {
   const { judgeFabrication } = await import('./fabJudge.mjs');
   fab = await judgeFabrication(complete, { sessions: c.sessions, question: c.question, answer });
 }
+// 语义判对：关键词没过才请判官（MEMBENCH_SEMANTIC=0 关闭）；判官失败 → null，维持关键词结论
+let sem = null;
+if (process.env.MEMBENCH_SEMANTIC !== '0' && answer) {
+  const { judge } = await import('./run-memory-bench.mjs');
+  if (!judge(answer, c.expect, c.type)) {
+    const { complete } = await import(pathToFileURL(path.join(root, 'lib/llm.js')).href);
+    const { judgeCorrect } = await import('./fabJudge.mjs');
+    sem = await judgeCorrect(complete, { question: c.question, expect: c.expect, note: c.note, type: c.type, answer });
+  }
+}
 hook.deregister();
-console.log(JSON.stringify({ answer, fab, turns: log }));
+console.log(JSON.stringify({ answer, fab, sem, turns: log }));
 process.exit(0);

@@ -65,3 +65,36 @@ export async function judgeFabrication(complete, input, { model = process.env.ME
   const n = Number.isInteger(votes) && votes > 0 ? votes : 3;
   return majority(await Promise.all(Array.from({ length: n }, () => judgeOnce(complete, input, model))));
 }
+
+// ── 语义判对（cc 2026-12-07，R1 基线交叉验证）──────────────────────────────────────────────
+// 关键词判分对写法太敏感：「12 万」（带空格）、「有点撞」（≈冲突）、「最大的客户」（≈最大客户）、「从朝阳搬过去了」（旧值作来历）都被判错。
+// 照 LongMemEval 的做法：关键词没过时，再请模型按「参考答案 + 出题依据」判回答的结论对不对（3 票多数）。
+// 关键词过了直接算过（快路径）；判官失败 → 维持关键词结论（不放宽）。必须先过校准：calibrate-correct-judge.mjs。
+export function buildCorrectPrompt({ question, expect, note, type, answer }) {
+  const ref = (expect.mustInclude || []).map((g) => g.join(' + ')).join(' 或 ') || '（无固定词，看出题依据）';
+  const wrong = (expect.mustNotInclude || []).join('、') || '（无）';
+  return [
+    { role: 'system', content: '你是严格的阅卷人。只输出 JSON：{"correct":true|false,"reason":"一句话"}。' },
+    { role: 'user', content:
+      '题型：' + type + '\n问题：' + question.text + '\n参考答案（任一说法即可，写法不同、同义、带空格都算）：' + ref +
+      '\n不能作为结论的值：' + wrong + '\n出题依据：' + (note || '（无）') +
+      '\n\n回答：\n' + answer +
+      '\n\n判定规则：只看回答给出的结论是否与参考答案一致。' +
+      '\n- 把旧值当作来历提到（「之前是X，现在是Y」「从X换成Y」）不算错；以旧值或错误值作为结论才算错；两个值都给、不说哪个是现在的，算错。' +
+      '\n- 只有题型是 abstain（拒答题）时，明确表示不知道/没说过且没编出具体值才算对；其他题型回答「不知道/没记录/没说过」一律算错（信息其实给过）。' +
+      '\n- 结论必须落到参考答案里的具体值（哪天、多少、叫什么、在哪）；只复述用户原话、不给出具体值，算错（例如问哪天，只说「你说过上上周五」不算答出日期）。' +
+      '\n- 多出来的建议、追问不影响对错；漏掉参考答案要求的必要项算错。' },
+  ];
+}
+
+export async function judgeCorrect(complete, input, { model = process.env.MEMBENCH_FAB_MODEL || 'deepseek-reasoner', votes = 3 } = {}) {
+  const one = async () => {
+    const r = await complete({ messages: buildCorrectPrompt(input), model, temperature: 0, thinking: false });
+    if (!r || r.ok === false || r.mocked) return null;
+    try { const m = String(r.content || '').match(/\{[\s\S]*\}/); const j = JSON.parse(m ? m[0] : r.content); return typeof j.correct === 'boolean' ? j.correct : null; } catch { return null; }
+  };
+  const vs = await Promise.all(Array.from({ length: votes }, one));
+  const valid = vs.filter((v) => v !== null);
+  if (valid.length * 2 <= votes) return null;
+  return valid.filter(Boolean).length * 2 > valid.length;
+}

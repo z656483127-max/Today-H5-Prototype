@@ -13,34 +13,56 @@
 // 输出按时间先后排，让模型看得出「先说在减肥、后来放弃了」的先后。
 
 import { tokenizeCjkBigrams, erasureFingerprint } from '../memory.js';
+import { businessTimeZone } from '../businessDay.js';
+import { annotateRelativeDays } from '../relativeDayNote.js';
 
 export const EPISODE_LIMIT = 16;
-export const EPISODE_CHAR_CAP = 4000;
+export const EPISODE_CHAR_CAP = 6000;
+// 全量档（R1 基线 cc 2026-12-07）：原话总量放得下就全给、按时间排——与 S1「整段会话进窗口」同一思路，
+// 检索只在放不下时才上场（关键词对不上的「17号回来」「我搬到海淀区了」此前就是这样漏掉的）。约 7k token，200k 窗口里很小。
+export const EPISODE_ALL_CAP = 12000;
 const WINDOW_LIMIT = 30;
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const DAY = 864e5;
 
-function startOfDay(ms) { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
-function mondayOf(ms) { const d = new Date(startOfDay(ms)); const dow = d.getDay(); d.setDate(d.getDate() + (dow === 0 ? -6 : 1 - dow)); return d.getTime(); }
+// 一律按业务时区（默认北京）算日子，不用机器本地时区——DSH 12-07 在 UTC-8 机器上抓到 dayTag 同类问题（feaade5）。
+const FMT = new Map();
+function zoneParts(ms, zone = businessTimeZone()) {
+  let f = FMT.get(zone);
+  if (!f) { f = new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); FMT.set(zone, f); }
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const y = +p.year; const m = +p.month; const d = +p.day; const h = +p.hour % 24; const min = +p.minute;
+  const offset = Date.UTC(y, m - 1, d, h, min) - Math.floor(ms / 60000) * 60000; // 业务时区相对 UTC 的偏移
+  return { y, m, d, h, min, dow: new Date(Date.UTC(y, m - 1, d)).getUTCDay(), offset };
+}
+// 业务时区里 y-m-d（可越界，交给 Date.UTC 进位）那天 0 点的时间戳
+function zoneMidnight(y, m, d, offset) { return Date.UTC(y, m - 1, d) - offset; }
+function startOfDay(ms) { const z = zoneParts(ms); return zoneMidnight(z.y, z.m, z.d, z.offset); }
+function mondayOf(ms) { const z = zoneParts(ms); return zoneMidnight(z.y, z.m, z.d + (z.dow === 0 ? -6 : 1 - z.dow), z.offset); }
 
 // 问句里的时间窗 → [from, to)；没有 → null。只认明确的相对说法，不猜。
 export function timeWindowOf(text, nowMs = Date.now()) {
   const t = String(text || '');
   const today = startOfDay(nowMs);
-  const shiftDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+  const shiftDays = (ms, n) => ms + n * DAY; // 业务时区（北京）无夏令时
+  const z = zoneParts(nowMs);
   if (/前天/.test(t)) return [shiftDays(today, -2), shiftDays(today, -1)];
   if (/昨天|昨晚|昨儿/.test(t)) return [shiftDays(today, -1), today];
   if (/上上周|上上个?星期|上上个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [shiftDays(m, -14), shiftDays(m, -7)]; }
   if (/上周|上个?星期|上个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [shiftDays(m, -7), m]; }
   if (/这周|本周|这个?星期|这个?礼拜/.test(t)) { const m = mondayOf(nowMs); return [m, shiftDays(m, 7)]; }
-  if (/上个月/.test(t)) { const d = new Date(today); d.setDate(1); const end = d.getTime(); d.setMonth(d.getMonth() - 1); return [d.getTime(), end]; }
-  if (/这个月|本月/.test(t)) { const d = new Date(today); d.setDate(1); const from = d.getTime(); d.setMonth(d.getMonth() + 1); return [from, d.getTime()]; }
+  const monthStart = (dm) => Date.UTC(z.y, z.m - 1 + dm, 1) - z.offset;
+  if (/上个月/.test(t)) return [monthStart(-1), monthStart(0)];
+  if (/这个月|本月/.test(t)) return [monthStart(0), monthStart(1)];
   if (/最近|这几天|这两天|前几天/.test(t)) return [shiftDays(today, -7), shiftDays(today, 1)];
   if (/今天|今晚/.test(t)) return [today, shiftDays(today, 1)];
   return null;
 }
 
 const tokensOf = (text) => [...new Set(tokenizeCjkBigrams(text).filter((w) => w.length >= 2))];
+// 单字信号（低权）：「我现在住哪个区」与「我搬到海淀区了」没有一个二字词相同，只有「住」「区」这类单字能连上
+const STOP_CHARS = new Set(Array.from('我你他她它的了是在吗呢吧啊呀哦哈有和就也都要不这那个么什一上下来去说过还很没会能想到把被给对让'));
+const charsOf = (text) => [...new Set(Array.from(String(text || '')).filter((c) => /\p{Script=Han}/u.test(c) && !STOP_CHARS.has(c)))];
 
 // 已删记忆的原话不捞（删除指纹见 memory.js erasureFingerprint）：
 // 指纹片段有六成以上出现在这句原话里 → 视为同一件事，跳过。只看片段重合，不存也不比原文。
@@ -55,19 +77,25 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
     .map((e) => ({ ...e, at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
     .filter((e) => Number.isFinite(e.at) && e.at <= now && e.text && !erasedBy(e.text, erasures));
   if (!rows.length) return [];
-  for (const r of rows) r.tokens = tokensOf(r.text);
+  if (rows.reduce((n, r) => n + r.text.length, 0) <= EPISODE_ALL_CAP) {
+    const all = rows.sort((a, b) => a.at - b.at).map(({ at, text, conversationId }) => ({ at, text, conversationId }));
+    all.complete = true;
+    return all;
+  }
+  for (const r of rows) { r.tokens = tokensOf(r.text); r.chars = charsOf(r.text); }
   const df = new Map();
-  for (const r of rows) for (const w of r.tokens) df.set(w, (df.get(w) || 0) + 1);
+  for (const r of rows) for (const w of [...r.tokens, ...r.chars]) df.set(w, (df.get(w) || 0) + 1);
   const n = rows.length;
   // 稀有度：出现在一半以上原话里的词不加分
   const idf = (w) => { const d = df.get(w) || 0; return d === 0 || d > Math.max(2, n / 2) ? 0 : Math.log(1 + n / d); };
-  const scoreBy = (terms, weight) => {
+  const scoreBy = (terms, weight, field = 'tokens') => {
     const set = new Map(terms.map((w) => [w, idf(w) * weight]).filter(([, v]) => v > 0));
     if (!set.size) return;
-    for (const r of rows) { let s = 0; for (const w of r.tokens) s += set.get(w) || 0; if (s > 0) r.score = (r.score || 0) + s; }
+    for (const r of rows) { let s = 0; for (const w of r[field]) s += set.get(w) || 0; if (s > 0) r.score = (r.score || 0) + s; }
   };
   const qTokens = tokensOf(query);
   scoreBy(qTokens, 1);
+  scoreBy(charsOf(query), 0.35, 'chars');
   // 关联扩展：取前 3 条命中原话里、问句没有的稀有词，半权再搜一次
   const seeds = rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 3);
   const q = new Set(qTokens);
@@ -77,6 +105,14 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   const window = timeWindowOf(query, now);
   if (window) {
     for (const r of rows.filter((x) => x.at >= window[0] && x.at < window[1]).sort((a, b) => b.at - a.at).slice(0, WINDOW_LIMIT)) picked.set(r, true);
+  }
+  // 会话邻居：最相关几条在同一会话里前后紧挨着说的话（3 天内）一起带上——「我12月15日去成都出差」下一句「17号回来」没有任何相同的词。
+  // 只认同一会话：全局按时间取邻居，在话多的时间线上取到的是无关闲聊（单测交叉验证抓到）。
+  // 跨会话、零共同词的碎片在大历史里连不上，要靠 S3 的模型抽取事件条，这里不硬凑。
+  for (const seed of rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 3)) {
+    const byTime = rows.filter((r) => r.conversationId === seed.conversationId).sort((a, b) => a.at - b.at);
+    const i = byTime.indexOf(seed);
+    for (const nb of [byTime[i - 1], byTime[i + 1]]) if (nb && Math.abs(nb.at - seed.at) <= 3 * DAY && !(nb.score > 0)) nb.score = seed.score * 0.3;
   }
   // 关键词 / 扩展命中：另取至多 limit 条（时间窗入选的不占这个名额）
   let added = 0;
@@ -94,16 +130,26 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   return out.sort((a, b) => a.at - b.at).map(({ at, text, conversationId }) => ({ at, text, conversationId }));
 }
 
+// 他当时让 Tomorrow 办的事（取消/改时间/提醒我…）：办没办、现在什么状态，只有任务清单说了算。
+// e2e 交叉验证（cc 2026-12-07）：全量档把旧命令「取消明天的面试」也塞进来，问「明天天气怎么样」，
+// 模型顺嘴说「明天下午三点那个面试已经取消了」——无关、而且凭旧话断言办了。所以给这类原话打标，并在用法里禁止据此断言状态。
+const TASK_OP_RE = /^(?:帮我|请|麻烦你?|给我)?(?:把[^，。！？]{1,20})?(?:取消|删掉|删除|删了|改到|改成|挪到|推到|推迟|提前到)|提醒我|(?:帮我|给我)(?:建|加|记|设)(?:个|一个)?(?:任务|提醒|待办|闹钟)/u;
+export function isTaskOp(text) { return TASK_OP_RE.test(String(text || '').trim()); }
+
 export function episodeStamp(ms) {
-  const d = new Date(ms);
-  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + WEEK[d.getDay()] + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const z = zoneParts(ms);
+  return z.m + '月' + z.d + '日 ' + WEEK[z.dow] + ' ' + String(z.h).padStart(2, '0') + ':' + String(z.min).padStart(2, '0');
 }
 
 export function episodeContextText(selected) {
   if (!Array.isArray(selected) || !selected.length) return null;
-  return '【他在别的对话里说过的话（他的原话，按时间先后；系统按这一句检索出来的，不一定都相关）】\n' +
-    selected.map((e) => '- [' + episodeStamp(e.at) + '] ' + e.text.slice(0, 300)).join('\n') + '\n' +
-    '用法：他问起以前的事，按这些原话答，可以说「你12月3日说过…」；原话里的「今天/昨天/下周」按方括号里那天算。' +
+  return (selected.complete
+    ? '【他在别的对话里说过的话（他的原话，全部，按时间先后）】\n'
+    : '【他在别的对话里说过的话（他的原话，按时间先后；系统按这一句检索出来的，不一定都相关）】\n') +
+    selected.map((e) => '- [' + episodeStamp(e.at) + '] ' + annotateRelativeDays(e.text.slice(0, 300), e.at, businessTimeZone()) + (isTaskOp(e.text) ? '〔当时让我办的事，现在怎样以任务清单为准〕' : '')).join('\n') + '\n' +
+    '用法：只在他这句问到相关的事时才用；他没问到的旧事别主动提。' +
+    '标了〔当时让我办的事〕的只说明他当时这么吩咐过，不能据此说已经取消/改了/办了——任务现在什么状态只看任务清单。' +
+    '他问起以前的事，按这些原话答，可以说「你12月3日说过…」；原话里的「今天/昨天/下周」按方括号里那天算。' +
     '同一件事前后说法不一样，以后面的为准（先说在减肥、后来说放弃了 → 现在没在减肥；先说住院、后来说出院了 → 已经出院）；' +
     '和记忆条目冲突时，比记忆日期新的原话为准。这里没有、记忆里也没有的，就说没听你提过，别编。';
 }

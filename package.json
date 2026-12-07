@@ -417,6 +417,8 @@
     "server/tomorrow/context-s1.test.mjs",
     "server/tomorrow/due-provenance.test.mjs",
     "server/tomorrow/fab-judge.test.mjs",
-    "server/tomorrow/episodes.test.mjs"
+    "server/tomorrow/episodes.test.mjs",
+    "server/tomorrow/daily-100.test.mjs",
+    "server/tomorrow/relative-day-note.test.mjs"
   ]
 }

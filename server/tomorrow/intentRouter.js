@@ -29,7 +29,7 @@ const ARTIFACT_ONLY_RE = /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf|报告|周报|
 
 // 任务：显式建任务动词（沿用 reply.js 既有 explicitTask 口径）；或“时间词 + 动作动词”且不是疑问句。
 // 动作词只收具体动作（开会/提交/买/取/体检…），不收“做/写”（留给文档规则，避免“明天写周报”双命中）。
-const TASK_EXPLICIT_RE = /(?:建个?任务|加个?任务|新建任务|创建任务|建个?提醒|加个?提醒|提醒我|待办|帮我记|记一下|别忘了|别忘)/u;
+const TASK_EXPLICIT_RE = /(?:建个?任务|加个?任务|新建任务|创建任务|建个?提醒|加个?提醒|提醒我|待办|帮我记(?![住牢得])|记一下|别忘了|别忘)/u;
 const TIME_RE = /(?:明天|后天|大后天|今晚|明早|明晚|上午|中午|下午|傍晚|晚上|凌晨|半夜|[0-9０-９一二三四五六七八九十]{1,2}\s*[点时半]|周[一二三四五六日天]|下周|这周|周末|下个?月|月底|月末|年初|年底|年前|放假|过节|圣诞|元旦|国庆|春节)/u;
 const ACTION_RE = /(?:开会|会议|有会|提醒|提交|上交|报销|缴费|付钱|付款|转账|预约|体检|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|完成|截止|上线|搬家|收房|过户|办证|办手续|报名|充值|签到|买|订|寄|约|送|取快递|取钱|取件|取报告|取药|取货|还钱|还款|还书|还信用卡|还房贷|还车贷|还债|还愿|接孩子|接娃|接机|接站|接货|接人|接单|接活|(?<!直)接|(?<!出)发(?!工资|薪|奖金|年终|补贴|福利|烧|热|胖|呆|愁|火|霉|抖|炎|现|生|明|展|达|育|音|型|芽|财)|交报告|交方案|交材料|交作业|交费|交钱|交表|交房|交车|交款|交税|交保险|交话费|交电费|交水费|交燃气|交物业|交稿|交论文|(?<!社)(?<!外)交(?!通|往|流|易))/u;
 // 疑问口径（cc 2026-12-06 DSH 复测）：输入框分流与聊天建任务工具共用这一条——两层各有词表时「明天有没有会」前端走聊天、服务端却判任务。
@@ -61,6 +61,7 @@ function formatOf(text) {
   return 'docx';
 }
 
+const RECALL_QUESTION_RE = /(?:上次|之前|以前|刚才|你答应|答应过|我(?:跟你)?说过|我让你|我叫你|让你记)[^。！!]{0,24}(?:[？?]|吗|来着|什么|哪些|几点|哪天|多少)[？?。]?$/u;
 const base = (extra) => ({ ok: true, decision: 'route', confidence: 'high', asks: [], formatHint: null, memoryKind: null, ...extra });
 
 function routeTask(s) {
@@ -105,6 +106,10 @@ function chatFallback() {
 export function routeIntent(text) {
   const s = SAFE(text);
   if (!s) return chatFallback();
+  // 回忆型提问（cc 2026-12-07 R1 记忆基准）：「我上次让你提醒我什么来着？」「你答应每周五几点提醒我写周报？」是在问以前的事，
+  // 不是新建提醒，也不是要文档——此前前者直接判成建任务（会反向建出一条任务），后者反问「文档还是提醒」。
+  if (RECALL_QUESTION_RE.test(s)) return base({ intent: 'chat', target: 'chat.plain', reasonCode: 'ak7-chat-recall',
+    reason: '命中规则 ak7-chat-recall（问以前说过/答应过的事）→ 普通聊天（按记忆与原话回答）' });
   const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s);
   // 与输入框分流同一口径（cc 2026-12-06）：取消改期/致谢/替问代拟/情绪等"像任务其实不是"的，聊天里也不开建任务工具——
   // 否则「明天的会我不想去」前端走了聊天，服务端又判成任务、模型调 task_create 反向建出一条任务。
@@ -251,6 +256,7 @@ const COMPOSER_CHAT_RULES = [
   ['composer-ask-me', /(?:问我|问你|问几个)/u],
   ['composer-organize', null],
   ['composer-done', null],
+  ['composer-remark', /(?:天气(?:真|好|不错|挺|太)|适合[^，。！？]{0,6}(?:走走|逛逛|出去|出门|散步))/u], // DSH R4：「今天天气真好，适合出去走走」是感叹
   ['composer-emotion', /(?:紧张|好累|好烦|累死|心情|开心|难过|郁闷|无聊|焦虑|害怕|担心|崩溃|委屈)/u],
   ['composer-question', QUESTION_RE],
   ['composer-bye', /^(?:一会儿?|待会儿?|等会儿?|回头|明天|晚上|下周|周[一二三四五六日天])见[。！!~～]*$/u], // 「回头见」是道别
@@ -261,12 +267,14 @@ const COMPOSER_CHAT_RULES = [
 // 口语时间（长尾）：下班（顺路）/一会儿/待会/过两天/回头/礼拜X——只在输入框分流用，不动共享 TIME_RE
 const PLAN_TIME_RE = new RegExp(TIME_RE.source + '|今天|今早|早上|下班前|下班后|上班前|午饭后|睡前|下班(?!了)|一会儿?|待会儿?|等会儿?|过两天|过几天|(?:这|下个?)?礼拜[一二三四五六日天]?', 'u');
 const PLAN_ACTION_RE = new RegExp(ACTION_RE.source + '|吃饭|聚餐|起床|复查|看病|看牙|拿药|去|回|带|见|拜访|打电话|回电话|回复|收衣服|办卡|办理|安排|评审|复盘|讨论|对接|碰头|上[^，。！？\\s]{0,4}课' +
-  '|视频|开个会|开[^，。！？\\s了]{1,4}会|复诊|练车|练琴|驾校|洗车|加油|遛狗|陪|写完|写好|定下来|把[^，。！？]{1,8}(?:取|吃|交|写|定|发)', 'u');
+  '|视频|开个会|开[^，。！？\\s了]{1,4}会|复诊|练车|练琴|驾校|洗车|加油|遛狗|签(?:合同|约|字|协议)|保养|年检|关(?:空调|灯|窗|门|电|火|煤气|水)|陪|写完|写好|定下来|把[^，。！？]{1,8}(?:取|吃|交|写|定|发)', 'u');
 
 // 显式命令：去掉否定段后命中提醒/建任务用语，或「时间 + 句尾叫我」。两层共用（聊天层另认 待办/帮我记/记一下）。
+// DSH R4 日常 100 句（12-07）：「明早出门前记得关空调」——时间 + 句中「记得」是叮嘱，不是回忆（「我记得/你还记得吗」除外）
+const REMIND_SELF_RE = /(?<![我你他她还都])记得(?!吗|不|清|住)[^，。？?]{1,12}[。！!]?$/u;
 function planCommand(s) {
   const t = stripNegated(s);
-  return PLAN_COMMAND_RE.test(t) || (PLAN_TIME_RE.test(t) && CALL_ME_RE.test(t));
+  return PLAN_COMMAND_RE.test(t) || (PLAN_TIME_RE.test(t) && (CALL_ME_RE.test(t) || (REMIND_SELF_RE.test(t) && !QUESTION_RE.test(t))));
 }
 function explicitCommand(s) {
   return planCommand(s) || TASK_EXPLICIT_RE.test(stripNegated(s));
@@ -277,7 +285,7 @@ function explicitCommand(s) {
 const DONE_VERB = '(?:交|办|弄|搞|做|写|买|还|付|缴|寄|取|开|考|面|去|见|打|发|看|吃|订|约|报|签|填|改|收|洗|修|处理|完成|结束|回|接|扔|喝|拿|上|打印)';
 const DONE_TAIL_RE = new RegExp(DONE_VERB + '(?:完|好|过|定|妥|掉|回来|到|出来)?了(?:吧|啊|哈|呀)?[。！!~～…]*$', 'u');
 const DONE_HEAD_RE = new RegExp('^(?:我|我们)?(?:已经|刚|刚刚|今天|昨天|早就|都)?' + DONE_VERB + '(?:完|好|过)?了[^，,。？?！!]{1,12}[。！!]?$', 'u');
-const DONE_SET_RE = /(?:把[^，。？?]{1,10}(?:交|发|寄|还|付|给|送|办|弄|做|改|打印|扔|喝|吃|取|拿|接)[^，。？?]{0,8}了|搞定了|弄好了|办妥了|处理好了|完事了|结束了|已经(?:交|办|做|弄|搞|完成|处理|还|付)[^，。？?]{0,10})[。！!~～]*$/u;
+const DONE_SET_RE = /(?:给[^，。？?]{1,8}(?:回|打|发|寄|转)(?:了|过)?[^，。？?了]{0,4}了|把[^，。？?]{1,10}(?:交|发|寄|还|付|给|送|办|弄|做|改|打印|扔|喝|吃|取|拿|接)[^，。？?]{0,8}了|搞定了|弄好了|办妥了|处理好了|完事了|结束了|已经(?:交|办|做|弄|搞|完成|处理|还|付)[^，。？?]{0,10})[。！!~～]*$/u;
 const NOT_DONE_RE = /要|快(?!递)|准备|打算|将|就要|该|想|得|没|还没|别|不/u;
 // 未来时间作状语（后面不跟「的」）：「明天早上把药吃了」「月底之前把论文交了」是要办，不是办完；
 // 「明天的报告交了」（时间修饰名词）仍是办完——与 12-06 全链审计口径一致。
@@ -291,7 +299,7 @@ export function doneStatement(text) {
 }
 
 // Q2（cc 2026-12-07，按 Today）：改动已有任务的说法——取消 / 改时间。只用来给聊天开工具，模型仍须在清单里唯一对上才调。
-const CHANGE_RE = /取消|删掉|删了|不去了|不用去了|不办了|不做了|改到|改成|挪到|推到|推迟|延后|往后推|提前到|换到/u;
+const CHANGE_RE = /取消|删掉|删了|不去了|不用去了|不办了|不做了|不开了|不参加了|不(?:打算|准备|想)(?:去|参加|开|办)了?|改到|改成|挪到|推到|推迟|延后|往后推|提前到|换到/u;
 export function changeStatement(text) {
   const s = SAFE(text);
   return !!s && s.length <= 60 && CHANGE_RE.test(s);
@@ -313,6 +321,7 @@ function composerChatReason(s) {
 export function composerRoute(text) {
   const s = SAFE(text);
   if (!s) return { route: 'chat', reasonCode: 'composer-empty' };
+  if (RECALL_QUESTION_RE.test(s)) return { route: 'chat', reasonCode: 'composer-recall' }; // 问以前的事，先于「提醒我」
   if (planCommand(s)) return { route: 'plan', reasonCode: 'composer-command' };
   for (const [code, re] of COMPOSER_CHAT_RULES) {
     const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);

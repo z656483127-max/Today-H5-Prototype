@@ -212,10 +212,11 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   assert.ok(event(events,'turn.completed'));
 });
 
+// 跟进流去掉「[工具名]」前缀后每条结果变短（cc 2026-12-07），800 条不再超预算，改 1600 条保持「超预算」这一前提
 test('工具结果超过第二次请求预算时，只返回显式失败，不产生助手消息',async t => {
   seedMemories();
   const calls = capture(t,() => Response.json({
-    choices:[{message:{tool_calls:Array.from({length:800},()=>({function:{name:'task_create',arguments:'{}'}}))}}],
+    choices:[{message:{tool_calls:Array.from({length:1600},()=>({function:{name:'task_create',arguments:'{}'}}))}}],
   }));
   const events = await submit('context-tools-overflow','预算拒绝', {noTools:false});
   assert.equal(calls.length,1);

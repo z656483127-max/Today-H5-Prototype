@@ -12,7 +12,8 @@ const { taskContextText } = await import('./chat/context.js');
 const { storeForOwner } = await import('./authn/ownerStore.js');
 
 const NOW = new Date(2026, 11, 1, 10, 0).getTime(); // 12-01 周二 10:00（本地时区）
-const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime();
+const at = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(); // 与 dueOf（机器本地时区，DSH 口径）同一参照
+const bj = (d, h) => Date.UTC(2026, 11, d, h - 8); // 北京时间：对话视图按业务时区渲染
 
 test('出处：原话只到日 → day；有钟点 → minute；只到时段 → slot；原话没时间 → guessed', () => {
   assert.equal(dueProvenance('我下周三要去杭州出差', at(9, 9), NOW), 'day');
@@ -24,10 +25,10 @@ test('出处：原话只到日 → day；有钟点 → minute；只到时段 →
 });
 
 test('对话任务视图：只说了日期的不写 09:00，写明没说几点；有钟点的照写', () => {
-  const now = at(8, 9);
+  const now = bj(8, 9);
   const text = taskContextText([
-    { id: 'a', name: '去杭州出差', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: at(9, 9), result: { duePrecision: 'day', dueFor: at(9, 9) } },
-    { id: 'b', name: '牙医', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: at(9, 15), result: { duePrecision: 'minute', dueFor: at(9, 15) } },
+    { id: 'a', name: '去杭州出差', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: bj(9, 9), result: { duePrecision: 'day', dueFor: bj(9, 9) } },
+    { id: 'b', name: '牙医', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: bj(9, 15), result: { duePrecision: 'minute', dueFor: bj(9, 15) } },
   ], undefined, { now });
   const trip = text.split('\n').find((l) => l.includes('去杭州出差'));
   assert.ok(trip.includes('没说几点'), trip);
@@ -38,9 +39,9 @@ test('对话任务视图：只说了日期的不写 09:00，写明没说几点�
 });
 
 test('改过时间：出处绑定原 dueAt，改期后自动失效，不留过期的「没说几点」', () => {
-  const now = at(8, 9);
+  const now = bj(8, 9);
   const text = taskContextText([
-    { id: 'a', name: '去杭州出差', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: at(9, 14), result: { duePrecision: 'day', dueFor: at(9, 9) } },
+    { id: 'a', name: '去杭州出差', status: 'succeeded', taskType: 'plan', createdAt: new Date(NOW).toISOString(), dueAt: bj(9, 14), result: { duePrecision: 'day', dueFor: bj(9, 9) } },
   ], undefined, { now });
   assert.ok(text.includes('14:00') && !text.includes('没说几点'), text);
 });

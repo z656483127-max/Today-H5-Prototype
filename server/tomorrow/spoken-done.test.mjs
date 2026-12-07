@@ -92,3 +92,40 @@ test('对话：服务端已标完成时，模型说「标好了」不被当成�
   const { unbackedActionClaim } = await import('./chat/reply.js');
   assert.ok(unbackedActionClaim('体检标好了。'), '没执行时「标好了」要被更正');
 });
+
+test('被更正过的旧回复回流进模型副本前去毒：删更正段和那句空口声明，别的话留着；没更正的原样', async () => {
+  const { scrubCorrectedReply, UNBACKED_CLAIM_NOTE, UNBACKED_MEMORY_NOTE } = await import('./chat/reply.js');
+  const poisoned = '查不了实时天气。出门前看一眼手机。\n\n明天下午三点那个面试已经取消了，有别的安排跟我说。' + UNBACKED_CLAIM_NOTE + UNBACKED_CLAIM_NOTE;
+  const clean = scrubCorrectedReply(poisoned);
+  assert.equal(clean, '查不了实时天气。出门前看一眼手机。');
+  assert.ok(!/更正|已经取消/.test(clean));
+  assert.equal(scrubCorrectedReply('好的，我记住了，你在杭州。' + UNBACKED_MEMORY_NOTE), '好的你在杭州。');
+  assert.equal(scrubCorrectedReply('已经取消了。' + UNBACKED_CLAIM_NOTE), '嗯。', '整条都是空口声明时不留空消息');
+  assert.equal(scrubCorrectedReply('已把「看牙」取消（取消后不能恢复）'), '已把「看牙」取消（取消后不能恢复）', '有工具结果的真回执不动');
+});
+
+test('正文里的伪工具调用：只认本轮开放的工具、整段都是调用才转成真调用；历史副本去掉工具名标记和伪调用', async () => {
+  const { recoverTextToolCalls, modelCopyOfReply } = await import('./chat/reply.js');
+  const tools = [{ type: 'function', function: { name: 'task_cancel' } }, { type: 'function', function: { name: 'task_reschedule' } }];
+  const one = recoverTextToolCalls('\n\n<task_cancel>\nname: 练车\n</task_cancel>', tools);
+  assert.equal(one.length, 1);
+  assert.equal(one[0].function.name, 'task_cancel');
+  assert.deepEqual(JSON.parse(one[0].function.arguments), { name: '练车' });
+  const two = recoverTextToolCalls('<task_reschedule>\nname: 买纸巾\ndueAt: 2026-12-10T10:00:00+08:00\n</task_reschedule>', tools);
+  assert.deepEqual(JSON.parse(two[0].function.arguments), { name: '买纸巾', dueAt: '2026-12-10T10:00:00+08:00' });
+  assert.deepEqual(JSON.parse(recoverTextToolCalls('<task_cancel>{"name":"看牙"}</task_cancel>', tools)[0].function.arguments), { name: '看牙' });
+  assert.equal(recoverTextToolCalls('<task_delete_all>\nname: x\n</task_delete_all>', tools), null, '没开放的工具名不认');
+  assert.equal(recoverTextToolCalls('好的，<task_cancel>\nname: 练车\n</task_cancel> 这样调就行', tools), null, '夹着别的话的不认');
+  assert.equal(recoverTextToolCalls('<task_cancel>\nname: 练车\n</task_cancel>', undefined), null, '本轮没开工具不认');
+  assert.equal(recoverTextToolCalls('就是普通回复', tools), null);
+  assert.equal(modelCopyOfReply('\n\n[task_cancel] 已把「看牙」取消（取消后不能恢复）\n\n「看牙」取消了。'), '已把「看牙」取消（取消后不能恢复）\n\n「看牙」取消了。');
+  assert.equal(modelCopyOfReply('\n\n<task_cancel>\nname: 练车\n</task_cancel>'), '嗯。');
+  assert.equal(modelCopyOfReply('普通回复，[括号] 里的中文不动。'), '普通回复，[括号] 里的中文不动。');
+});
+
+test('句首无主语的完成态回执也算空口声明；带主语的转述、问句不算', async () => {
+  const { unbackedActionClaim } = await import('./chat/reply.js');
+  assert.ok(unbackedActionClaim('「买牙膏」改到后天（12月10日周四）上午10点了。'));
+  assert.ok(unbackedActionClaim('好的。「看牙」取消了。'));
+  for (const t of ['你把面试改到后天了吗？', '我没法改到后天了', '航班改到明天了？那你得早点起', '那场演出取消了，挺可惜']) assert.equal(unbackedActionClaim(t), null, t);
+});

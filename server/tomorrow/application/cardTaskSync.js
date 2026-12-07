@@ -7,6 +7,7 @@ import { changeTaskDisposition, changeTaskDueAt } from './tasks.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { isOpenTask } from '../taskOpen.js';
 import { doneStatement } from '../intentRouter.js';
+import { businessTimeZone } from '../businessDay.js';
 
 export async function syncCardTask(actor, feedback, change = changeTaskDisposition) {
   const out = [];
@@ -43,7 +44,9 @@ function matchOpenTask(actor, name, list) {
   }
   if (hits.length !== 1) {
     return { ok: false, code: hits.length ? 'task.ambiguous' : 'task.not_found',
-      message: hits.length ? '有好几件都像：' + hits.slice(0, 5).map((x) => '「' + (x.t.name || x.t.title) + '」').join('、') + '，问他是哪件' : '未完成任务里没有「' + name + '」，别动，也别说已改',
+      message: hits.length ? '有好几件都像：' + hits.slice(0, 5).map((x) => '「' + (x.t.name || x.t.title) + '」').join('、') + '，问他是哪件' : '任务清单里没找到还没办的「' + name + '」（可能还只是没确认的草案，或者已经不在清单里了）',
+      // 给模型的指示与给人看的事实分开放：e2e 实测模型会把 message 原样转给用户（「…别动，也别说已改」被说出口）
+      hint: hits.length ? undefined : '如实告诉他没找到、问他指的是哪件；这一轮什么都没改，不能说已取消/已改/已标',
       candidates: hits.slice(0, 5).map((x) => x.t.name || x.t.title) };
   }
   return { ok: true, task: hits[0].t };
@@ -78,6 +81,15 @@ export async function cancelTaskByName(actor, name, { list, change = changeTaskD
   }
 }
 
+// 回执里给人看的时间：「12月10日 周四 10:00」（业务时区）——此前回执直接贴 ISO 串「2026-12-10T10:00:00+08:00」（e2e 交叉验证）
+const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+export function dueLabel(ms, zone = businessTimeZone()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[p.weekday];
+  return p.month + '月' + p.day + '日 ' + WEEK[wd] + ' ' + p.hour + ':' + p.minute;
+}
+
 export async function rescheduleTaskByName(actor, name, dueAt, { list, reschedule = changeTaskDueAt, now = Date.now() } = {}) {
   const ms = typeof dueAt === 'number' ? dueAt : Date.parse(String(dueAt || ''));
   if (!Number.isFinite(ms)) return { ok: false, code: 'task.due_required', message: '没说改到什么时候，问他具体时间' };
@@ -88,7 +100,7 @@ export async function rescheduleTaskByName(actor, name, dueAt, { list, reschedul
   try {
     const res = reschedule(actor, task.id, { dueAt: ms, expectedVersion: Number(task.version) || 1 });
     if (res?.status !== 200) return { ok: false, code: 'task.reschedule_failed', message: '没改成：' + (res?.body?.message || '状态不允许') };
-    return { ok: true, taskId: task.id, name: task.name || task.title, dueAt: ms };
+    return { ok: true, taskId: task.id, name: task.name || task.title, dueAt: ms, when: dueLabel(ms) };
   } catch (e) {
     return { ok: false, code: 'task.reschedule_failed', message: '没改成：' + String((e && e.message) || e).slice(0, 120) };
   }

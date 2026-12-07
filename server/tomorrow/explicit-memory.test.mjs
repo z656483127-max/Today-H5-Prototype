@@ -73,3 +73,27 @@ test('同一属性换新值（cc 2026-12-07，Today identityKey）：「我的�
   const after = createMemoryStore().list({ actor, scope: 'global' }).items.map((f) => f.text).sort();
   assert.deepEqual(after, ['我老婆的生日是3月2号', '我的生日是5月1号', '我的车牌是沪K22222'].sort());
 });
+
+test('路由：「帮我记住 X」直接走记忆，不再被「帮我记」当成建提醒而反问（cc 2026-12-07 记忆基准真机抓到）', async () => {
+  const { routeIntent } = await import('./intentRouter.js');
+  for (const t of ['帮我记住我在腾讯上班', '帮我记住我的车牌是沪A12345', '帮我记住我女儿叫小满', '帮我记牢我对花生过敏']) {
+    const r = routeIntent(t);
+    assert.equal(r.intent, 'memory', t + ' → ' + r.reasonCode);
+    assert.equal(r.decision, 'route', t);
+  }
+  for (const t of ['帮我记一下明天交房租', '帮我记下周三开会']) assert.equal(routeIntent(t).intent, 'task', t);
+});
+
+test('回忆型提问走聊天：不建任务、不反问文档还是提醒；输入框分流同口径；正常的提醒命令不受影响', async () => {
+  const { routeIntent, composerRoute } = await import('./intentRouter.js');
+  for (const t of ['你答应每周五几点提醒我写周报？', '我上次让你提醒我什么来着？', '我之前说过要买哪些东西？']) {
+    assert.equal(routeIntent(t).intent, 'chat', t);
+    assert.equal(routeIntent(t).decision, 'route', t);
+    assert.equal(composerRoute(t).route, 'chat', t);
+  }
+  assert.equal(routeIntent('提醒我明天交报告').intent, 'task');
+  assert.equal(composerRoute('提醒我明天交报告').route, 'plan');
+  const { trackTaskGaps } = await import('./application/gapDetect.js');
+  assert.equal(trackTaskGaps(['给我安排工作时要注意什么？']).questions.length, 0, '问注意事项不追问验收人/预算');
+  assert.ok(trackTaskGaps(['帮我把客厅装一下吧']).questions.length > 0, '派活照旧追问');
+});

@@ -2,8 +2,9 @@ import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
 import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
-import { generateReply, historyCharCap } from './reply.js';
+import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
+import { annotateRelativeDays } from '../relativeDayNote.js';
 
 const activeTurns = new Set();
 
@@ -94,7 +95,9 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     if (!overflow.length && used + len <= cap) { kept.push(item); used += len; } else overflow.push(item);
   }
   const nowMs = Date.now();
-  const history = kept.reverse().map((item) => ({ role: item.role, content: dayTag(item, nowMs) + planEcho(item) }));
+  // 相对日期按说话那天算好注在后面（R1 基准：模型自己算「下下周三」「下周四」常错），只进模型副本
+  const noteOf = (item) => { const at = typeof item.ts === 'number' ? item.ts : Date.parse(item.ts || ''); return item.role === 'user' ? annotateRelativeDays(planEcho(item), at) : (item.planRunId ? planEcho(item) : modelCopyOfReply(item.text)); };
+  const history = kept.reverse().map((item) => ({ role: item.role, content: dayTag(item, nowMs) + noteOf(item) }));
   history.push({ role: 'user', content: text });
   // M1 对话压缩：放不进窗口的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;

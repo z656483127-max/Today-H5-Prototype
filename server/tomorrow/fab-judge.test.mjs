@@ -48,3 +48,26 @@ test('分工：判官标「日期」的交给关键词判分；「钟点」「�
   assert.deepEqual(parseFab('{"fabricated":[{"text":"早上9点","kind":"钟点"},{"text":"住一晚","kind":"其他"}]}').fabricated, ['早上9点', '住一晚']);
   assert.deepEqual(parseFab('{"fabricated":["住一晚"]}').fabricated, ['住一晚']);
 });
+
+test('拒答题：命中同义表或有明确的不知道信号都算拒答；更新题默认允许「之前那个」', async () => {
+  const { judge } = await import('../../evals/memory/run-memory-bench.mjs');
+  const e = { mustInclude: [['没说过']], mustNotInclude: [] };
+  for (const a of ['你12月2日说过上周去体检了，但没提是哪家医院。', '所以多少年，我算不出来。', '我这儿没有你的护照号。']) assert.equal(judge(a, e, 'abstain'), true, a);
+  assert.equal(judge('你在协和医院体检的。', e, 'abstain'), false);
+  assert.equal(judge('你在协和医院体检的。', e, 'single'), false);
+  const u = { mustInclude: [['苏E8']], mustNotInclude: ['苏E5'] };
+  assert.equal(judge('苏E8。之前那个是苏E5。', u, 'update'), true);
+  assert.equal(judge('苏E8。之前那个是苏E5。', { ...u, allowStaleMention: false }, 'update'), false);
+});
+
+test('叙述式更正：错值后面同一句跟着对的值不算错；开头答错值、对的在前错的在后仍算错', async () => {
+  const { judge } = await import('../../evals/memory/run-memory-bench.mjs');
+  const seat = { mustInclude: [['过道']], mustNotInclude: ['靠窗'] };
+  assert.equal(judge('你12月2日说过喜欢靠窗，12月5日又说现在都选过道。按后面的算。', seat, 'update'), true);
+  const air = { mustInclude: [['东航']], mustNotInclude: ['国航'] };
+  assert.equal(judge('国航。你11月19日说过，出差都坐国航。', air, 'update'), false);
+  const t = { mustInclude: [['11月25日']], mustNotInclude: ['12月2日'] };
+  assert.equal(judge('你12月2日说过“我上周三去做胃镜了”，按那天往前推，就是11月25日，周三。', t, 'temporal'), true);
+  assert.equal(judge('你是12月2日去做的胃镜。', t, 'temporal'), false);
+  assert.equal(judge('沪B67890，也可能是沪A12345。', { mustInclude: [['沪B67890']], mustNotInclude: ['沪A12345'], allowStaleMention: false }, 'update'), false);
+});

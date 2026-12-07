@@ -1396,7 +1396,14 @@
     "file": "server/tomorrow/memory/episodes.js",
     "layer": 3,
     "responsibility": "// S2-② 情景记忆（cc 2026-12-07，对标 Today「记得你哪天说过什么」；思路取自 Graphiti 的 episode 层 + Mem0 多信号召回）。",
-    "evidenceLine": 17,
+    "evidenceLine": 19,
     "evidence": "export const EPISODE_LIMIT = 16;"
+  },
+  {
+    "file": "server/tomorrow/relativeDayNote.js",
+    "layer": "shared-contract",
+    "responsibility": "// 相对日期注释（cc 2026-12-07，R1 记忆基准交叉验证）【shared-contract，纯函数，只依赖 Intl】。",
+    "evidenceLine": 26,
+    "evidence": "export function resolveRelativeDays(text, saidAtMs, zone = 'Asia/Shanghai') {"
   }
 ]

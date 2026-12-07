@@ -62,6 +62,8 @@ function isTaskRequest(text) {
     // 「帮我整理今天的任务/理一下这周的安排」是要把已有的事排给他看（快捷入口原句），不是派一件新活：
     // 不追问验收人/预算（cc 2026-12-06 真机：快捷入口点了反问「什么样才算合格」）。与 intentRouter 的 ORGANIZE 同口径。
     if (/^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?|看看|过一?遍)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)[。！!]?$/u.test(phrase)) return false;
+    // 「给我安排工作时要注意什么？」是问注意事项（该答他记过的腰椎不好），不是派活：不追问验收人/预算（cc 2026-12-07 R1 记忆基准 3/3 抓到）
+    if (/(?:要注意|注意什么|注意哪些|有什么讲究|有什么要求|该注意|怎么安排比较好)[吗呢呀啊]?[？?]?$/u.test(phrase)) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });
