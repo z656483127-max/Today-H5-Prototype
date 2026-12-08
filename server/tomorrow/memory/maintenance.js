@@ -40,6 +40,6 @@ export function maintenancePrompt({ facts = [], recent = [], text = '', wantOutd
   ];
 }
 
-export function parseMaintenance(value, facts = [], { labelFacts = [], reviews = [] } = {}) {
-  return { outdated: parseOutdated(value, facts), gloss: parseGloss(value), labels: parseLabels(value, labelFacts), review: parseReviews(value, reviews), relations: parseRelations(value) };
+export function parseMaintenance(value, facts = [], { labelFacts = [], reviews = [], maxOutdated = 0 } = {}) {
+  return { outdated: parseOutdated(value, facts, { max: maxOutdated }), gloss: parseGloss(value), labels: parseLabels(value, labelFacts), review: parseReviews(value, reviews), relations: parseRelations(value) };
 }

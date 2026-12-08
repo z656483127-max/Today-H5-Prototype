@@ -31,6 +31,15 @@ function isOwnerPushRoute(request, url) {
   if (url.pathname === '/api/tomorrow/push/vapid') return method === 'GET';
   return method === 'POST' && (url.pathname === '/api/tomorrow/push/read' || url.pathname === '/api/tomorrow/push/interrupted');
 }
+// A1 全局遗留接口门禁（infoflow 审计「归属→存储」A1，2026-12-09）：这些接口/表没有 owner 列，
+// 只验登录会让任一账号读到同一份全局数据（实测三账号 sha256 相同）。账号模式一律 404，与 SCOPED_APIS
+// 的「账号模式只放行 owner 作用域路由」同一口径；demo 模式保持兼容。
+// 清单与 server/tomorrow/ownerRead.js 的 LEGACY_GLOBAL_API_* 保持一致（测试逐项核对）。
+const LEGACY_GLOBAL_APIS = new Set(['/api/diaries', '/api/memories/overview', '/api/feature-flags']);
+const LEGACY_GLOBAL_API_PREFIXES = ['/api/today-pages/'];
+const isLegacyGlobalApi = (pathname) => LEGACY_GLOBAL_APIS.has(pathname)
+  || LEGACY_GLOBAL_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+
 const SCOPED_APIS = new Set([
   'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'candidates', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
@@ -82,6 +91,14 @@ export async function middleware(request) {
     response.headers.set('cache-control', 'private, no-store');
     response.headers.set('x-request-id', id);
     return response;
+  }
+
+  // A1：账号模式下遗留全局接口（无 owner 归属）不可用，一律 404（与 /api/tomorrow 非 SCOPED 路由同码）。
+  // 这些路由的表没有 owner_id，无法在路由内按人过滤；先于下面的「登录门」返回，避免把假成功当可用。
+  if (authn && isLegacyGlobalApi(pathname)) {
+    return NextResponse.json({ object: 'error', code: 'authn.route_unavailable', message: '该接口在账号模式下不提供（遗留全局数据无 owner 归属）' }, {
+      status: 404, headers: { 'cache-control': 'private, no-store', 'x-request-id': id },
+    });
   }
 
   if (pathname === '/diary' || pathname.startsWith('/diary/')) {

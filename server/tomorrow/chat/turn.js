@@ -6,6 +6,7 @@ import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 import { annotateRelativeDays } from '../relativeDayNote.js';
 import { isTaskOp } from '../memory/episodes.js';
+import { recordUtteranceEvent } from '../events/record.js';
 
 const activeTurns = new Set();
 
@@ -51,7 +52,7 @@ function countTokens(actor, model, usage) {
   } catch { /* Token statistics are best effort. */ }
 }
 
-export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal }) {
+export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal, inputChannel = 'chat' }) {
   const fail = (code, message, status) => ({ ok: false, code, message, status });
   if (!validMessageKey(conversationId)) return fail('messages.invalid_input', '会话编号不合法', 400);
   if (signal.aborted) return fail('chat.cancelled', '请求已取消', 409);
@@ -62,6 +63,18 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const scope = { actor, conversationId };
   const user = store.append({ ...scope, id: 'user-' + turnId, role: 'user', text });
   if (!user.ok) return fail(user.code, user.message, user.code === 'messages.conflict' ? 409 : 503);
+  // P2（infoflow 采集判断 P0-1）：聊天/语音原文进事件层，供行为标签/维度/画像消费。
+  // best-effort：事件层不可用（sqlite 缺失/锁忙）不阻断对话；同一消息号重放由 sourceKey 幂等。
+  try {
+    recordUtteranceEvent({
+      actor,
+      channel: inputChannel === 'voice' ? 'voice' : 'chat',
+      text: user.item.text,
+      messageId: user.item.id,
+      conversationId,
+      occurredAt: user.item.ts,
+    });
+  } catch { /* 事件层不可用不阻断聊天 */ }
 
   const assistantId = 'assistant-' + turnId;
   const seq = user.item.seq;

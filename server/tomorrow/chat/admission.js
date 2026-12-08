@@ -5,7 +5,7 @@ import { candidatePipelineEnabled } from '../candidatePipeline.js';
 // L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
 import { complete } from '../judge/modelAccess.js';
 import { createMemoryStore } from '../memory.js';
-import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
+import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated, outdatedMaxOf } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
 import { mentionsPerson, relationEdges } from '../memory/relationExtract.js';
@@ -140,7 +140,7 @@ export async function reconcileStatement({ actor, text, at = Date.now(), signal,
   if (reply && reply.mocked) return { ok: true, superseded: [], skipped: 'model_not_enabled' }; // 没开真模型：不对账（规则槽照旧兜底）
   if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
   let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
-  const items = parseOutdated(value, facts);
+  const items = parseOutdated(value, facts, { max: outdatedMaxOf(env) });
   return items.length ? store.supersedeByStatement(actor, items, { text, at }) : { ok: true, superseded: [] };
 }
 
@@ -215,7 +215,7 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
     if (reply && reply.mocked) return { ...out, skipped: 'model_not_enabled' };
     if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
     let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
-    const parsed = parseMaintenance(value, facts, { labelFacts, reviews });
+    const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env) });
     if (parsed.labels.length) { const r = store.labelSensitivity(actor, parsed.labels); if (r.ok) out.labeled = r.labeled.length; }
     if (parsed.review.length) { const r = store.reviewSlotSupersedes(actor, parsed.review); if (r.ok) out.restored = r.restored; }
     if (wantOutdated && parsed.outdated.length) {

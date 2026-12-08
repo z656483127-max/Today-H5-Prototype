@@ -444,6 +444,11 @@
     "app/api/tomorrow/export/route.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
     "server/tomorrow/proactive-shadow.test.mjs",
-    "scripts/p5-skip-gate.test.mjs"
+    "scripts/p5-skip-gate.test.mjs",
+    "server/tomorrow/legacy-global-owner-gate.test.mjs",
+    "server/tomorrow/memory-outdated-limit.test.mjs",
+    "server/tomorrow/chat-voice-events.test.mjs",
+    "server/tomorrow/convos-index.test.mjs",
+    "server/tomorrow/dual-track-table-inventory.test.mjs"
   ]
 }

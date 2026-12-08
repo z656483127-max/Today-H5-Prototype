@@ -1,0 +1,706 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-09",
+  "generatedBy": "fix-agent-163 / infoflow 归属存储 A3",
+  "source": {
+    "repoMigrations": "server/data/migrations/*.sql",
+    "observedDataSnapshot": "C:\\todaycap\\view-data\\app.sqlite（线上 3803 数据目录只读副本）",
+    "observedAt": "2026-12-08 PST（infoflow 审计快照）",
+    "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
+  },
+  "summary": {
+    "tables": 47,
+    "observedEmpty": 26,
+    "reserved_empty": 15,
+    "legacy_global": 8,
+    "legacy_archive": 1,
+    "in_use": 13,
+    "wired_empty": 10
+  },
+  "statusLegend": {
+    "in_use": "运行时读写（权威存储），保留",
+    "wired_empty": "代码已接线，当前因开关/观察期/无使用而空，保留",
+    "reserved_empty": "迁移显式预留（运行时走 JSON 域/纯函数，不写库）；删或迁移需先决策",
+    "legacy_global": "全局 fixture/无 owner 的遗留接口表；账号模式已 404（A1）",
+    "legacy_archive": "启动时 fixture 一次性灌入、无运行期读写的归档表"
+  },
+  "recommendationLegend": {
+    "keep": "保留",
+    "decide": "先决策双轨方向（迁移回填或删除），本轮不删",
+    "delete-or-owner": "删除 fixture 种子+表，或补 owner 列并回填（二选一）；需新迁移",
+    "delete-with-fixtures": "随 fixture 一起清理（无运行期价值）"
+  },
+  "tables": [
+    {
+      "table": "ask_log",
+      "migrations": [
+        "022_ask_log.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "ask-log.json",
+      "note": "JSON ask-log.json 与迁移 022 并列；运行时无 SQL 读写",
+      "recommendation": "decide"
+    },
+    {
+      "table": "batches",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 10,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "scripts/migrate-to-sqlite.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局 fixture（逆向抓取的真实首页批次）；无 owner 列；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "brief_preferences",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 2,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "scripts/migrate-to-sqlite.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局简报偏好（fixture/默认值）；today-pages 遗留路由无 owner；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "briefs",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 2,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "scripts/migrate-to-sqlite.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局简报（fixture）；today-pages 遗留路由无 owner；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "capacity_log",
+      "migrations": [
+        "023_capacity_log.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "capacity 日志（createCapacityLog JSON）",
+      "note": "迁移 023 注释：JSON 域 createCapacityLog，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "delivery_states",
+      "migrations": [
+        "016_delivery_states.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "delivery states JSON（deliveryStates.js）",
+      "note": "迁移 016 注释：JSON 域，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "diaries",
+      "migrations": [
+        "002_tasks_diaries_memories.sql"
+      ],
+      "observedRows": 10,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局日记（fixture，10 篇个人日记）；无 owner；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "engagement_quota",
+      "migrations": [
+        "018_engagement_quota.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "engagement-quota.json",
+      "note": "迁移 018 注释：JSON 域 createQuotaStore，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "events",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 21,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "server/pipeline/collect.js"
+      ],
+      "status": "legacy_archive",
+      "jsonAuthority": null,
+      "note": "启动时 pipeline/collect.ingestEvents 从 fixture 一次性灌入；无运行期读写",
+      "recommendation": "delete-with-fixtures"
+    },
+    {
+      "table": "feature_flags",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 28,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "scripts/migrate-to-sqlite.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局开关配置；无 owner；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "feedback_withdrawals",
+      "migrations": [
+        "036_feedback_withdrawals.sql"
+      ],
+      "observedRows": 4,
+      "runtimeSqlRefs": [
+        "server/store/eventJournal.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "反馈撤回幂等台账（eventJournal feedback 链）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "feedbacks",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/p5/proposalService.js",
+        "server/p5/store.js",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "遗留 widget 反馈表（today-pages 遗留路由）；无 owner；当前空",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "four_self",
+      "migrations": [
+        "027_four_self.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": null,
+      "note": "迁移 027 注释：纯函数读时快照（不落库），SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "graduation_snapshot",
+      "migrations": [
+        "030_graduation.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": null,
+      "note": "迁移 030 注释：GET 只读计算（graduation.js），快照表预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "growth_events",
+      "migrations": [
+        "024_growth.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "app/api/tomorrow/graduation/route.js",
+        "app/api/tomorrow/growth/route.js",
+        "app/api/tomorrow/insight-board/route.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "growth/graduation/insight-board 路由读写；当前无 outcome 记录所以为空",
+      "recommendation": "keep"
+    },
+    {
+      "table": "insight_board",
+      "migrations": [
+        "025_insight_board.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "app/api/tomorrow/growth/route.js",
+        "app/api/tomorrow/insight-board/route.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "insight-board 路由 INSERT/UPDATE/SELECT；当前无照见记录所以为空",
+      "recommendation": "keep"
+    },
+    {
+      "table": "insight_candidates",
+      "migrations": [
+        "034_insight_candidates.sql"
+      ],
+      "observedRows": 5,
+      "runtimeSqlRefs": [
+        "server/tomorrow/discovery/candidateStore.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "照见候选（insight 候选链）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "memories",
+      "migrations": [
+        "002_tasks_diaries_memories.sql"
+      ],
+      "observedRows": 3,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局记忆摘要（fixture，含个人信息）；无 owner；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "object_feedbacks",
+      "migrations": [
+        "005_object_feedbacks.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "遗留 object-feedbacks 路由 + store 方法已接线；当前无对象反馈数据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "owner_preferences",
+      "migrations": [
+        "037_owner_isolation.sql"
+      ],
+      "observedRows": 31,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "owner 作用域管理偏好/显式偏好（管理页、ownerStore）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "pattern_l2",
+      "migrations": [
+        "029_patterns.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": null,
+      "note": "迁移 029 注释：纯函数只读计算（patternL2.js），表预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "person_atlas",
+      "migrations": [
+        "026_person_atlas.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "person-profile JSON（personProfile.js）",
+      "note": "迁移 026 注释：JSON 域，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "preferences",
+      "migrations": [
+        "009_preferences.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "owner 作用域显式偏好（store.explicitPrefs，被 profile/chat/ownerStore 使用）；当前无数据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "proactive_queue",
+      "migrations": [
+        "019_proactive_queue.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "proactive-queue.json",
+      "note": "迁移 019：运行期快照/队列走 JSON（proactiveQueue.js），SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "profile_state",
+      "migrations": [
+        "021_profile.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "person-profile JSON（personProfile.js）",
+      "note": "迁移 021 注释：JSON 域 createProfileStore，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "receipts",
+      "migrations": [
+        "008_receipts.sql"
+      ],
+      "observedRows": 42,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "卡片动作回执（cardActions）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "relations",
+      "migrations": [
+        "020_relations.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "relations.json",
+      "note": "迁移 020：与 JSON 关系库并列的台账；运行期 relationGraph.js 走 JSON",
+      "recommendation": "decide"
+    },
+    {
+      "table": "risk_l3",
+      "migrations": [
+        "029_patterns.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": null,
+      "note": "迁移 029 注释：纯函数只读计算（riskL3.js），表预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "runs",
+      "migrations": [
+        "010_runs.sql"
+      ],
+      "observedRows": 35,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "plan 运行/草案/版本（runService、runs 路由）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "scene_state",
+      "migrations": [
+        "014_scene_state.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "scene-state.json",
+      "note": "迁移 014 注释：JSON 域 createSceneStore，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "schema_migrations",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 46,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "server/store/sqlite.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "迁移版本记录（系统表）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "suppression_rules",
+      "migrations": [
+        "017_suppression_rules.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": "suppression-rules.json",
+      "note": "迁移 017 注释：JSON 域 createSuppressionStore，SQLite 预留",
+      "recommendation": "decide"
+    },
+    {
+      "table": "task_attempts",
+      "migrations": [
+        "013_task_attempts.sql"
+      ],
+      "observedRows": 21,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/application/ownerPurge.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "任务执行尝试台账（taskWorker）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "task_events",
+      "migrations": [
+        "013_task_attempts.sql"
+      ],
+      "observedRows": 63,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/application/ownerPurge.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "任务执行事件（taskWorker 写、任务详情读）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tasks",
+      "migrations": [
+        "002_tasks_diaries_memories.sql"
+      ],
+      "observedRows": 87,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "server/store/eventJournal.js",
+        "server/store/sqlite.js",
+        "server/tomorrow/application/ownerPurge.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "owner 任务存储（tasks 路由/任务执行器/feed）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "timing_log",
+      "migrations": [
+        "028_timing_log.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
+      "jsonAuthority": null,
+      "note": "迁移 028：写入由后续调度渠道接线，本轮只建表（timingInfer 纯函数）",
+      "recommendation": "decide"
+    },
+    {
+      "table": "tomorrow_admission_candidates",
+      "migrations": [
+        "041_admission_candidates.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/admission.js",
+        "server/tomorrow/candidatePipeline.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "admission/candidatePipeline 已接线；候选管线开关默认关",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_candidate_routes",
+      "migrations": [
+        "042_candidate_routing.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/candidatePipeline.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "candidatePipeline 已接线；候选管线开关默认关",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_day_state",
+      "migrations": [
+        "033_global_state.sql"
+      ],
+      "observedRows": 5,
+      "runtimeSqlRefs": [
+        "server/tomorrow/events/state.js",
+        "server/tomorrow/guardianQuota.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "全局日状态（事件自动更新，读模型消费）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_event_candidate_sources",
+      "migrations": [
+        "043_event_candidate_sources.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/eventJournal.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "eventJournal 冻结来源已接线；候选管线开关默认关",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_event_evidence",
+      "migrations": [
+        "040_event_evidence.sql"
+      ],
+      "observedRows": 15,
+      "runtimeSqlRefs": [
+        "server/store/eventJournal.js",
+        "server/tomorrow/discovery/eventReader.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "事件证据指纹（事件准入）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_events",
+      "migrations": [
+        "031_tomorrow_events.sql"
+      ],
+      "observedRows": 138,
+      "runtimeSqlRefs": [
+        "server/store/calendarEntries.js",
+        "server/store/eventJournal.js",
+        "server/store/memoryFacts.js",
+        "server/tomorrow/application/ownerPurge.js",
+        "server/tomorrow/discovery/candidateStore.js",
+        "server/tomorrow/discovery/eventReader.js",
+        "server/tomorrow/events/counts.js",
+        "server/tomorrow/events/state.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "事件日志（事件准入/行为标签/投影的主存储）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_guardian_dispatches",
+      "migrations": [
+        "039_guardian_dispatches.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/guardianQuota.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "guardianQuota 到期投递配额已接线；推送观察期 dry-run，无真实投递",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_projections",
+      "migrations": [
+        "031_tomorrow_events.sql"
+      ],
+      "observedRows": 176,
+      "runtimeSqlRefs": [
+        "server/store/eventJournal.js",
+        "server/store/memoryFacts.js",
+        "server/tomorrow/discovery/eventReader.js"
+      ],
+      "status": "in_use",
+      "jsonAuthority": null,
+      "note": "事件投影（事件→任务/记忆/关系）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_route_queue",
+      "migrations": [
+        "042_candidate_routing.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/candidatePipeline.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "candidatePipeline 已接线；候选管线开关默认关",
+      "recommendation": "keep"
+    },
+    {
+      "table": "widgets",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 44,
+      "runtimeSqlRefs": [
+        "scripts/db-check.mjs",
+        "scripts/migrate-json-to-sqlite.mjs",
+        "scripts/migrate-to-sqlite.mjs",
+        "server/pipeline/collect.js",
+        "server/store/sqlite.js"
+      ],
+      "status": "legacy_global",
+      "jsonAuthority": null,
+      "note": "全局卡片 widget（fixture）；随 batches 一起；A1 账号模式 404",
+      "recommendation": "delete-or-owner"
+    },
+    {
+      "table": "ws_tickets",
+      "migrations": [
+        "001_init.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "sqlite wsTicket.create 已接线；票据短时效，快照时无在途票据",
+      "recommendation": "keep"
+    }
+  ]
+}

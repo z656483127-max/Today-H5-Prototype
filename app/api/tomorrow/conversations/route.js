@@ -6,6 +6,7 @@ import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { persistStateAtomic } from '@/server/tomorrow/feedback';
 import { withFileLock } from '@/server/tomorrow/fileLock';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { conversationItemsForActor, mergeConversationItems } from '@/server/tomorrow/conversationsIndex';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,7 +111,14 @@ export function GET(request) {
   return readForOwner(request, (actor) => {
     const r = listConvos(actor);
     if (!r.ok) throw new Error(r.message); // 读损坏 → 503 store.unavailable（fail-closed，不静默空列表）
-    return { object: 'conversations', items: r.items };
+    // P2 会话索引（infoflow 归属存储 A3）：正文在 messages.json、列表在 convos.json 双轨不同步。
+    // 读时用 messages.json 派生补全（显式索引/人改标题优先）；派生读失败只退回显式索引，不把列表挂成 503。
+    let items = r.items;
+    try {
+      const derived = conversationItemsForActor(actor);
+      if (derived.ok) items = mergeConversationItems(items, derived.items);
+    } catch { /* messages 不可读时退回显式索引 */ }
+    return { object: 'conversations', items };
   });
 }
 

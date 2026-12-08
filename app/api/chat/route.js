@@ -27,7 +27,7 @@ export async function POST(req) {
   const failure = (code, message, status) => Response.json(
     { ok: false, object: 'error', code, message }, { status, headers: session.headers },
   );
-  const { text, turnId, conversationId, noTools, thinking } = parsed.body;
+  const { text, turnId, conversationId, noTools, thinking, inputChannel } = parsed.body;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
     return failure('demo.invalid_input', 'text 需为1–2000字的非空文本', 400);
   }
@@ -196,7 +196,7 @@ export async function POST(req) {
       }
     },
   };
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
+  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: inputChannel === 'voice' ? 'voice' : 'chat' }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
   //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的

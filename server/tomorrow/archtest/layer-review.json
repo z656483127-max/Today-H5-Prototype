@@ -1545,5 +1545,12 @@
     "responsibility": "后台任务预算闸：每日准入次数+token 双上限、task.usage.tokens 对账进预算账、fileLock 多进程共账、只拦 task.run",
     "evidenceLine": 29,
     "evidence": "export const AGENT_TASK_BUDGET_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/conversationsIndex.js",
+    "layer": "infrastructure",
+    "responsibility": "会话索引与 messages.json 收敛：从消息正文派生会话列表、显式索引合并、离线回填 convos.json（只依赖 node:fs/path 的存储适配边界）",
+    "evidenceLine": 14,
+    "evidence": "export const CONVOS_VERSION = 1;"
   }
 ]

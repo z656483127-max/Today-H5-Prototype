@@ -1,6 +1,7 @@
 import {
   appendConfirmedNote, readVoiceNotes, resolveVoiceNotesPath, voiceNoteIdOf, VOICE_NOTES_VERSION,
 } from '../voiceNoteStore.js';
+import { recordUtteranceEvent } from '../events/record.js';
 
 export { resolveVoiceNotesPath, voiceNoteIdOf, VOICE_NOTES_VERSION };
 
@@ -24,7 +25,7 @@ export function saveVoiceNote({ actor, text, operationId, env = process.env, now
   if (!actor) return { ok: false, code: 'invalid_input', message: '缺 actor' };
   if (!validVoiceNote({ text, operationId })) return { ok: false, code: 'invalid_input', message: 'text 非空 ≤2000 且 operationId 必填' };
   const id = voiceNoteIdOf({ actor, operationId });
-  return appendConfirmedNote({ actor, filePath: resolveVoiceNotesPath(env) }, (notes) => {
+  const result = appendConfirmedNote({ actor, filePath: resolveVoiceNotesPath(env) }, (notes) => {
     const hit = notes.find((note) => note.id === id);
     const normalized = text.trim();
     if (hit) return hit.text === normalized
@@ -33,6 +34,12 @@ export function saveVoiceNote({ actor, text, operationId, env = process.env, now
     if (notes.length >= VOICE_NOTE_LIMIT) return { ok: false, code: 'note_limit' };
     return { ok: true, created: true, note: { id, text: normalized, source: VOICE_NOTE_SOURCE, at: now } };
   });
+  // P2（infoflow 采集判断 P0-1）：用户确认保存的语音转写进事件层（voice channel，原文关联 note id）。
+  // 只在新保存时写；同 operationId 重放走事件 sourceKey 幂等且这里直接跳过，best-effort 不阻断保存。
+  if (result && result.ok && result.created) {
+    try { recordUtteranceEvent({ actor, channel: 'voice', text: result.note.text, messageId: result.note.id, occurredAt: result.note.at }); } catch { /* 事件层不可用不阻断保存 */ }
+  }
+  return result;
 }
 
 export function listVoiceNotes({ actor, limit = 50, env = process.env } = {}) {
