@@ -115,6 +115,7 @@
     "server/pipeline/pageDiff.test.mjs",
     "server/tomorrow/worker-heartbeat.test.mjs",
     "server/tomorrow/feedbackDecision.test.mjs",
+    "server/tomorrow/feedback-reason-judge.test.mjs",
     "lib/security-hardening.test.mjs",
     "lib/rateLimit-actor-endpoint.test.mjs",
     "server/tomorrow/voiceHttp.test.mjs",
@@ -336,6 +337,7 @@
     "server/store/task-version.test.mjs",
     "server/tomorrow/card-context.test.mjs",
     "server/tomorrow/intentRouter.test.mjs",
+    "server/tomorrow/intent-unified.test.mjs",
     "server/tomorrow/feed-batches-history.test.mjs",
     "server/tomorrow/brief-jobs.test.mjs",
     "server/tomorrow/evals.test.mjs",
@@ -451,7 +453,7 @@
     "scripts/p5-skip-gate.test.mjs": "d3152ded62fe64d84cf2201231ec3fda5809bf13fc31439c2cbdffd779ec0113",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
-    "scripts/voice-bridge/server.test.mjs": "85bd4c6c90c27ac1af251e146a74f5cbf5b0a48427ea9da2953d9be2d4536f50",
+    "scripts/voice-bridge/server.test.mjs": "e9b3f6f52b7f52c9320709945d9035dc467d75108cfe49acd7568421314710b8",
     "server/p5/g09-expiry.test.mjs": "6813392a56c2d8bfe0ec8715462fc16063b4ded5570a26597e55d6c03444267a",
     "server/p5/n-auth.test.mjs": "cf023525957b3b4baa69d2471f7800fa880bdcce1c59f82df2a199de735ac904",
     "server/p5/n10.test.mjs": "35ea6c0c443f1aaa3441bed04961f804d95adc8933b787909fa6d8620f58c6ae",
@@ -663,6 +665,7 @@
     "server/tomorrow/feed-relation-cost.test.mjs": "185843a4b270174cfc9d807d2004210049b70167e2ea96eaa97804765086d9df",
     "server/tomorrow/feed-reversible.test.mjs": "41de02ea9149a5b9d7cea3b6a1049d65b49a2bb6f27490954fd5ddb597b17717",
     "server/tomorrow/feed-today-view.test.mjs": "bedb0610e830448db0587753924876a7c6ffdcf859692f5ba00a9ef75cff3f4a",
+    "server/tomorrow/feedback-reason-judge.test.mjs": "94e0af00de5669c9169aa4eedc15dae79f947f95df3529f6134d3202f5d8f7a9",
     "server/tomorrow/feedback.test.mjs": "891b2ba45b20606b02195eeb840a050b2b9c0de747776f2447dc2c6e5e392df1",
     "server/tomorrow/feedbackDecision.test.mjs": "0786dc8b5eea4e5a2df2d6eba11b1c2fb3f10eae030a6eac91d50102edcc6607",
     "server/tomorrow/feedbackShadow.test.mjs": "a964613f0de11ae933faf43fe9c00d311ef0ec30ad4d94b81af013725bbc4b13",
@@ -684,6 +687,7 @@
     "server/tomorrow/insightL1.test.mjs": "b735739f1259cc344e72d9d1da58f8f224b27f98e132605c33d31fd8235d5d8a",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs": "5ab7e878e584de50caa2660f789abe170f8cdc70d26d46b002f33c24219a9379",
     "server/tomorrow/intent-longtail.test.mjs": "149342fa28bae259f4dfb7208aaae8e0873da0897b6972d57038b40ff17f2348",
+    "server/tomorrow/intent-unified.test.mjs": "b3925b6afbe92d44afda356215b63764eb895bdf1d605dc58d100b1fc7e11ea7",
     "server/tomorrow/intentRouter.handoff.test.mjs": "ed1b5f2fa40f6131e7d0fbf5c9f77d3d43384be99b9b77320c228ceafb1ead48",
     "server/tomorrow/intentRouter.test.mjs": "5b34ca816f4a9a8a3c01c650d4d0d4defe0311ca322801861e87bd68f3b2e146",
     "server/tomorrow/judge/behaviorTag.test.mjs": "a9982fc2cca36a3f4c7a35884f01c630d4389f2fc5daf651ca21d55b695ff9f9",
@@ -857,7 +861,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3547,
+  "cases": 3564,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs"
   ]

@@ -111,10 +111,15 @@ export function routeIntent(text) {
   if (RECALL_QUESTION_RE.test(s)) return base({ intent: 'chat', target: 'chat.plain', reasonCode: 'ak7-chat-recall',
     reason: '命中规则 ak7-chat-recall（问以前说过/答应过的事）→ 普通聊天（按记忆与原话回答）' });
   const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s);
-  // 与输入框分流同一口径（cc 2026-12-06）：取消改期/致谢/替问代拟/情绪等"像任务其实不是"的，聊天里也不开建任务工具——
-  // 否则「明天的会我不想去」前端走了聊天，服务端又判成任务、模型调 task_create 反向建出一条任务。
-  const task = (explicitCommand(s) || (TIME_RE.test(s) && ACTION_RE.test(s) && !TASK_QUESTION_RE.test(s))) && !composerChatReason(s);
+  // 输入框与聊天层单一判断（DSH 2026-12-08 P0-4）：聊天层"要不要 task_create"直接采用输入框同一个判定
+  // composerRoute 的 plan 结果——同一句话绝不出现"输入框判聊天、聊天层却开 task_create 反向建任务"的
+  // 口径分叉（P0 复现：「帮我记一件事。」输入框 chat、聊天层 task）。PLAN_ACTION 长尾（吃饭/聚餐/视频…）
+  // 也随之对齐：输入框判 plan 的句子，聊天兜底同样按任务意图走。
+  const task = composerRoute(s).route === 'plan';
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
+  // 「帮我记一下，我喜欢猫」：输入框按记忆规则走 chat，但聊天层仍要保留"建提醒还是记进备忘"的结构化反问
+  // （显式"帮我记"+自述事实 = 两可；这是反问而非开工具，不违反单一判断）。
+  if (!doc && !task && explicitCommand(s) && memory) return ask(s, ['task', 'memory'], 'ak7-ask-conflict');
   const hits = [doc && 'document', task && 'task', memory && 'memory'].filter(Boolean);
   if (hits.length > 1) return ask(s, hits, 'ak7-ask-conflict');
   if (hits.length === 1) {

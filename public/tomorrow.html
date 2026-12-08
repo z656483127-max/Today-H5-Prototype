@@ -11581,7 +11581,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var arr = d && (Array.isArray(d) ? d : d.muse);
     return Array.isArray(arr) ? arr : null;
   }
-
   /* ---------- 对话：路由（记忆指令 / 整理成任务 / 聊天），全部真链路 ---------- */
   function memoryIntent(t){
     if(/(别再提|不要再提|别提了|不再提醒|不要再提醒|以后别提|别再提醒)/.test(t)){
@@ -11593,7 +11592,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(m){ return { kind:"fact", fact: m[1].trim() }; }
     return null;
   }
-  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）：分流口径收归服务端 composerRoute（/api/tomorrow/intent）；本地 wantsPlan 只作断网/超时兜底 */ var local = function(){ return wantsPlan(t) ? "plan" : "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? r.data.route : local(); }), new Promise(function(res){ setTimeout(function(){ res(local()); }, 2500); })]).catch(local); }
+  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）/ 12-08 P0-4：分流口径只认服务端 composerRoute（/api/tomorrow/intent，与聊天层 routeIntent 同一判断）；判不了/超 2.5s 不再用本地词表猜——明确提示后按聊天处理（聊天层会再按同一判断决定工具，不静默出草案）。 */ var timer, done = false, fallback = function(reason){ if(!done){ done = true; clearTimeout(timer); showToast(reason); } return "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? (done = true, clearTimeout(timer), r.data.route) : fallback("意图判断没返回结果，已先按聊天处理；要出任务草案请重发"); }), new Promise(function(res){ timer = setTimeout(function(){ res(fallback("意图判断超过 2.5 秒，已先按聊天处理；要出任务草案请重发")); }, 2500); })]).catch(function(){ return fallback("意图判断服务暂时不可用，已先按聊天处理；要出任务草案请重发"); }).then(function(route){ done = true; clearTimeout(timer); return route === "plan" ? "plan" : "chat"; }); }
   function wantsPlan(t){
     var intent = t.trim();
     if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
