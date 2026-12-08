@@ -408,9 +408,11 @@
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
     "scripts/voice-bridge/server.test.mjs",
-    "server/tck/mobile-ux-wave0.test.mjs"
+    "server/tck/mobile-ux-wave0.test.mjs",
+    "app/api/tomorrow/export/route.test.mjs"
   ],
   "files": {
+    "app/api/tomorrow/export/route.test.mjs": "c3ab56fa5d27742d3c0ee3f867350d87a38bc3a0563135d6a45cf25a22c17c4a",
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
     "evals/rules-abstain.test.mjs": "bd4fa1fd3901300057f77bcc24468dd409d7c639f89566f1bfb7ecee54be2d0e",
     "evals/scorer.test.mjs": "fc4ea10e4fd1a36457df39667734f7b005c6a69038f8d0eed6545c33e5b10803",
@@ -841,5 +843,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3490
+  "cases": 3493
 }

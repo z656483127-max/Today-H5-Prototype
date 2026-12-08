@@ -436,6 +436,7 @@
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
     "scripts/voice-bridge/server.test.mjs",
-    "server/tck/mobile-ux-wave0.test.mjs"
+    "server/tck/mobile-ux-wave0.test.mjs",
+    "app/api/tomorrow/export/route.test.mjs"
   ]
 }
