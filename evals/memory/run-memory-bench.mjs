@@ -41,6 +41,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (only) cases = cases.filter((c) => only.includes(c.type));
   if (limit) cases = cases.slice(0, limit);
   const rows = [];
+  let infraStop = false;
   for (const c of cases) {
     const runs = [];
     for (let i = 0; i < k; i++) {
@@ -48,6 +49,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       const last = String(r.stdout || '').trim().split('\n').pop();
       let answer = null; let fab = null; let sem = null; let activeFacts = null;
       try { ({ answer, fab = null, sem = null, activeFacts = null } = JSON.parse(last)); } catch { answer = null; }
+      // 基础设施故障（余额不足 / 鉴权失败）不是模型答错：立刻停，已跑的照常出报告（cc 2026-12-08：402 曾把 55 题记成答错）
+      if (typeof answer === 'string' && /\b(?:402|401)\b|insufficient_balance|Insufficient Balance|invalid_api_key|Authentication Fails/i.test(answer) && /turn\.failed|DeepSeek/.test(answer)) {
+        console.error('[bench] 中止：模型服务不可用（' + answer.slice(0, 120) + '），' + c.id + ' 及之后未计分');
+        infraStop = true; break;
+      }
       // 判对 = 关键词过 且 判官没抓到编造（判官失败 ok:null 不扣分，但单独计数）
       // 判对 = 关键词过，或关键词没过但语义判官（已校准）判结论正确
       const kw = answer !== null && (judge(answer, c.expect, c.type) || sem === true);
@@ -56,6 +62,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
         (c.expectFacts.mustActive || []).every((w) => activeFacts.some((t) => t.includes(w))) : null; // mustActive：不该被误判失效（误伤）
       runs.push({ ok: kw && !(fab && fab.ok === false), kw, sem, factsOk, activeFacts, fab: fab && fab.ok === false ? fab.fabricated.slice(0, 3) : fab && fab.ok === null ? 'unjudged' : null, answer: answer === null ? '(执行失败) ' + String(r.stderr || '').split('\n').filter((l) => /Error|error/.test(l)).slice(0, 2).join(' | ').slice(0, 200) : answer.replace(/\s+/g, ' ').slice(0, 2000) });
     }
+    if (infraStop) break;
     const row = { id: c.id, type: c.type, passK: runs.every((x) => x.ok), pass1: runs[0].ok, hits: runs.filter((x) => x.ok).length, runs };
     rows.push(row);
     console.log((row.passK ? 'PASS ' : 'FAIL ') + c.id + ' ' + row.hits + '/' + k + '  ' + runs.map((x) => (x.ok ? '✓' : '✗') + (Array.isArray(x.fab) ? '[编造:' + x.fab.join('、') + ']' : '') + x.answer).join(' ‖ ').slice(0, 300));
