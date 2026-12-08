@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { importEdges, runtimeSources } from './importGraph.mjs';
 import { JOBS, LANES, WRITE_SCOPES, jobFlag } from '../kernel/jobs.js';
-import { ROLES } from '../judge/roleModel.js';
+import { resolveRole } from '../judge/roleModel.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -84,7 +84,8 @@ test('模型调用面封闭：直连模型能力的模块都写明归属（主�
 
 test('作业的角色、车道、写权限都是登记过的值', () => {
   for (const [kind, spec] of Object.entries(JOBS)) {
-    assert.ok(spec.role === null || ROLES[spec.role], kind + ' 的角色 ' + spec.role + ' 不在角色登记表');
+    if (spec.role !== null) assert.doesNotThrow(() => resolveRole(spec.role, spec.task), kind + ' 的角色/任务 ' + spec.role + '.' + spec.task + ' 不在角色登记表');
+    else assert.equal(spec.model, false, kind + '：不归任何角色的作业不能调模型');
     assert.ok(LANES[spec.lane], kind + ' 的车道不存在');
     assert.ok(spec.writes.every((w) => WRITE_SCOPES[w]), kind + ' 的写权限不在 WRITE_SCOPES');
     assert.ok(Number.isFinite(spec.priority) && typeof spec.model === 'boolean');

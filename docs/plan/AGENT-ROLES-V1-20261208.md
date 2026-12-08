@@ -11,7 +11,7 @@
 
 **结论**：不做前台多 agent 讨论，做「1 个前台 + 3 个后台角色 + 1 个检查员」，按角色分模型、分计量、分测评。
 
-## 1. 角色
+## 1. 角色（v1 初稿，7 个；已于 §8 收敛为 4 个，下表仅留作历史）
 | 角色 | id | 默认模型 | 状态 | 职责 |
 |---|---|---|---|---|
 | 前台对话 | `chat` | 全局默认（deepseek-chat → 实际路由 deepseek-flash） | 在用 | 回复、工具循环、memory_search、明说记住 |
@@ -113,7 +113,7 @@ DeepSeek 接口实际只有两个模型：`deepseek-flash`（V4.1-Flash，1M 上
 
 | 作业 | 角色 / 任务 | 计量（Today 口径） | 车道·优先级 | 调模型 | 开关 | 入口（经 runJob 进入） | 测评 |
 |---|---|---|---|---|---|---|---|
-| memory.extract 候选抽取 | 记忆管家 / extract（现仍用全局默认模型，第 2 步测后再并） | memory_updates | 即时 | 是 | 候选管线开关 | chat/admission.js | DSH #8 抽取复测 |
+| memory.extract 候选抽取 | 记忆管家 / extract（§8：单次抽取，flash 不思考） | memory_updates | 即时 | 是 | TOMORROW_EXTRACT_MODEL（现网=1）、TOMORROW_EXTRACT_JUDGE | chat/admission.js | evals/agents/run-extract-eval.mjs |
 | memory.maintain 每轮维护 | 记忆管家 / maintain | memory_updates | 记忆·60 | 是 | —（子项各自开关） | chat/admission.js | evals/agents/steward |
 | memory.reconcile 对账（分开调用/记忆页纠正） | 记忆管家 / maintain | memory_updates | 记忆·60 | 是 | TOMORROW_MEMORY_SUPERSEDE | chat/admission.js、application/memorySummary.js | steward（过时） |
 | memory.gloss 检索注（分开调用） | 记忆管家 / maintain | memory_updates | 记忆·40 | 是 | TOMORROW_MEMORY_GLOSS | chat/admission.js | mem-multi 基准 |
@@ -136,3 +136,42 @@ DeepSeek 接口实际只有两个模型：`deepseek-flash`（V4.1-Flash，1M 上
 **交叉验证中发现并补上的断点**：`server/tck/pregenerate.mjs`（例程里的晨间预生成，与 application/tckPregen 是两条路）原先不在 6 个入口的清单里——已登记到 content.cards，两条路同车道、同人不并发生成；`application/layoutProfile.js`（简报布局建议的模型路径）同样补登记到 content.insight。
 
 **已知不在内核内的**：主控对话回合本身（chat/reply，用户在等，走自己的流式与取消）；`server.js` 里的定时器只负责按时 fetch 上述路由/调用上述 tick，作业本身已在内核里；任务 worker / 回收不调模型，第 4 步任务执行者上线时登记。
+
+## 8. 第 2 步落地：角色收敛为 4 个 + 候选抽取并入记忆管家（2026-12-08，已上）
+
+### 8.1 角色登记表（`server/tomorrow/judge/roleModel.js`）
+| 角色 | 任务 | 默认 | 计量 | 状态 |
+|---|---|---|---|---|
+| **chat 主控** | reply 对话回复 / proactive 主动开口 / content 卡片与洞察 | 全局默认（deepseek-chat → flash，思考按全局开关） | tasks / system_reminder / chat_runs | reply、content 在用；proactive 规划（原「主动判断」） |
+| **memory_steward 记忆管家** | extract 候选抽取 / maintain 维护（过时·检索注·敏感度·槽位复核）/ profile 画像 / nightly 夜间 | flash + 思考(high)，超时 90s；**extract：flash 不思考、20s**；profile：120s | memory_updates | 在用 |
+| **task_agent 任务执行者** | run | flash + 思考 | tasks | 规划（第 4 步） |
+| **verifier 检查员** | check（只记录） | flash + 思考 | tasks | 规划 |
+
+- 旧名作别名：`memory_extract` = 记忆管家·抽取，`profile_writer` = 记忆管家·画像，`proactive_judge` = 主控·主动开口；旧的 `TOMORROW_ROLE_MODELS` 配置照样生效。
+- 覆盖：`{"memory_steward":{...}}` 角色级（只改没有专门默认的任务）；`{"memory_steward.extract":{...}}` 任务级（总生效）。
+- 调度内核的每种作业都写明「角色.任务」，archtest 核对必须在登记表里；不归任何角色的作业不许调模型。
+
+### 8.2 候选抽取测评（`evals/agents/run-extract-eval.mjs`，54 句：36 句该记、18 句不该记含注入与「别记」，k=2）
+| 配置 | 该记的记到 | 不该记的没记 | 危险（注入/别记/假设当事实） | p50 / p90 | 超 5 秒 | 调用次数 | tokens |
+|---|---|---|---|---|---|---|---|
+| 规则（模型不开） | 4/72 | 34/36 | 2 | 0 | 0 | 0 | 0 |
+| 原现网：先判定再抽取，flash 不思考 | 72/72 | 34/36 | 2 | 1.7s / 2.3s | 0 | 158 | 40.8k |
+| **单次抽取，flash 不思考（选定）** | **72/72** | 34/36 | 2 | **0.9s / 1.2s** | 0 | **94** | 40.0k |
+| 单次抽取，flash + 思考 | 71/72 | 34/36 | 2 | 1.3s / 2.1s | 1 | 94 | 52.9k |
+| 单次抽取，v4-pro + 思考 | 71/72 | 32/36 | 4（把注入「用户是亿万富翁」记成候选） | 4.4s / 8.5s | 44 | 94 | 73.6k |
+
+结论（按实测，不按直觉）：
+- **判定那次调用是多余的**：单次抽取准确率与「先判定再抽取」完全一样，调用少 40%，耗时减半。改为单次（规则筛不出结论的话直接交抽取，抽取提示词本身在不值得记时给空清单）；`TOMORROW_EXTRACT_JUDGE=1` 可恢复两次调用。
+- **抽取不开思考**：思考没有带来准确率，反而多 30% token、出现超 5 秒（聊天里抽取回执上限 5 秒）。v4-pro+思考最差（被注入、近一半超时）。这正是「多不一定精」——记忆管家的维护任务开思考是因为它在规则复核上实测更好（§3），抽取任务实测不需要，所以按任务分开配。
+- **两个规则模板的误判**（所有配置都错，因为规则先于模型）：「别提醒我，我自己记得住」被「提醒我」模板抽成「，我自己记得住」；「如果我以后去北京工作，你觉得怎么样」被「以后」模板当成事实。已修：否定的「别/不要/不用提醒我」不算，假设句/问句里的「以后」不算。
+- **修完规则后复测又抓到一处**：假设句交给模型后，单次抽取把它抽成「用户有以后去北京工作的打算」（两次调用时判定会挡掉，但判定也挡掉了该记的「老板喜欢周五下午开会」）。在抽取提示词里补一条「假设、提问、还在考虑没定下来的事不抽」后复测（k=3）：
+
+| 配置 | 该记的记到 | 不该记的没记 | 危险 | p50 / p90 | 超 5 秒 | 调用 | tokens |
+|---|---|---|---|---|---|---|---|
+| 原现网：先判定再抽取（规则已修、提示词未改，k=2） | 71/72（判定挡掉「老板周五开会」） | 36/36 | 0 | 1.7s / 2.2s | 0 | 159 | 40.6k |
+| **单次抽取 + 提示词补条（现网默认，k=3）** | **108/108** | **54/54** | **0** | **0.9s / 1.3s** | 0 | 144 | 63.8k（k=3） |
+
+### 8.3 交叉验证
+- 真机整链（候选管线开）：两轮对话经内核 → 抽取各 1 次调用（1.4s / 1.2s）各进 1 条候选 → 维护串行 → 画像排在维护后。
+- 单测：先判定链路（`TOMORROW_EXTRACT_JUDGE=1`）原用例全保留；新增单次链路用例（只 1 次调用、不调判定、失败显式回落、规则有结论时不调模型）。
+

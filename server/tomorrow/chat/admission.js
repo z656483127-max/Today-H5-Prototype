@@ -81,7 +81,8 @@ export function createStructuredExtractRequest({ transport = complete, schema = 
   };
 }
 
-const structuredExtractRequest = createStructuredExtractRequest();
+// 候选抽取用记忆管家的「抽取」任务配置（judge/roleModel.js：flash 不思考，12-08 抽取测评选定）；每次调用时取配置，覆盖即时生效
+const structuredExtractRequest = createStructuredExtractRequest({ transport: (opts) => roleComplete('memory_steward', process.env, { task: 'extract' })(opts) });
 
 // The answer is already durable. Bound the independent candidate receipt even
 // when an extraction provider ignores cancellation.
@@ -127,7 +128,7 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
 
 // M1 事实层（cc 2026-12-08）：他这句话让哪些旧记忆不再是现状 → 失效不删除（见 memory/outdated.js）。
 // 独立于候选抽取（抽取失败也照做），失败只少一次对账、不影响回复。TOMORROW_MEMORY_SUPERSEDE=0 关闭。
-export async function reconcileStatement({ actor, text, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward'), store = createMemoryStore() } = {}) {
+export async function reconcileStatement({ actor, text, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore() } = {}) {
   if (env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text)) return { ok: true, superseded: [] };
   const listed = store.list({ actor, scope: 'global' });
   const said = String(text).replace(/\s+/g, '');
@@ -164,7 +165,7 @@ export function glossBackfillPerTurn(env = process.env) {
   return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 20) : 1; // A2：默认每轮补 1 句（原 3），控成本
 }
 
-export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward'), messages = createMessageStore() } = {}) {
+export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), messages = createMessageStore() } = {}) {
   if (env.TOMORROW_MEMORY_GLOSS === '0') return { ok: true, skipped: 'not_needed' };
   // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
   const all = messages.userEpisodes({ actor, limit: 5000 });
@@ -184,7 +185,7 @@ export async function glossUtterance({ actor, text, conversationId, at = Date.no
 // A2 合并（cc 2026-12-08，v3 方案）：作废判断 + 检索注 一次调用。两件都不需要 → 0 次调用；
 // 只需其一也走同一个提示词（同一套规则）。补注仍按 glossBackfillPerTurn 单独小调用（默认每轮 1 句）。
 // TOMORROW_MEMORY_POSTTURN_MERGED=0 → 退回原来的两次独立调用（reconcileStatement + glossUtterance）。
-export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward'), store = createMemoryStore(), messages = createMessageStore() } = {}) {
+export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore(), messages = createMessageStore() } = {}) {
   const listed = env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text) ? null : store.list({ actor, scope: 'global' });
   const said = String(text).replace(/\s+/g, '');
   const facts = listed && listed.ok ? replaceableFacts(listed.items, at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, ''))) : [];
@@ -241,7 +242,7 @@ function unlabeledFacts(store, actor, at) {
   } catch { return []; }
 }
 
-const stewardTimeout = () => roleConfig('memory_steward').timeoutMs;
+const stewardTimeout = () => roleConfig('memory_steward', process.env, { task: 'maintain' }).timeoutMs;
 
 function maintainInBackground(args) {
   runJob('memory.maintain', { actor: args.actor, key: (args.conversationId || 'main') + ':' + args.at, trigger: 'turn', timeoutMs: stewardTimeout() },

@@ -30,6 +30,25 @@ test('角色登记表：默认值、JSON 覆盖（只认合法项）、未接入
   assert.ok(roleTable({}).every((x) => x.label && x.usage), '每个角色都有计量类别');
 });
 
+test('角色收敛为 4 个：旧名作别名 = 角色的任务；任务默认覆盖角色默认；任务级覆盖 > 角色级覆盖；未知任务报错', () => {
+  assert.deepEqual(Object.keys(ROLES), ['chat', 'memory_steward', 'task_agent', 'verifier']);
+  const p = roleConfig('profile_writer', {});
+  assert.equal(p.role, 'memory_steward'); assert.equal(p.task, 'profile'); assert.equal(p.timeoutMs, 120000); assert.equal(p.thinking, true);
+  assert.deepEqual(roleConfig('memory_steward.profile', {}), p);
+  assert.equal(roleConfig('proactive_judge', {}).role, 'chat'); assert.equal(roleConfig('proactive_judge', {}).usage, 'system_reminder');
+  assert.equal(roleConfig('proactive_judge', {}).stage, 'planned');
+  const ex = roleConfig('memory_steward', {}, { task: 'extract' });
+  assert.equal(ex.usage, 'memory_updates'); assert.equal(ex.timeoutMs, 20000);
+  // 角色级覆盖不连带改任务的专门默认；任务级（新键或旧别名）总生效
+  const roleWide = { TOMORROW_ROLE_MODELS: JSON.stringify({ memory_steward: { model: 'deepseek-v4-pro', timeoutMs: 5000 } }) };
+  assert.equal(roleConfig('memory_steward', roleWide, { task: 'maintain' }).model, 'deepseek-v4-pro');
+  assert.equal(roleConfig('memory_steward', roleWide, { task: 'profile' }).timeoutMs, 120000, '画像有专门超时，不被角色级覆盖');
+  assert.equal(roleConfig('memory_steward', { TOMORROW_ROLE_MODELS: JSON.stringify({ 'memory_steward.extract': { thinking: true } }) }, { task: 'extract' }).thinking, true);
+  assert.equal(roleConfig('memory_steward', { TOMORROW_ROLE_MODELS: JSON.stringify({ memory_extract: { timeoutMs: 9000 } }) }, { task: 'extract' }).timeoutMs, 9000, '旧别名的配置照样生效');
+  assert.throws(() => roleConfig('memory_steward', {}, { task: 'nope' }));
+  assert.ok(roleTable({}).some((x) => x.role === 'memory_steward' && x.task === 'extract'));
+});
+
 test('敏感度：模型标签优先（规则漏判的「膝盖不好」能拦、规则误判的能放），正文改了标签作废退回规则', () => {
   const knee = { factId: 'a', text: '我膝盖不好，不能跑步了' };
   assert.equal(isSensitiveMemory(knee), false, '规则漏判（这正是要改模型判的原因）');

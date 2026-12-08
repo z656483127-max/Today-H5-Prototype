@@ -32,7 +32,7 @@ function enabled(kind, env) { const flag = jobFlag(kind); return !flag || env[fl
 
 function gateBudget(kind, spec, actor) {
   if (!budgetGate || !spec.model) return true;
-  try { return budgetGate({ kind, role: spec.role, actor }) !== false; } catch { return true; }
+  try { return budgetGate({ kind, role: spec.role, task: spec.task, actor }) !== false; } catch { return true; }
 }
 
 // 全局并发闸（每车道）

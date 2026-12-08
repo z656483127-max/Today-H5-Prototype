@@ -8,7 +8,9 @@ import assert from 'node:assert/strict';
 import { extractFacts, extractTemplateFacts, EXTRACT_RULE_NOTE } from './memoryExtract.js';
 
 const MODEL_OFF = { TOMORROW_EXTRACT_MODEL: '0' };
-const MODEL_ON = { TOMORROW_EXTRACT_MODEL: '1' };
+// 先判定再抽取的两次调用链路（TOMORROW_EXTRACT_JUDGE=1 保留）；默认单次抽取见文末用例
+const MODEL_ON = { TOMORROW_EXTRACT_MODEL: '1', TOMORROW_EXTRACT_JUDGE: '1' };
+const SINGLE = { TOMORROW_EXTRACT_MODEL: '1' };
 
 test('修复验收：自动路径（actor）与手动路径（无 actor）对同一普通语句的回落基线一致', async () => {
   const text = '我最近在学钢琴';
@@ -81,4 +83,20 @@ test('修复验收：judge 非「不可用」类失效码（invalid_input）原�
   assert.equal(r.code, 'invalid_input');
   assert.equal(r.mode, undefined, '非 unavailable 失效码不得包装 rule-fallback');
   assert.equal(r.fallbackCode, undefined);
+});
+
+test('单次抽取（默认，AGENT-ROLES §8）：规则筛不出结论 → 只调一次抽取、不调判定；抽取失败显式回落并透传失败码', async () => {
+  const seen = [];
+  const ok = async ({ messages } = {}) => { seen.push(String(messages?.[0]?.content || '')); return { ok: true, value: { memories: [] } }; };
+  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: SINGLE }, ok);
+  assert.equal(r.ok, true); assert.equal(r.mode, 'model'); assert.deepEqual(r.facts, []);
+  assert.equal(seen.length, 1, '一次调用'); assert.ok(!seen[0].includes('值得未来保留'), '不调判定'); assert.ok(seen[0].includes('"memories"'));
+  assert.equal(r.judgment.decision.basis, 'extract');
+  const failing = async () => ({ ok: false, code: 'upstream_500', message: '上游不可用' });
+  const f = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: SINGLE }, failing);
+  assert.equal(f.ok, true); assert.equal(f.mode, 'rule-fallback'); assert.equal(f.fallbackCode, 'upstream_500'); assert.deepEqual(f.facts, []);
+  // 规则筛有结论的照旧不调模型（「我对花生过敏」记、「别记…」不记）
+  const none = async () => { throw new Error('不该调模型'); };
+  assert.equal((await extractFacts({ actor: 'a', text: '我对花生过敏', env: SINGLE }, none)).mode, 'rule');
+  assert.deepEqual((await extractFacts({ actor: 'a', text: '别记这个：我今天面试挂了', env: SINGLE }, none)).facts, []);
 });

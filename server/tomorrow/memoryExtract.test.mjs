@@ -83,9 +83,9 @@ test('gateway 自动路径（actor）：judge 不可用 → 显式回落规则�
   assert.equal(b.facts[0].confirmed, false);
 });
 
-test('gateway 自动路径（actor）：模型开启但判定请求失败 → 回落规则基线并透传真实失败码', async () => {
+test('gateway 自动路径（actor，先判定链路 TOMORROW_EXTRACT_JUDGE=1）：模型开启但判定请求失败 → 回落规则基线并透传真实失败码', async () => {
   const failing = async () => ({ ok: false, code: 'provider_down', message: '上游 500' });
-  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1' } }, failing);
+  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1', TOMORROW_EXTRACT_JUDGE: '1' } }, failing);
   assert.equal(r.ok, false);
   assert.equal(r.code, 'memory.judge_model_unavailable');
   assert.equal(r.mode, 'rule-fallback');
@@ -94,13 +94,13 @@ test('gateway 自动路径（actor）：模型开启但判定请求失败 → �
   assert.deepEqual(r.facts, []);
 });
 
-test('gateway 自动路径（actor）：判定成功走模型抽取；抽取失败同样回落并标注', async () => {
+test('gateway 自动路径（actor，先判定链路）：判定成功走模型抽取；抽取失败同样回落并标注', async () => {
   const mixed = async ({ messages } = {}) => {
     const system = String(messages?.[0]?.content || '');
     if (system.includes('值得未来保留')) return { ok: true, value: { worth: true, confidence: 0.8, reason: 'explicit' } };
     return { ok: false, code: 'extract_down', message: '抽取服务不可用' };
   };
-  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1' } }, mixed);
+  const r = await extractFacts({ actor: 'a', text: '我最近在学钢琴', env: { TOMORROW_EXTRACT_MODEL: '1', TOMORROW_EXTRACT_JUDGE: '1' } }, mixed);
   assert.equal(r.ok, true);
   assert.equal(r.mode, 'rule-fallback');
   assert.equal(r.fallbackCode, 'extract_down');

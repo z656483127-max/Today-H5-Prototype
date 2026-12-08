@@ -2,7 +2,7 @@
 // 双路径：① 真模型（TOMORROW_EXTRACT_MODEL=1 + DeepSeek key → memoryExtractionPrompt → JSON 候选）
 //         ② 规则模板（默认；显式模板句「记住/提醒我/以后/别再提」）
 // 诚实红线：候选 confirmed:false，绝不自动落库；模型失败→显式回落模板并如实标注（不静默、不伪装成功）。
-import { judgeMemoryWorth } from './memory/judgeModel.js';
+import { judgeMemoryWorth, screenMemoryWorth } from './memory/judgeModel.js';
 import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
@@ -12,11 +12,20 @@ export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPr
 
 const TEMPLATES = [
   { re: /记住[:：]?\s*([^。！!？?\n]+)/, type: 'fact', label: '记住' },
-  { re: /提醒我[:：]?\s*([^。！!？?\n]+)/, type: 'fact', label: '提醒我' },
-  { re: /以后([^。！!？?\n]+)/, type: 'fact', label: '以后' },
+  // 「别/不要/不用提醒我」是相反的意思，不算（12-08 抽取测评 w20：曾把「别提醒我，我自己记得住」抽成「，我自己记得住」）
+  { re: /(?<![别不要用])提醒我[:：]?\s*([^。！!？?\n]+)/, type: 'fact', label: '提醒我' },
+  // 假设句/问句里的「以后」不是他立的规矩（12-08 抽取测评 h02：「如果我以后去北京工作，你觉得怎么样」曾被当成事实）
+  { re: /以后([^。！!？?\n]+)/, type: 'fact', label: '以后', unless: /如果|要是|假如|万一|是不是|会不会|能不能|[？?]|怎么样|吗$/ },
   { re: /别再提\s*([^。！!？?\n]+)/, type: 'taboo', label: '别再提（转禁忌候选）' },
   { re: /不要(?:再)?提\s*([^。！!？?\n]+)/, type: 'taboo', label: '不要再提（转禁忌候选）' },
 ];
+
+// 命中位置所在的那一句（按句号/叹号/换行切）
+function sentenceAt(s, i) {
+  const start = Math.max(...['。', '！', '!', '\n'].map((c) => s.lastIndexOf(c, i))) + 1;
+  const rel = s.slice(i).search(/[。！!\n]/);
+  return s.slice(start, rel < 0 ? s.length : i + rel).trim();
+}
 
 // 规则基线模板抽取（纯函数）：文本 → 候选 facts（confirmed:false，不落库）。
 export function extractTemplateFacts(text = '') {
@@ -25,7 +34,8 @@ export function extractTemplateFacts(text = '') {
   for (const t of TEMPLATES) {
     const m = s.match(t.re);
     if (!m) continue;
-    const body = m[1].trim().replace(/[，。！!？?\s]+$/, '');
+    if (t.unless && t.unless.test(sentenceAt(s, m.index))) continue;
+    const body = m[1].trim().replace(/^[，,、；;：:\s]+/, '').replace(/[，。！!？?\s]+$/, '');
     if (!body || body.length > 1000) continue;
     out.push({
       text: body,
@@ -137,6 +147,12 @@ export async function extractFacts(args = {}, request = requestModelJson) {
   } };
   // Explicit memory/taboo instructions already have a deterministic parser.
   const explicitTemplate = templates.length && !/^(不要记|别记|不用记|不要保存)/u.test(String(text).trim());
+  // 单次抽取（AGENT-ROLES §8，12-08 抽取测评 54 句 k=2：判定+抽取两次调用 与 只调一次抽取 准确率相同（该记 72/72），
+  // 单次调用少 40%、p50 1.7s→0.9s）：规则筛不出结论的话直接交给抽取，抽取提示词本身在不值得记时给空清单。
+  // TOMORROW_EXTRACT_JUDGE=1 恢复先判定再抽取。模型没开时仍走原判定链路（同样的「判定不可用」回落口径）。
+  if (!explicitTemplate && env.TOMORROW_EXTRACT_MODEL === '1' && env.TOMORROW_EXTRACT_JUDGE !== '1' && screenMemoryWorth(text) === null) {
+    return { ...await extractUnchecked(args, request), judgment: { ok: true, decision: { worth: true, basis: 'extract', confidence: null, reason: 'single_call' } } };
+  }
   const judgment = explicitTemplate ? null : await judgeMemoryWorth({ actor, text, llm });
   if (judgment && !judgment.ok) {
     // judge 不可用（TOMORROW_EXTRACT_MODEL≠1 或模型请求失败）：与手动端点 extractUnchecked 对齐——

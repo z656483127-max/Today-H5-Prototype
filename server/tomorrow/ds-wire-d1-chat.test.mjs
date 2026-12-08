@@ -48,7 +48,8 @@ async function exercise(t, text, modelResult) {
     const body = JSON.parse(options.body);
     const judgment = body.messages[0].content.includes('值得未来保留');
     if (judgment) judgmentCalls++;
-    const content = judgment ? JSON.stringify(modelResult) : '收到。';
+    const extraction = body.messages[0].content.includes('"memories"');
+    const content = judgment ? JSON.stringify(modelResult) : extraction ? JSON.stringify({ memories: [] }) : '收到。';
     return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { headers: { 'content-type': 'application/json' } });
   });
   const id = 'wire-d1-' + ++serial;
@@ -74,9 +75,19 @@ test('D1 production clear fact uses rules with zero judgment provider calls', as
   assert.equal(result.admission.ok, true);
   assert.equal(result.admission.mode, 'rule');
 });
-test('D1 production ambiguous text invokes judgment once and respects no-memory decision', async t => {
-  const result = await exercise(t, '我最近在考虑要不要换工作', { worth: false, confidence: 0.7 });
-  assert.equal(result.judgmentCalls, 1);
+test('D1 production ambiguous text (judge chain, TOMORROW_EXTRACT_JUDGE=1) invokes judgment once and respects no-memory decision', async t => {
+  process.env.TOMORROW_EXTRACT_JUDGE = '1';
+  try {
+    const result = await exercise(t, '我最近在考虑要不要换工作', { worth: false, confidence: 0.7 });
+    assert.equal(result.judgmentCalls, 1);
+    assert.equal(result.admission.ok, true);
+    assert.equal(result.admission.added, 0);
+    assert.equal(result.admission.mode, 'model');
+  } finally { delete process.env.TOMORROW_EXTRACT_JUDGE; }
+});
+test('D1 production ambiguous text (default single extraction) makes no judgment call; empty extraction admits nothing', async t => {
+  const result = await exercise(t, '我最近在考虑要不要换工作', { worth: true, confidence: 0.9 });
+  assert.equal(result.judgmentCalls, 0);
   assert.equal(result.admission.ok, true);
   assert.equal(result.admission.added, 0);
   assert.equal(result.admission.mode, 'model');

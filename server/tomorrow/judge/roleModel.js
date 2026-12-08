@@ -1,22 +1,41 @@
-// P0 角色登记表 + 按角色选模型（cc 2026-12-08，docs/plan/AGENT-ROLES-V1-20261208.md）【L2，经 modelAccess 调 L1】
-// 对齐 Today：前台快模型、后台推理模型、异步任务 agent 各管一摊；每个角色有自己的模型、思考档、超时、计量类别和开关。
-// 覆盖方式：TOMORROW_ROLE_MODELS（JSON，按角色覆盖 provider/model/thinking/effort/timeoutMs），例：
-//   {"memory_steward":{"model":"deepseek-flash","thinking":true,"effort":"high"}}
-// 选型依据（evals/agents/run-steward-eval.mjs，2026-12-08，k=2）：记忆管家 flash+思考 复核 24/24、危险错误 0、p50 1.9s；
-// v4-pro+思考 敏感度 59/60 但复核 22/24、p90 17s；deepseek-chat / deepseek-reasoner 两个旧名实际都路由到 deepseek-flash。
-// 默认一律 flash+思考（目前唯一有实测依据的配置）；某个角色只有在自己的测评里证明 v4-pro 更好才换（用户 2026-12-08：效果为主、多不一定精）。
-// 规划中的角色（stage=planned）未测评、未上线，任何代码不得调用；角色收敛与主控设计见 docs/plan/AGENT-ROLES-V1-20261208.md §6。
-// 供应商接口（用户决定 2026-12-08：先留接口不接）：只有 deepseek 可用；其它 provider 明确返回 provider_not_configured，不静默回落。
+// 角色登记表 + 按角色选模型（cc 2026-12-08，docs/plan/AGENT-ROLES-V1-20261208.md §6/§8）【L2，经 modelAccess 调 L1】
+// 收敛为 4 个角色（用户 2026-12-08：要有总的主控、不能乱、多不一定精）：
+//   chat 主控（对用户唯一的决策者：对话回复 / 主动开口 / 卡片与洞察产出）、memory_steward 记忆管家（抽取 / 维护 / 画像 / 夜间）、
+//   task_agent 任务执行者（只由主控派）、verifier 检查员（只记录）。
+// 每个角色一套默认（模型、思考档、超时、计量类别）；角色下的「任务」(tasks) 只覆盖确有差别的项（如画像超时更长、抽取要快）。
+// 旧角色名（memory_extract / profile_writer / proactive_judge）作别名保留 = 对应角色的对应任务，旧配置照样生效。
+// 覆盖方式：TOMORROW_ROLE_MODELS（JSON）：按角色 {"memory_steward":{...}}，或按任务 {"memory_steward.extract":{...}}（旧别名同任务级）。
+// 选型（evals/agents/）：记忆管家 flash+思考 复核 24/24、危险错误 0；抽取见 run-extract-eval.mjs 与 §8。
+// 默认一律 flash+思考；某个角色/任务只有在自己的测评里证明别的配置更好才换。规划中（stage=planned）的角色未测评、任何代码不得调用。
+// 供应商接口（用户决定：先留接口不接）：只有 deepseek 可用；其它 provider 明确返回 provider_not_configured，不静默回落。
 import { complete } from './modelAccess.js';
 
+const FLASH_THINK = { provider: 'deepseek', model: 'deepseek-flash', thinking: true, effort: 'high' };
+
 export const ROLES = Object.freeze({
-  chat:            { label: '前台对话',   provider: 'deepseek', model: null,              thinking: null,  effort: null,   timeoutMs: null,   usage: 'tasks',          stage: 'live' },
-  memory_steward:  { label: '记忆管家',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 90000,  usage: 'memory_updates', stage: 'live' },
-  memory_extract:  { label: '候选抽取',   provider: 'deepseek', model: null,              thinking: false, effort: null,   timeoutMs: 20000,  usage: 'memory_updates', stage: 'live' },
-  profile_writer:  { label: '画像撰写',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 120000, usage: 'memory_updates', stage: 'live' },
-  task_agent:      { label: '任务 Agent', provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 600000, usage: 'tasks',          stage: 'planned' },
-  proactive_judge: { label: '主动判断',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'system_reminder', stage: 'planned' },
-  verifier:        { label: '检查员',     provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'tasks',          stage: 'planned', mode: 'log' },
+  chat: { label: '主控', provider: 'deepseek', model: null, thinking: null, effort: null, timeoutMs: null, usage: 'tasks', stage: 'live',
+    tasks: {
+      reply: { label: '对话回复' },
+      proactive: { label: '主动开口', usage: 'system_reminder', stage: 'planned', timeoutMs: 60000 },
+      content: { label: '卡片与洞察', usage: 'chat_runs' },
+    } },
+  memory_steward: { label: '记忆管家', ...FLASH_THINK, timeoutMs: 90000, usage: 'memory_updates', stage: 'live',
+    tasks: {
+      // 抽取（12-08 run-extract-eval，54 句 k=2）：flash 不思考 72/72、p50 0.9s；flash+思考 71/72 且多 30% token、出现超 5 秒；v4-pro+思考 被注入、近半超时 → 不开思考
+      extract: { label: '候选抽取', model: 'deepseek-flash', thinking: false, effort: null, timeoutMs: 20000 },
+      maintain: { label: '维护（过时/检索注/敏感度/槽位复核）' },
+      profile: { label: '画像撰写', timeoutMs: 120000 },
+      nightly: { label: '夜间整理' },
+    } },
+  task_agent: { label: '任务执行者', ...FLASH_THINK, timeoutMs: 600000, usage: 'tasks', stage: 'planned', tasks: { run: { label: '执行' } } },
+  verifier: { label: '检查员', ...FLASH_THINK, timeoutMs: 60000, usage: 'tasks', stage: 'planned', mode: 'log', tasks: { check: { label: '抽查' } } },
+});
+
+// 旧角色名 → [角色, 任务]
+export const ROLE_ALIASES = Object.freeze({
+  memory_extract: ['memory_steward', 'extract'],
+  profile_writer: ['memory_steward', 'profile'],
+  proactive_judge: ['chat', 'proactive'],
 });
 
 // 供应商接口：新增一家 = 在这里登记一个 complete 实现（同 lib/llm.complete 的入参/返回契约）
@@ -32,24 +51,49 @@ function overrides(env) {
   try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
 }
 
-export function roleConfig(role, env = process.env) {
-  const base = ROLES[role];
-  if (!base) throw new Error('unknown model role: ' + role);
-  const o = overrides(env)[role] || {};
-  const pick = (k, ok) => (o[k] !== undefined && ok(o[k]) ? o[k] : base[k]);
+/** 'memory_steward' / 'memory_steward.extract' / 旧名 'profile_writer'，或 (role, {task}) → [role, task|null] */
+export function resolveRole(role, task = null) {
+  if (ROLE_ALIASES[role]) return ROLE_ALIASES[role];
+  const [r, t] = String(role).split('.');
+  if (!ROLES[r]) throw new Error('unknown model role: ' + role);
+  const tk = t || task || null;
+  if (tk && !ROLES[r].tasks[tk]) throw new Error('unknown task ' + tk + ' for role ' + r);
+  return [r, tk];
+}
+
+const VALID = {
+  provider: (v) => typeof v === 'string',
+  model: (v) => v === null || (typeof v === 'string' && /^[\w.\-:/]{1,64}$/.test(v)),
+  thinking: (v) => v === null || typeof v === 'boolean',
+  effort: (v) => v === null || ['low', 'high', 'max'].includes(v),
+  timeoutMs: (v) => Number.isInteger(v) && v >= 1000 && v <= 3600000,
+};
+
+export function roleConfig(role, env = process.env, { task = null } = {}) {
+  const [r, t] = resolveRole(role, task);
+  const base = ROLES[r];
+  const tdef = t ? base.tasks[t] : {};
+  const o = overrides(env);
+  const aliasKey = Object.keys(ROLE_ALIASES).find((a) => ROLE_ALIASES[a][0] === r && ROLE_ALIASES[a][1] === t);
+  // 优先级：任务级覆盖（role.task 或旧别名）> 角色级覆盖 > 任务默认 > 角色默认
+  const layers = [o[r] || {}, ...(t ? [o[aliasKey] || {}, o[r + '.' + t] || {}] : [])];
+  const pick = (k) => {
+    let v = tdef[k] !== undefined ? tdef[k] : base[k];
+    // 角色级覆盖只在任务没有专门默认时生效（如抽取默认不思考，不被「整个管家开思考」连带改掉）；任务级覆盖总生效
+    if (layers[0][k] !== undefined && VALID[k](layers[0][k]) && tdef[k] === undefined) v = layers[0][k];
+    for (const l of layers.slice(1)) if (l[k] !== undefined && VALID[k](l[k])) v = l[k];
+    return v;
+  };
   return {
-    role, label: base.label, usage: base.usage, stage: base.stage, ...(base.mode ? { mode: base.mode } : {}),
-    provider: pick('provider', (v) => typeof v === 'string'),
-    model: pick('model', (v) => typeof v === 'string' && /^[\w.\-:/]{1,64}$/.test(v)),
-    thinking: pick('thinking', (v) => typeof v === 'boolean'),
-    effort: pick('effort', (v) => ['low', 'high', 'max'].includes(v)),
-    timeoutMs: pick('timeoutMs', (v) => Number.isInteger(v) && v >= 1000 && v <= 3600000),
+    role: r, task: t, label: t ? base.label + '·' + tdef.label : base.label,
+    usage: tdef.usage || base.usage, stage: tdef.stage || base.stage, ...(base.mode ? { mode: base.mode } : {}),
+    provider: pick('provider'), model: pick('model'), thinking: pick('thinking'), effort: pick('effort'), timeoutMs: pick('timeoutMs'),
   };
 }
 
 // 角色的调用入口：返回与 lib/llm.complete 同契约的 transport；角色没指定的项（null）沿用调用方/全局默认
-export function roleComplete(role, env = process.env) {
-  const cfg = roleConfig(role, env);
+export function roleComplete(role, env = process.env, { task = null } = {}) {
+  const cfg = roleConfig(role, env, { task });
   const provider = PROVIDERS[cfg.provider];
   return async (opts = {}) => {
     if (!provider || !provider.available()) return { ok: false, code: 'provider_not_configured', message: '角色「' + cfg.label + '」配置的模型供应商 ' + cfg.provider + ' 未接入' };
@@ -62,7 +106,7 @@ export function roleComplete(role, env = process.env) {
   };
 }
 
-// 运维/页面用：当前每个角色实际用的模型（不含密钥）
+// 运维/页面用：每个角色、每个任务当前实际用的模型（不含密钥）
 export function roleTable(env = process.env) {
-  return Object.keys(ROLES).map((r) => roleConfig(r, env));
+  return Object.keys(ROLES).flatMap((r) => [roleConfig(r, env), ...Object.keys(ROLES[r].tasks).map((t) => roleConfig(r, env, { task: t }))]);
 }

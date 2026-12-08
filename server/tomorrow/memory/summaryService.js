@@ -45,7 +45,7 @@ export function readSummary(actor, { store = createMemoryStore(), now = Date.now
   return { ok: true, state: 'fresh', text: p.text, sections: Array.isArray(p.sections) ? p.sections : [], updatedAt: p.updatedAt, version: p.version, behind };
 }
 
-export async function refreshSummary(actor, { store = createMemoryStore(), transport = roleComplete('profile_writer'), now = Date.now(), signal, env = process.env } = {}) {
+export async function refreshSummary(actor, { store = createMemoryStore(), transport = roleComplete('memory_steward', process.env, { task: 'profile' }), now = Date.now(), signal, env = process.env } = {}) {
   if (!summaryEnabled(env)) return { ok: true, skipped: 'disabled' };
   const snap = store.profileSnapshot(actor);
   if (!snap.ok) return snap;
@@ -68,14 +68,14 @@ export async function refreshSummary(actor, { store = createMemoryStore(), trans
 }
 
 // 记忆页读画像：需要时在后台重写（同一个人同时只跑一次），这次先返回现状 + updating 标记
-export function ensureSummary(actor, { store = createMemoryStore(), now = Date.now(), env = process.env, transport = roleComplete('profile_writer'), trigger = 'page' } = {}) {
+export function ensureSummary(actor, { store = createMemoryStore(), now = Date.now(), env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'profile' }), trigger = 'page' } = {}) {
   const r = readSummary(actor, { store, now });
   if (!r.ok || !summaryEnabled(env)) return r;
   const due = r.state === 'none' || r.state === 'stale' || (r.state === 'fresh' && r.behind > 0 && now - Date.parse(r.updatedAt) > REWRITE_GAP_MS);
   if (!due) return r;
   if (!inflight.has(actor) && now - (backoff.get(actor) || -Infinity) < REWRITE_GAP_MS) return r;
   if (!inflight.has(actor)) {
-    const job = runJob('memory.profile', { actor, key: 'ensure', trigger, env, timeoutMs: roleConfig('profile_writer', env).timeoutMs },
+    const job = runJob('memory.profile', { actor, key: 'ensure', trigger, env, timeoutMs: roleConfig('memory_steward', env, { task: 'profile' }).timeoutMs },
       (signal) => refreshSummary(actor, { store, transport, now, env, signal }))
       .then((x) => {
         if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);
@@ -90,11 +90,11 @@ export function ensureSummary(actor, { store = createMemoryStore(), now = Date.n
 
 // B4（对齐 Today：画像可改）：他在记忆页纠正了画像 → 等 before（对账）跑完立刻重写，不受 10 分钟间隔和失败退避限制；
 // 正在跑的那次排在前面（它读的是纠正前的事实，跑完后这次会覆盖）。
-export function rewriteSummaryNow(actor, { before = null, store = createMemoryStore(), env = process.env, transport = roleComplete('profile_writer') } = {}) {
+export function rewriteSummaryNow(actor, { before = null, store = createMemoryStore(), env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'profile' }) } = {}) {
   if (!summaryEnabled(env)) return null;
   const prev = inflight.get(actor) || null;
   const job = Promise.all([prev && prev.catch(() => null), before && Promise.resolve(before).catch(() => null)])
-    .then(() => runJob('memory.profile', { actor, trigger: 'correct', env, timeoutMs: roleConfig('profile_writer', env).timeoutMs },
+    .then(() => runJob('memory.profile', { actor, trigger: 'correct', env, timeoutMs: roleConfig('memory_steward', env, { task: 'profile' }).timeoutMs },
       (signal) => refreshSummary(actor, { store, transport, now: Date.now(), env, signal })))
     .then((x) => {
       if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);

@@ -899,6 +899,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EXTRACT_JUDGE",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 恢复候选抽取「先判定值不值得记、再抽取」两次调用；默认单次抽取（12-08 抽取测评两者准确率相同，单次更快更省，见 AGENT-ROLES §8）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_MODEL",
       "category": "model",
       "default": null,

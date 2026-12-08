@@ -8,6 +8,8 @@ function stats() {
   return { rule, model, total, ruleRate: total ? rule / total : 0 };
 }
 function unavailable() { return { ok: false, code: 'memory.judge_model_unavailable' }; }
+// 规则先筛（确定性，零调用）：true 值得记 / false 不记 / null 交给模型。单次抽取（AGENT-ROLES §8）也先过这一道。
+export function screenMemoryWorth(text) { return screen(String(text || '').trim()); }
 function screen(text) {
   if (/^(不要记|别记|不用记|别记住|不要保存)/u.test(text)) return false;
   if (/^(记住[：:]|请记住|我叫\S+|我是(?:一名|一个)?\S+)/u.test(text)) return true;
