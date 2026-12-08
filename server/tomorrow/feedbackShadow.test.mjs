@@ -83,3 +83,25 @@ test('无主题文本 → no_topic 且不降级', () => {
   assert.equal(s.downgraded, false);
   assert.equal(s.reason, 'no_topic');
 });
+
+test('业务编号和数量保持主题区分',()=>{
+ assert.notEqual(topicKey('审核订单1001'),topicKey('审核订单1002'));
+ assert.notEqual(topicKey('采购3台设备'),topicKey('采购5台设备'));
+ assert.equal(topicKey('明天14:00整理方案'),topicKey('后天15:00整理方案'));
+});
+test('反馈未来时间及TTL边界不生效',()=>{
+ const {store}=tmpStore(()=>T0);
+ store.recordFeedback({feedbackId:'future',taskId:'t1',theme:topicKey(topicTextOfTask(taskA)),kind:'not_interested',actor:'demo'});
+ assert.equal(shadowFor({store,actor:'demo',task:taskB,now:T0-1}).downgraded,false);
+ assert.equal(shadowFor({store,actor:'demo',task:taskB,now:T0+DEFAULT_SHADOW_TTL_MS}).downgraded,false);
+ assert.equal(shadowFor({store,actor:'demo',task:taskB,now:T0,ttlMs:0}).downgraded,false);
+});
+test('缺身份和非法时钟不扩大反馈作用域',()=>{
+ const {store}=tmpStore(()=>T0);
+ for(const context of [{actor:''},{actor:'demo',now:NaN},{actor:'demo',ttlMs:Infinity}]){
+  const result=shadowFor({store,task:taskB,now:T0,...context});
+  assert.equal(result.downgraded,false);
+  assert.equal(result.reason,'invalid_shadow_context');
+ }
+});
+

@@ -1,0 +1,17 @@
+// 照见成捆端点（中回路 M13）：
+//   GET → 读 actor 事件流（最近 500 条）→ bundlePlan 按人物/主题聚捆（同 identity_key ≥2 且最近一条 24h 内）→ 人话建议。
+//   红线：纯读 + 纯函数计算，零模型调用、零 IO 写入；捆是「可以并起来」的候选，不做评分/百分比/置信度。
+import { readForOwner } from '@/server/tomorrow/ownerRead';
+import { listEventsFor } from '@/server/tomorrow/discovery/eventReader';
+import { bundlePlan, bundleSuggest } from '@/server/tomorrow/midLoop';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export function GET(request) {
+  return readForOwner(request, (actor) => {
+    const events = listEventsFor(actor, { limit: 500 });
+    const plan = bundlePlan({ events });
+    return { object: 'insight-bundles', bundles: plan.bundles, suggestions: bundleSuggest(plan.bundles), note: plan.note };
+  });
+}

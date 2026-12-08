@@ -1,0 +1,340 @@
+﻿
+============================================================================
+### Agent
+璇存槑: 鍒涘缓涓€涓寔涔呭寲鐨勫紓姝ヤ换鍔★紝鎵ц鏈夌晫鎴栫郴缁熸€у伐浣?鍙傛暟(7):
+  *agentname                      string
+      鈹?鐢ㄦ埛鍙鐨勪换鍔℃爣棰?  *subagent_type                  enum[generic|research]
+      鈹?鍙栧€? generic / research
+  *message                        string
+      鈹?鍙惈鏈换鍔¤寖鍥寸殑璇存槑
+   expectedOutputFiles            array<object{filename:string, description:string}>
+   chatNextStep                   enum[await_task_result|continue_chat]
+      鈹?鍙栧€? await_task_result / continue_chat
+   resumeOf                       string
+   followupForTaskId              string
+
+============================================================================
+### AgentList
+璇存槑: 鏌ヨ宸叉湁浠诲姟鍙婂叾鐘舵€?鍙傛暟(3):
+   taskId                         string
+   status                         enum[queued|pending|planning|running|pending_user_answer|completed|failed]
+      鈹?鍙栧€? queued / pending / planning / running / pending_user_answer / completed / failed
+   limit                          number
+      鈹?榛樿 10
+
+============================================================================
+### AskUserQuestion
+璇存槑: 鍦ㄥ璇濅腑寮瑰嚭閫夋嫨鎴栨椂闂村崱鐗囨敹闆嗚緭鍏?鍙傛暟(3):
+  *questions                      array<object{type:enum[select|time], question:string, options:array<string>, multiSelect:boolean, others:string, subtitle:string, time_fields:array<object{id:string, label:string, default:string}>}>
+      鈹?1 鍒?3 椤?  *agent_context                  string
+      鈹?涓轰粈涔堥棶銆佺瓟妗堟€庝箞鐢?   welcome                        string
+
+============================================================================
+### BrowserUse
+璇存槑: 鍒涘缓寮傛娴忚鍣ㄤ换鍔★紝鍦ㄧ湡瀹炴祻瑙堝櫒涓畬鎴愬姝ユ搷浣?鍙傛暟(5):
+  *description                    string
+      鈹?鐢ㄦ埛鍙鐨勪换鍔℃爣棰?  *prompt                         string
+      鈹?鑷寘鍚殑鎵ц璇存槑锛氱洰鏍囥€佺綉鍧€銆佸凡鐭ュ€笺€佺害鏉熴€佸畬鎴愭潯浠?   chatNextStep                   enum[await_task_result|continue_chat]
+      鈹?鍙栧€? await_task_result / continue_chat
+   resumeOf                       string
+      鈹?琚帹杩熺殑鍒涘缓璋冪敤 ID
+   followupForTaskId              string
+      鈹?浠呯敤浜庝笉鍙户缁殑鏃т换鍔℃敼娲?
+============================================================================
+### ConnectorCredentialSave
+璇存槑: 淇濆瓨骞舵牎楠屾湇鍔″嚟璇?鍙傛暟(2):
+  *connectorId                    string
+      鈹?鏈嶅姟杩炴帴鍣?ID
+  *credential                     string
+      鈹?API Key 鎴栬闂护鐗?
+============================================================================
+### ConnectorList
+璇存槑: 鍒楀嚭鍙敤鐨勬湇鍔¤繛鎺ュ櫒鍙婅繛鎺ョ姸鎬?鍙傛暟(1):
+   query                          string
+      鈹?鎸夋湇鍔″悕鎴栬繛鎺ュ櫒 ID 杩囨护锛屼緥濡傚搧鐗屽悕
+
+============================================================================
+### ConnectorSetup
+璇存槑: 鎺ュ叆鏈敹褰曠殑杩滅▼ MCP 鏈嶅姟
+鍙傛暟(6):
+  *endpoint                       string
+      鈹?鏂囨。涓殑鍗忚绔偣锛屼笉寰楀惈瀵嗛挜
+   name                           string
+      鈹?鏈嶅姟绠€绉?  *source                         object{kind:enum[official|third_party], foundAt:string, publisher:string}
+   headerNames                    array<string>
+   credentialLabel                enum[API Key|Token]
+      鈹?鍙栧€? API Key / Token
+   credentialQueryParam           string
+
+============================================================================
+### ConnectorStatus
+璇存槑: 鏌ョ湅鏈嶅姟鎺堟潈鐘舵€佸苟灞曠ず鎺堟潈閾炬帴
+鍙傛暟(4):
+   id                             string
+      鈹?杩炴帴鍣?ID锛屼緥濡?gmail銆乻lack銆乬ithub
+   deviceId                       string
+      鈹?璁惧杩炴帴鍣ㄧ殑鐩爣璁惧 ID
+   scopes                         array<string>
+      鈹?瑕佹鏌ョ殑 OAuth scope
+   requestedGrants                object{bot:array<string>, user:array<string>}
+      鈹?浠?Slack 鏀寔锛屽０鏄?bot/user 鎺堟潈瑕佹眰
+
+============================================================================
+### DeviceInvoke
+璇存槑: 璇诲彇璁惧鏈湴鑳藉姏锛堟枃浠躲€侀€氱煡绛夛級
+鍙傛暟(5):
+  *deviceId                       string
+      鈹?鐩爣璁惧 ID锛屾潵鑷?DeviceList
+  *action                         enum[list|describe|call]
+      鈹?鍒楄兘鍔涖€佺湅 schema 鎴栬皟鐢?      鈹?鍙栧€? list / describe / call
+   capabilityId                   string
+      鈹?鑳藉姏 ID锛宒escribe/call 蹇呭～
+   args                           object
+      鈹?鑳藉姏鍙傛暟锛屽繀椤荤鍚堝搴?inputSchema
+   timeoutMs                      integer
+      鈹?瓒呮椂姣鏁帮紝榛樿 8000锛屾渶澶?30000
+
+============================================================================
+### DeviceList
+璇存槑: 鍒楀嚭宸茶繛鎺ヨ澶?鍙傛暟: 鏃?
+============================================================================
+### FileSend
+璇存槑: 鍦ㄥ璇濅腑鍙戦€佹枃浠?鍙傛暟(2):
+  *path                           string
+      鈹?寰呭彂閫佹枃浠剁殑缁濆璺緞
+   name                           string
+      鈹?灞曠ず鐢ㄦ枃浠跺悕锛屽彲鐪佺暐
+
+============================================================================
+### GenerateAvatarDraft
+璇存槑: 鐢熸垚澶村儚鍊欓€?鍙傛暟(2):
+  *prompt                         string
+      鈹?澶村儚椋庢牸鎴栧舰璞℃弿杩?   count                          number
+      鈹?鐢熸垚鏁伴噺
+
+============================================================================
+### ImageView
+璇存槑: 鏌ョ湅鍥剧墖鍐呭
+鍙傛暟(4):
+  *path                           string
+      鈹?宸叉巿鏉冪殑 storage:// 鍥剧墖鍦板潃
+  *fileId                         string
+      鈹?Storage 鏂囦欢 ID
+  *versionId                      string
+      鈹?Storage 鐗堟湰 ID
+   question                       string
+      鈹?閽堝鍥剧墖鐨勬彁闂紝鍙渷鐣?
+============================================================================
+### ManageAutomation
+璇存槑: 鍒涘缓銆佷慨鏀广€佸彇娑堛€佹殏鍋溿€佹仮澶嶆垨鏌ヨ瀹氭椂浠诲姟
+鍙傛暟(2):
+  *description                    string
+      鈹?3 鍒?5 涓瘝鐨勭畝杩?  *prompt                         string
+      鈹?瀹屾暣鍘熷闇€姹備笌宸茬‘璁や笂涓嬫枃
+
+============================================================================
+### ManageAvatarGeneration
+璇存槑: 绠＄悊澶村儚閫夋嫨涓庣姸鎬?鍙傛暟(2):
+  *action                         enum[list|select|regenerate]
+      鈹?鏌ョ湅鍊欓€夈€佺‘璁ら€夋嫨鎴栭噸鏂扮敓鎴?      鈹?鍙栧€? list / select / regenerate
+   draftId                        string
+      鈹?澶村儚鍊欓€?ID
+
+============================================================================
+### Mcp
+璇存槑: 璋冪敤宸茶繛鎺ユ湇鍔＄殑鍏蜂綋鑳藉姏
+鍙傛暟(8):
+  *action                         enum[list|search|describe|call]
+      鈹?鍒楀伐鍏枫€佹悳宸ュ叿銆佺湅 schema 鎴栫洿鎺ヨ皟鐢?      鈹?鍙栧€? list / search / describe / call
+   provider                       string
+      鈹?杩炴帴鍣?ID锛岄渶鏉ヨ嚜 ConnectorList
+   tool                           string
+      鈹?宸ュ叿鍚嶏紝describe/call 蹇呭～
+   args                           object
+      鈹?浼犵粰宸ュ叿鐨勫弬鏁板璞?   query                          string
+      鈹?search 鏃剁殑妫€绱㈣瘝
+   limit                          number
+      鈹?search 杩斿洖鏁伴噺涓婇檺
+   connectionId                   string
+      鈹?澶氳处鍙锋椂鐨勫叿浣撹繛鎺?ID
+   readQueryRefreshReason         string
+      鈹?Gmail 鎼滅储鏃惰鏄庝负浣曢渶瑕佹柊椴滆鍙?
+============================================================================
+### Memory
+璇存槑: 璇诲啓闀挎湡璁板繂
+鍙傛暟(11):
+  *command                        enum[view|create|str_replace|insert|delete|rename|history]
+      鈹?鍙栧€? view / create / str_replace / insert / delete / rename / history
+  *path                           string
+      鈹?鐩稿 /memories 鐨勮矾寰?   file_text                      string
+      鈹?create 鏃剁殑鏂囦欢鍐呭
+   old_str                        string
+      鈹?str_replace 鐨勫師鏂?   new_str                        string
+      鈹?str_replace 鐨勬浛鎹㈡枃鏈?   insert_line                    number
+      鈹?insert 鐨勮鍙凤紝-1 涓鸿拷鍔?   insert_text                    string
+   new_path                       string
+      鈹?rename 鐨勭洰鏍囪矾寰?   view_range                     array<number>
+      鈹?view 鐨勮鍖洪棿 [start, end]
+   limit                          number
+      鈹?history 杩斿洖鏉℃暟
+   cursor                         string
+      鈹?涓婁竴鐗堟湰鐨勫垎椤垫父鏍?
+============================================================================
+### SendMessageToAgent
+璇存槑: 缁欏凡鏈変换鍔¤拷鍔犮€佷慨姝ｆ垨琛ュ厖杈撳叆
+鍙傛暟(5):
+  *taskId                         string
+  *message                        string
+      鈹?鍙惈璇ヤ换鍔¤寖鍥寸殑鍘熸枃鎴栨柊璇佹嵁
+  *expectedOutputFiles            array<object{filename:string, description:string}>
+  *requestedProfile               enum[unchanged|orchestrated]
+      鈹?鍙栧€? unchanged / orchestrated
+  *chatNextStep                   enum[await_task_result|continue_chat]
+      鈹?鍙栧€? await_task_result / continue_chat
+
+============================================================================
+### StopAgent
+璇存槑: 寮哄埗鍋滄鎸囧畾浠诲姟锛屼粎鍦ㄧ敤鎴锋槑纭姹傛椂璋冪敤
+鍙傛暟(1):
+  *taskId                         string
+
+============================================================================
+### TodayCopy
+璇存槑: 鎶婅崏绋垮彂甯冧负鍙氦浠樻枃浠讹紝璺?sandbox / storage / device 浼犺緭
+鍙傛暟(5):
+  *source                         string
+      鈹?婧愯矾寰勶細sandbox://銆乻torage://銆乨evice:// 鎴栧叕寮€ https 閾炬帴
+  *destination                    string
+      鈹?鐩爣璺緞
+   sourceFileId                   string
+      鈹?Storage 婧愭枃浠?ID锛岀簿纭鍒舵椂浣跨敤
+   sourceVersionId                string
+      鈹?Storage 婧愮増鏈?ID
+   isIntermediate                 boolean
+      鈹?true 琛ㄧず涓棿浜х墿锛屼笉浣滀负鏈€缁堥檮浠朵氦浠?
+============================================================================
+### UpdateBriefContentPreference
+璇存槑: 璋冩暣鏃╂櫄鎶ュ唴瀹瑰亸濂?鍙傛暟(3):
+   edition                        enum[morning|evening|both]
+      鈹?瑕佽皟鏁寸殑鏃╂櫄鎶ョ増鏈?      鈹?鍙栧€? morning / evening / both
+  *operation                      enum[set|replace|reset]
+      鈹?鍚堝苟銆佹暣浣撴浛鎹㈡垨鎭㈠榛樿
+      鈹?鍙栧€? set / replace / reset
+   preference                     string
+      鈹?鐢ㄦ埛鍘熻瘽涓殑鍐呭鍋忓ソ锛宻et/replace 蹇呭～
+
+============================================================================
+### WebFetch
+璇存槑: 鎶撳彇鍗曚釜缃戦〉骞惰浆涓哄彲璇绘枃鏈?鍙傛暟(2):
+  *url                            string
+      鈹?http(s) 缁濆鍦板潃
+   focus                          string
+      鈹?鍙彇椤甸潰涓笌姝や簨瀹炵浉鍏崇殑鍐呭
+
+============================================================================
+### WebSearch
+璇存槑: 鍏紑缃戠粶鎼滅储锛岃繑鍥炵瓟妗堟憳瑕佷笌鏉ユ簮鍒楄〃
+鍙傛暟(5):
+  *query                          string
+      鈹?妫€绱㈣瘝锛屼竴娆′竴涓簿纭煡璇?   maxResults                     number
+      鈹?杩斿洖鏉ユ簮鏁伴噺锛?-10锛岄粯璁?5
+   freshness                      enum[day|week|month|year]
+      鈹?鍙栧€? day / week / month / year
+   startDate                      string
+      鈹?鍙戝竷璧峰鏃?YYYY-MM-DD
+   endDate                        string
+      鈹?鍙戝竷鎴鏃?YYYY-MM-DD
+
+============================================================================
+### time_calendar
+璇存槑: 鏃ユ湡涓庡尯闂磋绠楋細鐩稿鏃ユ湡銆佹槦鏈熴€佸ぉ鏁般€佹椂闂村尯闂翠笌閲嶅瑙勫垯
+鍙傛暟(21):
+   operation                      enum[resolve|add|diff|range|timeline|occurrences]
+      鈹?鍙€夛紝鏍规嵁瀛楁鎺ㄦ柇
+      鈹?鍙栧€? resolve / add / diff / range / timeline / occurrences
+   date                           string
+      鈹?YYYY-MM-DD
+   dates                          array<object{label:string, date:string, base:string, offsetDays:integer, weekday:string, week:enum[this|next|last|after_next|current|previous], occurrence:enum[next|previous|nearest], inclusive:boolean}>
+   years                          integer
+   months                         integer
+   weeks                          integer
+   days                           integer
+   from                           string
+   to                             string
+   unit                           enum[day|week|month|quarter|year]
+      鈹?鍙栧€? day / week / month / quarter / year
+   offset                         integer
+   anchor                         string
+   anchorIsDay                    integer
+   weekdays                       array<string>
+   dayOfMonth                     integer
+   count                          integer
+   skip                           array<string>
+   inclusive                      boolean
+   overflow                       enum[constrain|reject]
+      鈹?鍙栧€? constrain / reject
+   includeDateTimeRange           boolean
+   detail                         enum[concise|full]
+      鈹?鍙栧€? concise / full
+
+============================================================================
+### time_holiday
+璇存槑: 鑺傚亣鏃ヤ笌浜ゆ槗鏃ュ巻銆佸伐浣滄棩璁＄畻
+鍙傛暟(14):
+   operation                      enum[status|next|range|list|workdays]
+      鈹?鍙€夛紝鏍规嵁瀛楁鎺ㄦ柇
+      鈹?鍙栧€? status / next / range / list / workdays
+   dates                          array<string>
+   date                           string
+   region                         enum[CN|TW|HK|US]
+      鈹?鍙栧€? CN / TW / HK / US
+   calendar                       enum[civil|nyse|hkex|sse]
+      鈹?鍙栧€? civil / nyse / hkex / sse
+   name                           string
+   year                           integer
+   mode                           enum[between|offset]
+      鈹?鍙栧€? between / offset
+   start                          string
+   end                            string
+   count                          integer
+   customOffDays                  array<string>
+   customWorkdays                 array<string>
+   detail                         enum[concise|full]
+      鈹?鍙栧€? concise / full
+
+============================================================================
+### time_lunar
+璇存槑: 鍐滃巻涓庤妭姘旀崲绠椼€佸啘鍘嗚妭鏃ユ煡璇?鍙傛暟(10):
+   operation                      enum[to_lunar|to_solar|festival|solar_terms]
+      鈹?鍙€夛紝鏍规嵁瀛楁鎺ㄦ柇
+      鈹?鍙栧€? to_lunar / to_solar / festival / solar_terms
+   date                           string
+      鈹?YYYY-MM-DD
+   dates                          array<string>
+   lunarYear                      integer
+   lunarMonth                     integer
+   lunarDay                       integer
+   leap                           boolean
+   name                           string
+      鈹?鑺傛棩鍚嶏紝濡?鏄ヨ妭銆佷腑绉?   year                           integer
+   detail                         enum[concise|full]
+      鈹?鍙栧€? concise / full
+
+============================================================================
+### time_zone
+璇存槑: 鏃跺尯鎹㈢畻涓庢椂闀胯绠?鍙傛暟(12):
+   operation                      enum[now|convert|duration|until|overlap|dst_transitions]
+      鈹?鍙€夛紝鏍规嵁瀛楁鎺ㄦ柇
+      鈹?鍙栧€? now / convert / duration / until / overlap / dst_transitions
+   zones                          array<string>
+   zone                           string
+      鈹?IANA 鏃跺尯鍚?   items                          array<object{label:string, timestamp:string, localDateTime:string, zone:string}>
+   targetZones                    array<string>
+   from                           object
+   to                             object
+   target                         object
+   intervals                      array<object{label:string, start:string, end:string, zone:string}>
+   year                           integer
+   label                          string
+   detail                         enum[concise|full]
+      鈹?鍙栧€? concise / full

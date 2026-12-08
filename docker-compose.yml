@@ -10,7 +10,11 @@ services:
     environment:
       - NODE_ENV=production
       - OPERATOR_KEY=${OPERATOR_KEY:-}
+      - P5_SESSION_SECRET=${P5_SESSION_SECRET:-}   # ⑩-② 会话密钥：生产必须注入固定值；留空=容器随机（重启后会话失效）
       - STORE_BACKEND=${STORE_BACKEND:-sqlite}
+      - STORE_DATA_DIR=/app/data
+      - LEGACY_STORE_DIR=/app/data/legacy
+      - SCHEDULER_ENABLED=${SCHEDULER_ENABLED:-0}
     volumes:
       - ./data:/app/data
       - ./backups:/app/backups

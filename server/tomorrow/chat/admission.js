@@ -1,0 +1,215 @@
+import { extractFacts } from '../memoryExtract.js';
+import { addPending, extractRelations } from '../extractStore.js';
+import { withoutKnownFacts } from '../memory/extractConfirmation.js';
+import { candidatePipelineEnabled } from '../candidatePipeline.js';
+// L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
+import { complete } from '../judge/modelAccess.js';
+import { createMemoryStore } from '../memory.js';
+import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
+import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
+import { episodeAllCap } from '../memory/episodes.js';
+import { createMessageStore } from '../messageStore.js';
+
+// ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
+// 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
+// 拼进首条 system（官方未文档化顶层 output_schema 字段，本客户端不发明 wire 字段）；本端口对解析结果做
+// 本地形状校验兜底——extractFacts 结果始终是稳定 JSON（{memories:[...]}），模型偏离形状 → 显式 bad_shape
+// （fail closed），由 extractFacts 既有逻辑回落规则模板并如实标注。模型档不在此覆盖：lib/llm 默认 chat 档。
+export const MEMORY_OUTPUT_SCHEMA = Object.freeze({
+  name: 'memory_extraction',
+  schema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['memories'],
+    properties: {
+      memories: {
+        type: 'array',
+        maxItems: 5,
+        items: {
+          type: 'object',
+          required: ['content'],
+          properties: {
+            content: { type: 'string', maxLength: 1000 },
+            domain: { type: 'string' },
+            kind: { type: 'string' },
+            subject: { type: 'string' },
+            evidence: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+});
+
+// 判定（judgeMemoryWorth）与抽取（extractFactsWithModel）共用同一 request 签名（见 memoryExtract.js）：
+// 只有抽取调用（system 含抽取提示的 "memories" 形状）挂 outputSchema；判定调用保持裸 json 请求原样，
+// 不改变判定协议。返回形状与 server/ports/structuredModel.js 的 requestModelJson 对齐。
+export function createStructuredExtractRequest({ transport = complete, schema = MEMORY_OUTPUT_SCHEMA, model } = {}) {
+  return async function structuredExtractRequest({ messages, temperature, signal, mockMessage } = {}) {
+    const system = Array.isArray(messages) && messages[0] && messages[0].role === 'system' ? String(messages[0].content || '') : '';
+    const isExtraction = system.includes('"memories"');
+    const reply = await transport({
+      messages,
+      json: true,
+      temperature,
+      signal,
+      ...(isExtraction ? { outputSchema: schema } : {}),
+      ...(model !== undefined ? { model } : {}),
+    });
+    if (!reply || reply.ok === false) {
+      return { ok: false, code: reply?.code || 'provider_error', message: reply?.message || 'model failed' };
+    }
+    if (reply.mocked) return { ok: false, code: 'model_not_enabled', message: mockMessage };
+    let value;
+    try {
+      value = JSON.parse(reply.content || '{}');
+    } catch {
+      return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' };
+    }
+    if (!isExtraction) return { ok: true, value };
+    // 本地形状校验兜底（output_schema 客户端契约）：偏离即显式失败，不静默、不伪装成功。
+    if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.memories)) {
+      return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单（memories）' };
+    }
+    return { ok: true, value };
+  };
+}
+
+const structuredExtractRequest = createStructuredExtractRequest();
+
+// The answer is already durable. Bound the independent candidate receipt even
+// when an extraction provider ignores cancellation.
+async function admitChatMemory({ text, actor, conversationId, turnId, observedAt, signal }) {
+  const extractionSignal = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
+  let onAbort;
+  const interrupted = new Promise((resolve) => {
+    onAbort = () => resolve({
+      ok: false, code: signal.aborted ? 'extract.cancelled' : 'extract.timeout',
+      reasonCode: signal.aborted ? 'client_aborted' : 'extract_timeout', message: '回复已保存，记忆抽取未完成，请重试',
+    });
+    if (extractionSignal.aborted) onAbort();
+    else extractionSignal.addEventListener('abort', onAbort, { once: true });
+  });
+
+  try {
+    const extracted = await Promise.race([
+      extractFacts({ actor, text, turn: { requestId: turnId }, signal: extractionSignal }, structuredExtractRequest), interrupted,
+    ]);
+    if (!extracted?.ok) return extracted || { ok: false, code: 'extract.failed', message: '记忆抽取未完成' };
+    if (extractionSignal.aborted) {
+      return { ok: false, code: 'extract.cancelled', reasonCode: 'client_aborted', message: '记忆抽取已取消' };
+    }
+    const { mode, llmImplemented, note, fallbackCode, fallbackReason } = extracted;
+    const metadata = { mode, llmImplemented, note, fallbackCode, fallbackReason };
+    // 已在记忆里的说法不再进候选（NOOP），避免让用户反复确认已知的事
+    const fresh = withoutKnownFacts(actor, extracted.facts).facts;
+    if (!Array.isArray(fresh) || !fresh.length) {
+      return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
+    }
+    const saved = addPending(actor, fresh, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
+    // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
+    // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
+    let relationAdds = 0;
+    try { relationAdds = ((await extractRelations(actor, text)) || {}).added || 0; } catch (_) { relationAdds = 0; }
+    return { ...saved, relationAdds, ...metadata };
+  } catch {
+    return { ok: false, code: 'extract.failed', reasonCode: 'extract_failed', message: '回复已保存，记忆候选未保存，请重试' };
+  } finally {
+    extractionSignal.removeEventListener('abort', onAbort);
+  }
+}
+
+// M1 事实层（cc 2026-12-08）：他这句话让哪些旧记忆不再是现状 → 失效不删除（见 memory/outdated.js）。
+// 独立于候选抽取（抽取失败也照做），失败只少一次对账、不影响回复。TOMORROW_MEMORY_SUPERSEDE=0 关闭。
+export async function reconcileStatement({ actor, text, at = Date.now(), signal, env = process.env, transport = complete, store = createMemoryStore() } = {}) {
+  if (env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text)) return { ok: true, superseded: [] };
+  const listed = store.list({ actor, scope: 'global' });
+  const said = String(text).replace(/\s+/g, '');
+  const facts = replaceableFacts(listed.ok ? listed.items : [], at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, '')));
+  if (!facts.length) return { ok: true, superseded: [] };
+  const reply = await transport({ messages: outdatedPrompt(facts, text), json: true, temperature: 0, signal });
+  if (reply && reply.mocked) return { ok: true, superseded: [], skipped: 'model_not_enabled' }; // 没开真模型：不对账（规则槽照旧兜底）
+  if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
+  let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
+  const items = parseOutdated(value, facts);
+  return items.length ? store.supersedeByStatement(actor, items, { text, at }) : { ok: true, superseded: [] };
+}
+
+// M2 检索注：结合他最近 3 天说的几句，给这句写一行索引用的注（只进情景记忆索引，见 memory/gloss.js）
+const GLOSS_CONTEXT_MS = 3 * 864e5;
+// 某句话之前 3 天内（至多 8 句）他说过的话，作写注的上下文
+function glossContext(all, item) {
+  const at = Date.parse(item.ts);
+  return all.filter((e) => e !== item && e.text !== item.text && Date.parse(e.ts) <= at && at - Date.parse(e.ts) <= GLOSS_CONTEXT_MS)
+    .slice(0, 8).reverse();
+}
+async function writeGloss({ actor, item, all, signal, transport, messages }) {
+  const reply = await transport({ messages: glossPrompt(glossContext(all, item), item.text), json: true, temperature: 0, signal });
+  if (reply && reply.mocked) return { ok: true, skipped: 'model_not_enabled' };
+  if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
+  let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
+  const gloss = parseGloss(value);
+  if (!gloss) return { ok: true, skipped: 'empty' };
+  return messages.setGloss({ actor, conversationId: item.conversationId || 'main', text: item.text, gloss });
+}
+// 补注：历史刚跨过阈值时，之前的原话都没有注。每轮顺带补至多 N 句（新的优先），直到补完——成本有界、不另起作业。
+export function glossBackfillPerTurn(env = process.env) {
+  const n = Number(env.TOMORROW_MEMORY_GLOSS_BACKFILL);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 20) : 3;
+}
+
+export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, messages = createMessageStore() } = {}) {
+  if (env.TOMORROW_MEMORY_GLOSS === '0') return { ok: true, skipped: 'not_needed' };
+  // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
+  const all = messages.userEpisodes({ actor, limit: 5000 });
+  if (all.reduce((n, e) => n + String(e.text || '').length, 0) < episodeAllCap(env) / 2) return { ok: true, skipped: 'small_history' };
+  const own = needsGloss(text) ? all.find((e) => e.text === text && !e.gloss && (e.conversationId || 'main') === (conversationId || 'main')) : null;
+  const first = own ? await writeGloss({ actor, item: { ...own, ts: own.ts || new Date(at).toISOString() }, all, signal, transport, messages }) : { ok: true, skipped: 'not_needed' };
+  if (first.ok === false) return first;
+  let backfilled = 0;
+  for (const item of all.filter((e) => e !== own && !e.gloss && needsGloss(e.text)).slice(0, glossBackfillPerTurn(env))) {
+    const r = await writeGloss({ actor, item, all, signal, transport, messages });
+    if (r.ok === false) break;
+    if (r.updated) backfilled++;
+  }
+  return { ...first, backfilled };
+}
+
+function glossInBackground(args) {
+  glossUtterance({ ...args, signal: AbortSignal.timeout(15000) }).then((r) => {
+    if (r && r.ok === false) console.warn('[chat] episode gloss unavailable:', r.code);
+  }).catch(() => {});
+}
+
+function reconcileInBackground(args) {
+  const signal = AbortSignal.timeout(15000);
+  reconcileStatement({ ...args, signal }).then((r) => {
+    if (r && r.ok === false) console.warn('[chat] memory reconcile unavailable:', r.code);
+  }).catch(() => {});
+}
+
+// Candidate admissions carry a stable origin and may be retried after replay.
+export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay }) {
+  if (!replay) {
+    const at = Date.parse(observedAt || '') || Date.now();
+    reconcileInBackground({ actor, text, at });
+    glossInBackground({ actor, text, conversationId, at });
+  }
+  if (candidatePipelineEnabled()) {
+    return admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal });
+  }
+  if (!replay) {
+    // The legacy queue runs in the background and only receives new answers.
+    // 关系抽取（legacy 分支，fire-and-forget；与候选管线并行）
+    try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
+    extractFacts({ actor, text }, structuredExtractRequest).then((extracted) => {
+      if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
+      const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
+      if (fresh.length) {
+        const saved = addPending(actor, fresh, { originText: text });
+        if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
+      }
+    }).catch(() => {});
+  }
+  return null;
+}

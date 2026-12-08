@@ -1,0 +1,15 @@
+{
+  "name": "Tomorrow",
+  "short_name": "Tomorrow",
+  "description": "输入不完整时仍然能做判断的智能体（演示版）",
+  "start_url": "/tomorrow.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#008aff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

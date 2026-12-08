@@ -27,6 +27,28 @@ export function estimateTokensFromBytes(n) {
   return Math.floor(n / 3) + 512;
 }
 
+// S1 上下文扩容（cc 2026-12-07，对标 Today）：按 DeepSeek 实测校准的 token 估算。
+// 实测（scripts/ctx-probe.mjs，deepseek-chat）：中文 0.536 token/字，各档一致；English 约 0.25–0.3 token/字符。
+// 取略偏保守的 0.6 / 0.35，外加每条 4 token 的角色开销——旧口径"字节/3 + 512"把中文高估约 2 倍、每条再多算 512，
+// 16k 窗口下 10 条短消息就吃掉一半预算，是"长对话里任务清单/记忆被挤掉"的根因之一。
+const CJK_RE = /[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/gu;
+export function estimateTextTokens(text) {
+  const s = typeof text === 'string' ? text : '';
+  if (!s) return 4;
+  const cjk = (s.match(CJK_RE) || []).length;
+  return Math.ceil(cjk * 0.6 + (s.length - cjk) * 0.35) + 4;
+}
+
+// 聊天窗口：Today 原版官方 200k（实测约 237k 收下）；DeepSeek 实测 893k 仍收下且大海捞针命中，首字 1.3–1.9s（≤256k）、5.7s（1M）。
+// 默认取 Today 同档 200k；TOMORROW_CHAT_CONTEXT_WINDOW 可调（上限按探针 0.9×893k）。
+export const CHAT_CONTEXT_WINDOW_DEFAULT = 200000;
+export const CHAT_CONTEXT_WINDOW_MAX = 800000;
+export function chatBudget(env = process.env) {
+  const n = Number(env.TOMORROW_CHAT_CONTEXT_WINDOW);
+  const contextWindow = Number.isFinite(n) && n >= 16000 ? Math.min(n, CHAT_CONTEXT_WINDOW_MAX) : CHAT_CONTEXT_WINDOW_DEFAULT;
+  return computeBudget({ contextWindow, reserveRatio: 0.9, reasoningTokens: 16384, maxOutputCap: 8192 });
+}
+
 export function computeBudget({
   contextWindow = 16000,
   reserveRatio = 0.9,
@@ -52,8 +74,9 @@ const imageCount = (m) => {
   return n;
 };
 
-function messageTokens(m, imageTokensPerImage) {
-  return estimateTokensFromBytes(textBytes(m)) + imageCount(m) * imageTokensPerImage;
+function messageTokens(m, imageTokensPerImage, tokensOf = null) {
+  const text = tokensOf ? tokensOf(typeof m.content === 'string' ? m.content : '') : estimateTokensFromBytes(textBytes(m));
+  return text + imageCount(m) * imageTokensPerImage;
 }
 
 // 按 user 边界切轮：每轮 = 自一条 user 起至下一条 user 前（含 assistant/tool 等非 user 消息）。
@@ -79,21 +102,22 @@ export function fitInputBudget({
   messages = [],
   inputBudget,
   imageTokensPerImage = IMAGE_TOKENS,
+  tokensOf = null, // 可选：按文本估 token（聊天用 estimateTextTokens）；缺省沿用字节口径（冻结契约）
 } = {}) {
   const systemMsgs = messages.filter((m) => m && m.role === 'system');
-  const systemTokens = systemMsgs.reduce((s, m) => s + messageTokens(m, imageTokensPerImage), 0);
+  const systemTokens = systemMsgs.reduce((s, m) => s + messageTokens(m, imageTokensPerImage, tokensOf), 0);
   const turns = buildTurns(messages.filter((m) => m && m.role !== 'system'));
   if (turns.length === 0) {
     // 无 user 轮次：system 永远保留；没有可裁的轮次。
     return { ok: true, code: 'ok', trimmed: [...systemMsgs], keptTurns: 0, estimatedTokens: systemTokens, latestTurnTokens: 0 };
   }
   const latest = turns[turns.length - 1];
-  const latestTurnTokens = latest.reduce((s, m) => s + messageTokens(m, imageTokensPerImage), 0);
+  const latestTurnTokens = latest.reduce((s, m) => s + messageTokens(m, imageTokensPerImage, tokensOf), 0);
   let used = systemTokens;
   const kept = [];
   // 从新到旧贪心保留；某一轮装不下即停（更旧的轮全部裁掉）。
   for (let i = turns.length - 1; i >= 0; i--) {
-    const t = turns[i].reduce((s, m) => s + messageTokens(m, imageTokensPerImage), 0);
+    const t = turns[i].reduce((s, m) => s + messageTokens(m, imageTokensPerImage, tokensOf), 0);
     if (used + t > inputBudget) break;
     used += t;
     kept.unshift(turns[i]);

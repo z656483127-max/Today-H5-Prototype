@@ -1,20 +1,37 @@
 import {NextResponse} from 'next/server';
-import {verifyRequestSession} from '../p5/auth.js';
-import {guardOwner} from './actor.js';
-import {createMemoryStore} from './memory.js';
+import {parseJsonObject} from './parseJsonObject.js';
+import {verifyOwnerRequest,gateOwnerRequest} from './ownerRead.js';
+import {ownerMemory} from './application/memory.js';
+
 const codes={invalid_input:400,not_found:404,forbidden:403,conflict:409,storage_error:503};
-export async function memoryRequest(request, method, id) {
-  const v=verifyRequestSession(request.headers.get('x-p5-session')||undefined), g=guardOwner(v);
-  if(!g.ok)return NextResponse.json({object:'error',message:g.error},{status:g.status});
-  const s=createMemoryStore(); let r;
-  if(method==='GET') {
-    const q=new URL(request.url).searchParams;
-    r=id?s.get(v.actor,id):s.list({actor:v.actor,scope:q.get('scope'),theme:q.get('theme'),taskId:q.get('taskId')});
+
+export async function memoryRequest(request, method, id, parsedBody) {
+  const v=verifyOwnerRequest(request), g=gateOwnerRequest(v);
+  if(!g.ok)return NextResponse.json({object:'error',message:g.error,...(g.code ? {code:g.code} : {})},{status:g.status});
+  const memory = ownerMemory(v.actor);
+  let result;
+  if (method === 'GET') {
+    const q = new URL(request.url).searchParams;
+    result = id ? (q.get('view') === 'history' ? memory.getMemoryHistory(id) : memory.get(id))
+      : memory.list({scope:q.get('scope'),theme:q.get('theme'),taskId:q.get('taskId')});
   } else {
-    let b;try{b=await request.json();if(!b||typeof b!=='object'||Array.isArray(b))throw Error();}
-    catch{return NextResponse.json({object:'error',code:'invalid_input'},{status:400});}
-    if(method==='POST'&&(b.factId!==undefined||b.version!==undefined))return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});
-    r=method==='DELETE'?s.remove(v.actor,id,b.version):s.save(v.actor,{...b,factId:id});
+    const parsed = parsedBody ?? await parseJsonObject(request);
+    if (!parsed.ok) return NextResponse.json(parsed.error,{status:parsed.status});
+    const body = parsed.body;
+    if (!memory.acceptsTask(body.taskId)) return NextResponse.json({object:'error',code:'not_found'},{status:404});
+    if (method === 'POST' && (body.factId !== undefined || body.version !== undefined)) {
+      return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});
+    }
+    if (method === 'PATCH') {
+      const command = body.mode === 'insert' || body.mode === 'rename';
+      if (command && (!Number.isSafeInteger(body.version) || body.version < 1)) {
+        return NextResponse.json({ok:false,object:'error',code:'invalid_input',message:'insert/rename 需要当前 version（CAS）'},{status:400});
+      }
+      if (body.mode === 'insert') result = memory.insertIntoMemory(id,body);
+      else if (body.mode === 'rename') result = memory.renameMemory(id,body);
+      else result = memory.correct(id,body);
+    } else if (method === 'DELETE') result = memory.remove(id,body);
+    else result = memory.save(id,body,method === 'POST');
   }
-  return NextResponse.json(r,{status:r.ok?200:codes[r.code]||500});
+  return NextResponse.json(result,{status:result.ok?200:codes[result.code]||500});
 }

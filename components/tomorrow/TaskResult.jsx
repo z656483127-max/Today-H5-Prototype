@@ -15,7 +15,7 @@ import { normalizeTaskResult } from './taskResultData';
 const ES_LABEL = { queued: '排队中', running: '执行中', succeeded: '已完成', failed: '失败', needs_reconciliation: '需对账' };
 const DIS_LABEL = { pending: '待处置', done: '完成', deferred: '稍后' };
 
-export default function TaskResult({ result = null, taskId = '', executionStatus = null, disposition = null }) {
+export default function TaskResult({ result = null, taskId = '', executionStatus = null, disposition = null, progress = null }) {
   const data = normalizeTaskResult(result);
   const safeTaskId = typeof taskId === 'string' && taskId ? taskId : '（无）';
   const esText = typeof executionStatus === 'string' ? executionStatus : '';
@@ -26,6 +26,8 @@ export default function TaskResult({ result = null, taskId = '', executionStatus
       <div className={styles.head}>
         <span className={styles.label}>执行状态</span>
         <span className={styles.pill}>{ES_LABEL[esText] || esText || '未知'}</span>
+        <span className={styles.label}>整理执行进度</span>
+        <span className={styles.pill}>{Number.isFinite(progress) && progress >= 0 && progress <= 100 ? progress + '%' : '暂无记录'}</span>
         <span className={styles.label}>处置状态</span>
         <span className={styles.pill}>{DIS_LABEL[disText] || disText || '待处置'}</span>
       </div>

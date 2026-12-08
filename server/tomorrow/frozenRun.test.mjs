@@ -109,3 +109,157 @@ test('note clarification without note field keeps legacy when-only behavior',asy
   const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:r.draftVersion,itemIndex:0,when:'15:00',revisionId:'w-'+r.run.id,memoryStore});
   assert.equal(revised.draftVersion,2);assert.equal(revised.draft.items[0].when,'15:00');
 });
+test('customer document does not imply a contact action',()=>{
+ const r=acceptRun(store,{...args('customer-document'),text:'明天整理客户演示方案'});
+ assert.equal(r.ok,true);
+ assert.equal(r.draft.items[0].confirmNeeded,false);
+ assert.equal(r.draft.uncertainties.some(x=>x.includes('联系人')),false);
+});
+test('note supplement removes resolved contact warning but preserves missing time',async()=>{
+ const r=acceptRun(store,{...args('contact-no-time'),text:'联系供应商确认报价'});
+ assert.equal(r.ok,true);
+ const revised=await clarifyRun(store,{actor,runId:r.run.id,draftVersion:1,itemIndex:0,note:'演示供应商甲',revisionId:'contact-note',memoryStore});
+ assert.equal(revised.ok,true);
+ assert.equal(revised.draft.items[0].confirmNeeded,true);
+ assert.equal(revised.draft.uncertainties.some(x=>x.includes('联系人')),false);
+ assert.equal(revised.draft.items[0].note.includes('未提供'),false);
+ assert.equal(revised.draft.items[0].when,null);
+});
+
+
+test('completed task reconciles interrupted Run without another attempt',async()=>{
+ for(const interrupted of ['executing','failed']){
+  const r=rule('reconcile-'+interrupted);
+  const saved=await confirm(r);
+  assert.equal(saved.ok,true);
+  const attempt=saved.task.attempt;
+  store.runs.updateStatus({id:r.run.id,status:interrupted,error:'interrupted after task commit'});
+  const recovered=await confirm(r);
+  assert.equal(recovered.ok,true);
+  assert.equal(recovered.reconciled,true);
+  assert.equal(recovered.duplicate,true);
+  assert.equal(recovered.run.status,'succeeded');
+  assert.equal(recovered.task.attempt,attempt);
+ }
+});
+test('reconciliation refuses result from a different draft version',async()=>{
+ const r=rule('reconcile-mismatch');
+ const saved=await confirm(r);
+ assert.equal(saved.ok,true);
+ store.runs.updateStatus({id:r.run.id,status:'executing'});
+ const original=store.tasks.get;
+ const taskStore={...store,tasks:{...store.tasks,get:id=>({...original(id),result:{...saved.task.result,draftVersion:999}})}};
+ const recovered=await confirmRun(taskStore,{actor,runId:r.run.id,draftVersion:1,memoryStore});
+ assert.equal(recovered.status,409);
+ assert.equal(store.runs.get(r.run.id).status,'executing');
+});
+
+
+test('retry and explicit recovery reuse completed result and enforce owner',async()=>{
+ const {recoverRun}=await import('./runService.js');
+ for(const mode of ['retry','recover']){
+  const r=rule('shared-recovery-'+mode);
+  const saved=await confirm(r);
+  assert.equal(saved.ok,true);
+  store.runs.updateStatus({id:r.run.id,status:mode==='retry'?'failed':'executing'});
+  assert.equal(recoverRun(store,{actor:'other',runId:r.run.id}).status,403);
+  const restored=mode==='retry'?retryRun(store,{actor,runId:r.run.id}):recoverRun(store,{actor,runId:r.run.id});
+  assert.equal(restored.reconciled,true);
+  assert.equal(restored.run.status,'succeeded');
+  assert.equal(restored.task.attempt,saved.task.attempt);
+ }
+});
+
+
+test('audit degradation persists through successful confirmation and duplicate readback',async()=>{
+ const r=rule('audit-warning');
+ const injected={...store,tasks:{...store.tasks,receipts:{...store.tasks.receipts,create:receipt=>{
+  if(receipt.status==='succeeded')throw Error('receipt unavailable');
+  return store.tasks.receipts.create(receipt);
+ }}}};
+ const saved=await confirmRun(injected,{actor,runId:r.run.id,draftVersion:1,memoryStore});
+ assert.equal(saved.ok,true);
+ assert.deepEqual(saved.auditWarnings,['receipt_write_failed']);
+ assert.equal(saved.task.status,'succeeded');
+ assert.match(store.runs.get(r.run.id).error,/audit_degraded/);
+ const repeated=await confirm(r);
+ assert.equal(repeated.duplicate,true);
+ assert.deepEqual(repeated.auditWarnings,['receipt_write_failed']);
+ assert.deepEqual(readbackRun(store,{actor,runId:r.run.id,memoryStore}).auditWarnings,['receipt_write_failed']);
+ const {recoverRun}=await import('./runService.js');
+ assert.deepEqual(recoverRun(store,{actor,runId:r.run.id}).auditWarnings,['receipt_write_failed']);
+});
+
+
+for (const change of ['delete', 'expire', 'revise']) {
+  test(`memory ${change} blocks pending confirmation and preserves completed readback`, async () => {
+    let now = 1000;
+    const memory = createMemoryStore({filePath:path.join(dir, 'memory-' + change + '.json'), now:() => now});
+    const fact = memory.save(actor, {text:'PRIVATE_CONTEXT_' + change, scope:'global', expiresAt:2000}).fact;
+    const input = {actor,text,memoryStore:memory,memoryRefs:[{factId:fact.factId,version:fact.version}]};
+    const pending = acceptRun(store, {...input,operationId:'pending-' + change});
+    const finished = acceptRun(store, {...input,operationId:'finished-' + change});
+    assert.equal(pending.ok,true);
+    const done = await confirmRun(store, {actor,runId:finished.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(done.ok,true);
+
+    if (change === 'delete') assert.equal(memory.remove(actor,fact.factId,fact.version).ok,true);
+    if (change === 'expire') now = 2000;
+    if (change === 'revise') assert.equal(memory.save(actor,{...fact,text:'updated context'}).ok,true);
+
+    const rejected = await confirmRun(store, {actor,runId:pending.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(rejected.status,409);
+    assert.equal(store.runs.get(pending.run.id).taskId,null);
+    const history = readbackRun(store, {actor,runId:finished.run.id,memoryStore:memory});
+    assert.equal(history.ok,true);
+    assert.equal(history.run.resultRef,done.task.id);
+    assert.equal(history.draft.memoryContext,undefined);
+    assert.equal(JSON.stringify(history).includes(fact.text),false);
+    assert.deepEqual(store.tasks.get(done.task.id).result,done.task.result);
+    const replay = await confirmRun(store,{actor,runId:finished.run.id,draftVersion:1,memoryStore:memory});
+    assert.equal(replay.duplicate,true);
+    assert.equal(replay.task.id,done.task.id);
+  });
+}
+test('interrupted concurrent streams leave a clean frozen draft for readback',async()=>{
+  const preview=rule('stream-interrupted-concurrent');
+  const {run,draft}=preview;
+  const older=streamRun(run,{draft});
+  const newer=streamRun(run,{draft});
+  await older.next();
+  await newer.next();
+  await older.next();
+  const first=await newer.next();
+  await older.return();
+  const read=()=>readbackRun(store,{actor,runId:run.id,memoryStore});
+  assert.equal(read().stream.text,first.value.text);
+  assert.equal(read().stream.chunks,1);
+  await newer.return();
+  assert.equal(read().stream.replayed,true);
+  assert.equal(read().stream.text,fullTextOf(run,draft));
+});
+test('JSON recovery reuses the exact committed result without re-executing',async()=>{
+  const {recoverRun}=await import('./runService.js');
+  const preview=acceptRun(jsonStore,args('json-completed-recovery'));
+  const runId=preview.run.id;
+  const finished=await confirmRun(jsonStore,{actor,runId,draftVersion:1,memoryStore});
+  assert.equal(finished.ok,true);
+  jsonStore.runs.updateStatus({id:runId,status:'executing',resultRef:null});
+  const recovered=recoverRun(jsonStore,{actor,runId});
+  assert.equal(recovered.reconciled,true);
+  assert.equal(recovered.run.resultRef,finished.task.id);
+  assert.equal(recovered.task.attempt,finished.task.attempt);
+  assert.equal(recovered.task.result_json,finished.task.result_json);
+});
+test('SQLite rolls back confirmation when the queued task cannot be inserted',()=>{
+  const preview=rule('atomic-confirm-rollback');
+  const id=preview.run.id;
+  const taskId='atomic-confirm-test-task';
+  assert.throws(()=>store.runs.claimDraft({id,draftVersion:1,taskId,queuedTask:{name:null,description:''}}),/NOT NULL/);
+  assert.equal(store.runs.get(id).status,'previewing');
+  assert.equal(store.runs.get(id).taskId,null);
+  assert.equal(store.tasks.get(taskId),null);
+  assert.equal(store.runs.claimDraft({id,draftVersion:1,taskId,queuedTask:{name:'atomic task',description:''}}).ok,true);
+  assert.equal(store.runs.get(id).taskId,taskId);
+  assert.equal(store.tasks.get(taskId).status,'queued');
+});

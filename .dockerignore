@@ -1,7 +1,8 @@
-node_modules
-.next
-.git
-data
-backups
+/node_modules
+/.next
+/.git
+/data
+/.data
+/backups
 *.log
-.env.local
+.env*

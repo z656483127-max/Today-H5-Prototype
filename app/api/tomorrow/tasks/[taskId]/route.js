@@ -1,34 +1,49 @@
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
-import { applyDisposition } from '@/server/tomorrow/taskDisposition';
-import { store } from '@/server/store';
+import { verifyOwnerRequest, gateOwnerRequest, ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { getTaskDetail, changeTaskDisposition, changeTaskDueAt, deleteTask } from '@/server/tomorrow/application/tasks';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
 
-function err(code, message, status) {
-  return NextResponse.json({ object: 'error', code, message }, { status });
-}
-
 export async function GET(request, { params }) {
   const { taskId } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return err(g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', g.error, g.status);
-  const task = store.tasks.get(String(taskId || ''));
-  if (!task) return err('demo.not_found', '任务不存在', 404);
-  return NextResponse.json({ object: 'task', task });
+  const v = verifyOwnerRequest(request);
+  const g = gateOwnerRequest(v);
+  if (!g.ok) return NextResponse.json(errorBody(g.code || (g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden'), g.error), { status: g.status });
+  const result=await getTaskDetail(v.actor,String(taskId||''),request.headers.get('x-tomorrow-state'));
+  return NextResponse.json(result.body,{status:result.status,headers:{'Cache-Control':'private, no-store'}});
+
 }
 
 export async function POST(request, { params }) {
   const { taskId } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return err(g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', g.error, g.status);
-  let body = {};
-  try { body = await request.json(); } catch (e) { return err('demo.invalid_json', '无效 JSON', 400); }
-  const action = typeof body.action === 'string' ? body.action.trim() : '';
-  const r = applyDisposition(store, String(taskId || ''), action);
-  if (r.status !== 200) return err(r.status === 404 ? 'demo.not_found' : r.status === 400 ? 'demo.invalid_action' : r.status === 409 ? 'demo.illegal_transition' : 'demo.storage_error', r.error || '失败', r.status);
-  return NextResponse.json({ object: 'task', task: r.task, unchanged: r.unchanged, action });
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const action = typeof parsed.body.action === 'string' ? parsed.body.action.trim() : '';
+  // ③ 任务页「改时间」：dueAt 更新走版本 CAS（expectedVersion），不落处置状态机
+  if (action === 'reschedule') {
+    const { body, status } = changeTaskDueAt(session.actor, String(taskId || ''), {
+      dueAt: parsed.body.dueAt,
+      expectedVersion: parsed.body.expectedVersion,
+    });
+    return NextResponse.json(body, { status, headers: session.headers });
+  }
+  // ② 处置（cancel 等）也可带 expectedVersion：真正的并发保护是 store 原子 CAS，
+  // 客户端带版本时额外校验（陈旧 → 409 demo.version_conflict），不带也不影响原子性。
+  const { body, status } = await changeTaskDisposition(session.actor, String(taskId || ''), action, {
+    expectedVersion: parsed.body.expectedVersion,
+  });
+  return NextResponse.json(body, { status, headers: session.headers });
+}
+
+// ③ 任务页「删除」：DELETE 最小实现（软删/级联清理不在本口，见 application/tasks.js deleteTask 注释）
+export async function DELETE(request, { params }) {
+  const { taskId } = await params;
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const { body, status } = deleteTask(session.actor, String(taskId || ''));
+  return NextResponse.json(body, { status, headers: session.headers });
 }

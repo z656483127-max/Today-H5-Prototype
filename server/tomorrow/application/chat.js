@@ -1,0 +1,121 @@
+import { createHash } from 'node:crypto';
+import { BillingDispatchError, createProviderDispatch } from '../billing/providerDispatch.js';
+import { openChatTurn } from '../chat/turn.js';
+import { prepareOwnerReply } from '../chat/context.js';
+import { storeCompletedTurnMemory } from '../chat/admission.js';
+import { qaCardV2Enabled } from '../askStore.js';
+import { recordAsk } from './asks.js';
+import { autoCompleteSpoken } from './cardTaskSync.js';
+import { rememberExplicit } from './explicitMemory.js';
+import { rememberCommitment } from './agentCommitments.js';
+
+export function beginChat(input, toolContext = null) {
+  const turn = openChatTurn(input);
+  if (!turn.ok) return turn;
+  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit, toolContext, input.thinking) };
+}
+
+async function admitMemory(turn, signal, emit) {
+  const { actor, text, conversationId, turnId, user, replay } = turn;
+  const pending = storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt: user.ts, replay, signal });
+  if (pending) {
+    const saved = await pending;
+    if (!signal.aborted) {
+      try { emit('memory.admission', { turnId, conversationId, ...saved }); } catch {}
+    }
+  }
+}
+
+function emitEmotion(turn, signal, emit) {
+  if (signal.aborted) return;
+  const result = turn.emotion();
+  if (result.ok) emit('emotion.updated', { turnId: turn.turnId, basis: result.basis, emotion: result.emotion });
+}
+
+async function runChat(turn, noTools, signal, emit, toolContext = null, thinking) {
+  const { actor, turnId, conversationId, replay } = turn;
+  const cancelled = () => {
+    try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
+  };
+  let dispatch = null;
+  try {
+    if (signal.aborted) return cancelled();
+    // 「药吃了」→ 先在服务端把唯一对得上的那件标完成（失败不阻断对话，交给模型的 task_complete）
+    let spokenDone = null;
+    if (!replay) { try { spokenDone = await autoCompleteSpoken(actor, turn.text); } catch { spokenDone = null; } }
+    if (spokenDone) { try { emit('task.completed', { turnId, taskId: spokenDone.taskId, name: spokenDone.name, via: 'spoken' }); } catch {} }
+    // 明说「记住 X」→ 先写入记忆（本轮注入就带上），再出 memory.updated（前端在消息里补一行「记忆已更新：X」）
+    let remembered = null;
+    if (!replay) { try { remembered = rememberExplicit(actor, turn.text); } catch { remembered = null; } }
+    if (remembered) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: [remembered] }); } catch {} }
+    const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
+    if (!reply.ok) {
+      emit('turn.failed', { turnId, ...reply });
+      return;
+    }
+    /* 11b QA 卡生成入口（规则路径）：QA_CARD_V2=1 且本轮有结构化提问 → 规范化 v2 + 落 pending 记录
+       + 把 askId/askV2 挂到 reply（generateReply 的 clarify.asks 带 v2 结构）。
+       落记录失败不阻断对话：askId 缺失时前端退回旧选项卡（clarify.asks 旧形状）。 */
+    if (qaCardV2Enabled() && Array.isArray(reply.asks) && reply.asks.length) {
+      try {
+        const recorded = recordAsk({ actor, conversationId, input: { asks: reply.asks } });
+        if (recorded.ok && recorded.askId) {
+          reply.askId = recorded.askId;
+          reply.askV2 = recorded.ask;
+        }
+      } catch { /* 存储不可用只影响结构化回传，不阻断对话 */ }
+    }
+    const { model } = reply;
+    if (replay) {
+      emit('turn.started', { turnId, model, memories: null, replayed: true });
+      for (const delta of reply.deltas) emit('message.delta', { delta });
+      emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
+      emitEmotion(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
+      return;
+    }
+
+    if (model.requestMode === 'real') {
+      const requestId = 'chat-' + createHash('sha256').update(JSON.stringify([conversationId, turnId])).digest('hex');
+      dispatch = createProviderDispatch({ actor, requestId, dimension: 'chat_runs', units: 1 });
+    }
+    emit('turn.started', { turnId, model, memories: reply.memories, userMessageId: turn.user.id });
+    const generated = await turn.generate(reply, { signal, dispatch, emit });
+    if (signal.aborted || generated.cancelled) return cancelled();
+    if (!generated.ok) {
+      emit('turn.failed', { turnId, ...generated });
+      return;
+    }
+
+    dispatch?.finish();
+    const { text, mode, tools } = generated;
+    if (!text.trim()) {
+      emit('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
+      return;
+    }
+    const assistant = turn.saveReply(text, mode);
+    if (!assistant.ok) {
+      const details = dispatch?.hasDispatched()
+        ? { ok: false, code: 'billing.reconciliation_required', message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false }
+        : { ...assistant, retryable: true };
+      emit('turn.failed', { turnId, ...details });
+      return;
+    }
+    emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
+    // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
+    if (mode !== 'rule') {
+      let promised = null;
+      try { promised = rememberCommitment(actor, turn.text, text); } catch { promised = null; }
+      if (promised) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: [promised] }); } catch {} }
+    }
+    emitEmotion(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
+  } catch (error) {
+    if (signal.aborted) return cancelled();
+    const code = error instanceof BillingDispatchError ? error.code : 'upstream_error';
+    try { emit('turn.failed', { ok: false, turnId, code, message: String(error?.message || error).slice(0, 300), retryable: !dispatch }); } catch {}
+  } finally {
+    try { dispatch?.finish(); } catch { /* Keep unconfirmed reservations for reconciliation. */ }
+    turn.release();
+  }
+}

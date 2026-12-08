@@ -1,30 +1,45 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
-import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
-import { topicKey, topicTextOfTask } from '@/server/tomorrow/feedbackShadow';
-import { store } from '@/server/store';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { validNewFeedbackId } from '@/server/tomorrow/feedbackId';
+import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+import { saveFeedback, withdrawFeedback } from '@/server/tomorrow/application/feedback';
 
 export const dynamic = 'force-dynamic';
 
-// 批次B：显式反馈（not_interested/dismiss），只作用于对应 taskId 或 theme，可撤回。
-// OWN 规则版，非 user_state。撤回=删除该 feedback 记录，不影响其他任务/主题。
-// H3 影子回流：not_interested + taskId 时，服务端从任务文本派生主题（客户端不传、不信任 body.theme），
-// 使下一次同主题判断的影子层能命中（口径 EXP-H3）。
 export async function POST(request) {
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'demo.invalid_json' }, { status: 400 }); }
-  // 服务端派生主题（仅 not_interested 进影子；body.theme 显式传入时尊重之——用于纯主题反馈无 taskId 场景）
-  let theme = typeof body.theme === 'string' && body.theme ? body.theme : null;
-  if (!theme && typeof body.taskId === 'string' && body.kind === 'not_interested') {
-    const t = store.tasks.get(body.taskId);
-    theme = topicKey(topicTextOfTask(t || {}));
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  // 动力学事件（正确位置：session 已就绪、body 已解析）：
+  // 用户反馈 = R2 反馈学习流入 + B1 刹车信号（不感兴趣/忽略）
+  try {
+    const { emit, EVENTS } = await import('@/server/tomorrow/dynamics/publish');
+    await emit(EVENTS.FEEDBACK_GIVEN, { actor: session.actor, kind: String(body.kind || ''), taskId: body.taskId || null, at: Date.now() });
+    if (['not_interested', 'dismiss'].includes(String(body.kind || ''))) {
+      await emit(EVENTS.CARD_DISPOSITIONED, { actor: session.actor, decision: String(body.kind), at: Date.now() });
+    }
+  } catch (_) { /* 不影响反馈写入 */ }
+  const feedbackId = body.id === undefined ? body.feedbackId : body.id;
+  if ((feedbackId !== undefined && !validNewFeedbackId(feedbackId)) ||
+      (body.id !== undefined && body.feedbackId !== undefined && body.id !== body.feedbackId)) {
+    return NextResponse.json(errorBody('demo.invalid_input', '反馈 ID 无效、超过 128 个字符或两个 ID 不一致'), { status: 400, headers: session.headers });
   }
-  const fb = defaultFeedbackStore();
-  const r = fb.recordFeedback({ taskId: body.taskId, theme, kind: body.kind, actor: v.actor });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code === 'conflict' ? 'demo.conflict' : 'demo.invalid_input', message: r.message }, { status: r.code === 'conflict' ? 409 : 400 });
-  return NextResponse.json({ object: 'feedback', feedback: r.feedback, created: true });
+  if (body.taskId !== undefined && (typeof body.taskId !== 'string' || !body.taskId.trim())) {
+    return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'taskId非法' }, { status: 400 });
+  }
+  const result = saveFeedback(session.actor, body, feedbackId);
+  return NextResponse.json(result.body, { status: result.status });
+}
+
+export async function DELETE(request) {
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const receipt = request.headers.get('x-tomorrow-withdrawal-receipt') === '1';
+  const result = withdrawFeedback(session.actor, parsed.body.id, receipt);
+  return Response.json(result.body, { status: result.status, headers: session.headers });
 }

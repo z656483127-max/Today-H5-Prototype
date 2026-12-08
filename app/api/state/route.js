@@ -3,14 +3,16 @@
 import { NextResponse } from 'next/server';
 import { load, now } from '@/lib/store';
 import { ownerSession, readForOwner } from '@/server/tomorrow/ownerRead';
+import { authnEnabled } from '@/server/tomorrow/authn';
 import { todayCards } from '@/lib/cards';
-import { hasKey } from '@/lib/llm';
+import { hasKey } from '@/server/tomorrow/application/capabilities';
 import { modelStatus } from '@/server/ports/model.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
+  if (authnEnabled()) return Response.json({object:'error',code:'legacy.unavailable'},{status:404});
   return readForOwner(request,()=>{
   const store = load();
   return NextResponse.json({

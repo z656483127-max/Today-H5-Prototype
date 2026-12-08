@@ -1,0 +1,154 @@
+import { storeForOwner } from '../authn/ownerStore.js';
+import { defaultFeedbackStore } from '../feedback.js';
+import { applyDisposition } from '../taskDisposition.js';
+import { recoverPlan } from '../planService.js';
+import { projectTask } from '../taskProjection.js';
+import { errorBody } from '../errorEnvelope.js';
+import { runOne } from '../taskWorker.js';
+import { dueOf } from '../dueTime.js';
+import { businessDayKey } from '../businessDay.js';
+import { resolveRelativeDays } from '../relativeDayNote.js';
+
+export function listTasks(actor, limit) {
+  return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
+}
+
+export function getTask(actor, id) {
+  const task = storeForOwner(actor).tasks.get(id);
+  return task ? projectTask(task) : null;
+}
+
+export async function changeTaskDisposition(actor, taskId, action, options = {}) {
+  const store = storeForOwner(actor);
+  if (action === 'recover') {
+    const r = await recoverPlan({ taskId, taskStore: store, actor });
+    if (!r.ok) {
+      const code = r.status === 404 ? 'demo.not_found' : r.conflict ? 'demo.conflict'
+        : r.status === 'needs_reconciliation' ? 'demo.reconciliation_required' : 'demo.storage_error';
+      return { status: r.status === 404 ? 404 : 409, body: errorBody(code, r.error || '失败') };
+    }
+    return { status: 200, body: { object: 'task', task: projectTask(r.task), recovered: r.recovered,
+      executed: r.executed, duplicate: r.duplicate, action } };
+  }
+  // ② cancel 的版本校验（可选）：客户端带 expectedVersion 时先做入参校验；
+  // 真正的并发保护在 store 的原子 CAS（见 taskDisposition.applyDisposition），不依赖客户端是否带版本。
+  if (options.expectedVersion !== undefined && (!Number.isInteger(options.expectedVersion) || options.expectedVersion < 1)) {
+    return { status: 400, body: errorBody('demo.invalid_input', '任务版本无效，请刷新后重试') };
+  }
+  const r = applyDisposition(store, taskId, action, options);
+  if (r.status !== 200) {
+    const code = r.error === 'task_state_conflict' || r.error === 'version_conflict' ? 'demo.version_conflict'
+      : r.error === 'task_version_unavailable' ? 'demo.task_version_unavailable'
+      : { 404: 'demo.not_found', 400: 'demo.invalid_action', 409: 'demo.illegal_transition' }[r.status] || 'demo.storage_error';
+    const message = code === 'demo.version_conflict' ? '任务在别处变过，已读回最新版本，请再试一次' : (r.error || '失败');
+    return { status: r.status, body: errorBody(code, message) };
+  }
+  return { status: 200, body: { object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action } };
+}
+
+// DSH 任务单 ③（2026-12-06）：任务页「改时间」。dueAt 更新走版本 CAS（expectedVersion），陈旧版本 409，绝不盲写。
+// D-01 修复（2026-12-07）：原实现把 dueAt 交给通用 update 做 CAS，但 dueAt 不是内容字段、不推进 version，
+// 客户端的 expectedVersion 永远等于当前版本 → 两次并发改时间都成功（后写覆盖先写、永不 409，审计 D-01 空转）。
+// 现改走 store 的原子原语 tasks.rescheduleDueAt：锁/事务内验 expectedVersion + 终态检查后写 dueAt，
+// 并把这次用户改期当作一次显式修订推进内容版本（+1），第二次带旧版本的改时间必然 409 demo.version_conflict。
+export function changeTaskDueAt(actor, taskId, { dueAt, expectedVersion } = {}) {
+  const store = storeForOwner(actor);
+  const task = store.tasks.get(taskId);
+  if (!task) return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+  if (dueAt !== null && !Number.isFinite(dueAt)) {
+    return { status: 400, body: errorBody('demo.invalid_input', '到期时间无效（毫秒时间戳或 null）') };
+  }
+  if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
+    return { status: 400, body: errorBody('demo.invalid_input', '任务版本无效，请刷新后重试') };
+  }
+  const disp = String(task.disposition || 'pending');
+  if (disp === 'done' || disp === 'cancelled') {
+    return { status: 409, body: errorBody('demo.illegal_transition', '已完成或已取消的任务不能再改时间') };
+  }
+  const r = typeof store.tasks.rescheduleDueAt === 'function'
+    ? store.tasks.rescheduleDueAt({ id: taskId, dueAt, expectedVersion })
+    : store.tasks.update(taskId, { dueAt, expectedVersion }); // 兼容无原子原语的 store（测试桩/旧后端）
+  if (!r || r.ok === false) {
+    if (r && r.code === 'version_conflict') return { status: 409, body: errorBody('demo.version_conflict', '任务在别处变过，已读回最新版本，请再试一次') };
+    if (r && r.code === 'task_version_unavailable') return { status: 409, body: errorBody('demo.task_version_unavailable', '该任务暂无权威版本，请刷新后重试') };
+    if (r && r.code === 'illegal_transition') return { status: 409, body: errorBody('demo.illegal_transition', '已完成或已取消的任务不能再改时间') };
+    if (r && (r.code === 'invalid_input' || r.code === 'invalid_expected_version')) return { status: 400, body: errorBody('demo.invalid_input', '到期时间或任务版本无效，请刷新后重试') };
+    if (r && r.code === 'not_found') return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+    return { status: 500, body: errorBody('demo.storage_error', (r && r.error) || '存储更新失败') };
+  }
+  return { status: 200, body: { object: 'task', task: projectTask(store.tasks.get(taskId)), action: 'reschedule', dueAt } };
+}
+
+// DSH 任务单 ③（2026-12-06）：任务页「删除」。最小实现：删 tasks 行本身；
+// 相关回执/台账/推送额度等派生数据不级联清理（账号级 purge 已有独立流程）。
+export function deleteTask(actor, taskId) {
+  const store = storeForOwner(actor);
+  if (!store.tasks.get(taskId)) return { status: 404, body: errorBody('demo.not_found', '任务不存在') };
+  const r = store.tasks.remove(taskId);
+  if (!r || !r.removed) return { status: 500, body: errorBody('demo.storage_error', '删除未生效，请重试') };
+  return { status: 200, body: { object: 'task', id: taskId, removed: true } };
+}
+
+export function changeTaskState(actor, taskId, state) {
+  if (!storeForOwner(actor).tasks.get(taskId)) {
+    return { status: 404, body: errorBody('demo.not_found', 'task not found') };
+  }
+  const feedback = defaultFeedbackStore();
+  const r = state === 'pending' ? feedback.restoreTaskState({ taskId, actor })
+    : feedback.setTaskState({ taskId, actor, state });
+  if (!r.ok) return { status: 400, body: errorBody('demo.invalid_input', r.message) };
+  return { status: 200, body: { object: 'taskState', taskId, state: r.state } };
+}
+
+export function listTaskStates(actor) {
+  const fb = defaultFeedbackStore();
+  const items = fb.listTaskStates({ actor });
+  const project = (x) => ({ taskId: x.taskId, state: x.state, deferredUntil: x.deferredUntil || null });
+  const muted = items.filter((x) => x.state === 'muted').map(project);
+  const deferred = items.filter((x) => x.state === 'deferred').map(project);
+  return { object: 'list', items, muted, deferred, counts: { muted: muted.length, deferred: deferred.length } };
+}
+
+
+export async function getTaskDetail(actor,id,stateHeader){
+  const task=getTask(actor,id);
+  if(!task)return {status:404,body:errorBody('demo.not_found','任务不存在')};
+  const {readTaskCard}=await import('./cardActions.js');
+  let current;
+  try { current=await readTaskCard(actor,id,stateHeader); }
+  catch { return {status:503,body:errorBody('card.storage_error','详情暂时不可用，请重试')}; }
+  if(current.status!==200)return current;
+  return {status:200,body:{object:'task',task:{...task,card:current.body.card}}};
+}
+
+// 聊天里建的提醒（task_create）落库后直接收口为「已记下」（cc 2026-12-06 全链审计·存储刀→呈现刀）：
+// 这类任务没有要执行的整理步骤，此前一直停在 queued，任务页永远显示「排队中」，像卡住了。
+// 走同一个 Worker 认领 → 成功，成果不另列事项（任务名就是这件事；到期由 dueAt 显示，不编造时间）。
+// 时间出处（cc 2026-12-07，S2 反编造；记忆基准 + 编造判官交叉验证发现）：用户说「下周三去杭州出差」，
+// 模型调 task_create 时只能传一个 ISO 时刻（12-09T09:00），「他只说了日期」这件事就丢了——
+// 之后问「我哪天出差」，真机 3/3 答「早上 9 点」，把系统默认时刻当成用户说过的话。
+// 这里不改时间口径（默认时刻规则归 DSH / dueTime.js），只记出处：对照用户这句原话里的时间表达，
+// 落到同一天 → 记原话的精度（minute/slot/day/week）；原话里没有时间、模型却给了时刻 → 'guessed'。
+export function dueProvenance(userText, dueMs, nowMs = Date.now()) {
+  if (!Number.isFinite(dueMs)) return null;
+  const said = dueOf(String(userText || ''), nowMs);
+  if (said.dueAt === null) return 'guessed';
+  if (businessDayKey(said.dueAt) !== businessDayKey(dueMs)) {
+    // 第二意见（R1 交叉验证：dueOf 把「大后天」算成后天，日子对不上就误标成有钟点，对话里又说「早上 9 点」）：
+    // 原话里的相对日期按说话那天算出来正好是这一天，且原话里没有时段/钟点 → 他只说了日期
+    const day = businessDayKey(dueMs);
+    const toKey = (label) => { const m = /^(\d+)月(\d+)日/.exec(label); return m && day.slice(5) === String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0'); };
+    const noClock = !/[点时:：]|早上|上午|中午|下午|傍晚|晚上|凌晨|夜里/.test(String(userText || ''));
+    if (noClock && resolveRelativeDays(userText, nowMs).some((n) => toKey(n.date))) return 'day';
+    return 'minute'; // 模型按别的说法算了别的日子：不猜，按它给的时刻算
+  }
+  return said.precision === 'minute' ? 'minute' : said.precision || 'minute';
+}
+
+// duePrecision 绑定它描述的那个 dueAt（dueFor）：之后在任务页或聊天里改了时间，出处自动失效，不会留下过期的「没说几点」。
+export async function settleChatTask(store, taskId, title, { duePrecision = null, dueFor = null } = {}) {
+  const name = String(title || '').trim() || '未命名任务';
+  return runOne(store, () => ({ title: name, items: [],
+    uncertainties: [], mode: 'chat', modeLabel: '聊天里记下', sourceText: name, progress: 100, ...(duePrecision && Number.isFinite(dueFor) ? { duePrecision, dueFor } : {}) }),
+    { workerId: 'chat-task', taskId, operationId: 'chat-task:' + taskId, now: Date.now });
+}

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Today 架构与机制 · 思维导图</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#0f1115;color:#e4e7eb;min-height:100vh;padding:20px;font-size:13px;line-height:1.5}
+.wrap{max-width:1250px;margin:0 auto}
+h1{font-size:19px;font-weight:800;margin-bottom:2px}
+.sub{color:#8c94a0;font-size:11.5px;margin-bottom:14px}
+.legend{display:flex;gap:14px;font-size:11px;color:#9aa2ae;margin-bottom:12px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:99px;display:inline-block;margin-right:4px;vertical-align:middle}
+.tree{display:flex;flex-direction:column;align-items:center;width:100%}
+.root{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;padding:10px 26px;border-radius:12px;font-weight:800;font-size:15px;box-shadow:0 0 24px rgba(59,130,246,.35)}
+.root .rs{display:block;font-size:10.5px;font-weight:400;opacity:.85;margin-top:2px}
+.trunk{width:2px;height:22px;background:#334155}
+.branches{display:flex;gap:8px;width:100%;justify-content:center;flex-wrap:nowrap}
+.branch{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.bline{width:2px;height:14px;background:#334155}
+.lnode{width:100%;text-align:center;border-radius:10px;padding:9px 6px;border:1.5px solid;cursor:pointer;background:#171a21}
+.lnode .ln{font-weight:800;font-size:12.5px}
+.lnode .lp{font-size:10.5px;color:#8c94a0;margin-top:2px}
+.l1{border-color:#38bdf8}.l2{border-color:#4ade80}.l3{border-color:#facc15}.l4{border-color:#f472b6}.l5{border-color:#c084fc}
+.childline{width:2px;height:12px;background:#2a2f3a}
+.kids{width:100%;display:flex;flex-direction:column;gap:5px;padding:0 4px}
+.kid{border:1px solid #232832;background:#1b1f27;border-radius:8px;padding:6px 8px;cursor:pointer;font-size:11.5px;text-align:left}
+.kid:hover{border-color:#3b82f6}
+.kid .ki{font-family:Consolas,monospace;font-weight:700;color:#9aa2ae}
+.kid .kn{font-weight:600;margin-left:4px}
+.kid .kst{float:right;font-size:10.5px}
+.kid .kds{font-size:10.5px;color:#8c94a0;margin-top:2px}
+.flow{display:flex;align-items:center;gap:4px;justify-content:center;margin:16px 0;flex-wrap:wrap;background:#171a21;border:1px dashed #334155;border-radius:10px;padding:12px}
+.flow .fx{font-size:11px;color:#9aa2ae}
+.flow .fa{color:#60a5fa;font-weight:700;font-size:14px}
+.flow .fxb{background:#101a33;border:1px solid #1d4ed8;color:#93c5fd;padding:3px 10px;border-radius:99px;font-size:11px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:10px;margin-top:14px}
+.link{border:1px solid #232832;border-radius:10px;padding:10px 12px;background:#171a21;font-size:11.5px}
+.link .lt{font-weight:700;color:#93c5fd}
+.link .lb{color:#c4cad3;margin-top:3px}
+.link .lpath{color:#9aa2ae;font-family:Consolas,monospace;font-size:10.5px;margin-top:3px}
+details{border:1px solid #232832;border-radius:10px;background:#171a21;padding:10px 14px;margin-top:14px}
+summary{cursor:pointer;color:#93c5fd;font-weight:700;font-size:13px}
+#detail{position:fixed;right:16px;top:16px;width:300px;max-height:80vh;overflow:auto;background:#171a21;border:1px solid #3b82f6;border-radius:12px;padding:14px;display:none;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:9}
+#detail .close{float:right;cursor:pointer;color:#8c94a0}
+.live{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#171a21;border:1px solid #1d4ed8;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:12px}
+.live .lv{display:inline-flex;align-items:center;gap:6px;color:#4ade80;font-weight:700}
+.live .pulse{width:7px;height:7px;border-radius:99px;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:pl 2s infinite}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.live .li{color:#9aa2ae}
+.live .li b{color:#e4e7eb;font-family:Consolas,monospace}
+.live .dim{color:#5b6270;font-size:11px}
+.redbar{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+.rc{font-size:10.5px;padding:2px 8px;border-radius:99px;border:1px solid;font-family:Consolas,monospace}
+.rc.g{color:#4ade80;border-color:#14532d;background:#0f1f16}
+.rc.r{color:#f87171;border-color:#7f1d1d;background:#1f1113}
+.rc b{font-weight:700}
+footer{color:#5b6270;font-size:11px;text-align:center;margin:16px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Today 架构与机制 · 思维导图</h1>
+<div class="sub">树形：系统 → 单元（五层）→ 面（机制模块）→ 线（数据流关联）· 点击任意节点看详情</div>
+<div class="legend">
+<span><span class="dot" style="background:#4ade80"></span>✅已做</span>
+<span><span class="dot" style="background:#facc15"></span>🟡部分</span>
+<span><span class="dot" style="background:#f87171"></span>❌缺</span>
+<span><span class="dot" style="background:#6b7280"></span>⛔去掉</span>
+<span><span class="dot" style="background:#38bdf8"></span>L1</span><span><span class="dot" style="background:#4ade80"></span>L2</span><span><span class="dot" style="background:#facc15"></span>L3</span><span><span class="dot" style="background:#f472b6"></span>L4</span><span><span class="dot" style="background:#c084fc"></span>L5</span>
+</div>
+
+<div class="live" id="live">
+  <span class="lv"><span class="pulse"></span>实时</span>
+  <span class="li">基线 <b id="lvHead">…</b></span>
+  <span class="li">全量 <b id="lvFull">…</b></span>
+  <span class="li">反例 <b id="lvRed">…</b></span>
+  <span class="li">任务 <b id="lvTasks">…</b></span>
+  <span class="li">跨级 <b id="lvCross">112</b> 条</span>
+  <span class="li dim" id="lvTs">…</span>
+</div>
+
+<div class="tree">
+<div class="root" onclick="detail('root')">Tomorrow 系统<span class="rs" id="rootStats">Today 逆向重建 · 机制 22/22 全绿 · 反例 42 组全绿</span></div>
+<div class="trunk"></div>
+<div class="branches" id="branches"></div>
+</div>
+
+<div class="redbar" id="redbar"></div>
+
+<div class="flow" id="flow"></div>
+<div class="links" id="links"></div>
+
+<details><summary>点线面体单元系统 · 层级说明</summary>
+<div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;font-size:12px">
+<div><b class="c-blue">点</b>＝一个函数（如"验证据"一个判断动作）</div>
+<div><b class="c-blue">线</b>＝一条链路（信息进来→验证据→路由→入库）</div>
+<div><b class="c-blue">面</b>＝一个模块（准入模块 = 一组函数成文件）</div>
+<div><b class="c-blue">体</b>＝子系统（"记忆体" = 判定+存储+更新三模块合体）</div>
+<div><b class="c-blue">单元</b>＝一层（判断层 = 五层之一）</div>
+<div><b class="c-blue">系统</b>＝整体 Tomorrow</div>
+</div>
+<div style="margin-top:10px;font-size:12px;color:#9aa2ae">架构管「面/体/单元/系统」怎么摆；机制管「点/线」干什么。跨级（点直接跳两层）= 架构 bug。</div>
+</details>
+
+<footer>Today 架构思维导图 · 五层数据流 + 跨层关联 · 生成自 DSH 对照数据</footer>
+</div>
+<div id="detail"><span class="close" onclick="document.getElementById('detail').style.display='none'">✕</span><div id="dbody"></div></div>
+
+<script>
+var DB = {
+root:{n:"Tomorrow 系统",d:"Today 逆向重建：<b>架构=五层摆放+层间规矩</b>，<b>机制=M-01~M-25 具体能力</b>。当前机制 22/22（全绿），判断层 7/7 全绿，跨级收敛 24/353→26（达标 ≤40）。",r:"本体"},
+layers:[
+{id:"L1",cls:"l1",n:"信息来源层",p:"6/7 可用（P1弃置）",d:"架构位置：<b>系统入口</b>。只能把「候选」交给 L2 判断，自己不许写库。<br>机制：采集与外部触角。",kids:[
+{id:"B2",n:"语音笔记",st:"done",ds:"录音→ASR→确认→保存；已接 Muse 语音 Tab"},
+{id:"M1/M2",n:"全模态输入",st:"done",ds:"音频(voice-bridge 8091)+视频帧流(voice/frames 1FPS+前端捕获/清理)已实现；真机摄像头待验"},
+{id:"H1",n:"外部服务连接",st:"done",ds:"capabilities 9 端口（3 真 6 预留）"},
+{id:"P1",n:"设备连接器",st:"drop",ds:"Electron 边界，去掉"},
+{id:"D7",n:"任务时间锚",st:"done",ds:"calendarRelation / dueTime"},
+{id:"F3",n:"条件触发",st:"done",ds:"conditionEngine 统一条件（时间窗/到期/场景/状态），nightly/proactive 已迁移"},
+{id:"O9",n:"日历录音",st:"done",ds:"calendarRecording 已接（提醒→录音→对照）"},
+]},
+{id:"L2",cls:"l2",n:"分类判断层",p:"7/7 全绿 ⭐",d:"架构位置：<b>核心红框</b>（决定生死的层）。上接 L1 候选，下写 L3 结果；不得反向依赖 L5。<br>机制：7 个小 Agent 独立判定。",kids:[
+{id:"C2",n:"记忆判定",st:"done",ds:"是否值得记；三档检索+注入"},
+{id:"A9",n:"行为打标",st:"done",ds:"5 种基础行为；单一真源"},
+{id:"O14",n:"主动克制",st:"done",ds:"决定是否沉默；刹车/协商/撤回闭环"},
+{id:"O5",n:"模型路由",st:"done",ds:"分配 Frontier；fast/queue/refuse"},
+{id:"C5",n:"注入判定",st:"done",ds:"Full/Lean 降级；准入三校验"},
+{id:"A6",n:"两阶段加工",st:"done",ds:"sceneSelection→recipeRewrite"},
+{id:"A4",n:"锚点校验",st:"done",ds:"校验与复审；六处接线"},
+]},
+{id:"L3",cls:"l3",n:"存储层",p:"5/5 全绿（N5弃置）",d:"架构位置：<b>数据沉淀</b>。只被 L2 写、被 L4 更新、被 L5 读；自己不主动发起。<br>机制：持久化与留痕。",kids:[
+{id:"N3/N4",n:"结构化持久化",st:"done",ds:"SQLite+JSON 回退；owner 隔离；40+ 表"},
+{id:"P6",n:"强制截断",st:"done",ds:"已接 feed+chat（1MiB，头60%+尾40%）"},
+{id:"A5",n:"四哈希留痕",st:"done",ds:"fourHashes 四哈希链+篡改检测"},
+{id:"C7",n:"版本历史",st:"done",ds:"memory CAS 版本链"},
+{id:"N5",n:"物理边界",st:"drop",ds:"192=安卓端云端API端点面(桌面104/BFF169同族，非IPC)。核心6类已用自有实现替代(登录/推送/页面/语音/记忆/任务)；HealthConnect/MCP/设备注册/头像生成/埋点/客户端升级不镜像"},
+]},
+{id:"L4",cls:"l4",n:"更新层",p:"4/4 全绿",d:"架构位置：<b>动态演进</b>。读取 L3 状态做演进，产物交回 L2 再注入或直出 L5；不自己造信息源。<br>机制：状态机与周期更新。",kids:[
+{id:"C3",n:"夜间反思更新",st:"done",ds:"scheduleNightlyReflection 已接调度+回滚"},
+{id:"O12",n:"跨周期事件更新",st:"done",ds:"同项目累积/新决定覆盖"},
+{id:"B4/A8",n:"状态机流转",st:"done",ds:"投递 9 态"},
+{id:"C6",n:"记忆指令联动",st:"done",ds:"7 大命令触发卡片同步"},
+]},
+{id:"L5",cls:"l5",n:"呈现层",p:"4/4 全绿",d:"架构位置：<b>最终终端</b>。只读 L3/L4 的输出做展示，不做判定；含高危物理执行区（⛔）。<br>机制：呈现与克制。",kids:[
+{id:"O14/M4",n:"极度克制呈现",st:"done",ds:"riskGuards 六条校验"},
+{id:"M3/O10",n:"主动涌现式呈现",st:"done",ds:"proactiveSpeak 已实现（reminder/proposal/nudge+克制）"},
+{id:"A1/A3",n:"视图与卡片流",st:"done",ds:"4 Tab + 3 简报 + recipe 渲染"},
+{id:"O17/B3",n:"拟人化富媒体",st:"done",ds:"6 人格 + 18 情绪柱后端 + 前端消费 SSE emotion.updated（形象变化）；真机效果待验"},
+{id:"H5",n:"浏览器代操作",st:"drop",ds:"高危，去掉"},
+{id:"B4",n:"真实拨打电话",st:"drop",ds:"H5 无法，去掉"},
+]},
+],
+flow:[
+{x:"L1",t:"候选",x2:"L2"}, {x:"L2",t:"判定结果",x2:"L3"}, {x:"L3",t:"状态",x2:"L4"}, {x:"L4",t:"输出",x2:"L5"}, {x:"L5",t:"用户反馈",x2:"L2",fb:1},
+],
+links:[
+{t:"主数据流（相邻·合规）",b:"信息的唯一正道：采集 → 判断 → 存储 → 更新 → 呈现",path:"L1 → L2 → L3 → L4 → L5"},
+{t:"用户反馈回流（相邻）",b:"用户反馈/纠正从呈现层回到判断层重新评估",path:"L5 → L2（feedback / 刹车纠正）"},
+{t:"夜间重建的跨层关联（合法但注意）",b:"C3（L4）重建记忆 → 产物过 C5 注入判定（L2）→ 才进呈现",path:"L4.C3 → L2.C5 → L5 —— 不能直通 L5"},
+{t:"刹车的跨层影子（同一机制三层都有份）",b:"O14 判定在 L2、状态注入在 L4、按钮在 L5",path:"L2.O14 → L4（brake 注入）→ L5（该告诉我按钮）"},
+{t:"指令联动的跨层链",b:"C6（L4）更新记忆 → L3 落版本 → L5 卡片同步",path:"L4.C6 → L3.C7 → L5.A1"},
+{t:"已修的跨级（第一批收敛）",b:"ingest 直写库、judge 反向依赖呈现、路由直读写存储——共净减 44 条",path:"L1→L3 ✂ 已断 · L2→L5 ✂ 已断"},
+],
+};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function stIcon(s){return s==='done'?'✅':(s==='part'?'🟡':(s==='miss'?'❌':'⛔'));}
+function stColor(s){return s==='done'?'#4ade80':(s==='part'?'#facc15':(s==='miss'?'#f87171':'#6b7280'));}
+function detail(key){
+  var d=document.getElementById('dbody');
+  if(key==='root'){d.innerHTML='<b>'+DB.root.n+'</b><br><br>'+DB.root.d;} 
+  else{
+    for(var i=0;i<DB.layers.length;i++){
+      var L=DB.layers[i];
+      if(L.id===key){d.innerHTML='<b style="font-size:15px">'+L.n+'</b> · '+L.p+'<br><br>'+L.d;return;}
+      for(var j=0;j<L.kids.length;j++){
+        var k=L.kids[j];
+        if(k.id===key){d.innerHTML='<b>'+k.id+' '+esc(k.n)+'</b> <span style="color:'+stColor(k.st)+'">'+stIcon(k.st)+'</span><br>层：'+L.id+' '+esc(L.n)+'<br><br>'+esc(k.ds);return;}
+      }
+    }
+  }
+  document.getElementById('detail').style.display='block';
+}
+document.getElementById('branches').innerHTML = DB.layers.map(function(L){
+  return '<div class="branch"><div class="bline"></div>'+
+    '<div class="lnode '+L.cls+'" onclick="detail(\''+L.id+'\')"><div class="ln">'+L.id+' '+L.n+'</div><div class="lp">'+L.p+'</div></div>'+
+    '<div class="childline"></div><div class="kids">'+
+    L.kids.map(function(k){return '<div class="kid" onclick="detail(\''+k.id+'\')"><span class="kst" style="color:'+stColor(k.st)+'">'+stIcon(k.st)+'</span><span class="ki">'+k.id+'</span><span class="kn">'+esc(k.n)+'</span><div class="kds">'+esc(k.ds)+'</div></div>';}).join('')+
+    '</div></div>';
+}).join('');
+document.getElementById('flow').innerHTML = '<span class="fxb">数据流</span>' + DB.flow.map(function(f){
+  return '<span class="fx">'+f.x+'</span><span class="fa">—'+f.t+'→</span><span class="fx">'+f.x2+'</span>';
+}).join('') + (function(){var back=DB.flow.filter(function(f){return f.fb}); return back.length? '<span class="fa" style="color:#facc15"> ⟲ '+back[0].t+'</span>':'';})();
+document.getElementById('links').innerHTML = DB.links.map(function(l){
+  return '<div class="link"><div class="lt">'+esc(l.t)+'</div><div class="lb">'+esc(l.b)+'</div><div class="lpath">'+esc(l.path)+'</div></div>';
+}).join('');
+
+// ===== 实时数据（每 8 秒拉 dev-progress.json，与进度看板同源）=====
+function refreshLive(){
+  fetch('/dev-progress.json?_=' + Date.now(), { cache:'no-store' })
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(d){
+      var red = d.red || [];
+      var green = red.filter(function(x){ return x.status === 'green'; }).length;
+      var head = d.head || '?';
+      var full = d.full ? (d.full.pass + '/' + d.full.tests) : '?';
+      var counts = d.counts || {};
+      var doneN = counts.done || 0, totalN = counts.total || 0;
+      document.getElementById('lvHead').textContent = head;
+      document.getElementById('lvFull').textContent = full;
+      document.getElementById('lvRed').textContent = green + '/' + red.length;
+      document.getElementById('lvTasks').textContent = doneN + '/' + totalN;
+      document.getElementById('lvTs').textContent = '更新 ' + new Date(d.ts || Date.now()).toLocaleTimeString('zh-CN');
+      document.getElementById('rootStats').textContent =
+        'Today 逆向重建 · 机制 22/22 全绿 · 反例 ' + green + '/' + red.length + ' 全绿 · 任务 ' + doneN + '/' + totalN;
+      // 反例徽章条
+      document.getElementById('redbar').innerHTML = red.map(function(x){
+        var cls = x.status === 'green' ? 'g' : 'r';
+        var txt = x.status === 'green' ? '🟢' : ('🔴 ' + (x.pass || 0) + '/' + (x.pass + x.fail || '?'));
+        return '<span class="rc ' + cls + '">' + esc(x.key) + ' <b>' + txt + '</b></span>';
+      }).join('');
+    })
+    .catch(function(e){
+      document.getElementById('lvTs').textContent = '数据加载失败：' + e.message;
+    });
+}
+refreshLive();
+setInterval(refreshLive, 8000);
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+// 按需检索（R1–R5 规则触发，纯函数 + 一次读；不花模型调用）
+// 依据：Claude《记忆三档注入设计》§4（2026-11-30）。上限 5 条（与 normalizeMemoryRefs 口径一致）。
+// 本期做服务端规则预取；「模型主动翻」留到工具层成熟后。
+
+const RECALL_PATTERNS = /你记得|我之前说过|我是不是说过|你怎么知道|别记错/;
+
+// 归一主题键（复用 feedbackShadow.topicKey 的口径——此处用保守实现：小写去空白）
+export function normKey(s) {
+  return String(s || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function hitsText(keyList, text) {
+  const t = normKey(text);
+  return keyList.some((k) => k && t.includes(normKey(k)));
+}
+
+// 主入口：判断触发并取数
+// facts = 全部 active 事实（含历史版本？——R2 需要历史版本，由调用方传入 versions）
+// opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted }
+export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
+  const text = String(userText || '');
+  const out = { triggered: false, reasons: [], items: [] };
+  const active = facts.filter((f) => f.certainty !== 'denied' && (f.type || 'fact') === 'fact');
+  const activeIndexable = active.filter((f) => f.certainty !== 'denied');
+  const topicKeys = [...new Set(activeIndexable.map((f) => f.theme || f.domain || '').filter(Boolean))];
+  const personKeys = (personNames || []).filter(Boolean);
+
+  const push = (arr, reason) => {
+    arr.forEach((f) => {
+      if (out.items.length >= 5) return;
+      if (!out.items.some((x) => x.factId === f.factId)) {
+        out.items.push({ factId: f.factId, text: f.text, version: f.version || 1, certainty: f.certainty || 'stated', subject: f.subject || 'self' });
+      }
+    });
+    if (arr.length && !out.reasons.includes(reason)) out.reasons.push(reason);
+  };
+
+  // R1 用户这句话命中索引键（主题/人物）
+  if (hitsText(topicKeys, text) || hitsText(personKeys, text)) {
+    const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], text) || hitsText([(f.subjectRef) || ''], text));
+    push(hit, 'R1-命中主题/人物');
+  }
+  // R2 回忆/质疑记忆 → 相关主题全部版本
+  if (RECALL_PATTERNS.test(text)) {
+    const hit = [...versions, ...active].filter((f) => hitsText(topicKeys, text) && f.certainty !== 'denied');
+    push(hit, 'R2-回忆/质疑');
+  }
+  // R3 计划草案里出现人物/主题
+  if (Array.isArray(planItems) && planItems.length) {
+    const planText = planItems.map((i) => (i && i.what) || '').join(' ');
+    if (hitsText(topicKeys, planText) || hitsText(personKeys, planText)) {
+      const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], planText));
+      push(hit, 'R3-计划用');
+    }
+  }
+  // R4 内容相关（cc 2026-12-06）：调用方用记忆库 FTS 按这句话取回、且确有词面重合的事实（已过 denied/归属过滤）
+  if (Array.isArray(contentHits) && contentHits.length) {
+    const ids = new Set(activeIndexable.map((f) => f.factId));
+    push(contentHits.filter((f) => f && ids.has(f.factId)), 'R4-内容相关');
+  }
+  // R5 索引省略过且问题笼统
+  if (indexOmitted > 0 && /我有什么|我的偏好|关于我/.test(text)) {
+    const hit = activeIndexable.slice(0, 5);
+    push(hit, 'R5-补省略');
+  }
+
+  out.triggered = out.items.length > 0;
+  return out;
+}

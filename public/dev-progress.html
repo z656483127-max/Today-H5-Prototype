@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tomorrow · 内部进度</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#0f1115;color:#e4e7eb;min-height:100vh;padding:18px;font-size:13px}
+.wrap{max-width:1080px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:18px;font-weight:700}
+.meta{color:#8c94a0;font-size:11.5px;font-family:Consolas,monospace}
+.live{display:inline-flex;align-items:center;gap:6px;color:#4ade80;font-size:11.5px}
+.live .pulse{width:7px;height:7px;border-radius:99px;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.6);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.5)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.card{background:#171a21;border:1px solid #232832;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:11.5px;color:#8c94a0;font-weight:600;letter-spacing:.05em;margin-bottom:10px}
+.stages{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stage{padding:4px 10px;border-radius:99px;border:1px solid #2a2f3a;background:#1b1f27;color:#9aa2ae;font-size:12px}
+.stage.done{border-color:#14532d;background:#0f1f16;color:#4ade80}
+.stage.active{border-color:#1d4ed8;background:#101a33;color:#93c5fd;font-weight:700;box-shadow:0 0 0 2px rgba(59,130,246,.15)}
+.arrow{color:#3f4654}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.metric{background:#1b1f27;border:1px solid #232832;border-radius:8px;padding:10px}
+.mk{font-size:11px;color:#8c94a0}
+.mv{font-size:19px;font-weight:700;margin:2px 0 6px}
+.bar{height:6px;background:#2a2f3a;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .4s}
+.reds{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.red{border-radius:8px;padding:9px 12px;border:1px solid #232832;background:#1b1f27;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.red.green{border-color:#14532d;background:#0f1f16}
+.red.red{border-color:#7f1d1d;background:#1f1113}
+.rn{font-family:Consolas,monospace;font-size:12px}
+.rs{font-size:11.5px;color:#9aa2ae}
+.batches{display:grid;gap:8px}
+.batch{border:1px solid #232832;border-radius:8px;padding:9px 12px;background:#1b1f27}
+.batch.active{border-color:#1d4ed8;background:#101a33}
+.bh{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:7px}
+.bh b{font-weight:600}
+.bc{color:#8c94a0;font-size:11.5px}
+.tasks{display:flex;flex-wrap:wrap;gap:5px}
+.task{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid #2a2f3a;color:#9aa2ae;background:#151922}
+.task.done{border-color:#14532d;color:#4ade80;background:#0f1f16}
+.task.wire{border-color:#78350f;color:#facc15;background:#1c1508}
+.task.partial{border-color:#1e3a5f;color:#93c5fd;background:#0d1622}
+.holes{display:flex;gap:8px;flex-wrap:wrap}
+.hole{padding:4px 10px;border-radius:99px;font-size:12px;border:1px solid #7f1d1d;color:#f87171;background:#1f1113}
+.hole.closed{border-color:#14532d;color:#4ade80;background:#0f1f16}
+.next{color:#facc15;font-size:13px;display:flex;gap:8px;align-items:flex-start}
+.next .arrow2{color:#facc15}
+footer{color:#5b6270;font-size:11px;text-align:center;margin-top:14px}
+.empty{color:#8c94a0;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Tomorrow · 内部进度</h1>
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <span class="live"><span class="pulse"></span><span id="liveText">实时</span></span>
+    <span class="meta" id="meta">加载中…</span>
+  </div>
+</header>
+
+<div class="card"><h2>阶段</h2><div class="stages" id="stages"><span class="empty">加载中…</span></div></div>
+<div class="card"><h2>量化指标</h2><div class="metrics" id="metrics"><span class="empty">加载中…</span></div></div>
+<div class="card"><h2>验收反例（实跑状态）</h2><div class="reds" id="reds"><span class="empty">加载中…</span></div></div>
+<div class="card"><h2>底架洞</h2><div class="holes" id="holes"><span class="empty">加载中…</span></div></div>
+<div class="card"><h2>任务卡</h2><div class="batches" id="batches"><span class="empty">加载中…</span></div></div>
+<div class="card"><h2>下一步</h2><div class="next" id="next"><span class="empty">加载中…</span></div></div>
+<footer id="foot">数据源 dev-progress.json · 每 8 秒自动拉取</footer>
+</div>
+<script>
+(function(){
+  var REFRESH_MS = 8000;
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function pctColor(p){ return p>=100?'#4ade80':(p>=50?'#60a5fa':(p>0?'#facc15':'#3f4650')); }
+  function render(d){
+    var meta = document.getElementById('meta');
+    meta.textContent = (d.head||'?') + ' · ' + (d.dirty>0 ? ('dirty:'+d.dirty) : 'clean') + ' · ' + (d.full ? (d.full.pass+'/'+d.full.tests) : '');
+    document.getElementById('liveText').textContent = '实时 · ' + new Date(d.ts||Date.now()).toLocaleTimeString('zh-CN');
+
+    var stages = (d.stages||[]).map(function(s,i){
+      var cls = s.state==='done' ? 'done' : (s.state==='active' ? 'active' : '');
+      var html = '<span class="stage '+cls+'">'+(s.state==='done'?'✓ ':s.state==='active'?'▶ ':'')+esc(s.name)+'</span>';
+      if(i < (d.stages.length-1)) html += '<span class="arrow">›</span>';
+      return html;
+    }).join('');
+    document.getElementById('stages').innerHTML = stages || '<span class="empty">无数据</span>';
+
+    var metrics = (d.metrics||[]).map(function(m){
+      return '<div class="metric"><div class="mk">'+esc(m.k)+'</div><div class="mv">'+esc(m.v)+'</div>'+
+        '<div class="bar"><i style="width:'+m.pct+'%;background:'+pctColor(m.pct)+'"></i></div></div>';
+    }).join('');
+    document.getElementById('metrics').innerHTML = metrics || '<span class="empty">无数据</span>';
+
+    var reds = (d.red||[]).map(function(r){
+      var ok = r.status==='green';
+      return '<div class="red '+(ok?'green':'red')+'"><span class="rn">'+esc(r.key)+'</span>'+
+        '<span class="rs">'+(ok?'🟢 全绿':'🔴 红 '+r.pass+'过/'+(r.pass+r.fail)+'败')+'</span></div>';
+    }).join('');
+    document.getElementById('reds').innerHTML = reds || '<span class="empty">无数据</span>';
+
+    var holes = (d.holes||[]).map(function(h){
+      return '<span class="hole '+(h.closed?'closed':'')+'">'+(h.closed?'✓ ':'✗ ')+esc(h.name)+'</span>';
+    }).join('');
+    document.getElementById('holes').innerHTML = holes || '<span class="empty">无数据</span>';
+
+    var batches = (d.batches||[]).map(function(b){
+      var active = b.done < b.total && b.done >= 0;
+      var tasks = (b.tasks||[]).map(function(t){
+        return '<span class="task '+esc(t.status)+'">'+esc(t.id)+' '+esc(t.name)+'</span>';
+      }).join('');
+      return '<div class="batch '+(active?'active':'')+'"><div class="bh"><b>'+esc(b.name)+'</b><span class="bc">'+b.done+'/'+b.total+'</span></div><div class="tasks">'+tasks+'</div></div>';
+    }).join('');
+    document.getElementById('batches').innerHTML = batches || '<span class="empty">无数据</span>';
+
+    var next = (d.next||[]).map(function(n){ return '<div><span class="arrow2">▶</span> '+esc(n)+'</div>'; }).join('');
+    document.getElementById('next').innerHTML = next || '<span class="empty">无数据</span>';
+
+    document.getElementById('foot').textContent = '数据源 dev-progress.json · 每 '+Math.round(REFRESH_MS/1000)+' 秒自动拉取 · 最近更新 ' + new Date().toLocaleTimeString('zh-CN');
+  }
+  function load(){
+    fetch('/dev-progress.json?_=' + Date.now(), { cache:'no-store' })
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(render)
+      .catch(function(e){
+        document.getElementById('meta').textContent = '数据加载失败：' + e.message + '（等待后台刷新）';
+      });
+  }
+  load();
+  setInterval(load, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

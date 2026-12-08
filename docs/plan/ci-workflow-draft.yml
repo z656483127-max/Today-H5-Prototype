@@ -1,0 +1,35 @@
+# 最小 CI：push 触发（p5 门禁等价物）
+# 等价于本地 pre-commit 钩子（.githooks/pre-commit）跑的东西：
+#   ① p5 完整性门禁：node scripts/run-p5.cjs --check（测试清单/文件摘要/用例数锚）
+#   ② 全量回归：npm run test:p5（manifest cases 锚，fail=0 才通过）
+#   ③ 架构分层单独跑：node --test server/tomorrow/archtest/*.test.mjs（D7 口径）
+# runner 选 linux：部署目标（docker/railway）即 Linux；p5 digest 行尾归一化（\r\n→\n 后再哈希），
+# 跨平台一致；测试子进程只 spawn node；audit-test-integrity 需要 python（setup-python 提供）。
+name: p5-gate
+on:
+  push:
+jobs:
+  p5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # 锁文件里混有 registry.npmmirror.com 的 resolved URL（曾出现该镜像 403）：
+      # replace-registry-host=always + 显式 registry 把全部下载重定向到 npmjs，规避镜像不可达。
+      - name: 安装依赖（统一走 npmjs registry）
+        run: |
+          npm config set replace-registry-host always
+          npm ci --registry=https://registry.npmjs.org
+      - name: p5 完整性门禁
+        run: node scripts/run-p5.cjs --check
+      - name: 全量回归（test:p5）
+        run: npm run test:p5
+      - name: 架构分层（archtest）
+        run: node --test server/tomorrow/archtest/*.test.mjs

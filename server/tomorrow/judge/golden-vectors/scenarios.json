@@ -1,0 +1,101 @@
+{
+ "note": "B2 INDEX 实测分布（现在给/改形态/延后/不给）；第 5 行按复算补「容量=紧」。engine=v1 必须 6/6。",
+ "order": [
+  "keep",
+  "reform",
+  "defer",
+  "drop"
+ ],
+ "scenarios": [
+  {
+   "name": "够·工作·核心·合适",
+   "P": {
+    "capacity": "ok",
+    "context": "work",
+    "relation": "core",
+    "timing": "yes"
+   },
+   "expect": [
+    5,
+    1,
+    11,
+    17
+   ]
+  },
+  {
+   "name": "够·居家·核心·合适",
+   "P": {
+    "capacity": "ok",
+    "context": "home",
+    "relation": "core",
+    "timing": "yes"
+   },
+   "expect": [
+    11,
+    4,
+    2,
+    17
+   ]
+  },
+  {
+   "name": "够·休息·核心·合适",
+   "P": {
+    "capacity": "ok",
+    "context": "rest",
+    "relation": "core",
+    "timing": "yes"
+   },
+   "expect": [
+    5,
+    5,
+    7,
+    17
+   ]
+  },
+  {
+   "name": "满了·工作·核心·合适",
+   "P": {
+    "capacity": "full",
+    "context": "work",
+    "relation": "core",
+    "timing": "yes"
+   },
+   "expect": [
+    1,
+    5,
+    11,
+    17
+   ]
+  },
+  {
+   "name": "紧·通勤·周边·可延后",
+   "P": {
+    "capacity": "tight",
+    "context": "commute",
+    "relation": "mid",
+    "timing": "later"
+   },
+   "expect": [
+    0,
+    10,
+    15,
+    9
+   ]
+  },
+  {
+   "name": "够·工作·核心·不行",
+   "P": {
+    "capacity": "ok",
+    "context": "work",
+    "relation": "core",
+    "timing": "no"
+   },
+   "expect": [
+    0,
+    0,
+    17,
+    17
+   ]
+  }
+ ]
+}

@@ -1,17 +1,18 @@
 import { NextResponse } from 'next/server';
-import { verifyRequestSession } from '@/server/p5/auth';
-import { guardOwner } from '@/server/tomorrow/actor';
-import { store } from '@/server/store';
-import { deletePref } from '@/server/tomorrow/preferences';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import {parseJsonObject} from '@/server/tomorrow/parseJsonObject';
+import { deletePref } from '@/server/tomorrow/application/preferences';
 
 export const dynamic = 'force-dynamic';
 
+// W3-A：DELETE 写端点接每 actor 每端点限流（401/403/429 由 ownerWriteSession 统一返回）。
 export async function DELETE(request, { params }) {
   const { id } = await params;
-  const v = verifyRequestSession(request.headers.get('x-p5-session') || undefined);
-  const g = guardOwner(v);
-  if (!g.ok) return NextResponse.json({ object: 'error', code: g.status === 401 ? 'demo.unauthorized' : 'demo.forbidden', message: g.error }, { status: g.status });
-  const r = deletePref(store, { id: String(id || ''), actor: v.actor });
-  if (!r.ok) return NextResponse.json({ object: 'error', code: r.status === 404 ? 'demo.not_found' : 'demo.invalid_input', message: r.error }, { status: r.status || 400 });
-  return NextResponse.json({ object: 'preference', removed: true });
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  let cas={};if(process.env.MANAGE_BYPASS==='1'){const parsed=await parseJsonObject(request);if(!parsed.ok)return NextResponse.json(parsed.error,{status:parsed.status,headers:session.headers});cas=parsed.body;if(Object.keys(cas).some(key=>!['expectedVersion','expectedHash','operationId'].includes(key)))return NextResponse.json({object:'error',code:'demo.invalid_input'},{status:400,headers:session.headers});}
+  const r = deletePref(storeForOwner(session.actor), { id: String(id || ''), actor: session.actor,expectedVersion:cas.expectedVersion,expectedHash:cas.expectedHash,operationId:cas.operationId });
+  if (!r.ok) return NextResponse.json({ object: 'error', code: r.code || (r.status === 404 ? 'demo.not_found' : 'demo.invalid_input'), message: r.error }, { status: r.status || 400,headers:session.headers });
+  return NextResponse.json({ object: 'preference', removed: true,...(r.snapshot?{snapshot:r.snapshot}:{}) },{headers:session.headers});
 }

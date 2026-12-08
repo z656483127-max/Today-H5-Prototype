@@ -1,0 +1,7 @@
+# Issue19 真实Feed形状422修复
+基线eceabcf；分支gpt/card-api-feed-fix。
+上一批夹具把sources写为空数组，漏掉presentBrief实际返回来源对象，是可避免的测试覆盖缺失。
+复现旧分支：presentTask直接产物→card_v2.dialect_invalid/json.unsupported；同产物经HTTP JSON序列化→card_v2.dialect_invalid/feed_sources_required。
+修复：feed/v1接受来源对象并封装到evidence.sources数组，保留所有来源字段；只为feed生产者省略可选对象undefined字段，匹配HTTP序列化；数组undefined/NaN/Infinity/循环仍拒绝。timing缺失可选值显式null，未知timing字段仍拒绝。来源链接按实际presentBrief的brief.source.url读取，兼容旧brief.url。
+三轮复核：①亲读presentTask/presentCardContract/presentBrief并旧码复现②测试由presentTask生成，不再手写理想卡；覆盖give_now/give_brief、原始对象/HTTP形状、原文依据和来源URL③非法JSON反例保留，最终全量2432/2432 exit0；卡API专项3/3，schemaV2六组回归通过，架构13/13、跨级24/35，diffcheck通过。原始全量同目录。
+未拿beta05现场私人JSON、未启停3803、未做真实HTTP/浏览器渲染；测试是生产输出函数生成的虚构内容，处理器边界替身但真实适配/校验器。DSH合并后同域复跑原两taskId并将成功JSON交渲染器验证。未修改前端、聊天、冻结反例或主仓未提交middleware；受保护store哈希保持5E8839C8CCFF09382B9771447FC6445D48A2B826EF5287E3CBF9EADE9EEBEA71。

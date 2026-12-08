@@ -1,0 +1,54 @@
+// P7 成本账验收
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { costOf, recordUsage, usageSummary, USAGE_KINDS, PRICE } from './usageLedger.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+test('成本计算：chat/search 按 token，asr 按秒，tts 按千字', () => {
+  const c1 = costOf({ kind: 'chat', inputTokens: 1e6, outputTokens: 0 });
+  assert.equal(c1, PRICE.inputPerMTokens);
+  const c2 = costOf({ kind: 'chat', inputTokens: 0, outputTokens: 1e6 });
+  assert.equal(c2, PRICE.outputPerMTokens);
+  const c3 = costOf({ kind: 'asr', seconds: 60 });
+  assert.ok(Math.abs(c3 - 0.24) < 1e-9);
+  const c4 = costOf({ kind: 'tts', chars: 1000 });
+  assert.ok(Math.abs(c4 - 0.3) < 1e-9);
+});
+
+test('非法 kind / 缺 actor 拒绝', () => {
+  assert.equal(recordUsage({ actor: 'a', kind: 'bogus' }).ok, false);
+  assert.equal(recordUsage({ kind: 'chat' }).ok, false);
+  assert.ok(USAGE_KINDS.length === 4);
+});
+
+test('记账 + 聚合：条数/用量/成本按 kind 分开，总计=分项和', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-'));
+  const env = { TOMORROW_USAGE_PATH: path.join(dir, 'usage.json') };
+  const a = 'actor-test';
+  assert.equal(recordUsage({ actor: a, kind: 'chat', model: 'deepseek-flash', inputTokens: 1000, outputTokens: 500, env }).ok, true);
+  assert.equal(recordUsage({ actor: a, kind: 'asr', seconds: 10, env }).ok, true);
+  assert.equal(recordUsage({ actor: a, kind: 'tts', chars: 2000, env }).ok, true);
+  const s = usageSummary({ actor: a, env });
+  assert.equal(s.ok, true);
+  assert.equal(s.events, 3);
+  assert.equal(s.byKind.chat.n, 1);
+  assert.equal(s.byKind.chat.inputTokens, 1000);
+  assert.equal(s.byKind.asr.seconds, 10);
+  assert.equal(s.byKind.tts.chars, 2000);
+  const sum = s.byKind.chat.cost + s.byKind.search.cost + s.byKind.asr.cost + s.byKind.tts.cost;
+  assert.ok(Math.abs(s.totalCost - sum) < 1e-6);
+  assert.ok(s.totalCost > 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('红线：只记用量与成本，无评分字段', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage2-'));
+  const env = { TOMORROW_USAGE_PATH: path.join(dir, 'usage.json') };
+  recordUsage({ actor: 'u', kind: 'chat', inputTokens: 10, outputTokens: 5, env });
+  const s = usageSummary({ actor: 'u', env });
+  const json = JSON.stringify(s);
+  assert.ok(!/score|rating|等级|评分/.test(json));
+  fs.rmSync(dir, { recursive: true, force: true });
+});

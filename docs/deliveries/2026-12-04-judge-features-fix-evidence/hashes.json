@@ -1,0 +1,7 @@
+{
+  "base": "76dcddf387527368e24ef353c6b363f01a2e3f4f",
+  "holdoutSHA256": "76ac3780f1184d238839f7eae73ef7eff6f65f0eb6c6029c49061f9cea8598e5",
+  "newRegressionFixtureSHA256": "b3e387dac533fda72aa68f58306d0a7b03b2c150db704ad84c341816840d595e",
+  "protectedMainStoreSHA256": "5e8839c8ccff09382b9771447fc6445d48a2b826ef5287e3cbf9eade9eebea71",
+  "holdoutGitBlobSHA256": "df90cef492aa64dfbf974a355561bda01ded3d75df2e9c0789e946df53076478"
+}

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tomorrow vs Today · 功能架构对照</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#0f1115;color:#e4e7eb;min-height:100vh;padding:20px;font-size:13px;line-height:1.55}
+.wrap{max-width:1200px;margin:0 auto}
+h1{font-size:20px;font-weight:700;margin-bottom:4px}
+.sub{color:#8c94a0;font-size:12px;margin-bottom:18px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px}
+.card{background:#171a21;border:1px solid #232832;border-radius:12px;padding:16px}
+.card h2{font-size:12px;color:#8c94a0;font-weight:600;letter-spacing:.05em;margin-bottom:12px}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.kpi{flex:1;min-width:150px;background:#171a21;border:1px solid #232832;border-radius:12px;padding:14px 16px}
+.kpi .v{font-size:24px;font-weight:800}
+.kpi .k{font-size:11.5px;color:#8c94a0;margin-top:2px}
+.bar{height:8px;background:#2a2f3a;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:99px}
+.c-green{color:#4ade80}.c-yellow{color:#facc15}.c-red{color:#f87171}.c-blue{color:#93c5fd}.c-gray{color:#6b7280}
+.bg-green{background:#4ade80}.bg-yellow{background:#facc15}.bg-red{background:#f87171}.bg-blue{background:#60a5fa}
+.layer{border:1px solid #232832;border-radius:12px;margin-bottom:12px;overflow:hidden}
+.layer-head{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#1b1f27;border-bottom:1px solid #232832;flex-wrap:wrap}
+.layer-head .ln{font-weight:800;font-size:14px}
+.layer-head .lp{color:#8c94a0;font-size:11.5px}
+.layer-head .pct{margin-left:auto;font-size:12px;font-weight:700}
+.item{padding:10px 16px;border-bottom:1px solid #1d222b;display:grid;grid-template-columns:118px 1fr;gap:10px}
+.item:last-child{border-bottom:none}
+.item .id{font-family:Consolas,monospace;font-size:12px;color:#9aa2ae;font-weight:600;padding-top:1px}
+.badge{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;margin-right:6px}
+.b-done{background:#0f1f16;color:#4ade80;border:1px solid #14532d}
+.b-part{background:#1c1508;color:#facc15;border:1px solid #78350f}
+.b-miss{background:#1f1113;color:#f87171;border:1px solid #7f1d1d}
+.b-drop{background:#16181d;color:#6b7280;border:1px solid #2a2f3a}
+.it{font-size:12.5px}
+.it .nm{font-weight:700}
+.it .td{color:#8c94a0;font-size:11.5px}
+.it .us{color:#c4cad3;font-size:11.5px;margin-top:2px}
+.it .gap{color:#facc15;font-size:11.5px;margin-top:2px}
+.it .gap.ok{color:#4ade80}
+.matrix{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.mcell{border:1px solid #232832;border-radius:8px;padding:8px 6px;text-align:center;cursor:pointer;background:#1b1f27}
+.mcell:hover{border-color:#3b82f6}
+.mcell .mid{font-family:Consolas,monospace;font-weight:700;font-size:12px}
+.mcell .mst{font-size:10.5px;margin-top:2px}
+.mcell .mnm{font-size:10.5px;color:#9aa2ae;margin-top:2px}
+details{margin-top:8px}
+summary{cursor:pointer;color:#93c5fd;font-size:12px;user-select:none}
+table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
+th,td{border:1px solid #232832;padding:6px 8px;text-align:left}
+th{background:#1b1f27;color:#8c94a0;font-weight:600}
+.gap-list li{margin:6px 0;font-size:12px}
+footer{color:#5b6270;font-size:11px;text-align:center;margin:18px 0}
+.hd{display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:99px;display:inline-block}
+.legend{display:flex;gap:14px;font-size:11px;color:#9aa2ae;margin-bottom:14px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Tomorrow vs Today · 功能架构对照</h1>
+<div class="sub">基线 5b04935 · 2026-12-01 · 数据源：五层架构图 + 六维架构复审 + 总账 28 项 + 冻结反例 23 组</div>
+
+<div class="legend">
+<span class="hd"><span class="dot bg-green"></span>✅ 已做（实现+接线+测试）</span>
+<span class="hd"><span class="dot bg-yellow"></span>🟡 部分（实现未接线/半成品）</span>
+<span class="hd"><span class="dot bg-red"></span>❌ 缺（未做）</span>
+<span class="hd"><span class="dot" style="background:#6b7280"></span>⛔ 去掉（H5 无法/已定不做）</span>
+</div>
+
+<div class="kpis">
+<div class="kpi"><div class="v c-green">86%</div><div class="k">M 机制对照（19/22）</div><div class="bar"><i class="bg-green" style="width:86%"></i></div></div>
+<div class="kpi"><div class="v c-green">62%</div><div class="k">五层组件（15/24）</div><div class="bar"><i class="bg-green" style="width:62%"></i></div></div>
+<div class="kpi"><div class="v c-green">100%</div><div class="k">判断层 L2（7/7）</div><div class="bar"><i class="bg-green" style="width:100%"></i></div></div>
+<div class="kpi"><div class="v c-red">29%</div><div class="k">数据源（2/7）</div><div class="bar"><i class="bg-red" style="width:29%"></i></div></div>
+<div class="kpi"><div class="v c-blue">88%</div><div class="k">页面 section（15/17）</div><div class="bar"><i class="bg-blue" style="width:88%"></i></div></div>
+<div class="kpi"><div class="v c-green">1788</div><div class="k">全量测试全过</div><div class="bar"><i class="bg-green" style="width:100%"></i></div></div>
+</div>
+
+<div class="card"><h2>五层架构对比（架构图组件逐个对）</h2>
+<div id="layers"></div></div>
+
+<div class="g">
+<div class="card"><h2>M 机制矩阵（M-01 ~ M-25 · 点击格子看详情）</h2><div class="matrix" id="matrix"></div>
+<div id="mdetail" style="margin-top:10px;background:#1b1f27;border:1px solid #232832;border-radius:8px;padding:10px;font-size:12px;display:none"></div>
+</div>
+<div class="card"><h2>核心差距清单（按优先级）</h2>
+<ul class="gap-list" id="gaps"></ul>
+<h2 style="margin-top:14px">横向维度对比</h2><div id="dims"></div></div>
+</div>
+
+<footer>生成自 DSH 对照清单 · 状态口径：✅已做 🟡部分 ❌缺 ⛔去掉</footer>
+</div>
+<script>
+var DATA = {
+layers: [
+{ n:"L1 信息来源层（多模态与外部触角）", p:"4/7 可用", items:[
+ {id:"B2",nm:"语音笔记",st:"done",td:"录音 → ASR 转写 → 笔记",us:"录音→ASR→确认→保存闭环；已接 Muse 语音 Tab",gap:"已做（最小切片）",gok:1},
+ {id:"M1/M2",nm:"全模态输入",st:"part",td:"视频 1FPS + 全双工语音",us:"音频有（voice-bridge 8091），视频流未做",gap:"视频帧流未实现"},
+ {id:"H1",nm:"外部服务连接",st:"done",td:"70+ Composio/Terra 连接器",us:"capabilities 9 端口（3 真实 6 预留）",gap:"已做（端口预留制）",gok:1},
+ {id:"P1",nm:"设备连接器",st:"drop",td:"18 种 Tool-call / 硬件握手",us:"Electron 边界，H5 无",gap:"去掉"},
+ {id:"D7",nm:"任务时间锚",st:"done",td:"离你多远 calendarRelation",us:"calendarRelation / dueTime 已接",gap:"已做",gok:1},
+ {id:"F3",nm:"条件触发",st:"part",td:"环境条件满足 trigger",us:"trigger 散落各处，无统一条件引擎",gap:"无统一条件引擎"},
+ {id:"O9",nm:"日历录音",st:"done",td:"提醒 → 录音 → 对照",us:"calendarRecording 已接（start/finish/list）",gap:"已做",gok:1},
+]},
+{ n:"L2 分类判断层（核心红框与路由机制）", p:"7/7 全绿 ⭐ 唯一全绿层", items:[
+ {id:"C2",nm:"记忆判定",st:"done",td:"是否值得记（小 Agent）",us:"三档检索+注入拼装，chat 接线",gap:"已做",gok:1},
+ {id:"A9",nm:"行为打标",st:"done",td:"5 种基础行为判定",us:"behaviorTag 单一真源（批次4 归一）",gap:"已做",gok:1},
+ {id:"O14",nm:"主动克制",st:"done",td:"决定是否沉默",us:"刹车/协商/纠正/撤回闭环",gap:"已做",gok:1},
+ {id:"O5",nm:"模型路由",st:"done",td:"分配 Frontier model",us:"fast/queue/refuse 三车道",gap:"已做",gok:1},
+ {id:"C5",nm:"注入判定",st:"done",td:"Full/Lean 降级路由",us:"准入 fact/evidences/freshUntil",gap:"已做",gok:1},
+ {id:"A6",nm:"两阶段加工",st:"done",td:"sceneSelection → recipeRewrite",us:"两阶段 + 配方重写已接线",gap:"已做",gok:1},
+ {id:"A4",nm:"锚点校验",st:"done",td:"校验与复审",us:"anchorAudit 六处接线",gap:"已做",gok:1},
+]},
+{ n:"L3 存储层（数据沉淀与时空解耦）", p:"3/5", items:[
+ {id:"N3/N4",nm:"结构化持久化",st:"done",td:"7表8索引 / scopeKey 隔离",us:"SQLite+JSON 回退、owner 隔离、40+ 表",gap:"已做",gok:1},
+ {id:"P6",nm:"强制截断",st:"done",td:"上限 1MiB / 头60%+尾40%",us:"已接 feed 卡片+chat 上下文",gap:"已做",gok:1},
+ {id:"A5",nm:"四哈希留痕",st:"done",td:"留痕与回溯",us:"fourHashes 四哈希链（content/parent/version/audit）",gap:"已做",gok:1},
+ {id:"C7",nm:"版本历史",st:"done",td:"版本迭代",us:"memory CAS 版本链",gap:"已做",gok:1},
+ {id:"N5",nm:"物理边界",st:"drop",td:"192=安卓端云端API端点面(桌面104/BFF169同族)",us:"核心6类已替代(authn/WebPush/feed/voice-bridge/memory/tasks)；HealthConnect/MCP/设备注册/头像/埋点不镜像",gap:"非组件缺失，见替代对照"},
+]},
+{ n:"L4 更新层（动态演进与状态机流转）", p:"3/4", items:[
+ {id:"C3",nm:"夜间反思更新",st:"done",td:"凌晨 3 点批量重建记忆",us:"scheduleNightlyReflection 三时间窗已接+回滚",gap:"已做",gok:1},
+ {id:"O12",nm:"跨周期事件更新",st:"done",td:"同项目累积/新决定覆盖旧状态",us:"state/identity 已接",gap:"已做",gok:1},
+ {id:"B4/A8",nm:"状态机流转",st:"done",td:"拨号 8 态 / 投递 9 态",us:"deliveryStates 九态",gap:"已做",gok:1},
+ {id:"C6",nm:"记忆指令联动",st:"done",td:"7 大命令触发卡片同步",us:"7 命令 + 版本",gap:"已做",gok:1},
+]},
+{ n:"L5 呈现层（UI 展示与物理执行）", p:"2.5/4（另 2 高危去掉）", items:[
+ {id:"O14/M4",nm:"极度克制呈现",st:"done",td:"主动沉默 / 不开口",us:"riskGuards 六条校验",gap:"已做",gok:1},
+ {id:"M3/O10",nm:"主动涌现式呈现",st:"done",td:"无需提问主动发起 / 锁屏提议",us:"proactiveSpeak 已实现（三触发+克制+日上限）",gap:"已做",gok:1},
+ {id:"A1/A3",nm:"视图与卡片流",st:"done",td:"4 种 Tab / 3 种简报",us:"4 Tab + 3 简报 + recipe 渲染",gap:"已做",gok:1},
+ {id:"O17/B3",nm:"拟人化富媒体",st:"part",td:"6 种人格 / 18 根情绪柱",us:"6 人格有；情绪柱未做",gap:"情绪表现弱"},
+ {id:"H5",nm:"浏览器代操作",st:"drop",td:"网页点击/填表/抓取",us:"高危物理执行区，不做",gap:"去掉"},
+ {id:"B4",nm:"真实拨打电话",st:"drop",td:"queued→dialing→ended",us:"H5 无法",gap:"去掉"},
+]},
+],
+ms:[
+ {id:"M-01",nm:"准入",st:"done",d:"信息准入：fact/evidences/freshUntil 三校验 + 拒绝带 reasonCode + 生产接线（T2.1/T2.5）"},
+ {id:"M-02",nm:"路由三档",st:"done",d:"fast/queue/refuse + reasonCode + confidence（T2.2）"},
+ {id:"M-03",nm:"打标",st:"done",d:"9 质量签 + 行为标签，单一真源"},
+ {id:"M-04",nm:"打捆",st:"done",d:"bundles 带 relationReason（T3.2）"},
+ {id:"M-05",nm:"投递",st:"done",d:"9 态 + 锁定原因 8 类"},
+ {id:"M-06",nm:"时机/时间轴",st:"done",d:"三维反馈含 timing 轴（T3.3）"},
+ {id:"M-07",nm:"两阶段加工",st:"done",d:"sceneSelection + recipeRewrite + Feed 配方渲染（T3.1）"},
+ {id:"M-08",nm:"夜间构建",st:"part",d:"三时间窗实现+测试齐，调度未接（T4.1）"},
+ {id:"M-09",nm:"任务执行",st:"done",d:"8 态 + 进度 0-100（T1.7）"},
+ {id:"M-10",nm:"自动化调度",st:"done",d:"notifyPolicy always/if_action + 日上限（T4.2）"},
+ {id:"M-11",nm:"连接器同步",st:"skip",d:"需 OAuth 资质，商用阶段"},
+ {id:"M-12",nm:"健康",st:"skip",d:"需 HealthKit，商用阶段"},
+ {id:"M-13",nm:"录音转写",st:"done",d:"B2 语音链已闭环"},
+ {id:"M-14",nm:"云电脑",st:"drop",d:"H5 无法，去掉"},
+ {id:"M-15",nm:"8 锁定",st:"done",d:"锁原因枚举 8 类（T1.5）"},
+ {id:"M-16",nm:"内部 QA",st:"skip",d:"非用户可见，商用"},
+ {id:"M-17",nm:"Ongoing",st:"skip",d:"演进任务持续运行，需真机"},
+ {id:"M-18",nm:"日记",st:"skip",d:"商用阶段"},
+ {id:"M-19",nm:"亲密度",st:"skip",d:"长周期，押后"},
+ {id:"M-20",nm:"档案分享",st:"done",d:"双向分享+撤销+隔离（T4.3）"},
+ {id:"M-21",nm:"日历推断",st:"done",d:"derive 推断条目 + 待确认标记（T3.4）"},
+ {id:"M-22",nm:"浏览器控制",st:"drop",d:"高危，去掉"},
+ {id:"M-23",nm:"对话",st:"done",d:"SSE 全链路"},
+ {id:"M-24",nm:"三回路",st:"done",d:"快/中/慢回路"},
+ {id:"M-25",nm:"八条多路径",st:"drop",d:"设计说明，非功能"},
+],
+gaps:[
+ {p:"P0",t:"C3 夜间反思未接调度 —— Today 灵魂功能「凌晨 3 点重建记忆」还没自动跑",s:"实现+测试齐，只差接调度（B5-2 做）"},
+ {p:"P0",t:"M3/O10 主动开口未做 —— Today 会主动说话，我们基本被动响应",s:"主动涌现式呈现只做了一半"},
+ {p:"P1",t:"P6 截断未接线 —— 1MiB 保护没在真实链路生效",s:"textTruncate 只有单测（B5-2 做）"},
+ {p:"P1",t:"A5 四哈希留痕缺 —— 回溯能力不完整",s:"散列字段分散（B5-2 做）"},
+ {p:"P1",t:"O9 日历录音缺 —— 提醒→录音→对照",s:"L1 唯一未做项（B5-2 做）"},
+ {p:"P2",t:"O17 情绪柱未做 —— 富媒体表现弱",s:"18 根情绪柱 vs 我们仅 6 人格"},
+ {p:"P2",t:"数据源 2/7 —— 信息面窄",s:"仅对话+计划，缺邮件/日历/健康/连接器"},
+ {p:"P2",t:"真机四样未验 —— 语音/推送/长按/起名",s:"等你手机"},
+ {p:"P3",t:"架构跨级 149 条 —— 收敛中（193→149，目标 ≤40）",s:"不影响使用，影响长期稳定"},
+],
+dims:[
+ {k:"五层组件",v:15,t:24,c:"bg-green"},
+ {k:"M 机制",v:15,t:22,c:"bg-blue"},
+ {k:"B 类端口",v:9,t:15,c:"bg-green"},
+ {k:"页面 section",v:15,t:17,c:"bg-blue"},
+ {k:"数据源",v:2,t:7,c:"bg-red"},
+ {k:"冻结反例",v:23,t:23,c:"bg-green"},
+ {k:"架构合规（相邻边占比）",v:50,t:100,c:"bg-yellow"},
+],
+};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function badge(st){var m={done:['b-done','✅ 已做'],part:['b-part','🟡 部分'],miss:['b-miss','❌ 缺'],drop:['b-drop','⛔ 去掉'],skip:['b-part','⏸ 搁置']};return '<span class="badge '+m[st][0]+'">'+m[st][1]+'</span>';}
+// 五层
+document.getElementById('layers').innerHTML = DATA.layers.map(function(L){
+  return '<div class="layer"><div class="layer-head"><span class="ln">'+esc(L.n)+'</span><span class="lp">'+esc(L.p)+'</span><span class="pct"></span></div>'+
+    L.items.map(function(it){
+      return '<div class="item"><div class="id">'+esc(it.id)+'</div><div class="it">'+badge(it.st)+'<span class="nm">'+esc(it.nm)+'</span>'+
+        '<div class="td">Today：'+esc(it.td)+'</div>'+
+        '<div class="us">我们：'+esc(it.us)+'</div>'+
+        '<div class="gap'+(it.gok?' ok':'')+'">差距：'+esc(it.gap)+'</div></div></div>';
+    }).join('')+'</div>';
+}).join('');
+// M 矩阵
+document.getElementById('matrix').innerHTML = DATA.ms.map(function(m){
+  var color = m.st==='done'?'c-green':(m.st==='part'?'c-yellow':(m.st==='miss'?'c-red':'c-gray'));
+  var label = m.st==='done'?'✅':(m.st==='part'?'🟡':(m.st==='miss'?'❌':(m.st==='skip'?'⏸':'⛔')));
+  return '<div class="mcell" data-i="'+DATA.ms.indexOf(m)+'"><div class="mid">'+m.id+'</div><div class="mst '+color+'">'+label+'</div><div class="mnm">'+esc(m.nm)+'</div></div>';
+}).join('');
+document.querySelectorAll('.mcell').forEach(function(c){
+  c.addEventListener('click',function(){
+    var m = DATA.ms[+c.getAttribute('data-i')];
+    var d = document.getElementById('mdetail');
+    var stLabel = m.st==='done'?'✅ 已做':(m.st==='part'?'🟡 部分':(m.st==='miss'?'❌ 缺':(m.st==='skip'?'⏸ 搁置':'⛔ 去掉')));
+    d.style.display='block';
+    d.innerHTML = '<b>'+m.id+' '+esc(m.nm)+'</b> · '+stLabel+'<br>'+esc(m.d);
+  });
+});
+// 差距
+document.getElementById('gaps').innerHTML = DATA.gaps.map(function(g){
+  return '<li><span class="badge '+(g.p==='P0'?'b-miss':(g.p==='P1'?'b-part':'b-drop'))+'">'+g.p+'</span><b>'+esc(g.t)+'</b><div style="color:#8c94a0;font-size:11px">'+esc(g.s)+'</div></li>';
+}).join('');
+// 维度
+document.getElementById('dims').innerHTML = DATA.dims.map(function(d){
+  var pct = Math.round(d.v/d.t*100);
+  return '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(d.k)+'</span><span class="c-blue"><b>'+d.v+'/'+d.t+'</b>（'+pct+'%）</span></div><div class="bar"><i class="'+d.c+'" style="width:'+pct+'%"></i></div></div>';
+}).join('');
+</script>
+</body>
+</html>

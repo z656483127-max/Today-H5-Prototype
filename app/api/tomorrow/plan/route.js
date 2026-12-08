@@ -1,13 +1,26 @@
-import {store} from '@/server/store';
-import {ownerSession} from '@/server/tomorrow/ownerRead';
-import {acceptConfiguredRun,questionsOf} from '@/server/tomorrow/runService';
-export const dynamic='force-dynamic';
-export async function POST(request){
-  const session=ownerSession(request);if(!session.ok)return session.response;
-  let body;try{body=await request.json();}catch{return Response.json({object:'error',message:'无效JSON'},{status:400});}
-  if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).some(k=>!['text','operationId','memoryRefs'].includes(k)))return Response.json({object:'error',message:'只接受文本、操作ID和显式引用；模式由服务端决定'},{status:400});
-  const mode=process.env.TOMORROW_PLANNER_MODE||'rule';
-  const r=await acceptConfiguredRun(store,{text:body.text,operationId:body.operationId,actor:session.actor,memoryRefs:body.memoryRefs,signal:request.signal,mode});
-  if(!r.ok)return Response.json({ok:false,object:'error',code:r.code||'run.preview_failed',message:r.error,mode},{status:r.status||500});
-  return Response.json({object:'run',runId:r.run.id,operationId:r.run.operationId,run:r.run,draft:r.draft,draftVersion:r.draftVersion,duplicate:!!r.duplicate,questions:questionsOf(r.draft),mode:r.mode},{headers:session.headers});
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { previewPlan } from '@/server/tomorrow/application/plans';
+import { resolveCardReference } from '@/server/tomorrow/application/cardActions';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(request) {
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const result = await previewPlan(session.actor, parsed.body, request.signal);
+  // ② 卡片对话上下文注入协议：下一句话引用「（任务 xxx）」时，解析并挂上卡片上下文
+  // （taskId / 权威 taskVersion / 原卡片 kind+summary / 是否过期）；无引用文本不改变响应形状。
+  const reference = await resolveCardReference(session.actor,
+    typeof parsed.body?.text === 'string' ? parsed.body.text : '',
+    request.headers.get('x-tomorrow-state'));
+  const body = { ...(result.body ?? {}) };
+  if (reference.referenced) {
+    body.cardReference = reference.ok
+      ? reference.reference
+      : { taskId: reference.taskId ?? null, unavailable: true, code: reference.code, message: reference.message };
+  }
+  return Response.json(body, { status: result.status, headers: result.status === 200 ? session.headers : undefined });
 }

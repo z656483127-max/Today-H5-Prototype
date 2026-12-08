@@ -1,0 +1,391 @@
+{
+ "note": "概念包 B2 的 34 张人工标注卡——只作测试向量/评测集，不进任何产品界面（用户裁决 2026-11-29 #3）",
+ "cards": [
+  {
+   "id": "good-morning",
+   "t": "早安，Alex。昨晚睡得沉，窗外 22°C 微风，上午安静到 11 点，今天可以先慢下来再进入节奏。",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "居家",
+    "休息"
+   ],
+   "rel": "core",
+   "src": "feed"
+  },
+  {
+   "id": "body-signals",
+   "t": "42% 恢复值低于 75% 基线，昨晚睡眠 6h13m 且清醒 2h18m；今天适合控节奏，把难任务放上午并在 14:0",
+   "imp": "high",
+   "cap": "mid",
+   "ctx": [
+    "居家",
+    "休息"
+   ],
+   "rel": "core",
+   "src": "health"
+  },
+  {
+   "id": "metric-board",
+   "t": "激活率回到 38.2% 的 7 日高点，但 D7 留存降到 41.6%、下滑 2.3pt；最可疑的是上周 onboard",
+   "imp": "high",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "core",
+   "src": "work"
+  },
+  {
+   "id": "pr-digest",
+   "t": "你睡觉时 dev 上合了 3 个 PR，其中 1 个改到了你的模块；今天开始写代码前，最好先扫一遍相关 diff 和潜在",
+   "imp": "high",
+   "cap": "mid",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "core",
+   "src": "work"
+  },
+  {
+   "id": "greeting",
+   "t": "上午 9–11 是全天唯一完整空档，首会 11:00 才开始，下午会被三场会议切碎；最难的深度工作应该锁进上午。",
+   "imp": "high",
+   "cap": "mid",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "core",
+   "src": "cal"
+  },
+  {
+   "id": "weather-window",
+   "t": "17:00 后雷阵雨概率升高，18:00 到 85%；取干洗要放在上午，晚上团队晚餐也需要记得带伞。",
+   "imp": "mid",
+   "cap": "low",
+   "ctx": [
+    "通勤",
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "feed"
+  },
+  {
+   "id": "people-reminder",
+   "t": "小雨周五生日，而你们上次说话还是 3 月；今天先买礼物或发一句自然的问候，比当天临时补救更合适。",
+   "imp": "mid",
+   "cap": "low",
+   "ctx": [
+    "居家",
+    "通勤"
+   ],
+   "rel": "core",
+   "src": "rel"
+  },
+  {
+   "id": "subscriptions",
+   "t": "明天会自动续费 3 笔订阅，其中 1 个已经 47 天没打开；如果今天不处理，明天会多扣一笔低价值支出。",
+   "imp": "mid",
+   "cap": "low",
+   "ctx": [
+    "居家",
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "money"
+  },
+  {
+   "id": "habits",
+   "t": "Journal 总在会议日断掉，不是意愿问题，而是触发点放错了；把它固定到午餐后，比继续放在晚上更可靠。",
+   "imp": "mid",
+   "cap": "mid",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "core",
+   "src": "habit"
+  },
+  {
+   "id": "coming-up",
+   "t": "周四评审、周五封版、周六音乐节都挤在一起；今晚只需要先为周四评审完成一件准备，避免把整周压力提前搬到今天。",
+   "imp": "high",
+   "cap": "mid",
+   "ctx": [
+    "居家",
+    "工作"
+   ],
+   "rel": "core",
+   "src": "plan"
+  },
+  {
+   "id": "good-night",
+   "t": "今天完成 8/10 已经足够，留存归因和给妈妈回电话都挪到明早 9:00 前；现在睡还能有 7 小时 40 分。",
+   "imp": "mid",
+   "cap": "low",
+   "ctx": [
+    "休息"
+   ],
+   "rel": "core",
+   "src": "feed"
+  },
+  {
+   "id": "market-event",
+   "t": "苹果发布 Gemini 版 Siri 后，AAPL 反而较 WWDC 当日高点回落 8.2%；市场卡在新 Siri 没有",
+   "imp": "mid",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "markets",
+   "t": "软着陆叙事继续支撑市场，但 NVDA 已占组合 31%；上涨动能还在，风险集中度也到了需要考虑再平衡的水平。",
+   "imp": "mid",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "briefing",
+   "t": "那杯手冲已经第三天忘了喝，问题不是咖啡本身，而是早上启动流程太碎；今天适合把准备动作压缩成一个固定触发。",
+   "imp": "low",
+   "cap": "mid",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "core",
+   "src": "feed"
+  },
+  {
+   "id": "spending",
+   "t": "A newly posted $86 dining charge pushed the user 14% above t",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "工作",
+    "居家"
+   ],
+   "rel": "mid",
+   "src": "money"
+  },
+  {
+   "id": "review-queue",
+   "t": "A new review request on loom#912 left eight reviews still wa",
+   "imp": "mid",
+   "cap": "mid",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "work"
+  },
+  {
+   "id": "connect-health",
+   "t": "连上 Apple Health 后，明早简报可以直接结合睡眠、HRV、恢复和步数判断该冲还是该缓，而不是只从收件箱开始。",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "居家",
+    "休息"
+   ],
+   "rel": "mid",
+   "src": "setup"
+  },
+  {
+   "id": "language-practice",
+   "t": "语言练习已经连胜 9 天，但内容一直停留在旧词复习；今天应该进入过去时，避免连续打卡变成低难度重复。",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "通勤",
+    "居家"
+   ],
+   "rel": "core",
+   "src": "habit"
+  },
+  {
+   "id": "todo-list",
+   "t": "Four reminders: pick up moving supplies, refresh the cat's w",
+   "imp": "mid",
+   "cap": "low",
+   "ctx": [
+    "通勤",
+    "居家"
+   ],
+   "rel": "core",
+   "src": "todo"
+  },
+  {
+   "id": "workout-plan",
+   "t": "Today's plan: glute bridge 12 kg, seated row 25 kg, lateral ",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "core",
+   "src": "health"
+  },
+  {
+   "id": "health-vitals",
+   "t": "Recovery is stable after 8h 14min of sleep: HRV 83.6 ms, res",
+   "imp": "mid",
+   "cap": "mid",
+   "ctx": [
+    "居家",
+    "休息"
+   ],
+   "rel": "core",
+   "src": "health"
+  },
+  {
+   "id": "nutrition",
+   "t": "562 kcal left today on a 24-day logging streak: protein 112/",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "居家",
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "health"
+  },
+  {
+   "id": "trip",
+   "t": "The watched Arden-to-Velora fare dropped $460 to $4,180, cro",
+   "imp": "low",
+   "cap": "mid",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "low",
+   "src": "travel"
+  },
+  {
+   "id": "flight-price",
+   "t": "September PVG→MAD fares hit a 30-day low at ¥4,180, 18% belo",
+   "imp": "low",
+   "cap": "mid",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "low",
+   "src": "travel"
+  },
+  {
+   "id": "calendar-conflict",
+   "t": "A design review moved to 15:30 and created a new 30-minute o",
+   "imp": "high",
+   "cap": "low",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "core",
+   "src": "cal"
+  },
+  {
+   "id": "daily-moment",
+   "t": "A calm end-of-day prompt: protect one quiet hour for yoursel",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "休息"
+   ],
+   "rel": "core",
+   "src": "feed"
+  },
+  {
+   "id": "wwdc-market",
+   "t": "AAPL closed at $291.48, down 8.2% from the $317.40 WWDC-day ",
+   "imp": "low",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "hbm-invest",
+   "t": "Two analyst notes raise the HBM demand outlook — JP Morgan l",
+   "imp": "low",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "apple-week",
+   "t": "Apple's week of Jul 28–Aug 3, 2026 in four linked stories: a",
+   "imp": "low",
+   "cap": "high",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "learning-path",
+   "t": "An 8-stage guitar path: Basic Introduction is complete, Fing",
+   "imp": "low",
+   "cap": "mid",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "core",
+   "src": "learn"
+  },
+  {
+   "id": "meeting-schedule",
+   "t": "Monday 18 Oct holds three meetings over 2h 15m: Product Revi",
+   "imp": "mid",
+   "cap": "mid",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "cal"
+  },
+  {
+   "id": "course-schedule",
+   "t": "Saturday 24 May holds three courses over 4h 30m: Interaction",
+   "imp": "mid",
+   "cap": "mid",
+   "ctx": [
+    "工作"
+   ],
+   "rel": "mid",
+   "src": "cal"
+  },
+  {
+   "id": "f1-grand-prix",
+   "t": "The Hungarian Grand Prix weekend at the Hungaroring, in Shan",
+   "imp": "low",
+   "cap": "mid",
+   "ctx": [
+    "休息"
+   ],
+   "rel": "low",
+   "src": "news"
+  },
+  {
+   "id": "hello",
+   "t": "Hello, world.",
+   "imp": "low",
+   "cap": "low",
+   "ctx": [
+    "居家"
+   ],
+   "rel": "low",
+   "src": "demo"
+  }
+ ]
+}

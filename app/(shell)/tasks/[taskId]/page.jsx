@@ -69,7 +69,7 @@ export default function TaskDetailPage() {
           <div className="small" style={{ marginTop: 4 }}>原始状态：{task.status} · 类型：{task.taskType}</div>
 
           {isPlan || hasResult ? (
-            <TaskResult result={task.result} taskId={task.id} executionStatus={task.status} disposition={task.disposition} />
+            <TaskResult result={task.result} taskId={task.id} executionStatus={task.status} disposition={task.disposition} progress={task.progress} />
           ) : (
             <div className="small" style={{ marginTop: 12 }}>非行动清单任务（无结构化成果，仅展示产物）</div>
           )}

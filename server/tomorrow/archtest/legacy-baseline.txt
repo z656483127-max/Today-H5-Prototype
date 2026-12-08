@@ -1,0 +1,5 @@
+# Existing runtime edges. Each entry must still exist and violate the rules.
+# The P5 client imports its fetch helper from the server tree.
+app/p5/page.jsx -> server/p5/pageLoad.js
+# The fake provider imports the domain's rule-based checklist generator.
+server/ports/fakePlanner.js -> server/tomorrow/rules.js

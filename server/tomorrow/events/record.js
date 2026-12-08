@@ -1,0 +1,115 @@
+import { recentEventKeys, previousMemoryEvent, appendObservation, appendFeedbackEvent, eventsForTarget, deleteEvent } from '../../store/eventJournal.js';
+import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
+import { bumpDayState, moodOf, bodyStateOf } from './state.js';
+import { eventObservation } from './observation.js';
+import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
+import { behaviorTagsOf } from '../judge/behaviorTag.js';
+import { validNewFeedbackId } from '../feedbackId.js';
+import { computeFourHashes } from '../fourHashes.js';
+export { deleteEvent, retireFeedbackProjection } from '../../store/eventJournal.js';
+
+const candidateEvent = input => !input.forceNew && ['chat','voice','calendar','relation','memory'].includes(input.channel);
+const nowIso = () => new Date().toISOString();
+
+function publishSource(actor, channel, eventId, {payload, tags}) {
+  const prior = getPublishedSource({actor, sourceKind:'event', sourceId:eventId});
+  if (!prior.ok) return prior;
+  if (prior.publication) return prior.publication;
+  return publishCandidate({actor, sourceKind:'event', sourceId:eventId, source:{id:eventId,name:'本机事件观察',channel}, payload,
+    routeHints:{suppressed:tags.T4?.trust === 'denied' || tags.T4?.certainty === 'denied'}, target:{type:'event',id:eventId}});
+}
+
+function updateDayState(actor, channel, text, tags, recordedAt) {
+  // 期三：事件自动更新全局状态（落库 G4-G6，仅亲口说，不推测）
+  // 自查修正：relationRecent 与订阅表口径一致——含人即更新，不限深度（relation.recent 订阅 persons 非空）
+  const persons = tags.T2 && Array.isArray(tags.T2.value) ? tags.T2.value : [];
+  if (persons.length) {
+    try { bumpDayState({ actor, field: 'relationRecent', value: { persons: persons.map((p) => (p && p.name) || p), channel, at: String(recordedAt) } }); } catch(_) {}
+  }
+  // Reversible product feedback must not create an independent, irreversible day-state inference.
+  // Memory health is projected from its current, owner-scoped fact on read.
+  // A task, an old version or a third-party quotation cannot assert the owner's state.
+  const selfReport = channel === 'chat' || channel === 'voice' ? text : null;
+  const mood = moodOf(selfReport);
+  if (mood) { try { bumpDayState({ actor, field: 'mood', value: { value: mood, at: String(recordedAt) } }); } catch(_) {} }
+  const body = bodyStateOf(selfReport);
+  if (body) { try { bumpDayState({ actor, field: 'bodyState', value: { value: body, at: String(recordedAt) } }); } catch(_) {} }
+
+}
+
+export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
+  const { actor, channel, occurredAt, recordedAt = nowIso(), text = null, depth = 'shallow', project = [], forceNew = false, sourceKey = null, memoryId = null } = input;
+  if (!actor || !channel) return { ok: false, error: 'actor/channel required' };
+  const tags = behaviorTagsOf(input, planRunText);
+  if (input.type === 'Event') tags.collection = {type:'Event', source:'collect', why:'explicit collection type',...(typeof input.collectionSource==='string'?{originSource:input.collectionSource}:{}),...(Array.isArray(input.collectionEntities)?{entityRefs:input.collectionEntities}:{})};
+  const t1 = (tags.T1 && tags.T1.value) || '';
+  const t2 = (tags.T2 && Array.isArray(tags.T2.value)) ? personKeyOf(tags.T2.value) : '';
+  const t3 = (tags.T3 && tags.T3.dayKey) || '';
+  const t5 = (tags.T5 && tags.T5.value) || '';
+  // 规则1 序号：四项全空（纯寒暄）时各自独立——seq 用文本 hash + 时间毫秒（同天同句同毫秒才会撞，可忽略）
+  const seq = (!t1 && !t2 && !t3 && !t5) ? hash16(String(text || '') + '|' + String(recordedAt)) : '';
+  const identityKey = sourceKey || (memoryId
+    ? [t1,t2,t3,t5,'memory:' + memoryId].join('|')
+    : identityKeyOf({ topicKey: t1, personKey: t2, dayKey: t3, intentKey: t5, recordedDay: localDayKey(recordedAt), seq }));
+  const eventId = forceNew
+    ? 'evt-' + hash16('evt|' + String(actor || '') + '|' + identityKey + '|' + String(recordedAt) + '|' + Math.random().toString(36).slice(2, 8))
+    : eventIdOf(actor, identityKey);
+
+
+  try {
+    const prior = recentEventKeys(actor);
+    const link = refineLink({ newKey: identityKey, existingEvents: prior, now: Date.now(), topicKey: t1, personKey: t2 });
+    const previous = links.previousMemory && previousMemoryEvent(actor, text, links.previousMemory);
+    const supersedes = input.supersedes || previous || link.supersedes;
+    const observation = eventObservation(input, recordedAt);
+    const publish = candidatePipelineEnabled() && candidateEvent(input);
+    // A5 四哈希：新建事件 content=text（null→''）、parentContent=null、version=1、at=recorded_at 的 epoch ms。
+    const eventAt = Date.parse(String(recordedAt));
+    const computed = Number.isFinite(eventAt)
+      ? computeFourHashes({ content: text == null ? '' : String(text), parentContent: null, version: 1, actor, at: eventAt })
+      : null;
+    const hashes = computed && computed.ok ? computed.hashes : null;
+    const appended = appendObservation({ eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags,
+      depth, supersedes, observation, project, taskId: links.taskId, hashes, collectType:input.type }, {
+      publish: publish ? source => publishSource(actor, channel, eventId, source) : undefined,
+      updateState: () => updateDayState(actor, channel, text, tags, recordedAt),
+    });
+    const persisted = appended && appended.hashes ? appended.hashes : hashes;
+    return { ok: true, eventId, identityKey, supersedes, linkMode: link.mode,
+      ...(persisted ? { hashes: persisted } : {}),
+      ...(publish ? {candidateAdmission: appended && appended.candidateAdmission} : {}) };
+  } catch (error) {
+    return { ok: false, code: error.code==='collect.event_conflict'?'collect.event_conflict':error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };
+  }
+}
+
+export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...event }) {
+  const digest = event.tags?.T4?.feedbackDigest;
+  if (!actor || !validNewFeedbackId(feedbackId) || !digest) return { ok:false, code:'invalid_input' };
+  const sourceKey = '||||feedback:' + hash16(feedbackId);
+  return appendFeedbackEvent({ actor, feedbackId, allowReplay, digest, recordedAt:event.recordedAt, eventId:eventIdOf(actor,sourceKey) }, () =>
+    recordEvent({ ...event, actor, channel:'feedback', sourceKey, project:[{target:'judgment', targetId:feedbackId}] }));
+}
+
+// 真删级联（施工任务书 §四）：删除某条记忆/任务/关系 →
+//   projections 反查 event_id → 墓碑（text 置 NULL + deleted_at）→ 级联删投影 → 删除动作记 system 事件
+export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit' } = {}) {
+  if (!actor || !target || targetId == null) return { ok: false, error: 'actor/target/targetId required' };
+  const removed = [];
+  try {
+    const projs = eventsForTarget(actor, target, targetId);
+    for (const p of projs) {
+      const r = deleteEvent({ actor, eventId: p.event_id, reason });
+      if (r.ok) removed.push(p.event_id);
+    }
+    // 删除动作本身记一条 system 事件（墓碑外的审计痕迹）
+    recordEvent({
+      actor, channel: 'system', occurredAt: nowIso(),
+      text: '删除：' + target + '/' + String(targetId),
+      tags: {}, depth: 'shallow', forceNew: true,
+    });
+    return { ok: true, removed };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  }
+}

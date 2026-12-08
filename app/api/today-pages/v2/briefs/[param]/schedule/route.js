@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';
 
 // OWN 写契约：PUT briefs/{param}/schedule · body {schedule:object}
 export async function PUT(request, context) {
   const { param } = await context.params;
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'invalid_json', synthetic: true }, { status: 400 }); }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const body = parsed.body;
   if (!body.schedule || typeof body.schedule !== 'object' || Array.isArray(body.schedule)) {
     return NextResponse.json({ object: 'error', code: 'invalid_schedule', message: 'schedule must be object', synthetic: true }, { status: 400 });
   }

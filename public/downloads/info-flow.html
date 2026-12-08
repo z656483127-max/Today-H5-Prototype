@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 信息流全景（20 源 → 闭环）</title>
+<style>
+:root{--bg:#0b0d12;--bg2:#11141c;--card:#161a24;--line:#242a38;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;
+--brand:#2f7bff;--ok:#2fd17c;--warn:#ffb02e;--violet:#8b5cf6;--cyan:#22d3ee;--pink:#f472b6}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--bg2:#fff;--card:#fff;--line:#e4e8f1;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;
+--brand:#0a7cff;--ok:#0f9d58;--warn:#c07800;--violet:#6d28d9;--cyan:#0891b2;--pink:#db2777}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 14px 70px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,var(--brand),var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:12px;margin-bottom:20px}
+.sub b{color:var(--ink2)}
+h2{font-size:15px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-flex;width:21px;height:21px;border-radius:6px;background:linear-gradient(135deg,var(--brand),var(--violet));color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:700;flex:none}
+/* 源卡片 */
+.srcs{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+@media(min-width:720px){.srcs{grid-template-columns:repeat(5,1fr)}}
+.sgrp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.sgrp h3{margin:0 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.sgrp .it{font-size:12px;color:var(--ink2);line-height:1.55;display:flex;gap:5px;align-items:baseline}
+.sgrp .it::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--brand);flex:none;margin-top:5px}
+.sgrp.ext .it::before{background:var(--cyan)}
+.sgrp.usr .it::before{background:var(--violet)}
+.sgrp.store .it::before{background:var(--ok)}
+.sgrp.gen .it::before{background:var(--warn)}
+.sgrp.bg .it::before{background:var(--pink)}
+/* 主链路 */
+.flow{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 12px;margin-top:6px;overflow-x:auto}
+.frow{display:flex;align-items:stretch;gap:8px;min-width:640px}
+.fcol{flex:1;min-width:120px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg2)}
+.fcol .ft{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--ink3);margin-bottom:6px}
+.fcol .fi{font-size:11.5px;color:var(--ink2);line-height:1.55}
+.fcol .fi b{color:var(--ink);font-weight:650}
+.fcol.hl{border-color:rgba(47,123,255,.4);background:linear-gradient(160deg,rgba(47,123,255,.10),transparent)}
+.farr{display:flex;align-items:center;color:var(--ink3);font-size:16px;flex:none}
+/* 闭环 */
+.loops{display:grid;gap:10px;grid-template-columns:1fr}
+@media(min-width:760px){.loops{grid-template-columns:1fr 1fr 1fr}}
+.loop{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;position:relative;overflow:hidden}
+.loop::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand)}
+.loop.r2::before{background:var(--violet)}
+.loop.b1::before{background:var(--warn)}
+.loop h3{margin:0 0 5px;font-size:13px;display:flex;align-items:center;gap:6px}
+.loop .tag{font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:rgba(47,123,255,.14);color:var(--brand)}
+.loop.r2 .tag{background:rgba(139,92,246,.15);color:var(--violet)}
+.loop.b1 .tag{background:rgba(255,176,46,.14);color:var(--warn)}
+.loop .ring{font-size:12px;color:var(--ink2);line-height:1.65;margin-top:4px}
+.loop .ring b{color:var(--ink)}
+/* 路径表 */
+.paths{display:grid;gap:7px}
+.pgroup{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+.pgroup h3{margin:0 0 6px;font-size:12.5px;display:flex;align-items:center;gap:6px}
+.pgroup h3 .dot{width:7px;height:7px;border-radius:50%;background:var(--brand)}
+.pgroup ol{margin:0;padding-left:18px}
+.pgroup li{font-size:12px;color:var(--ink2);line-height:1.75}
+.pgroup li b{color:var(--ink);font-weight:650}
+/* 图例 */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:var(--ink3)}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">信息流全景</span></h1>
+  <div class="sub">20 个信息源 → 判断 → 存储 → 更新 → 呈现 → <b>反馈闭环</b> · 2026-12-03 · HEAD 4292138</div>
+
+  <h2><span class="n">1</span>起点：20 个信息源</h2>
+  <div class="srcs">
+    <div class="sgrp ext"><h3>外部 3</h3>
+      <div class="it">天气 open-meteo</div><div class="it">资讯 RSS（少数派/36氪/知乎）</div><div class="it">语音（Qwen ASR + 火山 TTS）</div>
+    </div>
+    <div class="sgrp usr"><h3>用户 3</h3>
+      <div class="it">文字输入</div><div class="it">语音输入</div><div class="it">引导流程</div>
+    </div>
+    <div class="sgrp store"><h3>存储 6</h3>
+      <div class="it">记忆（事实/偏好/禁忌）</div><div class="it">任务</div><div class="it">关系图</div><div class="it">日历</div><div class="it">反馈/禁提</div><div class="it">场景</div>
+    </div>
+    <div class="sgrp gen"><h3>生成 5</h3>
+      <div class="it">卡片流</div><div class="it">主动开口</div><div class="it">点子库</div><div class="it">文档/可视化/技能</div><div class="it">消息历史</div>
+    </div>
+    <div class="sgrp bg"><h3>后台 3</h3>
+      <div class="it">例程（tick）</div><div class="it">夜间整备</div><div class="it">动力学信号</div>
+    </div>
+  </div>
+
+  <h2><span class="n">2</span>主链路：信息怎么流动</h2>
+  <div class="flow">
+    <div class="frow">
+      <div class="fcol"><div class="ft">L1 信息源</div><div class="fi"><b>20 源</b>进入系统</div></div>
+      <div class="farr">→</div>
+      <div class="fcol hl"><div class="ft">L2 判断</div><div class="fi">四声音 · 六缺件 · 关系代价 · 因果链 · 空白预判<br>场景/容量/情境/时机 → <b>四态决策</b></div></div>
+      <div class="farr">→</div>
+      <div class="fcol"><div class="ft">L3 存储</div><div class="fi">记忆 · 任务 · 关系 · 卡片<br>反馈 · 场景 · 例程 · 队列</div></div>
+      <div class="farr">→</div>
+      <div class="fcol"><div class="ft">L4 更新</div><div class="fi">抽取→确认 · 反馈→偏好<br>刹车 · 主动判断 · 回路</div></div>
+      <div class="farr">→</div>
+      <div class="fcol"><div class="ft">L5 呈现</div><div class="fi">对话 · 明天页 · 任务页<br>记忆页 · 动态 · 点子库 · 我的</div></div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--brand)"></i>主链路</span>
+      <span><i style="background:var(--violet)"></i>用户输入</span>
+      <span><i style="background:var(--cyan)"></i>外部源</span>
+      <span><i style="background:var(--ok)"></i>存储</span>
+      <span><i style="background:var(--warn)"></i>生成</span>
+      <span><i style="background:var(--pink)"></i>后台</span>
+    </div>
+  </div>
+
+  <h2><span class="n">3</span>三条闭环（系统动力学）</h2>
+  <div class="loops">
+    <div class="loop r1">
+      <h3>R1 信任复利 <span class="tag">增强</span></h3>
+      <div class="ring"><b>判断准</b> → 用户更愿意说 → <b>数据更多</b>（记忆/关系）→ 判断更准<br>信号：记忆确认 · 任务创建 · 对话轮次 · 主动被读</div>
+    </div>
+    <div class="loop r2">
+      <h3>R2 反馈学习 <span class="tag">增强</span></h3>
+      <div class="ring"><b>用户处置</b>（说短点/不要了/推给我）→ 偏好/反馈入库 → <b>下次判断变准</b><br>信号：反馈 · 处置 · 偏好 · 禁提</div>
+    </div>
+    <div class="loop b1">
+      <h3>B1 打扰刹车 <span class="tag">调节</span></h3>
+      <div class="ring"><b>主动多了</b> → 刹车（容量/情境/屏蔽/日上限）→ <b>打扰减少</b><br>信号：主动入队 · 用户忽略/禁提</div>
+    </div>
+  </div>
+
+  <h2><span class="n">4</span>各来源的经过路径（按源分组）</h2>
+  <div class="paths">
+    <div class="pgroup"><h3><span class="dot"></span>用户文字 / 语音</h3>
+      <ol>
+        <li>输入 → <b>L2 判断</b>（四声音/六缺件/因果链；显式任务指令直接执行）</li>
+        <li>→ LLM 真流式 → 工具（天气/资讯/建任务/文档/可视化/技能）</li>
+        <li>→ <b>L5 对话</b>（结构化呈现 + 代码折叠）→ 记忆抽取（L4）</li>
+        <li>→ 反馈闭环：对话轮次 → R1 信任信号</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--cyan)"></span>天气 / 资讯 RSS</h3>
+      <ol>
+        <li>open-meteo / 少数派·36氪·知乎 → <b>lib/sources.js</b>（L1）</li>
+        <li>→ 工具：天气→对话回答；资讯→<b>动态页 12 条</b>（x9feed.json）</li>
+        <li>→ 卡片/对话呈现</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--ok)"></span>记忆</h3>
+      <ol>
+        <li>对话 → 抽取（规则+模型）→ 候选 → <b>用户确认</b> → 入库（L3）</li>
+        <li>→ 注入对话（R 检索）→ 影响判断（"芒果过敏→别点这个"）</li>
+        <li>→ 纠正/禁提 → 反馈闭环（R2）</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--ok)"></span>任务</h3>
+      <ol>
+        <li>对话明确指令 → <b>task_create</b> → 任务库（L3）</li>
+        <li>→ 明天页卡片（判断四态 + 事实块）→ 四堆处置</li>
+        <li>→ 处置落库（wake/defer/dismiss）→ 反馈闭环（R2）+ 刹车（B1）</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--cyan)"></span>日历 / 场景</h3>
+      <ol>
+        <li>日历（3 条）→ 判断（容量/情境）；场景手动切换 → <b>applyScene</b></li>
+        <li>→ 通勤：一句话（give_brief）；休息：压后（later）</li>
+        <li>→ 卡片形态变化（用户能感知"你此刻在通勤"）</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--ok)"></span>关系图</h3>
+      <ol>
+        <li>对话 → 关系抽取（我爸/王总/客户）→ 关系图（core/peripheral）</li>
+        <li>→ relationCost（说多/说少）→ 影响主动开口尺度</li>
+        <li>（注意：feed 判断链目前还没读关系——已知偏移）</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--pink)"></span>例程（后台60s）/ 心跳（打开App触发）</h3>
+      <ol>
+        <li>tick（每 60 秒）→ 例程到点 → 建任务/提醒（L4→L3）</li>
+        <li>心跳 → evaluateProactive（到期/重要记忆/任务卡住）→ 主动队列</li>
+        <li>→ 明天页「我注意到…」卡 → 用户读 → R1 信任信号</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--warn)"></span>点子库 / 文档 / 可视化</h3>
+      <ol>
+        <li>点子库：记忆/任务/称呼 → LLM 生成建议（禁提过滤）</li>
+        <li>文档/可视化：对话工具 → generate_document / generate_visual_page</li>
+        <li>→ 下载 / 打开链接（不贴源码）</li>
+      </ol>
+    </div>
+    <div class="pgroup"><h3><span class="dot" style="background:var(--brand)"></span>反馈闭环（把所有源串起来）</h3>
+      <ol>
+        <li>用户处置/反馈 → <b>feedback / preferences</b>（L3）</li>
+        <li>→ 下次判断读偏好（"说短点→以后都短"）</li>
+        <li>→ 禁提 → 全模块屏蔽（对话/feed/点子库/动态）</li>
+        <li>→ 动力学信号累积（R1/R2/B1）</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2><span class="n">5</span>当前链路健康度</h2>
+  <div class="pgroup">
+    <div class="ring" style="font-size:12.5px;color:var(--ink2);line-height:2">
+      ✅ 全局回归 <b>13/13</b>（登录/feed/对话/记忆/任务/建任务/技能/定时/偏好/洞察/关系/全景/动态）<br>
+      ✅ 对话矩阵 <b>7/7</b>（闲聊/建任务/产出类缺信息/产出类信息全/问原因/带时间/简单提问）<br>
+      ✅ 前端交互闭环（点选项→填输入→发送→回复）<br>
+      ✅ archtest <b>24/40 · 35/56</b>（分层未偏）<br>
+      ✅ 三条闭环信号已见累积（trust=1 · learning=2 · brake=9）<br>
+      🟡 已知偏移：关系代价未进 feed 判断链；空白预判仅夜间；<b>例程 0 实例（机制在）</b><br>
+      📌 数据口径：资讯页面显示 12 条/账号（库累计 84 条多账号）；例程 /api 0 条；夜间整备跑过 1 次（非当前账号）
+    </div>
+  </div>
+
+  <div class="foot">
+    Tomorrow · 内测版 · 信息流全景 · 2026-12-03<br>
+    数据源：view-data（24 文件）+ 外部 API/RSS + 语音链路 · 详细架构见 SYSTEM-OVERVIEW / DESIGN-DECISIONS
+  </div>
+</div>
+</body>
+</html>

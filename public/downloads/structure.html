@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 结构化信息流（层级编号版）</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;--card2:#0f131a;
+--a:#2f7bff;--b:#8b5cf6;--c:#2fd17c;--d:#ffb02e;--e:#22d3ee;--f:#f472b6;--g:#94a3b8}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;--card2:#f8f9fc;
+--a:#0a7cff;--b:#6d28d9;--c:#0f9d58;--d:#c07800;--e:#0891b2;--f:#db2777;--g:#64748b}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:13px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:18px 12px 60px}
+h1{font-size:21px;margin:0 0 3px;letter-spacing:-.02em;font-weight:800}
+h1 .g{background:linear-gradient(90deg,var(--a),var(--b),var(--e));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:11.5px;margin-bottom:16px}
+/* 层 */
+.layer{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden}
+.layer-h{display:flex;align-items:center;gap:9px;padding:12px 15px;border-bottom:1px solid var(--line);background:var(--card2)}
+.layer-h .lid{flex:none;width:52px;font-weight:800;font-size:12px;color:#fff;text-align:center;padding:4px 0;border-radius:7px}
+.layer-h h2{margin:0;font-size:14.5px;font-weight:750;letter-spacing:-.01em}
+.layer-h .cnt{font-size:11px;color:var(--ink3);margin-left:auto}
+.layer-body{padding:0}
+/* 表 */
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{text-align:left;color:var(--ink3);font-weight:700;font-size:10px;letter-spacing:.04em;padding:7px 10px;border-bottom:1px solid var(--line);background:var(--card2);white-space:nowrap;position:sticky;top:0}
+td{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--ink2);vertical-align:top;line-height:1.5}
+td:first-child{color:var(--ink3);font-family:ui-monospace,Menlo,monospace;font-size:10.5px;white-space:nowrap;font-weight:600}
+td b{color:var(--ink);font-weight:650}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(47,123,255,.04)}
+/* 状态 */
+.s{font-size:10px;font-weight:800;padding:1px 7px;border-radius:99px;white-space:nowrap;display:inline-block}
+.s.ok{background:rgba(47,209,124,.14);color:var(--c)}
+.s.warn{background:rgba(255,176,46,.14);color:var(--d)}
+.s.off{background:rgba(108,118,144,.18);color:var(--ink3)}
+.s.info{background:rgba(47,123,255,.14);color:var(--a)}
+/* 树状缩进 */
+.tree{list-style:none;margin:0;padding:0}
+.tree li{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);font-size:11.5px;display:flex;align-items:baseline;gap:8px}
+.tree li .id{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;color:var(--ink3);font-weight:600;flex:none;min-width:46px}
+.tree li .nm{color:var(--ink);font-weight:600}
+.tree li .ds{color:var(--ink3);font-size:11px;flex:1}
+.tree li .st{flex:none}
+.l1 li{padding-left:12px}.l1{background:var(--card2);border-radius:8px;padding:4px 12px;margin:2px 10px}
+/* 概览 */
+.overview{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+@media(min-width:760px){.overview{grid-template-columns:repeat(6,1fr)}}
+.ov{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px;position:relative;overflow:hidden}
+.ov::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--a)}
+.ov:nth-child(2)::before{background:var(--b)}.ov:nth-child(3)::before{background:var(--c)}
+.ov:nth-child(4)::before{background:var(--d)}.ov:nth-child(5)::before{background:var(--e)}.ov:nth-child(6)::before{background:var(--f)}
+.ov .n{font-size:19px;font-weight:800;color:var(--ink);line-height:1.2}
+.ov .t{font-size:10.5px;color:var(--ink3);margin-top:1px}
+.foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);line-height:1.9}
+.foot b{color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">结构化信息流</span>（层级编号版）</h1>
+  <div class="sub">L1 信息源 → L2 判断 → L2.5 分叉 → L3 动作 → L4 存储 → L5 呈现 → L6 回路 · 每个节点可编号索引 · 2026-12-03 实测</div>
+
+  <!-- 概览 -->
+  <div class="overview">
+    <div class="ov"><div class="n">20</div><div class="t">L1 信息源</div></div>
+    <div class="ov"><div class="n">5</div><div class="t">L2 判断单元</div></div>
+    <div class="ov"><div class="n">5</div><div class="t">L2.5 分叉去向</div></div>
+    <div class="ov"><div class="n">16</div><div class="t">L3 动作</div></div>
+    <div class="ov"><div class="n">13</div><div class="t">L4 存储文件</div></div>
+    <div class="ov"><div class="n">11 + 3</div><div class="t">L5 呈现 / L6 回路</div></div>
+  </div>
+
+  <!-- L1 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--e)">L1</span><h2>信息源（从哪知道事）</h2><span class="cnt">20 个</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>名称</th><th>类型</th><th>状态</th></tr>
+      <tr><td>L1.1.1</td><td><b>天气 open-meteo</b></td><td>外部 · 实时 API</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.1.2</td><td><b>资讯 RSS</b></td><td>外部 · 少数派/36氪/知乎</td><td><span class="s ok">真实（12/账号）</span></td></tr>
+      <tr><td>L1.1.3</td><td><b>语音 ASR+TTS</b></td><td>外部 · Qwen/火山（8091 在跑）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.2.1</td><td><b>文字输入</b></td><td>用户 · 对话输入框</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.2.2</td><td><b>语音输入</b></td><td>用户 · 点麦克风说</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.2.3</td><td><b>引导流程</b></td><td>用户 · 首次称呼/盯的事</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.3.1</td><td><b>记忆</b></td><td>存储 · 事实/偏好/禁忌</td><td><span class="s ok">memory.json 40KB</span></td></tr>
+      <tr><td>L1.3.2</td><td><b>任务</b></td><td>存储 · 状态机</td><td><span class="s ok">app.sqlite 780KB</span></td></tr>
+      <tr><td>L1.3.3</td><td><b>关系图</b></td><td>存储 · core/peripheral</td><td><span class="s ok">relations.json 2KB</span></td></tr>
+      <tr><td>L1.3.4</td><td><b>日历</b></td><td>存储 · 日程</td><td><span class="s ok">calendar.json 3 条</span></td></tr>
+      <tr><td>L1.3.5</td><td><b>反馈/禁提</b></td><td>存储 · 偏好/屏蔽</td><td><span class="s ok">suppression 3.4KB</span></td></tr>
+      <tr><td>L1.3.6</td><td><b>场景</b></td><td>存储 · 工作/通勤/居家/休息</td><td><span class="s ok">scene-state</span></td></tr>
+      <tr><td>L1.4.1</td><td><b>卡片流</b></td><td>生成 · 判断输出</td><td><span class="s ok">feed 2 张</span></td></tr>
+      <tr><td>L1.4.2</td><td><b>主动开口</b></td><td>生成 · 心跳判断</td><td><span class="s ok">队列 44KB</span></td></tr>
+      <tr><td>L1.4.3</td><td><b>点子库</b></td><td>生成 · LLM 建议</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.4.4</td><td><b>文档/可视化</b></td><td>生成 · 工具输出</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L1.4.5</td><td><b>消息历史</b></td><td>生成 · 对话记录</td><td><span class="s ok">messages.json</span></td></tr>
+      <tr><td>L1.5.1</td><td><b>例程 tick</b></td><td>后台 · 每 60 秒</td><td><span class="s warn">机制在·0 实例</span></td></tr>
+      <tr><td>L1.5.2</td><td><b>夜间整备</b></td><td>后台 · 空白预判</td><td><span class="s warn">跑过 1 次·0 产物</span></td></tr>
+      <tr><td>L1.5.3</td><td><b>动力学信号</b></td><td>后台 · R1/R2/B1</td><td><span class="s warn">只记录·无消费</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L2 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--a)">L2</span><h2>判断（开口前先想清楚）</h2><span class="cnt">5 单元</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>单元</th><th>输入</th><th>规则</th><th>输出</th><th>接线状态</th></tr>
+      <tr><td>L2.1</td><td><b>四声音</b><br>听你状态</td><td>本轮原话 ≤2000 字 + 上下文</td><td>正则扫 aware/clear/social；emotional 由短句+强烈词触发；≥2 命中放弃规则</td><td>{voices,confidence} → 回复策略</td><td><span class="s ok">规则已接</span> <span class="s warn">模型未接</span></td></tr>
+      <tr><td>L2.2</td><td><b>六缺件</b><br>你说全了没</td><td>用户原话 + 任务上下文</td><td>任务请求判断→逐槽 pending/answered；>2000 字 fail-closed；产出类收窄</td><td>gaps/questions(≤3) → 选择题卡</td><td><span class="s ok">今天接·实测</span></td></tr>
+      <tr><td>L2.3</td><td><b>关系代价</b><br>啥事多重要</td><td>文本 + 场景 + 关系节点</td><td>四类代价表（家庭/商务/心情/未知）；多类冲突=unknown；basis 必写</td><td>{stance,say_more/think/say_less}</td><td><span class="s ok">推送已接</span> <span class="s warn">feed 未接</span></td></tr>
+      <tr><td>L2.4</td><td><b>因果链</b><br>凭啥这么说</td><td>恰好 3 个观察点{id,维度,时间戳,文本,linkedFrom}</td><td>严格递增 + ≥2 维度 + 链式关联；不足降级</td><td>{chain,wording} 可核对序列</td><td><span class="s ok">已接 reply.js:123</span></td></tr>
+      <tr><td>L2.5</td><td><b>空白预判</b><br>中间发生了啥</td><td>同一天早晚两个观测点</td><td>≥2 类信号；before&lt;after；写「（我猜）…待核对」</td><td>inferred 事实（次日过期）</td><td><span class="s warn">夜间·0 产物</span></td></tr>
+      <tr><td>L2.6</td><td><b>场景/容量</b><br>什么时候给</td><td>场景+容量+情境+时机</td><td>通勤→give_brief；休息→later</td><td>四态决策：now/short/later/skip</td><td><span class="s ok">applyScene 已接</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L2.5 分叉 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--b)">L2.5</span><h2>分叉（判断后往哪走）</h2><span class="cnt">5 条去向</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>去向</th><th>触发</th><th>处理</th><th>落到</th><th>代码</th></tr>
+      <tr><td>L2.5.1</td><td><b>① 直接回答</b></td><td>信息够 + 不需要动作</td><td>LLM 真流式 → SSE</td><td>L5 对话（结构化呈现）</td><td>generateReply→visibleAnswer</td></tr>
+      <tr><td>L2.5.2</td><td><b>② 记下来</b></td><td>值得记（事实/偏好/禁忌/任务/关系）</td><td>extractFacts → 候选入队</td><td>L4 存储（候选/任务/关系）</td><td>admission.js:21/32/36</td></tr>
+      <tr><td>L2.5.3</td><td><b>③ 要做点事</b></td><td>需要动作不是回答</td><td>调工具/生成文档/执行技能</td><td>结果 → 存储或呈现</td><td>runTools→executeTool</td></tr>
+      <tr><td>L2.5.4</td><td><b>④ 该说/该提醒</b></td><td>现在不该说（时机/容量）</td><td>主动队列 / 例程 tick</td><td>明天页「我注意到…」</td><td>evaluateProactive→enqueue</td></tr>
+      <tr><td>L2.5.5</td><td><b>⑤ 先不给</b></td><td>时机/容量不对</td><td>压下（留痕·可唤醒）</td><td>L4 暂存（九态 deliveryState）</td><td>judge4 later + 刹车</td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L3 动作 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--d)">L3</span><h2>动作 / 工作环节（做点事）</h2><span class="cnt">16 个</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>动作</th><th>真实函数</th><th>文件</th><th>状态</th></tr>
+      <tr><td>L3.1</td><td><b>天气查询</b></td><td>executeTool → getWeather</td><td>lib/sources.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.2</td><td><b>资讯搜索</b></td><td>executeTool → getNews</td><td>lib/sources.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.3</td><td><b>建任务</b></td><td>task_create → ctx.createTask</td><td>lib/tools.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.4</td><td><b>生成文档</b></td><td>generateDocument（pptx/xlsx/pdf/docx）</td><td>documents/service.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.5</td><td><b>生成可视化</b></td><td>generateVisual（H5 数据页）</td><td>documents/htmlVisual.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.6</td><td><b>技能执行</b></td><td>executeSkill（6 个技能）</td><td>lib/skills.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.7</td><td><b>主动判断</b></td><td>evaluateProactive（到期/记忆/卡住）</td><td>proactiveSpeak.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.8</td><td><b>主动入队</b></td><td>enqueueProactive</td><td>proactiveQueue.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.9</td><td><b>例程执行</b></td><td>routines service（claim→执行）</td><td>routines/service.js</td><td><span class="s warn">0 实例</span></td></tr>
+      <tr><td>L3.10</td><td><b>记忆抽取</b></td><td>extractFacts（规则+模型）</td><td>memoryExtract.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.11</td><td><b>关系抽取</b></td><td>extractRelations</td><td>extractStore.js</td><td><span class="s ok">今天接·实测</span></td></tr>
+      <tr><td>L3.12</td><td><b>刹车判断</b></td><td>reviewNotificationBrake</td><td>brakePolicy.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.13</td><td><b>场景变换</b></td><td>applyScene</td><td>contracts/scenes.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.14</td><td><b>四态判断</b></td><td>judge4</td><td>judge4.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.15</td><td><b>任务处置</b></td><td>applyDisposition（complete/defer/restore）</td><td>taskDisposition.js</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L3.16</td><td><b>主动展示</b></td><td>listProactive</td><td>proactiveQueue.js</td><td><span class="s ok">真实</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L4 存储 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--c)">L4</span><h2>存储（动作落点 · 下次判断输入）</h2><span class="cnt">13 个文件</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>文件</th><th>内容</th><th>大小/条数</th><th>下次判断用</th></tr>
+      <tr><td>L4.1</td><td><b>memory.json</b></td><td>记忆（事实/偏好/禁忌）</td><td>40KB · 21 条（beta05 12）</td><td>注入对话 ✅</td></tr>
+      <tr><td>L4.2</td><td><b>extract-pending.json</b></td><td>记忆候选（待确认）</td><td>13KB</td><td>确认后进 L4.1</td></tr>
+      <tr><td>L4.3</td><td><b>app.sqlite</b></td><td>任务（状态机）</td><td>780KB · 15 条</td><td>明天页判断 ✅</td></tr>
+      <tr><td>L4.4</td><td><b>relations.json</b></td><td>关系图（core/peripheral）</td><td>2KB · 7 条（beta05 4）</td><td>关系代价 ✅</td></tr>
+      <tr><td>L4.5</td><td><b>app.db.json</b></td><td>卡片/批次/反馈</td><td>56KB</td><td>处置→偏好 ✅</td></tr>
+      <tr><td>L4.6</td><td><b>scene-state.json</b></td><td>当前场景</td><td>0.5KB</td><td>applyScene ✅</td></tr>
+      <tr><td>L4.7</td><td><b>routines.json</b></td><td>例程（定时任务）</td><td><b class="s warn">不存在 · 0 实例</b></td><td>到点执行（待建）</td></tr>
+      <tr><td>L4.8</td><td><b>proactive-queue.json</b></td><td>主动队列（24h TTL·幂等）</td><td>44KB</td><td>明天页展示 ✅</td></tr>
+      <tr><td>L4.9</td><td><b>dynamics-state.json</b></td><td>动力学信号 R1/R2/B1</td><td>0.2KB · trust1/learn2/brake9</td><td><span class="s warn">只记录·无消费</span></td></tr>
+      <tr><td>L4.10</td><td><b>suppression-rules.json</b></td><td>禁提规则</td><td>3.4KB</td><td>全模块屏蔽 ✅</td></tr>
+      <tr><td>L4.11</td><td><b>calendar.json</b></td><td>日程</td><td>1.4KB · 3 条</td><td>容量判断 ✅</td></tr>
+      <tr><td>L4.12</td><td><b>x9feed.json</b></td><td>资讯缓存</td><td>66KB · 12/账号（库 84）</td><td>动态页 ✅</td></tr>
+      <tr><td>L4.13</td><td><b>messages.json</b></td><td>消息历史</td><td>185KB</td><td>对话上下文 ✅</td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L5 呈现 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--e)">L5</span><h2>呈现（给你看什么）</h2><span class="cnt">11 个面</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>页面/面</th><th>内容</th><th>状态</th></tr>
+      <tr><td>L5.1</td><td><b>对话</b></td><td>真流式 + 结构化呈现 + 代码折叠 + 澄清选项卡（今天接）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.2</td><td><b>明天页</b></td><td>卡片流 + 事实块 + 四堆处置 + 「我注意到」+ 实时组件</td><td><span class="s ok">真实</span> <span class="s warn">实时组件无单测</span></td></tr>
+      <tr><td>L5.3</td><td><b>任务页</b></td><td>任务卡片（状态/相对时间/快捷操作/详情）</td><td><span class="s ok">真实</span> <span class="s warn">无单测</span></td></tr>
+      <tr><td>L5.4</td><td><b>记忆页</b></td><td>候选/确认/纠正/禁提恢复</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.5</td><td><b>动态</b></td><td>12 条资讯/账号（真实 RSS）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.6</td><td><b>点子库</b></td><td>LLM 建议（禁提过滤）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.7</td><td><b>我的</b></td><td>设置/偏好（4 行 + 更多设置）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.8</td><td><b>语音</b></td><td>连续对话（2 秒静默/指令词）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.9</td><td><b>文档</b></td><td>pptx/xlsx/pdf/docx 生成 + 下载</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.10</td><td><b>可视化 H5</b></td><td>零依赖数据页 + 链接</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>L5.11</td><td><b>洞察/全景</b></td><td>次级数据页</td><td><span class="s ok">真实</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L6 回路 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:var(--f)">L6</span><h2>回路（为什么会变化 / 真实状态）</h2><span class="cnt">3 条</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>回路</th><th>机制</th><th>真实信号值</th><th>状态</th></tr>
+      <tr><td>L6.1</td><td><b>R1 信任复利</b></td><td>判断准 → 你更愿说 → 数据多 → 更准</td><td>trust.memoryConfirmed=1</td><td><span class="s warn">只记录·数据增长→判断增强未实现</span></td></tr>
+      <tr><td>L6.2</td><td><b>R2 反馈学习</b></td><td>说"说短点/不要了" → 偏好入库 → 下次按你的来</td><td>learning.feedback=1 / disposition=1</td><td><span class="s ok">偏好链路实测真实</span> <span class="s warn">dynamics 信号未消费</span></td></tr>
+      <tr><td>L6.3</td><td><b>B1 打扰刹车</b></td><td>主动多 → 刹车 → 打扰少</td><td>brake.proactiveQueued=9</td><td><span class="s warn">只记录·降频未实现</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L0 模型/外部 AI -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:#0ea5e9">L0</span><h2>模型 / 外部 AI 服务（不同模型）</h2><span class="cnt">8 个</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>模型/服务</th><th>用途</th><th>配置</th><th>状态</th></tr>
+      <tr><td>M1</td><td><b>DeepSeek deepseek-chat</b></td><td>主对话（真流式/思考模式）</td><td>temp 0.6 · thinking=1 · effort=high</td><td><span class="s ok">生产</span></td></tr>
+      <tr><td>M2</td><td><b>detectVoice 模型路径</b></td><td>四声音（模型判定）</td><td>voiceDetect.js</td><td><span class="s warn">已实现未接线</span></td></tr>
+      <tr><td>M3</td><td><b>detectGaps 模型路径</b></td><td>六缺件（模型同意缺件）</td><td>gapDetect.js</td><td><span class="s warn">已实现未接线</span></td></tr>
+      <tr><td>M4</td><td><b>memoryExtract LLM 模式</b></td><td>记忆抽取（模型通道）</td><td>memoryExtract.js（规则优先）</td><td><span class="s ok">备用</span></td></tr>
+      <tr><td>M5</td><td><b>x9Ideas LLM</b></td><td>点子库建议生成</td><td>application/x9Ideas.js</td><td><span class="s ok">生产</span></td></tr>
+      <tr><td>M6</td><td><b>Tavily API</b></td><td>网络搜索工具</td><td>TAVILY_API_KEY</td><td><span class="s ok">已配置</span></td></tr>
+      <tr><td>M7</td><td><b>Qwen ASR</b></td><td>语音转写</td><td>DASHSCOPE_API_KEY · 8091</td><td><span class="s ok">生产</span></td></tr>
+      <tr><td>M8</td><td><b>火山 TTS</b></td><td>语音合成</td><td>seed-tts-2.0 · zh_female_xiaohe</td><td><span class="s ok">生产</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L7 支撑系统 -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:#64748b">L7</span><h2>支撑系统（不是信息流，但运行必需）</h2><span class="cnt">8 项</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>项</th><th>作用</th><th>状态</th></tr>
+      <tr><td>S1</td><td><b>登录/鉴权</b></td><td>cookie tomorrow_session + CSRF + 5 账号隔离</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>S2</td><td><b>管理后台</b></td><td>/admin 登录（admin 账号）</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>S3</td><td><b>定时器</b></td><td>routines-tick.ps1 每 60 秒（例程 tick）</td><td><span class="s warn">进程在·0 例程</span></td></tr>
+      <tr><td>S4</td><td><b>每日备份</b></td><td>backup.ps1 04:00（保留 20 份）</td><td><span class="s ok">计划任务</span></td></tr>
+      <tr><td>S5</td><td><b>公网隧道</b></td><td>cpolar → 31529052.r3.cpolar.cn</td><td><span class="s ok">真实</span></td></tr>
+      <tr><td>S6</td><td><b>推送订阅</b></td><td>Web Push（push-subscriptions.json）</td><td><span class="s warn">未实现（空文件）</span></td></tr>
+      <tr><td>S7</td><td><b>分享</b></td><td>卡片/页面分享</td><td><span class="s off">未实现</span></td></tr>
+      <tr><td>S8</td><td><b>错误处理/日志</b></td><td>view-out.log / view-err.log / logActivity</td><td><span class="s ok">真实</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <!-- L8 开发期 Agent（不是运行时，是交付资产） -->
+  <div class="layer">
+    <div class="layer-h"><span class="lid" style="background:#a855f7">L8</span><h2>开发期 Agent 分工（交付资产，非运行时）</h2><span class="cnt">4 组</span></div>
+    <div class="layer-body">
+    <table>
+      <tr><th>编号</th><th>Agent</th><th>交付内容</th><th>状态</th></tr>
+      <tr><td>A1</td><td><b>agent-32</b></td><td>定时任务/例程（11/11 单测）+ 6 技能（15/15 单测）</td><td><span class="s ok">已交付</span></td></tr>
+      <tr><td>A2</td><td><b>agent-33</b></td><td>实时组件（30s 更新/隐藏暂停）+ 任务卡片（Playwright 实测）</td><td><span class="s ok">已交付</span></td></tr>
+      <tr><td>A3</td><td><b>agent-34</b></td><td>Today 基准（STANDARD.md §1-4 + GAP.md 七重点）</td><td><span class="s ok">已交付</span></td></tr>
+      <tr><td>A4</td><td><b>复盘 Agents</b></td><td>12 个并行复盘 + 客观审视员（发现 13 处不一致）</td><td><span class="s ok">已交付</span></td></tr>
+    </table>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>读法</b>：L1→L2→L2.5→L3→L4→L5 是纵向主链；L4 存储回流到 L2 判断（下次输入）；L6 三条回路横跨全链。<br>
+    <b>状态图例</b>：<span class="s ok">绿=真实</span> <span class="s warn">橙=机制在但未完全生效/0实例</span> <span class="s off">灰=不启用</span><br>
+    <b>数据快照（2026-12-03 实测）</b>：feed 2 · 任务 15 · 例程 0 · 记忆 21（beta05 12）· 关系 7（beta05 4）· 资讯 12/账号（库 84）· 主动队列 44KB · trust=1 learning=2 brake=9 · 回归 13/13 · archtest 24/40·35/56<br>
+    Tomorrow 内测版 · 每个编号可对应代码实体 · 详见 REAL-CHAIN.md
+  </div>
+</div>
+</body>
+</html>

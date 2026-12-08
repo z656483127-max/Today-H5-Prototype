@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +22,9 @@ export async function GET(request) {
   return NextResponse.json({ object: 'list', data: items, nextCursor: null, hasMore: false });
 }
 export async function POST(request) {
-  let body = {};
-  try { body = await request.json(); } catch (e) { return NextResponse.json({ object: 'error', code: 'invalid_json', synthetic: true }, { status: 400 }); }
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const body = parsed.body;
   const err = validate(body);
   if (err) return NextResponse.json({ object: 'error', code: 'invalid_object_feedback', message: err, synthetic: true }, { status: 400 });
   const r = store.objectFeedbacks.create({ objectType: body.objectType, objectId: body.objectId, rating: body.rating ?? null, labels: body.labels || [], note: body.note ?? null });

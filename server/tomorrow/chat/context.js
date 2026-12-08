@@ -1,0 +1,232 @@
+import { storeForOwner } from '../authn/ownerStore.js';
+import { createMemoryStore, tokenizeCjkBigrams } from '../memory.js';
+import { injectableFacts } from '../memory/extractConfirmation.js';
+import { residentOf } from '../memory/tier.js';
+import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from '../memory/inject.js';
+import { retrieveMemory } from '../memory/retrieve.js';
+import { listEventsFor } from '../discovery/eventReader.js';
+import { createRelationStore } from '../relationGraph.js';
+import { getPersona } from '../persona.js';
+import { prepareReply } from './reply.js';
+import { modelNowText } from '../businessDay.js';
+import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
+import { isOpenTask } from '../taskOpen.js';
+import { taskSalience, rankBySalience } from '../taskSalience.js';
+import { localTimeText, businessDayKey } from '../businessDay.js';
+import { createMessageStore } from '../messageStore.js';
+import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
+
+function readOwnerUserName(actor) {
+  try {
+    const prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor) || [];
+    for (const p of prefs) {
+      const m = /^称呼：(.+)$/.exec(String(p.text || '').trim());
+      if (m && m[1].trim()) return m[1].trim();
+    }
+  } catch (_) { /* 偏好读失败只影响称呼，退回 '你' */ }
+  return '你';
+}
+
+// O17 助手人格：助手自称名从 persona 域读（仅用户确认起名后落库）；未起名/读失败退回 'Tomorrow'。
+function readAgentPersonaName(actor) {
+  try {
+    const p = getPersona(storeForOwner(actor), actor);
+    if (p && p.ok && p.persona && p.persona.name) return p.persona.name;
+  } catch (_) { /* 人格读取失败只影响助手自称名，退回默认 */ }
+  return 'Tomorrow';
+}
+
+// P0-1 接线：用户选的 4 档 style（persona 域，已落库）读入 reply 动态段。
+// 读失败/无记录/空值 → null（reply 侧 personaStyleSegment fail-closed 不注入），风格读取不影响其他链路段。
+function readOwnerPersonaStyle(actor) {
+  try {
+    const p = getPersona(storeForOwner(actor), actor);
+    if (p && p.ok && p.persona && typeof p.persona.style === 'string' && p.persona.style) return p.persona.style;
+  } catch (_) { /* 人格读取失败只影响风格段，退回不注入 */ }
+  return null;
+}
+
+// 内容检索的停用二元组：问句骨架词，单靠它们重合不算相关
+const CONTENT_STOP = new Set(['什么', '怎么', '一下', '可以', '我的', '你的', '现在', '今天', '明天', '帮我', '给我', '有没', '没有',
+  '一个', '这个', '那个', '还有', '我们', '你们', '他们', '的话', '是不', '不是', '吗吧', '一点', '点啥', '干点', '推荐', '觉得']);
+
+function loadOwnerMemories(actor, userText) {
+  try {
+    const mem = createMemoryStore();
+    const g = mem.list({ actor, scope: 'global' });
+    if (!g.ok) return null;
+    // 完整 fact（含 subject/certainty 新坐标，旧数据缺省 self/stated）
+    const facts = injectableFacts(actor, g.items);
+    // 按需检索（R1-R5）：主题键 + 关系人名
+    let personNames = [];
+    try {
+      const rs = createRelationStore();
+      const g = rs.grouped(actor);
+      for (const depth of Object.keys(g.groups || {})) {
+        for (const e of (g.groups[depth] || [])) {
+          [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
+        }
+      }
+    } catch (_) {}
+    // G4 消费侧（多 agent C 接力）：读历史「检索命中」事件 → 被检索的 fact 排到其主题组最前（「最近被用到」）
+    let retrievalTexts = [];
+    try {
+      const evs = listEventsFor(actor, { limit: 60 });
+      for (const e of evs) {
+        if (e && e.channel === 'system' && e.text && e.text.indexOf('检索命中：') === 0) {
+          retrievalTexts.push(...parseRetrievalFactIds(e.text));
+        }
+      }
+    } catch(_) {}
+    const index = buildIndexSection(facts, { retrievalTexts });
+    // M5b 内容检索（cc 2026-12-06，Today「检索式注入」：常驻有限、细节需要时再检索）：
+    // R1 只认主题/人物键，全局事实大多没有主题 → 常驻挤不下的几百条只剩「共 N 条」一行、问到也翻不出来。
+    // 用记忆库自带的 FTS 检索按这句话的内容取回最相关的几条（只收真有词面重合的，非命中兜底不收）。
+    let contentHits = [];
+    try {
+      const q = String(userText || '').slice(0, 200);
+      const qt = new Set(tokenizeCjkBigrams(q).filter((t) => t.length >= 2 && !CONTENT_STOP.has(t)));
+      if (qt.size) {
+        const found = mem.search({ actor, scope: 'global', q, limit: 12 });
+        const allowed = new Set(facts.map((f) => f.factId));
+        if (found.ok) contentHits = found.items.filter((f) => allowed.has(f.factId) &&
+          tokenizeCjkBigrams(f.text).some((t) => qt.has(t))).slice(0, 5);
+      }
+    } catch (_) { contentHits = []; }
+    const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted, contentHits });
+    return assembleSystemDynamic({
+      residents: residentOf(facts),
+      allFacts: facts,
+      retrieved: ret.items,
+      reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
+      // 括号里的时区只是计时口径（DSH 时间规则），不是他所在城市——编造判官真机抓到模型据此说「按上海这个点」（cc 2026-12-07）
+      nowText: modelNowText() + ' 时区只用于计时，不代表他在哪个城市',
+      userName: readOwnerUserName(actor),
+      agentName: readAgentPersonaName(actor),
+      index,
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+// 11b QA 卡 v2：已答/跳过提问 → 系统提示段（协议第五节 1）。
+// answered：用户已回答你的提问：「T」→ L（选项）；补充：X。
+// skipped：用户跳过了：「T」，不要再追问同一件事
+// 只注入 askStore 内容，不改消息本身；读失败/开关关 → null（不影响对话）。
+export function askContextText(records) {
+  const lines = [];
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!r || !r.ask || !Array.isArray(r.ask.questions) || !r.ask.questions.length) continue;
+    const title = String(r.ask.questions[0].title || '');
+    if (!title) continue;
+    if (r.status === 'skipped') {
+      lines.push('用户跳过了：「' + title + '」，不要再追问同一件事');
+      continue;
+    }
+    if (r.status !== 'answered') continue;
+    const q = r.ask.questions[0];
+    const ans = (Array.isArray(r.answers) ? r.answers : []).find((a) => a && a.qid === q.qid) || null;
+    if (!ans) continue;
+    const labels = (Array.isArray(ans.optionIds) ? ans.optionIds : [])
+      .map((id) => { const o = (Array.isArray(q.options) ? q.options : []).find((x) => x.id === id); return o ? o.label : id; });
+    let main = '';
+    if (labels.length) main = labels.join('、') + '（选项）';
+    else if (typeof ans.other === 'string' && ans.other) main = ans.other + '（补充）';
+    else if (typeof ans.text === 'string' && ans.text) main = ans.text + '（文字回答）';
+    else if (typeof ans.time === 'string' && ans.time) main = ans.time + '（时间）';
+    if (!main) continue;
+    const other = (typeof ans.other === 'string' && ans.other && labels.length) ? '；补充：' + ans.other + '。' : '。';
+    lines.push('用户已回答你的提问：「' + title + '」→ ' + main + other);
+  }
+  return lines.join('\n');
+}
+
+function loadOwnerAskContext(actor, conversationId) {
+  if (!conversationId || !qaCardV2Enabled()) return null;
+  try {
+    const store = createAskStore({ filePath: asksStorePath() });
+    const r = store.recentResolved({ actor, conversationId, limit: ASK_CONTEXT_LIMIT });
+    if (!r.ok || !r.items.length) return null;
+    return askContextText(r.items.slice().reverse());
+  } catch (_) { /* 提问记录读失败只影响注入，不阻断对话 */ }
+  return null;
+}
+
+// 对话出口的任务视图（cc 2026-12-06 全链审计）：任务存储里有、对话里看不到 = 断点——新开对话问
+// "我明天要做什么"，助手只能说"看不到你的任务清单"。这里给最多 8 条未完成任务，只读；改/删仍走任务页。
+// 排序与标注用任务显著度（taskSalience，与今天卡片同一口径）：今天的、过期没办的在前并标「已过期 N 天」；
+// 到点类过了标「已过去」；很久没动静的不逐条列，只报件数（不删，任务页都在）——此前按截止先后排，三周前的面试排第一。
+// 读失败 = 不注入（不影响对话）。
+export const TASK_CONTEXT_LIMIT = 8;
+// 真机交叉验证（cc 2026-12-06）：只给「已过期 9 天一直没动静」，模型照样当成最急的催——分寸要写在行内
+const CHAT_HINT = { confirm: '多半已办完，问一句办了没，别催', review: '最多问一句结果，别当待办' };
+// 真机交叉验证（cc 2026-12-06）：只给「12-09 21:00」，模型把后天的吃药说成「今晚」——相对日写在行内，别让模型自己算
+const REL_DAY = { '-1': '昨天', 0: '今天', 1: '明天', 2: '后天' };
+function relativeDay(dueMs, nowMs) {
+  const dayNo = (ms) => Date.parse(businessDayKey(ms) + 'T00:00:00Z') / 86400e3;
+  const d = Math.round(dayNo(dueMs) - dayNo(nowMs));
+  return Number.isFinite(d) ? (REL_DAY[d] || '') : '';
+}
+// 时间出处（cc 2026-12-07，S2 反编造）：他只说了日期的，不把系统默认的 09:00 写给模型——
+// 真机交叉验证：写了「12-09 09:00」，问「哪天出差」模型 3/3 答「早上 9 点」，当成他说过的。
+const PRECISION_NOTE = { day: '他只说了日期，没说几点', week: '他只说了大概哪周，没说哪天几点', slot: '他只说了大概时段，钟点是默认的', guessed: '时间是估的，他没说' };
+// 两种存储形状都认：SQLite 投影给 result 对象，JSON 后端列表给 result_json 字符串（往返测试发现）
+function resultOf(t) {
+  if (t && t.result && typeof t.result === 'object') return t.result;
+  try { return t && typeof t.result_json === 'string' ? JSON.parse(t.result_json) : null; } catch { return null; }
+}
+function dueText(t, now) {
+  if (!(Number.isFinite(Number(t.dueAt)) && t.dueAt)) return '';
+  const ms = Number(t.dueAt);
+  const r = resultOf(t);
+  const p = (r && r.duePrecision && Number(r.dueFor) === ms) ? r.duePrecision : null;
+  const full = localTimeText(ms);
+  const when = p === 'day' || p === 'week' ? full.split(' ')[0] : full;
+  return [relativeDay(ms, now), when].filter(Boolean).join(' ') + (PRECISION_NOTE[p] ? '，' + PRECISION_NOTE[p] : '');
+}
+export function taskContextText(tasks, limit = TASK_CONTEXT_LIMIT, { now = Date.now() } = {}) {
+  const rows = (Array.isArray(tasks) ? tasks : []).filter(isOpenTask).map((t) => ({ t, s: taskSalience(t, { now }) }));
+  const live = rankBySalience(rows.filter((r) => r.s.phase !== 'dormant'));
+  const dormant = rows.length - live.length;
+  const lines = live.slice(0, limit).map(({ t, s }) => {
+    const name = String(t.name || t.title || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!name) return null;
+    const due = dueText(t, now);
+    const tags = [due ? '截止 ' + due : '', s.label, CHAT_HINT[s.phase] || ''].filter(Boolean).join('，');
+    return '- ' + name + (tags ? '（' + tags + '）' : '');
+  }).filter(Boolean);
+  if (!lines.length && !dormant) return null;
+  const more = Math.max(0, live.length - limit);
+  const tail = [more ? '另有 ' + more + ' 件没列出' : '',
+    dormant ? '另有 ' + dormant + ' 件很久没动的（早已过去、过期很久或建了很久没动静），多半办完了或不需要了，他问起再说' : ''].filter(Boolean).join('；');
+  return '【他在任务页的未完成事项（按轻重排，只读）】\n' + (lines.length ? lines.join('\n') + '\n' : '') + (tail ? '（' + tail + '；都还在任务页里。）\n' : '') +
+    '问到"我要做什么/有什么安排/提醒还在不在"就按这份清单答（清单已按轻重排好）：今天的、刚逾期还能补的先说；标了「已过去」的别再当成要办的事，' +
+    '标了「没动静」的放后面、只问一句办了没，别排在前面催；清单里没有的别编。他说清单里某件已经办完了（交了/去过了/搞定了）→ 调 task_complete（name 用清单里的名字）标完成，一句话回执；对不上或拿不准是哪件就问，别说已标。他说不做了/取消某件 → 调 task_cancel；要改到别的时间 → 调 task_reschedule（没说具体到哪天几点就先问）；都是名字对上清单里唯一一件才调，拿不准先问。看到工具结果再回执，没调用就不能说「取消了/改好了」。' +
+    '他这句没问到任务，就别主动报哪件任务的状态；前面聊天里他吩咐过取消/改的事，办没办只看当时的工具结果和这份清单，没有成功的工具结果就不能说已经取消/改了。';
+}
+export const EMPTY_TASKS_NOTE = '【他在任务页的未完成事项】现在一件都没有。他问「计划/安排/在忙什么」时，按他在对话里说过的话答；别说「看不到你的清单」。';
+function loadOwnerTaskContext(actor) {
+  // 清单是空的也要告诉模型（R1 r1d 交叉验证）：不说的话，问「我现在在做什么计划」它会答「我这边看不到你的任务清单」——
+  // 系统其实看得到，只是空；他说过的减肥→增肌在情景原话里，应该按原话答。
+  try { return taskContextText(storeForOwner(actor).tasks.list({ limit: 50 })) || EMPTY_TASKS_NOTE; }
+  catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
+}
+
+function loadOwnerEpisodes(actor, conversationId, text) {
+  if (process.env.TOMORROW_CHAT_EPISODES === '0') return null;
+  try {
+    const episodes = createMessageStore().userEpisodes({ actor, excludeConversationId: conversationId || 'main' });
+    const erasures = createMemoryStore().erasures(actor); // 删掉的记忆，原话也不再捞回来
+    return episodeContextText(selectEpisodes({ episodes, query: text, now: Date.now(), erasures }));
+  } catch (_) { return null; } // 读失败只少一段原话，不阻断对话
+}
+
+export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
+  const memory = replay ? null : loadOwnerMemories(actor, text);
+  const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
+  const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
+  const taskContext = replay ? null : loadOwnerTaskContext(actor);
+  const episodeContext = replay ? null : loadOwnerEpisodes(actor, conversationId, text);
+  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+}

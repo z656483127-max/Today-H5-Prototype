@@ -1,0 +1,6 @@
+{
+  "schema": "tomorrow-holdout-state.v1",
+  "completed": false,
+  "runs": 0,
+  "note": "未跑过。发布前执行 node server/tomorrow/evals/runner.mjs --holdout 单跑一次；跑后自动标记 completed=true，再次运行会被拒绝"
+}

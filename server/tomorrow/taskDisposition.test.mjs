@@ -8,7 +8,7 @@ function fakeStore(disposition) {
   const row = { id: 'task-1', name: 't', status: 'succeeded', disposition };
   return { tasks: {
     get: (id) => (id === 'task-1' ? { ...row } : null),
-    update: (id, patch) => { if (patch.disposition !== undefined) row.disposition = patch.disposition; return { ok: true }; },
+    update: (id, patch) => { if (patch.disposition !== undefined) row.disposition = patch.disposition; if (patch.status !== undefined) row.status = patch.status; return { ok: true }; },
   } };
 }
 
@@ -17,6 +17,26 @@ test('处置转换：pending→done / pending→deferred / done→pending / defe
   assert.deepEqual(nextStatus('pending', 'defer'), { ok: true, status: 'deferred' });
   assert.deepEqual(nextStatus('done', 'restore'), { ok: true, status: 'pending' });
   assert.deepEqual(nextStatus('deferred', 'restore'), { ok: true, status: 'pending' });
+});
+
+test('③ 取消转换：pending→cancelled / deferred→cancelled / cancelled 幂等；done→cancel 409；cancelled→restore 409（终态）', () => {
+  assert.deepEqual(nextStatus('pending', 'cancel'), { ok: true, status: 'cancelled' });
+  assert.deepEqual(nextStatus('deferred', 'cancel'), { ok: true, status: 'cancelled' });
+  assert.deepEqual(nextStatus('cancelled', 'cancel'), { ok: true, status: 'cancelled', unchanged: true });
+  assert.deepEqual(nextStatus('done', 'cancel'), { error: 'illegal_transition' });
+  assert.deepEqual(nextStatus('cancelled', 'restore'), { error: 'illegal_transition' });
+  assert.deepEqual(nextStatus('cancelled', 'complete'), { error: 'illegal_transition' });
+  assert.deepEqual(nextStatus('weird', 'cancel'), { error: 'illegal_transition' });
+  assert.deepEqual(nextStatus('pending', 'nope'), { error: 'illegal_action' });
+});
+
+test('③ 取消跨轴写入：disposition=cancelled 且 executionStatus(status)=canceled（isOpenTask 闭合判据）', () => {
+  const st = fakeStore('pending');
+  const r = applyDisposition(st, 'task-1', 'cancel');
+  assert.equal(r.status, 200);
+  const row = st.tasks.get('task-1');
+  assert.equal(row.disposition, 'cancelled');
+  assert.equal(row.status, 'canceled', '取消同时闭合执行轴');
 });
 
 test('处置幂等：同 disposition 同 action → unchanged，不写库', () => {

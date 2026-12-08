@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { store } from '@/server/store';
+import { store } from '@/server/tomorrow/application/persistence';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { buildBatch } from '@/server/pipeline/generate';
 import { buildJudgedBatch } from '@/server/pipeline/judge';
 
@@ -8,7 +9,9 @@ export const dynamic = 'force-dynamic';
 // POST /api/today-pages/v2/briefs/generate
 // EVIDENCE: A —— 端点实测存在；参数形态 B 级兼容 {kind} / {briefId}
 export async function POST(request) {
-  const body = await request.json().catch(() => ({}));
+  const parsed = await parseJsonObject(request, { optional: true });
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
+  const body = parsed.body;
   const raw = body.kind || body.briefId || 'morning_brief';
   const kind = raw === 'evening' || raw === 'evening_brief' ? 'evening_brief' : 'morning_brief';
   // EVIDENCE: A —— 实机 briefs[].enabled 字段存在；enabled=false 时不生成

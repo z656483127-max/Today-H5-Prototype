@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tomorrow · 真实信息流（分叉 + 循环）</title>
+<style>
+:root{--bg:#0b0d12;--ink:#e9ecf2;--ink2:#a7b0c2;--ink3:#6c7690;--line:#242a38;--card:#141821;
+--a:#2f7bff;--b:#8b5cf6;--c:#2fd17c;--d:#ffb02e;--e:#22d3ee;--f:#f472b6;--g:#94a3b8}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6fb;--ink:#131722;--ink2:#4a5468;--ink3:#8a94a8;--line:#e4e8f1;--card:#fff;
+--a:#0a7cff;--b:#6d28d9;--c:#0f9d58;--d:#c07800;--e:#0891b2;--f:#db2777;--g:#64748b}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:23px;margin:0 0 3px;letter-spacing:-.02em;font-weight:800;line-height:1.3}
+h1 .g{background:linear-gradient(90deg,var(--a),var(--b),var(--e));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--ink3);font-size:12px;margin-bottom:18px}
+.sub b{color:var(--ink2)}
+h2{font-size:15px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{display:inline-flex;width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:700;flex:none}
+/* 源 */
+.srcrow{display:grid;gap:6px;grid-template-columns:repeat(4,1fr)}
+@media(max-width:600px){.srcrow{grid-template-columns:1fr 1fr}}
+.src{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px;color:var(--ink2)}
+.src b{display:block;font-size:10px;color:var(--ink3);font-weight:700;letter-spacing:.05em;margin-bottom:2px}
+/* 判断块 */
+.judge{background:linear-gradient(160deg,rgba(47,123,255,.12),rgba(139,92,246,.10));border:1px solid rgba(47,123,255,.4);border-radius:14px;padding:14px;margin-top:10px}
+.judge h3{margin:0 0 6px;font-size:13.5px;color:var(--a)}
+.judge .chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--ink2)}
+.chip b{color:var(--ink)}
+.chip.hot{border-color:rgba(47,209,124,.5);background:rgba(47,209,124,.10);color:var(--c)}
+/* 分叉 */
+.fork{margin-top:10px;border-left:2px dashed var(--line);padding-left:16px;position:relative}
+.branch{display:flex;align-items:flex-start;gap:8px;margin:9px 0}
+.branch .bt{flex:none;width:96px;font-size:11.5px;font-weight:800;color:var(--d);padding-top:2px}
+.branch .bb{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12px;color:var(--ink2);line-height:1.55}
+.branch .bb b{color:var(--ink)}
+.branch .bb em{font-size:10px;color:var(--ink3);font-style:normal;display:block;margin-top:2px}
+/* 动作 */
+.acts{display:grid;gap:6px;grid-template-columns:1fr 1fr}
+@media(min-width:700px){.acts{grid-template-columns:repeat(4,1fr)}}
+.act{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.act b{font-size:11.5px;display:block;color:var(--ink)}
+.act span{font-size:10px;color:var(--ink3);display:block;margin-top:1px;line-height:1.4}
+/* 循环 */
+.loops{display:grid;gap:8px;grid-template-columns:1fr}
+@media(min-width:700px){.loops{grid-template-columns:repeat(3,1fr)}}
+.loop{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px;position:relative;overflow:hidden}
+.loop::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px}
+.loop.l1::before{background:var(--a)}.loop.l2::before{background:var(--b)}.loop.l3::before{background:var(--d)}
+.loop h4{margin:0 0 3px;font-size:12px;display:flex;align-items:center;gap:5px}
+.loop .t{font-size:9px;font-weight:800;padding:0 6px;border-radius:99px}
+.loop.l1 .t{background:rgba(47,123,255,.15);color:var(--a)}
+.loop.l2 .t{background:rgba(139,92,246,.15);color:var(--b)}
+.loop.l3 .t{background:rgba(255,176,46,.15);color:var(--d)}
+.loop p{margin:0;font-size:11px;color:var(--ink2);line-height:1.6}
+.loop .st{display:block;margin-top:4px;font-size:10px;font-weight:700}
+.st.ok{color:var(--c)}.st.warn{color:var(--d)}
+/* 存储 */
+.store{display:grid;gap:6px;grid-template-columns:1fr 1fr}
+@media(min-width:700px){.store{grid-template-columns:repeat(4,1fr)}}
+.st-item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px}
+.st-item b{color:var(--c);font-size:11px;display:block;margin-bottom:1px}
+.st-item span{color:var(--ink2);font-size:10.5px}
+.foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tomorrow <span class="g">真实信息流</span>（分叉 + 循环）</h1>
+  <div class="sub">信息进来 → 判断（分叉点）→ 5 条真实去向 → 16 个动作 → 三条回路状态 · 2026-12-03</div>
+
+  <!-- 1 信息源 -->
+  <h2><span class="n">1</span>信息源（20 个，5 组）</h2>
+  <div class="srcrow">
+    <div class="src"><b>外部 3</b>天气 / 资讯 RSS / 语音 ASR+TTS</div>
+    <div class="src"><b>用户 3</b>文字 / 语音 / 引导</div>
+    <div class="src"><b>存储 6</b>记忆 / 任务 / 关系 / 日历 / 反馈禁提 / 场景</div>
+    <div class="src"><b>生成 5</b>卡片 / 主动 / 点子库 / 文档可视化 / 消息</div>
+  </div>
+  <div class="srcrow" style="margin-top:6px">
+    <div class="src"><b>后台 3</b>例程 tick / 夜间整备 / 动力学信号</div>
+  </div>
+
+  <!-- 2 判断（分叉点） -->
+  <h2><span class="n">2</span>判断 = 分叉点（不是直线往下）</h2>
+  <div class="judge">
+    <h3>五个判断单元 + 场景/容量，在同一个环节里决定「这条信息往哪走」</h3>
+    <div class="chips">
+      <span class="chip">四声音<b>·听你状态</b></span>
+      <span class="chip hot">六缺件<b>·你说全了没</b></span>
+      <span class="chip">关系代价<b>·啥事多重要</b></span>
+      <span class="chip">因果链<b>·凭啥这么说</b></span>
+      <span class="chip">空白预判<b>·中间发生了啥</b></span>
+      <span class="chip">场景/容量<b>·什么时候给</b></span>
+    </div>
+    <div class="fork">
+      <div class="branch"><span class="bt">分支 ①<br>直接回答</span><div class="bb"><b>信息够 + 不需要动作</b> → 进 L5 呈现（对话回复）<em>例：闲聊、问原因、简单提问</em></div></div>
+      <div class="branch"><span class="bt">分支 ②<br>记下来</span><div class="bb"><b>值得记</b> → 进 L3 存储（记忆候选 / 任务 / 关系 / 场景）<em>例：说"记住我芒果过敏"→ 候选入队；说"建个任务"→ 任务库</em></div></div>
+      <div class="branch"><span class="bt">分支 ③<br>要做点事</span><div class="bb"><b>需要动作（不是回答）</b> → 调工具/生成文档/执行技能 → 结果再进存储或呈现<em>例：做 PPT → 生成文档 → 下载链接；整理纪要 → 技能输出</em></div></div>
+      <div class="branch"><span class="bt">分支 ④<br>该说 / 该提醒</span><div class="bb"><b>现在不该说</b> → 主动队列（等时机）或 例程 tick（到点）→ 再呈现<em>例：到点提醒、重要记忆新落主动说</em></div></div>
+      <div class="branch"><span class="bt">分支 ⑤<br>先不给</span><div class="bb"><b>时机/容量不对</b> → 压下（留痕，可唤醒）<em>例：通勤时给一句话、休息时压到明天</em></div></div>
+    </div>
+  </div>
+
+  <!-- 3 动作 -->
+  <h2><span class="n">3</span>动作 / 工作环节（16 个真实动作）</h2>
+  <div class="acts">
+    <div class="act"><b>天气查询</b><span>executeTool → getWeather</span></div>
+    <div class="act"><b>资讯搜索</b><span>executeTool → getNews</span></div>
+    <div class="act"><b>建任务</b><span>task_create → ctx.createTask</span></div>
+    <div class="act"><b>生成文档</b><span>generateDocument（pptx/xlsx/pdf/docx）</span></div>
+    <div class="act"><b>生成可视化</b><span>generateVisual（H5 数据页）</span></div>
+    <div class="act"><b>技能执行</b><span>executeSkill（6 个技能）</span></div>
+    <div class="act"><b>主动判断</b><span>evaluateProactive（到期/记忆/卡住）</span></div>
+    <div class="act"><b>主动入队</b><span>enqueueProactive</span></div>
+    <div class="act"><b>例程执行</b><span>routines service（claim→执行）</span></div>
+    <div class="act"><b>记忆抽取</b><span>extractFacts（规则+模型）</span></div>
+    <div class="act"><b>关系抽取</b><span>extractRelations（我爸/王总→关系图）</span></div>
+    <div class="act"><b>刹车判断</b><span>reviewNotificationBrake</span></div>
+    <div class="act"><b>场景变换</b><span>applyScene（通勤→短/休息→压）</span></div>
+    <div class="act"><b>四态判断</b><span>judge4（now/short/later/skip）</span></div>
+    <div class="act"><b>任务处置</b><span>applyDisposition（complete/defer/restore）</span></div>
+    <div class="act"><b>主动展示</b><span>listProactive（明天页「我注意到…」）</span></div>
+  </div>
+
+  <!-- 4 存储 -->
+  <h2><span class="n">4</span>存储（动作的落点，也是下次判断的输入）</h2>
+  <div class="store">
+    <div class="st-item"><b>记忆</b><span>memory.json 40KB · 永不删除</span></div>
+    <div class="st-item"><b>任务</b><span>app.sqlite 780KB · 状态机</span></div>
+    <div class="st-item"><b>关系</b><span>relations.json 2KB · 对话自动抽取</span></div>
+    <div class="st-item"><b>卡片/反馈</b><span>四堆处置 · 可撤回</span></div>
+    <div class="st-item"><b>场景</b><span>scene-state.json · 手动切换</span></div>
+    <div class="st-item"><b>例程</b><span>机制在 · 0 实例</span></div>
+    <div class="st-item"><b>主动队列</b><span>proactive-queue.json 44KB</span></div>
+    <div class="st-item"><b>动力学</b><span>dynamics-state.json · 信号</span></div>
+  </div>
+
+  <!-- 5 回路状态 -->
+  <h2><span class="n">5</span>三条回路：真实状态（不夸大）</h2>
+  <div class="loops">
+    <div class="loop l1"><h4>R1 信任复利 <span class="t">信号记录</span></h4>
+      <p>判断准 → 你更愿说 → 数据更多 → 判断更准</p>
+      <span class="st warn">⚠ 只累积信号（trust=1），「数据增长→判断增强」未实现</span></div>
+    <div class="loop l2"><h4>R2 反馈学习 <span class="t">偏好链路真实</span></h4>
+      <p>你说"说短点/不要了" → 偏好入库 → 下次按你的来</p>
+      <span class="st ok">✅ 偏好链路实测生效（写简报偏好→feed 变 form=one）</span></div>
+    <div class="loop l3"><h4>B1 打扰刹车 <span class="t">信号记录</span></h4>
+      <p>主动多了 → 刹车 → 打扰减少</p>
+      <span class="st warn">⚠ 只累积信号（brake=9），降频逻辑未实现</span></div>
+  </div>
+
+  <div class="foot">
+    这张图回答「流程为什么不是简单直线」：判断是分叉点 → 5 条真实去向；动作是独立的工作环节（16 个）；<br>
+    存储不是终点而是下次判断的输入；三条回路中 R2 偏好链路真实、R1/B1 只记录信号。<br>
+    每个动作都有代码调用支撑（见 real-chain.html 技术附录）· 2026-12-03
+  </div>
+</div>
+</body>
+</html>

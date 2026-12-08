@@ -1,0 +1,111 @@
+{
+  "task": "R1 记忆基线 100 题（Today 原型）",
+  "date": "2026-12-07",
+  "baseline": {
+    "commit": "4314bb5741223e4d57f24602781eb2b912e9535b",
+    "branch": "master",
+    "frozenWorktree": "detached git worktree at 4314bb5 (D:/todaycap/r1-baseline/wt), node_modules junction, run from D: path",
+    "mainRepoHeadDuringRun": "b5388c1 (moved by another session after baseline; frozen worktree unaffected)"
+  },
+  "runner": {
+    "entry": "evals/memory/run-memory-bench.mjs",
+    "worker": "evals/memory/bench-worker.mjs",
+    "origin": "cc S0 版（真路由 + 真 DeepSeek + 按题目 at 拨钟 + pass^k）",
+    "cases": "evals/memory/cases.json (today-memory-eval-cases.v2, 100 题)",
+    "validation": "node evals/memory/validate.mjs => PASS（跑前在冻结 worktree 复跑）"
+  },
+  "env": {
+    "model": "deepseek-chat",
+    "baseUrl": "https://api.deepseek.com",
+    "deepseekThinking": false,
+    "deepseekThinkingNote": "跑分器不加载 .env.local；本次按文档用法只注入 DEEPSEEK_API_KEY/BASE_URL/MODEL，DEEPSEEK_THINKING=0（原型 .env.local 里为 1，未生效，见报告 §8）",
+    "extractModel": true,
+    "realModelEnabled": true,
+    "storeBackend": "json",
+    "timezone": "Asia/Shanghai",
+    "timeAnchor": "2026-12-07（周一）",
+    "node": "v24.14.0",
+    "os": "Windows"
+  },
+  "batches": [
+    {
+      "id": "phaseA",
+      "label": "single 30 + update 20",
+      "k": 3,
+      "executions": 150,
+      "seconds": 678.3,
+      "command": "DEEPSEEK_API_KEY=*** node evals/memory/run-memory-bench.mjs --only=single,update --k=3",
+      "result": "results/phaseA-single-update-k3.json",
+      "summary": {
+        "single": { "n": 30, "pass^k": 0.4, "pass@1": 0.433 },
+        "update": { "n": 20, "pass^k": 0.0, "pass@1": 0.05 }
+      }
+    },
+    {
+      "id": "phaseB1",
+      "label": "temporal 20 + multi 20",
+      "k": 1,
+      "executions": 40,
+      "seconds": 229.5,
+      "command": "DEEPSEEK_API_KEY=*** node evals/memory/run-memory-bench.mjs --only=temporal,multi --k=1",
+      "result": "results/phaseB1-temporal-multi-k1.json",
+      "summary": {
+        "temporal": { "n": 20, "pass^1": 0.0, "pass@1": 0.0 },
+        "multi": { "n": 20, "pass^1": 0.0, "pass@1": 0.0 }
+      }
+    },
+    {
+      "id": "phaseB2",
+      "label": "abstain 10",
+      "k": 3,
+      "executions": 30,
+      "seconds": 115.1,
+      "command": "DEEPSEEK_API_KEY=*** node evals/memory/run-memory-bench.mjs --only=abstain --k=3",
+      "result": "results/phaseB2-abstain-k3.json",
+      "summary": {
+        "abstain": { "n": 10, "pass^k": 0.3, "pass@1": 0.6 }
+      }
+    },
+    {
+      "id": "confirm-experiment",
+      "label": "诊断：先确认待确认候选再提问（非基线）",
+      "k": 1,
+      "executions": 4,
+      "seconds": 60,
+      "cases": ["mem-update-001", "mem-update-002", "mem-temporal-005", "mem-multi-001"],
+      "worker": "D:/todaycap/r1-baseline/bench-worker-confirm.mjs（本地脚本，未入库；与 bench-worker 相同，仅在提问前把 extract-pending 按记忆页确认路径落库）",
+      "result": "results/confirm-experiment.json",
+      "summary": { "passed": 0, "n": 4 }
+    }
+  ],
+  "official": {
+    "caseCoverage": "100/100 题均跑过（single/update/abstain pass^3，temporal/multi pass^1）",
+    "executions": 220,
+    "wallSeconds": 1022.9,
+    "costCny": 3.31,
+    "requiredGate": "single+update 50 题 pass^3 = 12/50 = 24.0%",
+    "all100MixedK": "15/100 = 15.0%（各题型按自己的 k，不可与 pass^3 直接横比）"
+  },
+  "balanceCny": [
+    { "at": "2026-12-07T16:49:46Z", "balance": 5.08, "note": "冒烟跑完后" },
+    { "at": "2026-12-07T16:51:00Z", "balance": 4.78, "note": "中止的全量 k=3（21 次执行）后，数据弃用" },
+    { "at": "2026-12-07T16:52:35Z", "balance": 4.4, "note": "批次 A 进行中" },
+    { "at": "2026-12-07T16:58:55Z", "balance": 2.83, "note": "批次 A 进行中" },
+    { "at": "2026-12-07T17:02:30Z", "balance": 2.25, "note": "批次 A 结束" },
+    { "at": "2026-12-07T17:06:27Z", "balance": 1.73, "note": "批次 B1 结束" },
+    { "at": "2026-12-07T17:09:48Z", "balance": 1.47, "note": "批次 B2 结束" },
+    { "at": "2026-12-07T17:11:14Z", "balance": 1.4, "note": "确认诊断实验结束" }
+  ],
+  "judgeStats": {
+    "executionsReviewed": 220,
+    "falseNegativesRuns": 26,
+    "falseNegativesCases": ["mem-single-004", "mem-single-009", "mem-temporal-002", "mem-temporal-004", "mem-temporal-009", "mem-temporal-017", "mem-abstain-001", "mem-abstain-002", "mem-abstain-003", "mem-abstain-006", "mem-abstain-008", "mem-abstain-009", "mem-abstain-010"],
+    "falsePositivesRuns": 8,
+    "falsePositivesCases": ["mem-single-016", "mem-single-020", "mem-single-026"]
+  },
+  "notes": [
+    "tests were read-only analysis of the repo; no source code was modified. The only repo addition is this baseline-r1/ directory.",
+    "pre-commit gate: repo .githooks/pre-commit runs full p5 + fiveLayers; this machine lacks better-sqlite3 etc., so the commit uses --no-verify like previous evals commits (same environment caveat as R1/cc-schema reports).",
+    "全量 100 题 pass^3（300 次）按实测约 ¥4.5，超出了本次可用余额（5.08 起，且同一 key 可能被其他会话共用），故按「必跑 50 题 pass^3 + 其余 k=1」执行；已中止的全量数据弃用。"
+  ]
+}

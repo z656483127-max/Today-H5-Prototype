@@ -1,8 +1,19 @@
 import {z} from 'zod';
-import {buildEvidence} from './evidenceChain.js';
+import {buildEvidence, evidenceFreshUntil} from './evidenceChain.js';
+import {generateChecklist} from './rules.js';
 const Item=z.object({what:z.string().trim().min(1).max(1000),when:z.string().trim().min(1).max(120).nullable(),sourceQuote:z.string().min(1).max(2000),confirmNeeded:z.boolean(),note:z.string().max(500).nullable()}).strict();
 const Draft=z.object({title:z.string().trim().min(1).max(120),items:z.array(Item).min(1).max(20),uncertainties:z.array(z.string().min(1).max(500)).max(20)}).strict();
 const Abstain=z.object({abstain:z.literal(true),reason:z.string().min(1).max(500)}).strict();
+
+// When recovering a queued task, retain the original input's evidence lifetime.
+export function rulePlanDraft(text, historicalRecord) {
+  const generated = generateChecklist(text);
+  if (!generated.ok || !historicalRecord) return generated;
+  const occurredAt = historicalRecord.createdAt || null;
+  generated.draft.evidence = { ...generated.draft.evidence, occurredAt, freshUntil: evidenceFreshUntil({ occurredAt }) };
+  return generated;
+}
+
 export function parsePlannerDraft(text,inputText,mode) {
   if(typeof text!=='string'||typeof inputText!=='string'||!['fake','real'].includes(mode))return {ok:false,error:'invalid_draft'};
   let parsed;try{parsed=JSON.parse(text);}catch{return {ok:false,error:'invalid_json'};}
