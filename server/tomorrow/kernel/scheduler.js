@@ -4,7 +4,7 @@
 //   · 单飞：同一人同一种作业同一 key 正在跑/排队 → 合并到同一个结果（不重复调模型）；不给 key = 不合并（每次都跑）；
 //     busy:'skip' 的作业（定时巡检）上一轮没跑完时这一轮直接跳过（skipped:'busy'），不排在后面等；
 //   · 车道：同一人同一车道串行（concurrency），全局并发上限（globalConcurrency），车道内按优先级先高后低；
-//   · 预算：setBudgetGate(fn) 由用量计量（A3）接入，只管会调模型的作业；不过闸 → {ok:false, code:'budget_exhausted'}（调用方走原降级路径）；
+//   · 预算：setBudgetGate(fn) 由用量计量（A3/A5）接入，只管会调模型的作业；不过闸 → {ok:false, code:'budget_exhausted'}（调用方走原降级路径）；闸可返回 false 或带 code/message 的 {ok:false}（后者原因随结果返回，便于审计/测试）；
 //   · 超时：每个作业一个 AbortSignal（开始执行时起算，排队时间不算），作业函数拿到 signal；
 //     作业不理 signal 也不会占死车道：超时即返回 timeout 并放行同车道下一个（那个作业自己在后台收尾）；
 //   · 审计：每个作业谁触发、哪种、哪个角色、排队多久、跑多久、结果码——内存环形缓冲，按人可查。
@@ -36,7 +36,7 @@ function enabled(kind, env) { const flag = jobFlag(kind); return !flag || env[fl
 function gateBudget(kind, spec, actor) {
   const budgetGate = getBudgetGate();
   if (!budgetGate || !spec.model) return true;
-  try { return budgetGate({ kind, role: spec.role, task: spec.task, actor }) !== false; } catch { return true; }
+  try { return budgetGate({ kind, role: spec.role, task: spec.task, actor }); } catch { return true; }
 }
 
 // 全局并发闸（每车道）
@@ -81,7 +81,11 @@ export function runJob(kind, ctx, fn) {
   const { actor = '*', key = null, busy = 'join', trigger = '', timeoutMs = 60000, env = process.env } = ctx || {};
   const base = { kind, actor, role: spec.role, task: spec.task, lane: spec.lane, trigger, at: Date.now() };
   if (!enabled(kind, env)) { record({ ...base, code: 'skipped:disabled', waitMs: 0, ms: 0 }); return Promise.resolve({ ok: true, skipped: 'disabled' }); }
-  if (!gateBudget(kind, spec, actor)) { record({ ...base, code: 'skipped:budget', waitMs: 0, ms: 0 }); return Promise.resolve({ ok: false, code: 'budget_exhausted', skipped: 'budget' }); }
+  const budget = gateBudget(kind, spec, actor);
+  if (budget === false || (budget && typeof budget === 'object' && budget.ok === false)) {
+    record({ ...base, code: 'skipped:budget', waitMs: 0, ms: 0 });
+    return Promise.resolve({ ok: false, code: 'budget_exhausted', skipped: 'budget', ...(budget && typeof budget === 'object' ? { budget } : {}) });
+  }
   const flightKey = key == null ? null : actor + '|' + kind + '|' + key;
   if (flightKey && inflight.has(flightKey)) {
     if (busy === 'skip') { record({ ...base, code: 'skipped:busy', waitMs: 0, ms: 0 }); return Promise.resolve({ ok: true, skipped: 'busy' }); }
