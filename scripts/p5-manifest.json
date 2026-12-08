@@ -435,7 +435,7 @@
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
-    "scripts/voice-bridge/server.test.mjs": "9385b2360084c0c209882647b03af7342871683f256d0d1c0bb1f3422ee2f11f",
+    "scripts/voice-bridge/server.test.mjs": "85bd4c6c90c27ac1af251e146a74f5cbf5b0a48427ea9da2953d9be2d4536f50",
     "server/p5/g09-expiry.test.mjs": "6813392a56c2d8bfe0ec8715462fc16063b4ded5570a26597e55d6c03444267a",
     "server/p5/n-auth.test.mjs": "cf023525957b3b4baa69d2471f7800fa880bdcce1c59f82df2a199de735ac904",
     "server/p5/n10.test.mjs": "35ea6c0c443f1aaa3441bed04961f804d95adc8933b787909fa6d8620f58c6ae",
@@ -829,5 +829,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3455
+  "cases": 3459
 }
