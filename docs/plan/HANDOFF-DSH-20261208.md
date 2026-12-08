@@ -1,6 +1,6 @@
 # 交接给 DSH（2026-12-08，cc 额度用尽前）
 
-master @ 本文件所在提交。cc 回来后从 A2 接着做；以下 DSH 可先推进。
+master @ 本文件所在提交。A2 已完成；cc 回来后从 A3/B0/C1 接着做；以下 DSH 可先推进。
 
 ## 1. 已完成（不用动）
 调度内核、角色收敛为 4 个、单次抽取、后台任务（任务执行者）——见 AGENT-ROLES §7–§9；工程总清单 ENGINEERING-LIST-20261208.md。
@@ -14,11 +14,10 @@ master @ 本文件所在提交。cc 回来后从 A2 接着做；以下 DSH 可�
 5. B0 漏召回归因：R1/R2 挂题逐条标「零词面重合 / 多跳 / 其它」。
 6. #13 补报 R2 加干草堆那一版。
 
-## 3. A2 主控主动开口·影子（cc 未开工，设计已定，DSH 不必做）
-- 入口：推送巡检 `app/api/tomorrow/push/tick/route.js`（内核 proactive.push）现有规则判断旁，新增 `chat.proactive` 角色任务（roleModel 已登记，stage planned）的模型判断；内核新作业 `proactive.shadow`（model:true，writes none）。
-- 输入：到期/临期任务、最近对话摘要、后台任务完成未读、静默时段与频率上限（硬约束仍由规则决定，模型只判断「值不值得说、说什么」）。
-- 只写影子日志（模型判断 vs 规则判断 vs 实际是否发），不发送；开关默认关。
-- 测评 `evals/agents/run-proactive-eval.mjs`：情境集（到期提醒、刚聊完、深夜、说过别打扰、后台任务完成、无事可说）比命中率与打扰率；模型更好才进 A3。
+## 3. A2 主控主动开口·影子（已完成，cc 2026-12-08）
+- 代码：`readModels/proactiveShadow.js`（主控模型判「该不该主动说、说什么」+ 影子日志）、`application/proactiveShadow.js`（编排）；推送巡检每人一轮后经内核 `proactive.shadow` 作业判一次，**只写日志 `proactive-shadow.json`，不发送**；开关 `TOMORROW_PROACTIVE_SHADOW=1`（默认关）。硬约束（同意、静默时段、频率）仍由规则管。注销清除已登记该域。
+- 测评 `evals/agents/run-proactive-eval.mjs`（9 个情境 k=2）：**模型 18/18，规则基线 5/9，不该说却说 0**。规则错在：后台任务完成不会说、他口头要提醒不会说、他刚说办完/刚提醒过还会再说。
+- **DSH 请做（A3 前置）**：部署开关打开 `TOMORROW_PROACTIVE_SHADOW=1` 跑一周，每天看 `proactive-shadow.json` 里 model.speak 与 rule.sent 不一致的条目，抽 30 条人工判谁对，结果写回本节。模型对的明显多 → cc 做 A3（模型接管、规则留作硬约束）。
 
 ## 4. 注意
 - 任何改动：自己分支 → 合最新 master → 四道门禁 → 合回 master。

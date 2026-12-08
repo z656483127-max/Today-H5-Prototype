@@ -1510,5 +1510,19 @@
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
     "evidenceLine": 29,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/readModels/proactiveShadow.js",
+    "layer": 3,
+    "responsibility": "主动开口影子：主控模型判该不该说 + 影子日志存储",
+    "evidenceLine": 37,
+    "evidence": "export async function judgeProactive(inputs, { env = process.env, complete = null, now = Date.now(), signal } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/proactiveShadow.js",
+    "layer": 4,
+    "responsibility": "主动开口影子编排：巡检后经内核 proactive.shadow 判一次、只记日志",
+    "evidenceLine": 30,
+    "evidence": "export function shadowAfterTick(actor, ruleResult, { env = process.env, deps = {} } = {}) {"
   }
 ]

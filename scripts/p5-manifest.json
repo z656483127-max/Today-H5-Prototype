@@ -413,7 +413,8 @@
     "scripts/voice-bridge/server.test.mjs",
     "server/tck/mobile-ux-wave0.test.mjs",
     "app/api/tomorrow/export/route.test.mjs",
-    "server/tomorrow/agent-tasks.test.mjs"
+    "server/tomorrow/agent-tasks.test.mjs",
+    "server/tomorrow/proactive-shadow.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/export/route.test.mjs": "c3ab56fa5d27742d3c0ee3f867350d87a38bc3a0563135d6a45cf25a22c17c4a",
@@ -506,7 +507,7 @@
     "server/tomorrow/application/admin.test.mjs": "61d3c5555eb1a27726629bc6f865ad335935ada78eee94fa3e02a3271a68329a",
     "server/tomorrow/archtest/dependencies.test.mjs": "cd9b04bca118cc73ecad79f79c03e5e9a6243468cba4c350a05398b01d478c32",
     "server/tomorrow/archtest/fiveLayers.test.mjs": "8ce855d55ec68ac70dd8c856946267e09a1c6997119a6e098ec5c5eb50a57102",
-    "server/tomorrow/archtest/kernel.test.mjs": "818f0e827b73542fce87c0d92ed9f7d5029a6a72980f5c10d4b6df928efb4656",
+    "server/tomorrow/archtest/kernel.test.mjs": "c87b4665f17d69bca752743bc35b217c1a0ad96547f7d16bc1cc9d3779df317c",
     "server/tomorrow/archtest/layerReview.test.mjs": "12360dbbaa38afc1641efdf5dd46fe117becb7ab3bf3930b9eb09cd829c77993",
     "server/tomorrow/archtest/p0.test.mjs": "51bd4b6dfba086d74fe3956c1b58fd3aa49377801f1367c77bcc03dc03761a58",
     "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
@@ -764,6 +765,7 @@
     "server/tomorrow/pref-delete.test.mjs": "938e52f128a3f6fb462855c187023219d2bfff71117eb09b2c83ad6add79fdce",
     "server/tomorrow/preferences.test.mjs": "16b60964439c14798f08098e1821cd4cd38322592beeb8e322413425286a74bc",
     "server/tomorrow/priorityOf.test.mjs": "ca56accd7b752dc7f56579ec12957e94f734fa3f4c6d912bd4a5f63937c34ab2",
+    "server/tomorrow/proactive-shadow.test.mjs": "dce4fedba228d08bbb5f0043783d26636c4ff9d0d6627faec4acf52932b4ffce",
     "server/tomorrow/proactiveAsk.test.mjs": "da72ea4b0da25a8a2c286a63a20da47c7f505b0b51844a2e68c86440e1dec9a2",
     "server/tomorrow/proactiveScheduler.test.mjs": "5c3da53c667d095a0bf63c57e78b7d1fd4a2199b9e469e0d38bc66971f03b585",
     "server/tomorrow/prompt-fence.test.mjs": "5b363c62a06d7f456403c952ffe0a04008c2bcb2ba288c81ad092e9dd46fdcba",
@@ -851,5 +853,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3526
+  "cases": 3529
 }

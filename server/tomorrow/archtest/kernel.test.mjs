@@ -32,6 +32,7 @@ export const MODEL_CALLERS = Object.freeze({
   'server/tomorrow/memoryExtract.js': 'memory.extract',
   'server/tomorrow/memory/summaryService.js': 'memory.profile',
   'server/tomorrow/agentTasks/executor.js': 'task.run',
+  'server/tomorrow/readModels/proactiveShadow.js': 'proactive.shadow',
   'server/tomorrow/judge/cardTopics.js': 'content.tck|content.cards',
   'server/tomorrow/readModels/tckGeneration.js': 'content.tck|content.cards',
   'server/tomorrow/judge/classify/labelProducer.js': 'content.tck|content.cards',
