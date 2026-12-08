@@ -3572,7 +3572,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   </aside>
 </div>
 
-<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script><script src="/tomorrow-export.js" defer></script>
+<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script><script src="/tomorrow-export.js" defer></script><script src="/tomorrow-agent-tasks.js" defer></script>
 <script>
 (function(){
   "use strict";
@@ -6761,7 +6761,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       mountCardConfirm(pending, button, (detail.payload && detail.payload.url) || "", "确认打开链接");
     }, {deferPopup:true});
   });
-  window.__tmCardAction = performCardAction;
+  window.__tmCardAction = performCardAction; window.__tmReloadHistory = function(convId){ if(!streaming && (!convId || convId === S.activeConv)){ loadConvHistory(S.activeConv); } }; /* 后台任务结果回到对话后重读历史（tomorrow-agent-tasks.js） */
   /* ---------- 任务 B 片段 ② 结束 ---------- */
   function renderSilence(){
     var counts = $("#silenceCounts"), list = $("#silenceList");

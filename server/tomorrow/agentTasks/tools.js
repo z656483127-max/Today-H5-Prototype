@@ -1,0 +1,33 @@
+// 任务执行者·工具箱（cc 2026-12-08，AGENT-ROLES §9）【L2：接 L1 联网能力与 L3 只读记忆】
+// 执行者只有三样只读工具 + 一个交卷：联网搜索、读网页、查这个人的记忆（只读）、finish（交结果）。
+// 没有任何写工具：不能建任务、不能对用户说话、不能改记忆——结果只交给主控，由主控决定怎么跟他说（「只有主控对用户说话」）。
+import { deepseekSearch } from '../capabilities/search-paid/index.js';
+import { webFetch } from '../capabilities/web-fetch/index.js';
+import { searchOwnerMemory } from '../memory/searchTool.js';
+
+const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
+
+export const EXECUTOR_TOOLS = Object.freeze([
+  fn('web_search', '联网搜索。query 用关键词（中英文都行，128 字内）。返回标题 + 网址（摘要常为空，要细节就用 web_fetch 读原文）。',
+    { query: { type: 'string', description: '搜索关键词' } }, ['query']),
+  fn('web_fetch', '读一个公开网页的正文（纯文字，最多 6000 字）。只读 web_search 给过的网址或任务说明里给的网址。',
+    { url: { type: 'string', description: 'http/https 网址' } }, ['url']),
+  fn('memory_search', '查这个人以前说过的话和他的记忆（只读）。任务和他本人情况有关（他住哪、在意什么）时才用。',
+    { query: { type: 'string', description: '关键词' } }, ['query']),
+  fn('finish', '交结果（只调一次，调完任务就结束）。summary：一两句话的结论；report：原样发给他看的完整结果（称呼他「你」，要点分行，关键数字/日期写清，' +
+    '每个事实后面用 [n] 标出出自 sources 的第几条）；sources：用到的来源（只能是本任务里 web_search/web_fetch 真实拿到过的网址）。做不成就照实写做不成和原因，别编。',
+  {
+    summary: { type: 'string', description: '一两句话的结论' },
+    report: { type: 'string', description: '完整结果' },
+    sources: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, url: { type: 'string' } }, required: ['url'], additionalProperties: false } },
+  }, ['summary', 'report', 'sources']),
+]);
+
+// 默认实现；测试/测评可整体替换
+export function defaultExecutorTools({ actor, env = process.env } = {}) {
+  return {
+    web_search: ({ query }, { signal }) => deepseekSearch({ query, count: 8, env, actor, signal }),
+    web_fetch: ({ url }, { signal }) => webFetch({ url, signal }),
+    memory_search: ({ query }) => searchOwnerMemory(actor, { query }),
+  };
+}

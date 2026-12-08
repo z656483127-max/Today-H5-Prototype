@@ -33,6 +33,7 @@ const jsonDomains = [
  ['wake','TOMORROW_WAKE_PATH','judge-wake.json'],
  ['profile','TOMORROW_PROFILE_PATH','person-profile.json'],
  ['nightly','TOMORROW_NIGHTLY_RUNS_PATH','nightly-runs.json'],
+ ['agent-tasks','TOMORROW_AGENT_TASKS_PATH','agent-tasks.json'], // 后台任务（主控派的任务说明/过程/结果），cc 2026-12-08
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');

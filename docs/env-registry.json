@@ -591,6 +591,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_AGENT_TASKS",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 开后台任务（主控派任务执行者联网调研/整理，结果发回原对话；AGENT-ROLES §9）。测评过关前默认关",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_AGENT_TASKS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "后台任务记录 JSON（agent-tasks.json，缺省 STORE_DATA_DIR/agent-tasks.json）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASKS_PATH",
       "category": "storage-path",
       "default": null,

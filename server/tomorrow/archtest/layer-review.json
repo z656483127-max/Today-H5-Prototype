@@ -1466,7 +1466,7 @@
     "file": "server/tomorrow/kernel/jobs.js",
     "layer": "shared-contract",
     "responsibility": "调度内核作业登记表：每种后台/定时/按需作业的角色、车道、优先级、是否调模型、开关、写权限与入口文件（archtest 双向核对）",
-    "evidenceLine": 27,
+    "evidenceLine": 29,
     "evidence": "export const JOBS = Object.freeze({"
   },
   {
@@ -1482,5 +1482,33 @@
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
     "evidenceLine": 9,
     "evidence": "const MAX_RECENT = 8;"
+  },
+  {
+    "file": "server/tomorrow/agentTasks/store.js",
+    "layer": 3,
+    "responsibility": "后台任务存储：agent-tasks.json 按人建/列/补充/状态推进/步骤/回报标记/中断兜底",
+    "evidenceLine": 49,
+    "evidence": "export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex') } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/agentTasks/executor.js",
+    "layer": 3,
+    "responsibility": "任务执行者执行循环：角色 task_agent 带只读工具循环、步数上限、来源只留真实拿到的网址",
+    "evidenceLine": 90,
+    "evidence": "export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/agentTasks/tools.js",
+    "layer": 2,
+    "responsibility": "任务执行者工具箱：联网搜索/读网页/只读记忆/交卷的声明与默认实现，无写工具",
+    "evidenceLine": 10,
+    "evidence": "export const EXECUTOR_TOOLS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/application/agentTasks.js",
+    "layer": 4,
+    "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
+    "evidenceLine": 29,
+    "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {} } = {}) {"
   }
 ]

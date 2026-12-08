@@ -27,7 +27,8 @@ export const ROLES = Object.freeze({
       profile: { label: '画像撰写', timeoutMs: 120000 },
       nightly: { label: '夜间整理' },
     } },
-  task_agent: { label: '任务执行者', ...FLASH_THINK, timeoutMs: 600000, usage: 'tasks', stage: 'planned', tasks: { run: { label: '执行' } } },
+  // 任务执行者（12-08 run-task-agent-eval，6 题 k=2 两轮 + k=1）：flash+思考 与 flash 不思考 都 12/12，差别在误差内 → 按规则留默认 flash+思考
+  task_agent: { label: '任务执行者', ...FLASH_THINK, timeoutMs: 600000, usage: 'tasks', stage: 'live', tasks: { run: { label: '执行' } } },
   verifier: { label: '检查员', ...FLASH_THINK, timeoutMs: 60000, usage: 'tasks', stage: 'planned', mode: 'log', tasks: { check: { label: '抽查' } } },
 });
 

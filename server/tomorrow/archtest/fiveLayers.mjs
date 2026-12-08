@@ -119,7 +119,13 @@ additions.set('server/tomorrow/memory/steward.js', 'shared-contract'); // P1 记
 // 归 shared-contract：L3 记忆服务、L4 应用服务、L5 路由都经它进入后台作业，不新增任何跨级边。
 additions.set('server/tomorrow/kernel/jobs.js', 'shared-contract');
 additions.set('server/tomorrow/kernel/scheduler.js', 'shared-contract');
-additions.set('server/tomorrow/application/memorySummary.js', 4); // M3 画像应用层门面（cc 2026-12-08）
+additions.set('server/tomorrow/application/memorySummary.js', 4);
+// 后台任务（cc 2026-12-08，AGENT-ROLES §9）：存储 L3；执行循环 L3（经 L2 角色调模型与工具箱）；工具箱 L2（接 L1 联网能力、L3 只读记忆）；
+// 应用服务 L4（经内核 runJob 跑执行循环，结果写回对话）。L5 聊天入口/路由只依赖 L4——无新增跨级边。
+additions.set('server/tomorrow/agentTasks/store.js', 3);
+additions.set('server/tomorrow/agentTasks/executor.js', 3);
+additions.set('server/tomorrow/agentTasks/tools.js', 2);
+additions.set('server/tomorrow/application/agentTasks.js', 4); // M3 画像应用层门面（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
 additions.set('server/tomorrow/taskSalience.js', 'shared-contract');

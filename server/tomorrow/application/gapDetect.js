@@ -64,6 +64,9 @@ function isTaskRequest(text) {
     if (/^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?|看看|过一?遍)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)[。！!]?$/u.test(phrase)) return false;
     // 「给我安排工作时要注意什么？」是问注意事项（该答他记过的腰椎不好），不是派活：不追问验收人/预算（cc 2026-12-07 R1 记忆基准 3/3 抓到）
     if (/(?:要注意|注意什么|注意哪些|有什么讲究|有什么要求|该注意|怎么安排比较好)[吗呢呀啊]?[？?]?$/u.test(phrase)) return false;
+    // 「帮我查/调研/对比一下/整理一份攻略」是要信息（主控自己答或派后台任务去查），不是一件要人推进、要验收的活：
+    // 不追问验收人/预算（cc 2026-12-08 派活测评抓到：「帮我整理一份成都攻略」被反问「谁负责推进，最后由谁验收」）
+    if (/查一?下|查查|查一查|搜一?下|搜搜|调研|研究一下|对比|比较一下|攻略|推荐|评测|了解一下/u.test(phrase)) return false;
     return (requestPrefix.test(phrase) && (action.test(phrase) || imperative.test(phrase.replace(requestPrefix, "").trim()))) || decisions.test(phrase) ||
       imperative.test(phrase) || contracted.test(phrase);
   });

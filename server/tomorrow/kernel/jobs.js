@@ -10,6 +10,7 @@ export const LANES = Object.freeze({
   proactive: { label: '主动', concurrency: 1, globalConcurrency: 4 },
   content: { label: '内容产出', concurrency: 1, globalConcurrency: 2 },
   ops: { label: '运维', concurrency: 1, globalConcurrency: 2 },
+  task: { label: '后台任务', concurrency: 2, globalConcurrency: 3 }, // 任务执行者：每人同时最多跑 2 个，全局 3 个（每个最长 10 分钟）
   inline: { label: '即时', concurrency: Infinity, globalConcurrency: Infinity }, // 只登记审计/开关/超时，不排队（调用方在等结果）
 });
 
@@ -20,6 +21,7 @@ export const WRITE_SCOPES = Object.freeze({
   push: '推送投递（对用户说话）',
   tasks: '任务/日历',
   cards: '卡片与简报产物',
+  agent_tasks: '后台任务记录（过程/结果；交回主控，不直接对用户说话）',
   none: '只读',
 });
 
@@ -38,6 +40,7 @@ export const JOBS = Object.freeze({
   'content.insight':  { label: '洞察页(打开时生成)', role: 'chat',         task: 'content',   lane: 'inline',    priority: 70, model: true,  flag: null,                        writes: ['none'],
     entry: ['app/api/tomorrow/patterns/route.js', 'app/api/tomorrow/four-self/route.js', 'app/api/tomorrow/risk-watch/route.js', 'app/api/tomorrow/power-pressure/route.js', 'app/api/tomorrow/x9/ideas/route.js',
       'server/tomorrow/application/layoutProfile.js'] },
+  'task.run':         { label: '后台任务执行',     role: 'task_agent',     task: 'run',       lane: 'task',      priority: 50, model: true,  flag: null,                        writes: ['agent_tasks'],        entry: ['server/tomorrow/application/agentTasks.js'] },
   'ops.routines':     { label: '例程驱动',         role: null,             task: null,        lane: 'inline',    priority: 50, model: false, flag: null,                        writes: ['tasks'],              entry: ['server/tomorrow/routines/driver.js'] },
 });
 

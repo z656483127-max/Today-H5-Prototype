@@ -248,6 +248,11 @@ function loadOwnerEpisodes(actor, conversationId, text) {
   } catch (_) { return { text: null, partial: false }; } // 读失败只少一段原话，不阻断对话
 }
 
+// 像是要派后台去做的事（查资料 / 调研 / 对比 / 整理一份）——只决定要不要把派活工具给模型，派不派由模型定
+export function delegateStatement(text) {
+  return /调研|研究一下|帮我(查|搜|找|整理|对比|比较|了解|看看)|查一下|查查|查一查|搜一下|搜搜|对比一下|比较一下|整理一份|汇总一下|做个(报告|攻略|清单|对比)|攻略|后台/.test(String(text || ''));
+}
+
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
@@ -259,5 +264,10 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   const memoryTools = !replay && process.env.TOMORROW_MEMORY_TOOLS !== '0' &&
     ((memory && memory.stats && memory.stats.indexOmitted > 0) || episodes.partial);
   if (memoryTools) toolContext = { ...(toolContext || {}), searchMemory: (args) => searchOwnerMemory(actor, args, { excludeConversationId: conversationId || 'main' }) };
-  return prepareReply({ memoryTools, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  // 后台任务（AGENT-ROLES §9）：入口注入了绑定本人/本对话的 agentTasks 且开关开着；这轮像要派活，或最近有后台任务（他可能问进度）才给工具
+  const agentSvc = !replay && toolContext && toolContext.agentTasks && typeof toolContext.agentTasks.enabled === 'function' && toolContext.agentTasks.enabled() ? toolContext.agentTasks : null;
+  let agentTaskContext = '';
+  try { agentTaskContext = agentSvc ? agentSvc.contextText() : ''; } catch { agentTaskContext = ''; }
+  const agentTools = !!agentSvc && (delegateStatement(text) || !!agentTaskContext);
+  return prepareReply({ memoryTools, agentTools, agentTaskContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

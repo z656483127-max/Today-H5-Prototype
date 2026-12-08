@@ -3,6 +3,7 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
 import { duePlan } from '@/server/tomorrow/dueTime';
+import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,15 @@ export async function POST(req) {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
     // 其余工具忽略该字段；这里只加数据，不改既有工具行为。
     actor: session.actor,
+    // 后台任务（AGENT-ROLES §9）：绑定本人 + 本对话（结果发回派活的这个对话）；开关关着时 enabled() 为假，主控看不到这组工具
+    agentTasks: {
+      enabled: () => agentTasksEnabled(),
+      contextText: () => agentTaskContextText(session.actor),
+      create: (input) => agentTaskService().create({ actor: session.actor, conversationId: conversationId || 'main', name: input && input.name, kind: input && input.kind, brief: input && input.brief }),
+      list: () => agentTaskService().list({ actor: session.actor, limit: 10 }),
+      message: (input) => agentTaskService().message({ actor: session.actor, name: input && input.name, text: input && input.text }),
+      stop: (input) => agentTaskService().stop({ actor: session.actor, name: input && input.name }),
+    },
     // 接缝②：文档统一走受控产物层（generate/service.generateArtifact）——owner 内容寻址落盘
     // （data/artifacts/<ownerKey>/<hash>），下载走 /api/generate/v1/artifacts/<hash>（owner 会话鉴权）。
     // 不再返回只活在内存里的 buffer；聊天文档生成是已上线入口，不随 GENERATE_BYPASS 特性开关

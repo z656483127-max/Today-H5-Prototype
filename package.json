@@ -440,6 +440,7 @@
     "scripts/ops/demo-sync.test.mjs",
     "scripts/voice-bridge/server.test.mjs",
     "server/tck/mobile-ux-wave0.test.mjs",
-    "app/api/tomorrow/export/route.test.mjs"
+    "app/api/tomorrow/export/route.test.mjs",
+    "server/tomorrow/agent-tasks.test.mjs"
   ]
 }
