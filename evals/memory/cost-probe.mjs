@@ -25,7 +25,8 @@ Object.assign(process.env, {
 
 const hook = registerHooks({
   resolve(spec, ctx, next) {
-    if (spec === 'next/server') return { url: pathToFileURL(path.join(root, 'node_modules', 'next', 'server.js')).href, shortCircuit: true };
+    // realpath：跑分常在 git worktree 里跑、node_modules 是符号链接；不解析真实路径时 next/server 的 CJS 具名导出（NextResponse）识别不到
+    if (spec === 'next/server') return { url: pathToFileURL(fs.realpathSync(path.join(root, 'node_modules', 'next', 'server.js'))).href, shortCircuit: true };
     if (spec.startsWith('@/')) {
       const base = path.join(root, spec.slice(2));
       for (const f of [base, base + '.js', path.join(base, 'index.js')]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return { url: pathToFileURL(f).href, shortCircuit: true };

@@ -46,18 +46,22 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     for (let i = 0; i < k; i++) {
       const r = spawnSync(process.execPath, [path.join(here, 'bench-worker.mjs'), JSON.stringify(c)], { encoding: 'utf8', timeout: 300e3, env: process.env, maxBuffer: 64e6 });
       const last = String(r.stdout || '').trim().split('\n').pop();
-      let answer = null; let fab = null; let sem = null;
-      try { ({ answer, fab = null, sem = null } = JSON.parse(last)); } catch { answer = null; }
+      let answer = null; let fab = null; let sem = null; let activeFacts = null;
+      try { ({ answer, fab = null, sem = null, activeFacts = null } = JSON.parse(last)); } catch { answer = null; }
       // 判对 = 关键词过 且 判官没抓到编造（判官失败 ok:null 不扣分，但单独计数）
       // 判对 = 关键词过，或关键词没过但语义判官（已校准）判结论正确
       const kw = answer !== null && (judge(answer, c.expect, c.type) || sem === true);
-      runs.push({ ok: kw && !(fab && fab.ok === false), kw, sem, fab: fab && fab.ok === false ? fab.fabricated.slice(0, 3) : fab && fab.ok === null ? 'unjudged' : null, answer: answer === null ? '(执行失败) ' + String(r.stderr || '').split('\n').filter((l) => /Error|error/.test(l)).slice(0, 2).join(' | ').slice(0, 200) : answer.replace(/\s+/g, ' ').slice(0, 2000) });
+      // 事实层（R2 expectFacts.mustNotActive）：旧说法不该还以「生效」状态挂在记忆账本里；单独计分，不影响回答判对
+      const factsOk = c.expectFacts && Array.isArray(activeFacts) ? !(c.expectFacts.mustNotActive || []).some((w) => activeFacts.some((t) => t.includes(w))) : null;
+      runs.push({ ok: kw && !(fab && fab.ok === false), kw, sem, factsOk, activeFacts, fab: fab && fab.ok === false ? fab.fabricated.slice(0, 3) : fab && fab.ok === null ? 'unjudged' : null, answer: answer === null ? '(执行失败) ' + String(r.stderr || '').split('\n').filter((l) => /Error|error/.test(l)).slice(0, 2).join(' | ').slice(0, 200) : answer.replace(/\s+/g, ' ').slice(0, 2000) });
     }
     const row = { id: c.id, type: c.type, passK: runs.every((x) => x.ok), pass1: runs[0].ok, hits: runs.filter((x) => x.ok).length, runs };
     rows.push(row);
     console.log((row.passK ? 'PASS ' : 'FAIL ') + c.id + ' ' + row.hits + '/' + k + '  ' + runs.map((x) => (x.ok ? '✓' : '✗') + (Array.isArray(x.fab) ? '[编造:' + x.fab.join('、') + ']' : '') + x.answer).join(' ‖ ').slice(0, 300));
   }
   const allRuns = rows.flatMap((r) => r.runs);
+  const factRuns = allRuns.filter((x) => x.factsOk !== null && x.factsOk !== undefined);
+  const factState = factRuns.length ? +(factRuns.filter((x) => x.factsOk).length / factRuns.length).toFixed(3) : null;
   const fabRate = allRuns.length ? +(allRuns.filter((x) => Array.isArray(x.fab)).length / allRuns.length).toFixed(3) : 0;
   const unjudged = allRuns.filter((x) => x.fab === 'unjudged').length;
   const by = {};
@@ -65,6 +69,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const summary = Object.fromEntries(Object.entries(by).map(([t, b]) => [t, { n: b.n, ['pass^' + k]: +(b.passK / b.n).toFixed(3), 'pass@1': +(b.pass1 / b.n).toFixed(3) }]));
   const dir = path.join(here, '..', '..', 'data', 'memory-bench');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, arg('out', 'latest') + '.json'), JSON.stringify({ file, k, at: new Date().toISOString(), summary, fabRate, unjudged, rows }, null, 2));
-  console.log('合计 ' + JSON.stringify(summary) + '  编造率 ' + fabRate + (unjudged ? '  未判 ' + unjudged : ''));
+  fs.writeFileSync(path.join(dir, arg('out', 'latest') + '.json'), JSON.stringify({ file, k, at: new Date().toISOString(), summary, factState, fabRate, unjudged, rows }, null, 2));
+  console.log('合计 ' + JSON.stringify(summary) + (factState === null ? '' : '  事实层正确率 ' + factState) + '  编造率 ' + fabRate + (unjudged ? '  未判 ' + unjudged : ''));
 }

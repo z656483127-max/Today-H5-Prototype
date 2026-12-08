@@ -32,7 +32,8 @@ const setClock = (iso) => { offset = RealDate.parse(iso) - RealDate.now(); if (t
 
 const hook = registerHooks({
   resolve(spec, ctx, next) {
-    if (spec === 'next/server') return { url: pathToFileURL(path.join(root, 'node_modules', 'next', 'server.js')).href, shortCircuit: true };
+    // realpath：跑分常在 git worktree 里跑、node_modules 是符号链接；不解析真实路径时 next/server 的 CJS 具名导出（NextResponse）识别不到
+    if (spec === 'next/server') return { url: pathToFileURL(fs.realpathSync(path.join(root, 'node_modules', 'next', 'server.js'))).href, shortCircuit: true };
     if (spec.startsWith('@/')) {
       const base = path.join(root, spec.slice(2));
       for (const f of [base, base + '.js', path.join(base, 'index.js')]) if (fs.existsSync(f) && fs.statSync(f).isFile()) return { url: pathToFileURL(f).href, shortCircuit: true };
@@ -110,6 +111,10 @@ for (const [i, s] of c.sessions.entries()) {
   await new Promise((r) => setTimeout(r, 1500)); // 让异步记忆抽取落盘
 }
 setClock(c.question.at);
+// R2 事实层状态（M1 的直接度量）：问之前看记忆账本里还「生效」的事实——旧说法该失效的还挂着，记忆页/简报/推送就会用旧值
+const activeFacts = (createMemoryStore().list({ actor, scope: 'global' }).items || [])
+  .filter((f) => (f.type || 'fact') === 'fact' && f.certainty !== 'denied' && (f.expiresAt == null || f.expiresAt > Date.now()))
+  .map((f) => f.text);
 const answer = await say(c.question.newSession ? 'q' : conv, c.question.text);
 // S2 反编造：第二个模型核对回答里的具体事实是否都出自用户原话（MEMBENCH_FAB=0 关闭）
 let fab = null;
@@ -131,5 +136,5 @@ if (process.env.MEMBENCH_SEMANTIC !== '0' && answer) {
   }
 }
 hook.deregister();
-console.log(JSON.stringify({ answer, fab, sem, turns: log }));
+console.log(JSON.stringify({ answer, fab, sem, turns: log, activeFacts }));
 process.exit(0);

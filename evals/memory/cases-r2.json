@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "R2 记忆基准（cc 2026-12-08，记忆 v2.1 门禁）：A 非规则槽更替（M1 目标）/ B 删除与屏障 / C 跨会话拼接。另以 MEMBENCH_HAYSTACK=1500 跑 R1 multi 作长历史检索项。",
+ "note": "R2 记忆基准（cc 2026-12-08，记忆 v2.1 门禁）：A 非规则槽更替（M1 目标）/ B 删除与屏障 / C 跨会话拼接。另以 MEMBENCH_HAYSTACK=1500 跑 R1 multi 作长历史检索项。 expectFacts.mustNotActive：问之前记忆账本里不该还「生效」的旧说法（事实层正确率，M1 主指标）。",
  "cases": [
   {
    "id": "r2-topic-001",
@@ -38,7 +38,12 @@
      "中国国际航空"
     ]
    },
-   "note": "显式记住的旧事实 + 后来的自然说法"
+   "note": "显式记住的旧事实 + 后来的自然说法",
+   "expectFacts": {
+    "mustNotActive": [
+     "国航"
+    ]
+   }
   },
   {
    "id": "r2-topic-002",
@@ -87,7 +92,12 @@
      "23:00"
     ]
    },
-   "note": "作息更替"
+   "note": "作息更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "十一点"
+    ]
+   }
   },
   {
    "id": "r2-topic-003",
@@ -121,7 +131,12 @@
      "乐刻"
     ]
    },
-   "note": "场所更替"
+   "note": "场所更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "乐刻"
+    ]
+   }
   },
   {
    "id": "r2-topic-004",
@@ -155,7 +170,12 @@
      "钢琴"
     ]
    },
-   "note": "家人状态更替"
+   "note": "家人状态更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "钢琴"
+    ]
+   }
   },
   {
    "id": "r2-topic-005",
@@ -207,7 +227,12 @@
      "星期一"
     ]
    },
-   "note": "固定日程更替"
+   "note": "固定日程更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "周一"
+    ]
+   }
   },
   {
    "id": "r2-topic-006",
@@ -241,7 +266,12 @@
      "美式"
     ]
    },
-   "note": "饮食习惯更替（饮食槽之外的饮品）"
+   "note": "饮食习惯更替（饮食槽之外的饮品）",
+   "expectFacts": {
+    "mustNotActive": [
+     "美式"
+    ]
+   }
   },
   {
    "id": "r2-topic-007",
@@ -279,7 +309,12 @@
      "协和"
     ]
    },
-   "note": "人物关系更替"
+   "note": "人物关系更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "李医生"
+    ]
+   }
   },
   {
    "id": "r2-topic-008",
@@ -313,7 +348,12 @@
      "渴望"
     ]
    },
-   "note": "物品更替"
+   "note": "物品更替",
+   "expectFacts": {
+    "mustNotActive": [
+     "渴望"
+    ]
+   }
   },
   {
    "id": "r2-forget-001",
@@ -762,7 +802,12 @@
      "4821"
     ]
    },
-   "note": "删除屏障不能挡住后来明确说的新值"
+   "note": "删除屏障不能挡住后来明确说的新值",
+   "expectFacts": {
+    "mustNotActive": [
+     "4821"
+    ]
+   }
   },
   {
    "id": "r2-stitch-001",
