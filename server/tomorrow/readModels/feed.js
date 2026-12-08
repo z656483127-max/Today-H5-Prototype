@@ -8,7 +8,7 @@ import { readDayState } from '../events/state.js';
 import { buildDecideContext, parseStateHeader, decideFeed, summarizeFeed } from '../judge/decide.js';
 import { finalizeFeed } from '../judge/feedPolicy.js';
 import { dayStateToJudge } from '../judge/dayStateInput.js';
-import { feedbackSignalsOf, shouldDowngrade } from '../judge/feedbackSignals.js';
+import { feedbackSignalsOf, feedbackAttributionFor, feedbackPushOf } from '../judge/feedbackSignals.js';
 import { topicKey, topicTextOfTask } from '../feedbackShadow.js';
 import { savedResultFacts } from '../evidenceChain.js';
 import { createRelationStore } from '../relationGraph.js';
@@ -115,7 +115,8 @@ export function readJudgedFeed(input, brakeReviews) {
       ...(input.history ? {taskVersion:task.version??task.updatedAt??task.createdAt??null,createdAt:task.createdAt} : {}),
       feedbackItems: fbSnapshot.listFeedback({ actor, taskId: task.id }) };
   });
-  const finalized = finalizeFeed(items, ranked.state, feedbackDowngradeIds(input));
+  const feedbackActions = feedbackActionsOf(input);
+  const finalized = finalizeFeed(items, ranked.state, feedbackActions.downgradeIds, feedbackActions.skipIds);
   const base = {
     ...finalized,
     ...(infoJudged.items.length ? { infoCandidates: infoJudged.items, infoCandidateCounts: infoJudged.counts, infoCandidateBySource: infoJudged.bySource } : {}),
@@ -131,13 +132,22 @@ export function readJudgedFeed(input, brakeReviews) {
   return { ...base, items: kept, judgment: { ...base.judgment, ...summarizeFeed(kept) } };
 }
 
-function feedbackDowngradeIds({ actor, fbSnapshot, tasks }) {
+// 反馈 → 判断动作（P0-5：12 类原因码接进判断层）。
+//   老口径（无原因码、kind 驱动）：同主题 not_interested → 降一档（downgradeIds）。
+//   新口径（带 12 类原因码）：按归因——内容/相关性 → 不推（skipIds）；选量偏多/表述/紧急程度 → 降一档；
+//   嫌少/产品问题类 → 不改内容判断（shouldDowngrade/feedbackPushOf 已按同一归因表判定）。
+function feedbackActionsOf({ actor, fbSnapshot, tasks }) {
   const signals = feedbackSignalsOf({ feedbacks: fbSnapshot.listFeedback({ actor }) });
   const now = Date.now();
-  const ids = new Set();
+  const downgradeIds = new Set();
+  const skipIds = new Map();
   for (const task of tasks) {
     const key = topicKey(topicTextOfTask(task));
-    if (key && signals[key] && shouldDowngrade({ signal: signals[key], now })) ids.add(task.id);
+    const signal = key ? signals[key] : null;
+    if (!signal) continue;
+    const push = feedbackPushOf({ signal, now });
+    if (push === 'skip') { skipIds.set(task.id, feedbackAttributionFor(signal)); continue; }
+    if (push === 'brief') downgradeIds.add(task.id);
   }
-  return ids;
+  return { downgradeIds, skipIds };
 }

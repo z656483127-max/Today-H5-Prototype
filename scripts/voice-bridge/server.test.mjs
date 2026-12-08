@@ -22,20 +22,27 @@ class FakeWs {
   messages() { return this.sent.filter((d) => typeof d === 'string').map((d) => JSON.parse(d)); }
 }
 
-function harness({ authorize = async () => false, chat, req = { origin: BROWSER_ORIGIN }, protocol = {} } = {}) {
+function harness({ authorize = async () => false, chat, req = { origin: BROWSER_ORIGIN }, protocol = {},
+  route = async () => 'chat',
+  plan = async () => ({ runId: 'run-1', draftVersion: 1, draft: { title: '交房租', items: [{ what: '交房租', when: '明天下午三点' }] } }),
+  confirm = async () => ({ ok: true, runId: 'run-1', taskId: 'task-1', task: { id: 'task-1', name: '交房租' } }) } = {}) {
   const ws = new FakeWs();
-  const calls = { authorize: [], asrs: [], tts: [], chat: [] };
+  const calls = { authorize: [], asrs: [], tts: [], chat: [], route: [], plan: [], confirm: [] };
   class Asr {
     constructor(handlers) { this.handlers = handlers; calls.asrs.push(this); }
     append() {} commit() {} finish() {} close() {}
   }
   class Tts {
-    constructor(handlers) { this.handlers = handlers; calls.tts.push(this); }
-    sendText(text) { this.text = text; } finish() {} cancel() {} close() {}
+    constructor(handlers) { this.handlers = handlers; this.texts = []; calls.tts.push(this); }
+    sendText(text) { this.texts.push(text); this.text = text; }
+    finish() {} cancel() {} close() {}
   }
   const fakeChat = async (opts) => { calls.chat.push(opts); if (chat) await chat(opts); };
+  const fakeRoute = async (opts) => { calls.route.push(opts); return route(opts); };
+  const fakePlan = async (opts) => { calls.plan.push(opts); return plan(opts); };
+  const fakeConfirm = async (opts) => { calls.confirm.push(opts); return confirm(opts); };
   clientProtocol(ws, { headers: { cookie: '', ...req } }, {
-    Asr, Tts, chat: fakeChat,
+    Asr, Tts, chat: fakeChat, route: fakeRoute, plan: fakePlan, confirm: fakeConfirm,
     authorize: async (...args) => { const ok = await authorize(...args); calls.authorize.push({ args, ok }); return ok; },
     ...protocol,
   });
@@ -201,4 +208,111 @@ test('B8 隧道 Origin 在 WS 链路上同样先于鉴权被拒：trycloudflare 
   assert.equal(calls.asrs.length, 0);
   assert.ok(ws.messages().some((m) => m.type === 'error' && m.code === 'voice.origin_denied'), JSON.stringify(ws.messages()));
   assert.equal(ws.closed, true);
+});
+
+// ---- P0-3（DSH 2026-12-08 采集→判断审计 #3）：默认路由走与文字同一判断链 ----
+// 旧桥默认路由直接 POST /api/chat {text,noTools:true}——绕过 composerRoute；且 chatStream 只解析 delta，
+// intent.route / turn.failed / route.failed 全丢 → 语音端判断不可见、失败静默。
+// 修后：先 composerRoute（/api/tomorrow/intent）→ plan 走语音专属"读草案+口头确认"（同一 /plan 服务）；
+//   chat 才进 /api/chat（服务端 routeIntent 与输入框同一判定）；判断/路由/模型失败都显式说出口。
+
+test('P0-3 默认路由 chat：先 composerRoute 再 /api/chat，判断链不再被绕过', async () => {
+  const { calls, start } = harness({ authorize: async () => true });
+  await start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  calls.asrs[0].handlers.onFinal('item-1', '今天天气怎么样');
+  await tick();
+  assert.equal(calls.route.length, 1, '默认路由必须先问与文字同一 composerRoute（旧桥 0 次）');
+  assert.equal(calls.route[0].text, '今天天气怎么样');
+  assert.equal(calls.route[0].sessionToken, 'tk-valid');
+  assert.equal(calls.chat.length, 1, 'chat 轮仍走 /api/chat');
+  assert.equal(calls.chat[0].text, '今天天气怎么样');
+  assert.equal(typeof calls.chat[0].onEvent, 'function', '必须接 SSE 非 delta 事件（判断/失败可见）');
+  assert.equal(calls.plan.length, 0);
+  assert.equal(calls.tts.length, 1);
+});
+
+test('P0-3 默认路由 plan：语音专属读草案+口头确认，不绕过草案直接 chat 建任务', async () => {
+  const { ws, calls, start } = harness({ authorize: async () => true, route: async () => 'plan' });
+  await start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  calls.asrs[0].handlers.onFinal('item-1', '明天下午三点提醒我交房租');
+  await tick();
+  assert.equal(calls.plan.length, 1, 'plan 必须走与文字同一 /api/tomorrow/plan');
+  assert.equal(calls.plan[0].text, '明天下午三点提醒我交房租');
+  assert.equal(calls.plan[0].sessionToken, 'tk-valid');
+  assert.equal(calls.chat.length, 0, 'plan 轮不得绕过草案直接 chat');
+  const spoken = calls.tts[0].texts.join('');
+  assert.match(spoken, /草案/);
+  assert.match(spoken, /确认/);
+  assert.ok(ws.messages().some((m) => m.type === 'voice.plan_preview' && m.runId === 'run-1'), JSON.stringify(ws.messages()));
+});
+
+test('P0-3 plan 口头确认：确认 → /plan/confirm approved 并播报建好；不用了 → rejected 不建', async () => {
+  const a = harness({ authorize: async () => true, route: async () => 'plan' });
+  await a.start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  a.calls.asrs[0].handlers.onFinal('i1', '明天下午三点提醒我交房租');
+  await tick();
+  a.calls.asrs[0].handlers.onFinal('i2', '确认');
+  await tick();
+  assert.equal(a.calls.confirm.length, 1);
+  assert.equal(a.calls.confirm[0].decision, 'approved');
+  assert.equal(a.calls.confirm[0].runId, 'run-1');
+  assert.equal(a.calls.confirm[0].draftVersion, 1);
+  assert.equal(a.calls.chat.length, 0);
+  assert.match(a.calls.tts[1].texts.join(''), /建好了/);
+  assert.ok(a.ws.messages().some((m) => m.type === 'voice.plan_confirmed' && m.decision === 'approved'), JSON.stringify(a.ws.messages()));
+
+  const r = harness({ authorize: async () => true, route: async () => 'plan' });
+  await r.start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  r.calls.asrs[0].handlers.onFinal('i1', '明天下午三点提醒我交房租');
+  await tick();
+  r.calls.asrs[0].handlers.onFinal('i2', '不用了');
+  await tick();
+  assert.equal(r.calls.confirm.length, 1);
+  assert.equal(r.calls.confirm[0].decision, 'rejected');
+  assert.match(r.calls.tts[1].texts.join(''), /没建/);
+  assert.equal(r.calls.chat.length, 0);
+});
+
+test('P0-3 判断服务失败不静默：显式提示 + 仍按聊天处理（不猜、不无声丢弃）', async () => {
+  const { ws, calls, start } = harness({ authorize: async () => true, route: async () => { throw new Error('intent HTTP 503'); } });
+  await start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  calls.asrs[0].handlers.onFinal('i1', '明天下午三点提醒我开会');
+  await tick();
+  assert.ok(ws.messages().some((m) => m.type === 'voice.route_unavailable'), JSON.stringify(ws.messages()));
+  assert.match(calls.tts[0].texts.join(''), /意图判断暂时不可用/);
+  assert.equal(calls.chat.length, 1, '判断失败后仍按聊天处理（聊天层同一判断决定工具）');
+});
+
+test('P0-3 聊天层判断/失败事件不再丢弃：intent.route 透出、turn.failed 显式播报', async () => {
+  const { ws, calls, start } = harness({
+    authorize: async () => true,
+    chat: async (opts) => {
+      opts.onEvent('intent.route', { intent: 'task', target: 'tasks.create', reasonCode: 'ak7-task-explicit' });
+      opts.onEvent('turn.failed', { code: 'chat.model_failed', message: '模型超时', retryable: true });
+    },
+  });
+  await start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  calls.asrs[0].handlers.onFinal('i1', '明天下午三点提醒我开会');
+  await tick();
+  assert.ok(ws.messages().some((m) => m.type === 'voice.judgment' && m.judgement && m.judgement.intent === 'task'), JSON.stringify(ws.messages()));
+  const failed = ws.messages().find((m) => m.type === 'voice.failed');
+  assert.ok(failed, 'turn.failed 必须透出（旧代码丢弃 → 用户只听到沉默）');
+  assert.equal(failed.code, 'chat.model_failed');
+  assert.match(calls.tts[0].texts.join(''), /没处理成功/);
+  assert.match(calls.tts[0].texts.join(''), /请再说一遍/);
+});
+
+test('P0-3 待确认草案不困住人：第二句仍认不出 → 放弃待确认并按新一句正常判断', async () => {
+  const { calls, start } = harness({ authorize: async () => true, route: async () => 'plan' });
+  await start({ type: 'session.start', mode: 'realtime', session_token: 'tk-valid' });
+  calls.asrs[0].handlers.onFinal('i1', '明天下午三点提醒我交房租');
+  await tick();
+  calls.asrs[0].handlers.onFinal('i2', '这个周末有什么安排');
+  await tick();
+  assert.equal(calls.confirm.length, 0, '第一句认不出只提示一次，不误确认');
+  assert.equal(calls.plan.length, 1);
+  calls.asrs[0].handlers.onFinal('i3', '今天天气怎么样');
+  await tick();
+  assert.equal(calls.plan.length, 2, '第二句仍认不出 → 放弃待确认，按新一句走 composerRoute');
+  assert.equal(calls.confirm.length, 0);
 });

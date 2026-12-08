@@ -9,6 +9,7 @@ export const SHADOW_VERSION = 2;
 export const DEFAULT_SHADOW_TTL_MS = 7 * 24 * 3600 * 1000;
 
 import { normalizeTopicText } from './judge/topicText.js';
+import { feedbackAttributionOf, FEEDBACK_AXIS_LABEL } from './judge/feedbackSignals.js';
 export { normalizeTopicText };
 
 // 主题键：规范化文本的 sha256 前 16 位；无有效内容 → null（不参与影子）
@@ -39,15 +40,36 @@ export function shadowFor({ store, actor, task, now = Date.now, ttlMs = DEFAULT_
       return f.actor===actor && f.theme===key && f.kind==='not_interested' && Number.isFinite(age) && age>=0 && age<ttlMs;
     });
   if (!active.length) {
-    return { version: SHADOW_VERSION, downgraded: false, reason: 'no_active_shadow_feedback', matchedFeedbackIds: [], expiresAt: null };
+    return { version: SHADOW_VERSION, downgraded: false, reason: 'no_active_shadow_feedback', matchedFeedbackIds: [], expiresAt: null, attribution: null, push: 'none' };
   }
   const oldest = active.reduce((a, b) => (new Date(a.createdAt) < new Date(b.createdAt) ? a : b));
   const expiresAt = new Date(new Date(oldest.createdAt).getTime() + ttlMs).toISOString();
+  // P0-5：原因码（12 类）决定这条反馈"归属谁、还推不推"——内容/相关性/选量偏多 → 降档；
+  // 表述/紧急程度 → 降档（内容本身不判错）；嫌少/产品问题类 → 不改内容推送（归因到产品，别误杀内容）。
+  const attribution = feedbackAttributionOf(active.map((f) => f.reasonCode));
+  if (attribution && attribution.action === 'none') {
+    return {
+      version: SHADOW_VERSION,
+      downgraded: false,
+      reason: '同主题反馈归因「' + (FEEDBACK_AXIS_LABEL[attribution.axis] || '反馈') + '」（不是内容问题）：不压内容推送，可撤回',
+      matchedFeedbackIds: active.map((f) => f.feedbackId),
+      expiresAt,
+      attribution,
+      push: 'none',
+    };
+  }
+  const reason = attribution
+    ? '同主题反馈归因「' + (FEEDBACK_AXIS_LABEL[attribution.axis] || '反馈') + '」' +
+      (attribution.action === 'skip' ? '：该主题本次不再推，可撤回' : '：已调整呈现，可撤回') +
+      '（' + active.length + ' 条在有效期内）'
+    : '同主题反馈生效（' + active.length + ' 条 not_interested 在有效期内）：已调整呈现，可撤回';
   return {
     version: SHADOW_VERSION,
     downgraded: true,
-    reason: '同主题反馈生效（' + active.length + ' 条 not_interested 在有效期内）：已调整呈现，可撤回',
+    reason,
     matchedFeedbackIds: active.map((f) => f.feedbackId),
     expiresAt,
+    attribution,
+    push: attribution ? attribution.action : 'brief',
   };
 }

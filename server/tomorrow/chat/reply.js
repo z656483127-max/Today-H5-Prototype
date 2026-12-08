@@ -582,10 +582,11 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   if (gaps.questions.length) parts.push('【任务缺件】只问下列澄清问题，按原问题逐项提问，最多三问。输出仅为问题原文，一行一个，不加编号、寒暄或说明。不要追加其他问题，不要重提已经回答的字段。用户补齐前不拟方案、不预设预算、风格或人员，也不声称已执行。\n' + gaps.questions.join('\n'));
   /* 明确任务指令（「建个任务/提醒我/待办」）→ 直接执行，不做六缺件追问。
      实测 bug：用户说「帮我建个任务：周三前把方案定稿」→ 六缺件反问「什么样才算合格？谁负责？给谁用？」
-     → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。 */
-  const explicitTask = /(?:建个?任务|加个?任务|建个?提醒|提醒我|待办|帮我记|记一下)/u.test(text);
-  /* A-K7 规则意图路由：routeIntent 是单一判定来源；规则判定 task 与既有显式任务句式合并口径。 */
-  const taskRouted = intent?.intent === 'task' || explicitTask;
+     → 什么也没建，用户以为坏了。建任务是低风险写操作，不该拦在澄清环节。
+     A-K7 规则意图路由：routeIntent 是单一判定来源（DSH 2026-12-08 P0-4：task 判定直接复用输入框
+     同一判定 composerRoute，不再用本地 explicitTask 词表另判一次——旧的 OR 会让「帮我记一件事」被
+     输入框判聊天、聊天层却又按任务引导/开工具）。 */
+  const taskRouted = intent?.intent === 'task';
   /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
      前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本兜底。显式任务指令不问。 */
   let asks = [];

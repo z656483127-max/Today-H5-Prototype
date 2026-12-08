@@ -18,9 +18,32 @@ function downgradeForFeedback(item) {
   };
 }
 
+// P0-5：12 类原因归因到内容/相关性（action=skip）时，该主题本次不推——但保持可撤回：
+// 反馈记录删除后 signals 消失，这里自然恢复原判定。
+function skipForFeedback(item, attribution) {
+  const label = attribution && attribution.label ? attribution.label : '内容有问题';
+  const text = '反馈回流：你反馈过该主题「' + label + '」→ 本次不推（删掉反馈即恢复）';
+  return {
+    ...item,
+    decision: 'skip',
+    reason: (item.reason ? item.reason + '；' : '') + text,
+    judgment: {
+      ...item.judgment, decision: 'skip', verdict: 'drop',
+      reasons: [...item.judgment.reasons,
+        { code: 'feedback_reason_skip', role: 'modifier', text, revocable: true,
+          ...(attribution ? { attribution: { axis: attribution.axis, label: attribution.label, codes: attribution.codes } } : {}) }],
+    },
+  };
+}
+
 // Both final checks operate in the established feed order. Count the final verdicts.
-export function finalizeFeed(rankedItems, state, downgradeIds) {
-  const adjusted = rankedItems.map(item => downgradeIds.has(item.id) ? downgradeForFeedback(item) : item);
+// downgradeIds: Set(id)（老口径 not_interested → 降一档）；skipIds: Map(id → attribution)（P0-5 原因码归因到
+// 内容/相关性 → 不推）。两个集合都由 readModels/feed.js 从同一反馈快照算出来，互不重复。
+export function finalizeFeed(rankedItems, state, downgradeIds, skipIds = new Map()) {
+  const adjusted = rankedItems.map(item => {
+    if (skipIds.has(item.id) && !item.suppressed) return skipForFeedback(item, skipIds.get(item.id));
+    return downgradeIds.has(item.id) ? downgradeForFeedback(item) : item;
+  });
   const guarded = applyFeedGuards(adjusted);
   const items = guarded.items.map(item => {
     const judgment = item.judgment;

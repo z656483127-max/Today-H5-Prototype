@@ -200,10 +200,58 @@ class VolcTts {
 
 // ---- 主服务 chat SSE 客户端（语音桥代取回复文本，分句喂 TTS）----
 // Codex 复核修正：signal 支持打断取消——tts.cancel/session.close 时 abort 进行中的 chat 请求，旧轮次不再继续产出
-async function chatStream({ sessionToken, text, onDelta, signal }) {
-  // 语音实时性优先：关思考（thinking:false），首字延迟从数秒降到百毫秒级（部署版补丁回灌）
+// P0-3（DSH 2026-12-08 采集→判断审计 #3）：旧桥默认路由只取 SSE 的 delta，把 intent.route / route.failed /
+// turn.failed 全丢弃 → 语音端判断不可见、失败静默。现在把非 delta 事件交给 onEvent（桥据此透出判断/说清失败）。
+function mainHeaders({ sessionToken, cookie } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (typeof sessionToken === 'string' && sessionToken) headers['x-p5-session'] = sessionToken;
+  if (typeof cookie === 'string' && cookie) headers['cookie'] = cookie;
+  return headers;
+}
+
+// P0-3：语音默认路由（旧客户端/无 turn_routing）不再绕过判断链——先问与文字输入框同一个 composerRoute
+// （/api/tomorrow/intent，服务端 intentRouter 单一判定），plan 走语音专属"读草案+口头确认"，chat 才进 /api/chat。
+export async function composerRouteOf({ sessionToken = '', cookie = '', text, timeoutMs = 2000 }) {
+  const res = await fetch(MAIN_API + '/api/tomorrow/intent', {
+    method: 'POST', headers: mainHeaders({ sessionToken, cookie }), body: j({ text }),
+    redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) throw new Error('intent HTTP ' + res.status);
+  const body = await res.json().catch(() => null);
+  const route = body && body.route;
+  if (route !== 'plan' && route !== 'chat') throw new Error('intent 判定异常');
+  return route;
+}
+
+// 语音专属 plan 处理：与文字 planTurn 走同一 /api/tomorrow/plan（同一草案服务），只是呈现从草案卡变成语音读稿+口头确认。
+// 旧客户端没有会话/轮次编号，故带一个每次请求唯一的 operationId（草案服务要求；同一轮重试会另起草案，不误确认旧草案）。
+export async function previewPlanOf({ sessionToken = '', cookie = '', text, timeoutMs = 20000 }) {
+  const res = await fetch(MAIN_API + '/api/tomorrow/plan', {
+    method: 'POST', headers: mainHeaders({ sessionToken, cookie }),
+    body: j({ text, operationId: 'voice-' + randomUUID().replace(/-/g, '') }),
+    redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || !body.draft || !body.runId) throw new Error((body && (body.message || body.code)) || ('plan HTTP ' + res.status));
+  return body;
+}
+
+export async function decidePlanOf({ sessionToken = '', cookie = '', runId, draftVersion, decision, timeoutMs = 20000 }) {
+  const res = await fetch(MAIN_API + '/api/tomorrow/plan/confirm', {
+    method: 'POST', headers: mainHeaders({ sessionToken, cookie }),
+    body: j({ runId, draftVersion, decision }),
+    redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body || (body.object === 'error')) throw new Error((body && (body.message || body.code)) || ('plan/confirm HTTP ' + res.status));
+  return body;
+}
+
+async function chatStream({ sessionToken, text, onDelta, onEvent, signal }) {
+  // 语音实时性优先：关思考（thinking:false），首字延迟从数秒降到百毫秒级（部署版补丁回灌）。
+  // noTools:true 与文字聊天默认一致；任务/文档意图由服务端 routeIntent（与输入框同一判断）强制开工具。
   const body = j({ text, noTools: true, thinking: false });
-  const res = await fetch(MAIN_API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': sessionToken }, body, signal });
+  const res = await fetch(MAIN_API + '/api/chat', { method: 'POST', headers: mainHeaders({ sessionToken }), body, signal });
   if (!res.ok || !res.body) throw new Error('chat HTTP ' + res.status);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
@@ -215,10 +263,14 @@ async function chatStream({ sessionToken, text, onDelta, signal }) {
     let idx;
     while ((idx = buf.indexOf('\n\n')) >= 0) {
       const chunk = buf.slice(0, idx); buf = buf.slice(idx + 2);
-      const m = chunk.match(/data: (\{.*\})/s);
-      if (!m) continue;
-      let ev; try { ev = JSON.parse(m[1]); } catch (_) { continue; }
-      if (ev.delta) onDelta(ev.delta);
+      const evName = (/^event:\s*(.+)$/m.exec(chunk) || [])[1] || '';
+      const dataLines = [...chunk.matchAll(/^data:\s?(.*)$/gm)].map((m) => m[1]);
+      if (!dataLines.length) continue;
+      let ev; try { ev = JSON.parse(dataLines.join('\n')); } catch (_) { continue; }
+      if (ev && typeof ev.delta === 'string') { onDelta?.(ev.delta); continue; }
+      // P0-3：非 delta 事件（intent.route / route.failed / turn.failed / heartbeat…）不再丢——桥据此透出
+      // 判断结果与显式失败，语音端不再"问了没反应"。
+      if (onEvent) { try { onEvent(evName || (ev && ev.type) || 'message', ev || {}); } catch (_) {} }
     }
   }
   return buf.length; // 剩余末尾忽略
@@ -254,11 +306,12 @@ async function canUseConversation(token, conversationId, cookie) {
 
 export function clientProtocol(ws, req, {
   Asr = QwenAsr, Tts = VolcTts, chat = chatStream, authorize = canUseConversation,
-  originAllowed = makeOriginAllowed(env),
+  originAllowed = makeOriginAllowed(env), route = composerRouteOf, plan = previewPlanOf, confirm = decidePlanOf,
 } = {}) {
   const id = randomUUID();
   const sess = { id, ws, closed: false, starting: false, asr: null, tts: null, token: null, chatAbort: null,
-    origin: req.headers.origin || '', cookie: req.headers.cookie || '', gen: 0, turns: null, Tts, chat, playbackTurnId: null };
+    origin: req.headers.origin || '', cookie: req.headers.cookie || '', gen: 0, turns: null, Tts, chat,
+    route, plan, confirm, pendingPlan: null, playbackTurnId: null };
   sessions.set(id, sess);
   const send = (obj) => { if (!sess.closed) try { ws.send(j(obj)); } catch (_) {} };
   const error = (code, message) => send({type:'error', ok:false, code, message});
@@ -388,6 +441,74 @@ export function clientProtocol(ws, req, {
 }
 
 // 旧客户端由桥获取聊天回复。新客户端提供其已接收的回复；两者共享同一 PCM 播放协议。
+// P0-3（DSH 2026-12-08 采集→判断审计 #3）：默认路由（旧客户端）不再直接 /api/chat 且只吃 delta，而是先走
+// 与文字输入框同一条判断链：composerRoute（/api/tomorrow/intent）→
+//   plan：语音专属「读草案 + 口头确认」（复用文字同一 /api/tomorrow/plan + /plan/confirm 服务）；
+//   chat：进 /api/chat（服务端 routeIntent 与输入框同一判定决定工具开关）。
+// 判断失败/路由失败/模型失败都显式说出口（旧代码把 intent.route/turn.failed/route.failed 全丢弃=用户只听到沉默）。
+function shortError(e) { return String((e && e.message) || e || '未知错误').slice(0, 80); }
+
+function spokenDraft(draft) {
+  const title = (draft && typeof draft.title === 'string' && draft.title) || '行动清单';
+  const items = Array.isArray(draft && draft.items) ? draft.items : [];
+  const lines = items.slice(0, 6).map((it, i) => '第' + (i + 1) + '项，' + ((it && it.what) || '未命名') + (it && it.when ? '，' + it.when : '，时间待确认'));
+  return '我整理成草案「' + title + '」。' + (lines.length ? lines.join('；') + '。' : '');
+}
+
+// 口头确认词表：只认明确答复；认不出就问第二遍（第二遍仍认不出 → 放弃草案，按新一句处理，不把人困住）。
+export function voicePlanDecisionOf(text) {
+  const s = String(text || '').trim();
+  if (!s || s.length > 24) return null;
+  if (/^(?:确认|确定|确定建|好的?|好|可以|行|嗯|对|是的|没问题|ok|OK|建吧|就这样|批准|同意)/.test(s)) return 'approved';
+  if (/^(?:不用|不要|取消|算了|不建|不行|不对|否决|别|不)/.test(s)) return 'rejected';
+  return null;
+}
+
+async function resolveVoicePlan(sess, send, text, speak) {
+  const pending = sess.pendingPlan;
+  const decision = voicePlanDecisionOf(text);
+  if (!decision) {
+    if (pending.attempts >= 1) { sess.pendingPlan = null; return false; }
+    pending.attempts += 1;
+    speak('要建这个草案的话说「确认」，不要就说「不用了」。');
+    return true;
+  }
+  try {
+    const result = await sess.confirm({
+      sessionToken: sess.token, cookie: sess.cookie,
+      runId: pending.runId, draftVersion: pending.draftVersion, decision,
+    });
+    sess.pendingPlan = null;
+    const task = result && result.task;
+    const title = (task && (task.name || task.title)) || pending.title || '任务';
+    const taskId = (result && (result.taskId || (task && task.id))) || null;
+    send({ type: 'voice.plan_confirmed', decision: decision, runId: pending.runId, taskId: taskId });
+    speak(decision === 'approved' ? ('建好了：' + title + '。') : '好，这个草案没建。');
+  } catch (e) {
+    sess.pendingPlan = null;
+    const message = '确认没成功：' + shortError(e) + '。草案没有建成。';
+    send({ type: 'voice.plan_failed', code: 'voice.plan_confirm_failed', message: message });
+    speak(message);
+  }
+  return true;
+}
+
+async function handleVoicePlanTurn(sess, send, speak, text) {
+  let preview = null;
+  try {
+    preview = await sess.plan({ sessionToken: sess.token, cookie: sess.cookie, text: text });
+  } catch (e) {
+    const message = '整理草案没成功：' + shortError(e) + '。没有建任何任务。';
+    send({ type: 'voice.plan_failed', code: 'voice.plan_failed', message: message });
+    speak(message);
+    return;
+  }
+  sess.pendingPlan = { runId: preview.runId, draftVersion: preview.draftVersion,
+    title: (preview.draft && preview.draft.title) || '', attempts: 0 };
+  send({ type: 'voice.plan_preview', runId: preview.runId, draftVersion: preview.draftVersion, draft: preview.draft || null });
+  speak(spokenDraft(preview.draft) + '要建任务就说「确认」，不要就说「不用了」。');
+}
+
 async function handleUserUtterance(sess, text, send, utteranceId = null) {
   let seq = 0;
   const playId = randomUUID();
@@ -422,11 +543,36 @@ async function handleUserUtterance(sess, text, send, utteranceId = null) {
       onError: (e) => end({type:'error', ok:false, code:'voice.tts_failed', message:e.message}),
       onClose: () => end({type:'error', ok:false, code:'voice.tts_closed', message:'语音合成提前断开'}),
     });
+    const speak = (t) => { try { if (current() && sess.tts && typeof t === 'string' && t.trim()) sess.tts.sendText(t.trim()); } catch (_) {} };
+    // 新客户端（turn_routing=client）：回复由客户端生成，桥只负责播报；分流由前端同一 composerRoute 链完成。
     if (utteranceId) {
-      sess.tts.sendText(text);
+      speak(text);
       sess.tts.finish();
       return;
     }
+    // 待确认草案：这句先当确认/否决答复；认不出再问一次。
+    if (sess.pendingPlan) {
+      const handled = await resolveVoicePlan(sess, send, text, speak);
+      if (handled) { if (current()) sess.tts.finish(); return; }
+      if (!current()) return;
+    }
+    // 与文字输入框同一判断链：composerRoute plan/chat；判断失败显式提示后再按聊天处理（不静默、不硬猜）。
+    let route = 'chat';
+    try {
+      route = await sess.route({ sessionToken: sess.token, cookie: sess.cookie, text: text });
+    } catch (e) {
+      const message = '意图判断暂时不可用，我先按聊天处理。';
+      send({ type: 'voice.route_unavailable', code: 'voice.route_unavailable', message: message + '（' + shortError(e) + '）' });
+      speak(message);
+      route = 'chat';
+    }
+    if (!current()) return;
+    if (route === 'plan') {
+      await handleVoicePlanTurn(sess, send, speak, text);
+      if (current()) sess.tts.finish();
+      return;
+    }
+    let failed = null;
     sess.chatAbort = new AbortController();
     await sess.chat({
       sessionToken: sess.token,
@@ -439,8 +585,27 @@ async function handleUserUtterance(sess, text, send, utteranceId = null) {
         const m = textBuffer.match(/^([\s\S]*?[。！？!?\n])/);
         if (m) { const seg = m[1]; textBuffer = textBuffer.slice(seg.length); if (seg.trim()) sess.tts.sendText(seg.trim()); }
       },
+      // P0-3：判断/失败事件不再丢——intent.route 透出判断结果，route.failed/turn.failed 显式播报。
+      onEvent: (ev, data) => {
+        if (!current()) return;
+        if (ev === 'intent.route') { send({ type: 'voice.judgment', judgement: data || null }); return; }
+        if (ev === 'route.failed') {
+          failed = { code: 'voice.route_failed', message: (data && (data.reason || data.message)) || '路由失败' };
+          send({ type: 'voice.failed', ...failed });
+          return;
+        }
+        if (ev === 'turn.failed') {
+          failed = { code: (data && data.code) || 'voice.turn_failed', message: (data && data.message) || '模型回复失败' };
+          send({ type: 'voice.failed', ...failed });
+        }
+      },
     });
     if (!current()) return;
+    if (failed) {
+      speak('抱歉，刚才那句没处理成功：' + shortError(failed.message) + '。请再说一遍。');
+      sess.tts.finish();
+      return;
+    }
     if (textBuffer.trim()) sess.tts.sendText(textBuffer.trim());
     sess.chatAbort = null;
     sess.tts.finish();
