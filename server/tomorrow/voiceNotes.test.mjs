@@ -90,7 +90,9 @@ test('真实路由：认证与缓存边界、同正文重放、换正文 409、�
     return next(specifier,context);
   }});
   t.after(() => { hook.deregister(); fs.rmSync(dir,{recursive:true,force:true}); });
-  process.env.TOMORROW_VOICE_NOTES_PATH = env.TOMORROW_VOICE_NOTES_PATH;
+  // 隔离：不设 STORE_DATA_DIR 时其它模块可能落到仓库 data/app.sqlite（p5 隔离门禁会红）
+process.env.STORE_DATA_DIR = process.env.STORE_DATA_DIR || path.join(dir, 'store');
+process.env.TOMORROW_VOICE_NOTES_PATH = env.TOMORROW_VOICE_NOTES_PATH;
   process.env.P5_SESSION_SECRET = 'voice-notes-test';
   process.env.TOMORROW_DEMO_ACTOR = 'vnote-owner';
   const { issueSession } = await import('../p5/auth.js');
