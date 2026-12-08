@@ -4,7 +4,8 @@
 //   {"memory_steward":{"model":"deepseek-flash","thinking":true,"effort":"high"}}
 // 选型依据（evals/agents/run-steward-eval.mjs，2026-12-08，k=2）：记忆管家 flash+思考 复核 24/24、危险错误 0、p50 1.9s；
 // v4-pro+思考 敏感度 59/60 但复核 22/24、p90 17s；deepseek-chat / deepseek-reasoner 两个旧名实际都路由到 deepseek-flash。
-// 规划中的角色（task_agent / proactive_judge / verifier）先挂 v4-pro+思考，上线前各自跑角色测评再定。
+// 默认一律 flash+思考（目前唯一有实测依据的配置）；某个角色只有在自己的测评里证明 v4-pro 更好才换（用户 2026-12-08：效果为主、多不一定精）。
+// 规划中的角色（stage=planned）未测评、未上线，任何代码不得调用；角色收敛与主控设计见 docs/plan/AGENT-ROLES-V1-20261208.md §6。
 // 供应商接口（用户决定 2026-12-08：先留接口不接）：只有 deepseek 可用；其它 provider 明确返回 provider_not_configured，不静默回落。
 import { complete } from './modelAccess.js';
 
@@ -13,9 +14,9 @@ export const ROLES = Object.freeze({
   memory_steward:  { label: '记忆管家',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 90000,  usage: 'memory_updates', stage: 'live' },
   memory_extract:  { label: '候选抽取',   provider: 'deepseek', model: null,              thinking: false, effort: null,   timeoutMs: 20000,  usage: 'memory_updates', stage: 'live' },
   profile_writer:  { label: '画像撰写',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 120000, usage: 'memory_updates', stage: 'live' },
-  task_agent:      { label: '任务 Agent', provider: 'deepseek', model: 'deepseek-v4-pro', thinking: true,  effort: 'high', timeoutMs: 600000, usage: 'tasks',          stage: 'planned' },
-  proactive_judge: { label: '主动判断',   provider: 'deepseek', model: 'deepseek-v4-pro', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'system_reminder', stage: 'planned' },
-  verifier:        { label: '检查员',     provider: 'deepseek', model: 'deepseek-v4-pro', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'tasks',          stage: 'planned', mode: 'log' },
+  task_agent:      { label: '任务 Agent', provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 600000, usage: 'tasks',          stage: 'planned' },
+  proactive_judge: { label: '主动判断',   provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'system_reminder', stage: 'planned' },
+  verifier:        { label: '检查员',     provider: 'deepseek', model: 'deepseek-flash', thinking: true,  effort: 'high', timeoutMs: 60000,  usage: 'tasks',          stage: 'planned', mode: 'log' },
 });
 
 // 供应商接口：新增一家 = 在这里登记一个 complete 实现（同 lib/llm.complete 的入参/返回契约）
