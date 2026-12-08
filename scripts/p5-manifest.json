@@ -85,6 +85,7 @@
     "server/tomorrow/memory-inline.test.mjs",
     "server/tomorrow/memory-search-tool.test.mjs",
     "server/tomorrow/memory-summary-edit.test.mjs",
+    "server/tomorrow/memory-steward.test.mjs",
     "server/tomorrow/memory-supersede.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
@@ -555,7 +556,7 @@
     "server/tomorrow/card-api.test.mjs": "e5b6a03ac7a6fe0b68c8aad8c15b852397d8933171acf091ba34480e4bd72e5a",
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/chain-balance.test.mjs": "cabaa606115bbc2770385d1a17fbf2be7fc339941ed2371eb72a3e412d99939f",
-    "server/tomorrow/chat-context-provider.test.mjs": "78ac701bc198cff47ee09d4eddb701677ad1873c6107710d3f4c2ae437c010f9",
+    "server/tomorrow/chat-context-provider.test.mjs": "5ebd6464a7c7662089f045975a318e6012d811738777dfcf726ba32050318e5e",
     "server/tomorrow/chat-digest.test.mjs": "e3b6478cea2c2bbf1b21c61e1b9dd646a97c84cb8e5f53c86c2dd5c6cb443f2d",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
     "server/tomorrow/chat-memory-injection.test.mjs": "6295e8020b121f2e801b1b3b4eec8f85c9b640cb3aa9cc0406639ffb8d1195b5",
@@ -710,8 +711,9 @@
     "server/tomorrow/memory-forget-raw.test.mjs": "f7a84ba1efb8298a710195b20ce1fa3524aa014ea0405d6abb7a651b9ffa1bcc",
     "server/tomorrow/memory-gloss.test.mjs": "5609b271fde4ddda880433ddffa4d97d3e72fbaab421f435be69ebdc9611c12e",
     "server/tomorrow/memory-inline.test.mjs": "ea4ac97c3ca6cd68553a79712651c3fb29b4229aa189a379721991a5088bef72",
-    "server/tomorrow/memory-maintenance.test.mjs": "c677d24de58708e25325ca12e39e1b753c2953de560ce1120117310e1a656950",
+    "server/tomorrow/memory-maintenance.test.mjs": "4cc6509bd9508dfb2974c22be109e08b50093a109b4455907119969a47308a9c",
     "server/tomorrow/memory-search-tool.test.mjs": "b8c56d2139819723f8645df8aa08782447dcdf50899f70d3a0162c978e573299",
+    "server/tomorrow/memory-steward.test.mjs": "648847f40adad0af350c6d008d35144f3250c3193ec6807489a530295ec2b5fa",
     "server/tomorrow/memory-summary-edit.test.mjs": "42ce8fa3c84bff4d483e4cb4dac40b574fff3b5159156b96dd881472165424b5",
     "server/tomorrow/memory-summary.test.mjs": "5418f4dee104f06c5719b178b5e73f428f08bebd0f8308e30d781f7929951c13",
     "server/tomorrow/memory-supersede.test.mjs": "09b3e5e171e527c08b957b36501fc7a076f90b24b92e278132152feb777af68e",
@@ -841,5 +843,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3489
+  "cases": 3493
 }

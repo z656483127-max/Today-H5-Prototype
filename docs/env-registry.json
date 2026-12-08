@@ -948,6 +948,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_STEWARD",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "P1 记忆管家：每轮后台维护调用里一并给未标的记忆条目标敏感类别（模型标签优先、规则兜底）、复核规则槽位判的失效（判错的恢复）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_SUMMARY",
       "category": "feature-flag",
       "default": "1",
@@ -1043,6 +1050,13 @@
       "category": "storage-path",
       "default": null,
       "description": "关系图 JSON（relations.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ROLE_MODELS",
+      "category": "model",
+      "default": "",
+      "description": "P0 角色登记表覆盖（JSON）：按角色（chat/memory_steward/memory_extract/profile_writer/task_agent/proactive_judge/verifier）覆盖 provider/model/thinking/effort/timeoutMs；默认见 server/tomorrow/judge/roleModel.js（cc 2026-12-08）",
       "documented": true
     },
     {

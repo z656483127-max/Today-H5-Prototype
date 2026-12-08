@@ -783,7 +783,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
                 (prev.type || 'fact') !== 'fact' || prev.certainty === 'denied' || !active(prev, stamp) || isNightlyInference(prev)) continue;
             const r = reconcileSlots(text, prev.text);
             if (!r) continue;
-            if (r.op === 'supersede') { prev.expiresAt = stamp; prev.supersededBy = f.factId; }
+            if (r.op === 'supersede') { prev.slotPrevExpiresAt = prev.expiresAt ?? null; prev.expiresAt = stamp; prev.supersededBy = f.factId; }
             else prev.outdatedSlots = [...new Set([...(prev.outdatedSlots || []), ...r.slots])];
             updates.push({ factId: prev.factId, op: r.op, slots: r.slots });
           }
@@ -828,6 +828,51 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         if (!f || f.supersededBy !== 'statement') return fail('not_found', 'fact not found');
         f.expiresAt = null; delete f.supersededBy; f.restoredNote = { at: now(), from: f.supersededNote || null }; delete f.supersededNote;
         return { ok: true, factId };
+      }, actor);
+    },
+    // P1 记忆管家（cc 2026-12-08）：模型给条目标的敏感类别（normal/health/finance/identity/others/intimate）。
+    // 只是标签：不改正文、不升版本、不影响画像依据指纹；已标过的不覆盖（用户改了正文会是新条目/新版本，见 save）。
+    labelSensitivity(actor, items) {
+      if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, labeled: [] };
+      return transaction(s => {
+        const done = [];
+        for (const it of items) {
+          const f = s.facts.find(x => x.factId === it.factId && x.actor === actor);
+          if (!f || typeof it.level !== 'string' || (f.sensitivity && f.sensitivityText === f.text)) continue;
+          f.sensitivity = it.level; f.sensitivityBy = 'model'; f.sensitivityText = f.text; f.sensitivityAt = now();
+          done.push(f.factId);
+        }
+        return { ok: true, labeled: done };
+      }, actor);
+    },
+    // P1 规则复核：规则槽位按新说法判了失效、还没让模型复核过的（新说法条目仍在）
+    slotSupersedesToReview(actor, { limit = 5, since = 0 } = {}) {
+      if (!validActor(actor)) return [];
+      try {
+        const facts = read().facts.filter(f => f.actor === actor);
+        const byId = new Map(facts.map(f => [f.factId, f]));
+        return facts.filter(f => f.supersededBy && f.supersededBy !== 'statement' && !f.slotReviewedAt && f.expiresAt != null && f.expiresAt >= since && byId.has(f.supersededBy))
+          .sort((a, b) => b.expiresAt - a.expiresAt).slice(0, limit)
+          .map(f => ({ oldFactId: f.factId, newFactId: f.supersededBy, oldText: f.text, newText: byId.get(f.supersededBy).text }));
+      } catch { return []; }
+    },
+    // 复核结果落盘：都记 slotReviewedAt；模型判「不是同一件事」→ 恢复旧条目（留 slotRestoredNote 可追溯）
+    reviewSlotSupersedes(actor, results) {
+      if (!validActor(actor) || !Array.isArray(results) || !results.length) return { ok: true, restored: [] };
+      return transaction(s => {
+        const restored = [];
+        const t = now();
+        for (const r of results) {
+          const f = s.facts.find(x => x.factId === r.oldFactId && x.actor === actor);
+          if (!f || f.supersededBy !== r.newFactId || f.slotReviewedAt) continue;
+          f.slotReviewedAt = t;
+          if (r.valid === false) {
+            f.expiresAt = f.slotPrevExpiresAt ?? null; delete f.supersededBy; delete f.slotPrevExpiresAt;
+            f.slotRestoredNote = { at: t, by: r.newFactId, reason: String(r.reason || '').slice(0, 200) };
+            restored.push(f.factId);
+          }
+        }
+        return { ok: true, restored };
       }, actor);
     },
     // 用户在聊天里删一句原话（cc 2026-12-08）：没有对应事实也要留删除指纹，别的会话里同样的话不再被情景检索捞回

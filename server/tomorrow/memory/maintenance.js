@@ -4,31 +4,40 @@
 // 候选抽取（memoryExtract）走结构化输出 + 冻结准入契约，本轮不合并（风险说明见 MEMORY-PLAN-V3 §A2）。
 import { parseOutdated } from './outdated.js';
 import { parseGloss } from './gloss.js';
+import { LABEL_TASK, REVIEW_TASK, labelSection, reviewSection, parseLabels, parseReviews } from './steward.js';
 
 const MAX_RECENT = 8;
 
-export function maintenancePrompt({ facts = [], recent = [], text = '', wantOutdated = false, wantGloss = false } = {}) {
+// P1 记忆管家：同一次调用里可再带「敏感度」「规则复核」两件（labelFacts / reviews 非空才出现），输出同一个 JSON。
+export function maintenancePrompt({ facts = [], recent = [], text = '', wantOutdated = false, wantGloss = false, labelFacts = [], reviews = [] } = {}) {
   const tasks = [];
+  const shape = [];
+  const n = () => '任务' + '一二三四'[tasks.length];
   if (wantOutdated) {
-    tasks.push('任务一「过时」：判断他刚说的话是否明确说明某些记忆条目描述的情况【已经不再是现在的情况】（换了、改了、取消了、不再、搬了、停了、换成别的）。' +
+    tasks.push(n() + '「过时」：判断他刚说的话是否明确说明某些记忆条目描述的情况【已经不再是现在的情况】（换了、改了、取消了、不再、搬了、停了、换成别的）。' +
       '只算明确的改变。以下都不算：补充细节、复述、相关但没说变、一次性的例外（"这次没坐国航"）、说别人的事、假设和计划中尚未发生的事。拿不准就不算。');
+    shape.push('"outdated":[{"id":"m编号","reason":"一句话依据，引用他的原话"}]');
   }
   if (wantGloss) {
-    tasks.push('任务' + (wantOutdated ? '二' : '一') + '「检索注」：给他刚说的话写一行检索索引。把这句话里省略的事情补全（"17号回来"如果接着"去成都出差"，就写"成都出差 12月17号回来 返程"），' +
+    tasks.push(n() + '「检索注」：给他刚说的话写一行检索索引。把这句话里省略的事情补全（"17号回来"如果接着"去成都出差"，就写"成都出差 12月17号回来 返程"），' +
       '把人名、地点、公司、物品写成常用叫法，并补上别人问起这件事时可能用的词（工作城市、行程、礼物、考试结果…）。' +
       '只依据给出的话，不推测没说的事；和之前几句无关就只写这句本身的要点。不超过 60 个字，空格分隔关键词或短语。');
+    shape.push('"gloss":"…"');
   }
-  const shape = '{' + [wantOutdated ? '"outdated":[{"id":"m编号","reason":"一句话依据，引用他的原话"}]' : '', wantGloss ? '"gloss":"…"' : ''].filter(Boolean).join(',') + '}';
+  if (labelFacts.length) { tasks.push(n() + LABEL_TASK); shape.push('"labels":[{"id":"s编号","level":"normal|health|finance|identity|others|intimate"}]'); }
+  if (reviews.length) { tasks.push(n() + REVIEW_TASK); shape.push('"review":[{"id":"r编号","valid":true,"reason":"一句话"}]'); }
   const parts = [];
   if (wantOutdated) parts.push('记忆条目（关于他自己）：\n' + facts.map((f, i) => 'm' + (i + 1) + '：' + String(f.text).replace(/\s+/g, ' ').slice(0, 200)).join('\n'));
   if (wantGloss && recent.length) parts.push('他之前不久说过：\n' + recent.slice(-MAX_RECENT).map((r) => '- ' + String(r.text || '').replace(/\s+/g, ' ').slice(0, 160)).join('\n'));
-  parts.push('他刚说：' + String(text).slice(0, 500));
+  if (labelFacts.length) parts.push(labelSection(labelFacts));
+  if (reviews.length) parts.push(reviewSection(reviews));
+  if (wantOutdated || wantGloss) parts.push('他刚说：' + String(text).slice(0, 500));
   return [
-    { role: 'system', content: '你在维护一个人的记忆。\n' + tasks.join('\n') + '\n只输出 JSON：' + shape + (wantOutdated ? '，没有过时的就 "outdated":[]' : '') + '。' },
+    { role: 'system', content: '你在维护一个人的记忆。\n' + tasks.join('\n') + '\n只输出 JSON：{' + shape.join(',') + '}' + (wantOutdated ? '，没有过时的就 "outdated":[]' : '') + '。' },
     { role: 'user', content: parts.join('\n\n') },
   ];
 }
 
-export function parseMaintenance(value, facts = []) {
-  return { outdated: parseOutdated(value, facts), gloss: parseGloss(value) };
+export function parseMaintenance(value, facts = [], { labelFacts = [], reviews = [] } = {}) {
+  return { outdated: parseOutdated(value, facts), gloss: parseGloss(value), labels: parseLabels(value, labelFacts), review: parseReviews(value, reviews) };
 }
