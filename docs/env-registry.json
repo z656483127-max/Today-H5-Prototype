@@ -976,6 +976,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_OUTDATED_MAX",
+      "category": "tuning",
+      "default": null,
+      "description": "M1 事实层对账「已过时」每轮最多取代几条：缺省/0=不限（PF-04 修复，原硬编码 3 条），正整数=上限，供部署方按模型稳定性收紧；只接受提示词清单内编号并逐条去重（memory/outdated.js）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,
@@ -1313,6 +1320,14 @@
       "category": "tuning",
       "default": null,
       "description": "账单每维度周期限额族：TOMORROW_BILLING_<DIMENSION>_LIMIT（维度 chat_runs / deepseek_search_requests / tavily_credits，见 billingLedger BILLING_DIMENSIONS；未设=0 不限；非整数=配置错 503）",
+      "documented": true
+    },
+    {
+      "prefix": "TCK_SOURCE_",
+      "name": "TCK_SOURCE_<CONNECTOR_ID>",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "TCK 信息源连接器开关族（预留端口，默认关）：TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId）。=1 且已 registerConnector 注入 fetch 才采集",
       "documented": true
     }
   ]

@@ -27,10 +27,7 @@ export async function POST(req) {
   const failure = (code, message, status) => Response.json(
     { ok: false, object: 'error', code, message }, { status, headers: session.headers },
   );
-  const { text, turnId, conversationId, noTools, thinking } = parsed.body;
-  // 语音轮标记（可选、加性）：H5 实时语音把转写文本送进同一聊天链时带 channel:"voice"，
-  // 事件层据此写 channel=voice（否则按 chat）。未带/非法值一律按 chat，旧客户端零影响。
-  const sourceChannel = parsed.body.channel === 'voice' ? 'voice' : 'chat';
+  const { text, turnId, conversationId, noTools, thinking, inputChannel } = parsed.body;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
     return failure('demo.invalid_input', 'text 需为1–2000字的非空文本', 400);
   }
@@ -199,7 +196,7 @@ export async function POST(req) {
       }
     },
   };
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, channel: sourceChannel, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
+  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: inputChannel === 'voice' ? 'voice' : 'chat' }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
   //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的

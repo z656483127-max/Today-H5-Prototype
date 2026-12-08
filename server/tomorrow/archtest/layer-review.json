@@ -1552,5 +1552,19 @@
     "responsibility": "// P0-2 非任务候选（记忆/关系/日历/情绪）读取模型：采集 + judge4 同一参数链判断，供 feed/push 观察期消费。",
     "evidenceLine": 218,
     "evidence": "export function collectInfoCandidates({ actor, now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/extractNegative.js",
+    "layer": 3,
+    "responsibility": "候选抽取负反馈：拒绝指纹（owner+归一文本 SHA-256），抽取入队前过滤（infoflow 呈现反馈 PF-03）",
+    "evidenceLine": 12,
+    "evidence": "export const NEGATIVE_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/conversationsIndex.js",
+    "layer": "infrastructure",
+    "responsibility": "会话索引派生：从 messages.json 派生会话列表、显式索引优先合并、离线回填（infoflow 归属存储 A3）",
+    "evidenceLine": 14,
+    "evidence": "export const CONVOS_VERSION = 1;"
   }
 ]
