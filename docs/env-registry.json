@@ -941,6 +941,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_PROFILE_INLINE",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "B1 画像整段内联（Today L3-08 profile.md）：画像新鲜时放常驻块最前、被覆盖的事实不再逐条重复；作废/没有时退回逐条；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_SUMMARY",
       "category": "feature-flag",
       "default": "1",

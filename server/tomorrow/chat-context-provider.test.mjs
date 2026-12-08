@@ -141,7 +141,10 @@ test('实际供应商请求：预算足走 full，按需正文有证据并排除
   assert.equal(calls[0].max_tokens,maxOutput);
   const sys = calls[0].messages[0].content;
   assert.ok(sys.includes('【记忆索引】'));
-  assert.ok(sys.split('【记忆索引】')[0].includes(ownHit),'专有标记只可出现在按需记忆段');
+  // B2（cc 2026-12-08）：拼接改按稳定性排（常驻 → 索引 → 本轮查到的 → 当前时间），按需段在索引之后
+  const retrievedPart = sys.split('【本轮查到的记忆】')[1] || '';
+  const indexPart = sys.split('【记忆索引】')[1].split('【本轮查到的记忆】')[0];
+  assert.ok(retrievedPart.includes(ownHit) && !indexPart.includes(ownHit),'专有标记只可出现在按需记忆段');
   assert.ok(!sys.includes('【已拒绝内容】') && !sys.includes('【别的账号内容】'));
   const status = event(events,'turn.started').memories;
   assert.equal(status.mode,'full');

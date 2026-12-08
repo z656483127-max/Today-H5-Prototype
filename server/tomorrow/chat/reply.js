@@ -694,7 +694,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
   const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
-  let context = fitChatContext({ persona: guidanceText ? personaBase + '\n\n' + guidanceText : personaBase, history, memory, tools });
+  let context = fitChatContext({ persona: personaBase, tail: guidanceText, history, memory, tools });
   if (guidanceText && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona: personaBase, history, memory, tools });
     if (baseline.ok && (!context.ok || baseline.memories.budget.omittedMessages < context.memories.budget.omittedMessages ||
@@ -704,7 +704,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
       const essential = [earlierText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide].filter(Boolean).join('\n\n');
-      const kept = essential ? fitChatContext({ persona: personaBase + '\n\n' + essential, history, memory, tools }) : null;
+      const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }
   }

@@ -15,6 +15,7 @@ import { taskSalience, rankBySalience } from '../taskSalience.js';
 import { localTimeText, businessDayKey } from '../businessDay.js';
 import { createMessageStore } from '../messageStore.js';
 import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
+import { readSummary, isSensitiveMemory } from '../memory/summaryService.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -78,7 +79,10 @@ function loadOwnerMemories(actor, userText) {
         }
       }
     } catch(_) {}
-    const index = buildIndexSection(facts, { retrievalTexts });
+    // 用户决定（v3 §8.1）：高敏（健康、财务/证件、他人隐私）不常驻、不进索引——每轮都发会被模型顺口带出来
+    // （cc 2026-12-08 真模型交叉验证：问「我是个什么样的人」主动提了在吃舍曲林）。只在他当轮问到时由检索带出。
+    const everyTurn = facts.filter((f) => f.type === 'taboo' || !isSensitiveMemory(f));
+    const index = buildIndexSection(everyTurn, { retrievalTexts });
     // M5b 内容检索（cc 2026-12-06，Today「检索式注入」：常驻有限、细节需要时再检索）：
     // R1 只认主题/人物键，全局事实大多没有主题 → 常驻挤不下的几百条只剩「共 N 条」一行、问到也翻不出来。
     // 用记忆库自带的 FTS 检索按这句话的内容取回最相关的几条（只收真有词面重合的，非命中兜底不收）。
@@ -94,9 +98,18 @@ function loadOwnerMemories(actor, userText) {
       }
     } catch (_) { contentHits = []; }
     const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted, contentHits });
+    // B1（Today L3-08「profile.md 整段内联」）：画像新鲜才内联；作废/没有/关掉 → 退回逐条常驻
+    let profile = null;
+    try {
+      if (process.env.TOMORROW_MEMORY_PROFILE_INLINE !== '0') {
+        const sum = readSummary(actor);
+        if (sum.ok && sum.state === 'fresh' && Array.isArray(sum.sections) && sum.sections.length) profile = { sections: sum.sections };
+      }
+    } catch (_) { profile = null; }
     return assembleSystemDynamic({
-      residents: residentOf(facts),
-      allFacts: facts,
+      profile,
+      residents: residentOf(everyTurn),
+      allFacts: everyTurn,
       retrieved: ret.items,
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
       // 括号里的时区只是计时口径（DSH 时间规则），不是他所在城市——编造判官真机抓到模型据此说「按上海这个点」（cc 2026-12-07）

@@ -25,16 +25,17 @@ function truncateMessages(messages) {
   return { messages: truncatedMessages, items };
 }
 
-export function fitChatContext({ persona, history, memory, tools }) {
+// tail（B2 cc 2026-12-08）：本轮引导等易变段，放在记忆段之后——system 按稳定性排（人格 → 常驻 → 索引 → 本轮），前缀缓存命中更多
+export function fitChatContext({ persona, history, memory, tools, tail = '' }) {
   const { inputBudget, maxOutput } = budgetNow();
   const limit = inputBudget - estimatedToolTokens(tools);
   const full = memory ?? empty;
   let selected = full;
   let mode = memory ? 'full' : 'none';
-  let attempt = fit(withSystem(persona, full.text), history, limit);
+  let attempt = fit(withSystem(persona, full.text, tail), history, limit);
   let reason = memory ? (full.stats.truncated ? 'memory_section_limit' : null) : 'memory_unavailable';
   if (memory && (!attempt.ok || attempt.trimmed.length < history.length + 1)) {
-    const lean = fit(withSystem(persona, memory.lean.text), history, limit);
+    const lean = fit(withSystem(persona, memory.lean.text, tail), history, limit);
     if (lean.ok) {
       selected = memory.lean;
       mode = 'lean';
@@ -46,7 +47,7 @@ export function fitChatContext({ persona, history, memory, tools }) {
     selected = empty;
     mode = 'none';
     reason = 'context_budget';
-    attempt = fit(persona, history, limit);
+    attempt = fit(withSystem(persona, null, tail), history, limit);
   }
   if (!attempt.ok) return { ok: false, code: 'chat.context_budget_exceeded' };
   const omittedMessages = history.length + 1 - attempt.trimmed.length;

@@ -67,42 +67,52 @@ export function renderedResidentIds(residents) {
 
 // 主入口：拼装动态段。返回 { text, stats }
 // resident 数组 = 全部候选常驻事实；retrieved = 按需命中结果（R1-R5 已取好）
-export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', t } = {}) {
+// B1/B2（cc 2026-12-08，对齐 Today L3-08）：常驻块按「稳定 → 易变」排，当前时间移到记忆段末尾（见 assembleSystemDynamic），
+// 常驻块在事实不变时逐字不变，DeepSeek 前缀缓存才能命中到这里。
+// profile（可选）：M3 画像（模型写、每段有依据、已排除高敏）——Today「profile.md 整段内联」。有画像时：
+//   【我对你的了解】整段放在最前；被画像覆盖的「关于你」事实不再逐条重复，没覆盖的（画像之后新记的）照常逐条列。
+//   画像作废（依据被改删）时调用方不传，退回原来的逐条常驻（fail-closed：删掉的事不会从画像里漏出来）。
+export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', profile = null, t } = {}) {
   const out = [];
-  const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false };
+  const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false, profileInline: false };
 
-  // 头部（② 当前时间/称呼/名字——与现有 dynamicContext 头部一致）
-  out.push('当前时间：' + clip(nowText, 80));
   out.push('用户称呼：' + clip(userName || '你', 80));
   out.push('你的名字：' + clip(agentName || 'Tomorrow', 80));
 
-  // 分三份
   const agentFacts = residents.filter((f) => subjectOf(f) === 'agent');
   const toolsFacts = residents.filter((f) => subjectOf(f) === 'self' && f.domain === 'tools');
-  const selfFacts = residents.filter((f) => subjectOf(f) === 'self' && f.domain !== 'tools');
+  let selfFacts = residents.filter((f) => subjectOf(f) === 'self' && f.domain !== 'tools');
 
-  // ③ 关于 AI 自己
+  const sections = profile && Array.isArray(profile.sections) ? profile.sections.filter((x) => x && x.text) : [];
+  if (sections.length) {
+    out.push('【我对你的了解】（根据记忆整理，每段都有依据；和下面逐条记忆或他新说的冲突时，以新的为准）');
+    sections.slice(0, 6).forEach((x) => out.push('- ' + (x.title ? clip(x.title, 12) + '：' : '') + clip(x.text, 300)));
+    const covered = new Set(sections.flatMap((x) => Array.isArray(x.basis) ? x.basis : []));
+    selfFacts = selfFacts.filter((f) => f.type === 'taboo' || !covered.has(f.factId));
+    stats.profileInline = true;
+  }
+  // ③ 关于 AI 自己（Today character.md）
   if (agentFacts.length) {
     out.push('【关于我自己】');
     agentFacts.slice(0, RESIDENT_AGENT_LIMIT).forEach((f) => out.push(agentLine(f)));
     stats.residentCount += Math.min(agentFacts.length, RESIDENT_AGENT_LIMIT);
   }
-  // ④ 工具偏好
+  // ④ 工具偏好（Today tools.md）
   if (toolsFacts.length) {
     out.push('【工具偏好】');
     toolsFacts.slice(0, RESIDENT_TOOLS_LIMIT).forEach((f) => out.push(toolsLine(f)));
     stats.residentCount += Math.min(toolsFacts.length, RESIDENT_TOOLS_LIMIT);
   }
-  // ⑤ 关于你（含禁忌主题名）
+  // ⑤ 关于你（含禁忌主题名；有画像时只剩画像没覆盖的）
   if (selfFacts.length) {
-    out.push('【关于你】');
+    out.push(sections.length ? '【关于你·画像之后新记的】' : '【关于你】');
     selfFacts.slice(0, RESIDENT_ABOUT_YOU_LIMIT).forEach((f) => out.push(aboutYouLine(f)));
     stats.residentCount += Math.min(selfFacts.length, RESIDENT_ABOUT_YOU_LIMIT);
     const over = selfFacts.length - RESIDENT_ABOUT_YOU_LIMIT;
     if (over > 0) out.push('（还有 ' + over + ' 条偏好未展开，需要时我会查）');
   }
 
-  return { head: out.join('\n'), stats };
+  return { head: out.join('\n'), timeLine: '当前时间：' + clip(nowText, 80), stats };
 }
 
 // 解析被检索事件 text（G4 消费侧）：'检索命中：a,b' → ['a','b']；非该格式 → []
@@ -195,37 +205,42 @@ export function buildRetrievedSection(retrieved, reasonText) {
 
 // 总装（供 route 用）：返回完整动态段文本 + 统计
 // retrievalTexts（可选）：被检索事件解析出的 factId 列表，透传给索引排序（G4 消费侧）
-export function assembleSystemDynamic({ residents, allFacts, retrieved = [], reasonText, nowText, userName, agentName, retrievalTexts, index }) {
-  const head = buildInjection({ residents, nowText, userName, agentName });
+// 拼接顺序（B2 cc 2026-12-08，按稳定性）：常驻块 → 记忆索引 → 本轮查到的 → 当前时间。
+// 预算分配顺序不变：本轮查到的先占预算，剩下的装索引。
+export function assembleSystemDynamic({ residents, allFacts, retrieved = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null }) {
+  const head = buildInjection({ residents, nowText, userName, agentName, profile });
   const idx = index ?? buildIndexSection(allFacts, { retrievalTexts });
   const eligible = retrieved.filter((fact) => certaintyOf(fact) !== 'denied').slice(0, RETRIEVE_LIMIT);
 
   function assemble(lean) {
     const kept = [];
-    const prefix = head.head;
+    const fixed = head.head.length + 2 + head.timeLine.length;
     const matches = lean ? eligible.slice(0, 2).map((fact) => ({ ...fact, text: clip(fact.text, 240) })) : eligible;
-    let text = prefix;
+    let retrievedText = '';
     for (const match of matches) {
       const next = buildRetrievedSection([...kept, match], reasonText);
-      if (prefix.length + 2 + next.text.length > DYNAMIC_MAX_CHARS) break;
+      if (fixed + 2 + next.text.length > DYNAMIC_MAX_CHARS) break;
       kept.push(match);
-      text = prefix + '\n\n' + next.text;
+      retrievedText = next.text;
     }
+    const used = fixed + (retrievedText ? retrievedText.length + 2 : 0);
 
     const indexLines = idx.text ? idx.text.split('\n') : [];
     let indexCount = 0;
+    let indexBlock = '';
     if (!lean) {
       // Reserve room for the omission note. Keep complete lines after including this turn's evidence.
       const lines = [];
       for (const line of indexLines) {
         const next = [...lines, line].join('\n');
-        if (text.length + next.length + 80 > DYNAMIC_MAX_CHARS) break;
+        if (used + 2 + 8 + next.length + 80 > DYNAMIC_MAX_CHARS) break;
         lines.push(line);
       }
       indexCount = lines.length;
       const omitted = idx.indexOmitted + indexLines.length - indexCount;
-      if (indexCount) text += '\n\n【记忆索引】\n' + lines.join('\n') + (omitted ? '\n（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）' : '');
+      if (indexCount) indexBlock = '【记忆索引】\n' + lines.join('\n') + (omitted ? '\n（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）' : '');
     }
+    const text = [head.head, indexBlock, retrievedText, head.timeLine].filter(Boolean).join('\n\n');
     const truncated = kept.length !== eligible.length || indexCount !== indexLines.length ||
       (lean && kept.some((fact, i) => fact.text !== eligible[i].text));
     return {
@@ -233,6 +248,7 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], rea
       included: kept,
       stats: {
         residentCount: head.stats.residentCount,
+        profileInline: head.stats.profileInline,
         indexCount,
         indexOmitted: idx.indexOmitted + indexLines.length - indexCount,
         retrievedCount: kept.length,
