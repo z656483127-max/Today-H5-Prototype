@@ -13,7 +13,11 @@
 //     「下周三前」= 周三结束前、「明天下午前」= 下午结束。
 //   只有日期且当天 09:00 已过（如下午才说「今天」）→ 退回当天 23:59（旧口径，不把当天事项一创建就判成过去）。
 //   本周/下周/月底 = 范围词，取范围结束 23:59（期限语义，不是「某天几点」），不取默认时刻。
-const DAY_OFFSET = { 今天: 0, 明天: 1, 后天: 2 };
+// 只认「今天及以后」的日词（前天/昨天是过去，任务不该以过去日为期限）；「大后天」必须收进来：
+// 旧实现按对象键序 find，`'我大后天要面试'.includes('后天')` 先命中 → 大后天被算成后天（temporal-009 根因之一）。
+const DAY_OFFSET = { 大后天: 3, 今天: 0, 明天: 1, 后天: 2 };
+// 匹配按词长从长到短，避免短词抢走长词（「大后天」先于「后天」；与 rules.js DAY 的「大后天须在后天前」同口径）
+const DAY_WORDS = Object.keys(DAY_OFFSET).sort((a, b) => b.length - a.length);
 // 时段「结束」旧口径（截止词 / 默认时刻已过时兜底）：凌晨6 早上9 上午12 中午14 下午18 傍晚19 晚上22 夜里24
 const SLOT_END = { 凌晨: 6, 早上: 9, 上午: 12, 中午: 14, 下午: 18, 傍晚: 19, 晚上: 22, 夜里: 24 };
 // 时段「代表时刻」默认口径（Today 口径 + 常识）：凌晨5 早上8 上午10 中午12 下午14 傍晚18 晚上19 夜里22
@@ -70,7 +74,7 @@ export function dueOf(when, baseMs = Date.now()) {
   let t = String(when || '').trim();
   if (!t) return { dueAt: null, precision: null, graceUntil: null };
   for (const [w, [d, sl]] of Object.entries(DAY_SLOT_WORDS)) if (t.includes(w)) t = t.replace(w, d + sl);
-  const dayWord = Object.keys(DAY_OFFSET).find((d) => t.includes(d));
+  const dayWord = DAY_WORDS.find((d) => t.includes(d));
   const slot = Object.keys(SLOT_END).find((s) => t.includes(s));
   const clock = parseClock(t);
   const deadline = DEADLINE_RE.test(t);
