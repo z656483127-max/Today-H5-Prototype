@@ -922,8 +922,8 @@
     {
       "name": "TOMORROW_MEMORY_GLOSS_BACKFILL",
       "category": "tuning",
-      "default": "3",
-      "description": "M2 检索注补注：历史跨过阈值后，每轮顺带给至多 N 句没有注的旧原话补注（新的优先，0–20；0 不补）（cc 2026-12-08）",
+      "default": "1",
+      "description": "M2 检索注补注：历史跨过阈值后，每轮顺带给至多 N 句（默认 1，A2 控成本）没有注的旧原话补注（新的优先，0–20；0 不补）（cc 2026-12-08）",
       "documented": true
     },
     {
@@ -931,6 +931,13 @@
       "category": "storage-path",
       "default": null,
       "description": "记忆库 JSON（memory.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_POSTTURN_MERGED",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "A2 每轮记忆维护合并：作废判断（M1）+ 检索注（M2）一次模型调用（memory/maintenance.js）；设 0 退回两次独立调用（cc 2026-12-08）",
       "documented": true
     },
     {

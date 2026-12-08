@@ -81,6 +81,7 @@
     "server/tomorrow/memory-forget-raw.test.mjs",
     "server/tomorrow/memory-gloss.test.mjs",
     "server/tomorrow/memory-summary.test.mjs",
+    "server/tomorrow/memory-maintenance.test.mjs",
     "server/tomorrow/memory-supersede.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
@@ -702,6 +703,7 @@
     "server/tomorrow/mem-candidate-content.test.mjs": "44e180aa95f97f331a4ff5bc8e1305964a64a6d7bd32c8b2757c25f0c1641a03",
     "server/tomorrow/memory-forget-raw.test.mjs": "f7a84ba1efb8298a710195b20ce1fa3524aa014ea0405d6abb7a651b9ffa1bcc",
     "server/tomorrow/memory-gloss.test.mjs": "5609b271fde4ddda880433ddffa4d97d3e72fbaab421f435be69ebdc9611c12e",
+    "server/tomorrow/memory-maintenance.test.mjs": "c677d24de58708e25325ca12e39e1b753c2953de560ce1120117310e1a656950",
     "server/tomorrow/memory-summary.test.mjs": "5418f4dee104f06c5719b178b5e73f428f08bebd0f8308e30d781f7929951c13",
     "server/tomorrow/memory-supersede.test.mjs": "09b3e5e171e527c08b957b36501fc7a076f90b24b92e278132152feb777af68e",
     "server/tomorrow/memory-today-parity.test.mjs": "3ae365bfdaabbfc8d44de0c5ab3d009da5e2e1785eb63d3611a86aa97ea24bb2",
@@ -829,5 +831,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3455
+  "cases": 3458
 }
