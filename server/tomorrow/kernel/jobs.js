@@ -34,6 +34,7 @@ export const JOBS = Object.freeze({
   'memory.profile':   { label: '画像重写',         role: 'memory_steward', task: 'profile',   lane: 'memory',    priority: 30, model: true,  flag: 'TOMORROW_MEMORY_SUMMARY',   writes: ['memory'],             entry: ['server/tomorrow/memory/summaryService.js'] },
   'memory.nightly':   { label: '夜间整理',         role: 'memory_steward', task: 'nightly',   lane: 'memory',    priority: 20, model: false, flag: null,                        writes: ['memory'],             entry: ['app/api/tomorrow/nightly/run/route.js'] },
   'proactive.push':   { label: '推送巡检',         role: 'chat',           task: 'proactive', lane: 'proactive', priority: 90, model: false, flag: null,                        writes: ['push'],               entry: ['app/api/tomorrow/push/tick/route.js'] },
+  'proactive.shadow': { label: '主动开口影子判断', role: 'chat',           task: 'proactive', lane: 'proactive', priority: 30, model: true,  flag: null,                        writes: ['none'],               entry: ['server/tomorrow/application/proactiveShadow.js'] },
   'content.brief':    { label: '早晚简报',         role: 'chat',           task: 'content',   lane: 'inline',    priority: 50, model: false, flag: null,                        writes: ['cards'],              entry: ['server/tomorrow/application/briefJobs.js'] },
   'content.cards':    { label: '今日卡预生成',     role: 'chat',           task: 'content',   lane: 'content',   priority: 40, model: true,  flag: null,                        writes: ['cards'],              entry: ['server/tomorrow/application/tckPregen.js', 'server/tck/pregenerate.mjs'] },
   'content.tck':      { label: '今日卡(打开时生成)', role: 'chat',         task: 'content',   lane: 'inline',    priority: 70, model: true,  flag: null,                        writes: ['cards'],              entry: ['app/api/tomorrow/tck/generate/route.js'] },
@@ -41,6 +42,7 @@ export const JOBS = Object.freeze({
     entry: ['app/api/tomorrow/patterns/route.js', 'app/api/tomorrow/four-self/route.js', 'app/api/tomorrow/risk-watch/route.js', 'app/api/tomorrow/power-pressure/route.js', 'app/api/tomorrow/x9/ideas/route.js',
       'server/tomorrow/application/layoutProfile.js'] },
   'task.run':         { label: '后台任务执行',     role: 'task_agent',     task: 'run',       lane: 'task',      priority: 50, model: true,  flag: null,                        writes: ['agent_tasks'],        entry: ['server/tomorrow/application/agentTasks.js'] },
+  'verify.check':     { label: '检查员抽查(只记录)', role: 'verifier',      task: 'check',     lane: 'task',      priority: 20, model: true,  flag: null,                        writes: ['none'],               entry: ['server/tomorrow/application/agentTasks.js'] },
   'ops.routines':     { label: '例程驱动',         role: null,             task: null,        lane: 'inline',    priority: 50, model: false, flag: null,                        writes: ['tasks'],              entry: ['server/tomorrow/routines/driver.js'] },
 });
 

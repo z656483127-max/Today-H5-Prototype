@@ -4,12 +4,12 @@
 //   不该派的没派（闲聊、建提醒、改任务、一句话就能答的常识、问自己的任务清单）；
 //   有在跑的任务时：问进度 → agent_task_list；说不要了 → agent_task_stop；加条件 → agent_task_message。
 // 用法：REAL_MODEL_ENABLED=1 DEEPSEEK_API_KEY=… node evals/agents/run-delegate-eval.mjs [--k=2] [--thinking=0|1]
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 process.env.REAL_MODEL_ENABLED ||= '1';
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const { prepareReply } = await import(root + 'server/tomorrow/chat/reply.js');
-const { complete } = await import(root + 'lib/llm.js');
+const { prepareReply } = await import(pathToFileURL(root + 'server/tomorrow/chat/reply.js').href);
+const { complete } = await import(pathToFileURL(root + 'lib/llm.js').href);
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
 const K = Number(arg('k', '2'));
 const thinking = arg('thinking', '') === '' ? undefined : arg('thinking', '') === '1';

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createAgentTaskStore, MAX_ACTIVE_PER_ACTOR } from './agentTasks/store.js';
-import { checkTarget, webFetch, htmlToText, isPrivateAddress } from './capabilities/web-fetch/index.js';
+import { checkTarget, webFetch, htmlToText, isPrivateAddress, decodeBody } from './capabilities/web-fetch/index.js';
 import { runAgentTask, sanitizeResult } from './agentTasks/executor.js';
 import { createAgentTaskService, deliveryText } from './application/agentTasks.js';
 import { createMessageStore } from './messageStore.js';
@@ -238,4 +238,33 @@ test('缺件追问：要信息的请求（查/调研/对比/攻略）不再反�
   assert.equal(screenGaps({ text: '我下个月去成都出差三天，帮我整理一份攻略，吃的和交通都要' }).triggered, false);
   assert.equal(screenGaps({ text: '帮我对比一下北京到上海坐高铁和飞机' }).triggered, false);
   assert.equal(screenGaps({ text: '帮我安排一下客厅装修' }).triggered, true);
+});
+
+test('检查员（只记录）：开关开时成功的任务交卷后抽查一次、带工具材料，写检查日志；不改结果、不影响回报', async () => {
+  const dir = tmp();
+  const vlog = path.join(dir, 'v.json');
+  let seen;
+  const store = storeAt(dir);
+  const messages = createMessageStore({ filePath: path.join(dir, 'messages.json') });
+  const svc = createAgentTaskService({ store, messages, env: { TOMORROW_AGENT_TASKS: '1', TOMORROW_VERIFIER: '1' },
+    run: async () => ({ status: 'succeeded', result: { summary: 's', report: '门票 50 元[1]', sources: [{ title: 't', url: 'https://m.example' }] }, usage: {}, evidence: ['门票：成人 50 元'] }),
+    verifierDeps: { filePath: vlog, complete: async (o) => { seen = o; return { content: '{"supported":true,"unsupported":[],"note":"有依据"}' }; } } });
+  const r = svc.create({ actor: 'u1', name: '门票', brief: '查门票价格' });
+  await r.job;
+  for (let i = 0; i < 50 && !fs.existsSync(vlog); i++) await new Promise((res) => setTimeout(res, 10));
+  const { readVerifierLog } = await import('./readModels/verifier.js');
+  const rows = readVerifierLog({ actor: 'u1', filePath: vlog });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].verdict.supported, true);
+  assert.match(seen.messages[1].content, /成人 50 元/);
+  assert.equal(messages.list({ actor: 'u1' }).items.length, 1, '回报照常');
+});
+
+test('web-fetch 按 charset 解码：gbk 头 / meta / 默认 utf-8', () => {
+  const gbk = Buffer.from([0xc4, 0xe3, 0xba, 0xc3]);
+  assert.equal(decodeBody(gbk, 'text/html; charset=GBK'), '你好');
+  const meta = Buffer.concat([Buffer.from('<meta charset="gb2312">'), gbk]);
+  assert.ok(decodeBody(meta, 'text/html').endsWith('你好'));
+  assert.equal(decodeBody(Buffer.from('你好'), 'text/html'), '你好');
+  assert.equal(decodeBody(Buffer.from('你好'), 'text/html; charset=bogus-x'), '你好');
 });

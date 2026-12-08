@@ -91,6 +91,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
   const call = complete || roleComplete('task_agent', env, { task: 'run' });
   const impl = tools || defaultExecutorTools({ actor, env });
   const usage = { calls: 0, tokens: 0, toolCalls: 0 };
+  const evidence = []; // 检查员用：工具真实返回的内容（成功的，截断），不落库
   const seen = new Set((String(task.brief || '').match(URL_RE) || []).map(normUrl));
   const step = (kind, text) => { try { store && store.addStep({ actor, taskId: task.taskId, kind, text }); } catch { /* 步骤记录失败不影响执行 */ } };
   const messages = [
@@ -128,7 +129,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
       if (!text) return { status: 'failed', error: { code: 'no_result', message: '执行者没有交出结果' }, usage };
       const result = sanitizeResult({ summary: text.split('\n')[0], report: text, sources: [] }, seen);
       step('finish', '交卷（未走 finish）');
-      return { status: 'succeeded', result, usage };
+      return { status: 'succeeded', result, usage, evidence };
     }
     messages.push({ role: 'assistant', content: r.content || '', tool_calls: calls, reasoning_content: r.reasoning || '' });
     for (const tc of calls) {
@@ -139,7 +140,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
         const result = sanitizeResult(args, seen);
         if (!result.report) { messages.push({ role: 'tool', tool_call_id: tc.id, content: '【失败】report 不能为空' }); continue; }
         step('finish', '交卷：' + result.summary.slice(0, 120) + (result.droppedSources || result.removedLinks ? '（删去未核实来源 ' + result.droppedSources + '、链接 ' + result.removedLinks + '）' : ''));
-        return { status: 'succeeded', result, usage };
+        return { status: 'succeeded', result, usage, evidence };
       }
       let out;
       if (!args) out = { ok: false, message: '参数不是合法 JSON' };
@@ -156,6 +157,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
       }
       const label = name === 'web_search' ? '搜索「' + String(args && args.query || '').slice(0, 40) + '」' : name === 'web_fetch' ? '读网页 ' + String(args && args.url || '').slice(0, 80) : name === 'memory_search' ? '查记忆「' + String(args && args.query || '').slice(0, 40) + '」' : String(name);
       step(name || 'tool', label + (out && out.ok === false ? ' → 失败：' + String(out.message || out.code || '').slice(0, 60) : out && name === 'web_search' ? ' → ' + (out.sources || []).length + ' 条' : ''));
+      if (out && out.ok !== false && evidence.length < 10) evidence.push(renderToolResult(name, out).slice(0, 2000));
       messages.push({ role: 'tool', tool_call_id: tc.id, content: renderToolResult(name, out).slice(0, limits.MAX_TOOL_TEXT) });
     }
   }

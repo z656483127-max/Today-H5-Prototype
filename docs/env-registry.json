@@ -1053,6 +1053,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_PROACTIVE_SHADOW",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 推送巡检后主控模型也判一次「该不该主动说」，只写影子日志不发送（ENGINEERING-LIST A2）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_PROACTIVE_SHADOW_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "主动开口影子日志 JSON（proactive-shadow.json，缺省 STORE_DATA_DIR/proactive-shadow.json）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_PROFILE_PATH",
       "category": "storage-path",
       "default": null,
@@ -1134,6 +1148,20 @@
       "category": "storage-path",
       "default": null,
       "description": "用量台账 JSON（usage.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_VERIFIER",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 检查员只记录：后台任务交卷后抽查报告事实有无依据，写 verifier-log.json（ENGINEERING-LIST A4）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_VERIFIER_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "检查员日志 JSON（verifier-log.json，缺省 STORE_DATA_DIR/verifier-log.json）",
       "documented": true
     },
     {
