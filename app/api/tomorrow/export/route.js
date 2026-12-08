@@ -1,0 +1,159 @@
+// GET /api/tomorrow/export —— 用户「导出我的数据」（PR-08 / 隐私 C5）
+//
+// 合同（冻结）：
+//   · 只读：只调用既有读接口，不写任何存储、不改任何既有读/写路径与返回形状；
+//   · 只本人：先过 owner 会话（ownerSession：401/403/429 统一信封），
+//     数据只按会话 actor 读取；不读、不返回其他账号的任何条目；
+//   · 内容：记忆（事实/历史/画像/归档/已过时）+ 任务 + 偏好 + 卡片索引（TCK）；
+//     聊天原文、密钥、其他账号数据不在本口导出（记忆导出另有 Markdown 只读派生层）；
+//   · 响应：application/json + Content-Disposition attachment + Cache-Control: private, no-store。
+//
+// 分层：HTTP 入口只依赖应用服务（L4）/外部域读口——记忆读口经既有 L4 应用门面
+// application/x9Ideas 已登记的 re-export 取得（该文件是仓库里唯一向 L4 转出 createMemoryStore 的
+// 门面），不新增 L5→L3 跨层边，也不改 server/tomorrow/memory/ 记忆核心。
+import { NextResponse } from 'next/server';
+import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { storeForOwner } from '@/server/tomorrow/application/persistence';
+import { listTasks } from '@/server/tomorrow/application/tasks';
+import { listPrefs } from '@/server/tomorrow/application/preferences';
+import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
+import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
+import { businessDayKey } from '@/server/tomorrow/businessDay.js';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export const EXPORT_SCHEMA_VERSION = 'owner-data-export/1';
+export const EXPORT_OBJECT = 'owner-data-export';
+// TCK 存储自身保留 30 天（server/tck/store/index.mjs RETENTION_DAYS），导出按同一窗口取卡片索引。
+export const CARD_RETENTION_DAYS = 30;
+// 任务列表默认只取 50 条，导出必须拿全量；读口无上限，这里给一个远大于真实使用量的界。
+const TASK_EXPORT_LIMIT = 100000;
+
+// 记忆读口：全部读方法都是「只读派生」，任何失败都不返回半成品（fail-closed 由调用方处理）。
+function collectMemory(actor) {
+  const store = createMemoryStore();
+  const snapshot = store.profileSnapshot(actor);
+  if (!snapshot || !snapshot.ok) {
+    throw Object.assign(new Error('memory unavailable'), { code: snapshot && snapshot.code });
+  }
+  const state = snapshot.state || {};
+  const archived = store.archived(actor);
+  const superseded = store.listSuperseded(actor, { limit: 100000 });
+  return {
+    facts: Array.isArray(state.facts) ? state.facts : [],
+    histories: Array.isArray(state.histories) ? state.histories : [],
+    profiles: Array.isArray(state.profiles) ? state.profiles : [],
+    archived: archived && archived.ok && Array.isArray(archived.items) ? archived.items : [],
+    superseded: superseded && superseded.ok && Array.isArray(superseded.items) ? superseded.items : [],
+  };
+}
+
+// 卡片索引（TCK）：只读 list/pins/recentFeedback/runs/engagement；不调 touchVisit（会写入）。
+// 按 30 天保留窗口逐日取（store.list 的 day 参数），覆盖已隐藏卡（hidden）与常驻主题（pins）。
+function collectCards(actor, now = Date.now()) {
+  const result = {
+    available: true, retentionDays: CARD_RETENTION_DAYS, days: [],
+    pins: [], recentFeedback: [], runs: [], engagement: null,
+  };
+  let store;
+  try {
+    store = defaultTckBundleStore();
+  } catch {
+    return { ...result, available: false, code: 'tck.store_error' };
+  }
+  const today = store.list({ ownerId: actor });
+  if (!today || !today.ok) return { ...result, available: false, code: (today && today.code) || 'tck.store_error' };
+  for (let i = 0; i < CARD_RETENTION_DAYS; i += 1) {
+    const dayKey = businessDayKey(now - i * 86400000);
+    const listed = i === 0 ? today : store.list({ ownerId: actor, day: dayKey });
+    if (!listed || !listed.ok) continue;
+    const items = Array.isArray(listed.items) ? listed.items : [];
+    const hidden = Array.isArray(listed.hidden) ? listed.hidden : [];
+    if (!items.length && !hidden.length) continue;
+    result.days.push({
+      dayKey,
+      items,
+      hidden,
+      updatedAt: listed.updatedAt ?? null,
+      slot: listed.slot ?? null,
+    });
+  }
+  const pins = store.pins({ ownerId: actor });
+  if (pins && pins.ok && Array.isArray(pins.items)) result.pins = pins.items;
+  const feedback = store.recentFeedback({ ownerId: actor, days: CARD_RETENTION_DAYS });
+  if (feedback && feedback.ok && Array.isArray(feedback.items)) result.recentFeedback = feedback.items;
+  const runs = store.runs({ ownerId: actor });
+  if (runs && runs.ok && Array.isArray(runs.items)) result.runs = runs.items;
+  const engagement = store.engagement({ ownerId: actor });
+  if (engagement && engagement.ok) result.engagement = engagement;
+  return result;
+}
+
+function cardCount(cards) {
+  return (cards.days || []).reduce((n, day) => n + (day.items?.length || 0) + (day.hidden?.length || 0), 0);
+}
+
+// 纯只读聚合：导出前 = 导出后，底层文件逐字节不变（测试断言）。
+export function collectOwnerExport(actor, now = Date.now()) {
+  if (typeof actor !== 'string' || !actor.trim()) throw Object.assign(new Error('actor required'), { code: 'demo.unauthorized' });
+  const generatedAt = new Date(now).toISOString();
+  const memory = collectMemory(actor);
+  const tasks = listTasks(actor, TASK_EXPORT_LIMIT);
+  const preferences = listPrefs(storeForOwner(actor), actor);
+  const cards = collectCards(actor, now);
+  return {
+    object: EXPORT_OBJECT,
+    schemaVersion: EXPORT_SCHEMA_VERSION,
+    generatedAt,
+    ownerId: actor,
+    scope: 'self',
+    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引；不含其他账号数据、密钥与聊天原文。',
+    sources: {
+      memory: 'memory.json（记忆事实/版本历史/画像）',
+      tasks: 'app.sqlite tasks（任务投影）',
+      preferences: '显式偏好库',
+      cards: 'tck/index.json（卡片索引，保留 30 天）',
+    },
+    counts: {
+      memory: memory.facts.length,
+      memoryArchived: memory.archived.length,
+      tasks: tasks.length,
+      preferences: preferences.length,
+      cards: cardCount(cards),
+    },
+    memory,
+    tasks,
+    preferences,
+    cards,
+  };
+}
+
+function fileNameOf(generatedAt) {
+  const day = String(generatedAt || '').slice(0, 10) || new Date().toISOString().slice(0, 10);
+  return 'tomorrow-my-data-' + day + '.json';
+}
+
+export async function GET(request) {
+  const session = ownerSession(request);
+  if (!session.ok) return session.response;
+  let body;
+  try {
+    body = collectOwnerExport(session.actor);
+  } catch {
+    return NextResponse.json(
+      { object: 'error', code: 'demo.storage_error', message: '导出失败：数据暂时不可读，请稍后再试' },
+      { status: 503, headers: { ...session.headers, 'Cache-Control': 'private, no-store' } },
+    );
+  }
+  return NextResponse.json(body, {
+    status: 200,
+    headers: {
+      ...session.headers,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="' + fileNameOf(body.generatedAt) + '"',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    },
+  });
+}

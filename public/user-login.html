@@ -100,7 +100,8 @@
       #D96F27 约 3.4:1 不达标）；禁用按钮下方有提示「填完手机号
       和验证码即可登录」，填完自动消失（保留禁用模式）。
     - 死文本清零：《用户协议》《隐私政策》是真按钮，打开页内弹窗
-      （内测占位文案）；「请联系管理员开通」可点开说明；验证码页
+      （正文为真实条款：第三方处理清单、保存期限、用户权利）；「请联系
+      管理员开通」可点开说明；验证码页
       补「收不到验证码？」入口，与密码页「忘记密码？」对称。
     - 主题按钮显示目标状态（浅色显月亮、深色显太阳，aria-label
       同步）；手机号输入自动 3-4-4 分组，提交仍用原始 11 位；
@@ -713,7 +714,7 @@
   }
   .admin-note.show{display:block;animation:step-in .28s var(--ease)}
 
-  /* ── 法律弹窗（页内小弹窗，内测占位文案） ─────────────────────── */
+  /* ── 法律弹窗（页内小弹窗，正文为真实条款） ───────────────────── */
   .modal-scrim{
     position:fixed;inset:0;z-index:40;background:rgba(20,18,14,.42);
     display:flex;align-items:flex-end;justify-content:center;padding:16px;
@@ -723,11 +724,19 @@
     background:var(--surface);border-radius:22px;padding:24px 22px 20px;
     width:100%;max-width:420px;box-shadow:var(--shadow-card);
     animation:step-in .3s var(--ease);
+    max-height:min(84vh,680px);display:flex;flex-direction:column;
   }
-  .modal h2{margin:0 0 10px;font-size:17px;font-weight:700}
-  .modal-body{font-size:13.5px;color:var(--text-2);line-height:1.7;margin-bottom:18px}
+  .modal h2{margin:0 0 10px;font-size:17px;font-weight:700;flex:none}
+  .modal-body{font-size:13.5px;color:var(--text-2);line-height:1.7;margin-bottom:14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
   .modal-body p{margin:0 0 8px}
   .modal-body p:last-child{margin-bottom:0}
+  .modal-body h3{margin:12px 0 4px;font-size:13.5px;color:var(--text);font-weight:600}
+  .modal-body h3:first-child{margin-top:0}
+  .modal-body ul{margin:0 0 8px;padding-left:18px}
+  .modal-body li{margin:0 0 4px}
+  .modal-body strong{color:var(--text);font-weight:600}
+  .modal-body .legal-meta{font-size:12px;color:var(--text-3);margin-bottom:10px}
+  #legalClose{flex:none}
   @media (min-width:600px){.modal-scrim{align-items:center}}
 
   /* ── 小屏（≤380 宽）：验证码按钮在码框里最挤，先收紧它 ────────── */
@@ -911,7 +920,7 @@
   </div>
 </main>
 
-<!-- 法律弹窗：内测占位文案，正式版替换为全文 -->
+<!-- 法律弹窗：正文为真实条款（第三方处理清单 / 保存期限 / 用户权利） -->
 <div class="modal-scrim" id="legalModal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
     <h2 id="legalTitle"></h2>
@@ -1428,15 +1437,30 @@ $('adminBtn').addEventListener('click', function () {
   $('adminNote').classList.toggle('show');
 });
 
-/* ── 《用户协议》/《隐私政策》：页内小弹窗（内测占位文案） ────── */
+/* ── 《用户协议》/《隐私政策》：页内小弹窗（真实条款，见 LEGAL_DOCS） ── */
 var LEGAL_DOCS = {
   terms: {
     title: '用户协议',
-    body: '<p>这里是《用户协议》的占位文案，仅供内测阶段的界面演示。</p><p>正式版本上线前，这里会替换为完整的协议文本，包括服务说明、账号使用规范，以及双方的权利与义务。</p>'
+    body: '<p class="legal-meta">版本 v1.0 · 生效日期 2026-12-08</p>' +
+      '<h3>1. 服务说明</h3><p>Tomorrow 是部署在本服务环境中的 AI 助手内测版：它根据你的对话生成回复、整理任务与卡片，并维护一份只保存在本机的记忆。</p>' +
+      '<h3>2. 账号</h3><p>内测账号由管理员统一开通，一人一账号，不得转借、出售或与他人共用。请自行保管好密码；发现账号异常请联系管理员。</p>' +
+      '<h3>3. 使用规范</h3><ul><li>不得利用本服务从事违法活动、侵犯他人权益或危害网络安全；</li><li>不得尝试绕过服务限制、攻击服务或批量抓取数据；</li><li>请勿输入身份证号、银行卡号、密码、验证码等敏感信息，也请勿在未经他人同意时输入他人个人信息。</li></ul>' +
+      '<h3>4. AI 生成内容</h3><p>回复由第三方模型（DeepSeek）生成，可能不准确、不完整或过时，请自行核实；不要仅凭它做医疗、法律、投资等重要决定。数据如何处理见《隐私政策》。</p>' +
+      '<h3>5. 数据与隐私</h3><p>登录即表示你已阅读并同意本协议与《隐私政策》。你的对话会发送给模型服务商 DeepSeek 用于生成回复；完整第三方清单、处理目的与你的权利以《隐私政策》为准。</p>' +
+      '<h3>6. 变更与终止</h3><p>内测期间功能可能调整或暂停。协议更新会在登录页公布，继续使用即视为接受更新后的协议。</p>' +
+      '<h3>7. 联系</h3><p>内测期通过项目群联系管理员。</p>'
   },
   privacy: {
     title: '隐私政策',
-    body: '<p>这里是《隐私政策》的占位文案，仅供内测阶段的界面演示。</p><p>正式版本上线前，这里会替换为完整的政策文本，包括信息的收集范围、使用方式、保存期限，以及你享有的权利。</p>'
+    body: '<p class="legal-meta">版本 v1.0 · 生效日期 2026-12-08 · 适用本部署</p>' +
+      '<h3>1. 我们处理哪些数据</h3><ul><li>账号：管理员开通的账号名与密码哈希（不保存明文密码）。</li><li>对话：你与助手的聊天内容，以及助手回复。</li><li>你创建的数据：任务、待办、偏好与设置、反馈。</li><li>记忆：从对话中抽取的事实、画像与卡片索引（保存在本服务本地）。</li><li>语音（如使用）：语音输入时录到的音频、语音播报所需的文本。</li></ul>' +
+      '<h3>2. 数据存在哪里</h3><p><strong>记忆库、向量检索索引、任务/偏好/卡片索引与备份都只保存在本服务自己的数据目录中（本机/本部署），不会整库发往第三方，也不会作为数据包出售或共享。</strong>为生成回复，只会把本次请求所需的片段（可能包含从本地记忆库选取的相关记忆）随请求发给模型服务商，见下节。</p>' +
+      '<h3>3. 会发给哪些第三方、用来做什么</h3><ul><li><strong>DeepSeek（深度求索，api.deepseek.com，中国境内）</strong>：① 生成回复：你本轮消息 + 生成所需上下文（可能包含相关记忆片段、当前任务与偏好、你上传的文档片段、联网搜索结果）；② 写入记忆：每轮对话后把你本轮原话用于抽取记忆。两项都可能包含对话内容。</li><li><strong>阿里云 DashScope（dashscope.aliyuncs.com，中国境内）</strong>：仅当你使用语音输入时，把麦克风录到的音频发去做语音转文字。</li><li><strong>火山引擎（openspeech.bytedance.com，中国境内）</strong>：仅当你使用语音播报时，把待朗读文本发去做语音合成。</li><li><strong>Tavily（api.tavily.com，境外）</strong>：仅当触发高级联网搜索时，检索词可能发送；普通搜索走 DeepSeek 官方搜索。</li></ul><p>以上调用使用运营方统一配置的密钥。我们不会把你的数据用于训练模型；第三方服务商按其自身服务条款处理这些请求。</p>' +
+      '<h3>4. 保存期限</h3><p>账号存续期间保留；卡片索引保留 30 天；备份按部署的备份策略保留有限份数。具体清理节奏由部署方配置。</p>' +
+      '<h3>5. 你的权利</h3><ul><li><strong>查看</strong>：记忆页、任务页、卡片页可随时查看。</li><li><strong>更正</strong>：记忆页可修改记忆与画像。</li><li><strong>删除</strong>：记忆页可删除单条记忆（可选择是否同时删除聊天中的相关原话）；任务可删除。</li><li><strong>导出</strong>：我的页「导出我的数据」可下载 JSON（记忆、任务、偏好、卡片索引，只含你自己）。</li><li><strong>拒绝/撤回</strong>：不使用语音输入可避免音频外发；不使用联网搜索可避免检索词外发。</li><li><strong>注销</strong>：内测期请联系管理员删除账号与数据；历史备份中的副本按备份轮换策略到期清理，如需立即处理请联系管理员。</li></ul>' +
+      '<h3>6. 敏感个人信息</h3><p>健康、家人、位置、财务等信息属于敏感个人信息。内测期未提供单独授权流程，请谨慎输入、非必要不提供；确需记录时请先联系管理员。</p>' +
+      '<h3>7. 安全与未成年人</h3><p>数据保存在部署方控制的目录中，请勿共用账号或设备。本服务仅面向成年人。</p>' +
+      '<h3>8. 政策更新与联系</h3><p>政策更新会在登录页公布，重大变更会另行提示。内测期通过项目群联系管理员。</p>'
   }
 };
 var legalReturnFocus = null;
