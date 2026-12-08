@@ -15,6 +15,7 @@ import { tickRoutines } from './service.js';
 import { listActors } from '../pushGuardian.js';
 import { runTckPregenerateTick } from '../../tck/pregenerate.mjs';
 import { beatLoop } from '../loopHeartbeat.js';
+import { runJobSync } from '../kernel/scheduler.js'; // 调度内核：例程 tick 是 ops.routines 作业（只管开关/审计）
 
 // 调度开关（部署入口据此决定是否起轮询）：MANAGE_BYPASS 或 ROUTINES_TICK=1。
 // 默认关闭——定时写盘是显式启用的运营能力，不在默认部署里静默运行（同 briefJobs 口径）。
@@ -54,7 +55,7 @@ function runRoutinesTickCore({ now = Date.now(), tick = tickRoutines, pregenerat
 // L1 回路心跳（cc 2026-12-06）：定时器每轮都打点（含窗口外跳过），连败可见。
 export function runRoutinesTick(...args) {
   let out;
-  try { out = runRoutinesTickCore(...args); }
+  try { out = runJobSync('ops.routines', { trigger: 'timer' }, () => runRoutinesTickCore(...args)); }
   catch (error) { beatLoop('routines', { ok: false, note: String(error && error.message || error) }); throw error; }
   beatLoop('routines', { ok: !out || out.ok !== false, note: out && (out.skipped || out.error || out.kind || out.slot) ? String(out.skipped || out.error || out.kind || out.slot) : '' });
   return out;

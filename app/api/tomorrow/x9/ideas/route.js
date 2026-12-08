@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+// 调度内核（AGENT-ROLES §6.3）：打开页面即调模型的洞察是 content.insight 作业（即时车道：预算闸/超时/审计；不过闸或超时 → 照旧回落规则）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { complete, createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
@@ -58,7 +60,8 @@ export async function GET(request) {
       taboos.length ? ('用户明确不让再提的事（提案里绝对不许出现、也不许拐弯暗示）：' + taboos.join('；')) : '',
       '当前时间：' + new Date().toLocaleString('zh-CN'),
     ].filter(Boolean).join('\n');
-    const r = await complete({ messages: [{ role: 'system', content: IDEAS_PROMPT }, { role: 'user', content: stateText }], json: true, temperature: 0.7 });
+    const r = await runJob('content.insight', { actor: session.actor, trigger: 'x9.ideas', timeoutMs: 90e3 },
+      (signal) => complete({ messages: [{ role: 'system', content: IDEAS_PROMPT }, { role: 'user', content: stateText }], json: true, temperature: 0.7, signal }));
     if (!r || r.ok === false || r.mocked) {
       return Response.json({ object: 'x9Ideas', ok: false, groups: [], message: '点子生成不可用：' + ((r && (r.message || r.code)) || '模型未启用') }, { headers: session.headers });
     }

@@ -78,4 +78,6 @@ test('聊天轮后的记忆维护会顺带检查画像（接线）', () => {
   const src = fs.readFileSync(new URL('./chat/admission.js', import.meta.url), 'utf8');
   assert.match(src, /maintainMemory\([\s\S]*?\.finally\(\(\) => pregenSummary\(args\.actor\)\)/);
   assert.match(src, /reconcileStatement\([\s\S]*?\.finally\(\(\) => pregenSummary\(args\.actor\)\)/);
+  // 调度内核（AGENT-ROLES §6.3）：维护/对账/检索注都经内核作业进入（同人记忆车道串行，画像重写不与维护并发）
+  for (const kind of ['memory.maintain', 'memory.reconcile', 'memory.gloss', 'memory.extract']) assert.match(src, new RegExp("runJob\\('" + kind.replace('.', '\\.') + "'"));
 });

@@ -113,6 +113,12 @@ additions.set('server/tomorrow/memory/maintenance.js', 'shared-contract'); // A2
 additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画像：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）
 additions.set('server/tomorrow/memory/searchTool.js', 3); // B3 记忆查询工具执行器（cc 2026-12-08）
+additions.set('server/tomorrow/judge/roleModel.js', 2); // P0 角色登记表：经 modelAccess 调模型（cc 2026-12-08）
+additions.set('server/tomorrow/memory/steward.js', 'shared-contract'); // P1 记忆管家纯函数（cc 2026-12-08）
+// 调度内核（cc 2026-12-08，AGENT-ROLES §6.3）：作业登记表（纯数据）+ 调度器（只依赖登记表、零业务依赖）。
+// 归 shared-contract：L3 记忆服务、L4 应用服务、L5 路由都经它进入后台作业，不新增任何跨级边。
+additions.set('server/tomorrow/kernel/jobs.js', 'shared-contract');
+additions.set('server/tomorrow/kernel/scheduler.js', 'shared-contract');
 additions.set('server/tomorrow/application/memorySummary.js', 4); // M3 画像应用层门面（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）

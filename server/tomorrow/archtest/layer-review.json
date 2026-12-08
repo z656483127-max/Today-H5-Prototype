@@ -1431,14 +1431,14 @@
     "file": "server/tomorrow/application/memorySummary.js",
     "layer": 4,
     "responsibility": "M3 画像应用层门面：HTTP 适配器经此取画像、纠正画像（B4：记成他说的事实→对账→立刻重写），实现委托 memory/summaryService",
-    "evidenceLine": 8,
+    "evidenceLine": 9,
     "evidence": "export { ensureSummary, readSummary } from '../memory/summaryService.js';"
   },
   {
     "file": "server/tomorrow/memory/summaryService.js",
     "layer": 3,
     "responsibility": "M3 画像服务：读画像并按依据指纹判新旧、按需后台重写（单飞）、经 saveProfile 版本 CAS 落盘",
-    "evidenceLine": 20,
+    "evidenceLine": 27,
     "evidence": "const REWRITE_GAP_MS = 10 * 60e3;"
   },
   {
@@ -1449,10 +1449,38 @@
     "evidence": "const MAX_FACTS = 8;"
   },
   {
+    "file": "server/tomorrow/judge/roleModel.js",
+    "layer": 2,
+    "responsibility": "P0 角色登记表：按角色（前台/记忆管家/画像/任务/主动判断/检查员）选模型、思考档、超时、计量类别；供应商接口只留口（非 deepseek 明确失败）",
+    "evidenceLine": 12,
+    "evidence": "export const ROLES = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/memory/steward.js",
+    "layer": "shared-contract",
+    "responsibility": "P1 记忆管家纯函数：敏感度标注与规则槽位复核的任务文本、清单分段、只认清单内编号的解析",
+    "evidenceLine": 7,
+    "evidence": "export const SENSITIVITY_LEVELS = Object.freeze(['normal', 'health', 'finance', 'identity', 'others', 'intimate']);"
+  },
+  {
+    "file": "server/tomorrow/kernel/jobs.js",
+    "layer": "shared-contract",
+    "responsibility": "调度内核作业登记表：每种后台/定时/按需作业的角色、车道、优先级、是否调模型、开关、写权限与入口文件（archtest 双向核对）",
+    "evidenceLine": 27,
+    "evidence": "export const JOBS = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/kernel/scheduler.js",
+    "layer": "shared-contract",
+    "responsibility": "调度内核：runJob/runJobSync 统一开关、单飞、同人同车道串行与优先级、全局并发、预算闸、超时放行、审计",
+    "evidenceLine": 75,
+    "evidence": "export function runJob(kind, ctx, fn) {"
+  },
+  {
     "file": "server/tomorrow/memory/maintenance.js",
     "layer": "shared-contract",
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
-    "evidenceLine": 8,
+    "evidenceLine": 9,
     "evidence": "const MAX_RECENT = 8;"
   }
 ]

@@ -1,4 +1,6 @@
 import { ownerSession } from '@/server/tomorrow/ownerRead';
+// 调度内核（AGENT-ROLES §6.3）：打开页面即调模型的洞察是 content.insight 作业（即时车道：预算闸/超时/审计；不过闸或超时 → 照旧回落规则）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 import { createProfileStore, powerPressureOf, ppProfile } from '@/server/tomorrow/application/powerPressure';
 
 export const dynamic = 'force-dynamic';
@@ -42,7 +44,7 @@ export async function GET(request) {
   let modelMode = 'rule';
   if (process.env.POWER_PRESSURE_MODEL === '1' && (!r || !r.cell)) {
     const memText = ((s && s.observations) || []).map((o) => (o && Array.isArray(o.signals) ? o.signals.join(' ') : '')).filter(Boolean).join(' ').slice(0, 4000);
-    const mp = await ppProfile({ memories: [], text: memText });
+    const mp = await runJob('content.insight', { actor: session.actor, trigger: 'power-pressure', timeoutMs: 90e3 }, () => ppProfile({ memories: [], text: memText }));
     if (mp && mp.ok) {
       modelMode = mp.mode;
       if (mp.cells && mp.cells.length) modelCells = mp.cells;

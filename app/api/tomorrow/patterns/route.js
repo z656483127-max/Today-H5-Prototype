@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+// 调度内核（AGENT-ROLES §6.3）：打开页面即调模型的洞察是 content.insight 作业（即时车道：预算闸/超时/审计；不过闸或超时 → 照旧回落规则）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
@@ -38,7 +40,7 @@ export async function GET(request) {
   let modelMode = 'rule';
   if (process.env.PATTERN_L2_MODEL === '1') {
     const eventsText = tasks.map((t) => (t.description || '') + ' ' + ((t.result && t.result.title) || '')).join('\n').slice(0, 6000);
-    const mp = await l2Profile({ eventsText });
+    const mp = await runJob('content.insight', { actor: session.actor, trigger: 'patterns', timeoutMs: 90e3 }, () => l2Profile({ eventsText }));
     if (mp && mp.ok) {
       modelMode = mp.mode;
       if (mp.patterns && mp.patterns.length) modelPatterns = mp.patterns;

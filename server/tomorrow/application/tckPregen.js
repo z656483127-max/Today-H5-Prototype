@@ -7,6 +7,8 @@
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { generateTodayTckCards, slotOf } from './tckCards.js';
 import { beatLoop } from '../loopHeartbeat.js';
+// 调度内核（AGENT-ROLES §6.3）：每人一次预生成是 content.cards 作业（内容车道：同人串行、全局最多 2 路，过预算闸）
+import { runJob } from '../kernel/scheduler.js';
 
 export const DEFAULT_PREGEN_HOURS = Object.freeze({ morning: 7, evening: 17 });
 export const PREGEN_MAX_PER_TICK = 5;
@@ -63,8 +65,12 @@ async function runTckPregenTickCore(deps = {}) {
     let r;
     // 每人用自己的"现在"（串行处理多人时不沿用 tick 开始时刻）；测试注入 now 时保持固定
     // labelFacts（任务卡十四）：入口注入的模型标签口原样透传给生成主流程（未注入不加键，行为不变）。
-    try { r = await (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, trigger: 'pregen', env, now: deps.now ?? Date.now(), ...(typeof deps.labelFacts === 'function' ? { labelFacts: deps.labelFacts } : {}) }); }
-    catch (e) { r = { status: 502, body: { code: 'tck.generate_failed' } }; }
+    try {
+      r = await runJob('content.cards', { actor: owner, key: day + '|' + slot, trigger: 'pregen', env, timeoutMs: 5 * 60e3 },
+        () => (deps.generate || generateTodayTckCards)(owner, { store, collectFacts: deps.collectFacts, auto: true, trigger: 'pregen', env, now: deps.now ?? Date.now(), ...(typeof deps.labelFacts === 'function' ? { labelFacts: deps.labelFacts } : {}) }));
+      // 内核没让跑（预算闸）/ 超时 / 作业抛错：按生成失败记一条留痕（本批不再重试）
+      if (!r || typeof r.status !== 'number') r = { status: r?.code === 'budget_exhausted' ? 429 : 502, body: { code: r?.code === 'budget_exhausted' ? 'tck.budget_exhausted' : 'tck.generate_failed' } };
+    } catch (e) { r = { status: 502, body: { code: 'tck.generate_failed' } }; }
     // 未写留痕的结局（暂停 423 / 上限 429 / 忙 409 / 异常）补一条，保证本批不再重试
     if (!ranThisSlot(store, owner, day, slot)) { try { store.logRun({ ownerId: owner, run: { slot, pregen: true, trigger: 'pregen', status: r.status, code: r.body?.code || null } }); } catch {} }
     results.push({ owner: String(owner).slice(0, 8) + '…', status: r.status, ...(r.body?.code ? { code: r.body.code } : {}) });

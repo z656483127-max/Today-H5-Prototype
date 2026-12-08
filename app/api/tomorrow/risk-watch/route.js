@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+// 调度内核（AGENT-ROLES §6.3）：打开页面即调模型的洞察是 content.insight 作业（即时车道：预算闸/超时/审计；不过闸或超时 → 照旧回落规则）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { defaultFeedbackStore } from '@/server/tomorrow/feedback';
@@ -48,7 +50,7 @@ export async function GET(request) {
   let modelMode = 'rule';
   if (process.env.RISK_L3_MODEL === '1') {
     const text = tasks.map((t) => (t.description || '') + ' ' + ((t.result && t.result.title) || '')).join('\n').slice(0, 6000);
-    const mp = await l3Profile({ text });
+    const mp = await runJob('content.insight', { actor: session.actor, trigger: 'risk-watch', timeoutMs: 90e3 }, () => l3Profile({ text }));
     if (mp && mp.ok) {
       modelMode = mp.mode;
       if (mp.reminders && mp.reminders.length) modelReminders = mp.reminders;
