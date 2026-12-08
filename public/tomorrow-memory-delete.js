@@ -1,4 +1,4 @@
-// 记忆页「删除」（cc 2026-12-08，用户拍板：默认保留聊天记录，另给「同时删除聊天里相关的原话」选项）。
+// 记忆页「删除」+ 聊天消息「删除这条」（cc 2026-12-08，用户拍板：默认保留聊天记录，另给「同时删除聊天里相关的原话」选项）。
 // 独立小文件，不往 tomorrow.html 堆代码（行数门）；文本一律 textContent，不拼 HTML。
 // 每条远端事实（.mem-item[data-fact-id]）挂一个「删除」按钮 → 行内确认（带勾选框，默认不勾）→
 // DELETE /api/tomorrow/memory/:id {mode:'clear', withRaw}。勾了的话，服务端把命中的原话（和紧跟的复述回复）
@@ -95,7 +95,41 @@
     var list = document.getElementById('factList'); if (!list) return;
     Array.prototype.forEach.call(list.querySelectorAll('.mem-item[data-fact-id]'), attach);
   }
+  // ---- 聊天里长按 →「删除这条」（只对自己说的话）：按原文删服务端所有同句原话 + 撤下由它抽出的待确认候选 + 留删除指纹 ----
+  var lastMsg = null;
+  function track(e) { var b = e.target && e.target.closest && e.target.closest('#chatBody .bubble'); if (b) lastMsg = b.closest('.msg'); }
+  function forgetMsg(text) {
+    return token().then(function (tk) {
+      var h = { 'X-Requested-With': 'fetch', 'Content-Type': 'application/json' }; if (tk) h['x-p5-session'] = tk;
+      return fetch('/api/tomorrow/messages', { method: 'DELETE', headers: h, body: JSON.stringify({ text: text }) });
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }, function () { return { ok: r.ok, data: null }; }); })
+      .catch(function () { return { ok: false, data: null }; });
+  }
+  function setupMsgDelete() {
+    var card = document.getElementById('mmCard'), menu = document.getElementById('msgMenu');
+    if (!card || !menu || card.querySelector('[data-mm-del]')) return;
+    document.addEventListener('pointerdown', track, true);
+    document.addEventListener('contextmenu', track, true);
+    var btn = el('button', 'mm-act', '删除这条'); btn.type = 'button'; btn.setAttribute('data-mm-del', '');
+    card.appendChild(btn);
+    var sync = function () { btn.hidden = !(lastMsg && lastMsg.classList.contains('user')); };
+    if (typeof MutationObserver === 'function') new MutationObserver(sync).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    btn.addEventListener('click', function () {
+      var msg = lastMsg; var b = msg && msg.querySelector('.bubble');
+      var text = b ? (b.textContent || '').trim() : '';
+      var scrim = document.getElementById('mmScrim'); if (scrim) scrim.click();
+      if (!text || text === REDACTED_TEXT) return;
+      if (!window.confirm('删除这句话？聊天记录里会换成「已删除」，我以后也不会再从聊天里把它翻出来；由它记下的待确认候选一并撤掉。已经确认进记忆的，请到记忆页删。')) return;
+      forgetMsg(text).then(function (r) {
+        if (!r.ok) { toast('没删成：' + ((r.data && r.data.message) || '请稍后再试') + '（什么都没变）'); return; }
+        scrubLocal([text]);
+        toast('已删除这句话' + (r.data && r.data.candidates ? '，并撤下了 ' + r.data.candidates + ' 条待确认的记忆' : ''));
+        try { document.dispatchEvent(new Event('tomorrow:data-changed')); } catch (_) {}
+      });
+    });
+  }
   function start() {
+    setupMsgDelete();
     scan();
     var list = document.getElementById('factList');
     if (list && typeof MutationObserver === 'function') new MutationObserver(scan).observe(list, { childList: true });

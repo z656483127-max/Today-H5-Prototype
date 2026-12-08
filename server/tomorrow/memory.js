@@ -809,6 +809,17 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, superseded: done };
       }, actor);
     },
+    // 用户在聊天里删一句原话（cc 2026-12-08）：没有对应事实也要留删除指纹，别的会话里同样的话不再被情景检索捞回
+    rememberErasure(actor, text, { reason = 'user_forget' } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      const grams = erasureFingerprint(text);
+      if (grams.length < 2) return { ok: true, recorded: false };
+      return transaction(s => {
+        const all = s.erasures || [];
+        s.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason }];
+        return { ok: true, recorded: true };
+      }, actor);
+    },
     // 删除指纹（只读）：情景检索据此跳过已删记忆对应的原话
     erasures(actor) {
       if (!validActor(actor)) return [];

@@ -1,6 +1,8 @@
 // 消息会话应用服务（L4）：消息页读取与表情叠加；入口只调本服务。
 import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messageStore.js';
 export { createMessageStore, MAIN_CONVERSATION };
+import { createMemoryStore } from '../memory.js';
+import { listPending, removePending } from '../extractStore.js';
 export { defaultFeedbackStore } from '../feedback.js';
 export { withMessageReactions } from '../messageReactions.js';
 
@@ -20,4 +22,23 @@ export function recordCommandTurn(actor, turn, replyText) {
     if (!user.ok) return user;
     return store.append({ actor, conversationId, id: 'assistant-' + turnId, role: 'assistant', text: replyText, mode: 'rule' });
   } catch { return { ok: false, code: 'messages.storage_error' }; }
+}
+
+// 聊天里「删除这条」（cc 2026-12-08，Today 标准：用户说过的话能删）：R2 r2-forget-003 暴露——顺口说的话只成候选、
+// 没成事实，记忆页删不了。这里按原文删：这人所有会话里同样的这句话（和紧跟的复述回复）就地墓碑；
+// 留删除指纹，情景记忆不再捞回；由这句话抽出来、还没确认的候选一并撤下。已确认的事实不动（在记忆页单独删）。
+export function forgetUtterance(actor, text) {
+  const want = String(text || '').trim();
+  if (!want || want.length > 64000) return { ok: false, code: 'messages.invalid_input', message: '要删的原话不能为空' };
+  const r = createMessageStore().redactUserUtterances({ actor, matches: (t) => String(t || '').trim() === want });
+  if (!r.ok) return r;
+  let erasure = { ok: true };
+  try { erasure = createMemoryStore().rememberErasure(actor, want); } catch (e) { erasure = { ok: false }; }
+  let candidates = 0;
+  try {
+    for (const p of listPending(actor, { limit: 200 }) || []) {
+      if (String(p.originText || '').trim() === want && removePending(actor, p.id)?.removed) candidates++;
+    }
+  } catch { /* 候选撤不下不影响原话删除 */ }
+  return { ok: true, redacted: r.redacted.length, texts: r.texts, candidates, erasure: erasure.ok !== false };
 }

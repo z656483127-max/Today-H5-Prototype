@@ -74,3 +74,18 @@ test('S4 删除分因：系统撤下推断不留删除指纹（不会顺带挡�
   assert.equal(mem.remove(actor, b.fact.factId, b.fact.version).ok, true);
   assert.equal(mem.erasures(actor).length, 1);
 });
+
+test('聊天里「删除这条」：没成事实的原话也能删——所有会话同句墓碑、留删除指纹、情景记忆不再有；空文本拒绝', async () => {
+  const actor = 'forget-utterance';
+  const { forgetUtterance } = await import('./application/messages.js');
+  const ms = createMessageStore();
+  ms.append({ actor, conversationId: 'x', id: 'u1', role: 'user', text: '我最近在吃舍曲林，医生说要吃半年。', ts: ts(1) });
+  ms.append({ actor, conversationId: 'x', id: 'a1', role: 'assistant', text: '舍曲林要按医嘱吃。', ts: ts(1), mode: 'real' });
+  ms.append({ actor, conversationId: 'y', id: 'u2', role: 'user', text: '今天加班', ts: ts(2) });
+  assert.equal(forgetUtterance(actor, '  ').ok, false);
+  const r = forgetUtterance(actor, '我最近在吃舍曲林，医生说要吃半年。');
+  assert.equal(r.ok, true);
+  assert.equal(r.redacted, 2);
+  assert.equal(ms.userEpisodes({ actor }).map((e) => e.text).join('|'), '今天加班');
+  assert.equal(createMemoryStore().erasures(actor).length, 1);
+});

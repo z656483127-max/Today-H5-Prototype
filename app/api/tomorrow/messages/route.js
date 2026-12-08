@@ -1,5 +1,7 @@
 import { ownerSession } from '@/server/tomorrow/ownerRead';
-import { createMessageStore, MAIN_CONVERSATION, defaultFeedbackStore, withMessageReactions } from '@/server/tomorrow/application/messages';
+import { createMessageStore, MAIN_CONVERSATION, defaultFeedbackStore, withMessageReactions, forgetUtterance } from '@/server/tomorrow/application/messages';
+import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,4 +32,16 @@ export function GET(request) {
     headers: session.headers,
     status: result.ok ? 200 : result.code === 'messages.storage_error' ? 503 : 400,
   });
+}
+
+// 聊天里「删除这条」：按原文删这人说过的这句话（见 application/messages.js forgetUtterance）
+export async function DELETE(request) {
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const text = parsed.body.text;
+  if (typeof text !== 'string' || !text.trim()) return Response.json({ ok: false, code: 'messages.invalid_input', message: '要删的原话不能为空' }, { status: 400, headers: session.headers });
+  const result = forgetUtterance(session.actor, text);
+  return Response.json(result, { headers: session.headers, status: result.ok ? 200 : result.code === 'messages.storage_error' ? 503 : 400 });
 }

@@ -89,7 +89,16 @@ if (hay > 0) {
 // 删掉所有包含该子串的记忆；withRaw = 删除时勾「同时删除原话」（接口还不支持时如实失败，题目判错）。
 const { createMemoryStore } = await import(pathToFileURL(path.join(root, 'server/tomorrow/memory.js')).href);
 const memRoute = await import(pathToFileURL(path.join(root, 'app/api/tomorrow/memory/[id]/route.js')).href);
+const msgRoute = await import(pathToFileURL(path.join(root, 'app/api/tomorrow/messages/route.js')).href);
 async function forget(op) {
+  if (op.forgetSaid) { // 聊天里长按自己说的那句 →「删除这条」
+    const res = await msgRoute.DELETE(new Request('http://local/api/tomorrow/messages', {
+      method: 'DELETE', headers: { 'x-p5-session': token, 'content-type': 'application/json', 'x-requested-with': 'fetch' },
+      body: JSON.stringify({ text: op.forgetSaid }),
+    }));
+    const j = await res.json().catch(() => ({}));
+    return '[删除这条] status=' + res.status + ' redacted=' + j.redacted + ' candidates=' + j.candidates;
+  }
   const facts = (createMemoryStore().list({ actor, scope: 'global' }).items || []).filter((f) => String(f.text || '').includes(op.forget));
   const results = [];
   for (const f of facts) {
