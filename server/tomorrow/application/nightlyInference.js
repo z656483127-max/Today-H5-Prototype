@@ -36,7 +36,8 @@ export function resolveInference(actor, factId, verdict, { store = null } = {}) 
     saved = mem.save(actor, { text, scope: 'global', certainty: 'confirmed', source: CONFIRMED_SOURCE, ...(f.domain ? { domain: f.domain } : {}) });
     if (!saved || !saved.ok) return { ok: false, code: (saved && saved.code) || 'storage_error' };
   }
-  const removed = mem.remove(actor, f.factId, f.version);
+  // 推断转正/被否定都是系统撤下自己的推断，不是用户要忘掉原话（S4：不留删除指纹）
+  const removed = mem.remove(actor, f.factId, f.version, undefined, { reason: 'system_withdraw' });
   if (!removed || !removed.ok) return { ok: false, code: (removed && removed.code) || 'storage_error', ...(saved ? { confirmedFactId: saved.fact.factId } : {}) };
   return { ok: true, verdict, ...(saved ? { fact: { factId: saved.fact.factId, text: saved.fact.text } } : {}) };
 }

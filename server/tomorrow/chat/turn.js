@@ -1,6 +1,6 @@
 import { deriveEmotion } from '../emotion.js';
 import { uid } from '../../../lib/store.js';
-import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey } from '../messageStore.js';
+import { createMessageStore, MAIN_CONVERSATION, MESSAGE_PAGE_LIMIT, validMessageKey, isRedacted } from '../messageStore.js';
 import { recordUsage } from '../usageLedger.js';
 import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
@@ -87,7 +87,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     collected += more.items.reduce((n, it) => n + String(it.text || '').length, 0);
     tail = more;
   }
-  const usable = items.filter((item) => item.seq < seq && item.mode !== 'mock'); // 新→旧
+  const usable = items.filter((item) => item.seq < seq && item.mode !== 'mock' && !isRedacted(item)); // 新→旧（删掉的原话墓碑不进模型副本）
   const kept = [];
   const overflow = [];
   let used = String(text || '').length;
@@ -116,7 +116,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
       let sourceMore = overflow.length > DIGEST_SOURCE_LIMIT;
       if (source.length < DIGEST_SOURCE_LIMIT && tail.hasMore && tail.nextCursor) {
         const older = store.list({ ...scope, cursor: tail.nextCursor, limit: Math.min(DIGEST_SOURCE_LIMIT - source.length, MESSAGE_PAGE_LIMIT) });
-        if (older.ok) { source = source.concat(older.items.filter((item) => item.mode !== 'mock')); sourceMore = !!older.hasMore; }
+        if (older.ok) { source = source.concat(older.items.filter((item) => item.mode !== 'mock' && !isRedacted(item))); sourceMore = !!older.hasMore; }
         else sourceMore = true;
       }
       const digest = buildEarlierDigest(source.reverse().map((item) => ({ role: item.role, content: item.text })));

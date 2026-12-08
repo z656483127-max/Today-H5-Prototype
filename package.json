@@ -106,6 +106,7 @@
     "server/tomorrow/brief.test.mjs",
     "server/tomorrow/memory.test.mjs",
     "server/tomorrow/dataPermissions.test.mjs",
+    "server/tomorrow/memory-forget-raw.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
     "server/tomorrow/task-detail.test.mjs",

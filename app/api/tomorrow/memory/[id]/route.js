@@ -51,7 +51,8 @@ export async function DELETE(r,{params}){
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
   if(body.mode==='clear'){
-    return modeResponse(ownerMemory(session.actor).clear(id));
+    if(body.withRaw!==undefined && typeof body.withRaw!=='boolean')return NextResponse.json({object:'error',code:'demo.invalid_input',message:'withRaw 只能是 true/false'},{status:400});
+    return modeResponse(ownerMemory(session.actor).clear(id,{withRaw:body.withRaw===true}));
   }
   if(body.mode===undefined && body.version===undefined){
     return NextResponse.json({object:'error',code:'demo.invalid_input',message:"DELETE 需要显式 mode:'clear'（真删）或 version（CAS 删除）"},{status:400});

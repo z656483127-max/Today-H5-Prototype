@@ -534,7 +534,10 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       return visible(state, fact, at, sourceIndex);
     });
   }
-  function removeFact(actor, id, version, force, projection) {
+  // S4 删除分因（cc 2026-12-08，吸收 DSH/xagent 评审）：只有用户主动删（user_forget，默认）才留删除指纹、挡住同内容原话；
+  // 系统撤下自己的推断（system_withdraw：夜间推断被确认转正 / 被否定）不是「用户要忘掉」，不留指纹——
+  // 否则确认一条推断会顺带把相关原话从情景记忆里挡掉（假删除）。
+  function removeFact(actor, id, version, force, projection, { reason = 'user_forget' } = {}) {
     if (!validActor(actor)) return fail('invalid_input','actor required');
     return transaction(state => {
       const fact = state.facts.find(row => row.factId === id);
@@ -556,10 +559,10 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       }
       state.facts = state.facts.filter(row => row !== fact);
       eraseMemoryHistory(state, fact);
-      const grams = erasureFingerprint(fact.text);
+      const grams = reason === 'system_withdraw' ? [] : erasureFingerprint(fact.text);
       if (grams.length >= 2) {
         const all = state.erasures || [];
-        state.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams }];
+        state.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason }];
       }
       return force ? {ok:true,removed:id} : {ok:true};
     }, actor);
@@ -794,9 +797,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       try { return (read().erasures || []).filter(row => row && row.actor === actor && Array.isArray(row.grams)).map(row => row.grams); }
       catch { return []; }
     },
-    remove(actor,id,version,projection) { return removeFact(actor,id,version,false,projection); },
+    remove(actor,id,version,projection,opts) { return removeFact(actor,id,version,false,projection,opts); },
     // B1a #47：显式真删（removeForce）——不校验版本，仅供「mode:clear」等显式入口使用；路由层负责防误删门禁。
-    removeForce(actor,id,projection) { return removeFact(actor,id,undefined,true,projection); },
+    removeForce(actor,id,projection,opts) { return removeFact(actor,id,undefined,true,projection,opts); },
     finishProjectionDelete(actor,id) {
       return transaction(state => {
         if (state.pendingProjectionDeletes) {

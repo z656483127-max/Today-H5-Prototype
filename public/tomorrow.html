@@ -3572,7 +3572,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   </aside>
 </div>
 
-<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script>
+<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script>
 <script>
 (function(){
   "use strict";
@@ -3885,7 +3885,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     }
   };
-  window.TomorrowAPI = TomorrowAPI;
+  window.TomorrowAPI = TomorrowAPI; /* 记忆删除小文件（tomorrow-memory-delete.js）用的本机钩子：读写本机会话缓存、刷新页面 */ window.TomorrowLocal = { convs: function(){ return S.convs || []; }, active: function(){ return S.activeConv; }, live: function(id){ return id === S.activeConv ? chatBody : (convFrags[id] || null); }, save: function(){ save(); }, refresh: function(pages){ refreshMain(pages); } };
 
   /* ================= 消息反馈（按主流反馈模式做全套）=================
      两层信号，都进同一条反馈流 S.msgFeedback（接后端时 POST /api/feedback，全景页「反馈机制」卡有同一份交接说明）：
@@ -5241,7 +5241,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     shown.forEach(function(f){
       var item = document.createElement("div");
-      item.className = "mem-item";
+      item.className = "mem-item"; if(f.remote){ item.setAttribute("data-fact-id", f.id); }
       item.innerHTML = '<p class="txt">' + esc(f.text) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
         '<p class="src">来源：' + esc(f.source) + '</p>' +
         '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
