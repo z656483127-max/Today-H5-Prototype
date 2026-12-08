@@ -6,13 +6,13 @@
 // 用法：REAL_MODEL_ENABLED=1 DEEPSEEK_API_KEY=… node evals/agents/run-task-agent-eval.mjs [--k=1] [--configs=think,flash] [--only=id,id] [--out=file.json]
 // 沙箱注意：本地 DNS 不可用时加 --proxy-dns（域名交给出口代理解析，SSRF 内网判定只剩字面 IP 一层——只在测评里用）。
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 process.env.REAL_MODEL_ENABLED ||= '1';
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const { runAgentTask } = await import(root + 'server/tomorrow/agentTasks/executor.js');
-const { defaultExecutorTools } = await import(root + 'server/tomorrow/agentTasks/tools.js');
-const { webFetch } = await import(root + 'server/tomorrow/capabilities/web-fetch/index.js');
+const { runAgentTask } = await import(pathToFileURL(root + 'server/tomorrow/agentTasks/executor.js').href);
+const { defaultExecutorTools } = await import(pathToFileURL(root + 'server/tomorrow/agentTasks/tools.js').href);
+const { webFetch } = await import(pathToFileURL(root + 'server/tomorrow/capabilities/web-fetch/index.js').href);
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
 const K = Number(arg('k', '1'));
 const proxyDns = process.argv.includes('--proxy-dns');
