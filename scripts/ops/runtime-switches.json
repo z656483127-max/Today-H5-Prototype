@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-08",
-  "note": "D-P0 运行态开关固化清单（内测口径）。部署三条重启路径（start-all / sync-demo / watchdog watch3803）统一按本清单注入；改值入口优先级：部署 demo .env.local > 主仓 .env.local > 本文件。2026-12-07 审核②校准：MANAGE_BYPASS=0（内部端点不暴露；队列恢复轮询随之关）、ROUTINES_TICK=1 / TASK_REAPER_TICK=1（cc 决定内测显式开，不依赖 MANAGE_BYPASS 联动）、TCK_DAILY_LIMIT=12。2026-12-08 追加 TOMORROW_AGENT_TASKS=1（DSH 任务 #14：后台任务/任务执行者上线，AGENT-ROLES §9；关 0 = 主控看不到派活工具、应用层拒绝新建）。校准文档：docs/plan/内测开关值-20261207.md（含 12-08 追加节）；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。",
+  "note": "D-P0 运行态开关固化清单（内测口径）。部署三条重启路径（start-all / sync-demo / watchdog watch3803）统一按本清单注入；改值入口优先级：部署 demo .env.local > 主仓 .env.local > 本文件。2026-12-07 审核②校准：MANAGE_BYPASS=0（内部端点不暴露；队列恢复轮询随之关）、ROUTINES_TICK=1 / TASK_REAPER_TICK=1（cc 决定内测显式开，不依赖 MANAGE_BYPASS 联动）、TCK_DAILY_LIMIT=12。2026-12-08 追加 TOMORROW_AGENT_TASKS=1（DSH 任务 #14：后台任务/任务执行者上线，AGENT-ROLES §9；关 0 = 主控看不到派活工具、应用层拒绝新建）。校准文档：docs/plan/内测开关值-20261207.md（含 12-08 追加节）；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。 2026-12-08 cc 复核⑧：追加 TOMORROW_PROACTIVE_SHADOW=1 / TOMORROW_VERIFIER=1（A2 主动开口影子/A4 检查员，均只记日志不发；A3 对比需一周影子数据，越早开越好）。",
   "why": "这 9 个开关此前只存在于人工父 shell env 或手工操作里，deploy 脚本/watchdog 不注入，重启或换环境即回退；固化后任何重启路径都显式注入，并由启动后校验兜底。审核②补充：不得用 MANAGE_BYPASS=1 当'总开闸'（会同时开放管理队列恢复轮询与内部端点面），例程/租约改用各自独立开关显式开启。TOMORROW_AGENT_TASKS 是 feature flag（代码默认 0）：内测上线由部署开关清单显式开 1，回滚改 0（或 demo .env.local 覆盖）→ 重启即恢复关态。",
   "switches": {
     "TCK_CARD": "1",
@@ -12,6 +12,8 @@
     "TASK_REAPER_TICK": "1",
     "TOMORROW_EXTRACT_MODEL": "1",
     "TCK_DAILY_LIMIT": "12",
-    "TOMORROW_AGENT_TASKS": "1"
+    "TOMORROW_AGENT_TASKS": "1",
+    "TOMORROW_PROACTIVE_SHADOW": "1",
+    "TOMORROW_VERIFIER": "1"
   }
 }
