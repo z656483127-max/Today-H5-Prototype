@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { listPending } from '../extractStore.js';
+import { filterRejectedFacts } from '../extractNegative.js';
 import { createSuppressionStore } from '../suppression.js';
 import { currentAffirmedFacts, createMemoryStore } from '../memory.js';
 import { factTextWithSlotNote, isKnownFact } from './slots.js';
@@ -47,18 +48,24 @@ export function injectableFacts(actor, items) {
 
 // 候选入队前去掉"记忆里已经有了"的（Mem0 NOOP；cc 2026-12-06 全链审计）。只比"关于我"的候选与
 // 当前有效的全局记忆；读记忆失败 = 原样放行（宁可多问一次，不因读失败吞掉新信息）。
+// PF-03（呈现→反馈审计 2026-12-08）：先按 owner 过滤用户点过「不对」的负反馈指纹，再比已确认记忆——
+// 否则同一句话再抽取会原样重现，"不对"永远无效。负反馈读失败同样原样放行。
 export function withoutKnownFacts(actor, facts) {
-  if (!Array.isArray(facts) || !facts.length) return { facts: Array.isArray(facts) ? facts : [], known: [] };
+  if (!Array.isArray(facts) || !facts.length) return { facts: Array.isArray(facts) ? facts : [], known: [], rejected: [] };
+  const negative = filterRejectedFacts(actor, facts);
+  facts = negative.facts;
+  const rejected = negative.rejected;
+  if (!facts.length) return { facts, known: [], rejected };
   let memory = [];
   try {
     const g = createMemoryStore().list({ actor, scope: 'global' });
     memory = g.ok ? currentAffirmedFacts(g.items).filter(f => (f.subject || 'self') === 'self' && f.type !== 'taboo') : [];
-  } catch { return { facts, known: [] }; }
-  if (!memory.length) return { facts, known: [] };
+  } catch { return { facts, known: [], rejected }; }
+  if (!memory.length) return { facts, known: [], rejected };
   const keep = [], known = [];
   for (const f of facts) {
     const self = !f?.subject || f.subject === 'self';
     (self && f?.type !== 'taboo' && isKnownFact(f?.text, memory) ? known : keep).push(f);
   }
-  return { facts: keep, known };
+  return { facts: keep, known, rejected };
 }

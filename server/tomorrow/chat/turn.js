@@ -134,6 +134,10 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     saveReply(text, mode) {
       return store.append({ ...scope, id: assistantId, role: 'assistant', text, mode });
     },
+    // PF-05：断流持久标记（刷新/换设备后仍能提示）；同 turnId 重试成功时清掉旧标记。
+    markInterrupted(interrupted) {
+      return store.setInterrupted({ ...scope, id: 'user-' + turnId, interrupted });
+    },
     release() { activeTurns.delete(turnKey); },
   };
 }

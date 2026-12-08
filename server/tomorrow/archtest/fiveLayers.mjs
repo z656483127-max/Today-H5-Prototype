@@ -24,6 +24,9 @@ additions.set('server/tomorrow/contracts/skillsCatalog.js','shared-contract');
 additions.set('server/tomorrow/application/ownerPurge.js',4);
 additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
 additions.set('server/tomorrow/readModels/memoryCommands.js',3);
+// PF-03（呈现→反馈审计 2026-12-08）：记忆候选「不对」负反馈指纹库 = L3 存储（文件锁 + 原子写，
+// 与 extractStore/feedback 同层；只被 L4 应用层 extract/route 调用，不跨层）。
+additions.set('server/tomorrow/extractNegative.js',3);
 additions.set('server/tomorrow/application/feedBatches.js',4);
 additions.set('server/tomorrow/application/briefJobs.js',4);
 additions.set('server/tomorrow/evals/runner.mjs',2)
