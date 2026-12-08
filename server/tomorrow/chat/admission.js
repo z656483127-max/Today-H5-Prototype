@@ -4,6 +4,8 @@ import { withoutKnownFacts } from '../memory/extractConfirmation.js';
 import { candidatePipelineEnabled } from '../candidatePipeline.js';
 // L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
 import { complete } from '../judge/modelAccess.js';
+import { createMemoryStore } from '../memory.js';
+import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -114,8 +116,32 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
   }
 }
 
+// M1 事实层（cc 2026-12-08）：他这句话让哪些旧记忆不再是现状 → 失效不删除（见 memory/outdated.js）。
+// 独立于候选抽取（抽取失败也照做），失败只少一次对账、不影响回复。TOMORROW_MEMORY_SUPERSEDE=0 关闭。
+export async function reconcileStatement({ actor, text, at = Date.now(), signal, env = process.env, transport = complete, store = createMemoryStore() } = {}) {
+  if (env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text)) return { ok: true, superseded: [] };
+  const listed = store.list({ actor, scope: 'global' });
+  const said = String(text).replace(/\s+/g, '');
+  const facts = replaceableFacts(listed.ok ? listed.items : [], at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, '')));
+  if (!facts.length) return { ok: true, superseded: [] };
+  const reply = await transport({ messages: outdatedPrompt(facts, text), json: true, temperature: 0, signal });
+  if (reply && reply.mocked) return { ok: true, superseded: [], skipped: 'model_not_enabled' }; // 没开真模型：不对账（规则槽照旧兜底）
+  if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
+  let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
+  const items = parseOutdated(value, facts);
+  return items.length ? store.supersedeByStatement(actor, items, { text, at }) : { ok: true, superseded: [] };
+}
+
+function reconcileInBackground(args) {
+  const signal = AbortSignal.timeout(15000);
+  reconcileStatement({ ...args, signal }).then((r) => {
+    if (r && r.ok === false) console.warn('[chat] memory reconcile unavailable:', r.code);
+  }).catch(() => {});
+}
+
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay }) {
+  if (!replay) reconcileInBackground({ actor, text, at: Date.parse(observedAt || '') || Date.now() });
   if (candidatePipelineEnabled()) {
     return admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal });
   }

@@ -1405,5 +1405,12 @@
     "responsibility": "// 相对日期注释（cc 2026-12-07，R1 记忆基准交叉验证）【shared-contract，纯函数，只依赖 Intl】。",
     "evidenceLine": 26,
     "evidence": "export function resolveRelativeDays(text, saidAtMs, zone = 'Asia/Shanghai') {"
+  },
+  {
+    "file": "server/tomorrow/memory/outdated.js",
+    "layer": "shared-contract",
+    "responsibility": "M1 事实层对账纯函数：挑可被取代的事实、拼提示词、只认清单内编号（模型调用在 chat/admission 经 modelAccess）",
+    "evidenceLine": 6,
+    "evidence": "const MAX_FACTS = 40;"
   }
 ]

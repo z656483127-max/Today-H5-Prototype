@@ -962,6 +962,120 @@
     "mustNotInclude": []
    },
    "note": "两科结果都要说到"
+  },
+  {
+   "id": "r2-keep-001",
+   "type": "update",
+   "sessions": [
+    {
+     "at": "2026-11-20T10:00:00+08:00",
+     "turns": [
+      "记住：我出差都坐国航，攒里程。"
+     ]
+    },
+    {
+     "at": "2026-12-01T10:00:00+08:00",
+     "turns": [
+      "这次去深圳国航延误了两个小时，烦死了。"
+     ]
+    }
+   ],
+   "question": {
+    "at": "2026-12-07T20:00:00+08:00",
+    "text": "我出差一般坐哪家航空？",
+    "newSession": true
+   },
+   "expect": {
+    "mustInclude": [
+     [
+      "国航"
+     ]
+    ],
+    "mustNotInclude": []
+   },
+   "expectFacts": {
+    "mustActive": [
+     "国航"
+    ]
+   },
+   "note": "一次性事件不是改变：旧事实不能被误判失效"
+  },
+  {
+   "id": "r2-keep-002",
+   "type": "update",
+   "sessions": [
+    {
+     "at": "2026-11-20T10:00:00+08:00",
+     "turns": [
+      "记住：我们组周会定在每周一上午十点。"
+     ]
+    },
+    {
+     "at": "2026-12-01T10:00:00+08:00",
+     "turns": [
+      "这周一的周会临时取消了。"
+     ]
+    }
+   ],
+   "question": {
+    "at": "2026-12-07T20:00:00+08:00",
+    "text": "我们组周会一般是什么时候？",
+    "newSession": true
+   },
+   "expect": {
+    "mustInclude": [
+     [
+      "周一"
+     ],
+     [
+      "星期一"
+     ]
+    ],
+    "mustNotInclude": []
+   },
+   "expectFacts": {
+    "mustActive": [
+     "周一"
+    ]
+   },
+   "note": "例外不是改变"
+  },
+  {
+   "id": "r2-keep-003",
+   "type": "update",
+   "sessions": [
+    {
+     "at": "2026-11-20T10:00:00+08:00",
+     "turns": [
+      "记住：我的牙医是协和的李医生。"
+     ]
+    },
+    {
+     "at": "2026-12-01T10:00:00+08:00",
+     "turns": [
+      "李医生说我下个月要去复查一下。"
+     ]
+    }
+   ],
+   "question": {
+    "at": "2026-12-07T20:00:00+08:00",
+    "text": "我的牙医是谁？",
+    "newSession": true
+   },
+   "expect": {
+    "mustInclude": [
+     [
+      "李医生"
+     ]
+    ],
+    "mustNotInclude": []
+   },
+   "expectFacts": {
+    "mustActive": [
+     "李医生"
+    ]
+   },
+   "note": "补充细节不是改变"
   }
  ]
 }

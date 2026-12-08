@@ -108,7 +108,7 @@ for (const [i, s] of c.sessions.entries()) {
   setClock(s.at);
   conv = 's' + i;
   for (const t of s.turns) { log.push(typeof t === 'string' ? { u: t, a: await say(conv, t) } : { u: JSON.stringify(t), a: await forget(t) }); }
-  await new Promise((r) => setTimeout(r, 1500)); // 让异步记忆抽取落盘
+  await new Promise((r) => setTimeout(r, Number(process.env.MEMBENCH_SETTLE_MS || 5000))); // 让异步记忆抽取 / 事实对账（M1，后台模型调用）落盘
 }
 setClock(c.question.at);
 // R2 事实层状态（M1 的直接度量）：问之前看记忆账本里还「生效」的事实——旧说法该失效的还挂着，记忆页/简报/推送就会用旧值

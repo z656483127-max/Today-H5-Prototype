@@ -107,6 +107,7 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 // 同 memoryDecay/conditionEngine 归 shared-contract，避免新增跨级边。
 additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
 additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
+additions.set('server/tomorrow/memory/outdated.js', 'shared-contract'); // M1 事实层对账：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
 additions.set('server/tomorrow/taskSalience.js', 'shared-contract');

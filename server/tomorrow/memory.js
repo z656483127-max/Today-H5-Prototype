@@ -791,6 +791,24 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return {ok:true,fact:f,...(updates.length ? {slotUpdates:updates} : {})};
       }, actor);
     },
+    // M1（cc 2026-12-08，见 memory/outdated.js）：本人的新说法让旧事实不再是现状 → 失效不删除（同规则槽 supersede：
+    // expiresAt=此刻，历史保留可追溯），并记下是哪句话、什么时候、依据——记忆页可解释「为什么不算了」。
+    // 只动仍生效的、本人关于自己的全局事实；幂等（已失效的跳过）。
+    supersedeByStatement(actor, items, { text = '', at } = {}) {
+      if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, superseded: [] };
+      return transaction(s => {
+        const stamp = Number.isFinite(at) ? at : now();
+        const done = [];
+        for (const it of items) {
+          const f = s.facts.find(x => x.factId === it.factId && x.actor === actor);
+          if (!f || !active(f, stamp) || (f.type || 'fact') !== 'fact' || f.scope !== 'global' || (f.subject || 'self') !== 'self') continue;
+          f.expiresAt = stamp; f.supersededBy = 'statement';
+          f.supersededNote = { text: String(text).slice(0, 200), at: stamp, reason: String(it.reason || '').slice(0, 200) };
+          done.push(f.factId);
+        }
+        return { ok: true, superseded: done };
+      }, actor);
+    },
     // 删除指纹（只读）：情景检索据此跳过已删记忆对应的原话
     erasures(actor) {
       if (!validActor(actor)) return [];

@@ -920,6 +920,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_SUPERSEDE",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "M1 事实层对账：用户新说法让旧事实不再是现状 → 模型判定、失效不删除（memory/outdated.js）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MESSAGES_PATH",
       "category": "storage-path",
       "default": null,

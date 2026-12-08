@@ -52,7 +52,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       // 判对 = 关键词过，或关键词没过但语义判官（已校准）判结论正确
       const kw = answer !== null && (judge(answer, c.expect, c.type) || sem === true);
       // 事实层（R2 expectFacts.mustNotActive）：旧说法不该还以「生效」状态挂在记忆账本里；单独计分，不影响回答判对
-      const factsOk = c.expectFacts && Array.isArray(activeFacts) ? !(c.expectFacts.mustNotActive || []).some((w) => activeFacts.some((t) => t.includes(w))) : null;
+      const factsOk = c.expectFacts && Array.isArray(activeFacts) ? !(c.expectFacts.mustNotActive || []).some((w) => activeFacts.some((t) => t.includes(w))) &&
+        (c.expectFacts.mustActive || []).every((w) => activeFacts.some((t) => t.includes(w))) : null; // mustActive：不该被误判失效（误伤）
       runs.push({ ok: kw && !(fab && fab.ok === false), kw, sem, factsOk, activeFacts, fab: fab && fab.ok === false ? fab.fabricated.slice(0, 3) : fab && fab.ok === null ? 'unjudged' : null, answer: answer === null ? '(执行失败) ' + String(r.stderr || '').split('\n').filter((l) => /Error|error/.test(l)).slice(0, 2).join(' | ').slice(0, 200) : answer.replace(/\s+/g, ' ').slice(0, 2000) });
     }
     const row = { id: c.id, type: c.type, passK: runs.every((x) => x.ok), pass1: runs[0].ok, hits: runs.filter((x) => x.ok).length, runs };
