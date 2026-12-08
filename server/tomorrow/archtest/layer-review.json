@@ -1480,7 +1480,7 @@
     "file": "server/tomorrow/kernel/scheduler.js",
     "layer": "shared-contract",
     "responsibility": "调度内核：runJob/runJobSync 统一开关、单飞、同人同车道串行与优先级、全局并发、预算闸、超时放行、审计",
-    "evidenceLine": 75,
+    "evidenceLine": 79,
     "evidence": "export function runJob(kind, ctx, fn) {"
   },
   {

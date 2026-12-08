@@ -14,13 +14,16 @@ import { JOBS, LANES, jobSpec, jobFlag } from './jobs.js';
 const AUDIT_MAX = 1000;
 const audit = [];
 let seq = 0;
-let budgetGate = null;
+// 跨 bundle 共享：Next 的 instrumentation 与 route 是两套 webpack 模块实例，
+// 模块级变量不共享——挂 globalThis 才能让安装方（instrumentation）与消费方（route）看到同一个闸。
+const BUDGET_GATE_KEY = Symbol.for('tomorrow.budgetGate');
+function getBudgetGate() { return globalThis[BUDGET_GATE_KEY] || null; }
 const inflight = new Map();      // actor|kind|key → promise（单飞）
 const lanes = new Map();         // actor|lane → { running, queue: [{prio, seq, start}] }
 const globalRunning = new Map(); // lane → n
 const globalWaiters = new Map(); // lane → [start]
 
-export function setBudgetGate(fn) { budgetGate = typeof fn === 'function' ? fn : null; }
+export function setBudgetGate(fn) { globalThis[BUDGET_GATE_KEY] = typeof fn === 'function' ? fn : null; }
 
 function record(entry) {
   audit.push(entry);
@@ -31,6 +34,7 @@ const codeOf = (r) => (r && r.ok === false ? String(r.code || 'failed') : r && r
 function enabled(kind, env) { const flag = jobFlag(kind); return !flag || env[flag] !== '0'; }
 
 function gateBudget(kind, spec, actor) {
+  const budgetGate = getBudgetGate();
   if (!budgetGate || !spec.model) return true;
   try { return budgetGate({ kind, role: spec.role, task: spec.task, actor }) !== false; } catch { return true; }
 }
