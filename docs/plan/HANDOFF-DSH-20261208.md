@@ -19,6 +19,11 @@ master @ 本文件所在提交。A2 已完成；cc 回来后从 A3/B0/C1 接着�
 - 测评 `evals/agents/run-proactive-eval.mjs`（9 个情境 k=2）：**模型 18/18，规则基线 5/9，不该说却说 0**。规则错在：后台任务完成不会说、他口头要提醒不会说、他刚说办完/刚提醒过还会再说。
 - **DSH 请做（A3 前置）**：部署开关打开 `TOMORROW_PROACTIVE_SHADOW=1` 跑一周，每天看 `proactive-shadow.json` 里 model.speak 与 rule.sent 不一致的条目，抽 30 条人工判谁对，结果写回本节。模型对的明显多 → cc 做 A3（模型接管、规则留作硬约束）。
 
+## 3b. A4 检查员·只记录（已完成第一版，cc 2026-12-08）
+- 后台任务成功交卷后，经内核 `verify.check` 作业抽查一次「报告里的事实有没有工具真实拿到的材料支撑」，写 `verifier-log.json`，**不拦截、不改结果**；开关 `TOMORROW_VERIFIER=1`（默认关），注销清除已登记。
+- 测评 `evals/agents/run-verifier-eval.mjs`（6 例 k=2）：12/12，误报 0，漏报 0（多编的人数、与材料矛盾的票价、错的年份届次都抓到；报告自己说明没核实的不算问题）。
+- DSH：与后台任务一起开，线上看一周 `supported:false` 的条目人工复核。下一版再扩到主控回复与记忆写入。
+
 ## 4. 注意
 - 任何改动：自己分支 → 合最新 master → 四道门禁 → 合回 master。
 - 测评前查 DeepSeek 余额。

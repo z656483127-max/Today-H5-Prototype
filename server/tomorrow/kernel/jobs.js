@@ -42,6 +42,7 @@ export const JOBS = Object.freeze({
     entry: ['app/api/tomorrow/patterns/route.js', 'app/api/tomorrow/four-self/route.js', 'app/api/tomorrow/risk-watch/route.js', 'app/api/tomorrow/power-pressure/route.js', 'app/api/tomorrow/x9/ideas/route.js',
       'server/tomorrow/application/layoutProfile.js'] },
   'task.run':         { label: '后台任务执行',     role: 'task_agent',     task: 'run',       lane: 'task',      priority: 50, model: true,  flag: null,                        writes: ['agent_tasks'],        entry: ['server/tomorrow/application/agentTasks.js'] },
+  'verify.check':     { label: '检查员抽查(只记录)', role: 'verifier',      task: 'check',     lane: 'task',      priority: 20, model: true,  flag: null,                        writes: ['none'],               entry: ['server/tomorrow/application/agentTasks.js'] },
   'ops.routines':     { label: '例程驱动',         role: null,             task: null,        lane: 'inline',    priority: 50, model: false, flag: null,                        writes: ['tasks'],              entry: ['server/tomorrow/routines/driver.js'] },
 });
 

@@ -1137,6 +1137,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_VERIFIER",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 检查员只记录：后台任务交卷后抽查报告事实有无依据，写 verifier-log.json（ENGINEERING-LIST A4）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_VERIFIER_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "检查员日志 JSON（verifier-log.json，缺省 STORE_DATA_DIR/verifier-log.json）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_VOICE_NOTES_PATH",
       "category": "storage-path",
       "default": null,

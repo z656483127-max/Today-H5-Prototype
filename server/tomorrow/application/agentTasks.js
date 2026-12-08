@@ -9,6 +9,10 @@ import { runJob } from '../kernel/scheduler.js';
 import { createAgentTaskStore, ACTIVE_STATUSES } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
 import { createMessageStore } from '../messageStore.js';
+import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
+
+// 检查员（A4，只记录）：开关 TOMORROW_VERIFIER=1 时，成功的后台任务交卷后抽查一次报告有没有依据
+export const verifierEnabled = (env = process.env) => env.TOMORROW_VERIFIER === '1';
 
 export const AGENT_TASK_TIMEOUT_MS = 10 * 60 * 1000;
 export const agentTasksEnabled = (env = process.env) => env.TOMORROW_AGENT_TASKS === '1';
@@ -26,7 +30,7 @@ export function deliveryText(task) {
   return null;
 }
 
-export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {} } = {}) {
+export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {
   const deliver = (actor, taskId) => {
     const got = store.get({ actor, taskId });
     if (!got.ok || got.task.delivered) return;
@@ -54,6 +58,14 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       else patch.error = timedOut ? { code: 'timeout', message: '超过 10 分钟没做完，先停了' } : out.error;
       const done = store.transition({ actor, taskId, to, patch });
       if (done.ok && to !== 'cancelled') deliver(actor, taskId);
+      if (done.ok && to === 'succeeded' && verifierEnabled(env)) {
+        // 后台跑，不等；失败只少一条检查记录
+        runJob('verify.check', { actor, key: taskId, trigger: 'task.run', timeoutMs: 60000, env }, async (sig) => {
+          const v = await checkReport({ report: out.result.report, evidence: out.evidence || [] }, { env, complete: verifierDeps.complete, signal: sig });
+          appendVerifierLog({ actor, at: new Date().toISOString(), target: 'agent_task', taskId, sources: out.result.sources.length, verdict: v.ok ? v.verdict : null, error: v.ok ? null : v.code }, verifierDeps.filePath ? { filePath: verifierDeps.filePath } : {});
+          return { ok: v.ok, code: v.ok ? undefined : v.code };
+        }).catch(() => {});
+      }
       return { ok: to === 'succeeded', code: to === 'succeeded' ? undefined : (patch.error && patch.error.code) };
     } catch (e) {
       store.transition({ actor, taskId, to: 'failed', patch: { error: { code: 'job_error', message: '执行出错：' + String((e && e.message) || e).slice(0, 160) } } });

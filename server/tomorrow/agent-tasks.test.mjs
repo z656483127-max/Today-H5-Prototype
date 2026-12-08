@@ -239,3 +239,23 @@ test('缺件追问：要信息的请求（查/调研/对比/攻略）不再反�
   assert.equal(screenGaps({ text: '帮我对比一下北京到上海坐高铁和飞机' }).triggered, false);
   assert.equal(screenGaps({ text: '帮我安排一下客厅装修' }).triggered, true);
 });
+
+test('检查员（只记录）：开关开时成功的任务交卷后抽查一次、带工具材料，写检查日志；不改结果、不影响回报', async () => {
+  const dir = tmp();
+  const vlog = path.join(dir, 'v.json');
+  let seen;
+  const store = storeAt(dir);
+  const messages = createMessageStore({ filePath: path.join(dir, 'messages.json') });
+  const svc = createAgentTaskService({ store, messages, env: { TOMORROW_AGENT_TASKS: '1', TOMORROW_VERIFIER: '1' },
+    run: async () => ({ status: 'succeeded', result: { summary: 's', report: '门票 50 元[1]', sources: [{ title: 't', url: 'https://m.example' }] }, usage: {}, evidence: ['门票：成人 50 元'] }),
+    verifierDeps: { filePath: vlog, complete: async (o) => { seen = o; return { content: '{"supported":true,"unsupported":[],"note":"有依据"}' }; } } });
+  const r = svc.create({ actor: 'u1', name: '门票', brief: '查门票价格' });
+  await r.job;
+  for (let i = 0; i < 50 && !fs.existsSync(vlog); i++) await new Promise((res) => setTimeout(res, 10));
+  const { readVerifierLog } = await import('./readModels/verifier.js');
+  const rows = readVerifierLog({ actor: 'u1', filePath: vlog });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].verdict.supported, true);
+  assert.match(seen.messages[1].content, /成人 50 元/);
+  assert.equal(messages.list({ actor: 'u1' }).items.length, 1, '回报照常');
+});

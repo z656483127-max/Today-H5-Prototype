@@ -128,7 +128,8 @@ additions.set('server/tomorrow/agentTasks/tools.js', 2);
 additions.set('server/tomorrow/application/agentTasks.js', 4);
 // A2 主动开口影子：判断+日志 L3（经 L2 角色），编排 L4
 additions.set('server/tomorrow/readModels/proactiveShadow.js', 3);
-additions.set('server/tomorrow/application/proactiveShadow.js', 4); // M3 画像应用层门面（cc 2026-12-08）
+additions.set('server/tomorrow/application/proactiveShadow.js', 4);
+additions.set('server/tomorrow/readModels/verifier.js', 3); // A4 检查员：判断+日志 L3（经 L2 角色） // M3 画像应用层门面（cc 2026-12-08）
 additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
 // cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
 additions.set('server/tomorrow/taskSalience.js', 'shared-contract');
