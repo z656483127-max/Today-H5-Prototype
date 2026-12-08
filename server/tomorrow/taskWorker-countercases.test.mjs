@@ -1,6 +1,14 @@
-// 反例单元（DSH 独立分支交付，Codex 集成时决定修复）。
+// 反例单元（源自独立分支 dsh/budget-worker-countercases，修订后并入 p5）。
 // 语义：[REPRO] 测试 = 复现当前实现行为（green 代表"复现成功"，不代表行为正确）。
-// 每条复现注明「建议预期」，供 Codex 逐项判定后修复。本文件不改共享源码。
+// 每条复现注明「建议预期」，供后续逐项判定后修复。
+//
+// 修订说明（2026-12-08 对接门禁时）：本分支原 8 条（T1–T8），其中 T1/T2/T8 在 master 上已被修复，
+// 保留原断言会红，故移除；对应修复/覆盖：
+//   - T1 心跳 ok:false 被忽略 → master cde44c2 已改为失租中止（worker-heartbeat.test.mjs 覆盖）
+//   - T2 心跳抛错被吞 → master 已可观测（同上）
+//   - T8 receipts.create 抛错 → master 9de93a9「receipt 失败保结果」（frozenRun.test.mjs 覆盖）
+// 保留 T3–T7（master 上仍复现）；其中 T3–T5 的台账失败现已有 auditWarnings 可观测（87e7868），
+// 断言仍以「控制流不受影响」为准，未把 auditWarnings 作为必过断言（避免与本文件语义混淆）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runOne } from './taskWorker.js';
@@ -23,29 +31,9 @@ function makeStore(overrides = {}) {
 
 const slow = (ms = 60) => () => new Promise((r) => setTimeout(r, ms));
 
-test('[REPRO] T1 心跳返回 ok:false 被忽略 → 执行继续成功', async () => {
-  // 建议预期：heartbeat 失租（ok:false）应视为失租信号中止执行（或至少落 lost_lease），
-  // 当前返回值完全被忽略，worker 会持有已失效租约继续跑完（外部副作用场景下有双重执行风险）。
-  let hbCalls = 0;
-  const store = makeStore({ heartbeat: () => { hbCalls++; return { ok: false }; } });
-  const r = await runOne(store, slow(60), { leaseMs: 1000, heartbeatIntervalMs: 10, taskId: 't1' });
-  assert.ok(hbCalls >= 1, '心跳确实被调用');
-  assert.equal(r.ok, true, '失租心跳被忽略，任务仍成功');
-  assert.equal(r.status, 'succeeded');
-});
-
-test('[REPRO] T2 心跳抛错被吞 → 执行继续成功', async () => {
-  // 建议预期：心跳异常至少应计数/上报（当前 catch{} 静默吞掉，观测不到续租失效）。
-  let hbCalls = 0;
-  const store = makeStore({ heartbeat: () => { hbCalls++; throw new Error('heartbeat boom'); } });
-  const r = await runOne(store, slow(60), { leaseMs: 1000, heartbeatIntervalMs: 10, taskId: 't1' });
-  assert.ok(hbCalls >= 1);
-  assert.equal(r.ok, true, '心跳异常被吞，任务仍成功');
-});
-
 test('[REPRO] T3 beginAttempt 抛错 → 台账静默降级，执行继续成功', async () => {
   // 建议预期：本地 handler 场景降级可接受；外部副作用场景应 fail-closed 或至少返回警示。
-  // 当前：异常吞掉 → attemptId=null → 本次执行完全无台账。
+  // 当前：异常吞掉 → attemptId=null → 本次执行完全无台账（master 已有 auditWarnings 可观测）。
   const store = makeStore({ beginAttempt: () => { throw new Error('db boom'); } });
   const r = await runOne(store, () => ({ title: 'ok' }), { taskId: 't1' });
   assert.equal(r.ok, true);
@@ -53,7 +41,7 @@ test('[REPRO] T3 beginAttempt 抛错 → 台账静默降级，执行继续成功
 });
 
 test('[REPRO] T4 appendEvent 抛错被吞 → 执行继续成功', async () => {
-  // 建议预期：事件丢失应可观测（计数），当前静默。
+  // 建议预期：事件丢失应可观测（计数）；当前控制流静默继续（master 已有 auditWarnings 可观测）。
   let evCalls = 0;
   const store = makeStore({ appendEvent: () => { evCalls++; throw new Error('ev boom'); } });
   const r = await runOne(store, () => ({ title: 'ok' }), { taskId: 't1' });
@@ -62,7 +50,7 @@ test('[REPRO] T4 appendEvent 抛错被吞 → 执行继续成功', async () => {
 });
 
 test('[REPRO] T5 finishAttempt 抛错被吞 → 执行继续成功', async () => {
-  // 建议预期：终态台账写失败应可观测；当前成功返回与台账失败无法区分。
+  // 建议预期：终态台账写失败应可观测；当前成功返回与台账失败无法区分（master 已有 auditWarnings 可观测）。
   const store = makeStore({ finishAttempt: () => { throw new Error('fin boom'); } });
   const r = await runOne(store, () => ({ title: 'ok' }), { taskId: 't1' });
   assert.equal(r.ok, true);
@@ -91,10 +79,4 @@ test('[REPRO] T7 失租后迟到完成：finishRun ok:false → 返回 lost_leas
   assert.equal(captured.status, 'succeeded');
   assert.equal(captured.result.title, '珍贵结果');
   assert.equal(r.result, undefined, '结果被丢弃，未写 checkpoint');
-});
-
-test('[REPRO] T8 成功路径 receipts.create 抛错 → runOne reject（任务已 succeeded 但异常上抛）', async () => {
-  // 建议预期：receipt 写失败不得让已成功任务表现为异常；当前 status 已 succeeded 却向调用方抛错。
-  const store = makeStore({ receipts: { create: () => { throw new Error('receipt boom'); } } });
-  await assert.rejects(() => runOne(store, () => ({ title: 'ok' }), { taskId: 't1' }), /receipt boom/);
 });
