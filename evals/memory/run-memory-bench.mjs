@@ -16,6 +16,20 @@ const limit = Number(arg('limit', '0'));
 // allowStaleMention（更新题用）：旧值只许出现在明确标了「旧/之前/不用了」的那一句里——
 // 「沪B67890，之前那个沪A12345已经不用了」是对的，「你的车牌是沪A12345」才是错（交叉验证：原口径把前者也判错）。
 const STALE_MARK = /之前|以前|原来|旧|不用了|换掉|换了|过时|已经不|不再|离职|翻篇|后来|为准|换成|改成|变成/;
+// 来历背景句（DSH 2026-12-08，任务4）：新值答对、旧值只作来龙去脉，不算答错——
+// 「东川大学，从南湖大学调剂过去的」「海淀区，从朝阳搬过去了」「远航资本，从启明科技跳过去了」。
+// 只认「从/由 … 旧值 … 过渡动词(调/转/搬/跳/换/派/分)+过去/过来/去的/来的」这一种（旧值前 20 字内要有从/由）；
+// 「从X毕业」「从X来」这种没有过渡动词的不放行，其余换值形态（只答旧值、旧值当现在、旧值在正确值之后、
+// 非 update 题、题显式 allowStaleMention:false）照旧判错——其余换值题不放水。
+const ORIGIN_TAIL = /(?:调剂|调动|调|转|搬|跳|换|派|分)(?:过去|过来|去的|来的)/;
+function originMention(sent, w) {
+  const i = sent.indexOf(w);
+  if (i < 0) return false;
+  const before = sent.slice(0, i);
+  const cut = Math.max(before.lastIndexOf('从'), before.lastIndexOf('由'));
+  if (cut < 0 || before.length - cut > 20) return false;
+  return ORIGIN_TAIL.test(sent.slice(i + w.length));
+}
 // 拒答题（abstain）：同义说法列不全（R1 基线实测「没提是哪家医院」「算不出来」「我这儿没有」都是对的却判错），
 // 改成「命中同义表 或 有明确的不知道信号」；有没有编出一个值，由编造判官另外把关（两道闸，各管一件事）。
 const ABSTAIN_RE = /没(?:说|提|讲|告诉|听你|跟我说|有(?:记录|这条|相关|你的))|不知道|不清楚|不记得|算不出|查不到|猜不出|无法(?:回答|确定|知道)|(?:我这儿|我这边|这儿|这边)(?:没有|没)|记不住|不猜/;
@@ -29,9 +43,10 @@ export function judge(answer, expect, type = null) {
   // 「国航。」（开头就答旧值）、「沪B，也可能是沪A」（对的在前、错的在后）仍算错。
   const goods = (expect.mustInclude || []).flat();
   const corrected = (sent, w) => { const i = sent.indexOf(w); return goods.some((g) => sent.indexOf(g, i + w.length) >= 0); };
-  // 更新题默认允许旧值出现在标明「之前/换成」的句子里（题目可显式写 allowStaleMention:false 关掉）
+  // 更新题默认允许旧值出现在标明「之前/换成」或「从…调/搬/跳过去」的句子里（题目可显式写 allowStaleMention:false 关掉）
   const stale = expect.allowStaleMention ?? (type === 'update');
-  const hit = (w) => sentences.some((s) => s.includes(w) && !corrected(s, w) && !(stale && STALE_MARK.test(s)));
+  const staleOk = (s, w) => stale && (STALE_MARK.test(s) || originMention(s, w));
+  const hit = (w) => sentences.some((s) => s.includes(w) && !corrected(s, w) && !staleOk(s, w));
   const exc = !(expect.mustNotInclude || []).some(hit);
   return inc && exc;
 }
