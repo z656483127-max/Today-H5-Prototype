@@ -19,7 +19,10 @@ const VOICE_BRIDGE = 'ws://127.0.0.1:8091/api/voice/ws';
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 
-app.prepare().then(() => {
+app.prepare().then(async () => {
+  // B1（2026-12-08）：gzip 快路径在 Next/middleware 之前直接 writeHead，CSP 头必须在这里单独补；
+  // 策略文本与 next.config.mjs 的 PAGE_CSP 用同一份（运行时读取，防两处漂移；页面 CSP 不能只靠 Next）。
+  const { PAGE_CSP } = await import('./next.config.mjs');
   // GZIP_STATIC —— public/tomorrow.html 约 1.6MB，Next 不压缩 public 静态文件，
   // 公网首屏要 12-28 秒；这里在 Next 之前直接返回 gzip 版本（~250KB，首屏 2 秒内）。
   const zlib = require('node:zlib');
@@ -50,7 +53,11 @@ app.prepare().then(() => {
           }
         }
         const gz = gzipCache.get(file).gz;
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': gz.length, 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' });
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Content-Length': gz.length,
+          'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding',
+          'Content-Security-Policy': PAGE_CSP, // B1：主页面 gzip 主路径与 Next 路径同一条 CSP
+        });
         res.end(gz);
         return;
       } catch (e) { /* fall through to Next */ }
