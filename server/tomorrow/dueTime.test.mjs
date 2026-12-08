@@ -3,7 +3,7 @@
 // 规则全文与依据：docs/plan/时间默认规则-20261207.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dueOf, dueOfTask, isOverdue, cnNum } from './dueTime.js';
+import { dueOf, dueOfTask, duePlan, isOverdue, cnNum } from './dueTime.js';
 import { generateChecklist } from './rules.js';
 
 const B = new Date('2026-11-29T20:00:00').getTime(); // 周日 20:00
@@ -75,6 +75,16 @@ test('dueOf：只有日期 → 当天 09:00（day 精度、宽限次日 0 点）
   assert.equal(d.graceUntil, at('2026-12-02T00:00:00'));
   assert.equal(dueOf('明天', B).dueAt, at('2026-11-30T09:00:00'));
   assert.equal(dueOf('明天', B).precision, 'day');
+});
+test('dueOf：「大后天」= 今天 +3 天，不被「后天」抢匹配（temporal-009 根因）', () => {
+  // B = 11-29 周日 20:00 → 明天 11-30 / 后天 12-01 / 大后天 12-02
+  assert.equal(dueOf('后天', B).dueAt, at('2026-12-01T09:00:00'));
+  assert.equal(dueOf('大后天', B).dueAt, at('2026-12-02T09:00:00'));
+  assert.equal(dueOf('大后天', B).precision, 'day');
+  assert.equal(dueOf('我大后天要面试', B).dueAt, at('2026-12-02T09:00:00'));
+  assert.equal(dueOf('大后天下午', B).dueAt, at('2026-12-02T14:00:00'), '日+时段也按 +3 天');
+  // 模型只给中文 when（不给 ISO）时，duePlan 也必须落到 +3 天
+  assert.deepEqual(duePlan('大后天', '我大后天要面试', B), { dueAt: at('2026-12-02T09:00:00'), precision: 'day' });
 });
 test('dueOf：范围词（本周/月底）不取默认时刻，仍取范围结束 23:59', () => {
   assert.equal(dueOf('本周', B).precision, 'week');

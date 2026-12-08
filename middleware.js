@@ -38,7 +38,7 @@ const SCOPED_APIS = new Set([
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
   'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression', 'collect',
   'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics', 'trace',
-  'tck', 'asks',
+  'tck', 'asks', 'export',
 ]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。
