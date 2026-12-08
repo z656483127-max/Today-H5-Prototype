@@ -22,13 +22,14 @@ export const WRITE_SCOPES = Object.freeze({
   tasks: '任务/日历',
   cards: '卡片与简报产物',
   agent_tasks: '后台任务记录（过程/结果；交回主控，不直接对用户说话）',
+  relations: '关系图谱（他身边的人与关系叫法）',
   none: '只读',
 });
 
 // model：这种作业会不会调模型（会才过预算闸；推送巡检现在是规则判断，预算不够也不能漏提醒）
 export const JOBS = Object.freeze({
   'memory.extract':   { label: '候选抽取',         role: 'memory_steward', task: 'extract',   lane: 'inline',    priority: 50, model: true,  flag: null,                        writes: ['candidates'],         entry: ['server/tomorrow/chat/admission.js'] },
-  'memory.maintain':  { label: '记忆维护',         role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 60, model: true,  flag: null,                        writes: ['memory', 'episodes'], entry: ['server/tomorrow/chat/admission.js'] },
+  'memory.maintain':  { label: '记忆维护',         role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 60, model: true,  flag: null,                        writes: ['memory', 'episodes', 'relations'], entry: ['server/tomorrow/chat/admission.js'] },
   'memory.reconcile': { label: '过时对账(分开调用)', role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 60, model: true,  flag: 'TOMORROW_MEMORY_SUPERSEDE', writes: ['memory'],             entry: ['server/tomorrow/chat/admission.js', 'server/tomorrow/application/memorySummary.js'] },
   'memory.gloss':     { label: '检索注(分开调用)', role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 40, model: true,  flag: 'TOMORROW_MEMORY_GLOSS',     writes: ['episodes'],           entry: ['server/tomorrow/chat/admission.js'] },
   'memory.profile':   { label: '画像重写',         role: 'memory_steward', task: 'profile',   lane: 'memory',    priority: 30, model: true,  flag: 'TOMORROW_MEMORY_SUMMARY',   writes: ['memory'],             entry: ['server/tomorrow/memory/summaryService.js'] },

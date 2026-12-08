@@ -17,7 +17,7 @@ function hitsText(keyList, text) {
 // 主入口：判断触发并取数
 // facts = 全部 active 事实（含历史版本？——R2 需要历史版本，由调用方传入 versions）
 // opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted }
-export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
+export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], personNodes = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
   const text = String(userText || '');
   const out = { triggered: false, reasons: [], items: [] };
   const active = facts.filter((f) => f.certainty !== 'denied' && (f.type || 'fact') === 'fact');
@@ -39,6 +39,13 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   if (hitsText(topicKeys, text) || hitsText(personKeys, text)) {
     const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], text) || hitsText([(f.subjectRef) || ''], text));
     push(hit, 'R1-命中主题/人物');
+  }
+  // R1b 图谱 1 跳（B4，cc 2026-12-08）：他提到某个人（名字或关系叫法任一）→ 记忆里写着这人任一叫法的事实。
+  // 「我老婆喜欢什么」↔「王丽喜欢郁金香」字面零重合，靠图谱里 王丽=老婆 接上。叫法至少 2 个字，防「姨」这类单字误连。
+  for (const node of personNodes || []) {
+    const keys = [node && node.name, ...((node && node.aliases) || [])].filter((k) => typeof k === 'string' && normKey(k).length >= 2);
+    if (!keys.length || !hitsText(keys, text)) continue;
+    push(activeIndexable.filter((f) => hitsText(keys, f.text) || hitsText([f.subjectRef || ''], keys.join(' '))), 'R1-图谱关联人物');
   }
   // R2 回忆/质疑记忆 → 相关主题全部版本
   if (RECALL_PATTERNS.test(text)) {

@@ -8,6 +8,8 @@ import { createMemoryStore } from '../memory.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
+import { mentionsPerson, relationEdges } from '../memory/relationExtract.js';
+import { createRelationStore } from '../relationGraph.js';
 import { episodeAllCap } from '../memory/episodes.js';
 import { createMessageStore } from '../messageStore.js';
 import { ensureSummary } from '../memory/summaryService.js';
@@ -185,7 +187,7 @@ export async function glossUtterance({ actor, text, conversationId, at = Date.no
 // A2 合并（cc 2026-12-08，v3 方案）：作废判断 + 检索注 一次调用。两件都不需要 → 0 次调用；
 // 只需其一也走同一个提示词（同一套规则）。补注仍按 glossBackfillPerTurn 单独小调用（默认每轮 1 句）。
 // TOMORROW_MEMORY_POSTTURN_MERGED=0 → 退回原来的两次独立调用（reconcileStatement + glossUtterance）。
-export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore(), messages = createMessageStore() } = {}) {
+export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), store = createMemoryStore(), messages = createMessageStore(), relations = null } = {}) {
   const listed = env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text) ? null : store.list({ actor, scope: 'global' });
   const said = String(text).replace(/\s+/g, '');
   const facts = listed && listed.ok ? replaceableFacts(listed.items, at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, ''))) : [];
@@ -203,11 +205,13 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   const steward = env.TOMORROW_MEMORY_STEWARD !== '0';
   const labelFacts = steward ? unlabeledFacts(store, actor, at) : [];
   const reviews = steward ? store.slotSupersedesToReview(actor, { limit: MAX_REVIEWS_PER_CALL }) : [];
-  const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [] };
-  if (wantOutdated || wantGloss || labelFacts.length || reviews.length) {
+  // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）
+  const wantRelations = env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
+  const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0 };
+  if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length) {
     const recent = wantGloss ? glossContext(all, { ...own, ts: own.ts || new Date(at).toISOString() }) : [];
     out.calls++;
-    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, labelFacts, reviews }), json: true, temperature: 0, signal });
+    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, wantRelations, labelFacts, reviews }), json: true, temperature: 0, signal });
     if (reply && reply.mocked) return { ...out, skipped: 'model_not_enabled' };
     if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
     let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
@@ -217,6 +221,10 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
     if (wantOutdated && parsed.outdated.length) {
       const r = store.supersedeByStatement(actor, parsed.outdated, { text, at });
       if (r.ok) out.superseded = r.superseded;
+    }
+    if (wantRelations && parsed.relations.length) {
+      const rs = relations || createRelationStore();
+      for (const e of relationEdges(parsed.relations)) if (rs.upsert(actor, e).ok) out.related++;
     }
     if (wantGloss && parsed.gloss) out.glossed = !!messages.setGloss({ actor, conversationId: own.conversationId || 'main', text, gloss: parsed.gloss }).updated;
   }

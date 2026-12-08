@@ -6,6 +6,7 @@ import { assembleSystemDynamic, buildIndexSection, parseRetrievalFactIds } from 
 import { retrieveMemory } from '../memory/retrieve.js';
 import { listEventsFor } from '../discovery/eventReader.js';
 import { createRelationStore } from '../relationGraph.js';
+import { personNodesFromEdges } from '../memory/relationExtract.js';
 import { getPersona } from '../persona.js';
 import { prepareReply } from './reply.js';
 import { modelNowText } from '../businessDay.js';
@@ -61,14 +62,13 @@ function loadOwnerMemories(actor, userText) {
     const facts = injectableFacts(actor, g.items);
     // 按需检索（R1-R5）：主题键 + 关系人名
     let personNames = [];
+    let personNodes = [];
     try {
       const rs = createRelationStore();
       const g = rs.grouped(actor);
-      for (const depth of Object.keys(g.groups || {})) {
-        for (const e of (g.groups[depth] || [])) {
-          [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
-        }
-      }
+      const edges = Object.values(g.groups || {}).flat();
+      for (const e of edges) [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
+      personNodes = personNodesFromEdges(edges, actor); // B4：名字 + 关系叫法，检索 1 跳
     } catch (_) {}
     // G4 消费侧（多 agent C 接力）：读历史「检索命中」事件 → 被检索的 fact 排到其主题组最前（「最近被用到」）
     let retrievalTexts = [];
@@ -108,7 +108,7 @@ function loadOwnerMemories(actor, userText) {
           tokenizeCjkBigrams(f.text).some((t) => qt.has(t))).slice(0, 5);
       }
     } catch (_) { contentHits = []; }
-    const ret = retrieveMemory({ facts, userText, personNames, indexOmitted: index.indexOmitted, contentHits });
+    const ret = retrieveMemory({ facts, userText, personNames, personNodes, indexOmitted: index.indexOmitted, contentHits });
     // B1（Today L3-08「profile.md 整段内联」）：画像新鲜才内联；作废/没有/关掉 → 退回逐条常驻
     let profile = null;
     try {
