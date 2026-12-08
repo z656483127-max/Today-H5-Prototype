@@ -28,15 +28,28 @@ export function shadowInputs(actor, { now = Date.now(), tasks = null, messages =
 export const SHADOW_REJUDGE_MS = 60 * 60 * 1000;
 const lastSeen = new Map(); // actor → { key, at }
 export function shadowSkipReason(actor, inputs, rule, now, seen = lastSeen) {
-  if (!inputs.tasks && !inputs.recent && !inputs.agentTasks && !rule.sent) return 'no_signal';
-  const key = JSON.stringify([inputs, rule.sent, rule.skipped]);
+  if (!inputs.tasks && !inputs.recent && !inputs.agentTasks && !rule.sent && !rule.wouldPush) return 'no_signal';
+  const key = JSON.stringify([inputs, rule.sent, rule.wouldPush, rule.skipped]);
   const prev = seen.get(actor);
   if (prev && prev.key === key && now - prev.at < SHADOW_REJUDGE_MS) return 'unchanged';
   seen.set(actor, { key, at: now });
   return null;
 }
 
-const ruleSummary = (r) => ({ ok: !!(r && r.ok), skipped: (r && r.skipped) || null, sent: Number((r && (r.sent ?? r.delivered)) || 0) || 0, status: (r && r.deliveryStatus) || null });
+// 规则这轮实际怎么做（交叉验证 cc 2026-12-08 修：guardianTick 的 sent/skipped 是数组；判断层观察期（默认开）不真发，
+// 「规则想发」在 observed[].wouldPush 里——原来一律记成 sent=0，A3 对比会全错）
+export const ruleSummary = (r) => {
+  const n = (v) => (Array.isArray(v) ? v.length : Number(v) || 0);
+  const observed = (r && Array.isArray(r.observed)) ? r.observed : [];
+  return {
+    ok: !!(r && r.ok),
+    skipped: r && typeof r.skipped === 'string' ? r.skipped : null,
+    sent: n(r && (r.sent ?? r.delivered)),
+    wouldPush: observed.filter((o) => o && o.wouldPush && !o.duplicate).length,
+    dryRun: !!(r && r.dryRun),
+    status: (r && r.deliveryStatus) || null,
+  };
+};
 
 /** 推送巡检后调用：不等结果（后台），失败只少一条影子日志 */
 export function shadowAfterTick(actor, ruleResult, { env = process.env, deps = {} } = {}) {

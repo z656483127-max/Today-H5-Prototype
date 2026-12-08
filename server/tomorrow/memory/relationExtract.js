@@ -73,6 +73,7 @@ export function personNodesFromEdges(edges, actor = '') {
     map.set(n, node);
   };
   // 只认「我 → 某人」的边：关系页手动建的主题/地点节点（如「工作」「青岛」）不当人物，免得一提就带出一串无关事实
-  for (const e of edges || []) if (e && e.from === '我') add(e.to, e.label);
+  // 规则版抽取（extractStore.extractRelations）写的是 from=actor、to=「我妈/老婆/王总」，同样是他身边的人，一并认（交叉验证补）
+  for (const e of edges || []) if (e && (e.from === '我' || (actor && e.from === actor))) add(e.to, e.label);
   return [...map.values()];
 }

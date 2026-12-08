@@ -65,3 +65,10 @@ test('检索 1 跳：同一个人多条时按与问句贴近度排、最多 3 �
   const r = retrieveMemory({ facts, userText: '我妈喜欢什么花', personNodes: personNodesFromEdges([{ from: '我', to: '妈妈', label: '' }]) });
   assert.equal(r.items[0].factId, 'm4'); assert.ok(r.items.length <= 3);
 });
+
+test('规则版边（from=actor，如 demo→老婆 / demo→我妈）也当人物节点，亲属同义互认（真链路 E2E 发现两套写入并存）', () => {
+  const nodes = personNodesFromEdges([{ from: 'u1', to: '我妈', kind: 'fact' }, { from: 'u1', to: '老婆' }, { from: '我', to: '王丽', label: '老婆' }, { from: '别人', to: '工作' }], 'u1');
+  assert.deepEqual(nodes.map((n) => n.name), ['我妈', '老婆', '王丽']);
+  const facts = [{ factId: 'a', text: '妈妈血压偏高' }, { factId: 'b', text: '我喜欢跑步' }];
+  assert.deepEqual(retrieveMemory({ facts, userText: '我母亲最近身体咋样', personNodes: nodes }).items.map((x) => x.factId), ['a']);
+});

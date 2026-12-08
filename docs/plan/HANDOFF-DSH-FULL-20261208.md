@@ -66,3 +66,16 @@
 - 部署清单（runtime-switches）里目前只有 `TOMORROW_AGENT_TASKS`；`TOMORROW_VERIFIER` / `TOMORROW_PROACTIVE_SHADOW` / `TOMORROW_RELATION_EXTRACT` 是故意没加（默认关）。按 §2 顺序开哪个就把哪个加进部署清单，并同步部署开关的键数测试（同 #14 的「9 键同步」做法）。
 - B0 的 115/119 用的是检索注缓存，缓存文件没进仓库（含测评原话，且可再生）。复现：`node evals/memory/gloss-cache.mjs /tmp/gloss.json` → `node evals/memory/recall-offline.mjs --gloss=/tmp/gloss.json --v`（前一步调真模型；不带 --gloss 的 103/119 不花钱）。
 - 18 个旧分支待删（见交接贴文）。
+
+## 8. 最终全局交叉验证（cc 2026-12-08，真链路 E2E + 代码审读）
+**修掉的断点**
+1. **A2 影子日志「规则怎么做」一直记成 0（会让 A3 对比全错）**：`guardianTick` 返回的 `sent`/`skipped` 是数组，且判断层观察期（默认开）根本不真发、「规则想发」在 `observed[].wouldPush` 里；原 `ruleSummary` 用 `Number(数组)` 恒得 0。已改：`sent`=条数、新增 `wouldPush`（去重后）与 `dryRun`；A3 对比用 `sent>0 || wouldPush>0` 当「规则要说」。加测试。
+2. **图谱两套写入并存**：真链路 E2E 发现除 B3 的模型抽取（from=「我」，to=王丽，label=老婆）外，早就有规则版抽取 `extractStore.extractRelations`（from=actor，to=「老婆/我妈/王总」）。**更正 B0 结论里「图谱从没被自动写过」——规则版一直在写，只是没名字、没接进检索人物分路**。已改：检索 1 跳同时认两套边（亲属同义互认，「我母亲」能对上规则版的「我妈」）。加测试。
+
+**真链路 E2E（四个开关全开、真模型）**：说「我老婆王丽特别喜欢郁金香」→ 图谱出现 我→王丽（label 老婆）+ 规则版 demo→老婆；导出含 2 条关系；再问「我媳妇喜欢什么花来着」→ 答「郁金香，王丽喜欢郁金香」。
+
+**确认无问题 / 已在待办里的**
+- 预算闸目前只管 `task.run`；`proactive.shadow`、`verify.check`、关系抽取（随记忆维护）不计入 → 即 §3 A5，开开关 2–4 前请补。
+- 影子只对**有推送订阅**的人跑（推送巡检只遍历订阅者），A3 对比口径一致，属预期。
+- 规则版关系边与模型版对同一人会各有一个节点（「老婆」与「王丽」），检索结果按事实去重，不影响答案；关系页会显示两条——后续可在 B3 第二版合并。
+- 服务启动日志里的 `ooxml.js` import 警告是导出 docx 依赖的老问题，与本轮无关。

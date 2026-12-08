@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { shadowAfterTick, shadowInputs, shadowSkipReason, SHADOW_REJUDGE_MS } from './application/proactiveShadow.js';
+import { shadowAfterTick, shadowInputs, shadowSkipReason, SHADOW_REJUDGE_MS, ruleSummary } from './application/proactiveShadow.js';
 import { parseShadow, readShadowLog } from './readModels/proactiveShadow.js';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pshadow-'));
@@ -47,4 +47,12 @@ test('节流：没信号不调模型；输入没变一小时内不重判', () =>
   assert.equal(shadowSkipReason('u', inp, rule, 5 * 60000, seen), 'unchanged');
   assert.equal(shadowSkipReason('u', { ...inp, recent: '他：在吗' }, rule, 10 * 60000, seen), null);
   assert.equal(shadowSkipReason('u', { ...inp, recent: '他：在吗' }, rule, 10 * 60000 + SHADOW_REJUDGE_MS, seen), null);
+});
+
+test('规则结果归一：sent/skipped 是数组；观察期的「规则想发」从 observed 取（交叉验证修）', () => {
+  assert.deepEqual(ruleSummary({ ok: true, sent: [{ id: 1 }, { id: 2 }], skipped: [{ id: 3 }], deliveryStatus: 'sent' }),
+    { ok: true, skipped: null, sent: 2, wouldPush: 0, dryRun: false, status: 'sent' });
+  assert.deepEqual(ruleSummary({ ok: true, dryRun: true, sent: [], observed: [{ wouldPush: true }, { wouldPush: true, duplicate: true }, { wouldPush: false }], deliveryStatus: 'dry_run' }),
+    { ok: true, skipped: null, sent: 0, wouldPush: 1, dryRun: true, status: 'dry_run' });
+  assert.equal(ruleSummary({ ok: true, skipped: 'consent_blocked' }).skipped, 'consent_blocked');
 });
