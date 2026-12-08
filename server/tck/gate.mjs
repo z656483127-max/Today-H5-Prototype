@@ -22,7 +22,13 @@ const FORBIDDEN_GLOBALS = new Set(['window', 'document', 'globalThis', 'self', '
   'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'cookieStore', 'crypto', 'importScripts', 'Worker',
   'SharedWorker', 'ServiceWorker', 'postMessage', 'open', 'alert', 'confirm', 'prompt', 'setTimeout', 'setInterval',
   'requestAnimationFrame', 'queueMicrotask', 'require', 'process', 'module', 'exports', 'Reflect', 'Proxy',
-  'WebAssembly', 'Atomics', 'SharedArrayBuffer', 'Blob', 'URL', 'Image', 'Audio', 'Notification', 'BroadcastChannel']);
+  'WebAssembly', 'Atomics', 'SharedArrayBuffer', 'Blob', 'URL', 'Image', 'Audio', 'Notification', 'BroadcastChannel',
+  // N-01（DSH xv6 安全纵深 2026-12-07）：S01/S04 只堵了「渲染即外发」，原表漏了可直接建连的网络构造器——
+  // 它们是页面同 realm 的全局，不需要 window/document/navigator 就能外发数据或建立双向 C2（WebRTC 走 TURN/STUN）。
+  // 卡片不需要这些能力（信息流卡只做展示 + 白名单动作），一律拒。
+  'WebSocketStream', 'WebTransport', 'RTCPeerConnection', 'webkitRTCPeerConnection', 'mozRTCPeerConnection',
+  'RTCDataChannel', 'RTCSessionDescription', 'RTCIceCandidate', 'RTCIceTransport', 'RTCDtlsTransport',
+  'MediaStream', 'MediaStreamTrack', 'FontFace']);
 const FORBIDDEN_MEMBERS = new Set(['constructor', '__proto__', 'prototype', '__defineGetter__', '__defineSetter__',
   '__lookupGetter__', 'innerHTML', 'outerHTML', 'insertAdjacentHTML', 'ownerDocument', 'getRootNode', 'defaultView',
   'shadowRoot', 'contentWindow', 'srcdoc', 'cookie',

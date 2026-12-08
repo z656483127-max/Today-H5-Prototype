@@ -508,7 +508,7 @@
   /* ── 分段切换 ─────────────────────────────────────────────────── */
   .segmented{
     position:relative;display:flex;background:var(--surface-2);
-    border-radius:var(--radius-pill);padding:3px;margin-bottom:22px;
+    border-radius:var(--radius-pill);padding:3px;margin-bottom:18px;
   }
   .segmented .thumb{
     position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);
@@ -518,11 +518,13 @@
   }
   .segmented[data-active="password"] .thumb{transform:translateX(100%)}
   .segmented button{
-    flex:1;position:relative;z-index:1;min-height:40px;
+    flex:1;position:relative;z-index:1;min-height:44px;
     border-radius:var(--radius-pill);font-size:14.5px;font-weight:500;
     color:var(--text-2);transition:color .2s var(--ease);
   }
   .segmented button[aria-selected="true"]{color:var(--text);font-weight:600}
+  /* 短信还没接入时：入口保留但标注「暂未开放」，点它只给一句说明（xv6-mobile-ux ③） */
+  .segmented button[aria-disabled="true"]{color:var(--text-3);font-size:13px;white-space:nowrap;cursor:not-allowed}
 
   /* ── 表单 ─────────────────────────────────────────────────────── */
   .panel{display:none}
@@ -632,8 +634,10 @@
   .remember input:focus-visible + .box{outline:2px solid var(--accent);outline-offset:2px}
   .link-btn{
     font-size:13.5px;color:var(--accent-text);font-weight:500;
-    min-height:36px;padding:0 6px;border-radius:8px;
+    position:relative;min-height:36px;padding:0 6px;border-radius:8px;
   }
+  /* 触控热区抬到 44px（36+上下各 4），但不把整行撑高：手机上一行链接仍紧凑，手指点得到 */
+  .link-btn::after{content:"";position:absolute;left:0;right:0;top:-4px;bottom:-4px}
 
   .forgot-note{
     display:none;background:var(--surface-2);border-radius:14px;
@@ -641,7 +645,7 @@
     margin:-8px 0 18px;
   }
   .forgot-note.show{display:block;animation:step-in .28s var(--ease)}
-  .forgot-note button{color:var(--accent-text);font-weight:600;font-size:13px;padding:2px 0}
+  .forgot-note button{color:var(--accent-text);font-weight:600;font-size:13px;min-height:44px;padding:0 2px}
 
   /* 表单级错误条：明确说原因 */
   .form-error{
@@ -694,11 +698,13 @@
   .orb-wrap.done .orb-check{opacity:1;transform:scale(1)}
   .orb-check svg{width:15px;height:15px}
   .success-sub{display:block;font-size:12px;font-weight:500;opacity:.78;margin-top:2px}
-  /* 法律链接：真按钮，下划线示意可点 */
+  /* 法律链接：真按钮，下划线示意可点；热区用透明伪元素抬到 44px，行高保持原样 */
   .legal-link{
     color:var(--text);font-weight:600;font-size:12px;padding:2px 1px;border-radius:4px;
+    display:inline-block;position:relative;
     text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--hairline-strong);
   }
+  .legal-link::after{content:"";position:absolute;left:-6px;right:-6px;top:-10px;bottom:-10px}
   /* 管理员开通说明：点开才出现 */
   .admin-note{
     display:none;background:var(--surface-2);border-radius:14px;
@@ -1148,13 +1154,18 @@ function setMode(mode) {
   $('panelPwd').classList.toggle('active', mode === 'password');
   hideFormError();
 }
-$('tabSms').addEventListener('click', function () { setMode('sms'); });
+$('tabSms').addEventListener('click', function () {
+  /* 短信后端没接（本构建 sendSms/loginSms 恒拒）：入口标「暂未开放」，点了只说清楚，不假装能登录 */
+  if (!SMS_ENABLED) { showFormError('SMS_DISABLED'); return; }
+  setMode('sms');
+});
 $('tabPwd').addEventListener('click', function () { setMode('password'); });
 /* 分段切换方向键导航：左右键在两个登录方式间切换并跟随焦点 */
 segmented.addEventListener('keydown', function (e) {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   e.preventDefault();
   var next = state.mode === 'sms' ? 'password' : 'sms';
+  if (next === 'sms' && !SMS_ENABLED) { showFormError('SMS_DISABLED'); return; }
   setMode(next);
   (next === 'sms' ? $('tabSms') : $('tabPwd')).focus();
 });
@@ -1332,6 +1343,8 @@ function startCodeCountdown(total) {
 }
 function sendCode(fromStep1) {
   var btn = fromStep1 ? $('sendCodeBtn') : $('codeBtn');
+  /* 短信没接时连发码都不发起：避免"发送中…"后统一误报「太频繁」（xv6-mobile-ux ③） */
+  if (!SMS_ENABLED) { showFormError('SMS_DISABLED'); return; }
   /* 正在发就别再点了：按钮已禁用是唯一可靠的在途判断（回车连点也会走到这里） */
   if (btn.disabled) return;
   /* 第二步的「重新获取」守 60 秒倒计时；第一步改号重发不限（后端限流会 429） */
@@ -1347,13 +1360,14 @@ function sendCode(fromStep1) {
     startCodeCountdown(total);
     setSmsStep(2);
     $('codeInput').focus();
-  }).catch(function () {
+  }).catch(function (err) {
     if (label) label.textContent = '发送验证码'; else btn.textContent = '重新获取';
     btn.disabled = false;
     refreshButtons();
-    /* 发码失败的报错要落在用户看得见的那一步 */
-    if (fromStep1) setFieldError('fieldPhone', 'phoneError', '验证码发送太频繁，请稍后再试');
-    else setFieldError('fieldCode', 'codeError', '验证码发送太频繁，请稍后再试');
+    /* 报错要落在用户看得见的那一步，且按真实原因说话：只有真的限流才说「太频繁」 */
+    var msg = (err && err.code === 'SMS_DISABLED') ? '验证码登录暂未开放，请用「密码登录」' : '验证码发送太频繁，请稍后再试';
+    if (fromStep1) setFieldError('fieldPhone', 'phoneError', msg);
+    else setFieldError('fieldCode', 'codeError', msg);
   });
 }
 $('sendCodeBtn').addEventListener('click', function () { sendCode(true); });
@@ -1392,6 +1406,7 @@ $('forgotBtn').addEventListener('click', function () {
 });
 $('forgotToSms').addEventListener('click', function () {
   $('forgotNote').classList.remove('show');
+  if (!SMS_ENABLED) { showFormError('SMS_DISABLED'); return; }
   setMode('sms');
   /* 回到验证码登录时，焦点落在当前这一步的输入框 */
   if (state.smsStep === 2) $('codeInput').focus();
@@ -1451,6 +1466,7 @@ document.addEventListener('keydown', function (e) {
 /* ── 表单级提示：锁定 / 限流 / 兜底（文案照设计说明第四节） ────── */
 var ERROR_TEXT = {
   TOO_MANY_ATTEMPTS: '尝试次数太多，5 分钟后再试。',
+  SMS_DISABLED: '验证码登录暂未开放，请用「密码登录」；短信通道接入后就会开放。',
   GENERIC: '登录失败，请稍后再试。'
 };
 function showFormError(code) {
@@ -1503,7 +1519,7 @@ function startLock() {
 
 function onLoginFail(err) {
   if (err && err.code === 'SMS_DISABLED') {
-    showFormError('短信验证码暂未开放，请改用「密码登录」');
+    showFormError('SMS_DISABLED');
     return;
   }
   state.failCount += 1;
@@ -1632,6 +1648,14 @@ $('panelPwd').addEventListener('submit', function (e) {
 
 /* 启动即按默认入口落位：短信未开放时默认密码登录，分段与 aria 状态统一以 JS 状态为准 */
 setMode(state.mode);
+/* 短信没接：验证码 tab 明确标「暂未开放」，点它只给说明；忘记密码也不再引导去验证码 */
+if (!SMS_ENABLED) {
+  $('tabSms').setAttribute('aria-disabled', 'true');
+  $('tabSms').textContent = '验证码登录（暂未开放）';
+  $('forgotToSms').hidden = true;
+  $('forgotNote').textContent = '密码由管理员统一管理，本页不提供自助重置。请联系你的管理员重置密码。';
+  $('segmented').setAttribute('aria-label', '登录方式：密码登录（验证码暂未开放）');
+}
 refreshButtons();
 </script>
 </body>

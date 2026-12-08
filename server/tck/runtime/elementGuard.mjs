@@ -31,6 +31,24 @@ export const URL_PROPS = Object.freeze(['src', 'srcset', 'imagesrcset', 'poster'
   'archive', 'classid', 'usemap', 'icon']);
 const URL_SET = new Set(URL_PROPS);
 const SAFE_URL = /^\s*(?:#|data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)[;,])/i;
+// srcset / imagesrcset 是「多候选 URL」属性（N-01 同轮，DSH xv6 2026-12-07 核出的 srcSet 残口）：
+// 只把整个字符串当前缀查会被 `data:image/png;base64,AAAA 1x, https://attacker/leak.png 2x` 绕过——
+// 首候选是安全 data:image，后一个外链候选照样被浏览器按 DPR 拉取。这里按空白切候选：
+// 描述符（1x / 100w）放行，其余每个 token 一律当 URL 用同一 SAFE_URL 校验（相对地址 /api/x 也是一次请求，拒）。
+// 逗号分隔符可能贴在 token 尾部（"1x," / "data:...,"），先剥尾逗号；data: URL 内的逗号在 token 内部，不剥中间。
+const SRCSET_PROPS = new Set(['srcset', 'imagesrcset']);
+const SRCSET_DESCRIPTOR = /^\d+(?:\.\d+)?[wx]$/;
+/** srcset 值里是否含任何可外发候选。true = 拒（渲染失败，宿主走旧卡兜底）。 */
+export function unsafeSrcset(text) {
+  for (const raw of String(text).split(/[\t\n\f\r ]+/)) {
+    if (!raw) continue;
+    const token = raw.replace(/,+$/, '');
+    if (!token) continue; // 纯逗号：候选分隔符
+    if (SRCSET_DESCRIPTOR.test(token)) continue; // 1x / 2.5x / 100w
+    if (!SAFE_URL.test(token)) return true;
+  }
+  return false;
+}
 /** 解 CSS 转义（\75 rl( / u\rl( 也是 url()），再查。 */
 export function decodeCssEscapes(text) {
   return String(text).replace(/\\([0-9a-f]{1,6})[ \t\n]?/gi, (_, h) => { const c = parseInt(h, 16); return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : ''; })
@@ -52,7 +70,8 @@ export function unsafeValue(key, value, { host = true } = {}) {
   if (host && value !== null && (typeof value === 'object' || typeof value === 'symbol') && k !== 'children' && k !== 'style') return true;
   if (host && typeof value === 'function' && !/^on/.test(k)) return true;
   if (typeof value === 'string') {
-    if (host && URL_SET.has(k) && value.trim() && !SAFE_URL.test(value)) return true;
+    if (host && SRCSET_PROPS.has(k)) { if (unsafeSrcset(value)) return true; }
+    else if (host && URL_SET.has(k) && value.trim() && !SAFE_URL.test(value)) return true;
     if (/url|image-set|@import|\\/i.test(value) && /\(|@/.test(value) && unsafeCss(value)) return true;
   }
   if (k === 'style' && value && typeof value === 'object') {

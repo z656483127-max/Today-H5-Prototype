@@ -400,7 +400,9 @@
     "server/tomorrow/due-precision-display.test.mjs",
     "server/tomorrow/due-precision-store-json.test.mjs",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
-    "scripts/ops/demo-sync.test.mjs"
+    "scripts/ops/demo-sync.test.mjs",
+    "scripts/voice-bridge/server.test.mjs",
+    "server/tck/mobile-ux-wave0.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -433,6 +435,7 @@
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
+    "scripts/voice-bridge/server.test.mjs": "9385b2360084c0c209882647b03af7342871683f256d0d1c0bb1f3422ee2f11f",
     "server/p5/g09-expiry.test.mjs": "6813392a56c2d8bfe0ec8715462fc16063b4ded5570a26597e55d6c03444267a",
     "server/p5/n-auth.test.mjs": "cf023525957b3b4baa69d2471f7800fa880bdcce1c59f82df2a199de735ac904",
     "server/p5/n10.test.mjs": "35ea6c0c443f1aaa3441bed04961f804d95adc8933b787909fa6d8620f58c6ae",
@@ -460,11 +463,12 @@
     "server/store/task-version.test.mjs": "8dc11df38d2a3b2a22bc75dc354bf6456787fd444c4e3f13b1defb9996ce114d",
     "server/store/trace-query.test.mjs": "94d1dc551d5d02ed808ebbd9cf751566f4b91ceb332b4403889a5193c6c8bcbc",
     "server/tck/actions.test.mjs": "22a9860153703e40566b48d8211eba46634c74b800942225fac1b37fd8079797",
-    "server/tck/card-exfil.test.mjs": "80ec9606e2ab90fcfaa8f9f4ec7e845b249c6ced9d27110c74fc710c77a8787c",
+    "server/tck/card-exfil.test.mjs": "f9b8d223f5557751529b2e61da7eae20c7b51f1ef5175c5199e8170e8206ba08",
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "a39ba7de76c9866e2e2a5579e6106ceae271edadea72b4bb4fb962ead7b25b5d",
-    "server/tck/gate-bypass.test.mjs": "6a337a2b0207ae3ef0b845614f2061581b32ea4ab6141f67af77b3e593ce283f",
+    "server/tck/gate-bypass.test.mjs": "ee11c5bc7add1d3235482080ce83445f7f880fce29a0c11facd8de560d88f760",
     "server/tck/labelFacts.test.mjs": "b419a25300093462550cf03eff5b8e2788b795d4d808aae7223e4d869ac02819",
+    "server/tck/mobile-ux-wave0.test.mjs": "b2580a0243d93533af2cd9237e01092b921f9ecd3473532e2f91393500d62be1",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
     "server/tck/pregenerate.test.mjs": "9cda55e7ffa9713076c582ba2e68404a438c4424e83185359363a7f2712a12f7",
@@ -825,5 +829,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3439
+  "cases": 3455
 }
