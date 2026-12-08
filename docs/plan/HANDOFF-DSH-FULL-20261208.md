@@ -61,3 +61,8 @@
 - 自己分支 → 合最新 master → 门禁（`npm run test:p5`、`node --test server/tomorrow/archtest/*.test.mjs`、`fiveLayers --target`、`p5-isolation-check`、`tck-scenarios`）→ 合回 master。
 - 新文件登记 fiveLayers `additions` + layer-review；新开关进 `docs/env-registry.json`（按名字排序，flag 带 default）；新测试进 `p5TestFiles` 并改 manifest；新模型作业进 `kernel/jobs.js` + `MODEL_CALLERS`；新 JSON 域进注销清除与导出。
 - 每步先测评、证明比现状好才上线；默认 flash+思考；DSH 管时间/时区、语音桥、部署。
+
+## 7. 最后补漏（cc 2026-12-08）
+- 部署清单（runtime-switches）里目前只有 `TOMORROW_AGENT_TASKS`；`TOMORROW_VERIFIER` / `TOMORROW_PROACTIVE_SHADOW` / `TOMORROW_RELATION_EXTRACT` 是故意没加（默认关）。按 §2 顺序开哪个就把哪个加进部署清单，并同步部署开关的键数测试（同 #14 的「9 键同步」做法）。
+- B0 的 115/119 用的是检索注缓存，缓存文件没进仓库（含测评原话，且可再生）。复现：`node evals/memory/gloss-cache.mjs /tmp/gloss.json` → `node evals/memory/recall-offline.mjs --gloss=/tmp/gloss.json --v`（前一步调真模型；不带 --gloss 的 103/119 不花钱）。
+- 18 个旧分支待删（见交接贴文）。
