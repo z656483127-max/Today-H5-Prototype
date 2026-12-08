@@ -443,7 +443,7 @@
     "scripts/build-muse-reactions.test.mjs": "c3bcf96e22993159d76e9dc0762cc310938aa0561dc7ab2ba01e6abdd1d10999",
     "scripts/demo-server.test.mjs": "b5e7fe05bf8fb5c761968925f616882dcd9742a39359381b4729be791f9a5abf",
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
-    "scripts/ops/runtime-switches-defaults.test.mjs": "80bfc98b3230950154a498b07ddfe49531344ef010719601a9a7e27595ff6372",
+    "scripts/ops/runtime-switches-defaults.test.mjs": "eb4440768bd22344adaf163fb3f09a171d9cda5003285822ba40738c247e36a6",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
