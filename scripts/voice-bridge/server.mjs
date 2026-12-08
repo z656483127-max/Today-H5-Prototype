@@ -10,6 +10,10 @@
 //   MAIN_API 默认 3701→3803（内测主服务端口，3701 已无进程）。
 // 2026-12-07 N-02（DSH xv6）：session.start 全分支先鉴权——默认路由（旧客户端/无 turn_routing）此前完全匿名，
 //   可用服务端 ASR/TTS key 白嫖并触达 /api/chat；现在默认路由也走 main 会话只读鉴权，失败即关连接。
+// 2026-12-08 B8（收尾核对）：Origin 闸收紧——① 无 Origin 不再默认放行（浏览器 WS 必带 Origin；
+//   本地脚本显式 VOICE_BRIDGE_ALLOW_NO_ORIGIN=1 才放行，默认关）；② 公网临时隧道通配（*.trycloudflare.com /
+//   *.r?.cpolar.*）从默认白名单移出，内测确需时显式 VOICE_BRIDGE_ALLOW_TUNNEL=1（默认关），生产用
+//   TOMORROW_PUBLIC_ORIGIN 精确匹配。
 
 // 桥可随主仓运行（Next 内置 ws）或独立部署（voice-bridge/node_modules/ws，内测 8091 形态）。
 let WS;
@@ -53,6 +57,29 @@ const VOLC_SPEAKER = env.VOLC_TTS_SPEAKER || 'zh_female_xiaohe_uranus_bigtts';
 const VOLC_WS = 'wss://openspeech.bytedance.com/api/v3/tts/bidirection';
 const MAIN_API = env.VOICE_MAIN_API || 'http://127.0.0.1:3803';
 const PORT = Number(env.VOICE_BRIDGE_PORT || 8091);
+
+// ---- Origin 白名单（B8 2026-12-08 收紧）----
+// 判定独立成纯函数：默认可执行单测，生产默认值即下方默认参数（开关不设＝收紧态）。
+//   ① 无 Origin → 拒绝。浏览器 WS 握手必带 Origin；不带 Origin 的只可能是非浏览器脚本，
+//      本地调试确需时显式 VOICE_BRIDGE_ALLOW_NO_ORIGIN=1（默认关）。
+//   ② *.trycloudflare.com / *.r?.cpolar.* 属公网临时隧道（任何人拿到 URL 都能连），默认移出白名单；
+//      内测确需时显式 VOICE_BRIDGE_ALLOW_TUNNEL=1（默认关）。生产/公网入口用 TOMORROW_PUBLIC_ORIGIN 精确匹配。
+// 仍放行：回环（127.0.0.1/localhost，任意端口）与局域网 192.168.*（内测手机同网段），
+// 以及 TOMORROW_PUBLIC_ORIGIN（Docker/Railway 注入）或 MAIN_API 的 origin 精确比对。
+export function makeOriginAllowed(env = {}) {
+  const allowNoOrigin = env.VOICE_BRIDGE_ALLOW_NO_ORIGIN === '1';
+  const allowTunnel = env.VOICE_BRIDGE_ALLOW_TUNNEL === '1';
+  const publicOrigin = env.TOMORROW_PUBLIC_ORIGIN || MAIN_API;
+  return (o) => {
+    if (!o) return allowNoOrigin;
+    if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o)) return true;
+    if (/^https?:\/\/192\.168\.[\d.]+(:\d+)?$/.test(o)) return true;
+    if (allowTunnel && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(o)) return true;
+    if (allowTunnel && /^https:\/\/[a-z0-9-]+\.r\d+\.cpolar\.(?:cn|top)$/.test(o)) return true;
+    try { return new URL(o).origin === new URL(publicOrigin).origin; }
+    catch { return false; }
+  };
+}
 
 // ---- 工具 ----
 function j(obj) { return JSON.stringify(obj); }
@@ -227,6 +254,7 @@ async function canUseConversation(token, conversationId, cookie) {
 
 export function clientProtocol(ws, req, {
   Asr = QwenAsr, Tts = VolcTts, chat = chatStream, authorize = canUseConversation,
+  originAllowed = makeOriginAllowed(env),
 } = {}) {
   const id = randomUUID();
   const sess = { id, ws, closed: false, starting: false, asr: null, tts: null, token: null, chatAbort: null,
@@ -242,19 +270,10 @@ export function clientProtocol(ws, req, {
     sess.asr?.close();
     sess.tts?.close();
   }
-  // Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF 混入；无 Origin 的本地脚本放行）。
-  // 部署版补丁回灌：白名单覆盖回环/局域网/trycloudflare/cpolar 内测入口；
-  // 其余按 TOMORROW_PUBLIC_ORIGIN（Docker/Railway 注入）或 MAIN_API 精确比对。
-  const ORIGIN_OK = (o) => {
-    if (!o) return true;
-    const re = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o)
-      || /^https?:\/\/192\.168\.[\d.]+(:\d+)?$/.test(o)
-      || /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(o)
-      || /^https:\/\/[a-z0-9-]+\.r\d+\.cpolar\.(?:cn|top)$/.test(o);
-    if (re) return true;
-    try { return new URL(o).origin === new URL(env.TOMORROW_PUBLIC_ORIGIN || MAIN_API).origin; }
-    catch { return false; }
-  };
+  // Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF/跨站混入）。
+  // B8：判定逻辑见 module 级 makeOriginAllowed——无 Origin 默认拒、公网隧道通配默认关；
+  // 测试可注入 originAllowed 覆盖（生产路径用默认值）。
+  const ORIGIN_OK = originAllowed;
 
   ws.on('message', async (data, isBinary) => {
     if (sess.closed) return;

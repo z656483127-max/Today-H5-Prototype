@@ -8,9 +8,10 @@ import { hardenDataPermissions, dataRoots } from './dataPermissions.js';
 const posix = process.platform !== 'win32';
 
 test('dataRoots dedupes data dir, memory dir and billing dir', () => {
+  // 平台无关：dataRoots 用 path.resolve 规范化，Windows 下 '/x/d' 会变成 'C:\\x\\d'
   const r = dataRoots({ STORE_DATA_DIR: '/x/d', TOMORROW_MEMORY_PATH: '/x/d/memory.json', TOMORROW_BILLING_DB: '/y/b.sqlite' }, '/c');
-  assert.deepEqual(r, ['/x/d', '/y']);
-  assert.deepEqual(dataRoots({}, '/c'), ['/c/data']);
+  assert.deepEqual(r, [path.resolve('/x/d'), path.resolve('/y')]);
+  assert.deepEqual(dataRoots({}, '/c'), [path.resolve('/c/data')]);
 });
 
 test('win32 is skipped honestly, nothing touched', () => {
