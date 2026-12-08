@@ -30,7 +30,10 @@ function validMessage(item) {
     && typeof item.text === 'string' && item.text.trim().length > 0 && item.text.length <= MAX_TEXT
     && typeof item.ts === 'string' && Number.isFinite(Date.parse(item.ts))
     && (item.planRunId === undefined || (typeof item.planRunId === 'string' && /^run-[a-f0-9]{16}$/.test(item.planRunId)))
-    && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock', 'rule'].includes(item.mode)));
+    && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock', 'rule'].includes(item.mode)))
+    // PF-05（呈现→反馈审计 2026-12-08）：断流轮次的服务端持久标记，刷新/换设备后仍能提示「传输中断」。
+    && (item.interrupted === undefined || typeof item.interrupted === 'boolean')
+    && (item.interruptedAt === undefined || (typeof item.interruptedAt === 'string' && Number.isFinite(Date.parse(item.interruptedAt))));
 }
 
 function readState(filePath) {
@@ -138,6 +141,27 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         }
         if (!hit) return { ok: true, updated: false };
         hit.gloss = gloss.trim();
+        const persisted = persistStateAtomic(filePath, current.state);
+        return persisted.ok ? { ok: true, updated: true } : fail('messages.storage_error', '消息写入失败');
+      });
+    },
+
+    // PF-05：断流轮次的持久标记（只改标记，不动原文/序号）：刷新/换设备后用户消息仍能显示
+    // 「传输中断 · 未确认完成」并挂恢复入口；同 turnId 重试成功时由 runChat 清掉标记。
+    setInterrupted({ actor, conversationId = MAIN_CONVERSATION, id, interrupted, at } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId) || !validMessageKey(id) || typeof interrupted !== 'boolean') {
+        return fail('messages.invalid_input', '参数不合法');
+      }
+      return withWriteLock(filePath, () => {
+        const current = readState(filePath);
+        if (!current.ok) return current;
+        const items = conversationOf(current.state, actor, conversationId)?.items ?? [];
+        const item = items.find((it) => it.id === id && it.role === 'user');
+        if (!item) return { ok: true, updated: false };
+        const had = item.interrupted === true || item.interruptedAt !== undefined;
+        if (interrupted && !had) { item.interrupted = true; item.interruptedAt = typeof at === 'string' ? at : now(); }
+        else if (!interrupted && had) { delete item.interrupted; delete item.interruptedAt; }
+        else return { ok: true, updated: false }; // 无变化不落盘（每轮收尾不白写一次）
         const persisted = persistStateAtomic(filePath, current.state);
         return persisted.ok ? { ok: true, updated: true } : fail('messages.storage_error', '消息写入失败');
       });

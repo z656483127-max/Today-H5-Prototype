@@ -416,7 +416,10 @@
     "app/api/tomorrow/export/route.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
     "server/tomorrow/proactive-shadow.test.mjs",
-    "scripts/p5-skip-gate.test.mjs"
+    "scripts/p5-skip-gate.test.mjs",
+    "server/tck/pf-feedback-sync.test.mjs",
+    "server/tomorrow/pf03-extract-negative.test.mjs",
+    "server/tomorrow/pf05-chat-interrupted.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/export/route.test.mjs": "db02ccfd571fb898c3c4894f0e30557876b1aa40d8fc245aaea39622f70f10ba",
@@ -487,6 +490,7 @@
     "server/tck/labelFacts.test.mjs": "b419a25300093462550cf03eff5b8e2788b795d4d808aae7223e4d869ac02819",
     "server/tck/mobile-ux-wave0.test.mjs": "b2580a0243d93533af2cd9237e01092b921f9ecd3473532e2f91393500d62be1",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
+    "server/tck/pf-feedback-sync.test.mjs": "3a454de3bf06a55d2f63f9a65145b6b62765f1a36567dd7cade098ff3cc824f8",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
     "server/tck/pregenerate.test.mjs": "9cda55e7ffa9713076c582ba2e68404a438c4424e83185359363a7f2712a12f7",
     "server/tck/qa-ask-intent.test.mjs": "104334fe9d3ea0b962f8cc8ebe9768dfbea8671a29a2f4237df310722f19ceda",
@@ -494,7 +498,7 @@
     "server/tck/sources/contract.test.mjs": "4229812dc66814ff01f1afebc6c368fcf48cf1594292bef841e3d8a52639ef7d",
     "server/tck/sources/extra-sources.test.mjs": "fb965e6cccfbe0ea0becc65ff3286305d9125f62af61d9bb90188fc3187b8cd0",
     "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
-    "server/tck/store/store.test.mjs": "24ff35a285c991aafba41a9e588277927e1d7480c55a292d79bc63a8f153df84",
+    "server/tck/store/store.test.mjs": "b293eed60702a6284de9ee80c70ca782741a1ad440683a1b4d0565a004203420",
     "server/tck/tck-routes.test.mjs": "66d59b2e285209074c4fd0a26595cfa54ebeb6cd78f8a220545009b8e4530eff",
     "server/tck/tck.test.mjs": "7ba15e0f8696b64e4a0d5fa7a08a052950e989b1dd8de131050665f94b1e492c",
     "server/tck/today-tck.test.mjs": "473110bbd824d71f9be412e484d855f352d4207ac03ecaac7890f46eb2a109b9",
@@ -718,7 +722,7 @@
     "server/tomorrow/manage-closeout.test.mjs": "51c725302ec9d48f6d4e1339643aba3d7007c98ab015077c51d15c56e374cbf6",
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
-    "server/tomorrow/mem-badge-viz-unified.test.mjs": "e044e3e67c49e1e0dc3924d55f23e5e5a8edc15e0034ad7203920b8241e4c42c",
+    "server/tomorrow/mem-badge-viz-unified.test.mjs": "54f2834cbdfd1d7c96c777ec30b67b143daceb24bcacb95872927ba2c0b9e8da",
     "server/tomorrow/mem-candidate-content.test.mjs": "44e180aa95f97f331a4ff5bc8e1305964a64a6d7bd32c8b2757c25f0c1641a03",
     "server/tomorrow/memory-forget-raw.test.mjs": "f7a84ba1efb8298a710195b20ce1fa3524aa014ea0405d6abb7a651b9ffa1bcc",
     "server/tomorrow/memory-gloss.test.mjs": "5609b271fde4ddda880433ddffa4d97d3e72fbaab421f435be69ebdc9611c12e",
@@ -760,6 +764,8 @@
     "server/tomorrow/personAtlas.test.mjs": "f126d540c972029e7d4c30f664b3eb476b2dfa551b80c8c9e6be45984663d6b6",
     "server/tomorrow/personProfile.test.mjs": "9f581051562e76b1791d3e6a944928e16b4c550da06f7c83bbabd0e2e2f779c1",
     "server/tomorrow/persona.test.mjs": "fbe9d843d14e87e6c21d5f721ce07b810697d7b2de652020df258d08dfbdbaa8",
+    "server/tomorrow/pf03-extract-negative.test.mjs": "43a2c4ceb51dc243c8af5b87ab92b12799223b49b096728ddbcc1c6766168668",
+    "server/tomorrow/pf05-chat-interrupted.test.mjs": "2d232b96d00142c1e45c49fb2f54ae2bece1816a023ab161271b360e5e84d7e3",
     "server/tomorrow/plan-split.test.mjs": "e504ffc6c81062a06e2c731cf00d2234ad273e5611c5893dcef4d3aa6be82ab6",
     "server/tomorrow/planService.test.mjs": "ea68fb8e7bef0dd0d94d014ac9e3e5aff9886ce80a35ea9216303a30731a789a",
     "server/tomorrow/plannerDraft.test.mjs": "3f7bc7e18a01dbcfe96dba45061417b35e336fd94e5ef4239a6d95739d19163e",
@@ -857,7 +863,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3547,
+  "cases": 3562,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs"
   ]

@@ -99,3 +99,35 @@ test('参数校验：非法 hash/owner/zip/cardId/title 直接抛 TypeError，�
   assert.throws(() => s.get({ hash: 'bad', ownerId: 'owner-a' }), TypeError);
   assert.equal(fs.existsSync(path.join(caseDir, 'index.json')), false, '非法输入零落盘');
 });
+
+// PF-07（呈现→反馈审计 2026-12-08）：同 hash 被新一批复用时，旧批的反馈/曝光不能继承，
+// 否则生成返回 200 但今天页 list() 继续按旧 dismiss 过滤 → 「更新了但今天页没卡」。
+test('PF-07 同 hash 新一批复用：清空旧 feedback/opened/seenAt，今天页可见；同批重试不影响反馈', () => {
+  let t = T0;
+  const s = freshStore({ dailyLimit: 10, now: () => t });
+  const first = s.save({ hash: h1, zip: zipOf('a'), ownerId: 'owner-a', title: '花生', batchId: 'batch-1' });
+  assert.equal(first.created, true);
+  assert.equal(s.feedback({ hash: h1, ownerId: 'owner-a', action: 'dismiss' }).ok, true);
+  assert.equal(s.markSeen({ ownerId: 'owner-a', hashes: [h1] }).ok, true);
+  assert.deepEqual(s.list({ ownerId: 'owner-a' }).items, [], '旧批 dismiss 后今天页隐藏');
+  assert.equal(s.list({ ownerId: 'owner-a' }).hidden.length, 1);
+
+  // 同一批重试（生成重放）：反馈保持，不因重试被抹掉
+  const retry = s.save({ hash: h1, zip: zipOf('a'), ownerId: 'owner-a', batchId: 'batch-1' });
+  assert.equal(retry.created, false);
+  assert.equal(retry.record.feedback.action, 'dismiss');
+
+  // 隔天新素材命中同 hash → 新一批：旧反馈/曝光清空，卡回到今天页
+  t = T0 + 24 * 60 * 60 * 1000;
+  const again = s.save({ hash: h1, zip: zipOf('a'), ownerId: 'owner-a', title: '花生', batchId: 'batch-2' });
+  assert.equal(again.ok, true);
+  assert.equal(again.created, false, '内容寻址命中仍不重复计次/不重复存 zip');
+  assert.equal(again.record.feedback, undefined, '旧 feedback 必须清空（不再是 created:false 却看不到）');
+  assert.equal(again.record.opened, undefined);
+  assert.equal(again.record.seenAt, undefined);
+  assert.equal(again.record.batchId, 'batch-2');
+  const listed = s.list({ ownerId: 'owner-a' });
+  assert.deepEqual(listed.items.map((i) => i.hash), [h1], '新一批的卡今天页可见');
+  assert.deepEqual(listed.hidden, [], '不再被旧 feedback 过滤进已隐藏');
+});
+

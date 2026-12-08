@@ -1545,5 +1545,12 @@
     "responsibility": "后台任务预算闸：每日准入次数+token 双上限、task.usage.tokens 对账进预算账、fileLock 多进程共账、只拦 task.run",
     "evidenceLine": 29,
     "evidence": "export const AGENT_TASK_BUDGET_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/extractNegative.js",
+    "layer": 3,
+    "responsibility": "// L3 owner-scoped negative feedback fingerprint store (PF-03): normalized-text SHA-256, atomic JSON persistence; consumed by L4 extract-confirmation before candidate enqueue.",
+    "evidenceLine": 12,
+    "evidence": "export const NEGATIVE_VERSION = 1;"
   }
 ]

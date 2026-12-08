@@ -38,6 +38,9 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
     try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
   };
   let dispatch = null;
+  // PF-05（呈现→反馈审计 2026-12-08）：本轮是否真正完成（发出 turn.completed）。客户端断流/服务端取消时
+  // 在 finally 把用户消息持久标记为「传输中断」，刷新/换设备后前端仍能提示并给恢复入口；重试成功则清标记。
+  let completed = false;
   try {
     if (signal.aborted) return cancelled();
     // 「药吃了」→ 先在服务端把唯一对得上的那件标完成（失败不阻断对话，交给模型的 task_complete）
@@ -70,6 +73,7 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       emit('turn.started', { turnId, model, memories: null, replayed: true });
       for (const delta of reply.deltas) emit('message.delta', { delta });
       emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
+      completed = true;
       emitEmotion(turn, signal, emit);
       if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
       return;
@@ -102,6 +106,7 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       return;
     }
     emit('turn.completed', { turnId, messageId: assistant.item.id, model: { ...model, requestMode: mode }, chars: text.length, tools });
+    completed = true;
     // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
     if (mode !== 'rule') {
       let promised = null;
@@ -116,6 +121,8 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
     try { emit('turn.failed', { ok: false, turnId, code, message: String(error?.message || error).slice(0, 300), retryable: !dispatch }); } catch {}
   } finally {
     try { dispatch?.finish(); } catch { /* Keep unconfirmed reservations for reconciliation. */ }
+    /* PF-05：只有"没完成且确实被取消/断流"才标传输中断；正常完成/普通失败都清掉可能残留的旧标记。 */
+    try { turn.markInterrupted(!completed && signal.aborted); } catch { /* 标记失败不阻断收尾 */ }
     turn.release();
   }
 }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations, withoutKnownFacts } from '@/server/tomorrow/application/extract';
+import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations, withoutKnownFacts, recordRejections } from '@/server/tomorrow/application/extract';
 import { ownerMemory } from '@/server/tomorrow/application/memory';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,7 +51,12 @@ export async function POST(request) {
   }
   const r = await extractFacts({ text: body.text, turn: body.turn || null });
   if (!r.ok) return NextResponse.json({ object: 'error', code: 'demo.capability_disabled', message: r.message }, { status: 503 });
-  const fresh = body.enqueue !== false && Array.isArray(r.facts) ? withoutKnownFacts(session.actor, r.facts).facts : [];
+  /* PF-03（呈现→反馈审计 2026-12-08）：入队前过滤用户点过「不对」的负反馈指纹（owner + 归一文本 SHA-256）。
+     withoutKnownFacts 内先过负反馈、再比已确认记忆；读失败原样放行，不因存储读失败吞新信息。 */
+  const kept = body.enqueue !== false && Array.isArray(r.facts)
+    ? withoutKnownFacts(session.actor, r.facts)
+    : { facts: [], known: [], rejected: [] };
+  const fresh = kept.facts;
   if (fresh.length) {
     const saved = addPending(session.actor, fresh, { originText: body.text });
     /* 关系自动抽取：对话里的"我爸/王总/客户"落到既有关系图（L3 同域，不新增层间边） */
@@ -71,6 +76,9 @@ export async function POST(request) {
     note: r.note,
     facts: r.facts,
     count: r.facts.length,
+    enqueued: fresh.length,
+    rejectedByFeedback: kept.rejected.length,
+    ...(kept.rejected.length ? { rejected: kept.rejected.map((f) => String(f?.text || '').slice(0, 120)) } : {}),
   }, { status: 200 });
 }
 
@@ -86,9 +94,28 @@ export async function PATCH(request) {
   if (typeof body.id !== 'string' || !body.id) {
     return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'id required' }, { status: 400 });
   }
+  /* PF-03：单条移除带 decision 时区分确认(ack)/不对(reject)。前端「不对」显式传 reject →
+     落 owner+文本指纹负反馈，之后抽取过滤；确认(ack)/旧调用不带 decision，不记负反馈。 */
+  if (body.decision !== undefined && body.decision !== 'ack' && body.decision !== 'reject') {
+    return NextResponse.json({ object: 'error', code: 'demo.invalid_input', message: 'decision 需为 ack 或 reject' }, { status: 400 });
+  }
+  let candidate = null;
+  if (body.decision === 'reject') {
+    try { candidate = readPendingIndex().get(body.id) || null; }
+    catch (_) { return NextResponse.json({ ok: false, object: 'error', code: 'extract.storage_error', message: '候选存储不可读' }, { status: 503 }); }
+  }
   const r = removePending(session.actor, body.id);
   if (!r.ok) return NextResponse.json({ object: 'error', ...r }, { status: 503 });
-  return NextResponse.json({ object: 'extract-removed', removed: r.removed }, { status: 200 });
+  let negative = null;
+  if (body.decision === 'reject' && r.removed && candidate && candidate.actor === session.actor) {
+    negative = recordRejections(session.actor, [candidate.text]);
+  }
+  return NextResponse.json({
+    object: 'extract-removed',
+    removed: r.removed,
+    ...(body.decision ? { decision: body.decision } : {}),
+    ...(negative ? { negative: { ok: negative.ok === true, recorded: negative.recorded || 0 } } : {}),
+  }, { status: 200 });
 }
 
 const MAX_BATCH = 100;
@@ -187,7 +214,10 @@ async function handleBatch(actor, body) {
         results.push({ id, decision, ok: false, status: 'failed', code: r.code || 'extract.storage_error', error: r.message || '移出候选失败，候选保留' });
         continue;
       }
-      results.push({ id, decision, ok: true, status: r.removed ? 'done' : 'already' });
+      /* PF-03：批量「不对」同样落负反馈指纹（owner+归一文本，抽取时过滤）；写失败不影响已完成的移除，如实标注。 */
+      const negative = r.removed ? recordRejections(actor, [candidate.text]) : null;
+      results.push({ id, decision, ok: true, status: r.removed ? 'done' : 'already',
+        ...(negative ? { negativeStored: negative.ok === true } : {}) });
       continue;
     }
     // ack：先写记忆（同文去重 → 重试不重复写），再移出候选；移出失败候选保留，重试只补移出。

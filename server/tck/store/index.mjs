@@ -78,10 +78,13 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
           const quota = quotaOf(state, ownerId, key);
           const existing = state.records.find((r) => r.hash === hash && r.ownerId === ownerId);
           if (existing) {
-            // 同内容再次生成：归入最新一批（今天页只展示最新一批），不重复计次
+            // 同内容再次生成：归入最新一批（今天页只展示最新一批），不重复计次。
+            // PF-07（呈现→反馈审计 2026-12-08）：新一批是这次新呈现，旧批的 dismiss/done/opened/seenAt
+            // 不能继承——否则今天页 list() 按旧 feedback 过滤 → 更新了却没卡；同一批内重试不改反馈。
             if (batchId && existing.batchId !== batchId) {
               existing.batchId = batchId; existing.createdAt = new Date(at).toISOString(); existing.dayKey = key;
               if (meta) existing.meta = meta;
+              delete existing.feedback; delete existing.opened; delete existing.seenAt;
               const p = persistStateAtomic(indexFile(), state);
               if (!p.ok) return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引写入失败' };
             }

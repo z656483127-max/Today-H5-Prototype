@@ -19,10 +19,12 @@ test('⑤ 红点挂点：底部 Tab / 抽屉 / 桌面边栏三处「记忆」入
   assert.match(html, /<button class="sb-item"[^>]*data-nav="memory">[\s\S]{0,400}?<span>记忆<em class="mem-badge" data-mem-badge hidden><\/em><\/span>[\s\S]{0,20}?<\/button>/, '桌面边栏');
 });
 
-test('⑤ 红点取数：GET /api/tomorrow/extract 取 items 长度；0/读失败隐藏，不误清零', () => {
+test('⑤ 红点取数：GET /api/tomorrow/extract 取 items 长度；0 隐藏；读失败保留旧值（PF-06 不误清零）', () => {
   assert.match(html, /function refreshMemTabBadge\(\)/);
   assert.match(html, /apiSend\("GET", "\/api\/tomorrow\/extract\?limit=100"\)/);
-  assert.match(html, /var n = res && res\.ok && res\.data && Array\.isArray\(res\.data\.items\) \? res\.data\.items\.length : 0/);
+  // PF-06（呈现→反馈审计 2026-12-08）：读失败（res 非 ok / items 不是数组）直接 return，不再把红点清成 0。
+  assert.match(html, /var items = res && res\.ok && res\.data && Array\.isArray\(res\.data\.items\) \? res\.data\.items : null; if\(!items\)\{ return; \}/);
+  assert.doesNotMatch(html, /Array\.isArray\(res\.data\.items\) \? res\.data\.items\.length : 0/, '读失败不得按 0 清零旧红点');
   assert.match(html, /b\.hidden = !\(n > 0\)/);
   assert.match(html, /n > 99 \? "99\+" : String\(n\)/);
 });

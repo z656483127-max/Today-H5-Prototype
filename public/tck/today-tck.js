@@ -125,19 +125,43 @@ function manualGenerateAndRefresh(container, env) {
   }).catch(function (err) { recordError(env.warn, container, err); });
 }
 
-/* 反馈统一出口：200 默认重拉清单（onOk 可覆盖）；409 按 limitText 提示；异常不抛只记。 */
+/* 反馈统一出口（PF-02 呈现→反馈审计 2026-12-08）：200 → 重拉清单（onOk 可覆盖）；409 → 提示上限；
+   5xx / 网络错误（status 0 或 Promise reject）→ toast + **同一请求体幂等重试一次**（dismiss/done/pin 服务端幂等）；
+   重试仍失败 / 其它非 200 → 明确 toast「没送出去、这条没改」，绝不静默、绝不假装成功。
+   成功后同步刷新主链今天页（window.__tmRefreshMain，页面提供时）。 */
+const FEEDBACK_RETRY_TEXT = '网络不稳，反馈没送到，正在自动重试…';
+const FEEDBACK_FAIL_TEXT = '反馈没送出去：网络不稳（这条没有改），请再点一次';
+const FEEDBACK_HTTP_TEXT = '反馈没成功（HTTP {status}），这条没有改，请稍后重试';
 function feedbackThen(container, env, body, opts) {
   opts = opts || {};
   if (typeof env.postFeedback !== 'function') return;
-  Promise.resolve(env.postFeedback(body)).then(function (res) {
-    if (!res) return;
-    if (res.status === 200) {
-      if (typeof opts.onOk === 'function') opts.onOk(res);
-      else if (typeof env.refreshTck === 'function') env.refreshTck(container, env);
-      return;
-    }
-    if (res.status === 409 && typeof env.toast === 'function') env.toast(opts.limitText || LIMIT_TEXT);
-  }).catch(function (err) { recordError(env.warn, container, err); });
+  let attempt = 0;
+  function toast(text) { if (typeof env.toast === 'function') env.toast(text); }
+  function finishOk(res) {
+    if (typeof opts.onOk === 'function') opts.onOk(res);
+    else if (typeof env.refreshTck === 'function') env.refreshTck(container, env);
+    try { if (typeof window !== 'undefined' && typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-today']); } catch (err) {}
+  }
+  function post() {
+    attempt++;
+    let request;
+    try { request = Promise.resolve(env.postFeedback(body)); } catch (err) { request = Promise.reject(err); }
+    request.then(function (res) {
+      if (res && res.status === 200) { finishOk(res); return null; }
+      if (res && res.status === 409) { toast(opts.limitText || LIMIT_TEXT); return null; }
+      const failure = new Error('feedback ' + (res ? res.status : 'network'));
+      failure.feedbackStatus = res ? res.status : 0;
+      throw failure;
+    }).catch(function (err) {
+      const status = err && typeof err.feedbackStatus === 'number' ? err.feedbackStatus : 0;
+      const retryable = status === 0 || status >= 500;
+      if (retryable && attempt < 2) { toast(FEEDBACK_RETRY_TEXT); return post(); }
+      recordError(env.warn, container, err);
+      if (!retryable && status > 0) { toast(FEEDBACK_HTTP_TEXT.replace('{status}', String(status))); return; }
+      toast(FEEDBACK_FAIL_TEXT);
+    });
+  }
+  post();
 }
 
 function dismissCard(container, env, item) { feedbackThen(container, env, { hash: item.hash, action: 'dismiss' }); }
@@ -583,6 +607,38 @@ function init() {
   ensureStyle();
   watchTheme();
   renderTckArea(container, browserEnv()).catch(function (err) { recordError(browserEnv().warn, container, err); });
+  watchTckRefresh(container, browserEnv());
+}
+
+/* PF-01（呈现→反馈审计 2026-12-08）：今天卡（TCK 区）跨设备/后台更新同步——
+   可见时每 45s 轻量比对一次清单，窗口聚焦/回前台立即比对；有变化才整区重渲染（没变化不重绘，避免打扰）。
+   只动本卡区，不碰主链页面内部函数（fail-closed 口径不变）。 */
+function watchTckRefresh(container, env) {
+  let lastKey = '';
+  const keyOf = function (data) {
+    try {
+      if (!data || data.object !== 'tckCards') return lastKey;
+      return JSON.stringify([
+        (data.items || []).map(function (i) { return i && i.hash; }),
+        (data.hidden || []).map(function (h) { return h && h.hash; }),
+        (data.resolved || []).map(function (r) { return r && (r.hash || r.title); }),
+        !!data.paused, data.updatedAt || '',
+      ]);
+    } catch (err) { return lastKey; }
+  };
+  const refresh = function () {
+    try { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; } catch (err) { return; }
+    Promise.resolve(env.fetchTodayCards()).then(function (data) {
+      const next = keyOf(data);
+      if (next === lastKey || !next) return null;
+      lastKey = next;
+      return refreshTck(container, env);
+    }).catch(function () { /* 读失败保持现状，下轮再试 */ });
+  };
+  try { window.addEventListener('focus', refresh); } catch (err) {}
+  try { document.addEventListener('visibilitychange', refresh); } catch (err) {}
+  setInterval(refresh, 45000);
+  return refresh;
 }
 
 if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {

@@ -941,6 +941,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EXTRACT_NEGATIVE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "记忆候选「不对」负反馈指纹库（extract-negative.json；默认与 extract-pending.json 同目录）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_PATH",
       "category": "storage-path",
       "default": null,
