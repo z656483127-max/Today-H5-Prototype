@@ -7,6 +7,9 @@ import { createMemoryStore, nightlySourceFingerprint } from '../memory.js';
 import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { SUMMARY_PROFILE_ID, PROFILE_SENSITIVE_RE, summarySources as baseSources, summaryPrompt, parseSummary, summaryText } from './summary.js';
 import { sensitivityOf } from '../judge/eventDimensions.js';
+// 调度内核（AGENT-ROLES §6.3）：画像重写是 memory.profile 作业——与本人的记忆维护/对账同一条记忆车道串行（优先级最低），
+// 统一开关（TOMORROW_MEMORY_SUMMARY）/预算/超时（开始执行时起算）/审计。本模块自己的 inflight 只管「记忆页显示正在重写」与退避。
+import { runJob } from '../kernel/scheduler.js';
 
 // 用户决定（2026-12-08，v3 §8.1）：高敏（健康、财务/证件、他人隐私）不写进画像——画像每轮常驻发给聊天模型，
 // 写画像本身也要外发；这类事实只在他当轮问到时由检索带出。判定沿用 T9 敏感度（judge/eventDimensions.sensitivityOf）。
@@ -65,14 +68,15 @@ export async function refreshSummary(actor, { store = createMemoryStore(), trans
 }
 
 // 记忆页读画像：需要时在后台重写（同一个人同时只跑一次），这次先返回现状 + updating 标记
-export function ensureSummary(actor, { store = createMemoryStore(), now = Date.now(), env = process.env, transport = roleComplete('profile_writer') } = {}) {
+export function ensureSummary(actor, { store = createMemoryStore(), now = Date.now(), env = process.env, transport = roleComplete('profile_writer'), trigger = 'page' } = {}) {
   const r = readSummary(actor, { store, now });
   if (!r.ok || !summaryEnabled(env)) return r;
   const due = r.state === 'none' || r.state === 'stale' || (r.state === 'fresh' && r.behind > 0 && now - Date.parse(r.updatedAt) > REWRITE_GAP_MS);
   if (!due) return r;
   if (!inflight.has(actor) && now - (backoff.get(actor) || -Infinity) < REWRITE_GAP_MS) return r;
   if (!inflight.has(actor)) {
-    const job = refreshSummary(actor, { store, transport, now, env, signal: AbortSignal.timeout(roleConfig('profile_writer').timeoutMs) })
+    const job = runJob('memory.profile', { actor, key: 'ensure', trigger, env, timeoutMs: roleConfig('profile_writer', env).timeoutMs },
+      (signal) => refreshSummary(actor, { store, transport, now, env, signal }))
       .then((x) => {
         if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);
         if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);
@@ -90,7 +94,8 @@ export function rewriteSummaryNow(actor, { before = null, store = createMemorySt
   if (!summaryEnabled(env)) return null;
   const prev = inflight.get(actor) || null;
   const job = Promise.all([prev && prev.catch(() => null), before && Promise.resolve(before).catch(() => null)])
-    .then(() => refreshSummary(actor, { store, transport, now: Date.now(), env, signal: AbortSignal.timeout(roleConfig('profile_writer').timeoutMs) }))
+    .then(() => runJob('memory.profile', { actor, trigger: 'correct', env, timeoutMs: roleConfig('profile_writer', env).timeoutMs },
+      (signal) => refreshSummary(actor, { store, transport, now: Date.now(), env, signal })))
     .then((x) => {
       if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);
       if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);

@@ -86,6 +86,7 @@
     "server/tomorrow/memory-search-tool.test.mjs",
     "server/tomorrow/memory-summary-edit.test.mjs",
     "server/tomorrow/memory-steward.test.mjs",
+    "server/tomorrow/kernel-scheduler.test.mjs",
     "server/tomorrow/memory-supersede.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
@@ -327,6 +328,7 @@
     "evals/scorer.test.mjs",
     "evals/rules-abstain.test.mjs",
     "server/tomorrow/archtest/layerReview.test.mjs",
+    "server/tomorrow/archtest/kernel.test.mjs",
     "server/tomorrow/audit-test-integrity.test.mjs",
     "server/tomorrow/audit-entry-security.test.mjs",
     "server/tomorrow/audit-p1c.test.mjs",
@@ -500,6 +502,7 @@
     "server/tomorrow/application/admin.test.mjs": "61d3c5555eb1a27726629bc6f865ad335935ada78eee94fa3e02a3271a68329a",
     "server/tomorrow/archtest/dependencies.test.mjs": "cd9b04bca118cc73ecad79f79c03e5e9a6243468cba4c350a05398b01d478c32",
     "server/tomorrow/archtest/fiveLayers.test.mjs": "8ce855d55ec68ac70dd8c856946267e09a1c6997119a6e098ec5c5eb50a57102",
+    "server/tomorrow/archtest/kernel.test.mjs": "9f258a4b4930deefc913cd0a4f4620375b0c4f380c321d05fe10a2b311aafddb",
     "server/tomorrow/archtest/layerReview.test.mjs": "12360dbbaa38afc1641efdf5dd46fe117becb7ab3bf3930b9eb09cd829c77993",
     "server/tomorrow/archtest/p0.test.mjs": "51bd4b6dfba086d74fe3956c1b58fd3aa49377801f1367c77bcc03dc03761a58",
     "server/tomorrow/artifact-gate-unified.test.mjs": "9564f86167c4719015aee39dd7b1f3b59329a55838d43ccf4fcd4f7829b9c587",
@@ -701,6 +704,7 @@
     "server/tomorrow/judgment-relation.test.mjs": "3e60302feb14b987210878a7b8592f839f32e0305bf78a18e9eaca2386dc6019",
     "server/tomorrow/judgment-span.test.mjs": "ffd98bd039c302a8f07c2fbcad4e32e606186f29e7cbbd7c0737d7274c9c8af4",
     "server/tomorrow/judgment-voice.test.mjs": "3b945af1baedc8d6f1b26e49a46677eb3b82dfa4e63f2369800b6fb49705a697",
+    "server/tomorrow/kernel-scheduler.test.mjs": "bbaa18a6a1212d5f7efa5e4062ef768c8f2ba907d0522dae07f99dbd1ba7ed64",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
     "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
     "server/tomorrow/manage-closeout.test.mjs": "51c725302ec9d48f6d4e1339643aba3d7007c98ab015077c51d15c56e374cbf6",
@@ -714,7 +718,7 @@
     "server/tomorrow/memory-maintenance.test.mjs": "4cc6509bd9508dfb2974c22be109e08b50093a109b4455907119969a47308a9c",
     "server/tomorrow/memory-search-tool.test.mjs": "b8c56d2139819723f8645df8aa08782447dcdf50899f70d3a0162c978e573299",
     "server/tomorrow/memory-steward.test.mjs": "648847f40adad0af350c6d008d35144f3250c3193ec6807489a530295ec2b5fa",
-    "server/tomorrow/memory-summary-edit.test.mjs": "42ce8fa3c84bff4d483e4cb4dac40b574fff3b5159156b96dd881472165424b5",
+    "server/tomorrow/memory-summary-edit.test.mjs": "465844064a0ae53bfdd1860a124111023a14803748c52f68b2746fc9112355f2",
     "server/tomorrow/memory-summary.test.mjs": "5418f4dee104f06c5719b178b5e73f428f08bebd0f8308e30d781f7929951c13",
     "server/tomorrow/memory-supersede.test.mjs": "09b3e5e171e527c08b957b36501fc7a076f90b24b92e278132152feb777af68e",
     "server/tomorrow/memory-today-parity.test.mjs": "3ae365bfdaabbfc8d44de0c5ab3d009da5e2e1785eb63d3611a86aa97ea24bb2",
@@ -843,5 +847,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3493
+  "cases": 3503
 }

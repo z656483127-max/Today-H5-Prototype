@@ -9,6 +9,8 @@ import { createLabelFacts } from '@/server/tck/labelFacts.mjs';
 import { generateTodayTckCards } from '@/server/tomorrow/application/tckCards';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+// 调度内核（AGENT-ROLES §6.3）：打开今天页现生成是 content.tck 作业（即时车道：只管预算闸/审计/超时；同人互斥仍由生成侧 409 管）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,7 +32,7 @@ export async function tckGenerate(request, deps = {}) {
   try { const parsed = await (deps.parseJsonObject ?? parseJsonObject)(request, { optional: true }); auto = !!(parsed.ok && parsed.body.auto === true); } catch {}
   let result;
   try {
-    result = await (deps.generate ?? generateTodayTckCards)(session.actor, {
+    result = await runJob('content.tck', { actor: session.actor, trigger: auto ? 'page.auto' : 'page', timeoutMs: 5 * 60e3 }, () => (deps.generate ?? generateTodayTckCards)(session.actor, {
       auto,
       store: (deps.store ?? defaultTckBundleStore)(),
       collectFacts: deps.collectFacts ?? collectFacts,
@@ -40,7 +42,11 @@ export async function tckGenerate(request, deps = {}) {
       ...(deps.generateCards ? { generateCards: deps.generateCards } : {}),
       ...(deps.ports ? { ports: deps.ports } : {}),
       ...(deps.buildStarter ? { buildStarter: deps.buildStarter } : {}),
-    });
+    }));
+    if (!result || typeof result.status !== 'number') {
+      const budget = result?.code === 'budget_exhausted';
+      result = { status: budget ? 429 : 502, body: { object: 'error', code: budget ? 'tck.budget_exhausted' : 'tck.generate_failed', message: String(result?.message || result?.code || '').slice(0, 200) } };
+    }
   } catch (error) {
     result = { status: 502, body: { object: 'error', code: 'tck.generate_failed', message: String((error && error.message) || error).slice(0, 200) } };
   }

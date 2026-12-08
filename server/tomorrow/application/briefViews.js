@@ -19,6 +19,6 @@ export async function getLayout(actor) {
   const feedItems = layoutRows(context);
   const insightItems = recurringTopics(context.tasks);
   // 模型路径：DYNAMIC_LAYOUT_MODEL=1 时推断（附加 modelSuggestions，不动规则版恒定缺省）
-  const { modelSuggestions, modelMode } = await layoutForFeedItems(feedItems);
+  const { modelSuggestions, modelMode } = await layoutForFeedItems(feedItems, { actor });
   return renderLayout({ feedItems, insightItems, scene: context.scene, capacity: context.capacity, modelSuggestions, modelMode });
 }

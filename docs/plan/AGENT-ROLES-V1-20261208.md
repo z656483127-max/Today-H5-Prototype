@@ -97,3 +97,42 @@ DeepSeek 接口实际只有两个模型：`deepseek-flash`（V4.1-Flash，1M 上
 2. **角色收敛**：登记表改成 4 个角色；候选抽取并入记忆管家（需先测：结构化抽取在 flash+思考下的准确率，对照现状）。
 3. **主控测评**：R1/R2 基准上比「主控 不思考 vs 思考」，看效果与首字延迟（DSH 跑）。
 4. **任务执行者**（原 P2）→ **主控主动模式**（原 P3，替代规则开口判断，先影子）→ **检查员**（原 P4）。
+
+## 7. 第 1 步落地：调度内核（2026-12-08，已上）
+**代码**：`server/tomorrow/kernel/jobs.js`（作业登记表，纯数据）+ `server/tomorrow/kernel/scheduler.js`（`runJob` / `runJobSync` / `setBudgetGate` / `kernelAudit` / `kernelState`），都归 shared-contract（L3 服务、L4 应用、L5 路由都经它进入，不新增跨级边）。**只统一调度，不改任何作业本身的行为。**
+
+**内核做的事**
+- 开关：登记的 flag 值为 `'0'` → 不跑（`skipped:'disabled'`），与原先各处自己判开关同口径。
+- 单飞：同一人 + 同一作业 + 同一 key 正在跑 → 合并（画像「ensure」、夜间、卡片预生成按天/批）；推送巡检用 `busy:'skip'`：上一轮没跑完这一轮直接跳过、不排队等；不给 key 的每次都跑。
+- 车道：同一人同一车道串行，车道内按优先级先高后低；不同人并行；全局并发上限（记忆/主动 4 路，内容/运维 2 路）。即时车道（调用方在等结果）只做开关/预算/超时/审计、不排队。
+- 预算闸：`setBudgetGate(({kind, role, actor}) => boolean)`，只管 `model:true` 的作业；不过闸 → `{ok:false, code:'budget_exhausted'}`，各调用方都已按「模型不可用」走原降级（记忆少一次维护、洞察回落规则、卡片记 429 留痕）。**推送巡检不调模型，预算不够也不能漏提醒，不过闸。** 接计量由 DSH（A3）做。
+- 超时：计时从开始执行算（排队不算）；作业不理 signal 也不会占死车道——到点返回 `timeout`、放行同车道下一个。
+- 审计：每次作业（含跳过、合并）记 `{kind, actor, role, task, lane, trigger, code, waitMs, ms}`，内存环形 1000 条，按人可查。
+
+**作业 ↔ 角色 ↔ 计量 ↔ 开关 ↔ 入口 ↔ 测评（全局对照表，archtest 静态核对两头一致）**
+
+| 作业 | 角色 / 任务 | 计量（Today 口径） | 车道·优先级 | 调模型 | 开关 | 入口（经 runJob 进入） | 测评 |
+|---|---|---|---|---|---|---|---|
+| memory.extract 候选抽取 | 记忆管家 / extract（现仍用全局默认模型，第 2 步测后再并） | memory_updates | 即时 | 是 | 候选管线开关 | chat/admission.js | DSH #8 抽取复测 |
+| memory.maintain 每轮维护 | 记忆管家 / maintain | memory_updates | 记忆·60 | 是 | —（子项各自开关） | chat/admission.js | evals/agents/steward |
+| memory.reconcile 对账（分开调用/记忆页纠正） | 记忆管家 / maintain | memory_updates | 记忆·60 | 是 | TOMORROW_MEMORY_SUPERSEDE | chat/admission.js、application/memorySummary.js | steward（过时） |
+| memory.gloss 检索注（分开调用） | 记忆管家 / maintain | memory_updates | 记忆·40 | 是 | TOMORROW_MEMORY_GLOSS | chat/admission.js | mem-multi 基准 |
+| memory.profile 画像重写 | 记忆管家 / profile | memory_updates | 记忆·30 | 是 | TOMORROW_MEMORY_SUMMARY | memory/summaryService.js | 画像测试（待补测评集） |
+| memory.nightly 夜间整理 | 记忆管家 / nightly | — | 记忆·20 | 否 | — | nightly/run 路由 | nightly 测试 |
+| proactive.push 推送巡检 | 主控 / proactive（现为规则） | system_reminder | 主动·90 | 否 | — | push/tick 路由 | DSH 观察期日志 |
+| content.brief 早晚简报 | 主控 / content | — | 即时 | 否 | — | application/briefJobs.js | — |
+| content.cards 今日卡预生成 | 主控 / content | chat_runs | 内容·40 | 是 | TCK_CARD+TCK_PREGEN（生成侧判） | application/tckPregen.js、tck/pregenerate.mjs | TCK 场景 |
+| content.tck 今日卡现生成 | 主控 / content | chat_runs | 即时 | 是 | — | tck/generate 路由 | TCK 场景 |
+| content.insight 洞察页 | 主控 / content | tasks | 即时 | 是 | 各页自己的 *_MODEL | patterns、four-self、risk-watch、power-pressure、x9/ideas 路由，application/layoutProfile.js | — |
+| ops.routines 例程驱动 | — | — | 即时 | 否 | — | routines/driver.js | 例程测试 |
+
+**防断点（archtest `server/tomorrow/archtest/kernel.test.mjs`）**
+1. 登记表 → 入口：每个 entry 文件里真的有 `runJob('<kind>')`；
+2. 入口 → 登记表：代码里每处 `runJob` 都是登记过的作业、文件在它的 entry 里，且每种作业至少一个真实入口；
+3. 模型调用面封闭：直连模型能力（lib/llm、modelAccess、roleModel、ports/model、ports/structuredModel）的模块必须写明归属——主控对话回合（chat/reply、技能引擎）或某种内核作业；新增未登记的直连即失败；
+4. 作业的角色/车道/写权限都是登记值；写 push（对用户说话）的只能是主控。
+（已做变异验证：去掉推送入口的 runJob、新增一个直连 lib/llm 的文件，都会让 archtest 失败。）
+
+**交叉验证中发现并补上的断点**：`server/tck/pregenerate.mjs`（例程里的晨间预生成，与 application/tckPregen 是两条路）原先不在 6 个入口的清单里——已登记到 content.cards，两条路同车道、同人不并发生成；`application/layoutProfile.js`（简报布局建议的模型路径）同样补登记到 content.insight。
+
+**已知不在内核内的**：主控对话回合本身（chat/reply，用户在等，走自己的流式与取消）；`server.js` 里的定时器只负责按时 fetch 上述路由/调用上述 tick，作业本身已在内核里；任务 worker / 回收不调模型，第 4 步任务执行者上线时登记。

@@ -6,6 +6,8 @@ import { errorBody } from '@/server/tomorrow/errorEnvelope';
 import { candidatePipelineEnabled } from '@/server/tomorrow/candidatePipeline';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { beatLoop } from '@/server/tomorrow/loopHeartbeat';
+// 调度内核（AGENT-ROLES §6.3）：每人一轮推送巡检是 proactive.push 作业（主动车道，同一人不重叠：上一轮没跑完时这一轮跳过，不排队等）
+import { runJob } from '@/server/tomorrow/kernel/scheduler';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -24,7 +26,10 @@ async function handlePost(request) {
   const actors = batch.actors;
   const results = [];
   for (const actor of actors) {
-    try { results.push({ actor, ...(await guardianTick({ actor })) }); } catch (e) { results.push({ actor, ok: false, error: String((e && e.message) || e) }); }
+    try {
+      const r = await runJob('proactive.push', { actor, key: 'tick', busy: 'skip', trigger: 'timer', timeoutMs: 4 * 60e3 }, () => guardianTick({ actor }));
+      results.push(r && r.code === 'job_error' ? { actor, ok: false, error: r.message } : { actor, ...r });
+    } catch (e) { results.push({ actor, ok: false, error: String((e && e.message) || e) }); }
   }
   const ok = results.every(result => result.ok === true &&
     !['failed', 'unconfirmed', 'partial'].includes(result.deliveryStatus));

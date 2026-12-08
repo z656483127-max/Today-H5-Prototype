@@ -13,6 +13,8 @@ import { createMessageStore } from '../messageStore.js';
 import { ensureSummary } from '../memory/summaryService.js';
 import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
+// 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
+import { runJob } from '../kernel/scheduler.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -239,27 +241,32 @@ function unlabeledFacts(store, actor, at) {
   } catch { return []; }
 }
 
+const stewardTimeout = () => roleConfig('memory_steward').timeoutMs;
+
 function maintainInBackground(args) {
-  maintainMemory({ ...args, signal: AbortSignal.timeout(roleConfig('memory_steward').timeoutMs) }).then((r) => {
+  runJob('memory.maintain', { actor: args.actor, key: (args.conversationId || 'main') + ':' + args.at, trigger: 'turn', timeoutMs: stewardTimeout() },
+    (signal) => maintainMemory({ ...args, signal })).then((r) => {
     if (r && r.ok === false) console.warn('[chat] memory maintenance unavailable:', r.code);
   }).catch(() => {}).finally(() => pregenSummary(args.actor));
 }
 
 // B4（对齐 Today：画像后台预先写好）：每轮记忆维护后检查画像——事实变了（作废 / 有新记的且距上次超过 10 分钟）就后台重写，
-// 下一轮聊天直接内联新鲜的画像，不必等他打开记忆页。没有可写的事实、画像还新鲜时不调模型（ensureSummary 自带单飞与退避）。
+// 下一轮聊天直接内联新鲜的画像，不必等他打开记忆页。没有可写的事实、画像还新鲜时不调模型（ensureSummary 自带单飞与退避；
+// 重写本身经内核 memory.profile 作业，与本人的记忆维护同车道串行）。
 function pregenSummary(actor) {
-  try { ensureSummary(actor); } catch (_) { /* 画像只是加速项，失败不影响对话 */ }
+  try { ensureSummary(actor, { trigger: 'turn' }); } catch (_) { /* 画像只是加速项，失败不影响对话 */ }
 }
 
 function glossInBackground(args) {
-  glossUtterance({ ...args, signal: AbortSignal.timeout(roleConfig('memory_steward').timeoutMs) }).then((r) => {
+  runJob('memory.gloss', { actor: args.actor, trigger: 'turn', timeoutMs: stewardTimeout() },
+    (signal) => glossUtterance({ ...args, signal })).then((r) => {
     if (r && r.ok === false) console.warn('[chat] episode gloss unavailable:', r.code);
   }).catch(() => {});
 }
 
 function reconcileInBackground(args) {
-  const signal = AbortSignal.timeout(roleConfig('memory_steward').timeoutMs);
-  reconcileStatement({ ...args, signal }).then((r) => {
+  runJob('memory.reconcile', { actor: args.actor, trigger: 'turn', timeoutMs: stewardTimeout() },
+    (signal) => reconcileStatement({ ...args, signal })).then((r) => {
     if (r && r.ok === false) console.warn('[chat] memory reconcile unavailable:', r.code);
   }).catch(() => {}).finally(() => pregenSummary(args.actor));
 }
@@ -276,13 +283,16 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
     }
   }
   if (candidatePipelineEnabled()) {
-    return admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal });
+    // 候选抽取：即时车道（回复已存，调用方在等回执），内核只管开关/预算/审计；admitChatMemory 自带 5 秒上限与取消
+    return runJob('memory.extract', { actor, key: turnId ? 'turn:' + turnId : null, trigger: replay ? 'replay' : 'turn', timeoutMs: 10000 },
+      () => admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal }));
   }
   if (!replay) {
     // The legacy queue runs in the background and only receives new answers.
     // 关系抽取（legacy 分支，fire-and-forget；与候选管线并行）
     try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
-    extractFacts({ actor, text }, structuredExtractRequest).then((extracted) => {
+    runJob('memory.extract', { actor, trigger: 'turn.legacy', timeoutMs: 30000 },
+      () => extractFacts({ actor, text }, structuredExtractRequest)).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
       if (fresh.length) {

@@ -19,6 +19,7 @@ import { selectForm } from '../briefForm.js';
 import { readDayState } from '../events/state.js';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { beatLoop } from '../loopHeartbeat.js';
+import { runJobSync } from '../kernel/scheduler.js'; // 调度内核：简报 tick 是 content.brief 作业（规则拼装不调模型；只管开关/审计）
 
 export const BRIEF_JOB_KINDS = ['morning', 'evening'];
 export const DEFAULT_MORNING_HOUR = 8;
@@ -214,7 +215,7 @@ function runBriefJobsTickCore({ now = Date.now(), env = process.env, actors = []
 // L1 回路心跳（cc 2026-12-06）：定时器每轮都打点（含窗口外跳过），连败可见。
 export function runBriefJobsTick(...args) {
   let out;
-  try { out = runBriefJobsTickCore(...args); }
+  try { out = runJobSync('content.brief', { trigger: 'timer' }, () => runBriefJobsTickCore(...args)); }
   catch (error) { beatLoop('brief_jobs', { ok: false, note: String(error && error.message || error) }); throw error; }
   beatLoop('brief_jobs', { ok: !out || out.ok !== false, note: out && (out.skipped || out.error || out.kind || out.slot) ? String(out.skipped || out.error || out.kind || out.slot) : '' });
   return out;

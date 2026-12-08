@@ -4,6 +4,7 @@
 import { createMemoryStore } from '../memory.js';
 import { reconcileStatement } from '../chat/admission.js';
 import { rewriteSummaryNow, isSensitiveMemory } from '../memory/summaryService.js';
+import { runJob } from '../kernel/scheduler.js';
 
 export { ensureSummary, readSummary } from '../memory/summaryService.js';
 
@@ -15,7 +16,10 @@ export function correctSummary(actor, text, { store = createMemoryStore(), env =
   const saved = store.save(actor, { text: body, scope: 'global', certainty: 'stated', source: SOURCE });
   if (!saved || !saved.ok || !saved.fact) return saved && saved.ok === false ? saved : { ok: false, code: 'store_unavailable' };
   const opts = transport ? { transport } : {};
-  const before = reconcileStatement({ actor, text: body, at: Date.now(), env, store, signal: AbortSignal.timeout(15000), ...opts }).catch(() => null);
+  // 对账经内核 memory.reconcile 作业（同人记忆车道串行，开关 TOMORROW_MEMORY_SUPERSEDE 由内核统一判）
+  const at = Date.now();
+  const before = runJob('memory.reconcile', { actor, trigger: 'correct', env, timeoutMs: 15000 },
+    (signal) => reconcileStatement({ actor, text: body, at, env, store, signal, ...opts })).catch(() => null);
   const job = rewriteSummaryNow(actor, { before, store, env, ...opts });
   const sensitive = isSensitiveMemory(saved.fact);
   return { ok: true, fact: { factId: saved.fact.factId, text: saved.fact.text, version: saved.fact.version }, duplicate: !!saved.duplicate,

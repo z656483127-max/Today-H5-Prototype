@@ -20,6 +20,7 @@ import { withFileLock } from '../tomorrow/fileLock.js';
 import { persistStateAtomic } from '../../lib/atomicJson.js';
 import { collectFacts } from './sources/index.mjs';
 import { generateTckCards } from '../tomorrow/generate/tckCard.js';
+import { runJob } from '../tomorrow/kernel/scheduler.js';
 import { defaultTckBundleStore } from './feature.mjs';
 import { dayKeyOf } from './store/index.mjs';
 import { createProviderDispatch } from '../tomorrow/billing/providerDispatch.js';
@@ -156,7 +157,9 @@ export async function pregenerateForActor(actor, { now = Date.now(), env = proce
   const idFor = deps.idFor || ((topic, index) => 'card.' + dayKey + '.' + index);
   let generated;
   try {
-    generated = await generate({ facts, feedItems: [], nowText: iso(nowMs), dispatchFor, idFor });
+    // 调度内核（AGENT-ROLES §6.3）：例程里的晨间预生成同样是 content.cards 作业（与 application/tckPregen 同车道：同人不并发生成）
+    generated = await runJob('content.cards', { actor, key: 'routine:' + dayKey, trigger: 'pregen.routine', env, timeoutMs: 5 * 60e3 },
+      () => generate({ facts, feedItems: [], nowText: iso(nowMs), dispatchFor, idFor }));
   } catch (error) {
     generated = { ok: false, stage: 'generate', errors: [String((error && error.message) || error).slice(0, 300)] };
   }
@@ -165,7 +168,7 @@ export async function pregenerateForActor(actor, { now = Date.now(), env = proce
   const errors = [];
   const goodCards = [];
   if (!generated || generated.ok === false) {
-    errors.push(String((generated && Array.isArray(generated.errors) && generated.errors.join('；')) || (generated && generated.message) || '生成主流程失败'));
+    errors.push(String((generated && Array.isArray(generated.errors) && generated.errors.join('；')) || (generated && (generated.message || generated.code)) || '生成主流程失败'));
   } else {
     for (const card of Array.isArray(generated.cards) ? generated.cards : []) {
       if (card && card.ok === true) goodCards.push(card);
