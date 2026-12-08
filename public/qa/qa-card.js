@@ -84,12 +84,12 @@
           '.qa-card .qc-progress{margin-left:auto;color:var(--dim,#8a8f9c);font-size:12px}' +
           '.qa-card .qc-q{margin:6px 0 10px;font-weight:600}' +
           '.qa-card .qc-opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}' +
-          '.qa-card .qc-opt{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
+          '.qa-card .qc-opt{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 12px;min-height:44px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
           '.qa-card .qc-opt.on{background:#e8edff;border-color:#4a5fd7;color:#26337f}' +
-          '.qa-card .qc-other{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(120,130,150,.28));border-radius:10px;padding:8px;font-size:14px;background:transparent;color:var(--text,#1c1c1e);resize:vertical;min-height:38px}' +
+          '.qa-card .qc-other{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(120,130,150,.28));border-radius:10px;padding:8px;font-size:14px;background:transparent;color:var(--text,#1c1c1e);resize:vertical;min-height:44px}' +
           '.qa-card .qc-count{display:block;text-align:right;color:var(--dim,#8a8f9c);font-size:11px;margin-top:2px}' +
           '.qa-card .qc-foot{display:flex;gap:8px;margin-top:10px;align-items:center}' +
-          '.qa-card .qc-btn{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 14px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
+          '.qa-card .qc-btn{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 14px;min-height:44px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
           '.qa-card .qc-btn.primary{background:#4a5fd7;border-color:#4a5fd7;color:#fff}' +
           '.qa-card .qc-btn:disabled{opacity:.4;cursor:default}' +
           '.qa-card .qc-status{color:var(--dim,#8a8f9c);font-size:12px;margin-top:8px}' +
@@ -103,9 +103,25 @@
   var cards = {};      // askId -> { el, statusEl, state, page, done }
   var pending = null;  // { askId, answers, messageId:null, sent:false }
 
+  // 刷新后的 DOM 快照里只有卡、没有 JS 状态（监听/样式都丢）：按 data-ask-id 找回快照卡。
+  function snapshotCardOf(askId) {
+    if (!askId || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return null;
+    var all = document.querySelectorAll('.qa-card');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var id = el && ((el.dataset && el.dataset.askId) || (el.getAttribute && el.getAttribute('data-ask-id')));
+      if (id === askId) return el;
+    }
+    return null;
+  }
+
   function statusOf(askId, text, done) {
     var c = cards[askId];
-    if (!c) return;
+    if (!c) {
+      var snap = snapshotCardOf(askId);
+      if (!snap) return;
+      c = cards[askId] = { el: snap, statusEl: snap.querySelector('.qc-status'), state: { answers: {} }, page: 0, done: false };
+    }
     if (done) {
       c.done = true;
       if (c.el) c.el.classList.add('readonly');
@@ -368,8 +384,9 @@
     return renderCard(host, data, env);
   }
 
-  // 刷新后恢复：answered/skipped/expired → 只读状态；pending → 仍可答（追加一张待答卡）。
+  // 刷新后恢复：answered/skipped/expired → 只读状态；pending → 仍可答（快照里的死卡原地重建，别直接 return）。
   async function restore(conversationId) {
+    ensureStyle(); /* 快照里的卡没有样式：恢复入口无条件先注入（xv6-mobile-ux ①） */
     try {
       var id = conversationId || (typeof S !== 'undefined' && S && S.activeConv) || 'main';
       // 演示会话模式要带 x-p5-session（与 postAnswer 同口径）；此前只带 X-Requested-With，恢复请求 401（cc 2026-12-06 真机实测）
@@ -387,16 +404,18 @@
           statusOf(item.askId, item.status === 'answered' ? '已回答' : item.status === 'skipped' ? '已跳过' : '已过期', true);
         }
       });
-      var pendings = items.filter(function (item) { return item.status === 'pending'; });
-      var known = typeof document !== 'undefined' && document.querySelector('[data-ask-id="' + (pendings[0] && pendings[0].askId) + '"]');
-      if (!pendings.length || known) return;
-      var item = pendings[0];
+      var item = items.filter(function (item) { return item.status === 'pending'; })[0];
       var chatBody = typeof document !== 'undefined' ? document.getElementById('chatBody') : null;
-      if (!chatBody) return;
+      if (!item || !chatBody) return;
       var data = { askId: item.askId, version: 2, questions: item.ask.questions, skipLabel: item.ask.skipLabel, collects: item.ask.collects, total: item.ask.questions.length, asks: [] };
       var env = { toast: function (t) { try { (typeof showToast === 'function') && showToast(String(t)); } catch (e) {} }, scrollDrawer: (typeof scrollDrawer === 'function') ? scrollDrawer : function () {} };
+      // 快照里已有同 askId 的卡：innerHTML 快照不携带监听/样式（点不动）→ 清掉 id 让 renderCard 重建，再插回原位
+      var dead = snapshotCardOf(item.askId);
+      if (dead && dead.parentNode && dead.id) dead.id = '';
       var card = renderCard(chatBody, data, env);
-      if (card) card.dataset.restored = '1';
+      if (!card) return;
+      card.dataset.restored = '1';
+      if (dead && dead.parentNode && card !== dead) { dead.parentNode.insertBefore(card, dead); dead.parentNode.removeChild(dead); }
     } catch (e) { /* 恢复失败不影响页面 */ }
   }
 

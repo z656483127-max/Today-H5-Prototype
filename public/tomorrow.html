@@ -364,7 +364,7 @@ h1,h2,h3,h4,p{margin:0}
 @keyframes vsTalkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 /* 语音内深浅切换：三档分段药丸——太阳 = 浅色（白天）/ 半圆 = 跟随系统（设备定深浅）/ 月亮 = 深色（夜晚），选中态高亮的是所选模式（不是当前实际深浅）；与全站模式共用 AP_MODE + applyMode 同步。窄屏顶栏放不下三档文字时只留图标，aria-label 仍读全称 */
 .vs-mode{display:flex;gap:2px;padding:2px;border-radius:var(--radius-full);background:rgba(255,255,255,.10);flex:none}
-.vs-mode-btn{display:flex;align-items:center;gap:5px;min-height:36px;padding:0 11px;border-radius:var(--radius-full);
+.vs-mode-btn{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px;border-radius:var(--radius-full);
   font-size:12px;font-weight:600;color:#9aa3ad;transition:background-color var(--duration-fast),color var(--duration-fast),transform var(--duration-fast)}
 .vs-mode-btn svg{width:15px;height:15px;flex:none}
 .vs-mode-btn:active{transform:scale(.94)}
@@ -520,8 +520,8 @@ html[data-effective="dark"] .jcard.feed-card{background:linear-gradient(180deg,r
 .jcard.feed-card .conclusion{font-size:15px;line-height:1.6;color:var(--color-ink-2);margin-bottom:0;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fc-actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}
-.fc-actions .btn{flex:1;min-width:96px;min-height:42px;border-radius:14px;font-size:15px;font-weight:600}
-.fc-actions .card-complete-state{flex:1;justify-content:center;min-height:42px;border-radius:14px}
+.fc-actions .btn{flex:1;min-width:96px;min-height:44px;border-radius:14px;font-size:15px;font-weight:600}
+.fc-actions .card-complete-state{flex:1;justify-content:center;min-height:44px;border-radius:14px}
 .jcard.feed-card .fold-toggle{margin-top:12px;border-top:1px solid var(--color-line-soft);padding:10px 2px 0;
   color:var(--color-brand-ink);font-size:13px;font-weight:600}
 .fc-detail{padding:2px 0 0}
@@ -536,7 +536,7 @@ body.debug .fc-why-label,body.debug .fc-reason{display:block}
 .jcard.feed-card .judge span b{font-weight:650}
 .fc-dispo-lab{margin-top:14px}
 .fc-dispo{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
-.fc-disp{min-height:40px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface);
+.fc-disp{min-height:44px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface);
   font-size:12px;font-weight:500;color:var(--color-ink-2);padding:3px 2px;line-height:1.25;
   transition:background-color .15s var(--easing-standard),border-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
 .fc-disp:active{transform:scale(.97)}
@@ -546,7 +546,7 @@ body.debug .fc-why-label,body.debug .fc-reason{display:block}
 .fc-state{margin:10px 0 0;font-size:12px;font-weight:600;color:var(--color-success);
   background:var(--color-success-weak);border-radius:10px;padding:7px 11px;line-height:1.4}
 .fc-quiet{margin:8px 0 2px}
-.fc-quiet-btn{min-height:40px;padding:0 2px;font-size:12px;color:var(--color-ink-4);text-decoration:underline;text-underline-offset:3px;background:none;border:none}
+.fc-quiet-btn{min-height:44px;padding:0 2px;font-size:12px;color:var(--color-ink-4);text-decoration:underline;text-underline-offset:3px;background:none;border:none}
 html[data-effective="dark"] .jcard.feed-card .fc-disp.on{background:rgba(0,138,255,.16)}
 html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 
@@ -651,12 +651,12 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
 /* P1 消费面 A1（2026-12-05）：批量记忆确认——样式只作用于记忆确认区（#extractList），三档（0/几条/33条）不溢出 */
 .ex-batch-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 10px;border-bottom:1px solid var(--color-line-soft);margin-bottom:2px}
-.ex-batch-bar .btn{min-height:36px;padding:0 12px;font-size:var(--text-sm)}
+.ex-batch-bar .btn{min-height:44px;padding:0 12px;font-size:var(--text-sm)}
 .ex-batch-bar .ex-check{font-size:var(--text-xs);color:var(--color-ink-3);align-items:center}
 .ex-batch-bar input[type="checkbox"]{margin:0}
 .ex-batch-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-4);white-space:nowrap}
-.ex-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer;user-select:none}
-.ex-check input[type="checkbox"]{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--color-brand);cursor:pointer}
+.ex-check{display:flex;align-items:center;min-height:44px;gap:8px;cursor:pointer;user-select:none}
+.ex-check input[type="checkbox"]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--color-brand);cursor:pointer}
 .ex-check .ex-txt{min-width:0;flex:1}
 #extractList .mem-item .txt{display:block}
 #extractList .mem-item .src,#extractList .mem-item .cat{display:block}
@@ -960,7 +960,7 @@ html[data-effective="dark"] .ob-kept{background:#3A2A10;color:#FFC46B;border-col
 .ob-try{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;animation:obPop .45s var(--easing-spring) both}
 .ob-try[hidden]{display:none}
 .ob-try-lab{font-size:var(--text-sm);color:var(--color-ink-3);font-weight:500;text-align:center}
-.ob-try-send{flex:none;min-height:40px;padding:0 14px;border-radius:var(--radius-full);background:var(--color-brand);
+.ob-try-send{flex:none;min-height:44px;padding:0 14px;border-radius:var(--radius-full);background:var(--color-brand);
   color:#fff;font-size:var(--text-sm);font-weight:600}
 .ob-try-send:active{transform:scale(.96)}
 .ob-try-result{display:none;font-size:var(--text-sm);line-height:1.5;color:#9A5B00;text-align:center;
@@ -2307,7 +2307,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       .tb-slot .card-v2::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:4px;border-radius:2px;background:var(--cv-accent,var(--cv-brand))}
       .tb-slot .card-v2-title{display:flex;align-items:flex-start;gap:var(--cv-space-2,8px)}
       .tb-slot .card-v2-title .card-v2-text{flex:1;min-width:0}
-      .tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
+      .tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
       .tb-more:hover,.tb-more[aria-expanded="true"]{background:var(--color-fill)}
       .tb-more-menu{position:absolute;top:62px;right:10px;z-index:40;min-width:148px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
       .tb-more-menu button{appearance:none;border:none;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--color-ink-1);font-size:var(--text-sm);line-height:1.5;overflow-wrap:anywhere}
@@ -5425,7 +5425,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       local: "未填接口地址：订阅暂不可用，开关先存本地（只定意图，不承诺送达）。",
       checking: "正在检查推送通道…",
       noconfig: "推送通道未配置（后端 vapid 未设置）——订阅暂不可用。",
-      unsupported: "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
+      unsupported: (/iP(hone|od|ad)/.test(navigator.userAgent || "") && !navigator.standalone) ? "iPhone/iPad 的浏览器标签页收不到推送：点 Safari 分享按钮 →「添加到主屏幕」，再从主屏打开这里订阅；现在开关只记录意图。" : "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
       denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。", needperm: "浏览器还没允许通知——点右侧「开启通知」，允许后就能订阅推送。",
       ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。", requesting: "正在请求浏览器通知权限…",
       subscribing: "正在订阅…",
@@ -10108,7 +10108,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(itext){ addChatRecovery(w, itext, w.getAttribute("data-turn-id") || null); }
         }
       }
-    });
+    }); /* 历史 innerHTML 快照里的任务草案卡：按落盘到 DOM 的 runId 重新绑定（xv6-mobile-ux ②） */ if(apiOn()){ $$(".draft-card[data-run-id]", chatBody).forEach(function(card){ if(card._planBound){ return; } var host = card.closest ? card.closest(".msg") : null; if(host){ restorePlanCard(host, card.getAttribute("data-run-id")); } }); }
   }
   function sideStarterHtml(){
     return '<div class="conv-note-msg">旁聊 · 和主对话分开记，专门聊一件事；主对话那边不受影响。</div>' +
@@ -12169,7 +12169,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   function renderPlanCard(st){
-    st.card._planBound = true;
+    st.card._planBound = true; if(st.runId){ st.card.dataset.runId = st.runId; }
     var d = st.draft || { items: [] }, items = d.items || [];
     var STATUS_T = { preview:"等你点一下确认，才会建成任务", saved:"已建成任务，在任务页能看到", rejected:"已取消，没有建任务", failed:"没成功" };
     var html = '<p class="t">' + esc(d.title || "行动清单") + ' <span class="draft-ver">草稿</span></p>' +
@@ -12239,7 +12239,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return !/^plan-[a-f0-9]{64}$/.test(x.operationId) && ["previewing","awaiting_confirm"].includes(x.status)
           && x.draftVersion > 0 && (Date.now() - Date.parse(x.createdAt)) < 864e5;
       });
-      if(!open || S.recoveredRun === open.id){ return; }
+      if(!open){ return; } if(S.recoveredRun === open.id){ /* 旧快照里的草案卡没有 runId：把仍在的预览卡按这条 open run 重新绑定，别让按钮继续假死 */ $$(".draft-card", chatBody).forEach(function(c){ if(c._planBound || !c.querySelector(".plan-yes")){ return; } var host = c.closest ? c.closest(".msg") : null; if(host){ restorePlanCard(host, open.id); } }); return; }
       return apiSend("GET", "/api/tomorrow/runs/" + encodeURIComponent(open.id)).then(function(rb){
         if(S.activeConv !== "main" || !rb.ok || !rb.data.draft){ return; }
         S.recoveredRun = open.id; save();
@@ -13196,7 +13196,7 @@ html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154
 .lw-stat b{display:block;font-size:23px;font-weight:700;line-height:1.15;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
 .lw-stat span{display:block;font-size:11.5px;color:var(--color-ink-3);margin-top:3px}
-.lw-more{margin-left:auto;min-height:32px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
+.lw-more{margin-left:auto;min-height:44px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
 .lw-card[data-state="error"] .lw-updated,.lw-card[data-state="stale"] .lw-updated{color:var(--color-warn)}
 @media (min-width:768px){
   .live-widgets{grid-template-columns:1fr 1fr;gap:14px}
@@ -13213,7 +13213,7 @@ html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154
 .task-card .line1 .time{font-weight:600;color:var(--color-ink-3);font-variant-numeric:tabular-nums}
 .task-card .sub .due-abs{color:var(--color-ink-4);font-weight:500}
 .task-card .task-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-line-soft)}
-.task-card .task-act{min-height:36px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+.task-card .task-act{min-height:44px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
   background:var(--color-surface);font-size:13px;font-weight:600;color:var(--color-ink-2);
   display:inline-flex;align-items:center;justify-content:center;
   transition:background-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
@@ -13227,7 +13227,7 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 
 /* ============ ⑨ 任务页按轻重分组 + salience 短标（只读接口字段，前端不算） ============ */
 #taskList .task-group{margin-bottom:16px}
-#taskList .task-group-title{display:block;width:100%;text-align:left;border:0;background:none;padding:0;margin:0 0 8px;
+#taskList .task-group-title{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;border:0;background:none;padding:0;margin:0 0 8px;
   font-size:var(--text-sm);font-weight:600;color:var(--color-ink-3)}
 #taskList .task-fold .task-group-body{max-height:0;overflow:hidden}
 .task-card .sal-label{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:var(--color-brand-ink);

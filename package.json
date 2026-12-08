@@ -424,6 +424,7 @@
     "server/tomorrow/due-precision-store-json.test.mjs",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
-    "scripts/voice-bridge/server.test.mjs"
+    "scripts/voice-bridge/server.test.mjs",
+    "server/tck/mobile-ux-wave0.test.mjs"
   ]
 }

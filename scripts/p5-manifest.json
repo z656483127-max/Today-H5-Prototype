@@ -396,7 +396,8 @@
     "server/tomorrow/due-precision-store-json.test.mjs",
     "server/tomorrow/intent-candidates-authn-gate.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
-    "scripts/voice-bridge/server.test.mjs"
+    "scripts/voice-bridge/server.test.mjs",
+    "server/tck/mobile-ux-wave0.test.mjs"
   ],
   "files": {
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
@@ -462,6 +463,7 @@
     "server/tck/everyday-intent.test.mjs": "a39ba7de76c9866e2e2a5579e6106ceae271edadea72b4bb4fb962ead7b25b5d",
     "server/tck/gate-bypass.test.mjs": "ee11c5bc7add1d3235482080ce83445f7f880fce29a0c11facd8de560d88f760",
     "server/tck/labelFacts.test.mjs": "b419a25300093462550cf03eff5b8e2788b795d4d808aae7223e4d869ac02819",
+    "server/tck/mobile-ux-wave0.test.mjs": "b2580a0243d93533af2cd9237e01092b921f9ecd3473532e2f91393500d62be1",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pregen-entry-sync.test.mjs": "a4fa15a80bfc6a5b86acfdd3e649d904ceea3049a9fac44a72b7bd1db7eaf650",
     "server/tck/pregenerate.test.mjs": "9cda55e7ffa9713076c582ba2e68404a438c4424e83185359363a7f2712a12f7",
@@ -817,5 +819,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3424
+  "cases": 3432
 }
