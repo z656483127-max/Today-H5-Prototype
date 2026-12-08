@@ -1,9 +1,70 @@
 // Inventory and test contents are independently versioned. No automatic baseline acceptance.
-const {spawnSync}=require('node:child_process');
-const {verify,environment}=require('./p5-integrity.cjs');
-try{const expected=require('./p5-manifest.json');verify(expected);
-if(process.argv.includes('--check')){console.log('p5 inventory verified: '+Object.keys(expected.files).length+' files / '+expected.cases+' cases');}
-else{const result=spawnSync(process.execPath,['--test','--test-reporter=tap',...Object.keys(expected.files)],{cwd:require('node:path').resolve(__dirname,'..'),env:environment(),encoding:'utf8',maxBuffer:64*1024*1024});process.stdout.write(result.stdout||'');process.stderr.write(result.stderr||'');const count=Number(result.stdout?.match(/^# tests (\d+)$/m)?.[1]);if(!Number.isSafeInteger(expected.cases)||expected.cases<1)throw Error('invalid case anchor');const passN=Number(result.stdout?.match(/^# pass (\d+)$/m)?.[1]);const skipN=Number(result.stdout?.match(/^# skipped (\d+)$/m)?.[1]);const failN=Number(result.stdout?.match(/^# fail (\d+)$/m)?.[1]);const todoN=Number(result.stdout?.match(/^# todo (\d+)$/m)?.[1]);// 平台固有 skip（如 Windows 上 POSIX-only chmod 用例）不阻塞门禁：pass+skip 必须覆盖全部用例，fail/todo 为 0
-// manifest.cases 记录的是通过数；平台固有 skip（Windows 上 POSIX-only 用例）不算失败
-if(!Number.isSafeInteger(passN)||passN!==expected.cases||failN!==0||todoN!==0)throw Error('p5 incomplete/failed cases (pass='+passN+' skip='+skipN+' fail='+failN+' todo='+todoN+' cases='+expected.cases+')');if(count!==expected.cases+skipN)throw Error('p5 case count mismatch: '+count+' != '+expected.cases+'+'+skipN);process.exitCode=result.status??1;if(result.error)throw result.error;}
-}catch(error){console.error(error.message);process.exitCode=1;}
+//
+// 门禁口径（cc 复核 ⑤，2026-12-08）：
+//   ① pass === manifest.cases && fail === 0 && todo === 0（manifest.cases 记通过数）；
+//   ② tests === cases + skipped（平台固有 skip 不参与 pass 计数，但不许吞用例）；
+//   ③ skip 的测试文件必须 ⊆ manifest.allowedSkipFiles 白名单（JUnit reporter 定位文件归属），
+//      白名单外的 skip 一律报错 —— 不再沿用 67e3224 的「skip 不阻塞」（任何新 skip 都能悄悄放行）。
+const { spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { verify, environment } = require('./p5-integrity.cjs');
+const { validateAllowedSkipFiles, assertSkippedFilesAllowed } = require('./p5-skip-gate.cjs');
+
+const root = path.resolve(__dirname, '..');
+
+const tapCount = (stdout, name) => {
+  const match = String(stdout || '').match(new RegExp('^# ' + name + ' (\\d+)$', 'm'));
+  return match ? Number(match[1]) : NaN;
+};
+
+// 跑全量 p5。TAP 报 stdout（人看汇总/失败行），JUnit 落临时文件（门禁据此把 skip 归到测试文件）。
+function runP5(expected) {
+  if (!Number.isSafeInteger(expected.cases) || expected.cases < 1) throw Error('invalid case anchor');
+  const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), 'p5-junit-'));
+  const junitPath = path.join(reportDir, 'p5-junit.xml');
+  let result;
+  let junitXml = '';
+  try {
+    result = spawnSync(process.execPath, [
+      '--test',
+      '--test-reporter=tap', '--test-reporter-destination=stdout',
+      '--test-reporter=junit', '--test-reporter-destination=' + junitPath,
+      ...Object.keys(expected.files),
+    ], { cwd: root, env: environment(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    process.stdout.write(result.stdout || '');
+    process.stderr.write(result.stderr || '');
+    if (result.error) throw result.error;
+    if (fs.existsSync(junitPath)) junitXml = fs.readFileSync(junitPath, 'utf8');
+  } finally {
+    fs.rmSync(reportDir, { recursive: true, force: true });
+  }
+
+  const count = tapCount(result.stdout, 'tests');
+  const passN = tapCount(result.stdout, 'pass');
+  const skipN = tapCount(result.stdout, 'skipped');
+  const failN = tapCount(result.stdout, 'fail');
+  const todoN = tapCount(result.stdout, 'todo');
+  if (!Number.isSafeInteger(passN) || passN !== expected.cases || failN !== 0 || todoN !== 0) {
+    throw Error('p5 incomplete/failed cases (pass=' + passN + ' skip=' + skipN + ' fail=' + failN + ' todo=' + todoN + ' cases=' + expected.cases + ')');
+  }
+  if (count !== expected.cases + skipN) throw Error('p5 case count mismatch: ' + count + ' != ' + expected.cases + '+' + skipN);
+  assertSkippedFilesAllowed({ manifest: expected, junitXml, skipCount: skipN, root });
+  process.exitCode = result.status ?? 1;
+}
+
+try {
+  const expected = require('./p5-manifest.json');
+  verify(expected);
+  validateAllowedSkipFiles(expected);
+  if (process.argv.includes('--check')) {
+    console.log('p5 inventory verified: ' + Object.keys(expected.files).length + ' files / ' + expected.cases
+      + ' cases / allowed skip files: ' + (expected.allowedSkipFiles.length ? expected.allowedSkipFiles.join(', ') : 'none'));
+  } else {
+    runP5(expected);
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

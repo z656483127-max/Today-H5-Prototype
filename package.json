@@ -443,6 +443,7 @@
     "server/tck/mobile-ux-wave0.test.mjs",
     "app/api/tomorrow/export/route.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
-    "server/tomorrow/proactive-shadow.test.mjs"
+    "server/tomorrow/proactive-shadow.test.mjs",
+    "scripts/p5-skip-gate.test.mjs"
   ]
 }

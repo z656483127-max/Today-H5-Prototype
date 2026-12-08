@@ -415,10 +415,11 @@
     "server/tck/mobile-ux-wave0.test.mjs",
     "app/api/tomorrow/export/route.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
-    "server/tomorrow/proactive-shadow.test.mjs"
+    "server/tomorrow/proactive-shadow.test.mjs",
+    "scripts/p5-skip-gate.test.mjs"
   ],
   "files": {
-    "app/api/tomorrow/export/route.test.mjs": "2e1f842e2e5064f867a13ac04415ffaca20a46f6c8b08a7a57aedcda08101e24",
+    "app/api/tomorrow/export/route.test.mjs": "db02ccfd571fb898c3c4894f0e30557876b1aa40d8fc245aaea39622f70f10ba",
     "components/tomorrow/taskResultData.test.mjs": "92aa74b58a49f892c64bf265176a592f14adaa111d17d5215dd68f782f12516a",
     "evals/rules-abstain.test.mjs": "bd4fa1fd3901300057f77bcc24468dd409d7c639f89566f1bfb7ecee54be2d0e",
     "evals/scorer.test.mjs": "fc4ea10e4fd1a36457df39667734f7b005c6a69038f8d0eed6545c33e5b10803",
@@ -447,6 +448,7 @@
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
     "scripts/ops/runtime-switches-defaults.test.mjs": "eb4440768bd22344adaf163fb3f09a171d9cda5003285822ba40738c247e36a6",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
+    "scripts/p5-skip-gate.test.mjs": "d3152ded62fe64d84cf2201231ec3fda5809bf13fc31439c2cbdffd779ec0113",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
     "scripts/video-frame-client.test.mjs": "13a78f27fac98fbcc00ead2887d511b37bb3ceb0f30ed604cc501fcdf840e1fe",
     "scripts/voice-bridge/server.test.mjs": "85bd4c6c90c27ac1af251e146a74f5cbf5b0a48427ea9da2953d9be2d4536f50",
@@ -705,7 +707,7 @@
     "server/tomorrow/judgment-fix-p1-proactive-push.test.mjs": "d5689e03107f6bc1c77415b67f3d5e78bb8839c912c9db4a455a6bcc04c775cb",
     "server/tomorrow/judgment-fix-p2-admin.test.mjs": "8fb989951b49359d740679e89eb227ee694a1ecbaf50b7f9c01ba392a572fa3b",
     "server/tomorrow/judgment-fix-p2-ui.test.mjs": "d492d5f5a57993813b854065414bab8c6aca5a5b84fc5909614dfd3f0f548d7f",
-    "server/tomorrow/judgment-fix-purge.test.mjs": "1892844c3d63dd93d2712e1f331f47ac6dc692111d821dfa972357dbf1bd4dbf",
+    "server/tomorrow/judgment-fix-purge.test.mjs": "a0698e45fe60dc324078c7cb18b9d10d0c9414dbdf62afa786c402ef01a451fa",
     "server/tomorrow/judgment-gaps.test.mjs": "01e19a184bca50174ce887017a38c6d02fe428b184fe253164284b8304f1fed7",
     "server/tomorrow/judgment-relation.test.mjs": "3e60302feb14b987210878a7b8592f839f32e0305bf78a18e9eaca2386dc6019",
     "server/tomorrow/judgment-span.test.mjs": "ffd98bd039c302a8f07c2fbcad4e32e606186f29e7cbbd7c0737d7274c9c8af4",
@@ -855,5 +857,8 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3541
+  "cases": 3547,
+  "allowedSkipFiles": [
+    "server/tomorrow/dataPermissions.test.mjs"
+  ]
 }

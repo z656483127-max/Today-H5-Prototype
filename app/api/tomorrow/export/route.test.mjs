@@ -4,7 +4,8 @@
 //   ① 只本人：未登录 401；他人身份（demo 伪造会话）403；authn 双账号各自导出只含本人条目，
 //      不含他人 id/文本（记忆/任务/偏好/卡片索引逐块核）；
 //   ② 结构完整：object/schemaVersion/generatedAt/ownerId/scope/counts + memory/tasks/preferences/cards
-//      四块齐全，chat 原文/密钥不在导出内（notice 明示，且响应体不含测试里种下的他人文本）；
+//      四块齐全（另含 agentTasks/relations/agentTaskBudget），chat 原文/密钥不在导出内（notice 明示，
+//      且响应体不含测试里种下的他人文本）；
 //   ③ 只读：导出前后 memory.json、tck/index.json 逐字节不变（不 touchVisit、不写任何存储）；
 //   ④ 响应合同：application/json + Content-Disposition attachment + Cache-Control: private, no-store。
 //
@@ -270,3 +271,55 @@ test('关系图谱进导出：只本人、去掉 actor 字段、计数自洽（B
   assert.ok(!JSON.stringify(out).includes('别人家'));
   assert.match(out.sources.relations, /relations\.json/);
 });
+
+// ---------------- ② 预算账本进导出（cc 复核 ③，2026-12-08） ----------------
+test('预算账本进导出：只本人、含 task.run 与 A5 子账、只读不建账、账本缺失也有空块', () => {
+  const owner = 'export-budget-owner';
+  const other = 'export-budget-other';
+  const budgetFile = path.join(process.env.STORE_DATA_DIR, 'agent-task-budget.json');
+  const ledger = {
+    version: 1,
+    actors: {
+      [owner]: {
+        day: '2026-12-08', runs: 2, tokens: 1500, accounted: { 'task-budget-1': 1500 },
+        jobs: {
+          'verify.check': { runs: 1, tokens: 23000, accounted: {} },
+          'proactive.shadow': { runs: 2, tokens: 120, accounted: {} },
+          'memory.relations': { runs: 3, tokens: 1500, accounted: {} },
+        },
+      },
+      [other]: { day: '2026-12-08', runs: 9, tokens: 999999, accounted: { 'task-other': 999999 }, jobs: { 'verify.check': { runs: 9, tokens: 1, accounted: {} } } },
+    },
+  };
+  fs.writeFileSync(budgetFile, JSON.stringify(ledger, null, 2), 'utf8');
+  const before = fs.readFileSync(budgetFile);
+
+  const out = exportRoute.collectOwnerExport(owner);
+  assert.equal(out.agentTaskBudget.available, true);
+  assert.equal(out.agentTaskBudget.day, '2026-12-08');
+  assert.equal(out.agentTaskBudget.runs, 2);
+  assert.equal(out.agentTaskBudget.tokens, 1500);
+  assert.equal(out.agentTaskBudget.jobs['verify.check'].runs, 1);
+  assert.equal(out.agentTaskBudget.jobs['proactive.shadow'].tokens, 120);
+  assert.equal(out.agentTaskBudget.jobs['memory.relations'].runs, 3);
+  assert.ok(!Number.isNaN(Date.parse(out.generatedAt)));
+  assert.equal(out.counts.agentTaskBudgetRuns, 2);
+  assert.match(out.sources.agentTaskBudget, /agent-task-budget\.json/);
+  assert.ok(JSON.stringify(out).includes('预算账本'));
+  assert.ok(!JSON.stringify(out).includes('999999'), '他人预算账不得进导出');
+  assert.ok(!JSON.stringify(out).includes(other));
+  assert.deepEqual(fs.readFileSync(budgetFile), before, '导出不得写预算账本（不建账/不对账）');
+
+  // 账本文件不存在：仍有空块（available=false, 零值），且导出不得创建该文件
+  fs.rmSync(budgetFile);
+  const empty = exportRoute.collectOwnerExport(owner);
+  assert.deepEqual(empty.agentTaskBudget, { available: false, day: null, runs: 0, tokens: 0, jobs: {} });
+  assert.equal(empty.counts.agentTaskBudgetRuns, 0);
+  assert.equal(fs.existsSync(budgetFile), false, '导出不得创建 agent-task-budget.json');
+
+  // 账本损坏：导出 fail-closed（抛错 → 路由 503），不返回别的账号或半成品
+  fs.writeFileSync(budgetFile, '{not-json', 'utf8');
+  assert.throws(() => exportRoute.collectOwnerExport(owner), /预算|budget|unavailable/);
+  fs.rmSync(budgetFile);
+});
+

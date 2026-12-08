@@ -179,6 +179,36 @@ test('purgeUser：软删 + 业务数据逐域清零、其他 owner 不受影响�
   assert.deepEqual(relations.edges.map((row) => row.actor), [other.ownerId]);
 });
 
+// cc 复核 ③（2026-12-08）：预算账本 agent-task-budget.json 属个人用量数据，注销/purge 必须按 owner 清除，
+// 且不影响其他账号；核对口径与关系图谱/审计日志域一致（purgeAdditionalDomains 统一登记）。
+test('purgeUser：预算账本按 owner 清除、其他账号保留、幂等', async (t) => {
+  const { env, admin, user } = await seedAccounts(t);
+  const other = await provisionAccount({ username: 'keeper-budget', password }, { env });
+  assert.ok(other.ok, JSON.stringify(other));
+  seedBusinessData(env, user.ownerId, other.ownerId);
+  const budgetFile = path.join(env.STORE_DATA_DIR, 'agent-task-budget.json');
+  writeJson(budgetFile, {
+    version: 1,
+    actors: {
+      [user.ownerId]: { day: '2026-12-08', runs: 2, tokens: 1234, accounted: { 'task-a': 1234 }, jobs: { 'verify.check': { runs: 1, tokens: 23000, accounted: {} } } },
+      [other.ownerId]: { day: '2026-12-08', runs: 1, tokens: 66, accounted: {}, jobs: {} },
+    },
+  });
+
+  const result = purgeUser({ actor: admin.ownerId, ownerId: user.ownerId }, { env });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.domains['agent-task-budget'], 1);
+  const after = readJson(budgetFile);
+  assert.deepEqual(Object.keys(after.actors), [other.ownerId]);
+  assert.equal(after.actors[other.ownerId].tokens, 66, '其他账号预算账不受影响');
+  assert.equal(after.actors[user.ownerId], undefined);
+
+  // 幂等：再次 purge 不重复改账本
+  const again = purgeUser({ actor: admin.ownerId, ownerId: user.ownerId }, { env });
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.equal(again.domains['agent-task-budget'], 0);
+});
+
 test('deleteUser 保留软删默认行为：账号删除但业务数据不清理，审计 action=delete', async (t) => {
   const { env, admin, user } = await seedAccounts(t);
   seedBusinessData(env, user.ownerId, 'own-keeper');

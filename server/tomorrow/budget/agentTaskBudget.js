@@ -97,6 +97,7 @@ export function jobBudgetCaps(kind, env = process.env) {
 }
 
 const emptyState = () => ({ version: AGENT_TASK_BUDGET_VERSION, actors: {} });
+const countOf = (value) => Math.max(0, Number(value) || 0);
 
 function readState(filePath) {
   if (!fs.existsSync(filePath)) return { ok: true, state: emptyState() };
@@ -110,6 +111,35 @@ function readState(filePath) {
   } catch {
     return fail('agent_task_budget.storage_error', '后台任务预算账不可读');
   }
+}
+
+// 导出「我的数据」用只读快照（cc 复核 ③，2026-12-08）：只读账本文件，不建账、不对账、不写盘。
+// 与 agentTaskBudgetStatus 的区别：status 会把已完成任务的 usage 对账写回（写盘），导出合同要求只读，
+// 所以这里原样投影该账号的账本条目（day/runs/tokens + 作业子账），不触发任何写入。
+// 没有账本文件/没有该账号条目 → found:false（零值投影）；文件损坏 → 与其它读口一致的 storage_error。
+export function readAgentTaskBudget({ actor, env = process.env } = {}) {
+  if (!validActor(actor)) return fail('agent_task_budget.invalid_input', '需要有效账号');
+  const filePath = agentTaskBudgetPath(env);
+  const empty = { ok: true, found: false, day: null, runs: 0, tokens: 0, jobs: {} };
+  if (!fs.existsSync(filePath)) return empty;
+  const cur = readState(filePath);
+  if (!cur.ok) return cur;
+  const row = cur.state.actors[actor];
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return empty;
+  const jobs = {};
+  if (row.jobs && typeof row.jobs === 'object' && !Array.isArray(row.jobs)) {
+    for (const spec of Object.values(JOB_BUDGET_KINDS)) {
+      if (spec.legacy) continue;
+      const bucket = row.jobs[spec.bucket];
+      if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) continue;
+      jobs[spec.bucket] = { label: spec.label, runs: countOf(bucket.runs), tokens: countOf(bucket.tokens) };
+    }
+  }
+  return {
+    ok: true, found: true,
+    day: typeof row.day === 'string' ? row.day : null,
+    runs: countOf(row.runs), tokens: countOf(row.tokens), jobs,
+  };
 }
 
 // 业务日切换：账本按业务日（默认 Asia/Shanghai）归零，跨日的旧计数不带到今天；

@@ -5,7 +5,8 @@
 //   · 只本人：先过 owner 会话（ownerSession：401/403/429 统一信封），
 //     数据只按会话 actor 读取；不读、不返回其他账号的任何条目；
 //   · 内容：记忆（事实/历史/画像/归档/已过时）+ 任务 + 偏好 + 卡片索引（TCK）+ 后台任务
-//     （agent-tasks：派出去的后台任务的说明/状态/过程步骤/结果；只读任务记录，不含别人的数据）；
+//     （agent-tasks：派出去的后台任务的说明/状态/过程步骤/结果；只读任务记录，不含别人的数据）+
+//     关系图谱 + 预算账本（agent-task-budget：后台任务与检查员/影子/关系抽取的当次数与 token 用量）；
 //     聊天原文、密钥、其他账号数据不在本口导出（记忆导出另有 Markdown 只读派生层）；
 //   · 响应：application/json + Content-Disposition attachment + Cache-Control: private, no-store。
 //
@@ -23,7 +24,7 @@ import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { listTasks } from '@/server/tomorrow/application/tasks';
 import { listPrefs } from '@/server/tomorrow/application/preferences';
-import { agentTaskService } from '@/server/tomorrow/application/agentTasks';
+import { agentTaskService, agentTaskBudgetSnapshot } from '@/server/tomorrow/application/agentTasks';
 import { createRelationStore } from '@/server/tomorrow/application/relations';
 import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
@@ -147,6 +148,19 @@ function collectRelations(actor) {
   return Object.values(r.groups).flat().map(({ actor: _a, ...e }) => e);
 }
 
+// 预算账本（A5 起 #14 后台任务 + 检查员/主动开口影子/关系抽取都计费入账）：导出的是本人的量与子账，
+// 只读（不建账、不对账、不写盘；口径见 application/agentTasks.agentTaskBudgetSnapshot），不含别人的账。
+function collectAgentTaskBudget(actor) {
+  const ledger = agentTaskBudgetSnapshot({ actor });
+  return {
+    available: ledger.found === true,
+    day: ledger.day ?? null,
+    runs: ledger.runs,
+    tokens: ledger.tokens,
+    jobs: ledger.jobs || {},
+  };
+}
+
 function cardCount(cards) {
   return (cards.days || []).reduce((n, day) => n + (day.items?.length || 0) + (day.hidden?.length || 0), 0);
 }
@@ -161,13 +175,14 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const cards = collectCards(actor, now);
   const agentTasks = collectAgentTasks(actor);
   const relations = collectRelations(actor);
+  const agentTaskBudget = collectAgentTaskBudget(actor);
   return {
     object: EXPORT_OBJECT,
     schemaVersion: EXPORT_SCHEMA_VERSION,
     generatedAt,
     ownerId: actor,
     scope: 'self',
-    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引、后台任务、关系图谱；不含其他账号数据、密钥与聊天原文。',
+    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引、后台任务、关系图谱、预算账本；不含其他账号数据、密钥与聊天原文。',
     sources: {
       memory: 'memory.json（记忆事实/版本历史/画像）',
       tasks: 'app.sqlite tasks（任务投影）',
@@ -175,6 +190,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       cards: 'tck/index.json（卡片索引，保留 30 天）',
       agentTasks: 'agent-tasks.json（后台任务：说明/状态/过程步骤/结果，每人保留最近 50 条）',
       relations: 'relations.json（关系图谱：身边的人、关系叫法、强度）',
+      agentTaskBudget: 'agent-task-budget.json（预算账本：后台任务与检查员/影子/关系抽取的当次数与 token 用量）',
     },
     counts: {
       memory: memory.facts.length,
@@ -184,6 +200,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       cards: cardCount(cards),
       agentTasks: agentTasks.length,
       relations: relations.length,
+      agentTaskBudgetRuns: agentTaskBudget.runs,
     },
     memory,
     tasks,
@@ -191,6 +208,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     cards,
     agentTasks,
     relations,
+    agentTaskBudget,
   };
 }
 

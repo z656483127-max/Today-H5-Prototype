@@ -10,6 +10,7 @@ import { createAgentTaskStore, ACTIVE_STATUSES } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
 import { createMessageStore } from '../messageStore.js';
 import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
+import { readAgentTaskBudget } from '../budget/agentTaskBudget.js';
 
 // 检查员（A4，只记录）：开关 TOMORROW_VERIFIER=1 时，成功的后台任务交卷后抽查一次报告有没有依据
 export const verifierEnabled = (env = process.env) => env.TOMORROW_VERIFIER === '1';
@@ -130,6 +131,19 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
 
 let shared = null;
 export function agentTaskService() { return shared || (shared = createAgentTaskService()); }
+
+// 「导出我的数据」用的预算账本只读快照（cc 复核 ③，2026-12-08）：导出合同只读、不建账、不对账，
+// 所以这里走 budget 层的只读读口（不调 agentTaskBudgetStatus 的对账写盘路径）。
+// 读失败抛错，由导出入口按既有 fail-closed 处理（不返回半成品）。
+export function agentTaskBudgetSnapshot({ actor, env = process.env } = {}) {
+  const result = readAgentTaskBudget({ actor, env });
+  if (!result || !result.ok) {
+    throw Object.assign(new Error((result && result.message) || 'agent task budget unavailable'), {
+      code: (result && result.code) || 'agent_task_budget.storage_error',
+    });
+  }
+  return result;
+}
 
 // 主控上下文用：在跑的 + 最近 24 小时结束的（简短）
 export function agentTaskContextText(actor, { service = agentTaskService(), nowMs = Date.now() } = {}) {

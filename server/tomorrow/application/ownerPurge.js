@@ -6,6 +6,7 @@ import {withFileLock} from '../fileLock.js';
 import {persistStateAtomic} from '../../../lib/atomicJson.js';
 import {artifactRoot} from '../generate/service.js';
 import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
+import {agentTaskBudgetPath} from '../budget/agentTaskBudget.js';
 
 const jsonDomains = [
  ['feedback','TOMORROW_STATE_PATH','tomorrow-state.json'],
@@ -110,6 +111,9 @@ export function purgeAdditionalDomains(owner,env) {
  if(name==='feedback')domains.push(purgeJson('feedback-authn',/\.json$/i.test(file)?file.replace(/\.json$/i,'.authn.json'):file+'.authn.json',owner));
  }
  domains.push(purgeSqlite(env.TOMORROW_BILLING_DB||path.join(dataDir(env),'billing.sqlite'),owner,'billing.sqlite'));
+ // 预算账本（task.run #14 + A5 检查员/影子/关系抽取子账）：路径推导与预算模块同源（agentTaskBudgetPath）。
+ // 账本结构 {version:1,actors:{[actor]:{day,runs,tokens,jobs}}}，通用 strip 会按 owner/管理分区键剥离。
+ domains.push(purgeJson('agent-task-budget',agentTaskBudgetPath(env),owner));
  domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));
  domains.push(purgeArtifacts(path.join(process.cwd(),'server/tomorrow/generate/artifacts'),owner,'legacy-artifacts'));
  // TCK 今日卡：卡片包含对话原文摘录，按归属人删记录/反馈/运行留痕及无人引用的包文件
