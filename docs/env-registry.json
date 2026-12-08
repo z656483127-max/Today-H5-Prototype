@@ -962,6 +962,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_GLOSS_MIN_CHARS",
+      "category": "tuning",
+      "default": "3000",
+      "description": "M2 检索注预热门槛（字）：历史原话总字数到这数就开始逐句写注（提前于情景检索档，跨档后索引里已有注；默认 3000，可调高省成本）；实际门槛取 min(本值, TOMORROW_EPISODE_ALL_CAP/2)（inf INF-01，cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,

@@ -6,6 +6,8 @@ import { persistStateAtomic } from './feedback.js';
 
 export const MAIN_CONVERSATION = 'main';
 export const MESSAGE_PAGE_LIMIT = 50;
+// A2：旁聊列表标题上限——与 app/api/tomorrow/conversations（X11）的 CONVO_TITLE_MAX 一致，派生标题不会超长。
+const SIDE_CONVERSATION_TITLE_MAX = 100;
 
 const VERSION = 1;
 const DEFAULT_LIMIT = 20;
@@ -221,6 +223,56 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         missingItems: recovered,
         unresolvedIds,
       };
+    },
+
+    // A2 会话索引收敛（inf 审计 2026-12-08）：messages.json 是「会话是否存在」的唯一真相，
+    // convos.json（X11 旁聊改名/删除）只是标题/时间覆盖层。这里按 actor 派生旁聊会话摘要，
+    // 供 GET /api/tomorrow/conversations 与索引对齐——历史会话不会因索引文件缺行而列表为空（换设备/退出重登找不到）。
+    // 只读；主对话不进列表（UI 固定保留主对话）。标题取第一条未删除的用户原话（≤100 字），没有就退回首条可见消息。
+    sideConversations({ actor } = {}) {
+      if (!validActor(actor)) return fail('messages.invalid_input', 'actor 必须是非空字符串');
+      const current = readState(filePath);
+      if (!current.ok) return current;
+      const atOf = (item) => { const ms = Date.parse(item && item.ts); return Number.isFinite(ms) ? ms : null; };
+      const conversations = [];
+      for (const row of current.state.conversations) {
+        if (row.actor !== actor || row.conversationId === MAIN_CONVERSATION || !row.items.length) continue;
+        const visible = row.items.filter((item) => !isRedacted(item));
+        const firstUser = visible.find((item) => item.role === 'user');
+        const titleSource = firstUser || visible[0] || null;
+        const title = titleSource
+          ? (String(titleSource.text || '').replace(/\s+/g, ' ').trim().slice(0, SIDE_CONVERSATION_TITLE_MAX) || '新旁聊')
+          : '新旁聊';
+        let createdAt = 0;
+        let updatedAt = null;
+        for (const item of row.items) {
+          const ms = atOf(item);
+          if (ms === null) continue;
+          if (!createdAt || ms < createdAt) createdAt = ms;
+          if (!isRedacted(item) && (updatedAt === null || ms > updatedAt)) updatedAt = ms;
+        }
+        conversations.push({ conversationId: row.conversationId, title, createdAt, updatedAt: updatedAt ?? createdAt });
+      }
+      return { ok: true, conversations };
+    },
+
+    // A2：删除旁聊时内容与会话索引一起删（前端删除确认文案承诺「里面聊的内容会一起删掉」）。
+    // 否则列表从 messages 派生会把已删会话又列出来（索引删了、原话还在 = 假删除）。
+    // 主对话不可删；会话不存在返回 removed:false（幂等）。整行删除不改其他会话的序号/增量水位。
+    removeConversation({ actor, conversationId = MAIN_CONVERSATION } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId)) return fail('messages.invalid_input', '会话参数不合法');
+      if (conversationId === MAIN_CONVERSATION) return fail('messages.invalid_input', '主对话不可删除');
+      return withWriteLock(filePath, () => {
+        const current = readState(filePath);
+        if (!current.ok) return current;
+        const index = current.state.conversations.findIndex((row) => row.actor === actor && row.conversationId === conversationId);
+        if (index === -1) return { ok: true, removed: false, items: 0 };
+        const removed = current.state.conversations.splice(index, 1)[0];
+        const persisted = persistStateAtomic(filePath, current.state);
+        return persisted.ok
+          ? { ok: true, removed: true, items: removed.items.length }
+          : fail('messages.storage_error', '消息写入失败');
+      });
     },
   };
 }

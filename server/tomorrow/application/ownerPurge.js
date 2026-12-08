@@ -26,6 +26,9 @@ const jsonDomains = [
  ['x9','TOMORROW_X9_PATH','x9.json'],
  ['ask','TOMORROW_ASK_LOG_PATH','ask-log.json'],
  ['asks','TOMORROW_ASKS_PATH','asks.json'], // 问答卡 v2 提问/回答记录（含用户原话答案），cc 2026-12-06 补
+ // A2 会话索引收敛（inf 审计 2026-12-08）：convos.json 是旁聊标题/删除的会话索引（messages.json 只有内容，
+ // 没有这张表）；此前 purge 清单漏了它，删号后仍残留已删账号的旁聊标题行。
+ ['convos','TOMORROW_CONVOS_PATH','convos.json'],
  ['scene','TOMORROW_SCENE_PATH','scene-state.json'],
  ['x9feed','TOMORROW_X9FEED_PATH','x9feed.json'],
  ['suppression','TOMORROW_SUPPRESSION_PATH','suppression-rules.json'],

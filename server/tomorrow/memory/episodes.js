@@ -25,6 +25,26 @@ export function episodeAllCap(env = process.env) {
   const n = Number(env.TOMORROW_EPISODE_ALL_CAP);
   return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 400000) : EPISODE_ALL_CAP;
 }
+// M2 检索注（gloss）的预热门槛（inf INF-01 修复）：原话总量到多少字才开始逐句写注。
+// 注只进「检索档」的索引（情景原话放不下、或 memory_search 强制走检索档），历史小时用不上；
+// 但若等历史长到放不下才从零写注，之前的话永远没有注。旧门槛 = episodeAllCap/2（默认 30000 字）——
+// 实测真实历史（beta05 232 条/3888 字）永远达不到，messages.json 800 条消息 gloss=0，检索注成了死代码。
+// 改成「提前预热」：默认 3000 字就开始写，跨进检索档时索引里已经有注；同时仍受全量档一半约束
+// （allCap 被调小时门槛跟着提前，与检索档切换保持一致）。TOMORROW_MEMORY_GLOSS_MIN_CHARS 可调（调高省成本）。
+export const EPISODE_GLOSS_MIN_CHARS = 3000;
+export function episodeGlossMinChars(env = process.env) {
+  const n = Number(env.TOMORROW_MEMORY_GLOSS_MIN_CHARS);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 2_000_000) : EPISODE_GLOSS_MIN_CHARS;
+}
+// 写注门槛：min(全量档一半, 预热门槛)。两处入口（glossUtterance / maintainMemory）共用同一口径。
+export function glossGateChars(env = process.env) {
+  return Math.min(episodeAllCap(env) / 2, episodeGlossMinChars(env));
+}
+export function shouldGlossHistory(episodes, env = process.env) {
+  const total = (Array.isArray(episodes) ? episodes : [])
+    .reduce((n, e) => n + String((e && e.text) || '').length, 0);
+  return total >= glossGateChars(env);
+}
 const WINDOW_LIMIT = 30;
 // 近期档：最近说的话不论关键词都带上（Letta 的 recall memory / Mem0 的 recent messages 同一思路）
 export const EPISODE_RECENT_CHARS = 0;
