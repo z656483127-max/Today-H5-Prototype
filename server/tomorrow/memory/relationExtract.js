@@ -18,7 +18,8 @@ export function mentionsPerson(text) {
 export const RELATION_TASK = '「身边的人」：他刚说的话里，如果明确提到了他身边的某个具体的人（家人、伴侣、朋友、同事、老师、医生…），' +
   '记下这个人的名字或他对这人的称呼（name），以及这人和他的关系（relation，用他的说法，如 老婆、女儿、同事、大学室友）。' +
   '例："我老婆王丽下周生日" → {"name":"王丽","relation":"老婆"}；"我妈最近腰疼" → {"name":"妈妈","relation":"妈妈"}；"小李也去" 没说关系 → {"name":"小李","relation":""}。' +
-  '不记：他自己、公众人物/明星/影视角色、泛指的人（"别人""大家""有人"）、假设的人、别人家的亲戚（"同事的老婆"只记同事）。拿不准就不记。';
+  '不记：他自己、公众人物/明星/影视角色、泛指的人（"别人""大家""有人"）、假设的人、别人家的亲戚（"同事的老婆"不记老婆）；' +
+  '没有名字也不是唯一一个的泛称（"和同事聊天""遇到一个老同学""几个朋友"）不记——只有爸妈、老婆老公、女儿这类他只有一个的亲人可以用称呼当名字。拿不准就不记。';
 
 const MAX_RELATIONS = 5;
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\s"'“”「」]/g, '').slice(0, n);
@@ -54,15 +55,24 @@ export function relationEdges(relations) {
 }
 
 /** 图谱边 → 检索用的人物节点：名字 + 关系叫法（作别名）。「我老婆」→ 王丽 */
+// 亲属常见同义叫法：「妈妈」节点也认「我妈/老妈/母亲」（单字「妈」太短不进，检索要求叫法 ≥2 字）
+const KIN_SYNONYMS = [
+  ['妈妈', '我妈', '老妈', '母亲', '妈'], ['爸爸', '我爸', '老爸', '父亲', '爸'], ['哥哥', '我哥', '哥'], ['姐姐', '我姐', '姐'],
+  ['弟弟', '我弟', '弟'], ['妹妹', '我妹', '妹'], ['老婆', '媳妇', '妻子', '爱人'], ['老公', '丈夫', '爱人'], ['女儿', '闺女'],
+  ['爷爷', '我爷爷'], ['奶奶', '我奶奶'], ['外婆', '姥姥'], ['外公', '姥爷'],
+];
+const kinAliases = (w) => { const g = KIN_SYNONYMS.find((x) => x.includes(w)); return g ? g.filter((x) => x !== w) : []; };
+
 export function personNodesFromEdges(edges, actor = '') {
   const map = new Map();
   const add = (n, label) => {
     if (!n || n === '我' || n === actor) return;
     const node = map.get(n) || { name: n, aliases: [] };
     const lb = String(label || '').trim();
-    if (lb && lb !== n && !node.aliases.includes(lb)) node.aliases.push(lb);
+    for (const a of [lb, ...kinAliases(n), ...(lb ? kinAliases(lb) : [])]) if (a && a !== n && !node.aliases.includes(a)) node.aliases.push(a);
     map.set(n, node);
   };
-  for (const e of edges || []) { add(e.to, e.from === '我' ? e.label : ''); add(e.from, ''); }
+  // 只认「我 → 某人」的边：关系页手动建的主题/地点节点（如「工作」「青岛」）不当人物，免得一提就带出一串无关事实
+  for (const e of edges || []) if (e && e.from === '我') add(e.to, e.label);
   return [...map.values()];
 }

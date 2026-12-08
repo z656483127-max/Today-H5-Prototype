@@ -29,7 +29,8 @@ test('解析：去重、去代词、关系同名清空、最多 5 个；层次�
   assert.equal(relationDepth('同事'), 'peripheral'); assert.equal(relationDepth('', '小李'), 'stranger');
   assert.deepEqual(relationEdges([{ name: '王丽', relation: '老婆' }])[0], { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆' });
   assert.deepEqual(personNodesFromEdges([{ from: '我', to: '王丽', label: '老婆' }, { from: '我', to: '王丽', label: '媳妇' }, { from: '小李', to: '青岛' }]),
-    [{ name: '王丽', aliases: ['老婆', '媳妇'] }, { name: '青岛', aliases: [] }, { name: '小李', aliases: [] }]);
+    [{ name: '王丽', aliases: ['老婆', '媳妇', '妻子', '爱人'] }]);
+  assert.ok(personNodesFromEdges([{ from: '我', to: '妈妈', label: '' }])[0].aliases.includes('我妈'), '亲属同义叫法');
 });
 
 test('提示词：关系任务只在 wantRelations 时出现', () => {
@@ -57,4 +58,10 @@ test('检索 1 跳：问「我老婆」捞回写着「王丽」的事实；单�
   assert.deepEqual(r.items.map((x) => x.factId), ['f1']);
   const r2 = retrieveMemory({ facts, userText: '阿姨说的', personNodes: [{ name: '张芳', aliases: ['姨'] }] });
   assert.equal(r2.items.length, 0);
+});
+
+test('检索 1 跳：同一个人多条时按与问句贴近度排、最多 3 条', () => {
+  const facts = ['妈妈住杭州', '妈妈退休了', '妈妈爱跳广场舞', '妈妈血压偏高', '妈妈喜欢兰花'].map((text, i) => ({ factId: 'm' + i, text }));
+  const r = retrieveMemory({ facts, userText: '我妈喜欢什么花', personNodes: personNodesFromEdges([{ from: '我', to: '妈妈', label: '' }]) });
+  assert.equal(r.items[0].factId, 'm4'); assert.ok(r.items.length <= 3);
 });

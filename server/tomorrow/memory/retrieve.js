@@ -45,7 +45,13 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   for (const node of personNodes || []) {
     const keys = [node && node.name, ...((node && node.aliases) || [])].filter((k) => typeof k === 'string' && normKey(k).length >= 2);
     if (!keys.length || !hitsText(keys, text)) continue;
-    push(activeIndexable.filter((f) => hitsText(keys, f.text) || hitsText([f.subjectRef || ''], keys.join(' '))), 'R1-图谱关联人物');
+    // 一个人可能有很多条：和这句话字面更贴的排前（他问「我妈喜欢什么花」，「妈妈喜欢兰花」先于「妈妈住杭州」），最多 3 条，给后面的内容相关留位
+    const bi = (x) => { const t = normKey(x); const o = new Set(); for (let i = 0; i < t.length - 1; i++) o.add(t.slice(i, i + 2)); return o; };
+    const q = bi(text);
+    const score = (f) => { let n = 0; for (const b of bi(f.text)) if (q.has(b)) n++; return n; };
+    const hits = activeIndexable.filter((f) => hitsText(keys, f.text) || hitsText([f.subjectRef || ''], keys.join(' ')))
+      .map((f, i) => [f, score(f), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map((x) => x[0]);
+    push(hits, 'R1-图谱关联人物');
   }
   // R2 回忆/质疑记忆 → 相关主题全部版本
   if (RECALL_PATTERNS.test(text)) {

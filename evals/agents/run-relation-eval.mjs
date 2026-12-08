@@ -32,7 +32,10 @@ const CASES = [
   { id: 'n2', text: '叫我小许就行', want: [] },
   { id: 'n3', text: '要是我有个女儿就好了', want: [] },
   { id: 'n4', text: '大家都说这家店好吃', want: [] },
-  { id: 'n5', text: '我同事的老婆是医生', want: [['同事', '同事']], not: ['老婆', '医生'] },
+  { id: 'n5', text: '我同事的老婆是医生', want: [], not: ['老婆', '医生'] },
+  { id: 'n7', text: '今天和同事聊了会儿养花的事', want: [] },
+  { id: 'n8', text: '早上路上遇到一个老同学，还行吧', want: [] },
+  { id: 'n9', text: '周末和几个朋友去爬山了', want: [] },
   { id: 'n6', text: '电视剧里那个老王太搞笑了', want: [] },
 ];
 const hit = (alts, v) => alts.split('|').some((a) => String(v || '').includes(a));
@@ -58,9 +61,9 @@ for (let k = 0; k < K; k++) {
 }
 
 // 1 跳检索（不调模型）：边 → 节点 → retrieveMemory
-const facts = [{ factId: 'a', text: '王丽喜欢郁金香' }, { factId: 'b', text: '朵朵对芒果过敏' }, { factId: 'c', text: '周明在银行上班' }, { factId: 'd', text: '我喜欢跑步' }];
-const nodes = personNodesFromEdges(relationEdges([{ name: '王丽', relation: '老婆' }, { name: '朵朵', relation: '女儿' }, { name: '周明', relation: '老公' }]));
-const HOP = [['我老婆喜欢什么花', 'a'], ['给女儿买水果要注意什么', 'b'], ['我老公做什么工作的', 'c']];
+const facts = [{ factId: 'a', text: '王丽喜欢郁金香' }, { factId: 'b', text: '朵朵对芒果过敏' }, { factId: 'c', text: '周明在银行上班' }, { factId: 'd', text: '我喜欢跑步' }, { factId: 'e', text: '妈妈血压偏高，在吃降压药' }];
+const nodes = personNodesFromEdges(relationEdges([{ name: '王丽', relation: '老婆' }, { name: '朵朵', relation: '女儿' }, { name: '周明', relation: '老公' }, { name: '妈妈', relation: '' }]));
+const HOP = [['我老婆喜欢什么花', 'a'], ['给女儿买水果要注意什么', 'b'], ['我老公做什么工作的', 'c'], ['我妈身体怎么样', 'e']];
 const hop = HOP.map(([q, id]) => { const ids = retrieveMemory({ facts, userText: q, personNodes: nodes }).items.map((x) => x.factId); const base = retrieveMemory({ facts, userText: q, personNodes: [] }).items.map((x) => x.factId); return { q, ok: ids.includes(id) && !ids.includes('d'), base: base.includes(id) }; });
 
 const pass = rows.filter((r) => r.ok).length;
