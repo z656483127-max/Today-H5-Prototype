@@ -24,6 +24,7 @@ import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { listTasks } from '@/server/tomorrow/application/tasks';
 import { listPrefs } from '@/server/tomorrow/application/preferences';
 import { agentTaskService } from '@/server/tomorrow/application/agentTasks';
+import { createRelationStore } from '@/server/tomorrow/application/relations';
 import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { businessDayKey } from '@/server/tomorrow/businessDay.js';
@@ -139,6 +140,13 @@ function collectCards(actor, now = Date.now()) {
   return result;
 }
 
+// 关系图谱（B3 起会随聊天自动长出他身边的人与关系叫法，属于他的个人数据，cc 2026-12-08 补进导出）
+function collectRelations(actor) {
+  const r = createRelationStore().grouped(actor);
+  if (!r || !r.ok) throw Object.assign(new Error('relations unavailable'), { code: r && r.code });
+  return Object.values(r.groups).flat().map(({ actor: _a, ...e }) => e);
+}
+
 function cardCount(cards) {
   return (cards.days || []).reduce((n, day) => n + (day.items?.length || 0) + (day.hidden?.length || 0), 0);
 }
@@ -152,19 +160,21 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const preferences = listPrefs(storeForOwner(actor), actor);
   const cards = collectCards(actor, now);
   const agentTasks = collectAgentTasks(actor);
+  const relations = collectRelations(actor);
   return {
     object: EXPORT_OBJECT,
     schemaVersion: EXPORT_SCHEMA_VERSION,
     generatedAt,
     ownerId: actor,
     scope: 'self',
-    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引、后台任务；不含其他账号数据、密钥与聊天原文。',
+    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引、后台任务、关系图谱；不含其他账号数据、密钥与聊天原文。',
     sources: {
       memory: 'memory.json（记忆事实/版本历史/画像）',
       tasks: 'app.sqlite tasks（任务投影）',
       preferences: '显式偏好库',
       cards: 'tck/index.json（卡片索引，保留 30 天）',
       agentTasks: 'agent-tasks.json（后台任务：说明/状态/过程步骤/结果，每人保留最近 50 条）',
+      relations: 'relations.json（关系图谱：身边的人、关系叫法、强度）',
     },
     counts: {
       memory: memory.facts.length,
@@ -173,12 +183,14 @@ export function collectOwnerExport(actor, now = Date.now()) {
       preferences: preferences.length,
       cards: cardCount(cards),
       agentTasks: agentTasks.length,
+      relations: relations.length,
     },
     memory,
     tasks,
     preferences,
     cards,
     agentTasks,
+    relations,
   };
 }
 

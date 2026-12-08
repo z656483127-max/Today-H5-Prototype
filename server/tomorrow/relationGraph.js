@@ -19,6 +19,7 @@ export function validEdgeInput(b) {
   if (!normalizeNode(b.from) || !normalizeNode(b.to) || b.from.length > 200 || b.to.length > 200) return false;
   if (!RELATION_KINDS.includes(b.kind) || !RELATION_DEPTHS.includes(b.depth)) return false;
   if (b.strength !== undefined && (!Number.isFinite(b.strength) || b.strength <= 0)) return false;
+  if (b.label !== undefined && (typeof b.label !== 'string' || b.label.length > 20)) return false;
   return true;
 }
 
@@ -103,9 +104,10 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         if (old) {
           old.strength = Math.round((old.strength + inc) * 1000) / 1000;
           old.updatedAt = now();
+          if (b.label) old.label = b.label.trim(); // B3：关系叫法（他最新的说法为准）
           return { ok: true, edge: { ...old }, created: false };
         }
-        const edge = { id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: Math.round(inc * 1000) / 1000, updatedAt: now() };
+        const edge = { id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: Math.round(inc * 1000) / 1000, updatedAt: now(), ...(b.label ? { label: b.label.trim() } : {}) };
         s.edges.push(edge);
         return { ok: true, edge: { ...edge }, created: true };
       });

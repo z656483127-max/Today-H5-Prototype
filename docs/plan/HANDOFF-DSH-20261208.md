@@ -1,5 +1,7 @@
 # 交接给 DSH（2026-12-08，cc 额度用尽前）
 
+> **最新全量交接见 `HANDOFF-DSH-FULL-20261208.md`**（本文件保留为分项细节）。
+
 master @ 本文件所在提交。A2 已完成；cc 回来后从 A3/B0/C1 接着做；以下 DSH 可先推进。
 
 ## 1. 已完成（不用动）
@@ -32,3 +34,8 @@ master @ 本文件所在提交。A2 已完成；cc 回来后从 A3/B0/C1 接着�
 - web-fetch 按 charset 解码（gbk/gb2312 站不再乱码）。
 - 影子作业节流：没信号/输入没变不调模型，线上影子日志条数会明显少于「人数×每 5 分钟」，属正常；作业结果 `skipped: no_signal|unchanged`。
 - B0/B1 向量测量工具已提交，等 DashScope key 再跑。详见 ENGINEERING-LIST「复盘」节。
+
+## 6. 图谱 B3/B4（cc 2026-12-08 晚）
+- 新开关 `TOMORROW_RELATION_EXTRACT`（默认 0）：记忆维护同一次调用里抽「身边的人 + 关系叫法」写图谱；检索按名字/叫法 1 跳带出相关事实。
+- 测评：`node evals/agents/run-relation-eval.mjs --k=2` → 32/32、误连 0、1 跳 3/3（基线 0/3）。
+- 请 DSH：开开关跑 R1/R2 确认不退 → 线上开；看一周关系页自动长出的人是否靠谱。详见 ENGINEERING-LIST「B0 归因结论 + B3/B4 落地」。

@@ -110,6 +110,7 @@
     "server/tomorrow/memory-gloss.test.mjs",
     "server/tomorrow/memory-summary.test.mjs",
     "server/tomorrow/memory-maintenance.test.mjs",
+    "server/tomorrow/relation-grow.test.mjs",
     "server/tomorrow/memory-inline.test.mjs",
     "server/tomorrow/memory-search-tool.test.mjs",
     "server/tomorrow/memory-summary-edit.test.mjs",

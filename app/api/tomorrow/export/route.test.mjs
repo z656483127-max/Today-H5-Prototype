@@ -28,6 +28,7 @@ Object.assign(process.env, {
   P5_STORE_PATH: path.join(data, 'p5.sqlite'),
   TOMORROW_AUTHN_DB: path.join(data, 'authn.sqlite'),
   TOMORROW_MEMORY_PATH: path.join(data, 'memory.json'),
+  TOMORROW_RELATIONS_PATH: path.join(data, 'relations.json'),
   TOMORROW_STATE_PATH: path.join(data, 'state.json'),
   TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK: '1',
   TOMORROW_AUTHN_ENABLED: '0',
@@ -255,4 +256,17 @@ test('AUTHN-1 双账号各自导出只含本人数据，互不泄露', async () 
   } finally {
     delete process.env.TOMORROW_AUTHN_ENABLED;
   }
+});
+
+test('关系图谱进导出：只本人、去掉 actor 字段、计数自洽（B3 自动生长后属个人数据，cc 2026-12-08）', async () => {
+  const { createRelationStore } = await import('@/server/tomorrow/application/relations');
+  const rs = createRelationStore();
+  rs.upsert('rel-owner', { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆' });
+  rs.upsert('rel-other', { from: '我', to: '别人家', kind: 'fact', depth: 'core' });
+  const out = exportRoute.collectOwnerExport('rel-owner');
+  assert.equal(out.counts.relations, 1);
+  assert.equal(out.relations[0].to, '王丽'); assert.equal(out.relations[0].label, '老婆');
+  assert.equal(out.relations[0].actor, undefined);
+  assert.ok(!JSON.stringify(out).includes('别人家'));
+  assert.match(out.sources.relations, /relations\.json/);
 });

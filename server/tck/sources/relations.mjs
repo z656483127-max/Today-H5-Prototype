@@ -25,7 +25,7 @@ function textOf(edge) {
   const depth = DEPTH_LABEL[edge.depth] || String(edge.depth ?? '');
   const strength = Number.isFinite(edge.strength) ? '强度 ' + Math.round(edge.strength * 100) / 100 : '';
   return ([edge.from, edge.to].filter((part) => part && String(part).trim()).join(' → ')
-    + '（' + [kind, depth, strength].filter(Boolean).join(' · ') + '）').slice(0, FACT_TEXT_MAX);
+    + '（' + [edge.label ? String(edge.label).slice(0, 20) : '', kind, depth, strength].filter(Boolean).join(' · ') + '）').slice(0, FACT_TEXT_MAX);
 }
 
 function occurredAtOf(edge, now) {

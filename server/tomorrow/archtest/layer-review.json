@@ -1421,6 +1421,13 @@
     "evidence": "const MAX_RECENT = 8;"
   },
   {
+    "file": "server/tomorrow/memory/relationExtract.js",
+    "layer": "shared-contract",
+    "responsibility": "B3/B4 图谱自动生长纯函数：提到身边的人的闸门、关系抽取任务文案与解析、关系→层次、边→检索人物节点（名字+关系叫法）",
+    "evidenceLine": 24,
+    "evidence": "const MAX_RELATIONS = 5;"
+  },
+  {
     "file": "server/tomorrow/memory/summary.js",
     "layer": "shared-contract",
     "responsibility": "M3 画像纯函数：挑进画像的事实、拼提示词、只认清单内编号且每段要有依据",
@@ -1466,7 +1473,7 @@
     "file": "server/tomorrow/kernel/jobs.js",
     "layer": "shared-contract",
     "responsibility": "调度内核作业登记表：每种后台/定时/按需作业的角色、车道、优先级、是否调模型、开关、写权限与入口文件（archtest 双向核对）",
-    "evidenceLine": 29,
+    "evidenceLine": 30,
     "evidence": "export const JOBS = Object.freeze({"
   },
   {
@@ -1480,7 +1487,7 @@
     "file": "server/tomorrow/memory/maintenance.js",
     "layer": "shared-contract",
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
-    "evidenceLine": 9,
+    "evidenceLine": 10,
     "evidence": "const MAX_RECENT = 8;"
   },
   {

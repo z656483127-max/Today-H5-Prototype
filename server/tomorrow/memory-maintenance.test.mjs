@@ -26,7 +26,7 @@ test('提示词：只含需要的任务；输出形状随任务变', () => {
   const g = maintenancePrompt({ text: '17号回来', wantGloss: true });
   assert.doesNotMatch(g[0].content, /过时/); assert.doesNotMatch(g[1].content, /记忆条目/);
   assert.deepEqual(parseMaintenance({ outdated: [{ id: 'm1', reason: 'r' }, { id: 'm5' }], gloss: ' 成都 返程 ' }, [{ factId: 'A' }]),
-    { outdated: [{ factId: 'A', reason: 'r' }], gloss: '成都 返程', labels: [], review: [] });
+    { outdated: [{ factId: 'A', reason: 'r' }], gloss: '成都 返程', labels: [], review: [], relations: [] });
   assert.equal(glossBackfillPerTurn({}), 1);
 });
 
