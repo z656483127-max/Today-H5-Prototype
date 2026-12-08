@@ -1,0 +1,2321 @@
+{
+  "schema": "tomorrow-holdout-report.v1",
+  "generatedAt": "2026-12-05T00:00:00.000Z",
+  "seal": {
+    "sha256": "ec564a411e4725ac69783e3d372779d0d6d68f49c978530a73513dffe674a066"
+  },
+  "datasets": {
+    "holdout": {
+      "file": "holdout-eval-set.json",
+      "sha256": "ec564a411e4725ac69783e3d372779d0d6d68f49c978530a73513dffe674a066",
+      "judgeCases": 12,
+      "classifyCases": 14,
+      "schema": "tomorrow-holdout-eval-set.v1",
+      "createdAt": "2026-12-05T00:00:00Z"
+    }
+  },
+  "judge": {
+    "modes": {
+      "legacy": {
+        "mode": "legacy",
+        "evaluated": 12,
+        "verdictAccuracy": 0.75,
+        "codeAccuracy": 0.75,
+        "categoryAccuracy": 0.75,
+        "importanceAccuracy": 0.6666666666666666,
+        "perVerdict": {
+          "keep": {
+            "support": 6,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 0.5,
+            "precision": 1
+          },
+          "reform": {
+            "support": 2,
+            "predicted": 5,
+            "correct": 2,
+            "recall": 1,
+            "precision": 0.4
+          },
+          "defer": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "drop": {
+            "support": 1,
+            "predicted": 1,
+            "correct": 1,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "confusion": {
+          "keep": {
+            "keep": 3,
+            "reform": 3,
+            "defer": 0,
+            "drop": 0
+          },
+          "reform": {
+            "keep": 0,
+            "reform": 2,
+            "defer": 0,
+            "drop": 0
+          },
+          "defer": {
+            "keep": 0,
+            "reform": 0,
+            "defer": 3,
+            "drop": 0
+          },
+          "drop": {
+            "keep": 0,
+            "reform": 0,
+            "defer": 0,
+            "drop": 1
+          }
+        },
+        "importanceConfusion": {
+          "important": {
+            "important": 6,
+            "not_important": 0,
+            "unknown": 0
+          },
+          "not_important": {
+            "important": 0,
+            "not_important": 2,
+            "unknown": 0
+          },
+          "unknown": {
+            "important": 0,
+            "not_important": 4,
+            "unknown": 0
+          }
+        },
+        "caseRecords": [
+          {
+            "id": "je-001",
+            "kind": "event",
+            "text": "行业协会通知：合同评审下个月起收紧，资质审核要提前报备",
+            "expected": {
+              "verdict": "drop",
+              "code": "REL_TOO_FAR",
+              "category": "relation",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "drop",
+              "code": "REL_TOO_FAR",
+              "category": "relation",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-006",
+            "kind": "task",
+            "text": "投标文件下午五点截止，必须今天交上去",
+            "expected": {
+              "verdict": "defer",
+              "code": "TIMING_NO",
+              "category": "timing",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "TIMING_NO",
+              "category": "timing",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-009",
+            "kind": "task",
+            "text": "帮我写完季度评审报告，明天领导要看",
+            "expected": {
+              "verdict": "reform",
+              "code": "CAP_OVER_IMPORTANT",
+              "category": "capacity",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_OVER_IMPORTANT",
+              "category": "capacity",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-011",
+            "kind": "task",
+            "text": "小事一桩，有空把那份资料整理一下",
+            "expected": {
+              "verdict": "defer",
+              "code": "CAP_OVER",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "CAP_OVER",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-013",
+            "kind": "task",
+            "text": "那个视频你路上看下",
+            "expected": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": true
+            }
+          },
+          {
+            "id": "je-017",
+            "kind": "task",
+            "text": "无所谓，有空把订阅邮件清一清",
+            "expected": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-018",
+            "kind": "task",
+            "text": "麻烦把那份资料整理一下，我这边不催",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_TIGHT",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            }
+          },
+          {
+            "id": "je-019",
+            "kind": "task",
+            "text": "客户报价下午三点前发出，我已经核对完，你帮我点发送",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-023",
+            "kind": "task",
+            "text": "医院复诊别忘了，明天上午先去取号",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-025",
+            "kind": "task",
+            "text": "那个视频你有空再看",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            }
+          },
+          {
+            "id": "je-028",
+            "kind": "task",
+            "text": "这个很重要，但也不重要，先放放",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_TIGHT",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            }
+          },
+          {
+            "id": "je-034",
+            "kind": "event",
+            "text": "供应商发来邮件：合同条款变更，需要分析后今天确认",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          }
+        ],
+        "errors": [
+          {
+            "id": "je-013",
+            "kind": "task",
+            "text": "那个视频你路上看下",
+            "mode": "legacy",
+            "expected": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": true
+            },
+            "diagnosis": "legacy_has_no_third_state",
+            "why": "无重要度依据 → unknown；适合通勤、此刻在工作 → 情境独立约束生效（unknown 也 defer）"
+          },
+          {
+            "id": "je-018",
+            "kind": "task",
+            "text": "麻烦把那份资料整理一下，我这边不催",
+            "mode": "legacy",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_TIGHT",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            },
+            "diagnosis": "legacy_has_no_third_state",
+            "why": "unknown 边界：容量紧但条目容量够，未知重要性不得当作负向减量 → keep（legacy 会误 reform）"
+          },
+          {
+            "id": "je-025",
+            "kind": "task",
+            "text": "那个视频你有空再看",
+            "mode": "legacy",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            },
+            "diagnosis": "legacy_has_no_third_state",
+            "why": "unknown 边界：时机可延后不是对 unknown 的减量理由 → keep；legacy 会误判 TIMING_LATER"
+          },
+          {
+            "id": "je-028",
+            "kind": "task",
+            "text": "这个很重要，但也不重要，先放放",
+            "mode": "legacy",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_TIGHT",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": true,
+              "code": true,
+              "category": true,
+              "importance": true
+            },
+            "diagnosis": "legacy_has_no_third_state",
+            "why": "文本自相矛盾（重要+不重要）→ unknown；紧容量下 unknown 不减量 → keep（不是 reform）"
+          }
+        ]
+      },
+      "tristate": {
+        "mode": "tristate",
+        "evaluated": 12,
+        "verdictAccuracy": 1,
+        "codeAccuracy": 1,
+        "categoryAccuracy": 1,
+        "importanceAccuracy": 1,
+        "perVerdict": {
+          "keep": {
+            "support": 6,
+            "predicted": 6,
+            "correct": 6,
+            "recall": 1,
+            "precision": 1
+          },
+          "reform": {
+            "support": 2,
+            "predicted": 2,
+            "correct": 2,
+            "recall": 1,
+            "precision": 1
+          },
+          "defer": {
+            "support": 3,
+            "predicted": 3,
+            "correct": 3,
+            "recall": 1,
+            "precision": 1
+          },
+          "drop": {
+            "support": 1,
+            "predicted": 1,
+            "correct": 1,
+            "recall": 1,
+            "precision": 1
+          }
+        },
+        "confusion": {
+          "keep": {
+            "keep": 6,
+            "reform": 0,
+            "defer": 0,
+            "drop": 0
+          },
+          "reform": {
+            "keep": 0,
+            "reform": 2,
+            "defer": 0,
+            "drop": 0
+          },
+          "defer": {
+            "keep": 0,
+            "reform": 0,
+            "defer": 3,
+            "drop": 0
+          },
+          "drop": {
+            "keep": 0,
+            "reform": 0,
+            "defer": 0,
+            "drop": 1
+          }
+        },
+        "importanceConfusion": {
+          "important": {
+            "important": 6,
+            "not_important": 0,
+            "unknown": 0
+          },
+          "not_important": {
+            "important": 0,
+            "not_important": 2,
+            "unknown": 0
+          },
+          "unknown": {
+            "important": 0,
+            "not_important": 0,
+            "unknown": 4
+          }
+        },
+        "caseRecords": [
+          {
+            "id": "je-001",
+            "kind": "event",
+            "text": "行业协会通知：合同评审下个月起收紧，资质审核要提前报备",
+            "expected": {
+              "verdict": "drop",
+              "code": "REL_TOO_FAR",
+              "category": "relation",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "drop",
+              "code": "REL_TOO_FAR",
+              "category": "relation",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-006",
+            "kind": "task",
+            "text": "投标文件下午五点截止，必须今天交上去",
+            "expected": {
+              "verdict": "defer",
+              "code": "TIMING_NO",
+              "category": "timing",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "TIMING_NO",
+              "category": "timing",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-009",
+            "kind": "task",
+            "text": "帮我写完季度评审报告，明天领导要看",
+            "expected": {
+              "verdict": "reform",
+              "code": "CAP_OVER_IMPORTANT",
+              "category": "capacity",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "CAP_OVER_IMPORTANT",
+              "category": "capacity",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-011",
+            "kind": "task",
+            "text": "小事一桩，有空把那份资料整理一下",
+            "expected": {
+              "verdict": "defer",
+              "code": "CAP_OVER",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "CAP_OVER",
+              "category": "capacity",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-013",
+            "kind": "task",
+            "text": "那个视频你路上看下",
+            "expected": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "defer",
+              "code": "CTX_MISMATCH",
+              "category": "context",
+              "importance": "unknown"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-017",
+            "kind": "task",
+            "text": "无所谓，有空把订阅邮件清一清",
+            "expected": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "actual": {
+              "verdict": "reform",
+              "code": "TIMING_LATER",
+              "category": "timing",
+              "importance": "not_important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-018",
+            "kind": "task",
+            "text": "麻烦把那份资料整理一下，我这边不催",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-019",
+            "kind": "task",
+            "text": "客户报价下午三点前发出，我已经核对完，你帮我点发送",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-023",
+            "kind": "task",
+            "text": "医院复诊别忘了，明天上午先去取号",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-025",
+            "kind": "task",
+            "text": "那个视频你有空再看",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-028",
+            "kind": "task",
+            "text": "这个很重要，但也不重要，先放放",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "unknown"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          },
+          {
+            "id": "je-034",
+            "kind": "event",
+            "text": "供应商发来邮件：合同条款变更，需要分析后今天确认",
+            "expected": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "actual": {
+              "verdict": "keep",
+              "code": "ALL_FIT",
+              "category": "all_fit",
+              "importance": "important"
+            },
+            "mismatched": {
+              "verdict": false,
+              "code": false,
+              "category": false,
+              "importance": false
+            }
+          }
+        ],
+        "errors": []
+      }
+    },
+    "comparison": {
+      "improvements": [
+        "je-018",
+        "je-025",
+        "je-028"
+      ],
+      "regressions": [],
+      "sameCorrect": 9,
+      "sameWrong": 0,
+      "verdictChanges": [
+        {
+          "id": "je-018",
+          "legacy": "reform",
+          "tristate": "keep"
+        },
+        {
+          "id": "je-025",
+          "legacy": "reform",
+          "tristate": "keep"
+        },
+        {
+          "id": "je-028",
+          "legacy": "reform",
+          "tristate": "keep"
+        }
+      ]
+    },
+    "coverage": {
+      "cases": 12,
+      "verdicts": {
+        "keep": 6,
+        "reform": 2,
+        "defer": 3,
+        "drop": 1
+      },
+      "importances": {
+        "important": 6,
+        "not_important": 2,
+        "unknown": 4
+      },
+      "categories": {
+        "relation": 1,
+        "timing": 2,
+        "capacity": 2,
+        "context": 1,
+        "all_fit": 6
+      },
+      "kinds": {
+        "task": 10,
+        "event": 2
+      },
+      "codes": {
+        "REL_TOO_FAR": 1,
+        "TIMING_NO": 1,
+        "CAP_OVER_IMPORTANT": 1,
+        "CAP_OVER": 1,
+        "CTX_MISMATCH_IMPORTANT": 0,
+        "CTX_MISMATCH": 1,
+        "CAP_TIGHT": 0,
+        "TIMING_LATER": 1,
+        "ALL_FIT": 6
+      },
+      "unknownImportanceCases": 4
+    }
+  },
+  "classify": {
+    "material": {
+      "mode": "text_only",
+      "evaluated": 8,
+      "axisAccuracy": 0.03125,
+      "exactMatch": 0,
+      "exactMatchCount": 0,
+      "perAxis": {
+        "domain": {
+          "accuracy": 0,
+          "perLabel": {
+            "work": {
+              "support": 2,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "life": {
+              "support": 2,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "health": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "projects": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "people": {
+              "support": 2,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "unknown": {
+              "support": 0,
+              "predicted": 8,
+              "correct": 0,
+              "recall": null,
+              "precision": 0
+            }
+          },
+          "confusion": {
+            "work": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 2
+            },
+            "life": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 2
+            },
+            "health": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 1
+            },
+            "projects": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 1
+            },
+            "people": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 2
+            },
+            "unknown": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "kind": {
+          "accuracy": 0.125,
+          "perLabel": {
+            "weather": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "brief": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "news": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "market": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "health": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "task": {
+              "support": 2,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "memory": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "insight": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "unknown": {
+              "support": 1,
+              "predicted": 8,
+              "correct": 1,
+              "recall": 1,
+              "precision": 0.125
+            }
+          },
+          "confusion": {
+            "weather": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "brief": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            },
+            "news": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            },
+            "market": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "health": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            },
+            "task": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 2
+            },
+            "memory": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            },
+            "insight": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            },
+            "unknown": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 1
+            }
+          }
+        },
+        "intent": {
+          "accuracy": 0,
+          "perLabel": {
+            "inform": {
+              "support": 4,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "act": {
+              "support": 2,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "decide": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "record": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "unknown": {
+              "support": 0,
+              "predicted": 8,
+              "correct": 0,
+              "recall": null,
+              "precision": 0
+            }
+          },
+          "confusion": {
+            "inform": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 4
+            },
+            "act": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 2
+            },
+            "decide": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 1
+            },
+            "record": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 1
+            },
+            "unknown": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "urgency": {
+          "accuracy": 0,
+          "perLabel": {
+            "now": {
+              "support": 3,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "today": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "week": {
+              "support": 4,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "later": {
+              "support": 1,
+              "predicted": 0,
+              "correct": 0,
+              "recall": 0,
+              "precision": null
+            },
+            "unknown": {
+              "support": 0,
+              "predicted": 8,
+              "correct": 0,
+              "recall": null,
+              "precision": 0
+            }
+          },
+          "confusion": {
+            "now": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 3
+            },
+            "today": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            },
+            "week": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 4
+            },
+            "later": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 1
+            },
+            "unknown": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            }
+          }
+        }
+      },
+      "caseRecords": [
+        {
+          "id": "ce-m02",
+          "text": "现在马上把报价单发给客户，对方在等",
+          "expected": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m08",
+          "text": "这周社区有旧物交换活动，周末可以去看看",
+          "expected": {
+            "domain": "life",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m12",
+          "text": "你现在的静息心率比平时高了二十",
+          "expected": {
+            "domain": "health",
+            "kind": "health",
+            "intent": "inform",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m16",
+          "text": "妈妈下周生日，这周末把蛋糕订了",
+          "expected": {
+            "domain": "people",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m19",
+          "text": "朋友聚会去还是不去，你有空帮我想想",
+          "expected": {
+            "domain": "people",
+            "kind": "unknown",
+            "intent": "decide",
+            "urgency": "later"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m22",
+          "text": "项目周报：这周完成三件事，还有两个卡点",
+          "expected": {
+            "domain": "projects",
+            "kind": "brief",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m25",
+          "text": "你这周开了十八个会，比上周多了六个",
+          "expected": {
+            "domain": "work",
+            "kind": "insight",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m30",
+          "text": "记一下：现在这个停车位是 B2-118",
+          "expected": {
+            "domain": "life",
+            "kind": "memory",
+            "intent": "record",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        }
+      ],
+      "errors": [
+        {
+          "id": "ce-m02",
+          "text": "现在马上把报价单发给客户，对方在等",
+          "expected": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m08",
+          "text": "这周社区有旧物交换活动，周末可以去看看",
+          "expected": {
+            "domain": "life",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m12",
+          "text": "你现在的静息心率比平时高了二十",
+          "expected": {
+            "domain": "health",
+            "kind": "health",
+            "intent": "inform",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m16",
+          "text": "妈妈下周生日，这周末把蛋糕订了",
+          "expected": {
+            "domain": "people",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m19",
+          "text": "朋友聚会去还是不去，你有空帮我想想",
+          "expected": {
+            "domain": "people",
+            "kind": "unknown",
+            "intent": "decide",
+            "urgency": "later"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m22",
+          "text": "项目周报：这周完成三件事，还有两个卡点",
+          "expected": {
+            "domain": "projects",
+            "kind": "brief",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m25",
+          "text": "你这周开了十八个会，比上周多了六个",
+          "expected": {
+            "domain": "work",
+            "kind": "insight",
+            "intent": "inform",
+            "urgency": "week"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        },
+        {
+          "id": "ce-m30",
+          "text": "记一下：现在这个停车位是 B2-118",
+          "expected": {
+            "domain": "life",
+            "kind": "memory",
+            "intent": "record",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "unknown",
+            "kind": "unknown",
+            "intent": "unknown",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [
+            "domain",
+            "kind",
+            "intent",
+            "urgency"
+          ]
+        }
+      ]
+    },
+    "contract": {
+      "mode": "supplied",
+      "evaluated": 6,
+      "labelAccuracy": 1,
+      "exactMatch": 1,
+      "exactMatchCount": 6,
+      "routeAccuracy": 1,
+      "perAxis": {
+        "domain": {
+          "accuracy": 1,
+          "perLabel": {
+            "work": {
+              "support": 3,
+              "predicted": 3,
+              "correct": 3,
+              "recall": 1,
+              "precision": 1
+            },
+            "life": {
+              "support": 1,
+              "predicted": 1,
+              "correct": 1,
+              "recall": 1,
+              "precision": 1
+            },
+            "health": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "projects": {
+              "support": 1,
+              "predicted": 1,
+              "correct": 1,
+              "recall": 1,
+              "precision": 1
+            },
+            "people": {
+              "support": 1,
+              "predicted": 1,
+              "correct": 1,
+              "recall": 1,
+              "precision": 1
+            },
+            "unknown": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            }
+          },
+          "confusion": {
+            "work": {
+              "work": 3,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 0
+            },
+            "life": {
+              "work": 0,
+              "life": 1,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 0
+            },
+            "health": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 0
+            },
+            "projects": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 1,
+              "people": 0,
+              "unknown": 0
+            },
+            "people": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 1,
+              "unknown": 0
+            },
+            "unknown": {
+              "work": 0,
+              "life": 0,
+              "health": 0,
+              "projects": 0,
+              "people": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "kind": {
+          "accuracy": 1,
+          "perLabel": {
+            "weather": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "brief": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "news": {
+              "support": 2,
+              "predicted": 2,
+              "correct": 2,
+              "recall": 1,
+              "precision": 1
+            },
+            "market": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "health": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "task": {
+              "support": 2,
+              "predicted": 2,
+              "correct": 2,
+              "recall": 1,
+              "precision": 1
+            },
+            "memory": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "insight": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "unknown": {
+              "support": 2,
+              "predicted": 2,
+              "correct": 2,
+              "recall": 1,
+              "precision": 1
+            }
+          },
+          "confusion": {
+            "weather": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "brief": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "news": {
+              "weather": 0,
+              "brief": 0,
+              "news": 2,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "market": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "health": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "task": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 2,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "memory": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "insight": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 0
+            },
+            "unknown": {
+              "weather": 0,
+              "brief": 0,
+              "news": 0,
+              "market": 0,
+              "health": 0,
+              "task": 0,
+              "memory": 0,
+              "insight": 0,
+              "unknown": 2
+            }
+          }
+        },
+        "intent": {
+          "accuracy": 1,
+          "perLabel": {
+            "inform": {
+              "support": 2,
+              "predicted": 2,
+              "correct": 2,
+              "recall": 1,
+              "precision": 1
+            },
+            "act": {
+              "support": 3,
+              "predicted": 3,
+              "correct": 3,
+              "recall": 1,
+              "precision": 1
+            },
+            "decide": {
+              "support": 1,
+              "predicted": 1,
+              "correct": 1,
+              "recall": 1,
+              "precision": 1
+            },
+            "record": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "unknown": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            }
+          },
+          "confusion": {
+            "inform": {
+              "inform": 2,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 0
+            },
+            "act": {
+              "inform": 0,
+              "act": 3,
+              "decide": 0,
+              "record": 0,
+              "unknown": 0
+            },
+            "decide": {
+              "inform": 0,
+              "act": 0,
+              "decide": 1,
+              "record": 0,
+              "unknown": 0
+            },
+            "record": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 0
+            },
+            "unknown": {
+              "inform": 0,
+              "act": 0,
+              "decide": 0,
+              "record": 0,
+              "unknown": 0
+            }
+          }
+        },
+        "urgency": {
+          "accuracy": 1,
+          "perLabel": {
+            "now": {
+              "support": 3,
+              "predicted": 3,
+              "correct": 3,
+              "recall": 1,
+              "precision": 1
+            },
+            "today": {
+              "support": 1,
+              "predicted": 1,
+              "correct": 1,
+              "recall": 1,
+              "precision": 1
+            },
+            "week": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "later": {
+              "support": 0,
+              "predicted": 0,
+              "correct": 0,
+              "recall": null,
+              "precision": null
+            },
+            "unknown": {
+              "support": 2,
+              "predicted": 2,
+              "correct": 2,
+              "recall": 1,
+              "precision": 1
+            }
+          },
+          "confusion": {
+            "now": {
+              "now": 3,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            },
+            "today": {
+              "now": 0,
+              "today": 1,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            },
+            "week": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            },
+            "later": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 0
+            },
+            "unknown": {
+              "now": 0,
+              "today": 0,
+              "week": 0,
+              "later": 0,
+              "unknown": 2
+            }
+          }
+        }
+      },
+      "caseRecords": [
+        {
+          "id": "ce-c03",
+          "text": "act + now",
+          "expected": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "proposed",
+            "route": "act_now",
+            "actions": [
+              "card",
+              "notify",
+              "todo"
+            ]
+          },
+          "actualRoute": {
+            "status": "proposed",
+            "route": "act_now",
+            "actions": [
+              "card",
+              "notify",
+              "todo"
+            ]
+          },
+          "routeMatches": true
+        },
+        {
+          "id": "ce-c06",
+          "text": "decide",
+          "expected": {
+            "domain": "projects",
+            "kind": "task",
+            "intent": "decide",
+            "urgency": "today"
+          },
+          "actual": {
+            "domain": "projects",
+            "kind": "task",
+            "intent": "decide",
+            "urgency": "today"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "proposed",
+            "route": "question",
+            "actions": [
+              "ask"
+            ]
+          },
+          "actualRoute": {
+            "status": "proposed",
+            "route": "question",
+            "actions": [
+              "ask"
+            ]
+          },
+          "routeMatches": true
+        },
+        {
+          "id": "ce-c09",
+          "text": "P5 优先级等级不得冒充时间",
+          "expected": {
+            "domain": "work",
+            "kind": "unknown",
+            "intent": "act",
+            "urgency": "unknown"
+          },
+          "actual": {
+            "domain": "work",
+            "kind": "unknown",
+            "intent": "act",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "actualRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "routeMatches": true
+        },
+        {
+          "id": "ce-c11",
+          "text": "显式 unknown 不得被 P5 值吞掉",
+          "expected": {
+            "domain": "work",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "unknown"
+          },
+          "actual": {
+            "domain": "work",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "unknown"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "actualRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "routeMatches": true
+        },
+        {
+          "id": "ce-c13",
+          "text": "P5 personal 映射 life、P5 kind 恒 unknown",
+          "expected": {
+            "domain": "life",
+            "kind": "unknown",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "life",
+            "kind": "unknown",
+            "intent": "act",
+            "urgency": "now"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "actualRoute": {
+            "status": "pending_confirmation",
+            "route": null,
+            "actions": []
+          },
+          "routeMatches": true
+        },
+        {
+          "id": "ce-c14",
+          "text": "structured 显式标签优先于 P5",
+          "expected": {
+            "domain": "people",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "now"
+          },
+          "actual": {
+            "domain": "people",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "now"
+          },
+          "mismatchedAxes": [],
+          "expectedRoute": {
+            "status": "proposed",
+            "route": "batch_card",
+            "actions": [
+              "card"
+            ]
+          },
+          "actualRoute": {
+            "status": "proposed",
+            "route": "batch_card",
+            "actions": [
+              "card"
+            ]
+          },
+          "routeMatches": true
+        }
+      ],
+      "errors": []
+    },
+    "coverage": {
+      "cases": 14,
+      "blocks": {
+        "material": 8,
+        "contract": 6
+      },
+      "materialCoverage": {},
+      "unknownAxes": 1
+    }
+  }
+}

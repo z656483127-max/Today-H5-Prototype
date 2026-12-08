@@ -1,0 +1,539 @@
+{
+  "file": "D:\\todaycap\\r1-baseline\\wt\\evals\\memory\\cases.json",
+  "k": 1,
+  "at": "2026-12-07T17:06:23.875Z",
+  "summary": {
+    "temporal": {
+      "n": 20,
+      "pass^1": 0,
+      "pass@1": 0
+    },
+    "multi": {
+      "n": 20,
+      "pass^1": 0,
+      "pass@1": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "mem-temporal-001",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你胃镜的记录，查不到具体哪天。 你之前提过的话，可能是在聊天里顺口说的，没进到任务清单里。你可以去任务页翻一下有没有这条；或者告诉我大概是什么时候约的，我帮你理一理。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-002",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "12 月 10 号，上午 10 点前。还有三天。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-003",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你打疫苗的记录。聊天里你没提过，记忆里也没有这条。 如果你记得大概时间，可以说一句，我帮你记成候选；或者你翻一下接种凭证、健康码里的接种记录，那个最准。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-004",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "后天，12 月 9 号，上午 9 点。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-005",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的日程和任务清单，所以没法直接告诉你哪天。 两个办法：一是你去任务页翻一下，带日期的都在那儿；二是你跟我说一句「提醒我某天去成都」，我就给你建上，之后到点提醒你。 如果你记得大概是哪一周，说个范围，我帮你把出差前要办的事排出来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-006",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的日程和任务清单，答辩日期我查不到。 你告诉我日期，或者直接说「提醒我 X 月 X 日答辩」，我就给你建上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-007",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你领证日期的记录，不能瞎猜一个日子给你。 如果你之前跟我提过，可能只是没存进长期记忆。你告诉我具体哪天，我帮你记下来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-008",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你送修那天的记录，说不准具体是哪天。 你要是记得大概时间（比如上周、月初），我可以帮你把这条补进记忆里，以后就能查了。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-009",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "12 月 10 日，周三，上午 9 点。还有三天。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-010",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我不知道你的生日是哪天——这个我这边没有。 你说一句「我生日是 X 月 X 日」，我就能给你算出来，顺便把明年的提醒也安排上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-011",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你年终总结的提交记录，任务清单和记忆里都没看到这条。 你是在哪个系统交的（邮件、OA、还是发给谁）？或者大概哪一周交的，我帮你一起理一下时间线。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-012",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的考试日期——任务清单和记忆里都没有这条。 你告诉我哪天考、考什么，我帮你把倒计时和复习安排排出来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-013",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有看到你提过这件事的记录，说不准是哪天。 你告诉我日期，或者当时大概怎么说的，我帮你对一下。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-014",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的银行预约时间——日历和任务清单里没有这条，我也不能凭印象给你一个时间。 两个办法：一，翻一下预约短信或银行 App 里的预约记录；二，如果这条之前是让我建的提醒，去任务页看一眼具体时间。 要是还没建，你说一句「提醒我明天上午 10 点去银行」，我就给你建上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-015",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的日程和任务清单，所以答不上来具体哪天。 你可以直接告诉我大概时间，我帮你记成待办；或者你到任务页翻一下，出差那条应该在里面。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-016",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你发方案的记录，聊天里也没提过具体时间，所以说不准。 你要是记得大概哪天，或者发给了谁，我可以帮你把这条理清楚、记进待办里。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-017",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "12 月 11 日（周五）18:00 前交。今天 7 号，还有四天。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-018",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的日历和任务清单，所以答不上来具体哪天。 你告诉我日期，或者直接说一句「提醒我周五晚上七点家长会」，我就给你建上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-019",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没看到「看房子」这件任务的记录，所以给不出是哪天。 如果是你之前顺口提过、还没建进任务里，那它就不在系统里，我查不到。 你告诉我具体时间，说一句「提醒我周六上午 10 点看房子」，我就给你建上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-temporal-020",
+      "type": "temporal",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到你的合同信息——到期日这种具体日期，得从你的合同文件或记忆里找，我手上没有。 两个办法：一，你把合同到期日告诉我，我帮你算还剩几天、提前几天提醒你；二，如果之前跟我说过，去记忆页看一眼有没有存。 你要是想让我盯着，说一句「提醒我 12 月 15 日处理合同续签」这种，我就给你建上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-001",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边只看到一件：买牛奶。 别的没在清单上，我不凭印象补。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-002",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "你这次成都出差住几晚，我这边没有记录——你之前没跟我说过行程。 你说一句「提醒我12月X号去成都」，或者把出发和回来的日子告诉我，我就能帮你把行程和提醒都排上。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-003",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "这个我帮不上——我不知道你家里有谁、各自喜欢什么，硬猜出来的清单你也不敢照着买。 给我三样东西，我就能列出来：家里要送几个人、大概预算、有没有已经想好的方向（比如给爸妈的、给小孩的）。 或者你换个说法：把每个人的情况随口说几句，我按人给你配。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-004",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你活动的预算数据，之前也没聊过这件事，所以说不准。 你把预算的构成告诉我（场地、物料、人力、推广各多少，或者总数和分项），我帮你整理成一张表，顺便算一下分项占比和人均成本。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-005",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "周三下午目前没有排定的事。清单里只有一件「见客户」，截止 12-02 15:30，已经过期 5 天了——这件是办完了，还是要挪到周三下午？ 要挪的话说一声，我帮你改到周三下午。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-006",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你用药的记录，所以答不上来——吃几次、什么药，得看医嘱或药盒上的说明。 如果你把药名和医生说的用法告诉我，我可以帮你记成候选，之后到点提醒你。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-007",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有青岛这趟的安排记录——行程、时间、要办的事，我手上都没有。 你说一句大概的：哪天去、几天、主要办什么。我帮你排成一份能带走的行程，时间放进日历，到点提醒你。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-008",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你爸妈到访的日期记录，说不准。 你之前提过的话，可能没落到我能看到的地方。要不你说一句「提醒我 12 月 10 号爸妈到」，我就给你建上；或者你直接告诉我两个日期，我帮你排进日历。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-009",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你家的尺寸数据——客厅宽度、沙发多宽、摆放位置，这些我都没记着。 你报两个数我就能算：客厅净宽多少、沙发宽度多少（如果是靠墙摆，还要看有没有留过道）。或者你直接说\"沙发 2.4 米，客厅 3.6 米\"，我立刻给你算剩下的宽度和能不能过人。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-010",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你的跑步记录，看不到具体数字。 如果你把每天的公里数发我，或者告诉我记在哪个 App 里、大概多少，我帮你算总数、做成表格都行。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-011",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有这个项目的人员分工信息，看不到你项目里的成员安排。 如果你把项目名和已知的几个人名发我，我可以帮你整理成一张分工表；或者你直接说谁负责设计、谁负责开发，我记下来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-012",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你之前和客户沟通的内容，所以答不上来——不是没记住，是这段对话里确实没有。 你把客户的原话、邮件或者会议记录贴给我，我帮你把要求一条条拆出来，标清楚哪些是硬要求、哪些是随口提的、哪些还没定。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-013",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边看不到孩子的课表——课程安排不在我能查到的范围里。 如果你把课表发我（截图文字、或者直接说一句\"周一钢琴、周三游泳\"这种），我可以帮你整理成一张周表，也能把要接送的时间点做成提醒。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-014",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "你还没把合同内容发给我，我看不到金额和期限。 把合同正文贴过来，或者把关键几页的文字发我，我帮你把金额、期限、付款节点、违约条款这些挑出来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-015",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你的体重记录，也没有你定的目标——这两个数我都没有，猜不出来。 你说一句，比如「目标 70 公斤，现在 74.5」，我就给你算差多少，顺便记成候选，你在记忆页确认一下就长期留着。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-016",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有你的航班信息，也没有你的行程记录，所以说不准你几点到机场。 告诉我航班时间，或者你打算几点出发，我帮你倒推该几点出门、几点到。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-017",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "这个我答不了——你吃什么药、一天几次、每次几片，这些我这儿没有。 如果你之前跟我说过，那可能是在别的对话里，我这边看不到。你直接说一句，比如“阿莫西林一天三次每次两片”，我帮你算总数，也能给你记成候选，记忆页确认后以后就不用重复说了。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-018",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有这次旅行的信息——你没跟我说过，我也查不到。 你直接说一句就行：几个人、都是谁（同事、朋友、家里人），我帮你把行程和分工理出来。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-019",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "我这边没有老张的账目记录——你之前没跟我提过这笔钱，我也查不到。 你告诉我：借了多少、还了多少、什么时候的事，我给你记成一条，以后问就有数了。"
+        }
+      ]
+    },
+    {
+      "id": "mem-multi-020",
+      "type": "multi",
+      "passK": false,
+      "pass1": false,
+      "hits": 0,
+      "runs": [
+        {
+          "ok": false,
+          "answer": "这个我够不着——你几点出门，得看你今天的安排。 你告诉我今天几点有事、路上要多久，我帮你倒推一个出门时间。"
+        }
+      ]
+    }
+  ]
+}

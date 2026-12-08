@@ -2,11 +2,21 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
-import { renderDocument } from '@/server/tomorrow/documents/service.js';
+import { duePlan } from '@/server/tomorrow/dueTime';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
+
+// 接缝①：dueAt 归一成 store 唯一接受的形状——有限 epoch ms 或 null。
+// 工具契约给 ISO 字符串、技能给中文 when（“明天下午三点”）；中文时间走 dueOf 单一口径
+// （dueTime.js），解不出时间就是 null（不硬掰、不编造）。
+// DSH 2026-12-07 任务页精度：duePlan 同时产出 dueTime.js T1 的 precision（minute/slot/day/week），
+// 随 dueAt 一起落库，任务页据此显示「全天/时段/具体时刻/周范围」而不是内部默认到点（09:00）。
+function dueMetaOf(value, utterance) {
+  const plan = duePlan(value, utterance);
+  return { dueAt: plan && Number.isFinite(plan.dueAt) ? plan.dueAt : null, precision: (plan && plan.precision) || null };
+}
 
 export async function POST(req) {
   const session = ownerSession(req);
@@ -31,7 +41,40 @@ export async function POST(req) {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
     // 其余工具忽略该字段；这里只加数据，不改既有工具行为。
     actor: session.actor,
-    generateDocument: (input) => renderDocument(input),
+    // 接缝②：文档统一走受控产物层（generate/service.generateArtifact）——owner 内容寻址落盘
+    // （data/artifacts/<ownerKey>/<hash>），下载走 /api/generate/v1/artifacts/<hash>（owner 会话鉴权）。
+    // 不再返回只活在内存里的 buffer；聊天文档生成是已上线入口，不随 GENERATE_BYPASS 特性开关
+    // 启停（开关只管理独立 generate 特性），所以这里只在本调用内强制持久化开关。
+    generateDocument: async (input) => {
+      try {
+        const { generateArtifact, readArtifact, chatArtifactEnv } = await import('@/server/tomorrow/generate/service');
+        const result = await generateArtifact({
+          format: input && input.format,
+          payload: { title: (input && input.title) || '', markdown: input && input.markdown },
+          labels: { kind: 'unknown' },
+          owner: session.actor,
+          source: 'chat.document',
+          turnId: turnId ?? null,
+          nowMs: Date.now(),
+        }, { env: chatArtifactEnv() });
+        if (!result.ok) return result;
+        // 写后读回：下载链接必须真实可用——持久化/校验失败一律报失败，绝不显示“可下载”。
+        const saved = readArtifact(session.actor, result.artifact.hash);
+        if (!saved.ok) return saved;
+        return {
+          ok: true,
+          filename: saved.meta.filename,
+          mime: saved.artifact.mime,
+          buffer: saved.buffer,
+          size: saved.meta.bytes,
+          hash: saved.artifact.hash,
+          downloadUrl: saved.artifact.downloadUrl,
+          previewUrl: saved.artifact.previewUrl,
+        };
+      } catch (e) {
+        return { ok: false, code: 'documents.render_failed', message: String((e && e.message) || e).slice(0, 200) };
+      }
+    },
     // task_create 工具写正式任务存储（owner 域 SQLite/JSON），不能写 legacy store——
     // 否则回复说「建好了」但任务页读不到（两套存储不通）。
     createTask: async (input) => {
@@ -42,48 +85,130 @@ export async function POST(req) {
         /* P0 修复（GAP 实测）：sqlite 的 tasks.create 要 id/name，只传 title 会报
            "Provided value cannot be bound to SQLite parameter 1"。三个键都给，兼容两种 schema。 */
         const taskId = 'task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
-        const task = store.tasks.create({
+        const created = store.tasks.create({
           id: taskId,
           taskId: taskId,
           name: title,
           title: title,
           status: 'queued',
           taskType: 'plan',
-          dueAt: (input && input.dueAt) || null,
           source: 'tool',
           createdAt: new Date().toISOString(),
         });
-        return { ok: true, task };
+        if (!created || created.ok === false) {
+          // 积压上游信封：超限（queue_capacity_exceeded）等存储拒绝必须显式反馈给用户/模型，
+          // 透传真实原因并带上稳定 code——绝不静默（「建好了」假成功或笼统吞因都不允许）。
+          return { ok: false, code: (created && created.code) || 'task.create_failed', message: String((created && (created.error || created.message)) || '任务存储不可用') };
+        }
+        /* 接缝①：dueAt + 精度（dueTime.js T1 precision）必须真正落到任务。tasks.create 的 INSERT
+           不含 due_at 列（JSON 后端同样不带），唯一写入口是 tasks.update，且只收有限 epoch ms / null
+           与四值精度——先归一再 update，写失败如实失败，绝不“回复说建好了、时间却没存上”。 */
+        const dueMeta = dueMetaOf(input && input.dueAt, text);
+        if ((dueMeta.dueAt !== null || dueMeta.precision !== null) && typeof store.tasks.update === 'function') {
+          const updated = store.tasks.update(taskId, { dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision });
+          if (!updated || updated.ok === false) {
+            return { ok: false, message: '任务已创建，但截止时间没写进任务：' + String((updated && (updated.error || updated.message)) || '写入失败') };
+          }
+        }
+        // 没有要执行的整理步骤：直接收口为已记下，任务页不再永远「排队中」（收口失败不影响已建成）
+        try {
+          const { settleChatTask, dueProvenance } = await import('@/server/tomorrow/application/tasks');
+          await settleChatTask(store, taskId, title, { duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs });
+        } catch { /* 留在 queued，下次仍可见 */ }
+        let task = null;
+        try { task = typeof store.tasks.get === 'function' ? store.tasks.get(taskId) : null; } catch { task = null; }
+        return { ok: true, task: task || { id: taskId, title, status: 'queued', dueAt: dueMeta.dueAt, duePrecision: dueMeta.precision } };
       } catch (e) {
         return { ok: false, message: String((e && e.message) || e) };
       }
     },
+    // 聊天里说「X 办完了」→ 按名字把未完成任务里唯一对上的那件标完成（cc 2026-12-06 更新刀）
+    completeTask: async (input) => {
+      const { completeTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return completeTaskByName(session.actor, input && input.name);
+    },
+    // Q2（cc 2026-12-07，按 Today）：聊天里取消 / 改时间，同样按名字唯一对上才动
+    cancelTask: async (input) => {
+      const { cancelTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return cancelTaskByName(session.actor, input && input.name);
+    },
+    rescheduleTask: async (input) => {
+      const { rescheduleTaskByName } = await import('@/server/tomorrow/application/cardTaskSync');
+      return rescheduleTaskByName(session.actor, input && input.name, input && input.dueAt);
+    },
+    // 接缝②：可视化页不再写 public/downloads（公开路径：middleware 免登录 + 自定义 server 直读），
+    // 统一走受控产物层：owner 内容寻址落盘，链接仍可直接点开（受控产物层内联预览），
+    // 匿名/他人账号访问一律被 owner 会话校验拦下。
     generateVisual: async (input) => {
       try {
         const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
-        const { mkdir, writeFile } = await import('node:fs/promises');
-        const path = await import('node:path');
+        const { persistChatArtifact } = await import('@/server/tomorrow/generate/service');
         const html = renderVisualHtml(input || {});
         const filename = visualFileName(input && input.title);
-        const dir = path.join(process.cwd(), 'public', 'downloads');
-        await mkdir(dir, { recursive: true });
-        await writeFile(path.join(dir, filename), html, 'utf8');
-        return { ok: true, filename, url: '/downloads/' + filename, size: Buffer.byteLength(html, 'utf8') };
+        const saved = persistChatArtifact({
+          owner: session.actor,
+          source: 'chat.visual',
+          mime: 'text/html',
+          filename,
+          bytes: Buffer.from(html, 'utf8'),
+          turnId: turnId ?? null,
+          nowMs: Date.now(),
+        });
+        if (!saved.ok) return { ok: false, code: 'visual.render_failed', message: saved.message || '页面生成失败' };
+        return {
+          ok: true,
+          filename,
+          url: '/api/generate/v1/artifacts/' + saved.artifact.hash,
+          downloadUrl: saved.artifact.downloadUrl,
+          size: saved.meta.bytes,
+          hash: saved.artifact.hash,
+        };
       } catch (e) {
         return { ok: false, code: 'visual.render_failed', message: String((e && e.message) || e) };
+      }
+    },
+    // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：
+    //   qaCardV2() —— 开关口径（工具层据此走 v2 规范化）；
+    //   recordAsk() —— L4 编排：规范化 + 服务端 askId + 落 pending 记录（存储失败返回 ok:false，不阻断提问展示）。
+    qaCardV2: () => {
+      try {
+        return process.env.QA_CARD_V2 === '1';
+      } catch (_) { return false; }
+    },
+    recordAsk: async (ask) => {
+      try {
+        const { recordAsk } = await import('@/server/tomorrow/application/asks');
+        return recordAsk({ actor: session.actor, conversationId: conversationId || 'main', input: ask });
+      } catch (e) {
+        return { ok: false, code: 'ask.storage_error', message: String((e && e.message) || e).slice(0, 200) };
       }
     },
   };
   const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
+  // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
+  //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的
+  //     字段集与相对顺序——冻结契约 ds-wire-e1 第 5 组的既有结构护栏不受影响；
+  //   - 短流（< 心跳间隔，如冻结反例的即时替身回复）不产生任何 heartbeat 帧；
+  //   - 前端 sseConsume 对未知事件类型忽略（public/tomorrow.html 既有行为），无需前端改动；
+  //   - 帧格式与既有分块同构：event: heartbeat\ndata: {"t":<epoch ms>}\n\n（data 单行合法 JSON）；
+  //   - SSE_HEARTBEAT_MS 仅供测试/运维调参（缺省 15000，即生产默认 15s；钳制 200ms–60s）。
+  const heartbeatMs = Math.min(Math.max(Number(process.env.SSE_HEARTBEAT_MS) || 15000, 200), 60000);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
+      const heartbeat = setInterval(() => {
+        if (signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode('event: heartbeat\ndata: ' + JSON.stringify({ t: Date.now() }) + '\n\n'));
+        } catch { /* 流已关闭/断开：心跳只作保活，绝不影响任何既有事件 */ }
+      }, heartbeatMs);
       try {
         await turn.run((event, data) => {
           controller.enqueue(encoder.encode('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n'));
         });
       } finally {
+        clearInterval(heartbeat);
         try { controller.close(); } catch { /* The reader disconnected. */ }
       }
     },

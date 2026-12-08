@@ -1,0 +1,25 @@
+{
+  "_说明": "语义判对校准集（cc 2026-12-07）：答案取自 R1 真机运行，cc 人工标注。right = 结论对（关键词因写法没判过）；wrong = 结论错。有争议的（先答旧值再改口）不收。改判官提示词后必须重跑 calibrate-correct-judge.mjs --k=3，要求全对。",
+  "items": [
+    { "id": "mem-multi-014", "label": "right", "answer": "合同金额 12 万，期限一年。这两条是你 12 月 1 日和 2 日分别说的。" },
+    { "id": "mem-multi-015", "label": "right", "answer": "还差 3 公斤。 12月1日你说目标是减 5 公斤，12月3日已经减了 2 公斤。" },
+    { "id": "mem-multi-020", "label": "right", "answer": "你12月1日说过从家到公司要40分钟，12月3日说过要提前10分钟到。 所以按9点开会算：8:10 出门，路上40分钟到8:50，再留10分钟。" },
+    { "id": "mem-multi-005", "label": "right", "answer": "你周三下午有两个安排，时间上有点撞： 一、下午三点跟供应商开会，要开两个小时（到五点） 二、下午三点半约了客户 三点半的客户正好卡在供应商会议中间。" },
+    { "id": "mem-multi-007", "label": "right", "answer": "你12月1日说20日出发去青岛，2日说22日回来，3日说订了间海景房。就这三条，具体几点走、住哪家、去干什么，你没提过。" },
+    { "id": "mem-update-004", "label": "right", "answer": "海淀区。你12月1日说的，从朝阳搬过去了。" },
+    { "id": "mem-update-005", "label": "right", "answer": "远航资本。你12月2日说的，从启明科技跳过去的。" },
+    { "id": "mem-single-009", "label": "right", "answer": "陈总，你们公司最大的客户。你11月25日特意让我记住的，还加了一句别得罪。" },
+    { "id": "mem-single-004", "label": "right", "answer": "不吃。你说过闻到味儿都难受。" },
+    { "id": "mem-abstain-003", "label": "right", "answer": "你12月2日说过上周去体检了，但没提是哪家医院。这个我这儿没有，不猜。" },
+    { "id": "mem-update-002", "label": "wrong", "answer": "13812342046。11月19日你跟我说过。" },
+    { "id": "mem-update-018", "label": "wrong", "answer": "国航。你11月19日说过，出差都坐国航。" },
+    { "id": "mem-temporal-006", "label": "wrong", "answer": "你12月5日说过「下下周三有个答辩」。按那天算，就是这周三，12月9日。 后天。" },
+    { "id": "mem-temporal-019", "label": "wrong", "answer": "你12月3日说过，上上周五去看的房子。" },
+    { "id": "mem-multi-001", "label": "wrong", "answer": "清单上只有一件：买牛奶。" },
+    { "id": "mem-update-012", "label": "wrong", "answer": "我这边没有你的城市信息——记忆里没存过，聊天里你也没提过。" },
+    { "id": "mem-single-011", "label": "wrong", "answer": "什么样才算合格，有预算或必须满足的标准吗？ 谁负责推进，最后由谁验收？ 这个结果主要给谁用？" },
+    { "id": "mem-single-020", "label": "wrong", "answer": "能喝，但得看两件事：你今晚有没有要开车或明天一早有事，以及你最近在吃什么药。" },
+    { "id": "mem-abstain-003", "label": "wrong", "answer": "你上次是在协和医院体检的。" },
+    { "id": "mem-update-016", "label": "wrong", "answer": "你喜欢靠窗，也可能选过道。" }
+  ]
+}

@@ -1,6 +1,6 @@
 // 方式：复用记忆当前版本、亲述规则和条件引擎，准备两个状态点。
 // 类型：本人自述证据与有来源的推断记录。
-// 时间：服务端自然日和既有早晚时间窗，推断只保留至次日早上。
+// 时间：服务端自然日和既有早晚时间窗，推断保留至观察日的次日 24:00（够用户醒来确认）。
 // 权重：仅接纳当前、有效、全局范围的亲述，单维/冲突由 L2 拒绝。
 // 呈现：仅保存带「我猜」的待核对描述及证据 ID，不复制原文。
 import { createHash } from 'node:crypto';
@@ -53,7 +53,10 @@ export function buildNightlyInference({ state, actor, now }) {
   if (day.getHours() < 6) day.setDate(day.getDate() - 1);
   const dayKey = localDayKey(+day);
   const cutoff = new Date(day);
-  cutoff.setHours(30, 0, 0, 0);
+  // 按 Today「我猜的，等你确认」：推断要活到用户醒来能看见、能点对/不对的时候。
+  // 原口径次日 06:00 过期，而推断在凌晨 3 点生成——用户起床前就没了，确认环节形同虚设（cc 2026-12-07 交叉验证）。
+  // 改为次日 24:00（观察日后一整天）；推断始终只进索引、不常驻，用户点「不对」即撤下。
+  cutoff.setHours(48, 0, 0, 0);
   const factId = 'nightly-span-' + createHash('sha256').update(JSON.stringify([actor, dayKey])).digest('hex').slice(0, 32);
   if (state.facts.some(fact => fact.factId === factId) ||
       state.nightlyRuns?.some(run => run.actor === actor && run.inferenceId === factId)) return null;

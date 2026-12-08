@@ -40,7 +40,7 @@
   · 跟随系统（本轮）：模式改三档并真正落盘——跟随系统（默认）/ 浅色 / 深色，存 S.appearanceMode（纯净版迁移保留此字段）。跟随系统时实际深浅由设备 prefers-color-scheme 决定：matchMedia change 监听常驻，设备一切换（日落自动深色、手动改系统外观）全站立刻跟着变（形象太阳↔月亮、引导晨昏天空、语音场景、theme-color 一起变）；选浅色 / 深色即手动锁定，在我的页太阳/月亮键或语音里手动切一次也即转手动（toast 会说明「不再跟随系统」），想恢复自动回外观页或语音里选跟随系统。入口三处共用同一状态：外观页模式行（跟随系统带说明 + 下方 #modeStatus 实时回执「正在跟随系统：设备现在是深色，这里显示月亮…」）、语音顶栏三档分段（浅色 / 系统 / 深色，高亮的是所选模式而非实际深浅；窄屏 ≤430px 只留图标防挤出）、我的页快捷键（跟随中 aria-label 会读出当前实际深浅）。首屏防闪：<head> 内小脚本先读 localStorage 的 appearanceMode + matchMedia 定 data-effective，正文 applyMode 再接管。每个使用者各存各的选择、各跟各的设备，互不影响。
   · 多对话 + 分类归纳（本轮）：导航按主流分组的分类逻辑统一成一套分组，三处一致——搜索（全站搜，子页 page-search）→ 对话组（搜索对话框 + 主对话 / 旁聊，旁聊带＋新建）→ 发现组（明天 / 动态 / 照见 / 关系 / 全景）→ 事务组（任务 / 记忆 / 点子 / 资源库）→ 我的组（我的 / 形象与外观 / 云端守护）；桌面边栏与手机抽屉同分组同标签同图标，底部 Tab 只放五个主入口（对话 / 明天 / 任务 / 记忆 / 我的，标签图标与边栏一致），其余从抽屉进。多对话结构：S.convs（main + sides）+ S.activeConv，每条对话独立存消息——会话内切换搬运真实 DOM 节点（监听与反馈状态不丢），落盘存 chatBody 快照 html，刷新后恢复并 rebindChat 重绑（快捷提问 / 反馈行 / 反应角标）；旁聊标题取第一条用户消息，列表带最后一条预览，搜索按标题 + 全部消息内容过滤；抽屉原「最近对话」改名「最近消息」（指当前对话内的消息，与对话列表区分）。全站搜索：对话（点结果切到对应对话）/ 任务 / 卡片 / 记忆四组，点结果直达。
   · 动态 / 点子 / 资源库（本轮，纯净版：只用真实数据，没数据如实空状态）：动态（page-activity）= S.activity 事件流（任务新建 / 记忆变化 / 反馈 / 收藏 / 开旁聊 / 生成可视化页都会 logActivity 落一条，相对时间显示；首次从已有反馈记录与旁聊创建时间回填，不编造）；点子（page-ideas）= 规则从真实状态推导的建议卡（失败任务 / 待处置积压 / 延后排队 / 被压下的卡 / 未填称呼 / 未设维度 / 无关系记录），每条带去向按钮，无一命中即空状态；资源库（page-library）= S.library 收藏（对话长按菜单「收藏」存消息、明天页卡片「收藏」存卡片，可删）+ 已生成的可视化页列表（data-vizopen 打开）。
-  · 情境可视化（本轮，#55 界面动态生成的 UI 侧）：三类模板 brief 简报（日期头 + 简报正文 + 统计格 + 日程时间线）/ report 汇报（任务统计格 + 任务进展 + 最近动态 + 记忆与反馈）/ compare 对比（卡片「全部都推 vs 按判断给」双色条形 + 任务处置分布）。触发：对话里说「生成简报 / 做个汇报 / 对比一下 / 生成可视化页」（botReply 前置拦截 handleVizRequest）或点快捷提问「生成可视化页」chip（data-vizchip）→ 流式回复后 appendVizCard 生成卡进对话，S.vizPages 落盘（上限 20）；点卡（document 委托 [data-vizopen]，恢复后仍可点）打开 page-viz，renderViz 按打开时的真实数据渲染，无数据如实空状态。接后端对接点：#55 只需按 {kind, title, data} 合同给数据，createVizPage / renderViz 换数据源即可，模板与卡片不用动。
+  · 情境可视化（本轮，#55 界面动态生成的 UI 侧）：三类模板 brief 简报（日期头 + 简报正文 + 统计格 + 日程时间线）/ report 汇报（任务统计格 + 任务进展 + 最近动态 + 记忆与反馈）/ compare 对比（卡片「全部都推 vs 按判断给」双色条形 + 任务处置分布）。触发：对话里说「对比一下 / 生成可视化页」或点快捷提问「生成可视化页」chip（data-vizchip，botReply 前置拦截 handleVizRequest）；报告/汇报/简报类产出词族不再本地拦截（⑩ isViz 同词三路统一 2026-12-06，走服务端文档链路）→ 流式回复后 appendVizCard 生成卡进对话，S.vizPages 落盘（上限 20）；点卡（document 委托 [data-vizopen]，恢复后仍可点）打开 page-viz，renderViz 按打开时的真实数据渲染，无数据如实空状态。接后端对接点：#55 只需按 {kind, title, data} 合同给数据，createVizPage / renderViz 换数据源即可，模板与卡片不用动。
   · 消息反馈（本轮，按主流反馈模式做全套，交接说明在全景页「反馈机制」卡里有同一份）：分两层——① 表情反应（轻信号、双向）：长按（桌面右键）任意一条消息弹出菜单，顶部表情行 👍 ❤️ 😂 😮 😢 🙏 + 「＋」展开更多（👋 😍 🤔 😅 🥹 🎉 🔥 💡 ✅ 🙌 🤝 😴），菜单下是回复（引用到输入条，发送时引用块进气泡）/ 复制 / 共享（系统分享，不可用时复制兜底）；点中的表情以角标压在气泡下沿，再点同一个取消、点别的替换。双向：用户给 Tomorrow 的消息点表情，Tomorrow 也会给用户的消息点表情回应——由脑的 plan.avatar.reaction 映射（greet→👋 / thanks→🙏 / praise→❤️ / question→👍 / tired→❤️ / help→👍），角标带迷你形象图区分是它点的。② 轻重判断（重信号、单向）：每条 Tomorrow 回复下方常驻「有帮助 / 不对」——有帮助即时记；不对先弹原因面板（判断不对 / 时机不对 / 内容有误 / 太啰嗦 / 太打扰 / 其他，多选 + 可补一句），提交才记，再点已选中的撤回。流程机制：两层都先落本地 S.msgFeedback（synced=false）当待同步队列（outbox），TomorrowAPI.post 到 POST /api/feedback（触发点：产生后立即 / 打开页面 / 保存接口地址后 / 全景页「立即同步」），2xx 才标已同步，失败留队列重试，后端按记录 id 幂等；回执在消息下方小字与全景页反馈卡（总数 / 正负分布 / 反应数 / 待同步数 / 最近 5 条）。后端消费分工写在全景页卡里：判断类原因回流判断校准与偏好/禁忌候选，表情反应作轻量正负样本。与明天页卡片的「有用 / 不感兴趣 / 忽略」（S.feedback，卡片级、即时作用于留痕）是两套，不要合并。
   · 引导开局晨昏衔接（本轮）：开局不再直接坐在全站底色上（浅色平灰、深色纯黑 #000，太深太硬）——引导自带白天 / 夜晚两层天空场景叠放，切换模式 0.8s 交叉淡化：白天晨光暖晕 + 奶油渐变融回页面底色，夜晚抬亮的深蓝灰夜空 + 冷月光晕（不用纯黑）；引导内形象的太阳→月亮滤镜同步放慢到 0.8s，光晕夜里转月光银、地面影由黑椭圆改成淡月光池，轨道点夜里压暗；气泡话与反馈条底色同节奏 0.6s 淡变。只作用于引导层。
   · 接口对照恢复 + 空状态补齐（本轮，对照黑盒架构图复查 P1）：全景页恢复「接口对照」卡并扩展成云端核心流程 8 步（采集→判断→分类→存储→管理→呈现→实时更新/复盘/总结→全局/关联更新）的数据合同表——每步列端点（沿用 TomorrowAPI 端点表，未定的标「待定」：外部数据源连接器、打签→触发动作规则、实时推送通道、关联回写规则）、关键字段（只写代码里真实在用的字段）、没数据时前端实际显示的空状态文案，后端按表供数；卡内同时恢复接口地址输入（apiBaseForm，renderSystem 一直在读它）。动态 / 照见 / 全景三页空状态补齐：动态空状态补「第一条从哪来」的引导，照见在一条发现都没有时加整页说明卡（发现从真实记录里攒、攒够才出现），全景的模式 / 风险 / 禁忌读口三处空文案补上下一步去向。纯净版约束不变，不编内容。
@@ -52,6 +52,7 @@
 <html lang="zh-CN" data-tab="chat">
 <head>
 <meta charset="utf-8">
+<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs"}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f5f5f7">
@@ -64,7 +65,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>
+<script src="./card-v2-renderer.js"></script>
+    <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），
    跟随系统时按设备 prefers-color-scheme 先算出实际深浅写到 data-effective，避免页面先闪一下浅色再跳深色。
    正文脚本里的 applyMode 会再同步一次并接管后续的系统变化监听。 */
@@ -362,7 +364,7 @@ h1,h2,h3,h4,p{margin:0}
 @keyframes vsTalkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 /* 语音内深浅切换：三档分段药丸——太阳 = 浅色（白天）/ 半圆 = 跟随系统（设备定深浅）/ 月亮 = 深色（夜晚），选中态高亮的是所选模式（不是当前实际深浅）；与全站模式共用 AP_MODE + applyMode 同步。窄屏顶栏放不下三档文字时只留图标，aria-label 仍读全称 */
 .vs-mode{display:flex;gap:2px;padding:2px;border-radius:var(--radius-full);background:rgba(255,255,255,.10);flex:none}
-.vs-mode-btn{display:flex;align-items:center;gap:5px;min-height:36px;padding:0 11px;border-radius:var(--radius-full);
+.vs-mode-btn{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 11px;border-radius:var(--radius-full);
   font-size:12px;font-weight:600;color:#9aa3ad;transition:background-color var(--duration-fast),color var(--duration-fast),transform var(--duration-fast)}
 .vs-mode-btn svg{width:15px;height:15px;flex:none}
 .vs-mode-btn:active{transform:scale(.94)}
@@ -518,8 +520,8 @@ html[data-effective="dark"] .jcard.feed-card{background:linear-gradient(180deg,r
 .jcard.feed-card .conclusion{font-size:15px;line-height:1.6;color:var(--color-ink-2);margin-bottom:0;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .fc-actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}
-.fc-actions .btn{flex:1;min-width:96px;min-height:42px;border-radius:14px;font-size:15px;font-weight:600}
-.fc-actions .card-complete-state{flex:1;justify-content:center;min-height:42px;border-radius:14px}
+.fc-actions .btn{flex:1;min-width:96px;min-height:44px;border-radius:14px;font-size:15px;font-weight:600}
+.fc-actions .card-complete-state{flex:1;justify-content:center;min-height:44px;border-radius:14px}
 .jcard.feed-card .fold-toggle{margin-top:12px;border-top:1px solid var(--color-line-soft);padding:10px 2px 0;
   color:var(--color-brand-ink);font-size:13px;font-weight:600}
 .fc-detail{padding:2px 0 0}
@@ -534,7 +536,7 @@ body.debug .fc-why-label,body.debug .fc-reason{display:block}
 .jcard.feed-card .judge span b{font-weight:650}
 .fc-dispo-lab{margin-top:14px}
 .fc-dispo{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 4px}
-.fc-disp{min-height:40px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface);
+.fc-disp{min-height:44px;border:1px solid var(--color-line);border-radius:12px;background:var(--color-surface);
   font-size:12px;font-weight:500;color:var(--color-ink-2);padding:3px 2px;line-height:1.25;
   transition:background-color .15s var(--easing-standard),border-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
 .fc-disp:active{transform:scale(.97)}
@@ -544,7 +546,7 @@ body.debug .fc-why-label,body.debug .fc-reason{display:block}
 .fc-state{margin:10px 0 0;font-size:12px;font-weight:600;color:var(--color-success);
   background:var(--color-success-weak);border-radius:10px;padding:7px 11px;line-height:1.4}
 .fc-quiet{margin:8px 0 2px}
-.fc-quiet-btn{min-height:40px;padding:0 2px;font-size:12px;color:var(--color-ink-4);text-decoration:underline;text-underline-offset:3px;background:none;border:none}
+.fc-quiet-btn{min-height:44px;padding:0 2px;font-size:12px;color:var(--color-ink-4);text-decoration:underline;text-underline-offset:3px;background:none;border:none}
 html[data-effective="dark"] .jcard.feed-card .fc-disp.on{background:rgba(0,138,255,.16)}
 html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
 
@@ -638,14 +640,26 @@ html[data-effective="dark"] .jcard.feed-card::before{opacity:.8}
   display:none;gap:8px;padding:10px var(--space-4)}
 .detail-actions.show{display:flex}
 .detail-actions .btn{flex:1}
+.detail-actions .btn[hidden]{display:none}
 
 /* ============ 记忆页 ============ */
 .mem-item{border-top:1px solid var(--color-line-soft);padding:12px 0}
 .mem-item:first-of-type{border-top:none;padding-top:4px}
 .mem-item .txt{font-size:var(--text-base);color:var(--color-ink-1)}
-.mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}
+.mem-item .src,.mem-item .cap{font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px}.mem-item .cat{font-size:var(--text-xs);color:var(--color-brand-ink);margin-top:2px}
 .mem-item .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .mem-item .row .btn{min-height:44px;padding:0 14px}
+/* P1 消费面 A1（2026-12-05）：批量记忆确认——样式只作用于记忆确认区（#extractList），三档（0/几条/33条）不溢出 */
+.ex-batch-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:2px 0 10px;border-bottom:1px solid var(--color-line-soft);margin-bottom:2px}
+.ex-batch-bar .btn{min-height:44px;padding:0 12px;font-size:var(--text-sm)}
+.ex-batch-bar .ex-check{font-size:var(--text-xs);color:var(--color-ink-3);align-items:center}
+.ex-batch-bar input[type="checkbox"]{margin:0}
+.ex-batch-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-4);white-space:nowrap}
+.ex-check{display:flex;align-items:center;min-height:44px;gap:8px;cursor:pointer;user-select:none}
+.ex-check input[type="checkbox"]{flex:none;width:24px;height:24px;margin:0;accent-color:var(--color-brand);cursor:pointer}
+.ex-check .ex-txt{min-width:0;flex:1}
+#extractList .mem-item .txt{display:block}
+#extractList .mem-item .src,#extractList .mem-item .cat{display:block}
 .decl{display:inline-flex;align-items:center;min-height:22px;padding:0 7px;border-radius:var(--radius-full);
   background:var(--color-fill);color:var(--color-ink-3);border:1px dashed var(--color-line);
   font-size:12px;font-weight:600;margin-left:6px;vertical-align:2px}
@@ -710,7 +724,7 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
   color:var(--color-ink-3);border-radius:var(--radius-md);margin:0 2px;
   transition:color var(--duration-fast) var(--easing-standard),background-color var(--duration-fast) var(--easing-standard)}
 .tab svg{width:24px;height:24px}
-.tab span{font-size:12px;line-height:1.2;font-weight:500}
+.tab span{font-size:12px;line-height:1.2;font-weight:500}.mem-badge{font-style:normal;display:inline-flex;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;align-items:center;justify-content:center;border-radius:999px;background:#FF3B30;color:#fff;font-size:11px;font-weight:600;line-height:1;margin-left:5px;vertical-align:-1px;flex:none}
 .tab.active{color:var(--color-brand)}
 .tab.active span{font-weight:600}
 .tab:active{background:var(--color-fill);transform:scale(.96)}
@@ -751,6 +765,15 @@ html.theming .appearance-page,html.theming .page-chat,html.theming .worklayers,h
 .intr-tag{font-size:12px;font-weight:600;color:var(--color-warn);background:var(--color-warn-weak);
   border:1px solid var(--color-warn-line);border-radius:var(--radius-full);padding:1px 7px}
 .chat-recovery{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* ④ 工具回填多轮循环护栏：loop.hard_stop → 「已达最大步骤，点击继续」按钮行 */
+.loop-continue{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* 显式 handoff 消费（卡 D1）：轻提示行；正文仍由 message.delta 流式渲染，不拦截不拼接 */
+.handoff-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--color-ink-2)}
+/* 路由失败回执（卡 D2）：「路由已停止（原因码）」提示行；正文仍由 message.delta 显示，不重复渲染 */
+.route-failed-note{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:600;color:var(--color-warn);background:var(--color-warn-weak);border:1px solid var(--color-warn-line);border-radius:8px;padding:4px 8px}
+/* 记忆写入回执（DSH D3b · Today memoryUpdatedFromChat）：SSE memory.updated → 该轮气泡下补一行「记忆已更新：X」/「早就记着了：X」 */
+.memory-updated-note{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:12px;color:var(--color-ink-2)}
+.memory-updated-note .mu-line{display:block}
 /* 三层展开 · 第 1 层：状态条（头像即状态，一行当前动作，点开看清单） */
 .workbar{flex:none;display:flex;align-items:center;gap:8px;width:100%;text-align:left;
   padding:8px 16px;background:var(--color-brand-weak);border-bottom:1px solid var(--color-line-soft);
@@ -937,7 +960,7 @@ html[data-effective="dark"] .ob-kept{background:#3A2A10;color:#FFC46B;border-col
 .ob-try{width:100%;max-width:360px;display:flex;flex-direction:column;gap:8px;animation:obPop .45s var(--easing-spring) both}
 .ob-try[hidden]{display:none}
 .ob-try-lab{font-size:var(--text-sm);color:var(--color-ink-3);font-weight:500;text-align:center}
-.ob-try-send{flex:none;min-height:40px;padding:0 14px;border-radius:var(--radius-full);background:var(--color-brand);
+.ob-try-send{flex:none;min-height:44px;padding:0 14px;border-radius:var(--radius-full);background:var(--color-brand);
   color:#fff;font-size:var(--text-sm);font-weight:600}
 .ob-try-send:active{transform:scale(.96)}
 .ob-try-result{display:none;font-size:var(--text-sm);line-height:1.5;color:#9A5B00;text-align:center;
@@ -990,7 +1013,6 @@ html[data-effective="dark"] .ob-idchip.on small{color:#FFC46B}
 .toast .undo{flex:none;min-height:44px;padding:0 12px;border-radius:var(--radius-full);
   background:rgba(255,255,255,.16);color:#fff;font-weight:500;font-size:var(--text-sm)}
 .toast .undo[hidden]{display:none}
-
 
 /* ============ 外观设置（聊天主题 / 虚拟形象大小 / 模式 · 参考主流外观设置：预览 + 主题色圆点 + 大小 + 系统/浅/深）============ */
 /* 居中不用 transform：pagein 动画 both 填充的末帧 transform:none 会永久盖掉 translateX(-50%)，
@@ -1113,10 +1135,12 @@ html[data-effective="dark"] .tav-shadow{background:radial-gradient(ellipse at ce
   #page-today>.skip-line,#page-today>.card.silence,#page-today>.card.ref-card,#page-today>.today-entries{grid-column:1/-1}
   #page-today>.sec-title{margin-top:8px}
   #todayCards{display:contents}
-  /* 任务页：列表双列，详情仍是单列全宽（点开后占满） */
+  /* 任务页：列表双列，详情仍是单列全宽（点开后占满）；⑨ 分组跨整行、组内再双列 */
   #taskList{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   #taskList .task-card{margin-bottom:0}
   #taskList .empty-note{grid-column:1/-1}
+  #taskList .task-group{grid-column:1/-1}
+  #taskList .task-group-body{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   /* 记忆 / 我的：双列，页头与摘要跨列 */
   #page-memory.active{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
   #page-memory>.page-head,#page-memory>.strip,#page-memory>.banner,#page-memory>#conflictBox{grid-column:1/-1}
@@ -2103,7 +2127,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .ui-acceptance-records > article { margin-top: 10px; }
 @media (min-width: 1100px) { #page-today .today-entries { display: none; } }
 
-
 /* Tomorrow hierarchy: existing Muse surfaces, task-focused reading order. */
 #page-today > .hero { padding-bottom: 8px; }
 #page-today .hero-t { font-size: clamp(30px, 3.4vw, 42px); line-height: 1.2; }
@@ -2130,7 +2153,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   #page-today .jcard h3 { font-size: 18px; }
   #page-today .card { border-radius: 18px; }
 }
-
 
 .today-discovery { margin: 0 0 14px; grid-column: 1 / -1; }
 .today-discovery > summary, .daily-reports > summary { cursor: pointer; color: var(--color-ink-3); font-size: 13px; padding: 10px 2px; }
@@ -2202,7 +2224,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </button>
       <button class="sb-item" type="button" data-nav="memory">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-        <span>记忆</span>
+        <span>记忆<em class="mem-badge" data-mem-badge hidden></em></span>
       </button>
       <button class="sb-item" type="button" data-nav="ideas">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.8a6.2 6.2 0 0 0-3.7 11.2c.7.55 1.1 1.25 1.3 2.2h4.8c.2-.95.6-1.65 1.3-2.2A6.2 6.2 0 0 0 12 2.8Z"/></svg>
@@ -2239,7 +2261,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </div>
     <!-- STATE: banner-stale（过期版本黄条，M1 原型：内容区顶部内嵌） -->
     
-
     <!-- STATE: hero（05 原型问候区：虚拟形象 + 日期天气 + 问候 + 一句在场小结） -->
     <header class="hero rise" style="--i:1">
       <button class="tav tav-open-ap" type="button" aria-label="Tomorrow 的形象：柔光小球，点一下进入形象页调大小">
@@ -2253,6 +2274,89 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <p class="hero-presence"><span class="presence"><span class="dotp" aria-hidden="true"></span>在场 · 你不用找我，我一直都在</span><button class="hero-voice" type="button" data-voice-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>语音聊聊</button></p>
       </div>
     </header>
+
+    <!-- ============ 任务 B：今日页批次流（五层卡片，按日期分批：今天/昨天/更早） ============ -->
+    <style>
+      /* [开始] 组件：今日页批次流（任务 B） */
+      [hidden]{display:none !important}
+      .today-batches{display:flex;flex-direction:column;gap:32px;margin-top:16px}
+      .tb-meta{margin:0;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-group{display:flex;flex-direction:column;gap:12px}
+      .tb-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+      .tb-label{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-date{font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+      .tb-slot{min-width:0}
+      .tb-slot>.card-v2{width:100%}
+      .tb-actions{display:flex;justify-content:center}
+      .today-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+      .tb-empty{text-align:center;padding:32px 16px}
+      .tb-empty h3{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-empty p{margin:8px 0 0;font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-empty .btn{margin-top:16px}
+      .tb-skel-wrap{display:flex;flex-direction:column;gap:12px}
+      .tb-skel{border-radius:10px;background:currentColor;opacity:.08;animation:tb-shimmer 1.4s ease infinite}
+      .tb-skel-head{width:32%;height:20px}
+      .tb-skel-card{height:168px;border-radius:16px}
+      @keyframes tb-shimmer{0%{opacity:.06}50%{opacity:.12}100%{opacity:.06}}
+      @media (min-width:768px){.tb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media (prefers-reduced-motion:reduce){.tb-skel{animation:none}}
+      /* A-K2/A-K3：批次卡收口——左侧竖条 / 右上 ⋯ 菜单 / 固定「问问」/ 副标题 / 免责声明 */
+      .tb-slot{position:relative}
+      .tb-slot .card-v2::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:4px;border-radius:2px;background:var(--cv-accent,var(--cv-brand))}
+      .tb-slot .card-v2-title{display:flex;align-items:flex-start;gap:var(--cv-space-2,8px)}
+      .tb-slot .card-v2-title .card-v2-text{flex:1;min-width:0}
+      .tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
+      .tb-more:hover,.tb-more[aria-expanded="true"]{background:var(--color-fill)}
+      .tb-more-menu{position:absolute;top:62px;right:10px;z-index:40;min-width:148px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
+      .tb-more-menu button{appearance:none;border:none;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--color-ink-1);font-size:var(--text-sm);line-height:1.5;overflow-wrap:anywhere}
+      .tb-more-menu button:hover{background:var(--color-fill)}
+      .tb-more-menu button:disabled{opacity:.5;cursor:default}
+      .tb-more-menu button:disabled:hover{background:transparent}
+      .tb-more-menu[hidden]{display:none}
+      .tb-ask-wrap{justify-content:flex-end}
+      .tb-disclaimer{margin:0;padding-top:4px;font-size:var(--text-xs);color:var(--color-ink-4);line-height:1.5;text-align:center}
+      /* [结束] 组件：今日页批次流 */
+    </style>
+    <div id="tckToday" hidden></div>
+    <section class="today-batches" id="todayBatches" aria-label="今日批次流" hidden>
+      <p class="tb-meta" id="todayBatchesMeta" aria-live="polite"></p>
+      <div class="card" id="todayBatchesBanner" role="alert" hidden>
+        <p class="small" id="todayBatchesConflictText" style="margin:0">内容有更新，请刷新后查看最新批次。</p>
+        <button class="btn btn-ghost" type="button" id="todayBatchesConflictRefresh" style="margin-top:8px">刷新</button>
+      </div>
+      <div class="tb-skel-wrap" id="todayBatchesSkeleton" aria-hidden="true" hidden>
+        <div class="tb-skel tb-skel-head"></div>
+        <div class="tb-cards">
+          <div class="tb-skel tb-skel-card"></div>
+          <div class="tb-skel tb-skel-card"></div>
+        </div>
+      </div>
+      <section class="card tb-empty" id="todayBatchesError" hidden>
+        <h3>批次流暂时打不开</h3>
+        <p id="todayBatchesErrorText">连不上服务，请检查网络后重试。</p>
+        <button class="btn btn-primary" type="button" id="todayBatchesRetry">重试</button>
+      </section>
+      <div id="todayBatchesList"></div>
+      <section class="card tb-empty" id="todayBatchesEmpty" hidden>
+        <h3>今天还没有卡片，聊聊吧</h3>
+        <p>说一句今天要做什么，生成好的卡片会按批次出现在这里。</p>
+        <button class="btn btn-primary" type="button" id="todayBatchesEmptyChat">去聊聊</button>
+      </section>
+      <div class="tb-actions" id="todayBatchesOlderWrap" hidden>
+        <button class="btn btn-ghost" type="button" id="todayBatchesOlderBtn">加载更早批次</button>
+      </div>
+      <p class="tb-disclaimer" id="todayBatchesDisclaimer" hidden>内容由 AI 整理生成，可能不准确或已过时，重要的事请以原始来源为准。</p>
+    </section>
+    <!-- 任务 B：快捷入口（复用对话页同一组 chips 文案；点一下进对话、填好问题、等你点发送） -->
+    <div class="today-quick" id="todayQuick" aria-label="快捷入口">
+      <button class="btn btn-quiet" type="button" data-today-quick="今天还有什么安排？">今天还有什么安排？</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="帮我整理今天的任务。">帮我整理今天的任务。</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="今天有什么重要的事？">今天有什么重要的事？</button>
+      <button class="btn btn-quiet" type="button" data-today-quick="帮我记一件事。">帮我记一件事。</button>
+    </div>
+    <!-- ============ 任务 B 补丁 ① 结束 ============ -->
 
     <!-- STATE: live-widgets（实时组件：现在/接下来 + 今日进展）
          数据只读真实接口（tasks / calendar / memory）：现在/接下来 30 秒原地更新，今日进展 60 秒拉一次轻量计数；
@@ -2401,7 +2505,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   <div class="detail-actions" id="detailActions">
     <button class="btn btn-primary" type="button" data-dact="done">完成</button>
     <button class="btn btn-ghost" type="button" data-dact="later">延后</button>
+    <button class="btn btn-ghost" type="button" data-dact="reschedule">改时间</button>
+    <button class="btn btn-ghost" type="button" data-dact="cancel">取消</button>
     <button class="btn btn-ghost" type="button" data-dact="restore">恢复</button>
+    <button class="btn btn-ghost" type="button" data-dact="remove">删除</button>
   </div>
 
   <!-- ================= 记忆（FE4 记忆与偏好 · 02 功能表）================= -->
@@ -2465,6 +2572,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       </button>
       <button class="mine-row" type="button" id="profileOpen">
         <span class="t">我的资料<span class="sub">称呼、身份、先盯什么，都能在这儿改</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button class="mine-row" type="button" id="collectSourcesOpen" onclick="window.open('/collect-sources.html','_blank')">
+        <span class="t">数据源与采集<span class="sub">14 个数据源（H5 8 个 · 演示 1 个 · 原生预留 5 个）、今日采集状态</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button class="mine-row" type="button" id="healthOpen" onclick="window.open('/health-mock.html','_blank')">
+        <span class="t">健康<span class="sub">H5 版演示数据；真实健康采集为原生能力（即将支持）</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
 
@@ -2724,7 +2839,6 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   <div class="ob-body" id="obBody" aria-live="polite"></div>
   <div class="ob-controls" id="obControls"></div>
 </section>
-
 
 <!-- ============ 外观（参考主流外观设置：实时预览 + 聊天主题 + 虚拟形象大小 + 模式；全部立即生效、全站同步）============ -->
 <section class="appearance-page" id="appearancePage" hidden aria-label="形象与外观">
@@ -3337,7 +3451,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     </button>
     <button class="tab" type="button" data-tab="memory">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-      <span>记忆</span>
+      <span>记忆<em class="mem-badge" data-mem-badge hidden></em></span>
     </button>
     <button class="tab" type="button" data-tab="mine">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.8"/><circle cx="12" cy="9.4" r="2.7"/><path d="M6.4 17.9c1.1-2.4 3.1-3.6 5.6-3.6s4.5 1.2 5.6 3.6"/></svg>
@@ -3412,7 +3526,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         </button>
         <button class="drawer-item" type="button" data-dnav="memory">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.2L6 20V5a1 1 0 0 1 1-1z"/></svg>
-          <span class="tx">记忆</span>
+          <span class="tx">记忆<em class="mem-badge" data-mem-badge hidden></em></span>
         </button>
         <button class="drawer-item" type="button" data-dsub="ideas">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4"/><path d="M12 2.8a6.2 6.2 0 0 0-3.7 11.2c.7.55 1.1 1.25 1.3 2.2h4.8c.2-.95.6-1.65 1.3-2.2A6.2 6.2 0 0 0 12 2.8Z"/></svg>
@@ -3458,7 +3572,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   </aside>
 </div>
 
-<script src="tomorrow-reactions.js"></script>
+<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script>
 <script>
 (function(){
   "use strict";
@@ -3771,7 +3885,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     }
   };
-  window.TomorrowAPI = TomorrowAPI;
+  window.TomorrowAPI = TomorrowAPI; /* 记忆删除小文件（tomorrow-memory-delete.js）用的本机钩子：读写本机会话缓存、刷新页面 */ window.TomorrowLocal = { convs: function(){ return S.convs || []; }, active: function(){ return S.activeConv; }, live: function(id){ return id === S.activeConv ? chatBody : (convFrags[id] || null); }, save: function(){ save(); }, refresh: function(pages){ refreshMain(pages); } };
 
   /* ================= 消息反馈（按主流反馈模式做全套）=================
      两层信号，都进同一条反馈流 S.msgFeedback（接后端时 POST /api/feedback，全景页「反馈机制」卡有同一份交接说明）：
@@ -4431,31 +4545,27 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
   }
-  /* 任务卡上的相对时间：有到期时间就说到期（还剩多久 / 已过多久），没有就只说建了多久——
-     两种都只写真实已知的时间，不拿创建时间冒充到期时间。 */
+  /* 任务卡上的相对时间：有到期时间就说到期（还剩多久 / 已过多久），没有就只说建了多久——不拿创建时间冒充到期时间。 */
   function taskDueRel(task){
     if(!task){ return ""; }
     var due = Number(task.dueAt);
-    if(Number.isFinite(due) && due > 0){
-      var diff = due - Date.now(), abs = Math.abs(diff);
-      var m = Math.round(abs / 60000), txt;
-      if(m < 1){ txt = "不到 1 分钟"; }
-      else if(m < 60){ txt = m + " 分钟"; }
-      else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + " 小时" + (mm ? " " + mm + " 分" : ""); }
-      else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
-      return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
-    }
-    if(!task.time){ return ""; }
-    return task.remote ? ("建了 " + task.time) : task.time;
+    if(!Number.isFinite(due) || due <= 0){ return task.time ? (task.remote ? "建了 " + task.time : task.time) : ""; }
+    var diff = due - Date.now(), abs = Math.abs(diff), m = Math.round(abs / 60000), txt;
+    if(m < 1){ txt = "不到 1 分钟"; } else if(m < 60){ txt = m + " 分钟"; }
+    else if(m < 1440){ var h = Math.floor(m / 60), mm = m % 60; txt = h + " 小时" + (mm ? " " + mm + " 分" : ""); }
+    else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
+    return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
   }
-  /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred、done/deferred → restore） */
+  /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred/cancelled、done/deferred → restore）。
+     ③ 任务页三操作：取消（pending/deferred）、删除（done/cancelled）、改时间（pending/deferred）。 */
   function taskQuickActions(task){
     if(!task){ return []; }
     if(!task.remote){ return [{ key:"view", label:"查看" }]; }
     var k = task.disp && task.disp.key;
-    if(k === "done"){ return [{ key:"restore", label:"恢复" }, { key:"view", label:"查看" }]; }
-    if(k === "deferred"){ return [{ key:"restore", label:"恢复" }, { key:"view", label:"查看" }]; }
-    return [{ key:"done", label:"完成" }, { key:"later", label:"延后" }, { key:"view", label:"查看" }];
+    if(k === "done"){ return [{ key:"restore", label:"恢复" }, { key:"remove", label:"删除" }, { key:"view", label:"查看" }]; }
+    if(k === "deferred"){ return [{ key:"restore", label:"恢复" }, { key:"reschedule", label:"改时间" }, { key:"cancel", label:"取消" }, { key:"view", label:"查看" }]; }
+    if(k === "cancelled"){ return [{ key:"remove", label:"删除" }, { key:"view", label:"查看" }]; }
+    return [{ key:"done", label:"完成" }, { key:"later", label:"延后" }, { key:"reschedule", label:"改时间" }, { key:"cancel", label:"取消" }, { key:"view", label:"查看" }];
   }
   function runTaskQuickAct(task, act, btn){
     if(!task){ return; }
@@ -4466,6 +4576,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       else if(act === "restore"){ setDisp(task, "pending"); save(); renderTasks(); showToast("已恢复到待处置"); }
       return;
     }
+    if(act === "reschedule"){ openDetail(S.tasks.indexOf(task), function(){ showRescheduleEditor(); }); return; }
+    if(act === "remove"){ remoteTaskDelete(task); return; }
     if(btn){ btn.disabled = true; }
     var back = function(){ if(btn && btn.isConnected){ btn.disabled = false; } };
     remoteTaskAct(task, act).then(back, back);
@@ -4477,14 +4589,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     el.setAttribute("role","button"); el.setAttribute("tabindex","0");
     el.setAttribute("aria-label","查看任务：" + task.title);
     el.setAttribute("data-task-id", task.id);
-    var dueAbs = (Number.isFinite(Number(task.dueAt)) && task.dueAt) ? ("到期 " + fmtWhen(new Date(task.dueAt).toISOString())) : "";
+    var dueView = dueDisplayOf(task);
+    var dueAbs = (task.remote || dueView.hasTime) ? ("到期 " + dueView.text) : "";
     var EXEC_CARD_LABEL = { running:"执行中", succeeded:"整理完成", failed:"执行失败", queued:"排队中", needs_reconciliation:"结果待核对" };
     var execCard = EXEC_CARD_LABEL[task.exec && task.exec.key] || (task.exec && task.exec.label) || "";
     var subBits = [];
     if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
     if(task.subtitle){ subBits.push(esc(task.subtitle)); }
     var html = '<span class="line1"><span class="title">' + esc(task.title) + '</span>' +
-      '<span class="time">' + esc(taskDueRel(task)) + '</span></span>' +
+      '<span class="time">' + esc(dueView.hasTime ? dueView.rel : taskDueRel(task)) + '</span>' +
+      (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
       '<span class="axes"><span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
       '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
@@ -4518,14 +4632,44 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
     return el;
   }
+  /* ⑨ 任务页按轻重分组（规则 cc 文档 #9；phase 只读接口给的 salience，前端不算）：today/due/overdue→now，upcoming/open/routine/snoozed→next，confirm→confirm，review/dormant→折叠组（默认收起，不删）。 */
+  var TASK_GROUP_OF = { today:"now", due:"now", overdue:"now", upcoming:"next", open:"next", routine:"next", snoozed:"next", confirm:"confirm", review:"fold", dormant:"fold" };
+  var TASK_GROUPS = [
+    { key:"now", title:"今天 / 逾期还能补", fold:false },
+    { key:"next", title:"接下来", fold:false },
+    { key:"confirm", title:"问一句", fold:false },
+    { key:"fold", title:"已过期 / 较早", fold:true }
+  ];
+  function taskSalienceGroup(task){
+    var phase = task && task.salience && typeof task.salience.phase === "string" ? task.salience.phase : "";
+    return TASK_GROUP_OF[phase] || "fold";
+  }
   function renderTasks(){
     TASKS = S.tasks;
     if(!taskList){ return; }
     taskList.innerHTML = "";
     var visible = 0;
-    S.tasks.forEach(function(task, i){
-      if(task.disp.key === "muted"){ return; }
-      taskList.appendChild(taskCardEl(task, visible)); visible++;
+    TASK_GROUPS.forEach(function(g){
+      var bucket = S.tasks.filter(function(task){ return task.disp.key !== "muted" && taskSalienceGroup(task) === g.key; });
+      if(!bucket.length){ return; }
+      var sec = document.createElement("section");
+      sec.className = "task-group" + (g.fold ? " task-fold" : "");
+      var title = document.createElement(g.fold ? "button" : "h2");
+      title.className = "task-group-title";
+      if(g.fold){
+        title.type = "button";
+        title.setAttribute("data-fold", "");
+        title.setAttribute("aria-expanded", "false");
+        title.textContent = g.title + " · " + bucket.length + " 条";
+      } else {
+        title.textContent = g.title;
+      }
+      sec.appendChild(title);
+      var body = document.createElement("div");
+      body.className = "task-group-body";
+      bucket.forEach(function(task){ body.appendChild(taskCardEl(task, visible)); visible++; });
+      sec.appendChild(body);
+      taskList.appendChild(sec);
     });
     if(!visible){
       taskList.innerHTML = '<p class="empty-note">现在没有待处理的任务。在对话里交代一件事，我会建成任务留在这里。</p>';
@@ -4543,24 +4687,21 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var currentDetail = null;
   var BACKEND9 = ["推送","不投递","延后至免打扰结束","抑制合并","待定","隔离复核","取消","未运行","未知"];
   var taskDetailReadRevision=0;
-  function openDetail(idx){
+  function openDetail(idx, after){
     var task=S.tasks[idx], revision=++taskDetailReadRevision;
     if(!task){ return; }
-    if(!task.remote){ showTaskDetail(task); return; }
+    if(!task.remote){ showTaskDetail(task); if(after){ after(task); } return; }
     return apiSend("GET","/api/tomorrow/tasks/"+encodeURIComponent(task.id)).then(function(r){
       if(revision !== taskDetailReadRevision || document.documentElement.getAttribute("data-tab") !== "tasks"){ return; }
       if(!r.ok || !r.data || !r.data.task){ showToast("任务详情读取失败："+apiErr(r)); return; }
       showTaskDetail(mapTaskItem(r.data.task));
+      if(after){ after(currentDetail); }
     });
   }
   /* 任务详情补充块：来源 / 创建时间 / 相关记忆 / 处置记录。
      只用服务端真实存在的字段：创建时间、到期、完成处置时间、执行状态、推送状态、result.memoryRefs；
      服务端还没开放逐条处置历史的读取，就如实写「只列此刻能核对到的」，不补写假记录。 */
-  function fmtFullTime(ms){
-    if(!Number.isFinite(ms)){ return ""; }
-    var d = new Date(ms);
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
+  function fmtFullTime(ms){ if(!Number.isFinite(ms)){ return ""; } var d = new Date(ms); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function taskDispositionLog(task){
     var rows = [];
     var cms = task.remote && task.createdAt ? Date.parse(task.createdAt) : NaN;
@@ -4621,7 +4762,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!e){ return ""; }
     var src=e.sources || {}, uncertainty=e.uncertainty || {};
     var times=e.timing || {};
-    var timing=times.label || (times.dueAt ? fmtWhen(new Date(times.dueAt).toISOString()) : "未指定到期时间");
+    /* 任务核对的「时间」同样按 dueTime 精度显示（day=全天/slot=时段/…），不把内部默认到点当承诺时间；卡片自带 label 优先。 */
+    var dv = typeof dueDisplayOf === "function" ? dueDisplayOf(task) : null;
+    var timing=times.label || (dv && dv.hasTime ? dv.text : (times.dueAt ? fmtWhen(new Date(times.dueAt).toISOString()) : (dv ? dv.text : "未指定到期时间")));
     return '<div class="card" data-card-contract="1"><h3>任务核对</h3>'+
       '<p><b>结论：</b>'+esc(e.conclusion || "未记录")+'</p>'+
       '<p><b>依据：</b>'+esc((e.basis || []).join("；") || "未记录")+'</p>'+
@@ -4632,45 +4775,163 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div class="card-actions">'+cardActionButtons(task,'data-task-card-action')+'</div></div>';
   }
   // Prepared is not executed. Acknowledgement records a browser report, never page-load success.
-  async function performCardAction(c,action){
+  // A3（6ccce36）消费面：L3（web.open 等）服务端先只登记待确认意图（confirmationRequired，无回执）。
+  // 旧前端 fail-closed 报「动作未准备完成」；现在把待确认状态交给调用方渲染「确认打开链接」，
+  // 确认（confirmCardAction → stage:'confirm' consent:true）拿到 prepared 回执后才执行。
+  async function executeCardReceipt(c, receipt, popup){
+    var taskId=c.taskId || c.id;
+    var outcome=null;
+    if(receipt.type === "web.open"){
+      if(!popup){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      if(popup && !popup.closed){
+        var address=new URL(receipt.url,window.location.href);
+        if(address.protocol !== "http:" && address.protocol !== "https:"){ throw Error("链接不可打开"); }
+        popup.location.href=address.href; outcome="opened";
+      } else { outcome="blocked"; }
+    } else if(receipt.type === "chat.composer.fill"){
+      var context=receipt.replyContext || {};
+      if(context.conversationId && convById(context.conversationId)){ switchConv(context.conversationId,false); }
+      else { closeSubs(); goTab("chat"); closeDrawer(); }
+      if(!composerInput){ throw Error("输入框尚未就绪"); }
+      if(composerInput.value.trim()){ throw Error("输入框已有草稿，请先发送或保存，再回应任务"); }
+      composerInput.value="关于「"+(context.title || c.title || "这件事")+"」（任务 "+taskId+"）：";
+      autoGrow(); composerInput.focus(); outcome="filled";
+    } else { throw Error("未知卡片动作"); }
+    var ack=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{stage:"ack",receiptId:receipt.id,outcome:outcome});
+    if(!ack.ok){ showToast("操作已尝试，但回执未保存，请刷新核对"); return { ok:false, acked:false }; }
+    showToast(outcome === "blocked" ? "浏览器拦截了新窗口，请允许弹窗后重试" : (outcome === "filled" ? "已放入输入框，补充后再发送" : "已请求打开来源；页面是否加载成功请在新窗口核对"));
+    return { ok:outcome !== "blocked", acked:true };
+  }
+  async function performCardAction(c,action,onPending,opts){
     if(c.cardActionBusy){ return false; }
     if(action === "reply" && composerInput && composerInput.value.trim()){ showToast("输入框已有草稿，请先发送或保存，再回应任务"); return false; }
     c.cardActionBusy=true;
-    var popup=null, receipt=null, outcome=null;
+    var popup=null, receipt=null;
     try {
-      if(action === "open"){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      /* deferPopup：确认流（五层卡 web.open 必经 L3 confirm）不先开空窗口——确认点击时才开，
+         避免每次点「打开来源」都闪一下 about:blank。旧直接路径保持先开窗（冻结测试契约）。 */
+      if(action === "open" && !(opts && opts.deferPopup === true)){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
       var taskId=c.taskId || c.id;
       var requestId="card-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
       var result=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{action:action,requestId:requestId});
-      if(!result.ok || !result.data || !result.data.receipt){ throw Error("动作未准备完成，请刷新后重试"); }
+      if(!result.ok || !result.data){
+        /* A3：403（tier_denied）等会带服务端文案——如实透出；其余保持冻结的失败文案 */
+        var deniedMsg = result && result.data && result.data.message ? result.data.message : "";
+        throw Error(deniedMsg ? ("动作未准备完成：" + deniedMsg) : "动作未准备完成，请刷新后重试");
+      }
+      if(result.data.confirmationRequired === true){
+        /* A3：服务端只登记了待确认意图（pending_confirmation，没有可执行回执）。
+           绝不未确认执行：关掉预开的空窗口，把确认状态交给调用方渲染。 */
+        if(popup && !popup.closed){ try { popup.close(); } catch(ignore){} }
+        var pending={ pendingConfirmation:true, taskId:taskId, action:action, requestId:requestId,
+          tier:result.data.tier || null, policy:result.data.policy || null, taskVersion:result.data.taskVersion };
+        if(typeof onPending === "function"){ try { onPending(pending); } catch(ignore){} }
+        return pending;
+      }
+      if(!result.data.receipt){ throw Error("动作未准备完成，请刷新后重试"); }
       receipt=result.data.receipt;
-      if(receipt.type === "web.open"){
-        if(popup && !popup.closed){
-          var address=new URL(receipt.url,window.location.href);
-          if(address.protocol !== "http:" && address.protocol !== "https:"){ throw Error("链接不可打开"); }
-          popup.location.href=address.href; outcome="opened";
-        } else { outcome="blocked"; }
-      } else if(receipt.type === "chat.composer.fill"){
-        var context=receipt.replyContext || {};
-        if(context.conversationId && convById(context.conversationId)){ switchConv(context.conversationId,false); }
-        else { closeSubs(); goTab("chat"); closeDrawer(); }
-        if(!composerInput){ throw Error("输入框尚未就绪"); }
-        if(composerInput.value.trim()){ throw Error("输入框已有草稿，请先发送或保存，再回应任务"); }
-        composerInput.value="关于「"+(context.title || c.title || "这件事")+"」（任务 "+taskId+"）：";
-        autoGrow(); composerInput.focus(); outcome="filled";
-      } else { throw Error("未知卡片动作"); }
-      var ack=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{stage:"ack",receiptId:receipt.id,outcome:outcome});
-      if(!ack.ok){ showToast("操作已尝试，但回执未保存，请刷新核对"); return false; }
-      showToast(outcome === "blocked" ? "浏览器拦截了新窗口，请允许弹窗后重试" : (outcome === "filled" ? "已放入输入框，补充后再发送" : "已请求打开来源；页面是否加载成功请在新窗口核对"));
-      return outcome !== "blocked";
+      var executed=await executeCardReceipt(c, receipt, popup);
+      return executed.ok;
     } catch(error){
-      if(popup && !outcome){ try { popup.close(); } catch(ignore){} }
+      if(popup){ try { popup.close(); } catch(ignore){} }
       showToast(error && error.message || "操作未完成，请重试"); return false;
     } finally { c.cardActionBusy=false; }
+  }
+  /* A3 确认回执命令：pending（prepare 拿到的待确认意图）→ POST {action,requestId,stage:'confirm',consent:true}
+     → 服务端复验 owner/revision/有效期后把意图翻转为 prepared 回执 → 执行 + ack 回执。
+     返回 acked（浏览器报告回执已记录）供调用方决定是否移除确认集群。 */
+  async function confirmCardAction(pending){
+    var popup=null;
+    try {
+      if(!pending || pending.pendingConfirmation !== true || typeof pending.requestId !== "string"){ throw Error("确认状态无效，请重新发起动作"); }
+      var taskId=pending.taskId;
+      if(pending.action === "open"){ popup=window.open("about:blank","_blank"); if(popup){ popup.opener=null; } }
+      var result=await apiSend("POST","/api/tomorrow/tasks/"+encodeURIComponent(taskId)+"/actions",{action:pending.action,requestId:pending.requestId,stage:"confirm",consent:true});
+      if(!result.ok || !result.data || !result.data.receipt){ throw Error("确认未生效：" + apiErr(result)); }
+      var executed=await executeCardReceipt({taskId:taskId,id:taskId}, result.data.receipt, popup);
+      return executed.acked;
+    } catch(error){
+      if(popup){ try { popup.close(); } catch(ignore){} }
+      showToast(error && error.message || "操作未完成，请重试"); return false;
+    }
+  }
+  /* A3：把待确认状态渲染进卡片动作区——调渲染器 renderActionConfirmation 把被点按钮原位换成
+     「确认打开链接」+ 链接预览；渲染器缺位时退化为轻提示（fail-closed，绝不直接执行）。 */
+  function mountCardConfirm(pending, button, url, label){
+    if(window.CardV2Renderer && typeof window.CardV2Renderer.renderActionConfirmation === "function"){
+      return window.CardV2Renderer.renderActionConfirmation(button, {
+        actionId: (pending && pending.action ? pending.action : "action") + ":" + (pending && pending.taskId),
+        action: pending && pending.action === "open" ? "web.open" : "chat.composer.fill",
+        label: label || "确认打开链接",
+        url: url || "",
+        note: url ? "" : "确认后执行这条任务动作",
+        onConfirm: function(cluster){
+          return confirmCardAction(pending).then(function(acked){
+            if(acked && cluster && cluster.parentNode){ cluster.parentNode.removeChild(cluster); }
+            return acked;
+          });
+        }
+      });
+    }
+    showToast("这条动作需要你确认；卡片渲染器未就绪，请刷新后重试");
+    return null;
+  }
+  /* ---------- ③ 任务页「改时间」编辑器（仅远程 + 未办完任务） ---------- */
+  function toLocalInputValue(ms){
+    if(!Number.isFinite(ms) || !ms){ return ""; }
+    var d = new Date(ms), p = function(n){ return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function rescheduleEditorHtml(task){
+    return '<div class="card" id="reschedBox" hidden>' +
+      '<h3 style="font-size:var(--text-base);margin-bottom:6px">改时间</h3>' +
+      '<p class="small" style="margin:0 0 8px">选新的到期时间，保存会按任务当前版本核对（任务在别处变过会提示刷新重试）。</p>' +
+      '<input type="datetime-local" id="reschedInput" class="mini-input" style="width:100%" value="' + esc(toLocalInputValue(task.dueAt)) + '">' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+        '<button class="btn btn-primary" type="button" id="reschedSave" style="flex:1">保存</button>' +
+        '<button class="btn btn-ghost" type="button" id="reschedCancel" style="flex:1">取消</button>' +
+      '</div></div>';
+  }
+  function showRescheduleEditor(){
+    var box = document.getElementById("reschedBox");
+    if(!box){ return; }
+    box.hidden = false;
+    var inp = document.getElementById("reschedInput");
+    if(inp){ inp.focus(); }
+  }
+  function hideRescheduleEditor(){
+    var box = document.getElementById("reschedBox");
+    if(box){ box.hidden = true; }
+  }
+  function bindRescheduleEditor(){
+    var save = document.getElementById("reschedSave"), cancel = document.getElementById("reschedCancel"), inp = document.getElementById("reschedInput");
+    if(!save || !cancel || !inp){ return; }
+    save.addEventListener("click", function(){
+      var task = currentDetail;
+      if(!task){ return; }
+      var v = inp.value, dueMs = v ? new Date(v).getTime() : null;
+      if(v && !Number.isFinite(dueMs)){ showToast("时间格式不对，请重新选"); return; }
+      save.disabled = true;
+      remoteTaskReschedule(task, dueMs).then(function(ok){
+        if(save.isConnected){ save.disabled = false; }
+        if(ok){ hideRescheduleEditor(); }
+      });
+    });
+    cancel.addEventListener("click", hideRescheduleEditor);
+  }
+  /* ⑪ 兄弟任务一句话标注（cc ⑪ 拆出来的）：labels 含 'plan-item'、主任务 id 在 labels[1] 的任务，
+     详情里加一行「和「<主任务名>」是同一句话里说的」；不做合并显示，各自完成/延后。 */
+  function taskPlanItemNote(task){
+    var labels = Array.isArray(task.labels) ? task.labels : [];
+    if(labels.indexOf("plan-item") === -1 || !labels[1]){ return ""; }
+    var main = TASKS.find(function(x){ return x.id === labels[1]; });
+    var name = main ? (main.title || main.id) : labels[1];
+    return '<p class="ax-note" style="margin-top:6px">和「' + esc(name) + '」是同一句话里说的</p>';
   }
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
+    var dv = dueDisplayOf(task);
     var stepsHtml = task.steps.map(function(st, si){
       var cls = st.s === "fail" ? "fail" : (st.s === "gate" ? "gate" : (st.s === "wait" ? "wait" : ""));
       var extra = "";
@@ -4692,12 +4953,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             ? ('创建于 ' + esc(fmtFullTime(createdMs)) + '（' + esc(relTime(createdMs)) + '）')
             : esc(task.time)) + '</p>' +
         (task.remote && task.sourceQuote ? '<p class="ax-note" style="margin-top:6px"><b style="color:var(--color-ink-3)">来源：</b>' + esc(task.sourceQuote) + '</p>' : "") +
+        taskPlanItemNote(task) +
         '<div class="ax-block"><p class="lab">执行状态</p><p class="ax-line"><span class="tag ' + task.exec.cls + '">' + task.exec.label.replace("执行 · ","") + '</span>' +
-          (Number.isFinite(task.dueAt) && task.dueAt ? '<span class="due-chip">到期 ' + esc(fmtWhen(new Date(Number(task.dueAt)).toISOString())) + ' · ' + esc(taskDueRel(task).replace(/^到期 · /, "")) + '</span>' : "") + '</p>' +
+          ((task.remote || (Number.isFinite(Number(task.dueAt)) && task.dueAt)) ? '<span class="due-chip">到期 ' + esc(dv.text) + (dv.rel ? ' · ' + esc(dv.rel) : '') + '</span>' : "") + '</p>' +
         (task.hint ? '<p class="ax-note">' + esc(task.hint) + '</p>' : "") + '</div>' +
         (task.remote ? '<div class="ax-block"><p class="lab">整理执行进度</p><p class="ax-line">' + (Number.isFinite(task.progress) ? task.progress + "%" : "暂无记录") + '</p></div>' : "") +
         '<div class="ax-block"><p class="lab">处理状态</p><p class="ax-line"><span class="tag ' + task.disp.cls + '">' + task.disp.label.replace("处置 · ","") + '</span></p></div>' +
       '</div>' +
+      (task.remote && task.disp && (task.disp.key === "pending" || task.disp.key === "deferred") ? rescheduleEditorHtml(task) : "") +
       cardDetailElements(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">相关记忆</h3><div id="taskRelatedMem"><p class="small" style="margin:0">正在核对这次任务引用了哪些记忆…</p></div></div>' +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">处置记录</h3>' +
@@ -4724,8 +4987,27 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<div style="height:64px"></div>';
     listView.hidden = true; detailView.hidden = false;
     detailActions.classList.add("show");
+    /* ③ 任务页三操作：底栏按钮按处置状态给合法动作（本地任务保持原样：完成/延后/恢复） */
+    var dk = task.disp && task.disp.key;
+    $$("[data-dact]", detailActions).forEach(function(b){
+      var a = b.getAttribute("data-dact");
+      var show;
+      if(!task.remote){ show = a === "done" || a === "later" || a === "restore"; }
+      else if(dk === "pending"){ show = a === "done" || a === "later" || a === "reschedule" || a === "cancel"; }
+      else if(dk === "deferred"){ show = a === "restore" || a === "reschedule" || a === "cancel"; }
+      else if(dk === "done"){ show = a === "restore" || a === "remove"; }
+      else if(dk === "cancelled"){ show = a === "remove"; }
+      else { show = false; }
+      b.hidden = !show;
+    });
     fillTaskRelatedMemory(task);
-    $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){ performCardAction(task,button.getAttribute("data-task-card-action")); }); });
+    bindRescheduleEditor();
+    $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){
+      /* A3：L3（web.open 等）服务端回 confirmationRequired → 把该按钮原位换成「确认打开链接」集群 */
+      performCardAction(task,button.getAttribute("data-task-card-action"),function(pending){
+        mountCardConfirm(pending, button, "", button.getAttribute("data-task-card-action") === "open" ? "确认打开链接" : "确认填入输入框");
+      });
+    }); });
     window.scrollTo(0,0);
     $$("[data-gate]", detailBody).forEach(function(b){
       b.addEventListener("click", function(){
@@ -4768,6 +5050,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var task = currentDetail;
       if(!task){ return; }
       var a = b.getAttribute("data-dact");
+      /* ③ 任务页三操作：删除/改时间直接走各自函数（仅远程任务会显示这两个按钮） */
+      if(a === "remove"){ remoteTaskDelete(task); return; }
+      if(a === "reschedule"){ showRescheduleEditor(); return; }
       if(task.remote){ remoteTaskAct(task, a); return; }
       if(a === "done"){ setDisp(task, "done"); save(); renderTasks(); showToast("已标记完成"); closeDetail(); }
       if(a === "later"){ setDisp(task, "deferred"); save(); renderTasks(); showToast("已延后，" + deferLabel() + "再给——存着，不丢"); closeDetail(); }
@@ -4956,7 +5241,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
     shown.forEach(function(f){
       var item = document.createElement("div");
-      item.className = "mem-item";
+      item.className = "mem-item"; if(f.remote){ item.setAttribute("data-fact-id", f.id); }
       item.innerHTML = '<p class="txt">' + esc(f.text) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
         '<p class="src">来源：' + esc(f.source) + '</p>' +
         '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
@@ -5140,9 +5425,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       local: "未填接口地址：订阅暂不可用，开关先存本地（只定意图，不承诺送达）。",
       checking: "正在检查推送通道…",
       noconfig: "推送通道未配置（后端 vapid 未设置）——订阅暂不可用。",
-      unsupported: "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
-      denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。",
-      ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。",
+      unsupported: (/iP(hone|od|ad)/.test(navigator.userAgent || "") && !navigator.standalone) ? "iPhone/iPad 的浏览器标签页收不到推送：点 Safari 分享按钮 →「添加到主屏幕」，再从主屏打开这里订阅；现在开关只记录意图。" : "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
+      denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。", needperm: "浏览器还没允许通知——点右侧「开启通知」，允许后就能订阅推送。",
+      ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。", requesting: "正在请求浏览器通知权限…",
       subscribing: "正在订阅…",
       subscribed: "已订阅：按上面开关推送；取消订阅会停止到达。",
       fail: "订阅失败：请确认浏览器允许通知，或稍后重试（开关不受影响）。"
@@ -5151,6 +5436,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(!btn){ return; }
     if(notifySub.status === "ready"){ btn.disabled = false; btn.textContent = "订阅"; }
     else if(notifySub.status === "subscribed"){ btn.disabled = false; btn.textContent = "取消订阅"; }
+    else if(notifySub.status === "needperm" || notifySub.status === "requesting"){ btn.disabled = notifySub.status === "requesting"; btn.textContent = notifySub.status === "requesting" ? "请求中…" : "开启通知"; }
     else { btn.disabled = true; btn.textContent = notifySub.status === "subscribing" ? "订阅中…" : "订阅"; }
   }
   function checkPushChannel(){
@@ -5175,10 +5461,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(typeof window === "undefined" || !("PushManager" in window) || !("serviceWorker" in navigator)){
         notifySub.status = "unsupported"; renderNotifySub(); return;
       }
-      if("Notification" in window && Notification.permission === "denied"){
-        notifySub.status = "denied"; renderNotifySub(); return;
-      }
       notifySub.publicKey = res.publicKey;
+      if(!("Notification" in window) || typeof Notification.requestPermission !== "function"){ notifySub.status = "unsupported"; renderNotifySub(); return; }
+      if(Notification.permission !== "granted"){
+        notifySub.status = Notification.permission === "denied" ? "denied" : "needperm"; renderNotifySub(); return;
+      }
       notifySub.status = "ready"; renderNotifySub();
     }, function(){ notifySub.status = "noconfig"; renderNotifySub(); });
   }
@@ -5273,6 +5560,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   if(notifySubBtn){ notifySubBtn.addEventListener("click", function(){
     if(notifySub.status === "ready"){ subscribePush(); }
     else if(notifySub.status === "subscribed"){ unsubscribePush(); }
+    else if(notifySub.status === "needperm"){
+      notifySub.status = "requesting"; renderNotifySub(); Notification.requestPermission().then(function(perm){ notifySub.status = perm === "granted" ? "ready" : (perm === "denied" ? "denied" : "needperm"); renderNotifySub(); showToast(perm === "granted" ? "通知已开启——现在可以订阅推送了" : (perm === "denied" ? "没开通知权限：订阅推送需要它，可在浏览器设置里允许后重试" : "还没选择授权，可以再点一次「开启通知」")); }, function(){ notifySub.status = "needperm"; renderNotifySub(); showToast("通知授权没成功，稍后再试"); });
+    }
   }); }
   var calViewAllBtn = $("#calViewAll");
   if(calViewAllBtn){ calViewAllBtn.addEventListener("click", function(){
@@ -5660,6 +5950,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     brief3Fetch(); renderBrief3(); /* 简报三份：后端有早报/晚报/健康时追加显示，没有则本机简报不动 */
     renderCounts();
     renderNowPanel();
+    renderTodayBatches();
     renderTodayCards();
     renderSilence();
     renderRef();
@@ -5804,7 +6095,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
       '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
       '<div class="fold-body"><div class="fc-detail">' +
-      '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' +
+      (c.reason && String(c.reason).trim() ? '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' : '') +
       '<div class="judge" aria-label="我心里的四个条件"><span>精力 <b>' + esc(inputOr(c.inputs && c.inputs.capacity)) + '</b></span><span>场合 <b>' + esc(inputOr(c.inputs && c.inputs.context)) + '</b></span><span>关系 <b>' + esc(inputOr(c.inputs && c.inputs.relation)) + '</b></span><span>时机 <b>' + esc(inputOr(c.inputs && c.inputs.timing)) + '</b></span></div>';
     /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」兜底，那是真实状态之一） */
     if(c.behaviorLabel){
@@ -5827,11 +6118,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(c.uncertain){
       html += '<p class="uncertain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg><span>还没把握的：' + esc(c.uncertain) + '</span></p>';
     }
-    if(c.basis){
+    if(c.basis && String(c.basis).trim()){
       html += '<p class="layer-lab">依据</p><blockquote>' + esc(c.basis) + '</blockquote>';
     }
-    if(c.sources && c.sources.length){
-      html += '<p class="layer-lab">出处</p><ul>' + c.sources.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>';
+    if(c.sources && c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).length){
+      html += '<p class="layer-lab">出处</p><ul>' + c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>';
     }
     if(S.shadow[c.id]){
       html += '<p class="shadow-note">你之前对类似内容说过「不用多给」，所以这类我会说得短一点。只影响这一类的说法，不影响别的。</p>';
@@ -5911,7 +6202,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     $$("[data-cact]", el).forEach(function(btn){
       btn.addEventListener("click", function(){
         var act = btn.getAttribute("data-cact");
-        if(c.remote){ Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return; }
+        if(c.remote){
+          /* A3：reply/open 走服务端动作审批——confirmationRequired 时原位渲染「确认打开链接」集群 */
+          if(act === "reply" || act === "open"){
+            performCardAction(c, act, function(pending){
+              mountCardConfirm(pending, btn, "", act === "open" ? "确认打开链接" : "确认填入输入框");
+            });
+            return;
+          }
+          Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return;
+        }
         var task = c.taskId ? findTask(c.taskId) : null;
         if(act === "done"){
           if(task){ setDisp(task, "done"); }
@@ -5965,6 +6265,504 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       box.appendChild(more);
     }
   }
+  /* ---------- 任务 B：今日页批次流（GET /api/tomorrow/feed/batches + renderEnvelope） ----------
+     行为：首次调用拉取批次（limit=5，每批 3–7 张）；成功则渲染批次流并隐藏旧 #todayCards；
+     409/410 显示冲突横幅（点刷新重拉）；404/401/网络失败则静默回落到旧 #todayCards（页面行为与补丁前一致）；
+     200 但 0 批显示空态。tab 切回来只重渲染缓存，不重复拉取；冲突横幅里的刷新强制重拉。
+     反馈走真实链路：卡片反馈按钮由渲染器直连 POST /api/tomorrow/manage（再 GET 确认操作状态），
+     成功显示“已生效”，失败不假装成功。 */
+  var todayBatchesCursor = null;
+  var todayBatchesHasMore = false;
+  var todayBatchesLoading = false;
+  var todayBatchesLoaded = false;
+  var todayBatchesGroups = [];
+  var todayBatchesServerTime = null;
+  var todayBatchesBound = false;
+  function todayBatchesFmtDay(dayKey){
+    if(typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)){ return ''; }
+    var d = new Date(Date.UTC(+dayKey.slice(0, 4), +dayKey.slice(5, 7) - 1, +dayKey.slice(8, 10)));
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleDateString('zh-CN', { timeZone:'UTC', month:'long', day:'numeric', weekday:'short' });
+  }
+  function todayBatchesFmtTime(value){
+    if(!value){ return ''; }
+    var d = new Date(value);
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit' });
+  }
+  function todayBatchesShow(id, on){ var n = document.getElementById(id); if(n){ n.hidden = !on; } }
+  function todayBatchesOnFeedback(p){
+    var phase = p.done ? '已生效' : (p.accepted ? '已受理/未完成' : '未提交');
+    showToast('反馈状态：' + phase);
+  }
+  function todayBatchesRenderCard(slot, item){
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){
+      var bad = document.createElement('div');
+      bad.className = 'card';
+      bad.textContent = '卡片渲染器未加载，请刷新重试';
+      slot.appendChild(bad);
+      return;
+    }
+    var view;
+    try{
+      view = window.CardV2Renderer.renderEnvelope(
+        { card:item.card, taskVersion:item.taskVersion },
+        { hostSlots:{}, hostContext:{ taskId:item.id, onFeedback:todayBatchesOnFeedback } }
+      );
+    }catch(e){
+      view = document.createElement('div');
+      view.className = 'card';
+      view.textContent = '这张卡暂时无法展示';
+    }
+    slot.appendChild(view);
+    /* A3 消费面：把批次条目挂在卡片根上——web.open 拦截器靠它拿真实任务 id 走服务端动作审批 */
+    try { view.__batchItem = item; } catch(ignore){}
+    todayBatchesDecorateCard(slot, view, item);
+  }
+  /* ---------- A-K2/A-K3：批次卡收口（宿主后处理，渲染器不动） ----------
+     四态分清：加载（骨架）/ 空数据（todayBatchesEmpty）/ 失败（todayBatchesError + 重试）/ 未启用（feed_batches.disabled → 旧卡片流）。
+     卡片七要素补最缺的：副标题 / 右上 ⋯ 菜单 / 左侧竖条——全部只用真实数据，缺的字段不占位不编。
+     「问问 明天」绑定真实卡片对象：真实任务 id + 标题带进对话输入框（与 performCardAction 的 reply 同一口径）。
+     证据空块清理：渲染器边界（依据条目无文字 / 来源无文字 / 空结论段）在这里补一刀，不显示空「依据」。 */
+  function todayBatchesAccentForKind(kind){
+    var map = { task:'#0a84ff', brief:'#30d158', news:'#ff9f0a', insight:'#5e5ce6', reminder:'#ff375f', memo:'#64d2ff' };
+    return Object.prototype.hasOwnProperty.call(map, kind) ? map[kind] : null;
+  }
+  function todayBatchesCleanFakeEvidence(root){
+    var bases = root.querySelectorAll('.card-v2-evidence-details');
+    Array.prototype.forEach.call(bases, function(d){
+      var ul = d.querySelector('ul.card-v2-evidence-basis');
+      if(!ul || !ul.querySelector('li')){ if(d.parentNode){ d.parentNode.removeChild(d); } }
+    });
+    var srcs = root.querySelectorAll('.card-v2-evidence-source');
+    Array.prototype.forEach.call(srcs, function(s){
+      if((s.textContent || '').indexOf('：') === -1){ if(s.parentNode){ s.parentNode.removeChild(s); } }
+    });
+    var rows = root.querySelectorAll('.card-v2-evidence-sources');
+    Array.prototype.forEach.call(rows, function(r){
+      if(r.children.length <= 1){ if(r.parentNode){ r.parentNode.removeChild(r); } }
+    });
+    var bodies = root.querySelectorAll('.card-v2-body .card-v2-text');
+    Array.prototype.forEach.call(bodies, function(p){
+      if(!(p.textContent || '').trim()){ if(p.parentNode){ p.parentNode.removeChild(p); } }
+    });
+    var ev = root.querySelector('.card-v2-evidence');
+    if(ev && !ev.children.length && ev.parentNode){ ev.parentNode.removeChild(ev); }
+  }
+  function todayBatchesSubtitleText(item){
+    var parts = [];
+    var timing = (item && item.card && item.card.migration && item.card.migration.timing && item.card.migration.timing.label) || (item && item.calendarLabel) || '';
+    if(typeof timing === 'string' && timing.trim()){ parts.push(timing.trim()); }
+    var behavior = item && item.behaviorLabel;
+    if(typeof behavior === 'string' && behavior.trim()){ parts.push(behavior.trim()); }
+    return parts.join(' · ');
+  }
+  function todayBatchesAsk(item){
+    var inp = document.getElementById('composerInput');
+    if(!inp){ return; }
+    if(inp.value.trim()){ showToast('输入框已有草稿，请先发送或保存，再问问'); return; }
+    var title = (item && (item.title || (item.card && item.card.name))) || '';
+    var parts = [];
+    if(title){ parts.push('关于「' + title + '」'); }
+    if(item && item.id){ parts.push('（任务 ' + item.id + '）'); }
+    closeSubs(); goTab('chat'); closeDrawer();
+    inp.value = parts.length ? parts.join('') + '：' : '';
+    autoGrow(); inp.focus();
+    showToast('已带上这张卡片，接着问就行');
+  }
+  function todayBatchesAddAsk(root, item){
+    var wrap = document.createElement('div');
+    wrap.className = 'card-v2-actions tb-ask-wrap';
+    wrap.setAttribute('data-mount', 'footer');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card-v2-action tb-ask';
+    btn.textContent = '问问 明天';
+    btn.setAttribute('aria-label', '问问明天：关于「' + ((item && (item.title || (item.card && item.card.name))) || '这张卡片') + '」');
+    btn.addEventListener('click', function(){ todayBatchesAsk(item); });
+    wrap.appendChild(btn);
+    var feedback = root.querySelector('.card-v2-feedback');
+    if(feedback){ root.insertBefore(wrap, feedback); } else { root.appendChild(wrap); }
+  }
+  function todayBatchesAddMenu(slot, root, item){
+    var titleSec = root.querySelector('.card-v2-title');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tb-more';
+    btn.setAttribute('aria-label', '这张卡片的更多操作');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.textContent = '⋯';
+    var menu = document.createElement('div');
+    menu.className = 'tb-more-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    var items = 0;
+    function menuItem(label, onClick){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = label;
+      b.addEventListener('click', function(){
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        onClick();
+      });
+      menu.appendChild(b);
+      items += 1;
+    }
+    function findAction(label){
+      var acts = root.querySelectorAll('.card-v2-action');
+      for(var i = 0; i < acts.length; i++){
+        if((acts[i].textContent || '').indexOf(label) === 0){ return acts[i]; }
+      }
+      return null;
+    }
+    /* 菜单项全部落到真实动作：点渲染器已渲染的真实按钮（走真实事件链），没有按钮才用本机真实数据兜底 */
+    var reply = findAction('回应这件事');
+    var open = findAction('打开来源');
+    if(reply){ menuItem('回应这件事', function(){ reply.click(); }); }
+    if(open){
+      menuItem('打开来源', function(){ open.click(); });
+    }else{
+      var src = item && item.brief && item.brief.source && item.brief.source.url;
+      if(typeof src === 'string' && /^https?:\/\//i.test(src)){ menuItem('打开来源', function(){ window.open(src, '_blank', 'noopener,noreferrer'); }); }
+    }
+    ['useful','not_interested','report'].forEach(function(k){
+      var fb = root.querySelector('.card-v2-feedback-btn[data-feedback="' + k + '"]');
+      if(fb && !fb.disabled){
+        menuItem(k === 'useful' ? '有用' : (k === 'not_interested' ? '不感兴趣' : '反馈问题'), function(){ fb.click(); });
+      }
+    });
+    if(!items){ return; }
+    if(titleSec){ titleSec.appendChild(btn); }
+    else { btn.style.position = 'absolute'; btn.style.top = '10px'; btn.style.right = '10px'; root.appendChild(btn); }
+    slot.appendChild(menu);
+    btn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var willOpen = menu.hidden;
+      var host = slot.closest ? (slot.closest('#todayBatchesList') || document) : document;
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more-menu:not([hidden])'), function(m){ m.hidden = true; });
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more'), function(b){ b.setAttribute('aria-expanded', 'false'); });
+      if(willOpen){ menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+    });
+  }
+  function todayBatchesDecorateCard(slot, view, item){
+    var root = view;
+    if(!root || !root.classList || !root.classList.contains('card-v2')){ return; }
+    todayBatchesCleanFakeEvidence(root);
+    /* 左侧竖条：按 kind 上色；卡片自带 accent 类时尊重原样 */
+    var kind = root.getAttribute('data-kind') || '';
+    var hasAccent = false;
+    for(var i = 0; i < root.classList.length; i++){
+      if(root.classList[i].indexOf('card-v2-accent-') === 0){ hasAccent = true; break; }
+    }
+    if(!hasAccent){
+      var accent = todayBatchesAccentForKind(kind);
+      if(accent){ root.style.setProperty('--cv-accent', accent); }
+    }
+    /* 副标题：只有真实数据（批次日期标签 / 行为标签）才插入 */
+    var sub = todayBatchesSubtitleText(item);
+    if(sub){
+      var sec = document.createElement('section');
+      sec.className = 'card-v2-subtitle';
+      sec.setAttribute('role', 'subtitle');
+      var sp = document.createElement('p');
+      sp.className = 'card-v2-text';
+      sp.textContent = sub;
+      sec.appendChild(sp);
+      var titleEl = root.querySelector('.card-v2-title');
+      if(titleEl && titleEl.nextSibling){ root.insertBefore(sec, titleEl.nextSibling); }
+      else if(root.firstChild){ root.insertBefore(sec, root.firstChild); }
+      else { root.appendChild(sec); }
+    }
+    todayBatchesAddMenu(slot, root, item);
+    todayBatchesAddAsk(root, item);
+  }
+  function todayBatchesCreateGroup(group){
+    var section = document.createElement('section');
+    section.className = 'tb-group';
+    section.setAttribute('aria-label', group.label + '的卡片批次');
+    var head = document.createElement('div');
+    head.className = 'tb-head';
+    var label = document.createElement('h2');
+    label.className = 'tb-label';
+    label.textContent = group.label;
+    head.appendChild(label);
+    var dateText = todayBatchesFmtDay(group.dayKey);
+    if(dateText){
+      var date = document.createElement('span');
+      date.className = 'tb-date';
+      date.textContent = dateText;
+      head.appendChild(date);
+    }
+    var count = document.createElement('span');
+    count.className = 'tb-count';
+    count.textContent = group.items.length + ' 张';
+    head.appendChild(count);
+    section.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'tb-cards';
+    group.items.forEach(function(item){
+      if(!item || item.suppressed === true){ return; }
+      var slot = document.createElement('div');
+      slot.className = 'tb-slot';
+      todayBatchesRenderCard(slot, item);
+      grid.appendChild(slot);
+    });
+    section.appendChild(grid);
+    if(group.hasMore){
+      var actions = document.createElement('div');
+      actions.className = 'tb-actions';
+      var more = document.createElement('button');
+      more.className = 'btn btn-ghost';
+      more.type = 'button';
+      more.textContent = '加载更多';
+      more.setAttribute('aria-label', group.label + ' 加载更多卡片');
+      more.addEventListener('click', function(){ todayBatchesLoadMore(more); });
+      actions.appendChild(more);
+      section.appendChild(actions);
+    }
+    return section;
+  }
+  function todayBatchesRender(){
+    var host = document.getElementById('todayBatchesList');
+    if(!host){ return; }
+    host.innerHTML = '';
+    todayBatchesGroups.forEach(function(group){
+      host.appendChild(todayBatchesCreateGroup(group));
+    });
+    var total = 0;
+    todayBatchesGroups.forEach(function(g){ total += g.items.length; });
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){
+      var bits = [];
+      if(todayBatchesServerTime){ bits.push('更新于 ' + todayBatchesFmtTime(todayBatchesServerTime)); }
+      if(todayBatchesLoaded){ bits.push('共 ' + total + ' 张卡片'); }
+      meta.textContent = bits.join(' · ');
+    }
+    /* A-K2：AI 内容免责声明——只在确有卡片内容时显示，加载/空/失败/未启用都不显示 */
+    var disc = document.getElementById('todayBatchesDisclaimer');
+    if(disc){ disc.hidden = !(todayBatchesLoaded && total > 0); }
+    var anyMore = todayBatchesGroups.some(function(g){ return g.hasMore; });
+    var older = document.getElementById('todayBatchesOlderWrap');
+    if(older){ older.hidden = !(todayBatchesLoaded && todayBatchesHasMore && !anyMore); }
+    var olderBtn = document.getElementById('todayBatchesOlderBtn');
+    if(olderBtn){ olderBtn.disabled = todayBatchesLoading; olderBtn.textContent = todayBatchesLoading ? '加载中…' : '加载更早批次'; }
+  }
+  function todayBatchesShowContent(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', todayBatchesLoaded && todayBatchesGroups.length === 0);
+    todayBatchesRender();
+  }
+  function todayBatchesMerge(batches, append){
+    if(!append){ todayBatchesGroups = []; }
+    (batches || []).forEach(function(batch){
+      if(!batch || typeof batch.dayKey !== 'string'){ return; }
+      var target = null;
+      for(var i = 0; i < todayBatchesGroups.length; i++){
+        if(todayBatchesGroups[i].dayKey === batch.dayKey){ target = todayBatchesGroups[i]; break; }
+      }
+      var items = Array.isArray(batch.items) ? batch.items : [];
+      if(target){
+        target.items = target.items.concat(items);
+        target.hasMore = batch.hasMore === true;
+        target.batchId = batch.batchId || target.batchId;
+        target.count += items.length;
+      }else{
+        todayBatchesGroups.push({
+          dayKey:batch.dayKey,
+          label:(typeof batch.label === 'string' && batch.label) ? batch.label : '更早',
+          batchId:batch.batchId || null,
+          items:items.slice(),
+          hasMore:batch.hasMore === true,
+          count:items.length
+        });
+      }
+    });
+  }
+  function todayBatchesFetch(cursor){
+    var q = '?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+    return fetch('/api/tomorrow/feed/batches' + q, { credentials:'include', headers:{ 'X-Requested-With':'fetch' } }).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(d){
+        return { status:r.status, ok:r.ok, data:d };
+      });
+    }).catch(function(){ return { status:0, ok:false, data:null }; });
+  }
+  function todayBatchesErrorKind(result){
+    var data = (result && result.data) || {};
+    var code = data.code || '';
+    if(result.status === 409 || code === 'feed_batches.snapshot_changed'){ return 'conflict'; }
+    if(result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor'){ return 'conflict'; }
+    if(result.status === 404 && code === 'feed_batches.disabled'){ return 'disabled'; }
+    return 'failure';
+  }
+  function todayBatchesFailText(result){
+    if(!result || result.status === 0){ return '连不上服务，请检查网络后重试。'; }
+    if(result.status === 401){ return '登录状态失效，请重新登录后再试。'; }
+    return '服务暂时不可用（HTTP ' + result.status + '），稍后再试。';
+  }
+  function todayBatchesShowError(message){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    var text = document.getElementById('todayBatchesErrorText');
+    if(text && message){ text.textContent = message; }
+    todayBatchesShow('todayBatchesError', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '批次流暂时打不开'; }
+  }
+  function todayBatchesFallback(){
+    /* 批次流未启用（feed_batches.disabled 或本地未连服务）：静默回落到旧 #todayCards。这是「未启用」态，与「失败」态分开显示。 */
+    todayBatchesShow('todayBatches', false);
+    var box = document.getElementById('todayCards');
+    if(box){ box.hidden = false; }
+  }
+  function todayBatchesShowConflict(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    var text = document.getElementById('todayBatchesConflictText');
+    if(text){ text.textContent = '内容有更新，请刷新后查看最新批次。'; }
+    todayBatchesShow('todayBatchesBanner', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '内容有更新，请刷新后查看最新批次。'; }
+  }
+  function todayBatchesLoadFirst(force){
+    if(todayBatchesLoading){ return Promise.resolve(false); }
+    if(todayBatchesLoaded && !force){ todayBatchesShowContent(); return Promise.resolve(true); }
+    var section = document.getElementById('todayBatches');
+    var box = document.getElementById('todayCards');
+    if(!section || !box){ return Promise.resolve(false); }
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){ return Promise.resolve(false); }
+    if(typeof apiOn === 'function' && !apiOn()){ return Promise.resolve(false); }
+    todayBatchesLoading = true;
+    todayBatchesGroups = [];
+    todayBatchesCursor = null;
+    todayBatchesHasMore = false;
+    todayBatchesLoaded = false;
+    todayBatchesServerTime = null;
+    todayBatchesShow('todayBatchesBanner', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    box.hidden = true;
+    section.hidden = false;
+    todayBatchesShow('todayBatchesSkeleton', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '正在加载批次…'; }
+    return todayBatchesFetch(null).then(function(result){
+      todayBatchesLoading = false;
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, false);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesLoaded = true;
+        todayBatchesServerTime = result.data.serverTime || null;
+        todayBatchesShowContent();
+        return true;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return false; }
+      if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesFallback(); return false; }
+      todayBatchesShowError(todayBatchesFailText(result));
+      return false;
+    });
+  }
+  function todayBatchesLoadMore(trigger){
+    if(todayBatchesLoading || !todayBatchesHasMore || !todayBatchesCursor){ return; }
+    todayBatchesLoading = true;
+    var buttons = document.querySelectorAll('.tb-actions .btn, #todayBatchesOlderBtn');
+    Array.prototype.forEach.call(buttons, function(b){ b.disabled = true; b.dataset.idleText = b.textContent; b.textContent = '加载中…'; });
+    todayBatchesFetch(todayBatchesCursor).then(function(result){
+      todayBatchesLoading = false;
+      Array.prototype.forEach.call(buttons, function(b){
+        b.disabled = false;
+        b.textContent = b.dataset.idleText || (b.id === 'todayBatchesOlderBtn' ? '加载更早批次' : '加载更多');
+      });
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, true);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesShowContent();
+        if(trigger && typeof trigger.scrollIntoView === 'function'){ trigger.scrollIntoView({ block:'nearest' }); }
+        return;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return; }
+      showToast('加载更多失败，请稍后重试');
+    });
+  }
+  function renderTodayBatches(){
+    /* 供 renderToday() 调用：首次拉取，之后只重渲染缓存。失败显示失败态（可重试）；未启用静默回落到旧卡片流。 */
+    todayBatchesBindQuick();
+    todayBatchesLoadFirst(false);
+  }
+  function todayBatchesBindQuick(){
+    if(todayBatchesBound){ return; }
+    todayBatchesBound = true;
+    var quick = document.getElementById('todayQuick');
+    if(quick){
+      var chips = quick.querySelectorAll('[data-today-quick]');
+      Array.prototype.forEach.call(chips, function(chip){
+        chip.addEventListener('click', function(){
+          var text = chip.getAttribute('data-today-quick') || '';
+          goTab('chat');
+          var inp = document.getElementById('composerInput');
+          if(inp){
+            inp.value = text;
+            setTimeout(function(){ inp.focus(); }, 120);
+          }
+        });
+      });
+    }
+    var refresh = document.getElementById('todayBatchesConflictRefresh');
+    if(refresh){ refresh.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var retry = document.getElementById('todayBatchesRetry');
+    if(retry){ retry.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var older = document.getElementById('todayBatchesOlderBtn');
+    if(older){ older.addEventListener('click', function(){ todayBatchesLoadMore(older); }); }
+    var emptyChat = document.getElementById('todayBatchesEmptyChat');
+    if(emptyChat){ emptyChat.addEventListener('click', function(){ goTab('chat'); }); }
+    /* ⋯ 菜单：点菜单外任意处收起（卡片内点击由菜单自身逻辑处理） */
+    document.addEventListener('click', function(e){
+      var menus = document.querySelectorAll('.tb-more-menu:not([hidden])');
+      Array.prototype.forEach.call(menus, function(m){
+        var host = m.parentNode;
+        if(host && host.contains(e.target)){ return; }
+        m.hidden = true;
+        if(host){ var b = host.querySelector('.tb-more'); if(b){ b.setAttribute('aria-expanded', 'false'); } }
+      });
+    });
+  }
+  /* 五层卡片动作：chat.composer.fill 由宿主接管（填对话输入框并切到对话页）；web.open 由渲染器默认走 window.open；connector.navigate 按契约只在配置页处理，本页不接管。 */
+  document.addEventListener('card-v2:composer-fill', function(e){
+    var text = (e.detail && e.detail.payload && e.detail.payload.text) || '';
+    if(!text){ return; }
+    goTab('chat');
+    var inp = document.getElementById('composerInput');
+    if(inp){
+      inp.value = text;
+      setTimeout(function(){ inp.focus(); }, 120);
+    }
+  });
+  /* A3 消费面：五层卡 web.open（L3）一律走服务端动作审批——拦截渲染器默认的 window.open
+     （preventDefault），先 prepare；服务端回 confirmationRequired（pending_confirmation，无回执）→
+     调渲染器把被点按钮原位换成「确认打开链接」+链接预览；确认点击 → stage:'confirm' consent:true
+     → 拿 prepared 回执再执行 + ack。渲染器缺位/缺任务编号时 fail-closed，绝不直接开链接。 */
+  document.addEventListener('card-v2:web-open', function(e){
+    var detail=(e && e.detail) || {};
+    var button=detail.element;
+    if(!button || !button.classList || !button.classList.contains('card-v2-action')){ return; }
+    e.preventDefault();
+    var root=button.closest ? button.closest('.card-v2') : null;
+    var item=root && root.__batchItem;
+    var taskId=item && item.id;
+    if(!taskId){ showToast("这张卡缺少任务编号，动作未执行"); return; }
+    performCardAction({taskId:taskId,id:taskId}, "open", function(pending){
+      mountCardConfirm(pending, button, (detail.payload && detail.payload.url) || "", "确认打开链接");
+    }, {deferPopup:true});
+  });
+  window.__tmCardAction = performCardAction;
+  /* ---------- 任务 B 片段 ② 结束 ---------- */
   function renderSilence(){
     var counts = $("#silenceCounts"), list = $("#silenceList");
     if(!counts || !list){ return; }
@@ -7539,8 +8337,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     lastReactKind = detectReaction(text);
     if(lastReactKind && lastReactKind !== "do"){ tavReact(lastReactKind); }
     setTimeout(function(){
-      /* 情境可视化：命中生成类说法时不走普通回复，直接按情境出可视化卡（简报 / 汇报 / 对比） */
-      var isViz = /可视化/.test(text) || (/对比|汇报|报告|简报|早报/.test(text) && /生成|做|给我|来|页|看看/.test(text));
+      /* 情境可视化：仅「可视化 / 对比」两个专属词本地出卡；报告/汇报/简报族（⑩ isViz 同词三路统一 2026-12-06）不再本地拦截、交服务端文档链路 */
+      var isViz = /可视化/.test(text) || (/对比/.test(text) && /生成|做|给我|来|页|看看/.test(text));
       if(S.activeConv !== originConv){ return; }
       if(isViz){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
     }, reduced ? 40 : 650);
@@ -9310,7 +10108,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(itext){ addChatRecovery(w, itext, w.getAttribute("data-turn-id") || null); }
         }
       }
-    });
+    }); /* 历史 innerHTML 快照里的任务草案卡：按落盘到 DOM 的 runId 重新绑定（xv6-mobile-ux ②） */ if(apiOn()){ $$(".draft-card[data-run-id]", chatBody).forEach(function(card){ if(card._planBound){ return; } var host = card.closest ? card.closest(".msg") : null; if(host){ restorePlanCard(host, card.getAttribute("data-run-id")); } }); }
   }
   function sideStarterHtml(){
     return '<div class="conv-note-msg">旁聊 · 和主对话分开记，专门聊一件事；主对话那边不受影响。</div>' +
@@ -10128,7 +10926,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function handleVizRequest(text){
     var kind = "brief";
     if(/对比/.test(text)){ kind = "compare"; }
-    else if(/汇报|报告|进展/.test(text)){ kind = "report"; }
+    else if(/汇报|报告|进展/.test(text)){ kind = "report"; } /* ⑩ 统一后自由文本的汇报/报告走服务端文档链路；此分支保留给直接调用/chip */
     else if(/简报|早报/.test(text)){ kind = "brief"; }
     setAvatarState("thinking");
     setStatus("正在生成可视化页…");
@@ -10633,10 +11431,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     });
   });
-  function fmtWhen(iso){
-    var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); }
-    var d = new Date(t); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-  }
+  function fmtWhen(iso){ var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); } var d = new Date(t); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
 
   /* ---------- 主链读口映射（服务端形状 → 页面形状；全部带 remote 标记，写操作据此走后端） ---------- */
   var FEED_DEC = { give_now:"now", give_brief:"reform", later:"later", skip:"drop" };
@@ -10682,10 +11477,31 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     S.cards.forEach(function(c){ rememberBrakeGates(c.brake ? [c.brake] : null); });
     fetchBrakes();
   }
-  var EXEC_MAP = { running:{cls:"tag-run",label:"执行中",key:"running"}, succeeded:{cls:"tag-ok",label:"已完成",key:"succeeded"}, failed:{cls:"tag-fail",label:"执行失败",key:"failed"}, queued:{cls:"tag-mute",label:"排队中",key:"queued"}, needs_reconciliation:{cls:"tag-fail",label:"结果待核对",key:"failed"} };
-  var DISP_MAP = { done:{cls:"tag-ok",label:"已完成",key:"done"}, deferred:{cls:"tag-later",label:"延后",key:"deferred"}, pending:{cls:"tag-now",label:"待处置",key:"pending"} };
+  var EXEC_MAP = { running:{cls:"tag-run",label:"执行中",key:"running"}, succeeded:{cls:"tag-ok",label:"已完成",key:"succeeded"}, failed:{cls:"tag-fail",label:"执行失败",key:"failed"}, queued:{cls:"tag-mute",label:"排队中",key:"queued"}, needs_reconciliation:{cls:"tag-fail",label:"结果待核对",key:"failed"}, canceled:{cls:"tag-mute",label:"已取消",key:"canceled"} };
+  var DISP_MAP = { done:{cls:"tag-ok",label:"已完成",key:"done"}, deferred:{cls:"tag-later",label:"延后",key:"deferred"}, pending:{cls:"tag-now",label:"待处置",key:"pending"}, cancelled:{cls:"tag-mute",label:"已取消",key:"cancelled"} };
   /* 九态推送标签：deliveryState 非 push/pending 默认态才显示；不在映射里的值不显示 */
   var DELIVERY_MAP = { deferred_dnd:{cls:"tag-later",label:"推送 · 已延后"}, suppressed:{cls:"tag-mute",label:"推送 · 已压下"}, quarantined:{cls:"tag-fail",label:"推送 · 待处理"}, not_run:{cls:"tag-mute",label:"推送 · 未推送"}, unknown:{cls:"tag-mute",label:"推送 · 未知"} };
+  /* ⑨ 延后标签只读接口给的 salience（前端不算）：snoozed = 还在 1 小时延后窗口 → 「晚点再说 · …」；
+     窗口过了 phase 就不再是 snoozed → 「延后过」，别让人以为还在等（cc 文档 #9）。 */
+  function taskDispOf(t){
+    var d = DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending;
+    var s = t.salience && typeof t.salience.phase === "string" ? t.salience : null;
+    if(d.key === "deferred" && s){ d = { cls:"tag-later", label: s.phase === "snoozed" ? ("晚点再说 · " + deferLabel()) : "延后过", key:"deferred" }; }
+    return d;
+  }
+  /* 到期时间按 dueTime.js T1 precision 显示：day=全天 / slot=时段 / minute=具体时刻 / week=周范围；无 dueAt=时间待确认。
+     只有日期/时段的任务，09:00、14:00 等默认到点只是内部到点判定，不是用户承诺的时间；无 precision 的旧任务保持具体时刻（不猜）。 */
+  var DUE_SLOT_WORD = { 5:"凌晨", 8:"早上", 10:"上午", 12:"中午", 14:"下午", 18:"傍晚", 19:"晚上", 22:"夜里" };
+  function dueDayRelOf(ms, now){ var d = Math.round((new Date(ms).setHours(0,0,0,0) - new Date(now).setHours(0,0,0,0)) / 86400000); return d === 0 ? "今天" : d === 1 ? "明天" : d === -1 ? "昨天" : d > 0 ? "还有 " + d + " 天" : "已过 " + (-d) + " 天"; }
+  function dueDisplayOf(task, nowMs){
+    var dueAt = Number(task && task.dueAt), p = task && task.duePrecision, now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if(!Number.isFinite(dueAt) || !dueAt){ return { text:"时间待确认", rel:"", hasTime:false }; }
+    var d = new Date(dueAt), day = (d.getMonth() + 1) + "月" + d.getDate() + "日", hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if(p === "day"){ return { text: day + " · 全天", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "slot"){ return { text: day + " · " + (DUE_SLOT_WORD[d.getHours()] || "时段"), rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "week"){ var end = new Date(now); end.setDate(end.getDate() + (end.getDay() === 0 ? 0 : 7 - end.getDay())); return { text: (dueAt > end.setHours(23, 59, 59, 999) ? "下周" : "本周") + "（截止 " + day + "）", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    return { text: day + " " + hm, rel: taskDueRel(task), hasTime:true };
+  }
   function mapTaskItem(t){
     var res = t.result || {}, items = Array.isArray(res.items) ? res.items : [];
     /* 服务端 completedAt 是 ISO 字符串、dueAt 是毫秒数：统一转成毫秒，缺失就是 NaN（不猜时间） */
@@ -10695,9 +11511,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       return { t: x.what, d: x.when || "时间待确认", s: ok ? "ok" : (t.status === "failed" ? "fail" : "wait") };
     }));
     var ev = res.evidence || {};
-    /* 2026-11-30：任务卡不再笼统显示「XX行动清单（N 项）」——
-       单事项任务 title 直接用事项名（「跟王总开会」），subtitle 补时间（「明天下午三点」）；
-       多事项保留清单标题，subtitle 列前几项。 */
+    /* 2026-11-30：单事项任务 title 用事项名、subtitle 补时间；多事项保留清单标题、subtitle 列前几项。 */
     var single = items.length === 1 ? (items[0].what || "").trim() : "";
     var subtitle = items.length
       ? items.slice(0, 3).map(function(x){ return (x.what || "") + (x.when ? "（" + x.when + "）" : ""); }).join("；") + (items.length > 3 ? " 等 " + items.length + " 项" : "")
@@ -10707,12 +11521,16 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       subtitle: subtitle,
       /* 任务卡与详情用的真实时间轴：创建 / 到期 / 完成处置 / 引用的记忆（都可缺省，缺省就不显示，不猜） */
       createdAt: t.createdAt || null,
-      dueAt: Number.isFinite(t.dueAt) ? t.dueAt : null,
+      dueAt: Number.isFinite(t.dueAt) ? t.dueAt : null, duePrecision: typeof t.duePrecision === "string" ? t.duePrecision : null,
       completedAt: Number.isFinite(completedMs) ? completedMs : null,
+      version: Number.isInteger(t.version) && t.version >= 1 ? t.version : null,
       memoryRefs: Array.isArray(res.memoryRefs) ? res.memoryRefs.filter(function(r){ return r && typeof r.factId === "string"; }) : [],
       sourceQuote: (res.evidence && res.evidence.sourceText) || t.description || "",
       time: t.createdAt ? relTime(Date.parse(t.createdAt)) : "",
-      exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: DISP_MAP[t.disposition || "pending"] || DISP_MAP.pending,
+      exec: EXEC_MAP[t.status] || EXEC_MAP.queued, disp: taskDispOf(t),
+      /* ⑨ 任务页轻重与短标、⑪ 兄弟任务标注：只读接口给的字段，前端不算 salience */
+      salience: (t.salience && typeof t.salience === "object") ? t.salience : null,
+      labels: Array.isArray(t.labels) ? t.labels : [],
       progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
       delivery: DELIVERY_MAP[t.deliveryState] || null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",
@@ -10775,6 +11593,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     if(m){ return { kind:"fact", fact: m[1].trim() }; }
     return null;
   }
+  function composerRouteOf(t){ /* cc 12-06（DSH 审计②）：分流口径收归服务端 composerRoute（/api/tomorrow/intent）；本地 wantsPlan 只作断网/超时兜底 */ var local = function(){ return wantsPlan(t) ? "plan" : "chat"; }; return Promise.race([apiSend("POST", "/api/tomorrow/intent", { text: t }).then(function(r){ return r && r.ok && r.data && (r.data.route === "plan" || r.data.route === "chat") ? r.data.route : local(); }), new Promise(function(res){ setTimeout(function(){ res(local()); }, 2500); })]).catch(local); }
   function wantsPlan(t){
     var intent = t.trim();
     if(/^(?:回到|切回|继续聊)|^(?:补充|标准|验收标准|负责人|执行人|验收人|需求方|问题|现状|顾虑|预算)\s*[：:是为]|^(?:我|你)(?:自己|来)?(?:验收|负责)|^(?:(?:请)?帮我)?把.{1,24}(?:装一下|装修|弄一下)(?:吧)?[。！!?？]?$/u.test(intent)){
@@ -10783,17 +11602,23 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     /* P0 修复（QA）：「今天还有什么安排？」曾被"安排"误判成建任务草案——
        疑问句必须先生效（问号/吗/呢收尾 → 只是问，不是让办）。 */
     if(/([？?]|吗|呢)\s*$/.test(t)){ return false; }
-    /* 产出类请求不本地生成草案（2026-12-03）：周报/PPT/报告/文档/清单/总结/纪要/表格/可视化
-       → 交给服务器：服务器会判断该不该追问（clarify.asks）或直接生成，前端不要劫持。 */
-    if(/(周报|月报|季度报告|PPT|ppt|幻灯片|演示文稿|报告|文档|清单|总结|纪要|表格|可视化|汇报|方案)/.test(t)){ return false; }
-    if(/(提醒我|提醒一下|帮我|记得|安排|待办|建个任务|加个任务)/.test(t)){ return true; }
-    return /(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|月底|\d{1,2}\s*[点:：时])/.test(t);
+    /* 5a 修复（QA）：提问意图（"问我/问你/问几个"）优先走 chat——「你先问我几个选择题…」
+       含"帮我"也不能被路由到 plan 生成行动草案。 */
+    if(/(?:问我|问你|问几个)/.test(t)){ return false; }
+    /* 产出类请求不本地生成草案（2026-12-03，⑩ isViz 统一补简报/早报）：周报/PPT/报告/文档/清单/总结/纪要/表格/可视化 → 交给服务器（服务器判断该不该追问或直接生成），前端不要劫持。 */
+    if(/(周报|月报|季度报告|PPT|ppt|幻灯片|演示文稿|报告|简报|早报|文档|清单|总结|纪要|表格|可视化|汇报|方案)/.test(t)){ return false; }
+    /* cc 2026-12-06 真机：推荐/咨询/闲聊/情绪且无显式提醒 → 聊天（「推荐个下午茶零食」曾因"下午"进草案）；只有时间词不算任务，须时间+具体动作（服务端 intentRouter 同口径子集，不用后行断言兼容旧 Safari） */
+    var explicitTask = /(提醒我|提醒一下|叫我起|喊我起|叫醒我|定个闹钟|记得|别忘|待办|建个?任务|加个?任务|建个?提醒)/.test(t); if(!/^(?:请)?(?:提醒我|记得)/.test(t) && /(取消|删掉|删除|撤销|撤掉|撤了)/.test(t)){ return false; }
+    if(!explicitTask && /(推荐|介绍|讲讲|聊聊|说说|解释|翻译|建议|意见|怎么样|好不好|去哪|哪里|哪儿|哪个|哪家|什么|为什么|怎么|如何|好累|好烦|累死|心情|开心|难过|郁闷|无聊)/.test(t)){ return false; }
+    return explicitTask || /帮我/.test(t) || (/(今天|明天|后天|今晚|明早|早上|上午|中午|下午|傍晚|晚上|周[一二三四五六日天]|下周|本周|这周|周末|月底|\d{1,2}\s*[点:：时])/.test(t) && /(开会|会议|有会|提交|上交|交报告|交材料|交作业|交钱|交费|报销|缴费|付款|转账|预约|体检|复查|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|截止|上线|搬家|报名|签到|买|订|寄|约|送|取快递|取件|取药|取钱|还款|还钱|还书|接孩子|接娃|接机|接人|见面|见客户|拜访|出发|去|回|办|看医生|看牙|理发|洗车|年检|聚餐|吃饭|家长会|生日|安排|发)/.test(t));
   }
   function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
-    if(mi){ return doMemoryIntent(mi); }
-    return wantsPlan(text) ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice);
+    if(mi){ return doMemoryIntent(mi, text); }
+    /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
+    var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
+    return (qaAnswer ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -10909,18 +11734,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text, turnId); });
     wrap.appendChild(btn);
   }
-  function doMemoryIntent(mi){
+  function doMemoryIntent(mi, said){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; /* DSH 审计⑥：指令轮由服务端落进会话账本 */
     var b = botBubble();
     if(mi.kind === "fact"){
       if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
-      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的" }).then(function(r){
+      return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
         if(!r.ok){ var m = "没记上：" + apiErr(r) + "。什么都没改。"; b.done(m, "记住：" + mi.fact); return m; }
         var t = "记下了：「" + mi.fact + "」。已进记忆页，标了来源（你说的 · 未核实），版本 v1。";
         b.done(t); logActivity("记忆 · 记下一条事实"); refreshMain(["page-memory"]); return t;
       });
     }
     if(!mi.topic){ b.done("哪件事以后别再提？说一下名字，我转进禁忌区（不删除，可恢复）。"); return Promise.resolve("哪件事以后别再提？"); }
-    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提" }).then(function(r){
+    return apiSend("POST", "/api/tomorrow/taboos", { text: mi.topic, source:"你在对话里说别再提", turn: cmdTurn }).then(function(r){
       if(!r.ok){ var m = "没转成禁忌：" + apiErr(r) + "。什么都没改。"; b.done(m, mi.topic + "别再提了"); return m; }
       var t = "好，「" + mi.topic + "」转进禁忌区了——不删除，只是以后不拿它打扰你；想恢复，去记忆页点「恢复提醒」。";
       b.done(t); logActivity("记忆 · 把「" + mi.topic + "」转入禁忌"); refreshMain(["page-memory","page-today"]); return t;
@@ -10941,6 +11766,119 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return "刚才出了点小状况，这轮没成";
   }
 
+  /* ④ 工具回填多轮循环（第二批 ④，服务端 loop.warn/loop.hard_stop）——前端消费面：
+     · loop.hard_stop：达 max_turns 硬停（服务端不再执行、不再调模型，兜底文案随 message.delta 到达）
+       → 给这轮气泡挂「已达最大步骤，点击继续」按钮；点击重发一条「继续」（新 turnId、新一轮预算）。
+     · loop.warn：同集工具重复（疑似原地打转）/ 逼近上限 —— 服务端记录后继续，前端只轻提示不打断；
+       降级形态（downgraded:true + max_turns_exceeded）行为与硬停相同，同样给「点击继续」按钮。
+     · loop.round：每轮工具执行边界（round/maxTurns/tools），已识别、不产生 UI。
+     内部术语（round/maxTurns/tools）不进用户可见文案。 */
+  function loopWarnText(data){
+    var d = data || {};
+    var round = Number(d.round) > 0 ? Number(d.round) : 0;
+    var max = Number(d.maxTurns) > 0 ? Number(d.maxTurns) : 0;
+    var near = round && max ? ("（第 " + round + "/" + max + " 轮）") : "";
+    if(d.reason === "same_tool_repeat"){ return "这轮工具调用在重复（疑似原地打转），我先继续看看" + near; }
+    if(d.reason === "approaching_limit"){ return "工具轮数快到上限了" + near; }
+    if(d.reason === "max_turns_exceeded" && d.downgraded === true){ return "已达本轮工具步数上限，回一句「继续」我就接着做"; }
+    return "本轮工具执行有提醒" + near;
+  }
+  function addLoopContinue(wrap){
+    if(!wrap || wrap.querySelector('[data-loop-continue]')){ return null; }
+    var row = document.createElement("div");
+    row.className = "loop-continue";
+    row.setAttribute("data-loop-continue", "1");
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn btn-primary";
+    btn.textContent = "已达最大步骤，点击继续";
+    btn.addEventListener("click", function(){
+      if(streaming){ return; }
+      if(row.parentNode){ row.parentNode.removeChild(row); }
+      addUserMsg("继续");
+      botReply("继续");
+    });
+    row.appendChild(btn);
+    wrap.appendChild(row);
+    scrollDrawer();
+    return row;
+  }
+  /* 显式 handoff 消费（卡 D1）：SSE handoff 事件 → 该轮气泡挂「已交接给 <to 中文名>」轻提示行。
+     to 中文名：tasks.create=任务助手 / documents.generate=文档助手 / memory.append=记忆助手 / chat.plain=普通聊天。
+     正文照常经 message.delta 流式渲染（换 agent 后的回复），绝不拦截、绝不拼接；同一气泡重复交接只更新不堆行。 */
+  var HANDOFF_TARGET_LABEL = { "tasks.create":"任务助手", "documents.generate":"文档助手", "memory.append":"记忆助手", "chat.plain":"普通聊天" };
+  function handoffTargetLabel(target){
+    var t = String(target || "").trim();
+    return Object.prototype.hasOwnProperty.call(HANDOFF_TARGET_LABEL, t) ? HANDOFF_TARGET_LABEL[t] : t;
+  }
+  function addHandoffNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var to = handoffTargetLabel(d.to) || "对方";
+    var row = wrap.querySelector('[data-handoff-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "handoff-note";
+      row.setAttribute("data-handoff-note", "1");
+      wrap.appendChild(row);
+    }
+    row.textContent = "已交接给 " + to;
+    scrollDrawer();
+    return row;
+  }
+  /* 路由失败回执消费（卡 D2）：SSE route.failed 事件 → 挂「路由已停止（原因码）」提示行。
+     事件字段 {target:null,hop,maxHops,via,status:'refused',routeId,reasonCode,reason,message}；
+     reasonCode ∈ ak7-hop-limit-exceeded / ak7-handoff-loop / ak7-handoff-unknown-target。
+     reason/message 绝不在此重复渲染——回执文案仍由服务端经 message.delta 说出口；同一气泡只更新一行。 */
+  function addRouteFailedNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var row = wrap.querySelector('[data-route-failed-note]');
+    if(!row){
+      row = document.createElement("div");
+      row.className = "route-failed-note";
+      row.setAttribute("data-route-failed-note", "1");
+      wrap.appendChild(row);
+    }
+    var code = String(d.reasonCode || "").trim().slice(0, 64);
+    row.textContent = code ? ("路由已停止（" + code + "）") : "路由已停止";
+    scrollDrawer();
+    return row;
+  }
+  /* 记忆写入回执（DSH D3b · Today 文案 memoryUpdatedFromChat「记忆已更新：%s」，spec-L3-L6 §1.6.6）：
+     SSE memory.updated {turnId, conversationId, via:'explicit', items:[{factId,text,op}]} → 该轮气泡下补一行；
+     op=create →「记忆已更新：X」，op=duplicate →「早就记着了：X」（同一句本来就在记忆里，不重复写）。
+     写入是真实副作用：失败/中断轮次也保留回执（与 handoff/route.failed 的进程态提示不同）；
+     同一 factId 只显示一次，消息正文仍只由 message.delta 渲染，这里绝不碰 out/b.txt。 */
+  function addMemoryUpdatedNote(wrap, data){
+    if(!wrap){ return null; }
+    var d = data || {};
+    var items = Array.isArray(d.items) ? d.items : [];
+    var shown = wrap._memUpdatedFacts || (wrap._memUpdatedFacts = []);
+    var row = wrap.querySelector('[data-memory-updated-note]');
+    var appended = null;
+    items.forEach(function(it){
+      var text = String((it && it.text) || "").trim();
+      if(!text){ return; }
+      var key = String((it && it.factId) || text);
+      if(shown.indexOf(key) >= 0){ return; }
+      shown.push(key);
+      if(!row){
+        row = document.createElement("div");
+        row.className = "memory-updated-note";
+        row.setAttribute("data-memory-updated-note", "1");
+        wrap.appendChild(row);
+      }
+      var line = document.createElement("span");
+      line.className = "mu-line";
+      line.setAttribute("data-mem-fact", key);
+      line.textContent = ((it && it.op === "duplicate") ? "早就记着了：" : "记忆已更新：") + text;
+      row.appendChild(line);
+      appended = line;
+    });
+    if(appended){ scrollDrawer(); }
+    return appended;
+  }
+
   function chatTurn(text, turnId, userWrap, voice){
     var tid = turnId || ("turn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6));
     historyLoadRevision++;
@@ -10959,10 +11897,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var model = null, out = "", gotDelta = false, completed = false, pendingEmotion = null;
     var emotionCue = $("#emotionCue"); if(emotionCue){ emotionCue.hidden = true; }
     $$(".tav").forEach(function(avatar){ avatar.removeAttribute("data-emotion"); avatar.style.boxShadow = ""; });
-    /* 内测承诺兑现（GPT 对齐 2026-12-03）：文档产出类请求开工具（生成文档），其余保持 noTools。
-     不全局打开所有工具——只开放文档生成路径；意图路由模型版（P0-2）后会更准。 */
-    var wantsDoc = /(?:做|生成|给我|要|整|来|弄)[^。！？]{0,14}(?:PPT|ppt|幻灯片|文档|表格|Excel|PDF|pdf|周报|月报|季报|报告|纪要|总结|清单|方案)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text);
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !wantsDoc, conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
+    /* 内测承诺兑现（GPT 对齐 2026-12-03）：文档产出类请求开工具（生成文档），其余保持 noTools。⑩ isViz 同词三路统一（2026-12-06）：报告/汇报/简报族统一走服务端并开工具（动词表补 交/写/翻译/整理/汇报/总结，裸"汇报一下/总结一下"也开）；不全局打开所有工具——只开放文档生成路径。 */
+    var wantsDoc = /(?:做|生成|给我|要|整|来|弄|交|写|翻译|整理|汇报|总结)[^。！？]{0,14}(?:PPT|ppt|幻灯片|演示文稿|文档|表格|Excel|PDF|pdf|周报|月报|季报|日报|报告|简报|早报|汇报|纪要|总结|清单|方案|可视化)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text) || /(?:^|[。！？，、])\s*(?:汇报|总结|整理)[一下]?(?:吧)?\s*$/.test(text);
+    /* 5a 修复（QA）：提问类消息（"问我/问你/问几个"）也开工具——模型需要 ask_user 才能出问答卡。 */
+    var wantsAsk = /(?:问我|问你|问几个)/.test(text);
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));
@@ -10971,7 +11910,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         });
       }
       return sseConsume(resp, function(ev, data){
-        if(ev === "turn.started"){ model = data.model || null; }
+        if(ev === "turn.started"){ model = data.model || null; if(window.__qaCard && window.__qaCard.onTurnStarted){ try { window.__qaCard.onTurnStarted(data); } catch(_) {} } }
         else if(ev === "turn.completed" && data.turnId === tid){
           /* 流式完成：把结构化内容渲染成组件（KPI/清单/表格） */
           /* 先处理代码块（观感最差的问题优先）；有代码块就不再结构化，避免互相覆盖 */
@@ -10995,10 +11934,38 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           out += data.delta || ""; b.txt.textContent = out; scrollDrawer();
         }
         else if(ev === "clarify.asks"){
-          /* 六缺件结构化提问（对齐 today 问卷式选择卡）：问题 + 选项 + 进度 1/N */
-          try { renderClarifyAsks(data, b); } catch(_) {}
+          /* 11b QA 卡 v2（独立文件 public/qa/qa-card.js）：带 askId 的 v2 结构走新问答卡（分页/多选/其他/跳过/结构化回传）；
+             其余（开关关/未落记录）照旧走 renderClarifyAsks 选项卡。 */
+          try { if(window.__qaCard && data && data.version === 2 && data.questions && data.askId){ window.__qaCard.render(data, b, { scrollDrawer: scrollDrawer, showToast: showToast }); } else { renderClarifyAsks(data, b); } } catch(_) {}
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
+        else if(ev === "loop.hard_stop"){
+          /* ④ 硬停（默认开，fail-closed）：服务端已达 max_turns 且模型仍要工具——不再执行、不再调模型，
+             兜底文案随后经 message.delta 到达。这里只追加「已达最大步骤，点击继续」按钮，不碰正文渲染。 */
+          addLoopContinue(b.wrap);
+        }
+        else if(ev === "loop.warn"){
+          /* ④ 轻提示：重复工具 / 接近上限——服务端记录后继续，前端不打断。
+             降级形态（downgraded:true + max_turns_exceeded）与硬停同行为：也挂「点击继续」按钮。 */
+          var warnData = data || {};
+          if(warnData.downgraded === true && warnData.reason === "max_turns_exceeded"){ addLoopContinue(b.wrap); }
+          if(S.activeConv === convId && !ctl.signal.aborted){ showToast(loopWarnText(warnData)); }
+        }
+        else if(ev === "loop.round"){ /* ④ 已识别：每轮工具执行边界（round/maxTurns/tools），不产生 UI */ }
+        else if(ev === "task.completed"){
+          /* ⑫ 聊天里标完成（后端盖戳 {taskId,name,via}）：刷新任务页 + 今天页，卡片/任务跟着变 */
+          refreshMain(["page-tasks","page-today"]);
+        }
+        else if(ev === "handoff"){
+          /* 卡 D1：工具轮决定交接 → 服务端换 agent 上下文重跑。挂「已交接给 <to 中文名>」轻提示；
+             后续正文照常经 message.delta 流式渲染。 */
+          addHandoffNote(b.wrap, data || {});
+        }
+        else if(ev === "route.failed"){
+          /* 卡 D2：路由失败回执（四不变量显式拒绝）→ 挂「路由已停止（原因码）」提示行。
+             回执文案仍由服务端经 message.delta 说出口——正文渲染路径零改动、不重复渲染。 */
+          addRouteFailedNote(b.wrap, data || {});
+        }
         else if(ev === "turn.failed"){
           /* 11：服务端回执带 retryable，错误对象保留回执，交给 catch 按真实响应呈现 */
           var fe = new Error(data.message || "模型回复失败");
@@ -11015,6 +11982,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
           }
         }
+        else if(ev === "memory.updated"){
+          /* D3b：明说「记住 X」→ 后端当场写入并发回执；在该轮气泡下补一行（op=create 新建 / duplicate 早就有）。 */
+          if(data.turnId !== tid || S.activeConv !== convId || ctl.signal.aborted) return;
+          addMemoryUpdatedNote(b.wrap, data);
+        }
         else if(ev === "turn.cancelled"){ throw new Error("已停止生成"); }
       });
     }).then(function(){
@@ -11029,9 +12001,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.wrap.removeAttribute("data-chat-pending");
       b.wrap.removeAttribute("data-turn-text"); b.wrap.removeAttribute("data-turn-id");
       if(model?.requestMode === "rule"){ b.tag("任务澄清"); } else if(!model || model.requestMode !== "real"){ b.tag("演示回复 · 真实模型未启用"); }
-      /* 记忆抽取回执兜底（2026-12-03）：旧版管线后台抽取、SSE 没有 memory.admission 事件，
-         回复完成后延迟轮询待确认候选数，比本轮开始时多就在这轮气泡上补「有记忆候选待确认」；
-         新版管线走 SSE 回执时气泡已带 data-mem-tag，轮询不再重复打标。 */
+      /* 记忆抽取回执兜底（2026-12-03）：旧版管线后台抽取、SSE 没有 memory.admission 事件，回复完成后延迟轮询待确认候选数，比本轮开始时多就在这轮气泡上补「有记忆候选待确认」；新版管线走 SSE 回执时气泡已带 data-mem-tag，轮询不再重复打标。 */
       if(model && model.requestMode === "real"){
         var beforeExtract = S.extractCount;
         [4000, 8000].forEach(function(ms, idx){
@@ -11044,7 +12014,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
                 if(idx === 0){ beforeExtract = items.length; S.extractCount = items.length; return; } /* 首轮只建基线 */
                 beforeExtract = 0; /* 基线仍未知（首轮也失败）：有候选就打标 */
               }
-              if(typeof S.extractCount === "number"){ S.extractCount = items.length; }
+              if(typeof S.extractCount === "number"){ S.extractCount = items.length; paintMemTabBadge(S.extractCount); }
               if(items.length > beforeExtract){
                 var mt = document.createElement("span"); mt.className = "pro-tag"; mt.textContent = "有记忆候选待确认"; mt.setAttribute("data-mem-tag", "1");
                 var mw = $(".who", b.wrap); if(mw){ mw.appendChild(mt); }
@@ -11069,6 +12039,12 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(b.typing.parentNode){ b.typing.remove(); }
       b.wrap.classList.remove("streaming");
       b.wrap.removeAttribute("data-chat-pending"); /* 05：任何失败/中断都不把 DOM 留在 pending */
+      var lcRow = b.wrap.querySelector('[data-loop-continue]'); /* ④ 失败/中断轮次不保留「点击继续」 */
+      if(lcRow){ lcRow.remove(); }
+      var hfRow = b.wrap.querySelector('[data-handoff-note]'); /* 卡 D1：失败/中断轮次不保留交接提示 */
+      if(hfRow){ hfRow.remove(); }
+      var rfRow = b.wrap.querySelector('[data-route-failed-note]'); /* 卡 D2：失败/中断轮次不保留路由失败提示 */
+      if(rfRow){ rfRow.remove(); }
       var partial = (out || "").trim();
       var serverFailed = !!(e && e.chatFailed);
       var interrupted = !aborted && !serverFailed && (!!(e && e.chatInterrupted) || !!partial);
@@ -11193,7 +12169,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   function renderPlanCard(st){
-    st.card._planBound = true;
+    st.card._planBound = true; if(st.runId){ st.card.dataset.runId = st.runId; }
     var d = st.draft || { items: [] }, items = d.items || [];
     var STATUS_T = { preview:"等你点一下确认，才会建成任务", saved:"已建成任务，在任务页能看到", rejected:"已取消，没有建任务", failed:"没成功" };
     var html = '<p class="t">' + esc(d.title || "行动清单") + ' <span class="draft-ver">草稿</span></p>' +
@@ -11237,9 +12213,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(r.ok){
         st.status = decision === "approved" ? "saved" : "rejected"; st.note = "";
         if(decision === "approved"){
-          st.note = "已建成任务（" + (r.data.taskId || "") + "），在任务页能看到";
+          st.note = (r.data && r.data.siblingTaskIds && r.data.siblingTaskIds.length && st.draft && st.draft.items) ? "按时间拆成 " + st.draft.items.length + " 条任务：" + st.draft.items.map(function(x){ return "「" + x.what + "」"; }).join("、") + "，在任务页能看到，到点各提醒各的" : "已建成任务「" + ((st.draft && st.draft.title) || "") + "」，在任务页能看到"; /* cc 12-06：一件事一条任务 */
           logActivity("任务 · 新建「" + ((st.draft && st.draft.title) || "") + "」");
-          showToast("任务已建，在任务页能看到");
+          showToast("任务已建，在任务页能看到"); /* 链路审计 cc 12-06：没订阅推送时到点提醒到不了手机，当场说清楚而不是静默 */ (navigator.serviceWorker && window.PushManager ? navigator.serviceWorker.getRegistration().then(function(g){ return g && g.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(sub){ if(!sub && st.status === "saved"){ st.note += "。要到点收到通知，去「我的」打开「订阅推送」" + (/iP(hone|ad)/.test(navigator.userAgent) && !navigator.standalone ? "（iPhone 需先在 Safari 里「添加到主屏幕」，再从主屏打开）" : ""); renderPlanCard(st); } }).catch(function(){});
           refreshMain(["page-tasks","page-today"]);
         }
         renderPlanCard(st); return;
@@ -11263,7 +12239,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return !/^plan-[a-f0-9]{64}$/.test(x.operationId) && ["previewing","awaiting_confirm"].includes(x.status)
           && x.draftVersion > 0 && (Date.now() - Date.parse(x.createdAt)) < 864e5;
       });
-      if(!open || S.recoveredRun === open.id){ return; }
+      if(!open){ return; } if(S.recoveredRun === open.id){ /* 旧快照里的草案卡没有 runId：把仍在的预览卡按这条 open run 重新绑定，别让按钮继续假死 */ $$(".draft-card", chatBody).forEach(function(c){ if(c._planBound || !c.querySelector(".plan-yes")){ return; } var host = c.closest ? c.closest(".msg") : null; if(host){ restorePlanCard(host, open.id); } }); return; }
       return apiSend("GET", "/api/tomorrow/runs/" + encodeURIComponent(open.id)).then(function(rb){
         if(S.activeConv !== "main" || !rb.ok || !rb.data.draft){ return; }
         S.recoveredRun = open.id; save();
@@ -11366,10 +12342,26 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   }
   function remoteTaskAct(task, a){
-    var map = { done:"complete", later:"defer", restore:"restore" };
+    var map = { done:"complete", later:"defer", restore:"restore", cancel:"cancel" };
     if(!map[a]){ return Promise.resolve(false); }
     return apiSend("POST", "/api/tomorrow/tasks/" + encodeURIComponent(task.id), { action: map[a] }).then(function(r){
-      if(afterWrite(r, a === "done" ? "已标记完成" : a === "later" ? "已延后——存着，不丢" : "已恢复到待处置") && currentDetail?.id === task.id){ closeDetail(); }
+      var msg = a === "done" ? "已标记完成" : a === "later" ? "已延后——存着，不丢" : a === "cancel" ? "已取消任务" : "已恢复到待处置";
+      if(afterWrite(r, msg) && currentDetail?.id === task.id){ closeDetail(); }
+      return r.ok;
+    });
+  }
+  /* ③ 任务页「删除」：DELETE 最小接口；删完重拉任务列表 */
+  function remoteTaskDelete(task){
+    return apiSend("DELETE", "/api/tomorrow/tasks/" + encodeURIComponent(task.id)).then(function(r){
+      if(afterWrite(r, "已删除任务", ["page-tasks"]) && currentDetail?.id === task.id){ closeDetail(); }
+      return r.ok;
+    });
+  }
+  /* ③ 任务页「改时间」：dueAt 更新带 expectedVersion（版本 CAS），409 = 别处变过，刷新后重试 */
+  function remoteTaskReschedule(task, dueMs){
+    return apiSend("POST", "/api/tomorrow/tasks/" + encodeURIComponent(task.id), { action:"reschedule", dueAt: dueMs, expectedVersion: task.version }).then(function(r){
+      if(r.status === 409){ showToast(apiErr(r) + "——已刷新任务，请再试一次"); refreshMain(["page-tasks"]); return false; }
+      if(afterWrite(r, dueMs ? "已改时间" : "已清掉到期时间", ["page-tasks"]) && currentDetail?.id === task.id){ closeDetail(); }
       return r.ok;
     });
   }
@@ -11416,17 +12408,41 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var extractReadVersion = 0;
   var savedExtractIds = new Set();
   var busyExtractIds = new Set();
+  /* P1 消费面 A1（2026-12-05）：批量记忆确认。默认不全选；一次 PATCH 批量请求，逐项回执驱动结果。 */
+  var extractSelected = new Set();
+  var extractBatchBusy = false;
+  function extractBatchState(){
+    var cards = document.querySelectorAll('#extractList [data-ex]');
+    var total = cards.length, sel = 0;
+    cards.forEach(function(card){
+      var cb = card.querySelector('[data-ex-select]');
+      if(!cb){ return; }
+      cb.checked = extractSelected.has(card.getAttribute('data-ex'));
+      cb.disabled = extractBatchBusy;
+      if(cb.checked){ sel++; }
+    });
+    var all = document.getElementById('extractSelectAll');
+    if(all){ all.checked = total > 0 && sel === total; all.disabled = extractBatchBusy || total === 0; }
+    var count = document.getElementById('extractBatchCount');
+    if(count){ count.textContent = '已选 ' + sel + ' / ' + total + ' 条'; }
+    document.querySelectorAll('[data-ex-batch]').forEach(function(btn){ btn.disabled = extractBatchBusy || sel === 0; });
+  }
   function syncExtractButtons(id){
     document.querySelectorAll("#extractList [data-ex]").forEach(function(card){
       if(card.getAttribute("data-ex") !== id){ return; }
       card.querySelectorAll("button").forEach(function(btn){ btn.disabled = busyExtractIds.has(id); });
     });
   }
+  /* ⑤ 记忆标签红点（DSH 2026-12-06）：待确认候选数 = GET /api/tomorrow/extract 的 items 长度；0/读失败隐藏，不误清零。候选列表每条显示 text 摘要+类别+来源，完整原文放 data-ex-text 供确认回写 */
+  var memBadgeRevision = 0;
+  function paintMemTabBadge(n){ $$("[data-mem-badge]").forEach(function(b){ b.hidden = !(n > 0); b.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : ""; b.title = n > 0 ? (n + " 条记忆候选待确认，点开记忆页看具体内容") : ""; b.setAttribute("aria-label", n > 0 ? (n + " 条记忆候选待确认") : "记忆"); }); }
+  function refreshMemTabBadge(){ if(!apiOn()){ return; } var v = ++memBadgeRevision; apiSend("GET", "/api/tomorrow/extract?limit=100").then(function(res){ if(v !== memBadgeRevision){ return; } var n = res && res.ok && res.data && Array.isArray(res.data.items) ? res.data.items.length : 0; S.extractCount = n; paintMemTabBadge(n); }).catch(function(){}); }
+  function exSummary(t){ t = String(t == null ? '' : t); return t.length > 60 ? t.slice(0, 60) + '…' : t; } function exCategory(c){ var t = c && c.type === 'taboo' ? '禁忌' : '事实'; var d = c && c.domain ? ({work:'工作',life:'生活',health:'健康',projects:'项目',people:'人物',tools:'工具'}[c.domain] || String(c.domain)) : ''; return d ? t + ' · ' + d : t; }
   function renderExtract() {
     var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
     if (!box) return;
     var version = ++extractReadVersion;
-    apiSend('GET', '/api/tomorrow/extract').then(function (result) {
+    apiSend('GET', '/api/tomorrow/extract?limit=100').then(function (result) {
       if (version !== extractReadVersion || !box.isConnected) return;
       var d = result.data;
       if (!result.ok || !d || !Array.isArray(d.items)) {
@@ -11434,16 +12450,27 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if (empty) empty.hidden = true;
         return;
       }
-      S.extractCount = d.items.length; /* 打标兜底的基线：记忆页/回执轮询都按候选数变化判断 */
-      box.innerHTML = d.items.map(function (c) {
-        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '"><p class="txt">' + esc(c.text) + '</p><p class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</p>' +
+      S.extractCount = d.items.length; paintMemTabBadge(S.extractCount); /* 打标兜底的基线：记忆页/回执轮询都按候选数变化判断 */
+      /* 重绘时把选择集修剪到仍存在的候选（失败项保留选中，重试只针对它们） */
+      var known = new Set(d.items.map(function (c) { return c.id; }));
+      extractSelected = new Set(Array.from(extractSelected).filter(function (id) { return known.has(id); }));
+      var bar = '<div class="ex-batch-bar" id="extractBatchBar">' +
+        '<label class="ex-check"><input type="checkbox" id="extractSelectAll" aria-label="全选候选">全选</label>' +
+        '<button class="btn btn-primary" type="button" data-ex-batch="ack">批量确认</button>' +
+        '<button class="btn btn-quiet" type="button" data-ex-batch="reject">批量不对</button>' +
+        '<span class="ex-batch-count" id="extractBatchCount"></span></div>';
+      box.innerHTML = (d.items.length ? bar : '') + d.items.map(function (c) {
+        return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '" data-ex-text="' + esc(c.text) + '"' + (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
+          '<label class="ex-check"><input type="checkbox" data-ex-select="' + esc(c.id) + '" aria-label="选择这条候选">' +
+          '<span class="ex-txt"><span class="txt" title="' + esc(c.text) + '">' + esc(exSummary(c.text)) + '</span><span class="cat">类别：' + esc(exCategory(c)) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
           '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
+      extractBatchState();
       busyExtractIds.forEach(syncExtractButtons);
       if (empty) empty.hidden = d.items.length > 0;
     });
   }
-  document.addEventListener("tomorrow:memory-candidates-changed", renderExtract);
+  document.addEventListener("tomorrow:memory-candidates-changed", renderExtract); document.addEventListener("tomorrow:memory-candidates-changed", refreshMemTabBadge);
   /* G1 修复（2026-11-30）：抽取卡「确认，进记忆 / 不对」按钮此前没有绑定事件（点了没反应）。
      页面只挂一次委托。候选请求和已保存状态按候选 ID 保留，列表重绘不会重置。 */
   (function(){
@@ -11452,7 +12479,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(!t || t.disabled){ return; }
       var id = t.getAttribute('data-ex-confirm') || t.getAttribute('data-ex-dismiss');
       var card = t.closest('[data-ex]');
-      var text = card && card.querySelector('.txt') ? card.querySelector('.txt').textContent : '';
+      var text = card ? (card.getAttribute('data-ex-text') || (card.querySelector('.txt') ? card.querySelector('.txt').textContent : '')) : '';
       if(!id || !text || busyExtractIds.has(id)){ return; }
       function setPending(pending){
         if(pending){ busyExtractIds.add(id); } else { busyExtractIds.delete(id); }
@@ -11485,6 +12512,69 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           savedExtractIds.delete(id); setPending(false); showToast("已忽略这条候选"); document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
         });
       }
+    });
+  })();
+  /* P1 消费面 A1（2026-12-05）：批量确认/批量不对。
+     一次 PATCH 批量请求（candidateIds+每项 decision），按逐项回执渲染结果——
+     部分失败时失败项保留并继续选中，不在浏览器循环单条请求后谎报"全部成功"。 */
+  (function(){
+    document.addEventListener('change', function(e){
+      var t = e.target;
+      if(!t || !t.matches){ return; }
+      if(t.id === 'extractSelectAll'){
+        document.querySelectorAll('#extractList [data-ex-select]').forEach(function(cb){
+          var id = cb.getAttribute('data-ex-select');
+          if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
+        });
+        extractBatchState();
+        return;
+      }
+      if(t.matches('#extractList [data-ex-select]')){
+        var id = t.getAttribute('data-ex-select');
+        if(t.checked){ extractSelected.add(id); } else { extractSelected.delete(id); }
+        extractBatchState();
+      }
+    });
+    document.addEventListener('click', function(e){
+      var t = e.target && e.target.closest ? e.target.closest('[data-ex-batch]') : null;
+      if(!t || t.disabled || extractBatchBusy){ return; }
+      var decision = t.getAttribute('data-ex-batch');
+      var items = [];
+      document.querySelectorAll('#extractList [data-ex]').forEach(function(card){
+        var id = card.getAttribute('data-ex');
+        if(!extractSelected.has(id)){ return; }
+        var item = { id: id, decision: decision };
+        var at = card.getAttribute('data-ex-at');
+        if(at){ item.at = at; }
+        items.push(item);
+      });
+      if(!items.length){ return; }
+      extractBatchBusy = true;
+      extractBatchState();
+      apiSend('PATCH', '/api/tomorrow/extract', { batch: items }).then(function(res){
+        extractBatchBusy = false;
+        var d = (res && res.data) || {};
+        var results = Array.isArray(d.results) ? d.results : [];
+        if(!res || !res.ok || !results.length){
+          showToast("批量处理失败：" + apiErr(res) + "，候选原样保留");
+          extractBatchState();
+          return;
+        }
+        var okRows = results.filter(function(r){ return r.ok; });
+        var badRows = results.filter(function(r){ return !r.ok; });
+        /* 失败项保留：继续选中，重试只针对失败项 */
+        extractSelected = new Set(badRows.map(function(r){ return r.id; }).filter(Boolean));
+        if(badRows.length){
+          var first = badRows[0];
+          var why = first && first.error ? ("首条：" + first.error) : "";
+          showToast("批量处理完成：" + okRows.length + " 条成功，" + badRows.length + " 条失败。" + why + "；失败项仍在列表里并保持选中");
+        } else {
+          showToast("批量处理完成：" + okRows.length + " 条" + (decision === "ack" ? "已进记忆" : "已移除"));
+        }
+        logActivity("记忆 · 批量" + (decision === "ack" ? "确认" : "不对") + " " + okRows.length + " 条抽取候选");
+        refreshMain(["page-memory"]);
+        document.dispatchEvent(new Event("tomorrow:memory-candidates-changed"));
+      });
     });
   })();
   /* 偏好：四个开关 ↔ 后端显式偏好（文本）。规则版 feed 目前只用到含「简洁」的那条，其余如实说明 */
@@ -12106,7 +13196,7 @@ html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154
 .lw-stat b{display:block;font-size:23px;font-weight:700;line-height:1.15;letter-spacing:-.02em;
   font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
 .lw-stat span{display:block;font-size:11.5px;color:var(--color-ink-3);margin-top:3px}
-.lw-more{margin-left:auto;min-height:32px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
+.lw-more{margin-left:auto;min-height:44px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
 .lw-card[data-state="error"] .lw-updated,.lw-card[data-state="stale"] .lw-updated{color:var(--color-warn)}
 @media (min-width:768px){
   .live-widgets{grid-template-columns:1fr 1fr;gap:14px}
@@ -12122,8 +13212,8 @@ html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154
 .task-card{position:relative}
 .task-card .line1 .time{font-weight:600;color:var(--color-ink-3);font-variant-numeric:tabular-nums}
 .task-card .sub .due-abs{color:var(--color-ink-4);font-weight:500}
-.task-card .task-quick{display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-line-soft)}
-.task-card .task-act{min-height:36px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+.task-card .task-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-line-soft)}
+.task-card .task-act{min-height:44px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
   background:var(--color-surface);font-size:13px;font-weight:600;color:var(--color-ink-2);
   display:inline-flex;align-items:center;justify-content:center;
   transition:background-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
@@ -12134,6 +13224,14 @@ html[data-effective="dark"] .task-card .task-act{background:#3A3A3C;border-color
 html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,138,255,.18);border-color:rgba(0,138,255,.38);color:#7cc4ff}
 .due-chip{display:inline-flex;align-items:center;font-size:12px;color:var(--color-ink-3);background:var(--color-fill);
   border:1px solid var(--color-line-soft);border-radius:var(--radius-full);padding:1px 9px;font-variant-numeric:tabular-nums}
+
+/* ============ ⑨ 任务页按轻重分组 + salience 短标（只读接口字段，前端不算） ============ */
+#taskList .task-group{margin-bottom:16px}
+#taskList .task-group-title{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;border:0;background:none;padding:0;margin:0 0 8px;
+  font-size:var(--text-sm);font-weight:600;color:var(--color-ink-3)}
+#taskList .task-fold .task-group-body{max-height:0;overflow:hidden}
+.task-card .sal-label{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:var(--color-brand-ink);
+  background:var(--color-brand-weak);border:1px solid rgba(0,138,255,.2);border-radius:var(--radius-full);padding:1px 8px;white-space:nowrap}
 /* ============ 卡片事实依据区（对标 today blocks：数据格 + 为什么给你）============ */
 .fc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:8px 0 6px}
 .fc-fact{background:var(--color-fill);border:1px solid var(--color-line);border-radius:10px;padding:7px 9px;min-width:0}
@@ -12530,6 +13628,7 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
   else { init(); }
 })();
 </script>
-
+<script type="module" src="/tck/today-tck.js"></script>
+<script src="/qa/qa-card.js"></script>
 </body>
 </html>

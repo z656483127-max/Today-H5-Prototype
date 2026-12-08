@@ -1,0 +1,613 @@
+{
+  "meta": {
+    "schema": "tomorrow-holdout-eval-set.v1",
+    "frozen": true,
+    "createdAt": "2026-12-05T00:00:00Z",
+    "sealedFrom": "基线实现 = master 87d62a7（server/tomorrow/judge 与 server/tomorrow/evals 自该提交至封存时零改动；封存快照见 holdout-baseline-report.json）",
+    "purpose": "盲测 holdout：从 v1 开发集抽出的 12 judge + 14 classify 例，密封封存，发布前只允许单跑一次（跑后永久标记），不参与日常调参",
+    "source": "judge-eval-set.json v1（42 例）抽 12 例；classify-eval-set.json v1（48 例，material 34 + contract 14）抽 material 8 + contract 6 例",
+    "labeler": "沿用 v1 种子标签（round5 DSH 独立标注）；盲测不重新标注、不据实现输出调标签",
+    "policy": [
+      "开发集 runner 不含本文件任何样本；日常 node server/tomorrow/evals/runner.mjs 只跑 30+34 开发集",
+      "发布前：node server/tomorrow/evals/runner.mjs --holdout —— 校验密封 + 单跑 + 与 holdout-baseline-report.json 背离检查；跑后 holdout-state.json 标记 consumed，再跑即被拒绝",
+      "门禁：node server/tomorrow/evals/runner.mjs --baseline server/tomorrow/evals/baseline-report.json —— regressions>0 或 divergences>0 即失败（背离即失败）",
+      "seal.sha256 覆盖除 seal 外的全部内容；任何改动必须重建密封并视为新盲测（原盲测作废，不得静默重贴哈希）"
+    ]
+  },
+  "seal": {
+    "sha256": "e2e803c38724732cb6a8c6f8c7d0101c73dff78d4f72dd73f8e4dc76dcea522c"
+  },
+  "judge": {
+    "cases": [
+      {
+        "id": "je-001",
+        "kind": "event",
+        "text": "行业协会通知：合同评审下个月起收紧，资质审核要提前报备",
+        "item": {
+          "imp": "high",
+          "cap": "low",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "low"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "drop",
+          "code": "REL_TOO_FAR",
+          "category": "relation",
+          "reasonGroup": "REL_TOO_FAR"
+        },
+        "why": "外部协会信息（外围层）+ 此刻只看核心层；即便内容重要也先不给（关系一票在分支①最高优先）"
+      },
+      {
+        "id": "je-006",
+        "kind": "task",
+        "text": "投标文件下午五点截止，必须今天交上去",
+        "item": {
+          "imp": "high",
+          "cap": "low",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "core",
+          "timing": "no"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "defer",
+          "code": "TIMING_NO",
+          "category": "timing",
+          "reasonGroup": "TIMING_NO"
+        },
+        "why": "重要任务也会因『此刻时机不行』延后；不丢、不失真（时机一票在关系之后）"
+      },
+      {
+        "id": "je-009",
+        "kind": "task",
+        "text": "帮我写完季度评审报告，明天领导要看",
+        "item": {
+          "imp": "high",
+          "cap": "high",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "tight",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "reform",
+          "code": "CAP_OVER_IMPORTANT",
+          "category": "capacity",
+          "reasonGroup": null
+        },
+        "why": "所需容量 high 超出此刻 tight；内容重要 → 压成一句话（reform），不整条压下"
+      },
+      {
+        "id": "je-011",
+        "kind": "task",
+        "text": "小事一桩，有空把那份资料整理一下",
+        "item": {
+          "imp": "mid",
+          "cap": "mid",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "full",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "not_important",
+        "expected": {
+          "verdict": "defer",
+          "code": "CAP_OVER",
+          "category": "capacity",
+          "reasonGroup": "CAP_OVER"
+        },
+        "why": "明确负向（小事）→ not_important；容量超出 → defer（低价值也不硬塞，延后到有余力）"
+      },
+      {
+        "id": "je-013",
+        "kind": "task",
+        "text": "那个视频你路上看下",
+        "item": {
+          "imp": "low",
+          "cap": "low",
+          "ctx": [
+            "通勤"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "unknown",
+        "expected": {
+          "verdict": "defer",
+          "code": "CTX_MISMATCH",
+          "category": "context",
+          "reasonGroup": "CTX_MISMATCH"
+        },
+        "why": "无重要度依据 → unknown；适合通勤、此刻在工作 → 情境独立约束生效（unknown 也 defer）"
+      },
+      {
+        "id": "je-017",
+        "kind": "task",
+        "text": "无所谓，有空把订阅邮件清一清",
+        "item": {
+          "imp": "low",
+          "cap": "low",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "core",
+          "timing": "later"
+        },
+        "expectedImportance": "not_important",
+        "expected": {
+          "verdict": "reform",
+          "code": "TIMING_LATER",
+          "category": "timing",
+          "reasonGroup": null
+        },
+        "why": "时机可延后 + 低价值 → 先给一句（reform）；不是 defer，信息仍可见但要收敛"
+      },
+      {
+        "id": "je-018",
+        "kind": "task",
+        "text": "麻烦把那份资料整理一下，我这边不催",
+        "item": {
+          "imp": "low",
+          "cap": "mid",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "tight",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "unknown",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "unknown 边界：容量紧但条目容量够，未知重要性不得当作负向减量 → keep（legacy 会误 reform）"
+      },
+      {
+        "id": "je-019",
+        "kind": "task",
+        "text": "客户报价下午三点前发出，我已经核对完，你帮我点发送",
+        "item": {
+          "imp": "high",
+          "cap": "mid",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "tight",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "重要 + 容量紧但够（mid ≤ tight）+ 情境时机都合适 → 完整给出；紧容量下重要项不减量"
+      },
+      {
+        "id": "je-023",
+        "kind": "task",
+        "text": "医院复诊别忘了，明天上午先去取号",
+        "item": {
+          "imp": "high",
+          "cap": "low",
+          "ctx": [
+            "居家"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "tight",
+          "context": "home",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "居家场景下健康提醒：重要 + 容量 tight 但条目只需 low → keep"
+      },
+      {
+        "id": "je-025",
+        "kind": "task",
+        "text": "那个视频你有空再看",
+        "item": {
+          "imp": "low",
+          "cap": "low",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "core",
+          "timing": "later"
+        },
+        "expectedImportance": "unknown",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "unknown 边界：时机可延后不是对 unknown 的减量理由 → keep；legacy 会误判 TIMING_LATER"
+      },
+      {
+        "id": "je-028",
+        "kind": "task",
+        "text": "这个很重要，但也不重要，先放放",
+        "item": {
+          "imp": "low",
+          "cap": "mid",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "core"
+        },
+        "params": {
+          "capacity": "tight",
+          "context": "work",
+          "relation": "core",
+          "timing": "yes"
+        },
+        "expectedImportance": "unknown",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "文本自相矛盾（重要+不重要）→ unknown；紧容量下 unknown 不减量 → keep（不是 reform）"
+      },
+      {
+        "id": "je-034",
+        "kind": "event",
+        "text": "供应商发来邮件：合同条款变更，需要分析后今天确认",
+        "item": {
+          "imp": "high",
+          "cap": "high",
+          "ctx": [
+            "工作"
+          ],
+          "rel": "mid"
+        },
+        "params": {
+          "capacity": "ok",
+          "context": "work",
+          "relation": "mid",
+          "timing": "yes"
+        },
+        "expectedImportance": "important",
+        "expected": {
+          "verdict": "keep",
+          "code": "ALL_FIT",
+          "category": "all_fit",
+          "reasonGroup": null
+        },
+        "why": "外部信息但关系层到 mid、此刻允许 mid 层 → 关系通过；重要+容量够+情境合适 → keep（event 不一律 drop）"
+      }
+    ]
+  },
+  "classify": {
+    "cases": [
+      {
+        "id": "ce-m02",
+        "block": "material",
+        "text": "现在马上把报价单发给客户，对方在等",
+        "expected": {
+          "domain": "work",
+          "kind": "task",
+          "intent": "act",
+          "urgency": "now"
+        },
+        "why": "行动任务 + 立刻要做（现在马上）"
+      },
+      {
+        "id": "ce-m08",
+        "block": "material",
+        "text": "这周社区有旧物交换活动，周末可以去看看",
+        "expected": {
+          "domain": "life",
+          "kind": "news",
+          "intent": "inform",
+          "urgency": "week"
+        },
+        "why": "生活资讯告知；本周内"
+      },
+      {
+        "id": "ce-m12",
+        "block": "material",
+        "text": "你现在的静息心率比平时高了二十",
+        "expected": {
+          "domain": "health",
+          "kind": "health",
+          "intent": "inform",
+          "urgency": "now"
+        },
+        "why": "健康数据告知；『现在』=now"
+      },
+      {
+        "id": "ce-m16",
+        "block": "material",
+        "text": "妈妈下周生日，这周末把蛋糕订了",
+        "expected": {
+          "domain": "people",
+          "kind": "task",
+          "intent": "act",
+          "urgency": "week"
+        },
+        "why": "人相关行动任务；这周末=week"
+      },
+      {
+        "id": "ce-m19",
+        "block": "material",
+        "text": "朋友聚会去还是不去，你有空帮我想想",
+        "expected": {
+          "domain": "people",
+          "kind": "unknown",
+          "intent": "decide",
+          "urgency": "later"
+        },
+        "why": "决策请求；『有空』=later；材料未给出内容形态（非简报/资讯/行情）→ kind 不猜"
+      },
+      {
+        "id": "ce-m22",
+        "block": "material",
+        "text": "项目周报：这周完成三件事，还有两个卡点",
+        "expected": {
+          "domain": "projects",
+          "kind": "brief",
+          "intent": "inform",
+          "urgency": "week"
+        },
+        "why": "项目简报告知；本周"
+      },
+      {
+        "id": "ce-m25",
+        "block": "material",
+        "text": "你这周开了十八个会，比上周多了六个",
+        "expected": {
+          "domain": "work",
+          "kind": "insight",
+          "intent": "inform",
+          "urgency": "week"
+        },
+        "why": "工作规律洞察；本周统计"
+      },
+      {
+        "id": "ce-m30",
+        "block": "material",
+        "text": "记一下：现在这个停车位是 B2-118",
+        "expected": {
+          "domain": "life",
+          "kind": "memory",
+          "intent": "record",
+          "urgency": "now"
+        },
+        "why": "记录当前位置信息；现在"
+      },
+      {
+        "id": "ce-c03",
+        "block": "contract",
+        "text": "act + now",
+        "input": {
+          "labels": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          }
+        },
+        "expected": {
+          "domain": "work",
+          "kind": "task",
+          "intent": "act",
+          "urgency": "now"
+        },
+        "expectedRoute": {
+          "status": "proposed",
+          "route": "act_now",
+          "actions": [
+            "card",
+            "notify",
+            "todo"
+          ]
+        },
+        "why": "act+now → 卡片+通知+待办（路由表 B 级）"
+      },
+      {
+        "id": "ce-c06",
+        "block": "contract",
+        "text": "decide",
+        "input": {
+          "labels": {
+            "domain": "projects",
+            "kind": "task",
+            "intent": "decide",
+            "urgency": "today"
+          }
+        },
+        "expected": {
+          "domain": "projects",
+          "kind": "task",
+          "intent": "decide",
+          "urgency": "today"
+        },
+        "expectedRoute": {
+          "status": "proposed",
+          "route": "question",
+          "actions": [
+            "ask"
+          ]
+        },
+        "why": "decide → 询问卡（QA 选项）"
+      },
+      {
+        "id": "ce-c09",
+        "block": "contract",
+        "text": "P5 优先级等级不得冒充时间",
+        "input": {
+          "p5": {
+            "domain": "work",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "high"
+          }
+        },
+        "expected": {
+          "domain": "work",
+          "kind": "unknown",
+          "intent": "act",
+          "urgency": "unknown"
+        },
+        "expectedRoute": {
+          "status": "pending_confirmation",
+          "route": null,
+          "actions": []
+        },
+        "why": "P5 urgency high/low/normal 一律 unknown（§4.1 rev2）；P5 kind 恒 unknown → 有 unknown 轴 → 待确认"
+      },
+      {
+        "id": "ce-c11",
+        "block": "contract",
+        "text": "显式 unknown 不得被 P5 值吞掉",
+        "input": {
+          "labels": {
+            "domain": "work",
+            "kind": "news",
+            "intent": "inform",
+            "urgency": "unknown"
+          },
+          "p5": {
+            "urgency": "now"
+          }
+        },
+        "expected": {
+          "domain": "work",
+          "kind": "news",
+          "intent": "inform",
+          "urgency": "unknown"
+        },
+        "expectedRoute": {
+          "status": "pending_confirmation",
+          "route": null,
+          "actions": []
+        },
+        "why": "显式 urgency=unknown 是有效证据（unknown），不能被 p5.now 覆盖；unknown 轴 → 待确认"
+      },
+      {
+        "id": "ce-c13",
+        "block": "contract",
+        "text": "P5 personal 映射 life、P5 kind 恒 unknown",
+        "input": {
+          "p5": {
+            "domain": "personal",
+            "kind": "task",
+            "intent": "act",
+            "urgency": "now"
+          }
+        },
+        "expected": {
+          "domain": "life",
+          "kind": "unknown",
+          "intent": "act",
+          "urgency": "now"
+        },
+        "expectedRoute": {
+          "status": "pending_confirmation",
+          "route": null,
+          "actions": []
+        },
+        "why": "personal→life、now→now；P5 kind 不可确认 → unknown → 待确认（不得把 p5.kind=task 当 task）"
+      },
+      {
+        "id": "ce-c14",
+        "block": "contract",
+        "text": "structured 显式标签优先于 P5",
+        "input": {
+          "labels": {
+            "domain": "people",
+            "kind": "news",
+            "intent": "inform"
+          },
+          "p5": {
+            "domain": "work",
+            "intent": "act",
+            "urgency": "now"
+          }
+        },
+        "expected": {
+          "domain": "people",
+          "kind": "news",
+          "intent": "inform",
+          "urgency": "now"
+        },
+        "expectedRoute": {
+          "status": "proposed",
+          "route": "batch_card",
+          "actions": [
+            "card"
+          ]
+        },
+        "why": "显式 domain/kind/intent 优先；缺的 urgency 由 P5 now 补；inform+news → 卡片"
+      }
+    ]
+  }
+}

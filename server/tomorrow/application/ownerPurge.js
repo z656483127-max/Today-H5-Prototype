@@ -1,0 +1,115 @@
+// Owner erasure inventory. Runtime data only; protected legacy .data/store.json is excluded.
+import fs from 'node:fs';
+import path from 'node:path';
+import {managementPartition} from '../../store/managementPreferences.js';
+import {withFileLock} from '../fileLock.js';
+import {persistStateAtomic} from '../../../lib/atomicJson.js';
+import {artifactRoot} from '../generate/service.js';
+import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
+
+const jsonDomains = [
+ ['feedback','TOMORROW_STATE_PATH','tomorrow-state.json'],
+ ['calendar','TOMORROW_CALENDAR_PATH','calendar.json'],
+ ['routines','TOMORROW_ROUTINES_PATH','routines.json'],
+ ['proactive','TOMORROW_PROACTIVE_PATH','proactive-queue.json'],
+ ['push','PUSH_SUBSCRIPTIONS_PATH','push-subscriptions.json'],
+ ['voice','TOMORROW_VOICE_NOTES_PATH','voice-notes.json'],
+ ['video',null,'video-frames.json'],
+ ['automation','TOMORROW_AUTOMATION_PATH','automations.json'],
+ ['brake','TOMORROW_BRAKE_PATH','brake.json'],
+ ['capacity','TOMORROW_CAPACITY_LOG_PATH','capacity-log.json'],
+ ['delivery','TOMORROW_DELIVERY_PATH','delivery-states.json'],
+ ['quota','TOMORROW_QUOTA_PATH','engagement-quota.json'],
+ ['dynamics','TOMORROW_DYNAMICS_PATH','dynamics-state.json'],
+ ['extract','TOMORROW_EXTRACT_PATH','extract-pending.json'],
+ ['x9','TOMORROW_X9_PATH','x9.json'],
+ ['ask','TOMORROW_ASK_LOG_PATH','ask-log.json'],
+ ['asks','TOMORROW_ASKS_PATH','asks.json'], // 问答卡 v2 提问/回答记录（含用户原话答案），cc 2026-12-06 补
+ ['scene','TOMORROW_SCENE_PATH','scene-state.json'],
+ ['x9feed','TOMORROW_X9FEED_PATH','x9feed.json'],
+ ['suppression','TOMORROW_SUPPRESSION_PATH','suppression-rules.json'],
+ ['card-actions',null,'card-actions.json'],
+ ['usage','TOMORROW_USAGE_PATH','usage.json'],
+ ['wake','TOMORROW_WAKE_PATH','judge-wake.json'],
+ ['profile','TOMORROW_PROFILE_PATH','person-profile.json'],
+ ['nightly','TOMORROW_NIGHTLY_RUNS_PATH','nightly-runs.json'],
+ ['json-store',null,'app.db.json'],
+];
+const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');
+const belongs=(row,owner)=>row&&typeof row==='object'&&(['actor','ownerId','owner_id','owner'].some(k=>row[k]===owner||row[k]===managementPartition(owner))||row.feedback?.actor===owner);
+function strip(value,owner,partition) {
+ if(Array.isArray(value))return value.filter(row=>!belongs(row,owner)).map(row=>strip(row,owner,partition));
+ if(!value||typeof value!=='object')return value;
+ return Object.fromEntries(Object.entries(value).filter(([key,row])=>key!==owner&&key!==partition&&!belongs(row,owner)).map(([key,row])=>[key,strip(row,owner,partition)]));
+}
+function purgeJson(name,file,owner) {
+ if(!fs.existsSync(file))return {name,removed:0,skipped:true};
+ try{return withFileLock(file,()=>{
+ if(path.resolve(file)===path.resolve(process.cwd(),'.data/store.json'))throw Error('protected legacy store');
+ const state=JSON.parse(fs.readFileSync(file,'utf8'));
+ if(!state||typeof state!=='object'||Array.isArray(state)||(state.version!==undefined&&state.version!==1))throw Error('unsupported state');
+ const next=strip(state,owner,managementPartition(owner));
+ if(JSON.stringify(state)===JSON.stringify(next))return {name,removed:0};
+ const result=persistStateAtomic(file,next);if(!result.ok)throw Error(result.message||'write failed');
+ return {name,removed:1}; // Changed file count; row totals belong to each domain's own schema.
+ });}catch(error){return {name,failed:true,reason:String(error.message)};}
+}
+const quote=s=>'"'+s.replaceAll('"','""')+'"';
+export function purgeSqlite(file,owner,name='app.sqlite') {
+ if(!fs.existsSync(file))return {name,removed:0,skipped:true};
+ let db;
+ try {
+ const {DatabaseSync}=process.getBuiltinModule('node:sqlite');db=new DatabaseSync(file);db.exec('PRAGMA busy_timeout=1500; PRAGMA foreign_keys=ON; BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON;');
+ const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all().map(r=>r.name);
+ const cols=new Map(tables.map(t=>[t,new Set(db.prepare('PRAGMA table_info('+quote(t)+')').all().map(r=>r.name))]));
+ let removed=0;
+ const del=sql=>{removed+=Number(db.prepare(sql).run(owner).changes);};
+ // Child tables without their own owner column must be erased before their parent.
+ if(cols.get('tasks')?.has('owner_id')){
+ if(cols.get('task_attempts')?.has('task_id')){
+ if(cols.get('task_events')?.has('attempt_id'))del('DELETE FROM task_events WHERE attempt_id IN (SELECT id FROM task_attempts WHERE task_id IN (SELECT id FROM tasks WHERE owner_id=?))');
+ del('DELETE FROM task_attempts WHERE task_id IN (SELECT id FROM tasks WHERE owner_id=?)');
+ }
+ }
+ if(cols.get('tomorrow_events')?.has('actor'))for(const [table,columns] of cols)if(table!=='tomorrow_events'&&columns.has('event_id')&&!['owner_id','actor','ownerId'].some(k=>columns.has(k)))del('DELETE FROM '+quote(table)+' WHERE event_id IN (SELECT event_id FROM tomorrow_events WHERE actor=?)');
+ for(const [table,columns] of cols){
+ const keys=['owner_id','actor','ownerId'].filter(k=>columns.has(k));
+ if(!keys.length)continue;
+ const owners=[owner,managementPartition(owner)];
+ const conditions=keys.map(k=>quote(k)+' IN (?,?)').join(' OR ');
+ removed+=Number(db.prepare('DELETE FROM '+quote(table)+' WHERE '+conditions).run(...keys.flatMap(()=>owners)).changes);
+ }
+ db.exec('COMMIT');return {name,removed};
+ }catch(error){try{db?.exec('ROLLBACK');}catch{}return {name,failed:true,reason:String(error.message)};}finally{db?.close();}
+}
+function purgeArtifacts(root,owner,name) {
+ try {
+ const absolute=path.resolve(root),target=path.join(absolute,Buffer.from(owner).toString('base64url'));
+ if(path.dirname(target)!==absolute||target===absolute)throw Error('unsafe owner path');
+ if(!fs.existsSync(target))return {name,removed:0,skipped:true};
+ // Never follow a root/owner junction into a different owner's or unrelated directory.
+ if(fs.lstatSync(absolute).isSymbolicLink()||fs.lstatSync(target).isSymbolicLink())throw Error('artifact symlink refused');
+ if(path.dirname(fs.realpathSync(target))!==fs.realpathSync(absolute))throw Error('artifact boundary mismatch');
+ fs.rmSync(target,{recursive:true,force:false});return {name,removed:1};
+ }catch(error){return {name,failed:true,reason:String(error.message)};}
+}
+function purgeTck(owner,env) {
+ try { const r=createTckBundleStore({dir:defaultTckDir(env)}).purgeOwner({ownerId:owner}); return {name:'tck',removed:r.removed}; }
+ catch(error){ return {name:'tck',failed:true,reason:String(error.message)}; }
+}
+export function purgeAdditionalDomains(owner,env) {
+ const domains=[];
+ for(const [name,key,filename] of jsonDomains){
+ let file=env[key]||path.join(dataDir(env),filename);
+ if(name==='nightly'&&!env[key])file=path.join(path.dirname(env.TOMORROW_MEMORY_PATH||path.join(dataDir(env),'memory.json')),filename);
+ if(name==='extract'&&!env[key])file=path.join(env.STORE_DATA_DIR||env.LEGACY_STORE_DIR||path.join(process.cwd(),'.data'),filename);
+ domains.push(purgeJson(name,file,owner));
+ if(name==='feedback')domains.push(purgeJson('feedback-authn',/\.json$/i.test(file)?file.replace(/\.json$/i,'.authn.json'):file+'.authn.json',owner));
+ }
+ domains.push(purgeSqlite(env.TOMORROW_BILLING_DB||path.join(dataDir(env),'billing.sqlite'),owner,'billing.sqlite'));
+ domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));
+ domains.push(purgeArtifacts(path.join(process.cwd(),'server/tomorrow/generate/artifacts'),owner,'legacy-artifacts'));
+ // TCK 今日卡：卡片包含对话原文摘录，按归属人删记录/反馈/运行留痕及无人引用的包文件
+ domains.push(purgeTck(owner,env));
+ return domains;
+}

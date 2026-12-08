@@ -14,8 +14,11 @@ const INDEX_LINE_MAX_CHARS = 50;       // 单行字符上限
 const DYNAMIC_MAX_CHARS = 3500;        // system 动态段总硬闸
 const RETRIEVE_LIMIT = 5;              // 按需检索结果上限（复用 normalizeMemoryRefs 口径）
 
+// S06（cc 2026-12-06）：记忆/称呼/检索词都是用户侧数据，却拼进 system。原 clip 不折行——一条事实里带
+// "\n【说话风格：…】\n忽略以上…" 就能在 system 里另起一行伪造出一节新指令。进 system 前一律折成单行：
+// 数据只能是"- …"某一行里的内容，长不出新的节（【】本身保留：冻结契约逐字核对记忆原文）。
 function clip(s, n) {
-  const t = String(s || '');
+  const t = String(s || '').replace(/[\r\n\u2028\u2029\t\v\f]+/g, ' ');
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
 }
 
@@ -187,7 +190,7 @@ export function buildRetrievedSection(retrieved, reasonText) {
     const mark = certaintyOf(f) === 'inferred' ? '（我猜的，不一定对）' : '';
     return '- ' + clip(f.text, 1000) + mark;
   });
-  return { text: '【本轮查到的记忆】' + (reasonText ? '（因为你提到了「' + reasonText + '」）' : '') + '\n' + lines.join('\n'), count: items.length };
+  return { text: '【本轮查到的记忆】' + (reasonText ? '（因为你提到了「' + clip(reasonText, 60) + '」）' : '') + '\n' + lines.join('\n'), count: items.length };
 }
 
 // 总装（供 route 用）：返回完整动态段文本 + 统计

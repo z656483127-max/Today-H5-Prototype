@@ -1,0 +1,26 @@
+(node:10620) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-audit-p1a/server/store/index.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-audit-p1a\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10620) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+✔ S1: purge erases profiles, CAS receipts, feedback queues, event children and artifacts; keeps other owner (909.6183ms)
+✔ S1: corrupt added domain is explicit partial failure; never report purged (1.6794ms)
+✔ S2: revoked/unknown capability denies application ack, graduation and all manual memory operations before side effects (7.3948ms)
+✔ S3: settings missing CAS metadata is non-200; atomic multi-setting CAS succeeds and stale CAS fails without changes (5.4651ms)
+✔ S4: default artifact writer/reader use runtime data dir, not server source; repeated content is idempotent (1.9183ms)
+✔ S1: every additional runtime JSON domain, JSON CAS partition, nested pending feedback and owner SQL table zero out (83.8046ms)
+✔ S1/S4: legacy private artifacts remain readable until migrated; purge removes legacy owner only (5.0217ms)
+✔ S1: artifact owner junction is refused without traversing external data (1.3415ms)
+✔ CO-01: recordedAt controls audit only; occurrence time controls Sample day identity independently (0.7653ms)
+✔ CO-02: enabled Event routes through actual journal with type; duplicate idempotent; Sample/Document do not write; disabled never reads input (1.4216ms)
+✔ S1: cross-owner event reference never authorizes deleting the other owner row (24.7801ms)
+✔ S3: storage throws are explicit errors and disabled mode retains the legacy setting write (1.7771ms)
+✔ S2: explicit grant still permits real ack memory write and graduation correction (7.3115ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1244.1391

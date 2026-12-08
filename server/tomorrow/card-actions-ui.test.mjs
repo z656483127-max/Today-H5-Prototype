@@ -12,7 +12,8 @@ function fixture({popup=true,prepare=true,ack=true,draft=''}={}){
  vm.createContext(c);vm.runInContext(functions,c);return {c,calls,messages,input,win};
 }
 test('real UI scripts compile and production mappings consume server card contract',()=>{
- for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
+ /* import map tag content is JSON, not a UI script (task card section 8 hook); excluded from the "real UI scripts compile" assertion */
+  for(const m of source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))if(!/type=["']importmap["']/.test(m[0]))new vm.Script(m[1]);
  assert.match(source,/cardContract:it\.card \|\| null/);assert.match(source,/cardContract:t\.card \|\| null/);
  assert.match(source,/cardActionButtons\(c, 'data-cact'\)/);assert.match(source,/performCardAction\(task,button\.getAttribute/);
 });
@@ -38,7 +39,7 @@ test('disabled actions absent; missing uncertainty stays unknown and saved text 
 });
 
 test('task list detail fetches actual server projection; failed fetch never shows stale local detail',async()=>{
- const code=source.slice(source.indexOf('  function openDetail(idx)'),source.indexOf('  /* 任务详情补充块'));
+ const code=source.slice(source.indexOf('  function openDetail('),source.indexOf('  /* 任务详情补充块'));
  const shown=[],messages=[],c={taskDetailReadRevision:0,S:{tasks:[{id:'task',remote:true}]},document:{documentElement:{getAttribute:()=> 'tasks'}},apiSend:async()=>({ok:true,data:{task:{id:'task',card:{version:1}}}}),showTaskDetail:t=>shown.push(t),mapTaskItem:t=>t,showToast:t=>messages.push(t),apiErr:()=> 'unavailable',encodeURIComponent};
  vm.createContext(c);vm.runInContext(code,c);await c.openDetail(0);assert.equal(shown[0].card.version,1);
  c.apiSend=async()=>({ok:false});await c.openDetail(0);assert.equal(shown.length,1);assert.match(messages[0],/读取失败/);

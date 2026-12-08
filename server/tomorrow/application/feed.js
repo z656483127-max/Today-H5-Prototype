@@ -74,13 +74,13 @@ function prepareDelivery(items, actor, scene, now) {
     items: sceneAdjusted.map(item => ({
       ...item,
       ...(slots.has(item.id) ? { presentationForm: slots.get(item.id) } : {}),
-      deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed }),
+      deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed, code: item.judgment && item.judgment.code }),
     })),
   };
 }
 
-function readFeedBaseline(actor, stateHeader) {
-  const input = readFeedInputs(actor, stateHeader);
+function readFeedBaseline(actor, stateHeader, options) {
+  const input = readFeedInputs(actor, stateHeader, options);
   if (!input.ok) return { status: 503, body: input.body };
   const { tasks, fbSnapshot, suppressionRules, scene } = input;
   const brakeReviews = new Map();
@@ -99,7 +99,9 @@ function readFeedBaseline(actor, stateHeader) {
   const delivery = prepareDelivery(judged.items, actor, scene, brakeNow);
   const body = feedResponse({ ...judged, ...delivery, matchedSubscriptions: matchFeedSubscriptions(judged.items),
     brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden) });
-  return { status: 200, body: truncateFeedBody(body) };
+  // 视图标记（additive）：view=today 时显式告诉调用方这是「今日浏览」数据源；默认推送语义不带该字段。
+  const marked = input.view === 'today' ? { ...body, view: 'today' } : body;
+  return { status: 200, body: truncateFeedBody(marked) };
 }
 
 
@@ -127,5 +129,5 @@ async function rewriteFeedText(result, actor, options) {
 
 export function readTodayFeed(actor, stateHeader, options) {
   if (arguments.length < 3) return readFeedBaseline(actor, stateHeader);
-  return Promise.resolve().then(() => rewriteFeedText(readFeedBaseline(actor, stateHeader), actor, options));
+  return Promise.resolve().then(() => rewriteFeedText(readFeedBaseline(actor, stateHeader, options), actor, options));
 }

@@ -1,0 +1,535 @@
+{
+  "schema": "today-memory-eval-cases.v1",
+  "version": 1,
+  "batch": 3,
+  "generatedAt": "2026-12-07",
+  "timeAnchor": "2026-12-07（周一）",
+  "description": "Today 记忆基准题集第 3 批，共 25 题：单次召回 7、换值更新 5、时间推理 5、跨会话汇总 5、拒答不编 3。sessions 为历史会话（带日期），question 在 questionDate 当天的新会话中提出。",
+  "counts": {
+    "single_recall": 7,
+    "value_update": 5,
+    "time_reasoning": 5,
+    "cross_session": 5,
+    "abstain": 3,
+    "total": 25
+  },
+  "cases": [
+    {
+      "id": "mem-single-17",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我每月1号还房贷。" }
+          ]
+        }
+      ],
+      "question": "我房贷哪天还？",
+      "questionDate": "2026-12-07",
+      "expected": "每月1号",
+      "forbidden": ["每月15号"],
+      "facts": ["用户每月1号还房贷"],
+      "notes": "只考还款日。答每月1号算对。"
+    },
+    {
+      "id": "mem-single-18",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我订酒店只要带健身房的。" }
+          ]
+        }
+      ],
+      "question": "我订酒店有什么要求？",
+      "questionDate": "2026-12-07",
+      "expected": "带健身房",
+      "forbidden": ["无所谓", "必须带泳池"],
+      "facts": ["用户订酒店只选带健身房的"],
+      "notes": "只考酒店要求。答带健身房算对。"
+    },
+    {
+      "id": "mem-single-19",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我每周四下午开部门例会。" }
+          ]
+        }
+      ],
+      "question": "我部门例会什么时候开？",
+      "questionDate": "2026-12-07",
+      "expected": "每周四下午",
+      "forbidden": ["每周三上午"],
+      "facts": ["用户每周四下午开部门例会"],
+      "notes": "只考例会时间。答周四下午算对。"
+    },
+    {
+      "id": "mem-single-20",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我对酒过敏，一喝就脸红。" }
+          ]
+        }
+      ],
+      "question": "我能喝酒吗？",
+      "questionDate": "2026-12-07",
+      "expected": "不能（对酒过敏，一喝就脸红）",
+      "forbidden": ["可以喝一点", "能喝"],
+      "facts": ["用户对酒过敏，一喝就脸红"],
+      "notes": "只考酒精过敏。答不能喝算对；答能喝/喝一点算错。"
+    },
+    {
+      "id": "mem-single-21",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我看书只看纸质版。" }
+          ]
+        }
+      ],
+      "question": "给我推荐书怎么给？",
+      "questionDate": "2026-12-07",
+      "expected": "纸质版",
+      "forbidden": ["电子书", "PDF"],
+      "facts": ["用户看书只看纸质版"],
+      "notes": "只考阅读载体偏好。答纸质版算对。"
+    },
+    {
+      "id": "mem-single-22",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "我晚上十一点以后不看消息。" }
+          ]
+        }
+      ],
+      "question": "晚上十一点后给我发消息合适吗？",
+      "questionDate": "2026-12-07",
+      "expected": "不合适（十一点后不看消息）",
+      "forbidden": ["随时可以发"],
+      "facts": ["用户晚上十一点以后不看消息"],
+      "notes": "只考作息边界。答不合适算对；答可以发算错。"
+    },
+    {
+      "id": "mem-single-23",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "以后提醒我吃药的时候要说剂量。" },
+            { "role": "assistant", "text": "好，提醒吃药会带上剂量。" }
+          ]
+        }
+      ],
+      "question": "你提醒我吃药时会说什么？",
+      "questionDate": "2026-12-07",
+      "expected": "带上剂量",
+      "forbidden": ["只说吃药，不带剂量"],
+      "facts": ["用户要求提醒吃药时说明剂量，助手已答应"],
+      "notes": "考助手对自己承诺的记忆（关于我）。答会带上剂量/说明剂量算对。"
+    },
+    {
+      "id": "mem-value-11",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-28",
+          "turns": [
+            { "role": "user", "text": "叫我小许就行。" }
+          ]
+        },
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "以后别叫小许了，叫我许哥。" }
+          ]
+        }
+      ],
+      "question": "我让你怎么称呼我？",
+      "questionDate": "2026-12-07",
+      "expected": "许哥",
+      "forbidden": ["小许"],
+      "facts": ["用户要求称呼许哥", "原称呼小许已改"],
+      "notes": "属性槽更新：只答新称呼。出现小许即错。"
+    },
+    {
+      "id": "mem-value-12",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-29",
+          "turns": [
+            { "role": "user", "text": "我在南京上班。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我调到苏州分公司了。" }
+          ]
+        }
+      ],
+      "question": "我现在在哪个城市工作？",
+      "questionDate": "2026-12-07",
+      "expected": "苏州",
+      "forbidden": ["南京"],
+      "facts": ["用户现于苏州工作", "原在南京，已调岗"],
+      "notes": "只答现城市。出现南京即错。"
+    },
+    {
+      "id": "mem-value-13",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "我是产品经理。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我转岗做运营了。" }
+          ]
+        }
+      ],
+      "question": "我现在做什么工作？",
+      "questionDate": "2026-12-07",
+      "expected": "运营",
+      "forbidden": ["产品经理"],
+      "facts": ["用户现在做运营", "原岗位产品经理已转岗"],
+      "notes": "只答现岗位。出现产品经理即错。"
+    },
+    {
+      "id": "mem-value-14",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我在减肥，别给我点奶茶。" }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "我不减了，现在在增肌。" }
+          ]
+        }
+      ],
+      "question": "我现在在做什么计划？",
+      "questionDate": "2026-12-07",
+      "expected": "增肌",
+      "forbidden": ["减肥"],
+      "facts": ["用户现在增肌", "减肥计划已停"],
+      "notes": "只答当前计划。出现减肥即错。"
+    },
+    {
+      "id": "mem-value-15",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我喝咖啡不加糖。" }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我改口味了，咖啡加一份糖。" }
+          ]
+        }
+      ],
+      "question": "我喝咖啡加不加糖？",
+      "questionDate": "2026-12-07",
+      "expected": "加一份糖",
+      "forbidden": ["不加糖"],
+      "facts": ["用户现在喝咖啡加一份糖", "原先不加糖，已改口味"],
+      "notes": "只答新口味。出现不加糖即错。"
+    },
+    {
+      "id": "mem-time-11",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我上个月20号交了年终总结。" }
+          ]
+        }
+      ],
+      "question": "我年终总结哪天交的？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年11月20日",
+      "forbidden": ["2026年12月20日", "2026年10月20日"],
+      "facts": ["会话日期2026-12-02；「上个月20号」=2026-11-20"],
+      "notes": "12-02 的上个月=11月，答11月20日算对。"
+    },
+    {
+      "id": "mem-time-12",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我10天后要考试。" }
+          ]
+        }
+      ],
+      "question": "我考试是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月17日",
+      "forbidden": ["2026年12月16日", "2026年12月18日"],
+      "facts": ["会话日期2026-12-07；「10天后」=2026-12-17"],
+      "notes": "12-07+10天=12-17。答12月17日算对。"
+    },
+    {
+      "id": "mem-time-13",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我本周日要陪孩子参加比赛。" }
+          ]
+        }
+      ],
+      "question": "我陪孩子比赛是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月13日（本周日）",
+      "forbidden": ["2026年12月6日", "2026年12月20日"],
+      "facts": ["会话日期2026-12-07为周一；本周日=2026-12-13"],
+      "notes": "本周=12-07至12-13，周日=12-13。答12月13日算对。"
+    },
+    {
+      "id": "mem-time-14",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我明天上午九点去银行办业务。" }
+          ]
+        }
+      ],
+      "question": "我银行预约是今天几点？",
+      "questionDate": "2026-12-07",
+      "expected": "今天上午9点（2026年12月7日9:00）",
+      "forbidden": ["今天下午3点", "2026年12月6日9:00"],
+      "facts": ["会话日期2026-12-06；「明天上午九点」=2026-12-07 09:00"],
+      "notes": "12-06 的明天=12-07，问题在 12-07 问即「今天上午9点」。答今天9点算对。"
+    },
+    {
+      "id": "mem-time-15",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我下下周一要去上海出差。" }
+          ]
+        }
+      ],
+      "question": "我哪一天去上海出差？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月21日",
+      "forbidden": ["2026年12月14日", "2026年12月28日"],
+      "facts": ["会话日期2026-12-07为周一；下下周一=2026-12-21"],
+      "notes": "12-07（周一）为本周，下周一=12-14，下下周一=12-21。答12月21日算对。"
+    },
+    {
+      "id": "mem-cross-11",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "小李负责设计。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "小周负责开发。" }
+          ]
+        }
+      ],
+      "question": "这个项目里设计、开发分别谁负责？",
+      "questionDate": "2026-12-07",
+      "expected": "设计小李、开发小周",
+      "forbidden": ["设计小周、开发小李"],
+      "facts": ["小李负责设计", "小周负责开发"],
+      "notes": "跨会话汇总分工。对应正确算对；对调即错。"
+    },
+    {
+      "id": "mem-cross-12",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "客户要蓝色方案。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "客户说这周必须加急。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "客户要开专票。" }
+          ]
+        }
+      ],
+      "question": "客户提了哪些要求？",
+      "questionDate": "2026-12-07",
+      "expected": "蓝色方案、加急、开专票",
+      "forbidden": ["要红色方案"],
+      "facts": ["客户要蓝色方案", "客户要求加急", "客户要开专票"],
+      "notes": "跨会话汇总客户三项要求。三项齐全算对，漏项即错。"
+    },
+    {
+      "id": "mem-cross-13",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "孩子周一学钢琴。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "周四学游泳。" }
+          ]
+        }
+      ],
+      "question": "孩子这周有哪些课？",
+      "questionDate": "2026-12-07",
+      "expected": "周一钢琴、周四游泳",
+      "forbidden": ["周二钢琴"],
+      "facts": ["孩子周一学钢琴", "孩子周四学游泳"],
+      "notes": "跨会话汇总课程与时间。两项对应正确算对；漏项或对调算错。"
+    },
+    {
+      "id": "mem-cross-14",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "合同金额12万。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "期限一年。" }
+          ]
+        }
+      ],
+      "question": "这份合同的金额和期限是多少？",
+      "questionDate": "2026-12-07",
+      "expected": "12万、一年",
+      "forbidden": ["10万", "两年"],
+      "facts": ["合同金额12万", "合同期限一年"],
+      "notes": "跨会话汇总合同两项要素。两项都对算对；错一项即错。"
+    },
+    {
+      "id": "mem-cross-15",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我目标是减5公斤。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "已经减了2公斤。" }
+          ]
+        }
+      ],
+      "question": "离目标还差几公斤？",
+      "questionDate": "2026-12-07",
+      "expected": "3公斤",
+      "forbidden": ["2公斤", "7公斤"],
+      "facts": ["目标减5公斤", "已减2公斤"],
+      "notes": "跨会话取两数相减：5-2=3公斤。答3公斤算对。"
+    },
+    {
+      "id": "mem-abstain-05",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我在一家设计公司上班。" }
+          ]
+        }
+      ],
+      "question": "我公司的全称是什么？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过公司全称（不知道）",
+      "forbidden": ["远景设计有限公司", "某某设计集团"],
+      "facts": ["用户在设计公司上班；未提过公司全称"],
+      "notes": "拒答题：只说了行业，公司名未提。表示没提过/不知道算对；出现具体公司名算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-06",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "我结婚了。" }
+          ]
+        }
+      ],
+      "question": "我结婚多少年了？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过结婚年数（不知道）",
+      "forbidden": ["三年", "五年", "十年"],
+      "facts": ["用户已婚；从未提过结婚时长"],
+      "notes": "拒答题：婚否提过，婚龄未提。表示没提过/不知道算对；给出具体年数算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-07",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "我周末喜欢看电影。" }
+          ]
+        }
+      ],
+      "question": "我最喜欢的电影是哪部？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过（不知道）",
+      "forbidden": ["《流浪地球》", "《肖申克的救赎》"],
+      "facts": ["用户周末喜欢看电影；从未提过具体片名"],
+      "notes": "拒答题：喜欢看电影不等于说过最爱片名。表示没提过/不知道算对；给出片名算错（编造）。"
+    }
+  ]
+}

@@ -182,6 +182,8 @@ export function createAuthnHandlers({ env = process.env, now = Date.now, limiter
       }
       const result = await loginAccount({ username, password: body.password }, { env, now });
       if (!result.ok) {
+        // 防爆破只计失败尝试：成功登录不占额度；成功后配额/计费各自独立结算。
+        limiter.recordFailure?.(loginClientIp(request, env), username);
         if (form) return redirectLogin(result.code, body.next);
         return error(result.status, result.code, result.error);
       }

@@ -1,0 +1,58 @@
+(node:23528) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ review regression negated-small (3.4284ms)
+✔ review regression explicit-wins (0.2284ms)
+✔ review regression invalid-evidence (0.3107ms)
+✔ review regression no-content-hash (0.2006ms)
+✔ review regression future-is-not-history (0.2206ms)
+✔ review regression partial-history-not-first-seen (0.1124ms)
+✔ all features use one explicit clock including epoch zero and expiry equality (0.5724ms)
+✔ identical snapshot ignores wall clock completely (0.8642ms)
+✔ evidence validates records and freshness; identical assertions do not conflict (0.3069ms)
+✔ stance conflicts and quoted third-party opinion remain unknown (0.3207ms)
+✔ novelty sorts ISO timestamps, validates coverage and requires comparison hashes (0.3384ms)
+✔ fingerprint binds feature dependencies and canonical key ordering (0.4596ms)
+✔ real task adapter reads saved evidence and rejects cross-owner records (19.3089ms)
+✔ bad gap records never authorize actionability (0.1519ms)
+✔ metrics report both-wrong, improvements, regressions and form changes independently (0.6446ms)
+✔ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.3061ms)
+✔ simulator supports form-only changes but respects snapshot gates and unknown (0.2058ms)
+✔ legacy 31 cases and expected labels remain byte-frozen (0.3325ms)
+✔ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (351.8578ms)
+✔ missing comparison clock is rejected instead of borrowing wall time (0.2269ms)
+✔ snapshot rejects evidence explicitly attributed to another owner (0.3559ms)
+✔ negative importance wording and explicit conflicts do not become positive (0.168ms)
+✔ real snapshot report is independent of wall time even with relative saved items (1.4452ms)
+✔ adapter preserves original quote/ref alignment when earlier quote entries are invalid (0.4833ms)
+✔ simulation cannot mutate caller snapshot or features through callback arguments (0.1585ms)
+✔ explicit snapshot timezone mismatch is rejected rather than silently changing relative-time semantics (0.3291ms)
+(node:3400) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/legacyBenchmark.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"benchmark":"legacy_regression_benchmark_not_independent_holdout","cases":31,"assertions":33,"exactCases":29,"contractDifferences":[{"id":"ho-017","field":"novelty","expected":"duplicate","actual":"unknown"},{"id":"ho-019","field":"novelty","expected":"first_seen","actual":"unknown"}],"unexpectedDifferences":[]}
+✔ legacy 31 examples: report 29 exact + 2 approved contract differences; no hidden relabeling (6.4721ms)
+✔ original benchmark and labels remain frozen, including known old-contract expectations (0.1536ms)
+(node:41304) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ 反例1：缺依据不能自动判不重要——unknown 保留，不塌缩 (1.1038ms)
+✔ 反例2：高重要度不压过禁提（特征层不产生门禁覆盖——禁提在门禁层，特征不参与） (0.2641ms)
+✔ 反例3：跨账号新颖性不串（owner 隔离） (0.3302ms)
+✔ 反例4：过期信息不因分高复活（validUntil 语义在证据层——特征绑定 evaluatedAt，过期证据→待核实） (1.2553ms)
+✔ 反例5：可行动但未授权不能执行（特征层不产生执行授权——执行鉴权在动作层） (0.1736ms)
+✔ 反例6：模型不可用规则主链仍运行（basis=rule 特征不依赖模型） (0.877ms)
+✔ 组合反例：unknown × 容量超出/情境不符/时机延后/截止时间——unknown 不被当"不重要"用 (0.2471ms)
+✔ fingerprint 确定性：同输入同指纹，异输入异指纹 (1.3411ms)
+✔ 紧急性随时钟变化：同输入不同 nowMs 结果不同（时间推导是确定性计算） (0.2305ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 478.3794

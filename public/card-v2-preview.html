@@ -1,0 +1,1229 @@
+<!-- 任务：五层卡片渲染器预览页（任务 #3）- card-v2-preview.html / 日期：2026-12-04 / 数据来源：server/tomorrow/judge/contract/CARD-SCHEMA.md（CARD-SCHEMA rev3：样式 fail-soft / 结构 fail-closed），演示数据为 mock -->
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-density="fine">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五层卡片渲染器预览</title>
+<style>
+/* ===== 设计令牌唯一来源：card-v2-renderer.js 注入的 --cv-*；
+   本页只放布局级令牌，颜色/字号/间距/圆角/阴影全部引用 --cv-*，不写死数值 ===== */
+:root{
+--page-max-width:1120px;
+--page-max-width-wide:1200px;
+--page-gutter:var(--cv-space-4);
+--page-title-size:30px;
+--page-title-lh:1.3;
+--page-control-height:36px;
+--page-title-tracking:-0.02em;
+--page-toast-max:calc(100% - var(--cv-space-6));
+}
+*{box-sizing:border-box;}
+body{
+margin:0;
+background:var(--cv-bg);
+color:var(--cv-ink);
+font-family:var(--cv-font-stack);
+font-size:var(--cv-font-body);
+font-weight:var(--cv-weight-body);
+line-height:var(--cv-lh-body);
+-webkit-font-smoothing:antialiased;
+}
+.page{
+max-width:var(--page-max-width);
+margin:0 auto;
+padding:var(--cv-space-5) var(--page-gutter) var(--cv-space-6);
+}
+/* 页面头部 */
+.page-head h1{
+margin:0;
+font-size:var(--page-title-size);
+font-weight:var(--cv-weight-title);
+line-height:var(--page-title-lh);
+letter-spacing:var(--page-title-tracking);
+}
+.page-head p{
+margin:var(--cv-space-2) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.demo-tag{
+display:inline-flex;
+align-items:center;
+margin-top:var(--cv-space-3);
+padding:var(--cv-space-1) var(--cv-space-2);
+color:var(--cv-ink-2);
+background:var(--cv-surface);
+border:var(--cv-hairline) solid var(--cv-line-soft);
+border-radius:var(--cv-radius-badge);
+font-size:var(--cv-font-label);
+font-weight:var(--cv-weight-label);
+line-height:var(--cv-lh-aux);
+letter-spacing:var(--cv-tracking-label);
+}
+/* 主题/密度切换：次按钮描边 */
+.toolbar{
+display:flex;
+flex-wrap:wrap;
+gap:var(--cv-space-2);
+margin-top:var(--cv-space-5);
+}
+.btn{
+display:inline-flex;
+align-items:center;
+justify-content:center;
+min-height:var(--page-control-height);
+padding:var(--cv-space-2) var(--cv-space-3);
+color:var(--cv-ink);
+background:var(--cv-surface);
+border:var(--cv-hairline) solid var(--cv-line-strong);
+border-radius:var(--cv-radius-btn);
+font-family:var(--cv-font-stack);
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+cursor:pointer;
+transition:background-color var(--cv-transition-fast),border-color var(--cv-transition-fast),color var(--cv-transition-fast),transform var(--cv-transition-fast),box-shadow var(--cv-transition-fast);
+}
+.btn:hover{background:var(--cv-surface-2);border-color:var(--cv-ink-3);}
+.btn:active{transform:scale(var(--cv-press-scale));}
+.btn:focus-visible{outline:none;box-shadow:0 0 0 var(--cv-focus-width) var(--cv-focus-ring);}
+.btn.is-active{color:var(--cv-brand);background:var(--cv-brand-soft);border-color:transparent;}
+html[data-density="coarse"] .btn{min-height:var(--cv-touch-target);}
+html[data-density="coarse"] .card-mount button{min-height:var(--cv-touch-target);}
+/* 模拟输入框 */
+.composer-box{
+margin-top:var(--cv-space-5);
+padding:var(--cv-space-4);
+background:var(--cv-surface);
+border:var(--cv-hairline) solid var(--cv-line-card);
+border-radius:var(--cv-radius-card);
+box-shadow:var(--cv-shadow-card);
+}
+.composer-box label{
+display:block;
+margin-bottom:var(--cv-space-2);
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+}
+.composer-box input{
+width:100%;
+min-height:var(--page-control-height);
+padding:var(--cv-space-2) var(--cv-space-3);
+color:var(--cv-ink);
+background:var(--cv-surface-2);
+border:var(--cv-hairline) solid var(--cv-line-soft);
+border-radius:var(--cv-radius-btn);
+font-family:var(--cv-font-stack);
+font-size:var(--cv-font-body);
+line-height:var(--cv-lh-body);
+transition:border-color var(--cv-transition-fast),box-shadow var(--cv-transition-fast);
+}
+.composer-box input:hover{border-color:var(--cv-ink-3);}
+.composer-box input:focus-visible{outline:none;border-color:var(--cv-brand);box-shadow:0 0 0 var(--cv-focus-width) var(--cv-focus-ring);}
+html[data-density="coarse"] .composer-box input{min-height:var(--cv-touch-target);}
+.composer-hint{
+margin:var(--cv-space-2) 0 0;
+color:var(--cv-ink-3);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+/* 演示分组 */
+.demo-list{
+display:grid;
+grid-template-columns:1fr;
+gap:var(--cv-space-5);
+margin-top:var(--cv-space-5);
+}
+.demo-group{margin:0;min-width:0;}
+/* P1 契约形状组：横跨 demo-list 整行，避免宽屏三列下卡片过窄 */
+.demo-group.contract-wide{grid-column:1 / -1;}
+.demo-group h2{
+margin:0;
+font-size:var(--cv-font-subtitle);
+font-weight:var(--cv-weight-title);
+line-height:var(--cv-lh-aux);
+}
+.demo-group .demo-desc{
+margin:var(--cv-space-1) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.card-mount{margin-top:var(--cv-space-3);}
+.card-mount .card-v2{width:100%;}
+.card-mount:empty::before{
+content:"渲染器未加载，待与渲染器联调";
+display:block;
+padding:var(--cv-space-5);
+text-align:center;
+color:var(--cv-ink-3);
+font-size:var(--cv-font-aux);
+background:var(--cv-surface-2);
+border:var(--cv-hairline) dashed var(--cv-line-strong);
+border-radius:var(--cv-radius-card);
+}
+.feedback-note{
+margin:var(--cv-space-2) 0 0;
+color:var(--cv-ink-3);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+overflow-wrap:anywhere;
+}
+.feedback-note.is-missing{color:var(--cv-danger);}
+/* 轻提示 */
+.toast{
+position:fixed;
+left:50%;
+bottom:var(--cv-space-6);
+transform:translateX(-50%);
+max-width:var(--page-toast-max);
+padding:var(--cv-space-2) var(--cv-space-3);
+color:var(--cv-surface);
+background:var(--cv-ink);
+border-radius:var(--cv-radius-btn);
+box-shadow:var(--cv-shadow-floating);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+opacity:0;
+pointer-events:none;
+transition:opacity var(--cv-transition-med);
+}
+.toast.is-show{opacity:1;}
+/* 页面脚注 */
+.page-foot{
+margin-top:var(--cv-space-6);
+padding-top:var(--cv-space-4);
+border-top:var(--cv-hairline) solid var(--cv-line-card);
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.page-foot p{margin:var(--cv-space-1) 0;}
+/* 响应式：768 两列；1280 三列并放宽 */
+@media (min-width:768px){
+.demo-list{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (min-width:1280px){
+.page{max-width:var(--page-max-width-wide);}
+.demo-list{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media (prefers-reduced-motion: reduce){
+*,*::before,*::after{transition:none !important;}
+}
+/* 同排卡片等高：仅前四组展示卡拉伸，回归演示组保持自然高度 */
+.demo-group{display:flex;flex-direction:column;}
+.demo-group:nth-child(-n+4) .card-mount{display:flex;flex-direction:column;flex:1;}
+.demo-group:nth-child(-n+4) .card-mount .card-v2{flex:1;}
+.card-mount .card-v2 .card-v2-footer{margin-top:auto;}
+/* 回归对照：结构拒绝 4 连（375 单列 / 768 两列） */
+.reject-grid{display:grid;grid-template-columns:1fr;gap:var(--cv-space-4);margin-top:var(--cv-space-3);}
+.reject-item{min-width:0;}
+.reject-item .card-mount{margin-top:0;}
+@media (min-width:768px){.reject-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* 变异测试矩阵 */
+.matrix{margin-top:var(--cv-space-5);}
+.matrix h2{
+margin:0;
+font-size:var(--cv-font-subtitle);
+font-weight:var(--cv-weight-title);
+line-height:var(--cv-lh-aux);
+}
+.matrix-desc{
+margin:var(--cv-space-1) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.matrix-summary-line{
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:var(--cv-space-2);
+margin-top:var(--cv-space-3);
+}
+.matrix-summary{
+color:var(--cv-ink);
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+}
+.matrix-grid{
+display:grid;
+grid-template-columns:1fr;
+gap:var(--cv-space-3);
+margin-top:var(--cv-space-3);
+}
+.matrix-item{
+padding:var(--cv-space-3) var(--cv-space-4);
+background:var(--cv-surface);
+border:var(--cv-hairline) solid var(--cv-line-card);
+border-radius:var(--cv-radius-card);
+box-shadow:var(--cv-shadow-card);
+}
+.matrix-item h3{
+margin:0;
+font-size:var(--cv-font-aux);
+font-weight:var(--cv-weight-strong);
+line-height:var(--cv-lh-aux);
+}
+.matrix-status{
+margin:var(--cv-space-1) 0 0;
+color:var(--cv-ink-2);
+font-size:var(--cv-font-aux);
+line-height:var(--cv-lh-aux);
+}
+.matrix-item.is-fail .matrix-status{color:var(--cv-danger);}
+@media (min-width:768px){
+.matrix-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (min-width:1280px){
+.matrix-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <!-- [开始] 页面头部 -->
+  <header class="page-head">
+    <h1>五层卡片渲染器预览</h1>
+    <p>任务 #3 / Issue #23 视觉打磨：标题 20 · 副标题 17 · 正文 15 · 辅助 13 · 标签 11，8px 网格、16px 圆角、浮起阴影、10px 按钮，全部走设计令牌</p>
+    <span class="demo-tag">演示数据：以下卡片均为 mock 数据，非真实数据</span>
+  </header>
+  <!-- [结束] 页面头部 -->
+
+  <!-- [开始] 主题切换 -->
+  <div class="toolbar" role="group" aria-label="主题与密度切换">
+    <button class="btn is-active" id="themeLightBtn" type="button" aria-pressed="true">浅色主题</button>
+    <button class="btn" id="themeDarkBtn" type="button" aria-pressed="false">深色主题</button>
+    <button class="btn is-active" id="densityFineBtn" type="button" aria-pressed="true">细密度</button>
+    <button class="btn" id="densityCoarseBtn" type="button" aria-pressed="false">粗密度（按钮 ≥44px）</button>
+  </div>
+  <!-- [结束] 主题切换 -->
+
+  <!-- [开始] 模拟输入框 -->
+  <section class="composer-box" aria-label="模拟输入框">
+    <label for="composerInput">模拟输入框（演示 chat.composer.fill 填入效果）</label>
+    <input id="composerInput" data-composer type="text" placeholder="点击卡片上的“写入输入框”动作，这里会被填入文字">
+    <p class="composer-hint">填入只填文字，不自动发送。</p>
+  </section>
+  <!-- [结束] 模拟输入框 -->
+
+  <!-- [开始] 演示分组列表 -->
+  <div class="demo-list">
+  <!-- [开始] 简单卡片演示 -->
+  <section class="demo-group" aria-label="简单卡片演示">
+    <h2>一、简单卡片</h2>
+    <p class="demo-desc">演示叶子块 text + list + kv，footer 挂载两个动作（chat.composer.fill 与 web.open），以及 slots.updatedAt 时间标签。</p>
+    <div class="card-mount" id="mountSimple"></div>
+    <p class="feedback-note" id="noteSimple">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 简单卡片演示 -->
+
+  <!-- [开始] 复合卡演示 -->
+  <section class="demo-group" aria-label="复合卡演示">
+    <h2>二、复合卡</h2>
+    <p class="demo-desc">演示复合块 statTile（带 delta 与 miniBar）+ sparkline 图表 + progressGroup。</p>
+    <div class="card-mount" id="mountComposite"></div>
+    <p class="feedback-note" id="noteComposite">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 复合卡演示 -->
+
+  <!-- [开始] 嵌套容器演示 -->
+  <section class="demo-group" aria-label="嵌套容器演示">
+    <h2>三、嵌套容器</h2>
+    <p class="demo-desc">演示任意嵌套：外层 col 套 row 再套 grid（tracks 用 fr 结构化数组），内含 stageBadge、dotStreak、eventRow、newsRow、timeline。</p>
+    <div class="card-mount" id="mountNested"></div>
+    <p class="feedback-note" id="noteNested">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 嵌套容器演示 -->
+
+  <!-- [开始] 主题密度演示 -->
+  <section class="demo-group" aria-label="主题密度演示">
+    <h2>四、双主题 + 密度演示</h2>
+    <p class="demo-desc">同一张卡片跟随页面顶部的主题与密度切换：浅色 / 深色切换 data-theme，粗密度下按钮不小于 44px。</p>
+    <div class="card-mount" id="mountTheme"></div>
+    <p class="feedback-note" id="noteTheme">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] 主题密度演示 -->
+
+  <!-- [开始] fail-soft 回归演示 -->
+  <section class="demo-group" aria-label="fail-soft 回归演示">
+    <h2>五、样式 fail-soft 回归</h2>
+    <p class="demo-desc">演示数据：样式里混入一个未知属性，卡片照常渲染，只丢掉该属性。</p>
+    <div class="card-mount" id="mountFailsoft"></div>
+    <p class="feedback-note" id="noteFailsoft">反馈按钮由渲染器渲染。</p>
+  </section>
+  <!-- [结束] fail-soft 回归演示 -->
+
+  <!-- [开始] 结构 fail-closed 回归演示 -->
+  <section class="demo-group" aria-label="结构 fail-closed 回归演示">
+    <h2>六、结构 fail-closed 回归</h2>
+    <p class="demo-desc">演示数据：sections 写成字符串（结构未知），整卡拒绝，只显示“卡片结构不合法”。</p>
+    <div class="card-mount" id="mountStructBad"></div>
+    <p class="feedback-note" id="noteStructBad">结构未知 → 整卡拒绝（fail-closed），与样式 fail-soft 对照。</p>
+  </section>
+  <!-- [结束] 结构 fail-closed 回归演示 -->
+
+  <!-- [开始] 未知样式值 fail-soft 回归演示 -->
+  <section class="demo-group" aria-label="未知样式值 fail-soft 回归演示">
+    <h2>七、未知样式值 fail-soft</h2>
+    <p class="demo-desc">演示数据：accent 非法值、fontSizePx 越界值、块级非法样式值——只丢该属性，卡片与块照常渲染（不再出现 0 字符空壳卡）。</p>
+    <div class="card-mount" id="mountSoftValue"></div>
+    <p class="feedback-note" id="noteSoftValue">待核对卡片是否照常渲染。</p>
+  </section>
+  <!-- [结束] 未知样式值 fail-soft 回归演示 -->
+
+  <!-- [开始] 结构 fail-closed 四连演示 -->
+  <section class="demo-group" aria-label="结构 fail-closed 四连演示">
+    <h2>八、结构 fail-closed 四连</h2>
+    <p class="demo-desc">未知块类型 / 未知动作名 / 未知容器布局 / 未知槽位：任一命中即整卡拒绝并记录 unknown，不渲染半张成功卡。</p>
+    <div class="reject-grid">
+      <div class="reject-item">
+        <div class="card-mount" id="mountRejectBlock"></div>
+        <p class="feedback-note" id="noteRejectBlock">待核对：未知块类型应整卡拒绝。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountRejectAction"></div>
+        <p class="feedback-note" id="noteRejectAction">待核对：未知动作名应整卡拒绝。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountRejectContainer"></div>
+        <p class="feedback-note" id="noteRejectContainer">待核对：未知容器布局应整卡拒绝。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountRejectSlot"></div>
+        <p class="feedback-note" id="noteRejectSlot">待核对：未知槽位应整卡拒绝。</p>
+      </div>
+    </div>
+  </section>
+  <!-- [结束] 结构 fail-closed 四连演示 -->
+
+  <!-- [开始] 反馈禁用原因对照演示（taskVersion / taskId 缺失分开提示） -->
+  <section class="demo-group" aria-label="反馈禁用原因对照演示">
+    <h2>九、反馈禁用原因对照</h2>
+    <p class="demo-desc">信封 {card, taskVersion} 缺 taskVersion → “版本未知”；有 taskVersion 但宿主未传 taskId 且卡内 evidence.sources 无 taskId → “缺少任务 id”。两种原因文案不同，按钮均禁用、不提交。</p>
+    <div class="reject-grid">
+      <div class="reject-item">
+        <div class="card-mount" id="mountNoVersion"></div>
+        <p class="feedback-note" id="noteNoVersion">待核对：缺少 taskVersion 的禁用原因。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountNoTaskId"></div>
+        <p class="feedback-note" id="noteNoTaskId">待核对：缺少 taskId 的禁用原因。</p>
+      </div>
+    </div>
+  </section>
+  <!-- [结束] 反馈禁用原因对照演示 -->
+
+  <!-- [开始] P1 契约形状回归演示（K1–K6） -->
+  <section class="demo-group contract-wide" aria-label="P1 契约形状回归演示">
+    <h2>十、P1 契约形状回归（K1–K6）</h2>
+    <p class="demo-desc">契约形状用例（对照 server/tomorrow/generate/schemaV2.js，已按 validateCardV2 校验通过）：chart 九种 kind、actionRefs 对象数组三挂载点（mount 唯一）、surface 渐变 from/to/angle/padding、miniBar 数值数组（max 归一化）、显式主题对。判定：卡片渲染成功（非“卡片结构不合法”）且 unknown 为空。</p>
+    <div class="reject-grid">
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractChart"></div>
+        <p class="feedback-note" id="noteContractChart">待核对：chart 九种 kind 渲染。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractRefs"></div>
+        <p class="feedback-note" id="noteContractRefs">待核对：actionRefs 三挂载点。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractSurface"></div>
+        <p class="feedback-note" id="noteContractSurface">待核对：surface 渐变 from/to/angle/padding。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractBlocks"></div>
+        <p class="feedback-note" id="noteContractBlocks">待核对：miniBar 数组 / progressGroup / timeline / tracks / table。</p>
+      </div>
+      <div class="reject-item">
+        <div class="card-mount" id="mountContractTheme"></div>
+        <p class="feedback-note" id="noteContractTheme">待核对：显式主题对（暗宿主下仍显浅色）。</p>
+      </div>
+    </div>
+  </section>
+  <!-- [结束] P1 契约形状回归演示 -->
+  </div>
+  <!-- [结束] 演示分组列表 -->
+
+  <!-- [开始] 变异测试矩阵 -->
+  <section class="matrix" aria-label="变异测试矩阵">
+    <h2>变异测试（17 组）</h2>
+    <p class="matrix-desc">与任务 #6 同款变异规格：12 组样式 fail-soft（非法样式值只丢该属性，卡片照常渲染）与 5 组结构 fail-closed（未知结构整卡拒绝）。每组实时渲染判定，状态行由实际渲染结果算出，不写死通过/未通过。</p>
+    <div class="matrix-summary-line">
+      <span class="matrix-summary" id="matrixSummary">待检测</span>
+      <button class="btn" id="matrixRerunBtn" type="button">重新检测</button>
+    </div>
+    <div class="matrix-grid" id="matrixGrid"></div>
+  </section>
+  <!-- [结束] 变异测试矩阵 -->
+
+  <!-- [开始] 页面脚注 -->
+  <footer class="page-foot">
+    <p>卡片 API 信封：真实接口返回 {card, taskVersion}（409：task_version_unavailable / task_version_conflict），本页用 CardV2Renderer.renderEnvelope 消费；taskVersion 是任务权威版本，不是 card.version。</p>
+    <p>反馈入口：POST /api/tomorrow/manage（report / useful / not-interested / adjust，operationId + targetType/targetId/targetVersion）。预览为静态页无后端，点击后如实显示“管理接口未启用/未提交”，不装成功。</p>
+    <p>依据/来源/不确定性来自 card.evidence，以灰字小号展示在正文之后、footer 之前（P1-6）；反馈启用需 hostContext.taskVersion + taskId（taskId 可来自 evidence.sources，可用 CardV2Renderer.resolveFeedbackTargetState 诊断禁用原因）。宿主接入说明见 docs/api/card-v2-host-integration.md。</p>
+    <p>数据来源：CARD-SCHEMA rev3（样式 fail-soft / 结构 fail-closed）；卡片内容均为演示数据（mock）。</p>
+    <p id="rendererStatus">渲染器状态：待与渲染器联调。</p>
+  </footer>
+  <!-- [结束] 页面脚注 -->
+</main>
+
+<!-- [开始] 轻提示 -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<!-- [结束] 轻提示 -->
+
+<script src="./card-v2-renderer.js"></script>
+<script>
+/* 演示数据：以下六组卡片均为 mock，按 CARD-SCHEMA rev3 信封书写 */
+var MOCK_SIMPLE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-simple', version: 1, kind: 'task', name: '今日待办摘要',
+  summary: '演示数据：今日三项待办与关键信息',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'header', children: [{ id: 's-tag', type: 'badge', text: '任务 · 今日' }] },
+    { role: 'title', children: [{ id: 's-title', type: 'text', text: '今日待办摘要' }] },
+    { role: 'subtitle', children: [{ id: 's-subtitle', type: 'text', text: '三项待办，其中一项需在 15:00 前确认' }] },
+    { role: 'body', children: [
+      { id: 's-text', type: 'text', text: '演示数据：今天有三项待办，其中一项需要下午三点前确认。' },
+      { id: 's-list', type: 'list', items: ['上午十点：团队周会', '下午三点：客户会，确认方案', '晚上：整理本周复盘'] },
+      { id: 's-callout', type: 'callout', tone: 'sky', text: '演示数据：15:00 客户会是今天唯一需要外部确认的事项。' },
+      { id: 's-kv', type: 'kv', items: [
+        { k: '负责人', v: '演示账号' },
+        { k: '截止', v: '今日 18:00' },
+        { k: '优先级', v: '高' }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 's-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '帮我把“下午三点客户会”加入日程' }, variant: 'primary', color: 'sky' },
+    { id: 's-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['s-fill', 's-open'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: {
+    basis: ['用户原话：下午三点客户会，确认方案', '今日待办清单聚合（3 项）'],
+    uncertainty: { recorded: true, items: ['会议时间以下午三点为口头约定，未收到正式日历邀请'] },
+    sources: [
+      { type: 'task', taskId: 'task-preview-1', id: 'task-preview-1', label: '计划任务 plan-43d3…' },
+      { type: 'user_input', label: '文字摘要' }
+    ]
+  },
+  unknown: []
+};
+
+var MOCK_COMPOSITE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-composite', version: 1, kind: 'brief', name: '健康与专注',
+  summary: '演示数据：睡眠、步数与专注时长',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'teal', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'header', children: [{ id: 'c-tag', type: 'badge', text: '健康 · 简报' }] },
+    { role: 'title', children: [{ id: 'c-title', type: 'text', text: '健康与专注' }] },
+    { role: 'subtitle', children: [{ id: 'c-subtitle', type: 'text', text: '睡眠、步数与专注时长的一日速览' }] },
+    { role: 'body', children: [
+      { id: 'c-grid', type: 'container', layout: 'grid', gap: 12,
+        tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
+        children: [
+          { id: 'c-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [6.8, 7.1, 7.4, 6.9, 7.6] },
+          { id: 'c-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] }
+        ] },
+      { id: 'c-spark', type: 'chart', kind: 'sparkline', series: [{ label: '近 5 日步数', points: [4200, 5800, 6100, 7900, 8432] }], ariaLabel: '近 5 日步数趋势' },
+      { id: 'c-progress', type: 'progressGroup', items: [
+        { label: '专注时长', ratio: 0.62, value: '186 分钟' },
+        { label: '运动目标', ratio: 0.45, value: '45%' }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [],
+  slots: {
+    actions: { defaultValue: [] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_NESTED = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-nested', version: 1, kind: 'feed', name: '今日动态',
+  summary: '演示数据：采集阶段徽标、连续打卡、事件与资讯、时间线',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'indigo', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'header', children: [{ id: 'n-tag', type: 'badge', text: '动态 · 采集' }] },
+    { role: 'title', children: [{ id: 'n-title', type: 'text', text: '今日动态' }] },
+    { role: 'subtitle', children: [{ id: 'n-subtitle', type: 'text', text: '采集 → 判断 → 分类 三阶段进展' }] },
+    { role: 'body', children: [
+      { id: 'n-col', type: 'container', layout: 'col', gap: 12, children: [
+        { id: 'n-row', type: 'container', layout: 'row', gap: 12, children: [
+          { id: 'n-stage-1', type: 'stageBadge', number: 1, label: '采集', state: 'done' },
+          { id: 'n-stage-2', type: 'stageBadge', number: 2, label: '判断', state: 'active' },
+          { id: 'n-stage-3', type: 'stageBadge', number: 3, label: '分类', state: 'locked' }
+        ] },
+        { id: 'n-streak', type: 'dotStreak', days: [
+          { date: '2026-11-28', state: 'done' },
+          { date: '2026-11-29', state: 'done' },
+          { date: '2026-11-30', state: 'done' },
+          { date: '2026-12-01', state: 'done' },
+          { date: '2026-12-02', state: 'pending' },
+          { date: '2026-12-03', state: 'done' },
+          { date: '2026-12-04', state: 'pending' }
+        ] },
+        { id: 'n-grid', type: 'container', layout: 'grid', gap: 12,
+          tracks: [{ unit: 'fr', value: 1 }, { unit: 'fr', value: 1 }],
+          children: [
+            { id: 'n-event', type: 'eventRow', at: '2026-12-04T15:00:00+08:00', displayTime: '15:00', title: '客户会', place: '会议室 A', tone: 'sky' },
+            { id: 'n-event-2', type: 'eventRow', at: '2026-12-04T17:30:00+08:00', displayTime: '17:30', title: '方案评审', place: '线上', tone: 'amber' }
+          ] },
+        { id: 'n-news', type: 'newsRow', badge: '资讯', title: '演示数据：本周行业简报已更新', description: '演示数据：摘要内容为 mock，不代表真实资讯。', source: '演示来源', date: '12-04' },
+        { id: 'n-timeline', type: 'timeline', items: [
+          { at: '2026-12-04T09:00:00+08:00', displayTime: '09:00', text: '演示数据：周会结束，待办已整理' },
+          { at: '2026-12-04T12:30:00+08:00', displayTime: '12:30', text: '演示数据：午间简报已生成' },
+          { at: '2026-12-04T15:00:00+08:00', displayTime: '15:00', text: '演示数据：客户会即将开始' }
+        ] }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 'n-nav', label: '打开日历设置', action: 'connector.navigate', payload: { connectorId: 'calendar' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['n-nav'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_THEME = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-theme', version: 1, kind: 'brief', name: '主题与密度演示卡',
+  summary: '演示数据：同一张卡片跟随页面主题与密度切换',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'amber', theme: 'auto', density: 'fine' },
+  sections: [
+    { role: 'header', children: [{ id: 't-tag', type: 'badge', text: '演示 · 主题' }] },
+    { role: 'title', children: [{ id: 't-title', type: 'text', text: '主题与密度演示卡' }] },
+    { role: 'subtitle', children: [{ id: 't-subtitle', type: 'text', text: '跟随页面主题与密度实时切换' }] },
+    { role: 'body', children: [
+      { id: 't-text', type: 'text', text: '演示数据：点页面顶部的浅色 / 深色切换主题，点细密度 / 粗密度切换按钮大小。' },
+      { id: 't-kv', type: 'kv', items: [
+        { k: '当前主题', v: '跟随页面 data-theme' },
+        { k: '当前密度', v: '跟随页面 data-density' }
+      ] },
+      { id: 't-progress', type: 'progress', label: '今日目标完成度', current: 7, total: 10, unit: '项' }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 't-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '帮我总结今天的完成情况' }, variant: 'primary', color: 'sky' },
+    { id: 't-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['t-fill', 't-open'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_FAILSOFT = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-failsoft', version: 1, kind: 'task', name: '样式 fail-soft 演示卡',
+  summary: '演示数据：样式含未知属性',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', bogusGlow: 'yes', theme: 'light', density: 'fine' },
+  sections: [
+    { role: 'header', children: [{ id: 'f-tag', type: 'badge', text: '回归 · 样式 fail-soft' }] },
+    { role: 'title', children: [{ id: 'f-title', type: 'text', text: '样式 fail-soft 演示卡' }] },
+    { role: 'subtitle', children: [{ id: 'f-subtitle', type: 'text', text: '未知样式属性只丢该项，整卡照常渲染' }] },
+    { role: 'body', children: [
+      { id: 'f-text', type: 'text', text: '演示数据：样式里混入未知属性，卡片照常渲染，只丢掉该属性。' },
+      { id: 'f-kv', type: 'kv', items: [
+        { k: '未知属性', v: 'bogusGlow' },
+        { k: '处理', v: '丢弃该属性' },
+        { k: '结果', v: '卡片照常渲染' }
+      ] }
+    ] },
+    { role: 'footer', children: [] }
+  ],
+  actions: [
+    { id: 'f-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '演示数据：fail-soft 回归验证' }, variant: 'primary', color: 'sky' }
+  ],
+  slots: {
+    actions: { defaultValue: ['f-fill'] },
+    updatedAt: { defaultValue: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' } }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_STRUCT_BAD = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-struct-bad', version: 1, kind: 'task', name: '结构 fail-closed 演示卡',
+  summary: '演示数据：sections 不是数组',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto',
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', theme: 'light', density: 'fine' },
+  sections: 'broken-structure',
+  actions: [],
+  slots: {
+    actions: { defaultValue: [] },
+    updatedAt: { defaultValue: null }
+  },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+/* ===== 回归演示数据（CARD-SCHEMA rev3 变异反例）===== */
+function cloneCard(card) { return JSON.parse(JSON.stringify(card)); }
+
+/* ===== P1 契约形状回归数据（K1–K6）：形状经 server/tomorrow/generate/schemaV2.js validateCardV2 校验通过 ===== */
+var MOCK_CONTRACT_CHART = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-chart', version: 1, kind: 'market', name: 'P1 契约图表全枚举',
+  summary: '契约形状：chart kind line/bar/donut/gauge/stacked/gantt/route/sparkline/dots',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cc-title', type: 'text', text: 'P1 契约图表全枚举（K1）' }] },
+    { role: 'body', children: [
+      { id: 'cc-line', type: 'chart', kind: 'line', ariaLabel: '折线示例', series: [{ label: '访问量', points: [10, 24, 18, 32, 26], tone: 'sky' }] },
+      { id: 'cc-bar', type: 'chart', kind: 'bar', ariaLabel: '柱状示例', series: [{ label: '完成', points: [3, 6, 4, 8, 5], tone: 'emerald' }] },
+      { id: 'cc-donut', type: 'chart', kind: 'donut', ariaLabel: '环形示例', series: [{ label: '完成', points: [3, 6, 4, 8, 5], tone: 'emerald' }] },
+      { id: 'cc-gauge', type: 'chart', kind: 'gauge', ariaLabel: '仪表示例', series: [{ label: '进度', points: [0, 20, 40, 62], tone: 'sky' }] },
+      { id: 'cc-stacked', type: 'chart', kind: 'stacked', ariaLabel: '堆叠示例', series: [{ label: '工作', points: [3, 4, 2, 5, 3], tone: 'sky' }, { label: '生活', points: [1, 2, 3, 1, 2], tone: 'amber' }] },
+      { id: 'cc-gantt', type: 'chart', kind: 'gantt', ariaLabel: '甘特示例', series: [{ label: '阶段', points: [{ start: 0, end: 5, label: 'A' }, { start: 3, end: 9, label: 'B' }], tone: 'indigo' }] },
+      { id: 'cc-route', type: 'chart', kind: 'route', ariaLabel: '路径示例', series: [{ label: '轨迹', points: [{ x: 0, y: 0 }, { x: 1, y: 2 }, { x: 2, y: 1 }, { x: 3, y: 3 }], tone: 'rose' }] },
+      { id: 'cc-spark', type: 'chart', kind: 'sparkline', ariaLabel: '迷你折线示例', series: [{ label: '步数', points: [4200, 5800, 6100, 7900, 8432] }] },
+      { id: 'cc-dots', type: 'chart', kind: 'dots', ariaLabel: '点阵示例', series: [{ label: '得分', points: [2, 5, 3, 7, 4], tone: 'cyan' }] }
+    ] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_REFS = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-refs', version: 1, kind: 'task', name: 'P1 契约 actionRefs 挂载',
+  summary: '契约形状：actionRefs [{id, mount, ariaLabel?}]，mount inline/footer/icon 且全卡唯一',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cr-title', type: 'text', text: 'P1 契约 actionRefs 三挂载点（K2）' }] },
+    { role: 'body', children: [
+      { id: 'cr-text', type: 'text', text: '演示数据：inline 挂载在块内，icon 挂载带 ariaLabel，footer 挂载到卡底动作区。', actionRefs: [{ id: 'r-open', mount: 'inline' }] },
+      { id: 'cr-kv', type: 'kv', items: [{ k: 'icon 挂载', v: '日历设置（ariaLabel）' }], actionRefs: [{ id: 'r-nav', mount: 'icon', ariaLabel: '打开日历设置' }] },
+      { id: 'cr-callout', type: 'callout', tone: 'sky', text: '演示数据：本块动作挂载到卡片 footer。', actionRefs: [{ id: 'r-fill', mount: 'footer' }] }
+    ] }
+  ],
+  actions: [
+    { id: 'r-fill', label: '写入输入框', action: 'chat.composer.fill', payload: { text: '演示数据：footer 挂载动作' }, variant: 'primary', color: 'sky' },
+    { id: 'r-open', label: '打开原文', action: 'web.open', payload: { url: 'https://example.com/today-brief', title: '今日简报' }, variant: 'secondary', color: 'sky' },
+    { id: 'r-nav', label: '打开日历设置', action: 'connector.navigate', payload: { connectorId: 'calendar' }, variant: 'secondary', color: 'sky' }
+  ],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_SURFACE = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-surface', version: 1, kind: 'brief', name: 'P1 契约渐变表面',
+  summary: '契约形状：surface {variant:gradient, from, to, angle, padding}',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'gradient', from: 'sky', to: '#1d1d1f', angle: 135, padding: 'lg' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cs-title', type: 'text', text: 'P1 契约渐变表面（K3）' }] },
+    { role: 'body', children: [{ id: 'cs-text', type: 'text', text: '演示数据：from 色板名 sky → to 十六进制 #1d1d1f，135°，lg 内边距。' }] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_BLOCKS = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-blocks', version: 1, kind: 'health', name: 'P1 契约块形状',
+  summary: '契约形状：miniBar 数组 / progressGroup / timeline / tracks / table',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: { accent: 'sky', density: 'fine' },
+  sections: [
+    { role: 'title', children: [{ id: 'cb-title', type: 'text', text: 'P1 契约块形状（K4 / K6–K8）' }] },
+    { role: 'body', children: [
+      { id: 'cb-grid', type: 'container', layout: 'grid', tracks: [{ unit: 'auto' }, { unit: 'fr', value: 2 }], gap: 12, children: [
+        { id: 'cb-sleep', type: 'statTile', label: '睡眠', value: '7.4 小时', delta: '+0.6 小时', tone: 'emerald', miniBar: [6.8, 7.1, 7.4, 6.9, 7.6] },
+        { id: 'cb-steps', type: 'statTile', label: '步数', value: '8,432 步', delta: '+12%', tone: 'sky', miniBar: [4200, 5800, 6100, 7900, 8432] }
+      ] },
+      { id: 'cb-progress', type: 'progressGroup', items: [{ label: '专注时长', ratio: 0.62, value: '186 分钟' }, { label: '运动目标', ratio: 0.45, value: '45%' }] },
+      { id: 'cb-timeline', type: 'timeline', items: [
+        { at: '2026-12-04T09:00:00+08:00', text: '演示数据：周会结束，待办已整理' },
+        { at: '2026-12-04T12:30:00+08:00', displayTime: '12:30', text: '演示数据：午间简报已生成' }
+      ] },
+      { id: 'cb-table', type: 'table', columns: ['指标', '今日', '目标'], rows: [['步数', 8432, 10000], ['专注分钟', 186, 240]] }
+    ] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+var MOCK_CONTRACT_THEME = {
+  object: 'card', schemaVersion: 2, manifestVersion: 3,
+  id: 'preview-contract-theme', version: 1, kind: 'brief', name: 'P1 契约显式主题对',
+  summary: '契约形状：style.theme {light:{foreground,background,border}, dark:{...}}',
+  type: 'feed', engines: { abi: 'json-card/v2' },
+  sizes: ['fill-auto'], defaultSize: 'fill-auto', defaultState: {},
+  locale: { default: 'zh-Hans', supported: ['zh-Hans'] },
+  surface: { variant: 'default' },
+  style: {
+    accent: 'sky', density: 'fine',
+    theme: {
+      light: { foreground: '#1d1d1f', background: '#ffffff', border: '#e5e5ea' },
+      dark: { foreground: '#f5f5f7', background: '#1c1c1e', border: '#3a3a3c' }
+    }
+  },
+  sections: [
+    { role: 'title', children: [{ id: 'ct-title', type: 'text', text: 'P1 契约显式主题对（K5 / K6）' }] },
+    { role: 'body', children: [{ id: 'ct-text', type: 'text', text: '演示数据：浅色对 1d1d1f/ffffff，深色对 f5f5f7/1c1c1e；暗色宿主下本卡仍显浅色。' }] }
+  ],
+  actions: [],
+  slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } },
+  evidence: { basis: [], uncertainty: { recorded: false, items: [] }, sources: [] },
+  unknown: []
+};
+
+/* 未知样式【值】fail-soft：卡级 accent 非法 + fontSizePx 越界 + 未知键，块级 accent 非法 */
+var MOCK_SOFT_VALUE = cloneCard(MOCK_SIMPLE);
+MOCK_SOFT_VALUE.id = 'preview-soft-value';
+MOCK_SOFT_VALUE.name = '未知样式值 fail-soft 演示卡';
+MOCK_SOFT_VALUE.style = { accent: 'unknown-color', fontSizePx: 999, bogusGlow: 'yes' };
+MOCK_SOFT_VALUE.sections.forEach(function (section) {
+  if (section.role === 'body') { section.children[0].style = { accent: 'unknown-color' }; }
+});
+
+/* 未知块类型 → 整卡拒绝 */
+var MOCK_REJECT_BLOCK = cloneCard(MOCK_SIMPLE);
+MOCK_REJECT_BLOCK.id = 'preview-reject-block';
+MOCK_REJECT_BLOCK.name = '未知块 → 整卡拒绝';
+MOCK_REJECT_BLOCK.sections.forEach(function (section) {
+  if (section.role === 'body') { section.children.push({ id: 'reject-block', type: 'mysteryBlock' }); }
+});
+
+/* 未知动作名 → 整卡拒绝 */
+var MOCK_REJECT_ACTION = cloneCard(MOCK_SIMPLE);
+MOCK_REJECT_ACTION.id = 'preview-reject-action';
+MOCK_REJECT_ACTION.name = '未知动作 → 整卡拒绝';
+MOCK_REJECT_ACTION.actions[0].action = 'evil.action';
+
+/* 未知容器布局 → 整卡拒绝（子内容不得静默消失） */
+var MOCK_REJECT_CONTAINER = cloneCard(MOCK_SIMPLE);
+MOCK_REJECT_CONTAINER.id = 'preview-reject-container';
+MOCK_REJECT_CONTAINER.name = '未知容器 → 整卡拒绝';
+MOCK_REJECT_CONTAINER.sections.forEach(function (section) {
+  if (section.role === 'body') {
+    section.children.push({ id: 'reject-container', type: 'container', layout: 'diagonal', children: [{ id: 'reject-child', type: 'text', text: '子内容' }] });
+  }
+});
+
+/* 未知槽位（运行时 hostSlots 注入）→ 整卡拒绝 */
+var MOCK_REJECT_SLOT = cloneCard(MOCK_SIMPLE);
+MOCK_REJECT_SLOT.id = 'preview-reject-slot';
+MOCK_REJECT_SLOT.name = '未知槽位 → 整卡拒绝';
+
+/* 反馈禁用原因对照：把 evidence.sources 清空，且宿主不传 taskId → 应提示“缺少任务 id”（不是“版本未知”） */
+var MOCK_NO_TASKID = cloneCard(MOCK_SIMPLE);
+MOCK_NO_TASKID.id = 'preview-no-taskid';
+MOCK_NO_TASKID.name = '缺少 taskId → 反馈禁用';
+MOCK_NO_TASKID.evidence.sources = [];
+
+/* 运行时注入的槽位：仅注入 updatedAt，不覆盖整张卡 */
+var HOST_SLOTS_SIMPLE = {
+  updatedAt: { timestamp: '2026-12-04T08:30:00+08:00', label: '更新于 12-04 08:30' }
+};
+
+/* P1-5 / 卡片 API 信封：真实接口返回 {card, taskVersion}，taskVersion 是任务权威版本（不是 card.version=1）。
+   预览用 envelope(card, taskVersion) 构造信封，mountCard 走 CardV2Renderer.renderEnvelope；
+   taskId 缺省时由 evidence.sources[].taskId 解析（真实管线 A 场景）。
+   onFeedback 接收真实状态（accepted/done/status），宿主据此更新卡外 UI。 */
+var ENVELOPE_TASK_VERSION = 3;
+function envelope(card, taskVersion) {
+  var value = { card: card };
+  if (taskVersion !== undefined) { value.taskVersion = taskVersion; }
+  return value;
+}
+var HOST_CONTEXT = {
+  onFeedback: function (payload) {
+    var phase = payload.done ? '已生效' : (payload.accepted ? '已受理/未完成' : '未提交');
+    showToast('反馈状态：' + phase + (payload.status ? '（' + payload.status + '）' : ''));
+  }
+};
+
+var toastTimer = null;
+function showToast(text) {
+  var toast = document.getElementById('toast');
+  if (!toast) { return; }
+  toast.textContent = text;
+  toast.classList.add('is-show');
+  if (toastTimer) { clearTimeout(toastTimer); }
+  toastTimer = setTimeout(function () { toast.classList.remove('is-show'); }, 3200);
+}
+
+function eventText(detail) {
+  if (!detail) { return ''; }
+  if (typeof detail.text === 'string') { return detail.text; }
+  if (detail.payload && typeof detail.payload.text === 'string') { return detail.payload.text; }
+  if (detail.payload && typeof detail.payload.url === 'string') { return detail.payload.url; }
+  if (typeof detail.url === 'string') { return detail.url; }
+  if (detail.payload && typeof detail.payload.connectorId === 'string') { return detail.payload.connectorId; }
+  if (typeof detail.connectorId === 'string') { return detail.connectorId; }
+  return '';
+}
+
+function bindDemoEvents() {
+  document.addEventListener('card-v2:composer-fill', function (e) {
+    var text = eventText(e.detail);
+    var input = document.querySelector('[data-composer]');
+    if (input && text) { input.value = text; }
+    showToast(text ? '将填入输入框：' + text : '将填入输入框（不自动发送）');
+  });
+  document.addEventListener('card-v2:web-open', function (e) {
+    var url = eventText(e.detail);
+    showToast(url ? '将在新窗口打开：' + url : '将在新窗口打开外链');
+  });
+  document.addEventListener('card-v2:connector-navigate', function (e) {
+    var id = eventText(e.detail);
+    showToast(id ? '将跳转到连接器配置页：' + id + '（不等于已授权连接）' : '将跳转到连接器配置页（不等于已授权连接）');
+  });
+}
+
+function setPressed(lightBtn, darkBtn, isLight) {
+  lightBtn.classList.toggle('is-active', isLight);
+  darkBtn.classList.toggle('is-active', !isLight);
+  lightBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+  darkBtn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
+}
+
+/* 密度跟随：宿主把 data-density 落在 html 上，同时把 coarse 类下发给卡内（渲染器按 .card-v2-density-coarse 调间距/触控区） */
+function applyDensity(coarse) {
+  var root = document.documentElement;
+  root.setAttribute('data-density', coarse ? 'coarse' : 'fine');
+  var cards = document.querySelectorAll('.card-mount .card-v2');
+  for (var i = 0; i < cards.length; i++) {
+    cards[i].classList.toggle('card-v2-density-coarse', coarse);
+  }
+}
+
+function bindSwitches() {
+  var root = document.documentElement;
+  var lightBtn = document.getElementById('themeLightBtn');
+  var darkBtn = document.getElementById('themeDarkBtn');
+  var fineBtn = document.getElementById('densityFineBtn');
+  var coarseBtn = document.getElementById('densityCoarseBtn');
+  lightBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', 'light');
+    setPressed(lightBtn, darkBtn, true);
+    showToast('已切换到浅色主题');
+  });
+  darkBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', 'dark');
+    setPressed(lightBtn, darkBtn, false);
+    showToast('已切换到深色主题');
+  });
+  fineBtn.addEventListener('click', function () {
+    applyDensity(false);
+    setPressed(fineBtn, coarseBtn, true);
+    showToast('已切换到细密度');
+  });
+  coarseBtn.addEventListener('click', function () {
+    applyDensity(true);
+    setPressed(fineBtn, coarseBtn, false);
+    showToast('已切换到粗密度，按钮不小于 44px');
+  });
+}
+
+function checkFeedback(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var hasFeedback = mount.querySelector('[data-feedback], [data-action="feedback"], .card-v2-feedback, .card-v2-feedback-btn, [aria-label*="反馈"]');
+  if (!hasFeedback) {
+    note.textContent = '反馈按钮由渲染器渲染（当前渲染结果中未检测到，待联调确认）。';
+    note.classList.add('is-missing');
+  }
+}
+
+/* 从渲染结果的 article.unknown 里读出被丢弃的未知样式属性名，如实注明；读不到就写“未检测到丢弃记录”。 */
+function noteFailsoftDropped(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var article = mount.querySelector('article');
+  var dropped = [];
+  var unknown = (article && article.unknown) || [];
+  var prefix = '未知样式属性已丢弃：';
+  unknown.forEach(function (item) {
+    if (typeof item === 'string' && item.indexOf(prefix) === 0) { dropped.push(item.slice(prefix.length)); }
+  });
+  note.textContent = dropped.length > 0
+    ? '已丢弃未知样式属性：' + dropped.join('、') + '；卡片照常渲染（内容 ' + mount.textContent.replace(/\s+/g, '').length + ' 字符）。'
+    : '未检测到丢弃记录。';
+}
+
+/* 核对结构拒绝 fallback 是否真的出现：有“卡片结构不合法”且无反馈按钮才算整卡拒绝；否则如实标注待核对。 */
+function noteStructBadCheck(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var rejected = mount.textContent.indexOf('卡片结构不合法') !== -1;
+  var hasFeedback = !!mount.querySelector('.card-v2-feedback, .card-v2-feedback-btn');
+  if (!rejected || hasFeedback) {
+    note.textContent = '未检测到结构拒绝 fallback，待核对。';
+    note.classList.add('is-missing');
+  }
+}
+
+/* 未知样式值 fail-soft 核对：卡有内容 + 有反馈按钮 + unknown 非空（空壳卡=失败） */
+function noteSoftValueCheck(mountId, noteId) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var article = mount.querySelector('article');
+  var contentLen = mount.textContent.replace(/\s+/g, '').length;
+  var unknown = (article && article.unknown) || [];
+  var hasFeedback = !!mount.querySelector('.card-v2-feedback-btn');
+  var ok = !!article && contentLen > 0 && hasFeedback && unknown.length > 0;
+  note.textContent = ok
+    ? '卡片照常渲染（内容 ' + contentLen + ' 字符），已丢弃 ' + unknown.length + ' 条非法样式并记录 unknown。'
+    : '未通过：内容 ' + contentLen + ' 字符 / 反馈按钮 ' + (hasFeedback ? '有' : '无') + ' / unknown ' + unknown.length + ' 条（空壳卡=失败）。';
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
+/* 结构 fail-closed 核对：整卡拒绝（受控失败卡）+ 无反馈按钮 + unknown 记录非空 */
+function noteRejectCheck(mountId, noteId, label) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var article = mount.querySelector('article');
+  var rejected = mount.textContent.indexOf('卡片结构不合法') !== -1;
+  var hasFeedback = !!mount.querySelector('.card-v2-feedback-btn');
+  var unknown = (article && article.unknown) || [];
+  var ok = rejected && !hasFeedback && unknown.length > 0;
+  note.textContent = ok
+    ? label + '：整卡拒绝（fail-closed），unknown 已记录（' + unknown[0] + '）。'
+    : label + '：未检测到整卡拒绝 + unknown（待核对）。';
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
+/* P1-5 核对：反馈禁用时按钮全灰 + 显示对应原因文案（taskVersion 缺失 / taskId 缺失分开） */
+function noteDisabledReason(mountId, noteId, expectedText) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var buttons = Array.prototype.slice.call(mount.querySelectorAll('.card-v2-feedback-btn'));
+  var allDisabled = buttons.length > 0 && buttons.every(function (button) { return button.disabled; });
+  var reasonNode = mount.querySelector('.card-v2-feedback-note');
+  var reasonText = reasonNode ? reasonNode.textContent : '';
+  var ok = allDisabled && reasonText.indexOf(expectedText) !== -1;
+  note.textContent = ok
+    ? buttons.length + ' 个反馈按钮已灰掉，原因文案：“' + reasonText + '”（未提交）。'
+    : '未通过：按钮 ' + buttons.length + ' 个 / 全部禁用=' + allDisabled + ' / 实际文案：' + (reasonText || '(空)');
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
+/* P1 契约形状核对：卡片渲染成功（非“卡片结构不合法”）且 unknown 为空 = 契约形状被完整消费 */
+function checkContractGroup(mountId, noteId, label) {
+  var mount = document.getElementById(mountId);
+  var note = document.getElementById(noteId);
+  if (!mount || !note) { return; }
+  var article = mount.querySelector('article');
+  var rejected = mount.textContent.indexOf('卡片结构不合法') !== -1;
+  var unknown = (article && article.unknown) || [];
+  var charts = mount.querySelectorAll('.card-v2-chart, .card-v2-sparkline').length;
+  var actions = mount.querySelectorAll('.card-v2-action').length;
+  var ok = !!article && !rejected && unknown.length === 0;
+  note.textContent = ok
+    ? label + '：契约形状已渲染（图表 ' + charts + ' 个 / 动作按钮 ' + actions + ' 个 / unknown ' + unknown.length + ' 条）。'
+    : label + '：未通过（拒绝=' + rejected + ' / unknown=' + unknown.length + ' 条）。';
+  if (!ok) { note.classList.add('is-missing'); }
+}
+
+function mountCard(mountId, envelopeValue, hostSlots, hostContext) {
+  var mount = document.getElementById(mountId);
+  if (!mount) { return false; }
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function') { return false; }
+  var el = window.CardV2Renderer.renderEnvelope(envelopeValue, { hostSlots: hostSlots || {}, hostContext: hostContext || null });
+  if (!el) { return false; }
+  mount.replaceChildren(el);
+  return true;
+}
+
+/* ===== 变异测试矩阵（17 组）：与任务 #6 同款变异规格，实时渲染判定 ===== */
+function matrixBaseCard(id) {
+  return {
+    object: 'card', schemaVersion: 2, manifestVersion: 3, id: id, version: 1, kind: 'task', name: '变异',
+    sections: [{ role: 'body', children: [{ id: 't1', type: 'text', text: '变异卡内容' }] }],
+    actions: [], slots: { actions: { defaultValue: [] }, updatedAt: { defaultValue: null } }
+  };
+}
+var MATRIX_CASES = [
+  { id: 'FS-01', kind: 'fail-soft', label: '未知样式属性', mutate: function (card) { card.style = { bogusGlow: 'yes' }; } },
+  { id: 'FS-02', kind: 'fail-soft', label: '非法 accent', mutate: function (card) { card.style = { accent: 'hotpink' }; } },
+  { id: 'FS-03', kind: 'fail-soft', label: 'fontSizePx 越界', mutate: function (card) { card.style = { fontSizePx: 999 }; } },
+  { id: 'FS-04', kind: 'fail-soft', label: 'radiusPx 越界', mutate: function (card) { card.style = { radiusPx: 99 }; } },
+  { id: 'FS-05', kind: 'fail-soft', label: 'gapPx 越界', mutate: function (card) { card.style = { gapPx: 100 }; } },
+  { id: 'FS-06', kind: 'fail-soft', label: 'opacity 越界', mutate: function (card) { card.style = { opacity: 2 }; } },
+  { id: 'FS-07', kind: 'fail-soft', label: 'lineHeight 越界', mutate: function (card) { card.style = { lineHeight: 5 }; } },
+  { id: 'FS-08', kind: 'fail-soft', label: 'letterSpacingEm 越界', mutate: function (card) { card.style = { letterSpacingEm: 1 }; } },
+  { id: 'FS-09', kind: 'fail-soft', label: '非法颜色值', mutate: function (card) { card.style = { color: '#zzz' }; } },
+  { id: 'FS-10', kind: 'fail-soft', label: '非法 density', mutate: function (card) { card.style = { density: 'wide' }; } },
+  { id: 'FS-11', kind: 'fail-soft', label: '非法 theme', mutate: function (card) { card.style = { theme: 'sepia' }; } },
+  { id: 'FS-12', kind: 'fail-soft', label: 'surface 三色渐变', mutate: function (card) { card.surface = { variant: 'gradient', colors: ['#ff0000', '#00ff00', '#0000ff'], angle: 135 }; } },
+  { id: 'FC-01', kind: 'fail-closed', label: '未知块类型', mutate: function (card) { card.sections[0].children.push({ id: 'm1', type: 'mysteryBlock' }); } },
+  { id: 'FC-02', kind: 'fail-closed', label: '未知动作名', mutate: function (card) { card.actions = [{ id: 'a9', label: '传送', action: 'teleport.open' }]; card.slots.actions.defaultValue = ['a9']; } },
+  { id: 'FC-03', kind: 'fail-closed', label: '未知容器布局', mutate: function (card) { card.sections[0].children.push({ id: 'c1', type: 'container', layout: 'masonry', children: [] }); } },
+  { id: 'FC-04', kind: 'fail-closed', label: '未知槽位', mutate: function (card) { card.slots = { weirdSlot: { defaultValue: [] } }; } },
+  { id: 'FC-05', kind: 'fail-closed', label: 'sections 非数组', mutate: function (card) { card.sections = 'broken-structure'; } }
+];
+function runMatrix() {
+  var grid = document.getElementById('matrixGrid');
+  var summary = document.getElementById('matrixSummary');
+  if (!grid || !summary) { return; }
+  if (!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function') {
+    summary.textContent = '渲染器未加载，无法检测。';
+    return;
+  }
+  grid.replaceChildren();
+  var passed = 0;
+  MATRIX_CASES.forEach(function (item) {
+    var card = matrixBaseCard('mut-' + item.id);
+    item.mutate(card);
+    var view = window.CardV2Renderer.renderEnvelope({ card: card, taskVersion: 3 }, {});
+    var text = (view && view.textContent) || '';
+    var unknown = (view && view.unknown) || [];
+    var hasContent = text.indexOf('变异卡内容') !== -1;
+    var rejected = text.indexOf('卡片结构不合法') !== -1;
+    var ok = item.kind === 'fail-soft'
+      ? (hasContent && unknown.length > 0)
+      : (rejected && !hasContent && unknown.length > 0);
+    if (ok) { passed++; }
+    var wrap = document.createElement('div');
+    wrap.className = 'matrix-item' + (ok ? ' is-pass' : ' is-fail');
+    wrap.id = 'matrixItem' + item.id.replace('-', '');
+    var title = document.createElement('h3');
+    title.textContent = item.id + ' · ' + item.label + '（' + (item.kind === 'fail-soft' ? 'fail-soft' : 'fail-closed') + '）';
+    var status = document.createElement('p');
+    status.className = 'matrix-status';
+    status.id = 'matrixStatus' + item.id.replace('-', '');
+    status.textContent = ok
+      ? '通过：' + (item.kind === 'fail-soft' ? '卡片照常渲染，unknown 已记录（' + unknown.length + ' 条）' : '整卡拒绝，unknown 已记录（' + unknown.length + ' 条）')
+      : '未通过：内容=' + (hasContent ? '有' : '无') + ' / 拒绝=' + (rejected ? '是' : '否') + ' / unknown=' + unknown.length + ' 条';
+    wrap.appendChild(title);
+    wrap.appendChild(status);
+    grid.appendChild(wrap);
+  });
+  summary.textContent = '17 组变异：' + passed + '/17 通过';
+}
+
+function init() {
+  bindDemoEvents();
+  bindSwitches();
+  var ok = true;
+  ok = mountCard('mountSimple', envelope(MOCK_SIMPLE, ENVELOPE_TASK_VERSION), HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
+  ok = mountCard('mountComposite', envelope(MOCK_COMPOSITE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNested', envelope(MOCK_NESTED, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountTheme', envelope(MOCK_THEME, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountFailsoft', envelope(MOCK_FAILSOFT, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountStructBad', envelope(MOCK_STRUCT_BAD, ENVELOPE_TASK_VERSION), {}) && ok;
+  ok = mountCard('mountSoftValue', envelope(MOCK_SOFT_VALUE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectBlock', envelope(MOCK_REJECT_BLOCK, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectAction', envelope(MOCK_REJECT_ACTION, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectContainer', envelope(MOCK_REJECT_CONTAINER, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountRejectSlot', envelope(MOCK_REJECT_SLOT, ENVELOPE_TASK_VERSION), { bogusSlot: { defaultValue: 1 } }, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNoVersion', envelope(MOCK_SIMPLE), HOST_SLOTS_SIMPLE, HOST_CONTEXT) && ok;
+  ok = mountCard('mountNoTaskId', envelope(MOCK_NO_TASKID, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractChart', envelope(MOCK_CONTRACT_CHART, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractRefs', envelope(MOCK_CONTRACT_REFS, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractSurface', envelope(MOCK_CONTRACT_SURFACE, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractBlocks', envelope(MOCK_CONTRACT_BLOCKS, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  ok = mountCard('mountContractTheme', envelope(MOCK_CONTRACT_THEME, ENVELOPE_TASK_VERSION), {}, HOST_CONTEXT) && ok;
+  var status = document.getElementById('rendererStatus');
+  applyDensity(document.documentElement.getAttribute('data-density') === 'coarse');
+  if (status) {
+    status.textContent = ok
+      ? '渲染器状态：已加载，全部分组已挂载（含样式 fail-soft、未知样式值 fail-soft、四类结构 fail-closed 对照）。'
+      : '渲染器状态：待与渲染器联调（card-v2-renderer.js 未加载或 renderCard 不可用）。';
+  }
+  noteFailsoftDropped('mountFailsoft', 'noteFailsoft');
+  noteStructBadCheck('mountStructBad', 'noteStructBad');
+  noteSoftValueCheck('mountSoftValue', 'noteSoftValue');
+  noteRejectCheck('mountRejectBlock', 'noteRejectBlock', '未知块类型');
+  noteRejectCheck('mountRejectAction', 'noteRejectAction', '未知动作名');
+  noteRejectCheck('mountRejectContainer', 'noteRejectContainer', '未知容器布局');
+  noteRejectCheck('mountRejectSlot', 'noteRejectSlot', '未知槽位');
+  noteDisabledReason('mountNoVersion', 'noteNoVersion', '版本未知');
+  noteDisabledReason('mountNoTaskId', 'noteNoTaskId', '缺少任务 id');
+  checkFeedback('mountSimple', 'noteSimple');
+  checkFeedback('mountComposite', 'noteComposite');
+  checkFeedback('mountNested', 'noteNested');
+  checkFeedback('mountTheme', 'noteTheme');
+  checkFeedback('mountFailsoft', 'noteFailsoft');
+  checkContractGroup('mountContractChart', 'noteContractChart', 'chart 九种 kind');
+  checkContractGroup('mountContractRefs', 'noteContractRefs', 'actionRefs 三挂载点');
+  checkContractGroup('mountContractSurface', 'noteContractSurface', 'surface 渐变');
+  checkContractGroup('mountContractBlocks', 'noteContractBlocks', 'miniBar/progressGroup/timeline/tracks/table');
+  checkContractGroup('mountContractTheme', 'noteContractTheme', '显式主题对');
+  var matrixRerunBtn = document.getElementById('matrixRerunBtn');
+  if (matrixRerunBtn) { matrixRerunBtn.addEventListener('click', runMatrix); }
+  runMatrix();
+}
+
+init();
+</script>
+</body>
+</html>

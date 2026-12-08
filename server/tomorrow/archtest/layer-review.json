@@ -1,0 +1,1444 @@
+[
+  {
+    "file": "server/tomorrow/application/proactiveGateway.js",
+    "layer": 4,
+    "responsibility": "// L4 owner-scoped proactive application ports: evaluation, queue delivery and state providers.",
+    "evidenceLine": 2,
+    "evidence": "export {evaluateProactive} from '../readModels/proactiveEvaluation.js';"
+  },
+  {
+    "file": "server/tomorrow/application/dynamicsGateway.js",
+    "layer": 4,
+    "responsibility": "// L4 system observation application: registration and owner dynamics providers; no model.",
+    "evidenceLine": 2,
+    "evidence": "export {listLoops} from '../dynamics/loops.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/proactiveEvaluation.js",
+    "layer": 3,
+    "responsibility": "// L3 evaluation read port: exposes the existing read-only rule evaluator; no delivery or mutation.",
+    "evidenceLine": 2,
+    "evidence": "export {evaluateProactive} from '../proactiveSpeak.js';"
+  },
+  {
+    "file": "server/tomorrow/contracts/skillsCatalog.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared immutable skill declarations and pure catalog projection, no execution or I/O.",
+    "evidenceLine": 2,
+    "evidence": "export const SKILLS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/application/ownerPurge.js",
+    "layer": 4,
+    "responsibility": "// Owner erasure inventory. Runtime data only; protected legacy .data/store.json is excluded.",
+    "evidenceLine": 2,
+    "evidence": "import fs from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/readModels/memoryAuthorization.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/readModels/memoryAuthorization.js",
+    "evidenceLine": 1,
+    "evidence": "import {storeForOwner} from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/memoryCommands.js",
+    "layer": 3,
+    "responsibility": "// L3 bridge: manual writes are authorized before calling pure memory transformations.",
+    "evidenceLine": 2,
+    "evidence": "import {requireMemoryEdit} from './memoryAuthorization.js';"
+  },
+  {
+    "file": "server/tomorrow/application/feedBatches.js",
+    "layer": 4,
+    "responsibility": "// L4 read-only date projections. Existing Feed remains the sole admission/judgment authority.",
+    "evidenceLine": 11,
+    "evidence": "import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';"
+  },
+  {
+    "file": "app/api/tomorrow/feed/batches/route.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: app/api/tomorrow/feed/batches/route.js",
+    "evidenceLine": 1,
+    "evidence": "import {ownerSession} from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/generate/v1/card/route.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: app/api/generate/v1/card/route.js",
+    "evidenceLine": 1,
+    "evidence": "import {storeForOwner} from '@/server/tomorrow/application/persistence';"
+  },
+  {
+    "file": "server/tomorrow/generate/service.js",
+    "layer": 4,
+    "responsibility": "// Shared card-only projection: no artifact persistence, model call or flag escalation.",
+    "evidenceLine": 1,
+    "evidence": "import {adaptCardV2} from './dialects.js';"
+  },
+  {
+    "file": "server/tomorrow/generate/tckCard.js",
+    "layer": 4,
+    "responsibility": "// L4 TCK card generation application service: AI writes TSX to spec, gate+package, one error-guided rewrite, template-card fallback; model calls go through billing dispatch.",
+    "evidenceLine": 6,
+    "evidence": "import { buildTckb } from '../../tck/bundler.mjs';"
+  },
+  {
+    "file": "server/tomorrow/generate/schemaV2.js",
+    "layer": 4,
+    "responsibility": "// L4 declarative validator. No evaluation, HTML/SVG/CSS compilation, network or business writes.",
+    "evidenceLine": 2,
+    "evidence": "export const CARD_KINDS=Object.freeze(['weather','brief','news','market','health','task','memory','insight']);"
+  },
+  {
+    "file": "server/tomorrow/generate/dialects.js",
+    "layer": 4,
+    "responsibility": "// Explicit versioned adapters, not field-guessing. Source paths are frozen in DIALECT_SOURCES. // Feed producers are in-process objects: omit undefined optional object fields exactly as // the HTTP JSON envelope does; never coerce non-finite values, array holes or cycles.",
+    "evidenceLine": 2,
+    "evidence": "import {validateCardV2,assertCardJson} from './schemaV2.js';"
+  },
+  {
+    "file": "app/api/generate/v1/artifacts/[hash]/route.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: app/api/generate/v1/artifacts/[hash]/route.js",
+    "evidenceLine": 1,
+    "evidence": "import {verifyOwnerRequest,gateOwnerRequest} from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "server/tomorrow/conditionEngine.js",
+    "layer": "shared-contract",
+    "responsibility": "// Pure environment predicates shared by scheduling consumers. No I/O or timers.",
+    "evidenceLine": 2,
+    "evidence": "export const CONDITIONS = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/dueTime.js",
+    "layer": "shared-contract",
+    "responsibility": "// dueTime.js —— 阶段 A 时间结构化（2026-11-30）：把事项的中文 when（「明天下午三点」）算成 dueAt。纯函数、零 IO。 // （口径单一来源 = 本文件 dueOf（when→dueAt 唯一计算）；rules.js 的 DAY/SLOT/CLOCK_RE 仅负责拆句取 when，为兼容保留，勿合并） // 读时计算（不改冻结草案、不加迁移）：基准时间 = 任务创建时间（「明天」相对于你说话那天）。",
+    "evidenceLine": 16,
+    "evidence": "const DAY_OFFSET = { 今天: 0, 明天: 1, 后天: 2 };"
+  },
+  {
+    "file": "server/tomorrow/routines/schedule.js",
+    "layer": "shared-contract",
+    "responsibility": "// 例程时间表（纯函数 · shared-contract）：无 import、无状态、不读写存储。 // 时间口径：一律按服务器本地时区解释（生产 custom server 设置 process.env.TZ='Asia/Shanghai'）。 // 支持三种时间表：",
+    "evidenceLine": 9,
+    "evidence": "export const SCHEDULE_TYPES = Object.freeze(['daily', 'weekly', 'once']);"
+  },
+  {
+    "file": "server/tomorrow/proactiveQueue.js",
+    "layer": 3,
+    "responsibility": "// proactiveQueue.js — 主动开口的「待说队列」（L3 存储）。 // 心跳（loop）调 evaluateProactive 判断出「该说的话」后，投递到这里； // 用户打开 App 时从队列取（App 内主动，不依赖系统推送）。",
+    "evidenceLine": 5,
+    "evidence": "import fs from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/dynamics/bus.js",
+    "layer": 3,
+    "responsibility": "// dynamics/bus.js —— 系统动力学的「事件总线」（进程内，零依赖）。 // // 为什么需要它：现在模块联动是硬编码点对点（对话完 → 直接调关系抽取；处置 → 直接写偏好），",
+    "evidenceLine": 15,
+    "evidence": "const subscribers = new Map(); // event -> Set<handler>"
+  },
+  {
+    "file": "server/tomorrow/dynamics/loops.js",
+    "layer": 3,
+    "responsibility": "// dynamics/loops.js —— 系统动力学的「回路注册表」。 // // 我们系统的三条核心回路：",
+    "evidenceLine": 16,
+    "evidence": "import { on, EVENTS } from './bus.js';"
+  },
+  {
+    "file": "server/tomorrow/dynamics/register.js",
+    "layer": 3,
+    "responsibility": "// dynamics/register.js —— 把三条核心回路注册成订阅者集合（L4 应用层）。 // // 关键设计：**回路只订阅事件，发布方完全不知道回路存在**。",
+    "evidenceLine": 14,
+    "evidence": "import path from 'node:path';"
+  },
+  {
+    "file": "server/tomorrow/dynamics/publish.js",
+    "layer": 4,
+    "responsibility": "// dynamics/publish.js —— 供 API/应用层使用的便捷发布入口。 // 单独一层的原因：发布方只需要「发事件」，不需要知道回路注册（L4）的存在； // 这里负责 lazy 初始化回路（首次发布时注册一次），避免每个发布点重复写 ensure。",
+    "evidenceLine": 4,
+    "evidence": "import { publish as busPublish, EVENTS } from './bus.js';"
+  },
+  {
+    "file": "app/api/tomorrow/dynamics/route.js",
+    "layer": 5,
+    "responsibility": "// GET /api/tomorrow/dynamics —— 系统动力学观测（回路状态 + 信号 + 事件计数）。 //   不是用户画像评分（红线），只是\"回路有没有在转\"的仪表盘。",
+    "evidenceLine": 3,
+    "evidence": "import { NextResponse } from 'next/server';"
+  },
+  {
+    "file": "app/api/tomorrow/proactive/tick/route.js",
+    "layer": 5,
+    "responsibility": "// POST /api/tomorrow/proactive/tick —— 心跳（loop）入口： //   每 N 分钟由定时器调用一次，对每个 actor 跑 evaluateProactive（L2 判断）， //   把「该说的话」（未抑制 + suggestSend）投递进主动队列（L3），供 App 内展示。",
+    "evidenceLine": 5,
+    "evidence": "import { NextResponse } from 'next/server';"
+  },
+  {
+    "file": "app/api/tomorrow/proactive/inbox/route.js",
+    "layer": 5,
+    "responsibility": "// GET /api/tomorrow/proactive/inbox —— 读本账号「该说的话」（主动队列）。 //   用户打开 App / 明天页加载时调用；默认读后标记已读（可 ?peek=1 只看不读）。",
+    "evidenceLine": 3,
+    "evidence": "import { NextResponse } from 'next/server';"
+  },
+  {
+    "file": "server/tomorrow/routines/store.js",
+    "layer": 3,
+    "responsibility": "// 例程存储（L3 · owner 域 JSON 存储）：STORE_DATA_DIR/routines.json。 // 模式与 messageStore/conversationStore 一致：文件锁（withFileLock）+ 原子写（persistStateAtomic）， // 读路径 fail-closed（文件损坏 → storage_error，不猜测、不静默清空）。",
+    "evidenceLine": 7,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/routines/service.js",
+    "layer": 4,
+    "responsibility": "// 例程应用服务（L4 入口服务）：例程 CRUD + 到点触发（tick）。 // HTTP 入口只依赖本服务与 ownerRead 会话；存储（L3 routines/store.js）与 // 动作落地（任务域 owner store / 消息存储）都在本层编排。",
+    "evidenceLine": 6,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "app/api/tomorrow/routines/route.js",
+    "layer": 5,
+    "responsibility": "// 例程（定时任务）列表 / 创建入口。 // GET  /api/tomorrow/routines        → 当前账号例程列表 // POST /api/tomorrow/routines        → 创建（schedule 校验失败 400；每账号上限 50）",
+    "evidenceLine": 5,
+    "evidence": "import { ownerSession, ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/routines/[id]/route.js",
+    "layer": 5,
+    "responsibility": "// 单条例程：改（标题/时间表/动作/启停）或删。 // PATCH  /api/tomorrow/routines/[id]  → 部分更新；改时间表或重新启用会重算 nextRunAt // DELETE /api/tomorrow/routines/[id]  → 删除（不属于当前账号 → 404）",
+    "evidenceLine": 4,
+    "evidence": "import { ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/routines/tick/route.js",
+    "layer": 5,
+    "responsibility": "// 例程到点触发（tick）：扫描 nextRunAt <= now 且 enabled 的例程，执行动作并推进时间。 // 调用方式两种： //   1) 登录用户会话（cookie / x-p5-session）→ 只 tick 当前账号的例程；",
+    "evidenceLine": 10,
+    "evidence": "import { createHash, timingSafeEqual } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/routines/driver.js",
+    "layer": 4,
+    "responsibility": "// 例程驱动接线（DSH 2026-12-05 第5轮 · P0「建了例程到点不跑 → 真执行」；2026-12-06 任务卡⑥ 追加晨间预生成附跑）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 ROUTINES_TICK=1 时启动）， // 只做四件事、不复制业务规则（与 application/briefJobs.js 同一范式）：",
+    "evidenceLine": 14,
+    "evidence": "import { tickRoutines } from './service.js';"
+  },
+  {
+    "file": "server/tomorrow/taskReaper.js",
+    "layer": 4,
+    "responsibility": "// 任务租约 reaper 接线（DSH 2026-12-05 第6轮 · 任务四件套收尾）： // 部署入口 server-3803.js 的轮询块调这里（仅 MANAGE_BYPASS=1 或 TASK_REAPER_TICK=1 时启动）， // 直连全局 store（无 actor 全表版）调 tasks.reapExpiredLeases({now})，不经 HTTP，不复制回收规则。",
+    "evidenceLine": 16,
+    "evidence": "export function reaperTickEnabled(env = process.env) {"
+  },
+  {
+    "file": "lib/skills.js",
+    "layer": 1,
+    "responsibility": "// 技能（Skills）——一组可被模型直接调用的能力包（内测版）。 // // 对标 today 的「技能」：不是零散的查询工具，而是带目标、带输出结构的「技能包」——",
+    "evidenceLine": 14,
+    "evidence": "export const SKILL_INPUT_MAX = 20000;"
+  },
+  {
+    "file": "server/tomorrow/skills/engine.js",
+    "layer": 2,
+    "responsibility": "// 技能执行器（L2 判断层）——把用户输入交给模型，产出结构化结果。 // // 分层边界：",
+    "evidenceLine": 9,
+    "evidence": "import { complete as defaultComplete } from '../../../lib/llm.js';"
+  },
+  {
+    "file": "server/tomorrow/skills/ownerDigest.js",
+    "layer": 3,
+    "responsibility": "// 技能用的 owner 域数据摘要（L3 读取层）。 // // 每日复盘技能需要“今天这个人做了什么”——只读 owner 域的任务与记忆，不写任何东西，",
+    "evidenceLine": 6,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/skills/ownerTasks.js",
+    "layer": 3,
+    "responsibility": "// 技能写待办（L3 存储层）：把技能拆出的步骤写进 owner 的任务域。 // // 为什么单独一层：执行器在 L2，不能 import L4 应用服务；任务存储属 L3（ownerStore），",
+    "evidenceLine": 9,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "app/api/tomorrow/skills/route.js",
+    "layer": 5,
+    "responsibility": "// 技能清单读口（只读）：GET /api/tomorrow/skills // // 方式：owner 会话校验（readForOwner）后返回内置技能清单（id/名称/说明/参数/触发语）。",
+    "evidenceLine": 8,
+    "evidence": "import { readForOwner } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "server/tomorrow/documents/htmlVisual.js",
+    "layer": 4,
+    "responsibility": "// 可视化 H5 生成器：把模型给出的标题 + Markdown 转成「像正式产品一样」的可视化页面 // 用户视角：在对话里说「帮我做个可视化页面 / 做个图表报告」，模型调 generate_visual_page → // 这里生成零依赖 HTML（内联样式，深浅色自适应、入场动画）→ 写 public/downloads/ → 返回链接。",
+    "evidenceLine": 9,
+    "evidence": "const esc = (s) => String(s == null ? '' : s)"
+  },
+  {
+    "file": "server/tomorrow/documents/zip.js",
+    "layer": 4,
+    "responsibility": "// 方式：node:zlib 的 deflateRawSync 压缩 + 手写 local header / central directory / EOCD，零第三方依赖。 // 类型：OOXML 包写入（writeZip）与读取（readZipNames/readZipEntries），条目内容 string|Buffer|Uint8Array。 // 时间：一次写出；归档时间戳取调用方 mtime（默认生成时刻），只作标记，不参与业务判断。",
+    "evidenceLine": 7,
+    "evidence": "import { deflateRawSync, inflateRawSync } from 'node:zlib';"
+  },
+  {
+    "file": "server/tomorrow/documents/ooxml.js",
+    "layer": 4,
+    "responsibility": "// 方式：移植 xagent ooxml.go 的公共部分，用字符串模板生成 OOXML 包级关系与文档属性。 // 类型：包根关系 _rels/.rels、核心属性 docProps/core.xml、扩展属性 docProps/app.xml、XML 文本转义。 // 时间：core.xml 的 created/modified 取生成时刻（UTC，秒级）；只作标记，不参与业务判断。",
+    "evidenceLine": 7,
+    "evidence": "const XML_DECLARATION = '<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>';"
+  },
+  {
+    "file": "server/tomorrow/documents/pptx.js",
+    "layer": 4,
+    "responsibility": "// pptx.js —— PPTX（Office Open XML 演示文稿）生成器，移植自 xagent // backend/internal/modules/documents/pptx.go（728 行）+ ooxml.go 的 Office 包骨架。 //",
+    "evidenceLine": 26,
+    "evidence": "import { writeZip } from './zip.js';"
+  },
+  {
+    "file": "server/tomorrow/documents/xlsx.js",
+    "layer": 4,
+    "responsibility": "// ============================================================================ // 文件：server/tomorrow/documents/xlsx.js // 移植自：xagent-chat/backend/internal/modules/documents/xlsx.go（620 行）",
+    "evidenceLine": 35,
+    "evidence": "import * as ooxml from './ooxml.js';"
+  },
+  {
+    "file": "server/tomorrow/documents/pdf.js",
+    "layer": 4,
+    "responsibility": "// 文档生成 · PDF（移植自 xagent Go 模块 documents/pdf.go，零第三方依赖，只用内置 Buffer） // // 五问：",
+    "evidenceLine": 15,
+    "evidence": "export const PDF_MIME_TYPE = 'application/pdf';"
+  },
+  {
+    "file": "server/tomorrow/documents/service.js",
+    "layer": 4,
+    "responsibility": "// 方式：把 Markdown 清洗后按结构分派——pdf 交 documents/pdf.js 折行分页，pptx 交 documents/pptx.js //       按标题分页，xlsx 由本层抽取 Markdown 表格后交 documents/xlsx.js 写表，docx 由本层用 //       documents/zip.js + documents/ooxml.js 组装 WordprocessingML；全程零第三方依赖。",
+    "evidenceLine": 9,
+    "evidence": "import { PDF_MAX_PAGES, PDF_MIME_TYPE, renderPdf } from './pdf.js';"
+  },
+  {
+    "file": "server/tomorrow/application/askUser.js",
+    "layer": 2,
+    "responsibility": "// 方式：把一句追问包装成可渲染的结构化提问；选择题选项来自六缺件固定槽位模板，自由文本兜底。 // 类型：L2 判断层纯判定，只产出“待前端渲染的提问结构”和“答复是否仍待回答”，不写盘、不发请求。 // 时间：每次追问现算；同一问题以用户最后一次答复为准，占位答复（待定/不知道/都行）不视为已答。",
+    "evidenceLine": 7,
+    "evidence": "const MIN_OPTIONS = 2;",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/application/videoFrames.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/videoFrames.js",
+    "evidenceLine": 1,
+    "evidence": "import path from 'node:path';"
+  },
+  {
+    "file": "server/tomorrow/emotion.js",
+    "layer": 2,
+    "responsibility": "// Presentation cues from explicit wording, without persisted mood or user profiling.",
+    "evidenceLine": 2,
+    "evidence": "export const EMOTION_PILLARS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/memory/judgeModel.js",
+    "layer": 2,
+    "responsibility": "// Pure L2 decision. Model access is supplied by the caller.",
+    "evidenceLine": 2,
+    "evidence": "export const MEMORY_JUDGE_FAIL_CLOSED = 'b';"
+  },
+  {
+    "file": "server/tomorrow/readModels/reportPolicy.js",
+    "layer": 3,
+    "responsibility": "// User-ratified object/version policy: a report narrows only the reported object // version (presentation/auto-delivery). No topic generalization, score or threshold. // Withdrawal = the feedback row is gone, so the narrowing stops on the next read.",
+    "evidenceLine": 6,
+    "evidence": "export function objectReportFor({actor,task,feedback,env=process.env}){"
+  },
+  {
+    "file": "server/tomorrow/readModels/cardActions.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/readModels/cardActions.js",
+    "evidenceLine": 1,
+    "evidence": "import path from 'node:path';"
+  },
+  {
+    "file": "server/tomorrow/collect/index.js",
+    "layer": 3,
+    "responsibility": "// L3 normalizer is pure; the opt-in Event entry explicitly reuses recordEvent/eventJournal. // Method: explicit evidence; types: three envelopes; time: preserve unknown; // weight: none; presentation: original payload and explainable entity references.",
+    "evidenceLine": 1,
+    "evidence": "import {recordEvent} from '../events/record.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/profile.js",
+    "layer": 3,
+    "responsibility": "// L3 profile adapter: same memory lock/CAS/four-hashes, no independent persistence.",
+    "evidenceLine": 2,
+    "evidence": "import {nightlySourceFingerprint,currentAffirmedFacts} from '../memory.js';"
+  },
+  {
+    "file": "server/tomorrow/judge/storeContext.js",
+    "layer": 2,
+    "responsibility": "// L2 read-only profile context. No model calls, writes, or changes to judge4 authority.",
+    "evidenceLine": 2,
+    "evidence": "import {listProfile} from '../memory/profile.js';"
+  },
+  {
+    "file": "server/tomorrow/judge/classify/index.js",
+    "layer": 2,
+    "responsibility": "// L2 offline classification. Method: evidence labels; type: categorical; time: caller supplied; // weight: no numeric scores; presentation: explainable proposals, never execution. // No inferred conversion from a priority grade to a time horizon.",
+    "evidenceLine": 3,
+    "evidence": "export const AXES = Object.freeze(Object.fromEntries(Object.entries({"
+  },
+  {
+    "file": "server/tomorrow/judge/features/semantics.js",
+    "layer": 2,
+    "responsibility": "// Offline feature authority. No storage/model access; every time-dependent feature receives one clock. // v2 explicitly uses absolute deadlines/rolling 24h, not the calendar policy windowOf. // Snapshot adapter supplies dueOfTask precision/grace; this does not change production ordering.",
+    "evidenceLine": 2,
+    "evidence": "import {createHash} from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/judge/features/snapshot.js",
+    "layer": 2,
+    "responsibility": "// Pure adapter from caller-provided snapshots. Never loads production stores.",
+    "evidenceLine": 2,
+    "evidence": "import {normalizeEvidence} from '../../evidenceChain.js';"
+  },
+  {
+    "file": "server/tomorrow/judge/features/compare.js",
+    "layer": 2,
+    "responsibility": "// Deterministic evaluation accounting, not a production decision authority.",
+    "evidenceLine": 2,
+    "evidence": "import {clock,evaluateFeatures} from './semantics.js';"
+  },
+  {
+    "file": "server/tomorrow/judge/features/legacyBenchmark.js",
+    "layer": 2,
+    "responsibility": "// Preserve the old benchmark verbatim; report, never relabel, approved contract differences.",
+    "evidenceLine": 2,
+    "evidence": "import {evaluateFeatures,clock} from './semantics.js';"
+  },
+  {
+    "file": "server/tomorrow/judge/features/bypassRunner.mjs",
+    "layer": 3,
+    "responsibility": "// Explicit offline CLI. Never reads a production store or invokes a model.",
+    "evidenceLine": 2,
+    "evidence": "import {evaluateFeatures,clock} from './semantics.js';"
+  },
+  {
+    "file": "server/tomorrow/application/cardActions.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/cardActions.js",
+    "evidenceLine": 1,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/application/manage.js",
+    "layer": 4,
+    "responsibility": "// L4 management: the new StorePort CAS is the sole management preference/grant authority. // Existing feedback JSON contains accepted queue/projection status only; replay checks authoritative receipts.",
+    "evidenceLine": 1,
+    "evidence": "import {store as storePort} from '../../store/index.js';"
+  },
+  {
+    "file": "server/tomorrow/application/managedBriefs.js",
+    "layer": 4,
+    "responsibility": "// L4 owner brief policy: read-only override resolution; no legacy global mutation or dispatch.",
+    "evidenceLine": 2,
+    "evidence": "import {store} from '../../store/index.js';"
+  },
+  {
+    "file": "server/store/managementPreferences.js",
+    "layer": 3,
+    "responsibility": "// Shared semantics for SQLite/JSON StorePort. Persistence and transaction belong to each backend.",
+    "evidenceLine": 2,
+    "evidence": "import {createHash} from 'node:crypto';"
+  },
+  {
+    "file": "app/api/tomorrow/manage/route.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: app/api/tomorrow/manage/route.js",
+    "evidenceLine": 1,
+    "evidence": "import {ownerSession,ownerWriteSession} from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/manage/recover/route.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: app/api/tomorrow/manage/recover/route.js",
+    "evidenceLine": 1,
+    "evidence": "import {createManageService} from '@/server/tomorrow/application/manage';"
+  },
+  {
+    "file": "server/tomorrow/collect/collector.js",
+    "layer": 4,
+    "responsibility": "// Collector 契约 + 数据源注册表（H5 极限版） // 契约：docs/plan/collect-h5-limit.md（H5 能采全采 / 原生接口全预留 / 前端必须有 mock） // 铁律：只做接口与注册，不实现原生采集；旁路开关默认关。",
+    "evidenceLine": 5,
+    "evidence": "export const COLLECTOR_KINDS = ['h5', 'native', 'mock'];"
+  },
+  {
+    "file": "server/tomorrow/collect/h5Sources.js",
+    "layer": 4,
+    "responsibility": "// H5 源探测（probe + 今日计数）——采集状态/前端数据源管理页的数据来源 // 契约：docs/plan/collect-h5-limit.md（H5 能采全采；统计只读不写） // 每源返回 { status, itemCountToday, lastCollectedAt }",
+    "evidenceLine": 1,
+    "evidence": "import {createMessageStore,createConversationStore} from '../messageStore.js';"
+  },
+  {
+    "file": "server/tomorrow/application/briefViews.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/briefViews.js",
+    "evidenceLine": 1,
+    "evidence": "import { layoutForFeedItems } from './layoutProfile.js';"
+  },
+  {
+    "file": "server/tomorrow/application/feed.js",
+    "layer": 4,
+    "responsibility": "// P6 强制截断接线（1MiB / JSON 转义字节口径）：feed 卡片文本进入下游（前端 body）前统一截断， // 超长原文不再原样透传；截断带显式标记（truncateMiddle 的「…（中间省略 N 字符）…」）并可观测（body.truncation）。 // 放在 application(L4)→textTruncate(L3)，不新增 presentation(L5)→L3 的跨层边。",
+    "evidenceLine": 1,
+    "evidence": "import { readFeedInputs, readJudgedFeed } from '../readModels/feed.js';"
+  },
+  {
+    "file": "server/tomorrow/application/feedback.js",
+    "layer": 4,
+    "responsibility": "// Historical IDs remain withdrawable even if their length exceeds the current creation limit.",
+    "evidenceLine": 1,
+    "evidence": "import { readFeedbackTask } from '../../store/feedbackTask.js';"
+  },
+  {
+    "file": "server/tomorrow/application/plans.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/plans.js",
+    "evidenceLine": 1,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/application/tasks.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/tasks.js",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/application/wakes.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/wakes.js",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/application/layoutProfile.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/layoutProfile.js",
+    "evidenceLine": 1,
+    "evidence": "import { layoutProfile } from '../readModels/layoutProfile.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/briefContext.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/readModels/briefContext.js",
+    "evidenceLine": 1,
+    "evidence": "import { normalizeTopicText } from '../judge/topicText.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/feed.js",
+    "layer": 3,
+    "responsibility": "// Read day state, preferences and calendar once per request, after mandatory notification checks.",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/notificationHold.js",
+    "layer": 3,
+    "responsibility": "// Query the supplied snapshot in precedence order. Timing matters only after explicit rules allow delivery. // Both Feed and push read the owner's disposition and active feedback from the same request snapshot. // Direct readers receive the historical negotiable-hold representation. The push workflow can inject",
+    "evidenceLine": 1,
+    "evidence": "import { taskSignalsOf, notificationVerdict } from '../judge/notificationPolicy.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/nightlyEvidence.js",
+    "layer": 3,
+    "responsibility": "// 方式：复用记忆当前版本、亲述规则和条件引擎，准备两个状态点。 // 类型：本人自述证据与有来源的推断记录。 // 时间：服务端自然日和既有早晚时间窗，推断只保留至次日早上。",
+    "evidenceLine": 6,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/readModels/layoutProfile.js",
+    "layer": 2,
+    "responsibility": "// gateway 入口：env.DYNAMIC_LAYOUT_MODEL==='1' 走模型（失败显式回落规则基线并如实标注 mode:'rule-fallback'，空建议）； // 否则规则基线（空建议不猜测，不编造布局调整）。",
+    "evidenceLine": 1,
+    "evidence": "import { anchorAudit } from '../anchorCheck.js';",
+    "exceptionReason": "Existing L2 layout judgment and optional model suggestions, not a persistence read model."
+  },
+  {
+    "file": "server/tomorrow/presentation/brief.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/brief.js",
+    "evidenceLine": 1,
+    "evidence": "export function presentBrief(facts) {"
+  },
+  {
+    "file": "server/tomorrow/presentation/briefViews.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/briefViews.js",
+    "evidenceLine": 1,
+    "evidence": "import { ladderOf } from '../briefLadder.js';"
+  },
+  {
+    "file": "server/tomorrow/presentation/feed.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/feed.js",
+    "evidenceLine": 1,
+    "evidence": "import { presentBrief } from './brief.js';"
+  },
+  {
+    "file": "server/tomorrow/presentation/feedResponse.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/feedResponse.js",
+    "evidenceLine": 1,
+    "evidence": "import { CARD_FEEDBACK_REASONS } from '../cardFeedbackReasons.js';"
+  },
+  {
+    "file": "server/tomorrow/contracts/notificationAction.js",
+    "layer": 5,
+    "responsibility": "// Public action descriptor carried by a negotiable hold in the notification protocol.",
+    "evidenceLine": 2,
+    "evidence": "export function overrideNotificationAction(taskId) {"
+  },
+  {
+    "file": "server/tomorrow/presentation/notificationHold.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/notificationHold.js",
+    "evidenceLine": 1,
+    "evidence": "import { overrideNotificationAction } from '../contracts/notificationAction.js';"
+  },
+  {
+    "file": "server/tomorrow/contracts/cardFeedback.js",
+    "layer": "shared-contract",
+    "responsibility": "// Persisted wire values. Display labels belong to the card presenter.",
+    "evidenceLine": 2,
+    "evidence": "export const CARD_FEEDBACK_CODES = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/contracts/feedbackAxes.js",
+    "layer": "shared-contract",
+    "responsibility": "// Wire fields shared by stored feedback records and their API representation. // Preserve presence: an omitted axis stays absent; explicitly supplied invalid // values (including undefined/null) must reach the store's fail-closed validation.",
+    "evidenceLine": 2,
+    "evidence": "export const FEEDBACK_AXES = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/contracts/layoutSuggestions.js",
+    "layer": "shared-contract",
+    "responsibility": "// 白名单校验（纯函数）：模型输出 suggestions → 合法条目（area 三值白名单、字符串清洗、上限 10 条）。",
+    "evidenceLine": 1,
+    "evidence": "export const VALID_LAYOUT_AREAS = ['tab-order', 'visibility', 'emphasis'];"
+  },
+  {
+    "file": "lib/contracts/messageReactions.cjs",
+    "layer": "shared-contract",
+    "responsibility": "// Shared by the static Muse page and the feedback API. The code is the wire value.",
+    "evidenceLine": 2,
+    "evidence": "const entries = ["
+  },
+  {
+    "file": "server/tomorrow/application/calendar.js",
+    "layer": 4,
+    "responsibility": "// P1-04：日历证据写失败显式上报（原 try/catch 静默吞，客户端无法感知）。 // 日历条目本身已由 saveEntry 落库；此处仅证据事件。写失败（返回 ok:false 或抛异常） // 一律显式返回失败（503 + event_write_failed），绝不吞掉。",
+    "evidenceLine": 1,
+    "evidence": "import { readCalendar, derivationSources, sourceForEntry, saveEntry, calendarEntries } from '../../store/calendarEntries.js';"
+  },
+  {
+    "file": "server/tomorrow/application/chat.js",
+    "layer": 4,
+    "responsibility": "Explicit module responsibility: server/tomorrow/application/chat.js",
+    "evidenceLine": 1,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/application/profile.js",
+    "layer": 4,
+    "responsibility": "// 管理旁路写口的错误文案（code 与偏好写口/管理契约保持同一套语义 code，不新造）。",
+    "evidenceLine": 1,
+    "evidence": "import { demoError } from '../errorEnvelope.js';"
+  },
+  {
+    "file": "server/tomorrow/application/taboos.js",
+    "layer": 4,
+    "responsibility": "// 保留首条记录的 id、时间及位置；匹配到同一任务或主题的来源合在一条。",
+    "evidenceLine": 1,
+    "evidence": "import { tabooCandidates } from '../readModels/taboos.js';"
+  },
+  {
+    "file": "server/tomorrow/application/voice.js",
+    "layer": 4,
+    "responsibility": "// ---- 语音链路配置（可配置化） ---- // 停顿提交（~650ms）与弱回声/误触发阈值是前端 MediaRecorder 侧契约（public/tomorrow-muse.html 红线区）， // 这里只提供 env 配置入口与参考默认值，供前端接线时读取；服务端实际生效的是 ASR 静音裁剪参数。",
+    "evidenceLine": 1,
+    "evidence": "import { createVoiceResultReader } from '../readModels/voiceResult.js';"
+  },
+  {
+    "file": "server/tomorrow/application/voiceNotes.js",
+    "layer": 4,
+    "responsibility": "// 校验入参（纯函数，可测） // The user confirms this text explicitly. Replaying that confirmation is allowed // even at capacity, and an operation cannot be reassigned to another transcript.",
+    "evidenceLine": 1,
+    "evidence": "import {"
+  },
+  {
+    "file": "server/tomorrow/chat/turn.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/chat/turn.js",
+    "evidenceLine": 1,
+    "evidence": "import { deriveEmotion } from '../emotion.js';"
+  },
+  {
+    "file": "server/tomorrow/chat/context.js",
+    "layer": 3,
+    "responsibility": "// O17 助手人格：助手自称名从 persona 域读（仅用户确认起名后落库）；未起名/读失败退回 'Tomorrow'。",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/chat/admission.js",
+    "layer": 3,
+    "responsibility": "// The answer is already durable. Bound the independent candidate receipt even // when an extraction provider ignores cancellation. // Candidate admissions carry a stable origin and may be retried after replay.",
+    "evidenceLine": 1,
+    "evidence": "import { extractFacts } from '../memoryExtract.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/profile.js",
+    "layer": 3,
+    "responsibility": "// 早期偏好可使用任意 id；按文本前缀识别，写入仍使用两个固定 id。 // MANAGE_BYPASS=1：资料写口与偏好写口同源，统一提交到新管理 CAS 权威 // （expectedVersion + expectedHash + operationId，缺 operationId → 409 version_required）。",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/taboos.js",
+    "layer": 3,
+    "responsibility": "// 两个来源分别容错。一个来源中途不可读时保留此前读到的记录。",
+    "evidenceLine": 1,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/voiceResult.js",
+    "layer": 3,
+    "responsibility": "// The result exists only for this request. Only validated transcripts and playable // audio are exposed to the caller. Reading a transcript never creates a voice note.",
+    "evidenceLine": 1,
+    "evidence": "import { createVoiceCapability } from '../judge/voiceCapability.js';"
+  },
+  {
+    "file": "server/tomorrow/voiceNoteStore.js",
+    "layer": 3,
+    "responsibility": "// 稳定 ID：同 actor + 同 operationId → 同 ID（幂等基础） // Decide against the latest actor partition while holding the existing exclusive lock. // Clear only one owner's confirmed notes under the same lock used by appends.",
+    "evidenceLine": 1,
+    "evidence": "import fs from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/chat/reply.js",
+    "layer": 2,
+    "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
+    "evidenceLine": 1,
+    "evidence": "import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';"
+  },
+  {
+    "file": "server/tomorrow/application/voiceDetect.js",
+    "layer": 2,
+    "responsibility": "// 方式：本轮原话及明确属于本轮的上下文。类型：社会、情绪、觉察、全局四种表达。 // 时间：逐轮判断。权重：原文命中优先，弱证据不定性、不存档。呈现：证据加置信度供回应策略使用。",
+    "evidenceLine": 3,
+    "evidence": "import { fourVoicePrompt } from '../../../lib/prompts.js';",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/application/gapDetect.js",
+    "layer": 2,
+    "responsibility": "// 方式：请求、计划或决策原话和本任务的明确补充。类型：六个可核对缺件。 // 时间：每次补充重新判，同一字段以用户最后一次更新为准。权重：标准、执行与验收优先。 // 呈现：缺件全集与最多三问。",
+    "evidenceLine": 4,
+    "evidence": "import { gapDetectPrompt } from '../../../lib/prompts.js';",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/application/relationCost.js",
+    "layer": 2,
+    "responsibility": "// 方式：任务原话与已知关系节点。类型：家庭、商务、心情、未知。 // 时间：每次候选送出前重判。权重：比较误说和漏说的代价，不存新画像。呈现：克制尺度与可核对依据。 // Feed-only advice preserves existing push behavior.",
+    "evidenceLine": 3,
+    "evidence": "const costs = {",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/application/gapInfer.js",
+    "layer": 2,
+    "responsibility": "// 方式：比较同一自然日两个已观测端点的同类信号。 // 类型：临时轨迹假设，区分硬撑、恢复、恶化和证据不足。 // 时间：只比较按时间先后排列的端点，不补写中间事件。",
+    "evidenceLine": 6,
+    "evidence": "import { localDayKey } from '../events/identity.js';",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/application/causalChain.js",
+    "layer": 2,
+    "responsibility": "// 方式：核对三个可定位的观察点和原始记录中的前后关联。 // 类型：可验证的可能路径，结论仍交由用户。 // 时间：必须有严格先后顺序，缺任一节点就降为无依据。",
+    "evidenceLine": 6,
+    "evidence": "const DIMENSIONS = new Set(['body', 'mind', 'task', 'relationship']);",
+    "exceptionReason": "Existing L2 judgment policy/normalization under historical application directory; directory naming debt retained without moving judgment logic."
+  },
+  {
+    "file": "server/tomorrow/presentation/voice.js",
+    "layer": 5,
+    "responsibility": "// The HTTP handler's public API includes the configuration and PCM helpers used to prepare its input. // The explicit-provider factory is also used for an enabled but unconfigured deployment.",
+    "evidenceLine": 1,
+    "evidence": "import { ownerSession } from '../ownerRead.js';"
+  },
+  {
+    "file": "server/tomorrow/presentation/profile.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/profile.js",
+    "evidenceLine": 1,
+    "evidence": "const LAYER_DEFS = ["
+  },
+  {
+    "file": "server/tomorrow/presentation/atlas.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/atlas.js",
+    "evidenceLine": 1,
+    "evidence": "import { businessDayKey } from '../businessDay.js';"
+  },
+  {
+    "file": "server/tomorrow/voiceHttp.js",
+    "layer": 5,
+    "responsibility": "// Compatibility for consumers constructing an HTTP handler with an explicit adapter.",
+    "evidenceLine": 2,
+    "evidence": "export { createVoiceHandler, trimLeadingSilence, voiceConfig } from './presentation/voice.js';"
+  },
+  {
+    "file": "server/tomorrow/voiceNotes.js",
+    "layer": 4,
+    "responsibility": "// Preserve the voice note API and stable ID helpers for existing callers.",
+    "evidenceLine": 2,
+    "evidence": "export {"
+  },
+  {
+    "file": "server/tomorrow/readModels/pushInputs.js",
+    "layer": 3,
+    "responsibility": "// A correction requires a current, successfully executed task with an eligible route.",
+    "evidenceLine": 1,
+    "evidence": "import { relationCostOf, relationCostNodes } from '../application/relationCost.js';"
+  },
+  {
+    "file": "server/tomorrow/automationDispatchJournal.js",
+    "layer": 3,
+    "responsibility": "// The candidate queue and automation receipt are separate stores. Freeze the intent on disk before // publishing and acknowledge the occurrence only after its candidate and route are known.",
+    "evidenceLine": 3,
+    "evidence": "import { isDeepStrictEqual } from 'node:util';"
+  },
+  {
+    "file": "server/tomorrow/readModels/briefInputs.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/readModels/briefInputs.js",
+    "evidenceLine": 1,
+    "evidence": "import { applyPrefsToDecision } from '../preferences.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/slowLoopSignals.js",
+    "layer": 3,
+    "responsibility": "Explicit module responsibility: server/tomorrow/readModels/slowLoopSignals.js",
+    "evidenceLine": 1,
+    "evidence": "import { SIGNAL_WINDOW_MS } from '../judge/feedbackSignals.js';"
+  },
+  {
+    "file": "server/tomorrow/application/memory.js",
+    "layer": 4,
+    "responsibility": "// Keep the owner and the fact store bound across validation, CAS and projection.",
+    "evidenceLine": 1,
+    "evidence": "import {setMemoryMode,refreshMemory} from '../readModels/memoryCommands.js';"
+  },
+  {
+    "file": "server/tomorrow/application/taskBriefs.js",
+    "layer": 4,
+    "responsibility": "// 方式：消费当前账号 Feed 的最终可呈现集合；不另建准入或门禁。 // 类型：只读批次投影，非通知投递。时间：读取时重判，以用户日历日标识本批。 // 权重：禁提/屏蔽/延期等沿用 Feed；批次不复活旧成员。",
+    "evidenceLine": 1,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/application/notificationScreen.js",
+    "layer": 4,
+    "responsibility": "// A pure preflight check for a notification. It must also work before an owner store is initialized.",
+    "evidenceLine": 1,
+    "evidence": "import { withBrake } from '../brake.js';"
+  },
+  {
+    "file": "server/tomorrow/presentation/dailyBriefs.js",
+    "layer": 5,
+    "responsibility": "// 任务标题：result.title 优先；回退 name / result.items[].what / description；都无 → ''（不编标题）。 // 身体状态归一：兼容 readDayState 的 values（bodyState:{value,at}）与直传 {bodyState:'…'}；空 → ''（不编）。 // 早报：今天 X 件事（标题列表，最多 3 条）+ 一句「慢慢来」；无任务 → 空字符串。",
+    "evidenceLine": 1,
+    "evidence": "import { truncate } from '../briefLadder.js';"
+  },
+  {
+    "file": "server/tomorrow/presentation/contrastRow.js",
+    "layer": 5,
+    "responsibility": "Explicit module responsibility: server/tomorrow/presentation/contrastRow.js",
+    "evidenceLine": 2,
+    "evidence": "import { selectForm } from '../briefForm.js';"
+  },
+  {
+    "file": "server/tomorrow/contracts/scenes.js",
+    "layer": "shared-contract",
+    "responsibility": "// 场景呈现变换（纯函数，零依赖，归 shared-contract）：B1a #38 规则版 //   work/home → 不变；commute + give_now → give_brief（只能读短）；rest + give_now → later（稍后再给） //   give_brief/later/skip 不被任何场景覆盖；非法/缺省 scene 不改变。",
+    "evidenceLine": 1,
+    "evidence": "export const SCENES = ['work', 'commute', 'home', 'rest'];"
+  },
+  {
+    "file": "server/tomorrow/contracts/capacity.js",
+    "layer": "shared-contract",
+    "responsibility": "// Public capacity vocabulary and copy shared by the note and applied-ladder response formats.",
+    "evidenceLine": 2,
+    "evidence": "export const CAPACITY_LEVELS = Object.freeze(['enough', 'tight', 'full']);"
+  },
+  {
+    "file": "server/tomorrow/contracts/memoryStrength.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared units and cutoff for read-time strength, resident injection and nightly refresh.",
+    "evidenceLine": 2,
+    "evidence": "export const DECAY_THRESHOLD = 0.5;"
+  },
+  {
+    "file": "server/tomorrow/readModels/relations.js",
+    "layer": 3,
+    "responsibility": "// 关系域读取模型（L3）：聚合关系图存储、事件记录与事件采集留痕。 // 事件采集属 L1，经判定层（judge/eventIngest）相邻转出。 // HTTP 入口只允许依赖应用服务（L4），不得直连本层。",
+    "evidenceLine": 4,
+    "evidence": "export { createRelationStore } from '../relationGraph.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/taboosAdmin.js",
+    "layer": 3,
+    "responsibility": "// 禁忌管理读取模型（L3）：聚合屏蔽规则（L2 判定）与禁忌事件留痕（L1，经 L2 转出）。",
+    "evidenceLine": 2,
+    "evidence": "export { createSuppressionStore } from '../suppression.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/insightCandidates.js",
+    "layer": 3,
+    "responsibility": "// 照见候选读取模型（L3）：聚合发现域规则（L2）与事件/候选/记忆存储（L3）。 // HTTP 入口只依赖应用服务（L4），本层向应用层转出候选发现与决策能力。",
+    "evidenceLine": 3,
+    "evidence": "export { findCandidates } from '../discovery/finder.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/extract.js",
+    "layer": 3,
+    "responsibility": "// 事实抽取读取模型（L3）：聚合抽取规则（L2）、锚点核查（L2）与待确认候选存储（L3）。",
+    "evidenceLine": 2,
+    "evidence": "export { extractFacts } from '../memoryExtract.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/capacity.js",
+    "layer": 3,
+    "responsibility": "// 容量/场景读取模型（L3）：聚合容量推断规则（L2）与场景存储（L3）。",
+    "evidenceLine": 2,
+    "evidence": "export { inferCapacity, capacityNoteOf, createCapacityLog } from '../capacityInfer.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/personSignals.js",
+    "layer": 3,
+    "responsibility": "// 人物信号读取模型（L3）：聚合人物档案/四我/权力压力规则（L2）与画像存储（L3）。",
+    "evidenceLine": 2,
+    "evidence": "export { createProfileStore } from '../personProfile.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/insights.js",
+    "layer": 3,
+    "responsibility": "// 照见读取模型（L3）：聚合事实回溯与风险护栏规则（L2）。",
+    "evidenceLine": 2,
+    "evidence": "export { buildFactRetrospective } from '../insightL1.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/signals.js",
+    "layer": 3,
+    "responsibility": "// 信号读取模型（L3）：聚合信号抽取基础能力（L1，经 L2 转出）与人物画像存储（L3）。",
+    "evidenceLine": 2,
+    "evidence": "export { extractSignals } from '../judge/signalRules.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/x9Ideas.js",
+    "layer": 3,
+    "responsibility": "// X9 灵感读取模型（L3）：模型生成能力属基础层（L1 lib/llm），经判定层（L2）转出。",
+    "evidenceLine": 2,
+    "evidence": "export { complete } from '../judge/modelAccess.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/capabilities.js",
+    "layer": 3,
+    "responsibility": "// 能力编目读取模型（L3）：能力注册表属基础能力层（L1），经判定层（L2）转出。",
+    "evidenceLine": 2,
+    "evidence": "export { listCapabilities, probeAll } from '../judge/capabilityCatalog.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/growth.js",
+    "layer": 3,
+    "responsibility": "// 养护/成长读取模型（L3）：聚合成长信号规则（L2）。",
+    "evidenceLine": 2,
+    "evidence": "export { growthSummaryOf } from '../growthSignals.js';"
+  },
+  {
+    "file": "server/tomorrow/readModels/hot.js",
+    "layer": 3,
+    "responsibility": "// 照见热度读取模型（L3）：聚合事件读取（L3）与事件归并键规则（L2）。",
+    "evidenceLine": 2,
+    "evidence": "export { listEventsFor } from '../discovery/eventReader.js';"
+  },
+  {
+    "file": "server/tomorrow/application/persistence.js",
+    "layer": 4,
+    "responsibility": "// 应用层持久化门面（L4）：HTTP 入口不得直连存储端口（server/store）与属主存储访问器 // （authn/ownerStore），统一经本门面取得；有领域语义的端点应逐步下沉为独立应用服务。",
+    "evidenceLine": 3,
+    "evidence": "export { store, jsonStore, sqliteStore } from '../../store/index.js';"
+  },
+  {
+    "file": "server/tomorrow/application/relations.js",
+    "layer": 4,
+    "responsibility": "// 关系域应用服务（L4）：关系图读写、解除关联与事件留痕；HTTP 入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { createRelationStore, cascadeDelete, recordRelationSaved } from '../readModels/relations.js';"
+  },
+  {
+    "file": "server/tomorrow/application/taboosAdmin.js",
+    "layer": 4,
+    "responsibility": "// 禁忌管理应用服务（L4）：归纳禁忌读口、屏蔽规则与事件留痕；入口不再直连反馈存储/屏蔽判定。",
+    "evidenceLine": 2,
+    "evidence": "export { defaultFeedbackStore } from '../feedback.js';"
+  },
+  {
+    "file": "server/tomorrow/application/insightCandidates.js",
+    "layer": 4,
+    "responsibility": "// 照见候选应用服务（L4）：候选发现/落库/决策与毕业闭环；入口只调本服务。 // Authorization precedes candidate mutation as well as the memory write.",
+    "evidenceLine": 2,
+    "evidence": "export {"
+  },
+  {
+    "file": "server/tomorrow/application/messages.js",
+    "layer": 4,
+    "responsibility": "// 消息会话应用服务（L4）：消息页读取与表情叠加；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messageStore.js';"
+  },
+  {
+    "file": "server/tomorrow/application/extract.js",
+    "layer": 4,
+    "responsibility": "// 事实抽取应用服务（L4）：抽取/锚点核查/待确认候选存取；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { extractFacts, anchorExtractMeta, addPending, listPending, removePending, withoutKnownFacts } from '../readModels/extract.js';"
+  },
+  {
+    "file": "server/tomorrow/application/capacity.js",
+    "layer": 4,
+    "responsibility": "// 容量与场景应用服务（L4）：容量推断、场景读写与台账；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { createSceneStore, SCENES, SCENE_LABEL, inferCapacity, capacityNoteOf, createCapacityLog } from '../readModels/capacity.js';"
+  },
+  {
+    "file": "server/tomorrow/application/fourSelf.js",
+    "layer": 4,
+    "responsibility": "// 四我应用服务（L4）：画像存储 + 四我规则；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { createProfileStore, fourSelfOf, selfProfile } from '../readModels/personSignals.js';"
+  },
+  {
+    "file": "server/tomorrow/application/powerPressure.js",
+    "layer": 4,
+    "responsibility": "// 权力-鼓励-压力应用服务（L4）：画像存储 + 八格规则；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { createProfileStore, powerPressureOf, ppProfile } from '../readModels/personSignals.js';"
+  },
+  {
+    "file": "server/tomorrow/application/insights.js",
+    "layer": 4,
+    "responsibility": "// 照见应用服务（L4）：事实回溯 + 风险护栏；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { buildFactRetrospective, applyInsightGuards } from '../readModels/insights.js';"
+  },
+  {
+    "file": "server/tomorrow/application/signals.js",
+    "layer": 4,
+    "responsibility": "// 信号应用服务（L4）：信号抽取 + 画像观测写入；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { extractSignals, createProfileStore } from '../readModels/signals.js';"
+  },
+  {
+    "file": "server/tomorrow/application/x9Ideas.js",
+    "layer": 4,
+    "responsibility": "// X9 灵感应用服务（L4）：模型生成 + 记忆/待办状态装配；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { complete } from '../readModels/x9Ideas.js';"
+  },
+  {
+    "file": "server/tomorrow/application/hot.js",
+    "layer": 4,
+    "responsibility": "// 照见热度应用服务（L4）：事件读取 + 热度聚合键；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { listEventsFor, eventGroupingKey } from '../readModels/hot.js';"
+  },
+  {
+    "file": "server/tomorrow/application/capabilities.js",
+    "layer": 4,
+    "responsibility": "// 能力编目应用服务（L4）：能力清单与探针；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { listCapabilities, probeAll, hasKey } from '../readModels/capabilities.js';"
+  },
+  {
+    "file": "server/tomorrow/application/usage.js",
+    "layer": 4,
+    "responsibility": "// 用量应用服务（L4）：用量账本汇总；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { usageSummary } from '../usageLedger.js';"
+  },
+  {
+    "file": "server/tomorrow/application/growth.js",
+    "layer": 4,
+    "responsibility": "// 养护/成长应用服务（L4）：成长信号汇总；入口只调本服务。",
+    "evidenceLine": 2,
+    "evidence": "export { growthSummaryOf } from '../readModels/growth.js';"
+  },
+  {
+    "file": "server/tomorrow/application/persona.js",
+    "layer": 4,
+    "responsibility": "// 人格应用服务（L4）：人格设定读写；入口只调本服务（存储门面见 persistence）。",
+    "evidenceLine": 2,
+    "evidence": "export { getPersona, setPersona } from '../persona.js';"
+  },
+  {
+    "file": "server/tomorrow/application/preferences.js",
+    "layer": 4,
+    "responsibility": "// 业务偏好应用服务（L4）：偏好读写的应用入口；HTTP 入口不再直连偏好存储（L3 preferences.js）。",
+    "evidenceLine": 2,
+    "evidence": "export { listPrefs, upsertPref, deletePref } from '../preferences.js';"
+  },
+  {
+    "file": "server/tomorrow/conversationRouter.js",
+    "layer": 2,
+    "responsibility": "// H1 主/旁对话归属判定（Muse 式）：显式指定 → 主题匹配 → 默认主对话；结果二次校验后回落 main。 // 冻结契约：server/tomorrow/ds-post-conv-router.test.mjs（勿改测试文件）。 // 纯判定：只读会话集合，不写盘、不追加消息、不改会话（消息落库由调用方 messageStore.append 负责）。",
+    "evidenceLine": 5,
+    "evidence": "import { MAIN_CONVERSATION, createConversationStore } from './messageStore.js';"
+  },
+  {
+    "file": "server/tomorrow/proactiveSpeak.js",
+    "layer": 2,
+    "responsibility": "// proactiveSpeak.js — A2 主动涌现式呈现（M3/O10）的评估层（纯判断：不写盘、不派发、不 bump 配额）。 // // 依据（冻结反例 ds-post-proactive.test.mjs 文件头契约）：",
+    "evidenceLine": 1,
+    "evidence": "import { relationCostOf } from './application/relationCost.js';"
+  },
+  {
+    "file": "server/tomorrow/fourHashes.js",
+    "layer": 3,
+    "responsibility": "// A5 · 四哈希统一留痕（2026-12-02） // 语义：数据改动留「内容 / 父版本 / 版本 / 审计」四类哈希，统一在本模块生成。 //   · contentHash 仅由 content 决定；parentHash 仅由 parentContent 决定（缺省/null = 创世哨兵，",
+    "evidenceLine": 10,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/conversationStore.js",
+    "layer": 3,
+    "responsibility": "// H2 主题侧边管理（Muse Spaces 式）：create / get / rename / archive / remove / list + 一句话主题摘要。 // 冻结契约：server/tomorrow/ds-post-conv-spaces.test.mjs（H2 的唯一验收口径）。 // 与 messageStore.js 的 H1 会话实体共用同一份 conversations.json 行格式与读写实现（单一真相）：",
+    "evidenceLine": 6,
+    "evidence": "import path from 'node:path';"
+  },
+  {
+    "file": "server/tomorrow/calendarRecording.js",
+    "layer": 4,
+    "responsibility": "// O9 · 日历录音（提醒 → 录音 → 对照）域 API（2026-12-02） // 语义：日历条目到点提醒时开启一段「录音会话」；finish 把录音保存为语音笔记并关联该日历条目 //       （calendarEntryId 为回放对照键）；list 是回放对照的唯一读口（只返回本 actor 的录音笔记）。",
+    "evidenceLine": 8,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/application/admin.js",
+    "layer": 4,
+    "responsibility": "// 删除用户（软删除）：status -> 'deleted'，撤销全部会话，写审计。 // 不允许删除自己；deleted 账号无法登录且不出现在默认列表（list 通过 status 过滤）。 // 软删账号 + 撤销会话 + 审计（deleteUser 与 purgeUser 共用；行为与冻结契约一致）。",
+    "evidenceLine": 1,
+    "evidence": "import {purgeAdditionalDomains,purgeSqlite} from './ownerPurge.js';"
+  },
+  {
+    "file": "app/api/tomorrow/proactive/ask/route.js",
+    "layer": 5,
+    "responsibility": "// P1 主动开口接线：POST /api/tomorrow/proactive/ask //   会话校验（ownerWriteSession：demo x-p5-session / authn 账号 cookie，同一入口）→ 调 evaluateProactive //   （L2 纯评估：候选 + O14 克制判定，不写盘、不派发、不 bump 配额）→ 返回评估 JSON。",
+    "evidenceLine": 9,
+    "evidence": "import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';"
+  },
+  {
+    "file": "server/tomorrow/intentRouter.js",
+    "layer": "shared-contract",
+    "responsibility": "// A-K7 规则意图路由：纯函数零依赖判定聊天输入意图（task/memory/document/chat，歧义 ask 反问）， // 被 chat/reply（L2 判定引导与工具开关）与聊天入口链消费——同 dueTime 归 shared-contract。",
+    "evidenceLine": 20,
+    "evidence": "const SAFE = (text) => String(text ?? '').trim().slice(0, 500);"
+  },
+  {
+    "file": "server/tomorrow/application/briefJobs.js",
+    "layer": 4,
+    "responsibility": "// 早晚简报定时任务（L4 最小闭环）——窗口判定/复用 composeBriefs 生成/幂等 lastRunDay。",
+    "evidenceLine": 10,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/evals/runner.mjs",
+    "layer": 2,
+    "responsibility": "// L4 offline evaluation runner: judge/classify eval sets, baseline/contrast reports.",
+    "evidenceLine": 5,
+    "evidence": "import { existsSync, readFileSync, writeFileSync } from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/judge/classify/labelProducer.js",
+    "layer": 2,
+    "responsibility": "// L2 label producer: chat+few-shot four-axis labels, bypass only, confidence+unknown.",
+    "evidenceLine": 8,
+    "evidence": "import { complete, CHAT_MODEL } from '../../../../lib/llm.js';"
+  },
+  {
+    "file": "server/tomorrow/application/trace.js",
+    "layer": 4,
+    "responsibility": "// L4 trace query: operationId to receipts/attempts/events chain.",
+    "evidenceLine": 4,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/heat.js",
+    "layer": "shared-contract",
+    "responsibility": "// ② heat registry + boost multiplier: in-process search-hit accounting, batch flush triggers, no I/O here.",
+    "evidenceLine": 8,
+    "evidence": "export const HEAT_DEFAULTS = Object.freeze({ flushAfterHits: 64, flushAfterMs: 60_000, boostWeight: 0.25 });"
+  },
+  {
+    "file": "server/tomorrow/memory/slots.js",
+    "layer": "shared-contract",
+    "responsibility": "// 记忆槽位（cc 2026-12-06）【shared-contract，纯函数零依赖】——同一件\"关于我\"的事只该有一个当前值。",
+    "evidenceLine": 6,
+    "evidence": "export const MEMORY_SLOTS = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/taskOpen.js",
+    "layer": "shared-contract",
+    "responsibility": "// 「这件事还没办完吗」的唯一口径（cc 2026-12-06 全链审计）【shared-contract，纯函数零依赖】。",
+    "evidenceLine": 4,
+    "evidence": "export const CLOSED_TASK = new Set(['done', 'completed', 'cancelled', 'canceled', 'archived', 'closed']);"
+  },
+  {
+    "file": "server/tomorrow/memory/fusion.js",
+    "layer": "shared-contract",
+    "responsibility": "// ⑤ RRF fusion: rank-only consumption, relation branch relevance, vector branch weight 0 (no embedding).",
+    "evidenceLine": 5,
+    "evidence": "export const RRF_K = 60;"
+  },
+  {
+    "file": "server/tomorrow/memory/confidence.js",
+    "layer": "shared-contract",
+    "responsibility": "// 18 confidence synthesis + archive essence: four-state base, event increments, decay to floor.",
+    "evidenceLine": 8,
+    "evidence": "export const CERTAINTY_BASE = Object.freeze({ stated: 0.5, confirmed: 0.9, inferred: 0.3, denied: 0 });"
+  },
+  {
+    "file": "server/tomorrow/businessDay.js",
+    "layer": "shared-contract",
+    "responsibility": "// L2 shared business-day (Beijing) key contract.",
+    "evidenceLine": 4,
+    "evidence": "const FORMATTERS = new Map();"
+  },
+  {
+    "file": "server/tomorrow/application/tckCards.js",
+    "layer": 4,
+    "responsibility": "应用服务：TCK 今日卡生成主流程（采集三源→分类→AI 选题→AI 写卡→卡包存储），批次、每日上限、并发互斥。",
+    "evidenceLine": 7,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/readModels/tckGeneration.js",
+    "layer": 3,
+    "responsibility": "读取模型：向应用服务转交判断层选题与受控模型入口（L4→L3→L2），不读写持久状态。",
+    "evidenceLine": 5,
+    "evidence": "import { selectCardTopics } from '../judge/cardTopics.js';"
+  },
+  {
+    "file": "server/tomorrow/application/tckPregen.js",
+    "layer": 4,
+    "responsibility": "应用服务：TCK 今日卡早/晚窗口定时预生成编排（近 3 天活跃者、同批幂等、逐人串行），生成仍走 tckCards。",
+    "evidenceLine": 7,
+    "evidence": "import { businessDayKey, businessTimeZone } from '../businessDay.js';"
+  },
+  {
+    "file": "server/tomorrow/askStore.js",
+    "layer": 3,
+    "responsibility": "// askStore.js —— QA 卡 v2 提问-答复记录存储（L3，QA-ANSWER-PROTOCOL-20261206 第三节）。",
+    "evidenceLine": 14,
+    "evidence": "export const ASKS_STORE_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/application/asks.js",
+    "layer": 4,
+    "responsibility": "// application/asks.js —— QA 卡 v2 答案回传编排（L4，QA-ANSWER-PROTOCOL-20261206 第四/五节）。",
+    "evidenceLine": 9,
+    "evidence": "export { qaCardV2Enabled };"
+  },
+  {
+    "file": "server/tomorrow/collect/facts/ask.js",
+    "layer": 4,
+    "responsibility": "// collect/facts/ask.js —— QA 卡 v2 提问-答复记录 → TCK 卡片素材（L4，QA-ANSWER-PROTOCOL-20261206 第五节 2）。",
+    "evidenceLine": 8,
+    "evidence": "export const ASK_FACT_SOURCE = 'ask';"
+  },
+  {
+    "file": "server/tomorrow/contracts/askCardV2.js",
+    "layer": "shared-contract",
+    "responsibility": "// contracts/askCardV2.js —— QA 卡 v2 提问结构的共享契约（shared-contract，QA-ANSWER-PROTOCOL-20261206 第二节/四）。",
+    "evidenceLine": 6,
+    "evidence": "export const QA_V2_VERSION = 2;"
+  },
+  {
+    "file": "server/tck/sources/index.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；补信息源三源（calendar/relations/voiceNotes）默认关（TCK_SOURCE_<NAME>=1 才进采集），开关全关与既有 3 源口径逐字一致。",
+    "evidenceLine": 22,
+    "evidence": "export const BASE_SOURCES = [conversation, memory, task];"
+  },
+  {
+    "file": "server/tck/sources/conversation.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 conversation（L4 采集刀）：读 messageStore/conversationStore（L3）投影最近问答；L4→L3 相邻。",
+    "evidenceLine": 13,
+    "evidence": "export const CONVERSATION_SOURCE = 'conversation';"
+  },
+  {
+    "file": "server/tck/sources/memory.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 memory（L4 采集刀）：memory.json 只读投影，仅依赖 node 内置；与各源同层。",
+    "evidenceLine": 9,
+    "evidence": "export const MEMORY_SOURCE = 'memory';"
+  },
+  {
+    "file": "server/tck/sources/task.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 task（L4 采集刀）：经 server/store（L3）惰性读任务投影；L4→L3 相邻。",
+    "evidenceLine": 5,
+    "evidence": "export const TASK_SOURCE = 'task';"
+  },
+  {
+    "file": "server/tck/sources/ask.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 ask（L4 采集刀）：包装 collect/facts/ask（L4）的 QA 卡 v2 提问-答复投影；同层。",
+    "evidenceLine": 6,
+    "evidence": "export const ASK_SOURCE = 'ask';"
+  },
+  {
+    "file": "server/tck/sources/contract.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源契约（预留，L4 采集刀）：对齐 Today connectorId/事件对象核心字段的素材校验、去重与连接器源工厂；只依赖 node 内置。",
+    "evidenceLine": 12,
+    "evidence": "import { createHash } from 'node:crypto';"
+  },
+  {
+    "file": "server/tck/store/index.mjs",
+    "layer": 3,
+    "responsibility": "// TCK 卡片包存储（L3 存储层，对照 server/store 的 L3 层号）：内容寻址 zip 落盘 + index.json 归属/配额；只依赖 fileLock/atomicJson（infrastructure）。",
+    "evidenceLine": 13,
+    "evidence": "export const TCK_STORE_VERSION = 1;"
+  },
+  {
+    "file": "server/tck/sources/calendar.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 calendar（L4 采集刀，⑦ 补信息源）：calendarStore（L3）只读投影日历条目；L4→L3 相邻。",
+    "evidenceLine": 9,
+    "evidence": "export const CALENDAR_SOURCE = 'calendar';"
+  },
+  {
+    "file": "server/tck/sources/relations.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 relations（L4 采集刀，⑦ 补信息源）：relationGraph（L3）只读投影人物关系边；L4→L3 相邻。",
+    "evidenceLine": 10,
+    "evidence": "export const RELATIONS_SOURCE = 'relations';"
+  },
+  {
+    "file": "server/tck/sources/voiceNotes.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 voiceNotes（L4 采集刀，⑦ 补信息源）：voiceNotes 门面（L4）只读投影语音速记；同层。",
+    "evidenceLine": 9,
+    "evidence": "export const VOICE_NOTES_SOURCE = 'voiceNotes';"
+  },
+  {
+    "file": "server/tomorrow/taskSalience.js",
+    "layer": "shared-contract",
+    "responsibility": "// 任务「还该不该提、该多重要」的唯一口径（cc 2026-12-06）【shared-contract，纯函数】。",
+    "evidenceLine": 19,
+    "evidence": "export const SALIENCE = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/application/cardTaskSync.js",
+    "layer": 4,
+    "responsibility": "// 卡片反馈 → 任务处置（cc 2026-12-06）【应用服务 L4】。",
+    "evidenceLine": 6,
+    "evidence": "import { changeTaskDisposition, changeTaskDueAt } from './tasks.js';"
+  },
+  {
+    "file": "server/tomorrow/chat/digest.js",
+    "layer": "shared-contract",
+    "responsibility": "// M1 对话压缩（cc 2026-12-06）：窗口外旧轮 → 「前情」摘要（纯规则、零模型、零 IO）。",
+    "evidenceLine": 9,
+    "evidence": "export const DIGEST_MAX_CHARS = 600;"
+  },
+  {
+    "file": "server/tomorrow/application/explicitMemory.js",
+    "layer": 4,
+    "responsibility": "// 明说「记住 X」→ 当场写入记忆并回执「记忆已更新：X」（cc 2026-12-06，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 13,
+    "evidence": "export function explicitMemoryText(text) {"
+  },
+  {
+    "file": "server/tomorrow/application/agentCommitments.js",
+    "layer": 4,
+    "responsibility": "// 双向记忆·它自己答应过的事（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 21,
+    "evidence": "export function commitmentFrom(userText, replyText) {"
+  },
+  {
+    "file": "server/tomorrow/application/nightlyInference.js",
+    "layer": 4,
+    "responsibility": "// 夜间\"我猜的\"推断：用户点「对 / 不对」（cc 2026-12-07，按 Today 原版）【应用服务 L4】。",
+    "evidenceLine": 19,
+    "evidence": "export function resolveInference(actor, factId, verdict, { store = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/readModels/pushJudge.js",
+    "layer": 3,
+    "responsibility": "// pushJudge.js —— 推送接 L1 判断层（judge/decide）的观察期读取模型 + 影子日志。",
+    "evidenceLine": 47,
+    "evidence": "export function pushJudgeDryRunEnabled(env = process.env) {"
+  },
+  {
+    "file": "server/tomorrow/memory/episodes.js",
+    "layer": 3,
+    "responsibility": "// S2-② 情景记忆（cc 2026-12-07，对标 Today「记得你哪天说过什么」；思路取自 Graphiti 的 episode 层 + Mem0 多信号召回）。",
+    "evidenceLine": 19,
+    "evidence": "export const EPISODE_LIMIT = 16;"
+  },
+  {
+    "file": "server/tomorrow/relativeDayNote.js",
+    "layer": "shared-contract",
+    "responsibility": "// 相对日期注释（cc 2026-12-07，R1 记忆基准交叉验证）【shared-contract，纯函数，只依赖 Intl】。",
+    "evidenceLine": 26,
+    "evidence": "export function resolveRelativeDays(text, saidAtMs, zone = 'Asia/Shanghai') {"
+  },
+  {
+    "file": "server/tomorrow/memory/outdated.js",
+    "layer": "shared-contract",
+    "responsibility": "M1 事实层对账纯函数：挑可被取代的事实、拼提示词、只认清单内编号（模型调用在 chat/admission 经 modelAccess）",
+    "evidenceLine": 6,
+    "evidence": "const MAX_FACTS = 40;"
+  },
+  {
+    "file": "server/tomorrow/memory/gloss.js",
+    "layer": "shared-contract",
+    "responsibility": "M2 原话检索注纯函数：判断要不要写注、拼提示词、解析截断（模型调用在 chat/admission 经 modelAccess，结果只进情景记忆索引）",
+    "evidenceLine": 10,
+    "evidence": "const MAX_RECENT = 8;"
+  },
+  {
+    "file": "server/tomorrow/memory/summary.js",
+    "layer": "shared-contract",
+    "responsibility": "M3 画像纯函数：挑进画像的事实、拼提示词、只认清单内编号且每段要有依据",
+    "evidenceLine": 7,
+    "evidence": "export const SUMMARY_PROFILE_ID = 'memory-summary';"
+  },
+  {
+    "file": "server/tomorrow/application/memorySummary.js",
+    "layer": 4,
+    "responsibility": "M3 画像应用层门面：HTTP 适配器经此取画像，实现委托 memory/summaryService",
+    "evidenceLine": 2,
+    "evidence": "export { ensureSummary, readSummary } from '../memory/summaryService.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/summaryService.js",
+    "layer": 3,
+    "responsibility": "M3 画像服务：读画像并按依据指纹判新旧、按需后台重写（单飞）、经 saveProfile 版本 CAS 落盘",
+    "evidenceLine": 10,
+    "evidence": "const REWRITE_GAP_MS = 10 * 60e3;"
+  }
+]

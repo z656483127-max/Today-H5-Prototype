@@ -1,0 +1,65 @@
+(node:39828) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ review regression negated-small (2.765ms)
+✔ review regression explicit-wins (0.1816ms)
+✔ review regression invalid-evidence (0.2735ms)
+✔ review regression no-content-hash (0.1943ms)
+✔ review regression future-is-not-history (0.2247ms)
+✔ review regression partial-history-not-first-seen (0.11ms)
+✔ all features use one explicit clock including epoch zero and expiry equality (0.6635ms)
+✔ identical snapshot ignores wall clock completely (1.1939ms)
+✔ evidence validates records and freshness; identical assertions do not conflict (0.2724ms)
+✔ stance conflicts and quoted third-party opinion remain unknown (0.3765ms)
+✔ novelty sorts ISO timestamps, validates coverage and requires comparison hashes (0.3043ms)
+✔ fingerprint binds feature dependencies and canonical key ordering (0.427ms)
+✔ real task adapter reads saved evidence and rejects cross-owner records (15.0333ms)
+✔ bad gap records never authorize actionability (0.1611ms)
+✔ metrics report both-wrong, improvements, regressions and form changes independently (0.6635ms)
+✔ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.3043ms)
+✔ simulator supports form-only changes but respects snapshot gates and unknown (0.2213ms)
+✔ legacy 31 cases and expected labels remain byte-frozen (0.3315ms)
+✔ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (368.6993ms)
+✔ missing comparison clock is rejected instead of borrowing wall time (0.2147ms)
+✔ snapshot rejects evidence explicitly attributed to another owner (0.4267ms)
+✔ negative importance wording and explicit conflicts do not become positive (0.1195ms)
+✔ real snapshot report is independent of wall time even with relative saved items (1.8206ms)
+✔ adapter preserves original quote/ref alignment when earlier quote entries are invalid (0.4237ms)
+✔ simulation cannot mutate caller snapshot or features through callback arguments (0.1435ms)
+✔ explicit snapshot timezone mismatch is rejected rather than silently changing relative-time semantics (0.2461ms)
+✖ expired conflicting claims are not consumed as a current conflict judgment (0.8784ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 26
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 493.7168
+
+✖ failing tests:
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:123:1
+✖ expired conflicting claims are not consumed as a current conflict judgment (0.8784ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'conflicting'
+  - 'to_verify'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:125:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'conflicting',
+    expected: 'to_verify',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

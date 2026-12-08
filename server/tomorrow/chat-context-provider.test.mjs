@@ -18,6 +18,8 @@ Object.assign(process.env, {
   TOMORROW_DEMO_ACTOR:actor, P5_SESSION_SECRET:'local-context-test', TOMORROW_DEMO_SESSION:'1',
   SCHEDULER_ENABLED:'0', REAL_MODEL_ENABLED:'1', TOMORROW_EXTRACT_MODEL:'0',
   DEEPSEEK_BASE_URL:'https://provider.invalid', DEEPSEEK_API_KEY:'sk-c5-stub',
+  // S1 扩容后默认窗口 200k；本文件验的是"预算紧时 full→lean→none 的降级契约"，钉回小窗口来验（cc 2026-12-07）
+  TOMORROW_CHAT_CONTEXT_WINDOW:'16000',
 });
 const hook = registerHooks({
   resolve(specifier, context, next) {
@@ -40,10 +42,10 @@ after(() => hook.deregister());
 const { issueSession } = await import('../p5/auth.js');
 const { createMessageStore } = await import('./messageStore.js');
 const { createSuppressionStore } = await import('./suppression.js');
-const { computeBudget, estimateTokensFromBytes } = await import('../ports/contextBudget.js');
+const { chatBudget, estimateTextTokens } = await import('../ports/contextBudget.js');
 const { POST } = await import('../../app/api/chat/route.js');
 const token = issueSession(actor);
-const { inputBudget, maxOutput } = computeBudget();
+const { inputBudget, maxOutput } = chatBudget();
 const ownHit = '【命中末尾记号】';
 const facts = [
   { actor, factId:'f-own', version:1, scope:'global', expiresAt:null, certainty:'inferred', domain:'合同',
@@ -127,8 +129,8 @@ test('供应商分块边界不改变正文，SSE、落盘和重放逐字一致',
   assert.equal(calls.length, 6);
 });
 function budgetOf(body) {
-  const messageCost = body.messages.reduce((n,m) => n+estimateTokensFromBytes(Buffer.byteLength(m.content)),0);
-  return messageCost+(body.tools ? estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(body.tools))) : 0);
+  const messageCost = body.messages.reduce((n,m) => n+estimateTextTokens(m.content),0);
+  return messageCost+(body.tools ? estimateTextTokens(JSON.stringify(body.tools)) : 0);
 }
 
 test('实际供应商请求：预算足走 full，按需正文有证据并排除其他账号和 denied',async t => {
@@ -210,10 +212,11 @@ test('旧工具链的后续流式请求也保留最新提问、只用一条 syst
   assert.ok(event(events,'turn.completed'));
 });
 
+// 跟进流去掉「[工具名]」前缀后每条结果变短（cc 2026-12-07），800 条不再超预算，改 1600 条保持「超预算」这一前提
 test('工具结果超过第二次请求预算时，只返回显式失败，不产生助手消息',async t => {
   seedMemories();
   const calls = capture(t,() => Response.json({
-    choices:[{message:{tool_calls:Array.from({length:800},()=>({function:{name:'task_create',arguments:'{}'}}))}}],
+    choices:[{message:{tool_calls:Array.from({length:1600},()=>({function:{name:'task_create',arguments:'{}'}}))}}],
   }));
   const events = await submit('context-tools-overflow','预算拒绝', {noTools:false});
   assert.equal(calls.length,1);
@@ -417,7 +420,8 @@ test('long task context recovers answered fields beyond the model history window
   const system = calls.at(-1).messages[0].content;
   assert.match(system, /谁负责推进/u);
   assert.doesNotMatch(system, /什么样才算合格|最后由谁验收/u);
-  assert.equal(calls.at(-1).messages.some(message => message.content === '把客厅装一下吧'), false);
+  // S1 扩容（对标 Today 整段会话进窗口）：16 条短消息现在整段在窗口里（此前只取最近 11 条，第 1 句落在窗口外）
+  assert.equal(calls.at(-1).messages.some(message => message.content === '把客厅装一下吧'), true);
 });
 
 test('returning to A recovers its answers without sending B history', async t => {

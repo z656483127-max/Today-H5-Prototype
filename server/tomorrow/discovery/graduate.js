@@ -1,3 +1,4 @@
+import {requireMemoryEdit} from '../readModels/memoryAuthorization.js';
 // 照见候选「毕业闭环」期三：毕业候选 + 更正候选记忆。
 // graduateCandidate：store.decideCandidate(graduate) → 把「照见候选：<candidateId>」的 inferred 记忆更正为 confirmed。
 // 红线：候选是推断，不自动写新记忆——只更正已有的候选记忆；仅当 PATCH 拿不到旧版（not_found/conflict）时才退而
@@ -31,6 +32,7 @@ export function upgradeCandidateMemory(facts, candidateId) {
 // store 可注入（测试用）；缺省用 candidateStore.decideCandidate。
 export function graduateCandidate({ actor, candidateId, store } = {}) {
   if (!actor || !candidateId) return { ok: false, error: 'invalid input' };
+  const denied=requireMemoryEdit(actor);if(denied)return denied;
   try {
     const decide = store && typeof store.decideCandidate === 'function' ? store.decideCandidate : decideCandidate;
     const decided = decide({ actor, candidateId, decision: 'graduate' });

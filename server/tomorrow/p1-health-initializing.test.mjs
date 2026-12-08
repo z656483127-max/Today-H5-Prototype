@@ -40,11 +40,19 @@ test('release detail is session protected and returns only version and the three
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /no-store/u);
   const data = await response.json();
-  assert.deepEqual(data, { version: 'cdef873', flags: {
-    TOMORROW_CHAT_RULE_CLARIFICATIONS: true,
-    TOMORROW_CHAT_LONG_TASK_CONTEXT: false,
-    TOMORROW_CHAT_NATIVE_STREAM: true,
-  } });
+  // 接缝④：release 载荷扩展为 7 开关 + storage + scheduling（字段级断言，密钥只报是否配置）
+  assert.equal(data.version, 'cdef873');
+  assert.equal(data.flags.TOMORROW_CHAT_RULE_CLARIFICATIONS, true);
+  assert.equal(data.flags.TOMORROW_CHAT_LONG_TASK_CONTEXT, false);
+  assert.equal(data.flags.TOMORROW_CHAT_NATIVE_STREAM, true);
+  assert.equal(typeof data.flags.FEED_BATCHES, 'boolean');
+  assert.equal(typeof data.flags.CARD_SCHEMA_V2, 'boolean');
+  assert.equal(typeof data.flags.MANAGE_BYPASS, 'boolean');
+  assert.equal(typeof data.flags.JUDGE_IMPORTANCE_V2, 'boolean');
+  assert.equal(typeof data.storage.backend, 'string');
+  assert.equal(typeof data.storage.feedBatchesCursorSecret, 'boolean');
+  assert.equal(typeof data.scheduling.schedulerEnabled, 'boolean');
+  assert.equal(typeof data.scheduling.manageRecoveryPolling, 'boolean');
   process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = '1';
   assert.equal((await (await GET(request())).json()).flags.TOMORROW_CHAT_LONG_TASK_CONTEXT, true);
 });

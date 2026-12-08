@@ -4,8 +4,9 @@
 //   guardian token 走全量账号；会话 cookie 走本账号。
 import { NextResponse } from 'next/server';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
-import { evaluateProactive } from '@/server/tomorrow/proactiveSpeak';
-import { enqueueProactive } from '@/server/tomorrow/proactiveQueue';
+import { evaluateProactive } from '@/server/tomorrow/application/proactiveGateway';
+import { enqueueProactive } from '@/server/tomorrow/application/proactiveGateway';
+import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ async function listActors() {
     for (const a of pushActors() || []) if (a) actors.add(a);
   } catch (_) { /* 推送订阅不可读时退化 */ }
   try {
-    const { createSceneStore } = await import('@/server/tomorrow/sceneContext');
+    const { createSceneStore } = await import('@/server/tomorrow/application/proactiveGateway');
     const store = createSceneStore();
     if (typeof store.listActors === 'function') {
       for (const a of store.listActors() || []) if (a) actors.add(a);
@@ -32,7 +33,7 @@ async function listActors() {
   } catch (_) { /* 场景库不可读时退化 */ }
   if (!actors.size) {
     try {
-      const { defaultFeedbackStore } = await import('@/server/tomorrow/feedback');
+      const { defaultFeedbackStore } = await import('@/server/tomorrow/application/proactiveGateway');
       const snap = defaultFeedbackStore().fresh();
       for (const f of (snap && snap.feedbacks) || []) if (f && f.actor) actors.add(f.actor);
     } catch (_) { /* 反馈库不可读时退化 */ }
@@ -49,11 +50,12 @@ export async function POST(request) {
     actor = session.actor;
   }
   let now = Date.now();
-  try {
-    const text = await request.text();
-    const body = text ? JSON.parse(text) : {};
-    if (typeof body.now === 'number' && Number.isFinite(body.now)) now = body.now;
-  } catch (_) { /* 无 body 用墙钟 */ }
+  // ② 裸读收口（DSH 任务② 第二轮）：统一 parseJsonObject，流式计数 413/非法 JSON 400/非对象 400；
+  // optional：空请求体放行，照旧走墙钟默认（心跳定时器不带体）。
+  const parsed = await parseJsonObject(request, { optional: true });
+  if (!parsed.ok) return Response.json(parsed.error, { status: parsed.status });
+  const { body } = parsed;
+  if (typeof body.now === 'number' && Number.isFinite(body.now)) now = body.now;
 
   const actors = guardian ? await listActors() : [actor];
   const results = [];

@@ -1,0 +1,424 @@
+(node:41708) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✖ review regression negated-small (2.9395ms)
+✖ review regression explicit-wins (0.3062ms)
+✖ review regression invalid-evidence (0.2422ms)
+✖ review regression no-content-hash (0.2177ms)
+✖ review regression future-is-not-history (0.1706ms)
+✖ review regression partial-history-not-first-seen (0.193ms)
+✖ all features use one explicit clock including epoch zero and expiry equality (0.2218ms)
+✖ identical snapshot ignores wall clock completely (1.4199ms)
+✖ evidence validates records and freshness; identical assertions do not conflict (0.2616ms)
+✖ stance conflicts and quoted third-party opinion remain unknown (0.2233ms)
+✔ novelty sorts ISO timestamps, validates coverage and requires comparison hashes (0.2574ms)
+✖ fingerprint binds feature dependencies and canonical key ordering (0.2749ms)
+✖ real task adapter reads saved evidence and rejects cross-owner records (0.687ms)
+✖ bad gap records never authorize actionability (0.1349ms)
+✖ metrics report both-wrong, improvements, regressions and form changes independently (0.3572ms)
+✖ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.1475ms)
+✖ simulator supports form-only changes but respects snapshot gates and unknown (0.1672ms)
+✔ legacy 31 cases and expected labels remain byte-frozen (0.2718ms)
+✖ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (95.921ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 2
+ℹ fail 17
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 187.9681
+
+✖ failing tests:
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression negated-small (2.9395ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'not_important'
+  - 'important'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'not_important',
+    expected: 'important',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression explicit-wins (0.3062ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'not_important'
+  - 'important'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'not_important',
+    expected: 'important',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression invalid-evidence (0.2422ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'provided'
+  - 'missing'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'provided',
+    expected: 'missing',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression no-content-hash (0.2177ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'duplicate'
+  - 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'duplicate',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression future-is-not-history (0.1706ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'duplicate'
+  - 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'duplicate',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:16:30
+✖ review regression partial-history-not-first-seen (0.193ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'first_seen'
+  - 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:16:72)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'first_seen',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:17:1
+✖ all features use one explicit clock including epoch zero and expiry equality (0.2218ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'to_verify'
+  - 'provided'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:19:106)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'to_verify',
+    expected: 'provided',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:24:1
+✖ identical snapshot ignores wall clock completely (1.4199ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  ... Skipped lines
+
+    {
+      bindings: {
+        basis: 'rule',
+        evaluatedAt: '2026-12-05T10:00:00.000Z',
+        inputFingerprint: '0bd2fa4319b1ca0d',
+  ...
+          basis: [
+  +         'all_stale'
+  -         'fresh_evidence'
+          ],
+  +       value: 'to_verify'
+  -       value: 'provided'
+        },
+        importance: {
+          basis: [],
+          evidenceRef: [],
+          value: 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:26:114)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { features: { importance: [Object], urgency: [Object], novelty: [Object], actionability: [Object], evidenceStatus: [Object] }, bindings: { basis: 'rule', inputFingerprint: '0bd2fa4319b1ca0d', ruleVersion: 'features.v1', evaluatedAt: '2026-12-05T10:00:00.000Z', validUntil: null } },
+    expected: { features: { importance: [Object], urgency: [Object], novelty: [Object], actionability: [Object], evidenceStatus: [Object] }, bindings: { basis: 'rule', inputFingerprint: '0bd2fa4319b1ca0d', ruleVersion: 'features.v1', evaluatedAt: '2026-12-05T10:00:00.000Z', validUntil: null } },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:28:1
+✖ evidence validates records and freshness; identical assertions do not conflict (0.2616ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'provided'
+  - 'to_verify'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:31:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'provided',
+    expected: 'to_verify',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:33:1
+✖ stance conflicts and quoted third-party opinion remain unknown (0.2233ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'not_important'
+  - 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:34:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'not_important',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:43:1
+✖ fingerprint binds feature dependencies and canonical key ordering (0.2749ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+
+  'e6be94628385af36'
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:45:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'e6be94628385af36',
+    expected: 'e6be94628385af36',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:50:1
+✖ real task adapter reads saved evidence and rejects cross-owner records (0.687ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'missing'
+  - 'provided'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:52:70)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'missing',
+    expected: 'provided',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:56:1
+✖ bad gap records never authorize actionability (0.1349ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'actionable'
+  - 'unknown'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:57:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'actionable',
+    expected: 'unknown',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:60:1
+✖ metrics report both-wrong, improvements, regressions and form changes independently (0.3572ms)
+  TypeError: Cannot read properties of undefined (reading 'errors')
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:64:26)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:66:1
+✖ metrics retain new, missing, unlabeled and label-only samples without silent hiding (0.1475ms)
+  TypeError: Cannot read properties of undefined (reading 'added')
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:68:25)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7)
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:72:1
+✖ simulator supports form-only changes but respects snapshot gates and unknown (0.1672ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  'full' !== 'one'
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:74:9)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'full',
+    expected: 'one',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at server\tomorrow\judge\features\evaluation-foundation.test.mjs:81:1
+✖ actual CLI creates deterministic report, defaults off, rejects unsafe output/overwrite (95.921ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+    assert.ok(fs.existsSync(out))
+
+      at TestContext.<anonymous> (file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/evaluation-foundation.test.mjs:87:86)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

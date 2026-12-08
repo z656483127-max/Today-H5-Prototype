@@ -115,6 +115,8 @@ export async function POST(request) {
 
   const result = await loginAccount({ username: account, password });
   if (!result.ok) {
+    // 防爆破只计失败尝试：成功登录不占额度（成功操作配额/模型计费各自独立结算）。
+    limiter.recordFailure(loginClientIp(request), account);
     // 用户页把"账号不存在/密码错"合并展示；保留具体码供前排障
     const code = result.code === 'authn.account_suspended' ? 'ACCOUNT_SUSPENDED'
       : result.code === 'authn.rate_limited' ? 'TOO_MANY_ATTEMPTS'

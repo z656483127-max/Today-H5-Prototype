@@ -8,20 +8,36 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 //   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
 //   P1 推送到期判据：dueAt 到期窗口任务进候选（duePushTargets，与 proactiveSpeak TRIGGER_DUE 同一窗口口径），
 //     到期候选优先；delivery_unconfirmed 预占由 pushService 超时释放（30 分钟/当日重试一次）。
+//   P1-b 刚点过「延后」不推：任务页「延后」写 disposition='deferred'，taskSalience 在 1 小时内判 phase='snoozed'
+//     （SALIENCE.SNOOZE_MS，与任务页文案「1 小时后」一致）；duePushTargets 与 guardianTick 发送前复验都排除，
+//     1 小时窗口过后自动重新进候选。没有独立的 snooze/snoozedUntil 字段，唯一口径就是 taskSalience 的 phase。
 //   P1 同轮统一时钟：tick 内复验/判定/预占时龄一律用 nowMs，不混读墙钟。
+//   M1 观察期（2026-12-07）：PUSH_JUDGE_DRYRUN 默认开 → 候选逐条跑 L1 判断层 decideTask，
+//     把「推/不推 + reasonCode」写 C:\todaycap\push-dryrun\<本地日期>.jsonl，但不 claim 不投递；
+//     显式 PUSH_JUDGE_DRYRUN=0 才走原有真推路径。观察期数据用于算与 Today 9 态一致率（M2）。
 // 不装依赖、不开进程内定时器：调度由 custom server（demo-acceptance/server.js）每 5 分钟 HTTP tick。
 import fs from 'node:fs';
 import { withAuthDatabase } from './authn/store.js';
 import { createPushService, pushStorePath, taskNotificationUrl } from './pushService.js';
 import { readPushCandidates, recheckPushCandidate } from './pushCandidates.js';
 import { storeForOwner } from './authn/ownerStore.js';
+import { isOpenTask } from './taskOpen.js';
+import { taskSalience } from './taskSalience.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
+import {
+  appendPushDryRunRecord, buildPushDryRunRecord, buildPushDryRunTickRecord, buildPushJudgeContext,
+  judgePushCandidate, pushDryRunLogPath, pushJudgeDryRunEnabled, readPushDryRunSeen,
+} from './readModels/pushJudge.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
 const MIN_INTERVAL_MS = 90 * 60 * 1000; // M09：推送间隔下限 90 分钟（4次/6h 舒适上限的最小实现）
+// 用户自己要的到点提醒（dueAt 到期窗口）≠ 主动开口：不受 G8 上限 / G7 打扰感 / defer9 / M09 间隔这些
+// 「防打扰」闸约束（cc 2026-12-06 链路审计：8:00、8:30 两条提醒，第二条被 90 分钟间隔压到窗口外 → 永久丢失）。
+// 仍受：同意开关、订阅、屏蔽链/暂停（recheck hold）、已完成、同日去重；另设一个宽松的单日安全上限防异常刷屏。
+const DUE_DAILY_CAP = 30;
 
 // nightly 显式选项且启用认证时，以有效账号为复盘主体；推送默认口径不变。
 // 旧演示模式保留订阅列表；guardianTick 仍独立检查推送同意和订阅。
@@ -84,6 +100,16 @@ export function defer9Check({ now = new Date(), prefs = [] } = {}) {
   return { deferUntilNext9: evaluateCondition({ actor: 'scheduler', condition: 'push.before-nine', now: nowMs }).satisfied, next9Ms: today9 };
 }
 
+// P1-b 刚点过「延后」的 1 小时内不推（DSH 任务①，2026-12-06）：任务页「延后」= disposition 'deferred'，
+// taskSalience 从最后一次改动（updatedAt，store 每次处置写入都会刷新）起算 1 小时内判 phase='snoozed'。
+// 这里不复制一套时间判断，直接复用同一口径（taskSalience）；disposition 前置短路只是省掉全量任务的文本分类。
+// 没有独立 snooze/snoozedUntil/snoozeAt 字段：phase==='snoozed' 是派生态，来源见 taskSalience.js SNOOZE_MS。
+export function isSnoozedTask(task, now = Date.now()) {
+  if (!task || typeof task !== 'object' || task.disposition !== 'deferred') return false;
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+  return taskSalience(task, { now: nowMs }).phase === 'snoozed';
+}
+
 // P1 推送到期判据：dueAt 到期窗口（now ∈ [dueAt, dueAt+60min]，与 conditionEngine 'proactive.due'、
 // proactiveSpeak TRIGGER_DUE 同一口径）内的任务进候选。recent-first 候选读取（openPushReview 上限 100）
 // 会漏掉窗口内老任务，本判据补上。只读任务域，读失败 fail-closed 返回空（不阻 tick；候选读取失败
@@ -99,7 +125,10 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
     if (!Array.isArray(tasks)) return [];
     for (const task of tasks) {
       if (!task || typeof task !== 'object' || typeof task.id !== 'string' || !task.id.trim()) continue;
-      if (task.disposition === 'done') continue;
+      // ④「办完没有」统一用 isOpenTask（未办完=开放任务）：已完成/已取消/已归档/后台作业跑完都不再推
+      if (!isOpenTask(task)) continue;
+      // 刚点过「延后」的 1 小时内不推（phase==='snoozed'）：点了延后，到点也不该催
+      if (isSnoozedTask(task, nowMs)) continue;
       const dueAt = Number(task.dueAt);
       if (!Number.isFinite(dueAt)) continue;
       if (evaluateCondition({ actor: 'scheduler', condition: 'proactive.due', ctx: { dueAt }, now: nowMs }).satisfied) {
@@ -113,9 +142,126 @@ export function duePushTargets({ actor, now = Date.now() } = {}) {
   return rows;
 }
 
+export function notificationBody(task, dueEntry) {
+  const name = String((task && (task.name || task.title)) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!name) return dueEntry ? '你设的提醒到点了' : '有件事想跟你说一下';
+  return dueEntry ? '到点了：' + name : '想提醒你一下：' + name;
+}
+
+// M1 观察期（影子模式）：把「原推送路径此刻会不会发」与「L1 判断层怎么判」都记进影子日志，但**不发送**。
+//   · pipeline.wouldAttempt：只读复演真实循环的发送前闸（复验 hold / 同日去重 / 已闭合 / 延后 1h），
+//     不 claimGuardianDelivery、不 deliver、不写 deliveredToday —— 观察期不能有投递副作用；
+//   · judge / pushState / reasonCode：judge/decide.decideTask 的裁决（推/不推按 Today 9 态口径归一）；
+//   · 同一天同一 actor+taskId 只记一条：dry-run 不 claim 投递额度，不能靠投递账本去重，改为读当天日志去重；
+//   · 日志写失败不阻塞 tick（汇总进 dryRunLog.writeErrors，由调用方/报表如实暴露）。
+async function observePushTick({ actor, env, nowMs, delivered, interrupted, deliveryState, pushService, candidates, gated }) {
+  const decisions = { push: 0, no_delivery: 0, deferred_dnd: 0, suppressed: 0, unknown: 0 };
+  const seenRead = readPushDryRunSeen({ env, nowMs, actor });
+  const seen = seenRead.ok ? seenRead.keys : new Set();
+  const observed = [];
+  const skipped = [...candidates.held, ...candidates.deduped.map((taskId) => ({ taskId, reason: 'dedup' }))];
+  let logged = 0;
+  let dedupedObservations = 0;
+  let writeErrors = 0;
+  let lastWriteError = null;
+
+  const context = buildPushJudgeContext({ actor, now: nowMs, env });
+  const judgeContextError = context.ok ? null : { code: context.code || 'push_judge.context_error', message: context.message || '判断上下文不可用' };
+
+  for (const entry of candidates.entries) {
+    const taskId = entry.taskId;
+    let task = null;
+    let taskReadError = false;
+    try { task = storeForOwner(actor).tasks.get(taskId); } catch { taskReadError = true; }
+
+    // 只读复演真推循环的发送前闸（顺序与下面真推路径一致，但不产生任何写入）。
+    let blocked = null;
+    if (taskReadError) blocked = { code: 'storage_error', reason: '无法核对任务最新处置' };
+    else {
+      const current = recheckPushCandidate({ actor, taskId, now: Date.now() });
+      if (!current.ok) blocked = { code: current.code || 'storage_error', reason: current.message || '无法复验候选' };
+      else if (current.hold) blocked = { code: current.code || 'hold', reason: current.reason || '' };
+      else {
+        const dedupKey = pushService.dedupKeyOf({ actor, taskId, nowMs });
+        if (deliveryState.sentKeys.has(dedupKey)) blocked = { code: 'dedup', reason: '这个任务今天已经推送过' };
+        else if (!task || !isOpenTask(task)) blocked = { code: task ? 'task_done' : 'candidate_ineligible', reason: task ? '这条任务已办完或已取消，停止提醒' : '任务已不在当前账号范围，本次不发送' };
+        else if (isSnoozedTask(task, Date.now())) blocked = { code: 'user_deferred', reason: '刚点了延后（1 小时内不推），到点提醒也先压着' };
+      }
+    }
+    const pipeline = { wouldAttempt: !blocked, blockedBy: blocked ? blocked.code : null, reason: blocked ? blocked.reason : null };
+
+    const judge = context.ok
+      ? judgePushCandidate({ ctx: context.ctx, task })
+      : { ok: false, code: judgeContextError.code, message: judgeContextError.message };
+    const judgeError = judge.ok ? null : { code: judge.code || 'push_judge.error', message: judge.message || '' };
+    const record = buildPushDryRunRecord({
+      actor, nowMs, taskId,
+      taskName: task ? (task.name || task.title || '') : '',
+      dueAt: task ? task.dueAt : null,
+      dueEntry: entry.dueEntry === true,
+      judge, judgeError, pipeline,
+    });
+    if (Object.hasOwn(decisions, record.pushState)) decisions[record.pushState] += 1;
+    else decisions.unknown += 1;
+
+    const seenKey = actor + '\u0000' + taskId;
+    const duplicate = seen.has(seenKey);
+    let appended = { ok: true, skipped: true };
+    if (!duplicate) {
+      appended = appendPushDryRunRecord({ env, nowMs, record });
+      if (appended.ok) { seen.add(seenKey); logged += 1; }
+      else { writeErrors += 1; lastWriteError = appended.error; }
+    } else dedupedObservations += 1;
+    observed.push({
+      taskId, pushState: record.pushState, wouldPush: record.wouldPush, reasonCode: record.reasonCode,
+      duplicate, logged: duplicate ? false : appended.ok === true,
+      pipelineWouldAttempt: pipeline.wouldAttempt, pipelineBlockedBy: pipeline.blockedBy,
+    });
+  }
+
+  const logPath = pushDryRunLogPath({ env, nowMs });
+  // 风险 d（cc/DSH T1 2026-12-07）：routed 模式下 pushGuardian 里 due=[]，到点判据整体旁路；
+  // 观察期必须在 tick 汇总里显式标注覆盖口径，M2 才能把"没看到到点候选"与"判断层不给"分开。
+  const routeMode = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? 'routed' : 'legacy';
+  const tickRecord = buildPushDryRunTickRecord({
+    actor, nowMs,
+    gate: gated ? (gated.skipped || null) : null,
+    entries: candidates.entries.length,
+    held: candidates.held.length,
+    deduped: candidates.deduped.length,
+    decisions, logged, dedupedObservations, writeErrors, logPath, judgeContextError, routeMode,
+  });
+  const tickAppend = appendPushDryRunRecord({ env, nowMs, record: tickRecord });
+  const totalWriteErrors = writeErrors + (tickAppend.ok ? 0 : 1);
+  return {
+    ok: true,
+    dryRun: true,
+    mode: 'judge_dryrun',
+    sent: [],
+    skipped,
+    removedSubscriptions: 0,
+    speak: { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null },
+    deliveryStatus: 'dry_run',
+    observed,
+    decisions,
+    dryRunLog: {
+      path: tickAppend.path || logPath,
+      logged,
+      dedupedObserved: dedupedObservations,
+      writeErrors: totalWriteErrors,
+      seenCorrupt: seenRead.corrupt || 0,
+      error: lastWriteError || (tickAppend.ok ? null : tickAppend.error),
+    },
+    dayState: { deliveredToday: delivered, interrupted },
+    ...(gated ? { proactiveGated: gated.skipped } : {}),
+  };
+}
+
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
 export async function guardianTick({ actor, env = process.env, nowMs = Date.now(), llm = null } = {}) {
   if (!actor) return { ok: false, error: 'actor required' };
+  // M1 观察期：默认开（只记录判断层决定，不 claim 不投递）；=0 关闭，走原真推路径。
+  const judgeDryRun = pushJudgeDryRunEnabled(env);
   const pushService = createPushService({ env });
   const deliveryState = pushService.deliverySnapshot(actor);
   if (!deliveryState.ok) return { ok: false, code: 'storage_error', note: deliveryState.message };
@@ -134,27 +280,33 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return { ok: false, code: 'storage_error', note: '全局状态读失败，本轮不推（fail-closed）' };
   }
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
-  if (delivered >= DAILY_CAP) return { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
+  const due = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? [] : duePushTargets({ actor, now: nowMs });
+  // 防打扰闸只拦主动开口：命中时若本轮没有到期提醒 → 原样返回（契约不变）；有 → 只发到期提醒
+  let gated = null;
+  if (delivered >= DAILY_CAP) gated = { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
-  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停（到期任务不豁免；急事豁免留待后续批次）
-  if (interrupted >= INTERRUPT_LIMIT) {
-    return { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
+  // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停主动开口（用户自己要的到点提醒豁免）
+  if (!gated && interrupted >= INTERRUPT_LIMIT) {
+    gated = { ok: true, skipped: 'interrupted_high', note: '今天被打断 ' + interrupted + ' 次，本轮暂停推送' };
   }
+  if (gated && !due.length && !judgeDryRun) return gated;
 
   // O21 简报时间偏好（defer9）：读显式偏好 → 距下一个 9 点还早（现在 < next9Ms）→ 按住，9 点再推
   let prefs;
   try { prefs = storeForOwner(actor).explicitPrefs.listByOwner(actor); }
   catch { return { ok: false, code: 'storage_error', note: '无法读取推送时间偏好，本轮不推' }; }
   const d9 = defer9Check({ now: new Date(nowMs), prefs });
-  if (d9.deferUntilNext9 && nowMs < d9.next9Ms) {
-    return { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
+  if (!gated && d9.deferUntilNext9 && nowMs < d9.next9Ms) {
+    gated = { ok: true, skipped: 'defer9', note: '简报时间偏好：9 点再推' };
+    if (!due.length && !judgeDryRun) return gated;
   }
 
   // M09 推送间隔下限：距上次推送不足 90 分钟 → 本轮跳过（在 G8/G7 之后）
   const lastPushAt = (vals.deliveredToday && vals.deliveredToday.at) || null;
   const itv = intervalThrottle({ lastPushAt, now: nowMs });
-  if (itv.blocked) {
-    return { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
+  if (!gated && itv.blocked) {
+    gated = { ok: true, skipped: 'interval_throttle', note: '距上次推送不足 90 分钟（约 ' + Math.ceil(itv.waitMs / 60000) + ' 分钟后）' };
+    if (!due.length && !judgeDryRun) return gated;
   }
 
   const candidates = readPushCandidates({ actor, now: nowMs, strategy: env.TOMORROW_PUSH_SELECTION_STRATEGY, pushService, deliveryState });
@@ -163,11 +315,15 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   // （openPushReview 上限 100）会漏掉窗口内老任务；已进候选的到期任务按原顺序去重不重复追加。
   // 候选管线启用时由管线自持候选准入口径（路由表），不在此旁路——路由表外任务不进候选。
   if (env.TOMORROW_CANDIDATE_PIPELINE_ENABLED !== '1') {
-    const present = new Set(candidates.entries.map((entry) => entry.taskId));
-    const due = duePushTargets({ actor, now: nowMs })
-      .filter((row) => !present.has(row.taskId))
-      .map((row) => ({ taskId: row.taskId, dueEntry: true }));
-    if (due.length) candidates.entries.unshift(...due);
+    const dueIds = new Set(due.map((row) => row.taskId));
+    // 已在既有候选里的到期任务也标成到期提醒（走豁免口径），且排到最前
+    const rest = candidates.entries.filter((entry) => !dueIds.has(entry.taskId));
+    candidates.entries = [...due.map((row) => ({ taskId: row.taskId, dueEntry: true })), ...(gated ? [] : rest)];
+  }
+  // M1 观察期：候选确定后先跑 L1 判断层并记录「推/不推 + reasonCode」，不 claim 不投递；
+  // 真推路径（skill 判断/judgeSpeakForSend/额度/发送）在下面原样保留，仅由显式 PUSH_JUDGE_DRYRUN=0 启用。
+  if (judgeDryRun) {
+    return await observePushTick({ actor, env, nowMs, delivered, interrupted, deliveryState, pushService, candidates, gated });
   }
   const sent = [];
   const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
@@ -215,19 +371,28 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       return { ok: false, code: 'storage_error', note: '无法核对任务最新处置，本轮停止发送',
         sent, skipped, removedSubscriptions: removed };
     }
-    if (!currentTask || currentTask.disposition === 'done') {
+    // ④「办完没有」统一用 isOpenTask：done/cancelled/archived/后台作业跑完 = 已闭合，发送前复验拦下
+    if (!currentTask || !isOpenTask(currentTask)) {
       skipped.push({ taskId: entry.taskId, hold: true, code: currentTask ? 'task_done' : 'candidate_ineligible',
-        reason: currentTask ? '你已完成这条任务，停止提醒；恢复任务后重新判断' : '任务已不在当前账号范围，本次不发送',
+        reason: currentTask ? '这条任务已办完或已取消，停止提醒' : '任务已不在当前账号范围，本次不发送',
         canOverride: false });
+      continue;
+    }
+    // P1-b 刚点过「延后」的 1 小时内不推：与 duePushTargets 同一口径，按最新处置 + 最新时钟再核一次
+    // （延后可能发生在候选读取之后）。1 小时窗口过后本判据自动放行，回到既有处置/刹车判定。
+    if (isSnoozedTask(currentTask, Date.now())) {
+      skipped.push({ taskId: entry.taskId, hold: true, code: 'user_deferred',
+        reason: '刚点了延后（1 小时内不推），到点提醒也先压着', canOverride: false });
       continue;
     }
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
-      const { held } = claimGuardianDelivery({ ...attempt, dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS });
+      const { held } = claimGuardianDelivery({ ...attempt, ...(entry.dueEntry ? { dailyCap: DUE_DAILY_CAP, minIntervalMs: 0 } : { dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS }) });
       if (held) { skipped.push({ taskId: entry.taskId, reason: held }); continue; }
       const r = await pushService.deliver({
         actor,
-        payload: { title: 'Tomorrow 提醒', body: '有一件事现在该推给你：' + entry.taskId },
+        // 正文给人看的任务名，不是内部 ID（此前通知里显示 plan-xxxx，用户不知道是什么事）
+        payload: { title: 'Tomorrow 提醒', body: notificationBody(currentTask, !!entry.dueEntry) },
         target: taskNotificationUrl(entry.taskId),
         dedupKey,
         vapid: { subject: 'mailto:admin@example.com', publicKey: vapid.publicKey, privateKey: vapid.privateKey },
@@ -256,7 +421,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   const failed = skipped.some(row => row.reason === 'fail') || sent.some(row => row.failures?.length);
   const deliveryStatus = unconfirmed ? 'unconfirmed' : failed ? (sent.length ? 'partial' : 'failed') :
     sent.length ? 'accepted' : 'idle';
-  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, deliveryStatus,
+  return { ok: true, sent, skipped, removedSubscriptions: removed, speak, deliveryStatus, ...(gated ? { proactiveGated: gated.skipped } : {}),
     dayState: { deliveredToday: delivered + sent.length, interrupted } };
 }
 

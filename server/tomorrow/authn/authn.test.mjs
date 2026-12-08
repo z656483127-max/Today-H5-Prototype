@@ -184,19 +184,35 @@ test('a pre-upgrade valid cookie stays alive when a second device migrates the S
   assert.equal(authenticateRequest(request('session', { cookie: secondCookie }), { env }).ownerId, user.ownerId);
 });
 
-test('login limiter independently enforces the IP and IP plus normalized account windows', () => {
+test('login limiter counts only failed attempts and enforces the IP and account windows', () => {
   let clock = 0;
   const limiter = createLoginLimiter({ now: () => clock });
-  for (let i = 0; i < 5; i++) assert.equal(limiter.allow('2001:db8::1', ' User ').ok, true);
+  // 成功尝试（仅 allow 预检）不落桶：再多也不触发任何上限。
+  for (let i = 0; i < 200; i++) assert.equal(limiter.allow('2001:db8::1', 'User').ok, true);
+  for (let i = 0; i < 5; i++) limiter.recordFailure('2001:db8::1', ' User ');
   assert.deepEqual(limiter.allow('2001:0db8:0:0:0:0:0:1', 'user'), { ok: false, retryAfter: 300 });
   assert.equal(limiter.allow('2001:db8::2', 'user').ok, true);
-  for (let i = 0; i < 54; i++) assert.equal(limiter.allow('2001:db8::1', 'name' + i).ok, true);
+  for (let i = 0; i < 55; i++) limiter.recordFailure('2001:db8::1', 'name' + i);
   assert.deepEqual(limiter.allow('2001:db8::1', 'different'), { ok: false, retryAfter: 60 });
   clock = 60_000;
   assert.equal(limiter.allow('2001:db8::1', 'different').ok, true);
   assert.deepEqual(limiter.allow('2001:db8::1', 'user'), { ok: false, retryAfter: 240 });
   clock = 300_000;
   assert.equal(limiter.allow('2001:db8::1', 'user').ok, true);
+});
+
+test('login handler counts failures only: successes never trip the brute-force limit', async (t) => {
+  const { env, handlers } = fixture(t);
+  assert.equal((await provisionAccount({ username: 'limited', password }, { env })).ok, true);
+  const attempt = (value) => handlers.login(request('login', { body: { username: 'limited', password: value } }));
+  for (let i = 0; i < 3; i++) assert.equal((await attempt(password)).status, 200);
+  for (let i = 0; i < 4; i++) assert.equal((await attempt('wrong')).status, 401);
+  assert.equal((await attempt(password)).status, 200); // 成功不计数
+  assert.equal((await attempt('wrong')).status, 401); // 第 5 次失败：本次放行、落桶
+  const blocked = await attempt('wrong');
+  assert.equal(blocked.status, 429);
+  assert.equal((await blocked.json()).code, 'authn.rate_limited');
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
 });
 
 test('IPv4 and IPv6 source headers only influence limits after trusted ingress verification', () => {

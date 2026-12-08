@@ -5,7 +5,7 @@ import { createSceneStore } from '../sceneContext.js';
 import { createCalendarStore } from '../calendarStore.js';
 import { candidatePipelineEnabled, readRoutedTasks } from '../candidatePipeline.js';
 import { readDayState } from '../events/state.js';
-import { buildDecideContext, parseStateHeader, decideFeed } from '../judge/decide.js';
+import { buildDecideContext, parseStateHeader, decideFeed, summarizeFeed } from '../judge/decide.js';
 import { finalizeFeed } from '../judge/feedPolicy.js';
 import { dayStateToJudge } from '../judge/dayStateInput.js';
 import { feedbackSignalsOf, shouldDowngrade } from '../judge/feedbackSignals.js';
@@ -14,7 +14,44 @@ import { savedResultFacts } from '../evidenceChain.js';
 import { createRelationStore } from '../relationGraph.js';
 import { feedRelationAdvice } from '../application/relationCost.js';
 
-export function readFeedInputs(actor, stateHeader) {
+// 今日浏览视图（view=today）：用户主动打开今日页时看的是「今天的事」，不是「此刻该给」。
+// 判断照算且结果完整保留（items[].decision 仍是真实判定）——本视图只放宽列表过滤条件：
+//   今天相关 = 判定 give_now/give_brief ｜ createdAt 在今天 ｜ dueAt 在今天。
+// 明确不该展示的仍然排除：禁提（suppressed）与已完成（disposition=done）；muted 在 decideTask 已返回 null。
+// 默认（无 view）维持既有推送语义与条目集合不变。
+const DAY_FORMATTERS = new Map();
+function browsingDayFormatter(timeZone) {
+  const zone = typeof timeZone === 'string' && timeZone ? timeZone : 'Asia/Shanghai';
+  if (!DAY_FORMATTERS.has(zone)) {
+    try {
+      DAY_FORMATTERS.set(zone, new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }));
+    } catch {
+      DAY_FORMATTERS.set(zone, null);
+    }
+  }
+  return DAY_FORMATTERS.get(zone);
+}
+function localDayKeyOf(value, formatter) {
+  if (!formatter || value === null || value === undefined || value === '') return null;
+  const ms = typeof value === 'number' ? value : Date.parse(String(value));
+  if (!Number.isFinite(ms)) return null;
+  try { return formatter.format(new Date(ms)); } catch { return null; }
+}
+function todayKeyOf(nowMs, formatter) {
+  if (!formatter || !Number.isFinite(nowMs)) return null;
+  try { return formatter.format(new Date(nowMs)); } catch { return null; }
+}
+function todayBrowsingVisible(item, task, todayKey, formatter) {
+  if (!item || item.suppressed === true) return false;
+  if (item.disposition === 'done') return false;
+  if (item.decision === 'give_now' || item.decision === 'give_brief') return true;
+  if (!todayKey) return false;
+  return localDayKeyOf(task?.createdAt, formatter) === todayKey
+    || localDayKeyOf(task?.dueAt, formatter) === todayKey
+    || localDayKeyOf(item.judgment?.order?.dueAt, formatter) === todayKey;
+}
+
+export function readFeedInputs(actor, stateHeader, {history = false, view, now, timeZone} = {}) {
   let suppressionRules;
   try {
     suppressionRules = createSuppressionStore().list(actor, { includeRevoked: false }).rules;
@@ -26,18 +63,27 @@ export function readFeedInputs(actor, stateHeader) {
   const explicitState = parseStateHeader(stateHeader);
   const taskStore = storeForOwner(actor);
   const routedMode = candidatePipelineEnabled();
-  const routed = routedMode ? readRoutedTasks({ actor, taskStore, now: Date.now(), limit: 50 }) : null;
+  const browsing = view === 'today';
+  const unlimited = history || browsing;
+  const routed = routedMode ? readRoutedTasks({ actor, taskStore, now: Date.now(), limit: unlimited ? Number.MAX_SAFE_INTEGER : 50 }) : null;
   if (routed && !routed.ok) return { ok: false, body: { ok: false, object: 'error', code: routed.code, message: routed.message } };
   const fbSnapshot = defaultFeedbackStore().fresh();
   if (fbSnapshot?.error) return { ok: false, body: { ok: false, object: 'error', code: 'feedback.storage_error', message: '无法读取反馈与任务状态，请稍后重试' } };
-  const all = routedMode ? routed.tasks : taskStore.tasks.list({ limit: 50 });
-  const tasks = all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
-  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState };
+  const all = routedMode ? routed.tasks : taskStore.tasks.list({ limit: unlimited ? -1 : 50 });
+  /* 今日浏览视图（用户主动看今日页）：plan 任务即纳入，不要求 result.title——
+     否则 chat 刚建的 queued 任务（无执行结果）会被整体过滤，用户建了任务却看不到。
+     默认（推送语义）保持原样：只处理有 result 的 plan 任务。 */
+  const tasks = browsing
+    ? all.filter(t => t.taskType === 'plan')
+    : all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
+  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState,
+    ...(history ? {history:true} : {}), ...(browsing ? {view:'today'} : {}),
+    ...(Number.isFinite(now) ? {now} : {}), ...(typeof timeZone === 'string' && timeZone ? {timeZone} : {}) };
 }
 
 // Read day state, preferences and calendar once per request, after mandatory notification checks.
 export function readJudgedFeed(input, brakeReviews) {
-  const { actor, all, tasks, fbSnapshot, scene, suppressionRules, explicitState } = input;
+  const { actor, all, tasks, fbSnapshot, scene, suppressionRules, explicitState, view, now, timeZone } = input;
   let dayStateApplied = {};
   try {
     const ds = readDayState({ actor, fields: ['relationRecent', 'mood', 'bodyState', 'interrupted'] });
@@ -45,6 +91,7 @@ export function readJudgedFeed(input, brakeReviews) {
   } catch {}
   const ctx = buildDecideContext({ actor, tasks: all, prefs: storeForOwner(actor).explicitPrefs.listByOwner(actor),
     fbSnapshot, suppressionRules, scene, header: explicitState, stateHints: dayStateApplied, brakeReviews,
+    ...(Number.isFinite(now) ? {now} : {}),
     calendarEntries: createCalendarStore().list({ actor }) });
   const grouped = createRelationStore().grouped(actor);
   if (!grouped.ok) throw new Error('无法读取关系证据，请稍后重试');
@@ -57,13 +104,22 @@ export function readJudgedFeed(input, brakeReviews) {
   const items = ranked.items.map(decision => {
     const task = taskById.get(decision.id);
     return { ...decision, title: task.name, source: String(task.description || ''), brief: savedResultFacts(task),
+      ...(input.history ? {taskVersion:task.version??task.updatedAt??task.createdAt??null,createdAt:task.createdAt} : {}),
       feedbackItems: fbSnapshot.listFeedback({ actor, taskId: task.id }) };
   });
-  return {
-    ...finalizeFeed(items, ranked.state, feedbackDowngradeIds(input)),
+  const finalized = finalizeFeed(items, ranked.state, feedbackDowngradeIds(input));
+  const base = {
+    ...finalized,
     suppressions: { active: suppressionRules.length, matched: items.filter(item => item.suppressed).length, storeOk: true },
     dayStateApplied: Object.fromEntries(Object.entries(dayStateApplied).filter(([key]) => !(key in explicitState))),
   };
+  if (view !== 'today') return base;
+  // 今日浏览视图：判定结果照抄、只放宽列表过滤（今天的全部任务，含 defer/drop），
+  // 计数按返回集合重新汇总，保证 judgment.counts 与 items 一致。
+  const formatter = browsingDayFormatter(timeZone);
+  const todayKey = todayKeyOf(Number.isFinite(now) ? now : Date.now(), formatter);
+  const kept = base.items.filter(item => todayBrowsingVisible(item, taskById.get(item.id), todayKey, formatter));
+  return { ...base, items: kept, judgment: { ...base.judgment, ...summarizeFeed(kept) } };
 }
 
 function feedbackDowngradeIds({ actor, fbSnapshot, tasks }) {

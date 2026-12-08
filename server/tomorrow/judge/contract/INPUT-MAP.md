@@ -1,114 +1,57 @@
-# 判断层全输入映射表（契约 v1）
+# 判断输入契约 rev3：现状、旁路与未来采用分开
 
-> 阶段：第①步定契约（2026-12-03 裁定：证据化特征+现有规则裁决）
-> 原则：**每个输入都必须回答：谁产生 → 谁消费 → 缺省值 → unknown 规则 → 允许影响什么**。
-> 红线：decide 零模型调用、GET 零写入、judgment 输出无 score/confidence/percent/rank/streak 字段名（judge.test.mjs:383）。
+本批只修离线评估，不改变生产 judge4/decide/Feed、聊天或前端。
 
-## 一、现有输入面（judge4 消费，保持不动）
+## 1. 现有权威与全部输入
 
-| 输入 | 生产者 | 消费者 | 取值 | 缺省 | 允许影响 |
-|---|---|---|---|---|---|
-| imp（条目重要度标签） | itemTags.js ruleTag | judge4.importanceOf | high/mid/low | **low**（未命中） | 重要性判定（high→important） |
-| cap（所需容量） | itemTags.js ruleTag | judge4 CAP_RANK | high/mid/low | low | 容量门禁（需要>此刻→defer） |
-| ctx（适用情境） | itemTags.js ruleTag | judge4 步骤 context | 工作/通勤/居家/休息 | 工作 | 情境匹配门禁 |
-| rel（关系层） | itemTags/tagsOfTask | judge4 REL_RANK | core/mid/low | core（自有任务） | 关系门禁（太远→drop） |
-| P.capacity/context/relation/timing（用户此刻状态） | scene-state/usage | judge4 | ok/tight/full 等 | — | 四参数裁决 |
-
-## 二、证据化特征（新增，5 个语义问题）
-
-> 对齐树形"5 维"位置；**字段化≠数值打分**：内容是"依据/状态"，不是 0-1 分数。
-> 每个特征必带：`evidenceRef[]`（引现有证据链）、`basis`（rule/user/model）、`inputVersion`、`ruleVersion`、`evaluatedAt`、`validUntil`、`unknown` 规则。
-
-### F1 重要性
-- **回答**：对用户的目标/承诺/损失有什么影响？
-- **权威来源**：用户明确表达（"很重要/必须做"）> 关系+金额+截止等规则依据 > 模型推断（最后）
-- **消费者**：现有 importanceOf（judge4）——**只加第三态，不改 high→important 路径**
-- **取值**：有依据的重要 / 有依据的不重要 / **unknown（依据不足/冲突/无法判断）**
-- **unknown 规则**：不贡献重要性升降；不单独造成屏蔽/降级；仍参与整体排序（受截止/禁提/延期约束）
-- **禁止**：未命中关键词 ≠ 不重要（现 itemTags 默认 low 是"未命中"不是"不重要证据"——迁移要逐步，不一次改完）
-
-### F2 紧急性
-- **回答**：有什么明确时间窗口？错过会怎样？
-- **权威来源**：任务截止时间/日历时间 > 用户明说"今天必须" > 推断
-- **消费者**：现有 valueOrder.window（排序链）——已有入口，本批只补"语义对齐"
-- **取值**：已逾期 / 近期到期 / 未来安排 / 无期限 / **unknown**
-- **禁止**：从"重要"直接推"现在急"（两件事）
-
-### F3 新颖性
-- **回答**：相对本账号已知内容，发生了什么变化？
-- **权威来源**：identityKey 首现/更新/重复（候选管线已有，开关 TOMORROW_CANDIDATE_PIPELINE_ENABLED）
-- **消费者**：**先旁路**（不进主链裁决）；诊断重复/更新
-- **取值**：首次出现 / 有更新 / 重复 / **unknown**
-- **禁止**：哈希不同 ≠ 语义新颖
-
-### F4 可行动性
-- **回答**：有没有明确下一步？缺什么条件？现有工具支不支持？
-- **权威来源**：六缺件 gaps（缺件追问已有）+ 动作可用性（cardActions）
-- **消费者**：缺件追问、动作入口；**执行前仍单独鉴权**
-- **取值**：可推进 / 待补信息 / 当前不可用 / **unknown**
-- **禁止**："能做"≠"已获准执行"；**≠ cap**（cap=要多少精力，F4=有没有下一步）
-
-### F5 证据状态
-- **回答**：当前依据是否存在、可定位、有冲突、待核对？
-- **权威来源**：复用 evidence.js（EVIDENCE_TTL_MS=24h、freshUntil、quotes/refs）——**不新建第二套证据真相**
-- **消费者**：证据有效性、冲突、待核对处理
-- **取值**：已提供依据 / 待核实 / 缺失 / 冲突
-- **禁止**：模型自信 ≠ 事实正确概率；**不设混杂的 confidence 字段名**
-
-## 三、明确分离（防止混用）
-
-| 概念 | 含义 | 与特征的关系 |
+|输入|生产者及当前语义|消费者/优先级|
 |---|---|---|
-| cap（所需容量） | 处理这事要多少精力 | 独立输入，≠F4 可行动性 |
-| ctx/rel（情境/关系） | 条目归属 | 独立保留，不进 5 特征 |
-| 用户此刻状态（capacity/context/relation/timing） | 这个人现在的处境 | 裁决参数，≠条目特征 |
-| 内部排序量（fastScore/queueScore） | 自研策略量，非概率 | 保留，注明"非校准置信度" |
+|imp|itemTags.ruleTag high/mid/low，未命中默认low；这是旧规则默认而非“不重要证据”|judge4.importanceOf及容量超出、情境不符、容量减量、时机延后分支均直接读取|
+|cap|条目所需容量high/mid/low，默认low|CAP_RANK与用户容量比较；high重要度可能改为reform，而非统一defer|
+|ctx|适用情境数组，默认工作|情境匹配；不等于用户此刻context|
+|rel|自有任务恒core，其他标签有mid/low|引擎可能drop，decide产品层会重映射；不能将底层结果当最终裁决|
+|用户capacity/context/relation/timing|显式头、场景选择、任务计数推断、状态提示和默认值；source/samples一起保留|resolveUserState/canFilter/judgeWithState；未确认状态不能任意筛信息|
+|时间|task截止/结果事项时间，createdAt基准，nowMs，日期/精度/宽限|dueOfTask、windowOf(task, nowMs)、现有排序|
+|外围门禁及修饰|见PERIPHERAL-INPUTS.md|不被五特征替代|
 
-## 四、反例（每个字段至少一条，写入测试）
+## 2. 五语义特征（离线features.v2）
 
-1. 缺依据不能自动判"不重要"（unknown 保留）
-2. 高重要度不能压过禁提/屏蔽/延期
-3. 跨账号新颖性不串（identityKey 按 owner 隔离）
-4. 过期信息不因分高复活（validUntil 生效）
-5. 可行动但未授权不能执行（鉴权在动作前）
-6. 模型不可用时规则主链仍运行（basis=model 的特征缺失→unknown，不阻塞）
-
-
----
-
-## 五、GPT 复审修正（552947b 后补，rev2）
-
-### 5.1 重要性的直接消费分支（unknown 真值表前置：所有读 imp 的分支都要有显式路径）
-
-| 分支（judge4.js） | 现在 | unknown 语义下应改为 |
+|特征|枚举|当前旁路输入及边界|
 |---|---|---|
-| importanceOf（L38-39） | high→important，其余→not_important | high→有依据的重要；**低但"有明确不重要依据"→有依据的不重要；无依据/冲突→unknown** |
-| 容量超出分支（L59 附近） | imp 非 high 直接按 low 处理 | unknown 不参与重要性比较；容量约束仍独立裁决（理由归因"容量"不是"重要性未知"） |
-| 情境不符/容量减量/时机延后分支 | 直接读 item.imp === 'high' / !== 'high' | 每个分支显式 unknown 路径：unknown 不触发"重要性降级"，但情境/容量/时机约束仍可独立决定 defer/reform |
-| 交互（GPT 补）：cap 超出容量 | 现为 defer | **high 重要度可以改 reform**——不能省略这个交互 |
-| rel 太远 | judge4 引擎输出 drop | **decide 会重映射**（受状态来源/样本量约束）——契约分开写"引擎结果"与"最终裁决"两档 |
+|importance|important/not_important/unknown|有效explicitStance优先；文本否定/冲突/归属不明可unknown。关系本身不自动等于重要。规则命中属于rule，不能伪称user确认|
+|urgency|overdue/due_soon/scheduled/no_deadline/unknown|绝对截止+固定nowMs；此版明确为滚动24h特征，非生产windowOf日历档位的同义映射。读取真实任务时复用dueOfTask的解析和宽限，不改变生产排序|
+|novelty|first_seen/updated/duplicate/unknown|owner+identityKey关联，内容哈希比较，固定历史窗口和覆盖声明；SHA不同只是变化线索，不证明语义新颖|
+|actionability|actionable/needs_info/unavailable/unknown|验证过的gaps.missing布尔与toolsAvailable布尔；不等于cap，不授予执行权限|
+|evidenceStatus|provided/to_verify/missing/conflicting|复用现有证据链，经适配后判断记录/新鲜度/显式同范围claim冲突；provided不证明现实为真|
 
-### 5.2 事实修正
+novelty：必须有当前contentHash才能做内容比较；历史行必须在[now-windowMs,now]内，按规范时间排序；同刻版本矛盾返回unknown。first_seen要求historyCoverage={owner,fromMs,throughMs,complete:true}覆盖整个窗口；一个无关历史行不等于覆盖。当前observationId不参与和自身比较。
 
-| 原文 | 修正 |
-|---|---|
-| F2 消费者 valueOrder.window | 实际函数 **windowOf(task, nowMs)**；输入是任务时间，不是已存在的 F2 特征接口 |
-| F3 由 identityKey 判断首现/更新/重复 | identityKey 只是**关联依据**；新颖性 = 当前账号 + 同对象/同主题 + 指定时间范围的历史比较 + 内容/版本差异；无法可靠匹配→unknown。候选管线开关只决定某条采用路径，不决定新颖性成立 |
-| P 生产者 scene-state/usage | 不止：还有**显式请求头、场景选择、任务计数推断、状态提示、默认值**——来源与样本量影响"是否允许筛掉信息"，属输入契约 |
+urgency：明确null为无期限；缺失/非法值为unknown；到截止边界（有宽限则到宽限边界）为overdue。固定nowMs=0合法，NaN/无效时钟拒绝评估，不静默改成当前时间。
 
-### 5.3 unknown 传播表（补到 6 行）
+## 3. unknown传播与模拟边界
 
-| 环节 | 必须行为 |
-|---|---|
-| 生产者 | 区分"有依据的不重要"和"没有识别到依据（unknown）" |
-| 适配器 | 禁止 value || 'low'、枚举兜底吞 unknown；非法值/缺值处理写明 |
-| 判断函数 | 所有读重要性的分支显式 unknown 路径 |
-| 排序 | unknown 不贡献重要性升降；仍按时间窗口/独立状态约束/稳定顺序 |
-| 输出投影 | 保留"未判明"语义与依据状态；不显示"不重要"；不泄漏禁止字段 |
-| 兼容回滚 | 开关关闭走完整旧路径；不把新 unknown 强塞回旧枚举 |
+- 生产者未识别出依据->unknown，禁止解释成有依据的不重要。
+- 适配器不将unknown映射为low；非法gaps/证据不得当已满足/新鲜。
+- 当前生产judge4尚无完整第三态，本批不改它。模拟importance=unknown时不得仅因该特征覆盖基线；原有容量/情境/时间/门禁结果仍保留。
+- 将来采用必须逐一为所有imp分支制定真值表；仅改importanceOf不足以完成采用。本批报告不声称已验证unknown经过全部生产分支。
+- 排序：unknown不贡献重要性升降，仍受独立的时间、状态和稳定顺序影响。
+- 对外judgment仍不得含score/confidence/percent/rank/streak等禁字段；离线报告不是Feed输出。
 
-### 5.4 unknown 边界 + 组合反例
+每特征带value、basis（rule/user/model来源）、reasons（理由数组）、evidenceRef、inputFingerprint、ruleVersion、evaluatedAt、validUntil。单一来源见semantics.js；无CLI实现副本。
 
-- 边界：**unknown 不单独降级 ≠ 不能延期**——用户明确延期/情境/容量约束仍可决定呈现方式，理由归因独立条件，不归因"重要性未知"。
-- 组合反例：unknown × 容量超出 / × 情境不符 / × 时机延后 / × 明确截止时间——各一条。
-- 测试重点：unknown 在**中间分支**是否被当"不重要"用（不只是最终没变 low）。
+## rev4 · P1c 显式三态采用（优先于以上rev3的“未来采用”说明）
+
+因冻结 ds-batch1-fairness 明确锁定二态，新语义不能直接替换默认调用。judge4/importanceOf 第三/第二参数可显式传 importanceMode=tristate；生产由 JUDGE_IMPORTANCE_V2=1 启用，默认关闭。上下文、判断、绕过分支输出投影均传同一模式；关态原样回滚。版本标注 v2-tristate，旧模式仍 v1。
+
+映射：无原文时 high→important、mid/low/缺失/非法→unknown；有原文时复用 importanceFeature 的否定/归属/冲突判定，只有有依据的明确负向才 not_important。low 旧默认不是负向证据；mid/low 不强行分别充当一个语义状态。当前原文规则推导不等同于人工确认。
+
+|分支|important|not_important|unknown|
+|---|---|---|---|
+|关系超范围|drop|drop|drop|
+|时机no|defer|defer|defer|
+|所需容量超出|reform|defer|defer（独立容量约束）|
+|情境不符|reform|defer|defer（独立情境约束）|
+|容量tight/full但未超出|keep|reform|keep（不按未知重要性减量）|
+|timing=later且前项通过|keep|reform|keep（不按未知重要性减量）|
+
+产品层仍保留禁提/屏蔽/延期/显式状态门禁及A5；unknown不贡献重要性排序，原有截止/稳定顺序不变。不开模型、不写画像、不绕过门禁。冻结旧测试不改；新增采用模式用独立反例验收。

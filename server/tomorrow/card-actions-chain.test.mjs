@@ -92,8 +92,15 @@ test('owner and origin boundaries apply to prepare, detail and acknowledgement',
 });
 test('prepare is idempotent, never claims execution, and rejects changed payload with same key',async()=>{
  const a=await owner(),id=await seed(a);url(a,id,'https://example.com/fictional');
- const p=await action(a,id,{action:'open',requestId:'dedup',url:'https://evil.test'}),q=await action(a,id,{action:'open',requestId:'dedup'});
- assert.equal(p.status,200,JSON.stringify(p));assert.equal(p.body.executed,false);assert.equal(p.body.receipt.url,'https://example.com/fictional');assert.equal(q.body.duplicate,true);assert.equal(p.body.receipt.id,q.body.receipt.id);
+ // A3：web.open=L3，prepare 只登记待确认意图（不签发可执行回执），确认后才拿到服务端推导的安全链接。
+ const p=await action(a,id,{action:'open',requestId:'dedup',url:'https://evil.test'});
+ assert.equal(p.status,200,JSON.stringify(p));assert.equal(p.body.executed,false);assert.equal(p.body.confirmationRequired,true);assert.equal(p.body.tier,'L3');assert.equal(p.body.receipt,undefined);
+ const q=await action(a,id,{action:'open',requestId:'dedup'});
+ assert.equal(q.status,200);assert.equal(q.body.confirmationRequired,true,JSON.stringify(q));
+ const c=await action(a,id,{stage:'confirm',requestId:'dedup',consent:true});
+ assert.equal(c.status,200,JSON.stringify(c));assert.equal(c.body.executed,false);assert.equal(c.body.receipt.url,'https://example.com/fictional');assert.equal(c.body.receipt.tier,'L3');assert.equal(c.body.receipt.consented,true);
+ const d=await action(a,id,{action:'open',requestId:'dedup'});
+ assert.equal(d.status,200);assert.equal(d.body.duplicate,true);assert.equal(d.body.receipt.id,c.body.receipt.id);
  assert.equal((await action(a,id,{action:'reply',requestId:'dedup'})).status,409);
 });
 test('browser outcome is explicitly a client report; acknowledgements are idempotent and action-specific',async()=>{

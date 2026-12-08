@@ -15,6 +15,29 @@ const inHistoricalScope = file => /^(server|app\/api|public|lib|components)\//.t
 // Files introduced since 6174355 outside its mapped directories. Each entry is
 // reviewed by responsibility. Pure code dictionaries are the only shared exclusions.
 const additions = new Map();
+// Application gateway ports; existing rule evaluation is read via its L3 model.
+additions.set('server/tomorrow/application/proactiveGateway.js',4);
+additions.set('server/tomorrow/application/dynamicsGateway.js',4);
+additions.set('server/tomorrow/readModels/proactiveEvaluation.js',3);
+// Immutable skill catalog is pure, shared by L1 dispatch and L5 listing.
+additions.set('server/tomorrow/contracts/skillsCatalog.js','shared-contract');
+additions.set('server/tomorrow/application/ownerPurge.js',4);
+additions.set('server/tomorrow/readModels/memoryAuthorization.js',3);
+additions.set('server/tomorrow/readModels/memoryCommands.js',3);
+additions.set('server/tomorrow/application/feedBatches.js',4);
+additions.set('server/tomorrow/application/briefJobs.js',4);
+additions.set('server/tomorrow/evals/runner.mjs',2)
+additions.set('server/tomorrow/businessDay.js','shared-contract');
+additions.set('server/tomorrow/application/trace.js',4);
+additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
+additions.set('app/api/tomorrow/feed/batches/route.js',4);
+additions.set('app/api/generate/v1/card/route.js',4);
+additions.set('server/tomorrow/generate/service.js',4);
+// 生成层 v2 扩展（2026-12-04 rev3）：schemaV2 是纯声明校验器，dialects 是显式方言迁移适配器；
+// 两者只被 generate/service（L4）与彼此引用，无任何跨层导入，按生成层同层登记。
+additions.set('server/tomorrow/generate/schemaV2.js',4);
+additions.set('server/tomorrow/generate/dialects.js',4);
+additions.set('app/api/generate/v1/artifacts/[hash]/route.js',3);
 // Pure predicates have no layer-specific dependencies and are shared scheduling contracts.
 additions.set('server/tomorrow/conditionEngine.js', 'shared-contract');
 // dueTime 是零依赖纯时间计算器（dueOf 单一口径），2026-12-02 起同时被 L2 judge 与
@@ -41,6 +64,12 @@ additions.set('app/api/tomorrow/proactive/inbox/route.js', 3);
 
 additions.set('server/tomorrow/routines/store.js', 3);
 additions.set('server/tomorrow/routines/service.js', 4);
+// 例程驱动接线（2026-12-05 第5轮）：部署入口轮询调用的薄适配器，同 briefJobs 的 L4 入口服务归层；
+// driver(4)→service(4) 同层；server-3803.js 归 infrastructure，不产生跨级边。
+additions.set('server/tomorrow/routines/driver.js', 4);
+// 任务租约 reaper 接线（2026-12-05 第6轮 · 任务四件套收尾）：部署入口轮询调用的薄适配器，
+// 同 routines/driver 的 L4 归层；taskReaper(4)→store/index(3) 相邻；server-3803.js 归 infrastructure，不产生跨级边。
+additions.set('server/tomorrow/taskReaper.js', 4);
 // routines 端点：走 service 编排（L4），与 service 同层声明避免跨级
 additions.set('app/api/tomorrow/routines/route.js', 4);
 additions.set('app/api/tomorrow/routines/[id]/route.js', 4);
@@ -57,6 +86,9 @@ additions.set('app/api/tomorrow/skills/route.js', 2);
 // 2026-12-03 既有漏登记补齐：documents 可视化 HTML 渲染器属 L4（与 documents 六模块同层）。
 // 该文件自 245433a 起存在但未登记，导致五层门禁报“新增运行时模块需要归层”。
 additions.set('server/tomorrow/documents/htmlVisual.js', 4);
+// A-K7 规则意图路由（2026-12-04）：纯判定、零依赖，同时被 L5 聊天入口链（chat/reply L2 判定引导）
+// 与路由层消费——同 dueTime/conditionEngine 归 shared-contract（无新增跨级边）。
+additions.set('server/tomorrow/intentRouter.js', 'shared-contract');
 // 2026-12-03 文档生成（移植自 xagent documents）+ 反问工具：
 // documents 六模块属 L4 更新层（渲染产物交 L5 下载，不读 L1/L2）；askUser 归 L2 判断层（结构化反问）。
 additions.set('server/tomorrow/documents/zip.js', 4);
@@ -69,19 +101,55 @@ additions.set('server/tomorrow/application/askUser.js', 2);
 additions.set('server/tomorrow/application/videoFrames.js', 4);
 additions.set('server/tomorrow/emotion.js', 2);
 additions.set('server/tomorrow/memory/judgeModel.js', 2);
+// 2026-12-05 记忆域三件套（热度/RRF 融合/置信度，filter-21 #14/#17/#18）：纯规则与纯计算模块
+// （heat=进程内挂账注册表+排序乘数；fusion=RRF 排名融合；confidence=置信度合成+归档精华行），
+// 仅依赖 node 内置或 shared-contract（contracts/memoryStrength），由 memory.js（L3）消费——
+// 同 memoryDecay/conditionEngine 归 shared-contract，避免新增跨级边。
+additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
+additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
+additions.set('server/tomorrow/memory/outdated.js', 'shared-contract'); // M1 事实层对账：纯函数零依赖（cc 2026-12-08）
+additions.set('server/tomorrow/memory/gloss.js', 'shared-contract'); // M2 原话检索注：纯函数零依赖（cc 2026-12-08）
+additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画像：纯函数零依赖（cc 2026-12-08）
+additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）
+additions.set('server/tomorrow/application/memorySummary.js', 4); // M3 画像应用层门面（cc 2026-12-08）
+additions.set('server/tomorrow/taskOpen.js', 'shared-contract');
+// cc 2026-12-06 像人一样分轻重：任务显著度唯一口径（今天卡/对话/旧 feed 共用）+ 卡片反馈→任务处置同步（应用服务）
+additions.set('server/tomorrow/taskSalience.js', 'shared-contract');
+additions.set('server/tomorrow/application/cardTaskSync.js', 4);
+// cc 2026-12-06 明说「记住 X」当场写入（Today memoryUpdatedFromChat）
+additions.set('server/tomorrow/application/explicitMemory.js', 4);
+// cc 2026-12-07 S2-② 情景记忆：别的对话里的原话按多信号检索（复用 memory.js 的中文切分与删除指纹，与 memory.js 同层），由 chat/context 消费
+additions.set('server/tomorrow/memory/episodes.js', 3);
+// cc 2026-12-07 相对日期注释：纯函数（只依赖 Intl），由 chat/turn、memory/episodes、application/tasks 共用
+additions.set('server/tomorrow/relativeDayNote.js', 'shared-contract');
+additions.set('server/tomorrow/application/agentCommitments.js', 4);
+additions.set('server/tomorrow/application/nightlyInference.js', 4);
+additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
+additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
+// cc 2026-12-06 M1 对话压缩：窗口外旧轮 → 前情摘要（纯函数）
+additions.set('server/tomorrow/chat/digest.js', 'shared-contract');
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
-addFiles(3, ['readModels/cardActions']);
-addFiles(4, ['application/cardActions']);
-addFiles(4, ['application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
+addFiles(3, ['readModels/reportPolicy', 'readModels/cardActions', 'collect/index', 'memory/profile']);
+addFiles(2, ['judge/storeContext']);
+addFiles(2, ['judge/classify/index']);
+addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);
+additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
+addFiles(4, ['application/cardActions', 'application/manage','application/managedBriefs']);
+additions.set('server/store/managementPreferences.js',3);
+additions.set('app/api/tomorrow/manage/route.js',4);
+additions.set('app/api/tomorrow/manage/recover/route.js',4);
+addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
   'application/tasks', 'application/wakes', 'application/layoutProfile']);
-addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence']);
+addFiles(3, ['readModels/briefContext', 'readModels/feed', 'readModels/notificationHold', 'readModels/nightlyEvidence', 'readModels/pushJudge']);
 // Gates model/rule/fallback and checks anchors; it never reads persisted state.
 addFiles(2, ['readModels/layoutProfile']);
 addFiles(5, ['presentation/brief', 'presentation/briefViews', 'presentation/feed', 'presentation/feedResponse',
   'contracts/notificationAction', 'presentation/notificationHold']);
 addFiles('shared-contract', ['contracts/cardFeedback', 'contracts/feedbackAxes', 'contracts/layoutSuggestions']);
+// 11b QA 卡 v2：提问结构/答案校验/可读文本是 L2 与 L4 共用的纯契约（避免 L4→L2 跨级边）。
+addFiles('shared-contract', ['contracts/askCardV2']);
 additions.set('lib/contracts/messageReactions.cjs', 'shared-contract');
 
 // Entry services coordinate owner-scoped reads, updates and protocol decisions.
@@ -131,11 +199,48 @@ supplemental(3, floor + 'authn/ownerStore.js', floor + 'authn/store.js', floor +
 supplemental(4, floor + 'billing/providerDispatch.js', 'lib/scheduler.js', 'instrumentation.js');
 supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/cardgen.js',
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
-supplemental('shared-contract', floor + 'feedbackId.js');
+supplemental('shared-contract', floor + 'feedbackId.js', floor + 'tabooTerms.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
-  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
-    'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs'].map(name => floor + name));
-supplemental('external-domain', 'server/tck/actions.mjs', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
+    'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs', 'dataPermissions.js'].map(name => floor + name));
+// 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
+// → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。
+// 采集三源与卡包存储沿用 DSH 的 server/tck/sources、server/tck/store（external-domain，P1 归位到 collect/store 刀）。
+addFiles(4, ['generate/tckCard', 'application/tckCards', 'application/tckPregen']);
+addFiles(3, ['readModels/tckGeneration']);
+supplemental('external-domain', 'server/tck/actions.mjs', 'server/tck/zip.mjs', 'server/tck/gate.mjs', 'server/tck/bundler.mjs',
+  'server/tck/runtime/manifest.mjs', 'server/tck/runtime/index.mjs', 'server/tck/runtime/elementGuard.mjs', 'server/tck/host/host.mjs', 'server/tck/samples/followup.tck.tsx', 'lib/demo.js', 'lib/demo/share-sample.js', 'lib/fake.js');
+// TCK 信息源/存储归层（2026-12-06 P2 开头提前做）：从七刀架构外（external-domain）纳入五层门禁。
+// sources = L4 采集刀（对照 server/tomorrow/collect 的 collector/h5Sources/facts-ask 层号）：
+//   只被 L5 生成入口消费（route(5)→sources(4) 相邻）；各源读 L3 存储相邻（conversation/task→L3、
+//   memory 无内部依赖）、ask→collect/facts/ask(4) 同层——不新增任何跨级边。
+additions.set('server/tck/sources/index.mjs', 4);
+additions.set('server/tck/sources/conversation.mjs', 4);
+additions.set('server/tck/sources/memory.mjs', 4);
+additions.set('server/tck/sources/task.mjs', 4);
+additions.set('server/tck/sources/ask.mjs', 4);
+// ⑦ 今天卡片补信息源三源（2026-12-06）：同属采集刀 L4；各源读 L3 存储相邻（calendarStore/relationGraph 均为 L3，
+//   voiceNotes 门面为 L4 同层）、契约 contract.mjs 为 L4 同层——不新增跨级边。
+additions.set('server/tck/sources/calendar.mjs', 4);
+additions.set('server/tck/sources/relations.mjs', 4);
+additions.set('server/tck/sources/voiceNotes.mjs', 4);
+// 信息源契约（预留，对齐 Today connectorId）：同属采集刀 L4，只依赖 node 内置。
+additions.set('server/tck/sources/contract.mjs', 4);
+// TCK 卡片包存储 = L3 存储层（对照 server/store 的 L3 层号）：内容寻址文件存储，
+// 只依赖 fileLock/atomicJson（infrastructure），消费者 feature.mjs 仍为外部域——不新增跨级边。
+additions.set('server/tck/store/index.mjs', 3);
+// TCK 开关配额与生成缝（任务卡⑨）：独立外部域（路由装配的薄服务，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/feature.mjs');
+// TCK 晨间预生成（任务卡⑥）：独立外部域（例程 tick 附跑的薄编排，与既有 tck 同层归层）。
+supplemental('external-domain', 'server/tck/pregenerate.mjs');
+// 模型标签口胶水（任务卡十四 DSH 接入）：labelFacts 工厂（进程内缓存 + 只透四轴 + 开关默认关）
+// 归 external-domain（同 feature/pregenerate）——直接桥接 L2 labelProducer（外部域桥接不计数），
+// 由 L5 生成路由与预生成入口注入应用层 deps.labelFacts；应用层（tckCards/tckPregen）不新增跨级边。
+supplemental('external-domain', 'server/tck/labelFacts.mjs');
+// 11b QA 卡 v2（任务卡 11b 协议第八节）：askStore = L3 存储；application/asks = L4 编排；
+// collect/facts/ask = L4 采集刀（answered/skipped/expired → TCK 素材）；tck/sources/ask 同层（L4）。
+additions.set('server/tomorrow/askStore.js', 3);
+addFiles(4, ['application/asks', 'collect/facts/ask']);
 
 // 2026-12-02 P1 主动开口接线：proactive/ask 路由 = L2 evaluateProactive 的只读评估入口
 // （authn 会话校验 + 评估读取 + 到期候选登记；无写盘、无派发、不 bump 配额）。
@@ -152,7 +257,12 @@ supplemental(3, 'app/api/tomorrow/dynamics/route.js');
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
 supplemental(2, 'app/api/tomorrow/skills/route.js');
 
+// HTTP adapters cannot inherit a domain layer, even from a historical exception.
+for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
+export const reviewedAdditions = () => new Map(additions);
 export function classify(file, complete = false) {
+  if(file.startsWith('app/api/')&&file.endsWith('/route.js'))return 5;
+  if(['server.js','server-3803.js'].includes(file)||file.startsWith('scripts/voice-bridge/'))return 'infrastructure';
   if (complete && completeMap.has(file)) return completeMap.get(file);
   if (complete && file.endsWith('.css')) return 'asset';
   if (complete && file.startsWith('app/')) return 5;

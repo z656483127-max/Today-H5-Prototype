@@ -1,0 +1,64 @@
+{
+  "at": "2026-12-07T17:10:49.085Z",
+  "rows": [
+    {
+      "id": "mem-update-001",
+      "type": "update",
+      "explicit": false,
+      "ok": false,
+      "answer": "苏E·5A6B7。",
+      "confirmed": [
+        {
+          "text": "用户的车牌号是苏E·8C9D1。",
+          "ok": true
+        },
+        {
+          "text": "用户的车牌号是苏E·5A6B7",
+          "ok": true
+        }
+      ],
+      "stderr": "d. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to D:\\todaycap\\r1-baseline\\wt\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:12804) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n"
+    },
+    {
+      "id": "mem-update-002",
+      "type": "update",
+      "explicit": false,
+      "ok": false,
+      "answer": "你手机号是 13812342046。\n\n另外你之前提过换号，新号是 13987657788——现在用哪个，我按你说的来。",
+      "confirmed": [
+        {
+          "text": "用户的新手机号是13987657788。",
+          "ok": true
+        },
+        {
+          "text": "用户的手机号是13812342046。",
+          "ok": true
+        }
+      ],
+      "stderr": "d. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to D:\\todaycap\\r1-baseline\\wt\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:10332) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n"
+    },
+    {
+      "id": "mem-temporal-005",
+      "type": "temporal",
+      "explicit": false,
+      "ok": false,
+      "answer": "两周后，12 月 21 日那周。具体哪天走，我这儿只记了“两周后去成都出差”，没记到日。你定下来告诉我，我给你建上提醒。",
+      "confirmed": [
+        {
+          "text": "用户两周后要去成都出差。",
+          "ok": true
+        }
+      ],
+      "stderr": "ed. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to D:\\todaycap\\r1-baseline\\wt\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:5432) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n"
+    },
+    {
+      "id": "mem-multi-001",
+      "type": "multi",
+      "explicit": false,
+      "ok": false,
+      "answer": "我这边只看到一件：买牛奶。\n\n别的没在清单里，我不凭印象补。",
+      "confirmed": [],
+      "stderr": "d. This incurs a performance overhead.\nTo eliminate this warning, add \"type\": \"module\" to D:\\todaycap\\r1-baseline\\wt\\package.json.\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:12512) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n"
+    }
+  ]
+}

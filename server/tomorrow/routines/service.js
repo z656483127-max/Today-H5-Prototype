@@ -3,7 +3,7 @@
 // 动作落地（任务域 owner store / 消息存储）都在本层编排。
 // 触发语义：claimDue 在存储锁内原子认领（lastRunAt/nextRunAt 只推进一次），
 // 再执行动作；动作失败也记录 lastRun.error，不倒退时间、不无限重试（错过就跳过）。
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { createMessageStore, MAIN_CONVERSATION } from '../messageStore.js';
 import { errorBody } from '../errorEnvelope.js';
@@ -33,6 +33,32 @@ const truncate = (text, max) => String(text).slice(0, max);
 
 function unknownKeys(input, allowed) {
   return Object.keys(input).filter((key) => !allowed.includes(key));
+}
+
+// P0-2：例程任务 id 确定性化。任务域已有「确定性 id + INSERT OR IGNORE」的幂等约定
+// （plan 任务 = planTaskId(operationId)），routine 此前用 randomUUID 绕过了它——同一例程
+// 同一次到点被重执行（守护 tick 重放 / 快照恢复回滚 nextRunAt 等）会重复建任务。
+// 现在 id 由例程定义（id/title/schedule/action 参数）+ 发生日（本地日期）派生：
+// 同一例程同一天同参数 → 同一 id → 重复执行落在同一条任务上（只建一次）。
+const taskHash = (seed) => createHash('sha256').update(String(seed)).digest('hex');
+
+function localDayKeyOf(ms) {
+  const date = new Date(Number.isFinite(Number(ms)) ? Number(ms) : Date.now());
+  const pad = (value) => String(value).padStart(2, '0');
+  return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+}
+
+// 幂等任务 id 派生（导出供测试直接锁定口径）：同一 routine 同一天同参数 → 同一 id。
+export function routineTaskIdOf(routine, occurrenceMs) {
+  const seed = JSON.stringify([
+    routine.id,
+    localDayKeyOf(occurrenceMs),
+    routine.title,
+    routine.action && routine.action.type,
+    routine.action && typeof routine.action.text === 'string' ? routine.action.text : null,
+    routine.schedule,
+  ]);
+  return 'task-routine-' + taskHash(seed).slice(0, 16);
 }
 
 // 对外投影：不暴露 ownerId；补时间表文案与「是否已到点」，前端不必自己解析 schedule。
@@ -122,7 +148,7 @@ function executeAction(owner, routine, nowMs) {
       if (!appended.ok) return { ok: false, error: appended.message || appended.code || '消息写入失败' };
       return { ok: true, targetId: appended.item.id };
     }
-    const taskId = 'task-' + randomUUID();
+    const taskId = routineTaskIdOf(routine, nowMs);
     const description = truncate(
       routine.action.text || ('例程「' + routine.title + '」到点自动创建'),
       MAX_ACTION_TEXT,
@@ -134,9 +160,15 @@ function executeAction(owner, routine, nowMs) {
       status: 'queued',
       taskType: 'plan',
       labels: ['routine', routine.id],
+      sourceKind: 'routine',
       createdAt: iso(nowMs),
     });
-    if (!created || created.ok === false) return { ok: false, error: '任务存储不可用' };
+    // 积压上游信封：store 的显式拒绝（如 queue_capacity_exceeded 超限）必须透传真实原因，
+    // 落进 lastRun.error 供排障/前端可见——绝不静默吞成笼统的「任务存储不可用」。
+    if (!created || created.ok === false) {
+      const reason = String((created && (created.error || created.message || created.code)) || '任务存储不可用');
+      return { ok: false, error: '任务创建失败：' + reason };
+    }
     return { ok: true, targetId: taskId };
   } catch (error) {
     return { ok: false, error: '执行失败：' + truncate((error && error.message) || error, 300) };

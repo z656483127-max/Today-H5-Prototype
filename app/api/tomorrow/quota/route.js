@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createQuotaStore, quotaPhase, DEFAULT_QUOTA_N } from '@/server/tomorrow/engagementQuota';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { businessDayKey } from '@/server/tomorrow/businessDay';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function GET(request) {
     // B3 批3 契约映射：Muse 模块 7 无 topic 读口 → 三态聚合（正常/接近上限/已用完；不返回计数——红线）。
     if (typeof topic !== 'string' || !topic.trim()) {
       const entries = createQuotaStore().list(actor);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = businessDayKey();
       const counts = (Array.isArray(entries) ? entries : []).filter((e) => e && e.day === today).map((e) => Number(e.count) || 0);
       const maxCount = counts.length ? Math.max(...counts) : 0;
       const state = maxCount >= n ? 'exhausted' : (maxCount === n - 1 ? 'nearing' : 'normal');

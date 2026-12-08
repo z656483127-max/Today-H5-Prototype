@@ -1,4 +1,5 @@
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
+import { recordCommandTurn } from '@/server/tomorrow/application/messages';
 import { NextResponse } from 'next/server';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { mergedTabooEntries } from '@/server/tomorrow/application/taboos';
@@ -47,7 +48,11 @@ export async function POST(request) {
   const rule = r.rule;
   // 期一埋点③：建屏蔽规则 → 深档事件（channel=taboo，supersedes 指向同文本 memory 事件）
   try { recordTabooMoved({ actor: session.actor, fact: { text: text.slice(0, 120), domain: null } }); } catch(_) { /* 事件丢失只丢溯源 */ }
+  // 「X 别再提了」指令轮落进会话账本（DSH 审计 ⑥）
+  const turnRecorded = body.turn ? !!recordCommandTurn(session.actor, body.turn,
+    '好，「' + text.slice(0, 120) + '」转进禁忌区了——不删除，只是以后不拿它打扰你；想恢复，去记忆页点「恢复提醒」。')?.ok : undefined;
   return NextResponse.json({
+    ...(turnRecorded === undefined ? {} : { turnRecorded }),
     object: 'taboo-created',
     item: {
       id: String(rule.id || ''),

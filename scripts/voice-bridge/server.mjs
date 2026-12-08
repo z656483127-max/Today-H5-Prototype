@@ -6,20 +6,48 @@
 //   TTS: wss://openspeech.bytedance.com/api/v3/tts/bidirection（X-Api-App-Key/Access-Key/Resource-Id=seed-tts-2.0/Connect-Id）
 //        二进制帧（大端）：0x11|(msgType<<4|flag)|(serial<<4)|0 + event(4B) + [sessionId len+str] + payload(len+bytes)
 //        上行 StartSession(100)/TaskRequest(200,text)/FinishSession(102)/CancelSession(101)；下行 SessionStarted(150)/TTSResponse(352=音频24k PCM)/SessionFinished(152)
+// 2026-12-07 P1-5（B2/B3）：回灌部署版补丁（自读 sibling .env.local / cookie 认证 / thinking:false / Origin 白名单），
+//   MAIN_API 默认 3701→3803（内测主服务端口，3701 已无进程）。
+// 2026-12-07 N-02（DSH xv6）：session.start 全分支先鉴权——默认路由（旧客户端/无 turn_routing）此前完全匿名，
+//   可用服务端 ASR/TTS key 白嫖并触达 /api/chat；现在默认路由也走 main 会话只读鉴权，失败即关连接。
+// 2026-12-08 B8（收尾核对）：Origin 闸收紧——① 无 Origin 不再默认放行（浏览器 WS 必带 Origin；
+//   本地脚本显式 VOICE_BRIDGE_ALLOW_NO_ORIGIN=1 才放行，默认关）；② 公网临时隧道通配（*.trycloudflare.com /
+//   *.r?.cpolar.*）从默认白名单移出，内测确需时显式 VOICE_BRIDGE_ALLOW_TUNNEL=1（默认关），生产用
+//   TOMORROW_PUBLIC_ORIGIN 精确匹配。
 
-import WS from 'next/dist/compiled/ws/index.js';
+// 桥可随主仓运行（Next 内置 ws）或独立部署（voice-bridge/node_modules/ws，内测 8091 形态）。
+let WS;
+try {
+  WS = (await import('./node_modules/ws/index.js')).default;
+} catch {
+  WS = (await import('next/dist/compiled/ws/index.js')).default;
+}
 const { WebSocketServer, WebSocket } = WS;
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ClientTurns } from './client-turns.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Startup supplies the project's environment. Never reads another checkout.
-const env = process.env;
+// 配置：独立部署形态自读 sibling 的 demo-acceptance/.env.local（与主服务同一份 key）；
+// 主仓/Docker 形态该文件不存在，直接使用启动方注入的环境变量。
+function loadEnv(file) {
+  const env = { ...process.env };
+  if (!file) return env;
+  try {
+    const txt = readFileSync(file, 'utf8');
+    for (const line of txt.split(/\r?\n/)) {
+      const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+      if (m) env[m[1]] = m[2].trim();
+    }
+  } catch (_) {}
+  return env;
+}
+const envFile = path.join(__dirname, '..', 'demo-acceptance', '.env.local');
+const env = loadEnv(existsSync(envFile) ? envFile : null);
 const QWEN_KEY = env.DASHSCOPE_API_KEY || '';
 const QWEN_WS = 'wss://dashscope.aliyuncs.com/api-ws/v1/realtime?model=qwen3-asr-flash-realtime';
 const VOLC_APP_ID = env.VOLC_TTS_APP_ID || '';
@@ -27,8 +55,31 @@ const VOLC_ACCESS = env.VOLC_TTS_ACCESS_TOKEN || '';
 const VOLC_RESOURCE = env.VOLC_TTS_RESOURCE_ID || 'seed-tts-2.0';
 const VOLC_SPEAKER = env.VOLC_TTS_SPEAKER || 'zh_female_xiaohe_uranus_bigtts';
 const VOLC_WS = 'wss://openspeech.bytedance.com/api/v3/tts/bidirection';
-const MAIN_API = env.VOICE_MAIN_API || 'http://127.0.0.1:3701';
+const MAIN_API = env.VOICE_MAIN_API || 'http://127.0.0.1:3803';
 const PORT = Number(env.VOICE_BRIDGE_PORT || 8091);
+
+// ---- Origin 白名单（B8 2026-12-08 收紧）----
+// 判定独立成纯函数：默认可执行单测，生产默认值即下方默认参数（开关不设＝收紧态）。
+//   ① 无 Origin → 拒绝。浏览器 WS 握手必带 Origin；不带 Origin 的只可能是非浏览器脚本，
+//      本地调试确需时显式 VOICE_BRIDGE_ALLOW_NO_ORIGIN=1（默认关）。
+//   ② *.trycloudflare.com / *.r?.cpolar.* 属公网临时隧道（任何人拿到 URL 都能连），默认移出白名单；
+//      内测确需时显式 VOICE_BRIDGE_ALLOW_TUNNEL=1（默认关）。生产/公网入口用 TOMORROW_PUBLIC_ORIGIN 精确匹配。
+// 仍放行：回环（127.0.0.1/localhost，任意端口）与局域网 192.168.*（内测手机同网段），
+// 以及 TOMORROW_PUBLIC_ORIGIN（Docker/Railway 注入）或 MAIN_API 的 origin 精确比对。
+export function makeOriginAllowed(env = {}) {
+  const allowNoOrigin = env.VOICE_BRIDGE_ALLOW_NO_ORIGIN === '1';
+  const allowTunnel = env.VOICE_BRIDGE_ALLOW_TUNNEL === '1';
+  const publicOrigin = env.TOMORROW_PUBLIC_ORIGIN || MAIN_API;
+  return (o) => {
+    if (!o) return allowNoOrigin;
+    if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o)) return true;
+    if (/^https?:\/\/192\.168\.[\d.]+(:\d+)?$/.test(o)) return true;
+    if (allowTunnel && /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(o)) return true;
+    if (allowTunnel && /^https:\/\/[a-z0-9-]+\.r\d+\.cpolar\.(?:cn|top)$/.test(o)) return true;
+    try { return new URL(o).origin === new URL(publicOrigin).origin; }
+    catch { return false; }
+  };
+}
 
 // ---- 工具 ----
 function j(obj) { return JSON.stringify(obj); }
@@ -150,7 +201,8 @@ class VolcTts {
 // ---- 主服务 chat SSE 客户端（语音桥代取回复文本，分句喂 TTS）----
 // Codex 复核修正：signal 支持打断取消——tts.cancel/session.close 时 abort 进行中的 chat 请求，旧轮次不再继续产出
 async function chatStream({ sessionToken, text, onDelta, signal }) {
-  const body = j({ text, noTools: true });
+  // 语音实时性优先：关思考（thinking:false），首字延迟从数秒降到百毫秒级（部署版补丁回灌）
+  const body = j({ text, noTools: true, thinking: false });
   const res = await fetch(MAIN_API + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-p5-session': sessionToken }, body, signal });
   if (!res.ok || !res.body) throw new Error('chat HTTP ' + res.status);
   const reader = res.body.getReader();
@@ -175,12 +227,22 @@ async function chatStream({ sessionToken, text, onDelta, signal }) {
 // ---- 浏览器会话 ----
 const sessions = new Map();
 
-async function canUseConversation(token, conversationId) {
-  if (!token || typeof token !== 'string') return false;
+// N-02（DSH xv6 安全纵深 2026-12-07）：默认路由（不带 turn_routing 的旧客户端/匿名连接）也必须先鉴权。
+// 默认路由没有 conversation_id，用主服务 main 会话做一次只读鉴权（authn 模式走 cookie，demo 模式走 x-p5-session）；
+// 校验通过才允许创建 ASR/TTS 上游，堵掉「匿名白嫖 ASR/TTS + demo 数据外泄」。
+const DEFAULT_AUTH_CONVERSATION = 'main';
+
+async function canUseConversation(token, conversationId, cookie) {
+  // authn 模式下 /api/tomorrow/session 返回 403 demo.session_disabled（前端拿不到 token），
+  // 此时用 WS 握手自带的同源会话 cookie 认证；demo 模式仍走 x-p5-session。（部署版补丁回灌）
+  if ((!token || typeof token !== 'string') && !cookie) return false;
   const url = new URL('/api/tomorrow/messages', MAIN_API);
   url.search = new URLSearchParams({conversationId, limit: '1'});
+  const headers = {};
+  if (token && typeof token === 'string') headers['x-p5-session'] = token;
+  if (cookie) headers['cookie'] = cookie;
   const response = await fetch(url, {
-    headers: {'x-p5-session': token}, redirect:'error', signal:AbortSignal.timeout(5000),
+    headers, redirect:'error', signal:AbortSignal.timeout(5000),
   });
   await response.body?.cancel();
   if (response.status === 401 || response.status === 403) return false;
@@ -192,10 +254,11 @@ async function canUseConversation(token, conversationId) {
 
 export function clientProtocol(ws, req, {
   Asr = QwenAsr, Tts = VolcTts, chat = chatStream, authorize = canUseConversation,
+  originAllowed = makeOriginAllowed(env),
 } = {}) {
   const id = randomUUID();
   const sess = { id, ws, closed: false, starting: false, asr: null, tts: null, token: null, chatAbort: null,
-    origin: req.headers.origin || '', gen: 0, turns: null, Tts, chat, playbackTurnId: null };
+    origin: req.headers.origin || '', cookie: req.headers.cookie || '', gen: 0, turns: null, Tts, chat, playbackTurnId: null };
   sessions.set(id, sess);
   const send = (obj) => { if (!sess.closed) try { ws.send(j(obj)); } catch (_) {} };
   const error = (code, message) => send({type:'error', ok:false, code, message});
@@ -207,11 +270,10 @@ export function clientProtocol(ws, req, {
     sess.asr?.close();
     sess.tts?.close();
   }
-  // Codex 复核修正：Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF 混入；无 Origin 的本地脚本放行）
-  const ORIGIN_OK = origin => {
-    try { return new URL(origin).origin === new URL(env.TOMORROW_PUBLIC_ORIGIN || MAIN_API).origin; }
-    catch { return false; }
-  };
+  // Origin 白名单校验（bridge 只监听 127.0.0.1，此校验防浏览器 CSRF/跨站混入）。
+  // B8：判定逻辑见 module 级 makeOriginAllowed——无 Origin 默认拒、公网隧道通配默认关；
+  // 测试可注入 originAllowed 覆盖（生产路径用默认值）。
+  const ORIGIN_OK = originAllowed;
 
   ws.on('message', async (data, isBinary) => {
     if (sess.closed) return;
@@ -222,24 +284,38 @@ export function clientProtocol(ws, req, {
     let msg; try { msg = JSON.parse(data.toString()); } catch (_) { return; }
     if (!msg || typeof msg !== 'object') return;
     switch (msg.type) {
-      case 'session.start': { // {type, session_token, mode}
+      case 'session.start': { // {type, session_token, mode, turn_routing?}
         if (!ORIGIN_OK(sess.origin)) { error('voice.origin_denied','origin not allowed'); close(); ws.close(); return; }
         if (sess.asr || sess.starting) { error('voice.session_started','语音会话已启动'); return; }
         if (msg.turn_routing != null && msg.turn_routing !== 'client') { error('voice.routing_invalid','不支持该语音路由'); return; }
         const clientRouted = msg.turn_routing === 'client';
-        sess.token = msg.session_token || '';
+        sess.token = typeof msg.session_token === 'string' ? msg.session_token : '';
+        // 鉴权先于任何 provider 连接：client 路由用真实 conversation_id 校验会话归属；
+        // 默认路由（旧客户端）没有 conversation_id，用 main 会话做一次只读会话校验。
+        // 两者都失败即关连接——不能等 ASR 终稿才发现匿名（N-02 PoC：旧代码默认路由 authorize 0 次）。
+        let conversationId = DEFAULT_AUTH_CONVERSATION;
         if (clientRouted) {
           if (typeof msg.conversation_id !== 'string' || !/^[A-Za-z0-9._-]{1,100}$/.test(msg.conversation_id)) {
             error('voice.invalid_conversation','会话编号无效'); return;
           }
-          sess.starting = true;
-          try {
-            if (!await authorize(sess.token, msg.conversation_id)) { error('voice.unauthorized','语音会话认证失败'); return; }
-          } catch { error('voice.session_unavailable','暂时无法验证语音会话'); return; }
-          finally { sess.starting = false; }
-          if (sess.closed) return;
-          sess.turns = new ClientTurns();
+          conversationId = msg.conversation_id;
         }
+        sess.starting = true;
+        try {
+          if (!await authorize(sess.token, conversationId, sess.cookie)) {
+            error('voice.unauthorized','语音会话认证失败');
+            close();
+            ws.close();
+            return;
+          }
+        } catch {
+          error('voice.session_unavailable','暂时无法验证语音会话');
+          close();
+          ws.close();
+          return;
+        } finally { sess.starting = false; }
+        if (sess.closed) return;
+        if (clientRouted) sess.turns = new ClientTurns();
         const binding = clientRouted ? {conversation_id: msg.conversation_id} : {};
         function partial(type, itemId, text) {
           const turn = sess.turns?.input(itemId, true);

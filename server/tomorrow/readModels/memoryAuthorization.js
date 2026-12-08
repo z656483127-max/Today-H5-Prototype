@@ -1,0 +1,2 @@
+import {storeForOwner} from '../authn/ownerStore.js';
+export function requireMemoryEdit(actor){if(process.env.MANAGE_BYPASS!=='1')return null;try{const r=storeForOwner(actor).managementPreferences.read(actor);return r.ok&&r.state.capabilities['memory.edit']?.state==='granted'?null:{ok:false,code:r.ok?'forbidden':r.code,status:r.ok?403:503,message:'memory.edit authorization required'};}catch{return {ok:false,code:'storage_error',status:503,message:'memory authorization unavailable'};}}

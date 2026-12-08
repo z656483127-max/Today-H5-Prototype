@@ -1,9 +1,19 @@
 import { demoError } from '../errorEnvelope.js';
 import { appendAtlasObservation, PROFILE_FIELDS, readOwnerAtlas, readProfileDetails,
-  saveAtlasStatement, writeProfileFields } from '../readModels/profile.js';
+  saveAtlasStatement, writeManagedProfileFields, writeProfileFields } from '../readModels/profile.js';
 import { renderAtlas } from '../presentation/atlas.js';
 import { renderProfile } from '../presentation/profile.js';
 import { mergedTabooEntries } from './taboos.js';
+
+// 管理旁路写口的错误文案（code 与偏好写口/管理契约保持同一套语义 code，不新造）。
+const MANAGED_PROFILE_ERRORS = {
+  version_required: '资料写入需要 expectedVersion/expectedHash/operationId',
+  version_conflict: '资料已被更新，请刷新后重试',
+  operation_conflict: '同一个 operationId 不能提交不同内容',
+  capability_denied: '未授权修改资料',
+  invalid_input: '资料写入参数不合法',
+  storage_error: '资料写入失败，请稍后重试',
+};
 
 export function getProfile(actor) {
   const details = readProfileDetails(actor);
@@ -12,15 +22,28 @@ export function getProfile(actor) {
   return renderProfile({ ...details, tabooCount });
 }
 
-export function updateProfile(actor, body) {
+function profilePatch(body) {
   const patch = {};
   for (const { field } of PROFILE_FIELDS) {
     const raw = body[field];
     if (raw === undefined) continue;
     if (raw === null) patch[field] = '';
     else if (typeof raw === 'string') patch[field] = raw.trim().slice(0, 50);
-    else return demoError(400, 'demo.invalid_input', field + ' 需为字符串');
+    else return { error: demoError(400, 'demo.invalid_input', field + ' 需为字符串') };
   }
+  return { patch };
+}
+
+export function updateProfile(actor, body) {
+  const { patch, error } = profilePatch(body);
+  if (error) return error;
+  // MANAGE_BYPASS=1：写口迁到新管理 CAS 权威（与偏好写口同一模式）；缺 CAS 参数显式 409，不再静默 200。
+  if (process.env.MANAGE_BYPASS === '1') {
+    const result = writeManagedProfileFields(actor, patch, body);
+    if (!result.ok) return demoError(result.status || 400, result.code || 'demo.invalid_input', MANAGED_PROFILE_ERRORS[result.code] || '资料写入失败');
+    return { status: 200, body: { object: 'profile', ...result.fields } };
+  }
+  // 关态：旧 explicitPrefs 直写路径，行为与迁移前完全一致。
   return { status: 200, body: { object: 'profile', ...writeProfileFields(actor, patch) } };
 }
 

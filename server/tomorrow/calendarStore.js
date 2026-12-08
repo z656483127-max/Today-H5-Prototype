@@ -99,6 +99,13 @@ export function createCalendarStore({ filePath = calendarStorePath(), now = Date
       if (!cur.ok) return [];
       return cur.state.entries.filter((e) => actor === undefined || actor === null || e.actor === actor);
     },
+    // 区分"无条目"与"存储损坏"：list() 沿用吞错返回 []（feed 排序仅把日程当提示，降级优于 500）；
+    // 需要如实暴露读失败的探测面（collect/h5Sources）用 listChecked。
+    listChecked({ actor } = {}) {
+      const cur = read();
+      if (!cur.ok) return { ok: false, error: cur.error, entries: [] };
+      return { ok: true, entries: cur.state.entries.filter((e) => actor === undefined || actor === null || e.actor === actor) };
+    },
     get({ actor, id }) {
       const cur = read();
       if (!cur.ok) return null;

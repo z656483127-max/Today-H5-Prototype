@@ -1,58 +1,45 @@
-// 旁路运行器：真实快照 → 5 语义特征报告（隔离评估，不碰生产裁决/存储/通知）
-// 契约：BYPASS-EVAL.md（旁路产物写专用评估位置；不发通知、不占用户业务配额）
-// 用法（隔离）：node server/tomorrow/judge/features/bypassRunner.js --tasks <json路径> --out <报告路径>
-import { evaluateFeatures } from './semantics.mjs';
-import { readFileSync, writeFileSync } from 'node:fs';
-
-export function runBypass(tasks = [], { nowMs = Date.now() } = {}) {
-  const rows = tasks.map(t => {
-    const text = [t.name, t.description, t.title].filter(Boolean).join(' ');
-    const result = evaluateFeatures({
-      text,
-      dueAt: t.dueAt ?? t.due ?? null,
-      disposition: t.disposition ?? null,
-      evidence: t.evidence ?? [],
-      nowMs,
-    });
-    return {
-      id: t.id ?? null,
-      title: String(t.name || t.title || '').slice(0, 60),
-      dueAt: t.dueAt ?? t.due ?? null,
-      disposition: t.disposition ?? null,
-      features: result.features,
-      bindings: result.bindings,
-    };
-  });
-  return {
-    generatedAt: new Date(nowMs).toISOString(),
-    fixedNowMs: nowMs,
-    total: rows.length,
-    distribution: summarize(rows),
-    rows,
-  };
+// Explicit offline CLI. Never reads a production store or invokes a model.
+import {evaluateFeatures,clock} from './semantics.js';
+import {adaptTask} from './snapshot.js';
+import {buildComparison,computeMetrics} from './compare.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+export function runBypass(tasks=[],{enabled=false,owner,nowMs,baseline,candidate,labels=[],baselinePolicyVersion='supplied-baseline',candidatePolicyVersion='supplied-candidate',timeZone}={}) {
+  if(enabled!==true)return {enabled:false,mode:'offline',total:0,rows:[]};
+  if(typeof owner!=='string'||!owner.trim())throw new TypeError('snapshot owner required');
+  const now=clock(nowMs),runtimeTimeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if(timeZone!==undefined&&timeZone!==runtimeTimeZone)throw new TypeError('snapshot timeZone must match runtime; use absolute deadlines or rerun in recorded TZ');
+  if(!Array.isArray(tasks))throw new TypeError('tasks must be an array');
+  const ids=new Set();const rows=tasks.map(t=>{if(ids.has(t.id))throw new TypeError('duplicate task id');ids.add(t.id);const input=adaptTask(t,{owner,nowMs:now}),evaluated=evaluateFeatures(input);return {id:t.id,title:String(t.name||t.title||'').slice(0,60),dueAt:input.dueAt,disposition:input.disposition,...evaluated};});
+  const count=field=>Object.fromEntries([...new Set(rows.map(r=>r.features[field].value))].sort().map(value=>[value,rows.filter(r=>r.features[field].value===value).length]));
+  const comparison=baseline!==undefined&&candidate!==undefined?buildComparison({baseline,candidate,snapshotMeta:{owner,nowMs:now,baselinePolicyVersion,candidatePolicyVersion}}):null;
+  return {enabled:true,mode:'offline',timeZone:runtimeTimeZone,generatedAt:new Date(now).toISOString(),fixedNowMs:now,total:rows.length,distribution:Object.fromEntries(['importance','urgency','novelty','actionability','evidenceStatus'].map(k=>[k,count(k)])),rows,comparison,metrics:comparison?computeMetrics(comparison,labels):null,comparisonStatus:comparison?'supplied_policy_outputs':'features_only_no_adoption_claim'};
 }
-
-function summarize(rows) {
-  const count = (fn) => rows.filter(r => fn(r)).length;
-  return {
-    importance: { important: count(r => r.features.importance.value === 'important'), not_important: count(r => r.features.importance.value === 'not_important'), unknown: count(r => r.features.importance.value === 'unknown') },
-    urgency: { overdue: count(r => r.features.urgency.value === 'overdue'), due_soon: count(r => r.features.urgency.value === 'due_soon'), scheduled: count(r => r.features.urgency.value === 'scheduled'), no_deadline: count(r => r.features.urgency.value === 'no_deadline'), unknown: count(r => r.features.urgency.value === 'unknown') },
-    actionability: { actionable: count(r => r.features.actionability.value === 'actionable'), needs_info: count(r => r.features.actionability.value === 'needs_info'), unavailable: count(r => r.features.actionability.value === 'unavailable'), unknown: count(r => r.features.actionability.value === 'unknown') },
-  };
+export function writeEvaluationReport(out,inputFile,report) {
+  const root=path.resolve(os.tmpdir(),'tomorrow-feature-eval'),target=path.resolve(out),input=path.resolve(inputFile);
+  const relative=path.relative(root,target);
+  if(!relative||relative.startsWith('..')||path.isAbsolute(relative)||target===input)throw new Error('output must be inside dedicated temporary evaluation root and differ from input');
+  // Reject junctions/symlinks before creating missing directories; publish only new files.
+  const segments=path.relative(path.parse(root).root,path.dirname(target)).split(path.sep);let cursor=path.parse(root).root;
+  for(const segment of segments){cursor=path.join(cursor,segment);if(fs.existsSync(cursor)){if(fs.lstatSync(cursor).isSymbolicLink()||!fs.statSync(cursor).isDirectory())throw new Error('unsafe evaluation directory');}else fs.mkdirSync(cursor);}
+  const temporary=target+'.'+randomUUID()+'.tmp';let fd;
+  try{
+    fd=fs.openSync(temporary,'wx',0o600);fs.writeFileSync(fd,JSON.stringify(report,null,2)+'\n');fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
+    fs.linkSync(temporary,target); // exclusive atomic publication: never replace an existing report
+  }finally{if(fd!==undefined)fs.closeSync(fd);try{fs.unlinkSync(temporary);}catch{}}
 }
-
-// CLI 入口（隔离运行：只读输入 JSON，写指定输出路径）
-if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('bypassRunner.js')) {
-  const args = process.argv.slice(2);
-  const get = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
-  const tasksPath = get('--tasks');
-  const outPath = get('--out');
-  if (!tasksPath || !outPath) {
-    console.error('用法: node bypassRunner.js --tasks <json> --out <报告.json>');
-    process.exit(1);
-  }
-  const tasks = JSON.parse(readFileSync(tasksPath, 'utf-8'));
-  const report = runBypass(Array.isArray(tasks) ? tasks : (tasks.items || []), { nowMs: Date.now() });
-  writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf-8');
-  console.log(`旁路报告已写: ${outPath}（${report.total} 条，重要性分布 ${JSON.stringify(report.distribution.importance)}）`);
+export function main(args=process.argv.slice(2),env=process.env) {
+  if(env.FEATURE_BYPASS!=='1'){console.log(JSON.stringify({enabled:false,reason:'FEATURE_BYPASS defaults off'}));return;}
+  if(args.length%2)throw new Error('arguments require values');
+  const options={};for(let i=0;i<args.length;i+=2){if(!['--tasks','--out','--owner','--now-ms'].includes(args[i])||options[args[i]]!==undefined)throw new Error('invalid or duplicate argument');options[args[i]]=args[i+1];}
+  if(!options['--tasks']||!options['--out'])throw new Error('usage: FEATURE_BYPASS=1 node bypassRunner.mjs --tasks snapshot.json --out <TEMP>/tomorrow-feature-eval/run/report.json --owner fixture --now-ms <milliseconds>');
+  const input=JSON.parse(fs.readFileSync(options['--tasks'],'utf8').replace(/^\uFEFF/,'')),snapshot=Array.isArray(input)?{tasks:input}:input;
+  const report=runBypass(snapshot.tasks??snapshot.items??[],{...snapshot,enabled:true,owner:options['--owner']??snapshot.owner,nowMs:options['--now-ms']===undefined?snapshot.nowMs:Number(options['--now-ms'])});
+  writeEvaluationReport(options['--out'],options['--tasks'],report);console.log(JSON.stringify({written:options['--out'],total:report.total,mode:report.mode}));
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  try{main();}catch(error){console.error(error.message);process.exitCode=1;}
 }

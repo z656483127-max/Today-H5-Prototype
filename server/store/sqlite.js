@@ -1,3 +1,4 @@
+import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
 // EVIDENCE: A —— 表结构与实测一致；node:sqlite 已在 Next 服务端实测可用
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
@@ -49,6 +50,52 @@ export function migrate(db) {
 
 function readFixture(name) {
   try { return JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8')); } catch { return null; }
+}
+
+// 接缝③+①：任务内容权威版本列。migrations 不在本批写域，故在 ensure 里幂等补列：
+// version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容写入时 +1），
+// updated_at=最近一次修改时间（只作元数据，不参与版本语义；读取/心跳不触碰）。
+function ensureTaskVersionColumns(db) {
+  const cols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  if (!cols.has('version')) db.exec('ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  if (!cols.has('updated_at')) db.exec('ALTER TABLE tasks ADD COLUMN updated_at TEXT');
+}
+
+// P0-2：initiator 审计列。migrations 不在本批写域，故同样在 ensure 里幂等补列：
+// tasks.source_kind / receipts.source_kind = 任务发起方（routine/manual/chat/deployment）。
+// tasks 在 create 时写入（routine 路径已写 'routine'；manual/chat/deployment 由各自写路径接入）；
+// receipts 在 create 时优先取显式 sourceKind，缺省从所属任务行派生（保证审计链不断）。
+const TASK_SOURCE_KINDS = ['routine', 'manual', 'chat', 'deployment'];
+
+// 8 状态机封口：任务执行轴 5 态（taskDisposition.js 同口径）合法流转白名单。
+// 认领 queued/running(租约过期) → running；完成 running → succeeded/failed/queued(可重试回落)/needs_reconciliation(结果未知对账)；
+// failed → queued 仅限显式重试（runs.claimDraft 复用原任务）；succeeded → failed 仅限事后认定失败（frozen 口径 batch3-brake 夹具）；
+// needs_reconciliation 为终态不可动（F4：未知结果不自动重试）。
+// 5 态常量与流转矩阵从零副作用模块引入（避免 json.js import 本文件时触发顶层建库）。
+import { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, TASK_DISPOSITIONS, legalTaskStatusTransition, normalizeDuePrecision } from './taskStatus.js';
+export { TASK_EXECUTION_STATUSES, TASK_STATUS_TRANSITIONS, legalTaskStatusTransition };
+
+// 10 积压水位：每 owner 未终态积压（queued+running）计数上限。显式拒绝（409 + 原因），绝不静默截断。
+// 开关：create 的 maxQueued 参数优先；否则读 env TASK_QUEUE_CAP（正整数）；两者皆无 → 不设闸（向后兼容）。
+function backlogCapOf(maxQueued) {
+  if (Number.isInteger(maxQueued) && maxQueued >= 1) return maxQueued;
+  const envCap = Number(process.env.TASK_QUEUE_CAP);
+  return Number.isInteger(envCap) && envCap >= 1 ? envCap : null;
+}
+function backlogCounts(db, ownerId) {
+  const rows = db.prepare("SELECT status, COUNT(*) AS c FROM tasks WHERE owner_id IS ? AND status IN ('queued','running') GROUP BY status").all(ownerId);
+  let queued = 0, running = 0;
+  for (const r of rows) { if (r.status === 'queued') queued = r.c; else if (r.status === 'running') running = r.c; }
+  return { queued, running, backlog: queued + running };
+}
+function ensureTaskSourceKindColumns(db) {
+  const taskCols = new Set(db.prepare("SELECT name FROM pragma_table_info('tasks')").all().map((r) => r.name));
+  if (!taskCols.has('source_kind')) db.exec('ALTER TABLE tasks ADD COLUMN source_kind TEXT');
+  // 任务到期时间精度列（精度轴见 taskStatus.TASK_DUE_PRECISIONS）：与 due_at 同写同读；
+  // 只在建任务/改期时写入（用户改期=准时到分），旧行缺失即 NULL（读端不猜精度）。
+  if (!taskCols.has('due_precision')) db.exec('ALTER TABLE tasks ADD COLUMN due_precision TEXT');
+  const rcptCols = new Set(db.prepare("SELECT name FROM pragma_table_info('receipts')").all().map((r) => r.name));
+  if (!rcptCols.has('source_kind')) db.exec('ALTER TABLE receipts ADD COLUMN source_kind TEXT');
 }
 
 export function seedIfEmpty(db) {
@@ -123,6 +170,8 @@ function ensure() {
   const db = connect();
   if (initializedDb !== db) {
     migrate(db);
+    ensureTaskVersionColumns(db);
+    ensureTaskSourceKindColumns(db);
     seedIfEmpty(db);
     seedContent(db);
     backfillSources(db);
@@ -147,6 +196,53 @@ function mapWidget(w) {
 
 function mapFrozenRun(r) {
   return r ? {id:r.id,operationId:r.operation_id,actor:r.actor,text:r.text,payloadHash:r.payload_hash,memoryRefs:JSON.parse(r.memory_refs_json||'[]'),status:r.status,taskId:r.task_id,resultRef:r.result_ref,error:r.error,createdAt:r.created_at,updatedAt:r.updated_at,draft:r.draft_json?JSON.parse(r.draft_json):null,draftVersion:r.draft_version||0,plannerMode:r.planner_mode||'rule',providerRequestId:r.provider_request_id||null,lastRevisionId:r.last_revision_id||null,lastRevisionHash:r.last_revision_hash||null} : null;
+}
+
+// 接缝③+①（sqlite 侧）：任务内容权威版本契约。
+// version=内容权威版本（create 默认 1；name/description 变化、result/checkpoint 内容变化时 +1），
+// updated_at=写入时间（只作元数据；读取/心跳/租约不触碰）。
+// 同值写：事务内读最新行 → 规范化比较 → 只有真实变化才写；同值返回 changed:false 且版本不变。
+function validTaskVersion(value) { return Number.isSafeInteger(value) && value >= 1; }
+
+// 结构化内容稳定比较：对象键递归排序、数组顺序保留；不可序列化输入视为“不同”。
+function canonicalJsonValue(value) {
+  const walk = (x) => {
+    if (x === null || typeof x === 'string' || typeof x === 'boolean') return x;
+    if (typeof x === 'number' && Number.isFinite(x)) return x;
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === 'object' && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null)) {
+      const out = {};
+      for (const key of Object.keys(x).sort()) { if (x[key] === undefined) continue; out[key] = walk(x[key]); }
+      return out;
+    }
+    throw new Error('unsupported_json_value');
+  };
+  return JSON.stringify(walk(value));
+}
+
+function sameStructuredJson(storedJson, value) {
+  if (storedJson == null) return value == null;
+  try { return canonicalJsonValue(JSON.parse(storedJson)) === canonicalJsonValue(value); } catch { return false; }
+}
+
+// 承接 CAS 选参：优先第 4 参数 options，其次 patch.expectedVersion；未提供则不做 CAS（内部调用）。
+function expectedVersionOfTaskPatch(patch, options) {
+  if (options && Object.hasOwn(options, 'expectedVersion')) return options.expectedVersion;
+  if (patch && Object.hasOwn(patch, 'expectedVersion')) return patch.expectedVersion;
+  return undefined;
+}
+
+// 任务写事务：BEGIN IMMEDIATE 内读最新值、比较、写；异常回滚，不留半写。
+function withWriteTx(db, work) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try { db.exec('ROLLBACK'); } catch {}
+    throw error;
+  }
 }
 
 export { ensure as ensureSqlite };
@@ -240,6 +336,18 @@ export const sqliteStore = {
       return cached(db, 'SELECT * FROM object_feedbacks ORDER BY rowid DESC LIMIT ?').all(limit).map((r) => ({ id: r.id, objectType: r.object_type, objectId: r.object_id, rating: r.rating, labels: JSON.parse(r.labels_json || '[]'), note: r.note, createdAt: r.created_at, updatedAt: r.updated_at }));
     },
   },
+  managementPreferences: {
+    read(actor) {
+      if(!validManageId(actor))return {ok:false,code:'invalid_actor'};
+      try{const row=ensure().prepare('SELECT management_state_json FROM owner_preferences WHERE owner_id=? AND id=?').get(managementPartition(actor),'state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),actor):emptyManagement(actor);return {ok:true,state:structuredClone(state),snapshot:managementSnapshot(state)};}catch{return {ok:false,code:'storage_error',status:503};}
+    },
+    compareAndSet(input) {
+      if(!validManageId(input?.actor))return {ok:false,code:'invalid_actor'};const db=ensure();
+      try{db.exec('BEGIN IMMEDIATE');const partition=managementPartition(input.actor);const row=db.prepare('SELECT management_state_json FROM owner_preferences WHERE owner_id=? AND id=?').get(partition,'state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),input.actor):emptyManagement(input.actor);const result=commitManagement(state,input);
+      if(result.ok&&result.changed)db.prepare('INSERT INTO owner_preferences(owner_id,id,text,created_at,updated_at,management_state_json) VALUES (?,?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET management_state_json=excluded.management_state_json,updated_at=excluded.updated_at').run(partition,'state','',result.state.updatedAt,result.state.updatedAt,JSON.stringify(result.state));db.exec('COMMIT');return result;
+      }catch{try{db.exec('ROLLBACK');}catch{}return {ok:false,code:'storage_error',status:503};}
+    },
+  },
   ownerPrefs: {
     create: ({ id, ownerId, text, createdAt = new Date().toISOString(), updatedAt = createdAt }) => {
       ensure().prepare('INSERT INTO owner_preferences(owner_id,id,text,created_at,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET text=excluded.text,updated_at=excluded.updated_at')
@@ -304,8 +412,23 @@ export const sqliteStore = {
       try {
         const r=db.prepare("UPDATE runs SET status='executing',task_id=?,updated_at=? WHERE id=? AND owner_id IS ? AND draft_version=? AND status IN ('previewing','awaiting_confirm')").run(taskId,new Date().toISOString(),id,ownerId,draftVersion);
         const ok=Number(r.changes)===1;
-        if(ok&&queuedTask)db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,'queued','plan',?,'[]',?,?) ON CONFLICT(id) DO NOTHING")
-          .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId);
+        if(ok&&queuedTask){
+          // 10 积压水位：claimDraft 内联物化任务（第 6 个建任务入口）同样过闸——仅当是新建行（复用既有任务不占新积压）；
+          // 超限则整体回滚（runs 更新一并撤销），显式拒绝而非静默丢弃。
+          const cap = backlogCapOf(null);
+          if (cap !== null) {
+            const exists = db.prepare('SELECT id FROM tasks WHERE id=? AND owner_id IS ?').get(taskId, ownerId);
+            if (!exists) {
+              const counts = backlogCounts(db, ownerId);
+              if (counts.backlog >= cap) {
+                db.exec('ROLLBACK');
+                return { ok: false, code: 'queue_capacity_exceeded', status: 409, cap, ...counts, error: '未完成任务积压已达上限 ' + cap };
+              }
+            }
+          }
+          db.prepare("INSERT INTO tasks(id,name,description,status,task_type,labels_json,output_files_json,created_at,owner_id,updated_at) VALUES (?,?,?,'queued','plan',?,'[]',?,?,?) ON CONFLICT(id) DO NOTHING")
+            .run(taskId,queuedTask.name,queuedTask.description,'["tomorrow-plan"]',new Date().toISOString(),ownerId,new Date().toISOString());
+        }
         if (ok && queuedTask) {
           // Explicit Run retry reuses the failed task and preserves attempt history.
           db.prepare("UPDATE tasks SET status='queued',result_json=NULL,lease_until=NULL,lease_token=NULL,worker_id=NULL WHERE id=? AND owner_id IS ? AND status='failed'")
@@ -335,17 +458,53 @@ export const sqliteStore = {
     list: () => cached(ensure(), 'SELECT * FROM feedbacks ORDER BY id').all(),
   },
   tasks: {
-    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null }) => {
+    create: ({ id, name, description = '', status = null, taskType = null, labels = [], outputFiles = [], conversationId = null, threadId = null, createdAt, ownerId = null, dueAt, duePrecision, version, updatedAt, sourceKind = null, maxQueued }) => {
       const db = ensure();
-      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), createdAt || new Date().toISOString(), ownerId);
+      const now = createdAt || new Date().toISOString();
+      // 接缝③+①：tasks.create 接收 dueAt（有限数字 epoch ms 或 null，与 update 同契约）；非法值不落库。
+      const safeDue = dueAt === null || Number.isFinite(dueAt) ? (dueAt ?? null) : null;
+      // 精度轴：非法/缺省落 NULL（读端不猜），合法四值随 due_at 一起落库。
+      const safePrecision = normalizeDuePrecision(duePrecision);
+      const safeVersion = Number.isInteger(version) && version >= 1 ? version : 1;
+      // P0-2：sourceKind 只接受枚举的发起方；其余（缺省/非法）落 NULL，不编造。
+      const safeSourceKind = typeof sourceKind === 'string' && TASK_SOURCE_KINDS.includes(sourceKind) ? sourceKind : null;
+      const cap = backlogCapOf(maxQueued);
+      // 10 积压水位：设闸时在写事务内先查幂等命中（同 id 重放不占新积压、不拒绝）→ 计数 → 超限显式拒绝。
+      // 只拦"新入队"行：新行 status 属未终态（queued/running）才受积压约束；终态/空状态（历史记录）不受闸。
+      const addsBacklog = status === 'queued' || status === 'running';
+      if (cap !== null && addsBacklog) {
+        return withWriteTx(db, () => {
+          const existing = db.prepare('SELECT id FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+          if (existing) {
+            const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+              .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
+            if (Number(r.changes) === 0 && safeSourceKind !== null) {
+              db.prepare('UPDATE tasks SET source_kind=? WHERE id=? AND source_kind IS NULL').run(safeSourceKind, id);
+            }
+            return { ok: true, id, created: false };
+          }
+          const counts = backlogCounts(db, ownerId);
+          if (counts.backlog >= cap) {
+            return { ok: false, id, created: false, code: 'queue_capacity_exceeded', status: 409, cap, ...counts, error: '未完成任务积压已达上限 ' + cap + '（queued ' + counts.queued + ' / running ' + counts.running + '），请先处理或对账' };
+          }
+          const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
+          return { ok: true, id, created: Number(r.changes) > 0 };
+        });
+      }
+      const r = db.prepare('INSERT OR IGNORE INTO tasks(id,conversation_id,name,description,status,task_type,thread_id,labels_json,output_files_json,created_at,owner_id,due_at,due_precision,version,updated_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(id, conversationId, name, description, status, taskType, threadId, JSON.stringify(labels || []), JSON.stringify(outputFiles || []), now, ownerId, safeDue, safePrecision, safeVersion, updatedAt || now, safeSourceKind);
+      // P0-2：幂等命中（同一确定性 id 重放）时，若旧行尚无审计标记则补写（不覆盖已有值）。
+      if (Number(r.changes) === 0 && safeSourceKind !== null) {
+        db.prepare('UPDATE tasks SET source_kind=? WHERE id=? AND source_kind IS NULL').run(safeSourceKind, id);
+      }
       return { ok: true, id, created: Number(r.changes) > 0 };
     },
     get: (id, ownerId = null) => {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -355,11 +514,17 @@ export const sqliteStore = {
       const workerId = opts.workerId || 'w1';
       const taskId = opts.taskId;
       const ownerId = opts.ownerId ?? null;
+      // 6 attempt 闸：maxAttempts（正整数）激活时，attempt 已达上限的行不可再认领——taskId 指定则返回 null（同"不可认领"），
+      // FIFO 认领则跳过已封顶行、取下一个可认领任务。缺省/非法值不设闸（既有行为逐字节不变）。
+      const maxAttempts = Number.isInteger(opts.maxAttempts) && opts.maxAttempts >= 1 ? opts.maxAttempts : null;
+      const attemptGate = maxAttempts !== null ? ' AND COALESCE(attempt,0) < ?' : '';
       const token = randomUUID();
       const where = taskId
-        ? "id=? AND owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)"
-        : "id=(SELECT id FROM tasks WHERE owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid ASC LIMIT 1)";
-      const params = taskId ? [now + leaseMs, token, workerId, taskId, ownerId, now] : [now + leaseMs, token, workerId, ownerId, now];
+        ? "id=? AND owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)" + attemptGate
+        : "id=(SELECT id FROM tasks WHERE owner_id IS ? AND (status='queued' OR status='running') AND (lease_until IS NULL OR lease_until < ?)" + attemptGate + " ORDER BY rowid ASC LIMIT 1)";
+      const params = taskId
+        ? [now + leaseMs, token, workerId, taskId, ownerId, now, ...(maxAttempts !== null ? [maxAttempts] : [])]
+        : [now + leaseMs, token, workerId, ownerId, now, ...(maxAttempts !== null ? [maxAttempts] : [])];
       return db.prepare("UPDATE tasks SET status='running', attempt=attempt+1, lease_until=?, lease_token=?, worker_id=? WHERE " + where + " RETURNING *").get(...params) || null;
     },
     heartbeat: ({ taskId, leaseToken, now = Date.now(), leaseMs = 60000 } = {}) => {
@@ -369,13 +534,38 @@ export const sqliteStore = {
     },
     checkpoint: ({ taskId, leaseToken, data, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET checkpoint_json=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(JSON.stringify(data), taskId, leaseToken, now);
-      return { ok: Number(r.changes) > 0 };
+      // 接缝③+①：checkpoint 是内容写入 → 内容变化才推进权威版本；同值不写、版本不变；心跳（lease_until）不推进。
+      if (data === undefined) return { ok: true, changed: false };
+      return withWriteTx(db, () => {
+        const t = db.prepare("SELECT * FROM tasks WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").get(taskId, leaseToken, now);
+        if (!t) return { ok: false };
+        const changed = !sameStructuredJson(t.checkpoint_json ?? null, data);
+        if (!changed) return { ok: true, changed: false, version: t.version };
+        db.prepare("UPDATE tasks SET checkpoint_json=?, version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END, updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?")
+          .run(JSON.stringify(data), new Date().toISOString(), taskId, leaseToken, now);
+        return { ok: true, changed: true, version: validTaskVersion(t.version) ? t.version + 1 : 1 };
+      });
     },
     finishRun: ({ taskId, leaseToken, status, result, now = Date.now() } = {}) => {
       const db = ensure();
-      const r = db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").run(status, result ? JSON.stringify(result) : null, taskId, leaseToken, now);
-      return { ok: Number(r.changes) > 0 };
+      // 8 状态机封口：finishRun 只允许 running → succeeded/failed/queued(可重试回落)/needs_reconciliation(对账)；
+      // 白名单外的目标值（含 5 态以外的任意补丁）一律拒绝，不落库。
+      if (!legalTaskStatusTransition('running', status)) {
+        return { ok: false, code: 'invalid_status_transition', status: 409, from: 'running', to: status, taskId };
+      }
+      // 接缝③+①：result（生成内容）变化 → 权威版本 +1；空/同值 result 的状态回落不推进。
+      return withWriteTx(db, () => {
+        const t = db.prepare("SELECT * FROM tasks WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?").get(taskId, leaseToken, now);
+        if (!t) return { ok: false };
+        const resultJson = result === undefined || result === null ? null : JSON.stringify(result);
+        const contentChanged = resultJson !== null && !sameStructuredJson(t.result_json, result);
+        const storeChanged = t.status !== status || (t.result_json ?? null) !== resultJson || t.lease_until != null || t.lease_token != null || t.worker_id != null;
+        if (!storeChanged) return { ok: true, changed: false, version: t.version };
+        const versionAssign = contentChanged ? ', version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END' : '';
+        db.prepare("UPDATE tasks SET status=?, result_json=?, lease_until=NULL, lease_token=NULL, worker_id=NULL" + versionAssign + ", updated_at=? WHERE id=? AND lease_token=? AND status='running' AND lease_until>=?")
+          .run(status, resultJson, new Date().toISOString(), taskId, leaseToken, now);
+        return { ok: true, changed: contentChanged, version: contentChanged ? (validTaskVersion(t.version) ? t.version + 1 : 1) : t.version };
+      });
     },
     // H1：任务执行台账（013_task_attempts.sql）。仅新增方法，不动既有行为。
     beginAttempt: ({ taskId, attempt, workerId, leaseToken, now }) => {
@@ -410,27 +600,223 @@ export const sqliteStore = {
         id: r.id, attemptId: r.attempt_id, seq: r.seq, kind: r.kind, title: r.title, detail: r.detail, at: r.at,
       }));
     },
-    update: (id, patch, ownerId = null) => {
+    // 5 租约 reaper：扫描 running 且 lease_until 已过期（< now）的任务 → 原子回收为 queued（清租约/worker）。
+    // 写事务内逐行带 fence 更新（status/lease_until 双条件），并给台账留痕：仍在 running 的 attempt 落 lost_lease + lease_expired 事件。
+    // 惰性自愈（claimQueued 谓词）之外的主动显式化；60s tick 驱动方由部署入口调用（server-3803.js，本文件只提供纯 store 方法）。
+    reapExpiredLeases: ({ now = Date.now() } = {}) => {
       const db = ensure();
-      // Preserve unrelated worker updates. Bind the date to the actual transition in the same UPDATE.
-      const columns = ['name', 'status', 'description', 'disposition'].filter((key) => patch[key] !== undefined);
-      const assignments = columns.map((key) => key + '=?');
-      const params = columns.map((key) => patch[key]);
-      // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null），只落 tasks 两列。
-      for (const [key, column] of [['dueAt', 'due_at'], ['freshUntil', 'fresh_until']]) {
-        if (patch[key] === undefined) continue;
-        if (patch[key] !== null && !Number.isFinite(patch[key])) continue;
-        assignments.push(column + '=?');
-        params.push(patch[key]);
+      const t = Number.isFinite(now) ? now : Date.now();
+      const stamp = new Date().toISOString();
+      return withWriteTx(db, () => {
+        const rows = db.prepare("SELECT * FROM tasks WHERE status='running' AND lease_until IS NOT NULL AND lease_until < ? ORDER BY rowid ASC").all(t);
+        const taskIds = [];
+        for (const row of rows) {
+          const r = db.prepare("UPDATE tasks SET status='queued', lease_until=NULL, lease_token=NULL, worker_id=NULL, updated_at=? WHERE id=? AND status='running' AND lease_until IS NOT NULL AND lease_until < ?")
+            .run(stamp, row.id, t);
+          if (Number(r.changes) !== 1) continue;
+          taskIds.push(row.id);
+          const open = db.prepare("SELECT id FROM task_attempts WHERE task_id=? AND status='running' ORDER BY attempt DESC, started_at DESC LIMIT 1").get(row.id);
+          if (open) {
+            const seq = db.prepare('SELECT COALESCE(MAX(seq),0) AS m FROM task_events WHERE attempt_id=?').get(open.id).m + 1;
+            db.prepare('INSERT INTO task_events(id,attempt_id,seq,kind,title,detail,at) VALUES (?,?,?,?,?,?,?)')
+              .run('evt-' + randomUUID(), open.id, seq, 'lease_expired', '租约过期回收', 'reaper: running -> queued', stamp);
+            db.prepare("UPDATE task_attempts SET status='lost_lease', error='lease_expired', finished_at=? WHERE id=?").run(stamp, open.id);
+          }
+        }
+        return { ok: true, reaped: taskIds.length, taskIds };
+      });
+    },
+    // 9 trace 查询：operationId → 三层台账流水链（receipts → task_attempts → task_events）。
+    // 关联键：receipts.operation_id → receipts.task_id → task_attempts.task_id → task_events.attempt_id。
+    // owner 分区：receipts 无 owner 列，join tasks 过滤；ownerId=null 时仅命中 owner_id IS NULL（demo 单 owner 口径）。
+    traceByOperation: (operationId, ownerId = null) => {
+      const db = ensure();
+      if (typeof operationId !== 'string' || !operationId.trim()) return null;
+      const receipts = db.prepare('SELECT r.* FROM receipts r JOIN tasks t ON t.id=r.task_id WHERE r.operation_id=? AND t.owner_id IS ? ORDER BY r.rowid ASC')
+        .all(operationId, ownerId)
+        .map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, sourceKind: r.source_kind || null }));
+      if (!receipts.length) return null;
+      const taskIds = [...new Set(receipts.map((x) => x.taskId))];
+      const attempts = [];
+      for (const tid of taskIds) {
+        attempts.push(...db.prepare('SELECT * FROM task_attempts WHERE task_id=? ORDER BY attempt ASC, started_at ASC').all(tid).map((r) => ({
+          id: r.id, taskId: r.task_id, attempt: r.attempt, status: r.status, workerId: r.worker_id, leaseToken: r.lease_token, startedAt: r.started_at, finishedAt: r.finished_at, error: r.error,
+        })));
       }
-      if (!assignments.length) return db.prepare('SELECT 1 FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId)
-        ? { ok: true, id } : { ok: false, error: 'not found' };
-      if (patch.disposition !== undefined) {
-        assignments.push("completed_at=CASE WHEN ? IS NOT 'done' THEN NULL WHEN disposition IS 'done' THEN completed_at ELSE ? END");
-        params.push(patch.disposition, new Date().toISOString());
+      const events = [];
+      for (const a of attempts) {
+        events.push(...db.prepare('SELECT * FROM task_events WHERE attempt_id=? ORDER BY seq ASC').all(a.id).map((r) => ({
+          id: r.id, attemptId: r.attempt_id, seq: r.seq, kind: r.kind, title: r.title, detail: r.detail, at: r.at,
+        })));
       }
-      const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
-      return updated.changes ? { ok: true, id } : { ok: false, error: 'not found' };
+      return { object: 'trace', operationId, taskIds, receipts, attempts, events };
+    },
+    update: (id, patch, ownerId = null, options = {}) => {
+      const db = ensure();
+      const input = patch && typeof patch === 'object' ? patch : {};
+      const expectedVersion = expectedVersionOfTaskPatch(input, options);
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, code: 'invalid_expected_version', status: 400, id };
+      }
+      // 事务内读最新值 → 规范化比较 → 只写真实变化；同值返回 changed:false 且 version 不变。
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        // CAS 先于同值判定：陈旧 expectedVersion 即使内容相同也必须 409，不能用同值绕过。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, code: 'task_version_unavailable', status: 409, id };
+          if (expectedVersion !== currentVersion) return { ok: false, code: 'version_conflict', status: 409, id, currentVersion };
+        }
+        const now = new Date().toISOString();
+        const assignments = [];
+        const params = [];
+        let contentChanged = false;
+        let changed = false;
+        if (input.name !== undefined) {
+          if (input.name === null) return { ok: false, code: 'invalid_input', status: 400, id, error: 'name cannot be null' };
+          if (cur.name !== input.name) { assignments.push('name=?'); params.push(input.name); contentChanged = true; changed = true; }
+        }
+        if (input.description !== undefined && cur.description !== input.description) {
+          assignments.push('description=?'); params.push(input.description); contentChanged = true; changed = true;
+        }
+        if (input.status !== undefined && cur.status !== input.status) {
+          // 8 状态机封口：5 态之间的 status 补丁必须走合法流转白名单，非法转换显式拒绝（409），
+          // 堵住"任意 status 补丁"（如 queued→succeeded 假成功、succeeded→queued 重开、needs_reconciliation→queued 自动重试）。
+          // 非 5 态的历史/扩展状态值（如 'stuck'）不属执行轴矩阵管辖，原样透传（向后兼容，proactiveSpeak 卡住触发依赖）。
+          const fromInEnum = TASK_EXECUTION_STATUSES.includes(cur.status);
+          const toInEnum = TASK_EXECUTION_STATUSES.includes(input.status);
+          if (fromInEnum && toInEnum && !legalTaskStatusTransition(cur.status, input.status)) {
+            return { ok: false, code: 'invalid_status_transition', status: 409, id, from: cur.status, to: input.status };
+          }
+          assignments.push('status=?'); params.push(input.status); changed = true;
+        }
+        if (input.disposition !== undefined && input.disposition !== cur.disposition) {
+          assignments.push('disposition=?'); params.push(input.disposition);
+          // 与旧 CASE 语义一致：非 done → 清空；已 done → 保留原时间；其余 → 本次时间。
+          let completedAt = null;
+          if (input.disposition === 'done') completedAt = cur.disposition === 'done' ? (cur.completed_at ?? null) : now;
+          assignments.push('completed_at=?'); params.push(completedAt);
+          changed = true;
+        }
+        // dueAt/freshUntil：任务级到期时间与时效（有限数字 epoch ms 或 null；null 按契约清空）。
+        for (const [key, column] of [['dueAt', 'due_at'], ['freshUntil', 'fresh_until']]) {
+          if (input[key] === undefined) continue;
+          if (input[key] !== null && !Number.isFinite(input[key])) continue;
+          if ((cur[column] ?? null) !== input[key]) { assignments.push(column + '=?'); params.push(input[key]); changed = true; }
+        }
+        // duePrecision：到期时间精度（四值枚举，null 清空）。非法值不落库；与 dueAt 同属时间元数据，不推进内容版本。
+        if (input.duePrecision !== undefined) {
+          const nextPrecision = input.duePrecision === null ? null : normalizeDuePrecision(input.duePrecision);
+          if (input.duePrecision === null || nextPrecision !== null) {
+            if ((cur.due_precision ?? null) !== nextPrecision) { assignments.push('due_precision=?'); params.push(nextPrecision); changed = true; }
+          }
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        // 接缝③+①：只有内容字段（name/description）变化才推进权威版本；status/disposition/dueAt/freshUntil 不推进。
+        if (contentChanged) assignments.push('version=CASE WHEN version IS NULL OR version<1 THEN 1 ELSE version+1 END');
+        assignments.push('updated_at=?');
+        params.push(now);
+        const updated = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
+        if (!updated.changes) return { ok: false, error: 'not found', code: 'not_found', status: 404, id };
+        return { ok: true, id, changed: true, contentChanged, version: contentChanged ? (currentVersion === null ? 1 : currentVersion + 1) : currentVersion };
+      });
+    },
+    // D-02 修复（2026-12-07）：处置轴原子 CAS——读-判-写在同一 BEGIN IMMEDIATE 写事务内完成。
+    // 背景：applyDisposition 之前是「get → nextStatus → update」三步，读到 pending 后若 worker 写完
+    // succeeded / 另一用户先标 done，cancel 的盲写会把别人刚写的结果覆盖掉（审计 D-02）。
+    // 本方法把调用方刚读到的快照（disposition/status/version）当期望值，在事务内重读并逐项比对；
+    // 任一不符 → 409 且不写（state_conflict/version_conflict）。处置轴写入不推进内容版本（批次A契约）。
+    compareAndSetDisposition: (input = {}) => {
+      const db = ensure();
+      const { id, ownerId = null, disposition } = input;
+      if (typeof disposition !== 'string' || !TASK_DISPOSITIONS.includes(disposition)) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'disposition invalid' };
+      }
+      if (input.status !== undefined && (typeof input.status !== 'string' || !input.status.trim())) {
+        return { ok: false, id, code: 'invalid_input', status: 400, error: 'status invalid' };
+      }
+      const expectedVersion = input.expectedVersion;
+      if (expectedVersion !== undefined && (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1)) {
+        return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      }
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        // CAS 先于写入：期望不满足就是并发改动，绝不覆盖。
+        if (expectedVersion !== undefined) {
+          if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+          if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        }
+        const currentDisposition = cur.disposition || 'pending';
+        const currentStatus = cur.status ?? null;
+        if (Object.hasOwn(input, 'expectedDisposition') && currentDisposition !== (input.expectedDisposition || 'pending')) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        if (Object.hasOwn(input, 'expectedStatus') && currentStatus !== (input.expectedStatus ?? null)) {
+          return { ok: false, id, code: 'state_conflict', status: 409, currentDisposition, currentStatus };
+        }
+        const now = new Date().toISOString();
+        const assignments = [];
+        const params = [];
+        let changed = false;
+        if (cur.disposition !== disposition) {
+          assignments.push('disposition=?'); params.push(disposition);
+          // 与 update 的 completed_at 语义一致：done 记本次时间（已在 done 则保留原时间）；非 done 清空。
+          let completedAt = null;
+          if (disposition === 'done') completedAt = cur.disposition === 'done' ? (cur.completed_at ?? null) : now;
+          assignments.push('completed_at=?'); params.push(completedAt);
+          changed = true;
+        }
+        if (input.status !== undefined && cur.status !== input.status) {
+          assignments.push('status=?'); params.push(input.status); changed = true;
+        }
+        if (input.clearLease && (cur.lease_until != null || cur.lease_token != null || cur.worker_id != null)) {
+          // cancel 是唯一跨轴动作：终态写完后清租约，reaper（只扫 running）不再留下悬挂行。
+          assignments.push('lease_until=NULL', 'lease_token=NULL', 'worker_id=NULL');
+          changed = true;
+        }
+        if (!changed) return { ok: true, id, changed: false, version: currentVersion };
+        // 处置不是内容：不推进内容版本；仅当历史行没有合法版本时补 1 号基线（与 update 的兜底一致）。
+        const nextVersion = currentVersion === null ? 1 : currentVersion;
+        if (currentVersion === null) assignments.push('version=1');
+        assignments.push('updated_at=?'); params.push(now);
+        const r = db.prepare('UPDATE tasks SET ' + assignments.join(', ') + ' WHERE id=? AND owner_id IS ?').run(...params, id, ownerId);
+        if (!Number(r.changes)) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        return { ok: true, id, changed: true, version: nextVersion };
+      });
+    },
+    // D-01 修复（2026-12-07）：任务页「改时间」原子 CAS。之前 dueAt 走通用 update + expectedVersion，
+    // 但 dueAt 不推进 version → 客户端的 expectedVersion 永远等于当前版本，两次并发改时间都会成功
+    // （后写覆盖先写、永不 409；审计 D-01「CAS 空转」）。本方法在事务内：校验 expectedVersion →
+    // 确认任务仍可改期（done/cancelled 终态拒绝）→ 写 due_at，并把这次用户改期当作一次显式修订推进
+    // 内容版本（+1），后续带旧版本的改时间因此必然 409，不会再静默覆盖。
+    // 说明：内部系统写 dueAt（推送延后等）仍走通用 update，不推进版本（批次A契约不变）。
+    rescheduleDueAt: (input = {}) => {
+      const db = ensure();
+      const { id, ownerId = null, dueAt, expectedVersion, now = Date.now() } = input;
+      if (dueAt !== null && !Number.isFinite(dueAt)) return { ok: false, id, code: 'invalid_input', status: 400, error: 'dueAt invalid' };
+      if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) return { ok: false, id, code: 'invalid_expected_version', status: 400 };
+      return withWriteTx(db, () => {
+        const cur = db.prepare('SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
+        if (!cur) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        const currentVersion = validTaskVersion(cur.version) ? cur.version : null;
+        if (currentVersion === null) return { ok: false, id, code: 'task_version_unavailable', status: 409 };
+        if (expectedVersion !== currentVersion) return { ok: false, id, code: 'version_conflict', status: 409, currentVersion };
+        const currentDisposition = cur.disposition || 'pending';
+        if (currentDisposition === 'done' || currentDisposition === 'cancelled') {
+          return { ok: false, id, code: 'illegal_transition', status: 409, currentDisposition };
+        }
+        const currentDue = cur.due_at ?? null;
+        // 用户手选具体时间（datetime-local / 改期接口）→ 精度=minute（清空时间则清精度）。
+        const nextPrecision = dueAt === null ? null : 'minute';
+        if (currentDue === dueAt && (cur.due_precision ?? null) === nextPrecision) return { ok: true, id, changed: false, version: currentVersion, dueAt };
+        const updated = db.prepare('UPDATE tasks SET due_at=?, due_precision=?, version=?, updated_at=? WHERE id=? AND owner_id IS ?')
+          .run(dueAt, nextPrecision, currentVersion + 1, new Date(now).toISOString(), id, ownerId);
+        if (!Number(updated.changes)) return { ok: false, id, error: 'not found', code: 'not_found', status: 404 };
+        return { ok: true, id, changed: true, version: currentVersion + 1, dueAt };
+      });
     },
     remove: (id, ownerId = null) => {
       const db = ensure();
@@ -438,14 +824,17 @@ export const sqliteStore = {
       return { ok: true, removed: Number(r.changes) > 0 };
     },
     receipts: {
-      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt }) => {
+      create: ({ id, taskId, attempt, leaseToken, operationId, status, resultRef = null, error = null, createdAt, sourceKind = null }) => {
         const db = ensure();
-        db.prepare('INSERT OR REPLACE INTO receipts(id,task_id,attempt,lease_token,operation_id,status,result_ref,error,created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(id, taskId, attempt, leaseToken, operationId, status, resultRef, error, createdAt || new Date().toISOString());
+        // P0-2：显式 sourceKind 优先；缺省从所属任务行派生（审计链不因回执写入方而断）。
+        const safeSourceKind = typeof sourceKind === 'string' && TASK_SOURCE_KINDS.includes(sourceKind) ? sourceKind : null;
+        db.prepare('INSERT OR REPLACE INTO receipts(id,task_id,attempt,lease_token,operation_id,status,result_ref,error,created_at,source_kind) VALUES (?,?,?,?,?,?,?,?,?,COALESCE(?,(SELECT source_kind FROM tasks WHERE id=?)))')
+          .run(id, taskId, attempt, leaseToken, operationId, status, resultRef, error, createdAt || new Date().toISOString(), safeSourceKind, taskId);
         return { ok: true, id };
       },
       listByTask: (taskId) => {
         const db = ensure();
-        return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at }));
+        return db.prepare('SELECT * FROM receipts WHERE task_id=? ORDER BY attempt DESC, rowid DESC').all(taskId).map((r) => ({ id: r.id, taskId: r.task_id, attempt: r.attempt, leaseToken: r.lease_token, operationId: r.operation_id, status: r.status, resultRef: r.result_ref, error: r.error, createdAt: r.created_at, sourceKind: r.source_kind || null }));
       },
     },
     list: ({ limit = 50, ownerId = null } = {}) => {
@@ -454,9 +843,9 @@ export const sqliteStore = {
         object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description,
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
-        createdAt: t.created_at, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
-        workerId: t.worker_id || null, disposition: t.disposition || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
-        ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
+        createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
+        workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
+        ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));
     },

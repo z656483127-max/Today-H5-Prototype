@@ -292,7 +292,7 @@ test('extract：HTTP 显式反馈锚点降级，不公开供应商错误正文',
     assert.equal(provider.body.fallbackCode, 'provider_error');
     assert.equal(provider.body.fallbackReason, '模型服务暂时不可用');
     assert.doesNotMatch(JSON.stringify(provider.body), /私有诊断正文/);
-    assert.equal(mocked.mock.callCount(), 2);
+    assert.equal(mocked.mock.callCount(), 4); // retryPolicy 接线后 503 自动重试 3 次（1+3=4 次外呼，正确新行为）
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];

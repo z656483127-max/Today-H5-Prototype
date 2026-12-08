@@ -1,10 +1,11 @@
+import {importanceFeature} from './features/semantics.js';
 // judge4.js —— 四参数判断 v1 修正版（用户裁决 2026-11-29 #1）。纯函数、零 IO、零模型调用。
 // B2 五步：①关系 → ②时机不行 → ③容量超出 → ④情境不符 → ⑤容量减量
 // v1 两处修正（性质核查见 CLAUDE-plan-judge4-properties.txt）：
 //   修正1：⑤ 容量减量对「紧」与「满了」都生效（B2 原样只对「紧」→「满了」比「紧」更宽松，单调性 22 处违例）
 //   修正2：新增 ⑥ 时机「可延后」→ 非高重要度的「现在给」先给一句（B2 原样「可延后」在 36 组合里全无效果）
 // 修正后 6 个黄金场景仍 6/6。
-// 输出：{ verdict: keep|reform|defer|drop, importance: important|not_important, code, ctx, decidedBy, steps[] }
+// 输出：{ verdict: keep|reform|defer|drop, importance: important|not_important（旧）/unknown（显式tristate模式）, code, ctx, decidedBy, steps[] }
 
 export const ENGINE = Object.freeze({ name: 'judge4', version: 'v1' });
 export const VERDICTS = ['keep', 'reform', 'defer', 'drop'];
@@ -35,15 +36,18 @@ function finish(verdict, code, ctx, decidedBy, steps) {
 }
 
 // item: { imp, cap, ctx:[中文情境], rel }；P: { capacity, context, relation, timing }
-export function importanceOf(item) {
-  return item.imp === 'high' ? 'important' : 'not_important';
+export function importanceOf(item, options = {}) {
+  if(options.importanceMode!=='tristate')return item?.imp==='high'?'important':'not_important';
+  if(typeof options.text==='string')return importanceFeature({text:options.text}).value;
+  return item?.imp==='high'?'important':'unknown';
 }
 
-export function judge4(item, P) {
-  return { ...evaluateVerdict(item, P), importance: importanceOf(item) };
+export function judge4(item, P, options = {}) {
+  return { ...evaluateVerdict(item, P, options), importance: importanceOf(item, options) };
 }
 
-function evaluateVerdict(item, P) {
+function evaluateVerdict(item, P, options) {
+  const meaning=importanceOf(item,options), important=meaning==='important', notImportant=meaning==='not_important';
   const steps = [];
   const L = LABEL;
   if (REL_RANK[item.rel] < REL_LEVEL[P.relation]) {
@@ -58,7 +62,7 @@ function evaluateVerdict(item, P) {
   steps.push({ key: 'timing', status: 'pass', text: '此刻时机：' + L.timing[P.timing] });
   if (CAP_RANK[item.cap] > CAP_LEVEL[P.capacity]) {
     steps.push({ key: 'capacity', status: 'decide', text: '需要容量' + L.level[item.cap] + '，此刻容量' + L.capacity[P.capacity] });
-    return item.imp === 'high'
+    return important
       ? finish('reform', 'CAP_OVER_IMPORTANT', {}, 'capacity', steps)
       : finish('defer', 'CAP_OVER', {}, 'capacity', steps);
   }
@@ -67,21 +71,21 @@ function evaluateVerdict(item, P) {
   const itemCtx = (item.ctx || []).join('/');
   if (!(item.ctx || []).includes(here)) {
     steps.push({ key: 'context', status: 'decide', text: '适合「' + itemCtx + '」，此刻在' + here });
-    return item.imp === 'high'
+    return important
       ? finish('reform', 'CTX_MISMATCH_IMPORTANT', { itemCtx, here }, 'context', steps)
       : finish('defer', 'CTX_MISMATCH', { itemCtx, here }, 'context', steps);
   }
   steps.push({ key: 'context', status: 'pass', text: '适合「' + itemCtx + '」，此刻在' + here });
-  if (P.capacity !== 'ok' && item.imp !== 'high') { // 修正1
+  if (P.capacity !== 'ok' && notImportant) { // 修正1
     steps.push({ key: 'tight', status: 'decide', text: '容量' + L.capacity[P.capacity] + '，重要度' + L.level[item.imp] });
     return finish('reform', 'CAP_TIGHT', { capacity: P.capacity }, 'capacity', steps);
   }
-  steps.push({ key: 'tight', status: 'pass', text: P.capacity === 'ok' ? '容量够，不减量' : '容量' + L.capacity[P.capacity] + '，但重要度高' });
-  if (P.timing === 'later' && item.imp !== 'high') { // 修正2：可延后 = 先给一句
+  steps.push({ key: 'tight', status: 'pass', text: P.capacity === 'ok' ? '容量够，不减量' : meaning==='unknown'?'重要性未知，不据此增减呈现':'容量' + L.capacity[P.capacity] + '，但重要度高' });
+  if (P.timing === 'later' && notImportant) { // 修正2：可延后 = 先给一句
     steps.push({ key: 'later', status: 'decide', text: '时机可延后，重要度' + L.level[item.imp] });
     return finish('reform', 'TIMING_LATER', {}, 'timing', steps);
   }
-  steps.push({ key: 'later', status: 'pass', text: P.timing === 'later' ? '时机可延后，但重要度高' : '时机合适，无需延后' });
+  steps.push({ key: 'later', status: 'pass', text: P.timing === 'later' ? (meaning==='unknown'?'重要性未知，不据此增减呈现':'时机可延后，但重要度高') : '时机合适，无需延后' });
   /* 理由要具体（不是套话）：把卡片自己的场合/此刻场合/标题带给理由模板，
        让每张卡的「为什么给你」带上它自己的事实。 */
   return finish('keep', 'ALL_FIT', {

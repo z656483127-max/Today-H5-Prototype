@@ -1,0 +1,6 @@
+exit=0
+{"written":"C:\\Windows\\TEMP\\tomorrow-feature-eval\\final-6vjze3z4\\report.json","total":3,"mode":"offline"}
+(node:41712) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/chatgpt%20today%E9%AA%8C%E8%AF%81%E8%B7%AF%E5%BE%84/worktrees/gpt-judge-features-fix/server/tomorrow/judge/features/semantics.js is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\chatgpt today验证路径\worktrees\gpt-judge-features-fix\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)

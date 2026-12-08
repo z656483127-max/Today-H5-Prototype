@@ -103,7 +103,7 @@ test('夜间早晚两端方向冲突时不建记忆', t => {
   assert.deepEqual(scheduleNightlyReflection({ actor: 'owner-a', now: hr(21) }).run.built, []);
 });
 
-test('凌晨只复盘昨日同一自然日的早晚，晨窗后推断过期', t => {
+test('凌晨只复盘昨日同一自然日的早晚，推断活到次日 24:00（够用户醒来确认），之后过期', t => {
   const { save, storeAt } = fixture(t);
   save(hr(8), '我太累。今天我心烦。');
   save(hr(20), '我休息充分。今天我开心。');
@@ -112,8 +112,10 @@ test('凌晨只复盘昨日同一自然日的早晚，晨窗后推断过期', t 
   const [built] = result.run.built;
   const { fact } = storeAt(now).get('owner-a', built.factId);
   assert.equal(fact.inferenceBasis.trajectory, 'recovering');
-  assert.equal(fact.expiresAt, hr(6, 3));
-  assert.equal(storeAt(hr(6, 3)).get('owner-a', built.factId).ok, false);
+  // cc 2026-12-07 按 Today「我猜的，等你确认」：原 06:00 过期 = 凌晨 3 点生成、用户起床前就没了
+  assert.equal(fact.expiresAt, hr(0, 4));
+  assert.equal(storeAt(hr(9, 3)).get('owner-a', built.factId).ok, true, '早上醒来还在，能确认');
+  assert.equal(storeAt(hr(0, 4)).get('owner-a', built.factId).ok, false);
 });
 
 function inferenceFixture(t) {

@@ -12,13 +12,16 @@ const PUBLIC_PATHS = ['/api/health'];
 // /tomorrow.html first and 302s unauthenticated requests to /login; only
 // a live session reaches this rewrite, which serves the account-injected
 // page via the existing authenticated entry route.
-const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html']);
+const MUSE_PATHS = new Set(['/tomorrow.html', '/tomorrow-muse.html', '/collect-sources.html', '/collect-status.html', '/health-mock.html', '/card-v2-preview.html', '/manage.html', '/batch-feed.html']);
 // Page protection: these paths never require a session.
 // /share/* is the public read-only share page (app/share/[token]); it is
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
 const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
-const PROTECTION_PUBLIC_PREFIXES = ['/share/', '/downloads/']; // /downloads/：DSH 生成的可视化 H5/报告等产物，需免登录直接打开分享
+// 2026-12-04 接缝②：/downloads/ 免登录豁免已移除。聊天产物（可视化页/文档）统一改走
+// owner 会话鉴权的受控产物层 /api/generate/v1/artifacts/<hash>，不再写 public/downloads 公开路径；
+// 私人下载必须登录且仅限本人，与显式分享（/share/）分开。/share/* 保持公开（公开只读分享页）。
+const PROTECTION_PUBLIC_PREFIXES = ['/share/'];
 const AUTHN_API_PREFIX = '/api/tomorrow/authn/';
 function isOwnerPushRoute(request, url) {
   const method = request.method;
@@ -29,12 +32,13 @@ function isOwnerPushRoute(request, url) {
   return method === 'POST' && (url.pathname === '/api/tomorrow/push/read' || url.pathname === '/api/tomorrow/push/interrupted');
 }
 const SCOPED_APIS = new Set([
-  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'capabilities',
+  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'candidates', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
-  'growth', 'insight-board', 'insight', 'insights', 'layout', 'memory', 'messages',
+  'growth', 'insight-board', 'insight', 'insights', 'intent', 'layout', 'manage', 'memory', 'messages', 'nightly',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',
-  'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression',
-  'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics',
+  'relations', 'risk-watch', 'routines', 'runs', 'scene', 'settings', 'signals', 'skills', 'suppression', 'collect',
+  'taboos', 'task-states', 'tasks', 'timing', 'usage', 'voice', 'x9', 'proactive', 'documents', 'dynamics', 'trace',
+  'tck', 'asks',
 ]);
 
 // H10 安全加固：密钥比较必须近似恒定时间，避免字符串短路比较按前缀提前返回而泄漏前缀。
@@ -65,7 +69,7 @@ export async function middleware(request) {
 
   const authn = process.env.TOMORROW_AUTHN_ENABLED === '1';
   const internalGuardian = request.method === 'POST' &&
-    ['/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild', '/api/tomorrow/nightly/run'].includes(pathname);
+    ['/api/tomorrow/manage/recover', '/api/tomorrow/push/tick', '/api/tomorrow/nightly/rebuild', '/api/tomorrow/nightly/run'].includes(pathname);
   if (internalGuardian) {
     const expected = process.env.GUARDIAN_TOKEN;
     const provided = request.headers.get('x-guardian-token');
@@ -88,8 +92,13 @@ export async function middleware(request) {
   // Account mode only admits routes with actor-scoped data. Shared legacy routes and
   // device push callbacks retain their demo contract when the feature is off.
   const tomorrowApi = /^\/api\/tomorrow\/([^/]+)(?:\/|$)/.exec(pathname);
+  // 2026-12-07 接口层修复：'intent' / 'candidates' 已登记 SCOPED_APIS（此前生产实测
+  // POST /api/tomorrow/intent、GET /api/tomorrow/candidates 恒 404 authn.route_unavailable）。
+  // candidates 的可用性不再依赖开关——路由内部自行判 candidate.disabled；开关只放开
+  // 设备推送回调（push / push/tick）这两个非 SCOPED 路由。旧接线把三者绑在一起，
+  // 开关关时 candidates 也被可用性门禁挡成 404。
   const candidateApi = process.env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' &&
-    ['/api/tomorrow/candidates', '/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
+    ['/api/tomorrow/push', '/api/tomorrow/push/tick'].includes(pathname);
   // (The gate is API-only: pages are never "unavailable" — they are either
   // public or protection-gated below. Without this scope the gate would 404
   // every page in account mode, since a page path is not a scoped API.)

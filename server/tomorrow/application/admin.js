@@ -1,3 +1,5 @@
+import {purgeAdditionalDomains,purgeSqlite} from './ownerPurge.js';
+import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -178,7 +180,10 @@ export function listAudit({ action, actorOwnerId, page, pageSize } = {}, { env =
 // 删除用户（软删除）：status -> 'deleted'，撤销全部会话，写审计。
 // 不允许删除自己；deleted 账号无法登录且不出现在默认列表（list 通过 status 过滤）。
 export function deleteUser({ actor, ownerId, ip = null } = {}, { env = process.env } = {}) {
-  return softDeleteAccount({ actor, ownerId, ip, action: 'delete' }, env);
+  const r = softDeleteAccount({ actor, ownerId, ip, action: 'delete' }, env);
+  // 软删除后不再给该账号预生成今日卡（尽力而为，失败不影响删除结果）
+  if (r.ok) { try { createTckBundleStore({ dir: defaultTckDir(env) }).markDormant({ ownerId }); } catch {} }
+  return r;
 }
 
 // 软删账号 + 撤销会话 + 审计（deleteUser 与 purgeUser 共用；行为与冻结契约一致）。
@@ -217,9 +222,9 @@ function softDeleteAccount({ actor, ownerId, ip = null, action = 'delete' }, env
 // ---------- P1 账号 purge：业务数据逐域清除 ----------
 // deleteUser 只改 authn.sqlite，业务数据残留。purgeUser 在软删（守卫/审计与 deleteUser
 // 完全一致）之后，按 owner 清除各业务域：
-//   app.sqlite —— tasks / runs / preferences / owner_preferences 的 owner_id 行（白名单表，
-//                 缺表/缺 owner_id 列的未迁移库跳过，不视为失败）；
-//   JSON 域 —— messages / conversations / memory / persona / relations 的 actor 分区。
+//   SQLite —— owner/actor 行、管理 CAS 分区及事件/执行台账子行（仅运行时业务库）；
+//   JSON —— 原五域（含 profiles）及 ownerPurge 显式登记的运行时域；
+//   artifacts —— 新运行时 owner 目录与旧源码目录中的 owner 私有产物。
 // 任一域文件损坏/版本不符/写入失败 → fail-closed 返回 502（账号软删与审计已保留，
 // purge 幂等，修复后重试即可）。清理与 authn 分属不同存储，无法同事务。
 // 路径推导与各域所属模块一致：env 覆盖 → STORE_DATA_DIR → cwd/data。
@@ -256,10 +261,12 @@ const PURGE_JSON_DOMAINS = [
   {
     name: 'memory',
     path: (env) => env.TOMORROW_MEMORY_PATH || path.join(dataDirOf(env), 'memory.json'),
-    validate: (state) => state && state.version === 1 && Array.isArray(state.facts),
+    // 18 归档精华（state.archive，行带 actor）与 facts 同属 owner 域：purge 必须一并清除——
+    // 此前漏清 archive，账号已删但归档行残留。archive 存在但非数组 → 域损坏 fail-closed（502）。
+    validate: (state) => state && state.version === 1 && Array.isArray(state.facts) && (state.archive === undefined || Array.isArray(state.archive)) && ['profiles','histories','nightlyRuns','pendingProjectionDeletes'].every(k=>state[k]===undefined||Array.isArray(state[k])),
     strip: (state, ownerId) => {
       let removed = 0;
-      for (const key of ['facts', 'histories', 'nightlyRuns', 'pendingProjectionDeletes']) {
+      for (const key of ['facts', 'histories', 'profiles', 'nightlyRuns', 'pendingProjectionDeletes', 'archive']) {
         if (!Array.isArray(state[key])) continue;
         const before = state[key].length;
         state[key] = state[key].filter((row) => !actorRowBelongs(row, ownerId));
@@ -314,43 +321,14 @@ function purgeJsonDomain(domain, ownerId, env) {
   }
 }
 
-// 白名单固定表名（内部常量，无注入面）；只删 owner_id 行，其他表不读不写。
-const PURGE_SQLITE_TABLES = ['tasks', 'runs', 'preferences', 'owner_preferences'];
+// Runtime SQLite inventory also covers actor partitions and owner-less dependent rows.
 
 function purgeSqliteOwnerRows(ownerId, env) {
-  const filePath = path.join(dataDirOf(env), 'app.sqlite');
-  if (!fs.existsSync(filePath)) return { name: 'app.sqlite', removed: 0, skipped: true };
-  let db = null;
-  try {
-    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
-    db = new DatabaseSync(filePath);
-    db.exec('PRAGMA busy_timeout = 1500;');
-    const columns = new Map();
-    for (const table of PURGE_SQLITE_TABLES) {
-      columns.set(table, new Set(db.prepare('PRAGMA table_info(' + table + ')').all().map((row) => row.name)));
-    }
-    let removed = 0;
-    db.exec('BEGIN');
-    try {
-      for (const table of PURGE_SQLITE_TABLES) {
-        if (!columns.get(table).has('owner_id')) continue;
-        removed += Number(db.prepare('DELETE FROM ' + table + ' WHERE owner_id = ?').run(ownerId).changes);
-      }
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
-    return { name: 'app.sqlite', removed };
-  } catch (error) {
-    return { name: 'app.sqlite', failed: true, reason: String(error?.message || error) };
-  } finally {
-    if (db) { try { db.close(); } catch { /* already closed */ } }
-  }
+  return purgeSqlite(path.join(dataDirOf(env),'app.sqlite'),ownerId);
 }
 
 function purgeOwnerDomains(ownerId, env) {
-  return [...PURGE_JSON_DOMAINS.map((domain) => purgeJsonDomain(domain, ownerId, env)), purgeSqliteOwnerRows(ownerId, env)];
+  return [...PURGE_JSON_DOMAINS.map((domain) => purgeJsonDomain(domain, ownerId, env)), purgeSqliteOwnerRows(ownerId, env), ...purgeAdditionalDomains(ownerId,env)];
 }
 
 // 删除账号并清除业务数据（purge）：软删默认行为保留（守卫/状态/审计与 deleteUser 一致，

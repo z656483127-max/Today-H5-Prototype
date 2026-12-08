@@ -14,6 +14,11 @@ const MAX_TEXT = 64_000;
 export const validMessageKey = (value) => typeof value === 'string' && /^[A-Za-z0-9._-]{1,100}$/.test(value);
 const validActor = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
 const fail = (code, message) => ({ ok: false, code, message });
+// 「删除记忆时同时删除原话」（cc 2026-12-08，用户拍板：默认保留聊天记录，勾选才删）：
+// 原话不从数组里拿掉——序号就是数组下标，拿掉会让所有客户端的增量水位/分页游标错位；
+// 改成就地墓碑：原文抹掉、换成占位、标 redacted。所有读原话的地方（情景记忆、发给模型的历史副本）跳过墓碑。
+export const REDACTED_TEXT = '（这条已按你的要求删除）';
+export const isRedacted = (item) => !!(item && item.redacted === true);
 
 function fileOf(env = process.env) {
   return env.TOMORROW_MESSAGES_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'messages.json');
@@ -66,7 +71,8 @@ function conversationOf(state, actor, conversationId) {
 }
 
 function project(item, seq) {
-  return { ...item, seq };
+  const { gloss, ...rest } = item; // 检索注只供情景记忆索引，不下发客户端
+  return { ...rest, seq };
 }
 
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
@@ -99,6 +105,70 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         return persisted.ok
           ? { ok: true, created: true, item: project(item, row.items.length), highWatermark: row.items.length }
           : fail('messages.storage_error', '消息写入失败');
+      });
+    },
+
+    // S2-② 情景记忆的原料（cc 2026-12-07）：这个人在别的会话里说过的原话（只取用户说的，带时间）。只读；
+    // 排除当前会话（当前会话已整段进窗口，见 chat/turn.js S1）。读失败返回空，不阻断对话。
+    userEpisodes({ actor, excludeConversationId = null, limit = 2000 } = {}) {
+      if (!validActor(actor)) return [];
+      const current = readState(filePath);
+      if (!current.ok) return [];
+      const out = [];
+      for (const row of current.state.conversations) {
+        if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
+        for (const item of row.items) if (item.role === 'user' && !isRedacted(item)) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
+      }
+      return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+    },
+
+    // M2 检索注（memory/gloss.js）：写到该会话里最近一条同原文、还没注的用户原话上。只改 gloss，不动序号/原文。
+    setGloss({ actor, conversationId = MAIN_CONVERSATION, text, gloss } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId) || typeof text !== 'string' || typeof gloss !== 'string' || !gloss.trim() || gloss.length > 200) {
+        return fail('messages.invalid_input', '参数不合法');
+      }
+      return withWriteLock(filePath, () => {
+        const current = readState(filePath);
+        if (!current.ok) return current;
+        const items = conversationOf(current.state, actor, conversationId)?.items ?? [];
+        let hit = null;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          if (it.role === 'user' && !isRedacted(it) && it.text === text) { hit = it.gloss ? null : it; break; }
+        }
+        if (!hit) return { ok: true, updated: false };
+        hit.gloss = gloss.trim();
+        const persisted = persistStateAtomic(filePath, current.state);
+        return persisted.ok ? { ok: true, updated: true } : fail('messages.storage_error', '消息写入失败');
+      });
+    },
+
+    // 墓碑化这个人说过的、命中 matches(text) 的原话，连同紧随其后的那条助手回复（回复常把原话复述一遍）。
+    // 跨全部会话；幂等（已是墓碑的跳过）。返回被抹掉的条目定位与用户原文（供前端同步清本机缓存）。
+    redactUserUtterances({ actor, matches } = {}) {
+      if (!validActor(actor) || typeof matches !== 'function') return fail('messages.invalid_input', '参数不合法');
+      return withWriteLock(filePath, () => {
+        const current = readState(filePath);
+        if (!current.ok) return current;
+        const redacted = [];
+        const texts = [];
+        for (const row of current.state.conversations) {
+          if (row.actor !== actor) continue;
+          row.items.forEach((item, i) => {
+            if (item.role !== 'user' || isRedacted(item) || !matches(item.text)) return;
+            texts.push(item.text);
+            const hit = [item];
+            const next = row.items[i + 1];
+            if (next && next.role === 'assistant' && !isRedacted(next)) hit.push(next);
+            for (const it of hit) {
+              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss;
+              redacted.push({ conversationId: row.conversationId, id: it.id, role: it.role });
+            }
+          });
+        }
+        if (!redacted.length) return { ok: true, redacted, texts };
+        const persisted = persistStateAtomic(filePath, current.state);
+        return persisted.ok ? { ok: true, redacted, texts } : fail('messages.storage_error', '消息写入失败');
       });
     },
 
@@ -147,7 +217,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
         changeCursor: since === undefined ? highWatermark : end,
         highWatermark,
         hasMore: since === undefined ? start > 0 : end < highWatermark,
-        ...(includeTaskTurns ? { taskTurns: items.slice(0, end).filter(item => item.role === 'user').slice(-200).map(item => item.text) } : {}),
+        ...(includeTaskTurns ? { taskTurns: items.slice(0, end).filter(item => item.role === 'user' && !isRedacted(item)).slice(-200).map(item => item.text) } : {}),
         missingItems: recovered,
         unresolvedIds,
       };

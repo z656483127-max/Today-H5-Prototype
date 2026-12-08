@@ -1,12 +1,13 @@
-import { computeBudget, estimateTokensFromBytes, fitInputBudget } from '../../ports/contextBudget.js';
+import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/contextBudget.js';
 import { escapedBytesOf, P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 
-// Conservative application budget. Leave room for completion even when legacy tools are available.
-const { inputBudget, maxOutput } = computeBudget();
+// S1（cc 2026-12-07，对标 Today）：聊天窗口按 Today 同档 200k（可配），token 按 DeepSeek 实测校准（见 ports/contextBudget.js）。
+// 预算在调用时读取（环境变量可在测试/部署时调整）。
+const budgetNow = () => chatBudget();
 const empty = { text: '', included: [], stats: { residentCount:0, indexCount:0, indexOmitted:0, retrievedCount:0, bytes:0, truncated:false } };
-const estimatedToolTokens = (tools) => tools?.length ? estimateTokensFromBytes(Buffer.byteLength(JSON.stringify(tools), 'utf8')) : 0;
+const estimatedToolTokens = (tools) => tools?.length ? estimateTextTokens(JSON.stringify(tools)) : 0;
 const withSystem = (persona, memory, tail) => [persona, memory, tail].filter(Boolean).join('\n\n');
-const fit = (system, history, limit) => fitInputBudget({ messages: [{ role:'system', content:system }, ...history], inputBudget:limit });
+const fit = (system, history, limit) => fitInputBudget({ messages: [{ role:'system', content:system }, ...history], inputBudget:limit, tokensOf: estimateTextTokens });
 
 // P6 强制截断：下游（lib/llm 请求体）读到的 messages 每条 content 必须 escapedBytesOf ≤ 1MiB。
 // 预算裁剪（fitInputBudget）只按 token 取舍，不保证单条 ≤1MiB；拼装后的 system 整体在此兜底截断。
@@ -25,6 +26,7 @@ function truncateMessages(messages) {
 }
 
 export function fitChatContext({ persona, history, memory, tools }) {
+  const { inputBudget, maxOutput } = budgetNow();
   const limit = inputBudget - estimatedToolTokens(tools);
   const full = memory ?? empty;
   let selected = full;
@@ -63,7 +65,7 @@ export function fitChatContext({ persona, history, memory, tools }) {
 
 export function fitToolFollowUp(messages, toolContext) {
   const [system, ...history] = messages;
-  const followUp = fit(withSystem(system.content, null, toolContext), history, inputBudget);
+  const followUp = fit(withSystem(system.content, null, toolContext), history, budgetNow().inputBudget);
   return followUp.ok ? followUp.trimmed : null;
 }
 

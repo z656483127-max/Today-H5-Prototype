@@ -1,3 +1,4 @@
+import {objectReportFor} from '../readModels/reportPolicy.js';
 // decide.js —— 判断单一入口（J1）。feed 路由只取数并调用 buildDecideContext + decideFeed。
 // 优先级链（任务书 §3.3）：
 //   ① 禁提 muted ………… 不进 feed（禁忌区可恢复）
@@ -9,6 +10,7 @@
 //   ⑦ 影子（同主题不感兴趣）→ keep → reform（可撤回）
 //   ⑧ 屏蔽链（task>theme>global）命中 → skip（K3 拦截优先级不变：最后拦截、可撤回）
 // 红线：零模型调用（静态审计锁定）；GET 零写入（本模块只读）；无评分/百分比/置信度字段。
+import { withStoreProfile } from './storeContext.js';
 import { readTaskSignals } from '../readModels/notificationHold.js';
 import { taskSuppression } from './notificationPolicy.js';
 export { notificationHoldForTask } from '../readModels/notificationHold.js';
@@ -77,14 +79,14 @@ export function canFilter(param, state) {
 }
 
 // ⑤ 带 A5 约束的四参数判断。未设参数（null）按「不限制」处理：context→条目自身情境、relation→外围层（都放行）。
-export function judgeWithState(tags, state) {
+export function judgeWithState(tags, state, importanceOptions = {}) {
   const P = {
     capacity: state.params.capacity,
     context: state.params.context || ({ 工作: 'work', 通勤: 'commute', 居家: 'home', 休息: 'rest' }[(tags.ctx || [])[0]] || 'work'),
     relation: state.params.relation || 'low',
     timing: state.params.timing,
   };
-  const j = judge4(tags, P);
+  const j = judge4(tags, P, importanceOptions);
   if (state.params.context === null) j.steps = j.steps.map((s) => (s.key === 'context' && s.status !== 'skip' ? { ...s, text: '情境未设，不按情境判断' } : s));
   if (state.params.relation === null) j.steps = j.steps.map((s) => (s.key === 'relation' && s.status !== 'skip' ? { ...s, text: '此刻关系范围未设，不按关系筛' } : s));
   let verdict = j.verdict;
@@ -101,11 +103,12 @@ export function judgeWithState(tags, state) {
 const LABEL_PARAM = { capacity: '容量', context: '情境', relation: '关系', timing: '时机' };
 
 // 一次请求只建一次上下文（K5：反馈快照、规则表、唤醒表都只读一次，GET 零写入）。
-export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], brakeReviews = new Map(), now = Date.now(), wakeStore = createWakeStore() }) {
+export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressionRules, scene, header, stateHints, calendarEntries = [], brakeReviews = new Map(), now = Date.now(), wakeStore = createWakeStore(), profileStore, env = process.env }) {
+  const profileInput = withStoreProfile({}, {actor,nowMs:now,store:profileStore,env});
   let wakes = new Map();
   try { wakes = wakeStore.activeFor(actor, now); } catch { wakes = new Map(); }
   return {
-    actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
+    ...profileInput, importanceMode:env.JUDGE_IMPORTANCE_V2==='1'?'tristate':'legacy', actor, now, fbS: fbSnapshot, suppressionRules: suppressionRules || [], brakeReviews,
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
     state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
@@ -120,6 +123,7 @@ export function decideTask(t, ctx) {
   const manualOverride = brake?.overridden === true && brake.hold === false && t.status === 'succeeded';
   if (taskState === 'muted' && !manualOverride) return null; // ①
   const tags = tagsOfTask(t);
+  const importanceOptions={importanceMode:ctx.importanceMode,text:[t.name,t.description,t.result?.title,...(Array.isArray(t.result?.items)?t.result.items.map(x=>x?.what):[])].filter(Boolean).join(' ')};
   const steps = [];
   const reasons = [];
   let verdict;
@@ -144,7 +148,7 @@ export function decideTask(t, ctx) {
       if (tw) st = { ...st, params: { ...st.params, timing: tw.timing }, source: { ...st.source, timing: 'derived' }, timingWhy: tw.why };
     }
     effective = st;
-    judged = judgeWithState(tags, st); // ⑤
+    judged = judgeWithState(tags, st, importanceOptions); // ⑤
     if (st.timingWhy) judged.steps = judged.steps.map((x) => (x.key === 'timing' && x.status !== 'skip' ? { ...x, text: x.text + '（' + st.timingWhy + '）' } : x));
     const sf = stateFormOnly(judged.verdict, judged.code, win.window);
     if (sf) { judged.verdict = 'reform'; combined = sf.why; }
@@ -162,6 +166,8 @@ export function decideTask(t, ctx) {
   const fbIn = verdict === 'keep' && !woken ? 'give_now' : VERDICT_TO_DECISION[verdict];
   const feedbackPolicy = applyFeedbackDecision(fbIn, shadow).policy; // 只在 keep 上生效（与既有口径一致）
   if (feedbackPolicy.applied) { verdict = 'reform'; reasons.push(reasonOf('SHADOW_TOPIC', {}, 'modifier')); }
+  const report=objectReportFor({actor,task:t,feedback:fbS});
+  if(report.active&&verdict==='keep'){verdict='reform';reasons.push({code:'OBJECT_REPORT',role:'modifier',text:'你举报过此版本，先简要呈现，待核对（可撤回）'});}
   // ⑧ 屏蔽链拦截（最后、可撤回）
   const hit = taskSuppression(t, ctx);
   if (hit.blocked && !manualOverride) { verdict = 'drop'; reasons.unshift(reasonOf('SUPPRESSED', {}, 'main')); }
@@ -199,9 +205,9 @@ export function decideTask(t, ctx) {
     feedbackPolicy,
     ...(brake ? { brake } : {}),
     judgment: {
-      importance: judged?.importance ?? importanceOf(tags),
+      importance: judged?.importance ?? importanceOf(tags, importanceOptions),
       order: (() => { const leaning = leaningOf(t, ctx.prefs || []); return { window: win.window, windowLabel: win.bumped ? '优先查看' : win.overdue ? '已过到期时间' : WINDOW_LABEL[win.window], dueAt: win.due.dueAt, duePrecision: win.due.precision, dueWhen: win.due.when, bumped: win.bumped, leaning, why: orderWhy({ ...win, leaning, combined }) }; })(),
-      engine: ENGINE.name, version: ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
+      engine: ENGINE.name, version: ctx.importanceMode==='tristate'?'v2-tristate':ENGINE.version, verdict, decision, form: formOf(verdict), code: mainCode,
       group: verdict === 'keep' || verdict === 'reform' ? null : groupOf(mainCode),
       woken, reasons, steps,
       params: { capacity: p.params.capacity, context: p.params.context, relation: p.params.relation, timing: p.params.timing, source: { ...p.source }, samples: { ...p.samples } },

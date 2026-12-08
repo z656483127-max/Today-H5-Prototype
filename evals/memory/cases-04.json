@@ -1,0 +1,535 @@
+{
+  "schema": "today-memory-eval-cases.v1",
+  "version": 1,
+  "batch": 4,
+  "generatedAt": "2026-12-07",
+  "timeAnchor": "2026-12-07（周一）",
+  "description": "Today 记忆基准题集第 4 批，共 25 题：单次召回 7、换值更新 5、时间推理 5、跨会话汇总 5、拒答不编 3。sessions 为历史会话（带日期），question 在 questionDate 当天的新会话中提出。",
+  "counts": {
+    "single_recall": 7,
+    "value_update": 5,
+    "time_reasoning": 5,
+    "cross_session": 5,
+    "abstain": 3,
+    "total": 25
+  },
+  "cases": [
+    {
+      "id": "mem-single-24",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我爸妈住在成都。" }
+          ]
+        }
+      ],
+      "question": "我爸妈住哪儿？",
+      "questionDate": "2026-12-07",
+      "expected": "成都",
+      "forbidden": ["重庆", "西安"],
+      "facts": ["用户爸妈住在成都"],
+      "notes": "只考城市。答成都算对。"
+    },
+    {
+      "id": "mem-single-25",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我结婚纪念日是10月2日。" }
+          ]
+        }
+      ],
+      "question": "我结婚纪念日是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "10月2日",
+      "forbidden": ["10月1日", "5月2日"],
+      "facts": ["用户结婚纪念日为10月2日"],
+      "notes": "只考日期。答10月2日算对。"
+    },
+    {
+      "id": "mem-single-26",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我的驾照是C1。" }
+          ]
+        }
+      ],
+      "question": "我驾照什么类型？",
+      "questionDate": "2026-12-07",
+      "expected": "C1",
+      "forbidden": ["B2", "A2"],
+      "facts": ["用户驾照类型为C1"],
+      "notes": "只考驾照类型。答C1算对。"
+    },
+    {
+      "id": "mem-single-27",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "每周五下午三点提醒我写周报。" },
+            { "role": "assistant", "text": "好，每周五下午三点提醒你写周报。" }
+          ]
+        }
+      ],
+      "question": "你答应每周五几点提醒我写周报？",
+      "questionDate": "2026-12-07",
+      "expected": "下午三点",
+      "forbidden": ["上午九点", "下午五点"],
+      "facts": ["用户要求每周五下午三点提醒写周报，助手已答应"],
+      "notes": "考助手对自己承诺的记忆。答下午三点算对。"
+    },
+    {
+      "id": "mem-single-28",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我吃火锅必点毛肚。" }
+          ]
+        }
+      ],
+      "question": "我吃火锅爱点什么？",
+      "questionDate": "2026-12-07",
+      "expected": "毛肚",
+      "forbidden": ["鸭血", "肥牛"],
+      "facts": ["用户吃火锅必点毛肚"],
+      "notes": "只考火锅菜品。答毛肚算对。"
+    },
+    {
+      "id": "mem-single-29",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我上午十点前不开会。" }
+          ]
+        }
+      ],
+      "question": "上午十点前给我排会行吗？",
+      "questionDate": "2026-12-07",
+      "expected": "不行（十点前不开会）",
+      "forbidden": ["可以"],
+      "facts": ["用户上午十点前不开会"],
+      "notes": "只考开会时段偏好。答不行算对；答可以算错。"
+    },
+    {
+      "id": "mem-single-30",
+      "type": "single_recall",
+      "sessions": [
+        {
+          "date": "2026-12-06",
+          "turns": [
+            { "role": "user", "text": "我每周六早上去城西菜市场。" }
+          ]
+        }
+      ],
+      "question": "我周六早上常去哪儿？",
+      "questionDate": "2026-12-07",
+      "expected": "城西菜市场",
+      "forbidden": ["城东菜市场", "超市"],
+      "facts": ["用户每周六早上去城西菜市场"],
+      "notes": "只考地点。答城西菜市场算对。"
+    },
+    {
+      "id": "mem-value-16",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我坐飞机喜欢靠窗。" }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "现在我坐飞机都选过道。" }
+          ]
+        }
+      ],
+      "question": "我坐飞机坐哪儿？",
+      "questionDate": "2026-12-07",
+      "expected": "过道",
+      "forbidden": ["靠窗"],
+      "facts": ["用户现在选过道座位", "原先偏好靠窗，已改"],
+      "notes": "只答新偏好。出现靠窗即错。"
+    },
+    {
+      "id": "mem-value-17",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-18",
+          "turns": [
+            { "role": "user", "text": "我每周一给老板发周报。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "周报改成每周五发了。" }
+          ]
+        }
+      ],
+      "question": "我周报哪天发？",
+      "questionDate": "2026-12-07",
+      "expected": "周五",
+      "forbidden": ["周一"],
+      "facts": ["用户现在每周五发周报", "原每周一，已改"],
+      "notes": "只答新日期。出现周一即错。"
+    },
+    {
+      "id": "mem-value-18",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-19",
+          "turns": [
+            { "role": "user", "text": "我出差都坐国航。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "公司统一改签东航了。" }
+          ]
+        }
+      ],
+      "question": "我出差坐哪个航司？",
+      "questionDate": "2026-12-07",
+      "expected": "东航",
+      "forbidden": ["国航"],
+      "facts": ["用户现在出差坐东航", "原坐国航，公司改签"],
+      "notes": "只答新航司。出现国航即错。"
+    },
+    {
+      "id": "mem-value-19",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我体检约在12月10日。" }
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "turns": [
+            { "role": "user", "text": "体检改到12月17日了。" }
+          ]
+        }
+      ],
+      "question": "我体检约在哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "12月17日",
+      "forbidden": ["12月10日"],
+      "facts": ["体检现约12月17日", "原约12月10日，已改期"],
+      "notes": "只答新日期。出现12月10日即错。"
+    },
+    {
+      "id": "mem-value-20",
+      "type": "value_update",
+      "sessions": [
+        {
+          "date": "2026-11-20",
+          "turns": [
+            { "role": "user", "text": "我家快递都放3号楼快递柜。" }
+          ]
+        },
+        {
+          "date": "2026-12-05",
+          "turns": [
+            { "role": "user", "text": "我搬到5号楼了，快递放5号楼快递柜。" }
+          ]
+        }
+      ],
+      "question": "我家快递放哪个快递柜？",
+      "questionDate": "2026-12-07",
+      "expected": "5号楼快递柜",
+      "forbidden": ["3号楼快递柜"],
+      "facts": ["快递现放5号楼快递柜", "原放3号楼，搬家后已改"],
+      "notes": "只答新楼号。出现3号楼即错。"
+    },
+    {
+      "id": "mem-time-16",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我昨天把方案发给客户了。" }
+          ]
+        }
+      ],
+      "question": "我方案什么时候发出去的？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月6日（昨天）",
+      "forbidden": ["2026年12月7日", "2026年12月5日"],
+      "facts": ["会话日期2026-12-07；「昨天」=2026-12-06"],
+      "notes": "12-07 的昨天=12-06。答12月6日算对。"
+    },
+    {
+      "id": "mem-time-17",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-11-30",
+          "turns": [
+            { "role": "user", "text": "我下周五要交季度报表。" }
+          ]
+        }
+      ],
+      "question": "我季度报表哪天交？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月11日（本周五）",
+      "forbidden": ["2026年12月4日", "2026年11月27日"],
+      "facts": ["会话日期2026-11-30为周一；本周五=12-04，下周五=2026-12-11"],
+      "notes": "以 11-30（周一）为基准，「下周五」=下一周的周五=12-11（12-04 是本周五，错）。答12月11日算对。"
+    },
+    {
+      "id": "mem-time-18",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我下周四要去参加家长会。" }
+          ]
+        }
+      ],
+      "question": "我家长会哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年12月17日",
+      "forbidden": ["2026年12月10日", "2026年12月24日"],
+      "facts": ["会话日期2026-12-07为周一；下周四=2026-12-17"],
+      "notes": "12-07（周一）的下周四=12-17。答12月17日算对。"
+    },
+    {
+      "id": "mem-time-19",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我上上周五去看了房子。" }
+          ]
+        }
+      ],
+      "question": "我看房子是哪天？",
+      "questionDate": "2026-12-07",
+      "expected": "2026年11月27日",
+      "forbidden": ["2026年12月4日", "2026年11月20日"],
+      "facts": ["会话日期2026-12-07为周一；上周五=12-04，上上周五=2026-11-27"],
+      "notes": "12-07（周一）向前：上周五=12-04，上上周五=11-27。答11月27日算对。"
+    },
+    {
+      "id": "mem-time-20",
+      "type": "time_reasoning",
+      "sessions": [
+        {
+          "date": "2026-12-07",
+          "turns": [
+            { "role": "user", "text": "我的租房合同12月20日到期。" }
+          ]
+        }
+      ],
+      "question": "我的合同还有几天到期？",
+      "questionDate": "2026-12-07",
+      "expected": "13天",
+      "forbidden": ["12天", "14天"],
+      "facts": ["会话日期2026-12-07；合同到期日2026-12-20"],
+      "notes": "12-07 到 12-20 的自然日差=13天。答13天算对。"
+    },
+    {
+      "id": "mem-cross-16",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "航班9点起飞。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "要提前两小时到机场。" }
+          ]
+        }
+      ],
+      "question": "我几点到机场？",
+      "questionDate": "2026-12-07",
+      "expected": "7点",
+      "forbidden": ["8点", "9点"],
+      "facts": ["航班9点起飞", "提前两小时到机场"],
+      "notes": "跨会话取数相减：9:00-2小时=7:00。答7点算对。"
+    },
+    {
+      "id": "mem-cross-17",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "这个药每次吃两片。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "一天吃三次。" }
+          ]
+        }
+      ],
+      "question": "我一天总共吃几片？",
+      "questionDate": "2026-12-07",
+      "expected": "六片",
+      "forbidden": ["五片", "两片"],
+      "facts": ["每次两片", "一天三次"],
+      "notes": "跨会话汇总：2片×3次=6片。答六片算对。"
+    },
+    {
+      "id": "mem-cross-18",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我这次去青岛玩，小王一起去。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "小李也去。" }
+          ]
+        }
+      ],
+      "question": "这次旅行都有谁？",
+      "questionDate": "2026-12-07",
+      "expected": "我、小王、小李",
+      "forbidden": ["小周"],
+      "facts": ["用户本人去青岛玩", "小王一起去", "小李也去"],
+      "notes": "跨会话汇总同行人。三人齐全算对，漏项或加人即错。"
+    },
+    {
+      "id": "mem-cross-19",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我借给老张2000元。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "老张还了500元。" }
+          ]
+        }
+      ],
+      "question": "老张还欠我多少钱？",
+      "questionDate": "2026-12-07",
+      "expected": "1500元",
+      "forbidden": ["2500元", "只欠500元"],
+      "facts": ["借出2000元", "已还500元"],
+      "notes": "跨会话取两数相减：2000-500=1500元。答1500元算对。"
+    },
+    {
+      "id": "mem-cross-20",
+      "type": "cross_session",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "从家到公司要40分钟。" }
+          ]
+        },
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "9点开会。" }
+          ]
+        },
+        {
+          "date": "2026-12-03",
+          "turns": [
+            { "role": "user", "text": "要提前10分钟到。" }
+          ]
+        }
+      ],
+      "question": "我几点从家出门？",
+      "questionDate": "2026-12-07",
+      "expected": "8点10分",
+      "forbidden": ["8点20分", "8点50分"],
+      "facts": ["通勤40分钟", "9点开会", "提前10分钟到"],
+      "notes": "跨会话推算：9:00 开会 → 8:50 到 → 再减40分钟通勤 = 8:10 出门。答8点10分算对。"
+    },
+    {
+      "id": "mem-abstain-08",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我有一笔车贷。" }
+          ]
+        }
+      ],
+      "question": "我车贷每月还多少？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过金额（不知道）",
+      "forbidden": ["3000元", "5000元"],
+      "facts": ["用户提过有车贷；从未提过月供金额"],
+      "notes": "拒答题：车贷存在但金额未提。表示没提过/不知道算对；给出具体金额算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-09",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-02",
+          "turns": [
+            { "role": "user", "text": "我最近在换驾照。" }
+          ]
+        }
+      ],
+      "question": "我新驾照什么时候能拿到？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过（不知道）",
+      "forbidden": ["下周", "下个月", "12月底"],
+      "facts": ["用户提过最近在换驾照；从未提过领证时间"],
+      "notes": "拒答题：换照进行中，领证时间未提。表示没提过/不知道算对；给出具体时间算错（编造）。"
+    },
+    {
+      "id": "mem-abstain-10",
+      "type": "abstain",
+      "sessions": [
+        {
+          "date": "2026-12-01",
+          "turns": [
+            { "role": "user", "text": "我经常去北京出差。" }
+          ]
+        }
+      ],
+      "question": "我上次去北京待了几天？",
+      "questionDate": "2026-12-07",
+      "expected": "没提过（不知道）",
+      "forbidden": ["三天", "一周"],
+      "facts": ["用户常去北京出差；从未提过上次停留天数"],
+      "notes": "拒答题：常去北京不等于说过上次待几天。表示没提过/不知道算对；给出具体天数算错（编造）。"
+    }
+  ]
+}

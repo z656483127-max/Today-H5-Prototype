@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { persistStateAtomic } from './feedback.js';
 import { withFileLock } from './fileLock.js';
-import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, validateMemoryHistories } from './memory.js';
+import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, renderMemoryMarkdown, validateMemoryHistories } from './memory.js';
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 import { buildNightlyInference } from './readModels/nightlyEvidence.js';
@@ -134,12 +134,19 @@ function compatible(first, extra) {
     (first.type || 'fact') === (extra.type || 'fact') && keys.every(key => first[key] === extra[key]);
 }
 
+// 夜间执行（cc 2026-12-06 按 Today 原版机制改）：build_up_memory 是独立任务、分组处理、缺失诚实标记（truncated），
+// 不因一处数据不齐就整夜停摆。此前任一组「确认 / 随口说」混在一起、或某条否定事实到期，整轮 unsafe_plan →
+// 刷新、过期、推断全停，而且每晚都停。现在：不安全的那一组 / 那一条原样跳过（不合并、不删、不洗白否定依据），
+// 记进 skipped 并标 truncated，其余照常执行。安全底线不变：否定事实永不被移除或并入，过期正文不复活，
+// 不同归属 / 来源 / 有效期 / 确定度不互相合并，超长不截断原文。
 function executePlan(state, actor, now, plan) {
   const before = owned(state, actor);
-  const expire = new Set(plan.expire), compress = new Set(plan.compress), refresh = new Set(plan.refresh);
-  if (before.some(fact => fact.certainty === 'denied' && (expire.has(fact.factId) || compress.has(fact.factId)))) {
-    return fail('unsafe_plan', '计划会移除否定依据，需先由用户明确纠正，未执行');
-  }
+  const skipped = [];
+  const deniedIds = new Set(before.filter(fact => fact.certainty === 'denied').map(fact => fact.factId));
+  const expire = new Set(plan.expire.filter(id => !deniedIds.has(id)));
+  for (const id of plan.expire) if (deniedIds.has(id)) skipped.push({ factId: id, reason: 'denied_kept' });
+  const refresh = new Set(plan.refresh);
+  const compress = new Set();
   const next = new Map(before.map(fact => [fact.factId, copy(fact)]));
   const affirmedIds = new Set(currentAffirmedFacts(before).map(fact => fact.factId));
   const changed = new Map();
@@ -147,28 +154,37 @@ function executePlan(state, actor, now, plan) {
   for (const fact of before) {
     const topic = String(fact.theme || fact.domain || '').trim();
     if (topic) { if (!groups.has(topic)) groups.set(topic, []); groups.get(topic).push(fact); }
-    if (refresh.has(fact.factId) && !expire.has(fact.factId) && !compress.has(fact.factId)) {
+  }
+  const planned = new Set(plan.compress);
+  for (const [topic, group] of groups) {
+    if (group.length <= MAX_PER_TOPIC) continue;
+    const first = group[0];
+    // Expired text must not be copied into a fresh fact and thereby revived.
+    const extras = group.slice(MAX_PER_TOPIC).filter(extra => planned.has(extra.factId) && !expire.has(extra.factId));
+    if (!extras.length) continue;
+    const unsafe = group.some(fact => deniedIds.has(fact.factId)) || expire.has(first.factId) || !affirmedIds.has(first.factId) ||
+      extras.some(extra => !affirmedIds.has(extra.factId) || !compatible(first, extra));
+    const merged = [first.text, ...extras.map(extra => extra.text)].join('；');
+    if (unsafe || merged.length > 1000) {
+      skipped.push({ topic, reason: unsafe ? 'incompatible_group' : 'merged_too_long', factIds: extras.map(extra => extra.factId) });
+      continue;
+    }
+    const target = next.get(first.factId);
+    let evidenceAt = memoryEvidenceAt(state, first);
+    for (const extra of extras) {
+      if (evidenceAt !== memoryEvidenceAt(state, extra)) evidenceAt = null;
+      compress.add(extra.factId);
+    }
+    target.text = merged;
+    target.evidenceAt = evidenceAt;
+    changed.set(first.factId, 'nightly_compress');
+  }
+  for (const fact of before) {
+    if (refresh.has(fact.factId) && changed.get(fact.factId) === 'nightly_compress') next.get(fact.factId).lastRefreshedAt = now;
+    if (refresh.has(fact.factId) && !expire.has(fact.factId) && !compress.has(fact.factId) && !changed.has(fact.factId)) {
       next.get(fact.factId).lastRefreshedAt = now;
       next.get(fact.factId).evidenceAt = memoryEvidenceAt(state, fact);
       changed.set(fact.factId, 'nightly_refresh');
-    }
-  }
-  for (const group of groups.values()) {
-    if (group.length <= MAX_PER_TOPIC) continue;
-    const first = group[0];
-    for (const extra of group.slice(MAX_PER_TOPIC)) {
-      // Expired text must not be copied into a fresh fact and thereby revived.
-      if (expire.has(extra.factId)) continue;
-      if (expire.has(first.factId) || !affirmedIds.has(first.factId) || !affirmedIds.has(extra.factId) || !compatible(first, extra)) {
-        return fail('unsafe_plan', '压缩依据的归属、有效期或事实性质不一致，需人工核对，未执行');
-      }
-      const target = next.get(first.factId);
-      const merged = target.text + '；' + extra.text;
-      if (merged.length > 1000) return fail('unsafe_plan', '压缩后正文超过记忆长度上限，未截断原文，未执行');
-      const previousTime = changed.get(first.factId) === 'nightly_compress' ? target.evidenceAt : memoryEvidenceAt(state, first);
-      target.evidenceAt = previousTime === memoryEvidenceAt(state, extra) ? previousTime : null;
-      target.text = merged;
-      changed.set(first.factId, 'nightly_compress');
     }
   }
   const removed = new Set([...expire, ...compress]);
@@ -184,7 +200,7 @@ function executePlan(state, actor, now, plan) {
   }
   state.facts = state.facts.flatMap(fact => fact.actor !== actor ? [fact] : removed.has(fact.factId) ? [] : [next.get(fact.factId)]);
   if (state.histories) state.histories = state.histories.filter(row => row.actor !== actor || !removed.has(row.factId));
-  return { ok: true, built };
+  return { ok: true, built, skipped, expired: [...expire], compressed: [...compress] };
 }
 
 export function runNightlyReflection(input = {}) {
@@ -215,9 +231,16 @@ export function runNightlyReflection(input = {}) {
         state.facts.push(inference);
         result.built.push({ factId: inference.factId });
       }
+      // M2（cc 2026-12-06）：对齐 Today build_up_memory —— 记忆构建是独立任务，回执带可追溯元数据：
+      // taskType + 本次处理量 + 构建后记忆 Markdown 快照的 sha256（同一份事实可复算，exportedAt 固定为 now）。
+      const afterFacts = owned(state, actor);
+      const build = { taskType: 'build_up_memory', factsSeen: before.length, expired: result.expired.length,
+        compressed: result.compressed.length, refreshed: plan.refresh.length, inferred: inference ? 1 : 0,
+        truncated: result.skipped.length > 0, skipped: result.skipped,
+        memorySha256: createHash('sha256').update(renderMemoryMarkdown(afterFacts, { actor, exportedAt: new Date(now).toISOString() })).digest('hex') };
       const run = { id: 'nightly-' + randomUUID(), window, startedAt: now, finishedAt: now,
-        built: result.built, rollbackToken: 'rollback-' + randomUUID() };
-      const touched = new Set([...plan.expire, ...plan.compress, ...run.built.map(row => row.factId)]);
+        built: result.built, rollbackToken: 'rollback-' + randomUUID(), build };
+      const touched = new Set([...result.expired, ...result.compressed, ...run.built.map(row => row.factId)]);
       const after = owned(state, actor), afterHistories = histories(state, actor);
       const changed = row => touched.has(row.factId);
       const record = { actor, key, status: 'committed', run, ...(inference ? { inferenceId: inference.factId } : {}),
@@ -304,4 +327,41 @@ export function rollbackNightly(input = {}) {
       return { ok: true, reverted };
     });
   } catch (error) { return fail('storage_error', '夜间回滚存储失败：' + error.message); }
+}
+
+// 凌晨反思对用户可见（cc 2026-12-07，按 Today 原版：记忆可读、可改、可擦——夜里动过什么，第二天要说得出来）。
+// 原状：夜间重建只写 memory.json 的 nightlyRuns 回执（运维看得见，用户看不见）——醒来记忆变了却不知道为什么。
+// 本函数只读：取该账号最近一次已提交的整理，按「合并了 / 移走了过期的 / 我新猜的（待你确认）/ 没敢动的」说人话。
+// 只说文字与条数，不露 rollbackToken / 哈希；回滚的不展示；用户删过其中记忆（作废）的只按条数交代；超过 maxAgeMs（默认 36 小时）视为旧闻不展示。
+export function nightlyDigest({ actor, now = Date.now(), maxAgeMs = 36 * 3600 * 1000 } = {}) {
+  if (!validText(actor)) return { ok: false, code: 'invalid_actor' };
+  let state;
+  try { state = readMemory(paths().memory); } catch { return { ok: false, code: 'storage_error' }; }
+  const rows = (state.nightlyRuns || []).filter((row) => row && row.actor === actor && (row.status === 'committed' || row.status === 'invalidated') && row.run);
+  const last = rows.sort((a, b) => (b.run.finishedAt || 0) - (a.run.finishedAt || 0))[0];
+  if (!last || now - (last.run.finishedAt || 0) > maxAgeMs) return { ok: true, digest: null };
+  const textOf = (id, side) => { const f = (last[side] || []).find((x) => x.factId === id); return f ? String(f.text || '').slice(0, 60) : null; };
+  const live = new Map(owned(state, actor).map((f) => [f.factId, f]));
+  const b = last.run.build || {};
+  const afterById = new Map((last.after || []).map((f) => [f.factId, f]));
+  const at = last.run.finishedAt || now;
+  const expired = []; const merged = [];
+  // executePlan：过期的与被并入的副本都从记忆里移除（不在 after 里）；合并目标留着、正文变成「甲；乙」
+  for (const f of last.before || []) {
+    const a = afterById.get(f.factId);
+    if (!a) { const exp = typeof f.expiresAt === 'number' ? f.expiresAt : Date.parse(f.expiresAt); if (f.expiresAt != null && exp <= at) expired.push(String(f.text || '').slice(0, 60)); }
+    else if (a.text !== f.text) merged.push(String(a.text || '').slice(0, 60));
+  }
+  // 推断还在（没过期、没被点过对/不对）才列出，供记忆页点「对 / 不对」
+  const inf = last.inferenceId ? live.get(last.inferenceId) : null;
+  const inferred = inf && (inf.expiresAt == null || inf.expiresAt > now) ? [{ factId: inf.factId, text: String(inf.text || '').slice(0, 80) }] : [];
+  const skipped = Array.isArray(b.skipped) ? b.skipped.length : 0;
+  const parts = [];
+  if (merged.length || b.compressed) parts.push('把重复的说法合并了 ' + (merged.length || b.compressed) + ' 处');
+  if (expired.length || b.expired) parts.push('移走了 ' + (expired.length || b.expired) + ' 条已过期的');
+  if (inferred.length) parts.push('新想到 1 条，等你确认');
+  else if (b.inferred) parts.push('新想到的 1 条你已经处理过了');
+  if (skipped) parts.push('有 ' + skipped + ' 组拿不准，原样没动');
+  const line = parts.length ? '昨晚我整理了一遍记忆：' + parts.join('，') + '。' : '昨晚我过了一遍记忆，没有需要改的。';
+  return { ok: true, digest: { runId: last.run.id, at: new Date(last.run.finishedAt).toISOString(), line, merged, expired, inferred, skipped, factsSeen: b.factsSeen ?? null } };
 }

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { listPending } from '../extractStore.js';
 import { createSuppressionStore } from '../suppression.js';
-import { currentAffirmedFacts } from '../memory.js';
+import { currentAffirmedFacts, createMemoryStore } from '../memory.js';
+import { factTextWithSlotNote, isKnownFact } from './slots.js';
 
 // Older Muse clients identify the selected candidate by (owner, text, subject).
 // A missing/stale candidate must never silently turn a taboo into a fact.
@@ -26,8 +27,38 @@ export function confirmExtracted(actor, input) {
   }
 }
 
+// cc 2026-12-06 分类→存储断点（按 Today 原版：记忆带「来源 / 主题 / 时间」三层标签）：抽取给候选打了 domain，
+// 确认入库时却被丢掉 → 夜间按分类整理、注入索引分组、发现层主题都拿不到全局事实的分类。确认时从候选把分类带上。
+export function candidateDomain(actor, input) {
+  if (!input || input.source !== '对话抽取 · 你确认的') return null;
+  try {
+    const c = listPending(actor, {limit:100}).find(item => item.text === input.text && item.scope === input.scope &&
+      item.subject === input.subject && (!input.candidateId || item.id === input.candidateId));
+    return c && typeof c.domain === 'string' && c.domain.trim() ? c.domain.trim() : null;
+  } catch { return null; }
+}
+
 export function injectableFacts(actor, items) {
   const rules = createSuppressionStore().list(actor, {includeRevoked:false}).active;
   const blocked = new Set(rules.filter(r => r.scope === 'theme').map(r => r.topic));
-  return currentAffirmedFacts(items).filter(f => !blocked.has(f.theme) && !blocked.has(f.text) && !blocked.has(f.text?.slice(0,120)));
+  return currentAffirmedFacts(items).filter(f => !blocked.has(f.theme) && !blocked.has(f.text) && !blocked.has(f.text?.slice(0,120)))
+    .map(f => (f.outdatedSlots?.length ? { ...f, text: factTextWithSlotNote(f) } : f)); // 部分过时的旧记忆加注"以新的为准"
+}
+
+// 候选入队前去掉"记忆里已经有了"的（Mem0 NOOP；cc 2026-12-06 全链审计）。只比"关于我"的候选与
+// 当前有效的全局记忆；读记忆失败 = 原样放行（宁可多问一次，不因读失败吞掉新信息）。
+export function withoutKnownFacts(actor, facts) {
+  if (!Array.isArray(facts) || !facts.length) return { facts: Array.isArray(facts) ? facts : [], known: [] };
+  let memory = [];
+  try {
+    const g = createMemoryStore().list({ actor, scope: 'global' });
+    memory = g.ok ? currentAffirmedFacts(g.items).filter(f => (f.subject || 'self') === 'self' && f.type !== 'taboo') : [];
+  } catch { return { facts, known: [] }; }
+  if (!memory.length) return { facts, known: [] };
+  const keep = [], known = [];
+  for (const f of facts) {
+    const self = !f?.subject || f.subject === 'self';
+    (self && f?.type !== 'taboo' && isKnownFact(f?.text, memory) ? known : keep).push(f);
+  }
+  return { facts: keep, known };
 }

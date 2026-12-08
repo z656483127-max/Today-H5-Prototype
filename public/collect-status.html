@@ -1,0 +1,263 @@
+<!-- 任务：采集前端三页（任务 #2）- 采集状态卡 / 日期：2026-12-04 / 数据来源：GET /api/tomorrow/collect/status -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采集状态卡</title>
+<style>
+  :root {
+    --color-bg: #f2f2f7;
+    --color-ink: #1d1d1f;
+    --color-ink-2: #6e6e73;
+    --color-brand: #0071e3;
+    --text-sm: 13px;
+    --text-xs: 11px;
+    --radius: 10px;
+    --color-card: #ffffff;
+    --color-border: #e5e5ea;
+    --color-success: #34c759;
+    --color-muted: #8e8e93;
+    --text-total: 36px;
+    --text-title: 15px;
+    --text-label: 12px;
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 20px;
+    --max-width: 560px;
+    --border-width: 1px;
+    --bar-height: 6px;
+    --radius-bar: 999px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    font-size: var(--text-sm);
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: var(--max-width);
+    margin: 0 auto;
+    padding: var(--space-lg);
+  }
+  .card {
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-lg);
+  }
+  /* 组件：总数卡 */
+  .total-card { text-align: center; }
+  .total-card .label {
+    margin: 0;
+    color: var(--color-ink-2);
+    font-size: var(--text-label);
+  }
+  .total-card .total {
+    margin: var(--space-xs) 0 0;
+    color: var(--color-ink);
+    font-size: var(--text-total);
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .total-card .date {
+    margin: var(--space-xs) 0 0;
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+  }
+  /* 组件：分布列表 */
+  .distribution { margin-top: var(--space-lg); }
+  .distribution .section-title {
+    margin: 0 0 var(--space-sm);
+    color: var(--color-ink);
+    font-size: var(--text-title);
+    font-weight: 700;
+  }
+  .distribution-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+  /* 组件：分布条 */
+  .distribution-bar {
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-md);
+  }
+  .distribution-bar .bar-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-sm);
+  }
+  .distribution-bar .bar-name {
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+  .distribution-bar .bar-count {
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+  .distribution-bar .bar-track {
+    margin-top: var(--space-sm);
+    height: var(--bar-height);
+    background: var(--color-bg);
+    border-radius: var(--radius-bar);
+    overflow: hidden;
+  }
+  .distribution-bar .bar-fill {
+    height: 100%;
+    background: var(--color-brand);
+    border-radius: var(--radius-bar);
+  }
+  /* 组件：底部说明 */
+  .footer {
+    margin: var(--space-lg) 0 0;
+    color: var(--color-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+  }
+  /* 组件：暂无数据 */
+  .no-data {
+    background: var(--color-card);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-xl) var(--space-lg);
+    color: var(--color-ink-2);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+  .empty {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 组件：总数卡 [开始] -->
+  <section class="card total-card" id="totalCard" aria-live="polite">
+    <p class="label">今日采集总数</p>
+    <p class="total" id="todayTotal">—</p>
+    <p class="date" id="dayKey">—</p>
+  </section>
+  <!-- 组件：总数卡 [结束] -->
+
+  <!-- 组件：分布列表 [开始] -->
+  <section class="distribution" id="distributionSection" aria-live="polite">
+    <p class="section-title">来源分布</p>
+    <div class="distribution-list" id="distributionList"></div>
+    <p class="empty" id="distributionEmpty" hidden>暂无数据</p>
+  </section>
+  <!-- 组件：分布列表 [结束] -->
+
+  <!-- 组件：底部说明 [开始] -->
+  <p class="footer" id="footerText">—</p>
+  <!-- 组件：底部说明 [结束] -->
+
+  <!-- 组件：暂无数据 [开始] -->
+  <div class="no-data" id="noData" hidden>暂无数据</div>
+  <!-- 组件：暂无数据 [结束] -->
+</div>
+
+<script>
+async function apiGet(path) { try { const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } catch (e) { return null; } }
+
+function render(data) {
+  var totalCard = document.getElementById('totalCard');
+  var distributionSection = document.getElementById('distributionSection');
+  var footerText = document.getElementById('footerText');
+  var noData = document.getElementById('noData');
+  var distributionList = document.getElementById('distributionList');
+  var distributionEmpty = document.getElementById('distributionEmpty');
+
+  if (!data) {
+    totalCard.hidden = true;
+    distributionSection.hidden = true;
+    footerText.hidden = true;
+    noData.hidden = false;
+    return;
+  }
+
+  noData.hidden = true;
+  totalCard.hidden = false;
+  distributionSection.hidden = false;
+  footerText.hidden = false;
+
+  document.getElementById('todayTotal').textContent =
+    (typeof data.todayTotal === 'number') ? String(data.todayTotal) : '暂无数据';
+  document.getElementById('dayKey').textContent =
+    (typeof data.dayKey === 'string' && data.dayKey) ? data.dayKey : '暂无数据';
+
+  distributionList.textContent = '';
+  var items = Array.isArray(data.distribution) ? data.distribution : [];
+  var visible = items.filter(function (s) {
+    return s && typeof s.itemCount === 'number' && s.itemCount > 0;
+  });
+
+  if (visible.length === 0) {
+    distributionEmpty.hidden = false;
+  } else {
+    distributionEmpty.hidden = true;
+    visible.forEach(function (s) {
+      var pct = (typeof data.todayTotal === 'number' && data.todayTotal > 0)
+        ? Math.min(100, Math.max(0, s.itemCount / data.todayTotal * 100))
+        : 0;
+
+      distributionList.appendChild(document.createComment(' 组件：分布条 [开始] '));
+
+      var bar = document.createElement('div');
+      bar.className = 'distribution-bar';
+
+      var top = document.createElement('div');
+      top.className = 'bar-top';
+
+      var name = document.createElement('span');
+      name.className = 'bar-name';
+      name.textContent = (typeof s.name === 'string' && s.name) ? s.name : '';
+
+      var count = document.createElement('span');
+      count.className = 'bar-count';
+      count.textContent = String(s.itemCount);
+
+      top.appendChild(name);
+      top.appendChild(count);
+      bar.appendChild(top);
+
+      var track = document.createElement('div');
+      track.className = 'bar-track';
+      var fill = document.createElement('div');
+      fill.className = 'bar-fill';
+      fill.style.width = pct + '%';
+      track.appendChild(fill);
+      bar.appendChild(track);
+
+      distributionList.appendChild(bar);
+      distributionList.appendChild(document.createComment(' 组件：分布条 [结束] '));
+    });
+  }
+
+  footerText.textContent =
+    (typeof data.activeSources === 'number' && typeof data.reservedSources === 'number')
+      ? ('活跃源 ' + data.activeSources + ' 个 · 预留 ' + data.reservedSources + ' 个')
+      : '暂无数据';
+}
+
+async function init() {
+  const data = await apiGet('/api/tomorrow/collect/status');
+  render(data);
+}
+
+init();
+</script>
+</body>
+</html>

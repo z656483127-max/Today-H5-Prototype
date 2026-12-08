@@ -172,3 +172,17 @@ test('FIX-C1 GAP-3：1ms 重叠 overlapMinutes ≥ 1', () => {
   assert.equal(r.conflicts.length, 1);
   assert.ok(r.conflicts[0].overlapMinutes >= 1, '1ms 重叠也 ≥1 分钟');
 });
+
+test('C1 listChecked：存储损坏→ok:false+error（list 仍返回 []）；正常/不存在→ok:true', () => {
+  const fp = path.join(dir, 'lc-store.json');
+  const st = createCalendarStore({ filePath: fp });
+  assert.deepEqual(st.listChecked({ actor: 'u1' }), { ok: true, entries: [] }, '文件不存在=无条目，不是错误');
+  fs.writeFileSync(fp, '{not json', 'utf8');
+  const bad = st.listChecked({ actor: 'u1' });
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /损坏/);
+  assert.deepEqual(st.list({ actor: 'u1' }), [], 'list 契约不变：吞错返回 []');
+  const w = st.create({ actor: 'u1', title: 'x', startAt: '2026-12-05T01:00:00.000Z' });
+  assert.equal(w.ok, false, '写路径遇损坏必须拒写，不得覆盖');
+  assert.equal(fs.readFileSync(fp, 'utf8'), '{not json');
+});
