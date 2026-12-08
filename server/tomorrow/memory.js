@@ -809,6 +809,27 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, superseded: done };
       }, actor);
     },
+    // 记忆页「已过时」（cc 2026-12-08，M1 配套）：被新说法取代的事实 + 依据（哪天、哪句话）。只读，最近的在前。
+    listSuperseded(actor, { limit = 30 } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      try {
+        const t = now();
+        const items = read().facts.filter(f => f.actor === actor && f.supersededBy === 'statement' && f.expiresAt != null && f.expiresAt <= t)
+          .sort((x, y) => y.expiresAt - x.expiresAt).slice(0, limit)
+          .map(f => ({ factId: f.factId, text: f.text, version: f.version, supersededAt: f.expiresAt, by: f.supersededNote || null }));
+        return { ok: true, items };
+      } catch (error) { return fail('storage_error', error.message); }
+    },
+    // 「还是旧的对」：撤回模型判定的失效（只撤 M1 判定的，不碰规则槽/到期/删除）
+    restoreSuperseded(actor, factId) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      return transaction(s => {
+        const f = s.facts.find(x => x.factId === factId && x.actor === actor);
+        if (!f || f.supersededBy !== 'statement') return fail('not_found', 'fact not found');
+        f.expiresAt = null; delete f.supersededBy; f.restoredNote = { at: now(), from: f.supersededNote || null }; delete f.supersededNote;
+        return { ok: true, factId };
+      }, actor);
+    },
     // 用户在聊天里删一句原话（cc 2026-12-08）：没有对应事实也要留删除指纹，别的会话里同样的话不再被情景检索捞回
     rememberErasure(actor, text, { reason = 'user_forget' } = {}) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');

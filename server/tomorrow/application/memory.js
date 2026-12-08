@@ -52,6 +52,9 @@ export function ownerMemory(actor) {
     renameMemory: (id,body) => update(id,body,() => store.renameMemory({
       actor,factId:id,title:body.title,version:body.version,
     })),
+    // M1 配套：记忆页「已过时」与「还是旧的对」
+    listSuperseded: () => store.listSuperseded(actor),
+    restoreSuperseded: id => authorize() || store.restoreSuperseded(actor, id),
     remove: (id,body) => authorize()||deleteMemory(store,actor,id,{version:body.version}),
   };
 }

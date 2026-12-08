@@ -91,7 +91,49 @@
       });
     });
   }
+  // ---- 记忆页「已过时」：被你后来的说法取代的旧记忆（M1），写明哪天哪句话；可「还是旧的对」撤回 ----
+  function api(method, path, body) {
+    return token().then(function (tk) {
+      var h = { 'X-Requested-With': 'fetch' }; if (tk) h['x-p5-session'] = tk; if (body) h['Content-Type'] = 'application/json';
+      return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }, function () { return { ok: r.ok, data: null }; }); })
+      .catch(function () { return { ok: false, data: null }; });
+  }
+  var supBusy = false;
+  function day(ms) { var d = new Date(ms); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  function renderSuperseded() {
+    var list = document.getElementById('factList'); if (!list || supBusy) return;
+    supBusy = true;
+    api('GET', '/api/tomorrow/memory/superseded').then(function (r) {
+      supBusy = false;
+      var box = document.getElementById('supersededBox');
+      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      if (!items.length) { if (box) box.remove(); return; }
+      if (!box) { box = el('div'); box.id = 'supersededBox'; box.style.marginTop = '14px'; list.parentNode.insertBefore(box, list.nextSibling); }
+      box.textContent = '';
+      box.appendChild(el('p', 'small', '已过时（你后来说了新的，我按新的算；旧的留着备查）'));
+      items.forEach(function (it) {
+        var row = el('div', 'mem-item');
+        var t = el('p', 'txt', it.text); t.style.textDecoration = 'line-through'; t.style.opacity = '.6';
+        row.appendChild(t);
+        var why = it.by && it.by.text ? '你' + day(it.by.at || it.supersededAt) + '说「' + it.by.text.slice(0, 60) + '」' : '你' + day(it.supersededAt) + '说了新的情况';
+        row.appendChild(el('p', 'src', why));
+        var bar = el('div', 'row'); var undo = el('button', 'btn btn-quiet', '还是旧的对'); undo.type = 'button';
+        undo.addEventListener('click', function () {
+          undo.disabled = true;
+          api('POST', '/api/tomorrow/memory/superseded', { factId: it.factId }).then(function (x) {
+            undo.disabled = false;
+            if (!x.ok) { toast('没改成，请稍后再试'); return; }
+            toast('好，「' + it.text.slice(0, 20) + '」恢复成现在的情况');
+            if (window.TomorrowLocal) window.TomorrowLocal.refresh(['page-memory']);
+          });
+        });
+        bar.appendChild(undo); row.appendChild(bar); box.appendChild(row);
+      });
+    });
+  }
   function scan() {
+    renderSuperseded();
     var list = document.getElementById('factList'); if (!list) return;
     Array.prototype.forEach.call(list.querySelectorAll('.mem-item[data-fact-id]'), attach);
   }

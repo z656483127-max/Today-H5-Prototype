@@ -60,3 +60,19 @@ test('对账：模型说 m1 过时 → 旧事实失效（不删除、留依据�
   assert.equal(bad.ok, false);
   assert.equal(mem.list({ actor, scope: 'global' }).items.some((f) => f.factId === b.factId && f.expiresAt == null), true);
 });
+
+test('记忆页「已过时」：列出被取代的旧事实与依据；「还是旧的对」撤回后重新生效；只撤 M1 判定的', () => {
+  const actor = 'supersede-page';
+  const mem = createMemoryStore();
+  const a = mem.save(actor, { text: '我常去乐刻健身', scope: 'global', certainty: 'stated', source: 'x' }).fact;
+  const c = mem.save(actor, { text: '我住在杭州', scope: 'global', certainty: 'stated', source: 'x' }).fact;
+  assert.deepEqual(mem.supersedeByStatement(actor, [{ factId: a.factId, reason: '换了' }], { text: '乐刻关了，我改去超级猩猩', at: Date.now() - 10 }).superseded, [a.factId]);
+  const listed = mem.listSuperseded(actor);
+  assert.equal(listed.items.length, 1);
+  assert.equal(listed.items[0].by.text, '乐刻关了，我改去超级猩猩');
+  assert.equal(mem.restoreSuperseded(actor, c.factId).ok, false, '没被 M1 判定失效的不能撤');
+  assert.equal(mem.restoreSuperseded('other', a.factId).ok, false, '别人的不能撤');
+  assert.equal(mem.restoreSuperseded(actor, a.factId).ok, true);
+  assert.equal(mem.listSuperseded(actor).items.length, 0);
+  assert.ok(mem.list({ actor, scope: 'global' }).items.some((f) => f.factId === a.factId && f.expiresAt == null));
+});
