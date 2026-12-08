@@ -2,7 +2,7 @@
 # 用法: powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1
 #       powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1 -CheckOnly   # 只校验运行中实例的开关，不启动
 # 说明: 从 demo\.env.local 读全部配置；起 3803 / 8091 / cpolar / tick；健康检查。
-# D-P0（2026-12-07）：9 个运行态开关（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/
+# D-P0（2026-12-07）：全部运行态开关（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/
 #   ROUTINES_TICK/TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT/TOMORROW_AGENT_TASKS）由
 #   scripts/ops/runtime-switches.ps1 统一清单显式注入 + 启动后校验，不再依赖父 shell env。
 #   任一重启路径（本脚本 / sync-demo / watchdog）都必须走同一清单，见 checklist ⑥。
@@ -100,7 +100,7 @@ if ($CheckOnly) {
   } catch { }
   $rtLog = Get-LatestServerOutLog -PreferPath (Join-Path $DEMO 'view-out.log')
   $rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath $rtLog -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
-  if ($rtVerify.Ok) { Say '✅ 运行态开关校验通过（9 键）'; exit 0 }
+  if ($rtVerify.Ok) { Say '✅ 运行态开关校验通过（全部键）'; exit 0 }
   Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
   exit 1
 }
@@ -151,7 +151,7 @@ if (PortOpen 3803) {
       }
     }
   }
-  # D-P0：9 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，任何重启都带
+  # D-P0：全部运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，任何重启都带
   $null = Set-RuntimeSwitchProcessEnv -Resolution $RT
   [System.Environment]::SetEnvironmentVariable('NODE_ENV', 'production')
   [System.Environment]::SetEnvironmentVariable('PORT', '3803')
@@ -236,7 +236,7 @@ try {
 $rtLog = Get-LatestServerOutLog -PreferPath (Join-Path $DEMO 'view-out.log')
 $rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath $rtLog -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
 if ($rtVerify.Ok) {
-  Say ('✅ 运行态开关校验通过（9 键，pid=' + $rtPid + '）')
+  Say ('✅ 运行态开关校验通过（全部键，pid=' + $rtPid + '）')
 } else {
   Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
 }

@@ -377,7 +377,7 @@
       "name": "PUSH_JUDGE_DRYRUN",
       "category": "feature-flag",
       "default": "1",
-      "description": "推送接 L1 判断层观察期（影子模式）：默认开=只把推/不推+reasonCode 记录到日志、不真推；'0' 关闭走原真推路径",
+      "description": "推送接 L1 判断层观察期（影子模式）：默认开=只把推/不推+reasonCode 记录到日志、不真推；'0' 关闭走原真推路径。**观察期结束开关 = 显式 0**（已进运行态开关清单 scripts/ops/runtime-switches.json，改值 + 重启生效；结束口径见 docs/plan/内测开关值-20261207.md §11）",
       "documented": true
     },
     {
@@ -1294,10 +1294,10 @@
   "patterns": [
     {
       "prefix": "TCK_SOURCE_",
-      "name": "TCK_SOURCE_<CONNECTOR_ID>",
+      "name": "TCK_SOURCE_<NAME>",
       "category": "feature-flag",
       "default": "0",
-      "description": "TCK 信息源连接器开关族（预留端口，默认关）：TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId）。=1 且已 registerConnector 注入 fetch 才采集",
+      "description": "TCK 信息源开关族（默认关，env[flag] 动态键按前缀登记，逐个名字）：①本地补信息源三键 TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES（=1 才进采集，运行态开关清单 scripts/ops/runtime-switches.json 同名键统一注入，默认 0）；②连接器端口 TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId，=1 且已 registerConnector 注入 fetch 才采集）",
       "documented": true
     },
     {
