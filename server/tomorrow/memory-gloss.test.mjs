@@ -82,15 +82,26 @@ test('写注：结合最近 3 天的话；写到对应原话上；不下发客�
   assert.equal(small.skipped, 'small_history', '历史还没大到走检索：不调模型'); assert.equal(calls, 0);
   const off = await glossUtterance({ actor, text: '17号回来。', conversationId: 'b', at, env: { TOMORROW_MEMORY_GLOSS: '0' }, transport: async () => { calls++; } });
   assert.equal(off.skipped, 'not_needed'); assert.equal(calls, 0);
-  let seen = '';
-  const transport = async ({ messages }) => { seen = messages[1].content; return { ok: true, content: JSON.stringify({ gloss: '成都出差 12月17号回来 返程' }) }; };
-  const r = await glossUtterance({ actor, text: '17号回来。', conversationId: 'b', at, env: { TOMORROW_EPISODE_ALL_CAP: '10' }, transport });
+  const prompts = [];
+  const transport = async ({ messages }) => {
+    const c = messages[1].content; prompts.push(c);
+    return { ok: true, content: JSON.stringify({ gloss: c.includes('17号回来') ? '成都出差 12月17号回来 返程' : '成都出差 出发 行程' }) };
+  };
+  const r = await glossUtterance({ actor, text: '17号回来。', conversationId: 'b', at, env: { TOMORROW_EPISODE_ALL_CAP: '10', TOMORROW_MEMORY_GLOSS_BACKFILL: '1' }, transport });
   assert.equal(r.updated, true);
-  assert.match(seen, /成都出差/); assert.doesNotMatch(seen, /很久以前/);
-  assert.equal(ms.userEpisodes({ actor }).find((e) => e.text === '17号回来。').gloss, '成都出差 12月17号回来 返程');
+  assert.match(prompts[0], /他刚说：17号回来。/);
+  assert.match(prompts[0], /成都出差/); assert.doesNotMatch(prompts[0], /很久以前/, '只带 3 天内的上下文');
+  assert.equal(r.backfilled, 1, '顺带补一句旧的（新的优先），上限按开关');
+  assert.match(prompts[1], /他刚说：我12月15日去成都出差。/);
+  const eps = ms.userEpisodes({ actor });
+  assert.equal(eps.find((e) => e.text === '17号回来。').gloss, '成都出差 12月17号回来 返程');
+  assert.equal(eps.find((e) => e.text === '我12月15日去成都出差。').gloss, '成都出差 出发 行程');
+  assert.equal(eps.find((e) => e.text === '很久以前的事').gloss, undefined);
   assert.equal('gloss' in ms.list({ actor, conversationId: 'b' }).items[0], false, '注不下发客户端');
-  const bad = await glossUtterance({ actor, text: '我12月15日去成都出差。', conversationId: 'a', at, env: { TOMORROW_EPISODE_ALL_CAP: '10' }, transport: async () => ({ ok: false, code: 'x' }) });
+  // 模型失败：如实返回失败、不写注、不继续补
+  const bad = await glossUtterance({ actor, text: '很久以前的事', conversationId: 'a', at, env: { TOMORROW_EPISODE_ALL_CAP: '10' }, transport: async () => ({ ok: false, code: 'x' }) });
   assert.equal(bad.ok, false);
+  assert.equal(ms.userEpisodes({ actor }).find((e) => e.text === '很久以前的事').gloss, undefined);
   ms.redactUserUtterances({ actor, matches: (t) => t === '17号回来。' });
   const disk = fs.readFileSync(process.env.TOMORROW_MESSAGES_PATH, 'utf8');
   assert.equal(disk.includes('返程'), false, '删除原话时注一并清掉');

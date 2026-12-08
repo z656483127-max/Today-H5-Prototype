@@ -1419,5 +1419,26 @@
     "responsibility": "M2 原话检索注纯函数：判断要不要写注、拼提示词、解析截断（模型调用在 chat/admission 经 modelAccess，结果只进情景记忆索引）",
     "evidenceLine": 10,
     "evidence": "const MAX_RECENT = 8;"
+  },
+  {
+    "file": "server/tomorrow/memory/summary.js",
+    "layer": "shared-contract",
+    "responsibility": "M3 画像纯函数：挑进画像的事实、拼提示词、只认清单内编号且每段要有依据",
+    "evidenceLine": 7,
+    "evidence": "export const SUMMARY_PROFILE_ID = 'memory-summary';"
+  },
+  {
+    "file": "server/tomorrow/application/memorySummary.js",
+    "layer": 4,
+    "responsibility": "M3 画像应用层门面：HTTP 适配器经此取画像，实现委托 memory/summaryService",
+    "evidenceLine": 2,
+    "evidence": "export { ensureSummary, readSummary } from '../memory/summaryService.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/summaryService.js",
+    "layer": 3,
+    "responsibility": "M3 画像服务：读画像并按依据指纹判新旧、按需后台重写（单飞）、经 saveProfile 版本 CAS 落盘",
+    "evidenceLine": 10,
+    "evidence": "const REWRITE_GAP_MS = 10 * 60e3;"
   }
 ]

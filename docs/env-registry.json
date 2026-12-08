@@ -920,10 +920,24 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_GLOSS_BACKFILL",
+      "category": "tuning",
+      "default": "3",
+      "description": "M2 检索注补注：历史跨过阈值后，每轮顺带给至多 N 句没有注的旧原话补注（新的优先，0–20；0 不补）（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,
       "description": "记忆库 JSON（memory.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_SUMMARY",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "M3 画像「我对你的了解」：记忆页读取时按需由模型重写（依据事实被改删即作废、每段须有依据）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
     {

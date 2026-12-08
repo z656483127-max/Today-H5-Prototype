@@ -132,7 +132,37 @@
       });
     });
   }
+  // ---- 记忆页「我对你的了解」（M3）：模型按当前记忆写的画像，每段有依据；依据被改删时整份不显示、后台重写 ----
+  var sumBusy = false, sumRetry = 0;
+  function ago(iso) {
+    var m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前';
+  }
+  function renderSummary() {
+    var list = document.getElementById('factList'); if (!list || sumBusy) return;
+    sumBusy = true;
+    api('GET', '/api/tomorrow/memory/summary').then(function (r) {
+      sumBusy = false;
+      var d = r.ok && r.data ? r.data : null;
+      var box = document.getElementById('summaryBox');
+      if (!d || d.state === 'empty' || (d.state !== 'fresh' && !d.updating)) { if (box) box.remove(); return; }
+      if (!box) { box = el('div', 'mem-item'); box.id = 'summaryBox'; box.style.marginBottom = '14px'; list.parentNode.insertBefore(box, list); }
+      box.textContent = '';
+      box.appendChild(el('p', 'small', '我对你的了解'));
+      if (d.state === 'fresh') {
+        (d.sections && d.sections.length ? d.sections : [{ title: '', text: d.text }]).forEach(function (s) {
+          var p = el('p', 'txt'); if (s.title) { var b = el('b', '', s.title + '　'); p.appendChild(b); } p.appendChild(document.createTextNode(s.text)); box.appendChild(p);
+        });
+        box.appendChild(el('p', 'src', '更新于 ' + ago(d.updatedAt) + (d.updating ? ' · 正在补上新记的' : '') + ' · 只根据下面的记忆写，删改记忆后会重写'));
+      } else {
+        box.appendChild(el('p', 'src', '正在根据你现在的记忆重写…'));
+      }
+      // 后台在重写：过一会儿再取一次（最多 3 次）
+      if (d.updating && sumRetry < 3) { sumRetry++; setTimeout(renderSummary, 6000); } else if (!d.updating) sumRetry = 0;
+    });
+  }
   function scan() {
+    renderSummary();
     renderSuperseded();
     var list = document.getElementById('factList'); if (!list) return;
     Array.prototype.forEach.call(list.querySelectorAll('.mem-item[data-fact-id]'), attach);

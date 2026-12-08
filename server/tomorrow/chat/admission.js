@@ -136,21 +136,43 @@ export async function reconcileStatement({ actor, text, at = Date.now(), signal,
 }
 
 // M2 检索注：结合他最近 3 天说的几句，给这句写一行索引用的注（只进情景记忆索引，见 memory/gloss.js）
-export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, messages = createMessageStore() } = {}) {
-  if (env.TOMORROW_MEMORY_GLOSS === '0' || !needsGloss(text)) return { ok: true, skipped: 'not_needed' };
-  // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
-  const all = messages.userEpisodes({ actor, limit: 5000 });
-  if (all.reduce((n, e) => n + String(e.text || '').length, 0) < episodeAllCap(env) / 2) return { ok: true, skipped: 'small_history' };
-  const recent = all.slice(0, 40)
-    .filter((e) => e.text !== text && Date.parse(e.ts) <= at && at - Date.parse(e.ts) <= 3 * 864e5)
-    .reverse().slice(-8);
-  const reply = await transport({ messages: glossPrompt(recent, text), json: true, temperature: 0, signal });
+const GLOSS_CONTEXT_MS = 3 * 864e5;
+// 某句话之前 3 天内（至多 8 句）他说过的话，作写注的上下文
+function glossContext(all, item) {
+  const at = Date.parse(item.ts);
+  return all.filter((e) => e !== item && e.text !== item.text && Date.parse(e.ts) <= at && at - Date.parse(e.ts) <= GLOSS_CONTEXT_MS)
+    .slice(0, 8).reverse();
+}
+async function writeGloss({ actor, item, all, signal, transport, messages }) {
+  const reply = await transport({ messages: glossPrompt(glossContext(all, item), item.text), json: true, temperature: 0, signal });
   if (reply && reply.mocked) return { ok: true, skipped: 'model_not_enabled' };
   if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
   let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
   const gloss = parseGloss(value);
   if (!gloss) return { ok: true, skipped: 'empty' };
-  return messages.setGloss({ actor, conversationId: conversationId || 'main', text, gloss });
+  return messages.setGloss({ actor, conversationId: item.conversationId || 'main', text: item.text, gloss });
+}
+// 补注：历史刚跨过阈值时，之前的原话都没有注。每轮顺带补至多 N 句（新的优先），直到补完——成本有界、不另起作业。
+export function glossBackfillPerTurn(env = process.env) {
+  const n = Number(env.TOMORROW_MEMORY_GLOSS_BACKFILL);
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 20) : 3;
+}
+
+export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, messages = createMessageStore() } = {}) {
+  if (env.TOMORROW_MEMORY_GLOSS === '0') return { ok: true, skipped: 'not_needed' };
+  // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
+  const all = messages.userEpisodes({ actor, limit: 5000 });
+  if (all.reduce((n, e) => n + String(e.text || '').length, 0) < episodeAllCap(env) / 2) return { ok: true, skipped: 'small_history' };
+  const own = needsGloss(text) ? all.find((e) => e.text === text && !e.gloss && (e.conversationId || 'main') === (conversationId || 'main')) : null;
+  const first = own ? await writeGloss({ actor, item: { ...own, ts: own.ts || new Date(at).toISOString() }, all, signal, transport, messages }) : { ok: true, skipped: 'not_needed' };
+  if (first.ok === false) return first;
+  let backfilled = 0;
+  for (const item of all.filter((e) => e !== own && !e.gloss && needsGloss(e.text)).slice(0, glossBackfillPerTurn(env))) {
+    const r = await writeGloss({ actor, item, all, signal, transport, messages });
+    if (r.ok === false) break;
+    if (r.updated) backfilled++;
+  }
+  return { ...first, backfilled };
 }
 
 function glossInBackground(args) {
