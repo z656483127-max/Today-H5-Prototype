@@ -24,6 +24,18 @@ export function shadowInputs(actor, { now = Date.now(), tasks = null, messages =
   return { tasks: open.join('\n'), recent: recent.join('\n'), agentTasks: a || '' };
 }
 
+// 节流（复盘补）：巡检每 5 分钟一轮，没信号或输入没变就不调模型；输入没变最多每小时重判一次（时段会变）
+export const SHADOW_REJUDGE_MS = 60 * 60 * 1000;
+const lastSeen = new Map(); // actor → { key, at }
+export function shadowSkipReason(actor, inputs, rule, now, seen = lastSeen) {
+  if (!inputs.tasks && !inputs.recent && !inputs.agentTasks && !rule.sent) return 'no_signal';
+  const key = JSON.stringify([inputs, rule.sent, rule.skipped]);
+  const prev = seen.get(actor);
+  if (prev && prev.key === key && now - prev.at < SHADOW_REJUDGE_MS) return 'unchanged';
+  seen.set(actor, { key, at: now });
+  return null;
+}
+
 const ruleSummary = (r) => ({ ok: !!(r && r.ok), skipped: (r && r.skipped) || null, sent: Number((r && (r.sent ?? r.delivered)) || 0) || 0, status: (r && r.deliveryStatus) || null });
 
 /** 推送巡检后调用：不等结果（后台），失败只少一条影子日志 */
@@ -32,6 +44,8 @@ export function shadowAfterTick(actor, ruleResult, { env = process.env, deps = {
   return runJob('proactive.shadow', { actor, key: 'tick', busy: 'skip', trigger: 'push_tick', timeoutMs: 60000, env }, async (signal) => {
     const now = deps.now || Date.now();
     const inputs = shadowInputs(actor, { now, ...deps.inputs });
+    const skip = shadowSkipReason(actor, inputs, ruleSummary(ruleResult), now, deps.seen);
+    if (skip) return { ok: true, skipped: skip };
     const j = await judgeProactive(inputs, { env, complete: deps.complete, now, signal });
     const entry = { actor, at: new Date(now).toISOString(), rule: ruleSummary(ruleResult), model: j.ok ? j.decision : null, error: j.ok ? null : j.code, tokens: j.tokens || 0 };
     appendShadowLog(entry, deps.filePath ? { filePath: deps.filePath } : {});

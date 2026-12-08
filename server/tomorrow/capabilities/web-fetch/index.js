@@ -77,6 +77,15 @@ async function readCapped(res, maxBytes) {
 }
 
 /** 读一个网页：{ok, url(最终), title, text, truncated} 或 {ok:false, code, message} */
+// 按响应头 / <meta charset> 定编码（国内站常见 gbk/gb2312），认不出的回落 utf-8
+export function decodeBody(buf, type = '') {
+  const head = new TextDecoder('latin1').decode(buf.subarray(0, 2048));
+  const m = /charset\s*=\s*["']?([\w-]+)/i.exec(type) || /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(head);
+  let cs = m ? m[1].toLowerCase() : 'utf-8';
+  if (cs === 'gb2312') cs = 'gbk';
+  try { return new TextDecoder(cs, { fatal: false }).decode(buf); } catch { return new TextDecoder('utf-8', { fatal: false }).decode(buf); }
+}
+
 export async function webFetch({ url, signal, fetchImpl = fetch, lookup, maxChars = WEB_FETCH_LIMITS.MAX_CHARS } = {}) {
   let target = await checkTarget(url, lookup ? { lookup } : {});
   if (!target.ok) return target;
@@ -97,7 +106,7 @@ export async function webFetch({ url, signal, fetchImpl = fetch, lookup, maxChar
     const type = String(res.headers.get('content-type') || '').toLowerCase();
     if (type && !/text\/|html|xml|json/.test(type)) return fail('fetch.unsupported_type', '不是文字网页（' + type.split(';')[0] + '）');
     const { buf, truncated } = await readCapped(res, WEB_FETCH_LIMITS.MAX_BYTES);
-    const raw = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+    const raw = decodeBody(buf, type);
     const { title, text } = /html|xml/.test(type) || /<html|<body|<p[\s>]/i.test(raw.slice(0, 4000)) ? htmlToText(raw) : { title: '', text: raw.trim() };
     if (!text) return fail('fetch.empty', '网页没有可读的文字');
     const clipped = [...text].slice(0, maxChars).join('');

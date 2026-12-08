@@ -27,3 +27,8 @@ master @ 本文件所在提交。A2 已完成；cc 回来后从 A3/B0/C1 接着�
 ## 4. 注意
 - 任何改动：自己分支 → 合最新 master → 四道门禁 → 合回 master。
 - 测评前查 DeepSeek 余额。
+
+## 5. 复盘补强（cc 2026-12-08 晚）
+- web-fetch 按 charset 解码（gbk/gb2312 站不再乱码）。
+- 影子作业节流：没信号/输入没变不调模型，线上影子日志条数会明显少于「人数×每 5 分钟」，属正常；作业结果 `skipped: no_signal|unchanged`。
+- B0/B1 向量测量工具已提交，等 DashScope key 再跑。详见 ENGINEERING-LIST「复盘」节。

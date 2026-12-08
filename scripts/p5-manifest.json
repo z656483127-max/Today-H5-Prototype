@@ -499,7 +499,7 @@
     "server/tomorrow/a9-event-behavior.test.mjs": "25da94ce0c3cf69cb7c189f48d60abddec8434a91f8deff45cf6e88337de8388",
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
     "server/tomorrow/agent-commitment.test.mjs": "9747dcf5f961912e26e867a447320de62d93ee00267ba7521f72ab67e8076a4e",
-    "server/tomorrow/agent-tasks.test.mjs": "122f2122d3260a135f5ef9f8e3ca522f0bc3342fbfe7927a89d07cf048014a44",
+    "server/tomorrow/agent-tasks.test.mjs": "4ec53ea5148886a60793a76f1ef320ca19de18af0851a1278b7b8ecf9d5c1bda",
     "server/tomorrow/anchorCheck.test.mjs": "1a8ced6b3d8da3ede0e5f517299808c7e5589cce5793cd82b01a36403e2a279f",
     "server/tomorrow/api-body-cap-13routes.test.mjs": "43a41760177c156fb3026e90a523eb28e341cc679892b952083525adcacb9907",
     "server/tomorrow/api-body-cap-2routes.test.mjs": "0f16c95c7cfa6b94489e5b536be7ccbeeeeaaacda0e3e49b5f5c64fab569cb24",
@@ -765,7 +765,7 @@
     "server/tomorrow/pref-delete.test.mjs": "938e52f128a3f6fb462855c187023219d2bfff71117eb09b2c83ad6add79fdce",
     "server/tomorrow/preferences.test.mjs": "16b60964439c14798f08098e1821cd4cd38322592beeb8e322413425286a74bc",
     "server/tomorrow/priorityOf.test.mjs": "ca56accd7b752dc7f56579ec12957e94f734fa3f4c6d912bd4a5f63937c34ab2",
-    "server/tomorrow/proactive-shadow.test.mjs": "dce4fedba228d08bbb5f0043783d26636c4ff9d0d6627faec4acf52932b4ffce",
+    "server/tomorrow/proactive-shadow.test.mjs": "cf9d16c268775f35a5d12250277ccbcd15174660cdb3eb606b9d83e1cda0a3c3",
     "server/tomorrow/proactiveAsk.test.mjs": "da72ea4b0da25a8a2c286a63a20da47c7f505b0b51844a2e68c86440e1dec9a2",
     "server/tomorrow/proactiveScheduler.test.mjs": "5c3da53c667d095a0bf63c57e78b7d1fd4a2199b9e469e0d38bc66971f03b585",
     "server/tomorrow/prompt-fence.test.mjs": "5b363c62a06d7f456403c952ffe0a04008c2bcb2ba288c81ad092e9dd46fdcba",
@@ -853,5 +853,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3530
+  "cases": 3532
 }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createAgentTaskStore, MAX_ACTIVE_PER_ACTOR } from './agentTasks/store.js';
-import { checkTarget, webFetch, htmlToText, isPrivateAddress } from './capabilities/web-fetch/index.js';
+import { checkTarget, webFetch, htmlToText, isPrivateAddress, decodeBody } from './capabilities/web-fetch/index.js';
 import { runAgentTask, sanitizeResult } from './agentTasks/executor.js';
 import { createAgentTaskService, deliveryText } from './application/agentTasks.js';
 import { createMessageStore } from './messageStore.js';
@@ -258,4 +258,13 @@ test('检查员（只记录）：开关开时成功的任务交卷后抽查一�
   assert.equal(rows[0].verdict.supported, true);
   assert.match(seen.messages[1].content, /成人 50 元/);
   assert.equal(messages.list({ actor: 'u1' }).items.length, 1, '回报照常');
+});
+
+test('web-fetch 按 charset 解码：gbk 头 / meta / 默认 utf-8', () => {
+  const gbk = Buffer.from([0xc4, 0xe3, 0xba, 0xc3]);
+  assert.equal(decodeBody(gbk, 'text/html; charset=GBK'), '你好');
+  const meta = Buffer.concat([Buffer.from('<meta charset="gb2312">'), gbk]);
+  assert.ok(decodeBody(meta, 'text/html').endsWith('你好'));
+  assert.equal(decodeBody(Buffer.from('你好'), 'text/html'), '你好');
+  assert.equal(decodeBody(Buffer.from('你好'), 'text/html; charset=bogus-x'), '你好');
 });

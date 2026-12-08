@@ -1522,7 +1522,7 @@
     "file": "server/tomorrow/application/proactiveShadow.js",
     "layer": 4,
     "responsibility": "主动开口影子编排：巡检后经内核 proactive.shadow 判一次、只记日志",
-    "evidenceLine": 30,
+    "evidenceLine": 42,
     "evidence": "export function shadowAfterTick(actor, ruleResult, { env = process.env, deps = {} } = {}) {"
   },
   {

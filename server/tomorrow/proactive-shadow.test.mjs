@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { shadowAfterTick, shadowInputs } from './application/proactiveShadow.js';
+import { shadowAfterTick, shadowInputs, shadowSkipReason, SHADOW_REJUDGE_MS } from './application/proactiveShadow.js';
 import { parseShadow, readShadowLog } from './readModels/proactiveShadow.js';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pshadow-'));
@@ -35,4 +35,16 @@ test('解析：非法输出不算判断；不说时不留文本', () => {
   assert.equal(parseShadow('{"speak":"yes"}'), null);
   assert.deepEqual(parseShadow('{"speak":false,"text":"x"}'), { speak: false, text: '', about: '', reason: '' });
   assert.equal(shadowInputs('u', { tasks: [{ name: 'a', status: 'done' }], messages: [], agentText: '' }).tasks, '');
+});
+
+test('节流：没信号不调模型；输入没变一小时内不重判', () => {
+  const seen = new Map();
+  const empty = { tasks: '', recent: '', agentTasks: '' };
+  const rule = { sent: 0, skipped: null };
+  assert.equal(shadowSkipReason('u', empty, rule, 0, seen), 'no_signal');
+  const inp = { tasks: '- 交报告（到期 x）', recent: '', agentTasks: '' };
+  assert.equal(shadowSkipReason('u', inp, rule, 0, seen), null);
+  assert.equal(shadowSkipReason('u', inp, rule, 5 * 60000, seen), 'unchanged');
+  assert.equal(shadowSkipReason('u', { ...inp, recent: '他：在吗' }, rule, 10 * 60000, seen), null);
+  assert.equal(shadowSkipReason('u', { ...inp, recent: '他：在吗' }, rule, 10 * 60000 + SHADOW_REJUDGE_MS, seen), null);
 });
