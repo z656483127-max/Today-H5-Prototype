@@ -5,13 +5,15 @@
 //       current-think = 同链路开思考；single（现网默认）/ single-think / single-pro-think = 只调一次抽取（抽取提示词本身会在不值得记时给空清单）。
 // 用法：REAL_MODEL_ENABLED=1 DEEPSEEK_API_KEY=… node evals/agents/run-extract-eval.mjs [--k=2] [--configs=rules,current,current-think,single,single-think] [--out=file.json]
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 process.env.REAL_MODEL_ENABLED ||= '1';
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const { complete } = await import(root + 'lib/llm.js');
-const { extractFacts } = await import(root + 'server/tomorrow/memoryExtract.js');
-const { createStructuredExtractRequest } = await import(root + 'server/tomorrow/chat/admission.js');
+// Windows 兼容：import() 需要 file:// URL（直接拼 Windows 路径会 ERR_UNSUPPORTED_ESM_URL_SCHEME）
+const mod = (rel) => import(pathToFileURL(root + rel).href);
+const { complete } = await mod('lib/llm.js');
+const { extractFacts } = await mod('server/tomorrow/memoryExtract.js');
+const { createStructuredExtractRequest } = await mod('server/tomorrow/chat/admission.js');
 const { cases } = JSON.parse(fs.readFileSync(new URL('./extract-cases.json', import.meta.url), 'utf8'));
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
 const K = Number(arg('k', '2'));
