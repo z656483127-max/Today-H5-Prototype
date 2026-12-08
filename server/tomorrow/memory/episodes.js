@@ -82,7 +82,7 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   const rows = (Array.isArray(episodes) ? episodes : [])
     .map((e) => ({ ...e, gloss: typeof e.gloss === 'string' ? e.gloss : '', at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
     .filter((e) => Number.isFinite(e.at) && e.at <= now && e.text && !erasedBy(e.text, erasures));
-  if (!rows.length) return [];
+  if (!rows.length) return Object.assign([], { complete: true }); // 没有可用原话 = 全量（空），不算「放不下」（B3 据 complete 决定给不给查询工具）
   if (rows.reduce((n, r) => n + r.text.length, 0) <= allCap) {
     const all = rows.sort((a, b) => a.at - b.at).map(({ at, text, conversationId }) => ({ at, text, conversationId }));
     all.complete = true;

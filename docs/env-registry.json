@@ -951,7 +951,7 @@
       "name": "TOMORROW_MEMORY_SUMMARY",
       "category": "feature-flag",
       "default": "1",
-      "description": "M3 画像「我对你的了解」：记忆页读取时按需由模型重写（依据事实被改删即作废、每段须有依据）；设 0 关闭（cc 2026-12-08）",
+      "description": "M3 画像「我对你的了解」：记忆页读取时与每轮记忆维护后按需由模型重写（B4 后台预写；依据事实被改删即作废、每段须有依据；记忆页「哪里不对」纠正后立刻重写）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
     {
@@ -959,6 +959,13 @@
       "category": "feature-flag",
       "default": "1",
       "description": "M1 事实层对账：用户新说法让旧事实不再是现状 → 模型判定、失效不删除（memory/outdated.js）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_TOOLS",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "B3 记忆查询工具 memory_search：记忆索引放不下或原话走检索档时给模型只读查询（只查本人、尊重删除）；记忆放得下时请求形状不变；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
     {

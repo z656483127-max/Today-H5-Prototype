@@ -1,6 +1,6 @@
 import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
-import { TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
+import { TOOLS, MEMORY_TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
 import { buildCausalChain } from '../application/causalChain.js';
@@ -623,7 +623,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ memoryTools = false, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -691,7 +691,13 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
     '对话里你早先说过的「我这边动不了/去任务页操作」已经过时，不要再那样说，也不要把他推去任务页；看工具结果再回执，工具说对不上或有好几件就照实问。' : '';
   if (changeGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + changeGuide : changeGuide;
   const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid || changeSaid;
-  const tools = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
+  // B3：记忆放不下时（memoryTools）额外给只读的 memory_search——普通聊天（noTools）也给，模型自己决定要不要查
+  const baseToolset = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
+  const tools = memoryTools && !questions.length ? [...(baseToolset || []), ...MEMORY_TOOLS] : baseToolset;
+  // B3 交叉验证（mem-multi-020）：只给工具不给话，模型宁可说「你没说过」也不查 → 明确先查再下结论
+  const searchGuide = tools && tools !== baseToolset ? '【查记忆】上面列的他以前说过的话只是摘选，不是全部——没列出来不等于他没说过。' +
+    '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' : '';
+  if (searchGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + searchGuide : searchGuide;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
   let context = fitChatContext({ persona: personaBase, tail: guidanceText, history, memory, tools });
@@ -703,7 +709,7 @@ export function prepareReply({ history, taskTurns, replay, memory, noTools, tool
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
-      const essential = [earlierText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide].filter(Boolean).join('\n\n');
+      const essential = [earlierText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }

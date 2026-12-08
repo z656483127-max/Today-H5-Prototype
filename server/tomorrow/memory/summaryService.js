@@ -74,10 +74,28 @@ export function ensureSummary(actor, { store = createMemoryStore(), now = Date.n
         if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);
         return x;
       })
-      .catch(() => { backoff.set(actor, Date.now()); return null; }).finally(() => inflight.delete(actor));
+      .catch(() => { backoff.set(actor, Date.now()); return null; }).finally(() => { if (inflight.get(actor) === job) inflight.delete(actor); });
     inflight.set(actor, job);
   }
   return { ...r, updating: true };
+}
+
+// B4（对齐 Today：画像可改）：他在记忆页纠正了画像 → 等 before（对账）跑完立刻重写，不受 10 分钟间隔和失败退避限制；
+// 正在跑的那次排在前面（它读的是纠正前的事实，跑完后这次会覆盖）。
+export function rewriteSummaryNow(actor, { before = null, store = createMemoryStore(), env = process.env, transport = complete } = {}) {
+  if (!summaryEnabled(env)) return null;
+  const prev = inflight.get(actor) || null;
+  const job = Promise.all([prev && prev.catch(() => null), before && Promise.resolve(before).catch(() => null)])
+    .then(() => refreshSummary(actor, { store, transport, now: Date.now(), env, signal: AbortSignal.timeout(60000) }))
+    .then((x) => {
+      if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);
+      if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);
+      return x;
+    })
+    .catch(() => { backoff.set(actor, Date.now()); return null; })
+    .finally(() => { if (inflight.get(actor) === job) inflight.delete(actor); });
+  inflight.set(actor, job);
+  return job;
 }
 
 // 测试用：等某人的后台重写跑完

@@ -129,10 +129,19 @@ test('① 账号隔离：A 的记忆不出现在 B 的模型请求里', async ()
 
   captured.length = 0;
   const b = await callChat({ text: '随便聊聊', conversationId: 'main', turnId: 't-b-1' }, TOKEN_B, 'c5-actor-b');
-  const bodyB = lastRequestBody();
+  // 每轮聊天后 A 自己的后台记忆任务（A2 维护：作废判断+检索注；B4 画像预写）是异步的，可能恰好落在 B 的时间窗里，
+  // 它们带 A 的记忆是对的（只为 A 服务、结果只写 A）。所以按请求区分：B 的聊天请求（非 JSON 后台任务、最后一条 user 是 B 的话）
+  // 一条也不能带 A 的记忆；窗口里其余带 A 记忆的请求只能是 JSON 后台记忆任务。
+  const chats = captured.filter((c) => String(c.url || '').includes('/chat/completions'));
+  const isBackground = (c) => !!(c.body && c.body.response_format && c.body.response_format.type === 'json_object');
+  const isBChat = (c) => { if (isBackground(c)) return false; const m = (c.body && c.body.messages) || []; const u = m.filter((x) => x.role === 'user').pop(); return !!u && String(u.content).includes('随便聊聊'); };
+  const bodyB = [...chats].reverse().find(isBChat)?.body || null;
   assert.ok(bodyB, 'B 的请求应到达替身（' + b.status + '）');
   const textB = JSON.stringify(bodyB);
   assert.ok(!textB.includes('C5-A私密记忆甲'), '❌ 账号串了：A 的记忆进入了 B 的请求');
+  for (const c of chats) {
+    if (JSON.stringify(c.body || '').includes('C5-A私密记忆甲')) assert.ok(isBackground(c), '❌ 账号串了：B 的窗口里出现带 A 记忆的聊天请求');
+  }
 });
 
 test('② denied 记忆不进入模型请求', async () => {

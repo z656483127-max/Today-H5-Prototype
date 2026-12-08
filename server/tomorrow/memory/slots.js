@@ -23,10 +23,19 @@ function attrOf(text) {
 }
 export const slotLabel = (k) => (MEMORY_SLOTS[k] ? MEMORY_SLOTS[k].label : String(k).startsWith('attr:') ? String(k).slice(5) : String(k));
 
+// 「在 X 做/工作」的 X 不是地名（cc 2026-12-08 B4 真机交叉验证：「我在一家电商公司做产品经理」被认成城市槽，
+// 把「我住在杭州西湖区」整条判失效）。只排除取得出值且明显是单位/量词开头的情况；「住在/搬到」照旧。
+const NOT_PLACE_RE = /^(?:一|这|那|某|几|家里|家)|(?:公司|单位|学校|医院|银行|工厂|门店|部门|团队|集团|机构|项目|店|厂|所)$/u;
+function notCity(s) {
+  if (/住在|搬(?:到|去|家到)|定居|现居/u.test(s)) return false;
+  const m = s.match(/在(?!在)([一-龥]{2,6}?)(?:市)?(?=上班|工作|生活|做|读书|上学)/u);
+  return !!(m && NOT_PLACE_RE.test(m[1]));
+}
+
 /** 一条记忆正文命中哪些槽（只对"关于我"的全局事实有意义）。 */
 export function slotsOf(text) {
   const s = String(text ?? '');
-  const out = Object.entries(MEMORY_SLOTS).filter(([, d]) => d.re.test(s)).map(([k]) => k);
+  const out = Object.entries(MEMORY_SLOTS).filter(([k, d]) => d.re.test(s) && !(k === 'city' && notCity(s))).map(([k]) => k);
   const a = attrOf(s);
   if (a) out.push(a.key);
   return out;
@@ -36,7 +45,7 @@ export function slotsOf(text) {
 // 「用户在杭州工作生活」会把旧记忆的城市标成过时，尽管城市没变。取不出值 = null（视为未知，按"可能变了"处理）。
 const VALUE_RE = Object.freeze({
   name: /(?:我叫|我的名字(?:是|叫)|叫我|用户(?:名|的名字)?叫)([一-龥A-Za-z]{1,6}?)(?=[，,。；;、\s]|就行|$)/u,
-  city: /(?:住在|搬(?:到|去|家到)|定居(?:在)?|现居(?:在)?|在)([一-龥]{2,6}?)(?:市)?(?=上班|工作|生活|做|读书|上学|居住|定居|住|了|[，,。；;]|$)/u,
+  city: /(?:住在|搬(?:到|去|家到)|定居(?:在)?|现居(?:在)?|在(?!在))([一-龥]{2,6}?)(?:市)?(?=上班|工作|生活|做|读书|上学|居住|定居|住|了|[，,。；;]|$)/u,
   job: /(?:做|当|是)(?:一名|一个|个)?([一-龥A-Za-z]{0,6}(?:经理|工程师|设计师|老师|教师|医生|护士|律师|会计|程序员|产品|运营|销售|学生|研究员|公务员|自由职业))/u,
   diet: /(减肥|减脂|增肌|吃素|节食|戒糖|控糖|断食|不吃主食)/u,
 });

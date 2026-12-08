@@ -10,6 +10,7 @@ import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
 import { episodeAllCap } from '../memory/episodes.js';
 import { createMessageStore } from '../messageStore.js';
+import { ensureSummary } from '../memory/summaryService.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -222,7 +223,13 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
 function maintainInBackground(args) {
   maintainMemory({ ...args, signal: AbortSignal.timeout(20000) }).then((r) => {
     if (r && r.ok === false) console.warn('[chat] memory maintenance unavailable:', r.code);
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => pregenSummary(args.actor));
+}
+
+// B4（对齐 Today：画像后台预先写好）：每轮记忆维护后检查画像——事实变了（作废 / 有新记的且距上次超过 10 分钟）就后台重写，
+// 下一轮聊天直接内联新鲜的画像，不必等他打开记忆页。没有可写的事实、画像还新鲜时不调模型（ensureSummary 自带单飞与退避）。
+function pregenSummary(actor) {
+  try { ensureSummary(actor); } catch (_) { /* 画像只是加速项，失败不影响对话 */ }
 }
 
 function glossInBackground(args) {
@@ -235,7 +242,7 @@ function reconcileInBackground(args) {
   const signal = AbortSignal.timeout(15000);
   reconcileStatement({ ...args, signal }).then((r) => {
     if (r && r.ok === false) console.warn('[chat] memory reconcile unavailable:', r.code);
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => pregenSummary(args.actor));
 }
 
 // Candidate admissions carry a stable origin and may be retried after replay.

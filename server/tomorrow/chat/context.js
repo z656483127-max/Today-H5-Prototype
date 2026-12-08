@@ -16,6 +16,7 @@ import { localTimeText, businessDayKey } from '../businessDay.js';
 import { createMessageStore } from '../messageStore.js';
 import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
 import { readSummary, isSensitiveMemory } from '../memory/summaryService.js';
+import { searchOwnerMemory } from '../memory/searchTool.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -82,7 +83,17 @@ function loadOwnerMemories(actor, userText) {
     // 用户决定（v3 §8.1）：高敏（健康、财务/证件、他人隐私）不常驻、不进索引——每轮都发会被模型顺口带出来
     // （cc 2026-12-08 真模型交叉验证：问「我是个什么样的人」主动提了在吃舍曲林）。只在他当轮问到时由检索带出。
     const everyTurn = facts.filter((f) => f.type === 'taboo' || !isSensitiveMemory(f));
-    const index = buildIndexSection(everyTurn, { retrievalTexts });
+    // B2 主题事实进索引（G7，Today L3-10：记忆五段都在索引里）：只给一行元数据（[主题] 摘要），不常驻；
+    // 原来聊天只查 scope:'global'，按主题存的事实（「健身」「装修」…）聊天里完全看不到。
+    let themeFacts = [];
+    try {
+      const snap = mem.profileSnapshot(actor);
+      const nowMs = Date.now();
+      if (snap.ok) themeFacts = injectableFacts(actor, snap.state.facts.filter((f) => f.scope === 'theme' && f.theme &&
+        (f.expiresAt == null || f.expiresAt > nowMs))).filter((f) => f.type !== 'taboo' && !isSensitiveMemory(f));
+    } catch (_) { themeFacts = []; }
+    const residentsNow = residentOf(everyTurn);
+    const index = buildIndexSection([...everyTurn, ...themeFacts], { retrievalTexts, residents: residentsNow });
     // M5b 内容检索（cc 2026-12-06，Today「检索式注入」：常驻有限、细节需要时再检索）：
     // R1 只认主题/人物键，全局事实大多没有主题 → 常驻挤不下的几百条只剩「共 N 条」一行、问到也翻不出来。
     // 用记忆库自带的 FTS 检索按这句话的内容取回最相关的几条（只收真有词面重合的，非命中兜底不收）。
@@ -108,7 +119,7 @@ function loadOwnerMemories(actor, userText) {
     } catch (_) { profile = null; }
     return assembleSystemDynamic({
       profile,
-      residents: residentOf(everyTurn),
+      residents: residentsNow,
       allFacts: everyTurn,
       retrieved: ret.items,
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
@@ -226,13 +237,15 @@ function loadOwnerTaskContext(actor) {
   catch (_) { return null; } // 任务读失败只影响注入，不阻断对话
 }
 
+// 返回 { text, partial }：partial = 原话放不下、走了检索档（B3 据此给模型开记忆查询工具）
 function loadOwnerEpisodes(actor, conversationId, text) {
-  if (process.env.TOMORROW_CHAT_EPISODES === '0') return null;
+  if (process.env.TOMORROW_CHAT_EPISODES === '0') return { text: null, partial: false };
   try {
     const episodes = createMessageStore().userEpisodes({ actor, excludeConversationId: conversationId || 'main' });
     const erasures = createMemoryStore().erasures(actor); // 删掉的记忆，原话也不再捞回来
-    return episodeContextText(selectEpisodes({ episodes, query: text, now: Date.now(), erasures }));
-  } catch (_) { return null; } // 读失败只少一段原话，不阻断对话
+    const sel = selectEpisodes({ episodes, query: text, now: Date.now(), erasures });
+    return { text: episodeContextText(sel), partial: episodes.length > 0 && !sel.complete };
+  } catch (_) { return { text: null, partial: false }; } // 读失败只少一段原话，不阻断对话
 }
 
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
@@ -240,6 +253,11 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
   const taskContext = replay ? null : loadOwnerTaskContext(actor);
-  const episodeContext = replay ? null : loadOwnerEpisodes(actor, conversationId, text);
-  return prepareReply({ history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  const episodes = replay ? { text: null, partial: false } : loadOwnerEpisodes(actor, conversationId, text);
+  const episodeContext = episodes.text;
+  // B3（Today L3-09）：记忆放不下——索引有省略，或别的对话的原话走了检索——才给模型只读的 memory_search
+  const memoryTools = !replay && process.env.TOMORROW_MEMORY_TOOLS !== '0' &&
+    ((memory && memory.stats && memory.stats.indexOmitted > 0) || episodes.partial);
+  if (memoryTools) toolContext = { ...(toolContext || {}), searchMemory: (args) => searchOwnerMemory(actor, args, { excludeConversationId: conversationId || 'main' }) };
+  return prepareReply({ memoryTools, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

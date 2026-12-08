@@ -111,6 +111,8 @@
     "server/tomorrow/memory-summary.test.mjs",
     "server/tomorrow/memory-maintenance.test.mjs",
     "server/tomorrow/memory-inline.test.mjs",
+    "server/tomorrow/memory-search-tool.test.mjs",
+    "server/tomorrow/memory-summary-edit.test.mjs",
     "server/tomorrow/memory-supersede.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",

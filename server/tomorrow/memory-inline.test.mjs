@@ -89,3 +89,17 @@ test('高敏不常驻、不进索引：无关的问题里不出现；他问到�
   const b = sys('我最近在吃什么药');
   assert.match(b.split('【本轮查到的记忆】')[1] || '', /舍曲林/, '问到时由检索带出');
 });
+
+test('主题事实进索引（一行 [主题] 摘要），不常驻；高敏主题事实不进', () => {
+  const actor = 'inline-theme';
+  const mem = createMemoryStore();
+  mem.save(actor, { text: '我住在杭州西湖区', scope: 'global', certainty: 'stated', source: 'x' });
+  assert.equal(mem.save(actor, { text: '卧室地板想用浅色橡木', scope: 'theme', theme: '装修', certainty: 'stated', source: 'x' }).ok, true);
+  mem.save(actor, { text: '装修贷款还差五万', scope: 'theme', theme: '装修', certainty: 'stated', source: 'x' });
+  const r = prepareOwnerReply({ actor, text: '今天天气怎么样', history: [{ role: 'user', content: '今天天气怎么样' }], taskTurns: [], noTools: true, conversationId: 'c1' });
+  const sys = (r.context || r).messages[0].content;
+  const idx = sys.split('【记忆索引】')[1] || '';
+  assert.match(idx, /\[装修\] 卧室地板想用浅色橡木/);
+  assert.doesNotMatch(sys, /贷款/);
+  assert.doesNotMatch(sys.split('【记忆索引】')[0], /橡木/, '主题事实不常驻');
+});
