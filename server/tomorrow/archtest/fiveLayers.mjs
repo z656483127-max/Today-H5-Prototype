@@ -155,6 +155,9 @@ function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }
 addFiles(3, ['readModels/reportPolicy', 'readModels/cardActions', 'collect/index', 'memory/profile']);
+// P0-2 候选面扩容（agent-158，2026-12-08）：非任务候选（记忆/关系/日历/情绪）读取模型 L3，
+// 只依赖 L3 存储 + 相邻 L2 判定（judge/decide/taskSalience），由 readModels/feed 与 push 观察期同层消费。
+addFiles(3, ['readModels/infoCandidates']);
 addFiles(2, ['judge/storeContext']);
 addFiles(2, ['judge/classify/index']);
 addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/features/compare','judge/features/legacyBenchmark']);

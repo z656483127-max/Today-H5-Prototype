@@ -28,7 +28,8 @@ import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.j
 import { readDayState, bumpDayState } from './events/state.js';
 import {
   appendPushDryRunRecord, buildPushDryRunRecord, buildPushDryRunTickRecord, buildPushJudgeContext,
-  judgePushCandidate, pushDryRunLogPath, pushJudgeDryRunEnabled, readPushDryRunSeen,
+  buildPushInfoDryRunRecord, judgeInfoPushCandidates, judgePushCandidate, pushDryRunLogPath,
+  pushJudgeDryRunEnabled, readPushDryRunSeen,
 } from './readModels/pushJudge.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
@@ -219,6 +220,35 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
     });
   }
 
+  // P0-2：非任务候选（记忆/关系/日历/情绪）也进「该不该推」判断——观察期写入独立 kind，
+  // 不改变真实投递路径（真实推送仍只走任务链；非任务推送需另立通道，本轮如实记录为未接线）。
+  const infoObserved = [];
+  const infoDecisions = { push: 0, no_delivery: 0, deferred_dnd: 0, suppressed: 0, unknown: 0 };
+  let infoLogged = 0;
+  let infoDeduped = 0;
+  let infoWriteErrors = 0;
+  try {
+    const info = judgeInfoPushCandidates({ actor, ctx: context.ok ? context.ctx : null, now: nowMs });
+    if (info.ok) {
+      for (const item of info.items) {
+        const record = buildPushInfoDryRunRecord({ actor, nowMs, candidate: item });
+        if (Object.hasOwn(infoDecisions, record.pushState)) infoDecisions[record.pushState] += 1;
+        else infoDecisions.unknown += 1;
+        const seenKey = 'info\u0000' + actor + '\u0000' + record.candidateId;
+        const duplicate = seen.has(seenKey);
+        let appended = { ok: true, skipped: true };
+        if (!duplicate) {
+          appended = appendPushDryRunRecord({ env, nowMs, record });
+          if (appended.ok) { seen.add(seenKey); infoLogged += 1; }
+          else infoWriteErrors += 1;
+        } else infoDeduped += 1;
+        infoObserved.push({ candidateId: record.candidateId, source: record.source, pushState: record.pushState,
+          wouldPush: record.wouldPush, reasonCode: record.reasonCode, duplicate,
+          logged: duplicate ? false : appended.ok === true });
+      }
+    }
+  } catch { /* 观察失败不影响任务观察与 tick 主链 */ }
+
   const logPath = pushDryRunLogPath({ env, nowMs });
   // 风险 d（cc/DSH T1 2026-12-07）：routed 模式下 pushGuardian 里 due=[]，到点判据整体旁路；
   // 观察期必须在 tick 汇总里显式标注覆盖口径，M2 才能把"没看到到点候选"与"判断层不给"分开。
@@ -230,9 +260,13 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
     held: candidates.held.length,
     deduped: candidates.deduped.length,
     decisions, logged, dedupedObservations, writeErrors, logPath, judgeContextError, routeMode,
+    info: {
+      total: infoObserved.length, logged: infoLogged, deduped: infoDeduped,
+      writeErrors: infoWriteErrors, decisions: infoDecisions,
+    },
   });
   const tickAppend = appendPushDryRunRecord({ env, nowMs, record: tickRecord });
-  const totalWriteErrors = writeErrors + (tickAppend.ok ? 0 : 1);
+  const totalWriteErrors = writeErrors + infoWriteErrors + (tickAppend.ok ? 0 : 1);
   return {
     ok: true,
     dryRun: true,
@@ -244,9 +278,13 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
     deliveryStatus: 'dry_run',
     observed,
     decisions,
+    // P0-2：非任务候选面的观察输出（与任务 observed 分开，便于报表与回归）。
+    infoObserved,
+    infoDecisions,
     dryRunLog: {
       path: tickAppend.path || logPath,
       logged,
+      infoLogged,
       dedupedObserved: dedupedObservations,
       writeErrors: totalWriteErrors,
       seenCorrupt: seenRead.corrupt || 0,

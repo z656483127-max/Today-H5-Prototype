@@ -13,6 +13,7 @@ import { topicKey, topicTextOfTask } from '../feedbackShadow.js';
 import { savedResultFacts } from '../evidenceChain.js';
 import { createRelationStore } from '../relationGraph.js';
 import { feedRelationAdvice } from '../application/relationCost.js';
+import { collectInfoCandidates, judgeInfoCandidates } from './infoCandidates.js';
 
 // 今日浏览视图（view=today）：用户主动打开今日页时看的是「今天的事」，不是「此刻该给」。
 // 判断照算且结果完整保留（items[].decision 仍是真实判定）——本视图只放宽列表过滤条件：
@@ -76,7 +77,12 @@ export function readFeedInputs(actor, stateHeader, {history = false, view, now, 
   const tasks = browsing
     ? all.filter(t => t.taskType === 'plan')
     : all.filter(t => t.taskType === 'plan' && t.result && t.result.title);
+  // P0-2 候选面扩容：记忆/关系/日历/情绪也进「该不该给」判断（与任务同一 judge4 参数链）。
+  // 采集只读且逐源降级；判断在 readJudgedFeed 里用同一份 decide 上下文完成。
+  const infoNow = Number.isFinite(now) ? now : Date.now();
+  const info = collectInfoCandidates({ actor, now: infoNow });
   return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState,
+    infoCandidates: info.ok ? info.candidates : [], infoCandidatesOk: info.ok,
     ...(history ? {history:true} : {}), ...(browsing ? {view:'today'} : {}),
     ...(Number.isFinite(now) ? {now} : {}), ...(typeof timeZone === 'string' && timeZone ? {timeZone} : {}) };
 }
@@ -100,6 +106,8 @@ export function readJudgedFeed(input, brakeReviews) {
     text: [task.name, task.result?.title, task.description].filter(Boolean).join(' '), scene, edges,
   })]));
   const ranked = decideFeed(tasks, ctx);
+  // P0-2：非任务候选用同一份判定上下文跑 judge4 参数链（不混入 items/recipe——卡片契约不变）。
+  const infoJudged = judgeInfoCandidates({ candidates: input.infoCandidates || [], ctx });
   const taskById = new Map(tasks.map(task => [task.id, task]));
   const items = ranked.items.map(decision => {
     const task = taskById.get(decision.id);
@@ -110,6 +118,7 @@ export function readJudgedFeed(input, brakeReviews) {
   const finalized = finalizeFeed(items, ranked.state, feedbackDowngradeIds(input));
   const base = {
     ...finalized,
+    ...(infoJudged.items.length ? { infoCandidates: infoJudged.items, infoCandidateCounts: infoJudged.counts, infoCandidateBySource: infoJudged.bySource } : {}),
     suppressions: { active: suppressionRules.length, matched: items.filter(item => item.suppressed).length, storeOk: true },
     dayStateApplied: Object.fromEntries(Object.entries(dayStateApplied).filter(([key]) => !(key in explicitState))),
   };

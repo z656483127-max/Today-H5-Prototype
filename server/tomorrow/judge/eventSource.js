@@ -8,6 +8,46 @@ function relationProjections(tags) {
   return tags.T2.value.filter(person => person?.name).map(person => ({ target: 'relation', targetId: person.name }));
 }
 
+// 聊天/语音轮次的原文锚点：事件本身只有 text，会话上下文与消息 id 必须显式留痕。
+// 幂等键按会话轮生成（同一 turn 重放不产生第二条事件；ASR 语音笔记按 note id 幂等）。
+export function chatTurnSourceKey({ conversationId, turnId, role = 'user' } = {}) {
+  if (!turnId) return null;
+  return 'chat|' + String(conversationId || 'main') + '|' + String(turnId) + '|' + String(role || 'user');
+}
+export function voiceTurnSourceKey({ conversationId, turnId } = {}) {
+  if (!turnId) return null;
+  return 'voice|' + String(conversationId || 'main') + '|' + String(turnId) + '|user';
+}
+export function voiceNoteSourceKey(voiceNoteId) {
+  return voiceNoteId ? 'voice-note|' + String(voiceNoteId) : null;
+}
+
+function anchorOf(source) {
+  const anchor = { why: '原文锚点（会话轮/消息 id）', source: 'system' };
+  if (source.conversationId) anchor.conversationId = String(source.conversationId);
+  if (source.turnId) anchor.turnId = String(source.turnId);
+  if (source.messageId) anchor.messageId = String(source.messageId);
+  if (source.voiceNoteId) anchor.voiceNoteId = String(source.voiceNoteId);
+  if (source.operationId) anchor.operationId = String(source.operationId);
+  if (source.role) anchor.role = String(source.role);
+  return anchor;
+}
+
+// 聊天消息（用户亲口说）→ 事件源。turn 信息与 messageId 作为原文锚点入 tags，sourceKey 保证轮级幂等。
+export function chatSourceOf({ actor, conversationId, turnId, role = 'user', messageId, text, occurredAt } = {}) {
+  return { actor, channel: 'chat', text: typeof text === 'string' ? text : '',
+    conversationId, turnId, role, messageId, occurredAt,
+    sourceKey: chatTurnSourceKey({ conversationId, turnId, role }) };
+}
+
+// 语音转写（实时语音轮或已确认的语音笔记）→ 事件源；voiceNoteId 用于锚定落库原文。
+export function voiceSourceOf({ actor, conversationId, turnId, utteranceId, messageId, voiceNoteId, operationId, text, occurredAt } = {}) {
+  const turn = turnId || utteranceId;
+  return { actor, channel: 'voice', text: typeof text === 'string' ? text : '',
+    conversationId, turnId: turn, role: 'user', messageId, voiceNoteId, operationId, occurredAt,
+    sourceKey: voiceNoteSourceKey(voiceNoteId) || voiceTurnSourceKey({ conversationId, turnId: turn }) };
+}
+
 function classifyFeedback({ actor, fb, allowReplay }) {
   if (!fb?.feedbackId) return { ok: false, code: 'invalid_input' };
   const tags = buildTags({ text: '', channel: 'feedback' });
@@ -70,6 +110,18 @@ export function decideEventSource(source) {
     case 'relation':
       if (source.edgeId) project.push({ target: 'relation', targetId: source.edgeId });
       break;
+    // 聊天/语音是"信息入口"，只留原文与锚点；不伪装成记忆/任务投影（depth 仍由内容判定）。
+    case 'chat':
+    case 'voice': {
+      const at = Date.parse(String(source.occurredAt || ''));
+      if (Number.isFinite(at)) event.occurredAt = new Date(at).toISOString();
+      if (source.conversationId || source.turnId || source.messageId || source.voiceNoteId || source.operationId) {
+        tags.anchor = anchorOf(source);
+      }
+      if (channel === 'voice') tags.T4 = { ...tags.T4, transcribed: true };
+      if (source.sourceKey) event.sourceKey = source.sourceKey;
+      break;
+    }
     case 'system': event.forceNew = true; break;
     default: return { ok: false, code: 'invalid_input' };
   }

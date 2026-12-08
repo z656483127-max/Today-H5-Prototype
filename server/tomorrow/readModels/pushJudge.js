@@ -29,11 +29,14 @@ import { createCalendarStore } from '../calendarStore.js';
 import { readPushContext } from './pushInputs.js';
 import { buildDecideContext, decideTask } from '../judge/decide.js';
 import { dayStateToJudge } from '../judge/dayStateInput.js';
+import { readInfoCandidates } from './infoCandidates.js';
 
 export const PUSH_JUDGE_DRYRUN_ENV = 'PUSH_JUDGE_DRYRUN';
 export const PUSH_JUDGE_DRYRUN_DIR_ENV = 'PUSH_JUDGE_DRYRUN_DIR';
 export const PUSH_DRYRUN_DEFAULT_DIR = 'C:\\todaycap\\push-dryrun';
 export const PUSH_DRYRUN_LOG_VERSION = 1;
+// P0-2：非任务候选（记忆/关系/日历/情绪）的观察记录用独立 kind，不混入任务 DryRun 报表。
+export const PUSH_INFO_DRYRUN_KIND = 'push_info_dry_run';
 
 // 推送路径可达的 Today 9 态子集（其余 4 态是运维态：pending/quarantined/canceled/not_run → unknown 兜底）。
 export const PUSH_REACHABLE_DELIVERY_STATES = Object.freeze(['push', 'no_delivery', 'deferred_dnd', 'suppressed']);
@@ -100,6 +103,12 @@ export function readPushDryRunSeen({ env = process.env, nowMs = Date.now(), acto
     if (!trimmed) continue;
     let row;
     try { row = JSON.parse(trimmed); } catch { corrupt += 1; continue; }
+    // P0-2：非任务候选（记忆/关系/日历/情绪）的观察记录也按 actor+candidateId 去重。
+    if (row && row.kind === PUSH_INFO_DRYRUN_KIND && typeof row.actor === 'string' && typeof row.candidateId === 'string') {
+      if (typeof actor === 'string' && actor && row.actor !== actor) continue;
+      keys.add('info\u0000' + row.actor + '\u0000' + row.candidateId);
+      continue;
+    }
     if (!row || row.kind !== 'push_dry_run' || typeof row.actor !== 'string' || typeof row.taskId !== 'string') continue;
     if (typeof actor === 'string' && actor && row.actor !== actor) continue;
     keys.add(row.actor + '\u0000' + row.taskId);
@@ -224,6 +233,45 @@ export function buildPushDryRunRecord({ actor, nowMs = Date.now(), taskId, taskN
   };
 }
 
+// ---------------- P0-2：非任务候选（记忆/关系/日历/情绪）进推送「该不该推」判断 ----------------
+// 只做观察期（PUSH_JUDGE_DRYRUN 默认开）：复用 feed 同一候选面与同一 judge4 参数链，把
+// 推/不推 + reasonCode 写进影子日志；真实投递仍只走任务链（非任务推送需另立通道，本轮不做，见报告）。
+export function judgeInfoPushCandidates({ actor, ctx, now = Date.now(), limit = 20 } = {}) {
+  if (!ctx || typeof ctx !== 'object') return { ok: false, code: 'push_judge.context_unavailable', items: [] };
+  const read = readInfoCandidates({ actor, ctx, now });
+  if (!read.ok) return { ...read, items: [] };
+  return { ok: true, items: read.items.slice(0, limit), counts: read.counts, sources: read.sources };
+}
+
+export function buildPushInfoDryRunRecord({ actor, nowMs = Date.now(), candidate } = {}) {
+  const item = candidate && typeof candidate === 'object' ? candidate : {};
+  const judgment = item.judgment && typeof item.judgment === 'object' ? item.judgment : {};
+  const pushState = pushStateOf({ decision: item.decision, judgment });
+  return {
+    v: PUSH_DRYRUN_LOG_VERSION,
+    kind: PUSH_INFO_DRYRUN_KIND,
+    mode: 'judge_dryrun',
+    at: new Date(Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()).toISOString(),
+    day: localDayKey(nowMs),
+    actor: String(actor || ''),
+    candidateId: String(item.id || ''),
+    source: String(item.source || ''),
+    title: text(item.title, 120),
+    decision: String(item.decision || ''),
+    pushState,
+    wouldPush: pushState === 'push',
+    reasonCode: String(judgment.code || ''),
+    reason: text(item.reason, 400),
+    judge: {
+      verdict: String(judgment.verdict || ''),
+      decision: String(judgment.decision || item.decision || ''),
+      form: judgment.form === undefined || judgment.form === null ? null : String(judgment.form),
+      params: judgment.params || null,
+      tags: judgment.tags || null,
+    },
+  };
+}
+
 // 一条 tick 汇总记录（心跳/打扰计数口径；一致率只按 kind=push_dry_run 的行算）。
 // routeMode/dueChannel 显式标注到点通道覆盖口径（风险 d，cc/DSH T1 2026-12-07 报告）：
 //   routed（TOMORROW_CANDIDATE_PIPELINE_ENABLED=1）时 pushGuardian 里 due=[]，到点判据整体旁路——
@@ -233,7 +281,7 @@ const CHANNEL_OF_ROUTE = Object.freeze({
   routed: 'bypassed_by_candidate_pipeline',
 });
 
-export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = null, entries = 0, held = 0, deduped = 0, decisions = {}, logged = 0, dedupedObservations = 0, writeErrors = 0, logPath = null, judgeContextError = null, routeMode = 'legacy' } = {}) {
+export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = null, entries = 0, held = 0, deduped = 0, decisions = {}, logged = 0, dedupedObservations = 0, writeErrors = 0, logPath = null, judgeContextError = null, routeMode = 'legacy', info = null } = {}) {
   const mode = routeMode === 'routed' ? 'routed' : 'legacy';
   return {
     v: PUSH_DRYRUN_LOG_VERSION,
@@ -253,6 +301,8 @@ export function buildPushDryRunTickRecord({ actor, nowMs = Date.now(), gate = nu
     dedupedObservations: Number(dedupedObservations) || 0,
     writeErrors: Number(writeErrors) || 0,
     logPath: logPath || null,
+    // P0-2：非任务候选面的观察汇总（null = 本轮未采到/判断上下文不可用）。
+    info: info && typeof info === 'object' ? info : null,
     judgeContextError: judgeContextError || null,
   };
 }

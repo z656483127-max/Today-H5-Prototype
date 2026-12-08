@@ -285,5 +285,9 @@ test('真实 chat handler在回复完成后发送独立准入回执；失败重�
   assert.match(replay,/"replayed":true/);
   assert.match(replay,/event: memory.admission/);
   assert.match(replay,/"added":1/);
-  assert.equal(count('tomorrow_candidate_routes','chat-admission'),1);
+  // P0-1 之后：真实聊天轮还会生产一条 channel=chat 的事件候选（source_kind='event'）。
+  // 首次在本触发器注入下失败；重放时同轮 recordEvent 幂等重试补齐候选——这正是「重放可补接线」。
+  const routes=db.prepare('SELECT source_kind FROM tomorrow_candidate_routes WHERE actor=?').all('chat-admission');
+  assert.deepEqual(routes.map(r=>r.source_kind).sort(),['event','memory_extract']);
+  assert.equal(count('tomorrow_route_queue','chat-admission'),2);
 });

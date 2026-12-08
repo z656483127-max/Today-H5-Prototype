@@ -444,6 +444,8 @@
     "app/api/tomorrow/export/route.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
     "server/tomorrow/proactive-shadow.test.mjs",
-    "scripts/p5-skip-gate.test.mjs"
+    "scripts/p5-skip-gate.test.mjs",
+    "server/tomorrow/chat-voice-event-producers.test.mjs",
+    "server/tomorrow/info-candidates-surface.test.mjs"
   ]
 }

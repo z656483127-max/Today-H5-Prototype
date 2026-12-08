@@ -11901,7 +11901,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var wantsDoc = /(?:做|生成|给我|要|整|来|弄|交|写|翻译|整理|汇报|总结)[^。！？]{0,14}(?:PPT|ppt|幻灯片|演示文稿|文档|表格|Excel|PDF|pdf|周报|月报|季报|日报|报告|简报|早报|汇报|纪要|总结|清单|方案|可视化)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text) || /(?:^|[。！？，、])\s*(?:汇报|总结|整理)[一下]?(?:吧)?\s*$/.test(text);
     /* 5a 修复（QA）：提问类消息（"问我/问你/问几个"）也开工具——模型需要 ask_user 才能出问答卡。 */
     var wantsAsk = /(?:问我|问你|问几个)/.test(text);
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid }, ctl.signal).then(function(resp){
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid, channel: voice ? "voice" : undefined }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));

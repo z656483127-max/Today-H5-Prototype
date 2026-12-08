@@ -8,10 +8,30 @@ import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
 import { rememberCommitment } from './agentCommitments.js';
+import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
+
+// P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
+// 事件层此前完全看不到聊天/语音，A9 行为标签、T1-T9 维度、照见与日状态自述都缺最大信息源。
+// 观察属于旁路：写失败只少一条事件，绝不阻断对话；同一轮重放由 sourceKey 幂等。
+function observeUserTurn(input, turn) {
+  try {
+    const source = {
+      actor: turn.actor,
+      conversationId: turn.conversationId,
+      turnId: turn.turnId,
+      messageId: turn.user && turn.user.id,
+      text: turn.text,
+      occurredAt: turn.user && turn.user.ts,
+    };
+    if (input && input.channel === 'voice') recordVoiceTurn(source);
+    else recordChatTurn(source);
+  } catch { /* 事件观察失败不影响聊天主链 */ }
+}
 
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
+  observeUserTurn(input, turn);
   return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit, toolContext, input.thinking) };
 }
 

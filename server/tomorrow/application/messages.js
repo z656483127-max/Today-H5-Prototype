@@ -3,6 +3,7 @@ import { createMessageStore, MAIN_CONVERSATION, validMessageKey } from '../messa
 export { createMessageStore, MAIN_CONVERSATION };
 import { createMemoryStore } from '../memory.js';
 import { listPending, removePending } from '../extractStore.js';
+import { retireChatTurnEvents } from '../../store/eventCommands.js';
 export { defaultFeedbackStore } from '../feedback.js';
 export { withMessageReactions } from '../messageReactions.js';
 
@@ -32,6 +33,14 @@ export function forgetUtterance(actor, text) {
   if (!want || want.length > 64000) return { ok: false, code: 'messages.invalid_input', message: '要删的原话不能为空' };
   const r = createMessageStore().redactUserUtterances({ actor, matches: (t) => String(t || '').trim() === want });
   if (!r.ok) return r;
+  // P0-1 配套：原话墓碑后，事件层同一轮的 chat/voice 事件正文也必须可删（事件 id 按轮确定性派生）。
+  let retiredEvents = 0;
+  try {
+    for (const hit of r.redacted || []) {
+      const retired = retireChatTurnEvents({ actor, conversationId: hit.conversationId, messageId: hit.id });
+      if (retired.ok) retiredEvents += retired.removed.length;
+    }
+  } catch { /* 事件墓碑失败不影响原话删除主链 */ }
   let erasure = { ok: true };
   try { erasure = createMemoryStore().rememberErasure(actor, want); } catch (e) { erasure = { ok: false }; }
   let candidates = 0;
@@ -40,5 +49,5 @@ export function forgetUtterance(actor, text) {
       if (String(p.originText || '').trim() === want && removePending(actor, p.id)?.removed) candidates++;
     }
   } catch { /* 候选撤不下不影响原话删除 */ }
-  return { ok: true, redacted: r.redacted.length, texts: r.texts, candidates, erasure: erasure.ok !== false };
+  return { ok: true, redacted: r.redacted.length, texts: r.texts, candidates, retiredEvents, erasure: erasure.ok !== false };
 }

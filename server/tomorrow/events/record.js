@@ -4,6 +4,7 @@ import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { eventObservation } from './observation.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
 import { behaviorTagsOf } from '../judge/behaviorTag.js';
+import { chatTurnSourceKey, voiceTurnSourceKey } from '../judge/eventSource.js';
 import { validNewFeedbackId } from '../feedbackId.js';
 import { computeFourHashes } from '../fourHashes.js';
 export { deleteEvent, retireFeedbackProjection } from '../../store/eventJournal.js';
@@ -91,10 +92,27 @@ export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...
     recordEvent({ ...event, actor, channel:'feedback', sourceKey, project:[{target:'judgment', targetId:feedbackId}] }));
 }
 
+// 「删除原话」同步事件层（P0-1 配套）：聊天/语音事件带原文，消息被就地墓碑后事件正文也必须可删。
+// 事件 id 由轮级 sourceKey 确定性派生，这里无需扫表即可精确墓碑该轮（id 不存在时幂等无操作）。
+export function retireChatTurnEvents({ actor, conversationId, messageId } = {}) {
+  if (!actor || typeof messageId !== 'string') return { ok: false, error: 'actor/messageId required' };
+  const turnId = messageId.startsWith('user-') ? messageId.slice('user-'.length) : null;
+  if (!turnId) return { ok: true, removed: [] };
+  const removed = [];
+  for (const sourceKey of [
+    chatTurnSourceKey({ conversationId, turnId, role: 'user' }),
+    voiceTurnSourceKey({ conversationId, turnId }),
+  ]) {
+    const eventId = eventIdOf(actor, sourceKey);
+    const result = deleteEvent({ actor, eventId, reason: 'user_forgot_raw' });
+    if (result.ok) removed.push(eventId);
+  }
+  return { ok: true, removed };
+}
+
 // 真删级联（施工任务书 §四）：删除某条记忆/任务/关系 →
 //   projections 反查 event_id → 墓碑（text 置 NULL + deleted_at）→ 级联删投影 → 删除动作记 system 事件
-export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit' } = {}) {
-  if (!actor || !target || targetId == null) return { ok: false, error: 'actor/target/targetId required' };
+export function cascadeDelete({ actor, target, targetId, reason = 'user_explicit' } = {}) {  if (!actor || !target || targetId == null) return { ok: false, error: 'actor/target/targetId required' };
   const removed = [];
   try {
     const projs = eventsForTarget(actor, target, targetId);

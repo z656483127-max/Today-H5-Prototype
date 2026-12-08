@@ -10,10 +10,16 @@ const SUBSCRIPTION_DISPATCH = {
   'insight.candidates': '纳入照见候选扫描',
 };
 
-export function feedResponse({ items, recipe, recipeStatus, brakes, guards, judgment, suppressions, matchedSubscriptions, dayStateApplied }) {
+export function feedResponse({ items, recipe, recipeStatus, brakes, guards, judgment, suppressions, matchedSubscriptions, dayStateApplied,
+  infoCandidates, infoCandidateCounts, infoCandidateBySource }) {
   return {
     object: 'feed', recipe, recipeStatus, brakes, cardFeedbackReasons: CARD_FEEDBACK_REASONS,
     items: items.map(presentTask), guards, judgment,
+    // P0-2：非任务候选面（记忆/关系/日历/情绪）的「该不该给」判定结果。
+    // additive 字段：不混入 items/recipe，任务卡契约不变；无候选时整组字段不出现。
+    ...(Array.isArray(infoCandidates) && infoCandidates.length
+      ? { infoCandidates, infoCandidateCounts, infoCandidateBySource }
+      : {}),
     mode: 'rule', modeLabel: '规则版判断（judge4 v1 · 标签为规则拟合）',
     suppressions, matchedSubscriptions, dayStateApplied,
     ...(matchedSubscriptions.length ? {

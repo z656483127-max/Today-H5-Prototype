@@ -1389,7 +1389,7 @@
     "file": "server/tomorrow/readModels/pushJudge.js",
     "layer": 3,
     "responsibility": "// pushJudge.js —— 推送接 L1 判断层（judge/decide）的观察期读取模型 + 影子日志。",
-    "evidenceLine": 47,
+    "evidenceLine": 50,
     "evidence": "export function pushJudgeDryRunEnabled(env = process.env) {"
   },
   {
@@ -1545,5 +1545,12 @@
     "responsibility": "后台任务预算闸：每日准入次数+token 双上限、task.usage.tokens 对账进预算账、fileLock 多进程共账、只拦 task.run",
     "evidenceLine": 29,
     "evidence": "export const AGENT_TASK_BUDGET_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/readModels/infoCandidates.js",
+    "layer": 3,
+    "responsibility": "// P0-2 非任务候选（记忆/关系/日历/情绪）读取模型：采集 + judge4 同一参数链判断，供 feed/push 观察期消费。",
+    "evidenceLine": 218,
+    "evidence": "export function collectInfoCandidates({ actor, now = Date.now() } = {}) {"
   }
 ]

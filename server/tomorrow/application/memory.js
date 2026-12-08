@@ -5,6 +5,7 @@ import { createMemoryStore, erasureFingerprint } from '../memory.js';
 import { createMessageStore } from '../messageStore.js';
 import { erasedBy } from '../memory/episodes.js';
 import { deleteMemory, projectWrittenFact, saveSubmittedFact } from '../../store/memoryFacts.js';
+import { retireChatTurnEvents } from '../../store/eventCommands.js';
 
 import {requireMemoryEdit} from '../readModels/memoryAuthorization.js';
 export {requireMemoryEdit};
@@ -35,8 +36,16 @@ export function ownerMemory(actor) {
       const grams = before && before.ok ? erasureFingerprint(before.fact.text) : [];
       if (grams.length < 2) return { ...removed, raw: { redacted: 0, texts: [] } };
       const r = createMessageStore().redactUserUtterances({ actor, matches: (text) => erasedBy(text, [grams]) });
+      // P0-1 配套：勾了「同时删除原话」→ 事件层同一轮的 chat/voice 原文也墓碑（按轮 id 确定性删除）。
+      let retiredEvents = 0;
+      try {
+        for (const hit of (r.ok ? r.redacted || [] : [])) {
+          const retired = retireChatTurnEvents({ actor, conversationId: hit.conversationId, messageId: hit.id });
+          if (retired.ok) retiredEvents += retired.removed.length;
+        }
+      } catch { /* 事件墓碑失败不影响原话删除主链 */ }
       // 记忆已删、原话没删成：如实告诉调用方（不回滚记忆删除——用户的删除意图优先，原话可重试）
-      return r.ok ? { ...removed, raw: { redacted: r.redacted.length, texts: r.texts } }
+      return r.ok ? { ...removed, raw: { redacted: r.redacted.length, texts: r.texts, retiredEvents } }
         : { ...removed, raw: { ok: false, code: r.code, message: '记忆已删除，但聊天原话没删成，请重试' } };
     },
     refresh: (id,body) => refreshMemory(store,actor,id,body),
