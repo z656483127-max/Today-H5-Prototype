@@ -113,6 +113,8 @@ export async function POST(req) {
         // 没有要执行的整理步骤：直接收口为已记下，任务页不再永远「排队中」（收口失败不影响已建成）
         try {
           const { settleChatTask, dueProvenance } = await import('@/server/tomorrow/application/tasks');
+          // 修复：原先引用未定义的 dueMs（ReferenceError 被 catch 吞掉，收口永远不执行）
+          const dueMs = dueMeta.dueAt;
           await settleChatTask(store, taskId, title, { duePrecision: dueMs === null ? null : dueProvenance(text, dueMs), dueFor: dueMs });
         } catch { /* 留在 queued，下次仍可见 */ }
         let task = null;
