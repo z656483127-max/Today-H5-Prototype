@@ -12,4 +12,12 @@ export async function register() {
     const { startScheduler } = await import('./lib/scheduler.js');
     startScheduler();
   }
+  // 任务 #14④：后台任务预算闸。把 task.run 的模型用量记入每日预算，并按次数/token 上限闸住（只拦 task.run）。
+  // 进程启动时装一次；预算账读/写失败 fail-open，不阻塞其它启动步骤。
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    try {
+      const { installAgentTaskBudgetGate } = await import('./server/tomorrow/budget/agentTaskBudget.js');
+      installAgentTaskBudgetGate();
+    } catch (e) { console.warn('[agent-task-budget] install failed', e && e.message); }
+  }
 }
