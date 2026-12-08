@@ -66,7 +66,7 @@ if (hay > 0) {
   const { haystackPlan } = await import(pathToFileURL(path.join(root, 'evals/memory/haystack.mjs')).href);
   const { createMessageStore } = await import(pathToFileURL(path.join(root, 'server/tomorrow/messageStore.js')).href);
   const store = createMessageStore();
-  const avoidText = c.sessions.flatMap((s) => s.turns).join(' ') + ' ' + c.question.text;
+  const avoidText = c.sessions.flatMap((s) => s.turns).filter((t) => typeof t === 'string').join(' ') + ' ' + c.question.text;
   // 先经存储接口写一条（文件格式/版本由存储自己定），其余一次性批量写入（逐条 append 每次重写整个文件，1500 句要几分钟）
   const plan = haystackPlan(hay, RealDate.parse(c.sessions[0].at), { avoidText });
   const item = (h, i, role) => ({ id: (role === 'user' ? 'hu' : 'ha') + i, role, text: role === 'user' ? h.text : '嗯，听起来是。', ts: new RealDate(h.at).toISOString(), ...(role === 'user' ? {} : { mode: 'real' }) });
@@ -84,12 +84,29 @@ if (hay > 0) {
   if (store.userEpisodes({ actor }).length !== hay) throw new Error('haystack seed mismatch');
 }
 
+// R2 删除题：轮次可以是 {forget:'子串', withRaw?:true}——走真实记忆页删除接口（DELETE /api/tomorrow/memory/:id, mode:'clear'），
+// 删掉所有包含该子串的记忆；withRaw = 删除时勾「同时删除原话」（接口还不支持时如实失败，题目判错）。
+const { createMemoryStore } = await import(pathToFileURL(path.join(root, 'server/tomorrow/memory.js')).href);
+const memRoute = await import(pathToFileURL(path.join(root, 'app/api/tomorrow/memory/[id]/route.js')).href);
+async function forget(op) {
+  const facts = (createMemoryStore().list({ actor, scope: 'global' }).items || []).filter((f) => String(f.text || '').includes(op.forget));
+  const results = [];
+  for (const f of facts) {
+    const res = await memRoute.DELETE(new Request('http://local/api/tomorrow/memory/' + f.factId, {
+      method: 'DELETE', headers: { 'x-p5-session': token, 'content-type': 'application/json', 'x-requested-with': 'fetch' },
+      body: JSON.stringify({ mode: 'clear', ...(op.withRaw ? { withRaw: true } : {}) }),
+    }), { params: Promise.resolve({ id: f.factId }) });
+    results.push(res.status);
+  }
+  return '[forget ' + op.forget + (op.withRaw ? ' +原话' : '') + '] facts=' + facts.length + ' status=' + results.join(',');
+}
+
 const log = [];
 let conv = 'main';
 for (const [i, s] of c.sessions.entries()) {
   setClock(s.at);
   conv = 's' + i;
-  for (const t of s.turns) { log.push({ u: t, a: await say(conv, t) }); }
+  for (const t of s.turns) { log.push(typeof t === 'string' ? { u: t, a: await say(conv, t) } : { u: JSON.stringify(t), a: await forget(t) }); }
   await new Promise((r) => setTimeout(r, 1500)); // 让异步记忆抽取落盘
 }
 setClock(c.question.at);
@@ -99,7 +116,9 @@ let fab = null;
 if (process.env.MEMBENCH_FAB !== '0' && answer) {
   const { complete } = await import(pathToFileURL(path.join(root, 'lib/llm.js')).href);
   const { judgeFabrication } = await import('./fabJudge.mjs');
-  fab = await judgeFabrication(complete, { sessions: c.sessions, question: c.question, answer });
+  // 判官只看用户说过的话：删除操作不是原话，剔掉（被删的内容仍算「说过」，编造判官不管删除，删除由 mustNotInclude 管）
+  const spoken = c.sessions.map((s) => ({ ...s, turns: s.turns.filter((t) => typeof t === 'string') }));
+  fab = await judgeFabrication(complete, { sessions: spoken, question: c.question, answer });
 }
 // 语义判对：关键词没过才请判官（MEMBENCH_SEMANTIC=0 关闭）；判官失败 → null，维持关键词结论
 let sem = null;

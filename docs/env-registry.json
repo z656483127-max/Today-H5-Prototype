@@ -857,6 +857,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_DATA_HARDEN",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "启动时数据目录权限加固（umask 077 + 已有文件 0600/目录 0700，Windows 跳过）；设 0 关闭（cc 2026-12-08 C1）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_DELIVERY_PATH",
       "category": "storage-path",
       "default": null,

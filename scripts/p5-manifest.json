@@ -77,6 +77,7 @@
     "server/tomorrow/storage-ownership.test.mjs",
     "server/tomorrow/brief.test.mjs",
     "server/tomorrow/memory.test.mjs",
+    "server/tomorrow/dataPermissions.test.mjs",
     "server/tomorrow/tomorrowClient.test.mjs",
     "server/tomorrow/memoryContext.test.mjs",
     "server/tomorrow/task-detail.test.mjs",
@@ -551,6 +552,7 @@
     "server/tomorrow/context-s1.test.mjs": "a7095ad6150f13f0b1f8c00b5eeba4d82ea52e8ff31ae9d9d141ba0ba68d7bbe",
     "server/tomorrow/contextDecision.test.mjs": "b1c3977c524d0f546c0bb7e6be1f354ed4999df45ab55d6f149cc3e89e9a8135",
     "server/tomorrow/daily-100.test.mjs": "e3f890bf420c09434fe2a6625e382322d636501570abb50210556c3dd7af69f1",
+    "server/tomorrow/dataPermissions.test.mjs": "dcc040842ef43cdadf76ba548431cdedca7e47b0d05e8e1e1bd0a57d1b3c3b0d",
     "server/tomorrow/deliveryStates.test.mjs": "c44cddb8258769dad2aa534c8c0a88f95daa041f262743fa42aec2b99e201663",
     "server/tomorrow/discovery/finder.test.mjs": "96e5cdb1f98d1c92dda48e4867aea6f83fc8ad4269bedb49b2d70cde79d573fc",
     "server/tomorrow/discovery/graduate.test.mjs": "0b607f94287e86a329ad74559b648e77f2308c12d9be8a3c3f170815c0e574b5",
@@ -815,5 +817,5 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3416
+  "cases": 3419
 }

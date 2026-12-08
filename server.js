@@ -1,4 +1,6 @@
 process.env.TZ = 'Asia/Shanghai';
+// C1：最早设 umask，后面任何模块新建的数据文件都是 0600（已有文件由 instrumentation.js 收紧）
+if (process.env.TOMORROW_DATA_HARDEN !== '0' && process.platform !== 'win32') process.umask(0o077);
 // server.js —— 3701 custom server：Next.js + /api/voice/ws 升级代理到语音桥（8091）
 const { createServer } = require('node:http');
 const { parse } = require('node:url');

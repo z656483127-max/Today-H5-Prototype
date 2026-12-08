@@ -48,4 +48,4 @@ ENV PORT=3000 \
 # VOICE_MAIN_API 必须指向平台注入的 PORT（Railway 默认 3701 会指向死端口）；
 # TOMORROW_PUBLIC_ORIGIN 用于桥的 WS Origin 校验，未显式配置时取 Railway 公开域名。
 # exec 让 node server.js 成为 PID 1，正确接收 SIGTERM。
-CMD ["sh", "-c", "if [ -z \"${P5_SESSION_SECRET}\" ]; then export P5_SESSION_SECRET=\"$(node -e \"console.log(require('crypto').randomBytes(16).toString('hex'))\")\"; echo \"[warn] P5_SESSION_SECRET 未设置：本次启动已随机生成，重启后所有会话失效；生产请注入固定密钥。\"; fi; export VOICE_MAIN_API=\"http://127.0.0.1:${PORT:-3000}\"; export TOMORROW_PUBLIC_ORIGIN=\"${TOMORROW_PUBLIC_ORIGIN:-https://$RAILWAY_PUBLIC_DOMAIN}\"; node scripts/voice-bridge/server.mjs & exec node server.js"]
+CMD ["sh", "-c", "umask 077; if [ -z \"${P5_SESSION_SECRET}\" ]; then export P5_SESSION_SECRET=\"$(node -e \"console.log(require('crypto').randomBytes(16).toString('hex'))\")\"; echo \"[warn] P5_SESSION_SECRET 未设置：本次启动已随机生成，重启后所有会话失效；生产请注入固定密钥。\"; fi; export VOICE_MAIN_API=\"http://127.0.0.1:${PORT:-3000}\"; export TOMORROW_PUBLIC_ORIGIN=\"${TOMORROW_PUBLIC_ORIGIN:-https://$RAILWAY_PUBLIC_DOMAIN}\"; node scripts/voice-bridge/server.mjs & exec node server.js"]
