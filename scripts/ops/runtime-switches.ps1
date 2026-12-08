@@ -1,11 +1,13 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 9 个运行态开关。
+  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 15 个运行态开关。
 
 .DESCRIPTION
   背景：TCK_CARD / TCK_PREGEN / QA_CARD_V2 / MANAGE_BYPASS / ROUTINES_TICK /
-  TASK_REAPER_TICK / TOMORROW_EXTRACT_MODEL / TCK_DAILY_LIMIT / TOMORROW_AGENT_TASKS 这 9 个开关
+  TASK_REAPER_TICK / TOMORROW_EXTRACT_MODEL / TCK_DAILY_LIMIT / TOMORROW_AGENT_TASKS /
+  TOMORROW_PROACTIVE_SHADOW / TOMORROW_VERIFIER / TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS /
+  TCK_SOURCE_VOICENOTES / PUSH_JUDGE_DRYRUN 这 15 个开关
   此前只存在于"人工启动 3803 的那个父 shell"的 env 或手工操作里：repo 部署脚本与 watchdog 都不注入，
   于是重启 / 换环境即回退（TCK 接口回 404、预生成停摆、QA v2 消失、后台任务开关回关……）。
 
@@ -14,7 +16,7 @@
     - scripts/ops/sync-demo.ps1               发布 / 重启入口
     - C:\todaycap\beta-watch\watch3803.ps1    崩溃自动拉起入口（部署侧补丁，见 checklist ⑥）
   清单值来源优先级：部署 demo .env.local > 主仓 .env.local > runtime-switches.json 固化默认值。
-  .env.local 里只读取这 9 个键；日志与产物也只写这 9 个键的值（不涉及任何密钥）。
+  .env.local 里只读取这 15 个键；日志与产物也只写这 15 个键的值（不涉及任何密钥）。
 
   单独运行（运维排查 / 验收）：
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -ResolveOnly
@@ -53,6 +55,9 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #   MANAGE_BYPASS=0（内部端点不暴露）+ ROUTINES_TICK=1 / TASK_REAPER_TICK=1（例程/租约独立显式开）
 #   ——不得用 MANAGE_BYPASS=1 当"总开闸"，它会把管理队列恢复轮询/管理接口一并打开。
 # 2026-12-08 追加（DSH #14）：TOMORROW_AGENT_TASKS=1 —— 后台任务（任务执行者）上线；代码默认 0，回滚改 0。
+# 2026-12-08 INF-03/INF-06 追加：TCK_SOURCE_CALENDAR/RELATIONS/VOICENOTES=0（今天卡片补信息源三键，默认关；
+#   要开关就改 1，改完重启；代码按 ==='1' 判定，注入 0 与未设置等价）；PUSH_JUDGE_DRYRUN=1（推送接 L1 判断层
+#   观察期默认开，只记录不投递；**观察期结束开关** = 改 0 + 重启，真推路径原样保留）。
 $script:RuntimeSwitchKeys = @(
   'TCK_CARD',
   'TCK_PREGEN',
@@ -64,7 +69,11 @@ $script:RuntimeSwitchKeys = @(
   'TCK_DAILY_LIMIT',
   'TOMORROW_AGENT_TASKS',
   'TOMORROW_PROACTIVE_SHADOW',
-  'TOMORROW_VERIFIER'
+  'TOMORROW_VERIFIER',
+  'TCK_SOURCE_CALENDAR',
+  'TCK_SOURCE_RELATIONS',
+  'TCK_SOURCE_VOICENOTES',
+  'PUSH_JUDGE_DRYRUN'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_CARD'               = '1'
@@ -78,6 +87,10 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_AGENT_TASKS'   = '1'
   'TOMORROW_PROACTIVE_SHADOW' = '1'
   'TOMORROW_VERIFIER'       = '1'
+  'TCK_SOURCE_CALENDAR'     = '0'
+  'TCK_SOURCE_RELATIONS'    = '0'
+  'TCK_SOURCE_VOICENOTES'   = '0'
+  'PUSH_JUDGE_DRYRUN'       = '1'
 }
 
 # ---------------------------------------------------------------------------
@@ -190,7 +203,7 @@ function Resolve-RuntimeSwitches {
     if ([string]::IsNullOrWhiteSpace([string]$switches[$k])) { $missing += $k }
   }
 
-  # 指纹（只对 9 个开关值做 SHA256，用于审计/对账，不含密钥）
+  # 指纹（只对清单内全部开关值做 SHA256，用于审计/对账，不含密钥）
   $pairs = @()
   foreach ($k in $script:RuntimeSwitchKeys) { $pairs += ($k + '=' + [string]$switches[$k]) }
   $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -220,7 +233,7 @@ function Format-RuntimeSwitchSummary {
 }
 
 function Set-RuntimeSwitchProcessEnv {
-  <# 把 9 个开关显式写进当前进程 env（子进程 Start-Process 继承）——0 值也写，覆盖父 shell 残留。 #>
+  <# 把清单内全部开关显式写进当前进程 env（子进程 Start-Process 继承）——0 值也写，覆盖父 shell 残留。 #>
   param($Resolution)
   $n = 0
   foreach ($k in $Resolution.Switches.Keys) {
@@ -292,7 +305,7 @@ function Get-LatestServerOutLog {
 }
 
 function Get-RtProcessSwitchEnv {
-  <# 用只读 PEB 读工具读指定进程的 9 个开关值（不落盘、不输出其它键）。 #>
+  <# 用只读 PEB 读工具读指定进程的清单内开关值（不落盘、不输出其它键）。 #>
   param([int]$PidValue, [string]$PythonExe = '')
   $reader = Join-Path $script:RuntimeSwitchHelperDir 'read-process-env.py'
   if (-not (Test-Path $reader)) { return [pscustomobject]@{ Ok = $false; Reason = 'reader-missing'; Values = @{} } }
@@ -363,7 +376,7 @@ function Test-RuntimeSwitchesEffective {
       3) QA_CARD_V2 生效（开 = /asks 不是 404；关 = 必须 404）
       4) release banner 的 MANAGE_BYPASS 与清单一致
       5) 四块轮询启动日志行与清单一致（TCK 预生成 / 早晚简报 / 例程驱动 / 租约回收）
-      6) 进程真实 env（PEB 只读）9 键与清单逐键一致（读不到时记 SKIP，不算失败）
+      6) 进程真实 env（PEB 只读）清单内全部键与清单逐键一致（读不到时记 SKIP，不算失败）
     返回 Ok/Checks；同时追加写 VerifyReportPath（不含密钥）。
   #>
   param(

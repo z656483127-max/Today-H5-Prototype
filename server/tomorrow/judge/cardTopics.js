@@ -171,7 +171,17 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
   let res; let dispatch = null;
   try {
     dispatch = dispatchFor ? dispatchFor('topics') : null;
-    res = await access.complete({ messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos, pins, recent, slot }), json: true, temperature: 0.3, maxTokens: 800, dispatch, signal });
+    // 结构化选题输出必须显式关思考（2026-12-08 INF-04 实测定位）：DEEPSEEK_THINKING=1 时 reasoning 与正文
+    // 共用同一次 completion 的 max_tokens 预算，maxTokens=800 被 reasoning 整段吃满（finish_reason=length、
+    // completion_tokens=reasoning_tokens=800、content=''）→ parseJson 失败 → fallback('model_bad_json')。
+    // live 11 次生成 10 次因此退回规则（view-data/tck/index.json runs）。选题是"从已给素材里挑几件、按 JSON
+    // 契约输出"的抽取任务，不需要长链推理：关思考后实测 260 completion tokens / 约 1.2s 返回合法 JSON。
+    // 若以后要恢复思考，必须同时把 maxTokens 提到 thinking+JSON 的总预算（4096 实测约 13s、reasoning 2810），
+    // 否则同一截断会把 AI 选题重新打回规则兜底——contract 由 card-topics-json-budget.test.mjs 锁住。
+    res = await access.complete({
+      messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos, pins, recent, slot }),
+      json: true, temperature: 0.3, maxTokens: 1200, thinking: false, dispatch, signal,
+    });
   } catch (e) { return fallback('model_error'); } finally { try { dispatch?.finish(); } catch {} }
   if (!res || res.ok === false) return fallback(res?.code || 'model_error');
   if (res.mocked) return fallback('model_mocked');

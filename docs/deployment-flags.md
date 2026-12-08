@@ -6,10 +6,28 @@
 | FEED_BATCHES | 0 | Enable date batches after client validation. |
 | CARD_SCHEMA_V2 | 0 | Enable only with matching card renderer. |
 | FEED_BATCHES_CURSOR_SECRET | unset | Server-only stable random 32+ character secret, shared by instances; configure before batches. Rotation invalidates cursors. |
+| TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES | 0 | 今天卡片补信息源三键（默认关）：=1 才采集并追加在三源之后；默认关与既有 sourceRuns 逐字一致。三键都在 `scripts/ops/runtime-switches.json` 唯一清单（默认 0，改 1 + 重启生效；回滚改 0 重启）。 |
+| PUSH_JUDGE_DRYRUN | 1 | 推送接 L1 判断层观察期（2026-12-07 M1 影子模式，默认开）：候选只跑判断层并写 `push-dryrun/<date>.jsonl`，**不 claim 不投递**；**观察期结束开关 = 显式 0 + 重启**，真推路径原样恢复。结束口径/核对/回滚见 `docs/plan/内测开关值-20261207.md` §11。 |
 
 No running deployment is changed by this document.
 
 JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分支规则（v2-tristate）。只在新反例及隔离账号验证后显式开启；关闭回滚旧二态v1。冻结旧契约未改，不能宣称默认生产已切换。
+
+## 今天卡片补信息源（2026-12-08 INF-03）
+
+`server/tck/sources/index.mjs` 的 `EXTRA_SOURCES`（calendar / relations / voiceNotes）默认关：`TCK_SOURCE_<NAME>=1` 才进采集，
+关闭时 `sourcesFor()` 源集合与 `sourceRuns` 和既有 3 源逐字一致（冻结口径不变）。可运维性三点：
+1. `docs/env-registry.json` 三个键**单列登记**（feature-flag，default `"0"`，不只靠 `TCK_SOURCE_` 前缀族）；
+2. `scripts/ops/runtime-switches.json` + `runtime-switches.ps1` 唯一清单同名键（0），三条重启路径统一注入；
+3. 打开方式：清单或 `.env.local` 写 `=1` → 重启；核对 `sourceRuns` 里出现对应源。语音速记存储在
+   `voice-notes.json`（`TOMORROW_VOICE_NOTES_PATH`，写入口 `/api/tomorrow/voice/notes`），本项未改动存储语义。
+
+## 推送观察期结束（2026-12-08 INF-06）
+
+`PUSH_JUDGE_DRYRUN` 是**既定设计**（不是 bug）：`docs/deliveries/2026-12-07-push-judge-dryrun.md` 明确 M1「先影子模式，只记录不推」，
+默认开时 `guardianTick` 全量走 `observePushTick`、零投递（`server/tomorrow/pushGuardian.js` 的 `judgeDryRun` 分支）。
+本次补齐的是**观察期结束开关的可运维性**：该键进唯一运行态清单（默认 `1`），结束 = 改 `0` + 重启，`push/tick` 返回
+`dryRun:false` 并恢复真实投递；回滚 = 改回 `1` 重启。观察期建议至少攒满 3 个完整日（M2 一致率报表口径）再结束。
 
 ## 全量环境变量登记（2026-12-05）
 

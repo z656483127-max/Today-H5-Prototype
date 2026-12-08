@@ -28,14 +28,21 @@ const EXPECTED = {
   TOMORROW_AGENT_TASKS: '1',
   TOMORROW_PROACTIVE_SHADOW: '1',
   TOMORROW_VERIFIER: '1',
+  // INF-03（2026-12-08）：今天卡片补信息源三键——默认关保持（0），但必须进唯一清单，运维才开得出来。
+  TCK_SOURCE_CALENDAR: '0',
+  TCK_SOURCE_RELATIONS: '0',
+  TCK_SOURCE_VOICENOTES: '0',
+  // INF-06（2026-12-08）：推送接 L1 判断层观察期——默认开（1=只记录不投递）。
+  // **观察期结束开关 = 本键改 0**（真推路径原样保留）；结束口径见 docs/plan/内测开关值-20261207.md §11。
+  PUSH_JUDGE_DRYRUN: '1',
 };
 
-test('唯一清单：MANAGE_BYPASS=0、例程/租约/后台任务独立开关=1、TCK_DAILY_LIMIT=12（11 键不多不少）', () => {
+test('唯一清单：15 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '11 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '15 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
@@ -61,4 +68,61 @@ test('部署脚本单源接入清单，且不再内置弱固定 GUARDIAN_TOKEN�
   const syncDemo = read('scripts', 'ops', 'sync-demo.ps1');
   assert.match(syncDemo, /\$mainEnvFile = Join-Path \$SRC '\.env\.local'/, 'sync-demo 需在 demo 未配时回退主仓 .env.local');
   assert.match(syncDemo, /\.Length -lt 32/, 'sync-demo 需拦截 <32 字符的弱 token');
+});
+
+// ---- INF-03（2026-12-08）：今天卡片补信息源三键（calendar/relations/voiceNotes）可运维 ----
+// 背景：三源默认关是代码既定行为（sources/index.mjs 的 EXTRA_SOURCES 过滤），但 env-registry 的
+// TCK_SOURCE_ 前缀族描述只列连接器 ID、不列这三个名字，且唯一运行态开关清单里没有它们 → 运维按
+// registry 开不出来（audit full-audit-①②线 C-04）。修复口径：前缀族描述写清三个名字 + 进唯一清单默认 0
+// + .env.example/运维值表可查；默认关保持不变（开关全关 sourceRuns 与既有 3 源逐字一致由
+// extra-sources.test.mjs 锁）。注意：env-registry 登记门对"登记无陈旧项"要求源码以字面量/可解析
+// 动态键出现，三键走 env[sourceFlag(...)] 前缀族（不是逐字面量），所以只加前缀族描述、不再逐键
+// 复登一遍（否则同一名字被前缀族+单列双重登记，且单列条目会被陈旧项门判红）。
+test('INF-03 三源开关可运维：env-registry 前缀族写明三名字 + 唯一清单默认 0 + 代码同口径', async () => {
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  const names = ['TCK_SOURCE_CALENDAR', 'TCK_SOURCE_RELATIONS', 'TCK_SOURCE_VOICENOTES'];
+  const pattern = registry.patterns.find((p) => p.prefix === 'TCK_SOURCE_');
+  assert.ok(pattern, 'TCK_SOURCE_ 前缀族必须在 env-registry patterns 登记');
+  assert.equal(pattern.category, 'feature-flag');
+  assert.equal(pattern.default, '0');
+  for (const name of names) {
+    assert.match(pattern.description, new RegExp(name), '前缀族描述必须写清 ' + name + '（运维按 registry 才开得出来）');
+    assert.equal(EXPECTED[name], '0', name + ' 唯一清单值也必须是默认关');
+    assert.equal(JSON.parse(read('scripts', 'ops', 'runtime-switches.json')).switches[name], '0');
+    assert.match(read('.env.example'), new RegExp('^' + name + '=0$', 'm'), '.env.example 必须给出 ' + name + ' 默认关');
+  }
+  // 代码同口径（默认关；=1 才追加，且是 EXTRA 源而非基线 3 源）
+  const { sourcesFor, EXTRA_SOURCES } = await import('../../server/tck/sources/index.mjs');
+  assert.deepEqual(sourcesFor({}).map((s) => s.name), ['conversation', 'memory', 'task']);
+  assert.deepEqual(EXTRA_SOURCES.map((s) => s.name), ['calendar', 'relations', 'voiceNotes']);
+  for (const [flag, sourceName] of [
+    ['TCK_SOURCE_CALENDAR', 'calendar'], ['TCK_SOURCE_RELATIONS', 'relations'], ['TCK_SOURCE_VOICENOTES', 'voiceNotes'],
+  ]) {
+    assert.deepEqual(sourcesFor({ [flag]: '1' }).map((s) => s.name), ['conversation', 'memory', 'task', sourceName]);
+  }
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  assert.match(plan, /TCK_SOURCE_CALENDAR/, '运维值表必须写三源开关的开/关方法');
+});
+
+// ---- INF-06（2026-12-08）：推送观察期（PUSH_JUDGE_DRYRUN）设计意图确认 + 观察期结束开关可运维 ----
+// 设计意图（docs/deliveries/2026-12-07-push-judge-dryrun.md）：观察期默认开 = 候选只跑 L1 判断层写影子日志、
+// 不 claim 不投递，是 DSH 第 3 周 M1「先影子模式，只记录不推」的既定设计，不是 bug；真推路径原样保留。
+// 本次补齐的是"结束开关"：PUSH_JUDGE_DRYRUN 进唯一运行态清单（默认 1），改 0 + 重启即结束观察期。
+test('INF-06 观察期结束开关：默认开与代码同口径、显式 0 结束观察期、文档可查', async () => {
+  const { pushJudgeDryRunEnabled, PUSH_JUDGE_DRYRUN_ENV } = await import('../../server/tomorrow/readModels/pushJudge.js');
+  assert.equal(PUSH_JUDGE_DRYRUN_ENV, 'PUSH_JUDGE_DRYRUN');
+  assert.equal(pushJudgeDryRunEnabled({}), true, '未设置 = 观察期（安全侧，宁可不推）');
+  assert.equal(pushJudgeDryRunEnabled({ [PUSH_JUDGE_DRYRUN_ENV]: '1' }), true);
+  assert.equal(pushJudgeDryRunEnabled({ [PUSH_JUDGE_DRYRUN_ENV]: '0' }), false, '显式 0 = 结束观察期，走原真推路径');
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  assert.equal(manifest.switches.PUSH_JUDGE_DRYRUN, '1', '观察期进行中：唯一清单显式 1（改 0 + 重启 = 结束观察期）');
+  assert.match(read('docs', 'deployment-flags.md'), /PUSH_JUDGE_DRYRUN/, 'deployment-flags 必须写观察期结束方法');
+  assert.match(read('.env.example'), /^PUSH_JUDGE_DRYRUN=1$/m);
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  assert.match(plan, /观察期结束/, '运维值表必须有"观察期结束"一节');
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  const entry = registry.vars.find((v) => v.name === 'PUSH_JUDGE_DRYRUN');
+  assert.ok(entry && entry.default === '1' && entry.category === 'feature-flag');
+  const delivery = read('docs', 'deliveries', '2026-12-07-push-judge-dryrun.md');
+  assert.match(delivery, /观察期/, '观察期设计意图交付记录必须在（本测试核对设计而非临时改动）');
 });
