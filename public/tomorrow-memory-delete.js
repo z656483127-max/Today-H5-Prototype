@@ -145,6 +145,7 @@
       sumBusy = false;
       var d = r.ok && r.data ? r.data : null;
       var box = document.getElementById('summaryBox');
+      if (box && box.querySelector('textarea')) { setTimeout(renderSummary, 6000); return; } // 他正在写纠正，别把输入框刷掉
       if (!d || d.state === 'empty' || (d.state !== 'fresh' && !d.updating)) { if (box) box.remove(); return; }
       if (!box) { box = el('div', 'mem-item'); box.id = 'summaryBox'; box.style.marginBottom = '14px'; list.parentNode.insertBefore(box, list); }
       box.textContent = '';
@@ -154,12 +155,37 @@
           var p = el('p', 'txt'); if (s.title) { var b = el('b', '', s.title + '　'); p.appendChild(b); } p.appendChild(document.createTextNode(s.text)); box.appendChild(p);
         });
         box.appendChild(el('p', 'src', '更新于 ' + ago(d.updatedAt) + (d.updating ? ' · 正在补上新记的' : '') + ' · 只根据下面的记忆写，删改记忆后会重写'));
+        addCorrect(box);
       } else {
         box.appendChild(el('p', 'src', '正在根据你现在的记忆重写…'));
       }
       // 后台在重写：过一会儿再取一次（最多 3 次）
       if (d.updating && sumRetry < 3) { sumRetry++; setTimeout(renderSummary, 6000); } else if (!d.updating) sumRetry = 0;
     });
+  }
+  // B4：画像哪里不对 → 他的原话记成一条「你说的」记忆，旧说法失效，画像立刻重写（画像不能直接手改：只能由记忆写出来）
+  function addCorrect(box) {
+    var link = el('button', 'mem-link', '哪里不对？'); link.type = 'button'; link.setAttribute('data-sum-fix', '');
+    link.style.cssText = 'background:none;border:0;padding:0;color:inherit;opacity:.7;text-decoration:underline;font-size:12px;cursor:pointer';
+    link.addEventListener('click', function () {
+      if (box.querySelector('textarea')) return;
+      var ta = el('textarea'); ta.maxLength = 300; ta.rows = 2; ta.placeholder = '直接说正确的，如「我已经搬到上海了」';
+      ta.style.cssText = 'width:100%;box-sizing:border-box;margin-top:8px;font:inherit';
+      var ok = el('button', 'mem-link', '改好了'); ok.type = 'button'; ok.style.cssText = 'margin-top:6px';
+      ok.addEventListener('click', function () {
+        var text = (ta.value || '').trim(); if (text.length < 2) { ta.focus(); return; }
+        ok.disabled = true;
+        api('POST', '/api/tomorrow/memory/summary', { text: text }).then(function (r) {
+          ok.disabled = false;
+          if (!r.ok) { toast('没改成：' + ((r.data && r.data.message) || '请稍后再试') + '（什么都没变）'); return; }
+          toast(r.data && r.data.sensitive ? '记下了。这条涉及健康/财务等隐私，不写进画像，你问到时我才会用' : '记下了，正在按这条重写「我对你的了解」');
+          ta.remove(); ok.remove(); sumRetry = 0; setTimeout(renderSummary, 3000);
+          try { document.dispatchEvent(new Event('tomorrow:data-changed')); } catch (_) {}
+        });
+      });
+      box.appendChild(ta); box.appendChild(ok); ta.focus();
+    });
+    box.appendChild(link);
   }
   function scan() {
     renderSummary();

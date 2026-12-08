@@ -5,7 +5,17 @@
 //   behind —— 依据都还在，但之后又多了新事实 → 照常展示，距上次重写超过 10 分钟就后台补写（防每轮都调模型）。
 import { createMemoryStore, nightlySourceFingerprint } from '../memory.js';
 import { complete } from '../judge/modelAccess.js';
-import { SUMMARY_PROFILE_ID, summarySources, summaryPrompt, parseSummary, summaryText } from './summary.js';
+import { SUMMARY_PROFILE_ID, PROFILE_SENSITIVE_RE, summarySources as baseSources, summaryPrompt, parseSummary, summaryText } from './summary.js';
+import { sensitivityOf } from '../judge/eventDimensions.js';
+
+// 用户决定（2026-12-08，v3 §8.1）：高敏（健康、财务/证件、他人隐私）不写进画像——画像每轮常驻发给聊天模型，
+// 写画像本身也要外发；这类事实只在他当轮问到时由检索带出。判定沿用 T9 敏感度（judge/eventDimensions.sensitivityOf）。
+export function isSensitiveMemory(f) {
+  return !!f && (sensitivityOf(f.text, f.domain, f.subject) !== 'normal' || PROFILE_SENSITIVE_RE.test(String(f.text || '')));
+}
+export function summarySources(facts, now) {
+  return baseSources(facts, now).filter((f) => !isSensitiveMemory(f));
+}
 
 const REWRITE_GAP_MS = 10 * 60e3;
 const inflight = new Map();
@@ -64,10 +74,28 @@ export function ensureSummary(actor, { store = createMemoryStore(), now = Date.n
         if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);
         return x;
       })
-      .catch(() => { backoff.set(actor, Date.now()); return null; }).finally(() => inflight.delete(actor));
+      .catch(() => { backoff.set(actor, Date.now()); return null; }).finally(() => { if (inflight.get(actor) === job) inflight.delete(actor); });
     inflight.set(actor, job);
   }
   return { ...r, updating: true };
+}
+
+// B4（对齐 Today：画像可改）：他在记忆页纠正了画像 → 等 before（对账）跑完立刻重写，不受 10 分钟间隔和失败退避限制；
+// 正在跑的那次排在前面（它读的是纠正前的事实，跑完后这次会覆盖）。
+export function rewriteSummaryNow(actor, { before = null, store = createMemoryStore(), env = process.env, transport = complete } = {}) {
+  if (!summaryEnabled(env)) return null;
+  const prev = inflight.get(actor) || null;
+  const job = Promise.all([prev && prev.catch(() => null), before && Promise.resolve(before).catch(() => null)])
+    .then(() => refreshSummary(actor, { store, transport, now: Date.now(), env, signal: AbortSignal.timeout(60000) }))
+    .then((x) => {
+      if (x && x.ok === false) console.warn('[memory] summary rewrite unavailable:', x.code);
+      if (!x || x.ok === false || x.skipped) backoff.set(actor, Date.now()); else backoff.delete(actor);
+      return x;
+    })
+    .catch(() => { backoff.set(actor, Date.now()); return null; })
+    .finally(() => { if (inflight.get(actor) === job) inflight.delete(actor); });
+  inflight.set(actor, job);
+  return job;
 }
 
 // 测试用：等某人的后台重写跑完

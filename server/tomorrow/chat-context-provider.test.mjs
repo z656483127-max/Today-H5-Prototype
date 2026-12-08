@@ -141,7 +141,10 @@ test('实际供应商请求：预算足走 full，按需正文有证据并排除
   assert.equal(calls[0].max_tokens,maxOutput);
   const sys = calls[0].messages[0].content;
   assert.ok(sys.includes('【记忆索引】'));
-  assert.ok(sys.split('【记忆索引】')[0].includes(ownHit),'专有标记只可出现在按需记忆段');
+  // B2（cc 2026-12-08）：拼接改按稳定性排（常驻 → 索引 → 本轮查到的 → 当前时间），按需段在索引之后
+  const retrievedPart = sys.split('【本轮查到的记忆】')[1] || '';
+  const indexPart = sys.split('【记忆索引】')[1].split('【本轮查到的记忆】')[0];
+  assert.ok(retrievedPart.includes(ownHit) && !indexPart.includes(ownHit),'专有标记只可出现在按需记忆段');
   assert.ok(!sys.includes('【已拒绝内容】') && !sys.includes('【别的账号内容】'));
   const status = event(events,'turn.started').memories;
   assert.equal(status.mode,'full');
@@ -364,10 +367,16 @@ test('local clarification persists, replays, and uses no provider even with real
 
 test('native answer sends a delta before the provider finishes', async t => {
   const previous = process.env.TOMORROW_CHAT_NATIVE_STREAM;
+  const prevTools = process.env.TOMORROW_MEMORY_TOOLS;
   process.env.TOMORROW_CHAT_NATIVE_STREAM = '1';
+  // 原生流只走「无工具」轮；本文件前面的用例给同一账号攒了很多记忆（索引有省略）→ B3 会给 memory_search，
+  // 那一轮就按工具轮先决策再出字（设计如此）。这里测的是无工具轮的出字顺序，所以关掉记忆工具。
+  process.env.TOMORROW_MEMORY_TOOLS = '0';
   t.after(() => {
     if (previous === undefined) delete process.env.TOMORROW_CHAT_NATIVE_STREAM;
     else process.env.TOMORROW_CHAT_NATIVE_STREAM = previous;
+    if (prevTools === undefined) delete process.env.TOMORROW_MEMORY_TOOLS;
+    else process.env.TOMORROW_MEMORY_TOOLS = prevTools;
   });
   const encode = value => new TextEncoder().encode(value);
   let upstream;

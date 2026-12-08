@@ -7,8 +7,10 @@ import { complete } from '../judge/modelAccess.js';
 import { createMemoryStore } from '../memory.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
+import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
 import { episodeAllCap } from '../memory/episodes.js';
 import { createMessageStore } from '../messageStore.js';
+import { ensureSummary } from '../memory/summaryService.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -155,7 +157,7 @@ async function writeGloss({ actor, item, all, signal, transport, messages }) {
 // 补注：历史刚跨过阈值时，之前的原话都没有注。每轮顺带补至多 N 句（新的优先），直到补完——成本有界、不另起作业。
 export function glossBackfillPerTurn(env = process.env) {
   const n = Number(env.TOMORROW_MEMORY_GLOSS_BACKFILL);
-  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 20) : 3;
+  return Number.isFinite(n) && n >= 0 ? Math.min(Math.floor(n), 20) : 1; // A2：默认每轮补 1 句（原 3），控成本
 }
 
 export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, messages = createMessageStore() } = {}) {
@@ -175,6 +177,61 @@ export async function glossUtterance({ actor, text, conversationId, at = Date.no
   return { ...first, backfilled };
 }
 
+// A2 合并（cc 2026-12-08，v3 方案）：作废判断 + 检索注 一次调用。两件都不需要 → 0 次调用；
+// 只需其一也走同一个提示词（同一套规则）。补注仍按 glossBackfillPerTurn 单独小调用（默认每轮 1 句）。
+// TOMORROW_MEMORY_POSTTURN_MERGED=0 → 退回原来的两次独立调用（reconcileStatement + glossUtterance）。
+export async function maintainMemory({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, store = createMemoryStore(), messages = createMessageStore() } = {}) {
+  const listed = env.TOMORROW_MEMORY_SUPERSEDE === '0' || !mightRestate(text) ? null : store.list({ actor, scope: 'global' });
+  const said = String(text).replace(/\s+/g, '');
+  const facts = listed && listed.ok ? replaceableFacts(listed.items, at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, ''))) : [];
+  const wantOutdated = facts.length > 0;
+  let all = [];
+  let own = null;
+  if (env.TOMORROW_MEMORY_GLOSS !== '0') {
+    all = messages.userEpisodes({ actor, limit: 5000 });
+    const big = all.reduce((n, e) => n + String(e.text || '').length, 0) >= episodeAllCap(env) / 2;
+    if (!big) all = [];
+    else if (needsGloss(text)) own = all.find((e) => e.text === text && !e.gloss && (e.conversationId || 'main') === (conversationId || 'main')) || null;
+  }
+  const wantGloss = !!own;
+  const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0 };
+  if (wantOutdated || wantGloss) {
+    const recent = wantGloss ? glossContext(all, { ...own, ts: own.ts || new Date(at).toISOString() }) : [];
+    out.calls++;
+    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss }), json: true, temperature: 0, signal });
+    if (reply && reply.mocked) return { ...out, skipped: 'model_not_enabled' };
+    if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
+    let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
+    const parsed = parseMaintenance(value, facts);
+    if (wantOutdated && parsed.outdated.length) {
+      const r = store.supersedeByStatement(actor, parsed.outdated, { text, at });
+      if (r.ok) out.superseded = r.superseded;
+    }
+    if (wantGloss && parsed.gloss) out.glossed = !!messages.setGloss({ actor, conversationId: own.conversationId || 'main', text, gloss: parsed.gloss }).updated;
+  }
+  if (all.length) {
+    for (const item of all.filter((e) => e !== own && !e.gloss && needsGloss(e.text)).slice(0, glossBackfillPerTurn(env))) {
+      out.calls++;
+      const r = await writeGloss({ actor, item, all, signal, transport, messages });
+      if (r.ok === false) break;
+      if (r.updated) out.backfilled++;
+    }
+  }
+  return out;
+}
+
+function maintainInBackground(args) {
+  maintainMemory({ ...args, signal: AbortSignal.timeout(20000) }).then((r) => {
+    if (r && r.ok === false) console.warn('[chat] memory maintenance unavailable:', r.code);
+  }).catch(() => {}).finally(() => pregenSummary(args.actor));
+}
+
+// B4（对齐 Today：画像后台预先写好）：每轮记忆维护后检查画像——事实变了（作废 / 有新记的且距上次超过 10 分钟）就后台重写，
+// 下一轮聊天直接内联新鲜的画像，不必等他打开记忆页。没有可写的事实、画像还新鲜时不调模型（ensureSummary 自带单飞与退避）。
+function pregenSummary(actor) {
+  try { ensureSummary(actor); } catch (_) { /* 画像只是加速项，失败不影响对话 */ }
+}
+
 function glossInBackground(args) {
   glossUtterance({ ...args, signal: AbortSignal.timeout(15000) }).then((r) => {
     if (r && r.ok === false) console.warn('[chat] episode gloss unavailable:', r.code);
@@ -185,15 +242,19 @@ function reconcileInBackground(args) {
   const signal = AbortSignal.timeout(15000);
   reconcileStatement({ ...args, signal }).then((r) => {
     if (r && r.ok === false) console.warn('[chat] memory reconcile unavailable:', r.code);
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => pregenSummary(args.actor));
 }
 
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay }) {
   if (!replay) {
     const at = Date.parse(observedAt || '') || Date.now();
-    reconcileInBackground({ actor, text, at });
-    glossInBackground({ actor, text, conversationId, at });
+    if (process.env.TOMORROW_MEMORY_POSTTURN_MERGED === '0') {
+      reconcileInBackground({ actor, text, at });
+      glossInBackground({ actor, text, conversationId, at });
+    } else {
+      maintainInBackground({ actor, text, conversationId, at });
+    }
   }
   if (candidatePipelineEnabled()) {
     return admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal });

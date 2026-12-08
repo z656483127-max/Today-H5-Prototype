@@ -1430,15 +1430,29 @@
   {
     "file": "server/tomorrow/application/memorySummary.js",
     "layer": 4,
-    "responsibility": "M3 画像应用层门面：HTTP 适配器经此取画像，实现委托 memory/summaryService",
-    "evidenceLine": 2,
+    "responsibility": "M3 画像应用层门面：HTTP 适配器经此取画像、纠正画像（B4：记成他说的事实→对账→立刻重写），实现委托 memory/summaryService",
+    "evidenceLine": 8,
     "evidence": "export { ensureSummary, readSummary } from '../memory/summaryService.js';"
   },
   {
     "file": "server/tomorrow/memory/summaryService.js",
     "layer": 3,
     "responsibility": "M3 画像服务：读画像并按依据指纹判新旧、按需后台重写（单飞）、经 saveProfile 版本 CAS 落盘",
-    "evidenceLine": 10,
+    "evidenceLine": 20,
     "evidence": "const REWRITE_GAP_MS = 10 * 60e3;"
+  },
+  {
+    "file": "server/tomorrow/memory/searchTool.js",
+    "layer": 3,
+    "responsibility": "B3 记忆查询工具执行器：只读只查本人，事实（全局FTS+主题）与别的对话原话（检索档），尊重删除指纹",
+    "evidenceLine": 10,
+    "evidence": "const MAX_FACTS = 8;"
+  },
+  {
+    "file": "server/tomorrow/memory/maintenance.js",
+    "layer": "shared-contract",
+    "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
+    "evidenceLine": 8,
+    "evidence": "const MAX_RECENT = 8;"
   }
 ]

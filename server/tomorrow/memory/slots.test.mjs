@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { slotsOf, reconcileSlots, factTextWithSlotNote } from './slots.js';
+import { slotsOf, slotValues, reconcileSlots, factTextWithSlotNote } from './slots.js';
 import { createMemoryStore } from '../memory.js';
 
 test('槽位识别：日常自述', () => {
@@ -42,4 +42,13 @@ test('记忆库：搬家后旧住址失效（不删、不再可见），组合�
   const oldHome = raw.facts.find((f) => f.factId === home.factId);
   assert.equal(oldHome.supersededBy, r.fact.factId, '失效不删，可追溯到新说法');
   assert.deepEqual(raw.facts.find((f) => f.factId === combo.factId).outdatedSlots, ['city']);
+});
+
+test('「在X做/上班」的X是单位不是城市：不误判城市槽、不把住址判失效（cc 2026-12-08 B4 真机交叉验证）', () => {
+  assert.deepEqual(slotValues('我在一家电商公司做产品经理'), { job: '产品经理' });
+  assert.equal(reconcileSlots('我在一家电商公司做产品经理', '我住在杭州西湖区'), null);
+  assert.deepEqual(slotValues('我在公司上班'), {});
+  assert.deepEqual(slotValues('我现在在杭州上班'), { city: '杭州' }, '「现在在」不把「在」吃进城市名');
+  assert.equal(reconcileSlots('我现在在杭州上班', '我在杭州工作'), null, '同城复述不算更新');
+  assert.equal(reconcileSlots('我搬到上海了', '我住在杭州西湖区').op, 'supersede');
 });

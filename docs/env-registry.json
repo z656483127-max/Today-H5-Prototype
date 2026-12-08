@@ -922,8 +922,8 @@
     {
       "name": "TOMORROW_MEMORY_GLOSS_BACKFILL",
       "category": "tuning",
-      "default": "3",
-      "description": "M2 检索注补注：历史跨过阈值后，每轮顺带给至多 N 句没有注的旧原话补注（新的优先，0–20；0 不补）（cc 2026-12-08）",
+      "default": "1",
+      "description": "M2 检索注补注：历史跨过阈值后，每轮顺带给至多 N 句（默认 1，A2 控成本）没有注的旧原话补注（新的优先，0–20；0 不补）（cc 2026-12-08）",
       "documented": true
     },
     {
@@ -934,10 +934,24 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_POSTTURN_MERGED",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "A2 每轮记忆维护合并：作废判断（M1）+ 检索注（M2）一次模型调用（memory/maintenance.js）；设 0 退回两次独立调用（cc 2026-12-08）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_PROFILE_INLINE",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "B1 画像整段内联（Today L3-08 profile.md）：画像新鲜时放常驻块最前、被覆盖的事实不再逐条重复；作废/没有时退回逐条；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_SUMMARY",
       "category": "feature-flag",
       "default": "1",
-      "description": "M3 画像「我对你的了解」：记忆页读取时按需由模型重写（依据事实被改删即作废、每段须有依据）；设 0 关闭（cc 2026-12-08）",
+      "description": "M3 画像「我对你的了解」：记忆页读取时与每轮记忆维护后按需由模型重写（B4 后台预写；依据事实被改删即作废、每段须有依据；记忆页「哪里不对」纠正后立刻重写）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
     {
@@ -945,6 +959,13 @@
       "category": "feature-flag",
       "default": "1",
       "description": "M1 事实层对账：用户新说法让旧事实不再是现状 → 模型判定、失效不删除（memory/outdated.js）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_TOOLS",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "B3 记忆查询工具 memory_search：记忆索引放不下或原话走检索档时给模型只读查询（只查本人、尊重删除）；记忆放得下时请求形状不变；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
     {
