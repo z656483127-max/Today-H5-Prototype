@@ -1510,5 +1510,12 @@
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
     "evidenceLine": 29,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/budget/agentTaskBudget.js",
+    "layer": 3,
+    "responsibility": "后台任务预算闸（task.run）：按业务日把任务记录里的模型 usage 对账进预算账，并按次数/token 上限装进内核预算闸（setBudgetGate）",
+    "evidenceLine": 170,
+    "evidence": "export function installAgentTaskBudgetGate({ env = process.env, store = null } = {}) {"
   }
 ]

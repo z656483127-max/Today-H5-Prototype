@@ -119,6 +119,10 @@ additions.set('server/tomorrow/memory/steward.js', 'shared-contract'); // P1 记
 // 归 shared-contract：L3 记忆服务、L4 应用服务、L5 路由都经它进入后台作业，不新增任何跨级边。
 additions.set('server/tomorrow/kernel/jobs.js', 'shared-contract');
 additions.set('server/tomorrow/kernel/scheduler.js', 'shared-contract');
+// 后台任务预算闸（task #14④，agent-143）：按业务日把 task.run 的模型用量对账进预算账，并按次数/token 上限
+// 装进内核预算闸（setBudgetGate）。只读 agent-tasks 记录（L3）与预算 JSON 域（L3），经 instrumentation 启动接线；
+// 归 L3（存储/读取），不新增跨级边。
+additions.set('server/tomorrow/budget/agentTaskBudget.js', 3);
 additions.set('server/tomorrow/application/memorySummary.js', 4);
 // 后台任务（cc 2026-12-08，AGENT-ROLES §9）：存储 L3；执行循环 L3（经 L2 角色调模型与工具箱）；工具箱 L2（接 L1 联网能力、L3 只读记忆）；
 // 应用服务 L4（经内核 runJob 跑执行循环，结果写回对话）。L5 聊天入口/路由只依赖 L4——无新增跨级边。

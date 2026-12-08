@@ -4,18 +4,26 @@
 //   · 只读：只调用既有读接口，不写任何存储、不改任何既有读/写路径与返回形状；
 //   · 只本人：先过 owner 会话（ownerSession：401/403/429 统一信封），
 //     数据只按会话 actor 读取；不读、不返回其他账号的任何条目；
-//   · 内容：记忆（事实/历史/画像/归档/已过时）+ 任务 + 偏好 + 卡片索引（TCK）；
+//   · 内容：记忆（事实/历史/画像/归档/已过时）+ 任务 + 偏好 + 卡片索引（TCK）+ 后台任务
+//     （agent-tasks：派出去的后台任务的说明/状态/过程步骤/结果；只读任务记录，不含别人的数据）；
 //     聊天原文、密钥、其他账号数据不在本口导出（记忆导出另有 Markdown 只读派生层）；
 //   · 响应：application/json + Content-Disposition attachment + Cache-Control: private, no-store。
 //
 // 分层：HTTP 入口只依赖应用服务（L4）/外部域读口——记忆读口经既有 L4 应用门面
 // application/x9Ideas 已登记的 re-export 取得（该文件是仓库里唯一向 L4 转出 createMemoryStore 的
-// 门面），不新增 L5→L3 跨层边，也不改 server/tomorrow/memory/ 记忆核心。
+// 门面），不新增 L5→L3 跨层边，也不改 server/tomorrow/memory/ 记忆核心；后台任务读口走既有 L4
+// application/agentTasks 门面（不新增 L5→L3 跨层边）。
+//
+// 后台任务块的读口径（诚实说明）：agentTaskService().list 是后台任务页同一个 L4 读接口，它内部带
+// 断点兜底 sweep（超过 25 分钟没动静的在跑任务会被标「中断」）——导出本身不写任何存储，但若恰有这种
+// 陈旧在跑任务，第一次读会触发该既有恢复动作。测试只断言「无陈旧任务时导出前后 agent-tasks.json
+// 逐字节不变」；要做到绝对零写，需要 cc 在后台任务服务上加只读 list（超出本卡写域）。
 import { NextResponse } from 'next/server';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { listTasks } from '@/server/tomorrow/application/tasks';
 import { listPrefs } from '@/server/tomorrow/application/preferences';
+import { agentTaskService } from '@/server/tomorrow/application/agentTasks';
 import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { businessDayKey } from '@/server/tomorrow/businessDay.js';
@@ -29,6 +37,47 @@ export const EXPORT_OBJECT = 'owner-data-export';
 export const CARD_RETENTION_DAYS = 30;
 // 任务列表默认只取 50 条，导出必须拿全量；读口无上限，这里给一个远大于真实使用量的界。
 const TASK_EXPORT_LIMIT = 100000;
+// 后台任务存储每人最多保留 50 条（agentTasks/store.js MAX_TASKS_PER_ACTOR），导出取全量。
+export const AGENT_TASK_EXPORT_LIMIT = 50;
+// 导出投影（脱敏）：只留本人任务的内容字段（说明/状态/过程/结果/用量）；
+// 去掉内部投递标记 delivered 与内部会话 id conversationId——导出不关联对话，也不带任何内部关联 id 之外的运行态。
+export function projectAgentTask(task) {
+  if (!task || typeof task !== 'object') return null;
+  const result = task.result && typeof task.result === 'object'
+    ? {
+      summary: String(task.result.summary || ''),
+      report: String(task.result.report || ''),
+      sources: (Array.isArray(task.result.sources) ? task.result.sources : [])
+        .map((s) => (s && typeof s === 'object' ? { title: String(s.title || ''), url: String(s.url || '') } : null))
+        .filter(Boolean),
+    }
+    : null;
+  return {
+    taskId: String(task.taskId || ''),
+    name: String(task.name || ''),
+    kind: String(task.kind || ''),
+    status: String(task.status || ''),
+    brief: String(task.brief || ''),
+    createdAt: task.createdAt ?? null,
+    updatedAt: task.updatedAt ?? null,
+    startedAt: task.startedAt ?? null,
+    finishedAt: task.finishedAt ?? null,
+    inputs: (Array.isArray(task.inputs) ? task.inputs : []).map((x) => ({ at: (x && x.at) ?? null, text: String((x && x.text) || '') })),
+    steps: (Array.isArray(task.steps) ? task.steps : []).map((x) => ({ at: (x && x.at) ?? null, kind: String((x && x.kind) || ''), text: String((x && x.text) || '') })),
+    result,
+    error: task.error && typeof task.error === 'object'
+      ? { code: String(task.error.code || ''), message: String(task.error.message || '') }
+      : null,
+    usage: { calls: Number(task.usage && task.usage.calls) || 0, tokens: Number(task.usage && task.usage.tokens) || 0 },
+  };
+}
+
+// 后台任务：只读本人记录（按会话 actor 取；存储层按 actor 隔离）。
+function collectAgentTasks(actor) {
+  const r = agentTaskService().list({ actor, limit: AGENT_TASK_EXPORT_LIMIT });
+  if (!r || !r.ok) throw Object.assign(new Error('agent tasks unavailable'), { code: r && r.code });
+  return (r.items || []).map(projectAgentTask).filter(Boolean);
+}
 
 // 记忆读口：全部读方法都是「只读派生」，任何失败都不返回半成品（fail-closed 由调用方处理）。
 function collectMemory(actor) {
@@ -102,18 +151,20 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const tasks = listTasks(actor, TASK_EXPORT_LIMIT);
   const preferences = listPrefs(storeForOwner(actor), actor);
   const cards = collectCards(actor, now);
+  const agentTasks = collectAgentTasks(actor);
   return {
     object: EXPORT_OBJECT,
     schemaVersion: EXPORT_SCHEMA_VERSION,
     generatedAt,
     ownerId: actor,
     scope: 'self',
-    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引；不含其他账号数据、密钥与聊天原文。',
+    notice: '本文件只含当前账号在本机保存的数据：记忆、任务、偏好、卡片索引、后台任务；不含其他账号数据、密钥与聊天原文。',
     sources: {
       memory: 'memory.json（记忆事实/版本历史/画像）',
       tasks: 'app.sqlite tasks（任务投影）',
       preferences: '显式偏好库',
       cards: 'tck/index.json（卡片索引，保留 30 天）',
+      agentTasks: 'agent-tasks.json（后台任务：说明/状态/过程步骤/结果，每人保留最近 50 条）',
     },
     counts: {
       memory: memory.facts.length,
@@ -121,11 +172,13 @@ export function collectOwnerExport(actor, now = Date.now()) {
       tasks: tasks.length,
       preferences: preferences.length,
       cards: cardCount(cards),
+      agentTasks: agentTasks.length,
     },
     memory,
     tasks,
     preferences,
     cards,
+    agentTasks,
   };
 }
 
