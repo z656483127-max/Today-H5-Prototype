@@ -139,30 +139,36 @@ function loadOwnerMemories(actor, userText) {
 // answered：用户已回答你的提问：「T」→ L（选项）；补充：X。
 // skipped：用户跳过了：「T」，不要再追问同一件事
 // 只注入 askStore 内容，不改消息本身；读失败/开关关 → null（不影响对话）。
+// inf INF-02 修复（2026-12-08）：一张卡最多 3 题，原来只取 questions[0]——多题作答后只有第 1 题的答案回注，
+// 其余题的答案模型完全看不到（实测 3 题全答，模型回「怎么过/豆包带不带没收到你的选择」）。现在逐题回注：
+// 每题各一行（单题文案逐字不变），只回注真的有答案的题；跳过的卡把所有题目标题都列出来（整张卡都跳过了）。
 export function askContextText(records) {
   const lines = [];
   for (const r of Array.isArray(records) ? records : []) {
     if (!r || !r.ask || !Array.isArray(r.ask.questions) || !r.ask.questions.length) continue;
-    const title = String(r.ask.questions[0].title || '');
-    if (!title) continue;
+    const questions = r.ask.questions.filter((q) => q && typeof q.title === 'string' && q.title);
+    if (!questions.length) continue;
     if (r.status === 'skipped') {
-      lines.push('用户跳过了：「' + title + '」，不要再追问同一件事');
+      const titles = questions.map((q) => '「' + q.title + '」').join('');
+      lines.push('用户跳过了：' + titles + '，不要再追问同一件事');
       continue;
     }
     if (r.status !== 'answered') continue;
-    const q = r.ask.questions[0];
-    const ans = (Array.isArray(r.answers) ? r.answers : []).find((a) => a && a.qid === q.qid) || null;
-    if (!ans) continue;
-    const labels = (Array.isArray(ans.optionIds) ? ans.optionIds : [])
-      .map((id) => { const o = (Array.isArray(q.options) ? q.options : []).find((x) => x.id === id); return o ? o.label : id; });
-    let main = '';
-    if (labels.length) main = labels.join('、') + '（选项）';
-    else if (typeof ans.other === 'string' && ans.other) main = ans.other + '（补充）';
-    else if (typeof ans.text === 'string' && ans.text) main = ans.text + '（文字回答）';
-    else if (typeof ans.time === 'string' && ans.time) main = ans.time + '（时间）';
-    if (!main) continue;
-    const other = (typeof ans.other === 'string' && ans.other && labels.length) ? '；补充：' + ans.other + '。' : '。';
-    lines.push('用户已回答你的提问：「' + title + '」→ ' + main + other);
+    const answers = Array.isArray(r.answers) ? r.answers : [];
+    for (const q of questions) {
+      const ans = answers.find((a) => a && a.qid === q.qid) || null;
+      if (!ans) continue;
+      const labels = (Array.isArray(ans.optionIds) ? ans.optionIds : [])
+        .map((id) => { const o = (Array.isArray(q.options) ? q.options : []).find((x) => x.id === id); return o ? o.label : id; });
+      let main = '';
+      if (labels.length) main = labels.join('、') + '（选项）';
+      else if (typeof ans.other === 'string' && ans.other) main = ans.other + '（补充）';
+      else if (typeof ans.text === 'string' && ans.text) main = ans.text + '（文字回答）';
+      else if (typeof ans.time === 'string' && ans.time) main = ans.time + '（时间）';
+      if (!main) continue;
+      const other = (typeof ans.other === 'string' && ans.other && labels.length) ? '；补充：' + ans.other + '。' : '。';
+      lines.push('用户已回答你的提问：「' + q.title + '」→ ' + main + other);
+    }
   }
   return lines.join('\n');
 }

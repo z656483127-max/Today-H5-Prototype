@@ -10,7 +10,7 @@ import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
 import { mentionsPerson, relationEdges } from '../memory/relationExtract.js';
 import { createRelationStore } from '../relationGraph.js';
-import { episodeAllCap } from '../memory/episodes.js';
+import { shouldGlossHistory } from '../memory/episodes.js';
 import { createMessageStore } from '../messageStore.js';
 import { ensureSummary } from '../memory/summaryService.js';
 import { roleComplete, roleConfig } from '../judge/roleModel.js';
@@ -169,9 +169,11 @@ export function glossBackfillPerTurn(env = process.env) {
 
 export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = roleComplete('memory_steward', process.env, { task: 'maintain' }), messages = createMessageStore() } = {}) {
   if (env.TOMORROW_MEMORY_GLOSS === '0') return { ok: true, skipped: 'not_needed' };
-  // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
+  // 原话总量没到写注门槛时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）。
+  // 门槛见 memory/episodes.js glossGateChars：默认 3000 字（inf INF-01 修复：原 30000 字在真实历史 3888 字下永远达不到，
+  // gloss 恒 0 → 检索档/memory_search 的索引增强是死的）；到门槛就逐句预热，跨进检索档时索引里已有注。
   const all = messages.userEpisodes({ actor, limit: 5000 });
-  if (all.reduce((n, e) => n + String(e.text || '').length, 0) < episodeAllCap(env) / 2) return { ok: true, skipped: 'small_history' };
+  if (!shouldGlossHistory(all, env)) return { ok: true, skipped: 'small_history' };
   const own = needsGloss(text) ? all.find((e) => e.text === text && !e.gloss && (e.conversationId || 'main') === (conversationId || 'main')) : null;
   const first = own ? await writeGloss({ actor, item: { ...own, ts: own.ts || new Date(at).toISOString() }, all, signal, transport, messages }) : { ok: true, skipped: 'not_needed' };
   if (first.ok === false) return first;
@@ -196,7 +198,8 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   let own = null;
   if (env.TOMORROW_MEMORY_GLOSS !== '0') {
     all = messages.userEpisodes({ actor, limit: 5000 });
-    const big = all.reduce((n, e) => n + String(e.text || '').length, 0) >= episodeAllCap(env) / 2;
+    // 同一门槛口径（min(全量档一半, 预热 3000 字)）：到门槛才把检索注算进这次合并调用（inf INF-01）
+    const big = shouldGlossHistory(all, env);
     if (!big) all = [];
     else if (needsGloss(text)) own = all.find((e) => e.text === text && !e.gloss && (e.conversationId || 'main') === (conversationId || 'main')) || null;
   }

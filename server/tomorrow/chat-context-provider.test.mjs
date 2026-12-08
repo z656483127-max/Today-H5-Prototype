@@ -17,8 +17,11 @@ Object.assign(process.env, {
   TOMORROW_STATE_PATH:path.join(dir,'state.json'), P5_STORE_PATH:path.join(dir,'p5.sqlite'),
   TOMORROW_DEMO_ACTOR:actor, P5_SESSION_SECRET:'local-context-test', TOMORROW_DEMO_SESSION:'1',
   SCHEDULER_ENABLED:'0', REAL_MODEL_ENABLED:'1', TOMORROW_EXTRACT_MODEL:'0',
-  // 本文件逐条核对「聊天请求」本身；后台记忆管家（P1：标敏感度/复核规则槽位）与抽取模型一样关掉，免得后台请求混进捕获（它有自己的测试 memory-steward）
+  // 本文件逐条核对「聊天请求」本身；后台记忆管家（P1：标敏感度/复核规则槽位）、检索注（M2）与抽取模型一样关掉，
+  // 免得后台请求混进捕获（它们有自己的测试 memory-steward / memory-gloss-warmup；INF-01 下调 gloss 门槛后，
+  // 历史超过 3000 字就会每轮写注，本文件的长历史用例会因此多出一次后台模型请求）。
   TOMORROW_MEMORY_STEWARD:'0',
+  TOMORROW_MEMORY_GLOSS:'0',
   DEEPSEEK_BASE_URL:'https://provider.invalid', DEEPSEEK_API_KEY:'sk-c5-stub',
   // S1 扩容后默认窗口 200k；本文件验的是"预算紧时 full→lean→none 的降级契约"，钉回小窗口来验（cc 2026-12-07）
   TOMORROW_CHAT_CONTEXT_WINDOW:'16000',
