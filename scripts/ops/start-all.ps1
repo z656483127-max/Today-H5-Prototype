@@ -110,6 +110,31 @@ if (PortOpen 3803) {
   Say '3803 已在监听，跳过'
 } else {
   Say '启动主服务 3803'
+  # 隐私 P0②（2026-12-07）：重启前做 WAL checkpoint。此时 3803 未监听 = 没有并发连接，
+  # 是最安全的时点；TRUNCATE 会把 app.sqlite-wal 收敛到 0，避免"已删除内容仍留在 4MB WAL"。
+  # 失败不阻塞启动（只告警）；日常定时兜底由 backup.ps1 的 checkpoint 负责。
+  $ckptScript = Join-Path $PSScriptRoot 'sqlite-checkpoint.mjs'
+  if (-not (Test-Path $ckptScript)) { $ckptScript = Join-Path $REPO 'scripts\ops\sqlite-checkpoint.mjs' }
+  if (Test-Path $ckptScript) {
+    try {
+      $ckptOut = (& $NODE '--disable-warning=ExperimentalWarning' $ckptScript 'checkpoint' '--mode' 'truncate' '--data-dir' 'C:\todaycap\view-data' '--authn-dir' 'C:\todaycap\view-authn' '--json' 2>$null | Out-String).Trim()
+      if ($ckptOut.Length -gt 0) {
+        $ckptJson = $ckptOut | ConvertFrom-Json
+        $walParts = @($ckptJson.databases | ForEach-Object {
+          if ($_.skipped) { (Split-Path $_.db -Leaf) + ' skipped=' + $_.skipped }
+          elseif ($_.error) { (Split-Path $_.db -Leaf) + ' ERROR=' + $_.error }
+          else { (Split-Path $_.db -Leaf) + ' wal=' + $_.walBytesBefore + 'B->' + $_.walBytesAfter + 'B busy=' + $_.busy }
+        })
+        Say ('[wal] 重启前 checkpoint: ' + ($walParts -join '; '))
+      } else {
+        Say '⚠ [wal] checkpoint 无输出（继续启动）'
+      }
+    } catch {
+      Say ('⚠ [wal] checkpoint 失败（继续启动）: ' + $_.Exception.Message)
+    }
+  } else {
+    Say '⚠ 未找到 sqlite-checkpoint.mjs，跳过重启前 WAL checkpoint'
+  }
   $envFile = Join-Path $DEMO '.env.local'
   if (Test-Path $envFile) {
     $lines = Get-Content $envFile -Encoding utf8
