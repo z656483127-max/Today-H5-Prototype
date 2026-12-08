@@ -6,6 +6,9 @@ import { candidatePipelineEnabled } from '../candidatePipeline.js';
 import { complete } from '../judge/modelAccess.js';
 import { createMemoryStore } from '../memory.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated } from '../memory/outdated.js';
+import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
+import { episodeAllCap } from '../memory/episodes.js';
+import { createMessageStore } from '../messageStore.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -132,6 +135,30 @@ export async function reconcileStatement({ actor, text, at = Date.now(), signal,
   return items.length ? store.supersedeByStatement(actor, items, { text, at }) : { ok: true, superseded: [] };
 }
 
+// M2 检索注：结合他最近 3 天说的几句，给这句写一行索引用的注（只进情景记忆索引，见 memory/gloss.js）
+export async function glossUtterance({ actor, text, conversationId, at = Date.now(), signal, env = process.env, transport = complete, messages = createMessageStore() } = {}) {
+  if (env.TOMORROW_MEMORY_GLOSS === '0' || !needsGloss(text)) return { ok: true, skipped: 'not_needed' };
+  // 原话总量没到全量档一半时，情景记忆整段给模型、不走检索，注用不上：不花这次调用（轻度用户零成本）
+  const all = messages.userEpisodes({ actor, limit: 5000 });
+  if (all.reduce((n, e) => n + String(e.text || '').length, 0) < episodeAllCap(env) / 2) return { ok: true, skipped: 'small_history' };
+  const recent = all.slice(0, 40)
+    .filter((e) => e.text !== text && Date.parse(e.ts) <= at && at - Date.parse(e.ts) <= 3 * 864e5)
+    .reverse().slice(-8);
+  const reply = await transport({ messages: glossPrompt(recent, text), json: true, temperature: 0, signal });
+  if (reply && reply.mocked) return { ok: true, skipped: 'model_not_enabled' };
+  if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
+  let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
+  const gloss = parseGloss(value);
+  if (!gloss) return { ok: true, skipped: 'empty' };
+  return messages.setGloss({ actor, conversationId: conversationId || 'main', text, gloss });
+}
+
+function glossInBackground(args) {
+  glossUtterance({ ...args, signal: AbortSignal.timeout(15000) }).then((r) => {
+    if (r && r.ok === false) console.warn('[chat] episode gloss unavailable:', r.code);
+  }).catch(() => {});
+}
+
 function reconcileInBackground(args) {
   const signal = AbortSignal.timeout(15000);
   reconcileStatement({ ...args, signal }).then((r) => {
@@ -141,7 +168,11 @@ function reconcileInBackground(args) {
 
 // Candidate admissions carry a stable origin and may be retried after replay.
 export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay }) {
-  if (!replay) reconcileInBackground({ actor, text, at: Date.parse(observedAt || '') || Date.now() });
+  if (!replay) {
+    const at = Date.parse(observedAt || '') || Date.now();
+    reconcileInBackground({ actor, text, at });
+    glossInBackground({ actor, text, conversationId, at });
+  }
   if (candidatePipelineEnabled()) {
     return admitChatMemory({ actor, text, conversationId, turnId, observedAt, signal });
   }

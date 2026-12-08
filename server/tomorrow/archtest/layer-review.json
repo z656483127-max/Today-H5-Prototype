@@ -1412,5 +1412,12 @@
     "responsibility": "M1 事实层对账纯函数：挑可被取代的事实、拼提示词、只认清单内编号（模型调用在 chat/admission 经 modelAccess）",
     "evidenceLine": 6,
     "evidence": "const MAX_FACTS = 40;"
+  },
+  {
+    "file": "server/tomorrow/memory/gloss.js",
+    "layer": "shared-contract",
+    "responsibility": "M2 原话检索注纯函数：判断要不要写注、拼提示词、解析截断（模型调用在 chat/admission 经 modelAccess，结果只进情景记忆索引）",
+    "evidenceLine": 10,
+    "evidence": "const MAX_RECENT = 8;"
   }
 ]

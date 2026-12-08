@@ -71,7 +71,8 @@ function conversationOf(state, actor, conversationId) {
 }
 
 function project(item, seq) {
-  return { ...item, seq };
+  const { gloss, ...rest } = item; // 检索注只供情景记忆索引，不下发客户端
+  return { ...rest, seq };
 }
 
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
@@ -116,9 +117,30 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       const out = [];
       for (const row of current.state.conversations) {
         if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
-        for (const item of row.items) if (item.role === 'user' && !isRedacted(item)) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts });
+        for (const item of row.items) if (item.role === 'user' && !isRedacted(item)) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
       }
       return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+    },
+
+    // M2 检索注（memory/gloss.js）：写到该会话里最近一条同原文、还没注的用户原话上。只改 gloss，不动序号/原文。
+    setGloss({ actor, conversationId = MAIN_CONVERSATION, text, gloss } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId) || typeof text !== 'string' || typeof gloss !== 'string' || !gloss.trim() || gloss.length > 200) {
+        return fail('messages.invalid_input', '参数不合法');
+      }
+      return withWriteLock(filePath, () => {
+        const current = readState(filePath);
+        if (!current.ok) return current;
+        const items = conversationOf(current.state, actor, conversationId)?.items ?? [];
+        let hit = null;
+        for (let i = items.length - 1; i >= 0; i--) {
+          const it = items[i];
+          if (it.role === 'user' && !isRedacted(it) && it.text === text) { hit = it.gloss ? null : it; break; }
+        }
+        if (!hit) return { ok: true, updated: false };
+        hit.gloss = gloss.trim();
+        const persisted = persistStateAtomic(filePath, current.state);
+        return persisted.ok ? { ok: true, updated: true } : fail('messages.storage_error', '消息写入失败');
+      });
     },
 
     // 墓碑化这个人说过的、命中 matches(text) 的原话，连同紧随其后的那条助手回复（回复常把原话复述一遍）。
@@ -139,7 +161,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
             const next = row.items[i + 1];
             if (next && next.role === 'assistant' && !isRedacted(next)) hit.push(next);
             for (const it of hit) {
-              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId;
+              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss;
               redacted.push({ conversationId: row.conversationId, id: it.id, role: it.role });
             }
           });

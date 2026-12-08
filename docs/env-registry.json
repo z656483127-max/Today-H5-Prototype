@@ -913,6 +913,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_GLOSS",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "M2 原话检索注：用户每句话后台由模型结合最近 3 天的话写一行索引注，只进情景记忆检索、不给对话模型看（memory/gloss.js）；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_PATH",
       "category": "storage-path",
       "default": null,

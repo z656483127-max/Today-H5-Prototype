@@ -80,7 +80,7 @@ export function erasedBy(text, erasures = []) {
 
 export function selectEpisodes({ episodes = [], query = '', now = Date.now(), limit = EPISODE_LIMIT, charCap = EPISODE_CHAR_CAP, erasures = [], recentChars = EPISODE_RECENT_CHARS, allCap = episodeAllCap() } = {}) {
   const rows = (Array.isArray(episodes) ? episodes : [])
-    .map((e) => ({ ...e, at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
+    .map((e) => ({ ...e, gloss: typeof e.gloss === 'string' ? e.gloss : '', at: typeof e.ts === 'number' ? e.ts : Date.parse(e.ts || ''), text: String(e.text || '').replace(/\s+/g, ' ').trim() }))
     .filter((e) => Number.isFinite(e.at) && e.at <= now && e.text && !erasedBy(e.text, erasures));
   if (!rows.length) return [];
   if (rows.reduce((n, r) => n + r.text.length, 0) <= allCap) {
@@ -88,7 +88,8 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
     all.complete = true;
     return all;
   }
-  for (const r of rows) { r.tokens = tokensOf(r.text); r.chars = charsOf(r.text); }
+  // M2：检索注（gloss）和原文一起建索引；输出仍只给原文
+  for (const r of rows) { const key = r.gloss ? r.text + ' ' + r.gloss : r.text; r.tokens = tokensOf(key); r.chars = charsOf(key); }
   const df = new Map();
   for (const r of rows) for (const w of [...r.tokens, ...r.chars]) df.set(w, (df.get(w) || 0) + 1);
   const n = rows.length;
@@ -101,24 +102,36 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   };
   const qTokens = tokensOf(query);
   scoreBy(qTokens, 1);
+  // 种子只认二字词命中（M2 cc 2026-12-08）：单字命中在大历史里遍地都是，拿它当种子会把线索带偏
+  for (const r of rows) r.strong = r.score || 0;
   scoreBy(charsOf(query), 0.35, 'chars');
-  // 关联扩展：取前 3 条命中原话里、问句没有的稀有词，半权再搜一次
-  const seeds = rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 3);
+  const seeds = rows.filter((r) => r.strong > 0).sort((a, b) => b.strong - a.strong || b.at - a.at).slice(0, 3);
+  // 关联扩展：取种子原话里、问句没有的稀有词，半权再搜一次
   const q = new Set(qTokens);
   const expand = [...new Set(seeds.flatMap((r) => r.tokens))].filter((w) => !q.has(w) && (df.get(w) || 0) <= Math.max(2, n / 5));
   scoreBy(expand, 0.5);
+  // 事件线（M2）：同一件事的后续，按两条线串起来，排在只有单字命中的散句前面（tier 2）——
+  //  ① 同会话接着说的话：种子前后 3 句、彼此相隔 2 小时内（「下周三去成都出差」→「17号回来。」零共同词）；
+  //  ② 同一实体的后续：和种子共有一个极稀有的二字词（全历史里出现 ≤3 次，像「围巾」「税法」）的原话，
+  //     跨会话也算（「想送条围巾」→ 两周后「围巾买好了」）。只看极稀有词，避免「今天」「工作」把无关的串进来。
+  const veryRare = (w) => (df.get(w) || 0) <= 3 && (df.get(w) || 0) < n;
+  for (const seed of seeds) {
+    seed.tier = 2;
+    const byTime = rows.filter((r) => r.conversationId === seed.conversationId).sort((a, b) => a.at - b.at);
+    const i = byTime.indexOf(seed);
+    for (let k = 1; k <= 3; k++) {
+      for (const nb of [byTime[i - k], byTime[i + k]]) {
+        if (nb && Math.abs(nb.at - seed.at) <= 2 * 3600e3) { nb.tier = 2; nb.score = Math.max(nb.score || 0, seed.strong * 0.6); }
+      }
+    }
+    const rare = seed.tokens.filter(veryRare);
+    if (!rare.length) continue;
+    for (const r of rows) if (r !== seed && r.tokens.some((w) => rare.includes(w))) { r.tier = 2; r.score = Math.max(r.score || 0, seed.strong * 0.8); }
+  }
   const picked = new Map();
   const window = timeWindowOf(query, now);
   if (window) {
     for (const r of rows.filter((x) => x.at >= window[0] && x.at < window[1]).sort((a, b) => b.at - a.at).slice(0, WINDOW_LIMIT)) picked.set(r, true);
-  }
-  // 会话邻居：最相关几条在同一会话里前后紧挨着说的话（3 天内）一起带上——「我12月15日去成都出差」下一句「17号回来」没有任何相同的词。
-  // 只认同一会话：全局按时间取邻居，在话多的时间线上取到的是无关闲聊（单测交叉验证抓到）。
-  // 跨会话、零共同词的碎片在大历史里连不上，要靠 S3 的模型抽取事件条，这里不硬凑。
-  for (const seed of rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score || b.at - a.at).slice(0, 3)) {
-    const byTime = rows.filter((r) => r.conversationId === seed.conversationId).sort((a, b) => a.at - b.at);
-    const i = byTime.indexOf(seed);
-    for (const nb of [byTime[i - 1], byTime[i + 1]]) if (nb && Math.abs(nb.at - seed.at) <= 3 * DAY && !(nb.score > 0)) nb.score = seed.score * 0.3;
   }
   if (recentChars > 0) {
     let n = 0;
@@ -126,13 +139,14 @@ export function selectEpisodes({ episodes = [], query = '', now = Date.now(), li
   }
   // 关键词 / 扩展命中：另取至多 limit 条（时间窗入选的不占这个名额）
   let added = 0;
-  for (const r of rows.filter((x) => x.score > 0 && !picked.has(x)).sort((a, b) => b.score - a.score || b.at - a.at)) {
+  const rank = (a, b) => (b.tier || 0) - (a.tier || 0) || (b.score || 0) - (a.score || 0) || b.at - a.at;
+  for (const r of rows.filter((x) => x.score > 0 && !picked.has(x)).sort(rank)) {
     if (added >= limit) break;
     picked.set(r, true); added++;
   }
   const out = [];
   let used = 0;
-  for (const r of [...picked.keys()].sort((a, b) => (b.recent ? 1 : 0) - (a.recent ? 1 : 0) || (b.score || 0) - (a.score || 0) || b.at - a.at)) {
+  for (const r of [...picked.keys()].sort((a, b) => (b.recent ? 1 : 0) - (a.recent ? 1 : 0) || rank(a, b))) {
     if (used + r.text.length > charCap) continue;
     used += r.text.length;
     out.push(r);
