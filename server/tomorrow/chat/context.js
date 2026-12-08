@@ -68,7 +68,8 @@ function loadOwnerMemories(actor, userText) {
       const g = rs.grouped(actor);
       const edges = Object.values(g.groups || {}).flat();
       for (const e of edges) [e.from, e.to].forEach((n) => { if (n && n !== '我' && n !== actor) personNames.push(n); });
-      personNodes = personNodesFromEdges(edges, actor); // B4：名字 + 关系叫法，检索 1 跳
+      // B4：名字 + 关系叫法，检索 1 跳。跟 B3 同一个开关——规则版边（extractStore）一直在写，不加闸会让 1 跳在开关关着时也生效（复核发现）
+      if (process.env.TOMORROW_RELATION_EXTRACT === '1') personNodes = personNodesFromEdges(edges, actor);
     } catch (_) {}
     // G4 消费侧（多 agent C 接力）：读历史「检索命中」事件 → 被检索的 fact 排到其主题组最前（「最近被用到」）
     let retrievalTexts = [];
