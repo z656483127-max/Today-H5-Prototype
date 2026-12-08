@@ -1,4 +1,4 @@
-# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
+﻿# Tomorrow 主仓 → demo 一键同步 + 构建 + 重启 + 验证
 # 用途：把"DSH 手动映射"变成"脚本映射"——任何人跑这一个脚本，效果和我手动做的一样。
 # 用法：
 #   .\sync-demo.ps1                # 只同步 + 提示需要 build/重启
@@ -15,9 +15,9 @@
 #   运行时依赖（POST /api/tomorrow/tck/generate 时 bundler 现场 require），同步不复制
 #   node_modules，不在 demo 侧安装会 build 绿但生成 502（静默坑）。
 #
-# D-P0（2026-12-07 开关固化）：重启前用 scripts/ops/runtime-switches.ps1 的 8 键清单
+# D-P0（2026-12-07 开关固化）：重启前用 scripts/ops/runtime-switches.ps1 的 9 键清单
 #   显式注入 env（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/ROUTINES_TICK/
-#   TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT），重启后跑开关校验；
+#   TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT/TOMORROW_AGENT_TASKS），重启后跑开关校验；
 #   校验失败 = 脚本 exit 1（不再"重启完就当成功"）。见 checklist ⑥。
 # 审核②（2026-12-07）内测口径：MANAGE_BYPASS=0（内部端点不暴露）；ROUTINES_TICK=1 /
 #   TASK_REAPER_TICK=1 独立显式开；TCK_DAILY_LIMIT=12；GUARDIAN_TOKEN=强随机
@@ -310,7 +310,7 @@ if ([string]::IsNullOrWhiteSpace($env:GUARDIAN_TOKEN)) {
 } elseif ($env:GUARDIAN_TOKEN.Length -lt 32 -or $env:GUARDIAN_TOKEN -eq 'fixture-guardian-secret') {
   Say '⚠ GUARDIAN_TOKEN 疑似弱值（长度<32 或固定样例值）：内部端点有暴露风险，按 docs/plan/内测开关值-20261207.md 换强随机值'
 }
-# D-P0：8 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，重启不再回退
+# D-P0：9 个运行态开关显式注入（0 值也写，覆盖父 shell 残留）——子进程继承，重启不再回退
 $null = Set-RuntimeSwitchProcessEnv -Resolution $RT
 [System.Environment]::SetEnvironmentVariable('NODE_ENV', 'production')
 [System.Environment]::SetEnvironmentVariable('PORT', '3803')
@@ -338,7 +338,7 @@ try {
 } catch { }
 $rtVerify = Test-RuntimeSwitchesEffective -Resolution $RT -ListenPort 3803 -ServerPid $rtPid -StartupLogPath (Join-Path $DST 'view-out.log') -ReportPath (Join-Path $LOGDIR 'runtime-switches.verify.log')
 if ($rtVerify.Ok) {
-  Say ('✅ 运行态开关校验通过（8 键，pid=' + $rtPid + '）')
+  Say ('✅ 运行态开关校验通过（9 键，pid=' + $rtPid + '）')
 } else {
   Say ('❌ 运行态开关校验失败 ' + $rtVerify.FailCount + ' 项，见 ' + $rtVerify.ReportPath)
   Say '   → 修 .env.local 或 scripts/ops/runtime-switches.json 后重跑；不要带着错误开关继续发布'

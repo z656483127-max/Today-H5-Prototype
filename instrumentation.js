@@ -8,6 +8,14 @@ export async function register() {
       if (r.errors.length || r.truncated) console.warn('[data-harden]', JSON.stringify({ changed: r.changed, errors: r.errors.slice(0, 5), truncated: r.truncated }));
     } catch (e) { console.warn('[data-harden] failed', e && e.message); }
   }
+  // 任务 #14④：后台任务预算闸。把 task.run 的模型用量记入每日预算，并按次数/token 上限闸住（只拦 task.run）。
+  // 进程启动时装一次，放在调度器启动之前：预算闸安装失败/调度器启动抛错都各自 catch，互不阻断。
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    try {
+      const { installAgentTaskBudgetGate } = await import('./server/tomorrow/budget/agentTaskBudget.js');
+      installAgentTaskBudgetGate();
+    } catch (e) { console.warn('[agent-task-budget] install failed', e && e.message); }
+  }
   if (process.env.NEXT_RUNTIME === 'nodejs' && process.env.SCHEDULER_ENABLED !== '0') {
     const { startScheduler } = await import('./lib/scheduler.js');
     startScheduler();

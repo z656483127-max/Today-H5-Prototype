@@ -605,6 +605,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_AGENT_TASK_DAILY_RUNS",
+      "category": "tuning",
+      "default": null,
+      "description": "后台任务每日每账号准入次数上限（默认 10；内核预算闸 task.run 用，超额→任务标失败「今天额度用完了」）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_AGENT_TASK_DAILY_TOKENS",
+      "category": "tuning",
+      "default": null,
+      "description": "后台任务每日每账号模型 token 预算（默认 400000；按任务记录 usage.tokens 对账，超额停止派发新任务）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ASKS_PATH",
       "category": "storage-path",
       "default": null,
