@@ -32,6 +32,10 @@ additions.set('server/tomorrow/application/briefJobs.js',4);
 additions.set('server/tomorrow/evals/runner.mjs',2)
 additions.set('server/tomorrow/businessDay.js','shared-contract');
 additions.set('server/tomorrow/application/trace.js',4);
+// 会话索引（convos.json）与 messages.json 收敛（infoflow 审计 A3，agent-163 2026-12-09）：
+// 只依赖 node:fs/path 的存储适配边界，由 L5 会话路由与离线回填脚本引用；归 infrastructure（同 ownerRead
+// 的鉴权/存储边界，不产生数值层号跨级边）。
+additions.set('server/tomorrow/conversationsIndex.js', 'infrastructure');
 additions.set('server/tomorrow/judge/classify/labelProducer.js',2);
 additions.set('app/api/tomorrow/feed/batches/route.js',4);
 additions.set('app/api/generate/v1/card/route.js',4);

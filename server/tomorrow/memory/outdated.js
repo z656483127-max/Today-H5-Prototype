@@ -32,15 +32,28 @@ export function outdatedPrompt(facts, text) {
   ];
 }
 
-// 只接受清单里存在的编号；最多取代 3 条（防模型一次清空）
-export function parseOutdated(value, facts) {
+// 每轮最多取代几条：默认不限（0）；TOMORROW_MEMORY_OUTDATED_MAX=正整数 时可限量。
+// 旧实现硬编码 3 条（防模型一次清空），真机实测 PF-04：用户说「我不喝美式了，改喝拿铁」时，
+// 3 条测试事实被取代、真正生效的美式事实仍在，回复却像全部翻篇。安全性不靠这个数字兜：
+// 清单只含 replaceableFacts 的最近 40 条、只接受提示词里存在的编号并逐条去重，模型无法凭空造事实。
+export const OUTDATED_MAX_ENV = 'TOMORROW_MEMORY_OUTDATED_MAX';
+export function outdatedMaxOf(env = process.env) {
+  const raw = env ? env[OUTDATED_MAX_ENV] : undefined;
+  if (raw === undefined || raw === null || raw === '') return 0;
+  const limit = Number(raw);
+  return Number.isSafeInteger(limit) && limit > 0 ? limit : 0;
+}
+
+// 只接受清单里存在的编号；默认不截断（max=0），max>0 时按可配上限截断（防一次清空由部署方选择）。
+export function parseOutdated(value, facts, { max = 0 } = {}) {
   const rows = value && Array.isArray(value.outdated) ? value.outdated : [];
+  const limit = Number.isSafeInteger(max) && max > 0 ? max : 0;
   const out = [];
   for (const r of rows) {
     const m = r && typeof r.id === 'string' ? r.id.trim().match(/^m(\d{1,3})$/) : null;
     const f = m ? facts[Number(m[1]) - 1] : null;
     if (f && !out.some((x) => x.factId === f.factId)) out.push({ factId: f.factId, reason: typeof r.reason === 'string' ? r.reason.slice(0, 200) : '' });
-    if (out.length >= 3) break;
+    if (limit && out.length >= limit) break;
   }
   return out;
 }

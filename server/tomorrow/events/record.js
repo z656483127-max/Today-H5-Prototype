@@ -63,7 +63,7 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
     const previous = links.previousMemory && previousMemoryEvent(actor, text, links.previousMemory);
     const supersedes = input.supersedes || previous || link.supersedes;
     const observation = eventObservation(input, recordedAt);
-    const publish = candidatePipelineEnabled() && candidateEvent(input);
+    const publish = input.publish !== false && candidatePipelineEnabled() && candidateEvent(input);
     // A5 四哈希：新建事件 content=text（null→''）、parentContent=null、version=1、at=recorded_at 的 epoch ms。
     const eventAt = Date.parse(String(recordedAt));
     const computed = Number.isFinite(eventAt)
@@ -81,6 +81,31 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
       ...(publish ? {candidateAdmission: appended && appended.candidateAdmission} : {}) };
   } catch (error) {
     return { ok: false, code: error.code==='collect.event_conflict'?'collect.event_conflict':error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };
+  }
+}
+
+// P2 聊天/语音原文 → 事件层（infoflow「采集→判断」P0-1，agent-163 2026-12-09）：
+// 审计实测全历史 chat/voice channel 0 条——recordEvent 本身支持这两个 channel（含情绪/身体状态投影、
+// candidateEvent 派生），但没有任何生产者。本函数是唯一生产入口：聊天消息/语音笔记确认保存后 best-effort 调用。
+// sourceKey 绑定「会话+消息号」/「语音笔记 id」，同一原文重试/重放幂等（同 eventId 不重复插行）；
+// 写失败不阻断聊天（返回 {ok:false}，调用方忽略）。
+export function recordUtteranceEvent({ actor, channel = 'chat', text, messageId, conversationId = null, occurredAt } = {}) {
+  const ch = channel === 'voice' ? 'voice' : 'chat';
+  if (typeof actor !== 'string' || !actor.trim() || typeof text !== 'string' || !text.trim()
+    || typeof messageId !== 'string' || !messageId || messageId.length > 200) {
+    return { ok: false, code: 'invalid_input' };
+  }
+  const at = Number.isFinite(occurredAt) ? new Date(occurredAt).toISOString()
+    : (typeof occurredAt === 'string' && Number.isFinite(Date.parse(occurredAt)) ? new Date(Date.parse(occurredAt)).toISOString() : nowIso());
+  const sourceKey = 'utterance:' + ch + ':' + (conversationId ? String(conversationId) + ':' : '') + String(messageId);
+  try {
+    // publish:false —— 先把聊天/语音写进事件层（行为标签/维度/日状态可消费）；是否把每句聊天再派生成
+    // candidatePipeline 候选由该管线自身批次决定（默认关），不在本 P2 修复里顺带改变推送侧候选面。
+    const result = recordEvent({ actor: actor.trim(), channel: ch, text: text.trim(), occurredAt: at, recordedAt: at, sourceKey, publish: false });
+    if (!result || result.ok !== true) return { ok: false, code: (result && (result.code || result.error)) || 'event_write_failed' };
+    return { ok: true, eventId: result.eventId, channel: ch };
+  } catch {
+    return { ok: false, code: 'event_write_failed' };
   }
 }
 
