@@ -1531,5 +1531,12 @@
     "responsibility": "检查员：抽查后台任务报告事实是否有工具材料支撑，只记日志",
     "evidenceLine": 21,
     "evidence": "export async function checkReport({ report, evidence = [] }, { env = process.env, complete = null, signal } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/budget/agentTaskBudget.js",
+    "layer": 3,
+    "responsibility": "后台任务预算闸：每日准入次数+token 双上限、task.usage.tokens 对账进预算账、fileLock 多进程共账、只拦 task.run",
+    "evidenceLine": 29,
+    "evidence": "export const AGENT_TASK_BUDGET_VERSION = 1;"
   }
 ]
