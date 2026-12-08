@@ -76,8 +76,8 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_EXTRACT_MODEL' = '1'
   'TCK_DAILY_LIMIT'        = '12'
   'TOMORROW_AGENT_TASKS'   = '1'
-  'TOMORROW_PROACTIVE_SHADOW' = '0'
-  'TOMORROW_VERIFIER'       = '0'
+  'TOMORROW_PROACTIVE_SHADOW' = '1'
+  'TOMORROW_VERIFIER'       = '1'
 }
 
 # ---------------------------------------------------------------------------

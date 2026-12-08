@@ -26,14 +26,16 @@ const EXPECTED = {
   TOMORROW_EXTRACT_MODEL: '1',
   TCK_DAILY_LIMIT: '12',
   TOMORROW_AGENT_TASKS: '1',
+  TOMORROW_PROACTIVE_SHADOW: '1',
+  TOMORROW_VERIFIER: '1',
 };
 
-test('唯一清单：MANAGE_BYPASS=0、例程/租约/后台任务独立开关=1、TCK_DAILY_LIMIT=12（9 键不多不少）', () => {
+test('唯一清单：MANAGE_BYPASS=0、例程/租约/后台任务独立开关=1、TCK_DAILY_LIMIT=12（11 键不多不少）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '9 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '11 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
