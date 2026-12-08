@@ -12,7 +12,7 @@ import React from 'react';
 import * as JsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  createRenderGuard, guardReact, guardJsxRuntime, checkElement, unsafeCss, unsafeValue, scrubNode,
+  createRenderGuard, guardReact, guardJsxRuntime, checkElement, unsafeCss, unsafeValue, unsafeSrcset, scrubNode,
 } from './runtime/elementGuard.mjs';
 import { gateSource, ROOT_CLASS } from './gate.mjs';
 import { buildTckb } from './bundler.mjs';
@@ -45,6 +45,54 @@ test('S01 外发：URL 类属性 / 样式 url() / SVG paint / CSS 转义 一律�
   assert.equal(unsafeCss('@import "https://e/a.css";'), true);
   assert.equal(unsafeCss('.x{background:u\\72 l(//e)}'), true, 'CSS 十六进制转义');
   assert.equal(unsafeCss('.x{color:red}.y{fill:url(#g)}'), false);
+});
+
+// DSH xv6 2026-12-07 srcSet 残口：URL_PROPS 虽含 srcset，但旧实现只对整个字符串做 SAFE_URL 前缀检查，
+// `data:image/... 1x, https://attacker/leak 2x` 首候选安全就整体放行——后一个外链候选照样被浏览器按 DPR 拉取。
+test('S01b srcSet 多候选绕过：每个候选都要过 URL 闸（首候选 data:image + 后接外链 = 拒）', () => {
+  const bypass = 'data:image/png;base64,AAAA 1x, https://evil.example/leak.png 2x';
+  const bad = [
+    ['srcSet', bypass],
+    ['srcset', bypass],
+    ['imageSrcSet', bypass],
+    ['srcSet', 'data:image/png;base64,AAAA 1x,//evil.example/x 2x'],
+    ['srcSet', 'data:image/png;base64,AAAA 1x, /api/secret 2x'],
+    ['srcSet', 'https://evil.example/a.png 1x, data:image/png;base64,AAAA 2x'],
+    ['srcSet', 'data:image/png;base64,AAAA\t1x,\n//evil.example/x 2x'],
+  ];
+  for (const [k, v] of bad) {
+    assert.equal(unsafeValue(k, v), true, k + '=' + JSON.stringify(v));
+    assert.throws(() => checkElement('img', { [k]: v }), blocked, k + '=' + JSON.stringify(v));
+  }
+  assert.equal(unsafeSrcset(bypass), true);
+  const { J, render } = harness();
+  assert.throws(() => J.jsx('img', { srcSet: bypass }), blocked);
+  assert.throws(() => render(() => J.jsx('img', { srcSet: bypass })), blocked);
+  // 不误伤：单候选 / 多候选全为安全 data:image（含 x/w 描述符）照常
+  const ok = [
+    ['srcSet', 'data:image/png;base64,AAAA'],
+    ['srcSet', 'data:image/png;base64,AAAA 1x'],
+    ['srcSet', 'data:image/png;base64,AAAA 2.5x'],
+    ['srcSet', 'data:image/png;base64,AAAA 100w, data:image/png;base64,BBBB 200w'],
+    ['srcSet', ''],
+  ];
+  for (const [k, v] of ok) assert.equal(unsafeValue(k, v), false, k + '=' + JSON.stringify(v));
+  assert.match(render(() => J.jsx('img', { alt: '', srcSet: 'data:image/png;base64,AAAA 1x' })), /srcset="data:image\/png;base64,AAAA 1x"/i);
+  // DOM 兜底（伪造元素绕开工厂时的最后一道）：多候选 srcset 属性同样被清
+  const mk = (tag, attrs) => {
+    const el = { nodeType: 1, localName: tag, children: [],
+      attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })) };
+    el.removeAttribute = (n) => { el.attributes = el.attributes.filter((a) => a.name !== n); };
+    el.remove = () => {};
+    return el;
+  };
+  const leak = mk('img', { srcset: bypass, alt: '' });
+  const safe = mk('img', { srcset: 'data:image/png;base64,AAAA 1x', alt: '' });
+  const root = mk('div', {});
+  root.children = [leak, safe];
+  assert.equal(scrubNode(root), 1);
+  assert.deepEqual(leak.attributes.map((a) => a.name), ['alt']);
+  assert.deepEqual(safe.attributes.map((a) => a.name), ['srcset', 'alt']);
 });
 
 test('S01 工厂闸：jsx/createElement 收到外链 src / 样式 url() 即抛（旧代码放行）', () => {

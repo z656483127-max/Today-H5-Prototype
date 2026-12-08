@@ -8,6 +8,8 @@
 //        上行 StartSession(100)/TaskRequest(200,text)/FinishSession(102)/CancelSession(101)；下行 SessionStarted(150)/TTSResponse(352=音频24k PCM)/SessionFinished(152)
 // 2026-12-07 P1-5（B2/B3）：回灌部署版补丁（自读 sibling .env.local / cookie 认证 / thinking:false / Origin 白名单），
 //   MAIN_API 默认 3701→3803（内测主服务端口，3701 已无进程）。
+// 2026-12-07 N-02（DSH xv6）：session.start 全分支先鉴权——默认路由（旧客户端/无 turn_routing）此前完全匿名，
+//   可用服务端 ASR/TTS key 白嫖并触达 /api/chat；现在默认路由也走 main 会话只读鉴权，失败即关连接。
 
 // 桥可随主仓运行（Next 内置 ws）或独立部署（voice-bridge/node_modules/ws，内测 8091 形态）。
 let WS;
@@ -198,6 +200,11 @@ async function chatStream({ sessionToken, text, onDelta, signal }) {
 // ---- 浏览器会话 ----
 const sessions = new Map();
 
+// N-02（DSH xv6 安全纵深 2026-12-07）：默认路由（不带 turn_routing 的旧客户端/匿名连接）也必须先鉴权。
+// 默认路由没有 conversation_id，用主服务 main 会话做一次只读鉴权（authn 模式走 cookie，demo 模式走 x-p5-session）；
+// 校验通过才允许创建 ASR/TTS 上游，堵掉「匿名白嫖 ASR/TTS + demo 数据外泄」。
+const DEFAULT_AUTH_CONVERSATION = 'main';
+
 async function canUseConversation(token, conversationId, cookie) {
   // authn 模式下 /api/tomorrow/session 返回 403 demo.session_disabled（前端拿不到 token），
   // 此时用 WS 握手自带的同源会话 cookie 认证；demo 模式仍走 x-p5-session。（部署版补丁回灌）
@@ -258,24 +265,38 @@ export function clientProtocol(ws, req, {
     let msg; try { msg = JSON.parse(data.toString()); } catch (_) { return; }
     if (!msg || typeof msg !== 'object') return;
     switch (msg.type) {
-      case 'session.start': { // {type, session_token, mode}
+      case 'session.start': { // {type, session_token, mode, turn_routing?}
         if (!ORIGIN_OK(sess.origin)) { error('voice.origin_denied','origin not allowed'); close(); ws.close(); return; }
         if (sess.asr || sess.starting) { error('voice.session_started','语音会话已启动'); return; }
         if (msg.turn_routing != null && msg.turn_routing !== 'client') { error('voice.routing_invalid','不支持该语音路由'); return; }
         const clientRouted = msg.turn_routing === 'client';
-        sess.token = msg.session_token || '';
+        sess.token = typeof msg.session_token === 'string' ? msg.session_token : '';
+        // 鉴权先于任何 provider 连接：client 路由用真实 conversation_id 校验会话归属；
+        // 默认路由（旧客户端）没有 conversation_id，用 main 会话做一次只读会话校验。
+        // 两者都失败即关连接——不能等 ASR 终稿才发现匿名（N-02 PoC：旧代码默认路由 authorize 0 次）。
+        let conversationId = DEFAULT_AUTH_CONVERSATION;
         if (clientRouted) {
           if (typeof msg.conversation_id !== 'string' || !/^[A-Za-z0-9._-]{1,100}$/.test(msg.conversation_id)) {
             error('voice.invalid_conversation','会话编号无效'); return;
           }
-          sess.starting = true;
-          try {
-            if (!await authorize(sess.token, msg.conversation_id, sess.cookie)) { error('voice.unauthorized','语音会话认证失败'); return; }
-          } catch { error('voice.session_unavailable','暂时无法验证语音会话'); return; }
-          finally { sess.starting = false; }
-          if (sess.closed) return;
-          sess.turns = new ClientTurns();
+          conversationId = msg.conversation_id;
         }
+        sess.starting = true;
+        try {
+          if (!await authorize(sess.token, conversationId, sess.cookie)) {
+            error('voice.unauthorized','语音会话认证失败');
+            close();
+            ws.close();
+            return;
+          }
+        } catch {
+          error('voice.session_unavailable','暂时无法验证语音会话');
+          close();
+          ws.close();
+          return;
+        } finally { sess.starting = false; }
+        if (sess.closed) return;
+        if (clientRouted) sess.turns = new ClientTurns();
         const binding = clientRouted ? {conversation_id: msg.conversation_id} : {};
         function partial(type, itemId, text) {
           const turn = sess.turns?.input(itemId, true);
