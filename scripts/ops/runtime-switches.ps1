@@ -361,7 +361,9 @@ function Get-RtReleaseBanner {
   param([string]$StartupLogPath)
   if ([string]::IsNullOrWhiteSpace($StartupLogPath) -or -not (Test-Path $StartupLogPath)) { return $null }
   try {
-    $lines = @(Get-Content -Path $StartupLogPath -Tail 800 -Encoding UTF8 -ErrorAction SilentlyContinue)
+    # 整文件读取（不再只 Tail 800）：view-out.log 持续追加，运行几分钟后启动 banner 行会落出尾部窗口 → 假 FAIL。
+    # 部署入口每次重启会截断 view-out.log（Start-Process -RedirectStandardOutput），文件上限≈单次运行时长，整读可接受。
+    $lines = @(Get-Content -Path $StartupLogPath -Encoding UTF8 -ErrorAction SilentlyContinue)
     $marker = '[tomorrow-release] '
     $line = $null
     for ($i = $lines.Count - 1; $i -ge 0; $i--) {
@@ -458,7 +460,8 @@ function Test-RuntimeSwitchesEffective {
     }
 
     $logLines = @()
-    try { $logLines = @(Get-Content -Path $effectiveLog -Tail 800 -Encoding UTF8 -ErrorAction SilentlyContinue) } catch { }
+    # 整文件读取（同上：Tail 800 会在日志行数增长后漏掉启动行，造成「开关没生效」的假 FAIL）
+    try { $logLines = @(Get-Content -Path $effectiveLog -Encoding UTF8 -ErrorAction SilentlyContinue) } catch { }
     $hasLine = {
       param([string]$Needle)
       foreach ($l in $logLines) { if ($l -and $l.Contains($Needle)) { return $true } }
