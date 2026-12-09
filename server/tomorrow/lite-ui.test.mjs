@@ -25,7 +25,7 @@ test('v4 原则：简化用法不删功能——这些功能入口绝不允许�
 
 test('v4 入口都有家：页尾「更多」折叠、首次引导、每天的记录、定时任务', () => {
   assert.ok(html.includes('<script src="/tomorrow-v4.js" defer></script>'));
-  for (const k of ["'todayMore'", "'memMore'", "'factForm'", "'memSourceTabs'", "'diaries?limit=7'", "'routines'", "'PATCH', 'routines/", "'DELETE', 'routines/", "api('GET', 'skills')", 'data-v4-skills', 'v4SkillsRow']) assert.ok(v4.includes(k), '缺：' + k);
+  for (const k of ["'todayMore'", "'memMore'", "'factForm'", "'memSourceTabs'", "'diaries?limit=7'", "'routines'", "'PATCH', 'routines/", "'DELETE', 'routines/", "api('GET', 'skills')", 'data-v4-skills', 'v4SkillsRow', 'v4-res-full', '看全文']) assert.ok(v4.includes(k), '缺：' + k);
 });
 
 test('文案：候选区叫「我猜的，对吗？」、按钮「对，记下」；记忆显示把「用户」说成「你」（只改显示）', () => {

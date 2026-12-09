@@ -335,6 +335,42 @@
   }
   document.addEventListener('tomorrow:agent-tasks', function (e) { agentItems = Array.isArray(e.detail) ? e.detail : []; agentPill(); });
 
+
+  /* ---------- 8) 后台结果卡：一句结论 + 最多 3 个要点 + 来源标签，「看全文」展开原文（原文一字不删，只是先收起） ---------- */
+  function plain(x) { return String(x || '').replace(/\*\*|__|`|^#+\s*|^[-*]\s+|\[\d+\]/gm, '').replace(/\s+/g, ' ').trim(); }
+  function agentCard(msg) {
+    var bubble = msg.querySelector('.bubble');
+    if (!bubble || msg.dataset.v4Card) return;
+    var raw = bubble.textContent || '';
+    var head = /^后台任务「([^」]+)」做完了。/.exec(raw);
+    if (!head) return;
+    msg.dataset.v4Card = '1';
+    var srcAt = raw.lastIndexOf('\n来源：');
+    var body = (srcAt > 0 ? raw.slice(0, srcAt) : raw).slice(head[0].length);
+    var sources = srcAt > 0 ? raw.slice(srcAt + 4).split('\n').map(function (l) { return l.replace(/^\s*\d+\.\s*/, '').trim(); }).filter(Boolean).slice(0, 5) : [];
+    var paras = body.split(/\n\s*\n|\n-{3,}\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    var lead = plain((paras[0] || '').replace(/^\*\*[^*]{0,20}\*\*[:：]?/, '')).replace(/^(先说结论|结论|总结)[（(][^）)]*[）)]?[:：]?\s*/, '').replace(/^(先说结论|结论|总结)[:：]\s*/, '');
+    var points = [];
+    body.split('\n').forEach(function (l) {
+      var m = /^\s*(?:\*\*)?\s*(?:\d+[)）.、]|[一二三四五六][、.])\s*(.+?)(?:\*\*)?\s*$/.exec(l);
+      if (m && points.length < 3) points.push(plain(m[1]).replace(/\s*[—-]{1,2}\s*/, ' · ').slice(0, 40));
+    });
+    var card = document.createElement('div');
+    card.className = 'v4-res';
+    card.innerHTML = '<p class="v4-res-h"><span class="v4-res-ok"></span>查完了 · ' + esc(head[1]) + '</p>' +
+      (lead ? '<p class="v4-res-lead">' + esc(lead.length > 110 ? lead.slice(0, 110) + '…' : lead) + '</p>' : '') +
+      (points.length ? '<ol class="v4-res-pts">' + points.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' : '') +
+      (sources.length ? '<div class="v4-res-src">' + sources.map(function (x) { return '<span>' + esc(x.split(' · ').pop()) + '</span>'; }).join('') + '</div>' : '') +
+      '<button type="button" class="v4-res-more" aria-expanded="false">看全文</button>';
+    bubble.parentNode.insertBefore(card, bubble);
+    bubble.classList.add('v4-res-full');
+    card.querySelector('.v4-res-more').addEventListener('click', function () {
+      var open = msg.classList.toggle('v4-res-open');
+      this.textContent = open ? '收起全文' : '看全文'; this.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  function agentCards() { Array.prototype.forEach.call(document.querySelectorAll('#chatBody .msg.bot'), agentCard); }
+
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -421,7 +457,8 @@
     todayTidy(); mineTidy();
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
     var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
-    var cb = $('chatBody'); if (cb) new MutationObserver(skillEntries).observe(cb, { childList: true });
+    var cb = $('chatBody'); if (cb) new MutationObserver(function () { skillEntries(); agentCards(); }).observe(cb, { childList: true, subtree: true });
+    agentCards();
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });
     diary();
     routines();

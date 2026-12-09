@@ -155,3 +155,15 @@ html.lite #page-today .v4-quick .v4-q{border:0;border-bottom:1px solid var(--col
 html.lite #page-today .v4-quick .v4-q:last-child{border-bottom:0}
 html.lite #page-today .v4-tb-bar{border:0;background:var(--color-surface,#fff)}
 html.lite #page-today .sec-title{margin-top:28px}
+/* 后台结果卡（原文收进「看全文」，不删字） */
+.v4-res{background:var(--color-surface,#fff);border-radius:18px;padding:14px 16px;max-width:92%;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+html[data-effective="dark"] .v4-res{background:#1C1C1E}
+.v4-res-h{margin:0 0 8px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:8px}
+.v4-res-ok{width:8px;height:8px;border-radius:50%;background:#34c759;flex:none}
+.v4-res-lead{margin:0 0 10px;line-height:1.65;font-size:15px}
+.v4-res-pts{margin:0 0 10px;padding-left:20px;line-height:1.8;font-size:14px}
+.v4-res-src{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.v4-res-src span{font-size:12px;color:var(--color-ink-2);background:var(--color-fill,#F2F2F7);border-radius:999px;padding:3px 10px}
+.v4-res-more{border:0;background:transparent;color:var(--color-brand,#0a84ff);font:inherit;font-size:14px;padding:6px 0;min-height:36px}
+html.lite .msg:not(.v4-res-open) > .bubble.v4-res-full{display:none}
+.msg.v4-res-open > .bubble.v4-res-full{margin-top:8px}
