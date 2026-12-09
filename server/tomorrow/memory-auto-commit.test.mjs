@@ -172,3 +172,16 @@ test('交叉验证真机补：直写模式下「忘掉这个 / 不要写进记�
     assert.equal(listPending('ac-forget').length, 0);
   } finally { delete process.env.TOMORROW_MEMORY_AUTO_COMMIT; }
 });
+
+test('交叉验证 R1 补：落到某一天的已做完的事不直写（「周一跑了5公里」）；生日/入职这类里程碑照常', () => {
+  assert.equal(autoCommitEligible(stated('用户在2026年11月30日跑了5公里', { evidence: '周一跑了5公里。' }), '周一跑了5公里。'), false);
+  assert.equal(autoCommitEligible(stated('用户妻子的生日是12月18日'), '下周五是我老婆生日'), true);
+  assert.equal(autoCommitEligible(stated('用户于2026年3月2日入职网易', { evidence: '我3月2号入职网易了' }), '我3月2号入职网易了'), true);
+});
+
+test('交叉验证 R1 补二：没写日期但说的是某个时候做完的事（「周三跑了6公里」「昨天去了趟医院」）也不直写；「每周三打球」照常', () => {
+  assert.equal(autoCommitEligible(stated('用户周三跑了6公里', { evidence: '周三跑了6公里。' }), '周三跑了6公里。'), false);
+  assert.equal(autoCommitEligible(stated('用户去了趟医院', { evidence: '昨天去了趟医院' }), '昨天去了趟医院'), false);
+  assert.equal(autoCommitEligible(stated('用户每周三晚上打羽毛球', { evidence: '我每周三晚上打羽毛球' }), '我每周三晚上打羽毛球'), true);
+  assert.equal(autoCommitEligible(stated('用户从阿里跳槽到网易', { evidence: '我从阿里跳槽到网易了' }), '我从阿里跳槽到网易了'), true, '没有时间指向的状态变化照常');
+});

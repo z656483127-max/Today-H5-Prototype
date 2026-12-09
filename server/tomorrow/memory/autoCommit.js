@@ -16,6 +16,9 @@ const GENERALIZE = ['习惯', '经常', '总是', '频繁', '通常', '一般', 
 // 相对时间还留在事实里、又没有具体日期（「生日在下周五」）：过几天就错了，不直写（「每周三」「周五下午开会」这种习惯不算）
 const RELATIVE_TIME = /(?<!每)(?<!每个)(?:今天|明天|后天|昨天|前天|今晚|明早|明晚|这周|本周|下周|上周|这个月|下个?月|上个?月|今年|明年|去年|前年|后年)/u;
 const ABSOLUTE_DATE = /\d{4}\s*年\s*\d{1,2}\s*月|\d{4}-\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*[日号]/u; // 落到月/日才算具体日期（「2026年年会」不算；交叉验证抓到）
+const DAY_DATE = /\d{1,2}\s*月\s*\d{1,2}\s*[日号]|\d{4}-\d{1,2}-\d{1,2}/u;
+const TIME_REF = /周[一二三四五六日天]|星期[一二三四五六日天]|今天|昨天|前天|今早|今晚|昨晚|上午|下午|早上|中午|晚上|刚才|刚刚|这周|上周|上个?星期/u; // 说的是某个时候做了的事
+const MILESTONE = /生日|纪念日|出生|入职|离职|结婚|毕业|搬家|搬到|考上|升职/u;
 const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
 
 // 一条抽取结果能不能直写：必须是他说的（stated）、普通事实、关于他自己或第三方，不是问句；
@@ -35,6 +38,9 @@ export function autoCommitEligible(fact, originText = '') {
   const said = String(fact.evidence || originText || '');
   if (said && GENERALIZE.some((w) => text.includes(w) && !said.includes(w))) return false;
   // 「又…了」是这回又发生了一次（「我妈又催我结婚了」「又熬到两点」），说的是事件不是长期事实：不直写，交给待确认/夜间整理
+  // 落到某一天的已经做完的事（「周一跑了5公里」→「11月30日跑了5公里」）是一次性事件：原话/日记里有，不当长期事实直写
+  // （生日、纪念日、入职、毕业这类里程碑除外；12-09 交叉验证 R1 multi-010 抓到：直写的日期事件让「这周跑了多少」算错）
+  if ((DAY_DATE.test(text) || TIME_REF.test(said)) && /了/u.test(said) && !/每|经常|总是|一直|习惯|都会/u.test(said) && !MILESTONE.test(text)) return false;
   if (/又[^，。！？,.!?]{0,12}了/u.test(said) || /(?:这|本|上)(?:周|个?月)[^，。]{0,4}第[一二三四五六七八九十两\d]+次/u.test(said)) return false; // 「这周第三次加班」同理是在数事件
   return true;
 }
