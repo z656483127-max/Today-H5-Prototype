@@ -1,4 +1,7 @@
 #!/bin/sh
 # Install explicitly: git config core.hooksPath .githooks
+# 合并后语法门（2026-12-09 ccmeth，cc 踩坑表）：冲突标记曾直接进 HEAD（sync-demo.ps1 → PowerShell 15 errors；
+# package.json 两次冲突尾巴导致 JSON 不合法）。先跑快检（秒级）再跑全量 p5，合完别再靠肉眼。
+node scripts/ops/repo-syntax-check.mjs || exit $?
 node scripts/run-p5.cjs || exit $?
 node server/tomorrow/archtest/fiveLayers.mjs --target 40 || exit $?

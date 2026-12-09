@@ -32,6 +32,7 @@ const { generateTodayTckCards } = await import(pathToFileURL(path.join(ROOT, 'se
 const { runTckPregenTick } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'application', 'tckPregen.js')).href);
 const pregen = await import(pathToFileURL(path.join(ROOT, 'server', 'tck', 'pregenerate.mjs')).href);
 const generateRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'tck', 'generate', 'route.js')).href);
+const { usageSummary } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'usageLedger.js')).href);
 
 test.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
 
@@ -112,6 +113,78 @@ test('胶水：失败/异常 → 跳过不抛；失败不缓存，下次重试�
   assert.deepEqual(await lf([{ id: 'x', text: '素材X' }]), { x: FOUR }, '失败不缓存，下次重试成功');
   const boom = createLabelFacts({ env: ON, transport: async () => { throw new Error('down'); } });
   assert.deepEqual(await boom([{ id: 'y', text: '素材Y' }]), {}, 'transport 异常不抛');
+});
+
+// ==================== 成本可观测（2026-12-09 ccmeth，交叉验证清单-成本项） ====================
+test('成本记账：真实调用 → usageLedger 记 kind=labels（tokens/成本）；mock/无 actor/缓存命中不重复记', async () => {
+  const usageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-labels-usage-'));
+  const usagePath = path.join(usageDir, 'usage.json');
+  const envLedger = { ...ON, TOMORROW_USAGE_PATH: usagePath };
+  let calls = 0;
+  let mode = 'ok';
+  const lf = createLabelFacts({
+    env: envLedger,
+    transport: async () => {
+      calls += 1;
+      if (mode === 'mocked') return { ok: true, mocked: true, content: '{}', toolCalls: [], usage: {} };
+      return { ...canned(FOUR), usage: { prompt_tokens: 1500, completion_tokens: 100 } };
+    },
+  });
+  try {
+    // 真实调用：按 actor 记账（kind=labels，与 chat 账分开归因）
+    assert.deepEqual(await lf([{ id: 'a', text: '素材A' }], { actor: 'u-label' }), { a: FOUR });
+    assert.equal(calls, 1);
+    let s = usageSummary({ actor: 'u-label', env: envLedger });
+    assert.equal(s.ok, true);
+    assert.equal(s.byKind.labels.n, 1, '一条模型调用 = 一条 labels 账');
+    assert.equal(s.byKind.labels.inputTokens, 1500);
+    assert.equal(s.byKind.labels.outputTokens, 100);
+    assert.ok(s.byKind.labels.cost > 0, '标签成本按 token 计价');
+    assert.ok(s.totalCost > 0, '总计含标签账');
+    const raw = JSON.parse(fs.readFileSync(usagePath, 'utf8'));
+    const event = raw.actors['u-label'].events[0];
+    assert.equal(event.kind, 'labels');
+    assert.equal(event.model, 'deepseek-chat', '模型名入账，可归因');
+    assert.ok(event.cost > 0);
+    // 缓存命中：同 text 不再调模型，也不重复记账
+    await lf([{ id: 'a2', text: '素材A' }], { actor: 'u-label' });
+    assert.equal(calls, 1, '同 text 命中缓存零调用');
+    assert.equal(usageSummary({ actor: 'u-label', env: envLedger }).byKind.labels.n, 1, '缓存命中不记账');
+    // 无 actor（离线评估/直调）：不写账号账（不污染真实用户成本）
+    await lf([{ id: 'b', text: '素材B' }]);
+    assert.equal(calls, 2);
+    assert.equal(usageSummary({ actor: 'u-label', env: envLedger }).byKind.labels.n, 1, '无 actor 不记账');
+    // mock：不是真实调用，不计费
+    mode = 'mocked';
+    assert.deepEqual(await lf([{ id: 'c', text: '素材C' }], { actor: 'u-label' }), {});
+    assert.equal(usageSummary({ actor: 'u-label', env: envLedger }).byKind.labels.n, 1, 'mock 不计费');
+  } finally { fs.rmSync(usageDir, { recursive: true, force: true }); }
+});
+
+test('成本日志：有真实 usage 时 [tck.labels] 附 tokens + ledger 状态（ok/skipped/error）；无 usage 时旧字段形状不变', async () => {
+  const lines = [];
+  const orig = console.info;
+  console.info = (...args) => lines.push(args.join(' '));
+  const usageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tck-labels-log-'));
+  const envLedger = { ...ON, TOMORROW_USAGE_PATH: path.join(usageDir, 'usage.json') };
+  try {
+    const withUsage = async () => ({ ...canned(FOUR), usage: { prompt_tokens: 40, completion_tokens: 4 } });
+    const lf = createLabelFacts({ env: envLedger, transport: withUsage });
+    const payloadOf = (i) => JSON.parse(lines[i].slice('[tck.labels] '.length));
+    await lf([{ id: 'a', text: '日志素材A' }], { actor: 'u-log' });
+    assert.equal(lines.length, 1);
+    assert.equal(payloadOf(0).tokens, 44, '批内 token 汇总');
+    assert.equal(payloadOf(0).ledger, 'ok', '入账成功状态可见');
+    assert.equal(lines[0].includes('日志素材A'), false, '日志不记素材文本（隐私）');
+    // 无 actor：有真实 token 但未入账 → ledger=skipped（不伪装成功）
+    await lf([{ id: 'b', text: '日志素材B' }]);
+    assert.equal(payloadOf(1).tokens, 44);
+    assert.equal(payloadOf(1).ledger, 'skipped');
+    // 无 usage（mock 风格回执）：tokens/ledger 字段不出现，保持既有日志形状（清单受管化时定的字段不变）
+    const plain = createLabelFacts({ env: ON, transport: async () => canned(FOUR), now: () => 0 });
+    await plain([{ id: 'c', text: '日志素材C' }], { actor: 'u-log' });
+    assert.deepEqual(payloadOf(2), { enabled: true, need: 1, ok: 1, failed: 0, ms: 0 });
+  } finally { console.info = orig; fs.rmSync(usageDir, { recursive: true, force: true }); }
 });
 
 // ==================== 生成路由注入 ====================

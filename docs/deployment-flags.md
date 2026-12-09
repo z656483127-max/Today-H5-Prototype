@@ -112,9 +112,12 @@ REAL_OBSERVATION_ENABLED=1
 
 ## 模型标签成本（LABEL_PRODUCER_ENABLED）
 
-- **不接 `runJob`/预算闸**：标签生产者是旁路（`server/tck/labelFacts.mjs` → `produceLabels` → `lib/llm.js complete`），
-  不经过 `agentTaskBudget`（该预算只覆盖 task.run / verify.check / proactive.shadow / memory.maintain），也不写 `usageLedger`
-  （`recordUsage` 当前只在 chat turn 调用）→ **成本只能靠上限治理**。
+- **旁路（不接 runJob/预算闸）+ 成本账（2026-12-09 ccmeth 补）**：标签生产者是旁路（`server/tck/labelFacts.mjs` → `produceLabels` → `lib/llm.js complete`），
+  不经过 `agentTaskBudget`（该预算只覆盖 task.run / verify.check / proactive.shadow / memory.maintain）；但**每条真实模型调用的 token/成本
+  都写 `usageLedger`（kind=`labels`）**：按账号记 input/output tokens 与成本（mock 不计、缓存命中不计、无账号的离线评估不记；
+  解析失败但已拿到回执的调用照记——失败调用的 token 也是成本）。成本可查：`GET /api/tomorrow/usage` 的 `byKind.labels`
+  （该键只在有标签账时出现，无标签账时响应与旧版逐字节一致，billing.test 冻结）；单批日志 `[tck.labels]` 在有真实 token 时附
+  `tokens` 与 `ledger`（ok/error/skipped）。**只是可观测，不是硬闸**——硬闸仍靠下列上限。
 - **硬上限**：每卡最多 `LABEL_MODEL_MAX_FACTS=20` 条素材；整批截止 `LABEL_DEADLINE_MS=8000`（过点不再发起新调用）；
   并发 4；进程内按文本哈希缓存（`LABEL_FACTS_CACHE_MAX=2000`，只缓存成功）；素材生成次数受 `TCK_DAILY_LIMIT`（内测 12/日/账号）+
   预生成早晚各一次（07/17 窗口）约束。
@@ -122,8 +125,8 @@ REAL_OBSERVATION_ENABLED=1
   按 DeepSeek 公开价目量级估算（缓存未命中 ↔ 命中）：单条 ≈ **$0.00024–0.00054**；一次生成 ≤20 条 ≈ **≤$0.005–0.011**；
   单账号正常使用（预生成早晚 2 次）≈ **~$0.01–0.02/日**，最坏（12 次生成/日打满）≈ **≤$0.13/日**。内测 5 账号量级 = 每天几美分到几十美分，不是大额；
   但**没有预算硬闸**，若出现生成风暴（如手工反复触发）只能靠 `TCK_DAILY_LIMIT` 兜。实测明细：`C:\todaycap\batch1-switches\evidence\label-producer-real.json`（本线验证机）。
-- **建议（未在本批实施）**：① 给标签调用传 `thinking:false` 或 `maxTokens` 上限（省推理 tokens）；
-  ② 把标签用量写入 `usageLedger`（kind 例如 `labels`）便于成本可见；③ 需要时再接入统一预算闸。
+- **建议（未在本批实施）**：① 给标签调用传 `thinking:false` 或 `maxTokens` 上限（省推理 tokens；需真模型测评确认不会因截断丢标签/JSON 不合法）；
+  ② 需要时把 `usageLedger` 的 labels 账接统一预算闸（当前只做可观测，不是硬闸）或做告警阈值。
 - **关掉成本归零**：`LABEL_PRODUCER_ENABLED=0` + 重启 = 零模型调用（与不设等价），规则标签路径逐字不变。
 
 ## 今天卡片补信息源（2026-12-08 INF-03）
