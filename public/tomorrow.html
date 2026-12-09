@@ -2318,7 +2318,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         </div>
       </div>
       <section class="card tb-empty" id="todayBatchesError" hidden>
-        <h3>批次流暂时打不开</h3>
+        <h3>今天的内容暂时没取到</h3>
         <p id="todayBatchesErrorText">连不上服务，请检查网络后重试。</p>
         <button class="btn btn-primary" type="button" id="todayBatchesRetry">重试</button>
       </section>
@@ -2526,7 +2526,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <div class="card">
       <h3 style="font-size:var(--text-base);margin-bottom:4px">不再提</h3>
       <div id="tabooList"></div>
-      <p class="small" id="tabooEmpty" hidden style="margin-top:10px">暂无禁忌。你从记忆移入、或在对话里说“别再提”的条目会出现在这里。</p>
+      <p class="small" id="tabooEmpty" hidden style="margin-top:10px">还没有。在对话里说“这个别再提了”，我就记在这里，以后不再主动说起。</p>
     </div>
   </section>
 
@@ -7530,7 +7530,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var response = j[1] === E.cards
         ? apiSend("GET", E.cards).then(function(r){ return r.ok || (r.data && r.data.code === "suppression.storage_error") ? r.data : null; })
         : TomorrowAPI.get(j[1]);
-      return response.then(function(d){
+      var pg = document.getElementById(j[0]); if(pg && !pg.dataset.loaded){ pg.classList.add("v4-loading"); } /* 弱网：首次拉取中不显示「没有任务/记忆」这种假空状态 */
+      return response.then(function(d){ if(pg){ pg.classList.remove("v4-loading"); pg.dataset.loaded = "1"; }
         if(j[1] === E.cards && d && d.code === "suppression.storage_error"){
           applyFeedCards([], null); S.judge = null; renderToday();
           mainFallbackMark(j[0], true, "无法核对屏蔽规则，暂不展示卡片。请稍后刷新。");
@@ -9632,7 +9633,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     save(); renderToday(); renderDims();
     goTab("chat");
     scrollDrawer();
-    showToast(obName ? "记下了，" + obName + "——有事直接跟我说" : "都记下了，有事直接跟我说");
+    showToast(obName ? "记下了，" + obName + "——有事直接跟我说" : (obIdentity || obFocus) ? "都记下了，有事直接跟我说" : "好，有事随时找我"); /* 「先逛逛」什么都没填时不说「都记下了」 */
   }
   $("#obSkipAll").addEventListener("click", function(){
     /* 在第 3 步整段退出也算跳过这一步：同样给默认组合，不进空白 */

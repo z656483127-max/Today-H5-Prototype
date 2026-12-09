@@ -58,6 +58,10 @@ async function open(b, acc) {
   let rt = (await p.api('GET', 'routines')).j.items.find((x) => x.title === title)
   ok('UI 新建定时任务 → 后端存在且时间表正确', rt && rt.schedule.type === 'weekly' && rt.schedule.days.join() === '3' && rt.schedule.at === '07:45', rt && rt.scheduleText);
   ok('UI 行显示后端 scheduleText（每周三）', rt && (await p.locator('#v4Routines').textContent()).includes(rt.scheduleText));
+  if (!(await p.locator('#v4Routines details[open]').count())) await p.locator('#v4Routines summary').click();
+  await p.fill('#v4Routines input[name=title]', title); await p.selectOption('#v4Routines select', 'w3'); await p.fill('#v4Routines input[name=at]', '07:45');
+  await p.click('#v4Routines .btn-primary'); await p.waitForTimeout(1200);
+  ok('同名同时间重复添加被拦下（后端仍只有 1 条）', (await p.api('GET', 'routines')).j.items.filter((x) => x.title === title).length === 1);
   await p.locator('[data-rt-toggle="' + rt.id + '"]').click(); await p.waitForTimeout(1500);
   rt = (await p.api('GET', 'routines')).j.items.find((x) => x.title === title);
   ok('UI 暂停 → 后端 enabled=false', rt && rt.enabled === false);

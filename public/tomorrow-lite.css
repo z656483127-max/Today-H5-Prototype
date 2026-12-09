@@ -167,3 +167,39 @@ html[data-effective="dark"] .v4-res{background:#1C1C1E}
 .v4-res-more{border:0;background:transparent;color:var(--color-brand,#0a84ff);font:inherit;font-size:14px;padding:6px 0;min-height:36px}
 html.lite .msg:not(.v4-res-open) > .bubble.v4-res-full{display:none}
 .msg.v4-res-open > .bubble.v4-res-full{margin-top:8px}
+/* 弱网首次加载：空状态先不出现，换成轻骨架（避免老用户看到「还没有任务/记忆」吓一跳） */
+html.lite .page.v4-loading .empty-note{visibility:hidden;position:relative}
+html.lite .page.v4-loading .empty-note::after{content:"";visibility:visible;position:absolute;left:0;right:0;top:0;height:64px;border-radius:16px;background:linear-gradient(90deg,var(--color-fill,#F2F2F7) 25%,rgba(0,0,0,.02) 50%,var(--color-fill,#F2F2F7) 75%);background-size:200% 100%;animation:v4shim 1.2s linear infinite}
+@keyframes v4shim{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){html.lite .page.v4-loading .empty-note::after{animation:none}}
+/* 拉取失败时空状态不说「还没有」，说实话：暂时没取到 */
+html.lite .page:has([id^="mainFallback_"]) .empty-note{font-size:0}
+html.lite .page:has([id^="mainFallback_"]) .empty-note::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
+html.lite .page:has([id^="mainFallback_"]) #tabooEmpty{font-size:0}
+html.lite .page:has([id^="mainFallback_"]) #tabooEmpty::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
+
+/* ===== 全局统一（#15）：按钮三级延伸到任务页；圆角 / 间距同级同样式 ===== */
+/* 任务卡：「完成」是唯一主动作（浅品牌底），延后 / 改时间 / 取消 / 查看退为文字按钮 */
+html.lite #taskList .task-act{border-color:transparent;background:transparent;color:var(--color-ink-2);min-height:36px;padding:0 10px;font-weight:500}
+html.lite #taskList .task-act[data-task-act="done"],
+html.lite #taskList .task-act[data-task-act="restore"]{background:var(--color-brand-weak,rgba(10,132,255,.1));color:var(--color-brand-ink,#0a6fd6)}
+html.lite #taskList .task-act:active{background:var(--color-fill,#F2F2F7)}
+html.lite #taskList .task-quick{gap:4px;margin-left:-6px}
+/* 卡片圆角统一 18；页内分组间距统一 */
+html.lite .page .card,
+html.lite #taskList .task-card,
+html.lite .v4-rt,
+html.lite .proactive-card{border-radius:18px}
+html.lite .page .sec-title{font-size:17px;font-weight:600;letter-spacing:0}
+/* 今天页「刷新」从孤零零的胶囊改成问候行右侧的轻文字 */
+html.lite #page-today .tck-head{display:flex;justify-content:flex-end;margin:-6px 0 4px}
+html.lite #page-today .tck-head .tck-refresh{border:0;background:transparent;color:var(--color-ink-2);font-size:13px;min-height:32px}
+/* 触控：所有可点的文字按钮至少 32px 高、按下有反馈（手机操作习惯） */
+html.lite button{-webkit-tap-highlight-color:transparent}
+html.lite .v4-link:active,html.lite .v4-res-more:active{opacity:.6}
+/* 定时任务行：暂停 / 删除退为文字按钮，删除用警示色 */
+html.lite .v4-rt-row .btn{background:transparent;border-color:transparent;color:var(--color-ink-2);padding:0 8px}
+html.lite .v4-rt-row [data-rt-del]{color:#d93025}
+/* 一屏只一个主按钮：「我注意到」的「展开看看」降为浅品牌底（卡片自己的主按钮才是实心） */
+html.lite .proactive-card .pc-btn:not(.pc-ghost){background:var(--color-brand-weak,rgba(10,132,255,.1));color:var(--color-brand-ink,#0a6fd6);box-shadow:none}
+html.lite .proactive-card .pc-ghost{border-color:transparent;background:transparent;color:var(--color-ink-2)}

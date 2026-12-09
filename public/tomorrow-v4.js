@@ -238,7 +238,8 @@
       row.appendChild(d);
     });
     var qs = $('v4Quick');
-    var empty = tb ? slots === 0 : true;
+    var sk = $('todayBatchesSkeleton'), errBox = $('todayBatchesError');
+    var empty = tb ? slots === 0 && !(sk && !sk.hidden) && !(errBox && !errBox.hidden) && !page.classList.contains('v4-loading') : true; // 还在加载 / 出错时不放起步项（老用户会误以为自己什么都没有）
     if (empty && !qs) {
       qs = document.createElement('div');
       qs.id = 'v4Quick'; qs.className = 'v4-quick';
@@ -373,6 +374,7 @@
 
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  var lastRoutines = [];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   /* 例程时间表按业务时区（与 scheduleText 同一口径，见页面 Asia/Shanghai）解读；手机在别的时区也不错位 */
@@ -404,6 +406,7 @@
     }
     api('GET', 'routines').then(function (r) {
       var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      lastRoutines = items;
       /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
@@ -442,6 +445,8 @@
     else if (rep === 'once') schedule = { type: 'once', at: at, date: f.date.value };
     else schedule = { type: 'weekly', at: at, days: [Number(rep.slice(1))] };
     $('v4Routines').dataset.open = '1';
+    var same = (lastRoutines || []).filter(function (x) { return x.title === f.title.value.trim() && JSON.stringify(x.schedule) === JSON.stringify(schedule); })[0];
+    if (same) { toast('已经有一个一样的了'); return; } // 防手滑重复添加
     var btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
     api('POST', 'routines', { title: f.title.value.trim(), schedule: schedule }).then(function (r) {
       toast(r.ok ? '已添加，到点提醒你' : ((r.data && r.data.message) || '没成功，稍后再试'));
@@ -456,6 +461,7 @@
     skillEntries();
     todayTidy(); mineTidy();
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
+    ['todayBatchesSkeleton', 'todayBatchesError', 'page-today'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
     var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { skillEntries(); agentCards(); }).observe(cb, { childList: true, subtree: true });
     agentCards();
