@@ -1,16 +1,26 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
+<<<<<<< HEAD
   Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 25 个运行态开关。
+=======
+  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 19 个运行态开关。
+>>>>>>> feat/batch2-capability
 
 .DESCRIPTION
   背景：TCK_CARD / TCK_PREGEN / QA_CARD_V2 / MANAGE_BYPASS / ROUTINES_TICK /
   TASK_REAPER_TICK / TOMORROW_EXTRACT_MODEL / TCK_DAILY_LIMIT / TOMORROW_AGENT_TASKS /
   TOMORROW_PROACTIVE_SHADOW / TOMORROW_VERIFIER / TOMORROW_RELATION_EXTRACT /
+<<<<<<< HEAD
   TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES / PUSH_JUDGE_DRYRUN /
   LABEL_PRODUCER_ENABLED / CARD_SCHEMA_V2 / FEED_BATCHES / REAL_MODEL_ENABLED /
   TOMORROW_AUTHN_ENABLED / TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK / TOMORROW_AUTHN_ALLOW_HTTP_LAN /
   TOMORROW_ASR_ENABLED / TOMORROW_TTS_ENABLED 这 25 个开关
+=======
+  TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS /
+  TCK_SOURCE_VOICENOTES / PUSH_JUDGE_DRYRUN / TASK_RETRY_BACKOFF /
+  TOMORROW_PROMPT_PREFIX_CACHE / REAL_OBSERVATION_ENABLED 这 19 个开关
+>>>>>>> feat/batch2-capability
   此前只存在于"人工启动 3803 的那个父 shell"的 env 或手工操作里：repo 部署脚本与 watchdog 都不注入，
   于是重启 / 换环境即回退（TCK 接口回 404、预生成停摆、QA v2 消失、后台任务开关回关……）。
   2026-12-09 清单受管化：LABEL_PRODUCER_ENABLED（部署单附 C 第 4 步）与盘点报告的 8 个
@@ -22,7 +32,11 @@
     - scripts/ops/sync-demo.ps1               发布 / 重启入口
     - C:\todaycap\beta-watch\watch3803.ps1    崩溃自动拉起入口（部署侧补丁，见 checklist ⑥）
   清单值来源优先级：部署 demo .env.local > 主仓 .env.local > runtime-switches.json 固化默认值。
+<<<<<<< HEAD
   .env.local 里只读取这 25 个键；日志与产物也只写这 25 个键的值（不涉及任何密钥）。
+=======
+  .env.local 里只读取这 19 个键；日志与产物也只写这 19 个键的值（不涉及任何密钥）。
+>>>>>>> feat/batch2-capability
 
   单独运行（运维排查 / 验收）：
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -ResolveOnly
@@ -66,6 +80,7 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #   观察期默认开，只记录不投递；**观察期结束开关** = 改 0 + 重启，真推路径原样保留）。
 # 2026-12-09 KG-01 追加：TOMORROW_RELATION_EXTRACT=1 —— B3 图谱自动生长的「写」闸（记忆维护同一次调用顺带抽
 #   「名字+关系叫法」写关系图）；代码默认 0，内测由本清单显式开；回滚 = 改 0 + 重启（只是不再新增边，已有边不删）。
+<<<<<<< HEAD
 # 2026-12-09 清单受管化（batch-1）追加 9 键：
 #   ① LABEL_PRODUCER_ENABLED=1 —— TCK 素材四轴模型标签（部署单附 C 第 4 步；只补规则 unknown 轴、最多 20 条/卡、
 #      8s 截止、失败不阻塞生成；回滚 = 改 0 + 重启 = 零模型调用，规则标签路径逐字不变）。
@@ -74,59 +89,71 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #      TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK / TOMORROW_AUTHN_ALLOW_HTTP_LAN / TOMORROW_ASR_ENABLED /
 #      TOMORROW_TTS_ENABLED = 1。注意 AUTHN_ALLOW_HTTP_* 是内测实例 HTTP/LAN 登录的安全放宽，
 #      生产 HTTPS 部署必须覆盖为 0（本文件是内测口径，不得随仓库默认带到生产）。
+=======
+# 2026-12-09 批次2（能力开启评估）：①TCK_SOURCE_CALENDAR/RELATIONS/VOICENOTES 由 0 改 1（补信息源三源上线，
+#   只读本地存储、单源失败不拖垮整体；关回 0 = 与既有 3 源逐字一致）；②新增 TASK_RETRY_BACKOFF=1（只改失败
+#   重排时机；默认关 = 立即重排逐字不变）、TOMORROW_PROMPT_PREFIX_CACHE=1（只多 prompt.cache 观察事件）、
+#   REAL_OBSERVATION_ENABLED=1（真实天气/RSS 外呼门禁；失败显式降级）。清单 16→19 键。
+>>>>>>> feat/batch2-capability
 $script:RuntimeSwitchKeys = @(
-  'TCK_CARD',
-  'TCK_PREGEN',
-  'QA_CARD_V2',
+  'CARD_SCHEMA_V2',
+  'FEED_BATCHES',
+  'LABEL_PRODUCER_ENABLED',
   'MANAGE_BYPASS',
+  'PUSH_JUDGE_DRYRUN',
+  'QA_CARD_V2',
+  'REAL_MODEL_ENABLED',
+  'REAL_OBSERVATION_ENABLED',
   'ROUTINES_TICK',
   'TASK_REAPER_TICK',
-  'TOMORROW_EXTRACT_MODEL',
+  'TASK_RETRY_BACKOFF',
+  'TCK_CARD',
   'TCK_DAILY_LIMIT',
-  'TOMORROW_AGENT_TASKS',
-  'TOMORROW_PROACTIVE_SHADOW',
-  'TOMORROW_VERIFIER',
-  'TOMORROW_RELATION_EXTRACT',
+  'TCK_PREGEN',
   'TCK_SOURCE_CALENDAR',
   'TCK_SOURCE_RELATIONS',
   'TCK_SOURCE_VOICENOTES',
-  'PUSH_JUDGE_DRYRUN',
-  'LABEL_PRODUCER_ENABLED',
-  'CARD_SCHEMA_V2',
-  'FEED_BATCHES',
-  'REAL_MODEL_ENABLED',
-  'TOMORROW_AUTHN_ENABLED',
-  'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK',
-  'TOMORROW_AUTHN_ALLOW_HTTP_LAN',
+  'TOMORROW_AGENT_TASKS',
   'TOMORROW_ASR_ENABLED',
-  'TOMORROW_TTS_ENABLED'
+  'TOMORROW_AUTHN_ALLOW_HTTP_LAN',
+  'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK',
+  'TOMORROW_AUTHN_ENABLED',
+  'TOMORROW_EXTRACT_MODEL',
+  'TOMORROW_PROACTIVE_SHADOW',
+  'TOMORROW_PROMPT_PREFIX_CACHE',
+  'TOMORROW_RELATION_EXTRACT',
+  'TOMORROW_TTS_ENABLED',
+  'TOMORROW_VERIFIER'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
-  'TCK_CARD'               = '1'
-  'TCK_PREGEN'             = '1'
-  'QA_CARD_V2'             = '1'
-  'MANAGE_BYPASS'          = '0'
-  'ROUTINES_TICK'          = '1'
-  'TASK_REAPER_TICK'       = '1'
-  'TOMORROW_EXTRACT_MODEL' = '1'
-  'TCK_DAILY_LIMIT'        = '12'
-  'TOMORROW_AGENT_TASKS'   = '1'
-  'TOMORROW_PROACTIVE_SHADOW' = '1'
-  'TOMORROW_VERIFIER'       = '1'
-  'TOMORROW_RELATION_EXTRACT' = '1'
-  'TCK_SOURCE_CALENDAR'     = '0'
-  'TCK_SOURCE_RELATIONS'    = '0'
-  'TCK_SOURCE_VOICENOTES'   = '0'
-  'PUSH_JUDGE_DRYRUN'       = '1'
-  'LABEL_PRODUCER_ENABLED'  = '1'
-  'CARD_SCHEMA_V2'          = '1'
-  'FEED_BATCHES'            = '1'
-  'REAL_MODEL_ENABLED'      = '1'
-  'TOMORROW_AUTHN_ENABLED'  = '1'
-  'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK' = '1'
+  'CARD_SCHEMA_V2' = '1'
+  'FEED_BATCHES' = '1'
+  'LABEL_PRODUCER_ENABLED' = '1'
+  'MANAGE_BYPASS' = '0'
+  'PUSH_JUDGE_DRYRUN' = '1'
+  'QA_CARD_V2' = '1'
+  'REAL_MODEL_ENABLED' = '1'
+  'REAL_OBSERVATION_ENABLED' = '1'
+  'ROUTINES_TICK' = '1'
+  'TASK_REAPER_TICK' = '1'
+  'TASK_RETRY_BACKOFF' = '1'
+  'TCK_CARD' = '1'
+  'TCK_DAILY_LIMIT' = '12'
+  'TCK_PREGEN' = '1'
+  'TCK_SOURCE_CALENDAR' = '1'
+  'TCK_SOURCE_RELATIONS' = '1'
+  'TCK_SOURCE_VOICENOTES' = '1'
+  'TOMORROW_AGENT_TASKS' = '1'
+  'TOMORROW_ASR_ENABLED' = '1'
   'TOMORROW_AUTHN_ALLOW_HTTP_LAN' = '1'
-  'TOMORROW_ASR_ENABLED'    = '1'
-  'TOMORROW_TTS_ENABLED'    = '1'
+  'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK' = '1'
+  'TOMORROW_AUTHN_ENABLED' = '1'
+  'TOMORROW_EXTRACT_MODEL' = '1'
+  'TOMORROW_PROACTIVE_SHADOW' = '1'
+  'TOMORROW_PROMPT_PREFIX_CACHE' = '1'
+  'TOMORROW_RELATION_EXTRACT' = '1'
+  'TOMORROW_TTS_ENABLED' = '1'
+  'TOMORROW_VERIFIER' = '1'
 }
 
 # ---------------------------------------------------------------------------

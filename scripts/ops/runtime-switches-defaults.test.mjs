@@ -24,47 +24,42 @@ const read = (...parts) => fs.readFileSync(path.join(ROOT, ...parts), 'utf8');
 
 // 内测口径的唯一开关值表（改值 = 改清单 + 本测试 + 文档，三处一起）
 const EXPECTED = {
-  TCK_CARD: '1',
-  TCK_PREGEN: '1',
-  QA_CARD_V2: '1',
-  MANAGE_BYPASS: '0',
-  ROUTINES_TICK: '1',
-  TASK_REAPER_TICK: '1',
-  TOMORROW_EXTRACT_MODEL: '1',
-  TCK_DAILY_LIMIT: '12',
-  TOMORROW_AGENT_TASKS: '1',
-  TOMORROW_PROACTIVE_SHADOW: '1',
-  TOMORROW_VERIFIER: '1',
-  // KG-01（2026-12-09）：图谱关系抽取「写」闸——B3 自动生长此前只靠父进程继承，重启即回退；进清单显式开。
-  TOMORROW_RELATION_EXTRACT: '1',
-  // INF-03（2026-12-08）：今天卡片补信息源三键——默认关保持（0），但必须进唯一清单，运维才开得出来。
-  TCK_SOURCE_CALENDAR: '0',
-  TCK_SOURCE_RELATIONS: '0',
-  TCK_SOURCE_VOICENOTES: '0',
-  // INF-06（2026-12-08）：推送接 L1 判断层观察期——默认开（1=只记录不投递）。
-  // **观察期结束开关 = 本键改 0**（真推路径原样保留）；结束口径见 docs/plan/内测开关值-20261207.md §11。
-  PUSH_JUDGE_DRYRUN: '1',
-  // ---- 2026-12-09 清单受管化（batch-1）：① LABEL_PRODUCER（部署单附 C 第 4 步）+ 8 个现网已开 feature-flag ----
-  // ① 模型标签生产者：代码默认 0（rule 路径逐字不变）；内测第 4 步显式 1（holdout 31/32、v4 三指标达标）。
-  LABEL_PRODUCER_ENABLED: '1',
-  // ② 盘点报告「清单外线上已开 8 个」：此前只靠 demo .env.local，-Check 不覆盖；纳入清单后每条重启路径显式注入并可审计。
-  //    注意 TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK/LAN 是内测实例 HTTP/LAN 登录的安全放宽——生产 HTTPS 部署必须覆盖为 0。
   CARD_SCHEMA_V2: '1',
   FEED_BATCHES: '1',
+  LABEL_PRODUCER_ENABLED: '1',
+  MANAGE_BYPASS: '0',
+  PUSH_JUDGE_DRYRUN: '1',
+  QA_CARD_V2: '1',
   REAL_MODEL_ENABLED: '1',
-  TOMORROW_AUTHN_ENABLED: '1',
-  TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK: '1',
-  TOMORROW_AUTHN_ALLOW_HTTP_LAN: '1',
+  REAL_OBSERVATION_ENABLED: '1',
+  ROUTINES_TICK: '1',
+  TASK_REAPER_TICK: '1',
+  TASK_RETRY_BACKOFF: '1',
+  TCK_CARD: '1',
+  TCK_DAILY_LIMIT: '12',
+  TCK_PREGEN: '1',
+  TCK_SOURCE_CALENDAR: '1',
+  TCK_SOURCE_RELATIONS: '1',
+  TCK_SOURCE_VOICENOTES: '1',
+  TOMORROW_AGENT_TASKS: '1',
   TOMORROW_ASR_ENABLED: '1',
+  TOMORROW_AUTHN_ALLOW_HTTP_LAN: '1',
+  TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK: '1',
+  TOMORROW_AUTHN_ENABLED: '1',
+  TOMORROW_EXTRACT_MODEL: '1',
+  TOMORROW_PROACTIVE_SHADOW: '1',
+  TOMORROW_PROMPT_PREFIX_CACHE: '1',
+  TOMORROW_RELATION_EXTRACT: '1',
   TOMORROW_TTS_ENABLED: '1',
+  TOMORROW_VERIFIER: '1',
 };
 
-test('唯一清单：25 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取/模型标签=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开、8 个现网已开 feature-flag=1）', () => {
+test('唯一清单：28 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取=1、TCK_DAILY_LIMIT=12、三源内测开、观察期默认开、批次2 三键=1）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '25 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '28 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
@@ -100,23 +95,24 @@ test('部署脚本单源接入清单，且不再内置弱固定 GUARDIAN_TOKEN�
 // ---- INF-03（2026-12-08）：今天卡片补信息源三键（calendar/relations/voiceNotes）可运维 ----
 // 背景：三源默认关是代码既定行为（sources/index.mjs 的 EXTRA_SOURCES 过滤），但 env-registry 的
 // TCK_SOURCE_ 前缀族描述只列连接器 ID、不列这三个名字，且唯一运行态开关清单里没有它们 → 运维按
-// registry 开不出来（audit full-audit-①②线 C-04）。修复口径：前缀族描述写清三个名字 + 进唯一清单默认 0
-// + .env.example/运维值表可查；默认关保持不变（开关全关 sourceRuns 与既有 3 源逐字一致由
-// extra-sources.test.mjs 锁）。注意：env-registry 登记门对"登记无陈旧项"要求源码以字面量/可解析
-// 动态键出现，三键走 env[sourceFlag(...)] 前缀族（不是逐字面量），所以只加前缀族描述、不再逐键
-// 复登一遍（否则同一名字被前缀族+单列双重登记，且单列条目会被陈旧项门判红）。
-test('INF-03 三源开关可运维：env-registry 前缀族写明三名字 + 唯一清单默认 0 + 代码同口径', async () => {
+// registry 开不出来（audit full-audit-①②线 C-04）。INF-03 修复口径：前缀族描述写清三个名字 + 进唯一清单
+// + .env.example/运维值表可查。2026-12-09 批次2：实现/测评已过，内测由清单显式开 1（0→1），回滚 = 改 0 重启
+// 回到"与既有 3 源逐字一致"的冻结口径（extra-sources.test.mjs 锁开/关两态）。注意：env-registry 登记门对
+// "登记无陈旧项"要求源码以字面量/可解析动态键出现，三键走 env[sourceFlag(...)] 前缀族（不是逐字面量），
+// 所以只加前缀族描述、不再逐键复登一遍（否则同一名字被前缀族+单列双重登记，且单列条目会被陈旧项门判红）。
+test('INF-03 三源开关可运维：env-registry 前缀族写明三名字 + 唯一清单内测开 1 + 代码同口径', async () => {
   const registry = JSON.parse(read('docs', 'env-registry.json'));
   const names = ['TCK_SOURCE_CALENDAR', 'TCK_SOURCE_RELATIONS', 'TCK_SOURCE_VOICENOTES'];
   const pattern = registry.patterns.find((p) => p.prefix === 'TCK_SOURCE_');
   assert.ok(pattern, 'TCK_SOURCE_ 前缀族必须在 env-registry patterns 登记');
   assert.equal(pattern.category, 'feature-flag');
-  assert.equal(pattern.default, '0');
+  assert.equal(pattern.default, '0', '代码默认关（=0 与未设置等价）');
   for (const name of names) {
     assert.match(pattern.description, new RegExp(name), '前缀族描述必须写清 ' + name + '（运维按 registry 才开得出来）');
-    assert.equal(EXPECTED[name], '0', name + ' 唯一清单值也必须是默认关');
-    assert.equal(JSON.parse(read('scripts', 'ops', 'runtime-switches.json')).switches[name], '0');
-    assert.match(read('.env.example'), new RegExp('^' + name + '=0$', 'm'), '.env.example 必须给出 ' + name + ' 默认关');
+    assert.equal(EXPECTED[name], '1', name + ' 唯一清单内测值已开（2026-12-09 批次2）');
+    assert.equal(JSON.parse(read('scripts', 'ops', 'runtime-switches.json')).switches[name], '1');
+    // .env.example 保留代码默认关（0），内测由受管清单注入 1（与 TOMORROW_RELATION_EXTRACT 同口径）。
+    assert.match(read('.env.example'), new RegExp('^' + name + '=0$', 'm'), '.env.example 必须给出 ' + name + ' 代码默认关');
   }
   // 代码同口径（默认关；=1 才追加，且是 EXTRA 源而非基线 3 源）
   const { sourcesFor, EXTRA_SOURCES } = await import('../../server/tck/sources/index.mjs');
@@ -129,6 +125,50 @@ test('INF-03 三源开关可运维：env-registry 前缀族写明三名字 + 唯
   }
   const plan = read('docs', 'plan', '内测开关值-20261207.md');
   assert.match(plan, /TCK_SOURCE_CALENDAR/, '运维值表必须写三源开关的开/关方法');
+});
+
+// ---- 2026-12-09 批次2（能力开启评估）：受管清单 16→19 键 ----
+// 三个新键都是"代码默认 0、内测受管清单显式开 1"；风险已逐项评估（见交付记录），回滚均为改 0 + 重启：
+//   TASK_RETRY_BACKOFF         只改失败重排时机（taskWorker.computeBackoffMs；写类/对账类不重试语义不变）
+//   TOMORROW_PROMPT_PREFIX_CACHE 只多发 prompt.cache 观察事件（reply.js；不改请求形状/usage/记账）
+//   REAL_OBSERVATION_ENABLED   真实天气/RSS 外呼门禁（lib/sources.js gate；失败显式降级不伪造数据）
+test('批次2 新增三键：清单=1、代码默认仍 0、兜底一致、文档可查、开启语义成立', async () => {
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  const ps1 = read('scripts', 'ops', 'runtime-switches.ps1');
+  const block = /\$script:RuntimeSwitchBuiltinDefaults = \[ordered\]@\{([\s\S]*?)\n\}/.exec(ps1);
+  assert.ok(block, '内置兜底块必须存在');
+  assert.match(read('scripts', 'ops', 'runtime-switches.ps1'), /'TASK_RETRY_BACKOFF'/);
+  for (const key of ['TASK_RETRY_BACKOFF', 'TOMORROW_PROMPT_PREFIX_CACHE', 'REAL_OBSERVATION_ENABLED']) {
+    assert.equal(manifest.switches[key], '1', key + ' 内测清单必须显式开');
+    assert.match(block[1], new RegExp("'" + key + "'\\s*=\\s*'1'"), key + ' ps1 兜底值必须与清单一致');
+    assert.match(read('.env.example'), new RegExp('^' + key + '=0$', 'm'), key + ' .env.example 必须给代码默认关');
+    const registry = JSON.parse(read('docs', 'env-registry.json'));
+    const entry = registry.vars.find((v) => v.name === key);
+    assert.ok(entry, key + ' 必须已在 env-registry 登记');
+    assert.equal(entry.category, 'feature-flag');
+    assert.equal(entry.default, '0', key + ' 代码默认关');
+  }
+  // 文档可查：deployment-flags 写值/回滚；运维值表有批次2 追加节。
+  const deployFlags = read('docs', 'deployment-flags.md');
+  for (const key of ['TASK_RETRY_BACKOFF', 'TOMORROW_PROMPT_PREFIX_CACHE', 'REAL_OBSERVATION_ENABLED']) {
+    assert.match(deployFlags, new RegExp(key), 'deployment-flags 必须写 ' + key);
+  }
+  assert.match(read('docs', 'plan', '内测开关值-20261207.md'), /批次2/, '运维值表必须有批次2 追加节');
+
+  // 开启语义（代码读口）：
+  // 1) TASK_RETRY_BACKOFF：runOne 读 env === '1'（默认关）；纯函数退避序列可验证。
+  const { computeBackoffMs } = await import('../../server/tomorrow/taskWorker.js');
+  assert.deepEqual([1, 2, 3].map((n) => computeBackoffMs(n, { baseMs: 1000, capMs: 60000, random: () => 1 })), [1000, 2000, 4000]);
+  // 2) TOMORROW_PROMPT_PREFIX_CACHE：只读观察——prefix tracker 产出前缀/尾巴计划（不改消息）。
+  const { createPromptPrefixTracker } = await import('../../lib/llm.js');
+  const tracker = createPromptPrefixTracker();
+  tracker.observe([{ role: 'system', content: 's' }, { role: 'user', content: 'u' }]);
+  const plan = tracker.observe([{ role: 'system', content: 's' }, { role: 'user', content: 'u' }, { role: 'assistant', content: 'a' }]);
+  assert.equal(plan.reused, true);
+  // 3) REAL_OBSERVATION_ENABLED：门禁开 = 真实观察能力放行（gate 只看本键；失败是取数层显式降级）。
+  const { gate, CAP } = await import('../../server/ports/capability.js');
+  assert.equal(gate(CAP.REAL_OBSERVATION, { REAL_OBSERVATION_ENABLED: '1' }).ok, true);
+  assert.equal(gate(CAP.REAL_OBSERVATION, {}).ok, false);
 });
 
 // ---- INF-06（2026-12-08）：推送观察期（PUSH_JUDGE_DRYRUN）设计意图确认 + 观察期结束开关可运维 ----
@@ -186,7 +226,7 @@ test('KG-01 图谱关系抽取开关受管：清单=1、兜底一致、代码仍
   assert.match(plan, /2026-12-09 KG-01/, '运维值表必须有 KG-01 追加节');
   const checklist = read('docs', 'plan', 'TCK-DEPLOY-CHECKLIST-20261207.md');
   assert.match(checklist, /TOMORROW_RELATION_EXTRACT/, '部署单 ⑥ 固化清单必须列此键');
-  assert.match(checklist, /25 键/, '部署单键数口径必须与唯一清单一致（25 键）');
+  assert.match(checklist, /19 键/, '部署单键数口径必须与唯一清单一致（19 键）');
 
   // 代码口径不变：仍只认 === '1'（清单注入 1 = 开；代码默认关；回滚改 0 即停新增边）
   const admission = read('server', 'tomorrow', 'chat', 'admission.js');
