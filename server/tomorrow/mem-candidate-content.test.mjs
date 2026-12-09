@@ -31,8 +31,8 @@ test('候选列表显示具体内容：每条候选 = text 摘要 + 类别 + 来
   assert.match(block, /class="txt" title="' \+ esc\(c\.text\) \+ '">' \+ esc\(exSummary\(c\.text\)\)/, '.txt 必须显示 text 摘要、title 给全文');
   assert.match(block, /class="cat">类别：' \+ esc\(exCategory\(c\)\)/, '.cat 必须显示类别');
   assert.match(block, /来源：' \+ esc\(c\.source/, '.src 必须显示来源');
-  // 列表仍挂在「这些要记住吗」确认区（已有列表 → 确认已有并补具体内容）
-  assert.ok(html.includes('这些要记住吗'), '记忆页必须保留「这些要记住吗」候选区标题');
+  // 列表仍挂在确认区；12-10 傻瓜版起标题改为「我猜的，对吗？」（直写开着后这里只剩推断）
+  assert.ok(html.includes('我猜的，对吗？'), '记忆页必须保留候选区标题「我猜的，对吗？」');
   assert.ok(html.includes('id="extractList"'), '候选列表容器 extractList 必须存在');
 });
 

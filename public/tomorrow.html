@@ -65,6 +65,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>(function(){ try { if (localStorage.getItem('tm-lite') !== '0') document.documentElement.classList.add('lite'); } catch (e) { document.documentElement.classList.add('lite'); } })();</script><link rel="stylesheet" href="/tomorrow-lite.css"><!-- 傻瓜版收口（12-10）：见 tomorrow-lite.css -->
 <script src="./card-v2-renderer.js"></script><script src="./relation-label-ui.js"></script>
     <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），
@@ -2511,7 +2512,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <div id="memSourceTabs" class="av-chips" style="margin:8px 4px" role="group" aria-label="按来源看记忆"></div>
     <div id="conflictBox"></div>
     <div class="card">
-      <h3 style="font-size:var(--text-base);margin-bottom:4px">事实记忆</h3>
+      <h3 style="font-size:var(--text-base);margin-bottom:4px">记着的事</h3>
       <div id="factList"></div>
       <form class="inline-form" id="factForm">
         <input class="mini-input" id="factInput" type="text" placeholder="记一条新事实，一句话就行" aria-label="新事实内容" autocomplete="off">
@@ -2523,7 +2524,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       <div data-prefs></div>
     </div>
     <div class="card">
-      <h3 style="font-size:var(--text-base);margin-bottom:4px">禁提 · 禁忌区</h3>
+      <h3 style="font-size:var(--text-base);margin-bottom:4px">不再提</h3>
       <div id="tabooList"></div>
       <p class="small" id="tabooEmpty" hidden style="margin-top:10px">暂无禁忌。你从记忆移入、或在对话里说“别再提”的条目会出现在这里。</p>
     </div>
@@ -2736,7 +2737,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         <img src="/assets/ob-2239d67fc50e0d4b.png" alt="">
       </span>
     </button>
-    <span class="presence" style="display:flex"><span class="dotp" aria-hidden="true"></span><span id="chatStatus">在场 · 你说话我都在</span></span>
+    <span class="presence is-idle" style="display:flex"><span class="dotp" aria-hidden="true"></span><span id="chatStatus">在场 · 你说话我都在</span></span>
     <button class="icon-btn hero-voice-btn" type="button" data-voice-open aria-label="开始语音对话">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.25a2 2 0 0 1 2.1-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.9Z"/></svg>
     </button>
@@ -4660,7 +4661,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var mn = $("#taskMutedNote");
     if(mn){
       var muted = S.tasks.filter(function(t){ return t.disp.key === "muted"; }).length;
-      mn.textContent = muted ? (muted + " 项已不再提，不出现在这里；在记忆页「不再提」里能恢复。") : "没有被不再提的任务。";
+      mn.textContent = muted ? (muted + " 项已不再提，不出现在这里；在记忆页「不再提」里能恢复。") : "";
+      if(mn.parentNode){ mn.parentNode.hidden = !muted; } /* 傻瓜版：没有就不说 */
     }
     renderWorkbar();
   }
@@ -5206,6 +5208,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     mask.addEventListener("click", function(e){ if(e.target === mask && !save.disabled){ mask.remove(); } });
     document.body.appendChild(mask);
   }
+  function youText(t){ return String(t == null ? "" : t).replace(/用户的/g, "你的").replace(/用户/g, "你"); } /* 傻瓜版：存的是「用户…」，显示成「你…」（只改显示） */
   function renderFacts(){
     var list = $("#factList"); if(!list){ return; }
     list.innerHTML = "";
@@ -5225,7 +5228,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     shown.forEach(function(f){
       var item = document.createElement("div");
       item.className = "mem-item"; if(f.remote){ item.setAttribute("data-fact-id", f.id); }
-      item.innerHTML = '<p class="txt">' + esc(f.text) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
+      item.innerHTML = '<p class="txt">' + esc(youText(f.text)) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
         '<p class="src">来源：' + esc(f.source) + '</p>' +
         '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
         '<div class="row"><button class="btn btn-ghost" type="button" data-fix>更正</button>' +
@@ -7725,7 +7728,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* 顶部状态即形象状态：先应答 ≠ 已完成（对话语法） */
   var chatStatus = $("#chatStatus");
   var STATUS_IDLE = "在场 · 你说话我都在";
-  function setStatus(t){ if(chatStatus){ chatStatus.textContent = t; } }
+  function setStatus(t){ if(chatStatus){ chatStatus.textContent = t; if(chatStatus.parentNode && chatStatus.parentNode.classList){ chatStatus.parentNode.classList.toggle("is-idle", t === STATUS_IDLE); } } } /* 傻瓜版：闲着时不显示「在场 · …」，在想/在说时才出现 */
   /* 发送键：空时弱化；流式时变停止键 */
   var sendBtn = $("#sendBtn"), composerInput = $("#composerInput");
   sendBtn.addEventListener("click", ensureAudioUnlocked); /* iOS：点发送的手势栈内解锁音频（"打字也朗读"用） */
@@ -12419,7 +12422,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   var memBadgeRevision = 0;
   function paintMemTabBadge(n){ $$("[data-mem-badge]").forEach(function(b){ b.hidden = !(n > 0); b.textContent = n > 0 ? (n > 99 ? "99+" : String(n)) : ""; b.title = n > 0 ? (n + " 条记忆候选待确认，点开记忆页看具体内容") : ""; b.setAttribute("aria-label", n > 0 ? (n + " 条记忆候选待确认") : "记忆"); }); }
   function refreshMemTabBadge(){ if(!apiOn()){ return; } var v = ++memBadgeRevision; apiSend("GET", "/api/tomorrow/extract?limit=100").then(function(res){ if(v !== memBadgeRevision){ return; } var items = res && res.ok && res.data && Array.isArray(res.data.items) ? res.data.items : null; if(!items){ return; } S.extractCount = items.length; paintMemTabBadge(items.length); }).catch(function(){}); }
-  function exSummary(t){ t = String(t == null ? '' : t); return t.length > 60 ? t.slice(0, 60) + '…' : t; } function exCategory(c){ var t = c && c.type === 'taboo' ? '禁忌' : '事实'; var d = c && c.domain ? ({work:'工作',life:'生活',health:'健康',projects:'项目',people:'人物',tools:'工具'}[c.domain] || String(c.domain)) : ''; return d ? t + ' · ' + d : t; }
+  function exSummary(t){ t = String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); return t.length > 60 ? t.slice(0, 60) + '…' : t; } function exCategory(c){ var t = c && c.type === 'taboo' ? '禁忌' : '事实'; var d = c && c.domain ? ({work:'工作',life:'生活',health:'健康',projects:'项目',people:'人物',tools:'工具'}[c.domain] || String(c.domain)) : ''; return d ? t + ' · ' + d : t; }
   function renderExtract() {
     var box = document.getElementById('extractList'), empty = document.getElementById('extractEmpty');
     if (!box) return;
@@ -12445,7 +12448,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         return '<div class="mem-item" data-ex="' + esc(c.id) + '" data-ex-subject="' + esc(c.subject || 'self') + '" data-ex-text="' + esc(c.text) + '"' + (c.at ? ' data-ex-at="' + esc(c.at) + '"' : '') + '>' +
           '<label class="ex-check"><input type="checkbox" data-ex-select="' + esc(c.id) + '" aria-label="选择这条候选">' +
           '<span class="ex-txt"><span class="txt" title="' + esc(c.text) + '">' + esc(exSummary(c.text)) + '</span><span class="cat">类别：' + esc(exCategory(c)) + '</span><span class="src">来源：' + esc(c.source || '未记录') + (c.certainty === 'inferred' ? ' · 我猜的' : '') + '</span></span></label>' +
-          '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">确认，进记忆</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
+          '<div class="row"><button class="btn btn-primary" type="button" data-ex-confirm="' + esc(c.id) + '">对，记下</button><button class="btn btn-quiet" type="button" data-ex-dismiss="' + esc(c.id) + '">不对</button></div></div>';
       }).join('');
       extractBatchState();
       busyExtractIds.forEach(syncExtractButtons);
@@ -13021,7 +13024,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function mountAll() {
     if (!document.getElementById('extractList')) {
       var ex = document.createElement('div');
-      ex.innerHTML = '<div class="card" style="margin-bottom:14px"><h3 style="font-size:var(--text-base);margin-bottom:4px">这些要记住吗</h3><div id="extractList"></div><p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有需要确认的记忆。聊着聊着，我会把值得记住的挑出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p></div>';
+      ex.innerHTML = '<div class="card" style="margin-bottom:14px"><h3 style="font-size:var(--text-base);margin-bottom:4px">我猜的，对吗？</h3><div id="extractList"></div><p class="small" id="extractEmpty" hidden style="margin-top:10px">还没有需要确认的记忆。聊着聊着，我会把值得记住的挑出来放这里，你点一下确认才进记忆；不对就点「不对」，不进记忆。</p></div>';
       var fAnchor = document.getElementById('factList');
       if (fAnchor) { var fc = fAnchor.closest('.card'); if (fc) fc.parentNode.insertBefore(ex.firstChild, fc); }
     }

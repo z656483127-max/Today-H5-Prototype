@@ -3,7 +3,8 @@
 // 新旧前端并排看、改完自查、给 DSH/用户看效果都用它；不进门禁。
 //
 // 用法（先起本地服务：P5_SESSION_SECRET=<随机> STORE_DATA_DIR=<临时目录> TOMORROW_DEMO_SESSION=1 PORT=3530 node server.js）：
-//   node scripts/dev/ui-shot.mjs <路径...> [--base=http://127.0.0.1:3530] [--out=<目录>] [--only=phone|desktop] [--dark] [--full] [--wait=1500]
+//   node scripts/dev/ui-shot.mjs <路径...> [--base=http://127.0.0.1:3530] [--out=<目录>] [--only=phone|desktop] [--dark] [--full] [--wait=1500] [--login=账号:密码]
+//   --login：账号模式（TOMORROW_AUTHN_ENABLED=1，和线上一样）先登录再截；不给就用演示会话
 //   例：node scripts/dev/ui-shot.mjs /tomorrow.html /today --out=/tmp/shots --dark
 // 产出：<out>/<路径名>-<phone|desktop>-<light|dark>.png + <out>/report.json（每张图的控制台报错、失败请求、页面标题）
 // 依赖：Playwright（云端环境已预装；本机没有就 npx playwright install chromium，或只在云端跑）。
@@ -32,8 +33,9 @@ const SCHEMES = flag('dark') ? ['light', 'dark'] : ['light'];
 let chromium;
 try { ({ chromium } = require('playwright')); } catch { console.error('没有 Playwright：本机先 npx playwright install chromium，或在云端环境跑'); process.exit(2); }
 
+const login = opt('login', '');
 let token = '';
-try {
+if (!login) try {
   const r = await fetch(base + '/api/tomorrow/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   token = (await r.json()).token || '';
 } catch { /* 没有演示会话就以未登录状态截（会被重定向到登录页，照样截下来） */ }
@@ -49,6 +51,11 @@ for (const p of paths) {
         try { localStorage.setItem('tm-onboarded._', '1'); localStorage.setItem('tm-onboarded.demo-operator', '1'); } catch { /* 隐私模式 */ }
       });
       if (token) await ctx.setExtraHTTPHeaders({ 'x-p5-session': token });
+      if (login) {
+        const [account, ...rest] = login.split(':');
+        const r = await ctx.request.post(base + '/api/auth/login/password', { headers: { 'content-type': 'application/json', 'x-requested-with': 'fetch', origin: base }, data: { account, password: rest.join(':'), remember: true } });
+        if (!r.ok()) { console.error('登录失败：' + r.status() + ' ' + (await r.text()).slice(0, 200)); process.exit(1); }
+      }
       const page = await ctx.newPage();
       const errors = [];
       const failed = [];

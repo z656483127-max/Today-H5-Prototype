@@ -347,6 +347,7 @@
     "server/tomorrow/kernel-scheduler.test.mjs",
     "server/tomorrow/legacy-global-owner-gate.test.mjs",
     "server/tomorrow/legacyReply.test.mjs",
+    "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",
     "server/tomorrow/manage-impl.test.mjs",

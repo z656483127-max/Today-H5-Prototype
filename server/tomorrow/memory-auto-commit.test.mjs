@@ -185,3 +185,14 @@ test('交叉验证 R1 补二：没写日期但说的是某个时候做完的事�
   assert.equal(autoCommitEligible(stated('用户每周三晚上打羽毛球', { evidence: '我每周三晚上打羽毛球' }), '我每周三晚上打羽毛球'), true);
   assert.equal(autoCommitEligible(stated('用户从阿里跳槽到网易', { evidence: '我从阿里跳槽到网易了' }), '我从阿里跳槽到网易了'), true, '没有时间指向的状态变化照常');
 });
+
+test('演示数据补：落到某一天的安排（不是里程碑）不当记忆直写——归任务', () => {
+  assert.equal(autoCommitEligible(stated('2026年12月11日周五晚上七点，用户与老同学吃饭'), '周五晚上七点跟老同学吃饭，帮我记一下'), false);
+  assert.equal(autoCommitEligible(stated('王丽的生日是12月18日'), '下周五12月18号是她生日'), true);
+});
+
+test('演示补二：「提醒我…」模板既不直写也不进待确认（它是任务）；「今年上三年级」照常直写', () => {
+  const r = splitForCommit([stated('明天下午三点给客户发方案', { source: '对话抽取（待确认）· 模板「提醒我」' })], '提醒我明天下午三点给客户发方案');
+  assert.deepEqual([r.commit.length, r.pending.length], [0, 0]);
+  assert.equal(autoCommitEligible(stated('用户的女儿小米今年上三年级'), '我女儿小米今年上三年级'), true);
+});

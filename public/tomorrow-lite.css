@@ -1,0 +1,68 @@
+/* public/tomorrow-lite.css —— 傻瓜版（12-10 展示前轻量化，对齐 Today 的简洁程度；风格不变，只收用法）。
+   html.lite 时生效（tomorrow.html 头部一行脚本默认加上；localStorage.setItem('tm-lite','0') 刷新即恢复全量界面）。
+   只做隐藏与收口，不删功能和数据。依据：docs/plan/UI-DESIGN-v3-设计师视角-20261209.md（v3.2）。 */
+/* —— 对话：去掉说明行、每条消息的名字/「你」/赞踩、闲时的「在场 · …」、气泡上的候选标签 —— */
+html.lite .composer-note{display:none !important}
+html.lite #chatBody .msg.bot .who{display:none !important}
+html.lite #emotionCue{display:none !important} /* 「平静 · 20%」这类情绪读数不给用户看 */
+html.lite #chatBody .msg.user > .meta{display:none !important}
+html.lite #chatBody .fb-row{display:none !important}
+html.lite .chat-head .presence.is-idle{display:none !important}
+html.lite [data-mem-tag]{display:none !important}
+html.lite #chatBody .gate-note{display:none !important}
+/* —— 今天：只留问候 + 最多 3 张卡（AI 卡优先；没有 AI 卡时才显示任务批次）—— */
+html.lite #page-today > *:not(.page-topbar):not(.hero):not(#tckToday):not(#todayBatches):not(style):not(script){display:none !important}
+html.lite #page-today .hero-presence,
+html.lite #page-today #capacityTag,
+html.lite #page-today #heroLede{display:none !important}
+html.lite #page-today .tck-head{display:none !important}
+html.lite #tckToday .tck-card ~ .tck-card ~ .tck-card ~ .tck-card{display:none !important}
+html.lite #tckToday .tck-card-actions .tck-mini-btn:nth-child(n+4){display:none !important}
+html.lite #page-today:has(#tckToday .tck-card) #todayBatches{display:none !important}
+html.lite #todayBatches .tb-meta,
+html.lite #todayBatches .tb-disclaimer,
+html.lite #todayBatches .tb-ask-wrap,
+html.lite #todayBatches .tb-slot :is(div,section,p):has(> .card-v2-evidence-title){display:none !important}
+html.lite #todayBatches .tb-group ~ .tb-group ~ .tb-group ~ .tb-group,
+html.lite #todayBatches .tb-slot ~ .tb-slot ~ .tb-slot ~ .tb-slot{display:none !important}
+/* —— 记忆：去掉计数条 / 来源切换 / 手动输入 / 偏好（在「我的」里）；待确认只在有「我猜的」时出现；条目点开才露操作 —— */
+html.lite #page-memory > .strip,
+html.lite #memSourceTabs,
+html.lite #factForm,
+html.lite #page-memory .card:has(.pref-row),
+html.lite #extractBatchBar{display:none !important}
+html.lite #page-memory .card:has(#extractList):not(:has(#extractList .mem-item)){display:none !important}
+html.lite #extractList .mem-item .cat,
+html.lite #extractList .mem-item .src{display:none !important}
+html.lite #factList .mem-item .decl,
+html.lite #factList .mem-item .src,
+html.lite #factList .mem-item .cap,
+html.lite #factList .mem-item[data-n6-refresh] .row > .btn:last-child:not([data-fix]):not([data-move]){display:none !important}
+html.lite #factList .mem-item:not(.open) .row{display:none !important}
+html.lite #summaryBox .src{display:none !important}
+html.lite [data-mem-badge]{display:none !important}
+/* —— 我的：每项只留一行；演示/开发向的入口和空着的「认识我」先收起 —— */
+html.lite .mine-row .sub,
+html.lite #page-mine .profile .ds{display:none !important}
+html.lite #collectSourcesOpen,
+html.lite #healthOpen{display:none !important}
+html.lite #page-mine h2.sec-title:has(+ .card #dimList),
+html.lite #page-mine .card:has(#dimList),
+html.lite #page-mine h2.sec-title:has(+ #calCard),
+html.lite #calCard{display:none !important}
+/* —— 任务：没有「不再提醒」的任务时那行说明不显示 —— */
+/* —— 全局：顶部「今天涉及：…」一行收起 —— */
+html.lite #relationLine{display:none !important}
+/* —— 抽屉：只留对话 / 五个页面 / 身边的人；动态、照见、全景、点子、资源库、云端守护先收起（功能都在，tm-lite=0 可见）—— */
+html.lite .drawer-item[data-dsub="activity"],
+html.lite .drawer-item[data-dsub="insight"],
+html.lite .drawer-item[data-dsub="system"],
+html.lite .drawer-item[data-dsub="ideas"],
+html.lite .drawer-item[data-dsub="library"],
+html.lite .drawer-item[data-dsub="guardian"],
+html.lite .sb-item[data-nav="activity"],
+html.lite .sb-item[data-nav="insight"],
+html.lite .sb-item[data-nav="system"]{display:none !important}
+/* —— 任务卡：执行/处置状态标签收起（失败的照常显示）；今天页任务批次卡只留「有用 / 不感兴趣」—— */
+html.lite #taskList .axes .tag:not(.tag-fail){display:none !important}
+html.lite #todayBatches .card-v2-feedback-btn:nth-of-type(n+3){display:none !important}
