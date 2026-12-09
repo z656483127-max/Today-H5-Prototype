@@ -74,3 +74,19 @@ html.lite .draft-card:has(.plan-yes) .plan-status{display:none !important}
 .v4-rt-form .btn{margin-left:auto}
 /* ① 噪音：今天页问候下的说明句（「压下的在下面留痕」是系统话） */
 html.lite #page-today #heroLede{display:none !important}
+/* 我能帮你做：底部抽屉 */
+.v4-sheet-wrap{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,0);pointer-events:none;transition:background .2s}
+.v4-sheet-wrap.show{background:rgba(0,0,0,.32);pointer-events:auto}
+.v4-sheet{position:absolute;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--color-bg,#fff);border-radius:22px 22px 0 0;
+  padding:8px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .24s ease}
+.v4-sheet-wrap.show .v4-sheet{transform:none}
+@media (prefers-reduced-motion:reduce){.v4-sheet,.v4-sheet-wrap{transition:none}}
+.v4-sheet-h{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:17px;position:sticky;top:-8px;background:inherit}
+.v4-x{width:40px;height:40px;border:0;background:transparent;font-size:24px;color:var(--color-ink-2)}
+.v4-sk-g{margin:14px 0 6px;color:var(--color-ink-2);font-size:13px}
+.v4-sk{display:block;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:1px solid var(--color-line);border-radius:14px;background:transparent;color:inherit;font:inherit}
+.v4-sk b{display:block;font-size:15px}
+.v4-sk span{display:block;margin-top:2px;color:var(--color-ink-2);font-size:13px;line-height:1.5}
+.v4-muted{color:var(--color-ink-2);font-size:13px;text-align:center;margin:12px 0 4px}
+/* ① 噪音：今天页批次「更新于 … · 共 N 张卡片」读数 */
+html.lite #todayBatches .tb-meta{display:none !important}

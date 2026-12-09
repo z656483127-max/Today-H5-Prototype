@@ -3,6 +3,7 @@
  *  1) 今天 / 记忆：次要区块收进页尾「更多」折叠（节点整体搬移，id 与事件不变）。
  *  2) 首次引导沿用现有三步引导；「我注意到」主动卡保持第一层。
  *  3) 今天的记录（日记 GET /api/tomorrow/diaries）：今天页第一层。
+ *  5) 我能帮你做（技能 GET /api/tomorrow/skills）：对话快捷提问里一颗「我还能做什么」+「我的」一行；点技能 → 把开头句填进输入框（不替他发）。
  *  4) 定时任务（例程 /api/tomorrow/routines）：任务页顶部一行 + 新建 / 开关 / 删除。
  * 零依赖；鉴权同 tomorrow-export.js（账号模式 cookie，demo 模式 x-p5-session）。
  */
@@ -125,6 +126,64 @@
     });
   }
 
+
+  /* ---------- 5) 我能帮你做 ---------- */
+  var skillsCache = null;
+  function starter(sk) {
+    var ex = (sk.examples && sk.examples[0]) || '';
+    var cut = ex.search(/[：:]/);
+    if (cut > 0) return ex.slice(0, cut + 1);
+    return ex || ('帮我' + sk.name);
+  }
+  function openSkills() {
+    var wrap = $('v4Skills');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'v4Skills'; wrap.className = 'v4-sheet-wrap';
+      wrap.innerHTML = '<div class="v4-sheet" role="dialog" aria-label="我能帮你做"><div class="v4-sheet-h"><b>我能帮你做</b><button type="button" class="v4-x" aria-label="关闭">×</button></div><div class="v4-sheet-b">加载中…</div></div>';
+      document.body.appendChild(wrap);
+      wrap.addEventListener('click', function (e) {
+        if (e.target === wrap || e.target.closest('.v4-x')) { wrap.classList.remove('show'); return; }
+        var b = e.target.closest('[data-skill]'); if (!b) return;
+        var sk = (skillsCache || []).filter(function (x) { return x.id === b.dataset.skill; })[0]; if (!sk) return;
+        wrap.classList.remove('show');
+        var tab = document.querySelector('[data-tab="chat"]'); if (tab) tab.click();
+        var input = $('composerInput');
+        if (input) { input.value = starter(sk); input.dispatchEvent(new Event('input', { bubbles: true })); input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch (e2) {} }
+      });
+    }
+    requestAnimationFrame(function () { wrap.classList.add('show'); });
+    var body = wrap.querySelector('.v4-sheet-b');
+    (skillsCache ? Promise.resolve(skillsCache) : api('GET', 'skills').then(function (r) {
+      skillsCache = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items.filter(function (x) { return x.enabled !== false; }) : null;
+      return skillsCache;
+    })).then(function (items) {
+      if (!items || !items.length) { body.innerHTML = '<p class="v4-muted">暂时没取到，稍后再试。你也可以直接跟我说想做什么。</p>'; return; }
+      var groups = {};
+      items.forEach(function (x) { (groups[x.category || '其他'] = groups[x.category || '其他'] || []).push(x); });
+      body.innerHTML = Object.keys(groups).map(function (g) {
+        return '<p class="v4-sk-g">' + esc(g) + '</p>' + groups[g].map(function (x) {
+          return '<button type="button" class="v4-sk" data-skill="' + esc(x.id) + '"><b>' + esc(x.name) + '</b><span>' + esc(String(x.description || '').split(/[。：]/)[0].replace(/用户/g, '你')) + '</span></button>';
+        }).join('');
+      }).join('') + '<p class="v4-muted">点一下，我把开头写好，你接着说就行。</p>';
+    });
+  }
+  function skillEntries() {
+    Array.prototype.forEach.call(document.querySelectorAll('#chatBody .chips'), function (c) {
+      if (c.querySelector('[data-v4-skills]')) return;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.setAttribute('data-v4-skills', '1'); b.textContent = '我还能做什么';
+      c.appendChild(b);
+    });
+    var more = $('mineMore');
+    if (more && !$('v4SkillsRow')) {
+      var row = document.createElement('button');
+      row.type = 'button'; row.className = 'mine-row'; row.id = 'v4SkillsRow'; row.setAttribute('data-v4-skills', '1');
+      row.innerHTML = '<span class="t">我能帮你做</span>' + (more.querySelector('svg.chev') ? more.querySelector('svg.chev').outerHTML : '');
+      more.parentNode.insertBefore(row, more);
+    }
+  }
+
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   function routines() {
@@ -180,6 +239,9 @@
   function start() {
     foldPages();
     keepProactive();
+    skillEntries();
+    var cb = $('chatBody'); if (cb) new MutationObserver(skillEntries).observe(cb, { childList: true });
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });
     diary();
     routines();
     document.addEventListener('click', function (e) {
