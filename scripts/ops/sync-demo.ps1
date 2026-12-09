@@ -15,7 +15,7 @@
 #   运行时依赖（POST /api/tomorrow/tck/generate 时 bundler 现场 require），同步不复制
 #   node_modules，不在 demo 侧安装会 build 绿但生成 502（静默坑）。
 #
-# D-P0（2026-12-07 开关固化）：重启前用 scripts/ops/runtime-switches.ps1 的唯一开关清单（15 键）
+# D-P0（2026-12-07 开关固化）：重启前用 scripts/ops/runtime-switches.ps1 的唯一开关清单（19 键）
 #   显式注入 env（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/ROUTINES_TICK/
 #   TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT/TOMORROW_AGENT_TASKS），重启后跑开关校验；
 #   校验失败 = 脚本 exit 1（不再"重启完就当成功"）。见 checklist ⑥。

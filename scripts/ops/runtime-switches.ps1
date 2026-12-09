@@ -1,14 +1,15 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 16 个运行态开关。
+  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 19 个运行态开关。
 
 .DESCRIPTION
   背景：TCK_CARD / TCK_PREGEN / QA_CARD_V2 / MANAGE_BYPASS / ROUTINES_TICK /
   TASK_REAPER_TICK / TOMORROW_EXTRACT_MODEL / TCK_DAILY_LIMIT / TOMORROW_AGENT_TASKS /
   TOMORROW_PROACTIVE_SHADOW / TOMORROW_VERIFIER / TOMORROW_RELATION_EXTRACT /
   TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS /
-  TCK_SOURCE_VOICENOTES / PUSH_JUDGE_DRYRUN 这 16 个开关
+  TCK_SOURCE_VOICENOTES / PUSH_JUDGE_DRYRUN / TASK_RETRY_BACKOFF /
+  TOMORROW_PROMPT_PREFIX_CACHE / REAL_OBSERVATION_ENABLED 这 19 个开关
   此前只存在于"人工启动 3803 的那个父 shell"的 env 或手工操作里：repo 部署脚本与 watchdog 都不注入，
   于是重启 / 换环境即回退（TCK 接口回 404、预生成停摆、QA v2 消失、后台任务开关回关……）。
 
@@ -17,7 +18,7 @@
     - scripts/ops/sync-demo.ps1               发布 / 重启入口
     - C:\todaycap\beta-watch\watch3803.ps1    崩溃自动拉起入口（部署侧补丁，见 checklist ⑥）
   清单值来源优先级：部署 demo .env.local > 主仓 .env.local > runtime-switches.json 固化默认值。
-  .env.local 里只读取这 16 个键；日志与产物也只写这 16 个键的值（不涉及任何密钥）。
+  .env.local 里只读取这 19 个键；日志与产物也只写这 19 个键的值（不涉及任何密钥）。
 
   单独运行（运维排查 / 验收）：
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -ResolveOnly
@@ -61,6 +62,10 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #   观察期默认开，只记录不投递；**观察期结束开关** = 改 0 + 重启，真推路径原样保留）。
 # 2026-12-09 KG-01 追加：TOMORROW_RELATION_EXTRACT=1 —— B3 图谱自动生长的「写」闸（记忆维护同一次调用顺带抽
 #   「名字+关系叫法」写关系图）；代码默认 0，内测由本清单显式开；回滚 = 改 0 + 重启（只是不再新增边，已有边不删）。
+# 2026-12-09 批次2（能力开启评估）：①TCK_SOURCE_CALENDAR/RELATIONS/VOICENOTES 由 0 改 1（补信息源三源上线，
+#   只读本地存储、单源失败不拖垮整体；关回 0 = 与既有 3 源逐字一致）；②新增 TASK_RETRY_BACKOFF=1（只改失败
+#   重排时机；默认关 = 立即重排逐字不变）、TOMORROW_PROMPT_PREFIX_CACHE=1（只多 prompt.cache 观察事件）、
+#   REAL_OBSERVATION_ENABLED=1（真实天气/RSS 外呼门禁；失败显式降级）。清单 16→19 键。
 $script:RuntimeSwitchKeys = @(
   'TCK_CARD',
   'TCK_PREGEN',
@@ -77,7 +82,10 @@ $script:RuntimeSwitchKeys = @(
   'TCK_SOURCE_CALENDAR',
   'TCK_SOURCE_RELATIONS',
   'TCK_SOURCE_VOICENOTES',
-  'PUSH_JUDGE_DRYRUN'
+  'PUSH_JUDGE_DRYRUN',
+  'TASK_RETRY_BACKOFF',
+  'TOMORROW_PROMPT_PREFIX_CACHE',
+  'REAL_OBSERVATION_ENABLED'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_CARD'               = '1'
@@ -92,10 +100,13 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_PROACTIVE_SHADOW' = '1'
   'TOMORROW_VERIFIER'       = '1'
   'TOMORROW_RELATION_EXTRACT' = '1'
-  'TCK_SOURCE_CALENDAR'     = '0'
-  'TCK_SOURCE_RELATIONS'    = '0'
-  'TCK_SOURCE_VOICENOTES'   = '0'
+  'TCK_SOURCE_CALENDAR'     = '1'
+  'TCK_SOURCE_RELATIONS'    = '1'
+  'TCK_SOURCE_VOICENOTES'   = '1'
   'PUSH_JUDGE_DRYRUN'       = '1'
+  'TASK_RETRY_BACKOFF'      = '1'
+  'TOMORROW_PROMPT_PREFIX_CACHE' = '1'
+  'REAL_OBSERVATION_ENABLED' = '1'
 }
 
 # ---------------------------------------------------------------------------
