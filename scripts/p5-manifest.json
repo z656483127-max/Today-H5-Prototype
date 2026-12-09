@@ -510,7 +510,7 @@
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
     "scripts/ops/repo-syntax.test.mjs": "1e30d90cc96af81aefe8d1fe2108853a54de709a5b0b12d12a42a7cc39a306b7",
-    "scripts/ops/runtime-switches-defaults.test.mjs": "29766e79cd88afec16c9bd01d5e6bb661278bca97d58dd4df4a443c8667e3c7f",
+    "scripts/ops/runtime-switches-defaults.test.mjs": "ed033385c0acce294580e2b95ba519024c04f1488954aeb30e5e3945523f3f77",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/p5-skip-gate.test.mjs": "7b0406fbaddf4720379f921b2e46e199c62959207881e2a0bc291df527952d0f",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
