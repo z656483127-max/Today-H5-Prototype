@@ -1154,7 +1154,7 @@
       "name": "TOMORROW_RELATION_EXTRACT",
       "category": "feature-flag",
       "default": "0",
-      "description": "B3 图谱自动生长「写」闸：提到身边的人时，记忆维护那一次调用里顺带抽「名字+关系叫法」写进关系图谱，检索按名字/叫法 1 跳带出相关事实（memory/relationExtract.js）；测评 38/38、1 跳 4/4 vs 基线 0/4；代码默认关（cc 2026-12-08），部署值由 scripts/ops/runtime-switches.json 受管注入（内测 1，三条重启路径统一；KG-01 2026-12-09：回滚改 0 + 重启，已有边不删）",
+      "description": "B3 图谱自动生长「写」闸：提到身边的人时，记忆维护那一次调用里顺带抽「名字+关系叫法」写进关系图谱，检索按名字/叫法 1 跳带出相关事实（memory/relationExtract.js）；测评 38/38、1 跳 4/4 vs 基线 0/4；代码默认关（cc 2026-12-08），部署值由 scripts/ops/runtime-switches.json 受管注入（内测 1，三条重启路径统一；KG-01 2026-12-09：回滚改 0 + 重启，已有边不删）。规则版写边（extractStore.extractRelations）当前基线还没有闸、不受本键控制；KG-07 降噪线把规则版接入同一开关（显式 TOMORROW_RELATION_RULE 优先、未配置跟随本键），合并后「关本键 = 模型抽取 + 规则版写边一起停」，需同步本描述",
       "documented": true
     },
     {
