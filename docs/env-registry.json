@@ -27,7 +27,7 @@
       "name": "CARD_SCHEMA_V2",
       "category": "feature-flag",
       "default": "0",
-      "description": "卡片 schema v2；需匹配渲染器",
+      "description": "卡片 schema v2；需匹配渲染器；2026-12-09 起进 runtime-switches.json 受管清单（内测=1，三条重启路径显式注入 + -Check 审计）",
       "documented": true
     },
     {
@@ -160,7 +160,7 @@
       "name": "FEED_BATCHES",
       "category": "feature-flag",
       "default": "0",
-      "description": "按日批次流；客户端验证后开启",
+      "description": "按日批次流；客户端验证后开启；2026-12-09 起进 runtime-switches.json 受管清单（内测=1，三条重启路径显式注入 + -Check 审计）",
       "documented": true
     },
     {
@@ -230,7 +230,7 @@
       "name": "LABEL_PRODUCER_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "labelProducer 旁路入口默认关（==='1' 才调模型；TCK 今日卡素材模型标签口同一开关，默认走规则标签）",
+      "description": "labelProducer 旁路入口默认关（==='1' 才调模型；TCK 今日卡素材模型标签口同一开关，默认走规则标签）。2026-12-09 起进 runtime-switches.json 受管清单（内测=1，部署单附 C 第 4 步；holdout 31/32、v4 三指标达标；关 0 = 零模型调用）",
       "documented": true
     },
     {
@@ -440,7 +440,7 @@
       "name": "REAL_MODEL_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "真实模型外呼门禁；关则 mock",
+      "description": "真实模型外呼门禁；关则 mock；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
     {
@@ -636,7 +636,7 @@
       "name": "TOMORROW_ASR_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "语音转写（ASR）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）",
+      "description": "语音转写（ASR）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
     {
@@ -671,14 +671,14 @@
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
       "category": "feature-flag",
       "default": "0",
-      "description": "允许 LAN 内 HTTP 登录（安全放宽，默认关）",
+      "description": "允许 LAN 内 HTTP 登录（安全放宽，默认关）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1 仅因内测 HTTP/LAN 访问；生产 HTTPS 部署必须覆盖为 0）",
       "documented": true
     },
     {
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
       "category": "feature-flag",
       "default": "0",
-      "description": "允许回环 HTTP 登录（安全放宽，默认关）",
+      "description": "允许回环 HTTP 登录（安全放宽，默认关）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1 仅因内测 HTTP/LAN 访问；生产 HTTPS 部署必须覆盖为 0）",
       "documented": true
     },
     {
@@ -692,7 +692,7 @@
       "name": "TOMORROW_AUTHN_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "账号认证",
+      "description": "账号认证；2026-12-09 起进 runtime-switches.json 受管清单（内测=1；关 0 = 演示 owner 模式，公网禁止）",
       "documented": true
     },
     {
@@ -1196,7 +1196,7 @@
       "name": "TOMORROW_TTS_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "description": "语音合成（TTS）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）",
+      "description": "语音合成（TTS）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
     {

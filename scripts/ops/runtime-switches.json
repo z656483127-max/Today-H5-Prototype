@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "updatedAt": "2026-12-09",
-  "note": "D-P0 运行态开关固化清单（内测口径）。部署三条重启路径（start-all / sync-demo / watchdog watch3803）统一按本清单注入；改值入口优先级：部署 demo .env.local > 主仓 .env.local > 本文件。2026-12-07 审核②校准：MANAGE_BYPASS=0（内部端点不暴露；队列恢复轮询随之关）、ROUTINES_TICK=1 / TASK_REAPER_TICK=1（cc 决定内测显式开，不依赖 MANAGE_BYPASS 联动）、TCK_DAILY_LIMIT=12。2026-12-08 追加 TOMORROW_AGENT_TASKS=1（DSH 任务 #14：后台任务/任务执行者上线，AGENT-ROLES §9；关 0 = 主控看不到派活工具、应用层拒绝新建）。校准文档：docs/plan/内测开关值-20261207.md（含 12-08 追加节）；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。 2026-12-08 cc 复核⑧：追加 TOMORROW_PROACTIVE_SHADOW=1 / TOMORROW_VERIFIER=1（A2 主动开口影子/A4 检查员，均只记日志不发；A3 对比需一周影子数据，越早开越好）。 2026-12-08 INF-03/INF-06：追加 TCK_SOURCE_CALENDAR/RELATIONS/VOICENOTES=0（今天卡片补信息源三键默认关，运维从这里显式开）+ PUSH_JUDGE_DRYRUN=1（推送接 L1 判断层观察期默认开；**观察期结束开关** = 本键改 0 + 重启，口径见内测开关值文档 §11）。 2026-12-09 KG-01：图谱关系抽取 TOMORROW_RELATION_EXTRACT 进受管清单（代码默认 0、内测清单显式 1；此前只靠父进程继承，重启即回退）。校准文档：docs/plan/内测开关值-20261207.md §12；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。",
-  "why": "这些开关此前只存在于人工父 shell env 或手工操作里，deploy 脚本/watchdog 不注入，重启或换环境即回退；固化后任何重启路径都显式注入，并由启动后校验兜底。审核②补充：不得用 MANAGE_BYPASS=1 当'总开闸'（会同时开放管理队列恢复轮询与内部端点面），例程/租约改用各自独立开关显式开启。TOMORROW_AGENT_TASKS 是 feature flag（代码默认 0）：内测上线由部署开关清单显式开 1，回滚改 0（或 demo .env.local 覆盖）→ 重启即恢复关态。补充三源与观察期：TCK_SOURCE_* 三键默认 0 与代码默认关一致（开 1 才多读三类本地存储，回到默认关 = 改 0 重启）；PUSH_JUDGE_DRYRUN=1 是观察期（只记录不投递），结束观察期改 0 即恢复真推路径（原真推逻辑未删、由开关分支保留）。2026-12-09 KG-01：TOMORROW_RELATION_EXTRACT 是 B3 图谱自动生长的模型抽取闸（记忆维护同一次调用顺带抽「名字+关系叫法」）；代码默认关，内测由本清单显式 1，改 0 + 重启即停止新增边（已有边不删、页面/1 跳不受影响）。",
+  "note": "D-P0 运行态开关固化清单（内测口径）。部署三条重启路径（start-all / sync-demo / watchdog watch3803）统一按本清单注入；改值入口优先级：部署 demo .env.local > 主仓 .env.local > 本文件。2026-12-07 审核②校准：MANAGE_BYPASS=0（内部端点不暴露；队列恢复轮询随之关）、ROUTINES_TICK=1 / TASK_REAPER_TICK=1（cc 决定内测显式开，不依赖 MANAGE_BYPASS 联动）、TCK_DAILY_LIMIT=12。2026-12-08 追加 TOMORROW_AGENT_TASKS=1（DSH 任务 #14：后台任务/任务执行者上线，AGENT-ROLES §9；关 0 = 主控看不到派活工具、应用层拒绝新建）。校准文档：docs/plan/内测开关值-20261207.md（含 12-08 追加节）；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。 2026-12-08 cc 复核⑧：追加 TOMORROW_PROACTIVE_SHADOW=1 / TOMORROW_VERIFIER=1（A2 主动开口影子/A4 检查员，均只记日志不发；A3 对比需一周影子数据，越早开越好）。 2026-12-08 INF-03/INF-06：追加 TCK_SOURCE_CALENDAR/RELATIONS/VOICENOTES=0（今天卡片补信息源三键默认关，运维从这里显式开）+ PUSH_JUDGE_DRYRUN=1（推送接 L1 判断层观察期默认开；**观察期结束开关** = 本键改 0 + 重启，口径见内测开关值文档 §11）。 2026-12-09 KG-01：图谱关系抽取 TOMORROW_RELATION_EXTRACT 进受管清单（代码默认 0、内测清单显式 1；此前只靠父进程继承，重启即回退）。校准文档：docs/plan/内测开关值-20261207.md §12；部署单：docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md ⑥。 2026-12-09 清单受管化（batch-1）：① LABEL_PRODUCER_ENABLED 进清单显式 1（部署单附 C 第 4 步：前三步 TCK_CARD/TCK_PREGEN/QA_CARD_V2 已开并观察通过；关 0 = 零模型调用、规则标签路径逐字回退；成本/预算口径见 docs/deployment-flags.md「模型标签成本」）。② 盘点报告的「清单外线上已开 8 个 feature-flag」（CARD_SCHEMA_V2 / FEED_BATCHES / REAL_MODEL_ENABLED / TOMORROW_AUTHN_ENABLED / TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK / TOMORROW_AUTHN_ALLOW_HTTP_LAN / TOMORROW_ASR_ENABLED / TOMORROW_TTS_ENABLED）全部纳入受管清单（值 = 现网 1；此前只靠 demo .env.local，-Check 不覆盖、无法审计）。③ 3 个 runtime 类聊天开关（TOMORROW_CHAT_NATIVE_STREAM/LONG_TASK_CONTEXT/RULE_CLARIFICATIONS）与 model 类 DEEPSEEK_THINKING 不进本清单（运行时/模型档，非部署行为契约；判断依据见 docs/deployment-flags.md「清单边界」与 docs/plan/内测开关值-20261207.md §13）。清单 16 → 25 键。",
+  "why": "这些开关此前只存在于人工父 shell env 或手工操作里，deploy 脚本/watchdog 不注入，重启或换环境即回退；固化后任何重启路径都显式注入，并由启动后校验兜底。审核②补充：不得用 MANAGE_BYPASS=1 当'总开闸'（会同时开放管理队列恢复轮询与内部端点面），例程/租约改用各自独立开关显式开启。TOMORROW_AGENT_TASKS 是 feature flag（代码默认 0）：内测上线由部署开关清单显式开 1，回滚改 0（或 demo .env.local 覆盖）→ 重启即恢复关态。补充三源与观察期：TCK_SOURCE_* 三键默认 0 与代码默认关一致（开 1 才多读三类本地存储，回到默认关 = 改 0 重启）；PUSH_JUDGE_DRYRUN=1 是观察期（只记录不投递），结束观察期改 0 即恢复真推路径（原真推逻辑未删、由开关分支保留）。2026-12-09 KG-01：TOMORROW_RELATION_EXTRACT 是 B3 图谱自动生长的模型抽取闸（记忆维护同一次调用顺带抽「名字+关系叫法」）；代码默认关，内测由本清单显式 1，改 0 + 重启即停止新增边（已有边不删、页面/1 跳不受影响）。2026-12-09 清单受管化：LABEL_PRODUCER_ENABLED=1 只补规则为 unknown 的轴（最多 20 条/卡、8s 截止、失败不阻塞生成），回滚 = 改 0 重启（零模型调用）；8 个 feature-flag 与现网一致（此前只在 demo .env.local，属清单外已开），回滚各自改 0 重启。清单只固化「部署行为契约」（feature-flag/值键）：TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK/LAN 是内测实例 HTTP/LAN 登录的安全放宽，生产 HTTPS 部署必须覆盖为 0，不得随仓库默认带到生产；3 个 runtime 聊天开关与 DEEPSEEK_THINKING 属运行时/模型档，由 demo .env.local 与模型密钥组提供，不进本清单（§13）。",
   "switches": {
     "TCK_CARD": "1",
     "TCK_PREGEN": "1",
@@ -19,6 +19,15 @@
     "TCK_SOURCE_CALENDAR": "0",
     "TCK_SOURCE_RELATIONS": "0",
     "TCK_SOURCE_VOICENOTES": "0",
-    "PUSH_JUDGE_DRYRUN": "1"
+    "PUSH_JUDGE_DRYRUN": "1",
+    "LABEL_PRODUCER_ENABLED": "1",
+    "CARD_SCHEMA_V2": "1",
+    "FEED_BATCHES": "1",
+    "REAL_MODEL_ENABLED": "1",
+    "TOMORROW_AUTHN_ENABLED": "1",
+    "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK": "1",
+    "TOMORROW_AUTHN_ALLOW_HTTP_LAN": "1",
+    "TOMORROW_ASR_ENABLED": "1",
+    "TOMORROW_TTS_ENABLED": "1"
   }
 }

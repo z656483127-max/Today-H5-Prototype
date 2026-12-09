@@ -5,6 +5,11 @@
 //   · TOMORROW_AGENT_TASKS=1：2026-12-08 DSH #14（AGENT-ROLES §9 后台任务上线；代码默认 0，部署清单显式开）；
 //   · TOMORROW_RELATION_EXTRACT=1：2026-12-09 KG-01（B3 图谱自动生长「写」闸；代码默认 0，此前只靠父 shell 继承，
 //     重启即回退——纳入唯一清单后三条重启路径都显式注入；回滚 = 清单/demo .env.local 改 0 + 重启）；
+//   · LABEL_PRODUCER_ENABLED=1 + 8 个「清单外线上已开」feature-flag：2026-12-09 清单受管化（batch-1）——
+//     LABEL_PRODUCER 按部署单附 C 第 4 步显式 1；CARD_SCHEMA_V2/FEED_BATCHES/REAL_MODEL_ENABLED/
+//     TOMORROW_AUTHN_ENABLED/TOMORROW_AUTHN_ALLOW_HTTP_*/TOMORROW_ASR_ENABLED/TOMORROW_TTS_ENABLED
+//     此前只在 demo .env.local（-Check 不覆盖），现纳入清单受管；3 个 runtime 聊天开关与 DEEPSEEK_THINKING
+//     仍不进清单（运行时/模型档，口径见 docs/deployment-flags.md「清单边界」与内测开关值 §13）；
 //   · runtime-switches.ps1 内置兜底与唯一清单 runtime-switches.json 逐键一致（换机/清单缺失不回退）；
 //   · 三条重启路径（start-all / sync-demo）都接同一清单，且脚本不内置弱固定 GUARDIAN_TOKEN。
 // 口径文档：docs/plan/内测开关值-20261207.md；部署单 ⑥ / 附 C。
@@ -39,14 +44,27 @@ const EXPECTED = {
   // INF-06（2026-12-08）：推送接 L1 判断层观察期——默认开（1=只记录不投递）。
   // **观察期结束开关 = 本键改 0**（真推路径原样保留）；结束口径见 docs/plan/内测开关值-20261207.md §11。
   PUSH_JUDGE_DRYRUN: '1',
+  // ---- 2026-12-09 清单受管化（batch-1）：① LABEL_PRODUCER（部署单附 C 第 4 步）+ 8 个现网已开 feature-flag ----
+  // ① 模型标签生产者：代码默认 0（rule 路径逐字不变）；内测第 4 步显式 1（holdout 31/32、v4 三指标达标）。
+  LABEL_PRODUCER_ENABLED: '1',
+  // ② 盘点报告「清单外线上已开 8 个」：此前只靠 demo .env.local，-Check 不覆盖；纳入清单后每条重启路径显式注入并可审计。
+  //    注意 TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK/LAN 是内测实例 HTTP/LAN 登录的安全放宽——生产 HTTPS 部署必须覆盖为 0。
+  CARD_SCHEMA_V2: '1',
+  FEED_BATCHES: '1',
+  REAL_MODEL_ENABLED: '1',
+  TOMORROW_AUTHN_ENABLED: '1',
+  TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK: '1',
+  TOMORROW_AUTHN_ALLOW_HTTP_LAN: '1',
+  TOMORROW_ASR_ENABLED: '1',
+  TOMORROW_TTS_ENABLED: '1',
 };
 
-test('唯一清单：16 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开）', () => {
+test('唯一清单：25 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取/模型标签=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开、8 个现网已开 feature-flag=1）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '16 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '25 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
@@ -56,6 +74,11 @@ test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单�
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.match(block[1], new RegExp("'" + key + "'\\s*=\\s*'" + value + "'"), key + ' 兜底值必须与清单一致');
   }
+  // ps1 唯一清单键列表必须与 JSON 逐键一致（顺序 = 文档/日志顺序；漏一个键 = 该键重启即回退）
+  const listBlock = /\$script:RuntimeSwitchKeys = @\(([\s\S]*?)\n\)/.exec(source);
+  assert.ok(listBlock, 'ps1 键列表必须存在');
+  const ps1Keys = [...listBlock[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map((m) => m[1]);
+  assert.deepEqual(ps1Keys, Object.keys(EXPECTED), 'ps1 键列表必须与唯一清单同键同序（25 键）');
 });
 
 test('部署脚本单源接入清单，且不再内置弱固定 GUARDIAN_TOKEN（强随机 ≥32 字符）', () => {
@@ -163,11 +186,99 @@ test('KG-01 图谱关系抽取开关受管：清单=1、兜底一致、代码仍
   assert.match(plan, /2026-12-09 KG-01/, '运维值表必须有 KG-01 追加节');
   const checklist = read('docs', 'plan', 'TCK-DEPLOY-CHECKLIST-20261207.md');
   assert.match(checklist, /TOMORROW_RELATION_EXTRACT/, '部署单 ⑥ 固化清单必须列此键');
-  assert.match(checklist, /16 键/, '部署单键数口径必须与唯一清单一致（16 键）');
+  assert.match(checklist, /25 键/, '部署单键数口径必须与唯一清单一致（25 键）');
 
   // 代码口径不变：仍只认 === '1'（清单注入 1 = 开；代码默认关；回滚改 0 即停新增边）
   const admission = read('server', 'tomorrow', 'chat', 'admission.js');
   assert.match(admission, /env\.TOMORROW_RELATION_EXTRACT === '1'/, '代码判定必须仍只认 1');
   const budget = read('server', 'tomorrow', 'budget', 'agentTaskBudget.js');
   assert.match(budget, /TOMORROW_RELATION_EXTRACT/, '预算闸必须读同一键');
+});
+
+// ---- 2026-12-09 清单受管化（batch-1 ①）：LABEL_PRODUCER_ENABLED 受管 + 可观测 ----
+// 背景（盘点报告 coord-未开能力线 U-01）：labelProducer 实现✅ 测评✅（holdout 31/32、v4 三指标全达标），
+// 部署单附 C 明确「第 4 步 = 1」，但不在唯一清单、进程 env 缺省 → 按现有部署路径开不出来。本项纳入受管清单（内测=1）。
+test('batch-1① LABEL_PRODUCER 受管：清单=1、代码仍只认 "1"、registry/.env.example/部署文档同口径、可观测日志在', () => {
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  assert.equal(manifest.switches.LABEL_PRODUCER_ENABLED, '1', '内测第 4 步：清单显式开（代码默认 0）');
+  const ps1 = read('scripts', 'ops', 'runtime-switches.ps1');
+  assert.match(ps1, /'LABEL_PRODUCER_ENABLED'/, 'ps1 唯一清单键列表必须含此键');
+  assert.match(read('.env.example'), /^LABEL_PRODUCER_ENABLED=0$/m, '.env.example 写代码默认关（=0），内测由受管清单注入 1');
+
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  const entry = registry.vars.find((v) => v.name === 'LABEL_PRODUCER_ENABLED');
+  assert.ok(entry, 'env-registry 必须登记（单一事实源）');
+  assert.equal(entry.category, 'feature-flag');
+  assert.equal(entry.default, '0');
+  assert.equal(entry.documented, true);
+  assert.match(entry.description, /受管清单/, 'registry 必须写"部署值由受管清单注入"');
+  assert.match(entry.description, /31\/32/, 'registry 必须写 holdout 测评数字（31/32）');
+
+  // 代码口径不变：只认 === '1'（关态与"不设"逐字等价、零模型调用）
+  assert.match(read('server', 'tck', 'labelFacts.mjs'), /env\.LABEL_PRODUCER_ENABLED !== '1'/, '胶水只认 === 1');
+  assert.match(read('server', 'tomorrow', 'judge', 'classify', 'labelProducer.js'), /env\.LABEL_PRODUCER_ENABLED !== '1'/, 'producer 只认 === 1');
+
+  // 活进程可观测：开关开时每批一行 [tck.labels]（只记数量/耗时，不记素材文本）
+  const glue = read('server', 'tck', 'labelFacts.mjs');
+  assert.match(glue, /\[tck\.labels\]/, '缺少可观测日志：重启后无法在 view-out.log 证明标签口真生效');
+  assert.match(glue, /need: list\.length/, '日志必须记 need/ok/failed 计数');
+
+  const deployFlags = read('docs', 'deployment-flags.md');
+  assert.match(deployFlags, /LABEL_PRODUCER_ENABLED/, 'deployment-flags 必须写开关与"关掉会怎样"');
+  assert.match(deployFlags, /模型标签成本/, 'deployment-flags 必须写成本/预算口径（旁路不接 runJob/预算）');
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  assert.match(plan, /## 13\. 2026-12-09 追加：部署清单受管化/, '运维值表必须有 batch-1 追加节');
+  assert.match(read('docs', 'plan', 'TCK-DEPLOY-CHECKLIST-20261207.md'), /LABEL_PRODUCER_ENABLED/, '部署单附 C 必须列 LABEL_PRODUCER（第 4 步）');
+});
+
+// ---- 2026-12-09 清单受管化（batch-1 ②）：8 个「清单外线上已开」feature-flag 纳入受管 ----
+// 背景（盘点报告 §4.3(a)）：这些键 registry/.env.example 默认 0，但 demo .env.local 写 1、经 start-all 全量注入进程；
+// 此前 -Check 只验证 16 键、不覆盖它们 → 部署治理缺口。本项全部纳入受管清单（值 = 现网 1）。
+test('batch-1② 8 个现网已开 feature-flag 受管：清单=1、.env.example 默认 0、registry 受管、部署文档可查', () => {
+  const MANAGED = ['CARD_SCHEMA_V2', 'FEED_BATCHES', 'REAL_MODEL_ENABLED', 'TOMORROW_AUTHN_ENABLED', 'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK', 'TOMORROW_AUTHN_ALLOW_HTTP_LAN', 'TOMORROW_ASR_ENABLED', 'TOMORROW_TTS_ENABLED'];
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  const envExample = read('.env.example');
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  const deployFlags = read('docs', 'deployment-flags.md');
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  for (const key of MANAGED) {
+    assert.equal(manifest.switches[key], '1', key + ' 现网=1，受管清单必须同值');
+    assert.match(envExample, new RegExp('^' + key + '=0$', 'm'), '.env.example 必须给出 ' + key + ' 代码默认关');
+    const entry = registry.vars.find((v) => v.name === key);
+    assert.ok(entry, key + ' 必须在 env-registry 登记');
+    assert.equal(entry.category, 'feature-flag');
+    assert.equal(entry.default, '0');
+    assert.match(entry.description, /受管清单/, key + ' registry 描述必须写受管清单');
+    assert.match(deployFlags, new RegExp(key), 'deployment-flags 必须列 ' + key);
+    assert.match(plan, new RegExp(key), '运维值表必须列 ' + key);
+  }
+  // 安全放宽：清单 why / 文档 / 测试注释三处写明生产必须覆盖 0
+  assert.match(deployFlags, /生产 HTTPS 部署必须覆盖为 0/, 'deployment-flags 必须写安全放宽的生产警告');
+  assert.match(manifest.note + '\n' + manifest.why, /生产 HTTPS 部署必须覆盖为 0/, '清单 note/why 必须写生产警告');
+});
+
+// ---- 2026-12-09 清单边界：runtime/model 4 键不进清单（文档写明理由与审计路径）----
+// 判断口径：清单只固化「部署行为契约」（feature-flag/值键）。runtime 类聊天开关是运行时适配（是否流式/长上下文/
+// 规则澄清取决于接入端与链路），model 类 DEEPSEEK_THINKING 与推理档/模型/密钥同组 → 由 .env.local 直配，
+// 三条重启路径整文件加载不会回退；需要查值用 read-process-env.py（只读 PEB）。
+test('batch-1 清单边界：3 个 runtime 聊天开关 + DEEPSEEK_THINKING 不进清单，文档写明理由与审计路径', () => {
+  const EXCLUDED = {
+    TOMORROW_CHAT_NATIVE_STREAM: 'runtime',
+    TOMORROW_CHAT_LONG_TASK_CONTEXT: 'runtime',
+    TOMORROW_CHAT_RULE_CLARIFICATIONS: 'runtime',
+    DEEPSEEK_THINKING: 'model',
+  };
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  for (const [key, category] of Object.entries(EXCLUDED)) {
+    assert.equal(key in manifest.switches, false, key + ' 不进服务端运行态开关清单（' + category + ' 类）');
+    const entry = registry.vars.find((v) => v.name === key);
+    assert.ok(entry, key + ' 仍必须在 env-registry 登记（可查）');
+    assert.equal(entry.category, category, key + ' registry 类别必须为 ' + category);
+  }
+  const deployFlags = read('docs', 'deployment-flags.md');
+  assert.match(deployFlags, /运行态受管清单边界/, 'deployment-flags 必须有清单边界一节');
+  for (const key of Object.keys(EXCLUDED)) assert.match(deployFlags, new RegExp(key), '边界节必须逐个说明 ' + key);
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  assert.match(plan, /不进清单（4 键，判断结论）/, '运维值表必须写 4 键不进清单的判断');
 });

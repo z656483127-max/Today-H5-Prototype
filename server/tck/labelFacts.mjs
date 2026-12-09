@@ -28,6 +28,7 @@ export function createLabelFacts({ env = process.env, transport, model, maxCache
   const okCache = new Map(); // textHash -> 四轴标签（只缓存成功；不缓存失败与置信度）
   return async function labelFacts(facts, { signal, deadlineAt = null } = {}) {
     if (env.LABEL_PRODUCER_ENABLED !== '1') return {};
+    const startedAt = now();
     const out = {};
     const list = (Array.isArray(facts) ? facts : []).filter((f) => f && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim());
     const late = () => (signal && signal.aborted) || (deadlineAt != null && now() >= deadlineAt);
@@ -68,6 +69,13 @@ export function createLabelFacts({ env = process.env, transport, model, maxCache
     const worker = async () => { while (i < list.length) { const f = list[i++]; if (late()) return; await one(f); } };
     try { await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, list.length)) }, worker)); }
     finally { if (stopTimer) clearTimeout(stopTimer); }
+    // 可观测性（2026-12-09 清单受管化）：开关打开时每批一行聚合日志（只记数量/耗时，不记素材文本与标签内容）。
+    // 上线后 `view-out.log` 出现 [tck.labels] = 该键在活进程里真的走到了模型标签口（-Check 只在 env 层核对）。
+    if (list.length) {
+      try {
+        console.info('[tck.labels] ' + JSON.stringify({ enabled: true, need: list.length, ok: Object.keys(out).length, failed: list.length - Object.keys(out).length, ms: Math.max(0, now() - startedAt) }));
+      } catch { /* 日志失败不影响生成 */ }
+    }
     return out;
   };
 }

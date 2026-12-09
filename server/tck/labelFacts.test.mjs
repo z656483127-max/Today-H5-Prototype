@@ -87,6 +87,23 @@ test('胶水：同 text 哈希缓存——同一素材跨调用只打一次；�
   assert.deepEqual(calls, ['明天交周报', '周末爬山']);
 });
 
+test('可观测性（2026-12-09 清单受管化）：开关开 → 每批一行 [tck.labels] 聚合日志（只记数量/耗时，不记文本）', async () => {
+  const lines = [];
+  const orig = console.info;
+  console.info = (...args) => lines.push(args.join(' '));
+  try {
+    const lf = createLabelFacts({ env: ON, transport: async () => canned(FOUR), now: () => 12345 });
+    await lf([{ id: 'a', text: '素材A' }, { id: 'b', text: '素材B' }]);
+    await lf([]); // 空批不打日志（不刷屏）
+  } finally { console.info = orig; }
+  assert.equal(lines.length, 1, '每批恰好一行（空批不打）');
+  assert.match(lines[0], /^\[tck\.labels\] /);
+  const payload = JSON.parse(lines[0].slice('[tck.labels] '.length));
+  assert.deepEqual(payload, { enabled: true, need: 2, ok: 2, failed: 0, ms: 0 });
+  assert.equal(lines[0].includes('素材A'), false, '日志不记素材文本（隐私）');
+  assert.equal(lines[0].includes('work'), false, '日志不记标签内容');
+});
+
 test('胶水：失败/异常 → 跳过不抛；失败不缓存，下次重试成功', async () => {
   let mode = 'fail';
   const lf = createLabelFacts({ env: ON, transport: async () => (mode === 'fail' ? { ok: false, code: 'provider_error' } : canned(FOUR)) });

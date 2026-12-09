@@ -1,18 +1,77 @@
 # Deployment flags
 
+> 2026-12-09 清单受管化（batch-1）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 16 键扩到 **25 键**。
+> 新增 9 键 = `LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
+> `feature-flag`」。判断口径与"不进清单"的 4 键说明见本文件 §「运行态受管清单边界」。
+
 | Variable | Default | Production guidance |
 |---|---|---|
 | MANAGE_BYPASS | 0 | Owner grants and CAS. SQLite required; JSON management writes return 503. Enable with CAS-aware clients. |
-| FEED_BATCHES | 0 | Enable date batches after client validation. |
-| CARD_SCHEMA_V2 | 0 | Enable only with matching card renderer. |
+| FEED_BATCHES | 0 | Enable date batches after client validation. **2026-12-09 起受管**：进 `scripts/ops/runtime-switches.json`（内测=1），三条重启路径显式注入 + `-Check` 审计；关 0 = 回旧的非批次流。 |
+| CARD_SCHEMA_V2 | 0 | Enable only with matching card renderer. **2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 卡片回 v1 schema（渲染器必须同版本，故与客户端同批发布）。 |
 | FEED_BATCHES_CURSOR_SECRET | unset | Server-only stable random 32+ character secret, shared by instances; configure before batches. Rotation invalidates cursors. |
 | TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES | 0 | 今天卡片补信息源三键（默认关）：=1 才采集并追加在三源之后；默认关与既有 sourceRuns 逐字一致。三键都在 `scripts/ops/runtime-switches.json` 唯一清单（默认 0，改 1 + 重启生效；回滚改 0 重启）。 |
 | PUSH_JUDGE_DRYRUN | 1 | 推送接 L1 判断层观察期（2026-12-07 M1 影子模式，默认开）：候选只跑判断层并写 `push-dryrun/<date>.jsonl`，**不 claim 不投递**；**观察期结束开关 = 显式 0 + 重启**，真推路径原样恢复。结束口径/核对/回滚见 `docs/plan/内测开关值-20261207.md` §11。 |
 | TOMORROW_RELATION_EXTRACT | 0 | B3 图谱自动生长「写」闸（KG-01，2026-12-09 纳入受管清单）：=1 时记忆维护同一次调用顺带抽「名字+关系叫法」写 `relations.json`（模型 token 成本，受 `TOMORROW_RELATION_DAILY_RUNS/TOKENS` 预算）。**代码默认 0；内测值 1 由 `scripts/ops/runtime-switches.json` 唯一清单注入**（demo `.env.local` 可覆盖）。**关掉会怎样**：不再新增关系边，已有边与关系页/1 跳检索不受影响；回滚 = 清单或 demo `.env.local` 改 `0` + 重启（无数据迁移）。注意：KG-07 降噪线合入后，规则版 `extractRelations` 与模型抽取**共用同一个本键闸**（未单独实现 `TOMORROW_RELATION_RULE`；kg-plan §3.1 的独立 RULE 闸留待后续线）→ 「关本键 = 模型抽取 + 规则版写边一起停」；仅当绕过受管重启、直接裸 `node server.js` 且未带 env 时，两个写边才同时为关。 |
+| LABEL_PRODUCER_ENABLED | 0 | **2026-12-09 纳入受管清单（内测=1，部署单附 C 第 4 步）**：TCK 今日卡素材四轴模型标签（domain/kind/intent/urgency），只补**规则为 unknown 的轴**（规则有依据的轴不被覆盖）、最多 20 条素材/卡、总截止 8s、失败一律跳过不影响生成。**关 0 会怎样**：零模型调用，规则标签路径逐字回退（与"不设"等价），卡片照常生成；回滚 = 清单或 demo `.env.local` 改 `0` + 重启（无数据迁移、无需重建卡片）。成本/预算口径见下方「模型标签成本」。 |
+| REAL_MODEL_ENABLED | 0 | 真实模型外呼总门禁（关 = 全部 mock）。**2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 标签/选题/检查等所有模型调用转 mock（TCK 标签生产者会显式 `model_not_enabled` 跳过，绝不伪造标签）。 |
+| TOMORROW_AUTHN_ENABLED | 0 | 账号认证（登录/会话/owner 隔离）。**2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 回到演示 owner 模式（无登录；仅本地调试，公网/内测禁止）。 |
+| TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK / TOMORROW_AUTHN_ALLOW_HTTP_LAN | 0 | **安全放宽**：允许回环 / 私有网段走明文 HTTP 登录（仅内测 HTTP/LAN 访问需要）。**2026-12-09 起受管**（内测=1）以便 `-Check` 审计，但**生产 HTTPS 部署必须覆盖为 0**（不得随仓库默认带到生产）。 |
+| TOMORROW_ASR_ENABLED / TOMORROW_TTS_ENABLED | 0 | 语音转写 / 合成调用开关（每次请求检查，非 `1` 返回 `voice.disabled`）。**2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 语音入口显式不可用（前端降级文本），无数据迁移。 |
 
 No running deployment is changed by this document.
 
 JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分支规则（v2-tristate）。只在新反例及隔离账号验证后显式开启；关闭回滚旧二态v1。冻结旧契约未改，不能宣称默认生产已切换。
+
+## 运行态受管清单边界（2026-12-09 清单受管化）
+
+**清单是什么**：`scripts/ops/runtime-switches.json` + `scripts/ops/runtime-switches.ps1`（唯一实现）只固化「部署行为契约」
+——feature-flag / 值键。三条重启路径（`start-all.ps1` / `sync-demo.ps1` / `watch3803.ps1`）统一解析并显式注入，
+启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
+部署路径等仍由 `.env.local`/部署变量提供。
+
+**2026-12-09 新增 9 键（16 → 25）**：`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+8 个「清单外线上已开」feature-flag（②）——`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
+`TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
+`TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`。这 8 键此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
+`-Check` 不覆盖（换重启路径/换环境即无法审计）。
+
+**不进清单的 4 键（逐个判断结论）**：
+
+| 键 | registry 类别 | 为什么不进服务端开关清单 | 现在怎么保证/审计 |
+|---|---|---|---|
+| `TOMORROW_CHAT_NATIVE_STREAM` | runtime | 聊天运行时行为（SSE 原生流式适配），不是部署行为契约：是否需要流式取决于接入端/代理链路，属运行时能力协商；默认 null(关)，开/关都不改数据 | demo `.env.local` 显式 =1；三条重启路径都会整文件加载 demo env（不会回退）；需要看真实值时用 `scripts/ops/read-process-env.py` 只读 PEB |
+| `TOMORROW_CHAT_LONG_TASK_CONTEXT` | runtime | 同上（长任务上下文注入的运行时适配） | 同上 |
+| `TOMORROW_CHAT_RULE_CLARIFICATIONS` | runtime | 同上（规则澄清输出的运行时适配） | 同上 |
+| `DEEPSEEK_THINKING` | model | 模型档（思考模式/推理档位），与 `DEEPSEEK_REASONING_EFFORT`、`DEEPSEEK_MODEL`、密钥同组；属取证/费用档配置，不是产品行为开关；`watchdog` 已把它列入 `LeadMainEnvKeys`/`RequiredEnvKeys`（拉起前必须存在） | demo/主仓 `.env.local` 提供；watchdog required 检查 + 与 live 快照交叉核对 |
+
+> 结论：feature-flag 类（行为契约）进清单；runtime/model 类保持部署 env 直配，并在文档/测试里写明理由与审计路径。
+> 若后续产品要求"客户端契约随部署固定"（例如流式开关必须跨环境一致），再把对应 runtime 键升级进清单并补 `-Check`。
+
+**安全放宽（必须显式警告）**：`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK` / `TOMORROW_AUTHN_ALLOW_HTTP_LAN`
+进清单只为**审计内测实例的 HTTP/LAN 登录放宽**；生产 HTTPS 部署必须把它们覆盖为 `0`（或从清单改回 0）。
+清单里保留 =1 是内测口径，不得当作生产默认。
+
+**审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
+（`overall=PASS` / 进程 env 25 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+`deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
+（只读 PEB，可指定任意键；不落盘、不打印密钥）。
+
+## 模型标签成本（LABEL_PRODUCER_ENABLED）
+
+- **不接 `runJob`/预算闸**：标签生产者是旁路（`server/tck/labelFacts.mjs` → `produceLabels` → `lib/llm.js complete`），
+  不经过 `agentTaskBudget`（该预算只覆盖 task.run / verify.check / proactive.shadow / memory.maintain），也不写 `usageLedger`
+  （`recordUsage` 当前只在 chat turn 调用）→ **成本只能靠上限治理**。
+- **硬上限**：每卡最多 `LABEL_MODEL_MAX_FACTS=20` 条素材；整批截止 `LABEL_DEADLINE_MS=8000`（过点不再发起新调用）；
+  并发 4；进程内按文本哈希缓存（`LABEL_FACTS_CACHE_MAX=2000`，只缓存成功）；素材生成次数受 `TCK_DAILY_LIMIT`（内测 12/日/账号）+
+  预生成早晚各一次（07/17 窗口）约束。
+- **量级评估（2026-12-09 实测 2 条素材，生产接线 + 真模型）**：单条≈**1.5k prompt tokens + ~116 completion tokens**（含 `DEEPSEEK_THINKING` 推理；2 条共 3046/232、耗时 ~1.5s）。
+  按 DeepSeek 公开价目量级估算（缓存未命中 ↔ 命中）：单条 ≈ **$0.00024–0.00054**；一次生成 ≤20 条 ≈ **≤$0.005–0.011**；
+  单账号正常使用（预生成早晚 2 次）≈ **~$0.01–0.02/日**，最坏（12 次生成/日打满）≈ **≤$0.13/日**。内测 5 账号量级 = 每天几美分到几十美分，不是大额；
+  但**没有预算硬闸**，若出现生成风暴（如手工反复触发）只能靠 `TCK_DAILY_LIMIT` 兜。实测明细：`C:\todaycap\batch1-switches\evidence\label-producer-real.json`（本线验证机）。
+- **建议（未在本批实施）**：① 给标签调用传 `thinking:false` 或 `maxTokens` 上限（省推理 tokens）；
+  ② 把标签用量写入 `usageLedger`（kind 例如 `labels`）便于成本可见；③ 需要时再接入统一预算闸。
+- **关掉成本归零**：`LABEL_PRODUCER_ENABLED=0` + 重启 = 零模型调用（与不设等价），规则标签路径逐字不变。
 
 ## 今天卡片补信息源（2026-12-08 INF-03）
 

@@ -2,8 +2,11 @@
 # 用法: powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1
 #       powershell -ExecutionPolicy Bypass -File C:\todaycap\start-all.ps1 -CheckOnly   # 只校验运行中实例的开关，不启动
 # 说明: 从 demo\.env.local 读全部配置；起 3803 / 8091 / cpolar / tick；健康检查。
-# D-P0（2026-12-07）：全部运行态开关（TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/
-#   ROUTINES_TICK/TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT/TOMORROW_AGENT_TASKS）由
+# D-P0（2026-12-07）：全部运行态开关（当前 25 键：TCK_CARD/TCK_PREGEN/QA_CARD_V2/MANAGE_BYPASS/
+#   ROUTINES_TICK/TASK_REAPER_TICK/TOMORROW_EXTRACT_MODEL/TCK_DAILY_LIMIT/TOMORROW_AGENT_TASKS/
+#   TOMORROW_PROACTIVE_SHADOW/TOMORROW_VERIFIER/TOMORROW_RELATION_EXTRACT/TCK_SOURCE_*/PUSH_JUDGE_DRYRUN/
+#   LABEL_PRODUCER_ENABLED/CARD_SCHEMA_V2/FEED_BATCHES/REAL_MODEL_ENABLED/TOMORROW_AUTHN_*/
+#   TOMORROW_ASR_ENABLED/TOMORROW_TTS_ENABLED）由
 #   scripts/ops/runtime-switches.ps1 统一清单显式注入 + 启动后校验，不再依赖父 shell env。
 #   任一重启路径（本脚本 / sync-demo / watchdog）都必须走同一清单，见 checklist ⑥。
 # 审核②（2026-12-07）内测口径：MANAGE_BYPASS=0（内部端点不暴露）；例程/租约用独立开关
