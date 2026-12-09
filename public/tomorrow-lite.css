@@ -90,3 +90,30 @@ html.lite #page-today #heroLede{display:none !important}
 .v4-muted{color:var(--color-ink-2);font-size:13px;text-align:center;margin:12px 0 4px}
 /* ① 噪音：今天页批次「更新于 … · 共 N 张卡片」读数 */
 html.lite #todayBatches .tb-meta{display:none !important}
+/* ① 噪音：记忆页「我对你的了解」下的系统小字（「哪里不对？」保留） */
+html.lite #summaryBox .src{display:none !important}
+/* P0-1 今天页批次折叠（点「还有 N 件事」展开） */
+html.lite #todayBatches.v4-fold:not(.v4-open) #todayBatchesList,
+html.lite #todayBatches.v4-fold:not(.v4-open) > :not(#todayBatchesList):not(.tb-skel-wrap){display:none}
+.v4-tb-bar{display:block;width:100%;min-height:48px;margin:14px 0 8px;border:1px solid var(--color-line);border-radius:16px;background:transparent;color:var(--color-ink-1);font:inherit;font-size:15px}
+/* P0-2 AI 卡次要按钮进「…」 */
+html.lite .tck-card-actions:not(.v4-open) .v4-sec{display:none}
+html.lite .tck-card-actions.v4-open .v4-dots{display:none}
+/* P0-3 空状态 */
+.v4-quick{margin:16px 0 4px}
+.v4-q-t{margin:0 0 8px;color:var(--color-ink-2);font-size:13px}
+.v4-q{display:block;width:100%;text-align:left;padding:12px 14px;margin-bottom:8px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-surface,#fff);color:inherit;font:inherit}
+.v4-q b{display:block;font-size:15px}
+.v4-q span{display:block;margin-top:2px;color:var(--color-ink-2);font-size:13px}
+/* P0-7 关系句挪到问候下 */
+.hero #relationLine{display:block;position:static;margin:6px 0 0;padding:0;text-align:left;color:var(--color-ink-2);font-size:13px;background:none}
+/* P0-5 让我更懂你 */
+.v4-dim{padding:4px 16px}
+.v4-dim > summary{list-style:none;cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between}
+.v4-dim > summary::-webkit-details-marker{display:none}
+.v4-dim > summary span{color:var(--color-ink-2);font-size:13px}
+.v4-dim > .card{box-shadow:none;border:0;padding:0;margin:0 0 8px}
+/* P0-8 提醒引导 */
+.v4-steps{margin:4px 0 8px;padding-left:20px;line-height:2}
+.v4-push-go{width:100%;min-height:48px;margin-top:8px}
+html.lite #page-today.v4-quick-on #todayBatchesEmpty{display:none !important}

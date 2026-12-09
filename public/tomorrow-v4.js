@@ -184,6 +184,111 @@
     }
   }
 
+
+  /* ---------- 6) P0 清单（docs/plan/UI-OPT-LIST-20261209.md） ---------- */
+  // P0-1 今天页：有 AI 卡时，下面批次收成一行「还有 N 件事」，点开再看（同一件事不出现两遍）
+  // P0-2 AI 卡下按钮：只露「不想看/不要了」「有用」（「办了」在还要吗卡上也露），其余收进「…」
+  // P0-3 空状态：批次没东西时给 3 个马上能点的事
+  // P0-7 「今天可能和…有关」挪到问候下
+  function todayTidy() {
+    var tck = $('tckToday'), tb = $('todayBatches'), page = $('page-today');
+    if (!page) return;
+    var hasTck = !!(tck && !tck.hidden && tck.querySelector('.tck-card'));
+    var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
+    if (tb) {
+      var bar = $('v4TbBar');
+      var fold = hasTck && slots > 0;
+      tb.classList.toggle('v4-fold', fold);
+      if (fold && !bar) {
+        bar = document.createElement('button');
+        bar.type = 'button'; bar.id = 'v4TbBar'; bar.className = 'v4-tb-bar';
+        bar.addEventListener('click', function () { tb.classList.toggle('v4-open'); paintBar(); });
+        tb.parentNode.insertBefore(bar, tb);
+      }
+      if (bar) { bar.hidden = !fold; bar.dataset.n = slots; paintBar(); }
+    }
+    if (tck) Array.prototype.forEach.call(tck.querySelectorAll('.tck-card-actions'), function (row) {
+      if (row.querySelector('.v4-dots')) return;
+      Array.prototype.forEach.call(row.querySelectorAll('.tck-mini-btn'), function (b) {
+        var t = b.textContent.trim();
+        if (t === '已处理' || t === '每天给我看这个') b.classList.add('v4-sec');
+      });
+      if (!row.querySelector('.v4-sec')) return;
+      var d = document.createElement('button');
+      d.type = 'button'; d.className = 'tck-mini-btn v4-dots'; d.textContent = '…'; d.setAttribute('aria-label', '更多操作');
+      d.addEventListener('click', function () { row.classList.add('v4-open'); });
+      row.appendChild(d);
+    });
+    var qs = $('v4Quick');
+    var empty = tb ? slots === 0 : true;
+    if (empty && !qs) {
+      qs = document.createElement('div');
+      qs.id = 'v4Quick'; qs.className = 'v4-quick';
+      qs.innerHTML = '<p class="v4-q-t">可以先从这几件开始</p>' +
+        '<button type="button" class="v4-q" data-q="note"><b>记一件事</b><span>说一句，我帮你记着、到点提醒</span></button>' +
+        '<button type="button" class="v4-q" data-q="routine"><b>设个定时提醒</b><span>每天 / 工作日固定时间提醒你</span></button>' +
+        '<button type="button" class="v4-q" data-v4-skills="1"><b>我还能做什么</b><span>纪要、周报、拆待办、写消息…</span></button>';
+      qs.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-q]'); if (!b) return;
+        if (b.dataset.q === 'note') {
+          var c = document.querySelector('[data-tab="chat"]'); if (c) c.click();
+          var i = $('composerInput'); if (i) { i.value = '帮我记一下：'; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); }
+        } else {
+          var t = document.querySelector('[data-tab="tasks"]'); if (t) t.click();
+          var r = $('v4Routines'); if (r) r.dataset.open = '1';
+          setTimeout(function () { var d = document.querySelector('#v4Routines details'); if (d) { d.open = true; var f = d.querySelector('input[name=title]'); if (f) f.focus(); } }, 300);
+        }
+      });
+      var anchor = $('todayBatches') || $('v4Diary');
+      if (anchor) anchor.parentNode.insertBefore(qs, anchor);
+    }
+    if (qs) qs.hidden = !empty;
+    page.classList.toggle('v4-quick-on', !!qs && !qs.hidden); // 起步项在时，批次自带的空状态卡不再重复
+    var rl = $('relationLine'), hero = page.querySelector('.hero .hero-main') || page.querySelector('.hero');
+    if (rl && hero && rl.parentNode !== hero) hero.appendChild(rl);
+  }
+  function paintBar() {
+    var bar = $('v4TbBar'), tb = $('todayBatches'); if (!bar || !tb) return;
+    var open = tb.classList.contains('v4-open');
+    bar.textContent = open ? '收起' : '还有 ' + (bar.dataset.n || '') + ' 件事，点开看';
+    bar.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  // P0-5 「认识我」全没填时收成一行，点开再填
+  function mineTidy() {
+    var dl = $('dimList'); if (!dl || !dl.children.length) return;
+    var card = dl.closest('.card'), title = card && card.previousElementSibling;
+    var rows = dl.children.length, unset = (dl.textContent.match(/未设置/g) || []).length;
+    var fold = $('v4DimFold');
+    if (unset >= rows && !fold && card) {
+      fold = document.createElement('details');
+      fold.id = 'v4DimFold'; fold.className = 'card v4-dim';
+      fold.innerHTML = '<summary><b>让我更懂你</b><span>' + rows + ' 项，都可以不填</span></summary>';
+      card.parentNode.insertBefore(fold, card);
+      fold.appendChild(card);
+      if (title && title.classList.contains('sec-title')) title.hidden = true;
+    }
+  }
+  // P0-8 第一次建带时间的任务、还没开推送：弹一次怎么收提醒
+  window.__v4PushGuide = function () {
+    try { if (localStorage.getItem('tm-push-guide') === '1') return; localStorage.setItem('tm-push-guide', '1'); } catch (e) { return; }
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !navigator.standalone;
+    var w = document.createElement('div');
+    w.className = 'v4-sheet-wrap'; w.id = 'v4Push';
+    w.innerHTML = '<div class="v4-sheet" role="dialog" aria-label="到点提醒"><div class="v4-sheet-h"><b>要到点提醒你吗？</b><button type="button" class="v4-x" aria-label="关闭">×</button></div>' +
+      (ios ? '<ol class="v4-steps"><li>点 Safari 底部的「分享」</li><li>选「添加到主屏幕」</li><li>从主屏幕打开 Tomorrow，再点下面按钮</li></ol><p class="v4-muted">iPhone 只有从主屏幕打开才能收到提醒。</p>'
+           : '<p class="v4-muted" style="text-align:left">开了以后，任务到点我会提醒你；不开也能在任务页看到。</p>') +
+      '<button type="button" class="btn btn-primary v4-push-go">' + (ios ? '我已从主屏幕打开，开启提醒' : '开启提醒') + '</button></div>';
+    document.body.appendChild(w);
+    requestAnimationFrame(function () { w.classList.add('show'); });
+    w.addEventListener('click', function (e) {
+      if (e.target === w || e.target.closest('.v4-x')) { w.classList.remove('show'); return; }
+      if (e.target.closest('.v4-push-go')) {
+        w.classList.remove('show');
+        var b = $('notifySubBtn'); if (b && !b.disabled) b.click(); else toast('去「我的 → 更多设置 → 订阅推送」开启');
+      }
+    });
+  };
+
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   function routines() {
@@ -199,6 +304,9 @@
     }
     api('GET', 'routines').then(function (r) {
       var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      /* 后台刷新不能吃掉正在填的内容（交叉验证发现：切页刷新时输入被清空） */
+      var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
+      delete box.dataset.clear;
       box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务</span><span class="v4-rt-n">' +
         (items.length ? items.length + ' 个' : '每天 / 每周固定提醒') + '</span></summary>' +
         items.map(function (x) {
@@ -210,6 +318,8 @@
         '<select name="rep"><option value="daily">每天</option><option value="work">工作日</option><option value="weekend">周末</option>' +
         WEEK.map(function (w, i) { return '<option value="w' + i + '">每周' + w + '</option>'; }).join('') + '</select>' +
         '<input name="at" type="time" value="09:00" required><button class="btn btn-primary" type="submit">添加</button></form></details>';
+      var nf = box.querySelector('form');
+      if (keep && nf) { nf.title.value = keep.title; nf.rep.value = keep.rep; nf.at.value = keep.at; if (keep.focus && nf[keep.focus]) nf[keep.focus].focus(); }
     });
   }
   function onRoutineClick(e) {
@@ -230,8 +340,10 @@
     else if (rep === 'weekend') schedule = { type: 'weekly', at: at, days: [0, 6] };
     else schedule = { type: 'weekly', at: at, days: [Number(rep.slice(1))] };
     $('v4Routines').dataset.open = '1';
+    var btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
     api('POST', 'routines', { title: f.title.value.trim(), schedule: schedule }).then(function (r) {
       toast(r.ok ? '已添加，到点提醒你' : ((r.data && r.data.message) || '没成功，稍后再试'));
+      if (r.ok) $('v4Routines').dataset.clear = '1'; else if (btn) btn.disabled = false;
       routines();
     });
   }
@@ -240,6 +352,9 @@
     foldPages();
     keepProactive();
     skillEntries();
+    todayTidy(); mineTidy();
+    ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
+    var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });
     var cb = $('chatBody'); if (cb) new MutationObserver(skillEntries).observe(cb, { childList: true });
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });
     diary();

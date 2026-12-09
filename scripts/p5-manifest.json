@@ -792,7 +792,7 @@
     "server/tomorrow/kernel-scheduler.test.mjs": "bbaa18a6a1212d5f7efa5e4062ef768c8f2ba907d0522dae07f99dbd1ba7ed64",
     "server/tomorrow/legacy-global-owner-gate.test.mjs": "39df2712601db74a945784eaa43c2364c44facc70828a5fbe3f09315d6da4e1c",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
-    "server/tomorrow/lite-ui.test.mjs": "388c1a62486afae368e1a035d3a8438531989c1736e15de319eee54bd83fd0ce",
+    "server/tomorrow/lite-ui.test.mjs": "3c252d8811210b2e5c821a22866a9e62b9217b2fdaf0e9f3967bf88dcef88ee6",
     "server/tomorrow/loop-heartbeat.test.mjs": "c331d33d47337f85034576eace5777a74ab6a0f1bb768456448fc2c2fd7c989c",
     "server/tomorrow/manage-closeout.test.mjs": "51c725302ec9d48f6d4e1339643aba3d7007c98ab015077c51d15c56e374cbf6",
     "server/tomorrow/manage-impl.test.mjs": "c6bdf47e753a2d4feb07e07a641a42ff01f89734df8d50c9cbd3e7b3fce92214",

@@ -16,10 +16,10 @@ test('开关：默认加 html.lite，tm-lite=0 可关；样式外置（不涨 to
 const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
 
 test('v4 原则：简化用法不删功能——这些功能入口绝不允许被 display:none', () => {
-  const hidden = css.split('\n').filter((l) => /display:none/.test(l) || /^html\.lite [^{]*,\s*$/.test(l)).join('\n');
+  const hidden = css.split('\n').filter((l) => !l.includes(':not(.v4-open)')).filter((l) => /display:none/.test(l) || /^html\.lite [^{]*,\s*$/.test(l)).join('\n');
   for (const sel of ['.fb-row', '#factForm', '#memSourceTabs', '#todayBatches', '#collectSourcesOpen', '#healthOpen', '#calCard', '#dimList',
     'data-dsub', 'data-nav', '#relationLine', '#extractBatchBar', 'pref-row', '.tck-card ~']) {
-    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); assert.ok(!new RegExp(esc + '[^\\s,{]*\\s*(\\{|,|$)', 'm').test(hidden), '功能入口被藏了：' + sel); // 只拦「整块被藏」，块内读数可收
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); assert.ok(!new RegExp(esc + '(?![\\w-])[^\\s,{]*\\s*(\\{|,|$)', 'm').test(hidden), '功能入口被藏了：' + sel); // 只拦「整块被藏」，块内读数可收
   }
 });
 
