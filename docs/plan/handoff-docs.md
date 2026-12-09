@@ -3,6 +3,8 @@
 > **归档说明（cc 复核 ⑥，2026-12-08）**：本文件原为只读核对报告，存放于 `C:/todaycap/handoff-docs.md`，现归入仓库 `docs/plan/`。
 > 正文按生成时点（基线 HEAD `d7b5a6e`）原样保留，文内链接是生成机器的绝对路径，仅供追溯；I-01（p5 门禁对平台 skip 的判定）
 > 已在 67e3224 与后续白名单化中收敛，I-06（`agent-task-budget.json` 未进注销/导出）已在本轮补上，其余条目按当时结论阅读。
+> **键数口径更新（2026-12-09）**：受管运行态清单已扩至 **28 键**；本文正文的 8/9/15 键等数字是 2026-12-08 基线快照，仅作追溯；
+> 当前口径以 `docs/deployment-flags.md`、`docs/plan/内测开关值-20261207.md`、部署单 ⑥ 为准。
 
 > 核对对象：① [HANDOFF-DSH-FULL-20261208.md](C:/Users/Administrator/Desktop/Today-H5-Prototype/docs/plan/HANDOFF-DSH-FULL-20261208.md)（68 行）② [DEV-PLAYBOOK-cc-20261208.md](C:/Users/Administrator/Desktop/Today-H5-Prototype/docs/plan/DEV-PLAYBOOK-cc-20261208.md)（106 行）③ [ENGINEERING-LIST-20261208.md](C:/Users/Administrator/Desktop/Today-H5-Prototype/docs/plan/ENGINEERING-LIST-20261208.md)（96 行）
 > 代码基线：仓库 `C:\Users\Administrator\Desktop\Today-H5-Prototype`，HEAD `d7b5a6e`（2026-12-08 16:12 UTC，即三份文档所在提交），`git status` 干净；Windows + Node v24.14.0。

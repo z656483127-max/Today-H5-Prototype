@@ -1,12 +1,24 @@
 # Deployment flags
 
-> 2026-12-09 清单受管化（batch-1）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 16 键扩到 **25 键**。
-> 新增 9 键 = `LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
-> `feature-flag`」。判断口径与"不进清单"的 4 键说明见本文件 §「运行态受管清单边界」。
+> 2026-12-09 清单受管化：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 16 键扩到 **28 键**。
+> 新增 12 键 = batch-1 的 9 键（`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的
+> 「清单外线上已开 8 个 `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
+> `REAL_OBSERVATION_ENABLED`）。完整键值见 §「受管清单 28 键完整键值」；判断口径与"不进清单"的 4 键说明见
+> §「运行态受管清单边界」。
 
 | Variable | Default | Production guidance |
 |---|---|---|
 | MANAGE_BYPASS | 0 | Owner grants and CAS. SQLite required; JSON management writes return 503. Enable with CAS-aware clients. |
+| TCK_CARD | 0 | TCK 内测卡总开关（today/generate/bundle 三接口；关 0 = 三接口 404 零读、今天页回旧 JSON 卡）。**2026-12-09 起受管**：进受管清单（内测=1）。 |
+| TCK_PREGEN | 0 | 今日卡定时预生成（需 `TCK_CARD=1` 双门控；早/晚窗口按 owner+业务日+批次幂等）。**2026-12-09 起受管**（内测=1）；关 0 = 回手动 `POST /generate`。 |
+| QA_CARD_V2 | 0 | QA 卡 v2 总开关（askUser schema 扩展/提问-答复记录/答案接口/前端问答卡）。**2026-12-09 起受管**（内测=1）；关 0 = 旧 ask 卡行为逐字恢复、asks/answer 接口 404。 |
+| TCK_DAILY_LIMIT | 12 | 每账号每本地日卡片生成次数上限（配额非开关；超限 429 `tck.daily_limit`）。**2026-12-09 起受管**（内测=12）；改后重启生效。 |
+| ROUTINES_TICK | 0 | 例程驱动 60s tick（到点真执行；cc 2026-12-07 决定内测显式开，不依赖 `MANAGE_BYPASS` 联动）。**2026-12-09 起受管**（内测=1）。 |
+| TASK_REAPER_TICK | 0 | 任务租约回收 60s tick。**2026-12-09 起受管**（内测=1）；关 0 = 过期租约不自动回收。 |
+| TOMORROW_EXTRACT_MODEL | unset | 聊天记忆抽取走真模型（=1 开；关时只有少数固定句式能进候选，「我搬到上海了」这类日常自述抽不到）。**2026-12-09 起受管**（内测=1）。 |
+| TOMORROW_AGENT_TASKS | 0 | 后台任务/任务执行者（主控派活 → 执行者联网查资料 → 结果回原对话；AGENT-ROLES §9）。**2026-12-09 起受管**（内测=1）；关 0 = 主控看不到派活工具、应用层拒绝新建。 |
+| TOMORROW_PROACTIVE_SHADOW | 0 | A2 主动开口影子：=1 时推送巡检后主控模型也判一次「该不该主动说」，只写 `proactive-shadow.json` 不发送。**2026-12-09 起受管**（内测=1）。 |
+| TOMORROW_VERIFIER | 0 | A4 检查员：后台任务交卷后抽查报告事实有无依据，只写 `verifier-log.json`。**2026-12-09 起受管**（内测=1）。 |
 | FEED_BATCHES | 0 | Enable date batches after client validation. **2026-12-09 起受管**：进 `scripts/ops/runtime-switches.json`（内测=1），三条重启路径显式注入 + `-Check` 审计；关 0 = 回旧的非批次流。 |
 | CARD_SCHEMA_V2 | 0 | Enable only with matching card renderer. **2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 卡片回 v1 schema（渲染器必须同版本，故与客户端同批发布）。 |
 | FEED_BATCHES_CURSOR_SECRET | unset | Server-only stable random 32+ character secret, shared by instances; configure before batches. Rotation invalidates cursors. |
@@ -33,11 +45,12 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
 部署路径等仍由 `.env.local`/部署变量提供。
 
-**2026-12-09 新增 9 键（16 → 25）**：`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
-8 个「清单外线上已开」feature-flag（②）——`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
+**清单当前 28 键（16 键基线 + 12 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+8 个「清单外线上已开」feature-flag（②）：`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
 `TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
-`TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`。这 8 键此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
-`-Check` 不覆盖（换重启路径/换环境即无法审计）。
+`TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`（此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
+`-Check` 不覆盖 → 换重启路径/换环境即无法审计）；批次2 新增 3 键——`TASK_RETRY_BACKOFF`、
+`TOMORROW_PROMPT_PREFIX_CACHE`、`REAL_OBSERVATION_ENABLED`（代码默认 0、内测清单显式 1）。
 
 **不进清单的 4 键（逐个判断结论）**：
 
@@ -56,9 +69,46 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 清单里保留 =1 是内测口径，不得当作生产默认。
 
 **审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
-（`overall=PASS` / 进程 env 25 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+（`overall=PASS` / 进程 env 28 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
 `deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
 （只读 PEB，可指定任意键；不落盘、不打印密钥）。
+
+## 受管清单 28 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
+
+> 键序 = 清单 `switches` 定义序；值 = 内测口径。改清单（键数/键名/值）必须同步：本表、
+> `docs/plan/内测开关值-20261207.md` §1、部署单 ⑥ 6.1 表、`scripts/ops/runtime-switches-defaults.test.mjs`
+> 的 `EXPECTED` 与文档防漂移用例。
+
+```text
+TCK_CARD=1
+TCK_PREGEN=1
+QA_CARD_V2=1
+MANAGE_BYPASS=0
+ROUTINES_TICK=1
+TASK_REAPER_TICK=1
+TOMORROW_EXTRACT_MODEL=1
+TCK_DAILY_LIMIT=12
+TOMORROW_AGENT_TASKS=1
+TOMORROW_PROACTIVE_SHADOW=1
+TOMORROW_VERIFIER=1
+TOMORROW_RELATION_EXTRACT=1
+TCK_SOURCE_CALENDAR=1
+TCK_SOURCE_RELATIONS=1
+TCK_SOURCE_VOICENOTES=1
+PUSH_JUDGE_DRYRUN=1
+LABEL_PRODUCER_ENABLED=1
+CARD_SCHEMA_V2=1
+FEED_BATCHES=1
+REAL_MODEL_ENABLED=1
+TOMORROW_AUTHN_ENABLED=1
+TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK=1
+TOMORROW_AUTHN_ALLOW_HTTP_LAN=1
+TOMORROW_ASR_ENABLED=1
+TOMORROW_TTS_ENABLED=1
+TASK_RETRY_BACKOFF=1
+TOMORROW_PROMPT_PREFIX_CACHE=1
+REAL_OBSERVATION_ENABLED=1
+```
 
 ## 模型标签成本（LABEL_PRODUCER_ENABLED）
 
@@ -81,7 +131,7 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 `server/tck/sources/index.mjs` 的 `EXTRA_SOURCES`（calendar / relations / voiceNotes）默认关：`TCK_SOURCE_<NAME>=1` 才进采集，
 关闭时 `sourcesFor()` 源集合与 `sourceRuns` 和既有 3 源逐字一致（冻结口径不变）。可运维性三点：
 1. `docs/env-registry.json` 三个键**单列登记**（feature-flag，default `"0"`，不只靠 `TCK_SOURCE_` 前缀族）；
-2. `scripts/ops/runtime-switches.json` + `runtime-switches.ps1` 唯一清单同名键（0），三条重启路径统一注入；
+2. `scripts/ops/runtime-switches.json` + `runtime-switches.ps1` 唯一清单同名键（内测值 1，代码默认 0），三条重启路径统一注入；
 3. 打开方式：清单或 `.env.local` 写 `=1` → 重启；核对 `sourceRuns` 里出现对应源。语音速记存储在
    `voice-notes.json`（`TOMORROW_VOICE_NOTES_PATH`，写入口 `/api/tomorrow/voice/notes`），本项未改动存储语义。
 

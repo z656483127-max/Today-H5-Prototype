@@ -63,7 +63,7 @@
 - 每步先测评、证明比现状好才上线；默认 flash+思考；DSH 管时间/时区、语音桥、部署。
 
 ## 7. 最后补漏（cc 2026-12-08）
-- 部署清单（runtime-switches）里目前只有 `TOMORROW_AGENT_TASKS`；`TOMORROW_VERIFIER` / `TOMORROW_PROACTIVE_SHADOW` / `TOMORROW_RELATION_EXTRACT` 是故意没加（默认关）。按 §2 顺序开哪个就把哪个加进部署清单，并同步部署开关的键数测试（同 #14 的「9 键同步」做法）。
+- 部署清单（runtime-switches）**2026-12-09 更新：已扩至 28 键**——`TOMORROW_AGENT_TASKS` / `TOMORROW_VERIFIER` / `TOMORROW_PROACTIVE_SHADOW` / `TOMORROW_RELATION_EXTRACT` 均已并入受管清单（内测=1）；当前键数以 `scripts/ops/runtime-switches.json` 为准，改键数时必须同步 `docs/deployment-flags.md`、`docs/plan/内测开关值-20261207.md`、部署单 ⑥ 与测试 `EXPECTED`（防漂移用例）。原「按顺序开哪个才加哪个」的流程已不适用。
 - B0 的 115/119 用的是检索注缓存，缓存文件没进仓库（含测评原话，且可再生）。复现：`node evals/memory/gloss-cache.mjs /tmp/gloss.json` → `node evals/memory/recall-offline.mjs --gloss=/tmp/gloss.json --v`（前一步调真模型；不带 --gloss 的 103/119 不花钱）。
 - 18 个旧分支待删（见交接贴文）。
 
