@@ -10,16 +10,28 @@ import {persistStateAtomic} from './feedback.js';
 
 export const RELATION_KINDS = ['fact', 'intent', 'dynamic'];
 export const RELATION_DEPTHS = ['core', 'peripheral', 'stranger'];
+// KG-04 来源：model=模型抽取 / rule=规则版 / manual=关系页手建（用户编辑也算 manual）。
+export const RELATION_ORIGINS = ['model', 'rule', 'manual'];
+const LABEL_MAX = 20;
+const LABEL_HISTORY_MAX = 10;
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail = (code, message) => ({ ok: false, object: 'error', code, message });
 
 export function normalizeNode(v) { return typeof v === 'string' ? v.trim() : ''; }
+function validLabelHistory(history) {
+  return Array.isArray(history) && history.length <= LABEL_HISTORY_MAX && history.every((h) =>
+    h && typeof h === 'object' && typeof h.label === 'string' && h.label.length <= LABEL_MAX &&
+    (h.at === undefined || Number.isFinite(h.at)));
+}
 export function validEdgeInput(b) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) return false;
   if (!normalizeNode(b.from) || !normalizeNode(b.to) || b.from.length > 200 || b.to.length > 200) return false;
   if (!RELATION_KINDS.includes(b.kind) || !RELATION_DEPTHS.includes(b.depth)) return false;
   if (b.strength !== undefined && (!Number.isFinite(b.strength) || b.strength <= 0)) return false;
-  if (b.label !== undefined && (typeof b.label !== 'string' || b.label.length > 20)) return false;
+  if (b.label !== undefined && (typeof b.label !== 'string' || b.label.length > LABEL_MAX)) return false;
+  // KG-04：来源与叫法历史（旧边没有这两个字段 = 合法，读时用 originOf 推断）
+  if (b.origin !== undefined && !RELATION_ORIGINS.includes(b.origin)) return false;
+  if (b.labelHistory !== undefined && !validLabelHistory(b.labelHistory)) return false;
   return true;
 }
 
@@ -104,10 +116,18 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         if (old) {
           old.strength = Math.round((old.strength + inc) * 1000) / 1000;
           old.updatedAt = now();
-          if (b.label) old.label = b.label.trim(); // B3：关系叫法（他最新的说法为准）
+          if (b.label) {
+            const next = b.label.trim();
+            // KG-04：叫法变更保留历史（最多 10 条），不丢旧叫法（research §4-问题5 解法3）；来源不覆盖。
+            if (old.label && next && old.label !== next) {
+              old.labelHistory = [...(Array.isArray(old.labelHistory) ? old.labelHistory : []), { label: old.label, at: old.updatedAt }].slice(-LABEL_HISTORY_MAX);
+            }
+            old.label = next;
+          }
           return { ok: true, edge: { ...old }, created: false };
         }
-        const edge = { id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: Math.round(inc * 1000) / 1000, updatedAt: now(), ...(b.label ? { label: b.label.trim() } : {}) };
+        const origin = RELATION_ORIGINS.includes(b.origin) ? b.origin : 'manual';
+        const edge = { id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: Math.round(inc * 1000) / 1000, updatedAt: now(), origin, ...(b.label ? { label: b.label.trim() } : {}) };
         s.edges.push(edge);
         return { ok: true, edge: { ...edge }, created: true };
       });

@@ -4,6 +4,15 @@
 // 检索按「名字 + 关系叫法」两头都认，就能捞回来。
 // 只记他明确说出的关系；不推测、不记公众人物/影视角色/假设的人。闸门 mentionsPerson 不过就不在提示词里加这件事（零额外成本）。
 
+// KG-06：模型版与规则版共用同一套实体校验器（英文词/类别词/ID/占位名一律拒绝，不静默写进关系图）。
+import { validatePersonName } from './entityValidate.js';
+// KG-03：同人合并迁到 memory/personEntity.js（exact 归一 + 唯一亲属称谓别名桥）。
+// 这里保留 personNodesFromEdges 的导出名/签名，只做委托——run-relation-eval / chat/context / 测试不用改 import。
+import { personNodes, KIN_SYNONYMS as KIN_SYNONYM_GROUPS, kinKey as kinNormalize } from './personEntity.js';
+
+export const KIN_SYNONYMS = KIN_SYNONYM_GROUPS;
+export { kinNormalize as kinKey };
+
 // 粗闸：提到亲属/社会关系称谓，或「小X/老X/X总/X老师」式称呼，或「叫X」「名叫X」
 const KIN = '爸爸?|妈妈?|父亲|母亲|老爸|老妈|爷爷|奶奶|外公|外婆|姥姥|姥爷|哥哥?|姐姐?|弟弟?|妹妹?|儿子|女儿|孩子|闺女|老婆|老公|媳妇|丈夫|妻子|爱人|对象|男朋友|女朋友|男友|女友|岳父|岳母|公公|婆婆|舅舅|舅妈|姑姑|姨|叔叔|阿姨|表哥|表姐|表弟|表妹|堂哥|堂姐|侄子|外甥|孙子|孙女|同事|领导|老板|上司|下属|同学|室友|朋友|闺蜜|哥们|兄弟|邻居|老师|师傅|徒弟|客户|合伙人|医生';
 const KIN_RE = new RegExp('(?:' + KIN + ')');
@@ -25,18 +34,27 @@ const MAX_RELATIONS = 5;
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\s"'“”「」]/g, '').slice(0, n);
 const BAD_NAME = /^(?:我|他|她|你|自己|别人|大家|有人|某人|他们|她们|我们|人家)$/;
 
-export function parseRelations(value) {
+// KG-06：模型抽出的 name 与规则版过同一个实体校验器（research §4-问题1 解法3「两侧统一」）。
+// 返回 {relations, rejects}；relation 为空表示没说关系（只有名字）。
+export function parseRelationsDetailed(value, { knownAliases = new Set() } = {}) {
   const arr = value && Array.isArray(value.relations) ? value.relations : [];
-  const out = [];
+  const relations = [];
+  const rejects = [];
   for (const r of arr) {
     if (!r || typeof r !== 'object') continue;
     const name = clean(r.name, 20);
     const relation = clean(r.relation, 12);
-    if (!name || BAD_NAME.test(name) || out.some((x) => x.name === name)) continue;
-    out.push({ name, relation: relation === name ? '' : relation });
-    if (out.length >= MAX_RELATIONS) break;
+    if (!name || BAD_NAME.test(name) || relations.some((x) => x.name === name)) continue;
+    const verdict = validatePersonName(name, { knownAliases });
+    if (!verdict.ok) { rejects.push({ to: name, reason: verdict.reason }); continue; }
+    relations.push({ name, relation: relation === name ? '' : relation });
+    if (relations.length >= MAX_RELATIONS) break;
   }
-  return out;
+  return { relations, rejects };
+}
+
+export function parseRelations(value, options) {
+  return parseRelationsDetailed(value, options).relations;
 }
 
 // 关系 → 图谱层次：家人/伴侣 core；朋友/同事/同学/老师等 peripheral；说不清 stranger
@@ -49,31 +67,12 @@ export function relationDepth(relation, name = '') {
   return 'stranger';
 }
 
-/** 抽出的关系 → relationGraph 的边（from 固定「我」，kind=fact，label=关系叫法） */
+/** 抽出的关系 → relationGraph 的边（from 固定「我」，kind=fact，label=关系叫法，origin=model 供关系页显示来源） */
 export function relationEdges(relations) {
-  return (relations || []).map((r) => ({ from: '我', to: r.name, kind: 'fact', depth: relationDepth(r.relation, r.name), label: r.relation || '' }));
+  return (relations || []).map((r) => ({ from: '我', to: r.name, kind: 'fact', depth: relationDepth(r.relation, r.name), label: r.relation || '', origin: 'model' }));
 }
 
-/** 图谱边 → 检索用的人物节点：名字 + 关系叫法（作别名）。「我老婆」→ 王丽 */
-// 亲属常见同义叫法：「妈妈」节点也认「我妈/老妈/母亲」（单字「妈」太短不进，检索要求叫法 ≥2 字）
-const KIN_SYNONYMS = [
-  ['妈妈', '我妈', '老妈', '母亲', '妈'], ['爸爸', '我爸', '老爸', '父亲', '爸'], ['哥哥', '我哥', '哥'], ['姐姐', '我姐', '姐'],
-  ['弟弟', '我弟', '弟'], ['妹妹', '我妹', '妹'], ['老婆', '媳妇', '妻子', '爱人'], ['老公', '丈夫', '爱人'], ['女儿', '闺女'],
-  ['爷爷', '我爷爷'], ['奶奶', '我奶奶'], ['外婆', '姥姥'], ['外公', '姥爷'],
-];
-const kinAliases = (w) => { const g = KIN_SYNONYMS.find((x) => x.includes(w)); return g ? g.filter((x) => x !== w) : []; };
-
+/** 图谱边 → 检索用的人物节点：名字 + 关系叫法（作别名）。「我老婆」→ 王丽（合并见 personEntity.js）。 */
 export function personNodesFromEdges(edges, actor = '') {
-  const map = new Map();
-  const add = (n, label) => {
-    if (!n || n === '我' || n === actor) return;
-    const node = map.get(n) || { name: n, aliases: [] };
-    const lb = String(label || '').trim();
-    for (const a of [lb, ...kinAliases(n), ...(lb ? kinAliases(lb) : [])]) if (a && a !== n && !node.aliases.includes(a)) node.aliases.push(a);
-    map.set(n, node);
-  };
-  // 只认「我 → 某人」的边：关系页手动建的主题/地点节点（如「工作」「青岛」）不当人物，免得一提就带出一串无关事实
-  // 规则版抽取（extractStore.extractRelations）写的是 from=actor、to=「我妈/老婆/王总」，同样是他身边的人，一并认（交叉验证补）
-  for (const e of edges || []) if (e && (e.from === '我' || (actor && e.from === actor))) add(e.to, e.label);
-  return [...map.values()];
+  return personNodes(edges, actor);
 }

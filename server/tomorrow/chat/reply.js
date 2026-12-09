@@ -13,7 +13,7 @@ import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/cont
 // 会话原文读取上限（字）：窗口输入预算按 0.6 token/字折算；turn.js 据此往前翻页（不跨层直连 ports）
 export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
-import { recordRetrievalEvents } from '../events/ingest.js';
+import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
@@ -828,6 +828,12 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   if (included.length) {
     try { recordRetrievalEvents({ actor, items: included }); } catch { /* Optional retrieval history. */ }
   }
+  /* KG-04 1 跳埋点：R1b 命中（哪怕被预算裁掉、没进提示）→ system 事件，前缀「图谱一跳命中：」；
+     只存 factId 不存问句原文；写失败不阻断回复（影子观察用，不改任何行为/提示文本）。 */
+  try {
+    const hopTrace = reply.memories && reply.memories.hop && Array.isArray(reply.memories.hop.trace) ? reply.memories.hop.trace : [];
+    recordGraphHopEvents({ actor, trace: hopTrace });
+  } catch { /* Optional graph-hop observation. */ }
   if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
     for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
       if (signal.aborted) return { cancelled: true };

@@ -9,6 +9,14 @@ import { withFileLock } from './fileLock.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate, withdrawPublishedTarget } from './candidatePipeline.js';
 import { EVIDENCE_TTL_MS } from './evidenceChain.js';
 import { routeCandidate } from './router.js';
+// KG-06/KG-03：规则版关系抽取的实体校验、开关、拒绝留痕（纯函数/只读旁路，不阻断候选抽取主链路）
+import { validatePersonName, isTestActor } from './memory/entityValidate.js';
+import { recordRelationRejects } from './memory/relationRejects.js';
+// KG-06 规则版开关（"关得掉"）：与模型抽取共用一个 TOMORROW_RELATION_EXTRACT 闸（默认关，部署值由受管清单注入）。
+// KG-01 若要拆出独立的 TOMORROW_RELATION_RULE，只需把这里换成对应判定；本线不新增环境键（env-registry 单一事实源归 KG-01）。
+function relationRuleEnabled(env = process.env) {
+  return env.TOMORROW_RELATION_EXTRACT === '1';
+}
 
 const DATA_DIR = process.env.STORE_DATA_DIR || process.env.LEGACY_STORE_DIR || path.join(process.cwd(), '.data');
 const FILE = process.env.TOMORROW_EXTRACT_PATH || path.join(DATA_DIR, 'extract-pending.json');
@@ -203,17 +211,29 @@ export function clearPending(actor) {
 // → 落一条关系边（from=actor, to=称呼/人名, kind=fact, depth 按关系类型）。
 // 目的：relationCostOf 的判断此前恒 insufficient_evidence（关系库空）→ nudge/推送只能保守 say_less。
 // 不新建概念、不加新数据源——只把对话里本来就有的关系信息落到既有关系图。
+// KG-06 降噪（research §3②/§4-问题1）：规则只做"候选生成"，可建节点必须过 entityValidate；
+// 英文单词/类别词/测试号/ID 一律拒绝并留痕（relation-rejects.json），不再直接写可见边。
 const RELATION_PATTERNS = [
   { re: /我爸|我爸爸|父亲|老妈|我妈|我妈妈|母亲|伴侣|老婆|老公|媳妇|丈夫|妻子|孩子|儿子|女儿/u, depth: 'core', category: 'family' },
   { re: /老板|领导|上司|客户|供应商|合作方|合伙人|投资人/u, depth: 'core', category: 'business' },
   { re: /同事|同学|朋友|邻居|下属|助理/u, depth: 'peripheral', category: 'social' },
 ];
-// 人名/称呼：常见「老王/王总/李经理/张工/小陈/老李」或「我爸/我妈」
-const PERSON_RE = /(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤][总工处师哥姐弟妹叔姨伯]|老[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|小[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|[A-Z][a-z]{1,12})/u;
+// 人名/称呼：常见「老王/王总/李经理/张工/小陈」或「我爸/我妈」。
+// KG-06：删掉原来的 [A-Z][a-z]{1,12}——任意英文单词（Rust/Business/Meeting…）会被当人名建边，正是噪声根因。
+// 英文候选仍会被 CANDIDATE_RE 扫出来送校验器，只是结果是 english 拒绝并留痕（不静默丢）。
+const SURNAME = '王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤';
+const PERSON_RE = new RegExp('(?:[' + SURNAME + '](?:[总工处师哥姐弟妹叔姨伯]|经理|老师|主任|医生)|老[' + SURNAME + ']|小[' + SURNAME + '])', 'u');
+// 候选扫描（含英文词）：只用于"拒绝留痕"，通过校验器的中文称呼才建边。
+const CANDIDATE_RE = new RegExp('(?:' + PERSON_RE.source + ')|[A-Z][a-z]{1,12}', 'gu');
 const SELF_RELATION_RE = /(?:我爸|我爸爸|父亲|老妈|我妈|我妈妈|母亲|伴侣|老婆|老公|媳妇|丈夫|妻子|孩子|儿子|女儿)/gu;
+const DEPTH_RANK = { core: 3, peripheral: 2, stranger: 1 };
 
-export async function extractRelations(actor, text) {
+export async function extractRelations(actor, text, { env = process.env } = {}) {
   if (typeof actor !== 'string' || !actor.trim() || typeof text !== 'string' || !text.trim()) return { added: 0 };
+  // KG-06「关得掉」：规则版写边受关系闸控制（显式 RULE 键优先；未配置时跟随 EXTRACT；都未配置=关）。
+  if (!relationRuleEnabled(env)) return { added: 0, skipped: 'switch_off' };
+  // 测试账号（内测脚本号 own-test-*）不写关系图：否则每次回归都往关系边里灌测试噪声（P0-B 清的就是它）。
+  if (isTestActor(actor)) return { added: 0, skipped: 'test_actor' };
   let added = 0;
   let upsert = null;
   try {
@@ -223,7 +243,12 @@ export async function extractRelations(actor, text) {
     upsert = (input) => store.upsert(actor, input);
   } catch (_) { upsert = null; }
   if (!upsert) return { added: 0 };
-  const targets = new Set();
+  const rejects = [];
+  const targets = new Map(); // to -> depth（同人取最亲层级，避免 王总 core+peripheral 两层）
+  const put = (to, depth) => {
+    const old = targets.get(to);
+    if (!old || (DEPTH_RANK[depth] || 0) > (DEPTH_RANK[old] || 0)) targets.set(to, depth);
+  };
   for (const p of RELATION_PATTERNS) {
     const m = p.re.exec(text);
     if (!m) continue;
@@ -232,25 +257,33 @@ export async function extractRelations(actor, text) {
       /* 家人用对话里的原称呼（"我爸"/"我妈"）——不能拿文本里别的人名顶替 */
       to = m[0];
     } else {
-      /* 商务/社交：优先显式人名（王总/李经理），没有就用类别词（客户/同事） */
-      to = PERSON_RE.exec(text)?.[0] || p.category;
+      /* 商务/社交：优先显式人名（王总/李经理）；抽不到显式人名就不写（类别词只做 role 证据，不做节点名） */
+      const explicit = PERSON_RE.exec(text)?.[0];
+      if (!explicit) { rejects.push({ to: m[0], category: p.category, reason: 'category' }); continue; }
+      to = explicit;
     }
-    if (to) targets.add(JSON.stringify({ to, depth: p.depth }));
+    const verdict = validatePersonName(to);
+    if (!verdict.ok) { rejects.push({ to, reason: verdict.reason }); continue; }
+    put(to, p.depth);
   }
   /* 显式人名（王总/李经理/小陈）即使没命中商务词，也建关系边——判断"这人多重要"要有数据。
      老板/领导 → core；其余同事/朋友 → peripheral。家人已在上面用原称呼处理，不重复。 */
-  const nameHits = typeof text.match === 'function' ? (text.match(new RegExp(PERSON_RE.source, 'gu')) || []) : [];
-  for (const name of nameHits.slice(0, 3)) {
+  const nameHits = typeof text.match === 'function' ? (text.match(CANDIDATE_RE) || []) : [];
+  for (const name of nameHits.slice(0, 5)) {
     if (/^(?:我爸|我妈|爸爸|妈妈|父亲|母亲|老婆|老公|孩子|儿子|女儿)$/u.test(name)) continue;
-    const depth = /老板|领导|上司/u.test(name) ? 'core' : 'peripheral';
-    targets.add(JSON.stringify({ to: name, depth }));
+    const verdict = validatePersonName(name);
+    if (!verdict.ok) { rejects.push({ to: name, reason: verdict.reason }); continue; }
+    put(name, /老板|领导|上司/u.test(name) ? 'core' : 'peripheral');
   }
-  for (const t of targets) {
+  for (const [to, depth] of targets) {
     try {
-      const { to, depth } = JSON.parse(t);
-      const r = upsert({ from: actor, to, kind: 'fact', depth });
+      const r = upsert({ from: actor, to, kind: 'fact', depth, origin: 'rule' });
       if (r && r.ok) added++;
     } catch (_) { /* 单条失败不影响其他 */ }
   }
-  return { added };
+  if (rejects.length) {
+    // 被拒候选可看到原因（不黑箱）；写日志失败不影响抽取结果。
+    try { recordRelationRejects({ actor, text, rejects }); } catch (_) { /* ignore */ }
+  }
+  return { added, rejected: rejects.length };
 }

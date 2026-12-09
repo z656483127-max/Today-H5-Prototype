@@ -117,6 +117,12 @@ additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
 additions.set('server/tomorrow/memory/outdated.js', 'shared-contract'); // M1 事实层对账：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/gloss.js', 'shared-contract'); // M2 原话检索注：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/relationExtract.js', 'shared-contract'); // B3/B4 图谱自动生长：纯函数零依赖（cc 2026-12-08）
+// KG-06/07 + KG-03（2026-12-09，kg-plan §3.3/§3.4）：实体校验器与同人合并都是纯函数（只依赖 node 内置），
+// 与 relationExtract 同归 shared-contract，避免 L3 存储/规则抽取之间新增跨级边；拒绝原因落盘是 L3 存储
+// （文件锁 + 原子写，同 extractStore/extractNegative 同层，只被 L3 抽取调用）。
+additions.set('server/tomorrow/memory/entityValidate.js', 'shared-contract');
+additions.set('server/tomorrow/memory/personEntity.js', 'shared-contract');
+additions.set('server/tomorrow/memory/relationRejects.js', 3);
 additions.set('server/tomorrow/memory/maintenance.js', 'shared-contract'); // A2 每轮记忆维护合并：纯函数（cc 2026-12-08）
 additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画像：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）

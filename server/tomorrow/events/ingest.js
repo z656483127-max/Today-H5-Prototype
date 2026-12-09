@@ -39,6 +39,16 @@ export function recordRetrievalEvents({ actor, items }) {
   return submitEventSource({ actor, channel: 'system', text: '检索命中：' + ids.join(',') });
 }
 
+// KG-04 1 跳埋点：R1b 命中的事实 → system 事件（前缀固定、只存 factId，不存问句原文——隐私，research §4-问题6 解法2）。
+// 用途：线上命中率可度量（scripts/ops/kg-hop-stats.mjs 按前缀统计），不改 `检索命中：` 格式（G4 消费侧按该前缀解析）。
+export const HOP_EVENT_PREFIX = '图谱一跳命中：';
+export function recordGraphHopEvents({ actor, trace }) {
+  const rows = (Array.isArray(trace) ? trace : []).filter((t) => t && t.path === 'R1b' && Array.isArray(t.factIds) && t.factIds.length);
+  if (!rows.length) return { ok: false, skipped: true };
+  const text = HOP_EVENT_PREFIX + rows.map((t) => t.factIds.join(',')).join(';');
+  return submitEventSource({ actor, channel: 'system', text });
+}
+
 // P0-1 信息入口生产者：聊天/语音轮次原文进事件层（channel=chat|voice，带 turn 锚点与轮级幂等键）。
 // 此前 record.js 的候选通道声明了 chat/voice，但生产侧没有写入者 → 事件层对这两类信息完全不可见。
 export function recordChatTurn(input) {

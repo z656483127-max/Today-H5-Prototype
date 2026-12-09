@@ -65,7 +65,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="./card-v2-renderer.js"></script>
+<script src="./card-v2-renderer.js"></script><script src="./relation-label-ui.js"></script>
     <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），
    跟随系统时按设备 prefers-color-scheme 先算出实际深浅写到 data-effective，避免页面先闪一下浅色再跳深色。
@@ -7238,7 +7238,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       people.forEach(function(p){
         var row = document.createElement("button");
         row.className = "rel-row"; row.type = "button";
-        row.innerHTML = '<span class="tx"><b>' + esc(p.name) + '</b><span>' + esc(relRoleText(p.role)) + '</span></span>' +
+        row.innerHTML = '<span class="tx"><b>' + esc(p.name) + '</b><span>' + esc(relRowSub(p)) + '</span></span>' +
           '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
         row.addEventListener("click", function(){ openRelDetail(p); });
         card.appendChild(row);
@@ -7253,6 +7253,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     }
   }
   var REL_ROLE_LABEL = { fact:"事实", intent:"意图", dynamic:"动态" };
+  function relRowSub(p){ return window.RelationLabelUI.rowSub(p, TIER_LABEL, relRoleText); }
   function relRoleText(v){
     var s = String(v || "");
     return REL_ROLE_LABEL[s] || (s ? s : "未记录");
@@ -7273,6 +7274,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     body.innerHTML = '<div class="card">' +
       '<h3 style="font-size:var(--text-lg)">' + esc(p.name) + '</h3>' +
       '<p class="meta-line">' + esc(relRoleText(p.role)) + ' · ' + TIER_LABEL[p.tier] + '</p>' +
+      window.RelationLabelUI.detailHtml(p, esc) +
       '<p class="meta-line" style="margin-top:10px">最近互动：' + esc(relLastText(p.last)) + '</p>' +
       '<p class="meta-line">偏好：' + esc(p.pref || "未记录") + '</p>' +
       '<p class="meta-line">禁忌：' + esc(p.taboo || "未记录") + '</p>' +
@@ -7285,7 +7287,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
          关系写回端点目前是待定项（不在 TomorrowAPI 端点表里），所以现在只存本地；
          等后端把写回端点定下来，再在下面的保存处补一次同步调用，本地这份仍以用户改的为准。 */
       '<form class="inline-form" data-rel-edit hidden>' +
-      '<label class="rel-field"><span>姓名</span><input class="mini-input" type="text" data-rel-name value="' + esc(p.name) + '" aria-label="姓名"></label>' +
+      '<label class="rel-field"><span>姓名</span><input class="mini-input" type="text" data-rel-name value="' + esc(p.name) + '" aria-label="姓名"></label>' + '<label class="rel-field"><span>关系叫法</span><input class="mini-input" type="text" data-rel-label maxlength="20" value="' + esc(p.label || "") + '" placeholder="如：老婆 / 同事" aria-label="关系叫法"></label>' +
       '<label class="rel-field"><span>角色</span><input class="mini-input" type="text" data-rel-role value="' + esc(p.role || "") + '" aria-label="角色"></label>' +
       '<span class="rel-field"><span>层级</span><span class="av-chips" role="group" aria-label="层级">' +
       '<button class="av-chip" type="button" data-rel-tier="core">核心</button>' +
@@ -7331,8 +7333,10 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       e.preventDefault();
       var nm = $("[data-rel-name]", editForm).value.trim();
       if(!nm){ showToast("姓名不能为空"); return; }
-      if(p.remote){ remoteRelEdit(p, nm, $("[data-rel-role]", editForm).value.trim(), editTier, sec); return; }
-      p.name = nm;
+      var labelRaw = $("[data-rel-label]", editForm) ? $("[data-rel-label]", editForm).value.trim() : "", lb = window.RelationLabelUI.clampLabel(labelRaw);
+      if(lb !== labelRaw){ showToast("关系叫法最多 20 字，已截断"); }
+      if(p.remote){ remoteRelEdit(p, nm, $("[data-rel-role]", editForm).value.trim(), editTier, lb, sec); return; }
+      p.name = nm; p.label = lb;
       p.role = $("[data-rel-role]", editForm).value.trim();
       p.tier = editTier;
       p.userEdited = true; /* 用户改过：以这份为准，不被后续默认值覆盖 */
@@ -11549,21 +11553,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     return true;
   }
   var DEPTH_TIER = { core:"core", peripheral:"often", stranger:"rare" }, TIER_DEPTH = { core:"core", often:"peripheral", rare:"stranger" };
-  function mapRelations(d){
-    if(d && d.groups){
-      var out = [];
-      ["core","peripheral","stranger"].forEach(function(dep){
-        (d.groups[dep] || []).forEach(function(e){
-          out.push({ id: e.id, remote: true, name: e.to, role: e.kind, tier: DEPTH_TIER[dep] || "rare",
-            last: e.updatedAt ? String(e.updatedAt) : "", pref: "", taboo: "",
-            edge: { from: e.from, to: e.to, kind: e.kind, depth: e.depth, strength: e.strength || 1 } });
-        });
-      });
-      return out;
-    }
-    var arr = d && (Array.isArray(d) ? d : d.muse);
-    return Array.isArray(arr) ? arr : null;
-  }
+  function mapRelations(d){ return window.RelationLabelUI.mapRelations(d, DEPTH_TIER); }
   /* ---------- 对话：路由（记忆指令 / 整理成任务 / 聊天），全部真链路 ---------- */
   function memoryIntent(t){
     if(/(别再提|不要再提|别提了|不再提醒|不要再提醒|以后别提|别再提醒)/.test(t)){
@@ -12606,9 +12596,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var m = { "事实":"fact", "意图":"intent", "动态":"dynamic", fact:"fact", intent:"intent", dynamic:"dynamic" };
     return m[role] || fallback;
   }
-  function remoteRelEdit(p, nm, role, tier, sec){
-    var old = p.edge, next = { from: old.from, to: nm, kind: relKind(role, old.kind), depth: TIER_DEPTH[tier] || old.depth, strength: old.strength || 1 };
-    if(next.to === old.to && next.kind === old.kind && next.depth === old.depth){ showToast("没有改动"); return; }
+  function remoteRelEdit(p, nm, role, tier, label, sec){
+    /* KG-04：保存时带上关系叫法（POST → 新边 origin=manual，旧边 DELETE）；没改叫法/没改层级时不重复写。 */
+    var old = p.edge || { from: "我", to: p.name, kind: "fact", depth: TIER_DEPTH[tier] || "core" };
+    var next = { from: old.from, to: nm, kind: relKind(role, old.kind), depth: TIER_DEPTH[tier] || old.depth, strength: old.strength || 1, label: label || "" };
+    if(next.to === old.to && next.kind === old.kind && next.depth === old.depth && (next.label || "") === (old.label || "")){ showToast("没有改动"); return; }
     apiSend("POST", "/api/tomorrow/relations", next).then(function(r){
       if(!r.ok){ afterWrite(r); return; }
       return apiSend("DELETE", "/api/tomorrow/relations", { from: old.from, to: old.to, kind: old.kind, depth: old.depth }).then(function(d){
