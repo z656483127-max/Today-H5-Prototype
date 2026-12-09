@@ -37,7 +37,8 @@ export function extractTemplateFacts(text = '') {
     if (!m) continue;
     if (t.unless && t.unless.test(sentenceAt(s, m.index))) continue;
     const body = m[1].trim().replace(/^[，,、；;：:\s]+/, '').replace(/[，。！!？?\s]+$/, '');
-    if (!body || body.length > 1000) continue;
+    // 「嗯嗯，记住了」里「记住」后面只剩语气词：不是要记的内容（12-09 交叉验证真机抓到：直写记下了一条「了」）
+    if (!body || body.length > 1000 || [...body.replace(/[了啊哦吧呀嘛呢的吗哈～~\s]/gu, '')].length < 2) continue;
     out.push({
       text: body,
       scope: 'global',

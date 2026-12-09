@@ -23,7 +23,7 @@ const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
 export function autoCommitEligible(fact, originText = '') {
   if (!fact || typeof fact !== 'object') return false;
   const text = String(fact.text || '').trim();
-  if (!text || text.length > 300) return false;
+  if (!text || text.length > 300 || (text.match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length < 3) return false; // 至少要有点内容（防「了」「嗯嗯」这类）
   if (fact.certainty !== 'stated') return false;
   if ((fact.type || 'fact') !== 'fact') return false;
   if (!['self', 'other', undefined, null].includes(fact.subject)) return false;
@@ -38,6 +38,9 @@ export function autoCommitEligible(fact, originText = '') {
   if (/又[^，。！？,.!?]{0,12}了/u.test(said) || /(?:这|本|上)(?:周|个?月)[^，。]{0,4}第[一二三四五六七八九十两\d]+次/u.test(said)) return false; // 「这周第三次加班」同理是在数事件
   return true;
 }
+
+// 他这句明说别记 / 忘掉：直写模式下整轮一条都不留（连待确认也不进；12-09 交叉验证真机：「忘掉这个，我离婚了」进了待确认）
+export function noRecordTurn(originText = '') { return NO_COMMIT_TURN.test(String(originText || '')); }
 
 // 按口径分两堆：commit 直写，pending 照旧进待确认
 export function splitForCommit(facts, originText = '') {

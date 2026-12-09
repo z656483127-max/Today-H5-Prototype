@@ -17,7 +17,7 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
-import { autoCommitEnabled, splitForCommit, AUTO_COMMIT_SOURCE } from '../memory/autoCommit.js';
+import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE } from '../memory/autoCommit.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -318,7 +318,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
-      const { commit, pending } = autoCommit ? splitForCommit(fresh, text) : { commit: [], pending: fresh };
+      const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(fresh, text)) : { commit: [], pending: fresh };
       const committed = commit.length ? commitStated(actor, commit) : [];
       if (pending.length) {
         const saved = addPending(actor, pending, { originText: text });

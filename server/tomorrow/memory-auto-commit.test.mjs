@@ -154,3 +154,21 @@ test('交叉验证补：直写等回执时先放掉本对话的锁（马上发�
   const src = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
   assert.match(src, /if \(autoCommitEnabled\(\)\) \{ try \{ turn\.release\(\); \}/);
 });
+
+test('交叉验证真机补：「嗯嗯，记住了」模板不再抽出「了」；直写至少要有 3 个字的内容', async () => {
+  const { extractTemplateFacts } = await import('./memoryExtract.js');
+  assert.deepEqual(extractTemplateFacts('嗯嗯，记住了'), []);
+  assert.deepEqual(extractTemplateFacts('记住：我对花生过敏').map((f) => f.text), ['我对花生过敏']);
+  assert.equal(autoCommitEligible(stated('了'), '嗯嗯，记住了'), false);
+  assert.equal(autoCommitEligible(stated('好的'), 'x'), false);
+});
+
+test('交叉验证真机补：直写模式下「忘掉这个 / 不要写进记忆」整轮一条都不留（连待确认也不进）', async () => {
+  process.env.TOMORROW_MEMORY_AUTO_COMMIT = '1';
+  try {
+    const r = await storeCompletedTurnMemory({ actor: 'ac-forget', text: '忘掉这个，我对芒果过敏', conversationId: 'c', turnId: 'f1', signal: new AbortController().signal });
+    assert.deepEqual(r.committed, []);
+    assert.equal(r.pendingAdded, 0);
+    assert.equal(listPending('ac-forget').length, 0);
+  } finally { delete process.env.TOMORROW_MEMORY_AUTO_COMMIT; }
+});
