@@ -118,9 +118,28 @@ test('非法输入与 owner 隔离 fail closed', () => {
   assert.equal(s.upsert(ACTOR, { from: 'a', to: 'b', kind: 'fact', depth: 'nope' }).code, 'invalid_input');
   assert.equal(s.upsert(ACTOR, { from: 'a', to: 'b', kind: 'fact', depth: 'core', strength: -1 }).code, 'invalid_input');
   assert.equal(s.upsert('', { from: 'a', to: 'b', kind: 'fact', depth: 'core' }).code, 'invalid_input');
+  // KG-04：来源/叫法历史契约（非法 origin 拒；历史条目 ≤10 条）
+  assert.equal(s.upsert(ACTOR, { from: 'a', to: 'b', kind: 'fact', depth: 'core', origin: 'guess' }).code, 'invalid_input');
+  const longHistory = Array.from({ length: 11 }, () => ({ label: 'x' }));
+  assert.equal(s.upsert(ACTOR, { from: 'a', to: 'b', kind: 'fact', depth: 'core', labelHistory: longHistory }).code, 'invalid_input');
   s.upsert(ACTOR, { from: 'a', to: 'b', kind: 'fact', depth: 'core' });
   assert.equal(s.grouped('other').total, 0, 'owner 隔离');
   assert.equal(s.revoke('other', { from: 'a', to: 'b', kind: 'fact', depth: 'core' }).code, 'not_found', '跨 owner 不可见');
+});
+
+test('KG-04：origin 来源落库、更新不覆盖来源、叫法变更进 labelHistory（旧叫法不丢）', () => {
+  const s = store();
+  const a = s.upsert(ACTOR, { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' });
+  assert.equal(a.edge.origin, 'model');
+  const b = s.upsert(ACTOR, { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '媳妇', origin: 'rule' });
+  assert.equal(b.created, false, '同边更新');
+  assert.equal(b.edge.origin, 'model', '更新不覆盖来源');
+  assert.equal(b.edge.label, '媳妇', '最新叫法为准');
+  assert.deepEqual(b.edge.labelHistory.map((h) => h.label), ['老婆'], '旧叫法保留');
+  const c = s.upsert(ACTOR, { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '媳妇' });
+  assert.deepEqual(c.edge.labelHistory.map((h) => h.label), ['老婆'], '同叫法重复不产生历史');
+  const d = s.upsert(ACTOR, { from: '我', to: '小明', kind: 'fact', depth: 'peripheral' });
+  assert.equal(d.edge.origin, 'manual', '缺省来源=manual');
 });
 
 // ── 路由三操作（Next 解析钩子直接调用） ──

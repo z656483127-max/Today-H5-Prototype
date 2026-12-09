@@ -123,6 +123,7 @@ function loadOwnerMemories(actor, userText) {
       residents: residentsNow,
       allFacts: everyTurn,
       retrieved: ret.items,
+      retrievalTrace: ret.trace || [],
       reasonText: (ret.reasons[0] || '').replace(/^R\d+-/, ''),
       // 括号里的时区只是计时口径（DSH 时间规则），不是他所在城市——编造判官真机抓到模型据此说「按上海这个点」（cc 2026-12-07）
       nowText: modelNowText() + ' 时区只用于计时，不代表他在哪个城市',

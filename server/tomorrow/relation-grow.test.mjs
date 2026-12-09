@@ -27,10 +27,19 @@ test('解析：去重、去代词、关系同名清空、最多 5 个；层次�
   assert.deepEqual(parseRelations({}), []);
   assert.equal(relationDepth('老婆'), 'core'); assert.equal(relationDepth('', '妈妈'), 'core');
   assert.equal(relationDepth('同事'), 'peripheral'); assert.equal(relationDepth('', '小李'), 'stranger');
-  assert.deepEqual(relationEdges([{ name: '王丽', relation: '老婆' }])[0], { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆' });
-  assert.deepEqual(personNodesFromEdges([{ from: '我', to: '王丽', label: '老婆' }, { from: '我', to: '王丽', label: '媳妇' }, { from: '小李', to: '青岛' }]),
-    [{ name: '王丽', aliases: ['老婆', '媳妇', '妻子', '爱人'] }]);
+  assert.deepEqual(relationEdges([{ name: '王丽', relation: '老婆' }])[0], { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' });
+  // KG-03：别名桥生效——两条都写「王丽」的边并成一个人；非本人起点的边不参与。
+  const merged = personNodesFromEdges([{ from: '我', to: '王丽', label: '老婆' }, { from: '我', to: '王丽', label: '媳妇' }, { from: '小李', to: '青岛' }]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].name, '王丽');
+  assert.deepEqual(merged[0].aliases, ['老婆', '媳妇', '妻子', '爱人']);
+  assert.ok(Array.isArray(merged[0].edgeIds), '1 跳 trace 需要 edgeIds');
   assert.ok(personNodesFromEdges([{ from: '我', to: '妈妈', label: '' }])[0].aliases.includes('我妈'), '亲属同义叫法');
+});
+
+test('KG-06：模型版 name 也过同一实体校验器（英文词/类别词不建边）', () => {
+  assert.deepEqual(parseRelations({ relations: [{ name: 'Rust', relation: '朋友' }, { name: '王丽', relation: '老婆' }, { name: '同事' }] }),
+    [{ name: '王丽', relation: '老婆' }]);
 });
 
 test('提示词：关系任务只在 wantRelations 时出现', () => {
@@ -68,7 +77,10 @@ test('检索 1 跳：同一个人多条时按与问句贴近度排、最多 3 �
 
 test('规则版边（from=actor，如 demo→老婆 / demo→我妈）也当人物节点，亲属同义互认（真链路 E2E 发现两套写入并存）', () => {
   const nodes = personNodesFromEdges([{ from: 'u1', to: '我妈', kind: 'fact' }, { from: 'u1', to: '老婆' }, { from: '我', to: '王丽', label: '老婆' }, { from: '别人', to: '工作' }], 'u1');
-  assert.deepEqual(nodes.map((n) => n.name), ['我妈', '老婆', '王丽']);
-  const facts = [{ factId: 'a', text: '妈妈血压偏高' }, { factId: 'b', text: '我喜欢跑步' }];
+  // KG-03 合并生效：规则版「老婆」与模型版「王丽（老婆）」并成一人 → 不再出现单独的「老婆」节点。
+  assert.deepEqual(nodes.map((n) => n.name), ['我妈', '王丽']);
+  assert.ok(nodes[1].aliases.includes('老婆'), '合并后老婆是王丽的叫法');
+  const facts = [{ factId: 'a', text: '妈妈血压偏高' }, { factId: 'b', text: '我喜欢跑步' }, { factId: 'c', text: '王丽喜欢郁金香' }];
   assert.deepEqual(retrieveMemory({ facts, userText: '我母亲最近身体咋样', personNodes: nodes }).items.map((x) => x.factId), ['a']);
+  assert.deepEqual(retrieveMemory({ facts, userText: '我老婆喜欢什么花', personNodes: nodes }).items.map((x) => x.factId), ['c'], '合并后「老婆」也能 1 跳');
 });

@@ -1424,8 +1424,8 @@
     "file": "server/tomorrow/memory/relationExtract.js",
     "layer": "shared-contract",
     "responsibility": "B3/B4 图谱自动生长纯函数：提到身边的人的闸门、关系抽取任务文案与解析、关系→层次、边→检索人物节点（名字+关系叫法）",
-    "evidenceLine": 24,
-    "evidence": "const MAX_RELATIONS = 5;"
+    "evidenceLine": 39,
+    "evidence": "export function parseRelationsDetailed(value, { knownAliases = new Set() } = {}) {"
   },
   {
     "file": "server/tomorrow/memory/summary.js",
@@ -1566,5 +1566,26 @@
     "responsibility": "会话索引派生：从 messages.json 派生会话列表、显式索引优先合并、离线回填（infoflow 归属存储 A3）",
     "evidenceLine": 14,
     "evidence": "export const CONVOS_VERSION = 1;"
+  },
+  {
+    "file": "server/tomorrow/memory/entityValidate.js",
+    "layer": "shared-contract",
+    "responsibility": "KG-06 实体校验器：纯函数零依赖，判定候选能否当\"人\"；英文词/类别词/ID/占位名拒绝并给出原因（只有规则/模型抽取调用，不写盘）。",
+    "evidenceLine": 9,
+    "evidence": "export const CATEGORY_WORDS = new Set(["
+  },
+  {
+    "file": "server/tomorrow/memory/personEntity.js",
+    "layer": "shared-contract",
+    "responsibility": "KG-03 同人合并：读时并查集（exact 归一 + 唯一亲属称谓别名桥），纯函数只依赖 node:crypto，不写盘、不改存储。",
+    "evidenceLine": 10,
+    "evidence": "export const UNIQUE_KIN = new Set(["
+  },
+  {
+    "file": "server/tomorrow/memory/relationRejects.js",
+    "layer": 3,
+    "responsibility": "KG-06 被拒候选留痕：L3 存储（文件锁 + 原子写），只被 L3 规则版抽取调用，写失败不影响抽取主链路。",
+    "evidenceLine": 9,
+    "evidence": "export const REJECT_CAP = 500;"
   }
 ]

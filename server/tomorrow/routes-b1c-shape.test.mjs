@@ -172,22 +172,28 @@ test('insight-board：一条记录 → muse 映射（cat/layer/title/text/basis/
 });
 
 // ---------- relations ----------
-test('relations：一条边 → muse 映射（七字段，pref/taboo 空串）', async () => {
+test('relations：一条边 → muse 映射（KG-04 v2：旧七字段 + 叫法/别名/层级/来源/起始）', async () => {
   const w = await call(await relationsRoute.POST(mk('POST', '/api/tomorrow/relations', { body: { from: '我', to: '王总', kind: 'fact', depth: 'core', strength: 2 }, token: TOKEN })));
   assert.equal(w.status, 200);
   const r = await call(await relationsRoute.GET(mk('GET', '/api/tomorrow/relations', { token: TOKEN })));
   assert.equal(r.status, 200);
   assert.equal(r.body.muse.length, 1);
   const m = r.body.muse[0];
-  assert.deepEqual(Object.keys(m).sort(), ['id', 'last', 'name', 'pref', 'role', 'taboo', 'tier']);
+  assert.deepEqual(Object.keys(m).sort(), ['aliases', 'depth', 'id', 'last', 'name', 'pref', 'relationLabel', 'role', 'source', 'taboo', 'tier', 'validFrom']);
   assert.equal(m.name, '王总');
   assert.equal(m.role, 'fact');
   assert.equal(m.tier, 'core');
   assert.equal(typeof m.last, 'string');
   assert.equal(m.pref, '');
   assert.equal(m.taboo, '');
+  assert.equal(m.relationLabel, '', '没叫法时是空串，不编');
+  assert.deepEqual(m.aliases, []);
+  assert.equal(m.depth, 'core');
+  assert.equal(m.source, 'manual', '关系页 POST 建的边来源=manual');
+  assert.equal(typeof m.validFrom, 'string');
   assert.equal(r.body.object, 'list');
   assert.equal(r.body.total, 1);
+  assert.ok(Array.isArray(r.body.persons), 'KG-03：GET 增合并视图 persons');
 });
 test('relations：peripheral 边 tier 映射 often', async () => {
   await call(await relationsRoute.POST(mk('POST', '/api/tomorrow/relations', { body: { from: '我', to: '李四', kind: 'dynamic', depth: 'peripheral' }, token: TOKEN })));

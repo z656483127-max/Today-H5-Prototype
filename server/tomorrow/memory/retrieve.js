@@ -19,7 +19,9 @@ function hitsText(keyList, text) {
 // opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted }
 export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], personNodes = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
   const text = String(userText || '');
-  const out = { triggered: false, reasons: [], items: [] };
+  // KG-04 埋点（research §4-问题6）：每条命中带 reason（哪一路捞到的）；R1b 命中额外记 trace
+  // （哪个实体/哪个别名/哪条边/命中几条事实），供 reply 写「图谱一跳命中：<factId>」事件与离线统计。
+  const out = { triggered: false, reasons: [], items: [], trace: [], byReason: {}, hopHit: false };
   const active = facts.filter((f) => f.certainty !== 'denied' && (f.type || 'fact') === 'fact');
   const activeIndexable = active.filter((f) => f.certainty !== 'denied');
   const topicKeys = [...new Set(activeIndexable.map((f) => f.theme || f.domain || '').filter(Boolean))];
@@ -29,7 +31,7 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
     arr.forEach((f) => {
       if (out.items.length >= 5) return;
       if (!out.items.some((x) => x.factId === f.factId)) {
-        out.items.push({ factId: f.factId, text: f.text, version: f.version || 1, certainty: f.certainty || 'stated', subject: f.subject || 'self' });
+        out.items.push({ factId: f.factId, text: f.text, version: f.version || 1, certainty: f.certainty || 'stated', subject: f.subject || 'self', reason });
       }
     });
     if (arr.length && !out.reasons.includes(reason)) out.reasons.push(reason);
@@ -44,7 +46,9 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   // 「我老婆喜欢什么」↔「王丽喜欢郁金香」字面零重合，靠图谱里 王丽=老婆 接上。叫法至少 2 个字，防「姨」这类单字误连。
   for (const node of personNodes || []) {
     const keys = [node && node.name, ...((node && node.aliases) || [])].filter((k) => typeof k === 'string' && normKey(k).length >= 2);
-    if (!keys.length || !hitsText(keys, text)) continue;
+    if (!keys.length) continue;
+    const aliasHit = keys.find((k) => hitsText([k], text)) || '';
+    if (!aliasHit) continue;
     // 一个人可能有很多条：和这句话字面更贴的排前（他问「我妈喜欢什么花」，「妈妈喜欢兰花」先于「妈妈住杭州」），最多 3 条，给后面的内容相关留位
     const bi = (x) => { const t = normKey(x); const o = new Set(); for (let i = 0; i < t.length - 1; i++) o.add(t.slice(i, i + 2)); return o; };
     const q = bi(text);
@@ -52,6 +56,14 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
     const hits = activeIndexable.filter((f) => hitsText(keys, f.text) || hitsText([f.subjectRef || ''], keys.join(' ')))
       .map((f, i) => [f, score(f), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map((x) => x[0]);
     push(hits, 'R1-图谱关联人物');
+    if (hits.length) {
+      out.hopHit = true;
+      out.trace.push({
+        path: 'R1b', hop: 1, entity: node.name, aliasHit,
+        edgeIds: Array.isArray(node.edgeIds) ? node.edgeIds : [],
+        factIds: hits.map((f) => f.factId),
+      });
+    }
   }
   // R2 回忆/质疑记忆 → 相关主题全部版本
   if (RECALL_PATTERNS.test(text)) {
@@ -78,5 +90,7 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   }
 
   out.triggered = out.items.length > 0;
+  // KG-04 埋点：各分路命中数（同一事实只计第一次命中的分路，与 items 去重口径一致）
+  for (const item of out.items) out.byReason[item.reason] = (out.byReason[item.reason] || 0) + 1;
   return out;
 }
