@@ -9,12 +9,17 @@ import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { withFileLock } from '../fileLock.js';
 
 export const AGENT_TASK_KINDS = Object.freeze(['generic', 'research']);
-export const AGENT_TASK_STATUSES = Object.freeze(['queued', 'running', 'succeeded', 'failed', 'cancelled']);
-export const ACTIVE_STATUSES = Object.freeze(['queued', 'running']);
+// 状态（cc 12-09 对齐 Today 任务八态里的 planning / pending_user_answer）：
+//   queued 排队 → planning 想怎么做（第一步）→ running 在做 ⇄ pending_user_answer 停下来等他回答 → succeeded / failed / cancelled
+export const AGENT_TASK_STATUSES = Object.freeze(['queued', 'planning', 'running', 'pending_user_answer', 'succeeded', 'failed', 'cancelled']);
+export const RUNNING_STATUSES = Object.freeze(['queued', 'planning', 'running']); // 在执行（占车道；断点兜底按 25 分钟判）
+export const WAITING_STATUSES = Object.freeze(['pending_user_answer']); // 停着等他（不占车道；3 天没回答才收）
+export const ACTIVE_STATUSES = Object.freeze([...RUNNING_STATUSES, ...WAITING_STATUSES]); // 没结束（可补充/可停/计入同时在办上限）
 export const MAX_TASKS_PER_ACTOR = 50;
 export const MAX_ACTIVE_PER_ACTOR = 3;
 const MAX_STEPS = 40;
 const MAX_INPUTS = 10;
+const MAX_CHECKPOINT_CHARS = 120000; // 停下来等回答时存的执行现场（对话消息）上限；超了就把较早的工具结果截短
 
 export function agentTasksPath(env = process.env) {
   if (env.TOMORROW_AGENT_TASKS_PATH) return env.TOMORROW_AGENT_TASKS_PATH;
@@ -43,7 +48,21 @@ export function publicTask(t) {
     createdAt: t.createdAt, updatedAt: t.updatedAt, startedAt: t.startedAt || null, finishedAt: t.finishedAt || null,
     inputs: (t.inputs || []).map((x) => ({ at: x.at, text: x.text })), steps: (t.steps || []).slice(-MAX_STEPS),
     result: t.result || null, error: t.error || null, delivered: !!t.delivered, usage: t.usage || { calls: 0, tokens: 0 },
+    question: t.question || null, // 在等他回答的问题（pending_user_answer 时有；回答后留着最后一次）
   };
+}
+
+// 执行现场瘦身：工具结果从早到晚截短，直到总长在上限内（系统提示与最近几条不动）
+export function trimCheckpoint(messages, max = MAX_CHECKPOINT_CHARS) {
+  const msgs = (Array.isArray(messages) ? messages : []).map((m) => ({ ...m }));
+  let size = JSON.stringify(msgs).length;
+  for (let i = 1; i < msgs.length - 4 && size > max; i++) {
+    if (msgs[i].role !== 'tool' || String(msgs[i].content || '').length <= 400) continue;
+    const before = String(msgs[i].content).length;
+    msgs[i].content = String(msgs[i].content).slice(0, 400) + '…（较早的内容已截短）';
+    size -= before - String(msgs[i].content).length;
+  }
+  return size > max ? null : msgs;
 }
 
 export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex') } = {}) {
@@ -127,22 +146,38 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
       });
       return r.ok ? { ok: true, inputs: taken } : r;
     },
-    // 状态推进：queued→running|cancelled|failed，running→succeeded|failed|cancelled；结束态不可再改（停止与完成并发时先到先得）
+    // 状态推进（结束态不可再改；停止与完成并发时先到先得）：
+    //   queued→planning|running|cancelled|failed；planning→running|pending_user_answer|succeeded|failed|cancelled；
+    //   running→succeeded|failed|cancelled|pending_user_answer；pending_user_answer→queued（他回答了，接着做）|cancelled|failed
     transition({ actor, taskId, to, patch = {} } = {}) {
-      const allowed = { queued: ['running', 'cancelled', 'failed'], running: ['succeeded', 'failed', 'cancelled'] };
+      const allowed = { queued: ['planning', 'running', 'cancelled', 'failed'], planning: ['running', 'pending_user_answer', 'succeeded', 'failed', 'cancelled'],
+        running: ['succeeded', 'failed', 'cancelled', 'pending_user_answer'], pending_user_answer: ['queued', 'cancelled', 'failed'] };
       return write((state) => {
         const t = own(state, actor, taskId);
         if (!t) return fail('agent_tasks.not_found', '没有这个后台任务');
         if (!(allowed[t.status] || []).includes(to)) return fail('agent_tasks.bad_transition', '任务已是「' + t.status + '」');
         const at = now();
         t.status = to; t.updatedAt = at;
-        if (to === 'running') t.startedAt = at;
-        else t.finishedAt = at;
+        if (to === 'planning' || (to === 'running' && !t.startedAt)) t.startedAt = t.startedAt || at;
+        if (['succeeded', 'failed', 'cancelled'].includes(to)) { t.finishedAt = at; delete t.checkpoint; }
+        if (to === 'pending_user_answer') {
+          const q = patch.question || {};
+          t.question = { text: clip(q.text, 300), options: (Array.isArray(q.options) ? q.options : []).slice(0, 4).map((o) => clip(o, 60)).filter(Boolean), askedAt: at, n: ((t.question && t.question.n) || 0) + 1 };
+          if (patch.checkpoint) t.checkpoint = patch.checkpoint;
+        }
         if (patch.result) t.result = { summary: clip(patch.result.summary, 400), report: clip(patch.result.report, 8000), sources: (patch.result.sources || []).slice(0, 12).map((s) => ({ title: clip(s.title, 200), url: clip(s.url, 500) })) };
         if (patch.error) t.error = { code: clip(patch.error.code, 60), message: clip(patch.error.message, 300) };
         if (patch.usage) t.usage = { calls: Number(patch.usage.calls) || 0, tokens: Number(patch.usage.tokens) || 0 };
         return { ok: true, task: publicTask(t) };
       });
+    },
+    // 执行现场（内部，不对外）：停下来等回答时存的对话消息/已见网址/已问次数，接着做时读
+    checkpoint({ actor, taskId } = {}) {
+      const cur = readState(filePath);
+      if (!cur.ok) return cur;
+      const t = own(cur.state, actor, taskId);
+      if (!t) return fail('agent_tasks.not_found', '没有这个后台任务');
+      return { ok: true, checkpoint: t.checkpoint || null, task: publicTask(t) };
     },
     addStep({ actor, taskId, kind, text } = {}) {
       return write((state) => {
@@ -165,14 +200,18 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
     },
     // 断点兜底：在跑/排队却很久没动静（超过 staleMs，默认 25 分钟 > 作业超时 10 分钟）的任务 = 进程重启或崩溃丢了，
     // 标失败「中断」，不自动重跑（避免重复花钱/重复结论）。按时间判而不是按进程判：多进程共用数据目录时不误杀别的进程在跑的任务。
-    failStale({ actor = null, staleMs = 25 * 60 * 1000, nowMs = Date.now(), reason = '任务中途中断了（服务重启），可以让我重新派一次' } = {}) {
+    // 停着等他回答的：3 天没回答就收（失败「没等到回答」），同样不自动重跑。
+    failStale({ actor = null, staleMs = 25 * 60 * 1000, waitMs = 3 * 86400e3, nowMs = Date.now(), reason = '任务中途中断了（服务重启），可以让我重新派一次' } = {}) {
       let n = 0;
       const r = write((state) => {
         const at = now();
         for (const t of state.tasks) {
-          if ((actor && t.actor !== actor) || !ACTIVE_STATUSES.includes(t.status)) continue;
-          if (nowMs - Date.parse(t.updatedAt) < staleMs) continue;
-          t.status = 'failed'; t.finishedAt = at; t.updatedAt = at; t.error = { code: 'interrupted', message: reason }; n++;
+          if (actor && t.actor !== actor) continue;
+          const waiting = WAITING_STATUSES.includes(t.status);
+          if (!waiting && !RUNNING_STATUSES.includes(t.status)) continue;
+          if (nowMs - Date.parse(t.updatedAt) < (waiting ? waitMs : staleMs)) continue;
+          t.status = 'failed'; t.finishedAt = at; t.updatedAt = at; delete t.checkpoint;
+          t.error = waiting ? { code: 'no_answer', message: '等你回答等了 3 天，先收了；要的话我重新派' } : { code: 'interrupted', message: reason }; n++;
         }
         return n ? { ok: true } : { ok: true, none: true };
       });

@@ -107,3 +107,19 @@ test('「又…了」是又发生了一次的事件，不直写', () => {
   assert.equal(autoCommitEligible(stated('用户的母亲会催用户结婚', { evidence: '我妈又催我结婚了' }), '我妈又催我结婚了'), false);
   assert.equal(autoCommitEligible(stated('用户这周第三次加班到十点', { evidence: '这周第三次加班到十点了' }), '这周第三次加班到十点了'), false);
 });
+
+test('相对时间没落成日期的不直写（「生日在下周五」过几天就错）；「每周三」习惯照常', async () => {
+  assert.equal(autoCommitEligible(stated('王丽的生日在下周五'), '下周五是她生日'), false);
+  assert.equal(autoCommitEligible(stated('王丽的生日是12月18日'), '下周五是她生日'), true);
+  assert.equal(autoCommitEligible(stated('用户每周三晚上打羽毛球'), '我每周三晚上打羽毛球'), true);
+  const seen = [];
+  await extractFactsWithModel({ text: '下周五是她生日', now: Date.UTC(2026, 11, 9, 4) }, async (req) => { seen.push(req.messages); return { ok: true, value: { memories: [] } }; });
+  assert.match(seen[0][1].content, /^下周五是她生日\n\n（附注，不是他说的话：今天是 2026-12-09/);
+  assert.equal(seen[0][0].content.includes('今天是'), false, '静态提示词不带日期（前缀缓存）');
+});
+
+test('相对时间旁边已有具体日期的照常直写；不带前缀的星期几（习惯）照常', () => {
+  assert.equal(autoCommitEligible(stated('用户上个月（2026年11月）从阿里跳槽到网易'), 'x'), true);
+  assert.equal(autoCommitEligible(stated('用户的老板喜欢在周五下午开会'), 'x'), true);
+  assert.equal(autoCommitEligible(stated('用户下周要去成都'), 'x'), false);
+});

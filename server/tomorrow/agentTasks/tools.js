@@ -14,6 +14,12 @@ export const EXECUTOR_TOOLS = Object.freeze([
     { url: { type: 'string', description: 'http/https 网址' } }, ['url']),
   fn('memory_search', '查这个人以前说过的话和他的记忆（只读）。任务和他本人情况有关（他住哪、在意什么）时才用。',
     { query: { type: 'string', description: '关键词' } }, ['query']),
+  fn('ask_user', '停下来问他一个问题，等他回答后接着做（对齐 Today 任务「等你回答」）。只在缺了他本人才知道、又会明显改变结果的信息时才问（预算多少、哪天去、两个方向选哪个）；' +
+    '能合理假设的就自己假设、在报告里写明假设，别问。一个任务最多问 2 次；问完这一步就结束，他回答了你会接着收到。',
+  {
+    question: { type: 'string', description: '一句话问题，直接问他（称呼「你」），80 字内' },
+    options: { type: 'array', items: { type: 'string' }, description: '可选：2–4 个简短选项' },
+  }, ['question']),
   fn('finish', '交结果（只调一次，调完任务就结束）。summary：一两句话的结论；report：原样发给他看的完整结果（称呼他「你」，要点分行，关键数字/日期写清，' +
     '每个事实后面用 [n] 标出出自 sources 的第几条）；sources：用到的来源（只能是本任务里 web_search/web_fetch 真实拿到过的网址）。做不成就照实写做不成和原因，别编。',
   {

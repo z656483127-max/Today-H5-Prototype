@@ -10,7 +10,7 @@
   'use strict';
   var ACTIVE_MS = 15000, IDLE_MS = 60000;
   var timer = null, stopped = false, first = true, known = {}; // taskId → status（首轮只记账不重读）
-  var ACTIVE = { queued: 1, running: 1 };
+  var ACTIVE = { queued: 1, planning: 1, running: 1 }; // pending_user_answer（停下来等他回答）不算在跑：问题已作为一条消息发到对话
 
   function api() { return window.TomorrowAPI && typeof window.TomorrowAPI.get === 'function' ? window.TomorrowAPI : null; }
   function schedule(ms) {
@@ -31,6 +31,8 @@
         if (ACTIVE[t.status]) anyActive = true;
         // 看着它跑完的，或两次轮询之间新派又跑完的（首轮之后才出现）都要重读
         else if (t.delivered && (before ? ACTIVE[before] : !first)) reload[t.conversationId || 'main'] = 1;
+        // 停下来问他（cc 12-09）：问题消息刚写进对话 → 重读，让他看到并直接回答
+        if (t.status === 'pending_user_answer' && before !== 'pending_user_answer' && (before || !first)) reload[t.conversationId || 'main'] = 1;
         known[t.taskId] = t.status;
       });
       first = false;

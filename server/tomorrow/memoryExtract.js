@@ -6,6 +6,7 @@ import { judgeMemoryWorth, screenMemoryWorth } from './memory/judgeModel.js';
 import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
+import { modelNowText } from './businessDay.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
 export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
@@ -52,13 +53,15 @@ export function extractTemplateFacts(text = '') {
 }
 
 // 模型抽取（异步）：文本 → 候选 facts；失败返回 ok:false（调用方决定是否回落模板，绝不静默伪装成功）。
-export async function extractFactsWithModel({ text, signal } = {}, request = requestModelJson) {
+export async function extractFactsWithModel({ text, signal, now = Date.now() } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
   const r = await request({
     messages: [
       { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true }) },
-      { role: 'user', content: input },
+      // 日期附在用户消息后（静态提示词仍是前缀缓存；锚点只对 input 校验，附注不会被当原文引用）：
+      // 相对时间要落成具体日期再记（cc 12-09 真机：「下周五是她生日」被原样记成「生日在下周五」，过一周就错了）
+      { role: 'user', content: input + '\n\n（附注，不是他说的话：今天是 ' + modelNowText(now) + '。content 里的相对时间换成具体日期再写；evidence 只引用上面他的原话。）' },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
     temperature: 0.2,

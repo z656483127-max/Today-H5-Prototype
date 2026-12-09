@@ -159,7 +159,7 @@ test('应用服务：停止在跑的任务 → 执行者收到中止、状态 ca
   const { svc, messages, store } = service(dir, { run: ({ signal }) => new Promise((resolve) => { release = resolve; signal.addEventListener('abort', () => resolve({ status: 'cancelled', error: { code: 'cancelled', message: '停' }, usage: {} })); }) });
   const r = svc.create({ actor: 'u1', name: '长任务', brief: '慢慢做的事' });
   await new Promise((res) => setTimeout(res, 20));
-  assert.equal(store.get({ actor: 'u1', taskId: r.task.taskId }).task.status, 'running');
+  assert.equal(store.get({ actor: 'u1', taskId: r.task.taskId }).task.status, 'planning', '假执行者没动手：停在 planning（cc 12-09 加 planning 态）');
   assert.ok(svc.message({ actor: 'u1', name: '长任务', text: '加个条件' }).ok);
   assert.equal(svc.message({ actor: 'u1', name: '没有的', text: 'x' }).code, 'agent_tasks.not_found');
   const stopped = svc.stop({ actor: 'u1', name: '长任务' });

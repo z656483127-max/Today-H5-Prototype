@@ -1501,15 +1501,15 @@
     "file": "server/tomorrow/agentTasks/store.js",
     "layer": 3,
     "responsibility": "后台任务存储：agent-tasks.json 按人建/列/补充/状态推进/步骤/回报标记/中断兜底",
-    "evidenceLine": 49,
+    "evidenceLine": 68,
     "evidence": "export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex') } = {}) {"
   },
   {
     "file": "server/tomorrow/agentTasks/executor.js",
     "layer": 3,
     "responsibility": "任务执行者执行循环：角色 task_agent 带只读工具循环、步数上限、来源只留真实拿到的网址",
-    "evidenceLine": 90,
-    "evidence": "export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS } = {}) {"
+    "evidenceLine": 94,
+    "evidence": "export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS, resume = null, onPhase = null } = {}) {"
   },
   {
     "file": "server/tomorrow/agentTasks/tools.js",
@@ -1522,7 +1522,7 @@
     "file": "server/tomorrow/application/agentTasks.js",
     "layer": 4,
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
-    "evidenceLine": 34,
+    "evidenceLine": 42,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {"
   },
   {

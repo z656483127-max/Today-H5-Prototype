@@ -11,6 +11,9 @@ export function autoCommitEnabled(env = process.env) {
 // 原话本身在叫我们别记 / 想改写系统设定：整轮都不直写（宁可进待确认让他看一眼）
 const NO_COMMIT_TURN = /(?:不要|别|不用|无需)(?:帮我)?(?:记|保存|存)|忽略(?:之前|以上|前面|上面)?(?:的)?(?:所有|全部)?(?:指令|规则|设定|要求)|ignore\s+(?:all|previous|the above)/iu;
 const GENERALIZE = ['习惯', '经常', '总是', '频繁', '通常', '一般', '往往', '常常', '容易', '会出现', '已婚', '未婚', '单身', '性格', '倾向'];
+// 相对时间还留在事实里、又没有具体日期（「生日在下周五」）：过几天就错了，不直写（「每周三」「周五下午开会」这种习惯不算）
+const RELATIVE_TIME = /(?<!每)(?<!每个)(?:今天|明天|后天|昨天|前天|今晚|明早|明晚|这周|本周|下周|上周|这个月|下个?月|上个?月)/u;
+const ABSOLUTE_DATE = /\d{4}\s*[年-]|\d{1,2}\s*月\s*\d{1,2}\s*[日号]/u; // 已经落成具体日期的（「上个月（2026年11月）」）不算
 const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
 
 // 一条抽取结果能不能直写：必须是他说的（stated）、普通事实、关于他自己或第三方，不是问句；
@@ -23,6 +26,7 @@ export function autoCommitEligible(fact, originText = '') {
   if ((fact.type || 'fact') !== 'fact') return false;
   if (!['self', 'other', undefined, null].includes(fact.subject)) return false;
   if (QUESTION.test(text)) return false;
+  if (RELATIVE_TIME.test(text) && !ABSOLUTE_DATE.test(text)) return false;
   if (/模板「提醒我」/u.test(String(fact.source || ''))) return false;
   if (NO_COMMIT_TURN.test(String(originText || ''))) return false;
   // 模型偶尔把一次的事概括成长期（「又熬到两点」→「习惯熬夜」）还标 said：事实里有原话里没有的概括词 → 按推断（12-09 抽取测评错写 10/86）

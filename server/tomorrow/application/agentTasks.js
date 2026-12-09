@@ -6,7 +6,7 @@
 //   · 回报：结果由这里按模板写回原对话（确定性文字，不再调模型）——执行者自己不对用户说话；停止的不回报（主控当场已说）；
 //   · 断点兜底：长时间没动静的在跑任务（进程重启丢了）在下一次列表/新建时标「中断」并回报，不自动重跑。
 import { runJob } from '../kernel/scheduler.js';
-import { createAgentTaskStore, ACTIVE_STATUSES } from '../agentTasks/store.js';
+import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, trimCheckpoint } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
 import { createMessageStore } from '../messageStore.js';
 import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
@@ -16,6 +16,7 @@ import { readAgentTaskBudget } from '../budget/agentTaskBudget.js';
 export const verifierEnabled = (env = process.env) => env.TOMORROW_VERIFIER === '1';
 
 export const AGENT_TASK_TIMEOUT_MS = 10 * 60 * 1000;
+export const AGENT_TASK_STATUS_LABEL = Object.freeze({ queued: '排队中', planning: '在想怎么做', running: '进行中', pending_user_answer: '等你回答', succeeded: '已完成', failed: '失败', cancelled: '已停止' });
 export const agentTasksEnabled = (env = process.env) => env.TOMORROW_AGENT_TASKS === '1';
 
 const controllers = new Map(); // actor|taskId → AbortController（本进程在跑的任务）
@@ -31,6 +32,13 @@ export function deliveryText(task) {
   return null;
 }
 
+// 停下来等他回答时发到原对话的那条（确定性模板；他直接在对话里回答，主控用 agent_task_message 转给任务）
+export function questionText(task) {
+  const q = task && task.question;
+  if (!q || !q.text) return null;
+  return ['后台任务「' + task.name + '」需要你定一下：', q.text, ...(q.options && q.options.length ? ['（可以选：' + q.options.join(' / ') + '）'] : []), '直接回我就行，我转给它接着做。'].join('\n');
+}
+
 export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {
   const deliver = (actor, taskId) => {
     const got = store.get({ actor, taskId });
@@ -42,17 +50,38 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
   };
   const sweep = (actor) => {
     const r = store.failStale({ actor });
-    if (r.ok && r.failed) for (const t of store.list({ actor, status: 'failed', limit: 50 }).items || []) if (!t.delivered && t.error && t.error.code === 'interrupted') deliver(actor, t.taskId);
+    if (r.ok && r.failed) for (const t of store.list({ actor, status: 'failed', limit: 50 }).items || []) if (!t.delivered && t.error && ['interrupted', 'no_answer'].includes(t.error.code)) deliver(actor, t.taskId);
+  };
+  const ask = (actor, task) => {
+    const text = questionText(task);
+    if (text) messages.append({ actor, conversationId: task.conversationId || 'main', id: 'agent-task-' + task.taskId + '-ask-' + ((task.question && task.question.n) || 1), role: 'assistant', text, mode: 'rule' });
   };
 
-  async function execute(actor, taskId, signal) {
-    const started = store.transition({ actor, taskId, to: 'running' });
+  async function execute(actor, taskId, signal, { resume = null } = {}) {
+    // 新任务先进 planning（想怎么做），第一次动手才进 running；接着做的（他回答了）直接 running
+    const started = store.transition({ actor, taskId, to: resume ? 'running' : 'planning' });
     if (!started.ok) return { ok: true, skipped: 'not_queued' }; // 排队时已被停
     const stop = new AbortController();
     controllers.set(ctlKey(actor, taskId), stop);
+    const onPhase = (phase) => { if (phase === 'running' && !resume) store.transition({ actor, taskId, to: 'running' }); };
     try {
-      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), ...executorDeps });
+      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps });
       const timedOut = signal.aborted && !stop.signal.aborted;
+      if (!timedOut && out.status === 'pending_user_answer') {
+        // 停下来等他回答：存执行现场，把问题发到原对话；这次作业到此结束（不占车道等人）
+        const checkpoint = trimCheckpoint(out.checkpoint && out.checkpoint.messages);
+        const waited = store.transition({ actor, taskId, to: 'pending_user_answer', patch: { question: out.question, usage: out.usage,
+          checkpoint: checkpoint ? { ...out.checkpoint, messages: checkpoint } : null } });
+        if (waited.ok) {
+          if (!checkpoint) { // 现场太大存不下：照实收尾，不留一个回答了也接不上的任务
+            const f = store.transition({ actor, taskId, to: 'failed', patch: { error: { code: 'checkpoint_too_large', message: '查的东西太多，停下来问你之后接不上了；要的话把条件说全我重新派' } } });
+            if (f.ok) deliver(actor, taskId);
+            return { ok: false, code: 'checkpoint_too_large' };
+          }
+          ask(actor, waited.task);
+        }
+        return { ok: true, waiting: true };
+      }
       const to = timedOut ? 'failed' : out.status;
       const patch = { usage: out.usage };
       if (to === 'succeeded') patch.result = out.result;
@@ -88,6 +117,29 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     return t ? { ok: true, task: t } : { ok: false, code: 'agent_tasks.not_found', message: '没有找到这个后台任务' + (name ? '「' + name + '」' : '') };
   };
 
+  // 排一次执行（新派的 / 他回答后接着做的）；内核没让跑（预算不够等）→ 标失败并回报，不留悬空
+  const enqueue = (actor, taskId, { trigger = 'chat', resume = null } = {}) => {
+    const job = runJob('task.run', { actor, key: taskId, trigger, timeoutMs: AGENT_TASK_TIMEOUT_MS, env }, (signal) => execute(actor, taskId, signal, { resume }));
+    job.then((r) => {
+      if (r && (r.skipped === 'budget' || r.skipped === 'disabled')) {
+        const f = store.transition({ actor, taskId, to: 'failed', patch: { error: { code: r.code || 'skipped', message: r.skipped === 'budget' ? '今天的额度用完了，任务没跑' : '后台任务没开' } } });
+        if (f.ok) deliver(actor, taskId);
+      }
+    }, () => {});
+    return job;
+  };
+
+  // 他回答了：等回答 → 排队，带上执行现场接着做（回答已经作为补充输入记下）
+  const resumeTask = (actor, taskId) => {
+    const cp = store.checkpoint({ actor, taskId });
+    if (!cp.ok) return cp;
+    if (!cp.checkpoint) return { ok: false, code: 'agent_tasks.no_checkpoint', message: '这个任务没有可接着做的现场' };
+    const q = store.transition({ actor, taskId, to: 'queued' });
+    if (!q.ok) return q;
+    const job = enqueue(actor, taskId, { trigger: 'answer', resume: cp.checkpoint });
+    return { ok: true, task: q.task, job, resumed: true };
+  };
+
   return {
     enabled: () => agentTasksEnabled(env),
     create({ actor, conversationId = 'main', name, kind = 'generic', brief } = {}) {
@@ -95,15 +147,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       sweep(actor);
       const created = store.create({ actor, conversationId, name, kind, brief });
       if (!created.ok) return created;
-      const { taskId } = created.task;
-      const job = runJob('task.run', { actor, key: taskId, trigger: 'chat', timeoutMs: AGENT_TASK_TIMEOUT_MS, env }, (signal) => execute(actor, taskId, signal));
-      // 内核没让跑（预算不够等）：任务还在排队 → 标失败并回报，不留悬空
-      job.then((r) => {
-        if (r && (r.skipped === 'budget' || r.skipped === 'disabled')) {
-          const f = store.transition({ actor, taskId, to: 'failed', patch: { error: { code: r.code || 'skipped', message: r.skipped === 'budget' ? '今天的额度用完了，任务没跑' : '后台任务没开' } } });
-          if (f.ok) deliver(actor, taskId);
-        }
-      }, () => {});
+      const job = enqueue(actor, created.task.taskId);
       return { ok: true, task: created.task, job };
     },
     list({ actor, limit = 10 } = {}) {
@@ -117,10 +161,15 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       return store.list({ actor, limit });
     },
     get({ actor, taskId } = {}) { return store.get({ actor, taskId }); },
+    // 补充要求；任务在等他回答时，这就是他的回答 → 记下并接着做
     message({ actor, taskId, name, text } = {}) {
       const found = resolve(actor, { taskId, name });
       if (!found.ok) return found;
-      return store.appendInput({ actor, taskId: found.task.taskId, text });
+      const added = store.appendInput({ actor, taskId: found.task.taskId, text });
+      if (!added.ok || !WAITING_STATUSES.includes(found.task.status)) return added;
+      if (!agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
+      const resumed = resumeTask(actor, found.task.taskId);
+      return resumed.ok ? { ok: true, task: resumed.task, resumed: true, job: resumed.job } : resumed;
     },
     stop({ actor, taskId, name } = {}) {
       const found = resolve(actor, { taskId, name });
@@ -161,7 +210,10 @@ export function agentTaskContextText(actor, { service = agentTaskService(), nowM
   if (!list.ok) return '';
   const recent = list.items.filter((t) => ACTIVE_STATUSES.includes(t.status) || nowMs - Date.parse(t.finishedAt || t.updatedAt) < 24 * 3600 * 1000).slice(0, 5);
   if (!recent.length) return '';
-  const label = { queued: '排队中', running: '进行中', succeeded: '已完成', failed: '失败', cancelled: '已停止' };
+  const label = AGENT_TASK_STATUS_LABEL;
+  const waiting = recent.some((t) => t.status === 'pending_user_answer');
   return '【后台任务】（你派出去的，结果会自动发到派活的对话里）\n' + recent.map((t) => '- 「' + t.name + '」' + label[t.status] +
-    (t.status === 'succeeded' && t.result ? '：' + t.result.summary.slice(0, 80) : t.status === 'failed' && t.error ? '：' + t.error.message.slice(0, 60) : '')).join('\n');
+    (t.status === 'pending_user_answer' && t.question ? '：问他「' + t.question.text.slice(0, 80) + '」' : '') +
+    (t.status === 'succeeded' && t.result ? '：' + t.result.summary.slice(0, 80) : t.status === 'failed' && t.error ? '：' + t.error.message.slice(0, 60) : '')).join('\n') +
+    (waiting ? '\n他这句如果是在回答上面「等你回答」的问题，就调 agent_task_message（name 填那个任务名，text 填他的回答原话），然后告诉他「收到，接着做了」。' : '');
 }
