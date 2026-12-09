@@ -86,11 +86,19 @@ test('换伴侣：新「老婆」建立 → 旧边 superseded+supersededBy；别
   assert.ok(RELATION_STATUS.includes('suppressed'));
 });
 
-test('同事变化：跳槽信号口径 + 旧「同事」边转 ended（前同事），人物仍在', () => {
+test('同事变化：跳槽信号只认「我本人」+ 旧「同事」边转 ended（前同事），人物仍在', () => {
   assert.equal(jobChangeSignal('我现在跳槽到网易了，老张还在阿里'), true);
   assert.equal(jobChangeSignal('我上个月离职了'), true);
-  assert.equal(jobChangeSignal('他换工作了'), true);
-  assert.equal(jobChangeSignal('我从阿里去了网易'), true);
+  assert.equal(jobChangeSignal('我刚换工作了'), true);
+  // R-05/G-02：跳槽只对「我本人」触发——第三人称/家人/旅行句一律不写失效（否则同事边会全部 ended）。
+  assert.equal(jobChangeSignal('他换工作了'), false, '第三人称换工作不触发');
+  assert.equal(jobChangeSignal('老张跳槽了'), false, '第三人称跳槽不触发');
+  assert.equal(jobChangeSignal('小王辞职了'), false);
+  assert.equal(jobChangeSignal('我老婆跳槽了'), false, '家人换工作≠本人跳槽');
+  assert.equal(jobChangeSignal('我同事老张跳槽了'), false);
+  assert.equal(jobChangeSignal('我从北京去了上海'), false, 'R-05 旅行句不误判');
+  assert.equal(jobChangeSignal('我从机场去了酒店'), false);
+  assert.equal(jobChangeSignal('我从阿里去了网易'), false, '无「跳槽/换工作」谓语的从A去B不再自动判跳槽（旅行句误伤换不来）');
   assert.equal(jobChangeSignal('我从家去了公司，晚上回来'), false, '日常句不误判');
   assert.equal(jobChangeSignal('今天加班到很晚'), false);
   const s = storeFor('job');
@@ -225,4 +233,163 @@ test('夜间维护入口接线：scheduleNightlyReflection 顺带把到期关系
   const after = groupedEdges(rel, actor).find((e) => e.id === edge.id);
   assert.equal(after.status, 'ended');
   assert.equal(after.endedReason, 'expired');
+});
+
+// ---------- R-05/G-02：跳槽只对「我本人」触发（第三人称/家人不写失效） ----------
+test('R-05/G-02：第三人称跳槽不把 actor 的同事边转前同事（规则入口 + 模型维护入口），只动自己的边', async () => {
+  const relPath = path.join(dir, 'third-person-relations.json');
+  process.env.TOMORROW_RELATIONS_PATH = relPath;
+  const actor = 'u-third-person';
+  const env = { ...process.env, TOMORROW_RELATION_EXTRACT: '1' };
+  const rel = createRelationStore({ filePath: relPath });
+  const modelEdge = rel.upsert(actor, { from: '我', to: '老张', kind: 'fact', depth: 'peripheral', label: '同事', origin: 'model' }).edge;
+  // 规则入口的新边（G-03 后带关系叫法 label）
+  await extractRelations(actor, '我和同事小赵下周交接', { env, at: 1800000002000 });
+  const ruleEdge = groupedEdges(rel, actor).find((e) => e.to === '小赵');
+  assert.ok(ruleEdge, '规则抽取应建小赵边');
+  assert.equal(ruleEdge.label, '同事', 'G-03：规则边带关系叫法 label');
+  const findEdge = (id, who = actor) => groupedEdges(rel, who).find((e) => e.id === id);
+  // 第三人称跳槽/换工作 → 一律不写失效
+  await extractRelations(actor, '老张跳槽了', { env, at: 1800000003000 });
+  assert.equal(findEdge(modelEdge.id).status, 'active', '第三人称跳槽不得 ended 我的同事边');
+  assert.equal(findEdge(ruleEdge.id).status, 'active');
+  const memStore = createMemoryStore({ filePath: path.join(dir, 'third-person-memory.json'), fts: false });
+  const transport = async () => ({ ok: true, content: '{}' });
+  await maintainMemory({
+    actor, text: '我同事老张换工作了', store: memStore, relations: rel, transport,
+    env: { TOMORROW_MEMORY_STEWARD: '0', TOMORROW_MEMORY_GLOSS: '0', TOMORROW_RELATION_EXTRACT: '0' },
+  });
+  assert.equal(findEdge(modelEdge.id).status, 'active', '第三人称换工作不得 ended 我的同事边');
+  assert.equal(findEdge(ruleEdge.id).status, 'active');
+  // 只有「我」跳槽才写，且只动 actor 自己的边
+  const otherEdge = rel.upsert('u-other', { from: '我', to: '老李', kind: 'fact', depth: 'peripheral', label: '同事', origin: 'model' }).edge;
+  await extractRelations(actor, '我跳槽去网易了', { env, at: 1800000004000 });
+  assert.equal(findEdge(modelEdge.id).status, 'ended');
+  assert.equal(findEdge(modelEdge.id).endedReason, 'job_change');
+  assert.equal(findEdge(ruleEdge.id).status, 'ended');
+  assert.equal(findEdge(otherEdge.id, 'u-other').status, 'active', '只对 actor 自己的边生效');
+});
+
+// ---------- R-05②：配偶同义叫法不算换伴侣（UNIQUE_KIN 同义互认） ----------
+test('R-05②：配偶同义叫法不算换伴侣（王丽(老婆)→媳妇 仍是同一人）；真换伴侣仍 supersede', () => {
+  const s = storeFor('spouse-synonym');
+  const actor = 'u-spouse-synonym';
+  const wangli = seed(s, actor, { from: '我', to: '王丽', label: '老婆' });
+  // 「我媳妇」只是同一人的另一个叫法 → 合并叫法，不 supersede、不新建第二条边
+  const merged = s.upsert(actor, { from: '我', to: '媳妇', kind: 'fact', depth: 'core', label: '媳妇', origin: 'model' });
+  assert.equal(merged.ok, true);
+  assert.equal(merged.created, false);
+  assert.equal(merged.merged, true, '同义叫法合并到原关系边');
+  let mine = groupedEdges(s, actor);
+  assert.equal(mine.length, 1, '同义叫法不新建第二条边');
+  const current = mine[0];
+  assert.equal(current.id, wangli.id);
+  assert.equal(current.status, 'active', '同义叫法不得把王丽边当换伴侣 superseded');
+  assert.equal(current.label, '媳妇', '最新叫法为准');
+  assert.deepEqual(current.labelHistory.map((h) => h.label), ['老婆'], '旧叫法保留进历史');
+  // 换回王丽（具名）同样是叫法更新，不算换人
+  const back = s.upsert(actor, { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' });
+  assert.equal(back.created, false);
+  assert.equal(groupedEdges(s, actor).length, 1);
+  let persons = personEntities(groupedEdges(s, actor), actor);
+  assert.equal(persons.length, 1, '王丽/媳妇 仍是同一个人');
+  assert.equal(persons[0].name, '王丽');
+  assert.equal(persons[0].status, 'active');
+  assert.equal(persons[0].statusText, '', '同义叫法不得显示已结束');
+  // 真换伴侣（另一个具名的人）仍然 supersede 旧边
+  const newEdge = seed(s, actor, { from: '我', to: '李婷', label: '老婆' });
+  mine = groupedEdges(s, actor);
+  const old = mine.find((e) => e.id === wangli.id);
+  assert.equal(old.status, 'superseded', '换伴侣仍 supersede 旧边');
+  assert.equal(old.supersededBy, newEdge.id);
+  assert.equal(mine.find((e) => e.id === newEdge.id).status, 'active');
+  persons = personEntities(mine, actor);
+  assert.equal(persons.length, 2, '旧人（已结束）与新人分开');
+  assert.equal(persons.find((p) => p.name === '王丽').status, 'former');
+  assert.equal(persons.find((p) => p.name === '李婷').status, 'active');
+});
+
+test('R-05②：夜间 maintain 不会把同义叫法（老婆/媳妇）当换伴侣去重', () => {
+  const filePath = path.join(dir, 'maintain-synonym-relations.json');
+  const actor = 'u-maintain-synonym';
+  const base = { actor, from: '我', kind: 'fact', depth: 'core', strength: 1, origin: 'model', status: 'active', validTo: null };
+  const edges = [
+    { ...base, id: 'rel-syn-a', to: '王丽', label: '老婆', validFrom: 1000, createdAt: 1000, updatedAt: 1000 },
+    { ...base, id: 'rel-syn-b', to: '媳妇', label: '媳妇', origin: 'rule', validFrom: 2000, createdAt: 2000, updatedAt: 2000 },
+  ];
+  fs.writeFileSync(filePath, JSON.stringify({ version: 1, edges }));
+  const s = createRelationStore({ filePath });
+  const r = s.maintain(actor, { at: 9000 });
+  assert.equal(r.ok, true);
+  assert.equal(r.changed, false, '同义叫法互认 → 不去重');
+  assert.equal(r.superseded, 0);
+  const mine = groupedEdges(s, actor);
+  assert.equal(mine.find((e) => e.id === 'rel-syn-a').status, 'active');
+  assert.equal(mine.find((e) => e.id === 'rel-syn-b').status, 'active');
+  const persons = personEntities(mine, actor);
+  assert.equal(persons.length, 1, '老婆/媳妇仍是同一个人');
+  assert.equal(persons[0].name, '王丽');
+});
+
+// ---------- R-05/G-01：删含泛称的事实不误伤该叫法下所有人（按精确的人/边抑制） ----------
+test('R-05/G-01：删含泛称的事实不误伤该叫法下所有人；删具名事实仍整人抑制', () => {
+  const relPath = path.join(dir, 'generic-delete-relations.json');
+  process.env.TOMORROW_RELATIONS_PATH = relPath;
+  const actor = 'u-generic-delete';
+  const rel = createRelationStore({ filePath: relPath });
+  const zhang = rel.upsert(actor, { from: '我', to: '老张', kind: 'fact', depth: 'peripheral', label: '同事', origin: 'model' }).edge;
+  const li = rel.upsert(actor, { from: '我', to: '李姐', kind: 'fact', depth: 'peripheral', label: '同事', origin: 'model' }).edge;
+  const wang = rel.upsert(actor, { from: '我', to: '王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' }).edge;
+  const wifeNode = rel.upsert(actor, { from: actor, to: '老婆', kind: 'fact', depth: 'core', origin: 'rule' }).edge;
+  const mem = createMemoryStore({ filePath: path.join(dir, 'generic-delete-memory.json'), fts: false });
+  // 删「和同事开会」这种含泛称、不含具体人名的事实 → 一条关系边都不该抑制
+  const generic = mem.save(actor, { text: '今天和同事开了个会', scope: 'global', version: 0 });
+  assert.equal(generic.ok, true);
+  mem.removeForce(actor, generic.fact.factId);
+  let mine = groupedEdges(rel, actor);
+  assert.equal(mine.filter((e) => e.status === 'suppressed').length, 0, '泛称不按别名匹配：一条都不抑制');
+  assert.equal(personEntities(mine, actor).length, 3, '同事/老婆人物都还在');
+  // 删具名事实 → 只抑制该人的边（同人的「老婆」叫法边一起抑制，其它人的边不受影响）
+  const named = mem.save(actor, { text: '王丽喜欢郁金香', scope: 'global', version: 0 });
+  mem.removeForce(actor, named.fact.factId);
+  mine = groupedEdges(rel, actor);
+  assert.equal(mine.find((e) => e.id === zhang.id).status, 'active', '老张的同事边不受影响');
+  assert.equal(mine.find((e) => e.id === li.id).status, 'active');
+  assert.equal(mine.find((e) => e.id === wang.id).status, 'suppressed', '王丽的边被抑制');
+  assert.equal(mine.find((e) => e.id === wifeNode.id).status, 'suppressed', '同人叫法边随人一起抑制');
+  const persons = personEntities(mine, actor);
+  assert.deepEqual(persons.map((p) => p.name).sort(), ['李姐', '老张'].sort());
+});
+
+// ---------- R-05/G-03：规则边补 label → 前同事逻辑对规则边生效 ----------
+test('R-05/G-03：规则边带 label（同事/老板）→ 跳槽后规则边转前同事；家人/老板边不受影响', async () => {
+  const relPath = path.join(dir, 'rule-label-relations.json');
+  process.env.TOMORROW_RELATIONS_PATH = relPath;
+  const actor = 'u-rule-label';
+  const env = { ...process.env, TOMORROW_RELATION_EXTRACT: '1' };
+  await extractRelations(actor, '我和同事小赵下周交接', { env, at: 1800000010000 });
+  await extractRelations(actor, '同事小钱也在', { env, at: 1800000010500 });
+  await extractRelations(actor, '我老板王总说要开会，我妈周末来', { env, at: 1800000011000 });
+  let mine = groupedEdges(createRelationStore(), actor);
+  const zhao = mine.find((e) => e.to === '小赵');
+  const qian = mine.find((e) => e.to === '小钱');
+  const boss = mine.find((e) => e.to === '王总');
+  const mom = mine.find((e) => e.to === '我妈');
+  assert.ok(zhao && qian && boss && mom, `规则边应齐：${JSON.stringify(mine.map((e) => e.to))}`);
+  assert.equal(zhao.label, '同事', '规则边带同事 label');
+  assert.equal(qian.label, '同事');
+  assert.equal(boss.label, '老板', '规则边带老板 label');
+  assert.equal(mom.label, undefined, '家人边不写 label（to 已是叫法）');
+  // 「我离职」→ 同事边 ended（前同事）；老板/家人边不属同事，不受影响
+  await extractRelations(actor, '我离职了', { env, at: 1800000012000 });
+  mine = groupedEdges(createRelationStore(), actor);
+  assert.equal(mine.find((e) => e.to === '小赵').status, 'ended');
+  assert.equal(mine.find((e) => e.to === '小赵').endedReason, 'job_change');
+  assert.equal(mine.find((e) => e.to === '小钱').status, 'ended');
+  assert.equal(mine.find((e) => e.to === '王总').status, 'active', '老板不属于同事');
+  assert.equal(mine.find((e) => e.to === '我妈').status, 'active');
+  const persons = personEntities(mine, actor);
+  const zhaoPerson = persons.find((p) => p.name === '小赵');
+  assert.ok(zhaoPerson);
+  assert.equal(zhaoPerson.statusText, '前同事', '规则边也能显示前同事');
 });

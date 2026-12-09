@@ -248,10 +248,17 @@ export async function extractRelations(actor, text, { env = process.env, at = Da
   } catch (_) { upsert = null; }
   if (!upsert) return { added: 0 };
   const rejects = [];
-  const targets = new Map(); // to -> depth（同人取最亲层级，避免 王总 core+peripheral 两层）
-  const put = (to, depth) => {
+  // R-05/G-03 修复：规则边也写「关系叫法」label（同事/老板/朋友…），否则前同事逻辑
+  // （markFormerColleagues 只认 label=同事/同僚 的边）对规则边 100% 不生效（线上主流边就是规则边）。
+  // 家人不写 label：to 本身就是「我爸/老婆」这类叫法，泛称也没有「前家人」语义。
+  const targets = new Map(); // to -> {depth, label}（同人取最亲层级 + 第一个明确关系叫法）
+  const put = (to, depth, label = '') => {
     const old = targets.get(to);
-    if (!old || (DEPTH_RANK[depth] || 0) > (DEPTH_RANK[old] || 0)) targets.set(to, depth);
+    if (!old) { targets.set(to, { depth, label }); return; }
+    targets.set(to, {
+      depth: (DEPTH_RANK[depth] || 0) > (DEPTH_RANK[old.depth] || 0) ? depth : old.depth,
+      label: old.label || label,
+    });
   };
   for (const p of RELATION_PATTERNS) {
     const m = p.re.exec(text);
@@ -268,7 +275,8 @@ export async function extractRelations(actor, text, { env = process.env, at = Da
     }
     const verdict = validatePersonName(to);
     if (!verdict.ok) { rejects.push({ to, reason: verdict.reason }); continue; }
-    put(to, p.depth);
+    // 关系叫法只对商务/社交记录（家人 to 已是叫法）；显式人名但没关系词的边不写 label（不猜测）。
+    put(to, p.depth, p.category === 'family' ? '' : m[0]);
   }
   /* 显式人名（王总/李经理/小陈）即使没命中商务词，也建关系边——判断"这人多重要"要有数据。
      老板/领导 → core；其余同事/朋友 → peripheral。家人已在上面用原称呼处理，不重复。 */
@@ -279,9 +287,9 @@ export async function extractRelations(actor, text, { env = process.env, at = Da
     if (!verdict.ok) { rejects.push({ to: name, reason: verdict.reason }); continue; }
     put(name, /老板|领导|上司/u.test(name) ? 'core' : 'peripheral');
   }
-  for (const [to, depth] of targets) {
+  for (const [to, target] of targets) {
     try {
-      const r = upsert({ from: actor, to, kind: 'fact', depth, origin: 'rule', at });
+      const r = upsert({ from: actor, to, kind: 'fact', depth: target.depth, origin: 'rule', at, ...(target.label ? { label: target.label } : {}) });
       if (r && r.ok) added++;
     } catch (_) { /* 单条失败不影响其他 */ }
   }
