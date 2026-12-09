@@ -5,14 +5,22 @@ import { candidatePipelineEnabled, readRoutedTasks } from '../candidatePipeline.
 import { defaultFeedbackStore } from '../feedback.js';
 import { createSceneStore, SCENES } from '../sceneContext.js';
 import { createSuppressionStore } from '../suppression.js';
+import { createTimingFeedbackStore } from '../timingFeedbackStore.js';
+import { timingProfileOf } from '../timingProfile.js';
+import { businessTimeZone } from '../businessDay.js';
 
 function activeRules(actor) {
   return createSuppressionStore().list(actor, { includeRevoked: false }).rules;
 }
 
+// 提醒时机反馈学到的口径（cc 12-09，Today wasTimingRight）：读失败只是没有这层口径，不拦推送
+function timingOf(actor, now) {
+  try { return timingProfileOf(createTimingFeedbackStore().list(actor), { now, zone: businessTimeZone() }); } catch { return null; }
+}
+
 function ownerContext(actor, now, fbS, suppressionRules) {
   const selected = createSceneStore().get(actor).scene;
-  return { ctx: { actor, now, fbS, suppressionRules }, scene: SCENES.includes(selected) ? selected : 'work' };
+  return { ctx: { actor, now, fbS, suppressionRules, timing: timingOf(actor, now) }, scene: SCENES.includes(selected) ? selected : 'work' };
 }
 
 export function readPushContext(actor, now) {

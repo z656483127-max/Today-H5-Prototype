@@ -1,0 +1,91 @@
+// 提醒时机反馈（cc 2026-12-09，对齐 Today「发送时机合适吗？时机合适 / 时机不合适」）：记下 → 学到要避开的时段 → 推送判断挪时段；到点的不挪。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-fb-'));
+process.env.STORE_DATA_DIR = dir;
+process.env.TOMORROW_TIMING_FEEDBACK_PATH = path.join(dir, 'timing-feedback.json');
+process.env.TOMORROW_STATE_PATH = path.join(dir, 'tomorrow-state.json');
+
+const { timingProfileOf, timingHold, bucketOfHour, hourIn } = await import('./timingProfile.js');
+const { createTimingFeedbackStore } = await import('./timingFeedbackStore.js');
+const { recordTimingFeedback, learnedTiming } = await import('./application/timingFeedback.js');
+
+// 北京时间 → UTC ISO
+const bj = (d, h, m = 0) => new Date(Date.UTC(2026, 11, d, h - 8, m)).toISOString();
+
+test('时段：按业务时区小时分 7 段', () => {
+  assert.equal(bucketOfHour(7), '早上');
+  assert.equal(bucketOfHour(23), '晚上');
+  assert.equal(bucketOfHour(3), '深夜');
+  assert.equal(hourIn(Date.parse(bj(9, 7, 30))), 7);
+});
+
+test('口径：同一时段不合适 ≥2 且 ≥ 合适的 2 倍才避开；太早/太晚给提前量建议；窗口外的不算', () => {
+  const now = Date.parse(bj(9, 12));
+  const items = [
+    { verdict: 'poor', deliveredAt: bj(7, 7), reason: 'too_early' }, { verdict: 'poor', deliveredAt: bj(8, 7, 20), reason: 'too_early' },
+    { verdict: 'poor', deliveredAt: bj(8, 15) }, { verdict: 'well', deliveredAt: bj(8, 16) },
+    { verdict: 'poor', deliveredAt: '2026-01-01T00:00:00Z' },
+  ];
+  const p = timingProfileOf(items, { now });
+  assert.deepEqual(p.avoid, ['早上']);
+  assert.deepEqual(p.buckets['早上'], { well: 0, poor: 2 });
+  assert.deepEqual(p.buckets['下午'], { well: 1, poor: 1 }, '一比一不避开');
+  assert.equal(p.leadShift, 'later');
+  assert.equal(p.n, 4, '60 天外的不算');
+});
+
+test('挪时段：避开的时段里不主动推、挪到下一个合适时段；2 小时内到点的照常', () => {
+  const profile = { avoid: ['早上'] };
+  const at7 = Date.parse(bj(9, 7, 30));
+  const h = timingHold({ id: 't1' }, { now: at7, profile });
+  assert.equal(h.hold, true);
+  assert.equal(h.code, 'not_now', '走已有的「当前时机」软约束，可协商');
+  assert.equal(h.nextBucket, '上午');
+  assert.match(h.reason, /早上提醒不合适，挪到上午再给/);
+  assert.equal(timingHold({ id: 't2', dueAt: at7 + 3600e3 }, { now: at7, profile }), null, '1 小时后到点：不挪');
+  assert.equal(timingHold({ id: 't3' }, { now: Date.parse(bj(9, 10)), profile }), null, '不在避开时段');
+  assert.equal(timingHold({ id: 't4' }, { now: at7, profile: null }), null);
+});
+
+test('存储+门面：同一目标以最后一次为准；非法输入 400 口径；学到的口径可读', () => {
+  const store = createTimingFeedbackStore({ now: () => Date.parse(bj(9, 12)) });
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'meh' }).code, 'invalid_input');
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'well', reason: 'too_early' }).code, 'invalid_input', '合适就没有太早太晚');
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'poor', deliveredAt: '2099-01-01T00:00:00Z' }).code, 'invalid_input');
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'well', deliveredAt: bj(8, 7) }).ok, true);
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'poor', deliveredAt: bj(8, 7) }).ok, true);
+  assert.equal(store.list('tf-a').length, 1, '同一目标改主意只留最后一次');
+  const r = recordTimingFeedback('tf-a', { targetKind: 'task', targetId: 'task-9', verdict: 'poor', reason: 'bad_moment', deliveredAt: bj(9, 7, 10) }, { store });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.learned.avoid, ['早上']);
+  assert.equal(learnedTiming('tf-other', { store }).n, 0, '别人的不算');
+});
+
+test('接线：推送判断的上下文带上时机口径，刹车在避开时段挂 not_now（源码核对）', () => {
+  const inputs = fs.readFileSync(new URL('./readModels/pushInputs.js', import.meta.url), 'utf8');
+  assert.match(inputs, /timing: timingOf\(actor, now\)/);
+  const brake = fs.readFileSync(new URL('./brakePolicy.js', import.meta.url), 'utf8');
+  assert.match(brake, /timingHold\(task,\{now:ctx\.now/);
+  const purge = fs.readFileSync(new URL('./application/ownerPurge.js', import.meta.url), 'utf8');
+  assert.match(purge, /'timing-feedback','TOMORROW_TIMING_FEEDBACK_PATH','timing-feedback\.json'/);
+});
+
+test('刹车真跑：避开时段 → hold not_now（可协商「这条其实该告诉我」）；没口径/快到点 → 照常', async () => {
+  const { reviewNotificationBrake } = await import('./brakePolicy.js');
+  const { defaultFeedbackStore } = await import('./feedback.js');
+  const now = Date.parse(bj(9, 7, 30));
+  const ctx = { actor: 'tf-brake', now, fbS: defaultFeedbackStore().fresh(), suppressionRules: [], timing: { avoid: ['早上'] } };
+  const task = { id: 'task-1', status: 'succeeded', taskType: 'plan', result: {} };
+  const held = reviewNotificationBrake(task, ctx, { scene: 'work', hour: 10 });
+  assert.equal(held.hold, true);
+  assert.equal(held.code, 'not_now');
+  assert.equal(held.source, 'timing_feedback');
+  assert.equal(held.canOverride, true);
+  assert.equal(reviewNotificationBrake(task, { ...ctx, timing: null }, { scene: 'work', hour: 10 }).hold, false);
+  assert.equal(reviewNotificationBrake({ ...task, dueAt: now + 1800e3 }, ctx, { scene: 'work', hour: 10 }).hold, false, '半小时后到点：照常');
+});

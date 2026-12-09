@@ -1629,5 +1629,26 @@
     "responsibility": "文件读进记忆·抽取核心：逐段抽取（同对话提示词+原文锚点）、去已知、按直写口径分 commit/pending",
     "evidenceLine": 12,
     "evidence": "export async function extractFileChunks(actor, chunks, { request = defaultFileRequest(), signal } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/timingProfile.js",
+    "layer": "shared-contract",
+    "responsibility": "提醒时机口径纯函数：反馈→各时段合适/不合适、避开时段、提前量建议；避开时段挂 not_now（到点 2h 内不挪）",
+    "evidenceLine": 6,
+    "evidence": "export const TIMING_BUCKETS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/timingFeedbackStore.js",
+    "layer": 3,
+    "responsibility": "提醒时机反馈存储：每人最近 300 条、同一目标以最后一次为准（timing-feedback.json）",
+    "evidenceLine": 9,
+    "evidence": "export const TIMING_FEEDBACK_CAP = 300;"
+  },
+  {
+    "file": "server/tomorrow/application/timingFeedback.js",
+    "layer": 4,
+    "responsibility": "提醒时机反馈门面：记一条并返回学到的口径；读学到的口径",
+    "evidenceLine": 7,
+    "evidence": "export function recordTimingFeedback(actor, body, { store = createTimingFeedbackStore() } = {}) {"
   }
 ]

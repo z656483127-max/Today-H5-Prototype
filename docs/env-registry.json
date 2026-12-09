@@ -1228,6 +1228,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TIMING_FEEDBACK_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "提醒时机反馈记录（默认 <STORE_DATA_DIR>/timing-feedback.json；cc 2026-12-09，Today wasTimingRight；注销清除覆盖）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TTS_ENABLED",
       "category": "feature-flag",
       "default": "0",

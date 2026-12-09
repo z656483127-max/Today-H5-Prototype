@@ -144,6 +144,9 @@ additions.set('server/tomorrow/application/memorySummary.js', 4);
 additions.set('server/tomorrow/application/diaries.js', 4); // 日记应用层门面（cc 2026-12-09）
 additions.set('server/tomorrow/application/memoryFiles.js', 4); // 文件读进记忆（cc 2026-12-09）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
+additions.set('server/tomorrow/timingFeedbackStore.js', 3); // 提醒时机反馈存储（cc 2026-12-09）
+additions.set('server/tomorrow/application/timingFeedback.js', 4); // 提醒时机反馈门面（cc 2026-12-09）
+additions.set('server/tomorrow/timingProfile.js', 'shared-contract'); // 提醒时机口径纯函数（cc 2026-12-09）
 // 后台任务（cc 2026-12-08，AGENT-ROLES §9）：存储 L3；执行循环 L3（经 L2 角色调模型与工具箱）；工具箱 L2（接 L1 联网能力、L3 只读记忆）；
 // 应用服务 L4（经内核 runJob 跑执行循环，结果写回对话）。L5 聊天入口/路由只依赖 L4——无新增跨级边。
 additions.set('server/tomorrow/agentTasks/store.js', 3);
