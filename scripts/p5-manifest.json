@@ -31,6 +31,7 @@
     "scripts/demo-server.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
+    "scripts/ops/repo-syntax.test.mjs",
     "scripts/ops/runtime-switches-defaults.test.mjs",
     "scripts/ops/verify-build.test.mjs",
     "scripts/p5-skip-gate.test.mjs",
@@ -486,7 +487,7 @@
     "lib/chat-route-failed-ui.test.mjs": "76e9f22458e29270b4f0ffd5325cbf8649badaf2d049af00b3a4dff28aac5c2a",
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
-    "lib/labelProducer.test.mjs": "9fd564a48ed64024033cd4d59b95b2688502365494d7564c60dc7e756b688a19",
+    "lib/labelProducer.test.mjs": "320b47d61227a088622bf241cd45a4a66dd227d4823e226d6a861cf524a276a0",
     "lib/llm-circuit-retry.test.mjs": "60b6bd2501aeb594969e40d073d6ea37086e530915650ac50d3812a9c310af55",
     "lib/llm-matrix.test.mjs": "93c5067487b82029f12fe574ab296242e7e8f54b635c0c216032318d1451a820",
     "lib/llm.test.mjs": "ec7fc3f512c6b5a148a9f8f5e4bc04cb1a9cacfa0598987918eb24b7a81c5dd3",
@@ -501,6 +502,7 @@
     "scripts/demo-server.test.mjs": "b5e7fe05bf8fb5c761968925f616882dcd9742a39359381b4729be791f9a5abf",
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
+    "scripts/ops/repo-syntax.test.mjs": "8d31dcdfdb905a24d9a135e2c89a94132cc3608df0811ba502f5a16245b4f730",
     "scripts/ops/runtime-switches-defaults.test.mjs": "29766e79cd88afec16c9bd01d5e6bb661278bca97d58dd4df4a443c8667e3c7f",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/p5-skip-gate.test.mjs": "d3152ded62fe64d84cf2201231ec3fda5809bf13fc31439c2cbdffd779ec0113",
@@ -539,7 +541,7 @@
     "server/tck/dockerfile-secret.test.mjs": "4952bcf87b285662e7adedc275a8fde00199303e4984db2baca9da24691ad87f",
     "server/tck/everyday-intent.test.mjs": "a39ba7de76c9866e2e2a5579e6106ceae271edadea72b4bb4fb962ead7b25b5d",
     "server/tck/gate-bypass.test.mjs": "ee11c5bc7add1d3235482080ce83445f7f880fce29a0c11facd8de560d88f760",
-    "server/tck/labelFacts.test.mjs": "fbf6af1029531739ce30220f0971fe7e428c8e012c2a89ed6015f6f63aba2eb0",
+    "server/tck/labelFacts.test.mjs": "6224be97bb13561604d0ea1c18177843574d29c4e395902b8acebb3bec6f78bb",
     "server/tck/mobile-ux-wave0.test.mjs": "b2580a0243d93533af2cd9237e01092b921f9ecd3473532e2f91393500d62be1",
     "server/tck/page-csp.test.mjs": "72ae5cb361c88fd4264265801c57c6930b7b435d5877772fe9225ae673a75aba",
     "server/tck/pf-feedback-sync.test.mjs": "3a454de3bf06a55d2f63f9a65145b6b62765f1a36567dd7cade098ff3cc824f8",
@@ -923,7 +925,7 @@
     "server/tomorrow/textTruncate.test.mjs": "10ca336d9b6e2804f80d02ebc2ca5d99a298cce8c3e7488cad16b03045e4a706",
     "server/tomorrow/timingInfer.test.mjs": "d5492b211e083bd74cd9a0dceb22aea38f272455de27c8f1fceb74fb0e8ffe64",
     "server/tomorrow/tomorrowClient.test.mjs": "c31301fb4c2b3eada4d759ac78e52b352bfb5e3724da233b7fdd72d08ef2acae",
-    "server/tomorrow/usageLedger.test.mjs": "ae5859e4126aa2b1937e41f31691b5a3e861e90736f661fd93b7da0c542697ca",
+    "server/tomorrow/usageLedger.test.mjs": "45e968d806715056b6f0c5ec360a244b508384147691b3dcd2ef9aa24ff06db8",
     "server/tomorrow/videoFrames.test.mjs": "8aebc13a3e6db6a6f508b9e8b6f85fcb5e64c7097818c88addd6e3235c73aebd",
     "server/tomorrow/voiceCancel.test.mjs": "582ecdb91ee2de6ecf98900bc496452fdd95455b10af13c2efabcd1fd50aadc4",
     "server/tomorrow/voiceHttp.test.mjs": "b6d12551136f99c96b651f3b42462c2038e826103d20e95d04bc448ca43f4a2b",
@@ -933,7 +935,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3727,
+  "cases": 3735,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs"
   ]

@@ -9,7 +9,9 @@ import { persistStateAtomic } from './feedback.js';
 import { billingEnabled, billingRemaining } from './billingLedger.js';
 
 export const USAGE_VERSION = 1;
-export const USAGE_KINDS = ['chat', 'search', 'asr', 'tts'];
+// labels = TCK 今日卡素材四轴模型标签（2026-12-09 ccmeth 成本可观测）：与 chat/search 同为按 token 计价的模型调用，
+// 但单独归一类，成本可归因（标签烧的钱不再混进聊天账）。
+export const USAGE_KINDS = ['chat', 'search', 'labels', 'asr', 'tts'];
 // 定价（元/百万 token 或 元/单位；可在 env 覆盖）。deepseek-flash 峰时价作默认。
 export const PRICE = {
   inputPerMTokens: 2,   // 输入 2 元/百万 token
@@ -63,7 +65,7 @@ function part(state, actor) {
 
 // 成本计算（纯函数，可测）
 export function costOf({ kind, inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, price = PRICE } = {}) {
-  if (kind === 'chat' || kind === 'search') {
+  if (kind === 'chat' || kind === 'search' || kind === 'labels') {
     return (Number(inputTokens) / 1e6) * price.inputPerMTokens + (Number(outputTokens) / 1e6) * price.outputPerMTokens;
   }
   if (kind === 'asr') return Number(seconds) * price.asrPerSecond;
@@ -89,10 +91,13 @@ export function usageSummary({ actor, env = process.env, now = Date.now() } = {}
   const cur = loadState(resolveUsagePath(env));
   if (!cur.ok) return { ok: false, error: cur.error };
   const p = part(cur.state, actor);
-  const byKind = { chat: { n: 0, inputTokens: 0, outputTokens: 0, cost: 0 }, search: { n: 0, inputTokens: 0, outputTokens: 0, cost: 0 }, asr: { n: 0, seconds: 0, cost: 0 }, tts: { n: 0, chars: 0, cost: 0 } };
+  // labels（TCK 素材模型标签成本账，2026-12-09 ccmeth）：只在真有标签记账时出现——无标签账（开关关/未调用）时
+  // byKind 与旧版逐字一致，GET /api/tomorrow/usage 关态响应字节不变（billing.test 冻结该契约）。
+  const tokenBucket = () => ({ n: 0, inputTokens: 0, outputTokens: 0, cost: 0 });
+  const byKind = { chat: tokenBucket(), search: tokenBucket(), asr: { n: 0, seconds: 0, cost: 0 }, tts: { n: 0, chars: 0, cost: 0 } };
   let totalCost = 0;
   for (const e of p.events) {
-    const k = byKind[e.kind];
+    const k = byKind[e.kind] || (e.kind === 'labels' ? (byKind.labels = tokenBucket()) : null);
     if (!k) continue;
     k.n += 1;
     k.cost += e.cost;

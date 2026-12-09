@@ -95,6 +95,14 @@ export function labelProducerPrompt({ examples = FEW_SHOT_EXAMPLES } = {}) {
 ${exampleLines}`;
 }
 
+// provider 回执的 usage → 记账口径（2026-12-09 ccmeth 成本可观测）：只认非负整数 token，
+// 缺省/非法一律 0（mock/旧回执不伪造 token）；记账由编排层做（server/tck/labelFacts.mjs），本模块只回传。
+export function usageTokensOf(usage) {
+  const u = usage && typeof usage === 'object' ? usage : {};
+  const tokens = (value) => (Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0);
+  return { inputTokens: tokens(u.prompt_tokens), outputTokens: tokens(u.completion_tokens) };
+}
+
 // 显式调用入口（旁路）：env.LABEL_PRODUCER_ENABLED==='1' 才跑模型；否则 enabled:false。
 // 失败一律显式（bad_json/bad_shape/provider_error/model_not_enabled），不伪造标签、不静默回退规则。
 export async function produceLabels({ text, env = process.env, transport = complete, model = CHAT_MODEL, temperature = 0, signal } = {}) {
@@ -121,15 +129,18 @@ export async function produceLabels({ text, env = process.env, transport = compl
     return { enabled: true, ok: false, code: reply?.code || 'provider_error', message: reply?.message || 'model failed' };
   }
   if (reply.mocked) return { enabled: true, ok: false, code: 'model_not_enabled', message: '标签生产模型未启用（mock 结果不作为分类标签）' };
+  // 成本可观测：真实调用才有 usage；模型输出解析失败（bad_json/bad_shape）但回执 token 已产生，也必须回传给编排层记账。
+  const usage = usageTokensOf(reply.usage);
+  const usedModel = reply.model || model;
   let parsed;
   try {
     parsed = JSON.parse(reply.content || '{}');
   } catch {
-    return { enabled: true, ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' };
+    return { enabled: true, ok: false, code: 'bad_json', message: '模型输出不是合法 JSON', usage, model: usedModel };
   }
   const rawLabels = parsed && parsed.labels;
   if (!rawLabels || typeof rawLabels !== 'object' || Array.isArray(rawLabels)) {
-    return { enabled: true, ok: false, code: 'bad_shape', message: '模型输出缺少四轴 labels 对象' };
+    return { enabled: true, ok: false, code: 'bad_shape', message: '模型输出缺少四轴 labels 对象', usage, model: usedModel };
   }
   const labels = {};
   const unknownFlags = [];
@@ -148,7 +159,7 @@ export async function produceLabels({ text, env = process.env, transport = compl
     ? parsed.confidence
     : null;
   return {
-    enabled: true, ok: true, labels, confidence, unknownFlags, sources, mocked: false,
+    enabled: true, ok: true, labels, confidence, unknownFlags, sources, mocked: false, usage, model: usedModel,
     note: '旁路分类标签：只打标签不执行；confidence 仅用于旁路评估，不进入卡片/API 展示',
   };
 }
