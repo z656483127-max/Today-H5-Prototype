@@ -29,7 +29,12 @@ function record(entry) {
   audit.push(entry);
   if (audit.length > AUDIT_MAX) audit.splice(0, audit.length - AUDIT_MAX);
 }
-const codeOf = (r) => (r && r.ok === false ? String(r.code || 'failed') : r && r.skipped ? 'skipped:' + r.skipped : 'ok');
+// 审计结果码：作业内部因预算拒绝（AG-01 起影子会在作业体内 consumeJobRun）与准入被拦统一记 skipped:budget，
+// 读 kernelAudit 时不必区分「哪一层拦的」；其它 ok:false 仍按原 code（timeout/job_error/...）。
+const codeOf = (r) => {
+  if (r && r.ok === false) return r.skipped ? 'skipped:' + r.skipped : String(r.code || 'failed');
+  return r && r.skipped ? 'skipped:' + r.skipped : 'ok';
+};
 
 function enabled(kind, env) { const flag = jobFlag(kind); return !flag || env[flag] !== '0'; }
 

@@ -171,27 +171,38 @@ test('③-2 检查员 token 上限：到期 → 拦；等预算的人不受影�
   }
 });
 
-// ---------------- ④ 主动开口影子：准入计次 + 影子日志真实 tokens 对账 ----------------
-test('④ 主动开口影子 proactive.shadow：准入计次 + 影日志真实 tokens 对账；超额 → skipped:budget', async () => {
+// ---------------- ④ 主动开口影子：真判计次（准入不扣次）+ 影子日志真实 tokens 对账 ----------------
+test('④ 主动开口影子 proactive.shadow：准入不扣次、真判计次 + 影日志真实 tokens 对账；超额 → skipped:budget', async () => {
   const { dir, env } = fixture({ TOMORROW_PROACTIVE_SHADOW_DAILY_RUNS: '2' });
   env.TOMORROW_PROACTIVE_SHADOW_PATH = path.join(dir, 'proactive-shadow.json');
   const at = new Date().toISOString();
   appendShadowLog({ actor: 'u-shadow', at, rule: {}, model: null, error: null, tokens: 4000 }, { filePath: env.TOMORROW_PROACTIVE_SHADOW_PATH });
   budget.installAgentTaskBudgetGate({ env });
   try {
-    let ran = 0;
-    for (let i = 0; i < 2; i += 1) {
-      const r = await runJob('proactive.shadow', age('u-shadow', 'proactive.shadow', env), async () => { ran += 1; return { ok: true }; });
-      assert.equal(r.ok, true, '第 ' + (i + 1) + ' 次在上限内必须放行');
+    // 准入不扣次（AG-01，2026-12-09）：tick 的 no_signal/unchanged 只是过闸进作业，作业 quick-skip 不调模型 → runs 不涨。
+    for (let i = 0; i < 3; i += 1) {
+      const r = await runJob('proactive.shadow', age('u-shadow', 'proactive.shadow', env), async () => ({ ok: true, skipped: 'unchanged' }));
+      assert.equal(r.ok, true, '准入在次数上限内必须放行（作业自己决定是否真判）');
     }
-    const third = await runJob('proactive.shadow', age('u-shadow', 'proactive.shadow', env), async () => { ran += 1; return { ok: true }; });
-    assert.equal(ran, 2, '超额时不得调模型');
-    assert.equal(third.skipped, 'budget');
-    assert.equal(third.budget.kind, 'proactive.shadow');
-    assert.match(third.budget.message, /主动开口影子/);
-    const status = budget.agentTaskBudgetStatus({ actor: 'u-shadow', env });
-    assert.equal(status.jobs['proactive.shadow'].runs, 2);
+    let status = budget.agentTaskBudgetStatus({ actor: 'u-shadow', env });
+    assert.equal(status.jobs['proactive.shadow'].runs, 0, 'no_signal/unchanged 准入不得扣真判次数');
+    assert.equal(status.jobs['proactive.shadow'].admissions, 3, '准入尝试单独记（读侧分得清「准入」与「真判」）');
+    // 真判计次：影子确认真要调模型时（作业体内）调 consumeJobRun，每次计 1 次。
+    for (let i = 0; i < 2; i += 1) {
+      assert.equal(budget.consumeJobRun({ kind: 'proactive.shadow', actor: 'u-shadow', env }).ok, true, '第 ' + (i + 1) + ' 次真判在上限内必须放行');
+    }
+    status = budget.agentTaskBudgetStatus({ actor: 'u-shadow', env });
+    assert.equal(status.jobs['proactive.shadow'].runs, 2, '只有真判计次');
     assert.equal(status.jobs['proactive.shadow'].tokens, 4000, '影子日志里的真实 tokens 必须计入预算（不是估算）');
+    assert.equal(status.jobs['proactive.shadow'].exceeded, true);
+    // 打满后：真判被拒；准入预检也被拦（打满不再静默，落盘/日志见 AG-02 专项用例）
+    const fourthCharge = budget.consumeJobRun({ kind: 'proactive.shadow', actor: 'u-shadow', env });
+    assert.equal(fourthCharge.ok, false);
+    assert.equal(fourthCharge.code, 'agent_task_budget.exceeded');
+    const blocked = await runJob('proactive.shadow', age('u-shadow', 'proactive.shadow', env), async () => ({ ok: true }));
+    assert.equal(blocked.skipped, 'budget', '打满后准入被拦（不调模型）');
+    assert.equal(blocked.budget.kind, 'proactive.shadow');
+    assert.match(blocked.budget.message, /主动开口影子/);
   } finally {
     setBudgetGate(null);
   }
@@ -287,13 +298,13 @@ test('⑥ 检查员降级（application/agentTasks 既有分支）：预算被�
   }
 });
 
-test('⑥-2 影子降级（application/proactiveShadow 既有分支）：预算被拦 → 不调模型、不写日志、返回 ok:false', async () => {
+test('⑥-2 影子降级（application/proactiveShadow 既有分支）：真判预算打满 → 不调模型、不写日志、返回 ok:false', async () => {
   const { dir, env } = fixture({ TOMORROW_PROACTIVE_SHADOW: '1', TOMORROW_PROACTIVE_SHADOW_DAILY_RUNS: '1' });
   env.TOMORROW_PROACTIVE_SHADOW_PATH = path.join(dir, 'proactive-shadow.json');
   budget.installAgentTaskBudgetGate({ env });
   try {
-    // 用掉影子预算
-    assert.equal((await runJob('proactive.shadow', age('u-sdeg', 'proactive.shadow', env), async () => ({ ok: true }))).ok, true);
+    // 用掉影子真判预算（AG-01 起准入不再扣次，必须真的计一次真判）
+    assert.equal(budget.consumeJobRun({ kind: 'proactive.shadow', actor: 'u-sdeg', env }).ok, true);
     let called = 0;
     const r = await shadowAfterTick('u-sdeg', { ok: true, skipped: 'none' }, {
       env,
@@ -304,7 +315,7 @@ test('⑥-2 影子降级（application/proactiveShadow 既有分支）：预算�
         filePath: env.TOMORROW_PROACTIVE_SHADOW_PATH,
       },
     });
-    assert.equal(called, 0, '预算被拦时影子不得调模型');
+    assert.equal(called, 0, '真判预算被拦时影子不得调模型');
     assert.equal(r.ok, false);
     assert.equal(r.skipped, 'budget');
     assert.deepEqual(readShadowLog({ actor: 'u-sdeg', filePath: env.TOMORROW_PROACTIVE_SHADOW_PATH }), [], '被拦时少一条影子日志（不报错）');

@@ -5,7 +5,9 @@
 // 口径（A5）：内核 runJob 里所有 model:true 的作业都过这道闸；本模块覆盖其中 4 种：
 //   ① task.run        后台任务执行者（#14）——顶层 runs/tokens 老账；token 按 agent-tasks 的 usage.tokens 对账（同一 taskId 只记一次）；
 //   ② verify.check    检查员抽查（A5）——准入计次；模型调用在作业内、本层看不到真实 usage，按提示词上界保守预扣估算 token（只会多计不超支）；
-//   ③ proactive.shadow 主动开口影子判断（A5）——准入计次；token 从影子日志每条的 tokens 对账（影子日志是作业自己写的真实 usage）；
+//   ③ proactive.shadow 主动开口影子判断（A5）——**真判计次**（2026-12-09 审计 AG-01 修：tick 每 5 分钟一次准入，
+//                    no_signal/unchanged/busy 这些不调模型的快速跳过不扣次；内核准入改走 precheckJobRun（只记 admissions 不扣 runs），
+//                    影子作业确认真要调模型前调 consumeJobRun 才计 1 次真判）；token 从影子日志每条的 tokens 对账（影子日志是作业自己写的真实 usage）；
 //   ④ 关系抽取       与记忆维护同一次模型调用（memory.maintain 作业）——看不到「这次有没有抽关系」，
 //                    TOMORROW_RELATION_EXTRACT=1 时把 memory.maintain 准入全部计入关系预算（保守上界，只会多计）；
 //                    超额 → 调用方既有降级：少一次记忆维护。
@@ -17,6 +19,9 @@
 //   proactive.shadow TOMORROW_PROACTIVE_SHADOW_DAILY_RUNS=48 / TOMORROW_PROACTIVE_SHADOW_DAILY_TOKENS=150000
 //   关系抽取         TOMORROW_RELATION_DAILY_RUNS=200 / TOMORROW_RELATION_DAILY_TOKENS=100000
 // 失败策略：预算账读/写失败不拦作业（fail-open，打 warn）；文件锁：多进程共用一个账本不丢计数。
+// 可观测（2026-12-09 审计 AG-02 修）：超额拒绝不再静默——每次拒绝都 console.warn，并把 `blocked`（当日被拦次数）、
+//   `exceededAt`（当日首次超限时间）连同对账结果一起落盘（persist）；子账里 `admissions`（准入尝试，含被拦）与
+//   `runs`（真判计费）分开记，导出/读侧可分清「48 次准入」与「N 次真判」。
 import fs from 'node:fs';
 import path from 'node:path';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
@@ -46,12 +51,15 @@ const fail = (code, message) => ({ ok: false, code, message });
 const validActor = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
 
 // A5：纳入预算闸的作业。bucket = 账本里作业子账的名字；task.run 走顶层老字段（保持 #14 账本兼容）。
+// charge = 计次口径（2026-12-09 AG-01）：
+//   'admission'（默认）= 内核准入即计一次（准入 == 真跑：检查员的作业体必然调模型；关系抽取就是记忆维护那一次调用）；
+//   'actual'          = 只有作业内部确认真要调模型才计次（影子先算 no_signal/unchanged/busy，快速跳过不计）。
 // 上限的 env 读取集中在 jobBudgetCaps 里用字面量（env-registry 门禁要能静态解析）。
 export const JOB_BUDGET_KINDS = Object.freeze({
   'task.run': { label: '后台任务执行', legacy: true },
-  'verify.check': { label: '检查员抽查', bucket: 'verify.check', estimateTokens: VERIFY_EST_TOKENS },
-  'proactive.shadow': { label: '主动开口影子判断', bucket: 'proactive.shadow', tokenSource: 'shadow-log' },
-  'memory.maintain': { label: '关系抽取（记忆维护同一次调用）', bucket: 'memory.relations', estimateTokens: RELATION_EST_TOKENS },
+  'verify.check': { label: '检查员抽查', bucket: 'verify.check', estimateTokens: VERIFY_EST_TOKENS, charge: 'admission' },
+  'proactive.shadow': { label: '主动开口影子判断', bucket: 'proactive.shadow', tokenSource: 'shadow-log', charge: 'actual' },
+  'memory.maintain': { label: '关系抽取（记忆维护同一次调用）', bucket: 'memory.relations', estimateTokens: RELATION_EST_TOKENS, charge: 'admission' },
 });
 
 export function agentTaskBudgetPath(env = process.env) {
@@ -116,6 +124,8 @@ function readState(filePath) {
 // 导出「我的数据」用只读快照（cc 复核 ③，2026-12-08）：只读账本文件，不建账、不对账、不写盘。
 // 与 agentTaskBudgetStatus 的区别：status 会把已完成任务的 usage 对账写回（写盘），导出合同要求只读，
 // 所以这里原样投影该账号的账本条目（day/runs/tokens + 作业子账），不触发任何写入。
+// AG-02（2026-12-09）：作业子账投影补 admissions/blocked/exceededAt/上限/exceeded，读侧能分清「准入」与「真判」；
+// 仍然只读（上限/超额都由 env + 账本值现场推导，不写盘）。
 // 没有账本文件/没有该账号条目 → found:false（零值投影）；文件损坏 → 与其它读口一致的 storage_error。
 export function readAgentTaskBudget({ actor, env = process.env } = {}) {
   if (!validActor(actor)) return fail('agent_task_budget.invalid_input', '需要有效账号');
@@ -128,11 +138,30 @@ export function readAgentTaskBudget({ actor, env = process.env } = {}) {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return empty;
   const jobs = {};
   if (row.jobs && typeof row.jobs === 'object' && !Array.isArray(row.jobs)) {
-    for (const spec of Object.values(JOB_BUDGET_KINDS)) {
+    for (const [kind, spec] of Object.entries(JOB_BUDGET_KINDS)) {
       if (spec.legacy) continue;
       const bucket = row.jobs[spec.bucket];
       if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) continue;
-      jobs[spec.bucket] = { label: spec.label, runs: countOf(bucket.runs), tokens: countOf(bucket.tokens) };
+      const caps = jobBudgetCaps(kind, env);
+      const runs = countOf(bucket.runs);
+      const tokens = countOf(bucket.tokens);
+      jobs[spec.bucket] = {
+        label: spec.label,
+        charge: spec.charge || 'admission',
+        runs, tokens,
+        admissions: countOf(bucket.admissions),
+        blocked: countOf(bucket.blocked),
+        exceededAt: typeof bucket.exceededAt === 'string' && bucket.exceededAt ? bucket.exceededAt : null,
+        ...(caps
+          ? {
+            maxRuns: caps.maxRuns,
+            maxTokens: caps.maxTokens,
+            remainingRuns: Math.max(0, caps.maxRuns - runs),
+            remainingTokens: Math.max(0, caps.maxTokens - tokens),
+            exceeded: runs >= caps.maxRuns || tokens >= caps.maxTokens,
+          }
+          : { enabled: false }),
+      };
     }
   }
   return {
@@ -155,6 +184,14 @@ function activeBucket(state, actor, day) {
   return fresh;
 }
 
+// 作业子账里与可观测性有关的计数（2026-12-09 AG-02）：admissions 准入尝试、blocked 超额被拦次数、exceededAt 首次超限时间。
+function ensureBucketCounters(bucket) {
+  if (!Number.isFinite(bucket.admissions)) bucket.admissions = 0;
+  if (!Number.isFinite(bucket.blocked)) bucket.blocked = 0;
+  if (typeof bucket.exceededAt !== 'string' || !bucket.exceededAt) bucket.exceededAt = null;
+  return bucket;
+}
+
 // 取（必要时建）某个作业的当日子账
 function jobBucketOf(base, name) {
   if (!base.jobs || typeof base.jobs !== 'object' || Array.isArray(base.jobs)) base.jobs = {};
@@ -162,7 +199,7 @@ function jobBucketOf(base, name) {
   if (!cur || !Number.isFinite(cur.runs) || !Number.isFinite(cur.tokens)) base.jobs[name] = { runs: 0, tokens: 0, accounted: {} };
   const bucket = base.jobs[name];
   if (!bucket.accounted || typeof bucket.accounted !== 'object' || Array.isArray(bucket.accounted)) bucket.accounted = {};
-  return bucket;
+  return ensureBucketCounters(bucket);
 }
 
 // 把当日已完成任务的 usage.tokens 对账进预算账（同一 taskId 只记一次；任务记录里的 usage 被修正时补差额）。
@@ -229,6 +266,29 @@ function reconcileShadowLocked(base, { actor, day, zone, env = process.env }) {
   return { ok: true, bucket, changed };
 }
 
+// 超额拒绝（2026-12-09 AG-02）：不再静默——记 blocked/exceededAt、打日志、要求把对账/计数变化落盘。
+// persist:true 由 withBudget 处理（结果 ok:false 时也写盘）；内核/调用方拿到的公开结果由 stripInternal 去掉内部标记。
+function exceedJob({ kind, spec, used, caps, day, actor, now, reason }) {
+  used.blocked += 1;
+  if (!used.exceededAt) used.exceededAt = new Date(now).toISOString();
+  const message = '今天的「' + spec.label + '」' + reason;
+  console.warn('[agentTaskBudget] 超额拒绝 ' + kind + ' actor=' + actor + ' day=' + day
+    + ' runs=' + used.runs + '/' + caps.maxRuns + ' tokens=' + used.tokens + '/' + caps.maxTokens
+    + ' blocked=' + used.blocked + '：' + message);
+  return {
+    ok: false, code: 'agent_task_budget.exceeded', kind, bucket: spec.bucket, message, day,
+    runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens,
+    admissions: used.admissions, blocked: used.blocked, exceededAt: used.exceededAt,
+    persist: true,
+  };
+}
+
+// 内部字段不外泄（persist 只给 withBudget 看）
+function stripInternal(result) {
+  const { persist, ...publicResult } = result;
+  return publicResult;
+}
+
 // 预算账事务：读 → 业务日切换/对账 → 调用方判定 → 有变化才原子写回
 function withBudget({ actor, env = process.env, now = Date.now(), store = null }, fn) {
   if (!validActor(actor)) return fail('agent_task_budget.invalid_input', '需要有效账号');
@@ -240,7 +300,12 @@ function withBudget({ actor, env = process.env, now = Date.now(), store = null }
       const zone = businessTimeZone(env);
       const day = businessDayKey(now, zone);
       const result = fn(cur.state, { day, zone });
-      if (!result || result.ok === false || result.none) return result;
+      if (!result || result.none) return result;
+      if (result.ok === false) {
+        // AG-02：超额拒绝也要落盘——准入/被拦/对账痕迹是审计证据（只有回调明确 persist 时才写，避免无意义写）。
+        if (result.persist) persistStateAtomic(filePath, cur.state);
+        return result;
+      }
       const saved = persistStateAtomic(filePath, cur.state);
       return saved.ok ? result : fail('agent_task_budget.storage_error', '后台任务预算写入失败');
     }, { waitMs: 1000 });
@@ -251,6 +316,7 @@ function withBudget({ actor, env = process.env, now = Date.now(), store = null }
 
 // 台账视图（测试/运维/页面可用）：task.run 的当日已用次数、已计入 token、剩余额度、是否超额；
 // A5 起另带 jobs 子账（检查员/影子/关系抽取的准入与 token、剩余、是否超额）。
+// AG-02 起子账另带 admissions/blocked/exceededAt，读侧能分清「准入」与「真判」。
 export function agentTaskBudgetStatus({ actor, env = process.env, now = Date.now(), store = null } = {}) {
   return withBudget({ actor, env, now, store }, (state, { day, zone }) => {
     const accounted = reconcileLocked(state, { actor, day, zone, store, env });
@@ -266,13 +332,15 @@ export function agentTaskBudgetStatus({ actor, env = process.env, now = Date.now
         ? reconcileShadowLocked(used, { actor, day, zone, env })
         : { ok: true, bucket: jobBucketOf(used, spec.bucket) };
       if (!rec.ok) return rec;
+      const bucket = rec.bucket;
       jobs[spec.bucket] = {
         kind, label: spec.label, enabled: true,
-        runs: rec.bucket.runs, tokens: rec.bucket.tokens,
+        runs: bucket.runs, tokens: bucket.tokens,
+        admissions: bucket.admissions, blocked: bucket.blocked, exceededAt: bucket.exceededAt,
         maxRuns: jobCaps.maxRuns, maxTokens: jobCaps.maxTokens,
-        remainingRuns: Math.max(0, jobCaps.maxRuns - rec.bucket.runs),
-        remainingTokens: Math.max(0, jobCaps.maxTokens - rec.bucket.tokens),
-        exceeded: rec.bucket.runs >= jobCaps.maxRuns || rec.bucket.tokens >= jobCaps.maxTokens,
+        remainingRuns: Math.max(0, jobCaps.maxRuns - bucket.runs),
+        remainingTokens: Math.max(0, jobCaps.maxTokens - bucket.tokens),
+        exceeded: bucket.runs >= jobCaps.maxRuns || bucket.tokens >= jobCaps.maxTokens,
       };
     }
     return {
@@ -295,48 +363,77 @@ export function consumeAgentTaskRun({ actor, env = process.env, now = Date.now()
     const caps = agentTaskBudgetCaps(env);
     const used = accounted.bucket;
     if (used.runs >= caps.maxRuns) {
-      return { ok: false, code: 'agent_task_budget.exceeded', message: '今天的后台任务次数用完了（' + caps.maxRuns + ' 次）', day, runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens };
+      console.warn('[agentTaskBudget] 超额拒绝 task.run actor=' + actor + ' day=' + day + ' runs=' + used.runs + '/' + caps.maxRuns + '：今天的后台任务次数用完了（' + caps.maxRuns + ' 次）');
+      return { ok: false, code: 'agent_task_budget.exceeded', message: '今天的后台任务次数用完了（' + caps.maxRuns + ' 次）', day, runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens, persist: true };
     }
     if (used.tokens >= caps.maxTokens) {
-      return { ok: false, code: 'agent_task_budget.exceeded', message: '今天的后台任务额度用完了（' + caps.maxTokens + ' tokens）', day, runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens };
+      console.warn('[agentTaskBudget] 超额拒绝 task.run actor=' + actor + ' day=' + day + ' tokens=' + used.tokens + '/' + caps.maxTokens + '：今天的后台任务额度用完了（' + caps.maxTokens + ' tokens）');
+      return { ok: false, code: 'agent_task_budget.exceeded', message: '今天的后台任务额度用完了（' + caps.maxTokens + ' tokens）', day, runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens, persist: true };
     }
     used.runs += 1;
     return { ok: true, day, runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens, remainingRuns: Math.max(0, caps.maxRuns - used.runs), remainingTokens: Math.max(0, caps.maxTokens - used.tokens) };
   });
 }
 
-// A5：其余 3 种作业的闸门口径（准入计次 + token：影子按日志对账、检查员/关系抽取按保守估算预扣）。
+// A5：其余 3 种作业的「真跑」计次口径（准入计次的作业准入即计；真判计次的影子只在确认真调模型时调这里）。
+// token：影子按日志对账、检查员/关系抽取按保守估算预扣。
 export function consumeJobRun({ kind, actor, env = process.env, now = Date.now() } = {}) {
   const spec = JOB_BUDGET_KINDS[kind];
   const caps = jobBudgetCaps(kind, env);
   if (!spec || !caps) return { ok: true, skipped: 'not_covered' };
-  const result = withBudget({ actor, env, now }, (state, { day, zone }) => {    const base = activeBucket(state, actor, day);
+  return withBudget({ actor, env, now }, (state, { day, zone }) => {
+    const base = activeBucket(state, actor, day);
     const rec = spec.tokenSource === 'shadow-log'
       ? reconcileShadowLocked(base, { actor, day, zone, env })
       : { ok: true, bucket: jobBucketOf(base, spec.bucket) };
     if (!rec.ok) return rec;
     const used = rec.bucket;
-    const over = (reason) => ({
-      ok: false, code: 'agent_task_budget.exceeded', kind, bucket: spec.bucket,
-      message: '今天的「' + spec.label + '」' + reason, day,
-      runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens,
-    });
-    if (used.runs >= caps.maxRuns) return over('次数用完了（' + caps.maxRuns + ' 次）');
-    if (used.tokens >= caps.maxTokens) return over('额度用完了（' + caps.maxTokens + ' tokens）');
+    // 准入计次的作业（检查员/关系抽取）：这里同时就是准入，记 1 次准入尝试；
+    // 真判计次的影子：准入由 precheckJobRun 记，这里只记真判（避免同一 tick 重复计准入）。
+    if (spec.charge !== 'actual') used.admissions += 1;
+    if (used.runs >= caps.maxRuns) return exceedJob({ kind, spec, used, caps, day, actor, now, reason: '次数用完了（' + caps.maxRuns + ' 次）' });
+    if (used.tokens >= caps.maxTokens) return exceedJob({ kind, spec, used, caps, day, actor, now, reason: '额度用完了（' + caps.maxTokens + ' tokens）' });
     used.runs += 1;
     if (spec.estimateTokens) used.tokens += spec.estimateTokens;
     return {
       ok: true, kind, bucket: spec.bucket, day,
-      runs: used.runs, tokens: used.tokens, maxRuns: caps.maxRuns, maxTokens: caps.maxTokens,
+      runs: used.runs, tokens: used.tokens, admissions: used.admissions, blocked: used.blocked,
+      maxRuns: caps.maxRuns, maxTokens: caps.maxTokens,
       remainingRuns: Math.max(0, caps.maxRuns - used.runs), remainingTokens: Math.max(0, caps.maxTokens - used.tokens),
     };
   });
-  return result;
+}
+
+// A5 的准入预检（2026-12-09 AG-01 修）：真判计次的作业（proactive.shadow）在准入时只查上限 + 记 1 次准入尝试，
+// 不扣 runs；作业内部确认真要调模型时再调 consumeJobRun 计 1 次真判。tick 的 no_signal/unchanged/busy 因此不耗次数。
+// 超额时同样记 blocked/exceededAt 并落盘（AG-02：打满不再静默），返回内核可识别的 skipped:'budget' 原因。
+export function precheckJobRun({ kind, actor, env = process.env, now = Date.now() } = {}) {
+  const spec = JOB_BUDGET_KINDS[kind];
+  const caps = jobBudgetCaps(kind, env);
+  if (!spec || !caps) return { ok: true, skipped: 'not_covered' };
+  return withBudget({ actor, env, now }, (state, { day, zone }) => {
+    const base = activeBucket(state, actor, day);
+    const rec = spec.tokenSource === 'shadow-log'
+      ? reconcileShadowLocked(base, { actor, day, zone, env })
+      : { ok: true, bucket: jobBucketOf(base, spec.bucket) };
+    if (!rec.ok) return rec;
+    const used = rec.bucket;
+    used.admissions += 1;
+    if (used.runs >= caps.maxRuns) return exceedJob({ kind, spec, used, caps, day, actor, now, reason: '次数用完了（' + caps.maxRuns + ' 次）' });
+    if (used.tokens >= caps.maxTokens) return exceedJob({ kind, spec, used, caps, day, actor, now, reason: '额度用完了（' + caps.maxTokens + ' tokens）' });
+    return {
+      ok: true, admitted: true, kind, bucket: spec.bucket, day,
+      runs: used.runs, tokens: used.tokens, admissions: used.admissions, blocked: used.blocked,
+      maxRuns: caps.maxRuns, maxTokens: caps.maxTokens,
+      remainingRuns: Math.max(0, caps.maxRuns - used.runs), remainingTokens: Math.max(0, caps.maxTokens - used.tokens),
+    };
+  });
 }
 
 // 装进内核预算闸（跨 bundle 共享由 scheduler 的 globalThis 保证）：
 //   task.run        → #14 老口径（agent-tasks usage 对账 + 次数/token 上限）；
-//   verify.check / proactive.shadow / memory.maintain(关系抽取开关开) → A5 作业子账；
+//   verify.check / memory.maintain(关系抽取开关开) → A5 准入即计次；
+//   proactive.shadow → A5 真判计次：准入只预检（precheckJobRun），作业内真要调模型才 consumeJobRun；
 //   其它作业一律放行。放行返回 true；超额返回带原因的对象（内核把原因塞进 runJob 结果，调用方仍按 skipped:'budget' 降级）。
 // 幂等：重复调用只是把同一口径的闸重新装上（Next instrumentation 热重载/多入口都安全）。
 export function installAgentTaskBudgetGate({ env = process.env, store = null } = {}) {
@@ -347,12 +444,15 @@ export function installAgentTaskBudgetGate({ env = process.env, store = null } =
         const r = consumeAgentTaskRun({ actor, env, store: taskStore });
         if (r.ok) return true;
         // 只有「确实超额」才拦；预算账读/写失败 fail-open（预算设施故障不把后台任务全停）。
-        return r.code !== 'agent_task_budget.exceeded' ? true : r;
+        return r.code !== 'agent_task_budget.exceeded' ? true : stripInternal(r);
       }
-      if (!jobBudgetCaps(kind, env)) return true;
-      const r = consumeJobRun({ kind, actor, env });
+      const spec = JOB_BUDGET_KINDS[kind];
+      if (!spec || !jobBudgetCaps(kind, env)) return true;
+      const r = spec.charge === 'actual'
+        ? precheckJobRun({ kind, actor, env })
+        : consumeJobRun({ kind, actor, env });
       if (r.ok) return true;
-      return r.code !== 'agent_task_budget.exceeded' ? true : r;
+      return r.code !== 'agent_task_budget.exceeded' ? true : stripInternal(r);
     } catch {
       return true;
     }
