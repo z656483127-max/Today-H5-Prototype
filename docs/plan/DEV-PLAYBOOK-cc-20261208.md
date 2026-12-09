@@ -45,6 +45,7 @@
 | 规则闸门「X总」 | 「我总是…」误触发 | 限定常见姓氏 + 称谓 |
 | 每个定时巡检都调模型 | 空闲用户白烧额度 | 无信号跳过 + 输入不变不重判 |
 | run-p5 在 Linux 有 1 个 Windows 专用 skip | 汇总里 skipped=1 | 属正常，看 pass 数与 manifest 一致即可 |
+| 合并残留冲突标记（12-08 实际事故） | sync-demo.ps1 标记进 HEAD → PowerShell 15 语法错误；package.json 冲突尾巴 → JSON 不合法 | 合完先跑 `node scripts/ops/repo-syntax-check.mjs`：全仓 `*.json` 逐个 parse + 冲突标记扫描 + `*.ps1` 走 PowerShell Parser（p5 内 `scripts/ops/repo-syntax.test.mjs` 同一门；pre-commit 第一道，秒级） |
 
 ## 4. 趁手的脚本（已进仓库 `scripts/dev/`）
 
@@ -52,6 +53,8 @@
 - `node scripts/dev/fix-layer-evidence.mjs`：修 layer-review 行号漂移。
 - 四道门禁一条龙：
   ```bash
+  # 合并后先跑语法快检（秒级；pre-commit 第一道，p5 内同测试）：冲突标记/JSON 不合法/ps1 语法错误当场红
+  node scripts/ops/repo-syntax-check.mjs
   npm run test:p5 && node --test server/tomorrow/archtest/*.test.mjs && node server/tomorrow/archtest/fiveLayers.mjs --target && node scripts/p5-isolation-check.mjs && node scripts/tck-scenarios.mjs
   ```
 - 本地端到端（真页面、演示会话）：`P5_SESSION_SECRET=<随机> STORE_DATA_DIR=<临时目录> TOMORROW_DEMO_SESSION=1 PORT=3530 node server.js`，再 `POST /api/tomorrow/session` 拿 token、带 `x-p5-session` 头调接口；截图用 Playwright（环境里已装，`require('playwright')` 直接用）。
@@ -95,7 +98,7 @@
 ## 7. 从旧协作分支（gpt/* muse/*，12-04~05）提炼的经验
 > 这 18 个分支的内容早已整体进 master（代码文件 master 全有且更新，文档全在），2026-12-08 打归档标签 `archive/<原分支名>` 后删除。以下是它们修复记录里值得记住的：
 - **合并会把新版冲回旧版**：卡片渲染器曾因远端分支被旧提交覆盖、merge 拿到旧内容（「恢复 P1-4/5/6 渲染器内容」）。合并后对关键文件 diff 一眼新旧，别只看冲突标记。
-- **冲突尾巴**：package.json 两次残留冲突标记导致 JSON 不合法。合完跑一次 JSON 校验 / 门禁再推。
+- **冲突尾巴**：package.json 两次残留冲突标记导致 JSON 不合法；sync-demo.ps1 的冲突标记曾直接进 HEAD（PowerShell 解析 15 语法错误）。合完先跑 `node scripts/ops/repo-syntax-check.mjs`（全仓 *.json parse + 冲突标记 + ps1 Parser；p5 内同测试、pre-commit 第一道）再推。
 - **跨层边靠「归层」消除**：collector/h5Sources 归 L4，让路由合法调用，不要为绕门禁硬拆。
 - **去重身份要带时间维度**：同值不同日的采样被去重吞掉；`occurredAt`（内容时间）与 `recordedAt`（记录时间）分开。
 - **写口一律 CAS + 返回快照**：偏好/资料/删除都改成带版本号的条件写，删除返回快照可撤回；「关态零变化」要有测试。

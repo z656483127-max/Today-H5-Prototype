@@ -20,7 +20,31 @@ test('成本计算：chat/search 按 token，asr 按秒，tts 按千字', () => 
 test('非法 kind / 缺 actor 拒绝', () => {
   assert.equal(recordUsage({ actor: 'a', kind: 'bogus' }).ok, false);
   assert.equal(recordUsage({ kind: 'chat' }).ok, false);
-  assert.ok(USAGE_KINDS.length === 4);
+  assert.ok(USAGE_KINDS.length === 5, 'chat/search/labels/asr/tts');
+});
+
+test('labels 类（2026-12-09 ccmeth 成本可观测）：标签调用按 token 计价；byKind.labels 只在有账时出现（约旧 JSON 形状）', () => {
+  // 标签调用与 chat/search 同价目（input/output per MTokens），可单独归因
+  assert.equal(costOf({ kind: 'labels', inputTokens: 1e6, outputTokens: 0 }), PRICE.inputPerMTokens);
+  assert.equal(costOf({ kind: 'labels', inputTokens: 0, outputTokens: 1e6 }), PRICE.outputPerMTokens);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-labels-'));
+  const env = { TOMORROW_USAGE_PATH: path.join(dir, 'usage.json') };
+  const a = 'actor-labels';
+  // 无标签账时：旧 byKind 四桶形状不变（GET /api/tomorrow/usage 关态响应字节冻结，billing.test 锁定）
+  const before = usageSummary({ actor: a, env });
+  assert.equal(before.ok, true);
+  assert.equal('labels' in before.byKind, false, '无标签账时不出现 labels 桶');
+  assert.deepEqual(Object.keys(before.byKind), ['chat', 'search', 'asr', 'tts'], '旧四桶顺序不变');
+  // 有标签账：kind=labels 进 byKind.labels，token/成本/总计可查
+  assert.equal(recordUsage({ actor: a, kind: 'labels', model: 'deepseek-chat', inputTokens: 1500, outputTokens: 100, env }).ok, true);
+  const s = usageSummary({ actor: a, env });
+  assert.equal(s.byKind.labels.n, 1);
+  assert.equal(s.byKind.labels.inputTokens, 1500);
+  assert.equal(s.byKind.labels.outputTokens, 100);
+  assert.ok(s.byKind.labels.cost > 0, '标签成本按 token 计价');
+  assert.ok(Math.abs(s.totalCost - s.byKind.labels.cost) < 1e-6, '总计包含标签类');
+  assert.equal(s.events, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('记账 + 聚合：条数/用量/成本按 kind 分开，总计=分项和', () => {

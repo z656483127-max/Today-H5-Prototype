@@ -113,8 +113,9 @@ async function runPack(pack) {
     taboos: async () => (pack.taboos || []).map((text) => ({ text })),
     generateCards: async (input) => { const out = await generateTckCards(input); captured.push({ input, out }); return out; },
     buildStarter: async () => null,
-    // LABEL_PRODUCER_ENABLED=1 时同生产路由注入模型标签（对比开/关的卡片质量）
-    ...(process.env.LABEL_PRODUCER_ENABLED === '1' ? { labelFacts: createLabelFacts({ env: process.env }) } : {}),
+    // LABEL_PRODUCER_ENABLED=1 时同生产路由注入模型标签（对比开/关的卡片质量）。
+    // 成本账（2026-12-09 ccmeth）：标签调用的 usageLedger 落到本场景临时目录，不写仓内 data/（离线评估与生产账隔离）。
+    ...(process.env.LABEL_PRODUCER_ENABLED === '1' ? { labelFacts: createLabelFacts({ env: { ...process.env, TOMORROW_USAGE_PATH: path.join(dir, 'usage.json') } }) } : {}),
   });
   const ms = Date.now() - started;
   const issues = [];
