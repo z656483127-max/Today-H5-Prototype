@@ -132,3 +132,26 @@ html[data-effective="dark"] .v4-onb{background:#2C2C2E}
 @keyframes v4pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.v4-ag-dot{animation:none}}
 html[data-effective="dark"] .v4-agent{background:#2C2C2E}
+
+/* ===== 按钮三级（v4 优雅化 1/2）：每屏 1 个实心主按钮；次要浅灰底无描边；第三级纯文字 ===== */
+/* 二级：卡内动作（回应这件事 / 问问明天） */
+html.lite #page-today .card-v2-action:not(.is-primary){background:var(--color-fill,#F2F2F7);border-color:transparent;box-shadow:none;font-weight:500}
+html.lite #page-today .tb-ask-wrap{justify-content:flex-start}
+/* 三级：反馈类（有用 / 不想看 / 不感兴趣 / 调整 / 反馈问题）——文字按钮，靠近内容但不抢眼 */
+html.lite #tckToday .tck-mini-btn,
+html.lite #todayBatches .card-v2-feedback-btn{border-color:transparent;background:transparent;color:var(--color-ink-2);padding-left:8px;padding-right:8px;min-height:32px}
+html.lite #tckToday .tck-mini-btn:active,
+html.lite #todayBatches .card-v2-feedback-btn:active{background:var(--color-fill,#F2F2F7)}
+html.lite #tckToday .tck-card-actions{gap:2px;margin-left:-6px}
+html.lite #tckToday .tck-mini-btn[aria-pressed="true"],
+html.lite #tckToday .tck-mini-btn.on{color:var(--color-brand,#0a84ff)}
+/* 「我注意到」：去渐变与蓝框，中性底 + 小圆点提示，蓝色只留给主按钮 */
+html.lite .proactive-card{background:var(--color-surface,#fff);border-color:transparent;box-shadow:none}
+html[data-effective="dark"].lite .proactive-card{background:#2C2C2E}
+/* ===== 明天页简报化（v4 优雅化 2/2）：只有最重要的卡是卡，其余去框、靠留白分组 ===== */
+html.lite #page-today .v4-diary-item{box-shadow:none;border:0;border-bottom:1px solid var(--color-line);border-radius:0;margin:0;padding:14px 2px;background:transparent}
+html.lite #page-today .v4-diary-item:last-of-type{border-bottom:0}
+html.lite #page-today .v4-quick .v4-q{border:0;border-bottom:1px solid var(--color-line);border-radius:0;margin:0;padding:14px 2px;background:transparent}
+html.lite #page-today .v4-quick .v4-q:last-child{border-bottom:0}
+html.lite #page-today .v4-tb-bar{border:0;background:var(--color-surface,#fff)}
+html.lite #page-today .sec-title{margin-top:28px}

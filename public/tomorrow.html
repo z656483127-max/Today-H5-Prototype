@@ -5892,7 +5892,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var cleanText = String(item.text || "")
       .replace(/[（(]\s*(?:fact|task|rel|mem|sup|ex)-[0-9a-f-]{6,}\s*[）)]/gi, "")
       .replace(/\s{2,}/g, " ").trim();
-    el.querySelector(".pc-text").textContent = cleanText || "有件事值得跟你说一下";
+    el.querySelector(".pc-text").textContent = youText(cleanText) || "有件事值得跟你说一下";
     el.querySelector(".pc-x").addEventListener("click", function(){ dismissProactive(el); });
     var skip = el.querySelector("[data-pc-skip]");
     if(skip) skip.addEventListener("click", function(){ dismissProactive(el); });
