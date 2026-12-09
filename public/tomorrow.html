@@ -11421,7 +11421,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       });
     });
   });
-  function fmtWhen(iso){ var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); } var d = new Date(t); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function fmtWhen(iso){ var t = Date.parse(iso); if(!Number.isFinite(t)){ return String(iso || ""); } var d = new Date(t+ 28800000); return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); }
 
   /* ---------- 主链读口映射（服务端形状 → 页面形状；全部带 remote 标记，写操作据此走后端） ---------- */
   var FEED_DEC = { give_now:"now", give_brief:"reform", later:"later", skip:"drop" };
@@ -11482,14 +11482,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   /* 到期时间按 dueTime.js T1 precision 显示：day=全天 / slot=时段 / minute=具体时刻 / week=周范围；无 dueAt=时间待确认。
      只有日期/时段的任务，09:00、14:00 等默认到点只是内部到点判定，不是用户承诺的时间；无 precision 的旧任务保持具体时刻（不猜）。 */
   var DUE_SLOT_WORD = { 5:"凌晨", 8:"早上", 10:"上午", 12:"中午", 14:"下午", 18:"傍晚", 19:"晚上", 22:"夜里" };
-  function dueDayRelOf(ms, now){ var d = Math.round((new Date(ms).setHours(0,0,0,0) - new Date(now).setHours(0,0,0,0)) / 86400000); return d === 0 ? "今天" : d === 1 ? "明天" : d === -1 ? "昨天" : d > 0 ? "还有 " + d + " 天" : "已过 " + (-d) + " 天"; }
+  function dueDayRelOf(ms, now){ var d = Math.floor((new Date(ms+ 28800000).getTime()) / 86400000) - Math.floor((new Date(now+ 28800000).getTime()) / 86400000); return d === 0 ? "今天" : d === 1 ? "明天" : d === -1 ? "昨天" : d > 0 ? "还有 " + d + " 天" : "已过 " + (-d) + " 天"; }
   function dueDisplayOf(task, nowMs){
     var dueAt = Number(task && task.dueAt), p = task && task.duePrecision, now = Number.isFinite(nowMs) ? nowMs : Date.now();
     if(!Number.isFinite(dueAt) || !dueAt){ return { text:"时间待确认", rel:"", hasTime:false }; }
-    var d = new Date(dueAt), day = (d.getMonth() + 1) + "月" + d.getDate() + "日", hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    var d = new Date(dueAt+ 28800000), day = (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日", hm = String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
     if(p === "day"){ return { text: day + " · 全天", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
-    if(p === "slot"){ return { text: day + " · " + (DUE_SLOT_WORD[d.getHours()] || "时段"), rel: dueDayRelOf(dueAt, now), hasTime:true }; }
-    if(p === "week"){ var end = new Date(now); end.setDate(end.getDate() + (end.getDay() === 0 ? 0 : 7 - end.getDay())); return { text: (dueAt > end.setHours(23, 59, 59, 999) ? "下周" : "本周") + "（截止 " + day + "）", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "slot"){ return { text: day + " · " + (DUE_SLOT_WORD[new Date(dueAt+ 28800000).getUTCHours()] || "时段"), rel: dueDayRelOf(dueAt, now), hasTime:true }; }
+    if(p === "week"){ var end = new Date(now+ 28800000); var bjDayIdx = Math.floor(end.getTime()/86400000); var endMs = (bjDayIdx + (new Date(now+ 28800000).getUTCDay() === 0 ? 1 : 7 - new Date(now+ 28800000).getUTCDay())) * 86400000 + 86399999; return { text: (dueAt > endMs ? "下周" : "本周") + "（截止 " + day + "）", rel: dueDayRelOf(dueAt, now), hasTime:true }; }
     return { text: day + " " + hm, rel: taskDueRel(task), hasTime:true };
   }
   function mapTaskItem(t){
