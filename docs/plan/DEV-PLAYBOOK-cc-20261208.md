@@ -53,6 +53,7 @@
 
 - `node scripts/dev/one-test.cjs <file.test.mjs> [--full]`（已固定 TAP 输出，Node 24 也打印汇总，DSH I-09 指正）：单跑测试，环境与 p5 门禁一致，只打印汇总和失败行。改一处先跑相关测试，最后再跑全量 `npm run test:p5`。
 - `node scripts/dev/fix-layer-evidence.mjs`：修 layer-review 行号漂移。
+- `node scripts/dev/ui-shot.mjs <路径...> [--dark] [--only=phone|desktop] [--full] [--out=目录]`：同一页手机（390×844）/桌面 × 浅/深色各截一张，顺带收控制台报错和失败请求（report.json）；自动拿演示会话、跳过初次引导。前端重写时新旧并排看、改完自查都用它（要先起本地服务，见下）。
 - 四道门禁一条龙：
   ```bash
   # 合并后先跑语法快检（秒级；pre-commit 第一道，p5 内同测试）：冲突标记/JSON 不合法/ps1 语法错误当场红
