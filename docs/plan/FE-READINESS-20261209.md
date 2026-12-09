@@ -54,5 +54,5 @@
 
 ## 五、后端侧还挂着的（不挡前端）
 
-- 线上打开 `TOMORROW_MEMORY_AUTO_COMMIT=1`（DSH 部署线）。不开的话，新前端看到的还是「待确认」那套。
+- ✅ DSH 已把 `TOMORROW_MEMORY_AUTO_COMMIT=1` 纳入受管开关清单（6b6d72c，29 键），下次部署重启即生效。
 - 推送还在只记录不发的观察期（`PUSH_JUDGE_DRYRUN=1`）；主动开口影子数据 12-15 后评估。
