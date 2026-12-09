@@ -23,10 +23,14 @@ const controllers = new Map(); // actor|taskId → AbortController（本进程�
 const ctlKey = (actor, taskId) => actor + '|' + taskId;
 
 // 结果回到原对话的那条消息（确定性模板）
+// 手机上一长串网址没法看（12-10 展示前真机走查）：正文里的网址换成「（域名）」，来源列表写「标题 · 域名」
+const DELIVERY_URL_RE = /https?:\/\/[^\s<>"'）)\]】，。；、]+/g;
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 export function deliveryText(task) {
   if (task.status === 'succeeded' && task.result) {
-    const src = (task.result.sources || []).map((s, i) => (i + 1) + '. ' + (s.title ? s.title + ' ' : '') + s.url).join('\n');
-    return ['后台任务「' + task.name + '」做完了。', '', task.result.report || task.result.summary, ...(src ? ['', '来源：', src] : [])].join('\n').slice(0, 12000);
+    const src = (task.result.sources || []).map((s, i) => (i + 1) + '. ' + (s.title ? s.title : '') + (hostOf(s.url) ? (s.title ? ' · ' : '') + hostOf(s.url) : '')).join('\n');
+    const body = String(task.result.report || task.result.summary || '').replace(DELIVERY_URL_RE, (u) => (hostOf(u) ? '（' + hostOf(u) + '）' : ''));
+    return ['后台任务「' + task.name + '」做完了。', '', body, ...(src ? ['', '来源：', src] : [])].join('\n').slice(0, 12000);
   }
   if (task.status === 'failed') return '后台任务「' + task.name + '」没做成：' + ((task.error && task.error.message) || '未知原因') + '。要的话我可以换个说法再派一次。';
   return null;

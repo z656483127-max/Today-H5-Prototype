@@ -3,7 +3,7 @@
    只做隐藏与收口，不删功能和数据。依据：docs/plan/UI-DESIGN-v3-设计师视角-20261209.md（v3.2）。 */
 /* —— 对话：去掉说明行、每条消息的名字/「你」/赞踩、闲时的「在场 · …」、气泡上的候选标签 —— */
 html.lite .composer-note{display:none !important}
-html.lite #chatBody .msg.bot .who{display:none !important}
+html.lite #chatBody .msg:not(.user) > .who{display:none !important}
 html.lite #emotionCue{display:none !important} /* 「平静 · 20%」这类情绪读数不给用户看 */
 html.lite #chatBody .msg.user > .meta{display:none !important}
 html.lite #chatBody .fb-row{display:none !important}
@@ -66,3 +66,8 @@ html.lite .sb-item[data-nav="system"]{display:none !important}
 /* —— 任务卡：执行/处置状态标签收起（失败的照常显示）；今天页任务批次卡只留「有用 / 不感兴趣」—— */
 html.lite #taskList .axes .tag:not(.tag-fail){display:none !important}
 html.lite #todayBatches .card-v2-feedback-btn:nth-of-type(n+3){display:none !important}
+/* —— 对话里的「要办的事」卡：去「草稿」标签、重复的说明和状态句、「不确定：…」技术说明 —— */
+html.lite .draft-card .draft-ver,
+html.lite .draft-card > p.small:not(.plan-status),
+html.lite .draft-card .uncertain,
+html.lite .draft-card:has(.plan-yes) .plan-status{display:none !important}

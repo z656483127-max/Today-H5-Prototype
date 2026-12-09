@@ -11856,7 +11856,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var line = document.createElement("span");
       line.className = "mu-line";
       line.setAttribute("data-mem-fact", key);
-      line.textContent = ((it && it.op === "duplicate") ? "早就记着了：" : "记忆已更新：") + text;
+      line.textContent = ((it && it.op === "duplicate") ? "早就记着了：" : "记忆已更新：") + text.replace(/用户的/g, "你的").replace(/用户/g, "你");
       row.appendChild(line);
       appended = line;
     });
@@ -12127,7 +12127,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       b.wrap.appendChild(card); st.card = card;
       st.status = planViewStatus(data.run && data.run.status);
       if(st.status === "saved" && data.run.taskId){ st.note = "已建成任务（"+data.run.taskId+"）"; }
-      renderPlanCard(st);
+      renderPlanCard(st); if(document.documentElement.classList.contains("lite")){ b.txt.textContent = "我先列成要办的事，你看对不对："; } /* 傻瓜版：不把「清单/第1项/依据」原样念给他 */
       attachFeedback(b.wrap, "chat_reply");
       if(S.activeConv === convId){
         persistConv(convById(convId)); save();
@@ -12145,7 +12145,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var card = $(".draft-card", wrap);
     if(!card){ card = document.createElement("div"); card.className = "draft-card"; wrap.appendChild(card); }
     if(card._planBound){ return; }
-    card._planBound = true; card.textContent = "正在读取行动草案…";
+    card._planBound = true; card.textContent = "正在打开…";
     apiSend("GET", "/api/tomorrow/runs/" + encodeURIComponent(runId)).then(function(result){
       var d = result.data;
       if(!result.ok || !d || !d.run || !d.draft){ card._planBound = false; card.textContent = "草案暂时无法读取，请刷新重试"; return; }

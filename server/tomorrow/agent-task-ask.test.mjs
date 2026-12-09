@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createAgentTaskStore, trimCheckpoint, AGENT_TASK_STATUSES } from './agentTasks/store.js';
 import { runAgentTask } from './agentTasks/executor.js';
-import { createAgentTaskService, questionText, agentTaskContextText } from './application/agentTasks.js';
+import { createAgentTaskService, questionText, agentTaskContextText, deliveryText } from './application/agentTasks.js';
 import { createMessageStore } from './messageStore.js';
 import { executeTool, AGENT_TOOLS } from '../../lib/tools.js';
 import { EXECUTOR_TOOLS } from './agentTasks/tools.js';
@@ -119,4 +119,11 @@ test('交叉验证补：补充多了也还能回答（只数没读走的）；�
   const off = createAgentTaskService({ store: s2, messages: createMessageStore({ filePath: path.join(tmp(), 'm.json') }), env: {} });
   assert.equal(off.message({ actor: 'u8', name: '买', text: '2000' }).code, 'agent_tasks.disabled');
   assert.equal(s2.get({ actor: 'u8', taskId: r.task.taskId }).task.inputs.length, 0, '没留下接不上的回答');
+});
+
+test('交付文案：正文里的网址换成（域名），来源写「标题 · 域名」，手机上不铺长网址', () => {
+  const t = deliveryText({ status: 'succeeded', name: '查', result: { report: '看这里 https://www.example.com/a/b?c=1 和 http://x.org', sources: [{ title: '例子', url: 'https://www.example.com/a' }, { title: '', url: 'https://y.cn/z' }] } });
+  assert.match(t, /看这里 （example\.com） 和 （x\.org）/);
+  assert.match(t, /1\. 例子 · example\.com\n2\. y\.cn/);
+  assert.ok(!/https?:\/\//.test(t));
 });

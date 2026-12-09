@@ -149,7 +149,7 @@ test('应用服务：开关关着拒绝；开着经内核后台跑完，结果�
   const items = messages.list({ actor: 'u1', conversationId: 'conv-1' }).items;
   assert.equal(items.length, 1);
   assert.equal(items[0].role, 'assistant');
-  assert.match(items[0].text, /后台任务「查门票」做完了。\n\n门票免费\[1\]\n\n来源：\n1\. 官网 https:\/\/m\.example/);
+  assert.match(items[0].text, /后台任务「查门票」做完了。\n\n门票免费\[1\]\n\n来源：\n1\. 官网 · m\.example/, '来源写「标题 · 域名」，手机上不铺长网址（12-10）');
   assert.equal(messages.list({ actor: 'u1' }).items.length, 0, '不发到别的对话');
 });
 

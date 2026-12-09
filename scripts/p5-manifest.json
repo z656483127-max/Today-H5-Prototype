@@ -569,8 +569,8 @@
     "server/tomorrow/admission.test.mjs": "e1ff6ee2239dcc4655c86c9e745c1394fbe43b25b9cf883d4e95e2c352393991",
     "server/tomorrow/agent-commitment.test.mjs": "9747dcf5f961912e26e867a447320de62d93ee00267ba7521f72ab67e8076a4e",
     "server/tomorrow/agent-shadow-budget.test.mjs": "5731100c7aaa00d9bd499034f70d836a92dbd3dbdf1b9c28b3b7a133af48f7b5",
-    "server/tomorrow/agent-task-ask.test.mjs": "430a4795fe945dd899453bc6659c9380390ad5c44beeda9d254044a335415518",
-    "server/tomorrow/agent-tasks.test.mjs": "cd342104f5bea42b4a93c85c0a8827e3d5d97dbeab4fc41a40e43a84d1e446b8",
+    "server/tomorrow/agent-task-ask.test.mjs": "f9bdcfa1704a3f489530210c62bdf29738cc05fee0712dc260413359a84c63aa",
+    "server/tomorrow/agent-tasks.test.mjs": "9225da215c0bf7c38d7c8c1f277bf3f6aab2e699ee6bce114bfc4c7e27bf2870",
     "server/tomorrow/anchorCheck.test.mjs": "1a8ced6b3d8da3ede0e5f517299808c7e5589cce5793cd82b01a36403e2a279f",
     "server/tomorrow/api-body-cap-13routes.test.mjs": "43a41760177c156fb3026e90a523eb28e341cc679892b952083525adcacb9907",
     "server/tomorrow/api-body-cap-2routes.test.mjs": "0f16c95c7cfa6b94489e5b536be7ccbeeeeaaacda0e3e49b5f5c64fab569cb24",
@@ -951,7 +951,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3797,
+  "cases": 3798,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
