@@ -165,9 +165,20 @@ html.lite .page.v4-loading .empty-note{visibility:hidden;position:relative}
 html.lite .page.v4-loading .empty-note::after{content:"";visibility:visible;position:absolute;left:0;right:0;top:0;height:64px;border-radius:16px;background:linear-gradient(90deg,var(--color-fill,#F2F2F7) 25%,rgba(0,0,0,.02) 50%,var(--color-fill,#F2F2F7) 75%);background-size:200% 100%;animation:v4shim 1.2s linear infinite}
 @keyframes v4shim{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){html.lite .page.v4-loading .empty-note::after{animation:none}}
-/* 拉取失败时空状态不说「还没有」，说实话：暂时没取到 */
+/* 慢网 >12 秒：骨架继续留着（v4-loading 不摘），只加一行「还在读取」+ 重试，避免假空露出来 */
+.v4-slow-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;padding:10px 12px;border-radius:12px;background:#fffbeb;border:1px solid rgba(146,64,14,.2);color:#92400e;font-size:14px;line-height:1.5}
+.v4-slow-note .v4-slow-tx{flex:1}
+.v4-slow-note .v4-slow-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:32px;padding:0 8px;border-radius:8px;flex:none}
+.v4-slow-note .v4-slow-retry:active{background:rgba(180,83,9,.1)}
+html[data-effective="dark"] .v4-slow-note{background:#2c2c1e;border-color:rgba(251,191,36,.25);color:#fbbf24}
+html[data-effective="dark"] .v4-slow-note .v4-slow-retry{color:#fbbf24}
+/* 拉取失败时空状态不说「还没有」，说实话：暂时没取到；并给一个重试入口 */
 html.lite .page:has([id^="mainFallback_"]) .empty-note{font-size:0}
 html.lite .page:has([id^="mainFallback_"]) .empty-note::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
+[id^="mainFallback_"]{display:flex;align-items:center;gap:8px;justify-content:space-between}
+[id^="mainFallback_"] .main-fallback-tx{flex:1;line-height:1.5}
+[id^="mainFallback_"] .main-fallback-retry{border:0;background:transparent;color:#b45309;font:inherit;font-weight:600;min-height:32px;padding:0 8px;border-radius:8px;flex:none}
+[id^="mainFallback_"] .main-fallback-retry:active{background:rgba(180,83,9,.1)}
 html.lite .page:has([id^="mainFallback_"]) #tabooEmpty{font-size:0}
 html.lite .page:has([id^="mainFallback_"]) #tabooEmpty::before{content:"暂时没取到，网络好了会自动补上。";font-size:14px}
 
