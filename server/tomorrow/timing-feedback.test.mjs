@@ -50,6 +50,9 @@ test('挪时段：避开的时段里不主动推、挪到下一个合适时段�
   assert.equal(timingHold({ id: 't2', dueAt: at7 + 3600e3 }, { now: at7, profile }), null, '1 小时后到点：不挪');
   assert.equal(timingHold({ id: 't3' }, { now: Date.parse(bj(9, 10)), profile }), null, '不在避开时段');
   assert.equal(timingHold({ id: 't4' }, { now: at7, profile: null }), null);
+  assert.equal(timingHold({ id: 't5', dueAt: null }, { now: at7, profile }).hold, true, 'dueAt:null 不是到点（Number(null)=0 曾全被豁免，交叉验证抓到）');
+  assert.equal(timingHold({ id: 't6', dueAt: '' }, { now: at7, profile }).hold, true);
+  assert.equal(timingHold({ id: 't7', dueAt: new Date(at7 + 3600e3).toISOString() }, { now: at7, profile }), null, 'ISO 串 1 小时后到点：不挪');
 });
 
 test('存储+门面：同一目标以最后一次为准；非法输入 400 口径；学到的口径可读', () => {
@@ -60,6 +63,7 @@ test('存储+门面：同一目标以最后一次为准；非法输入 400 口�
   assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'well', deliveredAt: bj(8, 7) }).ok, true);
   assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p1', verdict: 'poor', deliveredAt: bj(8, 7) }).ok, true);
   assert.equal(store.list('tf-a').length, 1, '同一目标改主意只留最后一次');
+  assert.equal(store.record('tf-a', { targetKind: 'push', targetId: 'p2', verdict: 'poor', deliveredAt: 5 }).code, 'invalid_input', 'deliveredAt 只收 ISO 串');
   const r = recordTimingFeedback('tf-a', { targetKind: 'task', targetId: 'task-9', verdict: 'poor', reason: 'bad_moment', deliveredAt: bj(9, 7, 10) }, { store });
   assert.equal(r.ok, true);
   assert.deepEqual(r.learned.avoid, ['早上']);
@@ -88,4 +92,16 @@ test('刹车真跑：避开时段 → hold not_now（可协商「这条其实该
   assert.equal(held.canOverride, true);
   assert.equal(reviewNotificationBrake(task, { ...ctx, timing: null }, { scene: 'work', hour: 10 }).hold, false);
   assert.equal(reviewNotificationBrake({ ...task, dueAt: now + 1800e3 }, ctx, { scene: 'work', hour: 10 }).hold, false, '半小时后到点：照常');
+});
+
+test('导出：本人的时机反馈原始记录（不带 actor、不含别人的）', async () => {
+  const { timingFeedbackForExport } = await import('./application/timingFeedback.js');
+  const store = createTimingFeedbackStore({ now: () => Date.parse(bj(9, 12)) });
+  store.record('tf-x', { targetKind: 'card', targetId: 'c1', verdict: 'well' });
+  store.record('tf-y', { targetKind: 'card', targetId: 'c1', verdict: 'poor' });
+  const rows = timingFeedbackForExport('tf-x', { store });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].actor, undefined);
+  const exp = fs.readFileSync(new URL('../../app/api/tomorrow/export/route.js', import.meta.url), 'utf8');
+  assert.match(exp, /timingFeedback = timingFeedbackForExport\(actor\)/);
 });

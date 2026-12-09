@@ -7,6 +7,7 @@ import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
+import { autoCommitEnabled } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
 
@@ -46,6 +47,8 @@ async function admitMemory(turn, signal, emit) {
   const { actor, text, conversationId, turnId, user, replay } = turn;
   const pending = storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt: user.ts, replay, signal });
   if (pending) {
+    // 直写等回执的这几秒不占着本对话（回复已落盘）：他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）
+    if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }
     const saved = await pending;
     if (!signal.aborted) {
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的已记下 → 与明说「记住」同一事件，前端在本轮消息下一行「记忆已更新：…」

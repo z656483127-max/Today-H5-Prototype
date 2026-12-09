@@ -129,6 +129,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   }
 
   activeTurns.add(turnKey);
+  let released = false; // 只放一次：提前放过（直写等回执时）再收尾，不能把下一轮刚加的锁删掉
   return {
     ok: true, actor, conversationId, turnId, text, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item, earlier,
     generate(reply, { signal, dispatch, emit }) {
@@ -142,6 +143,6 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
     markInterrupted(interrupted) {
       return store.setInterrupted({ ...scope, id: 'user-' + turnId, interrupted });
     },
-    release() { activeTurns.delete(turnKey); },
+    release() { if (released) return; released = true; activeTurns.delete(turnKey); },
   };
 }

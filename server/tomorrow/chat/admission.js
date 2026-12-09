@@ -351,7 +351,8 @@ export function commitStated(actor, facts, { store = null } = {}) {
   try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
   for (const f of facts) {
     try {
-      const saved = mem.save(actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE });
+      const saved = mem.save(actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
+        ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}) });
       if (!saved || !saved.ok || !saved.fact) continue;
       const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
         .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));

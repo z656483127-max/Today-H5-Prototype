@@ -105,3 +105,18 @@ test('现场瘦身：超长时把较早的工具结果截短；实在放不下�
   assert.equal(questionText({ name: 'n', question: { text: 'q?', options: [] } }), '后台任务「n」需要你定一下：\nq?\n直接回我就行，我转给它接着做。');
   assert.ok(AGENT_TOOLS.find((t) => t.function.name === 'agent_task_message').function.description.includes('等你回答'));
 });
+
+test('交叉验证补：补充多了也还能回答（只数没读走的）；开关关着回答直接拒、不留半条', async () => {
+  const dir = tmp();
+  const store = createAgentTaskStore({ filePath: path.join(dir, 'agent-tasks.json') });
+  const a = store.create({ actor: 'u9', name: 'n', brief: 'bbbb' });
+  for (let i = 0; i < 10; i++) { assert.equal(store.appendInput({ actor: 'u9', taskId: a.task.taskId, text: 'x' + i }).ok, true); store.takeInputs({ actor: 'u9', taskId: a.task.taskId }); }
+  assert.equal(store.appendInput({ actor: 'u9', taskId: a.task.taskId, text: '回答' }).ok, true, '读走的不占名额');
+  const { store: s2, svc } = setup(scripted([{ content: '', toolCalls: [call('a', 'ask_user', { question: '预算？' })] }]));
+  const r = svc.create({ actor: 'u8', name: '买', brief: '帮我挑一个东西' });
+  assert.equal(r.ok, true);
+  await r.job;
+  const off = createAgentTaskService({ store: s2, messages: createMessageStore({ filePath: path.join(tmp(), 'm.json') }), env: {} });
+  assert.equal(off.message({ actor: 'u8', name: '买', text: '2000' }).code, 'agent_tasks.disabled');
+  assert.equal(s2.get({ actor: 'u8', taskId: r.task.taskId }).task.inputs.length, 0, '没留下接不上的回答');
+});

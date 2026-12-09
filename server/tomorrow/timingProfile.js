@@ -49,7 +49,9 @@ export function timingProfileOf(items, { now = Date.now(), zone = 'Asia/Shanghai
 // 现在这个时段要不要先不推：到点/快到点的不挪；他嫌弃过的时段 → 挪到下一个没嫌弃过的时段
 export function timingHold(task, { now = Date.now(), zone = 'Asia/Shanghai', profile = null } = {}) {
   if (!profile || !Array.isArray(profile.avoid) || !profile.avoid.length) return null;
-  const due = Number(task && task.dueAt);
+  // 只认真有到点时间的（数字毫秒 / 非空可解析串）；dueAt:null（没有时间的信息卡/主动候选）不算到点——Number(null)=0 曾让它们全被豁免（交叉验证抓到）
+  const raw = task && task.dueAt;
+  const due = typeof raw === 'number' ? raw : (typeof raw === 'string' && raw.trim() ? (Number.isFinite(Number(raw)) ? Number(raw) : Date.parse(raw)) : NaN);
   if (Number.isFinite(due) && due - now <= DUE_EXEMPT_MS) return null;
   const bucket = bucketOfHour(hourIn(now, zone));
   if (!bucket || !profile.avoid.includes(bucket)) return null;

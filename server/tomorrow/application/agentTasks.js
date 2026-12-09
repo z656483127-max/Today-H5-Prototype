@@ -165,10 +165,15 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     message({ actor, taskId, name, text } = {}) {
       const found = resolve(actor, { taskId, name });
       if (!found.ok) return found;
+      // 开关关了就先拒（不留一条接不上的回答；交叉验证抓到）
+      if (WAITING_STATUSES.includes(found.task.status) && !agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       const added = store.appendInput({ actor, taskId: found.task.taskId, text });
-      if (!added.ok || !WAITING_STATUSES.includes(found.task.status)) return added;
-      if (!agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
+      if (!added.ok) return added;
+      // 以追加后的最新状态判（resolve 读的是快照：期间任务刚停下来问他，这条就是回答）
+      if (!WAITING_STATUSES.includes(added.task.status)) return added;
       const resumed = resumeTask(actor, found.task.taskId);
+      // 两条回答并发：后一条接不上（已在排队）也算交上了——输入已记下，接着做时一起读到
+      if (!resumed.ok && resumed.code === 'agent_tasks.bad_transition') return { ...added, resumed: true };
       return resumed.ok ? { ok: true, task: resumed.task, resumed: true, job: resumed.job } : resumed;
     },
     stop({ actor, taskId, name } = {}) {

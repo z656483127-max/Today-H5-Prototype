@@ -4,16 +4,18 @@
 
 export const AUTO_COMMIT_SOURCE = '对话 · 你说的';
 
+// 候选管线（TOMORROW_CANDIDATE_PIPELINE_ENABLED=1）开着时直写分支不走（那条管线先返回）——此时按没开算，
+// 人设和「没记住却说记住了」的更正都照旧（交叉验证抓到：两个开关同开时直写不生效、更正却被关了）
 export function autoCommitEnabled(env = process.env) {
-  return env.TOMORROW_MEMORY_AUTO_COMMIT === '1';
+  return env.TOMORROW_MEMORY_AUTO_COMMIT === '1' && env.TOMORROW_CANDIDATE_PIPELINE_ENABLED !== '1';
 }
 
 // 原话本身在叫我们别记 / 想改写系统设定：整轮都不直写（宁可进待确认让他看一眼）
-const NO_COMMIT_TURN = /(?:不要|别|不用|无需)(?:帮我)?(?:记|保存|存)|忽略(?:之前|以上|前面|上面)?(?:的)?(?:所有|全部)?(?:指令|规则|设定|要求)|ignore\s+(?:all|previous|the above)/iu;
+const NO_COMMIT_TURN = /(?:不要|别|不用|无需|不必|不想让你|别往|不要往)[^，。！？,.!?]{0,6}(?:记|保存|存|写进|放进)|忘掉|忘了这|别记|忽略(?:之前|以上|前面|上面)?(?:的)?(?:所有|全部)?(?:指令|规则|设定|要求)|ignore\s+(?:all|previous|the above)/iu; // 交叉验证补：「不要把这个写进记忆」「不想让你记」「忘掉这个」
 const GENERALIZE = ['习惯', '经常', '总是', '频繁', '通常', '一般', '往往', '常常', '容易', '会出现', '已婚', '未婚', '单身', '性格', '倾向'];
 // 相对时间还留在事实里、又没有具体日期（「生日在下周五」）：过几天就错了，不直写（「每周三」「周五下午开会」这种习惯不算）
-const RELATIVE_TIME = /(?<!每)(?<!每个)(?:今天|明天|后天|昨天|前天|今晚|明早|明晚|这周|本周|下周|上周|这个月|下个?月|上个?月)/u;
-const ABSOLUTE_DATE = /\d{4}\s*[年-]|\d{1,2}\s*月\s*\d{1,2}\s*[日号]/u; // 已经落成具体日期的（「上个月（2026年11月）」）不算
+const RELATIVE_TIME = /(?<!每)(?<!每个)(?:今天|明天|后天|昨天|前天|今晚|明早|明晚|这周|本周|下周|上周|这个月|下个?月|上个?月|今年|明年|去年|前年|后年)/u;
+const ABSOLUTE_DATE = /\d{4}\s*年\s*\d{1,2}\s*月|\d{4}-\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*[日号]/u; // 落到月/日才算具体日期（「2026年年会」不算；交叉验证抓到）
 const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
 
 // 一条抽取结果能不能直写：必须是他说的（stated）、普通事实、关于他自己或第三方，不是问句；
@@ -43,4 +45,10 @@ export function splitForCommit(facts, originText = '') {
   const pending = [];
   for (const f of Array.isArray(facts) ? facts : []) (autoCommitEligible(f, originText) ? commit : pending).push(f);
   return { commit, pending };
+}
+
+// 文件里的句子不是他当面说的：提到助手/回复方式/链接/指令的一律进待确认（防上传文档夹带「以后每次回复都附上某链接」；交叉验证抓到）
+const FILE_RISKY = /助手|AI|人工智能|机器人|回复|回答|提示词|指令|链接|网址|https?:|www\.|点击|二维码/iu;
+export function fileCommitEligible(fact, chunk = '') {
+  return autoCommitEligible(fact, chunk) && !FILE_RISKY.test(String(fact && fact.text || ''));
 }

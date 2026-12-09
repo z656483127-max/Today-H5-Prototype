@@ -11,7 +11,7 @@ import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { createMemoryStore } from '../memory.js';
 import { extractFileChunks, defaultFileRequest } from '../memory/fileReader.js';
-import { addPending } from '../extractStore.js';
+import { addPending, listPending, removePending } from '../extractStore.js';
 // 调度内核：读文件是 memory.file 作业（记忆车道，与本人的记忆维护串行），开关 TOMORROW_MEMORY_FILES / 超时 / 审计
 import { runJob } from '../kernel/scheduler.js';
 
@@ -70,8 +70,12 @@ export function chunkText(text, size = CHUNK_CHARS, max = MAX_CHUNKS) {
   return { chunks: chunks.slice(0, max), truncated: chunks.length > max };
 }
 
-const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, chars: f.chars, status: f.status, createdAt: f.createdAt, updatedAt: f.updatedAt,
-  remembered: (f.factIds || []).length, pendingAdded: f.pendingAdded || 0, truncated: !!f.truncated, ...(f.error ? { error: f.error } : {}) });
+// 读到一半进程没了（重启/崩溃）：记录停在 reading——超过 10 分钟就如实显示中断（只读视图，不写盘）
+const READING_STALE_MS = 10 * 60e3;
+const statusOf = (f) => (f.status === 'reading' && Date.now() - Date.parse(f.updatedAt) > READING_STALE_MS ? 'failed' : f.status);
+const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, chars: f.chars, status: statusOf(f), createdAt: f.createdAt, updatedAt: f.updatedAt,
+  remembered: (f.factIds || []).length, pendingAdded: f.pendingAdded || 0, truncated: !!f.truncated,
+  ...(f.error ? { error: f.error } : statusOf(f) !== f.status ? { error: 'interrupted' } : {}) });
 
 export function listMemoryFiles(actor, { env = process.env } = {}) {
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
@@ -103,7 +107,8 @@ export async function readFileIntoMemory(actor, fileId, { env = process.env, sto
   const { chunks, truncated } = chunkText(rec.text);
   const source = FILE_SOURCE_PREFIX + rec.name;
   const factIds = [];
-  const got = await extractFileChunks(actor, chunks, { request, signal });
+  const gone = () => { const c = readState(file); return c.ok && !c.state.files.some((x) => x.actor === actor && x.fileId === fileId); };
+  const got = await extractFileChunks(actor, chunks, { request, signal, gone });
   const pending = got.pending.map((f) => ({ ...f, source: source + '（待确认）' }));
   const modelFailed = got.ok ? null : got.code;
   // 上传就是要记：文件里写明的直写（来源「文件 · 名」）；推断进待确认
@@ -124,6 +129,7 @@ export async function readFileIntoMemory(actor, fileId, { env = process.env, sto
   // 读的过程中文件被删了：这次记下的不留
   if (!readState(file).state?.files?.some((x) => x.actor === actor && x.fileId === fileId)) {
     for (const id of factIds) { try { store.removeForce(actor, id); } catch { /* 尽力清 */ } }
+    dropFilePending(actor, source);
     return fail('not_found', '文件已删除');
   }
   return { ok: status === 'done', code: modelFailed || undefined, remembered: factIds.length, pendingAdded: pending.length, truncated };
@@ -158,6 +164,17 @@ export function addMemoryFile(actor, { name, text } = {}, { env = process.env, s
   return { ok: true, file: summaryOf(rec) };
 }
 
+// 这份文件进的待确认也一起撤（交叉验证抓到：删了文件，它推出来的还挂在待确认里能被点进记忆）
+function dropFilePending(actor, source) {
+  let n = 0;
+  try {
+    for (const p of listPending(actor, { limit: 500 })) {
+      if (p.source === source + '（待确认）') { try { if (removePending(actor, p.id)?.ok !== false) n++; } catch { /* 尽力撤 */ } }
+    }
+  } catch { /* 待确认读不了只少撤几条 */ }
+  return n;
+}
+
 // 删文件：连它记下、且他没改过的条目一起删（他改过的 = 已经是他自己的话了，留着）
 export function deleteMemoryFile(actor, fileId, { env = process.env, store = createMemoryStore() } = {}) {
   let removed = null;
@@ -178,7 +195,8 @@ export function deleteMemoryFile(actor, fileId, { env = process.env, store = cre
     if (!f || f.source !== source) continue;
     try { const r = store.removeForce(actor, id); if (r && r.ok) forgotten++; } catch { /* 尽力删 */ }
   }
-  return { ok: true, fileId, forgotten };
+  const withdrawn = dropFilePending(actor, source);
+  return { ok: true, fileId, forgotten, withdrawn };
 }
 
 // 测试用：等某份文件读完

@@ -38,7 +38,7 @@ test('纯函数：按业务日分组、按时间排；事件必须在原话里�
   assert.match(diaryPrompt('2026-12-08', u)[1].content, /复查膝盖/);
 });
 
-test('写入/读取：fresh 给正文；那天又说了新话 → stale 不给正文；删了 → deleted 不再重写', async () => {
+test('写入/读取：fresh 给正文；那天又说了新话 → 仍给正文标 behind；删了 → deleted 不再重写', async () => {
   const actor = 'diary-a';
   say(actor, '今天去医院复查膝盖，医生说恢复得不错', '2026-12-08T02:00:00.000Z');
   say(actor, '晚上和老婆去吃了火锅', '2026-12-08T12:00:00.000Z');
@@ -50,8 +50,8 @@ test('写入/读取：fresh 给正文；那天又说了新话 → stale 不给�
   assert.deepEqual(item.events, ['去医院复查膝盖', '和老婆吃火锅']);
   say(actor, '睡前看了会儿书', '2026-12-08T14:00:00.000Z');
   item = listDiaries(actor).items.find((d) => d.day === '2026-12-08');
-  assert.equal(item.state, 'stale');
-  assert.equal(item.text, undefined, '作废的不给正文');
+  assert.equal(item.state, 'fresh', '只是又说了新话：照常给正文，后台按节奏补写（交叉验证后改）');
+  assert.equal(item.behind, 1);
   const del = deleteDiary(actor, '2026-12-08');
   assert.equal(del.ok, true);
   assert.equal(listDiaries(actor).items.find((d) => d.day === '2026-12-08').state, 'deleted');
@@ -88,4 +88,29 @@ test('内核登记：memory.diary 在记忆车道、有开关、入口是 diaryS
   assert.equal(JOBS['memory.diary'].lane, 'memory');
   assert.equal(JOBS['memory.diary'].flag, 'TOMORROW_MEMORY_DIARY');
   assert.deepEqual(JOBS['memory.diary'].entry, ['server/tomorrow/memory/diaryService.js']);
+});
+
+test('交叉验证补：今天又说了新话照常给正文（behind）；模型写的时候他删了 → 不覆盖删除；原话删光 → 正文清掉', async () => {
+  const actor = 'diary-e';
+  say(actor, '早上跑了五公里', '2026-12-08T00:00:00.000Z');
+  await refreshDiary(actor, '2026-12-08', { transport: fakeModel({ text: '早上跑了五公里。', events: ['跑了五公里'] }) });
+  say(actor, '中午吃了牛肉面', '2026-12-08T04:00:00.000Z');
+  const item = listDiaries(actor).items.find((d) => d.day === '2026-12-08');
+  assert.equal(item.state, 'fresh');
+  assert.equal(item.behind, 1);
+  assert.equal(item.text, '早上跑了五公里。');
+  // 写的过程中删了
+  const r = await refreshDiary(actor, '2026-12-08', { transport: async () => { deleteDiary(actor, '2026-12-08'); return { ok: true, content: JSON.stringify({ text: '早上跑步，中午吃面。' }) }; } });
+  assert.equal(r.skipped, 'changed_meanwhile');
+  assert.equal(listDiaries(actor).items.find((d) => d.day === '2026-12-08').state, 'deleted');
+  // 原话删光
+  const actor2 = 'diary-f';
+  say(actor2, '今天去看了展', '2026-12-08T02:00:00.000Z', 'side-1');
+  await refreshDiary(actor2, '2026-12-08', { transport: fakeModel({ text: '今天去看了展。', events: [] }) });
+  createMessageStore().removeConversation({ actor: actor2, conversationId: 'side-1' });
+  ensureDiaries(actor2, { now: at('2026-12-09T03:00:00Z'), transport: fakeModel({ text: 'x' }) });
+  const raw = JSON.parse(fs.readFileSync(process.env.TOMORROW_MEMORY_PATH, 'utf8'));
+  const p = raw.profiles.find((x) => x.actor === actor2 && x.kind === 'diary');
+  assert.equal(p.text, '', '正文清掉');
+  assert.equal(p.deleted, true);
 });

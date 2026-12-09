@@ -87,3 +87,28 @@ test('数据权利：注销清除清单含 memory-files', () => {
   const exp = fs.readFileSync(new URL('../../app/api/tomorrow/export/route.js', import.meta.url), 'utf8');
   assert.match(exp, /memoryFiles/);
 });
+
+test('交叉验证补：删文件连它进的待确认一起撤；读到一半被删就不再调模型；读一半进程没了显示中断', async () => {
+  const actor = 'mf-d';
+  let calls = 0;
+  const slow = async (opts) => { calls++; return request(opts); };
+  const r = M.addMemoryFile(actor, { name: '简历2.txt', text: RESUME }, { request: slow });
+  await M.memoryFileJob(r.file.fileId);
+  assert.ok(listPending(actor).some((p) => p.text === '用户很注重健康'));
+  const d = M.deleteMemoryFile(actor, r.file.fileId);
+  assert.equal(d.withdrawn, 1);
+  assert.equal(listPending(actor).some((p) => p.text === '用户很注重健康'), false, '推断的待确认也撤了');
+  // 读到一半删：第二段起不再调模型
+  const many = Array.from({ length: 6 }, (_, i) => '第' + i + '段，我在网易工作。'.repeat(60)).join('\n\n');
+  let n = 0;
+  const r2 = M.addMemoryFile(actor, { name: '长文.txt', text: many }, { request: async (o) => { n++; if (n === 1) M.deleteMemoryFile(actor, r2.file.fileId); return request(o); } });
+  await M.memoryFileJob(r2.file.fileId);
+  assert.equal(n, 1, '删了就停');
+  const file = path.join(dir, 'memory-files.json');
+  const st = JSON.parse(fs.readFileSync(file, 'utf8'));
+  st.files.push({ actor, fileId: 'mf-00000000-0000-0000-0000-000000000000', name: 'x', chars: 3, text: 'xxx', status: 'reading', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', factIds: [] });
+  fs.writeFileSync(file, JSON.stringify(st));
+  const v = M.listMemoryFiles(actor).items.find((f) => f.name === 'x');
+  assert.equal(v.status, 'failed');
+  assert.equal(v.error, 'interrupted');
+});

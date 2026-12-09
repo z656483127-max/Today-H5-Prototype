@@ -27,7 +27,7 @@ export function createTimingFeedbackStore({ env = process.env, now = () => Date.
     record(actor, { targetKind, targetId, verdict, reason = null, deliveredAt = null } = {}) {
       if (!validActor(actor) || !TIMING_TARGETS.includes(targetKind) || !validId(targetId) || !TIMING_VERDICTS.includes(verdict)
         || (reason != null && !TIMING_REASONS.includes(reason)) || (reason != null && verdict === 'well')
-        || (deliveredAt != null && !Number.isFinite(Date.parse(deliveredAt)))) {
+        || (deliveredAt != null && (typeof deliveredAt !== 'string' || !Number.isFinite(Date.parse(deliveredAt))))) {
         return fail('invalid_input', 'targetKind/targetId/verdict(well|poor)/reason(too_early|too_late|bad_moment，仅 poor)/deliveredAt(ISO) 不合法');
       }
       const at = new Date(now()).toISOString();

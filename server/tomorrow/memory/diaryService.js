@@ -20,7 +20,8 @@ const PER_ENSURE = 3; // 一次最多排 3 篇，其余下次
 const inflight = new Map();
 const backoff = new Map();
 
-const fingerprint = (utterances) => createHash('sha256').update(JSON.stringify(diaryInput(utterances).map((u) => [u.at, u.text]))).digest('hex');
+// 指纹按那天全部原话算（不只是喂给模型的那段）；另存条数，好分辨「只是又说了新话」还是「删了话」
+const fingerprint = (utterances) => createHash('sha256').update(JSON.stringify((utterances || []).map((u) => [u.at, u.text]))).digest('hex');
 
 function timeOfZone(zone) {
   let f;
@@ -51,7 +52,13 @@ export function listDiaries(actor, { store = createMemoryStore(), messages = cre
     const p = saved.get(diaryProfileId(day));
     const base = { day, utterances: utterances.length };
     if (!p) return { ...base, state: 'none' };
-    if (p.generatedFrom?.fingerprints?.[0] !== fingerprint(utterances)) return { ...base, state: 'stale', updatedAt: p.updatedAt };
+    if (p.generatedFrom?.fingerprints?.[0] !== fingerprint(utterances)) {
+      // 只是之后又说了新话（之前那些一句没少）：照常给正文，标 behind，后台按节奏补写；删过话才整篇作废（交叉验证抓到：今天的日记聊一句就空 30 分钟）
+      const n = Number(p.sourceCount) || 0;
+      const onlyAdded = !p.deleted && !p.empty && p.text && n > 0 && utterances.length > n && fingerprint(utterances.slice(0, n)) === p.generatedFrom.fingerprints[0];
+      if (!onlyAdded) return { ...base, state: 'stale', updatedAt: p.updatedAt };
+      return { ...base, state: 'fresh', title: p.title || '', text: p.text, events: Array.isArray(p.events) ? p.events : [], updatedAt: p.updatedAt, behind: utterances.length - n };
+    }
     if (p.deleted) return { ...base, state: 'deleted', updatedAt: p.updatedAt };
     if (p.empty || !p.text) return { ...base, state: 'empty', updatedAt: p.updatedAt };
     return { ...base, state: 'fresh', title: p.title || '', text: p.text, events: Array.isArray(p.events) ? p.events : [], updatedAt: p.updatedAt };
@@ -59,12 +66,13 @@ export function listDiaries(actor, { store = createMemoryStore(), messages = cre
   return { ok: true, items };
 }
 
-function save(store, actor, day, utterances, body, now) {
-  const old = profilesOf(store, actor).find((p) => p.profileId === diaryProfileId(day));
+const versionOf = (store, actor, day) => profilesOf(store, actor).find((p) => p.profileId === diaryProfileId(day))?.version ?? 0;
+// expectVersion：写之前读到的版本（模型写的那段时间里他删了这篇 → 版本变了 → saveProfile 冲突，不覆盖他的删除；交叉验证抓到）
+function save(store, actor, day, utterances, body, now, expectVersion = versionOf(store, actor, day)) {
   const updatedAt = new Date(now).toISOString();
   return store.saveProfile(actor, {
-    actor, profileId: diaryProfileId(day), kind: 'diary', schemaVersion: 'store-profile/1', version: old?.version ?? 0,
-    updatedAt, generatedAt: updatedAt, expiresAt: null, state: 'model', day, ...body,
+    actor, profileId: diaryProfileId(day), kind: 'diary', schemaVersion: 'store-profile/1', version: expectVersion,
+    updatedAt, generatedAt: updatedAt, expiresAt: null, state: 'model', day, sourceCount: utterances.length, ...body,
     generatedFrom: { sourceIds: ['day:' + day], fingerprints: [fingerprint(utterances)] },
   });
 }
@@ -73,13 +81,15 @@ export async function refreshDiary(actor, day, { store = createMemoryStore(), me
   if (!diaryEnabled(env)) return { ok: true, skipped: 'disabled' };
   const utterances = diaryDays(actor, { store, messages, zone }).get(day);
   if (!utterances || !utterances.length) return { ok: true, skipped: 'no_utterances' };
+  const before = versionOf(store, actor, day);
   const reply = await transport({ messages: diaryPrompt(day, utterances, { timeOf: timeOfZone(zone) }), json: true, temperature: 0, signal });
   if (reply && reply.mocked) return { ok: true, skipped: 'model_not_enabled' };
   if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
   let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
   const parsed = parseDiary(value, utterances);
   // 那天确实没什么可写（全是「好的」「几点了」）：存一篇空的，免得每次打开都重写
-  return save(store, actor, day, utterances, parsed ? { text: parsed.text, title: parsed.title, events: parsed.events } : { text: '', title: '', events: [], empty: true }, now);
+  const r = save(store, actor, day, utterances, parsed ? { text: parsed.text, title: parsed.title, events: parsed.events } : { text: '', title: '', events: [], empty: true }, now, before);
+  return r.ok || r.code !== 'conflict' ? r : { ok: true, skipped: 'changed_meanwhile' };
 }
 
 // 他在日记页删掉某天：留一条空的已删标记（同样的原话不再重写；那天后来又说了新话才会重新写）
@@ -97,6 +107,14 @@ export function ensureDiaries(actor, { store = createMemoryStore(), messages = c
   if (inflight.has(actor)) return { ok: true, due: [], updating: true };
   if (now - (backoff.get(actor) || -Infinity) < TODAY_REWRITE_GAP_MS) return { ok: true, due: [] };
   const today = businessDayKey(now, zone);
+  // 那天的原话全删光了：日记正文也清掉（只留空的已删标记），不留在记忆库/导出里（交叉验证抓到）
+  try {
+    const days = diaryDays(actor, { store, messages, zone });
+    for (const p of profilesOf(store, actor)) {
+      if (!p.day || days.has(p.day) || (!p.text && p.deleted)) continue;
+      save(store, actor, p.day, [], { text: '', title: '', events: [], deleted: true }, now, p.version);
+    }
+  } catch { /* 清理失败下次再清 */ }
   const list = listDiaries(actor, { store, messages, limit: BACKFILL_DAYS, zone }).items;
   const saved = new Map(profilesOf(store, actor).map((p) => [p.profileId, p]));
   const due = list.filter((d) => {

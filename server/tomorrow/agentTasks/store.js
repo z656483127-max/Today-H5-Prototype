@@ -127,8 +127,10 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
         const t = own(state, actor, taskId);
         if (!t) return fail('agent_tasks.not_found', '没有这个后台任务');
         if (!ACTIVE_STATUSES.includes(t.status)) return fail('agent_tasks.finished', '这个任务已经结束了');
-        if (t.inputs.length >= MAX_INPUTS) return fail('agent_tasks.too_many_inputs', '补充次数已达上限');
+        // 只数还没读走的（读走的留作记录）：前面补充多了也不至于回答不了（交叉验证抓到）；总记录留最近 30 条
+        if (t.inputs.filter((x) => !x.consumed).length >= MAX_INPUTS) return fail('agent_tasks.too_many_inputs', '补充次数已达上限');
         t.inputs.push({ at: now(), text: msg, consumed: false });
+        if (t.inputs.length > 30) t.inputs = t.inputs.slice(-30);
         t.updatedAt = now();
         return { ok: true, task: publicTask(t) };
       });

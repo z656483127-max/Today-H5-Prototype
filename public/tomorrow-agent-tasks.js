@@ -30,7 +30,7 @@
         var before = known[t.taskId];
         if (ACTIVE[t.status]) anyActive = true;
         // 看着它跑完的，或两次轮询之间新派又跑完的（首轮之后才出现）都要重读
-        else if (t.delivered && (before ? ACTIVE[before] : !first)) reload[t.conversationId || 'main'] = 1;
+        else if (t.delivered && (before ? (ACTIVE[before] || before === 'pending_user_answer') : !first)) reload[t.conversationId || 'main'] = 1; // 等回答 3 天被收掉也会发一条
         // 停下来问他（cc 12-09）：问题消息刚写进对话 → 重读，让他看到并直接回答
         if (t.status === 'pending_user_answer' && before !== 'pending_user_answer' && (before || !first)) reload[t.conversationId || 'main'] = 1;
         known[t.taskId] = t.status;
@@ -40,7 +40,7 @@
         try { if (typeof window.__tmReloadHistory === 'function') window.__tmReloadHistory(id); } catch (e) { /* 重读失败不影响下次轮询 */ }
       });
       if (Object.keys(reload).length) { try { document.dispatchEvent(new CustomEvent('tomorrow:data-changed')); } catch (e) { /* 老浏览器 */ } }
-      schedule(anyActive ? ACTIVE_MS : IDLE_MS);
+      schedule(anyActive || res.items.some(function (t) { return t && t.status === 'pending_user_answer'; }) ? ACTIVE_MS : IDLE_MS); // 等他回答时也勤一点，回答后能尽快接上
     }, function () { schedule(IDLE_MS); });
   }
   document.addEventListener('visibilitychange', function () {

@@ -16,3 +16,8 @@ export function learnedTiming(actor, { store = createTimingFeedbackStore(), now 
   return { object: 'timing.learned', n: p.n, avoid: p.avoid, leadShift: p.leadShift,
     buckets: TIMING_BUCKETS.map((b) => ({ name: b.name, from: b.from, to: b.to, ...p.buckets[b.name] })) };
 }
+
+// 导出我的数据：本人的时机反馈原始记录（不带 actor）
+export function timingFeedbackForExport(actor, { store = createTimingFeedbackStore() } = {}) {
+  return store.list(actor).map(({ actor: _a, ...row }) => row);
+}

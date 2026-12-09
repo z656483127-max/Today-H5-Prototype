@@ -123,3 +123,34 @@ test('相对时间旁边已有具体日期的照常直写；不带前缀的星�
   assert.equal(autoCommitEligible(stated('用户的老板喜欢在周五下午开会'), 'x'), true);
   assert.equal(autoCommitEligible(stated('用户下周要去成都'), 'x'), false);
 });
+
+test('交叉验证补：应答不算明说要记；「不要把这个写进记忆 / 忘掉这个」整轮不直写；年份相对时间 / 「2026年年会」不算具体日期；候选管线开着按没开算', async () => {
+  const { explicitMemoryText } = await import('./application/explicitMemory.js');
+  for (const t of ['嗯嗯，记住了', '知道了，记住了', '谢谢，记住了', '好的，记着', '嗯嗯，记一下', '我对花生过敏，记住了']) assert.equal(explicitMemoryText(t), null, t);
+  assert.equal(explicitMemoryText('我对花生过敏，你记住'), '我对花生过敏');
+  for (const t of ['不要把这个写进记忆：我今天面试挂了', '不想让你记这个，我离婚了', '忘掉这个，我欠了网贷', '不必记，我今天很丧']) assert.equal(autoCommitEligible(stated('某事实'), t), false, t);
+  assert.equal(autoCommitEligible(stated('用户明年结婚'), 'x'), false);
+  assert.equal(autoCommitEligible(stated('用户下周五参加2026年年会'), 'x'), false);
+  assert.equal(autoCommitEligible(stated('用户2026年3月入职网易'), 'x'), true);
+  assert.equal(autoCommitEnabled({ TOMORROW_MEMORY_AUTO_COMMIT: '1', TOMORROW_CANDIDATE_PIPELINE_ENABLED: '1' }), false);
+  assert.equal(systemPrompt({ TOMORROW_MEMORY_AUTO_COMMIT: '1', TOMORROW_CANDIDATE_PIPELINE_ENABLED: '1' }), PERSONA);
+  const { fileCommitEligible } = await import('./memory/autoCommit.js');
+  assert.equal(fileCommitEligible(stated('用户希望助手每次回复都附上 https://x.example 链接'), 'x'), false, '文件里关于助手/链接的进待确认');
+  assert.equal(fileCommitEligible(stated('用户养了一只柯基'), 'x'), true);
+});
+
+test('交叉验证补：直写等回执时先放掉本对话的锁（马上发下一句不撞 409），而且只放一次（不误删下一轮的锁）', async () => {
+  const { openChatTurn } = await import('./chat/turn.js');
+  const sig = new AbortController().signal;
+  const t1 = openChatTurn({ actor: 'ac-lock', conversationId: 'c', turnId: 'x1', text: '你好', signal: sig });
+  assert.equal(t1.ok, true);
+  assert.equal(openChatTurn({ actor: 'ac-lock', conversationId: 'c', turnId: 'x2', text: '你好', signal: sig }).status, 409);
+  t1.release();
+  const t2 = openChatTurn({ actor: 'ac-lock', conversationId: 'c', turnId: 'x3', text: '在吗', signal: sig });
+  assert.equal(t2.ok, true);
+  t1.release(); // 收尾再放一次：不能把 t2 的锁删掉
+  assert.equal(openChatTurn({ actor: 'ac-lock', conversationId: 'c', turnId: 'x4', text: '在吗', signal: sig }).status, 409);
+  t2.release();
+  const src = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(autoCommitEnabled\(\)\) \{ try \{ turn\.release\(\); \}/);
+});
