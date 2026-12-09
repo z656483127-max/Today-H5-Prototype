@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { localTimeText } from './businessDay.js';
 import { buildTopicPrompt, validateTopics, selectCardTopics, stripRelativeTime, cleanTheme } from './judge/cardTopics.js';
 import {
-  buildWritePrompt, factCheck, contentLeaks, normalizeCnNumerals, tabooHitsIn, templateSource, starterSource, starterCard,
+  buildWritePrompt, factCheck, contentLeaks, assistantLeaks, normalizeCnNumerals, tabooHitsIn, templateSource, starterSource, starterCard,
   writeTckCard, generateTckCards, extractCode, factDisplayText, STARTER,
 } from './generate/tckCard.js';
 import { buildTckb } from '../tck/bundler.mjs';
@@ -170,8 +170,10 @@ test('⑤ 写卡 prompt：只有用户说过才写"你说"、助手建议不是�
   assert.match(sys, /不套"…还没X"的句式/);
   assert.match(sys, /华东数据周三才到，周四交 PPT/);
   const example = extractCode(sys);
-  assert.match(example, /name: '华东数据周三才到，周四交 PPT'/);
+  assert.match(example, /name: '周五要交三份材料，两份待准备'/);
   assert.doesNotMatch(example, /还没|得|必须/);
+  // 正例不许示范任何助手建议内容/说法（2026-12-08 实测：旧正例带"框架/其他区域"被模型照抄上卡）
+  assert.doesNotMatch(example, /之前建议|框架|其他区域|助手/);
   assert.deepEqual(contentLeaks(example).labels, []);
   const built = await buildTckb(example, { id: 'card.example' });
   assert.equal(built.ok, true, JSON.stringify(built.errors));
@@ -189,7 +191,7 @@ test('⑥ 素材标签外泄：卡片文字含"助手：/用户："→ 带原因
   const llm = stub({ content: card({ body: '助手：要不要按这个方向先把框架搭起来' }) }, { content: card({ body: '之前建议先把框架搭起来' }) });
   const r = await writeTckCard({ topic: { title: '框架', factIds: ['conv:m:1'] }, facts, id: 'card.x', nowText: NOW_TEXT, llm, build: fakeBuild });
   assert.equal(r.basis, 'model'); assert.equal(r.attempts, 2);
-  assert.match(llm.calls[1].messages.at(-1).content, /素材标签（助手：）[\s\S]*之前建议/);
+  assert.match(llm.calls[1].messages.at(-1).content, /素材标签（助手：）[\s\S]*不要写上卡/);
   const sys = llm.calls[0].messages[0].content;
   assert.match(sys, /卡片上任何文字（name\/summary\/正文\/按钮\/payload）都不许出现这些标签/);
   assert.doesNotMatch(sys, /还没看到结论/);
@@ -198,6 +200,34 @@ test('⑥ 素材标签外泄：卡片文字含"助手：/用户："→ 带原因
   assert.doesNotMatch(src, /用户：|助手：/);
   assert.match(src, /之前建议：要不要按这个方向/);
   assert.equal(factDisplayText('任务：交 PPT'), '交 PPT');
+});
+
+// ---- ⑥b 助手素材外泄（2026-12-08 真模型场景回归：正例带"框架/其他区域"→ 模型照抄上卡）----
+test('⑥b 助手素材外泄：卡片出现"只出现在助手回复、用户从没说过"的说法 → 带原因重写；用户也说过/纯虚词不算', async () => {
+  const facts = [
+    fact('u1', '用户：周四要交Q4汇报PPT，华东的数据周三才到', '2026-12-06T02:00:00Z'),
+    fact('a1', '助手：周三数据到之前可以先把框架和其他区域填好', '2026-12-06T02:00:01Z', 'qa_reply'),
+  ];
+  const leaks = assistantLeaks(extractCode(card({ body: '先把其他区域的框架填好' })), { facts, nowText: NOW_TEXT });
+  assert.ok(leaks.includes('框架'), `应检出"框架"，实际 ${JSON.stringify(leaks)}`);
+  assert.ok(leaks.some((x) => x.includes('其他区域')), `应检出"其他区域"，实际 ${JSON.stringify(leaks)}`);
+  assert.deepEqual(assistantLeaks(extractCode(card({ body: '周四要交Q4汇报PPT，华东的数据周三才到' })), { facts, nowText: NOW_TEXT }), [], '只写用户原话不算');
+  assert.deepEqual(assistantLeaks(extractCode(card({ body: '可以先把材料理个清单' })), { facts, nowText: NOW_TEXT }), [], '纯虚词行文不算');
+  assert.deepEqual(assistantLeaks(extractCode(card({ body: '华东数据到' })), { facts, nowText: NOW_TEXT }), [], '用用户素材里已有用字转述（数据到 ← 数据周三才到）不算外泄');
+  // 写卡：第一次照抄助手说法 → 带"助手素材"原因重写 → 第二次只写用户事实通过（basis=model）
+  const llm = stub({ content: card({ body: '先把其他区域的框架填好' }) }, { content: card({ body: '周四要交Q4汇报PPT，华东的数据周三才到' }) });
+  const r = await writeTckCard({ topic: { title: 'Q4 汇报 PPT', factIds: ['u1'] }, facts, id: 'card.x', nowText: NOW_TEXT, llm, build: fakeBuild });
+  assert.equal(r.basis, 'model'); assert.equal(r.attempts, 2);
+  assert.match(llm.calls[1].messages.at(-1).content, /助手素材[\s\S]*框架/);
+  // 整张卡只有助手素材时不按外泄处理（保留"之前建议…"口径，不误伤模板/归属写法）
+  const onlyAssistant = [facts[1]];
+  const llm2 = stub({ content: card({ body: '之前建议先把框架搭起来' }) });
+  const r2 = await writeTckCard({ topic: { title: '建议', factIds: ['a1'] }, facts: onlyAssistant, id: 'card.y', nowText: NOW_TEXT, llm: llm2, build: fakeBuild });
+  assert.equal(r2.basis, 'model'); assert.equal(r2.attempts, 1);
+  // 模板卡兜底：模型选题写的 why 带助手说法时不许上卡（实测模板卡也会经 why 漏"框架"）
+  const tpl = templateSource({ topic: { title: '周四交Q4汇报PPT', why: '先把框架和其他区域填好' }, facts: [facts[0]], allFacts: facts, nowText: NOW_TEXT });
+  assert.doesNotMatch(tpl, /框架|其他区域/);
+  assert.match(tpl, /周四交Q4汇报PPT/);
 });
 
 // ---- ⑦ 模板卡与冷启动卡的口吻 ----

@@ -58,23 +58,25 @@ export function normalizeCnNumerals(text) {
     });
 }
 
+// 正例只示范版式与"只写用户说过的事"：不许出现任何助手建议的内容/说法（2026-12-08 实测：
+// 旧正例里"之前建议先用其他区域的数据把框架搭好"被模型照抄到真卡上 → 场景回归 assist 泄漏 2 张）。
 const EXAMPLE = `import { Action, defineManifest, defineSlots, useResolvedSlots } from '@tomorrow/tck';
 import { CalendarClock } from 'lucide-react';
 
 const slots = defineSlots({
   actions: { defaultValue: [{
-    id: 'continue', label: '排一下周三前能做的部分', action: 'chat.composer.fill',
-    payload: { text: '接着 12/04 聊的季度复盘 PPT：华东区数据周三才到，周四要交。帮我排一下周三前能先做完的部分。' },
+    id: 'continue', label: '帮我把材料清单理一下', action: 'chat.composer.fill',
+    payload: { text: '帮我把周五要交的三份材料理个清单：每份还差什么、先准备哪一份。' },
   }] },
   updatedAt: { defaultValue: null },
 });
 
 export const manifest = defineManifest({
-  type: 'feed', layout: 'auto-height', id: 'card', name: '华东数据周三才到，周四交 PPT',
-  version: '0.1.0', summary: '12/04 21:40 你说季度复盘 PPT 周四要交，华东区数据周三才到；之前建议先用其他区域的数据把框架搭好。', slots,
+  type: 'feed', layout: 'auto-height', id: 'card', name: '周五要交三份材料，两份待准备',
+  version: '0.1.0', summary: '今天 09:20 你说周五要交三份材料，其中两份待准备。', slots,
 });
 
-const POINTS = [['12/04 21:40', '你说季度复盘 PPT 周四要交'], ['周三', '华东区数据到'], ['之前建议', '先用其他区域的数据把框架搭好']];
+const POINTS = [['今天 09:20', '你说周五要交三份材料'], ['周五', '三份材料要交'], ['待准备', '其中两份']];
 
 export default function Card() {
   const { actions } = useResolvedSlots(slots);
@@ -82,9 +84,9 @@ export default function Card() {
     <div className="${ROOT_CLASS}">
       <header className="mb-2.5 flex items-center gap-1.5">
         <CalendarClock aria-hidden="true" className="size-3.5 tck-coarse:size-4 text-teal-500" strokeWidth={2.5} />
-        <span className="text-[11px] tck-coarse:text-[13px] font-bold tracking-wider uppercase text-teal-500">进行中 · 季度复盘</span>
+        <span className="text-[11px] tck-coarse:text-[13px] font-bold tracking-wider uppercase text-teal-500">待准备 · 材料</span>
       </header>
-      <h3 className="text-[16px] tck-coarse:text-[18px] font-bold leading-[1.45] tracking-tight text-black/82 dark:text-white/92">华东数据周三才到，周四交 PPT</h3>
+      <h3 className="text-[16px] tck-coarse:text-[18px] font-bold leading-[1.45] tracking-tight text-black/82 dark:text-white/92">周五要交三份材料，两份待准备</h3>
       <div className="mt-3 flex flex-col gap-2">
         {POINTS.map(([k, v]) => (
           <div key={k} className="flex items-baseline gap-2.5 rounded-xl bg-black/[0.022] px-3.5 py-2.5 dark:bg-white/[0.04]">
@@ -134,7 +136,7 @@ export function buildWritePrompt({ topic, facts, nowText, taboos = [] }) {
     `按钮只用 <Action>，动作写在 defineSlots 的 actions.defaultValue 里，action 只能是 'chat.composer.fill'；payload.text 是用户点按钮后自己发给助手的一句话（用户口吻："帮我…/我想…"），完整、可直接发送，带上具体内容；时间用自然说法（下周一、周四、今晚），不要以"MM-DD HH:mm"这类打点时间开头或夹在句中。`,
     `禁止：window/document/fetch/定时器/存储/eval/dangerouslySetInnerHTML/<a>/<iframe>/<script>/<form>；不写注释。`,
     `只用素材里出现过的事实，不编造。素材开头的"用户：""助手：""任务：""用户回答了提问："是给你分清谁说的标签，卡片上任何文字（name/summary/正文/按钮/payload）都不许出现这些标签。`,
-    `分清谁说的：只有"用户："素材里用户自己说过的，才能写"你说/你提到"；"助手："是之前给过的建议，不是用户的待办，也不是用户的状态，提到时写"之前建议…"；"日程：/邮件：/文档：/联系人：/提醒事项：/消息："是从日历、邮箱等同步来的记录，提到时写"日历里…/邮件里…"，不写"你说"；素材没写的状态（做没做、开没开始、有没有结论、期限是不是快到了/已经到了）一律不写，不替用户下判断。"第几天/还剩几天/距今多久"只能用素材里的具体日期和"现在"算出来，素材没给具体日期（如"上周买的"）就不写天数。`,
+    `分清谁说的：只有"用户："素材里用户自己说过的，才能写"你说/你提到"；"助手："是之前给过的建议，不是用户的待办，也不是用户的状态，助手建议里的具体说法、方案、例子一律不许写上卡（name/summary/正文/按钮/payload 都不行，也不写"之前建议…"）；"日程：/邮件：/文档：/联系人：/提醒事项：/消息："是从日历、邮箱等同步来的记录，提到时写"日历里…/邮件里…"，不写"你说"；素材没写的状态（做没做、开没开始、有没有结论、期限是不是快到了/已经到了）一律不写，不替用户下判断。"第几天/还剩几天/距今多久"只能用素材里的具体日期和"现在"算出来，素材没给具体日期（如"上周买的"）就不写天数。`,
     `语气：陈述事实和时间，不下命令、不催促（不写"得/该/必须/赶紧/记得/今晚要"）；不套"…还没X"的句式。name 是一句带时间的事实（≤20 字），如"华东数据周三才到，周四交 PPT"；summary ≤80 字，含素材里的具体时间或数字（素材没有就不写数字）。`,
     `时间：素材括号里是发生时间（今天/昨天/MM-DD），与"现在"同一时区；卡上提到用户什么时候说的，照括号写法（如"今天 18:47"），不改写成纯日期打点；"今天/明天/还有几天"一律按"现在"重新算，不照抄素材里的相对说法；"下周X/这周X"这类本身有歧义的说法（如周日说"下周一"）照用户原话写，不擅自改成"明天"或具体日期；用户说得笼统的（"周末""最近""月底"）就照笼统写，不细化成"周日晚"这类原话里没有的时点；凌晨 0–5 点说的"明天"有歧义（人还没睡，多半指天亮后的这一天），卡上照原话写"明天"并注明"（凌晨说的）"，不擅自改成"今天"或具体日期。`,
     ...(tabooText.length ? [`用户明确不想被提起的话题：${tabooText.join('、')}。卡片文字和按钮 payload 都不许出现这些话题及其同义/相关说法（如 体检→复查/抽血/化验）；一条素材里混着这些内容时，只用与它无关的部分，需要交代原因时写"有私事"。`] : []),
@@ -221,15 +223,92 @@ export function stampLeaks(shown, nowText = '') {
   return [...bad];
 }
 
+// ---- 助手素材外泄核对（2026-12-08 实测：写卡正例曾带助手建议原文，模型把"框架/其他区域"照抄上卡）----
+// 口径：只写"用户："素材里用户自己说过的事。助手回复里的说法若在用户的任何素材里都没出现过，
+// 就不许出现在卡上（助手建议不是用户的待办/状态，也不是用户说过的话）。
+const ASSIST_NORM = (s) => String(s ?? '').replace(/[\s，。；、,;:：""''「」『』（）()\[\]【】<>《》!！?？…—\-·]/g, '');
+// 两个字的高频虚词/泛词不算"助手独有说法"，避免把正常行文误判成外泄（真泄漏多为名词短语，如"框架""大床""标间"）。
+const ASSIST_STOP2 = new Set([
+  '可以', '的话', '或者', '然后', '之前', '之后', '建议', '需要', '应该', '如果', '因为', '所以', '但是', '而且', '不过',
+  '还是', '就是', '没有', '已经', '这个', '那个', '一下', '先把', '先看', '再看', '什么', '怎么', '这样', '那样',
+  '我们', '你们', '他们', '自己', '东西', '事情', '时间', '内容', '部分', '方案', '方法', '方向', '情况', '问题',
+  '注意', '准备', '安排', '考虑', '看看', '试试', '完成', '决定', '觉得', '认为', '可能', '大概', '左右', '现在',
+  '今天', '明天', '后天', '昨天', '本周', '上周', '下周', '周末', '月底', '月初', '平时', '一般', '还要', '不用',
+  '不要', '不能', '不会', '不是', '还有', '只是', '虽然', '当然', '其实', '必须', '一定', '比较', '非常', '特别',
+  '一直', '马上', '立刻', '有时', '偶尔', '同时', '另外', '此外', '例如', '比如', '包括', '其中', '一样', '不同',
+  '等等', '这么', '那么', '多少', '几个', '一些', '这种', '那种', '方面', '角度', '上去', '下来', '起来', '出来',
+  '过来', '进去', '回去', '都是', '也是', '可是', '于是', '并且', '或是', '以及', '直接', '先做', '再做', '做完',
+]);
+// 单字虚词：只用于把"可以先把/的话说"这类纯虚词片段判成不算外泄（不单独命中）。
+const ASSIST_STOP1 = new Set([...'的了着过是在有和与就都也还又才只再很更最已将要会能可该应得把被给对从向让使为于这那我你他她它们个些']);
+/** 片段是否全由高频虚词组成（"可以先把"这类普通行文不算助手独有说法）。 */
+function allStop(seg) {
+  let i = 0;
+  while (i + 1 < seg.length) { if (!ASSIST_STOP2.has(seg.slice(i, i + 2))) return false; i += 2; }
+  return i === seg.length || ASSIST_STOP1.has(seg[i]);
+}
+/** 片段是否只是用户素材里已有用字的拆分（如用户"数据的周三才到"、助手"数据到之前"→"数据到"算转述不算外泄）。 */
+function subsequenceOf(seg, corpus) {
+  let i = 0;
+  for (const ch of corpus) { if (ch === seg[i]) i += 1; if (i >= seg.length) return true; }
+  return seg.length === 0;
+}
+/** a、b 的所有极大公共子串（长度≥2；避免只取最长导致一张卡里多个泄漏词漏检）。 */
+function commonSegments(a, b) {
+  const found = new Set();
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < b.length; j++) {
+      if (a[i] !== b[j]) continue;
+      let len = 1;
+      while (i + len < a.length && j + len < b.length && a[i + len] === b[j + len]) len += 1;
+      if (len >= 2) found.add(a.slice(i, i + len));
+    }
+  }
+  const list = [...found];
+  return list.filter((x) => !list.some((y) => y !== x && y.includes(x)));
+}
+/**
+ * 助手素材外泄核对：卡片显示文字里出现了"只出现在助手素材、用户自己从没说过"的说法 → 返回这些说法。
+ * 返回空数组 = 没发现外泄。只用来挡模型；模板卡走 assistantLeaksIn 核 topic 文字（素材本身已按角色过滤）。
+ */
+export function assistantLeaksIn(rawTexts, { facts = [], nowText = '' } = {}) {
+  const all = (Array.isArray(facts) ? facts : []).filter((f) => f && typeof f.text === 'string');
+  const assistantTexts = all.filter(isAssistantFact).map((f) => ASSIST_NORM(stripLabels(f.text))).filter(Boolean);
+  if (!assistantTexts.length) return [];
+  const userCorpus = all.filter((f) => !isAssistantFact(f)).map((f) => ASSIST_NORM(stripLabels(f.text))).join('\n') + '\n' + ASSIST_NORM(nowText);
+  const shown = (Array.isArray(rawTexts) ? rawTexts : [rawTexts]).map(ASSIST_NORM).filter(Boolean);
+  if (!shown.length) return [];
+  const hits = new Set();
+  for (const a of assistantTexts) {
+    for (const s of shown) {
+      for (const seg of commonSegments(a, s)) {
+        if (!/[\u4e00-\u9fff]/.test(seg)) continue;      // 纯 ASCII 多半是代码/类名，不查
+        if (userCorpus.includes(seg)) continue;          // 用户自己也说过 → 不是助手独有
+        if (allStop(seg)) continue;                      // 纯虚词片段（可以先把/的话…）不算外泄
+        if (subsequenceOf(seg, userCorpus)) continue;    // 只是用用户已有用字转述（数据到 ← 数据周三才到）不算外泄
+        hits.add(seg);
+      }
+    }
+  }
+  return [...hits];
+}
+
+/** 卡片源码口径的助手素材外泄核对（只查卡片上会显示/发送的文字）。 */
+export function assistantLeaks(source, opts = {}) {
+  return assistantLeaksIn(visibleStrings(source), opts);
+}
+
 /** 打包前核对：不过 → 与闸门失败一样带原因让模型重写。errors 给模型看；log 进运行留痕（不含禁忌原文）。 */
-function precheck(code, { facts, nowText, taboos }) {
+function precheck(code, { facts, allFacts = facts, nowText, taboos, checkAssistant = false }) {
   const invented = factCheck(code, { facts, nowText });
   const leak = contentLeaks(code, { taboos, nowText });
+  const assist = checkAssistant ? assistantLeaks(code, { facts: allFacts, nowText }) : [];
   const tell = []; const log = [];
   if (invented.length) { tell.push(`这些数字在素材里找不到，不许编造：${invented.join('、')}`); log.push('factcheck:' + invented.join('、')); }
-  if (leak.labels.length) { tell.push(`卡片上出现了素材标签（${leak.labels.join('、')}）：标签只是给你分清谁说的，卡片上不许出现；助手说过的写成"之前建议…"`); log.push('label:' + leak.labels.join('、')); }
+  if (leak.labels.length) { tell.push(`卡片上出现了素材标签（${leak.labels.join('、')}）：标签只是给你分清谁说的，卡片上不许出现；助手说的话不是用户的事，不要写上卡`); log.push('label:' + leak.labels.join('、')); }
   if (leak.taboos.length) { tell.push(`卡片文字或按钮里出现了用户不想被提起的话题（${leak.taboos.join('、')}）：删掉相关内容，需要交代原因时写"有私事"`); log.push('taboo:' + leak.taboos.length); }
   if (leak.stamps.length) { tell.push(`出现了打点时间（${leak.stamps.join('、')}）：今天/昨天的写成"今天 HH:mm"/"昨天 HH:mm"，按钮里的话用自然说法（下周一、周四），不以时间开头`); log.push('stamp:' + leak.stamps.length); }
+  if (assist.length) { tell.push(`卡片里出现了助手素材里的说法（${assist.join('、')}）：那是助手之前给的建议，不是用户的事、不是用户说过的话；删掉这些说法，只写"用户："素材里用户自己说过的事实`); log.push('assist:' + assist.join('、')); }
   return tell.length ? { ok: false, stage: invented.length ? 'factcheck' : 'content', errors: tell, log } : null;
 }
 
@@ -266,19 +345,26 @@ export default function Card() {
 /**
  * 规则模板卡：不依赖模型，题目 + 素材要点 + 一个"接着聊"按钮。
  * 按钮发出的是用户自己的话（接着之前聊的事 + 用户原话摘要），不夹模型写的"为什么今天说"；素材标签不上卡；命中禁忌的素材不上卡。
+ * allFacts = 过闸的全部素材（含助手回复）：题目/理由由模型选题写出，可能带助手建议（实测"框架"经 why 上到模板卡），
+ * 有助手素材时再核一道——标题带助手独有说法就换中性标题，理由带就不当 summary。
  */
-export function templateSource({ topic, facts = [], taboos = [], nowText = '' }) {
+export function templateSource({ topic, facts = [], taboos = [], nowText = '', allFacts = [] }) {
   const safe = facts.filter((f) => !tabooHitsIn(f.text, taboos).length);
   const points = safe.slice(0, 4).map((f) => { const at = relativeTimeText(f.occurredAt, nowText); return [at ? (/^(今天|昨天)/.test(at) ? at.split(' ')[0] : at.slice(0, 5).replace('-', '/')) : '', clip(factDisplayText(f.text), 60)]; });
   const said = safe.find((f) => /^\s*用户(?:回答了提问)?\s*[：:]/.test(String(f.text)));
   const gist = said ? clip(factDisplayText(said.text), 50).replace(/[\s。．.，,；;、：:]+$/, '') : '';
   // 题目/理由命中禁忌（含同义词）→ 换中性说法；模板卡不经模型、不走写卡核对，这里是最后一道
   const titleOk = !tabooHitsIn(topic.title, taboos).length;
-  const title = titleOk ? topic.title : '有件私事待跟进';
-  const why = stripLabels(topic.why);
+  const titleText = stripLabels(topic.title);
+  const whyText = stripLabels(topic.why);
+  const assistHits = Array.isArray(allFacts) && allFacts.length ? assistantLeaksIn([titleText, whyText], { facts: allFacts, nowText }) : [];
+  const hitsIn = (text) => { const norm = ASSIST_NORM(text); return assistHits.some((h) => norm.includes(h)); };
+  const titleOkSafe = titleOk && !hitsIn(titleText);
+  const title = titleOkSafe ? topic.title : '有件私事待跟进';
+  const why = !hitsIn(whyText) ? whyText : '';
   const summary = why && !tabooHitsIn(why, taboos).length ? why : title;
   const dup = gist && clip(title, 40).replace(/[\s。．.，,；;、：:!！]+$/, '') === clip(gist, 40);
-  const ask = titleOk
+  const ask = titleOkSafe
     ? `接着之前聊的「${clip(title, 40)}」${gist && !dup ? '：' + gist : ''}${/[？?！!…]$/.test(gist) ? '' : '。'}请帮我梳理现状和下一步。`
     : '接着之前聊的那件私事，请帮我梳理现状和下一步。';
   return cardSource({ eyebrow: '今天值得跟进', title, summary, points, label: '接着聊', payload: ask });
@@ -307,6 +393,9 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
   const own = used.filter((f) => !isAssistantFact(f));
   // 题目没有挂到任何素材（如任务素材被回避/截断）：只凭题目写，绝不借别的事的素材
   const material = own.length ? own : used;
+  // 只要这张卡有用户自己的素材，就核对"助手素材里的说法有没有被照抄上卡"（助手建议不是用户的事）；
+  // 整张卡只有助手素材时（少见）保留"之前建议…"的口径，不按外泄处理。
+  const checkAssistant = own.length > 0 && (Array.isArray(facts) ? facts : []).some((f) => isAssistantFact(f));
   const errors = [];
   let access = llm;
   let messages = buildWritePrompt({ topic, facts: material, nowText, taboos });
@@ -318,12 +407,12 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
     finally { try { dispatch?.finish(); } catch {} }
     if (!res || res.ok === false || res.mocked) { errors.push('model:' + (res?.code || (res?.mocked ? 'mocked' : 'error'))); break; }
     const code = extractCode(res.content);
-    const r = precheck(code, { facts: material, nowText, taboos }) || await build(code, { id, ...(nodePaths ? { nodePaths } : {}) });
+    const r = precheck(code, { facts: material, allFacts: facts, nowText, taboos, checkAssistant }) || await build(code, { id, ...(nodePaths ? { nodePaths } : {}) });
     if (r.ok) return { ...r, basis: 'model', attempts: attempt, source: code };
     errors.push(r.log ? r.log.join('；') : `${r.stage}:${r.errors.join('；')}`);
     messages = [...messages, { role: 'assistant', content: res.content }, { role: 'user', content: `上面的代码没有通过检查：${r.errors.join('；')}。请修正后输出完整 TSX（只输出代码块）。` }];
   }
-  const src = templateSource({ topic, facts: material, taboos, nowText });
+  const src = templateSource({ topic, facts: material, taboos, nowText, allFacts: facts });
   const t = await build(src, { id, ...(nodePaths ? { nodePaths } : {}) });
   if (t.ok) return { ...t, basis: 'template', attempts: 0, errors, source: src };
   return { ok: false, stage: t.stage, errors: [...errors, ...t.errors] };
