@@ -169,3 +169,12 @@ test('A-K7 接入聊天链路：意图影响工具开关与规则反问（prepar
     for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 });
+
+test('12-09 交叉验证：汇报做过的事（「我今天去跑步了，跑了5公里」）走聊天，不建任务草案；带意图/将来的照旧', async () => {
+  const { composerRoute: cr } = await import('./intentRouter.js');
+  assert.equal(cr('我今天去跑步了，跑了5公里').route, 'chat');
+  assert.equal(cr('今天下午开会开完了，好累').route, 'chat');
+  assert.equal(cr('今天下午要去跑步').route, 'plan');
+  assert.equal(cr('今天下午三点开会，记得提醒我').route, 'plan');
+  assert.equal(cr('明天下午三点开会').route, 'plan');
+});

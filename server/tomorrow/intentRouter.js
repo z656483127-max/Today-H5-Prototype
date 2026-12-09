@@ -300,7 +300,14 @@ export function doneStatement(text) {
   const s = SAFE(text).replace(DONE_REASSURE_RE, '');
   if (FUTURE_ADV_RE.test(s)) return false;
   if (!s || s.length > 40 || QUESTION_RE.test(s) || NOT_DONE_RE.test(s.replace(/已经|了$/gu, ''))) return false;
-  return DONE_TAIL_RE.test(s) || DONE_HEAD_RE.test(s) || DONE_SET_RE.test(s);
+  return DONE_TAIL_RE.test(s) || DONE_HEAD_RE.test(s) || DONE_SET_RE.test(s) || pastReport(s);
+}
+// 12-09 交叉验证：「我今天去跑步了，跑了5公里」是汇报做过的事，曾因「今天+跑步」被当成要建任务。
+// 首个分句以「…了」收尾、整句没有将来/意图词 → 是在说已经发生的事，走聊天。
+const PAST_FIRST_CLAUSE_RE = /^(?:我|我们)?(?:今天|昨天|前天|刚才|刚刚|刚|早上|上午|中午|下午|晚上|今早|昨晚)?[^，,。？?！!]{1,14}了[，,。！!]/u;
+const INTENT_WORD_RE = /要|想|打算|准备|计划|提醒|记得|别忘|待会|一会|回头|帮我|得去|该去|需要/u;
+function pastReport(s) {
+  return PAST_FIRST_CLAUSE_RE.test(s) && !INTENT_WORD_RE.test(s) && !FUTURE_ADV_RE.test(s);
 }
 
 // Q2（cc 2026-12-07，按 Today）：改动已有任务的说法——取消 / 改时间。只用来给聊天开工具，模型仍须在清单里唯一对上才调。

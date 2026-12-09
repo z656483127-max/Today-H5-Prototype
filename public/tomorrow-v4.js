@@ -35,6 +35,7 @@
       .catch(function () { return { ok: false, data: null }; });
   }
   function toast(msg) {
+    if (typeof window.showToast === 'function') { window.showToast(msg); return; } // 用页面自己的提示，避免两套计时器互相提前收起
     var t = $('toast'), tx = $('toastText');
     if (!t || !tx) return;
     tx.textContent = msg; t.classList.add('show');
@@ -411,7 +412,7 @@
       var of = box.querySelector('form'), keep = of && !box.dataset.clear ? { title: of.title.value, rep: of.rep.value, at: of.at.value, focus: of.contains(document.activeElement) ? document.activeElement.name : '' } : null;
       delete box.dataset.clear;
       box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务</span><span class="v4-rt-n">' +
-        (items.length ? items.length + ' 个' : '每天 / 每周固定提醒') + '</span></summary>' +
+        (!r.ok ? '暂时没取到' : items.length ? items.length + ' 个' : '每天 / 每周固定提醒') + '</span></summary>' +
         items.map(function (x) {
           return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
             '<button type="button" class="btn btn-ghost" data-rt-toggle="' + esc(x.id) + '" data-on="' + (x.enabled === false ? '0' : '1') + '">' + (x.enabled === false ? '开启' : '暂停') + '</button>' +
@@ -460,6 +461,13 @@
     keepProactive();
     skillEntries();
     todayTidy(); mineTidy();
+    // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）
+    Array.prototype.forEach.call(document.querySelectorAll('.page'), function (pg) {
+      var arm = function () {
+        if (pg.classList.contains('v4-loading') && !pg._v4t) pg._v4t = setTimeout(function () { pg.classList.remove('v4-loading'); pg._v4t = null; }, 12000);
+      };
+      arm(); new MutationObserver(arm).observe(pg, { attributes: true, attributeFilter: ['class'] });
+    });
     ['tckToday', 'todayBatchesList'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { childList: true, subtree: true }); });
     ['todayBatchesSkeleton', 'todayBatchesError', 'page-today'].forEach(function (id) { var n = $(id); if (n) new MutationObserver(function () { todayTidy(); }).observe(n, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
     var dl = $('dimList'); if (dl) new MutationObserver(mineTidy).observe(dl, { childList: true });

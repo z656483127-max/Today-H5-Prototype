@@ -752,7 +752,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
@@ -795,7 +795,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let dispatchOk = false; // 本轮 agent_task_create 是否真派成（12-09 交叉验证：模型会口头说「派了/在跑」却没派）
   const closeWith = (result) => {
     const extra = deliverClose();
-    const dispatchFix = dispatchClaimCorrection(finalText, dispatchOk ? [{ name: 'agent_task_create', ok: true }] : [], { idle: reply.agentIdle !== false });
+    const dispatchFix = reply.agentOn && dispatchClaimCorrection(finalText, dispatchOk ? [{ name: 'agent_task_create', ok: true }] : [], { idle: reply.agentIdle !== false });
     if (dispatchFix && !signal.aborted) {
       deliver(dispatchFix);
       const tail0 = chatGuard.flush();
@@ -1099,8 +1099,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
 }
 
 // 正文声称派了后台任务 / 还在查，但本轮没真派、后台也没有在跑的 → 返回一句更正（纯函数，便于单测）
-const DISPATCH_CLAIM = /(?<![外分指委摊])派(?:出去)?了|已派|派到后台|已经派|让(?:查的人|它)去查|并进去了|没有重复派/;
-const RUNNING_CLAIM = /查的人|还在查|在跑|正在查|查完(?:了)?(?:就)?发(?:到)?这里|结果出来.{0,6}发到这里|出来(?:我)?(?:直接)?发(?:到)?这里/;
+const DISPATCH_CLAIM = /派出去了|已派出|派到后台|(?:刚刚|刚才|已经|我)派了(?:[，。,！]|$)|让(?:查的人|它)去查|并进去了|没有重复派/;
+const RUNNING_CLAIM = /查的人|还在查|正在查|还在跑(?!步)|(?:任务|它|后台)(?:还|正)?在跑(?!步)|查完(?:了)?(?:就)?发(?:到)?这里|结果出来.{0,6}发到这里|出来(?:我)?(?:直接)?发(?:到)?这里/;
 export function dispatchClaimCorrection(text, notes, { idle = true } = {}) {
   const t = String(text || '');
   if (!idle || !(DISPATCH_CLAIM.test(t) || RUNNING_CLAIM.test(t))) return ''; // 后台真有在跑/等回答的任务时，「派了/在跑」可能说的是它，不打扰
