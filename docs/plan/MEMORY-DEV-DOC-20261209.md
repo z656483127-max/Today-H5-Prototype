@@ -7,6 +7,117 @@
 
 ---
 
+## 0. 上手指南（第一次接触本项目先读这章）
+
+### 0.1 技术栈
+
+| 项 | 值 |
+|---|---|
+| 语言 | JavaScript（ESM，Node 24） |
+| Web 框架 | Next.js 15 App Router（`app/api/**` 为后端路由，`app/**` 为页面） |
+| 生产启动方式 | `node server-3803.js`（自建 HTTP server 包 Next）或 `npm run start` |
+| 存储 | JSON 文件（`memory.json` / `messages.json` / `extract-pending.json` / `relations.json`）+ SQLite（`app.sqlite`，WAL 模式） |
+| 测试 | `node --test`（内置 test runner）+ 自定义质量门脚本 |
+| 包管理 | npm（`package-lock.json`） |
+| 运行环境变量 | `.env.local`（不进 git；模板见 `.env.example`） |
+
+### 0.2 目录结构（只列与本系统相关的）
+
+```
+app/                          Next.js 路由（页面 + /api 后端接口）
+  api/tomorrow/memory/        记忆读写接口
+  api/tomorrow/extract/       候选接口
+  api/tomorrow/nightly/       夜间整理接口
+  api/chat/                   对话主接口（每轮记忆流程从这里进）
+server/
+  tomorrow/                   业务核心（分层见 §0.4）
+    memory/                   记忆子模块（30+ 文件，见附录 A）
+    application/              应用服务层（chat/memory/explicitMemory…）
+    chat/                     对话流程（turn/context/reply/admission）
+  store/                      存储适配（JSON + SQLite 双轨）
+  ports/                      模型/上下文预算等端口
+lib/                          提示词、模型调用、通用工具
+evals/memory/                 记忆基准题集与跑分器
+scripts/                      运维/测试脚本（run-p5.cjs、ops/…）
+public/                       前端静态页（tomorrow.html 等）
+docs/                         文档（本文件所在）
+```
+
+### 0.3 本地跑起来
+
+```bash
+# 1. 装依赖（Node 24）
+npm install
+
+# 2. 配环境变量（最少）
+#    .env.local 里至少需要：DEEPSEEK_API_KEY（真模型相关功能）
+#    其余见 .env.example / docs/env-registry.json
+
+# 3. 开发模式（端口 3000，热更新）
+npm run dev
+
+# 4. 生产模式（端口 3803，无热更新）
+npm run build && node server-3803.js
+
+# 5. 健康检查
+curl http://127.0.0.1:3803/api/health
+curl http://127.0.0.1:3803/api/health?detail=1   # 后台回路状态
+```
+
+数据目录默认在仓库旁（生产 `C:\todaycap\view-data`），可用 `STORE_DATA_DIR` 覆盖；删除数据目录 = 重置记忆（测试时常用临时目录）。
+
+### 0.4 代码分层规则（改代码前必读）
+
+代码按依赖方向分层，**上层可以 import 下层，反向不行**（有架构门禁测试）：
+
+```
+L4 入口      app/api/**（route.js）、server-3803.js
+L3 应用      server/tomorrow/application/**、chat/**
+L2 领域      server/tomorrow/memory/**、judge/** 等业务模块
+L1 端口      server/ports/**（模型、预算等外部依赖抽象）
+共享契约     shared-contract（纯函数/常量，任何层可 import）
+```
+
+**实践含义**：
+- 记忆业务逻辑写在 `server/tomorrow/memory/**`；
+- 接口路由只做"解析请求→调应用层→返回 JSON"，不写业务逻辑；
+- 模型调用统一走 `lib/llm.js` / `server/ports`，不要在业务里直接 fetch；
+- 新增文件要在 `server/tomorrow/archtest/fiveLayers.mjs` 登记层归属，否则架构门禁红。
+
+### 0.5 调试方法（记忆相关）
+
+```bash
+# 单测单个文件（快速反馈，推荐日常用）
+node scripts/dev/one-test.cjs server/tomorrow/memory/inject.test.mjs
+
+# 记忆专项全部
+node --test server/tomorrow/memory/*.test.mjs
+
+# 全量门禁（提交前跑；约 1-3 分钟）
+npm run test:p5
+
+# 看某轮记忆注入了什么、用了几条、为什么降级
+#   → 对话响应 turn.started 事件里的 memories 字段（mode/budget/omittedMessages）
+#   → 服务端日志 view-out.log / view-err.log（按 requestId 关联）
+
+# 看后台回路（夜间整理/画像/检索注有没有跑）
+curl 'http://127.0.0.1:3803/api/health?detail=1'
+```
+
+**典型问题定位顺序**：数据在不在（读 `memory.json`）→ 注入带没带（`turn.started.memories`）→ 模型回答对不对（看 prompt 与回答）→ 是不是开关关着（对照 §9）。
+
+### 0.6 提交前检查清单
+
+```
+1. 相关单测通过
+2. npm run test:p5 全绿（含架构门禁/隔离检查）
+3. 新增测试登记进 package.json 的 p5TestFiles + scripts/p5-manifest.json
+4. 新增 env 在 docs/env-registry.json 登记
+5. 不提交 .env.local / 数据目录 / 密钥
+```
+
+---
+
 ## 1. 系统概述
 
 记忆系统让助手在跨会话、跨天的情况下保持对用户的了解，并让用户能查看、纠正、删除这些了解。
@@ -429,3 +540,104 @@ POST /api/chat
 4. node --test server/tomorrow/memory/*.test.mjs    # 记忆专项
 5. curl /api/health?detail=1                        # 回路健康
 ```
+
+## 附录 C：AI 概念对照（传统后端开发视角）
+
+本系统依赖大语言模型（LLM，如 DeepSeek）。如果之前没接触过，按下面理解：
+
+| AI 术语 | 传统后端类比 | 本系统中的实际用法 |
+|---|---|---|
+| **LLM / 大模型** | 一个远程 RPC 服务 | 每次调用是一次 HTTPS 请求，输入文本、输出文本；有延迟（1-10 秒）、按 token 计费 |
+| **prompt / 提示词** | 请求参数 | 每次调用拼的一段文本，包含指令+数据；本系统的 system prompt 由 `lib/prompts.js` 和各业务模块拼接 |
+| **token** | 计费单位（约 1 汉字≈0.5-0.6 token） | 上下文长度和费用都按 token 算；本系统用 200k 窗口、输入预算约 17 万 token |
+| **上下文 / context window** | 一次请求的最大报文长度 | 每轮只能带有限的历史+记忆；超了要裁——这就是"注入预算/降级"存在的原因 |
+| **system prompt** | 请求头里的固定配置 | 每轮固定拼的一段：画像+关于你+索引+检索结果+当前时间（§7.1 九段） |
+| **temperature / 温度** | 随机性参数 | 0=最确定（记忆抽取用 0），>0 更发散（对话用低温度） |
+| **SSE / 流式** | HTTP chunked 长连接 | 聊天回复逐字返回；服务端事件 `turn.started` 在流开始时发出（带本轮记忆统计） |
+| **tool call / 工具调用** | 服务端回调/子调用 | 模型可请求调用只读工具（如 `memory_search` 查记忆）；服务端执行后把结果再喂给模型 |
+| **异步后台任务** | 消息队列消费者 | 回复发完后才跑记忆维护/候选抽取/画像，不阻塞用户 |
+| **计费/配额** | 限流+账单 | 每次模型调用有输入/输出 token 成本；本系统有 16+ 开关可单独关掉各模型调用（§9.1 成本列） |
+
+**给传统开发者的实操建议**：
+1. **模型调用是慢且可能失败的远程调用**——所有模型调用都要有超时、失败降级（本系统规则：失败则退回规则/缓存/跳过，不阻断对话）；
+2. **prompt 就是字符串拼接**——改动时注意拼接顺序稳定（影响缓存命中率）和长度预算（§7.3）；
+3. **不要期待模型输出格式稳定**——本系统所有模型输出都经过解析+白名单校验（如画像必须标依据编号，无依据段落丢弃）；
+4. **测试里的"判官"也是模型**——基准跑分有语义判官；跑分默认关判官（关键词口径），避免成本失控。
+
+## 附录 D：数据流图（一轮对话的完整链路）
+
+```
+用户发消息
+  │
+  ▼
+POST /api/chat ──► 用户消息落库 messages.json
+  │
+  ├─► ① rememberExplicit（纯规则，0 模型）
+  │     命中"记住X" → memory.json facts[] 写入（certainty=stated）
+  │
+  ├─► ② 读取注入 prepareOwnerReply
+  │     memory.json → 过滤(去 denied/禁忌/高敏) → tier 派生 → 排序
+  │     → inject.js 拼 9 段 system 文本（硬闸 3500 字）
+  │     → 检索（索引有省略时走 FTS/关键词/时间窗，最多 5 条）
+  │     → 拼进第一条 system 消息
+  │
+  ├─► ③ 调 LLM 生成回复（流式）→ assistant 消息落库
+  │
+  ├─► ④ 回复后维护（1 次合并模型调用）
+  │     M1 对账：新说法 → 旧事实标 supersededBy（不删）
+  │     M2 检索注：本句原话 → 一行注（只进索引）
+  │     P1 敏感度标签/槽位复核
+  │
+  └─► ⑤ 候选抽取（extract-pending.json）+ 画像预写（必要时）
+        → 用户在记忆页确认 → POST /memory → 候选转事实
+
+夜间 03:00（独立进程定时）
+  → 重整（合并/压缩/过期清理）+ 推断生成（可关）
+  → 写 nightlyRuns 回执（runId/条数/快照 sha）
+  → 用户次日看"昨晚整理"摘要，对/不对确认推断
+```
+
+## 附录 E：典型开发任务（分步示例）
+
+### E1. 加一个记忆字段（例：给事实加 `priority` 优先级）
+
+```
+1. 数据层：server/tomorrow/memory.js 的 save()（约 L757-810）
+   加字段默认值（示例：priority: 0）
+2. 接口层：app/api/tomorrow/memory/route.js 的 POST 解析加 priority
+   （校验范围 0-3，非法 400）
+3. 读取层：server/tomorrow/memory/tier.js 的排序函数把 priority 纳入
+   （如果要影响常驻排序）
+4. 测试：server/tomorrow/memory/ 对应 test 加用例（字段落库/读取/排序）
+5. 登记：新测试进 package.json p5TestFiles + scripts/p5-manifest.json
+6. 跑：node --test <你的测试> 然后 npm run test:p5
+```
+
+### E2. 加一个记忆接口（例：GET /api/tomorrow/memory/export 导出）
+
+```
+1. 新建 app/api/tomorrow/memory/export/route.js
+   - 顶部 export const runtime = 'nodejs'
+   - 统一鉴权：读 ownerFromSession（参考 memory/route.js 的 GET）
+   - 业务调用：application/memory.js 加一个 exportAll(actor) 方法（只读）
+2. 在 middleware.js 的 SCOPED_APIS 里确认 memory 根路径已登记（已登记则无需改）
+3. 测试：新建 route 测试（参考 memory/route.js 的测试写法：
+   直接 import route handler，构造 Request，断言 JSON）
+4. 登记测试清单 + 跑全量
+5. 文档：本文档 §8 接口表加一行
+```
+
+### E3. 加一个开关（例：TOMORROW_MEMORY_GLOSS_FORCE 强制写检索注）
+
+```
+1. 代码读取：在 server/tomorrow/memory/gloss.js 里读取
+   process.env.TOMORROW_MEMORY_GLOSS_FORCE（用现有 env 读取风格，避免 new 一套）
+2. 默认值：缺省关（不改行为）
+3. 登记：docs/env-registry.json 加一条（名称/默认/说明/影响）
+   —— env-registry 测试会校验"代码里读的 env 必须在登记表里"
+4. 测试：加"关=旧行为、开=新行为"两条用例
+5. 文档：本文档 §9 开关表加一行
+```
+
+**通用原则**：任何改动保持"默认关=旧行为不变"（灰度开关范式）；每改一处跑对应单测+全量门禁；新增文件要在架构登记表登记层归属。
+
