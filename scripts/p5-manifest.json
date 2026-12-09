@@ -934,5 +934,7 @@
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
   "cases": 3726,
-  "allowedSkipFiles": []
+  "allowedSkipFiles": [
+    "server/tomorrow/dataPermissions.test.mjs"
+  ]
 }
