@@ -117,3 +117,9 @@ html.lite .tck-card-actions.v4-open .v4-dots{display:none}
 .v4-steps{margin:4px 0 8px;padding-left:20px;line-height:2}
 .v4-push-go{width:100%;min-height:48px;margin-top:8px}
 html.lite #page-today.v4-quick-on #todayBatchesEmpty{display:none !important}
+.v4-link{display:block;margin:4px auto 0;min-height:40px;border:0;background:transparent;color:var(--color-brand-ink,var(--color-ink-1));font:inherit;font-size:14px}
+.v4-rt-form input[name=date]{flex:1 1 140px}
+/* 深色：v4 新增块跟随主题 */
+html[data-effective="dark"] .v4-sheet{background:#1C1C1E}
+html[data-effective="dark"] .v4-q{background:#1C1C1E}
+html[data-effective="dark"] .v4-onb{background:#2C2C2E}

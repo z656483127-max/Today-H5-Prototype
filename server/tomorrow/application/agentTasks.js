@@ -29,7 +29,7 @@ const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); 
 export function deliveryText(task) {
   if (task.status === 'succeeded' && task.result) {
     const src = (task.result.sources || []).slice(0, 5).map((s, i) => (i + 1) + '. ' + (s.title ? s.title : '') + (hostOf(s.url) ? (s.title ? ' · ' : '') + hostOf(s.url) : '')).join('\n');
-    const body = String(task.result.report || task.result.summary || '').replace(DELIVERY_URL_RE, (u) => (hostOf(u) ? '（' + hostOf(u) + '）' : ''));
+    const body = String(task.result.report || task.result.summary || '').replace(DELIVERY_URL_RE, (u) => (hostOf(u) ? '（' + hostOf(u) + '）' : '')).replace(/[，,、]?\s*仅见标题/g, '').replace(/[（(]\s*[）)]/g, ''); // 模型自注的「仅见标题」对用户是噪音
     return ['后台任务「' + task.name + '」做完了。', '', body, ...(src ? ['', '来源：', src] : [])].join('\n').slice(0, 12000);
   }
   if (task.status === 'failed') return '后台任务「' + task.name + '」没做成：' + ((task.error && task.error.message) || '未知原因') + '。要的话我可以换个说法再派一次。';

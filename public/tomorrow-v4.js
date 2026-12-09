@@ -100,6 +100,23 @@
     var first = x.split(/[。！？\n]/)[0] || x;
     return first.length > 22 ? first.slice(0, 22) + '…' : first;
   }
+  function diaryAll() {
+    var w = $('v4DiarySheet');
+    if (!w) {
+      w = document.createElement('div'); w.id = 'v4DiarySheet'; w.className = 'v4-sheet-wrap';
+      w.innerHTML = '<div class="v4-sheet" role="dialog" aria-label="每天的记录"><div class="v4-sheet-h"><b>每天的记录</b><button type="button" class="v4-x" aria-label="关闭">×</button></div><div class="v4-sheet-b">加载中…</div></div>';
+      document.body.appendChild(w);
+      w.addEventListener('click', function (e) { if (e.target === w || e.target.closest('.v4-x')) w.classList.remove('show'); });
+    }
+    requestAnimationFrame(function () { w.classList.add('show'); });
+    api('GET', 'diaries?limit=60').then(function (r) {
+      var items = (r.ok && r.data && r.data.items || []).filter(function (d) { return d.state === 'fresh' && d.text; });
+      w.querySelector('.v4-sheet-b').innerHTML = items.length ? items.map(function (d) {
+        return '<details class="card v4-diary-item"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary><p class="v4-d-text">' + esc(d.text) + '</p></details>';
+      }).join('') : '<p class="v4-muted">还没有记录。</p>';
+    });
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest('#v4DiaryAll')) diaryAll(); });
   var diaryRetry = 0;
   function diary() {
     var host = $('page-today'); if (!host) return;
@@ -121,6 +138,7 @@
           return '<details class="card v4-diary-item"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary><p class="v4-d-text">' + esc(d.text) + '</p></details>';
         }).join('');
       }
+      if (fresh.length && items.filter(function (d) { return d.state === 'fresh'; }).length > 3) html += '<button type="button" class="v4-link" id="v4DiaryAll">看全部记录</button>';
       box.innerHTML = html;
       if (r.data && r.data.updating && diaryRetry < 3) { diaryRetry += 1; setTimeout(diary, 8000); }
     });
@@ -291,6 +309,23 @@
 
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  /* 例程时间表按业务时区（与 scheduleText 同一口径，见页面 Asia/Shanghai）解读；手机在别的时区也不错位 */
+  function zParts(d) {
+    var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short' })
+      .formatToParts(d).forEach(function (p) { o[p.type] = p.value; });
+    return o;
+  }
+  function nextText(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    var a = zParts(d), n = zParts(new Date());
+    var key = function (x) { return Date.UTC(+x.year, +x.month - 1, +x.day); };
+    var diff = Math.round((key(a) - key(n)) / 864e5);
+    var wd = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[a.weekday];
+    var day = diff === 0 ? '今天' : diff === 1 ? '明天' : a.month + '月' + a.day + '日 周' + WEEK[wd];
+    return day + ' ' + a.hour + ':' + a.minute;
+  }
   function routines() {
     var view = $('taskListView'), list = $('taskList'); if (!view || !list) return;
     var box = $('v4Routines');
@@ -300,6 +335,7 @@
       view.insertBefore(box, list);
       box.addEventListener('click', onRoutineClick);
       box.addEventListener('submit', onRoutineSubmit);
+      box.addEventListener('change', function (e) { if (e.target.name === 'rep') { var d = e.target.form.date; d.hidden = e.target.value !== 'once'; d.required = !d.hidden; } });
       box.addEventListener('toggle', function (e) { if (e.target.open) box.dataset.open = '1'; else delete box.dataset.open; }, true);
     }
     api('GET', 'routines').then(function (r) {
@@ -310,16 +346,17 @@
       box.innerHTML = '<details class="card v4-rt"' + (box.dataset.open ? ' open' : '') + '><summary><span class="v4-rt-t">定时任务</span><span class="v4-rt-n">' +
         (items.length ? items.length + ' 个' : '每天 / 每周固定提醒') + '</span></summary>' +
         items.map(function (x) {
-          return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(x.scheduleText || '') + (x.enabled === false ? ' · 已暂停' : '') + '</small></span>' +
+          return '<div class="v4-rt-row' + (x.enabled === false ? ' off' : '') + '"><span class="v4-rt-tt">' + esc(x.title) + '<small>' + esc(String(x.scheduleText || '').replace(/^每周 一、二、三、四、五/, '工作日').replace(/^每周 (日、六|六、日)/, '周末')) + (x.enabled === false ? ' · 已暂停' : (x.nextRunAt ? ' · 下次 ' + esc(nextText(x.nextRunAt)) : '')) + '</small></span>' +
             '<button type="button" class="btn btn-ghost" data-rt-toggle="' + esc(x.id) + '" data-on="' + (x.enabled === false ? '0' : '1') + '">' + (x.enabled === false ? '开启' : '暂停') + '</button>' +
             '<button type="button" class="btn btn-ghost" data-rt-del="' + esc(x.id) + '" aria-label="删除">删除</button></div>';
         }).join('') +
         '<form class="v4-rt-form"><input name="title" maxlength="40" placeholder="比如：吃维生素" required>' +
         '<select name="rep"><option value="daily">每天</option><option value="work">工作日</option><option value="weekend">周末</option>' +
-        WEEK.map(function (w, i) { return '<option value="w' + i + '">每周' + w + '</option>'; }).join('') + '</select>' +
+        WEEK.map(function (w, i) { return '<option value="w' + i + '">每周' + w + '</option>'; }).join('') + '<option value="once">只提醒一次</option></select>' +
+        '<input name="date" type="date" hidden value="' + todayStr() + '">' +
         '<input name="at" type="time" value="09:00" required><button class="btn btn-primary" type="submit">添加</button></form></details>';
       var nf = box.querySelector('form');
-      if (keep && nf) { nf.title.value = keep.title; nf.rep.value = keep.rep; nf.at.value = keep.at; if (keep.focus && nf[keep.focus]) nf[keep.focus].focus(); }
+      if (keep && nf) { nf.title.value = keep.title; nf.rep.value = keep.rep; nf.at.value = keep.at; nf.date.hidden = keep.rep !== 'once'; if (keep.focus && nf[keep.focus]) nf[keep.focus].focus(); }
     });
   }
   function onRoutineClick(e) {
@@ -338,6 +375,7 @@
     if (rep === 'daily') schedule = { type: 'daily', at: at };
     else if (rep === 'work') schedule = { type: 'weekly', at: at, days: [1, 2, 3, 4, 5] };
     else if (rep === 'weekend') schedule = { type: 'weekly', at: at, days: [0, 6] };
+    else if (rep === 'once') schedule = { type: 'once', at: at, date: f.date.value };
     else schedule = { type: 'weekly', at: at, days: [Number(rep.slice(1))] };
     $('v4Routines').dataset.open = '1';
     var btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;

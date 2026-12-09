@@ -127,3 +127,10 @@ test('交付文案：正文里的网址换成（域名），来源写「标题 �
   assert.match(t, /1\. 例子 · example\.com\n2\. y\.cn/);
   assert.ok(!/https?:\/\//.test(t));
 });
+
+test('交付文本：模型写的「（仅见标题）」噪音去掉，正文不丢', async () => {
+  const { deliveryText } = await import('./application/agentTasks.js');
+  const t = deliveryText({ status: 'succeeded', name: '查', result: { report: '1. 万象城（Klook，仅见标题）· 2. 博物馆（仅见标题）开放', sources: [] } });
+  assert.ok(!t.includes('仅见标题'), t);
+  assert.ok(t.includes('博物馆') && t.includes('开放'));
+});

@@ -57,13 +57,25 @@ async function open(b, acc) {
   await p.click('#v4Routines .btn-primary'); await p.waitForTimeout(1800);
   let rt = (await p.api('GET', 'routines')).j.items.find((x) => x.title === title)
   ok('UI 新建定时任务 → 后端存在且时间表正确', rt && rt.schedule.type === 'weekly' && rt.schedule.days.join() === '3' && rt.schedule.at === '07:45', rt && rt.scheduleText);
-  ok('UI 行显示后端 scheduleText', rt && (await p.locator('#v4Routines').textContent()).includes(rt.scheduleText));
+  ok('UI 行显示后端 scheduleText（每周三）', rt && (await p.locator('#v4Routines').textContent()).includes(rt.scheduleText));
   await p.locator('[data-rt-toggle="' + rt.id + '"]').click(); await p.waitForTimeout(1500);
   rt = (await p.api('GET', 'routines')).j.items.find((x) => x.title === title);
   ok('UI 暂停 → 后端 enabled=false', rt && rt.enabled === false);
   p.once('dialog', (d) => d.accept());
   await p.locator('[data-rt-del="' + rt.id + '"]').click(); await p.waitForTimeout(1500);
   ok('UI 删除 → 后端已无', !(await p.api('GET', 'routines')).j.items.some((x) => x.title === title));
+
+  // 只提醒一次：带日期 → 后端 once + date；行内显示「下次 …」
+  const t2 = '一次性' + Date.now().toString().slice(-5);
+  if (!(await p.locator('#v4Routines details[open]').count())) await p.locator('#v4Routines summary').click();
+  await p.fill('#v4Routines input[name=title]', t2); await p.selectOption('#v4Routines select', 'once');
+  ok('选「只提醒一次」后出现日期', await p.locator('#v4Routines input[name=date]').isVisible());
+  await p.fill('#v4Routines input[name=date]', '2027-01-08'); await p.fill('#v4Routines input[name=at]', '20:00');
+  await p.click('#v4Routines .btn-primary'); await p.waitForTimeout(1800);
+  const r2 = (await p.api('GET', 'routines')).j.items.find((x) => x.title === t2);
+  ok('UI 一次性提醒 → 后端 once/2027-01-08/20:00', r2 && r2.schedule.type === 'once' && r2.schedule.date === '2027-01-08' && r2.schedule.at === '20:00', r2 && r2.scheduleText);
+  ok('行内显示下次时间（按业务时区）', /下次 1月8日 周五 20:00/.test(await p.locator('#v4Routines').textContent()));
+  if (r2) await p.api('DELETE', 'routines/' + r2.id);
 
   // 草案确认 → 后端任务存在；没订阅推送 → 弹一次提醒引导
   await p.evaluate(() => localStorage.removeItem('tm-push-guide'));
