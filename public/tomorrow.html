@@ -4446,8 +4446,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     Object.keys(pages).forEach(function(k){ pages[k].classList.toggle("active", k === name); });
     /* N3 主链远程装载：打开主链页时拉后端数据（有接口地址才发；失败回落本地+显式标注） */
     if(name === "today"){ mainChainOnOpen("page-today", "page-today"); }
-    if(name === "tasks"){ mainChainOnOpen("page-tasks", "page-tasks"); }
-    if(name === "memory"){ mainChainOnOpen("page-memory", "page-memory"); /* 候选列表每次进页都刷新：加载期失败/新候选到达都能补上 */ document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); }
+    /* 先用已取到的缓存渲染，再拉新；避免「数据已在内存、页面还是初始空状态」的一瞬假空 */
+    if(name === "tasks"){ renderTasks(); mainChainOnOpen("page-tasks", "page-tasks"); }
+    if(name === "memory"){ renderFacts(); renderTaboos(); mainChainOnOpen("page-memory", "page-memory"); /* 候选列表每次进页都刷新：加载期失败/新候选到达都能补上 */ document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); }
     if(name !== "tasks"){
       detailActions.classList.remove("show");
       var dv = $("#taskDetailView"), lv = $("#taskListView");
@@ -7497,15 +7498,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     MAIN_FALLBACK[pageId] = failed;
     var el = document.getElementById("mainFallback_" + pageId);
     if(failed){
-      if(!el){
-        el = document.createElement("p");
-        el.id = "mainFallback_" + pageId;
-        el.className = "small";
-        el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0";
-        var page = document.getElementById(pageId);
-        if(page && page.firstChild){ page.insertBefore(el, page.firstChild); }
-      }
-      el.textContent = message || "网络有点不稳，下面先拿本机数据给你看";
+      if(!el){ el = document.createElement("p"); el.id = "mainFallback_" + pageId; el.className = "small"; el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;gap:8px;justify-content:space-between"; el.innerHTML = '<span class="main-fallback-tx"></span><button type="button" class="main-fallback-retry">重试</button>'; el.querySelector(".main-fallback-retry").addEventListener("click", function(){ this.disabled = true; this.textContent = "正在重试…"; refreshMain([pageId]); var b = this; setTimeout(function(){ if(b){ b.disabled = false; b.textContent = "重试"; } }, 6000); }); var page = document.getElementById(pageId); if(page && page.firstChild){ page.insertBefore(el, page.firstChild); } }
+      var tx = el.querySelector(".main-fallback-tx"); var text = message || "网络有点不稳，这部分暂时没取到。点重试，或稍后自动重试。"; if(tx){ tx.textContent = text; } else { el.textContent = text; }
     } else if(el){ el.remove(); }
   }
   function fetchMainChain(pageIds){
@@ -7526,38 +7520,38 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       ["page-insight", E.insights, function(d){ var arr = d && (Array.isArray(d) ? d : d.muse); return Array.isArray(arr) ? arr : null; }, function(v){ S.insights = v; }],
       ["page-system", E.layout, function(d){ return (d && typeof d.form === "string" && typeof d.len === "string") ? { form: d.form, len: d.len } : null; }, function(v){ S.layout = v; }],
     ];
+    /* 弱网 P1：同页多 job（记忆 facts+taboos）要等全落地才摘骨架；失败按页聚合；摘骨架前先渲染，避免「数据到、页面没绘」的假空。 */
+    var pagePending = {}, pageFailed = {}, pageFailMsg = {}, wanted = {}; (pageIds || []).forEach(function(pid){ wanted[pid] = 1; });
+    var renderPage = function(pid){ if(pid === "page-today"){ renderToday(); } else if(pid === "page-tasks"){ renderTasks(); } else if(pid === "page-memory"){ renderFacts(); renderTaboos(); } else if(pid === "page-relations"){ renderRelations(); } else if(pid === "page-insight"){ renderInsights(); } else if(pid === "page-system"){ renderSystem(); } };
     Promise.all(jobs.map(function(j){
       var response = j[1] === E.cards
         ? apiSend("GET", E.cards).then(function(r){ return r.ok || (r.data && r.data.code === "suppression.storage_error") ? r.data : null; })
         : TomorrowAPI.get(j[1]);
-      var pg = document.getElementById(j[0]); if(pg && !pg.dataset.loaded){ pg.classList.add("v4-loading"); } /* 弱网：首次拉取中不显示「没有任务/记忆」这种假空状态 */
-      return response.then(function(d){ if(pg){ pg.classList.remove("v4-loading"); pg.dataset.loaded = "1"; }
-        if(j[1] === E.cards && d && d.code === "suppression.storage_error"){
-          applyFeedCards([], null); S.judge = null; renderToday();
-          mainFallbackMark(j[0], true, "无法核对屏蔽规则，暂不展示卡片。请稍后刷新。");
-          return false;
+      var pg = document.getElementById(j[0]); if(pagePending[j[0]] === undefined){ pagePending[j[0]] = 0; } pagePending[j[0]] += 1;
+      if(pg && !pg.dataset.loaded){ pg.classList.add("v4-loading"); } /* 弱网：首次拉取中不显示「没有任务/记忆」这种假空状态 */
+      return response.then(function(d){
+        var ok = false;
+        if(j[1] === E.cards && d && d.code === "suppression.storage_error"){ applyFeedCards([], null); S.judge = null; renderToday(); pageFailMsg[j[0]] = "无法核对屏蔽规则，暂不展示卡片。请稍后刷新。"; }
+        else { var v = j[2](d); if(v !== null){ j[3](v); ok = true; } }
+        if(!ok){ pageFailed[j[0]] = true; }
+        pagePending[j[0]] -= 1;
+        if(pagePending[j[0]] <= 0){
+          var queued = (mainChainAgain || []).indexOf(j[0]) >= 0; if(queued && !wanted[j[0]]){ return ok; } /* 下一波还排队要这页：先别摘骨架 */
+          if(wanted[j[0]]){ renderPage(j[0]); }
+          var settled = document.getElementById(j[0]); if(settled){ settled.classList.remove("v4-loading"); settled.dataset.loaded = "1"; }
+          mainFallbackMark(j[0], !!pageFailed[j[0]], pageFailMsg[j[0]]);
         }
-        var v = j[2](d);
-        if(v !== null){ j[3](v); mainFallbackMark(j[0], false); return true; }
-        mainFallbackMark(j[0], true); return false;
+        return ok;
       });
     })).then(function(){
       save();
-      if(pageIds && pageIds.length){
-        pageIds.forEach(function(pid){
-          if(pid === "page-today"){ renderToday(); renderTaboos(); }
-          if(pid === "page-tasks"){ renderTasks(); }
-          if(pid === "page-memory"){ renderFacts(); renderTaboos(); }
-          if(pid === "page-relations"){ renderRelations(); }
-          if(pid === "page-insight"){ renderInsights(); }
-          if(pid === "page-system"){ renderSystem(); }
-        });
-      }
+      (pageIds || []).forEach(function(pid){ var pg = document.getElementById(pid); if(pg && pg.classList.contains("v4-loading")){ renderPage(pid); pg.classList.remove("v4-loading"); } if(pg){ pg.dataset.loaded = "1"; } });
       done();
     });
   }
   function mainChainOnOpen(pageId, pageElId){
-    mainFallbackMark(pageId, false);
+    /* 不在开页时先把失败标记擦掉：上一次已确认「暂时没取到」时，新请求回来之前应继续说实话；
+       成功回来后由 fetchMainChain 按页聚合清除。 */
     fetchMainChain([pageElId]);
   }
   /* 接口地址那一行的状态文案：未保存 / 已保存 / 已保存但正回落，三态分开说清 */
@@ -13393,10 +13387,12 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
     }
     var next = pickNext();
     if(!next){
+      var failed = M.source === "error";
       setText(labEl, "接下来");
-      setText(titleEl, "接下来没有日程或到期的任务");
-      setText(metaEl, M.source === "error" ? "实时数据暂时读不到，正在自动重试" : "新建日程或任务后，这里会自动出现");
-      if(ROOT){ ROOT.setAttribute("data-next-kind", "none"); ROOT.removeAttribute("data-next-at"); }
+      /* 读失败时不能断言「没有」：改成「暂时没取到」，与任务/记忆页的失败态同一口径。 */
+      setText(titleEl, failed ? "接下来暂时没取到" : "接下来没有日程或到期的任务");
+      setText(metaEl, failed ? "实时数据暂时读不到，正在自动重试" : "新建日程或任务后，这里会自动出现");
+      if(ROOT){ ROOT.setAttribute("data-next-kind", failed ? "error" : "none"); ROOT.removeAttribute("data-next-at"); }
       return;
     }
     var diff = next.at - now();

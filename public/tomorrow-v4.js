@@ -111,13 +111,31 @@
     }
     requestAnimationFrame(function () { w.classList.add('show'); });
     api('GET', 'diaries?limit=60').then(function (r) {
-      var items = (r.ok && r.data && r.data.items || []).filter(function (d) { return d.state === 'fresh' && d.text; });
-      w.querySelector('.v4-sheet-b').innerHTML = items.length ? items.map(function (d) {
+      var body = w.querySelector('.v4-sheet-b');
+      /* 请求失败/超时不等于「还没有记录」：失败说实话并给重试，空数据才说「还没有记录」。 */
+      if (!r || !r.ok || !r.data || !Array.isArray(r.data.items)) {
+        body.innerHTML = '<p class="v4-muted">记录暂时没取到，网络好了会自动补上。</p><button type="button" class="v4-link" id="v4DiaryAllRetry">重试</button>';
+        return;
+      }
+      var items = r.data.items.filter(function (d) { return d.state === 'fresh' && d.text; });
+      body.innerHTML = items.length ? items.map(function (d) {
         return '<details class="card v4-diary-item"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary><p class="v4-d-text">' + esc(d.text) + '</p></details>';
       }).join('') : '<p class="v4-muted">还没有记录。</p>';
     });
   }
-  document.addEventListener('click', function (e) { if (e.target.closest('#v4DiaryAll')) diaryAll(); });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#v4DiaryAll')) { diaryAll(); return; }
+    if (e.target.closest('#v4DiaryAllRetry')) {
+      var body = document.querySelector('#v4DiarySheet .v4-sheet-b');
+      if (body) body.innerHTML = '<p class="v4-muted">正在重新读取…</p>';
+      diaryAll(); return;
+    }
+    if (e.target.closest('#v4DiaryRetry')) {
+      var box = $('v4Diary');
+      if (box) box.innerHTML = '<h2 class="sec-title">每天的记录</h2><div class="card v4-diary-empty">正在重新读取…</div>';
+      diary(); return;
+    }
+  });
   var diaryRetry = 0;
   function diary() {
     var host = $('page-today'); if (!host) return;
@@ -129,7 +147,15 @@
       host.insertBefore(box, more || null);
     }
     api('GET', 'diaries?limit=7').then(function (r) {
-      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      /* 弱网 P1：请求失败/超时不能装成「还没记录」。只有真读到空列表才说「和我聊聊…」，
+         读不到就说「暂时没取到」并给重试。 */
+      if (!r || !r.ok || !r.data || !Array.isArray(r.data.items)) {
+        box.innerHTML = '<h2 class="sec-title">每天的记录</h2>' +
+          '<div class="card v4-diary-empty" role="status">每天的记录暂时没取到，网络好了会自动补上。' +
+          '<button type="button" class="v4-link" id="v4DiaryRetry">重试</button></div>';
+        return;
+      }
+      var items = r.data.items;
       var fresh = items.filter(function (d) { return d.state === 'fresh' && d.text; }).slice(0, 3);
       var html = '<h2 class="sec-title">每天的记录</h2>';
       if (!fresh.length) {
@@ -461,10 +487,37 @@
     keepProactive();
     skillEntries();
     todayTidy(); mineTidy();
-    // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）
+    // 兜底：首次加载骨架最多 12 秒（请求异常没回调时也不会一直转）。
+    // 但 12 秒后不能摘 v4-loading——摘掉会让「现在没有待处理的任务 / 还没有事实记忆」这种假空露出来（慢网 P1）。
+    // 改为保留骨架 + v4-slow 一行「网络有点慢，还在读取…（重试）」；请求落地（成功或失败）后自动收起。
+    var slowOn = function (pg) {
+      if (!pg || !pg.classList.contains('v4-loading')) return;
+      pg.classList.add('v4-slow');
+      if (pg.querySelector('.v4-slow-note')) return;
+      var n = document.createElement('p');
+      n.className = 'v4-slow-note';
+      n.setAttribute('role', 'status'); n.setAttribute('aria-live', 'polite');
+      n.innerHTML = '<span class="v4-slow-tx">网络有点慢，还在读取…</span><button type="button" class="v4-slow-retry">重试</button>';
+      n.querySelector('.v4-slow-retry').addEventListener('click', function () {
+        var b = this;
+        b.disabled = true; b.textContent = '正在重试…';
+        if (typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain([pg.id]);
+        setTimeout(function () { b.disabled = false; b.textContent = '重试'; }, 6000);
+      });
+      pg.insertBefore(n, pg.firstChild);
+    };
+    var slowOff = function (pg) {
+      if (pg._v4t) { clearTimeout(pg._v4t); pg._v4t = null; }
+      /* 只有真的存在才 remove：classList.remove 即使没这个类也会写 class 属性，
+         会再次触发下面的 MutationObserver，形成死循环。 */
+      if (pg.classList.contains('v4-slow')) pg.classList.remove('v4-slow');
+      var n = pg.querySelector('.v4-slow-note'); if (n) n.remove();
+    };
     Array.prototype.forEach.call(document.querySelectorAll('.page'), function (pg) {
       var arm = function () {
-        if (pg.classList.contains('v4-loading') && !pg._v4t) pg._v4t = setTimeout(function () { pg.classList.remove('v4-loading'); pg._v4t = null; }, 12000);
+        if (!pg.classList.contains('v4-loading')) { slowOff(pg); return; }
+        if (pg.classList.contains('v4-slow')) return; /* 已进入慢网态，等 loading 摘掉再收 */
+        if (!pg._v4t) pg._v4t = setTimeout(function () { pg._v4t = null; slowOn(pg); }, 12000);
       };
       arm(); new MutationObserver(arm).observe(pg, { attributes: true, attributeFilter: ['class'] });
     });
