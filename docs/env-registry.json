@@ -955,6 +955,41 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_AUTO_COMMIT",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "记忆直写（cc 2026-12-09，对齐 Today「记忆已更新：%s」）：他亲口说的普通事实直接写入记忆并在本轮回执 memory.updated(via:auto)；推断/禁忌/问句/别记/「又…了」事件仍进待确认。测评（抽取 61 句 k=3）：直写 113 条错写 0、该记的直写到 113/114、注入/别记 0。代码默认 0（关 = 全部进待确认，原行为）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_AUTO_COMMIT_WAIT_MS",
+      "category": "tuning",
+      "default": null,
+      "description": "直写开着时回复流等抽取结果的上限（默认 6000ms，最大 20000）；超时照样写入，只是本轮不出回执",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_DIARY",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "日记（cc 2026-12-09，对齐 Today「今天的每日记录」）：每天一篇，只从他那天说的话里写（memory.diary 作业，记忆车道）；打开日记页/夜间整理时后台补写最近 7 天缺的/作废的。='0' 关（内核不跑、不调模型）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_FILES",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "文件读进记忆（cc 2026-12-09，对齐 Today「添加与你有关的文件」）：上传纯文本 → memory.file 作业分段抽取，写明的直写记忆（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目。='0' 关（上传 403/disabled，内核不跑）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_FILES_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "文件读进记忆的记录文件（默认 <STORE_DATA_DIR>/memory-files.json；注销清除与导出覆盖）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_GLOSS",
       "category": "feature-flag",
       "default": "1",

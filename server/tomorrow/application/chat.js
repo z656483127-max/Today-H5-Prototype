@@ -48,6 +48,12 @@ async function admitMemory(turn, signal, emit) {
   if (pending) {
     const saved = await pending;
     if (!signal.aborted) {
+      // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的已记下 → 与明说「记住」同一事件，前端在本轮消息下一行「记忆已更新：…」
+      if (saved && saved.via === 'auto') {
+        const items = (saved.committed || []).filter((i) => i.op !== 'duplicate');
+        if (items.length) { try { emit('memory.updated', { turnId, conversationId, via: 'auto', items }); } catch {} }
+        return;
+      }
       try { emit('memory.admission', { turnId, conversationId, ...saved }); } catch {}
     }
   }

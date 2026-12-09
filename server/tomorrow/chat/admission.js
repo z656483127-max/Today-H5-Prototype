@@ -17,6 +17,7 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
+import { autoCommitEnabled, splitForCommit, AUTO_COMMIT_SOURCE } from '../memory/autoCommit.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -311,15 +312,51 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
     // The legacy queue runs in the background and only receives new answers.
     // 关系抽取（legacy 分支，fire-and-forget；与候选管线并行）
     try { extractRelations(actor, text).catch(() => {}); } catch (_) {}
-    runJob('memory.extract', { actor, trigger: 'turn.legacy', timeoutMs: 30000 },
+    const autoCommit = autoCommitEnabled();
+    const job = runJob('memory.extract', { actor, trigger: 'turn.legacy', timeoutMs: 30000 },
       () => extractFacts({ actor, text }, structuredExtractRequest)).then((extracted) => {
       if (extracted?.ok === false) console.warn('[chat] memory extraction unavailable:', extracted.code);
       const fresh = extracted?.ok ? withoutKnownFacts(actor, extracted.facts).facts : [];
-      if (fresh.length) {
-        const saved = addPending(actor, fresh, { originText: text });
+      // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
+      const { commit, pending } = autoCommit ? splitForCommit(fresh, text) : { commit: [], pending: fresh };
+      const committed = commit.length ? commitStated(actor, commit) : [];
+      if (pending.length) {
+        const saved = addPending(actor, pending, { originText: text });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);
       }
-    }).catch(() => {});
+      return { ok: true, via: 'auto', committed, pendingAdded: pending.length };
+    }).catch(() => ({ ok: false, code: 'extract.failed', committed: [] }));
+    // 直写时回复流等一小会儿（抽取 p50≈0.9s）好在本轮气泡下出回执；超时不丢——照样写进记忆，只是这轮不出回执
+    if (autoCommit) {
+      return Promise.race([job, new Promise((resolve) => {
+        const t = setTimeout(() => resolve({ ok: true, via: 'auto', committed: [], late: true }), autoCommitWaitMs());
+        if (typeof t.unref === 'function') t.unref();
+      })]);
+    }
   }
   return null;
+}
+
+function autoCommitWaitMs() {
+  const n = Number(process.env.TOMORROW_MEMORY_AUTO_COMMIT_WAIT_MS);
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 20000) : 6000;
+}
+
+// 他亲口说的事实直写记忆（与明说「记住」同一来源标签与槽位对账口径，见 application/explicitMemory.js）
+export function commitStated(actor, facts, { store = null } = {}) {
+  const out = [];
+  let mem;
+  try { mem = store || createMemoryStore(); } catch { return out; }
+  let beforeText = new Map();
+  try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
+  for (const f of facts) {
+    try {
+      const saved = mem.save(actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE });
+      if (!saved || !saved.ok || !saved.fact) continue;
+      const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
+        .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));
+      out.push({ factId: saved.fact.factId, text: saved.fact.text, op: saved.duplicate ? 'duplicate' : 'create', ...(superseded.length ? { superseded } : {}) });
+    } catch { /* 单条失败不影响其余 */ }
+  }
+  return out;
 }

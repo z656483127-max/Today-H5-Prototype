@@ -115,6 +115,8 @@ additions.set('server/tomorrow/memory/judgeModel.js', 2);
 additions.set('server/tomorrow/memory/heat.js', 'shared-contract');
 additions.set('server/tomorrow/memory/slots.js', 'shared-contract');
 additions.set('server/tomorrow/memory/outdated.js', 'shared-contract'); // M1 事实层对账：纯函数零依赖（cc 2026-12-08）
+additions.set('server/tomorrow/memory/diary.js', 'shared-contract'); // 日记纯函数：按日分组/提示词/防编校验（cc 2026-12-09）
+additions.set('server/tomorrow/memory/autoCommit.js', 'shared-contract'); // 记忆直写口径：纯函数零依赖（cc 2026-12-09）
 additions.set('server/tomorrow/memory/gloss.js', 'shared-contract'); // M2 原话检索注：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/relationExtract.js', 'shared-contract'); // B3/B4 图谱自动生长：纯函数零依赖（cc 2026-12-08）
 // KG-06/07 + KG-03（2026-12-09，kg-plan §3.3/§3.4）：实体校验器与同人合并都是纯函数（只依赖 node 内置），
@@ -126,6 +128,7 @@ additions.set('server/tomorrow/memory/relationRejects.js', 3);
 additions.set('server/tomorrow/memory/maintenance.js', 'shared-contract'); // A2 每轮记忆维护合并：纯函数（cc 2026-12-08）
 additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画像：纯函数零依赖（cc 2026-12-08）
 additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）
+additions.set('server/tomorrow/memory/diaryService.js', 3); // 日记服务：经 roleModel 调模型、profiles kind=diary 落盘（cc 2026-12-09）
 additions.set('server/tomorrow/memory/searchTool.js', 3); // B3 记忆查询工具执行器（cc 2026-12-08）
 additions.set('server/tomorrow/judge/roleModel.js', 2); // P0 角色登记表：经 modelAccess 调模型（cc 2026-12-08）
 additions.set('server/tomorrow/memory/steward.js', 'shared-contract'); // P1 记忆管家纯函数（cc 2026-12-08）
@@ -138,6 +141,9 @@ additions.set('server/tomorrow/kernel/scheduler.js', 'shared-contract');
 // 归 L3（存储/读取），不新增跨级边。
 additions.set('server/tomorrow/budget/agentTaskBudget.js', 3);
 additions.set('server/tomorrow/application/memorySummary.js', 4);
+additions.set('server/tomorrow/application/diaries.js', 4); // 日记应用层门面（cc 2026-12-09）
+additions.set('server/tomorrow/application/memoryFiles.js', 4); // 文件读进记忆（cc 2026-12-09）
+additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
 // 后台任务（cc 2026-12-08，AGENT-ROLES §9）：存储 L3；执行循环 L3（经 L2 角色调模型与工具箱）；工具箱 L2（接 L1 联网能力、L3 只读记忆）；
 // 应用服务 L4（经内核 runJob 跑执行循环，结果写回对话）。L5 聊天入口/路由只依赖 L4——无新增跨级边。
 additions.set('server/tomorrow/agentTasks/store.js', 3);

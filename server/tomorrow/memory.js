@@ -183,7 +183,7 @@ function retireUnsupportedInferences(state, actor, at) {
 const derivedConflict = () => fail('conflict', '系统推断可撤下。请另存本人确认的事实，或更正原始依据。');
 
 function validProfileBody(p){
- return !!p&&p.schemaVersion==='store-profile/1'&&p.generatedFrom&&Array.isArray(p.generatedFrom.sourceIds)&&p.generatedFrom.sourceIds.every(validId)&&Array.isArray(p.generatedFrom.fingerprints)&&p.generatedFrom.fingerprints.length===p.generatedFrom.sourceIds.length&&p.generatedFrom.fingerprints.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))&&(p.expiresAt==null||Number.isFinite(p.expiresAt))&&(p.kind==='userFacts'?Array.isArray(p.facts)&&p.facts.every(f=>f&&typeof f==='object'&&Array.isArray(f.basis)&&f.basis.every(validId))&&Array.isArray(p.tabooRefs)&&p.tabooRefs.every(validId):p.kind==='memorySummary'&&typeof p.text==='string');
+ return !!p&&p.schemaVersion==='store-profile/1'&&p.generatedFrom&&Array.isArray(p.generatedFrom.sourceIds)&&p.generatedFrom.sourceIds.every(validId)&&Array.isArray(p.generatedFrom.fingerprints)&&p.generatedFrom.fingerprints.length===p.generatedFrom.sourceIds.length&&p.generatedFrom.fingerprints.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h))&&(p.expiresAt==null||Number.isFinite(p.expiresAt))&&(p.kind==='userFacts'?Array.isArray(p.facts)&&p.facts.every(f=>f&&typeof f==='object'&&Array.isArray(f.basis)&&f.basis.every(validId))&&Array.isArray(p.tabooRefs)&&p.tabooRefs.every(validId):(p.kind==='memorySummary'||p.kind==='diary')&&typeof p.text==='string'); // diary：每日记录（cc 12-09，memory/diaryService.js）
 }
 // ══ P0 记忆检索升级：FTS5 全文检索（engram 机制）+ IDF 加权（nanoMuse CJK bigram）════════════════════
 // search({actor,scope,theme,taskId,type,q,limit}) 在 list 同一可见集内检索；list 等既有读路径形状不变。
@@ -627,8 +627,8 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       catch(error){return fail('storage_error',error.message);}
     },
     saveProfile(actor, input) {
-      if(!validActor(actor)||input?.actor!==actor||!['userFacts','memorySummary'].includes(input.kind)||!validId(input.profileId)||input.schemaVersion!=='store-profile/1'||!Number.isSafeInteger(input.version)||input.version<0||!Number.isFinite(Date.parse(input.updatedAt)))return fail('invalid_input','invalid profile');
-      if(!input.generatedFrom||!Array.isArray(input.generatedFrom.sourceIds)||!Array.isArray(input.generatedFrom.fingerprints)||input.generatedFrom.sourceIds.length!==input.generatedFrom.fingerprints.length||input.generatedFrom.fingerprints.some(h=>typeof h!=='string'||! /^[a-f0-9]{64}$/.test(h))||(input.expiresAt!=null&&!Number.isFinite(input.expiresAt))||(input.kind==='userFacts'&&(!Array.isArray(input.facts)||!Array.isArray(input.tabooRefs)))||(input.kind==='memorySummary'&&typeof input.text!=='string'))return fail('invalid_input','invalid profile body');
+      if(!validActor(actor)||input?.actor!==actor||!['userFacts','memorySummary','diary'].includes(input.kind)||!validId(input.profileId)||input.schemaVersion!=='store-profile/1'||!Number.isSafeInteger(input.version)||input.version<0||!Number.isFinite(Date.parse(input.updatedAt)))return fail('invalid_input','invalid profile');
+      if(!input.generatedFrom||!Array.isArray(input.generatedFrom.sourceIds)||!Array.isArray(input.generatedFrom.fingerprints)||input.generatedFrom.sourceIds.length!==input.generatedFrom.fingerprints.length||input.generatedFrom.fingerprints.some(h=>typeof h!=='string'||! /^[a-f0-9]{64}$/.test(h))||(input.expiresAt!=null&&!Number.isFinite(input.expiresAt))||(input.kind==='userFacts'&&(!Array.isArray(input.facts)||!Array.isArray(input.tabooRefs)))||((input.kind==='memorySummary'||input.kind==='diary')&&typeof input.text!=='string'))return fail('invalid_input','invalid profile body');
       if(!validProfileBody(input))return fail('invalid_input','invalid profile body');
       return transaction(state=>{
         if(state.profiles!==undefined&&!Array.isArray(state.profiles))return fail('storage_error','invalid profiles');

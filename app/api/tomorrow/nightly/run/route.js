@@ -15,6 +15,8 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { beatLoop } from '@/server/tomorrow/loopHeartbeat';
 // 调度内核（AGENT-ROLES §6.3）：每人的夜间整理是 memory.nightly 作业，与他的每轮记忆维护/画像重写同一条记忆车道串行（不并发写记忆库）
 import { runJob } from '@/server/tomorrow/kernel/scheduler';
+// 夜间顺带补写日记（Today「下次反思：今晚约 3 点」）：后台排，不等、不影响整理结果
+import { ensureDiaries } from '@/server/tomorrow/application/diaries';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -49,6 +51,7 @@ async function handlePost(request) {
   const actors = listActors(process.env, { scope: 'nightly' });
   const results = [];
   for (const actor of actors) {
+    try { ensureDiaries(actor, { trigger: 'nightly' }); } catch { /* 日记补写失败不影响夜间整理 */ }
     try {
       const result = await runJob('memory.nightly', { actor, key: 'nightly:' + now, trigger: 'nightly', timeoutMs: 10 * 60e3 },
         () => scheduleNightlyReflection({ actor, now }));

@@ -29,6 +29,7 @@ import { createRelationStore } from '@/server/tomorrow/application/relations';
 import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { businessDayKey } from '@/server/tomorrow/businessDay.js';
+import { listMemoryFiles, getMemoryFile } from '@/server/tomorrow/application/memoryFiles';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -161,6 +162,13 @@ function collectAgentTaskBudget(actor) {
   };
 }
 
+// 他上传读进记忆的文件（原文 + 记下了哪些；cc 2026-12-09）
+function collectMemoryFiles(actor) {
+  const list = listMemoryFiles(actor);
+  if (!list.ok) return [];
+  return list.items.map((f) => { const one = getMemoryFile(actor, f.fileId); return one.ok ? { ...f, text: one.text } : f; });
+}
+
 function cardCount(cards) {
   return (cards.days || []).reduce((n, day) => n + (day.items?.length || 0) + (day.hidden?.length || 0), 0);
 }
@@ -176,6 +184,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const agentTasks = collectAgentTasks(actor);
   const relations = collectRelations(actor);
   const agentTaskBudget = collectAgentTaskBudget(actor);
+  const memoryFiles = collectMemoryFiles(actor);
   return {
     object: EXPORT_OBJECT,
     schemaVersion: EXPORT_SCHEMA_VERSION,
@@ -191,6 +200,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       agentTasks: 'agent-tasks.json（后台任务：说明/状态/过程步骤/结果，每人保留最近 50 条）',
       relations: 'relations.json（关系图谱：身边的人、关系叫法、强度）',
       agentTaskBudget: 'agent-task-budget.json（预算账本：后台任务与检查员/影子/关系抽取的当次数与 token 用量）',
+      memoryFiles: 'memory-files.json（你上传读进记忆的文件原文；记下的条目在 memory 里，来源「文件 · 名」）',
     },
     counts: {
       memory: memory.facts.length,
@@ -201,6 +211,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       agentTasks: agentTasks.length,
       relations: relations.length,
       agentTaskBudgetRuns: agentTaskBudget.runs,
+      memoryFiles: memoryFiles.length,
     },
     memory,
     tasks,
@@ -209,6 +220,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     agentTasks,
     relations,
     agentTaskBudget,
+    memoryFiles,
   };
 }
 

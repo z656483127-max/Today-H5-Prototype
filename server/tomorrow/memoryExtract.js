@@ -75,9 +75,10 @@ export async function extractFactsWithModel({ text, signal } = {}, request = req
       scope: 'global',
       type: 'fact',
       domain: (m && typeof m.domain === 'string') ? m.domain : null,
-      // 新坐标（宪法）：模型抽取都是「推断」，主体从模型输出取（缺省 self）
       subject: ['self', 'agent', 'other'].includes(m && m.subject) ? m.subject : 'self',
-      certainty: 'inferred',
+      // 原话是证据、推断要确认（MEMORY-PLAN-V3）：模型标 said 且下面原文锚点校验通过 = 他亲口说的（stated）；
+      // 其余（guess / 缺省 / 乱填）一律按推断。cc 12-09：此前一律 inferred，连「我住在杭州」也进待确认队列。
+      certainty: m && m.basis === 'said' ? 'stated' : 'inferred',
       source: '对话抽取（模型 · 待确认）',
       confirmed: false,
     }))

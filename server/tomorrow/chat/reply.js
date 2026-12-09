@@ -679,7 +679,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const rememberNotice = remembered && remembered.text ? '【刚刚已记住】他让你记住的「' + String(remembered.text).replace(/\s+/g, ' ').slice(0, 80) +
     '」系统已写进记忆（记忆页能看、能改、能删）。' + (Array.isArray(remembered.superseded) && remembered.superseded.length ? '旧的说法「' + remembered.superseded.map((t) => String(t).replace(/\s+/g, ' ').slice(0, 40)).join('」「') + '」已自动标成过时，以新的为准，不用再问他哪个是现在的。' : '') + '回执一句「记住了」即可，接着自然聊；不要说「先记成候选」「需要你确认」。' : '';
   // Q1（cc 2026-12-07）：候选提示一个会话只说一次——本会话助手已说过「候选/记忆页确认」，后面的顺口信息只自然接话。
-  const candidateSaid = !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
+  const candidateSaid = process.env.TOMORROW_MEMORY_AUTO_COMMIT !== '1' && !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
   const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
   let guidanceText = [earlierText, guidance, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
@@ -797,7 +797,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       try { emit('chat.claim', { claim, corrected: true }); } catch { /* 观察事件失败不阻断 */ }
     }
     const lastUserText = String(((Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null) || {}).content || '');
-    const memClaim = unbackedMemoryClaim(lastUserText, finalText, !!reply.remembered);
+    // 直写开着时「记下了」由本轮后台直写兜底、以消息下的「记忆已更新」为准，不再补「先算候选」的更正（那句话本身就不对了）
+    const memClaim = process.env.TOMORROW_MEMORY_AUTO_COMMIT === '1' ? null : unbackedMemoryClaim(lastUserText, finalText, !!reply.remembered);
     if (memClaim) {
       deliver(UNBACKED_MEMORY_NOTE);
       const tail = chatGuard.flush();

@@ -86,6 +86,9 @@ function shouldAbstain(text) {
   return false;
 }
 
+// 只有情绪/评价、没有要办的事（「下个月去成都出差，挺烦的」的后半句）不拆成事项（cc 12-09 真机：「挺烦的」进了行动清单）
+const MOOD_ONLY = /^(?:真的?|挺|好|有点|有些|太|很|特别|超级?|蛮|还|怪)?(?:烦|累|麻烦|无聊|开心|高兴|难受|郁闷|头疼|烦人|累人|辛苦|焦虑|紧张|期待|好玩|糟心|闹心|没劲|爽)(?:的|了|啊|呀|哦|死了|人|得很)?[!！~～。…]*$/u;
+
 export function generateChecklist(text) {
   const source = String(text == null ? '' : text).trim();
   if (!source) return { ok: false, error: '请输入明日事项（text 必填）' };
@@ -113,7 +116,7 @@ export function generateChecklist(text) {
       if (!when && lastDay) when = lastDay;
       if (repeat || day || ((slot || clock) && segDay)) lastDay = dayPart || lastDay;
       const what = rest.replace(/^[，,、\s]+|[，,、\s]+$/g, '').replace(clock ? /^(和|跟|与|同)(?=\S{2,})/ : /^$/, (m) => (clock ? '跟' : m)).trim();
-      if (!what) continue;
+      if (!what || MOOD_ONLY.test(what)) continue;
       const needsContact = /联系|发给|交给|转交|发送|致电|打电话|通知|询价/.test(what);
       items.push({
         what,

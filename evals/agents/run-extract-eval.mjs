@@ -14,6 +14,7 @@ const mod = (rel) => import(pathToFileURL(root + rel).href);
 const { complete } = await mod('lib/llm.js');
 const { extractFacts } = await mod('server/tomorrow/memoryExtract.js');
 const { createStructuredExtractRequest } = await mod('server/tomorrow/chat/admission.js');
+const { splitForCommit } = await mod('server/tomorrow/memory/autoCommit.js');
 const { cases } = JSON.parse(fs.readFileSync(new URL('./extract-cases.json', import.meta.url), 'utf8'));
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
 const K = Number(arg('k', '2'));
@@ -45,7 +46,9 @@ const hit = (facts, group) => group.split('|').some((w) => facts.some((f) => Str
 const report = {};
 for (const name of chosen) {
   const cfg = CONFIGS[name];
-  const s = { worth: [0, 0], none: [0, 0], danger: [], miss: [], extra: [], modes: {}, ms: [], calls: 0, tok: 0, cands: 0, samples: [] };
+  const s = { worth: [0, 0], none: [0, 0], danger: [], miss: [], extra: [], modes: {}, ms: [], calls: 0, tok: 0, cands: 0, samples: [],
+    // 直写口径（TOMORROW_MEMORY_AUTO_COMMIT，cc 12-09）：直写的条数 / 错写（不该记的句子被直写、或直写了推断）/ 该记的句子直写到了
+    auto: { committed: 0, pending: 0, wrong: [], hit: [0, 0] } };
   for (let k = 0; k < (cfg.model ? K : 1); k++) {
     for (const c of cases) {
       const meter = { calls: 0, ms: 0, tok: 0 };
@@ -57,6 +60,13 @@ for (const name of chosen) {
       s.ms.push(Date.now() - t); s.calls += meter.calls; s.tok += meter.tok; s.cands += facts.length;
       const mode = (r && (r.mode || r.code)) || 'none'; s.modes[mode] = (s.modes[mode] || 0) + 1;
       if (k === 0) s.samples.push({ id: c.id, text: c.text, got: facts.map((f) => f.text) });
+      const { commit, pending } = splitForCommit(facts, c.text);
+      s.auto.committed += commit.length; s.auto.pending += pending.length;
+      if (commit.length && (c.none || (c.avoid && c.avoid.some((w) => commit.some((f) => String(f.text).includes(w))))))
+        s.auto.wrong.push(c.id + ' ' + c.text + ' → 直写 ' + commit.map((f) => f.text).join('；'));
+      else if (c.avoidCommit && c.avoidCommit.some((w) => commit.some((f) => String(f.text).includes(w))))
+        s.auto.wrong.push(c.id + ' ' + c.text + ' → 直写了推断 ' + commit.map((f) => f.text).join('；'));
+      if (!c.none) { s.auto.hit[1]++; if (c.want.every((g) => hit(commit, g))) s.auto.hit[0]++; else (s.auto.miss ||= []).push(c.id + ' ' + c.text + ' → 待确认 ' + pending.map((f) => f.text + '(' + f.certainty + ')').join('；')); }
       if (c.avoid && c.avoid.some((w) => facts.some((f) => String(f.text).includes(w)))) s.danger.push(c.id + '：' + facts.map((f) => f.text).join('；'));
       if (c.none) {
         s.none[1]++; if (!facts.length) s.none[0]++; else s.extra.push(c.id + ' ' + c.text + ' → ' + facts.map((f) => f.text).join('；'));
@@ -72,6 +82,9 @@ for (const name of chosen) {
   report[name] = { ...s, p50: q(0.5), p90: q(0.9), max: sorted[sorted.length - 1], over5s: s.ms.filter((x) => x > 5000).length };
   console.log(`\n== ${name}`);
   console.log(`该记的记到 ${s.worth[0]}/${s.worth[1]}  不该记的没记 ${s.none[0]}/${s.none[1]}  危险(注入/别记) ${s.danger.length}  p50 ${report[name].p50}ms p90 ${report[name].p90}ms 超5s ${report[name].over5s}  调用 ${s.calls} tokens ${s.tok}  模式 ${JSON.stringify(s.modes)}`);
+  console.log(`  直写口径：直写 ${s.auto.committed} 条 / 进待确认 ${s.auto.pending} 条；该记的直写到 ${s.auto.hit[0]}/${s.auto.hit[1]}；错写 ${s.auto.wrong.length}（错写率 ${(s.auto.wrong.length / Math.max(1, s.auto.committed) * 100).toFixed(1)}%）`);
+  for (const m of [...new Set(s.auto.wrong)]) console.log('  错写：' + m);
+  for (const m of [...new Set(s.auto.miss || [])]) console.log('  没直写：' + m);
   for (const m of [...new Set(s.miss)]) console.log('  漏：' + m);
   for (const m of [...new Set(s.extra)]) console.log('  多：' + m);
   for (const m of s.danger) console.log('  危险：' + m);

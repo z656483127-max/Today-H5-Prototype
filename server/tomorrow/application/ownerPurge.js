@@ -40,6 +40,7 @@ const jsonDomains = [
  ['verifier','TOMORROW_VERIFIER_PATH','verifier-log.json'], // A4 检查员日志
  ['proactive-shadow','TOMORROW_PROACTIVE_SHADOW_PATH','proactive-shadow.json'], // A2 主动开口影子日志
  ['agent-tasks','TOMORROW_AGENT_TASKS_PATH','agent-tasks.json'], // 后台任务（主控派的任务说明/过程/结果），cc 2026-12-08
+ ['memory-files','TOMORROW_MEMORY_FILES_PATH','memory-files.json'], // 文件读进记忆（他上传的原文），cc 2026-12-09
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');

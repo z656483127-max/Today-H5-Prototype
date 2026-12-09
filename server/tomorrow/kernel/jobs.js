@@ -33,6 +33,8 @@ export const JOBS = Object.freeze({
   'memory.reconcile': { label: '过时对账(分开调用)', role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 60, model: true,  flag: 'TOMORROW_MEMORY_SUPERSEDE', writes: ['memory'],             entry: ['server/tomorrow/chat/admission.js', 'server/tomorrow/application/memorySummary.js'] },
   'memory.gloss':     { label: '检索注(分开调用)', role: 'memory_steward', task: 'maintain',  lane: 'memory',    priority: 40, model: true,  flag: 'TOMORROW_MEMORY_GLOSS',     writes: ['episodes'],           entry: ['server/tomorrow/chat/admission.js'] },
   'memory.profile':   { label: '画像重写',         role: 'memory_steward', task: 'profile',   lane: 'memory',    priority: 30, model: true,  flag: 'TOMORROW_MEMORY_SUMMARY',   writes: ['memory'],             entry: ['server/tomorrow/memory/summaryService.js'] },
+  'memory.diary':     { label: '日记',             role: 'memory_steward', task: 'profile',   lane: 'memory',    priority: 25, model: true,  flag: 'TOMORROW_MEMORY_DIARY',     writes: ['memory'],             entry: ['server/tomorrow/memory/diaryService.js'] },
+  'memory.file':      { label: '文件读进记忆',     role: 'memory_steward', task: 'extract',   lane: 'memory',    priority: 45, model: true,  flag: 'TOMORROW_MEMORY_FILES',     writes: ['memory', 'candidates'], entry: ['server/tomorrow/application/memoryFiles.js'] },
   'memory.nightly':   { label: '夜间整理',         role: 'memory_steward', task: 'nightly',   lane: 'memory',    priority: 20, model: false, flag: null,                        writes: ['memory', 'relations'], entry: ['app/api/tomorrow/nightly/run/route.js'] },
   'proactive.push':   { label: '推送巡检',         role: 'chat',           task: 'proactive', lane: 'proactive', priority: 90, model: false, flag: null,                        writes: ['push'],               entry: ['app/api/tomorrow/push/tick/route.js'] },
   'proactive.shadow': { label: '主动开口影子判断', role: 'chat',           task: 'proactive', lane: 'proactive', priority: 30, model: true,  flag: null,                        writes: ['none'],               entry: ['server/tomorrow/application/proactiveShadow.js'] },
@@ -50,7 +52,7 @@ export const JOBS = Object.freeze({
 // 作业开关全集：内核按这里读 env（env-registry 门禁静态解析动态键用；登记了 flag 却不在这里 = archtest 失败，不会被静默忽略）
 export function jobFlag(kind) {
   const f = jobSpec(kind).flag;
-  return ['TOMORROW_MEMORY_SUPERSEDE', 'TOMORROW_MEMORY_GLOSS', 'TOMORROW_MEMORY_SUMMARY'].includes(f) ? f : null;
+  return ['TOMORROW_MEMORY_SUPERSEDE', 'TOMORROW_MEMORY_GLOSS', 'TOMORROW_MEMORY_SUMMARY', 'TOMORROW_MEMORY_DIARY', 'TOMORROW_MEMORY_FILES'].includes(f) ? f : null;
 }
 
 export function jobSpec(kind) {

@@ -31,6 +31,8 @@ export const MODEL_CALLERS = Object.freeze({
   'server/tomorrow/chat/admission.js': 'memory.extract|memory.maintain|memory.reconcile|memory.gloss',
   'server/tomorrow/memoryExtract.js': 'memory.extract',
   'server/tomorrow/memory/summaryService.js': 'memory.profile',
+  'server/tomorrow/memory/diaryService.js': 'memory.diary',
+  'server/tomorrow/memory/fileReader.js': 'memory.file',
   'server/tomorrow/agentTasks/executor.js': 'task.run',
   'server/tomorrow/readModels/proactiveShadow.js': 'proactive.shadow',
   'server/tomorrow/readModels/verifier.js': 'verify.check',

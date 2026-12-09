@@ -1368,7 +1368,7 @@
     "file": "server/tomorrow/application/explicitMemory.js",
     "layer": 4,
     "responsibility": "// 明说「记住 X」→ 当场写入记忆并回执「记忆已更新：X」（cc 2026-12-06，按 Today 原版）【应用服务 L4】。",
-    "evidenceLine": 13,
+    "evidenceLine": 24,
     "evidence": "export function explicitMemoryText(text) {"
   },
   {
@@ -1405,6 +1405,13 @@
     "responsibility": "// 相对日期注释（cc 2026-12-07，R1 记忆基准交叉验证）【shared-contract，纯函数，只依赖 Intl】。",
     "evidenceLine": 26,
     "evidence": "export function resolveRelativeDays(text, saidAtMs, zone = 'Asia/Shanghai') {"
+  },
+  {
+    "file": "server/tomorrow/memory/autoCommit.js",
+    "layer": "shared-contract",
+    "responsibility": "记忆直写口径纯函数：他亲口说的普通事实直写、推断/禁忌/问句/别记进待确认（写入在 chat/admission）",
+    "evidenceLine": 5,
+    "evidence": "export const AUTO_COMMIT_SOURCE = '对话 · 你说的';"
   },
   {
     "file": "server/tomorrow/memory/outdated.js",
@@ -1587,5 +1594,40 @@
     "responsibility": "KG-06 被拒候选留痕：L3 存储（文件锁 + 原子写），只被 L3 规则版抽取调用，写失败不影响抽取主链路。",
     "evidenceLine": 9,
     "evidence": "export const REJECT_CAP = 500;"
+  },
+  {
+    "file": "server/tomorrow/memory/diary.js",
+    "layer": "shared-contract",
+    "responsibility": "日记纯函数：原话按业务日分组、写日记提示词、事件须在原话里有出处（防编）",
+    "evidenceLine": 5,
+    "evidence": "export const DIARY_PROFILE_PREFIX = 'diary:';"
+  },
+  {
+    "file": "server/tomorrow/memory/diaryService.js",
+    "layer": 3,
+    "responsibility": "日记服务：按当天原话指纹判新旧、后台补写（memory.diary 作业，单飞+退避）、可删；profiles kind=diary 版本 CAS 落盘",
+    "evidenceLine": 17,
+    "evidence": "const TODAY_REWRITE_GAP_MS = 30 * 60e3;"
+  },
+  {
+    "file": "server/tomorrow/application/diaries.js",
+    "layer": 4,
+    "responsibility": "日记应用层门面：HTTP 适配器经此列表/单日/删除，读列表时顺带后台补写",
+    "evidenceLine": 5,
+    "evidence": "export function diariesForOwner(actor, { limit = 14 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/memoryFiles.js",
+    "layer": 4,
+    "responsibility": "文件读进记忆：上传文本落记录→memory.file 作业分段抽取→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
+    "evidenceLine": 18,
+    "evidence": "export const FILE_SOURCE_PREFIX = '文件 · ';"
+  },
+  {
+    "file": "server/tomorrow/memory/fileReader.js",
+    "layer": 3,
+    "responsibility": "文件读进记忆·抽取核心：逐段抽取（同对话提示词+原文锚点）、去已知、按直写口径分 commit/pending",
+    "evidenceLine": 12,
+    "evidence": "export async function extractFileChunks(actor, chunks, { request = defaultFileRequest(), signal } = {}) {"
   }
 ]
