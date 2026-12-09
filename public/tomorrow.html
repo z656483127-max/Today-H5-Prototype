@@ -5208,7 +5208,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     mask.addEventListener("click", function(e){ if(e.target === mask && !save.disabled){ mask.remove(); } });
     document.body.appendChild(mask);
   }
-  function youText(t){ return String(t == null ? "" : t).replace(/用户的/g, "你的").replace(/用户/g, "你"); } /* 傻瓜版：存的是「用户…」，显示成「你…」（只改显示） */
+  function youText(t){ return String(t == null ? "" : t).replace(/用户的/g, "你的").replace(/用户/g, "你").replace(/（(?:下|这|本|上)?周[一二三四五六日天]）/g, ""); } /* 傻瓜版：存的是「用户…」，显示成「你…」（只改显示） */
   function renderFacts(){
     var list = $("#factList"); if(!list){ return; }
     list.innerHTML = "";
@@ -12200,7 +12200,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if(decision === "approved"){
           st.note = (r.data && r.data.siblingTaskIds && r.data.siblingTaskIds.length && st.draft && st.draft.items) ? "按时间拆成 " + st.draft.items.length + " 条任务：" + st.draft.items.map(function(x){ return "「" + x.what + "」"; }).join("、") + "，在任务页能看到，到点各提醒各的" : "已建成任务「" + ((st.draft && st.draft.title) || "") + "」，在任务页能看到"; /* cc 12-06：一件事一条任务 */
           logActivity("任务 · 新建「" + ((st.draft && st.draft.title) || "") + "」");
-          showToast("任务已建，在任务页能看到"); /* 链路审计 cc 12-06：没订阅推送时到点提醒到不了手机，当场说清楚而不是静默 */ (navigator.serviceWorker && window.PushManager ? navigator.serviceWorker.getRegistration().then(function(g){ return g && g.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(sub){ if(!sub && st.status === "saved"){ st.note += "。要到点收到通知，去「我的」打开「订阅推送」" + (/iP(hone|ad)/.test(navigator.userAgent) && !navigator.standalone ? "（iPhone 需先在 Safari 里「添加到主屏幕」，再从主屏打开）" : ""); renderPlanCard(st); } }).catch(function(){});
+          showToast("任务已建，在任务页能看到"); /* 链路审计 cc 12-06：没订阅推送时到点提醒到不了手机，当场说清楚而不是静默 */ (navigator.serviceWorker && window.PushManager ? navigator.serviceWorker.getRegistration().then(function(g){ return g && g.pushManager.getSubscription(); }) : Promise.resolve(null)).then(function(sub){ if(!sub && st.status === "saved" && !document.documentElement.classList.contains("lite")){ st.note += "。要到点收到通知，去「我的」打开「订阅推送」" + (/iP(hone|ad)/.test(navigator.userAgent) && !navigator.standalone ? "（iPhone 需先在 Safari 里「添加到主屏幕」，再从主屏打开）" : ""); renderPlanCard(st); } }).catch(function(){});
           refreshMain(["page-tasks","page-today"]);
         }
         renderPlanCard(st); return;

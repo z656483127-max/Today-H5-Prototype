@@ -28,7 +28,7 @@ const DELIVERY_URL_RE = /https?:\/\/[^\s<>"'）)\]】，。；、]+/g;
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 export function deliveryText(task) {
   if (task.status === 'succeeded' && task.result) {
-    const src = (task.result.sources || []).map((s, i) => (i + 1) + '. ' + (s.title ? s.title : '') + (hostOf(s.url) ? (s.title ? ' · ' : '') + hostOf(s.url) : '')).join('\n');
+    const src = (task.result.sources || []).slice(0, 5).map((s, i) => (i + 1) + '. ' + (s.title ? s.title : '') + (hostOf(s.url) ? (s.title ? ' · ' : '') + hostOf(s.url) : '')).join('\n');
     const body = String(task.result.report || task.result.summary || '').replace(DELIVERY_URL_RE, (u) => (hostOf(u) ? '（' + hostOf(u) + '）' : ''));
     return ['后台任务「' + task.name + '」做完了。', '', body, ...(src ? ['', '来源：', src] : [])].join('\n').slice(0, 12000);
   }

@@ -23,6 +23,6 @@ test('收口项：对话说明行/赞踩/情绪读数、今天页只留问候+�
 test('文案：候选区叫「我猜的，对吗？」、按钮「对，记下」；记忆显示把「用户」说成「你」（只改显示）', () => {
   assert.ok(html.includes('我猜的，对吗？'));
   assert.ok(html.includes('>对，记下</button>'));
-  assert.match(html, /function youText\(t\)\{ return String\(t == null \? "" : t\)\.replace\(\/用户的\/g, "你的"\)\.replace\(\/用户\/g, "你"\); \}/);
+  assert.match(html, /function youText\(t\)\{ return String\(t == null \? "" : t\)\.replace\(\/用户的\/g, "你的"\)\.replace\(\/用户\/g, "你"\)/);
   assert.match(html, /esc\(youText\(f\.text\)\)/);
 });

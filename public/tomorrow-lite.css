@@ -15,7 +15,7 @@ html.lite #page-today > *:not(.page-topbar):not(.hero):not(#tckToday):not(#today
 html.lite #page-today .hero-presence,
 html.lite #page-today #capacityTag,
 html.lite #page-today #heroLede{display:none !important}
-html.lite #page-today .tck-head{display:none !important}
+html.lite #page-today .tck-head .tck-updated{display:none !important} /* 留「刷新」：先打开今天再聊天时，点一下按新内容重出卡 */
 html.lite #tckToday .tck-card ~ .tck-card ~ .tck-card ~ .tck-card{display:none !important}
 html.lite #tckToday .tck-card-actions .tck-mini-btn:nth-child(n+4){display:none !important}
 html.lite #page-today:has(#tckToday .tck-card) #todayBatches{display:none !important}
