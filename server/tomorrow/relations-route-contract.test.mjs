@@ -39,6 +39,7 @@ if (typeof module.registerHooks === 'function') {
 
 const auth = await import(pathToFileURL(path.join(ROOT, 'server', 'p5', 'auth.js')).href);
 const relationsRoute = await import(pathToFileURL(path.join(ROOT, 'app', 'api', 'tomorrow', 'relations', 'route.js')).href);
+const { createRelationStore } = await import(pathToFileURL(path.join(ROOT, 'server', 'tomorrow', 'relationGraph.js')).href);
 
 const ACTOR = 'kg-contract-actor';
 process.env.TOMORROW_DEMO_ACTOR = ACTOR; // 单 owner 边界（demo 模式）：测试 actor 需与预期 owner 一致
@@ -161,4 +162,78 @@ test('KG-04 前端接线：tomorrow.html 引入 relation-label-ui.js 并接上�
   assert.match(html, /remoteRelEdit\(p, nm,[^;]*editTier, lb, sec\)/);
   const lines = html.split('\n').length;
   assert.ok(lines <= 13634, 'tomorrow.html 行数门 ≤13634，实际 ' + lines);
+});
+
+// ---------- L2 关系时效/双时态（2026-12-09）：muse/persons 契约 + 前端展示 ----------
+test('L2 时效契约：muse 带 status/validTo/statusText；validFrom 不拿 updatedAt 冒充、缺 updatedAt 不编时间', async () => {
+  const relPath = path.join(dir, 'relations.json');
+  const s = createRelationStore({ filePath: relPath });
+  // ① 导入边：显式 updatedAt（观测时间）与 validFrom（首次观察）分开（G-06）
+  const imported = s.upsert(ACTOR, { from: '我', to: '时效王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model', updatedAt: 1700000000000 }).edge;
+  // ② 缺 updatedAt 的旧边：不编 validFrom（空串）
+  s.upsert(ACTOR, { from: ACTOR, to: '时效我妈', kind: 'fact', depth: 'core', origin: 'rule' });
+  const raw = JSON.parse(fs.readFileSync(relPath, 'utf8'));
+  const mom = raw.edges.find((e) => e.actor === ACTOR && e.to === '时效我妈');
+  delete mom.updatedAt;
+  fs.writeFileSync(relPath, JSON.stringify(raw));
+  const data = await list();
+  const m = data.muse.find((x) => x.name === '时效王丽');
+  assert.ok(m, 'muse 应有导入边');
+  assert.equal(m.status, 'active');
+  assert.equal(m.validTo, '');
+  assert.equal(typeof m.validFrom, 'string');
+  assert.notEqual(m.validFrom, m.last, 'validFrom 不得等于 updatedAt 冒充起始时间（G-06）');
+  assert.equal(m.statusText, '', 'active 边不加时效标签');
+  assert.equal(m.former, false);
+  const old = data.muse.find((x) => x.name === '时效我妈');
+  assert.ok(old);
+  assert.equal(old.validFrom, '', '缺 updatedAt 的旧边不编时间');
+  assert.ok(imported.id);
+});
+
+test('L2 状态契约：换伴侣后 muse 旧边 superseded/validTo，persons 前同事/已结束 + history', async () => {
+  const relPath = path.join(dir, 'relations.json');
+  const s = createRelationStore({ filePath: relPath });
+  // 换伴侣：旧「老婆」被新「老婆」取代（同一个人两条边，旧边留 status/validTo/supersededBy）
+  s.upsert(ACTOR, { from: '我', to: '状态王丽', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' });
+  s.upsert(ACTOR, { from: '我', to: '状态李婷', kind: 'fact', depth: 'core', label: '老婆', origin: 'model' });
+  // 前同事：跳槽信号后旧同事边 ended
+  s.upsert(ACTOR, { from: '我', to: '状态老张', kind: 'fact', depth: 'peripheral', label: '同事', origin: 'model' });
+  s.markFormerColleagues(ACTOR);
+  const data = await list();
+  const oldWife = data.muse.find((x) => x.name === '状态王丽');
+  assert.equal(oldWife.status, 'superseded');
+  assert.equal(oldWife.statusText, '已结束');
+  assert.equal(oldWife.former, true);
+  assert.match(oldWife.validTo, /^\d+$/, 'validTo 是时间戳串');
+  const col = data.muse.find((x) => x.name === '状态老张');
+  assert.equal(col.status, 'ended');
+  assert.equal(col.statusText, '前同事');
+  const zhangs = data.persons.find((p) => p.name === '状态老张');
+  assert.ok(zhangs, '前同事人物仍在 persons');
+  assert.equal(zhangs.statusText, '前同事');
+  assert.ok(Array.isArray(zhangs.history) && zhangs.history.some((h) => h.status === 'ended'), 'persons 带关系历史');
+  const formerWife = data.persons.find((p) => p.name === '状态王丽');
+  assert.ok(formerWife, '旧人仍在 persons（历史可查）');
+  assert.equal(formerWife.status, 'former');
+  assert.deepEqual(formerWife.labels, [], '旧人不再显示现任叫法');
+  assert.ok(formerWife.history.some((h) => h.status === 'superseded'));
+});
+
+test('L2 前端：列表副文案/详情展示时效（前同事·已结束）与关系历史；persons 字段透传', () => {
+  assert.equal(UI.rowSub({ label: '同事', statusText: '前同事', tier: 'often', origin: 'model' }, { often: '经常' }, (r) => r), '同事 · 前同事 · 经常 · 自动');
+  assert.equal(UI.rowSub({ label: '老婆', statusText: '已结束', tier: 'core', origin: 'model' }, { core: '核心' }, (r) => r), '老婆 · 已结束 · 核心 · 自动');
+  const html = UI.detailHtml({ label: '老婆', statusText: '已结束', validFrom: 1700000000000, validTo: 1800000000000,
+    history: [{ label: '老婆', status: 'superseded' }, { label: '老婆', status: 'active' }] }, (v) => String(v));
+  assert.match(html, /关系状态：已结束/);
+  assert.match(html, /时效：2023-11-14 → 2027-01-15/);
+  assert.match(html, /关系历史：老婆（已结束） → 老婆（现任）/);
+  const items = UI.mapRelations({ persons: [{ key: 'p1', name: '老张', depth: 'peripheral', labels: [], aliases: [],
+    status: 'active', statusText: '前同事', history: [{ label: '同事', status: 'ended' }], origin: 'model', strength: 2 }] }, { peripheral: 'often' });
+  assert.equal(items[0].statusText, '前同事');
+  assert.equal(items[0].history[0].status, 'ended');
+  const edgeItem = UI.edgeToItem({ id: 'e1', from: '我', to: '老张', kind: 'fact', depth: 'peripheral', label: '同事',
+    status: 'ended', endedReason: 'job_change', validTo: 1800000000000 }, 'often');
+  assert.equal(edgeItem.statusText, '前同事', 'groups 旧路径也显示前同事');
+  assert.equal(edgeItem.validTo, 1800000000000);
 });

@@ -18,6 +18,16 @@ const KIN = '爸爸?|妈妈?|父亲|母亲|老爸|老妈|爷爷|奶奶|外公|�
 const KIN_RE = new RegExp('(?:' + KIN + ')');
 const SURNAME = '王李张刘陈杨黄赵周吴徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤';
 const NAME_RE = new RegExp('(?:小|老|阿)[' + SURNAME + ']|[' + SURNAME + '](?:总|老师|医生|工|经理|主任|姐|哥|叔|阿姨)|(?:叫|名叫|名字是)\\p{sc=Han}', 'u');
+
+// L2 关系时效：跳槽/离职信号（→ 旧「同事」边转 ended=前同事）。只收明确换工作的说法，
+// 不因为「从家去了公司」这种日常句误判（负向排除 家/公司/单位）。
+const JOB_CHANGE_RE = /跳槽|离职|辞职|辞了职|换工作|换公司|换了工作|换了公司|换了家公司|跳去|跳到(?!水里)|从(?!家|公司|单位)[^，。！？\s]{1,12}(?:去了|跳到|换到|转去)/;
+export function jobChangeSignal(text) {
+  const t = String(text || '');
+  if (t.replace(/\s+/g, '').length < 2) return false;
+  return JOB_CHANGE_RE.test(t);
+}
+
 export function mentionsPerson(text) {
   const t = String(text || '');
   if (t.replace(/\s+/g, '').length < 3) return false;

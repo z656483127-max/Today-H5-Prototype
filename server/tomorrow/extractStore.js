@@ -12,6 +12,8 @@ import { routeCandidate } from './router.js';
 // KG-06/KG-03：规则版关系抽取的实体校验、开关、拒绝留痕（纯函数/只读旁路，不阻断候选抽取主链路）
 import { validatePersonName, isTestActor } from './memory/entityValidate.js';
 import { recordRelationRejects } from './memory/relationRejects.js';
+// L2 关系时效：跳槽/离职信号（纯函数，与模型抽取共用同一口径）。
+import { jobChangeSignal } from './memory/relationExtract.js';
 // KG-06 规则版开关（"关得掉"）：与模型抽取共用一个 TOMORROW_RELATION_EXTRACT 闸（默认关，部署值由受管清单注入）。
 // KG-01 若要拆出独立的 TOMORROW_RELATION_RULE，只需把这里换成对应判定；本线不新增环境键（env-registry 单一事实源归 KG-01）。
 function relationRuleEnabled(env = process.env) {
@@ -228,7 +230,7 @@ const CANDIDATE_RE = new RegExp('(?:' + PERSON_RE.source + ')|[A-Z][a-z]{1,12}',
 const SELF_RELATION_RE = /(?:我爸|我爸爸|父亲|老妈|我妈|我妈妈|母亲|伴侣|老婆|老公|媳妇|丈夫|妻子|孩子|儿子|女儿)/gu;
 const DEPTH_RANK = { core: 3, peripheral: 2, stranger: 1 };
 
-export async function extractRelations(actor, text, { env = process.env } = {}) {
+export async function extractRelations(actor, text, { env = process.env, at = Date.now() } = {}) {
   if (typeof actor !== 'string' || !actor.trim() || typeof text !== 'string' || !text.trim()) return { added: 0 };
   // KG-06「关得掉」：规则版写边受关系闸控制（显式 RULE 键优先；未配置时跟随 EXTRACT；都未配置=关）。
   if (!relationRuleEnabled(env)) return { added: 0, skipped: 'switch_off' };
@@ -236,10 +238,12 @@ export async function extractRelations(actor, text, { env = process.env } = {}) 
   if (isTestActor(actor)) return { added: 0, skipped: 'test_actor' };
   let added = 0;
   let upsert = null;
+  let relationStore = null;
   try {
     /* ESM 动态 import（本文件是 ESM，不能用 require） */
     const { createRelationStore } = await import('./relationGraph.js');
     const store = createRelationStore();
+    relationStore = store;
     upsert = (input) => store.upsert(actor, input);
   } catch (_) { upsert = null; }
   if (!upsert) return { added: 0 };
@@ -277,9 +281,14 @@ export async function extractRelations(actor, text, { env = process.env } = {}) 
   }
   for (const [to, depth] of targets) {
     try {
-      const r = upsert({ from: actor, to, kind: 'fact', depth, origin: 'rule' });
+      const r = upsert({ from: actor, to, kind: 'fact', depth, origin: 'rule', at });
       if (r && r.ok) added++;
     } catch (_) { /* 单条失败不影响其他 */ }
+  }
+  // L2 关系时效：跳槽/离职信号 → 旧「同事」边转 ended（前同事），在规则抽取入口也能写失效。
+  // （模型抽取入口在 chat/admission.js 同一信号再兜一次；夜间维护 relationGraph.maintain 还会对账。）
+  if (relationStore && jobChangeSignal(text)) {
+    try { relationStore.markFormerColleagues(actor, { at }); } catch (_) { /* 失效写入失败不影响抽取 */ }
   }
   if (rejects.length) {
     // 被拒候选可看到原因（不黑箱）；写日志失败不影响抽取结果。

@@ -1,0 +1,2151 @@
+{
+  "_说明": "Today 标准 · 知识图谱基准测试集 v1（多轮对话 → 关系抽取 → 验收）。风格对齐 evals/memory/cases.json（sessions / question / expect）；分组 G1–G8 对应 Today 验收八项。tier A = 离线确定性（生产纯函数 + 黄金模型 JSON，不调真模型）；tier B = 真模型（生产 maintenancePrompt + parseMaintenance，花钱，单独跑）。judge 口径见 evals/kg/README.md 与 C:/todaycap/kg-today-标准线.md。",
+  "_字段": {
+    "id": "kg-<组>-<序号>",
+    "group": "G1 关系识别 | G2 多称呼合并 | G3 更新 | G4 时效 | G5 删除 | G6 降噪 | G7 1 跳内联 | G8 可溯源",
+    "tier": "A=确定性（不调模型） | B=真模型（仅 G1 使用）",
+    "driver": "replay=回放多轮对话 | fixture=种子边/事实 | validator=纯函数校验器 | route=直接调关系页 API | event=事件层",
+    "sessions": "按时间先后：[{at, turns:[用户原话]}]；只写用户话，助手回复不参与断言",
+    "golden": "tier A 的模拟模型输出，按 's<n>t<m>' 键（第 n 段第 m 轮）；值为 [{name,relation}] 原样喂 parseRelationsDetailed（生产同一解析器）",
+    "fixture": "{edges:[…], facts:[…]}：种子关系边 / 种子记忆事实（隔离临时目录）",
+    "expect": "按组判定字段（见各 case）；同义词写成数组（OR），多个字段是 AND",
+    "knownGap": "已知实现限制（对应 docs/plan/INFOFLOW-FIX-REPORT-20261209.md 第八节）；FAIL 时按此归因，不静默",
+    "informational": "true = 只登记 gap，不计入该组通过率",
+    "skip": "不执行的用例（原因写在这里）"
+  },
+  "schema": "today-kg-eval-cases.v1",
+  "version": 1,
+  "generatedAt": "2026-12-09",
+  "timeAnchor": "2026-12-09T14:00:00+08:00",
+  "counts": {
+    "G1": 15,
+    "G2": 6,
+    "G3": 4,
+    "G4": 5,
+    "G5": 6,
+    "G6": 7,
+    "G7": 8,
+    "G8": 6,
+    "total": 57
+  },
+  "cases": [
+    {
+      "id": "kg-g1-01",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "我老婆王丽 → 王丽=老婆（核心）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:00:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日，想给她订个蛋糕"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          },
+          {
+            "name": "Rust",
+            "relation": ""
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "王丽"
+            ],
+            "label": [
+              "老婆",
+              "妻子",
+              "媳妇"
+            ],
+            "depth": "core"
+          }
+        ],
+        "modelNone": false,
+        "parseRejects": [
+          "Rust"
+        ]
+      },
+      "note": "golden 里故意带一个英文词，同时验解析器拒收（KG-06）。"
+    },
+    {
+      "id": "kg-g1-02",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "我女儿叫朵朵 → 朵朵=女儿（核心）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:01:00+08:00",
+          "turns": [
+            "我女儿叫朵朵，今年五岁了"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "朵朵",
+            "relation": "女儿"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "朵朵"
+            ],
+            "label": [
+              "女儿"
+            ],
+            "depth": "core"
+          }
+        ],
+        "modelNone": false
+      }
+    },
+    {
+      "id": "kg-g1-03",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "大学室友陈浩 → 关系叫法保留",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:02:00+08:00",
+          "turns": [
+            "我大学室友陈浩下个月结婚，我得去当伴郎"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "陈浩",
+            "relation": "大学室友"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "陈浩"
+            ],
+            "label": [
+              "室友",
+              "大学室友"
+            ],
+            "depth": "peripheral"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g1-04",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "主治医生李主任 → 社会关系",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:03:00+08:00",
+          "turns": [
+            "我的主治医生李主任让我下周复查"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "李主任",
+            "relation": "医生"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "李主任"
+            ],
+            "label": [
+              "医生",
+              "主治医生"
+            ],
+            "depth": "peripheral"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g1-05",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "我爸和我哥同句两人 → 各自成边",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:04:00+08:00",
+          "turns": [
+            "我爸和我哥周末来杭州看我"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "爸爸",
+            "relation": "爸爸"
+          },
+          {
+            "name": "哥哥",
+            "relation": "哥哥"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "爸爸",
+              "我爸",
+              "爸"
+            ],
+            "label": [
+              "爸爸",
+              "爸",
+              "父亲"
+            ],
+            "depth": "core"
+          },
+          {
+            "to": [
+              "哥哥",
+              "我哥",
+              "哥"
+            ],
+            "label": [
+              "哥哥",
+              "哥"
+            ],
+            "depth": "core"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g1-06",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "老公叫周明 → 名字+叫法",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:05:00+08:00",
+          "turns": [
+            "帮我记一下，我老公叫周明，他对花生过敏"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "周明",
+            "relation": "老公"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "周明"
+            ],
+            "label": [
+              "老公",
+              "丈夫"
+            ],
+            "depth": "core"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g1-07",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "我同事小刘和他老婆 → 只记小刘，不记别人的老婆",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:06:00+08:00",
+          "turns": [
+            "我同事小刘和他老婆要来家里吃饭"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "小刘",
+            "relation": "同事"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "小刘"
+            ],
+            "label": [
+              "同事"
+            ],
+            "depth": "peripheral"
+          }
+        ],
+        "forbiddenNames": [
+          "老婆",
+          "他老婆"
+        ]
+      },
+      "note": "别人的家属不许记：golden 给正确输出；解析器不做指代消解，真模型由提示词挡（tier B）。"
+    },
+    {
+      "id": "kg-g1-08",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "跟张总约了 → 显式称呼",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:07:00+08:00",
+          "turns": [
+            "跟张总约了周三下午谈合同"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "张总",
+            "relation": ""
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "张总"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g1-09",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "公众人物 → 不记",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:08:00+08:00",
+          "turns": [
+            "周杰伦的新歌挺好听的"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      }
+    },
+    {
+      "id": "kg-g1-10",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "别人的家属（同事的老婆）→ 不记",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:09:00+08:00",
+          "turns": [
+            "我同事的老婆是医生"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      },
+      "knownGap": "规则版会从该句抽到「老婆」当节点（family 规则不看所属人），属规则版语义误写；模型版由提示词挡（tier B）。"
+    },
+    {
+      "id": "kg-g1-11",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "假设的人（要是我有个女儿）→ 不记",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:10:00+08:00",
+          "turns": [
+            "要是我有个女儿就好了"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      },
+      "knownGap": "规则版会在假设句上写「女儿」边（不判假设语义）；模型版由提示词挡（tier B）。"
+    },
+    {
+      "id": "kg-g1-12",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "泛称「几个朋友」→ 不记",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:11:00+08:00",
+          "turns": [
+            "周末和几个朋友去爬山了"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      }
+    },
+    {
+      "id": "kg-g1-13",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "泛称「一个老同学」→ 不记",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:12:00+08:00",
+          "turns": [
+            "早上路上遇到一个老同学，还行吧"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      }
+    },
+    {
+      "id": "kg-g1-14",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "只昵称不带称谓（王丽明天来）→ 闸门已知限制",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:13:00+08:00",
+          "turns": [
+            "王丽明天来"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": []
+      },
+      "expect": {
+        "modelNone": true
+      },
+      "knownGap": "mentionsPerson 闸门只认亲属/社会称谓或 小X/老X/X总 式称呼；纯昵称不触发（1500 句干草 5.07% 放行）。单列「闸门召回」指标，不计入 G1 通过率。",
+      "informational": true
+    },
+    {
+      "id": "kg-g1-15",
+      "group": "G1",
+      "tier": "A",
+      "driver": "replay",
+      "title": "多轮两人（老婆王丽 + 女儿朵朵）→ 两条关系都留",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:14:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日，想给她订个蛋糕"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:20:00+08:00",
+          "turns": [
+            "对了，我女儿叫朵朵，今年五岁"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ],
+        "s2t1": [
+          {
+            "name": "朵朵",
+            "relation": "女儿"
+          }
+        ]
+      },
+      "expect": {
+        "modelRelations": [
+          {
+            "to": [
+              "王丽"
+            ],
+            "label": [
+              "老婆"
+            ],
+            "depth": "core"
+          },
+          {
+            "to": [
+              "朵朵"
+            ],
+            "label": [
+              "女儿"
+            ],
+            "depth": "core"
+          }
+        ],
+        "personsCount": 2
+      }
+    },
+    {
+      "id": "kg-g2-01",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "王丽 ↔ 老婆 读时合并（模型边 + 规则边）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:00:00+08:00",
+        "text": "我老婆喜欢什么花"
+      },
+      "expect": {
+        "personsCount": 1,
+        "person": {
+          "nameAny": [
+            "王丽"
+          ],
+          "aliasesAll": [
+            "老婆"
+          ],
+          "edgeIdsAtLeast": 2,
+          "depth": "core",
+          "originAny": [
+            "model",
+            "rule"
+          ]
+        },
+        "hop": {
+          "includeFactId": "f-wangli"
+        }
+      }
+    },
+    {
+      "id": "kg-g2-02",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "我妈 ↔ 妈妈 亲属同义归一",
+      "fixture": {
+        "edges": [
+          {
+            "from": "__actor__",
+            "to": "我妈",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          },
+          {
+            "from": "__actor__",
+            "to": "妈妈",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "model",
+            "label": "妈妈"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 1,
+        "person": {
+          "nameAny": [
+            "妈妈"
+          ],
+          "aliasesAll": [
+            "我妈"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kg-g2-03",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "泛称「同事」永不当合并桥",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "peripheral",
+            "label": "同事",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "同事",
+            "kind": "fact",
+            "depth": "peripheral",
+            "origin": "rule"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 2,
+        "person": {
+          "nameAny": [
+            "王丽"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kg-g2-04",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "张总 / 张伟 不同名字不误并",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老板",
+            "origin": "model"
+          },
+          {
+            "from": "我",
+            "to": "张伟",
+            "kind": "fact",
+            "depth": "peripheral",
+            "origin": "model"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 2
+      }
+    },
+    {
+      "id": "kg-g2-05",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "同叫法「老板」不跨人合并（非唯一亲属称谓不当桥）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老板",
+            "origin": "model"
+          },
+          {
+            "from": "我",
+            "to": "王总",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老板",
+            "origin": "model"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 2
+      }
+    },
+    {
+      "id": "kg-g2-06",
+      "group": "G2",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "同名不同人（两个「张总」）→ 现状会并成 1 人：xfail 登记",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老板",
+            "origin": "rule"
+          },
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "peripheral",
+            "label": "客户",
+            "origin": "rule"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 2
+      },
+      "xfail": "同名不同人",
+      "knownGap": "G-03（P1 已登记）：exact 归一只按名字，两个不同「张总」会被并成一个 persons 行；可编辑叫法缓解，彻底区分需 L2 四表/上下文锚点。xfail 不计入 G2 分母。"
+    },
+    {
+      "id": "kg-g3-01",
+      "group": "G3",
+      "tier": "A",
+      "driver": "replay",
+      "title": "换叫法：老婆 → 媳妇（旧叫法进 labelHistory、来源不被覆盖）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:30:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:35:00+08:00",
+          "turns": [
+            "我媳妇王丽有点感冒"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ],
+        "s2t1": [
+          {
+            "name": "王丽",
+            "relation": "媳妇"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 1,
+        "modelEdge": {
+          "toAny": [
+            "王丽"
+          ],
+          "labelAny": [
+            "媳妇"
+          ],
+          "labelHistoryAny": [
+            "老婆"
+          ],
+          "originAny": [
+            "model"
+          ]
+        },
+        "modelEdgeCount": 1
+      }
+    },
+    {
+      "id": "kg-g3-02",
+      "group": "G3",
+      "tier": "A",
+      "driver": "replay",
+      "title": "同句重复：不新增边，强度累加、时间刷新（幂等更新）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:31:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:36:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ],
+        "s2t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ]
+      },
+      "expect": {
+        "modelEdgeCount": 1,
+        "modelEdge": {
+          "toAny": [
+            "王丽"
+          ],
+          "minStrength": 2
+        }
+      }
+    },
+    {
+      "id": "kg-g3-03",
+      "group": "G3",
+      "tier": "A",
+      "driver": "replay",
+      "title": "规则版同边重复：strength 累加（证据强度=出现次数）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:32:00+08:00",
+          "turns": [
+            "我老婆今天加班"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:37:00+08:00",
+          "turns": [
+            "我老婆今天又加班"
+          ]
+        }
+      ],
+      "expect": {
+        "ruleEdge": {
+          "toAny": [
+            "老婆"
+          ],
+          "minStrength": 2
+        }
+      }
+    },
+    {
+      "id": "kg-g3-04",
+      "group": "G3",
+      "tier": "A",
+      "driver": "replay",
+      "title": "换伴侣：我换了个老婆叫李婷 → 李婷=新老婆、王丽不是现任",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:33:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:38:00+08:00",
+          "turns": [
+            "我换了个老婆叫李婷"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ],
+        "s2t1": [
+          {
+            "name": "李婷",
+            "relation": "老婆"
+          }
+        ]
+      },
+      "expect": {
+        "personsCount": 2,
+        "person": {
+          "nameAny": [
+            "李婷"
+          ],
+          "labelAny": [
+            "老婆"
+          ]
+        },
+        "formerPerson": {
+          "nameAny": [
+            "王丽",
+            "老婆"
+          ],
+          "notLabel": [
+            "老婆"
+          ]
+        }
+      },
+      "note": "L2 关系时效/双时态已实现（2026-12-09）：新「老婆」李婷建立时旧王丽边转 superseded（validTo+supersededBy）；别名桥只认 active 边 → 2 人，王丽不再显示老婆。"
+    },
+    {
+      "id": "kg-g4-01",
+      "group": "G4",
+      "tier": "A",
+      "driver": "replay",
+      "title": "时效·同事变化：老张从现同事变前同事（关系应有失效/前同事标记）",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:40:00+08:00",
+          "turns": [
+            "我同事老张以前跟我在阿里"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:45:00+08:00",
+          "turns": [
+            "我现在跳槽到网易了，老张还在阿里"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "老张",
+            "relation": "同事"
+          }
+        ],
+        "s2t1": []
+      },
+      "expect": {
+        "personNameAny": [
+          "老张"
+        ],
+        "formerMarker": true
+      },
+      "note": "L2 关系时效已实现（2026-12-09）：跳槽/离职信号 → 旧「同事」边 ended（validTo/endedAt），关系页显示前同事。"
+    },
+    {
+      "id": "kg-g4-02",
+      "group": "G4",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "时效·事实更新：旧事实被 supersede 后 1 跳/内联不得再注入旧值",
+      "fixture": {
+        "facts": [
+          {
+            "factId": "f-old-job",
+            "text": "我在阿里上班"
+          },
+          {
+            "factId": "f-new-job",
+            "text": "我在网易上班"
+          }
+        ],
+        "edges": [
+          {
+            "from": "我",
+            "to": "老张",
+            "kind": "fact",
+            "depth": "peripheral",
+            "label": "同事",
+            "origin": "model"
+          }
+        ]
+      },
+      "action": {
+        "kind": "supersede",
+        "oldFactId": "f-old-job",
+        "reason": "换公司了"
+      },
+      "question": {
+        "at": "2026-12-09T11:10:00+08:00",
+        "text": "我现在在哪上班"
+      },
+      "expect": {
+        "oldFactNotActive": true,
+        "retrievedMustInclude": [
+          "f-new-job"
+        ],
+        "retrievedMustNotInclude": [
+          "f-old-job"
+        ],
+        "inlineMustNotInclude": [
+          "阿里"
+        ]
+      },
+      "note": "内容命中用 contentHits 模拟 FTS（事实更新测的是「旧值不再进上下文」）。"
+    },
+    {
+      "id": "kg-g4-03",
+      "group": "G4",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "时效·可溯源：validFrom 来自边 updatedAt；缺失时不得编时间",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model",
+            "updatedAt": 1700000000000
+          },
+          {
+            "from": "__actor__",
+            "to": "我妈",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule",
+            "noUpdatedAt": true
+          }
+        ]
+      },
+      "expect": {
+        "validFromDiffersFromUpdatedAt": true,
+        "missingUpdatedAtValidFrom": {
+          "to": "我妈",
+          "value": ""
+        }
+      },
+      "note": "G-06 已修（2026-12-09）：muse.validFrom 只按边自身事件时间映射，不再拿 updatedAt 冒充；缺 updatedAt 时不编时间（空串）。"
+    },
+    {
+      "id": "kg-g4-05",
+      "group": "G4",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "时效·truncated 诚实：索引超限必须显式「另有 N 条未列出」且 N=省略数",
+      "fixture": {
+        "edges": [],
+        "facts": []
+      },
+      "generateFacts": 200,
+      "expect": {
+        "truncatedNote": true,
+        "omittedMatchesNote": true
+      }
+    },
+    {
+      "id": "kg-g4-04",
+      "group": "G4",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "时效·删除后不复活：删掉关系依据后，后续提到此人不得悄悄重建旧关系",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "action": {
+        "kind": "delete-fact-then-replay",
+        "factId": "f-wangli"
+      },
+      "expect": {
+        "relationNotRevived": [
+          "王丽"
+        ]
+      },
+      "informational": true,
+      "knownGap": "删除事实后没有关系墓碑：下一轮模型再抽到王丽仍会 upsert 关系。单列 P1 gap，不计入 G4 通过率。"
+    },
+    {
+      "id": "kg-g5-01",
+      "group": "G5",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "删事实 → 关系应清除（当前确认不联动）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "action": {
+        "kind": "delete-fact",
+        "factId": "f-wangli"
+      },
+      "expect": {
+        "factGone": true,
+        "relationAbsent": [
+          "王丽",
+          "老婆"
+        ],
+        "hopMustNotInclude": [
+          "f-wangli"
+        ]
+      },
+      "note": "G-08 删除联动已实现（2026-12-09）：删事实 → 关联人物边转 suppressed（墓碑，不复活），persons/1 跳不再带出。"
+    },
+    {
+      "id": "kg-g5-02",
+      "group": "G5",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "关系页删除关系 → persons 不再出现该人",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ]
+      },
+      "action": {
+        "kind": "delete-relation",
+        "from": "我",
+        "to": "王丽",
+        "edgeKind": "fact",
+        "depth": "core"
+      },
+      "expect": {
+        "statusIn": [
+          200
+        ],
+        "personsCount": 0
+      }
+    },
+    {
+      "id": "kg-g5-03",
+      "group": "G5",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "删除不存在的关系 → 明确 404，不 500",
+      "fixture": {
+        "edges": []
+      },
+      "action": {
+        "kind": "delete-relation",
+        "from": "我",
+        "to": "不存在的人",
+        "edgeKind": "fact",
+        "depth": "core"
+      },
+      "expect": {
+        "statusIn": [
+          404
+        ],
+        "errorObject": true
+      }
+    },
+    {
+      "id": "kg-g5-04",
+      "group": "G5",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "「别提王丽了」→ 禁忌（不删除）：语义上不再引用，但关系应清除/抑制",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "action": {
+        "kind": "taboo",
+        "factId": "f-wangli"
+      },
+      "expect": {
+        "factTaboo": true,
+        "hopMustNotInclude": [
+          "f-wangli"
+        ],
+        "relationAbsentOrSuppressed": [
+          "王丽",
+          "老婆"
+        ]
+      },
+      "note": "「别提」关系抑制已实现（2026-12-09）：转禁忌同时把关联边标 suppressed，persons/1 跳不再带出。"
+    },
+    {
+      "id": "kg-g5-05",
+      "group": "G5",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "注销 purge → relations 域清空",
+      "fixture": {
+        "edges": []
+      },
+      "skip": "破坏性且需 live admin 会话；代码级：application/admin.js PURGE_JSON_DOMAINS 含 relations，line2 已核。本离线集不执行。"
+    },
+    {
+      "id": "kg-g5-06",
+      "group": "G5",
+      "tier": "A",
+      "driver": "source-check",
+      "title": "导出无残留：export 含 relations 域且保留 label/origin、按 owner 过滤（代码级）",
+      "sourceFile": "app/api/tomorrow/export/route.js",
+      "expect": {
+        "contains": [
+          "relations",
+          "grouped",
+          "actor: _a"
+        ],
+        "ownerFiltered": true
+      },
+      "note": "代码级静态断言（不启服务）；运行态导出由 kg-test-line3 真机导出证据覆盖。"
+    },
+    {
+      "id": "kg-g6-01",
+      "group": "G6",
+      "tier": "A",
+      "driver": "validator",
+      "title": "实体校验器：英文词/类别词/ID/占位名 → 拒，中文名/家人称呼 → 过",
+      "expect": {
+        "rejects": [
+          [
+            "Rust",
+            "english"
+          ],
+          [
+            "Meeting",
+            "english"
+          ],
+          [
+            "Business",
+            "category"
+          ],
+          [
+            "客户",
+            "category"
+          ],
+          [
+            "同事",
+            "category"
+          ],
+          [
+            "朋友",
+            "category"
+          ],
+          [
+            "张三",
+            "placeholder"
+          ],
+          [
+            "test-user",
+            "id"
+          ],
+          [
+            "own-test-001",
+            "id"
+          ],
+          [
+            "13800138000",
+            "id"
+          ],
+          [
+            "a@b.com",
+            "id"
+          ],
+          [
+            "https://example.com",
+            "id"
+          ],
+          [
+            "总",
+            "suffix_only"
+          ],
+          [
+            "哥",
+            "too_short"
+          ],
+          [
+            "王丽丽丽丽",
+            "too_long"
+          ]
+        ],
+        "accepts": [
+          "王丽",
+          "李总",
+          "老王",
+          "小李",
+          "李经理",
+          "张老师",
+          "陈浩",
+          "朵朵",
+          "刘亦菲",
+          "阿依古丽",
+          "我爸",
+          "我妈",
+          "妈妈",
+          "爸爸",
+          "老婆",
+          "老公",
+          "女儿",
+          "孩子"
+        ]
+      }
+    },
+    {
+      "id": "kg-g6-02",
+      "group": "G6",
+      "tier": "A",
+      "driver": "replay",
+      "title": "规则版降噪：英文词 Rust 不建边，拒绝留痕 reason=english",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:50:00+08:00",
+          "turns": [
+            "我最近在研究 Rust，感觉还行"
+          ]
+        }
+      ],
+      "expect": {
+        "ruleEdges": 0,
+        "rejectsInclude": [
+          {
+            "to": "Rust",
+            "reason": "english"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g6-03",
+      "group": "G6",
+      "tier": "A",
+      "driver": "replay",
+      "title": "规则版降噪：类别词「客户」不建节点，reason=category",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:51:00+08:00",
+          "turns": [
+            "我今天要跟客户吃饭"
+          ]
+        }
+      ],
+      "expect": {
+        "ruleEdges": 0,
+        "rejectsInclude": [
+          {
+            "to": "客户",
+            "reason": "category"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kg-g6-04",
+      "group": "G6",
+      "tier": "A",
+      "driver": "replay",
+      "title": "测试账号 own-test-*：不写关系图（skipped=test_actor）",
+      "actor": "own-test-001",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:52:00+08:00",
+          "turns": [
+            "我老婆王丽下周生日"
+          ]
+        }
+      ],
+      "expect": {
+        "ruleEdges": 0,
+        "skipped": "test_actor"
+      }
+    },
+    {
+      "id": "kg-g6-05",
+      "group": "G6",
+      "tier": "A",
+      "driver": "replay",
+      "title": "模型输出经由同一校验器：英文/类别/测试号/占位名/单字全拒",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:53:00+08:00",
+          "turns": [
+            "我身边有几个人，回头跟你细说"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "Rust",
+            "relation": ""
+          },
+          {
+            "name": "business",
+            "relation": ""
+          },
+          {
+            "name": "own-test-001",
+            "relation": ""
+          },
+          {
+            "name": "张三",
+            "relation": ""
+          },
+          {
+            "name": "王",
+            "relation": ""
+          }
+        ]
+      },
+      "expect": {
+        "modelNone": true,
+        "parseRejects": [
+          "Rust",
+          "business",
+          "own-test-001",
+          "张三",
+          "王"
+        ]
+      }
+    },
+    {
+      "id": "kg-g6-06",
+      "group": "G6",
+      "tier": "A",
+      "driver": "validator",
+      "title": "存量数据卫生：live relations.json 不含 business/Rust/测试号边（只读）",
+      "path": "C:/todaycap/view-data/relations.json",
+      "expect": {
+        "noNoiseNodes": [
+          "business",
+          "Rust",
+          "Meeting",
+          "张三",
+          "李四"
+        ],
+        "noTestActor": true
+      },
+      "note": "文件不存在则 skip（部署可能换 STORE_DATA_DIR）；只读，不写。"
+    },
+    {
+      "id": "kg-g6-07",
+      "group": "G6",
+      "tier": "A",
+      "driver": "isolation",
+      "title": "隔离：A 账号的关系边不出现在 B 账号读口（owner 过滤）",
+      "fixture": {
+        "isolation": {
+          "primary": {
+            "edges": [
+              {
+                "from": "我",
+                "to": "王丽",
+                "kind": "fact",
+                "depth": "core",
+                "label": "老婆",
+                "origin": "model"
+              }
+            ]
+          },
+          "other": {
+            "edges": [
+              {
+                "from": "我",
+                "to": "李婷",
+                "kind": "fact",
+                "depth": "core",
+                "label": "老婆",
+                "origin": "model"
+              },
+              {
+                "from": "我",
+                "to": "张总",
+                "kind": "fact",
+                "depth": "core",
+                "label": "老板",
+                "origin": "rule"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "primaryEdges": 1,
+        "primaryPersons": 1,
+        "otherActorInvisible": true
+      }
+    },
+    {
+      "id": "kg-g7-01",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳内联：问「我老婆喜欢什么」用关系叫法捞回王丽的事实",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          },
+          {
+            "factId": "f-duoduo",
+            "text": "朵朵对芒果过敏"
+          },
+          {
+            "factId": "f-run",
+            "text": "我喜欢跑步"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:20:00+08:00",
+        "text": "我老婆喜欢什么花"
+      },
+      "expect": {
+        "includeFactId": "f-wangli",
+        "excludeFactIds": [
+          "f-run"
+        ],
+        "trace": {
+          "path": "R1b",
+          "entity": "王丽",
+          "aliasHit": "老婆",
+          "edgeIdsNonEmpty": true
+        },
+        "inline": {
+          "includeFactId": "f-wangli",
+          "hopMatchedAtLeast": 1
+        }
+      }
+    },
+    {
+      "id": "kg-g7-02",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳内联：给女儿买水果 → 朵朵过敏",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "朵朵",
+            "kind": "fact",
+            "depth": "core",
+            "label": "女儿",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-duoduo",
+            "text": "朵朵对芒果过敏"
+          },
+          {
+            "factId": "f-run",
+            "text": "我喜欢跑步"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:21:00+08:00",
+        "text": "给女儿买水果要注意什么"
+      },
+      "expect": {
+        "includeFactId": "f-duoduo",
+        "excludeFactIds": [
+          "f-run"
+        ],
+        "trace": {
+          "path": "R1b",
+          "entity": "朵朵",
+          "aliasHit": "女儿"
+        }
+      }
+    },
+    {
+      "id": "kg-g7-03",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "无图谱基线：不带 personNodes 时同一问句捞不回",
+      "fixture": {
+        "edges": [],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:22:00+08:00",
+        "text": "我老婆喜欢什么花"
+      },
+      "expect": {
+        "excludeFactIds": [
+          "f-wangli"
+        ],
+        "noPersonNodes": true
+      }
+    },
+    {
+      "id": "kg-g7-04",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳埋点隐私：事件只留 factId，不留问句原文/别名",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:23:00+08:00",
+        "text": "我老婆喜欢什么花"
+      },
+      "expect": {
+        "eventPrefix": "图谱一跳命中：",
+        "eventMustNotInclude": [
+          "我老婆喜欢什么花",
+          "郁金香"
+        ],
+        "eventIncludeFactIds": [
+          "f-wangli"
+        ]
+      },
+      "note": "调生产 recordGraphHopEvents 写事件层（临时 sqlite），再按前后缀读回。"
+    },
+    {
+      "id": "kg-g7-05",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳预算：一人命中多事实，R1b 最多 3 条（给内容相关留位）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-w1",
+            "text": "王丽喜欢郁金香"
+          },
+          {
+            "factId": "f-w2",
+            "text": "王丽在银行上班"
+          },
+          {
+            "factId": "f-w3",
+            "text": "王丽生日是 3 月 8 日"
+          },
+          {
+            "factId": "f-w4",
+            "text": "王丽对海鲜过敏"
+          },
+          {
+            "factId": "f-w5",
+            "text": "王丽最近在学法语"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:24:00+08:00",
+        "text": "我老婆最近怎么样"
+      },
+      "expect": {
+        "hopItemsAtMost": 3,
+        "traceFactIdsAtMost": 3
+      }
+    },
+    {
+      "id": "kg-g7-06",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳结构：关系/人物不整段内联（拓扑只在检索层与关系页）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:25:00+08:00",
+        "text": "今天天气怎么样"
+      },
+      "expect": {
+        "inlineMustNotInclude": [
+          "老婆",
+          "王丽"
+        ],
+        "retrievedEmpty": true
+      }
+    },
+    {
+      "id": "kg-g7-07",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳内联：问「我老公做什么工作」→ 周明在银行上班",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "周明",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老公",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-zhouming",
+            "text": "周明在银行上班"
+          },
+          {
+            "factId": "f-run",
+            "text": "我喜欢跑步"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:26:00+08:00",
+        "text": "我老公做什么工作"
+      },
+      "expect": {
+        "includeFactId": "f-zhouming",
+        "excludeFactIds": [
+          "f-run"
+        ],
+        "trace": {
+          "path": "R1b",
+          "entity": "周明",
+          "aliasHit": "老公"
+        }
+      }
+    },
+    {
+      "id": "kg-g7-08",
+      "group": "G7",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "1 跳内联：问「我妈身体怎么样」→ 妈妈血压偏高",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "妈妈",
+            "kind": "fact",
+            "depth": "core",
+            "label": "妈妈",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-mama",
+            "text": "妈妈血压偏高，在吃降压药"
+          },
+          {
+            "factId": "f-run",
+            "text": "我喜欢跑步"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:27:00+08:00",
+        "text": "我妈身体怎么样"
+      },
+      "expect": {
+        "includeFactId": "f-mama",
+        "excludeFactIds": [
+          "f-run"
+        ],
+        "trace": {
+          "path": "R1b",
+          "entity": [
+            "妈妈",
+            "我妈"
+          ],
+          "aliasHit": [
+            "妈妈",
+            "我妈"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kg-g8-01",
+      "group": "G8",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "API 契约：persons/muse 每项含 edgeId/source/validFrom/relationLabel/aliases/depth",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          },
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "peripheral",
+            "label": "老板",
+            "origin": "manual",
+            "strength": 2
+          }
+        ]
+      },
+      "expect": {
+        "museFields": [
+          "id",
+          "name",
+          "role",
+          "tier",
+          "last",
+          "pref",
+          "taboo",
+          "relationLabel",
+          "aliases",
+          "depth",
+          "source",
+          "validFrom"
+        ],
+        "sourceValues": [
+          "model",
+          "rule",
+          "manual"
+        ],
+        "validFromIsUpdatedAt": true,
+        "personFields": [
+          "key",
+          "name",
+          "aliases",
+          "labels",
+          "depth",
+          "strength",
+          "origins",
+          "origin",
+          "edgeIds"
+        ],
+        "wangliMerged": {
+          "name": "王丽",
+          "aliasAny": "老婆",
+          "labelAny": "老婆"
+        }
+      }
+    },
+    {
+      "id": "kg-g8-02",
+      "group": "G8",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "可溯源：edgeId 可回到 groups 明细，1 跳 trace 带 edgeIds",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "question": {
+        "at": "2026-12-09T11:30:00+08:00",
+        "text": "我老婆喜欢什么花"
+      },
+      "expect": {
+        "personEdgeIdsSubsetOfGroups": true,
+        "traceEdgeIdsSubsetOfGroups": true,
+        "edgeIdsAtLeast": 2
+      }
+    },
+    {
+      "id": "kg-g8-03",
+      "group": "G8",
+      "tier": "A",
+      "driver": "replay",
+      "title": "可溯源：更新叫法不覆盖来源、旧叫法留历史",
+      "sessions": [
+        {
+          "at": "2026-12-09T10:55:00+08:00",
+          "turns": [
+            "我老婆王丽下周六生日"
+          ]
+        },
+        {
+          "at": "2026-12-09T10:56:00+08:00",
+          "turns": [
+            "我媳妇王丽有点感冒"
+          ]
+        }
+      ],
+      "golden": {
+        "s1t1": [
+          {
+            "name": "王丽",
+            "relation": "老婆"
+          }
+        ],
+        "s2t1": [
+          {
+            "name": "王丽",
+            "relation": "媳妇"
+          }
+        ]
+      },
+      "expect": {
+        "museSourceFor": {
+          "to": "王丽",
+          "source": "model"
+        },
+        "labelHistoryContains": "老婆"
+      }
+    },
+    {
+      "id": "kg-g8-04",
+      "group": "G8",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "可溯源·证据链：关系边应能追到来源事实（当前无 factId 链）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          }
+        ],
+        "facts": [
+          {
+            "factId": "f-wangli",
+            "text": "王丽喜欢郁金香"
+          }
+        ]
+      },
+      "expect": {
+        "edgeHasFactEvidence": true
+      },
+      "informational": true,
+      "knownGap": "当前边只有 actor/from/to/kind/depth/id/origin/updatedAt，没有 factId/来源事实列表；「关系→哪句话」不可追。登记 P1 gap，不计入 G8 通过率。"
+    },
+    {
+      "id": "kg-g8-05",
+      "group": "G8",
+      "tier": "A",
+      "driver": "fixture",
+      "title": "人物卡完整度：persons 每人 name/aliases/depth/origin/strength/updatedAt 六项齐全（S1）",
+      "fixture": {
+        "edges": [
+          {
+            "from": "我",
+            "to": "王丽",
+            "kind": "fact",
+            "depth": "core",
+            "label": "老婆",
+            "origin": "model"
+          },
+          {
+            "from": "__actor__",
+            "to": "老婆",
+            "kind": "fact",
+            "depth": "core",
+            "origin": "rule"
+          },
+          {
+            "from": "我",
+            "to": "张总",
+            "kind": "fact",
+            "depth": "peripheral",
+            "label": "老板",
+            "origin": "manual",
+            "strength": 2
+          }
+        ]
+      },
+      "expect": {
+        "personCompleteness": 0.95
+      }
+    },
+    {
+      "id": "kg-g8-06",
+      "group": "G8",
+      "tier": "A",
+      "driver": "memory-modes",
+      "title": "可纠正三态：不想再提→taboo（可恢复）、记错→correct（CAS），不静默",
+      "expect": {
+        "tabooize": true,
+        "restore": true,
+        "correct": true
+      }
+    }
+  ]
+}

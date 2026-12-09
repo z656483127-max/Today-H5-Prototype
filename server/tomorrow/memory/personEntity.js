@@ -31,6 +31,53 @@ const DEPTH_RANK = { core: 3, peripheral: 2, stranger: 1 };
 const SUFFIX_END = /[总工处师哥姐弟妹叔姨伯]$/;
 const HAN_NAME = /^[\u3400-\u4dbf\u4e00-\u9fff]{2,4}$/u;
 
+// L2 关系时效：边的生命周期（旧边缺省 active = 向后兼容）。
+//   suppressed（来源事实被删/转禁忌）的人物整卡不展示；ended/superseded 的边保留人物（前同事/已结束），
+// 但「叫法 label」「别名桥」只认 active 边——否则换伴侣后旧「老婆」仍会把王丽和李婷并成一人。
+const EDGE_STATUS = new Set(['active', 'superseded', 'ended', 'suppressed']);
+export function edgeStatus(edge) {
+  const s = edge && edge.status;
+  return EDGE_STATUS.has(s) ? s : 'active';
+}
+export const isActiveEdge = (edge) => edgeStatus(edge) === 'active';
+const isSuppressedEdge = (edge) => edgeStatus(edge) === 'suppressed';
+
+// 关系页时效文案：前同事 / 已结束 / 已抑制。
+// 有「active 且带叫法」的边时这个人仍是现任关系（不加时效标签）；只剩不带叫法的观察边时，
+// 若历史上有跳槽导致的前同事关系，仍显示「前同事」（叫法已被时效过滤掉，标签由历史状态补）。
+export function relationStateText(edges) {
+  const list = Array.isArray(edges) ? edges : [];
+  const labeledActive = list.some((e) => isActiveEdge(e) && String((e && e.label) || '').trim());
+  if (labeledActive) return '';
+  if (list.some((e) => edgeStatus(e) === 'ended' && e && e.endedReason === 'job_change' && /同事|同僚/.test(String(e.label || '')))) return '前同事';
+  if (!list.some(isActiveEdge)) return list.length ? '已结束' : '';
+  return '';
+}
+
+// 一人（并查集组）的关系历史：旧叫法 + 生命周期变更（关系页详情展示，最多 10 条，按时间升序）。
+function buildHistory(edges) {
+  const rows = [];
+  for (const edge of edges) {
+    const base = {
+      label: String(edge.label || ''),
+      status: edgeStatus(edge),
+      at: Number.isFinite(Number(edge.updatedAt)) ? Number(edge.updatedAt) : null,
+      from: Number.isFinite(Number(edge.validFrom)) ? Number(edge.validFrom) : null,
+      to: Number.isFinite(Number(edge.validTo)) ? Number(edge.validTo) : null,
+      reason: edge.endedReason || edge.suppressReason || '',
+    };
+    for (const h of Array.isArray(edge.labelHistory) ? edge.labelHistory : []) {
+      rows.push({ ...base, label: String(h.label || ''), status: 'superseded_label', at: Number.isFinite(Number(h.at)) ? Number(h.at) : null });
+    }
+    rows.push(base);
+    for (const h of Array.isArray(edge.statusHistory) ? edge.statusHistory : []) {
+      rows.push({ label: base.label, status: EDGE_STATUS.has(h && h.status) ? h.status : base.status, at: Number.isFinite(Number(h && h.at)) ? Number(h.at) : null, reason: (h && h.reason) || '' });
+    }
+  }
+  rows.sort((a, b) => (a.at || 0) - (b.at || 0));
+  return rows.slice(-10);
+}
+
 export function normalizeName(value) {
   return String(value == null ? '' : value).replace(/\s+/g, '').toLowerCase();
 }
@@ -91,7 +138,8 @@ function keyOf(edges) {
 export function personEntities(edges, actor = '') {
   const list = (Array.isArray(edges) ? edges : []).filter((edge) => edge &&
     (edge.from === '我' || (actor && edge.from === actor)) &&
-    edge.to && edge.to !== '我' && edge.to !== actor);
+    edge.to && edge.to !== '我' && edge.to !== actor &&
+    !isSuppressedEdge(edge));
   if (!list.length) return [];
 
   const parent = new Map();
@@ -112,12 +160,13 @@ export function personEntities(edges, actor = '') {
     const rb = find(b);
     if (ra !== rb) parent.set(ra, rb);
   };
-  // 顶点 = 边上的 to；唯一亲属称谓 label 也作为桥的顶点。
+  // 顶点 = 边上的 to；唯一亲属称谓 label 也作为桥的顶点——但桥只认 active 边：
+  // 失效的旧「老婆」边不能继续把新伴侣和旧人并成一人（L2 换伴侣场景）。
   for (const edge of list) {
     const nameKey = 'name:' + kinKey(edge.to);
     find(nameKey);
     const label = String(edge.label || '').trim();
-    if (label && (UNIQUE_KIN.has(label) || UNIQUE_KIN.has(kinKey(label)))) union(nameKey, 'name:' + kinKey(label));
+    if (label && isActiveEdge(edge) && (UNIQUE_KIN.has(label) || UNIQUE_KIN.has(kinKey(label)))) union(nameKey, 'name:' + kinKey(label));
   }
 
   const groups = new Map();
@@ -132,7 +181,8 @@ export function personEntities(edges, actor = '') {
     const name = String(edge.to);
     group.names.set(name, (group.names.get(name) || 0) + strengthOf(edge));
     const label = String(edge.label || '').trim();
-    if (label && !group.labels.includes(label)) group.labels.push(label);
+    // 叫法只取 active 边：失效的旧「老婆」不再显示在这个人身上（历史进 history）。
+    if (label && isActiveEdge(edge) && !group.labels.includes(label)) group.labels.push(label);
     const origin = originOf(edge, actor);
     if (!group.origins.includes(origin)) group.origins.push(origin);
     const at = Number(edge.updatedAt);
@@ -174,6 +224,7 @@ export function personEntities(edges, actor = '') {
       || group.edges.slice().sort((a, b) => (DEPTH_RANK[b.depth] || 0) - (DEPTH_RANK[a.depth] || 0) || strengthOf(b) - strengthOf(a))[0];
     const strength = Math.round(group.edges.reduce((sum, edge) => sum + strengthOf(edge), 0) * 1000) / 1000;
     const origin = originPriority(group.origins);
+    const state = group.edges.some(isActiveEdge) ? 'active' : 'former';
     return {
       key: keyOf(group.edges),
       name,
@@ -185,6 +236,14 @@ export function personEntities(edges, actor = '') {
       origin,
       edgeIds: group.edges.map((edge) => edge.id).filter((id) => typeof id === 'string' && id),
       updatedAt: group.updatedAt || undefined,
+      // L2 时效：前同事/已结束 + 关系历史（旧叫法/labelHistory/生命周期变更）。
+      status: state,
+      statusText: relationStateText(group.edges),
+      history: buildHistory(group.edges),
+      validFrom: group.edges.reduce((min, edge) => Number.isFinite(Number(edge.validFrom)) && (!Number.isFinite(min) || Number(edge.validFrom) < min) ? Number(edge.validFrom) : min, NaN) || undefined,
+      validTo: state === 'former'
+        ? (group.edges.reduce((max, edge) => Number.isFinite(Number(edge.validTo)) && Number(edge.validTo) > max ? Number(edge.validTo) : max, 0) || undefined)
+        : undefined,
       edge: rep ? {
         id: rep.id || '', from: rep.from, to: rep.to, kind: rep.kind, depth: rep.depth,
         strength: strengthOf(rep), ...(rep.label ? { label: rep.label } : {}),

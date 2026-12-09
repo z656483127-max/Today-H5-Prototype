@@ -3,25 +3,59 @@
 // depth：core（核心）/ peripheral（周边）/ stranger（陌生）
 // JSON 域存储（与 memory.json 同模式：文件锁 + 原子写）；纯函数层：decayEdge / 校验 / 常量。
 // 口径：规则版演示——强度=累计证据计数（upsert 递增）；衰减只作用于 dynamic 边（乘 factor）；不冒充 user_state 推断。
+//
+// L2 关系时效/双时态（2026-12-09，参照 Graphiti valid_at/invalid_at + Cognee 边身份）：
+//   每条边带「事件时间 + 事务时间 + 生命周期状态」，失效=写状态而不是删边（保留历史，关系页可显示前同事/已结束）：
+//     validFrom   事件时间起点：首次观察/证据时间（毫秒；未知时不编，见 route.js 的 '' 映射）
+//     validTo     事件时间终点：失效/结束时写入（null=仍有效）
+//     status      active（仍有效）| superseded（被新关系取代）| ended（自然结束，如前同事）| suppressed（来源被删/转禁忌，不展示）
+//     supersededBy 取代这条边的新边 id；endedAt/endedReason、supersededAt、suppressedAt/suppressReason 留因
+//     createdAt / updatedAt 事务时间：首次写入 / 最近一次观察（与 validFrom 语义分开，G-06 不再拿 updatedAt 冒充起始时间）
+//     statusHistory 生命周期变更历史（≤10 条）
+//   向后兼容：旧边没有这些字段 = active / validTo=null / validFrom 未知（读时由 statusOf 兜底），不做数据迁移。
+//   写入入口（四处都写失效，不止抽取时）：
+//     ① 抽取：模型抽取/规则抽取（upsert 里「唯一配偶称谓」冲突自动 supersede 旧边）
+//     ② 规则抽取：跳槽信号 → markFormerColleagues（旧同事边 ended，即前同事）
+//     ③ 夜间维护：maintain（到期收口 + 同类唯一称谓去重 + 历史遗留对账）
+//     ④ 记忆删除/转禁忌：suppressForText（删事实/别提 → 关联边 suppressed，1 跳与人物卡不再带出；墓碑语义不复活）
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
+import {personEntities, kinKey} from './memory/personEntity.js';
 
 export const RELATION_KINDS = ['fact', 'intent', 'dynamic'];
 export const RELATION_DEPTHS = ['core', 'peripheral', 'stranger'];
 // KG-04 来源：model=模型抽取 / rule=规则版 / manual=关系页手建（用户编辑也算 manual）。
 export const RELATION_ORIGINS = ['model', 'rule', 'manual'];
+// L2 生命周期状态（旧边缺省 active，读时 statusOf 兜底 = 向后兼容）。
+export const RELATION_STATUS = ['active', 'superseded', 'ended', 'suppressed'];
+// 唯一配偶称谓：同一个「我」同时只应有一个现任；新关系建立时旧的同类边 supersede（换伴侣场景）。
+// 只收配偶类（不能收 女儿/孩子——那可以有很多个），泛称（同事/老板）永远不触发。
+export const SPOUSE_KIN = new Set(['老婆', '老公', '媳妇', '丈夫', '妻子', '爱人', '对象', '男朋友', '女朋友', '男友', '女友', '伴侣']);
+// 跳槽后应转「前同事」的关系叫法（ended，不再当现任同事）。
+export const COLLEAGUE_LABEL_RE = /同事|同僚/;
 const LABEL_MAX = 20;
 const LABEL_HISTORY_MAX = 10;
+const STATUS_HISTORY_MAX = 10;
+const REASON_MAX = 40;
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail = (code, message) => ({ ok: false, object: 'error', code, message });
+const round = n => Math.round(n * 1000) / 1000;
+const isTime = v => v === undefined || v === null || (Number.isFinite(v) && v >= 0);
+const isReason = v => v === undefined || (typeof v === 'string' && v.length <= REASON_MAX);
 
 export function normalizeNode(v) { return typeof v === 'string' ? v.trim() : ''; }
 function validLabelHistory(history) {
   return Array.isArray(history) && history.length <= LABEL_HISTORY_MAX && history.every((h) =>
     h && typeof h === 'object' && typeof h.label === 'string' && h.label.length <= LABEL_MAX &&
     (h.at === undefined || Number.isFinite(h.at)));
+}
+function validStatusHistory(history) {
+  return Array.isArray(history) && history.length <= STATUS_HISTORY_MAX && history.every((h) =>
+    h && typeof h === 'object' && RELATION_STATUS.includes(h.status) &&
+    (h.at === undefined || Number.isFinite(h.at)) && isReason(h.reason) &&
+    (h.supersededBy === undefined || (typeof h.supersededBy === 'string' && h.supersededBy.length <= 100)));
 }
 export function validEdgeInput(b) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) return false;
@@ -32,8 +66,28 @@ export function validEdgeInput(b) {
   // KG-04：来源与叫法历史（旧边没有这两个字段 = 合法，读时用 originOf 推断）
   if (b.origin !== undefined && !RELATION_ORIGINS.includes(b.origin)) return false;
   if (b.labelHistory !== undefined && !validLabelHistory(b.labelHistory)) return false;
+  // L2 时效字段（旧边没有 = 合法）
+  if (b.validFrom !== undefined && !isTime(b.validFrom)) return false;
+  if (b.validTo !== undefined && !isTime(b.validTo)) return false;
+  if (b.createdAt !== undefined && !isTime(b.createdAt)) return false;
+  if (b.updatedAt !== undefined && !isTime(b.updatedAt)) return false;
+  if (b.endedAt !== undefined && !isTime(b.endedAt)) return false;
+  if (b.supersededAt !== undefined && !isTime(b.supersededAt)) return false;
+  if (b.suppressedAt !== undefined && !isTime(b.suppressedAt)) return false;
+  if (b.status !== undefined && !RELATION_STATUS.includes(b.status)) return false;
+  if (b.supersededBy !== undefined && (typeof b.supersededBy !== 'string' || b.supersededBy.length > 100)) return false;
+  if (b.endedReason !== undefined && !isReason(b.endedReason)) return false;
+  if (b.suppressReason !== undefined && !isReason(b.suppressReason)) return false;
+  if (b.statusHistory !== undefined && !validStatusHistory(b.statusHistory)) return false;
   return true;
 }
+
+/** 读时兜底：旧边/缺字段 = active（向后兼容，不做数据迁移）。 */
+export function statusOf(edge) {
+  const s = edge && edge.status;
+  return RELATION_STATUS.includes(s) ? s : 'active';
+}
+export const isActiveEdge = edge => statusOf(edge) === 'active';
 
 // 纯函数：动态边按 factor 衰减（0<factor<1）；fact/intent 不衰减（原样返回）；非法输入 null。
 export function decayEdge(edge, { factor, now = Date.now() } = {}) {
@@ -42,6 +96,46 @@ export function decayEdge(edge, { factor, now = Date.now() } = {}) {
   if (!Number.isFinite(f) || f <= 0 || f >= 1) return null;
   if (edge.kind !== 'dynamic') return edge;
   return { ...edge, strength: Math.max(0, edge.strength * f), updatedAt: now };
+}
+
+// 唯一配偶称谓归一键：媳妇/妻子/爱人 归到 老婆 一组；非配偶叫法返回 ''。
+export function spouseKinOf(edge) {
+  const label = String((edge && edge.label) || '').trim();
+  if (!label) return '';
+  const key = kinKey(label);
+  return SPOUSE_KIN.has(key) || SPOUSE_KIN.has(label) ? key : '';
+}
+function pushStatusHistory(edge, status, at, reason, extra = {}) {
+  const row = { status, at: Number.isFinite(at) ? at : undefined, ...(reason ? { reason } : {}), ...extra };
+  edge.statusHistory = [...(Array.isArray(edge.statusHistory) ? edge.statusHistory : []), row].slice(-STATUS_HISTORY_MAX);
+}
+function markSuperseded(edge, byId, at) {
+  edge.status = 'superseded';
+  edge.validTo = Number.isFinite(edge.validTo) ? edge.validTo : at;
+  edge.supersededAt = at;
+  if (byId) edge.supersededBy = byId;
+  pushStatusHistory(edge, 'superseded', at, 'partner_changed', byId ? { supersededBy: byId } : {});
+}
+function markEnded(edge, at, reason) {
+  edge.status = 'ended';
+  edge.validTo = Number.isFinite(edge.validTo) ? edge.validTo : at;
+  edge.endedAt = at;
+  edge.endedReason = reason;
+  pushStatusHistory(edge, 'ended', at, reason);
+}
+function markSuppressed(edge, at, reason) {
+  edge.status = 'suppressed';
+  edge.validTo = Number.isFinite(edge.validTo) ? edge.validTo : at;
+  edge.suppressedAt = at;
+  edge.suppressReason = reason;
+  pushStatusHistory(edge, 'suppressed', at, reason);
+}
+function backfillTemporal(edge, at) {
+  const stamp = Number.isFinite(at) ? at : Date.now();
+  if (!Number.isFinite(edge.validFrom)) edge.validFrom = Number.isFinite(edge.updatedAt) ? edge.updatedAt : stamp;
+  if (edge.validTo === undefined || edge.validTo === null) edge.validTo = null;
+  if (!RELATION_STATUS.includes(edge.status)) edge.status = 'active';
+  if (!Number.isFinite(edge.createdAt)) edge.createdAt = Number.isFinite(edge.updatedAt) ? edge.updatedAt : stamp;
 }
 
 // ---------- 并发写锁（与 feedback.js 同模式：O_EXCL 锁 + PID/stale 清理；写入复用 persistStateAtomic 的 tmp+fsync+rename） ----------
@@ -104,18 +198,57 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
       return fail('storage_error', 'relations busy: ' + String((e && e.message) || e));
     }
   }
+  function snapshot() {
+    try { return { ok: true, state: read() }; } catch (e) { return fail('storage_error', e.message); }
+  }
+  // 状态写入口共用的收口逻辑（页面/导出仍能看到历史边，persons/1 跳只认 active）。
+  function applyStatus(state, ids, at, kind, reason) {
+    const idSet = new Set(ids);
+    let changed = 0;
+    for (const edge of state.edges) {
+      if (!idSet.has(edge.id)) continue;
+      const st = statusOf(edge);
+      if (st === 'suppressed') continue;
+      // suppressed 覆盖该人的全部历史边（删事实/别提要让人物卡与 1 跳都消失）；其余只处理 active 边。
+      if (kind === 'suppressed') { markSuppressed(edge, at, reason); changed += 1; continue; }
+      if (st !== 'active') continue;
+      if (kind === 'ended') markEnded(edge, at, reason);
+      changed += 1;
+    }
+    return changed;
+  }
   const sameEdge = (e, b) => e.from === b.from && e.to === b.to && e.kind === b.kind && e.depth === b.depth;
   return {
+    // 边读口：保留全部历史边（含 ended/superseded/suppressed），供关系页 history/导出；persons 由 personEntity 过滤。
     upsert(actor, b) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       if (!validEdgeInput(b)) return fail('invalid_input', 'invalid relation edge (from/to/kind/depth required)');
       const inc = b.strength !== undefined ? b.strength : 1;
+      const stamp = now();
       return transaction(s => {
         const from = normalizeNode(b.from), to = normalizeNode(b.to);
         const old = s.edges.find(e => e.actor === actor && sameEdge(e, { ...b, from, to }));
         if (old) {
-          old.strength = Math.round((old.strength + inc) * 1000) / 1000;
-          old.updatedAt = now();
+          backfillTemporal(old, stamp);
+          if (statusOf(old) === 'suppressed') {
+            // 墓碑语义（S5-⑤）：来源已删/已转禁忌的关系不再因后续提到而复活；不累加强度、不刷新时间。
+            return { ok: true, edge: { ...old }, created: false, revived: false, suppressed: true };
+          }
+          // 曾 ended/superseded 的关系再被观察 → 视为新一段有效关系（如"又回老东家"），历史留痕。
+          const wasInactive = statusOf(old) !== 'active';
+          if (wasInactive) {
+            pushStatusHistory(old, 'active', stamp, 'observed_again');
+            old.status = 'active';
+            old.validTo = null;
+            delete old.endedAt;
+            delete old.endedReason;
+            delete old.suppressedAt;
+            delete old.suppressReason;
+            delete old.supersededAt;
+            delete old.supersededBy;
+          }
+          old.strength = round(old.strength + inc);
+          old.updatedAt = Number.isFinite(b.updatedAt) ? Math.max(Number(old.updatedAt) || 0, b.updatedAt) : stamp;
           if (b.label) {
             const next = b.label.trim();
             // KG-04：叫法变更保留历史（最多 10 条），不丢旧叫法（research §4-问题5 解法3）；来源不覆盖。
@@ -124,12 +257,31 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
             }
             old.label = next;
           }
-          return { ok: true, edge: { ...old }, created: false };
+          return { ok: true, edge: { ...old }, created: false, revived: wasInactive };
         }
         const origin = RELATION_ORIGINS.includes(b.origin) ? b.origin : 'manual';
-        const edge = { id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: Math.round(inc * 1000) / 1000, updatedAt: now(), origin, ...(b.label ? { label: b.label.trim() } : {}) };
+        const updatedAt = Number.isFinite(b.updatedAt) ? b.updatedAt : stamp;
+        // validFrom = 显式事件时间 > 消息时间(at) > 首次观察时间；明确与 updatedAt 分开（G-06）。
+        const validFrom = Number.isFinite(b.validFrom) ? b.validFrom : (Number.isFinite(b.at) ? b.at : stamp);
+        const edge = {
+          id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: round(inc),
+          createdAt: stamp, updatedAt, origin, validFrom, validTo: Number.isFinite(b.validTo) ? b.validTo : null, status: 'active',
+          ...(b.label ? { label: b.label.trim() } : {}),
+        };
         s.edges.push(edge);
-        return { ok: true, edge: { ...edge }, created: true };
+        // 换伴侣：新的唯一配偶称谓建立时，旧的同类关系 superseded（保留旧边 + 指向新边，历史可查）。
+        const kin = spouseKinOf(edge);
+        const superseded = [];
+        if (kin) {
+          for (const other of s.edges) {
+            if (other === edge || other.actor !== actor) continue;
+            if (statusOf(other) !== 'active' || other.to === to) continue;
+            if (spouseKinOf(other) !== kin) continue;
+            markSuperseded(other, edge.id, stamp);
+            superseded.push(other.id);
+          }
+        }
+        return { ok: true, edge: { ...edge }, created: true, ...(superseded.length ? { superseded } : {}) };
       });
     },
     decay(actor, { from, to, kind, depth, factor }) {
@@ -148,6 +300,7 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         return { ok: true, edge: { ...old }, decayed: true, before: was, after: old.strength };
       });
     },
+    // 硬撤边（关系页 DELETE，可逆：重建即恢复）；失效/时效请走 markFormerColleagues/suppressForText/maintain。
     revoke(actor, b) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       if (!validEdgeInput(b)) return fail('invalid_input', 'invalid relation edge');
@@ -157,6 +310,88 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         if (!old) return fail('not_found', 'relation edge not found');
         s.edges = s.edges.filter(e => e !== old);
         return { ok: true, removed: old.id };
+      });
+    },
+    // ③ 跳槽/离职信号：旧「同事」边 status=ended + validTo/endedAt（关系页显示「前同事」），不删边。
+    markFormerColleagues(actor, { at = now(), reason = 'job_change' } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      const snap = snapshot();
+      if (!snap.ok) return snap;
+      const stamp = Number.isFinite(at) ? at : now();
+      const ids = snap.state.edges
+        .filter((e) => e.actor === actor && statusOf(e) === 'active' && COLLEAGUE_LABEL_RE.test(String(e.label || '')))
+        .map((e) => e.id);
+      if (!ids.length) return { ok: true, changed: false, ended: 0, ids: [] };
+      return transaction(s => {
+        const ended = applyStatus(s, ids, stamp, 'ended', reason);
+        return { ok: true, changed: ended > 0, ended, ids };
+      });
+    },
+    // ④ 删事实/转禁忌：按事实文本里出现的人（名字/叫法/唯一称谓）把其全部关系边标 suppressed（墓碑，不复活）。
+    suppressForText(actor, text, { at = now(), reason = 'fact_deleted' } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      const body = String(text == null ? '' : text);
+      if (!body.trim()) return { ok: true, changed: false, suppressed: [], ids: [] };
+      const snap = snapshot();
+      if (!snap.ok) return snap;
+      const stamp = Number.isFinite(at) ? at : now();
+      const mine = snap.state.edges.filter((e) => e.actor === actor && statusOf(e) !== 'suppressed');
+      if (!mine.length) return { ok: true, changed: false, suppressed: [], ids: [] };
+      const ids = new Set();
+      const entities = [];
+      for (const entity of personEntities(mine, actor)) {
+        const names = [entity.name, ...(entity.aliases || [])].filter((n) => typeof n === 'string' && n.length >= 1);
+        if (!names.some((n) => body.includes(n))) continue;
+        entities.push(entity.name);
+        for (const id of entity.edgeIds || []) ids.add(id);
+      }
+      // 兜底：文本直接含某条边的 to（非本人起点的主题/地点边也覆盖）。
+      for (const edge of mine) {
+        if (edge.to && body.includes(String(edge.to))) ids.add(edge.id);
+      }
+      const target = [...ids].filter((id) => mine.some((e) => e.id === id));
+      if (!target.length) return { ok: true, changed: false, suppressed: 0, ids: [], entities };
+      return transaction(s => {
+        const count = applyStatus(s, target, stamp, 'suppressed', reason);
+        return { ok: true, changed: count > 0, suppressed: count, ids: target, entities };
+      });
+    },
+    // ②/③ 夜间维护对账（memory.nightly 调用）：到期收口 + 同类唯一配偶称谓去重。
+    maintain(actor, { at = now() } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      const snap = snapshot();
+      if (!snap.ok) return snap;
+      const stamp = Number.isFinite(at) ? at : now();
+      const mine = snap.state.edges.filter((e) => e.actor === actor);
+      if (!mine.length) return { ok: true, changed: false, ended: 0, superseded: 0 };
+      const expired = mine.filter((e) => statusOf(e) === 'active' && Number.isFinite(e.validTo) && e.validTo <= stamp).map((e) => e.id);
+      const spouseGroups = new Map();
+      for (const e of mine) {
+        if (statusOf(e) !== 'active') continue;
+        const kin = spouseKinOf(e);
+        if (!kin) continue;
+        if (!spouseGroups.has(kin)) spouseGroups.set(kin, []);
+        spouseGroups.get(kin).push(e);
+      }
+      const superseded = [];
+      for (const list of spouseGroups.values()) {
+        if (list.length < 2) continue;
+        list.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0) || (Number(b.strength) || 0) - (Number(a.strength) || 0));
+        const keeper = list[0];
+        for (const e of list.slice(1)) superseded.push({ id: e.id, by: keeper.id });
+      }
+      if (!expired.length && !superseded.length) return { ok: true, changed: false, ended: 0, superseded: 0 };
+      return transaction(s => {
+        let ended = 0;
+        for (const e of s.edges) {
+          if (e.actor === actor && expired.includes(e.id) && statusOf(e) === 'active') { markEnded(e, stamp, 'expired'); ended += 1; }
+        }
+        let supersededCount = 0;
+        for (const row of superseded) {
+          const e = s.edges.find((x) => x.id === row.id);
+          if (e && statusOf(e) === 'active') { markSuperseded(e, row.by, stamp); supersededCount += 1; }
+        }
+        return { ok: true, changed: ended + supersededCount > 0, ended, superseded: supersededCount };
       });
     },
     listByDepth(actor, depth) {

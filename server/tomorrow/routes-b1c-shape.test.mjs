@@ -179,7 +179,7 @@ test('relations：一条边 → muse 映射（KG-04 v2：旧七字段 + 叫法/�
   assert.equal(r.status, 200);
   assert.equal(r.body.muse.length, 1);
   const m = r.body.muse[0];
-  assert.deepEqual(Object.keys(m).sort(), ['aliases', 'depth', 'id', 'last', 'name', 'pref', 'relationLabel', 'role', 'source', 'taboo', 'tier', 'validFrom']);
+  assert.deepEqual(Object.keys(m).sort(), ['aliases', 'depth', 'former', 'id', 'last', 'name', 'pref', 'relationLabel', 'role', 'source', 'status', 'statusText', 'taboo', 'tier', 'validFrom', 'validTo']);
   assert.equal(m.name, '王总');
   assert.equal(m.role, 'fact');
   assert.equal(m.tier, 'core');
@@ -191,6 +191,11 @@ test('relations：一条边 → muse 映射（KG-04 v2：旧七字段 + 叫法/�
   assert.equal(m.depth, 'core');
   assert.equal(m.source, 'manual', '关系页 POST 建的边来源=manual');
   assert.equal(typeof m.validFrom, 'string');
+  // L2 时效契约：新建边 = active、无 validTo、无时效标签
+  assert.equal(m.status, 'active');
+  assert.equal(m.statusText, '');
+  assert.equal(m.validTo, '');
+  assert.equal(m.former, false);
   assert.equal(r.body.object, 'list');
   assert.equal(r.body.total, 1);
   assert.ok(Array.isArray(r.body.persons), 'KG-03：GET 增合并视图 persons');

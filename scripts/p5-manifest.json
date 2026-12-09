@@ -398,6 +398,7 @@
     "server/tomorrow/read-model-regression.test.mjs",
     "server/tomorrow/recover-takeover.test.mjs",
     "server/tomorrow/relation-grow.test.mjs",
+    "server/tomorrow/relation-temporal.test.mjs",
     "server/tomorrow/relationGraph.test.mjs",
     "server/tomorrow/relations-route-contract.test.mjs",
     "server/tomorrow/relative-day-note.test.mjs",
@@ -860,14 +861,15 @@
     "server/tomorrow/read-model-regression.test.mjs": "b271e39eb3cbc6c8bbd93b76a456645b61afbbdb9fa375c530427642a75a32c6",
     "server/tomorrow/recover-takeover.test.mjs": "73912d446b3ea21a6b2e1b24780922fb65af9de50dd1173737e0c7e01bfe64c1",
     "server/tomorrow/relation-grow.test.mjs": "bb48a4b160dbe1849a0e782ec7ebd44f8762d70abac69f74e78114b094f1874e",
+    "server/tomorrow/relation-temporal.test.mjs": "9c579937e4d7b503f420b622a4bd68d6340a0aaf135cd1974b9483ed6e0f3cfc",
     "server/tomorrow/relationGraph.test.mjs": "7a8c97fb84efab3894ef083d836fc1316e9bf94cc0593ea0fcd40c56c0f6fe66",
-    "server/tomorrow/relations-route-contract.test.mjs": "e688817ba7de6fc4932d46f0961d6d9728dd3e4e1da708bd1fb59a9b7a8ea247",
+    "server/tomorrow/relations-route-contract.test.mjs": "bff1a658300793001dd9387002912c81600f63757cd7104972359ba88a6ba68b",
     "server/tomorrow/relative-day-note.test.mjs": "d5254d0100e0b2a4710933795dddca5a4e0a13f2b6acf506a429e4ef4213ab1f",
     "server/tomorrow/report-entry.test.mjs": "637728f453e9f4b3ffc03aef7ff4846bb64e6aff223e6259f92636ee619c9eb7",
     "server/tomorrow/riskGuards.test.mjs": "9146b5fef624938d9f898049d9cb6794c9e13ce1e857966543a6aad11b8d5e60",
     "server/tomorrow/riskL3.test.mjs": "210cc13a55c5bbb535823386e1338c06b3c3b9ba85b4c4911031329bc27298be",
     "server/tomorrow/router.test.mjs": "67a0c8223334c36a88ce20b5b5cf2b0c532197c2359c07b3ca4a9d4bfbe7f622",
-    "server/tomorrow/routes-b1c-shape.test.mjs": "a8184c98eb61eef7a989fda981db60951fd647df7ba4628f51a3b067ad18b1ae",
+    "server/tomorrow/routes-b1c-shape.test.mjs": "a659c8f6442f4b5debb6596e7ef1bf60eee6ab575c2186fd62bf51e4b8ff1edc",
     "server/tomorrow/routes-b2c-shape.test.mjs": "510bdbaa10b1815408ce7c6be66c04d797021483079dc1420d4708d96f021b74",
     "server/tomorrow/routes-basic.test.mjs": "145b45571405d3aca888db60c41fd3718dc9b75c1dba7f8b157094408953efe0",
     "server/tomorrow/routes-core.test.mjs": "54f477f899540fa50699bb82e2b3fcb1b2ca47faa8aa7212ee99be5fcb0c5de8",
@@ -929,7 +931,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3695,
+  "cases": 3706,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs"
   ]

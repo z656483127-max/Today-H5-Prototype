@@ -28,7 +28,15 @@ function patchFact(store, actor, id, version, changes) {
 }
 
 export function tabooize(store, actor, id, version) {
-  return patchFact(store, actor, id, version, { type: 'taboo' });
+  const cur = withCas(store, actor, id, version);
+  if (!cur.ok) return cur;
+  const patched = patchFact(store, actor, id, version, { type: 'taboo' });
+  // L2 关系时效（「别提X」= 转禁忌不删除）：事实不再注入的同时，关系边标 suppressed（不展示、1 跳不带出）。
+  // 关系旁路失败不影响禁忌本身；恢复事实（restoreFact）目前不自动恢复关系（历史墓碑保留，重新提及会建新边）。
+  if (patched.ok) {
+    try { store.suppressRelationsByText?.(actor, cur.fact.text, { reason: 'taboo' }); } catch (_) { /* ignore */ }
+  }
+  return patched;
 }
 
 export function restoreFact(store, actor, id, version) {

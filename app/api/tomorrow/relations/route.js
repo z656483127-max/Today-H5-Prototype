@@ -18,8 +18,19 @@ function envelope(result, status) {
 // name=边的对方节点；role=kind（fact/intent/dynamic）；tier 由 depth 映射（core→core / peripheral→often / stranger→rare）；
 // last=updatedAt；pref/taboo 恒空串（防 Muse 渲染 undefined，规则版无偏好/禁忌数据不编）。
 // KG-04 契约 v2：补 relationLabel（他的叫法，不再丢）、aliases（合并后这个人的全部叫法）、depth、source（model/rule/manual）、
-// validFrom（updatedAt 起）。旧七字段原样保留——新增字段对旧消费方向后兼容。
+// validFrom（旧的「updatedAt 冒充起始时间」在 L2 修掉：validFrom 只认边自己的事件时间，未知不编 ''）。旧七字段原样保留。
+// L2 时效契约：再补 status（active/superseded/ended/suppressed）、validTo、statusText（前同事/已结束/已抑制）、former。
 const TIER_MUSE = { core: 'core', peripheral: 'often', stranger: 'rare' };
+const RELATION_STATE_TEXT = { active: '', superseded: '已结束', ended: '已结束', suppressed: '已抑制' };
+function edgeStatusOf(e) {
+  const s = e && e.status;
+  return ['active', 'superseded', 'ended', 'suppressed'].includes(s) ? s : 'active';
+}
+function edgeStateText(e) {
+  const status = edgeStatusOf(e);
+  if (status === 'ended' && e && e.endedReason === 'job_change') return '前同事';
+  return RELATION_STATE_TEXT[status] || '';
+}
 function relationsMuseItems(groups, persons = [], actor = '') {
   const aliasByEdge = new Map();
   for (const person of Array.isArray(persons) ? persons : []) {
@@ -28,6 +39,7 @@ function relationsMuseItems(groups, persons = [], actor = '') {
   const items = [];
   for (const depth of Object.keys(groups || {})) {
     for (const e of (groups && Array.isArray(groups[depth]) ? groups[depth] : [])) {
+      const status = edgeStatusOf(e);
       items.push({
         id: e.id || '',
         name: e.to || '',
@@ -41,7 +53,12 @@ function relationsMuseItems(groups, persons = [], actor = '') {
         depth: e.depth || '',
         // 新边带 origin（model/rule/manual）；老边没有这一列，用 from 推断（我→model / actor→rule / 其余→manual）。
         source: e.origin || originOf(e, actor),
-        validFrom: e.updatedAt ? String(e.updatedAt) : '',
+        // G-06：事件时间只认边自己的 validFrom；缺 updatedAt 的旧边/不完整边不编时间。
+        validFrom: e.updatedAt && Number.isFinite(e.validFrom) ? String(e.validFrom) : '',
+        validTo: Number.isFinite(e.validTo) ? String(e.validTo) : '',
+        status,
+        statusText: edgeStateText(e),
+        former: status !== 'active',
       });
     }
   }

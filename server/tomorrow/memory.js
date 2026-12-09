@@ -534,12 +534,23 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       return visible(state, fact, at, sourceIndex);
     });
   }
+  // L2 关系时效（G-08 删除联动）：删事实/转禁忌时按事实文本里出现的人，把其关系边标 suppressed（墓碑，不复活）。
+  // 关系存储不可用/失败时降级为跳过——删记忆是数据权利主流程，不能被关系旁路阻断。
+  function suppressRelations(actor, text, opts = {}) {
+    try {
+      if (!relations || typeof relations.suppressForText !== 'function') return { ok: false, skipped: 'relations_unavailable' };
+      return relations.suppressForText(actor, text, opts);
+    } catch (_) {
+      return { ok: false, skipped: 'relations_error' };
+    }
+  }
   // S4 删除分因（cc 2026-12-08，吸收 DSH/xagent 评审）：只有用户主动删（user_forget，默认）才留删除指纹、挡住同内容原话；
   // 系统撤下自己的推断（system_withdraw：夜间推断被确认转正 / 被否定）不是「用户要忘掉」，不留指纹——
   // 否则确认一条推断会顺带把相关原话从情景记忆里挡掉（假删除）。
   function removeFact(actor, id, version, force, projection, { reason = 'user_forget' } = {}) {
     if (!validActor(actor)) return fail('invalid_input','actor required');
-    return transaction(state => {
+    let removedFact = null;
+    const result = transaction(state => {
       const fact = state.facts.find(row => row.factId === id);
       if (!fact) {
         const retained = state.nightlyRuns?.some(record => record.actor === actor && record.status === 'committed' &&
@@ -559,6 +570,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       }
       state.facts = state.facts.filter(row => row !== fact);
       eraseMemoryHistory(state, fact);
+      removedFact = fact;
       const grams = reason === 'system_withdraw' ? [] : erasureFingerprint(fact.text);
       if (grams.length >= 2) {
         const all = state.erasures || [];
@@ -566,6 +578,11 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       }
       return force ? {ok:true,removed:id} : {ok:true};
     }, actor);
+    // 删记忆 → 关系失效（数据一致性，G-08）：只在用户主动遗忘时做；系统撤下推断不动关系。
+    if (result.ok && removedFact && removedFact.text && reason !== 'system_withdraw') {
+      suppressRelations(actor, removedFact.text, { reason: 'fact_deleted', at: now() });
+    }
+    return result;
   }
   function command(input, op) {
     if (!input || !validActor(input.actor) || !validId(input.factId)) return fail('invalid_input','actor and factId required');
@@ -895,6 +912,8 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     remove(actor,id,version,projection,opts) { return removeFact(actor,id,version,false,projection,opts); },
     // B1a #47：显式真删（removeForce）——不校验版本，仅供「mode:clear」等显式入口使用；路由层负责防误删门禁。
     removeForce(actor,id,projection,opts) { return removeFact(actor,id,undefined,true,projection,opts); },
+    // L2 关系时效：转禁忌等「不删事实但语义上不再提」的入口，也能写关系失效（suppressed）。
+    suppressRelationsByText(actor, text, opts) { return suppressRelations(actor, text, opts); },
     finishProjectionDelete(actor,id) {
       return transaction(state => {
         if (state.pendingProjectionDeletes) {

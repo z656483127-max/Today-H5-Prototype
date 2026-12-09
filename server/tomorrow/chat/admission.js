@@ -8,7 +8,7 @@ import { createMemoryStore } from '../memory.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated, outdatedMaxOf } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
-import { mentionsPerson, relationEdges } from '../memory/relationExtract.js';
+import { mentionsPerson, relationEdges, jobChangeSignal } from '../memory/relationExtract.js';
 import { createRelationStore } from '../relationGraph.js';
 import { shouldGlossHistory } from '../memory/episodes.js';
 import { createMessageStore } from '../messageStore.js';
@@ -211,6 +211,11 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）
   const wantRelations = env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
   const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0 };
+  // L2 关系时效：跳槽/离职信号 → 旧「同事」边转 ended（前同事）。与模型是否抽到关系无关——
+  // 「我跳槽到网易了」本身不提人名，但仍要写旧同事关系的失效（这条是模型维护入口的兜底，规则入口见 extractStore）。
+  if (jobChangeSignal(text)) {
+    try { (relations || createRelationStore()).markFormerColleagues(actor, { at }); } catch (_) { /* 失效写入失败不阻塞记忆维护 */ }
+  }
   if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length) {
     const recent = wantGloss ? glossContext(all, { ...own, ts: own.ts || new Date(at).toISOString() }) : [];
     out.calls++;
@@ -227,7 +232,8 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
     }
     if (wantRelations && parsed.relations.length) {
       const rs = relations || createRelationStore();
-      for (const e of relationEdges(parsed.relations)) if (rs.upsert(actor, e).ok) out.related++;
+      // at=这句话的时间：边的 validFrom 记消息事件时间（与写入时间 updatedAt 分开，G-06）。
+      for (const e of relationEdges(parsed.relations)) if (rs.upsert(actor, { ...e, at }).ok) out.related++;
     }
     if (wantGloss && parsed.gloss) out.glossed = !!messages.setGloss({ actor, conversationId: own.conversationId || 'main', text, gloss: parsed.gloss }).updated;
   }

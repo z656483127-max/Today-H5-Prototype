@@ -1424,7 +1424,7 @@
     "file": "server/tomorrow/memory/relationExtract.js",
     "layer": "shared-contract",
     "responsibility": "B3/B4 图谱自动生长纯函数：提到身边的人的闸门、关系抽取任务文案与解析、关系→层次、边→检索人物节点（名字+关系叫法）",
-    "evidenceLine": 39,
+    "evidenceLine": 49,
     "evidence": "export function parseRelationsDetailed(value, { knownAliases = new Set() } = {}) {"
   },
   {

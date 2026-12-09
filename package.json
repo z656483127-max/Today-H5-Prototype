@@ -426,6 +426,7 @@
     "server/tomorrow/read-model-regression.test.mjs",
     "server/tomorrow/recover-takeover.test.mjs",
     "server/tomorrow/relation-grow.test.mjs",
+    "server/tomorrow/relation-temporal.test.mjs",
     "server/tomorrow/relationGraph.test.mjs",
     "server/tomorrow/relations-route-contract.test.mjs",
     "server/tomorrow/relative-day-note.test.mjs",

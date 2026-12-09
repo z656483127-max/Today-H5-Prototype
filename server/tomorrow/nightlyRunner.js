@@ -12,6 +12,8 @@ import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, renderMemo
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 import { buildNightlyInference } from './readModels/nightlyEvidence.js';
+// L2 关系时效：夜间维护也是「写关系失效」的入口（到期收口 / 同类唯一配偶称谓去重），不掉在抽取入口一处。
+import { createRelationStore } from './relationGraph.js';
 
 const WINDOWS = ['morning', 'evening', 'night'];
 const validText = value => typeof value === 'string' && !!value.trim();
@@ -277,6 +279,8 @@ export function scheduleNightlyReflection(input = {}) {
   if (!window) return fail('out_of_window', '当前不在任何夜间反思时间窗内（morning 06:00-11:59 / evening 18:00-21:59 / night 22:00-05:59），未执行');
   const result = runNightlyReflection({ actor, now, window });
   if (!result.ok) return result;
+  // L2 关系时效：夜间维护顺带写关系失效（到期收口 + 唯一配偶称谓去重）；失败不影响夜间回执。
+  try { createRelationStore().maintain(actor, { at: now }); } catch (_) { /* 关系旁路失败不影响记忆重建 */ }
   return { ...result, window, scheduled: { window, at: now } };
 }
 
