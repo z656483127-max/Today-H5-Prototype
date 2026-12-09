@@ -123,3 +123,12 @@ html.lite #page-today.v4-quick-on #todayBatchesEmpty{display:none !important}
 html[data-effective="dark"] .v4-sheet{background:#1C1C1E}
 html[data-effective="dark"] .v4-q{background:#1C1C1E}
 html[data-effective="dark"] .v4-onb{background:#2C2C2E}
+/* 后台任务进度条（输入框上方） */
+.v4-agent{display:flex;align-items:center;gap:10px;margin:0 16px 8px;padding:10px 14px;border-radius:16px;background:var(--color-fill);font-size:14px;line-height:1.4}
+.v4-agent[hidden]{display:none}
+.v4-agent small{display:block;color:var(--color-ink-2);font-size:12px}
+.v4-ag-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--color-brand,#0a84ff);animation:v4pulse 1.4s ease-in-out infinite}
+.v4-ag-dot.ask{background:#ff9f0a;animation:none}
+@keyframes v4pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.v4-ag-dot{animation:none}}
+html[data-effective="dark"] .v4-agent{background:#2C2C2E}

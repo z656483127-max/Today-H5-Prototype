@@ -708,6 +708,12 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
     '他问进度用 agent_task_list；中途加要求用 agent_task_message；只有他明确说不要了才用 agent_task_stop。不要假装已经查到了结果。'].filter(Boolean).join('\n') : '';
   if (agentText) guidanceText = guidanceText ? guidanceText + '\n\n' + agentText : agentText;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
+  // 12-09 交叉验证：历史里自己说过的假「派了/在查」会被模型当真、连「派吧」都拒绝 → 后台确实空闲时，把那几条助手回复从上下文里拿掉
+  // （试过在后面加标注：模型会照抄标注到新回复里，所以直接不给看；他的原话都保留）
+  if (agentIdleFrom(agentTaskContext) && agentText && Array.isArray(history)) {
+    const kept = history.filter((m) => !(m && m.role === 'assistant' && typeof m.content === 'string' && dispatchClaimCorrection(m.content, [], { idle: true }) && !/更正：后台现在没有在查/.test(m.content)));
+    if (kept.length !== history.length && kept.length) history = kept;
+  }
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
   let context = fitChatContext({ persona: personaBase, tail: guidanceText, history, memory, tools });
   if (guidanceText && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
@@ -746,7 +752,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
@@ -786,8 +792,16 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   /* 收尾单点（cc 2026-12-06）：① 先冲刷守卫尾巴再取 finalText（此前对象字面量先读 text 后调 deliverClose，
      暂留尾巴会发给前端却不进保存正文）；② 动作声明对账：本轮没有任何工具真执行，正文却说"已取消/改好了/
      闹钟定好了"这类完成态 → 补一句如实说明并发 chat.claim 观察事件（聊天里没有这些权限，见系统提示）。 */
+  let dispatchOk = false; // 本轮 agent_task_create 是否真派成（12-09 交叉验证：模型会口头说「派了/在跑」却没派）
   const closeWith = (result) => {
     const extra = deliverClose();
+    const dispatchFix = dispatchClaimCorrection(finalText, dispatchOk ? [{ name: 'agent_task_create', ok: true }] : [], { idle: reply.agentIdle !== false });
+    if (dispatchFix && !signal.aborted) {
+      deliver(dispatchFix);
+      const tail0 = chatGuard.flush();
+      if (tail0) { finalText += tail0; emit('message.delta', { delta: tail0 }); }
+      try { emit('chat.claim', { claim: 'agent_task_dispatch_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
     // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
     const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone;
     const claim = ran ? null : unbackedActionClaim(finalText);
@@ -965,6 +979,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     } else {
       notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff);
       toolNotes.push(...notes);
+      if (notes.some((n) => n && n.name === 'agent_task_create' && n.ok)) dispatchOk = true;
     }
     /* ① 回填重跑：本轮 assistant.tool_calls + 每条 tool 结果成对追加进消息窗。 */
     working = [...working, ...buildToolBackfill(latest, notes)];
@@ -1082,3 +1097,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   return closeWith({ ok: true, tools: toolNotes.map((note) => note.name), mode: decision.mocked ? 'mock' : model.requestMode, handoff: routeHandoff, ...(handoffChain.length ? { handoffChain } : {}) });
 }
+
+// 正文声称派了后台任务 / 还在查，但本轮没真派、后台也没有在跑的 → 返回一句更正（纯函数，便于单测）
+const DISPATCH_CLAIM = /(?<![外分指委摊])派(?:出去)?了|已派|派到后台|已经派|让(?:查的人|它)去查|并进去了|没有重复派/;
+const RUNNING_CLAIM = /查的人|还在查|在跑|正在查|查完(?:了)?(?:就)?发(?:到)?这里|结果出来.{0,6}发到这里|出来(?:我)?(?:直接)?发(?:到)?这里/;
+export function dispatchClaimCorrection(text, notes, { idle = true } = {}) {
+  const t = String(text || '');
+  if (!idle || !(DISPATCH_CLAIM.test(t) || RUNNING_CLAIM.test(t))) return ''; // 后台真有在跑/等回答的任务时，「派了/在跑」可能说的是它，不打扰
+  if ((notes || []).some((n) => n && n.name === 'agent_task_create' && n.ok)) return '';
+  return '\n\n（更正：后台现在没有在查这件事，刚才没派成功。要查的话回我一句「派吧」，我马上派出去。）';
+}
+function agentIdleFrom(agentTaskContext) { return !agentTaskContext || String(agentTaskContext).includes('现在没有在跑的后台任务'); }

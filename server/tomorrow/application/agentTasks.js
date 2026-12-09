@@ -224,5 +224,6 @@ export function agentTaskContextText(actor, { service = agentTaskService(), nowM
   return '【后台任务】（你派出去的，结果会自动发到派活的对话里）\n' + recent.map((t) => '- 「' + t.name + '」' + label[t.status] +
     (t.status === 'pending_user_answer' && t.question ? '：问他「' + t.question.text.slice(0, 80) + '」' : '') +
     (t.status === 'succeeded' && t.result ? '：' + t.result.summary.slice(0, 80) : t.status === 'failed' && t.error ? '：' + t.error.message.slice(0, 60) : '')).join('\n') +
+    (recent.some((t) => ACTIVE_STATUSES.includes(t.status) || t.status === 'pending_user_answer') ? '' : '\n现在没有在跑的后台任务。对话里早先说过「派出去了 / 还在查」、但上面列表里没有的，就是没派成——别再说在查；他要查就现在调 agent_task_create 派。') + // 12-09 交叉验证：历史里的假「派出去了」会被模型当真
     (waiting ? '\n他这句如果是在回答上面「等你回答」的问题，就调 agent_task_message（name 填那个任务名，text 填他的回答原话），然后告诉他「收到，接着做了」。' : '');
 }

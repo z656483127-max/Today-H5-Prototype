@@ -36,6 +36,7 @@
         known[t.taskId] = t.status;
       });
       first = false;
+      try { document.dispatchEvent(new CustomEvent('tomorrow:agent-tasks', { detail: res.items })); } catch (e) { /* 老浏览器：只是没有进度条 */ } // v4：对话页显示「在后台查」
       Object.keys(reload).forEach(function (id) {
         try { if (typeof window.__tmReloadHistory === 'function') window.__tmReloadHistory(id); } catch (e) { /* 重读失败不影响下次轮询 */ }
       });
@@ -47,6 +48,8 @@
     if (document.visibilityState === 'hidden') { if (timer) { clearTimeout(timer); timer = null; } return; }
     if (!stopped) schedule(500);
   });
+  // v4：刚发出一句话，可能派了活 → 几秒后看一眼，进度条不用等 60 秒
+  document.addEventListener('submit', function (e) { if (e.target && e.target.id === 'composer' && !stopped) { schedule(6000); } }, true);
   // 聊天里刚派了活：下一轮很快就会出现在列表里，回到页面或下一次轮询即接上；首轮稍等页面初始化完
   schedule(3000);
 })();

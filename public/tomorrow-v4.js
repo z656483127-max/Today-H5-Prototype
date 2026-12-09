@@ -307,6 +307,34 @@
     });
   };
 
+
+  /* ---------- 7) 后台任务进度条：派出去的活在跑时，输入框上方一行「在后台查…可以先去做别的」 ---------- */
+  var RUN = { queued: 1, planning: 1, running: 1 };
+  var agentItems = [], agentTick = null;
+  function agentPill() {
+    var form = $('composer'); if (!form) return;
+    var pill = $('v4AgentPill');
+    var running = agentItems.filter(function (t) { return t && RUN[t.status]; });
+    var asking = agentItems.filter(function (t) { return t && t.status === 'pending_user_answer'; });
+    if (!running.length && !asking.length) { if (pill) pill.hidden = true; if (agentTick) { clearInterval(agentTick); agentTick = null; } return; }
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'v4AgentPill'; pill.className = 'v4-agent'; pill.setAttribute('role', 'status'); pill.setAttribute('aria-live', 'polite');
+      form.parentNode.insertBefore(pill, form);
+    }
+    pill.hidden = false;
+    if (asking.length) {
+      pill.innerHTML = '<span class="v4-ag-dot ask"></span><span>「' + esc(asking[0].name) + '」在等你定一下，看上面的消息，直接回我就行</span>';
+    } else {
+      var t = running[0], since = Date.parse(t.startedAt || t.createdAt || '') || Date.now();
+      var min = Math.max(0, Math.floor((Date.now() - since) / 60000));
+      pill.innerHTML = '<span class="v4-ag-dot"></span><span>正在后台查「' + esc(t.name) + '」' + (running.length > 1 ? '等 ' + running.length + ' 件' : '') +
+        ' · ' + (min < 1 ? '刚开始' : '已 ' + min + ' 分钟') + '<small>好了会发在这里，可以先去做别的</small></span>';
+    }
+    if (!agentTick) agentTick = setInterval(agentPill, 30000);
+  }
+  document.addEventListener('tomorrow:agent-tasks', function (e) { agentItems = Array.isArray(e.detail) ? e.detail : []; agentPill(); });
+
   /* ---------- 4) 定时任务 ---------- */
   var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
   function pad(n) { return (n < 10 ? '0' : '') + n; }
