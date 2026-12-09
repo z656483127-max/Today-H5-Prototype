@@ -213,6 +213,8 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0 };
   // L2 关系时效：跳槽/离职信号 → 旧「同事」边转 ended（前同事）。与模型是否抽到关系无关——
   // 「我跳槽到网易了」本身不提人名，但仍要写旧同事关系的失效（这条是模型维护入口的兜底，规则入口见 extractStore）。
+  // 不跟 TOMORROW_RELATION_EXTRACT 同闸是有意的：失效只让旧数据更准（开关开过时写下的同事边，关掉后也该能转前同事），
+  // 见 relation-temporal.test「跳槽句即使不调模型也写旧同事边失效」（cc 12-09 复核时误加过闸，被该测试拦下后撤回）。
   if (jobChangeSignal(text)) {
     try { (relations || createRelationStore()).markFormerColleagues(actor, { at }); } catch (_) { /* 失效写入失败不阻塞记忆维护 */ }
   }

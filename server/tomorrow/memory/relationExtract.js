@@ -60,11 +60,13 @@ export function mentionsPerson(text) {
 
 export const RELATION_TASK = '「身边的人」：他刚说的话里，如果明确提到了他身边的某个具体的人（家人、伴侣、朋友、同事、老师、医生…），' +
   '记下这个人的名字或他对这人的称呼（name），以及这人和他的关系（relation，用他的说法，如 老婆、女儿、同事、大学室友）。' +
-  '例："我老婆王丽下周生日" → {"name":"王丽","relation":"老婆"}；"我妈最近腰疼" → {"name":"妈妈","relation":"妈妈"}；"小李也去" 没说关系 → {"name":"小李","relation":""}。' +
+  '一句里提到几个人就每人一条（"我爸和我哥周末来" → 爸爸、哥哥两条）。例："我老婆王丽下周生日" → {"name":"王丽","relation":"老婆"}；"我妈最近腰疼" → {"name":"妈妈","relation":"妈妈"}；"小李也去" 没说关系 → {"name":"小李","relation":""}。' +
   '不记：他自己、公众人物/明星/影视角色、泛指的人（"别人""大家""有人"）、假设的人、别人家的亲戚（"同事的老婆"不记老婆）；' +
   '没有名字也不是唯一一个的泛称（"和同事聊天""遇到一个老同学""几个朋友"）不记——只有爸妈、老婆老公、女儿这类他只有一个的亲人可以用称呼当名字。拿不准就不记。';
 
 const MAX_RELATIONS = 5;
+const SINGLE_KIN_FULL = { 爸: '爸爸', 妈: '妈妈', 哥: '哥哥', 姐: '姐姐', 弟: '弟弟', 妹: '妹妹', 爷: '爷爷', 奶: '奶奶' };
+const fullKin = (w) => SINGLE_KIN_FULL[w] || w;
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\s"'“”「」]/g, '').slice(0, n);
 const BAD_NAME = /^(?:我|他|她|你|自己|别人|大家|有人|某人|他们|她们|我们|人家)$/;
 
@@ -76,8 +78,9 @@ export function parseRelationsDetailed(value, { knownAliases = new Set() } = {})
   const rejects = [];
   for (const r of arr) {
     if (!r || typeof r !== 'object') continue;
-    const name = clean(r.name, 20);
-    const relation = clean(r.relation, 12);
+    // 单字亲属称谓先补全再校验（模型常输出「爸」「哥」；校验器按设计拒单字，原先会把「我爸和我哥」里的人丢掉——cc 12-09 复测 p8 发现）
+    const name = fullKin(clean(r.name, 20));
+    const relation = fullKin(clean(r.relation, 12));
     if (!name || BAD_NAME.test(name) || relations.some((x) => x.name === name)) continue;
     const verdict = validatePersonName(name, { knownAliases });
     if (!verdict.ok) { rejects.push({ to: name, reason: verdict.reason }); continue; }

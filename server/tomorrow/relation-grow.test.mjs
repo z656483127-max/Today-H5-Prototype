@@ -84,3 +84,8 @@ test('规则版边（from=actor，如 demo→老婆 / demo→我妈）也当人�
   assert.deepEqual(retrieveMemory({ facts, userText: '我母亲最近身体咋样', personNodes: nodes }).items.map((x) => x.factId), ['a']);
   assert.deepEqual(retrieveMemory({ facts, userText: '我老婆喜欢什么花', personNodes: nodes }).items.map((x) => x.factId), ['c'], '合并后「老婆」也能 1 跳');
 });
+
+test('单字亲属称谓先补全再校验：模型给「爸」「哥」不丢人（cc 12-09 复测 p8）', () => {
+  assert.deepEqual(parseRelations({ relations: [{ name: '爸', relation: '爸' }, { name: '哥', relation: '哥' }] }),
+    [{ name: '爸爸', relation: '' }, { name: '哥哥', relation: '' }]);
+});

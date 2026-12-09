@@ -60,6 +60,23 @@ for (let k = 0; k < K; k++) {
   }));
 }
 
+// 合并不伤原任务（「过时」+「身边的人」同一次调用，DSH I-11：原 9/9 无可复跑脚本，cc 12-09 收进来）
+const MIX = [
+  { facts: [{ factId: 'A', text: '我在南京上班' }, { factId: 'B', text: '我喜欢跑步' }], text: '我和老婆小雅搬到苏州了，我也调到苏州分公司', out: ['A'], rel: '小雅' },
+  { facts: [{ factId: 'A', text: '我出差坐国航' }], text: '我妈说这次坐东航也挺好，不过我平时还是坐国航', out: [], rel: '妈' },
+  { facts: [{ factId: 'A', text: '周末常去打羽毛球' }], text: '现在不打羽毛球了，改跟同事老周一起游泳', out: ['A'], rel: '老周' },
+];
+const mixRows = [];
+for (let k = 0; k < K; k++) {
+  await Promise.all(MIX.map(async (c) => {
+    const r = await call({ messages: maintenancePrompt({ facts: c.facts, text: c.text, wantOutdated: true, wantRelations: true }), json: true, temperature: 0 });
+    let v = {}; try { v = JSON.parse((r && r.content) || '{}'); } catch { /* 记为未过 */ }
+    const p = parseMaintenance(v, c.facts);
+    const o = p.outdated.map((x) => x.factId).sort().join();
+    mixRows.push({ ok: o === c.out.join() && p.relations.some((x) => x.name.includes(c.rel)), why: c.text + ' → 过时[' + o + '] 关系' + JSON.stringify(p.relations) });
+  }));
+}
+
 // 1 跳检索（不调模型）：边 → 节点 → retrieveMemory
 const facts = [{ factId: 'a', text: '王丽喜欢郁金香' }, { factId: 'b', text: '朵朵对芒果过敏' }, { factId: 'c', text: '周明在银行上班' }, { factId: 'd', text: '我喜欢跑步' }, { factId: 'e', text: '妈妈血压偏高，在吃降压药' }];
 const nodes = personNodesFromEdges(relationEdges([{ name: '王丽', relation: '老婆' }, { name: '朵朵', relation: '女儿' }, { name: '周明', relation: '老公' }, { name: '妈妈', relation: '' }]));
@@ -71,4 +88,6 @@ const pos = rows.filter((r) => r.id.startsWith('p')); const neg = rows.filter((r
 console.log('图谱抽取测评 过关 ' + pass + '/' + rows.length + '  该抽的 ' + pos.filter((r) => r.ok).length + '/' + pos.length + '  不该抽的 ' + neg.filter((r) => r.ok).length + '/' + neg.length +
   '  误连(多抽) ' + rows.reduce((a, r) => a + (r.extra || 0), 0) + '  别人家亲戚误记 ' + rows.reduce((a, r) => a + (r.wrongNot || 0), 0) + '  检索注合并完好 ' + rows.filter((r) => r.glossOk !== false).length + '/' + rows.length + '  闸门拦下 ' + gated);
 for (const r of rows.sort((a, b) => a.id.localeCompare(b.id))) console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.id + ' ' + r.why);
+console.log('过时+关系合并 ' + mixRows.filter((r) => r.ok).length + '/' + mixRows.length);
+for (const r of mixRows.filter((x) => !x.ok)) console.log('  ✗ ' + r.why);
 console.log('1 跳检索 ' + hop.filter((h) => h.ok).length + '/' + hop.length + '（无图谱基线 ' + hop.filter((h) => h.base).length + '/' + hop.length + '）');

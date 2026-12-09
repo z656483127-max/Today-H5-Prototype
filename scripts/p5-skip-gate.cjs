@@ -27,15 +27,25 @@ function decodeXmlText(value) {
 
 // 从 JUnit XML 取「有 <skipped/> 的 testcase」的 file 属性（仓库相对路径，统一 / 分隔）。
 // 取不到 file 记 ''（门禁视作白名单外，fail-closed）；同一文件多条 skip 保留重复，方便与 TAP 总数对账。
-function skippedFilesFromJunit(xml, root) {
+function skippedFilesFromJunit(xml, root, { candidates = [], readSource = null } = {}) {
   const files = [];
   const chunks = String(xml == null ? '' : xml).split(/<testcase\b/).slice(1);
+  // Node 22 的 JUnit reporter 不写 file 属性（23+ 才有）：退回「用例名在哪个白名单文件的源码里」归属——
+  // 只在白名单候选里找、且必须恰好命中一个文件才算，否则仍记 ''（fail-closed）。cc 12-09：云端 Node 22 上门禁恒报「<unknown>」。
+  const read = readSource || ((rel) => { try { return require('node:fs').readFileSync(path.join(root, rel), 'utf8'); } catch { return ''; } });
+  const sources = candidates.map((rel) => [rel, read(rel)]);
   for (const chunk of chunks) {
     if (!/<skipped\b/.test(chunk)) continue;
     const attr = /^[^>]*\bfile="([^"]*)"/.exec(chunk);
-    if (!attr) { files.push(''); continue; }
-    const absolute = path.resolve(root, decodeXmlText(attr[1]));
-    files.push(path.relative(root, absolute).replaceAll('\\', '/'));
+    if (attr) {
+      const absolute = path.resolve(root, decodeXmlText(attr[1]));
+      files.push(path.relative(root, absolute).replaceAll('\\', '/'));
+      continue;
+    }
+    const nameAttr = /^[^>]*\bname="([^"]*)"/.exec(chunk);
+    const name = nameAttr ? decodeXmlText(nameAttr[1]) : '';
+    const owners = name ? sources.filter(([, src]) => src.includes(name)).map(([rel]) => rel) : [];
+    files.push(owners.length === 1 ? owners[0] : '');
   }
   return files;
 }
@@ -60,7 +70,7 @@ function validateAllowedSkipFiles(manifest) {
 // 门禁判定：skip 总数必须与 JUnit 归属条数一致，且每个 skip 文件都在白名单内；否则抛错（run-p5 打印后 exit 1）。
 function assertSkippedFilesAllowed({ manifest, junitXml, skipCount, root }) {
   const allowed = validateAllowedSkipFiles(manifest);
-  const skippedFiles = skippedFilesFromJunit(junitXml, root);
+  const skippedFiles = skippedFilesFromJunit(junitXml, root, { candidates: allowed });
   if (!Number.isSafeInteger(skipCount) || skippedFiles.length !== skipCount) {
     throw Error('p5 skip 归属无法核对：TAP skipped=' + skipCount + '，JUnit skipped 用例=' + skippedFiles.length);
   }

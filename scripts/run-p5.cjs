@@ -1,8 +1,10 @@
 // Inventory and test contents are independently versioned. No automatic baseline acceptance.
 //
-// 门禁口径（cc 复核 ⑤，2026-12-08）：
-//   ① pass === manifest.cases && fail === 0 && todo === 0（manifest.cases 记通过数）；
-//   ② tests === cases + skipped（平台固有 skip 不参与 pass 计数，但不许吞用例）；
+// 门禁口径（cc 复核 ⑤，2026-12-08；cc 12-09 跨平台修正）：
+//   ① tests === manifest.cases && fail === 0 && todo === 0 && pass + skipped === cases（manifest.cases 记**用例总数**）；
+//      原口径「cases 记通过数」随平台变：Windows 跳 POSIX-only、Linux 跳 Windows-only，两边通过数不同，
+//      清单按 Windows 实测 3727 定稿后 Linux（云端/CI）恒红（pass=3726 skip=2）。用例总数两边一致。
+//   ② 平台固有 skip 只能来自白名单文件（Windows-only 与 POSIX-only 的文件都要登记）；
 //   ③ skip 的测试文件必须 ⊆ manifest.allowedSkipFiles 白名单（JUnit reporter 定位文件归属），
 //      白名单外的 skip 一律报错 —— 不再沿用 67e3224 的「skip 不阻塞」（任何新 skip 都能悄悄放行）。
 const { spawnSync } = require('node:child_process');
@@ -46,10 +48,10 @@ function runP5(expected) {
   const skipN = tapCount(result.stdout, 'skipped');
   const failN = tapCount(result.stdout, 'fail');
   const todoN = tapCount(result.stdout, 'todo');
-  if (!Number.isSafeInteger(passN) || passN !== expected.cases || failN !== 0 || todoN !== 0) {
+  if (!Number.isSafeInteger(passN) || !Number.isSafeInteger(skipN) || failN !== 0 || todoN !== 0 || passN + skipN !== expected.cases) {
     throw Error('p5 incomplete/failed cases (pass=' + passN + ' skip=' + skipN + ' fail=' + failN + ' todo=' + todoN + ' cases=' + expected.cases + ')');
   }
-  if (count !== expected.cases + skipN) throw Error('p5 case count mismatch: ' + count + ' != ' + expected.cases + '+' + skipN);
+  if (count !== expected.cases) throw Error('p5 case count mismatch: ' + count + ' != ' + expected.cases);
   assertSkippedFilesAllowed({ manifest: expected, junitXml, skipCount: skipN, root });
   process.exitCode = result.status ?? 1;
 }

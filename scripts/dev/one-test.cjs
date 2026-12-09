@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..', '..');
 const { environment } = require(path.join(root, 'scripts', 'p5-integrity.cjs'));
 const full = process.argv.includes('--full');
 const files = process.argv.slice(2).filter((a) => a !== '--full');
-const r = spawnSync(process.execPath, ['--test', ...files], { cwd: root, env: environment(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: root, env: environment(), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const out = r.stdout || '';
 process.stdout.write(full ? out : out.split('\n').filter((l) => /^# (pass|fail)|^not ok|error:/.test(l)).join('\n') + '\n');
 process.exitCode = r.status || 0;

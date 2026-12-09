@@ -44,17 +44,18 @@
 | 提示词把「称呼」当名字 | 「同事」「老同学」被记成人 | 负例里专门放泛称；提示词写明「无名泛称不记」 |
 | 规则闸门「X总」 | 「我总是…」误触发 | 限定常见姓氏 + 称谓 |
 | 每个定时巡检都调模型 | 空闲用户白烧额度 | 无信号跳过 + 输入不变不重判 |
-| run-p5 在 Linux 有 1 个 Windows 专用 skip | 汇总里 skipped=1 | 属正常，看 pass 数与 manifest 一致即可 |
+| 把「测试全过」报成「门禁全绿」 | run-p5 其实 exit 1（cc 12-08 犯过，DSH 抓到） | **看退出码**：`npm run test:p5; echo $?`，非 0 就是红，不管 pass 多少 |
+| 清单用例数按「通过数」记 | Windows 跳 POSIX-only、Linux 跳 Windows-only，通过数两边不同，一边定稿另一边恒红 | manifest.cases 记**用例总数**（TAP `# tests`），两平台的 skip 文件都进 allowedSkipFiles（cc 12-09） |
 
 ## 4. 趁手的脚本（已进仓库 `scripts/dev/`）
 
-- `node scripts/dev/one-test.cjs <file.test.mjs> [--full]`：单跑测试，环境与 p5 门禁一致，只打印汇总和失败行。改一处先跑相关测试，最后再跑全量 `npm run test:p5`。
+- `node scripts/dev/one-test.cjs <file.test.mjs> [--full]`（已固定 TAP 输出，Node 24 也打印汇总，DSH I-09 指正）：单跑测试，环境与 p5 门禁一致，只打印汇总和失败行。改一处先跑相关测试，最后再跑全量 `npm run test:p5`。
 - `node scripts/dev/fix-layer-evidence.mjs`：修 layer-review 行号漂移。
 - 四道门禁一条龙：
   ```bash
   npm run test:p5 && node --test server/tomorrow/archtest/*.test.mjs && node server/tomorrow/archtest/fiveLayers.mjs --target && node scripts/p5-isolation-check.mjs && node scripts/tck-scenarios.mjs
   ```
-- 本地端到端（真页面、演示会话）：`P5_SESSION_SECRET=<随机> STORE_DATA_DIR=<临时目录> TOMORROW_DEMO_SESSION=1 PORT=3530 node server.js`，再 `POST /api/tomorrow/session` 拿 token、带 `x-p5-session` 头调接口；截图用 Playwright（环境里已装，`require('playwright')` 直接用）。
+- 本地端到端（真页面、演示会话）：`P5_SESSION_SECRET=<随机> STORE_DATA_DIR=<临时目录> TOMORROW_DEMO_SESSION=1 PORT=3530 node server.js`，再 `POST /api/tomorrow/session` 拿 token、带 `x-p5-session` 头调接口；截图用 Playwright：**只有 Claude Code 云端环境预装**（`require('playwright')` 直接用）；本仓库 package.json 不含它，Windows 本机要自己装或用 Edge/Chrome 手工验（DSH I-10 指正）。
 - 测评脚本都在 `evals/agents/`、`evals/memory/`，头部注释写了用法；离线召回 `evals/memory/recall-offline.mjs [--gloss=…] [--embed=…] --v` 不花钱，改检索先跑它。
 - 提交前 `rm -f data/loop-heartbeats.json`（运行时心跳文件，别提交）。
 

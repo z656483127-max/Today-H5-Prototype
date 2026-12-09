@@ -74,3 +74,14 @@ test('④ 对账：TAP skipped 总数与 JUnit 归属条数不一致 → 归属�
   assert.throws(() => assertSkippedFilesAllowed({ manifest: manifest([PERM]), junitXml: '', skipCount: 1, root: ROOT }), /归属无法核对/);
   assert.throws(() => assertSkippedFilesAllowed({ manifest: manifest([PERM]), junitXml: oneSkip, skipCount: undefined, root: ROOT }), /归属无法核对/);
 });
+
+test('⑤ Node 22 JUnit 无 file 属性：按用例名在白名单文件源码里归属，恰好一个才算，否则 fail-closed（cc 12-09）', () => {
+  const noFile = (name) => '<testcase name="' + name + '" time="0.001" classname="test"><skipped type="skipped" message="true"/></testcase>';
+  const src = { [PERM]: "test('posix only acl', () => {})", [SLOTS]: "test('win scene &amp; lock', () => {}); test('shared', ()=>{})" };
+  const readSource = (rel) => ({ [PERM]: src[PERM], [SLOTS]: "test('win scene & lock', () => {}); test('shared', ()=>{})" })[rel] || '';
+  const xml = junit([noFile('posix only acl'), noFile('win scene &amp; lock'), noFile('not anywhere')].join('\n'));
+  assert.deepEqual(skippedFilesFromJunit(xml, ROOT, { candidates: [PERM, SLOTS], readSource }), [PERM, SLOTS, '']);
+  const dup = (rel) => "test('shared', ()=>{})";
+  assert.deepEqual(skippedFilesFromJunit(junit(noFile('shared')), ROOT, { candidates: [PERM, SLOTS], readSource: dup }), [''], '两个文件都有同名用例 → 不归属');
+  assert.deepEqual(skippedFilesFromJunit(junit(noFile('posix only acl')), ROOT), [''], '不给候选 → 照旧 fail-closed');
+});
