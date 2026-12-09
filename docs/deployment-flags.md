@@ -8,6 +8,7 @@
 | FEED_BATCHES_CURSOR_SECRET | unset | Server-only stable random 32+ character secret, shared by instances; configure before batches. Rotation invalidates cursors. |
 | TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES | 0 | 今天卡片补信息源三键（默认关）：=1 才采集并追加在三源之后；默认关与既有 sourceRuns 逐字一致。三键都在 `scripts/ops/runtime-switches.json` 唯一清单（默认 0，改 1 + 重启生效；回滚改 0 重启）。 |
 | PUSH_JUDGE_DRYRUN | 1 | 推送接 L1 判断层观察期（2026-12-07 M1 影子模式，默认开）：候选只跑判断层并写 `push-dryrun/<date>.jsonl`，**不 claim 不投递**；**观察期结束开关 = 显式 0 + 重启**，真推路径原样恢复。结束口径/核对/回滚见 `docs/plan/内测开关值-20261207.md` §11。 |
+| TOMORROW_RELATION_EXTRACT | 0 | B3 图谱自动生长「写」闸（KG-01，2026-12-09 纳入受管清单）：=1 时记忆维护同一次调用顺带抽「名字+关系叫法」写 `relations.json`（模型 token 成本，受 `TOMORROW_RELATION_DAILY_RUNS/TOKENS` 预算）。**代码默认 0；内测值 1 由 `scripts/ops/runtime-switches.json` 唯一清单注入**（demo `.env.local` 可覆盖）。**关掉会怎样**：只是不再新增关系边，已有边与关系页/1 跳检索不受影响；回滚 = 清单或 demo `.env.local` 改 `0` + 重启（无数据迁移）。注意：规则版 `extractRelations` 不受此键控制（另线 KG-07 加规则闸）。 |
 
 No running deployment is changed by this document.
 

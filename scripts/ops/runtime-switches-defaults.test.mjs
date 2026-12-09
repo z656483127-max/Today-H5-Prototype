@@ -3,6 +3,8 @@
 //   · ROUTINES_TICK=1 / TASK_REAPER_TICK=1：cc 决定内测显式开，不经 MANAGE_BYPASS=1 联动；
 //   · TCK_DAILY_LIMIT=12：checklist 口径；
 //   · TOMORROW_AGENT_TASKS=1：2026-12-08 DSH #14（AGENT-ROLES §9 后台任务上线；代码默认 0，部署清单显式开）；
+//   · TOMORROW_RELATION_EXTRACT=1：2026-12-09 KG-01（B3 图谱自动生长「写」闸；代码默认 0，此前只靠父 shell 继承，
+//     重启即回退——纳入唯一清单后三条重启路径都显式注入；回滚 = 清单/demo .env.local 改 0 + 重启）；
 //   · runtime-switches.ps1 内置兜底与唯一清单 runtime-switches.json 逐键一致（换机/清单缺失不回退）；
 //   · 三条重启路径（start-all / sync-demo）都接同一清单，且脚本不内置弱固定 GUARDIAN_TOKEN。
 // 口径文档：docs/plan/内测开关值-20261207.md；部署单 ⑥ / 附 C。
@@ -28,6 +30,8 @@ const EXPECTED = {
   TOMORROW_AGENT_TASKS: '1',
   TOMORROW_PROACTIVE_SHADOW: '1',
   TOMORROW_VERIFIER: '1',
+  // KG-01（2026-12-09）：图谱关系抽取「写」闸——B3 自动生长此前只靠父进程继承，重启即回退；进清单显式开。
+  TOMORROW_RELATION_EXTRACT: '1',
   // INF-03（2026-12-08）：今天卡片补信息源三键——默认关保持（0），但必须进唯一清单，运维才开得出来。
   TCK_SOURCE_CALENDAR: '0',
   TCK_SOURCE_RELATIONS: '0',
@@ -37,12 +41,12 @@ const EXPECTED = {
   PUSH_JUDGE_DRYRUN: '1',
 };
 
-test('唯一清单：15 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开）', () => {
+test('唯一清单：16 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取=1、TCK_DAILY_LIMIT=12、三源默认关、观察期默认开）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '15 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '16 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
@@ -125,4 +129,45 @@ test('INF-06 观察期结束开关：默认开与代码同口径、显式 0 结�
   assert.ok(entry && entry.default === '1' && entry.category === 'feature-flag');
   const delivery = read('docs', 'deliveries', '2026-12-07-push-judge-dryrun.md');
   assert.match(delivery, /观察期/, '观察期设计意图交付记录必须在（本测试核对设计而非临时改动）');
+});
+
+// ---- KG-01（2026-12-09）：图谱关系抽取开关受管化 ----
+// 背景：TOMORROW_RELATION_EXTRACT 是 B3 图谱自动生长的「写」闸（记忆维护同一次调用顺带抽「名字+关系叫法」），
+// 此前只靠"人工启动 3803 的父 shell"继承：demo .env.local 没有、唯一清单也没有 → 重启即回退（§3.1 正向验证会静默失败）。
+// 本项把它纳入受管清单（内测显式 1），并同步 ps1 兜底 / .env.example / env-registry 描述 / 两张运维部署单；
+// 代码判定不动（仍只认 ==='1'，默认关）——"受管"= 每条重启路径都显式注入，而不是把默认值改开。
+test('KG-01 图谱关系抽取开关受管：清单=1、兜底一致、代码仍只认 "1"、部署文档可查', () => {
+  const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
+  assert.equal(manifest.switches.TOMORROW_RELATION_EXTRACT, '1', '内测清单必须显式开（此前靠父进程继承，重启回退）');
+  const ps1 = read('scripts', 'ops', 'runtime-switches.ps1');
+  assert.match(ps1, /'TOMORROW_RELATION_EXTRACT'/, 'ps1 唯一清单键列表必须含此键');
+  const block = /\$script:RuntimeSwitchBuiltinDefaults = \[ordered\]@\{([\s\S]*?)\n\}/.exec(ps1);
+  assert.ok(block, '内置兜底块必须存在');
+  assert.match(block[1], /'TOMORROW_RELATION_EXTRACT'\s*=\s*'1'/, '兜底值必须与清单一致 =1（清单缺失时同口径）');
+  assert.match(read('.env.example'), /^TOMORROW_RELATION_EXTRACT=0$/m, '.env.example 写代码默认关（=0），内测由清单注入 1');
+
+  const registry = JSON.parse(read('docs', 'env-registry.json'));
+  const entry = registry.vars.find((v) => v.name === 'TOMORROW_RELATION_EXTRACT');
+  assert.ok(entry, 'env-registry 必须登记（单一事实源）');
+  assert.equal(entry.category, 'feature-flag');
+  assert.equal(entry.default, '0');
+  assert.equal(entry.documented, true);
+  assert.match(entry.description, /38\/38/, 'registry 描述必须修掉过期测评数字（旧口径 32/32）');
+  assert.match(entry.description, /4\/4/, 'registry 描述必须写 1 跳 4/4 vs 基线 0/4');
+  assert.match(entry.description, /runtime-switches\.json/, 'registry 描述必须写"部署值由受管清单注入"');
+
+  const deployFlags = read('docs', 'deployment-flags.md');
+  assert.match(deployFlags, /TOMORROW_RELATION_EXTRACT/, 'deployment-flags 必须写开关与"关掉会怎样"');
+  const plan = read('docs', 'plan', '内测开关值-20261207.md');
+  assert.match(plan, /TOMORROW_RELATION_EXTRACT/, '运维值表必须写此键的值/落点/回滚');
+  assert.match(plan, /2026-12-09 KG-01/, '运维值表必须有 KG-01 追加节');
+  const checklist = read('docs', 'plan', 'TCK-DEPLOY-CHECKLIST-20261207.md');
+  assert.match(checklist, /TOMORROW_RELATION_EXTRACT/, '部署单 ⑥ 固化清单必须列此键');
+  assert.match(checklist, /16 键/, '部署单键数口径必须与唯一清单一致（16 键）');
+
+  // 代码口径不变：仍只认 === '1'（清单注入 1 = 开；代码默认关；回滚改 0 即停新增边）
+  const admission = read('server', 'tomorrow', 'chat', 'admission.js');
+  assert.match(admission, /env\.TOMORROW_RELATION_EXTRACT === '1'/, '代码判定必须仍只认 1');
+  const budget = read('server', 'tomorrow', 'budget', 'agentTaskBudget.js');
+  assert.match(budget, /TOMORROW_RELATION_EXTRACT/, '预算闸必须读同一键');
 });
