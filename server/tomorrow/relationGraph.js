@@ -18,11 +18,13 @@
 //     ② 规则抽取：跳槽信号 → markFormerColleagues（旧同事边 ended，即前同事）
 //     ③ 夜间维护：maintain（到期收口 + 同类唯一称谓去重 + 历史遗留对账）
 //     ④ 记忆删除/转禁忌：suppressForText（删事实/别提 → 关联边 suppressed，1 跳与人物卡不再带出；墓碑语义不复活）
+//        R-05/G-01 修复：按「精确的人/节点」（边的 to 或唯一亲属叫法）命中，不再拿合并别名里的泛称
+//        （同事/老板/朋友…）去匹配文本——否则删「和同事开会」会把该叫法下所有人的关系边全部抑制。
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {persistStateAtomic} from './feedback.js';
-import {personEntities, kinKey} from './memory/personEntity.js';
+import {personEntities, kinKey, UNIQUE_KIN, KIN_SYNONYMS} from './memory/personEntity.js';
 
 export const RELATION_KINDS = ['fact', 'intent', 'dynamic'];
 export const RELATION_DEPTHS = ['core', 'peripheral', 'stranger'];
@@ -35,6 +37,9 @@ export const RELATION_STATUS = ['active', 'superseded', 'ended', 'suppressed'];
 export const SPOUSE_KIN = new Set(['老婆', '老公', '媳妇', '丈夫', '妻子', '爱人', '对象', '男朋友', '女朋友', '男友', '女友', '伴侣']);
 // 跳槽后应转「前同事」的关系叫法（ended，不再当现任同事）。
 export const COLLEAGUE_LABEL_RE = /同事|同僚/;
+// R-05/G-01：可用于「精确删人」的亲属叫法（唯一称谓 + 同义叫法）。同事/老板/朋友这类泛称
+// 永远不能作为删除联动的匹配键——它们是对一类人的称呼，不是某一个人的标识。
+const PERSON_APPELLATIONS = new Set([...UNIQUE_KIN, ...KIN_SYNONYMS.flat()]);
 const LABEL_MAX = 20;
 const LABEL_HISTORY_MAX = 10;
 const STATUS_HISTORY_MAX = 10;
@@ -104,6 +109,28 @@ export function spouseKinOf(edge) {
   if (!label) return '';
   const key = kinKey(label);
   return SPOUSE_KIN.has(key) || SPOUSE_KIN.has(label) ? key : '';
+}
+// R-05②「同义叫法不算换伴侣」：若一个节点的名字本身就是配偶叫法（媳妇/老婆/妻子/丈夫…），
+// 它只是「我老婆」的另一种说法，无法据此认定换了人。返回归一键（如 媳妇→老婆），否则 ''。
+export function spouseAppellationKey(value) {
+  const text = String(value == null ? '' : value).trim();
+  if (!text) return '';
+  const key = kinKey(text);
+  return SPOUSE_KIN.has(key) ? key : '';
+}
+const isSpouseAppellation = (value, kin) => !!kin && spouseAppellationKey(value) === kin;
+// R-05②「同义互认」：把新叫法合并到已有的具名现任边上（只换叫法、加证据，不新建、不 supersede 旧边）。
+function mergeSpouseAppellation(target, incomingLabel, inc, at) {
+  backfillTemporal(target, at);
+  target.strength = round((Number(target.strength) || 0) + inc);
+  target.updatedAt = Number.isFinite(at) ? Math.max(Number(target.updatedAt) || 0, at) : Date.now();
+  if (incomingLabel && target.label !== incomingLabel) {
+    if (target.label) {
+      target.labelHistory = [...(Array.isArray(target.labelHistory) ? target.labelHistory : []), { label: target.label, at: target.updatedAt }].slice(-LABEL_HISTORY_MAX);
+    }
+    target.label = incomingLabel;
+  }
+  return target;
 }
 function pushStatusHistory(edge, status, at, reason, extra = {}) {
   const row = { status, at: Number.isFinite(at) ? at : undefined, ...(reason ? { reason } : {}), ...extra };
@@ -225,6 +252,7 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
       if (!validEdgeInput(b)) return fail('invalid_input', 'invalid relation edge (from/to/kind/depth required)');
       const inc = b.strength !== undefined ? b.strength : 1;
       const stamp = now();
+      const incomingLabel = b.label ? b.label.trim() : '';
       return transaction(s => {
         const from = normalizeNode(b.from), to = normalizeNode(b.to);
         const old = s.edges.find(e => e.actor === actor && sameEdge(e, { ...b, from, to }));
@@ -263,20 +291,34 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         const updatedAt = Number.isFinite(b.updatedAt) ? b.updatedAt : stamp;
         // validFrom = 显式事件时间 > 消息时间(at) > 首次观察时间；明确与 updatedAt 分开（G-06）。
         const validFrom = Number.isFinite(b.validFrom) ? b.validFrom : (Number.isFinite(b.at) ? b.at : stamp);
+        const kin = spouseKinOf({ label: incomingLabel });
+        // R-05②「同义叫法不算换伴侣」：这次说的只是「我媳妇/我老婆」这类叫法，且已有具名现任
+        // （王丽=老婆）时 → 同义互认：把新叫法合并到旧边（label/labelHistory + 证据），不新建、不 supersede。
+        if (kin && isSpouseAppellation(to, kin)) {
+          const partners = s.edges.filter((e) => e.actor === actor && statusOf(e) === 'active' &&
+            e.to !== to && spouseKinOf(e) === kin && !isSpouseAppellation(e.to, kin));
+          if (partners.length) {
+            const target = partners.sort((a, b2) => (Number(b2.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
+            mergeSpouseAppellation(target, incomingLabel, inc, updatedAt);
+            return { ok: true, edge: { ...target }, created: false, revived: false, merged: true, samePerson: true };
+          }
+        }
         const edge = {
           id: 'rel-' + randomUUID(), actor, from, to, kind: b.kind, depth: b.depth, strength: round(inc),
           createdAt: stamp, updatedAt, origin, validFrom, validTo: Number.isFinite(b.validTo) ? b.validTo : null, status: 'active',
-          ...(b.label ? { label: b.label.trim() } : {}),
+          ...(incomingLabel ? { label: incomingLabel } : {}),
         };
         s.edges.push(edge);
         // 换伴侣：新的唯一配偶称谓建立时，旧的同类关系 superseded（保留旧边 + 指向新边，历史可查）。
-        const kin = spouseKinOf(edge);
+        // 同义互认：任一边的 to 只是配偶叫法节点（媳妇/老婆/妻子…）时不认定换人——
+        // 「王丽(老婆) → 媳妇(媳妇)」是同一人的另一种叫法，不是新伴侣。
         const superseded = [];
         if (kin) {
           for (const other of s.edges) {
             if (other === edge || other.actor !== actor) continue;
             if (statusOf(other) !== 'active' || other.to === to) continue;
             if (spouseKinOf(other) !== kin) continue;
+            if (isSpouseAppellation(to, kin) || isSpouseAppellation(other.to, kin)) continue;
             markSuperseded(other, edge.id, stamp);
             superseded.push(other.id);
           }
@@ -327,7 +369,9 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         return { ok: true, changed: ended > 0, ended, ids };
       });
     },
-    // ④ 删事实/转禁忌：按事实文本里出现的人（名字/叫法/唯一称谓）把其全部关系边标 suppressed（墓碑，不复活）。
+    // ④ 删事实/转禁忌：按事实文本里出现的「精确的人/节点」把其关系边标 suppressed（墓碑，不复活）。
+    // R-05/G-01：匹配键只认边的 to（节点名）或唯一亲属叫法（老婆/媳妇…），不再用合并别名里的泛称
+    // （同事/老板/朋友…）——否则删「今天和同事开了个会」会把该叫法下所有人的关系边全部抑制。
     suppressForText(actor, text, { at = now(), reason = 'fact_deleted' } = {}) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       const body = String(text == null ? '' : text);
@@ -337,15 +381,25 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
       const stamp = Number.isFinite(at) ? at : now();
       const mine = snap.state.edges.filter((e) => e.actor === actor && statusOf(e) !== 'suppressed');
       if (!mine.length) return { ok: true, changed: false, suppressed: [], ids: [] };
+      const edgeById = new Map(mine.map((e) => [e.id, e]));
       const ids = new Set();
       const entities = [];
+      // 命中规则（精确到人/节点）：边的 to 出现在文本里，或边的 label 是唯一亲属叫法且出现在文本里。
+      // 命中后仍按「人」整组抑制（换伴侣/同人合并后要一起消失，与删事实的数据一致性口径一致）。
+      const edgeHits = (edge) => {
+        if (!edge) return false;
+        const node = String(edge.to || '');
+        if (node && body.includes(node)) return true;
+        const label = String(edge.label || '').trim();
+        return !!label && PERSON_APPELLATIONS.has(label) && body.includes(label);
+      };
       for (const entity of personEntities(mine, actor)) {
-        const names = [entity.name, ...(entity.aliases || [])].filter((n) => typeof n === 'string' && n.length >= 1);
-        if (!names.some((n) => body.includes(n))) continue;
+        const memberEdges = (entity.edgeIds || []).map((id) => edgeById.get(id)).filter(Boolean);
+        if (!memberEdges.some(edgeHits)) continue;
         entities.push(entity.name);
         for (const id of entity.edgeIds || []) ids.add(id);
       }
-      // 兜底：文本直接含某条边的 to（非本人起点的主题/地点边也覆盖）。
+      // 兜底：不在「我→人」并查集里的边（手建主题/地点、from 不是本人）只按自己的 to 精确命中。
       for (const edge of mine) {
         if (edge.to && body.includes(String(edge.to))) ids.add(edge.id);
       }
@@ -374,11 +428,15 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         spouseGroups.get(kin).push(e);
       }
       const superseded = [];
-      for (const list of spouseGroups.values()) {
+      for (const [kin, list] of spouseGroups) {
         if (list.length < 2) continue;
-        list.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0) || (Number(b.strength) || 0) - (Number(a.strength) || 0));
-        const keeper = list[0];
-        for (const e of list.slice(1)) superseded.push({ id: e.id, by: keeper.id });
+        // R-05② 同义互认：只有「具名的不同人」（王丽 / 李婷）才算换伴侣；
+        // 叫法节点（媳妇/老婆/妻子…）是同一现任的另一种称呼，不能在该人的边之间去重。
+        const named = list.filter((e) => !isSpouseAppellation(e.to, kin));
+        if (named.length < 2) continue;
+        named.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0) || (Number(b.strength) || 0) - (Number(a.strength) || 0));
+        const keeper = named[0];
+        for (const e of named.slice(1)) superseded.push({ id: e.id, by: keeper.id });
       }
       if (!expired.length && !superseded.length) return { ok: true, changed: false, ended: 0, superseded: 0 };
       return transaction(s => {
