@@ -36,7 +36,7 @@ test('角色收敛为 4 个：旧名作别名 = 角色的任务；任务默认�
   assert.equal(p.role, 'memory_steward'); assert.equal(p.task, 'profile'); assert.equal(p.timeoutMs, 120000); assert.equal(p.thinking, true);
   assert.deepEqual(roleConfig('memory_steward.profile', {}), p);
   assert.equal(roleConfig('proactive_judge', {}).role, 'chat'); assert.equal(roleConfig('proactive_judge', {}).usage, 'system_reminder');
-  assert.equal(roleConfig('proactive_judge', {}).stage, 'planned');
+  assert.equal(roleConfig('proactive_judge', {}).stage, 'observing'); // A2 已实现+测评过关，观察期只记录
   const ex = roleConfig('memory_steward', {}, { task: 'extract' });
   assert.equal(ex.usage, 'memory_updates'); assert.equal(ex.timeoutMs, 20000);
   // 角色级覆盖不连带改任务的专门默认；任务级（新键或旧别名）总生效

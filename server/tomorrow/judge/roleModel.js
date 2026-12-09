@@ -6,7 +6,8 @@
 // 旧角色名（memory_extract / profile_writer / proactive_judge）作别名保留 = 对应角色的对应任务，旧配置照样生效。
 // 覆盖方式：TOMORROW_ROLE_MODELS（JSON）：按角色 {"memory_steward":{...}}，或按任务 {"memory_steward.extract":{...}}（旧别名同任务级）。
 // 选型（evals/agents/）：记忆管家 flash+思考 复核 24/24、危险错误 0；抽取见 run-extract-eval.mjs 与 §8。
-// 默认一律 flash+思考；某个角色/任务只有在自己的测评里证明别的配置更好才换。规划中（stage=planned）的角色未测评、任何代码不得调用。
+// 默认一律 flash+思考；某个角色/任务只有在自己的测评里证明别的配置更好才换。
+// stage 语义：live=已测评+常态可用；observing=已测评+正在观察期（只记录不动作，如 A2 影子/A4 检查员）；planned=未测评、任何代码不得调用。
 // 供应商接口（用户决定：先留接口不接）：只有 deepseek 可用；其它 provider 明确返回 provider_not_configured，不静默回落。
 import { complete } from './modelAccess.js';
 
@@ -16,7 +17,7 @@ export const ROLES = Object.freeze({
   chat: { label: '主控', provider: 'deepseek', model: null, thinking: null, effort: null, timeoutMs: null, usage: 'tasks', stage: 'live',
     tasks: {
       reply: { label: '对话回复' },
-      proactive: { label: '主动开口', usage: 'system_reminder', stage: 'planned', timeoutMs: 60000 },
+      proactive: { label: '主动开口', usage: 'system_reminder', stage: 'observing', timeoutMs: 60000 },
       content: { label: '卡片与洞察', usage: 'chat_runs' },
     } },
   memory_steward: { label: '记忆管家', ...FLASH_THINK, timeoutMs: 90000, usage: 'memory_updates', stage: 'live',
@@ -29,7 +30,7 @@ export const ROLES = Object.freeze({
     } },
   // 任务执行者（12-08 run-task-agent-eval，6 题 k=2 两轮 + k=1）：flash+思考 与 flash 不思考 都 12/12，差别在误差内 → 按规则留默认 flash+思考
   task_agent: { label: '任务执行者', ...FLASH_THINK, timeoutMs: 600000, usage: 'tasks', stage: 'live', tasks: { run: { label: '执行' } } },
-  verifier: { label: '检查员', ...FLASH_THINK, timeoutMs: 60000, usage: 'tasks', stage: 'planned', mode: 'log', tasks: { check: { label: '抽查' } } },
+  verifier: { label: '检查员', ...FLASH_THINK, timeoutMs: 60000, usage: 'tasks', stage: 'observing', mode: 'log', tasks: { check: { label: '抽查' } } },
 });
 
 // 旧角色名 → [角色, 任务]

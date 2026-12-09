@@ -1459,7 +1459,7 @@
     "file": "server/tomorrow/judge/roleModel.js",
     "layer": 2,
     "responsibility": "P0 角色登记表：按角色（前台/记忆管家/画像/任务/主动判断/检查员）选模型、思考档、超时、计量类别；供应商接口只留口（非 deepseek 明确失败）",
-    "evidenceLine": 15,
+    "evidenceLine": 16,
     "evidence": "export const ROLES = Object.freeze({"
   },
   {
