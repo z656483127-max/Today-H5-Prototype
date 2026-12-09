@@ -56,3 +56,25 @@
 
 - ✅ DSH 已把 `TOMORROW_MEMORY_AUTO_COMMIT=1` 纳入受管开关清单（6b6d72c，29 键），下次部署重启即生效。
 - 推送还在只记录不发的观察期（`PUSH_JUDGE_DRYRUN=1`）；主动开口影子数据 12-15 后评估。
+
+## 六、和 DSH《新前端 UI 设计规范》（UI-DESIGN-SPEC-20261209，670b4e5）对照
+
+方向一致：
+- 「傻瓜式、参考 Today 逻辑不照抄」；
+- 5 页结构；
+- 记忆改自动记 + 可撤；
+- 零开发用语；
+- 验收看 3 步内能否完成，不看像不像截图。
+
+以下 6 处要在开工前改掉或定下：
+
+| # | 规范里写的 | 实查 | 建议 |
+|---|---|---|---|
+| 1 | 模板选 shadcn/ui、ai-elements、TanStack Table、dnd-kit、React Flow、Tremor | 都不在依赖里。shadcn 组件还会连带 @radix-ui 等一串包，违反「零新依赖」的规矩 | 第 1、2 波只用现有 Tailwind 4 + lucide + 手写组件（`components/ui.jsx` 已有底子）。要加依赖的，单独提出来请用户批 |
+| 2 | 记忆页接口 `/api/tomorrow/memories/overview` | 不存在。旧的 `/api/memories/overview` 是全局表、没有账号归属，账号模式下中间件直接 404（`LEGACY_GLOBAL_APIS`） | 用 `/api/tomorrow/memory`、`/memory/summary`（我对你的了解）、`/memory/superseded`（已过时）、`/memory/files`、`/diaries` |
+| 3 | 我的页接口 `/api/tomorrow/feature-flags`、`/api/auth/*` | `/api/feature-flags` 也是全局遗留接口，账号模式 404 | 开关状态别给用户看；账号相关走 `/api/tomorrow/authn/*` |
+| 4 | 「tomorrowClient.js 直接 import」 | 见二·1：线上写请求全部 403 | 新写一个客户端（cookie / 演示 token 两种 + x-requested-with + SSE），把旧的解析逻辑搬进去 |
+| 5 | 任务页只写了用户待办 | 后台任务（进度步骤、停止、「等你回答」的问题与选项）后端已上线，规范里没有入口 | 任务页加「后台在办」一段：进度一行、停止按钮、等回答时直接在卡上选 |
+| 6 | 默认进「今天」还是「对话」 | 待定 | 交用户拍板（并入四·1、四·2 一起定） |
+
+另：规范第十节「明天内测用轻量化旧 H5」（收入口、记忆改自动、卡片一次一个、清开发用语）是 DSH 线，和新前端并行。其中「记忆自动」后端开关已在受管清单里，旧 H5 现有的「记忆已更新」回执能直接用；只需把待确认区改成只显示「我猜的」，并去掉记忆页标签上的红点。
