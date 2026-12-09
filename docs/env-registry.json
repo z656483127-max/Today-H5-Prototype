@@ -1084,7 +1084,7 @@
       "name": "TOMORROW_PROACTIVE_SHADOW_DAILY_RUNS",
       "category": "tuning",
       "default": null,
-      "description": "主动开口影子每日每账号准入次数上限（默认 48；A5 预算闸 proactive.shadow 用，超额 → 内核 skipped:budget，少一条影子日志）",
+      "description": "主动开口影子每日每账号真判次数上限（默认 48；2026-12-09 AG-01 起按真判计次：no_signal/unchanged/busy 等不调模型的准入不扣次，准入尝试另记 admissions；A5 预算闸 proactive.shadow 用，超额 → 内核 skipped:budget，少一条影子日志）",
       "documented": true
     },
     {

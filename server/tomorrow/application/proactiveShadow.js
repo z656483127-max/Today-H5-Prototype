@@ -1,11 +1,16 @@
 // 主控主动开口·影子编排（cc 2026-12-08，ENGINEERING-LIST A2）【L4】
 // 推送巡检每人一轮之后（规则已判、已按规则发或不发），在内核 proactive.shadow 作业里让主控模型也判一次，
 // 只把「模型怎么判 vs 规则实际怎么做」写进影子日志，不发送、不改任何用户数据。开关 TOMORROW_PROACTIVE_SHADOW=1（默认关）。
+// 2026-12-09 审计修（AG-01/AG-03）：
+//   · 预算按「真判」计次：内核准入只预检（不扣次数），no_signal/unchanged/busy 不调模型的快速跳过不耗预算；
+//     确认真要调模型（judgeProactive）前调 consumeJobRun 计 1 次；
+//   · 读输入不写用户数据：agentTaskContextText 走只读列表，不再顺带触发断点兜底 sweep（不写 agent-tasks.json、不发中断消息）。
 import { runJob } from '../kernel/scheduler.js';
 import { listTasks } from './tasks.js';
 import { agentTaskContextText } from './agentTasks.js';
 import { createMessageStore } from '../messageStore.js';
 import { judgeProactive, appendShadowLog } from '../readModels/proactiveShadow.js';
+import { consumeJobRun } from '../budget/agentTaskBudget.js';
 
 export const proactiveShadowEnabled = (env = process.env) => env.TOMORROW_PROACTIVE_SHADOW === '1';
 const OPEN = /queued|pending|open|todo|scheduled|active/;
@@ -59,6 +64,12 @@ export function shadowAfterTick(actor, ruleResult, { env = process.env, deps = {
     const inputs = shadowInputs(actor, { now, ...deps.inputs });
     const skip = shadowSkipReason(actor, inputs, ruleSummary(ruleResult), now, deps.seen);
     if (skip) return { ok: true, skipped: skip };
+    // AG-01：只有确实要调模型做这一次影子判定，才计 1 次影子预算（no_signal/unchanged/busy 已在上方/内核层跳过，不扣）。
+    const charged = consumeJobRun({ kind: 'proactive.shadow', actor, env, now });
+    if (!charged.ok) {
+      const { persist: _persist, ...reason } = charged; // persist 只给预算账内部用，不外泄
+      return { ok: false, code: 'budget_exhausted', skipped: 'budget', budget: reason };
+    }
     const j = await judgeProactive(inputs, { env, complete: deps.complete, now, signal });
     const entry = { actor, at: new Date(now).toISOString(), rule: ruleSummary(ruleResult), model: j.ok ? j.decision : null, error: j.ok ? null : j.code, tokens: j.tokens || 0 };
     appendShadowLog(entry, deps.filePath ? { filePath: deps.filePath } : {});

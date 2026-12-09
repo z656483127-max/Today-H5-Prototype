@@ -110,6 +110,12 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       sweep(actor);
       return store.list({ actor, limit });
     },
+    // 只读列表（AG-03，2026-12-09）：读路径不写——不跑断点兜底 sweep，因而不会改 agent-tasks.json、
+    // 也不会给用户发「任务中断」消息。影子/导出/主控上下文这类「读输入」必须走这里；
+    // 交互列表（页面 GET / 主控工具 / 派活前）仍走 list，保留既有中断补投。
+    listReadOnly({ actor, limit = 10 } = {}) {
+      return store.list({ actor, limit });
+    },
     get({ actor, taskId } = {}) { return store.get({ actor, taskId }); },
     message({ actor, taskId, name, text } = {}) {
       const found = resolve(actor, { taskId, name });
@@ -146,9 +152,12 @@ export function agentTaskBudgetSnapshot({ actor, env = process.env } = {}) {
 }
 
 // 主控上下文用：在跑的 + 最近 24 小时结束的（简短）
+// 只读（AG-03，2026-12-09）：走 listReadOnly，不触发断点兜底 sweep——读输入不得写 agent-tasks.json / 发中断消息。
 export function agentTaskContextText(actor, { service = agentTaskService(), nowMs = Date.now() } = {}) {
   if (!service.enabled()) return '';
-  const list = service.list({ actor, limit: 10 });
+  const list = typeof service.listReadOnly === 'function'
+    ? service.listReadOnly({ actor, limit: 10 })
+    : service.list({ actor, limit: 10 });
   if (!list.ok) return '';
   const recent = list.items.filter((t) => ACTIVE_STATUSES.includes(t.status) || nowMs - Date.parse(t.finishedAt || t.updatedAt) < 24 * 3600 * 1000).slice(0, 5);
   if (!recent.length) return '';
