@@ -65,7 +65,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>(function(){ try { if (localStorage.getItem('tm-lite') !== '0') document.documentElement.classList.add('lite'); } catch (e) { document.documentElement.classList.add('lite'); } })();</script><link rel="stylesheet" href="/tomorrow-lite.css"><!-- 傻瓜版收口（12-10）：见 tomorrow-lite.css -->
+<script>document.documentElement.classList.add('lite'); try { localStorage.removeItem('tm-lite'); } catch (e) {}</script><link rel="stylesheet" href="/tomorrow-lite.css"><!-- 正式版布局（v4）：只有这一套，旧的全量排布开关已移除；见 tomorrow-lite.css -->
 <script src="./card-v2-renderer.js"></script><script src="./relation-label-ui.js"></script>
     <script>
 /* 首屏先定深浅：读已保存的模式选择（跟随系统 / 浅色 / 深色，存 tomorrow.v1 的 appearanceMode），

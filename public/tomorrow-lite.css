@@ -40,12 +40,6 @@ html.lite .draft-card:has(.plan-yes) .plan-status{display:none !important}
   color:var(--color-ink-2);font-size:14px;border-radius:var(--radius-full);border:1px dashed var(--color-line)}
 .v4-more > summary::-webkit-details-marker{display:none}
 .v4-more[open] > summary{margin-bottom:12px}
-/* 首次引导 */
-.v4-onb{margin:12px 4px 16px;padding:16px;border-radius:18px;background:var(--color-fill);}
-.v4-onb-t{margin:0 0 4px;font-weight:600;font-size:16px}
-.v4-onb-s{margin:0 0 12px;color:var(--color-ink-2);font-size:14px;line-height:1.6}
-.v4-onb-chips{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.v4-onb-chips .chip{white-space:normal;text-align:left;height:auto;padding:10px 14px;line-height:1.4}
 /* 每天的记录 */
 .v4-diary{margin-top:18px}
 .v4-diary-empty{color:var(--color-ink-2);font-size:14px;padding:14px 16px}
@@ -122,7 +116,6 @@ html.lite #page-today.v4-quick-on #todayBatchesEmpty{display:none !important}
 /* 深色：v4 新增块跟随主题 */
 html[data-effective="dark"] .v4-sheet{background:#1C1C1E}
 html[data-effective="dark"] .v4-q{background:#1C1C1E}
-html[data-effective="dark"] .v4-onb{background:#2C2C2E}
 /* 后台任务进度条（输入框上方） */
 .v4-agent{display:flex;align-items:center;gap:10px;margin:0 16px 8px;padding:10px 14px;border-radius:16px;background:var(--color-fill);font-size:14px;line-height:1.4}
 .v4-agent[hidden]{display:none}
