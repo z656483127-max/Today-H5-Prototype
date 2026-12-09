@@ -250,7 +250,9 @@ export async function decidePlanOf({ sessionToken = '', cookie = '', runId, draf
 async function chatStream({ sessionToken, text, onDelta, onEvent, signal }) {
   // 语音实时性优先：关思考（thinking:false），首字延迟从数秒降到百毫秒级（部署版补丁回灌）。
   // noTools:true 与文字聊天默认一致；任务/文档意图由服务端 routeIntent（与输入框同一判断）强制开工具。
-  const body = j({ text, noTools: true, thinking: false });
+  // R-01 配套（事件层 P1）：桥的每一轮都是语音转写 → 显式 inputChannel:"voice"，
+  // 事件层记 channel=voice（否则 A9/日状态把它们当文字聊天）。
+  const body = j({ text, noTools: true, thinking: false, inputChannel: 'voice' });
   const res = await fetch(MAIN_API + '/api/chat', { method: 'POST', headers: mainHeaders({ sessionToken }), body, signal });
   if (!res.ok || !res.body) throw new Error('chat HTTP ' + res.status);
   const reader = res.body.getReader();

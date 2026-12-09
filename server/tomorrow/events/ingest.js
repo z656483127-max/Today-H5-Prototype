@@ -1,6 +1,6 @@
 // Capture source facts and let the event admission service classify and persist them.
 import { submitEventSource } from '../judge/eventIntake.js';
-import { calendarSourceOf, chatSourceOf, memorySourceOf, memoryVersionSourceOf, planSourceOf, voiceSourceOf } from '../judge/eventSource.js';
+import { calendarSourceOf, memorySourceOf, memoryVersionSourceOf, planSourceOf } from '../judge/eventSource.js';
 
 export function recordPlanConfirmed(input) {
   return submitEventSource(planSourceOf(input));
@@ -49,12 +49,7 @@ export function recordGraphHopEvents({ actor, trace }) {
   return submitEventSource({ actor, channel: 'system', text });
 }
 
-// P0-1 信息入口生产者：聊天/语音轮次原文进事件层（channel=chat|voice，带 turn 锚点与轮级幂等键）。
-// 此前 record.js 的候选通道声明了 chat/voice，但生产侧没有写入者 → 事件层对这两类信息完全不可见。
-export function recordChatTurn(input) {
-  return submitEventSource(chatSourceOf(input));
-}
-
-export function recordVoiceTurn(input) {
-  return submitEventSource(voiceSourceOf(input));
-}
+// R-07（事件层 P1 清理，2026-12-09）：这里曾重复导出 recordChatTurn/recordVoiceTurn（158 分支的
+// ingest 版实现），与生产实际使用的 store/eventCommands.js 同名同形，属于合并残留的死代码。
+// 聊天/语音轮事件唯一入口 = application/chat.js → store/eventCommands.recordChatTurn/recordVoiceTurn；
+// 勿再在 ingest 里新增第二套（否则会出现第三种写法和第二行事件）。

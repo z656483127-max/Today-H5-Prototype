@@ -84,11 +84,13 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
   }
 }
 
-// P2 聊天/语音原文 → 事件层（infoflow「采集→判断」P0-1，agent-163 2026-12-09）：
-// 审计实测全历史 chat/voice channel 0 条——recordEvent 本身支持这两个 channel（含情绪/身体状态投影、
-// candidateEvent 派生），但没有任何生产者。本函数是唯一生产入口：聊天消息/语音笔记确认保存后 best-effort 调用。
-// sourceKey 绑定「会话+消息号」/「语音笔记 id」，同一原文重试/重放幂等（同 eventId 不重复插行）；
-// 写失败不阻断聊天（返回 {ok:false}，调用方忽略）。
+// 已确认语音笔记的转写 → 事件层（163 版实现，保留给语音笔记入口 application/voiceNotes.js）。
+// @deprecated 聊天轮：不要再用本函数写聊天/实时语音轮事件（R-01 双写根因）。聊天轮唯一入口是
+// application/chat.js → store/eventCommands.recordChatTurn/recordVoiceTurn（158 主链，带 T1-T9 标签、
+// anchor 锚点、行为/日状态投影、候选管线接线）。本函数仅保留给已确认语音笔记（voice-note id 幂等）。
+// 两套并存的后果是同一句话两行、sourceKey 不同：chat|<conv>|<turnId>|user（158）与
+// utterance:chat:<conv>:<messageId>（本函数）；历史存量仍会被 retireChatTurnEvents 两代一起墓碑。
+// sourceKey 绑定消息号/语音笔记 id，同一原文重试/重放幂等（同 eventId 不重复插行）；写失败不阻断入口。
 export function recordUtteranceEvent({ actor, channel = 'chat', text, messageId, conversationId = null, occurredAt } = {}) {
   const ch = channel === 'voice' ? 'voice' : 'chat';
   if (typeof actor !== 'string' || !actor.trim() || typeof text !== 'string' || !text.trim()
@@ -117,17 +119,27 @@ export function recordFeedbackEvent({ actor, feedbackId, allowReplay = true, ...
     recordEvent({ ...event, actor, channel:'feedback', sourceKey, project:[{target:'judgment', targetId:feedbackId}] }));
 }
 
-// 「删除原话」同步事件层（P0-1 配套）：聊天/语音事件带原文，消息被就地墓碑后事件正文也必须可删。
+// 「删除原话」同步事件层（P0-1 配套 / R-02 修正）：聊天/语音事件带原文，消息被就地墓碑后事件正文也必须可删。
 // 事件 id 由轮级 sourceKey 确定性派生，这里无需扫表即可精确墓碑该轮（id 不存在时幂等无操作）。
+//
+// R-02（事件层 P1，2026-12-09）：事件层存在两代 sourceKey 形状，删除原话必须两代一起墓碑——
+//   158 主链（现行）：chatTurnSourceKey = chat|<conv>|<turnId>|user；voiceTurnSourceKey = voice|<conv>|<turnId>|user
+//   163 旧写入器（已从 chat/turn.js 移除，但线上存量仍在）：utterance:chat:<conv>:<messageId> / utterance:voice:<conv>:<messageId>
+// 旧实现只按 158 两键删除，163 的 utterance: 行原文继续留在事件层（线上 136 轮双写 → 删原话后仍可读回全文，
+// 隐私承诺不成立）。这里把 163 形状也纳入确定性删除，存量与新写都能清干净。
 export function retireChatTurnEvents({ actor, conversationId, messageId } = {}) {
   if (!actor || typeof messageId !== 'string') return { ok: false, error: 'actor/messageId required' };
   const turnId = messageId.startsWith('user-') ? messageId.slice('user-'.length) : null;
   if (!turnId) return { ok: true, removed: [] };
+  const convPrefix = conversationId ? String(conversationId) + ':' : '';
   const removed = [];
   for (const sourceKey of [
     chatTurnSourceKey({ conversationId, turnId, role: 'user' }),
     voiceTurnSourceKey({ conversationId, turnId }),
+    'utterance:chat:' + convPrefix + messageId,
+    'utterance:voice:' + convPrefix + messageId,
   ]) {
+    if (!sourceKey) continue;
     const eventId = eventIdOf(actor, sourceKey);
     const result = deleteEvent({ actor, eventId, reason: 'user_forgot_raw' });
     if (result.ok) removed.push(eventId);

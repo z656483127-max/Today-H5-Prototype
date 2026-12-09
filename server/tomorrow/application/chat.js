@@ -13,6 +13,13 @@ import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
 // 事件层此前完全看不到聊天/语音，A9 行为标签、T1-T9 维度、照见与日状态自述都缺最大信息源。
 // 观察属于旁路：写失败只少一条事件，绝不阻断对话；同一轮重放由 sourceKey 幂等。
+//
+// R-01（事件层 P1 唯一主链）：本函数是 /api/chat 每一轮**唯一**的事件写入点——
+//   application(L4) → store/eventCommands.recordChatTurn/recordVoiceTurn(L3) → judge/eventSource 判型
+//   → events/record.recordEvent（T1-T9 标签、anchor 锚点、行为标签、日状态投影、候选管线）。
+// 163 版在 chat/turn.js::openChatTurn 里的 events/record.recordUtteranceEvent 是第二套实现，已删除；
+// 两套并存时同一句话会写 2 行（chat|conv|turn|user 与 utterance:chat:…，线上 136 轮 = 272 条）。
+// 语音轮标记从 /api/chat 的 body.inputChannel 进（voice-bridge/H5 传），不是 body.channel。
 function observeUserTurn(input, turn) {
   try {
     const source = {
@@ -23,7 +30,7 @@ function observeUserTurn(input, turn) {
       text: turn.text,
       occurredAt: turn.user && turn.user.ts,
     };
-    if (input && input.channel === 'voice') recordVoiceTurn(source);
+    if (input && input.inputChannel === 'voice') recordVoiceTurn(source);
     else recordChatTurn(source);
   } catch { /* 事件观察失败不影响聊天主链 */ }
 }

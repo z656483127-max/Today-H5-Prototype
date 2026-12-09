@@ -30,8 +30,12 @@ export function recordMemoryVersion(input) {
   return commitEventDecision(decideEventSource(memoryVersionSourceOf(input)));
 }
 
-// P0-1：信息入口（聊天/语音原文）事件生产者。与 memory/系统事件的写法一致：
-// decideEventSource 判型 → recordEvent 持久化；sourceKey 由会话轮/语音笔记派生，重放幂等。
+// R-01（事件层 P1 唯一主链，2026-12-09）：聊天/语音轮原文事件的**唯一**生产入口。
+//   application/chat.js beginChat → recordChatTurn/recordVoiceTurn → decideEventSource 判型 → recordEvent。
+// 163 分支曾在 chat/turn.js::openChatTurn 里另写一套（events/record.recordUtteranceEvent，sourceKey
+// utterance:chat:…），与这里的 chat|<conv>|<turnId>|user 不同键 → 同一句话写两行（线上 136 轮 = 272 条）；
+// 该第二套已删除，并删掉 events/ingest.js 里的同名重复定义（R-07）。勿再新增第二套写入器。
+// sourceKey 由会话轮/语音笔记派生，重放幂等；事件带 T1-T9 标签、anchor 锚点与行为/日状态投影。
 export function recordChatTurn(input) {
   return commitEventDecision(decideEventSource(chatSourceOf(input)));
 }

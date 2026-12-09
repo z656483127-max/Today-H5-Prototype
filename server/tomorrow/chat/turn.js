@@ -6,7 +6,6 @@ import { generateReply, historyCharCap, modelCopyOfReply } from './reply.js';
 import { buildEarlierDigest, DIGEST_SOURCE_LIMIT } from './digest.js';
 import { annotateRelativeDays } from '../relativeDayNote.js';
 import { isTaskOp } from '../memory/episodes.js';
-import { recordUtteranceEvent } from '../events/record.js';
 
 const activeTurns = new Set();
 
@@ -52,7 +51,7 @@ function countTokens(actor, model, usage) {
   } catch { /* Token statistics are best effort. */ }
 }
 
-export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal, inputChannel = 'chat' }) {
+export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal }) {
   const fail = (code, message, status) => ({ ok: false, code, message, status });
   if (!validMessageKey(conversationId)) return fail('messages.invalid_input', '会话编号不合法', 400);
   if (signal.aborted) return fail('chat.cancelled', '请求已取消', 409);
@@ -63,18 +62,10 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const scope = { actor, conversationId };
   const user = store.append({ ...scope, id: 'user-' + turnId, role: 'user', text });
   if (!user.ok) return fail(user.code, user.message, user.code === 'messages.conflict' ? 409 : 503);
-  // P2（infoflow 采集判断 P0-1）：聊天/语音原文进事件层，供行为标签/维度/画像消费。
-  // best-effort：事件层不可用（sqlite 缺失/锁忙）不阻断对话；同一消息号重放由 sourceKey 幂等。
-  try {
-    recordUtteranceEvent({
-      actor,
-      channel: inputChannel === 'voice' ? 'voice' : 'chat',
-      text: user.item.text,
-      messageId: user.item.id,
-      conversationId,
-      occurredAt: user.item.ts,
-    });
-  } catch { /* 事件层不可用不阻断聊天 */ }
+  // R-01（事件层 P1）：聊天/语音原文事件不由本函数写。唯一生产入口是 application/chat.js
+  // beginChat → store/eventCommands.recordChatTurn/recordVoiceTurn（158 主链，含完整 T1-T9 标签与
+  // 会话轮锚点、启用候选管线时按轮派生候选）。这里不再调用 events/record.recordUtteranceEvent：
+  // 两套 sourceKey（chat|conv|turn|user vs utterance:chat:…）会给同一句话写两行（线上 136 轮 = 272 条）。
 
   const assistantId = 'assistant-' + turnId;
   const seq = user.item.seq;

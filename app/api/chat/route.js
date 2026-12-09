@@ -27,7 +27,12 @@ export async function POST(req) {
   const failure = (code, message, status) => Response.json(
     { ok: false, object: 'error', code, message }, { status, headers: session.headers },
   );
-  const { text, turnId, conversationId, noTools, thinking, inputChannel } = parsed.body;
+  const { text, turnId, conversationId, noTools, thinking } = parsed.body;
+  // R-01 配套（事件层 P1，2026-12-09）：语音轮标记字段合并后口径分叉——H5 实时语音
+  // （public/tomorrow.html 的 apiStream 调用）传的是 legacy `channel:"voice"`，163 版把 API 名改成
+  // `inputChannel:"voice"`；6-agent 合并时 route 只读 inputChannel → H5 的语音标记被丢掉，语音轮被记成 chat。
+  // 这里两种名字都认（加性、非法值一律 chat，旧客户端零影响），保证事件层 channel=voice 真正可达。
+  const sourceChannel = parsed.body.inputChannel === 'voice' || parsed.body.channel === 'voice' ? 'voice' : 'chat';
   if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
     return failure('demo.invalid_input', 'text 需为1–2000字的非空文本', 400);
   }
@@ -196,7 +201,7 @@ export async function POST(req) {
       }
     },
   };
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: inputChannel === 'voice' ? 'voice' : 'chat' }, toolContext);
+  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: sourceChannel }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
   //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的

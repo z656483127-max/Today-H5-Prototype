@@ -629,7 +629,7 @@
     "server/tomorrow/chat-memory-injection.test.mjs": "6295e8020b121f2e801b1b3b4eec8f85c9b640cb3aa9cc0406639ffb8d1195b5",
     "server/tomorrow/chat-task-change.test.mjs": "2ddecdae061f80fc740284c26028d3744c21f09f9cf96ab978b5521308378924",
     "server/tomorrow/chat-tool-loop.test.mjs": "c43dab89af474dfafaba15dd243367746290bf15f6a2af6afec6ef2a7ad6b377",
-    "server/tomorrow/chat-voice-events.test.mjs": "8e96914b45343b38ab774a279d5a335cfdc6423c2774663bbcfde519033aba81",
+    "server/tomorrow/chat-voice-events.test.mjs": "487b42d5c72d8d5d12828d00600b30917cb08a6f18984ce314f7f8b4aebd7ad8",
     "server/tomorrow/citations-anchor.test.mjs": "45b485cbe122a6e80a657c887da289781c671f8794568d0c0f0e003bd5a1f20a",
     "server/tomorrow/collect/collect.test.mjs": "1bdfada09dc0b01b53fd60f8f8e49a7f5a9f56d5a70d49050b9a11e5ca3f08d7",
     "server/tomorrow/conditionEngine.test.mjs": "53c88995b17de71577f65f58bb806c1074ce4ff4d65df48dfe8b4edfc1b8335d",
@@ -931,7 +931,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3706,
+  "cases": 3710,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs"
   ]
