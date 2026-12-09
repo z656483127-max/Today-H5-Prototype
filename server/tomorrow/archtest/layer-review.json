@@ -1650,5 +1650,12 @@
     "responsibility": "提醒时机反馈门面：记一条并返回学到的口径；读学到的口径",
     "evidenceLine": 7,
     "evidence": "export function recordTimingFeedback(actor, body, { store = createTimingFeedbackStore() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/lookupDispatch.js",
+    "layer": 2,
+    "responsibility": "自然说法自动派活规则（纯函数、零依赖）：识别「帮我查/查一下 + 真实网络主题」，排除记忆/任务/日程等内部数据与感叹，产出 agent_task_create 的 name/brief；只被 L2 chat/reply 调用，不读写存储。",
+    "evidenceLine": 31,
+    "evidence": "export function autoLookupPlan(text) {"
   }
 ]

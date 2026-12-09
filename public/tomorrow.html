@@ -13318,18 +13318,21 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
     var a = new Date(ts), b = new Date();
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
+  /* 时间统一按北京时间（cc 2026-12-10 P1）：「接下来」此前用设备本地时区，同一任务在北京手机显示
+     今天 14:00、在洛杉矶手机显示今天 22:00（差 8 小时）。与任务卡 4daab62 同口径：时间戳 +8h 后
+     用 UTC getter 读北京时间，不依赖设备时区。 */
+  var BJ_TZ_OFFSET = 28800000;
+  function bjDayNo(ts){ return Math.floor((Number(ts) + BJ_TZ_OFFSET) / 86400000); }
   function dayLabel(ts){
-    var d = new Date(ts), t = new Date();
-    var startT = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
-    var startD = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-    var diff = Math.round((startD - startT) / 86400000);
+    var d = new Date(Number(ts) + BJ_TZ_OFFSET);
+    var diff = bjDayNo(ts) - bjDayNo(now());
     if(diff === 0){ return "今天"; }
     if(diff === 1){ return "明天"; }
     if(diff === 2){ return "后天"; }
     if(diff === -1){ return "昨天"; }
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日";
   }
-  function hm(ts){ var d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function hm(ts){ var d = new Date(Number(ts) + BJ_TZ_OFFSET); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
   function hms(ts){ if(!Number.isFinite(ts) || !ts){ return "--:--:--"; } var d = new Date(ts); return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()); }
   function absLabel(ts){ return dayLabel(ts) + " " + hm(ts); }
   function spanText(ms){

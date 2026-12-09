@@ -16,6 +16,7 @@ export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
+import { autoLookupPlan } from './lookupDispatch.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -702,10 +703,12 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const searchGuide = memoryToolset && memoryToolset !== baseToolset ? '【查记忆】上面列的他以前说过的话只是摘选，不是全部——没列出来不等于他没说过。' +
     '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' : '';
   if (searchGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + searchGuide : searchGuide;
-  // 后台任务：在跑/最近的任务状态（本轮事实）+ 什么时候派
+  // 后台任务：在跑/最近的任务状态（本轮事实）+ 什么时候派 + 实时信息不得编造能力边界
   const agentText = tools && tools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
     '【派后台任务】要联网查资料、对比几家、读几个网页再整理的事，用 agent_task_create 派到后台（brief 写全，执行者看不到对话），派完说「派出去了，查完发到这里」；' +
-    '他问进度用 agent_task_list；中途加要求用 agent_task_message；只有他明确说不要了才用 agent_task_stop。不要假装已经查到了结果。'].filter(Boolean).join('\n') : '';
+    '他问进度用 agent_task_list；中途加要求用 agent_task_message；只有他明确说不要了才用 agent_task_stop。不要假装已经查到了结果。' +
+    '【实时信息】天气、新闻、价格、航班、比分、政策这类实时信息，你手上没有最新数据：不要凭记忆答，也不要说「只能查某个地方/某类」这种编出来的能力限制（后台能联网查任意城市和网站）；' +
+    '能查就调 agent_task_create 派后台，拿不准要不要查就先问一句「我可以派后台去查，要吗」。'].filter(Boolean).join('\n') : '';
   if (agentText) guidanceText = guidanceText ? guidanceText + '\n\n' + agentText : agentText;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   // 12-09 交叉验证：历史里自己说过的假「派了/在查」会被模型当真、连「派吧」都拒绝 → 后台确实空闲时，把那几条助手回复从上下文里拿掉
@@ -745,14 +748,25 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
       }
     }
   }
+  /* P1（2026-12-10）自然说法自动派活：本入口确实接了后台任务执行器时，规则判定「帮我查/查一下 +
+     真实网络查询」→ 不走模型自由发挥（实测 1.66s 直接答、tools=[]，还编「只能查上海」），
+     直接在 generateReply 里派 agent_task_create 并说确定性回执。
+     只认明确查询词 + 外部时效主题（见 chat/lookupDispatch.js）；记忆/任务/日程等内部问题不派。
+     开关：TOMORROW_AGENT_AUTO_DISPATCH=0 可关（默认开，只在后台任务本身开着时生效）。 */
+  const canAutoDispatch = !!(toolContext && toolContext.agentTasks && typeof toolContext.agentTasks.create === 'function');
+  const autoDispatch = canAutoDispatch && agentText && !questions.length && !doneSaid && !changeSaid &&
+    intent?.intent === 'chat' && // 复合请求（查完顺便建提醒/写报告）仍交给模型按任务/文档路由处理，不抢占
+    process.env.TOMORROW_AGENT_AUTO_DISPATCH !== '0'
+    ? autoLookupPlan(lastUser && lastUser.content)
+    : null;
   /* A-K7：歧义反问不依赖 TOMORROW_CHAT_RULE_CLARIFICATIONS 开关——判断不了就必须先问，绝不硬走。 */
   const rule = (questions.length > 0 && process.env.TOMORROW_CHAT_RULE_CLARIFICATIONS === '1') ||
-    (intent?.decision === 'ask' && questions.length > 0);
+    (intent?.decision === 'ask' && questions.length > 0) || !!autoDispatch;
   // M1 观测：前情摘要是否真进了 system（预算紧时随引导一起让位，须如实上报）
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}) };
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
@@ -824,6 +838,29 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   };
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
+    /* P1 自然说法自动派活（2026-12-10）：不加模型自由裁量——直接执行 agent_task_create，
+       回执用工具层的确定性文案（「已派出后台任务「…」，做完结果会自动发到这个对话」）。
+       失败也如实说「没派成」，绝不退回「凭记忆答 / 编能力限制」的老路。 */
+    if (reply.autoDispatch) {
+      const plan = reply.autoDispatch;
+      emit('tool.started', { tool: 'agent_task_create', args: plan, risk: 'low', approval: 'read-only', demo: true, via: 'rule' });
+      let result;
+      try {
+        result = await executeTool('agent_task_create', plan, reply.toolContext || undefined);
+      } catch (error) {
+        result = { ok: false, code: 'agent_tasks.create_failed', text: '后台任务没派成：' + String((error && error.message) || error).slice(0, 120) };
+      }
+      const ok = result && result.ok === true;
+      emit('tool.result', { tool: 'agent_task_create', ok, preview: String((result && result.text) || '').slice(0, 200), demo: true, via: 'rule' });
+      try { emit('agent.auto_dispatch', { ok, name: (result && result.data && result.data.name) || plan.name, code: (result && result.code) || null }); } catch { /* 观察事件失败不阻断 */ }
+      if (signal.aborted) return { cancelled: true };
+      dispatchOk = ok;
+      const rawText = String((result && (result.text || result.message)) || '');
+      const text = ok ? rawText
+        : (/没派/.test(rawText) ? rawText : '没派成：' + (rawText || '后台任务暂时不可用'));
+      deliver(text);
+      return closeWith({ ok: true, tools: ok ? ['agent_task_create'] : [], mode: 'rule', autoDispatch: true });
+    }
     /* 结构化提问（对齐 today 问卷式选择卡）：把 asks 单独发事件，前端渲染选项卡 */
     const asks = Array.isArray(reply.asks) ? reply.asks : [];
     if (asks.length) {

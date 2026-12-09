@@ -591,6 +591,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_AGENT_AUTO_DISPATCH",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "自然说法自动派活（=0 关）：后台任务开着时，「帮我查/查一下/帮我查查 + 天气/新闻/价格等真实网络查询」不再让模型自由裁量，直接派 agent_task_create 并回确定回执（cc 2026-12-10 P1）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_AGENT_TASKS",
       "category": "feature-flag",
       "default": "0",
