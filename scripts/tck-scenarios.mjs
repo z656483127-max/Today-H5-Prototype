@@ -7,6 +7,10 @@
 //   mix    一张卡里混进了别的事的独有关键词           empty  有素材却一张卡都没出
 //   assist 助手的建议被写成用户的事（助手独有词上卡）
 // 只读写临时目录；不碰真实用户数据。
+// 双基线（2026-12-09 口径确认，两种模式卡数不能直接比）：
+//   rule（无模型 key / 模型不可用）= 15 卡：「模糊半句」allowEmpty 包也会出 2 张模板卡；
+//   model（真模型）               = 13 卡：模型对「模糊半句」按设计"今天不说"（该包 allowEmpty 允许 0 卡），
+//                                   差额固定就是这 2 张；其余包受 MAX_TOPICS=3 与禁忌硬闸影响，两模式一致。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -153,10 +157,18 @@ for (const pack of packs) {
   for (const c of res.cards) console.log(`  · [${c.basis}] ${c.title}  （素材:${c.own.join('/') || '-'} 命中:${c.groups.join('/') || '-'}）`);
   for (const i of res.issues) console.log(`  ✗ ${i.type}  ${i.card ? '「' + i.card + '」' : ''} ${i.detail || ''}`);
 }
+// 双基线（与文件头注释同一口径）：整包回归时校验卡数，--only 子集不校验。
+// 只锁"可复现的整包基线"，不锁每包卡数（真模型可能把某件事判成"今天不说"，人工复核是否合理）。
+export const BASELINE_CARDS = Object.freeze({ model: 13, rule: 15 });
+
 const total = results.reduce((n, r) => n + r.issues.length, 0);
 const cardsN = results.reduce((n, r) => n + r.cards.length, 0);
 const byType = {};
 for (const r of results) for (const i of r.issues) byType[i.type] = (byType[i.type] || 0) + 1;
 console.log(`\n合计：${results.length} 包 / ${cardsN} 张卡 / ${total} 个问题 ${JSON.stringify(byType)}`);
-if (args.out) fs.writeFileSync(args.out, JSON.stringify({ at: new Date(NOW).toISOString(), results }, null, 2));
-process.exitCode = total ? 1 : 0;
+const mode = process.env.REAL_MODEL_ENABLED === '1' ? 'model' : 'rule';
+const expectedCards = BASELINE_CARDS[mode];
+const baselineOk = !!args.only || cardsN === expectedCards;
+if (!args.only) console.log(`基线（${mode === 'model' ? '真模型' : '规则兜底'}）：${expectedCards} 卡 → 实际 ${cardsN} 卡 ${baselineOk ? '✓' : '✗ 与基线偏差，请人工复核（真模型 13 / 规则兜底 15；「模糊半句」allowEmpty 包 0 卡属设计内）'}`);
+if (args.out) fs.writeFileSync(args.out, JSON.stringify({ at: new Date(NOW).toISOString(), mode, baselineCards: args.only ? null : expectedCards, cards: cardsN, issues: total, results }, null, 2));
+process.exitCode = total || !baselineOk ? 1 : 0;

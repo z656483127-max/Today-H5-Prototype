@@ -199,7 +199,7 @@
 |---|---|
 | `scripts/dev/one-test.cjs <file.test.mjs> [--full]` | 存在，可跑；但默认输出问题见 I-09 |
 | `scripts/dev/fix-layer-evidence.mjs` | 存在；只修行号、MISSING 列表（[脚本](C:/Users/Administrator/Desktop/Today-H5-Prototype/scripts/dev/fix-layer-evidence.mjs)）；本次未执行（会写 layer-review，遵守只读） |
-| 四道门禁命令 | 文件都在：`npm run test:p5`（✗ 见 I-01）、`node --test server/tomorrow/archtest/*.test.mjs`（✅ 20/20）、`fiveLayers.mjs --target`（✅ 20/31，exit 0）、`p5-isolation-check.mjs`（✅ unchanged=true，exit 0，但内部 p5Status=1）、`tck-scenarios.mjs`（✅ 6 包/15 卡/0 问题） |
+| 四道门禁命令 | 文件都在：`npm run test:p5`（✗ 见 I-01）、`node --test server/tomorrow/archtest/*.test.mjs`（✅ 20/20）、`fiveLayers.mjs --target`（✅ 20/31，exit 0）、`p5-isolation-check.mjs`（✅ unchanged=true，exit 0，但内部 p5Status=1）、`tck-scenarios.mjs`（✅ 规则兜底 6 包/15 卡/0 问题；真模型基线 6 包/13 卡/0 问题——「模糊半句」allowEmpty 包按设计 0 卡，脚本内置双基线校验） |
 | 合并冲突常见文件 | `scripts/p5-manifest.json`（184 次提交）、`archtest/layer-review.json`（68）、`docs/env-registry.json`（45）——都是高频登记文件，「常见冲突」说法合理；具体冲突历史无法从单仓 clone 验证 |
 | 新开关 → env-registry（按名排序、flag 带 default） | ✅ 177 变量有序；56 个 feature-flag 全有 default；本次 5 个相关键都在且 documented |
 | 新测试 → p5TestFiles + update-p5-manifest | ✅ 脚本存在且 `--check` 通过（436 files / 3539 cases）；但 case 锚与 skip 的冲突见 I-01 |
@@ -223,7 +223,7 @@
 | `node server/tomorrow/archtest/fiveLayers.mjs --target` | `原范围补图 20；完整运行时 31`，exit 0 ✅ |
 | `node scripts/p5-isolation-check.mjs` | `{"p5Status":1,"unchanged":true,...}`，exit 0（p5 自身失败被忽略） |
 | `node scripts/run-p5.cjs`（= `npm run test:p5`） | `# tests 3540 / # pass 3539 / # fail 0 / # skipped 1`；`p5 incomplete/failed/skipped cases`；**exit 1** ❌ |
-| `node scripts/tck-scenarios.mjs` | `合计：6 包 / 15 张卡 / 0 个问题`，exit 0 ✅ |
+| `node scripts/tck-scenarios.mjs`（规则兜底） | `合计：6 包 / 15 张卡 / 0 个问题`，基线校验 ✓，exit 0 ✅；`REAL_MODEL_ENABLED=1` 真模型基线 **13 卡** 0 问题（差额=「模糊半句」allowEmpty 按设计 0 卡，见脚本双基线校验） |
 | `node evals/memory/recall-offline.mjs` | `{"cases":119,"allTurnsRecalled":103,"caseRecall":0.866}` ✅（文档 103/119） |
 | 干草堆闸门复现 | `haystackPlan(1500)` → `mentionsPerson` 放行 **76/1500 = 5.07%** ✅（文档 76 句/5%） |
 | 1 跳检索复现 | 4 条 query 全 PASS（withGraph 分别召回 a/b/c/e），基线全 0/4 ✅（文档 4/4 vs 0/4） |
