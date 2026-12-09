@@ -62,3 +62,11 @@
 
 - 合并提交链：`c03c958` → 6 个 agent 分支合并 → `0c59020`（修复合并）→ `692eff6`（voiceNotes 隔离）→ `53b37b5`（environment STORE_DATA_DIR 统一隔离）
 - 分支：`dsh/fix-agent-158`~`163`（worktree `D:/chatgpt today验证路径/wt-agent-158`~`163`）
+
+## 八、图谱（2026-12-09 巩固后）已知限制
+
+1. **同名不同人会合并成一人**（exact 归一只按名字，Graphiti 官方口径）：两个"张总"若同名会被并成一个 persons 行。缓解：关系页支持编辑叫法；彻底区分需 L2 四表/上下文锚点（留待后续线）。
+2. 删单条记忆不联动删关系（注销才清）——cc 已知限制。
+3. 规则版与模型版共用同一 TOMORROW_RELATION_EXTRACT 闸（未单独实现 TOMORROW_RELATION_RULE，独立 RULE 闸留待后续线）。
+4. 只昵称不带称谓（"王丽明天来"）不触发（闸门 5.07%）。
+5. 存量噪声已清洗（relations.json 18→11 边：测试号/business/Rust 删除）；新噪声由 entityValidate 拦截。
