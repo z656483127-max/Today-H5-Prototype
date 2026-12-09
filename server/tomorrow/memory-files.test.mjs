@@ -25,10 +25,10 @@ const request = async ({ messages }) => {
   return { ok: true, value: { memories } };
 };
 
-test('切段：按段落、超长硬切、最多 8 段并标 truncated', () => {
+test('切段：按段落、超长硬切、最多 12 段并标 truncated', () => {
   assert.deepEqual(M.chunkText('a\n\nb', 1500).chunks, ['a\nb']);
   const long = M.chunkText(Array.from({ length: 20 }, (_, i) => 'x'.repeat(1400) + i).join('\n\n'));
-  assert.equal(long.chunks.length, 8);
+  assert.equal(long.chunks.length, 12);
   assert.equal(long.truncated, true);
 });
 

@@ -53,15 +53,19 @@ export function extractTemplateFacts(text = '') {
 }
 
 // 模型抽取（异步）：文本 → 候选 facts；失败返回 ok:false（调用方决定是否回落模板，绝不静默伪装成功）。
-export async function extractFactsWithModel({ text, signal, now = Date.now() } = {}, request = requestModelJson) {
+// 「2026-12-09 周三」（业务时区；modelNowText 去掉时分与时区尾巴）
+const todayText = (now) => { const m = /^(\S+) \S+ (\S+?)（/.exec(modelNowText(now)); return m ? m[1] + ' ' + m[2] : modelNowText(now); };
+
+// maxItems：对话一句话最多 3 条；文件（他上传的自我介绍/简历）一段最多 8 条（application/memoryFiles）
+export async function extractFactsWithModel({ text, signal, now = Date.now(), maxItems = 3 } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
   if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
   const r = await request({
     messages: [
-      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true }) },
-      // 日期附在用户消息后（静态提示词仍是前缀缓存；锚点只对 input 校验，附注不会被当原文引用）：
+      // 系统提示末尾带「今天是哪天」（只到日，一天内不变，前缀缓存照样命中；用户消息仍是他的原话，契约不变）：
       // 相对时间要落成具体日期再记（cc 12-09 真机：「下周五是她生日」被原样记成「生日在下周五」，过一周就错了）
-      { role: 'user', content: input + '\n\n（附注，不是他说的话：今天是 ' + modelNowText(now) + '。content 里的相对时间换成具体日期再写；evidence 只引用上面他的原话。）' },
+      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' },
+      { role: 'user', content: input },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
     temperature: 0.2,
@@ -86,7 +90,7 @@ export async function extractFactsWithModel({ text, signal, now = Date.now() } =
       confirmed: false,
     }))
     .filter((f) => f.text && f.text.length <= 1000)
-    .slice(0, 5);
+    .slice(0, Math.max(5, maxItems));
   const checked = checkModelAnchors(facts, input, 'evidence');
   if (!checked.ok) return checked;
   return { ok: true, facts: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };

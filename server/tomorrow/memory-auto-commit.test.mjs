@@ -114,8 +114,8 @@ test('相对时间没落成日期的不直写（「生日在下周五」过几�
   assert.equal(autoCommitEligible(stated('用户每周三晚上打羽毛球'), '我每周三晚上打羽毛球'), true);
   const seen = [];
   await extractFactsWithModel({ text: '下周五是她生日', now: Date.UTC(2026, 11, 9, 4) }, async (req) => { seen.push(req.messages); return { ok: true, value: { memories: [] } }; });
-  assert.match(seen[0][1].content, /^下周五是她生日\n\n（附注，不是他说的话：今天是 2026-12-09/);
-  assert.equal(seen[0][0].content.includes('今天是'), false, '静态提示词不带日期（前缀缓存）');
+  assert.match(seen[0][0].content, /今天是 2026-12-09 周三。content 里的相对时间/);
+  assert.equal(seen[0][1].content, '下周五是她生日', '用户消息仍是原话');
 });
 
 test('相对时间旁边已有具体日期的照常直写；不带前缀的星期几（习惯）照常', () => {

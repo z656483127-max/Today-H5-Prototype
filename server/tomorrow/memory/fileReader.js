@@ -14,7 +14,7 @@ export async function extractFileChunks(actor, chunks, { request = defaultFileRe
   const pending = [];
   for (const chunk of Array.isArray(chunks) ? chunks : []) {
     if (signal && signal.aborted) return { ok: false, code: 'cancelled', commit, pending };
-    const r = await extractFactsWithModel({ text: chunk, signal }, request);
+    const r = await extractFactsWithModel({ text: chunk, signal, maxItems: 8 }, request);
     if (!r.ok) return { ok: false, code: r.code || 'extract_failed', commit, pending };
     for (const f of withoutKnownFacts(actor, r.facts).facts) (autoCommitEligible(f, chunk) ? commit : pending).push(f);
   }

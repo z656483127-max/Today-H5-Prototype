@@ -797,8 +797,8 @@
     "server/tomorrow/manage-profile.test.mjs": "b4a0baae7280cad8c76d2467429dc74cd64e8ef7a2d3d32c0cedc6e5b686bb93",
     "server/tomorrow/mem-badge-viz-unified.test.mjs": "54f2834cbdfd1d7c96c777ec30b67b143daceb24bcacb95872927ba2c0b9e8da",
     "server/tomorrow/mem-candidate-content.test.mjs": "44e180aa95f97f331a4ff5bc8e1305964a64a6d7bd32c8b2757c25f0c1641a03",
-    "server/tomorrow/memory-auto-commit.test.mjs": "1a3d766d0c859d9742d755641784f91371bfdeb3556d071713b91e3695723df3",
-    "server/tomorrow/memory-files.test.mjs": "7a1ed9467c01f57bb3d00f0f7a6c15249e20c455c9bcc85e2644a47a750e3ab6",
+    "server/tomorrow/memory-auto-commit.test.mjs": "161bd23553601af83579815b584eeabd3b12ad0199e2e7f4cd907f7807ff2cf7",
+    "server/tomorrow/memory-files.test.mjs": "72fa03d04ace73fdc1db4728424e7bbd7c26628ac4fe9024586e1297cea55bb5",
     "server/tomorrow/memory-forget-raw.test.mjs": "f7a84ba1efb8298a710195b20ce1fa3524aa014ea0405d6abb7a651b9ffa1bcc",
     "server/tomorrow/memory-gloss-warmup.test.mjs": "b34e79e96686aa8f2e4b3037154bed558fd1f2f70394fd6186367e915385094f",
     "server/tomorrow/memory-gloss.test.mjs": "5609b271fde4ddda880433ddffa4d97d3e72fbaab421f435be69ebdc9611c12e",
@@ -949,7 +949,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3780,
+  "cases": 3782,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

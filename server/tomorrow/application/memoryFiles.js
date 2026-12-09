@@ -18,8 +18,8 @@ import { runJob } from '../kernel/scheduler.js';
 export const FILE_SOURCE_PREFIX = '文件 · ';
 export const MAX_FILE_CHARS = 100000;
 export const MAX_FILES = 50;
-const CHUNK_CHARS = 1500;
-const MAX_CHUNKS = 8; // 一份文件最多读前 8 段（约 1.2 万字）；更长的只读开头，记录里如实标 truncated
+const CHUNK_CHARS = 800; // 一段 800 字、每段最多抽 8 条（12-09 真机：整份 100 字只抽 3 条，漏了目标/爱好）
+const MAX_CHUNKS = 12; // 一份文件最多读前 12 段（约 1 万字）；更长的只读开头，记录里如实标 truncated
 const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
 
 export function memoryFilesEnabled(env = process.env) { return env.TOMORROW_MEMORY_FILES !== '0'; }
