@@ -1,73 +1,76 @@
-/* public/tomorrow-lite.css —— 傻瓜版（12-10 展示前轻量化，对齐 Today 的简洁程度；风格不变，只收用法）。
-   html.lite 时生效（tomorrow.html 头部一行脚本默认加上；localStorage.setItem('tm-lite','0') 刷新即恢复全量界面）。
-   只做隐藏与收口，不删功能和数据。依据：docs/plan/UI-DESIGN-v3-设计师视角-20261209.md（v3.2）。 */
-/* —— 对话：去掉说明行、每条消息的名字/「你」/赞踩、闲时的「在场 · …」、气泡上的候选标签 —— */
-html.lite .composer-note{display:none !important}
-html.lite #chatBody .msg:not(.user) > .who{display:none !important}
-html.lite #emotionCue{display:none !important} /* 「平静 · 20%」这类情绪读数不给用户看 */
-html.lite #chatBody .msg.user > .meta{display:none !important}
-html.lite #chatBody .fb-row{display:none !important}
-html.lite .chat-head .presence.is-idle{display:none !important}
-html.lite [data-mem-tag]{display:none !important}
-html.lite #chatBody .gate-note{display:none !important}
-/* —— 今天：只留问候 + 最多 3 张卡（AI 卡优先；没有 AI 卡时才显示任务批次）—— */
-html.lite #page-today > *:not(.page-topbar):not(.hero):not(#tckToday):not(#todayBatches):not(style):not(script){display:none !important}
+/* public/tomorrow-lite.css —— 正式版布局（方案 v4：docs/plan/FE-PLAN-v4-正式版衔接-20261209.md）。
+   原则：简化用法、不删功能。这里只做两件事：
+   ① 去掉不是功能的「噪音」（系统标签、名字、读数、重复说明）；
+   ② 让不常用的功能「点开才出现」（条目展开、页尾「更多」由 tomorrow-v4.js 折叠）。
+   任何功能都不允许在这里 display:none 而没有别的入口。 */
+
+/* ① 噪音：对话 */
+html.lite .composer-note,
+html.lite #chatBody .msg:not(.user) > .who,
+html.lite #chatBody .msg.user > .meta,
+html.lite .chat-head .presence.is-idle,
+html.lite [data-mem-tag],
+html.lite #chatBody .gate-note,
+html.lite #emotionCue{display:none !important}
+/* 赞踩保留，缩小变淡，不抢正文 */
+html.lite #chatBody .fb-row{opacity:.45;transform:scale(.9);transform-origin:left center}
+html.lite #chatBody .fb-row:hover,html.lite #chatBody .fb-row:focus-within{opacity:1}
+/* ① 噪音：今天页头部读数 */
 html.lite #page-today .hero-presence,
 html.lite #page-today #capacityTag,
-html.lite #page-today #heroLede{display:none !important}
-html.lite #page-today .tck-head .tck-updated{display:none !important} /* 留「刷新」：先打开今天再聊天时，点一下按新内容重出卡 */
-html.lite #tckToday .tck-card ~ .tck-card ~ .tck-card ~ .tck-card{display:none !important}
-html.lite #tckToday .tck-card-actions .tck-mini-btn:nth-child(n+4){display:none !important}
-html.lite #page-today:has(#tckToday .tck-card) #todayBatches{display:none !important}
-html.lite #todayBatches .tb-meta,
-html.lite #todayBatches .tb-disclaimer,
-html.lite #todayBatches .tb-ask-wrap,
-html.lite #todayBatches .tb-slot :is(div,section,p):has(> .card-v2-evidence-title){display:none !important}
-html.lite #todayBatches .tb-group ~ .tb-group ~ .tb-group ~ .tb-group,
-html.lite #todayBatches .tb-slot ~ .tb-slot ~ .tb-slot ~ .tb-slot{display:none !important}
-/* —— 记忆：去掉计数条 / 来源切换 / 手动输入 / 偏好（在「我的」里）；待确认只在有「我猜的」时出现；条目点开才露操作 —— */
-html.lite #page-memory > .strip,
-html.lite #memSourceTabs,
-html.lite #factForm,
-html.lite #page-memory .card:has(.pref-row),
-html.lite #extractBatchBar{display:none !important}
-html.lite #page-memory .card:has(#extractList):not(:has(#extractList .mem-item)){display:none !important}
-html.lite #extractList .mem-item .cat,
-html.lite #extractList .mem-item .src{display:none !important}
-html.lite #factList .mem-item .decl,
-html.lite #factList .mem-item .src,
-html.lite #factList .mem-item .cap,
-html.lite #factList .mem-item[data-n6-refresh] .row > .btn:last-child:not([data-fix]):not([data-move]){display:none !important}
+html.lite #page-today .tck-head .tck-updated{display:none !important}
+/* ① 噪音：记忆条目——来源/声明/置信只在点开时出现 */
+html.lite #extractList .mem-item:not(.open) :is(.cat,.src),
+html.lite #factList .mem-item:not(.open) :is(.decl,.src,.cap),
 html.lite #factList .mem-item:not(.open) .row{display:none !important}
-html.lite #summaryBox .src{display:none !important}
-html.lite [data-mem-badge]{display:none !important}
-/* —— 我的：每项只留一行；演示/开发向的入口和空着的「认识我」先收起 —— */
+html.lite #page-memory .card:has(#extractList):not(:has(#extractList .mem-item)){display:none !important} /* 空的「我猜的」卡 */
+/* ① 噪音：我的——行下小字说明 */
 html.lite .mine-row .sub,
 html.lite #page-mine .profile .ds{display:none !important}
-html.lite #collectSourcesOpen,
-html.lite #healthOpen{display:none !important}
-html.lite #page-mine h2.sec-title:has(+ .card #dimList),
-html.lite #page-mine .card:has(#dimList),
-html.lite #page-mine h2.sec-title:has(+ #calCard),
-html.lite #calCard{display:none !important}
-/* —— 任务：没有「不再提醒」的任务时那行说明不显示 —— */
-/* —— 全局：顶部「今天涉及：…」一行收起 —— */
-html.lite #relationLine{display:none !important}
-/* —— 抽屉：只留对话 / 五个页面 / 身边的人；动态、照见、全景、点子、资源库、云端守护先收起（功能都在，tm-lite=0 可见）—— */
-html.lite .drawer-item[data-dsub="activity"],
-html.lite .drawer-item[data-dsub="insight"],
-html.lite .drawer-item[data-dsub="system"],
-html.lite .drawer-item[data-dsub="ideas"],
-html.lite .drawer-item[data-dsub="library"],
-html.lite .drawer-item[data-dsub="guardian"],
-html.lite .sb-item[data-nav="activity"],
-html.lite .sb-item[data-nav="insight"],
-html.lite .sb-item[data-nav="system"]{display:none !important}
-/* —— 任务卡：执行/处置状态标签收起（失败的照常显示）；今天页任务批次卡只留「有用 / 不感兴趣」—— */
-html.lite #taskList .axes .tag:not(.tag-fail){display:none !important}
-html.lite #todayBatches .card-v2-feedback-btn:nth-of-type(n+3){display:none !important}
-/* —— 对话里的「要办的事」卡：去「草稿」标签、重复的说明和状态句、「不确定：…」技术说明 —— */
+/* ① 噪音：任务卡执行轴标签（失败照常显示）；要办的事卡里的版本号/技术说明 */
+html.lite #taskList .axes .tag:not(.tag-fail),
 html.lite .draft-card .draft-ver,
 html.lite .draft-card > p.small:not(.plan-status),
 html.lite .draft-card .uncertain,
 html.lite .draft-card:has(.plan-yes) .plan-status{display:none !important}
+
+/* ② 点开才出现：页尾「更多」 */
+.v4-more{margin:18px 0 8px}
+.v4-more > summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;
+  color:var(--color-ink-2);font-size:14px;border-radius:var(--radius-full);border:1px dashed var(--color-line)}
+.v4-more > summary::-webkit-details-marker{display:none}
+.v4-more[open] > summary{margin-bottom:12px}
+/* 首次引导 */
+.v4-onb{margin:12px 4px 16px;padding:16px;border-radius:18px;background:var(--color-fill);}
+.v4-onb-t{margin:0 0 4px;font-weight:600;font-size:16px}
+.v4-onb-s{margin:0 0 12px;color:var(--color-ink-2);font-size:14px;line-height:1.6}
+.v4-onb-chips{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.v4-onb-chips .chip{white-space:normal;text-align:left;height:auto;padding:10px 14px;line-height:1.4}
+/* 每天的记录 */
+.v4-diary{margin-top:18px}
+.v4-diary-empty{color:var(--color-ink-2);font-size:14px;padding:14px 16px}
+.v4-diary-item{padding:12px 16px;margin-bottom:8px}
+.v4-diary-item > summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+.v4-diary-item > summary::-webkit-details-marker{display:none}
+.v4-d-day{color:var(--color-ink-2);font-size:13px;flex:none}
+.v4-d-title{font-weight:600}
+.v4-diary-item:not([open]) .v4-d-text{display:none}
+.v4-d-text{margin:8px 0 0;line-height:1.7;white-space:pre-wrap}
+/* 定时任务 */
+.v4-routines{margin:4px 0 12px}
+.v4-rt{padding:4px 16px}
+.v4-rt > summary{list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between}
+.v4-rt > summary::-webkit-details-marker{display:none}
+.v4-rt-t{font-weight:600}
+.v4-rt-n{color:var(--color-ink-2);font-size:13px}
+.v4-rt-row{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--color-line)}
+.v4-rt-row.off .v4-rt-tt{opacity:.5}
+.v4-rt-tt{flex:1;min-width:0}
+.v4-rt-tt small{display:block;color:var(--color-ink-2);font-size:12px}
+.v4-rt-row .btn{min-height:36px;padding:0 10px;font-size:13px}
+.v4-rt-form{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid var(--color-line)}
+.v4-rt-form input[name=title]{flex:1 1 100%}
+.v4-rt-form :is(input,select){min-height:40px;border:1px solid var(--color-line);border-radius:12px;padding:0 10px;font:inherit;background:transparent;color:inherit}
+.v4-rt-form .btn{margin-left:auto}
+/* ① 噪音：今天页问候下的说明句（「压下的在下面留痕」是系统话） */
+html.lite #page-today #heroLede{display:none !important}

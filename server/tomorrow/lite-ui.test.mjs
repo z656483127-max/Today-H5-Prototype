@@ -10,14 +10,22 @@ test('开关：默认加 html.lite，tm-lite=0 可关；样式外置（不涨 to
   assert.match(html, /localStorage\.getItem\('tm-lite'\) !== '0'\) document\.documentElement\.classList\.add\('lite'\)/);
   assert.match(html, /<link rel="stylesheet" href="\/tomorrow-lite\.css">/);
   assert.ok(html.split('\n').length <= 13634);
-  for (const line of css.split('\n').filter((l) => l.includes('{display:none'))) assert.match(line, /^html\.lite /, '每条收口都只在 html.lite 下生效：' + line);
+  for (const line of css.split('\n').filter((l) => l.includes('{display:none') && !l.startsWith('.v4-'))) assert.match(line, /^html\.lite /, '每条收口都只在 html.lite 下生效：' + line);
 });
 
-test('收口项：对话说明行/赞踩/情绪读数、今天页只留问候+卡、记忆计数条/来源切换/手动输入、我的页说明小字与演示入口', () => {
-  for (const sel of ['.composer-note', '#chatBody .fb-row', '#emotionCue', '#page-today > *:not(.page-topbar):not(.hero):not(#tckToday):not(#todayBatches)',
-    '#tckToday .tck-card ~ .tck-card ~ .tck-card ~ .tck-card', '#page-memory > .strip', '#memSourceTabs', '#factForm', '.mine-row .sub', '#collectSourcesOpen', '#healthOpen']) {
-    assert.ok(css.includes(sel), '缺收口：' + sel);
+const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
+
+test('v4 原则：简化用法不删功能——这些功能入口绝不允许被 display:none', () => {
+  const hidden = css.split('\n').filter((l) => /display:none/.test(l) || /^html\.lite [^{]*,\s*$/.test(l)).join('\n');
+  for (const sel of ['.fb-row', '#factForm', '#memSourceTabs', '#todayBatches', '#collectSourcesOpen', '#healthOpen', '#calCard', '#dimList',
+    'data-dsub', 'data-nav', '#relationLine', '#extractBatchBar', 'pref-row', '.tck-card ~']) {
+    assert.ok(!hidden.includes(sel), '功能入口被藏了：' + sel);
   }
+});
+
+test('v4 入口都有家：页尾「更多」折叠、首次引导、每天的记录、定时任务', () => {
+  assert.ok(html.includes('<script src="/tomorrow-v4.js" defer></script>'));
+  for (const k of ["'todayMore'", "'memMore'", "'factForm'", "'memSourceTabs'", "'diaries?limit=7'", "'routines'", "'PATCH', 'routines/", "'DELETE', 'routines/"]) assert.ok(v4.includes(k), '缺：' + k);
 });
 
 test('文案：候选区叫「我猜的，对吗？」、按钮「对，记下」；记忆显示把「用户」说成「你」（只改显示）', () => {

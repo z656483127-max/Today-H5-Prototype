@@ -1970,7 +1970,7 @@
       });
       section.appendChild(row);
     }
-    if (items.length || (uncertainty && uncertainty.recorded === true)) {
+    if (items.length) { /* v4：没有明细的「已记录不确定性」对用户是空话，不渲染 */
       var warning = makeEl('div', 'card-v2-evidence-warning');
       warning.appendChild(makeEl('span', 'card-v2-evidence-title', '不确定性'));
       if (items.length) {
