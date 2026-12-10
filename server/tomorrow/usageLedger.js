@@ -11,13 +11,15 @@ import { billingEnabled, billingRemaining } from './billingLedger.js';
 export const USAGE_VERSION = 1;
 // labels = TCK 今日卡素材四轴模型标签（2026-12-09 ccmeth 成本可观测）：与 chat/search 同为按 token 计价的模型调用，
 // 但单独归一类，成本可归因（标签烧的钱不再混进聊天账）。
-export const USAGE_KINDS = ['chat', 'search', 'labels', 'asr', 'tts'];
+// fetch = 官方 Fetch 读链接（2026-12-10 P0）：按「成功请求次数」计价（官方 5 元/1000 次），与 token 账分开。
+export const USAGE_KINDS = ['chat', 'search', 'labels', 'asr', 'tts', 'fetch'];
 // 定价（元/百万 token 或 元/单位；可在 env 覆盖）。deepseek-flash 峰时价作默认。
 export const PRICE = {
   inputPerMTokens: 2,   // 输入 2 元/百万 token
   outputPerMTokens: 8,  // 输出 8 元/百万 token
   asrPerSecond: 0.004,  // ASR 0.004 元/秒
   ttsPerKChars: 0.3,    // TTS 0.3 元/千字符
+  fetchPerRequest: 0.005, // 官方 Fetch 5 元/1000 次成功请求（HTTP 200 且有正文才计费）
 };
 
 export function resolveUsagePath(env = process.env) {
@@ -64,22 +66,23 @@ function part(state, actor) {
 }
 
 // 成本计算（纯函数，可测）
-export function costOf({ kind, inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, price = PRICE } = {}) {
+export function costOf({ kind, inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, requests = 0, price = PRICE } = {}) {
   if (kind === 'chat' || kind === 'search' || kind === 'labels') {
     return (Number(inputTokens) / 1e6) * price.inputPerMTokens + (Number(outputTokens) / 1e6) * price.outputPerMTokens;
   }
+  if (kind === 'fetch') return Math.max(0, Number(requests) || 0) * price.fetchPerRequest;
   if (kind === 'asr') return Number(seconds) * price.asrPerSecond;
   if (kind === 'tts') return (Number(chars) / 1000) * price.ttsPerKChars;
   return 0;
 }
 
 // 记一条用量（只由真实调用方调用；mock/fake 不得调用）
-export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, env = process.env, now = Date.now() } = {}) {
+export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, requests = 0, env = process.env, now = Date.now() } = {}) {
   if (!actor || !USAGE_KINDS.includes(kind)) return { ok: false, error: 'invalid input' };
-  const cost = Math.max(0, costOf({ kind, inputTokens, outputTokens, seconds, chars }));
+  const cost = Math.max(0, costOf({ kind, inputTokens, outputTokens, seconds, chars, requests }));
   return tx(resolveUsagePath(env), (state) => {
     const p = part(state, actor);
-    p.events.push({ kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now });
+    p.events.push({ kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, requests: Number(requests) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now });
     // 只保留最近 2000 条（防无限增长；聚合看上条数足够）
     if (p.events.length > 2000) p.events = p.events.slice(-2000);
     return { ok: true, cost };
@@ -93,16 +96,23 @@ export function usageSummary({ actor, env = process.env, now = Date.now() } = {}
   const p = part(cur.state, actor);
   // labels（TCK 素材模型标签成本账，2026-12-09 ccmeth）：只在真有标签记账时出现——无标签账（开关关/未调用）时
   // byKind 与旧版逐字一致，GET /api/tomorrow/usage 关态响应字节不变（billing.test 冻结该契约）。
+  // fetch（官方 Fetch 读链接，2026-12-10 P0）同口径：没有 fetch 账时不出现该桶，旧响应逐字不变。
   const tokenBucket = () => ({ n: 0, inputTokens: 0, outputTokens: 0, cost: 0 });
   const byKind = { chat: tokenBucket(), search: tokenBucket(), asr: { n: 0, seconds: 0, cost: 0 }, tts: { n: 0, chars: 0, cost: 0 } };
+  const lazyBucket = (kind) => {
+    if (kind === 'labels') return (byKind.labels = tokenBucket());
+    if (kind === 'fetch') return (byKind.fetch = { n: 0, requests: 0, cost: 0 });
+    return null;
+  };
   let totalCost = 0;
   for (const e of p.events) {
-    const k = byKind[e.kind] || (e.kind === 'labels' ? (byKind.labels = tokenBucket()) : null);
+    const k = byKind[e.kind] || lazyBucket(e.kind);
     if (!k) continue;
     k.n += 1;
     k.cost += e.cost;
     if (e.kind === 'asr') k.seconds += e.seconds;
     else if (e.kind === 'tts') k.chars += e.chars;
+    else if (e.kind === 'fetch') k.requests += Number(e.requests) || 0;
     else { k.inputTokens += e.inputTokens; k.outputTokens += e.outputTokens; }
     totalCost += e.cost;
   }

@@ -47,7 +47,8 @@ function renderToolResult(name, r) {
     const lines = (r.sources || []).map((s, i) => (i + 1) + '. ' + (s.title || '（无标题）') + ' — ' + s.url + (s.publishedRaw ? '（' + s.publishedRaw + '）' : '') + (s.snippet ? '\n   ' + s.snippet : ''));
     return lines.length ? lines.join('\n') : '没有搜到结果';
   }
-  if (name === 'web_fetch') return '标题：' + (r.title || '（无）') + '\n网址：' + r.url + '\n正文' + (r.truncated ? '（已截断）' : '') + '：\n' + r.text;
+  if (name === 'web_fetch') return '标题：' + (r.title || '（无）') + '\n网址：' + r.url + '\n正文' + (r.truncated ? '（已截断）' : '') + '：\n' + r.text +
+    (r.weak ? '\n（注意：这页像验证/拦截页，正文可能不是原文，别当依据用；报告里说没打开原文核实）' : '');
   if (name === 'memory_search') return r.text || '没有查到相关记忆';
   return JSON.stringify(r).slice(0, EXECUTOR_LIMITS.MAX_TOOL_TEXT);
 }

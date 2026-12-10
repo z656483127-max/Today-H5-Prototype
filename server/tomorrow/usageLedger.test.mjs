@@ -20,7 +20,7 @@ test('成本计算：chat/search 按 token，asr 按秒，tts 按千字', () => 
 test('非法 kind / 缺 actor 拒绝', () => {
   assert.equal(recordUsage({ actor: 'a', kind: 'bogus' }).ok, false);
   assert.equal(recordUsage({ kind: 'chat' }).ok, false);
-  assert.ok(USAGE_KINDS.length === 5, 'chat/search/labels/asr/tts');
+  assert.ok(USAGE_KINDS.length === 6, 'chat/search/labels/asr/tts/fetch');
 });
 
 test('labels 类（2026-12-09 ccmeth 成本可观测）：标签调用按 token 计价；byKind.labels 只在有账时出现（约旧 JSON 形状）', () => {
@@ -44,6 +44,24 @@ test('labels 类（2026-12-09 ccmeth 成本可观测）：标签调用按 token 
   assert.ok(s.byKind.labels.cost > 0, '标签成本按 token 计价');
   assert.ok(Math.abs(s.totalCost - s.byKind.labels.cost) < 1e-6, '总计包含标签类');
   assert.equal(s.events, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('fetch 类（2026-12-10 P0 官方 Fetch）：按成功请求次数计价；byKind.fetch 只在有账时出现（旧形状不回归）', () => {
+  // 官方 5 元 / 1000 次成功请求（HTTP 200 且有正文才计费）
+  assert.equal(costOf({ kind: 'fetch', requests: 1000 }), 5);
+  assert.equal(costOf({ kind: 'fetch', requests: 0 }), 0);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-fetch-'));
+  const env = { TOMORROW_USAGE_PATH: path.join(dir, 'usage.json') };
+  const a = 'actor-fetch';
+  const before = usageSummary({ actor: a, env });
+  assert.deepEqual(Object.keys(before.byKind), ['chat', 'search', 'asr', 'tts'], '无 fetch 账时不出现 fetch 桶（/api/tomorrow/usage 关态字节不变）');
+  assert.equal(recordUsage({ actor: a, kind: 'fetch', model: 'deepseek-fetch', requests: 3, env }).ok, true);
+  const s = usageSummary({ actor: a, env });
+  assert.equal(s.byKind.fetch.n, 1, '一次记账一条事件');
+  assert.equal(s.byKind.fetch.requests, 3, '请求次数按次累计');
+  assert.ok(Math.abs(s.byKind.fetch.cost - 0.015) < 1e-9, '3 次 × 0.005 元');
+  assert.ok(Math.abs(s.totalCost - s.byKind.fetch.cost) < 1e-6, '总计含 fetch');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

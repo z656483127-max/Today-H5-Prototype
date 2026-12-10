@@ -131,6 +131,7 @@
     "server/tomorrow/agent-commitment.test.mjs",
     "server/tomorrow/agent-shadow-budget.test.mjs",
     "server/tomorrow/agent-task-ask.test.mjs",
+    "server/tomorrow/agent-tasks-official-fetch.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
     "server/tomorrow/anchorCheck.test.mjs",
     "server/tomorrow/api-body-cap-13routes.test.mjs",
