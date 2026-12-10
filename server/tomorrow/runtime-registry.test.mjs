@@ -1,0 +1,93 @@
+// Agent 底座第一期（能力注册表 + 统一入口 invoke）：登记完整性、漏登记守卫、入口八步（开关/主体/归属/参数/确认/预算/超时/记账留痕）
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRegistry, invoke, validateCapability, checkArgs, runtimeV1Enabled } from './runtime/registry.js';
+import { buildCatalog } from './runtime/catalog.js';
+import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS } from '../../lib/tools.js';
+import { skillToolNames, skillToolDefinitions } from '../../lib/skills.js';
+import { EXECUTOR_TOOLS } from './agentTasks/tools.js';
+
+const DEFS = () => ({ chatTools: [...TOOLS, ...MEMORY_TOOLS, ...AGENT_TOOLS], skillTools: skillToolDefinitions(), executorTools: EXECUTOR_TOOLS });
+
+const cap = (over = {}) => ({
+  name: 'demo_echo', kind: 'tool', surfaces: ['chat'], description: '回声', risk: 'read', confirm: 'external_only',
+  schema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+  cost: { unit: 'call', price: 0.01, dailyCap: 2 }, timeoutMs: 1000, flag: 'TOMORROW_DEMO_ECHO', enabled: (e) => e.TOMORROW_DEMO_ECHO !== '0',
+  run: async ({ text }) => ({ ok: true, text }), ...over,
+});
+
+test('漏登记守卫：lib/tools.js 三组工具、技能、后台执行者工具，名字全在注册表里，且每条都有风险/计费/超时', () => {
+  const reg = buildCatalog(DEFS());
+  const want = [...TOOLS, ...MEMORY_TOOLS, ...AGENT_TOOLS, ...EXECUTOR_TOOLS].map((d) => d.function.name).concat(skillToolNames());
+  const missing = [...new Set(want)].filter((n) => !reg.get(n));
+  assert.deepEqual(missing, [], '新加工具必须在 runtime/catalog.js 登记');
+  for (const c of reg.list()) assert.deepEqual(validateCapability(c), [], c.name);
+  assert.ok(reg.get('task_create').risk === 'self_write' && reg.get('weather_get').risk === 'read');
+  assert.ok(reg.get('ds_ocr') && reg.get('ds_ocr').cost.unit === 'page', '全家桶也登记（计费/留痕用）');
+});
+
+test('toolsFor：按主体与开关给模型工具列表；suite/internal 不进列表；关开关即消失', () => {
+  const reg = buildCatalog(DEFS());
+  const chat = reg.toolsFor('chat').map((t) => t.function.name);
+  assert.ok(chat.includes('task_create') && !chat.includes('web_fetch') && !chat.includes('ds_ocr'));
+  const agent = reg.toolsFor('agent').map((t) => t.function.name);
+  assert.ok(agent.includes('web_fetch') && agent.includes('memory_search') && !agent.includes('task_create'));
+  const r = createRegistry().register(cap());
+  assert.equal(r.toolsFor('chat', { env: { TOMORROW_DEMO_ECHO: '0' } }).length, 0);
+  assert.equal(r.toolsFor('chat', { env: {} }).length, 1);
+});
+
+test('登记不完整 / 重名直接拒收', () => {
+  assert.throws(() => createRegistry().register(cap({ risk: 'whatever' })), /risk/);
+  assert.throws(() => createRegistry().register(cap({ cost: undefined })), /cost/);
+  assert.throws(() => createRegistry().register(cap()).register(cap()), /重名/);
+});
+
+test('invoke：未登记 / 开关关 / 主体不对 / 无归属 / 参数不对 → 明确错误、不执行', async () => {
+  let ran = 0;
+  const reg = createRegistry().register(cap({ run: async () => { ran++; return { ok: true }; } }));
+  const base = { actor: 'own-1', surface: 'chat', env: {} };
+  assert.equal((await invoke(reg, 'nope', {}, base)).code, 'capability.unknown');
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'a' }, { ...base, env: { TOMORROW_DEMO_ECHO: '0' } })).code, 'capability.disabled');
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'a' }, { ...base, surface: 'agent' })).code, 'capability.surface');
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'a' }, { ...base, actor: '' })).code, 'capability.no_actor');
+  assert.equal((await invoke(reg, 'demo_echo', {}, base)).code, 'capability.invalid_args');
+  assert.equal((await invoke(reg, 'demo_echo', { text: 1 }, base)).code, 'capability.invalid_args');
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'a', x: 1 }, base)).code, 'capability.invalid_args');
+  assert.equal(ran, 0);
+});
+
+test('invoke：对外发出的能力先给确认提案，确认后才执行', async () => {
+  let ran = 0;
+  const reg = createRegistry().register(cap({ risk: 'external', run: async () => { ran++; return { ok: true }; } }));
+  const ctx = { actor: 'own-1', surface: 'chat', env: {} };
+  const r = await invoke(reg, 'demo_echo', { text: '发给老板' }, ctx);
+  assert.equal(r.code, 'capability.needs_confirm'); assert.deepEqual(r.proposal.args, { text: '发给老板' }); assert.equal(ran, 0);
+  assert.equal((await invoke(reg, 'demo_echo', { text: '发给老板' }, { ...ctx, confirmed: true })).ok, true); assert.equal(ran, 1);
+});
+
+test('invoke：每日上限、超时、执行器注入、记账与留痕', async () => {
+  const counts = {}; const records = []; const events = [];
+  const usage = { count: (a, n) => counts[a + n] || 0, record: (r) => { records.push(r); counts[r.actor + r.name] = (counts[r.actor + r.name] || 0) + 1; } };
+  const reg = createRegistry().register(cap()).register(cap({ name: 'demo_slow', cost: { unit: 'call', price: 0 }, timeoutMs: 30, run: () => new Promise(() => {}) }));
+  const ctx = { actor: 'own-1', surface: 'chat', env: {}, usage, emit: (e, d) => events.push([e, d]), runId: 'run-1', step: 2 };
+  assert.deepEqual(await invoke(reg, 'demo_echo', { text: 'hi' }, ctx), { ok: true, text: 'hi' });
+  await invoke(reg, 'demo_echo', { text: 'hi' }, ctx);
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'hi' }, ctx)).code, 'capability.budget_exceeded', '第 3 次超每日 2 次上限');
+  assert.equal(records.length, 2); assert.equal(records[0].costYuan, 0.01);
+  const keep = setTimeout(() => {}, 2000);
+  assert.equal((await invoke(reg, 'demo_slow', { text: 'x' }, ctx)).code, 'capability.timeout');
+  clearTimeout(keep);
+  const injected = await invoke(reg, 'demo_echo', { text: 'x' }, { ...ctx, usage: null, runners: { demo_echo: async () => ({ ok: true, text: '注入的' }) } });
+  assert.equal(injected.text, '注入的');
+  const ev = events.find(([e, d]) => e === 'capability.invoked' && d.ok);
+  assert.ok(ev && ev[1].runId === 'run-1' && ev[1].step === 2 && ev[1].costYuan === 0.01);
+  assert.equal(runtimeV1Enabled({}), false, '第一期开关默认关：主链行为不变');
+});
+
+test('checkArgs：enum / 类型 / 必填', () => {
+  const s = { type: 'object', properties: { f: { type: 'string', enum: ['a', 'b'] }, n: { type: 'integer' } }, required: ['f'] };
+  assert.equal(checkArgs(s, { f: 'a', n: 2 }), null);
+  assert.match(checkArgs(s, { f: 'c' }), /不在/);
+  assert.match(checkArgs(s, { f: 'a', n: 1.5 }), /integer/);
+});

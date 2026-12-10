@@ -1305,6 +1305,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_RUNTIME_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "Agent 底座第一期（cc 2026-12-10）：能力注册表 + 统一执行入口 invoke（权限/确认/每日上限/超时/记账/留痕）。='1' 时主链改走注册表；默认关，主链行为不变",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SCENE_PATH",
       "category": "storage-path",
       "default": null,

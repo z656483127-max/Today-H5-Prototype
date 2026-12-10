@@ -1,0 +1,67 @@
+// Agent 底座第一期：现有能力登记（cc 2026-12-10）【L4】
+// 定义仍以 lib/tools.js、agentTasks/tools.js 为准（参数说明不复制，直接引用），这里补上统一的
+// 风险 / 确认 / 计费 / 超时 / 开关 / 主体；执行器由调用方注入（chat 用 lib/tools executeTool，后台任务用 defaultExecutorTools）。
+// 漏登记有测试守着（runtime-registry.test.mjs：lib/tools.js 与后台执行者工具里出现的名字必须都在这里）。
+// 定义由入口层（L5）注入：本层不跨级 import lib/tools 与 agentTasks（五层闸门：L4 只依赖 L3）。
+import { createRegistry } from './registry.js';
+
+// 风险口径：read 只读；self_write 只写他自己的数据（任务/记忆/文件/后台任务）；external 对外发出（发消息、付款，目前没有）
+const META = {
+  weather_get: { risk: 'read', timeoutMs: 15000 },
+  news_search: { risk: 'read', timeoutMs: 15000 },
+  memory_search: { risk: 'read', timeoutMs: 10000, surfaces: ['chat', 'agent'] },
+  ask_user: { risk: 'read', timeoutMs: 5000, surfaces: ['chat', 'agent'] },
+  task_create: { risk: 'self_write', timeoutMs: 10000 },
+  task_complete: { risk: 'self_write', timeoutMs: 10000 },
+  task_cancel: { risk: 'self_write', timeoutMs: 10000 },
+  task_reschedule: { risk: 'self_write', timeoutMs: 10000 },
+  generate_document: { risk: 'self_write', timeoutMs: 60000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
+  generate_visual_page: { risk: 'self_write', timeoutMs: 60000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
+  agent_task_create: { risk: 'self_write', timeoutMs: 10000, cost: { unit: 'call', price: 0, dailyCap: 20 } },
+  agent_task_list: { risk: 'read', timeoutMs: 5000 },
+  agent_task_message: { risk: 'self_write', timeoutMs: 5000 },
+  agent_task_stop: { risk: 'self_write', timeoutMs: 5000 },
+  // 后台执行者
+  web_search: { risk: 'read', timeoutMs: 20000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
+  web_fetch: { risk: 'read', timeoutMs: 20000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
+  finish: { risk: 'read', timeoutMs: 5000, surfaces: ['agent'] },
+};
+// 不走工具调用、但同样是花钱的外部能力：只登记用于计费与留痕（kind=suite/internal，不进模型工具列表）
+const SUITE = [
+  { name: 'ds_web_tools', kind: 'suite', description: 'DeepSeek 官方联网搜索/读链接（服务端工具轮次）', flag: 'TOMORROW_SUITE_WEB_TOOLS', enabled: (e) => e.TOMORROW_SUITE_WEB_TOOLS !== '0', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: null } },
+  { name: 'ds_files', kind: 'internal', description: 'DeepSeek 官方 Files API（附件/读进记忆主路）', flag: 'TOMORROW_DS_FILES', enabled: (e) => e.TOMORROW_DS_FILES !== '0', timeoutMs: 60000, cost: { unit: 'call', price: 0, dailyCap: null } },
+  { name: 'ds_ocr', kind: 'internal', description: 'DeepSeek OCR（图片/扫描 PDF 兜底，按页计费）', flag: 'TOMORROW_OCR_ENABLED', enabled: (e) => e.TOMORROW_OCR_ENABLED !== '0', timeoutMs: 180000, cost: { unit: 'page', price: 0, dailyCap: null } },
+];
+const EMPTY_SCHEMA = { type: 'object', properties: {}, additionalProperties: true };
+
+function fromDefinition(def, kind, defaultSurfaces) {
+  const f = def.function;
+  const m = META[f.name] || {};
+  return {
+    name: f.name, kind, description: f.description, schema: f.parameters || EMPTY_SCHEMA,
+    surfaces: m.surfaces || defaultSurfaces,
+    risk: m.risk || 'read', confirm: m.confirm || 'external_only',
+    cost: m.cost || { unit: 'call', price: 0, dailyCap: null },
+    timeoutMs: m.timeoutMs || 20000, flag: m.flag === undefined ? null : m.flag,
+  };
+}
+
+/**
+ * 现有能力的完整注册表（每次新建，测试与运行时各自持有）。
+ * defs：{ chatTools:[...TOOLS,...MEMORY_TOOLS,...AGENT_TOOLS], skillTools: skillToolDefinitions(), executorTools: EXECUTOR_TOOLS }
+ */
+export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {
+  const reg = createRegistry();
+  const seen = new Set();
+  const add = (cap) => { if (seen.has(cap.name)) return; seen.add(cap.name); reg.register(cap); };
+  for (const d of chatTools) add(fromDefinition(d, 'tool', ['chat']));
+  for (const d of skillTools) add({ ...fromDefinition(d, 'skill', ['chat']), risk: 'self_write' });
+  for (const d of executorTools) {
+    if (seen.has(d.function.name)) { // 主控和后台共用名字（memory_search / ask_user）：同一条能力、两个主体
+      continue;
+    }
+    add(fromDefinition(d, 'tool', ['agent']));
+  }
+  for (const s of SUITE) add({ ...s, surfaces: ['chat', 'agent'], schema: EMPTY_SCHEMA, risk: 'read', confirm: 'never' });
+  return reg;
+}

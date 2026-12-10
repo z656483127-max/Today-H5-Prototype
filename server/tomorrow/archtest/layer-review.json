@@ -1720,5 +1720,19 @@
     "responsibility": "DeepSeek OCR 适配层：multipart（purpose→file 顺序）、180s 超时、按页文字、ref/box 标记清理、空白图复读判噪、错误分类与按页计费页数；纯 node 内置，不发 Files API、不落盘。",
     "evidenceLine": 14,
     "evidence": "export const OCR_ENDPOINT_PATH = '/v1/tools/ocr';"
+  },
+  {
+    "file": "server/tomorrow/runtime/registry.js",
+    "layer": 4,
+    "responsibility": "能力注册表 + 唯一执行入口 invoke：登记完整性校验；开关/主体/归属/参数/确认/每日上限/超时/记账/留痕八步，执行器由调用方注入",
+    "evidenceLine": 39,
+    "evidence": "export function createRegistry() {"
+  },
+  {
+    "file": "server/tomorrow/runtime/catalog.js",
+    "layer": 4,
+    "responsibility": "现有能力登记：由入口层注入 lib/tools 三组工具、技能、后台执行者工具定义（本层不跨级 import），加全家桶，补统一的风险/确认/计费/超时/开关/主体",
+    "evidenceLine": 53,
+    "evidence": "export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {"
   }
 ]
