@@ -322,6 +322,7 @@
     "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",
     "server/tomorrow/frontend-wiring-p0.test.mjs",
+    "server/tomorrow/frontend-wiring-p1.test.mjs",
     "server/tomorrow/chat-lookup-dispatch.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",
@@ -750,6 +751,7 @@
     "server/tomorrow/five-blocks.integration.test.mjs": "1350f7ff6752b46f1dede6d321d9d9bf0f384a521fa9365f18fc5aa3ddf5af9d",
     "server/tomorrow/fourSelf.test.mjs": "0087193a34f5f290ac95182e8244c9cab86ad02886b22270325072e515049ade",
     "server/tomorrow/frontend-wiring-p0.test.mjs": "ac208f180c70c7b058574003b59be7737c78cfd71b0b10d96ecd12c004cc9424",
+    "server/tomorrow/frontend-wiring-p1.test.mjs": "4c1478dd453bde8b400540b40200f86e5ae62bab84714575584c45f3d2c59b64",
     "server/tomorrow/frozenRun.test.mjs": "2daac61520b3a62c8d1b4637c416f77d486073df80f0310567c3d345903d0c5b",
     "server/tomorrow/g10-concurrency.test.mjs": "952c348740cccb9f98d612dd095156845d8f51ff2184e370364805b4725945bf",
     "server/tomorrow/g10-worker.test.mjs": "0f7ca49e15e422f8b110dc12b39dfd3a526954490429abac69661041accbe47a",
@@ -899,7 +901,7 @@
     "server/tomorrow/routes-basic.test.mjs": "145b45571405d3aca888db60c41fd3718dc9b75c1dba7f8b157094408953efe0",
     "server/tomorrow/routes-core.test.mjs": "54f477f899540fa50699bb82e2b3fcb1b2ca47faa8aa7212ee99be5fcb0c5de8",
     "server/tomorrow/routes-domain.test.mjs": "ac87f1c763a3a275d8d8102318acdcc3a1dc8c352fb85cafcc8e0eee65037865",
-    "server/tomorrow/routes-insight.test.mjs": "e43b0acf09eb015ae789f60fa9d009466b3bfd584d97b1909848d8ef60be4491",
+    "server/tomorrow/routes-insight.test.mjs": "f1afa197de74323808ae8effef25bb47364883ba292298b92046e429f99418a9",
     "server/tomorrow/routes-rate.test.mjs": "9045122ca84cdaf76e26a281f6a8eb367ea1c8dab8d75751dd411e26bdf2f7a4",
     "server/tomorrow/routes-voice.test.mjs": "bd480e6ea69855af16673aa35bbc8224ef60bc2f2d9daa6c803cf3afc3f945e9",
     "server/tomorrow/routines/routines-backlog-envelope.test.mjs": "5a32c007e6416de6f00360f7b5032c8fad16e2a148e8be23ef882022c8055712",
@@ -959,7 +961,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3822,
+  "cases": 3827,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

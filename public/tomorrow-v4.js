@@ -119,7 +119,7 @@
       }
       var items = r.data.items.filter(function (d) { return d.state === 'fresh' && d.text; });
       body.innerHTML = items.length ? items.map(function (d) {
-        return '<details class="card v4-diary-item"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary><p class="v4-d-text">' + esc(d.text) + '</p></details>';
+        return diaryItemHtml(d);
       }).join('') : '<p class="v4-muted">还没有记录。</p>';
     });
   }
@@ -135,6 +135,26 @@
       if (box) box.innerHTML = '<h2 class="sec-title">每天的记录</h2><div class="card v4-diary-empty">正在重新读取…</div>';
       diary(); return;
     }
+  });
+  // 一天的记录：点开看全文 + 那天的几件事；可以删掉这一天（同样的原话不会再写回来）
+  function diaryItemHtml(d) {
+    var ev = Array.isArray(d.events) ? d.events.filter(Boolean).slice(0, 8) : [];
+    return '<details class="card v4-diary-item" data-day="' + esc(d.day) + '"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary>' +
+      '<p class="v4-d-text">' + esc(d.text) + '</p>' +
+      (ev.length ? '<ul class="v4-d-ev">' + ev.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+      '<button type="button" class="v4-d-del" data-diary-del="' + esc(d.day) + '">删掉这一天的记录</button></details>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-diary-del]'); if (!b) return;
+    var day = b.dataset.diaryDel;
+    if (!window.confirm('删掉' + dayLabel(day) + '的记录？那天说过的原话还在；以后那天又说了新的事才会重新写。')) return;
+    b.disabled = true;
+    api('DELETE', 'diaries/' + encodeURIComponent(day)).then(function (r) {
+      if (!r.ok) { b.disabled = false; toast((r.data && r.data.message) || '没删成，稍后再试'); return; }
+      toast('删了');
+      Array.prototype.forEach.call(document.querySelectorAll('.v4-diary-item[data-day="' + day + '"]'), function (x) { x.remove(); });
+      diaryRetry = 99; diary(); // 不触发补写轮询，只刷新列表
+    });
   });
   var diaryRetry = 0;
   function diary() {
@@ -162,11 +182,16 @@
         html += '<div class="card v4-diary-empty">' + (items.length && r.data.updating ? '正在整理你今天说过的话…' : '和我聊聊，日子会慢慢被记录下来。') + '</div>';
       } else {
         html += fresh.map(function (d) {
-          return '<details class="card v4-diary-item"><summary><span class="v4-d-day">' + esc(dayLabel(d.day)) + '</span><span class="v4-d-title">' + esc(diaryHead(d)) + '</span></summary><p class="v4-d-text">' + esc(d.text) + '</p></details>';
+          return diaryItemHtml(d);
         }).join('');
       }
       if (fresh.length && items.filter(function (d) { return d.state === 'fresh'; }).length > 3) html += '<button type="button" class="v4-link" id="v4DiaryAll">看全部记录</button>';
-      box.innerHTML = html;
+      if (box.dataset.html !== html) { // 内容没变不重画；变了也保留正展开着的（后台补写轮询时不把他正看的收起）
+        var openDays = Array.prototype.map.call(box.querySelectorAll('.v4-diary-item[open]'), function (x) { return x.dataset.day; });
+        box.dataset.html = html;
+        box.innerHTML = html;
+        openDays.forEach(function (d) { var x = box.querySelector('.v4-diary-item[data-day="' + d + '"]'); if (x) x.open = true; });
+      }
       if (r.data && r.data.updating && diaryRetry < 3) { diaryRetry += 1; setTimeout(diary, 8000); }
     });
   }
@@ -760,11 +785,68 @@
     });
   });
 
+
+  /* =====================================================================
+     12-10 盘点 P1
+     ① 我的资料 / 认识我 → 存服务端（与「我的画像」同一份）
+     ② 「记忆已更新」行内撤销  ③ 日记能删某一天  ④ 早报用服务端的
+     ===================================================================== */
+  var DIM_FIELD = { rhythm: 'rhythm', energy: 'energy', focus: 'focusTime', scene: 'lifeScene', stage: 'stage', cogneed: 'cogneed' };
+  window.__v4SaveProfile = function (patch, okMsg) {
+    api('POST', 'profile', patch).then(function (r) {
+      if (r.ok) { if (okMsg) toast(okMsg); return; }
+      toast('没存到服务器，换台手机会看不到——稍后再改一次'); // 本机已改，如实说明没同步
+    });
+  };
+  window.__v4SaveDim = function (key, value) {
+    var f = DIM_FIELD[key]; if (!f) return;
+    var body = {}; body[f] = value;
+    window.__v4SaveProfile(body);
+  };
+  function profileSync() {
+    if (typeof window.__tmProfileApply !== 'function') return;
+    api('GET', 'profile').then(function (r) {
+      if (!r.ok || !r.data) return;
+      var local = window.__tmProfileApply(r.data);
+      if (!local) return;
+      // 老数据迁移：以前只存本机的，服务端还空着 → 补存一次（不覆盖服务端已有的）
+      var patch = {}, n = 0;
+      [['userName', 'name'], ['identity', 'identity'], ['focus', 'focus']].forEach(function (kv) { if (local[kv[1]] && !r.data[kv[0]]) { patch[kv[0]] = local[kv[1]]; n++; } });
+      (local.dims || []).forEach(function (d) { var f = DIM_FIELD[d.key]; if (f && d.value && d.source === '你改的' && !r.data[f]) { patch[f] = d.value; n++; } });
+      if (n) api('POST', 'profile', patch);
+    });
+  }
+
+
+  // ② 「记忆已更新：X」后面给一个「撤销」：记错了当场撤回（真删这条，不删原话）
+  function memUndo() {
+    Array.prototype.forEach.call(document.querySelectorAll('#chatBody .mu-line[data-mem-fact]:not([data-v4-undo])'), function (line) {
+      line.setAttribute('data-v4-undo', '1');
+      var id = line.getAttribute('data-mem-fact');
+      if (line.textContent.indexOf('记忆已更新：') !== 0 || !/^[A-Za-z0-9_-]{6,80}$/.test(id || '')) return; // 「早就记着了」不是这轮写的，不给撤销
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'mu-undo'; b.textContent = '撤销';
+      b.addEventListener('click', function () {
+        b.disabled = true; b.textContent = '撤销中…';
+        api('DELETE', 'memory/' + encodeURIComponent(id), { mode: 'clear', withRaw: false }).then(function (r) {
+          if (!r.ok) { b.disabled = false; b.textContent = '撤销'; toast((r.data && r.data.message) || '没撤成，稍后再试'); return; }
+          line.textContent = line.textContent.replace(/^记忆已更新：/, '已撤销，没记：');
+          line.classList.add('undone');
+          b.remove();
+          if (typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-memory']);
+        });
+      });
+      line.parentNode.insertBefore(b, line.nextSibling);
+    });
+  }
+
   function p0Start() {
+    profileSync();
     fileCards();
     memFiles();
     timingEntry();
-    var cb = $('chatBody'); if (cb) new MutationObserver(fileCards).observe(cb, { childList: true, subtree: true, characterData: true });
+    var cb = $('chatBody'); if (cb) new MutationObserver(function () { fileCards(); memUndo(); }).observe(cb, { childList: true, subtree: true, characterData: true });
+    memUndo();
     var pt = $('page-today'); if (pt) new MutationObserver(tfProactive).observe(pt, { childList: true, subtree: true });
     tfProactive();
     var tl = $('taskList'); if (tl) new MutationObserver(tfTasks).observe(tl, { childList: true });

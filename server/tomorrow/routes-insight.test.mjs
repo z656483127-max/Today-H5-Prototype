@@ -147,16 +147,26 @@ test('profile 写入先校验全部字段，截断长称呼，区分缺省和显
   const created = await send({ userName: '  ' + name + '额外 ', identity: '  同事  ' });
   assert.equal(created.status, 200);
   assert.equal(created.headers.get('cache-control'), 'private, no-store');
-  assert.deepEqual(await created.json(), { object: 'profile', userName: name, identity: '同事' });
+  const EMPTY = { focus: '', rhythm: '', energy: '', focusTime: '', lifeScene: '', stage: '', cogneed: '' }; // 12-10：资料/认识我统一存服务端后多出的字段，缺省为空
+  assert.deepEqual(await created.json(), { object: 'profile', userName: name, identity: '同事', ...EMPTY });
   const invalid = await send({ userName: '没有写入', identity: 3 });
   assert.equal(invalid.status, 400);
   assert.equal((await invalid.json()).code, 'demo.invalid_input');
   const cleared = await send({ identity: null });
   assert.equal(cleared.status, 200);
-  assert.deepEqual(await cleared.json(), { object: 'profile', userName: name, identity: '' });
+  assert.deepEqual(await cleared.json(), { object: 'profile', userName: name, identity: '', ...EMPTY });
   const saved = await profileRoute.GET(mk('GET', '/api/tomorrow/profile')).then(call);
   assert.equal(saved.body.userName, name);
   assert.equal(saved.body.identity, '');
+  // 认识我：他自己选的优先于推断，画像层直接显示（两处同一份数据）
+  const dims = await send({ rhythm: '夜猫型 · 晚间才进入状态', cogneed: '先给结论，全文点开再看' });
+  assert.equal(dims.status, 200);
+  const again = await profileRoute.GET(mk('GET', '/api/tomorrow/profile')).then(call);
+  const vals = again.body.layers.flatMap((l) => l.values);
+  assert.equal(vals.find((v) => v.key === 'rhythm').value, '夜猫型 · 晚间才进入状态');
+  assert.equal(vals.find((v) => v.key === 'rhythm').source, '你填的');
+  assert.equal(vals.find((v) => v.key === 'name').value, name);
+  assert.ok(!vals.some((v) => v.label === '偏好' && /^(称呼|作息节律)：/.test(v.value)), '资料字段不在偏好里重复');
 });
 
 // ---------- growth ----------

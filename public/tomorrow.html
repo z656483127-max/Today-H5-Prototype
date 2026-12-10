@@ -5685,6 +5685,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     });
   });
   /* ---------- 认识我 · 6 维 ---------- */
+  window.__tmProfileApply = function(f){ /* 12-10 P1：服务端资料为准，写回本机显示 */ if(!f){ return; } var ch = false; [["userName","name"],["identity","identity"],["focus","focus"]].forEach(function(kv){ if(typeof f[kv[0]] === "string" && f[kv[0]] && f[kv[0]] !== S[kv[1]]){ S[kv[1]] = f[kv[0]]; ch = true; } }); var DM = { rhythm:"rhythm", energy:"energy", focus:"focusTime", scene:"lifeScene", stage:"stage", cogneed:"cogneed" }; S.dims.forEach(function(dm){ var v = f[DM[dm.key]]; if(typeof v === "string" && v && v !== dm.value){ dm.value = v; dm.source = "你改的"; ch = true; } }); if(ch){ save(); renderToday(); renderDims(); } return { name: S.name, identity: S.identity, focus: S.focus, dims: S.dims.map(function(d){ return { key: d.key, value: d.value, source: d.source }; }) }; };
   function renderDims(){
     var box = $("#dimList"); if(!box){ return; }
     box.innerHTML = "";
@@ -5708,7 +5709,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             var c = document.createElement("button");
             c.className = "chip-btn" + (op === dm.value ? " on" : ""); c.type = "button"; c.textContent = op;
             c.addEventListener("click", function(){
-              dm.value = op; dm.source = "你改的";
+              dm.value = op; dm.source = "你改的"; if(window.__v4SaveDim){ window.__v4SaveDim(dm.key, op); } /* 12-10 P1：认识我存服务端，与「我的画像」同一份 */
               save(); renderDims();
               showToast(def.label + "已按你改的为准");
             });
@@ -5738,7 +5739,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       S.focus = $("#profileFocus").value.trim();
       save(); renderToday();
       profilePanel.hidden = true;
-      showToast("资料已保存，明天页的称呼会跟着变");
+      if(window.__v4SaveProfile){ window.__v4SaveProfile({ userName: S.name, identity: S.identity, focus: S.focus }, "资料已保存，明天页的称呼会跟着变"); } else { showToast("资料已保存，明天页的称呼会跟着变"); }
     });
   }
   /* ---------- 生成早报（只按当前真实数据现算，没有数据就如实说没有） ---------- */
@@ -5755,6 +5756,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   var briefGenBtn = $("#briefGen");
   if(briefGenBtn){ briefGenBtn.addEventListener("click", function(){
+    if(apiOn()){ TomorrowAPI.get("/api/tomorrow/briefs").then(function(d){ /* 12-10 P1：手动早报用服务端那份（与推送/简报同一口径），连不上才用本机拼、并如实说 */ var m = d && typeof d.morning === "string" ? d.morning.trim() : null; S.brief = m !== null ? (m || "今天还没有可汇总的事。有新动静我会先记下来，到时候一起告诉你。") : composeBrief(); save(); renderToday(); brief3Asked = false; brief3Fetch(); showToast(m !== null ? "早报已生成，去明天页看" : "没连上服务器，先按手机上的数据拼了一份"); goTab("today"); }); return; }
     S.brief = composeBrief(); save(); renderToday();
     showToast("早报已按当前数据生成，去明天页看");
     goTab("today");
@@ -9623,7 +9625,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     try { localStorage.setItem("tm-onboarded." + (TM_OWNER || "_"), "1"); } catch(e){}
     if(obName){ S.name = obName; }
     if(obIdentity){ S.identity = obIdentity; }
-    if(obFocus){ S.focus = obFocus; }
+    if(obFocus){ S.focus = obFocus; } if(window.__v4SaveProfile && (obName || obIdentity || obFocus)){ var obPatch = {}; if(obName){ obPatch.userName = obName; } if(obIdentity){ obPatch.identity = obIdentity; } if(obFocus){ obPatch.focus = obFocus; } window.__v4SaveProfile(obPatch); }
     save(); renderToday(); renderDims();
     goTab("chat");
     scrollDrawer();
@@ -11720,8 +11722,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
       return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
         if(!r.ok){ var m = "没记上：" + apiErr(r) + "。什么都没改。"; b.done(m, "记住：" + mi.fact); return m; }
-        var t = "记下了：「" + mi.fact + "」。已进记忆页，标了来源（你说的 · 未核实），版本 v1。";
-        b.done(t); logActivity("记忆 · 记下一条事实"); refreshMain(["page-memory"]); return t;
+        var t = "好，记下了。";
+        b.done(t); try { addMemoryUpdatedNote(b.wrap, { items: [{ factId: r.data && r.data.fact && r.data.fact.factId, text: mi.fact, op: "create" }] }); } catch(e){} /* 12-10 P1：「记住：」也走同一行回执（带撤销），不再说版本号/未核实这类系统话 */ logActivity("记忆 · 记下一条事实"); refreshMain(["page-memory"]); return t;
       });
     }
     if(!mi.topic){ b.done("哪件事以后别再提？说一下名字，我转进禁忌区（不删除，可恢复）。"); return Promise.resolve("哪件事以后别再提？"); }

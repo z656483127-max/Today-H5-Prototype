@@ -242,3 +242,8 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 /* 后台任务「停下」 */
 .v4-ag-stop{margin-left:auto;flex:none;border:0;background:transparent;color:var(--color-ink-2);font:inherit;font-size:13px;min-height:32px;padding:0 6px}
 .v4-file.gone{opacity:.7}
+/* 「记忆已更新」撤销 */
+.mu-undo{border:0;background:transparent;color:var(--color-brand,#0a84ff);font:inherit;font-size:12px;padding:2px 6px;min-height:28px}
+.mu-line.undone{color:var(--color-ink-2);text-decoration:line-through}
+.v4-d-ev{margin:8px 0 0;padding-left:18px;color:var(--color-ink-2);font-size:13px;line-height:1.7}
+.v4-d-del{display:block;margin-top:8px;border:0;background:transparent;color:#d93025;font:inherit;font-size:13px;padding:4px 0;min-height:32px}

@@ -9,6 +9,14 @@ import { createMemoryStore, memoryFactPermalink } from '../memory.js';
 export const PROFILE_FIELDS = [
   { id: 'profile-name', label: '称呼', field: 'userName' },
   { id: 'profile-identity', label: '身份', field: 'identity' },
+  // 12-10 盘点 P1：「我的资料 / 认识我」此前只存手机本地，与「我的画像」两套数据——统一存服务端（他自己说的，优先于推断）
+  { id: 'profile-focus', label: '先盯什么', field: 'focus' },
+  { id: 'profile-rhythm', label: '作息节律', field: 'rhythm' },
+  { id: 'profile-energy', label: '精力', field: 'energy' },
+  { id: 'profile-focus-time', label: '专注力', field: 'focusTime' },
+  { id: 'profile-life-scene', label: '场合', field: 'lifeScene' },
+  { id: 'profile-stage', label: '生命阶段', field: 'stage' },
+  { id: 'profile-cogneed', label: '认知需求', field: 'cogneed' },
 ];
 
 function readProfileAndScene(actor) {
@@ -23,7 +31,7 @@ function readPreferences(explicitPrefs, actor) {
 
 // 早期偏好可使用任意 id；按文本前缀识别，写入仍使用两个固定 id。
 function profileFields(prefs) {
-  const fields = { userName: '', identity: '' };
+  const fields = Object.fromEntries(PROFILE_FIELDS.map((f) => [f.field, '']));
   for (const pref of prefs) {
     const text = String(pref.text || '').trim();
     for (const spec of PROFILE_FIELDS) {
