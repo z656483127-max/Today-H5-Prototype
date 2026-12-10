@@ -274,6 +274,8 @@ additions.set('server/tck/sources/ask.mjs', 4);
 additions.set('server/tck/sources/calendar.mjs', 4);
 additions.set('server/tck/sources/relations.mjs', 4);
 additions.set('server/tck/sources/voiceNotes.mjs', 4);
+// 12-10 公共日历上下文源 season：同属采集刀 L4，只依赖同层契约 contract.mjs（业务日自算）——不新增跨级边。
+additions.set('server/tck/sources/season.mjs', 4);
 // 信息源契约（预留，对齐 Today connectorId）：同属采集刀 L4，只依赖 node 内置。
 additions.set('server/tck/sources/contract.mjs', 4);
 // TCK 卡片包存储 = L3 存储层（对照 server/store 的 L3 层号）：内容寻址文件存储，

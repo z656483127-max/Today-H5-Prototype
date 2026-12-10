@@ -251,11 +251,121 @@ ${EXAMPLE_V2.replace('${ROOT}', ROOT_CLASS)}
 
 // 卡片源码里"会显示/会发送"的文字：字符串字面量与 JSX 文本；跳过 className / import / id / key / action / icon 等非展示值。
 const NON_DISPLAY = /(className|from|import|id|key|action|icon|href|src|version|layout|type|aria-[\w-]+|data-[\w-]+)\s*[=:]\s*\{?\s*$/;
+// ===================== 写卡规范 v3（cc 12-10，「要形不要貌」）=====================
+// v2 学的是 Today 卡的「貌」（图标、配色、时间线组件）；v3 学「形」——每张卡是一次把事情想清楚的结构：
+//   判断（标题是一句结论）→ 结构（把这件事本身的形状画出来：位置/关系/拆解/比较/框架）→ 依据（原话逐字、来源注明）→ 下一步（把卡变成下一份东西）。
+// 版式库沿用 v2（结构 = 视觉）；硬规则（事实、禁忌、口吻、安全）一条不放松，并新增「原话必须逐字」核对。
+export const SHAPES = Object.freeze(['position', 'relation', 'decompose', 'compare', 'framework', 'collection', 'magnitude']);
+const SHAPE_CN = { position: '位置', relation: '关系', decompose: '拆解', compare: '比较', framework: '框架', collection: '清单', magnitude: '数量' };
+const EXAMPLE_V3 = `import { Action, defineManifest, defineSlots, useResolvedSlots } from '@tomorrow/tck';
+import { MapPin } from 'lucide-react';
+
+const slots = defineSlots({
+  actions: { defaultValue: [
+    { id: 'go', label: '列个对比', action: 'chat.composer.fill',
+      payload: { text: '周六带孩子去科技馆还是海洋馆：按预约、门票、离家远近、适合几岁列个对比，科技馆周五要约，我想周五前定。' }, variant: 'primary' },
+    { id: 'ask', label: '问问明天', action: 'chat.composer.fill',
+      payload: { text: '关于周六去科技馆还是海洋馆，我想问：' }, variant: 'secondary' },
+  ] },
+  updatedAt: { defaultValue: null },
+});
+
+export const manifest = defineManifest({
+  type: 'feed', layout: 'auto-height', id: 'card', name: '两处差在预约和门票，周五是约科技馆的最后一天',
+  version: '0.1.0', summary: '周六带孩子出门，科技馆要提前一天约、海洋馆门票 180 一位；去科技馆的话周五就得约好。', slots,
+});
+
+const OPTS = [['科技馆', '要提前一天预约', '周五约好'], ['海洋馆', '门票 180 一位', '当天买票']];
+
+export default function Card() {
+  const { actions } = useResolvedSlots(slots);
+  return (
+    <div className="${'${ROOT}'}">
+      <header className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-teal-500/12 dark:bg-teal-400/15">
+          <MapPin aria-hidden="true" className="size-4 text-teal-500" strokeWidth={2.5} />
+        </span>
+        <span className="text-[13px] font-semibold text-teal-600 dark:text-teal-400">周六出门 · 二选一</span>
+      </header>
+      <h3 className="mt-2.5 text-[18px] tck-coarse:text-[20px] font-bold leading-snug text-black/85 dark:text-white/92">两处差在预约和门票，周五是约科技馆的最后一天</h3>
+      <div className="relative mt-4 grid grid-cols-2 gap-3">
+        {OPTS.map(([name, k, when]) => (
+          <div key={name} className="rounded-2xl bg-black/[0.035] p-3.5 dark:bg-white/[0.06]">
+            <div className="text-[16px] font-bold text-black/80 dark:text-white/90">{name}</div>
+            <div className="mt-1 text-[13px] text-black/55 dark:text-white/60">{k}</div>
+            <div className="mt-2.5 inline-flex rounded-full bg-teal-500/12 px-2.5 py-0.5 text-[12px] font-semibold text-teal-600 dark:text-teal-400">{when}</div>
+          </div>
+        ))}
+        <span className="absolute left-1/2 top-1/2 flex size-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-teal-500/40 bg-white text-[13px] font-bold text-teal-600 dark:bg-neutral-900">或</span>
+      </div>
+      <p className="mt-3.5 text-[13px] tck-coarse:text-[15px] leading-relaxed text-black/50 dark:text-white/55">「科技馆要提前一天预约」是你昨天说的。</p>
+      <footer className="mt-4 flex flex-wrap gap-2.5">
+        {actions.map((a) => (
+          <Action key={a.id} id={a.id} action={a.action} payload={a.payload}
+            className={'inline-flex min-h-10 items-center justify-center rounded-2xl px-5 text-[15px] font-semibold ' + (a.variant === 'primary' ? 'bg-teal-500 text-white' : 'bg-black/6 text-black/70 dark:bg-white/10 dark:text-white/80')}>{a.label}</Action>
+        ))}
+      </footer>
+    </div>
+  );
+}`;
+
+export function buildWritePromptV3({ topic, facts, nowText, taboos = [] }) {
+  const v2 = buildWritePromptV2({ topic, facts, nowText, taboos });
+  const rulesPart = v2[0].content.split('\n## 版式规范 v2')[0];
+  const shape = SHAPES.includes(topic?.shape) ? topic.shape : '';
+  const design = `
+## 这张卡要做的事：把这件事的「形」摆出来（不是把素材换个样式再念一遍）
+动手写之前先想清楚四件事，卡片就照这个顺序长：
+1. 判断（标题）：这件事最关键的一句话——一个由素材直接推得出的结论，不是把素材复述一遍。
+   好：「两处差在预约和门票，周五是约科技馆的最后一天」（周六去 + 要提前一天约 → 推得出）；「述职 PPT 过半，剩下问题和计划两块」
+   不好：「周六去科技馆还是海洋馆还没定」（只是复述）；「赶紧定下来」（下命令）
+   推不出来的结论不写；用户的状态（做没做、定没定）素材没说就不判断。
+2. 结构（主视觉）：这件事是什么形状，就把那个形状画出来——
+   · 位置：在一段时间/一个流程的哪一点 → 时间线（起点—现在—终点）或分段进度（第几天/共几天）
+   · 关系：几样东西之间是 或 / 都要 / 先后 / 固定与可选 → 把关系本身画出来（「或」圆标、箭头、确定的用实色底、待定的用浅色底）
+   · 拆解：一件事分几条线/几步，各到哪了 → 每条一行 + 进度条，或分段方块
+   · 比较：几个选项在几个维度上差在哪 → 对比表（行=比什么，列=选项），关键差别那格用琥珀色
+   · 框架：判断这件事要看哪几项 → 编号 01/02/03 + 每项一个小标签
+   · 清单 / 数量：要准备的东西 → 清单（没做完的空圈）；一个关键数字和它的上限 → 大数字 + 进度条
+   可以一主一辅（如时间线 + 下面三格要点），但不要超过两块，两块不重复同一信息（二选一和对比表只用一个）；能用结构说清的，不写成句子。
+   清单、编号格、时间线上的每一项都必须是素材里出现过的事——你想到的建议（订蛋糕、提前预约、带伞…）不上卡，要给就写进主按钮的 payload 让对话里展开；不判断他有没有空、方不方便（不写「一整天可用」）。
+   格子里的每个值都必须出自素材：对比表/二选一/编号格里，素材没说的那一格写「没提」（灰字），不许按常识补（如素材只说「科技馆要预约」，海洋馆那格不能写「不用预约」）；不猜他的偏好（不把「孩子喜欢恐龙」归到某一边）。
+3. 依据（一句灰字）：判断从哪来——用户的原话用「」逐字引出并写明「是你说的」（引号里必须一字不差出自"用户："素材，不能改写）；日历/节气这类写「按日历」。
+   "节气日历："开头的素材是按公式推算的公共日历（节气、节日、星期），可以当事实用，日期和天数照它写；它只提供日子，不提供天气、气温、风俗细节——这些素材里没有就不写。
+   "后台查到："开头的素材是用户自己派后台去查的结果：可以用（依据写「后台查到的」），但它自己说没核实/只看到标题的，卡上照样标「没核实」，不写成确定的事。
+4. 下一步（主按钮）：把这张卡变成下一份东西——动词 + 产物（排成清单 / 列个对比 / 拆成每天的事 / 改成大纲 / 算出还剩多少），可带范围（「排出剩下 13 天」）；payload 把卡上的结构和关键约束带过去，让点了之后能直接开工。第二个按钮固定「问问明天」。
+版式与视觉细则：
+${PATTERNS_V2}
+- 眉题：图标小方块 + 「类别 · 状态」；主色贴题（生日 rose、钱 amber、健康 emerald、工作 sky、出行 teal、学习 violet），全卡只用这一个主色 + 琥珀色标重点；同时写 dark: 变体；数字 tabular-nums。
+- 数字：日期差（还有/第几天/剩几天）只能用素材里的具体日期和"现在"算；其他数字只用素材里有的；百分比宽度用 w-[NN%] 类名。
+## 正例（「关系」形状：二选一 + 推出来的截止；只示范这套想法，版式按这件事自己的形状挑）
+\`\`\`tsx
+${EXAMPLE_V3.replace('${ROOT}', ROOT_CLASS)}
+\`\`\``;
+  const user = v2[1].content + (shape ? `\n形状提示（选题时判断的，仅供参考，以素材为准）：${SHAPE_CN[shape]}` : '') + (topic?.thesis ? `\n关键判断（选题时给的草稿，素材推不出就别用）：${fence(clip(topic.thesis, 40))}` : '');
+  return [{ role: 'system', content: rulesPart + design }, { role: 'user', content: user }];
+}
+
+// 「原话」核对：卡上用「」引出、并说是用户说的（是你说的/你说/原话）的句子，必须逐字出自"用户："素材（去掉空白与标点后比）。
+const QUOTE_NORM = (s) => String(s ?? '').replace(/[\s，。；、,;:：""''「」『』（）()!！?？…—\-·]/g, '');
+export function fakeQuotes(source, { facts = [] } = {}) {
+  const userText = (Array.isArray(facts) ? facts : []).filter((f) => f && !isAssistantFact(f)).map((f) => QUOTE_NORM(stripLabels(f.text))).join('\n');
+  const bad = [];
+  for (const t of visibleStrings(source)) {
+    for (const m of String(t).matchAll(/「([^」]{2,60})」(?=\s*(?:是你|你说|原话|是原话|——你|，你))/g)) {
+      const q = QUOTE_NORM(m[1]);
+      if (q && !userText.includes(q)) bad.push(m[1]);
+    }
+  }
+  return bad;
+}
+
 // 12-10 v2：版式会用三元/拼接写类名（'text-black/70 ' + (on ? 'bg-rose-500' : …)），这些不是显示文字：
 // 整串都是 Tailwind 类名样式的 token（无中文、每个 token 像类名）就跳过，免得 /70、/500 被当成编造数字
 const CLASS_TOKEN = /^!?-?(?:[a-z0-9]+:)*-?[a-z][a-z0-9]*(?:-[a-z0-9.\[\]%#/()_]+)*(?:\/[0-9.\[\]]+)?$/i;
 export function isClassList(str) {
   const t = String(str || '').trim();
+  if (/^-?\d+(?:\.\d+)?(?:%|px|rem|em|vh|vw|deg|ms|s)$/.test(t)) return true; // style={{ width: '50%' }} 这类样式值
   if (!t || /[\u4e00-\u9fff]/.test(t)) return false;
   const tokens = t.split(/\s+/);
   return tokens.every((x) => CLASS_TOKEN.test(x)) && tokens.some((x) => /[-:/[]/.test(x));
@@ -278,6 +388,19 @@ const OFFSET_SUFFIX = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
  * 素材原文 / 素材时间（业务时区）/ 当前时间里找到。模型自己写的选题标题与理由不算依据（编出来的数字会经题目混过去）。
  * 单个数字不查（"3 件事"之类低风险，查了误报多）。返回找不到的数字列表（空 = 通过）。
  */
+/** 时间线上把「明天 12/11」「后天 12-12」写成日期是按"现在"推出来的：近 7 天前到 60 天后的「M/D、M-D、M月D日」日期写法本身不算编造数字，先剔掉再核对（只剔日期形状，裸数字照查）。 */
+export function stripNearDates(text, nowText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
+  if (!m) return String(text ?? '');
+  const now = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const near = (mo, d) => {
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return false;
+    for (const y of [+m[1], +m[1] + 1]) { const at = Date.UTC(y, mo - 1, d); if (at >= now - 7 * 864e5 && at <= now + 60 * 864e5) return true; }
+    return false;
+  };
+  return String(text ?? '').replace(/(?<![\d.])(\d{1,2})\s*(?:\/|-|月)\s*(\d{1,2})(\s*[日号])?(?![\d:])/g, (all, mo, d) => (near(+mo, +d) ? ' ' : all));
+}
+
 /** 素材里写到的具体日期（YYYY-MM-DD / YYYY年M月D日 / M月D日 / M/D / M-D，缺年份按"现在"的年份，过去了算明年）与"现在"、以及彼此之间的天数差（含 +1 的"第 N 天"）。 */
 export function dayDiffNumbers(texts, nowText, sayTimes = []) { // sayTimes：说话时间，只和「现在」算差（「几天前说的」），不和素材日期互算（否则「说的那天到截止」会被当成剩几天）
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
@@ -320,7 +443,7 @@ export function factCheck(source, { facts = [], nowText = '' } = {}) {
   // v2 倒计时/第几天：素材里的具体日期与"现在"（及日期之间）的天数差，算作有依据的数字（只认能从素材算出来的）
   for (const n of dayDiffNumbers(facts.map((f) => String(f.text ?? '')), nowText, facts.map((f) => localTimeText(f.occurredAt)))) corpus.add(String(n));
   const bad = new Set();
-  for (const t of visibleStrings(source)) for (const m of normalizeCnNumerals(t).matchAll(/\d+(?:\.\d+)?/g)) {
+  for (const t of visibleStrings(source)) for (const m of stripNearDates(normalizeCnNumerals(t), nowText).matchAll(/\d+(?:\.\d+)?/g)) {
     if (m[0].replace('.', '').length < 2 || /^0\d$/.test(m[0])) continue; // 01/02/03 是编号不是事实数字
     if (!corpus.has(m[0]) && !corpus.has(String(Number(m[0])))) bad.add(m[0]);
   }
@@ -371,6 +494,10 @@ const ASSIST_STOP2 = new Set([
   '一直', '马上', '立刻', '有时', '偶尔', '同时', '另外', '此外', '例如', '比如', '包括', '其中', '一样', '不同',
   '等等', '这么', '那么', '多少', '几个', '一些', '这种', '那种', '方面', '角度', '上去', '下来', '起来', '出来',
   '过来', '进去', '回去', '都是', '也是', '可是', '于是', '并且', '或是', '以及', '直接', '先做', '再做', '做完',
+  // 12-10 v3 依据行的固定说法（「…」是你昨天说的 / 按日历），不是助手的独有说法
+  '说的', '是你', '你说', '原话', '按日', '日历', '你的', '提到', '提过', '任务',
+  // v3「下一步」按钮的固定动作词（排成清单/列个对比/改成大纲/拆成每天的事/算出还剩多少），是卡片自己的说法
+  '清单', '对比', '大纲', '排成', '列个', '拆成', '改成', '算出', '每天', '还剩', '一次', '几天', '剩下', '列出',
 ]);
 // 单字虚词：只用于把"可以先把/的话说"这类纯虚词片段判成不算外泄（不单独命中）。
 const ASSIST_STOP1 = new Set([...'的了着过是在有和与就都也还又才只再很更最已将要会能可该应得把被给对从向让使为于这那我你他她它们个些']);
@@ -404,12 +531,15 @@ function commonSegments(a, b) {
  * 助手素材外泄核对：卡片显示文字里出现了"只出现在助手素材、用户自己从没说过"的说法 → 返回这些说法。
  * 返回空数组 = 没发现外泄。只用来挡模型；模板卡走 assistantLeaksIn 核 topic 文字（素材本身已按角色过滤）。
  */
+const CLAUSE_SPLIT = /[，。；、,;:：!！?？\n…]+/;
+const GENERIC_CHARS = /[\d的一二两三四五六七八九十这那件到按时遍句号日天要是了个些我你他她它们在有和就都也还又才只再很更最该得把被给对从向让使为于吗呢吧啊么多少几次下上里外前后先]/g;
 export function assistantLeaksIn(rawTexts, { facts = [], nowText = '' } = {}) {
   const all = (Array.isArray(facts) ? facts : []).filter((f) => f && typeof f.text === 'string');
-  const assistantTexts = all.filter(isAssistantFact).map((f) => ASSIST_NORM(stripLabels(f.text))).filter(Boolean);
+  const assistantTexts = all.filter(isAssistantFact).flatMap((f) => stripLabels(f.text).split(CLAUSE_SPLIT)).map(ASSIST_NORM).filter(Boolean);
   if (!assistantTexts.length) return [];
   const userCorpus = all.filter((f) => !isAssistantFact(f)).map((f) => ASSIST_NORM(stripLabels(f.text))).join('\n') + '\n' + ASSIST_NORM(nowText);
-  const shown = (Array.isArray(rawTexts) ? rawTexts : [rawTexts]).map(ASSIST_NORM).filter(Boolean);
+  // 按句读切开再比：卡上「…发方案。今天…」去标点后会拼出「方案今天」，跨句拼出来的片段不是照抄（12-10 真实数据误判）
+  const shown = (Array.isArray(rawTexts) ? rawTexts : [rawTexts]).flatMap((t) => String(t ?? '').split(CLAUSE_SPLIT)).map(ASSIST_NORM).filter(Boolean);
   if (!shown.length) return [];
   const hits = new Set();
   for (const a of assistantTexts) {
@@ -418,6 +548,7 @@ export function assistantLeaksIn(rawTexts, { facts = [], nowText = '' } = {}) {
         if (!/[\u4e00-\u9fff]/.test(seg)) continue;      // 纯 ASCII 多半是代码/类名，不查
         if (userCorpus.includes(seg)) continue;          // 用户自己也说过 → 不是助手独有
         if (allStop(seg)) continue;                      // 纯虚词片段（可以先把/的话…）不算外泄
+        if (seg.replace(GENERIC_CHARS, '').length < 2) continue; // 去掉虚字/数字后不足两个实字（这件事/一遍/到1/13号/我按）：不是说法，是常用字碰巧相同
         if (subsequenceOf(seg, userCorpus)) continue;    // 只是用用户已有用字转述（数据到 ← 数据周三才到）不算外泄
         hits.add(seg);
       }
@@ -436,11 +567,13 @@ function precheck(code, { facts, allFacts = facts, nowText, taboos, checkAssista
   const invented = factCheck(code, { facts, nowText });
   const leak = contentLeaks(code, { taboos, nowText });
   const assist = checkAssistant ? assistantLeaks(code, { facts: allFacts, nowText }) : [];
+  const quotes = fakeQuotes(code, { facts });
   const tell = []; const log = [];
   if (invented.length) { tell.push(`这些数字在素材里找不到，不许编造：${invented.join('、')}`); log.push('factcheck:' + invented.join('、')); }
   if (leak.labels.length) { tell.push(`卡片上出现了素材标签（${leak.labels.join('、')}）：标签只是给你分清谁说的，卡片上不许出现；助手说的话不是用户的事，不要写上卡`); log.push('label:' + leak.labels.join('、')); }
   if (leak.taboos.length) { tell.push(`卡片文字或按钮里出现了用户不想被提起的话题（${leak.taboos.join('、')}）：删掉相关内容，需要交代原因时写"有私事"`); log.push('taboo:' + leak.taboos.length); }
   if (leak.stamps.length) { tell.push(`出现了打点时间（${leak.stamps.join('、')}）：今天/昨天的写成"今天 HH:mm"/"昨天 HH:mm"，按钮里的话用自然说法（下周一、周四），不以时间开头`); log.push('stamp:' + leak.stamps.length); }
+  if (quotes.length) { tell.push(`标成「是你说的」的引号里不是用户原话（${quotes.join('、')}）：引号里必须一字不差出自"用户："素材，做不到就不要加引号、不要说是用户说的`); log.push('quote:' + quotes.length); }
   if (assist.length) { tell.push(`卡片里出现了助手素材里的说法（${assist.join('、')}）：那是助手之前给的建议，不是用户的事、不是用户说过的话；删掉这些说法，只写"用户："素材里用户自己说过的事实`); log.push('assist:' + assist.join('、')); }
   return tell.length ? { ok: false, stage: invented.length ? 'factcheck' : 'content', errors: tell, log } : null;
 }
@@ -520,8 +653,8 @@ export function starterSource() {
 export const isAssistantFact = (f) => f?.kind === 'qa_reply' || /^\s*助手\s*[：:]/.test(String(f?.text ?? ''));
 
 // 写卡规范版本：TOMORROW_TCK_SPEC=v1 回到旧版（A/B 与回滚用）；缺省 v2
-export function specVersion(v = process.env.TOMORROW_TCK_SPEC) { return v === 'v1' ? 'v1' : 'v2'; }
-export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths, spec: spec0 } = {}) {
+export function specVersion(v = process.env.TOMORROW_TCK_SPEC) { return v === 'v1' || v === 'v2' ? v : 'v3'; }
+export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths, spec: spec0, cascade = false } = {}) {
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
   // 写卡只用用户自己的话 / 任务 / 提问答复：助手回复（qa_reply，"助手："短摘）常把别的事顺嘴带进来
   // （实测：报价单卡被并进 Q4 汇报的"周三数据才到"、助手建议的房型被写成用户需求），只在一张卡除此之外没有素材时才保留。
@@ -534,7 +667,7 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
   const errors = [];
   let access = llm;
   const spec = specVersion(spec0);
-  let messages = (spec === 'v2' ? buildWritePromptV2 : buildWritePrompt)({ topic, facts: material, nowText, taboos });
+  let messages = (spec === 'v3' ? buildWritePromptV3 : spec === 'v2' ? buildWritePromptV2 : buildWritePrompt)({ topic, facts: material, nowText, taboos });
   // 软截止：过点不再发起新的模型调用（在途调用照常收尾，计费派发正常结算），直接落规则模板卡
   for (let attempt = 1; access && attempt <= 2 && !(deadlineAt && Date.now() >= deadlineAt); attempt++) {
     let res; let dispatch = null;
@@ -548,6 +681,12 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
     errors.push(r.log ? r.log.join('；') : `${r.stage}:${r.errors.join('；')}`);
     messages = [...messages, { role: 'assistant', content: res.content }, { role: 'user', content: `上面的代码没有通过检查：${r.errors.join('；')}。请修正后输出完整 TSX（只输出代码块）。` }];
   }
+  // v2/v3 两次都没过核对（模型本身可用）：再用 v1（文字更少、碰到助手说法的机会小）试一次，仍不行才退规则模板卡
+  if (spec !== 'v1' && access && errors.length && !errors.some((e) => /^model:/.test(e)) && !(deadlineAt && Date.now() >= deadlineAt)) {
+    const v1 = await writeTckCard({ topic, facts, taboos, id, nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor(ph + 'v1') : null, signal, deadlineAt, build, nodePaths, spec: 'v1', cascade: true }); // 计费派发按阶段名唯一，级联另起名
+    if (v1.ok && v1.basis === 'model') return { ...v1, spec: 'v1', errors: [...errors, ...(v1.errors || [])] };
+  }
+  if (cascade) return { ok: true, basis: 'skip', errors }; // 级联里的 v1 不自己落模板，交回外层落
   const src = templateSource({ topic, facts: material, taboos, nowText, allFacts: facts });
   const t = await build(src, { id, ...(nodePaths ? { nodePaths } : {}) });
   if (t.ok) return { ...t, basis: 'template', attempts: 0, errors, source: src };

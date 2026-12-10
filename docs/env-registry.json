@@ -1237,8 +1237,8 @@
     {
       "name": "TOMORROW_TCK_SPEC",
       "category": "feature-flag",
-      "default": "v2",
-      "description": "明天页卡片写卡规范（cc 2026-12-10）：缺省 v2（对照 Today 的可视化骨架：眉题 + 结论标题 + 8 种主视觉版式之一 + 主按钮/问问明天）；='v1' 回到旧规范（回滚 / A/B 用）。见 docs/plan/CARD-SPEC-v2-20261210.md",
+      "default": "v3",
+      "description": "明天页卡片写卡规范（cc 2026-12-10）：缺省 v3「要形不要貌」——判断（结论标题）→ 结构（按这件事的形状画：位置/关系/拆解/比较/框架/清单/数量）→ 依据（原话逐字核对）→ 下一步（把卡变成下一份东西）；=v2 只学版式（时间线等组件）；=v1 旧规范。见 docs/plan/CARD-SPEC-v2-20261210.md",
       "documented": true
     },
     {
@@ -1367,7 +1367,7 @@
       "name": "TCK_SOURCE_<NAME>",
       "category": "feature-flag",
       "default": "0",
-      "description": "TCK 信息源开关族（默认关，env[flag] 动态键按前缀登记，逐个名字）：①本地补信息源三键 TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES（=1 才进采集，运行态开关清单 scripts/ops/runtime-switches.json 同名键统一注入，默认 0）；②连接器端口 TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId，=1 且已 registerConnector 注入 fetch 才采集）",
+      "description": "TCK 信息源开关族（默认关，env[flag] 动态键按前缀登记，逐个名字）：①本地补信息源三键 TCK_SOURCE_CALENDAR / TCK_SOURCE_RELATIONS / TCK_SOURCE_VOICENOTES（=1 才进采集，运行态开关清单 scripts/ops/runtime-switches.json 同名键统一注入，默认 0）；②连接器端口 TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId，=1 且已 registerConnector 注入 fetch 才采集）；③公共日历上下文源 TCK_SOURCE_SEASON（12-10：节气/固定节日，公式推算、不读用户数据，=1 才进采集；默认 0，建议内测开）",
       "documented": true
     },
     {

@@ -324,6 +324,7 @@
     "server/tomorrow/frontend-wiring-p0.test.mjs",
     "server/tomorrow/frontend-wiring-p1.test.mjs",
     "server/tomorrow/tck-spec-v2.test.mjs",
+    "server/tomorrow/tck-spec-v3.test.mjs",
     "server/tomorrow/chat-lookup-dispatch.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",
@@ -947,7 +948,8 @@
     "server/tomorrow/tck-backend.test.mjs": "4c7de97eff8dadb4bb5e5403c2246b0db8e3136aad068a2b3b5143f3250105ed",
     "server/tomorrow/tck-generate.test.mjs": "cfa61e91695170b1cbac91b657c131d3fdd12e2b72d7735e3036809b6c1a4f53",
     "server/tomorrow/tck-quality.test.mjs": "5a1c8caf7a36de4fa5ea121e1abed1298a80a43601e3a941e776fcffd1ca7233",
-    "server/tomorrow/tck-spec-v2.test.mjs": "cc3bb3327f3364e5f5e8581e3cda22bbfdf07ad18a65f8cba9717acf267797a8",
+    "server/tomorrow/tck-spec-v2.test.mjs": "f637edf71ba5b841f30c06669074a1ad13fd5fe970172ea31b730f154a796544",
+    "server/tomorrow/tck-spec-v3.test.mjs": "1d1d1ca3693bebcac81a4ea0b619033f2408cb41a01b797039c92afb5f07cd92",
     "server/tomorrow/textTruncate.test.mjs": "10ca336d9b6e2804f80d02ebc2ca5d99a298cce8c3e7488cad16b03045e4a706",
     "server/tomorrow/timing-feedback.test.mjs": "d42364bcef4685912aca16a493d86492ea263b2f55c4495fd87753368f5dd96e",
     "server/tomorrow/timingInfer.test.mjs": "d5492b211e083bd74cd9a0dceb22aea38f272455de27c8f1fceb74fb0e8ffe64",
@@ -963,7 +965,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3834,
+  "cases": 3846,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

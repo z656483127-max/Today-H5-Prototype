@@ -16,6 +16,7 @@ import ask from './ask.mjs';
 import calendar from './calendar.mjs';
 import relations from './relations.mjs';
 import voiceNotes from './voiceNotes.mjs';
+import season from './season.mjs';
 import { CONNECTOR_IDS, connectorFlag, connectorSource, sourceFlag } from './contract.mjs';
 
 // 基线 3 源（默认关态下的完整源集合；既有测试直接向 SOURCES 数组注入探针）。
@@ -23,6 +24,8 @@ export const BASE_SOURCES = [conversation, memory, task];
 // 补信息源三源（默认关）：进 SOURCES 注册表，开关关时被 sourcesFor 过滤、不进 sourceRuns。
 export const EXTRA_SOURCES = [calendar, relations, voiceNotes];
 export const SOURCES = [...BASE_SOURCES, ...EXTRA_SOURCES];
+// 公共日历上下文源（12-10 卡片「形」）：节气/固定节日，不读用户数据；默认关，TCK_SOURCE_SEASON=1 才进采集（不进 SOURCES，冻结断言不受影响）
+export const CONTEXT_SOURCES = [season];
 // QA_CARD_V2 开启时追加的源。
 export const QA_SOURCES = [ask];
 export const DEFAULT_SOURCE_LIMIT = 50;
@@ -43,9 +46,10 @@ export function sourcesFor(env = process.env) {
   // 补信息源（calendar/relations/voiceNotes）默认关：开关关时被过滤，sourceRuns 与既有口径逐字一致；
   // 探针（既有测试 push 进 SOURCES 的对象）不属于 EXTRA_SOURCES，始终保留。
   const live = SOURCES.filter((s) => (EXTRA_SOURCES.includes(s) ? env[sourceFlag(s.name)] === '1' : true));
+  const context = CONTEXT_SOURCES.filter((s) => env[sourceFlag(s.name)] === '1');
   const qa = qaOn ? [...QA_SOURCES] : [];
   const connectors = [...CONNECTORS.values()].filter((s) => env[connectorFlag(s.name)] === '1');
-  return [...live, ...qa, ...connectors];
+  return [...live, ...context, ...qa, ...connectors];
 }
 
 export async function collectFacts({ actor, now = new Date(), env = process.env, limit = DEFAULT_SOURCE_LIMIT, stores } = {}) {

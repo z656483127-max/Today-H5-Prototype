@@ -1277,7 +1277,7 @@
     "file": "server/tck/sources/index.mjs",
     "layer": 4,
     "responsibility": "// TCK 信息源注册表与采集分派（L4 采集刀，对照 collect/collector 的 L4 层号）：按注册顺序调 enabled 源，单源失败只记 sourceRuns；补信息源三源（calendar/relations/voiceNotes）默认关（TCK_SOURCE_<NAME>=1 才进采集），开关全关与既有 3 源口径逐字一致。",
-    "evidenceLine": 22,
+    "evidenceLine": 23,
     "evidence": "export const BASE_SOURCES = [conversation, memory, task];"
   },
   {
@@ -1657,5 +1657,12 @@
     "responsibility": "自然说法自动派活规则（纯函数、零依赖）：识别「帮我查/查一下 + 真实网络主题」，排除记忆/任务/日程等内部数据与感叹，产出 agent_task_create 的 name/brief；只被 L2 chat/reply 调用，不读写存储。",
     "evidenceLine": 31,
     "evidence": "export function autoLookupPlan(text) {"
+  },
+  {
+    "file": "server/tck/sources/season.mjs",
+    "layer": 4,
+    "responsibility": "// TCK 信息源 season（L4 采集刀，12-10 卡片「形」）：按公式推算节气与固定节日的公共日历事实，不读任何用户数据、无下游依赖（业务日自算，与 businessDay 同口径）；默认关。",
+    "evidenceLine": 9,
+    "evidence": "export const SEASON_SOURCE = 'season';"
   }
 ]

@@ -78,6 +78,8 @@ export function classifyFacts(facts = [], { now = Date.now(), exclude = null, ta
     if (Number.isFinite(at) && at < cutoff) continue;
     if (f.kind === 'qa') {
       const assistant = f.meta?.role === 'assistant';
+      // 12-10：后台任务交付的结果（消息 id = agent-task-…）是用户自己派去查的资料，不是助手的建议——单独标「后台查到：」
+      if (assistant && /:agent-task-/.test(f.id)) { out.push({ ...f, kind: 'research', text: '后台查到：' + clip(f.text, 600) }); continue; }
       out.push({ ...f, kind: assistant ? 'qa_reply' : 'qa', text: (assistant ? '助手：' : '用户：') + clip(f.text, assistant ? ASSISTANT_TEXT_MAX : 400) });
       continue;
     }
@@ -292,7 +294,8 @@ export async function generateTodayTckCards(actor, deps = {}) {
         sourceRuns: realRuns.map(({ name, ok, error }) => ({ name, ok, ...(error ? { error: String(error).slice(0, 120) } : {}) })) });
       return { status: 503, body: { object: 'error', code: 'tck.sources_failed', message: '素材暂时读不到，稍后再试', sourceRuns: collected.sourceRuns } };
     }
-    if (!classifyFacts(collected.facts, { now }).length) {
+    // 公共日历（节气/节日）不是「这个人的素材」：只有它时仍按冷启动走「先认识一下」
+    if (!classifyFacts(collected.facts.filter((f) => f && f.source !== 'season'), { now }).length) {
       // 冷启动（对齐 Today 新用户今天页"我还在学习什么对你重要"）：只给从没有过卡的人出一张固定"认识一下"卡，不调模型。
       // 老用户只是近期没素材 → 422，不新开批次、不顶掉今天已有的卡。
       let fresh = false;

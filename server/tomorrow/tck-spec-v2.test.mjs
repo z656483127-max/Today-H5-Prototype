@@ -6,8 +6,9 @@ import { buildTckb } from '../tck/bundler.mjs';
 
 const NOW = '2026-12-10 10:30 周四（Asia/Shanghai, UTC+08:00）';
 
-test('v2 是缺省；TOMORROW_TCK_SPEC=v1 可回滚', () => {
-  assert.equal(specVersion(undefined), 'v2');
+test('12-10 起 v3（形）是缺省；TOMORROW_TCK_SPEC=v1/v2 可回滚', () => {
+  assert.equal(specVersion(undefined), 'v3');
+  assert.equal(specVersion('v2'), 'v2');
   assert.equal(specVersion('v1'), 'v1');
 });
 
