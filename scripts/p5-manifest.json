@@ -71,6 +71,7 @@
     "server/tck/tck-series.test.mjs",
     "server/tomorrow/chat-files.test.mjs",
     "server/tomorrow/chat-gate.test.mjs",
+    "server/tomorrow/chat-image-ocr.test.mjs",
     "server/tomorrow/privacy-nomemory.test.mjs",
     "server/tomorrow/chat-artifacts-route.test.mjs",
     "server/tck/card-exfil.test.mjs",
@@ -665,9 +666,10 @@
     "server/tomorrow/chat-context-provider.test.mjs": "ef1120d2388b66aa1514a64e19bf9d1e19601b76cef4f8a7d426aa0337d78e54",
     "server/tomorrow/chat-digest.test.mjs": "e3b6478cea2c2bbf1b21c61e1b9dd646a97c84cb8e5f53c86c2dd5c6cb443f2d",
     "server/tomorrow/chat-dispatch-claim.test.mjs": "70468ffda2907f0cf810fd4a02e931544542933b12b8b6b0493d131689ec9c6a",
-    "server/tomorrow/chat-files.test.mjs": "cc078f648f3190064b45463af9d91d46680ca386f96b6746512661b92235c027",
+    "server/tomorrow/chat-files.test.mjs": "cb2e5c764ca5674f85e3347739b52da6115fd0e3b4c251d6b6154e5678cc69b9",
     "server/tomorrow/chat-gate.test.mjs": "fafac93b9b9259042ab303b60f4270456d3d5a332b1794fa07c4e4e9f4553f15",
     "server/tomorrow/chat-handoff-loop.test.mjs": "ad2bd8d9706d4cde3cfc08bb0f5d3dc1b8a442b07197f030d4865b950bdc7571",
+    "server/tomorrow/chat-image-ocr.test.mjs": "b6fe7d908d5ad07c59cb4ea6604da43cbbb50a48fdc49c88fabb658d2847fabe",
     "server/tomorrow/chat-lookup-dispatch.test.mjs": "8251dd0d0128c73fe2ef93dbc84b73a2861839e6dca89d4e351e56c401e712fb",
     "server/tomorrow/chat-memory-injection.test.mjs": "6295e8020b121f2e801b1b3b4eec8f85c9b640cb3aa9cc0406639ffb8d1195b5",
     "server/tomorrow/chat-task-change.test.mjs": "2ddecdae061f80fc740284c26028d3744c21f09f9cf96ab978b5521308378924",
@@ -991,7 +993,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3965,
+  "cases": 3980,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

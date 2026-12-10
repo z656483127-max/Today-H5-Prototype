@@ -8433,6 +8433,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var kind = b.getAttribute("data-plus");
       if(kind === "从任务里选"){ goTab("tasks"); return; }
       attachInput.accept = kind === "拍照" ? "image/*" : "";
+      attachInput.capture = kind === "拍照" ? "environment" : "";
       attachInput.click();
     });
   });

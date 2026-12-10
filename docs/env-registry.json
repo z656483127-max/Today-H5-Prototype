@@ -1165,6 +1165,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_OCR_ENABLED",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "图片/扫描 PDF 走 DeepSeek 官方 OCR（POST /v1/tools/ocr，1.5 元/1000 页）：对话附件与「读进记忆」上传图片时按页识别成文字再给模型；PDF 仅在本地抽不出文字时兜底。需 DEEPSEEK_API_KEY；=0 关闭（图片回到明确「不支持」错误）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_PAUSE_SUBMIT_MS",
       "category": "tuning",
       "default": null,

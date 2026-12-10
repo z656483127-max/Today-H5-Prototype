@@ -16,6 +16,7 @@ import { createMemoryStore } from '../memory.js';
 import { extractFileChunks, extractFileDocument, defaultFileRequest } from '../memory/fileReader.js';
 import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
 import { uploadFile, filesEnabled, purposeForFile, fileKind } from '../memory/dsFiles.js';
+import { parseUpload } from './uploadParse.js'; // 本地解析 + 图片/扫描件 OCR 兜底（DSH OCR 分支）
 import { addPending, listPending, removePending } from '../extractStore.js';
 // 调度内核：读文件是 memory.file 作业（记忆车道，与本人的记忆维护串行），开关 TOMORROW_MEMORY_FILES / 超时 / 审计
 import { runJob } from '../kernel/scheduler.js';
@@ -202,7 +203,7 @@ const FORMAT_OF_KIND = { pdf: 'pdf', word: 'docx', ppt: 'pptx', sheet: 'xlsx', t
 //   ② 有 sk- 密钥且 TOMORROW_DS_FILES≠0 → POST /files（purpose 按类型选）拿 file_id；
 //   ③ 本地解析（mammoth/pdfjs）只作回退/展示：官方成功时它失败也不影响（cc 环境装不上包也能用）；
 //   ④ 两路都失败才报错；官方失败但本地成功 → 记 via:'local' + fallback 原因（不静默）。
-export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { env = process.env, store = createMemoryStore(), request, upload = uploadFile, parse = parseFileToText } = {}) {
+export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { env = process.env, store = createMemoryStore(), request, upload = uploadFile, parse = parseFileToText, ocr = undefined } = {}) {
   if (!memoryFilesEnabled(env)) return fail('disabled', '文件读进记忆未开启');
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
   const n = String(name || '').trim();
@@ -220,7 +221,10 @@ export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { 
     if (official && official.ok === false) official = { ok: false, code: official.code || 'unavailable', message: official.message || '官方文件解析不可用' };
   }
   let parsed = null;
-  try { parsed = await parse({ buffer: decoded.buffer, mime, name: n, maxChars: MAX_FILE_CHARS }); }
+  // 合并口径（cc 12-10 方案 A）：官方 Files API 主路；本地一路 = 本地解析 + 图片/扫描 PDF 走 OCR
+  // 官方已收下的图片不再另付一次 OCR（同一张图两份钱）；本地文字留空，模型按 file_id 读
+  if (official && official.ok && kind === 'image') parsed = { ok: true, text: '', format: 'image', mime: mime || null, bytes: decoded.buffer.length };
+  else try { parsed = await parseUpload({ buffer: decoded.buffer, mime, name: n, maxChars: MAX_FILE_CHARS }, { env, parse, ...(ocr ? { ocr } : {}) }); }
   catch { parsed = { ok: false, code: 'parse_failed', message: '文件解析失败（文件可能损坏或格式不标准）' }; }
   const textOk = !!(parsed && parsed.ok && String(parsed.text || '').trim().length >= 2);
   const officialOk = !!(official && official.ok);

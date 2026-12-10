@@ -154,6 +154,12 @@ additions.set('server/tomorrow/memory/fileParse.js', 3);
 // 官方文件解析（DeepSeek Files API，cc 2026-12-10）：POST /files → file_id → 对话 document 引用。
 // 零本地依赖（只用 node 内置 + fetch/FormData），被 L3 fileParse 的调用方（L3 memoryExtract/fileReader、L4 application）使用，归 L3 适配层。
 additions.set('server/tomorrow/memory/dsFiles.js', 3);
+// OCR 适配层（DS 全家桶 2026-12-10）：字节 → 按页文字（DeepSeek POST /v1/tools/ocr）。
+// 只被 L4 uploadParse 调用，纯 node 内置（fetch/FormData），无本地依赖、无跨级边，归 L3。
+additions.set('server/tomorrow/memory/ocr.js', 3);
+// 上传解析门面（2026-12-10）：图片→OCR、PDF/Word/文本→本地解析、扫描 PDF→OCR 兜底。
+// 上承 L4 chatFiles/memoryFiles，下接 L3 fileParse/ocr——相邻层，无跨级边。
+additions.set('server/tomorrow/application/uploadParse.js', 4);
 additions.set('server/tomorrow/timingFeedbackStore.js', 3); // 提醒时机反馈存储（cc 2026-12-09）
 additions.set('server/tomorrow/application/timingFeedback.js', 4); // 提醒时机反馈门面（cc 2026-12-09）
 additions.set('server/tomorrow/timingProfile.js', 'shared-contract'); // 提醒时机口径纯函数（cc 2026-12-09）

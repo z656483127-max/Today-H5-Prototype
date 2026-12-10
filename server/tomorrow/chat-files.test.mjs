@@ -135,3 +135,16 @@ test('卡片素材：带附件的用户消息接上文件开头（不然文件�
   assert.equal(withFileExcerpt({ ...fact, meta: { role: 'assistant' } }, 'own-1', 'main', () => 'x').text, fact.text, '助手消息不接');
   assert.equal(withFileExcerpt(fact, 'own-1', 'main', () => null).text, fact.text, '副本过期了就保持原样');
 });
+
+test('合并口径（方案 A）：官方 Files API 收下的图片不再另付 OCR；官方失败才走本地/OCR 兜底', async () => {
+  const env = { ...envAt(), DEEPSEEK_API_KEY: 'sk-test', TOMORROW_DS_FILES: '1' };
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  let ocrCalls = 0;
+  const ocr = async () => { ocrCalls++; return { ok: true, text: '便签：周五交报告', pageCount: 1, billing: { pages: 1 } }; };
+  const ok = await addChatFile('own-1', { name: '便签.png', mime: 'image/png', base64: png.toString('base64') },
+    { env, upload: async () => ({ ok: true, fileId: 'file-1', purpose: 'text_recognition' }), ocr });
+  assert.equal(ok.ok, true); assert.equal(ok.file.fileRef, 'file-1'); assert.equal(ocrCalls, 0, '官方收下了，不重复 OCR');
+  const fb = await addChatFile('own-1', { name: '便签2.png', mime: 'image/png', base64: png.toString('base64') },
+    { env, upload: async () => ({ ok: false, code: 'unavailable' }), ocr });
+  assert.equal(fb.ok, true); assert.equal(ocrCalls, 1, '官方失败 → OCR 兜底'); assert.equal(fb.file.ocr, true);
+});

@@ -580,25 +580,38 @@
     parse_failed: '这份文件打不开，可能损坏了。换一份或另存一下再传。',
     parse_timeout: '这份文件读太久了没读完，换个小一点的试试。',
     invalid_input: '文件内容和格式对不上（扩展名可能改过）。',
-    limit: '记忆里的文件放满 50 份了，先删几份。'
+    limit: '记忆里的文件放满 50 份了，先删几份。',
+    ocr_no_text: '这张图里没认出文字（可能是纯图片或空白图）；图里有字的话，换张清晰点的再试。',
+    ocr_unavailable: '图片识文字还没配置好，先发文字；或让管理员补上 DeepSeek 密钥。',
+    ocr_disabled: '图片识文字已关闭。',
+    ocr_encrypted: '这份文件有密码，OCR 读不了；去掉密码再传。',
+    ocr_too_large: '文件超过 OCR 上限（100 MB / 1000 页），压缩或拆分后再传。',
+    ocr_timeout: 'OCR 识别超时了，换小一点的文件或稍后再试。',
+    ocr_busy: 'OCR 服务忙（同时识别数已满），稍后再试。',
+    ocr_balance: 'OCR 账户余额不足，暂时识别不了。',
+    ocr_unsupported: '这个文件 OCR 认不出：支持 PDF、Word、PPT 和 PNG/JPEG/WebP/GIF/BMP/TIFF。',
+    ocr_failed: 'OCR 识别失败，稍后再试。'
   };
   function fileKind(f) {
     var n = String((f && f.name) || ''), t = String((f && f.type) || '');
     if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
     if (/\.docx$/i.test(n) || t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
     if (/\.doc$/i.test(n) || t === 'application/msword') return 'doc';
+    if (/\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(n) || /^image\/(png|jpeg|webp|gif|bmp|tiff)$/.test(t)) return 'image';
+    if (/\.(heic|heif|avif)$/i.test(n) || /^image\/(heic|heif|avif)$/.test(t)) return 'heic';
     if ((t && /^text\//.test(t)) || t === 'application/json' || TEXT_EXT.test(n)) return 'txt';
     return '';
   }
-  var KIND_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本' };
+  var KIND_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片' };
   function isTextFile(f) { return fileKind(f) === 'txt'; }
   function sizeText(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1).replace(/\.0$/, '') + ' MB' : n >= 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : n + ' B'; }
   /** 收不了的如实说，返回 false；能收返回 true */
   function fileOk(f) {
     var k = fileKind(f);
     if (k === 'doc') { toast('老版 Word（.doc）读不了：另存为 .docx 或 PDF 再传。'); return false; }
+    if (k === 'heic') { toast('HEIC/HEIF 照片 OCR 读不了：在相册里导出/另存为 JPEG 或 PNG 再传。'); return false; }
     if (!k) { toast(FILE_ERR.unsupported); return false; }
-    if ((f.size || 0) > MAX_BYTES) { toast(FILE_ERR.too_large); return false; }
+    if ((f.size || 0) > MAX_BYTES) { toast(k === 'image' ? '图片太大了，最大 5 MB。' : FILE_ERR.too_large); return false; }
     if (!f.size) { toast('这份文件是空的'); return false; }
     return true;
   }
@@ -646,7 +659,7 @@
     var bar = attBar(); if (!bar) return;
     bar.hidden = !ATT.length;
     bar.innerHTML = ATT.map(function (a) {
-      var extra = a.status === 'up' ? '正在读…' : a.status === 'bad' ? esc(a.err) : esc((KIND_LABEL[a.kind] || '文件') + ' · ' + sizeText(a.bytes) + (a.truncated ? ' · 太长，只读开头' : ''));
+      var extra = a.status === 'up' ? '正在读…' : a.status === 'bad' ? esc(a.err) : esc((KIND_LABEL[a.kind] || '文件') + ' · ' + sizeText(a.bytes) + (a.kind === 'image' && a.chars ? ' · 认出 ' + a.chars + ' 字' : '') + (a.truncated ? ' · 太长，只读开头' : ''));
       return '<div class="v4-att' + (a.status === 'bad' ? ' bad' : '') + '">' + chipHtml(a.name, a.kind, a.bytes, a.status, extra) +
         (a.status === 'ok' ? '<button type="button" class="v4-att-mem" data-att-mem="' + a.id + '">读进记忆</button>' : '') +
         '<button type="button" class="v4-att-x" data-att-x="' + a.id + '" aria-label="移除 ' + esc(a.name) + '">×</button></div>';
@@ -662,7 +675,7 @@
     uploadBody(f).then(function (body) { return api('POST', 'conversations/files', body); }).then(function (r) {
       if (ATT.indexOf(a) < 0) return; // 读的时候已经撤掉了
       if (!r.ok || !r.data || !r.data.file) { a.status = 'bad'; a.err = fileErr(r); }
-      else { a.status = 'ok'; a.fileId = r.data.file.fileId; a.kind = r.data.file.format || a.kind; a.bytes = r.data.file.bytes || a.bytes; a.truncated = !!r.data.file.truncated; }
+      else { a.status = 'ok'; a.fileId = r.data.file.fileId; a.kind = r.data.file.format || a.kind; a.bytes = r.data.file.bytes || a.bytes; a.chars = r.data.file.chars || 0; a.pages = r.data.file.pages || 0; a.truncated = !!r.data.file.truncated; }
       attRender();
     }).catch(function () { if (ATT.indexOf(a) < 0) return; a.status = 'bad'; a.err = '没传上，稍后再试'; attRender(); });
     var ci = $('composerInput'); if (ci) ci.focus();
@@ -727,11 +740,11 @@
   };
   function userChip(wrap, bubble, name, label, size) {
     var c = document.createElement('div'); c.className = 'v4-att v4-att-sent';
-    c.innerHTML = chipHtml(name, ({ PDF: 'pdf', Word: 'docx', '文本': 'txt' })[label] || '', 0, 'ok', esc(label + ' · ' + size));
+    c.innerHTML = chipHtml(name, ({ PDF: 'pdf', Word: 'docx', '文本': 'txt', '图片': 'image' })[label] || '', 0, 'ok', esc(label + ' · ' + size));
     wrap.insertBefore(c, bubble ? bubble.nextSibling : null);
   }
   /* 历史里的用户消息：「〔附件：名 · PDF · 1.2 MB〕」那一行画成附件小条（对话记录里只存这一行，不存文件全文） */
-  var ATT_MARK_RE = /\n?〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|文件) · ([0-9.]+ (?:MB|KB|B))〕/g;
+  var ATT_MARK_RE = /\n?〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|文件) · ([0-9.]+ (?:MB|KB|B))〕/g;
   function attHistory() {
     Array.prototype.forEach.call(document.querySelectorAll('#chatBody .msg.user .bubble'), function (bubble) {
       if (bubble.dataset.v4Att || bubble.textContent.indexOf('〔附件：') < 0) return;
@@ -752,7 +765,7 @@
   function pickMemoryFile() {
     if (!memFileInput) {
       memFileInput = document.createElement('input');
-      memFileInput.type = 'file'; memFileInput.hidden = true; memFileInput.accept = '.pdf,.docx,.txt,.md,.markdown,.csv,.tsv,.json,.log,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv';
+      memFileInput.type = 'file'; memFileInput.hidden = true; memFileInput.accept = '.pdf,.docx,.txt,.md,.markdown,.csv,.tsv,.json,.log,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff';
       document.body.appendChild(memFileInput);
       memFileInput.addEventListener('change', function () { var f = memFileInput.files && memFileInput.files[0]; memFileInput.value = ''; if (f) uploadMemoryFile(f); });
     }
@@ -782,7 +795,7 @@
       box.innerHTML = head + (items.length ? items.map(function (x) {
         return '<div class="v4-mf-row" data-mf="' + esc(x.fileId) + '"><button type="button" class="v4-mf-n" data-mf-open="' + esc(x.fileId) + '"><b>' + esc(x.name) + '</b><small' + (x.status === 'failed' ? ' class="bad"' : '') + '>' + esc(fileStatus(x)) + '</small></button>' +
           '<button type="button" class="btn btn-ghost v4-mf-del" data-mf-del="' + esc(x.fileId) + '">删除</button><div class="v4-mf-facts" hidden></div></div>';
-      }).join('') : '<p class="v4-muted" style="text-align:left">传一份 PDF、Word 或纯文本（简历、笔记、计划…），我读完把和你有关的事记下来；拿不准的先给你确认。</p>');
+      }).join('') : '<p class="v4-muted" style="text-align:left">传一份 PDF、Word、图片或纯文本（简历、笔记、计划、截图…），我读完把和你有关的事记下来；拿不准的先给你确认。</p>');
       Object.keys(mfOpen).forEach(function (id) { var btn = box.querySelector('[data-mf-open="' + id + '"]'); if (btn) showFileFacts(btn); else delete mfOpen[id]; });
       var reading = items.some(function (x) { return x.status === 'reading'; });
       if (memFilePoll) { clearTimeout(memFilePoll); memFilePoll = null; }
