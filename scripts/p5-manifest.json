@@ -499,7 +499,9 @@
     "server/tomorrow/wire-audit.test.mjs",
     "server/tomorrow/worker-heartbeat.test.mjs",
     "server/tomorrow/write-limit.test.mjs",
-    "server/tomorrow/x9Store.test.mjs"
+    "server/tomorrow/x9Store.test.mjs",
+    "server/tomorrow/plan-turn.test.mjs",
+    "server/tomorrow/runtime/plan/plan.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/agent-tasks/agent-budget-cover.test.mjs": "8e03bb1ca31d6104ac9924fb1e263512d472c8be2a2dd4d646b70c95740607db",
@@ -891,6 +893,7 @@
     "server/tomorrow/pf03-extract-negative.test.mjs": "43a2c4ceb51dc243c8af5b87ab92b12799223b49b096728ddbcc1c6766168668",
     "server/tomorrow/pf05-chat-interrupted.test.mjs": "2d232b96d00142c1e45c49fb2f54ae2bece1816a023ab161271b360e5e84d7e3",
     "server/tomorrow/plan-split.test.mjs": "e504ffc6c81062a06e2c731cf00d2234ad273e5611c5893dcef4d3aa6be82ab6",
+    "server/tomorrow/plan-turn.test.mjs": "d6beca7a0d0007d093306b928bb0ba7cab268c2df59b57d578b4efaccb96b13c",
     "server/tomorrow/planService.test.mjs": "ea68fb8e7bef0dd0d94d014ac9e3e5aff9886ce80a35ea9216303a30731a789a",
     "server/tomorrow/plannerDraft.test.mjs": "3f7bc7e18a01dbcfe96dba45061417b35e336fd94e5ef4239a6d95739d19163e",
     "server/tomorrow/plannerGateway.test.mjs": "2b1d281f46208d797eb9ee245ffbcbe7d13161fb009a43c7a7c236edfde4d6aa",
@@ -946,6 +949,7 @@
     "server/tomorrow/runService.test.mjs": "881bca10d0f786d86c2b70ce2e85fcf6f3f9d673d8d38a1276f3e89af2f594f5",
     "server/tomorrow/runStream.test.mjs": "1331962be8aeb64593cb771a7dadb8f2c14c057f9890989091702b7485707f91",
     "server/tomorrow/runtime-registry.test.mjs": "f66170dce187874e2f42201c31db6ad2b47a6a84bfe57e740b100b714c7d4254",
+    "server/tomorrow/runtime/plan/plan.test.mjs": "390082e5231869a211e4d047121f5e0ca3053d9dbf5e0d5b849451a0bbdc3552",
     "server/tomorrow/salience.test.mjs": "d28e33cbd55fff75e3952fa28b723d2e06a8e3eeaf6476fcb0b19ffa15675c18",
     "server/tomorrow/sceneContext.test.mjs": "4da9de0cd91a19f59dae6f418bd8ddf2350b6e77a3f9cdefbf74328b6342c93a",
     "server/tomorrow/server-entry-ticks.test.mjs": "b3e64769ef1ceccdbe45d256998fa5dd19aa676077741734cf86409d7203fc59",
@@ -997,7 +1001,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4010,
+  "cases": 4048,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

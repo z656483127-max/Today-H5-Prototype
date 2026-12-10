@@ -152,6 +152,17 @@ additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现
 additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
+// 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被
+// application/planRuns 注入执行器）；application/planRuns 是 L4 入口编排（只被 L4 application/chat 调用，
+// L4→L3 相邻；dueTime/taskOpen 为 shared-contract）——不新增任何跨级边。
+additions.set('server/tomorrow/runtime/plan/detect.js', 3);
+additions.set('server/tomorrow/runtime/plan/planner.js', 3);
+additions.set('server/tomorrow/runtime/plan/verify.js', 3);
+additions.set('server/tomorrow/runtime/plan/execute.js', 3);
+additions.set('server/tomorrow/runtime/plan/receipt.js', 3);
+additions.set('server/tomorrow/runtime/plan/store.js', 3);
+additions.set('server/tomorrow/runtime/plan/capabilities.js', 3);
+additions.set('server/tomorrow/application/planRuns.js', 4);
 additions.set('server/tomorrow/chat/toolDefs.js', 2); // 底座第一期：工具定义/执行器出口（相邻层转交 L1 lib/tools 与 L2 后台执行者定义）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
 // 附件解析适配层（cc C1 2026-12-10）：base64/字节 → 文本（PDF=pdfjs-dist、DOCX=mammoth，均纯 JS）。
