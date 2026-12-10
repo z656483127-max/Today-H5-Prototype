@@ -81,7 +81,7 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
   const own = (state, actor, taskId) => state.tasks.find((t) => t.actor === actor && t.taskId === taskId) || null;
 
   return {
-    create({ actor, name, kind = 'generic', brief, conversationId = 'main' } = {}) {
+    create({ actor, name, kind = 'generic', brief, conversationId = 'main', originTurnId = null } = {}) {
       if (!validActor(actor)) return fail('agent_tasks.invalid_input', '需要有效账号');
       const b = String(brief || '').trim();
       const n = String(name || '').trim();
@@ -94,7 +94,7 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
           return fail('agent_tasks.too_many_active', '同时在跑的后台任务最多 ' + MAX_ACTIVE_PER_ACTOR + ' 个，等它们跑完或停掉一个再派');
         }
         const at = now();
-        const task = { taskId: id(), actor, name: n, kind, brief: b, conversationId: clip(conversationId || 'main', 100),
+        const task = { taskId: id(), actor, name: n, kind, brief: b, conversationId: clip(conversationId || 'main', 100), ...(originTurnId ? { originTurnId: clip(originTurnId, 80) } : {}),
           status: 'queued', createdAt: at, updatedAt: at, inputs: [], steps: [], result: null, error: null, delivered: false, usage: { calls: 0, tokens: 0 } };
         state.tasks.push(task);
         // 每人最多保留 50 条：超出时丢最早的已结束任务（在跑的不丢）

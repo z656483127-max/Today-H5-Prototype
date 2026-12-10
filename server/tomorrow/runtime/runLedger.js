@@ -134,18 +134,21 @@ function ensureMigrated(file) {
 export function createRunLedger({ env = process.env, now = () => Date.now() } = {}) {
   const file = runLedgerPath(env);
   const shardOn = runLedgerShardEnabled(env);
-  const appendTo = (target, actor, runId, surface, step, onlyActor = false) => {
+  // E1/⑦（2026-12-11）：运行带父子与会话分组——parentId（后台任务 → 派它的那一轮聊天）、groupId（同一对话）；只在建运行时写、缺了补
+  const appendTo = (target, actor, runId, surface, step, onlyActor = false, link = {}) => {
     const s = read(target);
     if (onlyActor) s.runs = s.runs.filter((r) => r && r.actor === actor); // 分片只装一个人：防手写/迁移异常把别人的行带进来
     const t = now();
     s.runs = s.runs.filter((r) => t - Date.parse(r.startedAt) < KEEP_MS);
     let run = s.runs.find((r) => r.actor === actor && r.runId === runId);
     if (!run) {
-      run = { actor, runId: clip(runId, 80), surface: clip(surface, 16) || null, startedAt: new Date(t).toISOString(), updatedAt: null, steps: [], ok: 0, fail: 0, costYuan: 0, ms: 0 };
+      run = { actor, runId: clip(runId, 80), surface: clip(surface, 16) || null, ...(link.parentId ? { parentId: clip(link.parentId, 80) } : {}), ...(link.groupId ? { groupId: clip(link.groupId, 100) } : {}), startedAt: new Date(t).toISOString(), updatedAt: null, steps: [], ok: 0, fail: 0, costYuan: 0, ms: 0 };
       s.runs.push(run);
       const mine = s.runs.filter((r) => r.actor === actor);
       if (mine.length > KEEP_RUNS) { const drop = new Set(mine.slice(0, mine.length - KEEP_RUNS)); s.runs = s.runs.filter((r) => !drop.has(r)); }
     }
+    if (!run.parentId && link.parentId) run.parentId = clip(link.parentId, 80);
+    if (!run.groupId && link.groupId) run.groupId = clip(link.groupId, 100);
     if (run.steps.length < MAX_STEPS) {
       run.steps.push({ n: run.steps.length + 1, name: clip(step.name, 64), ok: !!step.ok, code: clip(step.code, 64), ms: Number(step.ms) || 0,
         units: Number(step.units) || 0, costYuan: Number(step.costYuan) || 0, at: new Date(t).toISOString() });
@@ -158,15 +161,15 @@ export function createRunLedger({ env = process.env, now = () => Date.now() } = 
   };
   return {
     /** 追加一步；运行不存在就建（surface: chat / agent） */
-    append({ actor, runId, surface, step } = {}) {
+    append({ actor, runId, surface, step, parentId = null, groupId = null } = {}) {
       if (!actor || !runId || !step) return false;
       try {
         if (!shardOn) {
-          return withFileLock(file, () => appendTo(file, actor, runId, surface, step));
+          return withFileLock(file, () => appendTo(file, actor, runId, surface, step, false, { parentId, groupId }));
         }
         ensureMigrated(file);
         const target = runLedgerShardPath(file, actor);
-        return withFileLock(target, () => appendTo(target, actor, runId, surface, step, true));
+        return withFileLock(target, () => appendTo(target, actor, runId, surface, step, true, { parentId, groupId }));
       } catch { return false; }
     },
     list({ actor = null, limit = 50 } = {}) {
@@ -181,9 +184,9 @@ export function createRunLedger({ env = process.env, now = () => Date.now() } = 
 }
 
 /** 把统一入口的 capability.invoked 事件接到运行账上（包一层 emit；原 emit 照常调用） */
-export function traceEmit({ actor, runId, surface, ledger, emit = null } = {}) {
+export function traceEmit({ actor, runId, surface, ledger, emit = null, parentId = null, groupId = null } = {}) {
   return (event, data) => {
-    if (event === 'capability.invoked' && data && ledger && runId) ledger.append({ actor, runId, surface, step: data });
+    if (event === 'capability.invoked' && data && ledger && runId) ledger.append({ actor, runId, surface, step: data, parentId, groupId });
     if (typeof emit === 'function') return emit(event, data);
     return undefined;
   };

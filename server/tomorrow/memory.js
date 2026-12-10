@@ -1079,10 +1079,10 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           }
         }
         for (const f of facts) {
-          if (f.supersededNote && f.supersededBy) out.push({ at: toMs(f.supersededNote.at), kind: f.supersededBy === 'merge' ? 'merged' : f.supersededBy === 'task' ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String(f.supersededNote.reason || f.supersededNote.text || '').slice(0, 120) });
+          if (f.supersededNote && f.supersededBy) out.push({ at: toMs(f.supersededNote.at), kind: f.supersededBy === 'merge' ? 'merged' : f.supersededBy === 'task' ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String((f.supersededBy === 'task' ? f.supersededNote.text : f.supersededNote.reason) || f.supersededNote.text || '').slice(0, 120) });
           if (f.restoredNote) {
             const was = f.restoredNote.from; // 恢复前那次失效（restoreSuperseded 把 supersededNote 挪进 restoredNote.from）
-            if (was && was.at !== undefined) out.push({ at: toMs(was.at), kind: was.taskId ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String(was.reason || was.text || '').slice(0, 120) });
+            if (was && was.at !== undefined) out.push({ at: toMs(was.at), kind: was.taskId ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String((was.taskId ? was.text : was.reason) || was.text || '').slice(0, 120) });
             out.push({ at: toMs(f.restoredNote.at), kind: 'restored', factId: f.factId, text: f.text });
           }
           if (f.topicAt && f.topic) out.push({ at: toMs(f.topicAt), kind: 'topic', factId: f.factId, text: f.text, why: f.topic + (f.goal ? ' · 长期目标' : '') });

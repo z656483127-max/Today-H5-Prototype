@@ -1993,5 +1993,12 @@
     "responsibility": "反复回来的目标判定（反复提及/长期期限/目标词）+ 类型归一（纯函数，无 IO）。",
     "evidenceLine": 41,
     "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/runEvents.js",
+    "layer": "shared-contract",
+    "responsibility": "统一运行事件名表（E1 / ⑦，2026-12-11）【shared-contract，纯数据】。",
+    "evidenceLine": 8,
+    "evidence": "export const RUN_EVENTS = Object.freeze({"
   }
 ]

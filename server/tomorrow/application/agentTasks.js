@@ -49,13 +49,13 @@ export function questionText(task) {
 
 // 底座第一期（TOMORROW_RUNTIME_V1=1）：后台执行者的工具（搜索/读网页/查记忆）也走统一入口——同一套开关/参数/每日上限/超时/记账/留痕；
 // 入口按工具名包一层，执行器仍是原来的默认实现；关 = 原样。测试/测评注入了 tools 时不包。
-export function runtimeAgentTools({ actor, env = process.env, usage = null, emit = null, runners = null, runId = null, ledger = null } = {}) {
+export function runtimeAgentTools({ actor, env = process.env, usage = null, emit = null, runners = null, runId = null, ledger = null, parentId = null, groupId = null } = {}) {
   if (!runtimeV1Enabled(env)) return null;
   const impl = runners || agentToolRunners({ actor, env });
   const capUsage = usage || createCapUsage({ env });
   const runLedger = ledger || createRunLedger({ env });
   let step = 0;
-  const traced = traceEmit({ actor, runId, surface: 'agent', ledger: runLedger, emit }); // 第二期：每一步进运行账（runId=taskId）
+  const traced = traceEmit({ actor, runId, surface: 'agent', ledger: runLedger, emit, parentId, groupId }); // 第二期：每一步进运行账（runId=taskId）
   return Object.fromEntries(Object.keys(impl).map((name) => [name, (args, { signal } = {}) => invoke(defaultCatalogOnce(), name, args, {
     actor, surface: 'agent', signal, env, usage: capUsage, runId, step: ++step, emit: traced, runners: { [name]: (a, c) => impl[name](a, { signal: c.signal }) },
   })]));
@@ -87,7 +87,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     controllers.set(ctlKey(actor, taskId), stop);
     const onPhase = (phase) => { if (phase === 'running' && !resume) store.transition({ actor, taskId, to: 'running' }); };
     try {
-      const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env, runId: taskId });
+      const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env, runId: taskId, parentId: started.task.originTurnId || null, groupId: started.task.conversationId || null });
       const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps, ...(wrapped ? { tools: wrapped } : {}) });
       const timedOut = signal.aborted && !stop.signal.aborted;
       if (!timedOut && out.status === 'pending_user_answer') {
@@ -165,10 +165,10 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
 
   return {
     enabled: () => agentTasksEnabled(env),
-    create({ actor, conversationId = 'main', name, kind = 'generic', brief } = {}) {
+    create({ actor, conversationId = 'main', name, kind = 'generic', brief, originTurnId = null } = {}) {
       if (!agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       sweep(actor);
-      const created = store.create({ actor, conversationId, name, kind, brief });
+      const created = store.create({ actor, conversationId, name, kind, brief, originTurnId });
       if (!created.ok) return created;
       const job = enqueue(actor, created.task.taskId);
       return { ok: true, task: created.task, job };

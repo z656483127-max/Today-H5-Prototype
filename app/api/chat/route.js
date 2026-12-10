@@ -70,7 +70,7 @@ export async function POST(req) {
     agentTasks: {
       enabled: () => agentTasksEnabled(),
       contextText: () => agentTaskContextText(session.actor),
-      create: (input) => agentTaskService().create({ actor: session.actor, conversationId: conversationId || 'main', name: input && input.name, kind: input && input.kind, brief: input && input.brief }),
+      create: (input) => agentTaskService().create({ actor: session.actor, conversationId: conversationId || 'main', name: input && input.name, kind: input && input.kind, brief: input && input.brief, originTurnId: turnId || null }),
       list: () => agentTaskService().list({ actor: session.actor, limit: 10 }),
       message: (input) => agentTaskService().message({ actor: session.actor, name: input && input.name, text: input && input.text }),
       stop: (input) => agentTaskService().stop({ actor: session.actor, name: input && input.name }),

@@ -171,6 +171,7 @@ additions.set('lib/memory-themes.js', 'shared-contract');
 additions.set('server/tomorrow/memory/goal.js', 'shared-contract');
 additions.set('server/tomorrow/application/memoryTopics.js', 4); // 记忆成熟度 #3：记忆页主题分组 + 目标
 additions.set('server/tomorrow/application/chatRuns.js', 4); // E1 断线续传门面（续看 / 停止）
+additions.set('server/tomorrow/runtime/runEvents.js', 'shared-contract'); // E1/⑦ 统一运行事件名表（纯数据）
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
 // 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被
