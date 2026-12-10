@@ -131,3 +131,21 @@ node --test scripts/eval/eval.test.mjs
 - 100 例覆盖 16 项检查与 18 个工具名，但**不是**全组合覆盖：长尾语序、多人对话、跨轮状态仍靠真机反馈补。
 - 费用按锁定的 token 用量 × 真实价目估；模型换价要同步 `usageLedger.PRICE`（费用会跟着变，属预期）。
 - 耗时是质检层实测，同一台机器两次跑也会有抖动；不进基线、不做阈值。
+
+## 9. 每周失败样本回流（F10，2026-12-11）
+
+`inbox.mjs` 只出草稿；每周动作与「谁审 / 怎么进 cases.json」见 `docs/plan/F10-评测回流周流程-20261211.md`。这里只放命令：
+
+```powershell
+# 每周一：只读候选箱，生成草稿 + 审阅单（不自动改评测集）
+$env:STORE_DATA_DIR = '<数据目录>'
+node scripts/eval/weekly-inbox.mjs --out-dir <审阅包目录>
+
+# 打印 cron / Windows 计划任务命令（只提示，不安装）
+node scripts/eval/weekly-inbox.mjs --print-schedule
+
+# 验收：草稿去账号、只写 out-dir、cases.json/baseline.json 不变
+node --test scripts/eval/weekly-inbox.test.mjs
+```
+
+审过的真缺口先放 `scripts/eval/pending/cases-next.json`；达到升版条件后按 README §7.5 新建 `cases.v2.json` 与新基线，**不要**直接改 v1。

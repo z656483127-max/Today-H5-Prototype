@@ -31,6 +31,7 @@
     "scripts/build-muse-reactions.test.mjs",
     "scripts/demo-server.test.mjs",
     "scripts/eval/eval.test.mjs",
+    "scripts/eval/weekly-inbox.test.mjs",
     "scripts/ops/demo-sync.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
     "scripts/ops/repo-syntax.test.mjs",
@@ -544,6 +545,7 @@
     "scripts/build-muse-reactions.test.mjs": "c3bcf96e22993159d76e9dc0762cc310938aa0561dc7ab2ba01e6abdd1d10999",
     "scripts/demo-server.test.mjs": "b5e7fe05bf8fb5c761968925f616882dcd9742a39359381b4729be791f9a5abf",
     "scripts/eval/eval.test.mjs": "8f2315f3e70514358fb89cc49f217f7d5a84ca7d2c319b44f7ad22464cd195b3",
+    "scripts/eval/weekly-inbox.test.mjs": "14bdd01f009817228eff6a003fa11e8e4960737d900cb5cda42d25c5f27b7541",
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
     "scripts/ops/repo-syntax.test.mjs": "1e30d90cc96af81aefe8d1fe2108853a54de709a5b0b12d12a42a7cc39a306b7",
@@ -1017,7 +1019,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4078,
+  "cases": 4081,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

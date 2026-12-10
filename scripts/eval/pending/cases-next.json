@@ -1,0 +1,10 @@
+{
+  "meta": {
+    "schema": "tomorrow-eval-pending.v1",
+    "purpose": "已人工审过、等待随下一版评测集并入的失败样本；不是评测集，不参与 run/gate。",
+    "howToAdd": "见 docs/plan/F10-评测回流周流程-20261211.md §5.2；一条 case 的字段与 scripts/eval/cases.json 的 cases[] 相同，另加 source（draftId/week/reviewer/reason）。",
+    "updatedAt": "2026-12-11",
+    "count": 0
+  },
+  "cases": []
+}
