@@ -529,6 +529,7 @@
     "server/tomorrow/wire-audit.test.mjs",
     "server/tomorrow/worker-heartbeat.test.mjs",
     "server/tomorrow/write-limit.test.mjs",
-    "server/tomorrow/x9Store.test.mjs"
+    "server/tomorrow/x9Store.test.mjs",
+    "server/tomorrow/application/adminMetrics.test.mjs"
   ]
 }

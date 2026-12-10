@@ -152,6 +152,7 @@ additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现
 additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
+additions.set('server/tomorrow/application/adminMetrics.js', 4); // 内测看数（最小管理平台·B 线）：管理员只读聚合既有域，不新增存储；只被 L5 /api/admin/metrics 引用
 additions.set('server/tomorrow/chat/toolDefs.js', 2); // 底座第一期：工具定义/执行器出口（相邻层转交 L1 lib/tools 与 L2 后台执行者定义）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
 // 附件解析适配层（cc C1 2026-12-10）：base64/字节 → 文本（PDF=pdfjs-dist、DOCX=mammoth，均纯 JS）。
