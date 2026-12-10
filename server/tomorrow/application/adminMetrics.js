@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createCapUsage } from '../runtime/capUsage.js';
 import { adminRuns } from './runTrace.js';
-import { createTckBundleStore, defaultTckDir } from '../../tck/store/index.mjs';
+import { createTckBundleStore, defaultTckDir, TCK_STORE_VERSION } from '../../tck/store/index.mjs';
 import { createFeedbackStore, resolveStatePath } from '../feedback.js';
 import { createTimingFeedbackStore } from '../timingFeedbackStore.js';
 import { listAccounts, withAuthDatabase } from '../authn/store.js';
@@ -33,6 +33,15 @@ const usagePath = (env) => env.TOMORROW_USAGE_PATH || path.join(dataDirOf(env), 
 
 function readJson(file) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
+}
+// 区分「文件不存在（新账号/没有数据，按 0 算）」和「文件存在但读不了（按 null 算，不编数）」。
+function readJsonState(file) {
+  try {
+    return { ok: true, value: JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return { ok: true, value: null };
+    return { ok: false, value: null };
+  }
 }
 export function validMetricsDay(day) {
   if (typeof day !== 'string' || !DAY_RE.test(day)) return false;
@@ -82,6 +91,12 @@ function blankRow(owner, day) {
     quotes: [],
     capabilities: [],
     runs: [],
+    // 有效互动（2026-12-11 F2）：用户当天实际用到的产出；来源读不到时对应项为 null，总数/¥每次也置 null（不编数）。
+    effective: {
+      total: 0,
+      byKind: { turns: 0, cards: 0, tasks: 0, files: 0, memory: 0 },
+      costPer: null,
+    },
   };
 }
 
@@ -95,7 +110,10 @@ function collectTurns(file, rows, zone) {
       if (!item || item.role !== 'user') continue;
       const ms = msOf(item.ts);
       const row = ms === null ? null : rows.get(conv.actor + '|' + businessDayKey(ms, zone));
-      if (row) row.turns += 1;
+      if (row) {
+        row.turns += 1;
+        row.effective.byKind.turns += 1; // 对话轮 = 用户发出的消息（assistant 不算），每轮 1 次
+      }
     }
   }
   return true;
@@ -124,12 +142,27 @@ function collectCost(file, rows, zone) {
 function collectMemory(file, rows, zone) {
   const state = readJson(file);
   if (!state || state.version !== 1 || !Array.isArray(state.facts)) return false;
+  const seen = new Set(); // 一条事实同一天只算一次（新建/改过同一天不重复）
   for (const fact of state.facts) {
     if (!fact || typeof fact.actor !== 'string') continue;
-    if (fact.source !== AUTO_COMMIT_SOURCE) continue; // 直写口径：他亲口说的（memory/autoCommit）
-    const ms = msOf(fact.createdAt ?? fact.updatedAt);
+    if (fact.source === AUTO_COMMIT_SOURCE) {
+      // 直写口径：他亲口说的（memory/autoCommit）——既有「记忆（直写/待确认/敏感）」列
+      const directMs = msOf(fact.createdAt ?? fact.updatedAt);
+      const directRow = directMs === null ? null : rows.get(fact.actor + '|' + businessDayKey(directMs, zone));
+      if (directRow) directRow.memory.direct += 1;
+    }
+    // 有效互动里的「记忆更新」：当天新增或改写过的事实，按 factId 去重；
+    // 还不算记忆的待确认候选、夜间推断都不算（用户没在记忆里用到）。
+    const source = typeof fact.source === 'string' ? fact.source : '';
+    if (source.startsWith('nightly:') || fact.provenance === 'nightly_inference') continue;
+    if (/待确认/.test(source)) continue;
+    const ms = msOf(fact.updatedAt ?? fact.createdAt);
     const row = ms === null ? null : rows.get(fact.actor + '|' + businessDayKey(ms, zone));
-    if (row) row.memory.direct += 1;
+    if (!row) continue;
+    const key = fact.actor + '|' + row.day + '|' + String(fact.factId || fact.text || '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    row.effective.byKind.memory += 1;
   }
   return true;
 }
@@ -146,6 +179,109 @@ function collectPending(file, rows, zone) {
     if (SENSITIVE.test(String(item.text ?? ''))) row.memory.sensitivePending += 1;
   }
   return true;
+}
+
+// ---------- 有效互动：卡片 / 任务 / 文件 ----------
+// 卡片「用到」= 点开（opened，进聊天）或显式反馈「有用/已处理」；「不想看」不算，只曝光没动作也不算。
+// 直接读 tck index.json 的只读状态（不新增存储）：index 里的 opened/feedback 是当前事实，改反馈后历史会随之变化（见 notes）。
+const CARD_USED_ACTIONS = new Set(['useful', 'done']);
+function collectCardUse(file, rows, zone) {
+  const parsed = readJsonState(file);
+  if (!parsed.ok) return false;
+  if (parsed.value === null) return true; // 没有卡片索引 = 新账号/没生成过卡，按 0 算
+  const state = parsed.value;
+  if (!state || state.version !== TCK_STORE_VERSION || !Array.isArray(state.records)) return false;
+  const seen = new Set();
+  for (const record of state.records) {
+    if (!record || typeof record.ownerId !== 'string' || typeof record.hash !== 'string') continue;
+    const times = [];
+    if (record.opened && record.opened.at) times.push(record.opened.at);
+    const fb = record.feedback;
+    if (fb && CARD_USED_ACTIONS.has(fb.action) && fb.at) times.push(fb.at);
+    for (const at of times) {
+      const ms = msOf(at);
+      if (ms === null) continue;
+      const day = businessDayKey(ms, zone);
+      const row = rows.get(record.ownerId + '|' + day);
+      if (!row) continue;
+      const key = record.ownerId + '|' + day + '|' + record.hash; // 同一张卡同一天只算 1 次
+      if (seen.has(key)) continue;
+      seen.add(key);
+      row.effective.byKind.cards += 1;
+    }
+  }
+  return true;
+}
+
+// 任务：当天「新建」（非例程自动建；source_kind=routine 不算用户主动）或「标完成」的任务；
+// 同一任务同一天只算 1 次（同天新建又完成不重复）。文件只跟「当天新建的任务」走：交付文件按 url/文件名去重。
+function addTaskUse(rows, ownerId, day, { countTask = true, outputFilesJson = null } = {}) {
+  const row = rows.get(ownerId + '|' + day);
+  if (!row) return null;
+  if (countTask) row.effective.byKind.tasks += 1;
+  if (outputFilesJson === null) return row;
+  let files = [];
+  try { files = JSON.parse(outputFilesJson || '[]'); } catch { files = []; }
+  if (!Array.isArray(files)) return row;
+  for (const file of files) {
+    const key = typeof file === 'string'
+      ? file
+      : (file && (file.url || file.href || file.filename || file.name)) || null;
+    if (!key) continue;
+    const set = row.effective._fileKeys || (row.effective._fileKeys = new Set());
+    set.add(String(key));
+  }
+  return row;
+}
+
+function collectTaskUse(file, rows, days, zone) {
+  const mod = typeof process.getBuiltinModule === 'function' ? process.getBuiltinModule('node:sqlite') : null;
+  const DatabaseSync = mod && mod.DatabaseSync;
+  if (!DatabaseSync) return false;
+  if (!fs.existsSync(file)) return true; // 还没有任务库 = 0（新部署）
+  let db = null;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    const table = db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='tasks'").get();
+    if (!table) return true;
+    const owners = [...new Set([...rows.keys()].map((key) => key.slice(0, -11)))];
+    const startISO = new Date(Date.parse(days[0] + 'T00:00:00Z') - 2 * 86400e3).toISOString();
+    const used = new Set();
+    for (let i = 0; i < owners.length; i += 400) {
+      const chunk = owners.slice(i, i + 400);
+      const placeholders = chunk.map(() => '?').join(',');
+      const stmt = db.prepare('SELECT owner_id, id, created_at, completed_at, source_kind, output_files_json FROM tasks '
+        + 'WHERE owner_id IN (' + placeholders + ') AND (created_at >= ? OR completed_at >= ?)');
+      const tasks = stmt.all(...chunk, startISO, startISO);
+      for (const task of tasks) {
+        const ownerId = task.owner_id;
+        if (typeof ownerId !== 'string' || typeof task.id !== 'string') continue;
+        const createdMs = msOf(task.created_at);
+        const completedMs = msOf(task.completed_at);
+        const createdDay = createdMs === null ? null : businessDayKey(createdMs, zone);
+        const completedDay = completedMs === null ? null : businessDayKey(completedMs, zone);
+        if (createdDay && task.source_kind !== 'routine') {
+          const key = ownerId + '|' + createdDay + '|' + task.id;
+          if (!used.has(key)) { used.add(key); addTaskUse(rows, ownerId, createdDay, { outputFilesJson: task.output_files_json }); }
+        }
+        if (completedDay) {
+          const key = ownerId + '|' + completedDay + '|' + task.id;
+          if (!used.has(key)) { used.add(key); addTaskUse(rows, ownerId, completedDay); }
+        }
+      }
+    }
+    for (const row of rows.values()) {
+      if (row.effective._fileKeys) {
+        row.effective.byKind.files += row.effective._fileKeys.size;
+        delete row.effective._fileKeys; // 内部去重集合不进 JSON
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (db) { try { db.close(); } catch { /* 只读连接关闭失败不影响结果 */ } }
+  }
 }
 
 const TIMING_REASON_LABEL = Object.freeze({ too_early: '太早', too_late: '太晚', bad_moment: '时机不对' });
@@ -278,6 +414,8 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
   const costOk = collectCost(usagePath(env), rows, zone);
   const memoryOk = collectMemory(memoryPath(env), rows, zone);
   const pendingOk = collectPending(extractPath(env), rows, zone);
+  const cardsOk = collectCardUse(path.join(defaultTckDir(env), 'index.json'), rows, zone);
+  const tasksOk = collectTaskUse(path.join(dataDirOf(env), 'app.sqlite'), rows, days, zone);
 
   const feedbackDays = Math.max(1, Math.min(30, diffDays(start, today) + 2));
   let feedbackOk = true;
@@ -334,6 +472,18 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
       }
       row.cards.errorsTop = row.cards.errorsTop.sort((a, b) => b.count - a.count).slice(0, 3);
       row.quotes = row.quotes.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, QUOTES_PER_ROW);
+      // 有效互动：任一部分读不到 → 总数与 ¥/次 都为 null（不拿残缺分母算钱）；N=0 时 ¥/次 也为 null（0 不能做分母）。
+      const eff = row.effective;
+      if (eff._fileKeys) delete eff._fileKeys;
+      if (!turnsOk) eff.byKind.turns = null;
+      if (!cardsOk) eff.byKind.cards = null;
+      if (!tasksOk) { eff.byKind.tasks = null; eff.byKind.files = null; }
+      if (!memoryOk) eff.byKind.memory = null;
+      const parts = Object.values(eff.byKind);
+      eff.total = parts.every((n) => typeof n === 'number' && Number.isFinite(n))
+        ? parts.reduce((sum, n) => sum + n, 0) : null;
+      eff.costPer = eff.total !== null && eff.total > 0 && row.cost
+        ? Math.round((row.cost.yuan / eff.total) * 1e6) / 1e6 : null;
       out.push(row);
     }
   }
@@ -353,6 +503,8 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
       capabilities: '能力调用来自 capability-usage.json（底座第一期，TOMORROW_RUNTIME_V1=1 才记）；日键按账本写入时的日（UTC）。',
       runs: '最近运行来自运行账（底座第二期，TOMORROW_RUNTIME_V1=1 才记）；点开逐步走 GET /api/admin/runs?owner=&run=。',
       memory: '直写=记忆直写（source「对话 · 你说的」）；待确认/敏感=extract-pending.json 当日的待确认条目。',
+      effective: '有效互动=用户当天实际用到的产出，1 个对象算 1 次，同一对象同一天只算 1 次：对话轮=用户发出的消息；卡片=点开或标「有用/已处理」（「不想看」不算、只曝光没动作不算）；任务=非例程新建或标完成（同天新建又完成只算 1 次）；文件=当天新建任务上挂的输出文件（按 url/文件名去重）；记忆更新=当天新增/改写的事实（待确认候选、夜间推断不算）。¥/次=当日总花费÷有效互动。',
+      effectiveMissing: '有效互动的任一部分读不到时，总数和 ¥/次都显示 —（不拿残缺分母算钱）：卡片读 tck index.json、任务/文件读 app.sqlite 的 tasks（只读）、记忆读 memory.json、对话读 messages.json。',
     },
   };
 }

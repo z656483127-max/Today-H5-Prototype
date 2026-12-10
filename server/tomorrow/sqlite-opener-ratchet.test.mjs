@@ -15,6 +15,7 @@ const ALLOWED = {
   'server/tomorrow/billingLedger.js': [1, '独立域库 billing'],
   'server/p5/store.js': [1, '独立域库 p5'],
   'server/tomorrow/application/ownerPurge.js': [1, '运维清除：按文件路径逐库打开'],
+  'server/tomorrow/application/adminMetrics.js': [1, '内测看数：只读上报任务/文件（F2，2026-12-11）'],
   'app/api/auth/login/password/route.js': [1, '登录读 authn 库（待收口到 authn/store）'],
   'app/api/health/route.js': [1, '健康探针只读主库（待收口）'],
 };
