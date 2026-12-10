@@ -8,7 +8,7 @@ const MAX_FACTS = 40;
 // 可被用户新说法取代的：本人关于自己的、仍生效的全局事实（不含禁忌、否认、夜间推断、助手自己的承诺）
 export function replaceableFacts(facts, now = Date.now()) {
   return (Array.isArray(facts) ? facts : []).filter((f) => f && f.factId && typeof f.text === 'string' &&
-    (f.type || 'fact') === 'fact' && (f.scope || 'global') === 'global' && (f.subject || 'self') === 'self' &&
+    ['fact', 'goal', undefined, null].includes(f.type) && (f.scope || 'global') === 'global' && (f.subject || 'self') === 'self' &&
     ['stated', 'confirmed'].includes(f.certainty || 'stated') && f.provenance !== 'nightly_inference' &&
     (f.expiresAt == null || f.expiresAt > now)).slice(-MAX_FACTS);
 }

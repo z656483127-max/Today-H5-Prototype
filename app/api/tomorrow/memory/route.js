@@ -20,7 +20,7 @@ export async function GET(r){
   const res=await normalize(await memoryRequest(r,'GET'));
   // B1a #47：禁忌区读口——?type=taboo 过滤（默认仍返回全部，含 taboo，不破坏既有语义）。
   const type=q.get('type');
-  if(res.ok && (type==='fact'||type==='taboo')){
+  if(res.ok && (type==='fact'||type==='taboo'||type==='goal')){
     const json=await res.json();
     const items=(json.items||[]).filter(f=>(f.type||'fact')===type);
     return NextResponse.json({ok:true,items,counts:{total:items.length},type},{status:200});

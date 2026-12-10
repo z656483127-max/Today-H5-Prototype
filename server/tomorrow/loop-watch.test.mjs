@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { beatLoop, loopSnapshot } from './loopHeartbeat.js';
 const loopWatch = createRequire(import.meta.url)('./loopWatch.cjs');
@@ -50,6 +52,123 @@ test('台账快照：太久没打点标 stale；两个服务入口都接了补�
     const src = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
     assert.match(src, /loopWatch\.nightlyDue\(/, f);
     assert.match(src, /loopWatch\.staleLoops\(\)/, f);
+    assert.match(src, /loopWatch\.alertLine\(/, f);
+    assert.match(src, /loopWatch\.reportLoopAlert\(/, f);
     assert.doesNotMatch(src, /getHours\(\) === 3/, f);
   }
+});
+
+test('告警落盘：写 loop-alerts.json、滚动上限、坏路径不抛（console 日志文本与条目同源）', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loop-alert-'));
+  const env = { LOOP_ALERT_PATH: path.join(dir, 'loop-alerts.json') };
+  const now = at(11, 0);
+  const stale = { name: 'brief_jobs', status: 'stale', ageMin: 45, staleAfterMin: 20 };
+  const failing = { name: 'routines', status: 'failing', failures: 4, note: 'HTTP 500' };
+  assert.equal(loopWatch.alertLine(stale), 'brief_jobs 45 分钟没跑（上限 20）');
+  assert.equal(loopWatch.alertLine(failing), 'routines 连续失败 4 次：HTTP 500');
+
+  const first = await loopWatch.reportLoopAlert(stale, { env, now });
+  assert.equal(first.persisted, true);
+  assert.equal(first.entry.message, loopWatch.alertLine(stale));
+  assert.equal(first.entry.webhook, undefined, '未配 webhook 不写投递字段');
+  await loopWatch.reportLoopAlert(failing, { env, now: now + 1000 });
+  const file = JSON.parse(fs.readFileSync(env.LOOP_ALERT_PATH, 'utf8'));
+  assert.equal(file.version, 1);
+  assert.equal(file.updatedAt, new Date(now + 1000).toISOString());
+  assert.deepEqual(file.alerts.map((a) => a.name), ['brief_jobs', 'routines']);
+  assert.equal(file.alerts[1].failures, 4);
+  assert.equal(file.alerts[1].note, 'HTTP 500');
+
+  // 滚动：上限 2，再记三条 → 只留最新两条
+  const capped = { LOOP_ALERT_PATH: path.join(dir, 'capped.json'), LOOP_ALERT_MAX: '2' };
+  for (const name of ['brief_jobs', 'routines', 'tck_pregen']) {
+    await loopWatch.reportLoopAlert({ name, status: 'stale', ageMin: 30, staleAfterMin: 20 }, { env: capped, now: now + 2000 });
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(capped.LOOP_ALERT_PATH, 'utf8')).alerts.map((a) => a.name), ['routines', 'tck_pregen']);
+
+  // 坏路径不抛（父级是文件）
+  const blocker = path.join(dir, 'not-a-dir');
+  fs.writeFileSync(blocker, 'x');
+  const bad = await loopWatch.reportLoopAlert(stale, { env: { LOOP_ALERT_PATH: path.join(blocker, 'alerts.json') }, now });
+  assert.equal(bad.persisted, false);
+  assert.equal(bad.entry.name, 'brief_jobs');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('告警 webhook：POST 文本；失败/超时记进条目但不抛；未配置不发', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loop-hook-'));
+  const env = { LOOP_ALERT_PATH: path.join(dir, 'hook.json'), LOOP_ALERT_WEBHOOK: 'https://hooks.example.test/loop' };
+  const stale = { name: 'brief_jobs', status: 'stale', ageMin: 30, staleAfterMin: 20 };
+  const now = at(11, 0);
+  const calls = [];
+  const okFetch = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 202 }; };
+  const result = await loopWatch.reportLoopAlert(stale, { env, now, fetchImpl: okFetch });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, env.LOOP_ALERT_WEBHOOK);
+  assert.equal(calls[0].init.method, 'POST');
+  const body = JSON.parse(calls[0].init.body);
+  assert.equal(body.source, 'today-loop-watch');
+  assert.equal(body.text, '[loop-watch] ' + loopWatch.alertLine(stale));
+  assert.equal(body.alert.name, 'brief_jobs');
+  assert.deepEqual(result.entry.webhook, { configured: true, ok: true, status: 202 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(env.LOOP_ALERT_PATH, 'utf8')).alerts[0].webhook, { configured: true, ok: true, status: 202 });
+
+  const failEnv = { ...env, LOOP_ALERT_PATH: path.join(dir, 'hook-fail.json') };
+  const failed = await loopWatch.reportLoopAlert(stale, { env: failEnv, now, fetchImpl: async () => { throw new Error('connect ECONNREFUSED'); } });
+  assert.equal(failed.entry.webhook.ok, false);
+  assert.match(failed.entry.webhook.error, /ECONNREFUSED/);
+  assert.equal(JSON.parse(fs.readFileSync(failEnv.LOOP_ALERT_PATH, 'utf8')).alerts[0].webhook.ok, false);
+
+  const timeoutEnv = { ...env, LOOP_ALERT_PATH: path.join(dir, 'hook-timeout.json') };
+  const slowFetch = (url, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+  });
+  // 超时定时器在实现里是 unref 的（不拖住进程退出）；Linux 上事件循环会因此提前判定「没事可做」→ 测试挂起被取消。
+  // 测试期间挂一个普通定时器保活（cc 12-11 跨平台修复，同 OCR 超时测试的处理）。
+  const keepAlive = setInterval(() => {}, 1000);
+  const timedOut = await loopWatch.reportLoopAlert(stale, { env: timeoutEnv, now, fetchImpl: slowFetch, timeoutMs: 20 }).finally(() => clearInterval(keepAlive));
+  assert.equal(timedOut.entry.webhook.error, 'timeout');
+
+  const off = await loopWatch.reportLoopAlert(stale, { env: { LOOP_ALERT_PATH: path.join(dir, 'hook-off.json') }, now });
+  assert.equal(off.delivery.configured, false);
+  assert.equal(off.entry.webhook, undefined);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('停用回路：retireLoop 删台账（stale→never）、幂等、未知拒绝、dry-run 不写；脚本可跑', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loop-retire-'));
+  const hb = path.join(dir, 'hb.json');
+  const env = { LOOP_HEARTBEAT_PATH: hb };
+  beatLoop('brief_jobs', { ok: true, now: at(10, 0), env });
+  beatLoop('routines', { ok: true, now: at(10, 0), env });
+  assert.equal(loopSnapshot({ now: at(10, 30), env }).find((x) => x.name === 'brief_jobs').status, 'stale');
+
+  const dry = loopWatch.retireLoop('brief_jobs', { env, dryRun: true });
+  assert.equal(dry.retired, true);
+  assert.equal(dry.dryRun, true);
+  assert.ok(JSON.parse(fs.readFileSync(hb, 'utf8')).loops.brief_jobs, 'dry-run 不写盘');
+
+  const result = loopWatch.retireLoop('brief_jobs', { env });
+  assert.equal(result.ok, true);
+  assert.equal(result.retired, true);
+  assert.deepEqual(result.remaining, ['routines']);
+  assert.equal(loopSnapshot({ env }).find((x) => x.name === 'brief_jobs').status, 'never', '删掉后是 never，不再 stale');
+  assert.equal(loopWatch.retireLoop('brief_jobs', { env }).retired, false, '幂等');
+  assert.deepEqual(loopWatch.retireLoop('nope_loop', { env }), { ok: false, error: 'unknown-loop' });
+  assert.equal(loopWatch.retireLoop('../evil', { env }).ok, false);
+
+  // 运维脚本：--json 只输出一行，退出 0，删掉目标
+  beatLoop('brief_jobs', { ok: true, now: at(10, 0), env });
+  const script = fileURLToPath(new URL('../../scripts/ops/loop-retire.cjs', import.meta.url));
+  const run = spawnSync(process.execPath, [script, 'brief_jobs', '--json'], {
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
+    env: { ...process.env, LOOP_HEARTBEAT_PATH: hb, LOOP_ALERT_PATH: path.join(dir, 'alerts.json') },
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const out = JSON.parse(run.stdout.trim());
+  assert.equal(out.ok, true);
+  assert.equal(out.retired, true);
+  assert.equal(JSON.parse(fs.readFileSync(hb, 'utf8')).loops.brief_jobs, undefined);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

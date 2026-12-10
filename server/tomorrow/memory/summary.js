@@ -14,16 +14,17 @@ const MAX_SECTIONS = 6;
 // 进画像的事实：本人的、生效的、已说明或已确认的普通事实（禁忌、否认、夜间推断、助手承诺都不进）
 export function summarySources(facts, now = Date.now()) {
   return (Array.isArray(facts) ? facts : []).filter((f) => f && f.factId && typeof f.text === 'string' && f.text.trim() &&
-    (f.type || 'fact') === 'fact' && (f.subject || 'self') === 'self' && ['stated', 'confirmed'].includes(f.certainty || 'stated') &&
+    ['fact', 'goal', undefined, null].includes(f.type) && (f.subject || 'self') === 'self' && ['stated', 'confirmed'].includes(f.certainty || 'stated') &&
     f.provenance !== 'nightly_inference' && (f.expiresAt == null || f.expiresAt > now)).slice(-MAX_FACTS);
 }
 
 export function summaryPrompt(facts) {
-  const list = facts.map((f, i) => 'm' + (i + 1) + '：' + String(f.text).replace(/\s+/g, ' ').slice(0, 200)).join('\n');
+  const list = facts.map((f, i) => 'm' + (i + 1) + '：' + (f.type === 'goal' || f.goal === true ? '【目标】' : '') + String(f.text).replace(/\s+/g, ' ').slice(0, 200)).join('\n');
   return [
     { role: 'system', content: '你在为一个人写「我对你的了解」，他自己会在记忆页看到。依据只有下面这些记忆条目。\n' +
       '按主题分 2–6 段（例如：生活与家人、工作、健康与饮食、习惯与偏好、近期在做的事），每段 1–3 句，用第二人称「你」，平实具体。\n' +
       '每段都要标出依据的条目编号。只写条目里有的，不推测性格、不评价、不补充条目以外的事；同一件事条目之间矛盾时写较新的（编号大的较新）。\n' +
+      '条目标了「目标」的是他长期在追的事（如减肥、备考、存钱），可以单独成段写清进度与期限，但只写条目里有的事实。\n' +
       '只输出 JSON：{"sections":[{"title":"短标题","text":"…","basis":["m1","m3"]}]}' },
     { role: 'user', content: '记忆条目：\n' + list },
   ];

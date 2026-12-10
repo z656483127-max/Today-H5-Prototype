@@ -8,6 +8,8 @@ import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
 import { modelNowText } from './businessDay.js';
 import { documentPart } from './memory/dsFiles.js';
+import { refineGoal, goalFactType } from './memory/goal.js';
+import { normalizeMemoryTheme } from '../../lib/memory-themes.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
 export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
@@ -30,7 +32,8 @@ function sentenceAt(s, i) {
 }
 
 // 规则基线模板抽取（纯函数）：文本 → 候选 facts（confirmed:false，不落库）。
-export function extractTemplateFacts(text = '') {
+// priorTexts（可选）：已有记忆正文，用于「反复提及」这一路目标判定（记忆架构补强 #2）。
+export function extractTemplateFacts(text = '', { priorTexts = [] } = {}) {
   const s = String(text || '').trim();
   const out = [];
   for (const t of TEMPLATES) {
@@ -40,13 +43,15 @@ export function extractTemplateFacts(text = '') {
     const body = m[1].trim().replace(/^[，,、；;：:\s]+/, '').replace(/[，。！!？?\s]+$/, '');
     // 「嗯嗯，记住了」里「记住」后面只剩语气词：不是要记的内容（12-09 交叉验证真机抓到：直写记下了一条「了」）
     if (!body || body.length > 1000 || [...body.replace(/[了啊哦吧呀嘛呢的吗哈～~\s]/gu, '')].length < 2) continue;
+    const judged = t.type === 'taboo' ? { goal: false, reasons: [] } : refineGoal(false, body, { priorTexts });
     out.push({
       text: body,
       scope: 'global',
-      type: t.type,
+      type: goalFactType(t.type, judged.goal),
       // 模板句是用户亲口说 → stated；主体 self（规则模板抽不出 agent/other）
       subject: 'self',
       certainty: 'stated',
+      ...(judged.goal ? { goal: true, goalReason: judged.reasons.join('·') || '目标词' } : {}),
       source: '对话抽取（待确认）· 模板「' + t.label + '」',
       confirmed: false,
     });
@@ -61,7 +66,7 @@ const todayText = (now) => { const m = /^(\S+) \S+ (\S+?)（/.exec(modelNowText(
 // maxItems：对话一句话最多 3 条；文件（他上传的自我介绍/简历）一段最多 8 条（application/memoryFiles）
 // document：官方 Files API 的 file content part（Chat Completions：{type:'file',file_id}；也兼容旧 document 形状与裸 id）——
 //   文件由官方解析、模型直接读，本地不必先解析成文本；此时没有原文可做锚点核对，如实标 anchors:'unverified'（不冒充已核对）。
-export async function extractFactsWithModel({ text, document, documentName, signal, now = Date.now(), maxItems = 3 } = {}, request = requestModelJson) {
+export async function extractFactsWithModel({ text, document, documentName, signal, now = Date.now(), maxItems = 3, priorTexts = [] } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
   const doc = document && typeof document === 'object'
     ? ((document.type === 'file' || document.type === 'document') ? document : (document.fileId || document.file_id ? documentPart(document.fileId || document.file_id) : null))
@@ -92,19 +97,29 @@ export async function extractFactsWithModel({ text, document, documentName, sign
   if (!Array.isArray(parsed?.memories)) return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单' };
   const arr = parsed.memories;
   const facts = arr
-    .map((m) => ({
-      text: typeof m?.content === 'string' ? naturalAgeYear(m.content.trim()) : '',
-      evidence: typeof m?.evidence === 'string' ? m.evidence : '',
-      scope: 'global',
-      type: 'fact',
-      domain: (m && typeof m.domain === 'string') ? m.domain : null,
-      subject: ['self', 'agent', 'other'].includes(m && m.subject) ? m.subject : 'self',
-      // 原话是证据、推断要确认（MEMORY-PLAN-V3）：模型标 said 且下面原文锚点校验通过 = 他亲口说的（stated）；
-      // 其余（guess / 缺省 / 乱填）一律按推断。cc 12-09：此前一律 inferred，连「我住在杭州」也进待确认队列。
-      certainty: m && m.basis === 'said' ? 'stated' : 'inferred',
-      source: '对话抽取（模型 · 待确认）',
-      confirmed: false,
-    }))
+    .map((m) => {
+      const text = typeof m?.content === 'string' ? naturalAgeYear(m.content.trim()) : '';
+      // 记忆架构补强 #1/#2：抽取时就写主题与目标类——不再只靠事后「归类」那一轮补；
+      // 模型没给/给了词表外的主题时留空（下次维护再归），不瞎猜。目标判定模型 true 为准，
+      // 模型没判时由规则按「反复提及/长期期限/目标词」兜底（见 memory/goal.js）。
+      const topic = normalizeMemoryTheme(m?.theme);
+      const judged = refineGoal(m?.goal === true, text, { priorTexts });
+      return {
+        text,
+        evidence: typeof m?.evidence === 'string' ? m.evidence : '',
+        scope: 'global',
+        type: goalFactType('fact', judged.goal),
+        ...(topic ? { topic } : {}),
+        ...(judged.goal ? { goal: true, goalReason: judged.reasons.join('·') || '目标词' } : {}),
+        domain: (m && typeof m.domain === 'string') ? m.domain : null,
+        subject: ['self', 'agent', 'other'].includes(m && m.subject) ? m.subject : 'self',
+        // 原话是证据、推断要确认（MEMORY-PLAN-V3）：模型标 said 且下面原文锚点校验通过 = 他亲口说的（stated）；
+        // 其余（guess / 缺省 / 乱填）一律按推断。cc 12-09：此前一律 inferred，连「我住在杭州」也进待确认队列。
+        certainty: m && m.basis === 'said' ? 'stated' : 'inferred',
+        source: '对话抽取（模型 · 待确认）',
+        confirmed: false,
+      };
+    })
     .filter((f) => f.text && f.text.length <= 1000)
     .slice(0, Math.max(5, maxItems));
   if (doc) {
@@ -134,11 +149,11 @@ export function naturalAgeYear(text) {
 }
 
 // gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。
-async function extractUnchecked({ text, turn, env = process.env, signal } = {}, request = requestModelJson) {
+async function extractUnchecked({ text, turn, env = process.env, signal, priorTexts = [] } = {}, request = requestModelJson) {
   const turnId = turn && typeof turn === 'object' && typeof turn.requestId === 'string' ? turn.requestId : null;
   const modelOn = env.TOMORROW_EXTRACT_MODEL === '1';
   if (modelOn) {
-    const m = await extractFactsWithModel({ text, signal }, request);
+    const m = await extractFactsWithModel({ text, signal, priorTexts }, request);
     if (m.ok) {
       return {
         ok: true, llmImplemented: true, mode: 'model',
@@ -149,7 +164,7 @@ async function extractUnchecked({ text, turn, env = process.env, signal } = {}, 
       };
     }
     // 模型失败：显式回落规则模板，如实标注原因（不静默 mock、不伪装成功）
-    const facts = extractTemplateFacts(text);
+    const facts = extractTemplateFacts(text, { priorTexts });
     return {
       ok: true, llmImplemented: true, mode: 'rule-fallback',
       fallbackReason: m.message,
@@ -160,7 +175,7 @@ async function extractUnchecked({ text, turn, env = process.env, signal } = {}, 
       note: '模型抽取不可用，已回落规则模板（如实标注）；候选仍需确认才落库',
     };
   }
-  const facts = extractTemplateFacts(text);
+  const facts = extractTemplateFacts(text, { priorTexts });
   return {
     ok: true, llmImplemented: false, mode: 'rule',
     anchorCount: anchorAudit(),
@@ -173,8 +188,8 @@ async function extractUnchecked({ text, turn, env = process.env, signal } = {}, 
 // Chat supplies an actor. Other extraction callers retain their existing contract.
 export async function extractFacts(args = {}, request = requestModelJson) {
   if (!args.actor) return extractUnchecked(args, request);
-  const { actor, text, signal, env = process.env } = args;
-  const templates = extractTemplateFacts(text);
+  const { actor, text, signal, env = process.env, priorTexts = [] } = args;
+  const templates = extractTemplateFacts(text, { priorTexts });
   // judgeMemoryWorth 只回笼统的 memory.judge_model_unavailable；在 llm.run 内记录真实失败码，
   // 供回落标注 fallbackCode（不静默、可追溯来源）。
   let llmFailureCode = null;
@@ -206,7 +221,7 @@ export async function extractFacts(args = {}, request = requestModelJson) {
     // 其余失效码（如 invalid_input）原样透传，不掩盖调用方错误。
     if (judgment.code !== 'memory.judge_model_unavailable') return judgment;
     const fallbackCode = llmFailureCode || judgment.code;
-    const fallbackFacts = extractTemplateFacts(text);
+    const fallbackFacts = extractTemplateFacts(text, { priorTexts });
     const turnId = typeof args.turn?.requestId === 'string' ? args.turn.requestId : null;
     return {
       ok: false, code: judgment.code, message: judgment.message || '记忆判定模型不可用',
@@ -221,8 +236,10 @@ export async function extractFacts(args = {}, request = requestModelJson) {
     };
   }
   if (!judgment || judgment.decision.basis === 'rule') {
+    const ruleJudged = refineGoal(false, text, { priorTexts });
     const facts = judgment?.decision.worth === false ? [] : templates.length ? templates : [{
-      text: text.trim(), scope: 'global', type: 'fact', subject: 'self', certainty: 'stated',
+      text: text.trim(), scope: 'global', type: goalFactType('fact', ruleJudged.goal), subject: 'self', certainty: 'stated',
+      ...(ruleJudged.goal ? { goal: true, goalReason: ruleJudged.reasons.join('·') || '目标词' } : {}),
       source: '对话抽取（规则判定 · 待确认）', confirmed: false,
     }];
     const turnId = typeof args.turn?.requestId === 'string' ? args.turn.requestId : null;

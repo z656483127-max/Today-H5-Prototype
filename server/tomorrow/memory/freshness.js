@@ -8,7 +8,7 @@ const DATE_RE = /(20\d\d)\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*[日号])?/;
 
 export function staleness(fact, now = Date.now()) {
   const text = String(fact && fact.text || '');
-  if (!ONGOING.test(text) || (fact && fact.type && fact.type !== 'fact')) return null;
+  if (!ONGOING.test(text) || (fact && fact.type && fact.type !== 'fact' && fact.type !== 'goal')) return null;
   const said = Date.parse(fact.evidenceAt || fact.updatedAt || fact.createdAt);
   if (!Number.isFinite(said)) return null;
   const m = DATE_RE.exec(text);

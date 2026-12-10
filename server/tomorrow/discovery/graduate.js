@@ -42,7 +42,7 @@ export function graduateCandidate({ actor, candidateId, store } = {}) {
     const corrected = [];
     const memory = createMemoryStore();
     const listed = memory.list({ actor, scope: 'global' });
-    const facts = (listed && listed.ok ? listed.items : []).filter((f) => (f.type || 'fact') === 'fact');
+    const facts = (listed && listed.ok ? listed.items : []).filter((f) => ['fact', 'goal', undefined, null].includes(f.type));
     const next = upgradeCandidateMemory(facts, candidateId);
     for (let i = 0; i < facts.length; i++) {
       if (next !== facts && next[i] !== facts[i]) {

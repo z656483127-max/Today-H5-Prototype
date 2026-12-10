@@ -112,6 +112,7 @@
     "server/tomorrow/memory-maturity.test.mjs",
     "server/tomorrow/chat-resume.test.mjs",
     "scripts/eval/bench12.test.mjs",
+    "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",
     "server/tomorrow/reply-style.test.mjs",

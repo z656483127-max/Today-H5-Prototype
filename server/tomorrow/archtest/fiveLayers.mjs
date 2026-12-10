@@ -165,6 +165,10 @@ additions.set('server/tomorrow/memory/mergeCandidates.js', 'shared-contract'); /
 additions.set('server/tomorrow/memory/recentChanges.js', 'shared-contract'); // 基座补全 #3：最近因新说法过时的记忆 →【最近变了】（纯函数）
 additions.set('server/tomorrow/memory/taskLink.js', 'shared-contract'); // 记忆成熟度 #2：任务联动生命周期判定（纯函数）
 additions.set('server/tomorrow/memory/topics.js', 'shared-contract'); // 记忆成熟度 #3：主题词表/归类任务/分组（纯函数）
+// 2026-12-11 记忆架构补强 #1/#2：主题词表（lib 层纯数据，提示词与服务端归类共用）+ 目标判定（纯函数）。
+// 两者零 IO、零业务依赖，被 L1 lib/prompts、L3 memory.js/memoryExtract 消费——归 shared-contract，不新增跨级边。
+additions.set('lib/memory-themes.js', 'shared-contract');
+additions.set('server/tomorrow/memory/goal.js', 'shared-contract');
 additions.set('server/tomorrow/application/memoryTopics.js', 4); // 记忆成熟度 #3：记忆页主题分组 + 目标
 additions.set('server/tomorrow/application/chatRuns.js', 4); // E1 断线续传门面（续看 / 停止）
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储

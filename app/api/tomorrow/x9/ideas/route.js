@@ -38,7 +38,7 @@ export async function GET(request) {
     let facts = [];
     try {
       const m = createMemoryStore().list({ actor, scope: 'global' });
-      facts = (m && m.ok ? m.items : []).filter((f) => (f.type || 'fact') === 'fact' && f.text).slice(0, 8).map((f) => f.text);
+      facts = (m && m.ok ? m.items : []).filter((f) => ['fact', 'goal', undefined, null].includes(f.type) && f.text).slice(0, 8).map((f) => f.text);
     } catch (_) { facts = []; }
     let pending = [];
     try {
