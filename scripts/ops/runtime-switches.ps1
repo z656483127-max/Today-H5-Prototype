@@ -120,6 +120,8 @@ $script:RuntimeSwitchKeys = @(
   'TOMORROW_MEMORY_MERGE'
   'TOMORROW_EVAL_INBOX'
   'TOMORROW_CHAT_FILES'
+  'TOMORROW_CALC_TOOLS'
+  'TOMORROW_MEMORY_CHANGES'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_CARD' = '1'
@@ -165,6 +167,8 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_MEMORY_MERGE' = '1'
   'TOMORROW_EVAL_INBOX' = '1'
   'TOMORROW_CHAT_FILES' = '1'
+  'TOMORROW_CALC_TOOLS' = '1'
+  'TOMORROW_MEMORY_CHANGES' = '1'
 }
 
 # ---------------------------------------------------------------------------

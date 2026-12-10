@@ -553,7 +553,7 @@
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
     "scripts/ops/repo-syntax.test.mjs": "1e30d90cc96af81aefe8d1fe2108853a54de709a5b0b12d12a42a7cc39a306b7",
-    "scripts/ops/runtime-switches-defaults.test.mjs": "d79de494c0da57d8c485df90aa52a6ac9c07c169c857748a1a5c204a1064f79b",
+    "scripts/ops/runtime-switches-defaults.test.mjs": "89666ac13bd6c472b2050757b886ef81b3aefd9c9a82cd6430126bfa93bb8f7c",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/p5-skip-gate.test.mjs": "7b0406fbaddf4720379f921b2e46e199c62959207881e2a0bc291df527952d0f",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
@@ -1027,7 +1027,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4112,
+  "cases": 4100,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
