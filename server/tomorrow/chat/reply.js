@@ -1021,7 +1021,9 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     }
     for (const a of artifactsMade) {
       const line = artifactMarker(a);
-      if (line && !finalText.includes(a.url) && !signal.aborted) {
+      // 12-10 A 线真机 T3：可视化页工具让模型「直接把链接给用户」，正文有裸 URL 时这里就不补卡 → 用户只看到一串链接。
+      // 改为：正文里没有同一张卡（【文件/页面】名｜url）就补，裸 URL 不算卡。
+      if (line && !finalText.includes(line.trim()) && !signal.aborted) {
         deliver(line);
         const tailA = chatGuard.flush();
         if (tailA) { finalText += tailA; emit('message.delta', { delta: tailA }); }

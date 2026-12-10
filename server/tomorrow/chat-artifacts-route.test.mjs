@@ -43,3 +43,11 @@ test('可视化页：「做个可视化页面」「做成时间线网页」路�
   const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
   assert.match(html, /if\(isViz && !apiOn\(\)\)\{ handleVizRequest\(text\); \}/, '有服务端时不再出本地样板页');
 });
+
+test('可视化页：正文里有裸 URL 也补【页面】卡（A 线真机 T3）；工具不再让模型「直接把链接给用户」', () => {
+  const src = fs.readFileSync(new URL('./chat/reply.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(line && !finalText\.includes\(line\.trim\(\)\) && !signal\.aborted\) \{/);
+  const tools = fs.readFileSync(new URL('../../lib/tools.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(tools, /直接把链接给用户/);
+  assert.match(tools, /页面卡会由系统自动附在你这条回复下面/);
+});

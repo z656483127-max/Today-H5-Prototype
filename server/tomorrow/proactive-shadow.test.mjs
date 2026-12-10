@@ -21,7 +21,7 @@ test('开关开：模型判断与规则结果并排写进影子日志；输入�
   const filePath = path.join(dir(), 's.json');
   let seen;
   const complete = async (o) => { seen = o; return { content: '{"speak":true,"text":"房租过期了，今天交一下","about":"交房租","reason":"已过期"}', usage: { total_tokens: 50 } }; };
-  const r = await shadowAfterTick('u1', { ok: true, skipped: 'no_subscriptions' }, { env: { TOMORROW_PROACTIVE_SHADOW: '1' }, deps: { complete, filePath, inputs } });
+  const r = await shadowAfterTick('u1', { ok: true, skipped: 'no_subscriptions' }, { env: { TOMORROW_PROACTIVE_SHADOW: '1', STORE_DATA_DIR: dir() } /* 隔离预算账：不写仓库 data/，否则一天内多跑几次全量就把 u1 的影子预算用完（cc 12-10 查 shadow 偶发失败根因） */, deps: { complete, filePath, inputs } });
   assert.ok(r.ok);
   assert.match(seen.messages[1].content, /交房租（到期 .*已过期）/);
   const rows = readShadowLog({ actor: 'u1', filePath });
