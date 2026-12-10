@@ -71,6 +71,9 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #   REAL_OBSERVATION_ENABLED=1（真实天气/RSS 外呼门禁；失败显式降级）。清单 16→19 键。
 # 2026-12-10 稳定性线：BRIEF_JOBS 不进本清单——它由代码默认开（BRIEF_JOBS=0 才关）+ 部署 .env.local 显式 1，
 #   不再依赖 MANAGE_BYPASS 联动；原因见 server-3803.js 简报块的注释。
+# 2026-12-10 全家桶开关登记（cc 复审 P0）：追加 TOMORROW_DS_FILES / TOMORROW_OCR_ENABLED /
+#   TOMORROW_SUITE_WEB_TOOLS 三键（内测均 1）。三者代码口径 = 「≠'0' 即开」（默认开、有 DeepSeek key 才真外呼），
+#   与 ASR/TTS 的「==='1' 才开」不同；清单写 1 = 把现网「默认开」固化成可审计值，回滚改 0 + 重启。清单 30 → 33 键。
 $script:RuntimeSwitchKeys = @(
   'CARD_SCHEMA_V2',
   'FEED_BATCHES',
@@ -95,11 +98,14 @@ $script:RuntimeSwitchKeys = @(
   'TOMORROW_AUTHN_ALLOW_HTTP_LAN',
   'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK',
   'TOMORROW_AUTHN_ENABLED',
+  'TOMORROW_DS_FILES',
   'TOMORROW_EXTRACT_MODEL',
   'TOMORROW_MEMORY_AUTO_COMMIT',
+  'TOMORROW_OCR_ENABLED',
   'TOMORROW_PROACTIVE_SHADOW',
   'TOMORROW_PROMPT_PREFIX_CACHE',
   'TOMORROW_RELATION_EXTRACT',
+  'TOMORROW_SUITE_WEB_TOOLS',
   'TOMORROW_TTS_ENABLED',
   'TOMORROW_VERIFIER'
 )
@@ -127,11 +133,14 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_AUTHN_ALLOW_HTTP_LAN' = '1'
   'TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK' = '1'
   'TOMORROW_AUTHN_ENABLED' = '1'
+  'TOMORROW_DS_FILES' = '1'
   'TOMORROW_EXTRACT_MODEL' = '1'
   'TOMORROW_MEMORY_AUTO_COMMIT' = '1'
+  'TOMORROW_OCR_ENABLED' = '1'
   'TOMORROW_PROACTIVE_SHADOW' = '1'
   'TOMORROW_PROMPT_PREFIX_CACHE' = '1'
   'TOMORROW_RELATION_EXTRACT' = '1'
+  'TOMORROW_SUITE_WEB_TOOLS' = '1'
   'TOMORROW_TTS_ENABLED' = '1'
   'TOMORROW_VERIFIER' = '1'
 }
