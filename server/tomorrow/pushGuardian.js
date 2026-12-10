@@ -26,6 +26,7 @@ import { taskSalience } from './taskSalience.js';
 import { localDayKey } from './events/identity.js';
 import { claimGuardianDelivery, settleGuardianDelivery } from './guardianQuota.js';
 import { readDayState, bumpDayState } from './events/state.js';
+import { interruptBudgetFor } from './readModels/pushInputs.js';
 import {
   appendPushDryRunRecord, buildPushDryRunRecord, buildPushDryRunTickRecord, buildPushJudgeContext,
   buildPushInfoDryRunRecord, judgeInfoPushCandidates, judgePushCandidate, pushDryRunLogPath,
@@ -319,9 +320,14 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
   }
   const delivered = Number((vals.deliveredToday && vals.deliveredToday.count) || 0);
   const due = env.TOMORROW_CANDIDATE_PIPELINE_ENABLED === '1' ? [] : duePushTargets({ actor, now: nowMs });
+  // 统一打扰预算（cc 2026-12-10）：他嫌打扰（回复「太打扰」/卡片常划掉/时机常不合适/今天常打断）→ 主动推送上限从 5 降到 3 或 1；
+  // 到点提醒不受影响。TOMORROW_INTERRUPT_BUDGET=0 关 = 固定 5 条。
+  const interruptedNow = Number((vals.interrupted && vals.interrupted.count) || 0);
+  let dailyCap = DAILY_CAP;
+  if (env.TOMORROW_INTERRUPT_BUDGET !== '0') { try { dailyCap = Math.min(DAILY_CAP, interruptBudgetFor(actor, { now: nowMs, interruptedToday: interruptedNow }).pushCap); } catch { dailyCap = DAILY_CAP; } }
   // 防打扰闸只拦主动开口：命中时若本轮没有到期提醒 → 原样返回（契约不变）；有 → 只发到期提醒
   let gated = null;
-  if (delivered >= DAILY_CAP) gated = { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + DAILY_CAP + ' 条' };
+  if (delivered >= dailyCap) gated = { ok: true, skipped: 'daily_cap', note: '今天已推满 ' + dailyCap + ' 条' + (dailyCap < DAILY_CAP ? '（他嫌打扰，今天收着点）' : '') };
   const interrupted = Number((vals.interrupted && vals.interrupted.count) || 0);
   // G7 打扰感拦截：今天被打断 ≥2 次 → 本轮暂停主动开口（用户自己要的到点提醒豁免）
   if (!gated && interrupted >= INTERRUPT_LIMIT) {
@@ -425,7 +431,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     }
     const attempt = { actor, taskId: entry.taskId, nowMs };
     try {
-      const { held } = claimGuardianDelivery({ ...attempt, ...(entry.dueEntry ? { dailyCap: DUE_DAILY_CAP, minIntervalMs: 0 } : { dailyCap: DAILY_CAP, minIntervalMs: MIN_INTERVAL_MS }) });
+      const { held } = claimGuardianDelivery({ ...attempt, ...(entry.dueEntry ? { dailyCap: DUE_DAILY_CAP, minIntervalMs: 0 } : { dailyCap, minIntervalMs: MIN_INTERVAL_MS }) });
       if (held) { skipped.push({ taskId: entry.taskId, reason: held }); continue; }
       const r = await pushService.deliver({
         actor,

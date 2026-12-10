@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { modelNowText, businessDayKey, businessTimeZone, localTimeText } from '../businessDay.js';
 import { createProviderDispatch } from '../billing/providerDispatch.js';
 import { tckModelPorts } from '../readModels/tckGeneration.js';
+import { interruptBudgetFor } from '../readModels/pushInputs.js';
 import { generateTckCards, starterCard, tabooHitsIn } from '../generate/tckCard.js';
 import { readTodayFeed } from './feed.js';
 import { mergedTabooEntries } from './taboos.js';
@@ -268,6 +269,12 @@ async function withModelLabels(facts, deps, env, taboos = [], actor = null) {
   });
 }
 
+// 统一打扰预算（cc 2026-12-10）：他嫌打扰 → 每批 2 张或 1 张；没信号 = 3 张（原口径）。TOMORROW_INTERRUPT_BUDGET=0 关
+function budgetCards(actor, env = process.env) {
+  if (env.TOMORROW_INTERRUPT_BUDGET === '0') return null;
+  try { const b = interruptBudgetFor(actor); return b.cardsPerBatch < 3 ? b.cardsPerBatch : null; } catch { return null; }
+}
+
 export async function generateTodayTckCards(actor, deps = {}) {
   const env = deps.env || process.env;
   const now = deps.now ?? Date.now();
@@ -323,7 +330,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
     const quiet = quietTaskIds(collected.facts, { now, taskSignals: ctx.taskSignals });
     const feedItems = quiet.size ? ctx.feedItems.filter((i) => !quiet.has(String(i?.id))) : ctx.feedItems;
     const generate = deps.generateCards || generateTckCards;
-    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, trail: ctx.trail || [], tastes: ctx.tastes || null, today: day, slot, nowText: modelNowText(now),
+    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, trail: ctx.trail || [], tastes: ctx.tastes || null, maxCards: budgetCards(actor, env), today: day, slot, nowText: modelNowText(now),
       deadlineAt: Date.now() + (deps.deadlineMs ?? GENERATE_DEADLINE_MS),
       dispatchFor: (phase) => createProviderDispatch({ actor, requestId: 'tck:' + jobId + ':' + phase, dimension: 'chat_runs', units: 1, env }),
       idFor: (t, i) => 'card.tck.' + day + '.' + i });

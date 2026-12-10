@@ -1025,6 +1025,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EVAL_INBOX",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "失败样本回流（cc 2026-12-10）：当场被更正的轮次与被点「不对」的回复进评测候选箱（eval-inbox.json），scripts/eval/inbox.mjs 整理成待审草稿。='0' 关",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_EVAL_INBOX_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "评测候选箱（默认 <STORE_DATA_DIR>/eval-inbox.json；含当轮原话前 300 字，每人 200 条、30 天，注销清除）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_JUDGE",
       "category": "feature-flag",
       "default": "0",
@@ -1050,6 +1064,13 @@
       "category": "storage-path",
       "default": null,
       "description": "抽取待确认 JSON（extract-pending.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_INTERRUPT_BUDGET",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "统一打扰预算（cc 2026-12-10）：回复「太打扰」/卡片常划掉/时机常不合适/今天常打断 → 主动推送上限 5→3→1、每批今日卡 3→2→1（到点提醒不受影响）。='0' 关",
       "documented": true
     },
     {

@@ -5,6 +5,7 @@ import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
 import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
 import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
+import { addEvalCandidate } from '../evalInbox.js';
 import { runPlannedTurn } from './planRuns.js'; // C 线 · 底座第三期：主控拆计划（TOMORROW_PLAN_V1 默认关）
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
@@ -65,6 +66,8 @@ export function beginChat(input, toolContext = null) {
   // 全家桶联网工具轮次不经 invoke（DeepSeek 服务端执行）：按 tool.result（suite:true）记一笔能力用量
   const meter = (emit) => (event, data) => {
     if (event === 'tool.result' && data && data.suite === true) recordSuiteUse({ actor: input.actor, name: 'ds_web_tools', ok: data.ok !== false });
+    // 失败样本回流：当场被更正的轮次进评测候选箱（「这次聊天不记」的不进）
+    if (event === 'chat.claim' && data && data.corrected && !turn.noMemory) addEvalCandidate({ actor: input.actor, kind: 'claim:' + String(data.claim || 'unknown'), request: turn.text, turnId: turn.turnId });
     return emit(event, data);
   };
   // 底座第四期 D2（TOMORROW_QUALITY_V1=1）：每轮收尾给运行账补一条 quality 摘要（只登记命中项，不改判定/正文）。

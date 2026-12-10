@@ -9,6 +9,22 @@ import { createTimingFeedbackStore } from '../timingFeedbackStore.js';
 import { timingProfileOf, activityOf } from '../timingProfile.js';
 import { createMessageStore } from '../messageStore.js';
 import { businessTimeZone } from '../businessDay.js';
+import { interruptBudget } from '../interruptBudget.js';
+import { defaultTckBundleStore } from '../../tck/feature.mjs';
+
+// 统一打扰预算（cc 2026-12-10）：四路「嫌打扰」信号 → 档位（推送上限 / 每批卡张数）。读失败的那路按 0 算（只会更宽松地回到原口径）。
+export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday = 0 } = {}) {
+  const since = now - 30 * 86400e3;
+  let intrusiveVotes = 0, cardShown = 0, cardDismissed = 0, timingPoor = 0;
+  try {
+    for (const f of defaultFeedbackStore().listFeedback({ actor }) || []) {
+      if (f.kind === 'rating' && f.rating === 'down' && Array.isArray(f.reasons) && f.reasons.includes('too_intrusive') && Date.parse(f.createdAt) >= since) intrusiveVotes++;
+    }
+  } catch { /* 少一路信号 */ }
+  try { const s = defaultTckBundleStore().seenStats({ ownerId: actor }); if (s.ok) { cardShown = s.shown; cardDismissed = s.dismissed; } } catch { /* 少一路信号 */ }
+  try { timingPoor = createTimingFeedbackStore().list(actor).filter((x) => x.verdict === 'poor' && Date.parse(x.at) >= since).length; } catch { /* 少一路信号 */ }
+  return interruptBudget({ intrusiveVotes, cardShown, cardDismissed, timingPoor, interruptedToday });
+}
 
 // 导出用（数据地图，cc 2026-12-10）：他设的全部屏蔽/「别再提」规则（含已撤销）
 export function suppressionRulesFor(actor) {

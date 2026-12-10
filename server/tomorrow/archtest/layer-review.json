@@ -1291,7 +1291,7 @@
     "file": "server/tck/sources/memory.mjs",
     "layer": 4,
     "responsibility": "// TCK 信息源 memory（L4 采集刀）：memory.json 只读投影，仅依赖 node 内置；与各源同层。",
-    "evidenceLine": 9,
+    "evidenceLine": 10,
     "evidence": "export const MEMORY_SOURCE = 'memory';"
   },
   {
@@ -1881,5 +1881,26 @@
     "responsibility": "导出补全：人格设定、问答卡回答、日历、例程、语音笔记、反馈（原因/评论）、别再提规则；读不了整份失败（fail-closed）",
     "evidenceLine": 17,
     "evidence": "export function exportExtrasFor(actor, { env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/evalInbox.js",
+    "layer": 3,
+    "responsibility": "失败样本回流候选箱：当场被更正 / 被点不对的轮次（当轮原话前 300 字、类型、原因），每人 200 条 30 天，注销清除",
+    "evidenceLine": 16,
+    "evidence": "export function addEvalCandidate({ actor, kind, request = '', turnId = null, msgId = null, reasons = [], detail = null, env = process.env, now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/interruptBudget.js",
+    "layer": 3,
+    "responsibility": "统一打扰预算：四路嫌打扰信号 → 档位（推送上限 / 每批卡张数）",
+    "evidenceLine": 14,
+    "evidence": "export function interruptBudget(s = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/freshness.js",
+    "layer": "shared-contract",
+    "responsibility": "记忆时效：进行中的事说过太久或日子已过 → 标「可能已经变了」",
+    "evidenceLine": 9,
+    "evidence": "export function staleness(fact, now = Date.now()) {"
   }
 ]
