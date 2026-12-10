@@ -66,6 +66,7 @@
     "server/store/task-version.test.mjs",
     "server/store/trace-query.test.mjs",
     "server/tck/actions.test.mjs",
+    "server/tck/tck-history.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",
@@ -568,6 +569,7 @@
     "server/tck/sources/extra-sources.test.mjs": "fb965e6cccfbe0ea0becc65ff3286305d9125f62af61d9bb90188fc3187b8cd0",
     "server/tck/sources/sources.test.mjs": "722debc6f9a430e5cf6e9236319e4e47f094456013182ab241eb103c81a9dfb2",
     "server/tck/store/store.test.mjs": "b293eed60702a6284de9ee80c70ca782741a1ad440683a1b4d0565a004203420",
+    "server/tck/tck-history.test.mjs": "49593aba76f24aa7abc3e82ec6d6343b27bb2b6f03a90f28922bbdb1be0e4eb5",
     "server/tck/tck-routes.test.mjs": "66d59b2e285209074c4fd0a26595cfa54ebeb6cd78f8a220545009b8e4530eff",
     "server/tck/tck.test.mjs": "7ba15e0f8696b64e4a0d5fa7a08a052950e989b1dd8de131050665f94b1e492c",
     "server/tck/today-tck.test.mjs": "473110bbd824d71f9be412e484d855f352d4207ac03ecaac7890f46eb2a109b9",
@@ -965,7 +967,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3848,
+  "cases": 3850,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

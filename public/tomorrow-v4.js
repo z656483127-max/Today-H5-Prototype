@@ -58,7 +58,7 @@
     });
     p.appendChild(d);
   }
-  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'askHost', 'v4Diary'];
+  var TODAY_KEEP = ['relationLine', 'tckToday', 'todayBatches', 'askHost', 'v4Diary', 'tckHistory'];
   function foldPages() {
     fold('page-today', 'todayMore', '更多：快捷入口、此刻情境、判断与回顾', function (el) {
       return TODAY_KEEP.indexOf(el.id) >= 0 || el.classList.contains('page-topbar') || el.classList.contains('hero');
