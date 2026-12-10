@@ -70,7 +70,7 @@ export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文�
 
 const FORMAT_OF_KIND = { pdf: 'pdf', word: 'docx', ppt: 'pptx', sheet: 'xlsx', text: 'txt', ebook: 'epub', image: 'image' };
 const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt,
-  // 官方 Files API：fileRef = DeepSeek file_id（本轮对话以 document part 引用）；本地解析失败但官方成功时 chars=0。
+  // 官方 Files API：fileRef = DeepSeek file_id（本轮对话以 Chat Completions file part 引用）；本地解析失败但官方成功时 chars=0。
   ...(f.dsFileId ? { fileRef: f.dsFileId, via: 'deepseek' } : {}), ...(f.officialFallback ? { via: 'local', fallback: f.officialFallback } : {}) });
 
 /** 上传：base64（PDF / docx / 纯文本字节）或纯文本 text → 官方文件解析（优先）→ 本地解析（回退/展示）→ 存副本（过期的顺手清掉） */

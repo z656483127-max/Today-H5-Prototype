@@ -87,6 +87,13 @@
       "documented": true
     },
     {
+      "name": "DEEPSEEK_FILES_MODEL",
+      "category": "model",
+      "default": "deepseek-flash",
+      "description": "Files API 文件引用（Chat Completions file part）所用模型；缺省跟随 DEEPSEEK_SUITE_MODEL（deepseek-flash），主对话 deepseek-chat 时不支持文件块会自动切到它",
+      "documented": true
+    },
+    {
       "name": "DEEPSEEK_FILES_TIMEOUT_MS",
       "category": "tuning",
       "default": null,

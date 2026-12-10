@@ -413,7 +413,9 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
     emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true, ...(handoff ? { handoff } : {}) });
     // hint 只给模型（回填），text 是给人看的回执——e2e 实测模型会把工具 text 原样转述，指示语不能放在 text 里
     const artifact = result.ok ? artifactOf(name, result.data) : null; // 生成的文件/页面：收尾时由服务端补一行下载卡标记（不靠模型转述链接）
-    notes.push({ name, text: result.text, callId, ok: result.ok === true, ...(artifact ? { artifact } : {}), backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) });
+    // task_create 的实体（标题/状态）留给收尾对账：模型说「草案/点确认」时按真实结果更正回执。
+    const task = name === 'task_create' && result.ok && result.data ? result.data : null;
+    notes.push({ name, text: result.text, callId, ok: result.ok === true, ...(artifact ? { artifact } : {}), ...(task ? { task } : {}), backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) });
   }
   return notes;
 }
@@ -633,7 +635,8 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
   let questions = taskRouted ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
   if (taskRouted) {
-    parts.push('【意图路由·任务】规则判定这轮要建任务/提醒：直接调用 task_create 建（title 用他说的事，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。');
+    parts.push('【意图路由·任务】规则判定这轮要建任务/提醒：直接调用 task_create 建（title 用他说的事，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。' +
+      '建成功后回执只说「已经建好，在任务页能看到」；绝不说「聊天里没法建」「我收成草案了，你点确认」「得你去任务页建」——任务已经真实落库，不需要二次确认。');
   }
   /* A-K7 规则意图路由（document/memory 分支）与歧义反问：判定结果可解释（intent.route 事件），
      歧义时直接走规则反问，绝不硬把任务/记忆/文档服务塞给模型乱执行。 */
@@ -656,7 +659,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-// 消息 content 可能是字符串（普通历史），也可能是 content 数组（带官方文件 document 引用）——取其中可读文本。
+// 消息 content 可能是字符串（普通历史），也可能是 content 数组（带官方文件 file 引用）——取其中可读文本。
 // 只用于本地判断/回执（如「记下了」对账），不改变发给 provider 的 content 形状。
 export function messageText(content) {
   if (typeof content === 'string') return content;
@@ -782,7 +785,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   // 之前几轮发过的进本轮事实（预算紧时也保留）。对话记录里只有「〔附件：…〕」那一行。
   const attachNow = attachmentContext && typeof attachmentContext.currentText === 'string' ? attachmentContext.currentText.trim() : '';
   const attachEarlier = attachmentContext && typeof attachmentContext.earlierText === 'string' ? attachmentContext.earlierText.trim() : '';
-  // 官方 Files API 引用（2026-12-10）：本轮附件已有 DeepSeek file_id → 对话里用 document part 引用文件本身，
+  // 官方 Files API 引用（2026-12-10）：本轮附件已有 DeepSeek file_id → 对话里用 file part 引用文件本身，
   // 不再把正文贴进消息（官方解析保版面/图，且本地不必装 mammoth/pdfjs）。只在真实模型路径生效；
   // mock/规则模式读不了 file_id，退回 currentDocsText（本地解析出的正文）。
   const currentDocs = attachmentContext && Array.isArray(attachmentContext.currentDocs)
@@ -842,7 +845,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
       }
     }
   }
-  /* 官方文件引用（2026-12-10，真实模型路径）：本轮附件转成 content 数组里的 document part——
+  /* 官方文件引用（2026-12-10，真实模型路径）：本轮附件转成 content 数组里的 file part——
      这是「上传拿 file_id → 对话里引用」的落点；只改发给模型的副本，落库消息仍是「〔附件：…〕」一行。 */
   if (currentDocs.length && model.requestMode === 'real' && Array.isArray(context.messages)) {
     const parts = currentDocs.map((d) => documentPart(d.fileId)).filter(Boolean);
@@ -980,6 +983,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
      暂留尾巴会发给前端却不进保存正文）；② 动作声明对账：本轮没有任何工具真执行，正文却说"已取消/改好了/
      闹钟定好了"这类完成态 → 补一句如实说明并发 chat.claim 观察事件（聊天里没有这些权限，见系统提示）。 */
   const artifactsMade = []; // 本轮真生成的文件（generate_document / generate_visual_page）
+  const tasksMade = []; // 本轮 task_create 真建成的任务（收尾回执对账：不许说「草案/点确认/没法建」）
   let dispatchOk = false; // 本轮 agent_task_create 是否真派成（12-09 交叉验证：模型会口头说「派了/在跑」却没派）
   const closeWith = (result) => {
     const extra = deliverClose();
@@ -1004,6 +1008,23 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       const tail0 = chatGuard.flush();
       if (tail0) { finalText += tail0; emit('message.delta', { delta: tail0 }); }
       try { emit('chat.claim', { claim: 'agent_task_dispatch_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    /* task_create 回执对账（ga26 B3）：工具已真实建成，模型正文却说「草案/点确认/没法建」。
+       与上面 artifact/dispatch 同口径：当场补一句确定性更正，任务名取工具结果，不靠模型转述。 */
+    const taskFix = taskReceiptCorrection(finalText, tasksMade);
+    if (taskFix && !signal.aborted) {
+      deliver(taskFix);
+      const tailT = chatGuard.flush();
+      if (tailT) { finalText += tailT; emit('message.delta', { delta: tailT }); }
+      try { emit('chat.claim', { claim: 'task_create_receipt_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    // 没有建成任何任务、却声称「聊天里没法建/得你去任务页建」→ 纠正能力声明（工具在册时）
+    const capFix = taskCapabilityCorrection(finalText, { tools, tasksMade });
+    if (capFix && !signal.aborted) {
+      deliver(capFix);
+      const tailC = chatGuard.flush();
+      if (tailC) { finalText += tailC; emit('message.delta', { delta: tailC }); }
+      try { emit('chat.claim', { claim: 'task_capability_denied', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
     }
     // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
     const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone;
@@ -1275,6 +1296,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       toolNotes.push(...notes);
       if (notes.some((n) => n && n.name === 'agent_task_create' && n.ok)) dispatchOk = true;
       for (const n of notes) if (n && n.artifact) artifactsMade.push(n.artifact);
+      for (const n of notes) if (n && n.name === 'task_create' && n.ok) tasksMade.push(n);
     }
     /* ① 回填重跑：本轮 assistant.tool_calls + 每条 tool 结果成对追加进消息窗。 */
     working = [...working, ...buildToolBackfill(latest, notes)];
@@ -1395,6 +1417,39 @@ export function dispatchClaimCorrection(text, notes, { idle = true } = {}) {
   return '\n\n（更正：后台现在没有在查这件事，刚才没派成功。要查的话回我一句「派吧」，我马上派出去。）';
 }
 function agentIdleFrom(agentTaskContext) { return !agentTaskContext || String(agentTaskContext).includes('现在没有在跑的后台任务'); }
+
+/* task_create 回执对账（ga26 B3）：工具已真实建成任务，但模型沿用了历史里「行动草案」的口吻，
+   说「收成草案/点确认」——与事实不符。收尾时补一句确定性更正；任务名来自工具结果，不靠模型转述。
+   只在「真建成 + 正文说了草案/确认」时触发，正常回执零打扰。 */
+const TASK_DRAFT_CLAIM = /(?:任务)?草案|点(?:一下)?确认|确认后.{0,6}建成|收成.{0,6}草案|还(?:没|未)(?:真)?建/;
+export function taskReceiptCorrection(text, tasks) {
+  const made = Array.isArray(tasks) ? tasks.filter((n) => n && n.name === 'task_create' && n.ok) : [];
+  if (!made.length) return '';
+  if (!TASK_DRAFT_CLAIM.test(String(text || ''))) return '';
+  const names = made.map((n) => {
+    const t = n && n.task;
+    return String((t && (t.title || t.name)) || '').trim();
+  }).filter(Boolean).slice(0, 3);
+  return '\n\n（更正：任务已经建好了' + (names.length ? '：' + names.map((n) => '「' + n + '」').join('、') : '')
+    + '，在任务页能看到，不用再确认。）';
+}
+
+/* 假能力声明（ga26 B4）：task_create 就在本轮工具里，模型却说「聊天里没法建/不能直接建」。
+   只匹配「没法在聊天里建提醒/任务」这一种，不误伤「没法建群」等日常说法。
+   另：没真建成却回「收成草案，你点确认」也是同一类假回执——聊天链路里没有草案卡。 */
+const TASK_CAPABILITY_DENIAL = /(?:我|这边)?(?:没法|不能|没办法)(?:在)?(?:聊天|对话)(?:里|中)?(?:直接)?(?:建|创建|加)(?=$|[，。！？；]|\s|(?:个|一个)?(?:提醒|任务|待办))/;
+const TASK_DRAFT_WITHOUT_CREATE = /(?:收成|整理成|放成|存成).{0,6}(?:任务)?草案|点.{0,2}确认.{0,8}建成/;
+export function taskCapabilityCorrection(text, { tools, tasksMade } = {}) {
+  if (Array.isArray(tasksMade) && tasksMade.length) return ''; // 真建成了走回执对账
+  const hasCreate = Array.isArray(tools) && tools.some((t) => t && t.function && t.function.name === 'task_create');
+  if (!hasCreate) return '';
+  const body = String(text || '');
+  if (TASK_DRAFT_WITHOUT_CREATE.test(body)) {
+    return '\n\n（更正：这轮还没真建任务，也没有「草案卡」要你点确认；我在聊天里可以直接建，你说一句「建」我就建上。）';
+  }
+  if (!TASK_CAPABILITY_DENIAL.test(body)) return '';
+  return '\n\n（更正：我在聊天里可以直接建任务，你不用去任务页，也不用改写原话；你说一声我就建。）';
+}
 
 // 12-10 盘点 P0-3：生成的文件 / 可视化页 → 一行确定性的下载卡标记「【文件】名字｜链接」，随消息落库（刷新后仍在）；
 // 前端（tomorrow-v4.js）把它渲染成下载卡，没加载到也是一行可读文字。只接受本服务的相对链接。

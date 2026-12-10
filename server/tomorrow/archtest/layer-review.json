@@ -1640,8 +1640,8 @@
   {
     "file": "server/tomorrow/memory/dsFiles.js",
     "layer": 3,
-    "responsibility": "官方文件解析适配层（DeepSeek Files API）：purpose 在前/file 在后的 multipart 上传拿 file_id，对话用 document content part 引用；鉴权/超限/限流/超时/坏回执明确报错，供 memory/files 与对话附件官方优先、本地回退",
-    "evidenceLine": 14,
+    "responsibility": "官方文件解析适配层（DeepSeek Files API）：purpose 在前/file 在后的 multipart 上传拿 file_id，对话用 Chat Completions file content part（{type:'file',file_id}）引用；鉴权/超限/限流/超时/坏回执明确报错，供 memory/files 与对话附件官方优先、本地回退",
+    "evidenceLine": 16,
     "evidence": "export const DS_FILES_MAX_BYTES = 100 * 1024 * 1024;"
   },
   {

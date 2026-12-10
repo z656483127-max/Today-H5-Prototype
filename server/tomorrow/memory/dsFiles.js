@@ -3,8 +3,10 @@
 //   ① POST /files（multipart，purpose 在前、file 在后）→ file_id；
 //      purpose：text_recognition（纯文字 PDF/Word/PPT）/ rich_layout_recognition（带图、版式）/
 //               user_data（纯文本、表格、电子书）；
-//   ② 对话里引用文件：content part {"type":"document","source":{"type":"file","file_id":"..."}}，
+//   ② 对话里引用文件（Chat Completions）：content part {"type":"file","file_id":"..."}，
 //      由服务端解析文件内容——本地不必再装 mammoth/pdfjs。
+//      ⚠ 只有 deepseek-flash 支持文件引用（官方文档）；主对话是 deepseek-chat 时由 lib/llm.js
+//        按 content 里的 file part 自动切到 deepseek-flash（见 FILES_MODEL）。
 // 本模块只做「字节 → file_id」和「file_id → content part」两件事：不外呼聊天、不碰记忆存储、不决定业务。
 // 诚实失败：未配置 / 超限 / 鉴权 / 限流 / 网络 / 超时 / 回执缺 file_id 都回显式 code + 中文原因，绝不抛给调用方。
 // 上限（官方）：单文件 100 MiB、1000 页；本仓 /memory/files 与对话附件入口目前仍按 5 MiB 收（JSON body 8 MiB），
@@ -92,11 +94,14 @@ export function filesConfig(env = process.env) {
   return { baseUrl, apiKey: String(env.DEEPSEEK_API_KEY || ''), timeoutMs };
 }
 
-/** 对话引用：官方 content part（与 Chat Completions 的 content 数组一起发）。 */
+/** 对话引用：官方 Chat Completions 的 file content part（与 content 数组一起发）。
+ *  官方三种协议形状不同：这里走 /chat/completions，必须用扁平 file 块；
+ *  {"type":"document","source":{...}} 是 Anthropic Messages 协议的形状，发给 Chat Completions 会 422
+ *  （unknown variant 'document', expected text/image_url/file）。 */
 export function documentPart(fileId) {
   const id = String(fileId || '').trim();
   if (!id) return null;
-  return { type: 'document', source: { type: 'file', file_id: id } };
+  return { type: 'file', file_id: id };
 }
 
 /** 文本 + 若干文件引用 → content 数组；没有有效引用时原样返回文本（旧请求形状不变）。 */
