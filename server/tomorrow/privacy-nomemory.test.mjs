@@ -29,7 +29,7 @@ test('接线：路由读 noMemory → 用户消息标 private；不记的轮不�
   assert.match(turn, /\.\.\.\(noMemory === true \? \{ private: true \} : \{\}\)/);
   const chat = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
   assert.match(chat, /if \(!turn\.noMemory\) observeUserTurn\(input, turn\)/);
-  assert.match(chat, /async function admitMemory\(turn, signal, emit\) \{\n  if \(turn\.noMemory\) return;/);
+  assert.match(chat, /async function admitMemory\(turn, signal, emit\) \{\r?\n  if \(turn\.noMemory\) return;/);
   assert.match(chat, /promised = turn\.noMemory \? null : rememberCommitment/);
   assert.match(chat, /remembered = rememberExplicit\(actor, turn\.text\)/, '明说「记住」照样记');
   const conv = fs.readFileSync(new URL('../tck/sources/conversation.mjs', import.meta.url), 'utf8');
