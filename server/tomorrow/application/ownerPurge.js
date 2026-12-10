@@ -110,6 +110,12 @@ function purgeTck(owner,env) {
  try { const r=createTckBundleStore({dir:defaultTckDir(env)}).purgeOwner({ownerId:owner}); return {name:'tck',removed:r.removed}; }
  catch(error){ return {name:'tck',failed:true,reason:String(error.message)}; }
 }
+function dropFtsSidecar(env) {
+ const file=(env.TOMORROW_MEMORY_PATH||path.join(dataDir(env),'memory.json'))+'.fts.sqlite';
+ if(!fs.existsSync(file))return {name:'memory-fts',removed:0,skipped:true};
+ try{ for(const f of [file,file+'-wal',file+'-shm']) if(fs.existsSync(f)) fs.rmSync(f,{force:true}); return {name:'memory-fts',removed:1}; }
+ catch(error){ return {name:'memory-fts',failed:true,reason:String(error.message)}; }
+}
 export function purgeAdditionalDomains(owner,env) {
  const domains=[];
  for(const [name,key,filename] of jsonDomains){
@@ -123,6 +129,14 @@ export function purgeAdditionalDomains(owner,env) {
  // 预算账本（task.run #14 + A5 检查员/影子/关系抽取子账）：路径推导与预算模块同源（agentTaskBudgetPath）。
  // 账本结构 {version:1,actors:{[actor]:{day,runs,tokens,jobs}}}，通用 strip 会按 owner/管理分区键剥离。
  domains.push(purgeJson('agent-task-budget',agentTaskBudgetPath(env),owner));
+ // 数据地图补漏（cc 2026-12-10，docs/plan/DATA-MAP）：
+ //  · relation-rejects.json：拒收的关系边留痕，带他原话前 60 字 → 按 owner 剥离（路径口径同 memory/relationRejects.js）
+ //  · brief-schedule.json / tck-pregenerate.json：早晚简报与今日卡预生成的调度状态（按 actor 记当天跑没跑、运行摘要）
+ //  · memory.json.fts.sqlite：记忆全文检索侧车，存着事实正文——记忆清除后整份删掉，下次读按 digest 自动重建
+ domains.push(purgeJson('relation-rejects',path.join(env.STORE_DATA_DIR||env.LEGACY_STORE_DIR||path.join(process.cwd(),'.data'),'relation-rejects.json'),owner));
+ domains.push(purgeJson('brief-schedule',env.TOMORROW_BRIEF_SCHEDULE_PATH||path.join(dataDir(env),'brief-schedule.json'),owner));
+ domains.push(purgeJson('tck-pregenerate',path.join(dataDir(env),'tck-pregenerate.json'),owner));
+ domains.push(dropFtsSidecar(env));
  domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));
  domains.push(purgeArtifacts(path.join(process.cwd(),'server/tomorrow/generate/artifacts'),owner,'legacy-artifacts'));
  // TCK 今日卡：卡片包含对话原文摘录，按归属人删记录/反馈/运行留痕及无人引用的包文件

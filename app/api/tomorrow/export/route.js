@@ -32,6 +32,7 @@ import { businessDayKey } from '@/server/tomorrow/businessDay.js';
 import { listMemoryFiles, getMemoryFile } from '@/server/tomorrow/application/memoryFiles';
 import { listChatFilesForExport } from '@/server/tomorrow/application/chatFiles';
 import { timingFeedbackForExport } from '@/server/tomorrow/application/timingFeedback';
+import { exportExtrasFor } from '@/server/tomorrow/application/exportExtras';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -195,6 +196,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const agentTaskBudget = collectAgentTaskBudget(actor);
   const memoryFiles = collectMemoryFiles(actor);
   const chatFiles = collectChatFiles(actor);
+  const extras = exportExtrasFor(actor); // 数据地图补全：人格/问答回答/日历/例程/语音笔记/反馈/别再提
   const timingFeedback = timingFeedbackForExport(actor);
   return {
     object: EXPORT_OBJECT,
@@ -202,7 +204,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     generatedAt,
     ownerId: actor,
     scope: 'self',
-    notice: '本文件只含当前账号在本机保存的数据：记忆（含画像与按你说过的话写的日记）、任务、偏好、卡片索引、后台任务、关系图谱、预算账本、你上传读进记忆的文件、对话里发过的附件（7 天内）、提醒时机反馈；不含其他账号数据、密钥与聊天原文。',
+    notice: '本文件只含当前账号在本机保存的数据：记忆（含画像与按你说过的话写的日记）、任务、偏好、卡片索引、后台任务、关系图谱、预算账本、你上传读进记忆的文件、对话里发过的附件（7 天内）、提醒时机反馈、人格设定、问答卡回答、日历、例程、语音笔记、你给的反馈、别再提规则；不含其他账号数据、密钥与聊天原文。',
     sources: {
       memory: 'memory.json（记忆事实/版本历史/画像）',
       tasks: 'app.sqlite tasks（任务投影）',
@@ -213,6 +215,13 @@ export function collectOwnerExport(actor, now = Date.now()) {
       agentTaskBudget: 'agent-task-budget.json（预算账本：后台任务与检查员/影子/关系抽取的当次数与 token 用量）',
       memoryFiles: 'memory-files.json（你上传读进记忆的文件原文；记下的条目在 memory 里，来源「文件 · 名」）',
       chatFiles: 'chat-files.json（你在对话里发过的附件解析出的文字，保留 7 天）',
+      persona: 'persona.json（你给我设的说话方式）',
+      asks: 'asks.json（问答卡：我问你的问题和你的回答）',
+      calendar: 'calendar.json（日历条目）',
+      routines: 'routines.json（定时例程）',
+      voiceNotes: 'voice-notes.json（确认过的语音笔记）',
+      feedback: 'tomorrow-state.json 反馈（你点的有帮助/不对、原因、补充的话、表情）',
+      suppression: 'suppression-rules.json（你设的「别再提」/屏蔽规则）',
       timingFeedback: 'timing-feedback.json（你对提醒时机点的「合适 / 不合适」）',
     },
     counts: {
@@ -226,6 +235,12 @@ export function collectOwnerExport(actor, now = Date.now()) {
       agentTaskBudgetRuns: agentTaskBudget.runs,
       memoryFiles: memoryFiles.length,
       chatFiles: chatFiles.length,
+      asks: extras.asks.length,
+      calendar: extras.calendar.length,
+      routines: extras.routines.length,
+      voiceNotes: extras.voiceNotes.length,
+      feedback: extras.feedback.length,
+      suppression: extras.suppression.length,
       timingFeedback: timingFeedback.length,
     },
     memory,
@@ -238,6 +253,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     memoryFiles,
     chatFiles,
     timingFeedback,
+    ...extras,
   };
 }
 
