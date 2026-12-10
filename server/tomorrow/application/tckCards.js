@@ -211,12 +211,14 @@ async function judgeContext(actor, deps, store, { day = null, todayKey = null, s
     const resorted = (c) => !!today && c.dayKey === today && c.slot === slot;
     const shown = (r?.ok ? r.items : []).filter((c) => !resorted(c));
     recent = [...new Map(shown.map((c) => [c.title, c])).values()].filter((c) => c.title).slice(0, 12)
-      .map(({ title, dayKey, factIds, pinned }) => ({ title, dayKey, factIds: factIds || [], ...(pinned ? { pinned: true } : {}) }));
+      .map(({ title, dayKey, factIds, pinned, theme }) => ({ title, dayKey, factIds: factIds || [], ...(pinned ? { pinned: true } : {}), ...(theme ? { theme } : {}) }));
     fatigued = fatiguedFactIds(shown, { pinnedFactIds });
   } catch {}
   if (fatigued.length) avoid = [...avoid, { title: '（连续多天提醒未回应的素材）', action: 'fatigue', factIds: fatigued }];
   const avoidIds = new Set(avoid.flatMap((a) => (Array.isArray(a?.factIds) ? a.factIds.map(String) : [])));
-  return { feedItems, taboos, avoid, avoidIds, taskSignals, pins, recent, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length, recent: recent.length, fatigued: fatigued.length, taskSignals: taskSignals.size } };
+  let trail = [];
+  try { const t = store.themeTrail?.({ ownerId: actor, days: 14 }); trail = t?.ok ? t.items : []; } catch {}
+  return { feedItems, taboos, avoid, avoidIds, taskSignals, pins, recent, trail, stats: { feedItems: feedItems.length, taboos: taboos.length, avoid: avoid.length, pins: pins.length, recent: recent.length, fatigued: fatigued.length, taskSignals: taskSignals.size } };
 }
 
 /** 运维留痕：写入卡片存储的运行记录 + 一行结构化日志（不含素材原文）。失败不影响生成。 */
@@ -318,7 +320,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
     const quiet = quietTaskIds(collected.facts, { now, taskSignals: ctx.taskSignals });
     const feedItems = quiet.size ? ctx.feedItems.filter((i) => !quiet.has(String(i?.id))) : ctx.feedItems;
     const generate = deps.generateCards || generateTckCards;
-    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, slot, nowText: modelNowText(now),
+    const r = await generate({ ...(deps.ports || tckModelPorts()), facts, feedItems, taboos: ctx.taboos, avoid: ctx.avoid, pins: ctx.pins, recent: ctx.recent, trail: ctx.trail || [], today: day, slot, nowText: modelNowText(now),
       deadlineAt: Date.now() + (deps.deadlineMs ?? GENERATE_DEADLINE_MS),
       dispatchFor: (phase) => createProviderDispatch({ actor, requestId: 'tck:' + jobId + ':' + phase, dimension: 'chat_runs', units: 1, env }),
       idFor: (t, i) => 'card.tck.' + day + '.' + i });
@@ -334,7 +336,7 @@ export async function generateTodayTckCards(actor, deps = {}) {
     for (const c of built) {
       // why 会随清单返回给前端：命中禁忌（含同义词）就不存，宁可空着
       const why = tabooHitsIn(c.topic?.why || '', ctx.taboos).length ? '' : clip(c.topic?.why, 160);
-      const meta = { why, kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme && !tabooHitsIn(c.topic.theme, ctx.taboos).length ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}) };
+      const meta = { why, kind: c.topic?.kind || null, basis: c.basis, factIds: (c.topic?.factIds || []).slice(0, 10), slot, trigger, ...(c.topic?.pinned ? { pinned: true } : {}), ...(c.topic?.theme && !tabooHitsIn(c.topic.theme, ctx.taboos).length ? { theme: clip(c.topic.theme, 12) } : {}), ...(c.topic?.taskId ? { taskId: String(c.topic.taskId) } : {}), ...(c.topic?.series ? { series: { since: c.topic.series.since, day: c.topic.series.day } } : {}) };
       let saved;
       try { saved = store.save({ hash: c.hash, zip: c.zip, ownerId: actor, cardId: c.manifest?.id ?? null, title: clip(c.manifest?.name || c.topic?.title, 200), batchId: jobId, meta }); }
       catch { saved = { ok: false, status: 503, code: 'tck.store_error' }; }

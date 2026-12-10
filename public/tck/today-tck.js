@@ -25,6 +25,8 @@ const PIN_LIMIT_TEXT = '常驻主题最多 3 个';
 const PAUSED_TEXT = '好几天没看了，卡片已暂停';
 const USEFUL_TEXT = '谢谢反馈，之后会少打扰这类';
 const mountedThemes = [];
+let lastTodayKey = null; // 今天页这批的 dayKey（往期标签算「昨天/前天」用；没读到就按本机日期）
+const MAX_TODAY_CARDS = 3; // Today 一批简报 3 张；更早的在下面「往期简报」
 
 /* ---------- 纯逻辑（可抽离单测） ---------- */
 
@@ -546,7 +548,9 @@ async function renderTckArea(container, env) {
     try { taskPhases = await env.fetchTaskPhases(); } catch (err) {}
     if (stale()) return;
   }
-  for (const item of data.items) {
+  lastTodayKey = (data && data.dayKey) || lastTodayKey;
+  const shownItems = data.items.slice(0, MAX_TODAY_CARDS); // 对齐 Today：一批简报最多 3 张（多的没有批次号的旧记录不挤上来）
+  for (const item of shownItems) {
     const withFooter = typeof env.postFeedback === 'function';
     const wrap = withFooter ? env.createElement('div') : null;
     if (wrap) wrap.className = 'tck-card';
@@ -566,7 +570,7 @@ async function renderTckArea(container, env) {
   }
   renderHiddenRow(container, data, env);
   renderResolvedRow(container, data, env);
-  watchSeen(container, data.items, env);
+  watchSeen(container, shownItems, env);
 }
 
 
@@ -583,11 +587,63 @@ function historyLabel(batch, todayKey) {
   const day = diff === 0 ? '今天' : diff === 1 ? '昨天' : diff === 2 ? '前天' : (+m[2]) + ' 月 ' + (+m[3]) + ' 日 · 周' + WEEK_CN[new Date(at).getUTCDay()];
   return day + ' · ' + slot;
 }
-async function fetchHistory() {
+// 读 DSH 的稳定契约 GET /api/tomorrow/tck/batches（docs/plan/TCK-BATCHES-CONTRACT-20261210.md）：按 (dayKey, slot) 成期、keyset 游标翻页
+function localDayKey() { const d = new Date(); const p = function (n) { return String(n).padStart(2, '0'); }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+const BATCHES_ENDPOINT = '/api/tomorrow/tck/batches';
+async function fetchBatches(limit, cursor) {
   const headers = await sessionHeaders();
-  const res = await fetch(TODAY_ENDPOINT + '?view=history', { credentials: 'same-origin', headers });
+  const url = BATCHES_ENDPOINT + '?limit=' + limit + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+  const res = await fetch(url, { credentials: 'same-origin', headers });
   if (!res || !res.ok) return null;
-  try { return await res.json(); } catch (err) { return null; }
+  try { const j = await res.json(); return j && j.object === 'tckBatches' ? j : null; } catch (err) { return null; }
+}
+/** 契约 → 页面：跳过今天页正在显示的那期（current），被点「不想看/已处理」的卡不再出现，空期不列 */
+function historyBatches(items) {
+  return (Array.isArray(items) ? items : []).filter(function (b) { return b && !b.current && Array.isArray(b.cards); })
+    .map(function (b) { return { dayKey: b.dayKey, slot: b.slot, batchId: b.batchId, items: b.cards.filter(function (c) { return c && c.hash && !c.hidden; }).slice(0, MAX_TODAY_CARDS) }; }) // 往期每期也按 3 张封顶（与今天同口径）
+    .filter(function (b) { return b.items.length; });
+}
+const HISTORY_PAGE = 6; // 一页 6 期（约 3 天）；越往前越多就点「更早的简报」接着往下翻，每期都标日期
+function historyBlock(b, env) {
+  const d = document.createElement('details');
+  d.className = 'tck-hist';
+  const sum = document.createElement('summary');
+  const lab = document.createElement('span'); lab.className = 'tck-hist-label'; lab.textContent = historyLabel(b, lastTodayKey || localDayKey());
+  const cnt = document.createElement('span'); cnt.className = 'tck-hist-count'; cnt.textContent = b.items.length + ' 张';
+  const titles = document.createElement('span'); titles.className = 'tck-hist-titles';
+  titles.textContent = b.items.map(function (i) { return i.title || ''; }).filter(Boolean).join(' · ');
+  sum.appendChild(lab); sum.appendChild(cnt); sum.appendChild(titles);
+  d.appendChild(sum);
+  const list = document.createElement('div'); list.className = 'tck-hist-cards';
+  d.appendChild(list);
+  d.addEventListener('toggle', function () {
+    if (!d.open || d.dataset.mounted) return;
+    d.dataset.mounted = '1';
+    b.items.forEach(function (item) {
+      const slot = document.createElement('div');
+      slot.className = 'tck-slot';
+      try { slot.dataset.tckHash = item.hash; } catch (e) {}
+      list.appendChild(slot);
+      mountOne(slot, item, env).catch(function (err) { recordError(env.warn, slot, err); try { slot.remove(); } catch (e) {} });
+    });
+  });
+  return d;
+}
+function historyMore(box, env, cursor) {
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'tck-hist-more';
+  more.textContent = '更早的简报';
+  more.addEventListener('click', function () {
+    more.disabled = true; more.textContent = '读取中…';
+    fetchBatches(HISTORY_PAGE, cursor).then(function (data) {
+      if (!data) throw new Error('batches');
+      more.remove();
+      historyBatches(data.items).forEach(function (b) { box.appendChild(historyBlock(b, env)); });
+      if (data.hasMore && data.nextCursor) box.appendChild(historyMore(box, env, data.nextCursor));
+    }).catch(function () { more.disabled = false; more.textContent = '更早的简报'; });
+  });
+  return more;
 }
 async function renderHistory(env) {
   if (typeof document === 'undefined') return;
@@ -602,11 +658,11 @@ async function renderHistory(env) {
     const more = document.getElementById('todayMore');
     page.insertBefore(box, more || null);
   }
-  const data = await fetchHistory().catch(function () { return null; });
-  const batches = data && data.object === 'tckHistory' && Array.isArray(data.items) ? data.items.filter(function (b) { return b && Array.isArray(b.items) && b.items.length; }) : [];
+  const data = await fetchBatches(HISTORY_PAGE + 1, null).catch(function () { return null; }); // +1：今天那期占一个位
+  const batches = data ? historyBatches(data.items) : [];
   if (!batches.length) { box.hidden = true; return; }
-  const key = JSON.stringify(batches.map(function (b) { return b.batchId; }));
-  if (box.dataset.key === key) return; // 没变化不重画（展开着的不被收起）
+  const key = JSON.stringify(batches.map(function (b) { return b.batchId + ':' + b.items.length; }));
+  if (box.dataset.key === key) return; // 没变化不重画（展开着的、已翻出来的更早几期都不被收起）
   box.dataset.key = key;
   box.hidden = false;
   box.textContent = '';
@@ -614,31 +670,8 @@ async function renderHistory(env) {
   h.className = 'sec-title';
   h.textContent = '往期简报';
   box.appendChild(h);
-  batches.forEach(function (b) {
-    const d = document.createElement('details');
-    d.className = 'tck-hist';
-    const sum = document.createElement('summary');
-    const lab = document.createElement('span'); lab.className = 'tck-hist-label'; lab.textContent = historyLabel(b, data.dayKey);
-    const cnt = document.createElement('span'); cnt.className = 'tck-hist-count'; cnt.textContent = b.items.length + ' 张';
-    const titles = document.createElement('span'); titles.className = 'tck-hist-titles';
-    titles.textContent = b.items.map(function (i) { return i.title || ''; }).filter(Boolean).join(' · ');
-    sum.appendChild(lab); sum.appendChild(cnt); sum.appendChild(titles);
-    d.appendChild(sum);
-    const list = document.createElement('div'); list.className = 'tck-hist-cards';
-    d.appendChild(list);
-    d.addEventListener('toggle', function () {
-      if (!d.open || d.dataset.mounted) return;
-      d.dataset.mounted = '1';
-      b.items.forEach(function (item) {
-        const slot = document.createElement('div');
-        slot.className = 'tck-slot';
-        try { slot.dataset.tckHash = item.hash; } catch (e) {}
-        list.appendChild(slot);
-        mountOne(slot, item, env).catch(function (err) { recordError(env.warn, slot, err); try { slot.remove(); } catch (e) {} });
-      });
-    });
-    box.appendChild(d);
-  });
+  batches.forEach(function (b) { box.appendChild(historyBlock(b, env)); });
+  if (data.hasMore && data.nextCursor) box.appendChild(historyMore(box, env, data.nextCursor));
 }
 
 function applyTheme(theme) {
@@ -679,8 +712,8 @@ function init() {
   if (!container) return;
   ensureStyle();
   watchTheme();
-  renderTckArea(container, browserEnv()).catch(function (err) { recordError(browserEnv().warn, container, err); });
-  renderHistory(browserEnv()).catch(function () {}); // 往期简报（读失败就不显示）
+  renderTckArea(container, browserEnv()).catch(function (err) { recordError(browserEnv().warn, container, err); })
+    .then(function () { return renderHistory(browserEnv()); }).catch(function () {}); // 往期简报排在今天卡之后读（标签要今天的 dayKey；读失败就不显示）
   watchTckRefresh(container, browserEnv());
 }
 

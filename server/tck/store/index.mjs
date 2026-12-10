@@ -272,33 +272,25 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       };
     },
 
-    // 往期简报（12-10，对齐 Today「昨天 · 晚间简报」往下翻）：最近 N 批（不含今天正在显示的最新一批），
-    // 每批按 dayKey + slot 标好；已点「不想看/已处理」的卡不再出现；没有批次号的旧记录不算批次。
-    history({ ownerId, limit = 6 } = {}) {
+    // 卡片连续（12-10，对齐 Today「大雪半月 第 3 天 → 第 4 天」）：近 N 天里每个主题出现在哪些天、最近一张的标题。
+    // 只算真的出过卡、没被点「不想看/已处理」的；主题由选题层给（同一件事沿用同一个主题名）。
+    themeTrail({ ownerId, days = 14 } = {}) {
       validateOwner(ownerId);
       let state;
-      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引不可读' }; }
-      const key = dayKey(nowMs());
-      const mine = state.records.filter((r) => r.ownerId === ownerId && r.batchId);
-      const head = mine.filter((r) => r.dayKey === key).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
-      const current = head?.batchId ?? null;
-      const slotKey = (r) => r.dayKey + '|' + (r.meta?.slot ?? '');
-      const batches = new Map();
-      for (const r of mine) {
-        if (r.batchId === current || HIDDEN_FEEDBACK.has(r.feedback?.action)) continue;
-        const b = batches.get(r.batchId) || { batchId: r.batchId, dayKey: r.dayKey, slot: r.meta?.slot ?? null, createdAt: r.createdAt, items: [] };
-        if (Date.parse(r.createdAt) > Date.parse(b.createdAt)) b.createdAt = r.createdAt;
-        b.items.push({ hash: r.hash, cardId: r.cardId ?? null, title: r.title ?? null, createdAt: r.createdAt });
-        batches.set(r.batchId, b);
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const from = dayKey(nowMs() - (days - 1) * 86400e3);
+      const out = new Map();
+      for (const r of state.records) {
+        if (r.ownerId !== ownerId || !r.meta?.theme || r.dayKey < from || HIDDEN_FEEDBACK.has(r.feedback?.action)) continue;
+        const k = String(r.meta.theme);
+        const t = out.get(k) || { theme: k, days: new Set(), facts: new Set(), lastDay: '', lastTitle: '', lastAt: 0 };
+        t.days.add(r.dayKey);
+        for (const id of (Array.isArray(r.meta?.factIds) ? r.meta.factIds : [])) if (!/^(?:season|series)/.test(String(id))) t.facts.add(String(id));
+        const at = Date.parse(r.createdAt);
+        if (at > t.lastAt) { t.lastAt = at; t.lastDay = r.dayKey; t.lastTitle = r.title || ''; }
+        out.set(k, t);
       }
-      const cap = Number.isSafeInteger(limit) && limit > 0 ? Math.min(limit, 20) : 6;
-      // 同一天同一档（早/晚）手动刷新过几次：只留最新那批；和今天正在显示的是同一档的，已被它替代，不进往期
-      const seen = new Set(head ? [slotKey(head)] : []);
-      const items = [...batches.values()].filter((b) => b.items.length)
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-        .filter((b) => { const k = b.dayKey + '|' + (b.slot ?? ''); if (seen.has(k)) return false; seen.add(k); return true; })
-        .slice(0, cap);
-      return { ok: true, dayKey: key, items };
+      return { ok: true, items: [...out.values()].map((t) => ({ theme: t.theme, days: [...t.days].sort(), factIds: [...t.facts].slice(0, 30), lastDay: t.lastDay, lastTitle: t.lastTitle })) };
     },
 
     // 卡片反馈（管理刀 → 回喂判断刀）：本人才可反馈；dismiss/done 后今天页隐藏、后续选题回避该事。
@@ -438,7 +430,7 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
         .filter((r) => r.dayKey >= from && !HIDDEN_FEEDBACK.has(r.feedback?.action) && (tracked ? r.seenAt : r.meta?.trigger !== 'pregen'))
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
         .map((r) => ({ title: r.title, dayKey: r.dayKey, slot: r.meta?.slot ?? null, factIds: Array.isArray(r.meta?.factIds) ? r.meta.factIds : [],
-          positive: !!(r.opened || r.feedback?.action === 'useful'), ...(r.meta?.pinned ? { pinned: true } : {}) }));
+          positive: !!(r.opened || r.feedback?.action === 'useful'), ...(r.meta?.pinned ? { pinned: true } : {}), ...(r.meta?.theme ? { theme: r.meta.theme } : {}) }));
       return { ok: true, items };
     },
 

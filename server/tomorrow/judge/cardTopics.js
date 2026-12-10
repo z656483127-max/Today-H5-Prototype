@@ -121,14 +121,14 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 2. 每件事必须引用素材编号（factIds），只能用下面出现过的编号，不许编造。
 3. "助手："开头的素材是之前给过的建议，不代表用户已决定，也不是用户的待办或状态；只有"用户："素材里用户自己说过的，才算用户的计划/状态。title 和 why 只写这件事自己的用户素材/任务里的事实：不把助手建议、也不把别的事（另一条素材里的日期、数据、安排）并进来。"下周X/这周X"等有歧义的说法照原话写，不改成"明天"或具体日期。"日程：/邮件：/文档：/联系人：/提醒事项：/消息："开头的是从用户的日历、邮箱等同步来的记录，算事实，但不是用户亲口说的。
 4. title 是一句陈述事实和时间的判断（≤20 字，如"华东数据周三才到，周四交 PPT"），不是标签，不套"…还没X"的句式，也不写"还空着/没准备/还没定"这类素材里没有依据的状态（用户自己说了"还没定"才写）；why 用事实说清为什么今天值得说（≤60 字），不下命令（不写 得/该/必须/今晚要）。
-5. theme 是这件事的主题名：≤8 字的名词短语，不含时间和状态（如"杭州出行订酒店"）。
+5. theme 是这件事的主题名：≤8 字的名词短语，不含时间和状态（如"杭州出行订酒店"）；如果就是"最近已经提醒过的事"里括号标了主题的同一件事（今天有新进展或日子更近了），theme 一字不差沿用那个主题名——卡片会接着前几天写成「第 N 天」。
 5b. shape 是这件事的「形状」（写卡时据此画结构）：position=在一段时间/流程的哪一点，relation=几样东西是或/都要/先后/固定与可选，decompose=分几条线几步各到哪，compare=几个选项在几个维度上差在哪，framework=判断这件事该看哪几项，collection=要准备的一组东西，magnitude=一个关键数字和它的上限。
 5c. thesis 是这件事最关键的一句判断（≤24 字）：由素材直接推得出的结论（如"周六去、要提前一天约"→"周五是约科技馆的最后一天"），不是复述，推不出就留空；不猜他的偏好（谁更合适/更喜欢），不算素材没给的数（金额差、够不够）。
 6. 素材时间是发生时间，与"现在"同一时区；"还有几天/明天"按素材时间和"现在"重新算，不照抄旧说法。
 "后台查到："开头的是用户自己派后台去查的结果（资料，不是助手建议），可以当素材用。
 素材括号里若带"工作/生活/健康/项目/人际"和"马上/今天内/本周/以后"，是这条素材的领域和紧急度标签，只作参考：几件事同样值得说时，别让一个领域占满，紧急的优先。
 ${pins.length ? '7. 如果某件事就是"用户要求每天都看的主题"之一，pinned 填 true，否则 false。\n' : ''}只输出 JSON：{"topics":[{"title":"","why":"","theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店","kind":"unresolved|commitment|recurring|changed|thinking","shape":"position|relation|decompose|compare|framework|collection|magnitude","thesis":"","factIds":["..."]${pins.length ? ',"pinned":false' : ''}}]}` },
-    { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见；一条素材里混着这些内容时，只能用与它无关的那部分）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍。例外：24 小时内到期的任务可以再提醒。括号里是当时提醒的日期，不是截止日；剩几天要按素材时间和"现在"重新算）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey ? '（' + r.dayKey.slice(5) + '）' : '')).join('\n') : ''}\n\n## 素材（括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
+    { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见；一条素材里混着这些内容时，只能用与它无关的那部分）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍。例外：24 小时内到期的任务可以再提醒；有具体日子、两周内就到的事（截止、生日、出行、节气），日子每近一天都算新进展，可以接着说并沿用括号里的主题名——卡片会写成「第 N 天」。括号里是当时提醒的日期，不是截止日；剩几天要按素材时间和"现在"重新算）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey || r.theme ? '（' + [r.dayKey ? r.dayKey.slice(5) : '', r.theme && !hitsTaboo(r.theme, taboos) ? '主题：' + clip(r.theme, 12) : ''].filter(Boolean).join(' · ') + '）' : '')).join('\n') : ''}\n\n## 素材（括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];
 }
 
@@ -137,9 +137,10 @@ ${pins.length ? '7. 如果某件事就是"用户要求每天都看的主题"之�
  * 同日去重（确定性规则，补 prompt 软约束）：题目引用的素材全部已出现在某一张已提醒卡（recent[].factIds）里 = 没有新素材 → 丢弃（reason=repeat）；
  * 豁免：常驻主题（pinned）与引用任务素材（task:，有真实截止时间，由判断层投递规则管）。
  */
-export function validateTopics(raw, { facts, feedItems, pinned = false, recent = [] }) {
+export function validateTopics(raw, { facts, feedItems, pinned = false, recent = [], today = null }) {
   const known = new Set([...facts.map((f) => f.id), ...feedItems.map((i) => 'task:' + i.id)]);
-  const seen = (Array.isArray(recent) ? recent : []).map((r) => (Array.isArray(r?.factIds) ? new Set(r.factIds.map(String)) : null)).filter((s) => s && s.size);
+  // 12-10 卡片连续：确定性去重只管「同一天」（注释原意）；跨天要不要再说由 prompt + 提醒疲劳管——有倒计时的事每近一天都可以接着写「第 N 天」
+  const seen = (Array.isArray(recent) ? recent : []).filter((r) => !today || !r?.dayKey || r.dayKey === today).map((r) => (Array.isArray(r?.factIds) ? new Set(r.factIds.map(String)) : null)).filter((s) => s && s.size);
   const arr = Array.isArray(raw?.topics) ? raw.topics : Array.isArray(raw) ? raw : [];
   const out = []; const dropped = [];
   for (const t of arr) {
@@ -195,7 +196,7 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
   if (res.mocked) return fallback('model_mocked');
   const parsed = parseJson(res.content);
   if (!parsed) return fallback('model_bad_json');
-  const v = validateTopics(parsed, { ...gated, pinned: pins.length > 0, recent });
+  const v = validateTopics(parsed, { ...gated, pinned: pins.length > 0, recent, today: (/^\d{4}-\d{2}-\d{2}/.exec(String(nowText || '')) || [null])[0] });
   // 禁忌复核（模型可能换说法绕开字面过滤；题目字面命中禁忌一律丢弃）
   v.topics = v.topics.filter((t) => { const hit = hitsTaboo(t.title + ' ' + (t.why || '') + ' ' + (t.theme || '') + ' ' + (t.thesis || ''), taboos); if (hit) v.dropped.push({ title: t.title, reason: 'taboo' }); return !hit; });
   // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才兜底。

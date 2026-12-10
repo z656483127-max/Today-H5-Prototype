@@ -25,11 +25,6 @@ export function tckToday(request, deps = {}) {
       const runs = store.runs({ ownerId: actor });
       return runs.ok ? { object: 'tckRuns', items: runs.items } : NextResponse.json({ object: 'error', code: runs.code ?? 'tck.store_error' }, { status: runs.status ?? 503 });
     }
-    // ?view=history：往期简报（最近几批，不含今天正在显示的那批）
-    if (new URL(request.url).searchParams.get('view') === 'history') {
-      const h = typeof store.history === 'function' ? store.history({ ownerId: actor, limit: 6 }) : { ok: true, dayKey: null, items: [] };
-      return h.ok ? { object: 'tckHistory', dayKey: h.dayKey, items: h.items } : NextResponse.json({ object: 'error', code: h.code ?? 'tck.store_error' }, { status: h.status ?? 503 });
-    }
     try { store.touchVisit?.({ ownerId: actor }); } catch {} // 打开今天页 = 活跃信号（定时预生成只照顾近 3 天打开过的人）
     const result = store.list({ ownerId: actor });
     if (!result.ok) {

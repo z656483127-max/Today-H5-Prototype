@@ -332,6 +332,7 @@ export function buildWritePromptV3({ topic, facts, nowText, taboos = [] }) {
    格子里的每个值都必须出自素材：对比表/二选一/编号格里，素材没说的那一格写「没提」（灰字），不许按常识补（如素材只说「科技馆要预约」，海洋馆那格不能写「不用预约」）；一整行都是「没提」的就不要这一行；不猜他的偏好（不把「孩子喜欢恐龙」归到某一边）。
 3. 依据（一句灰字）：判断从哪来——用户的原话用「」逐字引出并写明「是你说的」（引号里必须一字不差出自"用户："素材，不能改写）；日历/节气这类写「按日历」。
    "节气日历："开头的素材是按公式推算的公共日历（节气、节日、星期），可以当事实用，日期和天数照它写；它只提供日子，不提供天气、气温、风俗细节——这些素材里没有就不写。
+   "卡片连续："开头的素材说明这件事前几天已经上过卡：眉题写「第 N 天」（如「第 4 天 · 述职 PPT」）；标题写今天相对上一张的新变化或更近的日子，不重复上一张的标题，也不再写「第 N 天」（眉题已经写了）；没有新变化就照实说「和昨天一样」，不硬编进展。
    "后台查到："开头的素材是用户自己派后台去查的结果：可以用（依据写「后台查到的」），但它自己说没核实/只看到标题的，卡上照样标「没核实」，不写成确定的事。
 4. 下一步（主按钮）：把这张卡变成下一份东西——动词 + 产物（排成清单 / 列个对比 / 拆成每天的事 / 改成大纲 / 算出还剩多少），可带范围（「排出剩下 13 天」）；payload 把卡上的结构和关键约束带过去，让点了之后能直接开工。第二个按钮固定「问问明天」。
 版式与视觉细则：
@@ -676,9 +677,38 @@ export function starterSource() {
  */
 export const isAssistantFact = (f) => f?.kind === 'qa_reply' || /^\s*助手\s*[：:]/.test(String(f?.text ?? ''));
 
+// ---- 卡片连续（12-10，对齐 Today「第 3 天 → 第 4 天」）----
+// 同一个主题（选题层沿用同名）在近几天出过卡：从这串连续出现的第一天算起，今天是第几天；断开超过 3 天就重新算。
+const normTheme = (s) => String(s ?? '').replace(/[\s，。、·\-—]/g, '');
+const dayMs = (k) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(k || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; };
+const mdOf = (k) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(k || '')); return m ? (+m[1]) + ' 月 ' + (+m[2]) + ' 日' : String(k || ''); };
+export function seriesOf(topic, trail = [], today = null) {
+  if (!topic?.theme || !today || !Array.isArray(trail)) return null;
+  // 认同一件事：主题名一样（去空格标点），或引用了同一条素材（模型每次起的主题名会漂：「季度报告截止/交季度报告/季度报告提交」——12-10 真实数据）
+  const mine = new Set((topic.factIds || []).map(String).filter((id) => !/^(?:season|series)/.test(id)));
+  const hits = trail.filter((t) => normTheme(t.theme) === normTheme(topic.theme) || (Array.isArray(t.factIds) && t.factIds.some((id) => mine.has(String(id)))));
+  if (!hits.length) return null;
+  const last = hits.reduce((a, b) => (dayMs(b.lastDay) > dayMs(a.lastDay) ? b : a));
+  const hit = { days: [...new Set(hits.flatMap((t) => t.days || []))], lastDay: last.lastDay, lastTitle: last.lastTitle };
+  const todayAt = dayMs(today);
+  const prior = (hit.days || []).filter((d) => dayMs(d) < todayAt).sort();
+  if (!prior.length) return null; // 只有今天更早的批：不算连续（那是同一天）
+  let since = prior[prior.length - 1];
+  if ((todayAt - dayMs(since)) / 864e5 > 3) return null; // 上一次已经是三天前：重新开始
+  for (let i = prior.length - 2; i >= 0; i--) { if ((dayMs(since) - dayMs(prior[i])) / 864e5 > 3) break; since = prior[i]; }
+  const day = Math.round((todayAt - dayMs(since)) / 864e5) + 1;
+  return { since, day, prevDay: hit.lastDay && dayMs(hit.lastDay) < todayAt ? hit.lastDay : prior[prior.length - 1], prevTitle: clip(hit.lastTitle, 40) };
+}
+export function seriesFact(series) {
+  return { id: 'series', kind: 'series', source: 'series', occurredAt: null,
+    text: '卡片连续：这件事从 ' + mdOf(series.since) + '起就在卡片上，今天是第 ' + series.day + ' 天；上一张（' + mdOf(series.prevDay) + '）标题「' + fence(series.prevTitle) + '」。' };
+}
+
 // 写卡规范版本：TOMORROW_TCK_SPEC=v1 回到旧版（A/B 与回滚用）；缺省 v2
 export function specVersion(v = process.env.TOMORROW_TCK_SPEC) { return v === 'v1' || v === 'v2' ? v : 'v3'; }
 export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths, spec: spec0, cascade = false } = {}) {
+  const series = topic.series ? seriesFact(topic.series) : null;
+  if (series) { facts = [...facts, series]; topic = { ...topic, factIds: [...(topic.factIds || []), series.id] }; }
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
   // 写卡只用用户自己的话 / 任务 / 提问答复：助手回复（qa_reply，"助手："短摘）常把别的事顺嘴带进来
   // （实测：报价单卡被并进 Q4 汇报的"周三数据才到"、助手建议的房型被写成用户需求），只在一张卡除此之外没有素材时才保留。
@@ -729,11 +759,12 @@ export async function starterCard({ id = 'card.tck.starter', build = buildTckb, 
  * 禁忌同时交给写卡（prompt 规则 + 打包前字面核对），防止混在可用素材里的禁忌内容在写卡阶段漏出。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal, deadlineAt = null } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], trail = [], today = null, slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal, deadlineAt = null } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
   const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, recent, slot, nowText, llm: topicLlm || llm, dispatchFor, signal, deadlineAt });
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
+  for (const t of sel.topics) { const s = seriesOf(t, trail, today); if (s) t.series = s; } // 卡片连续：同主题前几天出过卡 → 第 N 天
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts: allowed, taboos, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, deadlineAt, nodePaths });
     return r.ok ? { topic, ok: true, hash: r.hash, manifest: r.manifest, zip: r.zip, basis: r.basis, errors: r.errors, ...(r.source ? { source: r.source } : {}) }
