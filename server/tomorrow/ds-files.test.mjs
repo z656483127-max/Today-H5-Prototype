@@ -1,5 +1,5 @@
 // 官方文件解析（DeepSeek Files API，2026-12-10）：
-//   正例：POST /files（purpose 在前、file 在后）→ file_id → 对话 content 里 {"type":"document",...} → 模型能据此回答；
+//   正例：POST /files（purpose 在前、file 在后）→ file_id → 对话 content 里 {"type":"file","file_id"} → 模型能据此回答；
 //   memory/files：base64 → 官方 file_id（purpose 按类型选）→ memory.file 作业按引用读；本地解析只作回退/展示；
 //   负例：超限 / 加密 / 格式不支持 / 鉴权 / 限流 / 超时 / 坏回执都回显式 code，不落记录、不静默；
 //   回退：官方不可用 → mammoth/pdfjs 本地解析（基线不变），官方成功但本地装不上包也能读。
@@ -70,13 +70,13 @@ test('purpose 按文件类型选：纯文本/表格/电子书 → user_data；PD
   assert.equal(DS.fileKind({ format: 'docx' }), 'word');
 });
 
-test('document 引用：形状固定；空 id 不产生引用；文本+引用拼成 content 数组', () => {
-  assert.deepEqual(DS.documentPart('file-1'), { type: 'document', source: { type: 'file', file_id: 'file-1' } });
+test('文件引用：Chat Completions 用扁平 file 块；空 id 不产生引用；文本+引用拼成 content 数组', () => {
+  assert.deepEqual(DS.documentPart('file-1'), { type: 'file', file_id: 'file-1' });
   assert.equal(DS.documentPart(''), null);
   assert.equal(DS.userContentWithDocuments('看看这份', []), '看看这份', '没有引用时形状不变');
   assert.deepEqual(DS.userContentWithDocuments('看看这份', ['file-1']), [
     { type: 'text', text: '看看这份' },
-    { type: 'document', source: { type: 'file', file_id: 'file-1' } },
+    { type: 'file', file_id: 'file-1' },
   ]);
 });
 
@@ -155,7 +155,7 @@ test('memory/files 正例：官方 file_id + 对话引用抽取（一次调用�
   assert.equal(calls.length, 1, '官方引用一次读整份，不分 800 字段');
   const content = calls[0];
   assert.ok(Array.isArray(content), 'user content 是数组');
-  assert.deepEqual(content[1], { type: 'document', source: { type: 'file', file_id: 'file-mem-1' } });
+  assert.deepEqual(content[1], { type: 'file', file_id: 'file-mem-1' });
   assert.match(content[0].text, /简历\.pdf/);
   const facts = createMemoryStore().list({ actor, scope: 'global' }).items;
   assert.deepEqual(facts.map((f) => [f.text, f.source]), [['用户在网易工作', '文件 · 简历.pdf']]);
@@ -187,7 +187,7 @@ test('memory/files 官方成功、本地装不上解析器：不落文字也能�
   const actor = 'ds-mf-nodeps';
   const request = async ({ messages }) => {
     const content = messages[messages.length - 1].content;
-    assert.ok(Array.isArray(content) && content[1].type === 'document');
+    assert.ok(Array.isArray(content) && content[1].type === 'file');
     return { ok: true, value: { memories: [{ content: '用户是产品经理', subject: 'self', basis: 'said', evidence: '产品经理' }] } };
   };
   const r = await M.addMemoryFileBinary(actor, { name: '简历.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', base64: Buffer.from('PK').toString('base64') },
@@ -217,7 +217,7 @@ test('memory/files 负例：官方与本地都失败 → 原错误码、不落�
   assert.equal(M.listMemoryFiles(actor).items.length, 0, '失败不落记录');
 });
 
-test('对话附件正例：上传官方成功（本地解析失败也行）→ 对话引用 document part → 模型回答', async () => {
+test('对话附件正例：上传官方成功（本地解析失败也行）→ 对话引用 file part → 自动用 deepseek-flash 回答', async () => {
   const actor = 'ds-chat-ok';
   const env = officialEnv();
   const added = await C.addChatFile(actor, { name: '简历.pdf', mime: 'application/pdf', base64: Buffer.from('%PDF-1.4 x').toString('base64') }, {
@@ -239,15 +239,16 @@ test('对话附件正例：上传官方成功（本地解析失败也行）→ �
   assert.equal(JSON.stringify(history), before, '不改落库历史');
   const lastUser = [...reply.messages].reverse().find((m) => m.role === 'user');
   assert.ok(Array.isArray(lastUser.content), '真实模型路径 content 变成数组');
-  assert.deepEqual(lastUser.content.find((p) => p.type === 'document'), { type: 'document', source: { type: 'file', file_id: 'file-chat-1' } });
+  assert.deepEqual(lastUser.content.find((p) => p.type === 'file'), { type: 'file', file_id: 'file-chat-1' });
 
   const answer = await LLM.complete({ messages: reply.messages });
   assert.equal(answer.ok === false ? answer.code : 'ok', 'ok', JSON.stringify(answer));
   const wire = captured.at(-1);
   assert.equal(wire.url, '/chat/completions');
+  assert.equal(wire.body.model, 'deepseek-flash', '带 file part 的请求自动用支持文件引用的 deepseek-flash（chat 模型会 422）');
   const wireLast = wire.body.messages[wire.body.messages.length - 1];
   assert.ok(Array.isArray(wireLast.content));
-  assert.deepEqual(wireLast.content[1], { type: 'document', source: { type: 'file', file_id: 'file-chat-1' } });
+  assert.deepEqual(wireLast.content[1], { type: 'file', file_id: 'file-chat-1' });
   assert.match(answer.content, /张三，产品经理/);
   assert.equal(REPLY.messageText(lastUser.content).includes('帮我看看这份简历'), true);
 });
@@ -273,7 +274,7 @@ test('对话附件回退：官方失败 + 本地成功 → 仍贴文本；两路
   assert.equal(bad.code, 'parse_failed');
 });
 
-test('memory/files 上传的文件可在后续对话里引用：mf- id → document part，不重新上传/不重新解析', async () => {
+test('memory/files 上传的文件可在后续对话里引用：mf- id → file part，不重新上传/不重新解析', async () => {
   const actor = 'ds-mf-chat-ref';
   const request = async () => ({ ok: true, value: { memories: [{ content: '用户在网易工作', subject: 'self', basis: 'said', evidence: '现在在网易工作' }] } });
   let uploads = 0;
@@ -295,7 +296,7 @@ test('memory/files 上传的文件可在后续对话里引用：mf- id → docum
   assert.deepEqual(ctx.currentDocs, [{ fileId: 'file-mem-chat', name: '简历.pdf' }]);
   const reply = REPLY.prepareReply({ history: [{ role: 'user', content: '按我上传的简历说说我的经历' }], taskTurns: null, replay: null, memory: null, noTools: true, attachmentContext: ctx });
   const lastUser = [...reply.messages].reverse().find((m) => m.role === 'user');
-  assert.deepEqual(lastUser.content.find((p) => p.type === 'document'), { type: 'document', source: { type: 'file', file_id: 'file-mem-chat' } });
+  assert.deepEqual(lastUser.content.find((p) => p.type === 'file'), { type: 'file', file_id: 'file-mem-chat' });
   assert.equal(uploads, 1, '后续对话引用不重复上传');
   assert.equal(C.attachToTurn('other-actor', [r.file.fileId], 'main', { env }).code, 'not_found', '别人的文件不认');
 });

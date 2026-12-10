@@ -22,3 +22,36 @@ test('「还在查」：后台真有在跑的任务时不更正，没有时更�
   assert.equal(dispatchClaimCorrection('还在查，出来我直接发这里。', [], { idle: false }), '');
   assert.match(dispatchClaimCorrection('还在查，出来我直接发这里。', [], { idle: true }), /没派成功/);
 });
+
+// ga26 B3/B4（2026-12-10）：task_create 已真实建成，正文却沿用历史「草案/点确认」口吻；
+// 或工具明明在册，模型却说「聊天里没法建」——都要在收尾处按真实结果更正。
+const { taskReceiptCorrection, taskCapabilityCorrection } = await import('./chat/reply.js');
+const TASK_NOTE = { name: 'task_create', ok: true, task: { title: '开会（GA26界面测试）' } };
+const TASK_TOOLS = [{ type: 'function', function: { name: 'task_create' } }];
+
+test('task_create 真建成 + 正文说草案/点确认 → 更正为已建成，带上真实任务名', () => {
+  const fix = taskReceiptCorrection('我收成任务草案了，你点确认就建成任务。', [TASK_NOTE]);
+  assert.match(fix, /已经建好了/);
+  assert.match(fix, /开会（GA26界面测试）/);
+  assert.match(fix, /任务页能看到/);
+  assert.match(taskReceiptCorrection('先放草案，确认后再建。', [TASK_NOTE]), /更正/);
+});
+
+test('正常回执 / 没真建成 → 不打扰', () => {
+  assert.equal(taskReceiptCorrection('已经建好了，在任务页能看到。', [TASK_NOTE]), '');
+  assert.equal(taskReceiptCorrection('我收成草案了，你点确认。', []), '');
+  assert.equal(taskReceiptCorrection('我收成草案了，你点确认。', [{ name: 'task_create', ok: false }]), '');
+});
+
+test('工具在册却说「聊天里没法建提醒」→ 更正能力声明；真建成时不重复更正', () => {
+  assert.match(taskCapabilityCorrection('任务我没法在聊天里直接建，得你亲口说一句。', { tools: TASK_TOOLS }), /可以直接建任务/);
+  assert.equal(taskCapabilityCorrection('任务我没法在聊天里直接建。', { tools: TASK_TOOLS, tasksMade: [TASK_NOTE] }), '');
+  assert.equal(taskCapabilityCorrection('任务我没法在聊天里直接建。', { tools: [] }), '');
+  assert.equal(taskCapabilityCorrection('我没法在聊天里直接建群。', { tools: TASK_TOOLS }), '', '日常说法不误伤');
+});
+
+test('没真建成却回「收成草案/点确认」→ 如实说没建，并声明聊天里能直接建', () => {
+  const fix = taskCapabilityCorrection('我收成任务草案了，你点确认就建成任务。', { tools: TASK_TOOLS });
+  assert.match(fix, /还没真建任务/);
+  assert.match(fix, /可以直接建/);
+});

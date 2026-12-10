@@ -29,6 +29,19 @@ const MODAL_LEAD = /^(?:的时候|时)?(?:需要|得|要)(?=[\u4e00-\u9fff]{2,})
 export const CLOCK_RE = /^(?:[01]?\d|2[0-3]|[零一二两三四五六七八九十]{1,3})\s*(?:[:：]\s*[0-5]\d|点\s*(?:半|一刻|三刻|[0-5]?\d\s*分?|[零一二三四五六七八九十]{1,3}\s*分?)?|时)/;
 // 同一句里第二件事以时间开头时才在连接词处断开（「…开会然后晚上8点交报告」），没有时间的「然后」不拆，防误切
 const CLAUSE_JOIN = new RegExp('(?:然后|接着|之后再?|再|还有|另外|顺便)(?=' + REPEAT + '|' + DAY_RE + '|' + SLOT.join('|') + ')', 'g');
+// 修饰/补充从句，不是独立事项：「明天10点开会，会议主题是GA26界面测试」里的后半句是前一件的细节。
+// 真机（ga26）实测：不识别时会被拆成第二条任务「会议主题是GA26界面测试」。
+const DETAIL_CLAUSE = /^(?:会议|活动|项目|任务|事项|行程)?(?:主题|题目|议题|议程|内容|地点|地址|备注|说明|要求|目标|目的)(?:是|为|在|：|:)/u;
+// 修饰从句并进事项：任务名带上细节；what 过长才退回 note（note 有 500 字上限）。
+function appendDetail(item, text) {
+  const part = String(text || '').trim();
+  if (!part) return;
+  if (item.what.length + part.length + 2 <= 1000) {
+    item.what = item.what + '（' + part.replace(/[（(]/g, ' ').replace(/[）)]/g, ' ') + '）';
+  } else {
+    item.note = [item.note, part].filter(Boolean).join('；').slice(0, 500);
+  }
+}
 
 function stripCommands(text) {
   let t = text;
@@ -102,7 +115,15 @@ export function generateChecklist(text) {
     if (/^(帮我)?(整理|归纳|列出)(一下|下|这些|上面的|上面的这些)?[。！!]?$/.test(seg) || /行动清单$/.test(seg)) continue; // 指令句，不是事项
     const segDay = dayOf(seg);
     let lastDay = '';
+    let pendingDetail = '';
     for (const part of seg.replace(CLAUSE_JOIN, '，').split(/[，,]/).map((x) => x.trim()).filter(Boolean)) {
+      // 修饰从句并进上一条事项（改 what 让任务名带上细节；what 超长才退回 note），不再单列成任务。
+      // 从句出现在第一件事之前时先存着，等下一件事建好后并进去。
+      if (DETAIL_CLAUSE.test(part)) {
+        if (items.length) appendDetail(items[items.length - 1], part);
+        else pendingDetail = pendingDetail ? pendingDetail + '；' + part : part;
+        continue;
+      }
       let head = stripCommands(part);
       const unsubjected = head.replace(SUBJECT_LEAD, '');
       if (unsubjected !== head && (LEAD.exec(unsubjected)[0] || VAGUE_LEAD.test(unsubjected))) head = unsubjected;
@@ -125,6 +146,7 @@ export function generateChecklist(text) {
         confirmNeeded: needsContact || !when,
         note: needsContact ? '对象/联系方式未提供，未编造' : (!when ? '时间未提供，未编造' : null),
       });
+      if (pendingDetail) { appendDetail(items[items.length - 1], pendingDetail); pendingDetail = ''; }
     }
   }
   if (!items.length) return { ok: false, error: '未识别到事项，请补充具体内容（例如：明天上午整理方案）' };

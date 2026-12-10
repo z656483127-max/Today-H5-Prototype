@@ -60,3 +60,26 @@ test('W1-C：单 item（无逗号）行为不变，向后兼容', () => {
   assert.equal(ev.quotes.length, 1);
   assert.deepEqual(ev.refs, ['item:0']);
 });
+
+// ga26 B2（2026-12-10）：一句话被逗号切成「开会」+「会议主题是GA26界面测试」，后者是修饰从句，不该建成第二条任务。
+test('修饰从句（会议主题/地点/备注…）合并进上一条，不单列成任务', () => {
+  const g = generateChecklist('明天10点提醒我开会，会议主题是GA26界面测试');
+  assert.equal(g.ok, true);
+  assert.equal(g.draft.items.length, 1, '只有一件事：开会');
+  assert.equal(g.draft.items[0].when, '明天10点');
+  assert.match(g.draft.items[0].what, /开会/);
+  assert.match(g.draft.items[0].what, /GA26界面测试/, '主题细节保留在事项名里，不丢信息');
+  assert.equal(g.draft.items[0].sourceQuote, '明天10点提醒我开会，会议主题是GA26界面测试');
+  // 真正的第二件事仍要拆（不能因为过滤修饰从句把并列事项吞掉）
+  const two = generateChecklist('明天10点开会，会议主题是GA26界面测试，下午3点交报告');
+  assert.equal(two.ok, true);
+  assert.equal(two.draft.items.length, 2);
+  assert.equal(two.draft.items[1].when, '明天下午3点');
+  assert.match(two.draft.items[1].what, /交报告/);
+  // 修饰从句在前也一样：先存着，等下一件事出来再并进去
+  const lead = generateChecklist('会议主题是GA26界面测试，明天10点开会');
+  assert.equal(lead.ok, true);
+  assert.equal(lead.draft.items.length, 1);
+  assert.equal(lead.draft.items[0].when, '明天10点');
+  assert.match(lead.draft.items[0].what, /GA26界面测试/);
+});

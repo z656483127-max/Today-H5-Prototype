@@ -59,12 +59,12 @@ export function extractTemplateFacts(text = '') {
 const todayText = (now) => { const m = /^(\S+) \S+ (\S+?)（/.exec(modelNowText(now)); return m ? m[1] + ' ' + m[2] : modelNowText(now); };
 
 // maxItems：对话一句话最多 3 条；文件（他上传的自我介绍/简历）一段最多 8 条（application/memoryFiles）
-// document：官方 Files API 的 {file_id}（或直接给 content part）——文件由官方解析、模型直接读，
-//   本地不必先解析成文本；此时没有原文可做锚点核对，如实标 anchors:'unverified'（不冒充已核对）。
+// document：官方 Files API 的 file content part（Chat Completions：{type:'file',file_id}；也兼容旧 document 形状与裸 id）——
+//   文件由官方解析、模型直接读，本地不必先解析成文本；此时没有原文可做锚点核对，如实标 anchors:'unverified'（不冒充已核对）。
 export async function extractFactsWithModel({ text, document, documentName, signal, now = Date.now(), maxItems = 3 } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
   const doc = document && typeof document === 'object'
-    ? (document.type === 'document' ? document : (document.fileId || document.file_id ? documentPart(document.fileId || document.file_id) : null))
+    ? ((document.type === 'file' || document.type === 'document') ? document : (document.fileId || document.file_id ? documentPart(document.fileId || document.file_id) : null))
     : null;
   if (!input && !doc) return { ok: false, code: 'empty_input', message: 'text required' };
   // 官方文件引用：文本部分只放一句任务说明（文件内容由官方解析后随引用一起给模型）。
