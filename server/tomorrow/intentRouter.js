@@ -24,6 +24,8 @@ const SAFE = (text) => String(text ?? '').trim().slice(0, 500);
 const ARTIFACT = '(?:PPT|ppt|幻灯片|演示文稿|演示|文档|报告|周报|月报|季报|日报|总结|纪要|表格|Excel|excel|PDF|pdf|Word|word|简历|清单|方案|企划书|白皮书|简报)';
 const DOC_VERB = '(?:帮我|给我|请|麻烦|生成|做|写|出|整|弄|准备|产|搞|来|导出|转成)';
 const DOC_RE = new RegExp(DOC_VERB + '[^。！？!?\\n，,]{0,8}' + ARTIFACT, 'u');
+// 可视化页（12-10 对照 Today：要网页/可视化就真生成一张页，不再出固定样板）：产出动词 + 页面词 → 同走文档路由，formatHint=page（generate_visual_page）
+const PAGE_RE = new RegExp(DOC_VERB + '[^。！？!?\\n，,]{0,12}(?:可视化|网页|页面|时间线|图表|看板|仪表盘|对比图|一张图)', 'u');
 // 整句只有制品词（“文档”“PPT”）也按文档请求处理——与前端 wantsDoc 第二分支一致。
 const ARTIFACT_ONLY_RE = /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf|报告|周报|月报|简历|清单|简报)\s*[：:，,]?\s*$/u;
 
@@ -55,6 +57,7 @@ const TIME_ONLY_RE = /^(?:请(?:你|帮我)?|帮我|麻烦(?:你)?)?(?:在)?(?:�
 const INTENT_PHRASE = { task: '建个提醒/待办', memory: '记进备忘', document: '生成一份文档' };
 
 function formatOf(text) {
+  if (PAGE_RE.test(text) && !/PPT|ppt|幻灯片|表格|Excel|excel|PDF|pdf|Word|word|文档/.test(text)) return 'page';
   if (/PPT|ppt|幻灯片|演示文稿|演示/.test(text)) return 'pptx';
   if (/表格|Excel|excel/.test(text)) return 'xlsx';
   if (/PDF|pdf/.test(text)) return 'pdf';
@@ -110,12 +113,13 @@ export function routeIntent(text) {
   // 不是新建提醒，也不是要文档——此前前者直接判成建任务（会反向建出一条任务），后者反问「文档还是提醒」。
   if (RECALL_QUESTION_RE.test(s)) return base({ intent: 'chat', target: 'chat.plain', reasonCode: 'ak7-chat-recall',
     reason: '命中规则 ak7-chat-recall（问以前说过/答应过的事）→ 普通聊天（按记忆与原话回答）' });
-  const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s);
+  const doc = DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s);
   // 输入框与聊天层单一判断（DSH 2026-12-08 P0-4）：聊天层"要不要 task_create"直接采用输入框同一个判定
   // composerRoute 的 plan 结果——同一句话绝不出现"输入框判聊天、聊天层却开 task_create 反向建任务"的
   // 口径分叉（P0 复现：「帮我记一件事。」输入框 chat、聊天层 task）。PLAN_ACTION 长尾（吃饭/聚餐/视频…）
   // 也随之对齐：输入框判 plan 的句子，聊天兜底同样按任务意图走。
-  const task = composerRoute(s).route === 'plan';
+  // 要的是一张页（「做个可视化页面看看这周的安排」）：页不会是提醒，「安排」这类词不再撞成任务去反问
+  const task = !(PAGE_RE.test(s) && !TASK_EXPLICIT_RE.test(s)) && composerRoute(s).route === 'plan';
   const memory = MEMORY_STATEMENT_RE.test(s) || MEMORY_KEEP_RE.test(s) || MEMORY_TABOO_RE.test(s);
   // 「帮我记一下，我喜欢猫」：输入框按记忆规则走 chat，但聊天层仍要保留"建提醒还是记进备忘"的结构化反问
   // （显式"帮我记"+自述事实 = 两可；这是反问而非开工具，不违反单一判断）。

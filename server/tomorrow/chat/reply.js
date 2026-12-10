@@ -226,6 +226,30 @@ export function recoverTextToolCalls(content, tools) {
   return calls;
 }
 
+// 12-10 实测：DeepSeek 长对话里偶尔把调用写成自家标记吐进正文（用户直接看到一串）：
+// <｜DSML｜function_calls><｜DSML｜invoke name="generate_visual_page"><｜DSML｜parameter name="title" string="true">…</｜DSML｜parameter>…
+// 竖线有全角/半角、单双写法。同上口径：只认本轮开放的工具、解析不了不猜；参数 string="false" 的按 JSON 解。
+const DSML = '<\\s*[｜|]{1,2}\\s*DSML\\s*[｜|]{1,2}\\s*';
+const DSML_INVOKE_RE = new RegExp(DSML + 'invoke\\s+name="([a-z][a-z0-9_]{2,40})"\\s*>([\\s\\S]*?)' + DSML.replace('<', '<\\/') + 'invoke\\s*>', 'gu');
+const DSML_PARAM_RE = new RegExp(DSML + 'parameter\\s+name="([A-Za-z_][A-Za-z0-9_]*)"(?:\\s+string="(true|false)")?\\s*>([\\s\\S]*?)' + DSML.replace('<', '<\\/') + 'parameter\\s*>', 'gu');
+export const DSML_ANY_RE = /<\s*\/?\s*[｜|]{1,2}\s*DSML\s*[｜|]{1,2}[^>]*>/u;
+export function recoverDsmlToolCalls(content, tools) {
+  const names = new Set((Array.isArray(tools) ? tools : []).map((t) => t && t.function && t.function.name).filter(Boolean));
+  const text = String(content || '');
+  if (!names.size || !DSML_ANY_RE.test(text)) return null;
+  const calls = [];
+  for (const m of text.matchAll(DSML_INVOKE_RE)) {
+    if (!names.has(m[1])) return null;
+    const args = {};
+    for (const p of m[2].matchAll(DSML_PARAM_RE)) {
+      const raw = p[3].trim();
+      if (p[2] === 'false') { try { args[p[1]] = JSON.parse(raw); } catch { return null; } } else args[p[1]] = p[3];
+    }
+    calls.push({ id: 'dsml-call-' + calls.length, type: 'function', function: { name: m[1], arguments: JSON.stringify(args) } });
+  }
+  return calls.length ? calls : null;
+}
+
 // 发给模型的历史副本里，助手旧回复的清洗（只改副本，库里原文不变）：
 // ① 去掉回执前的「[task_cancel] 」工具名标记——模型照这个格式学会了在正文里「写」调用；
 // ② 伪工具调用串删掉（那一轮其实什么都没执行）；③ 被更正过的空口声明去毒（见 scrubCorrectedReply）。
@@ -233,6 +257,7 @@ export function modelCopyOfReply(text) {
   let s = String(text || '');
   s = s.replace(/(^|\n)\s*\[[a-z][a-z0-9_]{2,40}\]\s*/gu, '$1');
   s = s.replace(PSEUDO_CALL_RE, '');
+  if (DSML_ANY_RE.test(s)) s = s.replace(/<\s*[｜|]{1,2}\s*DSML[\s\S]*(?:<\/\s*[｜|]{1,2}\s*DSML\s*[｜|]{1,2}\s*[a-z_]*\s*>|$)/u, ''); // DSML 伪调用整段不给模型看（防照抄）
   s = scrubCorrectedReply(s);
   return s.trim() || '嗯。';
 }
@@ -611,7 +636,8 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
      歧义时直接走规则反问，绝不硬把任务/记忆/文档服务塞给模型乱执行。 */
   if (intent?.intent === 'document') {
     const fmt = intent.formatHint || 'docx';
-    parts.push('【意图路由·文档】规则判定这轮要产出文档（格式倾向：' + fmt + '）。必须调用 generate_document 工具直接生成文件交付：标题取他说的事，正文从这句话、上下文和记忆里组织。不要只口头回答、不要反问“要不要生成”，也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个）。');
+    if (fmt === 'page') parts.push('【意图路由·可视化页】规则判定这轮要一张可视化网页：必须调用 generate_visual_page 生成（内容从这句话、上下文和记忆里组织，素材没有的格子写「没提」，不编），看到工具结果再一句话说明；不要只口头描述，也不要贴代码或链接。');
+    else parts.push('【意图路由·文档】规则判定这轮要产出文档（格式倾向：' + fmt + '）。必须调用 generate_document 工具直接生成文件交付：标题取他说的事，正文从这句话、上下文和记忆里组织。不要只口头回答、不要反问“要不要生成”，也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个）。');
   }
   if (intent?.intent === 'memory') {
     const kind = intent.memoryKind === 'taboo'
@@ -715,6 +741,9 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   // 12-10 交叉验证：历史里的下载卡标记会被模型照抄成假链接（实测 404）→ 给模型看的历史里换成一句说明，链接只由服务端发
   if (Array.isArray(history)) history = history.map((m) => (m && m.role === 'assistant' && typeof m.content === 'string' && ARTIFACT_MARK_RE.test(m.content)
     ? { ...m, content: m.content.replace(ARTIFACT_MARK_RE_G, (x, kind, name) => '（这里系统附过' + kind + '「' + name.trim() + '」）') } : m));
+  // 12-10 实测：主对话里之前「说做好了、其实没生成」的回复（带系统更正）留在历史里，模型会照着再口头说一遍「做好了」而不调工具
+  // （同一句「做个 Excel」新对话里能生成、主对话里 3/3 不调用）→ 这类助手回复不给模型看，他的原话都保留
+  if (Array.isArray(history)) { const kept = history.filter((m) => !(m && m.role === 'assistant' && typeof m.content === 'string' && m.content.includes('更正：这次其实没生成成功'))); if (kept.length !== history.length && kept.length) history = kept; }
   // 12-09 交叉验证：历史里自己说过的假「派了/在查」会被模型当真、连「派吧」都拒绝 → 后台确实空闲时，把那几条助手回复从上下文里拿掉
   // （试过在后面加标注：模型会照抄标注到新回复里，所以直接不给看；他的原话都保留）
   if (agentIdleFrom(agentTaskContext) && agentText && Array.isArray(history)) {
@@ -756,7 +785,10 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   // S1 大窗口副作用（cc 2026-12-07 真机）：整段会话进窗口后，历史里几十条旧的「我改不了，去任务页」会被模型当范例照抄，
   // 首条 system 里的引导离得太远压不住。DeepSeek 只认第一条 system，故把本轮必须执行的指令贴在最新一条用户消息后面
   // （只进发给模型的副本，不落库、不改前端显示）。只在改任务 / 办完了这两类"必须调工具"的轮次加。
-  const turnReminder = [changeGuide, doneGuide].filter(Boolean).join(' ');
+  // 12-10 实测：长对话里历史全是「做好了 +（这里系统附过文件）」，模型照抄这个样子、不调工具（主对话 3/3 失败，新对话正常）→
+  // 要产出文件的轮次也贴一句本轮提醒：先真调工具，文件由系统附，自己不写「做好了」
+  const docReminder = intent?.intent === 'document' ? '这轮要真的生成' + (intent.formatHint === 'page' ? '页面：先调用 generate_visual_page' : '文件：先调用 generate_document（format=' + (intent.formatHint || 'docx') + '）') + '，看到工具结果再说；没调用工具就不能说「做好了」，也不要自己写链接或「（这里系统附过文件…）」。' : '';
+  const turnReminder = [changeGuide, doneGuide, docReminder].filter(Boolean).join(' ');
   if (turnReminder && Array.isArray(context.messages)) {
     for (let i = context.messages.length - 1; i >= 0; i--) {
       const m = context.messages[i];
@@ -961,7 +993,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   if (!decision.mocked) { onUsage(decision.usage || {}); reportPrefix(decision.usage); }
   if (activeTools && !(Array.isArray(decision.toolCalls) && decision.toolCalls.length)) {
-    const recovered = recoverTextToolCalls(decision.content, activeTools);
+    const recovered = recoverTextToolCalls(decision.content, activeTools) || recoverDsmlToolCalls(decision.content, activeTools);
     if (recovered) {
       decision = { ...decision, content: '', toolCalls: recovered };
       try { emit('chat.claim', { claim: 'text_tool_call', recovered: recovered.map((c) => c.function.name) }); } catch { /* 观察事件失败不阻断 */ }
@@ -1197,7 +1229,8 @@ export function artifactMarker(a) {
 }
 const ARTIFACT_MARK_RE = /【(文件|页面)】([^｜\n]{1,80})｜\S+/;
 const ARTIFACT_MARK_RE_G = /【(文件|页面)】([^｜\n]{1,80})｜\S+/g;
-const ARTIFACT_CLAIM_RE = /下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格)(?:已经|已)?(?:做好|生成好?|弄好|出好)了[，,。]?\s*(?:下载|在下面|链接)/;
+// 12-10：补「页面生成了，点开看」+ 正文里裸写的产物链接（实测模型不调工具、自己编一个 /api/generate/v1/artifacts/… 链接）
+const ARTIFACT_CLAIM_RE = /\/api\/generate\/v1\/artifacts\/|页面(?:已经|已)?(?:生成|做好|弄好)了|下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格)(?:已经|已)?(?:做好|生成好?|弄好|出好)了[，,。]?\s*(?:下载|在下面|链接)/;
 // 正文里出现了不是本轮真生成的下载标记 / 说「文档做好了」却没真生成 → 当场更正（12-10 实测：模型照抄历史标记，编出 404 链接）
 export function artifactClaimCorrection(text, made) {
   const t = String(text || '');

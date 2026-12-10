@@ -70,6 +70,7 @@
     "server/tck/tck-series.test.mjs",
     "server/tomorrow/chat-files.test.mjs",
     "server/tomorrow/privacy-nomemory.test.mjs",
+    "server/tomorrow/chat-artifacts-route.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",
@@ -654,6 +655,7 @@
     "server/tomorrow/card-context.test.mjs": "63b3089e780d4489baf38b60486fd649fe7366641c9625f8c6049b58023970da",
     "server/tomorrow/card-topics-json-budget.test.mjs": "1e793b368cd197fbd2ef076a24640ae3607550b90837d0c6fbc791fd66a21215",
     "server/tomorrow/chain-balance.test.mjs": "cabaa606115bbc2770385d1a17fbf2be7fc339941ed2371eb72a3e412d99939f",
+    "server/tomorrow/chat-artifacts-route.test.mjs": "c06cf483f75e18bad18aeaa27e5f1b071919553d87bd7d7009a76900ff29e8a6",
     "server/tomorrow/chat-context-provider.test.mjs": "ef1120d2388b66aa1514a64e19bf9d1e19601b76cef4f8a7d426aa0337d78e54",
     "server/tomorrow/chat-digest.test.mjs": "e3b6478cea2c2bbf1b21c61e1b9dd646a97c84cb8e5f53c86c2dd5c6cb443f2d",
     "server/tomorrow/chat-dispatch-claim.test.mjs": "52d9d010492381dbdb3c058b088349e379d5a778dad25c5330f89aaebecc0a28",
@@ -979,7 +981,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3916,
+  "cases": 3920,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

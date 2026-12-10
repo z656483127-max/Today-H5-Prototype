@@ -8328,7 +8328,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       /* 情境可视化：仅「可视化 / 对比」两个专属词本地出卡；报告/汇报/简报族（⑩ isViz 同词三路统一 2026-12-06）不再本地拦截、交服务端文档链路 */
       var isViz = /可视化/.test(text) || (/对比/.test(text) && /生成|做|给我|来|页|看看/.test(text));
       if(S.activeConv !== originConv){ return; }
-      if(isViz && !(window.__v4AttachReady && window.__v4AttachReady())){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
+      if(isViz && !apiOn()){ handleVizRequest(text); } /* 12-10 对照 Today：有服务端时可视化页按他说的事真生成（generate_visual_page），本地样板只在离线演示用 */ else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
     }, reduced ? 40 : 650);
   }
   $$("[data-chip]").forEach(function(chip){
