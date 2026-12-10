@@ -74,6 +74,8 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 # 2026-12-10 全家桶开关登记（cc 复审 P0）：追加 TOMORROW_DS_FILES / TOMORROW_OCR_ENABLED /
 #   TOMORROW_SUITE_WEB_TOOLS 三键（内测均 1）。三者代码口径 = 「≠'0' 即开」（默认开、有 DeepSeek key 才真外呼），
 #   与 ASR/TTS 的「==='1' 才开」不同；清单写 1 = 把现网「默认开」固化成可审计值，回滚改 0 + 重启。清单 30 → 33 键。
+# 2026-12-10 A1：追加 TOMORROW_RUNTIME_V1（底座第一期统一入口）——内测显式 1（统一入口回放/内测验证），
+#   生产先关：代码默认 0，生产部署必须显式覆盖 0；回滚 = 改 0 + 重启即回旧路径（无数据迁移）。清单 34 → 35 键。
 $script:RuntimeSwitchKeys = @(
   'CARD_SCHEMA_V2',
   'FEED_BATCHES',
@@ -105,6 +107,7 @@ $script:RuntimeSwitchKeys = @(
   'TOMORROW_PROACTIVE_SHADOW',
   'TOMORROW_PROMPT_PREFIX_CACHE',
   'TOMORROW_RELATION_EXTRACT',
+  'TOMORROW_RUNTIME_V1',
   'TOMORROW_SUITE_WEB_TOOLS',
   'TOMORROW_TASK_OFFICIAL_FETCH'
   'TOMORROW_TTS_ENABLED',
@@ -141,6 +144,7 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_PROACTIVE_SHADOW' = '1'
   'TOMORROW_PROMPT_PREFIX_CACHE' = '1'
   'TOMORROW_RELATION_EXTRACT' = '1'
+  'TOMORROW_RUNTIME_V1' = '1'
   'TOMORROW_SUITE_WEB_TOOLS' = '1'
   'TOMORROW_TASK_OFFICIAL_FETCH' = '1'
   'TOMORROW_TTS_ENABLED' = '1'
