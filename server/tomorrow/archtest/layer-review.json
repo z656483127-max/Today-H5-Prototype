@@ -1972,5 +1972,12 @@
     "responsibility": "记忆主题分组 + 目标对他可见（记忆成熟度 #3，2026-12-11）【L4】：记忆页顶上「你一直在追的」+ 按主题筛。",
     "evidenceLine": 5,
     "evidence": "export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/chatRuns.js",
+    "layer": 4,
+    "responsibility": "E1 断线续传的 L4 门面（2026-12-11）：路由只经这里用运行缓冲（续看 / 停止），不直接碰 L1 的 runBuffer。",
+    "evidenceLine": 2,
+    "evidence": "export { detachEnabled, openRun, resumeRun, cancelRun, sseFrame, TERMINAL_EVENTS } from '../runBuffer.js';"
   }
 ]

@@ -5820,6 +5820,8 @@
     if(streamDoneCb){ var cb = streamDoneCb; streamDoneCb = null; cb(); }
   }
   function stopStream(){
+    /* E1：断线不再等于停止——服务端开了续传时显式取消这一轮 */
+    var live = window.__runLive; if(live && live.resume && !live.terminal){ live.stopped = true; apiStream("POST", live.resume + "/cancel").catch(function(){}); }
     if(serverAbort){ try { serverAbort.abort(); } catch(e){} serverAbort = null; }
     if(streamTimer){ clearInterval(streamTimer); }
     streamDoneCb = null;
@@ -9179,7 +9181,11 @@
   }
   var ERR_TEXT = { illegal_transition:"当前状态不能直接这样改（先恢复到待处置）", illegal_action:"不支持这个操作" };
   function apiErr(r){ var d = (r && r.data) || {}; var m = d.message || d.error || ("请求失败（" + (r ? r.status : "?") + "）"); return ERR_TEXT[m] || m; }
-  function sseConsume(resp, onEvent){
+  /* E1 断线续传（12-11）：响应带 X-Run-Resume（服务端开了 TOMORROW_CHAT_DETACH）时，流在收到结束事件前断掉
+     （切后台 / 断网 / 读错）→ 带最后序号自动续看，最多 6 次；已收到的不重复。没有这个头 = 旧行为逐字不变。 */
+  function sseConsume(resp, onEvent, st){
+    st = st || { resume: resp.headers && resp.headers.get ? resp.headers.get("X-Run-Resume") : null, lastId: 0, terminal: false, tries: 0 };
+    if(st.resume){ window.__runLive = st; }
     var reader = resp.body.getReader(), dec = new TextDecoder(), buf = "";
     function pump(){
       return reader.read().then(function(r){
@@ -9187,18 +9193,32 @@
         var m;
         while((m = /\r?\n\r?\n/.exec(buf))){
           var block = buf.slice(0, m.index); buf = buf.slice(m.index + m[0].length);
-          var ev = "message", lines = [];
+          var ev = "message", lines = [], id = null;
           block.split(/\r?\n/).forEach(function(l){
             if(l.indexOf("event:") === 0){ ev = l.slice(6).trim(); }
             else if(l.indexOf("data:") === 0){ lines.push(l.slice(5).replace(/^ /, "")); }
+            else if(l.indexOf("id:") === 0){ id = Number(l.slice(3).trim()); }
           });
-          if(lines.length){ var data; try { data = JSON.parse(lines.join("\n")); } catch(e){ data = {}; } onEvent(ev, data); }
+          if(id !== null && id <= st.lastId){ continue; }
+          if(id !== null){ st.lastId = id; }
+          if(ev === "turn.completed" || ev === "turn.failed" || ev === "turn.cancelled" || ev === "run.unavailable"){ st.terminal = true; }
+          if(lines.length){ var data; try { data = JSON.parse(lines.join("\n")); } catch(e){ data = {}; } try { onEvent(ev, data); } catch(he){ he.__fromHandler = true; throw he; } }
         }
-        if(r.done){ return; }
+        if(r.done){ return again(null); }
         return pump();
-      });
+      }, function(err){ return again(err); });
     }
-    return pump();
+    function again(err){
+      if(!st.resume || st.terminal || st.stopped || st.tries >= 6){ if(err){ throw err; } return; }
+      st.tries++;
+      return new Promise(function(ok){ setTimeout(ok, Math.min(1000 * st.tries, 5000)); }).then(function(){
+        return apiStream("GET", st.resume + "/events?after=" + st.lastId);
+      }).then(function(r2){
+        if(!r2.ok || !r2.body){ return again(err); }
+        return sseConsume(r2, onEvent, st);
+      }, function(){ return again(err); });
+    }
+    return pump().catch(function(e){ if(e && e.__fromHandler){ throw e; } return again(e); });
   }
   function refreshMain(pages){ if(apiOn()){ fetchMainChain(pages); } }
   var lastFeed = null;

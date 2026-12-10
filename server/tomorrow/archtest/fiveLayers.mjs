@@ -166,6 +166,7 @@ additions.set('server/tomorrow/memory/recentChanges.js', 'shared-contract'); // 
 additions.set('server/tomorrow/memory/taskLink.js', 'shared-contract'); // 记忆成熟度 #2：任务联动生命周期判定（纯函数）
 additions.set('server/tomorrow/memory/topics.js', 'shared-contract'); // 记忆成熟度 #3：主题词表/归类任务/分组（纯函数）
 additions.set('server/tomorrow/application/memoryTopics.js', 4); // 记忆成熟度 #3：记忆页主题分组 + 目标
+additions.set('server/tomorrow/application/chatRuns.js', 4); // E1 断线续传门面（续看 / 停止）
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
 // 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被
@@ -306,7 +307,7 @@ supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/card
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js', floor + 'tabooTerms.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
-  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
+  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'runBuffer.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs', 'dataPermissions.js'].map(name => floor + name));
 // 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
 // → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。

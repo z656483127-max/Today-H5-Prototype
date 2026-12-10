@@ -6,6 +6,7 @@ import { beginChat } from '@/server/tomorrow/application/chat.js';
 import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
+import { detachEnabled, openRun, sseFrame } from '@/server/tomorrow/application/chatRuns.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -54,7 +55,10 @@ export async function POST(req) {
   }
 
   const abort = new AbortController();
-  const signal = AbortSignal.any([req.signal, abort.signal]);
+  // E1 断线续传（TOMORROW_CHAT_DETACH=1，默认关）：生成不跟这次 HTTP 请求绑——客户端断线不取消这一轮，
+  // 事件按序号进 runBuffer，客户端回来带序号续；「停止生成」走 /api/chat/runs/<turnId>/cancel。
+  const detach = detachEnabled() && typeof turnId === 'string' && !!turnId;
+  const signal = detach ? abort.signal : AbortSignal.any([req.signal, abort.signal]);
   // 文档生成属 L4（documents service）：由入口（L5）注入给工具层，避免 L1/L2 跨级 import。
   const toolContext = {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
@@ -227,6 +231,7 @@ export async function POST(req) {
   //   - SSE_HEARTBEAT_MS 仅供测试/运维调参（缺省 15000，即生产默认 15s；钳制 200ms–60s）。
   const heartbeatMs = Math.min(Math.max(Number(process.env.SSE_HEARTBEAT_MS) || 15000, 200), 60000);
   const encoder = new TextEncoder();
+  if (detach) return detachedResponse({ turn, actor: session.actor, runId: turnId, abort, heartbeatMs, encoder, headers: session.headers });
   const stream = new ReadableStream({
     async start(controller) {
       const heartbeat = setInterval(() => {
@@ -254,6 +259,45 @@ export async function POST(req) {
       Vary: 'x-p5-session',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
+// E1 断线续传：生成在后台跑完（不跟请求生死），事件带序号（SSE id）写进 runBuffer；
+// 这个请求只是第一位「观众」——它断了，生成照跑；客户端用 /api/chat/runs/<turnId>/events?after=<序号> 续看。
+function detachedResponse({ turn, actor, runId, abort, heartbeatMs, encoder, headers }) {
+  const run = openRun({ actor, runId, abort });
+  let live = null; // 当前这个请求的 controller；断线后置空
+  let heartbeat = null;
+  const write = (text) => { if (!live) return; try { live.enqueue(encoder.encode(text)); } catch { live = null; } };
+  // 生成本身不 await 在流的 start 里：请求断了也继续跑到底
+  const done = Promise.resolve().then(() => turn.run((event, data) => { const seq = run.push(event, data); write(sseFrame({ seq, event, data })); }))
+    .catch((error) => {
+      const data = { ok: false, code: 'chat.run_failed', message: String((error && error.message) || error).slice(0, 200), retryable: true };
+      write(sseFrame({ seq: run.push('turn.failed', data), event: 'turn.failed', data }));
+    })
+    .finally(() => {
+      run.close();
+      if (heartbeat) clearInterval(heartbeat);
+      if (live) { try { live.close(); } catch { /* reader gone */ } live = null; }
+    });
+  const stream = new ReadableStream({
+    start(controller) {
+      live = controller;
+      heartbeat = setInterval(() => write('event: heartbeat\ndata: ' + JSON.stringify({ t: Date.now() }) + '\n\n'), heartbeatMs);
+      return done.then(() => {});
+    },
+    cancel() { live = null; if (heartbeat) clearInterval(heartbeat); }, // 断线 ≠ 停止：不 abort
+  });
+  return new Response(stream, {
+    headers: {
+      ...headers,
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'private, no-store, no-transform',
+      Vary: 'x-p5-session',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      'X-Run-Resume': '/api/chat/runs/' + encodeURIComponent(runId),
     },
   });
 }

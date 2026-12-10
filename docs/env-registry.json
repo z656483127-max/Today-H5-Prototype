@@ -885,6 +885,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_DETACH",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 聊天生成与 HTTP 请求解绑：断线不取消这一轮，事件带序号进运行缓冲，前端断线后自动续看；「停止生成」走 /api/chat/runs/<turnId>/cancel（E1 断线续传）。默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_EPISODES",
       "category": "feature-flag",
       "default": "on",
