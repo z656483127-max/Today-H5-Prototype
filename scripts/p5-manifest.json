@@ -216,6 +216,7 @@
     "server/tomorrow/ds-d3-o14-model.test.mjs",
     "server/tomorrow/ds-e*.test.mjs",
     "server/tomorrow/ds-e1-emotion.test.mjs",
+    "server/tomorrow/ds-files.test.mjs",
     "server/tomorrow/ds-memory-confidence.test.mjs",
     "server/tomorrow/ds-memory-fusion.test.mjs",
     "server/tomorrow/ds-memory-heat.test.mjs",
@@ -709,6 +710,7 @@
     "server/tomorrow/ds-d2-a6-model.test.mjs": "74c31d03cc3bbd5525f784124b59b8452073531831d5728a9ff3752edcf6ee27",
     "server/tomorrow/ds-d3-o14-model.test.mjs": "810cd4172dff3726eb952df21b762c4374e7f430d86728c3bdad6df5880c400c",
     "server/tomorrow/ds-e1-emotion.test.mjs": "20648ee1015da334c047f3906078c7285df528ce6ef4236575660e548939389d",
+    "server/tomorrow/ds-files.test.mjs": "5b8e8b8fdbe256c5f7874822921e195cceaef54409088919f489cd25254e9e20",
     "server/tomorrow/ds-memory-confidence.test.mjs": "695495810d45b9c3aa1793e68ca4e1320a52563b67cec941e4a126f0d02d2263",
     "server/tomorrow/ds-memory-fusion.test.mjs": "093252a77a02f76baadfe8e4396ac5b455a556ee3b41c3161c92935d93946e93",
     "server/tomorrow/ds-memory-heat.test.mjs": "9b9355c6bef67e1c1ff5dcc7a49e87b04319e6bdf5121e0c5d5b6d995631c16a",
@@ -985,7 +987,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3928,
+  "cases": 3941,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

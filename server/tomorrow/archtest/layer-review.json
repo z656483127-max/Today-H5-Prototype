@@ -726,7 +726,7 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 132,
+    "evidenceLine": 134,
     "evidence": "export function guardChatText(text) {"
   },
   {
