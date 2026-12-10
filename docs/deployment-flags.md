@@ -1,10 +1,15 @@
 # Deployment flags
 
-> 2026-12-09 清单受管化：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 16 键扩到 **30 键**。
-> 新增 12 键 = batch-1 的 9 键（`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的
-> 「清单外线上已开 8 个 `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
-> `REAL_OBSERVATION_ENABLED`）。完整键值见 §「受管清单 30 键完整键值」；判断口径与"不进清单"的 4 键说明见
-> §「运行态受管清单边界」。
+> 2026-12-10 全家桶开关登记（cc 复审 P0）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **30→34 键**，
+> 新增 `TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS`（内测均 1；
+> `TOMORROW_ASR_ENABLED` / `TOMORROW_TTS_ENABLED` 已于 2026-12-09 batch-1 受管，本批只做键数/文档对齐）。
+> 完整键值见 §「受管清单 34 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
+> 全家桶三项的开关语义/默认值/回滚见 §「全家桶部署开关（2026-12-10）」。
+
+> 2026-12-09 清单受管化：16 键 → **34 键**（演进 16→25→28→29→30→33）。新增 = batch-1 的 9 键
+> （`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
+> `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
+> `REAL_OBSERVATION_ENABLED`）+ `TOMORROW_MEMORY_AUTO_COMMIT` / `TCK_SOURCE_SEASON` + 2026-12-10 全家桶 3 键。
 
 | Variable | Default | Production guidance |
 |---|---|---|
@@ -33,6 +38,9 @@
 | TOMORROW_AUTHN_ENABLED | 0 | 账号认证（登录/会话/owner 隔离）。**2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 回到演示 owner 模式（无登录；仅本地调试，公网/内测禁止）。 |
 | TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK / TOMORROW_AUTHN_ALLOW_HTTP_LAN | 0 | **安全放宽**：允许回环 / 私有网段走明文 HTTP 登录（仅内测 HTTP/LAN 访问需要）。**2026-12-09 起受管**（内测=1）以便 `-Check` 审计，但**生产 HTTPS 部署必须覆盖为 0**（不得随仓库默认带到生产）。 |
 | TOMORROW_ASR_ENABLED / TOMORROW_TTS_ENABLED | 0 | 语音转写 / 合成调用开关（每次请求检查，非 `1` 返回 `voice.disabled`）。**2026-12-09 起受管**：进受管清单（内测=1）；关 0 = 语音入口显式不可用（前端降级文本），无数据迁移。 |
+| TOMORROW_DS_FILES | 1 | **2026-12-10 起受管（内测=1）**：官方 Files API 文件解析总开关——有 `sk-` 密钥且 `≠'0'` 时，对话附件/读进记忆先 `POST /files` 拿 `file_id`，对话用 document 引用；失败自动回退本地 mammoth/pdfjs。**关 0 会怎样**：全走本地解析（不产生官方文件/工具费用，但扫描件/复杂版式命中率下降）。详见 §「全家桶部署开关（2026-12-10）」。 |
+| TOMORROW_OCR_ENABLED | 1 | **2026-12-10 起受管（内测=1）**：图片 / 扫描 PDF 走官方 OCR（`POST /v1/tools/ocr`，计费按页）。需 `DEEPSEEK_API_KEY`；**关 0 会怎样**：图片回显式「图片识文字已关闭」，扫描件不再兜底（本地 PDF 仍先试文本层）。 |
+| TOMORROW_SUITE_WEB_TOOLS | 1 | **2026-12-10 起受管（内测=1）**：`deepseek_web_search` / `deepseek_read_url` 服务端工具轮次总开关（只对「明确要查/带链接」的话触发）。**关 0 会怎样**：回旧聊天 + 后台派活路径，不再切官方工具轮次（不再产生工具调用费用，原文命中率回到自写 fetch 水平）。 |
 
 No running deployment is changed by this document.
 
@@ -45,12 +53,14 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
 部署路径等仍由 `.env.local`/部署变量提供。
 
-**清单当前 30 键（16 键基线 + 12 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+**清单当前 34 键（16 键基线 + 17 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
 8 个「清单外线上已开」feature-flag（②）：`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
 `TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
 `TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`（此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
 `-Check` 不覆盖 → 换重启路径/换环境即无法审计）；批次2 新增 3 键——`TASK_RETRY_BACKOFF`、
-`TOMORROW_PROMPT_PREFIX_CACHE`、`REAL_OBSERVATION_ENABLED`（代码默认 0、内测清单显式 1）。
+`TOMORROW_PROMPT_PREFIX_CACHE`、`REAL_OBSERVATION_ENABLED`（代码默认 0、内测清单显式 1）；
+2026-12-10 全家桶新增 3 键——`TOMORROW_DS_FILES`、`TOMORROW_OCR_ENABLED`、`TOMORROW_SUITE_WEB_TOOLS`
+（代码默认开、内测清单显式 1；`TOMORROW_ASR_ENABLED`/`TOMORROW_TTS_ENABLED` 本就在上列 8 键内）。
 
 **不进清单的 4 键（逐个判断结论）**：
 
@@ -69,11 +79,11 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 清单里保留 =1 是内测口径，不得当作生产默认。
 
 **审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
-（`overall=PASS` / 进程 env 30 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+（`overall=PASS` / 进程 env 34 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
 `deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
 （只读 PEB，可指定任意键；不落盘、不打印密钥）。
 
-## 受管清单 30 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
+## 受管清单 34 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
 
 > 键序 = 清单 `switches` 定义序；值 = 内测口径。改清单（键数/键名/值）必须同步：本表、
 > `docs/plan/内测开关值-20261207.md` §1、部署单 ⑥ 6.1 表、`scripts/ops/runtime-switches-defaults.test.mjs`
@@ -110,7 +120,38 @@ TOMORROW_PROMPT_PREFIX_CACHE=1
 REAL_OBSERVATION_ENABLED=1
 TOMORROW_MEMORY_AUTO_COMMIT=1
 TCK_SOURCE_SEASON=1
+TOMORROW_DS_FILES=1
+TOMORROW_OCR_ENABLED=1
+TOMORROW_SUITE_WEB_TOOLS=1
+TOMORROW_TASK_OFFICIAL_FETCH=1
 ```
+
+## 全家桶部署开关（2026-12-10）
+
+**范围（cc 复审 P0，`docs/plan/DSH-全局平衡与测试清单-20261210.md` §7「部署开关」⚠ 行）**：5 个 DeepSeek 全家桶开关
+——`TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS` / `TOMORROW_ASR_ENABLED` /
+`TOMORROW_TTS_ENABLED`。实测盘点：ASR/TTS 已在 2026-12-09 batch-1 受管（清单第 24、25 位），本批补前三键（30→34 键）。
+
+**两种判定口径（最容易踩的坑，测试已锁）**：
+
+| 口径 | 键 | 代码读法 | 代码默认 | 清单内测值 | 关掉怎么做 |
+|---|---|---|---|---|---|
+| 默认开（`≠'0'` 即开） | `TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS` | `env.X !== '0'` | **开**（还要求 `DEEPSEEK_API_KEY` 才真外呼） | `1` | 改 `0` + 重启 |
+| 默认关（`==='1'` 才开） | `TOMORROW_ASR_ENABLED` / `TOMORROW_TTS_ENABLED` | `env.X === '1'` | 关 | `1` | 改 `0` + 重启 |
+
+> 因此 `.env.example` 对前三键写 `=1`（代码默认开），对 ASR/TTS 写 `=0`（代码默认关）；受管清单内测一律 `1`。
+> 「清单写 1」不等于「代码默认改成 1」——本批**未改任何业务代码与默认值**，只加部署口径与审计覆盖。
+
+**关掉会怎样 / 回滚**（单键：清单或 demo `.env.local` 改 `0` → 重启 → `-Check`）：
+
+1. `TOMORROW_DS_FILES=0`：全走本地 mammoth/pdfjs 解析（无官方文件费用；扫描件/复杂版式命中率下降；失败不再走官方兜底）。
+2. `TOMORROW_OCR_ENABLED=0`：图片回显式「图片识文字已关闭（TOMORROW_OCR_ENABLED=0）」；扫描 PDF 不再官方兜底（先试本地文本层）。
+3. `TOMORROW_SUITE_WEB_TOOLS=0`：不再切 `deepseek_web_search` / `deepseek_read_url` 轮次，回旧聊天 + 后台派活路径（工具调用费用归零）。
+4. `TOMORROW_ASR_ENABLED=0` / `TOMORROW_TTS_ENABLED=0`：语音入口显式不可用（`voice.disabled`），前端降级文本。
+
+**费用口径**：三键都只在有 `DEEPSEEK_API_KEY` 时外呼；OCR 按页计费（1.5 元/1000 页量级）、联网/读链接工具调用按次另计
+（token 之外）；内测期随 O3（人均日成本）观察，`usageLedger` 记账口径见 `docs/plan/DSH-全局平衡与测试清单-20261210.md` §7「计费」。
+**安全**：官方建议对外服务开启安全校验参数——本批只登记开关，未改请求侧参数（如实标注为未做项）。
 
 ## 模型标签成本（LABEL_PRODUCER_ENABLED）
 
