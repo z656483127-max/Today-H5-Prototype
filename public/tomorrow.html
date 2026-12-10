@@ -11587,7 +11587,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
     var mi = memoryIntent(text);
-    if(mi){ return doMemoryIntent(mi, text); }
+    if(mi){ return doMemoryIntent(mi, text, userWrap); }
     /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
     var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
     return (qaAnswer ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
@@ -11716,8 +11716,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     btn.addEventListener("click", function(){ if(streaming){ return; } btn.remove(); serverRespond(text, turnId); });
     wrap.appendChild(btn);
   }
-  function doMemoryIntent(mi, said){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; /* DSH 审计⑥：指令轮由服务端落进会话账本 */
-    var b = botBubble();
+  function doMemoryIntent(mi, said, userWrap){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; if(cmdTurn && userWrap){ userWrap.setAttribute("data-mid", "user-" + cmdTurn.turnId); } /* 12-10：本机气泡与服务端账本同 id，刷新后不重复显示 */ /* DSH 审计⑥：指令轮由服务端落进会话账本 */
+    var b = botBubble(cmdTurn ? "assistant-" + cmdTurn.turnId : undefined);
     if(mi.kind === "fact"){
       if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
       return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
@@ -12147,7 +12147,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       var d = result.data;
       if(!result.ok || !d || !d.run || !d.draft){ card._planBound = false; card.textContent = "草案暂时无法读取，请刷新重试"; return; }
       renderPlanCard({wrap:wrap,card:card,runId:runId,draft:d.draft,draftVersion:d.draftVersion,
-        status:planViewStatus(d.run.status),note:d.run.taskId ? "任务编号："+d.run.taskId : "",busy:false});
+        status:planViewStatus(d.run.status),note:d.run.taskId ? "已建成任务，在任务页能看到" : "" /* 12-10：不给用户看内部编号 */,busy:false});
     });
   }
   function renderPlanCard(st){

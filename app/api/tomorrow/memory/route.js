@@ -47,7 +47,7 @@ export async function POST(r){
   const fact = json && (json.fact || json.item);
   const dup = !!(json && json.duplicate);
   const receipt = dup ? '这条已经记过了：「' + String(body.text || '').slice(0, 200) + '」，没有重复添加。'
-    : '记下了：「' + String(body.text || '').slice(0, 200) + '」。已进记忆页，标了来源（你说的）' + (fact && fact.version ? '，版本 v' + fact.version : '') + '。';
+    : '好，记下了：「' + String(body.text || '').slice(0, 200) + '」。'; // 12-10：不对用户说版本号/来源标注这类系统话（记忆页里点开能看来源）
   const recorded = recordCommandTurn(session.actor, body.turn, receipt);
   return NextResponse.json({ ...json, turnRecorded: !!(recorded && recorded.ok) }, { status: res.status });
 }
