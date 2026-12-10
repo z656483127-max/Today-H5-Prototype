@@ -1333,6 +1333,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TASK_OFFICIAL_FETCH",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "后台任务读链接先走 DeepSeek 官方 Fetch（POST /v1/tools/fetch，5 元/1000 次成功请求，进 usageLedger），失败/只给验证壳时回落自写直连；=0 完全回到自写直连。2026-12-10 cc 复审第七节 P0（卡片「后台查到」原文命中率）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TCK_SPEC",
       "category": "feature-flag",
       "default": "v3",

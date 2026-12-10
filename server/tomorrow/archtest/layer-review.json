@@ -1508,14 +1508,14 @@
     "file": "server/tomorrow/agentTasks/executor.js",
     "layer": 3,
     "responsibility": "任务执行者执行循环：角色 task_agent 带只读工具循环、步数上限、来源只留真实拿到的网址",
-    "evidenceLine": 94,
+    "evidenceLine": 95,
     "evidence": "export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS, resume = null, onPhase = null } = {}) {"
   },
   {
     "file": "server/tomorrow/agentTasks/tools.js",
     "layer": 2,
     "responsibility": "任务执行者工具箱：联网搜索/读网页/只读记忆/交卷的声明与默认实现，无写工具",
-    "evidenceLine": 10,
+    "evidenceLine": 12,
     "evidence": "export const EXECUTOR_TOOLS = Object.freeze(["
   },
   {

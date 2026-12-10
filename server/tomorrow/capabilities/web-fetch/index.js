@@ -1,45 +1,20 @@
 // capabilities/web-fetch —— 读网页正文（cc 2026-12-08，AGENT-ROLES §9 任务执行者的 web_fetch）【L1】
-// 只读公开网页：http/https；拒绝本机/内网/保留地址（SSRF）——字面 IP 直接判，域名先解析再判，每一跳重定向都重判；
+// 只读公开网页：http/https；拒绝本机/内网/保留地址（SSRF）——判定在 guard.js（官方 Fetch 与自写直连共用）。
 // 解析失败 = 显式失败（不放行）。15 秒超时、最多读 1.5MB、最多 3 次重定向；HTML 去标签成纯文本，截 6000 字。
+//
+// 2026-12-10（cc 复审第七节 P0）：后台任务读链接改「官方 Fetch 优先，自写直连兜底」——
+//   fetchPage() 先走 DeepSeek 官方 POST /v1/tools/fetch（official.js；我们这台机器的直连限制不再是瓶颈），
+//   官方失败（403/404/402/429/超时/没给正文）或只给回验证壳时再回落本文件的 webFetch()（保留原行为，零改动）。
+//   开关 TOMORROW_TASK_OFFICIAL_FETCH=0 完全回到自写直连；官方成功按次入 usageLedger。
 // 红线：失败显式（ok:false + code），不编造内容；只返回真实抓到的文字。
-import dns from 'node:dns/promises';
-import net from 'node:net';
+import { checkTarget, fail, isPrivateAddress } from './guard.js';
+import { officialFetchEnabled, officialFetchKey, officialWebFetch, looksLikeBlockPage } from './official.js';
+
+export { checkTarget, isPrivateAddress };
 
 export const WEB_FETCH_LIMITS = Object.freeze({ TIMEOUT_MS: 15000, MAX_BYTES: 1.5 * 1024 * 1024, MAX_CHARS: 6000, MAX_REDIRECTS: 3 });
-
-const fail = (code, message) => ({ ok: false, code, message });
-
-// 私有/保留地址（v4 + v6，含 v4 映射的 v6）
-export function isPrivateAddress(ip) {
-  const v = String(ip || '').toLowerCase().replace(/^\[|\]$/g, '');
-  const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return isPrivateAddress(mapped[1]);
-  if (net.isIPv4(v)) {
-    const [a, b] = v.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
-  }
-  if (net.isIPv6(v)) {
-    return v === '::' || v === '::1' || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || /^ff/.test(v) || /^64:ff9b:/.test(v) || /^2001:db8:/.test(v);
-  }
-  return true; // 认不出的一律当不安全
-}
-
-// 判一个 URL 能不能抓：返回 {ok:true, url} 或失败
-export async function checkTarget(raw, { lookup = (h) => dns.lookup(h, { all: true }) } = {}) {
-  let u;
-  try { u = new URL(String(raw || '').trim()); } catch { return fail('fetch.invalid_url', '网址不合法'); }
-  if (!['http:', 'https:'].includes(u.protocol)) return fail('fetch.blocked', '只能读 http/https 网页');
-  if (u.username || u.password) return fail('fetch.blocked', '网址不能带账号密码');
-  const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  if (!host || host === 'localhost' || /\.(localhost|local|internal|lan|home|corp)$/.test(host)) return fail('fetch.blocked', '不能读本机或内网地址');
-  if (net.isIP(host)) return isPrivateAddress(host) ? fail('fetch.blocked', '不能读本机或内网地址') : { ok: true, url: u };
-  let addrs;
-  try { addrs = await lookup(host); } catch { return fail('fetch.unresolvable', '域名解析失败'); }
-  const list = (Array.isArray(addrs) ? addrs : [addrs]).map((a) => (typeof a === 'string' ? a : a && a.address)).filter(Boolean);
-  if (!list.length || list.some(isPrivateAddress)) return fail('fetch.blocked', '不能读本机或内网地址');
-  return { ok: true, url: u };
-}
+// 原文命中门槛：少于 40 字、或命中验证/拦截页特征，都只算「读到了壳」——上层据此决定是否回落
+export const FETCH_PAGE_LIMITS = Object.freeze({ MIN_GOOD_CHARS: 40 });
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const decodeEntities = (t) => t.replace(/&(#\d+|#x[0-9a-f]+|\w+);/gi, (m, e) => {
@@ -76,7 +51,7 @@ async function readCapped(res, maxBytes) {
   return { buf: Buffer.concat(chunks).subarray(0, maxBytes), truncated };
 }
 
-/** 读一个网页：{ok, url(最终), title, text, truncated} 或 {ok:false, code, message} */
+/** 读一个网页（自写直连）：{ok, url(最终), title, text, truncated} 或 {ok:false, code, message} */
 // 按响应头 / <meta charset> 定编码（国内站常见 gbk/gb2312），认不出的回落 utf-8
 export function decodeBody(buf, type = '') {
   const head = new TextDecoder('latin1').decode(buf.subarray(0, 2048));
@@ -116,4 +91,42 @@ export async function webFetch({ url, signal, fetchImpl = fetch, lookup, maxChar
     if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) return fail('fetch.timeout', '网页读取超时');
     return fail('fetch.failed', '网页读取失败：' + String((e && e.message) || e).slice(0, 120));
   }
+}
+
+// 读到的东西值几分：0 = 没读到；1 = 只读到壳（太短/验证页）；2 = 读到原文（可交模型当依据）
+function quality(r) {
+  if (!r || r.ok === false) return 0;
+  const text = String(r.text || '');
+  if (text.length < FETCH_PAGE_LIMITS.MIN_GOOD_CHARS || r.weak || looksLikeBlockPage(text)) return 1;
+  return 2;
+}
+
+/**
+ * 后台任务读链接（2026-12-10 P0）：官方 Fetch 优先，自写直连兜底；两边都只给壳时把最长的一份标 weak 交出去。
+ * 返回统一形状：{ ok:true, url, title, text, truncated, provider:'deepseek'|'local', fallback, official, weak? }
+ *             或 { ok:false, code, message, official }（自写直连的失败原因最贴近可解释口径，优先透出它）。
+ * deps 可注入（official/local/lookup）：测试不碰网络。计费不在本层（L1 不写账本），调用方按 provider/requests 记账。
+ */
+export async function fetchPage({ url, signal, env = process.env, official = null, local = null, lookup } = {}) {
+  const localFetch = local || ((o) => webFetch(o));
+  const useOfficial = officialFetchEnabled(env) && !!officialFetchKey(env);
+  const shared = { url, signal, ...(lookup ? { lookup } : {}) };
+  let face = null;
+  let reason = useOfficial ? 'fetch.failed' : 'disabled';
+  if (useOfficial) {
+    try { face = await (official || officialWebFetch)({ ...shared, env }); } catch (e) { face = fail('fetch.failed', String((e && e.message) || e)); }
+    if (signal && signal.aborted) return fail('cancelled', '已取消');
+    if (quality(face) === 2) return { ...(face.provider ? face : { ...face, provider: 'deepseek' }), fallback: false };
+    reason = face && face.ok ? 'weak' : String((face && face.code) || 'fetch.failed');
+  }
+  let near = null;
+  try { near = await localFetch(shared); } catch (e) { near = fail('fetch.failed', String((e && e.message) || e)); }
+  if (signal && signal.aborted) return fail('cancelled', '已取消');
+  if (quality(near) === 2) return { ...near, provider: 'local', fallback: useOfficial, official: reason };
+  // 两边都不理想：优先给出更长的一份真实文字（标 weak，渲染时提醒模型「可能是验证/拦截页，别当原文用」）
+  const faceOk = !!(face && face.ok);
+  const nearOk = !!(near && near.ok);
+  if (faceOk && (!nearOk || String(face.text || '').length >= String(near.text || '').length)) return { ...face, provider: face.provider || 'deepseek', fallback: false, weak: true };
+  if (nearOk) return { ...near, provider: 'local', fallback: useOfficial, official: reason, weak: true };
+  return { ...(near || {}), ok: false, code: (near && near.code) || 'fetch.failed', message: (near && near.message) || '网页读取失败', official: reason };
 }
