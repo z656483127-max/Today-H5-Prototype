@@ -151,6 +151,9 @@ additions.set('server/tomorrow/runtime/registry.js', 3); // 底座第一期：�
 additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现有能力登记（引用 lib/tools 与后台执行者工具定义）
 additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
 additions.set('server/tomorrow/replyStyle.js', 3); // 反馈学习层第三步：回复风格口味（纯函数，被 L3 chat/context 读）
+additions.set('server/tomorrow/evalInbox.js', 3); // 失败样本回流候选箱（L3 存储）
+additions.set('server/tomorrow/interruptBudget.js', 3); // 统一打扰预算（纯函数）
+additions.set('server/tomorrow/memory/freshness.js', 'shared-contract'); // 记忆时效（纯函数）
 additions.set('server/tomorrow/application/exportExtras.js', 4); // 数据地图：导出补全（人格/问答/日历/例程/语音笔记/反馈/别再提）
 additions.set('server/tomorrow/memory/mergeCandidates.js', 'shared-contract'); // 记忆整理第二层：挑相似对、拼提示、解析（纯函数）
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储

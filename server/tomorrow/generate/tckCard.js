@@ -775,11 +775,13 @@ export async function starterCard({ id = 'card.tck.starter', build = buildTckb, 
  * 禁忌同时交给写卡（prompt 规则 + 打包前字面核对），防止混在可用素材里的禁忌内容在写卡阶段漏出。
  * @returns {{ ok:true, topicBasis, topics, cards:[{topic, ok, hash?, manifest?, zip?, basis?, errors?}], ms }}
  */
-export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], trail = [], tastes = null, today = null, slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal, deadlineAt = null } = {}) {
+export async function generateTckCards({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], trail = [], tastes = null, maxCards = null, today = null, slot = null, nowText, llm, topicLlm, selectTopics, dispatchFor = null, idFor = (t, i) => 'card.' + i, nodePaths, signal, deadlineAt = null } = {}) {
   const t0 = Date.now();
   if (typeof selectTopics !== 'function') throw new Error('selectTopics 必须由调用方注入（经读取模型 readModels/tckGeneration）');
   const sel = await selectTopics({ facts, feedItems, taboos, avoid, pins, recent, tastes, slot, nowText, llm: topicLlm || llm, dispatchFor, signal, deadlineAt });
   const allowed = Array.isArray(sel.gatedFacts) ? sel.gatedFacts : facts; // 只用过闸素材写卡
+  // 统一打扰预算：他嫌打扰时每批少写几张（常驻主题与到期任务排在前面，先留它们）
+  if (Number.isInteger(maxCards) && maxCards > 0 && sel.topics.length > maxCards) sel.topics = [...sel.topics].sort((a, b) => (b.pinned ? 2 : b.taskId ? 1 : 0) - (a.pinned ? 2 : a.taskId ? 1 : 0)).slice(0, maxCards);
   for (const t of sel.topics) { const s = seriesOf(t, trail, today); if (s) t.series = s; } // 卡片连续：同主题前几天出过卡 → 第 N 天
   const cards = await Promise.all(sel.topics.map(async (topic, i) => {
     const r = await writeTckCard({ topic, facts: allowed, taboos, id: idFor(topic, i), nowText, llm, dispatchFor: dispatchFor ? (ph) => dispatchFor('card' + i + ':' + ph.split(':')[1]) : null, signal, deadlineAt, nodePaths });

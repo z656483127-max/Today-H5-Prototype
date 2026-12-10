@@ -242,6 +242,12 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 /* 后台任务「停下」 */
 .v4-ag-stop{margin-left:auto;flex:none;border:0;background:transparent;color:var(--color-ink-2);font:inherit;font-size:13px;min-height:32px;padding:0 6px}
 .v4-file.gone{opacity:.7}
+/* 情境引导（12-10）：输入框上方一行提示，只出一次，12 秒自动收起 */
+.v4-tip-bar{display:flex;align-items:center;gap:10px;margin:0 2px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--color-fill,#F2F2F7);font-size:13px;color:var(--color-ink,#111)}
+.v4-tip-bar span{flex:1;min-width:0}
+.v4-tip-bar button{flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:var(--color-surface,#fff);font-size:13px;color:var(--color-ink-2)}
+html[data-effective="dark"] .v4-tip-bar{background:#1C1C1E;color:#fff}
+html[data-effective="dark"] .v4-tip-bar button{background:#2C2C2E;color:#fff}
 /* 「这次聊天不记」（12-10）：输入框上方一行灰底提示，开着时才显示 */
 .v4-nomem-bar{display:flex;align-items:center;gap:10px;margin:0 2px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--color-fill,#F2F2F7);font-size:13px;color:var(--color-ink-2)}
 .v4-nomem-bar[hidden]{display:none}

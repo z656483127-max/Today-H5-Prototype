@@ -446,6 +446,21 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       return { ok: true, items };
     },
 
+    // 统一打扰预算用（12-10）：近 N 天他看到过几张卡、划掉几张（看到 = seenAt 或有任何反馈）
+    seenStats({ ownerId, days = 14 } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const cutoff = nowMs() - days * 86400e3;
+      let shown = 0, dismissed = 0;
+      for (const r of state.records) {
+        if (r.ownerId !== ownerId || Date.parse(r.createdAt) < cutoff || !r.batchId) continue;
+        if (!r.seenAt && !r.feedback) continue;
+        shown += 1; if (r.feedback?.action === 'dismiss') dismissed += 1;
+      }
+      return { ok: true, shown, dismissed };
+    },
+
     // 口味画像（12-10 反馈学习层第一步）：近 N 天他对哪类卡（kind：没办完/答应过/重复/有变化/在琢磨）、哪种版式（shape）
     // 反应好 / 不看。正向 = 点开、有用、办完；负向 = 不想看；看到了却什么都没做 = 弱负向。每组至少 3 张才算数（样本少不下结论）。
     tasteProfile({ ownerId, days = 30, minShown = 3 } = {}) {

@@ -1,5 +1,6 @@
 import { readFeedbackTask } from '../../store/feedbackTask.js';
 import { defaultFeedbackStore, pickFeedbackAxes } from '../feedback.js';
+import { addEvalCandidate } from '../evalInbox.js';
 import { recordFeedbackSaved } from '../../store/eventCommands.js';
 import { retireFeedbackProjection } from '../../store/eventJournal.js';
 
@@ -42,6 +43,8 @@ export function saveFeedback(actor, body, feedbackId) {
     qualityTags: body.qualityTags, qualityTopic, emoji: body.emoji, reactionCode: body.reactionCode,
     conversationId: body.conversationId, by: body.by, comment: body.comment, ...pickFeedbackAxes(body),
   }, { project: recordFeedbackSaved, quality: body.quality });
+  // 失败样本回流：给回复点了「不对」→ 进评测候选箱（只记消息编号与原因；他说的话由人工审时按编号回查）
+  if (r && r.ok && body.kind === 'rating' && body.rating === 'down' && body.msgId) addEvalCandidate({ actor, kind: 'rating_down', msgId: String(body.msgId), reasons: body.reasons });
   if (!r.ok) {
     const status = r.code === 'conflict' ? 409 : r.code === 'storage_error' ? 503 : 400;
     const code = status === 409 ? 'demo.conflict' : status === 503 ? 'store.unavailable' : 'demo.invalid_input';

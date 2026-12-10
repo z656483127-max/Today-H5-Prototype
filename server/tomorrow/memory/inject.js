@@ -5,6 +5,7 @@
 //         ③ 预算硬闸：动态段 ≤ 3500 字、索引 ≤ 40 行、单行 ≤ 50 字
 //         ④ 不静默省略：截断必须上报 indexOmitted/truncated
 import { subjectOf, certaintyOf, tierOf, residentOf } from './tier.js';
+import { freshnessMark } from './freshness.js';
 
 const RESIDENT_ABOUT_YOU_LIMIT = 12;   // 常驻「关于你」条数上限
 const RESIDENT_AGENT_LIMIT = 8;        // 常驻「关于 AI 自己」条数上限
@@ -34,7 +35,7 @@ function certMark(f) {
 // 常驻「关于你」条目（身份/偏好/称呼/禁忌主题名）
 function aboutYouLine(f) {
   if (f.type === 'taboo') return '- 别再提：' + clip(f.theme || f.text, 20);
-  return '- ' + clip(f.text, 40);
+  return '- ' + clip(f.text, 40) + freshnessMark(f); // 记忆时效：进行中的事说过太久 / 日子已过 → 标出来，别当现状
 }
 function agentLine(f) { return '- ' + clip(f.text, 40); }
 function toolsLine(f) { return '- ' + clip(f.text, 30); }
@@ -48,7 +49,7 @@ function indexLine(f) {
   const d = f.createdAt ? String(f.createdAt).slice(0, 10) : '';
   let line = '- ';
   if (key) line += '[' + clip(key, 12) + '] ';
-  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f);
+  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f) + freshnessMark(f);
   return clip(line, INDEX_LINE_MAX_CHARS);
 }
 
