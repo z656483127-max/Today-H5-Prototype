@@ -569,7 +569,7 @@
     <div class="metrics-head">
       <div>
         <h2 class="card-title">内测看数</h2>
-        <p class="card-desc">按「账号 × 日期」看数（默认近 7 天，只读）。点「原话」看反馈原文，点运行编号看这次运行的逐步明细。</p>
+        <p class="card-desc">按「账号 × 日期」看数（默认近 7 天，只读）。「花费 / 有效互动」= 当天总花费 ÷ 用户实际用到的产出次数，口径见下方说明。点「原话」看反馈原文，点运行编号看这次运行的逐步明细。</p>
       </div>
       <div class="metrics-controls">
         <label for="metricsFrom">从</label>
@@ -600,6 +600,7 @@
             <th scope="col">说做了没做</th>
             <th scope="col">工具调用</th>
             <th scope="col">花费</th>
+            <th scope="col" title="当天总花费 ÷ 用户实际用到的产出次数；同一对象同一天只算 1 次">花费 / 有效互动</th>
             <th scope="col">记忆（直写/待确认/敏感）</th>
             <th scope="col">反馈（卡/赞踩/时机）</th>
             <th scope="col">原话</th>
@@ -828,6 +829,28 @@ function metricsMoney(value) {
   return '¥' + String(Math.round(value * 100000) / 100000);
 }
 
+// 每次有效互动的单价：保留 4 位小数（如 ¥0.0019），精确值仍有 6 位在接口 JSON 里。
+function metricsRate(value) {
+  if (value === null || value === undefined) { return '—'; }
+  if (value === 0) { return '¥0'; }
+  return '¥' + String(Math.round(value * 10000) / 10000);
+}
+
+const METRICS_EFFECTIVE_KINDS = [
+  ['turns', '对话'], ['cards', '卡'], ['tasks', '任务'], ['files', '文件'], ['memory', '记忆']
+];
+function metricsEffectiveDetail(kinds) {
+  return METRICS_EFFECTIVE_KINDS.map(function (pair) {
+    const value = kinds ? kinds[pair[0]] : null;
+    return pair[1] + ' ' + (value === null || value === undefined ? '—' : value);
+  }).join(' · ');
+}
+function metricsEffectiveMissing(kinds) {
+  return METRICS_EFFECTIVE_KINDS.filter(function (pair) {
+    return kinds && kinds[pair[0]] === null;
+  }).map(function (pair) { return pair[1]; });
+}
+
 function metricsCell(lines) {
   const td = document.createElement('td');
   const stack = el('div', 'm-stack');
@@ -861,6 +884,7 @@ function metricsRowEmpty(row) {
   const cost = row.cost || {};
   const memory = row.memory || {};
   const feedback = row.feedback || {};
+  const effective = row.effective || {};
   return (Number(cards.batches) || 0) === 0
     && (Number(cards.cards) || 0) === 0
     && (Number(row.turns) || 0) === 0
@@ -868,6 +892,7 @@ function metricsRowEmpty(row) {
     && (Number(memory.direct) || 0) === 0
     && (Number(memory.pending) || 0) === 0
     && (Number(feedback.total) || 0) === 0
+    && (Number(effective.total) || 0) === 0
     && (!Array.isArray(row.capabilities) || row.capabilities.length === 0)
     && (!Array.isArray(row.runs) || row.runs.length === 0);
 }
@@ -914,6 +939,27 @@ function renderMetrics() {
     } else {
       const kindBits = Object.keys(cost.byKind || {}).map(function (k) { return k + ' ' + cost.byKind[k].n; });
       tr.appendChild(metricsCell([metricsMoney(cost.yuan), { text: kindBits.join(' · ') || '无用量', cls: 'm-sub', title: notes.cost || '' }]));
+    }
+    // 花费 / 有效互动 = ¥X / N 次 = ¥/次；任一部分读不到或 N=0 时显示 —（不编数）。
+    const effective = row.effective;
+    if (!effective || effective.total === null) {
+      const missing = metricsEffectiveMissing(effective && effective.byKind);
+      tr.appendChild(metricsCell({
+        text: '—',
+        cls: 'm-dim',
+        title: missing.length ? ('读不到：' + missing.join('/') + '（不拿残缺分母算钱）') : (notes.effectiveMissing || '有效互动口径见说明')
+      }));
+    } else {
+      const total = Number(effective.total) || 0;
+      const costText = cost ? metricsMoney(cost.yuan) : '花费 —';
+      const lines = [costText + ' / ' + total + ' 次'];
+      if (total === 0) {
+        lines.push({ text: '= —（当天没有有效互动）', cls: 'm-dim' });
+      } else {
+        lines.push({ text: '= ' + metricsRate(effective.costPer) + '/次' });
+      }
+      lines.push({ text: metricsEffectiveDetail(effective.byKind), cls: 'm-sub', title: notes.effective || '' });
+      tr.appendChild(metricsCell(lines));
     }
     const memory = row.memory;
     tr.appendChild(metricsCell(memory
