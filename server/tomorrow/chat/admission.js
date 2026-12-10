@@ -17,7 +17,7 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
-import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE } from '../memory/autoCommit.js';
+import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -320,6 +320,8 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
       const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(fresh, text)) : { commit: [], pending: fresh };
       const committed = commit.length ? commitStated(actor, commit) : [];
+      // 记忆整理：刚写进来的和旧条目说的是同一件事 → 合并成一条（确定性、零模型调用；失效不删除，记忆页可撤回）
+      if (committed.length && process.env.TOMORROW_MEMORY_MERGE !== '0') { try { createMemoryStore().mergeDuplicates(actor, { oneOff: ONE_OFF_REQUEST }); } catch { /* 整理失败不影响写入 */ } }
       if (pending.length) {
         const saved = addPending(actor, pending, { originText: text });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);

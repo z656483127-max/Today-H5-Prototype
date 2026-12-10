@@ -77,6 +77,7 @@
     "server/tomorrow/chat-artifacts-route.test.mjs",
     "server/tomorrow/runtime-registry.test.mjs",
     "server/tomorrow/reply-style.test.mjs",
+    "server/tomorrow/memory-merge.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",
@@ -857,6 +858,7 @@
     "server/tomorrow/memory-gloss.test.mjs": "5609b271fde4ddda880433ddffa4d97d3e72fbaab421f435be69ebdc9611c12e",
     "server/tomorrow/memory-inline.test.mjs": "ea4ac97c3ca6cd68553a79712651c3fb29b4229aa189a379721991a5088bef72",
     "server/tomorrow/memory-maintenance.test.mjs": "fb60c24d44dc800029cbb60a72e2c554391648ba4a2fcd267001f681b8a6e64b",
+    "server/tomorrow/memory-merge.test.mjs": "37dd2b99323d878c3f6fe872a2302f8ac4ff839fca30cd46a498a1f833cc59ab",
     "server/tomorrow/memory-outdated-limit.test.mjs": "bd0e2ceb6d6c3945a1edefb14aabb2f9efd2a7031899e41f80bdefa9cb3c3945",
     "server/tomorrow/memory-search-tool.test.mjs": "b8c56d2139819723f8645df8aa08782447dcdf50899f70d3a0162c978e573299",
     "server/tomorrow/memory-steward.test.mjs": "6693c8552844d950a54e4a8d1b43a0d27f4f8e78e745de8ce7bc697f47736ea2",
@@ -1011,7 +1013,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4056,
+  "cases": 4064,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

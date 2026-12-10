@@ -826,12 +826,50 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, superseded: done };
       }, actor);
     },
+    // 记忆整理（cc 2026-12-10）：同一件事被记成好几条（「计划带爸妈去杭州泡温泉」×3）→ 留信息最全的一条，其余失效不删除
+    // （supersededBy='merge'，记忆页「已过时」能看到并「还是旧的对」撤回）。确定性规则、零模型调用：
+    // 只比本人、全局、仍生效、普通事实；用户改过的（version>1）和他确认过的优先留；文字两两的二元组相似度 ≥ threshold 才算同一件事。
+    mergeDuplicates(actor, { threshold = 0.6, at, oneOff = null } = {}) {
+      if (!validActor(actor)) return { ok: true, merged: [] };
+      const norm = (t) => String(t || '').replace(/^用户(的)?|^我(的)?/, '').replace(/[，。、；：！？,.;:!?\s（）()「」"'“”]/g, '').replace(/[了的呢吧啊]/g, '');
+      const grams = (t) => { const s = norm(t); const g = new Set(); for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2)); return g; };
+      const sim = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
+      return transaction(s => {
+        const stamp = Number.isFinite(at) ? at : now();
+        const pool = s.facts.filter(f => f.actor === actor && active(f, stamp) && (f.type || 'fact') === 'fact' && f.scope === 'global'
+          && (f.subject || 'self') === 'self' && f.certainty !== 'denied' && !isNightlyInference(f));
+        const rank = (f) => [Number(f.version || 1) > 1 ? 1 : 0, f.certainty === 'confirmed' ? 1 : 0, norm(f.text).length, Number(f.updatedAt || f.createdAt || 0)];
+        const better = (a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+        const gone = new Set(); const done = [];
+        // 早先误记进来的一次性请求/任务进度（oneOff 由调用方给规则，见 autoCommit.ONE_OFF_REQUEST）：同样失效不删除、可撤回
+        if (oneOff instanceof RegExp) for (const f of pool) {
+          if (Number(f.version || 1) > 1 || !oneOff.test(String(f.text || ''))) continue;
+          f.expiresAt = stamp; f.supersededBy = 'merge';
+          f.supersededNote = { text: '', at: stamp, reason: '这是让我做的一次性的事（或任务进度），不算关于你的长期记忆；任务和文件那边有记录' };
+          gone.add(f.factId); done.push({ dropped: f.factId, kept: null });
+        }
+        const g = new Map(pool.map(f => [f.factId, grams(f.text)]));
+        for (let i = 0; i < pool.length; i++) {
+          for (let j = i + 1; j < pool.length; j++) {
+            const a = pool[i], b = pool[j];
+            if (gone.has(a.factId) || gone.has(b.factId)) continue;
+            if (sim(g.get(a.factId), g.get(b.factId)) < threshold) continue;
+            const [keep, drop] = better(a, b) ? [a, b] : [b, a];
+            if (Number(drop.version || 1) > 1) continue; // 他亲手改过的不合并掉
+            drop.expiresAt = stamp; drop.supersededBy = 'merge';
+            drop.supersededNote = { text: String(keep.text).slice(0, 200), at: stamp, reason: '和「' + String(keep.text).slice(0, 40) + '」是同一件事，合并成一条' };
+            gone.add(drop.factId); done.push({ dropped: drop.factId, kept: keep.factId });
+          }
+        }
+        return { ok: true, merged: done };
+      }, actor);
+    },
     // 记忆页「已过时」（cc 2026-12-08，M1 配套）：被新说法取代的事实 + 依据（哪天、哪句话）。只读，最近的在前。
     listSuperseded(actor, { limit = 30 } = {}) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       try {
         const t = now();
-        const items = read().facts.filter(f => f.actor === actor && f.supersededBy === 'statement' && f.expiresAt != null && f.expiresAt <= t)
+        const items = read().facts.filter(f => f.actor === actor && (f.supersededBy === 'statement' || f.supersededBy === 'merge') && f.expiresAt != null && f.expiresAt <= t)
           .sort((x, y) => y.expiresAt - x.expiresAt).slice(0, limit)
           .map(f => ({ factId: f.factId, text: f.text, version: f.version, supersededAt: f.expiresAt, by: f.supersededNote || null }));
         return { ok: true, items };
@@ -842,7 +880,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       return transaction(s => {
         const f = s.facts.find(x => x.factId === factId && x.actor === actor);
-        if (!f || f.supersededBy !== 'statement') return fail('not_found', 'fact not found');
+        if (!f || (f.supersededBy !== 'statement' && f.supersededBy !== 'merge')) return fail('not_found', 'fact not found');
         f.expiresAt = null; delete f.supersededBy; f.restoredNote = { at: now(), from: f.supersededNote || null }; delete f.supersededNote;
         return { ok: true, factId };
       }, actor);
