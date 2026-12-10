@@ -325,6 +325,8 @@
     "server/tomorrow/feedbackDecision.test.mjs",
     "server/tomorrow/feedbackShadow.test.mjs",
     "server/tomorrow/five-blocks.integration.test.mjs",
+    "server/tomorrow/flag-governance.test.mjs",
+    "server/tomorrow/flag-rollout.test.mjs",
     "server/tomorrow/fourSelf.test.mjs",
     "server/tomorrow/frozenRun.test.mjs",
     "server/tomorrow/g10-concurrency.test.mjs",

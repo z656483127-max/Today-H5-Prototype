@@ -15,13 +15,16 @@ import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
 import { createMessageStore } from '../messageStore.js';
 import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
 import { readAgentTaskBudget } from '../budget/agentTaskBudget.js';
+// G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开）；不配 TOMORROW_FLAG_ROLLOUT 时行为逐字不变
+import { flagEnabled } from '../contracts/flagRollout.js';
 
 // 检查员（A4，只记录）：开关 TOMORROW_VERIFIER=1 时，成功的后台任务交卷后抽查一次报告有没有依据
 export const verifierEnabled = (env = process.env) => env.TOMORROW_VERIFIER === '1';
 
 export const AGENT_TASK_TIMEOUT_MS = 10 * 60 * 1000;
 export const AGENT_TASK_STATUS_LABEL = Object.freeze({ queued: '排队中', planning: '在想怎么做', running: '进行中', pending_user_answer: '等你回答', succeeded: '已完成', failed: '失败', cancelled: '已停止' });
-export const agentTasksEnabled = (env = process.env) => env.TOMORROW_AGENT_TASKS === '1';
+// actor 可选：带身份时按账号灰度（白名单），不带时沿用原 env 语义（如 app/api/chat/route.js 的入口判定）
+export const agentTasksEnabled = (env = process.env, actor = null) => flagEnabled('TOMORROW_AGENT_TASKS', { env, actor });
 
 const controllers = new Map(); // actor|taskId → AbortController（本进程在跑的任务）
 const ctlKey = (actor, taskId) => actor + '|' + taskId;
@@ -166,7 +169,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
   return {
     enabled: () => agentTasksEnabled(env),
     create({ actor, conversationId = 'main', name, kind = 'generic', brief } = {}) {
-      if (!agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
+      if (!agentTasksEnabled(env, actor)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       sweep(actor);
       const created = store.create({ actor, conversationId, name, kind, brief });
       if (!created.ok) return created;
@@ -189,7 +192,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       const found = resolve(actor, { taskId, name });
       if (!found.ok) return found;
       // 开关关了就先拒（不留一条接不上的回答；交叉验证抓到）
-      if (WAITING_STATUSES.includes(found.task.status) && !agentTasksEnabled(env)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
+      if (WAITING_STATUSES.includes(found.task.status) && !agentTasksEnabled(env, actor)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       const added = store.appendInput({ actor, taskId: found.task.taskId, text });
       if (!added.ok) return added;
       // 以追加后的最新状态判（resolve 读的是快照：期间任务刚停下来问他，这条就是回答）

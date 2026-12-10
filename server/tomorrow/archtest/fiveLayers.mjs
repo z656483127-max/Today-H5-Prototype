@@ -380,6 +380,12 @@ additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 // application/chat(L4)→quality/precheck(L3)=1 相邻；开关 TOMORROW_QUALITY_V1 默认关——不新增跨级边。
 additions.set('server/tomorrow/quality/precheck.js', 3);    // 发出前 measure → 重写一次 → 再核 → 通过才发；失败回退
 
+// G4 治理（2026-12-11）：开关生命周期与按账号灰度都是纯策略（只读 env/registry 入参，零 I/O），
+// 同时被 L2/L3/L4 读（chat/admission、runtime/plan/detect、application/tasks、application/agentTasks），
+// 归 shared-contract 不产生任何跨级边（同 dueTime/conditionEngine 的处理）。
+additions.set('server/tomorrow/contracts/flagRollout.js', 'shared-contract');   // 三态读法：off/whitelist/on
+additions.set('server/tomorrow/contracts/flagGovernance.js', 'shared-contract'); // stage/owner/since/reviewBy 审计
+
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

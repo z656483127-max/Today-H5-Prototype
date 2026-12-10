@@ -20,6 +20,8 @@ import { untopicedFacts } from '../memory/topics.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
 import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
+// G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开），不在这里直接读 env
+import { flagEnabled } from '../contracts/flagRollout.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -219,8 +221,9 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   const labelFacts = steward ? unlabeledFacts(store, actor, at) : [];
   const reviews = steward ? store.slotSupersedesToReview(actor, { limit: MAX_REVIEWS_PER_CALL }) : [];
   // 记忆成熟度 #3：没归主题的条目顺带归类 + 判目标（TOMORROW_MEMORY_TOPICS=1，默认关）
+  // G4：读法走统一灰度口（白名单账号可单独开；不配 TOMORROW_FLAG_ROLLOUT 时等价于 env === '1'）
   let topicFacts = [];
-  if (steward && env.TOMORROW_MEMORY_TOPICS === '1') {
+  if (steward && flagEnabled('TOMORROW_MEMORY_TOPICS', { env, actor })) {
     try { const snap = store.profileSnapshot(actor); topicFacts = snap.ok ? untopicedFacts(snap.state.facts.filter((f) => (f.subject || 'self') === 'self'), { now: at }) : []; } catch { topicFacts = []; }
   }
   // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）

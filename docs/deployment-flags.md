@@ -234,3 +234,10 @@ TOMORROW_MEMORY_TOPICS=1
 3. `TOMORROW_CHAT_HANDOFF=1`（需 `TOMORROW_CHAT_TOOL_LOOP=1`）：显式 handoff；关注 `handoff` 与 `route.failed` 事件；**仍未开 = 等测评**——缺真机模型测评（多轮回填后交接是否按预期触发/不乱交），且重复工具副作用语义未验收（见交付记录 §批次2）。回滚=取消变量。
 4. `JUDGE_IMPORTANCE_V2`：**仍未开 = 等测评**——种子集自洽（42/42 vs 36/42）不等于懂用户；需新反例（非种子集）+ 隔离账号 A/B 后再显式开。
 5. `STORE_PROFILE`：**仍不开**——代码审计显示 `withStoreProfile` 产出的 `profile/profileConstraints` 目前**无消费方**（`decideFeed` 输出与关态逐字节等价，`store-feedback.test.mjs` 锁定），开=每次 feed 多一次画像读且无用户可见收益；等判断层接消费方后再开。
+
+## 开关治理（2026-12-11 G4）：生命周期 + 按账号灰度
+
+77 个功能开关的 stage / owner / since / reviewBy 已登记进 docs/env-registry.json；门禁见
+server/tomorrow/flag-governance.test.mjs 与 scripts/ops/flag-governance.mjs（ga 超 30 天未删代码、reviewBy 过期都会红）。
+按账号灰度用 TOMORROW_FLAG_ROLLOUT（off / whitelist / on 三态，读法统一在 server/tomorrow/contracts/flagRollout.js）；
+不配 = 沿用本文件与受管清单里的 env 语义，行为逐字不变。口径、内测白名单与运维操作见 docs/plan/开关治理-20261211.md。

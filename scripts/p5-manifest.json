@@ -295,6 +295,8 @@
     "server/tomorrow/feedbackDecision.test.mjs",
     "server/tomorrow/feedbackShadow.test.mjs",
     "server/tomorrow/five-blocks.integration.test.mjs",
+    "server/tomorrow/flag-governance.test.mjs",
+    "server/tomorrow/flag-rollout.test.mjs",
     "server/tomorrow/fourSelf.test.mjs",
     "server/tomorrow/frozenRun.test.mjs",
     "server/tomorrow/g10-concurrency.test.mjs",
@@ -802,6 +804,8 @@
     "server/tomorrow/feedbackDecision.test.mjs": "0786dc8b5eea4e5a2df2d6eba11b1c2fb3f10eae030a6eac91d50102edcc6607",
     "server/tomorrow/feedbackShadow.test.mjs": "a964613f0de11ae933faf43fe9c00d311ef0ec30ad4d94b81af013725bbc4b13",
     "server/tomorrow/five-blocks.integration.test.mjs": "1350f7ff6752b46f1dede6d321d9d9bf0f384a521fa9365f18fc5aa3ddf5af9d",
+    "server/tomorrow/flag-governance.test.mjs": "657b885aa0083a74943abd2f68b49b7630af725e0af59953e2e801e2f70e5472",
+    "server/tomorrow/flag-rollout.test.mjs": "e41bd726a052e7efe0b061f641baab1e00f039d95c524dedb4f612b8f2b9d64a",
     "server/tomorrow/fourSelf.test.mjs": "0087193a34f5f290ac95182e8244c9cab86ad02886b22270325072e515049ade",
     "server/tomorrow/freshness-budget.test.mjs": "9b324d801260dcc11c65ed879fe933819a5e4a09a0c21dd4f33b2cfd3bd8cd48",
     "server/tomorrow/frontend-wiring-p0.test.mjs": "04df7cc27ded73a9f28add6b6c3b6161999a3d2dc494a360e82ed6905a40f286",
@@ -1031,7 +1035,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4137,
+  "cases": 4158,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

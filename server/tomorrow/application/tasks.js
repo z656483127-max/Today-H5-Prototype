@@ -10,6 +10,8 @@ import { businessDayKey } from '../businessDay.js';
 import { resolveRelativeDays } from '../relativeDayNote.js';
 import { createMemoryStore } from '../memory.js';
 import { taskMatchesFact } from '../memory/taskLink.js';
+// G4 治理（2026-12-11）：按账号灰度的统一读法（全关/白名单/全开）
+import { flagEnabled } from '../contracts/flagRollout.js';
 
 export function listTasks(actor, limit) {
   return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
@@ -52,7 +54,7 @@ export async function changeTaskDisposition(actor, taskId, action, options = {})
 // 记忆成熟度 #2：任务完成/取消 → 同一件事的计划类记忆失效（可撤回）；恢复任务 → 复原。开关 TOMORROW_MEMORY_TASK_LINK=1（默认关）。
 // 记忆写失败不影响任务处置结果。
 export function linkTaskMemory(actor, task, action, { env = process.env, memory = null } = {}) {
-  if (env.TOMORROW_MEMORY_TASK_LINK !== '1' || !task || !task.id) return null;
+  if (!flagEnabled('TOMORROW_MEMORY_TASK_LINK', { env, actor }) || !task || !task.id) return null;
   try {
     const mem = memory || createMemoryStore();
     if (action === 'restore') return mem.unsettleByTask(actor, { taskId: task.id });

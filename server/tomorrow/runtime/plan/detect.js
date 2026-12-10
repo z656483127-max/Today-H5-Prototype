@@ -5,7 +5,13 @@
 //   · 只认底座里真实登记过的能力（runtime/catalog.js）——识别不了的动作不算，宁可不拆计划，也不乱拆；
 //   · 「不同动作」按动作种类去重（两个提醒算同一种动作，查天气 + 建提醒才算两件事）。
 // 本文件不读存储、不调模型、不写盘；开关默认关（TOMORROW_PLAN_V1=1 才生效），关 = 聊天主链一行都不走。
-export function planV1Enabled(env = process.env) { return env.TOMORROW_PLAN_V1 === '1'; }
+// G4 治理（2026-12-11）：开关读法统一走 contracts/flagRollout.js（三态：全关/白名单账号/全开）；
+// 不配 TOMORROW_FLAG_ROLLOUT 时仍等价于 env.TOMORROW_PLAN_V1 === '1'（行为逐字不变）。
+import { flagEnabled } from '../../contracts/flagRollout.js';
+
+export function planV1Enabled(env = process.env, actor = null) {
+  return flagEnabled('TOMORROW_PLAN_V1', { env, actor });
+}
 
 // 计划最多 5 步（C1 硬上限）：多出来的动作不拆，交给普通聊天路径。
 export const PLAN_MAX_STEPS = 5;
