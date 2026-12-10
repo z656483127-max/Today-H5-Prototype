@@ -1874,5 +1874,12 @@
     "responsibility": "记忆整理第二层：挑出说法不同、可能同义的记忆对（判过不是的不再问），拼进记忆维护调用让模型判同一件事与否，解析结果",
     "evidenceLine": 10,
     "evidence": "export function mergeCandidates(facts, { lo = 0.3, hi = 0.6, max = MERGE_PAIRS_PER_CALL } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/exportExtras.js",
+    "layer": 4,
+    "responsibility": "导出补全：人格设定、问答卡回答、日历、例程、语音笔记、反馈（原因/评论）、别再提规则；读不了整份失败（fail-closed）",
+    "evidenceLine": 17,
+    "evidence": "export function exportExtrasFor(actor, { env = process.env } = {}) {"
   }
 ]

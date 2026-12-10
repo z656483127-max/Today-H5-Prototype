@@ -108,6 +108,7 @@
     "server/tomorrow/runtime-registry.test.mjs",
     "server/tomorrow/reply-style.test.mjs",
     "server/tomorrow/memory-merge.test.mjs",
+    "server/tomorrow/data-map.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",

@@ -10,6 +10,11 @@ import { timingProfileOf, activityOf } from '../timingProfile.js';
 import { createMessageStore } from '../messageStore.js';
 import { businessTimeZone } from '../businessDay.js';
 
+// 导出用（数据地图，cc 2026-12-10）：他设的全部屏蔽/「别再提」规则（含已撤销）
+export function suppressionRulesFor(actor) {
+  return createSuppressionStore().list(actor, { includeRevoked: true }).rules || [];
+}
+
 function activeRules(actor) {
   return createSuppressionStore().list(actor, { includeRevoked: false }).rules;
 }
