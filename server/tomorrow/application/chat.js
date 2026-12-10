@@ -5,6 +5,7 @@ import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
 import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
 import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
+import { runPlannedTurn } from './planRuns.js'; // C 线 · 底座第三期：主控拆计划（TOMORROW_PLAN_V1 默认关）
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
@@ -65,7 +66,15 @@ export function beginChat(input, toolContext = null) {
     if (event === 'tool.result' && data && data.suite === true) recordSuiteUse({ actor: input.actor, name: 'ds_web_tools', ok: data.ok !== false });
     return emit(event, data);
   };
-  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, meter(emit), toolContext, input.thinking) };
+  return {
+    ok: true,
+    // C 线 · 底座第三期：复杂请求（≥2 个不同动作）先出计划并按步执行；开关关/简单请求时 runPlannedTurn 立刻返回 false，
+    // 下面这一行走原来的 runChat，聊天主链逐字不变（唯一接线点；计划本身全在 runtime/plan/** 与 application/planRuns.js）。
+    run: async (emit) => {
+      if (await runPlannedTurn({ input, turn, toolContext, emit: meter(emit), env: process.env })) return;
+      return runChat(turn, input.noTools, input.signal, meter(emit), toolContext, input.thinking);
+    },
+  };
 }
 
 async function admitMemory(turn, signal, emit) {

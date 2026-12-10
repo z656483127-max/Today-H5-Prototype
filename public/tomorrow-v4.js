@@ -1079,5 +1079,132 @@
       setTimeout(/today/.test(n.getAttribute('data-nav') || n.getAttribute('data-dnav') || n.getAttribute('data-tab')) ? diary : routines, 50);
     });
   }
+  /* ---------- C 线 · 底座第三期：计划只读展示（TOMORROW_PLAN_V1 默认关） ----------
+     服务端开计划时，复杂请求会先发 plan.created / plan.step / plan.done / plan.stopped（SSE）。
+     本文件不改 tomorrow.html（E 线独占、行数闸只剩 1 行）：只在 fetch 层复制 /api/chat 的响应流，
+     识别 plan.* 事件，在当轮助手气泡里画一个只读计划块（计划 / 每步状态 / 说「停」可停）。
+     纯展示：不点按钮、不发请求、不改正文（正文仍由 message.delta 决定）。 */
+  var planState = null;
+  function planStatusText(st) {
+    switch (st && st.status) {
+      case 'done': return '✅ 完成';
+      case 'failed': return '❌ 没做成';
+      case 'skipped': return '⏭ 没开始';
+      case 'stopped': return '⏸ 已停';
+      default: return '…进行中';
+    }
+  }
+  function planHost() {
+    var pending = document.querySelector('[data-chat-pending="1"]');
+    if (pending) return pending;
+    var nodes = document.querySelectorAll('[data-turn-id]');
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      if (/^assistant-/.test(nodes[i].getAttribute('data-mid') || '')) return nodes[i];
+    }
+    return null;
+  }
+  function renderPlanCard() {
+    if (!planState || !planState.plan) return;
+    var host = planHost(); if (!host) return;
+    var card = host.querySelector('[data-plan-card]');
+    if (!card) {
+      card = document.createElement('div');
+      card.setAttribute('data-plan-card', '1');
+      card.style.cssText = 'margin:0 0 8px;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:10px;font-size:12px;line-height:1.55;opacity:.95';
+      card.innerHTML = '<div data-plan-head style="font-weight:600;margin-bottom:4px"></div><ol data-plan-steps style="margin:0;padding-left:18px"></ol><div data-plan-foot style="margin-top:4px;opacity:.75"></div>';
+      var bubble = host.querySelector('.bubble') || host;
+      var textNode = bubble.querySelector('.txt');
+      bubble.insertBefore(card, textNode || null);
+    }
+    var plan = planState.plan;
+    var head = card.querySelector('[data-plan-head]');
+    head.textContent = '计划（' + plan.steps.length + ' 步）· 说「停」可停';
+    var list = card.querySelector('[data-plan-steps]');
+    list.innerHTML = '';
+    plan.steps.forEach(function (step) {
+      var li = document.createElement('li');
+      var result = planState.statuses[step.n] || null;
+      li.setAttribute('data-plan-step', String(step.n));
+      li.setAttribute('data-plan-status', (result && result.status) || 'pending');
+      li.textContent = step.action + ' — ' + planStatusText(result);
+      list.appendChild(li);
+    });
+    var foot = card.querySelector('[data-plan-foot]');
+    if (planState.foot) foot.textContent = planState.foot;
+  }
+  function handlePlanEvent(event, payload) {
+    if (event === 'plan.created' && payload && payload.plan && Array.isArray(payload.plan.steps)) {
+      if (!planState || planState.planId !== payload.plan.planId) planState = { planId: payload.plan.planId, plan: payload.plan, statuses: {}, foot: '' };
+      renderPlanCard();
+      return;
+    }
+    if (!planState || (payload && payload.planId && payload.planId !== planState.planId)) return;
+    if (event === 'plan.step' && payload) {
+      planState.statuses[payload.n] = { status: payload.status, preview: payload.preview || '' };
+      renderPlanCard();
+      return;
+    }
+    if (event === 'plan.done' && payload) {
+      (payload.steps || []).forEach(function (s) { planState.statuses[s.n] = s; });
+      planState.foot = payload.ok ? '全部步骤完成。' : '有的步骤没做成，已照实标出。';
+      renderPlanCard();
+      return;
+    }
+    if (event === 'plan.stopped') {
+      planState.foot = '已停：剩下的步骤不做了。';
+      Object.keys(planState.statuses).forEach(function (n) { if (planState.statuses[n].status !== 'done') planState.statuses[n] = { status: 'stopped' }; });
+      renderPlanCard();
+    }
+  }
+  function tapPlanStream(response) {
+    if (!response || !response.body || typeof response.body.getReader !== 'function') return;
+    var reader = response.body.getReader();
+    var decoder = new TextDecoder();
+    var buffer = '';
+    function parseFrames() {
+      buffer = buffer.replace(/\r\n/g, '\n');
+      var at;
+      while ((at = buffer.indexOf('\n\n')) >= 0) {
+        var raw = buffer.slice(0, at); buffer = buffer.slice(at + 2);
+        var name = '', data = '';
+        raw.split('\n').forEach(function (line) {
+          if (line.indexOf('event: ') === 0) name = line.slice(7).trim();
+          else if (line.indexOf('data: ') === 0) data += line.slice(6);
+        });
+        if (name.indexOf('plan.') !== 0) continue;
+        var payload = null;
+        try { payload = JSON.parse(data); } catch (e) { continue; }
+        try { handlePlanEvent(name, payload); } catch (e) { /* 只读展示失败不影响聊天 */ }
+      }
+    }
+    function pump() {
+      reader.read().then(function (chunk) {
+        if (chunk.done) return;
+        try { buffer += decoder.decode(chunk.value, { stream: true }); } catch (e) { return; }
+        parseFrames();
+        pump();
+      }).catch(function () { /* 流断开 */ });
+    }
+    pump();
+  }
+  function installPlanTap() {
+    if (typeof window === 'undefined' || typeof window.fetch !== 'function' || window.__tmPlanTap) return;
+    window.__tmPlanTap = true;
+    var nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var response = nativeFetch(input, init);
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var method = (init && init.method) || (input && input.method) || 'GET';
+        if (String(method).toUpperCase() === 'POST' && /\/api\/chat(?:[?#]|$)/.test(url) && response && typeof response.then === 'function') {
+          response.then(function (resp) {
+            try { if (resp && resp.body && typeof resp.clone === 'function') tapPlanStream(resp.clone()); } catch (e) { /* 复制流失败就只看正文 */ }
+          }).catch(function () { /* 请求失败交给原逻辑 */ });
+        }
+      } catch (e) { /* 包装失败不影响原 fetch */ }
+      return response;
+    };
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  installPlanTap();
 })();

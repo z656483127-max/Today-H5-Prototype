@@ -1207,6 +1207,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_PLAN_STORE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "计划运行状态 JSON（底座第三期，默认 <STORE_DATA_DIR>/plan-runs.json；只存计划骨架与每步状态，支持「继续」/「停」，每人 50 个、7 天，注销清除）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_PLAN_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "底座第三期（C 线，2026-12-10）：复杂请求（≥2 个不同动作）先出 ≤5 步计划并按步走统一入口 invoke；=1 才生效，默认关，关 = 聊天主链逐字不变（50 句回放口径）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_PROACTIVE_PATH",
       "category": "storage-path",
       "default": null,

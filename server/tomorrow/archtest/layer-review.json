@@ -1762,5 +1762,61 @@
     "responsibility": "运行追踪读口：管理员按账号列最近运行、按 runId 看逐步明细（只读）",
     "evidenceLine": 5,
     "evidence": "export function adminRuns({ ownerId = null, runId = null, limit = 50, env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/detect.js",
+    "layer": 3,
+    "responsibility": "复杂请求判定：≥2 个不同动作才算复杂（纯规则、零依赖、只认登记能力）；停/继续命令词",
+    "evidenceLine": 38,
+    "evidence": "export function detectIntents(text) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/planner.js",
+    "layer": 3,
+    "responsibility": "≤5 步计划（步骤/能力/依赖）：从原话抠标题、任务名、时间，抠不出就不排；不调模型、不写盘",
+    "evidenceLine": 121,
+    "evidence": "export function buildPlan({ text, intents = detectIntents(text), dueAt = null, turnId = null, nowMs = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/verify.js",
+    "layer": 3,
+    "responsibility": "每步验收：真做了/有依据；写操作必须带回真实写入条目，写不自动重试、读可重试",
+    "evidenceLine": 34,
+    "evidence": "export function verifyStep(step, result) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/execute.js",
+    "layer": 3,
+    "responsibility": "顺序执行计划：依赖没成跳过、断流/超时停、读操作重试 1 次、写操作不重复写",
+    "evidenceLine": 21,
+    "evidence": "export async function executePlan({ plan, invoke, signal = null, maxAttempts = 2, budgetMs = 0, now = () => Date.now(), onStep = null, priorResults = [] } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/receipt.js",
+    "layer": 3,
+    "responsibility": "计划回执：列出计划与每步状态（完成/没做成/没开始/停了），只按真实结果写，不出现说做了没做",
+    "evidenceLine": 37,
+    "evidence": "export function formatPlanReceipt({ plan, results = [], mode = 'completed' } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/store.js",
+    "layer": 3,
+    "responsibility": "计划运行状态存储：做到第几步、已停/已完成，支持「继续」与「停」；每人 50 个、7 天，注销清除",
+    "evidenceLine": 32,
+    "evidence": "export function createPlanStore({ env = process.env, now = () => Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/plan/capabilities.js",
+    "layer": 3,
+    "responsibility": "计划内部能力登记：plan_task_list（kind=internal，不进模型工具列表，只走 invoke 统一入口）",
+    "evidenceLine": 22,
+    "evidence": "export function registerPlanCapabilities(registry) {"
+  },
+  {
+    "file": "server/tomorrow/application/planRuns.js",
+    "layer": 4,
+    "responsibility": "计划入口编排：复杂请求→注入执行器→逐 step 走 invoke（runId=turnId）→ 回执/停/继续；唯一接线在 application/chat.js",
+    "evidenceLine": 211,
+    "evidence": "export async function runPlannedTurn({ input = {}, turn, toolContext = null, emit = () => {}, env = process.env } = {}) {"
   }
 ]

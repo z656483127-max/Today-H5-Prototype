@@ -95,3 +95,22 @@ test('连续卡：标题（manifest name）里写「第 N 天」打回；眉题�
   assert.equal(rx.test("defineManifest({ type: 'feed', name: '第 2 天 · 季度报告', slots })"), true);
   assert.equal(rx.test("defineManifest({ name: '报告后天交' }); <span>{'第 2 天 · 季度报告'}</span>"), false);
 });
+
+test('反馈学习层第一步：口味画像（按 kind/shape 统计点开·有用·办完 vs 划掉·看了不理），样本够才进选题提示；没数据提示不变', async () => {
+  const { tasteText } = await import('../tomorrow/judge/cardTopics.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'taste-'));
+  const now = { t: Date.parse('2026-12-10T02:00:00Z') };
+  const s = createTckBundleStore({ dir, now: () => now.t, dailyLimit: null });
+  const H = (c, i) => (c + String(i).padStart(2, '0')).padEnd(64, 'x').slice(0, 64);
+  for (let i = 0; i < 4; i++) { s.save({ hash: H('a', i), zip: Buffer.from('z'), ownerId: 'o1', title: '答应' + i, batchId: 'b', meta: { kind: 'commitment', shape: 'magnitude' } }); s.feedback({ ownerId: 'o1', hash: H('a', i), action: i < 3 ? 'useful' : 'opened' }); }
+  for (let i = 0; i < 4; i++) { s.save({ hash: H('b', i), zip: Buffer.from('z'), ownerId: 'o1', title: '琢磨' + i, batchId: 'b', meta: { kind: 'thinking', shape: 'framework' } }); s.feedback({ ownerId: 'o1', hash: H('b', i), action: 'dismiss' }); }
+  s.save({ hash: H('c', 0), zip: Buffer.from('z'), ownerId: 'o1', title: '只一张', batchId: 'b', meta: { kind: 'changed' } }); s.feedback({ ownerId: 'o1', hash: H('c', 0), action: 'useful' });
+  const t = s.tasteProfile({ ownerId: 'o1' });
+  assert.deepEqual(t.kinds.map((k) => k.value), ['commitment', 'thinking'], '只 1 张的不下结论');
+  const text = tasteText(t);
+  assert.match(text, /常点开\/觉得有用的：答应过的事/); assert.match(text, /常划掉或看了不理的：在琢磨的事/);
+  assert.match(text, /反应好的版式：数量\/倒计时/);
+  const p = buildTopicPrompt({ facts: [], feedItems: [], tastes: t })[1].content;
+  assert.match(p, /## 他对卡片的口味/);
+  assert.doesNotMatch(buildTopicPrompt({ facts: [], feedItems: [] })[1].content, /口味/, '没数据提示不变');
+});
