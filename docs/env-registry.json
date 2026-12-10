@@ -1081,6 +1081,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_LEDGER_SHARD",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "运行账按账号分片（F4 存储性能线 2026-12-11）：`run-ledger.json.d/<actorHash>.json`，把每次 append 的全文件重写从 O(总用户) 降到 O(本人)、锁从全员一把变成同一个人一把；开启时旧 run-ledger.json 的行在该账号首次写入时自动搬进分片，读路径合并两处。='1' 开；默认 0（逐字沿用旧单文件格式）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_AUTO_COMMIT",
       "category": "feature-flag",
       "default": "0",
@@ -1336,7 +1343,7 @@
       "name": "TOMORROW_QUALITY_V1",
       "category": "feature-flag",
       "default": "0",
-      "description": "底座第四期 D2（2026-12-10）：统一质检层登记与汇总。='1' 时每轮聊天收尾给运行账补一条 step.name='quality' 摘要（过了哪些核对、命中哪几项）；只登记不改判定与正文，默认关",
+      "description": "底座第四期 D2 + F1 质检前移（2026-12-10/11）：='1' 时每轮聊天收尾给运行账补一条 step.name='quality' 摘要，并在发出前拦下「明显没做成」→ 模型重写一次 → 再核 → 通过才发（失败回退 reply.js 版本并落 quality.precheck）。代码默认关；内测由受管清单 scripts/ops/runtime-switches.json 注入 1，回滚改 0 + 重启",
       "documented": true
     },
     {

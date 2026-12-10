@@ -310,7 +310,7 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | 34 | `TOMORROW_TASK_OFFICIAL_FETCH` | `1` | 后台任务读链接官方 Fetch（默认 1；=0 回滚自写直连） |
 | 35 | `TOMORROW_RUNTIME_V1` | `1` | **2026-12-10 A1 底座统一入口**：`=1` 时聊天/后台任务工具走注册表 `invoke`（开关/参数/确认/每日上限/超时/记账/留痕统一做）；代码默认 `0`（不设/0 = 旧路径逐字不变）；**内测清单 = 1，生产先关（生产部署显式覆盖 0）**；回滚 = 改 `0` + 重启（§15） |
 | 36 | `TOMORROW_PLAN_V1` | `0` | 主控拆计划（C 线，默认关） |
-| 37 | `TOMORROW_QUALITY_V1` | `0` | 统一质检登记（默认关） |
+| 37 | `TOMORROW_QUALITY_V1` | `1` | 统一质检 + F1 质检前移（内测开；代码默认关，回滚 = 改 0 + 重启） |
 | 38 | `TOMORROW_CHAT_TOOL_LOOP` | `1` | 多轮工具循环（内测开/生产先关） |
 | 39 | `TOMORROW_CHAT_LOOP_MAX_MS` | `120000` | 循环时长上限（默认 120000ms） |
 | 40 | `TOMORROW_INTERRUPT_BUDGET` | `1` | 统一打扰预算 |

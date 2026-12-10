@@ -41,6 +41,21 @@ async function seedAccounts(t, env) {
 
 const writeJson = (dir, name, value) => fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
 
+// F2 有效互动：任务/文件从 app.sqlite 的 tasks 只读统计（与线上同表）；测试里建最小同构表。
+function seedTasks(dir, items) {
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const db = new DatabaseSync(path.join(dir, 'app.sqlite'));
+  try {
+    db.exec('CREATE TABLE tasks (id TEXT PRIMARY KEY, owner_id TEXT, created_at TEXT, completed_at TEXT, source_kind TEXT, output_files_json TEXT)');
+    const ins = db.prepare('INSERT INTO tasks (id, owner_id, created_at, completed_at, source_kind, output_files_json) VALUES (?,?,?,?,?,?)');
+    for (const item of items) {
+      ins.run(item.id, item.ownerId, item.createdAt, item.completedAt || null, item.sourceKind || null, JSON.stringify(item.outputFiles || []));
+    }
+  } finally {
+    db.close();
+  }
+}
+
 // 种子数据：每条数字都对应下面的期望值（手工核对基准）。
 async function seedData(t, { dir, env }, owners) {
   // 对话轮数：chenmo 12-10 三条用户消息（一条 assistant 不算）、12-09 一条；beta1 12-10 一条。
@@ -116,6 +131,35 @@ async function seedData(t, { dir, env }, owners) {
   assert.equal(run(owners.chenmo, '2026-12-09T01:00:00Z', [{ ok: true, basis: 'model' }, { ok: true, basis: 'model' }]).ok, true);
   assert.equal(run(owners.beta1, '2026-12-10T01:30:00Z', [{ ok: true, basis: 'model' }]).ok, true);
 
+  // 有效互动·卡片：chenmo 12-10 一张「有用」（上面的 useful）+ 一张「点开」；一张「不想看」不算；
+  // beta1 12-10 一张「点开」；chenmo 12-09 一张「有用」（直接写 index 造昨天的动作）。
+  assert.equal(tck.save({ hash: H64('b'), zip: Buffer.from('zip-b'), ownerId: owners.chenmo, title: '点开卡' }).ok, true);
+  assert.equal(tck.feedback({ hash: H64('b'), ownerId: owners.chenmo, action: 'opened' }).ok, true);
+  assert.equal(tck.save({ hash: H64('c'), zip: Buffer.from('zip-c'), ownerId: owners.chenmo, title: '不想看卡' }).ok, true);
+  assert.equal(tck.feedback({ hash: H64('c'), ownerId: owners.chenmo, action: 'dismiss' }).ok, true);
+  assert.equal(tck.save({ hash: H64('e'), zip: Buffer.from('zip-e'), ownerId: owners.beta1, title: 'beta 点开卡' }).ok, true);
+  assert.equal(tck.feedback({ hash: H64('e'), ownerId: owners.beta1, action: 'opened' }).ok, true);
+  const indexFile = path.join(defaultTckDir(env), 'index.json');
+  const tckIndex = JSON.parse(fs.readFileSync(indexFile, 'utf8'));
+  tckIndex.records.push({
+    hash: H64('f'), ownerId: owners.chenmo, cardId: null, title: '昨天的卡',
+    createdAt: '2026-12-09T02:00:00Z', dayKey: '2026-12-09',
+    feedback: { action: 'useful', at: '2026-12-09T02:05:00Z' },
+  });
+  fs.writeFileSync(indexFile, JSON.stringify(tckIndex));
+
+  // 有效互动·任务/文件：chenmo 12-10 新建 t1（1 个交付文件）＋ 完成 12-09 建的 t2；
+  // 例程自动建的 r1 不算；beta1 12-10 新建 b1（2 个交付文件，去重后 2）。
+  seedTasks(dir, [
+    { id: 't1', ownerId: owners.chenmo, createdAt: '2026-12-10T01:20:00Z', sourceKind: 'chat',
+      outputFiles: [{ url: '/api/generate/v1/artifacts/' + H64('a'), filename: '方案.docx' }] },
+    { id: 't2', ownerId: owners.chenmo, createdAt: '2026-12-09T02:00:00Z', completedAt: '2026-12-10T02:50:00Z', sourceKind: 'manual',
+      outputFiles: [{ url: '/files/plan.pdf', filename: 'plan.pdf' }] },
+    { id: 'r1', ownerId: owners.chenmo, createdAt: '2026-12-10T02:40:00Z', sourceKind: 'routine', outputFiles: [] },
+    { id: 'b1', ownerId: owners.beta1, createdAt: '2026-12-10T01:35:00Z', sourceKind: 'chat',
+      outputFiles: [{ url: '/files/b1-a.pdf' }, { filename: 'b1-b.txt' }, { url: '/files/b1-a.pdf' }] },
+  ]);
+
   // 底座能力账（第一期）：chenmo 12-10 seek 两次一败、建日历一次；beta1 12-10 seek 一次。
   const capUsage = createCapUsage({ env });
   const rec = (actor, name, day, ok, costYuan) => capUsage.record({ actor, name, day, ok, units: 1, costYuan });
@@ -173,35 +217,85 @@ const rowOf = (out, username, day) => out.rows.find((r) => r.username === userna
 function handwritten(dir, actors) {
   const messages = JSON.parse(fs.readFileSync(path.join(dir, 'messages.json'), 'utf8'));
   const usage = JSON.parse(fs.readFileSync(path.join(dir, 'usage.json'), 'utf8'));
+  const memory = JSON.parse(fs.readFileSync(path.join(dir, 'memory.json'), 'utf8'));
   const tckIndex = JSON.parse(fs.readFileSync(path.join(defaultTckDir({ STORE_DATA_DIR: dir }), 'index.json'), 'utf8'));
   const dayKey = (iso) => {
     const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' });
     return f.format(new Date(Date.parse(iso)));
   };
+  const blank = () => ({ turns: 0, cost: 0, cards: 0, model: 0, cardsUsed: 0, tasks: 0, files: 0, memory: 0 });
   const counter = new Map();
-  const bump = (owner, field) => {
-    const key = owner + '|' + '2026-12-10';
-    const cur = counter.get(key) || { turns: 0, cost: 0, cards: 0, model: 0 };
-    cur[field] += 1;
+  const curOf = (owner) => {
+    const key = owner + '|' + DAY;
+    const cur = counter.get(key) || blank();
     counter.set(key, cur);
+    return cur;
   };
+  const bump = (owner, field) => { curOf(owner)[field] += 1; };
   for (const conv of messages.conversations) for (const item of conv.items) {
     if (item.role === 'user' && dayKey(item.ts) === DAY) bump(conv.actor, 'turns');
   }
   for (const [actor, part] of Object.entries(usage.actors)) for (const ev of part.events) {
     if (dayKey(new Date(ev.at).toISOString()) !== DAY) continue;
-    const key = actor + '|' + DAY;
-    const cur = counter.get(key) || { turns: 0, cost: 0, cards: 0, model: 0 };
+    const cur = curOf(actor);
     cur.cost = Math.round((cur.cost + ev.cost) * 1e6) / 1e6;
-    counter.set(key, cur);
   }
   for (const runRow of tckIndex.runs || []) {
     if (runRow.ownerId !== actors.chenmo || dayKey(runRow.at) !== DAY) continue;
-    const key = runRow.ownerId + '|' + DAY;
-    const cur = counter.get(key) || { turns: 0, cost: 0, cards: 0, model: 0 };
+    const cur = curOf(runRow.ownerId);
     for (const card of runRow.cards || []) { cur.cards += 1; if (card.basis === 'model') cur.model += 1; }
-    counter.set(key, cur);
   }
+  // 卡片用到：点开 / 有用 / 已处理，按 hash 当日去重；不想看不计。
+  const cardSeen = new Set();
+  for (const record of tckIndex.records || []) {
+    if (record.ownerId !== actors.chenmo) continue;
+    const hits = [];
+    if (record.opened && record.opened.at) hits.push(record.opened.at);
+    if (record.feedback && ['useful', 'done'].includes(record.feedback.action) && record.feedback.at) hits.push(record.feedback.at);
+    for (const at of hits) {
+      if (dayKey(at) !== DAY) continue;
+      const key = record.hash + '|' + DAY;
+      if (cardSeen.has(key)) continue;
+      cardSeen.add(key);
+      bump(record.ownerId, 'cardsUsed');
+    }
+  }
+  // 记忆更新：当天新增/改写、不是待确认候选/夜间推断的事实，按 factId 去重。
+  const memSeen = new Set();
+  for (const fact of memory.facts || []) {
+    if (fact.actor !== actors.chenmo) continue;
+    const source = typeof fact.source === 'string' ? fact.source : '';
+    if (source.startsWith('nightly:') || fact.provenance === 'nightly_inference' || /待确认/.test(source)) continue;
+    if (dayKey(fact.updatedAt || fact.createdAt) !== DAY) continue;
+    const key = String(fact.factId || fact.text || '');
+    if (memSeen.has(key)) continue;
+    memSeen.add(key);
+    bump(fact.actor, 'memory');
+  }
+  // 任务/文件：当天新建（非例程）或标完成，任务按 id 当日去重；文件只算当天新建任务上挂的（按 url/文件名去重）。
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+  const db = new DatabaseSync(path.join(dir, 'app.sqlite'), { readOnly: true });
+  let tasks = [];
+  try {
+    tasks = db.prepare('SELECT id, created_at, completed_at, source_kind, output_files_json FROM tasks WHERE owner_id = ?').all(actors.chenmo);
+  } finally {
+    db.close();
+  }
+  const taskSeen = new Set();
+  const fileSeen = new Set();
+  for (const task of tasks) {
+    if (dayKey(task.created_at) === DAY && task.source_kind !== 'routine') {
+      taskSeen.add(task.id + '|' + DAY);
+      for (const file of JSON.parse(task.output_files_json || '[]')) {
+        const key = typeof file === 'string' ? file : (file && (file.url || file.href || file.filename || file.name)) || null;
+        if (key) fileSeen.add(String(key));
+      }
+    }
+    if (task.completed_at && dayKey(task.completed_at) === DAY) taskSeen.add(task.id + '|' + DAY);
+  }
+  const cur = curOf(actors.chenmo);
+  cur.tasks = taskSeen.size;
+  cur.files = fileSeen.size;
   return counter;
 }
 
@@ -229,10 +323,10 @@ test('adminMetrics：chenmo / beta1 一天（12-10）的数与手工核对一致
     errorsTop: [{ reason: 'factcheck', count: 1 }],
   });
   assert.deepEqual(a.memory, { direct: 2, pending: 2, sensitivePending: 1 });
-  assert.deepEqual(a.feedback.card, { useful: 1 });
+  assert.deepEqual(a.feedback.card, { useful: 1, dismiss: 1 });
   assert.deepEqual(a.feedback.rating, { up: 1, down: 1 });
   assert.deepEqual(a.feedback.timing, { well: 0, poor: 1 });
-  assert.equal(a.feedback.total, 4);
+  assert.equal(a.feedback.total, 5);
   assert.equal(a.quotes.length, 2);
   assert.ok(a.quotes.some((q) => q.kind === 'rating_comment' && q.text === '这个提醒太晚了'));
   assert.ok(a.quotes.some((q) => q.kind === 'timing_poor' && q.text === '时机不合适：太晚'));
@@ -250,6 +344,15 @@ test('adminMetrics：chenmo / beta1 一天（12-10）的数与手工核对一致
   assert.equal(a.tools, null);
   assert.match(out.notes.claims, /chat\.claim/);
   assert.match(out.notes.tools, /tool\.result/);
+  // 有效互动：3 轮对话 + 2 张真用到的卡（有用/点开；不想看不计）+ 2 个任务（新建 t1、完成 t2；例程 r1 不计）
+  // + 1 个交付文件 + 2 条记忆 = 10 次；¥0.019 ÷ 10 = ¥0.0019/次。
+  assert.deepEqual(a.effective, {
+    total: 10,
+    byKind: { turns: 3, cards: 2, tasks: 2, files: 1, memory: 2 },
+    costPer: 0.0019,
+  });
+  assert.match(out.notes.effective, /有效互动/);
+  assert.match(out.notes.effectiveMissing, /app\.sqlite/);
 
   // —— chenmo 12-09（昨天：1 轮 / 0.001 元 / 1 批 2 张全 model / 直写 1 条 / 待确认 1 条 / 时机合适 1 次）——
   const a0 = rowOf(out, 'chenmo', YESTERDAY);
@@ -262,6 +365,12 @@ test('adminMetrics：chenmo / beta1 一天（12-10）的数与手工核对一致
   assert.deepEqual(a0.feedback.timing, { well: 1, poor: 0 });
   assert.equal(a0.runs.length, 1);
   assert.equal(a0.runs[0].runId, 'turn-0');
+  // 12-09：1 轮 + 1 张有用卡 + 1 个新建任务（含 1 个文件）+ 1 条记忆 = 5 次；¥0.001 ÷ 5 = ¥0.0002/次。
+  assert.deepEqual(a0.effective, {
+    total: 5,
+    byKind: { turns: 1, cards: 1, tasks: 1, files: 1, memory: 1 },
+    costPer: 0.0002,
+  });
 
   // —— beta1 12-10（1 轮 / 0.003 元 / 1 张 model / 待确认 1 条 / seek 1 次）——
   const b = rowOf(out, 'beta1', DAY);
@@ -272,6 +381,19 @@ test('adminMetrics：chenmo / beta1 一天（12-10）的数与手工核对一致
   assert.deepEqual(b.capabilities, [{ name: 'seek', n: 1, fail: 0, units: 1, costYuan: 0.002 }]);
   assert.equal(b.runs[0].runId, 'turn-b1');
   assert.deepEqual(b.feedback, { card: {}, rating: { up: 0, down: 0 }, timing: { well: 0, poor: 0 }, other: 0, total: 0 });
+  // beta1 12-10：1 轮 + 1 张点开卡 + 1 个新建任务（2 个不同交付文件）+ 0 条记忆 = 5 次；¥0.003 ÷ 5 = ¥0.0006/次。
+  assert.deepEqual(b.effective, {
+    total: 5,
+    byKind: { turns: 1, cards: 1, tasks: 1, files: 2, memory: 0 },
+    costPer: 0.0006,
+  });
+  // 当天没有任何互动的账号：N=0 时 ¥/次 为 null（0 不做分母），不编价。
+  const none = rowOf(out, 'beta1', YESTERDAY);
+  assert.deepEqual(none.effective, {
+    total: 0,
+    byKind: { turns: 0, cards: 0, tasks: 0, files: 0, memory: 0 },
+    costPer: null,
+  });
 
   // —— 独立手工数 vs 接口（runs / usage / messages）——
   const manual = handwritten(dir, owners);
@@ -280,6 +402,12 @@ test('adminMetrics：chenmo / beta1 一天（12-10）的数与手工核对一致
   assert.equal(a.cost.yuan, manualA.cost);
   assert.equal(a.cards.cards, manualA.cards);
   assert.equal(a.cards.model, manualA.model);
+  // 有效互动逐项与独立手工重算一致（卡/任务/文件/记忆），总数也对得上。
+  assert.equal(a.effective.byKind.cards, manualA.cardsUsed);
+  assert.equal(a.effective.byKind.tasks, manualA.tasks);
+  assert.equal(a.effective.byKind.files, manualA.files);
+  assert.equal(a.effective.byKind.memory, manualA.memory);
+  assert.equal(a.effective.total, manualA.turns + manualA.cardsUsed + manualA.tasks + manualA.files + manualA.memory);
 
   // —— 「点开看逐步」：按 runId 读运行账明细，与列表口径一致 ——
   const detail = adminRuns({ ownerId: owners.chenmo, runId: 'turn-1', env });
@@ -303,6 +431,9 @@ test('adminMetrics：日期参数与范围校验（400），默认近 7 天', as
   assert.equal(def.to, DAY);
   assert.equal(def.from, '2026-12-04');
   assert.equal(def.days.length, 7);
+  // 对话/记忆域整个读不到时：有效互动总数与 ¥/次 都是 null（不用残缺分母算钱）。
+  assert.equal(def.rows[0].effective.total, null);
+  assert.equal(def.rows[0].effective.costPer, null);
 });
 
 test('GET /api/admin/metrics：未登录 401、非管理员 403、管理员 200（private, no-store）', async (t) => {
@@ -333,6 +464,10 @@ test('GET /api/admin/metrics：未登录 401、非管理员 403、管理员 200�
   assert.equal(body.rows.length, 6); // 3 个账号（chenmo / beta1 / opsadmin）× 2 天
   assert.ok(body.rows.every((r) => ['chenmo', 'beta1', 'opsadmin'].includes(r.username)));
   assert.equal(rowOf(body, 'chenmo', DAY).turns, 3);
+  // 走完整 admin 路由（账号从 authn 库来）也拿到同一组有效互动数，不只是内部函数。
+  assert.equal(rowOf(body, 'chenmo', DAY).effective.total, 10);
+  assert.equal(rowOf(body, 'chenmo', DAY).effective.costPer, 0.0019);
+  assert.equal(rowOf(body, 'beta1', DAY).effective.total, 5);
 
   const filtered = await getMetrics(request('/api/admin/metrics?from=' + YESTERDAY + '&to=' + DAY + '&owner=' + encodeURIComponent(owners.beta1), { cookie: adminCookie }));
   const one = await filtered.json();

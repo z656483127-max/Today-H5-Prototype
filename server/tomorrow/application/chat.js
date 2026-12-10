@@ -17,6 +17,7 @@ import { rememberExplicit } from './explicitMemory.js';
 import { autoCommitEnabled } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { qualityEmit } from '../quality/turn.js';
+import { createQualityPrecheck } from '../quality/precheck.js';
 import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
 
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
@@ -168,7 +169,15 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       dispatch = createProviderDispatch({ actor, requestId, dimension: 'chat_runs', units: 1 });
     }
     emit('turn.started', { turnId, model, memories: reply.memories, userMessageId: turn.user.id });
-    const generated = await turn.generate(reply, { signal, dispatch, emit });
+    /* F1 质检前移（开关 TOMORROW_QUALITY_V1=1，默认关）：
+       先把这一轮的 message.delta 攒住 → 用 quality/measureChatOutput 判「明显没做成」→ 命中就在发出前让模型重写一次；
+       重写通过才发改写版，失败/仍不成立则原样发 reply.js 的版本（含它的更正）。开关关时 run 原样调用 turn.generate，
+       参数与返回值逐字不变（唯一接线点在这里，判定与重写都在 server/tomorrow/quality/precheck.js）。 */
+    const precheck = createQualityPrecheck({
+      env: process.env,
+      createDispatch: (requestId) => createProviderDispatch({ actor: turn.actor, requestId, dimension: 'chat_runs', units: 1 }),
+    });
+    const generated = await precheck.run({ turn, reply, signal, dispatch, emit, userText: turn.text, autoCommit: autoCommitEnabled() });
     if (signal.aborted || generated.cancelled) return cancelled();
     if (!generated.ok) {
       emit('turn.failed', { turnId, ...generated });

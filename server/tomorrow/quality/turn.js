@@ -23,6 +23,8 @@ const CODE_LIMIT = 56;
 export function createQualityTurn({ actor = null, runId = null, surface = 'chat', now = () => Date.now() } = {}) {
   const startedAt = now();
   const fired = new Map(); // id -> detail
+  // F1 质检前移：发出前拦下并重写的次数（重写成功时 reply.js 的 chat.claim 不会发出来，正文也没更正）
+  const precheck = { hit: 0, rewritten: 0, fallback: 0, fired: new Set() };
   const evidence = { tools: 0, deltas: 0, chars: 0, claims: 0, guard: 0, spoken: false, failed: null, completed: false };
   let flushed = false;
 
@@ -45,6 +47,15 @@ export function createQualityTurn({ actor = null, runId = null, surface = 'chat'
         if (!id) return; // text_tool_call 之类不是核对项
         evidence.claims += 1;
         fired.set(id, String((data && data.claim) || '').slice(0, 40));
+        return;
+      }
+      if (event === 'quality.precheck') {
+        const action = data && data.action;
+        if (action !== 'rewritten' && action !== 'fallback') return;
+        precheck.hit += 1;
+        if (action === 'rewritten') precheck.rewritten += 1;
+        else precheck.fallback += 1;
+        for (const id of Array.isArray(data.fired) ? data.fired : []) precheck.fired.add(id);
         return;
       }
       if (event === 'turn.completed') { evidence.completed = true; return; }
@@ -84,14 +95,26 @@ export function createQualityTurn({ actor = null, runId = null, surface = 'chat'
         },
         per,
         evidence: { ...evidence },
+        // F1：发出前重写了多少、回退了多少、拦下的是哪几项（重写成功时 states 里不会出现 fired，故单列）
+        precheck: {
+          hit: precheck.hit,
+          rewritten: precheck.rewritten,
+          fallback: precheck.fallback,
+          fired: [...precheck.fired],
+        },
         ms: Math.max(0, now() - startedAt),
       };
     },
     /** 运行账一步的形状（name=quality）：ok 恒 true，成败结论放在 code 里，避免污染 run.ok/fail 口径。 */
     step() {
       const s = turn.summary();
-      const verdict = s.evidence.failed ? 'aborted' : (s.corrected ? 'corrected' : 'ok');
-      const tail = verdict === 'corrected' ? ':' + s.fired.join('+') : (verdict === 'aborted' ? ':' + s.evidence.failed.slice(0, 24) : '');
+      const verdict = s.evidence.failed ? 'aborted'
+        : (precheck.rewritten > 0 ? 'rewritten'
+          : (precheck.fallback > 0 ? 'fallback' : (s.corrected ? 'corrected' : 'ok')));
+      const precheckFired = [...precheck.fired];
+      const tail = verdict === 'rewritten' || verdict === 'fallback' ? ':' + precheckFired.join('+')
+        : (verdict === 'corrected' ? ':' + s.fired.join('+')
+          : (verdict === 'aborted' ? ':' + s.evidence.failed.slice(0, 24) : ''));
       return {
         name: QUALITY_STEP_NAME,
         ok: true,

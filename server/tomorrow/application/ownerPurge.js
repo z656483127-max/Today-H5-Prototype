@@ -7,6 +7,8 @@ import {persistStateAtomic} from '../../../lib/atomicJson.js';
 import {artifactRoot} from '../generate/service.js';
 import {createTckBundleStore,defaultTckDir} from '../../tck/store/index.mjs';
 import {agentTaskBudgetPath} from '../budget/agentTaskBudget.js';
+// F4 存储性能线：运行账按账号分片时，分片文件也要按归属人删干净（旧单文件仍由 jsonDomains 的 run-ledger 剥离）。
+import {runLedgerShardPath} from '../runtime/runLedger.js';
 
 const jsonDomains = [
  ['feedback','TOMORROW_STATE_PATH','tomorrow-state.json'],
@@ -119,6 +121,18 @@ function dropFtsSidecar(env) {
  try{ for(const f of [file,file+'-wal',file+'-shm']) if(fs.existsSync(f)) fs.rmSync(f,{force:true}); return {name:'memory-fts',removed:1}; }
  catch(error){ return {name:'memory-fts',failed:true,reason:String(error.message)}; }
 }
+// F4：运行账分片（run-ledger.json.d/<actorHash>.json）一个文件只装一个人，直接删；旧单文件里的行另由 purgeJson 剥。
+function purgeRunLedgerShard(env,owner) {
+ const file=env.TOMORROW_RUN_LEDGER_PATH||path.join(dataDir(env),'run-ledger.json');
+ const target=runLedgerShardPath(file,owner);
+ try{
+  if(!fs.existsSync(target))return {name:'run-ledger-shard',removed:0,skipped:true};
+  return withFileLock(target,()=>{
+   if(!fs.existsSync(target))return {name:'run-ledger-shard',removed:0,skipped:true};
+   fs.rmSync(target,{force:true});return {name:'run-ledger-shard',removed:1};
+  });
+ }catch(error){return {name:'run-ledger-shard',failed:true,reason:String(error.message)};}
+}
 export function purgeAdditionalDomains(owner,env) {
  const domains=[];
  for(const [name,key,filename] of jsonDomains){
@@ -140,6 +154,7 @@ export function purgeAdditionalDomains(owner,env) {
  domains.push(purgeJson('brief-schedule',env.TOMORROW_BRIEF_SCHEDULE_PATH||path.join(dataDir(env),'brief-schedule.json'),owner));
  domains.push(purgeJson('tck-pregenerate',path.join(dataDir(env),'tck-pregenerate.json'),owner));
  domains.push(dropFtsSidecar(env));
+ domains.push(purgeRunLedgerShard(env,owner));
  domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));
  domains.push(purgeArtifacts(path.join(process.cwd(),'server/tomorrow/generate/artifacts'),owner,'legacy-artifacts'));
  // TCK 今日卡：卡片包含对话原文摘录，按归属人删记录/反馈/运行留痕及无人引用的包文件

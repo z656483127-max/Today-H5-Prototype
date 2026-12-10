@@ -257,7 +257,7 @@
           <div class="tb-skel tb-skel-card"></div>
         </div>
       </div>
-      <section class="card tb-empty" id="todayBatchesError" hidden>
+      <section class="card tb-empty" id="todayBatchesError" hidden role="status" aria-live="polite">
         <h3>今天的内容暂时没取到</h3>
         <p id="todayBatchesErrorText">连不上服务，请检查网络后重试。</p>
         <button class="btn btn-primary" type="button" id="todayBatchesRetry">重试</button>
@@ -692,7 +692,7 @@
   <!-- STATE: working-layers（第 2 层任务清单 → 第 3 层审计明细，逐层点开） -->
   <div class="worklayers" id="worklayers" hidden></div>
   <div class="chat-body" id="chatBody">
-    <div class="chips" aria-label="快捷提问">
+    <div class="chips" role="group" aria-label="快捷提问">
       <button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>
       <button class="chip" type="button" data-chip="帮我记一件事">帮我记一件事</button>
       <button class="chip" type="button" data-chip="帮我回一条消息">帮我回消息</button>
@@ -3830,6 +3830,9 @@
     var el = document.createElement("div");
     el.id = "proactiveCard"; el.dataset.pid = String(item.id || item.inboxId || item.key || ""); /* 12-10：时机反馈要带 targetId */
     el.className = "proactive-card";
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-label", "我注意到");
+    el.setAttribute("aria-live", "polite");
     el.innerHTML = '<div class="pc-head"><span class="pc-dot"></span><b>我注意到</b><button class="pc-x" type="button" aria-label="收起">×</button></div>' +
       '<p class="pc-text"></p><div class="pc-acts"><button class="pc-btn" type="button" data-pc-open>展开看看</button><button class="pc-btn pc-ghost" type="button" data-pc-skip>现在不用</button></div>';
     /* 用户可见文本：剥掉内部 ID（fact-/task-/rel- 开头的技术标识）——观感优先 */
@@ -3842,7 +3845,7 @@
     if(skip) skip.addEventListener("click", function(){ dismissProactive(el); });
     var open = el.querySelector("[data-pc-open]");
     if(open) open.addEventListener("click", function(){
-      dismissProactive(el);
+      dismissProactive(el, true);
       var input = document.getElementById("composerInput");
       if(input){ input.focus(); input.value = "展开说说：" + (item.text || "").slice(0, 40); input.dispatchEvent(new Event("input", { bubbles: true })); }
       showToast("把这句话带进对话了，接着问就行");
@@ -3850,11 +3853,16 @@
     host.insertBefore(el, host.firstChild);
     logActivity("主动开口 · 我注意到一条");
   }
-  function dismissProactive(el){
+  function dismissProactive(el, keepFocus){
     if(!el){ return; }
+    var hadFocus = el.contains(document.activeElement);
     el.style.transition = "opacity .18s, transform .18s";
     el.style.opacity = "0"; el.style.transform = "translateY(-6px)";
-    setTimeout(function(){ if(el.parentNode){ el.remove(); } }, 190);
+    setTimeout(function(){
+      if(el.parentNode){ el.remove(); }
+      /* 卡片被收起后焦点不能掉回 body：交给今天页标题，读屏会报当前页 */
+      if(hadFocus && !keepFocus){ var h = document.querySelector("#page-today .hero-t"); if(h){ h.setAttribute("tabindex", "-1"); try { h.focus(); } catch(e) {} } }
+    }, 190);
   }
   function renderToday(){
     loadProactiveInbox();
@@ -5441,9 +5449,9 @@
     MAIN_FALLBACK[pageId] = failed;
     var el = document.getElementById("mainFallback_" + pageId);
     if(failed){
-      if(!el){ el = document.createElement("p"); el.id = "mainFallback_" + pageId; el.className = "small"; el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;gap:8px;justify-content:space-between"; el.innerHTML = '<span class="main-fallback-tx"></span><button type="button" class="main-fallback-retry">重试</button>'; el.querySelector(".main-fallback-retry").addEventListener("click", function(){ this.disabled = true; this.textContent = "正在重试…"; refreshMain([pageId]); var b = this; setTimeout(function(){ if(b){ b.disabled = false; b.textContent = "重试"; } }, 6000); }); var page = document.getElementById(pageId); if(page && page.firstChild){ page.insertBefore(el, page.firstChild); } }
+      if(!el){ el = document.createElement("p"); el.id = "mainFallback_" + pageId; el.className = "small"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite"); el.style.cssText = "color:#92400e;background:#fffbeb;border:1px solid rgba(146,64,14,.2);border-radius:10px;padding:8px 10px;margin:8px 0;display:flex;align-items:center;gap:8px;justify-content:space-between"; el.innerHTML = '<span class="main-fallback-tx"></span><button type="button" class="main-fallback-retry">重试</button>'; el.querySelector(".main-fallback-retry").addEventListener("click", function(){ this.disabled = true; this.textContent = "正在重试…"; refreshMain([pageId]); var b = this; setTimeout(function(){ if(b){ b.disabled = false; b.textContent = "重试"; } }, 6000); }); var page = document.getElementById(pageId); if(page && page.firstChild){ page.insertBefore(el, page.firstChild); } }
       var tx = el.querySelector(".main-fallback-tx"); var text = message || "网络有点不稳，这部分暂时没取到。点重试，或稍后自动重试。"; if(tx){ tx.textContent = text; } else { el.textContent = text; }
-    } else if(el){ el.remove(); }
+    } else if(el){ var hadFocus = el.contains(document.activeElement); el.remove(); if(hadFocus){ var page = document.getElementById(pageId); if(page){ page.setAttribute("tabindex", "-1"); try { page.focus(); } catch(e) {} } } }
   }
   function fetchMainChain(pageIds){
     if(!apiOn()){ return; } /* 显式本地模式 = 未连接，不是回落（同源 "" 也算已连接——此前误判为未连接，主链从不拉数据） */
@@ -8040,7 +8048,7 @@
   }
   function sideStarterHtml(){
     return '<div class="conv-note-msg">旁聊 · 和主对话分开记，专门聊一件事；主对话那边不受影响。</div>' +
-      '<div class="chips" aria-label="快捷提问">' +
+      '<div class="chips" role="group" aria-label="快捷提问">' +
       '<button class="chip" type="button" data-chip="今天还有什么安排？">今天还有什么安排？</button>' +
       '<button class="chip" type="button" data-chip="帮我记一件事">帮我记一件事</button>' +
       '<button class="chip" type="button" data-chip="帮我回一条消息">帮我回消息</button>' +
@@ -11122,7 +11130,7 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 .proactive-card .pc-head{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--color-brand-ink)}
 .proactive-card .pc-head b{font-size:12.5px;letter-spacing:.02em}
 .proactive-card .pc-dot{width:7px;height:7px;border-radius:50%;background:var(--color-brand);box-shadow:0 0 0 4px rgba(47,123,255,.12)}
-.proactive-card .pc-x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;color:var(--color-ink-3);padding:2px 4px;cursor:pointer}
+.proactive-card .pc-x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;color:var(--color-ink-3);padding:2px 4px;cursor:pointer;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
 .proactive-card .pc-text{margin:7px 0 10px;font-size:13.5px;line-height:1.6;color:var(--color-ink-1)}
 .proactive-card .pc-acts{display:flex;gap:8px}
 .proactive-card .pc-btn{font-size:12px;padding:7px 13px;border-radius:9px;border:none;background:var(--color-brand);color:#fff;font-weight:600;cursor:pointer}
