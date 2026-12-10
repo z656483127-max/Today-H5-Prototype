@@ -81,18 +81,19 @@
           '[data-effective="dark"] .qa-card{background:#23252b;border-color:rgba(255,255,255,.14)}' +
           '.qa-card .qc-head{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:8px}' +
           '.qa-card .qc-icon{width:22px;height:22px;border-radius:50%;background:#e8edff;color:#4a5fd7;display:inline-flex;align-items:center;justify-content:center;font-weight:700}' +
-          '.qa-card .qc-progress{margin-left:auto;color:var(--dim,#8a8f9c);font-size:12px}' +
+          '.qa-card .qc-progress{margin-left:auto;color:#6b7280;font-size:12px}' +
           '.qa-card .qc-q{margin:6px 0 10px;font-weight:600}' +
           '.qa-card .qc-opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}' +
           '.qa-card .qc-opt{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 12px;min-height:44px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
           '.qa-card .qc-opt.on{background:#e8edff;border-color:#4a5fd7;color:#26337f}' +
           '.qa-card .qc-other{width:100%;box-sizing:border-box;border:1px solid var(--line,rgba(120,130,150,.28));border-radius:10px;padding:8px;font-size:14px;background:transparent;color:var(--text,#1c1c1e);resize:vertical;min-height:44px}' +
-          '.qa-card .qc-count{display:block;text-align:right;color:var(--dim,#8a8f9c);font-size:11px;margin-top:2px}' +
+          '.qa-card .qc-other::placeholder{color:#6b7280;opacity:1}' +
+          '.qa-card .qc-count{display:block;text-align:right;color:#6b7280;font-size:11px;margin-top:2px}' +
           '.qa-card .qc-foot{display:flex;gap:8px;margin-top:10px;align-items:center}' +
           '.qa-card .qc-btn{border:1px solid var(--line,rgba(120,130,150,.28));background:transparent;border-radius:10px;padding:7px 14px;min-height:44px;font-size:14px;cursor:pointer;color:var(--text,#1c1c1e)}' +
           '.qa-card .qc-btn.primary{background:#4a5fd7;border-color:#4a5fd7;color:#fff}' +
           '.qa-card .qc-btn:disabled{opacity:.4;cursor:default}' +
-          '.qa-card .qc-status{color:var(--dim,#8a8f9c);font-size:12px;margin-top:8px}' +
+          '.qa-card .qc-status{color:#52525b;font-size:12px;margin-top:8px}' +
           '.qa-card.readonly .qc-opt,.qa-card.readonly .qc-other,.qa-card.readonly .qc-btn{cursor:default}' +
           '.qa-card.readonly .qc-opt.on{background:#eef0f5;border-color:#c3c8d4;color:#5a5f6b}';
         document.head.appendChild(style);
@@ -122,12 +123,17 @@
       if (!snap) return;
       c = cards[askId] = { el: snap, statusEl: snap.querySelector('.qc-status'), state: { answers: {} }, page: 0, done: false };
     }
+    var hadFocus = !!(c.el && typeof c.el.contains === 'function' && document.activeElement && c.el.contains(document.activeElement));
     if (done) {
       c.done = true;
       if (c.el) c.el.classList.add('readonly');
       disableInputs(c.el);
     }
     if (c.statusEl) c.statusEl.textContent = text;
+    /* 只读后原按钮会被禁用/移除；焦点在卡里时交给状态行（role=status），别掉回 body */
+    if (hadFocus && c.statusEl && typeof c.statusEl.focus === 'function') {
+      try { c.statusEl.setAttribute('tabindex', '-1'); c.statusEl.focus(); } catch (e) {}
+    }
   }
 
   function disableInputs(el) {
@@ -232,9 +238,18 @@
 
   function questionNodes(q, state, onUpdate) {
     var frag = document.createDocumentFragment();
+    function countNode(value) {
+      var count = document.createElement('span');
+      count.className = 'qc-count';
+      count.id = 'qc-count-' + String(q.qid || 'q');
+      count.textContent = String(value || '').length + '/' + OTHER_MAX;
+      return count;
+    }
     if (q.type === 'select' || q.type === 'multi') {
       var opts = document.createElement('div');
       opts.className = 'qc-opts';
+      opts.setAttribute('role', 'group');
+      opts.setAttribute('aria-label', q.title || '选项');
       (Array.isArray(q.options) ? q.options : []).forEach(function (o) {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -242,16 +257,20 @@
         btn.textContent = o.label;
         btn.dataset.optId = o.id;
         var ids = state.answer.optionIds;
-        if (ids.indexOf(o.id) >= 0) btn.classList.add('on');
+        var selected = ids.indexOf(o.id) >= 0;
+        if (selected) btn.classList.add('on');
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
         btn.addEventListener('click', function () {
           var cur = state.answer.optionIds;
           if (q.type === 'select') {
             state.answer.optionIds = cur.indexOf(o.id) >= 0 ? [] : [o.id];
-            opts.querySelectorAll('.qc-opt').forEach(function (x) { x.classList.remove('on'); });
-            if (state.answer.optionIds.length) btn.classList.add('on');
+            opts.querySelectorAll('.qc-opt').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+            if (state.answer.optionIds.length) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
           } else {
             state.answer.optionIds = cur.indexOf(o.id) >= 0 ? cur.filter(function (x) { return x !== o.id; }) : cur.concat([o.id]);
-            btn.classList.toggle('on', state.answer.optionIds.indexOf(o.id) >= 0);
+            var on = state.answer.optionIds.indexOf(o.id) >= 0;
+            btn.classList.toggle('on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
           }
           onUpdate();
         });
@@ -263,30 +282,31 @@
       other.placeholder = '其他（自己写，最多 ' + OTHER_MAX + ' 字）';
       other.maxLength = OTHER_MAX;
       other.value = state.answer.other || '';
-      other.addEventListener('input', function () { state.answer.other = other.value; other.nextSibling.textContent = other.value.length + '/' + OTHER_MAX; onUpdate(); });
-      var count = document.createElement('span');
-      count.className = 'qc-count';
-      count.textContent = (state.answer.other || '').length + '/' + OTHER_MAX;
+      other.setAttribute('aria-label', (q.title || '其他答案') + '：其他答案，最多 ' + OTHER_MAX + ' 字');
+      var otherCount = countNode(state.answer.other || '');
+      other.setAttribute('aria-describedby', otherCount.id);
+      other.addEventListener('input', function () { state.answer.other = other.value; otherCount.textContent = other.value.length + '/' + OTHER_MAX; onUpdate(); });
       frag.appendChild(other);
-      frag.appendChild(count);
+      frag.appendChild(otherCount);
     } else if (q.type === 'text') {
       var text = document.createElement('textarea');
       text.className = 'qc-other';
       text.placeholder = '直接回答（最多 ' + OTHER_MAX + ' 字）';
       text.maxLength = OTHER_MAX;
       text.value = state.answer.text || '';
-      text.addEventListener('input', function () { state.answer.text = text.value; text.nextSibling.textContent = text.value.length + '/' + OTHER_MAX; onUpdate(); });
-      var tcount = document.createElement('span');
-      tcount.className = 'qc-count';
-      tcount.textContent = (state.answer.text || '').length + '/' + OTHER_MAX;
+      text.setAttribute('aria-label', (q.title || '回答') + '，最多 ' + OTHER_MAX + ' 字');
+      var textCount = countNode(state.answer.text || '');
+      text.setAttribute('aria-describedby', textCount.id);
+      text.addEventListener('input', function () { state.answer.text = text.value; textCount.textContent = text.value.length + '/' + OTHER_MAX; onUpdate(); });
       frag.appendChild(text);
-      frag.appendChild(tcount);
+      frag.appendChild(textCount);
     } else if (q.type === 'time') {
       var time = document.createElement('input');
       time.className = 'qc-other';
       time.type = 'text';
       time.placeholder = '例如 2026-12-07T08:00（ISO 时间）';
       time.value = state.answer.time || '';
+      time.setAttribute('aria-label', (q.title || '时间') + '，例如 2026-12-07T08:00');
       time.addEventListener('input', function () { state.answer.time = time.value; onUpdate(); });
       frag.appendChild(time);
     }
@@ -301,6 +321,8 @@
     card.className = 'qa-card';
     card.id = 'qaCardV2';
     card.dataset.askId = data.askId || '';
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', '问答卡');
     var questions = data.questions || [];
     var state = { answers: {}, page: 0 };
     questions.forEach(function (q) {
@@ -311,7 +333,7 @@
 
     var head = document.createElement('div');
     head.className = 'qc-head';
-    head.innerHTML = '<span class="qc-icon">?</span>先问 ' + questions.length + ' 件事，答完我就动手<span class="qc-progress">进度 1/' + questions.length + '</span>';
+    head.innerHTML = '<span class="qc-icon" aria-hidden="true">?</span>先问 ' + questions.length + ' 件事，答完我就动手<span class="qc-progress">进度 1/' + questions.length + '</span>';
     card.appendChild(head);
 
     var body = document.createElement('div');
@@ -339,18 +361,25 @@
 
     var statusEl = document.createElement('div');
     statusEl.className = 'qc-status';
+    statusEl.setAttribute('role', 'status');
+    statusEl.setAttribute('aria-live', 'polite');
     card.appendChild(statusEl);
     cardState.statusEl = statusEl;
 
-    function draw() {
+    function draw(focusQuestion) {
       var q = questions[state.page];
       body.innerHTML = '';
       var qTitle = document.createElement('div');
       qTitle.className = 'qc-q';
-      qTitle.innerHTML = '<b>' + (state.page + 1) + '.</b> ' + esc(q.title);
+      qTitle.id = 'qa-q-' + state.page;
+      qTitle.tabIndex = -1;
+      qTitle.innerHTML = '<b aria-hidden="true">' + (state.page + 1) + '.</b> ' + esc(q.title);
+      body.setAttribute('role', 'group');
+      body.setAttribute('aria-labelledby', qTitle.id);
       body.appendChild(qTitle);
       body.appendChild(questionNodes(q, { answer: state.answers[q.qid] }, updateButtons));
       updateButtons();
+      if (focusQuestion) { try { qTitle.focus(); } catch (e) {} }
     }
     function updateButtons() {
       head.querySelector('.qc-progress').textContent = '进度 ' + (state.page + 1) + '/' + questions.length;
@@ -360,13 +389,13 @@
       skipBtn.disabled = cardState.done;
     }
 
-    prevBtn.addEventListener('click', function () { if (state.page > 0) { state.page -= 1; draw(); } });
+    prevBtn.addEventListener('click', function () { if (state.page > 0) { state.page -= 1; draw(true); } });
     nextBtn.addEventListener('click', function () {
-      if (state.page < questions.length - 1) { state.page += 1; draw(); }
+      if (state.page < questions.length - 1) { state.page += 1; draw(true); }
       else submitAnswers(data.askId, data, env);
     });
     skipBtn.addEventListener('click', function () { if (data.askId) skipAsk(data.askId); });
-    draw();
+    draw(false);
 
     host.appendChild(card);
     if (env.scrollDrawer) env.scrollDrawer();

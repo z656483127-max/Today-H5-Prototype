@@ -640,13 +640,16 @@
     var bar = $('v4AttBar');
     if (!bar) {
       var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill) return null;
-      bar = document.createElement('div'); bar.id = 'v4AttBar'; bar.className = 'v4-att-bar'; bar.setAttribute('aria-label', '要发的附件');
+      bar = document.createElement('div'); bar.id = 'v4AttBar'; bar.className = 'v4-att-bar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '要发的附件'); bar.setAttribute('aria-live', 'polite');
       form.insertBefore(bar, pill);
       bar.addEventListener('click', function (e) {
         var x = e.target.closest('[data-att-x]');
         if (x) { // 撤回：还没发出的副本服务端也删掉（不留全文到 7 天过期）
+          var hadFocus = bar.contains(document.activeElement);
           ATT.filter(function (a) { return String(a.id) === x.dataset.attX && a.fileId; }).forEach(function (a) { api('DELETE', 'conversations/files/' + encodeURIComponent(a.fileId)); });
-          ATT = ATT.filter(function (a) { return String(a.id) !== x.dataset.attX; }); attRender(); return;
+          ATT = ATT.filter(function (a) { return String(a.id) !== x.dataset.attX; }); attRender();
+          if (hadFocus) { var nx = bar.querySelector('[data-att-x]'); if (nx) nx.focus(); else { var ci = $('composerInput'); if (ci) ci.focus(); } }
+          return;
         }
         var m = e.target.closest('[data-att-mem]');
         if (m) { var a = ATT.filter(function (y) { return String(y.id) === m.dataset.attMem; })[0]; if (a) { m.disabled = true; uploadMemoryFile(a.file).then(function (ok) { m.textContent = ok ? '在读进记忆' : '读进记忆'; m.disabled = !!ok; }); } }
@@ -714,9 +717,15 @@
     var bar = $('v4NoMemBar');
     if (!bar) {
       bar = document.createElement('div'); bar.id = 'v4NoMemBar'; bar.className = 'v4-nomem-bar';
-      bar.innerHTML = '<span><b>这次聊天不记</b>不进记忆、日记和卡片</span><button type="button" data-nm-off>恢复</button>';
+      bar.setAttribute('role', 'status');
+      bar.setAttribute('aria-live', 'polite');
+      bar.innerHTML = '<span><b>这次聊天不记</b>不进记忆、日记和卡片</span><button type="button" data-nm-off aria-label="恢复记忆（关掉这次聊天不记）">恢复</button>';
       form.insertBefore(bar, pill);
-      bar.addEventListener('click', function (e) { if (e.target.closest('[data-nm-off]')) nmSet(false); });
+      bar.addEventListener('click', function (e) {
+        if (!e.target.closest('[data-nm-off]')) return;
+        nmSet(false);
+        var ci = $('composerInput'); if (ci) ci.focus();
+      });
     }
     var on = nmOn();
     bar.hidden = !on;
@@ -731,14 +740,18 @@
       if (!st) { if (old) old.remove(); return; }
       if (old) return;
       var el = document.createElement('div'); el.className = 'v4-stale';
+      el.setAttribute('role', 'group');
+      el.setAttribute('aria-label', '这条记忆可能已经变了');
       el.innerHTML = '<span>' + esc(st.reason === 'date_passed' ? '说的日子已经过了' : st.weeks + ' 周前说的，可能已经变了') + '</span>' +
-        '<button type="button" data-stale-yes>还在</button><button type="button" data-stale-no>不做了</button>';
+        '<button type="button" data-stale-yes aria-label="还在：这条记忆还准">还在</button><button type="button" data-stale-no aria-label="不做了：移到已过时，能找回">不做了</button>';
       el.addEventListener('click', function (e) {
         var yes = e.target.closest('[data-stale-yes]'), no = e.target.closest('[data-stale-no]'); if (!yes && !no) return;
         e.stopPropagation();
+        var hadFocus = el.contains(document.activeElement);
         api('POST', 'memory/stale', { factId: row.getAttribute('data-fact-id'), still: !!yes }).then(function (r) {
           if (!r.ok) { toast('没记上，稍后再试'); return; }
           delete staleMap[row.getAttribute('data-fact-id')]; el.remove();
+          if (hadFocus) { var pg = $('page-memory'); if (pg) { pg.setAttribute('tabindex', '-1'); try { pg.focus(); } catch (e2) {} } }
           toast(yes ? '好，记着这事还在' : '好，这条移到「已过时」了（能找回）');
           if (no && typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-memory']);
         });
@@ -756,13 +769,24 @@
   }
 
   /* ---------- 打扰预算对他可见、可恢复（12-10）：系统替他做的「少打扰」决定摆到「我的」页，点一下恢复 ---------- */
+  function focusMinePage() {
+    var pg = $('page-mine'); if (!pg) return;
+    pg.setAttribute('tabindex', '-1');
+    try { pg.focus(); } catch (e) {}
+  }
   function interruptRow() {
     var page = $('page-mine'); if (!page) return;
     api('GET', 'settings/interrupt').then(function (r) {
       var box = $('v4Interrupt');
-      if (!r.ok || !r.data || r.data.level === 'normal') { if (box) box.remove(); return; }
+      if (!r.ok || !r.data || r.data.level === 'normal') {
+        if (box) { if (box.contains(document.activeElement)) focusMinePage(); box.remove(); }
+        return;
+      }
       if (!box) {
         box = document.createElement('section'); box.id = 'v4Interrupt'; box.className = 'card v4-interrupt';
+        box.setAttribute('role', 'region');
+        box.setAttribute('aria-labelledby', 'v4IntTitle');
+        box.setAttribute('aria-live', 'polite');
         var prof = page.querySelector('.profile'); page.insertBefore(box, prof ? prof.nextSibling : page.firstChild);
         box.addEventListener('click', function (e) {
           if (!e.target.closest('[data-int-reset]')) return;
@@ -770,7 +794,7 @@
         });
       }
       var d = r.data;
-      box.innerHTML = '<div class="v4-int-t"><b>最近少打扰你了</b><button type="button" class="btn btn-ghost" data-int-reset>恢复正常</button></div>' +
+      box.innerHTML = '<div class="v4-int-t"><b id="v4IntTitle">最近少打扰你了</b><button type="button" class="btn btn-ghost" data-int-reset aria-label="恢复正常打扰量（提醒和卡片）">恢复正常</button></div>' +
         '<p>每天最多主动提醒 ' + esc(String(d.pushCap)) + ' 次、每批 ' + esc(String(d.cardsPerBatch)) + ' 张卡（你定的到点提醒不受影响）。' +
         (d.why && d.why.length ? '原因：' + esc(d.why.join('；')) + '。' : '') + '</p>';
     });
@@ -785,7 +809,7 @@
   function tipsSeen() { try { return JSON.parse(localStorage.getItem(TIP_KEY) || '[]') || []; } catch (e) { return []; } }
   function tipShow(t) {
     var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill || $('v4TipBar')) return;
-    var bar = document.createElement('div'); bar.id = 'v4TipBar'; bar.className = 'v4-tip-bar'; bar.setAttribute('role', 'note');
+    var bar = document.createElement('div'); bar.id = 'v4TipBar'; bar.className = 'v4-tip-bar'; bar.setAttribute('role', 'note'); bar.setAttribute('aria-live', 'polite');
     bar.innerHTML = '<span></span><button type="button" aria-label="知道了">知道了</button>';
     bar.querySelector('span').textContent = t.text;
     bar.querySelector('button').addEventListener('click', function () { bar.remove(); });
@@ -1231,8 +1255,11 @@
     if (!card) {
       card = document.createElement('div');
       card.setAttribute('data-plan-card', '1');
-      card.style.cssText = 'margin:0 0 8px;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:10px;font-size:12px;line-height:1.55;opacity:.95';
-      card.innerHTML = '<div data-plan-head style="font-weight:600;margin-bottom:4px"></div><ol data-plan-steps style="margin:0;padding-left:18px"></ol><div data-plan-foot style="margin-top:4px;opacity:.75"></div>';
+      card.setAttribute('role', 'region');
+      card.setAttribute('aria-label', '计划进度');
+      card.style.cssText = 'margin:0 0 8px;padding:8px 10px;border:1px solid rgba(127,127,127,.35);border-radius:10px;font-size:13px;line-height:1.55;opacity:.95';
+      card.innerHTML = '<div data-plan-head style="font-weight:600;margin-bottom:4px"></div><ol data-plan-steps style="margin:0;padding-left:18px"></ol><div data-plan-foot style="margin-top:4px;opacity:.75"></div>' +
+        '<div data-plan-live role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0"></div>';
       var bubble = host.querySelector('.bubble') || host;
       var textNode = bubble.querySelector('.txt');
       bubble.insertBefore(card, textNode || null);
@@ -1240,18 +1267,34 @@
     var plan = planState.plan;
     var head = card.querySelector('[data-plan-head]');
     head.textContent = '计划（' + plan.steps.length + ' 步）· 说「停」可停';
+    card.setAttribute('aria-label', '计划进度：' + head.textContent);
     var list = card.querySelector('[data-plan-steps]');
     list.innerHTML = '';
+    var liveText = [];
     plan.steps.forEach(function (step) {
       var li = document.createElement('li');
       var result = planState.statuses[step.n] || null;
+      var stText = (result && result.status) || 'pending';
       li.setAttribute('data-plan-step', String(step.n));
-      li.setAttribute('data-plan-status', (result && result.status) || 'pending');
+      li.setAttribute('data-plan-status', stText);
       li.textContent = step.action + ' — ' + planStatusText(result);
+      liveText.push('第 ' + step.n + ' 步' + planLiveStatus(stText));
       list.appendChild(li);
     });
     var foot = card.querySelector('[data-plan-foot]');
     if (planState.foot) foot.textContent = planState.foot;
+    var live = card.querySelector('[data-plan-live]');
+    if (live) live.textContent = '计划共 ' + plan.steps.length + ' 步：' + liveText.join('；') + (planState.foot ? '。' + planState.foot : '');
+  }
+
+  function planLiveStatus(st) {
+    switch (st) {
+      case 'done': return '完成';
+      case 'failed': return '没做成';
+      case 'skipped': return '没开始';
+      case 'stopped': return '已停';
+      default: return '进行中';
+    }
   }
   function handlePlanEvent(event, payload) {
     if (event === 'plan.created' && payload && payload.plan && Array.isArray(payload.plan.steps)) {
