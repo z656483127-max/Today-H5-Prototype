@@ -5465,7 +5465,7 @@
     var jobs = [
       ["page-today", E.cards, function(d){ lastFeed = d; return (d && Array.isArray(d.items)) ? d.items.map(mapFeedItem) : null; }, function(v){ applyFeedCards(v, lastFeed); }],
       ["page-tasks", E.tasks, function(d){ return (d && Array.isArray(d.items)) ? d.items.filter(function(t){ return t.taskType === "plan"; }).map(mapTaskItem) : null; /* 与 feed 同口径：只列 Tomorrow 计划任务，不把旧 fixtures 种子当真任务 */ }, function(v){ S.tasks = v; }],
-      ["page-memory", E.facts + "?scope=global", function(d){ if(!(d && d.ok && Array.isArray(d.items))){ return null; } S.tabooFacts = d.items.filter(function(f){ return f.type === "taboo"; }).map(function(f){ return { id: f.factId, text: f.text, version: f.version, scope: f.scope, source: f.source }; }); return d.items.filter(function(f){ return (f.type || "fact") === "fact"; }).map(mapFactItem); }, function(v){ S.facts = v; }],
+      ["page-memory", E.facts + "?scope=global", function(d){ if(!(d && d.ok && Array.isArray(d.items))){ return null; } S.tabooFacts = d.items.filter(function(f){ return f.type === "taboo"; }).map(function(f){ return { id: f.factId, text: f.text, version: f.version, scope: f.scope, source: f.source }; }); return d.items.filter(function(f){ return (f.type || "fact") !== "taboo"; }).map(mapFactItem); }, function(v){ S.facts = v; }],
       ["page-memory", E.taboos, function(d){ return Array.isArray(d) ? d.map(function(t){ return { id: t.id, text: t.text, source: t.source, at: t.at ? relLastText(t.at) : "", remote: true }; }) : null; }, function(v){ S.taboos = v; }],
       ["page-relations", E.people, mapRelations, function(v){ S.people = v; }],
       ["page-insight", E.insights, function(d){ var arr = d && (Array.isArray(d) ? d : d.muse); return Array.isArray(arr) ? arr : null; }, function(v){ S.insights = v; }],
@@ -9478,6 +9478,7 @@
   function mapFactItem(f){
     return { id: f.factId, remote: true, text: f.text, source: f.source || "你说的",
       version: f.version || 1, scope: f.scope || "global",
+      type: f.type || "fact", topic: f.topic || "", goal: f.type === "goal" || f.goal === true,
       updated: (f.version || 1) > 1 && f.updatedAt ? relLastText(f.updatedAt) : "",
       declared: f.provenance === "user_statement" };
   }

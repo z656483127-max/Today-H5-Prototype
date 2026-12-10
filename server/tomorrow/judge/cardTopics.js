@@ -121,7 +121,11 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
   const pinText = pins.filter((p) => p?.title && !hitsTaboo(p.title + ' ' + (p.why || ''), taboos))
     .map((p) => ({ title: stripRelativeTime(p.title), why: stripRelativeTime(p.why) })).filter((p) => p.title).slice(0, 3);
   const tabooText = taboos.map((t) => clip(typeof t === 'string' ? t : t?.text, 30)).filter(Boolean).slice(0, 30);
-  const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => { const at = localTimeText(f.occurredAt); const tag = labelTag(f.labels); return `[${f.id}] (${f.kind || f.source}${at ? ' · ' + at : ''}${tag ? ' · ' + tag : ''}) ${clip(f.text, MAX_FACT_CHARS)}`; });
+  const lines = facts.slice(0, MAX_FACTS_IN_PROMPT).map((f) => {
+    const at = localTimeText(f.occurredAt); const tag = labelTag(f.labels);
+    const kind = f.kind === 'goal' ? '目标' : (f.kind || f.source); // 记忆架构补强 #2：目标类素材标出来
+    return `[${f.id}] (${kind}${at ? ' · ' + at : ''}${tag ? ' · ' + tag : ''}) ${clip(f.text, MAX_FACT_CHARS)}`;
+  });
   const items = feedItems.slice(0, 20).map((i) => { const due = localTimeText(i.dueAt ?? i.judgment?.order?.dueAt); return `[task:${i.id}] ${clip(i.title || i.name || i.result?.title, 80)}（判断：${i.decision}${due ? '；截止 ' + due : ''}）`; });
   return [
     { role: 'system', content: `你是 Tomorrow 的"今天说什么"判断器。从用户自己的素材里，挑出今天最值得主动提醒用户的 0–${MAX_TOPICS} 件事。
@@ -141,6 +145,8 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 5b. shape 是这件事的「形状」（写卡时据此画结构）：position=在一段时间/流程的哪一点，relation=几样东西是或/都要/先后/固定与可选，decompose=分几条线几步各到哪，compare=几个选项在几个维度上差在哪，framework=判断这件事该看哪几项，collection=要准备的一组东西，magnitude=一个关键数字和它的上限。
 5c. thesis 是这件事最关键的一句判断（≤24 字）：由素材直接推得出的结论（如"周六去、要提前一天约"→"周五是约科技馆的最后一天"），不是复述，推不出就留空；不猜他的偏好（谁更合适/更喜欢），不算素材没给的数（金额差、够不够）。
 6. 素材时间是发生时间，与"现在"同一时区；"还有几天/明天"按素材时间和"现在"重新算，不照抄旧说法。
+6b. 括号里标「目标」的是用户长期在追的事（减肥、备考、存钱、带家人旅行…）：可以按「反复在问/长期目标」选题，
+    但只写素材里真有的进展与时间，不编完成度、不替他把目标改成已完成。
 "后台查到："开头的是用户自己派后台去查的结果（资料，不是助手建议），可以当素材用。
 素材括号里若带"工作/生活/健康/项目/人际"和"马上/今天内/本周/以后"，是这条素材的领域和紧急度标签，只作参考：几件事同样值得说时，别让一个领域占满，紧急的优先。
 ${pins.length ? '7. 如果某件事就是"用户要求每天都看的主题"之一，pinned 填 true，否则 false。\n' : ''}只输出 JSON：{"topics":[{"title":"","why":"","theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店","kind":"unresolved|commitment|recurring|changed|thinking","shape":"position|relation|decompose|compare|framework|collection|magnitude","thesis":"","factIds":["..."]${pins.length ? ',"pinned":false' : ''}}]}` },

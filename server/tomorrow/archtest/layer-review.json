@@ -1963,14 +1963,28 @@
     "file": "server/tomorrow/memory/topics.js",
     "layer": "shared-contract",
     "responsibility": "记忆主题分组 + 目标（记忆成熟度 #3，2026-12-11）【shared-contract，纯函数】。",
-    "evidenceLine": 19,
+    "evidenceLine": 22,
     "evidence": "export function parseTopics(value, facts) {"
   },
   {
     "file": "server/tomorrow/application/memoryTopics.js",
     "layer": 4,
     "responsibility": "记忆主题分组 + 目标对他可见（记忆成熟度 #3，2026-12-11）【L4】：记忆页顶上「你一直在追的」+ 按主题筛。",
-    "evidenceLine": 5,
+    "evidenceLine": 6,
     "evidence": "export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {"
+  },
+  {
+    "file": "lib/memory-themes.js",
+    "layer": "shared-contract",
+    "responsibility": "记忆主题词表：抽取提示词与服务端归类共用一份词表（纯数据，无 IO）。",
+    "evidenceLine": 7,
+    "evidence": "export const MEMORY_THEMES = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/memory/goal.js",
+    "layer": "shared-contract",
+    "responsibility": "反复回来的目标判定（反复提及/长期期限/目标词）+ 类型归一（纯函数，无 IO）。",
+    "evidenceLine": 41,
+    "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
   }
 ]

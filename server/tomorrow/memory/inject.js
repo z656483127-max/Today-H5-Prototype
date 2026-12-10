@@ -54,9 +54,11 @@ function indexLine(f) {
   return clip(line, INDEX_LINE_MAX_CHARS);
 }
 
+// 索引/常驻的主题键：优先抽取时写的主题标签（fact.topic），再退到作用域主题/领域（老数据不变）。
 function topicKeyOf(f) {
-  return f.theme || f.domain || f.scope || 'other';
+  return f.topic || f.theme || f.domain || f.scope || 'other';
 }
+const isGoal = (f) => !!f && (f.type === 'goal' || f.goal === true);
 
 // ⑥ 常驻段实际渲染过的 factId 集合：桶序与裁剪与 buildInjection 完全一致。
 // 已渲染的常驻事实不再进索引段（去重、不再重复占行）；超出常驻上限的仍进索引（不丢，验收2 保护）。
@@ -113,9 +115,35 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
   // ⑤ 关于你（含禁忌主题名；有画像时只剩画像没覆盖的）
   if (selfFacts.length) {
     out.push(sections.length ? '【关于你·画像之后新记的】' : '【关于你】');
-    selfFacts.slice(0, RESIDENT_ABOUT_YOU_LIMIT).forEach((f) => out.push(aboutYouLine(f)));
-    stats.residentCount += Math.min(selfFacts.length, RESIDENT_ABOUT_YOU_LIMIT);
-    const over = selfFacts.length - RESIDENT_ABOUT_YOU_LIMIT;
+    // 记忆架构补强 #1/#2：有主题/目标时按主题分组显示（目标置顶）——今天要说的先是他一直在追的事；
+    // 没有主题标签的旧数据保持原来的平铺，注入文本逐字不变（前缀缓存与冻结测试都不受影响）。
+    const grouped = selfFacts.some((f) => f.topic || isGoal(f));
+    let shown = 0;
+    const take = (arr) => arr.slice(0, Math.max(0, RESIDENT_ABOUT_YOU_LIMIT - shown));
+    if (grouped) {
+      const goals = take(selfFacts.filter(isGoal));
+      if (goals.length) {
+        out.push('你一直在追的：');
+        goals.forEach((f) => out.push(aboutYouLine({ ...f, goal: false })));
+        shown += goals.length;
+      }
+      const rest = selfFacts.filter((f) => !goals.includes(f));
+      const order = [];
+      for (const f of rest) { const k = f.topic || ''; if (!order.includes(k)) order.push(k); }
+      for (const k of order) {
+        const items = take(rest.filter((f) => (f.topic || '') === k));
+        if (!items.length) break;
+        out.push(k ? '· ' + clip(k, 12) : '· 其他');
+        items.forEach((f) => out.push(aboutYouLine(f)));
+        shown += items.length;
+      }
+    } else {
+      const items = take(selfFacts);
+      items.forEach((f) => out.push(aboutYouLine(f)));
+      shown += items.length;
+    }
+    stats.residentCount += shown;
+    const over = selfFacts.length - shown;
     if (over > 0) out.push('（还有 ' + over + ' 条偏好未展开，需要时我会查）');
   }
 
@@ -151,6 +179,8 @@ export function buildIndexSection(facts, opts = {}) {
     .filter((f) => (f.type || 'fact') !== 'taboo') // taboo 只在常驻「别再提：主题名」出现，索引不重复（内容不注入）
     .filter((f) => f.factId == null || f.factId === '' || !rendered.has(f.factId)) // ⑥ 常驻已渲染的跳过
     .sort((a, b) => {
+      const ga = isGoal(a) ? 0 : 1, gb = isGoal(b) ? 0 : 1; // 目标排最前（他一直在追的事先被看到）
+      if (ga !== gb) return ga - gb;
       const ca = certaintyOf(a) === 'inferred' ? 1 : 0;
       const cb = certaintyOf(b) === 'inferred' ? 1 : 0;
       if (ca !== cb) return ca - cb; // stated/confirmed 先于 inferred

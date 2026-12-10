@@ -14,6 +14,17 @@ import { HEAT_DEFAULTS, heatOf, heatFactor, recordSearchHits, pendingHeatOf, cle
 import { RRF_K, RRF_WEIGHTS, rrfFuse, rankByRelation } from './memory/fusion.js';
 import { synthesizeConfidence, shouldArchive, archiveRowOf } from './memory/confidence.js';
 import { createRelationStore } from './relationGraph.js';
+import { goalFactType } from './memory/goal.js';
+import { normalizeMemoryTheme, isMemoryTheme } from '../../lib/memory-themes.js';
+
+// 记忆事实类（2026-12-11）：fact / goal 走同一套读路径（可见性、注入、画像、检索、整理）；
+// goal 是「反复回来的目标」这一类，不是禁忌。历史数据没有 goal，行为不变。
+export function isFactType(type) {
+  return type === undefined || type === null || type === 'fact' || type === 'goal';
+}
+export function isGoalFact(fact) {
+  return !!fact && (fact.type === 'goal' || fact.goal === true) && fact.type !== 'taboo';
+}
 const validActor = actor => typeof actor === 'string' && !!actor.trim();
 const fail=(code,message)=>({ok:false,object:'error',code,message});
 const validId = value => typeof value === 'string' && !!value.trim();
@@ -139,7 +150,7 @@ export function withoutDeniedMemories(facts) {
   return facts.filter(f => !denied.has(key(f)));
 }
 export function currentAffirmedFacts(facts) {
-  return withoutDeniedMemories(facts.filter(f => (f.type || 'fact') === 'fact'));
+  return withoutDeniedMemories(facts.filter(f => isFactType(f.type)));
 }
 function isNightlyInference(fact) {
   return fact?.provenance === 'nightly_inference';
@@ -371,7 +382,7 @@ export function memorySearchStatus({filePath = process.env.TOMORROW_MEMORY_PATH 
 // permalink = <baseUrl>#<factId>（无 baseUrl 时仅锚点链接）。
 // 人可读格式：每条 fact 一段正文 + 类别标记行（类型/范围/置信度）+ 永久链接行；正文原样输出
 // （不做 markdown 转义，避免与权威文本不一致）。
-const FACT_TYPE_LABELS = Object.freeze({ fact: '#记忆', taboo: '#禁忌' });
+const FACT_TYPE_LABELS = Object.freeze({ fact: '#记忆', goal: '#目标', taboo: '#禁忌' });
 const FACT_SCOPE_LABELS = Object.freeze({ global: '#全局', theme: '#主题', task: '#任务' });
 const FACT_CERTAINTY_LABELS = Object.freeze({ stated: '#本人所述', confirmed: '#已确认', inferred: '#推断', denied: '#已否认' });
 
@@ -619,7 +630,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       return {ok:true,fact};
     }, input.actor);
   }
-  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','taboo'].includes(b.type))return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
+  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','goal','taboo'].includes(b.type))return false;if(b.topic!==undefined&&b.topic!==null&&b.topic!==''&&!isMemoryTheme(normalizeMemoryTheme(b.topic)))return false;if(b.goal!==undefined&&typeof b.goal!=='boolean')return false;if(b.goalReason!==undefined&&b.goalReason!==null&&typeof b.goalReason!=='string')return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
     profileSnapshot(actor) {
       if (!validActor(actor)) return fail('invalid_input','actor required');
@@ -763,7 +774,16 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         if (isNightlyInference(old)) return derivedConflict();
         if (old && b.version !== old.version) return fail('conflict','fact changed; reload');
         const text = b.text.trim();
-        const type = b.type || old?.type || 'fact';
+        // 记忆架构补强 #2：goal 是事实类（不是禁忌）；b.goal=true 或 type='goal' 任一都归一成 type='goal'。
+        // 老数据只有 fact/taboo：没有 goal 字段时类型不变，读路径行为不变。
+        const requestedType = b.type || old?.type || 'fact';
+        const goal = requestedType !== 'taboo' && (requestedType === 'goal' || b.goal === true ||
+          (old?.type === 'goal' && b.goal !== false));
+        const type = goalFactType(requestedType, goal);
+        const topic = b.topic !== undefined ? normalizeMemoryTheme(b.topic)
+          : (b.theme !== undefined && b.scope !== 'theme' ? normalizeMemoryTheme(b.theme) : (old?.topic ?? null));
+        const goalReason = typeof b.goalReason === 'string' && b.goalReason.trim()
+          ? b.goalReason.trim().slice(0, 80) : (goal ? (old?.goalReason || null) : null);
         const subject = ['self','agent','other'].includes(b.subject) ? b.subject : old?.subject || 'self';
         const certainty = ['stated','confirmed','inferred','denied'].includes(b.certainty) ? b.certainty : old?.certainty || 'stated';
         if (!old) {
@@ -780,6 +800,8 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance: 'user_statement', subject, certainty, type,
+          ...(topic ? { topic } : {}), ...(goal ? { goal: true, ...(goalReason ? { goalReason } : {}) } : {}),
+          ...(old?.topicText !== undefined && old?.text === text ? { topicText: old.topicText } : {}),
           domain: typeof b.domain === 'string' && b.domain.trim() ? b.domain.trim().slice(0, 40) : (old?.domain ?? null),
           expiresAt: b.expiresAt ?? null, ...retentionFieldsOnSave(b, old, stamp), version: (old?.version || 0) + 1,
           createdAt: old?.createdAt || updatedAt, updatedAt,
@@ -794,10 +816,10 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         // 槽位对账（cc 2026-12-06，见 memory/slots.js）：新的"关于我"全局事实 vs 同人旧事实——
         // 槽全被覆盖 → 旧的失效（expiresAt=此刻，不删、历史可追溯）；部分覆盖 → 旧的标出过时槽。
         const updates = [];
-        if (!old && type === 'fact' && f.scope === 'global' && subject === 'self' && certainty !== 'denied') {
+        if (!old && isFactType(type) && f.scope === 'global' && subject === 'self' && certainty !== 'denied') {
           for (const prev of s.facts) {
             if (prev === f || prev.actor !== actor || prev.scope !== 'global' || (prev.subject || 'self') !== 'self' ||
-                (prev.type || 'fact') !== 'fact' || prev.certainty === 'denied' || !active(prev, stamp) || isNightlyInference(prev)) continue;
+                !isFactType(prev.type) || prev.certainty === 'denied' || !active(prev, stamp) || isNightlyInference(prev)) continue;
             const r = reconcileSlots(text, prev.text);
             if (!r) continue;
             if (r.op === 'supersede') { prev.slotPrevExpiresAt = prev.expiresAt ?? null; prev.expiresAt = stamp; prev.supersededBy = f.factId; }
@@ -818,7 +840,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const done = [];
         for (const it of items) {
           const f = s.facts.find(x => x.factId === it.factId && x.actor === actor);
-          if (!f || !active(f, stamp) || (f.type || 'fact') !== 'fact' || f.scope !== 'global' || (f.subject || 'self') !== 'self') continue;
+          if (!f || !active(f, stamp) || !isFactType(f.type) || f.scope !== 'global' || (f.subject || 'self') !== 'self') continue;
           f.expiresAt = stamp; f.supersededBy = 'statement';
           f.supersededNote = { text: String(text).slice(0, 200), at: stamp, reason: String(it.reason || '').slice(0, 200) };
           done.push(f.factId);
@@ -836,7 +858,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       const sim = (a, b) => { if (!a.size || !b.size) return 0; let n = 0; for (const x of a) if (b.has(x)) n++; return n / Math.min(a.size, b.size); };
       return transaction(s => {
         const stamp = Number.isFinite(at) ? at : now();
-        const pool = s.facts.filter(f => f.actor === actor && active(f, stamp) && (f.type || 'fact') === 'fact' && f.scope === 'global'
+        const pool = s.facts.filter(f => f.actor === actor && active(f, stamp) && isFactType(f.type) && f.scope === 'global'
           && (f.subject || 'self') === 'self' && f.certainty !== 'denied' && !isNightlyInference(f));
         const rank = (f) => [Number(f.version || 1) > 1 ? 1 : 0, f.certainty === 'confirmed' ? 1 : 0, norm(f.text).length, Number(f.updatedAt || f.createdAt || 0)];
         const better = (a, b) => { const x = rank(a), y = rank(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
@@ -856,6 +878,12 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
             if (sim(g.get(a.factId), g.get(b.factId)) < threshold) continue;
             const [keep, drop] = better(a, b) ? [a, b] : [b, a];
             if (Number(drop.version || 1) > 1) continue; // 他亲手改过的不合并掉
+            // 合并时归类：主题/目标随条目一起并到保留的那条
+            if (!keep.topic && drop.topic) { keep.topic = drop.topic; keep.topicText = keep.text; keep.topicAt = stamp; }
+            if ((drop.goal === true || drop.type === 'goal') && keep.type !== 'taboo') {
+              keep.goal = true; keep.type = 'goal';
+              if (!keep.goalReason && drop.goalReason) keep.goalReason = drop.goalReason;
+            }
             drop.expiresAt = stamp; drop.supersededBy = 'merge';
             drop.supersededNote = { text: String(keep.text).slice(0, 200), at: stamp, reason: '和「' + String(keep.text).slice(0, 40) + '」是同一件事，合并成一条' };
             gone.add(drop.factId); done.push({ dropped: drop.factId, kept: keep.factId });
@@ -883,7 +911,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const stamp = Number.isFinite(at) ? at : now();
         const done = [];
         for (const f of s.facts) {
-          if (f.actor !== actor || !active(f, stamp) || (f.type || 'fact') !== 'fact' || f.scope !== 'global' || (f.subject || 'self') !== 'self' || f.certainty === 'denied') continue;
+          if (f.actor !== actor || !active(f, stamp) || !isFactType(f.type) || f.scope !== 'global' || (f.subject || 'self') !== 'self' || f.certainty === 'denied') continue;
           if (!matches(f.text)) continue;
           f.expiresAt = stamp; f.supersededBy = 'task';
           f.supersededNote = { text: String(outcome === 'cancelled' ? '任务「' + String(title || '').slice(0, 40) + '」取消了' : '任务「' + String(title || '').slice(0, 40) + '」已完成'), at: stamp, reason: outcome === 'cancelled' ? 'task_cancelled' : 'task_done', taskId: String(taskId) };
@@ -916,6 +944,12 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           if (d.same) {
             const keep = find(d.keep), drop = find(d.drop);
             if (!keep || !drop || keep === drop || Number(drop.version || 1) > 1) continue;
+            // 合并时归类：主题/目标从被合并条目带到保留条目（之前两条各标一半，合并后不丢主题）。
+            if (!keep.topic && drop.topic) { keep.topic = drop.topic; keep.topicText = keep.text; keep.topicAt = stamp; }
+            if ((drop.goal === true || drop.type === 'goal') && keep.type !== 'taboo') {
+              keep.goal = true; keep.type = 'goal';
+              if (!keep.goalReason && drop.goalReason) keep.goalReason = drop.goalReason;
+            }
             drop.expiresAt = stamp; drop.supersededBy = 'merge';
             drop.supersededNote = { text: String(keep.text).slice(0, 200), at: stamp, reason: '和「' + String(keep.text).slice(0, 40) + '」是同一件事，合并成一条' };
             merged.push({ dropped: drop.factId, kept: keep.factId });
@@ -959,8 +993,15 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const done = [];
         for (const it of items) {
           const f = s.facts.find(x => x.factId === it.factId && x.actor === actor);
-          if (!f || typeof it.topic !== 'string') continue;
-          f.topic = it.topic; f.goal = it.goal === true; f.topicText = f.text; f.topicAt = now();
+          const topic = normalizeMemoryTheme(it.topic);
+          if (!f || !topic) continue;
+          f.topic = topic; f.topicText = f.text; f.topicAt = now();
+          // 目标只升不降：归类模型判 goal=false 时不把已判定的目标打回普通事实（正文改过也一样，下次可再判）。
+          if (it.goal === true) {
+            f.goal = true;
+            if (f.type !== 'taboo') f.type = 'goal';
+            if (typeof it.reason === 'string' && it.reason.trim()) f.goalReason = it.reason.trim().slice(0, 80);
+          }
           done.push(f.factId);
         }
         return { ok: true, labeled: done };

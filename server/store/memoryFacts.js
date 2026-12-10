@@ -1,4 +1,4 @@
-import { candidateDomain, confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
+import { candidateLabels, confirmExtracted } from '../tomorrow/memory/extractConfirmation.js';
 import { deleteEvent, recordEvent } from '../tomorrow/events/record.js';
 import { projectCurrentMemory, withMemoryProjection } from '../tomorrow/memory/projection.js';
 import { candidatePipelineEnabled } from '../tomorrow/candidatePipeline.js';
@@ -18,7 +18,10 @@ export function projectWrittenFact(store, actor, result, priorFact) {
 }
 
 export function saveSubmittedFact(store, actor, input, {id, project}) {
-  const result = confirmExtracted(actor,input) || store.save(actor,{...input,domain:input.domain ?? candidateDomain(actor,input),factId:id});
+  // 候选确认：主题/目标类随候选一起入库（没有候选时 labels={}，行为不变）。
+  const labels = candidateLabels(actor, input);
+  const merged = {...input, ...labels, domain:input.domain ?? labels.domain};
+  const result = confirmExtracted(actor,input) || store.save(actor,{...merged,factId:id});
   return project && result.ok && result.fact && !result.duplicate ? projectWrittenFact(store,actor,result) : result;
 }
 

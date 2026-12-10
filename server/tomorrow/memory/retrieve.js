@@ -22,9 +22,9 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   // KG-04 埋点（research §4-问题6）：每条命中带 reason（哪一路捞到的）；R1b 命中额外记 trace
   // （哪个实体/哪个别名/哪条边/命中几条事实），供 reply 写「图谱一跳命中：<factId>」事件与离线统计。
   const out = { triggered: false, reasons: [], items: [], trace: [], byReason: {}, hopHit: false };
-  const active = facts.filter((f) => f.certainty !== 'denied' && (f.type || 'fact') === 'fact');
+  const active = facts.filter((f) => f.certainty !== 'denied' && ['fact', 'goal', undefined, null].includes(f.type));
   const activeIndexable = active.filter((f) => f.certainty !== 'denied');
-  const topicKeys = [...new Set(activeIndexable.map((f) => f.theme || f.domain || '').filter(Boolean))];
+  const topicKeys = [...new Set(activeIndexable.map((f) => f.topic || f.theme || f.domain || '').filter(Boolean))];
   const personKeys = (personNames || []).filter(Boolean);
 
   const push = (arr, reason) => {

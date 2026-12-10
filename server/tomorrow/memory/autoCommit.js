@@ -31,7 +31,8 @@ export function autoCommitEligible(fact, originText = '', { allowSensitive = fal
   const text = String(fact.text || '').trim();
   if (!text || text.length > 300 || (text.match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length < 3) return false; // 至少要有点内容（防「了」「嗯嗯」这类）
   if (fact.certainty !== 'stated') return false;
-  if ((fact.type || 'fact') !== 'fact') return false;
+  // 事实类含 goal（反复回来的目标也是他说的事，说明确了可直写；taboo 仍候确认）
+  if (![undefined, null, 'fact', 'goal'].includes(fact.type)) return false;
   if (!['self', 'other', undefined, null].includes(fact.subject)) return false;
   if (QUESTION.test(text)) return false;
   if (!allowSensitive && SENSITIVE.test(text)) return false; // 敏感类：进待确认，不直写（他主动上传的文件除外：上传本身就是「帮我记住」）
