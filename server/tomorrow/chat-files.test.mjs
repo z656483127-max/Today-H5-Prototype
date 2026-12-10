@@ -148,3 +148,23 @@ test('合并口径（方案 A）：官方 Files API 收下的图片不再另付 
     { env, upload: async () => ({ ok: false, code: 'unavailable' }), ocr });
   assert.equal(fb.ok, true); assert.equal(ocrCalls, 1, '官方失败 → OCR 兜底'); assert.equal(fb.file.ocr, true);
 });
+
+test('撤回附件：没发出的副本立即删（不留全文到 7 天）；已发出的不删（409）；别人的删不到；前端 × 与「读完前已撤」都调删除', async () => {
+  const { removeChatFile } = await import('./application/chatFiles.js');
+  const { DELETE } = await import('../../app/api/tomorrow/conversations/files/[id]/route.js');
+  const env = envAt();
+  const a = (await addChatFile('own-1', { name: 'a.txt', text: '草稿内容' }, { env, nowMs: T0 })).file;
+  const b = (await addChatFile('own-1', { name: 'b.txt', text: '发出去的' }, { env, nowMs: T0 })).file;
+  attachToTurn('own-1', [b.fileId], 'main', { env, nowMs: T0 });
+  assert.deepEqual(removeChatFile('own-2', a.fileId, { env }), { ok: true, removed: false }, '别人的删不到');
+  assert.deepEqual(removeChatFile('own-1', a.fileId, { env }), { ok: true, removed: true });
+  assert.equal(removeChatFile('own-1', b.fileId, { env }).code, 'in_use');
+  const left = JSON.parse(fs.readFileSync(path.join(env.STORE_DATA_DIR, 'chat-files.json'), 'utf8')).files.map((f) => f.name);
+  assert.deepEqual(left, ['b.txt']);
+  const res = await DELETE(new Request('http://x/api/tomorrow/conversations/files/x', { method: 'DELETE' }), { params: Promise.resolve({ id: 'cf-bad' }) },
+    { ownerWriteSession: () => ({ ok: true, actor: 'own-1', headers: {} }) });
+  assert.equal(res.status, 400);
+  const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
+  assert.match(v4, /api\('DELETE', 'conversations\/files\/' \+ encodeURIComponent\(a\.fileId\)\)/, '点 × 删服务端副本');
+  assert.match(v4, /读的时候已经撤掉了：服务端刚存下的副本也删掉/);
+});

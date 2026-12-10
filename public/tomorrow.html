@@ -11612,7 +11612,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         if(!it || !it.id || !it.text || (it.role !== "assistant" && it.role !== "user")){ return; }
         if(reactionReadRevision === reactionRevision){ restoreMessageReactions(it, id); }
         var w = rendered.get(it.id);
-        if(w && !w.hasAttribute("data-chat-pending")){ if(it.role === "user"){ markHistoryInterrupted(w, it, it.id === lastId); } paintRxBadge(w); if(it.role === "assistant" && it.planRunId && !w._planLoading){ restorePlanCard(w,it.planRunId); } anchor = w; return; }
+        if(w && !w.hasAttribute("data-chat-pending")){ if(it.role === "user"){ markHistoryInterrupted(w, it, it.id === lastId); if(it.private){ w.setAttribute("data-nomem","1"); } } paintRxBadge(w); if(it.role === "assistant" && it.planRunId && !w._planLoading){ restorePlanCard(w,it.planRunId); } anchor = w; return; }
         var fresh = document.createElement("div");
         fresh.setAttribute("data-mid", it.id);
         fresh.className = it.role === "assistant" ? "msg bot" : "msg user";
@@ -11620,7 +11620,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           ? '<div class="who"><span class="who-name">Tomorrow</span></div><div class="bubble"></div>'
           : '<div class="bubble"></div><span class="meta">你</span>';
         $(".bubble", fresh).textContent = it.text;
-        if(it.role === "user"){ markHistoryInterrupted(fresh, it, it.id === lastId); }
+        if(it.role === "user"){ markHistoryInterrupted(fresh, it, it.id === lastId); if(it.private){ fresh.setAttribute("data-nomem","1"); } } /* 「这次聊天不记」的那几句刷新后也标出来 */
         if(it.role === "assistant"){
           if(it.mode === "rule"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">任务澄清</span>'); } else if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
           attachFeedback(fresh, "chat_reply");
@@ -11885,7 +11885,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var wantsDoc = /(?:做|生成|给我|要|整|来|弄|交|写|翻译|整理|汇报|总结)[^。！？]{0,14}(?:PPT|ppt|幻灯片|演示文稿|文档|表格|Excel|PDF|pdf|周报|月报|季报|日报|报告|简报|早报|汇报|纪要|总结|清单|方案|可视化)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text) || /(?:^|[。！？，、])\s*(?:汇报|总结|整理)[一下]?(?:吧)?\s*$/.test(text);
     /* 5a 修复（QA）：提问类消息（"问我/问你/问几个"）也开工具——模型需要 ask_user 才能出问答卡。 */
     var wantsAsk = /(?:问我|问你|问几个)/.test(text);
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid, channel: voice ? "voice" : undefined, attachments: !voice && window.__v4TakeAttach ? window.__v4TakeAttach(userWrap) : undefined, noMemory: !voice && window.__v4NoMem ? window.__v4NoMem(convId) : undefined }, ctl.signal).then(function(resp){
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid, channel: voice ? "voice" : undefined, attachments: !voice && window.__v4TakeAttach ? window.__v4TakeAttach(userWrap) : undefined, noMemory: !voice && window.__v4NoMem ? window.__v4NoMem(convId, userWrap) : undefined }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));

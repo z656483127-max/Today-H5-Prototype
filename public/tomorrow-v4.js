@@ -644,7 +644,10 @@
       form.insertBefore(bar, pill);
       bar.addEventListener('click', function (e) {
         var x = e.target.closest('[data-att-x]');
-        if (x) { ATT = ATT.filter(function (a) { return String(a.id) !== x.dataset.attX; }); attRender(); return; }
+        if (x) { // 撤回：还没发出的副本服务端也删掉（不留全文到 7 天过期）
+          ATT.filter(function (a) { return String(a.id) === x.dataset.attX && a.fileId; }).forEach(function (a) { api('DELETE', 'conversations/files/' + encodeURIComponent(a.fileId)); });
+          ATT = ATT.filter(function (a) { return String(a.id) !== x.dataset.attX; }); attRender(); return;
+        }
         var m = e.target.closest('[data-att-mem]');
         if (m) { var a = ATT.filter(function (y) { return String(y.id) === m.dataset.attMem; })[0]; if (a) { m.disabled = true; uploadMemoryFile(a.file).then(function (ok) { m.textContent = ok ? '在读进记忆' : '读进记忆'; m.disabled = !!ok; }); } }
       });
@@ -673,7 +676,10 @@
     var a = { id: ++attSeq, file: f, name: String(f.name || '文件').slice(0, 80), kind: fileKind(f), bytes: f.size || 0, status: 'up' };
     ATT.push(a); attRender();
     uploadBody(f).then(function (body) { return api('POST', 'conversations/files', body); }).then(function (r) {
-      if (ATT.indexOf(a) < 0) return; // 读的时候已经撤掉了
+      if (ATT.indexOf(a) < 0) { // 读的时候已经撤掉了：服务端刚存下的副本也删掉
+        if (r && r.ok && r.data && r.data.file && r.data.file.fileId) api('DELETE', 'conversations/files/' + encodeURIComponent(r.data.file.fileId));
+        return;
+      }
       if (!r.ok || !r.data || !r.data.file) { a.status = 'bad'; a.err = fileErr(r); }
       else { a.status = 'ok'; a.fileId = r.data.file.fileId; a.kind = r.data.file.format || a.kind; a.bytes = r.data.file.bytes || a.bytes; a.chars = r.data.file.chars || 0; a.pages = r.data.file.pages || 0; a.truncated = !!r.data.file.truncated; }
       attRender();
@@ -695,7 +701,7 @@
     nmRender();
     toast(on ? '这次聊天不记了（明说「记住…」的照样记）' : '恢复了：接下来说的会照常记');
   }
-  window.__v4NoMem = function (conv) { return nmOn(conv) ? true : undefined; };
+  window.__v4NoMem = function (conv, userWrap) { var on = nmOn(conv); if (on && userWrap) { try { userWrap.setAttribute('data-nomem', '1'); } catch (e) {} } return on ? true : undefined; };
   function nmRender() {
     var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill) return;
     var bar = $('v4NoMemBar');

@@ -250,6 +250,8 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 .v4-nomem-bar button{flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:var(--color-surface,#fff);color:var(--color-ink,#111);font-size:13px}
 html[data-effective="dark"] .v4-nomem-bar{background:#1C1C1E}
 html[data-effective="dark"] .v4-nomem-bar button{background:#2C2C2E;color:#fff}
+/* 不记的那几句：时间行后面一个灰色「不记」 */
+.msg.user[data-nomem] .meta::after{content:' · 不记';color:var(--color-ink-3,#8e8e93)}
 #v4NoMemBtn[aria-pressed="true"]{color:var(--color-ink,#111);font-weight:600}
 /* 对话附件（12-10，对齐 Today 输入框附件暂存 / Muse 可撤回）：输入框上方一排灰底小条；发出后挂在那条消息下面 */
 .v4-att-bar{display:flex;gap:8px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:none}

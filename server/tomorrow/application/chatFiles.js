@@ -229,3 +229,18 @@ export function findChatFileText(actor, conversationId, name, { env = process.en
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
   return hit ? hit.text : null;
 }
+
+/**
+ * 撤回附件（输入框上点 ×）：还没随消息发出去的副本立即删掉（文字全文不留到 7 天过期）。
+ * 已经发出去的（usedAt 有值）不删：对话记录里那行「〔附件：…〕」和接着问还要用它；要删走注销/过期。
+ */
+export function removeChatFile(actor, fileId, { env = process.env } = {}) {
+  if (!validActor(actor) || typeof fileId !== 'string' || !ID_RE.test(fileId)) return fail('invalid_input', '附件编号不合法');
+  return mutate(chatFilesPath(env), (state) => {
+    const f = state.files.find((x) => x.actor === actor && x.fileId === fileId);
+    if (!f) return { ok: true, removed: false };
+    if (f.usedAt) return fail('in_use', '这份附件已经发出去了，跟着对话保留');
+    state.files = state.files.filter((x) => x !== f);
+    return { ok: true, removed: true };
+  });
+}
