@@ -105,3 +105,28 @@ test('导出：本人的时机反馈原始记录（不带 actor、不含别人�
   const exp = fs.readFileSync(new URL('../../app/api/tomorrow/export/route.js', import.meta.url), 'utf8');
   assert.match(exp, /timingFeedback = timingFeedbackForExport\(actor\)/);
 });
+
+test('第二步隐式口味：他自己发消息的时段 → 从不在的时段先不主动推、挪到他常在的下一个时段；样本不够不下结论；到点提醒不挪；明说不合适优先', async () => {
+  const { activityOf, timingProfileOf, timingHold } = await import('./timingProfile.js');
+  const zone = 'Asia/Shanghai';
+  const now = Date.parse('2026-12-20T12:00:00Z'); // 北京 20:00 傍晚
+  const at = (day, hour) => Date.UTC(2026, 11, day, hour - 8, 10); // 北京时间 day 日 hour 点
+  const times = [];
+  for (let d = 10; d <= 19; d++) { times.push(at(d, 8), at(d, 8), at(d, 13), at(d, 22)); } // 早上、中午、晚上常在；上午/下午/傍晚从不在
+  const act = activityOf(times, { now, zone });
+  assert.ok(act.days >= 7 && act.events >= 30);
+  assert.deepEqual(act.quiet.sort(), ['上午', '下午', '傍晚', '深夜'].sort());
+  assert.ok(act.active.includes('晚上') && act.active.includes('早上'));
+  const p = timingProfileOf([], { now, zone, activity: act });
+  const hold = timingHold({ dueAt: null }, { now, zone, profile: p });
+  assert.equal(hold.source, 'timing_activity'); assert.equal(hold.bucket, '傍晚'); assert.equal(hold.nextBucket, '晚上');
+  assert.match(hold.reason, /傍晚你一般不在，挪到晚上/);
+  assert.equal(timingHold({ dueAt: now + 3600e3 }, { now, zone, profile: p }), null, '到点/快到点的提醒不挪');
+  const few = activityOf(times.slice(0, 10), { now, zone });
+  assert.deepEqual([few.quiet, few.active], [[], []], '样本不够不下结论');
+  const explicit = timingProfileOf([{ verdict: 'poor', reason: 'bad_moment', deliveredAt: new Date(now - 86400e3).toISOString() }, { verdict: 'poor', reason: 'bad_moment', deliveredAt: new Date(now - 2 * 86400e3).toISOString() }], { now, zone, activity: act });
+  const h2 = timingHold({ dueAt: null }, { now, zone, profile: explicit });
+  assert.equal(h2.source, 'timing_feedback', '他明说过不合适的优先'); assert.ok(!explicit.quiet.includes('傍晚'));
+  const src = (await import('node:fs')).readFileSync(new URL('./readModels/pushInputs.js', import.meta.url), 'utf8');
+  assert.match(src, /activityOf\(createMessageStore\(\)\.userEpisodes\(\{ actor, limit: 2000 \}\)\.map\(\(e\) => e\.ts\)/);
+});
