@@ -1,15 +1,21 @@
 # Deployment flags
 
-> 2026-12-10 全家桶开关登记（cc 复审 P0）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **30→34 键**，
+> 2026-12-10 A1（DSH 多 Agent 任务卡 A 线）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **34→35 键**，
+> 新增 `TOMORROW_RUNTIME_V1`（底座第一期统一入口 / 能力注册表 invoke）。**内测清单 = 1**（回放/内测验证），
+> **生产先关**（代码默认 0；生产部署必须显式覆盖 0，内测验证通过后再评估）。完整键值见 §「受管清单 35 键完整键值」；
+> 语义/默认值/回滚见 §「底座统一入口开关（2026-12-10 A1）」。
+
+> 2026-12-10 全家桶开关登记（cc 复审 P0）：清单由 **30→34 键**，
 > 新增 `TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS`（内测均 1；
 > `TOMORROW_ASR_ENABLED` / `TOMORROW_TTS_ENABLED` 已于 2026-12-09 batch-1 受管，本批只做键数/文档对齐）。
-> 完整键值见 §「受管清单 34 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
+> 完整键值见 §「受管清单 35 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
 > 全家桶三项的开关语义/默认值/回滚见 §「全家桶部署开关（2026-12-10）」。
 
-> 2026-12-09 清单受管化：16 键 → **34 键**（演进 16→25→28→29→30→33）。新增 = batch-1 的 9 键
+> 2026-12-09 清单受管化：16 键 → **35 键**（演进 16→25→28→29→30→33→34→35）。新增 = batch-1 的 9 键
 > （`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
 > `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
-> `REAL_OBSERVATION_ENABLED`）+ `TOMORROW_MEMORY_AUTO_COMMIT` / `TCK_SOURCE_SEASON` + 2026-12-10 全家桶 3 键。
+> `REAL_OBSERVATION_ENABLED`）+ `TOMORROW_MEMORY_AUTO_COMMIT` / `TCK_SOURCE_SEASON` + 2026-12-10 全家桶 3 键
+> + 2026-12-10 A1 底座统一入口 1 键。
 
 | Variable | Default | Production guidance |
 |---|---|---|
@@ -41,6 +47,7 @@
 | TOMORROW_DS_FILES | 1 | **2026-12-10 起受管（内测=1）**：官方 Files API 文件解析总开关——有 `sk-` 密钥且 `≠'0'` 时，对话附件/读进记忆先 `POST /files` 拿 `file_id`，对话用 document 引用；失败自动回退本地 mammoth/pdfjs。**关 0 会怎样**：全走本地解析（不产生官方文件/工具费用，但扫描件/复杂版式命中率下降）。详见 §「全家桶部署开关（2026-12-10）」。 |
 | TOMORROW_OCR_ENABLED | 1 | **2026-12-10 起受管（内测=1）**：图片 / 扫描 PDF 走官方 OCR（`POST /v1/tools/ocr`，计费按页）。需 `DEEPSEEK_API_KEY`；**关 0 会怎样**：图片回显式「图片识文字已关闭」，扫描件不再兜底（本地 PDF 仍先试文本层）。 |
 | TOMORROW_SUITE_WEB_TOOLS | 1 | **2026-12-10 起受管（内测=1）**：`deepseek_web_search` / `deepseek_read_url` 服务端工具轮次总开关（只对「明确要查/带链接」的话触发）。**关 0 会怎样**：回旧聊天 + 后台派活路径，不再切官方工具轮次（不再产生工具调用费用，原文命中率回到自写 fetch 水平）。 |
+| TOMORROW_RUNTIME_V1 | 0 | **2026-12-10 A1 起受管**：底座第一期统一入口（能力注册表 `runtime/registry.js` 的 `invoke`：开关/参数/确认/每日上限/超时/记账/留痕统一做）。**内测清单 = 1**（回放/内测验证）；**生产先关**：代码默认 0，生产部署必须显式覆盖 0，内测验证通过后再评估。关 0 会怎样：聊天/后台任务工具回旧路径，行为逐字不变（运行账已有记录保留、不再新增）。回滚 = 改 0 + 重启。详见 §「底座统一入口开关（2026-12-10 A1）」。 |
 
 No running deployment is changed by this document.
 
@@ -53,14 +60,15 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
 部署路径等仍由 `.env.local`/部署变量提供。
 
-**清单当前 34 键（16 键基线 + 17 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+**清单当前 35 键（16 键基线 + 19 个新增键）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
 8 个「清单外线上已开」feature-flag（②）：`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
 `TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
 `TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`（此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
 `-Check` 不覆盖 → 换重启路径/换环境即无法审计）；批次2 新增 3 键——`TASK_RETRY_BACKOFF`、
 `TOMORROW_PROMPT_PREFIX_CACHE`、`REAL_OBSERVATION_ENABLED`（代码默认 0、内测清单显式 1）；
 2026-12-10 全家桶新增 3 键——`TOMORROW_DS_FILES`、`TOMORROW_OCR_ENABLED`、`TOMORROW_SUITE_WEB_TOOLS`
-（代码默认开、内测清单显式 1；`TOMORROW_ASR_ENABLED`/`TOMORROW_TTS_ENABLED` 本就在上列 8 键内）。
+（代码默认开、内测清单显式 1；`TOMORROW_ASR_ENABLED`/`TOMORROW_TTS_ENABLED` 本就在上列 8 键内）；
+2026-12-10 A1 新增 1 键——`TOMORROW_RUNTIME_V1`（底座统一入口；代码默认关、内测清单显式 1、生产先关）。
 
 **不进清单的 4 键（逐个判断结论）**：
 
@@ -79,11 +87,11 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 清单里保留 =1 是内测口径，不得当作生产默认。
 
 **审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
-（`overall=PASS` / 进程 env 34 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+（`overall=PASS` / 进程 env 35 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
 `deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
 （只读 PEB，可指定任意键；不落盘、不打印密钥）。
 
-## 受管清单 34 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
+## 受管清单 35 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
 
 > 键序 = 清单 `switches` 定义序；值 = 内测口径。改清单（键数/键名/值）必须同步：本表、
 > `docs/plan/内测开关值-20261207.md` §1、部署单 ⑥ 6.1 表、`scripts/ops/runtime-switches-defaults.test.mjs`
@@ -124,6 +132,7 @@ TOMORROW_DS_FILES=1
 TOMORROW_OCR_ENABLED=1
 TOMORROW_SUITE_WEB_TOOLS=1
 TOMORROW_TASK_OFFICIAL_FETCH=1
+TOMORROW_RUNTIME_V1=1
 ```
 
 ## 全家桶部署开关（2026-12-10）
@@ -152,6 +161,18 @@ TOMORROW_TASK_OFFICIAL_FETCH=1
 **费用口径**：三键都只在有 `DEEPSEEK_API_KEY` 时外呼；OCR 按页计费（1.5 元/1000 页量级）、联网/读链接工具调用按次另计
 （token 之外）；内测期随 O3（人均日成本）观察，`usageLedger` 记账口径见 `docs/plan/DSH-全局平衡与测试清单-20261210.md` §7「计费」。
 **安全**：官方建议对外服务开启安全校验参数——本批只登记开关，未改请求侧参数（如实标注为未做项）。
+
+## 底座统一入口开关（2026-12-10 A1）
+
+**范围**：`TOMORROW_RUNTIME_V1`——底座第一期统一入口（`server/tomorrow/runtime/registry.js` 的 `invoke`：开关/参数/确认/每日上限/超时/记账/留痕统一做）+ 第二期运行账（`application/runTrace.js` / `runtime/capUsage.js`）。设计口径见 `docs/plan/AGENT-RUNTIME-第一期设计-20261210.md`；任务卡见 `docs/plan/DSH-多Agent并行任务卡-20261210.md` A1。
+
+**语义**：`=1` 时聊天与后台任务的工具调用改走注册表统一入口；不设或 `0` = 旧路径，行为逐字不变。运行账（`run-ledger.json`）与能力用量（`capability-usage.json`）只在 `=1` 时新增记录。
+
+**内测开、生产先关**：
+
+- **内测**：受管清单 `scripts/ops/runtime-switches.json` 写 `1`，三条重启路径（start-all / sync-demo / watchdog）统一注入，`-Check` 35 键逐键核对。开启后先跑 `scripts/dev/runtime-replay.cjs off/on` 回放（同一批 50 句，对比工具选择一致率 ≥98%）再扩大使用。
+- **生产先关**：代码默认 `0`；生产部署必须在部署 env 显式覆盖 `TOMORROW_RUNTIME_V1=0`，不得把内测 `1` 带到生产。内测验证通过、且统一入口与旧路径行为差异有回放证据后，再评估是否在生产打开。
+- **回滚**：改 `0` + 重启 → 立即回旧路径；无数据迁移（已写运行账保留，只是不再新增）。
 
 ## 模型标签成本（LABEL_PRODUCER_ENABLED）
 
