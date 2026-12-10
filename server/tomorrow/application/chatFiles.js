@@ -1,8 +1,9 @@
 // 对话附件（cc 2026-12-10，对齐 Today「附件先上传拿 fileRef，再随消息发」+ Muse「附件可预览、可撤回」）【应用服务 L4】
-// 他在对话里「+ → 附件」选一份 PDF / Word / 纯文本：
-//   1) 先上传：服务端解析成文本（复用 memory/fileParse.js，加密/超大/坏文件/扫描件明确报错），存一份带期限的副本，回 fileId；
+// 他在对话里「+ → 附件 / 拍照」选一份 PDF / Word / 纯文本 / 图片：
+//   1) 先上传：服务端解析成文本（PDF/Word/文本走 memory/fileParse.js，图片走 DeepSeek OCR，
+//      加密/超大/坏文件/图片没文字明确报错），存一份带期限的副本，回 fileId；
 //   2) 再发消息：消息只带 fileId，服务端把这份文件的文字贴给模型（只进发给模型的副本），
-//      存下来的用户消息只多一行「〔附件：名 · PDF · 1.2 MB〕」——历史里看得到发过什么，文件全文不进对话记录、不进自动记忆；
+//      存下来的用户消息只多一行「〔附件：名 · PDF/图片 · 1.2 MB〕」——历史里看得到发过什么，文件全文不进对话记录、不进自动记忆；
 //   3) 同一个对话里接着问：24 小时内在这个对话发过的文件，后面几轮也给模型看（最多 2 份）。
 // 要把文件里和他有关的事记下来，走「读进记忆」（memoryFiles.js），是他明确的另一个动作。
 import fs from 'node:fs';
@@ -10,7 +11,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
-import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
+import { decodeBase64 } from '../memory/fileParse.js';
+import { parseUpload } from './uploadParse.js';
 
 export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated
 export const CHAT_FILE_PROMPT_CHARS = 20000; // 这一轮发给模型的一份文件最多带这么多字
@@ -21,7 +23,7 @@ export const CHAT_FILE_TTL_MS = 7 * 86400e3; // 副本留 7 天（之后对话�
 export const FOLLOWUP_MS = 24 * 3600e3;
 const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
 const ID_RE = /^cf-[0-9a-f-]{36}$/;
-const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本' };
+const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本', image: '图片' };
 
 const fail = (code, message) => ({ ok: false, code, message });
 const validActor = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
@@ -63,12 +65,12 @@ export function sizeLabel(bytes) {
 export function fileMarker(f) {
   return '〔附件：' + f.name + ' · ' + (FORMAT_LABEL[f.format] || '文件') + ' · ' + sizeLabel(f.bytes) + '〕';
 }
-export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
+export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|图片|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
 
-const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt });
+const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, ...(f.pages ? { pages: f.pages } : {}), ...(f.ocr ? { ocr: true } : {}), createdAt: f.createdAt });
 
-/** 上传：base64（PDF / docx / 纯文本字节）或纯文本 text → 解析 → 存副本（过期的顺手清掉） */
-export async function addChatFile(actor, { name, mime, base64, text } = {}, { env = process.env, nowMs = Date.now(), parse = parseFileToText } = {}) {
+/** 上传：base64（PDF / docx / 图片 / 纯文本字节）或纯文本 text → 解析（图片走 OCR）→ 存副本（过期的顺手清掉） */
+export async function addChatFile(actor, { name, mime, base64, text } = {}, { env = process.env, nowMs = Date.now(), parse = undefined, ocr = undefined } = {}) {
   if (!chatFilesEnabled(env)) return fail('disabled', '对话附件未开启');
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
   const n = String(name || '').trim();
@@ -78,7 +80,9 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
   if (base64 !== undefined) {
     const decoded = decodeBase64(base64);
     if (!decoded.ok) return decoded;
-    parsed = await parse({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 });
+    parsed = await parseUpload({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 }, {
+      env, ...(parse ? { parse } : {}), ...(ocr ? { ocr } : {}),
+    });
     if (!parsed.ok) return parsed;
   } else {
     const t = String(text ?? '');
@@ -88,7 +92,8 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
   if (full.length < 2) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
   const at = new Date(nowMs).toISOString();
   const rec = { actor, fileId: 'cf-' + randomUUID(), name: n, format: parsed.format || 'txt', mime: parsed.mime || null, bytes: Number(parsed.bytes) || Buffer.byteLength(full),
-    chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null };
+    chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null,
+    ...(parsed.pages ? { pages: parsed.pages } : {}), ...(parsed.ocr ? { ocr: true } : {}), ...(parsed.billingPages ? { billingPages: parsed.billingPages } : {}) };
   const w = mutate(chatFilesPath(env), (state) => {
     state.files = state.files.filter((f) => nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS);
     const mine = state.files.filter((f) => f.actor === actor);
@@ -144,7 +149,8 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
   }
   const block = (f, max) => {
     const cut = f.text.length > max || f.truncated;
-    return '【附件「' + f.name + '」（' + (FORMAT_LABEL[f.format] || '文件') + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
+    const label = f.format === 'image' ? '图片 OCR' : (f.format === 'pdf' && f.ocr ? 'PDF OCR' : (FORMAT_LABEL[f.format] || '文件'));
+    return '【附件「' + f.name + '」（' + label + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
   };
   return {
     currentText: current.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),

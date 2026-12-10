@@ -14,7 +14,8 @@ import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { createMemoryStore } from '../memory.js';
 import { extractFileChunks, defaultFileRequest } from '../memory/fileReader.js';
-import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
+import { decodeBase64 } from '../memory/fileParse.js';
+import { parseUpload } from './uploadParse.js';
 import { addPending, listPending, removePending } from '../extractStore.js';
 // 调度内核：读文件是 memory.file 作业（记忆车道，与本人的记忆维护串行），开关 TOMORROW_MEMORY_FILES / 超时 / 审计
 import { runJob } from '../kernel/scheduler.js';
@@ -170,16 +171,19 @@ export function addMemoryFile(actor, { name, text, mime, format, bytes } = {}, {
   return { ok: true, file: summaryOf(rec) };
 }
 
-// 附件上传：base64（含 mime）在服务端解析成文本，再走同一条「落记录 → memory.file 作业」。
+// 附件上传：base64（含 mime）在服务端解析成文本（图片走 DeepSeek OCR、PDF 扫描件 OCR 兜底），
+// 再走同一条「落记录 → memory.file 作业」。
 // 解析失败（加密/超大/坏文件/没有文字/文字超 10 万字）直接返回可显示的错误，不落记录、不静默。
-export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { env = process.env, store = createMemoryStore(), request } = {}) {
+export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { env = process.env, store = createMemoryStore(), request, parse = undefined, ocr = undefined } = {}) {
   if (!memoryFilesEnabled(env)) return fail('disabled', '文件读进记忆未开启');
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
   const n = String(name || '').trim();
   if (!NAME_RE.test(n)) return fail('invalid_input', '文件名 1–80 字，不能含 / \\');
   const decoded = decodeBase64(base64);
   if (!decoded.ok) return decoded;
-  const parsed = await parseFileToText({ buffer: decoded.buffer, mime, name: n, maxChars: MAX_FILE_CHARS });
+  const parsed = await parseUpload({ buffer: decoded.buffer, mime, name: n, maxChars: MAX_FILE_CHARS }, {
+    env, ...(parse ? { parse } : {}), ...(ocr ? { ocr } : {}),
+  });
   if (!parsed.ok) return parsed;
   if (parsed.text.trim().length < 2) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
   return addMemoryFile(actor, { name: n, text: parsed.text, mime: parsed.mime, format: parsed.format, bytes: parsed.bytes }, { env, store, ...(request ? { request } : {}) });

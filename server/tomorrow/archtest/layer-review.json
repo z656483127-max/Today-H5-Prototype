@@ -1619,15 +1619,15 @@
   {
     "file": "server/tomorrow/application/chatFiles.js",
     "layer": 4,
-    "responsibility": "对话附件：上传 PDF/Word/纯文本→fileParse 解析→存 7 天副本回 fileId；发消息带 fileId→全文只进发给模型的副本，对话记录只存「〔附件：…〕」一行；同对话 24 小时内接着问也给模型看",
-    "evidenceLine": 15,
+    "responsibility": "对话附件：上传 PDF/Word/纯文本/图片→本地解析或 DeepSeek OCR→存 7 天副本回 fileId；发消息带 fileId→全文只进发给模型的副本，对话记录只存「〔附件：…〕」一行；同对话 24 小时内接着问也给模型看",
+    "evidenceLine": 17,
     "evidence": "export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated"
   },
   {
     "file": "server/tomorrow/application/memoryFiles.js",
     "layer": 4,
-    "responsibility": "文件读进记忆：上传文本/附件（base64→fileParse 解析）落记录→memory.file 作业分段抽取→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
-    "evidenceLine": 22,
+    "responsibility": "文件读进记忆：上传文本/附件（base64→本地解析或图片 OCR）落记录→memory.file 作业分段抽取→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
+    "evidenceLine": 23,
     "evidence": "export const FILE_SOURCE_PREFIX = '文件 · ';"
   },
   {
@@ -1678,5 +1678,19 @@
     "responsibility": "// TCK 信息源 season（L4 采集刀，12-10 卡片「形」）：按公式推算节气与固定节日的公共日历事实，不读任何用户数据、无下游依赖（业务日自算，与 businessDay 同口径）；默认关。",
     "evidenceLine": 9,
     "evidence": "export const SEASON_SOURCE = 'season';"
+  },
+  {
+    "file": "server/tomorrow/application/uploadParse.js",
+    "layer": 4,
+    "responsibility": "上传解析门面：图片走 DeepSeek OCR、PDF/Word/文本走本地解析、扫描 PDF 仅 no_text 时 OCR 兜底、HEIC/AVIF 明确拒绝；只依赖 L3 fileParse/ocr，不发文件到 Files API。",
+    "evidenceLine": 38,
+    "evidence": "export async function parseUpload({ buffer, name, mime, maxChars = 100000 } = {}, {"
+  },
+  {
+    "file": "server/tomorrow/memory/ocr.js",
+    "layer": 3,
+    "responsibility": "DeepSeek OCR 适配层：multipart（purpose→file 顺序）、180s 超时、按页文字、ref/box 标记清理、空白图复读判噪、错误分类与按页计费页数；纯 node 内置，不发 Files API、不落盘。",
+    "evidenceLine": 14,
+    "evidence": "export const OCR_ENDPOINT_PATH = '/v1/tools/ocr';"
   }
 ]

@@ -10,6 +10,7 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 180; // OCR 官方总时长上限 180s（图片/扫描 PDF 走 OCR 时）
 
 // 5 MiB 文件按 base64 放大 4/3 ≈ 6.99 MiB，再留 JSON 字段余量，请求体上限取 8 MiB。
 const MEMORY_FILE_BODY_MAX = 8 * 1024 * 1024;
@@ -29,6 +30,9 @@ const statusOf = (code) => ({
   parse_failed: 422,
   no_text: 422,
   parse_timeout: 422,
+  // DeepSeek OCR（图片 / 扫描 PDF）：错误逐类映射，不落成 500，也不静默当「没文字」
+  ocr_no_text: 422, ocr_encrypted: 422, ocr_unsupported: 415, ocr_too_large: 413, ocr_busy: 429,
+  ocr_timeout: 504, ocr_cancelled: 408, ocr_balance: 402, ocr_unavailable: 503, ocr_disabled: 403, ocr_failed: 502,
 })[code] || 503;
 
 export function GET(request) {
