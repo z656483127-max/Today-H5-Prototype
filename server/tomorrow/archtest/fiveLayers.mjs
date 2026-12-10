@@ -152,6 +152,17 @@ additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现
 additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
+// 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被
+// application/planRuns 注入执行器）；application/planRuns 是 L4 入口编排（只被 L4 application/chat 调用，
+// L4→L3 相邻；dueTime/taskOpen 为 shared-contract）——不新增任何跨级边。
+additions.set('server/tomorrow/runtime/plan/detect.js', 3);
+additions.set('server/tomorrow/runtime/plan/planner.js', 3);
+additions.set('server/tomorrow/runtime/plan/verify.js', 3);
+additions.set('server/tomorrow/runtime/plan/execute.js', 3);
+additions.set('server/tomorrow/runtime/plan/receipt.js', 3);
+additions.set('server/tomorrow/runtime/plan/store.js', 3);
+additions.set('server/tomorrow/runtime/plan/capabilities.js', 3);
+additions.set('server/tomorrow/application/planRuns.js', 4);
 additions.set('server/tomorrow/application/adminMetrics.js', 4); // 内测看数（最小管理平台·B 线）：管理员只读聚合既有域，不新增存储；只被 L5 /api/admin/metrics 引用
 additions.set('server/tomorrow/chat/toolDefs.js', 2); // 底座第一期：工具定义/执行器出口（相邻层转交 L1 lib/tools 与 L2 后台执行者定义）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
@@ -336,6 +347,15 @@ supplemental(3, 'app/api/tomorrow/dynamics/route.js');
 // 2026-12-03 技能清单路由：complete 视图里 app/ 默认归 L5，这里按 L2 只读入口登记，
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
 supplemental(2, 'app/api/tomorrow/skills/route.js');
+
+// 2026-12-10 D 线（底座第四期）：统一质检层归 L3——只 import 相邻层的纯函数做登记与汇总：
+// quality/chatOutput(L3)→chat/reply(L2)=1、quality/cardOutput(L3)→generate/tckCard(L4)=1、
+// quality/turn(L3)→runtime/runLedger(L3)=0、application/chat(L4)→quality/turn(L3)=1，均无新增跨级边。
+additions.set('server/tomorrow/quality/checks.js', 3);      // 核对项登记表（谁守什么、命中算哪类）
+additions.set('server/tomorrow/quality/chatOutput.js', 3);  // 聊天输出的逐项核对汇总（只调 reply 的纯函数）
+additions.set('server/tomorrow/quality/cardOutput.js', 3);  // 卡片输出的逐项核对汇总（只调 tckCard 的纯函数）
+additions.set('server/tomorrow/quality/turn.js', 3);        // 每轮 quality 摘要 + 运行账落点（开关默认关）
+additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);

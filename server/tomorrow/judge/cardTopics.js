@@ -97,7 +97,23 @@ export function labelTag(labels) {
   return [DOMAIN_CN[labels.domain], URGENCY_CN[labels.urgency]].filter(Boolean).join('/');
 }
 
-export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos = [], pins = [], recent = [], slot = null }) {
+// 反馈学习层第一步：口味画像 → 选题参考的一段话（只说类型/版式倾向，不点名具体事；样本不够的不写）
+const KIND_CN = { unresolved: '没办完的事', commitment: '答应过的事', recurring: '反复出现的事', changed: '有变化的事', thinking: '在琢磨的事', task: '任务' };
+const SHAPE_CN = { position: '进度/位置', relation: '关系', decompose: '拆步骤', compare: '对比', framework: '框架', collection: '清单', magnitude: '数量/倒计时' };
+export function tasteText(tastes) {
+  if (!tastes) return '';
+  const pick = (arr, map, good) => (Array.isArray(arr) ? arr : []).filter((g) => (good ? g.score >= 0.2 : g.score <= -0.2) && map[g.value]).slice(0, 3).map((g) => map[g.value]);
+  const likeK = pick(tastes.kinds, KIND_CN, true), dislikeK = pick(tastes.kinds, KIND_CN, false);
+  const likeS = pick(tastes.shapes, SHAPE_CN, true), dislikeS = pick(tastes.shapes, SHAPE_CN, false);
+  const lines = [];
+  if (likeK.length) lines.push('他常点开/觉得有用的：' + likeK.join('、'));
+  if (dislikeK.length) lines.push('他常划掉或看了不理的：' + dislikeK.join('、') + '（同样重要时优先别的类；真紧急的照选）');
+  if (likeS.length) lines.push('他反应好的版式：' + likeS.join('、') + '（shape 优先从这些里选）');
+  if (dislikeS.length) lines.push('他不太看的版式：' + dislikeS.join('、'));
+  return lines.join('\n');
+}
+
+export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos = [], pins = [], recent = [], tastes = null, slot = null }) {
   // 进 prompt 的历史标题同样过禁忌（昨天的卡标题可能正是现在的禁忌话题）；再去掉相对时间词（只在当天成立，照抄会算错天数）
   const avoidShown = avoid.filter((a) => a.action !== 'fatigue' && !hitsTaboo(a.title, taboos)) // 疲劳素材只走硬闸（素材已剔除），不进 prompt
     .map((a) => ({ ...a, title: stripRelativeTime(a.title) })).filter((a) => a.title);
@@ -128,7 +144,7 @@ export function buildTopicPrompt({ facts, feedItems, nowText, avoid = [], taboos
 "后台查到："开头的是用户自己派后台去查的结果（资料，不是助手建议），可以当素材用。
 素材括号里若带"工作/生活/健康/项目/人际"和"马上/今天内/本周/以后"，是这条素材的领域和紧急度标签，只作参考：几件事同样值得说时，别让一个领域占满，紧急的优先。
 ${pins.length ? '7. 如果某件事就是"用户要求每天都看的主题"之一，pinned 填 true，否则 false。\n' : ''}只输出 JSON：{"topics":[{"title":"","why":"","theme":"≤8 字名词短语，不含时间和状态，如 杭州出行订酒店","kind":"unresolved|commitment|recurring|changed|thinking","shape":"position|relation|decompose|compare|framework|collection|magnitude","thesis":"","factIds":["..."]${pins.length ? ',"pinned":false' : ''}}]}` },
-    { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见；一条素材里混着这些内容时，只能用与它无关的那部分）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍。例外：24 小时内到期的任务可以再提醒；有具体日子、两周内就到的事（截止、生日、出行、节气），日子每近一天都算新进展，可以接着说并沿用括号里的主题名——卡片会写成「第 N 天」。括号里是当时提醒的日期，不是截止日；剩几天要按素材时间和"现在"重新算）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey || r.theme ? '（' + [r.dayKey ? r.dayKey.slice(5) : '', r.theme && !hitsTaboo(r.theme, taboos) ? '主题：' + clip(r.theme, 12) : ''].filter(Boolean).join(' · ') + '）' : '')).join('\n') : ''}\n\n## 素材（括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
+    { role: 'user', content: `现在：${nowText || new Date().toISOString()}${slot === 'evening' ? '（晚间这一批：优先今天收尾、明天要准备的事；白天已经说过且没新进展的不再重复）' : ''}${pinText.length ? '\n\n## 用户要求每天都看的主题（素材里有相关内容时优先选它，并在 title 里给出最新进展；没有相关素材就跳过，不许编）\n' + pinText.map((p) => '- ' + clip(p.title, 40) + (p.why ? '（' + clip(p.why, 40) + '）' : '')).join('\n') : ''}${tabooText.length ? '\n\n## 用户明确不想被提起的话题（硬性禁止：这些话题及其同义、相关内容一律不选，素材里出现也当没看见；一条素材里混着这些内容时，只能用与它无关的那部分）\n' + tabooText.map((t) => '- ' + t).join('\n') : ''}${avoidShown.length ? '\n\n## 用户已处理或不想再看的事（不要再选同一件事，除非素材里有新进展）\n' + avoidShown.slice(0, 20).map((a) => '- ' + clip(a.title, 40) + '（' + (a.action === 'done' ? '已处理' : '不想看') + '）').join('\n') : ''}${recent.length ? '\n\n## 最近已经提醒过的事（今天更早或前两天；除非素材里有新进展，否则不要换个说法再提一遍。例外：24 小时内到期的任务可以再提醒；有具体日子、两周内就到的事（截止、生日、出行、节气），日子每近一天都算新进展，可以接着说并沿用括号里的主题名——卡片会写成「第 N 天」。括号里是当时提醒的日期，不是截止日；剩几天要按素材时间和"现在"重新算）\n' + recent.slice(0, 12).map((r) => '- ' + clip(r.title, 40) + (r.dayKey || r.theme ? '（' + [r.dayKey ? r.dayKey.slice(5) : '', r.theme && !hitsTaboo(r.theme, taboos) ? '主题：' + clip(r.theme, 12) : ''].filter(Boolean).join(' · ') + '）' : '')).join('\n') : ''}${tasteText(tastes) ? '\n\n## 他对卡片的口味（近 30 天点开/划掉的统计，只作排序参考）\n' + tasteText(tastes) : ''}\n\n## 素材（括号里是发生时间，与"现在"同一时区）\n${lines.join('\n') || '（无）'}\n\n## 判断层已放行的事项\n${items.join('\n') || '（无）'}` },
   ];
 }
 
@@ -169,7 +185,7 @@ function parseJson(content) {
  * @param {{ facts:any[], feedItems:any[], nowText?:string, llm?:{complete:Function}, dispatchFor?:(phase:string)=>any, signal?:AbortSignal }} input
  * dispatchFor：每次模型调用新建一个计费派发（providerDispatch 同一派发内同 phase 不可二次调用），调用后 finish() 结算。
  */
-export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], slot = null, nowText, llm, dispatchFor = null, signal, deadlineAt = null } = {}) {
+export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], tastes = null, slot = null, nowText, llm, dispatchFor = null, signal, deadlineAt = null } = {}) {
   const gated = gateInputs({ facts, feedItems, taboos, avoid });
   // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由兜底路径进卡
   const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts, { recent }), gatedFacts: gated.facts, model: { ok: false, code } });
@@ -188,7 +204,7 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
     // 若以后要恢复思考，必须同时把 maxTokens 提到 thinking+JSON 的总预算（4096 实测约 13s、reasoning 2810），
     // 否则同一截断会把 AI 选题重新打回规则兜底——contract 由 card-topics-json-budget.test.mjs 锁住。
     res = await access.complete({
-      messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos, pins, recent, slot }),
+      messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos, pins, recent, tastes, slot }),
       json: true, temperature: 0.3, maxTokens: 1200, thinking: false, dispatch, signal,
     });
   } catch (e) { return fallback('model_error'); } finally { try { dispatch?.finish(); } catch {} }
