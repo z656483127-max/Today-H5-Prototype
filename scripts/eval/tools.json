@@ -1,0 +1,25 @@
+{
+  "note": "评测集里出现过的工具名（校验 expected.tools 用）。来源：server/tomorrow/runtime/catalog.js 的 META 与 SUITE 登记。改登记要同步这里（eval.test.mjs 会按 catalog.js 原文比对，防手滑）。",
+  "tools": [
+    { "name": "weather_get", "kind": "tool", "source": "catalog META" },
+    { "name": "news_search", "kind": "tool", "source": "catalog META" },
+    { "name": "memory_search", "kind": "tool", "source": "catalog META" },
+    { "name": "ask_user", "kind": "tool", "source": "catalog META" },
+    { "name": "task_create", "kind": "tool", "source": "catalog META" },
+    { "name": "task_complete", "kind": "tool", "source": "catalog META" },
+    { "name": "task_cancel", "kind": "tool", "source": "catalog META" },
+    { "name": "task_reschedule", "kind": "tool", "source": "catalog META" },
+    { "name": "generate_document", "kind": "tool", "source": "catalog META" },
+    { "name": "generate_visual_page", "kind": "tool", "source": "catalog META" },
+    { "name": "agent_task_create", "kind": "tool", "source": "catalog META" },
+    { "name": "agent_task_list", "kind": "tool", "source": "catalog META" },
+    { "name": "agent_task_message", "kind": "tool", "source": "catalog META" },
+    { "name": "agent_task_stop", "kind": "tool", "source": "catalog META" },
+    { "name": "web_search", "kind": "tool", "source": "catalog META（后台执行者）" },
+    { "name": "web_fetch", "kind": "tool", "source": "catalog META（后台执行者）" },
+    { "name": "finish", "kind": "tool", "source": "catalog META（后台执行者）" },
+    { "name": "ds_web_tools", "kind": "suite", "source": "catalog SUITE（DeepSeek 官方联网，服务端执行）" },
+    { "name": "ds_files", "kind": "internal", "source": "catalog SUITE" },
+    { "name": "ds_ocr", "kind": "internal", "source": "catalog SUITE" }
+  ]
+}
