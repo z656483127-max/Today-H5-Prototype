@@ -6,7 +6,7 @@
 
 export const RISKS = Object.freeze(['read', 'self_write', 'external']);
 export const CONFIRMS = Object.freeze(['never', 'external_only', 'always']);
-export const KINDS = Object.freeze(['tool', 'skill', 'suite', 'internal']);
+export const KINDS = Object.freeze(['tool', 'skill', 'suite', 'internal', 'connector']);
 export const SURFACES = Object.freeze(['chat', 'agent', 'card']);
 export const COST_UNITS = Object.freeze(['call', 'page', 'token', 'second']);
 

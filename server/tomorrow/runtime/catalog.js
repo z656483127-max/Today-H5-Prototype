@@ -5,6 +5,8 @@
 // 定义由入口层（L5）注入：本层不跨级 import lib/tools 与 agentTasks（五层闸门：L4 只依赖 L3）。
 import { createRegistry } from './registry.js';
 import { toolDefinitions, runChatTool, agentToolRunners } from '../chat/toolDefs.js';
+import { connectorCapabilities } from '../capabilities/connector/contract.js';
+import { callConnectorAction } from '../capabilities/connector/service.js';
 
 // 超时口径：统一入口的超时是外层保险，必须比执行器自己的超时更长（12-10 实测：web_search 内层 60s、外层曾设 20s → 2 次被提前掐断）。
 // 风险口径：read 只读；self_write 只写他自己的数据（任务/记忆/文件/后台任务）；external 对外发出（发消息、付款，目前没有）
@@ -69,6 +71,18 @@ export function buildCatalog({ chatTools = [], skillTools = [], executorTools = 
     add(fromDefinition(d, 'tool', ['agent']));
   }
   for (const s of SUITE) add({ ...s, surfaces: ['chat', 'agent'], schema: EMPTY_SCHEMA, risk: 'read', confirm: 'never', idempotent: true });
+  // G2 连接器层（2026-12-11）：连接器声明的动作自动登记成能力（kind=connector，risk/idempotent 来自声明）；
+  // 开关 TOMORROW_CONNECTORS_V1 默认关（enabled 过滤，不进模型工具列表）；执行器统一走连接器服务
+  // （授权状态机 + 作用域 + 密文令牌三重校验，撤销后调用显式被拒）。
+  for (const connectorCap of connectorCapabilities()) {
+    const action = connectorCap.action;
+    add({
+      ...connectorCap,
+      run: (args, ctx = {}) => callConnectorAction({
+        actor: ctx.actor, action, args, env: ctx.env, now: Date.now(), signal: ctx.signal,
+      }),
+    });
+  }
   return reg;
 }
 

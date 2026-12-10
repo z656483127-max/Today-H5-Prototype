@@ -19,7 +19,7 @@
 ```js
 {
   name: 'task_create',                 // 全局唯一（模型看到的工具名）
-  kind: 'tool' | 'skill' | 'suite' | 'internal',
+  kind: 'tool' | 'skill' | 'suite' | 'internal' | 'connector', // connector：连接器声明自动投影（G2，2026-12-11）
   surfaces: ['chat', 'agent', 'card'], // 哪些主体可用（主控 / 后台执行者 / 写卡）
   schema: { ...JSON Schema },          // 参数；描述给模型看
   risk: 'read' | 'self_write' | 'external',   // 只读 / 写他自己的数据 / 对外发出（发消息、付款）

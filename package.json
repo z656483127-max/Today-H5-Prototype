@@ -546,6 +546,9 @@
     "server/tomorrow/plan-turn.test.mjs",
     "server/tomorrow/runtime/plan/plan.test.mjs",
     "lib/chat-plan-ui.test.mjs",
-    "server/tomorrow/application/adminMetrics.test.mjs"
+    "server/tomorrow/application/adminMetrics.test.mjs",
+    "lib/llm-fallback.test.mjs",
+    "server/tomorrow/application/modelFallback.test.mjs",
+    "server/tomorrow/capabilities/connector/connectors.test.mjs"
   ]
 }

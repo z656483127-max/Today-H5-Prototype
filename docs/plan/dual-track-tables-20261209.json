@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 47,
-    "observedEmpty": 26,
+    "tables": 50,
+    "observedEmpty": 29,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 10
+    "wired_empty": 13
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -105,6 +105,48 @@
       "jsonAuthority": "capacity 日志（createCapacityLog JSON）",
       "note": "迁移 023 注释：JSON 域 createCapacityLog，SQLite 预留",
       "recommendation": "decide"
+    },
+    {
+      "table": "connector_accounts",
+      "migrations": [
+        "047_connectors.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/connectors.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G2 连接器框架（2026-12-11）账号/状态表；开关 TOMORROW_CONNECTORS_V1 默认关，快照时无连接",
+      "recommendation": "keep"
+    },
+    {
+      "table": "connector_audit",
+      "migrations": [
+        "047_connectors.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/connectors.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "连接器授权变更留痕（connect/revoke/expire）；随 047 建表，开关默认关",
+      "recommendation": "keep"
+    },
+    {
+      "table": "connector_tokens",
+      "migrations": [
+        "047_connectors.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/connectors.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "连接器授权凭证 AES-256-GCM 密文信封；撤销/过期即删除，不落明文",
+      "recommendation": "keep"
     },
     {
       "table": "delivery_states",

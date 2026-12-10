@@ -18,6 +18,8 @@ import { autoCommitEnabled } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { qualityEmit } from '../quality/turn.js';
 import { createQualityPrecheck } from '../quality/precheck.js';
+import { runWithModelFallback } from '../contracts/modelFallback.js';
+import { createModelFallbackRecorder } from './modelFallback.js';
 import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
 
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
@@ -117,7 +119,15 @@ function emitEmotion(turn, signal, emit) {
   if (result.ok) emit('emotion.updated', { turnId: turn.turnId, basis: result.basis, emotion: result.emotion });
 }
 
+// G2 模型降级链（2026-12-11）：降级发生在 lib/llm.js（L1）内部，但账要记到这一轮的 owner+runId 上。
+// 这里给整轮套一层 AsyncLocalStorage 上下文：只有真的降级了才写运行账 + 用量归因，正常轮零开销、零行为变化。
+// 开关判定留在 lib/llm（TOMORROW_MODEL_FALLBACK，默认关），本层不复制开关。
 async function runChat(turn, noTools, signal, emit, toolContext = null, thinking) {
+  const recordModelFallback = createModelFallbackRecorder({ actor: turn.actor, runId: turn.turnId, surface: 'chat', env: process.env });
+  return runWithModelFallback(recordModelFallback, () => runChatInner(turn, noTools, signal, emit, toolContext, thinking));
+}
+
+async function runChatInner(turn, noTools, signal, emit, toolContext = null, thinking) {
   const { actor, turnId, conversationId, replay } = turn;
   const cancelled = () => {
     try { emit('turn.cancelled', { ok: false, turnId, code: 'chat.cancelled', reason: 'client_aborted' }); } catch {}
