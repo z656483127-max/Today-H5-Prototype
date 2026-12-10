@@ -31,7 +31,9 @@ export default {
     return CSP_PAGES.map((source) => ({ source, headers: [{ key: 'Content-Security-Policy', value: PAGE_CSP }] }));
   },
   // TCK 打包器在服务端运行时加载这些包（含原生二进制），不交给 webpack 打包
-  serverExternalPackages: ['esbuild', '@tailwindcss/node', '@tailwindcss/oxide', 'lightningcss', 'acorn'],
+  // 附件解析（C1 2026-12-10）：pdfjs-dist / mammoth 都是纯 JS 包，内含 CMap/字体等运行时资源，
+  // 由 Node 端按路径读取，必须 external（否则 webpack 会把 CMap 资源路径打散）。
+  serverExternalPackages: ['esbuild', '@tailwindcss/node', '@tailwindcss/oxide', 'lightningcss', 'acorn', 'pdfjs-dist', 'mammoth'],
   async redirects() {
     return [
       {source:'/', destination:'/tomorrow.html', permanent:false},

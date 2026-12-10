@@ -50,7 +50,9 @@
 ## 3. 记忆：文件读进记忆（对齐 Today「添加与你有关的文件」）
 
 - **接口**：
-  - `POST /api/tomorrow/memory/files {name, text}`：纯文本，≤10 万字；txt/md 由前端读成文字。docx/pdf 不在本轮，零新依赖。
+  - `POST /api/tomorrow/memory/files {name, text}`：纯文本，≤10 万字；txt/md 由前端读成文字。
+    C1（2026-12-10）新增 `{name, mime, base64}`：PDF / Word .docx / 文本字节服务端解析（≤5 MiB），
+    契约与错误码见 `docs/plan/MEMORY-FILES-附件解析-20261210.md`；旧纯文本路径不变。
   - `GET` 列表 / 详情（原文 + 记下了哪些）；`DELETE` 删除。
 - **怎么读**：内核作业 `memory.file`。
   - 每 800 字一段，每段最多抽 8 条；

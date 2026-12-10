@@ -1319,7 +1319,7 @@
     "file": "server/tck/store/index.mjs",
     "layer": 3,
     "responsibility": "// TCK 卡片包存储（L3 存储层，对照 server/store 的 L3 层号）：内容寻址 zip 落盘 + index.json 归属/配额；只依赖 fileLock/atomicJson（infrastructure）。",
-    "evidenceLine": 13,
+    "evidenceLine": 14,
     "evidence": "export const TCK_STORE_VERSION = 1;"
   },
   {
@@ -1619,9 +1619,16 @@
   {
     "file": "server/tomorrow/application/memoryFiles.js",
     "layer": 4,
-    "responsibility": "文件读进记忆：上传文本落记录→memory.file 作业分段抽取→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
-    "evidenceLine": 18,
+    "responsibility": "文件读进记忆：上传文本/附件（base64→fileParse 解析）落记录→memory.file 作业分段抽取→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
+    "evidenceLine": 22,
     "evidence": "export const FILE_SOURCE_PREFIX = '文件 · ';"
+  },
+  {
+    "file": "server/tomorrow/memory/fileParse.js",
+    "layer": 3,
+    "responsibility": "附件解析适配层：按内容嗅探 PDF/DOCX/文本，pdfjs-dist+mammoth 转文本；加密/超大/坏文件/无文字明确报错（上限 5 MiB/10 万字）",
+    "evidenceLine": 12,
+    "evidence": "export const FILE_MAX_BYTES = 5 * 1024 * 1024;"
   },
   {
     "file": "server/tomorrow/memory/fileReader.js",

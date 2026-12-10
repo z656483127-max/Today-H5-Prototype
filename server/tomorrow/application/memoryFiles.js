@@ -3,7 +3,10 @@
 //   文件里写明的事（stated，原文锚点对得上）直接记进记忆，来源「文件 · <文件名>」——上传本身就是「帮我记住」；
 //   推出来的（inferred）进待确认，和对话里一样。
 // 删文件 = 连它记下的事一起删（数据权利联动：只删来源仍是这份文件、且没被他改过的条目）。
-// 只收纯文本（txt/md/csv/json 由前端读成文字再传）；docx/pdf 解析不在本层（零新依赖），前端可先转文字。
+// 两种来源：
+//   · 纯文本（txt/md/csv/json）：前端读成文字传 {name, text}；
+//   · 附件（PDF / Word .docx / 纯文本字节）：前端读成 base64 传 {name, mime, base64}，由 memory/fileParse.js
+//     在服务端解析成文本（加密/超大/坏文件明确报错，不静默）。格式/大小记进文件记录，列表可见。
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +14,7 @@ import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { createMemoryStore } from '../memory.js';
 import { extractFileChunks, defaultFileRequest } from '../memory/fileReader.js';
+import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
 import { addPending, listPending, removePending } from '../extractStore.js';
 // 调度内核：读文件是 memory.file 作业（记忆车道，与本人的记忆维护串行），开关 TOMORROW_MEMORY_FILES / 超时 / 审计
 import { runJob } from '../kernel/scheduler.js';
@@ -75,6 +79,7 @@ const READING_STALE_MS = 10 * 60e3;
 const statusOf = (f) => (f.status === 'reading' && Date.now() - Date.parse(f.updatedAt) > READING_STALE_MS ? 'failed' : f.status);
 const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, chars: f.chars, status: statusOf(f), createdAt: f.createdAt, updatedAt: f.updatedAt,
   remembered: (f.factIds || []).length, pendingAdded: f.pendingAdded || 0, truncated: !!f.truncated,
+  ...(f.format ? { format: f.format } : {}), ...(f.mime ? { mime: f.mime } : {}), ...(f.bytes ? { bytes: f.bytes } : {}),
   ...(f.error ? { error: f.error } : statusOf(f) !== f.status ? { error: 'interrupted' } : {}) });
 
 export function listMemoryFiles(actor, { env = process.env } = {}) {
@@ -138,7 +143,7 @@ export async function readFileIntoMemory(actor, fileId, { env = process.env, sto
 const inflight = new Map();
 
 // 上传：先落记录（status=reading），后台读（memory.file 作业），这次直接返回记录
-export function addMemoryFile(actor, { name, text } = {}, { env = process.env, store = createMemoryStore(), request } = {}) {
+export function addMemoryFile(actor, { name, text, mime, format, bytes } = {}, { env = process.env, store = createMemoryStore(), request } = {}) {
   if (!memoryFilesEnabled(env)) return fail('disabled', '文件读进记忆未开启');
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
   const n = String(name || '').trim();
@@ -146,7 +151,8 @@ export function addMemoryFile(actor, { name, text } = {}, { env = process.env, s
   if (!NAME_RE.test(n)) return fail('invalid_input', '文件名 1–80 字，不能含 / \\');
   if (t.length < 2 || t.length > MAX_FILE_CHARS) return fail('invalid_input', '文件内容 2–' + MAX_FILE_CHARS + ' 字（先转成纯文本）');
   const at = new Date().toISOString();
-  const rec = { actor, fileId: 'mf-' + randomUUID(), name: n, chars: t.length, text: t, status: 'reading', createdAt: at, updatedAt: at, factIds: [], pendingAdded: 0 };
+  const rec = { actor, fileId: 'mf-' + randomUUID(), name: n, chars: t.length, text: t, status: 'reading', createdAt: at, updatedAt: at, factIds: [], pendingAdded: 0,
+    ...(mime ? { mime: String(mime).slice(0, 120) } : {}), ...(format ? { format: String(format).slice(0, 16) } : {}), ...(Number.isSafeInteger(bytes) && bytes > 0 ? { bytes } : {}) };
   const w = mutate(memoryFilesPath(env), (state) => {
     if (state.files.filter((f) => f.actor === actor).length >= MAX_FILES) return fail('limit', '最多放 ' + MAX_FILES + ' 份文件，先删几份');
     state.files.push(rec);
@@ -162,6 +168,21 @@ export function addMemoryFile(actor, { name, text } = {}, { env = process.env, s
     .catch(() => null).finally(() => inflight.delete(rec.fileId));
   inflight.set(rec.fileId, job);
   return { ok: true, file: summaryOf(rec) };
+}
+
+// 附件上传：base64（含 mime）在服务端解析成文本，再走同一条「落记录 → memory.file 作业」。
+// 解析失败（加密/超大/坏文件/没有文字/文字超 10 万字）直接返回可显示的错误，不落记录、不静默。
+export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { env = process.env, store = createMemoryStore(), request } = {}) {
+  if (!memoryFilesEnabled(env)) return fail('disabled', '文件读进记忆未开启');
+  if (!validActor(actor)) return fail('invalid_input', 'actor required');
+  const n = String(name || '').trim();
+  if (!NAME_RE.test(n)) return fail('invalid_input', '文件名 1–80 字，不能含 / \\');
+  const decoded = decodeBase64(base64);
+  if (!decoded.ok) return decoded;
+  const parsed = await parseFileToText({ buffer: decoded.buffer, mime, name: n, maxChars: MAX_FILE_CHARS });
+  if (!parsed.ok) return parsed;
+  if (parsed.text.trim().length < 2) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
+  return addMemoryFile(actor, { name: n, text: parsed.text, mime: parsed.mime, format: parsed.format, bytes: parsed.bytes }, { env, store, ...(request ? { request } : {}) });
 }
 
 // 这份文件进的待确认也一起撤（交叉验证抓到：删了文件，它推出来的还挂在待确认里能被点进记忆）

@@ -144,6 +144,9 @@ additions.set('server/tomorrow/application/memorySummary.js', 4);
 additions.set('server/tomorrow/application/diaries.js', 4); // 日记应用层门面（cc 2026-12-09）
 additions.set('server/tomorrow/application/memoryFiles.js', 4); // 文件读进记忆（cc 2026-12-09）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
+// 附件解析适配层（cc C1 2026-12-10）：base64/字节 → 文本（PDF=pdfjs-dist、DOCX=mammoth，均纯 JS）。
+// 只被 L4 application/memoryFiles 调用，无本地依赖、无跨级边，归 L3 适配层（同 fileReader 的存储/适配边界）。
+additions.set('server/tomorrow/memory/fileParse.js', 3);
 additions.set('server/tomorrow/timingFeedbackStore.js', 3); // 提醒时机反馈存储（cc 2026-12-09）
 additions.set('server/tomorrow/application/timingFeedback.js', 4); // 提醒时机反馈门面（cc 2026-12-09）
 additions.set('server/tomorrow/timingProfile.js', 'shared-contract'); // 提醒时机口径纯函数（cc 2026-12-09）
