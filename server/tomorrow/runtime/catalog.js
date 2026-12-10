@@ -10,11 +10,13 @@ import { toolDefinitions, runChatTool, agentToolRunners } from '../chat/toolDefs
 // 风险口径：read 只读；self_write 只写他自己的数据（任务/记忆/文件/后台任务）；external 对外发出（发消息、付款，目前没有）
 const META = {
   weather_get: { risk: 'read', timeoutMs: 30000 },
+  date_calc: { risk: 'read', timeoutMs: 2000, surfaces: ['chat', 'agent'] },
+  calc: { risk: 'read', timeoutMs: 2000, surfaces: ['chat', 'agent'] },
   news_search: { risk: 'read', timeoutMs: 30000 },
   memory_search: { risk: 'read', timeoutMs: 15000, surfaces: ['chat', 'agent'] },
   ask_user: { risk: 'read', timeoutMs: 5000, surfaces: ['chat', 'agent'] },
   task_create: { risk: 'self_write', timeoutMs: 10000 },
-  task_complete: { risk: 'self_write', timeoutMs: 10000 },
+  task_complete: { risk: 'self_write', timeoutMs: 10000, idempotent: true }, // 完成同一条两次结果相同
   task_cancel: { risk: 'self_write', timeoutMs: 10000 },
   task_reschedule: { risk: 'self_write', timeoutMs: 10000 },
   generate_document: { risk: 'self_write', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
@@ -43,6 +45,8 @@ function fromDefinition(def, kind, defaultSurfaces) {
     name: f.name, kind, description: f.description, schema: f.parameters || EMPTY_SCHEMA,
     surfaces: m.surfaces || defaultSurfaces,
     risk: m.risk || 'read', confirm: m.confirm || 'external_only',
+    // 重复执行是否安全（基座补全 #5）：未声明时只读=安全、写=不安全
+    idempotent: typeof m.idempotent === 'boolean' ? m.idempotent : (m.risk || 'read') === 'read',
     cost: m.cost || { unit: 'call', price: 0, dailyCap: null },
     timeoutMs: m.timeoutMs || 20000, flag: m.flag === undefined ? null : m.flag,
   };
@@ -57,14 +61,14 @@ export function buildCatalog({ chatTools = [], skillTools = [], executorTools = 
   const seen = new Set();
   const add = (cap) => { if (seen.has(cap.name)) return; seen.add(cap.name); reg.register(cap); };
   for (const d of chatTools) add(fromDefinition(d, 'tool', ['chat']));
-  for (const d of skillTools) add({ ...fromDefinition(d, 'skill', ['chat']), risk: 'self_write' });
+  for (const d of skillTools) add({ ...fromDefinition(d, 'skill', ['chat']), risk: 'self_write', idempotent: false });
   for (const d of executorTools) {
     if (seen.has(d.function.name)) { // 主控和后台共用名字（memory_search / ask_user）：同一条能力、两个主体
       continue;
     }
     add(fromDefinition(d, 'tool', ['agent']));
   }
-  for (const s of SUITE) add({ ...s, surfaces: ['chat', 'agent'], schema: EMPTY_SCHEMA, risk: 'read', confirm: 'never' });
+  for (const s of SUITE) add({ ...s, surfaces: ['chat', 'agent'], schema: EMPTY_SCHEMA, risk: 'read', confirm: 'never', idempotent: true });
   return reg;
 }
 

@@ -212,3 +212,75 @@ test('存储：计划做到哪一步能续/能停（同一 planId 覆盖，状�
   assert.equal(store.latest({ actor: 'u2', conversationId: 'c1' }), null, '不串号');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ── 基座补全 #5（2026-12-11）：无事可做 / 退避重试 / idempotent ──
+import { backoffDelay } from './execute.js';
+import { buildCatalog } from '../catalog.js';
+
+test('#5 能力说无事可做 → done + noop，回执写「无事可做」，后续依赖照常开始', async () => {
+  const plan = { steps: [
+    { n: 1, action: '列清单', capability: 'plan_task_list', args: {} },
+    { n: 2, action: '查天气', capability: 'weather_get', args: {}, dependsOn: [1] },
+  ] };
+  const invokeFn = async (cap) => (cap === 'plan_task_list'
+    ? { ok: true, noop: true, text: '任务清单里没有未完成的事。', data: { total: 0, tasks: [] } }
+    : { ok: true, text: '晴' });
+  const results = await executePlan({ plan, invoke: invokeFn });
+  assert.equal(results[0].status, 'done');
+  assert.equal(results[0].noop, true);
+  assert.equal(results[1].status, 'done');
+  const text = formatPlanReceipt({ plan, results });
+  assert.match(text, /1\. 列清单（plan_task_list） — ➖ 无事可做：任务清单里没有未完成的事/);
+  assert.doesNotMatch(text, /❌/);
+});
+
+test('#5 写操作即使带 noop 也不算做成（防假成功）', () => {
+  const v = verifyStep({ capability: 'task_create' }, { ok: true, noop: true, text: '' });
+  assert.equal(v.ok, false);
+});
+
+test('#5 重试前退避：时长按 2 的幂增长、带抖动、不超剩余预算；用户停会提前结束', async () => {
+  assert.equal(backoffDelay(1, { baseMs: 500, random: () => 1 }), 500);
+  assert.equal(backoffDelay(2, { baseMs: 500, random: () => 1 }), 1000);
+  assert.equal(backoffDelay(2, { baseMs: 500, random: () => 0 }), 500);
+  assert.equal(backoffDelay(3, { baseMs: 500, random: () => 1, capMs: 300 }), 300);
+  const waits = [];
+  let calls = 0;
+  const results = await executePlan({
+    plan: { steps: [{ n: 1, action: '查天气', capability: 'weather_get', args: {} }] },
+    invoke: async () => { calls += 1; return calls < 3 ? { ok: false, code: 'capability.timeout', message: '超时' } : { ok: true, text: '晴' }; },
+    maxAttempts: 3, random: () => 1, sleep: async (ms) => { waits.push(ms); },
+  });
+  assert.deepEqual(waits, [500, 1000]);
+  assert.equal(results[0].status, 'done');
+  assert.equal(results[0].attempt, 3);
+  const ac = new AbortController();
+  const t0 = Date.now();
+  const p = executePlan({
+    plan: { steps: [{ n: 1, action: '查天气', capability: 'weather_get', args: {} }] },
+    invoke: async () => ({ ok: false, code: 'capability.timeout', message: '超时' }),
+    signal: ac.signal, backoffMs: 60000,
+  });
+  setTimeout(() => ac.abort(), 20);
+  const r = await p;
+  assert.ok(Date.now() - t0 < 5000, '停了就不再等退避');
+  assert.equal(r[0].status, 'failed');
+});
+
+test('#5 重试资格看 idempotent：标了安全的写能力可重试，没标的写能力不重试', async () => {
+  const failOnce = () => { let n = 0; return async () => { n += 1; return n === 1 ? { ok: false, code: 'capability.timeout', message: 'x' } : { ok: true, text: '好', data: { id: 't1' } }; }; };
+  const plan = { steps: [{ n: 1, action: '完成任务', capability: 'task_complete', args: {} }] };
+  const a = await executePlan({ plan, invoke: failOnce(), isIdempotent: () => true, sleep: async () => {} });
+  assert.equal(a[0].status, 'done');
+  const b = await executePlan({ plan, invoke: failOnce(), sleep: async () => {} });
+  assert.equal(b[0].status, 'failed');
+});
+
+test('#5 目录：只读能力默认 idempotent，写能力默认不，task_complete 显式标安全；登记校验类型', () => {
+  const def = (name) => ({ type: 'function', function: { name, description: name, parameters: { type: 'object', properties: {} } } });
+  const reg = buildCatalog({ chatTools: [def('weather_get'), def('task_create'), def('task_complete')] });
+  assert.equal(reg.get('weather_get').idempotent, true);
+  assert.equal(reg.get('task_create').idempotent, false);
+  assert.equal(reg.get('task_complete').idempotent, true);
+  assert.throws(() => createRegistry().register({ ...reg.get('weather_get'), name: 'bad_cap', idempotent: 'yes' }), /idempotent/);
+});

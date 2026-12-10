@@ -89,6 +89,8 @@ additions.set('app/api/tomorrow/routines/tick/route.js', 4);
 // GET /api/tomorrow/skills 是只读清单入口：登记为 L2 读入口，避免 L5→L1 新增跨级边
 // （与 proactive/ask 路由登记为 L3 读入口同一策略）。
 additions.set('lib/skills.js', 1);
+// 2026-12-11 基座补全 #6：lib/calc.js 确定性日期/算式计算（纯函数、零依赖，L1；被 lib/tools.js 与 chat/context 读）
+additions.set('lib/calc.js', 1);
 additions.set('server/tomorrow/skills/engine.js', 2);
 additions.set('server/tomorrow/skills/ownerDigest.js', 3);
 additions.set('server/tomorrow/skills/ownerTasks.js', 3);

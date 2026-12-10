@@ -29,6 +29,7 @@ export function validateCapability(cap) {
   if (cap.cost && cap.cost.dailyCap !== null && cap.cost.dailyCap !== undefined && !(Number.isInteger(cap.cost.dailyCap) && cap.cost.dailyCap > 0)) errs.push('cost.dailyCap');
   if (!(Number.isInteger(cap.timeoutMs) && cap.timeoutMs > 0)) errs.push('timeoutMs');
   if (cap.flag !== null && (typeof cap.flag !== 'string' || !/^[A-Z][A-Z0-9_]+$/.test(cap.flag))) errs.push('flag');
+  if (cap.idempotent !== undefined && typeof cap.idempotent !== 'boolean') errs.push('idempotent');
   if (cap.flag && typeof cap.enabled !== 'function') errs.push('enabled'); // 有开关就必须给读开关的函数
   return errs;
 }

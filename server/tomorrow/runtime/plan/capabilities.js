@@ -12,6 +12,7 @@ export const PLAN_TASK_LIST_CAPABILITY = Object.freeze({
   schema: { type: 'object', properties: {}, additionalProperties: false },
   risk: 'read',
   confirm: 'never',
+  idempotent: true,
   cost: { unit: 'call', price: 0, dailyCap: null },
   timeoutMs: 8000,
   flag: 'TOMORROW_PLAN_V1',

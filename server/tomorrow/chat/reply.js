@@ -1,6 +1,6 @@
 import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
-import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
+import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, CALC_TOOLS, calcStatement, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
 import { screenVoice } from '../application/voiceDetect.js';
 import { buildCausalChain } from '../application/causalChain.js';
@@ -674,7 +674,7 @@ export function messageText(content) {
   return '';
 }
 
-export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ memoryTools = false, agentTools = false, calcTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -762,13 +762,17 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const suite = suiteProbe && (!agentTools || suiteProbe.reason === 'url' || isStrongWebQuery(lastUser && lastUser.content))
     ? suiteProbe
     : null;
-  const tools = suite ? undefined : normalTools;
+  // 基座补全 #6：像要算日期/算数时追加 date_calc / calc（确定性，代码算）
+  const calcWanted = !!calcTools && !questions.length && calcStatement(lastUser && lastUser.content);
+  const tools = suite ? undefined : (calcWanted ? [...(normalTools || []), ...CALC_TOOLS] : normalTools);
+  const calcGuide = tools && calcWanted ? '【算】涉及日期推算（几号/星期几/还有几天/几天后）或算钱算数时，先调 date_calc / calc 拿结果再答，不要心算；今天按北京时间。算式要把他说的每个数都放进去（如「268加132打85折三人分」= (268+132)*0.85/3），回答里的数字照抄工具结果，不要自己再改写或重算。' : '';
+  if (calcGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + calcGuide : calcGuide;
   // B3 交叉验证（mem-multi-020）：只给工具不给话，模型宁可说「你没说过」也不查 → 明确先查再下结论
   const searchGuide = memoryToolset && memoryToolset !== baseToolset ? '【查记忆】上面列的他以前说过的话只是摘选，不是全部——没列出来不等于他没说过。' +
     '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' : '';
   if (searchGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + searchGuide : searchGuide;
   // 后台任务：在跑/最近的任务状态（本轮事实）+ 什么时候派 + 实时信息不得编造能力边界
-  const agentText = !suite && tools && tools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
+  const agentText = !suite && normalTools && normalTools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
     '【派后台任务】要联网查资料、对比几家、读几个网页再整理的事，用 agent_task_create 派到后台（brief 写全，执行者看不到对话），派完说「派出去了，查完发到这里」；' +
     '他问进度用 agent_task_list；中途加要求用 agent_task_message；只有他明确说不要了才用 agent_task_stop。不要假装已经查到了结果。' +
     '【实时信息】天气、新闻、价格、航班、比分、政策这类实时信息，你手上没有最新数据：不要凭记忆答，也不要说「只能查某个地方/某类」这种编出来的能力限制（后台能联网查任意城市和网站）；' +

@@ -175,7 +175,7 @@ test('C4 说「继续」：从停下的那步接着做（已做成的步骤不�
   const created = events.find(([e]) => e === 'plan.created');
   assert.ok(created && created[1].resumed === true, '续跑要标 resumed');
   assert.match(saved, /1\. 查天气[^\n]*✅ 完成/);
-  assert.match(saved, /2\. 列任务清单[^\n]*✅ 完成/);
+  assert.match(saved, /2\. 列任务清单[^\n]*(✅ 完成|➖ 无事可做)/); // 清单为空 = 无事可做（基座补全 #5）
   const run = createRunLedger({ env }).get({ actor: 'u1', runId: 'turn-resume' });
   assert.deepEqual(run.steps.map((s) => s.name), ['plan_task_list'], '只重跑没做成的那步');
   assert.equal(store.latest({ actor: 'u1', conversationId: 'c1' }).status, 'completed');

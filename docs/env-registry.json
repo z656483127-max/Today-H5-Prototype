@@ -836,6 +836,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CALC_TOOLS",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 开日期推算/算式工具（date_calc / calc，代码算不心算）；仅在这句话像要算日期或算数时追加给模型。回放对比过关前默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CALENDAR_PATH",
       "category": "storage-path",
       "default": null,

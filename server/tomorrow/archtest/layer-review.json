@@ -231,6 +231,13 @@
     "evidence": "export function reaperTickEnabled(env = process.env) {"
   },
   {
+    "file": "lib/calc.js",
+    "layer": 1,
+    "responsibility": "// 确定性计算工具（基座补全 #6，2026-12-11）：日期推算 / 四则运算交给代码算，不让模型心算。",
+    "evidenceLine": 41,
+    "evidence": "export function dateCalc(args = {}, { nowMs = Date.now() } = {}) {"
+  },
+  {
     "file": "lib/skills.js",
     "layer": 1,
     "responsibility": "// 技能（Skills）——一组可被模型直接调用的能力包（内测版）。 // // 对标 today 的「技能」：不是零散的查询工具，而是带目标、带输出结构的「技能包」——",
@@ -1725,14 +1732,14 @@
     "file": "server/tomorrow/runtime/registry.js",
     "layer": 3,
     "responsibility": "能力注册表 + 唯一执行入口 invoke：登记完整性校验；开关/主体/归属/参数/确认/每日上限/超时/记账/留痕八步，执行器由调用方注入",
-    "evidenceLine": 39,
+    "evidenceLine": 40,
     "evidence": "export function createRegistry() {"
   },
   {
     "file": "server/tomorrow/runtime/catalog.js",
     "layer": 3,
     "responsibility": "现有能力登记：由入口层注入 lib/tools 三组工具、技能、后台执行者工具定义（本层不跨级 import），加全家桶，补统一的风险/确认/计费/超时/开关/主体",
-    "evidenceLine": 55,
+    "evidenceLine": 59,
     "evidence": "export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {"
   },
   {
@@ -1788,21 +1795,21 @@
     "file": "server/tomorrow/runtime/plan/verify.js",
     "layer": 3,
     "responsibility": "每步验收：真做了/有依据；写操作必须带回真实写入条目，写不自动重试、读可重试",
-    "evidenceLine": 34,
-    "evidence": "export function verifyStep(step, result) {"
+    "evidenceLine": 39,
+    "evidence": "export function verifyStep(step, result, options = {}) {"
   },
   {
     "file": "server/tomorrow/runtime/plan/execute.js",
     "layer": 3,
     "responsibility": "顺序执行计划：依赖没成跳过、断流/超时停、读操作重试 1 次、写操作不重复写",
-    "evidenceLine": 21,
-    "evidence": "export async function executePlan({ plan, invoke, signal = null, maxAttempts = 2, budgetMs = 0, now = () => Date.now(), onStep = null, priorResults = [] } = {}) {"
+    "evidenceLine": 39,
+    "evidence": "export async function executePlan({ plan, invoke, signal = null, maxAttempts = 2, budgetMs = 0, now = () => Date.now(), onStep = null, priorResults = [], isIdempotent = null, backoffMs = RETRY_BACKOFF_MS, sleep = defaultSleep, random = Math.random } = {}) {"
   },
   {
     "file": "server/tomorrow/runtime/plan/receipt.js",
     "layer": 3,
     "responsibility": "计划回执：列出计划与每步状态（完成/没做成/没开始/停了），只按真实结果写，不出现说做了没做",
-    "evidenceLine": 37,
+    "evidenceLine": 39,
     "evidence": "export function formatPlanReceipt({ plan, results = [], mode = 'completed' } = {}) {"
   },
   {
@@ -1816,14 +1823,14 @@
     "file": "server/tomorrow/runtime/plan/capabilities.js",
     "layer": 3,
     "responsibility": "计划内部能力登记：plan_task_list（kind=internal，不进模型工具列表，只走 invoke 统一入口）",
-    "evidenceLine": 22,
+    "evidenceLine": 23,
     "evidence": "export function registerPlanCapabilities(registry) {"
   },
   {
     "file": "server/tomorrow/application/planRuns.js",
     "layer": 4,
     "responsibility": "计划入口编排：复杂请求→注入执行器→逐 step 走 invoke（runId=turnId）→ 回执/停/继续；唯一接线在 application/chat.js",
-    "evidenceLine": 211,
+    "evidenceLine": 212,
     "evidence": "export async function runPlannedTurn({ input = {}, turn, toolContext = null, emit = () => {}, env = process.env } = {}) {"
   },
   {

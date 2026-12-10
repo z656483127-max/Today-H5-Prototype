@@ -30,24 +30,32 @@ export function writtenEntity(step, result) {
   return null;
 }
 
-/** 一步的验收结论：{ ok, retryable, code, reason, evidence }。 */
-export function verifyStep(step, result) {
+/**
+ * 一步的验收结论：{ ok, retryable, code, reason, evidence, noop }。
+ * options.idempotent：能力登记里标了「重复执行安全」→ 即使在写清单里也允许重试（未给则按写清单判断）。
+ * noop（基座补全 #5，2026-12-11）：能力明说「没有需要处理的」(result.noop===true) → 算做成、但标 noop，
+ *   回执写「无事可做」而不是「没做成」；依赖它的后续步骤照常开始。
+ */
+export function verifyStep(step, result, options = {}) {
   const capability = step && step.capability ? String(step.capability) : '';
+  const writeLike = options.idempotent === true ? false : WRITE_CAPABILITIES.includes(capability);
   if (!result || typeof result !== 'object') {
     return { ok: false, retryable: true, code: 'plan.no_result', reason: '执行器没有返回结果', evidence: null };
   }
   if (result.ok === false) {
     const code = String(result.code || 'capability.failed');
-    const write = WRITE_CAPABILITIES.includes(capability);
     return {
       ok: false,
-      retryable: !write && RETRYABLE_CODES.includes(code),
+      retryable: !writeLike && RETRYABLE_CODES.includes(code),
       code,
       reason: clip(result.message || '这一步没做成', 120),
       evidence: null,
     };
   }
   const text = clip(result.text, 600);
+  if (result.noop === true && !WRITE_CAPABILITIES.includes(capability)) {
+    return { ok: true, noop: true, retryable: false, code: null, reason: null, evidence: text || '没有需要处理的' };
+  }
   const data = result.data;
   const hasData = !!data && (typeof data !== 'object' || Object.keys(data).length > 0);
   if (WRITE_CAPABILITIES.includes(capability) && !writtenEntity(step, result)) {
@@ -55,7 +63,7 @@ export function verifyStep(step, result) {
     return { ok: false, retryable: false, code: 'plan.no_written_entity', reason: '说成功了，但没给出真正写进去的条目', evidence: null };
   }
   if (!text && !hasData) {
-    return { ok: false, retryable: !WRITE_CAPABILITIES.includes(capability), code: 'plan.no_evidence', reason: '没有返回依据（正文和结构化结果都是空的）', evidence: null };
+    return { ok: false, retryable: !writeLike, code: 'plan.no_evidence', reason: '没有返回依据（正文和结构化结果都是空的）', evidence: null };
   }
   return { ok: true, retryable: false, code: null, reason: null, evidence: text || clip(JSON.stringify(data), 300) };
 }

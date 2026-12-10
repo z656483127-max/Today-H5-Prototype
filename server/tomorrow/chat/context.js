@@ -290,6 +290,8 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   let agentTaskContext = '';
   try { agentTaskContext = agentSvc ? agentSvc.contextText() : ''; } catch { agentTaskContext = ''; }
   const agentTools = !!agentSvc && (delegateStatement(text) || !!agentTaskContext);
+  // 基座补全 #6：日期/算数工具（开关默认关；这句话像要算才给，普通轮请求形状不变）
+  const calcTools = !replay && process.env.TOMORROW_CALC_TOOLS === '1'; // 是否真给由 prepareReply 按这句话判（calcStatement）
   const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
-  return prepareReply({ memoryTools, agentTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  return prepareReply({ memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

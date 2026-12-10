@@ -14,7 +14,9 @@ function stepLine(step, result) {
   const capability = step.capability ? '（' + step.capability + '）' : '';
   const status = (result && STATUS[result.status]) || STATUS.skipped;
   let detail = '';
-  if (result && result.status === 'done') {
+  if (result && result.status === 'done' && result.noop) {
+    return step.n + '. ' + oneLine(step.action, 60) + capability + ' — ➖ 无事可做：' + (oneLine(result.evidence, 140) || '没有需要处理的');
+  } else if (result && result.status === 'done') {
     detail = '：' + (oneLine(result.evidence, 140) || '有结果');
     if (result.attempt > 1) detail += '（重试 ' + (result.attempt - 1) + ' 次后成了）';
   } else if (result && result.status === 'failed') {

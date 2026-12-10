@@ -60,7 +60,7 @@ export function planTaskListEvidence(actor) {
   try {
     const rows = (storeForOwner(actor).tasks.list({ limit: 50 }) || []).map(projectTask).filter(Boolean);
     const open = sortOpenTasks(rows.filter(isOpenTask));
-    if (!open.length) return { ok: true, text: '任务清单里没有未完成的事。', data: { total: 0, tasks: [] } };
+    if (!open.length) return { ok: true, noop: true, text: '任务清单里没有未完成的事。', data: { total: 0, tasks: [] } };
     const shown = open.slice(0, TASK_LIST_LIMIT).map((task, i) => {
       const title = String(task.title || task.name || '未命名');
       const due = Number.isFinite(Number(task.dueAt)) && task.dueAt ? '（' + dueLabel(task.dueAt) + '）' : '';
@@ -134,6 +134,7 @@ async function executeForTurn({ turn, plan, toolContext, signal, send, env, prio
     signal,
     budgetMs: PLAN_BUDGET_MS,
     priorResults,
+    isIdempotent: (name) => { const cap = registry.get(name); return !!(cap && cap.idempotent); },
     onStep: (result) => send('plan.step', {
       planId: plan.planId,
       turnId: turn.turnId,
