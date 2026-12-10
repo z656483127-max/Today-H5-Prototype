@@ -351,6 +351,7 @@
     "server/tomorrow/chat-dispatch-claim.test.mjs",
     "server/tomorrow/frontend-wiring-p0.test.mjs",
     "server/tomorrow/frontend-wiring-p1.test.mjs",
+    "server/tomorrow/tck-spec-v2.test.mjs",
     "server/tomorrow/chat-lookup-dispatch.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",

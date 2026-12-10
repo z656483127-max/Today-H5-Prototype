@@ -1235,6 +1235,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TCK_SPEC",
+      "category": "feature-flag",
+      "default": "v2",
+      "description": "明天页卡片写卡规范（cc 2026-12-10）：缺省 v2（对照 Today 的可视化骨架：眉题 + 结论标题 + 8 种主视觉版式之一 + 主按钮/问问明天）；='v1' 回到旧规范（回滚 / A/B 用）。见 docs/plan/CARD-SPEC-v2-20261210.md",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TIMING_FEEDBACK_PATH",
       "category": "storage-path",
       "default": null,

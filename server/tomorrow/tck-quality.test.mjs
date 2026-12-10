@@ -155,7 +155,11 @@ test('④ 历史标题（已提醒/已处理/常驻主题）进 prompt 前去掉
 test('④ 事实核对：中文数字归一后核对；选题标题/理由里的数字不再算依据', () => {
   assert.equal(normalizeCnNumerals('只剩十一天、二十三号、一百零五元、两天、十分重要、十分钟、二〇二六年、百货'), '只剩11天、23号、105元、两天、十分重要、10分钟、2026年、百货');
   const facts = [fact('conv:m:1', '用户：季度复盘 PPT 12 月 15 日交', '2026-12-04T13:40:00Z')];
+  // 12-10 v2：从「现在」到素材里的日期算出来的天数差算有依据（12-06 → 12-15 剩 9 天 / 第 10 天）；
+  // 「说的那天（12-04）到截止」的 11 天不是剩几天，照样挡；凭空的也挡
   assert.deepEqual(factCheck('<p>只剩十一天</p>', { facts, nowText: NOW_TEXT }), ['11']);
+  assert.deepEqual(factCheck('<p>还有 9 天，只剩 9 天</p>', { facts, nowText: NOW_TEXT }), []);
+  assert.deepEqual(factCheck('<p>只剩二十三天</p>', { facts, nowText: NOW_TEXT }), ['23']);
   assert.deepEqual(factCheck('<p>15 日交，十分重要</p>', { facts, nowText: NOW_TEXT }), []);
   assert.deepEqual(factCheck('<p>还有十一天</p>', { facts: [fact('conv:m:2', '用户：还有11天', '2026-12-04T13:40:00Z')], nowText: NOW_TEXT }), []);
   assert.deepEqual(factCheck('<p>预算 3500 元</p>', { facts, nowText: NOW_TEXT, topic: { title: '预算 3500 元', why: '3500' } }), ['3500'], '题目里的数字不再放行');

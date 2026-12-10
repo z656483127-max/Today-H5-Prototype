@@ -156,14 +156,116 @@ ${EXAMPLE}
   ];
 }
 
+// ===================== 写卡规范 v2（cc 12-10，对照 Today 卡片：可视化 + 结构化 + 傻瓜式）=====================
+// 骨架固定（用户扫一眼就懂）：① 眉题（图标块 + 类别·状态）② 一句结论标题 ③ 一个主视觉（按内容挑版式）④ 一句说明 ⑤ 主按钮 + 「问问明天」。
+// 主视觉从 8 种版式里挑一种；全部用 div/Tailwind 或内联 <svg> 画，不用图片/外链（闸门与安全口径不变）。
+export const SPEC_VERSION_V2 = 'tomorrow-card-spec/2';
+const EXAMPLE_V2 = `import { Action, defineManifest, defineSlots, useResolvedSlots } from '@tomorrow/tck';
+import { Cake } from 'lucide-react';
+
+const slots = defineSlots({
+  actions: { defaultValue: [
+    { id: 'go', label: '帮我挑礼物', action: 'chat.composer.fill',
+      payload: { text: '王丽 12 月 18 日生日，她喜欢郁金香，帮我想 3 个礼物方案，按预算从低到高排。' }, variant: 'primary' },
+    { id: 'ask', label: '问问明天', action: 'chat.composer.fill',
+      payload: { text: '关于王丽 12 月 18 日的生日，我想问：' }, variant: 'secondary' },
+  ] },
+  updatedAt: { defaultValue: null },
+});
+
+export const manifest = defineManifest({
+  type: 'feed', layout: 'auto-height', id: 'card', name: '王丽 12 月 18 日生日，还有 8 天',
+  version: '0.1.0', summary: '你说过王丽 12 月 18 日生日、喜欢郁金香；离生日还有 8 天。', slots,
+});
+
+const STOPS = [['12/10', '今天', true], ['12/18', '王丽生日', false]];
+
+export default function Card() {
+  const { actions } = useResolvedSlots(slots);
+  return (
+    <div className="${'${ROOT}'}">
+      <header className="flex items-center gap-2">
+        <span className="flex size-7 items-center justify-center rounded-lg bg-rose-500/12 dark:bg-rose-400/15">
+          <Cake aria-hidden="true" className="size-4 text-rose-500" strokeWidth={2.5} />
+        </span>
+        <span className="text-[13px] font-semibold text-rose-500">生日 · 还有 8 天</span>
+      </header>
+      <h3 className="mt-2.5 text-[18px] tck-coarse:text-[20px] font-bold leading-snug text-black/85 dark:text-white/92">王丽 12 月 18 日生日，还有 8 天</h3>
+      <div className="mt-4 px-2">
+        <div className="relative h-1.5 rounded-full bg-black/8 dark:bg-white/10">
+          <div className="absolute inset-y-0 left-0 w-[12%] rounded-full bg-rose-500" />
+          <div className="absolute -top-[5px] left-[12%] size-4 -translate-x-1/2 rounded-full border-[3px] border-white bg-rose-500 shadow dark:border-neutral-900" />
+          <div className="absolute -top-[3px] right-0 size-3 rounded-full bg-black/20 dark:bg-white/30" />
+        </div>
+        <div className="mt-2.5 flex justify-between">
+          {STOPS.map(([d, t, on]) => (
+            <div key={d} className={on ? 'text-left' : 'text-right'}>
+              <div className={'text-[15px] font-bold tabular-nums ' + (on ? 'text-rose-500' : 'text-black/70 dark:text-white/80')}>{d}</div>
+              <div className="text-[12px] text-black/45 dark:text-white/50">{t}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mt-3.5 text-[13px] tck-coarse:text-[15px] leading-relaxed text-black/50 dark:text-white/55">你提过她喜欢郁金香。</p>
+      <footer className="mt-4 flex flex-wrap gap-2.5">
+        {actions.map((a) => (
+          <Action key={a.id} id={a.id} action={a.action} payload={a.payload}
+            className={'inline-flex min-h-10 items-center justify-center rounded-2xl px-5 text-[15px] font-semibold ' + (a.variant === 'primary' ? 'bg-rose-500 text-white' : 'bg-black/6 text-black/70 dark:bg-white/10 dark:text-white/80')}>{a.label}</Action>
+        ))}
+      </footer>
+    </div>
+  );
+}`;
+
+// 版式库：每种给「什么时候用」+ 关键结构（不必照抄样式，但结构要到位）
+const PATTERNS_V2 = `A 时间线/倒计时（有截止日、纪念日、某天要发生的事）：一条横线 + 起点/今天/目标点三个圆点，下方各写日期与说明；已走过的那段上主色。
+B 分段进度（几步走了几步、第几天/共几天）：一排等宽小方块 flex gap-1，已完成的上主色、其余 bg-black/8；左下写"第 N 步/第 N 天"，右下写"剩 M"。
+C 二选一（两个方案、两个日期、去或不去）：两块并排 grid-cols-2 的卡片，中间一个圆形「或」；每块写大号主信息 + 一行小字；两块用**完全相同**的样式和颜色（不许高亮其中一个，不替他选）。
+D 编号要点（2–4 件并列的事）：grid grid-cols-2 或 3 的小方块，左上 01/02/03 用主色小号粗体，下面一行要点。
+E 日期牌（几件事分别在哪天）：每个日期一块，上面大号「12/22」，下面「周二 · 冬至」，可加圆角小徽章「还有 N 天」（bg-amber-500/15 text-amber-600）。
+F 清单（要准备/要买/要带的东西）：每行左边一个圆圈，右边事项；只写素材里有的项。素材明确说做完/带好/买了的才打勾（Check 图标 + 主色），其余一律空圈（border-2 的空心圆）——"要带/要买/要准备"都是还没做，不许打勾。
+G 数字焦点（金额、预算、次数、距离）：一个超大数字 text-[34px] font-bold tabular-nums + 单位小字 + 一行说明。
+H 对比表（两种做法/前后变化）：两列表格，表头一行，下面 2–3 行；每行左边灰色小标签说"比什么"。`;
+
+export function buildWritePromptV2({ topic, facts, nowText, taboos = [] }) {
+  const base = buildWritePrompt({ topic, facts, nowText, taboos });
+  const sys = base[0].content.split('\n## 正例')[0]
+    .replace(/\d+\. 版式自由发挥[^\n]*\n?/, '')
+    .replace(/卡片不放图片、不引用任何网址或外部资源。/, '卡片不放图片文件、不引用任何网址或外部资源（需要"图"就用 lucide 图标、div 色块或内联 <svg> 的 line/circle/rect/path 自己画）。');
+  const design = `
+## 版式规范 v2（让人扫一眼就懂，照这个骨架写）
+1. 眉题：一个 size-7 圆角小方块（主色 /12 底）里放一个贴题的 lucide 图标 + 一行「类别 · 状态」（如「生日 · 还有 8 天」「报销 · 周五截止」），主色、13px、半粗。
+2. 标题：一句结论（≤20 字，含时间或数字），18px 粗体，像人说话。
+3. 主视觉：从下面 8 种版式里挑最贴内容的**一种**（不要只写一串文字列表；素材少到撑不起时用 D 或 G）。
+${PATTERNS_V2}
+4. 说明：一句话（≤40 字）补充为什么、或你说过的关键细节，灰色小字；没得说就不写。
+5. 按钮：actions 里两个——第一个 variant:'primary' 是最有用的下一步（动词开头，≤8 字）；第二个固定 { id:'ask', label:'问问明天', variant:'secondary', payload.text:'关于「这件事」，我想问：' }（把"这件事"换成具体的事）。主按钮实心主色，次按钮浅灰底。
+6. 视觉：一个主色贯穿（sky/teal/amber/rose/violet/emerald 选一个，贴题：生日 rose、钱 amber、健康 emerald、工作 sky、出行 teal、学习 violet）；数字用 tabular-nums；圆角 rounded-xl/2xl；同时写 dark: 变体；不要大段文字、不要超过 4 个小方块。
+7. 数字：日期差（还有/第几天/剩几天）只能用素材里的具体日期和"现在"算；其他数字只用素材里有的。百分比宽度用 w-[NN%] 这类类名。
+## 正例（时间线版式）
+\`\`\`tsx
+${EXAMPLE_V2.replace('${ROOT}', ROOT_CLASS)}
+\`\`\``;
+  return [{ role: 'system', content: sys + design }, base[1]];
+}
+
 // 卡片源码里"会显示/会发送"的文字：字符串字面量与 JSX 文本；跳过 className / import / id / key / action / icon 等非展示值。
 const NON_DISPLAY = /(className|from|import|id|key|action|icon|href|src|version|layout|type|aria-[\w-]+|data-[\w-]+)\s*[=:]\s*\{?\s*$/;
+// 12-10 v2：版式会用三元/拼接写类名（'text-black/70 ' + (on ? 'bg-rose-500' : …)），这些不是显示文字：
+// 整串都是 Tailwind 类名样式的 token（无中文、每个 token 像类名）就跳过，免得 /70、/500 被当成编造数字
+const CLASS_TOKEN = /^!?-?(?:[a-z0-9]+:)*-?[a-z][a-z0-9]*(?:-[a-z0-9.\[\]%#/()_]+)*(?:\/[0-9.\[\]]+)?$/i;
+export function isClassList(str) {
+  const t = String(str || '').trim();
+  if (!t || /[\u4e00-\u9fff]/.test(t)) return false;
+  const tokens = t.split(/\s+/);
+  return tokens.every((x) => CLASS_TOKEN.test(x)) && tokens.some((x) => /[-:/[]/.test(x));
+}
 export function visibleStrings(source) {
   const src = String(source ?? '');
   const shown = [];
   for (const m of src.matchAll(/(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
     const before = src.slice(Math.max(0, m.index - 40), m.index);
-    if (NON_DISPLAY.test(before) || m[2].includes('${')) continue;
+    if (NON_DISPLAY.test(before) || m[2].includes('${') || isClassList(m[2])) continue;
     shown.push(m[2]);
   }
   for (const m of src.matchAll(/>([^<>{}]+)</g)) shown.push(m[1]);
@@ -176,6 +278,35 @@ const OFFSET_SUFFIX = /(?:[zZ]|[+-]\d{2}:?\d{2})$/;
  * 素材原文 / 素材时间（业务时区）/ 当前时间里找到。模型自己写的选题标题与理由不算依据（编出来的数字会经题目混过去）。
  * 单个数字不查（"3 件事"之类低风险，查了误报多）。返回找不到的数字列表（空 = 通过）。
  */
+/** 素材里写到的具体日期（YYYY-MM-DD / YYYY年M月D日 / M月D日 / M/D / M-D，缺年份按"现在"的年份，过去了算明年）与"现在"、以及彼此之间的天数差（含 +1 的"第 N 天"）。 */
+export function dayDiffNumbers(texts, nowText, sayTimes = []) { // sayTimes：说话时间，只和「现在」算差（「几天前说的」），不和素材日期互算（否则「说的那天到截止」会被当成剩几天）
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(nowText || ''));
+  if (!m) return [];
+  const now = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const days = [];
+  const push = (y, mo, d) => { if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) days.push(Date.UTC(y, mo - 1, d)); };
+  for (const raw of texts) {
+    const t = normalizeCnNumerals(raw);
+    for (const x of t.matchAll(/(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})/g)) push(+x[1], +x[2], +x[3]);
+    for (const x of t.matchAll(/(?<![\d年/.-])(\d{1,2})\s*(?:月|\/|-)\s*(\d{1,2})\s*(?:日|号)?(?![\d:])/g)) {
+      let y = +m[1]; const at = Date.UTC(y, +x[1] - 1, +x[2]);
+      if (at < now - 60 * 86400000) y += 1; // 两个月以前的月日多半说的是明年
+      push(y, +x[1], +x[2]);
+    }
+    // 只说「25 号 / 31 日」没说月份：按「现在」这个月算，已过去的算下个月
+    for (const x of t.matchAll(/(?<![\d月/-])(\d{1,2})\s*(?:号|日)/g)) {
+      let y = +m[1], mo = +m[2];
+      if (+x[1] < +m[3]) { mo += 1; if (mo > 12) { mo = 1; y += 1; } }
+      push(y, mo, +x[1]);
+    }
+  }
+  const out = new Set();
+  const add = (a, b) => { const diff = Math.round(Math.abs(a - b) / 86400000); if (diff > 0 && diff < 400) { out.add(diff); out.add(diff + 1); } };
+  const all = [now, ...days];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) add(all[i], all[j]);
+  for (const st of sayTimes) { const x = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(st || '')); if (x) add(now, Date.UTC(+x[1], +x[2] - 1, +x[3])); }
+  return [...out];
+}
 export function factCheck(source, { facts = [], nowText = '' } = {}) {
   const corpus = new Set();
   const addNums = (t) => { for (const m of normalizeCnNumerals(t).matchAll(/\d+(?:\.\d+)?/g)) { corpus.add(m[0]); corpus.add(String(Number(m[0]))); } };
@@ -186,9 +317,11 @@ export function factCheck(source, { facts = [], nowText = '' } = {}) {
     if (typeof f.occurredAt === 'string' && !OFFSET_SUFFIX.test(f.occurredAt.trim())) addNums(f.occurredAt);
   }
   addNums(nowText);
+  // v2 倒计时/第几天：素材里的具体日期与"现在"（及日期之间）的天数差，算作有依据的数字（只认能从素材算出来的）
+  for (const n of dayDiffNumbers(facts.map((f) => String(f.text ?? '')), nowText, facts.map((f) => localTimeText(f.occurredAt)))) corpus.add(String(n));
   const bad = new Set();
   for (const t of visibleStrings(source)) for (const m of normalizeCnNumerals(t).matchAll(/\d+(?:\.\d+)?/g)) {
-    if (m[0].replace('.', '').length < 2) continue;
+    if (m[0].replace('.', '').length < 2 || /^0\d$/.test(m[0])) continue; // 01/02/03 是编号不是事实数字
     if (!corpus.has(m[0]) && !corpus.has(String(Number(m[0])))) bad.add(m[0]);
   }
   return [...bad];
@@ -386,7 +519,9 @@ export function starterSource() {
  */
 export const isAssistantFact = (f) => f?.kind === 'qa_reply' || /^\s*助手\s*[：:]/.test(String(f?.text ?? ''));
 
-export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths } = {}) {
+// 写卡规范版本：TOMORROW_TCK_SPEC=v1 回到旧版（A/B 与回滚用）；缺省 v2
+export function specVersion(v = process.env.TOMORROW_TCK_SPEC) { return v === 'v1' ? 'v1' : 'v2'; }
+export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText, llm, dispatchFor = null, signal, deadlineAt = null, build = buildTckb, nodePaths, spec: spec0 } = {}) {
   const used = facts.filter((f) => (topic.factIds || []).includes(f.id));
   // 写卡只用用户自己的话 / 任务 / 提问答复：助手回复（qa_reply，"助手："短摘）常把别的事顺嘴带进来
   // （实测：报价单卡被并进 Q4 汇报的"周三数据才到"、助手建议的房型被写成用户需求），只在一张卡除此之外没有素材时才保留。
@@ -398,7 +533,8 @@ export async function writeTckCard({ topic, facts = [], taboos = [], id, nowText
   const checkAssistant = own.length > 0 && (Array.isArray(facts) ? facts : []).some((f) => isAssistantFact(f));
   const errors = [];
   let access = llm;
-  let messages = buildWritePrompt({ topic, facts: material, nowText, taboos });
+  const spec = specVersion(spec0);
+  let messages = (spec === 'v2' ? buildWritePromptV2 : buildWritePrompt)({ topic, facts: material, nowText, taboos });
   // 软截止：过点不再发起新的模型调用（在途调用照常收尾，计费派发正常结算），直接落规则模板卡
   for (let attempt = 1; access && attempt <= 2 && !(deadlineAt && Date.now() >= deadlineAt); attempt++) {
     let res; let dispatch = null;
