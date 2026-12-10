@@ -35,6 +35,8 @@ function validMessage(item) {
     && (item.mode === undefined || (item.role === 'assistant' && ['real', 'mock', 'rule'].includes(item.mode)))
     // PF-05（呈现→反馈审计 2026-12-08）：断流轮次的服务端持久标记，刷新/换设备后仍能提示「传输中断」。
     && (item.interrupted === undefined || typeof item.interrupted === 'boolean')
+    // 12-10「这次聊天不记」：他开了无痕的那几句——照常显示在对话里，但不进记忆、日记、情景检索、卡片素材
+    && (item.private === undefined || (item.private === true && item.role === 'user'))
     && (item.interruptedAt === undefined || (typeof item.interruptedAt === 'string' && Number.isFinite(Date.parse(item.interruptedAt))));
 }
 
@@ -83,8 +85,8 @@ function project(item, seq) {
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
 export function createMessageStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
   return {
-    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId } = {}) {
-      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }) };
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv } = {}) {
+      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}) };
       if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) {
         return fail('messages.invalid_input', '消息字段不合法');
       }
@@ -122,7 +124,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       const out = [];
       for (const row of current.state.conversations) {
         if (row.actor !== actor || row.conversationId === excludeConversationId) continue;
-        for (const item of row.items) if (item.role === 'user' && !isRedacted(item)) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
+        for (const item of row.items) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: row.conversationId, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
       }
       return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
     },

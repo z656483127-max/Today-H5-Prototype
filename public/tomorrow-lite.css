@@ -242,6 +242,33 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 /* 后台任务「停下」 */
 .v4-ag-stop{margin-left:auto;flex:none;border:0;background:transparent;color:var(--color-ink-2);font:inherit;font-size:13px;min-height:32px;padding:0 6px}
 .v4-file.gone{opacity:.7}
+/* 「这次聊天不记」（12-10）：输入框上方一行灰底提示，开着时才显示 */
+.v4-nomem-bar{display:flex;align-items:center;gap:10px;margin:0 2px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--color-fill,#F2F2F7);font-size:13px;color:var(--color-ink-2)}
+.v4-nomem-bar[hidden]{display:none}
+.v4-nomem-bar span{flex:1;min-width:0}
+.v4-nomem-bar b{color:var(--color-ink,#111);font-weight:600;margin-right:6px}
+.v4-nomem-bar button{flex:none;min-height:32px;padding:0 12px;border-radius:16px;background:var(--color-surface,#fff);color:var(--color-ink,#111);font-size:13px}
+html[data-effective="dark"] .v4-nomem-bar{background:#1C1C1E}
+html[data-effective="dark"] .v4-nomem-bar button{background:#2C2C2E;color:#fff}
+#v4NoMemBtn[aria-pressed="true"]{color:var(--color-ink,#111);font-weight:600}
+/* 对话附件（12-10，对齐 Today 输入框附件暂存 / Muse 可撤回）：输入框上方一排灰底小条；发出后挂在那条消息下面 */
+.v4-att-bar{display:flex;gap:8px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:none}
+.v4-att-bar::-webkit-scrollbar{display:none}
+.v4-att-bar[hidden]{display:none}
+.v4-att{flex:none;display:flex;align-items:center;gap:10px;max-width:260px;padding:8px 6px 8px 8px;border-radius:16px;background:var(--color-fill,#F2F2F7)}
+.v4-att.bad{opacity:.85}
+.v4-att-ic{flex:none;width:34px;height:40px;border-radius:8px;display:grid;place-items:center;background:var(--color-surface,#fff);color:var(--color-ink,#111);font-size:10px;font-weight:700;letter-spacing:.02em}
+.v4-att-n{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.v4-att-n b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v4-att-n small{font-size:12px;color:var(--color-ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v4-att-n small.bad{white-space:normal;color:var(--color-ink,#111)}
+.v4-att-mem{flex:none;min-height:32px;padding:0 10px;border-radius:16px;font-size:12px;color:var(--color-ink-2);background:var(--color-surface,#fff)}
+.v4-att-x{flex:none;width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;color:var(--color-ink-2)}
+.v4-att-sent{margin:6px 0 0 auto;max-width:80%;background:var(--color-surface,#fff);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.msg.user .v4-att-sent{align-self:flex-end}
+html[data-effective="dark"] .v4-att{background:#1C1C1E}
+html[data-effective="dark"] .v4-att-ic,html[data-effective="dark"] .v4-att-mem{background:#2C2C2E;color:#fff}
+html[data-effective="dark"] .v4-att-sent{background:#1C1C1E}
 /* 「记忆已更新」撤销 */
 .mu-undo{border:0;background:transparent;color:var(--color-brand,#0a84ff);font:inherit;font-size:12px;padding:2px 6px;min-height:28px}
 .mu-line.undone{color:var(--color-ink-2);text-decoration:line-through}

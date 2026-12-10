@@ -1,0 +1,170 @@
+// 对话附件（cc 2026-12-10，对齐 Today「附件先上传拿 fileRef，再随消息发」+ Muse「附件可预览、可撤回」）【应用服务 L4】
+// 他在对话里「+ → 附件」选一份 PDF / Word / 纯文本：
+//   1) 先上传：服务端解析成文本（复用 memory/fileParse.js，加密/超大/坏文件/扫描件明确报错），存一份带期限的副本，回 fileId；
+//   2) 再发消息：消息只带 fileId，服务端把这份文件的文字贴给模型（只进发给模型的副本），
+//      存下来的用户消息只多一行「〔附件：名 · PDF · 1.2 MB〕」——历史里看得到发过什么，文件全文不进对话记录、不进自动记忆；
+//   3) 同一个对话里接着问：24 小时内在这个对话发过的文件，后面几轮也给模型看（最多 2 份）。
+// 要把文件里和他有关的事记下来，走「读进记忆」（memoryFiles.js），是他明确的另一个动作。
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { withFileLock } from '../fileLock.js';
+import { persistStateAtomic } from '../../../lib/atomicJson.js';
+import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
+
+export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated
+export const CHAT_FILE_PROMPT_CHARS = 20000; // 这一轮发给模型的一份文件最多带这么多字
+export const CHAT_FILE_EARLIER_CHARS = 6000; // 之前几轮发过的文件，每份只带开头这么多字
+export const MAX_ATTACH_PER_TURN = 3;
+export const MAX_CHAT_FILES = 30;
+export const CHAT_FILE_TTL_MS = 7 * 86400e3; // 副本留 7 天（之后对话里只剩那行附件标记）
+export const FOLLOWUP_MS = 24 * 3600e3;
+const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
+const ID_RE = /^cf-[0-9a-f-]{36}$/;
+const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本' };
+
+const fail = (code, message) => ({ ok: false, code, message });
+const validActor = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 200;
+
+export function chatFilesEnabled(env = process.env) { return env.TOMORROW_CHAT_FILES !== '0'; }
+export function chatFilesPath(env = process.env) {
+  return env.TOMORROW_CHAT_FILES_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'chat-files.json');
+}
+
+function readState(file) {
+  try {
+    const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return s && s.version === 1 && Array.isArray(s.files) ? { ok: true, state: s } : fail('storage_error', '附件记录格式不对');
+  } catch (e) {
+    if (e && e.code === 'ENOENT') return { ok: true, state: { version: 1, files: [] } };
+    return fail('storage_error', '附件记录读不了');
+  }
+}
+function mutate(file, fn) {
+  try {
+    return withFileLock(file, () => {
+      const cur = readState(file);
+      if (!cur.ok) return cur;
+      const out = fn(cur.state);
+      if (!out || out.ok === false) return out;
+      const w = persistStateAtomic(file, cur.state);
+      return w.ok ? out : fail('storage_error', w.message || '写入失败');
+    });
+  } catch (e) { return fail('storage_error', String((e && e.message) || e)); }
+}
+
+export function sizeLabel(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace(/\.0$/, '') + ' MB';
+  if (n >= 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  return n + ' B';
+}
+/** 存进对话记录的那一行（前端把它画成附件小条；给模型看的历史里它就是「发过这份文件」的记号） */
+export function fileMarker(f) {
+  return '〔附件：' + f.name + ' · ' + (FORMAT_LABEL[f.format] || '文件') + ' · ' + sizeLabel(f.bytes) + '〕';
+}
+export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
+
+const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt });
+
+/** 上传：base64（PDF / docx / 纯文本字节）或纯文本 text → 解析 → 存副本（过期的顺手清掉） */
+export async function addChatFile(actor, { name, mime, base64, text } = {}, { env = process.env, nowMs = Date.now(), parse = parseFileToText } = {}) {
+  if (!chatFilesEnabled(env)) return fail('disabled', '对话附件未开启');
+  if (!validActor(actor)) return fail('invalid_input', 'actor required');
+  const n = String(name || '').trim();
+  if (!NAME_RE.test(n)) return fail('invalid_input', '文件名 1–80 字，不能含 / \\');
+  if (base64 !== undefined && text !== undefined) return fail('invalid_input', 'text 和 base64 只能传一个');
+  let parsed;
+  if (base64 !== undefined) {
+    const decoded = decodeBase64(base64);
+    if (!decoded.ok) return decoded;
+    parsed = await parse({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 });
+    if (!parsed.ok) return parsed;
+  } else {
+    const t = String(text ?? '');
+    parsed = { ok: true, text: t, format: 'txt', mime: 'text/plain', bytes: Buffer.byteLength(t) };
+  }
+  const full = String(parsed.text || '').trim();
+  if (full.length < 2) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
+  const at = new Date(nowMs).toISOString();
+  const rec = { actor, fileId: 'cf-' + randomUUID(), name: n, format: parsed.format || 'txt', mime: parsed.mime || null, bytes: Number(parsed.bytes) || Buffer.byteLength(full),
+    chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null };
+  const w = mutate(chatFilesPath(env), (state) => {
+    state.files = state.files.filter((f) => nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS);
+    const mine = state.files.filter((f) => f.actor === actor);
+    if (mine.length >= MAX_CHAT_FILES) { // 满了挤掉他自己最早的一份（副本只是对话里用，不是档案）
+      const oldest = mine.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0];
+      state.files = state.files.filter((f) => f !== oldest);
+    }
+    state.files.push(rec);
+    return { ok: true };
+  });
+  if (!w.ok) return w;
+  return { ok: true, file: summaryOf(rec) };
+}
+
+/**
+ * 发消息时：校验这几个 fileId 是他本人的、没过期；标上用在哪个对话。
+ * 返回 { ok, files:[完整记录], markers:'〔附件：…〕\n…' }；任何一个对不上就整轮拒（不静默丢附件）。
+ */
+export function attachToTurn(actor, ids, conversationId, { env = process.env, nowMs = Date.now() } = {}) {
+  if (ids === undefined || ids === null) return { ok: true, files: [], markers: '' };
+  if (!Array.isArray(ids) || ids.length > MAX_ATTACH_PER_TURN || ids.some((x) => typeof x !== 'string' || !ID_RE.test(x))) {
+    return fail('invalid_input', '附件一次最多 ' + MAX_ATTACH_PER_TURN + ' 份');
+  }
+  const uniq = [...new Set(ids)];
+  if (!uniq.length) return { ok: true, files: [], markers: '' };
+  const conv = typeof conversationId === 'string' && conversationId ? conversationId : 'main';
+  let files = [];
+  const w = mutate(chatFilesPath(env), (state) => {
+    for (const id of uniq) {
+      const f = state.files.find((x) => x.actor === actor && x.fileId === id && nowMs - Date.parse(x.createdAt) < CHAT_FILE_TTL_MS);
+      if (!f) return fail('not_found', '附件找不到了（可能过期），重新选一次');
+      files.push(f);
+    }
+    const at = new Date(nowMs).toISOString();
+    for (const f of files) { f.conversationId = conv; f.usedAt = at; }
+    return { ok: true };
+  });
+  if (!w.ok) return w;
+  files = files.map((f) => ({ ...f }));
+  return { ok: true, files, markers: files.map(fileMarker).join('\n') };
+}
+
+/** 这一轮给模型看的附件：本轮带的（全文到上限）+ 24 小时内这个对话发过的（最多 2 份、只带开头） */
+export function chatFilesContext(actor, conversationId, current = [], { env = process.env, nowMs = Date.now() } = {}) {
+  const conv = typeof conversationId === 'string' && conversationId ? conversationId : 'main';
+  const ids = new Set(current.map((f) => f.fileId));
+  let earlier = [];
+  const cur = readState(chatFilesPath(env));
+  if (cur.ok) {
+    earlier = cur.state.files
+      .filter((f) => f.actor === actor && f.conversationId === conv && !ids.has(f.fileId) && f.usedAt && nowMs - Date.parse(f.usedAt) < FOLLOWUP_MS && nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS)
+      .sort((a, b) => Date.parse(b.usedAt) - Date.parse(a.usedAt)).slice(0, 2);
+  }
+  const block = (f, max) => {
+    const cut = f.text.length > max || f.truncated;
+    return '【附件「' + f.name + '」（' + (FORMAT_LABEL[f.format] || '文件') + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
+  };
+  return {
+    currentText: current.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
+    earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
+  };
+}
+
+/** 导出（数据权利）：他在对话里发过、还没过期的附件副本（含解析出的文字）；读不了如实失败 */
+export function listChatFilesForExport(actor, { env = process.env, nowMs = Date.now() } = {}) {
+  const cur = readState(chatFilesPath(env));
+  if (!cur.ok) return cur;
+  return { ok: true, items: cur.state.files.filter((f) => f.actor === actor && nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS)
+    .map((f) => ({ ...summaryOf(f), conversationId: f.conversationId, usedAt: f.usedAt, text: f.text })) };
+}
+
+/** 卡片素材用：他在某个对话里发过的这份文件（按名字找最近一份，没过期的）；找不到 = null */
+export function findChatFileText(actor, conversationId, name, { env = process.env, nowMs = Date.now() } = {}) {
+  const cur = readState(chatFilesPath(env));
+  if (!cur.ok) return null;
+  const hit = cur.state.files.filter((f) => f.actor === actor && f.name === name && (!conversationId || f.conversationId === conversationId) && nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+  return hit ? hit.text : null;
+}

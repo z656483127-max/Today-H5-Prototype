@@ -7739,7 +7739,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       sendBtn.innerHTML = ICON_STOP; sendBtn.setAttribute("aria-label","停止生成");
     } else {
       sendBtn.classList.remove("stop");
-      sendBtn.classList.toggle("idle", !composerInput.value.trim());
+      sendBtn.classList.toggle("idle", !composerInput.value.trim() && !(window.__v4AttachReady && window.__v4AttachReady())); /* 只带附件不打字也能发 */
       sendBtn.innerHTML = ICON_SEND; sendBtn.setAttribute("aria-label","发送");
     }
   }
@@ -8328,7 +8328,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       /* 情境可视化：仅「可视化 / 对比」两个专属词本地出卡；报告/汇报/简报族（⑩ isViz 同词三路统一 2026-12-06）不再本地拦截、交服务端文档链路 */
       var isViz = /可视化/.test(text) || (/对比/.test(text) && /生成|做|给我|来|页|看看/.test(text));
       if(S.activeConv !== originConv){ return; }
-      if(isViz){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
+      if(isViz && !(window.__v4AttachReady && window.__v4AttachReady())){ handleVizRequest(text); } else if(apiOn()){ serverRespond(text, null, userWrap); } else { brainRespond(text); }
     }, reduced ? 40 : 650);
   }
   $$("[data-chip]").forEach(function(chip){
@@ -8351,7 +8351,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   $("#composer").addEventListener("submit", function(e){
     e.preventDefault();
     if(streaming){ stopStream(); return; }
-    var v = composerInput.value.trim();
+    var v = window.__v4ComposerText ? window.__v4ComposerText(composerInput.value.trim()) : composerInput.value.trim(); /* 对话附件：在读的先等、只带文件按「帮我看看这份文件」 */
     if(!v){ return; }
     addUserMsg(v, pendingQuote); clearQuote(); composerInput.value = ""; autoGrow();
     hidePlus();
@@ -11587,11 +11587,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   }
   function serverRespond(text, turnId, userWrap, voice){
     if(streaming){ return Promise.resolve(""); }
-    var mi = memoryIntent(text);
+    var att = !!(window.__v4AttachReady && window.__v4AttachReady()); var mi = att ? null : memoryIntent(text); /* 带附件的这轮直接聊（问的是文件） */
     if(mi){ return doMemoryIntent(mi, text, userWrap); }
     /* 问答卡的可读答复固定走聊天（qa-card.js isAnswerText），不被意图路由当成清单去建任务草案 */
     var qaAnswer = !!(window.__qaCard && window.__qaCard.isAnswerText && window.__qaCard.isAnswerText(text));
-    return (qaAnswer ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
+    return (qaAnswer || att ? Promise.resolve("chat") : composerRouteOf(text)).then(function(route){ return route === "plan" ? planTurn(text, turnId, userWrap, voice) : chatTurn(text, turnId, userWrap, voice); });
   }
   /* ---------- 对话持久化（Codex M14 接线）：后端历史加载 ----------
      倒序页反转成正序渲染；只渲染 user/assistant 文本；旁聊各自 conversationId 不串。 */
@@ -11884,7 +11884,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var wantsDoc = /(?:做|生成|给我|要|整|来|弄|交|写|翻译|整理|汇报|总结)[^。！？]{0,14}(?:PPT|ppt|幻灯片|演示文稿|文档|表格|Excel|PDF|pdf|周报|月报|季报|日报|报告|简报|早报|汇报|纪要|总结|清单|方案|可视化)/.test(text) || /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf)/.test(text) || /(?:^|[。！？，、])\s*(?:汇报|总结|整理)[一下]?(?:吧)?\s*$/.test(text);
     /* 5a 修复（QA）：提问类消息（"问我/问你/问几个"）也开工具——模型需要 ask_user 才能出问答卡。 */
     var wantsAsk = /(?:问我|问你|问几个)/.test(text);
-    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid, channel: voice ? "voice" : undefined }, ctl.signal).then(function(resp){
+    return apiStream("POST", TomorrowAPI.endpoints.chat, { text: text, noTools: !(wantsDoc || wantsAsk), conversationId: convId, turnId: tid, channel: voice ? "voice" : undefined, attachments: !voice && window.__v4TakeAttach ? window.__v4TakeAttach(userWrap) : undefined, noMemory: !voice && window.__v4NoMem ? window.__v4NoMem(convId) : undefined }, ctl.signal).then(function(resp){
       if(!resp.ok || !resp.body){
         return resp.json().catch(function(){ return {}; }).then(function(j){
           var he = new Error(j.message || ("聊天请求失败（" + resp.status + "）"));

@@ -98,6 +98,8 @@
     "server/tck/actions.test.mjs",
     "server/tck/tck-history.test.mjs",
     "server/tck/tck-series.test.mjs",
+    "server/tomorrow/chat-files.test.mjs",
+    "server/tomorrow/privacy-nomemory.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",

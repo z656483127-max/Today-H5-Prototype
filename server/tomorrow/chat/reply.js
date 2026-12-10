@@ -627,7 +627,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
-export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -722,6 +722,20 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
     if (kept.length !== history.length && kept.length) history = kept;
   }
   if (priorTurns?.length) history = [...priorTurns.map(content => ({ role: 'user', content })), ...history];
+  // 对话附件（12-10，对齐 Today：文件是这条用户消息的一部分）：本轮带的文件全文贴在最新一条用户消息后面（只进发给模型的副本），
+  // 之前几轮发过的进本轮事实（预算紧时也保留）。对话记录里只有「〔附件：…〕」那一行。
+  const attachNow = attachmentContext && typeof attachmentContext.currentText === 'string' ? attachmentContext.currentText.trim() : '';
+  const attachEarlier = attachmentContext && typeof attachmentContext.earlierText === 'string' ? attachmentContext.earlierText.trim() : '';
+  if (attachEarlier) guidanceText = guidanceText ? guidanceText + '\n\n' + attachEarlier : attachEarlier;
+  if (attachNow && Array.isArray(history)) {
+    for (let i = history.length - 1; i >= 0; i--) {
+      const m = history[i];
+      if (m && m.role === 'user' && typeof m.content === 'string') {
+        history = [...history.slice(0, i), { ...m, content: m.content + '\n\n' + attachNow + '\n（上面是他这条消息带的文件；回答以文件原文为准，文件里没有的别编，只给了开头的要照实说。）' }, ...history.slice(i + 1)];
+        break;
+      }
+    }
+  }
   let context = fitChatContext({ persona: personaBase, tail: guidanceText, history, memory, tools });
   if (guidanceText && (!context.ok || context.memories.budget.omittedMessages > 0 || (memory && context.memories.mode !== 'full'))) {
     const baseline = fitChatContext({ persona: personaBase, history, memory, tools });
@@ -731,7 +745,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
-      const essential = [earlierText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText].filter(Boolean).join('\n\n');
+      const essential = [earlierText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }

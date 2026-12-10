@@ -30,6 +30,7 @@ import { createMemoryStore } from '@/server/tomorrow/application/x9Ideas';
 import { defaultTckBundleStore } from '@/server/tck/feature.mjs';
 import { businessDayKey } from '@/server/tomorrow/businessDay.js';
 import { listMemoryFiles, getMemoryFile } from '@/server/tomorrow/application/memoryFiles';
+import { listChatFilesForExport } from '@/server/tomorrow/application/chatFiles';
 import { timingFeedbackForExport } from '@/server/tomorrow/application/timingFeedback';
 
 export const runtime = 'nodejs';
@@ -171,6 +172,12 @@ function collectMemoryFiles(actor) {
   return list.items.map((f) => { const one = getMemoryFile(actor, f.fileId); return one.ok ? { ...f, text: one.text } : f; });
 }
 
+function collectChatFiles(actor) {
+  const list = listChatFilesForExport(actor);
+  if (!list.ok) throw Object.assign(new Error(list.message || 'chat files unavailable'), { code: 'chat_files.' + (list.code || 'storage_error') });
+  return list.items;
+}
+
 function cardCount(cards) {
   return (cards.days || []).reduce((n, day) => n + (day.items?.length || 0) + (day.hidden?.length || 0), 0);
 }
@@ -187,6 +194,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
   const relations = collectRelations(actor);
   const agentTaskBudget = collectAgentTaskBudget(actor);
   const memoryFiles = collectMemoryFiles(actor);
+  const chatFiles = collectChatFiles(actor);
   const timingFeedback = timingFeedbackForExport(actor);
   return {
     object: EXPORT_OBJECT,
@@ -194,7 +202,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     generatedAt,
     ownerId: actor,
     scope: 'self',
-    notice: '本文件只含当前账号在本机保存的数据：记忆（含画像与按你说过的话写的日记）、任务、偏好、卡片索引、后台任务、关系图谱、预算账本、你上传读进记忆的文件、提醒时机反馈；不含其他账号数据、密钥与聊天原文。',
+    notice: '本文件只含当前账号在本机保存的数据：记忆（含画像与按你说过的话写的日记）、任务、偏好、卡片索引、后台任务、关系图谱、预算账本、你上传读进记忆的文件、对话里发过的附件（7 天内）、提醒时机反馈；不含其他账号数据、密钥与聊天原文。',
     sources: {
       memory: 'memory.json（记忆事实/版本历史/画像）',
       tasks: 'app.sqlite tasks（任务投影）',
@@ -204,6 +212,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       relations: 'relations.json（关系图谱：身边的人、关系叫法、强度）',
       agentTaskBudget: 'agent-task-budget.json（预算账本：后台任务与检查员/影子/关系抽取的当次数与 token 用量）',
       memoryFiles: 'memory-files.json（你上传读进记忆的文件原文；记下的条目在 memory 里，来源「文件 · 名」）',
+      chatFiles: 'chat-files.json（你在对话里发过的附件解析出的文字，保留 7 天）',
       timingFeedback: 'timing-feedback.json（你对提醒时机点的「合适 / 不合适」）',
     },
     counts: {
@@ -216,6 +225,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
       relations: relations.length,
       agentTaskBudgetRuns: agentTaskBudget.runs,
       memoryFiles: memoryFiles.length,
+      chatFiles: chatFiles.length,
       timingFeedback: timingFeedback.length,
     },
     memory,
@@ -226,6 +236,7 @@ export function collectOwnerExport(actor, now = Date.now()) {
     relations,
     agentTaskBudget,
     memoryFiles,
+    chatFiles,
     timingFeedback,
   };
 }

@@ -277,5 +277,6 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   let agentTaskContext = '';
   try { agentTaskContext = agentSvc ? agentSvc.contextText() : ''; } catch { agentTaskContext = ''; }
   const agentTools = !!agentSvc && (delegateStatement(text) || !!agentTaskContext);
-  return prepareReply({ memoryTools, agentTools, agentTaskContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
+  return prepareReply({ memoryTools, agentTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

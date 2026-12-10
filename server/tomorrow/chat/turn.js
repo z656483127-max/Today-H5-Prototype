@@ -51,7 +51,7 @@ function countTokens(actor, model, usage) {
   } catch { /* Token statistics are best effort. */ }
 }
 
-export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal }) {
+export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId = uid('turn'), text, signal, noMemory = false }) {
   const fail = (code, message, status) => ({ ok: false, code, message, status });
   if (!validMessageKey(conversationId)) return fail('messages.invalid_input', '会话编号不合法', 400);
   if (signal.aborted) return fail('chat.cancelled', '请求已取消', 409);
@@ -60,7 +60,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
 
   const store = createMessageStore();
   const scope = { actor, conversationId };
-  const user = store.append({ ...scope, id: 'user-' + turnId, role: 'user', text });
+  const user = store.append({ ...scope, id: 'user-' + turnId, role: 'user', text, ...(noMemory === true ? { private: true } : {}) });
   if (!user.ok) return fail(user.code, user.message, user.code === 'messages.conflict' ? 409 : 503);
   // R-01（事件层 P1）：聊天/语音原文事件不由本函数写。唯一生产入口是 application/chat.js
   // beginChat → store/eventCommands.recordChatTurn/recordVoiceTurn（158 主链，含完整 T1-T9 标签与
@@ -131,7 +131,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   activeTurns.add(turnKey);
   let released = false; // 只放一次：提前放过（直写等回执时）再收尾，不能把下一轮刚加的锁删掉
   return {
-    ok: true, actor, conversationId, turnId, text, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item, earlier,
+    ok: true, actor, conversationId, turnId, text, noMemory: noMemory === true || user.item?.private === true, history, taskTurns: read.taskTurns && [...(seq > 1 ? read.taskTurns : []), text], replay, user: user.item, earlier,
     generate(reply, { signal, dispatch, emit }) {
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },

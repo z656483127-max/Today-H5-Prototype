@@ -1284,7 +1284,7 @@
     "file": "server/tck/sources/conversation.mjs",
     "layer": 4,
     "responsibility": "// TCK 信息源 conversation（L4 采集刀）：读 messageStore/conversationStore（L3）投影最近问答；L4→L3 相邻。",
-    "evidenceLine": 13,
+    "evidenceLine": 14,
     "evidence": "export const CONVERSATION_SOURCE = 'conversation';"
   },
   {
@@ -1615,6 +1615,13 @@
     "responsibility": "日记应用层门面：HTTP 适配器经此列表/单日/删除，读列表时顺带后台补写",
     "evidenceLine": 5,
     "evidence": "export function diariesForOwner(actor, { limit = 14 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/chatFiles.js",
+    "layer": 4,
+    "responsibility": "对话附件：上传 PDF/Word/纯文本→fileParse 解析→存 7 天副本回 fileId；发消息带 fileId→全文只进发给模型的副本，对话记录只存「〔附件：…〕」一行；同对话 24 小时内接着问也给模型看",
+    "evidenceLine": 15,
+    "evidence": "export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated"
   },
   {
     "file": "server/tomorrow/application/memoryFiles.js",

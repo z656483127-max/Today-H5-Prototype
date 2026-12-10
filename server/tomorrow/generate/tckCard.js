@@ -329,6 +329,7 @@ export function buildWritePromptV3({ topic, facts, nowText, taboos = [] }) {
    · 清单 / 数量：要准备的东西 → 清单（没做完的空圈）；一个关键数字和它的上限 → 大数字 + 进度条
    可以一主一辅（如时间线 + 下面三格要点），但不要超过两块，两块不重复同一信息（二选一和对比表只用一个）；能用结构说清的，不写成句子。
    清单、编号格、时间线上的每一项都必须是素材里出现过的事——你想到的建议（订蛋糕、提前预约、带伞…）不上卡，要给就写进主按钮的 payload 让对话里展开；不判断他有没有空、方不方便（不写「一整天可用」）。
+   不把「素材里没记到」说成「他还没做」：不写「还空着/还没准备/还没买」，写「还没记到」「只记到…」或格子里写「没提」（他自己这么说过的除外）。
    格子里的每个值都必须出自素材：对比表/二选一/编号格里，素材没说的那一格写「没提」（灰字），不许按常识补（如素材只说「科技馆要预约」，海洋馆那格不能写「不用预约」）；一整行都是「没提」的就不要这一行；不猜他的偏好（不把「孩子喜欢恐龙」归到某一边）。
 3. 依据（一句灰字）：判断从哪来——用户的原话用「」逐字引出并写明「是你说的」（引号里必须一字不差出自"用户："素材，不能改写）；日历/节气这类写「按日历」。
    "节气日历："开头的素材是按公式推算的公共日历（节气、节日、星期），可以当事实用，日期和天数照它写；它只提供日子，不提供天气、气温、风俗细节——这些素材里没有就不写。
@@ -350,6 +351,17 @@ ${EXAMPLE_V3.replace('${ROOT}', ROOT_CLASS)}
 // 12-10 用户定：卡片不要五颜六色（参考 Grok / Muse 手机版的克制）——源码里出现彩色色阶类名就打回重写
 const COLORFUL = /\b(?:bg|text|border|from|to|via|ring|fill|stroke|outline|decoration|divide|shadow|accent|caret)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/g;
 export function colorfulClasses(source) { return [...new Set(String(source ?? '').match(COLORFUL) || [])]; }
+
+// 12-10 C4：「还空着/还没定」是把「素材里没记到」说成「他没做」——没记录不等于没做。
+// 卡上出现这类状态断言、而用户素材里没有同样的说法 → 打回，改成「还没记到 / 只记到… / 没提」。
+// 只管「没做」类断言（空着/没准备/没买…）；「还没定」常是他自己在问（「开全称还是分公司？」），不在此列
+const STATE_GUESS = /(?:都?还|仍|依然)?空着|还没(?:准备|买|订|安排|开始|动|着落)|没准备|没着落|尚未(?:安排|准备)/g;
+export function stateGuesses(source, { facts = [] } = {}) {
+  const userText = (Array.isArray(facts) ? facts : []).filter((f) => f && !isAssistantFact(f)).map((f) => String(stripLabels(f.text))).join('\n');
+  const bad = new Set();
+  for (const t of visibleStrings(source)) for (const m of String(t).matchAll(STATE_GUESS)) if (!userText.includes(m[0].replace(/^(?:都?还|仍|依然)/, ''))) bad.add(m[0]);
+  return [...bad];
+}
 
 // 「原话」核对：卡上用「」引出、并说是用户说的（是你说的/你说/原话）的句子，必须逐字出自"用户："素材（去掉空白与标点后比）。
 const QUOTE_NORM = (s) => String(s ?? '').replace(/[\s，。；、,;:：""''「」『』（）()!！?？…—\-·]/g, '');
@@ -592,6 +604,8 @@ function precheck(code, { facts, allFacts = facts, nowText, taboos, checkAssista
   const assist = checkAssistant ? assistantLeaks(code, { facts: allFacts, nowText }) : [];
   const quotes = fakeQuotes(code, { facts });
   const colors = colorfulClasses(code);
+  const guesses = stateGuesses(code, { facts });
+  const dayInTitle = /name:\s*(['"`])[^'"`]*第\s*\d+\s*天/.test(code); // 卡片连续：第 N 天只写在眉题，标题写今天的变化（实测模型会把眉题抄进标题）
   const tell = []; const log = [];
   if (invented.length) { tell.push(`这些数字在素材里找不到，不许编造：${invented.join('、')}`); log.push('factcheck:' + invented.join('、')); }
   if (leak.labels.length) { tell.push(`卡片上出现了素材标签（${leak.labels.join('、')}）：标签只是给你分清谁说的，卡片上不许出现；助手说的话不是用户的事，不要写上卡`); log.push('label:' + leak.labels.join('、')); }
@@ -599,6 +613,8 @@ function precheck(code, { facts, allFacts = facts, nowText, taboos, checkAssista
   if (leak.stamps.length) { tell.push(`出现了打点时间（${leak.stamps.join('、')}）：今天/昨天的写成"今天 HH:mm"/"昨天 HH:mm"，按钮里的话用自然说法（下周一、周四），不以时间开头`); log.push('stamp:' + leak.stamps.length); }
   if (colors.length) { tell.push(`卡片用了彩色（${colors.slice(0, 6).join('、')}）：只用黑白灰（zinc + white/black），强调靠字重和深浅`); log.push('color:' + colors.length); }
   if (quotes.length) { tell.push(`标成「是你说的」的引号里不是用户原话（${quotes.join('、')}）：引号里必须一字不差出自"用户："素材，做不到就不要加引号、不要说是用户说的`); log.push('quote:' + quotes.length); }
+  if (dayInTitle) { tell.push('manifest 的 name（卡片标题）里写了「第 N 天」：第 N 天只放眉题，标题写今天相对上一张的新变化'); log.push('daytitle'); }
+  if (guesses.length) { tell.push(`卡片说某件事「${guesses.join('」「')}」，素材里没有这么说：没记到不等于他没做。改成「还没记到」「只记到…」，或在格子里写「没提」`); log.push('guess:' + guesses.join('、')); }
   if (assist.length) { tell.push(`卡片里出现了助手素材里的说法（${assist.join('、')}）：那是助手之前给的建议，不是用户的事、不是用户说过的话；删掉这些说法，只写"用户："素材里用户自己说过的事实`); log.push('assist:' + assist.join('、')); }
   return tell.length ? { ok: false, stage: invented.length ? 'factcheck' : 'content', errors: tell, log } : null;
 }

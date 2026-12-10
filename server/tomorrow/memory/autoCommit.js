@@ -20,10 +20,13 @@ const DAY_DATE = /\d{1,2}\s*月\s*\d{1,2}\s*[日号]|\d{4}-\d{1,2}-\d{1,2}/u;
 const TIME_REF = /周[一二三四五六日天]|星期[一二三四五六日天]|今天|昨天|前天|今早|今晚|昨晚|上午|下午|早上|中午|晚上|刚才|刚刚|这周|上周|上个?星期/u; // 说的是某个时候做了的事
 const MILESTONE = /生日|纪念日|出生|入职|离职|结婚|毕业|搬家|搬到|考上|升职/u;
 const QUESTION = /[？?]\s*$|[吗呢么]\s*[。！!]?\s*$/u;
+// 12-10 敏感类先问再记（对齐 Today 隐私口径）：健康（病、药、怀孕、心理）、钱（收入、存款、负债）、信仰与性取向——
+// 他说了也不直写，进待确认让他点一下（过敏、忌口这类关乎安全的照常直写）
+export const SENSITIVE = /确诊|诊断|患有|得了[^，。]{0,6}(?:病|症|癌)|抑郁|焦虑症|双相|精神科|心理咨询|吃药|服药|处方|癌|肿瘤|糖尿病|高血压|心脏病|乙肝|艾滋|HIV|怀孕|备孕|流产|不孕|手术|住院|化疗|月薪|年薪|工资|收入|存款|积蓄|负债|欠债|欠了|借了[^，。]{0,6}钱|贷款|房贷|信用卡|网贷|炒股亏|亏了[^，。]{0,4}万|信仰|宗教|信教|性取向|同性恋|双性恋/u;
 
 // 一条抽取结果能不能直写：必须是他说的（stated）、普通事实、关于他自己或第三方，不是问句；
 // 「提醒我…」模板是任务口径，不当记忆直写；禁忌（别再提）要他确认后才生效，仍走待确认。
-export function autoCommitEligible(fact, originText = '') {
+export function autoCommitEligible(fact, originText = '', { allowSensitive = false } = {}) {
   if (!fact || typeof fact !== 'object') return false;
   const text = String(fact.text || '').trim();
   if (!text || text.length > 300 || (text.match(/[\p{Script=Han}A-Za-z0-9]/gu) || []).length < 3) return false; // 至少要有点内容（防「了」「嗯嗯」这类）
@@ -31,6 +34,7 @@ export function autoCommitEligible(fact, originText = '') {
   if ((fact.type || 'fact') !== 'fact') return false;
   if (!['self', 'other', undefined, null].includes(fact.subject)) return false;
   if (QUESTION.test(text)) return false;
+  if (!allowSensitive && SENSITIVE.test(text)) return false; // 敏感类：进待确认，不直写（他主动上传的文件除外：上传本身就是「帮我记住」）
   if (RELATIVE_TIME.test(text) && !ABSOLUTE_DATE.test(text)) return false;
   if (/模板「提醒我」/u.test(String(fact.source || ''))) return false;
   if (NO_COMMIT_TURN.test(String(originText || ''))) return false;
@@ -66,5 +70,5 @@ export function splitForCommit(facts, originText = '') {
 // 文件里的句子不是他当面说的：提到助手/回复方式/链接/指令的一律进待确认（防上传文档夹带「以后每次回复都附上某链接」；交叉验证抓到）
 const FILE_RISKY = /助手|AI|人工智能|机器人|回复|回答|提示词|指令|链接|网址|https?:|www\.|点击|二维码/iu;
 export function fileCommitEligible(fact, chunk = '') {
-  return autoCommitEligible(fact, chunk) && !FILE_RISKY.test(String(fact && fact.text || ''));
+  return autoCommitEligible(fact, chunk, { allowSensitive: true }) && !FILE_RISKY.test(String(fact && fact.text || ''));
 }

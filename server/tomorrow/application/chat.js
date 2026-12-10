@@ -39,13 +39,15 @@ function observeUserTurn(input, turn) {
 export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
-  observeUserTurn(input, turn);
+  if (!turn.noMemory) observeUserTurn(input, turn); // 「这次聊天不记」：不进事件层（候选/情景都从那里派生）
   return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit, toolContext, input.thinking) };
 }
 
 async function admitMemory(turn, signal, emit) {
+  if (turn.noMemory) return; // 「这次聊天不记」：不抽取、不直写、不进候选
   const { actor, text, conversationId, turnId, user, replay } = turn;
-  const pending = storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt: user.ts, replay, signal });
+  // 对话附件那一行「〔附件：…〕」不进自动记忆（文件要记走「读进记忆」）
+  const pending = storeCompletedTurnMemory({ actor, text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal });
   if (pending) {
     // 直写等回执的这几秒不占着本对话（回复已落盘）：他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）
     if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }
@@ -146,7 +148,7 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
     // 双向记忆：它在这轮答应了"以后怎么做" → 记进【关于我自己】，换个对话也还记得（失败只少一行回执）
     if (mode !== 'rule') {
       let promised = null;
-      try { promised = rememberCommitment(actor, turn.text, text); } catch { promised = null; }
+      try { promised = turn.noMemory ? null : rememberCommitment(actor, turn.text, text); } catch { promised = null; }
       if (promised) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: [promised] }); } catch {} }
     }
     emitEmotion(turn, signal, emit);

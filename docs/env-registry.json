@@ -829,6 +829,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_FILES",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "对话附件（cc 2026-12-10，对齐 Today「附件先上传拿 fileRef 再随消息发」）：POST /api/tomorrow/conversations/files 上传 PDF/Word/纯文本→解析存 7 天副本；/api/chat 带 attachments:[fileId]，全文只进发给模型的副本。='0' 关（上传 403/disabled）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CHAT_FILES_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "对话附件副本记录文件（默认 <STORE_DATA_DIR>/chat-files.json；7 天过期、每人最多 30 份）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_HANDOFF",
       "category": "feature-flag",
       "default": "0",

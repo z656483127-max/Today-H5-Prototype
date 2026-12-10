@@ -9,6 +9,7 @@ import {
   conversationFilePath,
   readConversationRows,
 } from '../../tomorrow/messageStore.js';
+import { findChatFileText, FILE_MARKER_RE } from '../../tomorrow/application/chatFiles.js';
 
 export const CONVERSATION_SOURCE = 'conversation';
 export const FACT_TEXT_MAX = 2000;
@@ -36,10 +37,25 @@ export function factOf(message, conversationId) {
   };
 }
 
-async function collectFor(messages, actor, conversationId, want) {
+// 12-10 对话附件：用户消息里只存「〔附件：名 · 格式 · 大小〕」一行，文件文字在 chatFiles 副本里。
+// 卡片素材要知道他发的文件里写了什么（否则文件里的事只出现在助手回复里，被当成「助手的说法」打回）→ 把开头一段接在这条用户消息后面。
+export const FILE_EXCERPT_CHARS = 1200;
+export function withFileExcerpt(fact, actor, conversationId, findText = findChatFileText) {
+  if (fact?.meta?.role !== 'user') return fact;
+  const m = FILE_MARKER_RE.exec(String(fact.text || ''));
+  if (!m) return fact;
+  let text = null;
+  try { text = findText(actor, conversationId, m[1]); } catch { text = null; }
+  if (!text) return fact;
+  const merged = String(fact.text) + '\n（他发的文件「' + m[1] + '」开头：' + String(text).slice(0, FILE_EXCERPT_CHARS).replace(/\s+/g, ' ') + '）';
+  return { ...fact, text: merged.slice(0, FACT_TEXT_MAX) };
+}
+
+async function collectFor(messages, actor, conversationId, want, findText) {
   const listed = messages.list({ actor, conversationId, limit: Math.min(want, MESSAGE_PAGE_LIMIT) });
   if (!listed || listed.ok !== true || !Array.isArray(listed.items)) throw new Error('消息存储不可读');
-  return listed.items.map((item) => factOf(item, conversationId));
+  // 「这次聊天不记」的那几句不做卡片素材
+  return listed.items.filter((item) => item.private !== true).map((item) => withFileExcerpt(factOf(item, conversationId), actor, conversationId, findText));
 }
 
 export default {
@@ -55,7 +71,7 @@ export default {
     const take = async (conversationId) => {
       if (facts.length >= target || done.has(conversationId)) return;
       done.add(conversationId);
-      const items = await collectFor(messages, actor, conversationId, target - facts.length);
+      const items = await collectFor(messages, actor, conversationId, target - facts.length, stores?.findChatFileText ?? ((a, c, n) => findChatFileText(a, c, n, { env })));
       facts.push(...items.slice(0, target - facts.length));
     };
     await take(MAIN_CONVERSATION);

@@ -4,6 +4,7 @@ import { ownerSession } from '@/server/tomorrow/ownerRead';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
 import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
+import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,9 +34,15 @@ export async function POST(req) {
   // `inputChannel:"voice"`；6-agent 合并时 route 只读 inputChannel → H5 的语音标记被丢掉，语音轮被记成 chat。
   // 这里两种名字都认（加性、非法值一律 chat，旧客户端零影响），保证事件层 channel=voice 真正可达。
   const sourceChannel = parsed.body.inputChannel === 'voice' || parsed.body.channel === 'voice' ? 'voice' : 'chat';
-  if (typeof text !== 'string' || !text.trim() || text.length > 2000) {
+  // 对话附件（12-10，对齐 Today「附件先上传拿 fileRef，再随消息发」）：attachments=[fileId]，只发文件不打字时按「帮我看看这份文件」
+  const attachIds = parsed.body.attachments;
+  const hasAttach = Array.isArray(attachIds) && attachIds.length > 0;
+  const said = typeof text === 'string' && !text.trim() && hasAttach ? '帮我看看这份文件' : text;
+  if (typeof said !== 'string' || !said.trim() || said.length > 2000) {
     return failure('demo.invalid_input', 'text 需为1–2000字的非空文本', 400);
   }
+  const attached = attachToTurn(session.actor, attachIds, conversationId);
+  if (!attached.ok) return failure('chat_files.' + attached.code, attached.message || '附件不可用', attached.code === 'not_found' ? 404 : attached.code === 'storage_error' ? 503 : 400);
   if (turnId !== undefined && (typeof turnId !== 'string' || !/^[A-Za-z0-9._-]{1,64}$/.test(turnId))) {
     return failure('messages.invalid_input', '轮次编号不合法', 400);
   }
@@ -47,6 +54,8 @@ export async function POST(req) {
     // 技能（skills）执行器需要 owner 作用域：每日复盘要读“这个人当天”的任务与记忆。
     // 其余工具忽略该字段；这里只加数据，不改既有工具行为。
     actor: session.actor,
+    // 对话附件：本轮带的全文 + 本对话 24 小时内发过的开头（只进发给模型的副本；对话记录里只有「〔附件：…〕」那一行）
+    attachments: (() => { try { return chatFilesContext(session.actor, conversationId, attached.files); } catch { return null; } })(),
     // 后台任务（AGENT-ROLES §9）：绑定本人 + 本对话（结果发回派活的这个对话）；开关关着时 enabled() 为假，主控看不到这组工具
     agentTasks: {
       enabled: () => agentTasksEnabled(),
@@ -201,7 +210,7 @@ export async function POST(req) {
       }
     },
   };
-  const turn = beginChat({ actor: session.actor, text: text.trim(), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: sourceChannel }, toolContext);
+  const turn = beginChat({ actor: session.actor, text: said.trim() + (attached.markers ? '\n' + attached.markers : ''), turnId, conversationId, noTools: noTools === true, signal, thinking: thinking === false ? false : undefined, inputChannel: sourceChannel, noMemory: parsed.body.noMemory === true }, toolContext);
   if (!turn.ok) return failure(turn.code, turn.message, turn.status);
   // 12 SSE 心跳：流存活期间每 15s 发一帧 heartbeat 保活（运输层帧，不进入对话事件序列）。
   //   - 只新增帧、不改既有事件（turn.started/message.delta/turn.completed/emotion.updated 等）的

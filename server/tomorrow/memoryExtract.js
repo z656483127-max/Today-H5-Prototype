@@ -66,7 +66,8 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
       // 系统提示末尾带「今天是哪天」（只到日，一天内不变，前缀缓存照样命中；用户消息仍是他的原话，契约不变）：
       // 相对时间要落成具体日期再记（cc 12-09 真机：「下周五是她生日」被原样记成「生日在下周五」，过一周就错了）
       { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' +
-        '写法要像人说话：年龄写「三岁（2026 年）」，不要写「2026年时三岁」；「今年/明年」写成具体年份（如「2026 年」）。' },
+        '写法要像人说话：年龄、几年级这类会变的写「今年（2026 年）三岁」，不要写「三岁（2026 年）」「2026年时三岁」；其它「今年/明年」写成具体年份（如「2026 年」）。' +
+        '他没说到的不记成状态：不写「还没定/还空着/还没准备」，除非他自己这么说。' },
       { role: 'user', content: input },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
@@ -79,7 +80,7 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
   const arr = parsed.memories;
   const facts = arr
     .map((m) => ({
-      text: typeof m?.content === 'string' ? m.content.trim() : '',
+      text: typeof m?.content === 'string' ? naturalAgeYear(m.content.trim()) : '',
       evidence: typeof m?.evidence === 'string' ? m.evidence : '',
       scope: 'global',
       type: 'fact',
@@ -96,6 +97,17 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
   const checked = checkModelAnchors(facts, input, 'evidence');
   if (!checked.ok) return checked;
   return { ok: true, facts: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };
+}
+
+// C4（12-10）：年龄这类会变的说法统一成「今年（2026 年）八岁」——读着像人话，明年再看也知道是哪年的岁数。
+// 模型偶尔还写「2026年八岁」「八岁（2026 年）」「2026年时八岁」，这里确定性改写（只动「年份 + 几岁/几年级」这一种组合）。
+const AGE = '[一二三四五六七八九十两百\\d]+(?:岁|周岁|年级)';
+export function naturalAgeYear(text) {
+  return String(text ?? '')
+    .replace(new RegExp('(?:今年)?(\\d{4})\\s*年(?:时|的时候)?\\s*(' + AGE + ')', 'gu'), '今年（$1 年）$2')
+    .replace(new RegExp('(' + AGE + ')\\s*[（(](\\d{4})\\s*年[）)]', 'gu'), '今年（$2 年）$1')
+    .replace(/今年（(\d{4}) 年）今年（\1 年）/gu, '今年（$1 年）')
+    .replace(/今年今年/gu, '今年');
 }
 
 // gateway 入口：模型启用则走模型（失败显式回落模板）；未启用走模板。

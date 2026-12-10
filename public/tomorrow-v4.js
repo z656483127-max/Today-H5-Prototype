@@ -566,31 +566,193 @@
     });
   }
 
-  /* ---------- ① 文件读进记忆 ---------- */
+  /* ---------- ① 文件：对话附件 + 读进记忆（12-10 对齐 Today / Muse） ----------
+     Today：附件先上传拿 fileRef，再随消息发；输入框上方暂存、可撤回。Muse：加号里选文件，发之前能看到、能撤回。
+     PDF / Word(.docx) / 纯文本都收（服务端解析，DSH 的 memory/fileParse.js）；老 .doc、图片等如实说明。 */
   var TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|log|text)$/i;
-  var MAX_FILE = 100000;
-  function isTextFile(f) { return !!f && ((f.type && /^text\//.test(f.type)) || f.type === 'application/json' || TEXT_EXT.test(f.name || '')); }
+  var MAX_FILE = 100000, MAX_BYTES = 5 * 1024 * 1024, MAX_ATT = 3;
+  var FILE_ERR = {
+    encrypted: '这份 PDF 加了密码，读不了。去掉密码再传一次。',
+    no_text: '这份文件里没有能读的文字（多半是扫描件或图片）。',
+    too_large: '文件太大了，最多 5 MB。',
+    text_too_large: '文字太多了（超过 10 万字），拆成几份再传。',
+    unsupported: '这种格式还读不了。现在能读 PDF、Word（.docx）和纯文本。',
+    parse_failed: '这份文件打不开，可能损坏了。换一份或另存一下再传。',
+    parse_timeout: '这份文件读太久了没读完，换个小一点的试试。',
+    invalid_input: '文件内容和格式对不上（扩展名可能改过）。',
+    limit: '记忆里的文件放满 50 份了，先删几份。'
+  };
+  function fileKind(f) {
+    var n = String((f && f.name) || ''), t = String((f && f.type) || '');
+    if (/\.pdf$/i.test(n) || t === 'application/pdf') return 'pdf';
+    if (/\.docx$/i.test(n) || t === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
+    if (/\.doc$/i.test(n) || t === 'application/msword') return 'doc';
+    if ((t && /^text\//.test(t)) || t === 'application/json' || TEXT_EXT.test(n)) return 'txt';
+    return '';
+  }
+  var KIND_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本' };
+  function isTextFile(f) { return fileKind(f) === 'txt'; }
+  function sizeText(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1).replace(/\.0$/, '') + ' MB' : n >= 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : n + ' B'; }
+  /** 收不了的如实说，返回 false；能收返回 true */
+  function fileOk(f) {
+    var k = fileKind(f);
+    if (k === 'doc') { toast('老版 Word（.doc）读不了：另存为 .docx 或 PDF 再传。'); return false; }
+    if (!k) { toast(FILE_ERR.unsupported); return false; }
+    if ((f.size || 0) > MAX_BYTES) { toast(FILE_ERR.too_large); return false; }
+    if (!f.size) { toast('这份文件是空的'); return false; }
+    return true;
+  }
+  function fileErr(r) { var c = String((r && r.data && r.data.code) || '').replace(/^[a-z_]+\./, ''); return FILE_ERR[c] || (r && r.data && r.data.message) || '没传上，稍后再试'; }
   function readText(f) { return f.text ? f.text() : new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '')); }; r.onerror = no; r.readAsText(f); }); }
-  function notTextToast() { toast('现在只能读纯文本文件（.txt / .md / .csv）。PDF、Word 先把文字复制进来就行。'); }
+  function readB64(f) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { var u = String(r.result || ''); ok(u.slice(u.indexOf(',') + 1)); }; r.onerror = no; r.readAsDataURL(f); }); }
+  function uploadBody(f) {
+    var name = String(f.name || '文件').slice(0, 80);
+    return readB64(f).then(function (b64) { return { name: name, mime: f.type || 'application/octet-stream', base64: b64 }; });
+  }
   function uploadMemoryFile(f) {
-    if (!isTextFile(f)) { notTextToast(); return Promise.resolve(false); }
-    return readText(f).then(function (text) {
-      text = String(text || '');
-      if (text.trim().length < 2) { toast('这份文件是空的'); return false; }
-      var cut = text.length > MAX_FILE;
-      return api('POST', 'memory/files', { name: String(f.name || '文件').slice(0, 80), text: cut ? text.slice(0, MAX_FILE) : text }).then(function (r) {
-        if (!r.ok) { toast((r.data && r.data.message) || '没传上，稍后再试'); return false; }
-        toast(cut ? '在读了（文件太长，只读前 10 万字）' : '在读了，读完会把和你有关的事记下来');
+    if (!fileOk(f)) return Promise.resolve(false);
+    return uploadBody(f).then(function (body) {
+      return api('POST', 'memory/files', body).then(function (r) {
+        if (!r.ok) { toast(fileErr(r)); return false; }
+        toast('在读「' + body.name + '」了，读完会把和你有关的事记下来，拿不准的先问你');
         memFiles(true);
         return true;
       });
     }).catch(function () { toast('这份文件读不出来，换一份试试'); return false; });
   }
+
+  /* 对话附件：输入框上方一排小条（名字 · 格式 · 大小 · 状态 · ×），先上传、发的时候只带 fileId */
+  var ATT = [], attSeq = 0;
+  function attBar() {
+    var bar = $('v4AttBar');
+    if (!bar) {
+      var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill) return null;
+      bar = document.createElement('div'); bar.id = 'v4AttBar'; bar.className = 'v4-att-bar'; bar.setAttribute('aria-label', '要发的附件');
+      form.insertBefore(bar, pill);
+      bar.addEventListener('click', function (e) {
+        var x = e.target.closest('[data-att-x]');
+        if (x) { ATT = ATT.filter(function (a) { return String(a.id) !== x.dataset.attX; }); attRender(); return; }
+        var m = e.target.closest('[data-att-mem]');
+        if (m) { var a = ATT.filter(function (y) { return String(y.id) === m.dataset.attMem; })[0]; if (a) { m.disabled = true; uploadMemoryFile(a.file).then(function (ok) { m.textContent = ok ? '在读进记忆' : '读进记忆'; m.disabled = !!ok; }); } }
+      });
+    }
+    return bar;
+  }
+  function chipHtml(name, kind, bytes, state, extra) {
+    return '<span class="v4-att-ic" aria-hidden="true">' + (KIND_LABEL[kind] ? esc(KIND_LABEL[kind]).slice(0, 4) : '文件') + '</span>' +
+      '<span class="v4-att-n"><b>' + esc(name) + '</b><small' + (state === 'bad' ? ' class="bad"' : '') + '>' + extra + '</small></span>';
+  }
+  function attRender() {
+    var bar = attBar(); if (!bar) return;
+    bar.hidden = !ATT.length;
+    bar.innerHTML = ATT.map(function (a) {
+      var extra = a.status === 'up' ? '正在读…' : a.status === 'bad' ? esc(a.err) : esc((KIND_LABEL[a.kind] || '文件') + ' · ' + sizeText(a.bytes) + (a.truncated ? ' · 太长，只读开头' : ''));
+      return '<div class="v4-att' + (a.status === 'bad' ? ' bad' : '') + '">' + chipHtml(a.name, a.kind, a.bytes, a.status, extra) +
+        (a.status === 'ok' ? '<button type="button" class="v4-att-mem" data-att-mem="' + a.id + '">读进记忆</button>' : '') +
+        '<button type="button" class="v4-att-x" data-att-x="' + a.id + '" aria-label="移除 ' + esc(a.name) + '">×</button></div>';
+    }).join('');
+    try { var sb = $('sendBtn'), ci = $('composerInput'); if (sb && ci && !sb.classList.contains('stop')) sb.classList.toggle('idle', !ci.value.trim() && !attReady()); } catch (e) {}
+  }
+  function attReady() { return ATT.some(function (a) { return a.status === 'ok'; }); }
+  function attach(f) {
+    if (!fileOk(f)) return;
+    if (ATT.length >= MAX_ATT) { toast('一次最多带 ' + MAX_ATT + ' 份文件'); return; }
+    var a = { id: ++attSeq, file: f, name: String(f.name || '文件').slice(0, 80), kind: fileKind(f), bytes: f.size || 0, status: 'up' };
+    ATT.push(a); attRender();
+    uploadBody(f).then(function (body) { return api('POST', 'conversations/files', body); }).then(function (r) {
+      if (ATT.indexOf(a) < 0) return; // 读的时候已经撤掉了
+      if (!r.ok || !r.data || !r.data.file) { a.status = 'bad'; a.err = fileErr(r); }
+      else { a.status = 'ok'; a.fileId = r.data.file.fileId; a.kind = r.data.file.format || a.kind; a.bytes = r.data.file.bytes || a.bytes; a.truncated = !!r.data.file.truncated; }
+      attRender();
+    }).catch(function () { if (ATT.indexOf(a) < 0) return; a.status = 'bad'; a.err = '没传上，稍后再试'; attRender(); });
+    var ci = $('composerInput'); if (ci) ci.focus();
+  }
+  window.__v4AttachReady = attReady;
+
+  /* ---------- 「这次聊天不记」（12-10，对齐 Today「无痕对话不进记忆」）：按对话记开关；开着时这几句照常显示，
+     但不进记忆、日记、卡片素材；说「记住…」的照样记。开关放在「+」里，开着时输入框上方一行提示可随时关。 ---------- */
+  var NM_KEY = 'tm-nomem';
+  function nmMap() { try { return JSON.parse(localStorage.getItem(NM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function curConv() { try { return (window.TomorrowLocal && window.TomorrowLocal.active && window.TomorrowLocal.active()) || 'main'; } catch (e) { return 'main'; } }
+  function nmOn(conv) { return !!nmMap()[conv || curConv()]; }
+  function nmSet(on) {
+    var m = nmMap(), c = curConv();
+    if (on) m[c] = 1; else delete m[c];
+    try { localStorage.setItem(NM_KEY, JSON.stringify(m)); } catch (e) {}
+    nmRender();
+    toast(on ? '这次聊天不记了（明说「记住…」的照样记）' : '恢复了：接下来说的会照常记');
+  }
+  window.__v4NoMem = function (conv) { return nmOn(conv) ? true : undefined; };
+  function nmRender() {
+    var form = $('composer'), pill = form && form.querySelector('.composer-pill'); if (!pill) return;
+    var bar = $('v4NoMemBar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'v4NoMemBar'; bar.className = 'v4-nomem-bar';
+      bar.innerHTML = '<span><b>这次聊天不记</b>不进记忆、日记和卡片</span><button type="button" data-nm-off>恢复</button>';
+      form.insertBefore(bar, pill);
+      bar.addEventListener('click', function (e) { if (e.target.closest('[data-nm-off]')) nmSet(false); });
+    }
+    var on = nmOn();
+    bar.hidden = !on;
+    var btn = $('v4NoMemBtn'); if (btn) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.querySelector('span').textContent = on ? '恢复记忆' : '这次聊天不记'; }
+  }
+  function nmStart() {
+    var menu = $('plusMenu'); if (!menu || $('v4NoMemBtn')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'v4NoMemBtn'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.6M6.4 6.4C4.3 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.5 4.8-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span>这次聊天不记</span>';
+    b.addEventListener('click', function () { var mm = $('plusMenu'); if (mm) mm.hidden = true; nmSet(!nmOn()); });
+    menu.appendChild(b);
+    nmRender();
+    // 换对话（主对话 / 旁聊）时按那个对话的开关显示
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-conv],[data-conv-id],.conv-item,#newConvBtn')) setTimeout(nmRender, 80); });
+  }
+  /** 发送前：有文件还在读 → 先等（返回空串不发）；只带文件不打字 → 「帮我看看这份文件」 */
+  window.__v4ComposerText = function (v) {
+    if (ATT.some(function (a) { return a.status === 'up'; })) { toast('文件还在读，读好再发'); return ''; }
+    if (!v && attReady()) return '帮我看看这份文件';
+    return v;
+  };
+  /** chatTurn 发请求时取走：读好的 fileId；在这条用户消息下画上附件小条；读失败的留在输入框上方 */
+  window.__v4TakeAttach = function (userWrap) {
+    var ok = ATT.filter(function (a) { return a.status === 'ok'; });
+    if (!ok.length) { var prev = userWrap && userWrap.dataset && userWrap.dataset.v4Att; return prev ? prev.split(',') : undefined; } // 同一轮重试：沿用这条消息当时带的
+    ATT = ATT.filter(function (a) { return a.status !== 'ok'; }); attRender();
+    var ids = ok.map(function (a) { return a.fileId; });
+    if (userWrap) {
+      try { userWrap.dataset.v4Att = ids.join(','); } catch (e) {}
+      var bubble = userWrap.querySelector('.bubble');
+      ok.forEach(function (a) { userChip(userWrap, bubble, a.name, KIND_LABEL[a.kind] || '文件', sizeText(a.bytes)); });
+    }
+    return ids;
+  };
+  function userChip(wrap, bubble, name, label, size) {
+    var c = document.createElement('div'); c.className = 'v4-att v4-att-sent';
+    c.innerHTML = chipHtml(name, ({ PDF: 'pdf', Word: 'docx', '文本': 'txt' })[label] || '', 0, 'ok', esc(label + ' · ' + size));
+    wrap.insertBefore(c, bubble ? bubble.nextSibling : null);
+  }
+  /* 历史里的用户消息：「〔附件：名 · PDF · 1.2 MB〕」那一行画成附件小条（对话记录里只存这一行，不存文件全文） */
+  var ATT_MARK_RE = /\n?〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|文件) · ([0-9.]+ (?:MB|KB|B))〕/g;
+  function attHistory() {
+    Array.prototype.forEach.call(document.querySelectorAll('#chatBody .msg.user .bubble'), function (bubble) {
+      if (bubble.dataset.v4Att || bubble.textContent.indexOf('〔附件：') < 0) return;
+      var found = [];
+      var walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, null), nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(function (n) {
+        if (n.nodeValue.indexOf('〔附件：') < 0) return;
+        n.nodeValue = n.nodeValue.replace(ATT_MARK_RE, function (m, name, label, size) { found.push([name, label, size]); return ''; }).replace(/\s+$/, '');
+      });
+      if (!found.length) return;
+      bubble.dataset.v4Att = '1';
+      var wrap = bubble.parentNode;
+      found.reverse().forEach(function (x) { userChip(wrap, bubble, x[0], x[1], x[2]); });
+    });
+  }
   var memFileInput = null, memFilePoll = null, mfOpen = {}; // mfOpen：展开着的文件，后台刷新后保持展开
   function pickMemoryFile() {
     if (!memFileInput) {
       memFileInput = document.createElement('input');
-      memFileInput.type = 'file'; memFileInput.hidden = true; memFileInput.accept = '.txt,.md,.markdown,.csv,.tsv,.json,.log,text/plain,text/markdown,text/csv';
+      memFileInput.type = 'file'; memFileInput.hidden = true; memFileInput.accept = '.pdf,.docx,.txt,.md,.markdown,.csv,.tsv,.json,.log,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv';
       document.body.appendChild(memFileInput);
       memFileInput.addEventListener('change', function () { var f = memFileInput.files && memFileInput.files[0]; memFileInput.value = ''; if (f) uploadMemoryFile(f); });
     }
@@ -599,7 +761,7 @@
   function fileStatus(x) {
     if (x.status === 'reading') return '正在读…';
     if (x.status === 'failed') return x.error === 'interrupted' ? '读到一半中断了，删掉重传一次' : '没读成，删掉重传一次';
-    var bits = ['记下 ' + (x.remembered || 0) + ' 条'];
+    var bits = [x.format && KIND_LABEL[x.format] ? KIND_LABEL[x.format] + (x.bytes ? ' ' + sizeText(x.bytes) : '') : '', '记下 ' + (x.remembered || 0) + ' 条'].filter(Boolean);
     if (x.pendingAdded) bits.push(x.pendingAdded + ' 条等你确认');
     if (x.truncated) bits.push('只读了开头');
     return bits.join(' · ');
@@ -620,7 +782,7 @@
       box.innerHTML = head + (items.length ? items.map(function (x) {
         return '<div class="v4-mf-row" data-mf="' + esc(x.fileId) + '"><button type="button" class="v4-mf-n" data-mf-open="' + esc(x.fileId) + '"><b>' + esc(x.name) + '</b><small' + (x.status === 'failed' ? ' class="bad"' : '') + '>' + esc(fileStatus(x)) + '</small></button>' +
           '<button type="button" class="btn btn-ghost v4-mf-del" data-mf-del="' + esc(x.fileId) + '">删除</button><div class="v4-mf-facts" hidden></div></div>';
-      }).join('') : '<p class="v4-muted" style="text-align:left">传一份纯文本（笔记、聊天记录、计划…），我读完把和你有关的事记下来；拿不准的先给你确认。</p>');
+      }).join('') : '<p class="v4-muted" style="text-align:left">传一份 PDF、Word 或纯文本（简历、笔记、计划…），我读完把和你有关的事记下来；拿不准的先给你确认。</p>');
       Object.keys(mfOpen).forEach(function (id) { var btn = box.querySelector('[data-mf-open="' + id + '"]'); if (btn) showFileFacts(btn); else delete mfOpen[id]; });
       var reading = items.some(function (x) { return x.status === 'reading'; });
       if (memFilePoll) { clearTimeout(memFilePoll); memFilePoll = null; }
@@ -656,24 +818,10 @@
     }
   }
   function youText(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }
-  // 对话「+ → 附件」：文本文件给两个去处；其它类型如实说明（不再只把文件名塞进输入框）
+  // 对话「+ → 附件」：PDF / Word / 纯文本先上传、放在输入框上方，发消息时一起带上（不再弹「读进记忆 / 发给我看」二选一）
   window.__v4Attach = function (f) {
     if (!f) return false;
-    if (!isTextFile(f)) { notTextToast(); return true; }
-    var w = sheet('v4AttachSheet', '「' + String(f.name || '文件').slice(0, 30) + '」怎么用？',
-      '<button type="button" class="v4-sk" data-att="mem"><b>读进记忆</b><span>我读完把和你有关的事记下来，拿不准的先问你</span></button>' +
-      '<button type="button" class="v4-sk" data-att="ask"><b>发给我看</b><span>总结一下、或者就这份文件问我问题（一次最多带前 1800 字）</span></button>');
-    w.querySelector('.v4-sheet-b').onclick = function (e) {
-      var b = e.target.closest('[data-att]'); if (!b) return;
-      closeSheet('v4AttachSheet');
-      if (b.dataset.att === 'mem') { uploadMemoryFile(f); return; }
-      readText(f).then(function (text) {
-        var t = String(text || '').trim(), cut = t.length > 1800;
-        var input = $('composerInput'); if (!input) return;
-        input.value = '帮我看看这份文件「' + f.name + '」，先总结要点：\n' + t.slice(0, 1800) + (cut ? '\n（文件较长，这里只带了前 1800 字；要全文记住请用「读进记忆」）' : '');
-        input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
-      }).catch(function () { toast('这份文件读不出来，换一份试试'); });
-    };
+    attach(f);
     return true;
   };
 
@@ -844,9 +992,11 @@
   function p0Start() {
     profileSync();
     fileCards();
+    attHistory();
+    nmStart();
     memFiles();
     timingEntry();
-    var cb = $('chatBody'); if (cb) new MutationObserver(function () { fileCards(); memUndo(); }).observe(cb, { childList: true, subtree: true, characterData: true });
+    var cb = $('chatBody'); if (cb) new MutationObserver(function () { fileCards(); attHistory(); memUndo(); }).observe(cb, { childList: true, subtree: true, characterData: true });
     memUndo();
     var pt = $('page-today'); if (pt) new MutationObserver(tfProactive).observe(pt, { childList: true, subtree: true });
     tfProactive();

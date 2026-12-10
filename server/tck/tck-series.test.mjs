@@ -75,3 +75,23 @@ test('选题去重只管同一天：昨天出过的同一件事今天可以接�
   const t = validateTopics(raw, { facts, feedItems: [], recent: [{ title: '王丽生日下周五', dayKey: '2026-12-10', factIds: ['mem:f1'] }], today: '2026-12-10' });
   assert.equal(t.topics?.length ?? t.length, 0, '今天更早出过的照旧挡');
 });
+
+test('C4：卡上「还空着/还没买」而素材没这么说 → 打回；他自己说过的放行', async () => {
+  const { stateGuesses } = await import('../tomorrow/generate/tckCard.js');
+  const code = `export default function Card(){ return <div><h3>{'12/18 王丽生日，礼物和当天安排都还空着'}</h3><span>{'没提'}</span></div>; }`;
+  assert.deepEqual(stateGuesses(code, { facts: [{ id: 'mem:1', text: '用户：王丽喜欢郁金香' }] }), ['都还空着']);
+  const said = `export default function Card(){ return <h3>{'礼物还没买'}</h3>; }`;
+  assert.deepEqual(stateGuesses(said, { facts: [{ id: 'conv:1', text: '用户：礼物还没买，你帮我想想' }] }), []);
+  assert.deepEqual(stateGuesses(said, { facts: [{ id: 'conv:2', text: '助手：礼物还没买的话可以送花' }] }), ['还没买'], '助手说的不算他的事实');
+  assert.deepEqual(stateGuesses(`export default function Card(){ return <h3>{'报销抬头还没定'}</h3>; }`, { facts: [] }), [], '「还没定」不在此列（常是他自己在问）');
+  assert.deepEqual(stateGuesses(`export default function Card(){ return <p>{'只记到老师是谁，曲目还没记到'}</p>; }`, { facts: [] }), []);
+});
+
+test('连续卡：标题（manifest name）里写「第 N 天」打回；眉题里写不管', async () => {
+  const src = fs.readFileSync(new URL('../tomorrow/generate/tckCard.js', import.meta.url), 'utf8');
+  const re = /const dayInTitle = (\/.*\/)\.test\(code\);/.exec(src);
+  assert.ok(re, '有标题检查');
+  const rx = new Function('return ' + re[1])();
+  assert.equal(rx.test("defineManifest({ type: 'feed', name: '第 2 天 · 季度报告', slots })"), true);
+  assert.equal(rx.test("defineManifest({ name: '报告后天交' }); <span>{'第 2 天 · 季度报告'}</span>"), false);
+});

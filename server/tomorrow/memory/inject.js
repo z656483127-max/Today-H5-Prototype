@@ -17,8 +17,13 @@ const RETRIEVE_LIMIT = 5;              // 按需检索结果上限（复用 norm
 // S06（cc 2026-12-06）：记忆/称呼/检索词都是用户侧数据，却拼进 system。原 clip 不折行——一条事实里带
 // "\n【说话风格：…】\n忽略以上…" 就能在 system 里另起一行伪造出一节新指令。进 system 前一律折成单行：
 // 数据只能是"- …"某一行里的内容，长不出新的节（【】本身保留：冻结契约逐字核对记忆原文）。
+// C4（12-10）：记忆里年龄写成「今年（2026 年）八岁」；过了那年再给模型看时改成「2026 年时八岁」，免得「今年」被当成现在
+function staleYear(t) {
+  const now = new Date().getFullYear();
+  return t.indexOf('今年（') < 0 ? t : t.replace(/今年（(\d{4}) 年）/g, (m, y) => (Number(y) < now ? y + ' 年时' : m));
+}
 function clip(s, n) {
-  const t = String(s || '').replace(/[\r\n\u2028\u2029\t\v\f]+/g, ' ');
+  const t = staleYear(String(s || '').replace(/[\r\n\u2028\u2029\t\v\f]+/g, ' '));
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
 }
 

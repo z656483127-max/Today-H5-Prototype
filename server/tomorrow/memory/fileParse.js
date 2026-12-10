@@ -188,11 +188,15 @@ function withTimeout(promise, ms, onTimeout) {
   });
 }
 
+// 12-10 cc 交叉验（Next 打包后实测）：webpack 会接管 createRequire(import.meta.url)，require.resolve 返回模块编号（数字）
+// 而不是路径 → path.dirname(数字) 抛 TypeError，/memory/files 与对话附件传 PDF 一律 500。打包环境下改用 Node 原生 require。
+/* global __non_webpack_require__ */
+const nodeRequire = () => (typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : createRequire(import.meta.url));
+
 let pdfjsModule = null;
 function loadPdfjs() {
   if (!pdfjsModule) {
-    const require = createRequire(import.meta.url);
-    pdfjsModule = require('pdfjs-dist/legacy/build/pdf.js');
+    pdfjsModule = nodeRequire()('pdfjs-dist/legacy/build/pdf.js');
   }
   return pdfjsModule;
 }
@@ -218,8 +222,7 @@ function pdfFailure(error) {
 
 async function parsePdf(buffer, maxChars) {
   const pdfjs = loadPdfjs();
-  const require = createRequire(import.meta.url);
-  const root = path.dirname(require.resolve('pdfjs-dist/package.json'));
+  const root = path.dirname(nodeRequire().resolve('pdfjs-dist/package.json'));
   const task = pdfjs.getDocument({
     data: new Uint8Array(buffer),
     isEvalSupported: false, // CVE-2024-4367 缓解：字体/内容流不求值
@@ -279,7 +282,8 @@ export async function parseFileToText({ buffer, mime, name, maxChars = 100000 } 
     if (declared && declared !== 'pdf' && declared !== 'text') {
       return fail('invalid_input', '文件类型与内容不一致（声明为 ' + normalizeMime(mime) + '，实际是 PDF）');
     }
-    const parsed = await parsePdf(bytes, maxChars);
+    // 解析器自身加载失败/同步抛错（依赖缺失、打包路径问题）也给可显示原因，不变成 500（12-10 cc 交叉验）
+    const parsed = await parsePdf(bytes, maxChars).catch((e) => pdfFailure(e));
     if (!parsed.ok) return parsed;
     return finish({ parsed, format: 'pdf', mime: MIME.pdf, bytes, maxChars });
   }
@@ -292,7 +296,7 @@ export async function parseFileToText({ buffer, mime, name, maxChars = 100000 } 
     if (inflated !== null && inflated > ZIP_MAX_UNCOMPRESSED) {
       return fail('too_large', 'Word 文档解压后超过 20 MB，请拆分后再上传');
     }
-    const parsed = await parseDocx(bytes, maxChars);
+    const parsed = await parseDocx(bytes, maxChars).catch(() => fail('parse_failed', 'Word 文件解析失败（文件可能损坏或格式不标准）'));
     if (!parsed.ok) return parsed;
     return finish({ parsed, format: 'docx', mime: MIME.docx, bytes, maxChars });
   }
