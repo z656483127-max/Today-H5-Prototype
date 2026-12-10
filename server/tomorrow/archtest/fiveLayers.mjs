@@ -163,6 +163,9 @@ additions.set('server/tomorrow/memory/freshness.js', 'shared-contract'); // 记�
 additions.set('server/tomorrow/application/exportExtras.js', 4); // 数据地图：导出补全（人格/问答/日历/例程/语音笔记/反馈/别再提）
 additions.set('server/tomorrow/memory/mergeCandidates.js', 'shared-contract'); // 记忆整理第二层：挑相似对、拼提示、解析（纯函数）
 additions.set('server/tomorrow/memory/recentChanges.js', 'shared-contract'); // 基座补全 #3：最近因新说法过时的记忆 →【最近变了】（纯函数）
+additions.set('server/tomorrow/memory/taskLink.js', 'shared-contract'); // 记忆成熟度 #2：任务联动生命周期判定（纯函数）
+additions.set('server/tomorrow/memory/topics.js', 'shared-contract'); // 记忆成熟度 #3：主题词表/归类任务/分组（纯函数）
+additions.set('server/tomorrow/application/memoryTopics.js', 4); // 记忆成熟度 #3：记忆页主题分组 + 目标
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
 // 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被

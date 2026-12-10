@@ -353,3 +353,13 @@ html[data-effective="dark"].lite .qa-card .qc-head{color:#a1a1aa}
 html[data-effective="dark"].lite .qa-card .qc-other::placeholder{color:#a1a1aa}
 html[data-effective="dark"].lite .qa-card .qc-foot .qc-btn:last-child{color:#a1a1aa}
 html.lite .qa-card.readonly .qc-opt.on{background:#e4e4e7;color:#52525b}
+
+/* 记忆主题分组 + 目标（12-11） */
+.v4-memtopics{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--surface-2,#f5f3ef)}
+.v4-mt-h{margin:0 0 6px;font-size:13px;color:var(--ink-2,#555)}
+.v4-mt-goals{margin:0 0 10px;padding-left:18px;font-size:14px;line-height:1.6}
+.v4-mt-chips{display:flex;flex-wrap:wrap;gap:6px}
+.v4-mt-chips button{min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#ddd);background:transparent;font:inherit;font-size:13px;color:inherit}
+.v4-mt-chips button[aria-pressed="true"]{background:var(--ink,#222);color:var(--bg,#fff);border-color:transparent}
+.v4-mt-chips button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.v4-topic{display:inline-block;margin:0 0 4px;padding:1px 8px;border-radius:999px;font-size:12px;color:var(--ink-2,#555);background:var(--surface-2,#f1efe9)}

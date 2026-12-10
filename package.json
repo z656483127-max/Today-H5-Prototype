@@ -109,6 +109,7 @@
     "server/tomorrow/runtime-registry.test.mjs",
     "server/tomorrow/calc-tools.test.mjs",
     "server/tomorrow/memory-changes.test.mjs",
+    "server/tomorrow/memory-maturity.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",
     "server/tomorrow/reply-style.test.mjs",

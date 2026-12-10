@@ -1207,10 +1207,24 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_TASK_LINK",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 任务完成/取消时，同一件事的计划类记忆失效（已过时里可撤回），恢复任务则复原（记忆成熟度 #2）。默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_TOOLS",
       "category": "feature-flag",
       "default": "1",
       "description": "B3 记忆查询工具 memory_search：记忆索引放不下或原话走检索档时给模型只读查询（只查本人、尊重删除）；记忆放得下时请求形状不变；设 0 关闭（cc 2026-12-08）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_TOPICS",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 每轮记忆维护顺带给未归类的记忆打主题（固定词表）并判长期目标；记忆页按主题筛、顶部列目标，注入标「长期目标」（记忆成熟度 #3）。默认关",
       "documented": true
     },
     {

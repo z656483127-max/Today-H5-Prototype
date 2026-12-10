@@ -759,6 +759,44 @@
       row.appendChild(el);
     });
   }
+  /* ---------- 记忆主题分组 + 目标（12-11）：顶上「你一直在追的」，每条标主题，点主题只看这一类 ---------- */
+  var topicData = null, topicBusy = false, topicFilter = '';
+  function memTopicsDecorate() {
+    var pg = $('page-memory'); if (!pg || !topicData) return;
+    var byFact = topicData.byFact || {};
+    Array.prototype.forEach.call(pg.querySelectorAll('.mem-item[data-fact-id]'), function (row) {
+      var t = byFact[row.getAttribute('data-fact-id')];
+      var chip = row.querySelector('.v4-topic');
+      if (t && !chip) { chip = document.createElement('span'); chip.className = 'v4-topic'; chip.textContent = (t.goal ? '目标 · ' : '') + (t.topic || ''); row.insertBefore(chip, row.firstChild); }
+      row.hidden = !!topicFilter && !(t && t.topic === topicFilter);
+    });
+    if ((topicData.goals || []).length || (topicData.groups || []).some(function (g) { return g.topic !== '未归类'; })) {
+      var box = $('v4MemTopics');
+      if (!box) { box = document.createElement('section'); box.id = 'v4MemTopics'; box.className = 'v4-memtopics'; box.setAttribute('aria-label', '按主题看记忆'); pg.insertBefore(box, pg.firstChild); }
+      var goals = (topicData.goals || []).slice(0, 5).map(function (g) { return '<li>' + esc(String(g.text || '').replace(/^用户(的)?/, '你').slice(0, 40)) + '</li>'; }).join('');
+      var chips = (topicData.groups || []).map(function (g) {
+        return '<button type="button" data-topic="' + esc(g.topic) + '" aria-pressed="' + (topicFilter === g.topic ? 'true' : 'false') + '">' + esc(g.topic) + ' ' + g.count + '</button>';
+      }).join('');
+      var html = (goals ? '<p class="v4-mt-h">你一直在追的</p><ul class="v4-mt-goals">' + goals + '</ul>' : '') +
+        '<p class="v4-mt-h">按主题看' + (topicFilter ? '（正在看：' + esc(topicFilter) + '，再点一次看全部）' : '') + '</p><div class="v4-mt-chips">' + chips + '</div>';
+      if (box.getAttribute('data-html') !== html) {
+        box.setAttribute('data-html', html); box.innerHTML = html;
+        box.onclick = function (e) {
+          var b = e.target.closest('[data-topic]'); if (!b) return;
+          var t = b.getAttribute('data-topic'); topicFilter = topicFilter === t ? '' : t;
+          memTopicsDecorate();
+          var again = box.querySelector('[data-topic="' + t.replace(/"/g, '') + '"]'); if (again) again.focus();
+        };
+      }
+    }
+  }
+  function memTopics() {
+    if (topicBusy) return; topicBusy = true;
+    api('GET', 'memory/topics').then(function (r) {
+      topicBusy = false;
+      if (r.ok && r.data) { topicData = r.data; memTopicsDecorate(); }
+    });
+  }
   function memStale() {
     if (staleBusy) return; staleBusy = true;
     api('GET', 'memory/stale').then(function (r) {
@@ -1154,9 +1192,10 @@
     tipsStart();
     interruptRow();
     memStale();
+    memTopics();
     var pt2 = $('page-today'); if (pt2) new MutationObserver(function () { pageTips(); }).observe(pt2, { childList: true, subtree: true });
-    var pm = $('page-memory'); if (pm) new MutationObserver(function () { memStaleDecorate(); }).observe(pm, { childList: true, subtree: true });
-    document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) setTimeout(memStale, 80); });
+    var pm = $('page-memory'); if (pm) new MutationObserver(function () { memStaleDecorate(); memTopicsDecorate(); }).observe(pm, { childList: true, subtree: true });
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) { setTimeout(memStale, 80); setTimeout(memTopics, 80); } });
     document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(interruptRow, 50); });
     memFiles();
     timingEntry();

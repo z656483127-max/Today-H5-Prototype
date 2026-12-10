@@ -1501,7 +1501,7 @@
     "file": "server/tomorrow/memory/maintenance.js",
     "layer": "shared-contract",
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
-    "evidenceLine": 11,
+    "evidenceLine": 12,
     "evidence": "const MAX_RECENT = 8;"
   },
   {
@@ -1951,5 +1951,26 @@
     "responsibility": "// L3 质检前移（F1）：把一轮 delta 先攒住，用 measureChatOutput 判「明显没做成」，命中就在发出前重写一次；重写结果再核，通过才发，失败回退 reply.js 版本（含更正）。开关 TOMORROW_QUALITY_V1 默认关。",
     "evidenceLine": 259,
     "evidence": "export function createQualityPrecheck({"
+  },
+  {
+    "file": "server/tomorrow/memory/taskLink.js",
+    "layer": "shared-contract",
+    "responsibility": "任务联动记忆生命周期（记忆成熟度 #2，2026-12-11）【shared-contract，纯函数】。",
+    "evidenceLine": 13,
+    "evidence": "export function taskMatchesFact(title, factText, { threshold = TASK_LINK_THRESHOLD } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/topics.js",
+    "layer": "shared-contract",
+    "responsibility": "记忆主题分组 + 目标（记忆成熟度 #3，2026-12-11）【shared-contract，纯函数】。",
+    "evidenceLine": 19,
+    "evidence": "export function parseTopics(value, facts) {"
+  },
+  {
+    "file": "server/tomorrow/application/memoryTopics.js",
+    "layer": 4,
+    "responsibility": "记忆主题分组 + 目标对他可见（记忆成熟度 #3，2026-12-11）【L4】：记忆页顶上「你一直在追的」+ 按主题筛。",
+    "evidenceLine": 5,
+    "evidence": "export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {"
   }
 ]
