@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url'; // 跨平台：URL.pathname 在 Windows 是 '/C:/...'（E 线 2026-12-10 修）
 import { interruptBudget } from './interruptBudget.js';
 import { staleness, freshnessMark } from './memory/freshness.js';
 
@@ -52,7 +53,7 @@ test('失败样本回流：被更正的轮次 / 被点不对的回复进候选�
   assert.equal(listEvalCandidates({ env }).length, 2, '同一轮同类只记一次');
   assert.equal(addEvalCandidate({ actor: 'own-1', kind: 'x', env: { ...env, TOMORROW_EVAL_INBOX: '0' } }), false);
   fs.writeFileSync(path.join(dir, 'messages.json'), JSON.stringify({ version: 1, conversations: [{ actor: 'own-1', conversationId: 'main', items: [{ id: 'user-t2', role: 'user', text: '周末去哪玩' }, { id: 'assistant-t2', role: 'assistant', text: '……' }] }] }));
-  const out = cp.execFileSync(process.execPath, [new URL('../../scripts/eval/inbox.mjs', import.meta.url).pathname], { env: { ...process.env, STORE_DATA_DIR: dir } }).toString();
+  const out = cp.execFileSync(process.execPath, [fileURLToPath(new URL('../../scripts/eval/inbox.mjs', import.meta.url))], { env: { ...process.env, STORE_DATA_DIR: dir } }).toString();
   const j = JSON.parse(out);
   assert.equal(j.count, 2); assert.deepEqual(j.drafts.map((d) => d.request).sort(), ['周末去哪玩', '帮我做个 Excel'].sort());
   assert.doesNotMatch(out, /own-1/, '草稿去掉账号');
