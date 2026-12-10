@@ -6,7 +6,8 @@ import { defaultFeedbackStore } from '../feedback.js';
 import { createSceneStore, SCENES } from '../sceneContext.js';
 import { createSuppressionStore } from '../suppression.js';
 import { createTimingFeedbackStore } from '../timingFeedbackStore.js';
-import { timingProfileOf } from '../timingProfile.js';
+import { timingProfileOf, activityOf } from '../timingProfile.js';
+import { createMessageStore } from '../messageStore.js';
 import { businessTimeZone } from '../businessDay.js';
 
 function activeRules(actor) {
@@ -15,7 +16,11 @@ function activeRules(actor) {
 
 // 提醒时机反馈学到的口径（cc 12-09，Today wasTimingRight）：读失败只是没有这层口径，不拦推送
 function timingOf(actor, now) {
-  try { return timingProfileOf(createTimingFeedbackStore().list(actor), { now, zone: businessTimeZone() }); } catch { return null; }
+  const zone = businessTimeZone();
+  // 隐式口味：他自己发消息的时间（「这次聊天不记」的不算——userEpisodes 已排除）；读失败只是少这层，不拦推送
+  let activity = null;
+  try { activity = activityOf(createMessageStore().userEpisodes({ actor, limit: 2000 }).map((e) => e.ts), { now, zone }); } catch { activity = null; }
+  try { return timingProfileOf(createTimingFeedbackStore().list(actor), { now, zone, activity }); } catch { return null; }
 }
 
 function ownerContext(actor, now, fbS, suppressionRules) {

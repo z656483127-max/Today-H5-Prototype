@@ -398,6 +398,129 @@
   }
   .link-btn:hover { text-decoration:underline; }
   .link-btn:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
+  /* 内测看数（管理员，2026-12-10 B 线）：一页按「账号 × 日期」看数，只读；非管理员整块隐藏。 */
+  .metrics-card { margin-bottom:var(--space-4); }
+  .metrics-head {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:var(--space-3);
+    margin-bottom:var(--space-3);
+  }
+  .metrics-controls {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:var(--space-2);
+    font-size:var(--text-sm);
+    color:var(--color-ink-2);
+  }
+  .metrics-controls input[type="date"] {
+    font-family:var(--font-stack);
+    font-size:var(--text-sm);
+    color:var(--color-ink);
+    background:var(--color-card);
+    border:1px solid var(--color-border);
+    border-radius:var(--radius);
+    padding:var(--space-1) var(--space-2);
+    min-height:36px;
+  }
+  .metrics-controls input[type="date"]:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
+  .metrics-notes { margin:var(--space-2) 0 0; font-size:var(--text-xs); color:var(--color-muted); line-height:1.5; }
+  .metrics-notes-box {
+    border:1px dashed var(--color-border);
+    border-radius:var(--radius);
+    padding:var(--space-2) var(--space-3);
+    margin:var(--space-2) 0;
+    font-size:var(--text-xs);
+    color:var(--color-ink-2);
+  }
+  .metrics-notes-box summary { cursor:pointer; }
+  .metrics-summary { margin:0 0 var(--space-2); font-size:var(--text-sm); color:var(--color-ink-2); }
+  .metrics-table-wrap {
+    overflow:auto;
+    border:1px solid var(--color-border);
+    border-radius:var(--radius);
+    max-height:70vh;
+  }
+  .metrics-table { border-collapse:collapse; width:100%; min-width:1180px; font-size:var(--text-xs); }
+  .metrics-table th,
+  .metrics-table td {
+    border-bottom:1px solid var(--color-border);
+    padding:var(--space-2) var(--space-3);
+    text-align:left;
+    vertical-align:top;
+    white-space:nowrap;
+  }
+  .metrics-table th {
+    position:sticky;
+    top:0;
+    z-index:1;
+    background:var(--color-card);
+    font-weight:var(--font-weight-title);
+  }
+  .metrics-table tbody tr:hover { background:var(--color-bg); }
+  .m-stack { display:flex; flex-direction:column; gap:2px; line-height:1.4; }
+  .m-sub { color:var(--color-ink-2); }
+  .m-warn { color:var(--color-danger-text); font-weight:600; }
+  .m-dim { color:var(--color-muted); }
+  .m-run {
+    font-family:var(--font-stack);
+    font-size:var(--text-xs);
+    color:var(--color-brand);
+    background:none;
+    border:none;
+    padding:0;
+    text-align:left;
+    cursor:pointer;
+  }
+  .m-run:hover { text-decoration:underline; }
+  .m-run:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
+  .m-backdrop {
+    position:fixed;
+    inset:0;
+    z-index:55;
+    background:rgba(0,0,0,0.35);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity var(--transition-med);
+  }
+  .m-backdrop[data-open="true"] { opacity:1; pointer-events:auto; }
+  .m-drawer {
+    position:fixed;
+    inset:0 0 0 auto;
+    z-index:60;
+    display:flex;
+    flex-direction:column;
+    width:min(560px, 94vw);
+    background:var(--color-card);
+    border-left:1px solid var(--color-border);
+    box-shadow:var(--shadow-card);
+    transform:translateX(100%);
+    transition:transform var(--transition-med);
+  }
+  .m-drawer[data-open="true"] { transform:none; }
+  .m-drawer-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:var(--space-3);
+    padding:var(--space-3) var(--space-4);
+    border-bottom:1px solid var(--color-border);
+  }
+  .m-drawer-head h3 { margin:0; font-size:var(--text-card-title); }
+  .m-drawer-body { flex:1; overflow:auto; padding:var(--space-4); }
+  .m-item {
+    padding:var(--space-2) 0;
+    border-bottom:1px solid var(--color-border);
+    font-size:var(--text-sm);
+    overflow-wrap:break-word;
+  }
+  .m-item:last-child { border-bottom:none; }
+  .m-meta { color:var(--color-ink-2); font-size:var(--text-xs); }
+  .m-ok { color:var(--color-success); }
+  .m-fail { color:var(--color-danger-text); }
   @media (min-width: 768px) {
     .sections-grid { grid-template-columns:1fr 1fr; }
   }
@@ -440,6 +563,64 @@
     </div>
   </section>
   <!-- [结束] 状态区 -->
+
+  <!-- [开始] 内测看数（管理员）：按账号 × 日期；只读；非管理员整块隐藏 -->
+  <section class="card metrics-card" id="metricsCard" aria-label="内测看数" hidden>
+    <div class="metrics-head">
+      <div>
+        <h2 class="card-title">内测看数</h2>
+        <p class="card-desc">按「账号 × 日期」看数（默认近 7 天，只读）。点「原话」看反馈原文，点运行编号看这次运行的逐步明细。</p>
+      </div>
+      <div class="metrics-controls">
+        <label for="metricsFrom">从</label>
+        <input type="date" id="metricsFrom">
+        <label for="metricsTo">到</label>
+        <input type="date" id="metricsTo">
+        <button class="btn btn-sm" id="metricsRange7Btn" type="button">近 7 天</button>
+        <button class="btn btn-sm btn-primary" id="metricsRefreshBtn" type="button">刷新</button>
+        <button class="btn btn-sm" id="metricsExportBtn" type="button">导出 JSON</button>
+        <label><input type="checkbox" id="metricsHideEmpty" checked> 隐藏无数据行</label>
+      </div>
+    </div>
+    <p class="metrics-summary" id="metricsSummary"></p>
+    <p class="inline-status" id="metricsStatus"></p>
+    <details class="metrics-notes-box">
+      <summary>口径说明（为什么有些列是 —）</summary>
+      <div class="metrics-notes" id="metricsNotes"></div>
+    </details>
+    <div class="metrics-table-wrap">
+      <table class="metrics-table">
+        <thead>
+          <tr>
+            <th scope="col">账号</th>
+            <th scope="col">日期</th>
+            <th scope="col">卡片（批次/写成率）</th>
+            <th scope="col">打回 Top3</th>
+            <th scope="col">对话轮</th>
+            <th scope="col">说做了没做</th>
+            <th scope="col">工具调用</th>
+            <th scope="col">花费</th>
+            <th scope="col">记忆（直写/待确认/敏感）</th>
+            <th scope="col">反馈（卡/赞踩/时机）</th>
+            <th scope="col">原话</th>
+            <th scope="col">能力调用（次数/失败/费用）</th>
+            <th scope="col">最近运行</th>
+          </tr>
+        </thead>
+        <tbody id="metricsRows"></tbody>
+      </table>
+    </div>
+  </section>
+  <!-- [结束] 内测看数 -->
+
+  <div class="m-backdrop" id="metricsBackdrop" data-open="false"></div>
+  <aside class="m-drawer" id="metricsDrawer" data-open="false" role="dialog" aria-modal="false" aria-labelledby="metricsDrawerTitle">
+    <div class="m-drawer-head">
+      <h3 id="metricsDrawerTitle">明细</h3>
+      <button class="btn btn-sm" id="metricsDrawerClose" type="button">关闭</button>
+    </div>
+    <div class="m-drawer-body" id="metricsDrawerBody"></div>
+  </aside>
 
   <!-- [开始] 管理接口未启用 -->
   <section class="card" id="manageDisabled" hidden>
@@ -620,6 +801,243 @@ function setText(id, value) {
 function show(id, visible) {
   const node = document.getElementById(id);
   if (node) { node.hidden = !visible; }
+}
+
+// ===== 内测看数（管理员，只读；2026-12-10 B 线）=====
+// 一页按「账号 × 日期」；非管理员 / 未登录：接口 401/403 → 整块隐藏，不提示、不编数。
+const metricsState = { from: '', to: '', data: null, denied: false };
+const METRICS_REASON_LABEL = {
+  factcheck: '事实核对', assist: '助手素材外泄', guess: '凭空猜测',
+  daytitle: '标题写第N天', color: '用了彩色', quote: '假原话', other: '其他'
+};
+
+async function fetchMetricsJson(path) {
+  try {
+    const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } });
+    let data = null;
+    try { data = await r.json(); } catch (e) { data = null; }
+    return { status: r.status, ok: r.ok, data: data };
+  } catch (e) {
+    return { status: 0, ok: false, data: null };
+  }
+}
+
+function metricsMoney(value) {
+  if (value === null || value === undefined) { return '—'; }
+  if (value === 0) { return '¥0'; }
+  return '¥' + String(Math.round(value * 100000) / 100000);
+}
+
+function metricsCell(lines) {
+  const td = document.createElement('td');
+  const stack = el('div', 'm-stack');
+  const list = Array.isArray(lines) ? lines : [lines];
+  list.forEach(function (line) {
+    if (line === null || line === undefined || line === '') { return; }
+    if (typeof line === 'string') { stack.appendChild(el('span', null, line)); return; }
+    if (line.node) { stack.appendChild(line.node); return; }
+    const node = el('span', line.cls || null, line.text);
+    if (line.title) { node.title = line.title; }
+    stack.appendChild(node);
+  });
+  if (!stack.childNodes.length) { stack.appendChild(el('span', 'm-dim', '—')); }
+  td.appendChild(stack);
+  return td;
+}
+
+function metricsRunButton(row, run) {
+  const btn = el('button', 'm-run');
+  btn.type = 'button';
+  const ok = Number(run.ok) || 0;
+  const fail = Number(run.fail) || 0;
+  btn.textContent = shortHash(run.runId) + ' · ' + ok + '✓/' + fail + '✗ · ' + (Number(run.stepCount) || 0) + '步';
+  btn.title = '点开看这次运行的逐步明细';
+  btn.addEventListener('click', function () { openMetricsRun(row, run); });
+  return btn;
+}
+
+function metricsRowEmpty(row) {
+  const cards = row.cards || {};
+  const cost = row.cost || {};
+  const memory = row.memory || {};
+  const feedback = row.feedback || {};
+  return (Number(cards.batches) || 0) === 0
+    && (Number(cards.cards) || 0) === 0
+    && (Number(row.turns) || 0) === 0
+    && (Number(cost.yuan) || 0) === 0
+    && (Number(memory.direct) || 0) === 0
+    && (Number(memory.pending) || 0) === 0
+    && (Number(feedback.total) || 0) === 0
+    && (!Array.isArray(row.capabilities) || row.capabilities.length === 0)
+    && (!Array.isArray(row.runs) || row.runs.length === 0);
+}
+
+function renderMetrics() {
+  const data = metricsState.data;
+  const tbody = document.getElementById('metricsRows');
+  if (!tbody) { return; }
+  tbody.replaceChildren();
+  if (!data || !Array.isArray(data.rows)) { return; }
+  const hideEmptyInput = document.getElementById('metricsHideEmpty');
+  const hideEmpty = !!(hideEmptyInput && hideEmptyInput.checked);
+  const visible = hideEmpty ? data.rows.filter(function (row) { return !metricsRowEmpty(row); }) : data.rows;
+  setText('metricsSummary', data.owners.length + ' 个账号 · ' + visible.length + ' 行（共 ' + data.rows.length + ' 行）· ' + data.from + ' ~ ' + data.to);
+  const notesWrap = document.getElementById('metricsNotes');
+  notesWrap.replaceChildren();
+  const notes = data.notes && typeof data.notes === 'object' ? data.notes : {};
+  Object.keys(notes).forEach(function (key) {
+    notesWrap.appendChild(el('p', 'metrics-notes', '· ' + notes[key]));
+  });
+  data.rows.forEach(function (row) {
+    if (hideEmpty && metricsRowEmpty(row)) { return; }
+    const tr = document.createElement('tr');
+    tr.appendChild(metricsCell([row.username || row.ownerId, row.displayName ? { text: row.displayName, cls: 'm-sub' } : null]));
+    tr.appendChild(metricsCell([row.day]));
+    const cards = row.cards || {};
+    const cardLines = [(Number(cards.batches) || 0) + ' 批 · ' + (Number(cards.cards) || 0) + ' 张'];
+    if (cards.modelRate === null || cards.modelRate === undefined) {
+      cardLines.push({ text: '写成率 —', cls: 'm-dim' });
+    } else {
+      cardLines.push({ text: '写成率 ' + cards.modelRate + '%', cls: cards.modelRateLow ? 'm-warn' : null });
+    }
+    tr.appendChild(metricsCell(cardLines));
+    const reasons = Array.isArray(cards.errorsTop) ? cards.errorsTop : [];
+    tr.appendChild(metricsCell(reasons.length
+      ? [{ text: reasons.map(function (r) { return (METRICS_REASON_LABEL[r.reason] || r.reason) + '×' + r.count; }).join('、'), cls: 'm-sub' }]
+      : '—'));
+    tr.appendChild(metricsCell(row.turns === null || row.turns === undefined ? { text: '—', cls: 'm-dim', title: '消息域读不到' } : String(row.turns)));
+    tr.appendChild(metricsCell({ text: '—', cls: 'm-dim', title: notes.claims || '事件未落盘' }));
+    tr.appendChild(metricsCell({ text: '—', cls: 'm-dim', title: notes.tools || '事件未落盘' }));
+    const cost = row.cost;
+    if (!cost) {
+      tr.appendChild(metricsCell({ text: '—', cls: 'm-dim', title: '用量域读不到' }));
+    } else {
+      const kindBits = Object.keys(cost.byKind || {}).map(function (k) { return k + ' ' + cost.byKind[k].n; });
+      tr.appendChild(metricsCell([metricsMoney(cost.yuan), { text: kindBits.join(' · ') || '无用量', cls: 'm-sub', title: notes.cost || '' }]));
+    }
+    const memory = row.memory;
+    tr.appendChild(metricsCell(memory
+      ? ['直写 ' + (memory.direct === null ? '—' : memory.direct), '待确认 ' + (memory.pending === null ? '—' : memory.pending), '敏感 ' + (memory.sensitivePending === null ? '—' : memory.sensitivePending)]
+      : { text: '—', cls: 'm-dim', title: notes.memory || '记忆域读不到' }));
+    const fb = row.feedback;
+    if (!fb) {
+      tr.appendChild(metricsCell({ text: '—', cls: 'm-dim', title: '反馈域读不到' }));
+    } else {
+      const card = fb.card || {};
+      const cardBits = Object.keys(card).map(function (k) { return k + ' ' + card[k]; });
+      tr.appendChild(metricsCell([
+        '卡 ' + (cardBits.join('/') || '—'),
+        '赞踩 ' + ((fb.rating && fb.rating.up) || 0) + '/' + ((fb.rating && fb.rating.down) || 0),
+        '时机 ' + ((fb.timing && fb.timing.well) || 0) + '/' + ((fb.timing && fb.timing.poor) || 0)
+      ]));
+    }
+    const quotes = Array.isArray(row.quotes) ? row.quotes : [];
+    if (quotes.length) {
+      const quoteBtn = el('button', 'm-run', quotes.length + ' 条');
+      quoteBtn.type = 'button';
+      quoteBtn.title = '看这一天的反馈原话';
+      quoteBtn.addEventListener('click', function () { openMetricsQuotes(row); });
+      tr.appendChild(metricsCell([{ node: quoteBtn }]));
+    } else {
+      tr.appendChild(metricsCell({ text: '—', cls: 'm-dim' }));
+    }
+    const capabilities = Array.isArray(row.capabilities) ? row.capabilities : [];
+    tr.appendChild(metricsCell(capabilities.length
+      ? capabilities.slice(0, 4).map(function (cap) {
+        return cap.name + ' ' + cap.n + '/' + cap.fail + '/' + metricsMoney(cap.costYuan);
+      }).concat(capabilities.length > 4 ? [{ text: '+' + (capabilities.length - 4) + ' 项', cls: 'm-sub' }] : [])
+      : { text: '—', cls: 'm-dim', title: notes.capabilities || '' }));
+    const runs = Array.isArray(row.runs) ? row.runs : [];
+    tr.appendChild(metricsCell(runs.length
+      ? runs.slice(0, 3).map(function (run) { return { node: metricsRunButton(row, run) }; })
+      : { text: '—', cls: 'm-dim', title: notes.runs || '' }));
+    tbody.appendChild(tr);
+  });
+}
+
+async function loadMetrics() {
+  if (metricsState.denied) { return; }
+  const fromInput = document.getElementById('metricsFrom');
+  const toInput = document.getElementById('metricsTo');
+  const path = '/api/admin/metrics' + (metricsState.from || metricsState.to
+    ? '?from=' + encodeURIComponent(metricsState.from) + '&to=' + encodeURIComponent(metricsState.to) : '');
+  const res = await fetchMetricsJson(path);
+  if (res.status === 401 || res.status === 403) {
+    metricsState.denied = true;
+    show('metricsCard', false);
+    return;
+  }
+  const status = document.getElementById('metricsStatus');
+  show('metricsCard', true);
+  if (!res.ok || !res.data || res.data.ok !== true) {
+    if (status) { status.textContent = '看数读取失败（HTTP ' + res.status + '）'; status.classList.add('is-error'); }
+    return;
+  }
+  if (status) { status.textContent = ''; status.classList.remove('is-error', 'is-ok'); }
+  metricsState.data = res.data;
+  metricsState.from = res.data.from;
+  metricsState.to = res.data.to;
+  if (fromInput) { fromInput.value = res.data.from; }
+  if (toInput) { toInput.value = res.data.to; }
+  renderMetrics();
+}
+
+function setMetricsDrawer(open, title, bodyNodes) {
+  const drawer = document.getElementById('metricsDrawer');
+  const backdrop = document.getElementById('metricsBackdrop');
+  if (!drawer || !backdrop) { return; }
+  if (title !== undefined) { setText('metricsDrawerTitle', title); }
+  if (bodyNodes) {
+    const body = document.getElementById('metricsDrawerBody');
+    body.replaceChildren();
+    (Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes]).forEach(function (node) { body.appendChild(node); });
+  }
+  drawer.dataset.open = open ? 'true' : 'false';
+  backdrop.dataset.open = open ? 'true' : 'false';
+}
+
+function openMetricsQuotes(row) {
+  const nodes = [];
+  (Array.isArray(row.quotes) ? row.quotes : []).forEach(function (quote) {
+    const item = el('div', 'm-item');
+    item.appendChild(el('div', null, quote.text));
+    item.appendChild(el('p', 'm-meta', (quote.kind === 'rating_comment' ? '回复反馈' : '时机反馈') + ' · ' + fmtTime(quote.at)));
+    nodes.push(item);
+  });
+  if (!nodes.length) { nodes.push(el('p', 'm-dim', '这一天没有带文字的反馈。')); }
+  setMetricsDrawer(true, '原话 · ' + (row.username || row.ownerId) + ' · ' + row.day, nodes);
+}
+
+async function openMetricsRun(row, run) {
+  const title = '运行 ' + run.runId + ' · ' + (row.username || row.ownerId);
+  setMetricsDrawer(true, title, [el('p', 'm-dim', '读取中…')]);
+  const path = '/api/admin/runs?owner=' + encodeURIComponent(row.ownerId) + '&run=' + encodeURIComponent(run.runId);
+  const res = await fetchMetricsJson(path);
+  if (!res.ok || !res.data || res.data.ok !== true || !res.data.run) {
+    setMetricsDrawer(true, title, [el('p', 'inline-status is-error', '这次的逐步明细暂时读不到（HTTP ' + res.status + '）。')]);
+    return;
+  }
+  const detail = res.data.run;
+  const nodes = [];
+  const summary = el('div', 'm-item');
+  summary.appendChild(el('p', null, '共 ' + ((detail.steps && detail.steps.length) || 0) + ' 步 · 成功 ' + (Number(detail.ok) || 0) + ' · 失败 ' + (Number(detail.fail) || 0) + ' · ' + metricsMoney(detail.costYuan) + ' · ' + (Number(detail.ms) || 0) + 'ms'));
+  summary.appendChild(el('p', 'm-meta', (detail.surface ? detail.surface + ' · ' : '') + '开始 ' + fmtTime(detail.startedAt) + ' · 更新 ' + fmtTime(detail.updatedAt)));
+  nodes.push(summary);
+  (Array.isArray(detail.steps) ? detail.steps : []).forEach(function (step) {
+    const item = el('div', 'm-item');
+    const head = el('p', null, step.n + '. ' + (step.name || '—') + ' ');
+    const flag = el('span', step.ok ? 'm-ok' : 'm-fail', step.ok ? '成功' : '失败');
+    head.appendChild(flag);
+    item.appendChild(head);
+    const bits = [];
+    if (step.code) { bits.push(step.code); }
+    bits.push((Number(step.ms) || 0) + 'ms');
+    bits.push(metricsMoney(step.costYuan));
+    bits.push(fmtTime(step.at));
+    item.appendChild(el('p', 'm-meta', bits.join(' · ')));
+    nodes.push(item);
+  });
+  setMetricsDrawer(true, title, nodes);
 }
 
 const CAPABILITIES = [
@@ -1140,6 +1558,7 @@ async function init() {
   state.preferences = results[1];
   state.briefs = results[2];
   renderAll();
+  loadMetrics(); // 管理员看数：失败/无权限静默隐藏，不影响本页其余功能
 }
 
 function bindStatic() {
@@ -1192,6 +1611,54 @@ function bindStatic() {
       c.classList.toggle('is-active', c === chip);
     });
     renderFeedback();
+  });
+
+  // 内测看数（管理员）：只在接口返回 200 时显示；401/403 静默隐藏。
+  const metricsRefreshBtn = document.getElementById('metricsRefreshBtn');
+  if (metricsRefreshBtn) {
+    metricsRefreshBtn.addEventListener('click', function () {
+      metricsState.from = (document.getElementById('metricsFrom') || {}).value || '';
+      metricsState.to = (document.getElementById('metricsTo') || {}).value || '';
+      loadMetrics();
+    });
+  }
+  const metricsRange7Btn = document.getElementById('metricsRange7Btn');
+  if (metricsRange7Btn) {
+    metricsRange7Btn.addEventListener('click', function () {
+      metricsState.from = '';
+      metricsState.to = '';
+      const fromInput = document.getElementById('metricsFrom');
+      const toInput = document.getElementById('metricsTo');
+      if (fromInput) { fromInput.value = ''; }
+      if (toInput) { toInput.value = ''; }
+      loadMetrics();
+    });
+  }
+  const metricsExportBtn = document.getElementById('metricsExportBtn');
+  if (metricsExportBtn) {
+    metricsExportBtn.addEventListener('click', function () {
+      if (!metricsState.data) { return; }
+      try {
+        const blob = new Blob([JSON.stringify(metricsState.data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'admin-metrics-' + metricsState.data.from + '_' + metricsState.data.to + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      } catch (e) { /* 导出失败不影响看数 */ }
+    });
+  }
+  const metricsDrawerClose = document.getElementById('metricsDrawerClose');
+  if (metricsDrawerClose) { metricsDrawerClose.addEventListener('click', function () { setMetricsDrawer(false); }); }
+  const metricsHideEmpty = document.getElementById('metricsHideEmpty');
+  if (metricsHideEmpty) { metricsHideEmpty.addEventListener('change', renderMetrics); }
+  const metricsBackdrop = document.getElementById('metricsBackdrop');
+  if (metricsBackdrop) { metricsBackdrop.addEventListener('click', function () { setMetricsDrawer(false); }); }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { setMetricsDrawer(false); }
   });
 
   const lightBtn = document.getElementById('themeLightBtn');
