@@ -80,3 +80,35 @@ test('打扰预算在写卡处生效：选出 3 个题，maxCards=2 只写 2 张
   assert.equal(titles.length, 2, JSON.stringify(r).slice(0, 200));
   assert.deepEqual(titles.sort(), ['到期任务', '常驻'].sort());
 });
+
+test('打扰预算可见可恢复：恢复正常后之前的信号不算；记忆可能已变：列出 / 还在刷新时间 / 不做了进已过时；已过时里整理原因照实显示', async () => {
+  const os = await import('node:os'); const path = await import('node:path');
+  const { interruptBudget: ib } = await import('./interruptBudget.js');
+  const { setOwnerFlags, getOwnerFlags } = await import('./ownerFlags.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'oflag-')) };
+  assert.equal(setOwnerFlags('own-1', { interruptResetAt: '2026-12-10T00:00:00Z' }, { env }).ok, true);
+  assert.equal(getOwnerFlags('own-1', { env }).interruptResetAt, '2026-12-10T00:00:00Z');
+  const src = fs.readFileSync(new URL('./readModels/pushInputs.js', import.meta.url), 'utf8');
+  assert.match(src, /const since = Math\.max\(now - 30 \* 86400e3, Number\.isFinite\(resetAt\) \? resetAt : 0\)/);
+  const { POST } = await import('../../app/api/tomorrow/settings/interrupt/route.js');
+  const r = await POST(new Request('http://x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"reset":true}' }), {},
+    { ownerWriteSession: () => ({ ok: true, actor: 'own-1', headers: {} }), setFlags: () => ({ ok: true }), budget: () => ib({}) });
+  assert.equal((await r.json()).level, 'normal');
+  // 记忆时效
+  const { createMemoryStore } = await import('./memory.js');
+  const { staleMemoryFor, answerStale } = await import('./application/memoryStale.js');
+  let t = Date.parse('2026-11-01T02:00:00Z');
+  const store = createMemoryStore({ filePath: path.join(env.STORE_DATA_DIR, 'memory.json'), now: () => t, fts: false });
+  const a = store.save('own-1', { text: '用户计划带儿子去学游泳', scope: 'global', certainty: 'stated' }).fact;
+  const b = store.save('own-1', { text: '用户打算年底换工作', scope: 'global', certainty: 'stated' }).fact;
+  store.save('own-1', { text: '我对花生过敏', scope: 'global', certainty: 'stated' });
+  t = Date.parse('2026-12-20T02:00:00Z');
+  const list = staleMemoryFor('own-1', { store, now: t });
+  assert.deepEqual(list.map((x) => x.text).sort(), ['用户打算年底换工作', '用户计划带儿子去学游泳'].sort());
+  assert.equal(answerStale('own-1', a.factId, true, { store, now: t }).ok, true);
+  assert.equal(answerStale('own-1', b.factId, false, { store, now: t }).ok, true);
+  assert.deepEqual(staleMemoryFor('own-1', { store, now: t }), [], '还在 → 重新起算；不做了 → 不在列表');
+  assert.ok(store.listSuperseded('own-1').items.some((x) => x.text === '用户打算年底换工作'), '不做了进已过时（能找回）');
+  const md = fs.readFileSync(new URL('../../public/tomorrow-memory-delete.js', import.meta.url), 'utf8');
+  assert.match(md, /合并\|一次性\|不做了[\s\S]*' 整理：'/, '整理掉的不再写成「你说了新的」');
+});

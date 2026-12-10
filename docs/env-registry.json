@@ -1207,10 +1207,24 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_NOMEMORY_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "「这次聊天不记」开关（按账号×会话，默认 <STORE_DATA_DIR>/nomemory.json；聊天入口以它为准，换设备也生效；注销清除）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_OCR_ENABLED",
       "category": "feature-flag",
       "default": "1",
       "description": "图片/扫描 PDF 走 DeepSeek 官方 OCR（POST /v1/tools/ocr，1.5 元/1000 页）：对话附件与「读进记忆」上传图片时按页识别成文字再给模型；PDF 仅在本地抽不出文字时兜底。需 DEEPSEEK_API_KEY；=0 关闭（图片回到明确「不支持」错误）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_OWNER_FLAGS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "账号级小开关（默认 <STORE_DATA_DIR>/owner-flags.json；目前存打扰预算「恢复正常」的重置时间；注销清除）",
       "documented": true
     },
     {

@@ -699,6 +699,13 @@
     if (on) m[c] = 1; else delete m[c];
     try { localStorage.setItem(NM_KEY, JSON.stringify(m)); } catch (e) {}
     nmRender();
+    // 以服务端为准（换设备也生效）；没存上就退回原状并说明
+    api('POST', 'conversations/nomemory', { conversationId: c, on: !!on }).then(function (r) {
+      if (r.ok) return;
+      var mm = nmMap(); if (on) delete mm[c]; else mm[c] = 1;
+      try { localStorage.setItem(NM_KEY, JSON.stringify(mm)); } catch (e) {}
+      nmRender(); toast('没切换成功，稍后再试');
+    });
     toast(on ? '这次聊天不记了（明说「记住…」的照样记）' : '恢复了：接下来说的会照常记');
   }
   window.__v4NoMem = function (conv, userWrap) { var on = nmOn(conv); if (on && userWrap) { try { userWrap.setAttribute('data-nomem', '1'); } catch (e) {} } return on ? true : undefined; };
@@ -715,6 +722,60 @@
     bar.hidden = !on;
     var btn = $('v4NoMemBtn'); if (btn) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.querySelector('span').textContent = on ? '恢复记忆' : '这次聊天不记'; }
   }
+  /* ---------- 记忆时效对他可见（12-10）：可能已经变了的条目标「可能已变」，给「还在 / 不做了」 ---------- */
+  var staleMap = {}, staleBusy = false;
+  function memStaleDecorate() {
+    Array.prototype.forEach.call(document.querySelectorAll('#page-memory .mem-item[data-fact-id]'), function (row) {
+      var st = staleMap[row.getAttribute('data-fact-id')];
+      var old = row.querySelector('.v4-stale');
+      if (!st) { if (old) old.remove(); return; }
+      if (old) return;
+      var el = document.createElement('div'); el.className = 'v4-stale';
+      el.innerHTML = '<span>' + esc(st.reason === 'date_passed' ? '说的日子已经过了' : st.weeks + ' 周前说的，可能已经变了') + '</span>' +
+        '<button type="button" data-stale-yes>还在</button><button type="button" data-stale-no>不做了</button>';
+      el.addEventListener('click', function (e) {
+        var yes = e.target.closest('[data-stale-yes]'), no = e.target.closest('[data-stale-no]'); if (!yes && !no) return;
+        e.stopPropagation();
+        api('POST', 'memory/stale', { factId: row.getAttribute('data-fact-id'), still: !!yes }).then(function (r) {
+          if (!r.ok) { toast('没记上，稍后再试'); return; }
+          delete staleMap[row.getAttribute('data-fact-id')]; el.remove();
+          toast(yes ? '好，记着这事还在' : '好，这条移到「已过时」了（能找回）');
+          if (no && typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-memory']);
+        });
+      });
+      row.appendChild(el);
+    });
+  }
+  function memStale() {
+    if (staleBusy) return; staleBusy = true;
+    api('GET', 'memory/stale').then(function (r) {
+      staleBusy = false;
+      staleMap = {}; ((r.ok && r.data && r.data.items) || []).forEach(function (x) { staleMap[x.factId] = x; });
+      memStaleDecorate();
+    });
+  }
+
+  /* ---------- 打扰预算对他可见、可恢复（12-10）：系统替他做的「少打扰」决定摆到「我的」页，点一下恢复 ---------- */
+  function interruptRow() {
+    var page = $('page-mine'); if (!page) return;
+    api('GET', 'settings/interrupt').then(function (r) {
+      var box = $('v4Interrupt');
+      if (!r.ok || !r.data || r.data.level === 'normal') { if (box) box.remove(); return; }
+      if (!box) {
+        box = document.createElement('section'); box.id = 'v4Interrupt'; box.className = 'card v4-interrupt';
+        var prof = page.querySelector('.profile'); page.insertBefore(box, prof ? prof.nextSibling : page.firstChild);
+        box.addEventListener('click', function (e) {
+          if (!e.target.closest('[data-int-reset]')) return;
+          api('POST', 'settings/interrupt', { reset: true }).then(function (x) { toast(x.ok ? '恢复正常了：提醒和卡片按原来的量给' : '没恢复成功，稍后再试'); interruptRow(); });
+        });
+      }
+      var d = r.data;
+      box.innerHTML = '<div class="v4-int-t"><b>最近少打扰你了</b><button type="button" class="btn btn-ghost" data-int-reset>恢复正常</button></div>' +
+        '<p>每天最多主动提醒 ' + esc(String(d.pushCap)) + ' 次、每批 ' + esc(String(d.cardsPerBatch)) + ' 张卡（你定的到点提醒不受影响）。' +
+        (d.why && d.why.length ? '原因：' + esc(d.why.join('；')) + '。' : '') + '</p>';
+    });
+  }
+
   /* ---------- 情境引导（12-10，对齐 Today「这个可以试试」）：他打字提到相关的事时，输入框上方提示一次能用的功能；每条一辈子只出一次 ---------- */
   var TIP_KEY = 'tm-tips-seen';
   var TIPS = [
@@ -747,7 +808,26 @@
     });
   }
   window.__v4TipsSeen = tipsSeen;
+  // 其它页面的一次性引导：往期简报第一次出现时提示怎么翻（每条一辈子一次）
+  function pageTips() {
+    var seen = tipsSeen();
+    var hist = $('tckHistory');
+    if (hist && !hist.hidden && seen.indexOf('history') < 0 && !hist.querySelector('.v4-tip-inline')) {
+      var t = document.createElement('p'); t.className = 'v4-tip-inline'; t.textContent = '以前的简报都在这里，点开看；越往前越多就点「更早的简报」。';
+      var h = hist.querySelector('h2'); hist.insertBefore(t, h ? h.nextSibling : hist.firstChild);
+      try { seen.push('history'); localStorage.setItem(TIP_KEY, JSON.stringify(seen)); } catch (e) {}
+    }
+  }
 
+  // 打开页面时从服务端同步开关（另一台设备开的「不记」这里也显示）
+  function nmSync() {
+    api('GET', 'conversations/nomemory').then(function (r) {
+      if (!r.ok || !r.data || !Array.isArray(r.data.items)) return;
+      var m = {}; r.data.items.forEach(function (c) { m[c] = 1; });
+      try { localStorage.setItem(NM_KEY, JSON.stringify(m)); } catch (e) {}
+      nmRender();
+    });
+  }
   function nmStart() {
     var menu = $('plusMenu'); if (!menu || $('v4NoMemBtn')) return;
     var b = document.createElement('button'); b.type = 'button'; b.id = 'v4NoMemBtn'; b.setAttribute('aria-pressed', 'false');
@@ -755,6 +835,7 @@
     b.addEventListener('click', function () { var mm = $('plusMenu'); if (mm) mm.hidden = true; nmSet(!nmOn()); });
     menu.appendChild(b);
     nmRender();
+    nmSync();
     // 换对话（主对话 / 旁聊）时按那个对话的开关显示
     document.addEventListener('click', function (e) { if (e.target.closest('[data-conv],[data-conv-id],.conv-item,#newConvBtn')) setTimeout(nmRender, 80); });
   }
@@ -1047,6 +1128,12 @@
     attHistory();
     nmStart();
     tipsStart();
+    interruptRow();
+    memStale();
+    var pt2 = $('page-today'); if (pt2) new MutationObserver(function () { pageTips(); }).observe(pt2, { childList: true, subtree: true });
+    var pm = $('page-memory'); if (pm) new MutationObserver(function () { memStaleDecorate(); }).observe(pm, { childList: true, subtree: true });
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) setTimeout(memStale, 80); });
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="mine"]')) setTimeout(interruptRow, 50); });
     memFiles();
     timingEntry();
     var cb = $('chatBody'); if (cb) new MutationObserver(function () { fileCards(); attHistory(); memUndo(); }).observe(cb, { childList: true, subtree: true, characterData: true });

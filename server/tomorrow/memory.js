@@ -864,6 +864,17 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, merged: done };
       }, actor);
     },
+    // 记忆时效：他点「还在」→ 只刷新「说过的时间」（evidenceAt），正文与版本不变；之后重新从现在起算「多久没提」
+    touchEvidence(actor, factId, { at } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      return transaction(s => {
+        const stamp = Number.isFinite(at) ? at : now();
+        const f = s.facts.find(x => x.factId === factId && x.actor === actor && active(x, stamp));
+        if (!f) return fail('not_found', 'fact not found');
+        f.evidenceAt = new Date(stamp).toISOString(); f.confirmedStillAt = stamp;
+        return { ok: true, factId };
+      }, actor);
+    },
     // 记忆整理第二层（模型判的）：same=true → 留 keep、drop 失效（同 mergeDuplicates 口径，可撤回，他改过的不动）；
     // same=false → 两条互记 notSameAs，下次不再拿去问。
     mergeChosen(actor, decisions, { at } = {}) {

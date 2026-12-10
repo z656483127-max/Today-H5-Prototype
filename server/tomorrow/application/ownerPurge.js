@@ -45,7 +45,9 @@ const jsonDomains = [
  ['timing-feedback','TOMORROW_TIMING_FEEDBACK_PATH','timing-feedback.json'], // 提醒时机反馈（Today wasTimingRight），cc 2026-12-09
  ['capability-usage','TOMORROW_CAP_USAGE_PATH','capability-usage.json'], // 能力用量账（底座第一期），cc 2026-12-10
  ['run-ledger','TOMORROW_RUN_LEDGER_PATH','run-ledger.json'],
- ['eval-inbox','TOMORROW_EVAL_INBOX_PATH','eval-inbox.json'], // 失败样本回流候选箱（含他当轮原话前 300 字），cc 2026-12-10 // 运行账（底座第二期），cc 2026-12-10
+ ['eval-inbox','TOMORROW_EVAL_INBOX_PATH','eval-inbox.json'],
+ ['nomemory','TOMORROW_NOMEMORY_PATH','nomemory.json'],
+ ['owner-flags','TOMORROW_OWNER_FLAGS_PATH','owner-flags.json'], // 账号级小开关（打扰预算重置时间），cc 2026-12-10 // 「这次聊天不记」开关（按会话），cc 2026-12-10 // 失败样本回流候选箱（含他当轮原话前 300 字），cc 2026-12-10 // 运行账（底座第二期），cc 2026-12-10
  ['plan','TOMORROW_PLAN_STORE_PATH','plan-runs.json'], // 计划运行状态（底座第三期 C 线），cc 2026-12-10
  ['json-store',null,'app.db.json'],
 ];

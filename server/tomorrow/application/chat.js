@@ -6,6 +6,7 @@ import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
 import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
 import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
 import { addEvalCandidate } from '../evalInbox.js';
+import { isNoMemory } from '../noMemoryStore.js';
 import { runPlannedTurn } from './planRuns.js'; // C 线 · 底座第三期：主控拆计划（TOMORROW_PLAN_V1 默认关）
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
@@ -59,6 +60,8 @@ export function withRuntime(input, toolContext, { env = process.env, usage = nul
 }
 
 export function beginChat(input, toolContext = null) {
+  // 「这次聊天不记」以服务端开关为准（前端没带、换了设备也生效）；读失败按前端传的
+  try { if (!input.noMemory && isNoMemory(input.actor, input.conversationId || 'main')) input = { ...input, noMemory: true }; } catch { /* 读不了按前端 */ }
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
   toolContext = withRuntime(input, toolContext, { runId: turn.turnId });

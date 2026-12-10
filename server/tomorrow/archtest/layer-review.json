@@ -1902,5 +1902,33 @@
     "responsibility": "记忆时效：进行中的事说过太久或日子已过 → 标「可能已经变了」",
     "evidenceLine": 9,
     "evidence": "export function staleness(fact, now = Date.now()) {"
+  },
+  {
+    "file": "server/tomorrow/noMemoryStore.js",
+    "layer": 3,
+    "responsibility": "「这次聊天不记」服务端开关：按账号×会话存，聊天入口以它为准（换设备也生效），注销清除",
+    "evidenceLine": 21,
+    "evidence": "export function setNoMemory(actor, conversationId, on, { env = process.env, now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/ownerFlags.js",
+    "layer": 3,
+    "responsibility": "账号级小开关：打扰预算「恢复正常」重置时间，之前的嫌打扰信号不再算",
+    "evidenceLine": 16,
+    "evidence": "export function setOwnerFlags(actor, patch = {}, { env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/memoryStale.js",
+    "layer": 4,
+    "responsibility": "记忆时效对他可见：列出可能已变的条目，「还在」刷新说过的时间、「不做了」失效不删除（可撤回）",
+    "evidenceLine": 5,
+    "evidence": "export function staleMemoryFor(actor, { store = createMemoryStore(), now = Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/userControls.js",
+    "layer": 4,
+    "responsibility": "他能直接看到、直接改的开关门面：这次聊天不记（按会话）、打扰预算（看档位 / 恢复正常）",
+    "evidenceLine": 6,
+    "evidence": "export const listNoMemory = (actor) => noMemoryConversations(actor);"
   }
 ]

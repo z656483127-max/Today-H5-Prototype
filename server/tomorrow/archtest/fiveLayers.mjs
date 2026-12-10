@@ -152,6 +152,10 @@ additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现
 additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
 additions.set('server/tomorrow/replyStyle.js', 3); // 反馈学习层第三步：回复风格口味（纯函数，被 L3 chat/context 读）
 additions.set('server/tomorrow/evalInbox.js', 3); // 失败样本回流候选箱（L3 存储）
+additions.set('server/tomorrow/noMemoryStore.js', 3); // 「这次聊天不记」服务端开关
+additions.set('server/tomorrow/ownerFlags.js', 3); // 账号级小开关（打扰预算重置）
+additions.set('server/tomorrow/application/memoryStale.js', 4); // 记忆时效对他可见（列出/还在/不做了）
+additions.set('server/tomorrow/application/userControls.js', 4); // 他能直接改的开关门面（不记 / 打扰预算）
 additions.set('server/tomorrow/interruptBudget.js', 3); // 统一打扰预算（纯函数）
 additions.set('server/tomorrow/memory/freshness.js', 'shared-contract'); // 记忆时效（纯函数）
 additions.set('server/tomorrow/application/exportExtras.js', 4); // 数据地图：导出补全（人格/问答/日历/例程/语音笔记/反馈/别再提）

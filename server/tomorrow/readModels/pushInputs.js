@@ -10,18 +10,22 @@ import { timingProfileOf, activityOf } from '../timingProfile.js';
 import { createMessageStore } from '../messageStore.js';
 import { businessTimeZone } from '../businessDay.js';
 import { interruptBudget } from '../interruptBudget.js';
+import { getOwnerFlags } from '../ownerFlags.js';
 import { defaultTckBundleStore } from '../../tck/feature.mjs';
 
 // 统一打扰预算（cc 2026-12-10）：四路「嫌打扰」信号 → 档位（推送上限 / 每批卡张数）。读失败的那路按 0 算（只会更宽松地回到原口径）。
 export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday = 0 } = {}) {
-  const since = now - 30 * 86400e3;
+  // 他点过「恢复正常」：之前的信号不算（之后再嫌会重新降档）
+  let resetAt = NaN; try { resetAt = Date.parse(getOwnerFlags(actor).interruptResetAt); } catch { resetAt = NaN; }
+  const since = Math.max(now - 30 * 86400e3, Number.isFinite(resetAt) ? resetAt : 0);
+  if (Number.isFinite(resetAt) && now - resetAt < 86400e3) interruptedToday = 0;
   let intrusiveVotes = 0, cardShown = 0, cardDismissed = 0, timingPoor = 0;
   try {
     for (const f of defaultFeedbackStore().listFeedback({ actor }) || []) {
       if (f.kind === 'rating' && f.rating === 'down' && Array.isArray(f.reasons) && f.reasons.includes('too_intrusive') && Date.parse(f.createdAt) >= since) intrusiveVotes++;
     }
   } catch { /* 少一路信号 */ }
-  try { const s = defaultTckBundleStore().seenStats({ ownerId: actor }); if (s.ok) { cardShown = s.shown; cardDismissed = s.dismissed; } } catch { /* 少一路信号 */ }
+  try { const s = defaultTckBundleStore().seenStats({ ownerId: actor, days: Math.max(0, Math.min(14, (now - since) / 86400e3)) }); if (s.ok) { cardShown = s.shown; cardDismissed = s.dismissed; } } catch { /* 少一路信号 */ }
   try { timingPoor = createTimingFeedbackStore().list(actor).filter((x) => x.verdict === 'poor' && Date.parse(x.at) >= since).length; } catch { /* 少一路信号 */ }
   return interruptBudget({ intrusiveVotes, cardShown, cardDismissed, timingPoor, interruptedToday });
 }

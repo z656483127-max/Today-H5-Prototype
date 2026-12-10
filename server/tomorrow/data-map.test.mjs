@@ -17,7 +17,7 @@ export const DATA_MAP = {
     'judge-wake.json', 'person-profile.json', 'nightly-runs.json', 'verifier-log.json', 'proactive-shadow.json', 'agent-tasks.json', 'memory-files.json',
     'chat-files.json', 'timing-feedback.json', 'capability-usage.json', 'run-ledger.json', 'plan-runs.json', 'agent-task-budget.json',
     'messages.json', 'conversations.json', 'memory.json', 'persona.json', 'relations.json', 'app.sqlite', 'billing.sqlite',
-    'relation-rejects.json', 'brief-schedule.json', 'tck-pregenerate.json', 'eval-inbox.json', 'index.json' /* tck 卡片索引 */],
+    'relation-rejects.json', 'brief-schedule.json', 'tck-pregenerate.json', 'eval-inbox.json', 'nomemory.json', 'owner-flags.json', 'index.json' /* tck 卡片索引 */],
   account: ['authn.sqlite'],
   system: ['loop-heartbeats.json'],
   legacy: ['p5.sqlite', 'store.json'],

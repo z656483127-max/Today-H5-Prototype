@@ -113,12 +113,14 @@
       if (!items.length) { if (box) box.remove(); return; }
       if (!box) { box = el('div'); box.id = 'supersededBox'; box.style.marginTop = '14px'; list.parentNode.insertBefore(box, list.nextSibling); }
       box.textContent = '';
-      box.appendChild(el('p', 'small', '已过时（你后来说了新的，我按新的算；旧的留着备查）'));
+      box.appendChild(el('p', 'small', '已过时（你后来说了新的、同一件事合并了、或是让我办的一次性的事；都留着备查，点「还是旧的对」能找回）'));
       items.forEach(function (it) {
         var row = el('div', 'mem-item');
         var t = el('p', 'txt', you(it.text)); t.style.textDecoration = 'line-through'; t.style.opacity = '.6';
         row.appendChild(t);
-        var why = it.by && it.by.text ? '你' + day(it.by.at || it.supersededAt) + '说「' + it.by.text.slice(0, 60) + '」' : '你' + day(it.supersededAt) + '说了新的情况';
+        // 12-10 复盘：记忆整理合并/清掉的（by.reason 写着原因）不是「你说了新的」，照实显示原因
+        var why = it.by && it.by.reason && /合并|一次性|不做了/.test(it.by.reason) ? day(it.supersededAt) + ' 整理：' + it.by.reason.slice(0, 60)
+          : it.by && it.by.text ? '你' + day(it.by.at || it.supersededAt) + '说「' + it.by.text.slice(0, 60) + '」' : '你' + day(it.supersededAt) + '说了新的情况';
         row.appendChild(el('p', 'src', why));
         var bar = el('div', 'row'); var undo = el('button', 'btn btn-quiet', '还是旧的对'); undo.type = 'button';
         undo.addEventListener('click', function () {

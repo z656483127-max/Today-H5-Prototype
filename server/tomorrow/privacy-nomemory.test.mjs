@@ -71,3 +71,23 @@ test('「不记」的那几句：发出时和刷新后都在时间行标「不�
   const css = fs.readFileSync(new URL('../../public/tomorrow-lite.css', import.meta.url), 'utf8');
   assert.match(css, /\.msg\.user\[data-nomem\] \.meta::after\{content:' · 不记'/);
 });
+
+test('「不记」开关存服务端：按账号×会话；聊天入口以服务端为准（前端没带也生效）；路由开/关/列表', async () => {
+  const os = await import('node:os'); const path = await import('node:path');
+  const { setNoMemory, isNoMemory, noMemoryConversations } = await import('./noMemoryStore.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'nomem-')) };
+  assert.equal(setNoMemory('own-1', 'main', true, { env }).ok, true);
+  assert.equal(isNoMemory('own-1', 'main', { env }), true);
+  assert.equal(isNoMemory('own-2', 'main', { env }), false, '别人的不受影响');
+  setNoMemory('own-1', 'main', false, { env });
+  assert.deepEqual(noMemoryConversations('own-1', { env }), []);
+  assert.equal(setNoMemory('own-1', 'bad id!', true, { env }).code, 'invalid_input');
+  const { POST, GET } = await import('../../app/api/tomorrow/conversations/nomemory/route.js');
+  const sess = () => ({ ok: true, actor: 'own-1', headers: {} });
+  const set = []; const res = await POST(new Request('http://x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ conversationId: 'c1', on: true }) }), {}, { ownerWriteSession: sess, set: (a, c, on) => { set.push([a, c, on]); return { ok: true, on, conversationId: c }; } });
+  assert.equal(res.status, 200); assert.deepEqual(set, [['own-1', 'c1', true]]);
+  const g = await GET(new Request('http://x'), {}, { ownerSession: sess, list: () => ['c1'] });
+  assert.deepEqual((await g.json()).items, ['c1']);
+  const chat = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
+  assert.match(chat, /if \(!input\.noMemory && isNoMemory\(input\.actor, input\.conversationId \|\| 'main'\)\) input = \{ \.\.\.input, noMemory: true \}/);
+});

@@ -242,6 +242,17 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 /* 后台任务「停下」 */
 .v4-ag-stop{margin-left:auto;flex:none;border:0;background:transparent;color:var(--color-ink-2);font:inherit;font-size:13px;min-height:32px;padding:0 6px}
 .v4-file.gone{opacity:.7}
+/* 页面一次性引导（12-10） */
+.v4-tip-inline{margin:4px 2px 10px;font-size:13px;color:var(--color-ink-2)}
+/* 记忆时效可见（12-10） */
+.v4-stale{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--color-ink-2)}
+.v4-stale span{flex:1}
+.v4-stale button{min-height:30px;padding:0 10px;border-radius:15px;background:var(--color-fill,#F2F2F7);font-size:12px;color:var(--color-ink,#111)}
+html[data-effective="dark"] .v4-stale button{background:#2C2C2E;color:#fff}
+/* 打扰预算可见（12-10） */
+.v4-interrupt{padding:14px 16px}
+.v4-int-t{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.v4-interrupt p{margin:6px 0 0;font-size:13px;color:var(--color-ink-2);line-height:1.55}
 /* 情境引导（12-10）：输入框上方一行提示，只出一次，12 秒自动收起 */
 .v4-tip-bar{display:flex;align-items:center;gap:10px;margin:0 2px 8px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--color-fill,#F2F2F7);font-size:13px;color:var(--color-ink,#111)}
 .v4-tip-bar span{flex:1;min-width:0}
