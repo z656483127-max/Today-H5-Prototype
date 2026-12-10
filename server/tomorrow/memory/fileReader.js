@@ -6,6 +6,7 @@ import { createStructuredExtractRequest } from '../chat/admission.js';
 import { roleComplete } from '../judge/roleModel.js';
 import { withoutKnownFacts } from './extractConfirmation.js';
 import { fileCommitEligible } from './autoCommit.js';
+import { documentPart } from './dsFiles.js';
 
 export const defaultFileRequest = () => createStructuredExtractRequest({ transport: (opts) => roleComplete('memory_steward', process.env, { task: 'extract' })(opts) });
 
@@ -21,4 +22,20 @@ export async function extractFileChunks(actor, chunks, { request = defaultFileRe
     for (const f of withoutKnownFacts(actor, r.facts).facts) (fileCommitEligible(f, chunk) ? commit : pending).push(f);
   }
   return { ok: true, commit, pending };
+}
+
+// 官方解析路径：文件已在 DeepSeek /files 里，一次调用让模型直接读（不再分 800 字段）。
+// 本地没有原文 → 锚点无法逐字核对（extractFactsWithModel 标 anchors:'unverified'），
+// 这里只用文件场景的直写口径（fileCommitEligible）兜底：提到助手/链接/指令的进待确认。
+export async function extractFileDocument(actor, { fileId, name } = {}, { request = defaultFileRequest(), signal, gone = null } = {}) {
+  if (signal && signal.aborted) return { ok: false, code: 'cancelled', commit: [], pending: [] };
+  if (gone && gone()) return { ok: false, code: 'deleted', commit: [], pending: [] };
+  const part = documentPart(fileId);
+  if (!part) return { ok: false, code: 'invalid_input', commit: [], pending: [] };
+  const r = await extractFactsWithModel({ document: part, documentName: name, signal, maxItems: 20 }, request);
+  if (!r.ok) return { ok: false, code: r.code || 'extract_failed', commit: [], pending: [], anchors: r.anchors };
+  const commit = [];
+  const pending = [];
+  for (const f of withoutKnownFacts(actor, r.facts).facts) (fileCommitEligible(f, '') ? commit : pending).push(f);
+  return { ok: true, commit, pending, anchors: r.anchors || 'unverified' };
 }

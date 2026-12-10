@@ -148,6 +148,9 @@ additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆�
 // 附件解析适配层（cc C1 2026-12-10）：base64/字节 → 文本（PDF=pdfjs-dist、DOCX=mammoth，均纯 JS）。
 // 只被 L4 application/memoryFiles、application/chatFiles 调用，无本地依赖、无跨级边，归 L3 适配层（同 fileReader 的存储/适配边界）。
 additions.set('server/tomorrow/memory/fileParse.js', 3);
+// 官方文件解析（DeepSeek Files API，cc 2026-12-10）：POST /files → file_id → 对话 document 引用。
+// 零本地依赖（只用 node 内置 + fetch/FormData），被 L3 fileParse 的调用方（L3 memoryExtract/fileReader、L4 application）使用，归 L3 适配层。
+additions.set('server/tomorrow/memory/dsFiles.js', 3);
 additions.set('server/tomorrow/timingFeedbackStore.js', 3); // 提醒时机反馈存储（cc 2026-12-09）
 additions.set('server/tomorrow/application/timingFeedback.js', 4); // 提醒时机反馈门面（cc 2026-12-09）
 additions.set('server/tomorrow/timingProfile.js', 'shared-contract'); // 提醒时机口径纯函数（cc 2026-12-09）

@@ -245,6 +245,7 @@
     "server/tomorrow/ds-d3-o14-model.test.mjs",
     "server/tomorrow/ds-e*.test.mjs",
     "server/tomorrow/ds-e1-emotion.test.mjs",
+    "server/tomorrow/ds-files.test.mjs",
     "server/tomorrow/ds-memory-confidence.test.mjs",
     "server/tomorrow/ds-memory-fusion.test.mjs",
     "server/tomorrow/ds-memory-heat.test.mjs",

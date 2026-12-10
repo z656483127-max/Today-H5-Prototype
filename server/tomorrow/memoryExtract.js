@@ -7,6 +7,7 @@ import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 import { memoryExtractionPrompt } from '../../lib/prompts.js';
 import { modelNowText } from './businessDay.js';
+import { documentPart } from './memory/dsFiles.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
 export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
@@ -58,9 +59,21 @@ export function extractTemplateFacts(text = '') {
 const todayText = (now) => { const m = /^(\S+) \S+ (\S+?)（/.exec(modelNowText(now)); return m ? m[1] + ' ' + m[2] : modelNowText(now); };
 
 // maxItems：对话一句话最多 3 条；文件（他上传的自我介绍/简历）一段最多 8 条（application/memoryFiles）
-export async function extractFactsWithModel({ text, signal, now = Date.now(), maxItems = 3 } = {}, request = requestModelJson) {
+// document：官方 Files API 的 {file_id}（或直接给 content part）——文件由官方解析、模型直接读，
+//   本地不必先解析成文本；此时没有原文可做锚点核对，如实标 anchors:'unverified'（不冒充已核对）。
+export async function extractFactsWithModel({ text, document, documentName, signal, now = Date.now(), maxItems = 3 } = {}, request = requestModelJson) {
   const input = String(text || '').trim().slice(0, 2000);
-  if (!input) return { ok: false, code: 'empty_input', message: 'text required' };
+  const doc = document && typeof document === 'object'
+    ? (document.type === 'document' ? document : (document.fileId || document.file_id ? documentPart(document.fileId || document.file_id) : null))
+    : null;
+  if (!input && !doc) return { ok: false, code: 'empty_input', message: 'text required' };
+  // 官方文件引用：文本部分只放一句任务说明（文件内容由官方解析后随引用一起给模型）。
+  const userContent = doc
+    ? [
+        { type: 'text', text: (input ? input + '\n\n' : '') + '请阅读这份文件「' + String(documentName || '文件') + '」，按系统提示的要求抽取关于这个人的记忆候选；文件里没有写的不要编。' },
+        doc,
+      ]
+    : input;
   const r = await request({
     messages: [
       // 系统提示末尾带「今天是哪天」（只到日，一天内不变，前缀缓存照样命中；用户消息仍是他的原话，契约不变）：
@@ -68,7 +81,7 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
       { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' +
         '写法要像人说话：年龄、几年级这类会变的写「今年（2026 年）三岁」，不要写「三岁（2026 年）」「2026年时三岁」；其它「今年/明年」写成具体年份（如「2026 年」）。' +
         '他没说到的不记成状态：不写「还没定/还空着/还没准备」，除非他自己这么说。' },
-      { role: 'user', content: input },
+      { role: 'user', content: userContent },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
     temperature: 0.2,
@@ -94,6 +107,16 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
     }))
     .filter((f) => f.text && f.text.length <= 1000)
     .slice(0, Math.max(5, maxItems));
+  if (doc) {
+    // 原文在官方侧，本地没有可核对的文本：不伪装成已核对，来源如实标「文件（官方解析）」
+    return {
+      ok: true,
+      facts: facts.map((f) => ({ ...f, source: '文件抽取（模型 · 官方解析 · 待确认）' })),
+      anchorCount: { missingAnchorCount: 0, acceptedCount: facts.length, rejectedCount: 0, verified: false },
+      anchors: 'unverified',
+      llmImplemented: true,
+    };
+  }
   const checked = checkModelAnchors(facts, input, 'evidence');
   if (!checked.ok) return checked;
   return { ok: true, facts: checked.items, anchorCount: checked.anchorCount, llmImplemented: true };

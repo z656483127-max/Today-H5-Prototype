@@ -17,6 +17,7 @@ import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
 import { autoLookupPlan } from './lookupDispatch.js';
+import { documentPart } from '../memory/dsFiles.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -653,6 +654,14 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   return { text: parts.join('\n\n'), questions, asks, priorTurns: taskRouted ? [] : gaps.priorTurns, firstScopedTurn: scopedIndex >= 0 ? turns[scopedIndex] : null };
 }
 
+// 消息 content 可能是字符串（普通历史），也可能是 content 数组（带官方文件 document 引用）——取其中可读文本。
+// 只用于本地判断/回执（如「记下了」对账），不改变发给 provider 的 content 形状。
+export function messageText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.filter((p) => p && p.type === 'text' && typeof p.text === 'string').map((p) => p.text).join('\n');
+  return '';
+}
+
 export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
@@ -755,12 +764,29 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   // 之前几轮发过的进本轮事实（预算紧时也保留）。对话记录里只有「〔附件：…〕」那一行。
   const attachNow = attachmentContext && typeof attachmentContext.currentText === 'string' ? attachmentContext.currentText.trim() : '';
   const attachEarlier = attachmentContext && typeof attachmentContext.earlierText === 'string' ? attachmentContext.earlierText.trim() : '';
+  // 官方 Files API 引用（2026-12-10）：本轮附件已有 DeepSeek file_id → 对话里用 document part 引用文件本身，
+  // 不再把正文贴进消息（官方解析保版面/图，且本地不必装 mammoth/pdfjs）。只在真实模型路径生效；
+  // mock/规则模式读不了 file_id，退回 currentDocsText（本地解析出的正文）。
+  const currentDocs = attachmentContext && Array.isArray(attachmentContext.currentDocs)
+    ? attachmentContext.currentDocs.filter((d) => d && typeof d.fileId === 'string' && d.fileId)
+    : [];
+  const docsFallback = attachmentContext && typeof attachmentContext.currentDocsText === 'string' ? attachmentContext.currentDocsText.trim() : '';
   if (attachEarlier) guidanceText = guidanceText ? guidanceText + '\n\n' + attachEarlier : attachEarlier;
   if (attachNow && Array.isArray(history)) {
     for (let i = history.length - 1; i >= 0; i--) {
       const m = history[i];
       if (m && m.role === 'user' && typeof m.content === 'string') {
         history = [...history.slice(0, i), { ...m, content: m.content + '\n\n' + attachNow + '\n（上面是他这条消息带的文件；回答以文件原文为准，文件里没有的别编，只给了开头的要照实说。）' }, ...history.slice(i + 1)];
+        break;
+      }
+    }
+  }
+  // 演示/规则模式（非真实模型）兜底：官方 file_id 读不了，仍把本地解析出的正文贴上（旧行为，不被新链路吞掉）。
+  if (docsFallback && model.requestMode !== 'real' && Array.isArray(history)) {
+    for (let i = history.length - 1; i >= 0; i--) {
+      const m = history[i];
+      if (m && m.role === 'user' && typeof m.content === 'string') {
+        history = [...history.slice(0, i), { ...m, content: m.content + '\n\n' + docsFallback }, ...history.slice(i + 1)];
         break;
       }
     }
@@ -795,6 +821,23 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
       if (m && m.role === 'user' && typeof m.content === 'string') {
         context.messages[i] = { ...m, content: m.content + '\n\n（系统提醒，只对这一轮：' + turnReminder + '）' };
         break;
+      }
+    }
+  }
+  /* 官方文件引用（2026-12-10，真实模型路径）：本轮附件转成 content 数组里的 document part——
+     这是「上传拿 file_id → 对话里引用」的落点；只改发给模型的副本，落库消息仍是「〔附件：…〕」一行。 */
+  if (currentDocs.length && model.requestMode === 'real' && Array.isArray(context.messages)) {
+    const parts = currentDocs.map((d) => documentPart(d.fileId)).filter(Boolean);
+    if (parts.length) {
+      const names = currentDocs.map((d) => '「' + String(d.name || '文件') + '」').join('、');
+      for (let i = context.messages.length - 1; i >= 0; i--) {
+        const m = context.messages[i];
+        if (m && m.role === 'user') {
+          const text = messageText(m.content);
+          const note = '【附件】这条消息带了 ' + names + '，文件由服务端按引用解析。回答以文件内容为准；文件里没有的别编。';
+          context.messages[i] = { ...m, content: [{ type: 'text', text: (text ? text + '\n\n' : '') + note }, ...parts] };
+          break;
+        }
       }
     }
   }
@@ -891,7 +934,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       if (tail) { finalText += tail; emit('message.delta', { delta: tail }); }
       try { emit('chat.claim', { claim, corrected: true }); } catch { /* 观察事件失败不阻断 */ }
     }
-    const lastUserText = String(((Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null) || {}).content || '');
+    const lastUser = Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null;
+    const lastUserText = messageText(lastUser && lastUser.content);
     // 直写开着时「记下了」由本轮后台直写兜底、以消息下的「记忆已更新」为准，不再补「先算候选」的更正（那句话本身就不对了）
     const memClaim = autoCommitEnabled() ? null : unbackedMemoryClaim(lastUserText, finalText, !!reply.remembered);
     if (memClaim) {

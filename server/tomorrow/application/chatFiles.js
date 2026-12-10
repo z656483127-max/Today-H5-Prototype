@@ -11,6 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { withFileLock } from '../fileLock.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
+import { uploadFile, filesEnabled, purposeForFile, fileKind } from '../memory/dsFiles.js';
+import { getMemoryFile } from './memoryFiles.js';
 
 export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated
 export const CHAT_FILE_PROMPT_CHARS = 20000; // 这一轮发给模型的一份文件最多带这么多字
@@ -21,6 +23,7 @@ export const CHAT_FILE_TTL_MS = 7 * 86400e3; // 副本留 7 天（之后对话�
 export const FOLLOWUP_MS = 24 * 3600e3;
 const NAME_RE = /^[^\\/\u0000-\u001f]{1,80}$/u;
 const ID_RE = /^cf-[0-9a-f-]{36}$/;
+const MEMORY_ID_RE = /^mf-[0-9a-f-]{36}$/;
 const FORMAT_LABEL = { pdf: 'PDF', docx: 'Word', txt: '文本' };
 
 const fail = (code, message) => ({ ok: false, code, message });
@@ -65,30 +68,51 @@ export function fileMarker(f) {
 }
 export const FILE_MARKER_RE = /〔附件：([^〔〕\n]{1,80}) · (PDF|Word|文本|文件) · ([0-9.]+ (?:MB|KB|B))〕/;
 
-const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt });
+const FORMAT_OF_KIND = { pdf: 'pdf', word: 'docx', ppt: 'pptx', sheet: 'xlsx', text: 'txt', ebook: 'epub', image: 'image' };
+const summaryOf = (f) => ({ fileId: f.fileId, name: f.name, format: f.format, mime: f.mime, bytes: f.bytes, chars: f.chars, truncated: !!f.truncated, createdAt: f.createdAt,
+  // 官方 Files API：fileRef = DeepSeek file_id（本轮对话以 document part 引用）；本地解析失败但官方成功时 chars=0。
+  ...(f.dsFileId ? { fileRef: f.dsFileId, via: 'deepseek' } : {}), ...(f.officialFallback ? { via: 'local', fallback: f.officialFallback } : {}) });
 
-/** 上传：base64（PDF / docx / 纯文本字节）或纯文本 text → 解析 → 存副本（过期的顺手清掉） */
-export async function addChatFile(actor, { name, mime, base64, text } = {}, { env = process.env, nowMs = Date.now(), parse = parseFileToText } = {}) {
+/** 上传：base64（PDF / docx / 纯文本字节）或纯文本 text → 官方文件解析（优先）→ 本地解析（回退/展示）→ 存副本（过期的顺手清掉） */
+export async function addChatFile(actor, { name, mime, base64, text } = {}, { env = process.env, nowMs = Date.now(), parse = parseFileToText, upload = uploadFile } = {}) {
   if (!chatFilesEnabled(env)) return fail('disabled', '对话附件未开启');
   if (!validActor(actor)) return fail('invalid_input', 'actor required');
   const n = String(name || '').trim();
   if (!NAME_RE.test(n)) return fail('invalid_input', '文件名 1–80 字，不能含 / \\');
   if (base64 !== undefined && text !== undefined) return fail('invalid_input', 'text 和 base64 只能传一个');
   let parsed;
+  let official = null;
   if (base64 !== undefined) {
     const decoded = decodeBase64(base64);
     if (!decoded.ok) return decoded;
-    parsed = await parse({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 });
-    if (!parsed.ok) return parsed;
+    const kind = fileKind({ mime, name: n });
+    if (filesEnabled(env)) {
+      try { official = await upload({ buffer: decoded.buffer, name: n, mime, purpose: purposeForFile({ format: kind, mime, name: n }), env }); }
+      catch (error) { official = { ok: false, code: 'unavailable', message: String((error && error.message) || error).slice(0, 160) }; }
+      if (official && official.ok === false) official = { ok: false, code: official.code || 'unavailable', message: official.message || '官方文件解析不可用' };
+    }
+    try { parsed = await parse({ buffer: decoded.buffer, mime, name: n, maxChars: 100000 }); }
+    catch { parsed = { ok: false, code: 'parse_failed', message: '文件解析失败（文件可能损坏或格式不标准）' }; }
+    if (!parsed.ok) {
+      // 官方能读、本地装不上解析器（cc 环境）：只留引用与元信息，正文为空；两路都不行才报错
+      if (official && official.ok) {
+        parsed = { ok: true, text: '', format: FORMAT_OF_KIND[kind] || kind, mime: mime || null, bytes: decoded.buffer.length };
+      } else {
+        return parsed;
+      }
+    }
   } else {
     const t = String(text ?? '');
     parsed = { ok: true, text: t, format: 'txt', mime: 'text/plain', bytes: Buffer.byteLength(t) };
   }
   const full = String(parsed.text || '').trim();
-  if (full.length < 2) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
+  const officialOk = !!(official && official.ok);
+  if (full.length < 2 && !officialOk) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
   const at = new Date(nowMs).toISOString();
-  const rec = { actor, fileId: 'cf-' + randomUUID(), name: n, format: parsed.format || 'txt', mime: parsed.mime || null, bytes: Number(parsed.bytes) || Buffer.byteLength(full),
-    chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null };
+  const rec = { actor, fileId: 'cf-' + randomUUID(), name: n, format: parsed.format || FORMAT_OF_KIND[fileKind({ mime, name: n })] || 'txt', mime: parsed.mime || null,
+    bytes: Number(parsed.bytes) || Buffer.byteLength(full), chars: full.length, truncated: full.length > CHAT_FILE_MAX_CHARS, text: full.slice(0, CHAT_FILE_MAX_CHARS), createdAt: at, conversationId: null, usedAt: null,
+    ...(officialOk ? { dsFileId: official.fileId, dsPurpose: official.purpose } : {}),
+    ...(official && official.ok === false ? { officialFallback: official.code } : {}) };
   const w = mutate(chatFilesPath(env), (state) => {
     state.files = state.files.filter((f) => nowMs - Date.parse(f.createdAt) < CHAT_FILE_TTL_MS);
     const mine = state.files.filter((f) => f.actor === actor);
@@ -105,33 +129,55 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
 
 /**
  * 发消息时：校验这几个 fileId 是他本人的、没过期；标上用在哪个对话。
+ * 支持两种 id：cf-（对话附件副本）与 mf-（「文件读进记忆」里已上传的文件）——
+ * 后者上传时若已拿到官方 file_id，这里就能在后续对话里直接引用（不重新上传、不再解析）。
  * 返回 { ok, files:[完整记录], markers:'〔附件：…〕\n…' }；任何一个对不上就整轮拒（不静默丢附件）。
  */
 export function attachToTurn(actor, ids, conversationId, { env = process.env, nowMs = Date.now() } = {}) {
   if (ids === undefined || ids === null) return { ok: true, files: [], markers: '' };
-  if (!Array.isArray(ids) || ids.length > MAX_ATTACH_PER_TURN || ids.some((x) => typeof x !== 'string' || !ID_RE.test(x))) {
+  if (!Array.isArray(ids) || ids.length > MAX_ATTACH_PER_TURN || ids.some((x) => typeof x !== 'string' || (!ID_RE.test(x) && !MEMORY_ID_RE.test(x)))) {
     return fail('invalid_input', '附件一次最多 ' + MAX_ATTACH_PER_TURN + ' 份');
   }
   const uniq = [...new Set(ids)];
   if (!uniq.length) return { ok: true, files: [], markers: '' };
   const conv = typeof conversationId === 'string' && conversationId ? conversationId : 'main';
-  let files = [];
-  const w = mutate(chatFilesPath(env), (state) => {
-    for (const id of uniq) {
-      const f = state.files.find((x) => x.actor === actor && x.fileId === id && nowMs - Date.parse(x.createdAt) < CHAT_FILE_TTL_MS);
-      if (!f) return fail('not_found', '附件找不到了（可能过期），重新选一次');
-      files.push(f);
-    }
-    const at = new Date(nowMs).toISOString();
-    for (const f of files) { f.conversationId = conv; f.usedAt = at; }
-    return { ok: true };
-  });
-  if (!w.ok) return w;
-  files = files.map((f) => ({ ...f }));
-  return { ok: true, files, markers: files.map(fileMarker).join('\n') };
+  const at = new Date(nowMs).toISOString();
+  const byId = new Map();
+  const chatIds = [];
+  // 「读进记忆」的文件：按 mf- id 取记录（含官方 file_id）；别人的/不存在的整轮拒
+  for (const id of uniq) {
+    if (!MEMORY_ID_RE.test(id)) { chatIds.push(id); continue; }
+    let info = null;
+    try { info = getMemoryFile(actor, id, { env }); } catch { info = null; }
+    if (!info || !info.ok) return fail('not_found', '附件找不到了（可能已删除），重新选一次');
+    byId.set(id, {
+      fileId: id, name: info.name, format: info.format || null, mime: info.mime || null,
+      bytes: info.bytes || 0, chars: info.chars || 0, truncated: false,
+      text: typeof info.text === 'string' ? info.text : '', createdAt: info.createdAt,
+      ...(info.fileRef ? { dsFileId: info.fileRef } : {}), fromMemory: true,
+    });
+  }
+  if (chatIds.length) {
+    const files = [];
+    const w = mutate(chatFilesPath(env), (state) => {
+      for (const id of chatIds) {
+        const f = state.files.find((x) => x.actor === actor && x.fileId === id && nowMs - Date.parse(x.createdAt) < CHAT_FILE_TTL_MS);
+        if (!f) return fail('not_found', '附件找不到了（可能过期），重新选一次');
+        files.push(f);
+      }
+      for (const f of files) { f.conversationId = conv; f.usedAt = at; }
+      return { ok: true };
+    });
+    if (!w.ok) return w;
+    for (const f of files) byId.set(f.fileId, { ...f });
+  }
+  const ordered = uniq.map((id) => byId.get(id));
+  return { ok: true, files: ordered, markers: ordered.map(fileMarker).join('\n') };
 }
 
-/** 这一轮给模型看的附件：本轮带的（全文到上限）+ 24 小时内这个对话发过的（最多 2 份、只带开头） */
+/** 这一轮给模型看的附件：本轮带的 + 24 小时内这个对话发过的（最多 2 份、只带开头）。
+ *  官方 Files API 能引用的文件单独列在 currentDocs（file_id），正文不再重复贴给模型；
+ *  本地回退/演示模式（mock）时用 currentDocsText 兜底。没有官方引用时返回形状与旧版逐字一致。 */
 export function chatFilesContext(actor, conversationId, current = [], { env = process.env, nowMs = Date.now() } = {}) {
   const conv = typeof conversationId === 'string' && conversationId ? conversationId : 'main';
   const ids = new Set(current.map((f) => f.fileId));
@@ -146,9 +192,13 @@ export function chatFilesContext(actor, conversationId, current = [], { env = pr
     const cut = f.text.length > max || f.truncated;
     return '【附件「' + f.name + '」（' + (FORMAT_LABEL[f.format] || '文件') + '，' + f.chars + ' 字' + (cut ? '，下面只是开头 ' + Math.min(max, f.text.length) + ' 字' : '') + '）】\n' + f.text.slice(0, max) + '\n【附件「' + f.name + '」到此为止】';
   };
+  const docs = current.filter((f) => f.dsFileId).map((f) => ({ fileId: f.dsFileId, name: f.name }));
+  const localCurrent = current.filter((f) => !f.dsFileId && typeof f.text === 'string' && f.text);
+  const docsText = docs.length ? current.filter((f) => f.dsFileId && typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n') : '';
   return {
-    currentText: current.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
-    earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
+    currentText: localCurrent.map((f) => block(f, CHAT_FILE_PROMPT_CHARS)).join('\n\n'),
+    earlierText: earlier.length ? '【本对话里他之前发过的文件（接着问时以这里的文字为准；只给了开头的，后面的内容你看不到，要照实说）】\n' + earlier.filter((f) => typeof f.text === 'string' && f.text).map((f) => block(f, CHAT_FILE_EARLIER_CHARS)).join('\n\n') : '',
+    ...(docs.length ? { currentDocs: docs, currentDocsText: docsText } : {}),
   };
 }
 
