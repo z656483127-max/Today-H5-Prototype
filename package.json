@@ -358,6 +358,7 @@
     "server/tomorrow/judgment-voice.test.mjs",
     "server/tomorrow/kernel-scheduler.test.mjs",
     "server/tomorrow/legacy-global-owner-gate.test.mjs",
+    "server/tomorrow/legacy-account-scope.test.mjs",
     "server/tomorrow/legacyReply.test.mjs",
     "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",

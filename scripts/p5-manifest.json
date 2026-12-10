@@ -328,6 +328,7 @@
     "server/tomorrow/judgment-voice.test.mjs",
     "server/tomorrow/kernel-scheduler.test.mjs",
     "server/tomorrow/legacy-global-owner-gate.test.mjs",
+    "server/tomorrow/legacy-account-scope.test.mjs",
     "server/tomorrow/legacyReply.test.mjs",
     "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",
@@ -821,6 +822,7 @@
     "server/tomorrow/judgment-span.test.mjs": "ffd98bd039c302a8f07c2fbcad4e32e606186f29e7cbbd7c0737d7274c9c8af4",
     "server/tomorrow/judgment-voice.test.mjs": "3b945af1baedc8d6f1b26e49a46677eb3b82dfa4e63f2369800b6fb49705a697",
     "server/tomorrow/kernel-scheduler.test.mjs": "bbaa18a6a1212d5f7efa5e4062ef768c8f2ba907d0522dae07f99dbd1ba7ed64",
+    "server/tomorrow/legacy-account-scope.test.mjs": "a6cc2946f6fe069891f8b875d03c32804dd9e8bce700715ae67bd49dd3cd7686",
     "server/tomorrow/legacy-global-owner-gate.test.mjs": "39df2712601db74a945784eaa43c2364c44facc70828a5fbe3f09315d6da4e1c",
     "server/tomorrow/legacyReply.test.mjs": "f9235154c25df34b38ab0f4b0214771cbe1165a8114d2de056b90467ac006401",
     "server/tomorrow/lite-ui.test.mjs": "87f8037d1ea8f11de913a036bf2536ff742ba36e239aab826449d73dc14252ab",
@@ -987,7 +989,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3941,
+  "cases": 3948,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

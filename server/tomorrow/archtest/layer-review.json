@@ -1692,5 +1692,12 @@
     "responsibility": "// TCK 信息源 season（L4 采集刀，12-10 卡片「形」）：按公式推算节气与固定节日的公共日历事实，不读任何用户数据、无下游依赖（业务日自算，与 businessDay 同口径）；默认关。",
     "evidenceLine": 9,
     "evidence": "export const SEASON_SOURCE = 'season';"
+  },
+  {
+    "file": "server/tomorrow/legacyAccountView.js",
+    "layer": "infrastructure",
+    "responsibility": "// P0 G1: session.actor gate and owner-scoped view for the seven legacy M7 routes; never reads a global fixture.",
+    "evidenceLine": 24,
+    "evidence": "export function legacyAccountActor(request) {"
   }
 ]

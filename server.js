@@ -23,6 +23,25 @@ app.prepare().then(async () => {
   // B1（2026-12-08）：gzip 快路径在 Next/middleware 之前直接 writeHead，CSP 头必须在这里单独补；
   // 策略文本与 next.config.mjs 的 PAGE_CSP 用同一份（运行时读取，防两处漂移；页面 CSP 不能只靠 Next）。
   const { PAGE_CSP } = await import('./next.config.mjs');
+  // P0 G2：gzip 快路径在 Next/middleware 之前直接 writeHead，必须自己验会话；
+  // 只检查 cookie 是否存在会让「已注销但手里还有旧 cookie」继续拿到产品页。
+  // 账号模式用 authn 的 authenticateRequest（DB 会话校验）；demo 模式保持原 cookie 入口。
+  let authenticateRequest = null;
+  if (process.env.TOMORROW_AUTHN_ENABLED === '1') {
+    ({ authenticateRequest } = await import('./server/tomorrow/authn/index.js'));
+  }
+  const gzipSessionAllowed = (req, hasSessionCookie) => {
+    if (!authenticateRequest) return hasSessionCookie;
+    try {
+      const probe = new Request('http://127.0.0.1:' + port + (req.url || '/'), {
+        headers: { cookie: String(req.headers.cookie || '') },
+      });
+      return authenticateRequest(probe).ok === true;
+    } catch {
+      return false;
+    }
+  };
+
   // GZIP_STATIC —— public/tomorrow.html 约 1.6MB，Next 不压缩 public 静态文件，
   // 公网首屏要 12-28 秒；这里在 Next 之前直接返回 gzip 版本（~250KB，首屏 2 秒内）。
   const zlib = require('node:zlib');
@@ -37,9 +56,9 @@ app.prepare().then(async () => {
     const accept = String(req.headers['accept-encoding'] || '');
     // 登录保护：GZIP 直出绕过了 Next/middleware——必须自己先确认有会话 cookie，
     // 否则「退出登录后刷新」会直接拿到产品页（看起来像自动登录）。
-    // cookie 存在性只是入口条件；有效性仍由 middleware/接口各自校验。
+    // cookie 存在性只是入口条件；账号模式还必须验 DB 会话（见 gzipSessionAllowed）。
     const hasSessionCookie = /(?:^|;\s*)tomorrow_session=/.test(String(req.headers.cookie || ''));
-    if (hasSessionCookie && req.method === 'GET' && (reqPath === '/tomorrow.html' || reqPath === '/tomorrow-muse.html') && /gzip/.test(accept)) {
+    if (hasSessionCookie && gzipSessionAllowed(req, hasSessionCookie) && req.method === 'GET' && (reqPath === '/tomorrow.html' || reqPath === '/tomorrow-muse.html') && /gzip/.test(accept)) {
       try {
         const file = pathMod.join(__dirname, 'public', reqPath.slice(1));
         if (!gzipCache.has(file)) {

@@ -9802,7 +9802,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(sub){ sub.textContent = open ? "收起（点这里回到简洁版）" : "早报、全景、云端守护、记忆偏好、语音、引导重看"; }
     });
   })();
-  /* 退出登录（2026-12-03 内测补）：POST /api/tomorrow/authn/logout 清服务端会话 → 回登录页换账号 */
+  /* 退出登录（2026-12-03 内测补；2026-12-10 P0 修复）：
+     POST /api/tomorrow/authn/logout 必须由服务端确认会话已删除（DB 行 + 清 cookie）才回登录页。
+     网络中断/非 2xx/回包不 ok 都留在原页并提示，不再把失败当成功（否则会话仍有效）。 */
   (function(){
   
   /* 版本标记（内测排查用）：页面显示构建标识，便于确认手机拿到的是新版 */
@@ -9818,20 +9820,17 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       if(logoutRow.disabled){ return; }
       logoutRow.disabled = true;
       var done = function(){
-        // 退出 = 清本机该账号数据域（切账号后新账号从空开始；tm-onboarded 也清，新账号重走引导）
-        try {
-          var o = localStorage.getItem("tm-owner");
-          if (o) { localStorage.removeItem("tomorrow.v1." + o); }
-          localStorage.removeItem("tm-owner");
-          if (o) { localStorage.removeItem("tm-onboarded." + o); } else { localStorage.removeItem("tm-onboarded._"); }
-        } catch(e){}
+        try { var o = localStorage.getItem("tm-owner"); if (o) { localStorage.removeItem("tomorrow.v1." + o); localStorage.removeItem("tm-onboarded." + o); } localStorage.removeItem("tm-owner"); localStorage.removeItem("tm-onboarded._"); } catch(e){}
         location.href = "/user-login.html";
       };
+      var fail = function(message){ logoutRow.disabled = false; showToast(message || "退出没成功：会话还在，请重试"); };
+      var okBody = function(body){ if (body && body.ok === true) { done(); } else { fail("退出没成功：服务端未确认，会话还在，请重试"); } };
       try {
         fetch("/api/tomorrow/authn/logout", { method: "POST", credentials: "same-origin",
           headers: { "Content-Type": "application/json", "X-Requested-With": "fetch" }, body: "{}" })
-          .then(done, done);
-      } catch(e){ done(); }
+          .then(function(res){ if (res.status === 401) { done(); return; } if (!res.ok) { fail("退出没成功：服务端返回 " + res.status + "，会话还在，请重试"); return; } return res.json().then(okBody, function(){ fail("退出没成功：回包无效，会话还在，请重试"); }); },
+            function(){ fail("退出没成功：网络中断，会话还在，请重试"); });
+      } catch(e){ fail("退出没成功：请求没发出，会话还在，请重试"); }
     });
   })();
   /* 点居中形象进形象页：对话顶栏 / 明天页问候 / 我的资料头 / 桌面边栏四处一致（照 Jenna 式：头像即入口） */
