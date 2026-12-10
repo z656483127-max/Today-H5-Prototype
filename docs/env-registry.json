@@ -1074,6 +1074,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_LEDGER_SHARD",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "运行账按账号分片（F4 存储性能线 2026-12-11）：`run-ledger.json.d/<actorHash>.json`，把每次 append 的全文件重写从 O(总用户) 降到 O(本人)、锁从全员一把变成同一个人一把；开启时旧 run-ledger.json 的行在该账号首次写入时自动搬进分片，读路径合并两处。='1' 开；默认 0（逐字沿用旧单文件格式）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_AUTO_COMMIT",
       "category": "feature-flag",
       "default": "0",
