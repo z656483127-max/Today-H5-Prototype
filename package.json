@@ -531,6 +531,7 @@
     "server/tomorrow/write-limit.test.mjs",
     "server/tomorrow/x9Store.test.mjs",
     "server/tomorrow/plan-turn.test.mjs",
-    "server/tomorrow/runtime/plan/plan.test.mjs"
+    "server/tomorrow/runtime/plan/plan.test.mjs",
+    "lib/chat-plan-ui.test.mjs"
   ]
 }

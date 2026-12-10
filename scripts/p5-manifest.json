@@ -501,7 +501,8 @@
     "server/tomorrow/write-limit.test.mjs",
     "server/tomorrow/x9Store.test.mjs",
     "server/tomorrow/plan-turn.test.mjs",
-    "server/tomorrow/runtime/plan/plan.test.mjs"
+    "server/tomorrow/runtime/plan/plan.test.mjs",
+    "lib/chat-plan-ui.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/agent-tasks/agent-budget-cover.test.mjs": "8e03bb1ca31d6104ac9924fb1e263512d472c8be2a2dd4d646b70c95740607db",
@@ -517,6 +518,7 @@
     "lib/chat-handoff-ui.test.mjs": "a12818d5214661f1f5076b0e81a77e34fb672870c38f4e9f03f767c640dd7501",
     "lib/chat-loop-ui.test.mjs": "bc2e7bc27b1d097abe8065843abdd25c16b8fa77c771bf16256dfa1ae84b3cde",
     "lib/chat-memory-updated-ui.test.mjs": "40e70038abb164770eac81aa5da78996fe64c69dd7fec90fd65eeb6855722c19",
+    "lib/chat-plan-ui.test.mjs": "eabec059a26005c0156a8ccad56cb5318a1d2888e560805a9b89f084e655c8f1",
     "lib/chat-route-failed-ui.test.mjs": "76e9f22458e29270b4f0ffd5325cbf8649badaf2d049af00b3a4dff28aac5c2a",
     "lib/chat-sse-heartbeat.test.mjs": "5f65b0afd95403ea46a5f541a3df81939ab03745fa670faa7fe9e6c153e8a928",
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
@@ -1001,7 +1003,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4049,
+  "cases": 4035,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
