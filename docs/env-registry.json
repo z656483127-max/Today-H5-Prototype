@@ -920,6 +920,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_LOOP_MAX_MS",
+      "category": "tuning",
+      "default": "120000",
+      "description": "工具回填多轮循环的时长上限（毫秒，30000–600000，默认 120000；底座第一期 §2.4）。到点按 loop.hard_stop（reason=max_time_exceeded）停下并说明做到哪；只在 TOMORROW_CHAT_TOOL_LOOP=1 时生效",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_MAX_TOOL_TURNS",
       "category": "tuning",
       "default": null,

@@ -396,12 +396,17 @@ test('T7 预算多轮预占：回填后超预算 → chat.tool_context_budget_ex
 // T8 纯函数单元：toolLoopPolicy / loopRoundDispatch / buildToolBackfill
 // ==================================================================================
 test('T8a toolLoopPolicy：默认关闭、默认上限 3、钳制 1..8、hard 默认开', () => {
-  assert.deepEqual(toolLoopPolicy({}), { enabled: false, maxTurns: 3, hardStop: true });
+  assert.deepEqual(toolLoopPolicy({}), { enabled: false, maxTurns: 3, hardStop: true, maxMs: 120000 }); // maxMs：底座第一期 §2.4 时长上限（加性字段）
   assert.equal(toolLoopPolicy({ TOMORROW_CHAT_TOOL_LOOP: '1' }).enabled, true);
   assert.equal(toolLoopPolicy({ TOMORROW_CHAT_TOOL_LOOP: '1', TOMORROW_CHAT_MAX_TOOL_TURNS: '5' }).maxTurns, 5);
   assert.equal(toolLoopPolicy({ TOMORROW_CHAT_TOOL_LOOP: '1', TOMORROW_CHAT_MAX_TOOL_TURNS: '99' }).maxTurns, 8);
   assert.equal(toolLoopPolicy({ TOMORROW_CHAT_TOOL_LOOP: '1', TOMORROW_CHAT_MAX_TOOL_TURNS: '0' }).maxTurns, 1);
   assert.equal(toolLoopPolicy({ TOMORROW_CHAT_LOOP_HARD_STOP: '0' }).hardStop, false);
+  assert.equal(toolLoopPolicy({ TOMORROW_CHAT_LOOP_MAX_MS: '5' }).maxMs, 30000, '时长上限钳制 30s..600s');
+  assert.equal(toolLoopPolicy({ TOMORROW_CHAT_LOOP_MAX_MS: '9999999' }).maxMs, 600000);
+  const src = fs.readFileSync(new URL('./chat/reply.js', import.meta.url), 'utf8');
+  assert.match(src, /!\(rounds > 0 && overTime\(\)\)/, '超时后不再开新一轮工具');
+  assert.match(src, /reason: rounds < loop\.maxTurns && overTime\(\) \? 'max_time_exceeded' : 'max_turns_exceeded'/);
 });
 
 test('T8b loopRoundDispatch：每轮映射唯一 phase，null dispatch 透传 null', () => {

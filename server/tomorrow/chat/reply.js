@@ -457,7 +457,10 @@ export function toolLoopPolicy(env = process.env) {
   const parsed = Number.parseInt(String(env.TOMORROW_CHAT_MAX_TOOL_TURNS ?? ''), 10);
   const maxTurns = Number.isInteger(parsed) ? Math.min(Math.max(parsed, 1), 8) : 3;
   const hardStop = env.TOMORROW_CHAT_LOOP_HARD_STOP !== '0';
-  return { enabled, maxTurns, hardStop };
+  // 底座第一期 §2.4：轮数之外再加时长上限（默认 120 秒，30–600 秒可配）——长循环到点就停、说明做到哪
+  const ms = Number.parseInt(String(env.TOMORROW_CHAT_LOOP_MAX_MS ?? ''), 10);
+  const maxMs = Number.isInteger(ms) ? Math.min(Math.max(ms, 30000), 600000) : 120000;
+  return { enabled, maxTurns, hardStop, maxMs };
 }
 
 // billing 多轮预占：providerDispatch 的 calls Map 以 phase 为键，同一 phase 二次派发即
@@ -1268,7 +1271,9 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   let latest = decision;
   let working = messages;
   let hardStop = null;
-  while (Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0 && rounds < (loop.enabled ? loop.maxTurns : 1)) {
+  const loopStartedAt = Date.now();
+  const overTime = () => loop.enabled && Number.isFinite(loop.maxMs) && Date.now() - loopStartedAt >= loop.maxMs;
+  while (Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0 && rounds < (loop.enabled ? loop.maxTurns : 1) && !(rounds > 0 && overTime())) {
     const keys = toolCallKeys(latest.toolCalls);
     if (loop.enabled) {
       /* 护栏 warn（记录，继续）：①同集工具重复 = 疑似原地打转；②本轮已是允许的最后一轮 = 逼近上限。 */
@@ -1361,7 +1366,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
        TOMORROW_CHAT_LOOP_HARD_STOP='0' 只把事件降级为 loop.warn（downgraded:true）——
        机械封顶仍然生效，不存在 fail-open 配置。 */
     hardStop = {
-      round: rounds, maxTurns: loop.maxTurns, reason: 'max_turns_exceeded',
+      round: rounds, maxTurns: loop.maxTurns, reason: rounds < loop.maxTurns && overTime() ? 'max_time_exceeded' : 'max_turns_exceeded',
       pendingTools: latest.toolCalls.map((call) => call && call.function && call.function.name).filter(Boolean),
     };
     if (loop.hardStop) {

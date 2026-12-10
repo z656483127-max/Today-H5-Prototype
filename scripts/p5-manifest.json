@@ -675,7 +675,7 @@
     "server/tomorrow/chat-memory-injection.test.mjs": "6295e8020b121f2e801b1b3b4eec8f85c9b640cb3aa9cc0406639ffb8d1195b5",
     "server/tomorrow/chat-task-change.test.mjs": "2ddecdae061f80fc740284c26028d3744c21f09f9cf96ab978b5521308378924",
     "server/tomorrow/chat-tool-loop-sideeffect.test.mjs": "427f5632de8035c4b66ea0f51c3b456293a58173be9f45f471a5bf68554c7579",
-    "server/tomorrow/chat-tool-loop.test.mjs": "c43dab89af474dfafaba15dd243367746290bf15f6a2af6afec6ef2a7ad6b377",
+    "server/tomorrow/chat-tool-loop.test.mjs": "00b560205d3fbf5d5a626adcccab294c8b79bbd282984f8d3400699ca1fd9185",
     "server/tomorrow/chat-voice-events.test.mjs": "487b42d5c72d8d5d12828d00600b30917cb08a6f18984ce314f7f8b4aebd7ad8",
     "server/tomorrow/citations-anchor.test.mjs": "45b485cbe122a6e80a657c887da289781c671f8794568d0c0f0e003bd5a1f20a",
     "server/tomorrow/collect/collect.test.mjs": "1bdfada09dc0b01b53fd60f8f8e49a7f5a9f56d5a70d49050b9a11e5ca3f08d7",
