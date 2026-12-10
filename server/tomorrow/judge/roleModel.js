@@ -14,7 +14,7 @@ import { complete } from './modelAccess.js';
 const FLASH_THINK = { provider: 'deepseek', model: 'deepseek-flash', thinking: true, effort: 'high' };
 
 export const ROLES = Object.freeze({
-  chat: { label: '主控', provider: 'deepseek', model: null, thinking: null, effort: null, timeoutMs: null, usage: 'tasks', stage: 'live',
+  chat: { label: '主控', provider: 'deepseek', model: 'deepseek-flash', thinking: null, effort: null, timeoutMs: null, usage: 'tasks', stage: 'live',
     tasks: {
       reply: { label: '对话回复' },
       proactive: { label: '主动开口', usage: 'system_reminder', stage: 'observing', timeoutMs: 60000 },
