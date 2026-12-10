@@ -147,8 +147,10 @@ additions.set('server/tomorrow/application/memorySummary.js', 4);
 additions.set('server/tomorrow/application/diaries.js', 4); // 日记应用层门面（cc 2026-12-09）
 additions.set('server/tomorrow/application/memoryFiles.js', 4); // 文件读进记忆（cc 2026-12-09）
 additions.set('server/tomorrow/application/chatFiles.js', 4); // 对话附件（cc 2026-12-10）：上传解析存副本 → 发消息带 fileId；用 L3 fileParse/fileLock
-additions.set('server/tomorrow/runtime/registry.js', 4); // 底座第一期：能力注册表 + 统一入口（cc 2026-12-10）
-additions.set('server/tomorrow/runtime/catalog.js', 4); // 底座第一期：现有能力登记（引用 lib/tools 与后台执行者工具定义）
+additions.set('server/tomorrow/runtime/registry.js', 3); // 底座第一期：能力注册表 + 统一入口（cc 2026-12-10）
+additions.set('server/tomorrow/runtime/catalog.js', 3); // 底座第一期：现有能力登记（引用 lib/tools 与后台执行者工具定义）
+additions.set('server/tomorrow/runtime/capUsage.js', 3); // 能力用量账（底座第一期）：按账号×日×能力计次/费用，L3 存储
+additions.set('server/tomorrow/chat/toolDefs.js', 2); // 底座第一期：工具定义/执行器出口（相邻层转交 L1 lib/tools 与 L2 后台执行者定义）
 additions.set('server/tomorrow/memory/fileReader.js', 3); // 文件读进记忆·抽取核心（cc 2026-12-09）
 // 附件解析适配层（cc C1 2026-12-10）：base64/字节 → 文本（PDF=pdfjs-dist、DOCX=mammoth，均纯 JS）。
 // 只被 L4 application/memoryFiles、application/chatFiles 调用，无本地依赖、无跨级边，归 L3 适配层（同 fileReader 的存储/适配边界）。

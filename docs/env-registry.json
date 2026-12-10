@@ -857,6 +857,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CAP_USAGE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "能力用量账（底座第一期，默认 <STORE_DATA_DIR>/capability-usage.json；按账号×日×能力计次与费用，保留 14 天，注销清除）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_CONTEXT_WINDOW",
       "category": "runtime",
       "default": "200000",

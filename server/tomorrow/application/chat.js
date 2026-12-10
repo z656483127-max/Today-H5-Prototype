@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { BillingDispatchError, createProviderDispatch } from '../billing/providerDispatch.js';
 import { openChatTurn } from '../chat/turn.js';
+import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
+import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
+import { createCapUsage } from '../runtime/capUsage.js';
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
@@ -36,7 +39,20 @@ function observeUserTurn(input, turn) {
   } catch { /* 事件观察失败不影响聊天主链 */ }
 }
 
+// 底座第一期（TOMORROW_RUNTIME_V1=1）：聊天工具改走统一入口——开关/参数/确认/每日上限/超时/记账/留痕在注册表统一做；关 = 旧路径
+export function withRuntime(input, toolContext, { env = process.env, usage = null } = {}) {
+  if (!runtimeV1Enabled(env) || !toolContext) return toolContext;
+  const ctx = { ...toolContext };
+  const capUsage = usage || createCapUsage({ env });
+  ctx.invokeTool = (name, args, { emit } = {}) => invoke(defaultCatalogOnce(), name, args, {
+    actor: input.actor, surface: 'chat', signal: input.signal, env, usage: capUsage, emit,
+    runners: { [name]: (a) => runChatTool(name, a, ctx) },
+  });
+  return ctx;
+}
+
 export function beginChat(input, toolContext = null) {
+  toolContext = withRuntime(input, toolContext);
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
   if (!turn.noMemory) observeUserTurn(input, turn); // 「这次聊天不记」：不进事件层（候选/情景都从那里派生）

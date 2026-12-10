@@ -396,7 +396,11 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
       continue;
     }
     emit('tool.started', { tool: name, args, risk: 'low', approval: 'read-only', demo: true });
-    const result = await executeTool(name, args, toolContext || undefined);
+    // 底座第一期：入口层注入了统一入口（TOMORROW_RUNTIME_V1=1）就走注册表——开关/参数/确认/每日上限/超时/记账/留痕在那里统一做；
+    // 没注入 = 旧路径逐字不变。失败结果统一成 { ok:false, text }，后面的回填/回执口径不变。
+    const viaRuntime = toolContext && typeof toolContext.invokeTool === 'function';
+    let result = viaRuntime ? await toolContext.invokeTool(name, args, { emit }) : await executeTool(name, args, toolContext || undefined);
+    if (viaRuntime && result && result.ok === false && typeof result.text !== 'string') result = { ...result, text: result.message || '这一步没做成' };
     /* 11b QA 卡生成入口（工具路径）：模型调 ask_user 且 QA_CARD_V2=1 时，工具结果带 v2 提问结构，
        作为 clarify.asks 推给前端渲染问答卡（含服务端 askId 与过渡字段 asks）。开关关 = 零事件、旧行为不变。 */
     if (name === 'ask_user' && result && result.ok && result.data && result.data.version === 2 && Array.isArray(result.data.questions)) {

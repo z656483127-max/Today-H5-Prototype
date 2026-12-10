@@ -1723,16 +1723,30 @@
   },
   {
     "file": "server/tomorrow/runtime/registry.js",
-    "layer": 4,
+    "layer": 3,
     "responsibility": "能力注册表 + 唯一执行入口 invoke：登记完整性校验；开关/主体/归属/参数/确认/每日上限/超时/记账/留痕八步，执行器由调用方注入",
     "evidenceLine": 39,
     "evidence": "export function createRegistry() {"
   },
   {
     "file": "server/tomorrow/runtime/catalog.js",
-    "layer": 4,
+    "layer": 3,
     "responsibility": "现有能力登记：由入口层注入 lib/tools 三组工具、技能、后台执行者工具定义（本层不跨级 import），加全家桶，补统一的风险/确认/计费/超时/开关/主体",
-    "evidenceLine": 53,
+    "evidenceLine": 54,
     "evidence": "export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/runtime/capUsage.js",
+    "layer": 3,
+    "responsibility": "能力用量账：按账号×日×能力计次/失败/单位/费用，供 invoke 每日上限与管理平台；只留 14 天，注销清除",
+    "evidenceLine": 17,
+    "evidence": "export function createCapUsage({ env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/chat/toolDefs.js",
+    "layer": 2,
+    "responsibility": "工具定义与执行器出口：把 lib/tools、lib/skills、后台执行者工具定义与 executeTool 转交给 L3 注册表（只转交不加逻辑）",
+    "evidenceLine": 7,
+    "evidence": "export function toolDefinitions() {"
   }
 ]

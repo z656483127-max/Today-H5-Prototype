@@ -128,5 +128,6 @@ export async function invoke(registry, name, args = {}, ctx = {}) {
   if (ctx.usage && typeof ctx.usage.record === 'function') {
     try { ctx.usage.record({ actor: ctx.actor, name, day, units, costYuan, ok: out.ok !== false }); } catch { /* 记账失败不影响结果，事件里仍有 cost */ }
   }
-  return done(out.ok === false ? out : { ok: true, ...out }, { units, costYuan });
+  // 执行器失败却没给 code（如天气源连不上）→ 补统一的 capability.failed，留痕与管理平台才能按原因归类
+  return done(out.ok === false ? { ...out, code: out.code || 'capability.failed' } : { ok: true, ...out }, { units, costYuan });
 }

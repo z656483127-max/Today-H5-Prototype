@@ -91,3 +91,34 @@ test('checkArgs：enum / 类型 / 必填', () => {
   assert.match(checkArgs(s, { f: 'c' }), /不在/);
   assert.match(checkArgs(s, { f: 'a', n: 1.5 }), /integer/);
 });
+
+test('能力用量账：按账号×日×能力计次/失败/费用，可查；接 invoke 后每日上限跨进程生效', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { createCapUsage } = await import('./runtime/capUsage.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'capu-')) };
+  const u = createCapUsage({ env });
+  const reg = createRegistry().register(cap());
+  const ctx = { actor: 'own-1', surface: 'chat', env: {}, usage: u };
+  await invoke(reg, 'demo_echo', { text: 'a' }, ctx); await invoke(reg, 'demo_echo', { text: 'b' }, ctx);
+  const again = createCapUsage({ env }); // 新实例（等同重启）仍读到用量
+  assert.equal((await invoke(reg, 'demo_echo', { text: 'c' }, { ...ctx, usage: again })).code, 'capability.budget_exceeded');
+  const rows = again.rows({ actor: 'own-1' });
+  assert.equal(rows.length, 1); assert.equal(rows[0].n, 2); assert.equal(rows[0].costYuan, 0.02);
+});
+
+test('聊天主链接线：开关开时 beginChat 给 toolContext 注入 invokeTool（走注册表），reply 优先走它；开关关 = 原样', async () => {
+  const fs = await import('node:fs');
+  const { withRuntime } = await import('./application/chat.js');
+  const tc = { actor: 'own-1' };
+  assert.equal(withRuntime({ actor: 'own-1' }, tc, { env: {} }), tc, '开关关：toolContext 原样返回');
+  const on = withRuntime({ actor: 'own-1', signal: AbortSignal.timeout(5000) }, tc, { env: { TOMORROW_RUNTIME_V1: '1' }, usage: { count: () => 0, record: () => {} } });
+  assert.equal(typeof on.invokeTool, 'function'); assert.notEqual(on, tc, '不改入口层传进来的对象');
+  const bad = await on.invokeTool('no_such_tool', {}, {});
+  assert.equal(bad.code, 'capability.unknown');
+  const refused = await on.invokeTool('task_create', {}, {});
+  assert.equal(refused.code, 'capability.invalid_args', '参数按登记的 schema 校验');
+  const reply = fs.readFileSync(new URL('./chat/reply.js', import.meta.url), 'utf8');
+  assert.match(reply, /viaRuntime \? await toolContext\.invokeTool\(name, args, \{ emit \}\) : await executeTool\(name, args, toolContext \|\| undefined\)/);
+  const purge = fs.readFileSync(new URL('./application/ownerPurge.js', import.meta.url), 'utf8');
+  assert.match(purge, /capability-usage\.json/);
+});

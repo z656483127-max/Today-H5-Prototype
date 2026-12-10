@@ -6,7 +6,6 @@ import { beginChat } from '@/server/tomorrow/application/chat.js';
 import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
-
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
