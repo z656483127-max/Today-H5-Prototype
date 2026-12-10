@@ -28,14 +28,14 @@ export default function Card() {
   return (
     <div className="flex size-full flex-col p-4 text-[13px] tck-coarse:text-[16px]">
       <header className="mb-2.5 flex items-center gap-1.5">
-        <MessageCircleQuestion aria-hidden="true" className="size-3.5 text-sky-500" strokeWidth={2.5} />
-        <span className="text-[11px] font-bold tracking-wider uppercase text-sky-500">没聊完 · 报销</span>
+        <MessageCircleQuestion aria-hidden="true" className="size-3.5 text-zinc-400" strokeWidth={2.25} />
+        <span className="text-[12px] font-medium text-zinc-500 dark:text-zinc-400">没聊完 · 报销</span>
       </header>
       <h3 className="text-[16px] tck-coarse:text-[18px] font-bold leading-[1.45] text-black/82 dark:text-white/92">报销抬头还没定，周五前要交</h3>
       <div className="mt-3 flex flex-col gap-2">
         {POINTS.map(([k, v]) => (
           <div key={k} className="flex items-baseline gap-2.5 rounded-xl bg-black/[0.022] px-3.5 py-2.5 dark:bg-white/[0.04]">
-            <span className="shrink-0 font-bold tabular-nums text-sky-500">{k}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{k}</span>
             <span className="text-black/60 dark:text-white/70">{v}</span>
           </div>
         ))}
@@ -43,7 +43,7 @@ export default function Card() {
       <footer className="mt-3.5 flex flex-wrap gap-2.5">
         {actions.map((a) => (
           <Action key={a.id} id={a.id} action={a.action} payload={a.payload}
-            className="inline-flex items-center justify-center rounded-xl bg-sky-500 px-4 py-2 text-[14px] font-semibold text-white">{a.label}</Action>
+            className="inline-flex items-center justify-center rounded-full bg-zinc-900 px-5 py-2 text-[14px] font-medium text-white dark:bg-white dark:text-zinc-900">{a.label}</Action>
         ))}
       </footer>
     </div>

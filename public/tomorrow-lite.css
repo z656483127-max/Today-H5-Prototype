@@ -265,3 +265,38 @@ html.lite .fb-row .fb-btn{min-height:40px;min-width:40px}
 html.lite .mu-undo{padding:0 10px;vertical-align:middle}
 html.lite .v4-tf{gap:6px 8px}
 html.lite .v4-tf button{padding:0 14px}
+
+/* ===== 12-10 克制美感（参考 Grok / Muse 手机版）：卡片与问答卡只用黑白灰，靠留白、字重和圆角 ===== */
+/* 明天页卡片外壳：去描边，大圆角，极淡阴影 */
+html.lite #tckToday{gap:16px}
+html.lite .tck-slot{border:0;border-radius:24px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03)}
+html[data-effective="dark"].lite .tck-slot{background:#18181b;box-shadow:none}
+html.lite .tck-mini-btn:hover{border-color:transparent;color:inherit}
+
+/* 问答卡 */
+html.lite .qa-card{margin:12px 0;border:0;border-radius:24px;background:#fff;padding:18px 18px 14px;font-size:15px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03)}
+html[data-effective="dark"].lite .qa-card{background:#18181b;box-shadow:none}
+html.lite .qa-card .qc-head{font-size:13px;font-weight:500;color:#71717a;margin-bottom:6px}
+html.lite .qa-card .qc-icon{width:20px;height:20px;background:#f4f4f5;color:#71717a;font-size:12px;font-weight:600}
+html[data-effective="dark"].lite .qa-card .qc-icon{background:#27272a;color:#a1a1aa}
+html.lite .qa-card .qc-progress{font-variant-numeric:tabular-nums;color:#a1a1aa}
+html.lite .qa-card .qc-q{margin:6px 0 14px;font-size:17px;font-weight:600;line-height:1.45;letter-spacing:-.01em;color:#18181b}
+html.lite .qa-card .qc-q b{color:#a1a1aa;font-weight:500;margin-right:2px}
+html[data-effective="dark"].lite .qa-card .qc-q{color:#fafafa}
+html.lite .qa-card .qc-opts{flex-direction:column;flex-wrap:nowrap;gap:8px}
+html.lite .qa-card .qc-opt{width:100%;text-align:left;border:0;background:#f4f4f5;border-radius:16px;padding:12px 16px;min-height:48px;font-size:15px;color:#27272a;transition:background .15s}
+html.lite .qa-card .qc-opt:active{background:#e4e4e7}
+html.lite .qa-card .qc-opt.on{background:#18181b;color:#fff}
+html[data-effective="dark"].lite .qa-card .qc-opt{background:#27272a;color:#e4e4e7}
+html[data-effective="dark"].lite .qa-card .qc-opt.on{background:#fafafa;color:#18181b}
+html.lite .qa-card .qc-other{border:0;background:#f4f4f5;border-radius:16px;padding:12px 14px;font-size:15px}
+html[data-effective="dark"].lite .qa-card .qc-other{background:#27272a;color:#e4e4e7}
+html.lite .qa-card .qc-foot{margin-top:14px;gap:8px}
+html.lite .qa-card .qc-btn{border:0;border-radius:999px;background:#f4f4f5;color:#3f3f46;padding:0 18px;min-height:42px;font-size:15px;font-weight:500}
+html.lite .qa-card .qc-btn.primary{background:#18181b;color:#fff}
+html[data-effective="dark"].lite .qa-card .qc-btn{background:#27272a;color:#e4e4e7}
+html[data-effective="dark"].lite .qa-card .qc-btn.primary{background:#fafafa;color:#18181b}
+html.lite .qa-card .qc-foot .qc-btn:last-child{margin-left:auto;background:transparent;color:#a1a1aa;padding:0 6px}
+html.lite .qa-card .qc-foot .qc-btn:first-child:disabled{display:none}
+html.lite .qa-card .qc-status{color:#a1a1aa}
+html.lite .qa-card.readonly .qc-opt.on{background:#e4e4e7;color:#52525b}

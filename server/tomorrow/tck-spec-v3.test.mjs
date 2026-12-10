@@ -22,6 +22,14 @@ test('v3 prompt：判断/结构/依据/下一步 四步；格子只写素材有�
   assert.match(sys[1].content, /关键判断（选题时给的草稿，素材推不出就别用）：周五是最后一天/);
 });
 
+test('不要五颜六色：正例与模板卡只用黑白灰；彩色类名会被打回', async () => {
+  const { colorfulClasses, templateSource, starterSource } = await import('./generate/tckCard.js');
+  for (const ex of [extractCode(buildWritePromptV3({ topic: { title: 't' }, facts: [], nowText: NOW })[0].content), extractCode(buildWritePrompt({ topic: { title: 't' }, facts: [], nowText: NOW })[0].content), starterSource()])
+    assert.deepEqual(colorfulClasses(ex), []);
+  assert.deepEqual(colorfulClasses("<div className='bg-rose-500 text-zinc-900 dark:text-sky-400'/>"), ['bg-rose-500', 'text-sky-400']);
+  assert.ok(buildWritePromptV3({ topic: { title: 't' }, facts: [], nowText: NOW })[0].content.includes('只用黑白灰'));
+});
+
 test('v3 正例：过事实核对、原话核对、闸门打包', async () => {
   const example = extractCode(buildWritePromptV3({ topic: { title: 't' }, facts: [], nowText: NOW })[0].content);
   const facts = [userFact('b1', '周六带孩子去科技馆还是海洋馆还没定，科技馆要提前一天预约，海洋馆门票 180 一位')];
@@ -110,7 +118,15 @@ test('助手外泄核对：常用字碰巧相同（这件事/一遍/13号/我按
 test('事实核对：近期日期写法（明天 12/11、12月12日）按"现在"推得出，不算编造；样式值 50% 不算显示文字；裸数字照查', () => {
   assert.equal(stripNearDates('明天 12/11、12月12日截止', NOW).replace(/\s+/g, ''), '明天、截止');
   assert.equal(isClassList('50%'), true);
-  assert.deepEqual(factCheck("<div style={{ width: '50%' }}><p>明天 12/11 周五</p><p>还有 25 天</p></div>", { facts: [], nowText: NOW }), ['25']);
+  assert.deepEqual(factCheck("<div style={{ width: '50%' }}><p>明天 12/11 周五</p><p>还有 25 天</p></div>", { facts: [], nowText: NOW }), ['25天', '25']);
+});
+
+test('倒计时专查：个位数也查、差一天也挡；「下周三/这周六/后天」能推出日子', () => {
+  const facts = [{ text: '用户：下周三要给老板讲新功能' }];
+  assert.deepEqual(factCheck('<p>还有 6 天</p>', { facts, nowText: NOW }), []);
+  assert.deepEqual(factCheck('<p>还有 7 天</p>', { facts, nowText: NOW }), ['7天'], '12-10 周四到下周三 12-16 是 6 天，写 7 天要挡');
+  assert.deepEqual(factCheck('<p>3 天后</p>', { facts: [{ text: '用户：这周六去西溪' }], nowText: NOW }), ['3天']);
+  assert.deepEqual(factCheck('<p>2 天后</p>', { facts: [{ text: '用户：这周六去西溪' }], nowText: NOW }), []);
 });
 
 test('级联：v3 两次没过核对 → 用 v1 再试一次（计费阶段名另起）→ 过了就用，不退模板', async () => {
