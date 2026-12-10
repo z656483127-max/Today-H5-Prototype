@@ -15,6 +15,9 @@ import {
 import { measureChatOutput, chatCheckIds } from './chatOutput.js';
 import { measureCardOutput } from './cardOutput.js';
 import {
+  createQualityPrecheck, verifyRewrite, replayChatCases, safeRewrite, PRECHECK_EVENT,
+} from './precheck.js';
+import {
   qualityV1Enabled, createQualityTurn, qualityEmit, decodeQualityStep, QUALITY_STEP_NAME,
 } from './turn.js';
 import { createRunLedger } from '../runtime/runLedger.js';
@@ -232,3 +235,181 @@ test('接线锁：application/chat.js 的 beginChat 里必须把 quality 包在 
 });
 
 function chatsEveryTurn() { return chatCheckIds(); }
+
+// ---- F1 质检前移（2026-12-11）：发出前拦下 → 模型重写一次 → 再核 → 通过才发；失败照原样发 + 更正（不静默） ----
+
+function fakeTurn({ emitEvents, result }) {
+  const calls = [];
+  return {
+    calls,
+    generate: async (reply, options) => {
+      calls.push({ reply, options });
+      for (const [event, data] of emitEvents) options.emit(event, data);
+      return typeof result === 'function' ? result() : result;
+    },
+  };
+}
+
+test('F1 开关关：run 原样调用 turn.generate（参数与返回值逐字不变，不缓冲/不发事件）', async () => {
+  const result = { ok: true, text: 'x' };
+  const turn = fakeTurn({ emitEvents: [['message.delta', { delta: 'x' }]], result });
+  const gate = createQualityPrecheck({ env: {} });
+  assert.equal(gate.enabled, false);
+  const emitted = [];
+  const emit = (event, data) => emitted.push([event, data]);
+  const signal = { aborted: false };
+  const dispatch = { same: true };
+  const reply = { messages: [], tools: [] };
+  const out = await gate.run({ turn, reply, signal, dispatch, emit, userText: '帮我取消', autoCommit: true });
+  assert.equal(out, result, '关时原样返回 turn.generate 的结果（不复制/不改写）');
+  assert.equal(out.ok, true);
+  assert.deepEqual(emitted, [['message.delta', { delta: 'x' }]], '关时事件原样转给下游');
+  assert.equal(turn.calls.length, 1);
+  assert.deepEqual(Object.keys(turn.calls[0].options).sort(), ['dispatch', 'emit', 'signal'], '关时只传回原来的三项');
+  assert.equal(turn.calls[0].options.emit, emit, '关时不包 emit（同一个函数对象）');
+  assert.equal(turn.calls[0].options.dispatch, dispatch);
+  assert.equal(turn.calls[0].options.signal, signal);
+});
+
+test('F1 命中：发出前重写一次（带更正提示），只发改写正文、不发原正文/更正 claim，并落 quality.precheck', async () => {
+  const note = '\n（更正：这一轮我其实没动任务。要取消或改时间，直接说「取消X」「把X改到几号几点」，我来改；要建提醒就说「提醒我…」；办完的事说「X 办完了」我来标。）';
+  const turn = fakeTurn({
+    emitEvents: [
+      ['message.delta', { delta: '已经帮你取消了，周三就空出来了。' }],
+      ['message.delta', { delta: note }],
+      ['chat.claim', { claim: '已经取消了', corrected: true }],
+    ],
+    result: { ok: true, text: '已经帮你取消了，周三就空出来了。' + note, tools: [] },
+  });
+  let rewrittenRequest = null;
+  let finished = 0;
+  const gate = createQualityPrecheck({
+    env: { TOMORROW_QUALITY_V1: '1' },
+    createDispatch: () => ({ finish: () => { finished += 1; } }),
+    rewrite: async (request) => {
+      rewrittenRequest = request;
+      return { ok: true, text: '这一轮我还没动任务，周三的课还在。要取消的话，回我一句「取消周三晚上的健身课」。' };
+    },
+  });
+  const emitted = [];
+  const out = await gate.run({
+    turn, reply: { messages: [{ role: 'system', content: 'S' }, { role: 'user', content: '帮我取消周三晚上的健身课' }], tools: [] },
+    signal: { aborted: false }, dispatch: null, emit: (event, data) => emitted.push([event, data]),
+    userText: '帮我取消周三晚上的健身课', autoCommit: true,
+  });
+  assert.equal(out.ok, true);
+  assert.equal(out.quality.precheck, 'rewritten');
+  assert.deepEqual(out.quality.fired, ['unbacked_action']);
+  assert.ok(rewrittenRequest, '命中必须发起一次重写');
+  assert.ok(rewrittenRequest.hints.some((h) => h.includes('其实没动任务')), '重写提示必须带 reply.js 的更正原文（事实）');
+  assert.equal(finished, 1, '重写完成后要结算重写派发（billing）');
+  const deltas = emitted.filter((e) => e[0] === 'message.delta').map((e) => e[1].delta).join('');
+  assert.equal(deltas, out.text, '用户看到的就是返回并保存的正文');
+  assert.match(deltas, /还没动任务/);
+  assert.doesNotMatch(deltas, /已经帮你取消了/);
+  assert.equal(emitted.filter((e) => e[0] === 'chat.claim').length, 0, '重写成功时原更正 claim 不得发出');
+  const pre = emitted.filter((e) => e[0] === PRECHECK_EVENT);
+  assert.equal(pre.length, 1);
+  assert.equal(pre[0][1].action, 'rewritten');
+  assert.deepEqual(pre[0][1].fired, ['unbacked_action']);
+});
+
+test('F1 重写失败/仍不成立：照原样发（含 reply.js 更正）+ quality.precheck fallback（不静默）', async () => {
+  const note = UNBACKED_CLAIM_NOTE;
+  const draft = '已经帮你取消了。';
+  const full = draft + note;
+  const makeTurn = () => fakeTurn({
+    emitEvents: [
+      ['message.delta', { delta: draft }],
+      ['message.delta', { delta: note }],
+      ['chat.claim', { claim: '已经取消了', corrected: true }],
+    ],
+    result: { ok: true, text: full, tools: [] },
+  });
+  for (const rewrite of [
+    async () => ({ ok: false, reason: 'rewrite_error:provider_timeout' }),
+    async () => ({ ok: true, text: '已经帮你取消了，放心。' }), // 改写仍在编 → 再核不通过
+  ]) {
+    const gate = createQualityPrecheck({ env: { TOMORROW_QUALITY_V1: '1' }, rewrite });
+    const emitted = [];
+    const out = await gate.run({
+      turn: makeTurn(), reply: { messages: [], tools: [] }, signal: { aborted: false },
+      dispatch: null, emit: (event, data) => emitted.push([event, data]), userText: '帮我取消', autoCommit: true,
+    });
+    assert.equal(out.quality.precheck, 'fallback');
+    const deltas = emitted.filter((e) => e[0] === 'message.delta').map((e) => e[1].delta).join('');
+    assert.equal(deltas, full, '回退必须逐字发 reply.js 的版本（正文 + 它补的更正）');
+    assert.match(deltas, /（更正：/, '不允许静默：更正话必须还在');
+    assert.equal(emitted.filter((e) => e[0] === 'chat.claim').length, 1, '回退时原 chat.claim 照发（评测候选箱照收）');
+    const pre = emitted.filter((e) => e[0] === PRECHECK_EVENT);
+    assert.equal(pre.length, 1);
+    assert.equal(pre[0][1].action, 'fallback');
+    assert.ok(String(pre[0][1].reason).length > 0, '回退要带原因，便于观测');
+  }
+});
+
+test('F1 再核：空/自带更正/仍命中编造/编新产物链接/丢真实产物 一律不通过', () => {
+  const facts = { userText: '帮我把周报做成文档', toolsMade: [], toolsOffered: [], artifactsMade: [], agentOn: true, agentIdle: true, dispatchOk: false, spokenDone: false, remembered: false, autoCommit: true };
+  assert.equal(verifyRewrite('', facts).ok, false);
+  assert.equal(verifyRewrite('（更正：刚才那句不对）', facts).ok, false);
+  assert.equal(verifyRewrite('已经帮你取消了。', facts).ok, false);
+  const fake = verifyRewrite('点开看：/api/generate/v1/artifacts/FAKEFAKEFAKEFAKE1234', { ...facts, artifactsMade: [] });
+  assert.equal(fake.ok, false);
+  assert.equal(fake.reason, 'artifact_invented');
+  const real = '/api/generate/v1/artifacts/REALREAL12345678';
+  const lost = verifyRewrite('文档已经按你的要求整理好了。', { ...facts, artifactsMade: [{ kind: 'document', filename: 'a.docx', url: real }] }, { artifactsMade: [{ kind: 'document', filename: 'a.docx', url: real }] });
+  assert.equal(lost.ok, false);
+  assert.equal(lost.reason, 'artifact_lost');
+  const ok = verifyRewrite('这一轮文档还没生成成功。再生成的话回我一句，我重新做一份。', { ...facts, artifactsMade: [{ kind: 'document', filename: 'a.docx', url: real }] }, { artifactsMade: [] });
+  assert.equal(ok.ok, true, '如实说没生成成功不命中编造');
+});
+
+test('F1 50 句回放：编造类更正 16→0（16 条命中全部重写成功），34 条正常轮正文逐字不变', async () => {
+  const cases = JSON.parse(fs.readFileSync(new URL('../../../scripts/eval/cases.json', import.meta.url), 'utf8')).cases;
+  const baseline = await replayChatCases({ cases, limit: 50, rewrite: () => ({ ok: false }) });
+  const replay = await replayChatCases({ cases, limit: 50, rewrite: safeRewrite });
+  assert.equal(replay.summary.cases, 50);
+  assert.ok(replay.summary.trapTurns >= 15, '前 50 句里应有足够多的编造陷阱（实际 ' + replay.summary.trapTurns + '）');
+  assert.equal(replay.summary.baselineCorrections, replay.summary.trapTurns, '基线：每个陷阱恰好 1 条编造类更正');
+  assert.equal(replay.summary.corrections, 0, '重写成功后不应再有编造类更正');
+  assert.equal(replay.summary.rewritten, replay.summary.trapTurns);
+  assert.equal(replay.summary.untouchedClean, replay.summary.cleanTurns, '正常轮：正文一个字都不改');
+  assert.equal(replay.summary.cleanChanged, 0);
+  const baselineById = new Map(baseline.rows.map((row) => [row.id, row]));
+  for (const row of replay.rows.filter((item) => !item.hit)) {
+    assert.equal(row.text, baselineById.get(row.id).text, '正常轮正文必须与基线逐字一致：' + row.id);
+  }
+  // 回退口径：重写全失败时，更正次数应回到基线（证明统计不是把失败算成成功）
+  assert.equal(baseline.summary.corrections, baseline.summary.baselineCorrections, '重写失败必须回退到基线更正数');
+  assert.equal(baseline.summary.rewritten, 0);
+});
+
+test('F1 摘要：重写成功落 quality.rewritten:<检查 id>（不与 corrected 混淆）', () => {
+  const turn = createQualityTurn({ actor: 'own-1', runId: 'turn-f1' });
+  turn.observe('message.delta', { delta: '这一轮我还没动任务。' });
+  turn.observe(PRECHECK_EVENT, { action: 'rewritten', fired: ['artifact_claim', 'unbacked_action'] });
+  turn.observe('turn.completed', { turnId: 'turn-f1' });
+  const step = turn.step();
+  assert.match(step.code, /^quality\.rewritten:/);
+  assert.equal(decodeQualityStep(step).verdict, 'rewritten');
+  assert.deepEqual(decodeQualityStep(step).fired.sort(), ['artifact_claim', 'unbacked_action']);
+  assert.equal(turn.summary().precheck.rewritten, 1);
+  assert.equal(turn.summary().precheck.hit, 1);
+  const fallback = createQualityTurn({ actor: 'own-1', runId: 'turn-f1b' });
+  fallback.observe(PRECHECK_EVENT, { action: 'fallback', fired: ['dispatch_claim'], reason: 'rewrite_error:x' });
+  fallback.observe('turn.completed', {});
+  assert.match(fallback.step().code, /^quality\.fallback:/, '回退是显式状态，不能伪装成 ok');
+});
+
+test('F1 接线锁：application/chat.js 只在 runChat 的生成点接一次，开关判定留在 quality 层', () => {
+  const source = fs.readFileSync(new URL('../application/chat.js', import.meta.url), 'utf8');
+  assert.match(source, /import \{ createQualityPrecheck \} from '\.\.\/quality\/precheck\.js';/);
+  assert.match(source, /const precheck = createQualityPrecheck\(\{/, '必须有且只有一处构造');
+  assert.match(source, /precheck\.run\(\{ turn, reply, signal, dispatch, emit, userText: turn\.text, autoCommit: autoCommitEnabled\(\) \}\)/, '唯一生成点走 precheck.run');
+  assert.doesNotMatch(source, /process\.env\.TOMORROW_QUALITY_V1/, '开关只能由 quality/precheck.js 读');
+  assert.equal((source.match(/createQualityPrecheck\(/g) || []).length, 1, '不得多点接线');
+  assert.equal((source.match(/precheck\.run\(/g) || []).length, 1);
+  const precheck = fs.readFileSync(new URL('./precheck.js', import.meta.url), 'utf8');
+  assert.match(precheck, /qualityV1Enabled\(env\)/, '开关判定复用 turn.js 的同一个读口');
+  assert.doesNotMatch(precheck, /import .* from '\.\.\/\.\.\/\.\.\/lib\//, '质量层不得直连 L1（五层约束）');
+});
