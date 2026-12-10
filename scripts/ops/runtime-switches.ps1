@@ -541,7 +541,8 @@ function Test-RuntimeSwitchesEffective {
       & $add 'TASK_REAPER_TICK' 'FAIL' ('租约回收启动行=' + $reaperActual + '（期望 ' + $reaperExpected + '）')
     }
 
-    $briefExpected = (& $expectOn 'MANAGE_BYPASS')
+    # 2026-12-10 稳定性线：BRIEF_JOBS 门控改为「!== '0' 即开」（=0 才关，MANAGE_BYPASS=1 仍兼容）
+$briefExpected = ($env:BRIEF_JOBS -ne '0') -or ((& $expectOn 'MANAGE_BYPASS') -eq 'True')
     $briefActual = (& $hasLine '早晚简报调度已启用')
     if ($briefActual -eq $briefExpected) {
       & $add 'brief-jobs' 'PASS' ('早晚简报启动行=' + $briefActual + '（MANAGE_BYPASS 联动）')
