@@ -71,3 +71,8 @@ export function loopSnapshot({ now = Date.now(), env = process.env } = {}) {
     return { name, label: meta.label, gate: meta.gate, status, ageMinutes: ageMs == null ? null : Math.round(ageMs / 60000), ...(row || {}) };
   });
 }
+
+/** 告警出口（2026-12-11 交接 §9）：/api/health?detail=1 的 alerts 字段走这里，与看门共用 loopWatch 的实现 */
+export function loopAlertSnapshot(options) {
+  return loopWatch.loopAlertSnapshot(options);
+}

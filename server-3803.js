@@ -160,7 +160,8 @@ app.prepare().then(async () => {
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
 
-  // 基座补全 #4 回路看门：每 10 分钟查一次台账，停摆（太久没打点）/ 连败（≥3）的回路打 error 日志；同一条 6 小时最多报一次
+  // 基座补全 #4 回路看门：每 10 分钟查一次台账，停摆（太久没打点）/ 连败（≥3）的回路告警；同一条 6 小时最多报一次。
+  // 2026-12-11 交接 §9：保留 console.error，同时落 data/loop-alerts.json（滚动）并按 LOOP_ALERT_WEBHOOK 推送。
   const loopAlertAt = new Map();
   setInterval(() => {
     try {
@@ -168,7 +169,8 @@ app.prepare().then(async () => {
         const last = loopAlertAt.get(bad.name) || 0;
         if (Date.now() - last < 6 * 60 * 60 * 1000) continue;
         loopAlertAt.set(bad.name, Date.now());
-        console.error(`[loop-watch] ${bad.name} ${bad.status === 'failing' ? '连续失败 ' + bad.failures + ' 次' + (bad.note ? '：' + bad.note : '') : bad.ageMin + ' 分钟没跑（上限 ' + bad.staleAfterMin + '）'}`);
+        console.error(`[loop-watch] ${loopWatch.alertLine(bad)}`);
+        loopWatch.reportLoopAlert(bad).catch(() => { /* 告警落盘/推送失败不影响看门 */ });
       }
     } catch (_) { /* 看门本身失败不影响服务 */ }
   }, 10 * 60 * 1000).unref();
