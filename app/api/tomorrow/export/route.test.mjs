@@ -165,7 +165,7 @@ test('WIRING-1 账号模式可用性 + 前端入口 + PR-03 第三方处理告�
   assert.match(tomorrow, /<script src="\/tomorrow-export\.js" defer><\/script>/, '导出脚本标签未接线');
   const lines = tomorrow.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13634, 'tomorrow.html 行数门 ≤13634，实际 ' + lines.length);
+  assert.ok(lines.length <= 11200, 'tomorrow.html 行数门 ≤11200（E1 瘦身后新门限），实际 ' + lines.length);
 
   const client = fs.readFileSync(path.join(ROOT, 'public/tomorrow-export.js'), 'utf8');
   assert.match(client, /\/api\/tomorrow\/export/, '前端未调用导出接口');

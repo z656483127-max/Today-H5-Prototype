@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+// E1 瘦身：红点样式原样搬到 public/tomorrow-core.css，样式断言查样式源。
+const pageCss = fs.readFileSync(path.join(root, 'public', 'tomorrow-core.css'), 'utf8');
 
 // —— ⑤ 记忆页红点：有待确认候选时「记忆」标签显示数字（GET /api/tomorrow/extract 条数）；无候选隐藏 ——
 
@@ -36,7 +38,7 @@ test('⑤ 红点接线：candidates-changed 事件驱动刷新；记忆页渲染
 });
 
 test('⑤ 红点样式：红色药丸数字，hidden 全局规则生效', () => {
-  assert.match(html, /\.mem-badge\{[^}]*border-radius:999px[^}]*background:#FF3B30/);
+  assert.match(pageCss, /\.mem-badge\{[^}]*border-radius:999px[^}]*background:#FF3B30/);
 });
 
 // —— ⑩ isViz 同词三路统一：报告/汇报/简报族 → 服务端文档链路（开工具）；本地可视化只留「可视化/对比」专属词 ——

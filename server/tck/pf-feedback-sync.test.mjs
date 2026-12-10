@@ -151,8 +151,8 @@ test('PF-01：今天卡 TCK 区可见时轻量比对 + focus/visibility 立即�
   assert.equal(calls.fetch, fetches, '隐藏态不发请求');
 });
 
-test('PF-01/PF-06 行数门：tomorrow.html 仍 ≤13634（只许减不许增）', () => {
+test('PF-01/PF-06 行数门：tomorrow.html 仍 ≤11200（E1 瘦身后新门限；只许减不许增）', () => {
   const lines = html.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13634, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13634');
+  assert.ok(lines.length <= 11200, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 11200');
 });

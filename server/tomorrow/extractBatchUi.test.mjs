@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+// E1 瘦身：批量条样式原样搬到 public/tomorrow-core.css，CSS 断言查样式源。
+const pageCss = fs.readFileSync(path.join(root, 'public', 'tomorrow-core.css'), 'utf8');
 
 test('批量控件结构：全选/批量确认/批量不对齐全，选择集默认空（默认不全选）', () => {
   assert.match(html, /id="extractSelectAll"/);
@@ -37,8 +39,8 @@ test('前端↔后端字段对齐：一次 PATCH 批量（{batch:[{id,decision,a
 });
 
 test('三档不溢出 CSS：批量条可换行、文本侧可收缩、计数不折行', () => {
-  assert.match(html, /\.ex-batch-bar\{display:flex;align-items:center;gap:10px;flex-wrap:wrap/);
-  assert.match(html, /\.ex-check \.ex-txt\{min-width:0;flex:1\}/);
-  assert.match(html, /\.ex-batch-count\{[^}]*white-space:nowrap\}/);
-  assert.match(html, /#extractList \.mem-item \.txt\{display:block\}/);
+  assert.match(pageCss, /\.ex-batch-bar\{display:flex;align-items:center;gap:10px;flex-wrap:wrap/);
+  assert.match(pageCss, /\.ex-check \.ex-txt\{min-width:0;flex:1\}/);
+  assert.match(pageCss, /\.ex-batch-count\{[^}]*white-space:nowrap\}/);
+  assert.match(pageCss, /#extractList \.mem-item \.txt\{display:block\}/);
 });

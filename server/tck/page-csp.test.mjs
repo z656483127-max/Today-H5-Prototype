@@ -19,7 +19,9 @@ test('主页面响应带 CSP：禁 eval、允许内联与 blob 模块、禁插�
 });
 
 test('页面与宿主脚本不依赖 eval / new Function / 字符串定时器（CSP 下会失效）', () => {
-  const files = ['public/tomorrow.html', 'public/card-v2-renderer.js', 'public/tomorrow-reactions.js', 'public/tck/today-tck.js', 'public/tck/host.mjs'];
+  // E1 瘦身：原内联脚本块已搬到 public/tomorrow-*.js，扫描面跟着带上（口径不变）
+  const files = ['public/tomorrow.html', 'public/card-v2-renderer.js', 'public/tomorrow-reactions.js', 'public/tck/today-tck.js', 'public/tck/host.mjs',
+    'public/tomorrow-acceptance-fold.js', 'public/tomorrow-sidebar-order.js', 'public/tomorrow-live-widgets.js'];
   for (const f of files) {
     const src = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /\beval\s*\(|new\s+Function\s*\(|set(?:Timeout|Interval)\s*\(\s*['"`]/, f);

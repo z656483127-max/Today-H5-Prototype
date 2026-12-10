@@ -80,10 +80,10 @@ function renderEnv({ supported, fetchTodayCards, mountTck, warn } = {}) {
   };
 }
 
-test('行数门：tomorrow.html 只许减不许增（基线 13524 + ⑨⑩⑪任务页 salience 分组 64 行豁免 + ⑫ task.completed 分支 4 行豁免 + D3b memory.updated 回执 42 行豁免 = 13634）', () => {
+test('行数门：tomorrow.html ≤ 11200（E1 瘦身后新门限：4 个独立脚本块 + 主样式表搬出，13633 → 11149；只许减不许增）', () => {
   const lines = html.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13634, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13634，不允许再往大文件堆代码');
+  assert.ok(lines.length <= 11200, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 11200，不允许再往大文件堆代码');
 });
 
 test('⑫ task.completed：对话流收到事件（后端盖戳 {taskId,name,via}）→ refreshMain(["page-tasks","page-today"])（静态）', () => {

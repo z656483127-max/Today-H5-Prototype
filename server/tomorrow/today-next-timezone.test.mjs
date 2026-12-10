@@ -10,7 +10,9 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+// E1 瘦身：「接下来」实时组件整块原样搬到 public/tomorrow-live-widgets.js；静态切片仍按页面源口径查（页面 + 该脚本）。
+const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8') + '\n' +
+  fs.readFileSync(path.join(root, 'public', 'tomorrow-live-widgets.js'), 'utf8');
 
 const FIXED_NOW = Date.parse('2026-12-10T05:15:00+08:00'); // 北京 12-10 05:15（洛杉矶 12-09 13:15）
 const TS_TODAY_14 = Date.parse('2026-12-10T14:00:00+08:00'); // 北京今天 14:00（洛杉矶 12-09 22:00）

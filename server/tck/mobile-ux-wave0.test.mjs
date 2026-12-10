@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const tomorrow = fs.readFileSync(path.join(root, 'public/tomorrow.html'), 'utf8');
+// E1 瘦身：页面样式原样搬到 public/tomorrow-core.css（页面只留 <link>）；尺寸断言查这份样式源。
+const tomorrowCss = fs.readFileSync(path.join(root, 'public/tomorrow-core.css'), 'utf8');
 const qaSource = fs.readFileSync(path.join(root, 'public/qa/qa-card.js'), 'utf8');
 const login = fs.readFileSync(path.join(root, 'public/user-login.html'), 'utf8');
 
@@ -271,7 +273,7 @@ test('④ 我的 → 订阅推送：iOS 非主屏 PWA 时说明原因 + 给「�
 
 test('⑤ 触控目标：任务页/Feed/记忆批量/更多菜单/QA 选项/登录页链接都提到 ≥44px', () => {
   const tok = (s) => s.replace(/\s+/g, '');
-  const html = tok(tomorrow);
+  const html = tok(tomorrow + tomorrowCss);
   for (const [label, needle] of [
     ['任务卡 5 个操作', '.task-card.task-act{min-height:44px'],
     ['任务分组头折叠按钮', '#taskList.task-group-title{display:flex;align-items:center;width:100%;min-height:44px'],
@@ -299,8 +301,8 @@ test('⑤ 触控目标：任务页/Feed/记忆批量/更多菜单/QA 选项/登�
 
 /* ---------- 行数门：tomorrow.html 只许减不许增 ---------- */
 
-test('行数门：tomorrow.html ≤ 13634（与 server/tck/today-tck.test.mjs 同一门限，本轮不得抬高）', () => {
+test('行数门：tomorrow.html ≤ 11200（E1 瘦身后新门限，与 server/tck/today-tck.test.mjs 同一门限，本轮不得抬高）', () => {
   const lines = tomorrow.replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
-  assert.ok(lines.length <= 13634, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 13634');
+  assert.ok(lines.length <= 11200, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 11200');
 });

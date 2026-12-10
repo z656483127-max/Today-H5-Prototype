@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+// E1 瘦身：候选区样式原样搬到 public/tomorrow-core.css，样式断言查样式源。
+const pageCss = fs.readFileSync(path.join(root, 'public', 'tomorrow-core.css'), 'utf8');
 
 // 摘要/类别是页面内纯函数：原样切片后重放，行为断言不依赖浏览器。
 function loadHelpers() {
@@ -89,7 +91,7 @@ test('数字红点保留：仍取 extract 条数上数字、0/读失败隐藏；
 });
 
 test('候选类别/摘要样式：cat 独立成行、文本侧可收缩（长候选不溢出）', () => {
-  assert.match(html, /\.mem-item \.cat\{[^}]*font-size:var\(--text-xs\)[^}]*color:var\(--color-brand-ink\)/, '类别用品牌色小字，和来源区分');
-  assert.match(html, /#extractList \.mem-item \.src,#extractList \.mem-item \.cat\{display:block\}/, '类别与来源各占一行');
-  assert.match(html, /\.ex-check \.ex-txt\{min-width:0;flex:1\}/, '文本侧 min-width:0 可收缩（三档不溢出）');
+  assert.match(pageCss, /\.mem-item \.cat\{[^}]*font-size:var\(--text-xs\)[^}]*color:var\(--color-brand-ink\)/, '类别用品牌色小字，和来源区分');
+  assert.match(pageCss, /#extractList \.mem-item \.src,#extractList \.mem-item \.cat\{display:block\}/, '类别与来源各占一行');
+  assert.match(pageCss, /\.ex-check \.ex-txt\{min-width:0;flex:1\}/, '文本侧 min-width:0 可收缩（三档不溢出）');
 });

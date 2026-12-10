@@ -161,7 +161,7 @@ test('KG-04 前端接线：tomorrow.html 引入 relation-label-ui.js 并接上�
   assert.match(html, /RelationLabelUI\.clampLabel\(labelRaw\)/);
   assert.match(html, /remoteRelEdit\(p, nm,[^;]*editTier, lb, sec\)/);
   const lines = html.split('\n').length;
-  assert.ok(lines <= 13634, 'tomorrow.html 行数门 ≤13634，实际 ' + lines);
+  assert.ok(lines <= 11200, 'tomorrow.html 行数门 ≤11200（E1 瘦身后新门限），实际 ' + lines);
 });
 
 // ---------- L2 关系时效/双时态（2026-12-09）：muse/persons 契约 + 前端展示 ----------
