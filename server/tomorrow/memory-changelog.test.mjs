@@ -1,0 +1,42 @@
+// E3 记忆完整变更记录（2026-12-11，对齐 Today fullChangeLog）：从已有痕迹派生，删除只记「删了一条」不留原文。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createMemoryStore } from './memory.js';
+import { memoryChangeLogFor } from './application/memoryTopics.js';
+import { GET } from '../../app/api/tomorrow/memory/changelog/route.js';
+
+test('新记 / 改 / 过时 / 恢复 / 归类 / 删除都在记录里，按时间新→旧；删除不留原文', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'memlog-'));
+  let t = Date.parse('2026-12-10T02:00:00Z');
+  const store = createMemoryStore({ filePath: path.join(dir, 'memory.json'), now: () => (t += 1000), fts: false });
+  const a = store.save('u1', { text: '在字节做产品', scope: 'global', certainty: 'stated' });
+  const factA = a.fact || store.list({ actor: 'u1', scope: 'global' }).items[0];
+  const b = store.save('u1', { text: '女儿叫小满', scope: 'global', certainty: 'stated' });
+  const factB = b.fact || store.list({ actor: 'u1', scope: 'global' }).items.find((f) => f.text === '女儿叫小满');
+  store.supersedeByStatement('u1', [{ factId: factA.factId, reason: '跳槽到网易' }], { text: '我跳槽到网易了', at: t += 1000 });
+  store.restoreSuperseded('u1', factA.factId);
+  store.labelTopics('u1', [{ factId: factB.factId, topic: '家人朋友' }]);
+  const rm = store.removeForce('u1', factB.factId);
+  assert.equal(rm.ok, true);
+  const items = memoryChangeLogFor('u1', { store });
+  const kinds = items.map((x) => x.kind);
+  assert.ok(kinds.includes('create'));
+  assert.ok(kinds.includes('superseded'));
+  assert.ok(kinds.includes('restored'));
+  assert.ok(kinds.includes('deleted'));
+  const del = items.find((x) => x.kind === 'deleted');
+  assert.equal(del.text, null, '删除不留原文');
+  assert.ok(!JSON.stringify(items.filter((x) => x.factId === factB.factId)).includes('小满'), '删掉的那条的版本史也一起没了');
+  const times = items.map((x) => Date.parse(x.at));
+  assert.deepEqual(times, [...times].sort((p, q) => q - p));
+  assert.equal(items.find((x) => x.kind === 'superseded').why, '跳槽到网易');
+  assert.equal(store.changeLog('u2').items.length, 0, '看不到别人的');
+  const res = GET(new Request('http://x/api/tomorrow/memory/changelog?limit=2'), {}, { ownerSession: () => ({ ok: true, actor: 'u1', headers: {} }), log: (actor, o) => memoryChangeLogFor(actor, { store, ...o }) });
+  const body = await res.json();
+  assert.equal(body.object, 'memoryChangeLog');
+  assert.equal(body.items.length, 2);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

@@ -111,6 +111,7 @@
     "server/tomorrow/memory-changes.test.mjs",
     "server/tomorrow/memory-maturity.test.mjs",
     "server/tomorrow/chat-resume.test.mjs",
+    "server/tomorrow/memory-changelog.test.mjs",
     "scripts/eval/bench12.test.mjs",
     "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",

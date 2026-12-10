@@ -366,3 +366,10 @@ html.lite .qa-card.readonly .qc-opt.on{background:#e4e4e7;color:#52525b}
 .v4-mt-why{color:var(--ink-3,#777);font-size:12px}
 .v4-mt-group{margin:14px 0 2px;padding:0 2px;font-size:12px;font-weight:600;color:var(--ink-2,#555);letter-spacing:.02em}
 .v4-mt-group:first-child{margin-top:2px}
+/* 记忆完整变更记录（12-11） */
+.v4-memlog{margin:18px 0 8px;font-size:14px}
+.v4-memlog summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--ink-2,#555)}
+.v4-memlog summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.v4-memlog-list{margin:4px 0 0;padding-left:20px;line-height:1.7}
+.v4-memlog-at{color:var(--ink-3,#888);font-variant-numeric:tabular-nums}
+.v4-memlog-why{color:var(--ink-3,#888)}
