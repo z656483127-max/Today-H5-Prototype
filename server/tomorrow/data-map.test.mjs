@@ -8,8 +8,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../../', import.meta.url).pathname;
+// 跨平台：URL.pathname 在 Windows 上是 '/C:/...'，拼路径会变成 'C:\C:\...'（E 线 2026-12-10 修）。
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const DATA_MAP = {
   purged: ['tomorrow-state.json', 'calendar.json', 'routines.json', 'proactive-queue.json', 'push-subscriptions.json', 'voice-notes.json', 'video-frames.json',
     'automations.json', 'brake.json', 'capacity-log.json', 'delivery-states.json', 'engagement-quota.json', 'dynamics-state.json', 'extract-pending.json',
