@@ -28,6 +28,7 @@ function clip(s, n) {
   return t.length > n ? t.slice(0, n - 1) + '…' : t;
 }
 
+const goalMark = (f) => (f && f.goal === true ? '（他长期在追的目标）' : ''); // 记忆成熟度 #3
 function certMark(f) {
   return certaintyOf(f) === 'inferred' ? '（我猜）' : '';
 }
@@ -35,21 +36,21 @@ function certMark(f) {
 // 常驻「关于你」条目（身份/偏好/称呼/禁忌主题名）
 function aboutYouLine(f) {
   if (f.type === 'taboo') return '- 别再提：' + clip(f.theme || f.text, 20);
-  return '- ' + clip(f.text, 40) + freshnessMark(f); // 记忆时效：进行中的事说过太久 / 日子已过 → 标出来，别当现状
+  return '- ' + clip(f.text, 40) + goalMark(f) + freshnessMark(f); // 记忆时效：进行中的事说过太久 / 日子已过 → 标出来，别当现状
 }
 function agentLine(f) { return '- ' + clip(f.text, 40); }
 function toolsLine(f) { return '- ' + clip(f.text, 30); }
 
 // 索引行：- [主题|人物] 摘要 · 来源 · 日期 · 确定度标记
 function indexLine(f) {
-  const theme = (f.theme && f.theme !== 'global') ? f.theme : (f.domain || f.scope || '');
+  const theme = (f.theme && f.theme !== 'global') ? f.theme : (f.topic || f.domain || f.scope || '');
   const key = theme || '';
   const sum = clip(f.text, 24);
   const src = certaintyOf(f) === 'inferred' ? '我猜的' : (certaintyOf(f) === 'confirmed' ? '你确认的' : '你说的');
   const d = f.createdAt ? String(f.createdAt).slice(0, 10) : '';
   let line = '- ';
   if (key) line += '[' + clip(key, 12) + '] ';
-  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f) + freshnessMark(f);
+  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f) + goalMark(f) + freshnessMark(f);
   return clip(line, INDEX_LINE_MAX_CHARS);
 }
 

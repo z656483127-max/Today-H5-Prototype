@@ -16,6 +16,7 @@ import { createMessageStore } from '../messageStore.js';
 import { ensureSummary } from '../memory/summaryService.js';
 import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
+import { untopicedFacts } from '../memory/topics.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
 import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
@@ -210,6 +211,11 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   const steward = env.TOMORROW_MEMORY_STEWARD !== '0';
   const labelFacts = steward ? unlabeledFacts(store, actor, at) : [];
   const reviews = steward ? store.slotSupersedesToReview(actor, { limit: MAX_REVIEWS_PER_CALL }) : [];
+  // 记忆成熟度 #3：没归主题的条目顺带归类 + 判目标（TOMORROW_MEMORY_TOPICS=1，默认关）
+  let topicFacts = [];
+  if (steward && env.TOMORROW_MEMORY_TOPICS === '1') {
+    try { const snap = store.profileSnapshot(actor); topicFacts = snap.ok ? untopicedFacts(snap.state.facts.filter((f) => (f.subject || 'self') === 'self'), { now: at }) : []; } catch { topicFacts = []; }
+  }
   // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）
   const wantRelations = env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
   // 记忆整理第二层：说法不同、意思可能一样的几对（规则挑候选、模型判；判过「不是」的不再问）。TOMORROW_MEMORY_MERGE=0 关
@@ -229,14 +235,15 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   if (jobChangeSignal(text)) {
     try { (relations || createRelationStore()).markFormerColleagues(actor, { at }); } catch (_) { /* 失效写入失败不阻塞记忆维护 */ }
   }
-  if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length || mergePairs.length) {
+  if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length || mergePairs.length || topicFacts.length) {
     const recent = wantGloss ? glossContext(all, { ...own, ts: own.ts || new Date(at).toISOString() }) : [];
     out.calls++;
-    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, wantRelations, labelFacts, reviews, mergePairs }), json: true, temperature: 0, signal });
+    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, wantRelations, labelFacts, reviews, mergePairs, topicFacts }), json: true, temperature: 0, signal });
     if (reply && reply.mocked) return { ...out, skipped: 'model_not_enabled' };
     if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
     let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
-    const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env), mergePairs });
+    const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env), mergePairs, topicFacts });
+    if (parsed.topics.length) { const r = store.labelTopics(actor, parsed.topics); if (r.ok) out.topics = r.labeled.length; }
     if (parsed.merge.length) { const r = store.mergeChosen(actor, parsed.merge, { at }); if (r.ok) out.merged = r.merged.length; }
     if (parsed.labels.length) { const r = store.labelSensitivity(actor, parsed.labels); if (r.ok) out.labeled = r.labeled.length; }
     if (parsed.review.length) { const r = store.reviewSlotSupersedes(actor, parsed.review); if (r.ok) out.restored = r.restored; }

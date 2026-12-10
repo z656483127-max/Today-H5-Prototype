@@ -875,6 +875,35 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, factId };
       }, actor);
     },
+    // 任务联动（记忆成熟度 #2）：任务完成/取消 → 和它同一件事的计划类记忆失效（supersededBy='task'，可撤回）；
+    // 任务恢复（restore）→ 因这条任务失效的记忆复原。他改过的（version>1）也照样处理：任务结果是他自己的操作。
+    settleByTask(actor, { taskId, title, outcome = 'done', at, matches } = {}) {
+      if (!validActor(actor) || !taskId || typeof matches !== 'function') return { ok: true, settled: [] };
+      return transaction(s => {
+        const stamp = Number.isFinite(at) ? at : now();
+        const done = [];
+        for (const f of s.facts) {
+          if (f.actor !== actor || !active(f, stamp) || (f.type || 'fact') !== 'fact' || f.scope !== 'global' || (f.subject || 'self') !== 'self' || f.certainty === 'denied') continue;
+          if (!matches(f.text)) continue;
+          f.expiresAt = stamp; f.supersededBy = 'task';
+          f.supersededNote = { text: String(outcome === 'cancelled' ? '任务「' + String(title || '').slice(0, 40) + '」取消了' : '任务「' + String(title || '').slice(0, 40) + '」已完成'), at: stamp, reason: outcome === 'cancelled' ? 'task_cancelled' : 'task_done', taskId: String(taskId) };
+          done.push(f.factId);
+        }
+        return { ok: true, settled: done };
+      }, actor);
+    },
+    unsettleByTask(actor, { taskId } = {}) {
+      if (!validActor(actor) || !taskId) return { ok: true, restored: [] };
+      return transaction(s => {
+        const back = [];
+        for (const f of s.facts) {
+          if (f.actor !== actor || f.supersededBy !== 'task' || !f.supersededNote || f.supersededNote.taskId !== String(taskId)) continue;
+          f.expiresAt = null; delete f.supersededBy; f.restoredNote = { at: now(), from: f.supersededNote }; delete f.supersededNote;
+          back.push(f.factId);
+        }
+        return { ok: true, restored: back };
+      }, actor);
+    },
     // 记忆整理第二层（模型判的）：same=true → 留 keep、drop 失效（同 mergeDuplicates 口径，可撤回，他改过的不动）；
     // same=false → 两条互记 notSameAs，下次不再拿去问。
     mergeChosen(actor, decisions, { at } = {}) {
@@ -905,7 +934,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       try {
         const t = now();
-        const items = read().facts.filter(f => f.actor === actor && (f.supersededBy === 'statement' || f.supersededBy === 'merge') && f.expiresAt != null && f.expiresAt <= t)
+        const items = read().facts.filter(f => f.actor === actor && (f.supersededBy === 'statement' || f.supersededBy === 'merge' || f.supersededBy === 'task') && f.expiresAt != null && f.expiresAt <= t)
           .sort((x, y) => y.expiresAt - x.expiresAt).slice(0, limit)
           .map(f => ({ factId: f.factId, text: f.text, version: f.version, supersededAt: f.expiresAt, by: f.supersededNote || null }));
         return { ok: true, items };
@@ -916,13 +945,27 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       if (!validActor(actor)) return fail('invalid_input', 'actor required');
       return transaction(s => {
         const f = s.facts.find(x => x.factId === factId && x.actor === actor);
-        if (!f || (f.supersededBy !== 'statement' && f.supersededBy !== 'merge')) return fail('not_found', 'fact not found');
+        if (!f || (f.supersededBy !== 'statement' && f.supersededBy !== 'merge' && f.supersededBy !== 'task')) return fail('not_found', 'fact not found');
         f.expiresAt = null; delete f.supersededBy; f.restoredNote = { at: now(), from: f.supersededNote || null }; delete f.supersededNote;
         return { ok: true, factId };
       }, actor);
     },
     // P1 记忆管家（cc 2026-12-08）：模型给条目标的敏感类别（normal/health/finance/identity/others/intimate）。
     // 只是标签：不改正文、不升版本、不影响画像依据指纹；已标过的不覆盖（用户改了正文会是新条目/新版本，见 save）。
+    // 记忆成熟度 #3：主题 + 目标标签（不改作用域/可见性）；正文改过会被重新归类（topicText 对不上）
+    labelTopics(actor, items) {
+      if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, labeled: [] };
+      return transaction(s => {
+        const done = [];
+        for (const it of items) {
+          const f = s.facts.find(x => x.factId === it.factId && x.actor === actor);
+          if (!f || typeof it.topic !== 'string') continue;
+          f.topic = it.topic; f.goal = it.goal === true; f.topicText = f.text; f.topicAt = now();
+          done.push(f.factId);
+        }
+        return { ok: true, labeled: done };
+      }, actor);
+    },
     labelSensitivity(actor, items) {
       if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, labeled: [] };
       return transaction(s => {

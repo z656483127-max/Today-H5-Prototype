@@ -8,6 +8,8 @@ import { runOne } from '../taskWorker.js';
 import { dueOf } from '../dueTime.js';
 import { businessDayKey } from '../businessDay.js';
 import { resolveRelativeDays } from '../relativeDayNote.js';
+import { createMemoryStore } from '../memory.js';
+import { taskMatchesFact } from '../memory/taskLink.js';
 
 export function listTasks(actor, limit) {
   return storeForOwner(actor).tasks.list({ limit }).map(projectTask);
@@ -43,7 +45,21 @@ export async function changeTaskDisposition(actor, taskId, action, options = {})
     const message = code === 'demo.version_conflict' ? '任务在别处变过，已读回最新版本，请再试一次' : (r.error || '失败');
     return { status: r.status, body: errorBody(code, message) };
   }
+  if (!r.unchanged) linkTaskMemory(actor, r.task || store.tasks.get(taskId), action);
   return { status: 200, body: { object: 'task', task: projectTask(r.task), unchanged: r.unchanged, action } };
+}
+
+// 记忆成熟度 #2：任务完成/取消 → 同一件事的计划类记忆失效（可撤回）；恢复任务 → 复原。开关 TOMORROW_MEMORY_TASK_LINK=1（默认关）。
+// 记忆写失败不影响任务处置结果。
+export function linkTaskMemory(actor, task, action, { env = process.env, memory = null } = {}) {
+  if (env.TOMORROW_MEMORY_TASK_LINK !== '1' || !task || !task.id) return null;
+  try {
+    const mem = memory || createMemoryStore();
+    if (action === 'restore') return mem.unsettleByTask(actor, { taskId: task.id });
+    if (action !== 'complete' && action !== 'cancel') return null;
+    const title = String(task.title || task.name || '');
+    return mem.settleByTask(actor, { taskId: task.id, title, outcome: action === 'cancel' ? 'cancelled' : 'done', matches: (text) => taskMatchesFact(title, text) });
+  } catch { return null; }
 }
 
 // DSH 任务单 ③（2026-12-06）：任务页「改时间」。dueAt 更新走版本 CAS（expectedVersion），陈旧版本 409，绝不盲写。
