@@ -8,6 +8,8 @@ import { listEventsFor } from '../discovery/eventReader.js';
 import { createRelationStore } from '../relationGraph.js';
 import { personNodesFromEdges } from '../memory/relationExtract.js';
 import { getPersona } from '../persona.js';
+import { replyStyleOf, replyStyleText } from '../replyStyle.js';
+import { defaultFeedbackStore } from '../feedback.js';
 import { prepareReply } from './reply.js';
 import { modelNowText } from '../businessDay.js';
 import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
@@ -42,11 +44,21 @@ function readAgentPersonaName(actor) {
 // P0-1 接线：用户选的 4 档 style（persona 域，已落库）读入 reply 动态段。
 // 读失败/无记录/空值 → null（reply 侧 personaStyleSegment fail-closed 不注入），风格读取不影响其他链路段。
 function readOwnerPersonaStyle(actor) {
+  let persona = null;
   try {
     const p = getPersona(storeForOwner(actor), actor);
-    if (p && p.ok && p.persona && typeof p.persona.style === 'string' && p.persona.style) return p.persona.style;
+    if (p && p.ok && p.persona && typeof p.persona.style === 'string' && p.persona.style) persona = p.persona.style;
   } catch (_) { /* 人格读取失败只影响风格段，退回不注入 */ }
-  return null;
+  return persona;
+}
+
+// 反馈学习层第三步：从他的「有帮助/不对（太啰嗦…）」和他直接说的「太长了/详细点」学说话口味；没信号 = 空串（注入逐字不变）
+function readLearnedStyle(actor) {
+  try {
+    const fb = defaultFeedbackStore().listFeedback({ actor });
+    const said = createMessageStore().userEpisodes({ actor, limit: 300 });
+    return replyStyleText(replyStyleOf(fb, said));
+  } catch (_) { return ''; }
 }
 
 // 内容检索的停用二元组：问句骨架词，单靠它们重合不算相关
@@ -264,6 +276,7 @@ export function delegateStatement(text) {
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
   const memory = replay ? null : loadOwnerMemories(actor, text);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
+  const learnedStyle = replay ? '' : readLearnedStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
   const taskContext = replay ? null : loadOwnerTaskContext(actor);
   const episodes = replay ? { text: null, partial: false } : loadOwnerEpisodes(actor, conversationId, text);
@@ -278,5 +291,5 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   try { agentTaskContext = agentSvc ? agentSvc.contextText() : ''; } catch { agentTaskContext = ''; }
   const agentTools = !!agentSvc && (delegateStatement(text) || !!agentTaskContext);
   const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
-  return prepareReply({ memoryTools, agentTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  return prepareReply({ memoryTools, agentTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

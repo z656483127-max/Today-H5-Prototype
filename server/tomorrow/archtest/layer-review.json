@@ -1494,7 +1494,7 @@
     "file": "server/tomorrow/memory/maintenance.js",
     "layer": "shared-contract",
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
-    "evidenceLine": 10,
+    "evidenceLine": 11,
     "evidence": "const MAX_RECENT = 8;"
   },
   {
@@ -1860,5 +1860,19 @@
     "responsibility": "// L3 统一质检层出口：登记表 / 单次核对 / 每轮摘要 三个出口聚合，供 application 与离线评测共用。",
     "evidenceLine": 8,
     "evidence": "export {"
+  },
+  {
+    "file": "server/tomorrow/replyStyle.js",
+    "layer": 3,
+    "responsibility": "回复风格口味：从「有帮助/不对」原因与他直接说的「太长了/详细点」得出说话提示（≥2 次才出），只调说法",
+    "evidenceLine": 13,
+    "evidence": "export function replyStyleOf(feedbacks = [], userTexts = [], { now = Date.now(), windowDays = STYLE_WINDOW_DAYS } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/mergeCandidates.js",
+    "layer": "shared-contract",
+    "responsibility": "记忆整理第二层：挑出说法不同、可能同义的记忆对（判过不是的不再问），拼进记忆维护调用让模型判同一件事与否，解析结果",
+    "evidenceLine": 10,
+    "evidence": "export function mergeCandidates(facts, { lo = 0.3, hi = 0.6, max = MERGE_PAIRS_PER_CALL } = {}) {"
   }
 ]

@@ -5,6 +5,7 @@ import { candidatePipelineEnabled } from '../candidatePipeline.js';
 // L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
 import { complete } from '../judge/modelAccess.js';
 import { createMemoryStore } from '../memory.js';
+import { mergeCandidates } from '../memory/mergeCandidates.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated, outdatedMaxOf } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
 import { maintenancePrompt, parseMaintenance } from '../memory/maintenance.js';
@@ -17,7 +18,7 @@ import { roleComplete, roleConfig } from '../judge/roleModel.js';
 import { MAX_LABELS_PER_CALL, MAX_REVIEWS_PER_CALL } from '../memory/steward.js';
 // 调度内核（AGENT-ROLES §6.3）：每轮后的记忆作业都经 runJob 进入——同一人记忆车道串行（维护 → 画像不并发写），统一开关/预算/超时/审计
 import { runJob } from '../kernel/scheduler.js';
-import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE } from '../memory/autoCommit.js';
+import { autoCommitEnabled, splitForCommit, noRecordTurn, AUTO_COMMIT_SOURCE, ONE_OFF_REQUEST } from '../memory/autoCommit.js';
 
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
@@ -211,7 +212,16 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   const reviews = steward ? store.slotSupersedesToReview(actor, { limit: MAX_REVIEWS_PER_CALL }) : [];
   // B3 图谱自动生长：提到身边的人才在同一次调用里顺带抽关系（TOMORROW_RELATION_EXTRACT=1，默认关）
   const wantRelations = env.TOMORROW_RELATION_EXTRACT === '1' && mentionsPerson(text);
-  const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0 };
+  // 记忆整理第二层：说法不同、意思可能一样的几对（规则挑候选、模型判；判过「不是」的不再问）。TOMORROW_MEMORY_MERGE=0 关
+  let mergePairs = [];
+  if (steward && env.TOMORROW_MEMORY_MERGE !== '0') {
+    try {
+      const own = store.list({ actor, scope: 'global' });
+      const pool = own && own.ok ? own.items.filter((f) => (f.type || 'fact') === 'fact' && (f.subject || 'self') === 'self' && f.certainty !== 'denied') : [];
+      mergePairs = mergeCandidates(pool);
+    } catch { mergePairs = []; }
+  }
+  const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0, merged: 0 };
   // L2 关系时效：跳槽/离职信号 → 旧「同事」边转 ended（前同事）。与模型是否抽到关系无关——
   // 「我跳槽到网易了」本身不提人名，但仍要写旧同事关系的失效（这条是模型维护入口的兜底，规则入口见 extractStore）。
   // 不跟 TOMORROW_RELATION_EXTRACT 同闸是有意的：失效只让旧数据更准（开关开过时写下的同事边，关掉后也该能转前同事），
@@ -219,14 +229,15 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   if (jobChangeSignal(text)) {
     try { (relations || createRelationStore()).markFormerColleagues(actor, { at }); } catch (_) { /* 失效写入失败不阻塞记忆维护 */ }
   }
-  if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length) {
+  if (wantOutdated || wantGloss || wantRelations || labelFacts.length || reviews.length || mergePairs.length) {
     const recent = wantGloss ? glossContext(all, { ...own, ts: own.ts || new Date(at).toISOString() }) : [];
     out.calls++;
-    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, wantRelations, labelFacts, reviews }), json: true, temperature: 0, signal });
+    const reply = await transport({ messages: maintenancePrompt({ facts, recent, text, wantOutdated, wantGloss, wantRelations, labelFacts, reviews, mergePairs }), json: true, temperature: 0, signal });
     if (reply && reply.mocked) return { ...out, skipped: 'model_not_enabled' };
     if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
     let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
-    const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env) });
+    const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env), mergePairs });
+    if (parsed.merge.length) { const r = store.mergeChosen(actor, parsed.merge, { at }); if (r.ok) out.merged = r.merged.length; }
     if (parsed.labels.length) { const r = store.labelSensitivity(actor, parsed.labels); if (r.ok) out.labeled = r.labeled.length; }
     if (parsed.review.length) { const r = store.reviewSlotSupersedes(actor, parsed.review); if (r.ok) out.restored = r.restored; }
     if (wantOutdated && parsed.outdated.length) {
@@ -320,6 +331,8 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的当场记、回执「记忆已更新」；推断/禁忌/问句仍进待确认
       const { commit, pending } = autoCommit ? (noRecordTurn(text) ? { commit: [], pending: [] } : splitForCommit(fresh, text)) : { commit: [], pending: fresh };
       const committed = commit.length ? commitStated(actor, commit) : [];
+      // 记忆整理：刚写进来的和旧条目说的是同一件事 → 合并成一条（确定性、零模型调用；失效不删除，记忆页可撤回）
+      if (committed.length && process.env.TOMORROW_MEMORY_MERGE !== '0') { try { createMemoryStore().mergeDuplicates(actor, { oneOff: ONE_OFF_REQUEST }); } catch { /* 整理失败不影响写入 */ } }
       if (pending.length) {
         const saved = addPending(actor, pending, { originText: text });
         if (!saved.ok) console.warn('[chat] extract queue unavailable:', saved.code);

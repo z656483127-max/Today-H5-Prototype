@@ -1109,6 +1109,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_MERGE",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "记忆整理（cc 2026-12-10）：自动记忆写入后，同一件事的几条合并成信息最全的一条、误记的一次性请求/任务进度失效（都是失效不删除，记忆页「已过时」可撤回；确定性规则、零模型调用）。='0' 关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_OUTDATED_MAX",
       "category": "tuning",
       "default": null,

@@ -57,11 +57,15 @@ export function noRecordTurn(originText = '') { return NO_COMMIT_TURN.test(Strin
 // 按口径分两堆：commit 直写，pending 照旧进待确认
 // 「提醒我…」模板抽出的是任务，不是记忆：直写模式下既不直写也不进待确认（任务那边已经建了；12-10 演示数据抓到待确认里出现「明天下午三点给客户发方案」）
 const isReminderTemplate = (f) => /模板「提醒我」/u.test(String(f && f.source || ''));
+// 12-10 记忆整理实测：「用户需要做一份 PPT」「用户想要一个可视化页面」「用户对调研有需求」「用户已完成报销任务」
+// 这类是他让助手做的一次性的事 / 任务进度，不是关于他的长期事实——任务页、文件那边已经有了，记忆里不留（也不进待确认）
+export const ONE_OFF_REQUEST = /^用户(?:需要|想要|要|想|让|请|要求)(?:你|我|助手)?(?:帮(?:他|忙)?)?(?:制作|做|生成|写|出|整理|调研|对比|查|列|规划|准备)?(?:一份|一个|一张|个|份|张)?[^，。]{0,16}(?:PPT|ppt|文档|表格|Excel|PDF|pdf|页面|网页|报告|清单|攻略|对比|调研)|有[^，。]{0,8}(?:调研|查询|对比)需求|已(?:经)?完成[^，。]{0,10}任务|^用户(?:让|请|要求)(?:我|你|助手)/u;
 export function splitForCommit(facts, originText = '') {
   const commit = [];
   const pending = [];
   for (const f of Array.isArray(facts) ? facts : []) {
     if (isReminderTemplate(f)) continue;
+    if (ONE_OFF_REQUEST.test(String(f && f.text || ''))) continue;
     (autoCommitEligible(f, originText) ? commit : pending).push(f);
   }
   return { commit, pending };
