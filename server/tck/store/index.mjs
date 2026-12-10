@@ -5,6 +5,7 @@
 //   - 每日次数上限 TCK_DAILY_LIMIT：同一 owner 同一本地日的新生成数达到上限 → {ok:false, status:429}；
 //     同 owner 同 hash 重复保存 = 去重命中（created:false，不重复计次）；
 //   - 越权读 403（hash 存在但归属他人）、不存在 404。
+//   - 往期读口 batches({ownerId, limit, cursor})：按 (dayKey, slot) 分组成期、最近 N 批 + keyset 游标（cc 往期简报，2026-12-10）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { withFileLock } from '../../tomorrow/fileLock.js';
@@ -19,6 +20,28 @@ export const MAX_RUNS_PER_OWNER = 30;
 export const MAX_PINS_PER_OWNER = 3;
 export const PAUSE_AFTER_IDLE_DAYS = 3;
 export const RETENTION_DAYS = 30; // 卡片记录保留期：超期记录与不再被引用的包文件在保存时顺手清理（常驻主题、运行留痕另有口径）
+export const DEFAULT_BATCH_LIMIT = 7;  // 往期简报默认取最近 7 批（一周的量）
+export const MAX_BATCH_LIMIT = 50;     // 一次最多 50 批（超过按 50，响应里的 limit 是实际生效值）
+export const BATCH_SLOTS = Object.freeze(['morning', 'evening']);
+const SLOT_RANK = Object.freeze({ evening: 2, morning: 1 });
+
+// 往期简报游标（不透明）：只放 (dayKey, slot, at) 三个键，按批时间做 keyset 分页；
+// 不用序号/偏移——新批次插进来也不会重复或漏读（用户只往下翻）。
+export function encodeBatchCursor({ dayKey, slot = null, at } = {}) {
+  return Buffer.from(JSON.stringify({ d: dayKey, s: slot, t: at }), 'utf8').toString('base64url');
+}
+export function decodeBatchCursor(cursor) {
+  if (typeof cursor !== 'string' || !cursor || cursor.length > 400) return null;
+  let raw;
+  try { raw = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); } catch { return null; }
+  if (!raw || typeof raw.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.d)) return null;
+  if (!(raw.s === null || BATCH_SLOTS.includes(raw.s))) return null;
+  const t = Date.parse(raw.t);
+  if (!Number.isFinite(t)) return null;
+  return { dayKey: raw.d, slot: raw.s, at: new Date(t).toISOString() };
+}
+const slotOfRecord = (r) => (BATCH_SLOTS.includes(r?.meta?.slot) ? r.meta.slot : null);
+const slotRank = (slot) => SLOT_RANK[slot] ?? 0;
 
 export function defaultTckDir(env = process.env) {
   return path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tck');
@@ -175,6 +198,78 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       const hidden = today.filter((r) => HIDDEN_FEEDBACK.has(r.feedback?.action))
         .map((r) => ({ hash: r.hash, title: r.title, action: r.feedback.action, at: r.feedback.at }));
       return { ok: true, dayKey: key, items, hidden, updatedAt: latest?.createdAt ?? rows[0]?.createdAt ?? null, slot: latest?.meta?.slot ?? null };
+    },
+
+    // 往期简报批次（cc 2026-12-10 C2「往期简报」读口）：最近 N 批，按 (dayKey, slot) 分组成期。
+    // 口径：
+    //   - 一期 = 同一 (dayKey, slot) 的某一批；同组里有多批（手动刷新/预生成后又页面生成）只取该组**最新一批**，
+    //     与今天页 list() 只展示最新一批同口径；无 batchId 的旧记录（批次字段之前）按同组归为一期（batchId:null）。
+    //   - 排序：批时间（该期最新一张的 createdAt）倒序；相同时刻按 dayKey 倒序，再 slot 晚→早（evening > morning > null）。
+    //   - cards 按生成顺序（createdAt 升序，同毫秒按写入顺序）；hidden=true 表示该卡当时被标「不想看/已处理」
+    //     （往期仍保留这条历史，页面可灰显或过滤）。
+    //   - current=true 表示这一期就是今天页现在展示的那批（dayKey = 今天且是今天最新一批）：页面往下翻时跳过它即不重复。
+    //   - 分页：limit 1..MAX_BATCH_LIMIT（>上限按上限），cursor 用上一页 nextCursor（keyset，新批次插入不重不漏）。
+    //   - 返回 {ok:true, items, total, limit, hasMore, nextCursor}；无数据 = items:[]（不是错误）。
+    batches({ ownerId, limit = DEFAULT_BATCH_LIMIT, cursor = null } = {}) {
+      validateOwner(ownerId);
+      const n = Number(limit);
+      if (!Number.isSafeInteger(n) || n < 1) return { ok: false, status: 400, code: 'tck.invalid_limit', message: 'limit 需为 1..' + MAX_BATCH_LIMIT + ' 的整数' };
+      const take = Math.min(n, MAX_BATCH_LIMIT);
+      let after = null;
+      if (cursor !== null && cursor !== undefined && cursor !== '') {
+        after = decodeBatchCursor(cursor);
+        if (!after) return { ok: false, status: 400, code: 'tck.invalid_cursor', message: 'cursor 不合法' };
+      }
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error', message: '卡片包索引不可读' }; }
+      const mine = [];
+      state.records.forEach((r, i) => { if (r && r.ownerId === ownerId && typeof r.dayKey === 'string' && r.dayKey) mine.push({ r, i }); });
+      const atOf = ({ r }) => { const t = Date.parse(r.createdAt); return Number.isFinite(t) ? t : 0; };
+      // 今天页现在展示的那批：今天最新一条的 batchId（与 list() 取 today.find(r => r.batchId) 同口径）
+      const todayKey = dayKey(nowMs());
+      let latestToday = null;
+      for (const e of mine) if (e.r.dayKey === todayKey && (!latestToday || atOf(e) > atOf(latestToday) || (atOf(e) === atOf(latestToday) && e.i > latestToday.i))) latestToday = e;
+      const currentBatchId = typeof latestToday?.r.batchId === 'string' ? latestToday.r.batchId : null;
+      // 1) 归组：(dayKey, slot)
+      const groups = new Map();
+      for (const e of mine) {
+        const key = e.r.dayKey + '\u0000' + (slotOfRecord(e.r) || '');
+        const g = groups.get(key);
+        if (g) g.push(e); else groups.set(key, [e]);
+      }
+      // 2) 每组建一期：取该组最新一条所属批次的全部卡
+      const rows = [];
+      for (const entries of groups.values()) {
+        let latest = entries[0];
+        for (const e of entries) if (atOf(e) > atOf(latest) || (atOf(e) === atOf(latest) && e.i > latest.i)) latest = e;
+        const batchId = typeof latest.r.batchId === 'string' ? latest.r.batchId : null;
+        const cards = entries
+          .filter((e) => (typeof e.r.batchId === 'string' ? e.r.batchId : null) === batchId)
+          .sort((a, b) => (atOf(a) - atOf(b)) || (a.i - b.i))
+          .map(({ r }) => ({ hash: r.hash, cardId: r.cardId ?? null, title: r.title ?? null, why: r.meta?.why ?? null,
+            kind: r.meta?.kind ?? null, createdAt: r.createdAt, hidden: HIDDEN_FEEDBACK.has(r.feedback?.action) }));
+        const slot = slotOfRecord(latest.r);
+        rows.push({ dayKey: latest.r.dayKey, slot, batchId, at: latest.r.createdAt, atMs: atOf(latest),
+          current: latest.r.dayKey === todayKey && (currentBatchId === null || batchId === currentBatchId),
+          count: cards.length, cards });
+      }
+      // 3) 倒序 + keyset 游标取下一页
+      rows.sort((a, b) => (b.atMs - a.atMs) || (a.dayKey < b.dayKey ? 1 : a.dayKey > b.dayKey ? -1 : 0) || (slotRank(b.slot) - slotRank(a.slot)));
+      const total = rows.length;
+      const afterMs = after ? Date.parse(after.at) : 0;
+      const afterRank = after ? slotRank(after.slot) : 0;
+      const rest = after
+        ? rows.filter((b) => b.atMs < afterMs || (b.atMs === afterMs && (b.dayKey < after.dayKey || (b.dayKey === after.dayKey && slotRank(b.slot) < afterRank))))
+        : rows;
+      const page = rest.slice(0, take);
+      const hasMore = rest.length > page.length;
+      const last = page[page.length - 1];
+      return {
+        ok: true,
+        items: page.map(({ atMs, ...row }) => row),
+        total, limit: take, hasMore,
+        nextCursor: hasMore && last ? encodeBatchCursor({ dayKey: last.dayKey, slot: last.slot, at: last.at }) : null,
+      };
     },
 
     // 卡片反馈（管理刀 → 回喂判断刀）：本人才可反馈；dismiss/done 后今天页隐藏、后续选题回避该事。
