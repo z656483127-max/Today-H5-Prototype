@@ -1,12 +1,12 @@
 # Deployment flags
 
-> 2026-12-10 全家桶开关登记（cc 复审 P0）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **30→33 键**，
+> 2026-12-10 全家桶开关登记（cc 复审 P0）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **30→34 键**，
 > 新增 `TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS`（内测均 1；
 > `TOMORROW_ASR_ENABLED` / `TOMORROW_TTS_ENABLED` 已于 2026-12-09 batch-1 受管，本批只做键数/文档对齐）。
-> 完整键值见 §「受管清单 33 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
+> 完整键值见 §「受管清单 34 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
 > 全家桶三项的开关语义/默认值/回滚见 §「全家桶部署开关（2026-12-10）」。
 
-> 2026-12-09 清单受管化：16 键 → **33 键**（演进 16→25→28→29→30→33）。新增 = batch-1 的 9 键
+> 2026-12-09 清单受管化：16 键 → **34 键**（演进 16→25→28→29→30→33）。新增 = batch-1 的 9 键
 > （`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
 > `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
 > `REAL_OBSERVATION_ENABLED`）+ `TOMORROW_MEMORY_AUTO_COMMIT` / `TCK_SOURCE_SEASON` + 2026-12-10 全家桶 3 键。
@@ -53,7 +53,7 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
 部署路径等仍由 `.env.local`/部署变量提供。
 
-**清单当前 33 键（16 键基线 + 17 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+**清单当前 34 键（16 键基线 + 17 键新增）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
 8 个「清单外线上已开」feature-flag（②）：`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
 `TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
 `TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`（此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
@@ -79,11 +79,11 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 清单里保留 =1 是内测口径，不得当作生产默认。
 
 **审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
-（`overall=PASS` / 进程 env 33 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+（`overall=PASS` / 进程 env 34 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
 `deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
 （只读 PEB，可指定任意键；不落盘、不打印密钥）。
 
-## 受管清单 33 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
+## 受管清单 34 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
 
 > 键序 = 清单 `switches` 定义序；值 = 内测口径。改清单（键数/键名/值）必须同步：本表、
 > `docs/plan/内测开关值-20261207.md` §1、部署单 ⑥ 6.1 表、`scripts/ops/runtime-switches-defaults.test.mjs`
@@ -123,13 +123,14 @@ TCK_SOURCE_SEASON=1
 TOMORROW_DS_FILES=1
 TOMORROW_OCR_ENABLED=1
 TOMORROW_SUITE_WEB_TOOLS=1
+TOMORROW_TASK_OFFICIAL_FETCH=1
 ```
 
 ## 全家桶部署开关（2026-12-10）
 
 **范围（cc 复审 P0，`docs/plan/DSH-全局平衡与测试清单-20261210.md` §7「部署开关」⚠ 行）**：5 个 DeepSeek 全家桶开关
 ——`TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS` / `TOMORROW_ASR_ENABLED` /
-`TOMORROW_TTS_ENABLED`。实测盘点：ASR/TTS 已在 2026-12-09 batch-1 受管（清单第 24、25 位），本批补前三键（30→33 键）。
+`TOMORROW_TTS_ENABLED`。实测盘点：ASR/TTS 已在 2026-12-09 batch-1 受管（清单第 24、25 位），本批补前三键（30→34 键）。
 
 **两种判定口径（最容易踩的坑，测试已锁）**：
 
