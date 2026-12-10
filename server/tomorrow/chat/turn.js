@@ -71,6 +71,8 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const seq = user.item.seq;
   const read = store.list({
     ...scope, cursor: seq > 1 ? seq + ':' + seq : undefined, limit: MESSAGE_PAGE_LIMIT, missing: [assistantId], includeTaskTurns: process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT === '1',
+    // ② 多轮回传：联网轮次的 server_tool_calls（含 signature/kind）只在服务端历史装配时读取，客户端读面仍剥离。
+    includeServerTools: true,
   });
   if (!read.ok) return fail(read.code, read.message, 503);
   // S1 上下文扩容（cc 2026-12-07，对标 Today：整段会话进窗口）：此前每轮只取最近 11 条，其余压成前情摘要。
@@ -85,7 +87,7 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   let tail = read;
   let collected = items.reduce((n, it) => n + String(it.text || '').length, 0);
   for (let pages = 1; tail.hasMore && tail.nextCursor && collected < cap && pages < 400; pages++) {
-    const more = store.list({ ...scope, cursor: tail.nextCursor, limit: MESSAGE_PAGE_LIMIT });
+    const more = store.list({ ...scope, cursor: tail.nextCursor, limit: MESSAGE_PAGE_LIMIT, includeServerTools: true });
     if (!more.ok) break;
     items.push(...more.items);
     collected += more.items.reduce((n, it) => n + String(it.text || '').length, 0);
@@ -110,7 +112,12 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
   const answered = new Set(all.filter((it, i) => it.role === 'user' && all[i + 1] && all[i + 1].role === 'assistant').map((it) => it.id));
   const UNANSWERED = '〔这句当时没回上（系统出错），已经过去了；他没再提就别补着办，也别说办了〕';
   const history = ordered.map((item) => ({ role: item.role,
-    content: dayTag(item, nowMs) + noteOf(item) + (item.role === 'user' && !answered.has(item.id) && isTaskOp(item.text) ? UNANSWERED : '') }));
+    content: dayTag(item, nowMs) + noteOf(item) + (item.role === 'user' && !answered.has(item.id) && isTaskOp(item.text) ? UNANSWERED : ''),
+    // ② 官方联网工具多轮（文档「多轮对话」）：带 kind/signature 的调用块随助手消息原样回传——
+    //    阅读链接的网页正文只在 signature 里，不回传就拼不回上下文；搜索结果/思考不会进上下文，只保留正文。
+    ...(item.role === 'assistant' && Array.isArray(item.serverToolCalls) && item.serverToolCalls.length
+      ? { server_tool_calls: item.serverToolCalls }
+      : {}) }));
   history.push({ role: 'user', content: text });
   // M1 对话压缩：放不进窗口的旧轮压成「前情」摘要（读失败只少一段前情，不阻断对话）
   let earlier = null;
@@ -136,8 +143,14 @@ export function openChatTurn({ actor, conversationId = MAIN_CONVERSATION, turnId
       return generateReply({ actor, reply, signal, dispatch, emit, onUsage: (usage) => countTokens(actor, reply.model, usage) });
     },
     emotion() { return deriveEmotion({ actor, text: text.trim() }); },
-    saveReply(text, mode) {
-      return store.append({ ...scope, id: assistantId, role: 'assistant', text, mode });
+    saveReply(text, mode, meta = null) {
+      // ② 联网轮次的调用块/引用随回复持久化（多轮由 history 原样回传 signature；引用供刷新后展示）。
+      //    大小/形状归一在 lib/llm.js 生成回复时已做（suiteCallsPersistable / suiteCitationsPersistable）；
+      //    这里只做数组守卫，附加字段异常不把已生成的回复判失败。
+      const serverToolCalls = meta && Array.isArray(meta.serverToolCalls) && meta.serverToolCalls.length ? meta.serverToolCalls : null;
+      const citations = meta && Array.isArray(meta.citations) && meta.citations.length ? meta.citations : null;
+      return store.append({ ...scope, id: assistantId, role: 'assistant', text, mode,
+        ...(serverToolCalls ? { serverToolCalls } : {}), ...(citations ? { citations } : {}) });
     },
     // PF-05：断流持久标记（刷新/换设备后仍能提示）；同 turnId 重试成功时清掉旧标记。
     markInterrupted(interrupted) {

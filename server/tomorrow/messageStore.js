@@ -37,7 +37,22 @@ function validMessage(item) {
     && (item.interrupted === undefined || typeof item.interrupted === 'boolean')
     // 12-10「这次聊天不记」：他开了无痕的那几句——照常显示在对话里，但不进记忆、日记、情景检索、卡片素材
     && (item.private === undefined || (item.private === true && item.role === 'user'))
+    // ② 官方联网工具轮次（2026-12-10）：server_tool_calls 原样随助手消息持久化（signature/kind 是多轮回传的唯一载体）；
+    //    citations 供刷新后仍能显示「参考来源」。两条都只允许出现在 assistant 消息上，且各有大小上限。
+    && (item.serverToolCalls === undefined || (item.role === 'assistant' && validServerToolCalls(item.serverToolCalls)))
+    && (item.citations === undefined || (item.role === 'assistant' && validCitationList(item.citations)))
     && (item.interruptedAt === undefined || (typeof item.interruptedAt === 'string' && Number.isFinite(Date.parse(item.interruptedAt))));
+}
+const SERVER_TOOL_CALLS_MAX = 262144;
+const CITATIONS_MAX = 131072;
+function validServerToolCalls(value) {
+  if (!Array.isArray(value) || value.length > 64) return false;
+  try { return JSON.stringify(value).length <= SERVER_TOOL_CALLS_MAX; } catch { return false; }
+}
+function validCitationList(value) {
+  if (!Array.isArray(value) || value.length > 32) return false;
+  if (!value.every((c) => c && typeof c.url === 'string' && /^https?:\/\//i.test(c.url))) return false;
+  try { return JSON.stringify(value).length <= CITATIONS_MAX; } catch { return false; }
 }
 
 function readState(filePath) {
@@ -77,16 +92,19 @@ function conversationOf(state, actor, conversationId) {
   return state.conversations.find((row) => row.actor === actor && row.conversationId === conversationId);
 }
 
-function project(item, seq) {
-  const { gloss, ...rest } = item; // 检索注只供情景记忆索引，不下发客户端
-  return { ...rest, seq };
+function project(item, seq, { includeServerTools = false } = {}) {
+  // 检索注只供情景记忆索引，不下发客户端；server_tool_calls 含 signature，默认只在服务端历史装配时取用
+  // （GET /api/tomorrow/messages 之类客户端读面默认剥离，避免把加密网页大块下发到浏览器；citations 照常下发）。
+  const { gloss, serverToolCalls, ...rest } = item;
+  return { ...rest, ...(includeServerTools && serverToolCalls !== undefined ? { serverToolCalls } : {}), seq };
 }
 
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
 export function createMessageStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
   return {
-    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv } = {}) {
-      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}) };
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations } = {}) {
+      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}),
+        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }) };
       if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) {
         return fail('messages.invalid_input', '消息字段不合法');
       }
@@ -200,7 +218,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       });
     },
 
-    list({ actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [], includeTaskTurns = false } = {}) {
+    list({ actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [], includeTaskTurns = false, includeServerTools = false } = {}) {
       if (!validActor(actor) || !validMessageKey(conversationId)
         || !Number.isSafeInteger(limit) || limit < 1 || limit > MESSAGE_PAGE_LIMIT
         || (cursor !== undefined && since !== undefined)
@@ -230,13 +248,13 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       }
       const start = since ?? Math.max(0, before - 1 - limit);
       const end = since === undefined ? before - 1 : Math.min(since + limit, highWatermark);
-      const page = items.slice(start, end).map((item, index) => project(item, start + index + 1));
+      const page = items.slice(start, end).map((item, index) => project(item, start + index + 1, { includeServerTools }));
       const recovered = [];
       const unresolvedIds = [];
       for (const id of new Set(missing)) {
         const index = items.findIndex((item) => item.id === id);
         if (index < 0) unresolvedIds.push(id);
-        else recovered.push(project(items[index], index + 1));
+        else recovered.push(project(items[index], index + 1, { includeServerTools }));
       }
       return {
         ok: true,

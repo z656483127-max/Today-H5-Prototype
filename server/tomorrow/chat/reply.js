@@ -1,4 +1,4 @@
-import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';
+import { complete, streamText, createPromptPrefixTracker, readCacheUsage, SUITE_MODEL } from '../../../lib/llm.js';
 import { systemPrompt, responseStrategy } from '../../../lib/prompts.js';
 import { TOOLS, MEMORY_TOOLS, AGENT_TOOLS, executeTool, isSideEffectTool } from '../../../lib/tools.js';
 import { modelStatus } from '../../ports/model.js';
@@ -17,6 +17,7 @@ import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
 import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement } from '../intentRouter.js';
 import { autoLookupPlan } from './lookupDispatch.js';
+import { suiteIntentFor, suiteGuidanceText, isStrongWebQuery } from './suiteIntent.js';
 
 // P0-1 人格 style 动态段（修复：用户选的 4 档 style 落库后从未进 prompt，四档行为零差异）。
 // 档位 = persona.js PERSONA_STYLES 冻结四档（温和/直接/幽默/默认），不扩档；未知档位返回空串（不注入）。
@@ -725,18 +726,34 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const baseToolset = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   const memoryToolset = memoryTools && !questions.length ? [...(baseToolset || []), ...MEMORY_TOOLS] : baseToolset;
   // 后台任务（AGENT-ROLES §9）：开关开着且这轮像要派活 / 有在跑的任务时（chat/context 判），额外给 agent_task_* 四个工具
-  const tools = agentTools && !questions.length ? [...(memoryToolset || []), ...AGENT_TOOLS] : memoryToolset;
+  const normalTools = agentTools && !questions.length ? [...(memoryToolset || []), ...AGENT_TOOLS] : memoryToolset;
+  /* ② 官方服务端联网工具轮次（2026-12-10）：用户这句话要联网/读链接时，本轮不传普通 function tools，
+     单独声明 deepseek_web_search / deepseek_read_url（服务端工具与普通 tools 不能混用）。
+     只在普通聊天意图、无澄清提问、非 replay 时生效；任务/文档/记忆等路由照旧走自己的工具链。
+     判定守在纯函数 suiteIntentFor 里（宁可漏判，不误判内部数据问题）。 */
+  const suiteProbe = (!replay && !questions.length && (!intent ||
+    (intent.ok !== false && intent.intent === 'chat' && intent.decision !== 'ask')))
+    ? suiteIntentFor(lastUser && lastUser.content, { model: SUITE_MODEL })
+    : null;
+  // 本轮也有后台派活能力时，规划/研究型请求（去哪/攻略/路线…）仍交给后台任务；只有链接或强时效事实词才优先官方联网。
+  const suite = suiteProbe && (!agentTools || suiteProbe.reason === 'url' || isStrongWebQuery(lastUser && lastUser.content))
+    ? suiteProbe
+    : null;
+  const tools = suite ? undefined : normalTools;
   // B3 交叉验证（mem-multi-020）：只给工具不给话，模型宁可说「你没说过」也不查 → 明确先查再下结论
   const searchGuide = memoryToolset && memoryToolset !== baseToolset ? '【查记忆】上面列的他以前说过的话只是摘选，不是全部——没列出来不等于他没说过。' +
     '回答要用到他以前说过的信息、而上面缺了一环时（几点、哪天、在哪、多少、谁），不要反问他、也不要说「你没说过 / 算不出来」，先调用 memory_search 查缺的那一环（换几种说法，如「上班 几点 开会」）；查过还没有，再照实说、再问他。' : '';
   if (searchGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + searchGuide : searchGuide;
   // 后台任务：在跑/最近的任务状态（本轮事实）+ 什么时候派 + 实时信息不得编造能力边界
-  const agentText = tools && tools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
+  const agentText = !suite && tools && tools !== memoryToolset ? [typeof agentTaskContext === 'string' ? agentTaskContext.trim() : '',
     '【派后台任务】要联网查资料、对比几家、读几个网页再整理的事，用 agent_task_create 派到后台（brief 写全，执行者看不到对话），派完说「派出去了，查完发到这里」；' +
     '他问进度用 agent_task_list；中途加要求用 agent_task_message；只有他明确说不要了才用 agent_task_stop。不要假装已经查到了结果。' +
     '【实时信息】天气、新闻、价格、航班、比分、政策这类实时信息，你手上没有最新数据：不要凭记忆答，也不要说「只能查某个地方/某类」这种编出来的能力限制（后台能联网查任意城市和网站）；' +
     '能查就调 agent_task_create 派后台，拿不准要不要查就先问一句「我可以派后台去查，要吗」。'].filter(Boolean).join('\n') : '';
   if (agentText) guidanceText = guidanceText ? guidanceText + '\n\n' + agentText : agentText;
+  // ② 官方联网轮次的引导：搜索/引用由服务端完成，正文不要手写来源、不要编链接（只进本轮提示副本）。
+  const suiteGuide = suiteGuidanceText(suite);
+  if (suiteGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + suiteGuide : suiteGuide;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
   // 12-10 交叉验证：历史里的下载卡标记会被模型照抄成假链接（实测 404）→ 给模型看的历史里换成一句说明，链接只由服务端发
   if (Array.isArray(history)) history = history.map((m) => (m && m.role === 'assistant' && typeof m.content === 'string' && ARTIFACT_MARK_RE.test(m.content)
@@ -804,7 +821,7 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
      只认明确查询词 + 外部时效主题（见 chat/lookupDispatch.js）；记忆/任务/日程等内部问题不派。
      开关：TOMORROW_AGENT_AUTO_DISPATCH=0 可关（默认开，只在后台任务本身开着时生效）。 */
   const canAutoDispatch = !!(toolContext && toolContext.agentTasks && typeof toolContext.agentTasks.create === 'function');
-  const autoDispatch = canAutoDispatch && agentText && !questions.length && !doneSaid && !changeSaid &&
+  const autoDispatch = canAutoDispatch && !suite && agentText && !questions.length && !doneSaid && !changeSaid &&
     intent?.intent === 'chat' && // 复合请求（查完顺便建提醒/写报告）仍交给模型按任务/文档路由处理，不抢占
     process.env.TOMORROW_AGENT_AUTO_DISPATCH !== '0'
     ? autoLookupPlan(lastUser && lastUser.content)
@@ -816,11 +833,73 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const earlierStats = earlierText ? { kept: earlier.kept || 0, omitted: earlier.omitted || 0,
     injected: String(context.messages?.[0]?.content || '').includes(earlierText) } : null;
   return { ...context, ...(earlierStats ? { memories: { ...context.memories, earlier: earlierStats } } : {}),
-    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}) };
+    model: rule ? { ...model, requestMode: 'rule' } : model, tools, questions, asks, toolContext, thinking, intent, agentIdle: agentIdleFrom(agentTaskContext), agentOn: !!agentText, ...(spokenDone ? { spokenDone } : {}), ...(remembered ? { remembered } : {}), ...(autoDispatch ? { autoDispatch } : {}), ...(suite ? { suite, fallbackTools: normalTools } : {}) };
+}
+
+// ② 官方服务端工具调用 → 既有事件（tool.started / tool.result，字段族与普通工具一致；suite:true 标记来源）。
+//   搜索：args={action:'search',queries}，结果预览「搜索到 N 条：标题…」；阅读：args={action:'read_link',url}，
+//   结果预览「已阅读：标题」；失败带 error code。前端对工具事件无强制 UI，引用另走 citations 事件。
+function suiteToolArgs(call) {
+  const action = call && call.action && typeof call.action === 'object' ? call.action : {};
+  return {
+    ...(action.type ? { action: action.type } : {}),
+    ...(Array.isArray(action.queries) && action.queries.length ? { queries: action.queries } : {}),
+    ...(action.url ? { url: action.url } : {}),
+    ...(action.pattern ? { pattern: action.pattern } : {}),
+  };
+}
+function suiteToolPreview(call) {
+  if (!call) return '';
+  if (call.status === 'failed') return '失败：' + String(call.error || 'unavailable');
+  if (Array.isArray(call.sources) && call.sources.length) {
+    const titles = call.sources.slice(0, 3).map((s) => s.title || s.url).join('；');
+    return '搜索到 ' + call.sources.length + ' 条：' + titles;
+  }
+  if (call.page && (call.page.url || call.page.title)) {
+    return '已阅读：' + String(call.page.title || call.page.url);
+  }
+  return call.action && call.action.url ? '已处理：' + call.action.url : '已完成';
+}
+export function emitSuiteToolEvents(suite, emit) {
+  const calls = Array.isArray(suite && suite.calls) ? suite.calls : [];
+  for (const call of calls) {
+    try { emit('tool.started', { tool: call.name, args: suiteToolArgs(call), risk: 'low', approval: 'read-only', suite: true, kind: call.kind }); } catch { /* 观察事件失败不阻断生成 */ }
+    let preview = suiteToolPreview(call);
+    if (preview.length > 200) preview = preview.slice(0, 200);
+    try {
+      emit('tool.result', {
+        tool: call.name, ok: call.status !== 'failed', preview, suite: true, kind: call.kind,
+        ...(call.status === 'failed' ? { error: call.error || 'unavailable' } : {}),
+        ...(Array.isArray(call.sources) && call.sources.length ? { resultCount: call.sources.length } : {}),
+        ...(call.page && call.page.url ? { url: call.page.url } : {}),
+      });
+    } catch { /* 观察事件失败不阻断生成 */ }
+  }
+}
+// citations 事件载荷：只发前端展示需要的字段（URL 限 http/https、标题兜底域名）。
+export function suiteCitationsPayload(citations) {
+  const out = [];
+  const seen = new Set();
+  for (const c of Array.isArray(citations) ? citations : []) {
+    if (!c || typeof c.url !== 'string' || !/^https?:\/\//i.test(c.url) || seen.has(c.url)) continue;
+    seen.add(c.url);
+    out.push({
+      url: c.url,
+      title: String(c.title || c.url).slice(0, 300),
+      ...(Number.isInteger(c.startIndex) ? { startIndex: c.startIndex } : {}),
+      ...(Number.isInteger(c.endIndex) ? { endIndex: c.endIndex } : {}),
+      ...(c.citedText ? { citedText: String(c.citedText).slice(0, 500) } : {}),
+      ...(c.siteName ? { siteName: String(c.siteName).slice(0, 120) } : {}),
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
 }
 
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
-  const { messages, maxTokens, model, tools, included, questions, toolContext, thinking } = reply;
+  const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
+  // ② 官方联网轮次：本轮普通 tools 为空（suite 为真），失败回退时换回 fallbackTools（普通工具集）。
+  let tools = reply.tools;
   /* A-K7 路由结果可解释：intent.route 事件携带 decision/reasonCode/reason（规则 id + 中文理由）。
      普通聊天（chat.plain）不额外发事件——既保证“不误路由”时事件序列与冻结契约完全一致，
      也让前端只按非聊天判定渲染“判定胶囊”；前端当前忽略未知事件，不会受影响。
@@ -902,6 +981,15 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     }
     return { ...result, text: finalText, ...extra };
   };
+  // 逐片发射（8ms 节奏保持既有流式观感）：官方联网轮次与工具轮最终正文共用；被取消时返回 false。
+  const deliverTextChunks = async (text) => {
+    for (const delta of chunkText(text)) {
+      if (signal.aborted) return false;
+      deliver(delta);
+      await new Promise((resolve) => setTimeout(resolve, 8));
+    }
+    return true;
+  };
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };
     /* P1 自然说法自动派活（2026-12-10）：不加模型自由裁量——直接执行 agent_task_create，
@@ -953,6 +1041,64 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const hopTrace = reply.memories && reply.memories.hop && Array.isArray(reply.memories.hop.trace) ? reply.memories.hop.trace : [];
     recordGraphHopEvents({ actor, trace: hopTrace });
   } catch { /* Optional graph-hop observation. */ }
+  /* ② 官方服务端联网工具轮次（deepseek_web_search / deepseek_read_url）：
+     与普通 function tools 互斥——本轮请求体只带服务端工具，模型自行决定是否搜索/阅读；
+     返回的 server_tool_calls 解析成既有 tool.started/tool.result 事件，annotations 解析成 citations 事件；
+     正文照常经 G7 守卫 + message.delta 出口，引用与调用块随回复持久化（多轮原样回传 signature/kind）。
+     失败回退（⑤）：非取消、非计费错误、且没有 billing 预约时，退回本轮原本的普通工具决策并如实发 suite.fallback；
+     有 billing 预约时一次预占只允许一次派发，显式失败（绝不假成功、也不重复派发）。 */
+  if (reply.suite) {
+    const plan = reply.suite;
+    let attempt;
+    try {
+      attempt = await complete({ messages, maxTokens, signal, dispatch, temperature: 0.2, thinking, model: plan.model, suiteTools: plan.tools });
+    } catch (error) {
+      attempt = { ok: false, code: 'provider_error', message: String((error && error.message) || error) };
+    }
+    if (signal.aborted || (attempt.ok === false && attempt.code === 'cancelled')) return { cancelled: true };
+    if (attempt.ok !== false) {
+      if (attempt.mocked) {
+        // REAL_MODEL 关闭：mock 与工具无关，照旧走演示回复（不产生联网事件/引用）。
+        const clean = [...visibleChunks({ pending: '', close: null }, attempt.content || '', true)].join('');
+        if (clean) await deliverTextChunks(clean);
+        return closeWith({ ok: true, tools: [], mode: 'mock' });
+      }
+      const suite = attempt.suite || { calls: [], citations: [], serverToolCalls: [] };
+      emitSuiteToolEvents(suite, emit);
+      const citations = suiteCitationsPayload(suite.citations);
+      if (citations.length) {
+        try { emit('citations', { citations, suite: true }); } catch { /* 观察事件失败不阻断生成 */ }
+      }
+      onUsage(attempt.usage || {});
+      const clean = [...visibleChunks({ pending: '', close: null }, attempt.content || '', true)].join('');
+      if (clean.trim()) {
+        if (!(await deliverTextChunks(clean))) return { cancelled: true };
+        return closeWith({
+          ok: true,
+          tools: [...new Set(suite.calls.map((call) => call.name))],
+          mode: model.requestMode,
+          suite: { calls: suite.calls, citations, serverToolCalls: suite.serverToolCalls },
+        });
+      }
+      // 空正文：不把空回复当成功——有 billing 预约时如实失败，无预约时按回退处理。
+      if (dispatch) {
+        return { ok: false, code: 'chat.empty_reply', message: '联网搜索没有返回正文，请重试', retryable: false };
+      }
+      try { emit('suite.fallback', { code: 'chat.empty_reply', message: '联网搜索没有返回正文，已退回普通对话' }); } catch { /* 观察事件失败不阻断 */ }
+    } else {
+      const code = String(attempt.code || 'provider_error');
+      if (code.startsWith('billing.')) {
+        return { ok: false, code, message: String(attempt.message || code), retryable: false };
+      }
+      if (dispatch) {
+        return { ok: false, code: 'provider_error', message: '官方联网工具调用失败：' + String(attempt.message || code), retryable: false };
+      }
+      console.warn('[chat] suite web tools failed, fallback to normal tools:', code, String(attempt.message || '').slice(0, 200));
+      try { emit('suite.fallback', { code, message: String(attempt.message || '').slice(0, 200) }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    // 回退：换回本轮普通的工具集（原本的 tools 已经在 prepareReply 里算好），继续走正常决策链。
+    tools = reply.fallbackTools;
+  }
   if (model.requestMode === 'real' && !tools && !questions?.length && process.env.TOMORROW_CHAT_NATIVE_STREAM === '1') {
     for await (const delta of visibleAnswer({ messages, signal, maxTokens, dispatch, onUsage, requireReceipt: true, thinking })) {
       if (signal.aborted) return { cancelled: true };
@@ -1146,14 +1292,6 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     console.warn('[chat] tool loop hard stop:', hardStop.reason, 'round', hardStop.round, 'pending', hardStop.pendingTools.join(','));
   }
   const finalContent = () => [...visibleChunks({ pending: '', close: null }, latest.content || '', true)].join('');
-  const deliverTextChunks = async (text) => {
-    for (const delta of chunkText(text)) {
-      if (signal.aborted) return false;
-      deliver(delta);
-      await new Promise((resolve) => setTimeout(resolve, 8));
-    }
-    return true;
-  };
   if (hardStop) {
     /* 硬停出口：最后一次决策有可见正文 → 正文说出口；空正文 → 规则兜底文案（不再调模型）。 */
     const clean = finalContent();

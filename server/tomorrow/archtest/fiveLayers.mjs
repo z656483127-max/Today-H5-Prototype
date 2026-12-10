@@ -179,6 +179,8 @@ additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
 additions.set('server/tomorrow/chat/digest.js', 'shared-contract');
 // cc 2026-12-10 P1 自然说法自动派活：纯规则（零依赖，只被判 L2 chat/reply 调用），与 reply 同层
 additions.set('server/tomorrow/chat/lookupDispatch.js', 2);
+// ds-suite ② 官方联网工具轮次判定：纯规则（零依赖、零 IO），只被 L2 chat/reply 调用——与 reply 同层。
+additions.set('server/tomorrow/chat/suiteIntent.js', 2);
 function addFiles(layer, names) {
   for (const name of names) additions.set(floor + name + '.js', layer);
 }

@@ -726,8 +726,8 @@
     "file": "server/tomorrow/chat/reply.js",
     "layer": 2,
     "responsibility": "// Provider deltas may split whitespace or either tool delimiter at any character.",
-    "evidenceLine": 1,
-    "evidence": "import { complete, streamText, createPromptPrefixTracker, readCacheUsage } from '../../../lib/llm.js';"
+    "evidenceLine": 132,
+    "evidence": "export function guardChatText(text) {"
   },
   {
     "file": "server/tomorrow/application/voiceDetect.js",
@@ -1671,6 +1671,13 @@
     "responsibility": "自然说法自动派活规则（纯函数、零依赖）：识别「帮我查/查一下 + 真实网络主题」，排除记忆/任务/日程等内部数据与感叹，产出 agent_task_create 的 name/brief；只被 L2 chat/reply 调用，不读写存储。",
     "evidenceLine": 31,
     "evidence": "export function autoLookupPlan(text) {"
+  },
+  {
+    "file": "server/tomorrow/chat/suiteIntent.js",
+    "layer": 2,
+    "responsibility": "② 官方服务端联网工具轮次判定（纯函数、零依赖/零 IO）：识别用户消息里的链接与「帮我查/最新/新闻/价格/网页」等联网意图，排除任务/记忆/日程等内部数据与天气等本地工具主题；只被 L2 chat/reply 调用，不读写存储、不直接调用模型。",
+    "evidenceLine": 70,
+    "evidence": "export function suiteIntentFor(text, { enabled = suiteToolsEnabled(), model = 'deepseek-flash' } = {}) {"
   },
   {
     "file": "server/tck/sources/season.mjs",

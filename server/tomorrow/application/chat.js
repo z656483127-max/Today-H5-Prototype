@@ -135,7 +135,7 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       emit('turn.failed', { ok: false, turnId, code: 'chat.empty_reply', message: '回复为空，请重试', retryable: !dispatch?.hasDispatched() });
       return;
     }
-    const assistant = turn.saveReply(text, mode);
+    const assistant = turn.saveReply(text, mode, generated.suite || null);
     if (!assistant.ok) {
       const details = dispatch?.hasDispatched()
         ? { ok: false, code: 'billing.reconciliation_required', message: '模型已响应，但回复保存失败。请核对本轮记录再发起新请求。', retryable: false }

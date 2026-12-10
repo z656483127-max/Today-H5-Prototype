@@ -3556,7 +3556,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   </aside>
 </div>
 
-<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script><script src="/tomorrow-export.js" defer></script><script src="/tomorrow-agent-tasks.js" defer></script><script src="/tomorrow-v4.js" defer></script>
+<script src="tomorrow-reactions.js"></script><script src="tomorrow-reflection.js" defer></script><script src="tomorrow-memory-delete.js" defer></script><script src="/tomorrow-export.js" defer></script><script src="/tomorrow-agent-tasks.js" defer></script><script src="/tomorrow-v4.js" defer></script><script src="/suite-citations.js" defer></script>
 <script>
 (function(){
   "use strict";
@@ -11625,6 +11625,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           if(it.mode === "rule"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">任务澄清</span>'); } else if(it.mode === "mock"){ $(".who", fresh).insertAdjacentHTML("beforeend", '<span class="pro-tag">演示回复 · 真实模型未启用</span>'); }
           attachFeedback(fresh, "chat_reply");
           if(it.planRunId){ restorePlanCard(fresh,it.planRunId); }
+          if(Array.isArray(it.citations) && it.citations.length && window.SuiteCitations){ window.SuiteCitations.render(fresh, it.citations); }
         }
         paintRxBadge(fresh);
         if(w){ w.replaceWith(fresh); } else { chatBody.insertBefore(fresh, anchor); }
@@ -11922,6 +11923,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           try { if(window.__qaCard && data && data.version === 2 && data.questions && data.askId){ window.__qaCard.render(data, b, { scrollDrawer: scrollDrawer, showToast: showToast }); } else { renderClarifyAsks(data, b); } } catch(_) {}
         }
         else if(ev === "tool.refused"){ out += "\n（这个动作要你确认后走任务链，没有直接执行）"; b.txt.textContent = out; }
+        else if(ev === "tool.result" && data && data.suite === true){ if(window.SuiteCitations){ window.SuiteCitations.tool(b.wrap, data); } } else if(ev === "citations"){ if(window.SuiteCitations){ window.SuiteCitations.render(b.wrap, data && data.citations); } } else if(ev === "suite.fallback"){ if(window.SuiteCitations){ window.SuiteCitations.fallback(b.wrap, data); } }
         else if(ev === "loop.hard_stop"){
           /* ④ 硬停（默认开，fail-closed）：服务端已达 max_turns 且模型仍要工具——不再执行、不再调模型，
              兜底文案随后经 message.delta 到达。这里只追加「已达最大步骤，点击继续」按钮，不碰正文渲染。 */

@@ -122,6 +122,13 @@
       "documented": true
     },
     {
+      "name": "DEEPSEEK_SUITE_MODEL",
+      "category": "model",
+      "default": "deepseek-flash",
+      "description": "官方服务端联网工具（deepseek_web_search / deepseek_read_url）所用模型；缺省 deepseek-flash",
+      "documented": true
+    },
+    {
       "name": "DEEPSEEK_THINKING",
       "category": "model",
       "default": null,
@@ -1239,6 +1246,13 @@
       "category": "storage-path",
       "default": null,
       "description": "全局状态 JSON（tomorrow-state.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SUITE_WEB_TOOLS",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "官方服务端联网工具轮次（deepseek_web_search / deepseek_read_url）；=0 关闭并回到旧聊天/后台派活行为",
       "documented": true
     },
     {
