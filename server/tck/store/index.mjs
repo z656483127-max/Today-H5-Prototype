@@ -446,6 +446,33 @@ export function createTckBundleStore({ dir = defaultTckDir(), now = Date.now, da
       return { ok: true, items };
     },
 
+    // 口味画像（12-10 反馈学习层第一步）：近 N 天他对哪类卡（kind：没办完/答应过/重复/有变化/在琢磨）、哪种版式（shape）
+    // 反应好 / 不看。正向 = 点开、有用、办完；负向 = 不想看；看到了却什么都没做 = 弱负向。每组至少 3 张才算数（样本少不下结论）。
+    tasteProfile({ ownerId, days = 30, minShown = 3 } = {}) {
+      validateOwner(ownerId);
+      let state;
+      try { state = readIndex(); } catch { return { ok: false, status: 503, code: 'tck.store_error' }; }
+      const cutoff = nowMs() - days * 86400e3;
+      const groups = { kind: new Map(), shape: new Map() };
+      for (const r of state.records) {
+        if (r.ownerId !== ownerId || Date.parse(r.createdAt) < cutoff || !r.batchId) continue;
+        const a = r.feedback?.action;
+        const pos = a === 'useful' || a === 'opened' || a === 'done' ? 1 : 0;
+        const neg = a === 'dismiss' ? 1 : 0;
+        const seen = !!r.seenAt || !!a;
+        if (!seen) continue;
+        for (const dim of ['kind', 'shape']) {
+          const v = r.meta?.[dim]; if (!v) continue;
+          const g = groups[dim].get(v) || { value: v, shown: 0, pos: 0, neg: 0, idle: 0 };
+          g.shown += 1; g.pos += pos; g.neg += neg; if (!pos && !neg) g.idle += 1;
+          groups[dim].set(v, g);
+        }
+      }
+      const score = (g) => Math.round(((g.pos - 1.5 * g.neg - 0.3 * g.idle) / (g.shown + 2)) * 100) / 100;
+      const out = (dim) => [...groups[dim].values()].filter((g) => g.shown >= minShown).map((g) => ({ ...g, score: score(g) })).sort((x, y) => y.score - x.score);
+      return { ok: true, kinds: out('kind'), shapes: out('shape') };
+    },
+
     // 生成运行留痕（运维刀）：每 owner 保留最近 MAX_RUNS_PER_OWNER 条摘要（不含素材原文）。
     logRun({ ownerId, run } = {}) {
       validateOwner(ownerId);
