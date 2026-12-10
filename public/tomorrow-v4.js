@@ -759,21 +759,67 @@
       row.appendChild(el);
     });
   }
-  /* ---------- 记忆主题分组 + 目标（12-11）：顶上「你一直在追的」，每条标主题，点主题只看这一类 ---------- */
+  /* ---------- 记忆主题分组 + 目标（12-11；补强：按主题分组展示，目标置顶） ----------
+     数据来自 GET /api/tomorrow/memory/topics：goals（你一直在追的）+ groups（主题计数）+ byFact（每条的主题/目标）。
+     做法：目标行先成一组，其余按主题分组；每组前插一行组标题；点主题只筛这一类（再点回全部）。
+     幂等：DOM 已是目标顺序时不再动（MutationObserver 观察同一容器，重复写入会自激）。 */
   var topicData = null, topicBusy = false, topicFilter = '';
   function memTopicsDecorate() {
-    var pg = $('page-memory'); if (!pg || !topicData) return;
+    var pg = $('page-memory'); var list = $('factList'); if (!pg || !list || !topicData) return;
     var byFact = topicData.byFact || {};
-    Array.prototype.forEach.call(pg.querySelectorAll('.mem-item[data-fact-id]'), function (row) {
+    var rows = Array.prototype.slice.call(list.querySelectorAll('.mem-item[data-fact-id]'));
+    rows.forEach(function (row) {
       var t = byFact[row.getAttribute('data-fact-id')];
       var chip = row.querySelector('.v4-topic');
       if (t && !chip) { chip = document.createElement('span'); chip.className = 'v4-topic'; chip.textContent = (t.goal ? '目标 · ' : '') + (t.topic || ''); row.insertBefore(chip, row.firstChild); }
       row.hidden = !!topicFilter && !(t && t.topic === topicFilter);
     });
+    /* 分组标题（只在不过滤时出现） */
+    var groupOf = function (row) {
+      var t = byFact[row.getAttribute('data-fact-id')];
+      if (t && t.goal) return '目标';
+      return t && t.topic ? t.topic : '未归类';
+    };
+    var plan = [];
+    if (!topicFilter && rows.length) {
+      var order = [], groups = {};
+      rows.forEach(function (row) { var k = groupOf(row); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(row); });
+      // 目标最前；其余按接口给的 groups 顺序（TOPICS 词表序 + 未归类最后），接口没给的按出现顺序补后
+      var rank = {}; (topicData.groups || []).forEach(function (g, i) { rank[g.topic] = i; });
+      order.sort(function (a, b) {
+        if (a === '目标') return -1; if (b === '目标') return 1;
+        var ra = rank[a] == null ? 999 : rank[a], rb = rank[b] == null ? 999 : rank[b];
+        return ra - rb;
+      });
+      order.forEach(function (k) {
+        plan.push({ h: k + ' · ' + groups[k].length + ' 条' });
+        groups[k].forEach(function (row) { plan.push({ row: row }); });
+      });
+    } else {
+      rows.forEach(function (row) { plan.push({ row: row }); });
+    }
+    var current = Array.prototype.slice.call(list.children).filter(function (el) {
+      return el.classList && (el.classList.contains('mem-item') || el.classList.contains('v4-mt-group'));
+    });
+    var same = current.length === plan.length && plan.every(function (it, i) {
+      return it.row ? current[i] === it.row : (current[i].classList.contains('v4-mt-group') && current[i].textContent === it.h);
+    });
+    if (!same) {
+      Array.prototype.forEach.call(list.querySelectorAll('.v4-mt-group'), function (h) { h.remove(); });
+      var frag = document.createDocumentFragment();
+      plan.forEach(function (it) {
+        if (it.row) frag.appendChild(it.row);
+        else { var h = document.createElement('p'); h.className = 'v4-mt-group'; h.setAttribute('role', 'presentation'); h.textContent = it.h; frag.appendChild(h); }
+      });
+      list.appendChild(frag);
+    }
     if ((topicData.goals || []).length || (topicData.groups || []).some(function (g) { return g.topic !== '未归类'; })) {
       var box = $('v4MemTopics');
       if (!box) { box = document.createElement('section'); box.id = 'v4MemTopics'; box.className = 'v4-memtopics'; box.setAttribute('aria-label', '按主题看记忆'); pg.insertBefore(box, pg.firstChild); }
-      var goals = (topicData.goals || []).slice(0, 5).map(function (g) { return '<li>' + esc(String(g.text || '').replace(/^用户(的)?/, '你').slice(0, 40)) + '</li>'; }).join('');
+      var goals = (topicData.goals || []).slice(0, 5).map(function (g) {
+        var why = g.reason ? '<span class="v4-mt-why">（' + esc(String(g.reason)) + '）</span>' : '';
+        return '<li>' + esc(String(g.text || '').replace(/^用户(的)?/, '你').slice(0, 40)) + why + '</li>';
+      }).join('');
       var chips = (topicData.groups || []).map(function (g) {
         return '<button type="button" data-topic="' + esc(g.topic) + '" aria-pressed="' + (topicFilter === g.topic ? 'true' : 'false') + '">' + esc(g.topic) + ' ' + g.count + '</button>';
       }).join('');

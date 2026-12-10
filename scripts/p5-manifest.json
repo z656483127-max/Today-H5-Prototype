@@ -80,6 +80,7 @@
     "server/tomorrow/calc-tools.test.mjs",
     "server/tomorrow/memory-changes.test.mjs",
     "server/tomorrow/memory-maturity.test.mjs",
+    "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",
     "server/tomorrow/reply-style.test.mjs",
@@ -880,6 +881,7 @@
     "server/tomorrow/memory-summary-edit.test.mjs": "465844064a0ae53bfdd1860a124111023a14803748c52f68b2746fc9112355f2",
     "server/tomorrow/memory-summary.test.mjs": "5418f4dee104f06c5719b178b5e73f428f08bebd0f8308e30d781f7929951c13",
     "server/tomorrow/memory-supersede.test.mjs": "09b3e5e171e527c08b957b36501fc7a076f90b24b92e278132152feb777af68e",
+    "server/tomorrow/memory-theme-goal.test.mjs": "da2ac0a813ebcfdeea97799a359ee14501a507c342b4262e71fffc8f58a4c85a",
     "server/tomorrow/memory-today-parity.test.mjs": "3ae365bfdaabbfc8d44de0c5ab3d009da5e2e1785eb63d3611a86aa97ea24bb2",
     "server/tomorrow/memory.test.mjs": "911d618199c488b2bfc737229bf5bfd678a7d40f65f6e005a6232d01adc85559",
     "server/tomorrow/memory/authority.test.mjs": "13620990aa2dd56c6282c67e520c74d20c457e0db8df8266ad48706a1d88ffc3",
@@ -1029,7 +1031,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4117,
+  "cases": 4134,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

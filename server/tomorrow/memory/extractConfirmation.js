@@ -30,13 +30,30 @@ export function confirmExtracted(actor, input) {
 
 // cc 2026-12-06 分类→存储断点（按 Today 原版：记忆带「来源 / 主题 / 时间」三层标签）：抽取给候选打了 domain，
 // 确认入库时却被丢掉 → 夜间按分类整理、注入索引分组、发现层主题都拿不到全局事实的分类。确认时从候选把分类带上。
-export function candidateDomain(actor, input) {
+function pendingCandidate(actor, input) {
   if (!input || input.source !== '对话抽取 · 你确认的') return null;
   try {
-    const c = listPending(actor, {limit:100}).find(item => item.text === input.text && item.scope === input.scope &&
-      item.subject === input.subject && (!input.candidateId || item.id === input.candidateId));
-    return c && typeof c.domain === 'string' && c.domain.trim() ? c.domain.trim() : null;
+    return listPending(actor, {limit:100}).find(item => item.text === input.text && item.scope === input.scope &&
+      item.subject === input.subject && (!input.candidateId || item.id === input.candidateId)) || null;
   } catch { return null; }
+}
+
+export function candidateDomain(actor, input) {
+  const c = pendingCandidate(actor, input);
+  return c && typeof c.domain === 'string' && c.domain.trim() ? c.domain.trim() : null;
+}
+
+// 记忆架构补强 #1/#2：确认入库时把候选上抽取出的主题与目标类带上（此前只带 domain，
+// 主题/目标在「确认」这一步被丢掉，实数据因此全平铺）。没有对应候选时返回空对象，不改写用户输入。
+export function candidateLabels(actor, input) {
+  const c = pendingCandidate(actor, input);
+  if (!c) return {};
+  return {
+    ...(typeof c.domain === 'string' && c.domain.trim() ? { domain: c.domain.trim() } : {}),
+    ...(typeof c.topic === 'string' && c.topic ? { topic: c.topic } : {}),
+    ...(c.type === 'goal' || c.goal === true ? { goal: true } : {}),
+    ...(c.type === 'goal' && typeof c.goalReason === 'string' && c.goalReason ? { goalReason: c.goalReason } : {}),
+  };
 }
 
 export function injectableFacts(actor, items) {

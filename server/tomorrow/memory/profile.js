@@ -4,13 +4,15 @@ const active=(f,now)=>f.expiresAt==null||f.expiresAt>now;
 export function buildProfiles({actor,state,nowMs}) {
  if(!actor||(!Number.isFinite(nowMs)||Math.abs(nowMs)>8.64e15))throw new TypeError('actor and explicit nowMs required');
  const sources=state.facts.filter(f=>f.actor===actor&&active(f,nowMs)&&['stated','confirmed'].includes(f.certainty||'stated'));
- const positive=currentAffirmedFacts(sources.filter(f=>(f.type||'fact')==='fact'));
+ const positive=currentAffirmedFacts(sources.filter(f=>['fact','goal',undefined,null].includes(f.type)));
+ const isGoal=f=>f.type==='goal'||f.goal===true;
+ const goals=positive.filter(isGoal).map(f=>({key:f.profileKey||f.factId,value:f.text,topic:f.topic||null,reason:f.goalReason||null,basis:[f.factId]}));
  const generatedFrom={sourceIds:sources.map(f=>f.factId),fingerprints:sources.map(f=>nightlySourceFingerprint(state,f))};
  const updatedAt=new Date(nowMs).toISOString();
  const common={actor,schemaVersion:'store-profile/1',version:0,updatedAt,expiresAt:null,generatedFrom};
  // Rules preserve source text; they do not infer occupations/roles/preferences from narrative.
  return {summary:{...common,profileId:'summary-'+actor,kind:'memorySummary',state:'draft',text:positive.map(f=>f.text).join('\n'),generatedAt:updatedAt,unknown:['model_synthesis_not_implemented']},
- userFacts:{...common,profileId:'facts-'+actor,kind:'userFacts',facts:positive.map(f=>({key:f.profileKey||f.factId,value:f.text,basis:[f.factId],certainty:f.certainty||'stated',updatedAt,unknown:false})),tabooRefs:sources.filter(f=>f.type==='taboo').map(f=>f.factId),conflicts:[],unknown:[]}};
+ userFacts:{...common,profileId:'facts-'+actor,kind:'userFacts',facts:positive.map(f=>({key:f.profileKey||f.factId,value:f.text,basis:[f.factId],certainty:f.certainty||'stated',updatedAt,unknown:false,...(isGoal(f)?{goal:true,topic:f.topic||null}:{})})),goals,tabooRefs:sources.filter(f=>f.type==='taboo').map(f=>f.factId),conflicts:[],unknown:[]}};
 }
 export function saveProfile(store,input,{env=process.env}={}){if(env.STORE_PROFILE!=='1')return {enabled:false};return store.saveProfile(input.actor,input);}
 export function listProfile(store,actor,{env=process.env,nowMs}={}){

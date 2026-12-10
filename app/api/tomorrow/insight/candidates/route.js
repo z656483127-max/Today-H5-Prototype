@@ -22,7 +22,7 @@ export function GET(request) {
     if (!pending.length || pending.some(c => c.evidenceExpired) || hasStalePending({ actor, feedbackIds })) {
       const events = listEventsFor(actor, { feedbackIds });
       const mem = createMemoryStore();
-      const facts = (mem.list({ actor, scope: 'global' }).items || []).filter((f) => (f.type || 'fact') === 'fact');
+      const facts = (mem.list({ actor, scope: 'global' }).items || []).filter((f) => ['fact', 'goal', undefined, null].includes(f.type));
       const candidates = findCandidates({ events, facts, actor });
       const result = saveCandidates({ actor, candidates, feedbackIds });
       if (!result.ok) throw new Error(result.error);

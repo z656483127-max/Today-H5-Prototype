@@ -9,6 +9,7 @@ import { withFileLock } from './fileLock.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate, withdrawPublishedTarget } from './candidatePipeline.js';
 import { EVIDENCE_TTL_MS } from './evidenceChain.js';
 import { routeCandidate } from './router.js';
+import { normalizeMemoryTheme } from '../../lib/memory-themes.js';
 // KG-06/KG-03：规则版关系抽取的实体校验、开关、拒绝留痕（纯函数/只读旁路，不阻断候选抽取主链路）
 import { validatePersonName, isTestActor } from './memory/entityValidate.js';
 import { recordRelationRejects } from './memory/relationRejects.js';
@@ -97,13 +98,19 @@ function appendAdmittedCandidates(state, actor, facts, {originText = '', originI
     if (!text) return {ok:false,code:'admission.rejected',reasonCode:'empty_fact',message:'候选需要非空的事实原文',added:0,candidateAdmissions:admissions};
     const scope = f.scope || 'global';
     const subject = ['self','agent','other'].includes(f.subject) ? f.subject : 'self';
-    const type = f.type === 'taboo' ? 'taboo' : 'fact';
+    // 记忆架构补强 #2：goal 候选保持独立类型（确认入库时按目标类落库）；老数据只有 fact/taboo。
+    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true ? 'goal' : 'fact');
+    const topic = normalizeMemoryTheme(f.topic ?? f.theme) || null;
+    const goalReason = type === 'goal' && typeof f.goalReason === 'string' ? f.goalReason.slice(0, 80) : null;
     const existing = state.pending.find(p => p.actor === actor && p.text === text &&
       (p.scope || 'global') === scope && (p.subject || 'self') === subject);
-    const keepExisting = existing && (type !== 'taboo' || existing.type === 'taboo');
+    // 同文候选：普通事实不覆盖已有禁忌；但「升级为目标」要落新候选（主题/目标不能因旧候选被吞掉）
+    const upgradeToGoal = type === 'goal' && existing && existing.type === 'fact';
+    const keepExisting = existing && !upgradeToGoal && (type !== 'taboo' || existing.type === 'taboo');
     const candidate = keepExisting ? {...existing} : {
       id:existing?.id || 'ex-' + digest([actor,originId || originText,text,scope,subject,type]).slice(0,32),
       actor,text,type,scope,domain:f.domain || null,subject,
+      ...(topic ? { topic } : {}), ...(goalReason ? { goalReason } : {}),
       certainty:['stated','confirmed','inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source:f.source || '对话抽取（待确认）',originText:String(originText || ''),at:observed,
     };
@@ -153,11 +160,14 @@ function appendCandidates(state, actor, facts, originText) {
     if (!text) continue;
     const scope = f.scope || 'global';
     const subject = ['self', 'agent', 'other'].includes(f.subject) ? f.subject : 'self';
-    const type = f.type === 'taboo' ? 'taboo' : 'fact';
+    const type = f.type === 'taboo' ? 'taboo' : (f.type === 'goal' || f.goal === true ? 'goal' : 'fact');
+    const topic = normalizeMemoryTheme(f.topic ?? f.theme) || null;
+    const goalReason = type === 'goal' && typeof f.goalReason === 'string' ? f.goalReason.slice(0, 80) : null;
     const existing = state.pending.find(p => p.actor === actor && p.text === text &&
       (p.scope || 'global') === scope && (p.subject || 'self') === subject);
     // A later explicit "别再提" must survive an earlier ordinary extraction of the same text.
-    if (existing && (type !== 'taboo' || existing.type === 'taboo')) continue;
+    const upgradeToGoal = type === 'goal' && existing && existing.type === 'fact';
+    if (existing && !upgradeToGoal && (type !== 'taboo' || existing.type === 'taboo')) continue;
     const candidate = {
       id: existing?.id || 'ex-' + randomUUID(),
       actor,
@@ -166,6 +176,8 @@ function appendCandidates(state, actor, facts, originText) {
       scope,
       domain: f.domain || null,
       subject,
+      ...(topic ? { topic } : {}),
+      ...(goalReason ? { goalReason } : {}),
       certainty: ['stated', 'confirmed', 'inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source: f.source || '对话抽取（待确认）',
       originText: String(originText || '').slice(0, 500),

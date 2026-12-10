@@ -52,11 +52,12 @@ export default {
       .map((fact) => ({
         id: 'mem:' + fact.factId,
         source: MEMORY_SOURCE,
-        kind: 'memory',
+        // 记忆架构补强 #2：目标类单独给 kind='goal'，卡片选题能看出「这是他一直在追的事」
+        kind: fact.type === 'goal' || fact.goal === true ? 'goal' : 'memory',
         text: (factTextWithSlotNote(fact) + freshnessMark(fact, at)).slice(0, FACT_TEXT_MAX), // 记忆时效：卡片能挑「这事还在吗」
         occurredAt: fact.createdAt ?? fact.updatedAt,
         ref: { factId: fact.factId },
-        meta: { scope: fact.scope ?? null, theme: fact.theme ?? null, taskId: fact.taskId ?? null },
+        meta: { scope: fact.scope ?? null, theme: fact.theme ?? null, topic: fact.topic ?? null, goal: fact.type === 'goal' || fact.goal === true, taskId: fact.taskId ?? null },
       }));
   },
 };

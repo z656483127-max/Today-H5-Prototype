@@ -103,9 +103,16 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
     else extractionSignal.addEventListener('abort', onAbort, { once: true });
   });
 
+  // 记忆架构补强 #2：把已有的「关于他」正文当上下文，抽取时才能判「反复回来的目标」（反复提及这一路）。
+  // 读失败不阻塞抽取（最多少判一次反复提及）。
+  let priorTexts = [];
+  try {
+    const l = createMemoryStore().list({ actor, scope: 'global' });
+    priorTexts = l.ok ? l.items.slice(-80).map((f) => f.text) : [];
+  } catch { priorTexts = []; }
   try {
     const extracted = await Promise.race([
-      extractFacts({ actor, text, turn: { requestId: turnId }, signal: extractionSignal }, structuredExtractRequest), interrupted,
+      extractFacts({ actor, text, priorTexts, turn: { requestId: turnId }, signal: extractionSignal }, structuredExtractRequest), interrupted,
     ]);
     if (!extracted?.ok) return extracted || { ok: false, code: 'extract.failed', message: '记忆抽取未完成' };
     if (extractionSignal.aborted) {
@@ -223,7 +230,7 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   if (steward && env.TOMORROW_MEMORY_MERGE !== '0') {
     try {
       const own = store.list({ actor, scope: 'global' });
-      const pool = own && own.ok ? own.items.filter((f) => (f.type || 'fact') === 'fact' && (f.subject || 'self') === 'self' && f.certainty !== 'denied') : [];
+      const pool = own && own.ok ? own.items.filter((f) => ['fact', 'goal', undefined, null].includes(f.type) && (f.subject || 'self') === 'self' && f.certainty !== 'denied') : [];
       mergePairs = mergeCandidates(pool);
     } catch { mergePairs = []; }
   }
@@ -372,7 +379,10 @@ export function commitStated(actor, facts, { store = null } = {}) {
   for (const f of facts) {
     try {
       const saved = mem.save(actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
-        ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}) });
+        ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}),
+        // 记忆架构补强 #1/#2：直写也要带上主题与目标类（此前只带 domain，直写会把抽取时的归类丢掉）
+        ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),
+        ...(f.goal === true ? { goal: true } : {}), ...(typeof f.goalReason === 'string' && f.goalReason ? { goalReason: f.goalReason } : {}) });
       if (!saved || !saved.ok || !saved.fact) continue;
       const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
         .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));
