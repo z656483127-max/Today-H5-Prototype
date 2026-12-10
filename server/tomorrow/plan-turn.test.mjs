@@ -32,6 +32,7 @@ function tempEnv(extra = {}) {
       TOMORROW_PLAN_V1: '1',
       TOMORROW_PLAN_STORE_PATH: path.join(dir, 'plan-runs.json'),
       TOMORROW_RUN_LEDGER_PATH: path.join(dir, 'run-ledger.json'),
+      STORE_DATA_DIR: dir, /* 2026-12-11：隔离 agent-task 预算账本（否则一天多跑几遍全量就打满 20 次上限） */
       ...extra,
     },
   };
