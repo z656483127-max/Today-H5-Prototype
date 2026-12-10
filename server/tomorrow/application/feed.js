@@ -4,6 +4,9 @@ import { reviewNotificationBrake } from '../brakePolicy.js';
 import { applyScene } from '../contracts/scenes.js';
 import { matchSubscriptions } from '../events/subscriptions.js';
 import { feedToDeliveryState } from '../deliveryStates.js';
+import { deliveryJudgmentOf } from '../deliveryOutcome.js';
+import { planRelay, deliveryOf, relayCounts } from '../deliveryRelay.js';
+import { actOutcomeV2Enabled, relayV2Enabled, admissionVisibilityEnabled } from '../pipelineFlags.js';
 import { rewriteRecipe, rewriteSlotText } from '../recipeRewrite.js';
 import { feedResponse } from '../presentation/feedResponse.js';
 import { escapedBytesOf, P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
@@ -69,13 +72,27 @@ function prepareDelivery(items, actor, scene, now) {
     return { ...item, decision: r.decision, reason: r.reason, sceneApplied: scene,
       ...(r.decision === 'give_brief' ? { presentationForm: 'one' } : {}) };
   });
-  return {
-    recipe, recipeStatus: { ok: result.ok, ...(result.code ? { code: result.code, message: result.message } : {}) },
-    items: sceneAdjusted.map(item => ({
+  const mapped = sceneAdjusted.map(item => {
+    const judgment = actOutcomeV2Enabled()
+      ? deliveryJudgmentOf(item, { importance: item.judgment && item.judgment.importance })
+      : null;
+    const relay = relayV2Enabled() ? planRelay(item, { now, form: slots.has(item.id) ? slots.get(item.id) : undefined }) : null;
+    return {
       ...item,
       ...(slots.has(item.id) ? { presentationForm: slots.get(item.id) } : {}),
-      deliveryState: feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed, code: item.judgment && item.judgment.code }),
-    })),
+      // G3 ③（开关）：give_brief→push、skip 按原因分 no_delivery/suppressed/not_run/canceled/quarantined；
+      // 关时仍走原 feedToDeliveryState（行为逐字不变）。
+      deliveryState: judgment ? judgment.actOutcome
+        : feedToDeliveryState({ verdict: item.decision, suppressed: item.suppressed, code: item.judgment && item.judgment.code }),
+      ...(judgment ? { actOutcome: judgment.actOutcome, actReasonCode: judgment.actReasonCode,
+        importance: judgment.importance, selection: judgment.selection } : {}),
+      ...(relay ? { plannedRelay: relay, delivery: deliveryOf(item, { now }) } : {}),
+    };
+  });
+  return {
+    recipe, recipeStatus: { ok: result.ok, ...(result.code ? { code: result.code, message: result.message } : {}) },
+    items: mapped,
+    ...(relayV2Enabled() ? { relay: relayCounts(mapped) } : {}),
   };
 }
 
@@ -99,8 +116,15 @@ function readFeedBaseline(actor, stateHeader, options) {
   const delivery = prepareDelivery(judged.items, actor, scene, brakeNow);
   const body = feedResponse({ ...judged, ...delivery, matchedSubscriptions: matchFeedSubscriptions(judged.items),
     brakes: [...brakeReviews.values()].filter(gate => gate?.hold || gate?.overridden) });
+  // G3 链路② P1-7：读侧显式标注「是否经过 L1 准入」（开关默认关，响应形状不变）。
+  const withAdmission = admissionVisibilityEnabled()
+    ? { ...body, admission: {
+      pipeline: input.routedMode ? 'candidate_pipeline' : 'task_table',
+      note: input.routedMode ? null : '未经 L1 准入：feed 直读任务表（默认态）',
+    } }
+    : body;
   // 视图标记（additive）：view=today 时显式告诉调用方这是「今日浏览」数据源；默认推送语义不带该字段。
-  const marked = input.view === 'today' ? { ...body, view: 'today' } : body;
+  const marked = input.view === 'today' ? { ...withAdmission, view: 'today' } : withAdmission;
   return { status: 200, body: truncateFeedBody(marked) };
 }
 

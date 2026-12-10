@@ -1,6 +1,8 @@
 // 照见和其他事件消费者只读取仍有依据的源事件。
 import { loadState, resolveStatePath } from '../feedback.js';
 import { ensureSqlite } from '../../store/sqlite.js';
+import { contractFromRow } from '../events/contract.js';
+import { eventContractV2Enabled } from '../pipelineFlags.js';
 
 export const discoveryDb = ensureSqlite;
 
@@ -48,6 +50,8 @@ export function listEventsFor(actor, { limit = 500, feedbackIds = currentFeedbac
         observation_count, evidence_count: r.evidence_count, unique_count: r.unique_count,
         sourceFingerprints: JSON.parse(r.source_fingerprints), freshUntil: r.fresh_until, topicKey, tags,
         ...(hashes ? { hashes } : {}),
+        // G3 ①：开关打开时附带 23 字段事件对象（旧行缺失列 → null，不编造）。
+        ...(eventContractV2Enabled() ? { contract: contractFromRow({ ...r, created_at: r.recorded_at }) } : {}),
       };
     });
   } catch (_) {

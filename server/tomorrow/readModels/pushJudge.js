@@ -181,6 +181,7 @@ export function judgePushCandidate({ ctx, task } = {}) {
   }
   const judgment = item.judgment && typeof item.judgment === 'object' ? item.judgment : {};
   const pushState = pushStateOf(item);
+  const importance = typeof judgment.importance === 'string' ? judgment.importance : null;
   const params = judgment.params && typeof judgment.params === 'object'
     ? { capacity: judgment.params.capacity, context: judgment.params.context, relation: judgment.params.relation, timing: judgment.params.timing, source: judgment.params.source || null }
     : null;
@@ -194,6 +195,7 @@ export function judgePushCandidate({ ctx, task } = {}) {
     decision: String(item.decision || ''),
     form: judgment.form === undefined || judgment.form === null ? null : String(judgment.form),
     code: String(judgment.code || ''),
+    importance,
     reason: text(item.reason, 400),
     suppressed: item.suppressed === true,
     params,

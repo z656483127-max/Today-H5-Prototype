@@ -2,6 +2,8 @@ import { recentEventKeys, previousMemoryEvent, appendObservation, appendFeedback
 import { eventIdOf, identityKeyOf, refineLink, localDayKey, personKeyOf, hash16 } from './identity.js';
 import { bumpDayState, moodOf, bodyStateOf } from './state.js';
 import { eventObservation } from './observation.js';
+import { normalizeEventContract } from './contract.js';
+import { eventContractV2Enabled } from '../pipelineFlags.js';
 import { candidatePipelineEnabled, getPublishedSource, publishCandidate } from '../candidatePipeline.js';
 import { behaviorTagsOf } from '../judge/behaviorTag.js';
 import { chatTurnSourceKey, voiceTurnSourceKey } from '../judge/eventSource.js';
@@ -12,12 +14,12 @@ export { deleteEvent, retireFeedbackProjection } from '../../store/eventJournal.
 const candidateEvent = input => !input.forceNew && ['chat','voice','calendar','relation','memory'].includes(input.channel);
 const nowIso = () => new Date().toISOString();
 
-function publishSource(actor, channel, eventId, {payload, tags}) {
+function publishSource(actor, channel, eventId, {payload, tags, contract}) {
   const prior = getPublishedSource({actor, sourceKind:'event', sourceId:eventId});
   if (!prior.ok) return prior;
   if (prior.publication) return prior.publication;
   return publishCandidate({actor, sourceKind:'event', sourceId:eventId, source:{id:eventId,name:'本机事件观察',channel}, payload,
-    routeHints:{suppressed:tags.T4?.trust === 'denied' || tags.T4?.certainty === 'denied'}, target:{type:'event',id:eventId}});
+    routeHints:{suppressed:tags.T4?.trust === 'denied' || tags.T4?.certainty === 'denied'}, target:{type:'event',id:eventId}, contract});
 }
 
 function updateDayState(actor, channel, text, tags, recordedAt) {
@@ -63,6 +65,14 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
     const previous = links.previousMemory && previousMemoryEvent(actor, text, links.previousMemory);
     const supersedes = input.supersedes || previous || link.supersedes;
     const observation = eventObservation(input, recordedAt);
+    // G3 ①：事件对象 23 字段（开关默认关；关时 contract=null，落库列保持 NULL/0）。
+    const contract = eventContractV2Enabled()
+      ? normalizeEventContract({
+        ...input, eventId, identityKey, fact: text == null ? '' : String(text), occurredAt,
+        createdAt: recordedAt, freshUntil: observation.freshUntil, channel,
+        sourceId: input.sourceId ?? channel,
+      }, { now: Date.parse(recordedAt) })
+      : null;
     const publish = input.publish !== false && candidatePipelineEnabled() && candidateEvent(input);
     // A5 四哈希：新建事件 content=text（null→''）、parentContent=null、version=1、at=recorded_at 的 epoch ms。
     const eventAt = Date.parse(String(recordedAt));
@@ -71,13 +81,14 @@ export function recordEvent(input = {}, { planRunText, links = {} } = {}) {
       : null;
     const hashes = computed && computed.ok ? computed.hashes : null;
     const appended = appendObservation({ eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags,
-      depth, supersedes, observation, project, taskId: links.taskId, hashes, collectType:input.type }, {
-      publish: publish ? source => publishSource(actor, channel, eventId, source) : undefined,
+      depth, supersedes, observation, project, taskId: links.taskId, hashes, collectType:input.type, contract }, {
+      publish: publish ? source => publishSource(actor, channel, eventId, { ...source, contract }) : undefined,
       updateState: () => updateDayState(actor, channel, text, tags, recordedAt),
     });
     const persisted = appended && appended.hashes ? appended.hashes : hashes;
     return { ok: true, eventId, identityKey, supersedes, linkMode: link.mode,
       ...(persisted ? { hashes: persisted } : {}),
+      ...(contract ? { eventContract: contract } : {}),
       ...(publish ? {candidateAdmission: appended && appended.candidateAdmission} : {}) };
   } catch (error) {
     return { ok: false, code: error.code==='collect.event_conflict'?'collect.event_conflict':error instanceof RangeError ? 'invalid_input' : 'event_write_failed', error: String(error?.message || error) };

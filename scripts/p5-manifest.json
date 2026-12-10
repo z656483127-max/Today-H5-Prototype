@@ -516,7 +516,8 @@
     "server/tomorrow/plan-turn.test.mjs",
     "server/tomorrow/runtime/plan/plan.test.mjs",
     "lib/chat-plan-ui.test.mjs",
-    "server/tomorrow/application/adminMetrics.test.mjs"
+    "server/tomorrow/application/adminMetrics.test.mjs",
+    "server/tomorrow/g3-pipeline-contract.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/agent-tasks/agent-budget-cover.test.mjs": "8e03bb1ca31d6104ac9924fb1e263512d472c8be2a2dd4d646b70c95740607db",
@@ -762,7 +763,7 @@
     "server/tomorrow/ds-wire-d2-feed.test.mjs": "a653e4e947582c070d910efeae88c280e0c0dbc9bf09bfceeb939f0d68588569",
     "server/tomorrow/ds-wire-d3-speak.test.mjs": "4a635cb978a82ae75639c537bba37278b99df9ecab92e7f3fc0afb07ab9caeae",
     "server/tomorrow/ds-wire-e1-chat.test.mjs": "9055c869306877031334703e9cfa6bdcb90355b42fef03e0c0e7f8b7c4195484",
-    "server/tomorrow/dual-track-table-inventory.test.mjs": "db92c53971b48c3757d98da57b54b1d6fa18a09c0755a4ab44c7170a28eca8b4",
+    "server/tomorrow/dual-track-table-inventory.test.mjs": "2da581452d2026e5e0f6210ba0d4212e83cbceac12d6fd088aced2f2362b2152",
     "server/tomorrow/due-precision-display.test.mjs": "6c82012192b098dd0c7b8c18a0c2022943c6e5557f81f3702deb9bfbe2bd4321",
     "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/due-provenance.test.mjs": "e2988b096e69e02e95809249d9d50a566595d122539ed74b0ac31d64671468fe",
@@ -809,6 +810,7 @@
     "server/tomorrow/frozenRun.test.mjs": "2daac61520b3a62c8d1b4637c416f77d486073df80f0310567c3d345903d0c5b",
     "server/tomorrow/g10-concurrency.test.mjs": "952c348740cccb9f98d612dd095156845d8f51ff2184e370364805b4725945bf",
     "server/tomorrow/g10-worker.test.mjs": "0f7ca49e15e422f8b110dc12b39dfd3a526954490429abac69661041accbe47a",
+    "server/tomorrow/g3-pipeline-contract.test.mjs": "7031cc25c651bceb6b92f577f5898c831e81c3cbd72d29377202f856d28e07dd",
     "server/tomorrow/generate-prod.test.mjs": "8c2189c75763b179ff32711e26d6bcee7e5e16ec0fa874c31669960818755887",
     "server/tomorrow/generate/generate.test.mjs": "97009fe360b14699c6ebc2386a9294a5c11723d7869d5cdc4285466060e40f90",
     "server/tomorrow/generate/schemaV2.test.mjs": "19e0939c388f231358ffdeb7cf8767d0fb840c166feeec4ba6942f808b9b21b3",
@@ -1031,7 +1033,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4137,
+  "cases": 4152,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

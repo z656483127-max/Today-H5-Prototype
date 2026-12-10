@@ -1,6 +1,7 @@
 import { ensureSqlite } from './sqlite.js';
 import { shouldBumpObservation } from '../tomorrow/events/counts.js';
 import { authnEnabled } from '../tomorrow/authn/config.js';
+import { contractColumns, contractFromRow } from '../tomorrow/events/contract.js';
 
 export function recentEventKeys(actor) {
   return ensureSqlite().prepare('SELECT event_id, identity_key, recorded_at FROM tomorrow_events WHERE actor=? ORDER BY recorded_at DESC LIMIT 100').all(actor);
@@ -15,6 +16,23 @@ export function previousMemoryEvent(actor, text, match) {
     return row?.event_id || null;
   } catch {
     return null; // An optional link to an older version cannot block recording this observation.
+  }
+}
+
+// G3 ①（开关 TOMORROW_EVENT_CONTRACT_V2）：读回 23 字段事件对象。
+// 旧行缺失列 → null/空数组（contractFromRow 不编造默认版本号/窗口位）。
+export function eventContractOf(actor, eventId) {
+  try {
+    const row = ensureSqlite().prepare(`SELECT event_id, actor, identity_key, channel, occurred_at, recorded_at,
+      text, fresh_until, trace_id, source_id, source_task_id, pipeline_version, source_set,
+      source_definition_version, watermark_compatibility_key, phase, created_in_window, evidences_json,
+      router_json, merge_target_json, decision_task_ids_json, feedback_subject_id, feedback_json,
+      importance_deferral_count, importance_pending_since
+      FROM tomorrow_events WHERE actor=? AND event_id=?`).get(actor, eventId);
+    if (!row) return null;
+    return contractFromRow({ ...row, created_at: row.recorded_at });
+  } catch {
+    return null;
   }
 }
 
@@ -36,7 +54,7 @@ function frozenSource(db, {actor, eventId, text, tags, recordedAt, observation})
 // Candidate admission, its route and the observation commit share one SQLite savepoint.
 // Refused and failed candidates still leave a raw audit observation and frozen evidence.
 export function appendObservation(data, { publish, updateState } = {}) {
-  const { eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags, depth, supersedes, observation, project, taskId, hashes } = data;
+  const { eventId, actor, identityKey, channel, occurredAt, recordedAt, text, tags, depth, supersedes, observation, project, taskId, hashes, contract } = data;
   const db = ensureSqlite();
   db.exec('SAVEPOINT record_observation');
   try {
@@ -54,9 +72,18 @@ export function appendObservation(data, { publish, updateState } = {}) {
           message:'事件已保存，候选派生未完成，请重试' };
       }
     }
-    const inserted = db.prepare(
-      'INSERT INTO tomorrow_events (event_id, actor, identity_key, channel, occurred_at, recorded_at, text, tags_json, depth, supersedes, revision, evidence_count, unique_count, fresh_until, hashes_json) VALUES (?,?,?,?,?,?,?,?,?,?,1,0,0,?,?) ON CONFLICT(event_id) DO NOTHING'
-    ).run(eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt), text, JSON.stringify(tags), depth, supersedes, observation.freshUntil, hashes ? JSON.stringify(hashes) : null);
+    const inserted = (() => {
+      // G3 ①：事件对象契约列。开关关闭时调用方不传 contract，全部落 NULL/0（旧行为）。
+      const columns = ['event_id', 'actor', 'identity_key', 'channel', 'occurred_at', 'recorded_at', 'text',
+        'tags_json', 'depth', 'supersedes', 'revision', 'evidence_count', 'unique_count', 'fresh_until', 'hashes_json'];
+      const values = [eventId, actor, identityKey, channel, String(occurredAt || recordedAt), String(recordedAt),
+        text, JSON.stringify(tags), depth, supersedes, 1, 0, 0, observation.freshUntil,
+        hashes ? JSON.stringify(hashes) : null];
+      const contractValues = { source_id: contract?.sourceId ?? null, ...contractColumns(contract) };
+      for (const [column, value] of Object.entries(contractValues)) { columns.push(column); values.push(value); }
+      return db.prepare('INSERT INTO tomorrow_events (' + columns.join(',') + ') VALUES ('
+        + columns.map(() => '?').join(',') + ') ON CONFLICT(event_id) DO NOTHING').run(...values);
+    })();
     if (shouldBumpObservation(inserted.changes)) {
       const updated = db.prepare(`UPDATE tomorrow_events SET observation_count=observation_count+1,
         fresh_until=MAX(COALESCE(fresh_until,''),?) WHERE event_id=? AND actor=? AND deleted_at IS NULL`).run(observation.freshUntil, eventId, actor);

@@ -546,6 +546,7 @@
     "server/tomorrow/plan-turn.test.mjs",
     "server/tomorrow/runtime/plan/plan.test.mjs",
     "lib/chat-plan-ui.test.mjs",
-    "server/tomorrow/application/adminMetrics.test.mjs"
+    "server/tomorrow/application/adminMetrics.test.mjs",
+    "server/tomorrow/g3-pipeline-contract.test.mjs"
   ]
 }

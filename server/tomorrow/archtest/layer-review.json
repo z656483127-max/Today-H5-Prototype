@@ -1774,7 +1774,7 @@
     "file": "server/tomorrow/application/adminMetrics.js",
     "layer": 4,
     "responsibility": "内测看数（最小管理平台）：管理员只读，按账号×业务日聚合既有域（tck 留痕/消息/反馈/记忆/用量/能力账/运行账），读不到的列给 null 并写原因，不新增存储",
-    "evidenceLine": 29,
+    "evidenceLine": 32,
     "evidence": "const messagesPath = (env) => env.TOMORROW_MESSAGES_PATH || path.join(dataDirOf(env), 'messages.json');"
   },
   {
@@ -1986,5 +1986,54 @@
     "responsibility": "反复回来的目标判定（反复提及/长期期限/目标词）+ 类型归一（纯函数，无 IO）。",
     "evidenceLine": 41,
     "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/pipelineFlags.js",
+    "layer": "shared-contract",
+    "responsibility": "G3 判断与投递管道的独立开关（每项默认关；只读 env 字面量，无 IO，无业务依赖）。",
+    "evidenceLine": 6,
+    "evidence": "export const eventContractV2Enabled = (env = process.env) => env.TOMORROW_EVENT_CONTRACT_V2 === '1';"
+  },
+  {
+    "file": "server/tomorrow/contracts/pipelineStates.js",
+    "layer": "shared-contract",
+    "responsibility": "G3 投递九态 + 重要度二分/延迟记账的纯值契约（L2/L3/L4 共用一份，零依赖零 IO）。",
+    "evidenceLine": 6,
+    "evidence": "export const ACT_OUTCOMES = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/events/contract.js",
+    "layer": 2,
+    "responsibility": "G3 事件对象 23 字段契约归一（纯函数；写侧 record/admission 调用，读侧同形投影）。",
+    "evidenceLine": 10,
+    "evidence": "export const EVENT_CONTRACT_FIELDS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/admissionState.js",
+    "layer": 2,
+    "responsibility": "G3 准入三路显式状态与 8 值 routingOutcome 映射（纯函数，无 IO）。",
+    "evidenceLine": 9,
+    "evidence": "export const ADMISSION_STATES = Object.freeze(['fast', 'queue', 'refuse']);"
+  },
+  {
+    "file": "server/tomorrow/deliveryOutcome.js",
+    "layer": 4,
+    "responsibility": "G3 九态 actOutcome 的应用层语义入口（再导出共享契约，供 feed/push 写读路径引用）。",
+    "evidenceLine": 6,
+    "evidence": "export {"
+  },
+  {
+    "file": "server/tomorrow/deliveryRelay.js",
+    "layer": 4,
+    "responsibility": "G3 中继层最小实现：plannedRelay/delivery 状态与 relay 计数（纯函数，不接真推送）。",
+    "evidenceLine": 17,
+    "evidence": "export function planRelay(item, { now = Date.now(), form = null } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/deliveryRecording.js",
+    "layer": 4,
+    "responsibility": "G3 判断结果写路径：九态 actOutcome + 重要度延迟账落库（开关默认关，feed GET 不调用）。",
+    "evidenceLine": 17,
+    "evidence": "export function recordJudgedItem({ actor, item, now = Date.now(), env = process.env, source = 'push',"
   }
 ]
