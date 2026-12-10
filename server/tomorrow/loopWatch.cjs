@@ -6,9 +6,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-// staleAfterMin：超过这么久没打点算停摆（≈ 3 倍节拍，至少 20 分钟；夜间按天 + 2 小时）
+// staleAfterMin：超过这么久没打点算停摆（≈ 3 倍节拍，至少 20 分钟；夜间/天级按天 + 2 小时）
 const LOOP_CADENCE = Object.freeze({
   push_guardian: { staleAfterMin: 20 },
+  bundle_loop: { staleAfterMin: 20 }, // G1：分钟级打捆（默认 5 分钟；开关 TOMORROW_BUNDLE_LOOP）
+  threshold_tune: { staleAfterMin: 26 * 60 }, // G1：天级调阈（每天一次；开关 TOMORROW_THRESHOLD_TUNE）
   nightly_rebuild: { staleAfterMin: 26 * 60 },
   brief_jobs: { staleAfterMin: 20 },
   tck_pregen: { staleAfterMin: 20 },

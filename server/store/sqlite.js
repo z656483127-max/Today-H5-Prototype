@@ -1,4 +1,5 @@
 import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
+import { normalizeBundleRow, normalizeThresholdRow, mapBundleRow, mapThresholdRow, clampLoopLimit, loopActorKey } from './loopArtifacts.js';
 // EVIDENCE: A —— 表结构与实测一致；node:sqlite 已在 Next 服务端实测可用
 // 说明：同步 API（DatabaseSync），挂 globalThis 单例；WAL + busy_timeout 处理并发。
 import fs from 'node:fs';
@@ -346,6 +347,85 @@ export const sqliteStore = {
       try{db.exec('BEGIN IMMEDIATE');const partition=managementPartition(input.actor);const row=db.prepare('SELECT management_state_json FROM owner_preferences WHERE owner_id=? AND id=?').get(partition,'state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),input.actor):emptyManagement(input.actor);const result=commitManagement(state,input);
       if(result.ok&&result.changed)db.prepare('INSERT INTO owner_preferences(owner_id,id,text,created_at,updated_at,management_state_json) VALUES (?,?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET management_state_json=excluded.management_state_json,updated_at=excluded.updated_at').run(partition,'state','',result.state.updatedAt,result.state.updatedAt,JSON.stringify(result.state));db.exec('COMMIT');return result;
       }catch{try{db.exec('ROLLBACK');}catch{}return {ok:false,code:'storage_error',status:503};}
+    },
+  },
+  // G1 调度与心跳（2026-12-11）：分钟级打捆建议 + 天级调阈快照。
+  // 只读 pending 事件（尚未被任何建议覆盖）、写建议/快照；读端给 health 与测试用。
+  loopArtifacts: {
+    eventActors({ limit = 500 } = {}) {
+      return ensure().prepare("SELECT DISTINCT actor FROM tomorrow_events WHERE deleted_at IS NULL ORDER BY actor LIMIT ?")
+        .all(clampLoopLimit(limit)).map((row) => row.actor);
+    },
+    pendingEvents(actor, { sinceIso = '', limit = 500 } = {}) {
+      if (!loopActorKey(actor)) return [];
+      const rows = ensure().prepare(`SELECT e.event_id, e.identity_key, e.channel, e.recorded_at
+        FROM tomorrow_events e
+        WHERE e.actor = ? AND e.deleted_at IS NULL AND e.recorded_at >= ?
+          AND NOT EXISTS (SELECT 1 FROM loop_bundle_events b WHERE b.actor = e.actor AND b.event_id = e.event_id)
+        ORDER BY e.recorded_at DESC LIMIT ?`).all(actor, String(sinceIso || ''), clampLoopLimit(limit));
+      return rows.map((row) => ({ eventId: row.event_id, identityKey: row.identity_key, channel: row.channel, recordedAt: row.recorded_at }));
+    },
+    insertBundles(rows = []) {
+      const db = ensure();
+      let inserted = 0, skipped = 0;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const insBundle = db.prepare(`INSERT OR IGNORE INTO loop_bundles
+          (bundle_id, actor, bundle_key, person, topic, event_count, channels_json, relation_reason, note, window_start, window_end, created_at, run_id, mode)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+        const insEvent = db.prepare('INSERT OR IGNORE INTO loop_bundle_events(bundle_id, actor, event_id) VALUES (?,?,?)');
+        for (const input of Array.isArray(rows) ? rows : []) {
+          const row = normalizeBundleRow(input);
+          if (!row) { skipped += 1; continue; }
+          const changed = Number(insBundle.run(row.bundleId, row.actor, row.key, row.person, row.topic, row.eventCount,
+            JSON.stringify(row.channels), row.relationReason, row.note, row.windowStart, row.windowEnd, row.createdAt, row.runId, row.mode).changes);
+          if (!changed) { skipped += 1; continue; }
+          inserted += 1;
+          for (const eventId of row.eventIds) insEvent.run(row.bundleId, row.actor, eventId);
+        }
+        db.exec('COMMIT');
+        return { inserted, skipped };
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch {}
+        throw error;
+      }
+    },
+    listBundles({ actor = null, limit = 20 } = {}) {
+      const db = ensure();
+      const lim = clampLoopLimit(limit);
+      const rows = loopActorKey(actor)
+        ? db.prepare(`SELECT b.*, (SELECT json_group_array(event_id) FROM loop_bundle_events e WHERE e.bundle_id=b.bundle_id) AS event_ids
+            FROM loop_bundles b WHERE b.actor=? ORDER BY b.created_at DESC LIMIT ?`).all(actor, lim)
+        : db.prepare(`SELECT b.*, (SELECT json_group_array(event_id) FROM loop_bundle_events e WHERE e.bundle_id=b.bundle_id) AS event_ids
+            FROM loop_bundles b ORDER BY b.created_at DESC LIMIT ?`).all(lim);
+      return rows.map(mapBundleRow);
+    },
+    thresholdSnapshots(day, { limit = 500 } = {}) {
+      const rows = ensure().prepare('SELECT * FROM threshold_snapshots WHERE day=? ORDER BY actor LIMIT ?').all(String(day || ''), clampLoopLimit(limit));
+      return rows.map(mapThresholdRow);
+    },
+    insertThresholdSnapshot(input) {
+      const row = normalizeThresholdRow(input);
+      if (!row) return { ok: false, code: 'invalid_input', inserted: false };
+      const r = ensure().prepare(`INSERT OR IGNORE INTO threshold_snapshots
+        (snapshot_id, actor, day, shadow, applied, thresholds_json, signals_json, created_at, applied_at, run_id)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`)
+        .run(row.snapshotId, row.actor, row.day, row.shadow ? 1 : 0, row.applied ? 1 : 0,
+          JSON.stringify(row.thresholds), JSON.stringify(row.signals), row.createdAt, row.appliedAt, row.runId);
+      return { ok: true, inserted: Number(r.changes) > 0, snapshotId: row.snapshotId };
+    },
+    latestAppliedThreshold(actor, { day = '' } = {}) {
+      if (!loopActorKey(actor)) return null;
+      const row = ensure().prepare(`SELECT * FROM threshold_snapshots
+        WHERE actor=? AND applied=1 AND (? = '' OR day<=?) ORDER BY day DESC LIMIT 1`).get(actor, String(day || ''), String(day || ''));
+      return mapThresholdRow(row);
+    },
+    listThresholdSnapshots({ actor = null, limit = 20 } = {}) {
+      const lim = clampLoopLimit(limit);
+      const rows = loopActorKey(actor)
+        ? ensure().prepare('SELECT * FROM threshold_snapshots WHERE actor=? ORDER BY day DESC, created_at DESC LIMIT ?').all(actor, lim)
+        : ensure().prepare('SELECT * FROM threshold_snapshots ORDER BY day DESC, created_at DESC LIMIT ?').all(lim);
+      return rows.map(mapThresholdRow);
     },
   },
   ownerPrefs: {

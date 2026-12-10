@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 47,
-    "observedEmpty": 26,
+    "tables": 50,
+    "observedEmpty": 29,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 10
+    "wired_empty": 13
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -700,6 +700,51 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "sqlite wsTicket.create 已接线；票据短时效，快照时无在途票据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "loop_bundles",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/bundleLoop.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 分钟级打捆建议（2026-12-11）：bundleLoop 已接线，开关 TOMORROW_BUNDLE_LOOP 默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "loop_bundle_events",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/bundleLoop.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 打捆覆盖事件明细（pending 口径）：随 loop_bundles 同步写，开关默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "threshold_snapshots",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/thresholdTune.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 天级调阈快照（影子/生效）：thresholdTune 已接线，开关 TOMORROW_THRESHOLD_TUNE 默认关，快照时 0 行",
       "recommendation": "keep"
     }
   ]

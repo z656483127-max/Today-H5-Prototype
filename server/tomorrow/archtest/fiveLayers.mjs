@@ -244,6 +244,12 @@ addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/feature
 additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
 addFiles(4, ['application/cardActions', 'application/manage','application/managedBriefs']);
 additions.set('server/store/managementPreferences.js',3);
+// G1 调度与心跳（2026-12-11）：分钟级打捆（bundleLoop）/天级调阈（thresholdTune+thresholds）是 L3 存储/读取回路，
+// 只依赖相邻 L2（midLoop/identity）或同层 store/readModels；节拍器本身是 infrastructure（见 supplemental，同 loopWatch）。
+additions.set('server/tomorrow/bundleLoop.js',3);
+additions.set('server/tomorrow/thresholdTune.js',3);
+additions.set('server/tomorrow/thresholds.js',3);
+additions.set('server/store/loopArtifacts.js',3);
 additions.set('app/api/tomorrow/manage/route.js',4);
 additions.set('app/api/tomorrow/manage/recover/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
@@ -310,7 +316,8 @@ supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/card
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js', floor + 'tabooTerms.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
-  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
+  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'loopScheduler.cjs', 'loopSchedulerState.cjs',
+    'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs', 'dataPermissions.js'].map(name => floor + name));
 // 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
 // → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。

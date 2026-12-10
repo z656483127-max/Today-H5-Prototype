@@ -1986,5 +1986,33 @@
     "responsibility": "反复回来的目标判定（反复提及/长期期限/目标词）+ 类型归一（纯函数，无 IO）。",
     "evidenceLine": 41,
     "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
+  },
+  {
+    "file": "server/store/loopArtifacts.js",
+    "layer": 3,
+    "responsibility": "G1 分钟级打捆/天级调阈的存储语义（纯校验 + 稳定 id + 行映射）：sqlite/json 两个 StorePort 后端共用一份口径，零 IO。",
+    "evidenceLine": 25,
+    "evidence": "export function loopBundleId(actor, key, eventIds) {"
+  },
+  {
+    "file": "server/tomorrow/bundleLoop.js",
+    "layer": 3,
+    "responsibility": "G1 分钟级打捆回路：读 pending 事件 → bundlePlan（withEventIds）→ 经 StorePort 落建议台账；不推送、不调模型。",
+    "evidenceLine": 37,
+    "evidence": "export async function runBundleLoop({ now = Date.now(), env = process.env, storeImpl = store, deps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/thresholdTune.js",
+    "layer": 3,
+    "responsibility": "G1 天级调阈回路：每天按打扰预算/口味/时机算各用户阈值快照落库；默认影子，APPLY 开关打开才生效。",
+    "evidenceLine": 32,
+    "evidence": "export async function runThresholdTune({ now = Date.now(), env = process.env, storeImpl = store, deps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/thresholds.js",
+    "layer": 3,
+    "responsibility": "G1 调阈口径与生效读口：纯派生（deriveThresholds）+ appliedBudgetFor（只读 store，供 interruptBudgetFor 采用快照）。",
+    "evidenceLine": 72,
+    "evidence": "export function appliedBudgetFor(actor, { now = Date.now(), env = process.env, storeImpl = store } = {}) {"
   }
 ]
