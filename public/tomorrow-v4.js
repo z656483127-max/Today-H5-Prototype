@@ -851,7 +851,7 @@
     tfProactive();
     var tl = $('taskList'); if (tl) new MutationObserver(tfTasks).observe(tl, { childList: true });
     tfTasks();
-    var ins = $('page-insight'); if (ins) new MutationObserver(function () { if (!ins.hidden) graduation(); }).observe(ins, { attributes: true, attributeFilter: ['hidden'] });
+    // 毕业相位是算法参数（12-10 用户定：不给用户看，放管理平台），这里不再在照见页显示
     document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) setTimeout(memFiles, 50); });
   }
 

@@ -2956,14 +2956,14 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     <span class="title">照见</span>
   </div>
   <div class="sp-body">
-    <div class="card">
+    <div class="card" hidden data-admin-only="insight-grid"><!-- 12-10 用户定：照见 12 格/三级递进/毕业是算法参数，不给用户看，后续放管理平台调参 -->
       <h3 style="font-size:var(--text-base);margin-bottom:4px">第一天怎么开始 · 三级递进</h3>
       <div class="grad-row" data-lvl="1"><span class="st">一级</span><span>先看一条「懂你」：认不认，你说了算。</span></div>
       <div class="grad-row" data-lvl="2"><span class="st">二级</span><span>认了之后，才会出现「助你」的最小一步。</span></div>
       <div class="grad-row" data-lvl="3"><span class="st">三级</span><span>走完几步，「成就你 / 延续你」才慢慢打开，不抢跑。</span></div>
     </div>
     <div id="insightList"></div>
-    <div class="card">
+    <div class="card" hidden data-admin-only="graduation">
       <h3 style="font-size:var(--text-base);margin-bottom:4px">毕业机制</h3>
       <p class="small">照见不是让你一直依赖它：当你自己就能提前看见同类问题，这一类就“毕业”，我退到旁边，不再重复提醒。</p>
       <p class="small" style="margin-top:4px">毕业条件：某一类发现全部走过最小一步，或你在条目里点“这类我自己能看见了”，这一类即毕业。</p>
@@ -7110,11 +7110,11 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       /* 一条发现都没有时的整页空状态：如实说明发现从哪来、引导下一步，不编内容 */
       var intro = document.createElement("div");
       intro.className = "card";
-      intro.innerHTML = '<p class="empty-note">还没有任何发现。照见的发现不是编出来的：它从你的任务、记忆和日常记录里慢慢攒，同一类事出现得够多，才会浮现一条。</p>' +
-        '<p class="small" style="text-align:center;padding:0 4px 12px">先去对话里多聊聊、记几件事，这里会慢慢有内容；下面四类先都空着。</p>';
+      intro.innerHTML = '<p class="empty-note">发现不是编出来的：它从你的任务、记忆和日常记录里慢慢攒，同一类事出现得够多，才会浮现一条。</p>' +
+        '<p class="small" style="text-align:center;padding:0 4px 12px">先去对话里多聊聊、记几件事，这里会慢慢有内容。</p>';
       box.appendChild(intro);
     }
-    ["懂你","助你","成就你","延续你"].forEach(function(cat){
+    (window.__tmInsightGrid && S.insights.length ? ["懂你","助你","成就你","延续你"] : []).forEach(function(cat){ /* 12-10：12 格分类是算法内部口径，没有条目时不给用户摆四个空分类 */
       var head = document.createElement("h3");
       head.className = "tier-lab"; head.textContent = cat;
       box.appendChild(head);

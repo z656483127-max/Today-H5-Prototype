@@ -39,7 +39,7 @@ test('④ 照见：服务端条目带 id；认/不认写回 insight-board，不�
 test('①②⑤⑥ 前端接线：文件读进记忆 / 时机反馈 / 毕业 / 后台任务停下', () => {
   assert.match(html, /window\.__v4Attach && window\.__v4Attach\(attachInput\.files\[0\]\)/);
   for (const k of ["api('POST', 'memory/files'", "api('GET', 'memory/files'", "api('DELETE', 'memory/files/", "api('POST', 'timing/feedback'", "api('GET', 'timing/feedback'",
-    "api('GET', 'graduation'", "action: 'stop'", "targetKind: kind", 'el.dataset.pid']) {
+    "action: 'stop'", "targetKind: kind", 'el.dataset.pid']) {
     assert.ok(v4.includes(k) || html.includes(k), '缺接线：' + k);
   }
 });
@@ -52,4 +52,11 @@ test('③ 交叉验证抓到：模型照抄历史标记编出 404 链接 / 说�
   assert.equal(artifactClaimCorrection('做好了，下载卡在下面。', [real]), '');
   assert.equal(artifactClaimCorrection('好的，记下了', []), '');
   assert.equal(artifactClaimCorrection('上周那份文档你看了吗', []), '');
+});
+
+test('12-10 用户定：照见 12 格 / 三级递进 / 毕业是算法参数，不给用户看（留给管理平台）', () => {
+  assert.match(html, /hidden data-admin-only="insight-grid"/);
+  assert.match(html, /hidden data-admin-only="graduation"/);
+  assert.match(html, /window\.__tmInsightGrid && S\.insights\.length \? \["懂你","助你","成就你","延续你"\] : \[\]/);
+  assert.ok(!/new MutationObserver\(function \(\) \{ if \(!ins\.hidden\) graduation\(\)/.test(v4));
 });
