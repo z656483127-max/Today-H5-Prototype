@@ -347,6 +347,15 @@ supplemental(3, 'app/api/tomorrow/dynamics/route.js');
 // 否则 route(5)→lib/skills(1) 会成为新增跨级边（同 proactive/ask 的处理）。
 supplemental(2, 'app/api/tomorrow/skills/route.js');
 
+// 2026-12-10 D 线（底座第四期）：统一质检层归 L3——只 import 相邻层的纯函数做登记与汇总：
+// quality/chatOutput(L3)→chat/reply(L2)=1、quality/cardOutput(L3)→generate/tckCard(L4)=1、
+// quality/turn(L3)→runtime/runLedger(L3)=0、application/chat(L4)→quality/turn(L3)=1，均无新增跨级边。
+additions.set('server/tomorrow/quality/checks.js', 3);      // 核对项登记表（谁守什么、命中算哪类）
+additions.set('server/tomorrow/quality/chatOutput.js', 3);  // 聊天输出的逐项核对汇总（只调 reply 的纯函数）
+additions.set('server/tomorrow/quality/cardOutput.js', 3);  // 卡片输出的逐项核对汇总（只调 tckCard 的纯函数）
+additions.set('server/tomorrow/quality/turn.js', 3);        // 每轮 quality 摘要 + 运行账落点（开关默认关）
+additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
+
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);
