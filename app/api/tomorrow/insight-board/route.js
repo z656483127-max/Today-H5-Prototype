@@ -28,6 +28,7 @@ function insightsMuseItems(board) {
     for (const rec of (cell && Array.isArray(cell.records) ? cell.records : [])) {
       const content = rec && typeof rec.content === 'string' ? rec.content : '';
       items.push({
+        id: (rec && rec.id) || '', // 12-10 盘点 P0-4：前端「认/不认」要带 recordId 回写服务端（此前没有 id，只能改本机→假成功）
         cat: STAGE_ZONES[typeIndex(rec && rec.type)] || (rec && rec.type) || '懂你',
         layer: layerNumber(rec && rec.layer),
         title: (content.split('\n')[0] || '').slice(0, 40) || (rec && rec.type) || '',

@@ -349,6 +349,7 @@
     "server/tomorrow/legacyReply.test.mjs",
     "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",
+    "server/tomorrow/frontend-wiring-p0.test.mjs",
     "server/tomorrow/chat-lookup-dispatch.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",

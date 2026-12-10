@@ -384,7 +384,8 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
        与 intent.route 事件同 routeId 关联；普通聊天（无 handoff）时字段不出现，既有契约不变。 */
     emit('tool.result', { tool: name, ok: result.ok, preview: String(result.text || '').slice(0, 200), demo: true, ...(handoff ? { handoff } : {}) });
     // hint 只给模型（回填），text 是给人看的回执——e2e 实测模型会把工具 text 原样转述，指示语不能放在 text 里
-    notes.push({ name, text: result.text, callId, ok: result.ok === true, backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) });
+    const artifact = result.ok ? artifactOf(name, result.data) : null; // 生成的文件/页面：收尾时由服务端补一行下载卡标记（不靠模型转述链接）
+    notes.push({ name, text: result.text, callId, ok: result.ok === true, ...(artifact ? { artifact } : {}), backfill: truncateToolText(result.text + (typeof result.hint === 'string' && result.hint ? '\n（只给你看的提示：' + result.hint + '）' : '')) });
   }
   return notes;
 }
@@ -711,6 +712,9 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
     '能查就调 agent_task_create 派后台，拿不准要不要查就先问一句「我可以派后台去查，要吗」。'].filter(Boolean).join('\n') : '';
   if (agentText) guidanceText = guidanceText ? guidanceText + '\n\n' + agentText : agentText;
   if (firstScopedTurn) history = history.slice(history.indexOf(firstScopedTurn));
+  // 12-10 交叉验证：历史里的下载卡标记会被模型照抄成假链接（实测 404）→ 给模型看的历史里换成一句说明，链接只由服务端发
+  if (Array.isArray(history)) history = history.map((m) => (m && m.role === 'assistant' && typeof m.content === 'string' && ARTIFACT_MARK_RE.test(m.content)
+    ? { ...m, content: m.content.replace(ARTIFACT_MARK_RE_G, (x, kind, name) => '（这里系统附过' + kind + '「' + name.trim() + '」）') } : m));
   // 12-09 交叉验证：历史里自己说过的假「派了/在查」会被模型当真、连「派吧」都拒绝 → 后台确实空闲时，把那几条助手回复从上下文里拿掉
   // （试过在后面加标注：模型会照抄标注到新回复里，所以直接不给看；他的原话都保留）
   if (agentIdleFrom(agentTaskContext) && agentText && Array.isArray(history)) {
@@ -806,9 +810,25 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   /* 收尾单点（cc 2026-12-06）：① 先冲刷守卫尾巴再取 finalText（此前对象字面量先读 text 后调 deliverClose，
      暂留尾巴会发给前端却不进保存正文）；② 动作声明对账：本轮没有任何工具真执行，正文却说"已取消/改好了/
      闹钟定好了"这类完成态 → 补一句如实说明并发 chat.claim 观察事件（聊天里没有这些权限，见系统提示）。 */
+  const artifactsMade = []; // 本轮真生成的文件（generate_document / generate_visual_page）
   let dispatchOk = false; // 本轮 agent_task_create 是否真派成（12-09 交叉验证：模型会口头说「派了/在跑」却没派）
   const closeWith = (result) => {
     const extra = deliverClose();
+    const fakeArtifact = artifactClaimCorrection(finalText, artifactsMade);
+    if (fakeArtifact && !signal.aborted) {
+      deliver(fakeArtifact);
+      const tailF = chatGuard.flush();
+      if (tailF) { finalText += tailF; emit('message.delta', { delta: tailF }); }
+      try { emit('chat.claim', { claim: 'artifact_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    for (const a of artifactsMade) {
+      const line = artifactMarker(a);
+      if (line && !finalText.includes(a.url) && !signal.aborted) {
+        deliver(line);
+        const tailA = chatGuard.flush();
+        if (tailA) { finalText += tailA; emit('message.delta', { delta: tailA }); }
+      }
+    }
     const dispatchFix = reply.agentOn && dispatchClaimCorrection(finalText, dispatchOk ? [{ name: 'agent_task_create', ok: true }] : [], { idle: reply.agentIdle !== false });
     if (dispatchFix && !signal.aborted) {
       deliver(dispatchFix);
@@ -1017,6 +1037,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       notes = await runTools(latest.toolCalls, emit, toolContext, routeHandoff);
       toolNotes.push(...notes);
       if (notes.some((n) => n && n.name === 'agent_task_create' && n.ok)) dispatchOk = true;
+      for (const n of notes) if (n && n.artifact) artifactsMade.push(n.artifact);
     }
     /* ① 回填重跑：本轮 assistant.tool_calls + 每条 tool 结果成对追加进消息窗。 */
     working = [...working, ...buildToolBackfill(latest, notes)];
@@ -1145,3 +1166,33 @@ export function dispatchClaimCorrection(text, notes, { idle = true } = {}) {
   return '\n\n（更正：后台现在没有在查这件事，刚才没派成功。要查的话回我一句「派吧」，我马上派出去。）';
 }
 function agentIdleFrom(agentTaskContext) { return !agentTaskContext || String(agentTaskContext).includes('现在没有在跑的后台任务'); }
+
+// 12-10 盘点 P0-3：生成的文件 / 可视化页 → 一行确定性的下载卡标记「【文件】名字｜链接」，随消息落库（刷新后仍在）；
+// 前端（tomorrow-v4.js）把它渲染成下载卡，没加载到也是一行可读文字。只接受本服务的相对链接。
+const ARTIFACT_URL_RE = /^\/api\/generate\/v1\/artifacts\/[A-Za-z0-9_-]{8,128}(?:\?dl=1)?$/;
+export function artifactOf(name, data) {
+  if (!data || (name !== 'generate_document' && name !== 'generate_visual_page')) return null;
+  const url = name === 'generate_document' ? data.downloadUrl : data.url;
+  if (typeof url !== 'string' || !ARTIFACT_URL_RE.test(url)) return null;
+  const filename = String(data.filename || (name === 'generate_document' ? '文档' : '可视化页面')).replace(/[｜|\n\r]/g, ' ').slice(0, 80);
+  return { kind: name === 'generate_document' ? 'document' : 'page', filename, url };
+}
+export function artifactMarker(a) {
+  if (!a || typeof a.url !== 'string' || !ARTIFACT_URL_RE.test(a.url)) return '';
+  return '\n\n【' + (a.kind === 'page' ? '页面' : '文件') + '】' + a.filename + '｜' + a.url;
+}
+const ARTIFACT_MARK_RE = /【(文件|页面)】([^｜\n]{1,80})｜\S+/;
+const ARTIFACT_MARK_RE_G = /【(文件|页面)】([^｜\n]{1,80})｜\S+/g;
+const ARTIFACT_CLAIM_RE = /下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格)(?:已经|已)?(?:做好|生成好?|弄好|出好)了[，,。]?\s*(?:下载|在下面|链接)/;
+// 正文里出现了不是本轮真生成的下载标记 / 说「文档做好了」却没真生成 → 当场更正（12-10 实测：模型照抄历史标记，编出 404 链接）
+export function artifactClaimCorrection(text, made) {
+  const t = String(text || '');
+  const real = (made || []).map((a) => a && a.url).filter(Boolean);
+  const marks = t.match(ARTIFACT_MARK_RE_G) || [];
+  const fakeMark = marks.some((m) => !real.some((u) => m.includes(u)));
+  if (fakeMark && real.length) return '\n\n（上面正文里那个链接不对，以下面这张下载卡为准。）';
+  if (fakeMark || (!real.length && ARTIFACT_CLAIM_RE.test(t))) {
+    return '\n\n（更正：这次其实没生成成功，上面' + (fakeMark ? '那个链接打不开' : '说的文件并不存在') + '。回我一句「再生成」，我重新做一份。）';
+  }
+  return '';
+}

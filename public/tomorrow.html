@@ -5885,7 +5885,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var host = document.getElementById("liveWidgets") || document.querySelector("#page-today .ob-head") || document.querySelector("#page-today");
     if(!host || document.getElementById("proactiveCard")){ return; }
     var el = document.createElement("div");
-    el.id = "proactiveCard";
+    el.id = "proactiveCard"; el.dataset.pid = String(item.id || item.inboxId || item.key || ""); /* 12-10：时机反馈要带 targetId */
     el.className = "proactive-card";
     el.innerHTML = '<div class="pc-head"><span class="pc-dot"></span><b>我注意到</b><button class="pc-x" type="button" aria-label="收起">×</button></div>' +
       '<p class="pc-text"></p><div class="pc-acts"><button class="pc-btn" type="button" data-pc-open>展开看看</button><button class="pc-btn pc-ghost" type="button" data-pc-skip>现在不用</button></div>';
@@ -7134,7 +7134,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           acts = '<div class="ins-ask" hidden><p class="q"></p><div class="card-actions" style="margin-top:8px"><button class="btn btn-primary" type="button" data-ins="confirm">确认</button><button class="btn btn-quiet" type="button" data-ins="cancel">先不了</button></div></div>' +
             '<div class="card-actions ins-main">' +
             (it.state === "new" ? '<button class="btn btn-primary" type="button" data-ins="accept">认</button><button class="btn btn-quiet" type="button" data-ins="reject">不认</button>' : '') +
-            (it.state !== "stepped" ? '<button class="btn btn-ghost" type="button" data-ins="step">走最小一步</button>' : '<span class="tag tag-brief">最小一步已生成</span>') +
+            (!it.step ? '' : it.state !== "stepped" ? '<button class="btn btn-ghost" type="button" data-ins="step">走最小一步</button>' : '<span class="tag tag-brief">最小一步已生成</span>') +
             (it.state === "stepped" ? '<button class="btn btn-quiet" type="button" data-ins="graduate">毕业</button>' : '') +
             '</div>';
         }
@@ -7142,7 +7142,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
           '<p class="ins-title">' + esc(it.title || it.text) + '</p>' +
           (it.title ? '<p style="font-size:var(--text-base)">' + esc(it.text) + '</p>' : '') +
           '<p class="ins-basis">' + esc(it.basis || "") + '</p>' +
-          '<p class="small" style="margin-top:6px">最小一步：' + esc(it.step) + '</p>' + acts;
+          (it.step ? '<p class="small" style="margin-top:6px">最小一步：' + esc(it.step) + '</p>' : '') + acts;
         var askBox = $(".ins-ask", el), askQ = $(".ins-ask .q", el), mainActs = $(".ins-main", el), pendingFn = null;
         function ask(q, fn){ pendingFn = fn; if(askQ){ askQ.textContent = q; } if(askBox){ askBox.hidden = false; } if(mainActs){ mainActs.style.display = "none"; } }
         $$("[data-ins]", el).forEach(function(b){
@@ -7151,8 +7151,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             if(a === "cancel"){ pendingFn = null; if(askBox){ askBox.hidden = true; } if(mainActs){ mainActs.style.display = ""; } return; }
             if(a === "confirm"){ var f = pendingFn; pendingFn = null; if(f){ f(); } return; }
             if(a === "accept"){
-              ask("认下这条？我会把「" + (it.title || it.text) + "」记进记忆页的事实记忆。", function(){
-                it.state = "accepted";
+              ask(it.id ? "认下这条？我会记下你认了，之后照这个方向帮你。" : "认下这条？我会把「" + (it.title || it.text) + "」记进记忆页的事实记忆。", function(){
+                if(it.id && window.__v4InsightOutcome){ return window.__v4InsightOutcome(it.id, "对", function(){ it.state = "accepted"; save(); renderInsights(); }); } /* 12-10 盘点 P0-4：服务端条目写回服务端，不再只改本机 */ it.state = "accepted";
                 S.facts.push({ id:"f" + Date.now(), text:"照见 · " + (it.title || "") + "：" + it.text, source:"照见页 · 你点了认", version:1, declared:true, updated:"刚刚" });
                 save(); renderInsights(); renderFacts(); renderCounts();
                 showToast("记下了：这条已进记忆");
@@ -7160,7 +7160,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
             }
             if(a === "reject"){
               ask("不认这条？我会把它收起来，同类的发现不再往前推，并留个记录。", function(){
-                it.state = "rejected";
+                if(it.id && window.__v4InsightOutcome){ return window.__v4InsightOutcome(it.id, "不是", function(){ it.state = "rejected"; save(); renderInsights(); }); } it.state = "rejected";
                 S.taboos.push({ id:"tb" + Date.now(), text:"照见发现：" + (it.title || it.text), source:"照见页 · 你点了不认，已收起", at:"刚刚" });
                 save(); renderInsights(); renderTaboos(); renderCounts();
                 showToast("已记下：同类发现不再往前推");
@@ -8417,7 +8417,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   document.body.appendChild(attachInput);
   attachInput.addEventListener("change", function(){
     if(attachInput.files && attachInput.files[0]){
-      var nm = attachInput.files[0].name;
+      if(window.__v4Attach && window.__v4Attach(attachInput.files[0])){ attachInput.value = ""; return; } /* 12-10 盘点 P0-1：文本文件可读进记忆 / 发给它看；其它类型如实说明 */ var nm = attachInput.files[0].name;
       composerInput.value = (composerInput.value ? composerInput.value + " " : "") + "（附件：" + nm + "）";
       autoGrow(); composerInput.focus();
       showToast("已把附件名带进输入框，内容请在发送前核对");

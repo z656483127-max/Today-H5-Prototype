@@ -357,7 +357,8 @@
       var t = running[0], since = Date.parse(t.startedAt || t.createdAt || '') || Date.now();
       var min = Math.max(0, Math.floor((Date.now() - since) / 60000));
       pill.innerHTML = '<span class="v4-ag-dot"></span><span>正在后台查「' + esc(t.name) + '」' + (running.length > 1 ? '等 ' + running.length + ' 件' : '') +
-        ' · ' + (min < 1 ? '刚开始' : '已 ' + min + ' 分钟') + '<small>好了会发在这里，可以先去做别的</small></span>';
+        ' · ' + (min < 1 ? '刚开始' : '已 ' + min + ' 分钟') + '<small>好了会发在这里，可以先去做别的</small></span>' +
+        '<button type="button" class="v4-ag-stop" data-ag-stop="' + esc(t.taskId) + '" data-ag-name="' + esc(t.name) + '">停下</button>';
     }
     if (!agentTick) agentTick = setInterval(agentPill, 30000);
   }
@@ -482,6 +483,296 @@
     });
   }
 
+
+  /* =====================================================================
+     12-10 盘点 P0：后端已就绪、前端没接上的五项（+ 后台任务能停）
+     ① 文件读进记忆（memory/files）② 提醒时机反馈（timing/feedback）③ 生成文件下载卡
+     ④ 照见结局写回服务端（insight-board）⑤ 毕业相位（graduation）⑥ 后台任务「停下」
+     ===================================================================== */
+  function sheet(id, title, bodyHtml) {
+    var w = $(id);
+    if (!w) {
+      w = document.createElement('div'); w.id = id; w.className = 'v4-sheet-wrap';
+      w.innerHTML = '<div class="v4-sheet" role="dialog" aria-label="' + esc(title) + '"><div class="v4-sheet-h"><b></b><button type="button" class="v4-x" aria-label="关闭">×</button></div><div class="v4-sheet-b"></div></div>';
+      document.body.appendChild(w);
+      w.addEventListener('click', function (e) { if (e.target === w || e.target.closest('.v4-x')) w.classList.remove('show'); });
+    }
+    w.querySelector('.v4-sheet-h b').textContent = title;
+    w.querySelector('.v4-sheet-b').innerHTML = bodyHtml;
+    requestAnimationFrame(function () { w.classList.add('show'); });
+    return w;
+  }
+  function closeSheet(id) { var w = $(id); if (w) w.classList.remove('show'); }
+
+  /* ---------- ③ 生成文件下载卡：消息里的「【文件】名字｜链接」→ 卡片（标记由服务端确定性追加，随消息落库） ---------- */
+  var FILE_MARK_RE = /【(文件|页面)】([^｜\n]{1,80})｜(\/api\/generate\/v1\/artifacts\/[A-Za-z0-9_-]{8,128}(?:\?dl=1)?)/g;
+  function fileCards() {
+    // 流式中的回复只有 .msg（没有 .bot），历史里才是 .msg.bot——统一按「不是用户发的」找
+    Array.prototype.forEach.call(document.querySelectorAll('#chatBody .msg:not(.user) .bubble'), function (bubble) {
+      if (bubble.dataset.v4Files || bubble.textContent.indexOf('｜/api/generate/v1/artifacts/') < 0) return;
+      if (bubble.parentNode && !bubble.parentNode.querySelector('.fb-row')) return; // 还在流式输出：等这条说完（出现赞踩行）再处理，避免半截链接
+      var found = [];
+      var walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, null);
+      var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach(function (n) {
+        var t = n.nodeValue; if (t.indexOf('】') < 0) return;
+        var hit = false;
+        t = t.replace(FILE_MARK_RE, function (m, kind, name, url) { hit = true; found.push({ kind: kind, name: name.trim(), url: url }); return ''; });
+        if (hit) n.nodeValue = t.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+      });
+      if (!found.length) return;
+      bubble.dataset.v4Files = '1';
+      found.forEach(function (f) {
+        var page = f.kind === '页面', dl = f.url.indexOf('?dl=1') > 0;
+        var card = document.createElement('div');
+        card.className = 'v4-file';
+        card.innerHTML = '<span class="v4-file-ic" aria-hidden="true">' + (page ? '◫' : '⤓') + '</span><span class="v4-file-n"><b>' + esc(f.name) + '</b><small>' + (page ? '可视化页面' : '生成的文件') + '</small></span>' +
+          '<a class="btn btn-primary v4-file-go" href="' + esc(f.url) + '"' + (page ? ' target="_blank" rel="noopener"' : (dl ? ' download="' + esc(f.name) + '"' : '')) + '>' + (page ? '打开' : '下载') + '</a>';
+        bubble.parentNode.insertBefore(card, bubble.nextSibling);
+        // 交叉验证：模型曾编出假链接（404）——先核对文件真在，不在就如实标出来，不给能点的「下载」
+        fetch(f.url.replace('?dl=1', ''), { method: 'HEAD', credentials: 'same-origin' }).then(function (r) {
+          if (r.ok) return;
+          card.classList.add('gone');
+          card.querySelector('small').textContent = '这个文件不存在（没生成成功），回我「再生成」';
+          var a = card.querySelector('a'); if (a) a.remove();
+        }).catch(function () { /* 网络问题：保留下载按钮，点了浏览器自己报错 */ });
+      });
+    });
+  }
+
+  /* ---------- ① 文件读进记忆 ---------- */
+  var TEXT_EXT = /\.(txt|md|markdown|csv|tsv|json|log|text)$/i;
+  var MAX_FILE = 100000;
+  function isTextFile(f) { return !!f && ((f.type && /^text\//.test(f.type)) || f.type === 'application/json' || TEXT_EXT.test(f.name || '')); }
+  function readText(f) { return f.text ? f.text() : new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result || '')); }; r.onerror = no; r.readAsText(f); }); }
+  function notTextToast() { toast('现在只能读纯文本文件（.txt / .md / .csv）。PDF、Word 先把文字复制进来就行。'); }
+  function uploadMemoryFile(f) {
+    if (!isTextFile(f)) { notTextToast(); return Promise.resolve(false); }
+    return readText(f).then(function (text) {
+      text = String(text || '');
+      if (text.trim().length < 2) { toast('这份文件是空的'); return false; }
+      var cut = text.length > MAX_FILE;
+      return api('POST', 'memory/files', { name: String(f.name || '文件').slice(0, 80), text: cut ? text.slice(0, MAX_FILE) : text }).then(function (r) {
+        if (!r.ok) { toast((r.data && r.data.message) || '没传上，稍后再试'); return false; }
+        toast(cut ? '在读了（文件太长，只读前 10 万字）' : '在读了，读完会把和你有关的事记下来');
+        memFiles(true);
+        return true;
+      });
+    }).catch(function () { toast('这份文件读不出来，换一份试试'); return false; });
+  }
+  var memFileInput = null, memFilePoll = null, mfOpen = {}; // mfOpen：展开着的文件，后台刷新后保持展开
+  function pickMemoryFile() {
+    if (!memFileInput) {
+      memFileInput = document.createElement('input');
+      memFileInput.type = 'file'; memFileInput.hidden = true; memFileInput.accept = '.txt,.md,.markdown,.csv,.tsv,.json,.log,text/plain,text/markdown,text/csv';
+      document.body.appendChild(memFileInput);
+      memFileInput.addEventListener('change', function () { var f = memFileInput.files && memFileInput.files[0]; memFileInput.value = ''; if (f) uploadMemoryFile(f); });
+    }
+    memFileInput.click();
+  }
+  function fileStatus(x) {
+    if (x.status === 'reading') return '正在读…';
+    if (x.status === 'failed') return x.error === 'interrupted' ? '读到一半中断了，删掉重传一次' : '没读成，删掉重传一次';
+    var bits = ['记下 ' + (x.remembered || 0) + ' 条'];
+    if (x.pendingAdded) bits.push(x.pendingAdded + ' 条等你确认');
+    if (x.truncated) bits.push('只读了开头');
+    return bits.join(' · ');
+  }
+  function memFiles(force) {
+    var mem = $('page-memory'); if (!mem) return;
+    var box = $('v4MemFiles');
+    if (!box) {
+      box = document.createElement('section');
+      box.id = 'v4MemFiles'; box.className = 'card v4-mf';
+      var more = $('memMore'); mem.insertBefore(box, more || null);
+      box.addEventListener('click', onMemFileClick);
+    }
+    api('GET', 'memory/files').then(function (r) {
+      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : null;
+      var head = '<div class="v4-mf-h"><b>从文件里记</b><button type="button" class="btn btn-ghost" data-mf-add>选一个文件</button></div>';
+      if (!items) { box.innerHTML = head + '<p class="v4-muted" style="text-align:left">' + (r.data && r.data.code === 'memory_files.disabled' ? '这个功能还没开启。' : '暂时没取到，网络好了会自动补上。') + '</p>'; return; }
+      box.innerHTML = head + (items.length ? items.map(function (x) {
+        return '<div class="v4-mf-row" data-mf="' + esc(x.fileId) + '"><button type="button" class="v4-mf-n" data-mf-open="' + esc(x.fileId) + '"><b>' + esc(x.name) + '</b><small' + (x.status === 'failed' ? ' class="bad"' : '') + '>' + esc(fileStatus(x)) + '</small></button>' +
+          '<button type="button" class="btn btn-ghost v4-mf-del" data-mf-del="' + esc(x.fileId) + '">删除</button><div class="v4-mf-facts" hidden></div></div>';
+      }).join('') : '<p class="v4-muted" style="text-align:left">传一份纯文本（笔记、聊天记录、计划…），我读完把和你有关的事记下来；拿不准的先给你确认。</p>');
+      Object.keys(mfOpen).forEach(function (id) { var btn = box.querySelector('[data-mf-open="' + id + '"]'); if (btn) showFileFacts(btn); else delete mfOpen[id]; });
+      var reading = items.some(function (x) { return x.status === 'reading'; });
+      if (memFilePoll) { clearTimeout(memFilePoll); memFilePoll = null; }
+      if (reading) memFilePoll = setTimeout(function () { memFiles(); if (typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-memory']); }, 4000);
+    });
+  }
+  function onMemFileClick(e) {
+    if (e.target.closest('[data-mf-add]')) { pickMemoryFile(); return; }
+    var del = e.target.closest('[data-mf-del]');
+    if (del) {
+      if (!window.confirm('删掉这份文件？从它记下、你没改过的条目也会一起删。')) return;
+      api('DELETE', 'memory/files/' + encodeURIComponent(del.dataset.mfDel)).then(function (r) {
+        toast(r.ok ? '删了' + (r.data && r.data.forgotten ? '，连带忘掉 ' + r.data.forgotten + ' 条' : '') : '没删成，稍后再试');
+        memFiles(); if (r.ok && typeof window.__tmRefreshMain === 'function') window.__tmRefreshMain(['page-memory']);
+      });
+      return;
+    }
+    var open = e.target.closest('[data-mf-open]');
+    if (open) {
+      var fbox = open.closest('.v4-mf-row').querySelector('.v4-mf-facts');
+      if (!fbox.hidden) { fbox.hidden = true; delete mfOpen[open.dataset.mfOpen]; return; }
+      mfOpen[open.dataset.mfOpen] = 1; showFileFacts(open);
+    }
+  }
+  function showFileFacts(open) {
+    {
+      var box = open.closest('.v4-mf-row').querySelector('.v4-mf-facts');
+      box.hidden = false; box.textContent = '读取中…';
+      api('GET', 'memory/files/' + encodeURIComponent(open.dataset.mfOpen)).then(function (r) {
+        var facts = r.ok && r.data && Array.isArray(r.data.facts) ? r.data.facts : null;
+        box.innerHTML = !facts ? '暂时没取到' : facts.length ? '<p class="v4-mf-sub">从这份文件记下的：</p><ul>' + facts.map(function (f) { return '<li>' + esc(youText(f.text)) + '</li>'; }).join('') + '</ul>' : '<p class="v4-mf-sub">这份文件里没找到要记的事（或还在读）。</p>';
+      });
+    }
+  }
+  function youText(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }
+  // 对话「+ → 附件」：文本文件给两个去处；其它类型如实说明（不再只把文件名塞进输入框）
+  window.__v4Attach = function (f) {
+    if (!f) return false;
+    if (!isTextFile(f)) { notTextToast(); return true; }
+    var w = sheet('v4AttachSheet', '「' + String(f.name || '文件').slice(0, 30) + '」怎么用？',
+      '<button type="button" class="v4-sk" data-att="mem"><b>读进记忆</b><span>我读完把和你有关的事记下来，拿不准的先问你</span></button>' +
+      '<button type="button" class="v4-sk" data-att="ask"><b>发给我看</b><span>总结一下、或者就这份文件问我问题（一次最多带前 1800 字）</span></button>');
+    w.querySelector('.v4-sheet-b').onclick = function (e) {
+      var b = e.target.closest('[data-att]'); if (!b) return;
+      closeSheet('v4AttachSheet');
+      if (b.dataset.att === 'mem') { uploadMemoryFile(f); return; }
+      readText(f).then(function (text) {
+        var t = String(text || '').trim(), cut = t.length > 1800;
+        var input = $('composerInput'); if (!input) return;
+        input.value = '帮我看看这份文件「' + f.name + '」，先总结要点：\n' + t.slice(0, 1800) + (cut ? '\n（文件较长，这里只带了前 1800 字；要全文记住请用「读进记忆」）' : '');
+        input.dispatchEvent(new Event('input', { bubbles: true })); input.focus();
+      }).catch(function () { toast('这份文件读不出来，换一份试试'); });
+    };
+    return true;
+  };
+
+  /* ---------- ② 提醒时机反馈：「这个时候提醒你，合适吗？」 ---------- */
+  var TF_KEY = 'tm-tf-done';
+  function tfDone(key) { try { return (JSON.parse(localStorage.getItem(TF_KEY) || '[]')).indexOf(key) >= 0; } catch (e) { return false; } }
+  function tfMark(key) { try { var a = JSON.parse(localStorage.getItem(TF_KEY) || '[]'); a.push(key); localStorage.setItem(TF_KEY, JSON.stringify(a.slice(-200))); } catch (e) {} }
+  function tfRow(kind, id, deliveredAt) {
+    var row = document.createElement('div');
+    row.className = 'v4-tf';
+    row.innerHTML = '<span>这个时候提醒你，合适吗？</span><button type="button" data-tf="well">合适</button><button type="button" data-tf="poor">不合适</button>';
+    row.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tf],[data-tfr]'); if (!b) return;
+      if (b.dataset.tf === 'poor') {
+        row.innerHTML = '<span>哪里不合适？</span><button type="button" data-tfr="too_early">太早了</button><button type="button" data-tfr="too_late">太晚了</button><button type="button" data-tfr="bad_moment">这会儿不方便</button>';
+        return;
+      }
+      var verdict = b.dataset.tf === 'well' ? 'well' : 'poor';
+      var body = { targetKind: kind, targetId: String(id || kind), verdict: verdict };
+      if (b.dataset.tfr) body.reason = b.dataset.tfr;
+      if (deliveredAt) body.deliveredAt = deliveredAt;
+      row.innerHTML = '<span>记下中…</span>';
+      api('POST', 'timing/feedback', body).then(function (r) {
+        if (!r.ok) { row.innerHTML = '<span>没记上，稍后再试</span>'; return; }
+        tfMark(kind + ':' + id);
+        row.innerHTML = '<span>' + (verdict === 'well' ? '好，记下了。' : '记下了。同一个时段说过两次不合适，我就先不在那个时段主动找你（到点的提醒照常）。') + '</span>';
+      });
+    });
+    return row;
+  }
+  function tfProactive() {
+    var pc = $('proactiveCard'); if (!pc || pc.querySelector('.v4-tf')) return;
+    var id = pc.dataset.pid || ''; if (tfDone('proactive:' + id)) return;
+    pc.appendChild(tfRow('proactive', id || 'proactive-' + new Date().toISOString().slice(0, 13), new Date().toISOString()));
+  }
+  var tfTaskBusy = false;
+  function tfTasks() {
+    var list = $('taskList'); if (!list || tfTaskBusy) return;
+    var cards = list.querySelectorAll('.task-card[data-task-id]:not([data-v4-tf])'); if (!cards.length) return;
+    tfTaskBusy = true;
+    api('GET', 'tasks').then(function (r) {
+      tfTaskBusy = false;
+      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      var now = Date.now(), byId = {};
+      items.forEach(function (t) { if (t && t.id) byId[t.id] = t; });
+      Array.prototype.forEach.call(list.querySelectorAll('.task-card[data-task-id]:not([data-v4-tf])'), function (card) {
+        card.dataset.v4Tf = '1';
+        var t = byId[card.getAttribute('data-task-id')]; if (!t) return;
+        var due = Number.isFinite(t.dueAt) ? t.dueAt : Date.parse(t.dueAt || '');
+        // 只问「刚提醒过」的：到点在过去 24 小时内、还没办完
+        if (!Number.isFinite(due) || due > now || now - due > 864e5 || /done|cancel/.test(String(t.disposition || t.status || ''))) return;
+        if (tfDone('task:' + t.id)) return;
+        card.appendChild(tfRow('task', t.id, new Date(due).toISOString()));
+      });
+    });
+  }
+  function timingSheet() {
+    sheet('v4TimingSheet', '提醒时机', '<p class="v4-muted">读取中…</p>');
+    api('GET', 'timing/feedback').then(function (r) {
+      var d = r.ok && r.data, b = $('v4TimingSheet').querySelector('.v4-sheet-b');
+      if (!d) { b.innerHTML = '<p class="v4-muted">暂时没取到，稍后再看。</p>'; return; }
+      if (!d.n) { b.innerHTML = '<p class="v4-muted" style="text-align:left">还没有反馈。提醒到了的时候点「合适 / 不合适」，我会慢慢学会什么时候别打扰你。</p>'; return; }
+      var rows = (d.buckets || []).filter(function (x) { return (x.well || 0) + (x.poor || 0) > 0; }).map(function (x) {
+        return '<div class="v4-tm-row"><span>' + esc(x.name) + '</span><small>合适 ' + (x.well || 0) + ' · 不合适 ' + (x.poor || 0) + '</small></div>';
+      }).join('');
+      b.innerHTML = (d.avoid && d.avoid.length ? '<p class="v4-tm-avoid">这些时段先不主动找你：' + esc(d.avoid.join('、')) + '（到点的提醒照常）</p>' : '<p class="v4-muted" style="text-align:left">还没有要避开的时段。</p>') + rows +
+        '<p class="v4-muted" style="text-align:left">一共收到 ' + d.n + ' 次反馈。这些只用来挑提醒的时间，不打分。</p>';
+    });
+  }
+  function timingEntry() {
+    var more = $('mineMore'); if (!more || $('v4TimingRow')) return;
+    var row = document.createElement('button');
+    row.type = 'button'; row.className = 'mine-row'; row.id = 'v4TimingRow';
+    row.innerHTML = '<span class="t">提醒时机</span>' + (more.querySelector('svg.chev') ? more.querySelector('svg.chev').outerHTML : '');
+    row.addEventListener('click', timingSheet);
+    more.parentNode.insertBefore(row, more);
+  }
+
+  /* ---------- ④ 照见结局写回服务端 ---------- */
+  window.__v4InsightOutcome = function (recordId, outcome, done) {
+    api('POST', 'insight-board', { recordId: recordId, outcome: outcome }).then(function (r) {
+      if (!r.ok) { toast('没记上，稍后再试'); return; }
+      toast(outcome === '对' ? '记下了：你认了这条' : '好，这条不算，同类的不往前推');
+      if (typeof done === 'function') done();
+    });
+  };
+
+  /* ---------- ⑤ 毕业相位（只读：双态定性，不打分） ---------- */
+  function graduation() {
+    var list = $('gradList'); if (!list) return;
+    var box = $('v4Grad');
+    if (!box) { box = document.createElement('div'); box.id = 'v4Grad'; box.className = 'v4-grad'; list.parentNode.insertBefore(box, list); }
+    api('GET', 'graduation').then(function (r) {
+      var d = r.ok && r.data;
+      if (!d) { box.innerHTML = '<p class="small">现在在哪个阶段：暂时没取到。</p>'; return; }
+      box.innerHTML = '<p class="v4-grad-p">现在：<b>' + esc(d.phaseLabel || (d.phase === 'graduation' ? '毕业' : '陪伴')) + '</b></p>' +
+        (d.empty ? '<p class="small">还没什么记录，先多聊聊。</p>' : '') + (d.note ? '<p class="small">' + esc(d.note) + '</p>' : '');
+    });
+  }
+
+  /* ---------- ⑥ 后台任务能停 ---------- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ag-stop]'); if (!b) return;
+    if (!window.confirm('停下「' + b.dataset.agName + '」？已经查到的不会发过来。')) return;
+    b.disabled = true;
+    api('POST', 'agent-tasks', { action: 'stop', taskId: b.dataset.agStop }).then(function (r) {
+      toast(r.ok ? '停下了' : ((r.data && r.data.message) || '没停成，稍后再试'));
+      if (r.ok) { agentItems = agentItems.filter(function (t) { return t.taskId !== b.dataset.agStop; }); agentPill(); }
+      else b.disabled = false;
+    });
+  });
+
+  function p0Start() {
+    fileCards();
+    memFiles();
+    timingEntry();
+    var cb = $('chatBody'); if (cb) new MutationObserver(fileCards).observe(cb, { childList: true, subtree: true, characterData: true });
+    var pt = $('page-today'); if (pt) new MutationObserver(tfProactive).observe(pt, { childList: true, subtree: true });
+    tfProactive();
+    var tl = $('taskList'); if (tl) new MutationObserver(tfTasks).observe(tl, { childList: true });
+    tfTasks();
+    var ins = $('page-insight'); if (ins) new MutationObserver(function () { if (!ins.hidden) graduation(); }).observe(ins, { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-tab="memory"],[data-nav="memory"],[data-dnav="memory"]')) setTimeout(memFiles, 50); });
+  }
+
   function start() {
     foldPages();
     keepProactive();
@@ -529,6 +820,7 @@
     document.addEventListener('click', function (e) { if (e.target.closest('[data-v4-skills]')) { e.preventDefault(); openSkills(); } });
     diary();
     routines();
+    p0Start();
     document.addEventListener('click', function (e) {
       var n = e.target.closest('[data-nav="today"],[data-dnav="today"],[data-tab="today"],[data-nav="tasks"],[data-dnav="tasks"],[data-tab="tasks"]');
       if (!n) return;

@@ -321,6 +321,7 @@
     "server/tomorrow/legacyReply.test.mjs",
     "server/tomorrow/lite-ui.test.mjs",
     "server/tomorrow/chat-dispatch-claim.test.mjs",
+    "server/tomorrow/frontend-wiring-p0.test.mjs",
     "server/tomorrow/chat-lookup-dispatch.test.mjs",
     "server/tomorrow/loop-heartbeat.test.mjs",
     "server/tomorrow/manage-closeout.test.mjs",
@@ -748,6 +749,7 @@
     "server/tomorrow/feedbackShadow.test.mjs": "a964613f0de11ae933faf43fe9c00d311ef0ec30ad4d94b81af013725bbc4b13",
     "server/tomorrow/five-blocks.integration.test.mjs": "1350f7ff6752b46f1dede6d321d9d9bf0f384a521fa9365f18fc5aa3ddf5af9d",
     "server/tomorrow/fourSelf.test.mjs": "0087193a34f5f290ac95182e8244c9cab86ad02886b22270325072e515049ade",
+    "server/tomorrow/frontend-wiring-p0.test.mjs": "ac208f180c70c7b058574003b59be7737c78cfd71b0b10d96ecd12c004cc9424",
     "server/tomorrow/frozenRun.test.mjs": "2daac61520b3a62c8d1b4637c416f77d486073df80f0310567c3d345903d0c5b",
     "server/tomorrow/g10-concurrency.test.mjs": "952c348740cccb9f98d612dd095156845d8f51ff2184e370364805b4725945bf",
     "server/tomorrow/g10-worker.test.mjs": "0f7ca49e15e422f8b110dc12b39dfd3a526954490429abac69661041accbe47a",
@@ -957,7 +959,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3817,
+  "cases": 3822,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

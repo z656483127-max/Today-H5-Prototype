@@ -207,3 +207,38 @@ html.lite .v4-rt-row [data-rt-del]{color:#d93025}
 /* 一屏只一个主按钮：「我注意到」的「展开看看」降为浅品牌底（卡片自己的主按钮才是实心） */
 html.lite .proactive-card .pc-btn:not(.pc-ghost){background:var(--color-brand-weak,rgba(10,132,255,.1));color:var(--color-brand-ink,#0a6fd6);box-shadow:none}
 html.lite .proactive-card .pc-ghost{border-color:transparent;background:transparent;color:var(--color-ink-2)}
+
+/* ===== 12-10 盘点 P0 接线 ===== */
+/* 生成文件下载卡 */
+.v4-file{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px 14px;max-width:92%;border-radius:18px;background:var(--color-surface,#fff);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+html[data-effective="dark"] .v4-file{background:#1C1C1E}
+.v4-file-ic{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--color-fill,#F2F2F7);font-size:18px}
+.v4-file-n{flex:1;min-width:0}
+.v4-file-n b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v4-file-n small{color:var(--color-ink-2);font-size:12px}
+.v4-file-go{flex:none;min-height:36px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none}
+/* 记忆页「从文件里记」 */
+.v4-mf{padding:12px 16px}
+.v4-mf-h{display:flex;align-items:center;justify-content:space-between;min-height:40px}
+html.lite .v4-mf-h .btn{min-height:34px;padding:0 12px;font-size:13px;background:var(--color-fill,#F2F2F7);border-color:transparent}
+.v4-mf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--color-line)}
+.v4-mf-n{flex:1;min-width:0;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:0}
+.v4-mf-n b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v4-mf-n small{color:var(--color-ink-2);font-size:12px}
+.v4-mf-n small.bad{color:#d93025}
+html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border-color:transparent;color:#d93025;font-size:13px}
+.v4-mf-facts{flex-basis:100%;font-size:13px;color:var(--color-ink-2);line-height:1.6}
+.v4-mf-facts ul{margin:4px 0 0;padding-left:18px}
+.v4-mf-sub{margin:0}
+/* 时机反馈 */
+.v4-tf{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:10px;padding-top:8px;border-top:1px solid var(--color-line);font-size:13px;color:var(--color-ink-2)}
+.v4-tf button{border:0;background:var(--color-fill,#F2F2F7);color:var(--color-ink-1);border-radius:999px;min-height:30px;padding:0 12px;font:inherit;font-size:13px}
+.v4-tm-row{display:flex;justify-content:space-between;padding:10px 2px;border-bottom:1px solid var(--color-line)}
+.v4-tm-row small{color:var(--color-ink-2)}
+.v4-tm-avoid{margin:4px 0 10px;line-height:1.6}
+/* 毕业相位 */
+.v4-grad{margin:6px 0 4px}
+.v4-grad-p{margin:0 0 4px}
+/* 后台任务「停下」 */
+.v4-ag-stop{margin-left:auto;flex:none;border:0;background:transparent;color:var(--color-ink-2);font:inherit;font-size:13px;min-height:32px;padding:0 6px}
+.v4-file.gone{opacity:.7}
