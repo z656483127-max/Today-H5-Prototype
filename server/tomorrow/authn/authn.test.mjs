@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { authenticateRequest, provisionAccount, tokenHash } from './index.js';
+import { authenticateRequest, isSameOriginFormPost, isSameOriginMutation, provisionAccount, tokenHash } from './index.js';
+import { acceptedOrigins, requestOrigin, requestOriginFromRequest } from './config.js';
 import { createAuthnHandlers } from './http.js';
 import { deleteUser, resetUserPassword, setUserStatus } from '../application/admin.js';
 import { createLoginLimiter, loginClientIp } from './loginLimiter.js';
@@ -245,4 +246,39 @@ test('only a valid login POST reaches the limiter, including on real 429', async
   assert.equal(response.status, 429);
   assert.equal(response.headers.get('retry-after'), '52');
   assert.equal(attempts, 1);
+});
+
+// ==================================================================================
+// 2026-12-10 稳定性线：cpolar 换域不再 403（配置/请求双来源 + 同源双列表）
+// ==================================================================================
+test('origin 解析：显式 authn > public 配置 > 请求实际（含 x-forwarded 隧道头）', () => {
+  const req = new Request('http://127.0.0.1:3803/api/tomorrow/authn/login', {
+    method: 'POST',
+    headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'new-tunnel.example' },
+  });
+  assert.equal(requestOrigin(req, { TOMORROW_AUTHN_ORIGIN: 'https://old.example' }).origin, 'https://old.example');
+  assert.equal(requestOrigin(req, { TOMORROW_AUTHN_ORIGIN: 'auto', TOMORROW_PUBLIC_ORIGIN: 'https://public.example' }).origin, 'https://public.example');
+  assert.equal(requestOrigin(req, {}).origin, 'https://new-tunnel.example');
+  assert.equal(requestOriginFromRequest(req).origin, 'https://new-tunnel.example');
+  const accepted = acceptedOrigins(req, { TOMORROW_AUTHN_ORIGIN: 'https://old.example' });
+  assert.ok(accepted.has('https://old.example'), '配置的旧域仍可作为显式同源');
+  assert.ok(accepted.has('https://new-tunnel.example'), '请求实际域名也接受（换隧道后可登录）');
+  assert.ok(!accepted.has('https://evil.example'), '未声明域名不在集合内');
+});
+
+test('同源校验：env 残留旧 cpolar 域时，新隧道域的 Origin 不再 403；跨站仍拒绝', () => {
+  const env = { TOMORROW_AUTHN_ORIGIN: 'https://31529052.r3.cpolar.cn' };
+  const mutation = (origin, extra = {}) => new Request('https://6c3676ad.r16.cpolar.top/api/tomorrow/authn/login', {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'fetch', Origin: origin, ...extra },
+  });
+  assert.equal(isSameOriginMutation(mutation('https://6c3676ad.r16.cpolar.top'), { env }), true, '新隧道域同源放行');
+  assert.equal(isSameOriginMutation(mutation('https://31529052.r3.cpolar.cn'), { env }), true, '显式配置旧域仍放行');
+  assert.equal(isSameOriginMutation(mutation('https://evil.example'), { env }), false, '未声明域拒绝');
+  assert.equal(isSameOriginMutation(mutation('https://6c3676ad.r16.cpolar.top', { 'Sec-Fetch-Site': 'cross-site' }), { env }), false, 'cross-site 一律拒绝');
+  const form = (origin) => new Request('https://6c3676ad.r16.cpolar.top/api/tomorrow/authn/login', {
+    method: 'POST', headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin' },
+  });
+  assert.equal(isSameOriginFormPost(form('https://6c3676ad.r16.cpolar.top'), { env }), true);
+  assert.equal(isSameOriginFormPost(form('https://evil.example'), { env }), false);
 });

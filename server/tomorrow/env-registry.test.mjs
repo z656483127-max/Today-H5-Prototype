@@ -310,7 +310,7 @@ test('动态键回归锚点：语音开关 / 简报小时 / 熔断阈值 / 账�
   assert.deepEqual([...site('server/tomorrow/application/briefJobs.js', 'key').names].sort(),
     ['TOMORROW_BRIEF_EVENING_HOUR', 'TOMORROW_BRIEF_MORNING_HOUR']);
   assert.deepEqual([...site('lib/llm.js', 'name').names].sort(),
-    ['LLM_CIRCUIT_COOLDOWN_MS', 'LLM_CIRCUIT_FAILURE_THRESHOLD']);
+    ['LLM_CIRCUIT_COOLDOWN_MS', 'LLM_CIRCUIT_FAILURE_THRESHOLD', 'LLM_COMPLETE_TIMEOUT_MS', 'LLM_STREAM_TIMEOUT_MS']);
   assert.deepEqual([...site('server/tomorrow/billingLedger.js', "'TOMORROW_BILLING_' + dimension.toUpperCase() + '_LIMIT'").prefixes],
     ['TOMORROW_BILLING_']);
 });

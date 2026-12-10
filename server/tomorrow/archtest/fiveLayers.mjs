@@ -211,6 +211,9 @@ addFiles('shared-contract', ['contracts/cardFeedback', 'contracts/feedbackAxes',
 addFiles('shared-contract', ['contracts/askCardV2']);
 additions.set('lib/contracts/messageReactions.cjs', 'shared-contract');
 
+// 2026-12-10 稳定性线：聊天入口成本闸（频控 + 每日 token 预算）是 L4 入口服务——
+// 只被 L5 /api/chat 路由调用（相邻），依赖 L3 usageLedger 与 infrastructure 的 lib/rateLimit（相邻）。
+additions.set('server/tomorrow/chatGate.js', 4);
 // Entry services coordinate owner-scoped reads, updates and protocol decisions.
 addFiles(4, ['application/calendar', 'application/chat', 'application/profile', 'application/taboos',
   'application/voice', 'application/voiceNotes']);

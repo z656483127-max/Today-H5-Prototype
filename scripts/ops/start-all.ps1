@@ -95,6 +95,34 @@ if ([string]::IsNullOrWhiteSpace($guardianToken)) {
   Say ('[guardian-token] 已注入（长度=' + $guardianToken.Length + '，来源=' + $guardianSource + '；值不落日志）')
 }
 
+# ---------- 0c. 公网入口展示（2026-12-10 稳定性线）----------
+# 旧版把 cpolar 子域硬编码在启动横幅里（31529052.r3.cpolar.cn），隧道换域后横幅与实际入口长期不一致，
+# 误导排障。这里统一从部署配置读取：demo .env.local > 主仓 .env.local > 继承 env；都没有则明确写未配置。
+function Read-FileEnvValue([string]$Path, [string]$Name) {
+  if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path $Path)) { return '' }
+  try {
+    foreach ($line in (Get-Content $Path -Encoding utf8)) {
+      $t = $line.Trim()
+      if (-not $t.StartsWith($Name + '=')) { continue }
+      $v = $t.Substring($Name.Length + 1).Trim()
+      if ($v.Length -ge 2 -and (($v[0] -eq '"' -and $v[-1] -eq '"') -or ($v[0] -eq "'" -and $v[-1] -eq "'"))) { $v = $v.Substring(1, $v.Length - 2) }
+      return $v.Trim()
+    }
+  } catch { }
+  return ''
+}
+function Resolve-PublicOrigin {
+  foreach ($name in @('TOMORROW_PUBLIC_ORIGIN', 'TOMORROW_AUTHN_ORIGIN')) {
+    foreach ($path in @((Join-Path $DEMO '.env.local'), (Join-Path $REPO '.env.local'))) {
+      $v = Read-FileEnvValue $path $name
+      if (-not [string]::IsNullOrWhiteSpace($v) -and $v -ne 'auto' -and $v -match '^https?://') { return $v }
+    }
+    $inherited = [string][Environment]::GetEnvironmentVariable($name)
+    if (-not [string]::IsNullOrWhiteSpace($inherited) -and $inherited -ne 'auto' -and $inherited -match '^https?://') { return $inherited }
+  }
+  return '（未配置 TOMORROW_PUBLIC_ORIGIN；以隧道实际域名为准）'
+}
+
 if ($CheckOnly) {
   $rtPid = 0
   try {
@@ -248,7 +276,7 @@ Write-Host ''
 Write-Host '=== 启动完成 ===' -ForegroundColor Green
 Write-Host '  本地:  http://127.0.0.1:3803'
 Write-Host '  LAN:   https://192.168.18.4:8443'
-Write-Host '  公网:  https://31529052.r3.cpolar.cn'
+Write-Host ('  公网:  ' + (Resolve-PublicOrigin))
 Write-Host '  日志:  C:\todaycap\logs\start-all.log'
 Write-Host '  账号:  beta01~beta05 / Tomorrow2026 ; admin / admin-2026'
 

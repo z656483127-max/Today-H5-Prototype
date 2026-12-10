@@ -155,8 +155,10 @@ async function runChat(turn, noTools, signal, emit, toolContext = null, thinking
       if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
   } catch (error) {
     if (signal.aborted) return cancelled();
-    const code = error instanceof BillingDispatchError ? error.code : 'upstream_error';
-    try { emit('turn.failed', { ok: false, turnId, code, message: String(error?.message || error).slice(0, 300), retryable: !dispatch }); } catch {}
+    // 超时（含流式读取阶段）不是取消：显式 provider_timeout + 可重试，别落成不可读的 upstream_error。
+    const timedOut = !!error && error.code === 'provider_timeout';
+    const code = error instanceof BillingDispatchError ? error.code : (timedOut ? 'provider_timeout' : 'upstream_error');
+    try { emit('turn.failed', { ok: false, turnId, code, message: String(error?.message || error).slice(0, 300), retryable: timedOut || !dispatch }); } catch {}
   } finally {
     try { dispatch?.finish(); } catch { /* Keep unconfirmed reservations for reconciliation. */ }
     /* PF-05：只有"没完成且确实被取消/断流"才标传输中断；正常完成/普通失败都清掉可能残留的旧标记。 */

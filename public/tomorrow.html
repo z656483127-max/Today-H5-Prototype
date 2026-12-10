@@ -11742,8 +11742,8 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
     var s = String(msg || "").trim();
     if(!s){ return "刚才没接上，这次没成立"; }
     if(/回执|预占|计费|reconciliation|billing|对账/i.test(s)){ return "这次回复没有完整结束，暂未确认为完成。已收到的内容仅供参考，本轮用量还在核对，请稍后查看记录。"; }
-    if(/timeout|超时|ETIMEDOUT/i.test(s)){ return "响应太久，这轮超时了"; }
-    if(/rate|限流|429/i.test(s)){ return "刚才请求太密，缓一下再来"; }
+    if(/timeout|超时|ETIMEDOUT/i.test(s)){ return "响应太久，这轮超时了"; } if(/预算|额度|quota/i.test(s)){ return "今天的对话额度用完了，明天再试（或找管理员调整）"; }
+    if(/rate|限流|429|频繁/i.test(s)){ return "刚才请求太密，缓一下再来"; }
     if(/upstream|provider|模型/i.test(s)){ return "模型那边刚才没应答，这轮没成"; }
     if(/storage|sqlite|存储|database/i.test(s)){ return "存的时候出了点小状况"; }
     if(/unauthorized|401|403/i.test(s)){ return "这轮没通过身份校验，刷新一下再试"; }
@@ -12050,9 +12050,9 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
         failText = (partial ? partial : "（这轮没有收到正文）") + "\n\n（传输中断：没有收到服务端的完成确认，这段正文没有算作完成，也没有朗读。可以继续或重新发送。）";
         markChatInterrupted(b.wrap, text, tid);
         addChatRecovery(b.wrap, text, tid);
-      } else if(e && e.chatHttp){
-        failText = "这轮没发出去：" + humanizeServerError(e && e.message) + "。没有写入回复，可以重试。";
-        addRetry(b.wrap, text, tid);
+      } else if(e && e.chatHttp){ /* 429（频控/每日 token 预算）重试必然再失败：只说明原因，不给无效重试按钮 */
+        var httpNoRetry = e.status === 429; failText = "这轮没发出去：" + humanizeServerError(e && e.message) + (httpNoRetry ? "。" : "。没有写入回复，可以重试。");
+        if(!httpNoRetry){ addRetry(b.wrap, text, tid); }
       } else {
         failText = "没连上回复服务：" + humanizeServerError(e && e.message) + "。这条没成。";
         addRetry(b.wrap, text, tid);

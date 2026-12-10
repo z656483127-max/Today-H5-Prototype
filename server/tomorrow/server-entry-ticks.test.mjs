@@ -30,7 +30,8 @@ function extractGatedBlock(source, gate) {
 }
 
 const GATES = {
-  brief: "if (process.env.MANAGE_BYPASS === '1' || process.env.BRIEF_JOBS === '1') {",
+  // 2026-12-10 稳定性线：简报默认开（BRIEF_JOBS=0 才关；MANAGE_BYPASS=1 兼容）。
+  brief: "if (process.env.BRIEF_JOBS !== '0' || process.env.MANAGE_BYPASS === '1') {",
   routines: "if (process.env.MANAGE_BYPASS === '1' || process.env.ROUTINES_TICK === '1') {",
   reaper: "if (process.env.MANAGE_BYPASS === '1' || process.env.TASK_REAPER_TICK === '1') {",
 };
@@ -124,14 +125,26 @@ const importsFor = {
 };
 let briefCalls = [], routinesCalls = [], reaperCalls = [];
 
-test('门控关闭（无任何开关）：三块都不起轮询、不加载驱动、不打印', async () => {
+test('门控关闭（brief: BRIEF_JOBS=0；routines/reaper 无开关）：都不起轮询、不加载驱动、不打印', async () => {
   for (const [name, gate] of Object.entries(GATES)) {
-    const { intervals, logs, importCalls } = runBlock(extractGatedBlock(SERVER, gate), { env: {}, imports: importsFor[name] });
+    const env = name === 'brief' ? { BRIEF_JOBS: '0' } : {};
+    const { intervals, logs, importCalls } = runBlock(extractGatedBlock(SERVER, gate), { env, imports: importsFor[name] });
     await drain();
     assert.equal(intervals.length, 0, name + '：开关关不得注册轮询');
     assert.equal(importCalls.length, 0, name + '：开关关不得加载驱动');
     assert.equal(logs.length, 0, name + '：开关关不得打印');
   }
+});
+
+test('brief 默认开（无任何开关）：注册 60s 轮询 + 立即首轮（2026-12-10 稳定性线）', async () => {
+  briefCalls.length = 0;
+  const { intervals, logs, importCalls } = runBlock(extractGatedBlock(SERVER, GATES.brief), { env: {}, imports: importsFor.brief });
+  await drain();
+  assert.equal(intervals.length, 1, '默认开：应注册一条轮询');
+  assert.equal(intervals[0].ms, 60000, '默认周期 60s');
+  assert.equal(importCalls.length, 2, '驱动动态加载');
+  assert.equal(briefCalls.length, 1, '启动即跑首轮');
+  assert.ok(logs.some((l) => l.includes('已启用')), '打印启用日志');
 });
 
 test('MANAGE_BYPASS=1：三块各自起轮询 + 立即首轮 + 启用日志 + 驱动收到 {now}', async () => {

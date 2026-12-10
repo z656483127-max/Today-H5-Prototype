@@ -1680,6 +1680,13 @@
     "evidence": "export function autoLookupPlan(text) {"
   },
   {
+    "file": "server/tomorrow/chatGate.js",
+    "layer": 4,
+    "responsibility": "// L4 chat admission gate: per-actor rate limit + daily token budget for /api/chat; reads the usage ledger, no model calls.",
+    "evidenceLine": 29,
+    "evidence": "export function chatDayStart(now = Date.now()) {"
+  },
+  {
     "file": "server/tomorrow/chat/suiteIntent.js",
     "layer": 2,
     "responsibility": "② 官方服务端联网工具轮次判定（纯函数、零依赖/零 IO）：识别用户消息里的链接与「帮我查/最新/新闻/价格/网页」等联网意图，排除任务/记忆/日程等内部数据与天气等本地工具主题；只被 L2 chat/reply 调用，不读写存储、不直接调用模型。",

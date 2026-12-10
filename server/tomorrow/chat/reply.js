@@ -940,6 +940,21 @@ export function suiteCitationsPayload(citations) {
   return out;
 }
 
+// 模型失败 → 本轮失败回执（2026-12-10 稳定性线）：
+// 超时（provider_timeout）必须是「可重试失败」，绝不能走 cancelled（前端「已停止生成」）；
+// billing 错误保留原 code，其余统一 provider_error。
+function chatProviderFailure(result, dispatch) {
+  const rawCode = String((result && result.code) || '');
+  const timeout = rawCode === 'provider_timeout';
+  const code = timeout ? 'provider_timeout' : (dispatch && rawCode.startsWith('billing.') ? rawCode : 'provider_error');
+  return {
+    ok: false,
+    code,
+    message: String((result && result.message) || (timeout ? '模型响应超时，可以重试' : 'provider_error')),
+    retryable: timeout ? true : (!dispatch || (code === 'provider_error' && !dispatch.hasDispatched())),
+  };
+}
+
 export async function generateReply({ actor, reply, signal, dispatch, emit, onUsage }) {
   const { messages, maxTokens, model, included, questions, toolContext, thinking } = reply;
   // ② 官方联网轮次：本轮普通 tools 为空（suite 为真），失败回退时换回 fallbackTools（普通工具集）。
@@ -1101,6 +1116,8 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       attempt = { ok: false, code: 'provider_error', message: String((error && error.message) || error) };
     }
     if (signal.aborted || (attempt.ok === false && attempt.code === 'cancelled')) return { cancelled: true };
+    // 超时不是取消：显式失败 + 可重试（不再回退普通工具链，避免刚等完 120s 又等一轮）。
+    if (attempt.ok === false && attempt.code === 'provider_timeout') return chatProviderFailure(attempt, dispatch);
     if (attempt.ok !== false) {
       if (attempt.mocked) {
         // REAL_MODEL 关闭：mock 与工具无关，照旧走演示回复（不产生联网事件/引用）。
@@ -1177,11 +1194,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     decision = { ok: false, message: String(error.message || error) };
   }
   if (signal.aborted || (decision.ok === false && decision.code === 'cancelled')) return { cancelled: true };
-  if (decision.ok === false) {
-    const code = dispatch && decision.code?.startsWith('billing.') ? decision.code : 'provider_error';
-    return { ok: false, code, message: String(decision.message || 'provider_error'),
-      retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
-  }
+  if (decision.ok === false) return chatProviderFailure(decision, dispatch);
   if (!decision.mocked) { onUsage(decision.usage || {}); reportPrefix(decision.usage); }
   if (activeTools && !(Array.isArray(decision.toolCalls) && decision.toolCalls.length)) {
     const recovered = recoverTextToolCalls(decision.content, activeTools) || recoverDsmlToolCalls(decision.content, activeTools);
@@ -1308,11 +1321,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       latest = { ok: false, message: String(error.message || error) };
     }
     if (signal.aborted || (latest.ok === false && latest.code === 'cancelled')) return { cancelled: true };
-    if (latest.ok === false) {
-      const code = dispatch && latest.code?.startsWith('billing.') ? latest.code : 'provider_error';
-      return { ok: false, code, message: String(latest.message || 'provider_error'),
-        retryable: !dispatch || (code === 'provider_error' && !dispatch.hasDispatched()) };
-    }
+    if (latest.ok === false) return chatProviderFailure(latest, dispatch);
     if (!latest.mocked) { onUsage(latest.usage || {}); reportPrefix(latest.usage); }
   }
   if (handoffRefusal) {
