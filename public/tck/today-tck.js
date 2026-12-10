@@ -569,6 +569,78 @@ async function renderTckArea(container, env) {
   watchSeen(container, data.items, env);
 }
 
+
+/* ---------- 往期简报（12-10，对齐 Today「昨天 · 晚间简报」）：今天卡下面按批次列最近几批；
+   默认收起只露「昨天 · 晚间简报 · 3 张」+ 标题，点开才挂载卡片（不一次加载一堆卡包）。只读：不带反馈按钮。 ---------- */
+const WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+function historyLabel(batch, todayKey) {
+  const slot = batch && batch.slot === 'evening' ? '晚间简报' : batch && batch.slot === 'morning' ? '早间简报' : '简报';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((batch && batch.dayKey) || ''));
+  const t = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayKey || ''));
+  if (!m) return slot;
+  const at = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const diff = t ? Math.round((Date.UTC(+t[1], +t[2] - 1, +t[3]) - at) / 864e5) : null;
+  const day = diff === 0 ? '今天' : diff === 1 ? '昨天' : diff === 2 ? '前天' : (+m[2]) + ' 月 ' + (+m[3]) + ' 日 · 周' + WEEK_CN[new Date(at).getUTCDay()];
+  return day + ' · ' + slot;
+}
+async function fetchHistory() {
+  const headers = await sessionHeaders();
+  const res = await fetch(TODAY_ENDPOINT + '?view=history', { credentials: 'same-origin', headers });
+  if (!res || !res.ok) return null;
+  try { return await res.json(); } catch (err) { return null; }
+}
+async function renderHistory(env) {
+  if (typeof document === 'undefined') return;
+  const page = document.getElementById('page-today');
+  if (!page) return;
+  let box = document.getElementById('tckHistory');
+  if (!box) {
+    box = document.createElement('section');
+    box.id = 'tckHistory';
+    box.className = 'tck-history';
+    box.setAttribute('aria-label', '往期简报');
+    const more = document.getElementById('todayMore');
+    page.insertBefore(box, more || null);
+  }
+  const data = await fetchHistory().catch(function () { return null; });
+  const batches = data && data.object === 'tckHistory' && Array.isArray(data.items) ? data.items.filter(function (b) { return b && Array.isArray(b.items) && b.items.length; }) : [];
+  if (!batches.length) { box.hidden = true; return; }
+  const key = JSON.stringify(batches.map(function (b) { return b.batchId; }));
+  if (box.dataset.key === key) return; // 没变化不重画（展开着的不被收起）
+  box.dataset.key = key;
+  box.hidden = false;
+  box.textContent = '';
+  const h = document.createElement('h2');
+  h.className = 'sec-title';
+  h.textContent = '往期简报';
+  box.appendChild(h);
+  batches.forEach(function (b) {
+    const d = document.createElement('details');
+    d.className = 'tck-hist';
+    const sum = document.createElement('summary');
+    const lab = document.createElement('span'); lab.className = 'tck-hist-label'; lab.textContent = historyLabel(b, data.dayKey);
+    const cnt = document.createElement('span'); cnt.className = 'tck-hist-count'; cnt.textContent = b.items.length + ' 张';
+    const titles = document.createElement('span'); titles.className = 'tck-hist-titles';
+    titles.textContent = b.items.map(function (i) { return i.title || ''; }).filter(Boolean).join(' · ');
+    sum.appendChild(lab); sum.appendChild(cnt); sum.appendChild(titles);
+    d.appendChild(sum);
+    const list = document.createElement('div'); list.className = 'tck-hist-cards';
+    d.appendChild(list);
+    d.addEventListener('toggle', function () {
+      if (!d.open || d.dataset.mounted) return;
+      d.dataset.mounted = '1';
+      b.items.forEach(function (item) {
+        const slot = document.createElement('div');
+        slot.className = 'tck-slot';
+        try { slot.dataset.tckHash = item.hash; } catch (e) {}
+        list.appendChild(slot);
+        mountOne(slot, item, env).catch(function (err) { recordError(env.warn, slot, err); try { slot.remove(); } catch (e) {} });
+      });
+    });
+    box.appendChild(d);
+  });
+}
+
 function applyTheme(theme) {
   for (const setTheme of mountedThemes) { try { setTheme(theme); } catch (e) {} }
 }
@@ -608,6 +680,7 @@ function init() {
   ensureStyle();
   watchTheme();
   renderTckArea(container, browserEnv()).catch(function (err) { recordError(browserEnv().warn, container, err); });
+  renderHistory(browserEnv()).catch(function () {}); // 往期简报（读失败就不显示）
   watchTckRefresh(container, browserEnv());
 }
 
@@ -633,6 +706,7 @@ function watchTckRefresh(container, env) {
       const next = keyOf(data);
       if (next === lastKey || !next) return null;
       lastKey = next;
+      renderHistory(env).catch(function () {}); // 新一批出来后，上一批落进往期
       return refreshTck(container, env);
     }).catch(function () { /* 读失败保持现状，下轮再试 */ });
   };

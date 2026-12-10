@@ -96,6 +96,7 @@
     "server/store/task-version.test.mjs",
     "server/store/trace-query.test.mjs",
     "server/tck/actions.test.mjs",
+    "server/tck/tck-history.test.mjs",
     "server/tck/card-exfil.test.mjs",
     "server/tck/dockerfile-secret.test.mjs",
     "server/tck/everyday-intent.test.mjs",

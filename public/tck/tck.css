@@ -24,3 +24,16 @@
 .tck-hidden-list[hidden]{display:none}
 .tck-hidden-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:10px;background:var(--color-surface);border:1px solid var(--color-line);font-size:13px}
 .tck-hidden-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 往期简报（12-10）：默认收起，一行一批；点开挂载卡片（只读） */
+.tck-history{margin-top:24px}
+.tck-history[hidden]{display:none !important}
+.tck-hist{margin:0 0 10px;border-radius:20px;background:var(--color-surface);padding:0 16px}
+.tck-hist>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:14px 0;min-height:48px}
+.tck-hist>summary::-webkit-details-marker{display:none}
+.tck-hist-label{font-size:15px;font-weight:600;color:var(--color-ink-1)}
+.tck-hist-count{font-size:13px;color:#8e8e93}
+.tck-hist-titles{flex-basis:100%;font-size:13px;color:#8e8e93;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tck-hist[open] .tck-hist-titles{display:none}
+.tck-hist-cards{display:flex;flex-direction:column;gap:12px;padding:0 0 14px}
+.tck-hist-cards .tck-slot{border-radius:20px;background:var(--color-bg, #f2f2f7)}
+html[data-effective="dark"] .tck-hist-cards .tck-slot{background:#0f0f10}
