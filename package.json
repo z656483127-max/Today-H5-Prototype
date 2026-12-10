@@ -100,6 +100,7 @@
     "server/tck/tck-history.test.mjs",
     "server/tck/tck-series.test.mjs",
     "server/tomorrow/chat-files.test.mjs",
+    "server/tomorrow/chat-gate.test.mjs",
     "server/tomorrow/privacy-nomemory.test.mjs",
     "server/tomorrow/chat-artifacts-route.test.mjs",
     "server/tck/card-exfil.test.mjs",

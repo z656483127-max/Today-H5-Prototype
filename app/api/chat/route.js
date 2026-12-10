@@ -1,6 +1,7 @@
 // 聊天入口按账号鉴权，将轮次事件编码为 SSE。
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerSession } from '@/server/tomorrow/ownerRead';
+import { chatAdmissionGate } from '@/server/tomorrow/chatGate';
 import { beginChat } from '@/server/tomorrow/application/chat.js';
 import { duePlan } from '@/server/tomorrow/dueTime';
 import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/server/tomorrow/application/agentTasks.js';
@@ -23,6 +24,12 @@ function dueMetaOf(value, utterance) {
 export async function POST(req) {
   const session = ownerSession(req);
   if (!session.ok) return session.response;
+  // 成本闸（2026-12-10 稳定性线）：每 actor 每分钟 N 轮 + 每业务日 token 预算。
+  // 拒绝时返回 JSON 429（不是 SSE）：前端 apiStream 走 HTTP 失败分支，humanize 显示可读原因。
+  const gate = chatAdmissionGate({ actor: session.actor });
+  if (gate) {
+    return Response.json(gate.body, { status: gate.status, headers: { ...session.headers, ...gate.headers } });
+  }
   const parsed = await parseJsonObject(req);
   if (!parsed.ok) return Response.json({ ok: false, ...parsed.error }, { status: parsed.status, headers: session.headers });
   const failure = (code, message, status) => Response.json(

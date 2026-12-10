@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 <#
 .SYNOPSIS
-  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验 19 个运行态开关。
+  Tomorrow 运行态开关固化（D-P0）——唯一清单实现：解析 / 注入 / 启动后校验清单内的运行态开关。
 
 .DESCRIPTION
   背景：TCK_CARD / TCK_PREGEN / QA_CARD_V2 / MANAGE_BYPASS / ROUTINES_TICK /
@@ -21,7 +21,7 @@
     - scripts/ops/sync-demo.ps1               发布 / 重启入口
     - C:\todaycap\beta-watch\watch3803.ps1    崩溃自动拉起入口（部署侧补丁，见 checklist ⑥）
   清单值来源优先级：部署 demo .env.local > 主仓 .env.local > runtime-switches.json 固化默认值。
-  .env.local 里只读取这 19 个键；日志与产物也只写这 19 个键的值（不涉及任何密钥）。
+  .env.local 里只读取清单内的键；日志与产物也只写清单内键的值（不涉及任何密钥）。
 
   单独运行（运维排查 / 验收）：
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -ResolveOnly
@@ -69,6 +69,8 @@ if ([string]::IsNullOrWhiteSpace($script:RuntimeSwitchHelperDir)) { $script:Runt
 #   只读本地存储、单源失败不拖垮整体；关回 0 = 与既有 3 源逐字一致）；②新增 TASK_RETRY_BACKOFF=1（只改失败
 #   重排时机；默认关 = 立即重排逐字不变）、TOMORROW_PROMPT_PREFIX_CACHE=1（只多 prompt.cache 观察事件）、
 #   REAL_OBSERVATION_ENABLED=1（真实天气/RSS 外呼门禁；失败显式降级）。清单 16→19 键。
+# 2026-12-10 稳定性线：BRIEF_JOBS 不进本清单——它由代码默认开（BRIEF_JOBS=0 才关）+ 部署 .env.local 显式 1，
+#   不再依赖 MANAGE_BYPASS 联动；原因见 server-3803.js 简报块的注释。
 $script:RuntimeSwitchKeys = @(
   'CARD_SCHEMA_V2',
   'FEED_BATCHES',

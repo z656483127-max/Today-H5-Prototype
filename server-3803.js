@@ -158,11 +158,13 @@ app.prepare().then(async () => {
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
 
-  // 早晚简报定时任务（DSH 2026-12-05 第4轮）：仅 MANAGE_BYPASS=1 或 BRIEF_JOBS=1 时启动；
+  // 早晚简报定时任务（DSH 2026-12-05 第4轮；2026-12-10 稳定性线去掉开关耦合）：默认启动，
+  // 独立开关 BRIEF_JOBS=0 才关闭（MANAGE_BYPASS=1 仍兼容启用）——
+  // 此前门控是 `MANAGE_BYPASS=1 || BRIEF_JOBS=1`，线上两项都 0 时循环根本不启动，早晚报静默不生成。
   // 每 60s 检查本地 08:00（早报）/ 21:00（晚报）窗口，调用 briefJobs.runBriefJobsTick 直接生成，
   // 不经 HTTP（部署入口少一份 token/路由依赖）。幂等由 store.lastRunDay 保证：
   // 同一天同 actor 同 kind 只生成一次——重复 tick、进程重启后重跑都命中 duplicate:true 不重复写。
-  if (process.env.MANAGE_BYPASS === '1' || process.env.BRIEF_JOBS === '1') {
+  if (process.env.BRIEF_JOBS !== '0' || process.env.MANAGE_BYPASS === '1') {
     const briefTick = () => {
       Promise.all([
         import('./server/tomorrow/application/briefJobs.js'),
@@ -179,7 +181,7 @@ app.prepare().then(async () => {
     };
     setInterval(briefTick, 60 * 1000).unref();
     briefTick();
-    console.log('[guardian] 早晚简报调度已启用（MANAGE_BYPASS/BRIEF_JOBS；窗口 08:00/21:00，store lastRunDay 幂等）');
+    console.log('[guardian] 早晚简报调度已启用（默认开，BRIEF_JOBS=0 关闭 / MANAGE_BYPASS=1 兼容；窗口 08:00/21:00，store lastRunDay 幂等）');
   }
 
   // TCK 今日卡定时预生成（cc 2026-12-06）：仅 TCK_CARD=1 且 TCK_PREGEN=1 时启动；每 60s 看业务时区早/晚窗口

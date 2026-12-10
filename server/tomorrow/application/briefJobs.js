@@ -6,7 +6,7 @@
 //      selectForm 形态 + storeForOwner 取数，与 GET /api/tomorrow/briefs 的读取口径一致；
 //   3) 幂等（store.lastRunDay）：调度状态落 STORE_DATA_DIR/brief-schedule.json，
 //      同一天同 actor 同 kind 只生成一次（重复调用 → duplicate:true，不重写、不重复追加）。
-// 调度入口 runBriefJobsTick 由部署入口 server-3803.js 调用（仅 MANAGE_BYPASS=1 或 BRIEF_JOBS=1 时启动）。
+// 调度入口 runBriefJobsTick 由部署入口 server-3803.js 调用（默认启用；BRIEF_JOBS=0 关闭，MANAGE_BYPASS=1 兼容）。
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,10 +36,12 @@ export function briefSchedulePath(env = process.env) {
     || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'brief-schedule.json');
 }
 
-// 调度开关（部署入口据此决定是否起 60s 轮询）：MANAGE_BYPASS 或 BRIEF_JOBS=1。
-// 默认关闭——定时写盘是显式启用的运营能力，不在默认部署里静默运行。
+// 调度开关（部署入口据此决定是否起 60s 轮询）：默认开；BRIEF_JOBS=0 显式关闭，
+// MANAGE_BYPASS=1 保留兼容启用（2026-12-10 稳定性线：此前默认关 + 与 MANAGE_BYPASS 耦合，
+// 线上两项都 0 时循环不启动，早晚简报静默不生成为本次修复点）。
 export function briefJobsEnabled(env = process.env) {
-  return env.MANAGE_BYPASS === '1' || env.BRIEF_JOBS === '1';
+  if (env.BRIEF_JOBS === '0') return env.MANAGE_BYPASS === '1';
+  return true;
 }
 
 function hourOf(env, key, fallback) {

@@ -77,7 +77,10 @@ test('窗口判定：非法时间 / 可覆盖小时', () => {
 test('默认窗口常量：早报 8 点 / 晚报 21 点，调度状态路径可覆盖', () => {
   assert.equal(briefSchedulePath({ TOMORROW_BRIEF_SCHEDULE_PATH: 'X/state.json' }), 'X/state.json');
   assert.equal(briefSchedulePath({ STORE_DATA_DIR: 'X' }), path.join('X', 'brief-schedule.json'));
-  assert.equal(briefJobsEnabled({}), false);
+  // 2026-12-10 稳定性线：默认开；BRIEF_JOBS=0 才关；MANAGE_BYPASS=1 兼容。
+  assert.equal(briefJobsEnabled({}), true, '默认开');
+  assert.equal(briefJobsEnabled({ BRIEF_JOBS: '0' }), false, 'BRIEF_JOBS=0 关闭');
+  assert.equal(briefJobsEnabled({ BRIEF_JOBS: '0', MANAGE_BYPASS: '1' }), true, 'MANAGE_BYPASS=1 兼容启用');
   assert.equal(briefJobsEnabled({ BRIEF_JOBS: '1' }), true);
   assert.equal(briefJobsEnabled({ MANAGE_BYPASS: '1' }), true);
 });

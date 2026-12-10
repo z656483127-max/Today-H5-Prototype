@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import bcrypt from 'bcryptjs';
 import {
-  allowsLoopbackHttp, AUTHN_COOKIE, authnDbPath, authnEnabled, normalizeUsername, requestOrigin, SESSION_TTL_SECONDS, validPassword,
+  allowsLoopbackHttp, AUTHN_COOKIE, authnDbPath, authnEnabled, normalizeUsername, requestOrigin, acceptedOrigins, SESSION_TTL_SECONDS, validPassword,
 } from './config.js';
 import {
   accountFor, addSession, ensureAdminSchema, revokeSessions, sessionFor, transaction, updateAccountRole, withAuthDatabase,
@@ -53,7 +53,10 @@ function checkOwner(request, identity) {
 export function isSameOriginMutation(request, { env = process.env } = {}) {
   if (request.headers.get('x-requested-with') !== 'fetch' || request.headers.get('sec-fetch-site') === 'cross-site') return false;
   const origin = request.headers.get('origin');
-  return origin === null || origin === requestOrigin(request, env)?.origin;
+  if (origin === null) return true;
+  // 配置的 origin（authn/public）与请求实际 origin 都接受：隧道换域后不必改 env + 重启；
+  // 跨站请求仍被上面的 Sec-Fetch-Site / X-Requested-With 双层拦下。
+  return acceptedOrigins(request, env).has(origin);
 }
 
 // Native form posts carry no X-Requested-With header, so they use the
@@ -63,7 +66,8 @@ export function isSameOriginFormPost(request, { env = process.env } = {}) {
   const site = request.headers.get('sec-fetch-site');
   if (site !== null && site !== 'same-origin') return false;
   const origin = request.headers.get('origin');
-  return origin === null || origin === requestOrigin(request, env)?.origin;
+  if (origin === null) return true;
+  return acceptedOrigins(request, env).has(origin);
 }
 
 // Promote the bootstrap account to admin on startup. Never throws: every

@@ -19,8 +19,8 @@
     {
       "name": "BRIEF_JOBS",
       "category": "feature-flag",
-      "default": "0",
-      "description": "早晚简报定时任务（server-3803 轮询启用；MANAGE_BYPASS=1 时同样启用）",
+      "default": "1",
+      "description": "早晚简报定时任务：默认开（2026-12-10 稳定性线解耦 MANAGE_BYPASS）；BRIEF_JOBS=0 显式关闭，MANAGE_BYPASS=1 兼容启用",
       "documented": true
     },
     {
@@ -279,7 +279,14 @@
       "name": "LLM_CIRCUIT_FAILURE_THRESHOLD",
       "category": "tuning",
       "default": null,
-      "description": "LLM 熔断失败次数阈值（默认 3；lib/llm.js readIntEnv 动态键 process.env[name]）",
+      "description": "LLM 熔断失败次数阈值（默认 3；按逻辑请求计，一条消息内部重试不重复计数；lib/llm.js readIntEnv 动态键 process.env[name]）",
+      "documented": true
+    },
+    {
+      "name": "LLM_COMPLETE_TIMEOUT_MS",
+      "category": "tuning",
+      "default": "90000",
+      "description": "非流式模型调用超时（毫秒，默认 90000；超时→provider_timeout 可重试，不再判 cancelled）",
       "documented": true
     },
     {
@@ -287,6 +294,13 @@
       "category": "tuning",
       "default": null,
       "description": "LLM 重试退避序列覆盖（逗号分隔；默认 500/1500/3000）",
+      "documented": true
+    },
+    {
+      "name": "LLM_STREAM_TIMEOUT_MS",
+      "category": "tuning",
+      "default": "120000",
+      "description": "流式模型调用超时（毫秒，默认 120000；超时→provider_timeout，前端提示超时而非「已停止生成」）",
       "documented": true
     },
     {
@@ -734,7 +748,7 @@
       "name": "TOMORROW_AUTHN_ORIGIN",
       "category": "runtime",
       "default": null,
-      "description": "认证同源 Origin",
+      "description": "认证同源 Origin（显式配置，可写 auto 跟随请求；缺省回退 TOMORROW_PUBLIC_ORIGIN / 请求实际 origin，隧道换域无需改 env + 重启）",
       "documented": true
     },
     {
@@ -850,6 +864,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CHAT_DAILY_TOKEN_BUDGET",
+      "category": "tuning",
+      "default": "5000000",
+      "description": "每 actor 每业务日（Asia/Shanghai）聊天 token 预算（input+output，默认 5,000,000；0=关闭）。/api/chat 入口按 usage.json 账本判定，超额 429 chat.daily_token_budget_exceeded",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CHAT_EPISODES",
       "category": "feature-flag",
       "default": "on",
@@ -903,6 +924,13 @@
       "category": "runtime",
       "default": null,
       "description": "原生流式（=== '1' 启用，默认关）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_CHAT_RATE_MAX",
+      "category": "tuning",
+      "default": "20",
+      "description": "每 actor 每分钟聊天轮数上限（默认 20；0=关闭）。/api/chat 入口 429 chat.rate_limited，Retry-After 秒",
       "documented": true
     },
     {
@@ -1204,6 +1232,13 @@
       "category": "feature-flag",
       "default": "0",
       "description": "发 prompt.cache 前缀命中观察事件",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_PUBLIC_ORIGIN",
+      "category": "runtime",
+      "default": null,
+      "description": "公网入口 origin（部署配置；认证同源在 TOMORROW_AUTHN_ORIGIN 缺省/auto 时回退到它，start-all 横幅也从这里读，不再硬编码 cpolar 子域）",
       "documented": true
     },
     {
