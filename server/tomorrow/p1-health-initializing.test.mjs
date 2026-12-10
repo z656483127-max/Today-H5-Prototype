@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { registerHooks } from 'node:module';
+import { registerHooks, createRequire } from 'node:module';
 
 registerHooks({
   resolve(specifier, context, next) {
@@ -11,6 +11,7 @@ registerHooks({
   },
 });
 const { GET } = await import('../../app/api/health/route.js');
+const loopWatch = createRequire(import.meta.url)('./loopWatch.cjs');
 
 
 test('release detail is session protected and returns only version and the three actual switches', async t => {
@@ -19,6 +20,7 @@ test('release detail is session protected and returns only version and the three
     TOMORROW_AUTHN_ENABLED: '1', TOMORROW_AUTHN_DB: path.join(dir, 'authn.sqlite'),
     TOMORROW_BUILD_SHA: 'cdef87342b', TOMORROW_CHAT_RULE_CLARIFICATIONS: '1',
     TOMORROW_CHAT_LONG_TASK_CONTEXT: '0', TOMORROW_CHAT_NATIVE_STREAM: '1',
+    LOOP_ALERT_PATH: path.join(dir, 'loop-alerts.json'),
   };
   const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   Object.assign(process.env, env);
@@ -35,6 +37,12 @@ test('release detail is session protected and returns only version and the three
   assert.equal((await provisionAccount(credentials, { env })).ok, true);
   const account = await loginAccount(credentials, { env });
   assert.ok(account.ok);
+  // 2026-12-11 交接 §9：先记一条 [loop-watch] 告警，detail=1 的 alerts 字段应能读到
+  const alertAt = Date.parse('2026-12-11T03:00:00Z');
+  await loopWatch.reportLoopAlert(
+    { name: 'brief_jobs', status: 'stale', ageMin: 45, staleAfterMin: 20 },
+    { env, now: alertAt },
+  );
   const request = () => new Request(url, { headers: { Cookie: 'tomorrow_session=' + account.token } });
   const response = await GET(request());
   assert.equal(response.status, 200);
@@ -53,6 +61,14 @@ test('release detail is session protected and returns only version and the three
   assert.equal(typeof data.storage.feedBatchesCursorSecret, 'boolean');
   assert.equal(typeof data.scheduling.schedulerEnabled, 'boolean');
   assert.equal(typeof data.scheduling.manageRecoveryPolling, 'boolean');
+  // 交接 §9：alerts = loop-alerts.json 的最近告警 + webhook 是否配置（不暴露 URL）
+  assert.equal(data.alerts.count, 1);
+  assert.equal(data.alerts.items.length, 1);
+  assert.equal(data.alerts.items[0].name, 'brief_jobs');
+  assert.equal(data.alerts.items[0].status, 'stale');
+  assert.match(data.alerts.items[0].message, /分钟没跑/);
+  assert.equal(data.alerts.webhookConfigured, false);
+  assert.equal(data.alerts.updatedAt, new Date(alertAt).toISOString());
   process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = '1';
   assert.equal((await (await GET(request())).json()).flags.TOMORROW_CHAT_LONG_TASK_CONTEXT, true);
 });

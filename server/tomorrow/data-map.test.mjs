@@ -21,7 +21,7 @@ export const DATA_MAP = {
     'messages.json', 'conversations.json', 'memory.json', 'persona.json', 'relations.json', 'app.sqlite', 'billing.sqlite',
     'relation-rejects.json', 'brief-schedule.json', 'tck-pregenerate.json', 'eval-inbox.json', 'nomemory.json', 'owner-flags.json', 'index.json' /* tck 卡片索引 */],
   account: ['authn.sqlite'],
-  system: ['loop-heartbeats.json'],
+  system: ['loop-heartbeats.json', 'loop-alerts.json'],
   legacy: ['p5.sqlite', 'store.json'],
 };
 

@@ -304,6 +304,27 @@
       "documented": true
     },
     {
+      "name": "LOOP_ALERT_MAX",
+      "category": "tuning",
+      "default": "200",
+      "description": "回路告警滚动保留条数（默认 200，钳 1..1000）；落 data/loop-alerts.json",
+      "documented": true
+    },
+    {
+      "name": "LOOP_ALERT_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "回路告警滚动 JSON（默认 STORE_DATA_DIR/loop-alerts.json；/api/health?detail=1 的 alerts 读它）",
+      "documented": true
+    },
+    {
+      "name": "LOOP_ALERT_WEBHOOK",
+      "category": "secret",
+      "default": null,
+      "description": "回路告警 webhook URL（可选；配置后 [loop-watch] 告警 POST JSON，5s 超时、不重试；health 只报是否配置）",
+      "documented": true
+    },
+    {
       "name": "LOOP_HEARTBEAT",
       "category": "feature-flag",
       "default": "1",
