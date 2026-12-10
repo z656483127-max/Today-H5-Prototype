@@ -674,7 +674,7 @@ export function messageText(content) {
   return '';
 }
 
-export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
+export function prepareReply({ memoryTools = false, agentTools = false, agentTaskContext = null, attachmentContext = null, history, taskTurns, replay, memory, noTools, toolContext = null, thinking, routeMeta = null, personaStyle = null, learnedStyle = '', askContext = null, taskContext = null, episodeContext = null, spokenDone = null, earlier = null, remembered = null }) {
   const model = modelStatus();
   if (replay) {
     return { ok: true, model: { ...model, requestMode: replay.mode === 'rule' ? 'rule' : replay.mode === 'real' ? 'real' : 'mock' }, deltas: chunkText(replay.text) };
@@ -683,7 +683,10 @@ export function prepareReply({ memoryTools = false, agentTools = false, agentTas
   const persona = systemPrompt();
   /* P0-1：style 动态段 append 在静态前缀之后（前缀逐字不变，保前缀缓存）；
      引导与记忆仍排在其后——追问约束/事实的优先级高于风格。 */
-  const styleText = personaStyleSegment(personaStyle);
+  const learned = typeof learnedStyle === 'string' ? learnedStyle.trim() : '';
+  const presetStyle = personaStyleSegment(personaStyle);
+  // 学到的说话口味（反馈学习层第三步）：和人格档位同一段、同一条守卫（只改说法，不改事实/权限/工具/追问约束）
+  const styleText = learned ? (presetStyle ? presetStyle.replace('\n' + STYLE_GUARD, '') + '\n' : '') + learned + '\n' + STYLE_GUARD : presetStyle;
   const personaBase = styleText ? persona + '\n\n' + styleText : persona;
   /* A-K7 规则意图路由：以本轮（最后一条 user 消息）为输入先判意图，再决定工具开关与引导。
      判定结果随回复对象返回，generateReply 以 intent.route 事件透出（可解释）。
