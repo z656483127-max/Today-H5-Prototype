@@ -864,6 +864,31 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, merged: done };
       }, actor);
     },
+    // 记忆整理第二层（模型判的）：same=true → 留 keep、drop 失效（同 mergeDuplicates 口径，可撤回，他改过的不动）；
+    // same=false → 两条互记 notSameAs，下次不再拿去问。
+    mergeChosen(actor, decisions, { at } = {}) {
+      if (!validActor(actor) || !Array.isArray(decisions) || !decisions.length) return { ok: true, merged: [], kept: 0 };
+      return transaction(s => {
+        const stamp = Number.isFinite(at) ? at : now();
+        const find = (id) => s.facts.find(x => x.factId === id && x.actor === actor && active(x, stamp));
+        const merged = []; let noted = 0;
+        for (const d of decisions) {
+          if (d.same) {
+            const keep = find(d.keep), drop = find(d.drop);
+            if (!keep || !drop || keep === drop || Number(drop.version || 1) > 1) continue;
+            drop.expiresAt = stamp; drop.supersededBy = 'merge';
+            drop.supersededNote = { text: String(keep.text).slice(0, 200), at: stamp, reason: '和「' + String(keep.text).slice(0, 40) + '」是同一件事，合并成一条' };
+            merged.push({ dropped: drop.factId, kept: keep.factId });
+          } else {
+            const a = find(d.a), b = find(d.b); if (!a || !b) continue;
+            a.notSameAs = [...new Set([...(a.notSameAs || []), b.factId])].slice(-50);
+            b.notSameAs = [...new Set([...(b.notSameAs || []), a.factId])].slice(-50);
+            noted++;
+          }
+        }
+        return { ok: true, merged, notSame: noted };
+      }, actor);
+    },
     // 记忆页「已过时」（cc 2026-12-08，M1 配套）：被新说法取代的事实 + 依据（哪天、哪句话）。只读，最近的在前。
     listSuperseded(actor, { limit = 30 } = {}) {
       if (!validActor(actor)) return fail('invalid_input', 'actor required');

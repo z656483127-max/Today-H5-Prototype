@@ -61,3 +61,28 @@ test('早先误记的一次性请求：整理时一并失效（可撤回），�
   assert.deepEqual(live(s, a), ['用户是产品经理']);
   assert.ok(s.listSuperseded(a).items.some((x) => /一次性的事/.test(x.by.reason)));
 });
+
+test('第二层（模型判）：规则挑出「有点像」的几对；判同一件事 → 合并（可撤回）；判不是 → 记下不再问', async () => {
+  const { mergeCandidates, parseMerge, MERGE_TASK } = await import('./memory/mergeCandidates.js');
+  const { maintenancePrompt, parseMaintenance } = await import('./memory/maintenance.js');
+  const s = mk(); const a = 'own-1';
+  for (const t of ['用户计划2026年12月带老人去杭州泡温泉', '用户计划冬天带父母去杭州泡温泉', '用户在网易做产品经理', '我对花生过敏']) s.save(a, { text: t, scope: 'global', certainty: 'stated' });
+  const facts = () => s.list({ actor: a, scope: 'global' }).items;
+  const pairs = mergeCandidates(facts());
+  assert.equal(pairs.length, 1, '只有温泉那对像');
+  assert.match(pairs[0].a.text + pairs[0].b.text, /带老人[\s\S]*带父母|带父母[\s\S]*带老人/);
+  const p = maintenancePrompt({ mergePairs: pairs });
+  assert.match(p[0].content, /「合并」/); assert.match(p[1].content, /p1：a「/);
+  // 模型判：不是同一件事 → 记 notSameAs，下次不再挑
+  s.mergeChosen(a, parseMerge({ merge: [{ id: 'p1', same: false }] }, pairs));
+  assert.equal(mergeCandidates(facts()).length, 0, '判过「不是」的不再问');
+  // 换一份：判同一件事 → 合并
+  const s2 = mk();
+  for (const t of ['用户计划2026年12月带老人去杭州泡温泉', '用户计划冬天带父母去杭州泡温泉']) s2.save(a, { text: t, scope: 'global', certainty: 'stated' });
+  const pr = mergeCandidates(s2.list({ actor: a, scope: 'global' }).items);
+  const dec = parseMaintenance({ merge: [{ id: 'p1', same: true, keep: 'a' }] }, [], { mergePairs: pr }).merge;
+  assert.equal(s2.mergeChosen(a, dec).merged.length, 1);
+  assert.equal(s2.list({ actor: a, scope: 'global' }).items.length, 1);
+  assert.equal(parseMerge({ merge: [{ id: 'p9', same: true, keep: 'a' }, { id: 'p1', same: true, keep: 'c' }] }, pr).length, 0, '不认没给的对、keep 只能 a/b');
+  assert.match(MERGE_TASK, /拿不准就 false/);
+});
