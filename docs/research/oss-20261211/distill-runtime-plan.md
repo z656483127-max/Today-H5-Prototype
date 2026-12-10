@@ -54,3 +54,29 @@
 | 6 | 5 个新能力 date_calc/calc/unit_convert/list_tidy（read，可并行）、task_batch（写，预览+确认） | — | 中 |
 
 明确不做：Replan/joiner、外部 trace 导出、节点内 interrupt 重跑。
+
+---
+## 追加：KKKKhazix/agent-autoloop（Agent 自动化调度系统）
+实读：README、`worker/worker.ts`、`worker/contract.ts`、`kernel/rules.ts`、`kernel/store.ts`。未读：`kernel/decide.ts`、`kernel/evolve.ts`、`protocol/*`、`plugins/*`、跳数上限 8（仅 README 所述）。
+
+**是什么**：事件/定时触发 → 规则匹配 → 交给本地 CLI agent（Claude Code/Codex 等）在独立进程里干活 → agent 最后吐一段 JSON「回执」→ 需要人拍板时推卡片（飞书/桌面）。hub / worker / agent 三进程分离。
+
+| 维度 | autoloop 做法 | 我们现状 | 判断 |
+|---|---|---|---|
+| 状态 | SQLite **追加式事实日志**（`facts(seq,fact)`，`BEGIN IMMEDIATE`），视图可从日志重建 | JSON 文件 + runLedger | 思路采纳（账本只追加、读模型可重建）；不换存储 |
+| agent 权限 | agent **不拿凭证、不拿工具**，只在最后输出回执 JSON，由 worker 校验后执行 | 后台任务直接调 invoke | **采纳**：后台/计划里的写操作改为"提议→校验→执行"，与 task_batch 预览确认同构 |
+| 注入防护 | 可信事实与不可信事件文本分开，事件文本放上下文文件并声明"引号内是数据" | 网页/文件内容直接进上下文 | **采纳**：web_fetch/附件/记忆片段统一包"不可信数据"边界（可落在 invoke 后置钩子） |
+| 回执修复 | 回执解析失败 → 同会话 `repairPrompt` 最多 2 次 → 失败通知 | DSML 恢复（仅聊天） | **采纳**到后台任务 finish |
+| 防重复 | 已开始干活后不开新会话重来（`triedFresh` 只在未开工时） | 续跑跳过 done 步 | 已对齐；写步骤"开工即记账"再加强 |
+| 失败分类 | 首行 `没跑成：`（可重试）/ `没事可做：`（正常空跑） | failed/skipped | **采纳**：区分"暂时失败可重试"与"无事可做"，后者不算失败、不打扰用户 |
+| 超时/停止 | 每 agent 超时；SIGTERM→10s→SIGKILL；收尾宽限 30s | maxMs、能力 timeout | 已对齐 |
+| 人工确认 | 回执里 `ask`，`askFirst` 列出必须审批的动作，结束本轮等回答再续 | confirm external_only | **采纳** `askFirst` 思想：确认清单做成配置，而不是写死在能力里 |
+| 并发 | worker `capacity=2`、每 agent `maxActive` | 任务日预算 | 并行波次 ≤3 已覆盖；可加每用户同时后台任务上限 |
+| 清理 | 运行目录 14 天删 | ownerPurge | 补 runLedger 保留期 |
+
+**不学**：多进程 hub/worker 拆分、外接 CLI agent、飞书等渠道插件——我们是单服务 H5 助理，规模不需要。
+
+### 对清单的影响
+- 第 2 项（并行）：步骤结果增加 `noop`（无事可做）终态。
+- 新增第 8 项：**写操作"提议回执"化 + 不可信内容边界**（中，安全收益最大，建议排在第 2 项之前或并行）。
+- 第 4 项（账本）：只追加 + 保留期。
