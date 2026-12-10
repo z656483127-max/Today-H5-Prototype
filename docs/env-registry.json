@@ -1207,6 +1207,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_PLAN_STORE_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "计划运行状态 JSON（底座第三期，默认 <STORE_DATA_DIR>/plan-runs.json；只存计划骨架与每步状态，支持「继续」/「停」，每人 50 个、7 天，注销清除）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_PLAN_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "底座第三期（C 线，2026-12-10）：复杂请求（≥2 个不同动作）先出 ≤5 步计划并按步走统一入口 invoke；=1 才生效，默认关，关 = 聊天主链逐字不变（50 句回放口径）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_PROACTIVE_PATH",
       "category": "storage-path",
       "default": null,
@@ -1267,6 +1281,13 @@
       "category": "runtime",
       "default": null,
       "description": "推送候选选择策略",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_QUALITY_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "底座第四期 D2（2026-12-10）：统一质检层登记与汇总。='1' 时每轮聊天收尾给运行账补一条 step.name='quality' 摘要（过了哪些核对、命中哪几项）；只登记不改判定与正文，默认关",
       "documented": true
     },
     {

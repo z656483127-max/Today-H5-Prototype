@@ -5,6 +5,7 @@ import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
 import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
 import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
+import { runPlannedTurn } from './planRuns.js'; // C 线 · 底座第三期：主控拆计划（TOMORROW_PLAN_V1 默认关）
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
@@ -13,6 +14,7 @@ import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
 import { autoCommitEnabled } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
+import { qualityEmit } from '../quality/turn.js';
 import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
 
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
@@ -65,7 +67,20 @@ export function beginChat(input, toolContext = null) {
     if (event === 'tool.result' && data && data.suite === true) recordSuiteUse({ actor: input.actor, name: 'ds_web_tools', ok: data.ok !== false });
     return emit(event, data);
   };
-  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, meter(emit), toolContext, input.thinking) };
+  // 底座第四期 D2（TOMORROW_QUALITY_V1=1）：每轮收尾给运行账补一条 quality 摘要（只登记命中项，不改判定/正文）。
+  // 开关关着时 qualityEmit 返回 (next)=>next，下面 q 与 meter(emit) 完全等价（同一函数对象），行为逐字不变。
+  const quality = qualityEmit({ actor: input.actor, runId: turn.turnId, surface: 'chat', env: process.env });
+  return {
+    ok: true,
+    // C 线 · 底座第三期：复杂请求（≥2 个不同动作）先出计划并按步执行；开关关/简单请求时 runPlannedTurn 立刻返回 false，
+    // 下面这一行走原来的 runChat，聊天主链逐字不变（唯一接线点；计划本身全在 runtime/plan/** 与 application/planRuns.js）。
+    // D 线 · 底座第四期：计划路径与聊天路径共用同一个 q（每轮一个质检收件箱；开关关时 q === meter(emit)）。
+    run: async (emit) => {
+      const q = quality(meter(emit));
+      if (await runPlannedTurn({ input, turn, toolContext, emit: q, env: process.env })) return;
+      return runChat(turn, input.noTools, input.signal, q, toolContext, input.thinking);
+    },
+  };
 }
 
 async function admitMemory(turn, signal, emit) {
