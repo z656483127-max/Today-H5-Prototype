@@ -80,6 +80,20 @@
       "documented": true
     },
     {
+      "name": "DEEPSEEK_FILES_BASE_URL",
+      "category": "runtime",
+      "default": null,
+      "description": "官方文件解析（Files API）base URL，缺省复用 DEEPSEEK_BASE_URL / https://api.deepseek.com",
+      "documented": true
+    },
+    {
+      "name": "DEEPSEEK_FILES_TIMEOUT_MS",
+      "category": "tuning",
+      "default": null,
+      "description": "官方文件上传/解析超时毫秒（默认 30000，最小 1000）",
+      "documented": true
+    },
+    {
       "name": "DEEPSEEK_MODEL",
       "category": "model",
       "default": null,
@@ -938,6 +952,13 @@
       "category": "runtime",
       "default": null,
       "description": "演示会话令牌",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_DS_FILES",
+      "category": "feature-flag",
+      "default": "1",
+      "description": "官方文件解析（DeepSeek Files API）开关：有 sk- 密钥且 !== '0' 时，memory/files 与对话附件先 POST /files 拿 file_id（purpose=text_recognition/rich_layout_recognition/user_data），对话用 document 引用；失败自动回退本地 mammoth/pdfjs。'0' 关闭（全走本地）",
       "documented": true
     },
     {
