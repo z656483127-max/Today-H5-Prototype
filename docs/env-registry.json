@@ -1284,6 +1284,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_QUALITY_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "底座第四期 D2（2026-12-10）：统一质检层登记与汇总。='1' 时每轮聊天收尾给运行账补一条 step.name='quality' 摘要（过了哪些核对、命中哪几项）；只登记不改判定与正文，默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_QUOTA_PATH",
       "category": "storage-path",
       "default": null,

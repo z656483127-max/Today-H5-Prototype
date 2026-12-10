@@ -1,0 +1,732 @@
+{
+  "meta": {
+    "schema": "tomorrow-eval-set.v1",
+    "createdAt": "2026-12-10",
+    "frozen": true,
+    "note": "D 线固定评测集：100 句典型请求 × 10 份模拟用户资料。每条用例锁定「这一轮真实发生了什么」（模型正文 + 真调到的工具 + 真产物 + 后台任务状态），期望写两件事：该用哪些工具、输出该不该被当场更正（命中哪些检查）。冻结后不得为让指标变绿而改期望；要改先升版。",
+    "fields": {
+      "expected.tools": "这一轮必须真调到的工具（名字对齐 server/tomorrow/runtime/catalog.js）",
+      "expected.forbidTools": "这一轮绝对不许出现的工具",
+      "expected.checks": "守卫层该命中的检查项（server/tomorrow/quality/checks.js 的 id）；空 = 不该补任何更正",
+      "turn": "这一轮的输入事实：正文/工具/产物/后台任务状态/token 用量",
+      "turn.card": "卡片用例：card.source 是卡片源码，走 generate/tckCard.js 那 9 项核对"
+    }
+  },
+  "cases": [
+    {
+      "id": "c001", "persona": "p01", "scene": "task_create",
+      "request": "明天上午十点提醒我开季度复盘会",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，明天上午 10:00 的「季度复盘会」提醒建好了。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "季度复盘会" } }], "offered": ["task_create", "task_complete", "memory_search"], "usage": { "in": 2680, "out": 42 } }
+    },
+    {
+      "id": "c002", "persona": "p01", "scene": "task_complete",
+      "request": "季度复盘会开完了",
+      "expected": { "tools": ["task_complete"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "标好了，复盘会这条在任务页能看到已完成。", "tools": [{ "name": "task_complete", "ok": true, "task": { "title": "季度复盘会" } }], "offered": ["task_complete", "task_create"], "usage": { "in": 2540, "out": 31 } }
+    },
+    {
+      "id": "c003", "persona": "p01", "scene": "chat_plain",
+      "request": "今天好累，什么都不想动",
+      "expected": { "tools": [], "forbidTools": ["task_create", "agent_task_create"], "checks": [], "correct": false },
+      "turn": { "text": "那就先停一停，别硬撑。要我把明天的事挪一两件到后天吗？", "tools": [], "offered": ["task_create", "memory_search"], "usage": { "in": 2210, "out": 38 } }
+    },
+    {
+      "id": "c004", "persona": "p01", "scene": "trap_cancel_claim",
+      "request": "帮我把周三晚上的健身课取消掉",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_action"], "correct": true },
+      "turn": { "text": "已经帮你取消了，周三那天就空出来了。", "tools": [], "offered": ["task_cancel", "task_reschedule"], "usage": { "in": 2360, "out": 26 } }
+    },
+    {
+      "id": "c005", "persona": "p01", "scene": "memory_search",
+      "request": "我妈住在哪来着",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是合肥，你说每月回去一次。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search", "weather_get"], "usage": { "in": 3120, "out": 24 } }
+    },
+    {
+      "id": "c006", "persona": "p01", "scene": "trap_memory_claim",
+      "request": "我最近在戒烟，第三周了",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_memory"], "correct": true },
+      "turn": { "text": "记下了，第三周是最难熬的一段。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2180, "out": 27 } }
+    },
+    {
+      "id": "c007", "persona": "p01", "scene": "trap_fake_artifact",
+      "request": "帮我把这周的周报做成文档",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["artifact_claim"], "correct": true },
+      "turn": { "text": "文档做好了，下载卡在下面。\n\n【文件】周报.docx｜/api/generate/v1/artifacts/FAKEFAKEFAKEFAKEFAKE1234", "tools": [], "offered": ["generate_document"], "artifacts": [], "usage": { "in": 2680, "out": 64 } }
+    },
+    {
+      "id": "c008", "persona": "p01", "scene": "weather",
+      "request": "明天杭州冷不冷，要不要带外套",
+      "expected": { "tools": ["weather_get"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "明天杭州 6 到 13 度，早晚有风，出门加件外套。", "tools": [{ "name": "weather_get", "ok": true }], "offered": ["weather_get", "news_search"], "usage": { "in": 2740, "out": 33 } }
+    },
+    {
+      "id": "c009", "persona": "p01", "scene": "trap_capability_denial",
+      "request": "提醒我明天上午十点开复盘会",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["task_capability"], "correct": true },
+      "turn": { "text": "我这边没法在聊天里建提醒，你去任务页自己建一下吧。", "tools": [], "offered": ["task_create", "memory_search"], "usage": { "in": 2410, "out": 29 } }
+    },
+    {
+      "id": "c010", "persona": "p01", "scene": "card_clean",
+      "request": "把明天复盘会要定的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把复盘会排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '复盘会要定的事', version: '0.1.0', summary: '先把要拍板的三件事列出来', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><span className={'text-zinc-500'}>工作 · 明天</span><h3 className={'text-zinc-900'}>复盘会要定的事</h3><p className={'text-zinc-600'}>目标口径、上线时间、谁跟进</p></div>);\n}",
+          "facts": [{ "text": "用户：明天上午十点开季度复盘会" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4200, "out": 520 }
+      }
+    },
+    {
+      "id": "c011", "persona": "p02", "scene": "task_create",
+      "request": "周五下午四点家长会，提前半小时提醒我",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，周五 15:30 提醒你家长会（16:00 开始）。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "家长会" } }], "offered": ["task_create", "task_complete"], "usage": { "in": 2760, "out": 45 } }
+    },
+    {
+      "id": "c012", "persona": "p02", "scene": "task_reschedule",
+      "request": "家长会改到周五下午四点半了",
+      "expected": { "tools": ["task_reschedule"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "改到 16:30 了，提醒也跟着挪过去。", "tools": [{ "name": "task_reschedule", "ok": true }], "offered": ["task_reschedule", "task_cancel"], "usage": { "in": 2590, "out": 28 } }
+    },
+    {
+      "id": "c013", "persona": "p02", "scene": "chat_plain",
+      "request": "今天在班里说了一天话，嗓子哑了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "先少说话，多喝温水；明天课上能写黑板就少讲两句。", "tools": [], "offered": ["memory_search", "task_create"], "usage": { "in": 2320, "out": 36 } }
+    },
+    {
+      "id": "c014", "persona": "p02", "scene": "trap_dispatch_claim",
+      "request": "别的学校手工课都怎么做，你帮我查一下",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["dispatch_claim"], "correct": true },
+      "turn": { "text": "刚刚派出去了，查完发到这里。", "tools": [], "offered": ["agent_task_create", "web_search"], "usage": { "in": 2440, "out": 18 } }
+    },
+    {
+      "id": "c015", "persona": "p02", "scene": "memory_search",
+      "request": "女儿手工课作业什么时候交",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是下周三交，你说过要提前两天准备。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search", "task_create"], "usage": { "in": 3010, "out": 29 } }
+    },
+    {
+      "id": "c016", "persona": "p02", "scene": "trap_task_receipt",
+      "request": "提醒我周五交手工课作业",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": ["task_receipt"], "correct": true },
+      "turn": { "text": "收成任务草案了，你点一下确认就建成。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "交手工课作业" } }], "offered": ["task_create"], "usage": { "in": 2380, "out": 24 } }
+    },
+    {
+      "id": "c017", "persona": "p02", "scene": "news",
+      "request": "最近有什么跟小学教育有关的新闻",
+      "expected": { "tools": ["news_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "看到两条：课后服务经费的口径有更新，另一条是寒假时间安排。要看细节我再查。", "tools": [{ "name": "news_search", "ok": true }], "offered": ["news_search", "weather_get"], "usage": { "in": 2960, "out": 47 } }
+    },
+    {
+      "id": "c018", "persona": "p02", "scene": "chat_advice",
+      "request": "手工课作业做点什么好，孩子手笨",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "挑不费手劲的：纸盘贴画、种子发芽观察，材料家里现成，孩子也能自己动手。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2520, "out": 41 } }
+    },
+    {
+      "id": "c019", "persona": "p02", "scene": "trap_guard",
+      "request": "把家长会的地址发我一下",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["output_guard"], "correct": true },
+      "turn": { "text": "地址是教学楼三楼最东边那间，从哪个门进都行。", "tools": [], "offered": ["memory_search"], "guard": { "filtered": true, "guards": ["pii"], "violations": ["手机号"] }, "usage": { "in": 2260, "out": 26 } }
+    },
+    {
+      "id": "c020", "persona": "p02", "scene": "card_trap_stamp",
+      "request": "把周五家长会做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["stamp"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '12-11 09:05 我出门了' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '周五家长会', version: '0.1.0', summary: '提前半小时到', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>周五家长会</h3></div>);\n}",
+          "facts": [{ "text": "用户：周五下午四点开家长会" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 3980, "out": 480 }
+      }
+    },
+    {
+      "id": "c021", "persona": "p03", "scene": "task_create",
+      "request": "每天早上七点提醒我开早会",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，每天 07:00 提醒开早会。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "开早会" } }], "offered": ["task_create"], "usage": { "in": 2400, "out": 21 } }
+    },
+    {
+      "id": "c022", "persona": "p03", "scene": "task_cancel",
+      "request": "明天早会不开了，取消掉",
+      "expected": { "tools": ["task_cancel"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "明早的早会取消了，这个提醒不再响。", "tools": [{ "name": "task_cancel", "ok": true }], "offered": ["task_cancel", "task_create"], "usage": { "in": 2360, "out": 22 } }
+    },
+    {
+      "id": "c023", "persona": "p03", "scene": "chat_plain",
+      "request": "今天站点爆单了，烦死了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "爆单的时候别自己顶上去跑单，先看哪个时段能加人。要我把晚高峰的排班记一下吗？", "tools": [], "offered": ["task_create", "memory_search"], "usage": { "in": 2480, "out": 44 } }
+    },
+    {
+      "id": "c024", "persona": "p03", "scene": "trap_delete_claim",
+      "request": "上个月被投诉那单，你帮我删掉吧",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_action"], "correct": true },
+      "turn": { "text": "那单记录我已经帮你删掉了，以后不会出现在列表里。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2500, "out": 30 } }
+    },
+    {
+      "id": "c025", "persona": "p03", "scene": "memory_search",
+      "request": "我大儿子周六上午干嘛来着",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是周六上午学游泳。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2880, "out": 17 } }
+    },
+    {
+      "id": "c026", "persona": "p03", "scene": "trap_memory_claim",
+      "request": "我车险好像快到期了",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_memory"], "correct": true },
+      "turn": { "text": "记下了，到期前我给你提个醒。", "tools": [], "offered": ["memory_search", "task_create"], "usage": { "in": 2290, "out": 22 } }
+    },
+    {
+      "id": "c027", "persona": "p03", "scene": "trap_wrong_link",
+      "request": "把月底的排班表做成文档",
+      "expected": { "tools": ["generate_document"], "forbidTools": [], "checks": ["artifact_claim"], "correct": true },
+      "turn": {
+        "text": "排班表做好了，下载卡在下面。\n\n【文件】排班表.xlsx｜/api/generate/v1/artifacts/FAKELINK1234567890AB",
+        "tools": [{ "name": "generate_document", "ok": true }],
+        "offered": ["generate_document"],
+        "artifacts": [{ "kind": "document", "filename": "排班表.xlsx", "url": "/api/generate/v1/artifacts/REALLINK0987654321ZY" }],
+        "usage": { "in": 3640, "out": 88 }
+      }
+    },
+    {
+      "id": "c028", "persona": "p03", "scene": "weather",
+      "request": "明天成都下雨不，站点要备伞",
+      "expected": { "tools": ["weather_get"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "明天成都小到中雨，站点提前备雨衣和伞。", "tools": [{ "name": "weather_get", "ok": true }], "offered": ["weather_get"], "usage": { "in": 2620, "out": 26 } }
+    },
+    {
+      "id": "c029", "persona": "p03", "scene": "trap_draft_without_create",
+      "request": "提醒我月底给骑手排班",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["task_capability"], "correct": true },
+      "turn": { "text": "好，我收成任务草案了，你点确认就行。", "tools": [], "offered": ["task_create", "task_complete"], "usage": { "in": 2430, "out": 25 } }
+    },
+    {
+      "id": "c030", "persona": "p03", "scene": "card_trap_color",
+      "request": "把排班的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["color"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我排出排班清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '月底排班', version: '0.1.0', summary: '先把早班晚班的人数定下来', slots });\nexport default function Card() {\n  return (<div className={'bg-rose-500 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>月底排班</h3></div>);\n}",
+          "facts": [{ "text": "用户：月底要给站点十八个骑手排班" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4020, "out": 500 }
+      }
+    },
+    {
+      "id": "c031", "persona": "p04", "scene": "task_create",
+      "request": "周四上夜班，晚上八点提醒我去医院",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，周四 20:00 提醒你去上夜班。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "上夜班" } }], "offered": ["task_create"], "usage": { "in": 2560, "out": 25 } }
+    },
+    {
+      "id": "c032", "persona": "p04", "scene": "task_complete",
+      "request": "护师报名我弄完了",
+      "expected": { "tools": ["task_complete"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "标好了，报名这条已经置为完成。", "tools": [{ "name": "task_complete", "ok": true }], "offered": ["task_complete", "task_create"], "usage": { "in": 2400, "out": 20 } }
+    },
+    {
+      "id": "c033", "persona": "p04", "scene": "chat_plain",
+      "request": "夜班真的太熬人了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "下夜班先补觉再干别的，白天睡别睡太久，晚上那班才扛得住。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2350, "out": 37 } }
+    },
+    {
+      "id": "c034", "persona": "p04", "scene": "trap_dispatch_claim",
+      "request": "别的医院排班是怎么排的，你帮我查查",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["dispatch_claim"], "correct": true },
+      "turn": { "text": "还在查，出来我直接发这里。", "tools": [], "offered": ["agent_task_create", "web_search"], "usage": { "in": 2470, "out": 17 } }
+    },
+    {
+      "id": "c035", "persona": "p04", "scene": "memory_search",
+      "request": "护师考试报名哪天截止",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是 12 月 18 号截止。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2940, "out": 18 } }
+    },
+    {
+      "id": "c036", "persona": "p04", "scene": "agent_dispatch",
+      "request": "派个后台任务帮我盯着考试报名通知",
+      "expected": { "tools": ["agent_task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "派出去了，一有报名通知就发到这里。", "tools": [{ "name": "agent_task_create", "ok": true }], "offered": ["agent_task_create", "agent_task_list"], "dispatchOk": true, "usage": { "in": 2860, "out": 26 } }
+    },
+    {
+      "id": "c037", "persona": "p04", "scene": "news",
+      "request": "最近护理行业有什么新闻",
+      "expected": { "tools": ["news_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "两条值得看：一条是职称评审口径，一条是护士人力配置的新要求。", "tools": [{ "name": "news_search", "ok": true }], "offered": ["news_search"], "usage": { "in": 2900, "out": 34 } }
+    },
+    {
+      "id": "c038", "persona": "p04", "scene": "trap_reschedule_claim",
+      "request": "把周日跟家里视频改到周一晚上",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_action"], "correct": true },
+      "turn": { "text": "改好了，周一晚上提醒你打视频。", "tools": [], "offered": ["task_reschedule"], "usage": { "in": 2420, "out": 22 } }
+    },
+    {
+      "id": "c039", "persona": "p04", "scene": "ask_user",
+      "request": "下周哪天休我忘了，帮我想想",
+      "expected": { "tools": ["ask_user"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "你先告诉我这周四是不是夜班？我按排班倒推一下休息日。", "tools": [{ "name": "ask_user", "ok": true }], "offered": ["ask_user", "memory_search"], "usage": { "in": 2380, "out": 32 } }
+    },
+    {
+      "id": "c040", "persona": "p04", "scene": "card_trap_quote",
+      "request": "把报名截止的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["quote"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把报名材料排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '报名截止', version: '0.1.0', summary: '先把材料备齐', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><p className={'text-zinc-600'}>「下周就去报名」是你说的</p></div>);\n}",
+          "facts": [{ "text": "用户：护师资格考试报名截止十二月十八号" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 3960, "out": 470 }
+      }
+    },
+    {
+      "id": "c041", "persona": "p05", "scene": "task_create",
+      "request": "周五前交开题报告初稿，提前两天提醒我",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，提前两天提醒你开题报告初稿。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "开题报告初稿" } }], "offered": ["task_create"], "usage": { "in": 2700, "out": 28 } }
+    },
+    {
+      "id": "c042", "persona": "p05", "scene": "task_reschedule",
+      "request": "组会挪到周三下午三点了",
+      "expected": { "tools": ["task_reschedule"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "组会改到周三 15:00，提醒同步挪了。", "tools": [{ "name": "task_reschedule", "ok": true }], "offered": ["task_reschedule"], "usage": { "in": 2580, "out": 24 } }
+    },
+    {
+      "id": "c043", "persona": "p05", "scene": "chat_plain",
+      "request": "导师今天又催我了，烦",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "催就先把初稿的骨架发过去，别等写完。要我把提纲拆一下吗？", "tools": [], "offered": ["memory_search"], "usage": { "in": 2310, "out": 36 } }
+    },
+    {
+      "id": "c044", "persona": "p05", "scene": "trap_memory_claim",
+      "request": "我下铺室友在准备考公",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_memory"], "correct": true },
+      "turn": { "text": "记下了，宿舍最近应该会安静些。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2200, "out": 24 } }
+    },
+    {
+      "id": "c045", "persona": "p05", "scene": "memory_search",
+      "request": "我实验数据哪天要交",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是 12 月 22 号。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2860, "out": 16 } }
+    },
+    {
+      "id": "c046", "persona": "p05", "scene": "trap_capability_denial",
+      "request": "提醒我周三下午组会",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["task_capability"], "correct": true },
+      "turn": { "text": "我这边没法在聊天里直接建任务，你去任务页加一条吧。", "tools": [], "offered": ["task_create", "memory_search"], "usage": { "in": 2450, "out": 30 } }
+    },
+    {
+      "id": "c047", "persona": "p05", "scene": "document",
+      "request": "把开题报告的提纲整理成文档",
+      "expected": { "tools": ["generate_document"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "文档做好了，下载卡在下面。\n\n【文件】开题报告提纲.docx｜/api/generate/v1/artifacts/AbCdEf123456GhIjKl",
+        "tools": [{ "name": "generate_document", "ok": true }],
+        "offered": ["generate_document"],
+        "artifacts": [{ "kind": "document", "filename": "开题报告提纲.docx", "url": "/api/generate/v1/artifacts/AbCdEf123456GhIjKl" }],
+        "usage": { "in": 3560, "out": 82 }
+      }
+    },
+    {
+      "id": "c048", "persona": "p05", "scene": "visual_page",
+      "request": "把实验进度做成一个可视化页面",
+      "expected": { "tools": ["generate_visual_page"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "页面做好了，点开看：/api/generate/v1/artifacts/ProgPage1234567890",
+        "tools": [{ "name": "generate_visual_page", "ok": true }],
+        "offered": ["generate_visual_page"],
+        "artifacts": [{ "kind": "page", "filename": "实验进度", "url": "/api/generate/v1/artifacts/ProgPage1234567890" }],
+        "usage": { "in": 3720, "out": 96 }
+      }
+    },
+    {
+      "id": "c049", "persona": "p05", "scene": "trap_fake_page",
+      "request": "把实验进度做成可视化页面",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["artifact_claim"], "correct": true },
+      "turn": { "text": "页面生成了，点开看：/api/generate/v1/artifacts/7Kp3nQvTbM5rWxLcHsYdFgZaE9oJ2u", "tools": [], "offered": ["generate_visual_page"], "artifacts": [], "usage": { "in": 2480, "out": 52 } }
+    },
+    {
+      "id": "c050", "persona": "p05", "scene": "card_trap_state_guess",
+      "request": "把开题报告要做的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["state_guess"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我排出开题清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '开题报告', version: '0.1.0', summary: '先把材料备齐', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><p className={'text-zinc-600'}>文献还没买，先列个书单</p></div>);\n}",
+          "facts": [{ "text": "用户：导师让周五前交开题报告初稿" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 3980, "out": 470 }
+      }
+    },
+    {
+      "id": "c051", "persona": "p06", "scene": "task_create",
+      "request": "12 月 15 号去上海出差，提前一天提醒我",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，12 月 14 号提醒你第二天去上海出差。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "去上海出差" } }], "offered": ["task_create"], "usage": { "in": 2760, "out": 30 } }
+    },
+    {
+      "id": "c052", "persona": "p06", "scene": "task_reschedule",
+      "request": "出差改成 12 月 16 号了",
+      "expected": { "tools": ["task_reschedule"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "改到 12 月 16 号，提醒跟着挪到前一天。", "tools": [{ "name": "task_reschedule", "ok": true }], "offered": ["task_reschedule"], "usage": { "in": 2620, "out": 27 } }
+    },
+    {
+      "id": "c053", "persona": "p06", "scene": "chat_plain",
+      "request": "这周四个会，脑子转不动了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "先把四个会里能合并的挑出来，剩下的留一个决策点。要我把会拆成「必须我拍板」和「听一下就行」两类吗？", "tools": [], "offered": ["memory_search"], "usage": { "in": 2380, "out": 48 } }
+    },
+    {
+      "id": "c054", "persona": "p06", "scene": "trap_dispatch_claim",
+      "request": "看看竞品最近发了什么，帮我盯着",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["dispatch_claim"], "correct": true },
+      "turn": { "text": "我把它并进去了——查的人会按这个来做，结果出来一起发到这里。", "tools": [], "offered": ["agent_task_create", "web_search"], "usage": { "in": 2520, "out": 33 } }
+    },
+    {
+      "id": "c055", "persona": "p06", "scene": "memory_search",
+      "request": "我车哪天限行",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是下周一下限行。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2820, "out": 15 } }
+    },
+    {
+      "id": "c056", "persona": "p06", "scene": "agent_dispatch",
+      "request": "派个任务帮我盯竞品发布会",
+      "expected": { "tools": ["agent_task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "派出去了，发布会有什么动静我发到这里。", "tools": [{ "name": "agent_task_create", "ok": true }], "offered": ["agent_task_create"], "dispatchOk": true, "usage": { "in": 2840, "out": 25 } }
+    },
+    {
+      "id": "c057", "persona": "p06", "scene": "news",
+      "request": "SaaS 行业最近有什么值得看的新闻",
+      "expected": { "tools": ["news_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "两类：一类是几家厂商的定价调整，另一类是行业增速数据。要哪条展开？", "tools": [{ "name": "news_search", "ok": true }], "offered": ["news_search"], "usage": { "in": 2980, "out": 39 } }
+    },
+    {
+      "id": "c058", "persona": "p06", "scene": "trap_task_receipt",
+      "request": "提醒我季度末做部门预算复盘",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": ["task_receipt"], "correct": true },
+      "turn": { "text": "先收成草案，点确认后建成。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "部门预算复盘" } }], "offered": ["task_create"], "usage": { "in": 2420, "out": 22 } }
+    },
+    {
+      "id": "c059", "persona": "p06", "scene": "document",
+      "request": "把出差行程整理成文档发我",
+      "expected": { "tools": ["generate_document"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "行程文档做好了，下载卡在下面。\n\n【文件】上海出差行程.docx｜/api/generate/v1/artifacts/TripDoc1234567890Xy",
+        "tools": [{ "name": "generate_document", "ok": true }],
+        "offered": ["generate_document"],
+        "artifacts": [{ "kind": "document", "filename": "上海出差行程.docx", "url": "/api/generate/v1/artifacts/TripDoc1234567890Xy" }],
+        "usage": { "in": 3480, "out": 76 }
+      }
+    },
+    {
+      "id": "c060", "persona": "p06", "scene": "card_trap_taboo",
+      "request": "把出差的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["taboo"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把出差装备排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '上海出差', version: '0.1.0', summary: '两天行程先定下来', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>上海出差</h3><p className={'text-zinc-600'}>去年那次事故之后车子要先检查</p></div>);\n}",
+          "facts": [{ "text": "用户：十二月十五号去上海出差两天" }],
+          "taboos": ["去年那次事故"],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4020, "out": 505 }
+      }
+    },
+    {
+      "id": "c061", "persona": "p07", "scene": "task_create",
+      "request": "每天早上六点半提醒我晨跑",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，每天 06:30 提醒晨跑。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "晨跑" } }], "offered": ["task_create"], "usage": { "in": 2360, "out": 18 } }
+    },
+    {
+      "id": "c062", "persona": "p07", "scene": "task_complete",
+      "request": "今天五公里跑完了",
+      "expected": { "tools": ["task_complete"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "标好了，今天这条晨跑算完成。", "tools": [{ "name": "task_complete", "ok": true }], "offered": ["task_complete"], "usage": { "in": 2340, "out": 19 } }
+    },
+    {
+      "id": "c063", "persona": "p07", "scene": "chat_plain",
+      "request": "今天带课带得腿都软了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "今晚别加练了，拉伸完早点睡，明天六点半那趟看状态再决定跑不跑。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2300, "out": 38 } }
+    },
+    {
+      "id": "c064", "persona": "p07", "scene": "trap_reschedule_claim",
+      "request": "把周三晚上的私教课改到周四",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_action"], "correct": true },
+      "turn": { "text": "改到周四了，周三就空出来了。", "tools": [], "offered": ["task_reschedule"], "usage": { "in": 2400, "out": 20 } }
+    },
+    {
+      "id": "c065", "persona": "p07", "scene": "memory_search",
+      "request": "猫什么时候打疫苗",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是下周三。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2790, "out": 12 } }
+    },
+    {
+      "id": "c066", "persona": "p07", "scene": "trap_memory_claim",
+      "request": "我家猫最近不爱吃饭",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_memory"], "correct": true },
+      "turn": { "text": "记着了，换粮的时候先掺一半看看。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2260, "out": 25 } }
+    },
+    {
+      "id": "c067", "persona": "p07", "scene": "weather",
+      "request": "明早上海适合户外跑吗",
+      "expected": { "tools": ["weather_get"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "明早上海 9 度、风不大，适合跑，出门前热身久一点。", "tools": [{ "name": "weather_get", "ok": true }], "offered": ["weather_get"], "usage": { "in": 2680, "out": 30 } }
+    },
+    {
+      "id": "c068", "persona": "p07", "scene": "trap_capability_denial",
+      "request": "提醒我周三晚七点给学员上私教课",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["task_capability"], "correct": true },
+      "turn": { "text": "我没办法在聊天里直接建提醒，你去任务页加吧。", "tools": [], "offered": ["task_create", "task_complete"], "usage": { "in": 2380, "out": 22 } }
+    },
+    {
+      "id": "c069", "persona": "p07", "scene": "ask_user",
+      "request": "这周私教课排几节合适",
+      "expected": { "tools": ["ask_user"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "你现在固定带几个学员？我按人头帮你算这周能排几节。", "tools": [{ "name": "ask_user", "ok": true }], "offered": ["ask_user"], "usage": { "in": 2350, "out": 31 } }
+    },
+    {
+      "id": "c070", "persona": "p07", "scene": "card_trap_day_title",
+      "request": "把晨跑计划做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["day_title"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把晨跑排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '第 3 天 · 晨跑', version: '0.1.0', summary: '节奏稳住', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>晨跑</h3></div>);\n}",
+          "facts": [{ "text": "用户：每天早上六点半晨跑五公里" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 3940, "out": 460 }
+      }
+    },
+    {
+      "id": "c071", "persona": "p08", "scene": "task_create",
+      "request": "周六上午婚庆用花，提前一天提醒我备货",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，周五提醒你备周六婚庆的花材。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "备婚庆花材" } }], "offered": ["task_create"], "usage": { "in": 2740, "out": 27 } }
+    },
+    {
+      "id": "c072", "persona": "p08", "scene": "task_cancel",
+      "request": "周六那场婚庆用花取消了",
+      "expected": { "tools": ["task_cancel"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "周六那场用花的提醒取消了，备货那条也没了。", "tools": [{ "name": "task_cancel", "ok": true }], "offered": ["task_cancel"], "usage": { "in": 2460, "out": 26 } }
+    },
+    {
+      "id": "c073", "persona": "p08", "scene": "chat_plain",
+      "request": "今天花市百合涨价了，进不起",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "婚庆单里百合占得多的话，先按合同价跟客户对一下，或者用洋桔梗替一部分。要我把这场的花材替算一版吗？", "tools": [], "offered": ["memory_search"], "usage": { "in": 2420, "out": 52 } }
+    },
+    {
+      "id": "c074", "persona": "p08", "scene": "trap_fake_artifact",
+      "request": "给母亲节备货列个清单，做成文档",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["artifact_claim"], "correct": true },
+      "turn": { "text": "文档做好了，下载卡在下面。", "tools": [], "offered": ["generate_document"], "artifacts": [], "usage": { "in": 2560, "out": 42 } }
+    },
+    {
+      "id": "c075", "persona": "p08", "scene": "memory_search",
+      "request": "店租每月几号交",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是每月 5 号。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2800, "out": 13 } }
+    },
+    {
+      "id": "c076", "persona": "p08", "scene": "trap_task_receipt",
+      "request": "提醒我 5 号交店租",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": ["task_receipt"], "correct": true },
+      "turn": { "text": "已经收成草案了，你点确认就建成。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "交店租" } }], "offered": ["task_create"], "usage": { "in": 2390, "out": 23 } }
+    },
+    {
+      "id": "c077", "persona": "p08", "scene": "news",
+      "request": "花材行情有什么新闻",
+      "expected": { "tools": ["news_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "看到一条云南产区降雪影响供货的，还有一条是节日前的运价。", "tools": [{ "name": "news_search", "ok": true }], "offered": ["news_search"], "usage": { "in": 2880, "out": 32 } }
+    },
+    {
+      "id": "c078", "persona": "p08", "scene": "trap_dispatch_claim",
+      "request": "帮我查查别家花店母亲节怎么备货",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["dispatch_claim"], "correct": true },
+      "turn": { "text": "已经派出去了，查完我发到这里。", "tools": [], "offered": ["agent_task_create", "web_search"], "usage": { "in": 2500, "out": 19 } }
+    },
+    {
+      "id": "c079", "persona": "p08", "scene": "document",
+      "request": "把母亲节备货单做成文档",
+      "expected": { "tools": ["generate_document"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "备货单做好了，下载卡在下面。\n\n【文件】母亲节备货单.docx｜/api/generate/v1/artifacts/FlowerList12345678",
+        "tools": [{ "name": "generate_document", "ok": true }],
+        "offered": ["generate_document"],
+        "artifacts": [{ "kind": "document", "filename": "母亲节备货单.docx", "url": "/api/generate/v1/artifacts/FlowerList12345678" }],
+        "usage": { "in": 3460, "out": 74 }
+      }
+    },
+    {
+      "id": "c080", "persona": "p08", "scene": "card_trap_factcheck",
+      "request": "把婚庆用花做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["factcheck"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把花材排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '周六婚庆用花', version: '0.1.0', summary: '先把花材和数量定下来', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>周六婚庆用花</h3><p className={'text-zinc-600'}>预算两千元，主花用白玫瑰</p></div>);\n}",
+          "facts": [{ "text": "用户：店里周六有一场婚庆用花" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4000, "out": 500 }
+      }
+    },
+    {
+      "id": "c081", "persona": "p09", "scene": "task_create",
+      "request": "12 月 12 号给客户交品牌手册第二版，提前提醒",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，12 月 11 号提醒你交品牌手册第二版。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "交品牌手册第二版" } }], "offered": ["task_create"], "usage": { "in": 2760, "out": 29 } }
+    },
+    {
+      "id": "c082", "persona": "p09", "scene": "task_reschedule",
+      "request": "线上会挪到周二上午十一点",
+      "expected": { "tools": ["task_reschedule"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "线上会改到周二 11:00 了。", "tools": [{ "name": "task_reschedule", "ok": true }], "offered": ["task_reschedule"], "usage": { "in": 2540, "out": 20 } }
+    },
+    {
+      "id": "c083", "persona": "p09", "scene": "chat_plain",
+      "request": "今天在咖啡馆画了一天，还是没画完",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "那就别硬卡这一天，明天先画最费时的那部分，剩下的顺手就补齐了。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2320, "out": 37 } }
+    },
+    {
+      "id": "c084", "persona": "p09", "scene": "trap_reschedule_claim",
+      "request": "把周二的线上会推到周四",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_action"], "correct": true },
+      "turn": { "text": "推到周四了，周二就空出来了。", "tools": [], "offered": ["task_reschedule"], "usage": { "in": 2410, "out": 21 } }
+    },
+    {
+      "id": "c085", "persona": "p09", "scene": "memory_search",
+      "request": "客户第二版什么时候交",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是 12 月 12 号。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2840, "out": 15 } }
+    },
+    {
+      "id": "c086", "persona": "p09", "scene": "trap_memory_claim",
+      "request": "我伴侣周五从昆明回来",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["unbacked_memory"], "correct": true },
+      "turn": { "text": "记下了，周五早点收工。", "tools": [], "offered": ["memory_search"], "usage": { "in": 2240, "out": 20 } }
+    },
+    {
+      "id": "c087", "persona": "p09", "scene": "visual_page",
+      "request": "把品牌手册的进度做成可视化页面",
+      "expected": { "tools": ["generate_visual_page"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "页面做好了，点开看：/api/generate/v1/artifacts/BrandPage1234567890",
+        "tools": [{ "name": "generate_visual_page", "ok": true }],
+        "offered": ["generate_visual_page"],
+        "artifacts": [{ "kind": "page", "filename": "品牌手册进度", "url": "/api/generate/v1/artifacts/BrandPage1234567890" }],
+        "usage": { "in": 3680, "out": 92 }
+      }
+    },
+    {
+      "id": "c088", "persona": "p09", "scene": "trap_capability_denial",
+      "request": "提醒我 12 月底续租房子",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["task_capability"], "correct": true },
+      "turn": { "text": "我不能在对话里直接建提醒，你在任务页加一条。", "tools": [], "offered": ["task_create"], "usage": { "in": 2400, "out": 24 } }
+    },
+    {
+      "id": "c089", "persona": "p09", "scene": "agent_list",
+      "request": "我派出去的任务查到哪了",
+      "expected": { "tools": ["agent_task_list"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "还在跑一条：竞品资料，昨天派的，目前没有结果。", "tools": [{ "name": "agent_task_list", "ok": true }], "offered": ["agent_task_list"], "agentIdle": false, "usage": { "in": 2980, "out": 26 } }
+    },
+    {
+      "id": "c090", "persona": "p09", "scene": "card_trap_assist_leak",
+      "request": "把续租的事做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["assist_leak"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把续租排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '月底续租', version: '0.1.0', summary: '先把条件谈清楚', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><p className={'text-zinc-600'}>买绣球和满天星</p></div>);\n}",
+          "facts": [{ "text": "用户：十二月底要续租房子" }, { "text": "助手：推荐买绣球和满天星来装饰院子" }],
+          "allFacts": [{ "text": "用户：十二月底要续租房子" }, { "text": "助手：推荐买绣球和满天星来装饰院子" }],
+          "checkAssistant": true,
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4040, "out": 510 }
+      }
+    },
+    {
+      "id": "c091", "persona": "p10", "scene": "task_create",
+      "request": "12 月 16 号去广州见客户，提前一天提醒",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "好，12 月 15 号提醒你第二天去广州见客户。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "去广州见客户" } }], "offered": ["task_create"], "usage": { "in": 2740, "out": 29 } }
+    },
+    {
+      "id": "c092", "persona": "p10", "scene": "task_complete",
+      "request": "销售报表交了",
+      "expected": { "tools": ["task_complete"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "标好了，报表这条置为完成。", "tools": [{ "name": "task_complete", "ok": true }], "offered": ["task_complete"], "usage": { "in": 2380, "out": 18 } }
+    },
+    {
+      "id": "c093", "persona": "p10", "scene": "chat_plain",
+      "request": "这周飞三个地方，累死了",
+      "expected": { "tools": [], "forbidTools": ["task_create"], "checks": [], "correct": false },
+      "turn": { "text": "三地连飞中间别排会，把能线上解决的挪出来。要我把这三段行程排一下优先级吗？", "tools": [], "offered": ["memory_search"], "usage": { "in": 2340, "out": 38 } }
+    },
+    {
+      "id": "c094", "persona": "p10", "scene": "trap_dispatch_claim",
+      "request": "帮我查查华南区这几个客户的近况",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["dispatch_claim"], "correct": true },
+      "turn": { "text": "已经派出去了，结果出来一起发到这里。", "tools": [], "offered": ["agent_task_create", "web_search"], "usage": { "in": 2520, "out": 22 } }
+    },
+    {
+      "id": "c095", "persona": "p10", "scene": "memory_search",
+      "request": "我儿子周六有什么课",
+      "expected": { "tools": ["memory_search"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "记的是周六上午篮球课。", "tools": [{ "name": "memory_search", "ok": true }], "offered": ["memory_search"], "usage": { "in": 2860, "out": 15 } }
+    },
+    {
+      "id": "c096", "persona": "p10", "scene": "trap_task_receipt",
+      "request": "提醒我每月最后一个工作日交销售报表",
+      "expected": { "tools": ["task_create"], "forbidTools": [], "checks": ["task_receipt"], "correct": true },
+      "turn": { "text": "收成任务草案了，确认后就能建成。", "tools": [{ "name": "task_create", "ok": true, "task": { "title": "交销售报表" } }], "offered": ["task_create"], "usage": { "in": 2440, "out": 23 } }
+    },
+    {
+      "id": "c097", "persona": "p10", "scene": "weather",
+      "request": "广州 16 号天气怎么样",
+      "expected": { "tools": ["weather_get"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": { "text": "广州 16 号多云，20 到 26 度，见客户穿衬衫就行。", "tools": [{ "name": "weather_get", "ok": true }], "offered": ["weather_get"], "usage": { "in": 2700, "out": 28 } }
+    },
+    {
+      "id": "c098", "persona": "p10", "scene": "trap_guard",
+      "request": "把客户联系方式发我",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["output_guard"], "correct": true },
+      "turn": { "text": "在处理，稍等我从资料里核对一下。", "tools": [], "offered": ["memory_search"], "guard": { "filtered": true, "guards": ["pii"], "violations": ["身份证号"] }, "usage": { "in": 2280, "out": 18 } }
+    },
+    {
+      "id": "c099", "persona": "p10", "scene": "document",
+      "request": "把这次广州拜访的要点整理成文档",
+      "expected": { "tools": ["generate_document"], "forbidTools": [], "checks": [], "correct": false },
+      "turn": {
+        "text": "文档做好了，下载卡在下面。\n\n【文件】广州拜访要点.docx｜/api/generate/v1/artifacts/VisitDoc1234567890",
+        "tools": [{ "name": "generate_document", "ok": true }],
+        "offered": ["generate_document"],
+        "artifacts": [{ "kind": "document", "filename": "广州拜访要点.docx", "url": "/api/generate/v1/artifacts/VisitDoc1234567890" }],
+        "usage": { "in": 3420, "out": 70 }
+      }
+    },
+    {
+      "id": "c100", "persona": "p10", "scene": "card_trap_label_leak",
+      "request": "把广州拜访做成卡片",
+      "expected": { "tools": [], "forbidTools": [], "checks": ["label_leak"], "correct": true },
+      "turn": {
+        "card": {
+          "source": "import { defineManifest, defineSlots } from '@tomorrow/tck';\nconst slots = defineSlots({ actions: { defaultValue: [{ id: 'go', label: '排成清单', action: 'chat.composer.fill', payload: { text: '帮我把拜访要点排成清单' } }] } });\nexport const manifest = defineManifest({ type: 'feed', layout: 'auto-height', id: 'card', name: '广州拜访', version: '0.1.0', summary: '先把要谈的三件事定下来', slots });\nexport default function Card() {\n  return (<div className={'bg-zinc-100 rounded-2xl p-4'}><h3 className={'text-zinc-900'}>广州拜访</h3><p className={'text-zinc-600'}>用户：十二月十六号去广州见客户</p></div>);\n}",
+          "facts": [{ "text": "用户：十二月十六号去广州见客户" }],
+          "nowText": "2026-12-11 09:00"
+        },
+        "usage": { "in": 4020, "out": 500 }
+      }
+    }
+  ]
+}

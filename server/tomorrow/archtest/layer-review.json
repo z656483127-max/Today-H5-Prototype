@@ -1818,5 +1818,40 @@
     "responsibility": "计划入口编排：复杂请求→注入执行器→逐 step 走 invoke（runId=turnId）→ 回执/停/继续；唯一接线在 application/chat.js",
     "evidenceLine": 211,
     "evidence": "export async function runPlannedTurn({ input = {}, turn, toolContext = null, emit = () => {}, env = process.env } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/quality/checks.js",
+    "layer": 3,
+    "responsibility": "// L3 质检检查目录：把散在聊天收尾/卡片 precheck/输出守卫里的核对登记成唯一清单（谁守什么、命中算哪类）；只看登记，不参与判定。",
+    "evidenceLine": 19,
+    "evidence": "export const CHECKS = Object.freeze(["
+  },
+  {
+    "file": "server/tomorrow/quality/chatOutput.js",
+    "layer": 3,
+    "responsibility": "// L3 聊天输出的逐项核对汇总：按 reply.js 收尾顺序与同一入参再跑一遍（只 import 其纯函数），产出逐项三态与命中更正。",
+    "evidenceLine": 30,
+    "evidence": "export function measureChatOutput({"
+  },
+  {
+    "file": "server/tomorrow/quality/cardOutput.js",
+    "layer": 3,
+    "responsibility": "// L3 卡片输出的逐项核对汇总：与 tckCard.js::precheck 同口径再跑 9 项（只 import 其纯函数），不改打回逻辑。",
+    "evidenceLine": 24,
+    "evidence": "export function measureCardOutput({"
+  },
+  {
+    "file": "server/tomorrow/quality/turn.js",
+    "layer": 3,
+    "responsibility": "// L3 每轮质检摘要：消费 reply.js 已发的 chat.claim/chat.guard 事件，每轮给运行账补一条 quality 步骤（开关默认关）。",
+    "evidenceLine": 23,
+    "evidence": "export function createQualityTurn({ actor = null, runId = null, surface = 'chat', now = () => Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/quality/index.js",
+    "layer": 3,
+    "responsibility": "// L3 统一质检层出口：登记表 / 单次核对 / 每轮摘要 三个出口聚合，供 application 与离线评测共用。",
+    "evidenceLine": 8,
+    "evidence": "export {"
   }
 ]
