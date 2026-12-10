@@ -122,3 +122,36 @@ test('聊天主链接线：开关开时 beginChat 给 toolContext 注入 invokeT
   const purge = fs.readFileSync(new URL('./application/ownerPurge.js', import.meta.url), 'utf8');
   assert.match(purge, /capability-usage\.json/);
 });
+
+test('后台任务：开关开时搜索/读网页/查记忆按工具名包进统一入口（主体 agent、参数校验、用量入账）；关 = 不包', async () => {
+  const { runtimeAgentTools } = await import('./application/agentTasks.js');
+  assert.equal(runtimeAgentTools({ actor: 'own-1', env: {} }), null, '开关关：不包');
+  const recs = []; const usage = { count: () => 0, record: (r) => recs.push(r) };
+  const runners = { web_search: async ({ query }) => ({ ok: true, results: [{ url: 'https://a.com', title: query }] }), web_fetch: async () => ({ ok: false, message: '打不开' }) };
+  const tools = runtimeAgentTools({ actor: 'own-1', env: { TOMORROW_RUNTIME_V1: '1' }, usage, runners });
+  assert.deepEqual(Object.keys(tools).sort(), ['web_fetch', 'web_search']);
+  const r = await tools.web_search({ query: '杭州亲子' }, { signal: AbortSignal.timeout(2000) });
+  assert.equal(r.ok, true); assert.equal(r.results[0].title, '杭州亲子', '执行器结果原样带回（执行器拿到的仍是原参数）');
+  const f = await tools.web_fetch({ url: 'https://a.com' }, {});
+  assert.deepEqual([f.ok, f.code, f.message], [false, 'capability.failed', '打不开'], '失败原因原样保留、补统一 code');
+  assert.equal((await tools.web_search({}, {})).code, 'capability.invalid_args', '缺 query 不执行');
+  assert.deepEqual(recs.map((x) => [x.name, x.ok]), [['web_search', true], ['web_fetch', false]]);
+});
+
+test('全家桶记账：开关开才记（联网工具轮次 / Files API / OCR 页数），关 = 不写', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { recordSuiteUse, createCapUsage } = await import('./runtime/capUsage.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'suite-')) };
+  assert.equal(recordSuiteUse({ actor: 'own-1', name: 'ds_ocr', units: 3, env }), false);
+  const on = { ...env, TOMORROW_RUNTIME_V1: '1' };
+  assert.equal(recordSuiteUse({ actor: 'own-1', name: 'ds_ocr', units: 3, env: on }), true);
+  recordSuiteUse({ actor: 'own-1', name: 'ds_files', ok: false, env: on });
+  const rows = createCapUsage({ env }).rows({ actor: 'own-1' });
+  assert.deepEqual(rows.map((r) => [r.name, r.n, r.fail, r.units]).sort(), [['ds_files', 1, 1, 1], ['ds_ocr', 1, 0, 3]]);
+  const src = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.match(src('./application/chat.js'), /data\.suite === true\) recordSuiteUse\(\{ actor: input\.actor, name: 'ds_web_tools'/);
+  for (const p of ['./application/chatFiles.js', './application/memoryFiles.js']) {
+    assert.match(src(p), /recordSuiteUse\(\{ actor, name: 'ds_files', ok: officialOk, env \}\)/, p);
+    assert.match(src(p), /name: 'ds_ocr', units: Number\(parsed\.billingPages \|\| parsed\.pages\) \|\| 1/, p);
+  }
+});

@@ -14,7 +14,8 @@ import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
 import { uploadFile, filesEnabled, purposeForFile, fileKind } from '../memory/dsFiles.js';
 import { getMemoryFile } from './memoryFiles.js';
-import { parseUpload } from './uploadParse.js'; // 本地解析 + 图片/扫描件 OCR 兜底（DSH OCR 分支）
+import { parseUpload } from './uploadParse.js';
+import { recordSuiteUse } from '../runtime/capUsage.js'; // 底座第一期：全家桶记能力用量（Files API / OCR 页数）
 
 export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated
 export const CHAT_FILE_PROMPT_CHARS = 20000; // 这一轮发给模型的一份文件最多带这么多字
@@ -113,6 +114,8 @@ export async function addChatFile(actor, { name, mime, base64, text } = {}, { en
   }
   const full = String(parsed.text || '').trim();
   const officialOk = !!(official && official.ok);
+  if (official) recordSuiteUse({ actor, name: 'ds_files', ok: officialOk, env });
+  if (parsed && parsed.ok && parsed.ocr) recordSuiteUse({ actor, name: 'ds_ocr', units: Number(parsed.billingPages || parsed.pages) || 1, ok: true, env });
   if (full.length < 2 && !officialOk) return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');
   const at = new Date(nowMs).toISOString();
   const rec = { actor, fileId: 'cf-' + randomUUID(), name: n, format: parsed.format || FORMAT_OF_KIND[fileKind({ mime, name: n })] || 'txt', mime: parsed.mime || null,

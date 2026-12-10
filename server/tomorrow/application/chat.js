@@ -3,7 +3,7 @@ import { BillingDispatchError, createProviderDispatch } from '../billing/provide
 import { openChatTurn } from '../chat/turn.js';
 import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
-import { createCapUsage } from '../runtime/capUsage.js';
+import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
@@ -56,7 +56,12 @@ export function beginChat(input, toolContext = null) {
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
   if (!turn.noMemory) observeUserTurn(input, turn); // 「这次聊天不记」：不进事件层（候选/情景都从那里派生）
-  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, emit, toolContext, input.thinking) };
+  // 全家桶联网工具轮次不经 invoke（DeepSeek 服务端执行）：按 tool.result（suite:true）记一笔能力用量
+  const meter = (emit) => (event, data) => {
+    if (event === 'tool.result' && data && data.suite === true) recordSuiteUse({ actor: input.actor, name: 'ds_web_tools', ok: data.ok !== false });
+    return emit(event, data);
+  };
+  return { ok: true, run: (emit) => runChat(turn, input.noTools, input.signal, meter(emit), toolContext, input.thinking) };
 }
 
 async function admitMemory(turn, signal, emit) {

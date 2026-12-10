@@ -4,7 +4,7 @@
 // 漏登记有测试守着（runtime-registry.test.mjs：lib/tools.js 与后台执行者工具里出现的名字必须都在这里）。
 // 定义由入口层（L5）注入：本层不跨级 import lib/tools 与 agentTasks（五层闸门：L4 只依赖 L3）。
 import { createRegistry } from './registry.js';
-import { toolDefinitions, runChatTool } from '../chat/toolDefs.js';
+import { toolDefinitions, runChatTool, agentToolRunners } from '../chat/toolDefs.js';
 
 // 风险口径：read 只读；self_write 只写他自己的数据（任务/记忆/文件/后台任务）；external 对外发出（发消息、付款，目前没有）
 const META = {
@@ -70,4 +70,4 @@ export function buildCatalog({ chatTools = [], skillTools = [], executorTools = 
 // 运行时用：进程内建一次的完整注册表 + 聊天工具执行器（定义来自 L2 chat/toolDefs）
 let defaultCatalog = null;
 export function defaultCatalogOnce() { return (defaultCatalog ||= buildCatalog(toolDefinitions())); }
-export { runChatTool };
+export { runChatTool, agentToolRunners };

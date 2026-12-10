@@ -943,7 +943,7 @@
     "server/tomorrow/rules-refs.test.mjs": "2a0abf1d2afc0dffdaeac972f865d033277c3e49c77467e05780c754ea0033db",
     "server/tomorrow/runService.test.mjs": "881bca10d0f786d86c2b70ce2e85fcf6f3f9d673d8d38a1276f3e89af2f594f5",
     "server/tomorrow/runStream.test.mjs": "1331962be8aeb64593cb771a7dadb8f2c14c057f9890989091702b7485707f91",
-    "server/tomorrow/runtime-registry.test.mjs": "e28a061771a0ed110584b2667465f1fa9741f962abb1d70d9fd7b0335cad7e11",
+    "server/tomorrow/runtime-registry.test.mjs": "e963dc7079d094e06165c7e2cafaf6a1c22841316ab20ca2fc28fcbe8a4d97d7",
     "server/tomorrow/salience.test.mjs": "d28e33cbd55fff75e3952fa28b723d2e06a8e3eeaf6476fcb0b19ffa15675c18",
     "server/tomorrow/sceneContext.test.mjs": "4da9de0cd91a19f59dae6f418bd8ddf2350b6e77a3f9cdefbf74328b6342c93a",
     "server/tomorrow/server-entry-ticks.test.mjs": "b3e64769ef1ceccdbe45d256998fa5dd19aa676077741734cf86409d7203fc59",
@@ -995,7 +995,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 3989,
+  "cases": 3991,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

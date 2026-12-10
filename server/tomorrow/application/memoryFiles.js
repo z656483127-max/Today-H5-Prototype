@@ -16,7 +16,8 @@ import { createMemoryStore } from '../memory.js';
 import { extractFileChunks, extractFileDocument, defaultFileRequest } from '../memory/fileReader.js';
 import { parseFileToText, decodeBase64 } from '../memory/fileParse.js';
 import { uploadFile, filesEnabled, purposeForFile, fileKind } from '../memory/dsFiles.js';
-import { parseUpload } from './uploadParse.js'; // 本地解析 + 图片/扫描件 OCR 兜底（DSH OCR 分支）
+import { parseUpload } from './uploadParse.js';
+import { recordSuiteUse } from '../runtime/capUsage.js'; // 底座第一期：全家桶记能力用量（Files API / OCR 页数）
 import { addPending, listPending, removePending } from '../extractStore.js';
 // 调度内核：读文件是 memory.file 作业（记忆车道，与本人的记忆维护串行），开关 TOMORROW_MEMORY_FILES / 超时 / 审计
 import { runJob } from '../kernel/scheduler.js';
@@ -228,6 +229,8 @@ export async function addMemoryFileBinary(actor, { name, mime, base64 } = {}, { 
   catch { parsed = { ok: false, code: 'parse_failed', message: '文件解析失败（文件可能损坏或格式不标准）' }; }
   const textOk = !!(parsed && parsed.ok && String(parsed.text || '').trim().length >= 2);
   const officialOk = !!(official && official.ok);
+  if (official) recordSuiteUse({ actor, name: 'ds_files', ok: officialOk, env });
+  if (parsed && parsed.ok && parsed.ocr) recordSuiteUse({ actor, name: 'ds_ocr', units: Number(parsed.billingPages || parsed.pages) || 1, ok: true, env });
   if (!textOk && !officialOk) {
     if (parsed && parsed.ok === false) return parsed;
     return fail('no_text', '文件里没有可读文字（可能是扫描件/图片，或字体不支持提取）');

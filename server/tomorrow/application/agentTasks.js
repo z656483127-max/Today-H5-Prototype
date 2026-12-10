@@ -8,6 +8,9 @@
 import { runJob } from '../kernel/scheduler.js';
 import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, trimCheckpoint } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
+import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
+import { defaultCatalogOnce, agentToolRunners } from '../runtime/catalog.js';
+import { createCapUsage } from '../runtime/capUsage.js';
 import { createMessageStore } from '../messageStore.js';
 import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
 import { readAgentTaskBudget } from '../budget/agentTaskBudget.js';
@@ -43,6 +46,17 @@ export function questionText(task) {
   return ['后台任务「' + task.name + '」需要你定一下：', q.text, ...(q.options && q.options.length ? ['（可以选：' + q.options.join(' / ') + '）'] : []), '直接回我就行，我转给它接着做。'].join('\n');
 }
 
+// 底座第一期（TOMORROW_RUNTIME_V1=1）：后台执行者的工具（搜索/读网页/查记忆）也走统一入口——同一套开关/参数/每日上限/超时/记账/留痕；
+// 入口按工具名包一层，执行器仍是原来的默认实现；关 = 原样。测试/测评注入了 tools 时不包。
+export function runtimeAgentTools({ actor, env = process.env, usage = null, emit = null, runners = null } = {}) {
+  if (!runtimeV1Enabled(env)) return null;
+  const impl = runners || agentToolRunners({ actor, env });
+  const capUsage = usage || createCapUsage({ env });
+  return Object.fromEntries(Object.keys(impl).map((name) => [name, (args, { signal } = {}) => invoke(defaultCatalogOnce(), name, args, {
+    actor, surface: 'agent', signal, env, usage: capUsage, ...(emit ? { emit } : {}), runners: { [name]: (a, c) => impl[name](a, { signal: c.signal }) },
+  })]));
+}
+
 export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {
   const deliver = (actor, taskId) => {
     const got = store.get({ actor, taskId });
@@ -69,7 +83,8 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     controllers.set(ctlKey(actor, taskId), stop);
     const onPhase = (phase) => { if (phase === 'running' && !resume) store.transition({ actor, taskId, to: 'running' }); };
     try {
-      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps });
+      const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env });
+      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps, ...(wrapped ? { tools: wrapped } : {}) });
       const timedOut = signal.aborted && !stop.signal.aborted;
       if (!timedOut && out.status === 'pending_user_answer') {
         // 停下来等他回答：存执行现场，把问题发到原对话；这次作业到此结束（不占车道等人）

@@ -1522,7 +1522,7 @@
     "file": "server/tomorrow/application/agentTasks.js",
     "layer": 4,
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
-    "evidenceLine": 46,
+    "evidenceLine": 60,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {"
   },
   {
@@ -1620,14 +1620,14 @@
     "file": "server/tomorrow/application/chatFiles.js",
     "layer": 4,
     "responsibility": "对话附件：上传 PDF/Word/纯文本/图片→官方 Files API（优先，拿 file_id 供对话 document 引用）或本地 fileParse 解析（回退）→存 7 天副本回 fileId；发消息带 fileId→真实模型按引用读文件、对话记录只存「〔附件：…〕」一行；同对话 24 小时内接着问也给模型看",
-    "evidenceLine": 19,
+    "evidenceLine": 20,
     "evidence": "export const CHAT_FILE_MAX_CHARS = 60000; // 存下来的文字上限（约 30 页）；更长的如实标 truncated"
   },
   {
     "file": "server/tomorrow/application/memoryFiles.js",
     "layer": 4,
     "responsibility": "文件读进记忆：上传文本/附件（base64→官方 Files API 拿 file_id，失败回退本地解析/图片 OCR）落记录→memory.file 作业按 file_id 引用读（或本地文本分段抽取）→写明的直写（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目",
-    "evidenceLine": 24,
+    "evidenceLine": 25,
     "evidence": "export const FILE_SOURCE_PREFIX = '文件 · ';"
   },
   {

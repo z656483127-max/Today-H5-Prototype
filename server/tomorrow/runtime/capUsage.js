@@ -37,3 +37,12 @@ export function createCapUsage({ env = process.env } = {}) {
     },
   };
 }
+
+/**
+ * 全家桶（不经 invoke 执行的外部能力：官方联网工具轮次 / Files API / OCR）只记账：
+ * 开关 TOMORROW_RUNTIME_V1=1 才记（与统一入口同开关），失败不抛。name 用注册表里的 ds_web_tools / ds_files / ds_ocr。
+ */
+export function recordSuiteUse({ actor, name, units = 1, ok = true, env = process.env, now = Date.now() } = {}) {
+  if (env.TOMORROW_RUNTIME_V1 !== '1' || !actor || !name) return false;
+  try { createCapUsage({ env }).record({ actor, name, day: new Date(now).toISOString().slice(0, 10), units, costYuan: 0, ok }); return true; } catch { return false; }
+}
