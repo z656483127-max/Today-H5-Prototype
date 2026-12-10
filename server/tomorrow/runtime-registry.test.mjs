@@ -155,3 +155,39 @@ test('全家桶记账：开关开才记（联网工具轮次 / Files API / OCR �
     assert.match(src(p), /name: 'ds_ocr', units: Number\(parsed\.billingPages \|\| parsed\.pages\) \|\| 1/, p);
   }
 });
+
+test('第二期运行账：统一入口每一步进账（runId=turnId / taskId），按 runId 能看逐步明细；管理员读口；不存参数原文', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { createRunLedger, traceEmit } = await import('./runtime/runLedger.js');
+  const { runtimeAgentTools } = await import('./application/agentTasks.js');
+  const { adminRuns } = await import('./application/runTrace.js');
+  const { GET } = await import('../../app/api/admin/runs/route.js');
+  const env = { STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'runl-')), TOMORROW_RUNTIME_V1: '1' };
+  const ledger = createRunLedger({ env });
+  const tools = runtimeAgentTools({ actor: 'own-1', env, runId: 'task-1', ledger, usage: { count: () => 0, record: () => {} },
+    runners: { web_search: async () => ({ ok: true, results: [] }), web_fetch: async () => ({ ok: false, message: '打不开' }) } });
+  await tools.web_search({ query: '我家住址是西湖区某某路' }, {}); await tools.web_fetch({ url: 'https://a.com' }, {});
+  const run = ledger.get({ actor: 'own-1', runId: 'task-1' });
+  assert.deepEqual(run.steps.map((s) => [s.n, s.name, s.ok, s.code]), [[1, 'web_search', true, null], [2, 'web_fetch', false, 'capability.failed']]);
+  assert.deepEqual([run.surface, run.ok, run.fail], ['agent', 1, 1]);
+  assert.doesNotMatch(JSON.stringify(run), /西湖区/, '不存参数原文');
+  const seen = []; traceEmit({ actor: 'own-1', runId: 'turn-9', surface: 'chat', ledger, emit: (e) => seen.push(e) })('capability.invoked', { name: 'task_create', ok: true, ms: 5 });
+  assert.deepEqual(seen, ['capability.invoked'], '原 emit 照常调用');
+  assert.equal(ledger.list({ actor: 'own-1' }).length, 2);
+  assert.equal(adminRuns({ runId: 'x', env }).code, 'runs.invalid_input');
+  assert.equal(adminRuns({ ownerId: 'own-1', runId: 'nope', env }).code, 'runs.not_found');
+  const denied = await GET(new Request('http://x/api/admin/runs'), {}, { requireAdmin: () => ({ ok: false, status: 401, code: 'admin.unauthorized', error: 'no' }) });
+  assert.equal(denied.status, 401);
+  const ok = await GET(new Request('http://x/api/admin/runs?owner=own-1&run=task-1'), {}, { requireAdmin: () => ({ ok: true }), adminRuns: (q) => adminRuns({ ...q, env }) });
+  assert.equal((await ok.json()).run.steps.length, 2);
+  const chat = fs.readFileSync(new URL('./application/chat.js', import.meta.url), 'utf8');
+  assert.match(chat, /toolContext = withRuntime\(input, toolContext, \{ runId: turn\.turnId \}\)/);
+});
+
+test('超时口径：统一入口的超时必须长于执行器自己的超时（外层只兜底，不提前掐断）', async () => {
+  const reg = buildCatalog(DEFS());
+  const { WEB_FETCH_LIMITS } = await import('./capabilities/web-fetch/index.js');
+  assert.ok(reg.get('web_search').timeoutMs > 60000, '搜索内层 60s');
+  assert.ok(reg.get('web_fetch').timeoutMs > WEB_FETCH_LIMITS.TIMEOUT_MS);
+  assert.ok(reg.get('weather_get').timeoutMs > 8000 && reg.get('news_search').timeoutMs > 6000);
+});

@@ -6,25 +6,26 @@
 import { createRegistry } from './registry.js';
 import { toolDefinitions, runChatTool, agentToolRunners } from '../chat/toolDefs.js';
 
+// 超时口径：统一入口的超时是外层保险，必须比执行器自己的超时更长（12-10 实测：web_search 内层 60s、外层曾设 20s → 2 次被提前掐断）。
 // 风险口径：read 只读；self_write 只写他自己的数据（任务/记忆/文件/后台任务）；external 对外发出（发消息、付款，目前没有）
 const META = {
-  weather_get: { risk: 'read', timeoutMs: 15000 },
-  news_search: { risk: 'read', timeoutMs: 15000 },
-  memory_search: { risk: 'read', timeoutMs: 10000, surfaces: ['chat', 'agent'] },
+  weather_get: { risk: 'read', timeoutMs: 30000 },
+  news_search: { risk: 'read', timeoutMs: 30000 },
+  memory_search: { risk: 'read', timeoutMs: 15000, surfaces: ['chat', 'agent'] },
   ask_user: { risk: 'read', timeoutMs: 5000, surfaces: ['chat', 'agent'] },
   task_create: { risk: 'self_write', timeoutMs: 10000 },
   task_complete: { risk: 'self_write', timeoutMs: 10000 },
   task_cancel: { risk: 'self_write', timeoutMs: 10000 },
   task_reschedule: { risk: 'self_write', timeoutMs: 10000 },
-  generate_document: { risk: 'self_write', timeoutMs: 60000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
-  generate_visual_page: { risk: 'self_write', timeoutMs: 60000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
+  generate_document: { risk: 'self_write', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
+  generate_visual_page: { risk: 'self_write', timeoutMs: 120000, cost: { unit: 'call', price: 0, dailyCap: 30 } },
   agent_task_create: { risk: 'self_write', timeoutMs: 10000, cost: { unit: 'call', price: 0, dailyCap: 20 } },
   agent_task_list: { risk: 'read', timeoutMs: 5000 },
   agent_task_message: { risk: 'self_write', timeoutMs: 5000 },
   agent_task_stop: { risk: 'self_write', timeoutMs: 5000 },
   // 后台执行者
-  web_search: { risk: 'read', timeoutMs: 20000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
-  web_fetch: { risk: 'read', timeoutMs: 20000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
+  web_search: { risk: 'read', timeoutMs: 65000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
+  web_fetch: { risk: 'read', timeoutMs: 30000, surfaces: ['agent'], cost: { unit: 'call', price: 0, dailyCap: 200 }, flag: null },
   finish: { risk: 'read', timeoutMs: 5000, surfaces: ['agent'] },
 };
 // 不走工具调用、但同样是花钱的外部能力：只登记用于计费与留痕（kind=suite/internal，不进模型工具列表）

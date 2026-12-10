@@ -4,6 +4,7 @@ import { openChatTurn } from '../chat/turn.js';
 import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, runChatTool } from '../runtime/catalog.js';
 import { createCapUsage, recordSuiteUse } from '../runtime/capUsage.js';
+import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
 import { prepareOwnerReply } from '../chat/context.js';
 import { storeCompletedTurnMemory } from '../chat/admission.js';
 import { qaCardV2Enabled } from '../askStore.js';
@@ -40,21 +41,24 @@ function observeUserTurn(input, turn) {
 }
 
 // 底座第一期（TOMORROW_RUNTIME_V1=1）：聊天工具改走统一入口——开关/参数/确认/每日上限/超时/记账/留痕在注册表统一做；关 = 旧路径
-export function withRuntime(input, toolContext, { env = process.env, usage = null } = {}) {
+export function withRuntime(input, toolContext, { env = process.env, usage = null, ledger = null, runId = null } = {}) {
   if (!runtimeV1Enabled(env) || !toolContext) return toolContext;
   const ctx = { ...toolContext };
   const capUsage = usage || createCapUsage({ env });
+  const runLedger = ledger || createRunLedger({ env });
+  let step = 0;
   ctx.invokeTool = (name, args, { emit } = {}) => invoke(defaultCatalogOnce(), name, args, {
-    actor: input.actor, surface: 'chat', signal: input.signal, env, usage: capUsage, emit,
+    actor: input.actor, surface: 'chat', signal: input.signal, env, usage: capUsage, runId, step: ++step,
+    emit: traceEmit({ actor: input.actor, runId, surface: 'chat', ledger: runLedger, emit }), // 第二期：每一步进运行账（runId=本轮 turnId）
     runners: { [name]: (a) => runChatTool(name, a, ctx) },
   });
   return ctx;
 }
 
 export function beginChat(input, toolContext = null) {
-  toolContext = withRuntime(input, toolContext);
   const turn = openChatTurn(input);
   if (!turn.ok) return turn;
+  toolContext = withRuntime(input, toolContext, { runId: turn.turnId });
   if (!turn.noMemory) observeUserTurn(input, turn); // 「这次聊天不记」：不进事件层（候选/情景都从那里派生）
   // 全家桶联网工具轮次不经 invoke（DeepSeek 服务端执行）：按 tool.result（suite:true）记一笔能力用量
   const meter = (emit) => (event, data) => {

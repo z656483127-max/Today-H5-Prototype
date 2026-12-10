@@ -44,6 +44,7 @@ const jsonDomains = [
  ['chat-files','TOMORROW_CHAT_FILES_PATH','chat-files.json'], // 对话附件副本（解析出的文字，7 天），cc 2026-12-10
  ['timing-feedback','TOMORROW_TIMING_FEEDBACK_PATH','timing-feedback.json'], // 提醒时机反馈（Today wasTimingRight），cc 2026-12-09
  ['capability-usage','TOMORROW_CAP_USAGE_PATH','capability-usage.json'], // 能力用量账（底座第一期），cc 2026-12-10
+ ['run-ledger','TOMORROW_RUN_LEDGER_PATH','run-ledger.json'], // 运行账（底座第二期），cc 2026-12-10
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');

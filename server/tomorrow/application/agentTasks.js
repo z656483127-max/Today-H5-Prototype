@@ -11,6 +11,7 @@ import { runAgentTask } from '../agentTasks/executor.js';
 import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, agentToolRunners } from '../runtime/catalog.js';
 import { createCapUsage } from '../runtime/capUsage.js';
+import { createRunLedger, traceEmit } from '../runtime/runLedger.js';
 import { createMessageStore } from '../messageStore.js';
 import { checkReport, appendVerifierLog } from '../readModels/verifier.js';
 import { readAgentTaskBudget } from '../budget/agentTaskBudget.js';
@@ -48,12 +49,15 @@ export function questionText(task) {
 
 // 底座第一期（TOMORROW_RUNTIME_V1=1）：后台执行者的工具（搜索/读网页/查记忆）也走统一入口——同一套开关/参数/每日上限/超时/记账/留痕；
 // 入口按工具名包一层，执行器仍是原来的默认实现；关 = 原样。测试/测评注入了 tools 时不包。
-export function runtimeAgentTools({ actor, env = process.env, usage = null, emit = null, runners = null } = {}) {
+export function runtimeAgentTools({ actor, env = process.env, usage = null, emit = null, runners = null, runId = null, ledger = null } = {}) {
   if (!runtimeV1Enabled(env)) return null;
   const impl = runners || agentToolRunners({ actor, env });
   const capUsage = usage || createCapUsage({ env });
+  const runLedger = ledger || createRunLedger({ env });
+  let step = 0;
+  const traced = traceEmit({ actor, runId, surface: 'agent', ledger: runLedger, emit }); // 第二期：每一步进运行账（runId=taskId）
   return Object.fromEntries(Object.keys(impl).map((name) => [name, (args, { signal } = {}) => invoke(defaultCatalogOnce(), name, args, {
-    actor, surface: 'agent', signal, env, usage: capUsage, ...(emit ? { emit } : {}), runners: { [name]: (a, c) => impl[name](a, { signal: c.signal }) },
+    actor, surface: 'agent', signal, env, usage: capUsage, runId, step: ++step, emit: traced, runners: { [name]: (a, c) => impl[name](a, { signal: c.signal }) },
   })]));
 }
 
@@ -83,7 +87,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     controllers.set(ctlKey(actor, taskId), stop);
     const onPhase = (phase) => { if (phase === 'running' && !resume) store.transition({ actor, taskId, to: 'running' }); };
     try {
-      const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env });
+      const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env, runId: taskId });
       const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps, ...(wrapped ? { tools: wrapped } : {}) });
       const timedOut = signal.aborted && !stop.signal.aborted;
       if (!timedOut && out.status === 'pending_user_answer') {

@@ -1522,7 +1522,7 @@
     "file": "server/tomorrow/application/agentTasks.js",
     "layer": 4,
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
-    "evidenceLine": 60,
+    "evidenceLine": 64,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {"
   },
   {
@@ -1732,7 +1732,7 @@
     "file": "server/tomorrow/runtime/catalog.js",
     "layer": 3,
     "responsibility": "现有能力登记：由入口层注入 lib/tools 三组工具、技能、后台执行者工具定义（本层不跨级 import），加全家桶，补统一的风险/确认/计费/超时/开关/主体",
-    "evidenceLine": 54,
+    "evidenceLine": 55,
     "evidence": "export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {"
   },
   {
@@ -1748,5 +1748,19 @@
     "responsibility": "工具定义与执行器出口：把 lib/tools、lib/skills、后台执行者工具定义与 executeTool 转交给 L3 注册表（只转交不加逻辑）",
     "evidenceLine": 7,
     "evidence": "export function toolDefinitions() {"
+  },
+  {
+    "file": "server/tomorrow/runtime/runLedger.js",
+    "layer": 3,
+    "responsibility": "运行账：一次聊天/后台任务每一步能力调用的成败/原因/耗时/单位/费用（不存参数与正文），每人 200 次、7 天，注销清除",
+    "evidenceLine": 22,
+    "evidence": "export function createRunLedger({ env = process.env, now = () => Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/runTrace.js",
+    "layer": 4,
+    "responsibility": "运行追踪读口：管理员按账号列最近运行、按 runId 看逐步明细（只读）",
+    "evidenceLine": 5,
+    "evidence": "export function adminRuns({ ownerId = null, runId = null, limit = 50, env = process.env } = {}) {"
   }
 ]

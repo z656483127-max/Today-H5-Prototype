@@ -1326,6 +1326,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_RUN_LEDGER_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "运行账（底座第二期，默认 <STORE_DATA_DIR>/run-ledger.json；每次聊天/后台任务的逐步能力调用元数据，每人 200 次、7 天，注销清除）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SCENE_PATH",
       "category": "storage-path",
       "default": null,
