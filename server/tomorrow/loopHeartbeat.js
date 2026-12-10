@@ -8,6 +8,7 @@
 //   LOOP_HEARTBEAT=0 关闭。打点永不抛错：台账坏了不能拖垮回路本身。
 import fs from 'node:fs';
 import path from 'node:path';
+import loopWatch from './loopWatch.cjs';
 
 export const KNOWN_LOOPS = Object.freeze({
   push_guardian: { label: '推送守护', gate: 'always' },
@@ -64,7 +65,9 @@ export function loopSnapshot({ now = Date.now(), env = process.env } = {}) {
     const row = state.loops[name] || null;
     const meta = KNOWN_LOOPS[name] || { label: name, gate: 'unknown' };
     const ageMs = row ? now - Date.parse(row.lastRunAt) : null;
-    const status = !row ? 'never' : row.consecutiveFailures > 0 ? 'failing' : 'ok';
+    // 基座补全 #4：太久没打点 = stale（节拍见 loopWatch.cjs LOOP_CADENCE），比「最后一次成功」更早暴露停摆
+    const health = row ? loopWatch.loopHealth(name, row, now) : null;
+    const status = !row ? 'never' : row.consecutiveFailures > 0 ? 'failing' : health && health.status === 'stale' ? 'stale' : 'ok';
     return { name, label: meta.label, gate: meta.gate, status, ageMinutes: ageMs == null ? null : Math.round(ageMs / 60000), ...(row || {}) };
   });
 }

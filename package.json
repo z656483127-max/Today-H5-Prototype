@@ -108,6 +108,8 @@
     "server/tomorrow/chat-artifacts-route.test.mjs",
     "server/tomorrow/runtime-registry.test.mjs",
     "server/tomorrow/calc-tools.test.mjs",
+    "server/tomorrow/memory-changes.test.mjs",
+    "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",
     "server/tomorrow/reply-style.test.mjs",
     "server/tomorrow/memory-merge.test.mjs",

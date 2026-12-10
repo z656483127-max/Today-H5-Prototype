@@ -1883,6 +1883,13 @@
     "evidence": "export function mergeCandidates(facts, { lo = 0.3, hi = 0.6, max = MERGE_PAIRS_PER_CALL } = {}) {"
   },
   {
+    "file": "server/tomorrow/memory/recentChanges.js",
+    "layer": "shared-contract",
+    "responsibility": "// 记忆变化（基座补全 #3，2026-12-11）【shared-contract，纯函数】：",
+    "evidenceLine": 12,
+    "evidence": "export function recentChanges(facts, { now = Date.now(), windowMs = CHANGE_WINDOW_MS, max = CHANGE_MAX } = {}) {"
+  },
+  {
     "file": "server/tomorrow/application/exportExtras.js",
     "layer": 4,
     "responsibility": "导出补全：人格设定、问答卡回答、日历、例程、语音笔记、反馈（原因/评论）、别再提规则；读不了整份失败（fail-closed）",

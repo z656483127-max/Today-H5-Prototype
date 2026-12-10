@@ -1102,6 +1102,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_CHANGES",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "=1 把最近 14 天因用户新说法而过时的记忆（最多 3 条）作为【最近变了】给模型：旧的不当现状、相关时接上新情况（基座补全 #3）。回放对比过关前默认关",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_DIARY",
       "category": "feature-flag",
       "default": "1",

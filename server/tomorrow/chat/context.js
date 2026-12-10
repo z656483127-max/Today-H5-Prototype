@@ -11,6 +11,7 @@ import { getPersona } from '../persona.js';
 import { replyStyleOf, replyStyleText } from '../replyStyle.js';
 import { defaultFeedbackStore } from '../feedback.js';
 import { prepareReply } from './reply.js';
+import { recentChanges } from '../memory/recentChanges.js';
 import { modelNowText } from '../businessDay.js';
 import { createAskStore, asksStorePath, qaCardV2Enabled, ASK_CONTEXT_LIMIT } from '../askStore.js';
 import { isOpenTask } from '../taskOpen.js';
@@ -292,6 +293,11 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   const agentTools = !!agentSvc && (delegateStatement(text) || !!agentTaskContext);
   // 基座补全 #6：日期/算数工具（开关默认关；这句话像要算才给，普通轮请求形状不变）
   const calcTools = !replay && process.env.TOMORROW_CALC_TOOLS === '1'; // 是否真给由 prepareReply 按这句话判（calcStatement）
+  // 基座补全 #3：最近 14 天因他的新说法而过时的记忆 → 【最近变了】（开关 TOMORROW_MEMORY_CHANGES=1，默认关）
+  let changesText = '';
+  if (!replay && process.env.TOMORROW_MEMORY_CHANGES === '1') {
+    try { const snap = createMemoryStore().profileSnapshot(actor); if (snap.ok) changesText = recentChanges(snap.state.facts.filter((f) => f.actor === actor)).text; } catch { changesText = ''; }
+  }
   const attachmentContext = toolContext && toolContext.attachments ? toolContext.attachments : null; // 对话附件（chatFiles.js；同轮重试也带）
-  return prepareReply({ memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
+  return prepareReply({ changesText, memoryTools, agentTools, calcTools, agentTaskContext, attachmentContext, history, taskTurns, replay, memory, noTools, toolContext, thinking, personaStyle, learnedStyle, askContext, taskContext, episodeContext, spokenDone, earlier, remembered });
 }

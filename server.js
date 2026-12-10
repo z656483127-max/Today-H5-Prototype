@@ -5,6 +5,7 @@ if (process.env.TOMORROW_DATA_HARDEN !== '0' && process.platform !== 'win32') pr
 const { createServer } = require('node:http');
 const { parse } = require('node:url');
 const { logRelease } = require('./app/api/health/release.cjs');
+const loopWatch = require('./server/tomorrow/loopWatch.cjs');
 require('@next/env').loadEnvConfig(__dirname);
 logRelease(__dirname);
 const next = require('next');
@@ -157,9 +158,10 @@ app.prepare().then(async () => {
   let nightlyLastRunDay = '';
   const nightlyCheck = () => {
     const now = new Date();
-    if (now.getHours() === 3) {
-      const dayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-      if (nightlyLastRunDay !== dayKey) {
+    // 基座补全 #4：3~9 点之间台账里今天还没成功过就跑（3 点恰好重启/宕机也会补上；今天已成功不重复）
+    if (loopWatch.nightlyDue({ now: now.getTime(), lastAttemptDay: nightlyLastRunDay })) {
+      const dayKey = loopWatch.dayKeyOf(now.getTime());
+      {
         nightlyLastRunDay = dayKey;
         fetch(`http://${hostname}:${port}/api/tomorrow/nightly/run`, {
           method: 'POST',
@@ -188,6 +190,19 @@ app.prepare().then(async () => {
   };
   setInterval(nightlyCheck, 60 * 1000).unref();
   nightlyCheck();
+
+  // 基座补全 #4 回路看门：每 10 分钟查一次台账，停摆（太久没打点）/ 连败（≥3）的回路打 error 日志；同一条 6 小时最多报一次
+  const loopAlertAt = new Map();
+  setInterval(() => {
+    try {
+      for (const bad of loopWatch.staleLoops()) {
+        const last = loopAlertAt.get(bad.name) || 0;
+        if (Date.now() - last < 6 * 60 * 60 * 1000) continue;
+        loopAlertAt.set(bad.name, Date.now());
+        console.error(`[loop-watch] ${bad.name} ${bad.status === 'failing' ? '连续失败 ' + bad.failures + ' 次' + (bad.note ? '：' + bad.note : '') : bad.ageMin + ' 分钟没跑（上限 ' + bad.staleAfterMin + '）'}`);
+      }
+    } catch (_) { /* 看门本身失败不影响服务 */ }
+  }, 10 * 60 * 1000).unref();
 
   // 早晚简报定时任务（DSH 2026-12-05 第4轮；2026-12-10 稳定性线去掉开关耦合）：默认启动，
   // 独立开关 BRIEF_JOBS=0 才关闭（MANAGE_BYPASS=1 仍兼容启用）——
