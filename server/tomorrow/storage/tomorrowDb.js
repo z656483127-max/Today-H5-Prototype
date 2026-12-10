@@ -1,0 +1,72 @@
+// E0 存储层（2026-12-11）：server/tomorrow 下「热数据」迁进的 SQLite 库（tomorrow.sqlite）【infrastructure】。
+// 为什么不直接用 app.sqlite：那边的连接在模块加载时就按进程 STORE_DATA_DIR 定死、迁移目录归 StorePort 管；
+//   这里要能按路径开库（测试 / 多数据目录），并且只装 server/tomorrow 旧 JSON 迁过来的表。同一数据目录下所有迁过来的域共用这一个库，
+//   后续批次（记忆、账本、后台任务）进来后可以跨域事务。
+// 约定：WAL + busy_timeout；表结构变更只追加 SCHEMA 条目（按版本号幂等执行）。
+import fs from 'node:fs';
+import path from 'node:path';
+
+let DatabaseSync = null;
+try { DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync; } catch { DatabaseSync = null; }
+export function tomorrowDbAvailable() { return !!DatabaseSync; }
+
+export function tomorrowDbPath(env = process.env) {
+  return env.TOMORROW_SQLITE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tomorrow.sqlite');
+}
+
+const SCHEMA = [
+  { version: 1, sql: `
+    CREATE TABLE IF NOT EXISTS tm_messages (
+      actor TEXT NOT NULL,
+      conversation_id TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      ts TEXT NOT NULL,
+      body TEXT NOT NULL,
+      PRIMARY KEY (actor, conversation_id, seq),
+      UNIQUE (actor, conversation_id, id)
+    );
+    CREATE INDEX IF NOT EXISTS tm_messages_actor_role ON tm_messages(actor, role);
+  ` },
+];
+
+const KEY = Symbol.for('tomorrow.sqliteConnections');
+function pool() { return (globalThis[KEY] ||= new Map()); }
+
+/** 按路径开库（同进程同路径复用一个连接）；不可用时抛错，调用方决定回退 */
+export function openTomorrowDb(file = tomorrowDbPath()) {
+  if (!DatabaseSync) throw new Error('node:sqlite unavailable');
+  const abs = path.resolve(file);
+  const cached = pool().get(abs);
+  if (cached) return cached;
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  const db = new DatabaseSync(abs);
+  db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA synchronous = NORMAL');
+  db.exec('PRAGMA busy_timeout = 3000');
+  db.exec('CREATE TABLE IF NOT EXISTS tm_schema (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)');
+  const applied = new Set(db.prepare('SELECT version FROM tm_schema').all().map((r) => r.version));
+  for (const step of SCHEMA) {
+    if (applied.has(step.version)) continue;
+    db.exec('BEGIN');
+    try { db.exec(step.sql); db.prepare('INSERT INTO tm_schema(version, applied_at) VALUES (?, ?)').run(step.version, new Date().toISOString()); db.exec('COMMIT'); }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  pool().set(abs, db);
+  return db;
+}
+
+/** 事务：fn 抛错就回滚 */
+export function inTx(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const out = fn(); db.exec('COMMIT'); return out; }
+  catch (e) { try { db.exec('ROLLBACK'); } catch { /* already */ } throw e; }
+}
+
+/** 测试用：关掉并忘记某个路径的连接 */
+export function closeTomorrowDb(file) {
+  const abs = path.resolve(file);
+  const db = pool().get(abs);
+  if (db) { try { db.close(); } catch { /* ignore */ } pool().delete(abs); }
+}

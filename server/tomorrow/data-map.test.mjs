@@ -18,7 +18,7 @@ export const DATA_MAP = {
     'x9.json', 'ask-log.json', 'asks.json', 'convos.json', 'scene-state.json', 'x9feed.json', 'suppression-rules.json', 'card-actions.json', 'usage.json',
     'judge-wake.json', 'person-profile.json', 'nightly-runs.json', 'verifier-log.json', 'proactive-shadow.json', 'agent-tasks.json', 'memory-files.json',
     'chat-files.json', 'timing-feedback.json', 'capability-usage.json', 'run-ledger.json', 'plan-runs.json', 'agent-task-budget.json',
-    'messages.json', 'conversations.json', 'memory.json', 'persona.json', 'relations.json', 'app.sqlite', 'billing.sqlite',
+    'messages.json', 'conversations.json', 'memory.json', 'persona.json', 'relations.json', 'app.sqlite', 'billing.sqlite', 'tomorrow.sqlite' /* E0：迁进 SQLite 的热数据（消息…） */,
     'relation-rejects.json', 'brief-schedule.json', 'tck-pregenerate.json', 'eval-inbox.json', 'nomemory.json', 'owner-flags.json', 'index.json' /* tck 卡片索引 */],
   account: ['authn.sqlite'],
   system: ['loop-heartbeats.json', 'loop-alerts.json'],
