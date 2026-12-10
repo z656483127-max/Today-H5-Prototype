@@ -22,6 +22,7 @@
 
   // 页面输入框/按钮在演示模式下走 /api/tomorrow/session；账号模式下该端点 404 → null，改用 cookie。
   function sessionToken() {
+    if (typeof window !== 'undefined' && typeof window.__tmSessionToken === 'function') return window.__tmSessionToken(); // 12-10：与页面共用一份会话令牌
     if (typeof fetch !== 'function') return Promise.resolve(null);
     var b = apiBase();
     if (b === null) return Promise.resolve(null);

@@ -3771,17 +3771,18 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
      N1 鉴权：apiSessionToken()——POST /api/tomorrow/session 拿 token 缓存；失败返回 null 不阻塞（调用方回落本地）。 */
   if (typeof window !== "undefined" && window.TOMORROW_API_BASE === undefined && !S.apiBase) { S.apiBase = ""; }
   var __apiSessionToken = null, __apiSessionPromise = null, __apiSessionDisabled = false;
+  window.__tmSessionToken = function(){ return apiSessionToken(); }; /* 12-10：各外置脚本共用这一份会话令牌，不再各自请求 */
   function apiSessionToken(){
     if(__apiSessionToken){ return Promise.resolve(__apiSessionToken); }
     if(__apiSessionPromise){ return __apiSessionPromise; }
-    if(__apiSessionDisabled){ return Promise.resolve(null); } /* 账号模式没有 demo 会话端点，别反复请求刷控制台 */
+    if(__apiSessionDisabled || (function(){ try { return sessionStorage.getItem("tm-no-demo-session") === "1"; } catch(e){ return false; } })()){ return Promise.resolve(null); } /* 账号模式没有 demo 会话端点，别反复请求刷控制台（12-10：本标签页记住，刷新也不再请求） */
     var b = (S.apiBase || (typeof window !== "undefined" ? window.TOMORROW_API_BASE : "") || "");
     b = String(b).replace(/\/+$/, "");
     if(typeof window !== "undefined" && window.TOMORROW_API_BASE === null){ return Promise.resolve(null); }
     if(typeof fetch !== "function"){ return Promise.resolve(null); }
     __apiSessionPromise = fetch(b + "/api/tomorrow/session", { method:"POST", cache:"no-store" })
       .then(function(r){ return r && r.ok ? r.json() : null; })
-      .then(function(j){ __apiSessionToken = (j && j.token) ? j.token : null; if(!__apiSessionToken){ __apiSessionDisabled = true; } return __apiSessionToken; })
+      .then(function(j){ __apiSessionToken = (j && j.token) ? j.token : null; if(!__apiSessionToken){ __apiSessionDisabled = true; try { sessionStorage.setItem("tm-no-demo-session", "1"); } catch(e){} } return __apiSessionToken; })
       .catch(function(){ return null; })
       .then(function(t){ __apiSessionPromise = null; return t; });
     return __apiSessionPromise;
@@ -5224,7 +5225,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
       renderVoiceNoteSection(list);
     }
     if(!shown.length && memSourceFilter !== "语音"){
-      list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有事实记忆。在对话里说“记住：……”，或用下面的输入框记一条。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
+      list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有。平时随口说说你的事，或者说“记住：……”，我就记在这里。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
     }
     shown.forEach(function(f){
       var item = document.createElement("div");
@@ -11719,7 +11720,7 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
   function doMemoryIntent(mi, said, userWrap){ var cmdTurn = said ? { conversationId: S.activeConv || "main", turnId: "turn-" + uuid(), utterance: said } : undefined; if(cmdTurn && userWrap){ userWrap.setAttribute("data-mid", "user-" + cmdTurn.turnId); } /* 12-10：本机气泡与服务端账本同 id，刷新后不重复显示 */ /* DSH 审计⑥：指令轮由服务端落进会话账本 */
     var b = botBubble(cmdTurn ? "assistant-" + cmdTurn.turnId : undefined);
     if(mi.kind === "fact"){
-      if(!mi.fact){ b.done("记什么？你直接说一句，我记下来、标好来源。"); return Promise.resolve("记什么？你直接说一句。"); }
+      if(!mi.fact){ b.done("记什么？你直接说一句，我帮你记着。"); return Promise.resolve("记什么？你直接说一句。"); }
       return apiSend("POST", "/api/tomorrow/memory", { text: mi.fact, scope:"global", source:"对话 · 你说的", turn: cmdTurn }).then(function(r){
         if(!r.ok){ var m = "没记上：" + apiErr(r) + "。什么都没改。"; b.done(m, "记住：" + mi.fact); return m; }
         var t = "好，记下了。";

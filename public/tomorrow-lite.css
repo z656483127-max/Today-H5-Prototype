@@ -247,3 +247,21 @@ html.lite .v4-mf-del{min-height:32px;padding:0 8px;background:transparent;border
 .mu-line.undone{color:var(--color-ink-2);text-decoration:line-through}
 .v4-d-ev{margin:8px 0 0;padding-left:18px;color:var(--color-ink-2);font-size:13px;line-height:1.7}
 .v4-d-del{display:block;margin-top:8px;border:0;background:transparent;color:#d93025;font:inherit;font-size:13px;padding:4px 0;min-height:32px}
+
+/* ===== 12-10 手指好点：小按钮触控高度统一 ≥40px（视觉不变大，靠内边距撑出可点区域） ===== */
+html.lite .mu-undo,
+html.lite .v4-tf button,
+html.lite .v4-d-del,
+html.lite .v4-mf-del,
+html.lite .v4-ag-stop,
+html.lite .v4-res-more,
+html.lite .v4-link,
+html.lite #tckToday .tck-mini-btn,
+html.lite #todayBatches .card-v2-feedback-btn,
+html.lite #taskList .task-act,
+html.lite .v4-rt-row .btn,
+html.lite .proactive-card .pc-btn,
+html.lite .fb-row .fb-btn{min-height:40px;min-width:40px}
+html.lite .mu-undo{padding:0 10px;vertical-align:middle}
+html.lite .v4-tf{gap:6px 8px}
+html.lite .v4-tf button{padding:0 14px}

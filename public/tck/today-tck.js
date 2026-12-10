@@ -371,6 +371,7 @@ function ensureStyle() {
    404（开关关）与非 200 一律返回 null → 保持 hidden（第八节第 2 条）。token 每次加载取一次，供清单/生成/取包/反馈/曝光共用。 */
 let sessionTokenPromise = null;
 function sessionHeaders() {
+  if (!sessionTokenPromise && typeof window !== 'undefined' && typeof window.__tmSessionToken === 'function') sessionTokenPromise = window.__tmSessionToken(); // 12-10：与页面共用一份会话令牌
   if (!sessionTokenPromise) {
     sessionTokenPromise = fetch('/api/tomorrow/session', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r && r.ok ? r.json().catch(function () { return null; }) : null; })

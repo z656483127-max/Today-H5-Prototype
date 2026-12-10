@@ -4,9 +4,11 @@
 // DELETE /api/tomorrow/memory/:id {mode:'clear', withRaw}。勾了的话，服务端把命中的原话（和紧跟的复述回复）
 // 换成占位，这里再把本机缓存的聊天记录同步换掉，免得设备上还留着原文。
 (function () {
+  function you(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); } // 12-10：记忆是写给他看的，「用户」一律说「你」
   'use strict';
   var REDACTED_TEXT = '（这条已按你的要求删除）';
   function token() {
+    if (typeof window !== 'undefined' && typeof window.__tmSessionToken === 'function') return window.__tmSessionToken(); // 12-10：与页面共用一份会话令牌
     return fetch('/api/tomorrow/session', { method: 'POST', cache: 'no-store', headers: { 'X-Requested-With': 'fetch' } })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.token; }).catch(function () { return null; });
   }
@@ -114,7 +116,7 @@
       box.appendChild(el('p', 'small', '已过时（你后来说了新的，我按新的算；旧的留着备查）'));
       items.forEach(function (it) {
         var row = el('div', 'mem-item');
-        var t = el('p', 'txt', it.text); t.style.textDecoration = 'line-through'; t.style.opacity = '.6';
+        var t = el('p', 'txt', you(it.text)); t.style.textDecoration = 'line-through'; t.style.opacity = '.6';
         row.appendChild(t);
         var why = it.by && it.by.text ? '你' + day(it.by.at || it.supersededAt) + '说「' + it.by.text.slice(0, 60) + '」' : '你' + day(it.supersededAt) + '说了新的情况';
         row.appendChild(el('p', 'src', why));
@@ -124,7 +126,7 @@
           api('POST', '/api/tomorrow/memory/superseded', { factId: it.factId }).then(function (x) {
             undo.disabled = false;
             if (!x.ok) { toast('没改成，请稍后再试'); return; }
-            toast('好，「' + it.text.slice(0, 20) + '」恢复成现在的情况');
+            toast('好，「' + you(it.text).slice(0, 20) + '」恢复成现在的情况');
             if (window.TomorrowLocal) window.TomorrowLocal.refresh(['page-memory']);
           });
         });
@@ -152,7 +154,7 @@
       box.appendChild(el('p', 'small', '我对你的了解'));
       if (d.state === 'fresh') {
         (d.sections && d.sections.length ? d.sections : [{ title: '', text: d.text }]).forEach(function (s) {
-          var p = el('p', 'txt'); if (s.title) { var b = el('b', '', s.title + '　'); p.appendChild(b); } p.appendChild(document.createTextNode(s.text)); box.appendChild(p);
+          var p = el('p', 'txt'); if (s.title) { var b = el('b', '', s.title + '　'); p.appendChild(b); } p.appendChild(document.createTextNode(you(s.text))); box.appendChild(p);
         });
         box.appendChild(el('p', 'src', '更新于 ' + ago(d.updatedAt) + (d.updating ? ' · 正在补上新记的' : '') + ' · 只根据下面的记忆写，删改记忆后会重写'));
         addCorrect(box);

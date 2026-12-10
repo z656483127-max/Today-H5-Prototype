@@ -19,6 +19,7 @@
   }
   var tokenP = null;
   function token() {
+    if (typeof window !== 'undefined' && typeof window.__tmSessionToken === 'function') return window.__tmSessionToken(); // 12-10：与页面共用一份会话令牌
     if (!tokenP) tokenP = fetch(base() + '/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
       .then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { return j && j.token || null; }).catch(function () { return null; });
     return tokenP;

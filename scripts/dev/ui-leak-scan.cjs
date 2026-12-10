@@ -1,7 +1,7 @@
 // 用法：生产方式起本地服务（3530），XV_PASS=测试账号密码 [ACC=账号] node 本脚本
 // 扫一遍各页用户能看到的字：内部编号 / 系统词 / undefined 之类
 const { chromium } = require('playwright'); const B=process.env.XV_BASE||'http://127.0.0.1:3530';
-const PAT = [/\b(?:fact|plan|run|task|turn|own|mf|at|rel|sup|ex|ib|routine)-[0-9a-f]{6,}/i, /undefined|null\b|NaN|\[object/, /版本 ?v\d|置信|actor|ownerId|operationId|schema|payload|endpoint|API\b|token/i, /未核实|批次流|候选池|规则版|泳道|兜底/];
+const PAT = [/\b(?:fact|plan|run|task|turn|own|mf|at|rel|sup|ex|ib|routine)-[0-9a-f]{6,}/i, /undefined|null\b|NaN|\[object/, /版本 ?v\d|置信|actor|ownerId|operationId|schema|payload|endpoint|API\b|token/i, /未核实|批次流|候选池|规则版|泳道|兜底|用户|事实记忆|版本号/];
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'zh-CN',timezoneId:'Asia/Shanghai'});
 await ctx.request.post(B+'/api/auth/login/password',{headers:{'content-type':'application/json','x-requested-with':'fetch',origin:B},data:{account:process.env.ACC||'chenmo',password:process.env.XV_PASS,remember:true}});
 const p=await ctx.newPage(); await p.goto(B+'/tomorrow.html'); await p.waitForTimeout(3000);

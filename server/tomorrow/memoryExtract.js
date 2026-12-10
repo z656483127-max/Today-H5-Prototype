@@ -65,7 +65,8 @@ export async function extractFactsWithModel({ text, signal, now = Date.now(), ma
     messages: [
       // 系统提示末尾带「今天是哪天」（只到日，一天内不变，前缀缓存照样命中；用户消息仍是他的原话，契约不变）：
       // 相对时间要落成具体日期再记（cc 12-09 真机：「下周五是她生日」被原样记成「生日在下周五」，过一周就错了）
-      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' },
+      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' +
+        '写法要像人说话：年龄写「三岁（2026 年）」，不要写「2026年时三岁」；「今年/明年」写成具体年份（如「2026 年」）。' },
       { role: 'user', content: input },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',
