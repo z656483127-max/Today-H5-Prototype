@@ -416,6 +416,11 @@ additions.set('server/tomorrow/deliveryRelay.js', 4);
 additions.set('server/tomorrow/application/deliveryRecording.js', 4);
 // store/deliveryJournal(L3)、store/sourceRuns(L3) 与 judge/importanceDeferral(L2) 按目录自动归层。
 
+// 2026-12-11「提示词集中管理」：server/tomorrow/prompts/* 只存模型提示词文本与纯拼装函数（零依赖，
+// 被 L2/L3/L4 共同读取），按 shared-contract 归层；不产生任何数值层跨级边。
+for (const file of ['index', 'persona', 'portrait', 'maintenance', 'cards', 'files', 'guards']) {
+  additions.set('server/tomorrow/prompts/' + file + '.js', 'shared-contract');
+}
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

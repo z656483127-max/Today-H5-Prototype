@@ -347,7 +347,7 @@
     "file": "server/tomorrow/memory/judgeModel.js",
     "layer": 2,
     "responsibility": "// Pure L2 decision. Model access is supplied by the caller.",
-    "evidenceLine": 2,
+    "evidenceLine": 4,
     "evidence": "export const MEMORY_JUDGE_FAIL_CLOSED = 'b';"
   },
   {
@@ -1424,28 +1424,28 @@
     "file": "server/tomorrow/memory/outdated.js",
     "layer": "shared-contract",
     "responsibility": "M1 事实层对账纯函数：挑可被取代的事实、拼提示词、只认清单内编号（模型调用在 chat/admission 经 modelAccess）",
-    "evidenceLine": 6,
+    "evidenceLine": 10,
     "evidence": "const MAX_FACTS = 40;"
   },
   {
     "file": "server/tomorrow/memory/gloss.js",
     "layer": "shared-contract",
     "responsibility": "M2 原话检索注纯函数：判断要不要写注、拼提示词、解析截断（模型调用在 chat/admission 经 modelAccess，结果只进情景记忆索引）",
-    "evidenceLine": 10,
-    "evidence": "const MAX_RECENT = 8;"
+    "evidenceLine": 14,
+    "evidence": "const MAX_GLOSS = 120;"
   },
   {
     "file": "server/tomorrow/memory/relationExtract.js",
     "layer": "shared-contract",
     "responsibility": "B3/B4 图谱自动生长纯函数：提到身边的人的闸门、关系抽取任务文案与解析、关系→层次、边→检索人物节点（名字+关系叫法）",
-    "evidenceLine": 75,
+    "evidenceLine": 73,
     "evidence": "export function parseRelationsDetailed(value, { knownAliases = new Set() } = {}) {"
   },
   {
     "file": "server/tomorrow/memory/summary.js",
     "layer": "shared-contract",
     "responsibility": "M3 画像纯函数：挑进画像的事实、拼提示词、只认清单内编号且每段要有依据",
-    "evidenceLine": 7,
+    "evidenceLine": 11,
     "evidence": "export const SUMMARY_PROFILE_ID = 'memory-summary';"
   },
   {
@@ -1480,7 +1480,7 @@
     "file": "server/tomorrow/memory/steward.js",
     "layer": "shared-contract",
     "responsibility": "P1 记忆管家纯函数：敏感度标注与规则槽位复核的任务文本、清单分段、只认清单内编号的解析",
-    "evidenceLine": 7,
+    "evidenceLine": 12,
     "evidence": "export const SENSITIVITY_LEVELS = Object.freeze(['normal', 'health', 'finance', 'identity', 'others', 'intimate']);"
   },
   {
@@ -1501,7 +1501,7 @@
     "file": "server/tomorrow/memory/maintenance.js",
     "layer": "shared-contract",
     "responsibility": "A2 每轮记忆维护合并纯函数：作废判断 + 检索注 拼成一个提示词、解析一个 JSON（规则沿用 outdated/gloss）",
-    "evidenceLine": 12,
+    "evidenceLine": 14,
     "evidence": "const MAX_RECENT = 8;"
   },
   {
@@ -1515,7 +1515,7 @@
     "file": "server/tomorrow/agentTasks/executor.js",
     "layer": 3,
     "responsibility": "任务执行者执行循环：角色 task_agent 带只读工具循环、步数上限、来源只留真实拿到的网址",
-    "evidenceLine": 95,
+    "evidenceLine": 80,
     "evidence": "export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS, resume = null, onPhase = null } = {}) {"
   },
   {
@@ -1536,7 +1536,7 @@
     "file": "server/tomorrow/readModels/proactiveShadow.js",
     "layer": 3,
     "responsibility": "主动开口影子：主控模型判该不该说 + 影子日志存储",
-    "evidenceLine": 37,
+    "evidenceLine": 29,
     "evidence": "export async function judgeProactive(inputs, { env = process.env, complete = null, now = Date.now(), signal } = {}) {"
   },
   {
@@ -1606,7 +1606,7 @@
     "file": "server/tomorrow/memory/diary.js",
     "layer": "shared-contract",
     "responsibility": "日记纯函数：原话按业务日分组、写日记提示词、事件须在原话里有出处（防编）",
-    "evidenceLine": 5,
+    "evidenceLine": 7,
     "evidence": "export const DIARY_PROFILE_PREFIX = 'diary:';"
   },
   {
@@ -1879,7 +1879,7 @@
     "file": "server/tomorrow/memory/mergeCandidates.js",
     "layer": "shared-contract",
     "responsibility": "记忆整理第二层：挑出说法不同、可能同义的记忆对（判过不是的不再问），拼进记忆维护调用让模型判同一件事与否，解析结果",
-    "evidenceLine": 10,
+    "evidenceLine": 15,
     "evidence": "export function mergeCandidates(facts, { lo = 0.3, hi = 0.6, max = MERGE_PAIRS_PER_CALL } = {}) {"
   },
   {
@@ -1949,7 +1949,7 @@
     "file": "server/tomorrow/quality/precheck.js",
     "layer": 3,
     "responsibility": "// L3 质检前移（F1）：把一轮 delta 先攒住，用 measureChatOutput 判「明显没做成」，命中就在发出前重写一次；重写结果再核，通过才发，失败回退 reply.js 版本（含更正）。开关 TOMORROW_QUALITY_V1 默认关。",
-    "evidenceLine": 259,
+    "evidenceLine": 256,
     "evidence": "export function createQualityPrecheck({"
   },
   {
@@ -1963,7 +1963,7 @@
     "file": "server/tomorrow/memory/topics.js",
     "layer": "shared-contract",
     "responsibility": "记忆主题分组 + 目标（记忆成熟度 #3，2026-12-11）【shared-contract，纯函数】。",
-    "evidenceLine": 23,
+    "evidenceLine": 19,
     "evidence": "export function parseTopics(value, facts) {"
   },
   {
@@ -2126,5 +2126,54 @@
     "responsibility": "G3 判断结果写路径：九态 actOutcome + 重要度延迟账落库（开关默认关，feed GET 不调用）。",
     "evidenceLine": 17,
     "evidence": "export function recordJudgedItem({ actor, item, now = Date.now(), env = process.env, source = 'push',"
+  },
+  {
+    "file": "server/tomorrow/prompts/index.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 17,
+    "evidence": "export const PROMPT_BUNDLE_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/persona.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 4,
+    "evidence": "export const PERSONA_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/portrait.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 4,
+    "evidence": "export const PORTRAIT_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/maintenance.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 4,
+    "evidence": "export const MAINTENANCE_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/cards.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 4,
+    "evidence": "export const CARDS_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/files.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 4,
+    "evidence": "export const FILES_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/prompts/guards.js",
+    "layer": "shared-contract",
+    "responsibility": "Shared model prompt text and pure prompt assembly only; no business imports, no I/O.",
+    "evidenceLine": 3,
+    "evidence": "export const GUARDS_DOMAIN_VERSION = '1.0.0';"
   }
 ]

@@ -19,6 +19,9 @@
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
 import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
+import { L3_PROMPT } from './prompts/portrait.js';
+
+export { L3_PROMPT };
 
 export const RISK_VERSION = 1;
 export const RISK_CONFIDENCE = 'medium';
@@ -183,7 +186,7 @@ export const RISK = Object.freeze({
 });
 
 // —— 追加（2026-11-30 接真模型，学 fourSelf；不改上方既有导出与行为）——
-// 内联 L3_PROMPT（不碰 lib/prompts.js，避免与其他 agent 写冲突）。
+// L3_PROMPT 已集中到 prompts/portrait.js（文本逐字未改，本文件只 re-export 保持既有调用方与测试不变）。
 // env.RISK_L3_MODEL==='1' 才走模型；失败显式回落规则基线并如实标注 mode:'rule-fallback'（不静默 mock）。
 // 产品红线：L2/L3 只做提醒（给依据不下结论），L4（替用户下结论/做决定）永不做；
 // 不出现焦虑指标（评分/百分比/风险等级数字）；不下诊断。
@@ -193,20 +196,7 @@ export const L3_RULE_NOTE = 'L3 提醒（规则基线）· 不猜测：自由文
 export const L3_MAX_REMINDERS = 5;
 export const L3_ANXIETY_MARKERS = Object.freeze(['风险等级', '评分', '百分比', '%']);
 
-export const L3_PROMPT = `你是「Tomorrow」的温和提醒助手。请从下面的输入材料中识别「值得提醒的事」。
-值得提醒的事包括（但不限于）：
-- 临近截止：任务/约定临近到期，或有被错过、来不及的迹象；
-- 重复遗忘：同一事项多次推迟、多次未完成，或用户多次提到「忘了」「又忘了」；
-- 健康信号：材料中出现睡眠、饮食、休息、身体不适等相关信号（只做温和提醒，不下诊断）。
 
-红线（必须遵守）：
-1. 只依据材料中有依据的部分输出；没有任何依据时输出 {"reminders":[]}，绝不编造。
-2. 每条提醒含 topic（主题，简短）、reminder（温和提醒文案）、basis（逐字引用材料中的一段原文，不改写，不跨行拼接）。
-3. 只做提醒，不下诊断、不下结论；不得出现「你有风险」「你不该」等定论或命令式表达。
-4. 不得出现任何焦虑指标：评分、百分比、风险等级数字等一律不输出。
-5. reminder 用「如果按现在这样，可能会……」的假设句式，句末可加「你怎么看？」。
-6. 只输出 JSON，不要 markdown、不要解释：
-{"reminders":[{"topic":"主题","reminder":"温和提醒文案","basis":"依据"}]}`;
 
 // 纯函数校验：模型输出 reminders → 合法条目（topic/reminder/basis 清洗与长度上限、
 // 上限 5 条、过滤含焦虑词「风险等级/评分/百分比」的文案、空 reminder 丢弃）。

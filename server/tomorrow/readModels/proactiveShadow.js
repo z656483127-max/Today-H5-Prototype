@@ -7,22 +7,14 @@ import { roleComplete } from '../judge/roleModel.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { withFileLock } from '../fileLock.js';
 import { modelNowText } from '../businessDay.js';
+// 提示词已集中到 prompts/persona.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { proactiveShadowPrompt } from '../prompts/persona.js';
+
+export { proactiveShadowPrompt };
 
 const MAX_PER_ACTOR = 200;
 export function shadowLogPath(env = process.env) {
   return env.TOMORROW_PROACTIVE_SHADOW_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'proactive-shadow.json');
-}
-
-export function proactiveShadowPrompt({ nowText, tasks, recent, agentTasks }) {
-  return [
-    { role: 'system', content: [
-      '你是「明天」的主控，现在判断：要不要主动给他发一条消息（手机推送）。现在：' + nowText + '。',
-      '值得说的：快到点/已过期还没做的事；后台任务刚做完他还没看；他说过要你提醒的事。',
-      '不值得说的：没有新情况；刚聊完不久且没新事；只是寒暄；同一件事刚提醒过。宁可少说，不确定就不说。',
-      '只输出 JSON：{"speak":true|false,"text":"要发的话（≤40字，直接说事，不寒暄）","about":"哪件事","reason":"一句理由"}；不说时 text 为空。',
-    ].join('\n') },
-    { role: 'user', content: '【他的任务（未完成，按到期排）】\n' + (tasks || '（无）') + '\n\n【最近对话（新的在后）】\n' + (recent || '（无）') + '\n\n【后台任务】\n' + (agentTasks || '（无）') },
-  ];
 }
 
 export function parseShadow(content) {

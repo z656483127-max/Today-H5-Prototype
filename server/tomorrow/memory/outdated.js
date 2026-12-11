@@ -2,6 +2,10 @@
 // Mem0 UPDATE；Graphiti 失效不删除）。规则槽（memory/slots.js）只认十几个固定类别，认不出的更替——
 // 「出差都坐国航」→「公司统一改签东航了」——要靠模型判断。R2 基线：用「记住」写下的旧事实 4/4 仍生效。
 // 本模块只放纯函数：挑哪些事实可被取代、拼提示词、解析并校验模型输出。模型调用由 chat/admission 经 modelAccess 发起。
+// 提示词文案已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { outdatedPrompt } from '../prompts/maintenance.js';
+
+export { outdatedPrompt };
 
 const MAX_FACTS = 40;
 
@@ -19,17 +23,6 @@ export function mightRestate(text) {
   if (t.length < 4) return false;
   if (/[?？]\s*$|吗\s*$|呢\s*$/u.test(t)) return false;
   return true;
-}
-
-export function outdatedPrompt(facts, text) {
-  const list = facts.map((f, i) => 'm' + (i + 1) + '：' + String(f.text).replace(/\s+/g, ' ').slice(0, 200)).join('\n');
-  return [
-    { role: 'system', content: '你在维护一个人的记忆。下面是他记忆里关于自己的条目，以及他刚说的一句话。\n' +
-      '判断：这句话是否明确说明某些条目描述的情况【已经不再是现在的情况】（换了、改了、取消了、不再、搬了、停了、换成别的）。\n' +
-      '只算明确的改变。以下都不算：补充细节、复述、相关但没说变、一次性的例外（"这次没坐国航"）、说别人的事、假设和计划中尚未发生的事。拿不准就不算。\n' +
-      '只输出 JSON：{"outdated":[{"id":"m编号","reason":"一句话依据，引用他的原话"}]}，没有就 {"outdated":[]}。' },
-    { role: 'user', content: '记忆条目：\n' + list + '\n\n他刚说：' + String(text).slice(0, 500) },
-  ];
 }
 
 // 每轮最多取代几条：默认不限（0）；TOMORROW_MEMORY_OUTDATED_MAX=正整数 时可限量。

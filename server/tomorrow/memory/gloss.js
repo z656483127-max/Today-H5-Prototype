@@ -6,8 +6,11 @@
 // 加上会被问到的说法（城市、公司、行程、礼物…）。检索注只进索引，不给对话模型看、不当事实、不进记忆，
 // 所以写错了最多是捞错一句原话（原话本身仍然按原文、带日期给模型）。
 // 本模块只放纯函数；模型调用由 chat/admission 经 modelAccess 发起，结果写在消息条目的 gloss 字段。
+// 提示词文案已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { glossPrompt } from '../prompts/maintenance.js';
 
-const MAX_RECENT = 8;
+export { glossPrompt };
+
 const MAX_GLOSS = 120;
 
 // 寒暄、纯语气、太短的不写注
@@ -16,19 +19,6 @@ export function needsGloss(text) {
   if (t.length < 3) return false;
   if (/^(?:嗯+|哦+|好的?|好吧|行|可以|谢谢你?|多谢|哈+|ok|OK|收到|知道了|晚安|早安?|在吗)[。！!～~.]*$/u.test(t)) return false;
   return true;
-}
-
-export function glossPrompt(recent, text) {
-  const ctx = (Array.isArray(recent) ? recent : []).slice(-MAX_RECENT)
-    .map((r) => '- ' + String(r.text || '').replace(/\s+/g, ' ').slice(0, 160)).join('\n');
-  return [
-    { role: 'system', content: '你在给一个人说过的话做检索索引。给出他刚说的这句话，以及他之前不久说过的几句（可能是别的话题）。\n' +
-      '写一行检索注：把这句话里省略的事情补全（"17号回来"如果接着"去成都出差"，就写"成都出差 12月17号回来 返程"），' +
-      '把人名、地点、公司、物品写成常用叫法，并补上别人问起这件事时可能用的词（工作城市、行程、礼物、考试结果…）。\n' +
-      '只依据这几句话，不推测没说的事；和之前几句无关就只写这句本身的要点。不超过 60 个字，空格分隔关键词或短语。\n' +
-      '只输出 JSON：{"gloss":"…"}' },
-    { role: 'user', content: (ctx ? '他之前说过：\n' + ctx + '\n\n' : '') + '他刚说：' + String(text).slice(0, 400) },
-  ];
 }
 
 export function parseGloss(value) {

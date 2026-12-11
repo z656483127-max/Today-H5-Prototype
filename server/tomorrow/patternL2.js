@@ -10,6 +10,9 @@
 //
 // 迁移 029_patterns.sql 为 SQLite 模式/预警表预留；本模块纯函数无副作用（端点只读）。
 import { topicKey, topicTextOfTask } from './feedbackShadow.js';
+import { L2_PROMPT } from './prompts/portrait.js';
+
+export { L2_PROMPT };
 import { requestModelJson } from '../ports/structuredModel.js';
 import { anchorAudit, checkModelAnchors } from './anchorCheck.js';
 
@@ -140,18 +143,8 @@ export const PATTERN = Object.freeze({
 });
 
 // —— 追加（2026-11-30 接真模型，学 fourSelf/powerPressure；不改上方既有导出与行为）——
-// 内联 L2_PROMPT（不碰 lib/prompts.js，避免与其他 agent 写冲突）。
+// L2_PROMPT 已集中到 prompts/portrait.js（文本逐字未改，本文件只 re-export 保持既有调用方与测试不变）。
 // env.PATTERN_L2_MODEL==='1' 才走模型；失败显式回落规则基线并如实标注 mode:'rule-fallback'（不静默 mock）。
-export const L2_PROMPT = `你是「Tomorrow」的行为模式识别器（L2）。基于下面的输入材料（行为记录与对话摘要），找出「最近反复出现的模式」：某一主题或某一类行为在近期多次出现（例如某主题最近 3 次都发生在深夜）。
-
-规则：
-1. 只输出输入材料中有依据的模式；每个模式必须来自材料中真实出现的行为记录，绝不编造。
-2. pattern 必须用「最近 N 次」的样本口径描述（如：最近 3 次都在深夜处理工作），只陈述行为共现；不推断动机、不给建议、不给结论。
-3. 禁止性格定性：不得使用「你总是」「你就是」「你一直是」「你这个人」等表述，只描述最近出现的具体行为序列。
-4. topic 为模式主题（简短短语）；evidence 至少 1 条，逐字引用输入材料中可以定位的原文，不改写，不跨行拼接。
-5. 只输出 JSON，不要 markdown、不要解释：
-{"patterns":[{"topic":"主题","pattern":"模式描述（带次数，如：最近 3 次）","evidence":["依据"]}]}
-6. 没有任何有依据的模式时输出 {"patterns":[]}，不编造。`;
 
 export const L2_PATTERNS_MAX = 8;
 export const L2_MODEL_NOTE = '模式识别推断（DeepSeek · L2_PROMPT）· 只陈述最近反复出现的行为共现，不做性格定性';
