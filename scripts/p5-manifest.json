@@ -575,7 +575,7 @@
     "scripts/ops/launch-preflight.test.mjs": "7fe14c78089cc53e90c9efd1ebb0418904113e3e3b8ee7c84d8a47225a9ef394",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
     "scripts/ops/repo-syntax.test.mjs": "1e30d90cc96af81aefe8d1fe2108853a54de709a5b0b12d12a42a7cc39a306b7",
-    "scripts/ops/runtime-switches-defaults.test.mjs": "aec03ff1425d1be9592446574f5e66c72b3d539da03d6f664c8cd90c798fbd0b",
+    "scripts/ops/runtime-switches-defaults.test.mjs": "bfb6605d60d095b38a756b91f89132d257283bc075b003efef231f63c34058f2",
     "scripts/ops/verify-build.test.mjs": "a42857bd54c1775fa5390d6042bafc4ecad0c707559efd252472eb89f76bfd42",
     "scripts/p5-skip-gate.test.mjs": "7b0406fbaddf4720379f921b2e46e199c62959207881e2a0bc291df527952d0f",
     "scripts/prioritize-todos.test.mjs": "a06086d542700122eab0ae2047904abdb0ba6d3d92fd0e88e79a7eef39f6a4f3",
