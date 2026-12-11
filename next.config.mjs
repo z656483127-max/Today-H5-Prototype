@@ -23,7 +23,8 @@ export const PAGE_CSP = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join('; ');
-const CSP_PAGES = ['/tomorrow.html', '/tomorrow-muse.html', '/card-v2-preview.html'];
+// 2026-12-11：/tomorrow-muse.html 已归档（docs/archive/tomorrow-muse/），不再作为发布页配 CSP。
+const CSP_PAGES = ['/tomorrow.html', '/card-v2-preview.html'];
 
 export default {
   reactStrictMode: true,

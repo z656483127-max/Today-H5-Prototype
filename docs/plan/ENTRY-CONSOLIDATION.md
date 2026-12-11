@@ -12,11 +12,13 @@
 | `tomorrow.html` | **主应用（唯一认证入口）** | middleware 未认证 302 → /login；登录页 next 指向它；全部前端静态测试基准；TomorrowAPI 只消费 /api/chat、/api/tasks、/api/tomorrow |
 | `user-login.html` | 登录页（主入口的必经页） | authn 登录流程 |
 | `manage.html` / `batch-feed.html` / `collect-sources.html` / `collect-status.html` / `health-mock.html` / `card-v2-preview.html` / `dev-progress.html` | 管理/批次/采集/预览/进度工具页 | 被主应用与运维使用，middleware 保护名单内 |
-| `tomorrow-muse.html` | **展示页（1.5MB 单文件）** | 全仓库零页面链接；独立展示用途 |
+| `tomorrow-muse.html` | **展示页（1.5MB 单文件）** | 全仓库零页面链接；独立展示用途（2026-12-11 已归档，见 `docs/archive/tomorrow-muse/README.md`） |
 | `today-mindmap.html` / `today-vs.html` / `tomorrow-architecture.html` | 文档型静态页 | 无交互、零链接 |
 | `authn.js` / `tomorrow-reactions.js` / `card-v2-renderer.js` / `video-frames.js` | 被引用脚本 | 跟随主入口 |
 
 middleware 的 MUSE_PATHS 保护名单：`/tomorrow.html` `/tomorrow-muse.html` `/collect-sources.html` `/collect-status.html` `/health-mock.html` `/card-v2-preview.html` `/manage.html` `/batch-feed.html`。
+
+> 2026-12-11 更新：`/tomorrow-muse.html` 已按主导决策归档到 `docs/archive/tomorrow-muse/`（不再发布）；middleware 的 MUSE_PATHS、next.config 的 CSP_PAGES、server.js/server-3803.js 的 gzip 分支均已同步移除，旧推送由 `public/sw.js` 回落到主入口。下文该清单保留为 12-05 当时口径。
 
 ### 2. 路由面（两套）
 

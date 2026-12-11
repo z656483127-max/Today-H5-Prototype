@@ -101,6 +101,7 @@ function notificationTarget(raw) {
   try {
     const target = new URL(raw || DEFAULT_URL, fallback);
     if (target.origin !== fallback.origin) return fallback.href;
+    // 2026-12-11：muse 展示页已归档（docs/archive/tomorrow-muse/，不再发布）；旧通知与历史链接继续回落到主入口。
     if (target.pathname === '/tomorrow-muse.html') target.pathname = fallback.pathname;
     return target.href;
   } catch (e) {

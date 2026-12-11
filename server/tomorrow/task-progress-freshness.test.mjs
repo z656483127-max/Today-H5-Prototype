@@ -103,9 +103,12 @@ test('异常读数不夹成 0 或 100；旧证据和 JSON 后端按真实来源�
   assert.equal(projectTask({ result: { evidence: { freshUntil: 'invalid' } }, createdAt: stamp }).freshUntil, null);
 });
 
-test('Muse 两个可访问页面实际渲染执行进度，0 有显示，缺值不冒充完成', async () => {
-  for (const file of ['tomorrow.html', 'tomorrow-muse.html']) {
-    const html = fs.readFileSync(path.join(root, 'public', file), 'utf8');
+test('Muse 主页面与归档页实际渲染执行进度，0 有显示，缺值不冒充完成', async () => {
+  for (const file of [
+    path.join(root, 'public', 'tomorrow.html'),
+    path.join(root, 'docs', 'archive', 'tomorrow-muse', 'tomorrow-muse.html'),
+  ]) {
+    const html = fs.readFileSync(file, 'utf8');
     const code = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
     const context = vm.createContext({
       S: {}, listView: {}, detailBody: {}, detailView: {}, currentDetail: null,
