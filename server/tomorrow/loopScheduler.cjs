@@ -164,7 +164,7 @@ function createLoopScheduler(options = {}) {
           const [pregen, feature, sources] = await Promise.all([
             load('./application/tckPregen.js', 'tckPregen'),
             load('../tck/feature.mjs', 'tckFeature'),
-            load('./tck/sources/index.mjs', 'tckSources'),
+            load('../tck/sources/index.mjs', 'tckSources'),
           ]);
           const tick = await pregen.runTckPregenTick({ store: feature.defaultTckBundleStore(), collectFacts: sources.collectFacts });
           if (tick.results.length) log.log(`[guardian] TCK 预生成（${tick.slot}）：${JSON.stringify(tick.results)}`);
