@@ -15,6 +15,7 @@ import { RRF_K, RRF_WEIGHTS, rrfFuse, rankByRelation } from './memory/fusion.js'
 import { synthesizeConfidence, shouldArchive, archiveRowOf } from './memory/confidence.js';
 import { createRelationStore } from './relationGraph.js';
 import { goalFactType } from './memory/goal.js';
+import { checkMemoryWrite, checkLabelWrite, MEMORY_PROVENANCES } from './memory/writePermission.js';
 import { normalizeMemoryTheme, isMemoryTheme } from '../../lib/memory-themes.js';
 
 // 记忆事实类（2026-12-11）：fact / goal 走同一套读路径（可见性、注入、画像、检索、整理）；
@@ -765,6 +766,24 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           ...(fuseMeta ? { fuse: fuseMeta } : {}) };
       } catch (error) { return fail('storage_error', error.message); }
     },
+    // U8 受控写入方入口（cc 2026-12-11）：先按 memory/writePermission.js 的表判权限，再走同一套 save。
+    // 越权 → 与 save 同一错误信封（code='forbidden'），不落盘；权限通过后写入方随 body 进 save 再判一次（双保险）。
+    saveAs(writer, actor, b) {
+      const body = b && typeof b === 'object' && !Array.isArray(b) ? b : {};
+      const gate = checkMemoryWrite(writer, {
+        intent: body.factId ? 'update' : 'create',
+        fact: {
+          scope: body.scope || 'global',
+          subject: body.subject,
+          certainty: body.certainty,
+          type: body.type || (body.goal === true ? 'goal' : 'fact'),
+          provenance: body.provenance,
+        },
+      });
+      // 越权拒绝带上撞的是哪一格（reason），调用方/日志能分辨是主体、来源性质还是意图越界。
+      if (!gate.ok) return { ...fail(gate.code, gate.message), reason: gate.reason, writer: gate.writer };
+      return this.save(actor, { ...body, writer });
+    },
     save(actor, b) {
       if (!validActor(actor) || !validate(b)) return fail('invalid_input','invalid fact');
       return transaction(s => {
@@ -786,6 +805,14 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
           ? b.goalReason.trim().slice(0, 80) : (goal ? (old?.goalReason || null) : null);
         const subject = ['self','agent','other'].includes(b.subject) ? b.subject : old?.subject || 'self';
         const certainty = ['stated','confirmed','inferred','denied'].includes(b.certainty) ? b.certainty : old?.certainty || 'stated';
+        // U8 记忆写入方权限矩阵（cc 2026-12-11，见 memory/writePermission.js）：声明了写入方的路径必须落在自己那几格里，
+        // 越权一律 forbidden 且不落盘；没声明写入方 = 旧调用方，行为一字不变（加性）。
+        // provenance 只由受控写入方设置（「我猜的」= nightly、「我办成的」= steward），普通用户写入恒为 user_statement。
+        const provenance = b.writer && MEMORY_PROVENANCES.includes(b.provenance) ? b.provenance : (old?.provenance || 'user_statement');
+        const writeGate = checkMemoryWrite(b.writer, {
+          intent: old ? 'update' : 'create', fact: { scope: b.scope, subject, certainty, type, provenance },
+        });
+        if (!writeGate.ok) return fail(writeGate.code, writeGate.message);
         if (!old) {
           const duplicate = s.facts.find(f => f.actor === actor && sameBinding(f,b) && active(f) &&
             (f.type || 'fact') === type && f.text === text && (f.subject || 'self') === subject &&
@@ -799,7 +826,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         const f = {
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
-          source: b.source || null, provenance: 'user_statement', subject, certainty, type,
+          source: b.source || null, provenance, subject, certainty, type,
           ...(topic ? { topic } : {}), ...(goal ? { goal: true, ...(goalReason ? { goalReason } : {}) } : {}),
           ...(old?.topicText !== undefined && old?.text === text ? { topicText: old.topicText } : {}),
           domain: typeof b.domain === 'string' && b.domain.trim() ? b.domain.trim().slice(0, 40) : (old?.domain ?? null),
@@ -987,7 +1014,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     // P1 记忆管家（cc 2026-12-08）：模型给条目标的敏感类别（normal/health/finance/identity/others/intimate）。
     // 只是标签：不改正文、不升版本、不影响画像依据指纹；已标过的不覆盖（用户改了正文会是新条目/新版本，见 save）。
     // 记忆成熟度 #3：主题 + 目标标签（不改作用域/可见性）；正文改过会被重新归类（topicText 对不上）
-    labelTopics(actor, items) {
+    labelTopics(actor, items, opts = {}) {
+      const labelGate = checkLabelWrite(opts && opts.writer);
+      if (!labelGate.ok) return fail(labelGate.code, labelGate.message);
       if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, labeled: [] };
       return transaction(s => {
         const done = [];
@@ -1007,7 +1036,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         return { ok: true, labeled: done };
       }, actor);
     },
-    labelSensitivity(actor, items) {
+    labelSensitivity(actor, items, opts = {}) {
+      const labelGate = checkLabelWrite(opts && opts.writer);
+      if (!labelGate.ok) return fail(labelGate.code, labelGate.message);
       if (!validActor(actor) || !Array.isArray(items) || !items.length) return { ok: true, labeled: [] };
       return transaction(s => {
         const done = [];
@@ -1032,7 +1063,9 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       } catch { return []; }
     },
     // 复核结果落盘：都记 slotReviewedAt；模型判「不是同一件事」→ 恢复旧条目（留 slotRestoredNote 可追溯）
-    reviewSlotSupersedes(actor, results) {
+    reviewSlotSupersedes(actor, results, opts = {}) {
+      const labelGate = checkLabelWrite(opts && opts.writer);
+      if (!labelGate.ok) return fail(labelGate.code, labelGate.message);
       if (!validActor(actor) || !Array.isArray(results) || !results.length) return { ok: true, restored: [] };
       return transaction(s => {
         const restored = [];

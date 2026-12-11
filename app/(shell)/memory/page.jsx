@@ -1,6 +1,7 @@
 'use client';
 import {legacyRead} from '@/lib/tomorrowClient';
 import FactMemory from '@/components/tomorrow/FactMemory';
+import AgentDoings from '@/components/tomorrow/AgentDoings';
 import { useEffect, useState } from 'react';
 import { EmptyState, Skeleton } from '@/components/ui';
 import { prefsList, prefSave, prefDelete, taskStates, taskState } from '@/lib/tomorrowClient';
@@ -36,6 +37,7 @@ export default function MemoryPage() {
       </div>
 
       <FactMemory />
+      <AgentDoings />
       <TomorrowMuted />
 
       <TomorrowPrefs />

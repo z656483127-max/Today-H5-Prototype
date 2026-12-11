@@ -2,6 +2,7 @@
 // F1 async await；F2 lease_token fencing；F3 接管保留 checkpoint（store 层）；F4 未知结果不自动重试。
 // H1：attempt/event 台账（task_attempts/task_events）+ handler 执行期间 heartbeat 生产循环 + settled/lost_lease 落状态。
 import { randomUUID } from 'node:crypto';
+import { recordAccomplishment } from './memory/accomplishments.js';
 
 // 退避：delay = min(cap, base * 2^(attempt-1))，再套 equal jitter（[d/2, d]）。attempt 为刚失败的那次（从 1 起）。
 // random 可注入（测试确定性）；非法入参回落默认值。纯函数，不触 store。
@@ -153,6 +154,12 @@ export async function runOne(taskStore, handler, { now = Date.now, leaseMs = 600
   }
   fin('succeeded', null);
   ev('finished', '执行完成');
+  // U9 它替你办成的事（memory/accomplishments.js）：办成了才记一条 subject='agent'，记忆页【关于我自己】可读。
+  // best-effort：记忆写失败/没归属都不影响任务回执（这一段不抛）。
+  try {
+    const owner = t.owner_id || t.actor || null;
+    if (owner) recordAccomplishment(owner, 'task_done', { title: t.name || t.description || t.id });
+  } catch { /* 记忆失败不阻断任务 */ }
   writeReceipt({ id: 'rcpt-' + randomUUID(), taskId: t.id, attempt, leaseToken, operationId: operationId || null, status: 'succeeded', resultRef: null, createdAt: new Date().toISOString() });
   return { ok: true, claimed: true, taskId: t.id, attempt, status: 'succeeded', receiptId: receiptId, result, attemptId, auditWarnings };
 }

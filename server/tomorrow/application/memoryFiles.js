@@ -138,7 +138,7 @@ export async function readFileIntoMemory(actor, fileId, { env = process.env, sto
   const modelFailed = got.ok ? null : got.code;
   // 上传就是要记：文件里写明的直写（来源「文件 · 名」）；推断进待确认
   for (const f of got.commit) {
-    const saved = store.save(actor, { text: String(f.text).trim(), scope: 'global', certainty: 'stated', source });
+    const saved = store.saveAs('import', actor, { text: String(f.text).trim(), scope: 'global', certainty: 'stated', source });
     if (saved && saved.ok && saved.fact && !saved.duplicate) factIds.push(saved.fact.factId);
   }
   if (pending.length) { try { addPending(actor, pending, { originText: rec.name }); } catch { /* 待确认写失败不影响已记下的 */ } }

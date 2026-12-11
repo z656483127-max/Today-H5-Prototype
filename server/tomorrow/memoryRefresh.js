@@ -16,7 +16,7 @@ export function refresh(store, actor, id, version, { evidence, now = Date.now } 
   const note = evidence ? ('[刷新] ' + String(evidence).slice(0, 200)) : '[刷新] 无新证据（仅重置信）';
   const source = [cur.fact.source, note].filter(Boolean).join('；').slice(0, 2000);
   const ts = typeof now === 'function' ? now() : now;
-  return store.save(actor, {
+  return store.saveAs('steward', actor, {
     factId: id,
     version: v,
     text: cur.fact.text,

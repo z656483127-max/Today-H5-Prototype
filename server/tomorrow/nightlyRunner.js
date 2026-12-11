@@ -12,6 +12,7 @@ import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, renderMemo
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 import { buildNightlyInference } from './readModels/nightlyEvidence.js';
+import { checkMemoryWrite } from './memory/writePermission.js';
 // L2 关系时效：夜间维护也是「写关系失效」的入口（到期收口 / 同类唯一配偶称谓去重），不掉在抽取入口一处。
 import { createRelationStore } from './relationGraph.js';
 
@@ -229,6 +230,13 @@ export function runNightlyReflection(input = {}) {
       if (!result.ok) return result;
       const inference = buildNightlyInference({ state, actor, now });
       if (inference) {
+        // U8 记忆写入方权限矩阵：夜间整理不经 store.save（派生记录原子替换），权限仍在同一张表上判——
+        // nightly 只许产「我猜的」（certainty=inferred + provenance=nightly_inference + 主体本人 + 全局）。
+        const gate = checkMemoryWrite('nightly', {
+          intent: 'derive',
+          fact: { scope: inference.scope, subject: inference.subject, certainty: inference.certainty, type: inference.type, provenance: inference.provenance },
+        });
+        if (!gate.ok) return fail('writer_forbidden', gate.message);
         appendMemoryVersion(state, inference, 'nightly_infer');
         state.facts.push(inference);
         result.built.push({ factId: inference.factId });

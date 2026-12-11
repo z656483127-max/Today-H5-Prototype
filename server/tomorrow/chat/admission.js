@@ -253,10 +253,10 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
     if (!reply || reply.ok === false) return { ...out, ok: false, code: reply?.code || 'model_unavailable' };
     let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ...out, ok: false, code: 'bad_json' }; }
     const parsed = parseMaintenance(value, facts, { labelFacts, reviews, maxOutdated: outdatedMaxOf(env), mergePairs, topicFacts });
-    if (parsed.topics.length) { const r = store.labelTopics(actor, parsed.topics); if (r.ok) out.topics = r.labeled.length; }
+    if (parsed.topics.length) { const r = store.labelTopics(actor, parsed.topics, { writer: 'steward' }); if (r.ok) out.topics = r.labeled.length; }
     if (parsed.merge.length) { const r = store.mergeChosen(actor, parsed.merge, { at }); if (r.ok) out.merged = r.merged.length; }
-    if (parsed.labels.length) { const r = store.labelSensitivity(actor, parsed.labels); if (r.ok) out.labeled = r.labeled.length; }
-    if (parsed.review.length) { const r = store.reviewSlotSupersedes(actor, parsed.review); if (r.ok) out.restored = r.restored; }
+    if (parsed.labels.length) { const r = store.labelSensitivity(actor, parsed.labels, { writer: 'steward' }); if (r.ok) out.labeled = r.labeled.length; }
+    if (parsed.review.length) { const r = store.reviewSlotSupersedes(actor, parsed.review, { writer: 'steward' }); if (r.ok) out.restored = r.restored; }
     if (wantOutdated && parsed.outdated.length) {
       const r = store.supersedeByStatement(actor, parsed.outdated, { text, at });
       if (r.ok) out.superseded = r.superseded;
@@ -381,7 +381,7 @@ export function commitStated(actor, facts, { store = null } = {}) {
   try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
   for (const f of facts) {
     try {
-      const saved = mem.save(actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
+      const saved = mem.saveAs('chat', actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
         ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}),
         // 记忆架构补强 #1/#2：直写也要带上主题与目标类（此前只带 domain，直写会把抽取时的归类丢掉）
         ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),

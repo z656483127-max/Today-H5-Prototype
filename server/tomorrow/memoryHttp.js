@@ -18,6 +18,9 @@ export async function memoryRequest(request, method, id, parsedBody) {
     const parsed = parsedBody ?? await parseJsonObject(request);
     if (!parsed.ok) return NextResponse.json(parsed.error,{status:parsed.status});
     const body = parsed.body;
+    // U8 记忆写入方权限矩阵：写入方（writer）与来源性质（provenance）只能由进程内受控路径声明。
+    // 请求体里带这两个字段一律剥掉（不报错、按普通用户写入），网页端无法伪造成「我猜的 / 我办成的」。
+    delete body.writer; delete body.provenance;
     if (!memory.acceptsTask(body.taskId)) return NextResponse.json({object:'error',code:'not_found'},{status:404});
     if (method === 'POST' && (body.factId !== undefined || body.version !== undefined)) {
       return NextResponse.json({object:'error',code:'invalid_input',message:'use PATCH for corrections'},{status:400});

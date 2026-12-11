@@ -5,6 +5,7 @@ import path from 'node:path';
 import {renderDocument} from '../documents/service.js';
 import {readZipEntries,writeZip} from '../documents/zip.js';
 import {resolveMemoryCitation} from '../readModels/profile.js';
+import {recordAccomplishment} from '../memory/accomplishments.js';
 export const TEMPLATES=Object.freeze({weather:['text','kv'],brief:['text','list'],news:['text','list'],market:['kv','progress'],health:['timeline','progress'],task:['text','list','progress'],memory:['text','kv'],insight:['text'],default:['text']});
 export const validHash=h=>typeof h==='string'&&/^[A-Za-z0-9_-]{64}$/.test(h);
 const fail=(message,code='generate.invalid')=>({ok:false,code,message});
@@ -181,5 +182,9 @@ export function persistChatArtifact({ owner, source, mime, filename, bytes, turn
     try { fs.renameSync(tmp, dir); } catch (error) { if (!fs.existsSync(dir)) throw error; raced = true; }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   const saved = readArtifact(owner, hash, { env, ...options });
+  // U9 它替你办成的事：产物真落盘了才记（已存在的同内容产物不重复记）；best-effort，不影响产物返回。
+  if (saved.ok) {
+    try { recordAccomplishment(owner, 'file_created', { title: filename }); } catch { /* 记忆失败不阻断产物 */ }
+  }
   return saved.ok ? { ok: true, artifact: saved.artifact, meta: saved.meta, alreadyExists: raced } : saved;
 }

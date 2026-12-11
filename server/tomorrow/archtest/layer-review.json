@@ -2126,5 +2126,19 @@
     "responsibility": "G3 判断结果写路径：九态 actOutcome + 重要度延迟账落库（开关默认关，feed GET 不调用）。",
     "evidenceLine": 17,
     "evidence": "export function recordJudgedItem({ actor, item, now = Date.now(), env = process.env, source = 'push',"
+  },
+  {
+    "file": "server/tomorrow/memory/writePermission.js",
+    "layer": "shared-contract",
+    "responsibility": "U8 记忆写入方权限矩阵：chat/steward/nightly/import 四方的格子与判定，越权拒绝（纯函数、零依赖，被 L3 memory.js 与 L4/L5 判读共用）。",
+    "evidenceLine": 16,
+    "evidence": "export const MEMORY_WRITERS = Object.freeze(['chat', 'steward', 'nightly', 'import']);"
+  },
+  {
+    "file": "server/tomorrow/memory/accomplishments.js",
+    "layer": 4,
+    "responsibility": "U9 它替你办成的事：任务完成/文件生成/提醒送达 → 写一条 subject=agent 记忆（写入方 steward），并给记忆页【关于我自己】只读列表。",
+    "evidenceLine": 98,
+    "evidence": "export function recordAccomplishment(actor, kind, detail = {}, { store = null, now = Date.now } = {}) {"
   }
 ]

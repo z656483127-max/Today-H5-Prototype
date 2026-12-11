@@ -562,6 +562,8 @@
     "lib/llm-fallback.test.mjs",
     "server/tomorrow/application/modelFallback.test.mjs",
     "server/tomorrow/capabilities/connector/connectors.test.mjs",
+    "server/tomorrow/memory/write-permission.test.mjs",
+    "server/tomorrow/memory/accomplishments.test.mjs",
     "server/tomorrow/g3-pipeline-contract.test.mjs"
   ]
 }
