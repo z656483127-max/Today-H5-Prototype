@@ -15,6 +15,8 @@ import {
 import { measureChatOutput } from './chatOutput.js';
 import { checkById, checkIdOfClaim } from './checks.js';
 import { qualityV1Enabled } from './turn.js';
+import { QUALITY_FALLBACK_SYSTEM as PERSONA_FALLBACK_SYSTEM } from '../prompts/persona.js';
+import { REWRITE_HEADER, REWRITE_FACTS_HEADER, REWRITE_ARTIFACTS_HEADER, REWRITE_TAIL } from '../prompts/guards.js';
 
 export const PRECHECK_SCHEMA = 'tomorrow-quality-precheck.v1';
 export const PRECHECK_EVENT = 'quality.precheck';
@@ -162,23 +164,18 @@ export function decidePrecheck({ draft = '', facts = {}, claims = [], measure = 
 /** 重写提示（给模型看）：只给事实与硬要求，不给「更正」这个词——用户看到的应是重写后的正文，不是补丁。 */
 export function buildRewriteMessages({ reply = {}, draft = '', hints = [], artifactsMade = [] } = {}) {
   const messages = Array.isArray(reply.messages) ? reply.messages : [];
-  const system = messages.find((m) => m && m.role === 'system') || { role: 'system', content: '你是 Tomorrow 助手。' };
+  const system = messages.find((m) => m && m.role === 'system') || { role: 'system', content: PERSONA_FALLBACK_SYSTEM };
   const lastUser = [...messages].reverse().find((m) => m && m.role === 'user') || { role: 'user', content: '' };
   const lines = [
-    '你上一条回复草稿里有和事实不符的说法，需要重写。',
-    '事实（以这些为准）：',
+    REWRITE_HEADER,
+    REWRITE_FACTS_HEADER,
     ...hints.map((h) => '- ' + String(h).replace(/\s+/g, ' ').trim()),
   ];
   if (artifactsMade.length) {
-    lines.push('真实产物（保留这些链接/卡片；其它链接一律删掉）：');
+    lines.push(REWRITE_ARTIFACTS_HEADER);
     for (const a of artifactsMade) lines.push('- ' + artifactMarker(a).trim());
   }
-  lines.push(
-    '',
-    '要求：只输出重写后的回复正文（用户直接看到的那条）；保留有用的建议、追问和已确认的事实；',
-    '删掉任何声称「已完成 / 已生成 / 已派出 / 已记住」但上面事实没有的动作；不要编造链接、下载卡或产物；',
-    '不要写「更正」字样，也不要解释你在改写。',
-  );
+  lines.push(...REWRITE_TAIL);
   return [system, lastUser, { role: 'assistant', content: String(draft || '') }, { role: 'user', content: lines.join('\n') }];
 }
 
@@ -389,7 +386,7 @@ export async function replayChatCases({ cases = [], limit = 50, rewrite = safeRe
       : [];
     const reply = {
       messages: [
-        { role: 'system', content: '你是 Tomorrow 助手。' },
+        { role: 'system', content: PERSONA_FALLBACK_SYSTEM },
         { role: 'user', content: String(c.request || '') },
       ],
       tools: offered,

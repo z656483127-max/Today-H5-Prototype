@@ -1,6 +1,11 @@
 // 记忆整理第二层（cc 2026-12-10）：意思一样、说法不同（「带老人」/「带父母」）规则认不出——挑出「有点像」的几对交给模型判断。
 // 【纯函数，零依赖】只挑候选、拼提示词片段、解析结果；写回由 memory.mergeChosen 做（失效不删除、可撤回）。
 // 已判过「不是同一件事」的对（notSameAs）不再问，免得每轮重复花钱。
+// 提示词片段已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { MERGE_TASK, mergeSection } from '../prompts/maintenance.js';
+
+export { MERGE_TASK, mergeSection };
+
 export const MERGE_PAIRS_PER_CALL = 4;
 const norm = (t) => String(t || '').replace(/^用户(的)?|^我(的)?/, '').replace(/[，。、；：！？,.;:!?\s（）()「」"'“”]/g, '').replace(/[了的呢吧啊]/g, '');
 export function bigrams(t) { const s = norm(t); const g = new Set(); for (let i = 0; i < s.length - 1; i++) g.add(s.slice(i, i + 2)); return g; }
@@ -22,11 +27,6 @@ export function mergeCandidates(facts, { lo = 0.3, hi = 0.6, max = MERGE_PAIRS_P
   return out;
 }
 
-export const MERGE_TASK = '「合并」：下面每一对记忆条目，判断是不是在说同一件事（同一个计划/同一个人的同一个信息，只是说法不同）。' +
-  '是同一件事：same=true，keep 选信息更全、更具体的那条（a 或 b）；只是相关但不是同一件事（比如两个不同的计划、一个是计划一个是已发生）：same=false。拿不准就 false。';
-export function mergeSection(pairs) {
-  return '待判断的记忆对：\n' + pairs.map((p) => p.id + '：a「' + String(p.a.text).replace(/\s+/g, ' ').slice(0, 120) + '」 / b「' + String(p.b.text).replace(/\s+/g, ' ').slice(0, 120) + '」').join('\n');
-}
 /** 解析模型输出 → [{ keep, drop, same }]（只认给出的对、keep 只能 a/b） */
 export function parseMerge(value, pairs) {
   const arr = value && Array.isArray(value.merge) ? value.merge : [];

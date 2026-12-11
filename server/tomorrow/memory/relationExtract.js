@@ -9,6 +9,10 @@ import { validatePersonName } from './entityValidate.js';
 // KG-03：同人合并迁到 memory/personEntity.js（exact 归一 + 唯一亲属称谓别名桥）。
 // 这里保留 personNodesFromEdges 的导出名/签名，只做委托——run-relation-eval / chat/context / 测试不用改 import。
 import { personNodes, KIN_SYNONYMS as KIN_SYNONYM_GROUPS, kinKey as kinNormalize } from './personEntity.js';
+// 提示词片段已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { RELATION_TASK } from '../prompts/maintenance.js';
+
+export { RELATION_TASK };
 
 export const KIN_SYNONYMS = KIN_SYNONYM_GROUPS;
 export { kinNormalize as kinKey };
@@ -57,12 +61,6 @@ export function mentionsPerson(text) {
   if (t.replace(/\s+/g, '').length < 3) return false;
   return KIN_RE.test(t) || NAME_RE.test(t);
 }
-
-export const RELATION_TASK = '「身边的人」：他刚说的话里，如果明确提到了他身边的某个具体的人（家人、伴侣、朋友、同事、老师、医生…），' +
-  '记下这个人的名字或他对这人的称呼（name），以及这人和他的关系（relation，用他的说法，如 老婆、女儿、同事、大学室友）。' +
-  '一句里提到几个人就每人一条（"我爸和我哥周末来" → 爸爸、哥哥两条）。例："我老婆王丽下周生日" → {"name":"王丽","relation":"老婆"}；"我妈最近腰疼" → {"name":"妈妈","relation":"妈妈"}；"小李也去" 没说关系 → {"name":"小李","relation":""}。' +
-  '不记：他自己、公众人物/明星/影视角色、泛指的人（"别人""大家""有人"）、假设的人、别人家的亲戚（"同事的老婆"不记老婆）；' +
-  '没有名字也不是唯一一个的泛称（"和同事聊天""遇到一个老同学""几个朋友"）不记——只有爸妈、老婆老公、女儿这类他只有一个的亲人可以用称呼当名字。拿不准就不记。';
 
 const MAX_RELATIONS = 5;
 const SINGLE_KIN_FULL = { 爸: '爸爸', 妈: '妈妈', 哥: '哥哥', 姐: '姐姐', 弟: '弟弟', 妹: '妹妹', 爷: '爷爷', 奶: '奶奶' };

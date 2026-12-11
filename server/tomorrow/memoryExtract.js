@@ -10,6 +10,7 @@ import { modelNowText } from './businessDay.js';
 import { documentPart } from './memory/dsFiles.js';
 import { refineGoal, goalFactType } from './memory/goal.js';
 import { normalizeMemoryTheme } from '../../lib/memory-themes.js';
+import { memoryExtractSuffix } from './prompts/maintenance.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
 export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
@@ -83,9 +84,7 @@ export async function extractFactsWithModel({ text, document, documentName, sign
     messages: [
       // 系统提示末尾带「今天是哪天」（只到日，一天内不变，前缀缓存照样命中；用户消息仍是他的原话，契约不变）：
       // 相对时间要落成具体日期再记（cc 12-09 真机：「下周五是她生日」被原样记成「生日在下周五」，过一周就错了）
-      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + '\n今天是 ' + todayText(now) + '。content 里的相对时间（今天/明天/下周五/下个月……）换成具体日期再写；evidence 仍逐字引用原话。' +
-        '写法要像人说话：年龄、几年级这类会变的写「今年（2026 年）三岁」，不要写「三岁（2026 年）」「2026年时三岁」；其它「今年/明年」写成具体年份（如「2026 年」）。' +
-        '他没说到的不记成状态：不写「还没定/还空着/还没准备」，除非他自己这么说。' },
+      { role: 'system', content: memoryExtractionPrompt({ requireEvidence: true, ...(maxItems !== 3 ? { maxItems } : {}) }) + memoryExtractSuffix(todayText(now)) },
       { role: 'user', content: userContent },
     ],
     mockMessage: '真实模型未启用（mock 结果不作为记忆候选）',

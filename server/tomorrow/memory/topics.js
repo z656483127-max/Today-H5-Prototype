@@ -5,19 +5,15 @@
 // 主题是标签（fact.topic），不是作用域：不改变可见性与注入口径。
 import { MEMORY_THEMES, normalizeMemoryTheme, isMemoryTheme } from '../../../lib/memory-themes.js';
 import { refineGoal } from './goal.js';
+import { topicTask, topicSection } from '../prompts/maintenance.js';
+
+export { topicSection };
 
 export const TOPICS = MEMORY_THEMES; // 提示词与归类共用同一份词表（lib/memory-themes.js），避免两套口径
 export const MAX_TOPICS_PER_CALL = 8;
 
-export const TOPIC_TASK = '「归类」：给 t 编号的每条记忆从这个词表里挑一个主题：' + TOPICS.join('、') + '。' +
-  '再判断它是不是他【长期在追的目标】（goal=true）：要持续一段时间去做、会反复回来的事，如减肥、备考、学一门语言、存钱买房、带父母旅行这类；' +
-  '一次性的安排、已经是事实的状态（住哪、在哪上班、喜欢什么）都不是目标。拿不准就 goal=false。' +
-  '判定依据（任一）：反复提及、有长期期限（今年/年底/半年内/到几岁）、有目标词（目标/计划/坚持/一定要/减肥/备考/攒钱/学会）。';
-
-const line = (t, n = 160) => String(t || '').replace(/\s+/g, ' ').slice(0, n);
-export function topicSection(facts) {
-  return '待归类的记忆：\n' + facts.map((f, i) => 't' + (i + 1) + '：' + line(f.text)).join('\n');
-}
+// 提示词片段已集中到 prompts/maintenance.js（文本逐字未改）；词表仍由本模块的唯一口径传入。
+export const TOPIC_TASK = topicTask(TOPICS);
 
 /** 只认清单内编号与词表内主题；解析不了的留空（下次再归） */
 export function parseTopics(value, facts) {

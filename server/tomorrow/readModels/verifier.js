@@ -5,6 +5,7 @@ import path from 'node:path';
 import { roleComplete } from '../judge/roleModel.js';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { withFileLock } from '../fileLock.js';
+import { VERIFIER_SYSTEM } from '../prompts/guards.js';
 
 export function verifierLogPath(env = process.env) {
   return env.TOMORROW_VERIFIER_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'verifier-log.json');
@@ -12,8 +13,7 @@ export function verifierLogPath(env = process.env) {
 
 export function verifierPrompt({ report, evidence }) {
   return [
-    { role: 'system', content: '你是检查员。下面是一份报告和写报告时工具真实拿到的材料。逐条看报告里的具体事实（数字、日期、名称、结论），判断材料里有没有依据。' +
-      '报告自己说明「没能核实」的不算问题。只输出 JSON：{"supported":true|false,"unsupported":["没依据的事实原句，最多5条"],"note":"一句话"}' },
+    { role: 'system', content: VERIFIER_SYSTEM },
     { role: 'user', content: '【报告】\n' + String(report).slice(0, 6000) + '\n\n【材料】\n' + evidence.map((e, i) => '#' + (i + 1) + '\n' + e).join('\n\n').slice(0, 16000) },
   ];
 }

@@ -4,10 +4,12 @@
 // 候选抽取（memoryExtract）走结构化输出 + 冻结准入契约，本轮不合并（风险说明见 MEMORY-PLAN-V3 §A2）。
 import { parseOutdated } from './outdated.js';
 import { parseGloss } from './gloss.js';
-import { RELATION_TASK, parseRelations } from './relationExtract.js';
-import { LABEL_TASK, REVIEW_TASK, labelSection, reviewSection, parseLabels, parseReviews } from './steward.js';
-import { MERGE_TASK, mergeSection, parseMerge } from './mergeCandidates.js';
-import { TOPIC_TASK, topicSection, parseTopics } from './topics.js';
+import { parseRelations } from './relationExtract.js';
+import { parseLabels, parseReviews } from './steward.js';
+import { parseMerge } from './mergeCandidates.js';
+import { TOPIC_TASK, parseTopics } from './topics.js';
+// 提示词文案已集中到 prompts/maintenance.js（文本逐字未改）；本文件只做任务清单/数据段拼装。
+import { RELATION_TASK, LABEL_TASK, REVIEW_TASK, MERGE_TASK, labelSection, reviewSection, mergeSection, topicSection, maintenanceSystem } from '../prompts/maintenance.js';
 
 const MAX_RECENT = 8;
 
@@ -41,7 +43,7 @@ export function maintenancePrompt({ facts = [], recent = [], text = '', wantOutd
   if (topicFacts.length) parts.push(topicSection(topicFacts));
   if (wantOutdated || wantGloss || wantRelations) parts.push('他刚说：' + String(text).slice(0, 500));
   return [
-    { role: 'system', content: '你在维护一个人的记忆。\n' + tasks.join('\n') + '\n只输出 JSON：{' + shape.join(',') + '}' + (wantOutdated ? '，没有过时的就 "outdated":[]' : '') + (wantRelations ? '，没提到身边的人就 "relations":[]' : '') + '。' },
+    { role: 'system', content: maintenanceSystem({ tasks, shape, wantOutdated, wantRelations }) },
     { role: 'user', content: parts.join('\n\n') },
   ];
 }

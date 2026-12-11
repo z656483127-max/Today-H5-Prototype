@@ -3,6 +3,10 @@
 // 防编造：每段必须标出依据的事实编号（只认清单内的），没有依据的段落丢掉；不推测、不评价、不写清单外的事。
 // 失效：存储里记下依据事实的 id + 指纹（同 nightlySourceFingerprint），任何一条被改、删、过期 → 整份作废不展示，等重写。
 // 本模块只放纯函数；模型调用与存取在 memory/summaryService.js（应用层门面 application/memorySummary.js）。
+// 提示词文案已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
+import { summaryPrompt } from '../prompts/maintenance.js';
+
+export { summaryPrompt };
 
 export const SUMMARY_PROFILE_ID = 'memory-summary';
 // 画像专用的高敏补充词（cc 2026-12-08 交叉验证：T9 sensitivityOf 漏判「我在吃舍曲林，医生说吃半年」）。
@@ -16,18 +20,6 @@ export function summarySources(facts, now = Date.now()) {
   return (Array.isArray(facts) ? facts : []).filter((f) => f && f.factId && typeof f.text === 'string' && f.text.trim() &&
     ['fact', 'goal', undefined, null].includes(f.type) && (f.subject || 'self') === 'self' && ['stated', 'confirmed'].includes(f.certainty || 'stated') &&
     f.provenance !== 'nightly_inference' && (f.expiresAt == null || f.expiresAt > now)).slice(-MAX_FACTS);
-}
-
-export function summaryPrompt(facts) {
-  const list = facts.map((f, i) => 'm' + (i + 1) + '：' + (f.type === 'goal' || f.goal === true ? '【目标】' : '') + String(f.text).replace(/\s+/g, ' ').slice(0, 200)).join('\n');
-  return [
-    { role: 'system', content: '你在为一个人写「我对你的了解」，他自己会在记忆页看到。依据只有下面这些记忆条目。\n' +
-      '按主题分 2–6 段（例如：生活与家人、工作、健康与饮食、习惯与偏好、近期在做的事），每段 1–3 句，用第二人称「你」，平实具体。\n' +
-      '每段都要标出依据的条目编号。只写条目里有的，不推测性格、不评价、不补充条目以外的事；同一件事条目之间矛盾时写较新的（编号大的较新）。\n' +
-      '条目标了「目标」的是他长期在追的事（如减肥、备考、存钱），可以单独成段写清进度与期限，但只写条目里有的事实。\n' +
-      '只输出 JSON：{"sections":[{"title":"短标题","text":"…","basis":["m1","m3"]}]}' },
-    { role: 'user', content: '记忆条目：\n' + list },
-  ];
 }
 
 // 只接受清单内编号；没依据的段落丢掉；最多 6 段
