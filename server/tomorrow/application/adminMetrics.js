@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCapUsage } from '../runtime/capUsage.js';
+import { userMessageStamps, messageStoreMode } from '../messageStore.js';
 import { adminRuns } from './runTrace.js';
 import { createTckBundleStore, defaultTckDir, TCK_STORE_VERSION } from '../../tck/store/index.mjs';
 import { createFeedbackStore, resolveStatePath } from '../feedback.js';
@@ -101,19 +102,16 @@ function blankRow(owner, day) {
 }
 
 // ---------- 当日聚合读取（读失败 → 返回 false，列置 null 并写 note，不编数） ----------
-function collectTurns(file, rows, zone) {
-  const state = readJson(file);
-  if (!state || state.version !== 1 || !Array.isArray(state.conversations)) return false;
-  for (const conv of state.conversations) {
-    if (!conv || typeof conv.actor !== 'string' || !Array.isArray(conv.items)) continue;
-    for (const item of conv.items) {
-      if (!item || item.role !== 'user') continue;
-      const ms = msOf(item.ts);
-      const row = ms === null ? null : rows.get(conv.actor + '|' + businessDayKey(ms, zone));
-      if (row) {
-        row.turns += 1;
-        row.effective.byKind.turns += 1; // 对话轮 = 用户发出的消息（assistant 不算），每轮 1 次
-      }
+// E0（2026-12-11）：按消息存储当前模式读（TOMORROW_STORE_MESSAGES=sqlite 时读 tomorrow.sqlite），不再直读 messages.json
+function collectTurns(file, rows, zone, env = process.env) {
+  const stamps = userMessageStamps({ filePath: file, mode: messageStoreMode(env), dbPath: env.TOMORROW_SQLITE_PATH || null });
+  if (!stamps) return false;
+  for (const { actor, ts } of stamps) {
+    const ms = msOf(ts);
+    const row = ms === null || typeof actor !== 'string' ? null : rows.get(actor + '|' + businessDayKey(ms, zone));
+    if (row) {
+      row.turns += 1;
+      row.effective.byKind.turns += 1; // 对话轮 = 用户发出的消息（assistant 不算），每轮 1 次
     }
   }
   return true;
@@ -410,7 +408,7 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
   const rows = new Map();
   for (const owner of picked) for (const day of days) rows.set(owner.ownerId + '|' + day, blankRow(owner, day));
 
-  const turnsOk = collectTurns(messagesPath(env), rows, zone);
+  const turnsOk = collectTurns(messagesPath(env), rows, zone, env);
   const costOk = collectCost(usagePath(env), rows, zone);
   const memoryOk = collectMemory(memoryPath(env), rows, zone);
   const pendingOk = collectPending(extractPath(env), rows, zone);

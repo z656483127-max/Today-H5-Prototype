@@ -63,7 +63,7 @@ test('#3 归类任务：只认清单编号与词表主题；归过的不再归�
   assert.match(msgs[0].content, /"topics"/);
   assert.match(msgs[1].content, /t1：在减肥/);
   const parsed = parseMaintenance({ topics: [{ id: 't1', topic: '健康运动', goal: true }, { id: 't2', topic: '亲戚' }, { id: 't9', topic: '工作' }] }, [], { topicFacts: todo });
-  assert.deepEqual(parsed.topics, [{ factId: 'a', topic: '健康运动', goal: true }]);
+  assert.deepEqual(parsed.topics, [{ factId: 'a', topic: '健康运动', goal: true, reason: '模型判定·目标词' }]); // 模型判 + 规则兜底（与抽取同口径）
   assert.ok(TOPICS.includes('家人朋友') && topicSection(todo).startsWith('待归类的记忆'));
 });
 

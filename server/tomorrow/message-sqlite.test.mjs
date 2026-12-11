@@ -124,3 +124,21 @@ test('导入 --resync：以 JSON 为准覆盖已经不一致的会话', () => {
   assert.deepEqual(sq.list({ actor: 'u1' }), js.list({ actor: 'u1' }));
   closeTomorrowDb(d.db);
 });
+
+test('看数与清除在 sqlite 模式下也对：管理台按库读用户消息；账号清除删库里的行', async () => {
+  const { userMessageStamps } = await import('./messageStore.js');
+  const d = dirs();
+  const sq = createMessageStore({ filePath: d.file, mode: 'sqlite', dbPath: d.db });
+  sq.append({ actor: 'u1', id: 'user-1', role: 'user', text: '一', ts: '2026-12-10T08:00:00.000Z' });
+  sq.append({ actor: 'u1', id: 'assistant-1', role: 'assistant', text: '二', mode: 'real', ts: '2026-12-10T08:00:01.000Z' });
+  sq.append({ actor: 'u2', id: 'user-1', role: 'user', text: '三', ts: '2026-12-10T09:00:00.000Z' });
+  assert.deepEqual(userMessageStamps({ filePath: d.file, mode: 'sqlite', dbPath: d.db }).map((x) => x.actor).sort(), ['u1', 'u2']);
+  assert.equal(userMessageStamps({ filePath: d.file, mode: 'json' }), null, 'json 模式没文件 = 读不到');
+  const { purgeAdditionalDomains } = await import('./application/ownerPurge.js');
+  const r = purgeAdditionalDomains('u1', { STORE_DATA_DIR: d.dir, TOMORROW_MESSAGES_PATH: d.file, TOMORROW_SQLITE_PATH: d.db });
+  const dom = r.find((x) => x.name === 'tomorrow-sqlite');
+  assert.equal(dom.removed, 2);
+  assert.equal(sq.list({ actor: 'u1' }).items.length, 0);
+  assert.equal(sq.list({ actor: 'u2' }).items.length, 1);
+  closeTomorrowDb(d.db);
+});

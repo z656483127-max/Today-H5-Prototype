@@ -163,7 +163,7 @@ test('#1 分组：目标单列 + 词表序分组；未归类最后；未归类�
     { id: 't2', topic: '胡写', goal: false },
     { id: 't9', topic: '工作', goal: true },
   ] }, [{ factId: 'a', text: 'a' }, { factId: 'b', text: 'b' }]);
-  assert.deepEqual(parsed, [{ factId: 'a', topic: '健康运动', goal: true }]);
+  assert.deepEqual(parsed, [{ factId: 'a', topic: '健康运动', goal: true, reason: '模型判定' }]); // 12-11 维护补归类也走 refineGoal，带依据
 });
 
 test('#1 候选入库携带：候选保留 topic/goal，确认时写进记忆（不再只带 domain）', async () => {

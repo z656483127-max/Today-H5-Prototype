@@ -276,6 +276,25 @@ function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString()
   };
 }
 
+/**
+ * 管理台看数用（E0，2026-12-11）：所有用户消息的 {actor, ts}，按当前存储模式读（json / dual 读 JSON，sqlite 读库）。
+ * 读不了返回 null（调用方显示「—」，不拿残缺数据算）。
+ */
+export function userMessageStamps({ filePath = fileOf(), mode = messageStoreMode(), dbPath = null } = {}) {
+  if (mode === 'sqlite') {
+    try {
+      const db = openTomorrowDb(dbPath || sqlitePathFor(filePath));
+      return db.prepare("SELECT actor, ts FROM tm_messages WHERE role = 'user'").all().map((r) => ({ actor: r.actor, ts: r.ts }));
+    } catch { return null; }
+  }
+  if (!fs.existsSync(filePath)) return null; // 与旧看数口径一致：没有消息文件 = 读不到（显示「—」），不当成 0
+  const current = readState(filePath);
+  if (!current.ok) return null;
+  const out = [];
+  for (const row of current.state.conversations) for (const item of row.items) if (item.role === 'user') out.push({ actor: row.actor, ts: item.ts });
+  return out;
+}
+
 /** 账号清除（ownerPurge / admin.purgeUser）：删掉 SQLite 里这个人的所有消息；库不存在 = 没东西可删 */
 export function purgeMessagesSqlite(actor, { filePath = fileOf(), dbPath = null } = {}) {
   const file = dbPath || sqlitePathFor(filePath);

@@ -10,7 +10,7 @@ export function withBackupDirectoryLock(directory, work) {
   return withFileLock(path.join(directory, '.backup-directory'), work);
 }
 const oldData = path.join(process.cwd(), '.data');
-const sqliteOverrides = [process.env.TOMORROW_AUTHN_DB, process.env.TOMORROW_BILLING_DB].filter(Boolean).map(p => path.resolve(p));
+const sqliteOverrides = [process.env.TOMORROW_AUTHN_DB, process.env.TOMORROW_BILLING_DB, process.env.TOMORROW_SQLITE_PATH /* E0 迁移热数据库 */].filter(Boolean).map(p => path.resolve(p));
 const jsonOverrides = [process.env.TOMORROW_MEMORY_PATH, process.env.LEGACY_STORE_DIR && path.join(process.env.LEGACY_STORE_DIR, 'store.json')]
   .filter(Boolean).map(p => path.resolve(p));
 
