@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMessageStore } from './messageStore.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf05-chat-interrupted-'));
 const filePath = path.join(dir, 'messages.json');
@@ -56,7 +57,7 @@ test('PF-05 接线（静态）：runChat 在收尾按「未完成且被取消」
 });
 
 test('PF-05 前端（静态）：loadConvHistory 读服务端 interrupted 标记 → 显示「传输中断」并挂恢复入口', () => {
-  const html = read('public/tomorrow.html');
+  const html = tomorrowPageSource();
   assert.match(html, /function markHistoryInterrupted\(wrap, it, allowRecovery\)/, '历史渲染必须有断流标记函数');
   assert.match(html, /it\.interrupted !== true/, '只对服务端标记过的轮次生效');
   assert.match(html, /传输中断 · 未确认完成/, '刷新/换设备后仍显示中断标记');

@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+const html = tomorrowPageSource();
 const wantsPlan = Function(html.slice(html.indexOf('  function wantsPlan(t)'), html.indexOf('  function serverRespond(')) + 'return wantsPlan;')();
 
 test('日常聊天不进任务草案：推荐/咨询/闲聊/情绪', () => {

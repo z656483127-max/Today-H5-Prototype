@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-digest-'));
 process.env.STORE_DATA_DIR = dir;
@@ -60,6 +61,6 @@ test('接线：读路由 + 推断对/不对写口 + 记忆页独立脚本（text
   const js = fs.readFileSync(new URL('public/tomorrow-reflection.js', root), 'utf8');
   assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/);
   assert.match(js, /\/api\/tomorrow\/nightly\/latest/);
-  const html = fs.readFileSync(new URL('public/tomorrow.html', root), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /<script src="tomorrow-reflection\.js" defer><\/script>/);
 });

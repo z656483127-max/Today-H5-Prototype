@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { parse } from 'acorn';
+import { tomorrowPageSource, tomorrowHtmlSource } from '../../scripts/lib/page-source.mjs';
 
-const htmlPath = new URL('../../public/tomorrow.html', import.meta.url);
 const jsPath = new URL('../../public/tck/today-tck.js', import.meta.url);
-const html = fs.readFileSync(htmlPath, 'utf8');
+const html = tomorrowPageSource();
 const source = fs.readFileSync(jsPath, 'utf8');
 
 const IMPORTMAP = '<script type="importmap">{"imports":{"react":"/tck/shim/react.mjs","react/jsx-runtime":"/tck/shim/react-jsx-runtime.mjs","@tomorrow/tck":"/tck/shim/tck.mjs"}}</script>';
@@ -81,7 +81,7 @@ function renderEnv({ supported, fetchTodayCards, mountTck, warn } = {}) {
 }
 
 test('行数门：tomorrow.html ≤ 11200（E1 瘦身后新门限：4 个独立脚本块 + 主样式表搬出，13633 → 11149；只许减不许增）', () => {
-  const lines = html.replace(/\r\n/g, '\n').split('\n');
+  const lines = tomorrowHtmlSource().replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   assert.ok(lines.length <= 11200, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 11200，不允许再往大文件堆代码');
 });

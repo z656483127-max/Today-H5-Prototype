@@ -10,9 +10,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+const html = tomorrowPageSource();
 // E1 瘦身：候选区样式原样搬到 public/tomorrow-core.css，样式断言查样式源。
 const pageCss = fs.readFileSync(path.join(root, 'public', 'tomorrow-core.css'), 'utf8');
 

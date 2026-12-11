@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource, tomorrowHtmlSource } from '../../../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-export-'));
@@ -161,9 +162,9 @@ test('WIRING-1 账号模式可用性 + 前端入口 + PR-03 第三方处理告�
   assert.match(scoped[1], /'export'/, "SCOPED_APIS 必须含 'export'（否则账号模式 404 authn.route_unavailable）");
 
   // 我的页入口：页面只加一个 script 标签，按钮由独立小文件注入（tomorrow.html 行数门不涨）
-  const tomorrow = fs.readFileSync(path.join(ROOT, 'public/tomorrow.html'), 'utf8');
+  const tomorrow = tomorrowPageSource();
   assert.match(tomorrow, /<script src="\/tomorrow-export\.js" defer><\/script>/, '导出脚本标签未接线');
-  const lines = tomorrow.replace(/\r\n/g, '\n').split('\n');
+  const lines = tomorrowHtmlSource().replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   assert.ok(lines.length <= 11200, 'tomorrow.html 行数门 ≤11200（E1 瘦身后新门限），实际 ' + lines.length);
 

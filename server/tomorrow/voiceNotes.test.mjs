@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { saveVoiceNote, listVoiceNotes, voiceNoteIdOf, validVoiceNote, VOICE_NOTE_SOURCE } from './voiceNotes.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 function tmpEnv() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vnote-'));
@@ -127,7 +128,7 @@ process.env.TOMORROW_VOICE_NOTES_PATH = env.TOMORROW_VOICE_NOTES_PATH;
 });
 
 function uiSlice(from, to) {
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html',import.meta.url),'utf8');
+  const html = tomorrowPageSource();
   const start = html.indexOf(from), end = html.indexOf(to,start+1);
   assert.ok(start >= 0 && end > start);
   return html.slice(start,end);

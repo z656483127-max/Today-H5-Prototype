@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createMessageStore } from './messageStore.js';
 import { autoCommitEligible, fileCommitEligible, SENSITIVE } from './memory/autoCommit.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 test('messageStore：private 只能标在用户消息上；userEpisodes 不给 private 的那几句；列表照常有（对话里看得到）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nomem-'));
@@ -34,7 +35,7 @@ test('接线：路由读 noMemory → 用户消息标 private；不记的轮不�
   assert.match(chat, /remembered = rememberExplicit\(actor, turn\.text\)/, '明说「记住」照样记');
   const conv = fs.readFileSync(new URL('../tck/sources/conversation.mjs', import.meta.url), 'utf8');
   assert.match(conv, /filter\(\(item\) => item\.private !== true\)/);
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /noMemory: !voice && window\.__v4NoMem \? window\.__v4NoMem\(convId, userWrap\) : undefined/);
   const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
   assert.match(v4, /这次聊天不记/);
@@ -64,7 +65,7 @@ test('C4：年龄统一写「今年（2026 年）八岁」；过了那年给模�
 });
 
 test('「不记」的那几句：发出时和刷新后都在时间行标「不记」', () => {
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   assert.equal((html.match(/if\(it\.private\)\{ (?:w|fresh)\.setAttribute\("data-nomem","1"\); \}/g) || []).length, 2);
   const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
   assert.match(v4, /userWrap\.setAttribute\('data-nomem', '1'\)/);

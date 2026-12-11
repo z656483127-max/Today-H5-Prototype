@@ -7,10 +7,11 @@ import vm from 'node:vm';
 import contract from '../../public/tomorrow-reactions.js';
 import { createFeedbackStore } from './feedback.js';
 import { withMessageReactions } from './messageReactions.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const sample = { kind: 'reaction', feedbackId: 'f1', msgId: 'm1', by: 'user', actor: 'owner-a' };
 const page = { ok: true, items: [{ id: 'm1', role: 'assistant' }], missingItems: [] };
-const markup = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+const markup = tomorrowPageSource();
 
 function storeFor(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tomorrow-reactions-'));

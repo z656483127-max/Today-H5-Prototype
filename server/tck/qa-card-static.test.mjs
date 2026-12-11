@@ -7,10 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { answerTextOf } from '../tomorrow/contracts/askCardV2.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
-const htmlPath = new URL('../../public/tomorrow.html', import.meta.url);
 const jsPath = new URL('../../public/qa/qa-card.js', import.meta.url);
-const html = fs.readFileSync(htmlPath, 'utf8');
+const html = tomorrowPageSource();
 const source = fs.readFileSync(jsPath, 'utf8');
 
 function countOccurrences(haystack, needle) {

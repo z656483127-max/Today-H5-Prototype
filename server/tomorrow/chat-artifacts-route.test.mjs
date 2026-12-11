@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { recoverDsmlToolCalls, modelCopyOfReply } from './chat/reply.js';
 import { screenGaps } from './application/gapDetect.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const DS = '<｜｜DSML｜｜ calls>\n<｜｜DSML｜｜ invoke name="generate_visual_page">\n<｜｜DSML｜｜ parameter name="title" string="true">温泉 vs 滑雪</｜｜DSML｜｜ parameter>\n<｜｜DSML｜｜ parameter name="rows" string="false">[1,2]</｜｜DSML｜｜ parameter>\n</｜｜DSML｜｜ invoke>\n</｜｜DSML｜｜ calls>';
 
@@ -40,7 +41,7 @@ test('可视化页：「做个可视化页面」「做成时间线网页」路�
   assert.equal(routeIntent('帮我做一份季度报告的PPT').formatHint, 'pptx');
   assert.equal(routeIntent('今天天气怎么样').intent, 'chat');
   assert.match(artifactClaimCorrection('页面生成了，点开看：\n/api/generate/v1/artifacts/7Kp3nQvTbM5rWxLcHsYdFgZaE9oJ2u', []), /更正/);
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /if\(isViz && !apiOn\(\)\)\{ handleVizRequest\(text\); \}/, '有服务端时不再出本地样板页');
 });
 

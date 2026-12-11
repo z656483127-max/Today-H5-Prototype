@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
@@ -109,7 +110,7 @@ test('价值排序 UI：卡片详情有「为什么排在这」，此刻面板�
 });
 
 test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍刷新服务器状态', async () => {
-  const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const live = tomorrowPageSource();
   const start = live.indexOf('  var cardReasonLabels =');
   const end = live.indexOf('  function renderHeldGroups(', start);
   assert.ok(start > 0 && end > start);
@@ -135,7 +136,7 @@ test('Muse 实际入口：同卡两条反馈只 DELETE 被点的 ID，失败仍�
 });
 
 test('Muse 撤回保留旧长 ID 和 URL 特殊字符，短路径同样要求服务端撤回回执', async () => {
-  const live = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const live = tomorrowPageSource();
   const helper = live.slice(live.indexOf('  function withdrawFeedback('), live.indexOf('  function appendCardFeedbackControls('));
   const headers = live.slice(live.indexOf('  function apiSessionHeader('), live.indexOf('  var TomorrowAPI ='));
   const calls = [];
@@ -153,7 +154,7 @@ test('Muse 撤回保留旧长 ID 和 URL 特殊字符，短路径同样要求服
 });
 
 function voicePlaybackFixture() {
-  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   const start = html.indexOf('  function voiceWsOnMessage(');
   const end = html.indexOf('  function voiceWsStartListening(', start);
   assert.ok(start >= 0 && end > start);
@@ -196,7 +197,7 @@ test('实时语音：连续模式VAD立即打断，同代后续转写不重复�
 });
 
 test('Muse 实时语音仅处理当前会话的最终转写，同一转写最多分流与播报一次', async () => {
-  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   const start = html.indexOf('  function routeVoiceFinal(');
   const end = html.indexOf('  function voiceWsUrl()', start);
   assert.ok(start >= 0 && end > start);
