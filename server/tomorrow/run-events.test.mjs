@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { RUN_EVENTS, TERMINAL_EVENT_NAMES, isKnownRunEvent } from './runtime/runEvents.js';
 import { TERMINAL_EVENTS } from './runBuffer.js';
 import { createRunLedger, traceEmit } from './runtime/runLedger.js';
@@ -19,7 +20,7 @@ function walk(dir, out = []) {
 }
 function emittedNames() {
   const names = new Set();
-  const root = new URL('../../', import.meta.url).pathname;
+  const root = fileURLToPath(new URL('../../', import.meta.url)); // Windows：URL.pathname 是 /C:/…，拼路径会错（DSH 机器上挂过）
   for (const r of ROOTS) for (const f of walk(path.join(root, r))) {
     const src = fs.readFileSync(f, 'utf8');
     for (const m of src.matchAll(/\b(?:emit|send|q|dispatch)\('([a-z_]+\.[a-z_.]+)'/g)) names.add(m[1]);
