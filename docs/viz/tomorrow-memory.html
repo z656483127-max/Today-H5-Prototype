@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomorrow 记忆与存储</title>
+<meta name="claude:search" content="Tomorrow 个人助理的记忆与存储全链路讲解页，用点、线、面、单元四层讲给普通人：六个面是记下来、整理、想起来、夜里、你说了算和存放的地方，六条线是一句话变成记忆、说法变了、下次想起来、任务做完、夜里整理、你要删掉。可点线或点高亮关系，下方有一条记忆的样子和存储现状。类似流程图加图解手册。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 讲给普通人的图解手册，说人话，每个词都有例子
+   IDEA: 一本会自己整理的笔记本 + 一个档案柜——面是章节，点是步骤，线是一件事走过的路
+   PICTURE: 六个面并排的关系图，点线可点、可高亮；下面是一张放大的「便签」解剖
+   COLOUR and TYPE: 白底、翡翠绿主色、浅粉辅助、黑字；Noto Sans SC
+   LAYOUT: 标题 + 关系图占首屏，线的按钮和讲解紧随其后，再逐面展开、单元解剖、存储现状 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#e8f3ee);--mute:light-dark(#4b5a53,#9db5aa);--em:#00a86b;--em2:light-dark(#e3f6ee,#0b2a1e);--pk:light-dark(#ffd6e0,#4a2531);--line:light-dark(#d5e3dc,#1d3a2e);--card:light-dark(#ffffff,#071c13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.08;font-weight:900;margin:0 0 10px;text-wrap:balance}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0 0 6px;font-weight:900}
+h3{font-size:17px;margin:0 0 4px}
+.lede{color:var(--mute);max-width:70ch;margin:0}
+.hero{background:var(--em2);border-bottom:6px solid var(--em)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0 4px;font-size:14px}
+.legend b{color:var(--em)}
+.lanes{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+.lanes button,.ltag{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--em);background:var(--card);color:var(--ink);cursor:pointer}
+.ltag{font-size:13px;min-height:32px;padding:0 10px;margin:4px 6px 0 0}
+.lanes button[aria-pressed=true]{background:var(--em);color:#fff}
+button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.scroll{overflow-x:auto}
+#map{width:100%;height:auto;display:block;color:var(--ink)}
+.mset{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:8 6}
+.face{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.fh{font-size:15px;font-weight:900;fill:currentColor}
+.fs{font-size:12px;fill:var(--mute)}
+.pt{cursor:pointer}.pt:focus{outline:none}
+.pt rect{fill:var(--em2);stroke:var(--line);stroke-width:1.5}
+.pt:focus-visible rect{stroke:var(--ink);stroke-width:3}
+.pt text{font-size:12.5px;fill:currentColor}.pt .i{font-weight:900;fill:var(--em)}
+.pt.sel rect{fill:var(--em);stroke:var(--em)}.pt.sel text,.pt.sel .i{fill:#fff}
+.rl{fill:none;stroke:var(--mute);stroke-width:1.4;opacity:.4;transition:opacity .2s}
+.on .rl{opacity:.06}.on .rl.hl{opacity:1;stroke:var(--em);stroke-width:3}
+.on .pt{opacity:.3}.on .pt.hl{opacity:1}.on .pt.hl rect{stroke:var(--em);stroke-width:2.5}
+.pt{transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){.pt,.rl{transition:none}}
+.info{background:var(--card);border:1.5px solid var(--line);border-left:6px solid var(--em);border-radius:6px;padding:14px 18px;margin-top:12px;min-height:84px}
+.info p{margin:0}
+.steps{margin:8px 0 0;padding-left:1.4em}
+.steps li{margin:2px 0}
+.sec{border-top:1.5px solid var(--line)}
+.sec:nth-of-type(even){background:light-dark(#fbfdfc,#061810)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:16px}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:6px;padding:14px 16px}
+.box p{margin:4px 0 0;font-size:15px;color:var(--mute)}
+.eg{display:block;margin-top:8px;font-size:14px;background:var(--pk);border-radius:4px;padding:4px 8px;color:var(--ink)}
+.pid{font-weight:900;color:var(--em);margin-right:8px}
+.fnum{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:var(--em);color:#fff;font-weight:900;margin-right:10px}
+.note{border:2px dashed var(--em);border-radius:10px;padding:18px 20px;background:var(--card);max-width:760px}
+.note .txt{font-size:clamp(19px,2.4vw,24px);font-weight:900;margin:0 0 12px}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top;font-size:15px}
+th{color:var(--mute);font-weight:500}
+.st{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;background:var(--em2)}
+.st.wait{background:var(--pk)}
+.foot{background:var(--pk);color:light-dark(#0b0f0d,#ffe9ef)}
+.foot p{margin:6px 0 0;max-width:72ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band hero"><div class="wrap">
+  <h1>它怎么记住你：一本会自己整理的笔记本，和一个档案柜</h1>
+  <p class="lede">Tomorrow 的记忆不是把聊天记录存下来，而是把你说的话变成一张张「便签」，自动整理、在需要时想起、夜里再归档。下面用四层来看：</p>
+  <div class="legend"><span><b>单元</b> 最小的东西，比如一张便签</span><span><b>点</b> 一个具体动作</span><span><b>线</b> 一件事从头到尾走过的点</span><span><b>面</b> 一组相关的动作</span></div>
+  <div class="lanes" role="group" aria-label="选择一条线" id="lbtn"></div>
+  <div class="scroll"><div style="min-width:980px"><svg id="map" viewBox="0 0 1240 520" role="group" aria-label="记忆关系图：六个面、六条线、三十个点"></svg></div></div>
+  <div class="info" id="info" aria-live="polite"></div>
+</div></section>
+
+<main id="faces"></main>
+
+<section class="band sec"><div class="wrap">
+  <h2>单元：一张便签长什么样</h2>
+  <p class="lede">记忆的最小单位是一条「事实」。每张便签除了正文，还带着几个小标签，整理和想起来都靠它们。</p>
+  <div class="grid" style="align-items:start">
+    <div class="note">
+      <p class="txt">「你在网易做产品经理」</p>
+      <table class="stack"><thead><tr><th>标签</th><th>这张便签上写的</th><th>用来做什么</th></tr></thead><tbody id="unit"></tbody></table>
+    </div>
+    <div class="box"><h3>它的上一版</h3><p>「你在字节跳动做产品经理」——你后来说「跳槽到网易了」，这张旧便签被标成「已过时」，但没有扔：记忆页的「已过时」里能看到，点「还是旧的对」能找回。</p><span class="eg">每次改动都留一版，像笔记本的修改痕迹</span></div>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>存放的地方：现在在哪、往哪搬</h2>
+  <p class="lede">记忆本身还在一个「笔记本文件」里；聊天原话、用量账、后台任务已经可以搬进新的「档案柜数据库」。搬家期间新旧两边同时写、互相核对，旧的一直完整，随时能退回。</p>
+  <table class="stack" style="margin-top:14px"><thead><tr><th>放什么</th><th>放在哪</th><th>状态</th></tr></thead><tbody id="store"></tbody></table>
+</div></section>
+
+<section class="band foot"><div class="wrap">
+  <h2>一句话记住</h2>
+  <p>你说的话 → 变成便签（记下来）→ 自动整理（旧的作废、重复的合并、分好类）→ 下次聊天挑最相关的想起来 → 夜里再归档一遍 → 每一次变动都留痕，你随时能看、能改、能撤回、能删。</p>
+  <p style="font-size:13px">依据：Tomorrow 代码（memory.js、chat/admission.js、memory/*、nightlyRunner.js、messageStore.js、storage/*），2026-12-11。</p>
+</div></section>
+
+<script>
+{
+const FACES=[
+ {k:'A',h:'记下来',s:'从你的话里摘出便签',pts:[
+  ['A1','每轮聊完再记','回复先给你，记忆在后台慢慢做，不让你等。','chat/admission.js'],
+  ['A2','摘出事实','模型从这句话里摘出值得记的事，顺手标好主题。','「下周去杭州出差」→ 一张便签'],
+  ['A3','判断要不要记','一次性的请求不记；敏感的先放「待确认」；开了「这次不记」整段跳过。','「帮我定个 7 点闹钟」不记'],
+  ['A4','你说「记住」','明说「记住 X」当场写下，回复下面会出现「记忆已更新」。','「记住我对花生过敏」'],
+  ['A5','它答应你的事','它说过「以后先给结论」，这句承诺也记下来，换个对话也还在。','记成「关于它自己」']]},
+ {k:'B',h:'整理',s:'像人整理笔记一样',pts:[
+  ['B1','旧说法作废','新说法让旧便签不再是现状，旧的标「已过时」，不删。','字节 → 网易'],
+  ['B2','重复的合并','同一件事记了好几遍，留信息最全的那张。','三张「带爸妈去杭州」合成一张'],
+  ['B3','分主题、认目标','每张便签归到 11 个主题之一；长期在追的事标成「目标」。','「减到 60 公斤」= 健康运动 · 目标'],
+  ['B4','任务做完划掉计划','任务完成或取消，对应的计划便签跟着作废。','「去杭州泡温泉」办完了'],
+  ['B5','标敏感程度','健康、钱、证件这类标成敏感，不进画像、不常驻。','「最近在吃降压药」']]},
+ {k:'C',h:'想起来',s:'下次聊天时用上',pts:[
+  ['C1','挑最相关的','每次只把最相关的便签放进这一轮，不是全部塞进去。','分三档：常驻、索引、按需'],
+  ['C2','目标放最前','「你一直在追的」排在最前，其余按主题分好。','先想到你的减肥目标'],
+  ['C3','标「可能变了」','说了很久的计划会提醒它先确认一句，别当现状。','「六周前说的，后来去了吗」'],
+  ['C4','提醒「最近变了」','14 天内过时的便签单独列出，让它接得上新情况。','知道你刚换到网易'],
+  ['C5','翻聊天原话','需要细节时，去别的对话里找你当时的原话。','「你那天说 17 号回来」'],
+  ['C6','自己去查','便签太多放不下时，它会主动调用「查记忆」去找。','memory_search']]},
+ {k:'D',h:'夜里',s:'凌晨统一归档',pts:[
+  ['D1','凌晨 3 点整理','每天夜里统一刷新、压缩；那会儿没开机，早上 9 点前补做。','夜间整理'],
+  ['D2','写日记和画像','写一篇今天的日记，重写「我对你的了解」。','记忆页能看到'],
+  ['D3','淡了的归档','很久没再提、越来越淡的便签移进归档，不再常驻。','像旧笔记收进抽屉'],
+  ['D4','一次写完可回滚','整理要么全部成功，要么全部不动；出问题能退回整理前。','不会整理到一半']]},
+ {k:'E',h:'你说了算',s:'看得见、改得了、删得掉',pts:[
+  ['E1','看、改、删','记忆页能看到每一张便签，可以改字，也可以删掉。','记忆页'],
+  ['E2','还是旧的对','觉得作废错了，点一下就把旧便签找回来。','「已过时」里撤回'],
+  ['E3','这次不记','开了以后，这段聊天一个字都不进记忆。','换手机也生效'],
+  ['E4','变更记录','每张便签什么时候、因为什么变的，都列出来。','记忆页底部'],
+  ['E5','导出与清除','可以把记忆全部导出；注销时连同原话一起清掉。','数据去向都登记过']]},
+ {k:'F',h:'存放的地方',s:'笔记本和档案柜',pts:[
+  ['F1','记忆本','所有便签放在一个笔记本文件里。','memory.json'],
+  ['F2','修改痕迹','每张便签的每一版都留着，并用指纹防篡改。','版本史'],
+  ['F3','删除指纹','删掉的只留一个特征码，防止被别处又捞回来，不留原文。','erasures'],
+  ['F4','检索目录','给便签建的目录，方便快速找。坏了能自己重建。','全文检索'],
+  ['F5','聊天原话','你说过的原话，翻细节、写日记都从这里取。','可搬进新数据库'],
+  ['F6','人物关系','你身边的人和他们是谁。','关系图谱']]}];
+const LINES=[
+ {k:'add',h:'一句话变成记忆',d:'你说完一句话，它在后台把话摘成便签、判断要不要记、标好敏感度和主题，放进笔记本并留一版。',s:['A1','A2','A3','B5','B3','F1','F2']},
+ {k:'change',h:'说法变了',d:'你说「跳槽到网易了」：旧便签作废，下次聊天提醒「最近变了」，你觉得不对可以撤回，变化都进记录。',s:['A1','B1','C4','E2','E4','F2']},
+ {k:'recall',h:'下次想起来',d:'新的一轮聊天：从笔记本里挑最相关的、目标放最前、旧计划先确认，需要细节就翻原话或自己去查。',s:['F1','C1','C2','C3','C5','F5','C6','F4']},
+ {k:'task',h:'任务做完了',d:'你把「去杭州泡温泉」标完成：对应的计划便签作废，下次它知道这事已经办完，变化进记录。',s:['B4','F1','C4','E4']},
+ {k:'night',h:'夜里整理',d:'凌晨统一整理：淡了的归档、写日记和画像，要么全成功要么全不动，并留修改痕迹。',s:['D1','D3','D2','D4','F1','F2']},
+ {k:'forget',h:'你要删掉',d:'你在记忆页删一张便签：便签和它的修改痕迹一起删，只留删除指纹防止被捞回，原话可一起删。',s:['E1','F3','F5','E4','E5']}];
+const P={};
+FACES.forEach((f,i)=>f.pts.forEach((p,j)=>{P[p[0]]={id:p[0],n:p[1],d:p[2],eg:p[3],f:f.h,c:i,x:22+i*202,y:96+j*62}}));
+const map=document.getElementById('map');
+let s='<defs><marker id="mar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" opacity=".55"/></marker></defs>';
+s+=`<rect class="mset" x="4" y="4" width="1232" height="512" rx="14"/><text class="fh" x="18" y="28">整个记忆系统（${FACES.length} 个面 · ${LINES.length} 条线 · ${Object.keys(P).length} 个点）</text>`;
+FACES.forEach((f,i)=>{const x=12+i*202;s+=`<rect class="face" x="${x}" y="40" width="194" height="384" rx="10"/><text class="fh" x="${x+97}" y="66" text-anchor="middle">${f.k} ${f.h}</text><text class="fs" x="${x+97}" y="84" text-anchor="middle">${f.s}</text>`});
+LINES.forEach((l,li)=>{for(let k=1;k<l.s.length;k++){const a=P[l.s[k-1]],b=P[l.s[k]];let d;
+  if(b.c>a.c){const m=(a.x+174+b.x)/2;d=`M${a.x+174} ${a.y+22}C${m} ${a.y+22} ${m} ${b.y+22} ${b.x-1} ${b.y+22}`}
+  else if(b.c===a.c)d=`M${a.x+174} ${a.y+22}C${a.x+190} ${a.y+22} ${a.x+190} ${b.y+22} ${a.x+175} ${b.y+22}`;
+  else{const yb=446+li*11;d=`M${a.x+87} ${a.y+44}C${a.x+87} ${yb} ${b.x+87} ${yb} ${b.x+87} ${b.y+45}`}
+  s+=`<path class="rl" data-l="${l.k}" d="${d}" marker-end="url(#mar)"/>`}});
+Object.values(P).forEach(p=>{s+=`<g class="pt" data-p="${p.id}" tabindex="0" role="button" aria-label="${p.id} ${p.n}"><rect x="${p.x}" y="${p.y}" width="174" height="44" rx="6"/><text x="${p.x+10}" y="${p.y+27}"><tspan class="i">${p.id}</tspan> ${p.n}</text></g>`});
+map.innerHTML=s;
+const lb=document.getElementById('lbtn'),info=document.getElementById('info');
+lb.innerHTML='<button data-r="all" aria-pressed="true">全部</button>'+LINES.map(l=>`<button data-r="${l.k}" aria-pressed="false">${l.h}</button>`).join('');
+const DEF='<p>点上面一条<b>线</b>，看一件事从头到尾经过哪些点；或者点图里任意一个<b>点</b>，看它是做什么的、在哪几条线上。</p>';
+function light(ks,sel){map.classList.toggle('on',!!ks);
+ map.querySelectorAll('.rl').forEach(e=>e.classList.toggle('hl',!!ks&&ks.includes(e.dataset.l)));
+ const on=new Set(sel?[sel]:[]);(ks||[]).forEach(k=>LINES.find(l=>l.k===k).s.forEach(id=>on.add(id)));
+ map.querySelectorAll('.pt').forEach(e=>{e.classList.toggle('hl',on.has(e.dataset.p));e.classList.toggle('sel',e.dataset.p===sel)})}
+function pickLine(k){lb.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===k));
+ if(k==='all'){light(null,null);info.innerHTML=DEF;return}
+ const l=LINES.find(x=>x.k===k);light([k],null);
+ info.innerHTML=`<p><b>${l.h}</b>：${l.d}</p><ol class="steps">${l.s.map(id=>`<li><a href="#p-${id}"><b>${id}</b> ${P[id].n}</a> — ${P[id].d}</li>`).join('')}</ol>`}
+function pickPt(id){const p=P[id],ls=LINES.filter(l=>l.s.includes(id));
+ lb.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));light(ls.map(l=>l.k),id);
+ info.innerHTML=`<p><b>${id} ${p.n}</b>（属于「${p.f}」）：${p.d}</p><p style="color:var(--mute);margin-top:4px">例子：${p.eg}</p><p style="margin-top:6px">${ls.length?'在 '+ls.length+' 条线上：':'暂不在任何一条线上'}${ls.map(l=>`<button class="ltag" data-r="${l.k}">${l.h}</button>`).join('')}</p>`}
+lb.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pickLine(b.dataset.r)});
+info.addEventListener('click',e=>{const b=e.target.closest('.ltag');if(b)pickLine(b.dataset.r)});
+map.addEventListener('click',e=>{const g=e.target.closest('.pt');if(g)pickPt(g.dataset.p)});
+map.addEventListener('keydown',e=>{const g=e.target.closest('.pt');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickPt(g.dataset.p)}});
+pickLine('all');
+document.getElementById('faces').innerHTML=FACES.map((f,i)=>`<section class="band sec" id="f-${f.k}"><div class="wrap"><h2><span class="fnum">${f.k}</span>面：${f.h}</h2><p class="lede">${f.s}。这一面有 ${f.pts.length} 个点。</p><div class="grid">${f.pts.map(p=>`<div class="box" id="p-${p[0]}"><h3><span class="pid">${p[0]}</span>${p[1]}</h3><p>${p[2]}</p><span class="eg">${p[3]}</span></div>`).join('')}</div></div></section>`).join('');
+const UNIT=[['关于谁','你','分清是你的事、它自己的事、还是别人的事'],['有多确定','你亲口说的','你说的 / 你确认的 / 它猜的，猜的不会常驻'],['主题','工作','按主题分组，想起来时成组出现'],['是不是目标','不是','目标会放在「你一直在追的」最前面'],['敏感程度','普通','敏感的不进画像、不常驻'],['状态','有效','过时的会写明原因：新说法 / 合并 / 任务做完'],['热度','常被提到','越常用越靠前，太久不提会慢慢归档']];
+document.getElementById('unit').innerHTML=UNIT.map(u=>`<tr><td>${u[0]}</td><td><b>${u[1]}</b></td><td>${u[2]}</td></tr>`).join('');
+const STORE=[['便签（记忆）、修改痕迹、画像日记、删除指纹','记忆本文件 memory.json','<span class="st wait">还在原处，搬家方案已写好</span>'],['检索目录','记忆本旁边的检索库','<span class="st">自动重建，不用搬</span>'],['聊天原话','可搬进新数据库 tomorrow.sqlite','<span class="st">已能搬，建议先「双写」</span>'],['用量账、后台任务','可搬进新数据库','<span class="st">已能搬，建议先「双写」</span>'],['人物关系','关系图谱文件','<span class="st wait">暂不搬</span>']];
+document.getElementById('store').innerHTML=STORE.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>
