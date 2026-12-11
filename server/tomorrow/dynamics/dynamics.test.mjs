@@ -1,5 +1,5 @@
 // dynamics 单测：事件总线 + 回路注册（纯逻辑，无外部依赖）
-// 目的：把"内测期临时接入"的动力学骨架钉住——谁改坏了，`node --test` 立刻报。
+// 目的：把已并入正式链路的动力学骨架钉住——谁改坏了，`node --test` 立刻报。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { on, once, publish, publishAsync, stats, clearAll, EVENTS } from './bus.js';

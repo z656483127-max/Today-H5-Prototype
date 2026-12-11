@@ -1,5 +1,5 @@
 // extractStore.extractRelations 单测：关系自动抽取（对话→关系图）。
-// 目的：把内测期"临时接入"的关系抽取钉住（家人原称呼/显式人名/空输入/幂等）；
+// 目的：把已并入正式链路的关系抽取钉住（家人原称呼/显式人名/空输入/幂等）；
 // KG-06 增补：英文词/类别词/测试号拒绝并留痕、同人取最亲层级、规则版开关"关得掉"、测试号不写图。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
