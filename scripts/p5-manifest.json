@@ -84,6 +84,7 @@
     "server/tomorrow/memory-changelog.test.mjs",
     "server/tomorrow/run-events.test.mjs",
     "server/tomorrow/message-sqlite.test.mjs",
+    "server/tomorrow/usage-sqlite.test.mjs",
     "scripts/eval/bench12.test.mjs",
     "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
@@ -1031,6 +1032,7 @@
     "server/tomorrow/timingInfer.test.mjs": "d5492b211e083bd74cd9a0dceb22aea38f272455de27c8f1fceb74fb0e8ffe64",
     "server/tomorrow/today-next-timezone.test.mjs": "477e4abd6a69bf6e6c487e0051017844620a69cd756175f8ab49d3d16785a041",
     "server/tomorrow/tomorrowClient.test.mjs": "c31301fb4c2b3eada4d759ac78e52b352bfb5e3724da233b7fdd72d08ef2acae",
+    "server/tomorrow/usage-sqlite.test.mjs": "e11b123c0db3536751a19ec821e467171fad534f62ab719150d6d6bf40835d24",
     "server/tomorrow/usageLedger.test.mjs": "4503dcfdfac5394c9d206b12dfc4eb78634228e1bfd7ea89727bd37db920702f",
     "server/tomorrow/videoFrames.test.mjs": "8aebc13a3e6db6a6f508b9e8b6f85fcb5e64c7097818c88addd6e3235c73aebd",
     "server/tomorrow/voiceCancel.test.mjs": "582ecdb91ee2de6ecf98900bc496452fdd95455b10af13c2efabcd1fd50aadc4",
@@ -1041,7 +1043,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4154,
+  "cases": 4159,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

@@ -1487,6 +1487,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_STORE_USAGE",
+      "category": "feature-flag",
+      "default": "json",
+      "description": "E0 第 3 批用量账（usage.json）后端：json（默认）| dual（双写，读 JSON 并与 SQLite 对账）| sqlite（只读写 tomorrow.sqlite）。汇总 / 聊天每日预算闸 / 管理台花费都按此模式读",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SUITE_WEB_TOOLS",
       "category": "feature-flag",
       "default": "1",

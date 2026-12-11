@@ -1690,7 +1690,7 @@
     "file": "server/tomorrow/chatGate.js",
     "layer": 4,
     "responsibility": "// L4 chat admission gate: per-actor rate limit + daily token budget for /api/chat; reads the usage ledger, no model calls.",
-    "evidenceLine": 29,
+    "evidenceLine": 28,
     "evidence": "export function chatDayStart(now = Date.now()) {"
   },
   {
@@ -1774,7 +1774,7 @@
     "file": "server/tomorrow/application/adminMetrics.js",
     "layer": 4,
     "responsibility": "内测看数（最小管理平台）：管理员只读，按账号×业务日聚合既有域（tck 留痕/消息/反馈/记忆/用量/能力账/运行账），读不到的列给 null 并写原因，不新增存储",
-    "evidenceLine": 30,
+    "evidenceLine": 31,
     "evidence": "const messagesPath = (env) => env.TOMORROW_MESSAGES_PATH || path.join(dataDirOf(env), 'messages.json');"
   },
   {

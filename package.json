@@ -114,6 +114,7 @@
     "server/tomorrow/memory-changelog.test.mjs",
     "server/tomorrow/run-events.test.mjs",
     "server/tomorrow/message-sqlite.test.mjs",
+    "server/tomorrow/usage-sqlite.test.mjs",
     "scripts/eval/bench12.test.mjs",
     "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",

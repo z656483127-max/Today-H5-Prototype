@@ -10,6 +10,7 @@ import {agentTaskBudgetPath} from '../budget/agentTaskBudget.js';
 // F4 存储性能线：运行账按账号分片时，分片文件也要按归属人删干净（旧单文件仍由 jsonDomains 的 run-ledger 剥离）。
 import {runLedgerShardPath} from '../runtime/runLedger.js';
 import {purgeMessagesSqlite} from '../messageStore.js';
+import {purgeUsageSqlite} from '../usageLedger.js';
 
 const jsonDomains = [
  ['feedback','TOMORROW_STATE_PATH','tomorrow-state.json'],
@@ -156,6 +157,8 @@ export function purgeAdditionalDomains(owner,env) {
  domains.push(purgeJson('tck-pregenerate',path.join(dataDir(env),'tck-pregenerate.json'),owner));
  domains.push(dropFtsSidecar(env));
  domains.push(purgeRunLedgerShard(env,owner));
+ // E0 第 3 批：tomorrow.sqlite 里迁过来的用量账
+ domains.push((()=>{const r=purgeUsageSqlite(owner,env);return r.ok?{name:'tomorrow-sqlite-usage',removed:r.removed}:{name:'tomorrow-sqlite-usage',failed:true,code:r.error};})());
  // E0 存储迁移（2026-12-11）：tomorrow.sqlite 里迁过来的消息（双写 / 只读写 SQLite 时）按 owner 删；库不存在 = 没东西可删
  domains.push((()=>{const mp=env.TOMORROW_MESSAGES_PATH||path.join(dataDir(env),'messages.json');const r=purgeMessagesSqlite(owner,{filePath:mp,dbPath:env.TOMORROW_SQLITE_PATH||path.join(path.dirname(mp),'tomorrow.sqlite')});return r.ok?{name:'tomorrow-sqlite',removed:r.removed}:{name:'tomorrow-sqlite',failed:true,code:r.code};})());
  domains.push(purgeArtifacts(artifactRoot({env}),owner,'artifacts'));

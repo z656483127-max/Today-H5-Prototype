@@ -29,6 +29,16 @@ const SCHEMA = [
     );
     CREATE INDEX IF NOT EXISTS tm_messages_actor_role ON tm_messages(actor, role);
   ` },
+  // E0 第 3 批（2026-12-11）：模型 / 搜索 / ASR / TTS / Fetch 用量账（usage.json）。只追加，每人保留最近 2000 条（同 JSON 口径）
+  { version: 2, sql: `
+    CREATE TABLE IF NOT EXISTS tm_usage (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      body TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS tm_usage_actor ON tm_usage(actor, id);
+  ` },
 ];
 
 const KEY = Symbol.for('tomorrow.sqliteConnections');

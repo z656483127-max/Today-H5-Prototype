@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createCapUsage } from '../runtime/capUsage.js';
 import { userMessageStamps, messageStoreMode } from '../messageStore.js';
+import { readUsageState } from '../usageLedger.js';
 import { adminRuns } from './runTrace.js';
 import { createTckBundleStore, defaultTckDir, TCK_STORE_VERSION } from '../../tck/store/index.mjs';
 import { createFeedbackStore, resolveStatePath } from '../feedback.js';
@@ -117,8 +118,11 @@ function collectTurns(file, rows, zone, env = process.env) {
   return true;
 }
 
-function collectCost(file, rows, zone) {
-  const state = readJson(file);
+// E0 第 3 批：按用量账存储模式读（不再直读 usage.json）；没有账本 = 读不到（显示「—」）
+function collectCost(file, rows, zone, env = { ...process.env, TOMORROW_USAGE_PATH: file }) {
+  const read = readUsageState({ ...env, TOMORROW_USAGE_PATH: file });
+  if (!read.ok || read.missing) return false;
+  const state = read.state;
   if (!state || state.version !== 1 || !state.actors || typeof state.actors !== 'object') return false;
   for (const [actor, part] of Object.entries(state.actors)) {
     if (!part || !Array.isArray(part.events)) continue;
@@ -409,7 +413,7 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
   for (const owner of picked) for (const day of days) rows.set(owner.ownerId + '|' + day, blankRow(owner, day));
 
   const turnsOk = collectTurns(messagesPath(env), rows, zone, env);
-  const costOk = collectCost(usagePath(env), rows, zone);
+  const costOk = collectCost(usagePath(env), rows, zone, env);
   const memoryOk = collectMemory(memoryPath(env), rows, zone);
   const pendingOk = collectPending(extractPath(env), rows, zone);
   const cardsOk = collectCardUse(path.join(defaultTckDir(env), 'index.json'), rows, zone);
