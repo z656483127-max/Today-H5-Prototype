@@ -585,7 +585,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       const grams = reason === 'system_withdraw' ? [] : erasureFingerprint(fact.text);
       if (grams.length >= 2) {
         const all = state.erasures || [];
-        state.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason }];
+        state.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason, at: now() }];
       }
       return force ? {ok:true,removed:id} : {ok:true};
     }, actor);
@@ -1057,11 +1057,42 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
       if (grams.length < 2) return { ok: true, recorded: false };
       return transaction(s => {
         const all = s.erasures || [];
-        s.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason }];
+        s.erasures = [...all.filter(row => row.actor !== actor), ...all.filter(row => row.actor === actor).slice(-499), { actor, grams, reason, at: now() }];
         return { ok: true, recorded: true };
       }, actor);
     },
     // 删除指纹（只读）：情景检索据此跳过已删记忆对应的原话
+    // E3 记忆完整变更记录（对齐 Today fullChangeLog，2026-12-11）：从已有痕迹派生，不另存一份——
+    //   版本史（新建/改/夜间整理）+ 条目上的失效/合并/任务带走/恢复/归类注记 + 删除记录（只记「删了一条」，不留原文）。
+    changeLog(actor, { limit = 100 } = {}) {
+      if (!validActor(actor)) return fail('invalid_input', 'actor required');
+      try {
+        const st = read();
+        const out = [];
+        const toMs = (v) => (typeof v === 'number' ? v : Date.parse(v));
+        const facts = (st.facts || []).filter(f => f.actor === actor);
+        const textOf = new Map(facts.map(f => [f.factId, f.text]));
+        for (const h of (st.histories || []).filter(r => r.actor === actor)) {
+          for (const v of h.versions || []) {
+            const kind = v.op === 'create' ? 'create' : String(v.op || '').startsWith('nightly') ? 'nightly' : v.op === 'snapshot' ? null : 'update';
+            if (kind) out.push({ at: toMs(v.changedAt), kind, factId: h.factId, text: v.text });
+          }
+        }
+        for (const f of facts) {
+          if (f.supersededNote && f.supersededBy) out.push({ at: toMs(f.supersededNote.at), kind: f.supersededBy === 'merge' ? 'merged' : f.supersededBy === 'task' ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String((f.supersededBy === 'task' ? f.supersededNote.text : f.supersededNote.reason) || f.supersededNote.text || '').slice(0, 120) });
+          if (f.restoredNote) {
+            const was = f.restoredNote.from; // 恢复前那次失效（restoreSuperseded 把 supersededNote 挪进 restoredNote.from）
+            if (was && was.at !== undefined) out.push({ at: toMs(was.at), kind: was.taskId ? 'task_done' : 'superseded', factId: f.factId, text: f.text, why: String((was.taskId ? was.text : was.reason) || was.text || '').slice(0, 120) });
+            out.push({ at: toMs(f.restoredNote.at), kind: 'restored', factId: f.factId, text: f.text });
+          }
+          if (f.topicAt && f.topic) out.push({ at: toMs(f.topicAt), kind: 'topic', factId: f.factId, text: f.text, why: f.topic + (f.goal ? ' · 长期目标' : '') });
+        }
+        for (const e of (st.erasures || []).filter(r => r.actor === actor && Number.isFinite(toMs(r.at)))) out.push({ at: toMs(e.at), kind: 'deleted', factId: null, text: null, why: e.reason || 'user_forget' });
+        const items = out.filter(x => Number.isFinite(x.at)).sort((a, b) => b.at - a.at).slice(0, Math.max(1, Math.min(500, limit)))
+          .map(x => ({ ...x, at: new Date(x.at).toISOString(), current: x.factId ? (textOf.get(x.factId) ?? null) : null }));
+        return { ok: true, items };
+      } catch (error) { return fail('storage_error', error.message); }
+    },
     erasures(actor) {
       if (!validActor(actor)) return [];
       try { return (read().erasures || []).filter(row => row && row.actor === actor && Array.isArray(row.grams)).map(row => row.grams); }

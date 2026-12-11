@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { persistStateAtomic } from './feedback.js';
 import { billingEnabled, billingRemaining } from './billingLedger.js';
+import { openTomorrowDb, inTx } from './storage/tomorrowDb.js';
+import { noteRead, noteWrite, noteMismatch } from './storage/parity.js';
 
 export const USAGE_VERSION = 1;
 // labels = TCK 今日卡素材四轴模型标签（2026-12-09 ccmeth 成本可观测）：与 chat/search 同为按 token 计价的模型调用，
@@ -60,6 +62,93 @@ function tx(filePath, fn) {
   }
 }
 
+// ===== E0 第 3 批（2026-12-11）：用量账迁 SQLite =====
+// TOMORROW_STORE_USAGE = json（默认，旧行为逐字不变）| dual（双写，读 JSON 并与 SQLite 对账）| sqlite（只读写 tomorrow.sqlite）。
+// 所有读用量的地方（汇总、聊天每日预算闸、管理台花费）都经 readUsageState，不再各自直读 usage.json。
+export const USAGE_KEEP = 2000;
+export function usageStoreMode(env = process.env) {
+  const v = String(env.TOMORROW_STORE_USAGE || '').trim();
+  return v === 'dual' || v === 'sqlite' ? v : 'json';
+}
+function usageDbPath(env) {
+  return env.TOMORROW_SQLITE_PATH || path.join(path.dirname(resolveUsagePath(env)), 'tomorrow.sqlite');
+}
+function usageDb(env) { return openTomorrowDb(usageDbPath(env)); }
+function sqlAppend(env, actor, event) {
+  const db = usageDb(env);
+  inTx(db, () => {
+    db.prepare('INSERT INTO tm_usage(actor, at, body) VALUES (?, ?, ?)').run(actor, Number(event.at) || 0, JSON.stringify(event));
+    // 与 JSON 同口径：每人只留最近 USAGE_KEEP 条
+    db.prepare('DELETE FROM tm_usage WHERE actor = ? AND id NOT IN (SELECT id FROM tm_usage WHERE actor = ? ORDER BY id DESC LIMIT ?)').run(actor, actor, USAGE_KEEP);
+  });
+}
+function sqlState(env, actor = null) {
+  const db = usageDb(env);
+  const state = { version: USAGE_VERSION, actors: {} };
+  const rows = actor ? db.prepare('SELECT actor, body FROM tm_usage WHERE actor = ? ORDER BY id').all(actor) : db.prepare('SELECT actor, body FROM tm_usage ORDER BY id').all();
+  for (const r of rows) {
+    (state.actors[r.actor] ||= { events: [] }).events.push(JSON.parse(r.body));
+  }
+  return state;
+}
+
+/**
+ * 读用量账（按当前模式）：{ ok, state, missing }。
+ * json / dual 读 usage.json（missing=true 表示文件不存在，调用方按旧口径处理）；sqlite 读库。dual 时顺带与库对账。
+ */
+export function readUsageState(env = process.env, { actor = null } = {}) {
+  const mode = usageStoreMode(env);
+  if (mode === 'sqlite') {
+    try { return { ok: true, state: sqlState(env, actor), missing: false }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  const file = resolveUsagePath(env);
+  const missing = !fs.existsSync(file);
+  const cur = loadState(file);
+  if (!cur.ok) return cur;
+  if (mode === 'dual') {
+    try {
+      const sql = sqlState(env, actor);
+      noteRead('usage');
+      const who = actor ? [actor] : [...new Set([...Object.keys(cur.state.actors), ...Object.keys(sql.actors)])];
+      for (const a0 of who) {
+        const a = JSON.stringify((cur.state.actors[a0] || {}).events || []);
+        const b = JSON.stringify((sql.actors[a0] || {}).events || []);
+        if (a !== b) { noteMismatch('usage', 'read', String(a0).slice(0, 40)); break; }
+      }
+    } catch (e) { noteMismatch('usage', 'read', 'sqlite 抛错：' + (e && e.message)); }
+  }
+  return { ok: true, state: cur.state, missing };
+}
+
+/** 一次性导入 usage.json → SQLite（resync=true 时以 JSON 为准整份覆盖；否则库里已有该人记录就跳过该人） */
+export function importUsageToSqlite({ env = process.env, resync = false } = {}) {
+  const cur = loadState(resolveUsagePath(env));
+  if (!cur.ok) return { ok: false, error: cur.error };
+  const db = usageDb(env);
+  let inserted = 0; const mismatched = [];
+  inTx(db, () => {
+    for (const [actor, p] of Object.entries(cur.state.actors)) {
+      const events = Array.isArray(p && p.events) ? p.events : [];
+      const has = db.prepare('SELECT COUNT(*) AS n FROM tm_usage WHERE actor = ?').get(actor).n;
+      if (has && !resync) continue;
+      if (resync) db.prepare('DELETE FROM tm_usage WHERE actor = ?').run(actor);
+      const ins = db.prepare('INSERT INTO tm_usage(actor, at, body) VALUES (?, ?, ?)');
+      for (const e of events) { ins.run(actor, Number(e.at) || 0, JSON.stringify(e)); inserted += 1; }
+      const n = db.prepare('SELECT COUNT(*) AS n FROM tm_usage WHERE actor = ?').get(actor).n;
+      if (n !== events.length) mismatched.push({ actor, json: events.length, sqlite: n });
+    }
+  });
+  return { ok: mismatched.length === 0, actors: Object.keys(cur.state.actors).length, inserted, mismatched };
+}
+
+/** 账号清除：删库里这个人的用量（库不存在 = 没东西可删） */
+export function purgeUsageSqlite(actor, env = process.env) {
+  const file = usageDbPath(env);
+  if (!fs.existsSync(file)) return { ok: true, removed: 0 };
+  try { const r = usageDb(env).prepare('DELETE FROM tm_usage WHERE actor = ?').run(actor); return { ok: true, removed: Number(r.changes) || 0 }; }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+}
+
 function part(state, actor) {
   if (!state.actors[actor]) state.actors[actor] = { events: [] };
   return state.actors[actor];
@@ -94,15 +183,28 @@ export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTo
   return tx(resolveUsagePath(env), (state) => {
     const p = part(state, actor);
     p.events.push({ kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, requests: Number(requests) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now, ...(attribution ? { fallback: attribution } : {}) });
+  const event = { kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, requests: Number(requests) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now };
+  const mode = usageStoreMode(env);
+  if (mode === 'sqlite') {
+    try { sqlAppend(env, actor, event); return { ok: true, cost }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  }
+  const r = tx(resolveUsagePath(env), (state) => {
+    const p = part(state, actor);
+    p.events.push(event);
+
     // 只保留最近 2000 条（防无限增长；聚合看上条数足够）
-    if (p.events.length > 2000) p.events = p.events.slice(-2000);
+    if (p.events.length > USAGE_KEEP) p.events = p.events.slice(-USAGE_KEEP);
     return { ok: true, cost };
   });
+  if (mode === 'dual' && r.ok) {
+    try { sqlAppend(env, actor, event); noteWrite('usage'); } catch (e) { noteMismatch('usage', 'record', 'sqlite 抛错：' + (e && e.message)); }
+  }
+  return r;
 }
 
 // 聚合：按 kind 汇总条数/用量/成本 + 总计（raw 计数，不做评分）
 export function usageSummary({ actor, env = process.env, now = Date.now() } = {}) {
-  const cur = loadState(resolveUsagePath(env));
+  const cur = readUsageState(env, { actor });
   if (!cur.ok) return { ok: false, error: cur.error };
   const p = part(cur.state, actor);
   // labels（TCK 素材模型标签成本账，2026-12-09 ccmeth）：只在真有标签记账时出现——无标签账（开关关/未调用）时

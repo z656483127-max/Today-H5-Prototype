@@ -743,6 +743,51 @@
       "jsonAuthority": null,
       "note": "sqlite wsTicket.create 已接线；票据短时效，快照时无在途票据",
       "recommendation": "keep"
+    },
+    {
+      "table": "loop_bundles",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/bundleLoop.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 分钟级打捆建议（2026-12-11）：bundleLoop 已接线，开关 TOMORROW_BUNDLE_LOOP 默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "loop_bundle_events",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/bundleLoop.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 打捆覆盖事件明细（pending 口径）：随 loop_bundles 同步写，开关默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "threshold_snapshots",
+      "migrations": [
+        "047_loop_bundles_and_thresholds.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/store/sqlite.js",
+        "server/tomorrow/thresholdTune.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "G1 天级调阈快照（影子/生效）：thresholdTune 已接线，开关 TOMORROW_THRESHOLD_TUNE 默认关，快照时 0 行",
+      "recommendation": "keep"
     }
   ]
 }

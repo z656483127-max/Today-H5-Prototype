@@ -210,7 +210,7 @@ async function continuePlan({ turn, last, send, store, toolContext, signal, env 
  * 返回 true = 这一轮已由计划处理（已发 turn.started/…/turn.completed 并落库）；false = 走原来的 runChat（行为不变）。
  */
 export async function runPlannedTurn({ input = {}, turn, toolContext = null, emit = () => {}, env = process.env } = {}) {
-  if (!planV1Enabled(env)) return false;
+  if (!planV1Enabled(env, (turn && turn.actor) || null)) return false;
   if (!turn || typeof turn !== 'object') return false;
   if (input && input.noTools === true) return false; // 他明确关了工具；计划里全是工具步骤，不越权
   if (turn.replay) return false; // 同轮重试：不重放已经做过的步骤（避免重复写）

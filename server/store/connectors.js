@@ -1,6 +1,6 @@
 // 连接器存储（G2 · 能力层 · 2026-12-11）【L3 存储】
 //
-// 存储契约（任务卡「接口约定」）：新持久化一律走 server/store + server/data/migrations/（本文件配 047_connectors.sql），
+// 存储契约（任务卡「接口约定」）：新持久化一律走 server/store + server/data/migrations/（本文件配 048_connectors.sql），
 // 不新建 JSON 文件。三张表：
 //   connector_accounts —— 谁连了哪个连接器、状态、作用域、有效期（状态机落点）
 //   connector_tokens   —— 授权凭证的 **密文信封**（AES-256-GCM，绝不落明文；撤销/过期即删除）

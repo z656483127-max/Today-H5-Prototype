@@ -98,13 +98,18 @@ test('③ 真回收链路：runReaperTick 直连全局 store，过期 running �
   assert.equal(again.result.reaped, 0, '已回收的再扫不动（幂等）');
 });
 
-// ==================== ④ 部署入口接线（直连不经 HTTP） ====================
-test('④ 部署入口接线：server-3803.js 轮询块门控 + 周期轮询 + 直连不经 HTTP', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'server-3803.js'), 'utf8');
-  assert.match(source, /MANAGE_BYPASS === '1' \|\| process\.env\.TASK_REAPER_TICK === '1'/, '双开关门控');
-  assert.match(source, /import\('\.\/server\/tomorrow\/taskReaper\.js'\)/, '动态直连 reaper 驱动模块');
-  assert.match(source, /reaperTickIntervalMs\(process\.env\)/, '周期从 env 解析（可配）');
-  assert.match(source, /setInterval\(reaperTick, reaperIntervalMs\)\.unref\(\)/, '按可配周期轮询');
-  assert.match(source, /reaperTick\(\);/, '启动即跑首轮（重启后立即回收遗留过期租约）');
+// ==================== ④ 部署入口接线（唯一节拍器直连，不经 HTTP） ====================
+test('④ 部署入口接线：两个入口都只调用一次节拍器；reaper 门控/周期/首轮在到期表里直连驱动', () => {
+  for (const file of ['server.js', 'server-3803.js']) {
+    const entry = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.equal((entry.match(/startLoopScheduler\(/g) || []).length, 1, file + '：只留一处节拍器调用');
+    assert.doesNotMatch(entry, /TASK_REAPER_TICK/, file + '：租约回收轮询块已收进节拍器');
+  }
+  const source = fs.readFileSync(path.join(ROOT, 'server/tomorrow/loopScheduler.cjs'), 'utf8');
+  assert.match(source, /env\.MANAGE_BYPASS === '1' \|\| env\.TASK_REAPER_TICK === '1'/, '双开关门控');
+  assert.match(source, /load\('\.\/taskReaper\.js'/, '动态直连 reaper 驱动模块');
+  assert.match(source, /reaperTickIntervalMs\(env\)/, '周期从 env 解析（可配）');
+  assert.match(source, /everyMs: reaperIntervalMs/, '按可配周期进到期表');
+  assert.match(source, /firstDelayMs: 0/, '启动即跑首轮（重启后立即回收遗留过期租约）');
   assert.doesNotMatch(source, /\/api\/tomorrow\/.*reap/i, '直连不经 HTTP（无 token/路由依赖）');
 });

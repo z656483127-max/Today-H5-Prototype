@@ -166,13 +166,18 @@ test('④ 重启语义：到期状态落盘，重启（新模块实例）后第�
   assert.equal(storeForOwner('owner-reboot').tasks.get(day2TaskId).sourceKind, 'routine');
 });
 
-// ==================== ⑤ 部署入口接线（直连不经 HTTP） ====================
-test('⑤ 部署入口接线：server-3803.js 轮询块直连 driver（不经 HTTP tick 路由、无 guardian 依赖）', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'server-3803.js'), 'utf8');
-  assert.match(source, /MANAGE_BYPASS === '1' \|\| process\.env\.ROUTINES_TICK === '1'/, '双开关门控');
-  assert.match(source, /import\('\.\/server\/tomorrow\/routines\/driver\.js'\)/, '动态直连 driver 模块');
-  assert.match(source, /routinesTickIntervalMs\(process\.env\)/, '周期从 env 解析（可配）');
-  assert.match(source, /setInterval\(routinesTick, routinesIntervalMs\)\.unref\(\)/, '按可配周期轮询');
-  assert.match(source, /routinesTick\(\);/, '启动即跑首轮（重启后立即补齐到期例程）');
+// ==================== ⑤ 部署入口接线（唯一节拍器直连，不经 HTTP） ====================
+test('⑤ 部署入口接线：两个入口都只调用一次节拍器；routines 门控/周期/首轮在到期表里直连 driver', () => {
+  for (const file of ['server.js', 'server-3803.js']) {
+    const entry = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.equal((entry.match(/startLoopScheduler\(/g) || []).length, 1, file + '：只留一处节拍器调用');
+    assert.doesNotMatch(entry, /ROUTINES_TICK/, file + '：例程轮询块已收进节拍器');
+  }
+  const source = fs.readFileSync(path.join(ROOT, 'server/tomorrow/loopScheduler.cjs'), 'utf8');
+  assert.match(source, /env\.MANAGE_BYPASS === '1' \|\| env\.ROUTINES_TICK === '1'/, '双开关门控');
+  assert.match(source, /import\('\.\/routines\/driver\.js'\)|load\('\.\/routines\/driver\.js'/, '动态直连 driver 模块');
+  assert.match(source, /routinesTickIntervalMs\(env\)/, '周期从 env 解析（可配）');
+  assert.match(source, /everyMs: routinesIntervalMs/, '按可配周期进到期表');
+  assert.match(source, /firstDelayMs: 0/, '启动即跑首轮（重启后立即补齐到期例程）');
   assert.doesNotMatch(source, /\/api\/tomorrow\/routines\/tick/, '直连不经 HTTP tick 路由（无 token/路由依赖）');
 });

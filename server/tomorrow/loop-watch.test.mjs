@@ -40,7 +40,7 @@ test('夜间补跑：3~9 点今天没成功过就跑；今天已成功 / 本进�
   assert.equal(loopWatch.nightlyDue({ now: at(3, 5), ledger: okYesterday }), true);
 });
 
-test('台账快照：太久没打点标 stale；两个服务入口都接了补跑与看门', () => {
+test('台账快照：太久没打点标 stale；两个服务入口都接了同一节拍器（补跑/看门在 loopScheduler）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loopwatch-'));
   const env = { LOOP_HEARTBEAT_PATH: path.join(dir, 'hb.json') };
   beatLoop('brief_jobs', { ok: true, now: at(10, 0), env });
@@ -48,14 +48,29 @@ test('台账快照：太久没打点标 stale；两个服务入口都接了补�
   assert.equal(snap.find((x) => x.name === 'brief_jobs').status, 'stale');
   assert.equal(loopSnapshot({ now: at(10, 5), env }).find((x) => x.name === 'brief_jobs').status, 'ok');
   fs.rmSync(dir, { recursive: true, force: true });
+  const scheduler = fs.readFileSync(new URL('./loopScheduler.cjs', import.meta.url), 'utf8');
+  assert.match(scheduler, /loopWatch\.nightlyDue\(/, '夜间补跑判定在节拍器');
+  assert.match(scheduler, /loopWatch\.staleLoops\(\{ env \}\)/, '看门判定在节拍器');
+  assert.match(scheduler, /loopWatch\.alertLine\(/, '告警文本同一份');
+  assert.match(scheduler, /loopWatch\.reportLoopAlert\(/, '告警出口同一份');
+  assert.doesNotMatch(scheduler, /getHours\(\) === 3/, '不另写 3 点硬判定');
   for (const f of ['server.js', 'server-3803.js']) {
     const src = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-    assert.match(src, /loopWatch\.nightlyDue\(/, f);
-    assert.match(src, /loopWatch\.staleLoops\(\)/, f);
-    assert.match(src, /loopWatch\.alertLine\(/, f);
-    assert.match(src, /loopWatch\.reportLoopAlert\(/, f);
-    assert.doesNotMatch(src, /getHours\(\) === 3/, f);
+    assert.equal((src.match(/startLoopScheduler\(/g) || []).length, 1, f + '：只留一处节拍器调用');
+    assert.doesNotMatch(src, /loopWatch\./, f + '：入口不再自己接看门/补跑');
   }
+});
+
+test('节拍表补新回路：分钟级打捆 20 分钟、天级调阈 26 小时（与既有口径同倍率）', () => {
+  assert.equal(loopWatch.LOOP_CADENCE.bundle_loop.staleAfterMin, 20);
+  assert.equal(loopWatch.LOOP_CADENCE.threshold_tune.staleAfterMin, 26 * 60);
+  const ledger = { loops: {
+    bundle_loop: { lastRunAt: new Date(at(10, 0)).toISOString(), consecutiveFailures: 0 },
+    threshold_tune: { lastRunAt: new Date(at(3, 0)).toISOString(), consecutiveFailures: 0 },
+  } };
+  const bad = loopWatch.staleLoops({ now: at(10, 30), ledger });
+  assert.deepEqual(bad.map((b) => b.name), ['bundle_loop']);
+  assert.equal(loopWatch.staleLoops({ now: at(10, 30, 12), ledger }).some((b) => b.name === 'threshold_tune'), true, '天级超过 26 小时算停摆');
 });
 
 test('告警落盘：写 loop-alerts.json、滚动上限、坏路径不抛（console 日志文本与条目同源）', async () => {
@@ -123,7 +138,10 @@ test('告警 webhook：POST 文本；失败/超时记进条目但不抛；未配
   const slowFetch = (url, init) => new Promise((resolve, reject) => {
     init.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   });
-  const timedOut = await loopWatch.reportLoopAlert(stale, { env: timeoutEnv, now, fetchImpl: slowFetch, timeoutMs: 20 });
+  // 超时定时器在实现里是 unref 的（不拖住进程退出）；Linux 上事件循环会因此提前判定「没事可做」→ 测试挂起被取消。
+  // 测试期间挂一个普通定时器保活（cc 12-11 跨平台修复，同 OCR 超时测试的处理）。
+  const keepAlive = setInterval(() => {}, 1000);
+  const timedOut = await loopWatch.reportLoopAlert(stale, { env: timeoutEnv, now, fetchImpl: slowFetch, timeoutMs: 20 }).finally(() => clearInterval(keepAlive));
   assert.equal(timedOut.entry.webhook.error, 'timeout');
 
   const off = await loopWatch.reportLoopAlert(stale, { env: { LOOP_ALERT_PATH: path.join(dir, 'hook-off.json') }, now });
