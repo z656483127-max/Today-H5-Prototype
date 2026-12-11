@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-context-provider-'));
@@ -496,7 +497,7 @@ test('a missing named task cannot silently resume a different task in the same c
 });
 
 test('Muse directs task selection and field answers into Chat before date heuristics', async () => {
-  const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   const router = Function(html.slice(html.indexOf('  function wantsPlan(t)'), html.indexOf('  function serverRespond(')) + 'return wantsPlan;')();
   for (const text of ['标准：明天下午能验收', '回到明天的展台项目', '帮我把客厅装一下吧']) assert.equal(router(text), false);
   assert.equal(router('帮我现在整理展台物料清单'), false); // artifact requests go to server tools

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { artifactOf, artifactMarker, artifactClaimCorrection } from './chat/reply.js';
 import { executeTool } from '../../lib/tools.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
-const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+const html = tomorrowPageSource();
 const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
 const board = fs.readFileSync(new URL('../../app/api/tomorrow/insight-board/route.js', import.meta.url), 'utf8');
 

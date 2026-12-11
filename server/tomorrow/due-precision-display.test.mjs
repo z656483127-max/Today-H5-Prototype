@@ -11,6 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { registerHooks } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 // 与部署/业务时区一致：duePlan 的「同本地日历日」判定只在业务时区（北京）下可复现；
 // p5 测试进程不继承宿主机 TZ，这里显式固定，避免在 UTC/PST 机器上出现时区相关的假红。
@@ -53,7 +54,7 @@ const { executePlan, earliestDueOf, earliestDueAtOf } = await import('./planServ
 const { issueSession } = await import('../p5/auth.js');
 const listRoute = await import('../../app/api/tomorrow/tasks/route.js');
 const detailRoute = await import('../../app/api/tomorrow/tasks/[taskId]/route.js');
-const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+const html = tomorrowPageSource();
 
 const B = new Date('2026-11-29T20:00:00').getTime(); // 周日 20:00（与 dueTime.test.mjs 同基准）
 const AT = (s) => new Date(s).getTime();

@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PROFILE_FIELDS } from './readModels/profile.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
-const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+const html = tomorrowPageSource();
 const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
 
 test('① 资料字段：认识我各项都有服务端字段（他填的优先于推断）', () => {

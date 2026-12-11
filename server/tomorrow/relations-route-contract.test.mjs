@@ -9,6 +9,7 @@ import path from 'node:path';
 import module from 'node:module';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource, tomorrowHtmlSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kg-rel-contract-'));
@@ -152,7 +153,7 @@ test('KG-04 前端：详情展示关系叫法/别名/来源/证据强度（有�
 });
 
 test('KG-04 前端接线：tomorrow.html 引入 relation-label-ui.js 并接上列表/详情/编辑（不涨行数门）', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /<script src="\.\/relation-label-ui\.js"><\/script>/);
   assert.match(html, /function mapRelations\(d\)\{ return window\.RelationLabelUI\.mapRelations\(d, DEPTH_TIER\); \}/);
   assert.match(html, /RelationLabelUI\.rowSub\(p, TIER_LABEL, relRoleText\)/);
@@ -160,7 +161,7 @@ test('KG-04 前端接线：tomorrow.html 引入 relation-label-ui.js 并接上�
   assert.match(html, /data-rel-label/);
   assert.match(html, /RelationLabelUI\.clampLabel\(labelRaw\)/);
   assert.match(html, /remoteRelEdit\(p, nm,[^;]*editTier, lb, sec\)/);
-  const lines = html.split('\n').length;
+  const lines = tomorrowHtmlSource().split('\n').length;
   assert.ok(lines <= 11200, 'tomorrow.html 行数门 ≤11200（E1 瘦身后新门限），实际 ' + lines);
 });
 

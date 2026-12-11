@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { openRun, resumeRun, cancelRun, getRun, sseFrame, detachEnabled, __resetRunBuffer, MAX_EVENTS } from './runBuffer.js';
 import { GET as eventsGET } from '../../app/api/chat/runs/[runId]/events/route.js';
 import { POST as cancelPOST } from '../../app/api/chat/runs/[runId]/cancel/route.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const owner = (actor) => () => ({ ok: true, actor, headers: {} });
 
@@ -87,7 +88,7 @@ test('入口接线：开关开才解绑；断线不 abort；响应带 X-Run-Resu
 
 // 前端：从 tomorrow.html 抠出 sseConsume，喂两段流（第一段中途断），验证自动续看、不重复、收到结束才停
 function loadSseConsume(apiStream) {
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   const start = html.indexOf('  function sseConsume(resp, onEvent, st){');
   const end = html.indexOf('  function refreshMain(pages)', start);
   assert.ok(start > 0 && end > start);

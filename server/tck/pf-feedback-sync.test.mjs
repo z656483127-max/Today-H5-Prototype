@@ -6,9 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { tomorrowPageSource, tomorrowHtmlSource } from '../../scripts/lib/page-source.mjs';
 
 const root = new URL('../../', import.meta.url);
-const html = fs.readFileSync(new URL('public/tomorrow.html', root), 'utf8');
+const html = tomorrowPageSource();
 const source = fs.readFileSync(new URL('public/tck/today-tck.js', root), 'utf8');
 
 function moduleBody() {
@@ -152,7 +153,7 @@ test('PF-01：今天卡 TCK 区可见时轻量比对 + focus/visibility 立即�
 });
 
 test('PF-01/PF-06 行数门：tomorrow.html 仍 ≤11200（E1 瘦身后新门限；只许减不许增）', () => {
-  const lines = html.replace(/\r\n/g, '\n').split('\n');
+  const lines = tomorrowHtmlSource().replace(/\r\n/g, '\n').split('\n');
   while (lines.length && lines[lines.length - 1] === '') lines.pop();
   assert.ok(lines.length <= 11200, 'tomorrow.html 行数 ' + lines.length + ' 超过门限 11200');
 });

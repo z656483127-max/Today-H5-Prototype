@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import module from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'legacy-actor-scope-'));
@@ -220,7 +221,7 @@ test('logout：伪造 owner header 不能注销别人；本人会话仍有效', 
 });
 
 test('前端退出：只有服务端 ok 才跳登录页；失败留在原页并提示（源码冻结）', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   const start = html.indexOf('var logoutRow = $("#logoutRow");');
   const end = html.indexOf('/* 点居中形象进形象页', start);
   assert.ok(start > 0 && end > start, 'logout block found');

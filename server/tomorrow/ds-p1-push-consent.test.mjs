@@ -27,6 +27,7 @@ import path from 'node:path';
 import module from 'node:module';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-p1-push-consent-'));
@@ -189,7 +190,7 @@ const typeChoicesOf = (p) => {
 // 客户端夹具：跑 tomorrow.html 里真实的 save() 与总开关监听块（DOM/浏览器 API 替身），
 // 捕获产品代码发往服务端的写入（TomorrowAPI.post / fetch）。
 function clientHarness(initialNotify) {
-  const html = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow.html'), 'utf8');
+  const html = tomorrowPageSource();
   const saveFn = (html.match(/function save\(\)\{[^\n]+/) || [])[0];
   assert.ok(saveFn, 'tomorrow.html 未找到 save() 定义');
   const start = html.indexOf('var notifyMasterBtn = ');

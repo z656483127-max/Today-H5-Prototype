@@ -9,9 +9,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+const html = tomorrowPageSource();
 // 本次拆分：页面剩下的内联样式搬到了 public/css/tomorrow.css（页面只留 <link>）
 const pageCss = fs.readFileSync(path.join(root, 'public', 'css', 'tomorrow.css'), 'utf8');
 

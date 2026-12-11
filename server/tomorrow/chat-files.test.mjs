@@ -13,6 +13,7 @@ import {
 } from './application/chatFiles.js';
 import { prepareReply } from './chat/reply.js';
 import { POST as uploadRoute } from '../../app/api/tomorrow/conversations/files/route.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const envAt = () => ({ STORE_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'chatfiles-')) });
 const T0 = Date.parse('2026-12-10T02:00:00Z');
@@ -98,7 +99,7 @@ test('上传路由：200 chat_file；解析错误 → chat_files.<code> + 对应
 });
 
 test('前端接线：输入框上方暂存可撤回、发送只带 fileId、历史标记画成小条（与服务端标记同一格式）；带附件这轮直接聊', async () => {
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /attachments: !voice && window\.__v4TakeAttach \? window\.__v4TakeAttach\(userWrap\) : undefined/);
   assert.match(html, /var v = window\.__v4ComposerText \? window\.__v4ComposerText\(composerInput\.value\.trim\(\)\)/);
   assert.match(html, /var mi = att \? null : memoryIntent\(text\)/);

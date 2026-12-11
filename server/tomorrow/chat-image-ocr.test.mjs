@@ -17,6 +17,7 @@ import { parseUpload } from './application/uploadParse.js';
 import { addChatFile, attachToTurn, chatFilesContext, fileMarker, FILE_MARKER_RE } from './application/chatFiles.js';
 import { addMemoryFileBinary } from './application/memoryFiles.js';
 import { POST as uploadRoute } from '../../app/api/tomorrow/conversations/files/route.js';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const T0 = Date.parse('2026-12-10T02:00:00Z');
 const KEY_ENV = { DEEPSEEK_API_KEY: 'sk-test' };
@@ -295,7 +296,7 @@ test('前端接线：拍照接受图片、图片标签/历史标记/错误文案
   const re = vm.runInNewContext(reSrc);
   const m = re.exec('帮我看看\n' + fileMarker({ name: 'photo.png', format: 'image', bytes: 2048 }));
   assert.deepEqual([m[1], m[2], m[3]], ['photo.png', '图片', '2 KB']);
-  const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+  const html = tomorrowPageSource();
   assert.match(html, /attachInput\.capture = kind === "拍照" \? "environment" : ""/);
   assert.match(html, /attachInput\.accept = kind === "拍照" \? "image\/\*" : ""/);
 });

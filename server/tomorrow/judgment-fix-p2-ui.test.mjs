@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
-const htmlUrl = new URL('../../public/tomorrow.html', import.meta.url);
 const auditUrl = new URL('../../app/admin/audit/route.js', import.meta.url);
-const html = readFileSync(htmlUrl, 'utf8');
+const html = tomorrowPageSource();
 const auditPage = readFileSync(auditUrl, 'utf8');
 
 test('② tomorrow.html 在 SSE 回调里消费 memory.admission：ok:false → 轻提示「记忆未抽成，可重发」', () => {

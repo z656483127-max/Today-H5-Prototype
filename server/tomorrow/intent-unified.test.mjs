@@ -15,9 +15,10 @@ import { composerRoute, routeIntent } from './intentRouter.js';
 import { COMPOSER_REPLAY } from '../../evals/intent/composer-replay.mjs';
 import { COMPOSER_HOLDOUT } from '../../evals/intent/composer-holdout.mjs';
 import { COMPOSER_RESIDUAL } from '../../evals/intent/composer-residual.mjs';
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const html = () => fs.readFileSync(path.join(ROOT, 'public/tomorrow.html'), 'utf8');
+const html = () => tomorrowPageSource();
 const ALL = [...COMPOSER_REPLAY, ...COMPOSER_HOLDOUT, ...COMPOSER_RESIDUAL];
 
 test('P0-4 危险方向清零：输入框判 chat 的句子，聊天层一律不判 task（回放/留出/残留全量）', () => {

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../../public/tomorrow.html',import.meta.url),'utf8');
+import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
+const source=tomorrowPageSource();
 const functions=source.slice(source.indexOf('  function cardActionButtons('),source.indexOf('  function showTaskDetail('));
 function fixture({popup=true,prepare=true,ack=true,draft=''}={}){
  const calls=[],messages=[],input={value:draft,focus(){this.focused=true;}},win={closed:false,location:{},close(){this.closed=true;}};

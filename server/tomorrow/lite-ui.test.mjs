@@ -2,14 +2,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { tomorrowPageSource, tomorrowHtmlSource } from '../../scripts/lib/page-source.mjs';
 
-const html = fs.readFileSync(new URL('../../public/tomorrow.html', import.meta.url), 'utf8');
+const html = tomorrowPageSource();
 const css = fs.readFileSync(new URL('../../public/tomorrow-lite.css', import.meta.url), 'utf8');
 
 test('只有一套正式版界面：始终加 html.lite；样式外置（不涨 tomorrow.html 行数门）', () => {
   assert.match(html, /<script>document\.documentElement\.classList\.add\('lite'\);/); assert.ok(!html.includes("getItem('tm-lite')"), '只有一套界面：不再有切回旧排布的开关');
   assert.match(html, /<link rel="stylesheet" href="\/tomorrow-lite\.css">/);
-  assert.ok(html.split('\n').length <= 11200);
+  assert.ok(tomorrowHtmlSource().split('\n').length <= 11200);
   for (const line of css.split('\n').filter((l) => l.includes('{display:none') && !l.startsWith('.v4-'))) assert.match(line, /^html\.lite /, '每条收口都只在 html.lite 下生效：' + line);
 });
 
