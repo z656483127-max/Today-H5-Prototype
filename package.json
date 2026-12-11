@@ -118,6 +118,7 @@
     "server/tomorrow/agent-tasks-sqlite.test.mjs",
     "scripts/ops/launch-preflight.test.mjs",
     "scripts/eval/bench12.test.mjs",
+    "scripts/eval/bench12-extra.test.mjs",
     "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",

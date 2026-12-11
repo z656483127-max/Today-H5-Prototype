@@ -149,3 +149,29 @@ node --test scripts/eval/weekly-inbox.test.mjs
 ```
 
 审过的真缺口先放 `scripts/eval/pending/cases-next.json`；达到升版条件后按 README §7.5 新建 `cases.v2.json` 与新基线，**不要**直接改 v1。
+
+## 10. 12 维度补充评测（2026-12-11，M5）
+
+`bench12.mjs` 在 v1 只测得 6/12（任务执行 / 日程 / 链式 / 记忆 / 主动性 / 透明度）。本版补 6 维，**不调模型**：
+
+| 维度 | 来源 | 用例 |
+| --- | --- | --- |
+| 邮件处理 | `bench12-extra.run.mjs` | Gmail 接入契约 / 未连接诚实跳过 / 去重过期 / 卡片来源 / 草稿技能 + 真实授权、收件箱、发信、线程、端到端（当前缺口） |
+| 主动克制 | 同上（`evaluateProactive`） | 沉默 / 禁忌 / 弱记忆 / 旧记忆 / 屏蔽撤回 / 日上限 / 该说时说 / fail-closed |
+| 响应速度 | 同上 + `--live` | 100 例守卫层 p95/总耗时、主动评估中位；本机 health/首页/401 p95 |
+| 连接广度 | 同上 | 连接器契约 / 本地日历全链路 / 撤销 / unwired / 目录开关 + 5 家外部应用 |
+| 权限与隐私 | 同上 + `--live` | 令牌密文/AAD/无密钥/撤销/作用域/过期/账号隔离/删除 + 未登录 401 |
+| 质量度量公开 | 同上 | 方法版本/覆盖率/未测不算零/不给裸数字/12 维/每维证据/元数据 |
+
+```powershell
+# 离线补测（默认输出 scripts/eval/bench12-extra.json）
+node scripts/eval/bench12-extra.mjs
+
+# 加本机真机（只打 127.0.0.1:3803）
+node scripts/eval/bench12-extra.mjs --live
+
+# 合并成 12/12 基线
+node scripts/eval/bench12.mjs --eval <eval100.json> --extra <extra.json> --out <bench12.json>
+```
+
+基线（2026-12-11，master `3eeb915` 派生）：**12/12，无加权平均 91.7%**；邮件 50%、连接 50% 是真实能力缺口。完整前后对比与证据见 `docs/plan/BENCH12-12维度基线-20261211.md`。
