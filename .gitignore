@@ -22,6 +22,12 @@ data/artifacts/
 
 # Claude Code agent worktrees (local only)
 .claude/worktrees/
+
+# 取证/规格大 JSON：已归档到仓库外，不进 git（2026-12-11，见 docs/plan/ARCHIVE-MAP-20261211.md）
+# 该目录只保留 version_diff_full.json（380 行 / 8 KB）；>1000 行的取证 JSON 不再入库
+docs/research/today-spec-module/data/*.json
+!docs/research/today-spec-module/data/version_diff_full.json
+
 # 运行时产物（data 目录，不入库）
 data/
 # 但源码里的 data 目录要入库（12-11：G2/G3 的迁移 SQL 因上一行被忽略、没提交上来，合并时表不存在）
