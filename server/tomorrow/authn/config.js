@@ -85,7 +85,19 @@ export function allowsLoopbackHttp(url, env = process.env) {
   // 内测临时通道（默认关）：局域网私有网段 HTTP 放行——仅限公司内网 beta，
   // 正式部署必须 HTTPS（TOMORROW_AUTHN_ORIGIN=https://…），不得长期开启。
   if (env.TOMORROW_AUTHN_ALLOW_HTTP_LAN === '1') {
-    return /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host) || ['localhost', '127.0.0.1', '[::1]'].includes(host);
+    // 安全修复（2026-12-11）：只放行「精确 IPv4 私有网段」，不再按字符串前缀匹配。
+    // 旧写法 /^(10\.|192\.168\.|...)/ 会把 10.evil.com、192.168.1.1.evil.com、
+    // 172.16.attacker.example 这类域名当内网放行（DNS 重绑定/外网域名伪装内网）。
+    const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (ipv4) {
+      const [a, b, c, d] = ipv4.slice(1).map(Number);
+      if ([a, b, c, d].some((x) => x > 255)) return false;
+      if (a === 10) return true;
+      if (a === 192 && b === 168) return true;
+      if (a === 172 && b >= 16 && b <= 31) return true;
+      return false;
+    }
+    return ['localhost', '127.0.0.1', '[::1]'].includes(host);
   }
   return false;
 }

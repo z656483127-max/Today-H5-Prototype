@@ -322,7 +322,7 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | 46 | `TOMORROW_MEMORY_TASK_LINK` | `1` |  |
 | 47 | `TOMORROW_MEMORY_TOPICS` | `1` |  |
 | 48 | `TOMORROW_STORE_MESSAGES` | `dual` |  |
-| 49 | `TOMORROW_SQLITE_PATH` | `data/tomorrow.sqlite` |  |
+| 49 | `TOMORROW_SQLITE_PATH` | `C:/todaycap/view-data/tomorrow.sqlite` |  |
 | 50 | `TOMORROW_CHAT_DETACH` | `1` |  |
 | 51 | `TOMORROW_CONNECTORS_V1` | `1` |  |
 | 52 | `TOMORROW_MODEL_FALLBACK` | `1` |  |
