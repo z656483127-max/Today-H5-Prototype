@@ -82,10 +82,10 @@ export function allowsLoopbackHttp(url, env = process.env) {
   const host = String(url?.hostname || '');
   if (env.TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK === '1'
     && ['localhost', '127.0.0.1', '[::1]'].includes(host)) return true;
-  // 内测临时通道（默认关）：局域网私有网段 HTTP 放行——仅限公司内网 beta，
+  // 内测临时通道（默认关）：局域网私有网段 HTTP 放行——仅限公司内网 beta（TODO 2026-12-11 slim 线；负责人：安全/部署线——beta 结束后移除或转正式策略），
   // 正式部署必须 HTTPS（TOMORROW_AUTHN_ORIGIN=https://…），不得长期开启。
   if (env.TOMORROW_AUTHN_ALLOW_HTTP_LAN === '1') {
-    return /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host) || ['localhost', '127.0.0.1', '[::1]'].includes(host);
+    return /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host) || ['localhost', '127.0.0.1', '[::1]'].includes(host); // TODO 2026-12-11：host 前缀未锚定，10.evil.com 会被误判为内网（需行为评审后修复；负责人：安全线）
   }
   return false;
 }

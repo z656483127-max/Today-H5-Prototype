@@ -60,7 +60,7 @@ Say ('[runtime-switches] 解析结果: ' + $rtResolvedFile + ' (fingerprint=' + 
 
 # ---------- 0b. 内部端点令牌（审核②2026-12-07）----------
 # GUARDIAN_TOKEN 只认强随机值（≥32 字符；禁止 fixture-guardian-secret 这类样例值）。
-# 来源优先级：部署 demo .env.local > 主仓 .env.local > 继承进程 env（继承值可能来自旧父 shell，仅兜底）。
+# 来源优先级：部署 demo .env.local > 主仓 .env.local > 继承进程 env（继承值可能来自旧父 shell，仅作降级）。
 # 两处文件都没有 = 不注入：server.js 的推送 tick / 凌晨夜间重建 fail-closed 不触发，脚本给出告警。
 function Read-FileGuardianToken([string]$Path) {
   if ([string]::IsNullOrWhiteSpace($Path) -or -not (Test-Path $Path)) { return '' }
@@ -143,7 +143,7 @@ if (PortOpen 3803) {
   Say '启动主服务 3803'
   # 隐私 P0②（2026-12-07）：重启前做 WAL checkpoint。此时 3803 未监听 = 没有并发连接，
   # 是最安全的时点；TRUNCATE 会把 app.sqlite-wal 收敛到 0，避免"已删除内容仍留在 4MB WAL"。
-  # 失败不阻塞启动（只告警）；日常定时兜底由 backup.ps1 的 checkpoint 负责。
+  # 失败不阻塞启动（只告警）；日常定时降级由 backup.ps1 的 checkpoint 负责。
   $ckptScript = Join-Path $PSScriptRoot 'sqlite-checkpoint.mjs'
   if (-not (Test-Path $ckptScript)) { $ckptScript = Join-Path $REPO 'scripts\ops\sqlite-checkpoint.mjs' }
   if (Test-Path $ckptScript) {

@@ -18,7 +18,6 @@ export const PERSONA_STORE_VERSION = 1;
 export const PERSONA_NAME_MAX = 20;
 export const PERSONA_STYLES = ['温和', '直接', '幽默', '默认'];
 export const PERSONA_AVATAR_STATES = ['静默', '倾听', '思考', '回应', '欣喜'];
-export const PERSONA_FALLBACK_NAME = 'Tomorrow'; // 未起名时的呈现名（消费侧降级；新记录默认名）
 export const PERSONA_DEFAULT_STYLE = '默认';
 export const PERSONA_DEFAULT_AVATAR_STATE = '静默';
 

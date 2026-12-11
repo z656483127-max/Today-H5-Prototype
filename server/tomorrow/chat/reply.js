@@ -371,7 +371,7 @@ function chunkText(text) {
   return String(text).match(/[\s\S]{1,8}/g) || [];
 }
 
-// 11b QA 卡 v2 → 过渡期旧字段（旧前端 renderClarifyAsks 照读 ask.question/options，新组件上线后删）。
+// 11b QA 卡 v2 → 过渡期旧字段（旧前端 renderClarifyAsks 照读 ask.question/options，新组件上线后删；TODO 2026-12-11, owner: 前端线——v2 全量后删除兼容转换）。
 function legacyClarifyAsks(data) {
   try {
     return v2ToLegacyAsks(data);
@@ -1117,7 +1117,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     const asks = Array.isArray(reply.asks) ? reply.asks : [];
     if (asks.length) {
       /* 11b QA 卡 v2（QA_CARD_V2=1 且服务端已落 askId）：clarify.asks 带 v2 结构（askId/version/questions/skipLabel/collects）
-         + 过渡字段 asks（旧组件照读 question/options）。开关关/未落记录 = 旧形状 {asks, total} 逐字不变。 */
+         + 过渡字段 asks（旧组件照读 question/options；过渡字段，TODO 同 374）。开关关/未落记录 = 旧形状 {asks, total} 逐字不变。 */
       emit('clarify.asks', reply.askV2
         ? {
             askId: reply.askId || null, version: reply.askV2.version, questions: reply.askV2.questions,

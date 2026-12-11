@@ -27,7 +27,7 @@ export const CONFLICT_MARKER_RE = /^(<{7}|>{7}|\|{7})(?:[ \t]|$)/;
 const TEXT_SIZE_LIMIT = 4 * 1024 * 1024;
 const SKIP_DIRS = new Set(['node_modules', '.git', '.next', '.data', 'data', 'backups', 'tmp', 'npm-cache', 'rea']);
 
-// tracked 文件清单：优先 git（含已暂存新文件；untracked WIP 不管），git 不可用时目录遍历兜底。
+// tracked 文件清单：优先 git（含已暂存新文件；untracked WIP 不管），git 不可用时目录遍历降级。
 export function listTrackedFiles(root = REPO_ROOT) {
   const r = spawnSync('git', ['-C', root, 'ls-files', '-z'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (!r.error && r.status === 0) {
