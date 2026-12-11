@@ -1297,8 +1297,8 @@
   {
     "file": "server/tck/sources/memory.mjs",
     "layer": 4,
-    "responsibility": "// TCK 信息源 memory（L4 采集刀）：memory.json 只读投影，仅依赖 node 内置；与各源同层。",
-    "evidenceLine": 10,
+    "responsibility": "// TCK 信息源 memory（L4 采集刀）：按存储模式只读投影（json/dual 读 memory.json、sqlite 读 tomorrow.sqlite），不触发写；与各源同层。",
+    "evidenceLine": 11,
     "evidence": "export const MEMORY_SOURCE = 'memory';"
   },
   {
@@ -1774,7 +1774,7 @@
     "file": "server/tomorrow/application/adminMetrics.js",
     "layer": 4,
     "responsibility": "内测看数（最小管理平台）：管理员只读，按账号×业务日聚合既有域（tck 留痕/消息/反馈/记忆/用量/能力账/运行账），读不到的列给 null 并写原因，不新增存储",
-    "evidenceLine": 34,
+    "evidenceLine": 36,
     "evidence": "const messagesPath = (env) => env.TOMORROW_MESSAGES_PATH || path.join(dataDirOf(env), 'messages.json');"
   },
   {

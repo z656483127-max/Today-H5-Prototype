@@ -4,7 +4,8 @@
 // 读失败抛错：注册表统一捕获 → 记 sourceRuns（ok:false），不拖垮整体采集。
 import { factTextWithSlotNote } from '../../tomorrow/memory/slots.js';
 import { freshnessMark } from '../../tomorrow/memory/freshness.js';
-import fs from 'node:fs';
+// E0 第 2 批（2026-12-11）：按存储模式读（json/dual 读 memory.json；sqlite 读 tomorrow.sqlite），不再直读文件。
+import { readMemoryState } from '../../tomorrow/memory/backend.js';
 import path from 'node:path';
 
 export const MEMORY_SOURCE = 'memory';
@@ -15,10 +16,10 @@ export function memoryPathOf(env = process.env) {
     || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json');
 }
 
-export function readMemoryFacts(filePath) {
+export function readMemoryFacts(filePath = memoryPathOf(), env = process.env) {
   let state;
   try {
-    state = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    state = readMemoryState({ filePath, env });
   } catch (error) {
     if (error.code === 'ENOENT') return { ok: true, facts: [] };
     throw error;
@@ -41,7 +42,7 @@ export default {
     const target = Number.isSafeInteger(limit) && limit > 0 ? limit : 50;
     const at = atMs(now);
     const read = stores?.readMemoryFacts ?? readMemoryFacts;
-    const result = read(stores?.memoryPath ?? memoryPathOf(env));
+    const result = read(stores?.memoryPath ?? memoryPathOf(env), env);
     if (!result || result.ok !== true) throw new Error('记忆存储不可读');
     return (result.facts ?? [])
       .filter((fact) => fact && fact.actor === actor

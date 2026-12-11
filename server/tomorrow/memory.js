@@ -3,12 +3,12 @@
 // 既有 CAS 语义不变：save 仍按 (factId, version) 乐观锁；remove 仍按 (id, version)；仅新增 removeForce（显式真删，无版本）。
 // P0 检索升级：新增 search()（FTS5 全文检索 + IDF 排序，见下方 P0 注释段）；list/get 等既有读路径与返回形状不变。
 import { reconcileSlots } from './memory/slots.js';
-import fs from 'node:fs';
 import { validRetentionFields, retentionFieldsOnSave } from '../store/factRetention.js';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
-import {persistStateAtomic} from './feedback.js';
-import {withAsyncFileLock, withFileLock} from './fileLock.js';
+import {withAsyncFileLock} from './fileLock.js';
+// E0 第 2 批（2026-12-11）：整份 state 的读 / 锁内写抽到后端（json / dual / sqlite）；18 处 transaction 与 flushHeat 自动跟随。
+import {createMemoryBackend, memoryPath, memoryStoreMode} from './memory/backend.js';
 import { computeFourHashes } from './fourHashes.js';
 import { HEAT_DEFAULTS, heatOf, heatFactor, recordSearchHits, pendingHeatOf, clearPendingHeat, shouldFlushHeat } from './memory/heat.js';
 import { RRF_K, RRF_WEIGHTS, rrfFuse, rankByRelation } from './memory/fusion.js';
@@ -430,13 +430,13 @@ export function renderMemoryMarkdown(facts, { baseUrl = null, actor = null, expo
   return lines.join('\n').trimEnd() + '\n';
 }
 
-export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'memory.json'),now=Date.now,fts=true,heat={},relationsPath=null,relationStore=null}={}) {
+export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,heat={},relationsPath=null,relationStore=null,mode=memoryStoreMode(),dbPath=null}={}) {
   const heatOptions = { ...HEAT_DEFAULTS, ...(heat && typeof heat === 'object' ? heat : {}) };
   const relations = relationStore || createRelationStore({ filePath: relationsPath || undefined });
+  // 后端只管「整份 state 的读 + 锁内写」；下面的校验、业务改写与返回形状三种模式共用一份。
+  const backend = createMemoryBackend({ filePath, mode, dbPath });
   function read() {
-    let state;
-    try { state = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
-    catch (error) { if (error.code === 'ENOENT') return {version:1, facts:[]}; throw error; }
+    const state = backend.read();
     if (state?.version !== 1 || !Array.isArray(state.facts)) throw Error('invalid memory store');
     const factsById = new Map();
     for (const fact of state.facts) {
@@ -482,12 +482,12 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
   }
   function transaction(fn, actor) {
     try {
-      return withFileLock(filePath, () => {
+      return backend.lock(() => {
         const state = read(), result = fn(state);
         if (!result.ok) return result;
         applyPendingHeat(state);
         if (actor) retireUnsupportedInferences(state, actor, now());
-        const write = persistStateAtomic(filePath, state);
+        const write = backend.write(state);
         if (write.ok) clearPendingHeat(filePath);
         return write.ok ? result : fail('storage_error', write.message);
       });
@@ -508,7 +508,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
     const pending = pendingHeatOf(filePath);
     if (!pending.size) return { ok: true, applied: 0 };
     try {
-      return withFileLock(filePath, () => {
+      return backend.lock(() => {
         const state = read();
         let applied = 0;
         for (const fact of state.facts) {
@@ -519,7 +519,7 @@ export function createMemoryStore({filePath=process.env.TOMORROW_MEMORY_PATH || 
         }
         if (applied > 0) {
           sweepArchivedFacts(state, now());
-          const write = persistStateAtomic(filePath, state);
+          const write = backend.write(state);
           if (!write.ok) return fail('storage_error', write.message);
         }
         clearPendingHeat(filePath);

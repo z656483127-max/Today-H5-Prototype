@@ -46,6 +46,8 @@ const domains = [
   { name: '消息', flag: 'TOMORROW_STORE_MESSAGES', file: env.TOMORROW_MESSAGES_PATH || path.join(dataDir, 'messages.json'), table: 'tm_messages', count: (j) => j.conversations.reduce((n, c) => n + c.items.length, 0), script: 'migrate-messages-sqlite.mjs' },
   { name: '用量账', flag: 'TOMORROW_STORE_USAGE', file: env.TOMORROW_USAGE_PATH || path.join(dataDir, 'usage.json'), table: 'tm_usage', count: (j) => Object.values(j.actors || {}).reduce((n, a) => n + ((a && a.events) || []).length, 0), script: 'migrate-usage-sqlite.mjs' },
   { name: '后台任务', flag: 'TOMORROW_STORE_AGENT_TASKS', file: env.TOMORROW_AGENT_TASKS_PATH || path.join(dataDir, 'agent-tasks.json'), table: 'tm_agent_tasks', count: (j) => j.tasks.length, script: 'migrate-agent-tasks-sqlite.mjs' },
+  // 记忆：tm_memory 一个集合一段行，条数口径 = facts 集合（其余集合由导入脚本逐集合核对）
+  { name: '记忆', flag: 'TOMORROW_STORE_MEMORY', file: env.TOMORROW_MEMORY_PATH || path.join(dataDir, 'memory.json'), table: 'tm_memory', sql: "SELECT COUNT(*) AS n FROM tm_memory WHERE collection = 'facts'", count: (j) => (j.facts || []).length, script: 'migrate-memory-sqlite.mjs' },
 ];
 let tm = null;
 if (fs.existsSync(tmDb) && DatabaseSync) {
@@ -61,7 +63,7 @@ for (const d of domains) {
   if (mode === 'json') { add('ok', d.name + '存储', 'json（默认，未迁）'); continue; }
   if (!tm) { add('red', d.name + '存储', d.flag + '=' + mode + ' 但没有 tomorrow.sqlite：先跑 scripts/ops/' + d.script); continue; }
   let sqlN = null;
-  try { sqlN = tm.prepare('SELECT COUNT(*) AS n FROM ' + d.table).get().n; } catch { add('red', d.name + '存储', '库里没有 ' + d.table + '：先跑 scripts/ops/' + d.script); continue; }
+  try { sqlN = tm.prepare(d.sql || ('SELECT COUNT(*) AS n FROM ' + d.table)).get().n; } catch { add('red', d.name + '存储', '库里没有 ' + d.table + '：先跑 scripts/ops/' + d.script); continue; }
   if (mode === 'sqlite') { add('ok', d.name + '存储', 'sqlite（' + sqlN + ' 条）'); continue; }
   let jsonN = null;
   try { jsonN = fs.existsSync(d.file) ? d.count(JSON.parse(fs.readFileSync(d.file, 'utf8'))) : 0; } catch (e) { add('red', d.name + '存储', '读不了 ' + path.basename(d.file) + '：' + e.message); continue; }

@@ -27,8 +27,7 @@ import { evaluateCondition } from './conditionEngine.js';
 // 失败（fail-closed，显式、不抛异常）：{ ok:false, code, message }，code ∈
 //   proactive.invalid_actor / proactive.invalid_input / proactive.storage_error。
 // 顺序：TRIGGER_DUE（dueAt 升序）→ TRIGGER_MEMORY（createdAt 升序，同刻按 factId）→ TRIGGER_STUCK（taskId 升序）。
-import fs from 'node:fs';
-import path from 'node:path';
+import { readMemoryState } from './memory/backend.js';
 import { checkSuppression, createSuppressionStore } from './suppression.js';
 import { storeForOwner } from './authn/ownerStore.js';
 import { readDayState } from './events/state.js';
@@ -52,25 +51,10 @@ const fail = (code, message) => ({ ok: false, code, message });
 const validActor = (actor) => typeof actor === 'string' && !!actor.trim();
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// 记忆域没有「按 actor 全量列举」的公开 API；本模块沿用 memory.js 的同一路径口径只读解析：
-// TOMORROW_MEMORY_PATH || STORE_DATA_DIR/memory.json（缺省 cwd/data/memory.json）。
-// 读失败必须 fail-closed（不得按空集继续装作「没话可说」）。
-function memoryFilePath() {
-  return path.resolve(
-    process.env.TOMORROW_MEMORY_PATH ||
-      path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json'),
-  );
-}
-
+// 记忆域没有「按 actor 全量列举」的公开 API；本模块按当前存储模式只读解析（json / dual 读 memory.json，
+// sqlite 读 tomorrow.sqlite）。读失败必须 fail-closed（不得按空集继续装作「没话可说」）。
 function readActorFacts(actor) {
-  let raw;
-  try {
-    raw = fs.readFileSync(memoryFilePath(), 'utf8');
-  } catch (error) {
-    if (error && error.code === 'ENOENT') return [];
-    throw error;
-  }
-  const state = JSON.parse(raw);
+  const state = readMemoryState();
   if (state?.version !== 1 || !Array.isArray(state.facts)) throw new Error('invalid memory store');
   return state.facts.filter((fact) => {
     if (!fact || typeof fact.factId !== 'string' || !fact.factId.trim() ||

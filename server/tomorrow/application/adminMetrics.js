@@ -8,6 +8,8 @@ import path from 'node:path';
 import { createCapUsage } from '../runtime/capUsage.js';
 import { userMessageStamps, messageStoreMode } from '../messageStore.js';
 import { readUsageState } from '../usageLedger.js';
+// E0 第 2 批（2026-12-11）：按记忆存储模式读（TOMORROW_STORE_MEMORY=sqlite 时读 tomorrow.sqlite），不再直读 memory.json。
+import { readMemoryState, memoryStoreMode } from '../memory/backend.js';
 import { adminRuns } from './runTrace.js';
 import { createTckBundleStore, defaultTckDir, TCK_STORE_VERSION } from '../../tck/store/index.mjs';
 import { createFeedbackStore, resolveStatePath } from '../feedback.js';
@@ -144,8 +146,11 @@ function collectCost(file, rows, zone, env = { ...process.env, TOMORROW_USAGE_PA
   return true;
 }
 
-function collectMemory(file, rows, zone) {
-  const state = readJson(file);
+function collectMemory(file, rows, zone, env = process.env) {
+  // JSON 模式仍按旧口径：文件不存在 = 这一列读不到（null），不当成「0 条记忆」。
+  if (memoryStoreMode(env) === 'json' && !fs.existsSync(file)) return false;
+  let state;
+  try { state = readMemoryState({ filePath: file, env }); } catch { return false; }
   if (!state || state.version !== 1 || !Array.isArray(state.facts)) return false;
   const seen = new Set(); // 一条事实同一天只算一次（新建/改过同一天不重复）
   for (const fact of state.facts) {
@@ -417,7 +422,7 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
 
   const turnsOk = collectTurns(messagesPath(env), rows, zone, env);
   const costOk = collectCost(usagePath(env), rows, zone, env);
-  const memoryOk = collectMemory(memoryPath(env), rows, zone);
+  const memoryOk = collectMemory(memoryPath(env), rows, zone, env);
   const pendingOk = collectPending(extractPath(env), rows, zone);
   const cardsOk = collectCardUse(path.join(defaultTckDir(env), 'index.json'), rows, zone);
   const tasksOk = collectTaskUse(path.join(dataDirOf(env), 'app.sqlite'), rows, days, zone);
