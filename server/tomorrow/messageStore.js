@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
+import { openTomorrowDb, inTx } from './storage/tomorrowDb.js';
 
 export const MAIN_CONVERSATION = 'main';
 export const MESSAGE_PAGE_LIMIT = 50;
@@ -99,8 +100,307 @@ function project(item, seq, { includeServerTools = false } = {}) {
   return { ...rest, ...(includeServerTools && serverToolCalls !== undefined ? { serverToolCalls } : {}), seq };
 }
 
+// E0 存储迁移（2026-12-11）：TOMORROW_STORE_MESSAGES = json（默认，旧行为逐字不变）| dual（双写、读 JSON 并与 SQLite 对账）| sqlite（只读写 SQLite）。
+// 接口与语义完全一致（序号 = 会话内第几条，从 1 起），上层一行不改。对账结果见 messageStoreParity()。
+export function messageStoreMode(env = process.env) {
+  const v = String(env.TOMORROW_STORE_MESSAGES || '').trim();
+  return v === 'dual' || v === 'sqlite' ? v : 'json';
+}
+export function createMessageStore({ filePath = fileOf(), now = () => new Date().toISOString(), mode = messageStoreMode(), dbPath = null } = {}) {
+  if (mode === 'json') return createMessageJsonStore({ filePath, now });
+  let sql = null;
+  try { sql = createMessageSqliteStore({ dbPath: dbPath || sqlitePathFor(filePath), now }); } catch { sql = null; }
+  if (!sql) return createMessageJsonStore({ filePath, now }); // SQLite 不可用：回退 JSON（不丢写）
+  if (mode === 'sqlite') return sql;
+  return dualStore(createMessageJsonStore({ filePath, now }), sql, now);
+}
+
+// 同一数据目录下共用 tomorrow.sqlite；测试给了自定义 messages 路径时就放在它旁边
+function sqlitePathFor(filePath) {
+  return process.env.TOMORROW_SQLITE_PATH || path.join(path.dirname(filePath), 'tomorrow.sqlite');
+}
+
+const PARITY_KEY = Symbol.for('tomorrow.messageStoreParity');
+export function messageStoreParity() { return { ...(globalThis[PARITY_KEY] ||= { reads: 0, writes: 0, mismatches: 0, last: null }) }; }
+function parity() { return (globalThis[PARITY_KEY] ||= { reads: 0, writes: 0, mismatches: 0, last: null }); }
+function noteMismatch(op, detail) {
+  const p = parity(); p.mismatches += 1; p.last = { op, at: new Date().toISOString(), detail: String(detail).slice(0, 200) };
+  try { console.warn('[store-parity] messages.' + op + ' 不一致：' + p.last.detail); } catch { /* ignore */ }
+}
+const stable = (v) => JSON.stringify(v);
+
+// 双写：JSON 是真相（返回它的结果）；同一操作再在 SQLite 上做一遍；读时两边比一次
+// 时间戳只取一次再交给两边（真机双写抓到：两边各自 now() 差几毫秒 → 读对账全是「不一致」）
+function dualStore(json, sql, now = () => new Date().toISOString()) {
+  const writeOps = ['append', 'setGloss', 'setInterrupted', 'redactUserUtterances', 'removeConversation'];
+  const readOps = ['list', 'userEpisodes', 'sideConversations'];
+  const out = {};
+  for (const op of writeOps) out[op] = (input) => {
+    const args = op === 'append' && input && input.ts === undefined ? { ...input, ts: now() }
+      : op === 'setInterrupted' && input && input.interrupted === true && input.at === undefined ? { ...input, at: now() } : input;
+    const a = json[op](args);
+    let b = null;
+    try { b = sql[op](args); } catch (e) { noteMismatch(op, 'sqlite 抛错：' + (e && e.message)); return a; }
+    parity().writes += 1;
+    if (a && a.ok !== false && b && b.ok === false) noteMismatch(op, 'sqlite 失败：' + b.code);
+    else if (op === 'append' && a && a.ok && b && b.ok && a.item && b.item && a.item.seq !== b.item.seq) noteMismatch(op, '序号 ' + a.item.seq + ' ≠ ' + b.item.seq);
+    return a;
+  };
+  for (const op of readOps) out[op] = (args) => {
+    const a = json[op](args);
+    try {
+      const b = sql[op](args);
+      parity().reads += 1;
+      if (stable(a) !== stable(b)) noteMismatch(op, stable(args).slice(0, 80));
+    } catch (e) { noteMismatch(op, 'sqlite 抛错：' + (e && e.message)); }
+    return a;
+  };
+  return out;
+}
+
+// SQLite 版（E0）：一行一条消息，seq = 会话内序号；body 存整条（不含 seq），读出来与 JSON 版逐字段一致
+function createMessageSqliteStore({ dbPath, now = () => new Date().toISOString() } = {}) {
+  const db = openTomorrowDb(dbPath);
+  const parse = (row) => JSON.parse(row.body);
+  const rowsOf = (actor, conversationId) => db.prepare('SELECT seq, body FROM tm_messages WHERE actor = ? AND conversation_id = ? ORDER BY seq').all(actor, conversationId);
+  const itemsOf = (actor, conversationId) => rowsOf(actor, conversationId).map(parse);
+  const put = (actor, conversationId, seq, item) => db.prepare('UPDATE tm_messages SET body = ? WHERE actor = ? AND conversation_id = ? AND seq = ?').run(JSON.stringify(item), actor, conversationId, seq);
+  const guard = (fn) => { try { return fn(); } catch (e) { return fail('messages.storage_error', '消息写入失败'); } };
+  return {
+    append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations } = {}) {
+      const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}),
+        ...(serverToolCalls === undefined ? {} : { serverToolCalls }), ...(citations === undefined ? {} : { citations }) };
+      if (!validActor(actor) || !validMessageKey(conversationId) || !validMessage(item)) return fail('messages.invalid_input', '消息字段不合法');
+      return guard(() => inTx(db, () => {
+        const hit = db.prepare('SELECT seq, body FROM tm_messages WHERE actor = ? AND conversation_id = ? AND id = ?').get(actor, conversationId, id);
+        const top = db.prepare('SELECT COALESCE(MAX(seq), 0) AS n FROM tm_messages WHERE actor = ? AND conversation_id = ?').get(actor, conversationId).n;
+        if (hit) {
+          const existing = parse(hit);
+          if (existing.role !== role || existing.text !== text || existing.mode !== mode || existing.planRunId !== planRunId) return fail('messages.conflict', '消息编号已对应其他内容');
+          return { ok: true, created: false, item: project(existing, hit.seq), highWatermark: top };
+        }
+        db.prepare('INSERT INTO tm_messages(actor, conversation_id, seq, id, role, ts, body) VALUES (?, ?, ?, ?, ?, ?, ?)').run(actor, conversationId, top + 1, id, role, item.ts, JSON.stringify(item));
+        return { ok: true, created: true, item: project(item, top + 1), highWatermark: top + 1 };
+      }));
+    },
+    userEpisodes({ actor, excludeConversationId = null, limit = 2000 } = {}) {
+      if (!validActor(actor)) return [];
+      try {
+        const out = [];
+        // 与 JSON 版同序：按会话首次出现、会话内按序号（排序稳定，时间相同的保持这个先后）
+        const convs = db.prepare('SELECT conversation_id, MIN(rowid) AS r FROM tm_messages WHERE actor = ? GROUP BY conversation_id ORDER BY r').all(actor);
+        for (const c of convs) {
+          if (c.conversation_id === excludeConversationId) continue;
+          for (const item of itemsOf(actor, c.conversation_id)) if (item.role === 'user' && !isRedacted(item) && item.private !== true) out.push({ conversationId: c.conversation_id, text: item.text, ts: item.ts, ...(item.gloss ? { gloss: item.gloss } : {}) });
+        }
+        return out.sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts)).slice(0, limit);
+      } catch { return []; }
+    },
+    setGloss({ actor, conversationId = MAIN_CONVERSATION, text, gloss } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId) || typeof text !== 'string' || typeof gloss !== 'string' || !gloss.trim() || gloss.length > 200) return fail('messages.invalid_input', '参数不合法');
+      return guard(() => inTx(db, () => {
+        const rows = rowsOf(actor, conversationId);
+        for (let i = rows.length - 1; i >= 0; i--) {
+          const it = parse(rows[i]);
+          if (it.role === 'user' && !isRedacted(it) && it.text === text) {
+            if (it.gloss) return { ok: true, updated: false };
+            it.gloss = gloss.trim(); put(actor, conversationId, rows[i].seq, it);
+            return { ok: true, updated: true };
+          }
+        }
+        return { ok: true, updated: false };
+      }));
+    },
+    setInterrupted({ actor, conversationId = MAIN_CONVERSATION, id, interrupted, at } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId) || !validMessageKey(id) || typeof interrupted !== 'boolean') return fail('messages.invalid_input', '参数不合法');
+      return guard(() => inTx(db, () => {
+        const row = db.prepare('SELECT seq, body FROM tm_messages WHERE actor = ? AND conversation_id = ? AND id = ?').get(actor, conversationId, id);
+        const item = row ? parse(row) : null;
+        if (!item || item.role !== 'user') return { ok: true, updated: false };
+        const had = item.interrupted === true || item.interruptedAt !== undefined;
+        if (interrupted && !had) { item.interrupted = true; item.interruptedAt = typeof at === 'string' ? at : now(); }
+        else if (!interrupted && had) { delete item.interrupted; delete item.interruptedAt; }
+        else return { ok: true, updated: false };
+        put(actor, conversationId, row.seq, item);
+        return { ok: true, updated: true };
+      }));
+    },
+    redactUserUtterances({ actor, matches } = {}) {
+      if (!validActor(actor) || typeof matches !== 'function') return fail('messages.invalid_input', '参数不合法');
+      return guard(() => inTx(db, () => {
+        const redacted = []; const texts = [];
+        const convs = db.prepare('SELECT conversation_id, MIN(rowid) AS r FROM tm_messages WHERE actor = ? GROUP BY conversation_id ORDER BY r').all(actor);
+        for (const c of convs) {
+          const rows = rowsOf(actor, c.conversation_id);
+          const items = rows.map(parse);
+          items.forEach((item, i) => {
+            if (item.role !== 'user' || isRedacted(item) || !matches(item.text)) return;
+            texts.push(item.text);
+            const hit = [i];
+            if (items[i + 1] && items[i + 1].role === 'assistant' && !isRedacted(items[i + 1])) hit.push(i + 1);
+            for (const k of hit) {
+              const it = items[k];
+              it.text = REDACTED_TEXT; it.redacted = true; delete it.planRunId; delete it.gloss;
+              put(actor, c.conversation_id, rows[k].seq, it);
+              redacted.push({ conversationId: c.conversation_id, id: it.id, role: it.role });
+            }
+          });
+        }
+        return { ok: true, redacted, texts };
+      }));
+    },
+    list(args = {}) {
+      const { actor, conversationId = MAIN_CONVERSATION } = args;
+      if (!validActor(actor) || !validMessageKey(conversationId)) return fail('messages.invalid_input', '会话、分页或补拉参数不合法');
+      let items;
+      try { items = itemsOf(actor, conversationId); } catch { return fail('messages.storage_error', '消息存储不可读或版本不受支持'); }
+      return listFromItems(items, args);
+    },
+    sideConversations({ actor } = {}) {
+      if (!validActor(actor)) return fail('messages.invalid_input', 'actor 必须是非空字符串');
+      try {
+        const convs = db.prepare('SELECT conversation_id, MIN(rowid) AS r FROM tm_messages WHERE actor = ? GROUP BY conversation_id ORDER BY r').all(actor);
+        return sideConversationsOf(convs.map((c) => ({ actor, conversationId: c.conversation_id, items: itemsOf(actor, c.conversation_id) })), actor);
+      } catch { return fail('messages.storage_error', '消息存储不可读或版本不受支持'); }
+    },
+    removeConversation({ actor, conversationId = MAIN_CONVERSATION } = {}) {
+      if (!validActor(actor) || !validMessageKey(conversationId)) return fail('messages.invalid_input', '会话参数不合法');
+      if (conversationId === MAIN_CONVERSATION) return fail('messages.invalid_input', '主对话不可删除');
+      return guard(() => inTx(db, () => {
+        const n = db.prepare('SELECT COUNT(*) AS n FROM tm_messages WHERE actor = ? AND conversation_id = ?').get(actor, conversationId).n;
+        if (!n) return { ok: true, removed: false, items: 0 };
+        db.prepare('DELETE FROM tm_messages WHERE actor = ? AND conversation_id = ?').run(actor, conversationId);
+        return { ok: true, removed: true, items: n };
+      }));
+    },
+  };
+}
+
+/**
+ * 管理台看数用（E0，2026-12-11）：所有用户消息的 {actor, ts}，按当前存储模式读（json / dual 读 JSON，sqlite 读库）。
+ * 读不了返回 null（调用方显示「—」，不拿残缺数据算）。
+ */
+export function userMessageStamps({ filePath = fileOf(), mode = messageStoreMode(), dbPath = null } = {}) {
+  if (mode === 'sqlite') {
+    try {
+      const db = openTomorrowDb(dbPath || sqlitePathFor(filePath));
+      return db.prepare("SELECT actor, ts FROM tm_messages WHERE role = 'user'").all().map((r) => ({ actor: r.actor, ts: r.ts }));
+    } catch { return null; }
+  }
+  if (!fs.existsSync(filePath)) return null; // 与旧看数口径一致：没有消息文件 = 读不到（显示「—」），不当成 0
+  const current = readState(filePath);
+  if (!current.ok) return null;
+  const out = [];
+  for (const row of current.state.conversations) for (const item of row.items) if (item.role === 'user') out.push({ actor: row.actor, ts: item.ts });
+  return out;
+}
+
+/** 账号清除（ownerPurge / admin.purgeUser）：删掉 SQLite 里这个人的所有消息；库不存在 = 没东西可删 */
+export function purgeMessagesSqlite(actor, { filePath = fileOf(), dbPath = null } = {}) {
+  const file = dbPath || sqlitePathFor(filePath);
+  if (!fs.existsSync(file)) return { ok: true, removed: 0 };
+  try {
+    const db = openTomorrowDb(file);
+    const r = db.prepare('DELETE FROM tm_messages WHERE actor = ?').run(actor);
+    return { ok: true, removed: Number(r.changes) || 0 };
+  } catch (e) { return fail('messages.storage_error', String(e && e.message)); }
+}
+
+/** 一次性导入：messages.json → SQLite（幂等，可重跑；已存在的序号跳过）；返回每个会话两边条数 */
+// resync=true：以 JSON 为准整份覆盖本人各会话（双写期间若有不一致，切 sqlite 前用它对齐）
+export function importMessagesToSqlite({ filePath = fileOf(), dbPath = null, resync = false } = {}) {
+  const current = readState(filePath);
+  if (!current.ok) return current;
+  const db = openTomorrowDb(dbPath || sqlitePathFor(filePath));
+  let inserted = 0; const mismatched = [];
+  inTx(db, () => {
+    const ins = db.prepare((resync ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE') + ' INTO tm_messages(actor, conversation_id, seq, id, role, ts, body) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    for (const row of current.state.conversations) {
+      if (resync) db.prepare('DELETE FROM tm_messages WHERE actor = ? AND conversation_id = ?').run(row.actor, row.conversationId);
+      row.items.forEach((item, i) => { const r = ins.run(row.actor, row.conversationId, i + 1, item.id, item.role, item.ts, JSON.stringify(item)); inserted += Number(r.changes) || 0; });
+      const n = db.prepare('SELECT COUNT(*) AS n FROM tm_messages WHERE actor = ? AND conversation_id = ?').get(row.actor, row.conversationId).n;
+      if (n !== row.items.length) mismatched.push({ actor: row.actor, conversationId: row.conversationId, json: row.items.length, sqlite: n });
+    }
+  });
+  return { ok: mismatched.length === 0, conversations: current.state.conversations.length, inserted, mismatched };
+}
+
+
+// list 的分页 / 增量 / 补拉算法（JSON 版与 SQLite 版共用同一份，保证两边结果逐字一致）
+function listFromItems(items, { actor, conversationId = MAIN_CONVERSATION, cursor, since, until, limit = DEFAULT_LIMIT, missing = [], includeTaskTurns = false, includeServerTools = false } = {}) {
+  if (!validActor(actor) || !validMessageKey(conversationId)
+    || !Number.isSafeInteger(limit) || limit < 1 || limit > MESSAGE_PAGE_LIMIT
+    || (cursor !== undefined && since !== undefined)
+    || (until !== undefined && since === undefined)
+    || (since !== undefined && (!Number.isSafeInteger(since) || since < 0))
+    || (until !== undefined && (!Number.isSafeInteger(until) || until < since))
+    || !Array.isArray(missing) || missing.length > MESSAGE_PAGE_LIMIT || !missing.every(validMessageKey)) {
+    return fail('messages.invalid_input', '会话、分页或补拉参数不合法');
+  }
+      let highWatermark = items.length;
+      let before = highWatermark + 1;
+      if (cursor !== undefined) {
+        if (typeof cursor !== 'string' || !/^\d{1,15}:\d{1,15}$/.test(cursor)) {
+          return fail('messages.invalid_cursor', '历史分页游标不合法');
+        }
+        [highWatermark, before] = cursor.split(':').map(Number);
+        if (highWatermark > items.length || before < 2 || before > highWatermark) {
+          return fail('messages.invalid_cursor', '历史分页游标超出范围');
+        }
+      }
+      if (until !== undefined) highWatermark = until;
+      if (since !== undefined && (since > highWatermark || highWatermark > items.length)) {
+        return fail('messages.invalid_cursor', '增量水位超出范围');
+      }
+      const start = since ?? Math.max(0, before - 1 - limit);
+      const end = since === undefined ? before - 1 : Math.min(since + limit, highWatermark);
+      const page = items.slice(start, end).map((item, index) => project(item, start + index + 1, { includeServerTools }));
+      const recovered = [];
+      const unresolvedIds = [];
+      for (const id of new Set(missing)) {
+        const index = items.findIndex((item) => item.id === id);
+        if (index < 0) unresolvedIds.push(id);
+        else recovered.push(project(items[index], index + 1, { includeServerTools }));
+      }
+      return {
+        ok: true,
+        items: since === undefined ? page.reverse() : page,
+        nextCursor: since === undefined && start > 0 ? highWatermark + ':' + (start + 1) : null,
+        changeCursor: since === undefined ? highWatermark : end,
+        highWatermark,
+        hasMore: since === undefined ? start > 0 : end < highWatermark,
+        ...(includeTaskTurns ? { taskTurns: items.slice(0, end).filter(item => item.role === 'user' && !isRedacted(item)).slice(-200).map(item => item.text) } : {}),
+        missingItems: recovered,
+        unresolvedIds,
+      };
+}
+
+function sideConversationsOf(rows, actor) {
+      const atOf = (item) => { const ms = Date.parse(item && item.ts); return Number.isFinite(ms) ? ms : null; };
+      const conversations = [];
+      for (const row of rows) {
+        if (row.actor !== actor || row.conversationId === MAIN_CONVERSATION || !row.items.length) continue;
+        const visible = row.items.filter((item) => !isRedacted(item));
+        const firstUser = visible.find((item) => item.role === 'user');
+        const titleSource = firstUser || visible[0] || null;
+        const title = titleSource
+          ? (String(titleSource.text || '').replace(/\s+/g, ' ').trim().slice(0, SIDE_CONVERSATION_TITLE_MAX) || '新旁聊')
+          : '新旁聊';
+        let createdAt = 0;
+        let updatedAt = null;
+        for (const item of row.items) {
+          const ms = atOf(item);
+          if (ms === null) continue;
+          if (!createdAt || ms < createdAt) createdAt = ms;
+          if (!isRedacted(item) && (updatedAt === null || ms > updatedAt)) updatedAt = ms;
+        }
+        conversations.push({ conversationId: row.conversationId, title, createdAt, updatedAt: updatedAt ?? createdAt });
+      }
+      return { ok: true, conversations };
+}
+
 // 序号从 1 开始，按 actor 与会话独立递增。历史分页按首次快照倒序；增量按序号升序。
-export function createMessageStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
+function createMessageJsonStore({ filePath = fileOf(), now = () => new Date().toISOString() } = {}) {
   return {
     append({ actor, conversationId = MAIN_CONVERSATION, id, role, text, mode, ts, planRunId, private: priv, serverToolCalls, citations } = {}) {
       const item = { id, role, text, ts: ts ?? now(), ...(mode === undefined ? {} : { mode }), ...(planRunId === undefined ? {} : { planRunId }), ...(priv === true ? { private: true } : {}),
@@ -230,43 +530,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       }
       const current = readState(filePath);
       if (!current.ok) return current;
-      const items = conversationOf(current.state, actor, conversationId)?.items ?? [];
-      let highWatermark = items.length;
-      let before = highWatermark + 1;
-      if (cursor !== undefined) {
-        if (typeof cursor !== 'string' || !/^\d{1,15}:\d{1,15}$/.test(cursor)) {
-          return fail('messages.invalid_cursor', '历史分页游标不合法');
-        }
-        [highWatermark, before] = cursor.split(':').map(Number);
-        if (highWatermark > items.length || before < 2 || before > highWatermark) {
-          return fail('messages.invalid_cursor', '历史分页游标超出范围');
-        }
-      }
-      if (until !== undefined) highWatermark = until;
-      if (since !== undefined && (since > highWatermark || highWatermark > items.length)) {
-        return fail('messages.invalid_cursor', '增量水位超出范围');
-      }
-      const start = since ?? Math.max(0, before - 1 - limit);
-      const end = since === undefined ? before - 1 : Math.min(since + limit, highWatermark);
-      const page = items.slice(start, end).map((item, index) => project(item, start + index + 1, { includeServerTools }));
-      const recovered = [];
-      const unresolvedIds = [];
-      for (const id of new Set(missing)) {
-        const index = items.findIndex((item) => item.id === id);
-        if (index < 0) unresolvedIds.push(id);
-        else recovered.push(project(items[index], index + 1, { includeServerTools }));
-      }
-      return {
-        ok: true,
-        items: since === undefined ? page.reverse() : page,
-        nextCursor: since === undefined && start > 0 ? highWatermark + ':' + (start + 1) : null,
-        changeCursor: since === undefined ? highWatermark : end,
-        highWatermark,
-        hasMore: since === undefined ? start > 0 : end < highWatermark,
-        ...(includeTaskTurns ? { taskTurns: items.slice(0, end).filter(item => item.role === 'user' && !isRedacted(item)).slice(-200).map(item => item.text) } : {}),
-        missingItems: recovered,
-        unresolvedIds,
-      };
+      return listFromItems(conversationOf(current.state, actor, conversationId)?.items ?? [], arguments[0] || {});
     },
 
     // A2 会话索引收敛（inf 审计 2026-12-08）：messages.json 是「会话是否存在」的唯一真相，
@@ -277,27 +541,7 @@ export function createMessageStore({ filePath = fileOf(), now = () => new Date()
       if (!validActor(actor)) return fail('messages.invalid_input', 'actor 必须是非空字符串');
       const current = readState(filePath);
       if (!current.ok) return current;
-      const atOf = (item) => { const ms = Date.parse(item && item.ts); return Number.isFinite(ms) ? ms : null; };
-      const conversations = [];
-      for (const row of current.state.conversations) {
-        if (row.actor !== actor || row.conversationId === MAIN_CONVERSATION || !row.items.length) continue;
-        const visible = row.items.filter((item) => !isRedacted(item));
-        const firstUser = visible.find((item) => item.role === 'user');
-        const titleSource = firstUser || visible[0] || null;
-        const title = titleSource
-          ? (String(titleSource.text || '').replace(/\s+/g, ' ').trim().slice(0, SIDE_CONVERSATION_TITLE_MAX) || '新旁聊')
-          : '新旁聊';
-        let createdAt = 0;
-        let updatedAt = null;
-        for (const item of row.items) {
-          const ms = atOf(item);
-          if (ms === null) continue;
-          if (!createdAt || ms < createdAt) createdAt = ms;
-          if (!isRedacted(item) && (updatedAt === null || ms > updatedAt)) updatedAt = ms;
-        }
-        conversations.push({ conversationId: row.conversationId, title, createdAt, updatedAt: updatedAt ?? createdAt });
-      }
-      return { ok: true, conversations };
+      return sideConversationsOf(current.state.conversations, actor);
     },
 
     // A2：删除旁聊时内容与会话索引一起删（前端删除确认文案承诺「里面聊的内容会一起删掉」）。

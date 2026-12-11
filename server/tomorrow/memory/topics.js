@@ -4,6 +4,7 @@
 // 做法：并进每轮记忆维护那一次调用——给还没归类（或正文改过）的条目打一个固定词表里的主题，并判是不是他长期在追的目标。
 // 主题是标签（fact.topic），不是作用域：不改变可见性与注入口径。
 import { MEMORY_THEMES, normalizeMemoryTheme, isMemoryTheme } from '../../../lib/memory-themes.js';
+import { refineGoal } from './goal.js';
 
 export const TOPICS = MEMORY_THEMES; // 提示词与归类共用同一份词表（lib/memory-themes.js），避免两套口径
 export const MAX_TOPICS_PER_CALL = 8;
@@ -26,7 +27,11 @@ export function parseTopics(value, facts) {
     const m = r && typeof r.id === 'string' ? r.id.trim().match(/^t(\d{1,3})$/) : null;
     const f = m ? facts[Number(m[1]) - 1] : null;
     const topic = normalizeMemoryTheme(r && typeof r.topic === 'string' ? r.topic : '');
-    if (f && topic && !out.has(f.factId)) out.set(f.factId, { factId: f.factId, topic, goal: r.goal === true });
+    if (f && topic && !out.has(f.factId)) {
+      // 12-11 两线合并：维护时补归类也走抽取时同一套目标判定（模型判 + 规则兜底），两个入口口径一致
+      const judged = refineGoal(r.goal === true, f.text);
+      out.set(f.factId, { factId: f.factId, topic, goal: judged.goal, ...(judged.goal ? { reason: judged.reasons.join('·') || '目标词' } : {}) });
+    }
   }
   return [...out.values()];
 }

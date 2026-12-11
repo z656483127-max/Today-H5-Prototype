@@ -1529,7 +1529,7 @@
     "file": "server/tomorrow/application/agentTasks.js",
     "layer": 4,
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
-    "evidenceLine": 64,
+    "evidenceLine": 67,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {"
   },
   {
@@ -1690,7 +1690,7 @@
     "file": "server/tomorrow/chatGate.js",
     "layer": 4,
     "responsibility": "// L4 chat admission gate: per-actor rate limit + daily token budget for /api/chat; reads the usage ledger, no model calls.",
-    "evidenceLine": 29,
+    "evidenceLine": 28,
     "evidence": "export function chatDayStart(now = Date.now()) {"
   },
   {
@@ -1774,14 +1774,18 @@
     "file": "server/tomorrow/application/adminMetrics.js",
     "layer": 4,
     "responsibility": "内测看数（最小管理平台）：管理员只读，按账号×业务日聚合既有域（tck 留痕/消息/反馈/记忆/用量/能力账/运行账），读不到的列给 null 并写原因，不新增存储",
+<<<<<<< HEAD
     "evidenceLine": 32,
+=======
+    "evidenceLine": 31,
+>>>>>>> origin/master
     "evidence": "const messagesPath = (env) => env.TOMORROW_MESSAGES_PATH || path.join(dataDirOf(env), 'messages.json');"
   },
   {
     "file": "server/tomorrow/runtime/plan/detect.js",
     "layer": 3,
     "responsibility": "复杂请求判定：≥2 个不同动作才算复杂（纯规则、零依赖、只认登记能力）；停/继续命令词",
-    "evidenceLine": 38,
+    "evidenceLine": 44,
     "evidence": "export function detectIntents(text) {"
   },
   {
@@ -1963,7 +1967,7 @@
     "file": "server/tomorrow/memory/topics.js",
     "layer": "shared-contract",
     "responsibility": "记忆主题分组 + 目标（记忆成熟度 #3，2026-12-11）【shared-contract，纯函数】。",
-    "evidenceLine": 22,
+    "evidenceLine": 23,
     "evidence": "export function parseTopics(value, facts) {"
   },
   {
@@ -1972,6 +1976,13 @@
     "responsibility": "记忆主题分组 + 目标对他可见（记忆成熟度 #3，2026-12-11）【L4】：记忆页顶上「你一直在追的」+ 按主题筛。",
     "evidenceLine": 6,
     "evidence": "export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/chatRuns.js",
+    "layer": 4,
+    "responsibility": "E1 断线续传的 L4 门面（2026-12-11）：路由只经这里用运行缓冲（续看 / 停止），不直接碰 L1 的 runBuffer。",
+    "evidenceLine": 2,
+    "evidence": "export { detachEnabled, openRun, resumeRun, cancelRun, sseFrame, TERMINAL_EVENTS } from '../runBuffer.js';"
   },
   {
     "file": "lib/memory-themes.js",
@@ -1988,6 +1999,7 @@
     "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
   },
   {
+<<<<<<< HEAD
     "file": "server/tomorrow/pipelineFlags.js",
     "layer": "shared-contract",
     "responsibility": "G3 判断与投递管道的独立开关（每项默认关；只读 env 字面量，无 IO，无业务依赖）。",
@@ -2035,5 +2047,54 @@
     "responsibility": "G3 判断结果写路径：九态 actOutcome + 重要度延迟账落库（开关默认关，feed GET 不调用）。",
     "evidenceLine": 17,
     "evidence": "export function recordJudgedItem({ actor, item, now = Date.now(), env = process.env, source = 'push',"
+=======
+    "file": "server/tomorrow/runtime/runEvents.js",
+    "layer": "shared-contract",
+    "responsibility": "统一运行事件名表（E1 / ⑦，2026-12-11）【shared-contract，纯数据】。",
+    "evidenceLine": 8,
+    "evidence": "export const RUN_EVENTS = Object.freeze({"
+  },
+  {
+    "file": "server/store/loopArtifacts.js",
+    "layer": 3,
+    "responsibility": "G1 分钟级打捆/天级调阈的存储语义（纯校验 + 稳定 id + 行映射）：sqlite/json 两个 StorePort 后端共用一份口径，零 IO。",
+    "evidenceLine": 25,
+    "evidence": "export function loopBundleId(actor, key, eventIds) {"
+  },
+  {
+    "file": "server/tomorrow/bundleLoop.js",
+    "layer": 3,
+    "responsibility": "G1 分钟级打捆回路：读 pending 事件 → bundlePlan（withEventIds）→ 经 StorePort 落建议台账；不推送、不调模型。",
+    "evidenceLine": 37,
+    "evidence": "export async function runBundleLoop({ now = Date.now(), env = process.env, storeImpl = store, deps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/thresholdTune.js",
+    "layer": 3,
+    "responsibility": "G1 天级调阈回路：每天按打扰预算/口味/时机算各用户阈值快照落库；默认影子，APPLY 开关打开才生效。",
+    "evidenceLine": 32,
+    "evidence": "export async function runThresholdTune({ now = Date.now(), env = process.env, storeImpl = store, deps = {} } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/thresholds.js",
+    "layer": 3,
+    "responsibility": "G1 调阈口径与生效读口：纯派生（deriveThresholds）+ appliedBudgetFor（只读 store，供 interruptBudgetFor 采用快照）。",
+    "evidenceLine": 72,
+    "evidence": "export function appliedBudgetFor(actor, { now = Date.now(), env = process.env, storeImpl = store } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/flagRollout.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared pure feature-flag read policy (env + per-account gray release); no I/O, no persistence.",
+    "evidenceLine": 59,
+    "evidence": "export function parseRolloutConfig(raw) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/flagGovernance.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared pure switch-lifecycle audit (stage/owner/since/reviewBy); no I/O, no persistence.",
+    "evidenceLine": 46,
+    "evidence": "export function auditRegistry(registry, { today = utcToday() } = {}) {"
+>>>>>>> origin/master
   }
 ]

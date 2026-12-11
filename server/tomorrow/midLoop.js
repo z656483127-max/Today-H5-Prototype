@@ -34,7 +34,9 @@ function atOf(e) {
 // 规则：同 identity_key 的事件 ≥2 条且最近一条在 24h 内 → 成捆候选；
 //       按 person 段（identity_key 第 2 段，若无 person 用第 1 段主题）聚合；
 //       按 count 降序，最多 MAX_BUNDLES 捆。纯函数，无评分。
-export function bundlePlan({ events = [], now = Date.now() } = {}) {
+// withEventIds（G1 2026-12-11，加性开关）：true 时每捆多带 eventIds（该捆覆盖的事件 id），
+// 供分钟级打捆回路落库「pending 事件已被建议覆盖」；默认 false，读时接口输出逐字不变。
+export function bundlePlan({ events = [], now = Date.now(), withEventIds = false } = {}) {
   const list = Array.isArray(events) ? events : []; // 审核修正（E-4）：非数组守卫，与 nightlyRebuild 口径一致
   const cutoff = now - BUNDLE_WINDOW_MS;
   const groups = new Map();
@@ -75,7 +77,10 @@ export function bundlePlan({ events = [], now = Date.now() } = {}) {
     const relationReason = person
       ? '这些记录都涉及「' + person + '」，可按共同人物一起查看'
       : '这些记录都围绕「' + topic + '」，可按共同主题一起查看';
-    bundles.push({ key, person, topic, count: all.length, lastAt, channels, relationReason });
+    const eventIds = withEventIds
+      ? [...new Set(all.map((e) => (e && e.event_id != null ? String(e.event_id) : '')).filter(Boolean))].sort()
+      : undefined;
+    bundles.push({ key, person, topic, count: all.length, lastAt, channels, relationReason, ...(eventIds ? { eventIds } : {}) });
   }
   bundles.sort((a, b) => b.count - a.count || b.lastAt - a.lastAt);
   const truncated = bundles.length > MAX_BUNDLES;

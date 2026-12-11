@@ -124,6 +124,9 @@ $script:RuntimeSwitchKeys = @(
   'TOMORROW_MEMORY_CHANGES'
   'TOMORROW_MEMORY_TASK_LINK'
   'TOMORROW_MEMORY_TOPICS'
+  'TOMORROW_STORE_MESSAGES'
+  'TOMORROW_SQLITE_PATH'
+  'TOMORROW_CHAT_DETACH'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_CARD' = '1'
@@ -173,6 +176,9 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_MEMORY_CHANGES' = '1'
   'TOMORROW_MEMORY_TASK_LINK' = '1'
   'TOMORROW_MEMORY_TOPICS' = '1'
+  'TOMORROW_STORE_MESSAGES' = 'dual'
+  'TOMORROW_SQLITE_PATH' = 'data/tomorrow.sqlite'
+  'TOMORROW_CHAT_DETACH' = '1'
 }
 
 # ---------------------------------------------------------------------------

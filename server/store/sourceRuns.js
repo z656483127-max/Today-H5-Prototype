@@ -3,7 +3,7 @@
 // Today 08_L5 §3.1：每个源跑一次任务，留 taskId · traceId · iterations · toolCalls ·
 // candidatesFound · outcomeSummary 六字段。本模块只由写入口（collect/index.runCollectTypes）
 // 在开关 TOMORROW_SOURCE_RUNS=1 时调用；GET 探测（collect/status）只读不在本表写。
-// 迁移：049_source_runs.sql（tomorrow_source_runs）。
+// 迁移：051_source_runs.sql（tomorrow_source_runs）。
 import { randomUUID } from 'node:crypto';
 import { ensureSqlite } from './sqlite.js';
 

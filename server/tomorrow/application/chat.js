@@ -54,7 +54,7 @@ export function withRuntime(input, toolContext, { env = process.env, usage = nul
   let step = 0;
   ctx.invokeTool = (name, args, { emit } = {}) => invoke(defaultCatalogOnce(), name, args, {
     actor: input.actor, surface: 'chat', signal: input.signal, env, usage: capUsage, runId, step: ++step,
-    emit: traceEmit({ actor: input.actor, runId, surface: 'chat', ledger: runLedger, emit }), // 第二期：每一步进运行账（runId=本轮 turnId）
+    emit: traceEmit({ actor: input.actor, runId, surface: 'chat', ledger: runLedger, emit, groupId: input.conversationId || 'main' }), // 第二期：每一步进运行账（runId=本轮 turnId）
     runners: { [name]: (a) => runChatTool(name, a, ctx) },
   });
   return ctx;

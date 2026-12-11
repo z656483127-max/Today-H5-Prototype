@@ -27,3 +27,9 @@ export function memoryTopicsFor(actor, { store = createMemoryStore() } = {}) {
     byFact,
   };
 }
+
+// E3 记忆完整变更记录（对齐 Today fullChangeLog，2026-12-11）：记忆页「变更记录」
+export function memoryChangeLogFor(actor, { store = createMemoryStore(), limit = 100 } = {}) {
+  const r = store.changeLog(actor, { limit });
+  return r && r.ok ? r.items : [];
+}

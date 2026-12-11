@@ -9,9 +9,8 @@
 //      billing 的 chat_runs 额度仍由 runChat 里的 providerDispatch 原有路径校验（不重复实现）。
 // 读账本失败 fail-open（只告警不阻断聊天）：成本闸坏掉不应把主链一起打死；
 // 但频控是纯内存，不依赖账本。
-import fs from 'node:fs';
 import { createActorEndpointLimiter, rateLimitRejection } from '../../lib/rateLimit.js';
-import { resolveUsagePath } from './usageLedger.js';
+import { readUsageState } from './usageLedger.js';
 
 const DAY_MS = 86_400_000;
 const SHANGHAI_OFFSET_MS = 8 * 3_600_000;
@@ -45,14 +44,11 @@ export function dailyChatTokens({ actor, now = Date.now(), env = process.env } =
   const dayStart = chatDayStart(now);
   const empty = { ok: true, tokens: 0, inputTokens: 0, outputTokens: 0, events: 0, dayStart };
   if (!actor) return { ...empty, ok: false, error: 'missing actor' };
-  let state;
-  try {
-    const raw = fs.readFileSync(resolveUsagePath(env), 'utf8').replace(/^\uFEFF/, '');
-    state = JSON.parse(raw);
-  } catch (error) {
-    if (error && error.code === 'ENOENT') return empty; // 还没有用过模型：0
-    return { ...empty, ok: false, error: String((error && error.message) || error) };
-  }
+  // E0 第 3 批：经 readUsageState 按存储模式读（json / dual 读 usage.json，sqlite 读库）
+  const read = readUsageState(env, { actor });
+  if (!read.ok) return { ...empty, ok: false, error: read.error };
+  if (read.missing) return empty; // 还没有用过模型：0
+  const state = read.state;
   const events = state && state.actors && state.actors[actor] && state.actors[actor].events;
   if (!Array.isArray(events)) return empty;
   let inputTokens = 0;

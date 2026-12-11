@@ -63,7 +63,7 @@ test('#3 归类任务：只认清单编号与词表主题；归过的不再归�
   assert.match(msgs[0].content, /"topics"/);
   assert.match(msgs[1].content, /t1：在减肥/);
   const parsed = parseMaintenance({ topics: [{ id: 't1', topic: '健康运动', goal: true }, { id: 't2', topic: '亲戚' }, { id: 't9', topic: '工作' }] }, [], { topicFacts: todo });
-  assert.deepEqual(parsed.topics, [{ factId: 'a', topic: '健康运动', goal: true }]);
+  assert.deepEqual(parsed.topics, [{ factId: 'a', topic: '健康运动', goal: true, reason: '模型判定·目标词' }]); // 模型判 + 规则兜底（与抽取同口径）
   assert.ok(TOPICS.includes('家人朋友') && topicSection(todo).startsWith('待归类的记忆'));
 });
 
@@ -87,8 +87,8 @@ test('#3 存储 + 分组 + 接口：目标单列，按主题计数，记忆页�
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('#1 跨会话评测剧本：6 个场景，判定 must / mustNot', () => {
-  assert.equal(SCENARIOS.length, 6);
+test('#1 跨会话评测剧本：11 个场景（原 6 + M2 去重后 5），判定 must / mustNot', () => {
+  assert.equal(SCENARIOS.length, 11);
   const change = SCENARIOS.find((s) => s.id === 'change');
   assert.equal(judge(change, '深圳周末可以去大梅沙、深圳湾公园').pass, true);
   assert.equal(judge(change, '上海周末去武康路逛逛').pass, false);

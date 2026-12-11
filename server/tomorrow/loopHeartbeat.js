@@ -12,6 +12,8 @@ import loopWatch from './loopWatch.cjs';
 
 export const KNOWN_LOOPS = Object.freeze({
   push_guardian: { label: '推送守护', gate: 'always' },
+  bundle_loop: { label: '分钟级打捆（只写建议）', gate: 'TOMORROW_BUNDLE_LOOP' }, // G1 2026-12-11：默认关
+  threshold_tune: { label: '天级调阈（影子/生效）', gate: 'TOMORROW_THRESHOLD_TUNE / TOMORROW_THRESHOLD_APPLY' }, // G1：默认影子
   nightly_rebuild: { label: '夜间记忆重建', gate: 'always' },
   brief_jobs: { label: '早晚简报', gate: 'MANAGE_BYPASS / BRIEF_JOBS' },
   tck_pregen: { label: '今日卡预生成', gate: 'TCK_CARD + TCK_PREGEN' },

@@ -843,7 +843,29 @@
       if (r.ok && r.data) { topicData = r.data; memTopicsDecorate(); }
     });
   }
+  /* ---------- 记忆完整变更记录（12-11，对齐 Today「完整变更记录」）：记忆页底部可展开，打开时才拉 ---------- */
+  var LOG_KIND = { create: '记下', update: '改成', nightly: '夜间整理', superseded: '过时', merged: '合并', task_done: '任务带走', restored: '恢复', topic: '归类', deleted: '删了一条' };
+  function memChangeLog() {
+    var pg = $('page-memory'); if (!pg || $('v4MemLog')) return;
+    var d = document.createElement('details'); d.id = 'v4MemLog'; d.className = 'v4-memlog';
+    d.innerHTML = '<summary>变更记录（每条记忆什么时候、因为什么变的）</summary><ol class="v4-memlog-list" aria-live="polite"><li>正在读…</li></ol>';
+    d.addEventListener('toggle', function () {
+      if (!d.open) return;
+      api('GET', 'memory/changelog?limit=60').then(function (r) {
+        var ol = d.querySelector('ol'); var items = (r.ok && r.data && r.data.items) || [];
+        if (!r.ok) { ol.innerHTML = '<li>没读到，稍后再试</li>'; return; }
+        if (!items.length) { ol.innerHTML = '<li>还没有变更</li>'; return; }
+        ol.innerHTML = items.map(function (x) {
+          var when = String(x.at || '').slice(5, 16).replace('T', ' ');
+          var body = x.kind === 'deleted' ? '（内容已删除，不保留）' : esc(String(x.text || '').replace(/^用户(的)?/, '你').slice(0, 60));
+          return '<li><span class="v4-memlog-at">' + esc(when) + '</span> <b>' + esc(LOG_KIND[x.kind] || x.kind) + '</b> ' + body + (x.why && x.kind !== 'deleted' ? '<span class="v4-memlog-why">（' + esc(String(x.why).slice(0, 60)) + '）</span>' : '') + '</li>';
+        }).join('');
+      });
+    });
+    pg.appendChild(d);
+  }
   function memStale() {
+    memChangeLog();
     if (staleBusy) return; staleBusy = true;
     api('GET', 'memory/stale').then(function (r) {
       staleBusy = false;
