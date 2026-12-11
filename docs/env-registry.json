@@ -20,10 +20,6 @@
       "name": "BRIEF_JOBS",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "早晚简报定时任务：默认开（2026-12-10 稳定性线解耦 MANAGE_BYPASS）；BRIEF_JOBS=0 显式关闭，MANAGE_BYPASS=1 兼容启用",
       "documented": true
     },
@@ -31,10 +27,6 @@
       "name": "CARD_SCHEMA_V2",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "卡片 schema v2；需匹配渲染器；2026-12-09 起进 runtime-switches.json 受管清单（内测=1，三条重启路径显式注入 + -Check 审计）",
       "documented": true
     },
@@ -42,10 +34,6 @@
       "name": "CLASSIFY_BYPASS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "judge/classify 旁路执行默认关（==='1' 才跑，否则 enabled:false）",
       "documented": true
     },
@@ -53,10 +41,6 @@
       "name": "COLLECT_TYPES",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "采集类型收口（collect/h5Sources 今日计数；'1' 启用）",
       "documented": true
     },
@@ -64,10 +48,6 @@
       "name": "CONNECTOR_EXEC_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "连接器执行接口（fetch/act）总开关，默认关；开时未注入实现返回显式未接入错误（预留）",
       "documented": true
     },
@@ -194,10 +174,6 @@
       "name": "EXTERNAL_ACTION_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "外部动作门禁",
       "documented": true
     },
@@ -205,10 +181,6 @@
       "name": "FEATURE_BYPASS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "离线特征评估 CLI（bypassRunner.mjs）默认关；非生产采用开关",
       "documented": true
     },
@@ -216,10 +188,6 @@
       "name": "FEED_BATCHES",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "按日批次流；客户端验证后开启；2026-12-09 起进 runtime-switches.json 受管清单（内测=1，三条重启路径显式注入 + -Check 审计）",
       "documented": true
     },
@@ -234,10 +202,6 @@
       "name": "FITTED_PIPELINE",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "拟合管线（pipeline/judge 旁路）默认关，不参与主链",
       "documented": true
     },
@@ -259,10 +223,6 @@
       "name": "GENERATE_BYPASS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "独立 generate 特性开关（默认关；聊天产物不随其启停）",
       "documented": true
     },
@@ -270,10 +230,6 @@
       "name": "GENERATE_USE_DEFAULT",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "unknown kind 降级 default 模板（默认关）",
       "documented": true
     },
@@ -295,10 +251,6 @@
       "name": "JUDGE_IMPORTANCE_V2",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "语义重要性三态 v2-tristate；关闭回滚 v1",
       "documented": true
     },
@@ -306,10 +258,6 @@
       "name": "LABEL_PRODUCER_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "labelProducer 旁路入口默认关（==='1' 才调模型；TCK 今日卡素材模型标签口同一开关，默认走规则标签）。2026-12-09 起进 runtime-switches.json 受管清单（内测=1，部署单附 C 第 4 步；holdout 31/32、v4 三指标达标；关 0 = 零模型调用）",
       "documented": true
     },
@@ -380,10 +328,6 @@
       "name": "LOOP_HEARTBEAT",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "回路心跳台账；=0 关闭打点（cc 2026-12-06 L1）",
       "documented": true
     },
@@ -398,10 +342,6 @@
       "name": "MANAGE_BYPASS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "所有者授权与 CAS；需 SQLite，JSON 管理写返回 503",
       "documented": true
     },
@@ -409,10 +349,6 @@
       "name": "MANAGE_JSON_ISOLATED_TEST",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "JSON 后端管理写入隔离守卫（非 '1' 时管理写入 503 sqlite_required）",
       "documented": true
     },
@@ -420,10 +356,6 @@
       "name": "MEMORY_FTS",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "记忆 FTS 索引（默认开；'0'/'false'/'off' 或模块不可用时回退）",
       "documented": true
     },
@@ -452,10 +384,6 @@
       "name": "P5_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "P5 演示 API 启用（默认关）",
       "documented": true
     },
@@ -463,10 +391,6 @@
       "name": "P5_LLM",
       "category": "feature-flag",
       "default": "0",
-      "stage": "remove",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2026-12-24",
       "description": "P5 LLM 预留开关（默认关，未实现）",
       "documented": true
     },
@@ -474,10 +398,6 @@
       "name": "P5_SESSION_ALLOW_INSECURE",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "允许不安全演示会话（测试隔离专用，默认关）",
       "documented": true
     },
@@ -520,10 +440,6 @@
       "name": "PUSH_JUDGE_DRYRUN",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "推送接 L1 判断层观察期（影子模式）：默认开=只把推/不推+reasonCode 记录到日志、不真推；'0' 关闭走原真推路径。**观察期结束开关 = 显式 0**（已进运行态开关清单 scripts/ops/runtime-switches.json，改值 + 重启生效；结束口径见 docs/plan/内测开关值-20261207.md §11）",
       "documented": true
     },
@@ -573,10 +489,6 @@
       "name": "QA_CARD_V2",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "QA 卡 v2 总开关（askUser schema 扩展/提问记录/答案接口/前端问答卡；关=旧行为不变、接口 404）",
       "documented": true
     },
@@ -591,10 +503,6 @@
       "name": "REAL_MODEL_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "真实模型外呼门禁；关则 mock；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
@@ -602,10 +510,6 @@
       "name": "REAL_OBSERVATION_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "真实观察（天气等）外呼门禁",
       "documented": true
     },
@@ -620,10 +524,6 @@
       "name": "ROUTINES_TICK",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "例程驱动轮询（server-3803；MANAGE_BYPASS=1 时同样启用，默认关）",
       "documented": true
     },
@@ -638,10 +538,6 @@
       "name": "SCHEDULER_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "调度器",
       "documented": true
     },
@@ -670,10 +566,6 @@
       "name": "STORE_PROFILE",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "画像存储（memory/profile saveProfile；'1' 启用）",
       "documented": true
     },
@@ -688,10 +580,6 @@
       "name": "TASK_REAPER_TICK",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "任务租约回收轮询（server-3803；默认关）",
       "documented": true
     },
@@ -706,10 +594,6 @@
       "name": "TASK_RETRY_BACKOFF",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "任务 safeRetry 指数退避+jitter（taskWorker）",
       "documented": true
     },
@@ -731,10 +615,6 @@
       "name": "TCK_CARD",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "TCK 内测卡总开关（today/generate/bundle 三接口，关=404 零读）",
       "documented": true
     },
@@ -756,10 +636,6 @@
       "name": "TCK_PREGEN",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "TCK 今日卡定时预生成（需同时 TCK_CARD=1）：早/晚窗口为近 3 天活跃者提前备好卡；部署入口轮询与例程 tick 附跑共用同一实现（application/tckPregen），按 owner+天+批次幂等",
       "documented": true
     },
@@ -778,13 +654,30 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_ACT_OUTCOME_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 ③ 执行结果九态语义修正（=1 开）：feed 的 give_brief→push、skip 按原因分 no_delivery/suppressed/not_run/canceled/quarantined；关时沿用旧 feedToDeliveryState（默认 0，推送行为不变）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ADMISSION_STATE_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 ② 准入三路显式状态（=1 开）：候选路由落 admission_state/routing_outcome/confidence 列，回执带 router{route,reasonCode,confidence}；关时表结构不变、回执形状不变",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ADMISSION_VISIBILITY",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 链路①/② 可见性（=1 开）：collect/status 补 enabled/limitation 与最近 sourceRuns；feed 响应补 admission.pipeline 标注「是否经 L1 准入」；关时不加字段",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_AGENT_AUTO_DISPATCH",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "自然说法自动派活（=0 关）：后台任务开着时，「帮我查/查一下/帮我查查 + 天气/新闻/价格等真实网络查询」不再让模型自由裁量，直接派 agent_task_create 并回确定回执（cc 2026-12-10 P1）",
       "documented": true
     },
@@ -792,10 +685,6 @@
       "name": "TOMORROW_AGENT_TASKS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 开后台任务（主控派任务执行者联网调研/整理，结果发回原对话；AGENT-ROLES §9）。测评过关前默认关",
       "documented": true
     },
@@ -838,10 +727,6 @@
       "name": "TOMORROW_ASR_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "语音转写（ASR）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
@@ -877,10 +762,6 @@
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LAN",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "允许 LAN 内 HTTP 登录（安全放宽，默认关）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1 仅因内测 HTTP/LAN 访问；生产 HTTPS 部署必须覆盖为 0）",
       "documented": true
     },
@@ -888,10 +769,6 @@
       "name": "TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "允许回环 HTTP 登录（安全放宽，默认关）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1 仅因内测 HTTP/LAN 访问；生产 HTTPS 部署必须覆盖为 0）",
       "documented": true
     },
@@ -906,10 +783,6 @@
       "name": "TOMORROW_AUTHN_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "账号认证；2026-12-09 起进 runtime-switches.json 受管清单（内测=1；关 0 = 演示 owner 模式，公网禁止）",
       "documented": true
     },
@@ -952,10 +825,6 @@
       "name": "TOMORROW_BILLING_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "计费",
       "documented": true
     },
@@ -1002,24 +871,6 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_BUNDLE_LOOP",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "G1 分钟级打捆回路（默认关）：定时把 pending 事件按 bundlePlan 落成捆建议进台账，只写建议不推送；周期 TOMORROW_BUNDLE_LOOP_INTERVAL_MS",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_BUNDLE_LOOP_INTERVAL_MS",
-      "category": "tuning",
-      "default": "300000",
-      "description": "G1 分钟级打捆周期（毫秒，默认 300000=5 分钟；<60s 回退默认，钳上限 24h）",
-      "documented": true
-    },
-    {
       "name": "TOMORROW_BUSINESS_TZ",
       "category": "runtime",
       "default": null,
@@ -1030,10 +881,6 @@
       "name": "TOMORROW_CALC_TOOLS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 开日期推算/算式工具（date_calc / calc，代码算不心算）；仅在这句话像要算日期或算数时追加给模型。回放对比过关前默认关",
       "documented": true
     },
@@ -1048,10 +895,6 @@
       "name": "TOMORROW_CANDIDATE_PIPELINE_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "候选管线（push/feed 旁路）默认关",
       "documented": true
     },
@@ -1084,24 +927,9 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_CHAT_DETACH",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "=1 聊天生成与 HTTP 请求解绑：断线不取消这一轮，事件带序号进运行缓冲，前端断线后自动续看；「停止生成」走 /api/chat/runs/<turnId>/cancel（E1 断线续传）。默认关",
-      "documented": true
-    },
-    {
       "name": "TOMORROW_CHAT_EPISODES",
       "category": "feature-flag",
       "default": "on",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "情景记忆：聊天时检索他在别的对话里说过的原话（带日期）注入本轮；=0 关闭（S2-②，默认开）",
       "documented": true
     },
@@ -1109,10 +937,6 @@
       "name": "TOMORROW_CHAT_FILES",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "对话附件（cc 2026-12-10，对齐 Today「附件先上传拿 fileRef 再随消息发」）：POST /api/tomorrow/conversations/files 上传 PDF/Word/纯文本→解析存 7 天副本；/api/chat 带 attachments:[fileId]，全文只进发给模型的副本。='0' 关（上传 403/disabled）",
       "documented": true
     },
@@ -1127,10 +951,6 @@
       "name": "TOMORROW_CHAT_HANDOFF",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "显式 handoff；需同时开 TOMORROW_CHAT_TOOL_LOOP",
       "documented": true
     },
@@ -1145,10 +965,6 @@
       "name": "TOMORROW_CHAT_LOOP_HARD_STOP",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "超 max_turns 硬停；设 0 仅降级为 warn 事件",
       "documented": true
     },
@@ -1191,10 +1007,6 @@
       "name": "TOMORROW_CHAT_TOOL_LOOP",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "聊天工具回填多轮循环",
       "documented": true
     },
@@ -1216,11 +1028,14 @@
       "name": "TOMORROW_DATA_HARDEN",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "ops",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "启动时数据目录权限加固（umask 077 + 已有文件 0600/目录 0700，Windows 跳过）；设 0 关闭（cc 2026-12-08 C1）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_DELIVERY_OUTCOME_JOURNAL",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 ③ 执行结果九态落库（=1 开）：push tick / 手动 push 的写路径把 actOutcome 写入 delivery_states（048 迁移），管理台 /api/admin/metrics 按状态看分布；feed GET 仍零写入",
       "documented": true
     },
     {
@@ -1248,10 +1063,6 @@
       "name": "TOMORROW_DS_FILES",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "官方文件解析（DeepSeek Files API）开关：有 sk- 密钥且 !== '0' 时，memory/files 与对话附件先 POST /files 拿 file_id（purpose=text_recognition/rich_layout_recognition/user_data），对话用 document 引用；失败自动回退本地 mammoth/pdfjs。'0' 关闭（全走本地）",
       "documented": true
     },
@@ -1273,10 +1084,6 @@
       "name": "TOMORROW_EVAL_INBOX",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "失败样本回流（cc 2026-12-10）：当场被更正的轮次与被点「不对」的回复进评测候选箱（eval-inbox.json），scripts/eval/inbox.mjs 整理成待审草稿。='0' 关",
       "documented": true
     },
@@ -1288,13 +1095,16 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EVENT_CONTRACT_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 ① 事件对象 23 字段契约（=1 开）：写侧落 traceId/sourceTaskId/pipelineVersion/sourceSet/phase/createdInWindow/evidences[]/router{...}/mergeTarget/importanceDeferralCount/importancePendingSince/decisionTaskIds 等加性列；旧数据缺列读回 null，不编造",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_JUDGE",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "=1 恢复候选抽取「先判定值不值得记、再抽取」两次调用；默认单次抽取（12-08 抽取测评两者准确率相同，单次更快更省，见 AGENT-ROLES §8）",
       "documented": true
     },
@@ -1320,20 +1130,30 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_FLAG_ROLLOUT",
-      "category": "runtime",
-      "default": null,
-      "description": "开关按账号灰度配置（JSON，默认不配）：{\"开关名\":{\"mode\":\"off|whitelist|on\",\"accounts\":[\"登录后的 ownerId\"]}}；只有 server/tomorrow/contracts/flagRollout.js 的 READERS 里已接入统一读取的开关生效（当前 6 个新开关）。配错只忽略该条并可在 describeRolloutConfig().invalid 看到，不改变原 env 行为。内测白名单示例见 docs/plan/开关治理-20261211.md",
+      "name": "TOMORROW_FAIR_FEED",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 链路② P1-6 公平排期（=1 开）：挂起超过 24h 的项在 feed 排序里提一档（give_now/give_brief 之后、其它 later/skip 之前），避免被一直延后饿死；关时排序逐字不变",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_IMPORTANCE_DEFERRAL_MAX",
+      "category": "tuning",
+      "default": "3",
+      "description": "G3 ② 重要度挂起阈值 N：不重要项累计延后超过 N 次即 abandoned（不再占投递位）；重要项只累计不放弃。非 1..100 的整数回落 3",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_IMPORTANCE_LEDGER",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 ② 重要度二分 + 延迟记账（=1 开）：写路径在 delivery_states 记 importance/selection/deferral_count/pending_since；feed 读侧叠加 selected/pendingImportant/notImportant 反向清单；关时 feed 输出形状不变",
       "documented": true
     },
     {
       "name": "TOMORROW_INTERRUPT_BUDGET",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "统一打扰预算（cc 2026-12-10）：回复「太打扰」/卡片常划掉/时机常不合适/今天常打断 → 主动推送上限 5→3→1、每批今日卡 3→2→1（到点提醒不受影响）。='0' 关",
       "documented": true
     },
@@ -1341,10 +1161,6 @@
       "name": "TOMORROW_LEDGER_SHARD",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "运行账按账号分片（F4 存储性能线 2026-12-11）：`run-ledger.json.d/<actorHash>.json`，把每次 append 的全文件重写从 O(总用户) 降到 O(本人)、锁从全员一把变成同一个人一把；开启时旧 run-ledger.json 的行在该账号首次写入时自动搬进分片，读路径合并两处。='1' 开；默认 0（逐字沿用旧单文件格式）",
       "documented": true
     },
@@ -1352,10 +1168,6 @@
       "name": "TOMORROW_MEMORY_AUTO_COMMIT",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "记忆直写（cc 2026-12-09，对齐 Today「记忆已更新：%s」）：他亲口说的普通事实直接写入记忆并在本轮回执 memory.updated(via:auto)；推断/禁忌/问句/别记/「又…了」事件/没落成日期的相对时间仍进待确认。测评（抽取 62 句 k=3）：直写 122 条，真错写 1（0.8%，「明天请一天假」被记成计划），该记的直写到 117/117，注入/别记 0。代码默认 0（关 = 全部进待确认，原行为）",
       "documented": true
     },
@@ -1370,10 +1182,6 @@
       "name": "TOMORROW_MEMORY_CHANGES",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 把最近 14 天因用户新说法而过时的记忆（最多 3 条）作为【最近变了】给模型：旧的不当现状、相关时接上新情况（基座补全 #3）。回放对比过关前默认关",
       "documented": true
     },
@@ -1381,10 +1189,6 @@
       "name": "TOMORROW_MEMORY_DIARY",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "日记（cc 2026-12-09，对齐 Today「今天的每日记录」）：每天一篇，只从他那天说的话里写（memory.diary 作业，记忆车道）；打开日记页/夜间整理时后台补写最近 7 天缺的/作废的。='0' 关（内核不跑、不调模型）",
       "documented": true
     },
@@ -1392,10 +1196,6 @@
       "name": "TOMORROW_MEMORY_FILES",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "文件读进记忆（cc 2026-12-09，对齐 Today「添加与你有关的文件」）：上传纯文本 → memory.file 作业分段抽取，写明的直写记忆（来源「文件 · 名」）、推断进待确认；删文件连带删它记下的条目。='0' 关（上传 403/disabled，内核不跑）",
       "documented": true
     },
@@ -1410,10 +1210,6 @@
       "name": "TOMORROW_MEMORY_GLOSS",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "M2 原话检索注：用户每句话后台由模型结合最近 3 天的话写一行索引注，只进情景记忆检索、不给对话模型看（memory/gloss.js）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1435,10 +1231,6 @@
       "name": "TOMORROW_MEMORY_MERGE",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "记忆整理（cc 2026-12-10）：自动记忆写入后，同一件事的几条合并成信息最全的一条、误记的一次性请求/任务进度失效（都是失效不删除，记忆页「已过时」可撤回；确定性规则、零模型调用）。='0' 关",
       "documented": true
     },
@@ -1460,10 +1252,6 @@
       "name": "TOMORROW_MEMORY_POSTTURN_MERGED",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "A2 每轮记忆维护合并：作废判断（M1）+ 检索注（M2）一次模型调用（memory/maintenance.js）；设 0 退回两次独立调用（cc 2026-12-08）",
       "documented": true
     },
@@ -1471,10 +1259,6 @@
       "name": "TOMORROW_MEMORY_PROFILE_INLINE",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "B1 画像整段内联（Today L3-08 profile.md）：画像新鲜时放常驻块最前、被覆盖的事实不再逐条重复；作废/没有时退回逐条；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1482,10 +1266,6 @@
       "name": "TOMORROW_MEMORY_STEWARD",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "P1 记忆管家：每轮后台维护调用里一并给未标的记忆条目标敏感类别（模型标签优先、规则兜底）、复核规则槽位判的失效（判错的恢复）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1493,10 +1273,6 @@
       "name": "TOMORROW_MEMORY_SUMMARY",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "M3 画像「我对你的了解」：记忆页读取时与每轮记忆维护后按需由模型重写（B4 后台预写；依据事实被改删即作废、每段须有依据；记忆页「哪里不对」纠正后立刻重写）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1504,10 +1280,6 @@
       "name": "TOMORROW_MEMORY_SUPERSEDE",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "M1 事实层对账：用户新说法让旧事实不再是现状 → 模型判定、失效不删除（memory/outdated.js）；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1515,10 +1287,6 @@
       "name": "TOMORROW_MEMORY_TASK_LINK",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 任务完成/取消时，同一件事的计划类记忆失效（已过时里可撤回），恢复任务则复原（记忆成熟度 #2）。默认关",
       "documented": true
     },
@@ -1526,10 +1294,6 @@
       "name": "TOMORROW_MEMORY_TOOLS",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "B3 记忆查询工具 memory_search：记忆索引放不下或原话走检索档时给模型只读查询（只查本人、尊重删除）；记忆放得下时请求形状不变；设 0 关闭（cc 2026-12-08）",
       "documented": true
     },
@@ -1537,11 +1301,7 @@
       "name": "TOMORROW_MEMORY_TOPICS",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
-      "description": "记忆主题「维护时补归类」：每轮维护调用给未归类条目打主题（词表 lib/memory-themes.js）+ 目标判定（refineGoal）。注意：抽取时写主题不受本开关控制（已上线），本开关只控维护时的补归类。默认关。",
+      "description": "=1 每轮记忆维护顺带给未归类的记忆打主题（固定词表）并判长期目标；记忆页按主题筛、顶部列目标，注入标「长期目标」（记忆成熟度 #3）。默认关",
       "documented": true
     },
     {
@@ -1569,10 +1329,6 @@
       "name": "TOMORROW_OCR_ENABLED",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "图片/扫描 PDF 走 DeepSeek 官方 OCR（POST /v1/tools/ocr，1.5 元/1000 页）：对话附件与「读进记忆」上传图片时按页识别成文字再给模型；PDF 仅在本地抽不出文字时兜底。需 DEEPSEEK_API_KEY；=0 关闭（图片回到明确「不支持」错误）",
       "documented": true
     },
@@ -1615,10 +1371,6 @@
       "name": "TOMORROW_PLAN_V1",
       "category": "feature-flag",
       "default": "0",
-      "stage": "experiment",
-      "owner": "dsh",
-      "since": "2026-12-10",
-      "reviewBy": "2027-02-08",
       "description": "底座第三期（C 线，2026-12-10）：复杂请求（≥2 个不同动作）先出 ≤5 步计划并按步走统一入口 invoke；=1 才生效，默认关，关 = 聊天主链逐字不变（50 句回放口径）",
       "documented": true
     },
@@ -1633,10 +1385,6 @@
       "name": "TOMORROW_PROACTIVE_SHADOW",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 推送巡检后主控模型也判一次「该不该主动说」，只写影子日志不发送（ENGINEERING-LIST A2）",
       "documented": true
     },
@@ -1672,10 +1420,6 @@
       "name": "TOMORROW_PROMPT_PREFIX_CACHE",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "发 prompt.cache 前缀命中观察事件",
       "documented": true
     },
@@ -1697,10 +1441,6 @@
       "name": "TOMORROW_QUALITY_V1",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "底座第四期 D2 + F1 质检前移（2026-12-10/11）：='1' 时每轮聊天收尾给运行账补一条 step.name='quality' 摘要，并在发出前拦下「明显没做成」→ 模型重写一次 → 再核 → 通过才发（失败回退 reply.js 版本并落 quality.precheck）。代码默认关；内测由受管清单 scripts/ops/runtime-switches.json 注入 1，回滚改 0 + 重启",
       "documented": true
     },
@@ -1736,11 +1476,14 @@
       "name": "TOMORROW_RELATION_EXTRACT",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "图谱关系抽取总开关（模型版+规则版共用同一闸；未单独实现 TOMORROW_RELATION_RULE，kg-plan §3.1 独立 RULE 闸留待后续线）；关=模型+规则一起停。测评：抽取 38/38、1 跳 4/4（基线 0/4）。代码默认 0；部署值由 scripts/ops/runtime-switches.json 唯一清单受管注入（KG-01 2026-12-09：三条重启路径统一；回滚改 0 + 重启，已有边不删）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_RELAY_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 链路② P1-3 中继层最小实现（=1 开）：feed 的 eligible 条目补 plannedRelay{title,body,pushedAt}/delivery{deliveryId,status:pending} 与 relay 计数；不接真推送，关时响应形状不变",
       "documented": true
     },
     {
@@ -1761,10 +1504,6 @@
       "name": "TOMORROW_RUNTIME_V1",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "Agent 底座第一期（cc 2026-12-10）：能力注册表 + 统一执行入口 invoke（权限/确认/每日上限/超时/记账/留痕）。='1' 时主链改走注册表；默认关，主链行为不变",
       "documented": true
     },
@@ -1783,10 +1522,10 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_SQLITE_PATH",
-      "category": "storage-path",
-      "default": "<STORE_DATA_DIR>/tomorrow.sqlite",
-      "description": "E0 迁移热数据的 SQLite 库路径（消息…；同数据目录各域共用）",
+      "name": "TOMORROW_SOURCE_RUNS",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G3 链路① P0-2 采集运行台账（=1 开）：写入口 runCollectTypes 每次落一行 sourceRuns（taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary）；GET 探测不写；collect/status 在可见性开关下回读最近 5 条",
       "documented": true
     },
     {
@@ -1797,35 +1536,9 @@
       "documented": true
     },
     {
-      "name": "TOMORROW_STORE_MESSAGES",
-      "category": "feature-flag",
-      "default": "json",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "E0 消息存储后端：json（默认，旧行为）| dual（双写、读 JSON 并与 SQLite 对账，差异记 [store-parity] 日志）| sqlite（只读写 tomorrow.sqlite）。切 sqlite 前需 adminMetrics 改读存储接口",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_STORE_USAGE",
-      "category": "feature-flag",
-      "default": "json",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "E0 第 3 批用量账（usage.json）后端：json（默认）| dual（双写，读 JSON 并与 SQLite 对账）| sqlite（只读写 tomorrow.sqlite）。汇总 / 聊天每日预算闸 / 管理台花费都按此模式读",
-      "documented": true
-    },
-    {
       "name": "TOMORROW_SUITE_WEB_TOOLS",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "官方服务端联网工具轮次（deepseek_web_search / deepseek_read_url）；=0 关闭并回到旧聊天/后台派活行为",
       "documented": true
     },
@@ -1840,10 +1553,6 @@
       "name": "TOMORROW_TASK_OFFICIAL_FETCH",
       "category": "feature-flag",
       "default": "1",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "后台任务读链接先走 DeepSeek 官方 Fetch（POST /v1/tools/fetch，5 元/1000 次成功请求，进 usageLedger），失败/只给验证壳时回落自写直连；=0 完全回到自写直连。2026-12-10 cc 复审第七节 P0（卡片「后台查到」原文命中率）",
       "documented": true
     },
@@ -1851,40 +1560,7 @@
       "name": "TOMORROW_TCK_SPEC",
       "category": "feature-flag",
       "default": "v3",
-      "stage": "ga",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-01-09",
       "description": "明天页卡片写卡规范（cc 2026-12-10）：缺省 v3「要形不要貌」——判断（结论标题）→ 结构（按这件事的形状画：位置/关系/拆解/比较/框架/清单/数量）→ 依据（原话逐字核对）→ 下一步（把卡变成下一份东西）；=v2 只学版式（时间线等组件）；=v1 旧规范。见 docs/plan/CARD-SPEC-v2-20261210.md",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_THRESHOLD_APPLY",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "G1 天级调阈生效开关（默认关=影子）：=1 时 interruptBudgetFor 采用最新 applied 阈值快照（pushCap/cardsPerBatch）；关=完全回退原打扰预算口径",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_THRESHOLD_TUNE",
-      "category": "feature-flag",
-      "default": "0",
-      "stage": "experiment",
-      "owner": "cc",
-      "since": "2026-12-11",
-      "reviewBy": "2027-03-11",
-      "description": "G1 天级调阈回路（默认关）：每天一次按反馈（打扰预算/口味/时机）写各用户阈值快照进台账；窗口 TOMORROW_THRESHOLD_TUNE_HOUR 起 5 小时",
-      "documented": true
-    },
-    {
-      "name": "TOMORROW_THRESHOLD_TUNE_HOUR",
-      "category": "tuning",
-      "default": "4",
-      "description": "G1 天级调阈窗口起始小时（本地时间，默认 4；合法 0..23，非法回退 4）",
       "documented": true
     },
     {
@@ -1898,10 +1574,6 @@
       "name": "TOMORROW_TTS_ENABLED",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "语音合成（TTS）调用开关；voiceCapability 每次请求检查（动态键 env[flag]，非 '1' 返回 voice.disabled）；2026-12-09 起进 runtime-switches.json 受管清单（内测=1）",
       "documented": true
     },
@@ -1916,10 +1588,6 @@
       "name": "TOMORROW_VERIFIER",
       "category": "feature-flag",
       "default": "0",
-      "stage": "beta",
-      "owner": "cc",
-      "since": "2026-12-10",
-      "reviewBy": "2027-03-10",
       "description": "=1 检查员只记录：后台任务交卷后抽查报告事实有无依据，写 verifier-log.json（ENGINEERING-LIST A4）",
       "documented": true
     },
@@ -2040,41 +1708,5 @@
       "description": "TCK 信息源连接器开关族（预留端口，默认关）：TCK_SOURCE_GMAIL / TCK_SOURCE_GOOGLE_CALENDAR …（ID 见 server/tck/sources/contract.mjs CONNECTOR_IDS，对齐 Today connectorId）。=1 且已 registerConnector 注入 fetch 才采集",
       "documented": true
     }
-  ],
-  "governance": {
-    "version": 1,
-    "updatedAt": "2026-12-10",
-    "stages": {
-      "experiment": "实验：默认关，只有实验/白名单能开；不做或已被替代就转 remove 并删代码",
-      "beta": "灰度：内测按账号白名单放开，观察通过后转 ga",
-      "ga": "全开：不再需要开关；进入 ga 起 30 天内删掉开关代码（保留行为），否则门禁告警",
-      "remove": "待删：已停用或未实现；登记 14 天内删掉代码与登记"
-    },
-    "owners": {
-      "cc": "cc 线：功能实现方，负责自己开关的转 stage / 删代码",
-      "dsh": "DSH 线：本轮开关治理与 6 个新开关（PLAN_V1/CALC_TOOLS/MEMORY_CHANGES/MEMORY_TASK_LINK/MEMORY_TOPICS/AGENT_TASKS）登记方",
-      "ops": "部署运维：安全/部署类开关，改值走 scripts/ops/runtime-switches.json"
-    },
-    "gaRemovalDeadlineDays": 30,
-    "defaultReviewDays": {
-      "ga": 30,
-      "beta": 90,
-      "experiment": 60,
-      "remove": 14
-    },
-    "rule": "ga 超 30 天没删开关代码 → 门禁告警；reviewBy 过期 → 门禁告警；缺 stage/owner/since/reviewBy → 测试红",
-    "grayRelease": {
-      "env": "TOMORROW_FLAG_ROLLOUT",
-      "modes": [
-        "off",
-        "whitelist",
-        "on"
-      ],
-      "accountsField": "accounts",
-      "semantics": "off=全关；whitelist=只有 accounts 里的账号开；on=全开。未配置或未提该开关 = 沿用该开关原 env 语义（行为逐字不变）",
-      "example": "{\"TOMORROW_MEMORY_TOPICS\":{\"mode\":\"whitelist\",\"accounts\":[\"demo-operator\"]}}",
-      "reader": "server/tomorrow/contracts/flagRollout.js"
-    },
-    "gate": "server/tomorrow/flag-governance.test.mjs（测试门）+ scripts/ops/flag-governance.mjs（运维巡检，--json / --today=/--registry=）"
-  }
+  ]
 }

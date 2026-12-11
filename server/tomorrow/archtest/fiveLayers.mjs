@@ -170,8 +170,6 @@ additions.set('server/tomorrow/memory/topics.js', 'shared-contract'); // 记忆�
 additions.set('lib/memory-themes.js', 'shared-contract');
 additions.set('server/tomorrow/memory/goal.js', 'shared-contract');
 additions.set('server/tomorrow/application/memoryTopics.js', 4); // 记忆成熟度 #3：记忆页主题分组 + 目标
-additions.set('server/tomorrow/application/chatRuns.js', 4); // E1 断线续传门面（续看 / 停止）
-additions.set('server/tomorrow/runtime/runEvents.js', 'shared-contract'); // E1/⑦ 统一运行事件名表（纯数据）
 additions.set('server/tomorrow/runtime/runLedger.js', 3); // 底座第二期：运行账（每一步记账、可追踪），L3 存储
 additions.set('server/tomorrow/application/runTrace.js', 4); // 底座第二期：运行追踪读口（管理员只读）
 // 底座第三期（C 线 2026-12-10）：主控拆计划 + 子任务。runtime/plan/** 是纯规则/存储（零业务依赖、只被
@@ -246,12 +244,6 @@ addFiles(2, ['judge/features/semantics','judge/features/snapshot','judge/feature
 additions.set('server/tomorrow/judge/features/bypassRunner.mjs',3);
 addFiles(4, ['application/cardActions', 'application/manage','application/managedBriefs']);
 additions.set('server/store/managementPreferences.js',3);
-// G1 调度与心跳（2026-12-11）：分钟级打捆（bundleLoop）/天级调阈（thresholdTune+thresholds）是 L3 存储/读取回路，
-// 只依赖相邻 L2（midLoop/identity）或同层 store/readModels；节拍器本身是 infrastructure（见 supplemental，同 loopWatch）。
-additions.set('server/tomorrow/bundleLoop.js',3);
-additions.set('server/tomorrow/thresholdTune.js',3);
-additions.set('server/tomorrow/thresholds.js',3);
-additions.set('server/store/loopArtifacts.js',3);
 additions.set('app/api/tomorrow/manage/route.js',4);
 additions.set('app/api/tomorrow/manage/recover/route.js',4);
 addFiles(4, ['collect/collector', 'collect/h5Sources', 'application/briefViews', 'application/feed', 'application/feedback', 'application/plans',
@@ -318,7 +310,7 @@ supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/card
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js', floor + 'tabooTerms.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
-  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'runBuffer.js', 'storage/tomorrowDb.js', 'storage/parity.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js', 'loopScheduler.cjs', 'loopSchedulerState.cjs',
+  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs', 'dataPermissions.js'].map(name => floor + name));
 // 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
 // → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。
@@ -388,11 +380,19 @@ additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 // application/chat(L4)→quality/precheck(L3)=1 相邻；开关 TOMORROW_QUALITY_V1 默认关——不新增跨级边。
 additions.set('server/tomorrow/quality/precheck.js', 3);    // 发出前 measure → 重写一次 → 再核 → 通过才发；失败回退
 
-// G4 治理（2026-12-11）：开关生命周期与按账号灰度都是纯策略（只读 env/registry 入参，零 I/O），
-// 同时被 L2/L3/L4 读（chat/admission、runtime/plan/detect、application/tasks、application/agentTasks），
-// 归 shared-contract 不产生任何跨级边（同 dueTime/conditionEngine 的处理）。
-additions.set('server/tomorrow/contracts/flagRollout.js', 'shared-contract');   // 三态读法：off/whitelist/on
-additions.set('server/tomorrow/contracts/flagGovernance.js', 'shared-contract'); // stage/owner/since/reviewBy 审计
+// G3 判断与投递管道（2026-12-11，g3/judgment-delivery）：
+// 13 个新文件按职责归层；开关默认关，关闭时不产生新读写、响应形状不变。
+//   · 纯值契约（deliveryOutcome 九态/重要度二分/延迟记账）被 L2/L3/L4 共用 → shared-contract；
+//   · pipelineFlags 只读 env 字面量（每项独立开关）→ shared-contract，避免各层各读一份；
+//   · 事件契约/准入状态是 judge 层纯函数 → L2；投递账写路径/中继是应用层 → L4。
+additions.set('server/tomorrow/pipelineFlags.js', 'shared-contract');
+additions.set('server/tomorrow/contracts/pipelineStates.js', 'shared-contract');
+additions.set('server/tomorrow/events/contract.js', 2);
+additions.set('server/tomorrow/admissionState.js', 2);
+additions.set('server/tomorrow/deliveryOutcome.js', 4);
+additions.set('server/tomorrow/deliveryRelay.js', 4);
+additions.set('server/tomorrow/application/deliveryRecording.js', 4);
+// store/deliveryJournal(L3)、store/sourceRuns(L3) 与 judge/importanceDeferral(L2) 按目录自动归层。
 
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
