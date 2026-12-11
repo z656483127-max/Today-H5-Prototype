@@ -5,6 +5,7 @@ import { authenticateRequest } from '../../../server/tomorrow/authn/index.js';
 import release from './release.cjs';
 import { loopSnapshot, loopAlertSnapshot } from '../../../server/tomorrow/loopHeartbeat.js';
 import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs';
+import { parityStats } from '../../../server/tomorrow/storage/parity.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,8 @@ export async function GET(request) {
       // G1 2026-12-11：节拍器到期表（四时间尺度回路的 nextDue/最近运行/连败）；custom server 不在时 started=false
       scheduler: loopSchedulerState.schedulerSnapshot(),
       alerts: loopAlertSnapshot(),
+      // E0 存储迁移（12-11）：dual 双写期各域对账（messages / usage / agent_tasks）；mismatches 应为 0，last 是最近一次差异
+      storeParity: parityStats(),
     }, { headers });
   }
 

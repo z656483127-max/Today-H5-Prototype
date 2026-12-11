@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { withFileLock } from './fileLock.js';
 import { persistStateAtomic } from './feedback.js';
 import { openTomorrowDb, inTx } from './storage/tomorrowDb.js';
+import { noteRead, noteWrite, noteMismatch as noteParityMismatch, parityStats } from './storage/parity.js';
 
 export const MAIN_CONVERSATION = 'main';
 export const MESSAGE_PAGE_LIMIT = 50;
@@ -120,13 +121,9 @@ function sqlitePathFor(filePath) {
   return process.env.TOMORROW_SQLITE_PATH || path.join(path.dirname(filePath), 'tomorrow.sqlite');
 }
 
-const PARITY_KEY = Symbol.for('tomorrow.messageStoreParity');
-export function messageStoreParity() { return { ...(globalThis[PARITY_KEY] ||= { reads: 0, writes: 0, mismatches: 0, last: null }) }; }
-function parity() { return (globalThis[PARITY_KEY] ||= { reads: 0, writes: 0, mismatches: 0, last: null }); }
-function noteMismatch(op, detail) {
-  const p = parity(); p.mismatches += 1; p.last = { op, at: new Date().toISOString(), detail: String(detail).slice(0, 200) };
-  try { console.warn('[store-parity] messages.' + op + ' 不一致：' + p.last.detail); } catch { /* ignore */ }
-}
+// 对账计数统一走 storage/parity（域名 messages），/api/health?detail=1 的 storeParity 一处看全
+export function messageStoreParity() { return parityStats('messages'); }
+function noteMismatch(op, detail) { noteParityMismatch('messages', op, detail); }
 const stable = (v) => JSON.stringify(v);
 
 // 双写：JSON 是真相（返回它的结果）；同一操作再在 SQLite 上做一遍；读时两边比一次
@@ -141,7 +138,7 @@ function dualStore(json, sql, now = () => new Date().toISOString()) {
     const a = json[op](args);
     let b = null;
     try { b = sql[op](args); } catch (e) { noteMismatch(op, 'sqlite 抛错：' + (e && e.message)); return a; }
-    parity().writes += 1;
+    noteWrite('messages');
     if (a && a.ok !== false && b && b.ok === false) noteMismatch(op, 'sqlite 失败：' + b.code);
     else if (op === 'append' && a && a.ok && b && b.ok && a.item && b.item && a.item.seq !== b.item.seq) noteMismatch(op, '序号 ' + a.item.seq + ' ≠ ' + b.item.seq);
     return a;
@@ -150,7 +147,7 @@ function dualStore(json, sql, now = () => new Date().toISOString()) {
     const a = json[op](args);
     try {
       const b = sql[op](args);
-      parity().reads += 1;
+      noteRead('messages');
       if (stable(a) !== stable(b)) noteMismatch(op, stable(args).slice(0, 80));
     } catch (e) { noteMismatch(op, 'sqlite 抛错：' + (e && e.message)); }
     return a;
