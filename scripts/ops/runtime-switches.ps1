@@ -177,7 +177,7 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_MEMORY_TASK_LINK' = '1'
   'TOMORROW_MEMORY_TOPICS' = '1'
   'TOMORROW_STORE_MESSAGES' = 'dual'
-  'TOMORROW_SQLITE_PATH' = ''
+  'TOMORROW_SQLITE_PATH' = 'data/tomorrow.sqlite'
   'TOMORROW_CHAT_DETACH' = '1'
 }
 

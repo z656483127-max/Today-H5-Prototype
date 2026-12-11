@@ -321,9 +321,9 @@ curl.exe -s -X POST -H 'X-Requested-With: fetch' -H 'x-p5-session: <token>' -H '
 | 45 | `TOMORROW_MEMORY_CHANGES` | `1` |  |
 | 46 | `TOMORROW_MEMORY_TASK_LINK` | `1` |  |
 | 47 | `TOMORROW_MEMORY_TOPICS` | `1` |  |
-| 48 | `TOMORROW_STORE_MESSAGES` | `dual` | 消息存储三态（内测 dual 双写） |
-| 49 | `TOMORROW_SQLITE_PATH` | `` | SQLite 路径（空=默认） |
-| 50 | `TOMORROW_CHAT_DETACH` | `1` | 断线续传（断线≠停止+自动续看） |
+| 48 | `TOMORROW_STORE_MESSAGES` | `dual` |  |
+| 49 | `TOMORROW_SQLITE_PATH` | `data/tomorrow.sqlite` |  |
+| 50 | `TOMORROW_CHAT_DETACH` | `1` |  |
 
 **值来源优先级（三条重启路径共用）**：
 
