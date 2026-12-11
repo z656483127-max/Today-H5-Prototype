@@ -572,7 +572,7 @@
     "scripts/eval/eval.test.mjs": "8f2315f3e70514358fb89cc49f217f7d5a84ca7d2c319b44f7ad22464cd195b3",
     "scripts/eval/weekly-inbox.test.mjs": "14bdd01f009817228eff6a003fa11e8e4960737d900cb5cda42d25c5f27b7541",
     "scripts/ops/demo-sync.test.mjs": "4d2985f73e9c563c3b6f0479dcddcc29c63453487c3c102ecd8f967f0874187c",
-    "scripts/ops/launch-preflight.test.mjs": "7fe14c78089cc53e90c9efd1ebb0418904113e3e3b8ee7c84d8a47225a9ef394",
+    "scripts/ops/launch-preflight.test.mjs": "f979e62fd3e63f8929ca8ae63667a226f2110c1ab1f515164d17ef953bcc4d7f",
     "scripts/ops/privacy-p0.test.mjs": "37219f43515e187bd5951cd86e2bfa21fe1e11604ad4756d306f19b40aa7d129",
     "scripts/ops/repo-syntax.test.mjs": "1e30d90cc96af81aefe8d1fe2108853a54de709a5b0b12d12a42a7cc39a306b7",
     "scripts/ops/runtime-switches-defaults.test.mjs": "bfb6605d60d095b38a756b91f89132d257283bc075b003efef231f63c34058f2",
