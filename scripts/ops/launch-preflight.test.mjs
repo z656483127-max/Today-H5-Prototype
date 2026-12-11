@@ -25,6 +25,6 @@ test('dual 未导入 → 红；导入后 → 绿；默认 json 不要求库', as
   assert.equal(green.status, 0, green.stdout);
   assert.match(green.stdout, /JSON 1 条 \/ SQLite 1 条/);
   // Windows：spawnSync 子进程刚释放 tomorrow.sqlite 时文件仍被占用，rmSync 会 EPERM；
-  // force+重试几次让它释放（与 run-events 的 Windows 路径修法同类，功能不变）。
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  // 清理失败不影响本测试结论（临时目录），忽略即可。
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows 文件锁，忽略 */ }
 });
