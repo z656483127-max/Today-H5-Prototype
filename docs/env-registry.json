@@ -1252,7 +1252,7 @@
       "name": "TOMORROW_MEMORY_TOPICS",
       "category": "feature-flag",
       "default": "0",
-      "description": "=1 每轮记忆维护顺带给未归类的记忆打主题（固定词表）并判长期目标；记忆页按主题筛、顶部列目标，注入标「长期目标」（记忆成熟度 #3）。默认关",
+      "description": "记忆主题「维护时补归类」：每轮维护调用给未归类条目打主题（词表 lib/memory-themes.js）+ 目标判定（refineGoal）。注意：抽取时写主题不受本开关控制（已上线），本开关只控维护时的补归类。默认关。",
       "documented": true
     },
     {

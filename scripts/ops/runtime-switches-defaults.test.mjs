@@ -74,14 +74,17 @@ const EXPECTED = {
   TOMORROW_MEMORY_CHANGES: '1',
   TOMORROW_MEMORY_TASK_LINK: '1',
   TOMORROW_MEMORY_TOPICS: '1',
+  TOMORROW_STORE_MESSAGES: 'dual',
+  TOMORROW_SQLITE_PATH: '',
+  TOMORROW_CHAT_DETACH: '1',
 };
 
-test('唯一清单：47 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取/统一入口=1、TCK_DAILY_LIMIT=12、三源内测开、观察期默认开、批次2 三键=1、全家桶 5 开关=1）', () => {
+test('唯一清单：50 键固定值（MANAGE_BYPASS=0、例程/租约/后台任务/图谱抽取/统一入口=1、TCK_DAILY_LIMIT=12、三源内测开、观察期默认开、批次2 三键=1、全家桶 5 开关=1）', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   for (const [key, value] of Object.entries(EXPECTED)) {
     assert.equal(manifest.switches[key], value, key + ' 必须 = ' + value);
   }
-  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '47 键清单不得增减（增减需同步文档/验证）');
+  assert.deepEqual(Object.keys(manifest.switches).sort(), Object.keys(EXPECTED).sort(), '50 键清单不得增减（增减需同步文档/验证）');
 });
 
 test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单缺失时同口径）', () => {
@@ -95,7 +98,7 @@ test('runtime-switches.ps1 内置兜底值与 JSON 清单逐键一致（清单�
   const listBlock = /\$script:RuntimeSwitchKeys = @\(([\s\S]*?)\n\)/.exec(source);
   assert.ok(listBlock, 'ps1 键列表必须存在');
   const ps1Keys = [...listBlock[1].matchAll(/'([A-Z][A-Z0-9_]+)'/g)].map((m) => m[1]);
-  assert.deepEqual(ps1Keys, Object.keys(EXPECTED), 'ps1 键列表必须与唯一清单同键同序（47 键）');
+  assert.deepEqual(ps1Keys, Object.keys(EXPECTED), 'ps1 键列表必须与唯一清单同键同序（50 键）');
 });
 
 test('部署脚本单源接入清单，且不再内置弱固定 GUARDIAN_TOKEN（强随机 ≥32 字符）', () => {
@@ -345,18 +348,18 @@ test('batch-1 清单边界：3 个 runtime 聊天开关 + DEEPSEEK_THINKING 不�
   assert.match(plan, /不进清单（4 键，判断结论）/, '运维值表必须写 4 键不进清单的判断');
 });
 
-// ---- 2026-12-09 文档键数防漂移：实现 47 键，运维文档必须同步为 47 键 / 全键名 ----
-// 背景：清单实现已是 47 键（2026-12-10 全家桶 +3、A1 统一入口 +1），但三份运维文档曾长期写 19/25/30 键（键名也只覆盖旧口径）——
+// ---- 2026-12-09 文档键数防漂移：实现 50 键，运维文档必须同步为 50 键 / 全键名 ----
+// 背景：清单实现已是 50 键（2026-12-10 全家桶 +3、A1 统一入口 +1），但三份运维文档曾长期写 19/25/30 键（键名也只覆盖旧口径）——
 // 运维按文档数键/回滚会错。本用例把「文档键数/键名/完整键值 = 唯一清单」变成门禁：改清单键数/键名/值时，必须同步
-//   · docs/deployment-flags.md（含由 JSON 生成的 47 键完整键值块）；
+//   · docs/deployment-flags.md（含由 JSON 生成的 50 键完整键值块）；
 //   · docs/plan/内测开关值-20261207.md（演进链 & 值表）；
 //   · docs/plan/TCK-DEPLOY-CHECKLIST-20261207.md（⑥ 标题 & 6.1 固化表 35 行）。
-test('文档键数防漂移：三份运维文档 = 47 键，键名/完整键值/6.1 表与唯一清单一致', () => {
+test('文档键数防漂移：三份运维文档 = 50 键，键名/完整键值/6.1 表与唯一清单一致', () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
   const entries = Object.entries(manifest.switches);
   const keys = entries.map(([key]) => key);
   const n = keys.length;
-  assert.equal(n, 47, '唯一清单当前应为 47 键（键数变化时本用例与三份文档必须一起改）');
+  assert.equal(n, 50, '唯一清单当前应为 50 键（键数变化时本用例与三份文档必须一起改）');
 
   const docs = [
     ['docs', 'deployment-flags.md'],
@@ -378,7 +381,7 @@ test('文档键数防漂移：三份运维文档 = 47 键，键名/完整键值/
   // deployment-flags：完整键值块必须与清单逐键逐值同序（键序 = switches 定义序）
   const deployFlags = read('docs', 'deployment-flags.md');
   const block = /```text\r?\n([\s\S]*?)```/.exec(deployFlags);
-  assert.ok(block, 'deployment-flags 必须包含「受管清单 47 键完整键值」text 代码块');
+  assert.ok(block, 'deployment-flags 必须包含「受管清单 50 键完整键值」text 代码块');
   const docEntries = block[1].trim().split(/\r?\n/).map((line) => {
     const eq = line.indexOf('=');
     assert.ok(eq > 0, '完整键值块每行必须是 KEY=VALUE：' + line);
@@ -488,7 +491,7 @@ test('全家桶 5 开关受管：清单=1、ps1 键列表+兜底一致、registr
 
 // ---- 2026-12-10 A1（DSH 多 Agent 任务卡 A 线）：底座第一期统一入口开关受管 ----
 // 背景：底座第一期（统一入口 invoke）+ 第二期（运行账）已合 master，开关 TOMORROW_RUNTIME_V1 代码默认关。
-// A1 要求：登记进受管清单（34→47 键）、内测开（清单=1）、生产先关（代码默认 0，生产部署显式覆盖 0）、-Check PASS。
+// A1 要求：登记进受管清单（34→50 键）、内测开（清单=1）、生产先关（代码默认 0，生产部署显式覆盖 0）、-Check PASS。
 // 本用例把「登记/值/默认/生产口径/回滚」锁死，防止后续把内测 1 当成生产默认。
 test('A1 统一入口开关受管：清单=1、ps1 键列表+兜底一致、代码仍只认 "1"、生产先关、文档可查', async () => {
   const manifest = JSON.parse(read('scripts', 'ops', 'runtime-switches.json'));
