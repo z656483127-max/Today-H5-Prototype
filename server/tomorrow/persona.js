@@ -4,7 +4,7 @@
 //   读损坏 fail-closed：返回 {ok:false}，绝不静默清空（与 conversations/memory 域同口径）。
 // 红线（宪法）：
 //   1. 起名必须用户确认才落（不自动）：name 只经显式写端点（ownerWriteSession → setPersona）写入，
-//      本模块没有任何自动起名路径；无记录时 getPersona 返回 persona:null，消费侧自行兜底 'Tomorrow'；
+//      本模块没有任何自动起名路径；无记录时 getPersona 返回 persona:null，消费侧自行降级为 'Tomorrow'；
 //   2. 亲密度不做数字（宪法无评分红线）：persona 无分数/等级/置信度字段，形象只用五态枚举；
 //   3. relationshipStartedAt 只落库不做天数展示：首次落库记录一次 ISO 时间戳，之后不再变更，
 //      本模块不计算任何天数/时长。
@@ -18,7 +18,6 @@ export const PERSONA_STORE_VERSION = 1;
 export const PERSONA_NAME_MAX = 20;
 export const PERSONA_STYLES = ['温和', '直接', '幽默', '默认'];
 export const PERSONA_AVATAR_STATES = ['静默', '倾听', '思考', '回应', '欣喜'];
-export const PERSONA_FALLBACK_NAME = 'Tomorrow'; // 未起名时的呈现名（消费侧兜底；新记录默认名）
 export const PERSONA_DEFAULT_STYLE = '默认';
 export const PERSONA_DEFAULT_AVATAR_STATE = '静默';
 
@@ -108,7 +107,7 @@ function transaction(fn) {
 
 const toPersona = (rec) => ({ name: rec.name, style: rec.style, avatarState: rec.avatarState, relationshipStartedAt: rec.relationshipStartedAt });
 
-// 读某 actor 的人格：无记录 → {ok:true, persona:null}（消费侧兜底 'Tomorrow'）；损坏 → {ok:false}（fail-closed）。
+// 读某 actor 的人格：无记录 → {ok:true, persona:null}（消费侧降级为 'Tomorrow'）；损坏 → {ok:false}（fail-closed）。
 // store 参数为接口对齐保留（调用方传 appStore）：persona 是独立 JSON 域，当前不读 store。
 export function getPersona(store, actor) {
   if (!validActor(actor)) return { ok: false, code: 'invalid_input', message: 'actor required' };
@@ -136,7 +135,7 @@ export function setPersona(store, actor, patch) {
     if (!rec) {
       rec = {
         actor,
-        // 审核修正（G 观察）：未起名时 name=null（与「名叫 Tomorrow」区分）；呈现名兜底在消费侧
+        // 审核修正（G 观察）：未起名时 name=null（与「名叫 Tomorrow」区分）；呈现名降级在消费侧
         name: null,
         style: PERSONA_DEFAULT_STYLE,
         avatarState: PERSONA_DEFAULT_AVATAR_STATE,

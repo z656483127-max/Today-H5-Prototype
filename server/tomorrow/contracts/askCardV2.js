@@ -162,7 +162,7 @@ export function legacyAsksToV2(asks = []) {
   });
 }
 
-// v2 → 旧字段（过渡期：旧前端 renderClarifyAsks 照旧读 ask.question/options；新组件上线后删）。
+// v2 → 旧字段（过渡期：旧前端 renderClarifyAsks 照旧读 ask.question/options；新组件上线后删；TODO 2026-12-11, owner: 前端线）。
 export function v2ToLegacyAsks(ask) {
   const questions = (ask && Array.isArray(ask.questions)) ? ask.questions : [];
   return questions.map((q) => ({

@@ -5,8 +5,8 @@
 // 三道闸（任一道单独都不够，叠起来才闭合）：
 //   ① 静态：计算字面量键、成员名、敏感字符串一并按禁表拒（gate.mjs）；
 //   ② 元素工厂：卡片拿到的 react / react/jsx-runtime 是包过的——jsx/jsxs/createElement/cloneElement 收到禁用属性
-//      或禁用标签直接抛错（渲染失败 = fail-closed，宿主走旧卡兜底），不管 props 是字面量、展开还是运行时拼的；
-//   ③ DOM 兜底：卡片 Shadow 根挂 MutationObserver，凡出现 on* 事件属性 / javascript: 链接 / 禁用标签立即清掉
+//      或禁用标签直接抛错（渲染失败 = fail-closed，宿主走旧卡降级路径），不管 props 是字面量、展开还是运行时拼的；
+//   ③ DOM 降级路径：卡片 Shadow 根挂 MutationObserver，凡出现 on* 事件属性 / javascript: 链接 / 禁用标签立即清掉
 //      ——防伪造 React 元素对象（绕开工厂）这条最后的路；React 自己从不写 on* 属性（事件走委托），正常卡零影响。
 export const FORBIDDEN_TAGS = Object.freeze(['script', 'iframe', 'object', 'embed', 'form', 'a', 'link', 'meta', 'base', 'style',
   'frame', 'frameset', 'portal',
@@ -25,7 +25,7 @@ const PROPS = new Set(RUNTIME_FORBIDDEN_PROPS);
 // 背景：fetch/XHR 已在静态层禁掉，但 <img src="https://x/?d=秘密">、style={{backgroundImage:'url(https://…)'}}、
 // <video poster>、Tailwind 任意值 bg-[url(https://…)] 都是"渲染即外发"——卡片读到的记忆/任务素材可被带出去。
 // 页面级 CSP 不能收紧 img-src（信息流要显示外站新闻配图），所以在元素层收口：URL 类属性与样式里的 url()
-// 只许 #片段 与 data:image/*（本地、不发请求）；其余一律拒（渲染失败 = fail-closed，走旧卡兜底）。
+// 只许 #片段 与 data:image/*（本地、不发请求）；其余一律拒（渲染失败 = fail-closed，走旧卡降级路径）。
 export const URL_PROPS = Object.freeze(['src', 'srcset', 'imagesrcset', 'poster', 'href', 'xlinkhref', 'xlink:href', 'action',
   'formaction', 'data', 'background', 'ping', 'cite', 'longdesc', 'lowsrc', 'dynsrc', 'codebase', 'manifest', 'profile',
   'archive', 'classid', 'usemap', 'icon']);
@@ -38,7 +38,7 @@ const SAFE_URL = /^\s*(?:#|data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml)[
 // 逗号分隔符可能贴在 token 尾部（"1x," / "data:...,"），先剥尾逗号；data: URL 内的逗号在 token 内部，不剥中间。
 const SRCSET_PROPS = new Set(['srcset', 'imagesrcset']);
 const SRCSET_DESCRIPTOR = /^\d+(?:\.\d+)?[wx]$/;
-/** srcset 值里是否含任何可外发候选。true = 拒（渲染失败，宿主走旧卡兜底）。 */
+/** srcset 值里是否含任何可外发候选。true = 拒（渲染失败，宿主走旧卡降级路径）。 */
 export function unsafeSrcset(text) {
   for (const raw of String(text).split(/[\t\n\f\r ]+/)) {
     if (!raw) continue;
@@ -212,7 +212,7 @@ export function scrubNode(node) {
   return n;
 }
 
-/** 在卡片 Shadow 根上挂 DOM 兜底；onHit(count) 用于上报。返回 disconnect。 */
+/** 在卡片 Shadow 根上挂 DOM 降级路径；onHit(count) 用于上报。返回 disconnect。 */
 export function watchShadow(root, onHit) {
   if (typeof MutationObserver !== 'function') return () => {};
   const mo = new MutationObserver((records) => {

@@ -30,7 +30,7 @@
 //              （另有 createZip 别名 / default 导出，本文件按序探测）
 //   ooxml.js -> officeRootRelsXML(target) / corePropsXML(title) /
 //               appPropsXML(application) / escapeXMLText(text)
-//              （任一缺失时本文件用等价内联实现兜底，保证接口变化不破坏渲染）
+//              （任一缺失时本文件用等价内联实现降级路径，保证接口变化不破坏渲染；TODO 2026-12-11, owner: 文档线——ooxml 稳定后删副本）
 // ============================================================================
 import * as ooxml from './ooxml.js';
 import * as zip from './zip.js';
@@ -500,7 +500,7 @@ export function escapeXmlText(text) {
 const countChars = (text) => Array.from(String(text == null ? '' : text)).length;
 
 // ---------------------------------------------------------------------------
-// 包级关系 / 核心属性：优先复用 ooxml.js 的导出，缺失时用等价内联实现兜底
+// 包级关系 / 核心属性：优先复用 ooxml.js 的导出，缺失时用等价内联实现降级路径（同文件头 TODO）
 // ---------------------------------------------------------------------------
 function officeRootRels(target) {
   const fn = ooxml && (ooxml.officeRootRelsXML || ooxml.officeRootRels);

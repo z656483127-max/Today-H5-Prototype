@@ -120,7 +120,7 @@ export async function resolveCardReference(actor,text,stateHeader){
   }
 }
 // ③ 卡片动作提交时校验 taskVersion（可选携带）：非法 → 400；权威版本缺失 → 409 unavailable；
-// 与权威不一致（旧版本卡片）→ 409 过期。不携带保持兼容（旧前端仍可用，回执侧另有 revision 兜底）。
+// 与权威不一致（旧版本卡片）→ 409 过期。不携带保持兼容（旧前端仍可用，回执侧另有 revision 降级校验）。兼容旧前端，TODO 2026-12-11, owner: 前端线——旧前端下线后移除。
 function validateSubmittedTaskVersion(task,input){
   if(input?.taskVersion===undefined)return null;
   if(!Number.isInteger(input.taskVersion)||input.taskVersion<1)return fail(400,'card.invalid_task_version','任务版本无效，请刷新后核对');

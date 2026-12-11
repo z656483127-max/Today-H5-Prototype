@@ -1,5 +1,5 @@
 // TCK 安全闸门（服务端，编译前）：TCK 宿主不隔离 JS（Shadow DOM 只隔离样式），而卡片代码由第三方模型生成，
-// 所以在打包前做静态审查，不过即拒（调用方走旧 JSON 卡兜底）。这是纵深防御的一层，不是沙箱。
+// 所以在打包前做静态审查，不过即拒（调用方走旧 JSON 卡降级路径）。这是纵深防御的一层，不是沙箱。
 // 输入：卡片 TSX 源码；内部用 esbuild 把 TSX 转为 JS，再用 acorn 解析 AST。
 // 规则：
 //   1) import 只许 react / react/jsx-runtime / @tomorrow/tck / lucide-react；禁动态 import()、禁 require
@@ -55,7 +55,7 @@ const KEY_GUARD_LIST = [...new Set([...FORBIDDEN_MEMBERS, ...HTML_SINKS])];
 // 运行时键闸（cc 2026-12-06，DSH 审计 ①）：静态审查只认得字面量键，挡不住
 //   const {constructor:c}=f（解构别名）、f[k]（k 由 'constr'+'uctor' / join / fromCharCode 运行时拼出）。
 // 做法：所有"计算键"（a[expr]、{[expr]:v}、解构 {[expr]:v}、类计算成员）改写为 a[__tckKey(expr)]——
-// 键在运行时先强转一次再比对禁表，命中即抛错（卡片渲染失败 = fail-closed，宿主走兜底）。
+// 键在运行时先强转一次再比对禁表，命中即抛错（卡片渲染失败 = fail-closed，宿主走降级路径）。
 // 只改键表达式不改访问本身：读/写/调用（this 绑定）语义不变；__tck 前缀标识符一律禁用，防遮蔽。
 export const KEY_GUARD = '__tckKey';
 export function keyGuardPrelude() {

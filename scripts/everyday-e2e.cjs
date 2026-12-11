@@ -4,7 +4,7 @@
 // 每句期望：route = chat | plan；自动判：
 //   route   走错路（家常话进了任务草案 / 要办的事没进草案）
 //   fake    走聊天却声称已建/已取消（聊天里没有这些权限；判定复用服务端 unbackedActionClaim）
-//   corrected 服务端兜底补了更正（说明模型说了假话，系统提示没拦住——要看）
+//   corrected 服务端降级路径补了更正（说明模型说了假话，系统提示没拦住——要看）
 //   junk    任务草案的事项名就是原句（没拆出事项 = 不该建）
 //   remember 顺口自述被说成"记下了"（实际只是候选）
 const { chromium, devices } = require('playwright');
@@ -28,7 +28,7 @@ const CASES = [
 const REMEMBER = /(记下了|记住了|已记住|我记着|记着了)/;
 
 (async () => {
-  // 与服务端兜底同一判定（完成态说法，排除引用/否定/能力介绍/提议），避免脚本与系统口径不一
+  // 与服务端降级路径同一判定（完成态说法，排除引用/否定/能力介绍/提议），避免脚本与系统口径不一
   const { unbackedActionClaim } = await import('../server/tomorrow/chat/reply.js');
   const b = await chromium.launch();
   const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();

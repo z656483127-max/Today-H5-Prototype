@@ -5,7 +5,7 @@ import { judgeSpeakForSend } from './brakePolicy.js';
 // 现状边界（如实标注）：
 //   G8 deliveredToday：本模块拦截 + 计数（每日上限 5 条）✅
 //   G8 readToday：read 端点 + sw notificationclick 回写 ✅
-//   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO）
+//   G7 interrupted：只有读（打扰感计数），写入口与「打扰感高降频」拦截待语音打断/拒收接线（TODO 2026-12-11, owner: 推送线——需语音打断/拒收接线）
 //   P1 推送到期判据：dueAt 到期窗口任务进候选（duePushTargets，与 proactiveSpeak TRIGGER_DUE 同一窗口口径），
 //     到期候选优先；delivery_unconfirmed 预占由 pushService 超时释放（30 分钟/当日重试一次）。
 //   P1-b 刚点过「延后」不推：任务页「延后」写 disposition='deferred'，taskSalience 在 1 小时内判 phase='snoozed'

@@ -1,7 +1,7 @@
 // 任务执行者·工具箱（cc 2026-12-08，AGENT-ROLES §9）【L2：接 L1 联网能力与 L3 只读记忆】
 // 执行者只有三样只读工具 + 一个交卷：联网搜索、读网页、查这个人的记忆（只读）、finish（交结果）。
 // 没有任何写工具：不能建任务、不能对用户说话、不能改记忆——结果只交给主控，由主控决定怎么跟他说（「只有主控对用户说话」）。
-// 2026-12-10（cc 复审第七节 P0）：读网页改 fetchPage()——官方 Fetch 优先、自写直连兜底（见 capabilities/web-fetch/index.js）。
+// 2026-12-10（cc 复审第七节 P0）：读网页改 fetchPage()——官方 Fetch 优先、自写直连降级（见 capabilities/web-fetch/index.js）。
 import { deepseekSearch } from '../capabilities/search-paid/index.js';
 import { fetchPage } from '../capabilities/web-fetch/index.js';
 import { searchOwnerMemory } from '../memory/searchTool.js';
@@ -35,7 +35,7 @@ export const EXECUTOR_TOOLS = Object.freeze([
 export function defaultExecutorTools({ actor, env = process.env, fetchers = null, record = recordUsage } = {}) {
   return {
     web_search: ({ query }, { signal }) => deepseekSearch({ query, count: 8, env, actor, signal }),
-    // 读网页：官方 Fetch 优先、自写直连兜底；官方成功按次进 usageLedger（官方 5 元/1000 次成功请求，失败不计费）。
+    // 读网页：官方 Fetch 优先、自写直连降级；官方成功按次进 usageLedger（官方 5 元/1000 次成功请求，失败不计费）。
     // 计费放这一层（L2）而不是能力层（L1 不写账本）；记账失败不影响读网页。
     web_fetch: async ({ url }, { signal }) => {
       const out = await fetchPage({

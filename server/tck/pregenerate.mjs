@@ -9,10 +9,10 @@
 //      进程错过窗口后仍可补跑；dayKey 幂等键保证同一天至多尝试一次）；
 //   3) 复用生成主流程（同一路径，零旁路）：collectFacts（信息源采集，与 HTTP generate 路由同一采集）
 //      → generateTckCards（已完成主流程：AI 选题 cardTopics → 写卡 tckCard → 闸门 → 打包 →
-//      带错重写 → 模板兜底；事实核对/闸门/审批全部走该主流程）→ 卡片包存储 save（与接口同一存储，
+//      带错重写 → 模板降级路径；事实核对/闸门/审批全部走该主流程）→ 卡片包存储 save（与接口同一存储，
 //      today 清单直接可见，配额 TCK_DAILY_LIMIT 同口径计次）；
 //   4) 幂等与失败记录：调度状态落 tck-pregenerate.json（文件锁内认领 dayKey），同一天同 actor
-//      只认领一次（成功/失败都占用当天——失败不重试，避免全天每 60s 重复打模型；用户可手动生成兜底），
+//      只认领一次（成功/失败都占用当天——失败不重试，避免全天每 60s 重复打模型；用户可手动生成作为降级），
 //      每次尝试都记 runs（含 sourceRuns）；失败不阻塞其它 actor 与整条 tick（不抛、计 failed）。
 import fs from 'node:fs';
 import path from 'node:path';

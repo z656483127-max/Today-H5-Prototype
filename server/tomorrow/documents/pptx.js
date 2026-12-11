@@ -466,7 +466,7 @@ function decodeImageDataURI(uri) {
   if (mime === 'image/png') ext = 'png';
   else if (mime === 'image/jpeg' || mime === 'image/jpg') ext = 'jpeg';
   else throw new Error('图片必须是 data:image/png 或 data:image/jpeg');
-  // Node 的 base64 解码对非法字符宽容，靠签名校验兜底。
+  // Node 的 base64 解码对非法字符宽容，靠签名校验降级兜住（TODO 2026-12-11, owner: 文档线——补非法 base64 用例）。
   const data = Buffer.from(trimmed.slice(comma + 1).replace(/\s+/g, ''), 'base64');
   if (ext === 'png' && !hasPngSignature(data)) throw new Error('图片内容不是有效的 PNG');
   if (ext === 'jpeg' && !hasJpegSignature(data)) throw new Error('图片内容不是有效的 JPEG');

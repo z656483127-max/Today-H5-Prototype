@@ -1,6 +1,6 @@
 // cardTopics.js —— 明天页卡选题（判断层 L2）。用户裁决 2026-12-06：选题由 AI 决定。
 // 落位沿用 brakePolicy.judgeSpeakWorth 先例：① 规则硬闸（模型不可推翻）→ ② AI 选题（经 judge/modelAccess）
-// → ③ 校验（引用的素材必须真实存在且属于本人）→ ④ 兜底（模型不可用/失败/全不合格 → 规则结果）→ ⑤ 留痕 basis=model|rule。
+// → ③ 校验（引用的素材必须真实存在且属于本人）→ ④ 降级路径（模型不可用/失败/全不合格 → 规则结果）→ ⑤ 留痕 basis=model|rule。
 // decide.js（feed 排序主链）保持零模型调用，本模块不被 decide.js 引用。
 // 输入：facts（信息源接口 Fact[]：{id, source, kind, text, occurredAt, ref}）+ feedItems（feed 读模型条目，含 decision/suppressed）。
 // 输出：{ ok:true, topics:[{ id, title, why, factIds, kind, basis, theme?, pinned?, taskId? }], basis, model:{ok,code?} }，最多 MAX_TOPICS 个，可为空。
@@ -57,7 +57,7 @@ export function gateInputs({ facts = [], feedItems = [], taboos = [], avoid = []
 }
 
 /**
- * ④ 规则兜底：判断层已放行的条目按原顺序取前 N 个；一条都没有时用用户自己说过的话补（最新在前）。
+ * ④ 规则降级路径：判断层已放行的条目按原顺序取前 N 个；一条都没有时用用户自己说过的话补（最新在前）。
  * 补位只取用户原话 / 记忆 / 提问答复（不取助手回复、不取任务素材——任务已在上面），且跳过今天已提醒过的素材：
  * 模型不可用时（未开真模型 / 超时 / 出错）页面也有卡，而不是 422 空白。
  */
@@ -193,7 +193,7 @@ function parseJson(content) {
  */
 export async function selectCardTopics({ facts = [], feedItems = [], taboos = [], avoid = [], pins = [], recent = [], tastes = null, slot = null, nowText, llm, dispatchFor = null, signal, deadlineAt = null } = {}) {
   const gated = gateInputs({ facts, feedItems, taboos, avoid });
-  // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由兜底路径进卡
+  // 返回过闸后的素材（gatedFacts），写卡只能用它——禁忌/反馈屏蔽的素材不会经由降级路径进卡
   const fallback = (code) => ({ ok: true, basis: 'rule', topics: ruleTopics(gated.feedItems, gated.facts, { recent }), gatedFacts: gated.facts, model: { ok: false, code } });
   if (!gated.facts.length && !gated.feedItems.length) return { ok: true, basis: 'rule', topics: [], gatedFacts: [], model: { ok: false, code: 'no_input' } };
   if (deadlineAt && Date.now() >= deadlineAt) return fallback('deadline'); // 软截止：过点不再发起模型调用
@@ -208,7 +208,7 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
     // live 11 次生成 10 次因此退回规则（view-data/tck/index.json runs）。选题是"从已给素材里挑几件、按 JSON
     // 契约输出"的抽取任务，不需要长链推理：关思考后实测 260 completion tokens / 约 1.2s 返回合法 JSON。
     // 若以后要恢复思考，必须同时把 maxTokens 提到 thinking+JSON 的总预算（4096 实测约 13s、reasoning 2810），
-    // 否则同一截断会把 AI 选题重新打回规则兜底——contract 由 card-topics-json-budget.test.mjs 锁住。
+    // 否则同一截断会把 AI 选题重新打回规则降级——contract 由 card-topics-json-budget.test.mjs 锁住。
     res = await access.complete({
       messages: buildTopicPrompt({ facts: gated.facts, feedItems: gated.feedItems, nowText, avoid, taboos, pins, recent, tastes, slot }),
       json: true, temperature: 0.3, maxTokens: 1200, thinking: false, dispatch, signal,
@@ -221,7 +221,7 @@ export async function selectCardTopics({ facts = [], feedItems = [], taboos = []
   const v = validateTopics(parsed, { ...gated, pinned: pins.length > 0, recent, today: (/^\d{4}-\d{2}-\d{2}/.exec(String(nowText || '')) || [null])[0] });
   // 禁忌复核（模型可能换说法绕开字面过滤；题目字面命中禁忌一律丢弃）
   v.topics = v.topics.filter((t) => { const hit = hitsTaboo(t.title + ' ' + (t.why || '') + ' ' + (t.theme || '') + ' ' + (t.thesis || ''), taboos); if (hit) v.dropped.push({ title: t.title, reason: 'taboo' }); return !hit; });
-  // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才兜底。
+  // 模型明确返回空 = "今天不说"，尊重模型（不退回规则）；全部不合格才走降级路径。
   // 只因"重复（无新素材）"被丢 = 今天没新东西可说，同样尊重（不拿规则题目顶上）
   if (!v.topics.length && v.dropped.some((d) => d.reason !== 'repeat')) return { ...fallback('model_all_invalid'), dropped: v.dropped };
   return { ok: true, basis: 'model', topics: v.topics, dropped: v.dropped, gatedFacts: gated.facts, model: { ok: true } };

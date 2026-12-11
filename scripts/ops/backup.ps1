@@ -40,7 +40,7 @@ $ErrorActionPreference = 'Continue'
 $REPO = 'C:\Users\Administrator\Desktop\Today-H5-Prototype'
 $SecretsDir = Join-Path $OutDir 'secrets'
 
-# node / sqlite-checkpoint 位置（部署目录优先，仓库兜底）
+# node / sqlite-checkpoint 位置（部署目录优先，仓库路径降级）
 $NODE = 'D:\node.exe'
 if (-not (Test-Path $NODE)) {
   $nodeCmd = Get-Command node -ErrorAction SilentlyContinue

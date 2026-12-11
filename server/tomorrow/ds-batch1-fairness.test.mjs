@@ -3,7 +3,7 @@
 //   1) judge4 只输出 keep/reform/defer/drop 四态 + 三档 item.imp，没有 important/not_important 二值重要度；
 //   2) proactiveScheduler 只有固定顺序（buildProactiveSnapshot 按输入顺序进 pushQueue），
 //      没有 selectionStrategy，更没有 aging 公平 —— 低分老任务会被高分新任务永远压住。
-// 接线后（Codex）本文件应全绿。纯函数用例，不需要临时数据目录 / actor 隔离 / SQLite 迁移（同 proactiveScheduler.test.mjs）。
+// 本文件全绿（接线已完成）。纯函数用例，不需要临时数据目录 / actor 隔离 / SQLite 迁移（同 proactiveScheduler.test.mjs）。
 // 依据（Today 客户端决策痕迹 schema 字节直证，见 target/AUDIT-4确定性终审-v1.md E3/E4、chunk 1c2kt779c_qjf.js）：
 //   selectionStrategy: enum(["none","model_priority","aged_fairness"])
 //   assessments[].verdict: enum(["important","not_important"])

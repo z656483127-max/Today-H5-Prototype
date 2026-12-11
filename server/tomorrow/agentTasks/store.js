@@ -43,7 +43,7 @@ export const AGENT_TASK_KINDS = Object.freeze(['generic', 'research']);
 // 状态（cc 12-09 对齐 Today 任务八态里的 planning / pending_user_answer）：
 //   queued 排队 → planning 想怎么做（第一步）→ running 在做 ⇄ pending_user_answer 停下来等他回答 → succeeded / failed / cancelled
 export const AGENT_TASK_STATUSES = Object.freeze(['queued', 'planning', 'running', 'pending_user_answer', 'succeeded', 'failed', 'cancelled']);
-export const RUNNING_STATUSES = Object.freeze(['queued', 'planning', 'running']); // 在执行（占车道；断点兜底按 25 分钟判）
+export const RUNNING_STATUSES = Object.freeze(['queued', 'planning', 'running']); // 在执行（占车道；断点降级按 25 分钟判）
 export const WAITING_STATUSES = Object.freeze(['pending_user_answer']); // 停着等他（不占车道；3 天没回答才收）
 export const ACTIVE_STATUSES = Object.freeze([...RUNNING_STATUSES, ...WAITING_STATUSES]); // 没结束（可补充/可停/计入同时在办上限）
 export const MAX_TASKS_PER_ACTOR = 50;
@@ -262,7 +262,7 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
         return { ok: true };
       });
     },
-    // 断点兜底：在跑/排队却很久没动静（超过 staleMs，默认 25 分钟 > 作业超时 10 分钟）的任务 = 进程重启或崩溃丢了，
+    // 断点降级路径：在跑/排队却很久没动静（超过 staleMs，默认 25 分钟 > 作业超时 10 分钟）的任务 = 进程重启或崩溃丢了，
     // 标失败「中断」，不自动重跑（避免重复花钱/重复结论）。按时间判而不是按进程判：多进程共用数据目录时不误杀别的进程在跑的任务。
     // 停着等他回答的：3 天没回答就收（失败「没等到回答」），同样不自动重跑。
     failStale({ actor = null, staleMs = 25 * 60 * 1000, waitMs = 3 * 86400e3, nowMs = Date.now(), reason = '任务中途中断了（服务重启），可以让我重新派一次' } = {}) {
