@@ -2,7 +2,7 @@
 // 只编排、不复制业务规则：生成仍走 generateTodayTckCards（auto=true → 尊重简报暂停 423；每日上限 429；同人互斥 409）。
 // 对象：近 3 天真正打开过今天页 / 页面触发过生成的 owner（预生成自己的留痕不算活跃）；新用户仍由页面首次打开时现生成。
 // 幂等：该 owner 当天同一批（slot）已有运行留痕 → 跳过（进程重启也不重复；失败/无题同样算"跑过"，不每分钟重试烧模型）；
-// 留痕写盘失败时由进程内集合兜底。
+// 留痕写盘失败时由进程内集合降级承载。
 // 逐人串行：一次只占一路模型调用；单 tick 有人数上限，余下的人下一分钟继续。
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { generateTodayTckCards, slotOf } from './tckCards.js';
@@ -12,7 +12,7 @@ import { runJob } from '../kernel/scheduler.js';
 
 export const DEFAULT_PREGEN_HOURS = Object.freeze({ morning: 7, evening: 17 });
 export const PREGEN_MAX_PER_TICK = 5;
-// 进程内兜底（owner|day|slot）：留痕写盘失败时也不在同一窗口里每分钟重跑模型
+// 进程内降级路径（owner|day|slot）：留痕写盘失败时也不在同一窗口里每分钟重跑模型
 const attempted = (globalThis.__tckPregenAttempted ??= new Set());
 
 export function tckPregenEnabled(env = process.env) {

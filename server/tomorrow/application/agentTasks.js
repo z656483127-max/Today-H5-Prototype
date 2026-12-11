@@ -4,7 +4,7 @@
 //   · 并发：每人同时在跑/排队最多 3 个（存储层判），内核车道 task 每人并行 2 个、全局 3 个；单个最长 10 分钟；
 //   · 停止：只有他明确说停才停（主控工具 agent_task_stop / 页面 POST stop）；排队中的直接取消，在跑的发中止信号；
 //   · 回报：结果由这里按模板写回原对话（确定性文字，不再调模型）——执行者自己不对用户说话；停止的不回报（主控当场已说）；
-//   · 断点兜底：长时间没动静的在跑任务（进程重启丢了）在下一次列表/新建时标「中断」并回报，不自动重跑。
+//   · 断点降级路径：长时间没动静的在跑任务（进程重启丢了）在下一次列表/新建时标「中断」并回报，不自动重跑。
 import { runJob } from '../kernel/scheduler.js';
 import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, trimCheckpoint } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
@@ -180,7 +180,7 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       sweep(actor);
       return store.list({ actor, limit });
     },
-    // 只读列表（AG-03，2026-12-09）：读路径不写——不跑断点兜底 sweep，因而不会改 agent-tasks.json、
+    // 只读列表（AG-03，2026-12-09）：读路径不写——不跑断点降级 sweep，因而不会改 agent-tasks.json、
     // 也不会给用户发「任务中断」消息。影子/导出/主控上下文这类「读输入」必须走这里；
     // 交互列表（页面 GET / 主控工具 / 派活前）仍走 list，保留既有中断补投。
     listReadOnly({ actor, limit = 10 } = {}) {
@@ -232,7 +232,7 @@ export function agentTaskBudgetSnapshot({ actor, env = process.env } = {}) {
 }
 
 // 主控上下文用：在跑的 + 最近 24 小时结束的（简短）
-// 只读（AG-03，2026-12-09）：走 listReadOnly，不触发断点兜底 sweep——读输入不得写 agent-tasks.json / 发中断消息。
+// 只读（AG-03，2026-12-09）：走 listReadOnly，不触发断点降级 sweep——读输入不得写 agent-tasks.json / 发中断消息。
 export function agentTaskContextText(actor, { service = agentTaskService(), nowMs = Date.now() } = {}) {
   if (!service.enabled()) return '';
   const list = typeof service.listReadOnly === 'function'

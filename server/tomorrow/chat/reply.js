@@ -130,7 +130,7 @@ function chatViolation(block) {
   };
 }
 
-// 纯函数：整段文本扫一遍，命中块全部摘除。空/非字符串输入 ok:true（空输出由上层既有空回复门禁兜底）。
+// 纯函数：整段文本扫一遍，命中块全部摘除。空/非字符串输入 ok:true（空输出由上层既有空回复门禁拦下，属降级路径）。
 export function guardChatText(text) {
   const src = typeof text === 'string' ? text : '';
   const violations = [];
@@ -385,7 +385,7 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
   for (const call of calls) {
     const name = call.function?.name;
     // 回填坐标：工具结果必须按模型给的工具调用 id 一一对应（role:'tool' + tool_call_id）。
-    // 模型漏发 id 时用序号兜底（'tool-0'…），保证回填消息仍然成对、不静默丢弃。
+    // 模型漏发 id 时用序号降级补位（'tool-0'…），保证回填消息仍然成对、不静默丢弃。
     const callId = typeof call.id === 'string' && call.id ? call.id : 'tool-' + notes.length;
     let args = {};
     try { args = JSON.parse(call.function?.arguments || '{}'); } catch {}
@@ -427,7 +427,7 @@ async function runTools(calls, emit, toolContext = null, handoff = null) {
 // ── 工具回填多轮循环（第二批 ④：max_turns + 工具回填 + warn/hard 护栏）────────────────────────
 // 参考：OpenAI Agents SDK 循环 = 3 规则 + 1 计数器（docs/research/oss-20261205/arch-openai-agents-sdk.md §9.1）：
 //   (a) 有正文且无 tool call → 终；(b) handoff → 换 agent（本批不做）；(c) 有 tool call → 执行、回填、再决策。
-//   计数器 max_turns：每执行一轮工具算一轮，超限受控兜底（本实现 = 护栏硬停，不再调模型）。
+//   计数器 max_turns：每执行一轮工具算一轮，超限走受控降级路径（本实现 = 护栏硬停，不再调模型）。
 // hermes 护栏口径（arch-hermes.md §14.1 + xverify-hermes.md §3.3）：warn（记录，继续）+ hard（硬停）。
 //   关键修正：hermes-go hard_stop_enabled 默认 false（fail-open）；本实现硬停默认开（fail-closed），
 //   且 max_turns 机械封顶不可关闭——不存在"无限循环"配置。
@@ -552,7 +552,7 @@ function fitLoopDecision(messages) {
   return { ok: true, messages: fit.trimmed };
 }
 
-// 硬停兜底文案（规则模式，不调模型）：如实说清做了几步 + 明确下一步怎么续。
+// 硬停降级路径文案（规则模式，不调模型）：如实说清做了几步 + 明确下一步怎么续。
 function loopHardStopText(notes) {
   const done = [...new Set((Array.isArray(notes) ? notes : []).map((n) => n && n.name).filter(Boolean))];
   const doneText = done.length
@@ -628,7 +628,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
      输入框判聊天、聊天层却又按任务引导/开工具）。 */
   const taskRouted = intent?.intent === 'task';
   /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
-     前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本兜底。显式任务指令不问。 */
+     前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本降级。显式任务指令不问。 */
   let asks = [];
   if (!taskRouted) {
     try {
@@ -817,7 +817,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       }
     }
   }
-  // 演示/规则模式（非真实模型）兜底：官方 file_id 读不了，仍把本地解析出的正文贴上（旧行为，不被新链路吞掉）。
+  // 演示/规则模式（非真实模型）降级路径：官方 file_id 读不了，仍把本地解析出的正文贴上（旧行为，不被新链路吞掉）。
   if (docsFallback && model.requestMode !== 'real' && Array.isArray(history)) {
     for (let i = history.length - 1; i >= 0; i--) {
       const m = history[i];
@@ -938,7 +938,7 @@ export function emitSuiteToolEvents(suite, emit) {
     } catch { /* 观察事件失败不阻断生成 */ }
   }
 }
-// citations 事件载荷：只发前端展示需要的字段（URL 限 http/https、标题兜底域名）。
+// citations 事件载荷：只发前端展示需要的字段（URL 限 http/https、标题降级为域名）。
 export function suiteCitationsPayload(citations) {
   const out = [];
   const seen = new Set();
@@ -987,7 +987,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     try { emit('intent.route', { ...reply.intent }); } catch { /* 观察事件失败不阻断生成 */ }
   }
   /* G7 单点出口（12/16）：generateReply 的 4 个输出分支——①规则回执/澄清 ②原生流 ③工具跟进流
-     ④裁决正文分片/兜底流——一律经 deliver() 发射 message.delta：每片先过 G7 输出守卫
+     ④裁决正文分片/降级流——一律经 deliver() 发射 message.delta：每片先过 G7 输出守卫
      （敏感词/格式摘除），已过滤文本才累计进 finalText（保存正文 === 用户所见正文）。
      deliverClose() 在成功返回前冲刷守卫暂留尾巴，并仅在发生过滤时发 chat.guard 观察事件；
      干净回复事件序列与返回形状零变化（不加事件、不加字段）。 */
@@ -1069,7 +1069,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     }
     const lastUser = Array.isArray(reply.messages) ? [...reply.messages].reverse().find((m) => m && m.role === 'user') : null;
     const lastUserText = messageText(lastUser && lastUser.content);
-    // 直写开着时「记下了」由本轮后台直写兜底、以消息下的「记忆已更新」为准，不再补「先算候选」的更正（那句话本身就不对了）
+    // 直写开着时「记下了」由本轮后台直写降级承载、以消息下的「记忆已更新」为准，不再补「先算候选」的更正（那句话本身就不对了）
     const memClaim = autoCommitEnabled() ? null : unbackedMemoryClaim(lastUserText, finalText, !!reply.remembered);
     if (memClaim) {
       deliver(UNBACKED_MEMORY_NOTE);
@@ -1266,7 +1266,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
      退出条件（与 OpenAI 3 规则对齐）：
        (a) 最新决策无 tool_calls → 走最终正文出口；
        (b) rounds 达到 max_turns 且最新决策仍有 tool_calls → 护栏硬停（默认开，fail-closed），
-           不再执行、不再调模型，兜底文案说出口；
+           不再执行、不再调模型，降级路径文案说出口；
        (c) 循环关闭（默认）→ 只执行一轮，其后走冻结的单次 follow-up 流（行为逐字不变）。 */
   const toolNotes = [];
   const handoffChain = [];
@@ -1372,7 +1372,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   if (loop.enabled && Array.isArray(latest.toolCalls) && latest.toolCalls.length > 0) {
     /* ② max_turns 上限 + ③ 护栏 hard（默认开，fail-closed）：达到轮数上限且模型仍要工具 →
-       拒绝执行、拒绝再调模型，loop.hard_stop 事件透出 + 规则兜底文案说出口。
+       拒绝执行、拒绝再调模型，loop.hard_stop 事件透出 + 规则降级文案说出口。
        TOMORROW_CHAT_LOOP_HARD_STOP='0' 只把事件降级为 loop.warn（downgraded:true）——
        机械封顶仍然生效，不存在 fail-open 配置。 */
     hardStop = {
@@ -1388,7 +1388,7 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
   }
   const finalContent = () => [...visibleChunks({ pending: '', close: null }, latest.content || '', true)].join('');
   if (hardStop) {
-    /* 硬停出口：最后一次决策有可见正文 → 正文说出口；空正文 → 规则兜底文案（不再调模型）。 */
+    /* 硬停出口：最后一次决策有可见正文 → 正文说出口；空正文 → 规则降级路径文案（不再调模型）。 */
     const clean = finalContent();
     if (clean.trim()) {
       if (!(await deliverTextChunks(clean))) return { cancelled: true };

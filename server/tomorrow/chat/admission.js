@@ -26,7 +26,7 @@ import { flagEnabled } from '../contracts/flagRollout.js';
 // ---- 记忆抽取结构化输出（2026-12-05 · DeepSeek 全家桶接入第一批）----
 // 契约：deepseek-chat + output_schema 结构化。lib/llm 真路径发 response_format=json_object 并把 schema
 // 拼进首条 system（官方未文档化顶层 output_schema 字段，本客户端不发明 wire 字段）；本端口对解析结果做
-// 本地形状校验兜底——extractFacts 结果始终是稳定 JSON（{memories:[...]}），模型偏离形状 → 显式 bad_shape
+// 本地形状校验降级路径——extractFacts 结果始终是稳定 JSON（{memories:[...]}），模型偏离形状 → 显式 bad_shape
 // （fail closed），由 extractFacts 既有逻辑回落规则模板并如实标注。模型档不在此覆盖：lib/llm 默认 chat 档。
 export const MEMORY_OUTPUT_SCHEMA = Object.freeze({
   name: 'memory_extraction',
@@ -80,7 +80,7 @@ export function createStructuredExtractRequest({ transport = complete, schema = 
       return { ok: false, code: 'bad_json', message: '模型输出不是合法 JSON' };
     }
     if (!isExtraction) return { ok: true, value };
-    // 本地形状校验兜底（output_schema 客户端契约）：偏离即显式失败，不静默、不伪装成功。
+    // 本地形状校验降级路径（output_schema 客户端契约）：偏离即显式失败，不静默、不伪装成功。
     if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.memories)) {
       return { ok: false, code: 'bad_shape', message: '模型输出缺少候选清单（memories）' };
     }
@@ -149,7 +149,7 @@ export async function reconcileStatement({ actor, text, at = Date.now(), signal,
   const facts = replaceableFacts(listed.ok ? listed.items : [], at).filter((f) => !said.includes(String(f.text).replace(/\s+/g, '')));
   if (!facts.length) return { ok: true, superseded: [] };
   const reply = await transport({ messages: outdatedPrompt(facts, text), json: true, temperature: 0, signal });
-  if (reply && reply.mocked) return { ok: true, superseded: [], skipped: 'model_not_enabled' }; // 没开真模型：不对账（规则槽照旧兜底）
+  if (reply && reply.mocked) return { ok: true, superseded: [], skipped: 'model_not_enabled' }; // 没开真模型：不对账（规则槽照旧降级）
   if (!reply || reply.ok === false) return { ok: false, code: reply?.code || 'model_unavailable' };
   let value; try { value = JSON.parse(reply.content || '{}'); } catch { return { ok: false, code: 'bad_json' }; }
   const items = parseOutdated(value, facts, { max: outdatedMaxOf(env) });
@@ -239,7 +239,7 @@ export async function maintainMemory({ actor, text, conversationId, at = Date.no
   }
   const out = { ok: true, calls: 0, superseded: [], glossed: false, backfilled: 0, labeled: 0, restored: [], related: 0, merged: 0 };
   // L2 关系时效：跳槽/离职信号 → 旧「同事」边转 ended（前同事）。与模型是否抽到关系无关——
-  // 「我跳槽到网易了」本身不提人名，但仍要写旧同事关系的失效（这条是模型维护入口的兜底，规则入口见 extractStore）。
+  // 「我跳槽到网易了」本身不提人名，但仍要写旧同事关系的失效（这条是模型维护入口的降级路径，规则入口见 extractStore）。
   // 不跟 TOMORROW_RELATION_EXTRACT 同闸是有意的：失效只让旧数据更准（开关开过时写下的同事边，关掉后也该能转前同事），
   // 见 relation-temporal.test「跳槽句即使不调模型也写旧同事边失效」（cc 12-09 复核时误加过闸，被该测试拦下后撤回）。
   if (jobChangeSignal(text)) {

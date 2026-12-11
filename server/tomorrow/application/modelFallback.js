@@ -6,7 +6,7 @@
 //   ② 用量账（usageLedger，L3）：追加一条带 fallback 归因的 chat 事件（from/to/role/reason）。
 //      **不重复计 token/费用**：这一轮真正成功的备用型号回执仍由 chat/turn.js 的 onUsage 按原口径记一次；
 //      这里只补「发生了降级」的归因（0 token、0 元），避免同一批 token 被记两遍。
-// 记账失败一律吞掉：降级是可用性兜底，不能因为账本写不进去把回复弄丢。
+// 记账失败一律吞掉：降级是可用性保障路径，不能因为账本写不进去把回复弄丢。
 import { createRunLedger } from '../runtime/runLedger.js';
 import { recordUsage } from '../usageLedger.js';
 

@@ -1,6 +1,6 @@
 // TCK 宿主（浏览器 ESM，构建后为 /tck/host.mjs，自带 React 与运行时）。
 // 职责：解包 .tckb → 校验（format==2 / abi v1 / integrity SHA-384 清单制）→ 注册 React 与运行时单例 →
-//       Shadow DOM 挂载（data-theme / data-tck-pointer 挂在宿主元素上，样式经 :host([..]) 生效）→ 动作转发 → 失败兜底。
+//       Shadow DOM 挂载（data-theme / data-tck-pointer 挂在宿主元素上，样式经 :host([..]) 生效）→ 动作转发 → 失败降级路径。
 // 注意：TCK 不是沙箱——Shadow DOM 只隔离样式；生成代码的安全由服务端安全闸门保证。
 import React, { createElement, Component } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -148,7 +148,7 @@ export async function mountTck(el, opts = {}) {
   const root = el.shadowRoot ?? el.attachShadow({ mode: 'open' });
   root.replaceChildren();
   root.adoptedStyleSheets = [baselineSheet, sheet];
-  // DOM 兜底：伪造 React 元素绕开元素工厂时，on*/javascript:/禁用标签一出现即清（React 本身不写 on* 属性）
+  // DOM 降级路径：伪造 React 元素绕开元素工厂时，on*/javascript:/禁用标签一出现即清（React 本身不写 on* 属性）
   try { el.__tckUnwatch?.(); } catch {}
   el.__tckUnwatch = watchShadow(root, (n) => opts.onError?.(Object.assign(new Error('tck: scrubbed ' + n + ' unsafe node(s)'), { code: 'tck.scrub' })));
   const coarse = globalThis.matchMedia?.('(pointer: coarse)').matches;

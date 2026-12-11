@@ -12,7 +12,7 @@
 //     supersededBy 取代这条边的新边 id；endedAt/endedReason、supersededAt、suppressedAt/suppressReason 留因
 //     createdAt / updatedAt 事务时间：首次写入 / 最近一次观察（与 validFrom 语义分开，G-06 不再拿 updatedAt 冒充起始时间）
 //     statusHistory 生命周期变更历史（≤10 条）
-//   向后兼容：旧边没有这些字段 = active / validTo=null / validFrom 未知（读时由 statusOf 兜底），不做数据迁移。
+//   向后兼容：旧边没有这些字段 = active / validTo=null / validFrom 未知（读时由 statusOf 降级），不做数据迁移。
 //   写入入口（四处都写失效，不止抽取时）：
 //     ① 抽取：模型抽取/规则抽取（upsert 里「唯一配偶称谓」冲突自动 supersede 旧边）
 //     ② 规则抽取：跳槽信号 → markFormerColleagues（旧同事边 ended，即前同事）
@@ -30,7 +30,7 @@ export const RELATION_KINDS = ['fact', 'intent', 'dynamic'];
 export const RELATION_DEPTHS = ['core', 'peripheral', 'stranger'];
 // KG-04 来源：model=模型抽取 / rule=规则版 / manual=关系页手建（用户编辑也算 manual）。
 export const RELATION_ORIGINS = ['model', 'rule', 'manual'];
-// L2 生命周期状态（旧边缺省 active，读时 statusOf 兜底 = 向后兼容）。
+// L2 生命周期状态（旧边缺省 active，读时 statusOf 降级 = 向后兼容）。
 export const RELATION_STATUS = ['active', 'superseded', 'ended', 'suppressed'];
 // 唯一配偶称谓：同一个「我」同时只应有一个现任；新关系建立时旧的同类边 supersede（换伴侣场景）。
 // 只收配偶类（不能收 女儿/孩子——那可以有很多个），泛称（同事/老板）永远不触发。
@@ -87,7 +87,7 @@ export function validEdgeInput(b) {
   return true;
 }
 
-/** 读时兜底：旧边/缺字段 = active（向后兼容，不做数据迁移）。 */
+/** 读时降级路径：旧边/缺字段 = active（向后兼容，不做数据迁移）。 */
 export function statusOf(edge) {
   const s = edge && edge.status;
   return RELATION_STATUS.includes(s) ? s : 'active';
@@ -399,7 +399,7 @@ export function createRelationStore({ filePath = process.env.TOMORROW_RELATIONS_
         entities.push(entity.name);
         for (const id of entity.edgeIds || []) ids.add(id);
       }
-      // 兜底：不在「我→人」并查集里的边（手建主题/地点、from 不是本人）只按自己的 to 精确命中。
+      // 降级路径：不在「我→人」并查集里的边（手建主题/地点、from 不是本人）只按自己的 to 精确命中。
       for (const edge of mine) {
         if (edge.to && body.includes(String(edge.to))) ids.add(edge.id);
       }

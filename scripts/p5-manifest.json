@@ -979,7 +979,7 @@
     "server/tomorrow/qa-context-injection.test.mjs": "fd92274872adcd3a5c3ae760b175921a9a0d528f5596e5c505c8bdd0c088a340",
     "server/tomorrow/qa-frozen-key.test.mjs": "ae24f49534487db77aa04f6ea2266bb79d6bee197ffbbe461eb9f952b4345439",
     "server/tomorrow/qa-multi-answer-injection.test.mjs": "98fe693a69f00b729fc6765935c310f449e5069a7f69d9f487749b308ea9c67a",
-    "server/tomorrow/quality/quality.test.mjs": "59a44b8d3c967c9fd7f20135e0adef18662373291648789e3a22f28a99227e7c",
+    "server/tomorrow/quality/quality.test.mjs": "8f91a009400b7f722ea48d5f486804e98e0a243298229b8379bc5e2130507a03",
     "server/tomorrow/read-model-regression.test.mjs": "b271e39eb3cbc6c8bbd93b76a456645b61afbbdb9fa375c530427642a75a32c6",
     "server/tomorrow/recover-takeover.test.mjs": "73912d446b3ea21a6b2e1b24780922fb65af9de50dd1173737e0c7e01bfe64c1",
     "server/tomorrow/relation-grow.test.mjs": "7eaa0bcc0d415bfc9f2adcd56f498ed8fcf8461ae55faef6fd6630661a7547ed",
@@ -1065,7 +1065,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4239,
+  "cases": 4240,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

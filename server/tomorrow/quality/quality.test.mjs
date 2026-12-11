@@ -15,7 +15,7 @@ import {
 import { measureChatOutput, chatCheckIds } from './chatOutput.js';
 import { measureCardOutput } from './cardOutput.js';
 import {
-  createQualityPrecheck, verifyRewrite, replayChatCases, safeRewrite, PRECHECK_EVENT,
+  createQualityPrecheck, verifyRewrite, replayChatCases, safeRewrite, PRECHECK_EVENT, rewriteWithTurn,
 } from './precheck.js';
 import {
   qualityV1Enabled, createQualityTurn, qualityEmit, decodeQualityStep, QUALITY_STEP_NAME,
@@ -412,4 +412,21 @@ test('F1 接线锁：application/chat.js 只在 runChat 的生成点接一次，
   const precheck = fs.readFileSync(new URL('./precheck.js', import.meta.url), 'utf8');
   assert.match(precheck, /qualityV1Enabled\(env\)/, '开关判定复用 turn.js 的同一个读口');
   assert.doesNotMatch(precheck, /import .* from '\.\.\/\.\.\/\.\.\/lib\//, '质量层不得直连 L1（五层约束）');
+});
+
+test('rewriteWithTurn：离线未传 signal 时补 AbortSignal（降级路径），重写请求不带工具', async () => {
+  let seen = null;
+  const turn = {
+    generate: async (rewriteReply, opts) => {
+      seen = { rewriteReply, opts };
+      opts.emit('message.delta', { delta: '改写后的正文' });
+      return { ok: true, text: '改写后的正文' };
+    },
+  };
+  const r = await rewriteWithTurn({ turn, draft: '原草稿' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.text, '改写后的正文');
+  assert.ok(seen.opts.signal instanceof AbortSignal, '未传 signal 时必须补 AbortSignal（离线/回放的降级路径）');
+  assert.equal(seen.rewriteReply.tools, undefined, '重写请求不得带工具（不产生副作用）');
+  assert.equal(seen.rewriteReply.messages.length, 4, '重写请求必须带 system/用户原话/草稿/更正提示');
 });
