@@ -318,7 +318,7 @@ supplemental(5, 'lib/tomorrowClient.js', 'lib/api.js', 'lib/cards.js', 'lib/card
   'lib/ui/onboarding-steps.js', 'lib/ui/settings-nav.js');
 supplemental('shared-contract', floor + 'feedbackId.js', floor + 'tabooTerms.js');
 supplemental('infrastructure', 'lib/atomicJson.js', 'lib/rateLimit.js', 'middleware.js', floor + 'restoreVerify.js',
-  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'runBuffer.js', 'storage/tomorrowDb.js', 'storage/parity.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js', 'loopScheduler.cjs', 'loopSchedulerState.cjs',
+  ...['actor.js', 'ownerRead.js', 'parseJsonObject.js', 'loopHeartbeat.js', 'loopWatch.cjs', 'runBuffer.js', 'storage/tomorrowDb.js', 'storage/parity.js', 'storage/collection.js', 'errorEnvelope.js', 'fileLock.js', 'authn/config.js', 'loopScheduler.cjs', 'loopSchedulerState.cjs',
     'authn/http.js', 'authn/index.js', 'authn/loginLimiter.js', 'authn/provision.mjs', 'dataPermissions.js'].map(name => floor + name));
 // 2026-12-06 TCK 今日卡生成主流程（⑩）：应用服务 application/tckCards（L4）→ 读取模型 readModels/tckGeneration（L3）
 // → 判断 judge/cardTopics + modelAccess（L2）；生成 generate/tckCard（L4，由应用服务注入选题与模型，不直连 L2）。

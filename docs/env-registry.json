@@ -1797,6 +1797,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_STORE_AGENT_TASKS",
+      "category": "feature-flag",
+      "default": "json",
+      "stage": "experiment",
+      "owner": "cc",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "E0 第 4 批后台任务（agent-tasks.json）后端：json（默认）| dual（双写，读 JSON 并与 SQLite 对账）| sqlite（只读写 tomorrow.sqlite；跨进程并发由事务保证）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_STORE_MESSAGES",
       "category": "feature-flag",
       "default": "json",

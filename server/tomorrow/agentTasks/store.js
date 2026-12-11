@@ -7,6 +7,37 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { persistStateAtomic } from '../../../lib/atomicJson.js';
 import { withFileLock } from '../fileLock.js';
+import { openTomorrowDb } from '../storage/tomorrowDb.js';
+import { createSqliteCollection } from '../storage/collection.js';
+import { noteRead, noteWrite, noteMismatch } from '../storage/parity.js';
+
+// E0 第 4 批（2026-12-11）：TOMORROW_STORE_AGENT_TASKS = json（默认，旧行为逐字不变）| dual（双写，读 JSON 并与 SQLite 对账）| sqlite
+export function agentTaskStoreMode(env = process.env) {
+  const v = String(env.TOMORROW_STORE_AGENT_TASKS || '').trim();
+  return v === 'dual' || v === 'sqlite' ? v : 'json';
+}
+function agentTasksDbPath(filePath, env = process.env) {
+  return env.TOMORROW_SQLITE_PATH || path.join(path.dirname(filePath), 'tomorrow.sqlite');
+}
+function agentTasksCollection(filePath, dbPath) {
+  return createSqliteCollection({ db: openTomorrowDb(dbPath || agentTasksDbPath(filePath)), table: 'tm_agent_tasks', keyOf: (t) => t.taskId, actorOf: (t) => t.actor });
+}
+/** 一次性导入 agent-tasks.json → SQLite（以 JSON 为准整份对齐，可重跑）；返回条数核对 */
+export function importAgentTasksToSqlite({ filePath = agentTasksPath(), dbPath = null } = {}) {
+  const cur = readState(filePath);
+  if (!cur.ok) return cur;
+  const col = agentTasksCollection(filePath, dbPath);
+  col.replaceAll(cur.state.tasks);
+  const n = col.read().length;
+  return { ok: n === cur.state.tasks.length, tasks: cur.state.tasks.length, sqlite: n };
+}
+/** 账号清除：删库里这个人的后台任务（库不存在 = 没东西可删） */
+export function purgeAgentTasksSqlite(actor, { filePath = agentTasksPath(), dbPath = null } = {}) {
+  const file = dbPath || agentTasksDbPath(filePath);
+  if (!fs.existsSync(file)) return { ok: true, removed: 0 };
+  try { const r = openTomorrowDb(file).prepare('DELETE FROM tm_agent_tasks WHERE actor = ?').run(actor); return { ok: true, removed: Number(r.changes) || 0 }; }
+  catch (e) { return fail('agent_tasks.storage_error', String(e && e.message)); }
+}
 
 export const AGENT_TASK_KINDS = Object.freeze(['generic', 'research']);
 // 状态（cc 12-09 对齐 Today 任务八态里的 planning / pending_user_answer）：
@@ -65,18 +96,49 @@ export function trimCheckpoint(messages, max = MAX_CHECKPOINT_CHARS) {
   return size > max ? null : msgs;
 }
 
-export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex') } = {}) {
-  const write = (fn) => {
+export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex'), mode = agentTaskStoreMode(), dbPath = null } = {}) {
+  const shouldSave = (out) => !(!out || out.ok === false || out.none);
+  const writeJson = (fn) => {
     try {
       return withFileLock(filePath, () => {
         const cur = readState(filePath);
         if (!cur.ok) return cur;
         const out = fn(cur.state);
-        if (!out || out.ok === false || out.none) return out;
+        if (!shouldSave(out)) return out;
         const saved = persistStateAtomic(filePath, cur.state);
         return saved.ok ? out : fail('agent_tasks.storage_error', '后台任务写入失败');
       }, { waitMs: 2000 });
     } catch (e) { return fail(e && e.code === 'EEXIST' ? 'agent_tasks.busy' : 'agent_tasks.storage_error', '后台任务存储暂时不可用'); }
+  };
+  let col = null;
+  if (mode !== 'json') { try { col = agentTasksCollection(filePath, dbPath); } catch { col = null; } }
+  const sqlMode = mode === 'sqlite' && col;
+  const writeSql = (fn) => {
+    try {
+      return col.update((holder) => {
+        const state = { version: 1, tasks: holder.items };
+        const out = fn(state);
+        holder.items = state.tasks; // 改写函数可能整体替换数组（裁旧任务）
+        return out;
+      }, { shouldSave });
+    } catch { return fail('agent_tasks.storage_error', '后台任务存储暂时不可用'); }
+  };
+  const write = sqlMode ? writeSql : (fn) => {
+    const out = writeJson(fn);
+    if (col && mode === 'dual' && shouldSave(out)) {
+      // 双写：JSON 是真相，写成功后把 SQLite 对齐到同一份（只写变了的行）
+      try { const cur = readState(filePath); if (cur.ok) { col.replaceAll(cur.state.tasks); noteWrite('agent_tasks'); } } catch (e) { noteMismatch('agent_tasks', 'write', 'sqlite 抛错：' + (e && e.message)); }
+    }
+    return out;
+  };
+  const read = () => {
+    if (sqlMode) { try { return { ok: true, state: { version: 1, tasks: col.read() } }; } catch { return fail('agent_tasks.storage_error', '后台任务存储不可读'); } }
+    const cur = readState(filePath);
+    if (cur.ok && col && mode === 'dual') {
+      try { noteRead('agent_tasks'); if (JSON.stringify(col.read()) !== JSON.stringify(cur.state.tasks)) noteMismatch('agent_tasks', 'read', filePath.slice(-40)); }
+      catch (e) { noteMismatch('agent_tasks', 'read', 'sqlite 抛错：' + (e && e.message)); }
+    }
+    return cur;
   };
   const own = (state, actor, taskId) => state.tasks.find((t) => t.actor === actor && t.taskId === taskId) || null;
 
@@ -107,14 +169,14 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
       });
     },
     get({ actor, taskId } = {}) {
-      const cur = readState(filePath);
+      const cur = read();
       if (!cur.ok) return cur;
       const t = own(cur.state, actor, taskId);
       return t ? { ok: true, task: publicTask(t) } : fail('agent_tasks.not_found', '没有这个后台任务');
     },
     // 最近的在前
     list({ actor, status = null, limit = 20 } = {}) {
-      const cur = readState(filePath);
+      const cur = read();
       if (!cur.ok) return cur;
       const items = cur.state.tasks.filter((t) => t.actor === actor && (!status || t.status === status)).slice(-Math.max(1, Math.min(50, limit))).reverse();
       return { ok: true, items: items.map(publicTask) };
@@ -175,7 +237,7 @@ export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => 
     },
     // 执行现场（内部，不对外）：停下来等回答时存的对话消息/已见网址/已问次数，接着做时读
     checkpoint({ actor, taskId } = {}) {
-      const cur = readState(filePath);
+      const cur = read();
       if (!cur.ok) return cur;
       const t = own(cur.state, actor, taskId);
       if (!t) return fail('agent_tasks.not_found', '没有这个后台任务');

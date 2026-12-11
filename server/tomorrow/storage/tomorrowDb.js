@@ -39,6 +39,16 @@ const SCHEMA = [
     );
     CREATE INDEX IF NOT EXISTS tm_usage_actor ON tm_usage(actor, id);
   ` },
+  // E0 第 4 批（2026-12-11）：后台任务（agent-tasks.json）。一行一个任务，body 存整条；seq = 在集合里的先后（JSON 数组下标）
+  { version: 3, sql: `
+    CREATE TABLE IF NOT EXISTS tm_agent_tasks (
+      task_id TEXT PRIMARY KEY,
+      actor TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      body TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS tm_agent_tasks_actor ON tm_agent_tasks(actor, seq);
+  ` },
 ];
 
 const KEY = Symbol.for('tomorrow.sqliteConnections');

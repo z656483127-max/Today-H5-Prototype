@@ -1508,8 +1508,8 @@
     "file": "server/tomorrow/agentTasks/store.js",
     "layer": 3,
     "responsibility": "后台任务存储：agent-tasks.json 按人建/列/补充/状态推进/步骤/回报标记/中断兜底",
-    "evidenceLine": 68,
-    "evidence": "export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex') } = {}) {"
+    "evidenceLine": 99,
+    "evidence": "export function createAgentTaskStore({ filePath = agentTasksPath(), now = () => new Date().toISOString(), id = () => 'at-' + randomBytes(6).toString('hex'), mode = agentTaskStoreMode(), dbPath = null } = {}) {"
   },
   {
     "file": "server/tomorrow/agentTasks/executor.js",
