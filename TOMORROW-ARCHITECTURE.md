@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 功能 | 对话和整理、版本化补问、确认与任务、Feed、记忆与偏好 | Chat 到任务成果已在 Muse 展示入口走通。Feed、反馈和记忆已有后端 HTTP 证据 |
 | 2 架构 | app/api/tomorrow → ownerRead → server/tomorrow → server/store；外部模型能力放 server/ports | API、服务、存储职责分开。SQLite 与单进程 JSON 通过确认事务回归 |
-| 3 展示 | public/tomorrow-muse.html、现有任务详情、语音输入与播放 | Muse 对话已接计划 API，原型其余区域仍按演示标记 |
+| 3 展示 | docs/archive/tomorrow-muse/tomorrow-muse.html（2026-12-11 归档，原 public/tomorrow-muse.html）、现有任务详情、语音输入与播放 | Muse 对话已接计划 API，原型其余区域仍按演示标记 |
 | 4 运行链 | 文本或 ASR → 判断 → 分类 → 冻结 Run → 确认后写任务 → Worker → Feed/TTS → 反馈 | 现有规则闭环可用。ASR/TTS 已留路由，供应商适配与实测待接 |
 | 5 判断核心 | rules、版本校验、确认门禁、feedbackDecision；真实 Planner 可经 plannerGateway 接入 | 规则负责最终校验与确认。模型输出只作为候选草案或回复 |
 

@@ -40,7 +40,7 @@ app.prepare().then(async () => {
     // 否则「退出登录后刷新」会直接拿到产品页（看起来像自动登录）。
     // cookie 存在性只是入口条件；有效性仍由 middleware/接口各自校验。
     const hasSessionCookie = /(?:^|;\s*)tomorrow_session=/.test(String(req.headers.cookie || ''));
-    if (hasSessionCookie && req.method === 'GET' && (reqPath === '/tomorrow.html' || reqPath === '/tomorrow-muse.html') && /gzip/.test(accept)) {
+    if (hasSessionCookie && req.method === 'GET' && reqPath === '/tomorrow.html' && /gzip/.test(accept)) {
       try {
         const file = pathMod.join(__dirname, 'public', reqPath.slice(1));
         if (!gzipCache.has(file)) {

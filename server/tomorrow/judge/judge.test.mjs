@@ -339,7 +339,7 @@ test('静态审计：judge/** 零模型依赖、零网络', () => {
   }
 });
 test('静态审计：概念样本 34 卡不进产品 UI', () => {
-  const ui = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
+  const ui = fs.readFileSync(path.join(ROOT, 'docs', 'archive', 'tomorrow-muse', 'tomorrow-muse.html'), 'utf8');
   assert.doesNotMatch(ui, /b2-cards|golden-vectors|good-morning/);
 });
 test('静态审计：feed 路由保持瘦入口、服务一次判定并且不引用旧三态 context', () => {

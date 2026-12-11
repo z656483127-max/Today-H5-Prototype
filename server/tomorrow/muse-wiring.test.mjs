@@ -1,5 +1,5 @@
 // muse-wiring.test.mjs —— C1 真链路接线锁定（Claude · 2026-11-30）
-// 静态断言 public/tomorrow-muse.html：连上服务时对话 / 写操作 / 语音必须走后端；
+// 静态断言 docs/archive/tomorrow-muse/tomorrow-muse.html（原 public/tomorrow-muse.html，2026-12-11 归档）：连上服务时对话 / 写操作 / 语音必须走后端；
 // 本地规则脑只在显式本地模式（TOMORROW_API_BASE === null）出现且必须带「离线 · 本地规则」标注（红线 3：不静默 mock）。
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,24 @@ import { fileURLToPath } from 'node:url';
 import { tomorrowPageSource } from '../../scripts/lib/page-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const src = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
+const MUSE_PAGE = path.join(ROOT, 'docs', 'archive', 'tomorrow-muse', 'tomorrow-muse.html');
+const src = fs.readFileSync(MUSE_PAGE, 'utf8');
+
+test('归档守卫：public 不再发布，middleware/next.config/server 无引用，旧通知回落主入口', () => {
+  assert.ok(fs.existsSync(MUSE_PAGE), '归档文件必须存在');
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'tomorrow-muse.html')), false, 'public 不再发布 muse 页');
+  const mw = fs.readFileSync(path.join(ROOT, 'middleware.js'), 'utf8');
+  const mwSet = mw.slice(mw.indexOf('const MUSE_PATHS'), mw.indexOf('\n', mw.indexOf('const MUSE_PATHS')));
+  assert.doesNotMatch(mwSet, /tomorrow-muse/, 'middleware MUSE_PATHS 不得再登记归档页');
+  const cfg = fs.readFileSync(path.join(ROOT, 'next.config.mjs'), 'utf8');
+  const cspLine = cfg.slice(cfg.indexOf('const CSP_PAGES'), cfg.indexOf('\n', cfg.indexOf('const CSP_PAGES')));
+  assert.doesNotMatch(cspLine, /tomorrow-muse/, 'next.config CSP_PAGES 不得再登记归档页');
+  for (const entry of ['server.js', 'server-3803.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, entry), 'utf8'), /tomorrow-muse/, entry + ' 不得再为归档页留 gzip 分支');
+  }
+  const sw = fs.readFileSync(path.join(ROOT, 'public', 'sw.js'), 'utf8');
+  assert.match(sw, /target\.pathname === '\/tomorrow-muse\.html'/, '旧通知必须回落主入口');
+});
 
 test('连接判定：同源 "" 视为已连接，只有显式 null 才是本地模式', () => {
   assert.match(src, /function apiOn\(\)\{ return TomorrowAPI\.base\(\) !== null; \}/);
