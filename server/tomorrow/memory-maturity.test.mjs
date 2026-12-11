@@ -87,8 +87,8 @@ test('#3 存储 + 分组 + 接口：目标单列，按主题计数，记忆页�
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('#1 跨会话评测剧本：6 个场景，判定 must / mustNot', () => {
-  assert.equal(SCENARIOS.length, 6);
+test('#1 跨会话评测剧本：11 个场景（原 6 + M2 去重后 5），判定 must / mustNot', () => {
+  assert.equal(SCENARIOS.length, 11);
   const change = SCENARIOS.find((s) => s.id === 'change');
   assert.equal(judge(change, '深圳周末可以去大梅沙、深圳湾公园').pass, true);
   assert.equal(judge(change, '上海周末去武康路逛逛').pass, false);
