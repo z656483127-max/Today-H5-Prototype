@@ -9,7 +9,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const src = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
+// muse 页脚本已拆到 public/js/muse-core.js / muse-chat.js / muse-pages.js（HTML 只留结构）：
+// 静态断言改读「整页源码」= HTML + 按 <script src> 顺序拼接的脚本正文，断言口径不变。
+const readMusePageSource = (root) => {
+  const publicDir = path.join(root, 'public');
+  const html = fs.readFileSync(path.join(publicDir, 'tomorrow-muse.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
+    .map((m) => fs.readFileSync(path.join(publicDir, m[1].replace(/^\/+/, '')), 'utf8'));
+  return [html, ...scripts].join('\n');
+};
+const src = readMusePageSource(ROOT);
 
 test('连接判定：同源 "" 视为已连接，只有显式 null 才是本地模式', () => {
   assert.match(src, /function apiOn\(\)\{ return TomorrowAPI\.base\(\) !== null; \}/);

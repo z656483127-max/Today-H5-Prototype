@@ -10,6 +10,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..', '..');
+// muse 页脚本已拆到 public/js/muse-core.js / muse-chat.js / muse-pages.js（HTML 只留结构）：
+// 静态断言改读「整页源码」= HTML + 按 <script src> 顺序拼接的脚本正文，断言口径不变。
+const readMusePageSource = (root) => {
+  const publicDir = path.join(root, 'public');
+  const html = fs.readFileSync(path.join(publicDir, 'tomorrow-muse.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
+    .map((m) => fs.readFileSync(path.join(publicDir, m[1].replace(/^\/+/, '')), 'utf8'));
+  return [html, ...scripts].join('\n');
+};
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'judge4-'));
 process.env.STORE_BACKEND = 'sqlite';
 process.env.STORE_DATA_DIR = path.join(dir, 'store');
@@ -339,7 +349,7 @@ test('静态审计：judge/** 零模型依赖、零网络', () => {
   }
 });
 test('静态审计：概念样本 34 卡不进产品 UI', () => {
-  const ui = fs.readFileSync(path.join(ROOT, 'public', 'tomorrow-muse.html'), 'utf8');
+  const ui = readMusePageSource(ROOT);
   assert.doesNotMatch(ui, /b2-cards|golden-vectors|good-morning/);
 });
 test('静态审计：feed 路由保持瘦入口、服务一次判定并且不引用旧三态 context', () => {

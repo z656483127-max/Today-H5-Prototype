@@ -9,6 +9,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { projectTask } from './taskProjection.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+// muse 页脚本已拆到 public/js/muse-core.js / muse-chat.js / muse-pages.js（HTML 只留结构）：
+// 静态断言改读「整页源码」= HTML + 按 <script src> 顺序拼接的脚本正文，断言口径不变。
+const readMusePageSource = (root) => {
+  const publicDir = path.join(root, 'public');
+  const html = fs.readFileSync(path.join(publicDir, 'tomorrow-muse.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
+    .map((m) => fs.readFileSync(path.join(publicDir, m[1].replace(/^\/+/, '')), 'utf8'));
+  return [html, ...scripts].join('\n');
+};
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-progress-'));
 process.env.STORE_DATA_DIR = dir;
 process.env.STORE_BACKEND = 'sqlite';
@@ -105,7 +115,7 @@ test('异常读数不夹成 0 或 100；旧证据和 JSON 后端按真实来源�
 
 test('Muse 两个可访问页面实际渲染执行进度，0 有显示，缺值不冒充完成', async () => {
   for (const file of ['tomorrow.html', 'tomorrow-muse.html']) {
-    const html = fs.readFileSync(path.join(root, 'public', file), 'utf8');
+    const html = file === 'tomorrow-muse.html' ? readMusePageSource(root) : fs.readFileSync(path.join(root, 'public', file), 'utf8');
     const code = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
     const context = vm.createContext({
       S: {}, listView: {}, detailBody: {}, detailView: {}, currentDetail: null,
