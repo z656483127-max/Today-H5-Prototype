@@ -1,0 +1,1213 @@
+/* ============================================================================
+   Tomorrow H5 · tomorrow-today —— 明天页/今天卡片：布局建议、主动开口、容量、批次流、B2 双模式卡
+   由 public/tomorrow.html 的原内联主脚本按顶层语句边界切出（源行 3697-4903，行序与词法保持原样）。
+   依赖 core；启动在最后一个文件，渲染函数可在加载后调用。
+   ============================================================================ */
+"use strict";
+  /* ================= 明天页 ================= */
+  function greetingWord(){
+    var h = new Date().getHours();
+    return h < 6 ? "夜深了" : (h < 11 ? "早上好" : (h < 14 ? "中午好" : (h < 18 ? "下午好" : "晚上好")));
+  }
+  /* ---------- 布局建议区（消费 /api/tomorrow/layout 的 modelSuggestions；失败/为空不显示，不打扰） ---------- */
+  var layoutSuggestionsDone = false;
+  function renderLayoutSuggestions(){
+    if(layoutSuggestionsDone || !apiOn()){ return; }
+    layoutSuggestionsDone = true;
+    if($("#layoutSuggestionCard")){ return; }
+    try { if(localStorage.getItem("tm-layout-adopted")){ return; } } catch(e){}
+    TomorrowAPI.get("/api/tomorrow/layout").then(function(d){
+      if(!d || !Array.isArray(d.modelSuggestions) || !d.modelSuggestions.length){ return; }
+      var page = $("#page-today"); if(!page){ return; }
+      var AREA_MAP = { "tab-order":"标签顺序", "visibility":"显示隐藏", "emphasis":"强调" };
+      var card = document.createElement("div");
+      card.id = "layoutSuggestionCard";
+      card.className = "card rise";
+      card.style.gridColumn = "1/-1";
+      var rows = d.modelSuggestions.map(function(s){
+        return '<div style="display:flex;gap:8px;align-items:flex-start;margin:0 0 8px">' +
+          '<span class="tag tag-brief" style="flex:none">' + esc(AREA_MAP[s.area] || s.area || "布局") + '</span>' +
+          '<div style="flex:1;min-width:0"><b>' + esc(s.change || "") + '</b>' +
+          (s.reason ? '<p class="small" style="margin:2px 0 0">' + esc(s.reason) + '</p>' : "") + '</div></div>';
+      }).join("");
+      card.innerHTML = '<div class="top" style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px">' +
+        '<span class="tag tag-brief">模型建议</span><span class="time">布局</span></div>' +
+        '<h3 style="font-size:var(--text-lg)">布局建议</h3>' + rows +
+        '<div class="card-actions" style="margin-top:8px"><button class="btn btn-primary" type="button" id="layoutAdoptBtn">采纳</button></div>';
+      var hero = page.querySelector(".hero");
+      if(hero && hero.nextSibling){ page.insertBefore(card, hero.nextSibling); }
+      else { page.insertBefore(card, page.firstChild); }
+      var btn = $("#layoutAdoptBtn");
+      if(btn){ btn.addEventListener("click", function(){
+        try { localStorage.setItem("tm-layout-adopted", JSON.stringify(d.modelSuggestions)); } catch(e){}
+        showToast("已采纳（本机）");
+        card.hidden = true;
+      }); }
+    });
+  }
+  /* ---------- 订阅分发：renderToday 开头 GET /api/tomorrow/feed 读 dayStateApplied.relationPersons，
+     非空则今日页顶部加一行小字「今天涉及：X、Y」（后端是增强；读不到不影响本机渲染） ---------- */
+  var relationPersons = null, relationPersonsAsked = false;
+  function rpName(p){
+    if(!p){ return ""; }
+    if(typeof p === "string"){ return p.trim(); }
+    return String(p.name || p.title || "").trim();
+  }
+  function relationPersonsFetch(){
+    if(!apiOn() || relationPersonsAsked){ return; }
+    relationPersonsAsked = true;
+    TomorrowAPI.get("/api/tomorrow/feed").then(function(d){
+      if(!d || typeof d !== "object"){ return; }
+      var rp = d.dayStateApplied && Array.isArray(d.dayStateApplied.relationPersons) ? d.dayStateApplied.relationPersons : [];
+      relationPersons = rp.map(rpName).filter(function(s){ return s; });
+      renderRelationLine();
+    });
+  }
+  function renderRelationLine(){
+    var el = $("#relationLine"); if(!el){ return; }
+    var list = relationPersons;
+    if(!list && lastFeed && lastFeed.dayStateApplied && Array.isArray(lastFeed.dayStateApplied.relationPersons)){
+      list = lastFeed.dayStateApplied.relationPersons.map(rpName).filter(function(s){ return s; });
+    }
+    if(list && list.length){
+      var seen = {}, uniq = [];
+      list.forEach(function(n){ if(!seen[n]){ seen[n] = true; uniq.push(n); } });
+      el.textContent = "今天可能和" + uniq.join("、") + "有关";
+      el.hidden = false;
+    } else { el.hidden = true; el.textContent = ""; }
+  }
+  /* ===== 主动开口（App 内心跳版）2026-12-03 =====
+     心跳：切到明天页时调 tick（evaluateProactive 判断该说什么）→ 读 inbox →
+     在明天页顶部显示「我注意到…」。不依赖系统推送，纯 App 内。
+     一次只说一件（B1 克制）：最多显示 1 条，其余留队列。 */
+  var proactiveBusy = false;
+  function loadProactiveInbox(){
+    if(proactiveBusy){ return; }
+    proactiveBusy = true;
+    apiSend("POST", "/api/tomorrow/proactive/tick", {}).catch(function(){}).then(function(){
+      return apiSend("GET", "/api/tomorrow/proactive/inbox?peek=1");
+    }).then(function(r){
+      proactiveBusy = false;
+      if(!r || !r.ok || !Array.isArray(r.data.items) || !r.data.items.length){ return; }
+      renderProactiveCard(r.data.items[0]);
+    }).catch(function(){ proactiveBusy = false; });
+  }
+  function renderProactiveCard(item){
+    var host = document.getElementById("liveWidgets") || document.querySelector("#page-today .ob-head") || document.querySelector("#page-today");
+    if(!host || document.getElementById("proactiveCard")){ return; }
+    var el = document.createElement("div");
+    el.id = "proactiveCard"; el.dataset.pid = String(item.id || item.inboxId || item.key || ""); /* 12-10：时机反馈要带 targetId */
+    el.className = "proactive-card";
+    el.setAttribute("role", "region");
+    el.setAttribute("aria-label", "我注意到");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML = '<div class="pc-head"><span class="pc-dot"></span><b>我注意到</b><button class="pc-x" type="button" aria-label="收起">×</button></div>' +
+      '<p class="pc-text"></p><div class="pc-acts"><button class="pc-btn" type="button" data-pc-open>展开看看</button><button class="pc-btn pc-ghost" type="button" data-pc-skip>现在不用</button></div>';
+    /* 用户可见文本：剥掉内部 ID（fact-/task-/rel- 开头的技术标识）——观感优先 */
+    var cleanText = String(item.text || "")
+      .replace(/[（(]\s*(?:fact|task|rel|mem|sup|ex)-[0-9a-f-]{6,}\s*[）)]/gi, "")
+      .replace(/\s{2,}/g, " ").trim();
+    el.querySelector(".pc-text").textContent = youText(cleanText) || "有件事值得跟你说一下";
+    el.querySelector(".pc-x").addEventListener("click", function(){ dismissProactive(el); });
+    var skip = el.querySelector("[data-pc-skip]");
+    if(skip) skip.addEventListener("click", function(){ dismissProactive(el); });
+    var open = el.querySelector("[data-pc-open]");
+    if(open) open.addEventListener("click", function(){
+      dismissProactive(el, true);
+      var input = document.getElementById("composerInput");
+      if(input){ input.focus(); input.value = "展开说说：" + (item.text || "").slice(0, 40); input.dispatchEvent(new Event("input", { bubbles: true })); }
+      showToast("把这句话带进对话了，接着问就行");
+    });
+    host.insertBefore(el, host.firstChild);
+    logActivity("主动开口 · 我注意到一条");
+  }
+  function dismissProactive(el, keepFocus){
+    if(!el){ return; }
+    var hadFocus = el.contains(document.activeElement);
+    el.style.transition = "opacity .18s, transform .18s";
+    el.style.opacity = "0"; el.style.transform = "translateY(-6px)";
+    setTimeout(function(){
+      if(el.parentNode){ el.remove(); }
+      /* 卡片被收起后焦点不能掉回 body：交给今天页标题，读屏会报当前页 */
+      if(hadFocus && !keepFocus){ var h = document.querySelector("#page-today .hero-t"); if(h){ h.setAttribute("tabindex", "-1"); try { h.focus(); } catch(e) {} } }
+    }, 190);
+  }
+  function renderToday(){
+    loadProactiveInbox();
+    relationPersonsFetch(); renderRelationLine();
+    renderCapacity();
+    var d = new Date();
+    var wk = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][d.getDay()];
+    var hd = $("#heroDate");
+    if(hd){ hd.textContent = (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 · " + wk + (S.ref.weather.text ? " · " + S.ref.weather.text : ""); }
+    var ht = $(".hero-t");
+    if(ht){ ht.textContent = greetingWord() + (S.name ? "，" + S.name : "") + "。"; }
+    var shown = givenCards().length;
+    var lede = $("#heroLede");
+    if(lede){
+      var ledeParts = [];
+      if(S.ref.weather.note){ ledeParts.push(esc(S.ref.weather.note)); }
+      if(shown){ ledeParts.push('今天有 <span class="n">' + shown + ' 张卡片</span>需要你知道，压下的在下面留痕。'); }
+      else { ledeParts.push("今天还没有卡片要给你，有新的我会放在这里。"); }
+      lede.innerHTML = ledeParts.join("");
+    }
+    var bt = $("#briefText");
+    if(bt){ bt.textContent = S.brief || composeBrief(); }
+    brief3Fetch(); renderBrief3(); /* 简报三份：后端有早报/晚报/健康时追加显示，没有则本机简报不动 */
+    renderCounts();
+    renderNowPanel();
+    renderTodayBatches();
+    renderTodayCards();
+    renderSilence();
+    renderRef();
+    render34();
+    renderLayoutSuggestions();
+    renderAsk();
+  }
+  /* ---------- B2 #42 主动建议：GET /api/tomorrow/ask → 有内容时今日页顶部插「我可以帮你」卡（采纳=跳对话） ---------- */
+  function renderAsk(){
+    var host = $("#askHost"); if(!host){ return; }
+    if(!apiOn()){ host.innerHTML = ""; host.hidden = true; return; }
+    TomorrowAPI.get("/api/tomorrow/ask").then(function(d){
+      if(!d || !d.question || /^我理解成[「“]这件事[」”][，,]?对吗[？?]$/.test(d.question.trim())){ host.innerHTML = ""; host.hidden = true; return; }
+      var item = '<p style="font-size:var(--text-base);line-height:1.5">' + esc(d.question) + '</p>';
+      if(d.note){ item += '<p class="small" style="margin-top:6px">' + esc(d.note) + '</p>'; }
+      if(d.rule){ item += '<p class="small" style="margin-top:4px;color:var(--color-ink-4)">' + esc(d.rule) + '</p>'; }
+      item += '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn btn-primary" type="button" data-ask-adopt>采纳</button></div>';
+      var card = document.createElement("article");
+      card.className = "card rise";
+      card.innerHTML = '<div class="jcard"><div class="top"><span class="tag tag-brief">主动建议</span><span class="time">我来问你</span></div><h3>我可以帮你</h3>' + item + '</div>';
+      host.innerHTML = ""; host.appendChild(card); host.hidden = false;
+      var adopt = $("[data-ask-adopt]", card);
+      if(adopt){ adopt.addEventListener("click", function(){
+        showToast("好，去对话里和我说");
+        goTab("chat");
+        var inp = $("#composerInput"); if(inp){ setTimeout(function(){ inp.focus(); }, 120); }
+      }); }
+    });
+  }
+  /* ---------- B1b #62 屏蔽管理：GET /api/tomorrow/suppression → 我的页列出已屏蔽条目，可撤销（DELETE） ---------- */
+  function renderSuppression(){
+    var list = $("#suppressionList"), empty = $("#suppressionEmpty");
+    var title = $("#suppressionTitle"), card = $("#suppressionCard");
+    if(!list){ return; }
+    var setShown = function(on){
+      if(title){ title.hidden = !on; }
+      if(card){ card.hidden = !on; }
+    };
+    if(!apiOn()){ list.innerHTML = ""; if(empty){ empty.hidden = true; } setShown(false); return; }
+    TomorrowAPI.get("/api/tomorrow/suppression").then(function(d){
+      if(!d || !Array.isArray(d.rules)){ list.innerHTML = ""; if(empty){ empty.hidden = true; } setShown(false); return; }
+      var SCOPE_LABEL = { task:"单任务", theme:"同主题", global:"全局" };
+      var active = d.rules.filter(function(r){ return r && r.active; });
+      list.innerHTML = "";
+      setShown(active.length > 0);
+      if(!active.length){ if(empty){ empty.hidden = false; } return; }
+      if(empty){ empty.hidden = true; }
+      active.forEach(function(r){
+        var label = SCOPE_LABEL[r.scope] || r.scope || "屏蔽";
+        var name = r.topic || r.taskId || "";
+        var el = document.createElement("div");
+        el.className = "taboo-item";
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(name || label) + '</p>' +
+          '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">' + esc(label) + (r.reason ? ' · ' + esc(r.reason) : '') + '</p>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">撤销</button></div>';
+        $("button", el).addEventListener("click", function(){
+          var btn = this; btn.disabled = true;
+          apiSend("DELETE", "/api/tomorrow/suppression?id=" + encodeURIComponent(r.id)).then(function(res){
+            if(!res || !res.ok){ btn.disabled = false; showToast("没撤销：" + apiErr(res)); return; }
+            showToast("已撤销屏蔽");
+            renderSuppression();
+          });
+        });
+        list.appendChild(el);
+      });
+    });
+  }
+  /* ---------- B2 #49 容量状态：GET /api/tomorrow/capacity → hero 加小标签（capacity 字段映射中文，失败/无数据不显示） ---------- */
+  function renderCapacity(){
+    var el = $("#capacityTag"); if(!el){ return; }
+    el.hidden = true; el.textContent = "";
+    if(!apiOn()){ return; }
+    TomorrowAPI.get("/api/tomorrow/capacity").then(function(d){
+      if(!d || !d.capacity){ return; }
+      var CAP_TEXT = { enough:"今天从容", tight:"今天刚好", full:"今天有点满" };
+      var txt = CAP_TEXT[d.capacity];
+      if(!txt){ return; }
+      el.textContent = txt;
+      el.hidden = false;
+    });
+  }
+  /* 卡片处置回执（内存态，刷新后由后端状态接管）：点完四选一，卡面上留一句「已按你说的调整」 */
+  var CARD_STATE = {};
+  var DISPO_DONE = { now:"好，现在就给你", reform:"好，这类以后说短点（7 天内有效，可撤回）", later:"好，先压着，晚点再给你", drop:"好，这条先不给了，只留个记录" };
+  function cardEl(c){
+    var el = document.createElement("article");
+    var tag = DEC_TAG[c.decision];
+    if(c.decision === "drop"){
+      el.className = "skip-line";
+      el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-2.9 3.9M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' +
+        '<span>1 张卡片判断为不给：' + esc(c.title) + '。' + esc(c.reason) + '</span>';
+      /* C1：不给（skip）若由你的反馈造成，行内给撤回入口（红线 5：一切降级可撤回） */
+      if(c.remote){ appendCardFeedbackControls(el, c); }
+      appendBrakeControls(el, c); /* 批次3 ②：held 任务在这里也能纠正（feedbackAction 驱动） */
+      return el;
+    }
+    el.className = "card jcard feed-card card--" + (c.decision || "now");
+    el.setAttribute("data-card-id", c.id);
+    var primary = c.disposition === "done"
+      ? '<span class="card-complete-state">已完成</span>'
+      : c.decision === "later"
+      ? '<button class="btn btn-primary" type="button" data-cact="wake">现在就看</button>'
+      : '<button class="btn btn-primary" type="button" data-cact="done">完成</button>';
+    var secondary = c.decision === "later"
+      ? '<button class="btn btn-quiet" type="button" data-cact="mute">不再提醒</button>'
+      : '<button class="btn btn-ghost" type="button" data-cact="later">晚点再说</button>';
+    var cardState = CARD_STATE[c.id];
+    var html = '<div class="fc-head"><span class="tag ' + tag.cls + '">' + tag.label + (c.decision === "later" ? " · " + deferLabel() + "再给" : "") + '</span><span class="time">' + esc(c.timeLabel || "") + '</span></div>' +
+      '<h3 class="fc-title">' + esc(c.title) + '</h3>' +
+      /* 批次3 ④：有配方槽位时用 slot.text 作一句话概述；没有配方时保持原来的 conclusion */
+      ((c.recipeText || c.conclusion || '').trim() !== (c.title || '').trim()
+      ? (function(){
+          var full = c.recipeText || c.conclusion || '';
+          var brief = c.recipeForm === 'one' || c.decision === 'reform'; /* GPT 收口对齐：give_brief(reform) 卡片正面一句概述，完整在可展开区域 */
+          var shown = brief ? firstSentence(full) : full;
+          var moreBtn = (brief && shown.length < full.length)
+            ? ' <button class="txt-more" type="button" data-more="' + esc(c.id) + '">展开全文</button>' : '';
+          return '<p class="conclusion' + (brief ? ' brief' : '') + '" data-full="' + esc(full).replace(/"/g, '&quot;') + '" data-card="' + esc(c.id) + '">' + esc(shown) + moreBtn + '</p>';
+        })()
+      : '') +
+      /* 事实依据区（对标 today 的 blocks）：卡片正面直接摆判断依据——四个条件做成数据格 + 一句为什么给你。
+         不下结论只摆依据，用户一眼看清"凭什么"。 */
+      /* 事实块（对标 today 的 blocks）：先摆「这件事本身的事实」——时间/来源/我注意到的；
+         再摆判断依据（场合/时机）。空值一律不占位，绝不用套话填空。 */
+      (function(){
+        var cells = [];
+        function push(k, v){
+          var s = String(v == null ? '' : v).trim();
+          if(!s || /^(?:未设|未定|未知|无|—|-|null|undefined|待定|没有明显的行为特征.*)$/.test(s)){ return; }
+          cells.push('<div class="fc-fact"><span class="k">' + k + '</span><b>' + esc(s) + '</b></div>');
+        }
+        push('时间', c.timeLabel || c.when || c.dueLabel);
+        push('来源', c.source || c.sourceLabel);
+        push('我注意到', c.behaviorLabel ? (c.behaviorLabel + (c.behaviorBasis && !/没有明显/.test(c.behaviorBasis) ? ' · ' + c.behaviorBasis : '')) : '');
+        push('场合', inputValue(c.inputs && c.inputs.context));
+        push('时机', inputValue(c.inputs && c.inputs.timing));
+        push('精力', inputValue(c.inputs && c.inputs.capacity));
+        return cells.length ? '<div class="fc-facts" aria-label="这条卡片的事实与依据">' + cells.join('') + '</div>' : '';
+      })() +
+      (c.reason ? '<p class="fc-why-line">' + esc(c.reason) + '</p>' : '') +
+      '<div class="card-actions fc-actions">' + primary + secondary + cardActionButtons(c, 'data-cact') + '</div>' +
+      '<button class="fold-toggle" type="button" aria-expanded="false" data-fold><span>细节与处置</span>' +
+      '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>' +
+      '<div class="fold-body"><div class="fc-detail">' +
+      (c.reason && String(c.reason).trim() ? '<p class="layer-lab fc-why-label">我为什么现在给你</p><p class="fc-reason">' + esc(c.reason) + '</p>' : '') +
+      '<div class="judge" aria-label="我心里的四个条件"><span>精力 <b>' + esc(inputOr(c.inputs && c.inputs.capacity)) + '</b></span><span>场合 <b>' + esc(inputOr(c.inputs && c.inputs.context)) + '</b></span><span>关系 <b>' + esc(inputOr(c.inputs && c.inputs.relation)) + '</b></span><span>时机 <b>' + esc(inputOr(c.inputs && c.inputs.timing)) + '</b></span></div>';
+    /* A1：卡片带后台结果时在折叠区显示原值；没有就不显示（不用「待定」顶替，那是真实状态之一） */
+    if(c.behaviorLabel){
+      html += '<p class="layer-lab">我注意到的</p><p>' + esc(c.behaviorLabel) + ' · ' + esc(c.behaviorBasis) + '</p>';
+    }
+    if(c.backend){
+      html += '<p style="font-size:var(--text-xs);color:var(--color-ink-2);margin-bottom:8px">这件事后来：<b>' + esc(c.backend) + '</b></p>';
+    }
+    if(c.judgment && c.judgment.order && c.judgment.order.why){
+      /* 价值排序可解释（产品原则）：为什么排在这 */
+      html += '<p class="layer-lab">为什么排在这</p><p class="order-why" style="font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5;margin-bottom:8px">' + esc(c.judgment.order.why) +
+        (c.judgment.order.dueWhen ? '（预计：' + esc(c.judgment.order.dueWhen) + '）' : '') + '</p>';
+    }
+    if(c.judgment && c.judgment.steps && c.judgment.steps.length){
+      var SM = { pass:"✓", decide:"→", skip:"·", overridden:"↷" };
+      html += '<p class="layer-lab">我是怎么想的</p><ol class="jsteps" style="margin:0 0 8px 18px;font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.6">' +
+        c.judgment.steps.map(function(st){ return '<li data-step="' + esc(st.status) + '">' + (SM[st.status] || "") + " " + esc(st.text) + '</li>'; }).join("") + '</ol>';
+      if(c.judgment.tags && c.judgment.tags.tagWhy){ html += '<p class="small" style="margin-bottom:8px">相关标签：' + esc(c.judgment.tags.tagWhy.join("；")) + '</p>'; }
+    }
+    if(c.uncertain){
+      html += '<p class="uncertain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5h.01"/></svg><span>还没把握的：' + esc(c.uncertain) + '</span></p>';
+    }
+    if(c.basis && String(c.basis).trim()){
+      html += '<p class="layer-lab">依据</p><blockquote>' + esc(c.basis) + '</blockquote>';
+    }
+    if(c.sources && c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).length){
+      html += '<p class="layer-lab">出处</p><ul>' + c.sources.filter(function(x){ return String(x == null ? '' : x).trim(); }).map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("") + '</ul>';
+    }
+    if(S.shadow[c.id]){
+      html += '<p class="shadow-note">你之前对类似内容说过「不用多给」，所以这类我会说得短一点。只影响这一类的说法，不影响别的。</p>';
+    }
+    /* 处置：这条要怎么给你（四选一，当前这种高亮）——写后端 disposition，可撤回 */
+    var DISPO = [["now","现在给我"],["reform","说短点"],["later","晚点再说"],["drop","不要了"]];
+    html += '<p class="layer-lab fc-dispo-lab">这条要怎么给我</p><div class="fc-dispo" role="group" aria-label="这条要怎么给我">' +
+      DISPO.map(function(pair){
+        var on = c.decision === pair[0];
+        return '<button class="fc-disp' + (on ? " on" : "") + '" type="button" data-disp="' + pair[0] + '" aria-pressed="' + (on ? "true" : "false") + '"' + (on ? ' disabled' : '') + '>' + pair[1] + '</button>';
+      }).join("") + '</div>' +
+      '<div class="fc-quiet"><button class="fc-quiet-btn" type="button" data-cact="mute">以后别再提这件事</button></div>' +
+      '<div class="feed-actions">' +
+      '<button class="chip-btn' + (S.feedback[c.id] === "有用" ? " on" : "") + '" type="button" data-feed="有用">有用</button>' +
+      '<button class="chip-btn' + (S.feedback[c.id] === "不感兴趣" ? " on" : "") + '" type="button" data-feed="不感兴趣">不感兴趣</button>' +
+      '<button class="chip-btn' + (S.feedback[c.id] === "忽略" ? " on" : "") + '" type="button" data-feed="忽略">忽略</button>' +
+      '<button class="chip-btn" type="button" data-star="1">收藏</button></div>' +
+      (cardState ? '<p class="fc-state">' + esc(cardState) + '</p>' : '') +
+      '</div></div>';
+    el.innerHTML = html;
+    if(c.remote){
+      var controls = el.querySelector(".feed-actions");
+      appendCardReasonPicker(controls);
+      appendReasonLabels(controls, c.feedbackItems || []);
+    }
+    $$("[data-feed]", el).forEach(function(fb){
+      fb.addEventListener("click", function(){
+        var v = fb.getAttribute("data-feed");
+        if(c.remote && v !== "有用"){
+          fb.disabled = true;
+          remoteCardFeedback(c, v, selectedReason(el)).finally(function(){ fb.disabled = false; });
+          return;
+        }
+        if(S.feedback[c.id] === v){ delete S.feedback[c.id]; showToast("已撤回反馈"); }
+        else {
+          S.feedback[c.id] = v;
+          if(v === "不感兴趣"){ S.shadow[c.id] = true; }
+          showToast("已记下你的反馈：" + v + (v === "不感兴趣" ? "（以后同类我说短一点）" : ""));
+        }
+        save(); renderTodayCards();
+      });
+    });
+    $$("[data-star]", el).forEach(function(sb){
+      sb.addEventListener("click", function(){
+        addToLibrary("card", c.title + (c.why ? "——" + c.why : ""));
+        showToast("已存到资源库");
+      });
+    });
+    /* 处置四选一：现在给我 / 说短点 / 晚点再说 / 不要了 —— 写后端，成功后卡面给回执 */
+    $$("[data-disp]", el).forEach(function(db){
+      db.addEventListener("click", function(e){
+        e.stopPropagation();
+        var want = db.getAttribute("data-disp");
+        if(want === c.decision){ return; }
+        var old = db.textContent;
+        db.disabled = true; db.textContent = "处理中…";
+        var p = c.remote ? remoteCardDisposition(c, want) : Promise.resolve(localCardDisposition(c, want));
+        Promise.resolve(p).then(function(ok){
+          if(ok !== false){ CARD_STATE[c.id] = DISPO_DONE[want] || "已按你说的调整"; }
+        }).catch(function(){
+          db.disabled = false; db.textContent = old; showToast("没改成，稍后再试（这条没动）");
+        });
+      });
+    });
+    /* 点卡片空白处也能展开细节（按钮/反馈/链接不触发） */
+    el.addEventListener("click", function(e){
+      var t = e.target;
+      if(!t || !t.closest){ return; }
+      if(t.closest("button, a, select, input, textarea, label, .feed-actions, .fc-dispo, .card-actions")){ return; }
+      var ft = el.querySelector(".fold-toggle"), fb = el.querySelector(".fold-body");
+      if(!ft || !fb){ return; }
+      var open = !fb.classList.contains("open");
+      fb.classList.toggle("open", open);
+      ft.setAttribute("aria-expanded", open ? "true" : "false");
+      if(open){ fb.style.maxHeight = (fb.scrollHeight + 24) + "px"; } else { fb.style.maxHeight = ""; }
+    });
+    $$("[data-cact]", el).forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var act = btn.getAttribute("data-cact");
+        if(c.remote){
+          /* A3：reply/open 走服务端动作审批——confirmationRequired 时原位渲染「确认打开链接」集群 */
+          if(act === "reply" || act === "open"){
+            performCardAction(c, act, function(pending){
+              mountCardConfirm(pending, btn, "", act === "open" ? "确认打开链接" : "确认填入输入框");
+            });
+            return;
+          }
+          Promise.resolve(remoteCardAct(c, act)).catch(function(){ showToast("操作未完成，请重试"); }); return;
+        }
+        var task = c.taskId ? findTask(c.taskId) : null;
+        if(act === "done"){
+          if(task){ setDisp(task, "done"); }
+          S.cards = S.cards.filter(function(x){ return x.id !== c.id; });
+          save(); renderToday(); renderTasks();
+          showToast("已标记完成，任务页同步更新了");
+        }
+        if(act === "later"){
+          c.decision = "later"; c.timeLabel = "已保存，未丢失";
+          if(task){ setDisp(task, "deferred"); }
+          save(); renderToday(); renderTasks();
+          showToast("已延后，" + deferLabel() + "再给——存着，不丢");
+        }
+        if(act === "wake"){
+          c.decision = "now"; c.timeLabel = "刚刚提前给你";
+          if(task){ setDisp(task, "pending"); }
+          save(); renderToday(); renderTasks();
+          showToast("已提前到现在");
+        }
+        if(act === "mute"){
+          S.cards = S.cards.filter(function(x){ return x.id !== c.id; });
+          S.taboos.push({ id:"tb" + Date.now(), text:c.title, source:"你在卡片上点了“不再提醒”", at:"刚刚" });
+          if(task){ setDisp(task, "muted"); }
+          save(); renderToday(); renderTaboos(); renderTasks();
+          showToast("已记为不再提醒，可在记忆页禁忌区恢复");
+        }
+      });
+    });
+    appendBrakeControls(el, c); /* 批次3 ②：overridden 任务在这里显示「撤回纠正」 */
+    return el;
+  }
+  var todayExpanded = false;
+  /* judge4（用户裁决 #2）：主 feed 只放「给出的」（现在给 / 改形态）；延后与不给进「今天压下的」按理由分组、可唤醒 */
+  function givenCards(){ return S.cards.filter(function(c){ return !c.remote || c.decision === "now" || c.decision === "reform"; }); }
+  function heldRemote(){ return S.cards.filter(function(c){ return c.remote && (c.decision === "later" || c.decision === "drop"); }); }
+  function renderTodayCards(){
+    var box = $("#todayCards"); if(!box){ return; }
+    box.innerHTML = "";
+    var cards = givenCards();
+    if(!cards.length){
+      box.innerHTML = '<p class="empty-note">现在没有要立刻给你的。没推给你的也没丢，都在下面「今天压下的」里，随时能找回来。</p>';
+      return;
+    }
+    var list = todayExpanded ? cards : cards.slice(0, 4);
+    list.forEach(function(c){ box.appendChild(cardEl(c)); });
+    if(cards.length > 4){
+      var more = document.createElement("button");
+      more.className = "btn btn-ghost"; more.type = "button"; more.style.width = "100%";
+      more.textContent = todayExpanded ? "收起" : "查看全部（共 " + cards.length + " 张）";
+      more.addEventListener("click", function(){ todayExpanded = !todayExpanded; renderTodayCards(); });
+      box.appendChild(more);
+    }
+  }
+  /* ---------- 任务 B：今日页批次流（GET /api/tomorrow/feed/batches + renderEnvelope） ----------
+     行为：首次调用拉取批次（limit=5，每批 3–7 张）；成功则渲染批次流并隐藏旧 #todayCards；
+     409/410 显示冲突横幅（点刷新重拉）；404/401/网络失败则静默回落到旧 #todayCards（页面行为与补丁前一致）；
+     200 但 0 批显示空态。tab 切回来只重渲染缓存，不重复拉取；冲突横幅里的刷新强制重拉。
+     反馈走真实链路：卡片反馈按钮由渲染器直连 POST /api/tomorrow/manage（再 GET 确认操作状态），
+     成功显示“已生效”，失败不假装成功。 */
+  var todayBatchesCursor = null;
+  var todayBatchesHasMore = false;
+  var todayBatchesLoading = false;
+  var todayBatchesLoaded = false;
+  var todayBatchesGroups = [];
+  var todayBatchesServerTime = null;
+  var todayBatchesBound = false;
+  function todayBatchesFmtDay(dayKey){
+    if(typeof dayKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dayKey)){ return ''; }
+    var d = new Date(Date.UTC(+dayKey.slice(0, 4), +dayKey.slice(5, 7) - 1, +dayKey.slice(8, 10)));
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleDateString('zh-CN', { timeZone:'UTC', month:'long', day:'numeric', weekday:'short' });
+  }
+  function todayBatchesFmtTime(value){
+    if(!value){ return ''; }
+    var d = new Date(value);
+    if(isNaN(d.getTime())){ return ''; }
+    return d.toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour:'2-digit', minute:'2-digit' });
+  }
+  function todayBatchesShow(id, on){ var n = document.getElementById(id); if(n){ n.hidden = !on; } }
+  function todayBatchesOnFeedback(p){
+    var phase = p.done ? '已生效' : (p.accepted ? '已受理/未完成' : '未提交');
+    showToast('反馈状态：' + phase);
+  }
+  function todayBatchesRenderCard(slot, item){
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){
+      var bad = document.createElement('div');
+      bad.className = 'card';
+      bad.textContent = '卡片渲染器未加载，请刷新重试';
+      slot.appendChild(bad);
+      return;
+    }
+    var view;
+    try{
+      view = window.CardV2Renderer.renderEnvelope(
+        { card:item.card, taskVersion:item.taskVersion },
+        { hostSlots:{}, hostContext:{ taskId:item.id, onFeedback:todayBatchesOnFeedback } }
+      );
+    }catch(e){
+      view = document.createElement('div');
+      view.className = 'card';
+      view.textContent = '这张卡暂时无法展示';
+    }
+    slot.appendChild(view);
+    /* A3 消费面：把批次条目挂在卡片根上——web.open 拦截器靠它拿真实任务 id 走服务端动作审批 */
+    try { view.__batchItem = item; } catch(ignore){}
+    todayBatchesDecorateCard(slot, view, item);
+  }
+  /* ---------- A-K2/A-K3：批次卡收口（宿主后处理，渲染器不动） ----------
+     四态分清：加载（骨架）/ 空数据（todayBatchesEmpty）/ 失败（todayBatchesError + 重试）/ 未启用（feed_batches.disabled → 旧卡片流）。
+     卡片七要素补最缺的：副标题 / 右上 ⋯ 菜单 / 左侧竖条——全部只用真实数据，缺的字段不占位不编。
+     「问问 明天」绑定真实卡片对象：真实任务 id + 标题带进对话输入框（与 performCardAction 的 reply 同一口径）。
+     证据空块清理：渲染器边界（依据条目无文字 / 来源无文字 / 空结论段）在这里补一刀，不显示空「依据」。 */
+  function todayBatchesAccentForKind(kind){
+    var map = { task:'#0a84ff', brief:'#30d158', news:'#ff9f0a', insight:'#5e5ce6', reminder:'#ff375f', memo:'#64d2ff' };
+    return Object.prototype.hasOwnProperty.call(map, kind) ? map[kind] : null;
+  }
+  function todayBatchesCleanFakeEvidence(root){
+    var bases = root.querySelectorAll('.card-v2-evidence-details');
+    Array.prototype.forEach.call(bases, function(d){
+      var ul = d.querySelector('ul.card-v2-evidence-basis');
+      if(!ul || !ul.querySelector('li')){ if(d.parentNode){ d.parentNode.removeChild(d); } }
+    });
+    var srcs = root.querySelectorAll('.card-v2-evidence-source');
+    Array.prototype.forEach.call(srcs, function(s){
+      if((s.textContent || '').indexOf('：') === -1){ if(s.parentNode){ s.parentNode.removeChild(s); } }
+    });
+    var rows = root.querySelectorAll('.card-v2-evidence-sources');
+    Array.prototype.forEach.call(rows, function(r){
+      if(r.children.length <= 1){ if(r.parentNode){ r.parentNode.removeChild(r); } }
+    });
+    var bodies = root.querySelectorAll('.card-v2-body .card-v2-text');
+    Array.prototype.forEach.call(bodies, function(p){
+      if(!(p.textContent || '').trim()){ if(p.parentNode){ p.parentNode.removeChild(p); } }
+    });
+    var ev = root.querySelector('.card-v2-evidence');
+    if(ev && !ev.children.length && ev.parentNode){ ev.parentNode.removeChild(ev); }
+  }
+  function todayBatchesSubtitleText(item){
+    var parts = [];
+    var timing = (item && item.card && item.card.migration && item.card.migration.timing && item.card.migration.timing.label) || (item && item.calendarLabel) || '';
+    if(typeof timing === 'string' && timing.trim()){ parts.push(timing.trim()); }
+    var behavior = item && item.behaviorLabel;
+    if(typeof behavior === 'string' && behavior.trim()){ parts.push(behavior.trim()); }
+    return parts.join(' · ');
+  }
+  function todayBatchesAsk(item){
+    var inp = document.getElementById('composerInput');
+    if(!inp){ return; }
+    if(inp.value.trim()){ showToast('输入框已有草稿，请先发送或保存，再问问'); return; }
+    var title = (item && (item.title || (item.card && item.card.name))) || '';
+    var parts = [];
+    if(title){ parts.push('关于「' + title + '」'); }
+    if(item && item.id){ parts.push('（任务 ' + item.id + '）'); }
+    closeSubs(); goTab('chat'); closeDrawer();
+    inp.value = parts.length ? parts.join('') + '：' : '';
+    autoGrow(); inp.focus();
+    showToast('已带上这张卡片，接着问就行');
+  }
+  function todayBatchesAddAsk(root, item){
+    var wrap = document.createElement('div');
+    wrap.className = 'card-v2-actions tb-ask-wrap';
+    wrap.setAttribute('data-mount', 'footer');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'card-v2-action tb-ask';
+    btn.textContent = '问问 明天';
+    btn.setAttribute('aria-label', '问问明天：关于「' + ((item && (item.title || (item.card && item.card.name))) || '这张卡片') + '」');
+    btn.addEventListener('click', function(){ todayBatchesAsk(item); });
+    wrap.appendChild(btn);
+    var feedback = root.querySelector('.card-v2-feedback');
+    if(feedback){ root.insertBefore(wrap, feedback); } else { root.appendChild(wrap); }
+  }
+  function todayBatchesAddMenu(slot, root, item){
+    var titleSec = root.querySelector('.card-v2-title');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tb-more';
+    btn.setAttribute('aria-label', '这张卡片的更多操作');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.textContent = '⋯';
+    var menu = document.createElement('div');
+    menu.className = 'tb-more-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    var items = 0;
+    function menuItem(label, onClick){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = label;
+      b.addEventListener('click', function(){
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+        onClick();
+      });
+      menu.appendChild(b);
+      items += 1;
+    }
+    function findAction(label){
+      var acts = root.querySelectorAll('.card-v2-action');
+      for(var i = 0; i < acts.length; i++){
+        if((acts[i].textContent || '').indexOf(label) === 0){ return acts[i]; }
+      }
+      return null;
+    }
+    /* 【兜底·真实回退】菜单项全部落到真实动作：优先点渲染器已渲染的真实按钮（走真实事件链），没有按钮时才用本机真实数据 */
+    var reply = findAction('回应这件事');
+    var open = findAction('打开来源');
+    if(reply){ menuItem('回应这件事', function(){ reply.click(); }); }
+    if(open){
+      menuItem('打开来源', function(){ open.click(); });
+    }else{
+      var src = item && item.brief && item.brief.source && item.brief.source.url;
+      if(typeof src === 'string' && /^https?:\/\//i.test(src)){ menuItem('打开来源', function(){ window.open(src, '_blank', 'noopener,noreferrer'); }); }
+    }
+    ['useful','not_interested','report'].forEach(function(k){
+      var fb = root.querySelector('.card-v2-feedback-btn[data-feedback="' + k + '"]');
+      if(fb && !fb.disabled){
+        menuItem(k === 'useful' ? '有用' : (k === 'not_interested' ? '不感兴趣' : '反馈问题'), function(){ fb.click(); });
+      }
+    });
+    if(!items){ return; }
+    if(titleSec){ titleSec.appendChild(btn); }
+    else { btn.style.position = 'absolute'; btn.style.top = '10px'; btn.style.right = '10px'; root.appendChild(btn); }
+    slot.appendChild(menu);
+    btn.addEventListener('click', function(ev){
+      ev.stopPropagation();
+      var willOpen = menu.hidden;
+      var host = slot.closest ? (slot.closest('#todayBatchesList') || document) : document;
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more-menu:not([hidden])'), function(m){ m.hidden = true; });
+      Array.prototype.forEach.call(host.querySelectorAll('.tb-more'), function(b){ b.setAttribute('aria-expanded', 'false'); });
+      if(willOpen){ menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); }
+    });
+  }
+  function todayBatchesDecorateCard(slot, view, item){
+    var root = view;
+    if(!root || !root.classList || !root.classList.contains('card-v2')){ return; }
+    todayBatchesCleanFakeEvidence(root);
+    /* 左侧竖条：按 kind 上色；卡片自带 accent 类时尊重原样 */
+    var kind = root.getAttribute('data-kind') || '';
+    var hasAccent = false;
+    for(var i = 0; i < root.classList.length; i++){
+      if(root.classList[i].indexOf('card-v2-accent-') === 0){ hasAccent = true; break; }
+    }
+    if(!hasAccent){
+      var accent = todayBatchesAccentForKind(kind);
+      if(accent){ root.style.setProperty('--cv-accent', accent); }
+    }
+    /* 副标题：只有真实数据（批次日期标签 / 行为标签）才插入 */
+    var sub = todayBatchesSubtitleText(item);
+    if(sub){
+      var sec = document.createElement('section');
+      sec.className = 'card-v2-subtitle';
+      sec.setAttribute('role', 'subtitle');
+      var sp = document.createElement('p');
+      sp.className = 'card-v2-text';
+      sp.textContent = sub;
+      sec.appendChild(sp);
+      var titleEl = root.querySelector('.card-v2-title');
+      if(titleEl && titleEl.nextSibling){ root.insertBefore(sec, titleEl.nextSibling); }
+      else if(root.firstChild){ root.insertBefore(sec, root.firstChild); }
+      else { root.appendChild(sec); }
+    }
+    todayBatchesAddMenu(slot, root, item);
+    todayBatchesAddAsk(root, item);
+  }
+  function todayBatchesCreateGroup(group){
+    var section = document.createElement('section');
+    section.className = 'tb-group';
+    section.setAttribute('aria-label', group.label + '的卡片批次');
+    var head = document.createElement('div');
+    head.className = 'tb-head';
+    var label = document.createElement('h2');
+    label.className = 'tb-label';
+    label.textContent = group.label;
+    head.appendChild(label);
+    var dateText = todayBatchesFmtDay(group.dayKey);
+    if(dateText){
+      var date = document.createElement('span');
+      date.className = 'tb-date';
+      date.textContent = dateText;
+      head.appendChild(date);
+    }
+    var count = document.createElement('span');
+    count.className = 'tb-count';
+    count.textContent = group.items.length + ' 张';
+    head.appendChild(count);
+    section.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'tb-cards';
+    group.items.forEach(function(item){
+      if(!item || item.suppressed === true){ return; }
+      var slot = document.createElement('div');
+      slot.className = 'tb-slot';
+      todayBatchesRenderCard(slot, item);
+      grid.appendChild(slot);
+    });
+    section.appendChild(grid);
+    if(group.hasMore){
+      var actions = document.createElement('div');
+      actions.className = 'tb-actions';
+      var more = document.createElement('button');
+      more.className = 'btn btn-ghost';
+      more.type = 'button';
+      more.textContent = '加载更多';
+      more.setAttribute('aria-label', group.label + ' 加载更多卡片');
+      more.addEventListener('click', function(){ todayBatchesLoadMore(more); });
+      actions.appendChild(more);
+      section.appendChild(actions);
+    }
+    return section;
+  }
+  function todayBatchesRender(){
+    var host = document.getElementById('todayBatchesList');
+    if(!host){ return; }
+    host.innerHTML = '';
+    todayBatchesGroups.forEach(function(group){
+      host.appendChild(todayBatchesCreateGroup(group));
+    });
+    var total = 0;
+    todayBatchesGroups.forEach(function(g){ total += g.items.length; });
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){
+      var bits = [];
+      if(todayBatchesServerTime){ bits.push('更新于 ' + todayBatchesFmtTime(todayBatchesServerTime)); }
+      if(todayBatchesLoaded){ bits.push('共 ' + total + ' 张卡片'); }
+      meta.textContent = bits.join(' · ');
+    }
+    /* A-K2：AI 内容免责声明——只在确有卡片内容时显示，加载/空/失败/未启用都不显示 */
+    var disc = document.getElementById('todayBatchesDisclaimer');
+    if(disc){ disc.hidden = !(todayBatchesLoaded && total > 0); }
+    var anyMore = todayBatchesGroups.some(function(g){ return g.hasMore; });
+    var older = document.getElementById('todayBatchesOlderWrap');
+    if(older){ older.hidden = !(todayBatchesLoaded && todayBatchesHasMore && !anyMore); }
+    var olderBtn = document.getElementById('todayBatchesOlderBtn');
+    if(olderBtn){ olderBtn.disabled = todayBatchesLoading; olderBtn.textContent = todayBatchesLoading ? '加载中…' : '加载更早批次'; }
+  }
+  function todayBatchesShowContent(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', todayBatchesLoaded && todayBatchesGroups.length === 0);
+    todayBatchesRender();
+  }
+  function todayBatchesMerge(batches, append){
+    if(!append){ todayBatchesGroups = []; }
+    (batches || []).forEach(function(batch){
+      if(!batch || typeof batch.dayKey !== 'string'){ return; }
+      var target = null;
+      for(var i = 0; i < todayBatchesGroups.length; i++){
+        if(todayBatchesGroups[i].dayKey === batch.dayKey){ target = todayBatchesGroups[i]; break; }
+      }
+      var items = Array.isArray(batch.items) ? batch.items : [];
+      if(target){
+        target.items = target.items.concat(items);
+        target.hasMore = batch.hasMore === true;
+        target.batchId = batch.batchId || target.batchId;
+        target.count += items.length;
+      }else{
+        todayBatchesGroups.push({
+          dayKey:batch.dayKey,
+          label:(typeof batch.label === 'string' && batch.label) ? batch.label : '更早',
+          batchId:batch.batchId || null,
+          items:items.slice(),
+          hasMore:batch.hasMore === true,
+          count:items.length
+        });
+      }
+    });
+  }
+  function todayBatchesFetch(cursor){
+    var q = '?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+    return fetch('/api/tomorrow/feed/batches' + q, { credentials:'include', headers:{ 'X-Requested-With':'fetch' } }).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(d){
+        return { status:r.status, ok:r.ok, data:d };
+      });
+    }).catch(function(){ return { status:0, ok:false, data:null }; });
+  }
+  function todayBatchesErrorKind(result){
+    var data = (result && result.data) || {};
+    var code = data.code || '';
+    if(result.status === 409 || code === 'feed_batches.snapshot_changed'){ return 'conflict'; }
+    if(result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor'){ return 'conflict'; }
+    if(result.status === 404 && code === 'feed_batches.disabled'){ return 'disabled'; }
+    return 'failure';
+  }
+  function todayBatchesFailText(result){
+    if(!result || result.status === 0){ return '连不上服务，请检查网络后重试。'; }
+    if(result.status === 401){ return '登录状态失效，请重新登录后再试。'; }
+    return '服务暂时不可用（HTTP ' + result.status + '），稍后再试。';
+  }
+  function todayBatchesShowError(message){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    var text = document.getElementById('todayBatchesErrorText');
+    if(text && message){ text.textContent = message; }
+    todayBatchesShow('todayBatchesError', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '批次流暂时打不开'; }
+  }
+  function todayBatchesFallback(){
+    /* 批次流未启用（feed_batches.disabled 或本地未连服务）：静默回落到旧 #todayCards。这是「未启用」态，与「失败」态分开显示。 */
+    todayBatchesShow('todayBatches', false);
+    var box = document.getElementById('todayCards');
+    if(box){ box.hidden = false; }
+  }
+  function todayBatchesShowConflict(){
+    todayBatchesShow('todayBatchesSkeleton', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    var text = document.getElementById('todayBatchesConflictText');
+    if(text){ text.textContent = '内容有更新，请刷新后查看最新批次。'; }
+    todayBatchesShow('todayBatchesBanner', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '内容有更新，请刷新后查看最新批次。'; }
+  }
+  function todayBatchesLoadFirst(force){
+    if(todayBatchesLoading){ return Promise.resolve(false); }
+    if(todayBatchesLoaded && !force){ todayBatchesShowContent(); return Promise.resolve(true); }
+    var section = document.getElementById('todayBatches');
+    var box = document.getElementById('todayCards');
+    if(!section || !box){ return Promise.resolve(false); }
+    if(!window.CardV2Renderer || typeof window.CardV2Renderer.renderEnvelope !== 'function'){ return Promise.resolve(false); }
+    if(typeof apiOn === 'function' && !apiOn()){ return Promise.resolve(false); }
+    todayBatchesLoading = true;
+    todayBatchesGroups = [];
+    todayBatchesCursor = null;
+    todayBatchesHasMore = false;
+    todayBatchesLoaded = false;
+    todayBatchesServerTime = null;
+    todayBatchesShow('todayBatchesBanner', false);
+    todayBatchesShow('todayBatchesError', false);
+    todayBatchesShow('todayBatchesEmpty', false);
+    todayBatchesShow('todayBatchesOlderWrap', false);
+    box.hidden = true;
+    section.hidden = false;
+    todayBatchesShow('todayBatchesSkeleton', true);
+    var meta = document.getElementById('todayBatchesMeta');
+    if(meta){ meta.textContent = '正在加载批次…'; }
+    return todayBatchesFetch(null).then(function(result){
+      todayBatchesLoading = false;
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, false);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesLoaded = true;
+        todayBatchesServerTime = result.data.serverTime || null;
+        todayBatchesShowContent();
+        return true;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return false; }
+      if(todayBatchesErrorKind(result) === 'disabled'){ todayBatchesFallback(); return false; }
+      todayBatchesShowError(todayBatchesFailText(result));
+      return false;
+    });
+  }
+  function todayBatchesLoadMore(trigger){
+    if(todayBatchesLoading || !todayBatchesHasMore || !todayBatchesCursor){ return; }
+    todayBatchesLoading = true;
+    var buttons = document.querySelectorAll('.tb-actions .btn, #todayBatchesOlderBtn');
+    Array.prototype.forEach.call(buttons, function(b){ b.disabled = true; b.dataset.idleText = b.textContent; b.textContent = '加载中…'; });
+    todayBatchesFetch(todayBatchesCursor).then(function(result){
+      todayBatchesLoading = false;
+      Array.prototype.forEach.call(buttons, function(b){
+        b.disabled = false;
+        b.textContent = b.dataset.idleText || (b.id === 'todayBatchesOlderBtn' ? '加载更早批次' : '加载更多');
+      });
+      if(result.ok && result.data && Array.isArray(result.data.batches)){
+        todayBatchesMerge(result.data.batches, true);
+        todayBatchesCursor = result.data.nextCursor || null;
+        todayBatchesHasMore = result.data.hasMore === true;
+        todayBatchesShowContent();
+        if(trigger && typeof trigger.scrollIntoView === 'function'){ trigger.scrollIntoView({ block:'nearest' }); }
+        return;
+      }
+      if(todayBatchesErrorKind(result) === 'conflict'){ todayBatchesShowConflict(); return; }
+      showToast('加载更多失败，请稍后重试');
+    });
+  }
+  function renderTodayBatches(){
+    /* 供 renderToday() 调用：首次拉取，之后只重渲染缓存。失败显示失败态（可重试）；未启用静默回落到旧卡片流。 */
+    todayBatchesBindQuick();
+    todayBatchesLoadFirst(false);
+  }
+  function todayBatchesBindQuick(){
+    if(todayBatchesBound){ return; }
+    todayBatchesBound = true;
+    var quick = document.getElementById('todayQuick');
+    if(quick){
+      var chips = quick.querySelectorAll('[data-today-quick]');
+      Array.prototype.forEach.call(chips, function(chip){
+        chip.addEventListener('click', function(){
+          var text = chip.getAttribute('data-today-quick') || '';
+          goTab('chat');
+          var inp = document.getElementById('composerInput');
+          if(inp){
+            inp.value = text;
+            setTimeout(function(){ inp.focus(); }, 120);
+          }
+        });
+      });
+    }
+    var refresh = document.getElementById('todayBatchesConflictRefresh');
+    if(refresh){ refresh.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var retry = document.getElementById('todayBatchesRetry');
+    if(retry){ retry.addEventListener('click', function(){ todayBatchesLoadFirst(true); }); }
+    var older = document.getElementById('todayBatchesOlderBtn');
+    if(older){ older.addEventListener('click', function(){ todayBatchesLoadMore(older); }); }
+    var emptyChat = document.getElementById('todayBatchesEmptyChat');
+    if(emptyChat){ emptyChat.addEventListener('click', function(){ goTab('chat'); }); }
+    /* ⋯ 菜单：点菜单外任意处收起（卡片内点击由菜单自身逻辑处理） */
+    document.addEventListener('click', function(e){
+      var menus = document.querySelectorAll('.tb-more-menu:not([hidden])');
+      Array.prototype.forEach.call(menus, function(m){
+        var host = m.parentNode;
+        if(host && host.contains(e.target)){ return; }
+        m.hidden = true;
+        if(host){ var b = host.querySelector('.tb-more'); if(b){ b.setAttribute('aria-expanded', 'false'); } }
+      });
+    });
+  }
+  /* 五层卡片动作：chat.composer.fill 由宿主接管（填对话输入框并切到对话页）；web.open 由渲染器默认走 window.open；connector.navigate 按契约只在配置页处理，本页不接管。 */
+  document.addEventListener('card-v2:composer-fill', function(e){
+    var text = (e.detail && e.detail.payload && e.detail.payload.text) || '';
+    if(!text){ return; }
+    goTab('chat');
+    var inp = document.getElementById('composerInput');
+    if(inp){
+      inp.value = text;
+      setTimeout(function(){ inp.focus(); }, 120);
+    }
+  });
+  /* A3 消费面：五层卡 web.open（L3）一律走服务端动作审批——拦截渲染器默认的 window.open
+     （preventDefault），先 prepare；服务端回 confirmationRequired（pending_confirmation，无回执）→
+     调渲染器把被点按钮原位换成「确认打开链接」+链接预览；确认点击 → stage:'confirm' consent:true
+     → 拿 prepared 回执再执行 + ack。渲染器缺位/缺任务编号时 fail-closed，绝不直接开链接。 */
+  document.addEventListener('card-v2:web-open', function(e){
+    var detail=(e && e.detail) || {};
+    var button=detail.element;
+    if(!button || !button.classList || !button.classList.contains('card-v2-action')){ return; }
+    e.preventDefault();
+    var root=button.closest ? button.closest('.card-v2') : null;
+    var item=root && root.__batchItem;
+    var taskId=item && item.id;
+    if(!taskId){ showToast("这张卡缺少任务编号，动作未执行"); return; }
+    performCardAction({taskId:taskId,id:taskId}, "open", function(pending){
+      mountCardConfirm(pending, button, (detail.payload && detail.payload.url) || "", "确认打开链接");
+    }, {deferPopup:true});
+  });
+  window.__tmCardAction = performCardAction; window.__tmReloadHistory = function(convId){ if(!streaming && (!convId || convId === S.activeConv)){ loadConvHistory(S.activeConv); } }; /* 后台任务结果回到对话后重读历史（tomorrow-agent-tasks.js） */
+  /* ---------- 任务 B 片段 ② 结束 ---------- */
+  function renderSilence(){
+    var counts = $("#silenceCounts"), list = $("#silenceList");
+    if(!counts || !list){ return; }
+    var pushed = S.cards.filter(function(c){ return c.decision === "now" || c.decision === "reform"; }).length; /* 只计数，不出百分比 */
+    /* A6：压下的拆成两格，每个数字都对应下面看得见的内容——延后存着（later 卡）/ 不给只留痕（drop 卡 + 沉默项） */
+    var heldLater = S.cards.filter(function(c){ return c.decision === "later"; }).length;
+    var heldDrop = S.silence.length + S.cards.filter(function(c){ return c.decision === "drop"; }).length;
+    counts.innerHTML = '<div class="c"><b>' + (pushed + heldLater + heldDrop) + '</b><span>看到</span></div>' +
+      '<div class="c"><b>' + pushed + '</b><span>现在给你</span></div>' +
+      '<div class="c"><b>' + heldLater + '</b><span>晚点再说</span></div>' +
+      '<div class="c"><b>' + heldDrop + '</b><span>没打扰你</span></div>';
+    list.innerHTML = "";
+    renderHeldGroups(list);
+    S.silence.forEach(function(it){
+      var el = document.createElement("div");
+      el.className = "silence-item";
+      el.innerHTML = '<p class="t">' + esc(it.t) + '</p><p class="r">' + esc(it.r) + '</p>' +
+        (it.wake ? '<button class="wake" type="button">这条其实该告诉我</button>' : '');
+      var w = $(".wake", el);
+      if(w){ w.addEventListener("click", function(){
+        S.cards.unshift({ id:"card-wake" + Date.now(), title:it.t, decision:"now", timeLabel:"你刚唤醒的",
+          reason:"你说这条其实该告诉你，我照办，并记下这类以后直接给。",
+          inputs:(function(){ var m = brainMatch(it.t + " " + it.r); return {capacity:"够", context:m.context, relation:m.relation, timing:"合适"}; })(),
+          conclusion:it.r, basis:"来自“今天压下的”留痕，你手动唤醒", uncertain:"信号仍然只有一条，结论请谨慎看。", sources:["沉默记录 · 今天"] });
+        S.silence = S.silence.filter(function(x){ return x !== it; });
+        save(); renderToday();
+        showToast("已提前到现在，并记下这类以后直接告诉你");
+      }); }
+      list.appendChild(el);
+    });
+    if(!S.silence.length && !heldRemote().length){ list.innerHTML = '<p class="empty-note">今天没有压下的候选，都已经给你了。</p>'; }
+  }
+  var HELD_TITLE = { TIMING_NO:"现在不方便，晚点再说", CAP_OVER:"此刻装不下，晚点再说", CTX_MISMATCH:"换个场合再给你", USER_DEFERRED:"你说晚点再说",
+    REL_TOO_FAR:"关系还远，先不打扰", USER_MARKED:"你说不感兴趣的", SUPPRESSED:"你说过别再提的", EXEC_FAILED:"这次没办成" };
+  var cardReasonLabels = {};
+  function withdrawFeedback(id){
+    var path = "/api/tomorrow/feedback";
+    // Keep generated IDs on the existing route. Send legacy or URL-sensitive IDs verbatim in JSON.
+    if(typeof id === "string" && id.length <= 128 && /^[a-z0-9][a-z0-9_\/-]*$/i.test(id)){
+      return apiSend("DELETE", path + "/" + encodeURIComponent(id));
+    }
+    return apiSend("DELETE", path, { id:id });
+  }
+  function appendCardReasonPicker(el){
+    if(!Object.keys(cardReasonLabels).length){ return; }
+    var select = document.createElement("select");
+    select.dataset.cardReason = "";
+    select.setAttribute("aria-label", "忽略或不感兴趣的原因（可选）");
+    select.add(new Option("反馈原因（可选）", ""));
+    Object.keys(cardReasonLabels).forEach(function(code){ select.add(new Option(cardReasonLabels[code], code)); });
+    el.prepend(select);
+  }
+  function selectedReason(el){
+    var select = el.querySelector("[data-card-reason]");
+    return select && select.value || undefined;
+  }
+  function appendReasonLabels(el, items){
+    items.filter(function(f){ return f.reasonLabel; }).forEach(function(f){
+      var note = document.createElement("p");
+      note.className = "small";
+      note.textContent = (f.kind === "dismiss" ? "忽略" : "不感兴趣") + "的原因：" + f.reasonLabel;
+      el.appendChild(note);
+    });
+  }
+  function appendCardFeedbackControls(el, c){
+    var items = c.feedbackItems || [];
+    if(!items.length){ return; }
+    appendReasonLabels(el, items);
+    if(!["dismiss","not_interested"].every(function(kind){ return items.some(function(f){ return f.kind === kind; }); })){
+      appendCardReasonPicker(el);
+    }
+    var labels = { not_interested:"不感兴趣", dismiss:"忽略", rating:"评价", reaction:"表情" };
+    function button(label, run){
+      var b = document.createElement("button");
+      b.className = "wake"; b.type = "button"; b.textContent = label;
+      b.addEventListener("click", function(){
+        b.disabled = true;
+        run().catch(function(){ showToast("操作失败，请重试"); }).finally(function(){ b.disabled = false; });
+      });
+      el.appendChild(b);
+      return b;
+    }
+    function undo(records){
+      return Promise.all(records.map(function(f){
+        return withdrawFeedback(f.id);
+      })).then(function(results){
+        var failed = results.find(function(r){ return !r.ok; });
+        showToast(failed ? "未能全部撤回：" + apiErr(failed) : "已撤回所选反馈");
+        refreshMain(["page-today"]);
+      });
+    }
+    items.forEach(function(f){
+      var b = button("撤回「" + (labels[f.kind] || "反馈") + "」", function(){ return undo([f]); });
+      b.setAttribute("data-withdraw-feedback", f.id);
+    });
+    ["not_interested", "dismiss"].forEach(function(kind){
+      if(items.some(function(f){ return f.kind === kind; })){ return; }
+      var b = button(labels[kind], function(){ return remoteCardFeedback(c, labels[kind], selectedReason(el)); });
+      b.setAttribute("data-feed", labels[kind]);
+    });
+    if(items.length > 1){ button("撤回我的反馈（全部）", function(){ return undo(items); }); }
+  }
+  function renderHeldGroups(list){
+    var held = heldRemote(); if(!held.length){ return; }
+    var order = Object.keys(HELD_TITLE), groups = {};
+    held.forEach(function(c){ var g = c.group || (c.decision === "later" ? "USER_DEFERRED" : "USER_MARKED"); (groups[g] = groups[g] || []).push(c); });
+    order.concat(Object.keys(groups).filter(function(g){ return order.indexOf(g) < 0; })).forEach(function(g){
+      if(!groups[g]){ return; }
+      var sec = document.createElement("div"); sec.className = "held-group"; sec.setAttribute("data-held-group", g);
+      sec.innerHTML = '<p class="layer-lab" style="margin-top:10px">' + esc(HELD_TITLE[g] || g) + ' · ' + groups[g].length + '</p>';
+      groups[g].forEach(function(c){
+        var el = document.createElement("div"); el.className = "silence-item"; el.setAttribute("data-held-id", c.id);
+        el.innerHTML = '<p class="t">' + esc(c.title) + '</p><p class="r">' +
+          (c.deliveryAction === 'wait' ? '等待 · ' : '') +
+          (c.timeLabel ? esc(c.timeLabel) + ' · ' : '') + esc(c.reason) + '</p>';
+        var act = null;
+        if((c.feedbackItems || []).length){ appendCardFeedbackControls(el, c); }
+        if(g === "SUPPRESSED"){
+          if(c.suppressionId){ act = ["撤回屏蔽", function(){ return apiSend("DELETE", "/api/tomorrow/taboos?id=" + encodeURIComponent(c.suppressionId)); }, "已撤回屏蔽"]; }
+        }
+        else if(g === "USER_DEFERRED"){ act = ["现在就看", function(){ return remoteCardAct(c, "wake"); }, null]; }
+        else if(g !== "EXEC_FAILED" && !(g === "USER_MARKED" && (c.feedbackItems || []).length)){ act = ["现在就看", function(){ return apiSend("POST", "/api/tomorrow/feed/wake", { taskId: c.taskId || c.id }); }, "今天照办，明天恢复按参数判断"]; }
+        if(act){
+          var b = document.createElement("button"); b.className = "wake"; b.type = "button"; b.textContent = act[0];
+          b.addEventListener("click", function(){
+            b.disabled = true;
+            Promise.resolve(act[1]()).then(function(r){
+              var rs = Array.isArray(r) ? r : [r], bad = rs.filter(function(x){ return x && x.ok === false; })[0];
+              if(bad){ b.disabled = false; showToast("没成功：" + apiErr(bad)); return; }
+              if(act[2]){ showToast(act[2]); }
+              refreshMain(["page-today"]);
+            });
+          });
+          el.appendChild(b);
+        }
+        appendBrakeControls(el, c); /* 批次3 ②：held 任务在「今天压下的」里可直接纠正/撤回纠正 */
+        sec.appendChild(el);
+      });
+      list.appendChild(sec);
+    });
+  }
+  function renderRef(){
+    var body = $("#refBody"), count = $("#refCount");
+    if(!body){ return; }
+    var items = [];
+    if(S.ref.schedule.length){
+      items.push({ t:"参考 · 今天 " + S.ref.schedule.length + " 个日程", d:S.ref.schedule.map(function(x){ return x.t + " " + x.n; }).join("、") + "。时间以日历为准，有变化在对话里告诉我就行。" });
+    }
+    if(S.ref.sleep.text){ items.push({ t:"参考 · " + S.ref.sleep.text, d:S.ref.sleep.note }); }
+    if(S.ref.weather.text){ items.push({ t:"参考 · 天气 " + S.ref.weather.text, d:S.ref.weather.note }); }
+    if(count){ count.textContent = items.length + " 条"; }
+    if(!items.length){
+      body.innerHTML = '<p class="empty-note">还没有参考数据。日程、天气这类接进来后会出现在这里——只是参考，不会变成任务。</p>';
+      return;
+    }
+    body.innerHTML = items.map(function(it){
+      return '<div class="ref-item"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span><b>' + esc(it.t) + '</b><span>' + esc(it.d) + '</span></span></div>';
+    }).join("");
+  }
+  /* ================= B2 双模式 · 34 张卡 ================= */
+  /* 双模式对照的消息流：纯净版不预置演示卡。条目由后端（/api/cards）或真实消息流填充，
+     结构为 { id, t, imp, cap, rel, ctx[], src, body }，judge34 按同一条判断链出四态。 */
+  var CARDS34 = [];
+  var CAP_RANK = { low:1, mid:2, high:3 }, CAP_LEVEL = { ok:3, tight:2, full:1 };
+  var REL_RANK = { core:3, mid:2, low:1 };
+  function judge34(c){
+    /* B2 判断链（顺序即优先级）：关系 → 时机 → 容量 → 情境 → 容量偏紧。
+       参数不写死：从“认识我”的维度和此刻时间推导——精力维度说上午高傍晚低，
+       15 点后容量按“紧”算；关系只推核心+经常层，陌生层不给；夜间且开了不推新卡，时机算不行。 */
+    var hour = new Date().getHours();
+    var capLimit = (hour >= 15 || hour < 8) ? CAP_LEVEL.tight : CAP_LEVEL.ok;
+    var tight = capLimit === CAP_LEVEL.tight;
+    var relLimit = REL_RANK.mid;
+    var timingNo = S.prefs.quietNight && (hour >= 22 || hour < 7);
+    var ctxNow = (hour >= 9 && hour < 19) ? "工作" : "居家";
+    if(REL_RANK[c.rel] < relLimit){ return { v:"drop", why:"关系太远——此刻只看核心与经常层，这条属于偶尔层" }; }
+    if(timingNo){ return { v:"later", why:"现在是安静时段（你开了“晚上 10 点后不推”）——延后到" + deferLabel() + "，不会丢" }; }
+    if(CAP_RANK[c.cap] > capLimit){
+      return c.imp === "high" ? { v:"reform", why:"超出此刻容量，但内容重要——改成一句话摘要" } : { v:"later", why:"超出此刻容量——延后到你有余力时" };
+    }
+    if(c.ctx.indexOf(ctxNow) < 0){
+      return c.imp === "high" ? { v:"reform", why:"情境是「" + c.ctx.join("/") + "」而你在" + ctxNow + "，但内容重要——压成一句提示" } : { v:"later", why:"情境不匹配（属于" + c.ctx.join("/") + "）——换个场合再给" };
+    }
+    if(tight && c.imp !== "high"){ return { v:"reform", why:"容量偏紧——只留要点，细节收进入口" }; }
+    return { v:"now", why:"信息、人、时刻三者都合适" };
+  }
+  var V34 = { now:{cls:"tag-now", label:"现在给"}, reform:{cls:"tag-reform", label:"改形态"}, later:{cls:"tag-later", label:"延后"}, drop:{cls:"tag-skip", label:"不给"} };
+  var c34Expanded = false;
+  function render34(){
+    var box = $("#cards34"), stats = $("#modeStats");
+    var bT = $("#modeToday"), bM = $("#modeTomorrow");
+    if(!box){ return; }
+    if(bT){ bT.classList.toggle("on", S.mode34 === "td"); }
+    if(bM){ bM.classList.toggle("on", S.mode34 === "tm"); }
+    if(!CARDS34.length){
+      box.innerHTML = '<p class="empty-note">还没有消息流进来。有了之后，同一批卡会在这里分别按「原版」和「Tomorrow」两种方式判断一遍。</p>';
+      if(stats){ stats.innerHTML = "还没有数据可比。"; }
+      return;
+    }
+    var counts = { now:0, reform:0, later:0, drop:0 };
+    var items = [];
+    CARDS34.forEach(function(c){
+      if(S.mode34 === "td"){
+        items.push('<div class="c34"><div class="r1"><span class="tt">' + esc(c.t) + '</span><span class="tag tag-now">推送</span></div>' +
+          '<p class="body">' + esc(c.body) + '</p><p class="why">原版只看信息本身：重要度 ' + c.imp + '，一律直接推。</p></div>');
+        return;
+      }
+      var r = judge34(c);
+      counts[r.v]++;
+      var diff = r.v !== "now" ? '<span class="diff">与原版不同</span>' : '';
+      if(r.v === "drop"){
+        items.push('<div class="c34 dropped"><div class="r1"><span class="tt">' + esc(c.t) + '</span>' + diff + '<span class="tag ' + V34[r.v].cls + '">' + V34[r.v].label + '</span></div>' +
+          '<p class="why">' + esc(r.why) + '。原文不展开，只留这行痕迹。</p></div>');
+      } else if(r.v === "later"){
+        items.push('<div class="c34"><div class="r1"><span class="tt">' + esc(c.t) + '</span>' + diff + '<span class="tag ' + V34[r.v].cls + '">' + V34[r.v].label + ' · ' + deferLabel() + '</span></div>' +
+          '<p class="why">' + esc(r.why) + '。已存下，到期自动恢复。</p></div>');
+      } else if(r.v === "reform"){
+        items.push('<div class="c34"><div class="r1"><span class="tt">' + esc(c.t) + '</span>' + diff + '<span class="tag ' + V34[r.v].cls + '">' + V34[r.v].label + '</span></div>' +
+          '<p class="body">' + esc(c.body.split("；")[0].split("。")[0]) + '。</p><p class="why">' + esc(r.why) + '，细节收进详情。</p></div>');
+      } else {
+        items.push('<div class="c34"><div class="r1"><span class="tt">' + esc(c.t) + '</span><span class="tag ' + V34[r.v].cls + '">' + V34[r.v].label + '</span></div>' +
+          '<p class="body">' + esc(c.body) + '</p><p class="why">' + esc(r.why) + '。</p></div>');
+      }
+    });
+    var shown = c34Expanded ? items : items.slice(0, 6);
+    box.innerHTML = shown.join("") + (items.length > 6 ?
+      '<button class="btn btn-ghost" type="button" id="c34More" style="width:100%;margin-top:10px">' + (c34Expanded ? "收起" : "查看全部（共 " + items.length + " 张）") + '</button>' : "");
+    var moreBtn = $("#c34More", box);
+    if(moreBtn){ moreBtn.addEventListener("click", function(){ c34Expanded = !c34Expanded; render34(); }); }
+    if(stats){
+      if(S.mode34 === "td"){
+        stats.innerHTML = "原版模式：推送 <b>" + CARDS34.length + "/" + CARDS34.length + "</b>，被拦截 <b>0 张</b>——它没有“你此刻怎么样”这个变量。";
+      } else {
+        var pushed = counts.now + counts.reform, blocked = counts.later + counts.drop;
+        stats.innerHTML = "Tomorrow 模式：推送 <b>" + pushed + "/" + CARDS34.length + "</b>（现在给 " + counts.now + " · 改形态 " + counts.reform + "），被拦截 <b>" + blocked + " 张</b>（延后 " + counts.later + " 存着不丢 · 不给 " + counts.drop + " 只留痕迹）。";
+      }
+    }
+  }
+  var mT = $("#modeToday"), mM = $("#modeTomorrow");
+  if(mT){ mT.addEventListener("click", function(){ S.mode34 = "td"; save(); render34(); }); }
+  if(mM){ mM.addEventListener("click", function(){ S.mode34 = "tm"; save(); render34(); }); }
+

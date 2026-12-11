@@ -1,0 +1,755 @@
+/* ============================================================================
+   Tomorrow H5 · tomorrow-memory —— 记忆与设置渲染：事实/禁忌/偏好/通知/日程/认识我/资料/早报简报
+   由 public/tomorrow.html 的原内联主脚本按顶层语句边界切出（源行 2948-3696，行序与词法保持原样）。
+   依赖 core；部分写回函数在 chat 文件（拆分后仍按原顺序调用）。
+   ============================================================================ */
+"use strict";
+  /* ================= 渲染层（全部从 S 渲染，改完 save() 后重渲染，两处永远一致） ================= */
+  var DEC_TAG = { now:{cls:"tag-now", label:"● 现在就给你"}, reform:{cls:"tag-reform", label:"● 说短点给你"}, later:{cls:"tag-later", label:"● 晚点再给你"}, drop:{cls:"tag-skip", label:"● 这次不给你"} };
+  function renderCounts(){
+    var f = S.facts.length, p = PREF_DEFS.filter(function(d){ return S.prefs[d.key]; }).length, t = S.taboos.length;
+    [["stripFacts"],["stripPrefs"],["stripTaboos"],["memFactsN"],["memPrefsN"],["tabooCount"]].forEach(function(pair){});
+    var set = function(id, v){ var el = document.getElementById(id); if(el){ el.textContent = v; } };
+    set("stripFacts", f + " 条"); set("stripPrefs", p + " 条"); set("stripTaboos", t + " 条");
+    set("memFactsN", f + " 条"); set("memPrefsN", p + " 条"); set("tabooCount", t + " 条");
+  }
+  /* ---------- 事实记忆 ---------- */
+  /* 记忆按来源看（原版 C1 的「全部/对话/语音/文档/关于我」语义；关于我在画像页，这里提示过去） */
+  var memSourceFilter = "全部";
+  var MEM_SOURCES = ["全部", "对话", "语音", "文档", "关于我"];
+  function memSourceOf(f){
+    var s = String((f && f.source) || "");
+    if(/语音/.test(s)) return "语音";
+    if(/文档/.test(s)) return "文档";
+    return "对话";
+  }
+  function renderMemSourceTabs(){
+    var box = $("#memSourceTabs"); if(!box){ return; }
+    if(box.children.length !== MEM_SOURCES.length){
+      box.innerHTML = "";
+      MEM_SOURCES.forEach(function(name){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "av-chip"; b.textContent = name;
+        b.setAttribute("data-mem-src", name);
+        b.addEventListener("click", function(){ if(name !== "语音"){ voiceNoteCancelRecording(); } memSourceFilter = name; renderFacts(); });
+        box.appendChild(b);
+      });
+    }
+    $$("[data-mem-src]", box).forEach(function(b){
+      var on = b.getAttribute("data-mem-src") === memSourceFilter;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  /* ---------- B2 语音笔记：录音 → 服务端 ASR → 转写预览 → 确认保存 → 语音 Tab 读回 ----------
+     边界（与 Codex 对齐）：笔记独立存储，不进 memory 全局事实/不参与每轮注入；
+     取消或转写失败不调用保存 → 零写入；重复确认同一 operationId 只保存一条。 */
+  var vnRec = null, vnAsrAbort = null, vnCycle = 0;
+  window.addEventListener("pagehide", voiceNoteCancelRecording);
+  function renderVoiceNoteSection(container){
+    var box = document.createElement("div");
+    box.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">'
+      + '<button class="btn btn-primary" type="button" id="vnRecBtn">录一条语音笔记</button>'
+      + '<span id="vnStatus" style="font-size:12px;color:var(--color-ink-3)"></span></div>'
+      + '<div id="vnList"></div>';
+    container.appendChild(box);
+    var btn = $("#vnRecBtn", box);
+    btn.addEventListener("click", voiceNoteToggle);
+    paintVoiceNoteRecorder();
+    loadVoiceNotesInto($("#vnList", box));
+  }
+  function loadVoiceNotesInto(el){
+    if(!el){ return; }
+    if(!apiOn()){ el.innerHTML = '<p class="empty-note">语音笔记需要连上服务端才能读回。</p>'; return; }
+    TomorrowAPI.get("/api/tomorrow/voice/notes").then(function(d){
+      if(!d || !Array.isArray(d.items)){ el.innerHTML = '<p class="empty-note">语音笔记暂时读不到，稍后刷新。</p>'; return; }
+      var items = Array.isArray(d.items) ? d.items : [];
+      if(!items.length){ el.innerHTML = '<p class="empty-note">还没有语音笔记。点上面「录一条语音笔记」，确认后保存的转写会留在这里。</p>'; return; }
+      el.innerHTML = "";
+      items.forEach(function(n){
+        var card = document.createElement("div");
+        card.className = "mem-item";
+        card.innerHTML = '<p class="txt"></p><p class="src"></p>';
+        $(".txt", card).textContent = n.text || "";
+        $(".src", card).textContent = (n.source || "语音 · 转写") + " · " + relTime(n.at || 0);
+        el.appendChild(card);
+      });
+    });
+  }
+  function paintVoiceNoteRecorder(){
+    var btn = $("#vnRecBtn"), st = $("#vnStatus");
+    if(btn){
+      btn.classList.toggle("listening", !!vnRec);
+      btn.disabled = !!vnAsrAbort;
+      btn.textContent = vnRec ? "停止并转写" : "录一条语音笔记";
+    }
+    if(st){ st.textContent = vnRec ? "正在录音，说完停顿或点停止" : vnAsrAbort ? "正在转写…" : ""; }
+  }
+  function voiceNoteCancelRecording(){
+    vnCycle = (vnCycle || 0) + 1;
+    if(vnRec){ vnRec.stop().catch(function(){}); vnRec = null; }
+    if(vnAsrAbort){ vnAsrAbort.abort(); vnAsrAbort = null; }
+    paintVoiceNoteRecorder();
+  }
+  function voiceNoteToggle(){
+    if(!apiOn()){ showToast("语音笔记需要连上服务端"); return; }
+    if(vnAsrAbort){ return; }
+    if(!vnRec){
+      var recording = pcmRecorder({ silenceMs:900, onAuto:function(){ if(vnRec === recording){ voiceNoteToggle(); } } });
+      vnRec = recording;
+      paintVoiceNoteRecorder();
+      recording.start().catch(function(e){
+        if(vnRec !== recording){ return; }
+        voiceNoteCancelRecording();
+        showToast("录不了音：" + ((e && e.message) || "设备不支持"));
+      });
+      return;
+    }
+    var rec = vnRec, cycle = vnCycle;
+    vnRec = null;
+    var controller = new AbortController();
+    vnAsrAbort = controller;
+    paintVoiceNoteRecorder();
+    rec.stop().then(function(buf){
+      return controller.signal.aborted ? null : asrSend(buf, controller.signal);
+    }).then(function(r){
+      if(cycle !== vnCycle){ return; }
+      if(r && r.ok){ voiceNotePreview(r.text); }
+      else { showToast("转写没成功：" + ((r && r.message) || "识别失败") + "，没有保存任何内容"); }
+    }).catch(function(){
+      if(cycle === vnCycle){ showToast("转写出错，没有保存任何内容"); }
+    }).finally(function(){
+      if(vnAsrAbort === controller){ vnAsrAbort = null; paintVoiceNoteRecorder(); }
+    });
+  }
+  function voiceNotePreview(text){
+    var mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+    var modal = document.createElement("div");
+    modal.className = "card";
+    modal.style.cssText = "width:100%;max-width:420px;background:#fff;padding:18px";
+    modal.innerHTML = '<h3 style="margin:0 0 6px;font-size:17px">转写预览</h3>'
+      + '<p style="font-size:13px;color:#666;margin:0 0 10px">确认没问题再保存；不保存就点取消，什么都不会写入。</p>';
+    var ta = document.createElement("textarea");
+    ta.value = String(text || ""); ta.rows = 4;
+    ta.style.cssText = "width:100%;box-sizing:border-box;font-size:14px;line-height:1.6;padding:10px;border:1px solid #d9d9e0;border-radius:10px;resize:vertical";
+    modal.appendChild(ta);
+    var row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;margin-top:14px";
+    var cancel = document.createElement("button");
+    cancel.type = "button"; cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.style.flex = "1";
+    var save = document.createElement("button");
+    save.type = "button"; save.className = "btn btn-primary"; save.textContent = "确认保存"; save.style.flex = "1";
+    var opId = "vn-" + uuid(), submitted = null;
+    cancel.addEventListener("click", function(){ if(!save.disabled){ mask.remove(); } });
+    save.addEventListener("click", function(){
+      var v = (ta.value || "").trim();
+      if(!v){ showToast("内容是空的，没保存"); return; }
+      if(v.length > 2000){ showToast("转写超过 2000 字，请缩短后保存"); return; }
+      if(submitted !== null && submitted !== v){ opId = "vn-" + uuid(); }
+      submitted = v;
+      save.disabled = true;
+      ta.readOnly = true;
+      apiSend("POST", "/api/tomorrow/voice/notes", { text:v, operationId:opId }).then(function(r){
+        if(r.ok && r.data && r.data.ok){
+          mask.remove();
+          showToast(r.data.created === false ? "这条已保存" : "已保存到语音笔记");
+          renderFacts();
+        } else {
+          showToast("保存尚未确认：" + apiErr(r) + "，可重试");
+          ta.readOnly = r.status === 0 || r.status >= 500;
+        }
+      }).finally(function(){ save.disabled = false; });
+    });
+    row.appendChild(cancel); row.appendChild(save);
+    modal.appendChild(row);
+    mask.appendChild(modal);
+    mask.addEventListener("click", function(e){ if(e.target === mask && !save.disabled){ mask.remove(); } });
+    document.body.appendChild(mask);
+  }
+  function youText(t){ return String(t == null ? "" : t).replace(/用户的/g, "你的").replace(/用户/g, "你").replace(/（(?:下|这|本|上)?周[一二三四五六日天]）/g, ""); } /* 傻瓜版：存的是「用户…」，显示成「你…」（只改显示） */
+  function renderFacts(){
+    var list = $("#factList"); if(!list){ return; }
+    list.innerHTML = "";
+    renderMemSourceTabs();
+    if(memSourceFilter === "关于我"){
+      list.innerHTML = '<p class="empty-note">称呼和画像在「我的 → 我的画像」里；这一栏先指过去，不重复放一份。</p>';
+      return;
+    }
+    var shown = memSourceFilter === "全部" ? S.facts : S.facts.filter(function(f){ return memSourceOf(f) === memSourceFilter; });
+    if(memSourceFilter === "语音"){
+      /* B2：语音笔记（服务端显式保存的转写；独立域，不进每轮对话注入） */
+      renderVoiceNoteSection(list);
+    }
+    if(!shown.length && memSourceFilter !== "语音"){
+      list.innerHTML = '<p class="empty-note">' + (memSourceFilter === "全部" ? '还没有。平时随口说说你的事，或者说“记住：……”，我就记在这里。' : ('还没有从「' + memSourceFilter + '」来源记下的记忆。')) + '</p>';
+    }
+    shown.forEach(function(f){
+      var item = document.createElement("div");
+      item.className = "mem-item"; if(f.remote){ item.setAttribute("data-fact-id", f.id); }
+      item.innerHTML = '<p class="txt">' + esc(youText(f.text)) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
+        '<p class="src">来源：' + esc(f.source) + '</p>' +
+        '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
+        '<div class="row"><button class="btn btn-ghost" type="button" data-fix>更正</button>' +
+        '<button class="btn btn-quiet" type="button" data-move>移入禁忌</button></div>' +
+        '<form class="inline-form" hidden><input class="mini-input" type="text" value="' + esc(f.text) + '" aria-label="更正内容">' +
+        '<span style="display:flex;gap:8px"><button class="btn btn-primary" type="submit" style="flex:1">保存更正（版本 +1）</button>' +
+        '<button class="btn btn-ghost" type="button" data-cancel>取消</button></span></form>';
+      $("[data-fix]", item).addEventListener("click", function(){ $("form", item).hidden = false; $("input", item).focus(); });
+      $("[data-cancel]", item).addEventListener("click", function(){ $("form", item).hidden = true; });
+      $("form", item).addEventListener("submit", function(e){
+        e.preventDefault();
+        var v = $("input", item).value.trim();
+        if(!v){ return; }
+        if(f.remote){ remoteFixFact(f, v); return; }
+        f.text = v; f.version += 1; f.updated = "刚刚"; f.source = "对话 · 更正";
+        save(); renderFacts(); renderCounts();
+        showToast("已更正，现在是 v" + f.version);
+      });
+      $("[data-move]", item).addEventListener("click", function(){
+        if(f.remote){ remoteFactToTaboo(f); return; }
+        S.facts = S.facts.filter(function(x){ return x.id !== f.id; });
+        S.taboos.push({ id:"tb" + Date.now(), text:f.text, source:"你从事实记忆移入", at:"刚刚" });
+        save(); renderFacts(); renderTaboos(); renderCounts();
+        showToast("已移入禁忌：不再提醒，但没有删除");
+      });
+      item.setAttribute("role", "button"); item.setAttribute("tabindex", "0");
+      item.addEventListener("click", function(e){ if(e.target.closest("button,form,input")){ return; } item.classList.toggle("open"); });
+      item.addEventListener("keydown", function(e){ if(e.key === "Enter" && e.target === item){ item.classList.toggle("open"); } });
+      list.appendChild(item);
+    });
+  }
+  /* ---------- 版本冲突 ---------- */
+  function renderConflicts(){
+    var box = $("#conflictBox"); if(!box){ return; }
+    box.innerHTML = "";
+    S.conflicts.forEach(function(cf){
+      var el = document.createElement("div");
+      el.className = "banner banner-warn"; el.setAttribute("role","status");
+      el.innerHTML = '<span class="tx"><b>这条在两台设备上都改过：</b>「' + esc(cf.topic) + '」。' + esc(cf.source) + '。选一份保留，另一份会留进历史版本，不会直接删掉。</span>';
+      var wrap = document.createElement("div");
+      wrap.className = "card"; wrap.style.marginTop = "-4px";
+      wrap.innerHTML = '<p style="font-size:var(--text-md);color:var(--color-ink-2);line-height:1.5;margin-bottom:10px">本机：' + esc(cf.localText) + '<br>另一台：' + esc(cf.remoteText) + '</p>' +
+        '<div style="display:flex;flex-direction:column;gap:8px">' +
+        '<button class="btn btn-ghost" type="button" data-keep="local" style="width:100%">保留本机版本</button>' +
+        '<button class="btn btn-ghost" type="button" data-keep="remote" style="width:100%">保留另一台版本</button></div>';
+      $$("[data-keep]", wrap).forEach(function(b){
+        b.addEventListener("click", function(){
+          var keep = b.getAttribute("data-keep") === "local" ? cf.localText : cf.remoteText;
+          S.facts.push({ id:"f" + Date.now(), text:cf.topic + "：" + keep.replace(/（.*?）/g, ""), source:"冲突处理 · 你选的版本", version:3, declared:false, updated:"刚刚" });
+          S.conflicts = S.conflicts.filter(function(x){ return x.id !== cf.id; });
+          save(); renderConflicts(); renderFacts(); renderCounts();
+          showToast("冲突已处理，保留了你选的版本");
+        });
+      });
+      box.appendChild(el); box.appendChild(wrap);
+    });
+  }
+  /* ---------- 禁忌区（记忆页 + 我的页同一份数据） ---------- */
+  /* 服务端给的一些来源/标签文案带内部叫法，展示前统一换成人话（不改数据，只改显示） */
+  function userFacing(s){
+    return String(s || "")
+      .replace(/屏蔽链/g, "不再提")
+      .replace(/规则版/g, "")
+      .replace(/规则拟合/g, "")
+      .replace(/推断/g, "我估的")
+      .replace(/处置\s*·\s*/g, "")
+      .replace(/执行\s*·\s*/g, "")
+      .replace(/\s*·\s*·\s*/g, " · ")
+      .trim();
+  }
+  function renderTaboos(){
+    var list = $("#tabooList"), empty = $("#tabooEmpty");
+    if(list){
+      list.innerHTML = "";
+      S.taboos.forEach(function(tb){
+        var el = document.createElement("div");
+        el.className = "taboo-item";
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(tb.text) + '</p>' +
+          '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">来源：' + esc(userFacing(tb.source)) + ' · ' + esc(tb.at) + '</p>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">恢复提醒</button></div>';
+        $("button", el).addEventListener("click", function(){ restoreTaboo(tb.id); });
+        list.appendChild(el);
+      });
+      if(empty){ empty.hidden = S.taboos.length > 0; }
+    }
+    var ml = $("#mineTabooList"), me = $("#mineTabooEmpty");
+    if(ml){
+      ml.innerHTML = "";
+      S.taboos.forEach(function(tb){
+        var el = document.createElement("div");
+        el.className = "taboo-item"; el.style.marginTop = "0 0 10px";
+        el.innerHTML = '<p style="font-size:var(--text-sm)">' + esc(tb.text) + '</p>' +
+          '<p style="font-size:var(--text-xs);color:var(--color-ink-4);margin-top:2px">' + esc(userFacing(tb.source)) + ' · ' + esc(tb.at) + '</p>' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-ghost" type="button">恢复提醒</button></div>';
+        $("button", el).addEventListener("click", function(){ restoreTaboo(tb.id); });
+        ml.appendChild(el);
+      });
+      if(me){ me.hidden = S.taboos.length > 0; }
+    }
+    renderSysTaboos();
+    renderCounts();
+  }
+  function restoreTaboo(id){
+    if(apiOn() && !/^tb\d/.test(String(id))){ remoteRestoreTaboo(id); return; }
+    S.taboos = S.taboos.filter(function(x){ return x.id !== id; });
+    save(); renderTaboos();
+    showToast("已恢复提醒");
+  }
+  function refreshTaboo(){ renderTaboos(); }
+  /* ---------- 偏好（真的影响判断：渲染到记忆页与我的页两处容器） ---------- */
+  function renderPrefs(){
+    $$("[data-prefs]").forEach(function(box){
+      box.innerHTML = "";
+      PREF_DEFS.forEach(function(d){
+        var row = document.createElement("div");
+        row.className = "pref-row";
+        /* quietNight 的延后时间不是写死的「明早」：随 defer9 偏好实时算（明天 9:00 / 1 小时后） */
+        var desc = d.key === "quietNight" ? ("急事除外。打开后，夜间新卡一律延后到" + deferLabel() + "。") : d.desc;
+        row.innerHTML = '<span class="tx"><b>' + d.label + '</b><span>' + desc + '</span></span>';
+        var sw = document.createElement("button");
+        sw.className = "switch"; sw.type = "button"; sw.setAttribute("role","switch");
+        sw.setAttribute("aria-checked", S.prefs[d.key] ? "true" : "false");
+        sw.setAttribute("aria-label", d.label);
+        sw.addEventListener("click", function(){
+          if(apiOn()){ remoteTogglePref(d); return; }
+          S.prefs[d.key] = !S.prefs[d.key];
+          save(); renderPrefs(); renderToday();
+          showToast("「" + d.label + "」已" + (S.prefs[d.key] ? "打开" : "关闭") + "，判断已跟着变");
+        });
+        row.appendChild(sw);
+        box.appendChild(row);
+      });
+    });
+    renderCounts();
+  }
+  /* ---------- N5 通知与提醒（本地四开关 + 安静/汇总回执 + 推送订阅状态行） ---------- */
+  var NOTIFY_DEFS = [
+    { key:"pushNow", label:"判断结果到了就推", short:"判断结果", desc:"现在给、改形态的卡片有新消息就推给你。" },
+    { key:"pushBrief", label:"早报按时推", short:"早报", desc:"每天的早报到了时间就推给你，不用打开才看到。" },
+    { key:"pushRemind", label:"任务到期提醒", short:"到期提醒", desc:"待处置的任务快到期、或有新结果时推你一下。" }
+  ];
+  var notifySub = { status:"idle" }; /* idle/checking/local/noconfig/unsupported/denied/ready/subscribing/subscribed */
+  function renderNotify(){
+    var master = $("#notifyMaster"), group = $("#notifyPushGroup");
+    if(!master){ return; }
+    master.setAttribute("aria-checked", S.notify.enabled ? "true" : "false");
+    group.setAttribute("aria-disabled", S.notify.enabled ? "false" : "true");
+    group.style.opacity = S.notify.enabled ? "" : ".45";
+    NOTIFY_DEFS.forEach(function(d){
+      var sw = $("[data-notify=" + d.key + "]");
+      if(!sw){ return; }
+      sw.disabled = !S.notify.enabled;
+      sw.setAttribute("aria-checked", S.notify[d.key] ? "true" : "false");
+    });
+    var quiet = $("#notifyQuietReceipt"), sum = $("#notifySummary");
+    if(quiet){
+      if(S.prefs.quietNight){
+        quiet.textContent = "夜间不推：已开，延后到" + deferLabel() + "。";
+      } else {
+        quiet.innerHTML = "夜间推不推还没定——在<a href=\"#\" id=\"notifyPrefLink\" style=\"color:var(--color-brand)\">偏好</a>里打开「晚上 10 点后不推新卡」，这里会跟着显示。";
+        var pl = $("#notifyPrefLink");
+        if(pl){ pl.addEventListener("click", function(e){ e.preventDefault(); var b = document.querySelector("[data-prefs]"); if(b && b.closest(".card")){ b.closest(".card").scrollIntoView({behavior:"smooth"}); } }); }
+      }
+    }
+    if(sum){
+      if(!S.notify.enabled){
+        sum.textContent = "推送现在是关着的，什么都不会推；打开上面的总开关后，这里会告诉你正在推什么。";
+      } else {
+        var names = NOTIFY_DEFS.filter(function(d){ return S.notify[d.key]; }).map(function(d){ return d.short; });
+        sum.textContent = names.length ? ("正在推：" + names.join("、") + "。") : "总开关开了，但还没选推什么——上面三项至少打开一项，才会有推送。";
+      }
+    }
+    renderNotifySub();
+  }
+  function renderNotifySub(){
+    var row = $("#notifySubText"), btn = $("#notifySubBtn");
+    if(!row){ return; }
+    var texts = {
+      idle: "推送通道状态：检查中…",
+      local: "未填接口地址：订阅暂不可用，开关先存本地（只定意图，不承诺送达）。",
+      checking: "正在检查推送通道…",
+      noconfig: "推送通道未配置（后端 vapid 未设置）——订阅暂不可用。",
+      unsupported: (/iP(hone|od|ad)/.test(navigator.userAgent || "") && !navigator.standalone) ? "iPhone/iPad 的浏览器标签页收不到推送：点 Safari 分享按钮 →「添加到主屏幕」，再从主屏打开这里订阅；现在开关只记录意图。" : "内测阶段暂未接入推送通道（需要浏览器推送服务）；开关只记录你的意图，打开后我会按意图推送。",
+      denied: "浏览器已拒绝通知权限——去浏览器设置里允许通知后重试。", needperm: "浏览器还没允许通知——点右侧「开启通知」，允许后就能订阅推送。",
+      ready: "推送通道就绪：点右侧按钮订阅，之后按上面开关推送。", requesting: "正在请求浏览器通知权限…",
+      subscribing: "正在订阅…",
+      subscribed: "已订阅：按上面开关推送；取消订阅会停止到达。",
+      fail: "订阅失败：请确认浏览器允许通知，或稍后重试（开关不受影响）。"
+    };
+    row.textContent = texts[notifySub.status] || texts.idle;
+    if(!btn){ return; }
+    if(notifySub.status === "ready"){ btn.disabled = false; btn.textContent = "订阅"; }
+    else if(notifySub.status === "subscribed"){ btn.disabled = false; btn.textContent = "取消订阅"; }
+    else if(notifySub.status === "needperm" || notifySub.status === "requesting"){ btn.disabled = notifySub.status === "requesting"; btn.textContent = notifySub.status === "requesting" ? "请求中…" : "开启通知"; }
+    else { btn.disabled = true; btn.textContent = notifySub.status === "subscribing" ? "订阅中…" : "订阅"; }
+  }
+  function checkPushChannel(){
+    var base = TomorrowAPI.base();
+    if(base === null){ notifySub.status = "local"; renderNotifySub(); return; }
+    if(!notifyConsentBusy){
+      var revision = ++notifyConsentRevision, owner = notifyPageOwner();
+      TomorrowAPI.get(TomorrowAPI.endpoints.pushSubscribe + "?view=consent").then(function(saved){
+        if(notifyConsentBusy || revision !== notifyConsentRevision || base !== TomorrowAPI.base() || owner !== notifyPageOwner() ||
+           !saved || saved.object !== "push-consent" || (owner && saved.ownerId !== owner)){ return; }
+        if(saved.explicit || saved.subscribed){
+          ["enabled","pushNow","pushBrief","pushRemind"].forEach(function(key){ S.notify[key] = saved[key]; });
+          save(); renderNotify();
+        }
+      });
+    }
+    notifySub.status = "checking"; renderNotifySub();
+    TomorrowAPI.get(TomorrowAPI.endpoints.pushVapid).then(function(res){
+      if(!res || typeof res.publicKey !== "string" || !res.publicKey){
+        notifySub.status = "noconfig"; renderNotifySub(); return;
+      }
+      if(typeof window === "undefined" || !("PushManager" in window) || !("serviceWorker" in navigator)){
+        notifySub.status = "unsupported"; renderNotifySub(); return;
+      }
+      notifySub.publicKey = res.publicKey;
+      if(!("Notification" in window) || typeof Notification.requestPermission !== "function"){ notifySub.status = "unsupported"; renderNotifySub(); return; }
+      if(Notification.permission !== "granted"){
+        notifySub.status = Notification.permission === "denied" ? "denied" : "needperm"; renderNotifySub(); return;
+      }
+      notifySub.status = "ready"; renderNotifySub();
+    }, function(){ notifySub.status = "noconfig"; renderNotifySub(); });
+  }
+  function subscribePush(){
+    if(notifySub.status !== "ready"){ return; }
+    notifySub.status = "subscribing"; renderNotifySub();
+    navigator.serviceWorker.register("/sw.js").then(function(){
+      return navigator.serviceWorker.ready;
+    }).then(function(reg){
+      return reg.pushManager.getSubscription().then(function(existing){
+        return existing || reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlBase64ToUint8Array(notifySub.publicKey) });
+      })
+        .then(function(sub){
+          var json = sub.toJSON ? sub.toJSON() : null;
+          var body = json ? { endpoint: json.endpoint, keys: json.keys, consent: Object.assign({}, S.notify) } : null;
+          if(!body){ throw new Error("subscription shape"); }
+          return TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, body).then(function(ok){
+            if(ok){ notifySub.status = "subscribed"; showToast("已订阅推送"); }
+            else { notifySub.status = "ready"; showToast("订阅没保存到后端，稍后重试"); }
+            renderNotifySub();
+          });
+        });
+    }).catch(function(){
+      notifySub.status = "fail"; renderNotifySub(); showToast("订阅失败：允许通知后再试");
+    });
+  }
+  function unsubscribePush(){
+    if(notifySub.status !== "subscribed"){ return; }
+    navigator.serviceWorker.ready.then(function(reg){
+      return reg.pushManager.getSubscription();
+    }).then(function(sub){
+      var q = sub && sub.endpoint ? ("?endpoint=" + encodeURIComponent(sub.endpoint)) : "";
+      return TomorrowAPI.del(TomorrowAPI.endpoints.pushUnsubscribe + q);
+    }).then(function(ok){
+      notifySub.status = "ready";
+      renderNotifySub();
+      showToast(ok ? "已取消订阅" : "取消订阅没到达后端，稍后重试");
+    }).catch(function(){
+      notifySub.status = "ready";
+      renderNotifySub();
+      showToast("取消订阅没到达后端，稍后重试");
+    });
+  }
+  function urlBase64ToUint8Array(base64String){
+    var padding = "=".repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = atob(base64);
+    var arr = new Uint8Array(raw.length);
+    for(var i = 0; i < raw.length; i++){ arr[i] = raw.charCodeAt(i); }
+    return arr;
+  }
+  var notifyMasterBtn = $("#notifyMaster"), notifySubBtn = $("#notifySubBtn");
+  var notifyConsentBusy = false, notifyConsentRevision = 0;
+  function notifyPageOwner(){
+    if(typeof document === "undefined"){ return ""; }
+    var page = document.documentElement;
+    if(page.style.visibility === "hidden"){ return null; } /* 账号切换中，丢弃旧请求回包 */
+    return page.dataset.authOwner || "";
+  }
+  function toggleNotify(key, label){
+    if(notifyConsentBusy || notifyPageOwner() === null){ return; }
+    var next = Object.assign({}, S.notify);
+    next[key] = !next[key];
+    function apply(){
+      S.notify = next; save(); renderNotify();
+      showToast("「" + label + "」已" + (next[key] ? "打开" : "关闭"));
+    }
+    if(TomorrowAPI.base() === null){ apply(); return; }
+    notifyConsentBusy = true;
+    notifyConsentRevision += 1;
+    var owner = notifyPageOwner(), base = TomorrowAPI.base();
+    TomorrowAPI.post(TomorrowAPI.endpoints.pushSubscribe, Object.assign({action:"consent"}, next)).then(function(result){
+      notifyConsentBusy = false;
+      if(owner !== notifyPageOwner() || base !== TomorrowAPI.base()){ return; }
+      if(result === true || (result && result.object === "push-consent" && result.ok && (!owner || result.ownerId === owner) &&
+          ["enabled","pushNow","pushBrief","pushRemind"].every(function(flag){ return result[flag] === next[flag]; }))){ apply(); }
+      else { showToast("推送设置未确认，请重试"); if(typeof checkPushChannel === "function"){ checkPushChannel(); } }
+    }, function(){ notifyConsentBusy = false; showToast("推送设置未确认，请重试"); });
+  }
+  if(notifyMasterBtn){
+    notifyMasterBtn.addEventListener("click", function(){
+      toggleNotify("enabled", "允许推送");
+    });
+  }
+  NOTIFY_DEFS.forEach(function(d){
+    var sw = $("[data-notify=" + d.key + "]");
+    if(sw){ sw.addEventListener("click", function(){
+      if(!S.notify.enabled){ return; }
+      toggleNotify(d.key, d.label);
+    }); }
+  });
+  if(notifySubBtn){ notifySubBtn.addEventListener("click", function(){
+    if(notifySub.status === "ready"){ subscribePush(); }
+    else if(notifySub.status === "subscribed"){ unsubscribePush(); }
+    else if(notifySub.status === "needperm"){
+      notifySub.status = "requesting"; renderNotifySub(); Notification.requestPermission().then(function(perm){ notifySub.status = perm === "granted" ? "ready" : (perm === "denied" ? "denied" : "needperm"); renderNotifySub(); showToast(perm === "granted" ? "通知已开启——现在可以订阅推送了" : (perm === "denied" ? "没开通知权限：订阅推送需要它，可在浏览器设置里允许后重试" : "还没选择授权，可以再点一次「开启通知」")); }, function(){ notifySub.status = "needperm"; renderNotifySub(); showToast("通知授权没成功，稍后再试"); });
+    }
+  }); }
+  var calViewAllBtn = $("#calViewAll");
+  if(calViewAllBtn){ calViewAllBtn.addEventListener("click", function(){
+    var brief = (S.vizPages || []).filter(function(p){ return p.kind === "brief"; })[0];
+    if(brief){ openViz(brief.id); }
+    else { showToast("还没有简报可视化页——去对话里说「生成简报」"); }
+  }); }
+  /* ---------- N5 今天的日程（对接 /api/tomorrow/calendar 今天桶；冲突只用后端 conflicts，不猜时长） ---------- */
+  var calData = { items: [], source: "local" };
+  function fmtCalTime(iso){
+    try {
+      var d = new Date(iso);
+      if(!Number.isFinite(d.getTime())){ return ""; }
+      return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    } catch(e){ return ""; }
+  }
+  /* 批次3 ③：日历条目映射——inferred/derivedFrom 原样带上（推断条目要显示「推断，待确认」并保留来源） */
+  function mapCalItem(it){
+    return { id: it.id, title: it.title, startAt: it.startAt || it.when, endAt: it.endAt || null,
+      expired: !!it.expired,
+      inferred: it.inferred === true,
+      derivedFrom: Array.isArray(it.derivedFrom) ? it.derivedFrom.slice(0, 5) : [],
+      conflicts: Array.isArray(it.conflicts) ? it.conflicts : [] };
+  }
+  function renderCalCard(){
+    var head = $("#calHead"), list = $("#calList"), empty = $("#calEmpty"), count = $("#calCount");
+    if(!list){ return; }
+    var items = (Array.isArray(calData.items) ? calData.items : []).slice().sort(function(a, b){
+      var ta = a.startAt ? new Date(a.startAt).getTime() : 0, tb = b.startAt ? new Date(b.startAt).getTime() : 0;
+      if(!Number.isFinite(ta)){ ta = 0; } if(!Number.isFinite(tb)){ tb = 0; }
+      return ta - tb;
+    });
+    if(count){ count.textContent = "今天 · " + items.length + " 个日程"; }
+    if(!items.length){
+      if(head){ head.hidden = true; }
+      list.innerHTML = "";
+      if(empty){ empty.hidden = false; }
+      return;
+    }
+    if(head){ head.hidden = false; }
+    if(empty){ empty.hidden = true; }
+    list.innerHTML = "";
+    var nowMs = Date.now();
+    var nextTagged = false;
+    items.forEach(function(it){
+      var ev = document.createElement("div");
+      ev.className = "cal-ev";
+      if(it.inferred && it.derivedFrom && it.derivedFrom.length){ ev.setAttribute("data-derived-from", it.derivedFrom.join(",")); }
+      var t = fmtCalTime(it.startAt || it.when);
+      var stMs = it.startAt ? new Date(it.startAt).getTime() : 0;
+      var upcoming = Number.isFinite(stMs) && stMs > nowMs && !nextTagged;
+      if(upcoming){ nextTagged = true; }
+      var html = '<div class="viz-tl-row"><span class="viz-tl-t">' + esc(t || "--:--") + '</span>' +
+        '<span class="viz-tl-n">' + esc(it.title || "") + '</span>' +
+        (it.inferred ? '<span class="tag tag-later" title="按你聊到的时间整理，等你确认">待你确认</span>' : "") +
+        (it.expired ? '<span class="tag tag-later">已过期</span>' : "") +
+        (upcoming ? '<span class="tag tag-next">接下来</span>' : "") +
+        '</div>';
+      (Array.isArray(it.conflicts) ? it.conflicts : []).forEach(function(cf){
+        html += '<p class="cal-conflict"><span class="cal-dot" aria-hidden="true"></span>和「' + esc(cf.title || "") + '」重叠了</p>';
+      });
+      ev.innerHTML = html;
+      list.appendChild(ev);
+    });
+  }
+  function fetchCalendar(){
+    var base = TomorrowAPI.base();
+    if(base === null){
+      calData = { items: [], source: "local" };
+      renderCalCard();
+      return;
+    }
+    TomorrowAPI.get(TomorrowAPI.endpoints.calendar).then(function(res){
+      if(res && res.object === "calendar" && Array.isArray(res.buckets)){
+        var today = null;
+        res.buckets.forEach(function(b){ if(b.bucket === "today"){ today = b; } });
+        calData = {
+          source: "remote",
+          items: (today && Array.isArray(today.items)) ? today.items.map(mapCalItem) : []
+        };
+      } else if(res && Array.isArray(res.items)){
+        /* 合同兼容：也接受顶层扁平 items（按 bucket 取今天；没有 bucket 字段就全取） */
+        calData = {
+          source: "remote",
+          items: res.items.filter(function(it){ return !it.bucket || it.bucket === "today"; }).map(mapCalItem)
+        };
+      } else {
+        calData = { items: [], source: "remote-empty" };
+      }
+      renderCalCard();
+    }, function(){ calData = { items: [], source: "remote-fail" }; renderCalCard(); });
+  }
+  var calDeriveBtn = $("#calDeriveBtn");
+  if(calDeriveBtn){
+    calDeriveBtn.addEventListener("click", function(){
+      calDeriveBtn.disabled = true;
+      apiSend("GET", TomorrowAPI.endpoints.calendar + "?view=derive-sources").then(function(r){
+        if(!r.ok){ throw new Error(apiErr(r)); }
+        var items = r.data.items || [];
+        if(!items.length){ showToast("还没有带明确时间的事件，先在对话中记下一个安排。"); return; }
+        var previous = $("#calDerivePicker"); if(previous){ previous.remove(); }
+        var panel = document.createElement("div"); panel.id = "calDerivePicker";
+        var label = document.createElement("label"); label.textContent = "选择要加入日历的事件"; label.htmlFor = "calDeriveSource";
+        var select = document.createElement("select"); select.id = "calDeriveSource"; select.style.cssText = "display:block;width:100%;margin:8px 0";
+        items.forEach(function(item){ var option = document.createElement("option"); option.value = item.eventId; option.textContent = item.title; select.appendChild(option); });
+        var confirm = document.createElement("button"); confirm.className = "btn btn-primary"; confirm.textContent = "加入日历"; confirm.type = "button";
+        var cancel = document.createElement("button"); cancel.className = "btn btn-quiet"; cancel.textContent = "取消"; cancel.type = "button"; cancel.onclick = function(){ panel.remove(); };
+        confirm.onclick = function(){
+          confirm.disabled = true;
+          apiSend("POST", TomorrowAPI.endpoints.calendar, { action:"derive", eventId:select.value }).then(function(result){
+            if(!result.ok){ throw new Error(apiErr(result)); }
+            showToast(result.data.created === false ? "这条日程已在日历中" : "已加进日历，时间是从聊天里整理的");
+            panel.remove(); fetchCalendar();
+          }).catch(function(error){ showToast("没整理成：" + error.message); }).finally(function(){ confirm.disabled = false; });
+        };
+        panel.appendChild(label); panel.appendChild(select); panel.appendChild(confirm); panel.appendChild(cancel); calDeriveBtn.parentNode.after(panel);
+      }).catch(function(error){ showToast("没读取到事件：" + error.message); }).finally(function(){ calDeriveBtn.disabled = false; });
+    });
+  }
+  /* 语音偏好开关（我的页静态三枚，按标签映射到偏好键） */
+  var VOICE_PREF_MAP = { "语音朗读回复":"voiceRead", "语音显示字幕":"voiceCaps", "打字回复朗读":"typeRead" };
+  $$(".switch[data-pref]").forEach(function(sw){
+    var key = VOICE_PREF_MAP[sw.getAttribute("data-pref")];
+    if(!key){ return; }
+    sw.setAttribute("aria-checked", S.prefs[key] ? "true" : "false");
+    sw.addEventListener("click", function(){
+      S.prefs[key] = !S.prefs[key];
+      sw.setAttribute("aria-checked", S.prefs[key] ? "true" : "false");
+      save();
+      TomorrowAPI.post("/api/tomorrow/settings", { voice: { asr: !!S.prefs.voiceCaps, tts: !!S.prefs.typeRead, read: !!S.prefs.voiceRead } }).catch(function(){}); /* O8+J2 后端同步·失败静默：asr=语音显示字幕 / tts=打字回复朗读 / read=语音朗读回复 */
+      if(key === "voiceCaps"){ vsTranscript.hidden = !S.prefs.voiceCaps; vsCaps.setAttribute("aria-pressed", S.prefs.voiceCaps ? "true" : "false"); }
+      showToast("「" + sw.getAttribute("data-pref") + "」已" + (S.prefs[key] ? "打开" : "关闭"));
+    });
+  });
+  /* ---------- 认识我 · 6 维 ---------- */
+  window.__tmProfileApply = function(f){ /* 12-10 P1：服务端资料为准，写回本机显示 */ if(!f){ return; } var ch = false; [["userName","name"],["identity","identity"],["focus","focus"]].forEach(function(kv){ if(typeof f[kv[0]] === "string" && f[kv[0]] && f[kv[0]] !== S[kv[1]]){ S[kv[1]] = f[kv[0]]; ch = true; } }); var DM = { rhythm:"rhythm", energy:"energy", focus:"focusTime", scene:"lifeScene", stage:"stage", cogneed:"cogneed" }; S.dims.forEach(function(dm){ var v = f[DM[dm.key]]; if(typeof v === "string" && v && v !== dm.value){ dm.value = v; dm.source = "你改的"; ch = true; } }); if(ch){ save(); renderToday(); renderDims(); } return { name: S.name, identity: S.identity, focus: S.focus, dims: S.dims.map(function(d){ return { key: d.key, value: d.value, source: d.source }; }) }; };
+  function renderDims(){
+    var box = $("#dimList"); if(!box){ return; }
+    box.innerHTML = "";
+    S.dims.forEach(function(dm){
+      var def = null;
+      DIM_DEFS.forEach(function(x){ if(x.key === dm.key){ def = x; } });
+      if(!def){ return; }
+      var row = document.createElement("div");
+      row.className = "dim-row";
+      var infer = dm.source.indexOf("推断") === 0;
+      row.innerHTML = '<span class="tx"><b>' + def.label + (dm.source ? '<span class="dim-src' + (infer ? " infer" : "") + '">' + esc(dm.source) + '</span>' : '') + '</b>' +
+        '<span class="val">' + (dm.value ? esc(dm.value) : "未设置") + '</span><span class="dim-opts" hidden></span></span>';
+      var btn = document.createElement("button");
+      btn.className = "dim-edit"; btn.type = "button"; btn.textContent = "改";
+      btn.addEventListener("click", function(){
+        var opts = $(".dim-opts", row);
+        var open = opts.hidden;
+        opts.hidden = !open;
+        if(open && !opts.children.length){
+          def.options.forEach(function(op){
+            var c = document.createElement("button");
+            c.className = "chip-btn" + (op === dm.value ? " on" : ""); c.type = "button"; c.textContent = op;
+            c.addEventListener("click", function(){
+              dm.value = op; dm.source = "你改的"; if(window.__v4SaveDim){ window.__v4SaveDim(dm.key, op); } /* 12-10 P1：认识我存服务端，与「我的画像」同一份 */
+              save(); renderDims();
+              showToast(def.label + "已按你改的为准");
+            });
+            opts.appendChild(c);
+          });
+        }
+      });
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  }
+  /* ---------- 我的资料 ---------- */
+  var profileOpen = $("#profileOpen"), profilePanel = $("#profilePanel");
+  if(profileOpen && profilePanel){
+    profileOpen.addEventListener("click", function(){
+      profilePanel.hidden = !profilePanel.hidden;
+      if(!profilePanel.hidden){
+        $("#profileName").value = S.name || "";
+        $("#profileIdentity").value = S.identity || "";
+        $("#profileFocus").value = S.focus || "";
+      }
+    });
+    $("#profileForm").addEventListener("submit", function(e){
+      e.preventDefault();
+      S.name = $("#profileName").value.trim();
+      S.identity = $("#profileIdentity").value.trim();
+      S.focus = $("#profileFocus").value.trim();
+      save(); renderToday();
+      profilePanel.hidden = true;
+      if(window.__v4SaveProfile){ window.__v4SaveProfile({ userName: S.name, identity: S.identity, focus: S.focus }, "资料已保存，明天页的称呼会跟着变"); } else { showToast("资料已保存，明天页的称呼会跟着变"); }
+    });
+  }
+  /* ---------- 生成早报（只按当前真实数据现算，没有数据就如实说没有） ---------- */
+  function composeBrief(){
+    var parts = [];
+    var shown = S.cards.filter(function(c){ return c.decision !== "drop"; });
+    if(shown.length){ parts.push("今天有 " + shown.length + " 张卡片等你看，最上面是「" + shown[0].title + "」。"); }
+    var undone = S.tasks.filter(function(t){ return t.disp.key === "pending"; }).length;
+    if(undone){ parts.push("任务页还有 " + undone + " 件待处置，点开任务能看结果和过程。"); }
+    if(S.ref.schedule.length){ parts.push("今天 " + S.ref.schedule.length + " 个日程：" + S.ref.schedule.map(function(x){ return x.t + " " + x.n; }).join("、") + "。"); }
+    if(!parts.length){ return "还没有可汇总的事。有新动静我会先记下来，到时候一起告诉你。"; }
+    if(S.prefs.brief3){ parts = parts.slice(0, 3); }
+    return parts.join("");
+  }
+  var briefGenBtn = $("#briefGen");
+  if(briefGenBtn){ briefGenBtn.addEventListener("click", function(){
+    if(apiOn()){ TomorrowAPI.get("/api/tomorrow/briefs").then(function(d){ /* 12-10 P1：手动早报用服务端那份（与推送/简报同一口径），连不上才用本机拼、并如实说 */ var m = d && typeof d.morning === "string" ? d.morning.trim() : null; S.brief = m !== null ? (m || "今天还没有可汇总的事。有新动静我会先记下来，到时候一起告诉你。") : composeBrief(); save(); renderToday(); brief3Asked = false; brief3Fetch(); showToast(m !== null ? "早报已生成，去明天页看" : "没连上服务器，先按手机上的数据拼了一份"); goTab("today"); }); return; }
+    S.brief = composeBrief(); save(); renderToday();
+    showToast("早报已按当前数据生成，去明天页看");
+    goTab("today");
+  }); }
+
+  /* ---------- 简报三份（后端泳道 C 建 /api/tomorrow/briefs，返回 {morning,evening,health} 三份文本；
+     apiOn 时拉取并在今日简报区各显示一小节；后端没数据时 BRIEFS3 为空，本机简报原样不动） ---------- */
+  var BRIEFS3 = null, brief3Asked = false;
+  function brief3Fetch(){
+    if(!apiOn() || brief3Asked){ return; }
+    brief3Asked = true;
+    TomorrowAPI.get("/api/tomorrow/briefs").then(function(d){
+      if(!d || typeof d !== "object"){ return; }
+      var secs = [];
+      if(d.morning){ secs.push(["早报", d.morning]); }
+      if(d.evening){ secs.push(["晚报", d.evening]); }
+      if(d.health){ secs.push(["健康", d.health]); }
+      BRIEFS3 = secs.length ? secs : null;
+      renderBrief3();
+    });
+  }
+  function renderBrief3(){
+    var host = $("#brief3Host"); if(!host){ return; }
+    host.innerHTML = "";
+    if(!BRIEFS3 || !BRIEFS3.length){ host.hidden = true; return; }
+    host.hidden = false;
+    BRIEFS3.forEach(function(pair){
+      var s = document.createElement("div");
+      s.className = "brief3-sec";
+      var h = document.createElement("h4");
+      h.textContent = pair[0];
+      var p = document.createElement("p");
+      p.textContent = String(pair[1] == null ? "" : pair[1]).trim();
+      s.appendChild(h); s.appendChild(p);
+      host.appendChild(s);
+    });
+  }
+

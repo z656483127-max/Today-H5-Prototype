@@ -3,8 +3,12 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { renderAuthenticatedMuse, renderLogin } from '../../../app/authenticated-muse/view.js';
+import { assembleTomorrowPage } from '../../../app/authenticated-muse/assemble.js';
 
-const template = readFileSync(new URL('../../../public/tomorrow.html', import.meta.url), 'utf8');
+const template = assembleTomorrowPage(
+  readFileSync(new URL('../../../public/tomorrow.html', import.meta.url), 'utf8'),
+  (rel) => readFileSync(new URL('../../../public/' + rel, import.meta.url), 'utf8'),
+);
 const client = readFileSync(new URL('../../../public/authn.js', import.meta.url), 'utf8');
 
 test('authn Muse: anonymous document and authenticated template have disjoint storage access', () => {
