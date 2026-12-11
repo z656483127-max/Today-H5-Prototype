@@ -1961,6 +1961,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_STORE_MEMORY",
+      "category": "feature-flag",
+      "default": "json",
+      "stage": "experiment",
+      "owner": "cc",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "E0 第 2 批记忆（memory.json）后端：json（默认）| dual（双写，JSON 为准、写后对齐 SQLite，读时比一次并记 [store-parity]）| sqlite（只读写 tomorrow.sqlite，事实+版本史+夜间回执一个事务提交）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_STORE_MESSAGES",
       "category": "feature-flag",
       "default": "json",

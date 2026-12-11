@@ -94,11 +94,12 @@ Tomorrow（Node 单进程：server.js = Next.js 15 + 语音 WS 桥 + 总节拍�
 │
 ├── 9. 数据底座
 │   ├── app.sqlite ·························· 主库（任务 / 事件 / 投递 / 反馈 / 关系 / 连接器…，54 张表，迁移 001–051）
-│   ├── tomorrow.sqlite ····················· 迁移库（storage/tomorrowDb.js，表结构 v3）
+│   ├── tomorrow.sqlite ····················· 迁移库（storage/tomorrowDb.js，表结构 v4）
 │   │   ├── tm_messages ····················· TOMORROW_STORE_MESSAGES = json | dual | sqlite
 │   │   ├── tm_usage ························ TOMORROW_STORE_USAGE
-│   │   └── tm_agent_tasks ·················· TOMORROW_STORE_AGENT_TASKS
-│   ├── memory.json + memory.json.fts.sqlite ·· 记忆（待迁，方案已批）
+│   │   ├── tm_agent_tasks ·················· TOMORROW_STORE_AGENT_TASKS
+│   │   └── tm_memory ······················· TOMORROW_STORE_MEMORY（7 集合：facts/histories/profiles/…，一行一条）
+│   ├── memory.json + memory.json.fts.sqlite ·· 记忆（json 默认；dual/sqlite 时 FTS 旁库仍在，按 facts 自动重建）
 │   ├── authn.sqlite · billing.sqlite ······· 独立域库
 │   ├── 其余 *.json ························· 约 50 个小旁路存储（文件锁 + 原子写）
 │   └── 数据纪律 ···························· 数据地图（每个文件都写清删号怎么清）· 导出 · 清除

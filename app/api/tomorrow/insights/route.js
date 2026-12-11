@@ -1,8 +1,8 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { storeForOwner } from '@/server/tomorrow/application/persistence';
 import { buildFactRetrospective, applyInsightGuards } from '@/server/tomorrow/application/insights';
-import fs from 'node:fs';
-import path from 'node:path';
+// E0 第 2 批（2026-12-11）：按存储模式读记忆（json/dual 读 memory.json；sqlite 读 tomorrow.sqlite），不再直读文件。
+import { readMemoryState } from '@/server/tomorrow/memory/backend';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +15,7 @@ export const dynamic = 'force-dynamic';
 //   损坏/IO 错：与旧行为一致返回空列表（list 失败即忽略，见旧路由 try 语义），不抛错打断主路径。
 function loadMemoryFactsOnce({ actor, taskIds }) {
   try {
-    const filePath = process.env.TOMORROW_MEMORY_PATH || path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json');
-    if (!fs.existsSync(filePath)) return [];
-    const x = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const x = readMemoryState();
     if (x.version !== 1 || !Array.isArray(x.facts) || x.facts.some((f) => !f || typeof f.factId !== 'string' || typeof f.actor !== 'string' || !Number.isInteger(f.version))) {
       return [];
     }

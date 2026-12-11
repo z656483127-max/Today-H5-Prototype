@@ -49,6 +49,20 @@ const SCHEMA = [
     );
     CREATE INDEX IF NOT EXISTS tm_agent_tasks_actor ON tm_agent_tasks(actor, seq);
   ` },
+  // E0 第 2 批（2026-12-11）：记忆（memory.json）。一个集合一条行，collection 区分 facts/histories/…；
+  // key = factId / actor+factId / actor+profileId / 序号；seq = 在原数组里的先后（版本史链、夜间回执位置都靠它保持原顺序）。
+  { version: 4, sql: `
+    CREATE TABLE IF NOT EXISTS tm_memory (
+      collection TEXT NOT NULL,
+      key TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      seq INTEGER NOT NULL,
+      body TEXT NOT NULL,
+      PRIMARY KEY (collection, key)
+    );
+    CREATE INDEX IF NOT EXISTS tm_memory_collection_seq ON tm_memory(collection, seq);
+    CREATE INDEX IF NOT EXISTS tm_memory_actor ON tm_memory(actor, collection);
+  ` },
 ];
 
 const KEY = Symbol.for('tomorrow.sqliteConnections');

@@ -36,3 +36,54 @@ export function createSqliteCollection({ db, table, keyOf, actorOf }) {
     replaceAll(items) { return inTx(db, () => save(load(), items)); },
   };
 }
+
+// E0 第 2 批（2026-12-11）记忆迁移：同一个表里装多个集合（collection 列区分），做法与单集合版一致。
+// specs = { 集合名: { keyOf(item, index), actorOf(item) } }；读出 { 集合名: [...] }，每集合按 seq 保持原顺序。
+// 供 memory.js 的「整份 state 读写」使用：read() 出全部集合，save(before, after) 只写变了的行，replaceAll() 全量对齐（导入/--resync）。
+export function createSqliteCollectionSet({ db, table, specs }) {
+  const names = Object.keys(specs);
+  const blank = () => Object.fromEntries(names.map((name) => [name, []]));
+  const load = () => {
+    const out = blank();
+    const rows = db.prepare('SELECT collection, key, body FROM ' + table + ' ORDER BY collection, seq').all();
+    for (const row of rows) if (out[row.collection]) out[row.collection].push(JSON.parse(row.body));
+    return out;
+  };
+  function save(before, after) {
+    const up = db.prepare('INSERT INTO ' + table + '(collection, key, actor, seq, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT(collection, key) DO UPDATE SET actor = excluded.actor, seq = excluded.seq, body = excluded.body');
+    const del = db.prepare('DELETE FROM ' + table + ' WHERE collection = ? AND key = ?');
+    for (const name of names) {
+      const spec = specs[name];
+      const prev = new Map((before[name] || []).map((item, i) => [String(spec.keyOf(item, i)), { i, json: JSON.stringify(item) }]));
+      const seen = new Set();
+      (after[name] || []).forEach((item, i) => {
+        const key = String(spec.keyOf(item, i)); seen.add(key);
+        const old = prev.get(key); const json = JSON.stringify(item);
+        if (!old || old.json !== json || old.i !== i) up.run(name, key, String(spec.actorOf(item) || ''), i, json);
+      });
+      for (const key of prev.keys()) if (!seen.has(key)) del.run(name, key);
+    }
+  }
+  return {
+    read: load,
+    save,
+    /** 全量对齐（导入 / --resync）：一个事务内清空本表再整份写入 */
+    replaceAll(all) {
+      return inTx(db, () => {
+        db.prepare('DELETE FROM ' + table).run();
+        const ins = db.prepare('INSERT INTO ' + table + '(collection, key, actor, seq, body) VALUES (?, ?, ?, ?, ?)');
+        for (const name of names) (all[name] || []).forEach((item, i) => ins.run(name, String(specs[name].keyOf(item, i)), String(specs[name].actorOf(item) || ''), i, JSON.stringify(item)));
+      });
+    },
+    /** 与单集合版同签名：fn({ 集合名: [...] }) 原地改写；fn 返回 ok:false / none 时不写 */
+    update(fn, { shouldSave }) {
+      return inTx(db, () => {
+        const items = load();
+        const before = JSON.parse(JSON.stringify(items));
+        const out = fn(items);
+        if (shouldSave(out)) save(before, items);
+        return out;
+      });
+    },
+  };
+}

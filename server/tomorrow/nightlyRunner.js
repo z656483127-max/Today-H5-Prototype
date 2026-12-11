@@ -9,6 +9,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { persistStateAtomic } from './feedback.js';
 import { withFileLock } from './fileLock.js';
 import { appendMemoryVersion, currentAffirmedFacts, memoryEvidenceAt, renderMemoryMarkdown, validateMemoryHistories } from './memory.js';
+// E0 第 2 批（2026-12-11）：夜间整理不再自己开文件读写 memory.json，改走同一个存储后端——
+// 「事实 + 版本史 + 回执」在 sqlite 模式下是一个事务提交，dual 下先写 JSON（真相）再对齐库。
+import { createMemoryBackend, memoryPath } from './memory/backend.js';
 import { nightlyRebuildPlan, MAX_PER_TOPIC } from './nightlyRebuild.js';
 
 import { buildNightlyInference } from './readModels/nightlyEvidence.js';
@@ -43,8 +46,7 @@ function restoreRows(current, touched, previous, indices) {
 }
 
 function paths() {
-  const memory = path.resolve(process.env.TOMORROW_MEMORY_PATH ||
-    path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'memory.json'));
+  const memory = path.resolve(memoryPath());
   const journal = path.resolve(process.env.TOMORROW_NIGHTLY_RUNS_PATH || path.join(path.dirname(memory), 'nightly-runs.json'));
   const names = [memory, journal].flatMap(file => [file, file + '.lock', file + '.lock.reclaim']).map(name =>
     process.platform === 'win32' ? name.toLowerCase() : name);
@@ -66,8 +68,8 @@ function validateHistoryImage(facts, rows) {
   validateMemoryHistories({ histories: rows }, new Map(facts.map(fact => [fact.factId, fact])));
 }
 
-function readMemory(file) {
-  const state = readJson(file, () => ({ version: 1, facts: [] }));
+function readMemory(backend) {
+  const state = backend.read();
   if (state?.version !== 1 || !Array.isArray(state.facts) || state.facts.some(fact => !validFact(fact)) ||
     new Set(state.facts.map(fact => fact.factId)).size !== state.facts.length ||
     (state.histories !== undefined && (!Array.isArray(state.histories) || state.histories.some(row =>
@@ -108,9 +110,9 @@ function readJournal(file) {
 }
 
 // Both writers take the memory lock first. Only a positively dead owner is reclaimable.
-function locked(memory, journal, callback) {
+function locked(backend, journal, callback) {
   try {
-    return withFileLock(memory, () => withFileLock(journal, callback));
+    return backend.lock(() => withFileLock(journal, callback));
   } catch (error) {
     return fail('storage_error', error.code === 'EEXIST' ? '记忆或运行日志正在修改，请稍后重试' : '夜间存储失败：' + error.message);
   }
@@ -213,8 +215,9 @@ export function runNightlyReflection(input = {}) {
   if (!inWindow(now, window)) return fail('out_of_window', '当前不在指定反思时间窗内，未执行');
   try {
     const { memory, journal } = paths();
-    return locked(memory, journal, () => {
-      const state = readMemory(memory), log = readJournal(journal);
+    const backend = createMemoryBackend({ filePath: memory });
+    return locked(backend, journal, () => {
+      const state = readMemory(backend), log = readJournal(journal);
       const key = JSON.stringify([actor, now, window]);
       const previous = (state.nightlyRuns || []).find(row => row.key === key);
       if (previous) {
@@ -257,7 +260,8 @@ export function runNightlyReflection(input = {}) {
       log.prepared.push({ actor, key, id: run.id, rollbackToken: run.rollbackToken, preparedAt: now, memoryFile });
       atomic(journal, log);
       state.nightlyRuns = [...(state.nightlyRuns || []), record];
-      atomic(memory, state);
+      const write = backend.write(state);
+      if (!write.ok) throw new Error(write.message || '记忆写入失败');
       return { ok: true, run: copy(run) };
     });
   } catch (error) { return fail('storage_error', '夜间存储失败：' + error.message); }
@@ -290,8 +294,9 @@ export function rollbackNightly(input = {}) {
   if (!validText(rollbackToken)) return fail('rollback_not_found', '没有找到有效回滚记录');
   try {
     const { memory, journal } = paths();
-    return locked(memory, journal, () => {
-      const state = readMemory(memory), log = readJournal(journal);
+    const backend = createMemoryBackend({ filePath: memory });
+    return locked(backend, journal, () => {
+      const state = readMemory(backend), log = readJournal(journal);
       const record = (state.nightlyRuns || []).find(row => row.run.rollbackToken === rollbackToken);
       if (!record || record.status !== 'committed') return fail('rollback_not_found', '没有找到有效回滚记录');
       if (record.actor !== actor) return fail('rollback_forbidden', '不能回滚其他账号的记忆');
@@ -327,7 +332,8 @@ export function rollbackNightly(input = {}) {
       record.status = 'rolled_back';
       record.before = []; record.after = []; record.beforeHistories = []; record.afterHistories = [];
       delete record.delta;
-      atomic(memory, state);
+      const write = backend.write(state);
+      if (!write.ok) throw new Error(write.message || '回滚写入失败');
       return { ok: true, reverted };
     });
   } catch (error) { return fail('storage_error', '夜间回滚存储失败：' + error.message); }
@@ -340,7 +346,7 @@ export function rollbackNightly(input = {}) {
 export function nightlyDigest({ actor, now = Date.now(), maxAgeMs = 36 * 3600 * 1000 } = {}) {
   if (!validText(actor)) return { ok: false, code: 'invalid_actor' };
   let state;
-  try { state = readMemory(paths().memory); } catch { return { ok: false, code: 'storage_error' }; }
+  try { state = readMemory(createMemoryBackend({ filePath: paths().memory })); } catch { return { ok: false, code: 'storage_error' }; }
   const rows = (state.nightlyRuns || []).filter((row) => row && row.actor === actor && (row.status === 'committed' || row.status === 'invalidated') && row.run);
   const last = rows.sort((a, b) => (b.run.finishedAt || 0) - (a.run.finishedAt || 0))[0];
   if (!last || now - (last.run.finishedAt || 0) > maxAgeMs) return { ok: true, digest: null };
