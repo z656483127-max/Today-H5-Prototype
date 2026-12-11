@@ -528,7 +528,10 @@
     "server/tomorrow/plan-turn.test.mjs",
     "server/tomorrow/runtime/plan/plan.test.mjs",
     "lib/chat-plan-ui.test.mjs",
-    "server/tomorrow/application/adminMetrics.test.mjs"
+    "server/tomorrow/application/adminMetrics.test.mjs",
+    "lib/llm-fallback.test.mjs",
+    "server/tomorrow/application/modelFallback.test.mjs",
+    "server/tomorrow/capabilities/connector/connectors.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/agent-tasks/agent-budget-cover.test.mjs": "8e03bb1ca31d6104ac9924fb1e263512d472c8be2a2dd4d646b70c95740607db",
@@ -550,6 +553,7 @@
     "lib/chat-style-wiring.test.mjs": "24b6aea230d99416debdd871b46641ee735bd7eefd079d1dc5b9e8ececf364ef",
     "lib/labelProducer.test.mjs": "320b47d61227a088622bf241cd45a4a66dd227d4823e226d6a861cf524a276a0",
     "lib/llm-circuit-retry.test.mjs": "4c669822418b701c91999b3dbaeefd0698ff18c1c396302d351555bb706dcd21",
+    "lib/llm-fallback.test.mjs": "7b920cc967f2faed6bef3626f55e39eb555a7e7bf2598d3fe3e4559079f6c1b5",
     "lib/llm-matrix.test.mjs": "93c5067487b82029f12fe574ab296242e7e8f54b635c0c216032318d1451a820",
     "lib/llm-suite-tools.test.mjs": "62671efc05576e70d2d36ec99bcfd41af71e0a354a25b3ed41bf2be4c71abd3a",
     "lib/llm.test.mjs": "ec7fc3f512c6b5a148a9f8f5e4bc04cb1a9cacfa0598987918eb24b7a81c5dd3",
@@ -640,6 +644,7 @@
     "server/tomorrow/api-body-cap-memory.test.mjs": "957c5c25c8ef7bf55f4518e89e71d3f26cd50a72743b43f8fd4bc98bf8ff6ce1",
     "server/tomorrow/application/admin.test.mjs": "61d3c5555eb1a27726629bc6f865ad335935ada78eee94fa3e02a3271a68329a",
     "server/tomorrow/application/adminMetrics.test.mjs": "145088648547abf5f7b3ddfdc490d2a9daf7cdecf7e8ee1e67aa4da7ffd32dc7",
+    "server/tomorrow/application/modelFallback.test.mjs": "90d3a85f894cf86aab852d6bbcef27cb91dca5b0d82814948d53f336fffa8185",
     "server/tomorrow/archtest/dependencies.test.mjs": "cd9b04bca118cc73ecad79f79c03e5e9a6243468cba4c350a05398b01d478c32",
     "server/tomorrow/archtest/fiveLayers.test.mjs": "8ce855d55ec68ac70dd8c856946267e09a1c6997119a6e098ec5c5eb50a57102",
     "server/tomorrow/archtest/kernel.test.mjs": "612626feaf862d32ab18332307ed4130eadba9984954b983dcee76df7f2bbfdf",
@@ -690,6 +695,7 @@
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
     "server/tomorrow/candidate-once.test.mjs": "b386a32b550b1ac3d4c16b34e8eddb4639bd2e6c5a1f830e36f6e6168a54976a",
     "server/tomorrow/capabilities/connector/connector-exec.test.mjs": "b19065e89adc69bc31f7a0f8fd23084be42bb8b3630f14524aa32254745552af",
+    "server/tomorrow/capabilities/connector/connectors.test.mjs": "a2fb29e68d009a97acd24723436b9ac09c74ab7a79334665b11f8473d5277db6",
     "server/tomorrow/capabilities/embed/embed.test.mjs": "302f758a96dd291d3c3fc1bb439f3b05937ed60d97c82861fed1d5896e564e12",
     "server/tomorrow/capabilities/registry.test.mjs": "52f69bb949a2b0b5c78391854b5d401733808fc2378ad85943c64f31d7855233",
     "server/tomorrow/capabilities/reserved-ports.test.mjs": "3631f06f2ae7699d89fa822c7451fe675e77af34d0b772c7a2bdac0852477601",
@@ -778,7 +784,7 @@
     "server/tomorrow/ds-wire-d2-feed.test.mjs": "a653e4e947582c070d910efeae88c280e0c0dbc9bf09bfceeb939f0d68588569",
     "server/tomorrow/ds-wire-d3-speak.test.mjs": "4a635cb978a82ae75639c537bba37278b99df9ecab92e7f3fc0afb07ab9caeae",
     "server/tomorrow/ds-wire-e1-chat.test.mjs": "9055c869306877031334703e9cfa6bdcb90355b42fef03e0c0e7f8b7c4195484",
-    "server/tomorrow/dual-track-table-inventory.test.mjs": "18dce969e40b09aaddbc40bdc7d979444c5d05f3b92377e6f5eaf0c9d97b8224",
+    "server/tomorrow/dual-track-table-inventory.test.mjs": "8bb3c4161cc12eb2d1a523f45576d9dcc4d126a9eb8477a7f6ab4fd14ecbfa75",
     "server/tomorrow/due-precision-display.test.mjs": "6c82012192b098dd0c7b8c18a0c2022943c6e5557f81f3702deb9bfbe2bd4321",
     "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/due-provenance.test.mjs": "e2988b096e69e02e95809249d9d50a566595d122539ed74b0ac31d64671468fe",
@@ -1055,7 +1061,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4199,
+  "cases": 4223,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

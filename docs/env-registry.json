@@ -72,6 +72,13 @@
       "documented": true
     },
     {
+      "name": "CONNECTOR_TOKEN_SECRET",
+      "category": "secret",
+      "default": null,
+      "description": "连接器授权凭证的加密密钥（AES-256-GCM 信封，≥32 字符；未配置时即使开关打开也拒绝连接，绝不落明文）",
+      "documented": true
+    },
+    {
       "name": "DASHSCOPE_API_KEY",
       "category": "secret",
       "default": null,
@@ -90,6 +97,13 @@
       "category": "runtime",
       "default": null,
       "description": "DeepSeek API base URL",
+      "documented": true
+    },
+    {
+      "name": "DEEPSEEK_CHAT_FALLBACK_MODEL",
+      "category": "model",
+      "default": null,
+      "description": "chat 角色模型降级链的次级型号（同供应商，缺省 deepseek-flash；仅 TOMORROW_MODEL_FALLBACK=1 时生效）",
       "documented": true
     },
     {
@@ -125,6 +139,13 @@
       "category": "model",
       "default": null,
       "description": "主模型名",
+      "documented": true
+    },
+    {
+      "name": "DEEPSEEK_REASONER_FALLBACK_MODEL",
+      "category": "model",
+      "default": null,
+      "description": "reasoner 角色模型降级链的次级型号（同供应商，缺省 deepseek-chat；仅 TOMORROW_MODEL_FALLBACK=1 时生效）",
       "documented": true
     },
     {
@@ -1199,6 +1220,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_CONNECTORS_V1",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "连接器框架总开关（G2 能力层 2026-12-11）：=1 才可登记/连接/调用/撤销，动作自动进 runtime/catalog；内置本地日历样例，0 家外部；默认关，关时行为与改动前一致",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_CONVERSATIONS_PATH",
       "category": "storage-path",
       "default": null,
@@ -1549,6 +1581,17 @@
       "category": "storage-path",
       "default": null,
       "description": "消息 JSON（messages.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MODEL_FALLBACK",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "模型降级链开关（G2 2026-12-11）：=1 时主型号熔断打开/重试耗尽 → 按角色用同供应商次级型号再试一次；降级进运行账 + 用量归因；默认关，关时请求序列与错误码逐字不变",
       "documented": true
     },
     {

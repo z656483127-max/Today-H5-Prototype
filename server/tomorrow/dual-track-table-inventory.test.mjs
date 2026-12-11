@@ -37,12 +37,12 @@ const STATUS_TO_RECOMMENDATION = {
   legacy_global: 'delete-or-owner', legacy_archive: 'delete-with-fixtures',
 };
 
-test('清单覆盖全部迁移表：50 张逐表盘点，无遗漏、无重复、无幽灵表', () => {
+test('清单覆盖全部迁移表：53 张逐表盘点，无遗漏、无重复、无幽灵表', () => {
   const tables = migrationTables();
   const listed = manifest.tables.map((row) => row.table);
   assert.equal(new Set(listed).size, listed.length, '清单有重复表');
   assert.deepEqual([...tables.keys()].sort(), [...listed].sort());
-  assert.equal(listed.length, 50);
+  assert.equal(listed.length, 53); // 12-11 +3：G2 连接器 048
   for (const row of manifest.tables) {
     assert.ok(Array.isArray(row.migrations) && row.migrations.length, row.table + ' 缺迁移来源');
     for (const file of row.migrations) assert.ok(tables.get(row.table).includes(file), row.table + ' 迁移不符 ' + file);
@@ -60,22 +60,22 @@ test('逐表字段与状态/建议枚举合法；建议与状态一一对应；�
   }
 });
 
-test('分类计数与摘要一致：29 张 0 行 = 15 预留 + 13 已接线 + 1 遗留空表', () => {
+test('分类计数与摘要一致：32 张 0 行 = 15 预留 + 16 已接线 + 1 遗留空表', () => {
   const tally = manifest.tables.reduce((acc, row) => { acc[row.status] = (acc[row.status] || 0) + 1; return acc; }, {});
   for (const [status, count] of Object.entries(tally)) assert.equal(manifest.summary[status], count, status);
-  assert.equal(manifest.summary.tables, 50);
+  assert.equal(manifest.summary.tables, 53);
   const empty = manifest.tables.filter((row) => row.observedRows === 0);
-  assert.equal(empty.length, 29);
-  assert.equal(manifest.summary.observedEmpty, 29);
+  assert.equal(empty.length, 32);
+  assert.equal(manifest.summary.observedEmpty, 32);
   const emptyStatuses = empty.reduce((acc, row) => { acc[row.status] = (acc[row.status] || 0) + 1; return acc; }, {});
-  assert.deepEqual(emptyStatuses, { reserved_empty: 15, wired_empty: 13, legacy_global: 1 });
+  assert.deepEqual(emptyStatuses, { reserved_empty: 15, wired_empty: 16, legacy_global: 1 });
   assert.equal(empty.filter((row) => row.status === 'legacy_global').map((row) => row.table).join(','), 'feedbacks');
   assert.equal(manifest.tables.filter((row) => row.status === 'legacy_archive').map((row) => row.table).join(','), 'events');
 });
 
 test('文档覆盖：每张表在文档中出现，且结论数字与清单一致', () => {
   for (const row of manifest.tables) assert.ok(doc.includes(row.table), row.table + ' 未写进文档');
-  assert.ok(doc.includes('50 张表里 29 张为 0 行'), '结论缺 50/29 口径');
+  assert.ok(doc.includes('53 张表里 32 张为 0 行'), '结论缺 53/32 口径');
   assert.ok(doc.includes('44_drop_legacy_tables.sql'), '文档缺删除落地方式');
   for (const status of STATUSES) {
     const count = manifest.summary[status] || 0;

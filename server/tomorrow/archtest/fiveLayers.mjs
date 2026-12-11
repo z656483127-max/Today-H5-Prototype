@@ -388,6 +388,17 @@ additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 // application/chat(L4)→quality/precheck(L3)=1 相邻；开关 TOMORROW_QUALITY_V1 默认关——不新增跨级边。
 additions.set('server/tomorrow/quality/precheck.js', 3);    // 发出前 measure → 重写一次 → 再核 → 通过才发；失败回退
 
+// G2 能力层（DSH 2026-12-11）：连接器框架 + 模型降级链。
+// 连接器：声明/状态机/能力投影是纯契约（shared-contract，零依赖，被 L1 llm 之外的 L3 catalog 与 L3 service 共用）；
+// 本地日历执行器（L3 适配）→ calendarStore(L3) 同层；service（L3 编排）→ store/connectors(L3) 同层、
+// contract(SC) 不产生数值跨级边。模型降级：contracts/modelFallback 是 AsyncLocalStorage 纯契约（SC）；
+// application/modelFallback（L4 记账口）→ runLedger/usageLedger(L3) 相邻；lib/llm(L1) → SC 不跨级；
+// application/chat(L4) → application/modelFallback(L4) 同层 —— 均无新增跨级边。
+additions.set('server/tomorrow/contracts/modelFallback.js', 'shared-contract');
+additions.set('server/tomorrow/application/modelFallback.js', 4);
+additions.set('server/tomorrow/capabilities/connector/contract.js', 'shared-contract');
+additions.set('server/tomorrow/capabilities/connector/local_calendar.js', 3);
+additions.set('server/tomorrow/capabilities/connector/service.js', 3);
 // G4 治理（2026-12-11）：开关生命周期与按账号灰度都是纯策略（只读 env/registry 入参，零 I/O），
 // 同时被 L2/L3/L4 读（chat/admission、runtime/plan/detect、application/tasks、application/agentTasks），
 // 归 shared-contract 不产生任何跨级边（同 dueTime/conditionEngine 的处理）。

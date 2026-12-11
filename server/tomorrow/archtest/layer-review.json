@@ -1739,7 +1739,7 @@
     "file": "server/tomorrow/runtime/catalog.js",
     "layer": 3,
     "responsibility": "现有能力登记：由入口层注入 lib/tools 三组工具、技能、后台执行者工具定义（本层不跨级 import），加全家桶，补统一的风险/确认/计费/超时/开关/主体",
-    "evidenceLine": 59,
+    "evidenceLine": 61,
     "evidence": "export function buildCatalog({ chatTools = [], skillTools = [], executorTools = [] } = {}) {"
   },
   {
@@ -1993,6 +1993,41 @@
     "responsibility": "反复回来的目标判定（反复提及/长期期限/目标词）+ 类型归一（纯函数，无 IO）。",
     "evidenceLine": 41,
     "evidence": "export function judgeGoal(text, { priorTexts = [] } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/modelFallback.js",
+    "layer": "shared-contract",
+    "responsibility": "模型降级上下文（G2 2026-12-11）：AsyncLocalStorage 纯契约，把降级事件带给 L4 记账口；L1 只依赖本契约，不反向 import L3。",
+    "evidenceLine": 36,
+    "evidence": "export function reportModelFallback(event) {"
+  },
+  {
+    "file": "server/tomorrow/application/modelFallback.js",
+    "layer": 4,
+    "responsibility": "模型降级记账口（G2）：运行账追加 model.fallback 一步 + 用量账写降级归因（0 token，不重复计费）。",
+    "evidenceLine": 23,
+    "evidence": "export function createModelFallbackRecorder({ actor, runId, surface = 'chat', ledger = null, env = process.env, now = () => Date.now() } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/capabilities/connector/contract.js",
+    "layer": "shared-contract",
+    "responsibility": "连接器契约（G2）：登记校验、授权状态机（未连/已连/过期/撤销）与能力投影（risk/idempotent），纯声明零 IO。",
+    "evidenceLine": 179,
+    "evidence": "export function connectorCapabilities() {"
+  },
+  {
+    "file": "server/tomorrow/capabilities/connector/local_calendar.js",
+    "layer": 3,
+    "responsibility": "本地日历样例连接器执行器（G2）：0 家外部，读写 Today 自有日历（L3 calendarStore 同层）。",
+    "evidenceLine": 76,
+    "evidence": "export function executeLocalCalendarAction(actionName, context = {}) {"
+  },
+  {
+    "file": "server/tomorrow/capabilities/connector/service.js",
+    "layer": 3,
+    "responsibility": "连接器编排（G2）：授权状态机 + 作用域 + 密文凭证三重校验后执行动作；撤销/过期后调用显式被拒。",
+    "evidenceLine": 148,
+    "evidence": "export function callConnectorAction({ actor, action: actionName, args = {}, env = process.env, now = Date.now(), signal = null } = {}) {"
   },
   {
     "file": "server/tomorrow/runtime/runEvents.js",

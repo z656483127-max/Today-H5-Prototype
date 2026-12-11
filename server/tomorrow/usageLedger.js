@@ -166,10 +166,21 @@ export function costOf({ kind, inputTokens = 0, outputTokens = 0, seconds = 0, c
 }
 
 // 记一条用量（只由真实调用方调用；mock/fake 不得调用）
-export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, requests = 0, env = process.env, now = Date.now() } = {}) {
+// fallback（G2 · 2026-12-11）：可选归因对象 { from, to, role, reason } —— 本轮主型号降级到次级型号时，
+// 由 application/modelFallback 补一条「发生了降级」的用量事件（0 token、0 元，不重复计费），
+// 老调用方不传该字段时事件形状逐字不变（旧 JSON 兼容）。
+export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTokens = 0, seconds = 0, chars = 0, requests = 0, env = process.env, now = Date.now(), fallback = null } = {}) {
   if (!actor || !USAGE_KINDS.includes(kind)) return { ok: false, error: 'invalid input' };
   const cost = Math.max(0, costOf({ kind, inputTokens, outputTokens, seconds, chars, requests }));
-  const event = { kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, requests: Number(requests) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now };
+  const attribution = fallback && typeof fallback === 'object' && !Array.isArray(fallback)
+    ? {
+        from: typeof fallback.from === 'string' ? fallback.from.slice(0, 40) : null,
+        to: typeof fallback.to === 'string' ? fallback.to.slice(0, 40) : null,
+        role: typeof fallback.role === 'string' ? fallback.role.slice(0, 20) : null,
+        reason: typeof fallback.reason === 'string' ? fallback.reason.slice(0, 64) : null,
+      }
+    : null;
+  const event = { kind, model: String(model || '').slice(0, 40), inputTokens: Number(inputTokens) || 0, outputTokens: Number(outputTokens) || 0, seconds: Number(seconds) || 0, chars: Number(chars) || 0, requests: Number(requests) || 0, cost: Math.round(cost * 1e6) / 1e6, at: now, ...(attribution ? { fallback: attribution } : {}) };
   const mode = usageStoreMode(env);
   if (mode === 'sqlite') {
     try { sqlAppend(env, actor, event); return { ok: true, cost }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
