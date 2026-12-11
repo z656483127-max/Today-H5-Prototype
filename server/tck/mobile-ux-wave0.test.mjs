@@ -13,6 +13,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const tomorrow = fs.readFileSync(path.join(root, 'public/tomorrow.html'), 'utf8');
 // E1 瘦身：页面样式原样搬到 public/tomorrow-core.css（页面只留 <link>）；尺寸断言查这份样式源。
 const tomorrowCss = fs.readFileSync(path.join(root, 'public/tomorrow-core.css'), 'utf8');
+// 本次拆分：页面内联样式搬到 public/css/tomorrow.css
+const tomorrowPageCss = fs.readFileSync(path.join(root, 'public/css/tomorrow.css'), 'utf8');
 const qaSource = fs.readFileSync(path.join(root, 'public/qa/qa-card.js'), 'utf8');
 const login = fs.readFileSync(path.join(root, 'public/user-login.html'), 'utf8');
 
@@ -273,7 +275,7 @@ test('④ 我的 → 订阅推送：iOS 非主屏 PWA 时说明原因 + 给「�
 
 test('⑤ 触控目标：任务页/Feed/记忆批量/更多菜单/QA 选项/登录页链接都提到 ≥44px', () => {
   const tok = (s) => s.replace(/\s+/g, '');
-  const html = tok(tomorrow + tomorrowCss);
+  const html = tok(tomorrow + tomorrowCss + tomorrowPageCss);
   for (const [label, needle] of [
     ['任务卡 5 个操作', '.task-card.task-act{min-height:44px'],
     ['任务分组头折叠按钮', '#taskList.task-group-title{display:flex;align-items:center;width:100%;min-height:44px'],

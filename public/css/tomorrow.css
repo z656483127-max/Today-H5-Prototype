@@ -1,0 +1,184 @@
+/* public/css/tomorrow.css — 从 public/tomorrow.html 的 4 个内联 <style> 块按原顺序合并。
+ * 级联顺序不变：在 tomorrow-lite.css / tomorrow-core.css 之后。 */
+      /* [开始] 组件：今日页批次流（任务 B） */
+      [hidden]{display:none !important}
+      .today-batches{display:flex;flex-direction:column;gap:32px;margin-top:16px}
+      .tb-meta{margin:0;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-group{display:flex;flex-direction:column;gap:12px}
+      .tb-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+      .tb-label{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-date{font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-count{margin-left:auto;font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.5}
+      .tb-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+      .tb-slot{min-width:0}
+      .tb-slot>.card-v2{width:100%}
+      .tb-actions{display:flex;justify-content:center}
+      .today-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+      .tb-empty{text-align:center;padding:32px 16px}
+      .tb-empty h3{margin:0;font-size:var(--text-base);font-weight:600;line-height:1.5}
+      .tb-empty p{margin:8px 0 0;font-size:var(--text-sm);color:var(--color-ink-2);line-height:1.5}
+      .tb-empty .btn{margin-top:16px}
+      .tb-skel-wrap{display:flex;flex-direction:column;gap:12px}
+      .tb-skel{border-radius:10px;background:currentColor;opacity:.08;animation:tb-shimmer 1.4s ease infinite}
+      .tb-skel-head{width:32%;height:20px}
+      .tb-skel-card{height:168px;border-radius:16px}
+      @keyframes tb-shimmer{0%{opacity:.06}50%{opacity:.12}100%{opacity:.06}}
+      @media (min-width:768px){.tb-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media (prefers-reduced-motion:reduce){.tb-skel{animation:none}}
+      /* A-K2/A-K3：批次卡收口——左侧竖条 / 右上 ⋯ 菜单 / 固定「问问」/ 副标题 / 免责声明 */
+      .tb-slot{position:relative}
+      .tb-slot .card-v2::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:4px;border-radius:2px;background:var(--cv-accent,var(--cv-brand))}
+      .tb-slot .card-v2-title{display:flex;align-items:flex-start;gap:var(--cv-space-2,8px)}
+      .tb-slot .card-v2-title .card-v2-text{flex:1;min-width:0}
+      .tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--color-ink-3);font-size:20px;font-weight:600;line-height:1;cursor:pointer}
+      .tb-more:hover,.tb-more[aria-expanded="true"]{background:var(--color-fill)}
+      .tb-more-menu{position:absolute;top:62px;right:10px;z-index:40;min-width:148px;max-width:calc(100vw - 32px);padding:6px;display:flex;flex-direction:column;gap:2px;background:var(--color-surface);border:1px solid var(--color-line);border-radius:12px;box-shadow:var(--shadow-card)}
+      .tb-more-menu button{appearance:none;border:none;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--color-ink-1);font-size:var(--text-sm);line-height:1.5;overflow-wrap:anywhere}
+      .tb-more-menu button:hover{background:var(--color-fill)}
+      .tb-more-menu button:disabled{opacity:.5;cursor:default}
+      .tb-more-menu button:disabled:hover{background:transparent}
+      .tb-more-menu[hidden]{display:none}
+      .tb-ask-wrap{justify-content:flex-end}
+      .tb-disclaimer{margin:0;padding-top:4px;font-size:var(--text-xs);color:var(--color-ink-4);line-height:1.5;text-align:center}
+      /* [结束] 组件：今日页批次流 */
+
+/* N6：批3 网格（只新增材料要求的 pp 网格类，不动既有 CSS） */
+.pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (min-width:1024px){.pp-grid{grid-template-columns:repeat(4,1fr)}}
+.pp-cell{padding:12px;border:1px solid var(--color-line);border-radius:14px;background:var(--color-fill);text-align:left;min-height:44px;cursor:pointer;font:inherit}
+.pp-cell b{display:block;font-size:13px;font-weight:600;color:var(--color-ink-1)}
+.pp-cell span{display:block;font-size:12px;color:var(--color-ink-3);margin-top:2px}
+.pp-cell.on{background:var(--color-brand-weak);border-color:var(--color-brand)}
+.pp-cell.on b{color:var(--color-brand-ink)}
+
+/* 施工批：O20 导出按钮 / 简报三份 / 订阅分发「今天涉及」行（只加样式，不动既有 CSS） */
+#vizShareBtn{flex:none;padding:6px 12px;font-size:13px}
+.brief3-sec{border-top:1px solid var(--color-line-soft);margin-top:10px;padding-top:10px}
+.brief3-sec h4{font-size:13px;color:var(--color-brand-ink);margin:0 0 4px;font-weight:600}
+.brief3-sec p{font-size:14px;line-height:1.6;color:var(--color-ink-2);margin:0}
+.relation-line{font-size:13px;color:var(--color-ink-3);text-align:center;padding:6px 8px 12px}
+/* 结构化消息（KPI 卡 / 清单 / 表格） */
+.msg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:4px 0 10px}
+.msg-kpi{background:rgba(10,124,255,.06);border:1px solid rgba(10,124,255,.14);border-radius:12px;padding:9px 11px}
+.msg-kpi b{display:block;font-size:18px;font-weight:750;letter-spacing:-.02em;color:#0a7cff;line-height:1.15}
+.msg-kpi span{display:block;font-size:11.5px;color:var(--color-ink-3);margin-top:3px;line-height:1.4}
+.msg-sec{font-size:14px;font-weight:700;margin:12px 0 6px;letter-spacing:.01em}
+.msg-list{margin:4px 0 8px;padding-left:20px}
+.msg-list li{margin:4px 0;line-height:1.55}
+.msg-tblwrap{overflow-x:auto;margin:8px 0;border:1px solid var(--color-line);border-radius:12px}
+.msg-tbl{border-collapse:collapse;width:100%;font-size:12.5px;min-width:320px}
+.msg-tbl th{background:rgba(10,124,255,.06);font-weight:680;text-align:left;padding:8px 10px;border-bottom:1px solid var(--color-line);white-space:nowrap}
+.msg-tbl td{padding:7px 10px;border-bottom:1px solid var(--color-line);vertical-align:top;color:var(--color-ink-2)}
+.msg-tbl tbody tr:last-child td{border-bottom:none}
+.msg-p{margin:6px 0}
+
+/* ============ 实时组件 Live Widget（现在/接下来 · 今日进展） ============ */
+.live-widgets{display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 var(--space-3)}
+.lw-card{position:relative;background:var(--color-surface);border:1px solid var(--color-line);border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-card);padding:14px 16px 13px;overflow:hidden;transition:border-color .25s var(--easing-standard)}
+.lw-card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(120% 100% at 100% 0,rgba(0,138,255,.08),rgba(0,138,255,0) 62%)}
+.lw-now::after{background:radial-gradient(120% 100% at 100% 0,rgba(255,154,61,.13),rgba(255,154,61,0) 62%)}
+html[data-effective="dark"] .lw-card{background:#2C2C2E}
+html[data-effective="dark"] .lw-card::after{opacity:.6}
+.lw-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;position:relative;z-index:1}
+.lw-ic{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex:none;
+  color:var(--color-brand-ink);background:var(--color-brand-weak)}
+.lw-now .lw-ic{color:#B25B00;background:rgba(255,154,61,.16)}
+html[data-effective="dark"] .lw-now .lw-ic{color:#FFB35C;background:rgba(255,154,61,.18)}
+.lw-ic svg{width:16px;height:16px}
+.lw-title{font-size:13px;font-weight:650;letter-spacing:.01em;color:var(--color-ink-1)}
+.lw-live{margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--color-ink-3)}
+.lw-live i{width:6px;height:6px;border-radius:50%;background:var(--color-success);animation:lwPulse 2.2s var(--easing-standard) infinite}
+@keyframes lwPulse{0%{box-shadow:0 0 0 0 rgba(21,128,61,.42)}70%{box-shadow:0 0 0 6px rgba(21,128,61,0)}100%{box-shadow:0 0 0 0 rgba(21,128,61,0)}}
+.lw-card[data-state="error"] .lw-live i,.lw-card[data-state="stale"] .lw-live i{background:var(--color-warn);animation:none}
+.lw-card[data-paused="1"] .lw-live i{animation:none;opacity:.5}
+.lw-clock{display:flex;align-items:baseline;gap:9px;margin:0 0 10px;position:relative;z-index:1}
+.lw-clock b{font-size:34px;line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
+.lw-day{font-size:12px;color:var(--color-ink-3)}
+.lw-next{padding:10px 12px;border-radius:14px;background:var(--color-fill);border:1px solid var(--color-line-soft);position:relative;z-index:1}
+.lw-next-lab{display:inline-flex;align-items:center;font-size:11px;font-weight:650;color:var(--color-brand-ink);
+  background:var(--color-brand-weak);border-radius:var(--radius-full);padding:1px 8px;letter-spacing:.01em}
+.lw-next-title{font-size:15px;font-weight:650;line-height:1.35;margin-top:6px;color:var(--color-ink-1);overflow-wrap:anywhere}
+.lw-next-meta{font-size:12.5px;color:var(--color-ink-3);line-height:1.45;margin-top:3px}
+.lw-updated{font-size:11px;color:var(--color-ink-4);line-height:1.4;margin-top:9px;position:relative;z-index:1}
+.lw-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px;position:relative;z-index:1}
+.lw-stat{padding:11px 6px 9px;border-radius:14px;background:var(--color-fill);text-align:center}
+.lw-stat b{display:block;font-size:23px;font-weight:700;line-height:1.15;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--color-ink-1)}
+.lw-stat span{display:block;font-size:11.5px;color:var(--color-ink-3);margin-top:3px}
+.lw-more{margin-left:auto;min-height:44px;padding:0 2px;font-size:12px;font-weight:600;color:var(--color-brand-ink)}
+.lw-card[data-state="error"] .lw-updated,.lw-card[data-state="stale"] .lw-updated{color:var(--color-warn)}
+@media (min-width:768px){
+  .live-widgets{grid-template-columns:1fr 1fr;gap:14px}
+  #page-today>.live-widgets{grid-column:1/-1}
+}
+@media (min-width:1100px){ #page-today>.live-widgets{grid-column:1/-1} }
+@media (max-width:359.98px){
+  .lw-clock b{font-size:30px}
+  .lw-stat b{font-size:20px}
+}
+
+/* ============ 任务卡升级：到期/相对时间 + 快捷操作 ============ */
+.task-card{position:relative}
+.task-card .line1 .time{font-weight:600;color:var(--color-ink-3);font-variant-numeric:tabular-nums}
+.task-card .sub .due-abs{color:var(--color-ink-4);font-weight:500}
+.task-card .task-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--color-line-soft)}
+.task-card .task-act{min-height:44px;padding:0 14px;border-radius:var(--radius-full);border:1px solid var(--color-line);
+  background:var(--color-surface);font-size:13px;font-weight:600;color:var(--color-ink-2);
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background-color .15s var(--easing-standard),transform .12s var(--easing-standard)}
+.task-card .task-act:first-child{color:var(--color-brand-ink);border-color:rgba(0,138,255,.32);background:var(--color-brand-weak)}
+.task-card .task-act:active{transform:scale(.96)}
+.task-card .task-act:disabled{opacity:.55}
+html[data-effective="dark"] .task-card .task-act{background:#3A3A3C;border-color:rgba(255,255,255,.14);color:var(--color-ink-2)}
+html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,138,255,.18);border-color:rgba(0,138,255,.38);color:#7cc4ff}
+.due-chip{display:inline-flex;align-items:center;font-size:12px;color:var(--color-ink-3);background:var(--color-fill);
+  border:1px solid var(--color-line-soft);border-radius:var(--radius-full);padding:1px 9px;font-variant-numeric:tabular-nums}
+
+/* ============ ⑨ 任务页按轻重分组 + salience 短标（只读接口字段，前端不算） ============ */
+#taskList .task-group{margin-bottom:16px}
+#taskList .task-group-title{display:flex;align-items:center;width:100%;min-height:44px;text-align:left;border:0;background:none;padding:0;margin:0 0 8px;
+  font-size:var(--text-sm);font-weight:600;color:var(--color-ink-3)}
+#taskList .task-fold .task-group-body{max-height:0;overflow:hidden}
+.task-card .sal-label{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:var(--color-brand-ink);
+  background:var(--color-brand-weak);border:1px solid rgba(0,138,255,.2);border-radius:var(--radius-full);padding:1px 8px;white-space:nowrap}
+/* ============ 卡片事实依据区（对标 today blocks：数据格 + 为什么给你）============ */
+.fc-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin:8px 0 6px}
+.fc-fact{background:var(--color-fill);border:1px solid var(--color-line);border-radius:10px;padding:7px 9px;min-width:0}
+.fc-fact .k{display:block;font-size:10.5px;color:var(--color-ink-3);letter-spacing:.02em}
+.fc-fact b{display:block;font-size:12.5px;font-weight:680;color:var(--color-ink-1);margin-top:2px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-why-line{font-size:12px;color:var(--color-ink-2);line-height:1.5;margin:0 0 8px;padding-left:2px}
+/* 代码块折叠卡（观感：不把源码贴脸上） */
+.code-fold{margin:8px 0;border:1px solid var(--color-line);border-radius:12px;overflow:hidden;background:var(--color-fill)}
+.code-fold summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-size:12.5px;color:var(--color-ink-2)}
+.code-fold summary::-webkit-details-marker{display:none}
+.code-lang{font-weight:680;color:var(--color-brand-ink);background:var(--color-brand-weak);padding:1px 8px;border-radius:999px;font-size:11px}
+.code-meta{color:var(--color-ink-3);font-size:11.5px}
+.code-chev{margin-left:auto;transition:transform .2s}
+.code-fold[open] .code-chev{transform:rotate(180deg)}
+.code-pre{margin:0;padding:12px;max-height:320px;overflow:auto;background:#0e0e10;color:#e8e8ec;font-size:11.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.code-pre code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* 主动开口卡（明天页顶部，App 内） */
+.proactive-card{margin:10px 0 12px;padding:13px 14px;border-radius:15px;border:1px solid rgba(47,123,255,.25);background:linear-gradient(135deg,rgba(47,123,255,.10),rgba(139,92,246,.08));position:relative}
+.proactive-card .pc-head{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--color-brand-ink)}
+.proactive-card .pc-head b{font-size:12.5px;letter-spacing:.02em}
+.proactive-card .pc-dot{width:7px;height:7px;border-radius:50%;background:var(--color-brand);box-shadow:0 0 0 4px rgba(47,123,255,.12)}
+.proactive-card .pc-x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;color:var(--color-ink-3);padding:2px 4px;cursor:pointer;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+.proactive-card .pc-text{margin:7px 0 10px;font-size:13.5px;line-height:1.6;color:var(--color-ink-1)}
+.proactive-card .pc-acts{display:flex;gap:8px}
+.proactive-card .pc-btn{font-size:12px;padding:7px 13px;border-radius:9px;border:none;background:var(--color-brand);color:#fff;font-weight:600;cursor:pointer}
+.proactive-card .pc-btn.pc-ghost{background:transparent;color:var(--color-ink-2);border:1px solid var(--color-line)}
+/* 六缺件结构化提问卡（对齐 today 问卷式选择卡） */
+.clarify-card{margin:10px 0 4px;padding:13px 14px;border-radius:16px;border:1px solid rgba(47,123,255,.28);background:linear-gradient(160deg,rgba(47,123,255,.09),rgba(139,92,246,.06));max-width:92%}
+.clarify-card .cc-head{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--color-brand-ink);margin-bottom:9px}
+.clarify-card .cc-icon{display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--color-brand);color:#fff;font-size:11px;align-items:center;justify-content:center;font-weight:800}
+.clarify-card .cc-q{font-size:13.5px;line-height:1.55;color:var(--color-ink-1);margin:8px 0 7px}
+.clarify-card .cc-q b{color:var(--color-brand-ink)}
+.clarify-card .cc-opts{display:flex;flex-wrap:wrap;gap:7px}
+.clarify-card .cc-opt{font-size:12.5px;padding:8px 13px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-bg-2, #fff);color:var(--color-ink-2);cursor:pointer;font-weight:550;transition:all .15s}
+.clarify-card .cc-opt:active,.clarify-card .cc-opt.on{background:var(--color-brand);border-color:var(--color-brand);color:#fff}
+.clarify-card .cc-free{font-size:12px;color:var(--color-ink-3);padding:6px 0}
+.clarify-card .cc-foot{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--color-line)}
+.clarify-card .cc-progress{font-size:11px;font-weight:700;color:var(--color-brand-ink);background:rgba(47,123,255,.10);padding:2px 9px;border-radius:999px}
+.clarify-card .cc-tip{font-size:10.5px;color:var(--color-ink-3)}
