@@ -24,3 +24,6 @@ data/artifacts/
 .claude/worktrees/
 # 运行时产物（data 目录，不入库）
 data/
+# 但源码里的 data 目录要入库（12-11：G2/G3 的迁移 SQL 因上一行被忽略、没提交上来，合并时表不存在）
+!server/data/
+!server/data/**

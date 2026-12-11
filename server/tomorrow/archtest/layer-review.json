@@ -1529,7 +1529,7 @@
     "file": "server/tomorrow/application/agentTasks.js",
     "layer": 4,
     "responsibility": "后台任务应用服务：建任务经内核 task.run 后台执行、停止/补充/列表、结果按模板写回原对话",
-    "evidenceLine": 64,
+    "evidenceLine": 67,
     "evidence": "export function createAgentTaskService({ store = createAgentTaskStore(), messages = createMessageStore(), env = process.env, run = runAgentTask, executorDeps = {}, verifierDeps = {} } = {}) {"
   },
   {
@@ -1781,7 +1781,7 @@
     "file": "server/tomorrow/runtime/plan/detect.js",
     "layer": 3,
     "responsibility": "复杂请求判定：≥2 个不同动作才算复杂（纯规则、零依赖、只认登记能力）；停/继续命令词",
-    "evidenceLine": 38,
+    "evidenceLine": 44,
     "evidence": "export function detectIntents(text) {"
   },
   {
@@ -2028,5 +2028,19 @@
     "responsibility": "G1 调阈口径与生效读口：纯派生（deriveThresholds）+ appliedBudgetFor（只读 store，供 interruptBudgetFor 采用快照）。",
     "evidenceLine": 72,
     "evidence": "export function appliedBudgetFor(actor, { now = Date.now(), env = process.env, storeImpl = store } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/flagRollout.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared pure feature-flag read policy (env + per-account gray release); no I/O, no persistence.",
+    "evidenceLine": 59,
+    "evidence": "export function parseRolloutConfig(raw) {"
+  },
+  {
+    "file": "server/tomorrow/contracts/flagGovernance.js",
+    "layer": "shared-contract",
+    "responsibility": "// Shared pure switch-lifecycle audit (stage/owner/since/reviewBy); no I/O, no persistence.",
+    "evidenceLine": 46,
+    "evidence": "export function auditRegistry(registry, { today = utcToday() } = {}) {"
   }
 ]
