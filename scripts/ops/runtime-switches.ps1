@@ -141,6 +141,8 @@ $script:RuntimeSwitchKeys = @(
   'TOMORROW_SOURCE_RUNS'
   'TOMORROW_STORE_USAGE'
   'TOMORROW_STORE_AGENT_TASKS'
+  'TOMORROW_BUNDLE_LOOP'
+  'TOMORROW_THRESHOLD_TUNE'
 )
 $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TCK_CARD' = '1'
@@ -207,6 +209,8 @@ $script:RuntimeSwitchBuiltinDefaults = [ordered]@{
   'TOMORROW_SOURCE_RUNS' = '1'
   'TOMORROW_STORE_USAGE' = 'dual'
   'TOMORROW_STORE_AGENT_TASKS' = 'dual'
+  'TOMORROW_BUNDLE_LOOP' = '1'
+  'TOMORROW_THRESHOLD_TUNE' = '1'
 }
 
 # ---------------------------------------------------------------------------
