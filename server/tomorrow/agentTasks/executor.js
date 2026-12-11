@@ -92,13 +92,29 @@ export function sanitizeResult(raw, seen) {
  */
 // resume：停下来等他回答后接着做（store.checkpoint 存的现场：messages / seen / asked / usage），他的回答经 takeInputs 进来。
 // onPhase('running')：第一次真正动手（调工具）时回调，状态从 planning 进 running。
-export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS, resume = null, onPhase = null } = {}) {
+// workspace（E1，2026-12-11）：本次运行的独立工作区（agentTasks/workspace.js）；有就把读到的网页 / 交卷产物落进去，
+//   写失败不影响任务（工作区是附加物，不是执行前提）。无 workspace（直接调用/测试）时行为与之前逐字一致。
+export async function runAgentTask({ task, actor, signal, env = process.env, complete = null, tools = null, store = null, now = Date.now(), limits = EXECUTOR_LIMITS, resume = null, onPhase = null, workspace = null } = {}) {
   const call = complete || roleComplete('task_agent', env, { task: 'run' });
   const impl = tools || defaultExecutorTools({ actor, env });
   const usage = { calls: 0, tokens: 0, toolCalls: 0, ...(resume && resume.usage ? { calls: Number(resume.usage.calls) || 0, tokens: Number(resume.usage.tokens) || 0, toolCalls: Number(resume.usage.toolCalls) || 0 } : {}) };
   const evidence = []; // 检查员用：工具真实返回的内容（成功的，截断），不落库
   const seen = new Set([...(String(task.brief || '').match(URL_RE) || []), ...((resume && Array.isArray(resume.seen)) ? resume.seen : [])].map(normUrl));
   const step = (kind, text) => { try { store && store.addStep({ actor, taskId: task.taskId, kind, text }); } catch { /* 步骤记录失败不影响执行 */ } };
+  // 产物落工作区：路径/大小/并发隔离由 workspace 自己保证；这里只负责写，失败静默（附加物不挡执行）。
+  const writeArtifact = (rel, data) => {
+    if (!workspace || typeof workspace.write !== 'function') return;
+    try { workspace.write(rel, data); } catch { /* 工作区写失败不影响任务 */ }
+  };
+  const nowIso = () => new Date(typeof now === 'function' ? now() : now).toISOString();
+  const writeResultArtifacts = (result) => {
+    writeArtifact('result.json', JSON.stringify({ summary: result.summary, report: result.report, sources: result.sources, droppedSources: result.droppedSources, removedLinks: result.removedLinks, finishedAt: nowIso() }, null, 2) + '\n');
+    writeArtifact('report.md', String(result.report || '') + '\n');
+  };
+  const failed = (code, message) => {
+    writeArtifact('error.json', JSON.stringify({ code, message, finishedAt: nowIso() }, null, 2) + '\n');
+    return { status: 'failed', error: { code, message }, usage };
+  };
   const messages = resume && Array.isArray(resume.messages) && resume.messages.length ? resume.messages.map((m) => ({ ...m })) : [
     { role: 'system', content: executorSystemPrompt({ kind: task.kind, nowText: modelNowText(now) }) },
     { role: 'user', content: '任务：' + task.name + '\n\n说明：\n' + task.brief },
@@ -123,7 +139,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
     usage.calls++;
     usage.tokens += Number(r && r.usage && r.usage.total_tokens) || 0;
     if (signal && signal.aborted) return cancelled();
-    if (!r || r.ok === false) return { status: 'failed', error: { code: String((r && r.code) || 'model_error'), message: '模型调用失败：' + String((r && r.message) || '').slice(0, 160) }, usage };
+    if (!r || r.ok === false) return failed(String((r && r.code) || 'model_error'), '模型调用失败：' + String((r && r.message) || '').slice(0, 160));
     const calls = Array.isArray(r.toolCalls) ? r.toolCalls : [];
     if (!calls.length) {
       const text = String(r.content || '').trim();
@@ -133,9 +149,10 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
         messages.push({ role: 'user', content: '请调用 finish 交卷（summary / report / sources），不要直接回复文字。' });
         continue;
       }
-      if (!text) return { status: 'failed', error: { code: 'no_result', message: '执行者没有交出结果' }, usage };
+      if (!text) return failed('no_result', '执行者没有交出结果');
       const result = sanitizeResult({ summary: text.split('\n')[0], report: text, sources: [] }, seen);
       step('finish', '交卷（未走 finish）');
+      writeResultArtifacts(result);
       return { status: 'succeeded', result, usage, evidence };
     }
     messages.push({ role: 'assistant', content: r.content || '', tool_calls: calls, reasoning_content: r.reasoning || '' });
@@ -167,6 +184,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
         const result = sanitizeResult(args, seen);
         if (!result.report) { messages.push({ role: 'tool', tool_call_id: tc.id, content: '【失败】report 不能为空' }); continue; }
         step('finish', '交卷：' + result.summary.slice(0, 120) + (result.droppedSources || result.removedLinks ? '（删去未核实来源 ' + result.droppedSources + '、链接 ' + result.removedLinks + '）' : ''));
+        writeResultArtifacts(result);
         return { status: 'succeeded', result, usage, evidence };
       }
       let out;
@@ -175,7 +193,7 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
       else if (usage.toolCalls >= limits.MAX_TOOL_CALLS) out = { ok: false, message: '工具调用次数已用完，请调用 finish' };
       else {
         usage.toolCalls++;
-        try { out = await impl[name](args, { signal }); } catch (e) { out = { ok: false, message: String((e && e.message) || e).slice(0, 120) }; }
+        try { out = await impl[name](args, { signal, ...(workspace ? { workspace } : {}) }); } catch (e) { out = { ok: false, message: String((e && e.message) || e).slice(0, 120) }; }
       }
       if (signal && signal.aborted) return cancelled();
       if (out && out.ok !== false) {
@@ -185,8 +203,14 @@ export async function runAgentTask({ task, actor, signal, env = process.env, com
       const label = name === 'web_search' ? '搜索「' + String(args && args.query || '').slice(0, 40) + '」' : name === 'web_fetch' ? '读网页 ' + String(args && args.url || '').slice(0, 80) : name === 'memory_search' ? '查记忆「' + String(args && args.query || '').slice(0, 40) + '」' : String(name);
       step(name || 'tool', label + (out && out.ok === false ? ' → 失败：' + String(out.message || out.code || '').slice(0, 60) : out && name === 'web_search' ? ' → ' + (out.sources || []).length + ' 条' : ''));
       if (out && out.ok !== false && evidence.length < 10) evidence.push(renderToolResult(name, out).slice(0, 2000));
+      // 读到的网页原文落工作区（pages/NN-host.txt）：这次运行的文件产物，结束随工作区清理。
+      if (out && out.ok !== false && name === 'web_fetch') {
+        let host = 'page';
+        try { host = String(new URL(out.url || (args && args.url) || '').hostname).replace(/[^A-Za-z0-9.-]/g, '_').slice(0, 60) || 'page'; } catch { /* URL 不合法就用 page */ }
+        writeArtifact('pages/' + String(usage.toolCalls).padStart(2, '0') + '-' + host + '.txt', renderToolResult(name, out));
+      }
       messages.push({ role: 'tool', tool_call_id: tc.id, content: renderToolResult(name, out).slice(0, limits.MAX_TOOL_TEXT) });
     }
   }
-  return { status: 'failed', error: { code: 'step_limit', message: '步数用完仍没交卷' }, usage };
+  return failed('step_limit', '步数用完仍没交卷');
 }

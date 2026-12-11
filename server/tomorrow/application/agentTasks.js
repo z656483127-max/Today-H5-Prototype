@@ -8,6 +8,7 @@
 import { runJob } from '../kernel/scheduler.js';
 import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, trimCheckpoint } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
+import { createTaskWorkspace } from '../agentTasks/workspace.js';
 import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
 import { defaultCatalogOnce, agentToolRunners } from '../runtime/catalog.js';
 import { createCapUsage } from '../runtime/capUsage.js';
@@ -89,9 +90,16 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     const stop = new AbortController();
     controllers.set(ctlKey(actor, taskId), stop);
     const onPhase = (phase) => { if (phase === 'running' && !resume) store.transition({ actor, taskId, to: 'running' }); };
+    // E1（2026-12-11）：每次运行一个独立临时工作区（对齐 Today task-agent-runs/<uuid>/work）。
+    // 生命周期绑在服务端 run 上（客户端断开不影响），finally 里清理；建不出来就照常跑——工作区是附加物，不是执行前提。
+    let workspace = null;
+    try {
+      const opened = createTaskWorkspace({ taskId, actor, env });
+      workspace = opened && opened.ok ? opened.workspace : null;
+    } catch { workspace = null; }
     try {
       const wrapped = executorDeps.tools ? null : runtimeAgentTools({ actor, env, runId: taskId, parentId: started.task.originTurnId || null, groupId: started.task.conversationId || null });
-      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...executorDeps, ...(wrapped ? { tools: wrapped } : {}) });
+      const out = await run({ task: started.task, actor, env, store, signal: AbortSignal.any([signal, stop.signal]), resume, onPhase, ...(workspace ? { workspace } : {}), ...executorDeps, ...(wrapped ? { tools: wrapped } : {}) });
       const timedOut = signal.aborted && !stop.signal.aborted;
       if (!timedOut && out.status === 'pending_user_answer') {
         // 停下来等他回答：存执行现场，把问题发到原对话；这次作业到此结束（不占车道等人）
@@ -128,6 +136,8 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
       deliver(actor, taskId);
       return { ok: false, code: 'job_error' };
     } finally {
+      // 结束清理：成功 / 失败 / 停止 / 停下来等他回答，都删掉这次运行的工作区（清理失败由过期清扫兜底）。
+      if (workspace) { try { workspace.cleanup(); } catch { /* 已有过期清扫兜底，不挡任务收尾 */ } }
       controllers.delete(ctlKey(actor, taskId));
     }
   }

@@ -2012,6 +2012,38 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TASK_WORKSPACE",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "后台任务独立运行工作区（E1 第 5 项，对齐 Today task-agent-runs/<uuid>/work）：每次运行建一个临时目录、产物落 work/、结束清理；=0 关闭（不建目录，执行照旧）。内部行为，不改用户可见输出",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_TASK_WORKSPACE_DIR",
+      "category": "storage-path",
+      "default": null,
+      "description": "后台任务运行工作区根目录（缺省 os.tmpdir()/task-agent-runs）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_TASK_WORKSPACE_MAX_BYTES",
+      "category": "tuning",
+      "default": null,
+      "description": "单次运行工作区大小上限（默认 67108864 = 64 MiB）；超限写入显式失败，不截断",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_TASK_WORKSPACE_RETAIN_MS",
+      "category": "tuning",
+      "default": null,
+      "description": "崩溃遗留工作区的保留期（默认 3600000 = 1 小时）：超过后由懒清扫回收；本进程在跑的不删",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TCK_SPEC",
       "category": "feature-flag",
       "default": "v3",
