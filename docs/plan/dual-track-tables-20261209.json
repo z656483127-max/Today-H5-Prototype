@@ -9,24 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-<<<<<<< HEAD
-    "tables": 48,
-    "observedEmpty": 27,
-    "reserved_empty": 14,
-=======
     "tables": 50,
     "observedEmpty": 29,
     "reserved_empty": 15,
->>>>>>> origin/master
     "legacy_global": 8,
-    "wired_empty": 12,
     "legacy_archive": 1,
-<<<<<<< HEAD
-    "in_use": 13
-=======
     "in_use": 13,
     "wired_empty": 13
->>>>>>> origin/master
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -123,13 +112,11 @@
         "016_delivery_states.sql"
       ],
       "observedRows": 0,
-      "runtimeSqlRefs": [
-        "server/store/deliveryJournal.js"
-      ],
-      "status": "wired_empty",
+      "runtimeSqlRefs": [],
+      "status": "reserved_empty",
       "jsonAuthority": "delivery states JSON（deliveryStates.js）",
-      "note": "016 预留九态投递表；048 加列后由 store/deliveryJournal 在 G3 开关打开时写（九态 actOutcome + 重要度延迟账）；默认关，快照时仍 0 行",
-      "recommendation": "keep"
+      "note": "迁移 016 注释：JSON 域，SQLite 预留",
+      "recommendation": "decide"
     },
     {
       "table": "diaries",
@@ -681,21 +668,6 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "candidatePipeline 已接线；候选管线开关默认关",
-      "recommendation": "keep"
-    },
-    {
-      "table": "tomorrow_source_runs",
-      "migrations": [
-        "049_source_runs.sql"
-      ],
-      "observedRows": 0,
-      "runtimeSqlRefs": [
-        "server/store/sourceRuns.js",
-        "server/tomorrow/collect/index.js"
-      ],
-      "status": "wired_empty",
-      "jsonAuthority": null,
-      "note": "G3 链路① P0-2 采集运行台账（taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary）；runCollectTypes 已接线，开关 TOMORROW_SOURCE_RUNS 默认关，快照时 0 行",
       "recommendation": "keep"
     },
     {

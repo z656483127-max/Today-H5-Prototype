@@ -388,27 +388,11 @@ additions.set('server/tomorrow/quality/index.js', 3);       // 出口聚合
 // application/chat(L4)→quality/precheck(L3)=1 相邻；开关 TOMORROW_QUALITY_V1 默认关——不新增跨级边。
 additions.set('server/tomorrow/quality/precheck.js', 3);    // 发出前 measure → 重写一次 → 再核 → 通过才发；失败回退
 
-<<<<<<< HEAD
-// G3 判断与投递管道（2026-12-11，g3/judgment-delivery）：
-// 13 个新文件按职责归层；开关默认关，关闭时不产生新读写、响应形状不变。
-//   · 纯值契约（deliveryOutcome 九态/重要度二分/延迟记账）被 L2/L3/L4 共用 → shared-contract；
-//   · pipelineFlags 只读 env 字面量（每项独立开关）→ shared-contract，避免各层各读一份；
-//   · 事件契约/准入状态是 judge 层纯函数 → L2；投递账写路径/中继是应用层 → L4。
-additions.set('server/tomorrow/pipelineFlags.js', 'shared-contract');
-additions.set('server/tomorrow/contracts/pipelineStates.js', 'shared-contract');
-additions.set('server/tomorrow/events/contract.js', 2);
-additions.set('server/tomorrow/admissionState.js', 2);
-additions.set('server/tomorrow/deliveryOutcome.js', 4);
-additions.set('server/tomorrow/deliveryRelay.js', 4);
-additions.set('server/tomorrow/application/deliveryRecording.js', 4);
-// store/deliveryJournal(L3)、store/sourceRuns(L3) 与 judge/importanceDeferral(L2) 按目录自动归层。
-=======
 // G4 治理（2026-12-11）：开关生命周期与按账号灰度都是纯策略（只读 env/registry 入参，零 I/O），
 // 同时被 L2/L3/L4 读（chat/admission、runtime/plan/detect、application/tasks、application/agentTasks），
 // 归 shared-contract 不产生任何跨级边（同 dueTime/conditionEngine 的处理）。
 additions.set('server/tomorrow/contracts/flagRollout.js', 'shared-contract');   // 三态读法：off/whitelist/on
 additions.set('server/tomorrow/contracts/flagGovernance.js', 'shared-contract'); // stage/owner/since/reviewBy 审计
->>>>>>> origin/master
 
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
