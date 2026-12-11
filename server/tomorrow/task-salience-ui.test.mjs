@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const html = fs.readFileSync(path.join(root, 'public', 'tomorrow.html'), 'utf8');
+// 本次拆分：页面剩下的内联样式搬到了 public/css/tomorrow.css（页面只留 <link>）
+const pageCss = fs.readFileSync(path.join(root, 'public', 'css', 'tomorrow.css'), 'utf8');
 
 /* 按大括号配对把某个顶层函数原样切出来（函数体必须只含平衡大括号，本文件只用于小而平的新函数） */
 function fnSource(name) {
@@ -68,13 +70,13 @@ test('⑨ 分组渲染：四组标题 + 折叠组 data-fold 默认收起（max-h
   }
   assert.match(html, /sec\.className = "task-group" \+ \(g\.fold \? " task-fold" : ""\)/);
   assert.match(html, /title\.setAttribute\("data-fold", ""\)/);
-  assert.match(html, /#taskList \.task-fold \.task-group-body\{max-height:0;overflow:hidden\}/, '折叠组默认收起');
+  assert.match(html + pageCss, /#taskList \.task-fold \.task-group-body\{max-height:0;overflow:hidden\}/, '折叠组默认收起');
   assert.match(html, /bucket\.forEach\(function\(task\)\{ body\.appendChild\(taskCardEl\(task, visible\)\); visible\+\+; \}\)/, '折叠组只收起不删卡');
 });
 
 test('⑨ 卡片短标：右上角时间旁读 salience.label（sal-label），不前端算', () => {
   assert.match(html, /task\.salience && task\.salience\.label \? '<span class="sal-label">' \+ esc\(task\.salience\.label\)/, '短标只读接口 label');
-  assert.match(html, /\.task-card \.sal-label\{/, '短标样式存在');
+  assert.match(html + pageCss, /\.task-card \.sal-label\{/, '短标样式存在');
   assert.match(html, /salience: \(t\.salience && typeof t\.salience === "object"\) \? t\.salience : null,/, 'mapTaskItem 透传接口 salience');
   assert.ok(!html.includes('function taskSalience('), '前端不得实现自己的显著度计算');
 });
