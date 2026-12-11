@@ -37,11 +37,14 @@ export function tomorrowPageSource(separator = '\n') {
   const parts = [tomorrowHtmlSource()];
   for (const rel of TOMORROW_CSS_FILES) {
     const file = path.join(ROOT, rel);
-    if (fs.existsSync(file)) parts.push(fs.readFileSync(file, 'utf8'));
+    if (!fs.existsSync(file)) throw new Error('page-source: missing ' + rel);
+    parts.push(fs.readFileSync(file, 'utf8'));
   }
   for (const rel of TOMORROW_SCRIPT_FILES) {
     const file = path.join(ROOT, rel);
-    if (fs.existsSync(file)) parts.push(fs.readFileSync(file, 'utf8'));
+    // 拆分后这 6 个文件是页面的一部分：漏提交/改名必须立刻红，不能静默少读一段源码。
+    if (!fs.existsSync(file)) throw new Error('page-source: missing ' + rel);
+    parts.push(fs.readFileSync(file, 'utf8'));
   }
   return parts.join(separator);
 }
