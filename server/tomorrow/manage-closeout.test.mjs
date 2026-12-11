@@ -468,24 +468,22 @@ test('middleware：账号模式下 manage 路由不再 404；recover 走 guardia
   } finally { process.env.TOMORROW_AUTHN_ENABLED = originalAuthn; }
 });
 
-test('server.js 接线：仅 MANAGE_BYPASS 开 + GUARDIAN_TOKEN 配时才启动恢复轮询', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.match(source, /MANAGE_BYPASS==='1'&&guardianToken/);
+test('节拍器：仅 MANAGE_BYPASS 开 + GUARDIAN_TOKEN 配时才登记 manage.recover（首轮 1s / 周期 60s）', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'server/tomorrow/loopScheduler.cjs'), 'utf8');
+  assert.match(source, /MANAGE_BYPASS === '1' && !!env\.GUARDIAN_TOKEN/);
   assert.match(source, /\/api\/tomorrow\/manage\/recover/);
-  assert.match(source, /setInterval\(recoverManage,60000\)/);
-  assert.match(source, /setTimeout\(recoverManage,1000\)/);
+  assert.match(source, /everyMs: 60000/);
+  assert.match(source, /firstDelayMs: 1000/);
+  for (const f of ['server.js', 'server-3803.js']) assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), /startLoopScheduler\(/);
 });
 
-test('server-3803.js 部署入口：recover 轮询与 server.js 逐字一致（1s/60s + 同一开关，防再次漂移）', () => {
+test('两个部署入口只调用一次节拍器（recover 轮询不再各写一份，防再次漂移）', () => {
   const read = (name) => fs.readFileSync(path.join(ROOT, name), 'utf8');
-  const entry = read('server-3803.js');
-  // 只比恢复轮询相关行：入口缺块、或与 server.js 分叉，都会失败（此前 3803 入口缺块，开 MANAGE_BYPASS=1 也不恢复队列）
-  const recoverLines = (source) => source.split('\n')
-    .filter((line) => /recoverManage|manage\/recover|MANAGE_BYPASS==='1'&&guardianToken|队列恢复轮询已启用/.test(line))
-    .join('\n');
-  assert.ok(recoverLines(entry), '部署入口缺少 manage.recover 轮询块');
-  assert.equal(recoverLines(entry), recoverLines(read('server.js')), '部署入口与 server.js 的 recover 轮询块必须逐字一致');
-  for (const pattern of [/MANAGE_BYPASS==='1'&&guardianToken/, /\/api\/tomorrow\/manage\/recover/, /setInterval\(recoverManage,60000\)/, /setTimeout\(recoverManage,1000\)/]) assert.match(entry, pattern);
+  for (const name of ['server.js', 'server-3803.js']) {
+    const entry = read(name);
+    assert.equal((entry.match(/startLoopScheduler\(/g) || []).length, 1, name + '：只留一处节拍器调用');
+    assert.doesNotMatch(entry, /recoverManage|manage\/recover/, name + '：recover 轮询已收进节拍器');
+  }
 });
 
 // ============ 10. 能力读面：memory.edit 已可应用 ============

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { authenticateRequest } from '../../../server/tomorrow/authn/index.js';
 import release from './release.cjs';
 import { loopSnapshot, loopAlertSnapshot } from '../../../server/tomorrow/loopHeartbeat.js';
+import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,8 @@ export async function GET(request) {
     return NextResponse.json({
       ...release.releaseState(),
       loops: loopSnapshot(),
+      // G1 2026-12-11：节拍器到期表（四时间尺度回路的 nextDue/最近运行/连败）；custom server 不在时 started=false
+      scheduler: loopSchedulerState.schedulerSnapshot(),
       alerts: loopAlertSnapshot(),
     }, { headers });
   }

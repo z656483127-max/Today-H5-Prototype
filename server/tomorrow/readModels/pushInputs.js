@@ -10,11 +10,14 @@ import { timingProfileOf, activityOf } from '../timingProfile.js';
 import { createMessageStore } from '../messageStore.js';
 import { businessTimeZone } from '../businessDay.js';
 import { interruptBudget } from '../interruptBudget.js';
+import { appliedBudgetFor } from '../thresholds.js';
 import { getOwnerFlags } from '../ownerFlags.js';
 import { defaultTckBundleStore } from '../../tck/feature.mjs';
 
 // 统一打扰预算（cc 2026-12-10）：四路「嫌打扰」信号 → 档位（推送上限 / 每批卡张数）。读失败的那路按 0 算（只会更宽松地回到原口径）。
-export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday = 0 } = {}) {
+// G1（2026-12-11）：TOMORROW_THRESHOLD_APPLY=1 且有 applied 调阈快照时，用快照里的 pushCap/cardsPerBatch 覆盖；
+// 调阈回路自己算快照时传 apply:false，避免「用旧快照算新快照」自锁。
+export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday = 0, apply = true } = {}) {
   // 他点过「恢复正常」：之前的信号不算（之后再嫌会重新降档）
   let resetAt = NaN; try { resetAt = Date.parse(getOwnerFlags(actor).interruptResetAt); } catch { resetAt = NaN; }
   const since = Math.max(now - 30 * 86400e3, Number.isFinite(resetAt) ? resetAt : 0);
@@ -27,7 +30,20 @@ export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday =
   } catch { /* 少一路信号 */ }
   try { const s = defaultTckBundleStore().seenStats({ ownerId: actor, days: Math.max(0, Math.min(14, (now - since) / 86400e3)) }); if (s.ok) { cardShown = s.shown; cardDismissed = s.dismissed; } } catch { /* 少一路信号 */ }
   try { timingPoor = createTimingFeedbackStore().list(actor).filter((x) => x.verdict === 'poor' && Date.parse(x.at) >= since).length; } catch { /* 少一路信号 */ }
-  return interruptBudget({ intrusiveVotes, cardShown, cardDismissed, timingPoor, interruptedToday });
+  const base = interruptBudget({ intrusiveVotes, cardShown, cardDismissed, timingPoor, interruptedToday });
+  const applied = apply ? appliedBudgetFor(actor, { now }) : null;
+  if (!applied) return base;
+  // 保留原信号（score/why）供复核；生效的只是两个数值阈值与档位名。
+  return {
+    ...base,
+    level: applied.level,
+    pushCap: applied.pushCap,
+    cardsPerBatch: applied.cardsPerBatch,
+    source: applied.source,
+    snapshotId: applied.snapshotId,
+    snapshotDay: applied.snapshotDay,
+    base: { level: base.level, pushCap: base.pushCap, cardsPerBatch: base.cardsPerBatch },
+  };
 }
 
 // 导出用（数据地图，cc 2026-12-10）：他设的全部屏蔽/「别再提」规则（含已撤销）

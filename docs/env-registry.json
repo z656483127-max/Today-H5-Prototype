@@ -850,6 +850,20 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_BUNDLE_LOOP",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G1 分钟级打捆回路（默认关）：定时把 pending 事件按 bundlePlan 落成捆建议进台账，只写建议不推送；周期 TOMORROW_BUNDLE_LOOP_INTERVAL_MS",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_BUNDLE_LOOP_INTERVAL_MS",
+      "category": "tuning",
+      "default": "300000",
+      "description": "G1 分钟级打捆周期（毫秒，默认 300000=5 分钟；<60s 回退默认，钳上限 24h）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_BUSINESS_TZ",
       "category": "runtime",
       "default": null,
@@ -1519,6 +1533,27 @@
       "category": "feature-flag",
       "default": "v3",
       "description": "明天页卡片写卡规范（cc 2026-12-10）：缺省 v3「要形不要貌」——判断（结论标题）→ 结构（按这件事的形状画：位置/关系/拆解/比较/框架/清单/数量）→ 依据（原话逐字核对）→ 下一步（把卡变成下一份东西）；=v2 只学版式（时间线等组件）；=v1 旧规范。见 docs/plan/CARD-SPEC-v2-20261210.md",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_THRESHOLD_APPLY",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G1 天级调阈生效开关（默认关=影子）：=1 时 interruptBudgetFor 采用最新 applied 阈值快照（pushCap/cardsPerBatch）；关=完全回退原打扰预算口径",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_THRESHOLD_TUNE",
+      "category": "feature-flag",
+      "default": "0",
+      "description": "G1 天级调阈回路（默认关）：每天一次按反馈（打扰预算/口味/时机）写各用户阈值快照进台账；窗口 TOMORROW_THRESHOLD_TUNE_HOUR 起 5 小时",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_THRESHOLD_TUNE_HOUR",
+      "category": "tuning",
+      "default": "4",
+      "description": "G1 天级调阈窗口起始小时（本地时间，默认 4；合法 0..23，非法回退 4）",
       "documented": true
     },
     {

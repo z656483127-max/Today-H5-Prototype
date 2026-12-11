@@ -1,4 +1,5 @@
 import {emptyManagement,managementSnapshot,validateManagement,commitManagement,managementPartition,validManageId} from './managementPreferences.js';
+import { normalizeBundleRow, normalizeThresholdRow, mapBundleRow, mapThresholdRow, clampLoopLimit, loopActorKey } from './loopArtifacts.js';
 import {withFileLock} from '../tomorrow/fileLock.js';
 import {persistStateAtomic} from '../../lib/atomicJson.js';
 // 8 状态机封口（JSON 侧与 sqlite 同口径）：直接复用 sqlite 导出的执行轴 5 态矩阵——
@@ -288,6 +289,94 @@ export const jsonStore = {
       if(!validManageId(input?.actor))return {ok:false,code:'invalid_actor'};
       if(process.env.MANAGE_JSON_ISOLATED_TEST!=='1')return {ok:false,code:'manage.sqlite_required',status:503};
       try{return withFileLock(DB_PATH,()=>{const db=fs.existsSync(DB_PATH)?JSON.parse(fs.readFileSync(DB_PATH,'utf8')):emptyDb();if(!db||typeof db!=='object'||Array.isArray(db))throw Error('corrupt');db.owner_preferences??=[];if(!Array.isArray(db.owner_preferences))throw Error('corrupt');const partition=managementPartition(input.actor);const row=db.owner_preferences.find(r=>r.owner_id===partition&&r.id==='state');const state=row?.management_state_json!=null?validateManagement(JSON.parse(row.management_state_json),input.actor):emptyManagement(input.actor);const result=commitManagement(state,input);if(result.ok&&result.changed){const next={owner_id:partition,id:'state',text:'',created_at:row?.created_at??result.state.updatedAt,updated_at:result.state.updatedAt,management_state_json:JSON.stringify(result.state)};db.owner_preferences=db.owner_preferences.filter(r=>!(r.owner_id===partition&&r.id==='state'));db.owner_preferences.push(next);const written=persistStateAtomic(DB_PATH,db);if(!written.ok)return {ok:false,code:'storage_error',status:503};}return result;});}catch{return {ok:false,code:'storage_error',status:503};}
+    },
+  },
+  // G1 调度与心跳（2026-12-11）：与 sqlite 同口径的 loopArtifacts 面。
+  // JSON 后端没有 tomorrow_events 权威表；事件读取按 legacy events 行尽力映射（没有就是空），写建议/快照走 app.db.json。
+  loopArtifacts: {
+    eventActors({ limit = 500 } = {}) {
+      const db = seedIfEmpty();
+      const actors = [...new Set((db.events || []).map((row) => row && (row.actor || row.owner_id)).filter((actor) => loopActorKey(actor)))].sort();
+      return actors.slice(0, clampLoopLimit(limit));
+    },
+    pendingEvents(actor, { sinceIso = '', limit = 500 } = {}) {
+      if (!loopActorKey(actor)) return [];
+      const db = seedIfEmpty();
+      const used = new Set((db.loop_bundle_events || []).filter((row) => row && row.actor === actor).map((row) => row.event_id));
+      const rows = (db.events || [])
+        .filter((row) => row && (row.actor || row.owner_id) === actor && row.deleted_at == null && String(row.recorded_at || '') >= String(sinceIso || '') && !used.has(row.event_id || row.id))
+        .sort((a, b) => String(b.recorded_at || '').localeCompare(String(a.recorded_at || '')))
+        .slice(0, clampLoopLimit(limit));
+      return rows.map((row) => ({ eventId: row.event_id || row.id, identityKey: row.identity_key, channel: row.channel, recordedAt: row.recorded_at }));
+    },
+    insertBundles(rows = []) {
+      const db = seedIfEmpty();
+      db.loop_bundles ||= [];
+      db.loop_bundle_events ||= [];
+      const ids = new Set(db.loop_bundles.map((row) => row.bundle_id));
+      let inserted = 0, skipped = 0;
+      for (const input of Array.isArray(rows) ? rows : []) {
+        const row = normalizeBundleRow(input);
+        if (!row || ids.has(row.bundleId)) { skipped += 1; continue; }
+        ids.add(row.bundleId);
+        db.loop_bundles.push({
+          bundle_id: row.bundleId, actor: row.actor, bundle_key: row.key, person: row.person, topic: row.topic,
+          event_count: row.eventCount, channels_json: JSON.stringify(row.channels), relation_reason: row.relationReason,
+          note: row.note, window_start: row.windowStart, window_end: row.windowEnd, created_at: row.createdAt,
+          run_id: row.runId, mode: row.mode,
+        });
+        for (const eventId of row.eventIds) db.loop_bundle_events.push({ bundle_id: row.bundleId, actor: row.actor, event_id: eventId });
+        inserted += 1;
+      }
+      if (inserted) saveDb(db);
+      return { inserted, skipped };
+    },
+    listBundles({ actor = null, limit = 20 } = {}) {
+      const db = seedIfEmpty();
+      const rows = (db.loop_bundles || [])
+        .filter((row) => !loopActorKey(actor) || row.actor === actor)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+        .slice(0, clampLoopLimit(limit));
+      return rows.map((row) => ({
+        ...mapBundleRow(row),
+        eventIds: (db.loop_bundle_events || []).filter((link) => link.bundle_id === row.bundle_id).map((link) => link.event_id),
+      }));
+    },
+    thresholdSnapshots(day, { limit = 500 } = {}) {
+      const db = seedIfEmpty();
+      return (db.threshold_snapshots || []).filter((row) => row.day === day).sort((a, b) => String(a.actor).localeCompare(String(b.actor)))
+        .slice(0, clampLoopLimit(limit)).map(mapThresholdRow);
+    },
+    insertThresholdSnapshot(input) {
+      const row = normalizeThresholdRow(input);
+      if (!row) return { ok: false, code: 'invalid_input', inserted: false };
+      const db = seedIfEmpty();
+      db.threshold_snapshots ||= [];
+      if (db.threshold_snapshots.some((existing) => existing.actor === row.actor && existing.day === row.day)) {
+        return { ok: true, inserted: false, snapshotId: row.snapshotId };
+      }
+      db.threshold_snapshots.push({
+        snapshot_id: row.snapshotId, actor: row.actor, day: row.day, shadow: row.shadow ? 1 : 0, applied: row.applied ? 1 : 0,
+        thresholds_json: JSON.stringify(row.thresholds), signals_json: JSON.stringify(row.signals), created_at: row.createdAt,
+        applied_at: row.appliedAt, run_id: row.runId,
+      });
+      saveDb(db);
+      return { ok: true, inserted: true, snapshotId: row.snapshotId };
+    },
+    latestAppliedThreshold(actor, { day = '' } = {}) {
+      if (!loopActorKey(actor)) return null;
+      const db = seedIfEmpty();
+      const rows = (db.threshold_snapshots || [])
+        .filter((row) => row.actor === actor && row.applied === 1 && (!day || row.day <= day))
+        .sort((a, b) => String(b.day).localeCompare(String(a.day)));
+      return mapThresholdRow(rows[0] || null);
+    },
+    listThresholdSnapshots({ actor = null, limit = 20 } = {}) {
+      const db = seedIfEmpty();
+      const rows = (db.threshold_snapshots || [])
+        .filter((row) => !loopActorKey(actor) || row.actor === actor)
+        .sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.created_at).localeCompare(String(a.created_at)));
+      return rows.slice(0, clampLoopLimit(limit)).map(mapThresholdRow);
     },
   },
   explicitPrefs: {
