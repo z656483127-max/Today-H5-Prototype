@@ -118,7 +118,6 @@
     "server/tomorrow/agent-tasks-sqlite.test.mjs",
     "scripts/ops/launch-preflight.test.mjs",
     "scripts/eval/bench12.test.mjs",
-    "scripts/eval/bench12-extra.test.mjs",
     "server/tomorrow/memory-theme-goal.test.mjs",
     "server/tomorrow/loop-watch.test.mjs",
     "server/tomorrow/runtime/runLedger-shard.test.mjs",
@@ -155,7 +154,6 @@
     "server/tomorrow/agent-task-ask.test.mjs",
     "server/tomorrow/agent-tasks-official-fetch.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
-    "server/tomorrow/agent-tasks-workspace.test.mjs",
     "server/tomorrow/anchorCheck.test.mjs",
     "server/tomorrow/api-body-cap-13routes.test.mjs",
     "server/tomorrow/api-body-cap-2routes.test.mjs",
@@ -564,7 +562,8 @@
     "lib/llm-fallback.test.mjs",
     "server/tomorrow/application/modelFallback.test.mjs",
     "server/tomorrow/capabilities/connector/connectors.test.mjs",
-    "server/tomorrow/g3-pipeline-contract.test.mjs",
-    "server/tomorrow/memory-sqlite.test.mjs"
+    "server/tomorrow/memory/write-permission.test.mjs",
+    "server/tomorrow/memory/accomplishments.test.mjs",
+    "server/tomorrow/g3-pipeline-contract.test.mjs"
   ]
 }

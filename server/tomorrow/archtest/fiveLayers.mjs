@@ -228,6 +228,12 @@ additions.set('server/tomorrow/application/agentCommitments.js', 4);
 additions.set('server/tomorrow/application/nightlyInference.js', 4);
 additions.set('server/tomorrow/memory/fusion.js', 'shared-contract');
 additions.set('server/tomorrow/memory/confidence.js', 'shared-contract');
+// U8（2026-12-11）记忆写入方权限矩阵：纯表 + 纯判定（零依赖，零 IO），被 L3 memory.js（写入闸）、
+// L4 nightlyRunner（派生推断闸）、L4 判读与 L5 路由共用 → shared-contract。
+additions.set('server/tomorrow/memory/writePermission.js', 'shared-contract');
+// U9（2026-12-11）它替你办成的事：写一条 subject='agent' 记忆（经 store.saveAs，写入方=steward）。
+// 被 L5 推送、L4 任务 worker / 产物落盘、L5 记忆页读口共用 → L4（应用服务，与 explicitMemory 同层）。
+additions.set('server/tomorrow/memory/accomplishments.js', 4);
 // cc 2026-12-06 M1 对话压缩：窗口外旧轮 → 前情摘要（纯函数）
 additions.set('server/tomorrow/chat/digest.js', 'shared-contract');
 // cc 2026-12-10 P1 自然说法自动派活：纯规则（零依赖，只被判 L2 chat/reply 调用），与 reply 同层

@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { persistStateAtomic } from '../../lib/atomicJson.js';
+import { recordAccomplishment } from './memory/accomplishments.js';
 export { screenEntry } from './application/notificationScreen.js';
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
@@ -457,6 +458,11 @@ export function createPushService({ env = process.env, now = Date.now, fetchImpl
         return { ok: true };
       });
       if (!receipt.ok) return { ok: false, code: 'push.delivery_unconfirmed', message: '推送回执未保存，等待核对' };
+      // U9 它替你办成的事：推送端确认送达（2xx）才记；「不确定」与「没有订阅」都不记。best-effort，不影响回执。
+      if (sent > 0) {
+        try { recordAccomplishment(actor, 'reminder_delivered', { title: (payload && (payload.title || payload.body)) || dedupKey }); }
+        catch { /* 记忆失败不阻断推送回执 */ }
+      }
       if (!sent && blocked) return { ...skip('consent_blocked'), removed, failures };
       return { ok: true, sent, removed, failures };
     },

@@ -51,7 +51,7 @@ export function rememberCommitment(actor, userText, replyText, { store = null } 
     const listed = mem.list({ actor, scope: 'global' });
     const prior = (listed && listed.ok ? listed.items : []).find((f) => f && f.subject === 'agent' && sameCommitment(f.text, body));
     if (prior) return { factId: prior.factId, text: prior.text, op: 'duplicate' };
-    const saved = mem.save(actor, { text: '我答应过：' + body, subject: 'agent', scope: 'global', certainty: 'stated', source: COMMITMENT_SOURCE });
+    const saved = mem.saveAs('chat', actor, { text: '我答应过：' + body, subject: 'agent', scope: 'global', certainty: 'stated', source: COMMITMENT_SOURCE });
     if (!saved || !saved.ok || !saved.fact) return null;
     return { factId: saved.fact.factId, text: saved.fact.text, op: saved.duplicate ? 'duplicate' : 'create' };
   } catch { return null; }
