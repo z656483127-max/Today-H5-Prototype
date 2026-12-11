@@ -206,6 +206,9 @@ additions.set('server/tomorrow/timingProfile.js', 'shared-contract'); // 提醒�
 additions.set('server/tomorrow/agentTasks/store.js', 3);
 additions.set('server/tomorrow/agentTasks/executor.js', 3);
 additions.set('server/tomorrow/agentTasks/tools.js', 2);
+// E1 第 5 项（2026-12-11）：运行工作区 = 文件系统存储边界（建/写/清/清扫，只依赖 node 内置），归 L3；
+// 由 L4 应用服务建与清（同 store 一致），执行循环只接收注入的 workspace 对象（不 import，零跨级边）。
+additions.set('server/tomorrow/agentTasks/workspace.js', 3);
 additions.set('server/tomorrow/application/agentTasks.js', 4);
 // A2 主动开口影子：判断+日志 L3（经 L2 角色），编排 L4
 additions.set('server/tomorrow/readModels/proactiveShadow.js', 3);

@@ -124,6 +124,7 @@
     "server/tomorrow/agent-task-ask.test.mjs",
     "server/tomorrow/agent-tasks-official-fetch.test.mjs",
     "server/tomorrow/agent-tasks.test.mjs",
+    "server/tomorrow/agent-tasks-workspace.test.mjs",
     "server/tomorrow/anchorCheck.test.mjs",
     "server/tomorrow/api-body-cap-13routes.test.mjs",
     "server/tomorrow/api-body-cap-2routes.test.mjs",
@@ -533,8 +534,7 @@
     "lib/llm-fallback.test.mjs",
     "server/tomorrow/application/modelFallback.test.mjs",
     "server/tomorrow/capabilities/connector/connectors.test.mjs",
-    "server/tomorrow/g3-pipeline-contract.test.mjs",
-    "server/tomorrow/memory-sqlite.test.mjs"
+    "server/tomorrow/g3-pipeline-contract.test.mjs"
   ],
   "files": {
     "app/api/tomorrow/agent-tasks/agent-budget-cover.test.mjs": "8e03bb1ca31d6104ac9924fb1e263512d472c8be2a2dd4d646b70c95740607db",
@@ -641,6 +641,7 @@
     "server/tomorrow/agent-task-ask.test.mjs": "8eccee14fa6ad484929f6a3a14f52697a3ea7c7aa7ca778cb693d9d37243d565",
     "server/tomorrow/agent-tasks-official-fetch.test.mjs": "e789ff24a571a2746739848fe94864ad551b4778c969e5ef3d424c1dd40e8441",
     "server/tomorrow/agent-tasks-sqlite.test.mjs": "bf67ebcf5e3b75f2772b7caf22984acc9628f514590c6c30d6e1137014f9a192",
+    "server/tomorrow/agent-tasks-workspace.test.mjs": "6a85280a335ec79773346abad898641417e6ff222d57f433eea398a3fc08bb48",
     "server/tomorrow/agent-tasks.test.mjs": "9225da215c0bf7c38d7c8c1f277bf3f6aab2e699ee6bce114bfc4c7e27bf2870",
     "server/tomorrow/anchorCheck.test.mjs": "1a8ced6b3d8da3ede0e5f517299808c7e5589cce5793cd82b01a36403e2a279f",
     "server/tomorrow/api-body-cap-13routes.test.mjs": "43a41760177c156fb3026e90a523eb28e341cc679892b952083525adcacb9907",
@@ -908,7 +909,6 @@
     "server/tomorrow/memory-merge.test.mjs": "45a7a7ce5b714ac9f520de436c785b4b700c6b26517060741c356f63bee8472f",
     "server/tomorrow/memory-outdated-limit.test.mjs": "bd0e2ceb6d6c3945a1edefb14aabb2f9efd2a7031899e41f80bdefa9cb3c3945",
     "server/tomorrow/memory-search-tool.test.mjs": "b8c56d2139819723f8645df8aa08782447dcdf50899f70d3a0162c978e573299",
-    "server/tomorrow/memory-sqlite.test.mjs": "371af62b9881b002fee1e0a1cd561f83ab718a363cc5b5c8571989e2ee0c00c9",
     "server/tomorrow/memory-steward.test.mjs": "6693c8552844d950a54e4a8d1b43a0d27f4f8e78e745de8ce7bc697f47736ea2",
     "server/tomorrow/memory-summary-edit.test.mjs": "465844064a0ae53bfdd1860a124111023a14803748c52f68b2746fc9112355f2",
     "server/tomorrow/memory-summary.test.mjs": "5418f4dee104f06c5719b178b5e73f428f08bebd0f8308e30d781f7929951c13",
@@ -1067,7 +1067,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4248,
+  "cases": 4252,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",
