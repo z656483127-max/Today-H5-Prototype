@@ -11,10 +11,13 @@ const SUBSCRIPTION_DISPATCH = {
 };
 
 export function feedResponse({ items, recipe, recipeStatus, brakes, guards, judgment, suppressions, matchedSubscriptions, dayStateApplied,
-  infoCandidates, infoCandidateCounts, infoCandidateBySource }) {
+  infoCandidates, infoCandidateCounts, infoCandidateBySource, relay, admission }) {
   return {
     object: 'feed', recipe, recipeStatus, brakes, cardFeedbackReasons: CARD_FEEDBACK_REASONS,
     items: items.map(presentTask), guards, judgment,
+    // G3 链路② P1-3（开关 TOMORROW_RELAY_V2）：中继层计数与 admission 标注（关时不出现）。
+    ...(relay && typeof relay === 'object' ? { relay } : {}),
+    ...(admission && typeof admission === 'object' ? { admission } : {}),
     // P0-2：非任务候选面（记忆/关系/日历/情绪）的「该不该给」判定结果。
     // additive 字段：不混入 items/recipe，任务卡契约不变；无候选时整组字段不出现。
     ...(Array.isArray(infoCandidates) && infoCandidates.length

@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { ensureSqlite } from '../store/sqlite.js';
-import { admitCandidate } from './admission.js';
+import { admitCandidate, candidateContractOfRow } from './admission.js';
 import { routeCandidate } from './router.js';
+import { admissionStateOf, admissionStateFromRow, routerOf } from './admissionState.js';
+import { normalizeEventContract } from './events/contract.js';
+import { admissionStateV2Enabled, eventContractV2Enabled } from './pipelineFlags.js';
 import { isCommittedAutomation } from './automationState.js';
 
 // Opt-in only: importing the module never opens a store or installs a scheduler.
@@ -20,11 +23,23 @@ function sorted(value) {
   return Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])]));
 }
 
-function outcome(row, duplicate = false) {
-  const result = { candidateId: row.candidate_id, lane: row.lane, reasonCode: row.reason_code, duplicate };
+function outcome(row, duplicate = false, router = null) {
+  const result = { candidateId: row.candidate_id, lane: row.lane, reasonCode: row.reason_code, duplicate,
+    ...(router ? { router } : {}) };
   return row.lane === 'refuse'
     ? { ok: false, ...result, code: 'candidate.refused', message: '候选未进入投递队列：' + row.reason_code, status: 422 }
     : { ok: true, ...result };
+}
+
+// G3 ①：候选对象的契约外壳（写侧只补字段，不做准入判定）。
+function candidateContractOf({ contract, source, payload, now }) {
+  if (!eventContractV2Enabled()) return null;
+  return normalizeEventContract({
+    ...(contract || {}),
+    sourceId: contract?.sourceId ?? source?.id ?? source?.name ?? (typeof source === 'string' ? source : null),
+    fact: payload?.fact, evidences: payload?.evidences, freshUntil: payload?.freshUntil,
+    occurredAt: contract?.occurredAt ?? payload?.occurredAt,
+  }, { now });
 }
 
 // Sources are immutable per producer identity. A retry cannot refresh their TTL or erase a refusal.
@@ -32,12 +47,22 @@ export function getPublishedSource({ actor, sourceKind, sourceId } = {}) {
   if (!candidatePipelineEnabled()) return { ...disabled(), publication: null };
   if (!text(actor) || !Object.hasOwn(targets, sourceKind) || !text(sourceId)) return invalid();
   try {
-    const row = ensureSqlite().prepare(`SELECT r.*, a.source_json, a.fact, a.evidences_json, a.fresh_until
+    const db = ensureSqlite();
+    const row = db.prepare(`SELECT r.*, a.source_json, a.fact, a.evidences_json, a.fresh_until
       FROM tomorrow_candidate_routes r JOIN tomorrow_admission_candidates a
       ON a.id=r.candidate_id AND a.actor=r.actor WHERE r.actor=? AND r.source_kind=? AND r.source_id=?`)
       .get(actor, sourceKind, sourceId);
-    return { ok: true, publication: row ? { ...outcome(row, true), source: JSON.parse(row.source_json),
-      payload: { fact: row.fact, evidences: JSON.parse(row.evidences_json), freshUntil: row.fresh_until } } : null };
+    if (!row) return { ok: true, publication: null };
+    const router = admissionStateV2Enabled() ? routerOf(admissionStateFromRow(row)) : null;
+    let contract = null;
+    if (eventContractV2Enabled()) {
+      const candidateRow = db.prepare('SELECT * FROM tomorrow_admission_candidates WHERE id=? AND actor=?')
+        .get(row.candidate_id, actor);
+      contract = candidateRow ? candidateContractOfRow(candidateRow) : null;
+    }
+    return { ok: true, publication: { ...outcome(row, true, router), source: JSON.parse(row.source_json),
+      payload: { fact: row.fact, evidences: JSON.parse(row.evidences_json), freshUntil: row.fresh_until },
+      ...(contract ? { contract } : {}) } };
   } catch { return failure(); }
 }
 
@@ -51,8 +76,14 @@ export function withdrawPublishedTarget({ actor, targetType, targetId } = {}) {
     db = ensureSqlite();
     db.exec('SAVEPOINT candidate_withdrawal'); opened = true;
     db.prepare("DELETE FROM tomorrow_route_queue WHERE actor=? AND target_type=? AND target_id=?").run(actor,targetType,targetId);
-    const changed = db.prepare("UPDATE tomorrow_candidate_routes SET lane='refuse',reason_code='refused_withdrawn' WHERE actor=? AND target_type=? AND target_id=?")
-      .run(actor,targetType,targetId);
+    const stateOn = admissionStateV2Enabled();
+    const changed = stateOn
+      ? db.prepare(`UPDATE tomorrow_candidate_routes SET lane='refuse',reason_code='refused_withdrawn',
+          admission_state='refuse',routing_outcome='refused_router',state_updated_at=?
+          WHERE actor=? AND target_type=? AND target_id=?`)
+        .run(new Date().toISOString(), actor, targetType, targetId)
+      : db.prepare("UPDATE tomorrow_candidate_routes SET lane='refuse',reason_code='refused_withdrawn' WHERE actor=? AND target_type=? AND target_id=?")
+        .run(actor,targetType,targetId);
     db.exec('RELEASE candidate_withdrawal'); opened = false;
     return { ok:true, retired:Number(changed.changes) };
   } catch {
@@ -66,17 +97,38 @@ export function readCandidateReceipts({ actor, limit = 100 } = {}) {
   if (!candidatePipelineEnabled()) return { ok:false, code:'candidate.disabled', message:'候选生产接线未启用', status:404 };
   if (!text(actor) || !Number.isSafeInteger(limit) || limit < 1 || limit > 200) return invalid();
   try {
+    const stateOn = admissionStateV2Enabled();
+    const contractOn = eventContractV2Enabled();
     const items = ensureSqlite().prepare(`SELECT r.candidate_id AS candidateId, r.source_kind AS sourceKind,
       r.source_id AS sourceId, r.target_type AS targetType, r.target_id AS targetId, r.lane,
       r.reason_code AS reasonCode, r.created_at AS createdAt, a.fresh_until AS freshUntil,
+      r.confidence, r.routing_outcome AS routingOutcome, r.admission_state AS admissionState,
+      r.state_updated_at AS stateUpdatedAt,
+      a.importance_deferral_count AS importanceDeferralCount, a.importance_pending_since AS importancePendingSince,
       EXISTS(SELECT 1 FROM tomorrow_route_queue q WHERE q.candidate_id=r.candidate_id AND q.actor=r.actor) AS queued
       FROM tomorrow_candidate_routes r JOIN tomorrow_admission_candidates a ON a.id=r.candidate_id AND a.actor=r.actor
-      WHERE r.actor=? ORDER BY r.rowid DESC LIMIT ?`).all(actor, limit).map(row=>({...row,queued:!!row.queued}));
+      WHERE r.actor=? ORDER BY r.rowid DESC LIMIT ?`).all(actor, limit).map(row => {
+      const base = {
+        candidateId: row.candidateId, sourceKind: row.sourceKind, sourceId: row.sourceId,
+        targetType: row.targetType, targetId: row.targetId, lane: row.lane, reasonCode: row.reasonCode,
+        createdAt: row.createdAt, freshUntil: row.freshUntil, queued: !!row.queued,
+      };
+      if (stateOn) base.router = routerOf(admissionStateFromRow({
+        lane: row.lane, reason_code: row.reasonCode, admission_state: row.admissionState,
+        routing_outcome: row.routingOutcome, confidence: row.confidence,
+        state_updated_at: row.stateUpdatedAt, created_at: row.createdAt,
+      }));
+      if (contractOn) {
+        base.importanceDeferralCount = row.importanceDeferralCount ?? null;
+        base.importancePendingSince = row.importancePendingSince ?? null;
+      }
+      return base;
+    });
     return { ok:true, items };
   } catch { return failure(); }
 }
 
-export function publishCandidate({ actor, sourceKind, sourceId, source, payload, routeHints = {}, target, now = Date.now() } = {}) {
+export function publishCandidate({ actor, sourceKind, sourceId, source, payload, routeHints = {}, target, contract = null, now = Date.now() } = {}) {
   if (!candidatePipelineEnabled()) return disabled();
   if (!text(actor) || !Object.hasOwn(targets, sourceKind) || !text(sourceId) || sourceId.length > 512
       || target?.type !== targets[sourceKind] || !text(target?.id) || !Number.isFinite(now)) return invalid();
@@ -87,6 +139,8 @@ export function publishCandidate({ actor, sourceKind, sourceId, source, payload,
     frozen = JSON.parse(JSON.stringify({ source, payload, hints, target }));
     digest = createHash('sha256').update(JSON.stringify(sorted(frozen))).digest('hex');
   } catch { return invalid(); }
+  const contractOn = eventContractV2Enabled();
+  const contractForCandidate = candidateContractOf({ contract, source: frozen.source, payload: frozen.payload, now });
   let db, opened = false;
   try {
     db = ensureSqlite();
@@ -107,9 +161,10 @@ export function publishCandidate({ actor, sourceKind, sourceId, source, payload,
         : ['fast','queue'].includes(prior.lane) && prior.queued_lane === prior.lane
           && prior.queued_type === target.type && prior.queued_target === target.id;
       if (!prior.admission_id || prior.target_type !== target.type || prior.target_id !== target.id || !queueMatches) return failure();
-      return outcome(prior, true);
+      const priorRouter = admissionStateV2Enabled() ? routerOf(admissionStateFromRow(prior)) : null;
+      return outcome(prior, true, priorRouter);
     }
-    const admitted = admitCandidate({ actor, source: frozen.source, payload: frozen.payload });
+    const admitted = admitCandidate({ actor, source: frozen.source, payload: frozen.payload, contract: contractForCandidate, now });
     if (!admitted.ok) {
       db.exec('ROLLBACK TO candidate_publication; RELEASE candidate_publication');
       opened = false;
@@ -117,17 +172,33 @@ export function publishCandidate({ actor, sourceKind, sourceId, source, payload,
     }
     const routed = routeCandidate({ ...admitted.candidate, ...frozen.hints }, { now });
     const at = new Date(now).toISOString();
-    db.prepare(`INSERT INTO tomorrow_candidate_routes
-      (actor,source_kind,source_id,candidate_id,lane,reason_code,payload_hash,target_type,target_id,hints_json,created_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(actor, sourceKind, sourceId, admitted.candidate.id, routed.lane,
-      routed.reasonCode, digest, frozen.target.type, frozen.target.id, JSON.stringify(frozen.hints), at);
+    const state = admissionStateV2Enabled()
+      ? admissionStateOf(routed, { now, suppressed: frozen.hints.suppressed === true })
+      : null;
+    const columns = ['actor', 'source_kind', 'source_id', 'candidate_id', 'lane', 'reason_code', 'payload_hash',
+      'target_type', 'target_id', 'hints_json', 'created_at'];
+    const values = [actor, sourceKind, sourceId, admitted.candidate.id, routed.lane, routed.reasonCode, digest,
+      frozen.target.type, frozen.target.id, JSON.stringify(frozen.hints), at];
+    if (state) {
+      columns.push('confidence', 'routing_outcome', 'admission_state', 'state_updated_at');
+      values.push(state.confidence, state.routingOutcome, state.state, state.decidedAt);
+    }
+    db.prepare(`INSERT INTO tomorrow_candidate_routes (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`)
+      .run(...values);
+    const router = { route: routed.lane, reasonCode: routed.reasonCode, confidence: routed.confidence };
+    if (contractOn && contractForCandidate) {
+      db.prepare('UPDATE tomorrow_admission_candidates SET router_json=? WHERE id=? AND actor=?')
+        .run(JSON.stringify(router), admitted.candidate.id, actor);
+    }
     if (routed.lane !== 'refuse') {
       db.prepare(`INSERT INTO tomorrow_route_queue(candidate_id,actor,lane,target_type,target_id,queued_at)
         VALUES (?,?,?,?,?,?)`).run(admitted.candidate.id, actor, routed.lane, frozen.target.type, frozen.target.id, at);
     }
     db.exec('RELEASE candidate_publication');
     opened = false;
-    return outcome({ candidate_id: admitted.candidate.id, lane: routed.lane, reason_code: routed.reasonCode });
+    return { ...outcome({ candidate_id: admitted.candidate.id, lane: routed.lane, reason_code: routed.reasonCode }, false,
+      state ? routerOf(state) : null),
+      ...(contractOn && contractForCandidate ? { contract: { ...contractForCandidate, router } } : {}) };
   } catch {
     if (opened) { try { db.exec('ROLLBACK TO candidate_publication; RELEASE candidate_publication'); } catch {} }
     return failure();

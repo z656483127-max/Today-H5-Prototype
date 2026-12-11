@@ -9,6 +9,7 @@
 // 只出档位，不出分数（红线）。
 import { dueOfTask, isOverdue } from '../dueTime.js';
 import { calendarRelationOf } from '../calendarRelationTime.js';
+import { FAIR_WAIT_MS } from '../pipelineFlags.js';
 
 export const WINDOWS = ['urgent', 'near', 'far', 'none'];
 export const WINDOW_LABEL = { urgent: '今天到期', near: '近几天', far: '更远', none: '无期限' };
@@ -57,13 +58,28 @@ export function leaningOf(task, prefs = []) {
 }
 
 // 主 feed 排序键：窗口档 → 形态（完整在前）→ 偏好倾向 → 到期时间 → 原顺序
+// G3 ②（开关 TOMORROW_FAIR_FEED）：aged_fairness 最小实现——挂起超过 24h 的项在排序里提一档
+// （排在 give_now/give_brief 之后、其它 later/skip 之前），避免「一直被延后 → 永远排不上」。
 const DEC_RANK = { give_now: 0, give_brief: 1, later: 2, skip: 3 };
-export function sortFeed(items) {
+const FAIR_RANK = 1.5;
+export function sortFeed(items, { fairness = false, now = Date.now() } = {}) {
+  const waiting = new Map();
+  if (fairness) {
+    for (const it of items) {
+      const since = Date.parse(String(it?.judgment?.importancePendingSince || ''));
+      waiting.set(it, Number.isFinite(since) && Number.isFinite(Number(now)) && Number(now) - since >= FAIR_WAIT_MS);
+    }
+  }
+  const rankOf = (it) => {
+    const base = DEC_RANK[it.decision] ?? 3;
+    return base > 1 && waiting.get(it) ? FAIR_RANK : base;
+  };
   return items.map((it, i) => ({ it, i })).sort((a, b) => {
     const A = a.it.judgment.order || {}, B = b.it.judgment.order || {};
-    return (DEC_RANK[a.it.decision] > 1) - (DEC_RANK[b.it.decision] > 1)
+    const ra = rankOf(a.it), rb = rankOf(b.it);
+    return (ra > 1) - (rb > 1)
       || RANK[A.window || 'none'] - RANK[B.window || 'none']
-      || DEC_RANK[a.it.decision] - DEC_RANK[b.it.decision]
+      || ra - rb
       || (B.leaning || 0) - (A.leaning || 0)
       || (A.dueAt ?? Infinity) - (B.dueAt ?? Infinity)
       || a.i - b.i;

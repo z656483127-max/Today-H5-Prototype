@@ -14,6 +14,9 @@ import { savedResultFacts } from '../evidenceChain.js';
 import { createRelationStore } from '../relationGraph.js';
 import { feedRelationAdvice } from '../application/relationCost.js';
 import { collectInfoCandidates, judgeInfoCandidates } from './infoCandidates.js';
+import { readImportanceLedger } from '../../store/deliveryJournal.js';
+import { importanceLedgerEnabled } from '../pipelineFlags.js';
+import { selectionLists } from '../contracts/pipelineStates.js';
 
 // 今日浏览视图（view=today）：用户主动打开今日页时看的是「今天的事」，不是「此刻该给」。
 // 判断照算且结果完整保留（items[].decision 仍是真实判定）——本视图只放宽列表过滤条件：
@@ -81,8 +84,14 @@ export function readFeedInputs(actor, stateHeader, {history = false, view, now, 
   // 采集只读且逐源降级；判断在 readJudgedFeed 里用同一份 decide 上下文完成。
   const infoNow = Number.isFinite(now) ? now : Date.now();
   const info = collectInfoCandidates({ actor, now: infoNow });
-  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState,
+  // G3 ②：重要度延迟账只读叠加（开关默认关；读失败按无账本，不阻塞 feed）。
+  let importanceLedger = null;
+  if (importanceLedgerEnabled()) {
+    try { importanceLedger = readImportanceLedger({ actor, itemIds: tasks.map(t => t.id) }); } catch { importanceLedger = null; }
+  }
+  return { ok: true, actor, scene, all, tasks, fbSnapshot, suppressionRules, explicitState, routedMode,
     infoCandidates: info.ok ? info.candidates : [], infoCandidatesOk: info.ok,
+    ...(importanceLedger ? { importanceLedger } : {}),
     ...(history ? {history:true} : {}), ...(browsing ? {view:'today'} : {}),
     ...(Number.isFinite(now) ? {now} : {}), ...(typeof timeZone === 'string' && timeZone ? {timeZone} : {}) };
 }
@@ -99,6 +108,7 @@ export function readJudgedFeed(input, brakeReviews) {
     fbSnapshot, suppressionRules, scene, header: explicitState, stateHints: dayStateApplied, brakeReviews,
     ...(Number.isFinite(now) ? {now} : {}),
     calendarEntries: createCalendarStore().list({ actor }) });
+  ctx.importanceLedger = input.importanceLedger || null;
   const grouped = createRelationStore().grouped(actor);
   if (!grouped.ok) throw new Error('无法读取关系证据，请稍后重试');
   const edges = Object.values(grouped.groups || {}).flat();
@@ -117,8 +127,12 @@ export function readJudgedFeed(input, brakeReviews) {
   });
   const feedbackActions = feedbackActionsOf(input);
   const finalized = finalizeFeed(items, ranked.state, feedbackActions.downgradeIds, feedbackActions.skipIds);
+  // G3 ②：finalize 会重算 judgment（只含 counts/silent），这里补回三张反向 id 清单（不删证据）。
+  const withSelection = ctx.importanceLedgerOn
+    ? { ...finalized, judgment: { ...finalized.judgment, selection: selectionLists(finalized.items) } }
+    : finalized;
   const base = {
-    ...finalized,
+    ...withSelection,
     ...(infoJudged.items.length ? { infoCandidates: infoJudged.items, infoCandidateCounts: infoJudged.counts, infoCandidateBySource: infoJudged.bySource } : {}),
     suppressions: { active: suppressionRules.length, matched: items.filter(item => item.suppressed).length, storeOk: true },
     dayStateApplied: Object.fromEntries(Object.entries(dayStateApplied).filter(([key]) => !(key in explicitState))),

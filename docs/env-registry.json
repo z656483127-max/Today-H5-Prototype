@@ -799,6 +799,39 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_ACT_OUTCOME_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 ③ 执行结果九态语义修正（=1 开）：feed 的 give_brief→push、skip 按原因分 no_delivery/suppressed/not_run/canceled/quarantined；关时沿用旧 feedToDeliveryState（默认 0，推送行为不变）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ADMISSION_STATE_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 ② 准入三路显式状态（=1 开）：候选路由落 admission_state/routing_outcome/confidence 列，回执带 router{route,reasonCode,confidence}；关时表结构不变、回执形状不变",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_ADMISSION_VISIBILITY",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 链路①/② 可见性（=1 开）：collect/status 补 enabled/limitation 与最近 sourceRuns；feed 响应补 admission.pipeline 标注「是否经 L1 准入」；关时不加字段",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_AGENT_AUTO_DISPATCH",
       "category": "feature-flag",
       "default": "1",
@@ -1256,6 +1289,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_DELIVERY_OUTCOME_JOURNAL",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 ③ 执行结果九态落库（=1 开）：push tick / 手动 push 的写路径把 actOutcome 写入 delivery_states（048 迁移），管理台 /api/admin/metrics 按状态看分布；feed GET 仍零写入",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_DELIVERY_PATH",
       "category": "storage-path",
       "default": null,
@@ -1320,6 +1364,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_EVENT_CONTRACT_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 ① 事件对象 23 字段契约（=1 开）：写侧落 traceId/sourceTaskId/pipelineVersion/sourceSet/phase/createdInWindow/evidences[]/router{...}/mergeTarget/importanceDeferralCount/importancePendingSince/decisionTaskIds 等加性列；旧数据缺列读回 null，不编造",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_EXTRACT_JUDGE",
       "category": "feature-flag",
       "default": "0",
@@ -1352,10 +1407,39 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_FAIR_FEED",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 链路② P1-6 公平排期（=1 开）：挂起超过 24h 的项在 feed 排序里提一档（give_now/give_brief 之后、其它 later/skip 之前），避免被一直延后饿死；关时排序逐字不变",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_FLAG_ROLLOUT",
       "category": "runtime",
       "default": null,
       "description": "开关按账号灰度配置（JSON，默认不配）：{\"开关名\":{\"mode\":\"off|whitelist|on\",\"accounts\":[\"登录后的 ownerId\"]}}；只有 server/tomorrow/contracts/flagRollout.js 的 READERS 里已接入统一读取的开关生效（当前 6 个新开关）。配错只忽略该条并可在 describeRolloutConfig().invalid 看到，不改变原 env 行为。内测白名单示例见 docs/plan/开关治理-20261211.md",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_IMPORTANCE_DEFERRAL_MAX",
+      "category": "tuning",
+      "default": "3",
+      "description": "G3 ② 重要度挂起阈值 N：不重要项累计延后超过 N 次即 abandoned（不再占投递位）；重要项只累计不放弃。非 1..100 的整数回落 3",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_IMPORTANCE_LEDGER",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 ② 重要度二分 + 延迟记账（=1 开）：写路径在 delivery_states 记 importance/selection/deferral_count/pending_since；feed 读侧叠加 selected/pendingImportant/notImportant 反向清单；关时 feed 输出形状不变",
       "documented": true
     },
     {
@@ -1787,6 +1871,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_RELAY_V2",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 链路② P1-3 中继层最小实现（=1 开）：feed 的 eligible 条目补 plannedRelay{title,body,pushedAt}/delivery{deliveryId,status:pending} 与 relay 计数；不接真推送，关时响应形状不变",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ROLE_MODELS",
       "category": "model",
       "default": "",
@@ -1823,6 +1918,17 @@
       "category": "storage-path",
       "default": null,
       "description": "场景状态 JSON（scene-state.json）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SOURCE_RUNS",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "experiment",
+      "owner": "dsh",
+      "since": "2026-12-11",
+      "reviewBy": "2027-03-11",
+      "description": "G3 链路① P0-2 采集运行台账（=1 开）：写入口 runCollectTypes 每次落一行 sourceRuns（taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary）；GET 探测不写；collect/status 在可见性开关下回读最近 5 条",
       "documented": true
     },
     {

@@ -98,6 +98,7 @@ export function adminShell({ title, username, body, active = '' }) {
     { href: '/admin/users', label: '用户管理' },
     { href: '/admin/users/new', label: '新建账号' },
     { href: '/admin/audit', label: '审计日志' },
+    { href: '/admin/metrics', label: '内测看数' },
   ]
     .map((item) => {
       const cls = item.href === active ? ' class="active"' : '';

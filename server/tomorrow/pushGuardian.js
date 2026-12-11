@@ -32,6 +32,7 @@ import {
   buildPushInfoDryRunRecord, judgeInfoPushCandidates, judgePushCandidate, pushDryRunLogPath,
   pushJudgeDryRunEnabled, readPushDryRunSeen,
 } from './readModels/pushJudge.js';
+import { recordJudgedItem, recordPushBatchOutcomes } from './application/deliveryRecording.js';
 
 const DAILY_CAP = 5; // G8：每天最多推 5 条
 const INTERRUPT_LIMIT = 2; // G7：今天被打扰 ≥2 次 → 本轮暂停推送（打扰感语义：当天不再打扰）
@@ -219,6 +220,12 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
       duplicate, logged: duplicate ? false : appended.ok === true,
       pipelineWouldAttempt: pipeline.wouldAttempt, pipelineBlockedBy: pipeline.blockedBy,
     });
+    // G3 ②③：观测期「判推但本轮不发」= Today pending（待执行），并记一次延迟账（开关默认关）。
+    try {
+      recordJudgedItem({ actor, env, now: nowMs, source: 'push_dryrun', dryRun: true,
+        item: { taskId, pushState: record.pushState, reasonCode: record.reasonCode, reason: record.reason,
+          judgment: { importance: judge.ok ? judge.importance : null, code: judge.ok ? judge.code : null } } });
+    } catch { /* 账本失败不阻塞观察 */ }
   }
 
   // P0-2：非任务候选（记忆/关系/日历/情绪）也进「该不该推」判断——观察期写入独立 kind，
@@ -246,6 +253,11 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
         infoObserved.push({ candidateId: record.candidateId, source: record.source, pushState: record.pushState,
           wouldPush: record.wouldPush, reasonCode: record.reasonCode, duplicate,
           logged: duplicate ? false : appended.ok === true });
+        // 非任务候选的九态/延迟账：与任务同口径（开关默认关）。
+        try {
+          recordJudgedItem({ actor, env, now: nowMs, source: 'push_info_dryrun', dryRun: true,
+            item: { ...item, taskId: item.id } });
+        } catch { /* 账本失败不阻塞观察 */ }
       }
     }
   } catch { /* 观察失败不影响任务观察与 tick 主链 */ }
@@ -294,6 +306,12 @@ async function observePushTick({ actor, env, nowMs, delivered, interrupted, deli
     dayState: { deliveredToday: delivered, interrupted },
     ...(gated ? { proactiveGated: gated.skipped } : {}),
   };
+}
+
+// G3 ②③：真推路径的九态 + 延迟记账。只记本轮真实发生的结果（发送成功/失败/未确认/被拦），
+// 不把观测期口径混进来；开关默认关时两函数都不写库。
+function recordRealTickOutcomes({ actor, env, nowMs, sent, skipped, judgedByTask }) {
+  recordPushBatchOutcomes({ actor, env, now: nowMs, sent, skipped, judgedByTask, source: 'push_tick' });
 }
 
 // 单个 actor 的一轮守护 tick（幂等：dedupKey 按 actor+taskId+天）
@@ -370,6 +388,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     return await observePushTick({ actor, env, nowMs, delivered, interrupted, deliveryState, pushService, candidates, gated });
   }
   const sent = [];
+  const judgedByTask = new Map();
   const speak = { total: 0, allowed: 0, blocked: 0, baseline: 0, failClosed: 0, stats: null };
   const skipped = [...candidates.held, ...candidates.deduped.map(taskId => ({ taskId, reason: 'dedup' }))];
   let removed = 0;
@@ -385,6 +404,7 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
     if (deliveryState.sentKeys.has(dedupKey)) { skipped.push({ taskId: entry.taskId, reason: 'dedup' }); continue; }
     const judged = await judgeSpeakForSend({ actor, taskId: entry.taskId, now: nowMs, llm });
     if (!judged.ok) return { ok: false, code: 'storage_error', note: judged.message, sent, skipped, removedSubscriptions: removed };
+    judgedByTask.set(entry.taskId, judged);
     speak.total += 1;
     if (judged.stats) speak.stats = judged.stats;
     if (judged.allowed) speak.allowed += 1;
@@ -459,6 +479,8 @@ export async function guardianTick({ actor, env = process.env, nowMs = Date.now(
       return { ok: false, code: 'storage_error', note: '推送回执或额度无法核对，本轮停止', sent, skipped, removedSubscriptions: removed };
     }
   }
+  // G3 ②③：真推结果落九态 + 重要度延迟账（开关默认关；写失败只影响账本，不影响返回契约）。
+  try { recordRealTickOutcomes({ actor, env, nowMs, sent, skipped, judgedByTask }); } catch { /* 账本失败不改变本轮投递结论 */ }
   // A provider acceptance is not a device delivery receipt. Preserve the existing
   // per-actor ok/skip contract while exposing failed and uncertain transport states.
   const unconfirmed = skipped.some(row => row.reason === 'delivery_unconfirmed');

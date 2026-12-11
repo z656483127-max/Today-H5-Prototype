@@ -9,6 +9,19 @@ import path from 'node:path';
 import { storeForOwner } from '../authn/ownerStore.js';
 import { createCalendarStore } from '../calendarStore.js';
 import { businessDayKey } from '../businessDay.js';
+import { listSourceRuns } from '../../store/sourceRuns.js';
+import { sourceRunsEnabled } from '../pipelineFlags.js';
+
+// 链路① P0-2：最近 sourceRuns（只读；开关关闭返回 null，status 响应不多字段）。
+export function recentSourceRuns(actor, { env = process.env, limit = 5 } = {}) {
+  if (!sourceRunsEnabled(env)) return null;
+  try {
+    const result = listSourceRuns({ actor, limit });
+    return result.ok ? result.items : null;
+  } catch {
+    return null;
+  }
+}
 
 function dayKeyOf(v) {
   if (v == null) return null;

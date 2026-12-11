@@ -25,6 +25,8 @@ import { inferCapacity } from '../capacityInfer.js';
 import { SCENES } from '../sceneContext.js';
 import { buildDayState } from './dayState.js';
 import { windowOf, timingFromWindow, combineForm, stateFormOnly, leaningOf, sortFeed, orderWhy, WINDOW_LABEL } from './valueOrder.js';
+import { selectionOf, selectionLists } from '../contracts/pipelineStates.js';
+import { fairFeedEnabled, importanceLedgerEnabled, importanceDeferralMax } from '../pipelineFlags.js';
 
 export const MIN_SAMPLES = 10; // 红线 4：推断样本 <10 只改形态，不筛掉信息
 const DECISION_TO_VERDICT = { give_now: 'keep', give_brief: 'reform', later: 'defer', skip: 'drop' };
@@ -112,7 +114,34 @@ export function buildDecideContext({ actor, tasks, prefs, fbSnapshot, suppressio
     concise: (prefs || []).some((p) => String(p.text || '').includes('简洁')),
     state: resolveUserState({ header, stateHints, scene, tasks, now }), wakes, prefs: prefs || [],
     day: buildDayState({ calendarEntries, prefs, nowMs: now }),
+    // G3 ②（开关默认关）：重要度延迟账（读侧叠加）与公平排期；关时不改变任何输出形状。
+    importanceLedgerOn: importanceLedgerEnabled(env),
+    maxDeferral: importanceDeferralMax(env),
+    fairFeed: fairFeedEnabled(env),
   };
+}
+
+// G3 ②：把账本（挂起次数/放弃）叠加到判断条目上；feed 只读，不写账（GET 零写入）。
+// 旧条目/无账本 → selection 按当前 decision 现算、count=0（不编造历史）。
+export function applyImportanceRead(item, ctx) {
+  if (!ctx?.importanceLedgerOn || !item || !item.judgment) return item;
+  const row = ctx.importanceLedger?.get(item.id) || null;
+  const importance = item.judgment.importance;
+  const selection = row?.selection || selectionOf({ importance, decision: item.decision });
+  const deferralCount = Number.isSafeInteger(row?.deferralCount) ? row.deferralCount : 0;
+  const pendingSince = typeof row?.pendingSince === 'string' ? row.pendingSince : null;
+  let decision = item.decision;
+  let reason = item.reason;
+  let judgment = { ...item.judgment, selection, importanceDeferralCount: deferralCount, importancePendingSince: pendingSince };
+  if (selection === 'abandoned' && (decision === 'later' || decision === 'skip')) {
+    decision = 'skip';
+    const text = '这条被延后 ' + deferralCount + ' 次仍不够重要，已放弃（历史保留，可撤回）';
+    judgment = { ...judgment, decision: 'skip', verdict: 'drop', code: 'IMPORTANCE_DEFERRAL_EXCEEDED',
+      reasons: [...(judgment.reasons || []), { code: 'IMPORTANCE_DEFERRAL_EXCEEDED', role: 'modifier', text, revocable: false }] };
+    reason = (reason ? reason + '；' : '') + text;
+  }
+  return { ...item, decision, reason, judgment,
+    deliveryAction: decision === 'skip' ? 'withhold' : item.deliveryAction };
 }
 
 // 单条任务 → feed 条目（null = 不进 feed：禁提）。
@@ -219,12 +248,15 @@ export function decideTask(t, ctx) {
 
 // 整批：条目 + 四态计数（只计数，不出百分比）+「今天没说的」分组（按理由，可唤醒/撤回）。
 export function decideFeed(tasks, ctx) {
-  return rankFeed(tasks.map(task => decideTask(task, ctx)).filter(Boolean), ctx);
+  const items = tasks.map(task => decideTask(task, ctx)).filter(Boolean).map(item => applyImportanceRead(item, ctx));
+  return rankFeed(items, ctx);
 }
 
 export function rankFeed(items, ctx) {
-  const sorted = sortFeed(items);
-  return { items: sorted, ...summarizeFeed(sorted), state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
+  const sorted = sortFeed(items, { fairness: ctx?.fairFeed === true, now: ctx?.now });
+  return { items: sorted, ...summarizeFeed(sorted),
+    ...(ctx?.importanceLedgerOn ? { selection: selectionLists(sorted) } : {}),
+    state: { engine: ENGINE.name, version: ENGINE.version, params: ctx.state.params, source: ctx.state.source, samples: ctx.state.samples, labels: LABEL, day: ctx.day || null } };
 }
 
 export function summarizeFeed(items) {

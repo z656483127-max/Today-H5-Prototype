@@ -15,6 +15,9 @@ import { createTimingFeedbackStore } from '../timingFeedbackStore.js';
 import { listAccounts, withAuthDatabase } from '../authn/store.js';
 import { businessDayKey, businessTimeZone } from '../businessDay.js';
 import { AUTO_COMMIT_SOURCE, SENSITIVE } from '../memory/autoCommit.js';
+import { deliveryOutcomeDistribution } from '../../store/deliveryJournal.js';
+import { ACT_OUTCOMES, IMPORTANCE_SELECTIONS } from '../contracts/pipelineStates.js';
+import { deliveryOutcomeJournalEnabled } from '../pipelineFlags.js';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const MAX_METRICS_DAYS = 31; // 覆盖 tck 30 天保留期，再多也没有数据
@@ -458,6 +461,23 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
     }
   }
 
+  // G3 ③：九态投递分布（按账号 × 业务日；开关关闭时不查库、行形状不变）。
+  const deliveryOn = deliveryOutcomeJournalEnabled(env);
+  let deliveryOk = true;
+  const deliveryByKey = new Map();
+  if (deliveryOn) {
+    try {
+      const dist = deliveryOutcomeDistribution({ fromDay: start, toDay: end, owners: picked.map((owner) => owner.ownerId) });
+      if (dist.ok) for (const entry of dist.rows) deliveryByKey.set(String(entry.actor) + '|' + String(entry.dayKey), entry);
+      else deliveryOk = false;
+    } catch { deliveryOk = false; }
+  }
+  const emptyDelivery = () => ({
+    total: 0,
+    byState: Object.fromEntries(ACT_OUTCOMES.map((state) => [state, 0])),
+    bySelection: Object.fromEntries(IMPORTANCE_SELECTIONS.map((selection) => [selection, 0])),
+  });
+
   const out = [];
   for (const day of days) {
     for (const owner of picked) {
@@ -486,6 +506,14 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
         ? parts.reduce((sum, n) => sum + n, 0) : null;
       eff.costPer = eff.total !== null && eff.total > 0 && row.cost
         ? Math.round((row.cost.yuan / eff.total) * 1e6) / 1e6 : null;
+      // G3 ③：九态分布（开关关闭时该字段不出现，保持既有行形状）。
+      if (deliveryOn) {
+        if (!deliveryOk) row.delivery = null;
+        else {
+          const entry = deliveryByKey.get(owner.ownerId + '|' + day);
+          row.delivery = entry ? { total: entry.total, byState: entry.byState, bySelection: entry.bySelection } : emptyDelivery();
+        }
+      }
       out.push(row);
     }
   }
@@ -507,6 +535,11 @@ export function adminMetrics({ from = null, to = null, ownerId = null, env = pro
       memory: '直写=记忆直写（source「对话 · 你说的」）；待确认/敏感=extract-pending.json 当日的待确认条目。',
       effective: '有效互动=用户当天实际用到的产出，1 个对象算 1 次，同一对象同一天只算 1 次：对话轮=用户发出的消息；卡片=点开或标「有用/已处理」（「不想看」不算、只曝光没动作不算）；任务=非例程新建或标完成（同天新建又完成只算 1 次）；文件=当天新建任务上挂的输出文件（按 url/文件名去重）；记忆更新=当天新增/改写的事实（待确认候选、夜间推断不算）。¥/次=当日总花费÷有效互动。',
       effectiveMissing: '有效互动的任一部分读不到时，总数和 ¥/次都显示 —（不拿残缺分母算钱）：卡片读 tck index.json、任务/文件读 app.sqlite 的 tasks（只读）、记忆读 memory.json、对话读 messages.json。',
+      delivery: deliveryOn
+        ? (deliveryOk
+          ? '投递结果=Today 九态 actOutcome（push/no_delivery/deferred_dnd/suppressed/pending/quarantined/canceled/not_run/unknown），按账号×业务日统计；来源为 push tick / 手动 push 的写路径（feed GET 不写）。'
+          : '投递结果账本读取失败：本页 delivery 列显示 —（不编数）。')
+        : '投递结果账本开关未启用（TOMORROW_DELIVERY_OUTCOME_JOURNAL=0）：本页不显示 delivery 列。',
     },
   };
 }

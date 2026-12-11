@@ -4,6 +4,7 @@ import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { createDefaultPushService, taskNotificationUrl } from '@/server/tomorrow/pushService';
 import { readPushCandidates, recheckPushCandidate } from '@/server/tomorrow/pushCandidates';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
+import { recordPushBatchOutcomes } from '@/server/tomorrow/application/deliveryRecording';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +122,8 @@ export async function POST(request) {
       else if (r.reason) skipped.push({ taskId: entry.taskId, reason: r.reason });
       else skipped.push({ taskId: entry.taskId, reason: '发送失败或全部订阅失效', failures: r.failures });
     }
+    // G3 ②③：手动推送路径同样落九态/延迟账（开关默认关；账本失败不改变响应）。
+    try { recordPushBatchOutcomes({ actor, env: process.env, now: nowMs, sent, skipped, source: 'push_send' }); } catch { /* 忽略账本失败 */ }
     return Response.json({
       object: 'push-send',
       mode: 'rule',

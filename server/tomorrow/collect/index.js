@@ -1,4 +1,6 @@
 import {recordEvent} from '../events/record.js';
+import {sourceRunsEnabled} from '../pipelineFlags.js';
+import {recordSourceRun} from '../../store/sourceRuns.js';
 // L3 normalizer is pure; the opt-in Event entry explicitly reuses recordEvent/eventJournal.
 // Method: explicit evidence; types: three envelopes; time: preserve unknown;
 // weight: none; presentation: original payload and explainable entity references.
@@ -74,13 +76,35 @@ export function normalizeCollected(value={}, {aliases=[]}={}){
 }
 export function runCollectTypes(input,{env=process.env,...options}={}){
  if(env.COLLECT_TYPES!=='1')return {enabled:false};
+ const startedAt=new Date().toISOString();
+ // 链路① P0-2：写入口落一行 sourceRuns（开关默认关；记录失败不影响采集结果）。
+ const finish=result=>{
+  if(sourceRunsEnabled(env)){
+   try{
+    const actor=typeof input?.owner==='string'?input.owner:null;
+    const sourceId=typeof input?.source==='string'?input.source:(result?.envelope?.source??null);
+    if(actor&&sourceId){
+     const ok=result?.ok===true;
+     const failureCode=!ok?(result?.code||result?.reasonCode||null):null;
+     recordSourceRun({actor,sourceId,taskId:input?.sourceTaskId??input?.taskId,traceId:input?.traceId,
+       iterations:Number.isSafeInteger(input?.iterations)?input.iterations:1,
+       toolCalls:Number.isSafeInteger(input?.toolCalls)?input.toolCalls:0,
+       candidatesFound:ok?1:0,
+       outcomeSummary:(ok?'collected':(failureCode||'failed'))+(result?.envelope?.type?':'+result.envelope.type:''),
+       status:ok?'succeeded':(result?.ok===false?'failed':'partial'),
+       error:ok?null:String(result?.message||failureCode||'collect failed'),startedAt});
+    }
+   }catch{}
+  }
+  return result;
+ };
  const envelope=normalizeCollected(input,options);
- if(envelope.ok===false)return {enabled:true,...envelope};
+ if(envelope.ok===false)return finish({enabled:true,...envelope});
  // Only Event enters the existing journal. Samples/documents remain typed envelopes.
- if(envelope.type!=='Event'||(own(input,'record')&&own(input.record,'event_id')&&input.record.event_id))return {enabled:true,envelope};
- if(!envelope.recordInput)return {enabled:true,ok:false,code:'collect.event_invalid',envelope};
+ if(envelope.type!=='Event'||(own(input,'record')&&own(input.record,'event_id')&&input.record.event_id))return finish({enabled:true,envelope});
+ if(!envelope.recordInput)return finish({enabled:true,ok:false,code:'collect.event_invalid',envelope});
  const recorded=recordEvent(envelope.recordInput);
- if(recorded.ok&&recorded.hashes?.contentHash!==envelope.contentHash)return {enabled:true,ok:false,code:'collect.event_conflict',envelope};
+ if(recorded.ok&&recorded.hashes?.contentHash!==envelope.contentHash)return finish({enabled:true,ok:false,code:'collect.event_conflict',envelope});
  // Replays report the authoritative journal hashes, including the first audit receipt.
- return {enabled:true,...recorded,envelope:recorded.ok?{...envelope,hashes:recorded.hashes,contentHash:recorded.hashes.contentHash}:envelope};
+ return finish({enabled:true,...recorded,envelope:recorded.ok?{...envelope,hashes:recorded.hashes,contentHash:recorded.hashes.contentHash}:envelope});
 }
