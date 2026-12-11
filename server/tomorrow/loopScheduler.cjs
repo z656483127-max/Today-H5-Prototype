@@ -163,7 +163,7 @@ function createLoopScheduler(options = {}) {
         run: async () => {
           const [pregen, feature, sources] = await Promise.all([
             load('./application/tckPregen.js', 'tckPregen'),
-            load('./tck/feature.mjs', 'tckFeature'),
+            load('../tck/feature.mjs', 'tckFeature'),
             load('./tck/sources/index.mjs', 'tckSources'),
           ]);
           const tick = await pregen.runTckPregenTick({ store: feature.defaultTckBundleStore(), collectFacts: sources.collectFacts });

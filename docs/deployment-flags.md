@@ -1,17 +1,17 @@
 # Deployment flags
 
-> 2026-12-10 A1（DSH 多 Agent 任务卡 A 线）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **34→50 键**，
+> 2026-12-10 A1（DSH 多 Agent 任务卡 A 线）：运行态开关唯一清单 `scripts/ops/runtime-switches.json` 由 **34→66 键**，
 > 新增 `TOMORROW_RUNTIME_V1`（底座第一期统一入口 / 能力注册表 invoke）。**内测清单 = 1**（回放/内测验证），
-> **生产先关**（代码默认 0；生产部署必须显式覆盖 0，内测验证通过后再评估）。完整键值见 §「受管清单 50 键完整键值」；
+> **生产先关**（代码默认 0；生产部署必须显式覆盖 0，内测验证通过后再评估）。完整键值见 §「受管清单 66 键完整键值」；
 > 语义/默认值/回滚见 §「底座统一入口开关（2026-12-10 A1）」。
 
 > 2026-12-10 全家桶开关登记（cc 复审 P0）：清单由 **30→34 键**，
 > 新增 `TOMORROW_DS_FILES` / `TOMORROW_OCR_ENABLED` / `TOMORROW_SUITE_WEB_TOOLS`（内测均 1；
 > `TOMORROW_ASR_ENABLED` / `TOMORROW_TTS_ENABLED` 已于 2026-12-09 batch-1 受管，本批只做键数/文档对齐）。
-> 完整键值见 §「受管清单 50 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
+> 完整键值见 §「受管清单 66 键完整键值」；判断口径与"不进清单"的 4 键说明见 §「运行态受管清单边界」；
 > 全家桶三项的开关语义/默认值/回滚见 §「全家桶部署开关（2026-12-10）」。
 
-> 2026-12-09 清单受管化：16 键 → **50 键**（演进 16→25→28→29→30→33→34→35）。新增 = batch-1 的 9 键
+> 2026-12-09 清单受管化：16 键 → **66 键**（演进 16→25→28→29→30→33→34→35）。新增 = batch-1 的 9 键
 > （`LABEL_PRODUCER_ENABLED`（部署单附 C 第 4 步）+ 盘点报告《coord-未开能力线》的「清单外线上已开 8 个
 > `feature-flag`」）+ 批次2 的 3 键（`TASK_RETRY_BACKOFF` / `TOMORROW_PROMPT_PREFIX_CACHE` /
 > `REAL_OBSERVATION_ENABLED`）+ `TOMORROW_MEMORY_AUTO_COMMIT` / `TCK_SOURCE_SEASON` + 2026-12-10 全家桶 3 键
@@ -60,7 +60,7 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 启动后 `runtime-switches.ps1 -Check` 用只读 PEB 逐键核对进程真实 env。**清单不是"全部 env"**：密钥、模型档、
 部署路径等仍由 `.env.local`/部署变量提供。
 
-**清单当前 50 键（16 键基线 + 19 个新增键）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
+**清单当前 66 键（16 键基线 + 19 个新增键）**：batch-1 新增 9 键——`LABEL_PRODUCER_ENABLED`（①，附 C 第 4 步）+
 8 个「清单外线上已开」feature-flag（②）：`CARD_SCHEMA_V2`、`FEED_BATCHES`、`REAL_MODEL_ENABLED`、
 `TOMORROW_AUTHN_ENABLED`、`TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK`、`TOMORROW_AUTHN_ALLOW_HTTP_LAN`、
 `TOMORROW_ASR_ENABLED`、`TOMORROW_TTS_ENABLED`（此前 registry 默认 0、只靠 demo `.env.local` 写 1 生效，
@@ -87,11 +87,11 @@ JUDGE_IMPORTANCE_V2 默认0：开启后采用语义重要性三态及独立分�
 清单里保留 =1 是内测口径，不得当作生产默认。
 
 **审计入口**：① `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ops\runtime-switches.ps1 -Check`
-（`overall=PASS` / 进程 env 50 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
+（`overall=PASS` / 进程 env 66 键逐键一致）；② `C:\todaycap\logs\runtime-switches.resolved.json`（每键值 + `source`：
 `deployment-env.local` / `main-env.local` / `manifest-default` + 指纹）；③ `scripts/ops/read-process-env.py --pid <pid>`
 （只读 PEB，可指定任意键；不落盘、不打印密钥）。
 
-## 受管清单 50 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
+## 受管清单 66 键完整键值（生成自 `scripts/ops/runtime-switches.json`）
 
 > 键序 = 清单 `switches` 定义序；值 = 内测口径。改清单（键数/键名/值）必须同步：本表、
 > `docs/plan/内测开关值-20261207.md` §1、部署单 ⑥ 6.1 表、`scripts/ops/runtime-switches-defaults.test.mjs`
@@ -148,6 +148,22 @@ TOMORROW_MEMORY_TOPICS=1
 TOMORROW_STORE_MESSAGES=dual
 TOMORROW_SQLITE_PATH=data/tomorrow.sqlite
 TOMORROW_CHAT_DETACH=1
+TOMORROW_CONNECTORS_V1=1
+TOMORROW_MODEL_FALLBACK=1
+TOMORROW_ACT_OUTCOME_V2=1
+TOMORROW_ADMISSION_STATE_V2=1
+TOMORROW_ADMISSION_VISIBILITY=1
+TOMORROW_DELIVERY_OUTCOME_JOURNAL=1
+TOMORROW_EVENT_CONTRACT_V2=1
+TOMORROW_FAIR_FEED=1
+TOMORROW_IMPORTANCE_DEFERRAL_MAX=3
+TOMORROW_IMPORTANCE_LEDGER=1
+TOMORROW_RELAY_V2=1
+TOMORROW_SOURCE_RUNS=1
+TOMORROW_STORE_USAGE=dual
+TOMORROW_STORE_AGENT_TASKS=dual
+TOMORROW_BUNDLE_LOOP=1
+TOMORROW_THRESHOLD_TUNE=1
 ```
 
 ## 全家桶部署开关（2026-12-10）
@@ -185,7 +201,7 @@ TOMORROW_CHAT_DETACH=1
 
 **内测开、生产先关**：
 
-- **内测**：受管清单 `scripts/ops/runtime-switches.json` 写 `1`，三条重启路径（start-all / sync-demo / watchdog）统一注入，`-Check` 50 键逐键核对。开启后先跑 `scripts/dev/runtime-replay.cjs off/on` 回放（同一批 50 句，对比工具选择一致率 ≥98%）再扩大使用。
+- **内测**：受管清单 `scripts/ops/runtime-switches.json` 写 `1`，三条重启路径（start-all / sync-demo / watchdog）统一注入，`-Check` 66 键逐键核对。开启后先跑 `scripts/dev/runtime-replay.cjs off/on` 回放（同一批 50 句，对比工具选择一致率 ≥98%）再扩大使用。
   - **A2 回放结果（2026-12-10，独立账号 replay-test，3530 独立实例/临时 STORE_DATA_DIR）**：路由层工具选择 **50/50 = 100%**（off 与 on 的 `intent.route.target` 逐句一致）；工具循环层（模型自主追加 ask_user/agent_task/重复搜索）集合一致 46/50 = 92%。**同开关重跑**（on1 vs on2）工具循环层只有 42/50 = 84%，说明该层差异来自模型温度 0.6 的随机性、不是本开关引入；路由层在全部三组对比中均为 100%。按任务卡口径「工具选择」取路由层 = 达标（≥98%），工具循环层差异记录为观察项。
 - **生产先关**：代码默认 `0`；生产部署必须在部署 env 显式覆盖 `TOMORROW_RUNTIME_V1=0`，不得把内测 `1` 带到生产。内测验证通过、且统一入口与旧路径行为差异有回放证据后，再评估是否在生产打开。
 - **回滚**：改 `0` + 重启 → 立即回旧路径；无数据迁移（已写运行账保留，只是不再新增）。

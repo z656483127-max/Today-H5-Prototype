@@ -24,5 +24,7 @@ test('dual 未导入 → 红；导入后 → 绿；默认 json 不要求库', as
   const green = run({ ...base, TOMORROW_STORE_AGENT_TASKS: 'dual' });
   assert.equal(green.status, 0, green.stdout);
   assert.match(green.stdout, /JSON 1 条 \/ SQLite 1 条/);
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows：spawnSync 子进程刚释放 tomorrow.sqlite 时文件仍被占用，rmSync 会 EPERM；
+  // 清理失败不影响本测试结论（临时目录），忽略即可。
+  try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows 文件锁，忽略 */ }
 });
