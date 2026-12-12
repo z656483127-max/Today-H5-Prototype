@@ -171,6 +171,55 @@ test('insight-board：一条记录 → muse 映射（cat/layer/title/text/basis/
   assert.equal(m.stepTo, '');
 });
 
+// 永久归档契约（Codex 风险二）："不是" 的记录不得再出现在默认 GET 的 grid/muse/counts/ignored；
+// 非归档三态（对/先放着/没反应）仍返回；响应结构不变（只过滤数据，不改形状）。
+test('insight-board：永久归档（不是）后 grid/muse 均不含；非归档态仍返回；响应 schema 不变', async () => {
+  store.store.tasks.list({ limit: 0 }); // 触发 sqlite 初始化（024/025 迁移）
+  const db = globalThis.__todaySqlite;
+  const at = new Date().toISOString();
+  const seed = db.prepare('INSERT INTO insight_board(id, actor, type, layer, content, source_quote, outcome, outcome_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+  seed.run('rec-arch-1', 'demo-operator', '盲区', '思考层', '已归档的发现', '原话A', '不是', at, at, at);
+  seed.run('rec-park-1', 'demo-operator', '惯性', '行为层', '先放着的发现', '原话B', '先放着', at, at, at);
+  seed.run('rec-none-1', 'demo-operator', '拉扯', '规划层', '没反应的发现', '原话C', '没反应', at, at, at);
+  seed.run('rec-bad-arch', 'demo-operator', '评分', '进度层', '非 12 格里的归档记录', '原话D', '不是', at, at, at);
+  const r = await call(await boardRoute.GET(mk('GET', '/api/tomorrow/insight-board', { token: TOKEN })));
+  assert.equal(r.status, 200);
+  assert.deepEqual(Object.keys(r.body).sort(), ['counts', 'grid', 'gridLayers', 'gridTypes', 'ignored', 'mode', 'muse', 'object', 'outcomes', 'stageZones'], '响应顶层结构不变');
+  assert.equal(r.body.grid.length, 12);
+  for (const cell of r.body.grid) assert.deepEqual(Object.keys(cell).sort(), ['empty', 'key', 'layer', 'note', 'records', 'type'], '12 格形状不变：' + cell.key);
+  const gridIds = r.body.grid.flatMap((cell) => cell.records.map((x) => x.id));
+  assert.ok(!gridIds.includes('rec-arch-1'), '永久归档记录不得出现在 grid');
+  assert.ok(!gridIds.includes('rec-bad-arch'), '永久归档记录不得出现在 grid（含非 12 格记录）');
+  assert.ok(gridIds.includes('rec-park-1'), '先放着仍返回（未归档）');
+  assert.ok(gridIds.includes('rec-none-1'), '没反应仍返回（未归档）');
+  const museIds = r.body.muse.map((x) => x.id);
+  assert.ok(!museIds.includes('rec-arch-1'), '永久归档记录不得出现在 muse');
+  assert.ok(!museIds.includes('rec-bad-arch'), '永久归档记录不得出现在 muse');
+  assert.ok(!r.body.ignored.some((x) => x.id === 'rec-arch-1' || x.id === 'rec-bad-arch'), '永久归档记录不得出现在 ignored');
+  assert.equal(r.body.counts.filled, gridIds.length, 'counts.filled 只数本读口返回的记录');
+  assert.equal(r.body.muse.find((x) => x.id === 'rec-none-1').state, 'rejected', '没反应的 muse state 映射保持既有口径（经典版把没反应显示为 rejected）');
+  assert.equal(r.body.muse.find((x) => x.id === 'rec-park-1').state, 'new');
+});
+
+test('insight-board：POST 回应"不是"后，同账号 GET 不再返回该条', async () => {
+  store.store.tasks.list({ limit: 0 });
+  const db = globalThis.__todaySqlite;
+  const at = new Date().toISOString();
+  db.prepare('INSERT INTO insight_board(id, actor, type, layer, content, source_quote, outcome, outcome_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run('rec-post-arch', 'demo-operator', '苗头', '思考层', '待归档的发现', '原话E', null, null, at, at);
+  const post = await call(await boardRoute.POST(mk('POST', '/api/tomorrow/insight-board', { body: { recordId: 'rec-post-arch', outcome: '不是' }, token: TOKEN })));
+  assert.equal(post.status, 200);
+  assert.deepEqual(Object.keys(post.body).sort(), ['growthEvent', 'object', 'record'], 'POST 响应结构不变');
+  assert.equal(post.body.object, 'insight-outcome');
+  assert.equal(post.body.record.outcome, '不是');
+  assert.equal(post.body.growthEvent.kind, 'corrected');
+  const r = await call(await boardRoute.GET(mk('GET', '/api/tomorrow/insight-board', { token: TOKEN })));
+  assert.equal(r.status, 200);
+  const gridIds = r.body.grid.flatMap((cell) => cell.records.map((x) => x.id));
+  assert.ok(!gridIds.includes('rec-post-arch'), 'POST 归档后 GET 的 grid 不得再返回该条');
+  assert.ok(!r.body.muse.some((x) => x.id === 'rec-post-arch'), 'POST 归档后 GET 的 muse 不得再返回该条');
+});
+
 // ---------- relations ----------
 test('relations：一条边 → muse 映射（KG-04 v2：旧七字段 + 叫法/别名/层级/来源/起始）', async () => {
   const w = await call(await relationsRoute.POST(mk('POST', '/api/tomorrow/relations', { body: { from: '我', to: '王总', kind: 'fact', depth: 'core', strength: 2 }, token: TOKEN })));

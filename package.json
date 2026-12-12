@@ -35,6 +35,7 @@
     "app/api/tomorrow/agent-tasks/agent-task-budget.test.mjs",
     "app/api/tomorrow/export/agent-tasks.test.mjs",
     "app/api/tomorrow/export/route.test.mjs",
+    "app/api/tomorrow/feedback/route.test.mjs",
     "components/tomorrow/taskResultData.test.mjs",
     "evals/rules-abstain.test.mjs",
     "evals/scorer.test.mjs",
