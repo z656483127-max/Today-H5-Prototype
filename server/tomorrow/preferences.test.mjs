@@ -112,3 +112,15 @@ test('B5 撤回（删除）后恢复默认：反馈删除不影响其他任务',
   assert.deepEqual(fb.feedbackKindsFor({ taskId: 'pt-4' }), ['dismiss'], '其他任务反馈不受影响');
   assert.equal(fb.listFeedback({ taskId: 'pt-4' })[0].feedbackId, f2.feedback.feedbackId);
 });
+
+// 修（2026-12-12 DSH，Codex 建议）：经典版设置项（setting-*：主题/字号/语音）不应经偏好接口删除。
+// 前端 Preferences.jsx 已拦截；后端 deletePref 原先直接删 → API 级可删掉经典版设置（我实测删过 setting-theme）。
+test('deletePref：拒绝删除 setting-* 经典版设置（后端防御深度）', () => {
+  // 保护在 id 前缀检查（先于存在性/存储），所以不管设置项在不在，都必须是 403 而不是删除/404。
+  const d = deletePref(store, { id: 'setting-theme', actor: 'demo-operator' });
+  assert.equal(d.ok, false, '设置项不可删');
+  assert.equal(d.code, 'preference_protected');
+  assert.equal(d.status, 403);
+  const d2 = deletePref(store, { id: 'setting-voice-tts', actor: 'demo-operator' });
+  assert.equal(d2.code, 'preference_protected', '语音设置同样受保护');
+});

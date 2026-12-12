@@ -41,6 +41,12 @@ export function upsertPref(taskStore, { id, text, actor, expectedVersion, expect
 }
 
 export function deletePref(taskStore, { id, actor, expectedVersion, expectedHash, operationId }) {
+  // 修（2026-12-12 DSH）：经典版设置项（setting-*：主题/字号/语音）不可经偏好接口删除。
+  // 前端 Preferences.jsx 已拦截；后端此前直接删 → API 级可删掉经典版设置（实测 setting-theme 被删）。
+  // 设置项只能经 POST /api/tomorrow/settings 修改，删除一律 403（防御深度）。
+  if (typeof id === 'string' && id.startsWith('setting-')) {
+    return { ok: false, code: 'preference_protected', error: '设置项不可删除（请用设置接口修改）', status: 403 };
+  }
   if(process.env.MANAGE_BYPASS==='1'){
    if(!id)return {ok:false,code:'invalid_input',error:'id required',status:400};
    if(!operationId)return {ok:false,code:'version_required',error:'CAS version/hash/operationId required',status:409};

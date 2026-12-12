@@ -86,3 +86,25 @@ test('读损坏 fail-closed：get 与 set 均 {ok:false}，不静默清空', () 
   assert.equal(s.ok, false, '损坏写返回失败');
   assert.equal(s.code, 'storage_error');
 });
+
+// Codex 2026-12-12 发现（DSH 修复）：未起名时只保存交流风格 → 写入 name:null，
+// 随后读取 persona 文件报 storage_error（读侧 validRecord 要求 name 必须字符串，写侧设计允许 null）。
+// 冻结契约（写侧注释）：未起名 name=null 是合法状态，消费侧降级 'Tomorrow'。
+// 因此读侧必须接受 name:null，否则"只改风格"会把整个 persona 域锁死（读/写全 503）。
+test('未起名只写风格：name:null 记录必须可读，且之后可补名字', () => {
+  // 前置用例「读损坏」故意写了坏文件且未恢复，这里重置为空状态再测（隔离）
+  fs.writeFileSync(process.env.TOMORROW_PERSONA_PATH, JSON.stringify({ version: 1, personas: [] }), 'utf8');
+  const r = setPersona(store, 'u-name-null', { style: '直接' });
+  assert.equal(r.ok, true, '只写 style 应成功');
+  assert.equal(r.persona.name, null, '未起名 = name null（写侧设计）');
+  const g = getPersona(store, 'u-name-null');
+  assert.equal(g.ok, true, 'name:null 记录必须可读（否则 persona 域被锁死）');
+  assert.equal(g.persona.name, null);
+  assert.equal(g.persona.style, '直接');
+  const named = setPersona(store, 'u-name-null', { name: '小满' });
+  assert.equal(named.ok, true, '补名字应可合并');
+  assert.equal(named.persona.name, '小满');
+  const g2 = getPersona(store, 'u-name-null');
+  assert.equal(g2.ok, true);
+  assert.equal(g2.persona.name, '小满');
+});

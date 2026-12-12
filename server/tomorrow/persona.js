@@ -47,7 +47,10 @@ export function validPersona(p) {
 function validRecord(r) {
   return !!r && typeof r === 'object' && !Array.isArray(r)
     && typeof r.actor === 'string' && !!r.actor.trim()
-    && typeof r.name === 'string' && !!r.name.trim() && r.name.trim().length <= PERSONA_NAME_MAX
+    // 修（2026-12-12 DSH）：写侧设计允许未起名 name=null（见 setPersona 新建记录），
+    // 读侧原要求 name 必须字符串 → 「只改风格」写入后整个 persona 域 503 锁死（Codex 发现）。
+    // 口径：name 为 null（未起名）或 1..20 字非空字符串（已起名）都合法。
+    && (r.name === null || (typeof r.name === 'string' && !!r.name.trim() && r.name.trim().length <= PERSONA_NAME_MAX))
     && PERSONA_STYLES.includes(r.style)
     && PERSONA_AVATAR_STATES.includes(r.avatarState)
     && typeof r.relationshipStartedAt === 'string'
