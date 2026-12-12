@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Modal } from '@/components/tomorrow/design';
 import { api } from './api';
 
-export default function History({ conversation, turns, close, Answer }) {
+export default function History({ assistantName, conversation, turns, close, Answer }) {
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState('');
   const [attempt, retry] = useState(0);
@@ -51,7 +51,7 @@ export default function History({ conversation, turns, close, Answer }) {
     <div ref={list} role="region" aria-label="聊天记录" tabIndex={0}
       style={{ maxHeight: '50dvh', overflowY: 'auto', overflowAnchor: 'none' }}>
       {earlier.map(row => <Card key={row.id}>
-        <strong>{row.role === 'user' ? '你' : 'Tomorrow'}{row.private && ' · 不记忆'}</strong>
+        <strong>{row.role === 'user' ? '你' : assistantName}{row.private && ' · 不记忆'}</strong>
         <p style={{ whiteSpace: 'pre-wrap' }}>{row.role === 'assistant' ? <Answer text={row.text}/> : row.text}</p>
       </Card>)}
     </div>

@@ -13,7 +13,7 @@ function Answer({ text }) {
     <a key={i} download={part} href={parts[i + 1]}>下载 {part}</a> : null);
 }
 
-export default function Chat({ visible, voice }) {
+export default function Chat({ visible, voice, assistantName }) {
   const [browsing, browse] = useState(false);
   const remote = useResource('conversations');
   const [created, set] = useState([]);
@@ -93,7 +93,7 @@ export default function Chat({ visible, voice }) {
       <Button disabled={busy || listening || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
       <Button tone="quiet" disabled={busy || listening} onClick={() => { reader.stop(); browse(true); }}>历史消息</Button>
     </div>
-    {visible && browsing && <History key={id} conversation={id} Answer={Answer}
+    {visible && browsing && <History assistantName={assistantName} key={id} conversation={id} Answer={Answer}
       turns={Object.hasOwn(history, id) ? history[id] : []} close={() => browse(false)}/>}
     <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
@@ -104,7 +104,7 @@ export default function Chat({ visible, voice }) {
     {reader.notice && <p role="status">{reader.notice}</p>}
     {error && <p role="alert">{error}</p>}
     <form className="tm-stack" onSubmit={send}>
-      <textarea aria-label="输入消息" disabled={busy || listening} rows={3} placeholder="发消息给 Tomorrow" value={draft} onChange={e => edit(e.target.value)}/>
+      <textarea aria-label="输入消息" disabled={busy || listening} rows={3} placeholder={"发消息给 " + assistantName} value={draft} onChange={e => edit(e.target.value)}/>
       {voice?.asr === true && !busy && <>
         <p className="subtle">浏览器可能联网识别音频。听写只添加到草稿。</p>
         <Button tone="quiet" onClick={() => {

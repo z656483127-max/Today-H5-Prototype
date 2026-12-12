@@ -31,19 +31,22 @@ export default function Workspace() {
   const [title, , Page, legacy] = pages[current];
   const settings = useResource('settings');
   const [saved, apply] = useState(null);
+  const persona = useResource('persona');
+  const [custom, updatePersona] = useState(null);
+  const assistantName = custom?.name || persona.data?.persona?.name || 'Tomorrow';
   const prefs = saved || settings.data;
   return <div className="tm tm-workspace" data-theme={prefs?.theme || 'system'} data-size={prefs?.fontSize}>
     <Monitor/>
     <a className="tm-skip" href="#workspace-nav">跳到导航</a>
     <div className="tm-shell">
       <header className="tm-toolbar">
-        <strong>Tomorrow</strong>
+        <strong>{assistantName}</strong>
         <a href={'/tomorrow.html?tab=' + legacy}>返回经典版 ↗</a>
       </header>
       <main>
         <h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>
-        {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply}/></Boundary>}
-        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
+        {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply} persona={custom ? { data: { persona: custom } } : persona} updatePersona={updatePersona}/></Boundary>}
+        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat assistantName={assistantName} visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
       </main>
       <nav id="workspace-nav" aria-label="工作台">{pages.map(([label, Icon], index) =>
         <button key={label} aria-current={index === current ? 'page' : undefined} onClick={() => {

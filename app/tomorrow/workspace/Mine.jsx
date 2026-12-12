@@ -1,10 +1,11 @@
+import Personalization from './Personalization';
 import Preferences from './Preferences';
 import { useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result } from './Shared';
 
-export default function Mine({ settings, apply }) {
+export default function Mine({ settings, apply, persona, updatePersona }) {
   const session = useResource('authn/session');
   const guardian = useResource('guardian/status');
   const [status, update] = useState('');
@@ -25,6 +26,7 @@ export default function Mine({ settings, apply }) {
   }
   return <>
     <Result resource={session}>{data => <Card><h2>{data.username || '我的账号'}</h2></Card>}</Result>
+    <Personalization persona={persona} updatePersona={updatePersona}/>
     <Card><h2>外观设置</h2>
       <Result resource={settings}>{data => <form className="tm-stack" onSubmit={save}>
         <select name="theme" aria-label="主题" defaultValue={data.theme || 'system'}>
