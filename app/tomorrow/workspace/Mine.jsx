@@ -11,8 +11,8 @@ export default function Mine({ settings, apply }) {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.target));
     const voice = {};
-    for (const key of ['tts', 'read']) {
-      if (fields[key]) voice[key] = fields[key] === 'on';
+    for (const key of ['asr', 'tts', 'read']) {
+      if (fields[key] && (fields[key] === 'on') !== settings.data.voice?.[key]) voice[key] = fields[key] === 'on';
       delete fields[key];
     }
     if (Object.keys(voice).length) fields.voice = voice;
@@ -32,9 +32,9 @@ export default function Mine({ settings, apply }) {
         <select name="fontSize" aria-label="字号" defaultValue={data.fontSize || 'medium'}>
           <option value="small">小号</option><option value="medium">标准</option><option value="large">大号</option>
         </select>
-        <h2>回复朗读</h2>
-        <p className="subtle">仅使用本地普通话语音。开启语音合成后，可手动朗读或设置自动朗读。设置与经典版同步。</p>
-        {Object.entries({ tts: '语音合成', read: '自动朗读' }).map(([key, label]) =>
+        <h2>语音设置</h2>
+        <p className="subtle">听写使用浏览器语音识别，音频可能由浏览器服务商在线处理。朗读仅使用本地普通话语音。开启语音合成后，可手动朗读或设置自动朗读。设置与经典版同步。</p>
+        {Object.entries({ asr: '语音输入', tts: '语音合成', read: '自动朗读' }).map(([key, label]) =>
           <label key={key} className="tm-field">{label}
             <select name={key} defaultValue={data.voice?.[key] == null ? '' : data.voice[key] ? 'on' : 'off'}>
               {data.voice?.[key] == null && <option value="">未设置（工作台默认关闭）</option>}

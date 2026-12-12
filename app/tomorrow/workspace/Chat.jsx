@@ -1,3 +1,4 @@
+import { useDictation } from './useDictation';
 import { useReader } from './useReader';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
@@ -21,6 +22,8 @@ export default function Chat({ visible, voice }) {
   const [error, fail] = useState('');
   const [busy, lock] = useState(false);
   const [draft, edit] = useState('');
+  const dictation = useDictation(visible && voice?.asr === true, text => edit(value => value + text));
+  const { listening } = dictation;
   const reader = useReader(visible, id, voice?.tts === true);
   const [completed, complete] = useState(null);
   useEffect(() => {
@@ -47,7 +50,7 @@ export default function Chat({ visible, voice }) {
   async function send(e) {
     e.preventDefault();
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || listening) return;
     reader.stop();
     const turnId = crypto.randomUUID();
     const before = Object.hasOwn(history, id) ? history[id] : [];
@@ -82,24 +85,32 @@ export default function Chat({ visible, voice }) {
   return <>
     {remote.error && <p role="alert">{remote.error} <Button onClick={remote.reload}>重试</Button></p>}
     <div className="tm-actions">
-      <select aria-label="会话" disabled={busy || !!draft} value={id} onChange={e => { switchTo(e.target.value); fail(''); }}>
+      <select aria-label="会话" disabled={busy || listening || !!draft} value={id} onChange={e => { switchTo(e.target.value); fail(''); }}>
         {threads.map(t => <option value={t.id} key={t.id}>{t.title}</option>)}
       </select>
-      <Button disabled={busy || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
+      <Button disabled={busy || listening || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
     </div>
-    <p className="subtle">仅显示本次打开工作台后的消息。历史与语音输入请使用经典版。</p>
+    <p className="subtle">仅显示本次打开工作台后的消息。历史消息请使用经典版。</p>
     <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
-      {voice?.tts === true && turn.done && <Button tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>
+      {voice?.tts === true && turn.done && <Button disabled={listening} tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>
         {reader.playing === turn.turnId ? '停止朗读' : '朗读回复'}
       </Button>}
     </Card>)}</div>
     {reader.notice && <p role="status">{reader.notice}</p>}
     {error && <p role="alert">{error}</p>}
     <form className="tm-stack" onSubmit={send}>
-      <textarea aria-label="输入消息" disabled={busy} rows={3} placeholder="发消息给 Tomorrow" value={draft} onChange={e => edit(e.target.value)}/>
+      <textarea aria-label="输入消息" disabled={busy || listening} rows={3} placeholder="发消息给 Tomorrow" value={draft} onChange={e => edit(e.target.value)}/>
+      {voice?.asr === true && !busy && <>
+        <p className="subtle">浏览器可能联网识别音频。听写只添加到草稿。</p>
+        <Button tone="quiet" onClick={() => {
+          if (listening) dictation.cancel();
+          else { reader.stop(); dictation.start(); }
+        }}>{listening ? '取消听写' : '开始听写'}</Button>
+        {dictation.notice && <p role="status">{dictation.notice}</p>}
+      </>}
       {busy ? <Button onClick={() => active.current?.abort()}>停止接收</Button> :
-        <Button type="submit" disabled={!draft.trim()}>发送</Button>}
+        <Button type="submit" disabled={listening || !draft.trim()}>发送</Button>}
     </form>
   </>;
 }
