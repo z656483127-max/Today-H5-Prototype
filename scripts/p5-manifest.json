@@ -159,6 +159,8 @@
     "server/tomorrow/bundle-loop.test.mjs",
     "server/tomorrow/business-day.test.mjs",
     "server/tomorrow/calc-tools.test.mjs",
+    "server/tomorrow/calendar-events.test.mjs",
+    "server/tomorrow/calendar-ui.test.mjs",
     "server/tomorrow/calendar.test.mjs",
     "server/tomorrow/calendarRelationTime.test.mjs",
     "server/tomorrow/candidate-once.test.mjs",
@@ -701,6 +703,8 @@
     "server/tomorrow/bundle-loop.test.mjs": "2ee0f41dbba15cb3be498a64419487dddd3f5f5ed80783b23a97d5ad335138e8",
     "server/tomorrow/business-day.test.mjs": "20b83c6138cb8828270f939d5151a4ea8ff80fed4e689f5ac5dcc71110f62892",
     "server/tomorrow/calc-tools.test.mjs": "ac909adf4a60e4ae6da79ea902a6f165506ed7d7740b4f62e199b6d2c75c93a7",
+    "server/tomorrow/calendar-events.test.mjs": "ce09d4e77415d1dfa24f3bf03b23867289313d4cab082bc8594458776f142c67",
+    "server/tomorrow/calendar-ui.test.mjs": "b1f1557890c3944941429fd989763bc11d355c3cba2c21660ccaf346cdcfce25",
     "server/tomorrow/calendar.test.mjs": "456c22e829b7e10f74f209f5b7d6fc4f0c34926b9898df4ae391b6d63aac3752",
     "server/tomorrow/calendarRelationTime.test.mjs": "dfbf2e19a758f437d73960e50cc894484d56a26b90c8870d3d03c803db8640ca",
     "server/tomorrow/candidate-once.test.mjs": "b386a32b550b1ac3d4c16b34e8eddb4639bd2e6c5a1f830e36f6e6168a54976a",
@@ -794,7 +798,7 @@
     "server/tomorrow/ds-wire-d2-feed.test.mjs": "a653e4e947582c070d910efeae88c280e0c0dbc9bf09bfceeb939f0d68588569",
     "server/tomorrow/ds-wire-d3-speak.test.mjs": "4a635cb978a82ae75639c537bba37278b99df9ecab92e7f3fc0afb07ab9caeae",
     "server/tomorrow/ds-wire-e1-chat.test.mjs": "9055c869306877031334703e9cfa6bdcb90355b42fef03e0c0e7f8b7c4195484",
-    "server/tomorrow/dual-track-table-inventory.test.mjs": "87a765ef43217d448c875792a9918f3654c90a38efeccfb7310baad71e75fd9d",
+    "server/tomorrow/dual-track-table-inventory.test.mjs": "a99732738cd5438d46034b49950fdab7093e365797c668fcb4df6e86ea07f08f",
     "server/tomorrow/due-precision-display.test.mjs": "c06ad7388f454576d9c51c7a712aa3e6de0e8642ff04916e19225fcf25f26ad9",
     "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/due-provenance.test.mjs": "e2988b096e69e02e95809249d9d50a566595d122539ed74b0ac31d64671468fe",
@@ -1077,10 +1081,6 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4344,
-  "allowedSkipFiles": [
-    "server/tomorrow/dataPermissions.test.mjs",
-    "scripts/ops/privacy-p0.test.mjs",
-    "server/tomorrow/owner-slots.test.mjs"
-  ]
+  "cases": 4309,
+  "allowedSkipFiles": []
 }

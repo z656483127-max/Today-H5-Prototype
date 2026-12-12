@@ -222,3 +222,35 @@ html[data-effective="dark"] .tag.prio-low{color:#75E0A7;background:rgba(18,161,8
   .task-board{grid-template-columns:repeat(3,minmax(220px,1fr));overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
   .board-col{scroll-snap-align:start}
 }
+/* P0 日历：日/周/月（2026-12-12） */
+.sched-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sched-tabs{display:inline-flex;gap:4px;background:rgba(15,23,42,.05);padding:3px;border-radius:10px}
+.sched-tab{border:0;background:transparent;font:inherit;font-size:var(--text-sm);color:var(--color-ink-2);padding:5px 12px;border-radius:8px;cursor:pointer}
+.sched-tab.on{background:#fff;color:var(--color-ink);box-shadow:0 1px 3px rgba(15,23,42,.12);font-weight:600}
+.sched-nav{display:inline-flex;align-items:center;gap:4px}
+.sched-range{margin:8px 0 4px;font-size:var(--text-sm);color:var(--color-ink-2)}
+.sched-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-line);flex-wrap:wrap}
+.sched-item:last-child{border-bottom:0}
+.sched-time{font-variant-numeric:tabular-nums;font-size:var(--text-sm);color:var(--color-ink-2);min-width:64px}
+.sched-title{font-weight:600;min-width:0;word-break:break-word}
+.sched-loc{font-size:var(--text-xs);color:var(--color-ink-2)}
+.sched-del{margin-left:auto;font-size:var(--text-xs);padding:2px 8px}
+.sched-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px}
+.sched-col{background:rgba(15,23,42,.03);border-radius:10px;padding:6px;min-height:96px;display:flex;flex-direction:column;gap:4px}
+.sched-col.today{outline:2px solid rgba(47,123,255,.35);background:rgba(47,123,255,.06)}
+.sched-col-head{margin:0;font-size:var(--text-xs);color:var(--color-ink-2);font-weight:600}
+.sched-chip{display:block;width:100%;text-align:left;border:0;background:#fff;border-radius:8px;padding:5px 6px;font:inherit;font-size:var(--text-xs);color:var(--color-ink);box-shadow:0 1px 2px rgba(15,23,42,.08);cursor:pointer;word-break:break-word}
+.sched-chip-time{color:var(--color-ink-2);margin-right:4px;font-variant-numeric:tabular-nums}
+.sched-empty{margin:0;font-size:var(--text-xs);color:var(--color-ink-3)}
+.sched-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.sched-cell{border:1px solid var(--color-line);background:#fff;border-radius:8px;min-height:76px;padding:5px;display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;cursor:pointer}
+.sched-cell.blank{border:0;background:transparent;cursor:default;min-height:0}
+.sched-cell.today{outline:2px solid rgba(47,123,255,.35)}
+.sched-dom{font-size:var(--text-xs);color:var(--color-ink-2);font-variant-numeric:tabular-nums}
+.sched-more{font-size:10px;color:var(--color-ink-3)}
+.sched-form{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--color-line);margin-top:10px;padding-top:10px}
+.sched-form input[type="text"],.sched-form input[type="date"],.sched-form input[type="time"],.sched-form select{font:inherit;font-size:var(--text-sm);padding:7px 9px;border:1px solid var(--color-line);border-radius:8px;background:#fff;color:var(--color-ink);min-width:0}
+.sched-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sched-actions{display:flex;gap:8px}
+.sched-actions .btn{flex:1}
+@media (max-width:560px){.sched-week,.sched-month{grid-template-columns:repeat(7,minmax(38px,1fr));overflow-x:auto}.sched-col{min-height:72px}}

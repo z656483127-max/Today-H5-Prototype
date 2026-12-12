@@ -569,6 +569,63 @@
       </div>
     </div>
 
+    <!-- P0 日历：日/周/月（读 /api/tomorrow/events/range；新建走 POST /api/tomorrow/events） -->
+    <h2 class="sec-title">日历</h2>
+    <div class="card sched" id="schedCard">
+      <div class="sched-head">
+        <div class="sched-tabs" role="tablist" aria-label="日历视图">
+          <button class="sched-tab on" type="button" role="tab" data-sched-view="day" aria-selected="true">日</button>
+          <button class="sched-tab" type="button" role="tab" data-sched-view="week" aria-selected="false">周</button>
+          <button class="sched-tab" type="button" role="tab" data-sched-view="month" aria-selected="false">月</button>
+        </div>
+        <div class="sched-nav">
+          <button class="btn btn-quiet" type="button" id="schedPrev" aria-label="上一段">‹</button>
+          <button class="btn btn-quiet" type="button" id="schedToday">今天</button>
+          <button class="btn btn-quiet" type="button" id="schedNext" aria-label="下一段">›</button>
+        </div>
+      </div>
+      <p class="sched-range" id="schedRange">今天</p>
+      <div id="schedBody"></div>
+      <p class="small" id="schedError" role="alert" hidden></p>
+      <div class="sched-form" id="schedForm" hidden>
+        <input id="schedTitle" type="text" maxlength="200" placeholder="标题（例如：和周明对需求）" autocomplete="off">
+        <div class="sched-row">
+          <label class="small" for="schedDate">日期</label>
+          <input id="schedDate" type="date">
+          <label class="small" for="schedStart">开始</label>
+          <input id="schedStart" type="time" value="09:00">
+          <label class="small" for="schedEnd">结束</label>
+          <input id="schedEnd" type="time">
+        </div>
+        <div class="sched-row">
+          <label class="small" for="schedRepeat">重复</label>
+          <select id="schedRepeat">
+            <option value="">不重复</option>
+            <option value="FREQ=DAILY">每天</option>
+            <option value="FREQ=WEEKLY">每周</option>
+            <option value="FREQ=MONTHLY">每月</option>
+          </select>
+          <label class="small" for="schedReminder">提醒</label>
+          <select id="schedReminder">
+            <option value="">不提醒</option>
+            <option value="0">准点</option>
+            <option value="10">提前 10 分钟</option>
+            <option value="30">提前 30 分钟</option>
+            <option value="60">提前 1 小时</option>
+          </select>
+        </div>
+        <input id="schedLocation" type="text" maxlength="120" placeholder="地点（可选）" autocomplete="off">
+        <p class="small" id="schedFormHint"></p>
+        <div class="sched-actions">
+          <button class="btn btn-primary" type="button" id="schedSave">保存</button>
+          <button class="btn btn-ghost" type="button" id="schedCancel">取消</button>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-quiet" type="button" id="schedAdd">新建日程</button>
+      </div>
+    </div>
+
     <h2 class="sec-title">不再提醒</h2>
     <div class="card">
       <div id="mineTabooList"></div>
