@@ -104,11 +104,16 @@ test('异常读数不夹成 0 或 100；旧证据和 JSON 后端按真实来源�
 });
 
 test('Muse 主页面与归档页实际渲染执行进度，0 有显示，缺值不冒充完成', async () => {
+  // 2026-12-11：tomorrow.html 已拆 JS（U2），mapTaskItem/openDetail 在 public/js/ 里；
+  // 今天页用全部 js 拼接测，muse 归档页仍读整页。
+  const jsDir = path.join(root, 'public', 'js');
+  const jsAll = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort()
+    .map((f) => fs.readFileSync(path.join(jsDir, f), 'utf8')).join('\n');
   for (const file of [
-    path.join(root, 'public', 'tomorrow.html'),
-    path.join(root, 'docs', 'archive', 'tomorrow-muse', 'tomorrow-muse.html'),
+    { label: 'today-js', html: jsAll },
+    { label: 'muse-archive', html: fs.readFileSync(path.join(root, 'docs', 'archive', 'tomorrow-muse', 'tomorrow-muse.html'), 'utf8') },
   ]) {
-    const html = fs.readFileSync(file, 'utf8');
+    const html = file.html;
     const code = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
     const context = vm.createContext({
       S: {}, listView: {}, detailBody: {}, detailView: {}, currentDetail: null,
@@ -117,7 +122,7 @@ test('Muse 主页面与归档页实际渲染执行进度，0 有显示，缺值�
       detailActions: { classList: { add() {} } }, window: { scrollTo() {} },
       esc: String, inputOr: () => '', $$: () => [], relTime: () => '',
     });
-    vm.runInContext(code('var EXEC_MAP =', 'function mapFactItem(') + code('function openDetail(', 'function closeDetail('), context);
+    vm.runInContext(code('var EXEC_MAP =', 'function mapFactItem(') + code('function mapTaskItem(', 'function mapFactItem(') + code('function openDetail(', 'function closeDetail('), context);
     for (const value of [0, 43, 100, null, 101]) {
       const raw={ id: 'viewable', status: 'succeeded', progress: value };
       context.apiSend=async()=>({ok:true,data:{task:raw}});
