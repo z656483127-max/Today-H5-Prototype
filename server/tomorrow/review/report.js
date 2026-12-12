@@ -25,11 +25,14 @@ export function formatDelta(current, previous) {
 }
 
 /** 统计快照指纹：同一周期的数字没变 → 报告不算 stale。顺序固定，避免 JSON 键序漂移。 */
-export function statsSignature(scorecard) {
+export function statsSignature(scorecard, stats) {
   const task = (scorecard && scorecard.taskCompletion) || {};
   const habit = (scorecard && scorecard.habitCheckin) || {};
   const schedule = (scorecard && scorecard.scheduleCount) || {};
   const memory = (scorecard && scorecard.memoryAdded) || {};
+  // 修（2026-12-13 DSH，Codex 发现的风险二）：正文还依赖每日分布（heatmap）与上期对比（trend），
+  // 只比汇总数字会让「同汇总、不同分布」（如同周日程从周一挪到周二）命中旧缓存、返回过期正文。
+  const extra = stats || {};
   return JSON.stringify([
     Number(task.done) || 0,
     Number(task.total) || 0,
@@ -40,6 +43,8 @@ export function statsSignature(scorecard) {
     habit.rate === null || habit.rate === undefined ? null : Number(habit.rate),
     Number(schedule.count) || 0,
     Number(memory.count) || 0,
+    Array.isArray(extra.heatmap) ? extra.heatmap : [],
+    Array.isArray(extra.trend) ? extra.trend : [],
   ]);
 }
 

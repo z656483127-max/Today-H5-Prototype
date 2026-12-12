@@ -63,10 +63,28 @@ function readMemories(actor, zone, deps) {
 }
 
 function readEvents(actor, zone, deps) {
-  const store = deps.calendar || createCalendarStore();
-  const listed = store.list({ actor });
-  const entries = Array.isArray(listed) ? listed : (listed && Array.isArray(listed.items) ? listed.items : []);
-  return entries
+  // 修（2026-12-13 DSH，Codex 发现的风险一）：工作台日程写 SQLite tomorrow_schedule_events，
+  // 本函数此前只读旧版 calendar.json → 复盘统计漏算新日程。改为双读：
+  //   ① SQLite 新版（工作台/API 写入，053 日程）；与 readHabits 同直读模式（同层，不跨级 import）。
+  //   ② 旧版 calendar.json（经典版历史数据，保留兼容）。
+  // 任一侧不可用不阻断另一侧（fail-open 到「少算」而不是「整段挂」）。
+  const rows = [];
+  try {
+    const db = (deps.sqlite || ensureSqlite)();
+    if (hasTable(db, 'tomorrow_schedule_events')) {
+      const list = db.prepare(
+        'SELECT start_at FROM tomorrow_schedule_events WHERE owner_id = ? AND deleted_at IS NULL',
+      ).all(actor);
+      for (const row of list) rows.push({ startAt: row.start_at });
+    }
+  } catch { /* SQLite 不可用：旧版仍可读 */ }
+  try {
+    const store = deps.calendar || createCalendarStore();
+    const listed = store.list({ actor });
+    const entries = Array.isArray(listed) ? listed : (listed && Array.isArray(listed.items) ? listed.items : []);
+    for (const entry of entries) rows.push({ startAt: entry && entry.startAt });
+  } catch { /* 旧版不可用：新版仍可读 */ }
+  return rows
     .map((entry) => ({ day: businessDayOf(entry && entry.startAt, zone) }))
     .filter((entry) => entry.day);
 }

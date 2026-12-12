@@ -70,7 +70,7 @@ function reportView(report, { stale = false } = {}) {
 }
 
 function storedSignature(report) {
-  return statsSignature(report && report.stats && report.stats.scorecard);
+  return statsSignature(report && report.stats && report.stats.scorecard, report && report.stats);
 }
 
 function resolveContext(kind, now, env, deps) {
@@ -100,7 +100,7 @@ export function reviewStatsFor(actor, { kind = 'week', now = Date.now(), env = p
     return failure('复盘数据暂时不可读，请稍后再试', (error && error.message) || error);
   }
   const { stats } = context;
-  const signature = statsSignature(stats.scorecard);
+  const signature = statsSignature(stats.scorecard, stats);
   let stored = null;
   let reportStorage = 'ok';
   try {
@@ -147,7 +147,7 @@ export async function generateReviewFor(actor, { kind = 'week', now = Date.now()
     return failure('复盘数据暂时不可读，请稍后再试', (error && error.message) || error);
   }
   const { stats } = context;
-  const signature = statsSignature(stats.scorecard);
+  const signature = statsSignature(stats.scorecard, stats);
   let existing = null;
   try {
     const read = getReviewReport({ ownerId: actor, kind: normalizedKind, periodStart: stats.period.startDay });

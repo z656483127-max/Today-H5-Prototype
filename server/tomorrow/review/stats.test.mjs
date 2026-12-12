@@ -213,3 +213,28 @@ test('scorecardOf 与 computeStats 同口径：同一事实重复算结果一致
   assert.equal(stats.scorecard.taskCompletion.rate, 1);
   assert.equal(stats.empty, false);
 });
+
+// 修（2026-12-13 DSH，Codex 发现的风险二）：签名必须覆盖每日分布（heatmap）与上期对比（trend）。
+// 只比汇总数字会让「同汇总、不同分布」命中旧缓存 → 返回过期正文。此用例守该回归。
+test('statsSignature：同汇总不同分布必须不同签名（缓存过期正文回归）', async () => {
+  const { statsSignature } = await import('./report.js');
+  const scorecard = {
+    taskCompletion: { done: 1, total: 2, rate: 0.5 },
+    habitCheckin: { available: false, checked: 0, expected: 0, rate: null },
+    scheduleCount: { count: 1 },
+    memoryAdded: { count: 0 },
+  };
+  const monday = [{ day: '2026-12-07', tasksDone: 1, checkins: 0, scheduleCount: 1 }];
+  const tuesday = [{ day: '2026-12-08', tasksDone: 1, checkins: 0, scheduleCount: 1 }];
+  assert.notEqual(
+    statsSignature(scorecard, { heatmap: monday }),
+    statsSignature(scorecard, { heatmap: tuesday }),
+    '同汇总、日程从周一挪到周二 → 签名必须不同（否则命中旧缓存）',
+  );
+  assert.equal(
+    statsSignature(scorecard, { heatmap: monday }),
+    statsSignature(scorecard, { heatmap: monday }),
+    '相同分布 → 相同签名（缓存仍可用）',
+  );
+  assert.equal(typeof statsSignature(scorecard), 'string', '兼容旧调用（不传 stats）不抛');
+});
