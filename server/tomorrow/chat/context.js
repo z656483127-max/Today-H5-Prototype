@@ -66,7 +66,7 @@ function readLearnedStyle(actor) {
 const CONTENT_STOP = new Set(['什么', '怎么', '一下', '可以', '我的', '你的', '现在', '今天', '明天', '帮我', '给我', '有没', '没有',
   '一个', '这个', '那个', '还有', '我们', '你们', '他们', '的话', '是不', '不是', '吗吧', '一点', '点啥', '干点', '推荐', '觉得']);
 
-function loadOwnerMemories(actor, userText) {
+function loadOwnerMemories(actor, userText, conversationId = null) {
   try {
     const mem = createMemoryStore();
     const g = mem.list({ actor, scope: 'global' });
@@ -287,7 +287,7 @@ function sideSummariesOf(facts) {
 }
 
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
-  const memory = replay ? null : loadOwnerMemories(actor, text);
+  const memory = replay ? null : loadOwnerMemories(actor, text, conversationId);
   const personaStyle = replay ? null : readOwnerPersonaStyle(actor);
   const learnedStyle = replay ? '' : readLearnedStyle(actor);
   const askContext = replay ? null : loadOwnerAskContext(actor, conversationId);
