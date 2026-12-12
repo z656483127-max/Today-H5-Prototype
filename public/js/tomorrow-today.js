@@ -1211,3 +1211,322 @@
   if(mT){ mT.addEventListener("click", function(){ S.mode34 = "td"; save(); render34(); }); }
   if(mM){ mM.addEventListener("click", function(){ S.mode34 = "tm"; save(); render34(); }); }
 
+  /* ================= P0 日历：日/周/月（/api/tomorrow/events） =================
+     数据只读真实接口：GET /api/tomorrow/events/range（区间展开发生/冲突/提醒），
+     新建 POST /api/tomorrow/events，删除 DELETE /api/tomorrow/events/{id}。
+     视图区间只用「东八区日历日」字符串（from/to），服务端按整天解析（to 含当天）。
+     提醒触发 = 页面轮询 + 本机去重（fired 表），后端 range 已给出每条提醒的 fireAt。 */
+  var SCHED_WEEK_LABEL = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  var schedState = { view: "day", anchor: Date.now(), events: [], conflicts: [], reminders: [], error: "", busy: false };
+  var schedFired = {};
+  var schedInited = false;
+
+  function schedPad(n){ return (n < 10 ? "0" : "") + n; }
+  function schedDayKey(ms){
+    var d = new Date(ms + 8 * 3600e3);
+    return d.getUTCFullYear() + "-" + schedPad(d.getUTCMonth() + 1) + "-" + schedPad(d.getUTCDate());
+  }
+  function schedKeyUtc(key){
+    var p = String(key || "").split("-");
+    return Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+  function schedUtcKey(ms){
+    var d = new Date(ms);
+    return d.getUTCFullYear() + "-" + schedPad(d.getUTCMonth() + 1) + "-" + schedPad(d.getUTCDate());
+  }
+  function schedKeyLabel(key){
+    var d = new Date(schedKeyUtc(key));
+    return (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日";
+  }
+  function schedWeekday(key){ return SCHED_WEEK_LABEL[new Date(schedKeyUtc(key)).getUTCDay()]; }
+  function schedTodayKey(){ return schedDayKey(Date.now()); }
+
+  /* 视图 → 请求区间：day=当天；week=周一..周日；month=1 号..月末（days 含前导空格子）。 */
+  function schedRange(view, anchorMs){
+    var key = schedDayKey(anchorMs), base = schedKeyUtc(key), days = [], i;
+    if(view === "week"){
+      var offset = (new Date(base).getUTCDay() + 6) % 7;
+      var start = base - offset * 864e5;
+      for(i = 0; i < 7; i += 1){
+        var k = schedUtcKey(start + i * 864e5);
+        days.push({ key: k, label: schedWeekday(k), dom: Number(k.slice(8)) });
+      }
+      return { from: days[0].key, to: days[6].key, days: days,
+        label: schedKeyLabel(days[0].key) + " – " + schedKeyLabel(days[6].key) };
+    }
+    if(view === "month"){
+      var d = new Date(base), y = d.getUTCFullYear(), m = d.getUTCMonth();
+      var first = Date.UTC(y, m, 1), last = Date.UTC(y, m + 1, 0);
+      var lead = (new Date(first).getUTCDay() + 6) % 7;
+      for(i = 0; i < lead; i += 1){ days.push({ key: "", label: "", dom: 0 }); }
+      for(var day = 1; day <= new Date(last).getUTCDate(); day += 1){
+        var kk = schedUtcKey(Date.UTC(y, m, day));
+        days.push({ key: kk, label: schedWeekday(kk), dom: day });
+      }
+      return { from: schedUtcKey(first), to: schedUtcKey(last), days: days, label: y + "年" + (m + 1) + "月" };
+    }
+    return { from: key, to: key, days: [{ key: key, label: schedWeekday(key), dom: Number(key.slice(8)) }],
+      label: schedKeyLabel(key) + " " + schedWeekday(key) };
+  }
+
+  function schedShift(view, anchorMs, dir){
+    if(view === "month"){
+      var key = schedDayKey(anchorMs), d = new Date(schedKeyUtc(key));
+      return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + dir, 1);
+    }
+    return anchorMs + dir * (view === "week" ? 7 : 1) * 864e5;
+  }
+
+  function schedGroupByDay(events){
+    var map = {};
+    (Array.isArray(events) ? events : []).forEach(function(ev){
+      var k = ev && ev.dayKey ? ev.dayKey : "";
+      if(!k){ return; }
+      if(!map[k]){ map[k] = []; }
+      map[k].push(ev);
+    });
+    return map;
+  }
+
+  function schedTimeLabel(ev){
+    if(!ev || !ev.start){ return "--:--"; }
+    if(ev.allDay){ return "全天"; }
+    try {
+      var s = new Date(ev.start), e = ev.end ? new Date(ev.end) : null;
+      return schedPad(s.getHours()) + ":" + schedPad(s.getMinutes()) + (e ? "–" + schedPad(e.getHours()) + ":" + schedPad(e.getMinutes()) : "");
+    } catch(err){ return "--:--"; }
+  }
+
+  function schedReminderLabel(minutes){
+    var n = Number(minutes);
+    if(!Number.isFinite(n) || n < 0){ return ""; }
+    if(n === 0){ return "准点提醒"; }
+    if(n % 60 === 0){ return "提前 " + (n / 60) + " 小时"; }
+    return "提前 " + n + " 分钟";
+  }
+
+  /* 已到点提醒：fireAt <= now 且 now - fireAt < tolerance；同一条（事件+发生时刻+提前分钟）只触发一次。 */
+  function schedDueReminders(reminders, nowMs, fired, toleranceMs){
+    var out = [], tol = Number.isFinite(toleranceMs) ? toleranceMs : 90e3;
+    (Array.isArray(reminders) ? reminders : []).forEach(function(item){
+      if(!item || !item.fireAt){ return; }
+      var at = Date.parse(item.fireAt);
+      if(!Number.isFinite(at)){ return; }
+      if(at > nowMs || at <= nowMs - tol){ return; }
+      var key = String(item.eventId || "") + "|" + String(item.occurrenceStart || "") + "|" + String(item.minutesBefore);
+      if(fired){ if(fired[key]){ return; } fired[key] = 1; }
+      out.push({ key: key, eventId: item.eventId, title: item.title, minutesBefore: item.minutesBefore, fireAt: item.fireAt,
+        label: schedReminderLabel(item.minutesBefore) });
+    });
+    return out;
+  }
+
+  function schedEventRow(ev){
+    var parts = ['<div class="sched-item" data-event-id="' + esc(ev.eventId || "") + '">',
+      '<span class="sched-time">' + esc(schedTimeLabel(ev)) + '</span>',
+      '<span class="sched-title">' + esc(ev.title || "") + '</span>'];
+    if(ev.recurring){ parts.push('<span class="tag tag-later">重复</span>'); }
+    if(ev.location){ parts.push('<span class="sched-loc">' + esc(ev.location) + '</span>'); }
+    (Array.isArray(ev.reminders) ? ev.reminders : []).forEach(function(n){
+      parts.push('<span class="tag">' + esc(schedReminderLabel(n)) + '</span>');
+    });
+    parts.push('<button class="btn btn-ghost sched-del" type="button" data-sched-del="' + esc(ev.eventId || "") + '">删除</button>');
+    parts.push('</div>');
+    return parts.join("");
+  }
+
+  function schedSort(list){
+    return list.slice().sort(function(a, b){ return Date.parse(a.start) - Date.parse(b.start); });
+  }
+
+  function renderSched(){
+    var body = $("#schedBody"), rangeEl = $("#schedRange"), errEl = $("#schedError");
+    if(!body){ return; }
+    var range = schedRange(schedState.view, schedState.anchor);
+    if(rangeEl){ rangeEl.textContent = range.label; }
+    if(errEl){ errEl.hidden = !schedState.error; errEl.textContent = schedState.error || ""; }
+    if(schedState.error){ body.innerHTML = ""; return; }
+    var group = schedGroupByDay(schedState.events);
+    var today = schedTodayKey();
+    if(schedState.view === "day"){
+      var list = schedSort(group[range.from] || []);
+      if(!list.length){ body.innerHTML = '<p class="empty-note">这一天没有日程。点「新建日程」加一条。</p>'; return; }
+      body.innerHTML = list.map(schedEventRow).join("");
+      return;
+    }
+    if(schedState.view === "week"){
+      body.innerHTML = '<div class="sched-week">' + range.days.map(function(day){
+        var items = schedSort(group[day.key] || []);
+        return '<div class="sched-col' + (day.key === today ? " today" : "") + '" data-sched-day="' + esc(day.key) + '">' +
+          '<p class="sched-col-head">' + esc(day.label) + " " + esc(String(day.dom)) + '</p>' +
+          (items.length ? items.map(function(ev){
+            return '<button class="sched-chip" type="button" data-sched-open="' + esc(day.key) + '">' +
+              '<span class="sched-chip-time">' + esc(schedTimeLabel(ev)) + '</span>' + esc(ev.title || "") + '</button>';
+          }).join("") : '<p class="sched-empty">—</p>') + '</div>';
+      }).join("") + '</div>';
+      return;
+    }
+    body.innerHTML = '<div class="sched-month">' + range.days.map(function(day){
+      if(!day.key){ return '<span class="sched-cell blank" aria-hidden="true"></span>'; }
+      var items = schedSort(group[day.key] || []);
+      var shown = items.slice(0, 2).map(function(ev){
+        return '<span class="sched-chip">' + esc(ev.title || "") + '</span>';
+      }).join("");
+      return '<button class="sched-cell' + (day.key === today ? " today" : "") + '" type="button" data-sched-open="' + esc(day.key) + '">' +
+        '<span class="sched-dom">' + esc(String(day.dom)) + '</span>' + shown +
+        (items.length > 2 ? '<span class="sched-more">+' + (items.length - 2) + '</span>' : "") + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function fetchSchedRange(){
+    if(!apiOn()){ return; }
+    var range = schedRange(schedState.view, schedState.anchor);
+    schedState.busy = true;
+    TomorrowAPI.get("/api/tomorrow/events/range?from=" + encodeURIComponent(range.from) + "&to=" + encodeURIComponent(range.to))
+      .then(function(d){
+        schedState.busy = false;
+        if(!d || d.object !== "schedule"){
+          schedState.error = "日历暂时读不到。确认后端已连接且 TOMORROW_CALENDAR_EVENTS 未关闭。";
+          schedState.events = []; schedState.conflicts = []; schedState.reminders = [];
+          renderSched();
+          return;
+        }
+        schedState.error = "";
+        schedState.events = Array.isArray(d.events) ? d.events : [];
+        schedState.conflicts = Array.isArray(d.conflicts) ? d.conflicts : [];
+        schedState.reminders = Array.isArray(d.reminders) ? d.reminders : [];
+        renderSched();
+        fireSchedReminders();
+      }, function(){
+        schedState.busy = false;
+        schedState.error = "日历请求失败，稍后重试。";
+        renderSched();
+      });
+  }
+
+  function fireSchedReminders(){
+    var due = schedDueReminders(schedState.reminders, Date.now(), schedFired, 90000);
+    if(!due.length){ return; }
+    var first = due[0];
+    showToast("提醒：" + (first.title || "日程") + "（" + (first.label || "") + "）");
+  }
+
+  function setSchedView(next){
+    if(["day", "week", "month"].indexOf(next) < 0 || schedState.view === next){ return; }
+    schedState.view = next;
+    var tabs = document.querySelectorAll("[data-sched-view]");
+    for(var i = 0; i < tabs.length; i += 1){
+      var on = tabs[i].getAttribute("data-sched-view") === next;
+      tabs[i].className = "sched-tab" + (on ? " on" : "");
+      tabs[i].setAttribute("aria-selected", on ? "true" : "false");
+    }
+    renderSched();
+    fetchSchedRange();
+  }
+
+  function openSchedForm(){
+    var form = $("#schedForm");
+    if(!form){ return; }
+    form.hidden = false;
+    var date = $("#schedDate"), title = $("#schedTitle"), hint = $("#schedFormHint");
+    if(date && !date.value){ date.value = schedDayKey(schedState.anchor); }
+    if(title){ title.value = ""; }
+    if(hint){ hint.textContent = ""; }
+    if(title){ title.focus(); }
+  }
+
+  function closeSchedForm(){
+    var form = $("#schedForm");
+    if(form){ form.hidden = true; }
+  }
+
+  function saveSchedEvent(){
+    var hint = $("#schedFormHint");
+    var title = ($("#schedTitle") || {}).value || "";
+    var date = ($("#schedDate") || {}).value || "";
+    var startT = ($("#schedStart") || {}).value || "09:00";
+    var endT = ($("#schedEnd") || {}).value || "";
+    var repeat = ($("#schedRepeat") || {}).value || "";
+    var reminder = ($("#schedReminder") || {}).value || "";
+    var location = ($("#schedLocation") || {}).value || "";
+    if(!String(title).trim()){ if(hint){ hint.textContent = "标题必填"; } return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ if(hint){ hint.textContent = "日期必填"; } return; }
+    var body = { title: String(title).trim(), start: date + "T" + startT, allDay: false };
+    if(endT){ body.end = date + "T" + endT; }
+    if(location.trim()){ body.location = location.trim(); }
+    if(repeat){ body.repeat = repeat; }
+    if(reminder !== ""){ body.reminders = [Number(reminder)]; }
+    if(hint){ hint.textContent = "保存中…"; }
+    TomorrowAPI.post("/api/tomorrow/events", body).then(function(r){
+      if(!r || r.object !== "event"){
+        if(hint){ hint.textContent = "保存失败：请检查时间/重复规则"; }
+        return;
+      }
+      closeSchedForm();
+      if(Array.isArray(r.conflicts) && r.conflicts.length){
+        showToast("已保存，但和「" + (r.conflicts[0].titleB || r.conflicts[0].titleA || "另一条") + "」时间重叠");
+      } else { showToast("已保存"); }
+      var savedMs = Date.parse(String(r.event.start || ""));
+      if(Number.isFinite(savedMs)){ schedState.anchor = schedKeyUtc(schedDayKey(savedMs)); }
+      if(schedState.view !== "day"){ setSchedView("day"); } else { renderSched(); fetchSchedRange(); }
+    }, function(){
+      if(hint){ hint.textContent = "保存失败：网络或服务不可用"; }
+    });
+  }
+
+  function deleteSchedEvent(id){
+    if(!id){ return; }
+    TomorrowAPI.del("/api/tomorrow/events/" + encodeURIComponent(id)).then(function(ok){
+      showToast(ok ? "已删除" : "删除失败，稍后重试");
+      if(ok){ fetchSchedRange(); }
+    });
+  }
+
+  function openSchedDay(key){
+    if(!key){ return; }
+    schedState.anchor = schedKeyUtc(key);
+    if(schedState.view !== "day"){ setSchedView("day"); return; }
+    renderSched();
+    fetchSchedRange();
+  }
+
+  function initSched(){
+    var card = $("#schedCard");
+    if(!card || schedInited){ return; }
+    schedInited = true;
+    var tabs = document.querySelectorAll("[data-sched-view]");
+    for(var i = 0; i < tabs.length; i += 1){
+      (function(tab){
+        tab.addEventListener("click", function(){ setSchedView(tab.getAttribute("data-sched-view")); });
+      })(tabs[i]);
+    }
+    var prev = $("#schedPrev"), next = $("#schedNext"), today = $("#schedToday");
+    if(prev){ prev.addEventListener("click", function(){ schedState.anchor = schedShift(schedState.view, schedState.anchor, -1); renderSched(); fetchSchedRange(); }); }
+    if(next){ next.addEventListener("click", function(){ schedState.anchor = schedShift(schedState.view, schedState.anchor, 1); renderSched(); fetchSchedRange(); }); }
+    if(today){ today.addEventListener("click", function(){ schedState.anchor = Date.now(); renderSched(); fetchSchedRange(); }); }
+    var add = $("#schedAdd"), cancel = $("#schedCancel"), save = $("#schedSave");
+    if(add){ add.addEventListener("click", openSchedForm); }
+    if(cancel){ cancel.addEventListener("click", closeSchedForm); }
+    if(save){ save.addEventListener("click", saveSchedEvent); }
+    var body = $("#schedBody");
+    if(body){
+      body.addEventListener("click", function(e){
+        var node = e.target;
+        while(node && node !== body){
+          if(node.getAttribute){
+            var del = node.getAttribute("data-sched-del");
+            if(del){ deleteSchedEvent(del); return; }
+            var open = node.getAttribute("data-sched-open");
+            if(open){ openSchedDay(open); return; }
+          }
+          node = node.parentNode;
+        }
+      });
+    }
+    var dateInput = $("#schedDate");
+    if(dateInput && !dateInput.value){ dateInput.value = schedDayKey(Date.now()); }
+    renderSched();
+    fetchSchedRange();
+  }
+  setTimeout(initSched, 0);
+

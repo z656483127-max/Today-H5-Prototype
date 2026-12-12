@@ -430,6 +430,19 @@ additions.set('server/tomorrow/application/deliveryRecording.js', 4);
 for (const file of ['index', 'persona', 'portrait', 'maintenance', 'cards', 'files', 'guards']) {
   additions.set('server/tomorrow/prompts/' + file + '.js', 'shared-contract');
 }
+// 2026-12-12 P0 日程/日历（feature/p0-calendar-20261212）：calendar/ 域按职责归层。
+//   · rrule（RRULE 子集解析/展开）、reminders（提醒触发时刻）、eventContract（实体归一/冲突判定）都是纯函数零 IO，
+//     被 L3 存储、L4 应用与前端口径共用 → shared-contract（同 dueTime/conditionEngine 的处理）；
+//   · eventStore 直接落 SQLite（server/store 同层）→ L3；application/scheduleEvents 只编排校验 → L4；
+//   · 三个新增 HTTP 端点由下方统一规则强制 L5，不继承域层。
+additions.set('server/tomorrow/calendar/rrule.js', 'shared-contract');
+additions.set('server/tomorrow/calendar/reminders.js', 'shared-contract');
+additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
+additions.set('server/tomorrow/calendar/eventStore.js', 3);
+additions.set('server/tomorrow/application/scheduleEvents.js', 4);
+additions.set('app/api/tomorrow/events/route.js', 5);
+additions.set('app/api/tomorrow/events/[eventId]/route.js', 5);
+additions.set('app/api/tomorrow/events/range/route.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

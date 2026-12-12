@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 54,
-    "observedEmpty": 33,
+    "tables": 55,
+    "observedEmpty": 34,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 17
+    "wired_empty": 18
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -802,6 +802,21 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "G3 链路① P0-2 采集运行台账（taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary）；runCollectTypes 已接线，开关 TOMORROW_SOURCE_RUNS 默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_schedule_events",
+      "migrations": [
+        "053_schedule_events.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/calendar/eventStore.js",
+        "server/tomorrow/application/scheduleEvents.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "P0 日程/日历实体（2026-12-12）：CRUD + range 已接线，开关 TOMORROW_CALENDAR_EVENTS 默认开；快照时 0 行",
       "recommendation": "keep"
     }
   ]

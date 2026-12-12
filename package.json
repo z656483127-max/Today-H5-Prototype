@@ -189,6 +189,8 @@
     "server/tomorrow/bundle-loop.test.mjs",
     "server/tomorrow/business-day.test.mjs",
     "server/tomorrow/calc-tools.test.mjs",
+    "server/tomorrow/calendar-events.test.mjs",
+    "server/tomorrow/calendar-ui.test.mjs",
     "server/tomorrow/calendar.test.mjs",
     "server/tomorrow/calendarRelationTime.test.mjs",
     "server/tomorrow/candidate-once.test.mjs",
