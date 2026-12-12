@@ -105,6 +105,40 @@ export function restoreVersion({ owner, docId, version, body } = {}) {
   return { ok: true, doc: saved.doc, version: saved.version, restoredFrom: v.version.version };
 }
 
+/**
+ * 聊天/工具生成的产物 → 文档实体（S5 接入，加性：失败不阻断生成结果）。
+ * 带 docId → 该文档追加新版本；不带 → 同标题 active 文档追加版本，没有则新建文档。
+ * 不重新渲染（产物已生成，直接复用 artifactHash）。
+ * @returns {{ok:true, docId, version}|{ok:false, code, message}}
+ */
+export function persistToEntity({ owner, format, title, artifactHash, filename, docId = null } = {}) {
+  if (!owner || !isFormat(format) || typeof artifactHash !== 'string' || !artifactHash) {
+    return fail('doc.invalid_input', '实体化参数不完整');
+  }
+  const t = normalizeTitle(title);
+  if (docId) {
+    const r = appendVersion({ owner, docId, artifactHash, filename: filename || docFile(filename, title, format), format });
+    return r.ok ? { ok: true, docId, version: r.version } : r;
+  }
+  if (!t) return fail('doc.invalid_title', '标题为空');
+  const existing = listDocs({ owner, status: 'active' });
+  if (existing.ok) {
+    const hit = existing.items.find((d) => d.title === t && d.format === format);
+    if (hit) {
+      const r = appendVersion({ owner, docId: hit.docId, artifactHash, filename: filename || docFile(filename, title, format), format });
+      return r.ok ? { ok: true, docId: hit.docId, version: r.version } : r;
+    }
+  }
+  const saved = createDocWithFirstVersion({ owner, title: t, format, artifactHash, filename: filename || docFile(filename, title, format) });
+  return saved.ok ? { ok: true, docId: saved.doc.docId, version: saved.version } : saved;
+}
+
+function docFile(rawFilename, title, format) {
+  if (typeof rawFilename === 'string' && rawFilename) return rawFilename;
+  const t = normalizeTitle(title) || '文档';
+  return t + '.' + format;
+}
+
 /** 读某版本（L5 不直连 L3：统一经 service）。 */
 export function getDocumentVersion({ owner, docId, version } = {}) {
   if (!owner) return fail('doc.owner_required', '缺少 owner', 401);

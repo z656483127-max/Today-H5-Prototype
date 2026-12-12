@@ -95,6 +95,25 @@ export async function POST(req) {
         // 写后读回：下载链接必须真实可用——持久化/校验失败一律报失败，绝不显示“可下载”。
         const saved = readArtifact(session.actor, result.artifact.hash);
         if (!saved.ok) return saved;
+        // S5（加性）：生成成功后归并为文档实体（同标题=新版本），失败不阻断文件返回
+        let entity = null;
+        if (process.env.TOMORROW_DOC_ENTITY !== '0') {
+          try {
+            const { persistToEntity } = await import('@/server/tomorrow/documents/entityService');
+            const e = persistToEntity({
+              owner: session.actor,
+              format: input && input.format,
+              title: (input && input.title) || '',
+              artifactHash: saved.artifact.hash,
+              filename: saved.meta.filename,
+              docId: (input && input.docId) || null,
+            });
+            if (e && e.ok) entity = { docId: e.docId, version: e.version };
+            else console.warn('[chat] doc.entity_failed:', JSON.stringify({ code: e && e.code, message: e && e.message }));
+          } catch (e) {
+            console.warn('[chat] doc.entity_failed:', String((e && e.message) || e).slice(0, 120));
+          }
+        }
         return {
           ok: true,
           filename: saved.meta.filename,
@@ -104,6 +123,7 @@ export async function POST(req) {
           hash: saved.artifact.hash,
           downloadUrl: saved.artifact.downloadUrl,
           previewUrl: saved.artifact.previewUrl,
+          ...(entity ? { docId: entity.docId, docVersion: entity.version } : {}),
         };
       } catch (e) {
         return { ok: false, code: 'documents.render_failed', message: String((e && e.message) || e).slice(0, 200) };

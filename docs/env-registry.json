@@ -1332,6 +1332,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_DOC_ENTITY",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-12",
+      "reviewBy": "2027-03-12",
+      "description": "文档实体化：聊天/工具生成的文档归并为 Document/Version（同标题=新版本）；0=旧行为（每次新文件）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_DS_FILES",
       "category": "feature-flag",
       "default": "1",
