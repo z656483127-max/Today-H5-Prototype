@@ -26,6 +26,11 @@ const DATE_DEFAULT_HOUR = 9; // 只有日期 → 当天 09:00
 const DATE_DEFAULT_MINUTE = 0;
 // 截止词与 rules.js DEADLINE 同口径：「前台/前面/前往」等不是截止
 const DEADLINE_RE = /(?:之前|以前|前)(?![台面往天门夫任辈景途排方进后])/;
+// 2026-12-12 相对时间（演示翻车修复）：「一分钟后 / N分钟后 / 半小时后 / N小时后」。
+// 这些是"从现在起算"，不是日历日词——必须在日词分支之前处理，否则「一分钟后」会被当成"没时间"。
+const REL_MIN_RE = /(\d{1,3}|[零一二两三四五六七八九十]{1,3})\s*分钟(?:后|之后|以后|内)/;
+const REL_HOUR_RE = /(\d{1,2}|[零一二两三四五六七八九十]{1,3})\s*(?:个)?小时(?:后|之后|以后|内)/;
+const REL_HALF_RE = /半(?:个)?小时(?:后|之后|以后|内)/;
 const PM_SLOTS = new Set(['下午', '傍晚', '晚上', '夜里']);
 const CN = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 
@@ -73,6 +78,27 @@ const DAY_SLOT_WORDS = { 今晚: ['今天', '晚上'], 明晚: ['明天', '晚�
 export function dueOf(when, baseMs = Date.now()) {
   let t = String(when || '').trim();
   if (!t) return { dueAt: null, precision: null, graceUntil: null };
+  // 相对时间优先（「一分钟后」不是日历日词）
+  const relMin = REL_MIN_RE.exec(t);
+  if (relMin) {
+    const n = cnNum(relMin[1]);
+    if (Number.isFinite(n) && n > 0) {
+      const at = baseMs + n * 60_000;
+      return { dueAt: at, precision: 'minute', graceUntil: at + 5 * 60_000 };
+    }
+  }
+  if (REL_HALF_RE.test(t)) {
+    const at = baseMs + 30 * 60_000;
+    return { dueAt: at, precision: 'minute', graceUntil: at + 5 * 60_000 };
+  }
+  const relHour = REL_HOUR_RE.exec(t);
+  if (relHour) {
+    const n = cnNum(relHour[1]);
+    if (Number.isFinite(n) && n > 0) {
+      const at = baseMs + n * 3_600_000;
+      return { dueAt: at, precision: 'minute', graceUntil: at + 5 * 60_000 };
+    }
+  }
   for (const [w, [d, sl]] of Object.entries(DAY_SLOT_WORDS)) if (t.includes(w)) t = t.replace(w, d + sl);
   const dayWord = DAY_WORDS.find((d) => t.includes(d));
   const slot = Object.keys(SLOT_END).find((s) => t.includes(s));

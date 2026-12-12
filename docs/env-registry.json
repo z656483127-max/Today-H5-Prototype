@@ -1925,6 +1925,13 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_SIDE_MEMORY",
+      "category": "feature",
+      "default": "0",
+      "description": "侧聊→主对话：侧聊里用户说的话写一条 source=side:<id> 的记忆，主对话注入带出来（默认关，加性）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SOURCE_RUNS",
       "category": "feature-flag",
       "default": "0",
