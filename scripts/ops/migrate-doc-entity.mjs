@@ -19,7 +19,11 @@ const DATA_DIR = process.env.STORE_DATA_DIR
   : path.resolve(process.cwd(), 'data');
 const SRC_DB = path.join(DATA_DIR, 'app.sqlite');
 const MIGRATIONS_DIR = path.resolve(process.cwd(), 'server/data/migrations');
-const BACKUPS_DIR = path.join(DATA_DIR, 'backups');
+// P1-3：backup-db.mjs 写 <repo>/backups（backup-scope.mjs），兼容 data/backups
+const BACKUP_DIRS = [
+  path.resolve(process.cwd(), 'backups'),
+  path.join(DATA_DIR, 'backups'),
+];
 const BACKUP_MAX_AGE_MS = 30 * 60 * 1000;
 const apply = process.argv.includes('--apply');
 
@@ -30,6 +34,8 @@ function ensureTables(db) {
 
 function run(db) {
   const scanned = scanChatDocumentArtifacts({ env: process.env });
+  // R-2：scan 有错误时先不写（fail-closed），避免"先写后判"
+  if (scanned.errors.length) return { scanned: scanned.items.length, docs: 0, versions: 0, skipped: 0, recon: { ok: false, referenced: 0, scanned: scanned.items.length, missing: [], unreferenced: [], orphan: [], scanErrors: scanned.errors } };
   ensureTables(db);
   const applied = applyDocEntityMigration({ db, items: scanned.items });
   const recon = reconcileMigration({ db, items: scanned.items, errors: scanned.errors });
@@ -44,12 +50,16 @@ function openDb(file) {
 
 // P1-3：备份门读 backups/ 最新快照（backup-db.mjs 产物），不是不存在的 app.sqlite.bak
 function freshBackupAgeMs() {
-  if (!fs.existsSync(BACKUPS_DIR)) return null;
-  const files = fs.readdirSync(BACKUPS_DIR)
-    .filter((f) => /^app-.*\.sqlite$/.test(f))
-    .map((f) => ({ f, m: fs.statSync(path.join(BACKUPS_DIR, f)).mtimeMs }))
-    .sort((a, b) => b.m - a.m);
-  return files.length ? (Date.now() - files[0].m) : null;
+  let newest = null;
+  for (const dir of BACKUP_DIRS) {
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (!/^app-.*\.sqlite$/.test(f)) continue;
+      const m = fs.statSync(path.join(dir, f)).mtimeMs;
+      if (newest === null || m > newest) newest = m;
+    }
+  }
+  return newest === null ? null : (Date.now() - newest);
 }
 
 if (!fs.existsSync(SRC_DB)) {

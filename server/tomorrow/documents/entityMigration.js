@@ -153,7 +153,9 @@ export function reconcileMigration({ db, items, errors = [] }) {
     const v = db.prepare('SELECT 1 FROM tomorrow_document_versions WHERE doc_id=? AND version=?').get(row.doc_id, row.version);
     if (!v) orphan.push(row.owner_key + '/' + row.artifact_hash);
   }
+  // R-1：零版本文档 = fail（防 current_version=0 空壳）
+  const emptyDocs = db.prepare('SELECT doc_id FROM tomorrow_documents WHERE current_version = 0').all().map((r) => r.doc_id);
   const ok = missing.length === 0 && unreferenced.length === 0 && orphan.length === 0
-    && (!Array.isArray(errors) || errors.length === 0);
-  return { ok, referenced: referenced.size, scanned: all.size, missing, unreferenced, orphan, scanErrors: errors };
+    && emptyDocs.length === 0 && (!Array.isArray(errors) || errors.length === 0);
+  return { ok, referenced: referenced.size, scanned: all.size, missing, unreferenced, orphan, emptyDocs, scanErrors: errors };
 }
