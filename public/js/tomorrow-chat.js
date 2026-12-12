@@ -2059,6 +2059,7 @@
     if(obFocus){ S.focus = obFocus; } if(window.__v4SaveProfile && (obName || obIdentity || obFocus)){ var obPatch = {}; if(obName){ obPatch.userName = obName; } if(obIdentity){ obPatch.identity = obIdentity; } if(obFocus){ obPatch.focus = obFocus; } window.__v4SaveProfile(obPatch); }
     save(); renderToday(); renderDims();
     goTab("chat");
+    openReturnTab();
     scrollDrawer();
     showToast(obName ? "记下了，" + obName + "——有事直接跟我说" : (obIdentity || obFocus) ? "都记下了，有事直接跟我说" : "好，有事随时找我"); /* 「先逛逛」什么都没填时不说「都记下了」 */
   }
@@ -5200,9 +5201,17 @@
   flushFeedback(); /* 打开页面先补发一次队列里积压的反馈（没填接口地址时自动跳过） */
   if(apiOn()){ syncPrefsFromServer(); setTimeout(recoverOpenRun, 800); x9Fetch(); brief3Fetch(); }
   var fromTaskLink = openTaskLink();
+  var returnTab = new URLSearchParams(window.location.search).get("tab");
+  if(fromTaskLink || !["today", "tasks", "memory", "mine"].includes(returnTab)){ returnTab = null; }
+  function openReturnTab(){
+    if(!returnTab){ return; }
+    goTab(returnTab);
+    returnTab = null;
+  }
   var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
   if(__obDone || fromTaskLink){
     onboarding.hidden = true;
+    openReturnTab();
     obDone = true;
     setAvatarState("idle"); setStatus(STATUS_IDLE);
   } else {

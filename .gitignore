@@ -42,3 +42,6 @@ probe-*.mjs
 /e2e/local.json
 /test-results/
 /playwright-report/
+
+/next-env.d.ts
+*.tsbuildinfo

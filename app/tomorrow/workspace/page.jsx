@@ -1,35 +1,55 @@
 "use client";
 
-import { useState } from 'react';
-import { CalendarDays, CheckSquare, Files } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { CalendarDays, CheckSquare, Files, MessageCircle, User, Brain } from 'lucide-react';
 import Today from './Today';
-import Tasks from './Tasks';
-import Documents from './Documents';
+import dynamic from 'next/dynamic';
+import { Monitor, Boundary } from './Monitor';
+import { useResource } from './api';
 import '@/components/tomorrow/design/system.css';
 import './workspace.css';
 
+const loading = () => <p role="status">正在加载…</p>;
+const Tasks = dynamic(() => import('./Tasks'), { loading });
+const Documents = dynamic(() => import('./Documents'), { loading });
+const Memory = dynamic(() => import('./Memory'), { loading });
+const Mine = dynamic(() => import('./Mine'), { loading });
+const Chat = dynamic(() => import('./Chat'), { loading });
 const pages = [
   ['今日', CalendarDays, Today, 'today'],
   ['任务', CheckSquare, Tasks, 'tasks'],
   ['文档', Files, Documents, 'chat'],
+  ['对话', MessageCircle, Chat, 'chat'],
+  ['记忆', Brain, Memory, 'memory'],
+  ['我的', User, Mine, 'mine'],
 ];
 
 export default function Workspace() {
   const [current, select] = useState(0);
+  const heading = useRef(null);
+  const [chatOpened, openChat] = useState(false);
   const [title, , Page, legacy] = pages[current];
-  return <div className="tm tm-workspace">
+  const settings = useResource('settings');
+  const [saved, apply] = useState(null);
+  const prefs = saved || settings.data;
+  return <div className="tm tm-workspace" data-theme={prefs?.theme || 'system'} data-size={prefs?.fontSize}>
+    <Monitor/>
+    <a className="tm-skip" href="#workspace-nav">跳到导航</a>
     <div className="tm-shell">
       <header className="tm-toolbar">
         <strong>Tomorrow</strong>
         <a href={'/tomorrow.html?tab=' + legacy}>返回经典版 ↗</a>
       </header>
       <main>
-        <h1 aria-live="polite">{title}</h1>
-        <Page/>
+        <h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>
+        {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply}/></Boundary>}
+        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat/></Boundary></div>}
       </main>
-      <nav aria-label="工作台">{pages.map(([label, Icon], index) =>
+      <nav id="workspace-nav" aria-label="工作台">{pages.map(([label, Icon], index) =>
         <button key={label} aria-current={index === current ? 'page' : undefined} onClick={() => {
+          if (pages[index][2] === Chat) openChat(true);
           select(index);
+          heading.current?.focus({ preventScroll: true });
           window.scrollTo(0, 0);
         }}><Icon aria-hidden="true" size={21}/>{label}</button>)}
       </nav>

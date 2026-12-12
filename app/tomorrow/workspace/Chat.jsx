@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button, Card } from '@/components/tomorrow/design';
+import { consume } from './stream';
+import { api, useResource } from './api';
+
+function Answer({ text }) {
+  const marker = /【文件】([^｜\n]{1,80})｜(\/api\/generate\/v1\/artifacts\/[\w-]{8,128}(?:\?dl=1)?)/g;
+  const parts = text.split(marker);
+  return parts.map((part, i) => i % 3 === 0 ? part : i % 3 === 1 ?
+    <a key={i} download={part} href={parts[i + 1]}>下载 {part}</a> : null);
+}
+
+export default function Chat() {
+  const remote = useResource('conversations');
+  const [created, set] = useState([]);
+  const threads = [{ id: 'main', title: '主对话' }, ...created,
+    ...(remote.data?.items || []).filter(t => t.id !== 'main' && !created.some(c => c.id === t.id))];
+  const [id, switchTo] = useState('main');
+  const [history, save] = useState(() => Object.create(null));
+  const [error, fail] = useState('');
+  const [busy, lock] = useState(false);
+  const [draft, edit] = useState('');
+  const active = useRef();
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function create() {
+    lock(true);
+    fail('');
+    try {
+      const next = crypto.randomUUID();
+      const title = '旁聊 ' + threads.length;
+      await api('conversations', 'POST', { id: next, title });
+      set([...created, { id: next, title }]);
+      switchTo(next);
+    } catch (e) { fail(e.message); }
+    finally { lock(false); }
+  }
+
+  async function send(e) {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text || busy) return;
+    const turnId = crypto.randomUUID();
+    const before = Object.hasOwn(history, id) ? history[id] : [];
+    const controller = new AbortController();
+    active.current = controller;
+    const show = answer => save({ ...history, [id]: [...before, { text, answer, turnId }] });
+    edit('');
+    lock(true);
+    fail('');
+    show('');
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST', signal: controller.signal,
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
+        body: JSON.stringify({ text, conversationId: id, turnId, noTools: !/ppt|文档|改一下正文|表格|报告|幻灯片|pdf/i.test(text) }),
+      });
+      if (response.status === 401) location.assign('/user-login.html?next=/tomorrow/workspace');
+      await consume(response, turnId, show);
+    } catch (e) {
+      edit(text);
+      fail(controller.signal.aborted ? '已停止接收' : e.message);
+    } finally {
+      active.current = null;
+      lock(false);
+    }
+  }
+
+  return <>
+    {remote.error && <p role="alert">{remote.error} <Button onClick={remote.reload}>重试</Button></p>}
+    <div className="tm-actions">
+      <select aria-label="会话" disabled={busy || !!draft} value={id} onChange={e => { switchTo(e.target.value); fail(''); }}>
+        {threads.map(t => <option value={t.id} key={t.id}>{t.title}</option>)}
+      </select>
+      <Button disabled={busy || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
+    </div>
+    <p className="subtle">仅显示本次打开工作台后的消息。历史与语音请使用经典版。</p>
+    <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
+      <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
+    </Card>)}</div>
+    {error && <p role="alert">{error}</p>}
+    <form className="tm-stack" onSubmit={send}>
+      <textarea aria-label="输入消息" disabled={busy} rows={3} placeholder="发消息给 Tomorrow" value={draft} onChange={e => edit(e.target.value)}/>
+      {busy ? <Button onClick={() => active.current?.abort()}>停止接收</Button> :
+        <Button type="submit" disabled={!draft.trim()}>发送</Button>}
+    </form>
+  </>;
+}
