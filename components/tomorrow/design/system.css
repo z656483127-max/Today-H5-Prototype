@@ -1,0 +1,41 @@
+.tm {
+  --paper: var(--color-bg, #f2f2f7);
+  --surface: var(--color-surface, white);
+  --ink-main: var(--color-ink-1, #1c1c1e);
+  --muted: #585861;
+  --accent: var(--color-brand-ink, #005cb3);
+  --soft: var(--color-brand-weak, #e8f4ff);
+  --danger: var(--color-danger, #b42318);
+  --edge: var(--color-line, #d2d3da);
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --small: .875rem;
+  --base: 1rem;
+  --large: 1.375rem;
+  --round: 12px;
+  --shadow: 0 1px 3px #1018280d;
+  color: var(--ink-main);
+  background: var(--paper);
+  font: var(--base)/1.6 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.tm :is(button,input,textarea,select) { font: inherit; color: inherit; }
+.tm :is(input,textarea,select) { padding: var(--s2); border: 1px solid var(--muted); background: var(--surface); border-radius: var(--round); min-width: 0; max-width: 100%; }
+.tm :is(button,a,input,select) { min-height: 44px; }
+.tm :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.tm button { cursor: pointer; border: 0; }
+.tm button:disabled { opacity: .55; cursor: wait; }
+.tm .tm-button, .tm-tabs button { border-radius: var(--round); padding: var(--s2) var(--s4); background: var(--accent); color: white; font-weight: 600; }
+.tm .tm-button[data-tone=quiet], .tm-tabs button[aria-selected=false] { color: var(--accent); background: var(--soft); }
+.tm .tm-button[data-tone=danger] { background: var(--danger); }
+.tm-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); margin-block: var(--s4); }
+.tm-card, .tm-dialog { background: var(--surface); border: none; border-radius: var(--s4); padding: var(--s4); box-shadow: var(--shadow); color: inherit; }
+.tm-dialog { margin: auto; width: min(92%, 32rem); max-height: 88dvh; }
+.tm-dialog::backdrop { background: #141b2a66; }
+.tm-dialog header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
+.tm-field { display: grid; gap: var(--s1); }
+.tm-field small { color: var(--danger); }
+.tm-toast:not(:empty) { position: fixed; bottom: calc(5rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: var(--ink-main); color: var(--surface); padding: var(--s2) var(--s4); border-radius: var(--round); z-index: 40; }
