@@ -163,6 +163,7 @@
     render34();
     renderLayoutSuggestions();
     renderAsk();
+    hgRenderToday();
   }
   /* ---------- B2 #42 主动建议：GET /api/tomorrow/ask → 有内容时今日页顶部插「我可以帮你」卡（采纳=跳对话） ---------- */
   function renderAsk(){
@@ -1211,3 +1212,203 @@
   if(mT){ mT.addEventListener("click", function(){ S.mode34 = "td"; save(); render34(); }); }
   if(mM){ mM.addEventListener("click", function(){ S.mode34 = "tm"; save(); render34(); }); }
 
+
+  /* ================= P1 习惯 / 目标（2026-12-12，对齐 Today）=================
+     今天页：hero 之下插一张「今天的习惯 + 目标进度」卡（DOM 运行时注入，tomorrow.html 不动、行数门不涨）：
+       · 习惯行 = 名称 + 连续 N 天 + 打卡/已打卡（再点=撤销）+ 近 90 天热力图（7 行 × 13 列，aria-label 写日期）；
+       · 目标行 = 名称 + 百分比 + 进度条 + current/target 单位 + 剩余/逾期天数；
+       · 底部两个极简新增口（加习惯 / 加目标），走 POST /api/tomorrow/habits|goals。
+     我的页：profile 之下插一张摘要卡（今天打卡 n/m、最长连续、目标平均进度 + 去今天页）。
+     数据口径：streak / 热力图 / 进度全部由服务端算好返回（前端只画，不自算，避免两边日界不一致）。
+     失败/开关关（两组端点 404 → TomorrowAPI.get 返回 null）→ 整卡隐藏，不显示假数据。 */
+  function hgNum(n){
+    var v = Number(n);
+    if(!isFinite(v)){ return "0"; }
+    return String(Math.round(v * 100) / 100);
+  }
+  function hgHeatmapHTML(heatmap){
+    if(!Array.isArray(heatmap) || !heatmap.length){ return ""; }
+    var cells = heatmap.map(function(d){
+      var on = !!(d && d.checked);
+      return '<span title="' + esc(d.day) + (on ? " · 已打卡" : " · 未打卡") + '" aria-label="' + esc(d.day) + (on ? " 已打卡" : " 未打卡") + '" style="width:10px;height:10px;border-radius:2px;background:' + (on ? "var(--color-brand)" : "var(--color-line-soft)") + '"></span>';
+    }).join("");
+    var checked = heatmap.filter(function(d){ return d && d.checked; }).length;
+    return '<div role="img" aria-label="近 90 天打卡热力图，共打卡 ' + checked + ' 天" style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,10px);gap:2px;margin-top:6px;overflow-x:auto;max-width:100%">' + cells + '</div>';
+  }
+  function hgEnsureCard(){
+    var card = document.getElementById("habitsGoalsCard");
+    if(card){ return card; }
+    var hero = document.querySelector("#page-today .hero");
+    if(!hero || !hero.parentNode){ return null; }
+    card = document.createElement("section");
+    card.className = "card rise";
+    card.id = "habitsGoalsCard";
+    card.hidden = true;
+    card.setAttribute("aria-label", "今天的习惯与目标");
+    card.innerHTML = '<div class="top"><span class="tag tag-brief">习惯 · 目标</span><span class="time" id="hgMeta"></span></div>'
+      + '<div id="hgHabits"></div>'
+      + '<div id="hgGoals"></div>'
+      + '<p class="small" id="hgEmpty" hidden style="margin:6px 0 0">还没有习惯或目标——加一个，明天开始算连续天数。</p>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
+      + '<input id="hgHabitName" type="text" maxlength="40" placeholder="新习惯，比如 早起" aria-label="新习惯名称" style="flex:1;min-width:120px;padding:8px 10px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink-1)">'
+      + '<button class="btn btn-ghost" type="button" id="hgHabitAdd">加习惯</button></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
+      + '<input id="hgGoalName" type="text" maxlength="40" placeholder="新目标，比如 读书" aria-label="新目标名称" style="flex:1;min-width:100px;padding:8px 10px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink-1)">'
+      + '<input id="hgGoalTarget" type="number" min="1" step="1" placeholder="目标数" aria-label="目标数值" style="width:96px;padding:8px 10px;border-radius:10px;border:1px solid var(--color-line);background:var(--color-surface);color:var(--color-ink-1)">'
+      + '<button class="btn btn-ghost" type="button" id="hgGoalAdd">加目标</button></div>';
+    hero.parentNode.insertBefore(card, hero.nextSibling);
+    var habitAdd = document.getElementById("hgHabitAdd");
+    if(habitAdd){ habitAdd.addEventListener("click", hgAddHabit); }
+    var goalAdd = document.getElementById("hgGoalAdd");
+    if(goalAdd){ goalAdd.addEventListener("click", hgAddGoal); }
+    return card;
+  }
+  function hgPaintHabits(list){
+    var host = document.getElementById("hgHabits");
+    if(!host){ return; }
+    host.innerHTML = "";
+    list.forEach(function(h){
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--color-line-soft)";
+      var sub = h.streak ? ("连续 " + h.streak + " 天") : "还没开始";
+      sub += h.frequency === "weekly" ? " · 每周" : " · 每天";
+      if(h.weekCount){ sub += " · 本周 " + h.weekCount + " 次"; }
+      var info = document.createElement("div");
+      info.style.cssText = "flex:1;min-width:0";
+      info.innerHTML = '<p style="margin:0;font-size:var(--text-base)">' + esc(h.name) + '</p>'
+        + '<p class="small" style="margin:2px 0 0">' + esc(sub) + '</p>'
+        + hgHeatmapHTML(h.heatmap);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = h.checkedToday ? "btn btn-ghost" : "btn btn-primary";
+      btn.textContent = h.checkedToday ? "已打卡" : "打卡";
+      btn.addEventListener("click", function(){ hgToggleCheckin(h, btn); });
+      row.appendChild(info);
+      row.appendChild(btn);
+      host.appendChild(row);
+    });
+  }
+  function hgPaintGoals(list){
+    var host = document.getElementById("hgGoals");
+    if(!host){ return; }
+    host.innerHTML = "";
+    list.forEach(function(g){
+      var pct = g.progress && isFinite(Number(g.progress.pct)) ? Math.max(0, Math.min(100, Math.round(Number(g.progress.pct)))) : 0;
+      var tail = "";
+      if(g.daysLeft !== null && g.daysLeft !== undefined){ tail = g.daysLeft >= 0 ? (" · 还剩 " + g.daysLeft + " 天") : (" · 已过期 " + Math.abs(g.daysLeft) + " 天"); }
+      var amount = hgNum(g.current) + " / " + hgNum(g.target) + (g.unit ? " " + g.unit : "");
+      var over = !!(g.progress && g.progress.over);
+      var row = document.createElement("div");
+      row.style.cssText = "padding:8px 0;border-top:1px solid var(--color-line-soft)";
+      row.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">'
+        + '<p style="margin:0;font-size:var(--text-base)">' + esc(g.name) + '</p><span class="small">' + pct + '%</span></div>'
+        + '<div style="margin-top:6px;height:6px;border-radius:999px;background:var(--color-line-soft);overflow:hidden">'
+        + '<span style="display:block;height:100%;width:' + pct + '%;background:var(--color-brand)"></span></div>'
+        + '<p class="small" style="margin:4px 0 0">' + esc(amount) + (over ? " · 超额完成" : "") + esc(tail) + '</p>';
+      host.appendChild(row);
+    });
+  }
+  function hgToggleCheckin(habit, btn){
+    if(btn){ btn.disabled = true; }
+    var path = "/api/tomorrow/habits/" + encodeURIComponent(habit.id) + "/checkin";
+    var call = habit.checkedToday ? apiSend("DELETE", path) : apiSend("POST", path, {});
+    call.then(function(res){
+      if(btn){ btn.disabled = false; }
+      if(!res || !res.ok){ showToast("没打上：" + apiErr(res)); return; }
+      var next = res.data && res.data.habit;
+      if(habit.checkedToday){ showToast("已撤销今天的打卡"); }
+      else { showToast(next && next.streak > 1 ? ("打卡成功，连续 " + next.streak + " 天") : "打卡成功"); }
+      hgRenderToday();
+    });
+  }
+  function hgAddHabit(){
+    var input = document.getElementById("hgHabitName");
+    var name = input && input.value ? input.value.trim() : "";
+    if(!name){ showToast("先写个习惯名"); if(input){ input.focus(); } return; }
+    var btn = document.getElementById("hgHabitAdd");
+    if(btn){ btn.disabled = true; }
+    apiSend("POST", "/api/tomorrow/habits", { name: name }).then(function(res){
+      if(btn){ btn.disabled = false; }
+      if(!res || !res.ok){ showToast("没加上：" + apiErr(res)); return; }
+      if(input){ input.value = ""; }
+      showToast("加好了，点右边的打卡");
+      hgRenderToday();
+    });
+  }
+  function hgAddGoal(){
+    var nameInput = document.getElementById("hgGoalName");
+    var targetInput = document.getElementById("hgGoalTarget");
+    var name = nameInput && nameInput.value ? nameInput.value.trim() : "";
+    var target = targetInput && targetInput.value ? Number(targetInput.value) : NaN;
+    if(!name){ showToast("先写个目标名"); if(nameInput){ nameInput.focus(); } return; }
+    if(!isFinite(target) || target <= 0){ showToast("目标数要大于 0"); if(targetInput){ targetInput.focus(); } return; }
+    var btn = document.getElementById("hgGoalAdd");
+    if(btn){ btn.disabled = true; }
+    apiSend("POST", "/api/tomorrow/goals", { name: name, target: target }).then(function(res){
+      if(btn){ btn.disabled = false; }
+      if(!res || !res.ok){ showToast("没加上：" + apiErr(res)); return; }
+      if(nameInput){ nameInput.value = ""; }
+      if(targetInput){ targetInput.value = ""; }
+      showToast("加好了");
+      hgRenderToday();
+    });
+  }
+  /* 今天页：拉两组数据（任一失败/关闭 → 整卡隐藏）；空列表显示空态 + 新增口。 */
+  function hgRenderToday(){
+    var card = hgEnsureCard();
+    if(!card){ return; }
+    if(!apiOn()){ card.hidden = true; return; }
+    Promise.all([TomorrowAPI.get("/api/tomorrow/habits"), TomorrowAPI.get("/api/tomorrow/goals")]).then(function(res){
+      var habits = res[0], goals = res[1];
+      if(!habits && !goals){ card.hidden = true; return; }
+      var items = habits && Array.isArray(habits.items) ? habits.items : [];
+      var goalsList = goals && Array.isArray(goals.items) ? goals.items : [];
+      var today = (habits && habits.today) || (goals && goals.today) || "";
+      var meta = document.getElementById("hgMeta");
+      if(meta){ meta.textContent = today ? (today + " · 点一下打卡") : ""; }
+      hgPaintHabits(items);
+      hgPaintGoals(goalsList);
+      var empty = document.getElementById("hgEmpty");
+      if(empty){ empty.hidden = !!(items.length || goalsList.length); }
+      card.hidden = false;
+    });
+  }
+  /* 我的页：摘要卡（profile 之下），点按钮回今天页。 */
+  function hgRenderMine(){
+    var host = document.getElementById("mineHabitsGoals");
+    if(!host){
+      var profile = document.querySelector("#page-mine .profile");
+      if(!profile || !profile.parentNode){ return; }
+      host = document.createElement("section");
+      host.className = "card";
+      host.id = "mineHabitsGoals";
+      host.hidden = true;
+      profile.parentNode.insertBefore(host, profile.nextSibling);
+      host.addEventListener("click", function(e){
+        var go = e.target && e.target.closest ? e.target.closest("[data-hg-today]") : null;
+        if(go){ goTab("today"); }
+      });
+    }
+    if(!apiOn()){ host.hidden = true; return; }
+    Promise.all([TomorrowAPI.get("/api/tomorrow/habits"), TomorrowAPI.get("/api/tomorrow/goals")]).then(function(res){
+      var habits = res[0], goals = res[1];
+      if(!habits && !goals){ host.hidden = true; return; }
+      var items = habits && Array.isArray(habits.items) ? habits.items : [];
+      var goalsList = goals && Array.isArray(goals.items) ? goals.items : [];
+      if(!items.length && !goalsList.length){ host.hidden = true; return; }
+      var done = items.filter(function(h){ return h && h.checkedToday; }).length;
+      var longest = items.reduce(function(max, h){ return Math.max(max, Number(h && h.streak) || 0); }, 0);
+      var pctSum = goalsList.reduce(function(sum, g){ return sum + ((g && g.progress && Number(g.progress.pct)) || 0); }, 0);
+      var avg = goalsList.length ? Math.round(pctSum / goalsList.length) : 0;
+      host.innerHTML = '<div class="top"><span class="tag tag-brief">习惯 · 目标</span><span class="time">我的</span></div>'
+        + '<p style="margin:6px 0 0;font-size:var(--text-base)">今天已打卡 <b>' + done + '/' + items.length + '</b> 个习惯 · 最长连续 <b>' + longest + '</b> 天</p>'
+        + (goalsList.length ? '<p class="small" style="margin:4px 0 0">目标平均进度 <b>' + avg + '%</b>（共 ' + goalsList.length + ' 个）</p>' : '')
+        + '<div style="margin-top:10px"><button class="btn btn-ghost" type="button" data-hg-today>去今天页打卡</button></div>';
+      host.hidden = false;
+    });
+  }
+  /* core.js goTab("mine") 调用：window.__tmRenderHabitGoals("mine") */
+  window.__tmRenderHabitGoals = function(where){
+    if(where === "mine"){ hgRenderMine(); return; }
+    hgRenderToday();
+  };
