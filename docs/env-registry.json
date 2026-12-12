@@ -2012,6 +2012,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_TASK_BOARD",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-12",
+      "reviewBy": "2027-03-12",
+      "description": "P0 任务系统：项目/父子任务/优先级/标签/依赖/看板（三列拖拽）。=1 开：/api/tomorrow/projects* 与 /api/tomorrow/tasks/board 可用、任务 PATCH 接受组织字段与 boardStatus；=0 端点显式 404 demo.feature_disabled，前端看板回落为不可用提示，列表照旧",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_TASK_OFFICIAL_FETCH",
       "category": "feature-flag",
       "default": "1",

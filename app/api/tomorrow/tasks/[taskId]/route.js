@@ -2,6 +2,7 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { NextResponse } from 'next/server';
 import { verifyOwnerRequest, gateOwnerRequest, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { getTaskDetail, changeTaskDisposition, changeTaskDueAt, deleteTask } from '@/server/tomorrow/application/tasks';
+import { moveTaskOnBoard, updateTaskOrganization } from '@/server/tomorrow/application/taskBoard';
 import { errorBody } from '@/server/tomorrow/errorEnvelope';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,25 @@ export async function POST(request, { params }) {
     expectedVersion: parsed.body.expectedVersion,
   });
   return NextResponse.json(body, { status, headers: session.headers });
+}
+
+// P0 任务系统（2026-12-12）：组织字段 PATCH（projectId/parentId/priority/tags/dependsOn）
+// 与看板拖拽（boardStatus）。两类写入语义不同：组织字段推进内容版本；看板列是用户处置维度、不推进版本。
+export async function PATCH(request, { params }) {
+  const session = ownerWriteSession(request);
+  if (!session.ok) return session.response;
+  const parsed = await parseJsonObject(request);
+  if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
+  const { taskId } = await params;
+  const body = parsed.body && typeof parsed.body === 'object' && !Array.isArray(parsed.body) ? parsed.body : {};
+  const movesBoard = Object.hasOwn(body, 'boardStatus');
+  if (movesBoard && Object.keys(body).some((key) => key !== 'boardStatus')) {
+    return NextResponse.json(errorBody('demo.invalid_input', '看板移动不能与组织字段同时提交'), { status: 400, headers: session.headers });
+  }
+  const result = movesBoard
+    ? moveTaskOnBoard(session.actor, String(taskId || ''), body.boardStatus)
+    : updateTaskOrganization(session.actor, String(taskId || ''), body);
+  return NextResponse.json(result.body, { status: result.status, headers: session.headers });
 }
 
 // ③ 任务页「删除」：DELETE 最小实现（软删/级联清理不在本口，见 application/tasks.js deleteTask 注释）

@@ -2196,5 +2196,61 @@
     "responsibility": "守卫域提示词（报告检查/开口闸门/候选改写/质检重写）",
     "evidenceLine": 3,
     "evidence": "export const GUARDS_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/contracts/taskBoard.js",
+    "layer": "shared-contract",
+    "responsibility": "P0 任务系统纯契约：优先级/看板列/标签/依赖与父子环检测，零依赖零 I/O，供 L3 存储与 L4 应用共用同一口径",
+    "evidenceLine": 4,
+    "evidence": "export const TASK_PRIORITIES = Object.freeze(['high', 'med', 'low']);"
+  },
+  {
+    "file": "server/tomorrow/projects/projectStore.js",
+    "layer": 3,
+    "responsibility": "项目存储（tomorrow_projects）：owner 分区 CRUD、重名探测、删除项目时清任务归属；不裁决业务合法性",
+    "evidenceLine": 4,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/projects/taskGraphStore.js",
+    "layer": 3,
+    "responsibility": "任务组织图存储：parent/project/priority/tags/dependsOn 与看板列的原子读写，环检测在同一写事务内",
+    "evidenceLine": 4,
+    "evidence": "import { ensureSqlite } from '../../store/sqlite.js';"
+  },
+  {
+    "file": "server/tomorrow/application/taskBoard.js",
+    "layer": 4,
+    "responsibility": "任务组织与看板应用服务：入参规范化、环/存在性错误映射、三列分组与优先级排序；经 L3 存储读写",
+    "evidenceLine": 4,
+    "evidence": "import { storeBackend } from '../../store/index.js';"
+  },
+  {
+    "file": "server/tomorrow/application/projects.js",
+    "layer": 4,
+    "responsibility": "项目 CRUD 应用服务：名称/颜色/状态规范化、重名 409、删除项目不删任务；经 L3 项目存储落库",
+    "evidenceLine": 3,
+    "evidence": "import { storeBackend } from '../../store/index.js';"
+  },
+  {
+    "file": "app/api/tomorrow/projects/route.js",
+    "layer": 5,
+    "responsibility": "项目 HTTP 入口（L5）：GET 列表 / POST 新建，鉴权与 JSON 编解码后交给 L4 application/projects",
+    "evidenceLine": 1,
+    "evidence": "import { NextResponse } from 'next/server';"
+  },
+  {
+    "file": "app/api/tomorrow/projects/[projectId]/route.js",
+    "layer": 5,
+    "responsibility": "项目 HTTP 入口（L5）：PATCH 改名/颜色/归档、DELETE 删除并清任务归属",
+    "evidenceLine": 1,
+    "evidence": "import { NextResponse } from 'next/server';"
+  },
+  {
+    "file": "app/api/tomorrow/tasks/board/route.js",
+    "layer": 5,
+    "responsibility": "看板 HTTP 入口（L5）：GET 三列+项目筛选，交给 L4 taskBoard 分组排序",
+    "evidenceLine": 1,
+    "evidence": "import { NextResponse } from 'next/server';"
   }
 ]

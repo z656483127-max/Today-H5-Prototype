@@ -430,6 +430,18 @@ additions.set('server/tomorrow/application/deliveryRecording.js', 4);
 for (const file of ['index', 'persona', 'portrait', 'maintenance', 'cards', 'files', 'guards']) {
   additions.set('server/tomorrow/prompts/' + file + '.js', 'shared-contract');
 }
+// 2026-12-12 P0 任务系统（项目/父子/优先级/标签/依赖/看板）：
+// contracts/taskBoard 是纯规范化+环检测（零依赖，被 L3/L4/L5 与前端口径共用）→ shared-contract；
+// projects/*Store 直接落 SQLite（server/store 同层）→ L3；application/* 编排校验 → L4；
+// 三个新增 HTTP 端点由下方统一规则强制 L5，不继承域层。
+additions.set('server/tomorrow/contracts/taskBoard.js', 'shared-contract');
+additions.set('server/tomorrow/projects/projectStore.js', 3);
+additions.set('server/tomorrow/projects/taskGraphStore.js', 3);
+additions.set('server/tomorrow/application/projects.js', 4);
+additions.set('server/tomorrow/application/taskBoard.js', 4);
+additions.set('app/api/tomorrow/projects/route.js', 5);
+additions.set('app/api/tomorrow/projects/[projectId]/route.js', 5);
+additions.set('app/api/tomorrow/tasks/board/route.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

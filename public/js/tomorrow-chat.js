@@ -3966,6 +3966,14 @@
       /* ⑨ 任务页轻重与短标、⑪ 兄弟任务标注：只读接口给的字段，前端不算 salience */
       salience: (t.salience && typeof t.salience === "object") ? t.salience : null,
       labels: Array.isArray(t.labels) ? t.labels : [],
+      /* P0 任务系统（2026-12-12）：项目/父子/优先级/标签/依赖/看板列随任务读取透传；前端不在本地推导。 */
+      projectId: typeof t.projectId === "string" ? t.projectId : null,
+      parentId: typeof t.parentId === "string" ? t.parentId : null,
+      priority: (t.priority === "high" || t.priority === "med" || t.priority === "low") ? t.priority : null,
+      tags: Array.isArray(t.tags) ? t.tags.filter(function(x){ return typeof x === "string"; }) : [],
+      dependsOn: Array.isArray(t.dependsOn) ? t.dependsOn.filter(function(x){ return typeof x === "string"; }) : [],
+      boardStatus: (t.boardStatus === "in_progress" || t.boardStatus === "done") ? t.boardStatus : "todo",
+      boardOrder: Number.isFinite(t.boardOrder) ? t.boardOrder : 0,
       progress: Number.isFinite(t.progress) && t.progress >= 0 && t.progress <= 100 ? t.progress : null,
       delivery: DELIVERY_MAP[t.deliveryState] || null,
       conclusion: res.title || t.name || "", basis: t.description || res.sourceText || "",

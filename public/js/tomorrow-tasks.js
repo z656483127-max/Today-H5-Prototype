@@ -7,6 +7,29 @@
   /* ---------- 任务数据与列表 ---------- */
   var TASKS = S.tasks;
   var taskList = $("#taskList");
+  /* P0 任务系统（2026-12-12）：列表/看板切换 + 项目筛选 + 优先级徽标。
+     看板数据只读 /api/tomorrow/tasks/board（分列/排序在服务端），拖拽走 PATCH boardStatus；
+     列表仍用 S.tasks（任务主链已拉取），项目筛选在前端按 projectId 过滤。 */
+  var taskBoardView = $("#taskBoardView");
+  var taskProjectFilterEl = $("#taskProjectFilter");
+  var TASK_VIEW_KEY = "tm-task-view";
+  var taskView = "list";
+  var taskProjectFilter = "";
+  var TASK_PROJECTS = [];
+  var TASK_PRIORITY = {
+    high: { key: "high", label: "高", cls: "prio-high" },
+    med: { key: "med", label: "中", cls: "prio-med" },
+    low: { key: "low", label: "低", cls: "prio-low" }
+  };
+  var BOARD_COLUMN_TITLE = { todo: "待办", in_progress: "进行中", done: "已完成" };
+  function taskPriorityOf(task){
+    var key = task && task.priority;
+    return (key === "high" || key === "med" || key === "low") ? TASK_PRIORITY[key] : null;
+  }
+  function taskPriorityBadge(task){
+    var p = taskPriorityOf(task);
+    return p ? '<span class="tag prio ' + p.cls + '" title="优先级：' + p.label + '">' + p.label + '</span>' : "";
+  }
   function copyText(text, done){
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, done); }
     else { done(); }
@@ -66,7 +89,7 @@
       '<span class="time">' + esc(dueView.hasTime ? dueView.rel : taskDueRel(task)) + '</span>' +
       (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
-      '<span class="axes"><span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
+      '<span class="axes">' + (typeof taskPriorityBadge === "function" ? taskPriorityBadge(task) : "") + '<span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
       '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
       (task.delivery ? '<span class="tag ' + task.delivery.cls + '">' + task.delivery.label + '</span>' : "") + '</span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
@@ -112,11 +135,22 @@
   }
   function renderTasks(){
     TASKS = S.tasks;
+    /* P0 看板（2026-12-12）：看板模式走独立读口；列表模式保持原有四组 salience 渲染。
+       下面两处 typeof 守卫是给既有 vm 测试（只抽取 renderTasks 单函数）留的，不改变浏览器行为。 */
+    if(typeof taskView !== "undefined" && taskView === "board"){
+      if(typeof renderTaskBoard === "function"){ renderTaskBoard(); return; }
+    }
+    if(typeof taskBoardView !== "undefined" && taskBoardView){ taskBoardView.hidden = true; }
+    if(taskList){ taskList.hidden = false; }
+    if(typeof renderTaskProjectFilter === "function"){ renderTaskProjectFilter(); }
     if(!taskList){ return; }
+    var sourceTasks = (typeof taskProjectFilter !== "undefined" && taskProjectFilter)
+      ? S.tasks.filter(function(task){ return task.projectId === taskProjectFilter; })
+      : S.tasks;
     taskList.innerHTML = "";
     var visible = 0;
     TASK_GROUPS.forEach(function(g){
-      var bucket = S.tasks.filter(function(task){ return task.disp.key !== "muted" && taskSalienceGroup(task) === g.key; });
+      var bucket = sourceTasks.filter(function(task){ return task.disp.key !== "muted" && taskSalienceGroup(task) === g.key; });
       if(!bucket.length){ return; }
       var sec = document.createElement("section");
       sec.className = "task-group" + (g.fold ? " task-fold" : "");
@@ -150,6 +184,228 @@
   }
 
   /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
+  /* ---------- 看板 / 项目筛选（P0，2026-12-12） ---------- */
+  function taskProjectById(id){
+    if(!id){ return null; }
+    for(var i=0;i<TASK_PROJECTS.length;i++){ if(TASK_PROJECTS[i].id === id){ return TASK_PROJECTS[i]; } }
+    return null;
+  }
+  function renderTaskProjectFilter(){
+    if(!taskProjectFilterEl){ return; }
+    var chips = [{ id: "", name: "全部项目" }].concat(TASK_PROJECTS);
+    taskProjectFilterEl.innerHTML = chips.map(function(p){
+      var on = taskProjectFilter === p.id;
+      return '<button type="button" class="project-chip' + (on ? " on" : "") + '" data-project-id="' + esc(p.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+        (p.color ? '<i class="project-dot" style="background:' + esc(p.color) + '" aria-hidden="true"></i>' : "") + esc(p.name) + '</button>';
+    }).join("");
+  }
+  function loadTaskProjects(){
+    if(!taskProjectFilterEl){ return; }
+    if(!window.TomorrowAPI || !TomorrowAPI.get){ return; }
+    TomorrowAPI.get("/api/tomorrow/projects").then(function(d){
+      if(!d || !Array.isArray(d.items)){ return; }
+      TASK_PROJECTS = d.items.filter(function(p){ return p && p.status !== "archived"; });
+      if(taskProjectFilter && !taskProjectById(taskProjectFilter)){ taskProjectFilter = ""; }
+      renderTaskProjectFilter();
+      if(taskView === "board"){ renderTaskBoard(); }
+    }, function(){ /* 项目筛选读不到就保留「全部项目」，不影响任务列表 */ });
+  }
+  function openBoardTask(task){
+    if(!task){ return; }
+    for(var i=0;i<S.tasks.length;i++){
+      if(S.tasks[i].id === task.id){ openDetail(i); return; }
+    }
+    if(!window.TomorrowAPI || !TomorrowAPI.get){ return; }
+    TomorrowAPI.get("/api/tomorrow/tasks/" + encodeURIComponent(task.id)).then(function(d){
+      if(d && d.task){ showTaskDetail(mapTaskItem(d.task)); }
+      else { showToast("任务详情暂时读不到"); }
+    }, function(){ showToast("任务详情暂时读不到"); });
+  }
+  function moveBoardTask(taskId, status){
+    if(!window.TomorrowAPI || !TomorrowAPI.patch){ showToast("看板未连接后端"); return; }
+    TomorrowAPI.patch("/api/tomorrow/tasks/" + encodeURIComponent(taskId), { boardStatus: status }).then(function(r){
+      if(!r || r.object !== "task"){
+        showToast("移动失败，请重试");
+        renderTaskBoard();
+        return;
+      }
+      showToast("已移到「" + (BOARD_COLUMN_TITLE[status] || status) + "」");
+      for(var i=0;i<S.tasks.length;i++){
+        if(S.tasks[i].id === taskId){
+          S.tasks[i].boardStatus = status;
+          if(status === "done"){ S.tasks[i].disp = { cls:"tag-ok", label:"已完成", key:"done" }; }
+          else if(S.tasks[i].disp && S.tasks[i].disp.key === "done"){ S.tasks[i].disp = { cls:"tag-now", label:"待处置", key:"pending" }; }
+        }
+      }
+      renderTaskBoard();
+    }, function(){ showToast("移动失败，请重试"); renderTaskBoard(); });
+  }
+  function boardCardEl(task, idx, columnKey){
+    var el = document.createElement("article");
+    el.className = "board-card rise";
+    el.style.setProperty("--i", idx);
+    el.setAttribute("data-task-id", task.id);
+    el.setAttribute("data-board-status", columnKey);
+    el.setAttribute("draggable", "true");
+    el.setAttribute("role", "listitem");
+    el.setAttribute("tabindex", "0");
+    el.setAttribute("aria-label", "任务：" + (task.title || task.name || task.id) + "，可拖到其它列，Alt+左右方向键也可移动");
+    var project = taskProjectById(task.projectId);
+    var tags = Array.isArray(task.tags) ? task.tags.slice(0, 3).map(function(tag){
+      return '<span class="tag board-tag">' + esc(tag) + '</span>';
+    }).join("") : "";
+    var meta = [];
+    if(project){
+      meta.push('<span class="board-project"><i class="project-dot" style="background:' + esc(project.color) + '" aria-hidden="true"></i>' + esc(project.name) + '</span>');
+    }
+    if(Number.isFinite(task.dueAt)){ meta.push('<span class="board-due">' + esc(taskDueRel(task)) + '</span>'); }
+    el.innerHTML = '<span class="board-card-top"><span class="board-card-title">' + esc(task.title || task.name || task.id) + '</span>' + taskPriorityBadge(task) + '</span>' +
+      (tags ? '<span class="board-tags">' + tags + '</span>' : "") +
+      (meta.length ? '<span class="board-card-meta">' + meta.join("") + '</span>' : "") +
+      (Array.isArray(task.dependsOn) && task.dependsOn.length ? '<span class="board-dep">依赖 ' + task.dependsOn.length + ' 项</span>' : "");
+    el.addEventListener("dragstart", function(e){
+      if(e.dataTransfer){
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", task.id); } catch(_) { /* 老浏览器忽略 */ }
+      }
+      el.classList.add("dragging");
+    });
+    el.addEventListener("dragend", function(){ el.classList.remove("dragging"); });
+    el.addEventListener("click", function(){ openBoardTask(task); });
+    el.addEventListener("keydown", function(e){
+      if(e.key === "Enter" || e.key === " "){
+        if(e.target !== el){ return; }
+        e.preventDefault();
+        openBoardTask(task);
+        return;
+      }
+      if(!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")){ return; }
+      e.preventDefault();
+      var order = ["todo", "in_progress", "done"];
+      var at = order.indexOf(columnKey);
+      var next = order[Math.max(0, Math.min(order.length - 1, at + (e.key === "ArrowRight" ? 1 : -1)))];
+      if(next !== columnKey){ moveBoardTask(task.id, next); }
+    });
+    return el;
+  }
+  function paintTaskBoard(board){
+    if(!taskBoardView){ return; }
+    taskBoardView.innerHTML = "";
+    var wrap = document.createElement("div");
+    wrap.className = "task-board";
+    (board.columns || []).forEach(function(column){
+      var section = document.createElement("section");
+      section.className = "board-col";
+      section.setAttribute("data-board-status", column.key);
+      var head = document.createElement("h2");
+      head.className = "board-col-title";
+      head.textContent = column.title + " · " + column.items.length;
+      var body = document.createElement("div");
+      body.className = "board-col-body";
+      body.setAttribute("data-drop-status", column.key);
+      column.items.forEach(function(task, idx){ body.appendChild(boardCardEl(task, idx, column.key)); });
+      if(!column.items.length){
+        body.innerHTML = '<p class="board-empty">这一列还没有任务</p>';
+      }
+      body.addEventListener("dragover", function(e){
+        e.preventDefault();
+        if(e.dataTransfer){ e.dataTransfer.dropEffect = "move"; }
+        body.classList.add("drop-target");
+      });
+      body.addEventListener("dragleave", function(){ body.classList.remove("drop-target"); });
+      body.addEventListener("drop", function(e){
+        e.preventDefault();
+        body.classList.remove("drop-target");
+        var id = "";
+        try { id = e.dataTransfer ? e.dataTransfer.getData("text/plain") : ""; } catch(_) { id = ""; }
+        if(!id){ return; }
+        var from = null;
+        (board.columns || []).forEach(function(c){
+          if(c.items.some(function(item){ return item.id === id; })){ from = c.key; }
+        });
+        if(from === column.key){ return; }
+        moveBoardTask(id, column.key);
+      });
+      section.appendChild(head);
+      section.appendChild(body);
+      wrap.appendChild(section);
+    });
+    if(!(board.columns || []).length){
+      taskBoardView.innerHTML = '<p class="empty-note">看板还没有列数据。</p>';
+      return;
+    }
+    taskBoardView.appendChild(wrap);
+  }
+  var TASK_BOARD_SEQ = 0;
+  function renderTaskBoard(){
+    if(!taskBoardView){ return; }
+    taskBoardView.hidden = false;
+    if(taskList){ taskList.hidden = true; }
+    var mutedNote = $("#taskMutedNote");
+    if(mutedNote && mutedNote.parentNode){ mutedNote.parentNode.hidden = true; }
+    renderTaskProjectFilter();
+    if(!window.TomorrowAPI || !TomorrowAPI.get){
+      taskBoardView.innerHTML = '<p class="empty-note">看板需要连接后端（当前为本地模式）。</p>';
+      return;
+    }
+    var seq = ++TASK_BOARD_SEQ;
+    taskBoardView.innerHTML = '<p class="empty-note">正在读看板…</p>';
+    var query = taskProjectFilter ? ("?projectId=" + encodeURIComponent(taskProjectFilter)) : "";
+    TomorrowAPI.get("/api/tomorrow/tasks/board" + query).then(function(board){
+      if(seq !== TASK_BOARD_SEQ){ return; }
+      if(!board || board.object !== "board"){
+        taskBoardView.innerHTML = '<p class="empty-note">看板暂时读不到。确认后端已连接且 TOMORROW_TASK_BOARD 未关闭。</p>';
+        return;
+      }
+      paintTaskBoard(board);
+    }, function(){
+      if(seq !== TASK_BOARD_SEQ){ return; }
+      taskBoardView.innerHTML = '<p class="empty-note">看板读取失败，请稍后重试。</p>';
+    });
+  }
+  function setTaskView(next){
+    taskView = next === "board" ? "board" : "list";
+    try { localStorage.setItem(TASK_VIEW_KEY, taskView); } catch(e) { /* 隐私模式忽略 */ }
+    $$(".task-view-toggle [data-task-view]").forEach(function(btn){
+      var on = btn.getAttribute("data-task-view") === taskView;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      if(on){ btn.classList.add("on"); } else { btn.classList.remove("on"); }
+    });
+    if(taskView === "board"){ renderTaskBoard(); }
+    else {
+      if(taskBoardView){ taskBoardView.hidden = true; }
+      renderTasks();
+    }
+  }
+  (function initTaskBoardUi(){
+    try { if(localStorage.getItem(TASK_VIEW_KEY) === "board"){ taskView = "board"; } } catch(e) { /* 隐私模式忽略 */ }
+    var toggle = $(".task-view-toggle");
+    if(toggle){
+      toggle.addEventListener("click", function(e){
+        var btn = e.target && e.target.closest ? e.target.closest("[data-task-view]") : null;
+        if(!btn){ return; }
+        setTaskView(btn.getAttribute("data-task-view"));
+      });
+    }
+    $$(".task-view-toggle [data-task-view]").forEach(function(btn){
+      var on = btn.getAttribute("data-task-view") === taskView;
+      btn.setAttribute("aria-selected", on ? "true" : "false");
+      if(on){ btn.classList.add("on"); }
+    });
+    if(taskProjectFilterEl){
+      taskProjectFilterEl.addEventListener("click", function(e){
+        var btn = e.target && e.target.closest ? e.target.closest("[data-project-id]") : null;
+        if(!btn){ return; }
+        var next = btn.getAttribute("data-project-id") || "";
+        if(next === taskProjectFilter){ return; }
+        taskProjectFilter = next;
+        renderTaskProjectFilter();
+        if(taskView === "board"){ renderTaskBoard(); } else { renderTasks(); }
+      });
+    }
+    loadTaskProjects();
+  })();
+
   var listView = $("#taskListView"), detailView = $("#taskDetailView"), detailBody = $("#detailBody");
   var currentDetail = null;
   var BACKEND9 = ["推送","不投递","延后至免打扰结束","抑制合并","待定","隔离复核","取消","未运行","未知"];

@@ -368,6 +368,14 @@
         </button>
         <h1 class="page-title">任务</h1>
       </header>
+      <div class="task-viewbar">
+        <div class="task-view-toggle" role="tablist" aria-label="任务视图">
+          <button type="button" role="tab" data-task-view="list" aria-selected="true">列表</button>
+          <button type="button" role="tab" data-task-view="board" aria-selected="false">看板</button>
+        </div>
+        <div class="task-project-filter" id="taskProjectFilter" role="group" aria-label="按项目筛选"></div>
+      </div>
+      <div id="taskBoardView" class="task-board-view" hidden></div>
       <div id="taskList"></div>
       <p class="muted-note">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.5 5.5 13 13"/></svg>

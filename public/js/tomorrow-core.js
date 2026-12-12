@@ -298,6 +298,28 @@
     /* 撤回路径：DELETE（反馈撤回在用，端点 DELETE /api/feedback/{id} 后端已有）。
        2.5s 超时，与 GET 同档；2xx 才算删成功返回 true，其余一律 false——
        调用方据此决定本地真删还是留在撤回队列里重试，不假装成功。 */
+    /* P0 任务系统（2026-12-12）：PATCH JSON（任务组织字段 / 看板拖拽）。
+       与 post 同语义：非 2xx 返回 null，调用方不假装成功。 */
+    patch: function(path, body){
+      var b = this.base();
+      if(b === null || typeof fetch !== "function"){ return Promise.resolve(null); }
+      return apiSessionToken().then(function(token){
+        var ctl = null, timer = null;
+        try {
+          if(typeof AbortController !== "undefined"){ ctl = new AbortController(); timer = setTimeout(function(){ ctl.abort(); }, 10000); }
+          var opts = { method:"PATCH", headers: apiSessionHeader(token, "PATCH", path), body: JSON.stringify(body || {}) };
+          opts.headers["Content-Type"] = "application/json";
+          if(ctl){ opts.signal = ctl.signal; }
+          return fetch(b + path, opts)
+            .then(function(r){
+              if(timer){ clearTimeout(timer); }
+              if(!r || !r.ok){ return null; }
+              return r.json().then(function(j){ return j || { ok:true }; }, function(){ return { ok:true }; });
+            })
+            .catch(function(){ if(timer){ clearTimeout(timer); } return null; });
+        } catch(e){ return Promise.resolve(null); }
+      });
+    },
     del: function(path){
       var b = this.base();
       if(b === null || typeof fetch !== "function"){ return Promise.resolve(false); }

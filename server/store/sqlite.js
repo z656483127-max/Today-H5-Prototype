@@ -248,6 +248,28 @@ function withWriteTx(db, work) {
 
 export { ensure as ensureSqlite };
 
+// P0 任务系统（2026-12-12）：组织字段（项目/父子/优先级/标签/依赖/看板列）读写口径。
+// 坏 JSON 一律回空数组：读路径不因一行历史脏数据整页失败；写路径由应用层校验后落库。
+function taskJsonArray(text) {
+  if (typeof text !== 'string' || !text) return [];
+  try {
+    const value = JSON.parse(text);
+    return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+  } catch { return []; }
+}
+
+function taskOrganizationColumns(t) {
+  return {
+    projectId: t.project_id || null,
+    parentId: t.parent_id || null,
+    priority: t.priority || null,
+    tags: taskJsonArray(t.tags_json),
+    dependsOn: taskJsonArray(t.depends_on_json),
+    boardStatus: t.board_status || 'todo',
+    boardOrder: t.board_order ?? 0,
+  };
+}
+
 export const sqliteStore = {
   backend: 'sqlite',
   batches: {
@@ -584,7 +606,7 @@ export const sqliteStore = {
       const db = ensure();
       const t = cached(db, 'SELECT * FROM tasks WHERE id=? AND owner_id IS ?').get(id, ownerId);
       if (!t) return null;
-      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
+      return { object: 'task', id: t.id, conversationId: t.conversation_id, name: t.name, description: t.description, status: t.status, taskType: t.task_type, threadId: t.thread_id, labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'), createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null, workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...taskOrganizationColumns(t), ...(t.completed_at ? { completedAt: t.completed_at } : {}), ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}), checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null };
     },
     claimQueued: (opts = {}) => {
       const db = ensure();
@@ -924,7 +946,7 @@ export const sqliteStore = {
         status: t.status, taskType: t.task_type, threadId: t.thread_id,
         labels: JSON.parse(t.labels_json || '[]'), outputFiles: JSON.parse(t.output_files_json || '[]'),
         createdAt: t.created_at, version: t.version ?? 1, updatedAt: t.updated_at ?? null, attempt: t.attempt || 0, leaseUntil: t.lease_until || null, leaseToken: t.lease_token || null,
-        workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...(t.completed_at ? { completedAt: t.completed_at } : {}),
+        workerId: t.worker_id || null, disposition: t.disposition || null, sourceKind: t.source_kind || null, ...taskOrganizationColumns(t), ...(t.completed_at ? { completedAt: t.completed_at } : {}),
         ...(t.due_at != null ? { dueAt: t.due_at } : {}), ...(t.due_precision != null ? { duePrecision: t.due_precision } : {}), ...(t.fresh_until != null ? { freshUntil: t.fresh_until } : {}),
         checkpoint: t.checkpoint_json ? JSON.parse(t.checkpoint_json) : null, result: t.result_json ? JSON.parse(t.result_json) : null,
       }));

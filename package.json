@@ -534,6 +534,8 @@
     "server/tomorrow/t25-production-wiring.test.mjs",
     "server/tomorrow/t25-replay.test.mjs",
     "server/tomorrow/t25-routing.test.mjs",
+    "server/tomorrow/task-board-ui.test.mjs",
+    "server/tomorrow/task-board.test.mjs",
     "server/tomorrow/task-detail.test.mjs",
     "server/tomorrow/task-disposition-cas.test.mjs",
     "server/tomorrow/task-page-actions.test.mjs",
