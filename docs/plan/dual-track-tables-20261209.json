@@ -807,7 +807,7 @@
     {
       "table": "tomorrow_habits",
       "migrations": [
-        "052_habits_goals.sql"
+        "054_habits_goals.sql"
       ],
       "observedRows": 0,
       "runtimeSqlRefs": [
@@ -822,7 +822,7 @@
     {
       "table": "tomorrow_habit_checkins",
       "migrations": [
-        "052_habits_goals.sql"
+        "054_habits_goals.sql"
       ],
       "observedRows": 0,
       "runtimeSqlRefs": [
@@ -837,7 +837,7 @@
     {
       "table": "tomorrow_goals",
       "migrations": [
-        "052_habits_goals.sql"
+        "054_habits_goals.sql"
       ],
       "observedRows": 0,
       "runtimeSqlRefs": [

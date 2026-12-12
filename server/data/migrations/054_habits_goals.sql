@@ -4,7 +4,7 @@
 --   tomorrow_habit_checkins 一天一行（PK habit_id+day）→ 重复打卡天然幂等；删习惯时同事务级联删；
 --   tomorrow_goals          数值进度（target > 0 / current >= 0 / deadline 可空）。
 -- 日键 day 一律业务日 YYYY-MM-DD（server/tomorrow/businessDay.js#businessDayKey，默认 Asia/Shanghai）；
--- 迁移器只正向执行，回滚见 server/data/migrations/down/052_habits_goals.down.sql（手工执行）。
+-- 迁移器只正向执行，回滚见 server/data/migrations/down/054_habits_goals.down.sql（手工执行）。
 -- 开关：TOMORROW_HABITS（默认 0；关 = 两组端点 404、库不读不写）。
 
 CREATE TABLE IF NOT EXISTS tomorrow_habits (

@@ -1,5 +1,5 @@
 // P1 习惯/目标（2026-12-12）：后端验收 —— 打卡幂等/撤销、streak 投影、90 天热力图、
-// 习惯与目标 CRUD、owner 隔离、上限、开关关闭、路由信封（鉴权/坏体/404/409）、迁移 052 与 down。
+// 习惯与目标 CRUD、owner 隔离、上限、开关关闭、路由信封（鉴权/坏体/404/409）、迁移 054 与 down。
 // 隔离：STORE_DATA_DIR 指向 mkdtemp，不碰主仓数据；不启动 HTTP、不联网、不调模型。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -319,18 +319,18 @@ test('路由鉴权与坏体：无会话 401、非预期 owner 403、非法 JSON 
   assert.equal(arrayBody.status, 400);
 });
 
-test('迁移 052 三张表已建，down 文件覆盖三张表（DROP）', () => {
+test('迁移 054 三张表已建，down 文件覆盖三张表（DROP）', () => {
   const db = globalThis.__todaySqlite;
   assert.ok(db, '主库连接应已建立');
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((row) => row.name));
   for (const table of ['tomorrow_habits', 'tomorrow_habit_checkins', 'tomorrow_goals']) assert.ok(tables.has(table), table);
   const applied = db.prepare('SELECT version FROM schema_migrations').all().map((row) => row.version);
-  assert.ok(applied.includes('052_habits_goals.sql'), '052 必须记入 schema_migrations');
+  assert.ok(applied.includes('054_habits_goals.sql'), '054 必须记入 schema_migrations');
 
-  const downPath = path.join(ROOT, 'server/data/migrations/down/052_habits_goals.down.sql');
+  const downPath = path.join(ROOT, 'server/data/migrations/down/054_habits_goals.down.sql');
   const down = fs.readFileSync(downPath, 'utf8');
   for (const table of ['tomorrow_habits', 'tomorrow_habit_checkins', 'tomorrow_goals']) {
     assert.match(down, new RegExp('DROP TABLE IF EXISTS ' + table), table);
   }
-  assert.ok(!fs.existsSync(path.join(ROOT, 'server/data/migrations/052_habits_goals.down.sql')), 'down 不能放在迁移目录根（会被当新迁移执行）');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'server/data/migrations/054_habits_goals.down.sql')), 'down 不能放在迁移目录根（会被当新迁移执行）');
 });

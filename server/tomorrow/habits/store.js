@@ -1,5 +1,5 @@
 // P1 习惯/目标（2026-12-12）：习惯与目标的 SQLite 存储。
-// 【L3 存储】表结构见 server/data/migrations/052_habits_goals.sql；连接只经 server/store/sqlite.js#ensureSqlite
+// 【L3 存储】表结构见 server/data/migrations/054_habits_goals.sql；连接只经 server/store/sqlite.js#ensureSqlite
 //（主库唯一创建点，WAL/foreign_keys/迁移都在那里），本文件不自己 new DatabaseSync。
 // 所有读写都带 owner_id 条件（越权 = 查不到，而不是读到了再过滤）；打卡用 PK(habit_id, day) + INSERT OR IGNORE
 // 天然幂等；删习惯与删打卡同一事务（不留孤儿行）。
