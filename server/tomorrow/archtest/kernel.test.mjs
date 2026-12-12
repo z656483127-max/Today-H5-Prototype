@@ -45,6 +45,8 @@ export const MODEL_CALLERS = Object.freeze({
   'server/tomorrow/powerPressure.js': 'content.insight',
   'server/tomorrow/judge/layoutSuggestions.js': 'content.insight',
   'server/tomorrow/readModels/x9Ideas.js': 'content.insight',
+  // P1 复盘/统计（2026-12-12）：周报/月报「打开时生成」= content.review 内核作业（L3 报告生成服务，规则版兜底不依赖模型）。
+  'server/tomorrow/review/reportService.js': 'content.review',
   'lib/cards.js': 'legacy',
   'lib/memory.js': 'legacy',
 });

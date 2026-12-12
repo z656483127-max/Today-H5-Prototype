@@ -23,6 +23,7 @@ export const WRITE_SCOPES = Object.freeze({
   cards: '卡片与简报产物',
   agent_tasks: '后台任务记录（过程/结果；交回主控，不直接对用户说话）',
   relations: '关系图谱（他身边的人与关系叫法）',
+  reports: '复盘报告快照（周报/月报，我的页「本周复盘」）',
   none: '只读',
 });
 
@@ -44,6 +45,9 @@ export const JOBS = Object.freeze({
   'content.insight':  { label: '洞察页(打开时生成)', role: 'chat',         task: 'content',   lane: 'inline',    priority: 70, model: true,  flag: null,                        writes: ['none'],
     entry: ['app/api/tomorrow/patterns/route.js', 'app/api/tomorrow/four-self/route.js', 'app/api/tomorrow/risk-watch/route.js', 'app/api/tomorrow/power-pressure/route.js', 'app/api/tomorrow/x9/ideas/route.js',
       'server/tomorrow/application/layoutProfile.js'] },
+  // P1 复盘/统计（2026-12-12）：周报/月报「打开时生成」——用户在我的页点开/数据变 stale 时按需生成一次，规则版兜底不依赖模型。
+  // 归 content.tck 同款 inline 车道（调用方在等结果、不排后台），写权限只到复盘报告快照。
+  'content.review':   { label: '周报/月报(打开时生成)', role: 'chat',      task: 'content',   lane: 'inline',    priority: 70, model: true,  flag: null,                        writes: ['reports'],            entry: ['server/tomorrow/review/reportService.js'] },
   'task.run':         { label: '后台任务执行',     role: 'task_agent',     task: 'run',       lane: 'task',      priority: 50, model: true,  flag: null,                        writes: ['agent_tasks'],        entry: ['server/tomorrow/application/agentTasks.js'] },
   'verify.check':     { label: '检查员抽查(只记录)', role: 'verifier',      task: 'check',     lane: 'task',      priority: 20, model: true,  flag: null,                        writes: ['none'],               entry: ['server/tomorrow/application/agentTasks.js'] },
   'ops.routines':     { label: '例程驱动',         role: null,             task: null,        lane: 'inline',    priority: 50, model: false, flag: null,                        writes: ['tasks'],              entry: ['server/tomorrow/routines/driver.js'] },

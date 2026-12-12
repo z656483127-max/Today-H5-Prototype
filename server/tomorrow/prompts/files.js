@@ -1,7 +1,7 @@
 // 文件域提示词（技能执行器：会议纪要 / 周报 / 待办拆解 / 表格 / 邮件草稿 / 每日复盘）【纯文本，零依赖】
 // 只做集中管理：文案逐字保持原样（2026-12-11 提示词资产盘点，见 prompts/index.js）。
 // 这些提示词产出用户可带走的文档（文件），因此按域归在 files.js。
-export const FILES_DOMAIN_VERSION = '1.0.0';
+export const FILES_DOMAIN_VERSION = '1.1.0';
 
 export const PROMPT_VERSIONS = Object.freeze({
   'files.skill_common': '1.0.0',
@@ -11,6 +11,10 @@ export const PROMPT_VERSIONS = Object.freeze({
   'files.skill_table': '1.0.0',
   'files.skill_draft': '1.0.0',
   'files.skill_review': '1.0.0',
+  // P1 复盘/统计（2026-12-12）：从数据生成周报/月报。结构与 WEEKLY_SYSTEM 一致（本周完成/进行中/风险/下周计划），
+  // 输入改成统计数字（任务完成率/习惯打卡率/日程数/记忆新增），由 review/reportService.js 调用。
+  'files.weekly_review': '1.0.0',
+  'files.monthly_review': '1.0.0',
 });
 
 export const SKILL_COMMON_RULES = [
@@ -81,5 +85,41 @@ export const REVIEW_SYSTEM = [
   '## 明天先做哪一件',
   '## 给自己的提醒',
   '要求：只引用给出的事实；事实里没有的不要编；每节 1-3 条短句；记录很少就如实说“今天记录不多”。',
+  SKILL_COMMON_RULES,
+].join('\n');
+
+// P1 复盘/统计（2026-12-12）：**从数据生成**的周报/月报（复用「周报生成」WEEKLY_SYSTEM 的输出结构）。
+// 输入不是用户手写要点，而是 server/tomorrow/review/report.js#promptPayload 拼出的统计数字
+// （任务完成率 / 习惯打卡率 / 日程数 / 记忆新增 + 逐日计数 + 上一期对比）。
+// 数字只能照抄输入；输入里没有的事实不写——模型只做润色，不用来补事实（规则版兜底见 review/report.js）。
+export const WEEKLY_REVIEW_SYSTEM = [
+  '你是『本周复盘』技能的执行器。这次的输入不是用户手写的要点，而是系统统计出的本周数据（任务完成率/习惯打卡率/日程数/记忆新增）。',
+  '沿用周报的结构，只依据给出的数据写一份给用户自己看的周复盘。',
+  '输出 Markdown：',
+  '## 本周数据',
+  '- 任务完成率：（完成 n / 涉及 m）',
+  '- 习惯打卡率：（打卡 n / 应打 m；没有习惯数据就写“习惯还没接入”）',
+  '- 日程：n 条',
+  '- 记忆新增：n 条',
+  '## 本周完成',
+  '## 卡在哪',
+  '## 下周计划',
+  '要求：数字只能照抄输入，不四舍五入、不编造；输入里没有的事实不要写；数据很少就如实说“这周记录不多”；每节 1-3 条短句。',
+  SKILL_COMMON_RULES,
+].join('\n');
+
+export const MONTHLY_REVIEW_SYSTEM = [
+  '你是『本月复盘』技能的执行器。这次的输入不是用户手写的要点，而是系统统计出的本月数据（任务完成率/习惯打卡率/日程数/记忆新增）。',
+  '沿用周报的结构，只依据给出的数据写一份给用户自己看的月复盘。',
+  '输出 Markdown：',
+  '## 本月数据',
+  '- 任务完成率：（完成 n / 涉及 m）',
+  '- 习惯打卡率：（打卡 n / 应打 m；没有习惯数据就写“习惯还没接入”）',
+  '- 日程：n 条',
+  '- 记忆新增：n 条',
+  '## 本月完成',
+  '## 卡在哪',
+  '## 下月计划',
+  '要求：数字只能照抄输入，不四舍五入、不编造；输入里没有的事实不要写；数据很少就如实说“这个月记录不多”；每节 1-3 条短句。',
   SKILL_COMMON_RULES,
 ].join('\n');

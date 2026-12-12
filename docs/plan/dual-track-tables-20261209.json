@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 59,
-    "observedEmpty": 38,
+    "tables": 60,
+    "observedEmpty": 39,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 22
+    "wired_empty": 23
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -801,6 +801,20 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "P0 任务系统项目实体（2026-12-12）：项目 CRUD 已接线，开关 TOMORROW_TASK_BOARD 默认开；快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_review_reports",
+      "migrations": [
+        "055_review_reports.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/review/store.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "P1 复盘/统计（2026-12-12）：周报/月报快照，owner×kind×period_start 唯一（同周期重生成 upsert）；报告存储已接线，开关 TOMORROW_REVIEW_STATS 默认开但只在生成复盘时写，盘点快照时 0 行",
       "recommendation": "keep"
     },
     {

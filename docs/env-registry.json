@@ -1908,6 +1908,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_REVIEW_STATS",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-12",
+      "reviewBy": "2027-03-12",
+      "description": "P1 复盘/统计（2026-12-12）：默认开（任务完成率/习惯打卡率/日程数/记忆新增 + 热力图/趋势 + 从数据生成周报/月报）；=0 关 → GET /api/tomorrow/stats/weekly、/monthly 与 POST /api/tomorrow/review 全部 404（review.disabled），报告表不读不写，我的页复盘卡隐藏。只读聚合 + 新端点、关态与改动前逐字一致；不进 scripts/ops/runtime-switches.json（受管清单是部署必须显式注入的行为契约，本能力默认开、回滚改 0 + 重启即可，纳管属部署线）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_ROLE_MODELS",
       "category": "model",
       "default": "",
