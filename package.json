@@ -519,6 +519,7 @@
     "server/tomorrow/salience.test.mjs",
     "server/tomorrow/sceneContext.test.mjs",
     "server/tomorrow/server-entry-ticks.test.mjs",
+    "server/tomorrow/side-chat-memory.test.mjs",
     "server/tomorrow/signalExtract.test.mjs",
     "server/tomorrow/skills/skills.test.mjs",
     "server/tomorrow/slowLoop.test.mjs",

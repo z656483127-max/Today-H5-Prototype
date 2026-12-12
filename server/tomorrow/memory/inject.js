@@ -256,8 +256,8 @@ export function buildRetrievedSection(retrieved, reasonText) {
 // retrievalTrace（可选，KG-04 埋点）：retrieveMemory 返回的 R1b trace；只在 stats.hop 里透出，不改提示文本/预算。
 // 拼接顺序（B2 cc 2026-12-08，按稳定性）：常驻块 → 记忆索引 → 本轮查到的 → 当前时间。
 // 预算分配顺序不变：本轮查到的先占预算，剩下的装索引。
-export function assembleSystemDynamic({ residents, allFacts, retrieved = [], retrievalTrace = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null }) {
-  const head = buildInjection({ residents, nowText, userName, agentName, profile });
+export function assembleSystemDynamic({ residents, allFacts, retrieved = [], retrievalTrace = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main' }) {
+  const head = buildInjection({ residents, nowText, userName, agentName, profile, sideSummaries, sideMemory, currentConversationId });
   const idx = index ?? buildIndexSection(allFacts, { retrievalTexts });
   const eligible = retrieved.filter((fact) => certaintyOf(fact) !== 'denied').slice(0, RETRIEVE_LIMIT);
   // 1 跳命中（reason 里带「图谱」）：matched=本轮查到里属于 1 跳的条数；included=真正进了提示的条数；

@@ -143,6 +143,10 @@ function loadOwnerMemories(actor, userText) {
       userName: readOwnerUserName(actor),
       agentName: readAgentPersonaName(actor),
       index,
+      // 2026-12-12 侧聊→主对话（加性：默认关，关时行为与旧完全一致）
+      sideSummaries: sideSummariesOf(everyTurn),
+      sideMemory: process.env.TOMORROW_SIDE_MEMORY === '1',
+      currentConversationId: conversationId || 'main',
     });
   } catch (_) {
     return null;
@@ -272,6 +276,14 @@ function loadOwnerEpisodes(actor, conversationId, text) {
 // 像是要派后台去做的事（查资料 / 调研 / 对比 / 整理一份）——只决定要不要把派活工具给模型，派不派由模型定
 export function delegateStatement(text) {
   return /调研|研究一下|帮我(查|搜|找|整理|对比|比较|了解|看看)|查一下|查查|查一查|搜一下|搜搜|对比一下|比较一下|整理一份|汇总一下|做个(报告|攻略|清单|对比)|攻略|后台/.test(String(text || ''));
+}
+
+// 2026-12-12：从记忆里取"侧聊摘要"（type=summary, source=side:<id>），给主对话注入用
+function sideSummariesOf(facts) {
+  return (Array.isArray(facts) ? facts : []).filter((f) => f
+    && f.type === 'summary'
+    && typeof f.source === 'string'
+    && f.source.startsWith('side:'));
 }
 
 export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noTools, toolContext = null, thinking, conversationId = null, spokenDone = null, earlier = null, remembered = null }) {
