@@ -200,6 +200,28 @@ test('⑰ service：空正文 422', async () => {
   assert.equal(r.status, 422);
 });
 
+test('⑱ 开关关（TOMORROW_DOC_ENTITY=0）→ 不实体化（加性回归）', () => {
+  // 用真实产物 hash（测试内已生成的任一文档版本）
+  const any = store.listDocs({ owner: OWNER, status: 'active' });
+  assert.equal(any.ok, true);
+  const hash = (() => {
+    const d = store.getDoc({ owner: OWNER, docId: any.items[0].docId });
+    return d.versions[0].artifactHash;
+  })();
+  const before = store.listDocs({ owner: OWNER, status: 'active' }).count;
+  const prev = process.env.TOMORROW_DOC_ENTITY;
+  process.env.TOMORROW_DOC_ENTITY = '0';
+  try {
+    const r = service.persistToEntity({ owner: OWNER, format: 'docx', title: '开关关测试', artifactHash: hash });
+    assert.equal(r.ok, true);
+    assert.equal(r.skipped, true, '开关关必须 skipped');
+    const after = store.listDocs({ owner: OWNER, status: 'active' }).count;
+    assert.equal(after, before, '开关关不得新建文档');
+  } finally {
+    process.env.TOMORROW_DOC_ENTITY = prev;
+  }
+});
+
 test.after(() => {
   try { globalThis.__todaySqlite?.close(); } catch { /* ignore */ }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }

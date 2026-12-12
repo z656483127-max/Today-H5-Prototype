@@ -39,7 +39,7 @@ export async function createDocument({ owner, body } = {}) {
   const markdown = typeof body?.markdown === 'string' ? body.markdown : '';
   if (!markdown.trim()) return fail('doc.empty_content', '正文不能为空', 422);
   if (markdown.length > MARKDOWN_MAX) return fail('doc.too_large', '正文过长', 413);
-  const rendered = await renderDocument(pick(body, ['format', 'title', 'markdown']));
+  const rendered = await renderDocument({ format: body.format, title, markdown });
   if (!rendered.ok) return { ok: false, code: rendered.code || 'documents.render_failed', message: rendered.message || '文档生成失败', status: rendered.status || 500 };
   const stored = persistChatArtifact({
     owner,
@@ -112,6 +112,8 @@ export function restoreVersion({ owner, docId, version, body } = {}) {
  * @returns {{ok:true, docId, version}|{ok:false, code, message}}
  */
 export function persistToEntity({ owner, format, title, artifactHash, filename, docId = null } = {}) {
+  // 开关（加性）：TOMORROW_DOC_ENTITY=0 → 不实体化（旧行为：每次新文件），返回 skipped 供调用方判断
+  if (process.env.TOMORROW_DOC_ENTITY === '0') return { ok: true, skipped: true };
   if (!owner || !isFormat(format) || typeof artifactHash !== 'string' || !artifactHash) {
     return fail('doc.invalid_input', '实体化参数不完整');
   }
