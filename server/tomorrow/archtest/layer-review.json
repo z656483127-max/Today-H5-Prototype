@@ -1231,11 +1231,32 @@
     "evidence": "export function planRelay(item, { now = Date.now(), form = null } = {}) {"
   },
   {
+    "file": "server/tomorrow/documents/entityContract.js",
+    "layer": "shared-contract",
+    "responsibility": "D1 契约：格式白名单/标题归一/docId 校验/版本推进/状态机/文件名（纯函数零 IO，被 store/service/前端共用）",
+    "evidenceLine": 4,
+    "evidence": "export const DOC_FORMATS = Object.freeze(['pptx', 'docx', 'xlsx', 'pdf']);"
+  },
+  {
     "file": "server/tomorrow/documents/entityMigration.js",
     "layer": 4,
     "responsibility": "D1 文档实体化迁移编排：扫旧 artifact、按(owner,title,format)归并、幂等写 056 三表、对账",
     "evidenceLine": 12,
     "evidence": "import fs from 'node:fs';"
+  },
+  {
+    "file": "server/tomorrow/documents/entityService.js",
+    "layer": 4,
+    "responsibility": "D1 应用服务：校验（未知字段/格式不可改）→ 渲染 → 存产物 → 写文档实体（新建/新版本/恢复）",
+    "evidenceLine": 9,
+    "evidence": "import { renderDocument } from './service.js';"
+  },
+  {
+    "file": "server/tomorrow/documents/entityStore.js",
+    "layer": 3,
+    "responsibility": "D1 存储：文档/版本 CRUD + BEGIN IMMEDIATE 事务 + owner 过滤（versions JOIN documents）",
+    "evidenceLine": 10,
+    "evidence": "import { randomUUID } from 'node:crypto';"
   },
   {
     "file": "server/tomorrow/documents/htmlVisual.js",

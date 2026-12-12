@@ -1,0 +1,146 @@
+// D1 文档实体化 · 应用服务（2026-12-12 DSH，L4）。
+//
+// 编排：校验（未知字段/长度）→ 渲染文档 → 存内容寻址产物 → 写文档实体（新建/新版本/恢复）。
+// 口径（S0 v4）：
+//   · 改文档 = 新版本（append-only），标题不变；改名走 rename；
+//   · 恢复 = 新版本指向旧版本的 artifact（内容复刻），note=restoredFrom=v；
+//   · 未知字段在 service 层拒绝（parseJsonObject 只管 400/413，不管字段白名单）；
+//   · 失败返回显式 {ok:false, code, status}，由路由转错误信封。
+import { renderDocument } from './service.js';
+import { persistChatArtifact } from '../generate/service.js';
+import { DOC_FORMATS, isDocId, isFormat, normalizeTitle } from './entityContract.js';
+import { appendVersion, createDocWithFirstVersion, getDoc, getVersion, listDocs, renameDoc, setStatus } from './entityStore.js';
+
+export const ENTITY_SOURCE = 'chat.document';
+const MARKDOWN_MAX = 20000;
+const NOTE_MAX = 200;
+
+const fail = (code, message, status = 400) => ({ ok: false, code, message, status });
+
+/** 未知字段拒绝（不把多余字段静默吞掉）。 */
+export function unknownKeys(body, allowed) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
+  return Object.keys(body).filter((k) => !allowed.includes(k));
+}
+
+const pick = (body, keys) => keys.reduce((acc, k) => { if (body && Object.hasOwn(body, k)) acc[k] = body[k]; return acc; }, {});
+
+/**
+ * 新建文档（渲染 v1）。
+ * @returns {{ok:true, doc, version:1}|{ok:false, code, message, status}}
+ */
+export async function createDocument({ owner, body } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const bad = unknownKeys(body, ['format', 'title', 'markdown', 'note']);
+  if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
+  if (typeof body?.format !== 'string' || !isFormat(body.format)) return fail('doc.invalid_format', '格式不支持（支持 ' + DOC_FORMATS.join('/') + '）');
+  const title = normalizeTitle(body?.title);
+  if (!title) return fail('doc.invalid_title', '标题不能为空');
+  const markdown = typeof body?.markdown === 'string' ? body.markdown : '';
+  if (!markdown.trim()) return fail('doc.empty_content', '正文不能为空', 422);
+  if (markdown.length > MARKDOWN_MAX) return fail('doc.too_large', '正文过长', 413);
+  const rendered = await renderDocument(pick(body, ['format', 'title', 'markdown']));
+  if (!rendered.ok) return { ok: false, code: rendered.code || 'documents.render_failed', message: rendered.message || '文档生成失败', status: rendered.status || 500 };
+  const stored = persistChatArtifact({
+    owner,
+    source: ENTITY_SOURCE,
+    mime: rendered.mime,
+    filename: rendered.filename,
+    bytes: rendered.buffer,
+  });
+  if (!stored.ok) return fail('doc.artifact_failed', stored.message || '产物保存失败', 500);
+  const hash = stored.meta?.hash || stored.artifact?.hash;
+  const saved = createDocWithFirstVersion({ owner, title, format: body.format, artifactHash: hash, filename: rendered.filename, note: body?.note });
+  if (!saved.ok) return { ...saved, status: saved.code === 'doc.title_conflict' ? 409 : 500 };
+  return { ok: true, doc: saved.doc, version: saved.version, artifactHash: hash, filename: rendered.filename };
+}
+
+/**
+ * 追加新版本（改文档 = 改正文；标题不变）。
+ * @returns {{ok:true, doc, version}|{ok:false,...}}
+ */
+export async function updateDocument({ owner, docId, body } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  if (!isDocId(docId)) return fail('doc.not_found', '文档不存在', 404);
+  const bad = unknownKeys(body, ['markdown', 'note', 'format']);
+  if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
+  if (body && Object.hasOwn(body, 'format')) return fail('doc.format_immutable', '文档格式不可修改（如需换格式请新建文档）');
+  const current = getDoc({ owner, docId });
+  if (!current.ok) return { ...current, status: current.code === 'doc.gone' ? 410 : 404 };
+  const markdown = typeof body?.markdown === 'string' ? body.markdown : '';
+  if (!markdown.trim()) return fail('doc.empty_content', '正文不能为空', 422);
+  if (markdown.length > MARKDOWN_MAX) return fail('doc.too_large', '正文过长', 413);
+  const { doc } = current;
+  const rendered = await renderDocument({ format: doc.format, title: doc.title, markdown });
+  if (!rendered.ok) return { ok: false, code: rendered.code || 'documents.render_failed', message: rendered.message || '文档生成失败', status: rendered.status || 500 };
+  const stored = persistChatArtifact({
+    owner, source: ENTITY_SOURCE, mime: rendered.mime, filename: rendered.filename, bytes: rendered.buffer,
+  });
+  if (!stored.ok) return fail('doc.artifact_failed', stored.message || '产物保存失败', 500);
+  const hash = stored.meta?.hash || stored.artifact?.hash;
+  const note = typeof body?.note === 'string' ? body.note.slice(0, NOTE_MAX) : null;
+  const saved = appendVersion({ owner, docId, artifactHash: hash, filename: rendered.filename, format: doc.format, note });
+  if (!saved.ok) return { ...saved, status: saved.code === 'doc.not_found' ? 404 : saved.code === 'doc.gone' ? 410 : 500 };
+  return { ok: true, doc: saved.doc, version: saved.version, artifactHash: hash, filename: rendered.filename };
+}
+
+/**
+ * 恢复某版本（append-only：新版本指向旧版本 artifact，内容复刻）。
+ */
+export function restoreVersion({ owner, docId, version, body } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const bad = unknownKeys(body, ['note']);
+  if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
+  const v = getVersion({ owner, docId, version });
+  if (!v.ok) return { ...v, status: v.code === 'doc.gone' ? 410 : 404 };
+  const note = 'restoredFrom=' + v.version.version;
+  const saved = appendVersion({
+    owner, docId,
+    artifactHash: v.version.artifactHash,
+    filename: v.version.filename,
+    format: v.version.format,
+    note: typeof body?.note === 'string' ? (body.note.slice(0, NOTE_MAX) + '; ' + note) : note,
+  });
+  if (!saved.ok) return { ...saved, status: saved.code === 'doc.not_found' ? 404 : saved.code === 'doc.gone' ? 410 : 500 };
+  return { ok: true, doc: saved.doc, version: saved.version, restoredFrom: v.version.version };
+}
+
+/** 列表（默认 active）。 */
+export function listDocuments({ owner, status = 'active' } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  return listDocs({ owner, status });
+}
+
+/** 详情（含版本列表）；deleted → 410。 */
+export function getDocument({ owner, docId } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const r = getDoc({ owner, docId });
+  return r.ok ? r : { ...r, status: r.code === 'doc.gone' ? 410 : 404 };
+}
+
+/** 改名 / 归档。 */
+export function patchDocument({ owner, docId, body } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const bad = unknownKeys(body, ['title', 'status']);
+  if (bad.length) return fail('doc.invalid_input', '不认识的字段：' + bad.join(','));
+  if (!body || (!Object.hasOwn(body, 'title') && !Object.hasOwn(body, 'status'))) return fail('doc.invalid_input', '需要 title 或 status');
+  if (Object.hasOwn(body, 'title')) {
+    const r = renameDoc({ owner, docId, title: body.title });
+    if (!r.ok) return { ...r, status: r.code === 'doc.title_conflict' ? 409 : r.code === 'doc.gone' ? 410 : 404 };
+    if (!Object.hasOwn(body, 'status')) return r;
+  }
+  if (Object.hasOwn(body, 'status')) {
+    const r = setStatus({ owner, docId, status: body.status });
+    if (!r.ok) return { ...r, status: r.code === 'doc.title_conflict' ? 409 : r.code === 'doc.gone' ? 410 : 404 };
+    return r;
+  }
+  return getDocument({ owner, docId });
+}
+
+/** 软删（deleted 终态）。 */
+export function deleteDocument({ owner, docId } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const r = setStatus({ owner, docId, status: 'deleted' });
+  if (!r.ok) return { ...r, status: r.code === 'doc.not_found' ? 404 : r.code === 'doc.gone' ? 410 : 400 };
+  return { ok: true, doc: r.doc };
+}
