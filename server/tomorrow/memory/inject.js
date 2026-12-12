@@ -81,7 +81,7 @@ export function renderedResidentIds(residents) {
 // profile（可选）：M3 画像（模型写、每段有依据、已排除高敏）——Today「profile.md 整段内联」。有画像时：
 //   【我对你的了解】整段放在最前；被画像覆盖的「关于你」事实不再逐条重复，没覆盖的（画像之后新记的）照常逐条列。
 //   画像作废（依据被改删）时调用方不传，退回原来的逐条常驻（fail-closed：删掉的事不会从画像里漏出来）。
-export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', profile = null, t } = {}) {
+export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main', t } = {}) {
   const out = [];
   const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false, profileInline: false };
 
@@ -145,6 +145,17 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
     stats.residentCount += shown;
     const over = selfFacts.length - shown;
     if (over > 0) out.push('（还有 ' + over + ' 条偏好未展开，需要时我会查）');
+  }
+
+  // 2026-12-12 侧聊→主对话（加性，开关关完全不变；cc 式：不声明 writer 的旧调用方行为一字不改）
+  if (sideMemory && Array.isArray(sideSummaries) && sideSummaries.length) {
+    const others = sideSummaries
+      .filter((f) => f && f.type === 'summary' && typeof f.source === 'string'
+        && f.source.startsWith('side:') && f.source !== 'side:' + currentConversationId)
+      .slice(0, 3);
+    if (others.length) {
+      out.push('其他会话最近：' + others.map((f) => clip(String(f.text || ''), 60)).join('；'));
+    }
   }
 
   return { head: out.join('\n'), timeLine: '当前时间：' + clip(nowText, 80), stats };
