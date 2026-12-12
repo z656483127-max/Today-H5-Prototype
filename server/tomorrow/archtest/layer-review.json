@@ -1487,7 +1487,7 @@
     "file": "server/tomorrow/kernel/jobs.js",
     "layer": "shared-contract",
     "responsibility": "调度内核作业登记表：每种后台/定时/按需作业的角色、车道、优先级、是否调模型、开关、写权限与入口文件（archtest 双向核对）",
-    "evidenceLine": 30,
+    "evidenceLine": 31,
     "evidence": "export const JOBS = Object.freeze({"
   },
   {
@@ -2188,7 +2188,7 @@
     "layer": "shared-contract",
     "responsibility": "文件域提示词（会议纪要/周报/待办/表格/邮件草稿/复盘）",
     "evidenceLine": 4,
-    "evidence": "export const FILES_DOMAIN_VERSION = '1.0.0';"
+    "evidence": "export const FILES_DOMAIN_VERSION = '1.1.0';"
   },
   {
     "file": "server/tomorrow/prompts/guards.js",
@@ -2196,5 +2196,82 @@
     "responsibility": "守卫域提示词（报告检查/开口闸门/候选改写/质检重写）",
     "evidenceLine": 3,
     "evidence": "export const GUARDS_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/review/period.js",
+    "layer": "shared-contract",
+    "responsibility": "// P1 复盘周期纯计算：周一为起点的周窗口/自然月窗口/上 N 窗口/日键工具；零依赖零 IO。",
+    "evidenceLine": 11,
+    "evidence": "import { businessDayKey } from '../businessDay.js';"
+  },
+  {
+    "file": "server/tomorrow/review/stats.js",
+    "layer": "shared-contract",
+    "responsibility": "// P1 复盘四指标 + 热力图 + 趋势纯函数：任务完成率/习惯打卡率/日程数/记忆新增；分母 0 → null。",
+    "evidenceLine": 18,
+    "evidence": "const MAX_RATE_DIGITS = 4;"
+  },
+  {
+    "file": "server/tomorrow/review/report.js",
+    "layer": "shared-contract",
+    "responsibility": "// P1 复盘报告正文（规则版 Markdown）+ 模型输入拼装 + 统计签名；纯函数零 IO。",
+    "evidenceLine": 7,
+    "evidence": "import { weekdayLabelOf } from './period.js';"
+  },
+  {
+    "file": "server/tomorrow/review/read.js",
+    "layer": 3,
+    "responsibility": "// P1 复盘读模型（L3）：owner 作用域只读任务/记忆/日程/习惯并折业务日；习惯域未接入如实 unavailable。",
+    "evidenceLine": 12,
+    "evidence": "import { storeForOwner } from '../authn/ownerStore.js';"
+  },
+  {
+    "file": "server/tomorrow/review/store.js",
+    "layer": 3,
+    "responsibility": "// P1 复盘报告快照存储（L3，migration 055）：同周期 upsert、按 owner 修剪、读失败显式报错。",
+    "evidenceLine": 8,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/review/reportService.js",
+    "layer": 3,
+    "responsibility": "// P1 周报/月报生成服务（L3）：经内核作业 content.review 走 L2 roleModel 调模型，模型不可用回落规则版；不写库。",
+    "evidenceLine": 10,
+    "evidence": "import { roleComplete } from '../judge/roleModel.js';"
+  },
+  {
+    "file": "server/tomorrow/review/service.js",
+    "layer": 4,
+    "responsibility": "// P1 复盘应用服务（L4）：开关/周期解析/读模型+统计+报告编排/统一错误信封。",
+    "evidenceLine": 11,
+    "evidence": "import { businessTimeZone } from '../businessDay.js';"
+  },
+  {
+    "file": "app/api/tomorrow/stats/weekly/route.js",
+    "layer": 5,
+    "responsibility": "// P1 周统计 HTTP 入口（L5）：owner 会话 + now 注入 + service 编排。",
+    "evidenceLine": 6,
+    "evidence": "import { ownerSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/stats/monthly/route.js",
+    "layer": 5,
+    "responsibility": "// P1 月统计 HTTP 入口（L5）：owner 会话 + now 注入 + service 编排。",
+    "evidenceLine": 6,
+    "evidence": "import { ownerSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/review/route.js",
+    "layer": 5,
+    "responsibility": "// P1 周报/月报生成 HTTP 入口（L5）：owner 写会话 + parseJsonObject + service 编排。",
+    "evidenceLine": 7,
+    "evidence": "import { ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "public/review-card.js",
+    "layer": 5,
+    "responsibility": "// P1 我的页「本周复盘」卡（页面脚本 L5）：运行时注入，只渲染服务端口径。",
+    "evidenceLine": 14,
+    "evidence": "(function () {"
   }
 ]

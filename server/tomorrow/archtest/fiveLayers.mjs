@@ -430,6 +430,23 @@ additions.set('server/tomorrow/application/deliveryRecording.js', 4);
 for (const file of ['index', 'persona', 'portrait', 'maintenance', 'cards', 'files', 'guards']) {
   additions.set('server/tomorrow/prompts/' + file + '.js', 'shared-contract');
 }
+// P1 复盘/统计（2026-12-12，feature/p1-review-stats）：把一周/一月的既有事实折成四个数并写复盘。
+//   · period/stats/report = 周期运算、四指标+热力图+趋势、报告正文与模型输入拼装：零依赖零 IO → shared-contract；
+//   · read（读模型）/store（报告快照 SQLite，migration 055）/reportService（经 L2 roleModel 调模型 + 规则兜底）→ L3；
+//   · service（应用编排/开关/信封）→ L4；HTTP 入口 L5 只依赖 L4 —— route(5)→service(4)=1、
+//     service(4)→read/store/reportService(3)=1、reportService(3)→roleModel(2)=1，无新增跨级边；
+//   · 前端 public/review-card.js 属页面脚本（historical 归 L5，零 import，无跨级边）。
+additions.set('server/tomorrow/review/period.js', 'shared-contract');
+additions.set('server/tomorrow/review/stats.js', 'shared-contract');
+additions.set('server/tomorrow/review/report.js', 'shared-contract');
+additions.set('server/tomorrow/review/read.js', 3);
+additions.set('server/tomorrow/review/store.js', 3);
+additions.set('server/tomorrow/review/reportService.js', 3);
+additions.set('server/tomorrow/review/service.js', 4);
+additions.set('app/api/tomorrow/stats/weekly/route.js', 5);
+additions.set('app/api/tomorrow/stats/monthly/route.js', 5);
+additions.set('app/api/tomorrow/review/route.js', 5);
+additions.set('public/review-card.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);
