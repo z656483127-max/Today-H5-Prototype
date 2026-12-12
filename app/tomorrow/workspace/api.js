@@ -11,7 +11,8 @@ export async function api(path, method = 'GET', body, signal) {
     throw Error('请重新登录');
   }
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result) throw Error(result?.message || '请求失败，请稍后重试（' + response.status + '）');
+  if (!response.ok || !result) throw Object.assign(
+    Error(result?.message || '请求失败，请稍后重试（' + response.status + '）'), { status: response.status });
   return result;
 }
 
