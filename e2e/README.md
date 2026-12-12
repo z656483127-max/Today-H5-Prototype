@@ -16,6 +16,6 @@
 
 ## 生成配额与历史消息
 
-可在 local.json 顶层增加 "generation": {"account":"独立生成验收账号","password":"测试密码"}。仅 PPT 和聊天修订文档使用该账号，未配置时沿用默认账号。请使用隔离数据。配额耗尽仍判失败，不清零计数。日常前端回归可运行 npm run e2e -- reschedule.spec history.spec quality.spec voice.spec workspace.spec system.spec，避开真实模型生成。完整验收仍运行 npm run e2e。
+可在 local.json 顶层增加 "generation": {"account":"独立生成验收账号","password":"测试密码"}。仅 PPT 和聊天修订文档使用该账号，未配置时沿用默认账号。请使用隔离数据。配额耗尽仍判失败，不清零计数。日常前端回归可运行 npm run e2e -- memory.spec reschedule.spec history.spec quality.spec voice.spec workspace.spec system.spec，避开真实模型生成。完整验收仍运行 npm run e2e。
 
 历史窗口沿用经典版的 GET /api/tomorrow/messages，首请求传 conversationId 和 limit。响应的下页游标在 nextCursor，下一次请求的参数名是 cursor，例如 cursor=577:573。接口不可用可重试或关闭，历史文本不写入本地存储。

@@ -33,7 +33,8 @@ test('工作台 · 窄屏、记忆、外观、性能指标和对话回放', asyn
   const nav = page.getByRole('navigation', { name: '工作台' });
   await nav.getByText('记忆').click();
   await expect(page.getByLabel('添加全局记忆')).toBeVisible();
-  await expect(page.locator('main').getByRole('status')).toHaveCount(0);
+  await expect(page.locator('main').getByRole('article').first()).toBeVisible();
+  await expect(page.locator('main').getByRole('status').filter({ hasText: '正在加载' })).toHaveCount(0);
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
   await nav.getByText('我的').click();
   await expect(page.getByLabel('主题', { exact: true })).toBeVisible();
