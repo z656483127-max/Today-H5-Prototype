@@ -43,7 +43,7 @@ export default function Workspace() {
       <main>
         <h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>
         {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply}/></Boundary>}
-        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat/></Boundary></div>}
+        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
       </main>
       <nav id="workspace-nav" aria-label="工作台">{pages.map(([label, Icon], index) =>
         <button key={label} aria-current={index === current ? 'page' : undefined} onClick={() => {

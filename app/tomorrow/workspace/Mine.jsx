@@ -10,6 +10,12 @@ export default function Mine({ settings, apply }) {
   async function save(e) {
     e.preventDefault();
     const fields = Object.fromEntries(new FormData(e.target));
+    const voice = {};
+    for (const key of ['tts', 'read']) {
+      if (fields[key]) voice[key] = fields[key] === 'on';
+      delete fields[key];
+    }
+    if (Object.keys(voice).length) fields.voice = voice;
     update('保存中');
     try {
       apply(await api('settings', 'POST', fields));
@@ -26,6 +32,15 @@ export default function Mine({ settings, apply }) {
         <select name="fontSize" aria-label="字号" defaultValue={data.fontSize || 'medium'}>
           <option value="small">小号</option><option value="medium">标准</option><option value="large">大号</option>
         </select>
+        <h2>回复朗读</h2>
+        <p className="subtle">仅使用本地普通话语音。开启语音合成后，可手动朗读或设置自动朗读。设置与经典版同步。</p>
+        {Object.entries({ tts: '语音合成', read: '自动朗读' }).map(([key, label]) =>
+          <label key={key} className="tm-field">{label}
+            <select name={key} defaultValue={data.voice?.[key] == null ? '' : data.voice[key] ? 'on' : 'off'}>
+              {data.voice?.[key] == null && <option value="">未设置（工作台默认关闭）</option>}
+              <option value="on">开启</option><option value="off">关闭</option>
+            </select>
+          </label>)}
         <Button type="submit" disabled={status === '保存中'}>保存设置</Button>
       </form>}</Result>
       <p role="status">{status}</p>

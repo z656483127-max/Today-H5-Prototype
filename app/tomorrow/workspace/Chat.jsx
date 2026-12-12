@@ -1,3 +1,4 @@
+import { useReader } from './useReader';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
 import { consume } from './stream';
@@ -10,7 +11,7 @@ function Answer({ text }) {
     <a key={i} download={part} href={parts[i + 1]}>下载 {part}</a> : null);
 }
 
-export default function Chat() {
+export default function Chat({ visible, voice }) {
   const remote = useResource('conversations');
   const [created, set] = useState([]);
   const threads = [{ id: 'main', title: '主对话' }, ...created,
@@ -20,6 +21,13 @@ export default function Chat() {
   const [error, fail] = useState('');
   const [busy, lock] = useState(false);
   const [draft, edit] = useState('');
+  const reader = useReader(visible, id, voice?.tts === true);
+  const [completed, complete] = useState(null);
+  useEffect(() => {
+    if (!completed) return;
+    complete(null);
+    if (visible && completed.id === id && voice?.read === true) reader.read(completed.turnId, completed.answer);
+  }, [completed, visible, id, voice, reader]);
   const active = useRef();
   useEffect(() => () => active.current?.abort(), []);
 
@@ -40,6 +48,7 @@ export default function Chat() {
     e.preventDefault();
     const text = draft.trim();
     if (!text || busy) return;
+    reader.stop();
     const turnId = crypto.randomUUID();
     const before = Object.hasOwn(history, id) ? history[id] : [];
     const controller = new AbortController();
@@ -56,7 +65,11 @@ export default function Chat() {
         body: JSON.stringify({ text, conversationId: id, turnId, noTools: !/ppt|文档|改一下正文|表格|报告|幻灯片|pdf/i.test(text) }),
       });
       if (response.status === 401) location.assign('/user-login.html?next=/tomorrow/workspace');
-      await consume(response, turnId, show);
+      const answer = await consume(response, turnId, show);
+      if (answer) {
+        save({ ...history, [id]: [...before, { text, answer, turnId, done: true }] });
+        complete({ id, turnId, answer });
+      }
     } catch (e) {
       edit(text);
       fail(controller.signal.aborted ? '已停止接收' : e.message);
@@ -74,10 +87,14 @@ export default function Chat() {
       </select>
       <Button disabled={busy || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
     </div>
-    <p className="subtle">仅显示本次打开工作台后的消息。历史与语音请使用经典版。</p>
+    <p className="subtle">仅显示本次打开工作台后的消息。历史与语音输入请使用经典版。</p>
     <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
+      {voice?.tts === true && turn.done && <Button tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>
+        {reader.playing === turn.turnId ? '停止朗读' : '朗读回复'}
+      </Button>}
     </Card>)}</div>
+    {reader.notice && <p role="status">{reader.notice}</p>}
     {error && <p role="alert">{error}</p>}
     <form className="tm-stack" onSubmit={send}>
       <textarea aria-label="输入消息" disabled={busy} rows={3} placeholder="发消息给 Tomorrow" value={draft} onChange={e => edit(e.target.value)}/>
