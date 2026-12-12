@@ -236,6 +236,7 @@
     "server/tomorrow/discovery/finder.test.mjs",
     "server/tomorrow/discovery/graduate.test.mjs",
     "server/tomorrow/discovery/repeatCandidates.test.mjs",
+    "server/tomorrow/documents/entityMigration.test.mjs",
     "server/tomorrow/ds-batch1-counts.test.mjs",
     "server/tomorrow/ds-batch1-decay.test.mjs",
     "server/tomorrow/ds-batch1-fairness.test.mjs",

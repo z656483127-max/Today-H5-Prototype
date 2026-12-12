@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { artifactRoot, legacyArtifactRoot, ownerKey } from '../generate/service.js';
+import { artifactRoot, legacyArtifactRoot, ownerKey, readArtifact } from '../generate/service.js';
 
 const FORMAT_BY_MIME = Object.freeze({
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
@@ -71,6 +71,11 @@ export function scanChatDocumentArtifacts({ env = process.env } = {}) {
       }
     }
   }
+  // P0-2 对账要 fail-closed：被引用的 hash 必须能 readArtifact（owner 校验 + payload 存在）
+  for (const it of items) {
+    const r = readArtifact(it.owner, it.hash, { env });
+    if (!r || !r.ok) errors.push('read_failed:' + ownerKey(it.owner) + '/' + it.hash + ':' + ((r && r.code) || 'unknown'));
+  }
   return { items, roots, errors };
 }
 
@@ -107,8 +112,9 @@ export function applyDocEntityMigration({ db, items }) {
       let doc = findActiveDoc.get(owner, title, format) || findAnyDoc.get(owner, title, format) || null;
       if (!doc) {
         const docId = 'doc-' + randomUUID();
-        insertDoc.run(docId, owner, title, format, 1, 'active', now, now);
-        doc = { doc_id: docId, current_version: 1 };
+        // P0-1：current_version 先落 0，版本从 1 开始递增；循环结束再 bump 到实际最大版本
+        insertDoc.run(docId, owner, title, format, 0, 'active', now, now);
+        doc = { doc_id: docId, current_version: 0 };
         docs += 1;
       }
       let maxVersion = Number(doc.current_version) || 0;
@@ -116,15 +122,12 @@ export function applyDocEntityMigration({ db, items }) {
         const mapped = findMapped.get(keyOfOwner, it.hash);
         if (mapped) { skipped += 1; continue; }
         const next = maxVersion + 1;
-        if (next === 1 && !findActiveDoc.get(owner, title, format) && maxVersion === 0) {
-          // 新建文档时 current_version 已置 1，此处 version=1 对应它
-        }
         insertVersion.run(doc.doc_id, next, it.hash, format, it.filename, 'migrated', it.createdAt || now);
         insertMigration.run(keyOfOwner, it.hash, doc.doc_id, next, now);
         maxVersion = next;
         versions += 1;
       }
-      bumpCurrent.run(maxVersion, now, doc.doc_id);
+      if (versions > 0 || docs > 0) bumpCurrent.run(maxVersion, now, doc.doc_id);
       db.exec('COMMIT');
     } catch (e) {
       db.exec('ROLLBACK');
@@ -144,12 +147,13 @@ export function reconcileMigration({ db, items, errors = [] }) {
   const all = new Set(items.map((it) => ownerKey(it.owner) + '/' + it.hash));
   const missing = [...referenced].filter((k) => !all.has(k));
   const unreferenced = [...all].filter((k) => !referenced.has(k));
-  return {
-    ok: missing.length === 0 && unreferenced.length === 0,
-    referenced: referenced.size,
-    scanned: all.size,
-    missing,
-    unreferenced,
-    scanErrors: errors,
-  };
+  // P3-9：映射目标必须真实存在（防孤儿映射假一致）
+  const orphan = [];
+  for (const row of db.prepare('SELECT m.owner_key, m.artifact_hash, m.doc_id, m.version FROM tomorrow_document_migration m').all()) {
+    const v = db.prepare('SELECT 1 FROM tomorrow_document_versions WHERE doc_id=? AND version=?').get(row.doc_id, row.version);
+    if (!v) orphan.push(row.owner_key + '/' + row.artifact_hash);
+  }
+  const ok = missing.length === 0 && unreferenced.length === 0 && orphan.length === 0
+    && (!Array.isArray(errors) || errors.length === 0);
+  return { ok, referenced: referenced.size, scanned: all.size, missing, unreferenced, orphan, scanErrors: errors };
 }

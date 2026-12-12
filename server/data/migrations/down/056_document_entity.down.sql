@@ -10,3 +10,5 @@ DROP TABLE IF EXISTS tomorrow_document_versions;
 DROP INDEX IF EXISTS idx_tomorrow_documents_active_title;
 DROP INDEX IF EXISTS idx_tomorrow_documents_owner;
 DROP TABLE IF EXISTS tomorrow_documents;
+-- P1-4：must 清迁移登记行，否则重启后迁移器认为 056 已应用、不会重建表（实体代码会查空表）
+DELETE FROM schema_migrations WHERE version = '056_document_entity.sql';
