@@ -318,6 +318,9 @@
     "server/tomorrow/guardian-delivery.test.mjs",
     "server/tomorrow/h5-source-counts.test.mjs",
     "server/tomorrow/h5-source-probe-errors.test.mjs",
+    "server/tomorrow/habits/calc.test.mjs",
+    "server/tomorrow/habits/frontend-wiring.test.mjs",
+    "server/tomorrow/habits/habits-api.test.mjs",
     "server/tomorrow/hot.test.mjs",
     "server/tomorrow/info-candidates-surface.test.mjs",
     "server/tomorrow/insightBoard.test.mjs",
@@ -798,7 +801,7 @@
     "server/tomorrow/ds-wire-d2-feed.test.mjs": "a653e4e947582c070d910efeae88c280e0c0dbc9bf09bfceeb939f0d68588569",
     "server/tomorrow/ds-wire-d3-speak.test.mjs": "4a635cb978a82ae75639c537bba37278b99df9ecab92e7f3fc0afb07ab9caeae",
     "server/tomorrow/ds-wire-e1-chat.test.mjs": "9055c869306877031334703e9cfa6bdcb90355b42fef03e0c0e7f8b7c4195484",
-    "server/tomorrow/dual-track-table-inventory.test.mjs": "a99732738cd5438d46034b49950fdab7093e365797c668fcb4df6e86ea07f08f",
+    "server/tomorrow/dual-track-table-inventory.test.mjs": "4c0f24548941497815a92bb792eff5fe99bc57d0c62a80acc79a3371d692adef",
     "server/tomorrow/due-precision-display.test.mjs": "c06ad7388f454576d9c51c7a712aa3e6de0e8642ff04916e19225fcf25f26ad9",
     "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/due-provenance.test.mjs": "e2988b096e69e02e95809249d9d50a566595d122539ed74b0ac31d64671468fe",
@@ -856,6 +859,9 @@
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
     "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
     "server/tomorrow/h5-source-probe-errors.test.mjs": "a0593265f75eb131cb9c48541cb351bffef9d3eeffbb31618a4b110b6e3ad834",
+    "server/tomorrow/habits/calc.test.mjs": "8937d3f39b979510de958bfad16ddb86b32b245c830986ec584938341c76e4b7",
+    "server/tomorrow/habits/frontend-wiring.test.mjs": "cc94094821e7d9117ee46322e167574eea8b6d256d96312dbfe3492aae2f717f",
+    "server/tomorrow/habits/habits-api.test.mjs": "fd3f906975e0e08585137d23687f16b17b67180554af40e67a1143d59a5bed69",
     "server/tomorrow/hot.test.mjs": "4444d9f15b960112dbae12a8f6785a95921ed2c6d359a53f0d7fdc00607669fb",
     "server/tomorrow/info-candidates-surface.test.mjs": "9f0b3e089043e8ade92de82d0ac017251dc5026e10b24b777728ea9e72356de9",
     "server/tomorrow/insightBoard.test.mjs": "efbd6c9cfd1b74bb2cc0507ef7de89f6fcd1bc923cb0b6c921e71b01ae8f8267",
@@ -1081,6 +1087,6 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4309,
+  "cases": 4341,
   "allowedSkipFiles": []
 }

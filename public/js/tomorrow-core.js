@@ -915,6 +915,7 @@
     if(name === "today"){ mainChainOnOpen("page-today", "page-today"); }
     /* 先用已取到的缓存渲染，再拉新；避免「数据已在内存、页面还是初始空状态」的一瞬假空 */
     if(name === "tasks"){ renderTasks(); mainChainOnOpen("page-tasks", "page-tasks"); }
+    if(name === "mine" && typeof window.__tmRenderHabitGoals === "function"){ window.__tmRenderHabitGoals("mine"); }
     if(name === "memory"){ renderFacts(); renderTaboos(); mainChainOnOpen("page-memory", "page-memory"); /* 候选列表每次进页都刷新：加载期失败/新候选到达都能补上 */ document.dispatchEvent(new Event("tomorrow:memory-candidates-changed")); }
     if(name !== "tasks"){
       detailActions.classList.remove("show");
