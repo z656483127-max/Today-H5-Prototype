@@ -1,4 +1,5 @@
-import Planner from './Planner';
+import dynamic from 'next/dynamic';
+const Planner = dynamic(() => import('./Planner'), { loading: () => <p role="status">加载计划…</p> });
 import { Card } from '@/components/tomorrow/design';
 import { useResource } from './api';
 import { Empty, Result } from './Shared';
@@ -24,7 +25,7 @@ export default function Today() {
         </Card>) : <Empty>最近没有待办。</Empty>;
       }}</Result>
       <Planner/>
-      <a href="/tomorrow.html?tab=today">查看完整日程、习惯与目标 →</a>
+      <a href="/tomorrow.html?tab=today">在经典版查看计划 →</a>
     </section>
   </div>;
 }
