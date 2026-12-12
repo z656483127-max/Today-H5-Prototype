@@ -76,6 +76,13 @@ test('E2E-④ 注入省略必须如实上报（indexOmitted）', () => {
 });
 
 // ⑤ 吞错可观测：写失败要留事件（不能静默）
+test('E2E-⎔ saveAs 返回 ok:false 也必须留失败事件（假写入可观测）', async () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const src = fs.readFileSync(path.resolve(here, 'chat', 'admission.js'), 'utf8');
+  assert.ok(/saved\.ok === false/.test(src), 'saveAs 返回 ok:false 必须判失败（fail-closed）');
+  assert.ok(/saveAs_not_ok|saved\.code/.test(src), '失败原因必须进事件');
+});
+
 test('E2E-⑤ 侧聊写失败必须留事件（不静默吞错）', async () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const src = fs.readFileSync(path.resolve(here, 'chat', 'admission.js'), 'utf8');

@@ -336,7 +336,7 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
       try { console.warn('[chat] memory.side_skip:', JSON.stringify({ conversationId, reason: 'semantic_gate', text: String(sideText).slice(0, 60) })); } catch (_) { /* logging 失败不影响 */ }
     } else {
       try {
-        createMemoryStore().saveAs('chat', actor, {
+        const saved = createMemoryStore().saveAs('chat', actor, {
           text: sideText,
           scope: 'global',
           certainty: 'stated',
@@ -344,6 +344,10 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
           source: 'side:' + conversationId,
           provenance: 'user_statement',
         });
+        // fail-closed：saveAs 可能返回 {ok:false} 而不抛异常（权限拒绝/存储降级）——必须可观测，不能假写入
+        if (!saved || saved.ok === false) {
+          try { console.warn('[chat] memory.side_write_failed:', JSON.stringify({ conversationId, reason: String((saved && (saved.code || saved.reasonCode)) || 'saveAs_not_ok').slice(0, 120) })); } catch (_) { /* logging 失败不影响 */ }
+        }
       } catch (e) {
         // 可观测：写失败留事件（不静默吞错）
         try { console.warn('[chat] memory.side_write_failed:', JSON.stringify({ conversationId, reason: String(e && e.message || e).slice(0, 120) })); } catch (_) { /* logging 失败不影响 */ }
