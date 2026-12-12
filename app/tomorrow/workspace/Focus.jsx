@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { Button, Card, Tabs } from '@/components/tomorrow/design';
+import { api, useResource } from './api';
+import { Empty, Result } from './Shared';
+
+const labels = { rating: '评价', dismiss: '忽略', not_interested: '不感兴趣' };
+const decisions = { give_now: '现在关注', give_brief: '简报', later: '稍后', skip: '暂不推送' };
+
+function Feedback({ item, reasons }) {
+  const [rows, setRows] = useState(item.feedbackItems || []);
+  const [reasonCode, choose] = useState('');
+  const [busy, lock] = useState(false);
+  const [message, notify] = useState('');
+  async function change(kind, id) {
+    if (busy) return;
+    lock(true);
+    notify('');
+    try {
+      if (id) {
+        const result = await api('feedback', 'DELETE', { id });
+        if (!result.removed) throw Error('未确认撤回，请刷新核对。');
+        setRows(rows.filter(row => row.id !== id));
+        notify('已撤回反馈');
+      } else {
+        const extra = kind === 'rating' ? { rating: 'up' } : { reasonCode: reasonCode || undefined };
+        const { feedback } = await api('feedback', 'POST', { taskId: item.id, kind, ...extra });
+        if (!feedback?.feedbackId) throw Error('未收到反馈编号，请刷新核对。');
+        setRows([...rows, { kind, id: feedback.feedbackId, reasonLabel: reasons[extra.reasonCode] }]);
+        choose('');
+        notify('已记录反馈');
+      }
+    } catch (err) { notify(err.message); }
+    finally { lock(false); }
+  }
+  const has = kind => rows.some(row => row.kind === kind);
+  return <div className="tm-stack">
+    {rows.filter(row => row.id && Object.hasOwn(labels, row.kind)).map(row =>
+      <div className="tm-actions" key={row.id}>
+        <Button tone="quiet" disabled={busy} onClick={() => change(row.kind, row.id)}>撤回{labels[row.kind]}</Button>
+        {row.reasonLabel && <span>{row.reasonLabel}</span>}
+      </div>)}
+    {!has('rating') && <Button disabled={busy} tone="quiet" onClick={() => change('rating')}>有用</Button>}
+    {(!has('dismiss') || !has('not_interested')) && <>
+      {!!Object.keys(reasons).length && <select aria-label="忽略或不感兴趣的原因（可选）" value={reasonCode}
+        disabled={busy} onChange={event => choose(event.target.value)}>
+        <option value="">反馈原因（可选）</option>
+        {Object.entries(reasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>}
+      <div className="tm-actions">{['dismiss', 'not_interested'].map(kind => !has(kind) &&
+        <Button key={kind} disabled={busy} tone="quiet" onClick={() => change(kind)}>{labels[kind]}</Button>)}</div>
+    </>}
+    {message && <p role="status">{message}</p>}
+  </div>;
+}
+
+function FeedCard({ item, reasons }) {
+  const { brief = {}, card } = item;
+  const source = brief.source || card?.elements?.sources;
+  const texts = [item.reason, ...(brief.evidence || []), source?.text].filter(s => typeof s === 'string' && s.trim());
+  return <Card>
+    <p className="subtle">{item.suppressed ? '已减少推送' : decisions[item.decision]} {item.calendarLabel}</p>
+    <h3>{item.title || card?.elements?.title || '今日动态'}</h3>
+    <p>{brief.conclusion || card?.elements?.conclusion || item.summary}</p>
+    {texts.length > 0 && <details><summary>查看依据</summary>
+      {[...new Set(texts)].map((text, i) => <p key={i}>{text}</p>)}
+    </details>}
+    {brief.uncertainties?.filter(s => typeof s === 'string').map((s, i) => <p key={i}>待确认 · {s}</p>)}
+    {/^https?:\/\//i.test(source?.url) && <a href={source.url} rel="noreferrer" target="_blank">阅读原文 ↗</a>}
+    {item.id && <details>
+      <summary>反馈与撤回</summary>
+      <Feedback item={item} reasons={reasons}/>
+    </details>}
+  </Card>;
+}
+
+function Feed() {
+  const resource = useResource('feed?view=today');
+  const [now, filter] = useState(false);
+  return <>
+    <div className="tm-actions">
+      <Button tone="quiet" aria-pressed={now} onClick={() => filter(!now)}>{now ? '显示全部' : '只看当前推荐'}</Button>
+      <Button tone="quiet" onClick={resource.reload}>刷新信息流</Button>
+    </div>
+    <Result resource={resource}>{({ items, cardFeedbackReasons = {} }) => {
+      const eligible = item => !item.suppressed && ['give_now', 'give_brief'].includes(item.decision);
+      return <>
+        {!items.some(item => !now || eligible(item)) && <Empty>暂时没有新动态。</Empty>}
+        {items.map((item, i) => <div key={item.id || i} hidden={now && !eligible(item)}>
+          <FeedCard item={item} reasons={cardFeedbackReasons}/>
+        </div>)}
+      </>;
+    }}</Result>
+  </>;
+}
+
+function Board() {
+  const resource = useResource('insight-board');
+  const [busy, lock] = useState(false);
+  const [error, fail] = useState('');
+  async function respond(recordId, outcome) {
+    if (busy || (outcome === '不是' && !window.confirm('确认这条洞察不符合你的情况？确认后将永久归档。'))) return;
+    lock(true);
+    fail('');
+    try {
+      await api('insight-board', 'POST', { recordId, outcome });
+      resource.reload();
+    } catch (err) { fail(err.message); }
+    finally { lock(false); }
+  }
+  return <>
+    {error && <p role="alert">{error}</p>}
+    <Result resource={resource}>{({ grid, outcomes }) => {
+      const records = grid.flatMap(cell => cell.records).filter(row => row.outcome !== '不是');
+      return records.length ? records.map(row => <Card key={row.id}>
+        <h3>{row.type} · {row.layer}</h3>
+        <p>{row.content}</p>
+        {row.sourceQuote && <details><summary>查看原话</summary><p>{row.sourceQuote}</p></details>}
+        <p className="subtle">{row.outcome ? '已回应 · ' + row.outcome : '尚未回应'}</p>
+        <div className="tm-actions">{outcomes.map(value =>
+          <Button key={value} tone={row.outcome === value ? 'primary' : 'quiet'} aria-pressed={row.outcome === value}
+            disabled={busy || !row.id || row.outcome === value} onClick={() => respond(row.id, value)}>{value}</Button>)}</div>
+      </Card>) : <Empty>暂无洞察记录。</Empty>;
+    }}</Result>
+  </>;
+}
+
+export default function Focus() {
+  const [view, select] = useState('feed');
+  return <Tabs label="今日关注" value={view} onChange={select} items={[
+    { key: 'feed', name: '信息流', content: <Feed/> },
+    { key: 'board', name: '洞察板', content: <Board/> },
+  ]}/>;
+}

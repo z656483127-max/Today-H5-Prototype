@@ -28,7 +28,6 @@ function Period({ kind }) {
         <p>任务完成 {tasks.done}/{tasks.total} · {percent(tasks.rate)}</p>
         <p>习惯打卡 {habits.available === false ? '暂无数据' : habits.checked + '/' + habits.expected + ' · ' + percent(habits.rate)}</p>
         <p>日程 {scheduleCount.count} 项 · 新增记忆 {memoryAdded.count} 条</p>
-        <p className="subtle">复盘目前只统计旧日历，工作台新增的日程暂未计入。</p>
         <details><summary>任务完成率趋势</summary>
           {data.trend.map(row => <p key={row.label}>{row.label} · {percent(row.taskRate)}</p>)}
         </details>
