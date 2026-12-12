@@ -403,6 +403,7 @@
     "server/tomorrow/memory-auto-commit.test.mjs",
     "server/tomorrow/memory-changelog.test.mjs",
     "server/tomorrow/memory-changes.test.mjs",
+    "server/tomorrow/memory-e2e.test.mjs",
     "server/tomorrow/memory-file-parse.test.mjs",
     "server/tomorrow/memory-files.test.mjs",
     "server/tomorrow/memory-forget-raw.test.mjs",

@@ -1693,6 +1693,13 @@
     "evidence": "const MAX_FACTS = 8;"
   },
   {
+    "file": "server/tomorrow/memory/sideSemanticGate.js",
+    "layer": "shared-contract",
+    "responsibility": "侧聊写入语义闸：只放行用户陈述的事实/结论，拦问句与错误回复（纯函数、零 IO，被 L4 admission 调用）",
+    "evidenceLine": 34,
+    "evidence": "export function sideSemanticGate(text) {"
+  },
+  {
     "file": "server/tomorrow/memory/slots.js",
     "layer": "shared-contract",
     "responsibility": "// 记忆槽位（cc 2026-12-06）【shared-contract，纯函数零依赖】——同一件\"关于我\"的事只该有一个当前值。",

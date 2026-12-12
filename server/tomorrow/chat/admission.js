@@ -5,6 +5,7 @@ import { candidatePipelineEnabled } from '../candidatePipeline.js';
 // L3 模块经判定层入口（L2）取得模型调用能力——modelAccess 契约：读取模型经本模块，不得直连 L1 lib/llm。
 import { complete } from '../judge/modelAccess.js';
 import { createMemoryStore } from '../memory.js';
+import { sideSemanticGate } from '../memory/sideSemanticGate.js';
 import { mergeCandidates } from '../memory/mergeCandidates.js';
 import { replaceableFacts, mightRestate, outdatedPrompt, parseOutdated, outdatedMaxOf } from '../memory/outdated.js';
 import { needsGloss, glossPrompt, parseGloss } from '../memory/gloss.js';
@@ -326,18 +327,28 @@ export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, 
   // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
   // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。
   if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main') {
-    try {
-      const sideText = String(text || '').trim().slice(0, 120)
-        + (assistantText ? ' → ' + String(assistantText).trim().slice(0, 160) : '');
-      createMemoryStore().saveAs('chat', actor, {
-        text: sideText,
-        scope: 'global',
-        certainty: 'stated',
-        type: 'fact',
-        source: 'side:' + conversationId,
-        provenance: 'user_statement',
-      });
-    } catch (_) { /* 侧聊摘要写失败不影响主链路 */ }
+    const sideText = String(text || '').trim().slice(0, 120)
+      + (assistantText ? ' → ' + String(assistantText).trim().slice(0, 160) : '');
+    // 2026-12-12 语义闸（A 方案）：侧聊只沉淀"用户陈述的事实/结论"。
+    // 问句、助手"没听你提过/没有记录"类错误回复一律跳过——否则注入后模型看到"问句"更困惑。
+    if (!sideSemanticGate(sideText)) {
+      // 可观测：跳过原因能回溯（cc 式：静默 = 永远不知道坏了）
+      try { console.warn('[chat] memory.side_skip:', JSON.stringify({ conversationId, reason: 'semantic_gate', text: String(sideText).slice(0, 60) })); } catch (_) { /* logging 失败不影响 */ }
+    } else {
+      try {
+        createMemoryStore().saveAs('chat', actor, {
+          text: sideText,
+          scope: 'global',
+          certainty: 'stated',
+          type: 'fact',
+          source: 'side:' + conversationId,
+          provenance: 'user_statement',
+        });
+      } catch (e) {
+        // 可观测：写失败留事件（不静默吞错）
+        try { console.warn('[chat] memory.side_write_failed:', JSON.stringify({ conversationId, reason: String(e && e.message || e).slice(0, 120) })); } catch (_) { /* logging 失败不影响 */ }
+      }
+    }
   }
   if (!replay) {
     const at = Date.parse(observedAt || '') || Date.now();
