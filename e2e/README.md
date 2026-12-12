@@ -12,4 +12,10 @@
 - npx tsc --noEmit 检查流解析和监控类型
 - npm run build 输出工作台首载 JS，比较 /tomorrow/workspace 的 First Load JS 列
 
-新版的对话区只保留本次工作台打开期间的消息，语音、任务改期、TCK、夜间流程和管理工具沿用经典版。监控只在浏览器会话中记录 tm.metric.load（挂载时刻）、lcp、input（首输入延迟）和 failure（错误次数），单位为毫秒或次数。可订阅 window 的 tomorrow:metric 事件读取 detail.type 和 detail.value，不发送账号、对话内容和异常栈。无远程告警接收端。
+新版对话通过「历史消息」按需读取当前会话，每页 20 条。全双工语音、任务改期、TCK、夜间流程和管理工具沿用经典版。监控只在浏览器会话中记录 tm.metric.load（挂载时刻）、lcp、input（首输入延迟）和 failure（错误次数），单位为毫秒或次数。可订阅 window 的 tomorrow:metric 事件读取 detail.type 和 detail.value，不发送账号、对话内容和异常栈。无远程告警接收端。
+
+## 生成配额与历史消息
+
+可在 local.json 顶层增加 "generation": {"account":"独立生成验收账号","password":"测试密码"}。仅 PPT 和聊天修订文档使用该账号，未配置时沿用默认账号。请使用隔离数据。配额耗尽仍判失败，不清零计数。日常前端回归可运行 npm run e2e -- history.spec quality.spec voice.spec workspace.spec system.spec，避开真实模型生成。完整验收仍运行 npm run e2e。
+
+历史窗口沿用经典版的 GET /api/tomorrow/messages，使用 conversationId、limit 和 nextCursor 返回的游标。接口不可用可重试或关闭，历史文本不写入本地存储。

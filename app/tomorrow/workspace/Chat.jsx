@@ -1,3 +1,4 @@
+import History from './History';
 import { useDictation } from './useDictation';
 import { useReader } from './useReader';
 import { useEffect, useRef, useState } from 'react';
@@ -13,6 +14,7 @@ function Answer({ text }) {
 }
 
 export default function Chat({ visible, voice }) {
+  const [browsing, browse] = useState(false);
   const remote = useResource('conversations');
   const [created, set] = useState([]);
   const threads = [{ id: 'main', title: '主对话' }, ...created,
@@ -89,8 +91,10 @@ export default function Chat({ visible, voice }) {
         {threads.map(t => <option value={t.id} key={t.id}>{t.title}</option>)}
       </select>
       <Button disabled={busy || listening || !!draft} tone="quiet" onClick={create}>新旁聊</Button>
+      <Button tone="quiet" disabled={busy || listening} onClick={() => { reader.stop(); browse(true); }}>历史消息</Button>
     </div>
-    <p className="subtle">仅显示本次打开工作台后的消息。历史消息请使用经典版。</p>
+    {visible && browsing && <History key={id} conversation={id} Answer={Answer}
+      turns={Object.hasOwn(history, id) ? history[id] : []} close={() => browse(false)}/>}
     <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
       {voice?.tts === true && turn.done && <Button disabled={listening} tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>

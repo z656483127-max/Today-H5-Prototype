@@ -9,8 +9,10 @@ async function api(page, path, method = 'GET', data) {
   return response.json();
 }
 
-test.beforeEach(async ({ page }) => {
-  const { account, password } = require('./local.json');
+test.beforeEach(async ({ page }, testInfo) => {
+  const local = require('./local.json');
+  const generates = testInfo.tags.includes('@generation');
+  const { account, password } = generates && local.generation ? local.generation : local;
   await page.goto('/tomorrow.html');
   await expect(page).toHaveURL(/\/(user-login\.html|login)(\?|$)/);
   await page.fill('#accountInput', account);
@@ -34,6 +36,13 @@ async function chat(page, text, side = false) {
   expect(conversationId).toBeTruthy();
   expect(conversationId === 'main').toBe(!side);
   const stream = await response.text();
+  for (const frame of stream.split(/\r?\n\r?\n/)) {
+    if (!/^event: *tool\.result\s*$/m.test(frame)) continue;
+    const result = JSON.parse(frame.match(/^data: *(.*)$/m)[1]);
+    if (result.ok === false && /用到上限|配额耗尽/.test(result.preview)) {
+      throw Error('生成工具已达当日配额，请检查独立验收账号 generation 的额度。');
+    }
+  }
   expect(stream).toMatch(/^event: *message\.delta\s*$/m);
   const completed = stream.split(/\r?\n\r?\n/).find(frame => /^event: *turn\.completed\s*$/m.test(frame));
   expect(completed).toBeTruthy();
@@ -61,7 +70,7 @@ test('拆解步骤，不创建任务', async ({ page }) => {
   expect(await tasks()).toEqual(before);
 });
 
-test('三页 PPT 生成下载卡', async ({ page }) => {
+test('三页 PPT 生成下载卡', { tag: '@generation' }, async ({ page }) => {
   const { reply, stream } = await chat(page, '做一份三页产品评审 PPT');
   expect(stream).toMatch(/^event: *tool\.result\s*$/m);
   const link = reply.locator('a[href^="/api/generate/v1/artifacts/"]').first();
@@ -72,7 +81,7 @@ test('三页 PPT 生成下载卡', async ({ page }) => {
   expect((await file.body()).subarray(0, 4).toString('hex')).toBe('504b0304');
 });
 
-test('聊天改正文在原文档追加 v2', async ({ page }) => {
+test('聊天改正文在原文档追加 v2', { tag: '@generation' }, async ({ page }) => {
   const title = '评审草案' + Date.now();
   const { doc } = await api(page, docs, 'POST', { title, format: 'docx', markdown: '# 产品评审\n本周准备材料。' });
   expect(doc.docId).toBeTruthy();
