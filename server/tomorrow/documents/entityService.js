@@ -105,6 +105,13 @@ export function restoreVersion({ owner, docId, version, body } = {}) {
   return { ok: true, doc: saved.doc, version: saved.version, restoredFrom: v.version.version };
 }
 
+/** 读某版本（L5 不直连 L3：统一经 service）。 */
+export function getDocumentVersion({ owner, docId, version } = {}) {
+  if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
+  const r = getVersion({ owner, docId, version });
+  return r.ok ? r : { ...r, status: r.code === 'doc.gone' ? 410 : 404 };
+}
+
 /** 列表（默认 active）。 */
 export function listDocuments({ owner, status = 'active' } = {}) {
   if (!owner) return fail('doc.owner_required', '缺少 owner', 401);
