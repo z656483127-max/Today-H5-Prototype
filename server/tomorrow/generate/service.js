@@ -54,7 +54,8 @@ export function chatArtifactEnv(env = process.env) {
 export const artifactRoot = ({root,env=process.env}={}) => path.resolve(root ?? (env.GENERATE_ARTIFACTS_DIR || path.join(env.STORE_DATA_DIR || path.join(process.cwd(),'data'),'artifacts')));
 export const legacyArtifactRoot = () => path.resolve(process.cwd(),'server/tomorrow/generate/artifacts');
 const root=artifactRoot;
-const ownerKey=owner=>Buffer.from(owner).toString('base64url');
+// 2026-12-12 D1 文档实体化：导出 ownerKey 供迁移脚本按 owner 维度读 artifact（不自己拼路径）
+export const ownerKey=owner=>Buffer.from(owner).toString('base64url');
 export function readArtifact(owner,hash,options={}){
  try{if(typeof owner!=='string'||!owner||!validHash(hash))return fail('not found','generate.not_found');let dir=path.join(root(options),ownerKey(owner),hash);if(!Object.hasOwn(options,'root')&&!fs.existsSync(dir))dir=path.join(legacyArtifactRoot(),ownerKey(owner),hash);const meta=JSON.parse(fs.readFileSync(path.join(dir,'meta.json'),'utf8'));const bytes=fs.readFileSync(path.join(dir,'payload'));
  if(meta.owner!==owner||!meta.source||typeof meta.source!=='string'||!Object.hasOwn(TEMPLATES,meta.kind)&&meta.kind!=='unknown'||typeof meta.createdAt!=='string'||!Number.isFinite(Date.parse(meta.createdAt))||!(meta.turnId===null||typeof meta.turnId==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(meta.turnId))||meta.hash!==hash||typeof meta.filename!=='string'||/[\\/\x00-\x1f"<>]/.test(meta.filename)||typeof meta.mime!=='string'||/[\r\n]/.test(meta.mime)||contentHash(bytes)!==hash||bytes.length!==meta.bytes)return fail('artifact corrupt','generate.corrupt');return {ok:true,meta,buffer:bytes,artifact:{hash,...artifactLinks(meta)}};}catch{return fail('not found','generate.not_found');}

@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 60,
-    "observedEmpty": 39,
+    "tables": 63,
+    "observedEmpty": 42,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 23
+    "wired_empty": 26
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -661,6 +661,49 @@
       "status": "in_use",
       "jsonAuthority": null,
       "note": "全局日状态（事件自动更新，读模型消费）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_document_migration",
+      "migrations": [
+        "056_document_entity.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "scripts/ops/migrate-doc-entity.mjs",
+        "server/tomorrow/documents/entityMigration.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "D1 文档实体化：旧 artifact→文档版本的迁移映射（owner_key+artifact_hash 幂等键）",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_document_versions",
+      "migrations": [
+        "056_document_entity.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/documents/entityStore.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "D1 文档实体化：版本快照表（artifact_hash 指向内容寻址产物）；恢复=append-only 新版本",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_documents",
+      "migrations": [
+        "056_document_entity.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/documents/entityStore.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "D1 文档实体化：文档身份表（标题/格式/当前版本/状态）；开关 TOMORROW_DOC_ENTITY，上线前为空",
       "recommendation": "keep"
     },
     {

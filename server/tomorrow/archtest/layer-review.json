@@ -1231,6 +1231,13 @@
     "evidence": "export function planRelay(item, { now = Date.now(), form = null } = {}) {"
   },
   {
+    "file": "server/tomorrow/documents/entityMigration.js",
+    "layer": 4,
+    "responsibility": "D1 文档实体化迁移编排：扫旧 artifact、按(owner,title,format)归并、幂等写 056 三表、对账",
+    "evidenceLine": 12,
+    "evidence": "import fs from 'node:fs';"
+  },
+  {
     "file": "server/tomorrow/documents/htmlVisual.js",
     "layer": 4,
     "responsibility": "// 可视化 H5 生成器：把模型给出的标题 + Markdown 转成「像正式产品一样」的可视化页面 // 用户视角：在对话里说「帮我做个可视化页面 / 做个图表报告」，模型调 generate_visual_page → // 这里生成零依赖 HTML（内联样式，深浅色自适应、入场动画）→ 写 public/downloads/ → 返回链接。",

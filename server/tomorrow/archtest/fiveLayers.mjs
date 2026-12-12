@@ -441,6 +441,9 @@ additions.set('server/tomorrow/application/projects.js', 4);
 additions.set('server/tomorrow/application/taskBoard.js', 4);
 // 2026-12-12 记忆链路（阶段 0/A 方案）：侧聊写入语义闸——纯函数零 IO，被 L4 application/admission 调用 → shared-contract。
 additions.set('server/tomorrow/memory/sideSemanticGate.js', 'shared-contract');
+// 2026-12-12 D1 文档实体化：entityMigration 只编排迁移（读 artifact + 写 056 三表）→ L4 application；
+// entityStore 直接落 SQLite（server/store 同层）→ L3；entityContract 纯契约 → shared-contract；entityService 编排 → L4。
+additions.set('server/tomorrow/documents/entityMigration.js', 4);
 additions.set('app/api/tomorrow/projects/route.js', 5);
 additions.set('app/api/tomorrow/projects/[projectId]/route.js', 5);
 additions.set('app/api/tomorrow/tasks/board/route.js', 5);
