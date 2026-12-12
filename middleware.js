@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 // M5-1 结构化日志 + request id
 // M5-3 单操作者密钥鉴权：设置环境变量 OPERATOR_KEY 后启用（默认关闭，便于本地开发）
-const PUBLIC_PATHS = ['/api/health'];
+const PUBLIC_PATHS = ['/api/health', '/flow-map.html'];
 // P0: /tomorrow.html stays on the baseline rewrite to the authenticated entry.
 // A dedicated app/tomorrow.html route was tried and reverted: Next.js
 // refuses a public file and a page file on the same path ("conflicting
@@ -18,7 +18,7 @@ const MUSE_PATHS = new Set(['/tomorrow.html', '/collect-sources.html', '/collect
 // /share/* is the public read-only share page (app/share/[token]); it is
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
-const PROTECTION_PUBLIC_PATHS = new Set(['/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
+const PROTECTION_PUBLIC_PATHS = new Set(['/flow-map.html', '/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
 // 2026-12-04 接缝②：/downloads/ 免登录豁免已移除。聊天产物（可视化页/文档）统一改走
 // owner 会话鉴权的受控产物层 /api/generate/v1/artifacts/<hash>，不再写 public/downloads 公开路径；
 // 私人下载必须登录且仅限本人，与显式分享（/share/）分开。/share/* 保持公开（公开只读分享页）。

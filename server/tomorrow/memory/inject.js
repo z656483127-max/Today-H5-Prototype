@@ -150,7 +150,7 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
   // 2026-12-12 侧聊→主对话（加性，开关关完全不变；cc 式：不声明 writer 的旧调用方行为一字不改）
   if (sideMemory && Array.isArray(sideSummaries) && sideSummaries.length) {
     const others = sideSummaries
-      .filter((f) => f && f.type === 'summary' && typeof f.source === 'string'
+      .filter((f) => f && typeof f.source === 'string'
         && f.source.startsWith('side:') && f.source !== 'side:' + currentConversationId)
       .slice(0, 3);
     if (others.length) {
@@ -158,7 +158,8 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
     }
   }
 
-  return { head: out.join('\n'), timeLine: '当前时间：' + clip(nowText, 80), stats };
+  const headOut = out.join('\n');
+  return { head: headOut, timeLine: '当前时间：' + clip(nowText, 80), stats };
 }
 
 // 解析被检索事件 text（G4 消费侧）：'检索命中：a,b' → ['a','b']；非该格式 → []

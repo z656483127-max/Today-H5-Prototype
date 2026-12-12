@@ -92,11 +92,11 @@ export function beginChat(input, toolContext = null) {
   };
 }
 
-async function admitMemory(turn, signal, emit) {
+async function admitMemory(turn, signal, emit, assistantText = '') {
   if (turn.noMemory) return; // 「这次聊天不记」：不抽取、不直写、不进候选
   const { actor, text, conversationId, turnId, user, replay } = turn;
   // 对话附件那一行「〔附件：…〕」不进自动记忆（文件要记走「读进记忆」）
-  const pending = storeCompletedTurnMemory({ actor, text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal });
+  const pending = storeCompletedTurnMemory({ actor, text: String(text || '').replace(/\n?〔附件：[^〔〕\n]{1,120}〕/g, '').trim() || text, conversationId, turnId, observedAt: user.ts, replay, signal, assistantText });
   if (pending) {
     // 直写等回执的这几秒不占着本对话（回复已落盘）：他马上发下一句不会撞 409「该轮正在生成」（交叉验证抓到）
     if (autoCommitEnabled()) { try { turn.release(); } catch { /* 收尾时还会再放一次 */ } }
@@ -170,7 +170,7 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
       emit('turn.completed', { turnId, messageId: replay.id, model, chars: replay.text.length, tools: [], replayed: true });
       completed = true;
       emitEmotion(turn, signal, emit);
-      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit, replay.text || '');
       return;
     }
 
@@ -217,7 +217,7 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
       if (promised) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: [promised] }); } catch {} }
     }
     emitEmotion(turn, signal, emit);
-      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit);
+      if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit, text);
   } catch (error) {
     if (signal.aborted) return cancelled();
     // 超时（含流式读取阶段）不是取消：显式 provider_timeout + 可重试，别落成不可读的 upstream_error。

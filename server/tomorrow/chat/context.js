@@ -281,7 +281,6 @@ export function delegateStatement(text) {
 // 2026-12-12：从记忆里取"侧聊摘要"（type=summary, source=side:<id>），给主对话注入用
 function sideSummariesOf(facts) {
   return (Array.isArray(facts) ? facts : []).filter((f) => f
-    && f.type === 'summary'
     && typeof f.source === 'string'
     && f.source.startsWith('side:'));
 }

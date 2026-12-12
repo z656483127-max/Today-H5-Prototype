@@ -128,21 +128,6 @@ async function admitChatMemory({ text, actor, conversationId, turnId, observedAt
       return { ok: true, added: 0, candidateAdmissions: [], ...metadata };
     }
     const saved = addPending(actor, fresh, { originText: text, originId: JSON.stringify([conversationId, turnId]), observedAt });
-
-  // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
-  // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
-  if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main') {
-    try {
-      createMemoryStore().saveAs('chat', actor, {
-        text: String(text || '').trim().slice(0, 200),
-        scope: 'global',
-        certainty: 'stated',
-        type: 'fact',
-        source: 'side:' + conversationId,
-        provenance: 'user_statement',
-      });
-    } catch (_) { /* 侧聊摘要写失败不影响主链路 */ }
-  }
     // 关系自动抽取（P1 修复 2026-12-03：此前只在手动 POST /extract 触发，对话链路没接）：
     // 对话里出现「我爸/王总/客户」→ 落关系图；失败不影响记忆候选。
     let relationAdds = 0;
@@ -336,7 +321,24 @@ function reconcileInBackground(args) {
 }
 
 // Candidate admissions carry a stable origin and may be retried after replay.
-export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay }) {
+export function storeCompletedTurnMemory({ actor, text, conversationId, turnId, observedAt, signal, replay, assistantText = '' }) {
+  // 2026-12-12 侧聊→主对话（加性：开关关完全不变）：侧聊里用户说的话写一条带 source=side:<id> 的记忆，
+  // 主对话注入按 source 过滤后带出来（见 memory/inject.js 的 sideSummaries 段）。
+  // 放在函数最前面：候选管线（admitChatMemory）与 legacy 分支都要覆盖，且不受「是否事实」提前 return 影响。
+  if (process.env.TOMORROW_SIDE_MEMORY === '1' && conversationId && conversationId !== 'main') {
+    try {
+      const sideText = String(text || '').trim().slice(0, 120)
+        + (assistantText ? ' → ' + String(assistantText).trim().slice(0, 160) : '');
+      createMemoryStore().saveAs('chat', actor, {
+        text: sideText,
+        scope: 'global',
+        certainty: 'stated',
+        type: 'fact',
+        source: 'side:' + conversationId,
+        provenance: 'user_statement',
+      });
+    } catch (_) { /* 侧聊摘要写失败不影响主链路 */ }
+  }
   if (!replay) {
     const at = Date.parse(observedAt || '') || Date.now();
     if (process.env.TOMORROW_MEMORY_POSTTURN_MERGED === '0') {
