@@ -38,3 +38,7 @@ data/
 *.bak
 
 probe-*.mjs
+
+/e2e/local.json
+/test-results/
+/playwright-report/

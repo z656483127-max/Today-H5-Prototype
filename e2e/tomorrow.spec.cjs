@@ -1,0 +1,95 @@
+const { test, expect } = require('@playwright/test');
+
+const docs = '/api/tomorrow/documents/entity';
+async function api(page, path, method = 'GET', data) {
+  const response = await page.request.fetch(new URL(path, page.url()).href, {
+    method, data, headers: { 'X-Requested-With': 'fetch', Origin: new URL(page.url()).origin },
+  });
+  expect(response.ok(), path + ' HTTP ' + response.status()).toBeTruthy();
+  return response.json();
+}
+
+test.beforeEach(async ({ page }) => {
+  const { account, password } = require('./local.json');
+  await page.goto('/tomorrow.html');
+  await expect(page).toHaveURL(/\/(user-login\.html|login)(\?|$)/);
+  await page.fill('#accountInput', account);
+  await page.fill('#passwordInput', password);
+  await page.click('#loginPwdBtn');
+  await expect(page).toHaveURL(/\/tomorrow\.html([?#]|$)/);
+  await expect(page.locator('#page-chat')).toBeVisible();
+  await page.waitForLoadState('load');
+  if (await page.locator('#obSkipAll').isVisible()) await page.click('#obSkipAll');
+});
+
+async function chat(page, text, side = false) {
+  await page.fill('#composerInput', text);
+  const pending = page.waitForResponse(r =>
+    new URL(r.url()).pathname === '/api/chat' && r.request().method() === 'POST'
+    && r.request().postDataJSON().text === text, { timeout: 90000 });
+  await page.click('#sendBtn');
+  const response = await pending;
+  expect(response.status()).toBe(200);
+  const { conversationId, turnId } = response.request().postDataJSON();
+  expect(conversationId).toBeTruthy();
+  expect(conversationId === 'main').toBe(!side);
+  const stream = await response.text();
+  expect(stream).toMatch(/^event: *message\.delta\s*$/m);
+  const completed = stream.split(/\r?\n\r?\n/).find(frame => /^event: *turn\.completed\s*$/m.test(frame));
+  expect(completed).toBeTruthy();
+  expect(JSON.parse(completed.match(/^data: *(.*)$/m)[1]).turnId).toBe(turnId);
+  const user = page.locator('#chatBody .msg.user').filter({ hasText: text }).last();
+  await expect(user).toBeVisible();
+  const reply = user.locator('xpath=following-sibling::*[contains(concat(" ",normalize-space(@class)," ")," msg ")][1]');
+  await expect(reply.locator('.bubble')).toBeVisible();
+  return { reply, stream };
+}
+
+test('登录后进入明天', async ({ page }) => {
+  await page.click('button[data-tab="today"]');
+  await expect(page.locator('#page-today')).toBeVisible();
+});
+
+test('拆解步骤，不创建任务', async ({ page }) => {
+  const tasks = async () => (await api(page, '/api/tomorrow/tasks?limit=50')).items.map(t => t.id ?? t.taskId).sort();
+  const before = await tasks();
+  const { reply } = await chat(page, "帮我把'准备下周产品评审'拆成待办步骤");
+  await expect(reply).toContainText(/评审|产品/);
+  await expect(reply).toContainText(/(?:1[.、)）]|第一|①|[-•] ).*(?:2[.、)）]|第二|②|[-•] )/s);
+  expect(await tasks()).toEqual(before);
+});
+
+test('三页 PPT 生成下载卡', async ({ page }) => {
+  const { reply, stream } = await chat(page, '做一份三页产品评审 PPT');
+  expect(stream).toMatch(/^event: *tool\.result\s*$/m);
+  const link = reply.locator('a[href^="/api/generate/v1/artifacts/"]').first();
+  await expect(link).toBeVisible();
+  await expect(reply).toContainText(/\.pptx/i);
+  const file = await page.request.get(new URL(await link.getAttribute('href'), page.url()).href);
+  expect(file.status()).toBe(200);
+  expect((await file.body()).subarray(0, 4).toString('hex')).toBe('504b0304');
+});
+
+test('聊天改正文在原文档追加 v2', async ({ page }) => {
+  const title = '评审草案' + Date.now();
+  const { doc } = await api(page, docs, 'POST', { title, format: 'docx', markdown: '# 产品评审\n本周准备材料。' });
+  expect(doc.docId).toBeTruthy();
+  const path = docs + '/' + encodeURIComponent(doc.docId);
+  try {
+    expect(doc.currentVersion).toBe(1);
+    await chat(page, '请给我生成文档《' + title + '》的修订版，改一下正文，把本周改为下周，沿用原文档 docId=' + doc.docId);
+    await expect.poll(async () => (await api(page, path)).doc).toMatchObject({ docId: doc.docId, currentVersion: 2 });
+  } finally {
+    await api(page, path, 'DELETE');
+  }
+});
+
+test('主聊能回忆旁聊的提案内容', async ({ page }) => {
+  await page.click('#drawerBtn');
+  await page.click('#drNewSide');
+  await chat(page, '客户提案三块：报价/案例/交付周期', true);
+  await page.click('#drawerBtn');
+  await page.click('#drConvMain .conv-item');
+  const { reply } = await chat(page, '提案准备怎样');
+  for (const part of ['报价', '案例', '交付周期']) await expect(reply).toContainText(part);
+});

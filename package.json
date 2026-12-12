@@ -13,7 +13,8 @@
     "db:backup": "node scripts/backup-db.mjs",
     "db:restore": "node scripts/restore-db.mjs",
     "test:p5": "node scripts/run-p5.cjs",
-    "test:tck": "node --test server/tck/actions.test.mjs"
+    "test:tck": "node --test server/tck/actions.test.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@tailwindcss/node": "4.3.5",
@@ -588,5 +589,8 @@
     "server/tomorrow/worker-heartbeat.test.mjs",
     "server/tomorrow/write-limit.test.mjs",
     "server/tomorrow/x9Store.test.mjs"
-  ]
+  ],
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
 }
