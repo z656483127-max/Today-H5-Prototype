@@ -9,13 +9,13 @@
     "auditBaseline": "infoflow-归属存储 §B1：48 表 / 26 张 0 行（本仓 46 个迁移文件 / 47 张表；线上计数含 sqlite_sequence 等内部对象，差 1 见文档口径说明）"
   },
   "summary": {
-    "tables": 54,
-    "observedEmpty": 33,
+    "tables": 57,
+    "observedEmpty": 36,
     "reserved_empty": 15,
     "legacy_global": 8,
     "legacy_archive": 1,
     "in_use": 13,
-    "wired_empty": 17
+    "wired_empty": 20
   },
   "statusLegend": {
     "in_use": "运行时读写（权威存储），保留",
@@ -802,6 +802,51 @@
       "status": "wired_empty",
       "jsonAuthority": null,
       "note": "G3 链路① P0-2 采集运行台账（taskId/traceId/iterations/toolCalls/candidatesFound/outcomeSummary）；runCollectTypes 已接线，开关 TOMORROW_SOURCE_RUNS 默认关，快照时 0 行",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_habits",
+      "migrations": [
+        "052_habits_goals.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/habits/store.js",
+        "server/tomorrow/habits/service.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "P1 习惯/目标：习惯主表（server/tomorrow/habits/store.js）；开关 TOMORROW_HABITS 默认关，快照时无数据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_habit_checkins",
+      "migrations": [
+        "052_habits_goals.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/habits/store.js",
+        "server/tomorrow/habits/service.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "P1 打卡日（PK habit_id+day，一天一行，重复打卡幂等）；随习惯写入，开关默认关，快照时无数据",
+      "recommendation": "keep"
+    },
+    {
+      "table": "tomorrow_goals",
+      "migrations": [
+        "052_habits_goals.sql"
+      ],
+      "observedRows": 0,
+      "runtimeSqlRefs": [
+        "server/tomorrow/habits/store.js",
+        "server/tomorrow/habits/service.js"
+      ],
+      "status": "wired_empty",
+      "jsonAuthority": null,
+      "note": "P1 目标数值进度（target/current/unit/deadline，进度为纯计算投影）；开关默认关，快照时无数据",
       "recommendation": "keep"
     }
   ]

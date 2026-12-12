@@ -2196,5 +2196,68 @@
     "responsibility": "守卫域提示词（报告检查/开口闸门/候选改写/质检重写）",
     "evidenceLine": 3,
     "evidence": "export const GUARDS_DOMAIN_VERSION = '1.0.0';"
+  },
+  {
+    "file": "server/tomorrow/habits/calc.js",
+    "layer": "shared-contract",
+    "responsibility": "P1 习惯纯计算：业务日/去重/streak/近 90 天热力图/入参校验；零依赖零 IO，today 由 L4 服务传入",
+    "evidenceLine": 6,
+    "evidence": "export const HEATMAP_DAYS = 90;"
+  },
+  {
+    "file": "server/tomorrow/habits/progress.js",
+    "layer": "shared-contract",
+    "responsibility": "P1 目标纯计算：进度 ratio/pct/remaining/done/over、剩余天数、入参校验；零依赖零 IO",
+    "evidenceLine": 5,
+    "evidence": "export const MAX_GOAL_NAME = 40;"
+  },
+  {
+    "file": "server/tomorrow/habits/store.js",
+    "layer": 3,
+    "responsibility": "习惯/目标 L3 存储：SQLite 三表（migration 052），owner 条件读写、打卡幂等（INSERT OR IGNORE）、删习惯同事务级联删打卡",
+    "evidenceLine": 6,
+    "evidence": "import { randomUUID } from 'node:crypto';"
+  },
+  {
+    "file": "server/tomorrow/habits/service.js",
+    "layer": 4,
+    "responsibility": "习惯/目标 L4 应用服务：开关判定、服务端业务日、投影（streak/热力图/进度）、CRUD 与打卡编排、统一错误信封",
+    "evidenceLine": 8,
+    "evidence": "import { businessDayKey } from '../businessDay.js';"
+  },
+  {
+    "file": "app/api/tomorrow/habits/route.js",
+    "layer": 5,
+    "responsibility": "L5 HTTP：GET/POST /api/tomorrow/habits（列表/新建），会话与坏体走 ownerRead + parseJsonObject，只依赖 L4 服务",
+    "evidenceLine": 5,
+    "evidence": "import { ownerSession, ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/habits/[id]/route.js",
+    "layer": 5,
+    "responsibility": "L5 HTTP：PATCH/DELETE 单个习惯（改属性/删除并级联删打卡）",
+    "evidenceLine": 4,
+    "evidence": "import { ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/habits/[id]/checkin/route.js",
+    "layer": 5,
+    "responsibility": "L5 HTTP：POST/DELETE /api/tomorrow/habits/[id]/checkin（打卡/撤销；POST 体可空，DELETE 用 ?day=）",
+    "evidenceLine": 5,
+    "evidence": "import { ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/goals/route.js",
+    "layer": 5,
+    "responsibility": "L5 HTTP：GET/POST /api/tomorrow/goals（列表/新建）",
+    "evidenceLine": 4,
+    "evidence": "import { ownerSession, ownerWriteSession } from '@/server/tomorrow/ownerRead';"
+  },
+  {
+    "file": "app/api/tomorrow/goals/[id]/route.js",
+    "layer": 5,
+    "responsibility": "L5 HTTP：PATCH/DELETE 单个目标",
+    "evidenceLine": 4,
+    "evidence": "import { ownerWriteSession } from '@/server/tomorrow/ownerRead';"
   }
 ]

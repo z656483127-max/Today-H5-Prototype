@@ -1425,6 +1425,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_HABITS",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-12",
+      "reviewBy": "2027-03-12",
+      "description": "P1 习惯/目标（habit/goal）：=1 才开 /api/tomorrow/habits（CRUD+打卡）与 /api/tomorrow/goals（CRUD）；关 0/未设 = 两组端点 404、库不读不写、前端卡片隐藏（无数据迁移）。代码默认 0；本分支不部署，内测看界面用 demo .env.local 写 1 重启；受管清单纳入属部署线",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_IMPORTANCE_DEFERRAL_MAX",
       "category": "tuning",
       "default": "3",

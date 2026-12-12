@@ -430,6 +430,18 @@ additions.set('server/tomorrow/application/deliveryRecording.js', 4);
 for (const file of ['index', 'persona', 'portrait', 'maintenance', 'cards', 'files', 'guards']) {
   additions.set('server/tomorrow/prompts/' + file + '.js', 'shared-contract');
 }
+// P1 习惯/目标（2026-12-12，feature/p1-habits-goals）：纯计算（业务日/streak/90 天热力图/目标进度）零依赖零 IO，
+// 被 L4 服务与（未来）读模型共用 → shared-contract；SQLite 三表存储 L3（migration 052）；应用服务 L4；
+// HTTP 入口 L5 只依赖 L4 —— route(5)→service(4)=1、service(4)→store(3)=1，无新增跨级边。
+additions.set('server/tomorrow/habits/calc.js', 'shared-contract');
+additions.set('server/tomorrow/habits/progress.js', 'shared-contract');
+additions.set('server/tomorrow/habits/store.js', 3);
+additions.set('server/tomorrow/habits/service.js', 4);
+additions.set('app/api/tomorrow/habits/route.js', 5);
+additions.set('app/api/tomorrow/habits/[id]/route.js', 5);
+additions.set('app/api/tomorrow/habits/[id]/checkin/route.js', 5);
+additions.set('app/api/tomorrow/goals/route.js', 5);
+additions.set('app/api/tomorrow/goals/[id]/route.js', 5);
 // HTTP adapters cannot inherit a domain layer, even from a historical exception.
 for(const registry of [additions,completeMap])for(const file of registry.keys())if(file.startsWith('app/api/')&&file.endsWith('/route.js'))registry.set(file,5);
 export const reviewedAdditions = () => new Map(additions);

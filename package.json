@@ -346,6 +346,8 @@
     "server/tomorrow/guardian-delivery.test.mjs",
     "server/tomorrow/h5-source-counts.test.mjs",
     "server/tomorrow/h5-source-probe-errors.test.mjs",
+    "server/tomorrow/habits/calc.test.mjs",
+    "server/tomorrow/habits/habits-api.test.mjs",
     "server/tomorrow/hot.test.mjs",
     "server/tomorrow/info-candidates-surface.test.mjs",
     "server/tomorrow/insightBoard.test.mjs",
