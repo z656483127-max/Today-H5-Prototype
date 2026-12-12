@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 
 // M5-1 结构化日志 + request id
 // M5-3 单操作者密钥鉴权：设置环境变量 OPERATOR_KEY 后启用（默认关闭，便于本地开发）
-const PUBLIC_PATHS = ['/api/health', '/flow-map.html'];
+// 2026-12-12 DSH：guardian 是"公开只读"接口（路由注释：不涉及用户数据，前端 guardian 页直接读）。
+// 旧行为：未登记 SCOPED_APIS → 账号模式被可用性门禁 404 authn.route_unavailable，guardian 页永远读不到。
+// 放行口径：PUBLIC_PATHS（可用性门禁）+ PROTECTION_PUBLIC_PATHS（登录保护）都登记，不要求登录。
+const GUARDIAN_PUBLIC_PATHS = ['/api/tomorrow/guardian', '/api/tomorrow/guardian/status'];
+const PUBLIC_PATHS = ['/api/health', '/flow-map.html', ...GUARDIAN_PUBLIC_PATHS];
 // P0: /tomorrow.html stays on the baseline rewrite to the authenticated entry.
 // A dedicated app/tomorrow.html route was tried and reverted: Next.js
 // refuses a public file and a page file on the same path ("conflicting
@@ -18,7 +22,7 @@ const MUSE_PATHS = new Set(['/tomorrow.html', '/collect-sources.html', '/collect
 // /share/* is the public read-only share page (app/share/[token]); it is
 // NOT in the spec §2.1 whitelist — the §0 inventory flags it as a gap, and
 // it is exempted here explicitly so public share links keep working.
-const PROTECTION_PUBLIC_PATHS = new Set(['/flow-map.html', '/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt']);
+const PROTECTION_PUBLIC_PATHS = new Set(['/flow-map.html', '/login', '/user-login.html', '/api/auth/login/password', '/authenticated-muse', '/api/health', '/ca.crt', ...GUARDIAN_PUBLIC_PATHS]);
 // 2026-12-04 接缝②：/downloads/ 免登录豁免已移除。聊天产物（可视化页/文档）统一改走
 // owner 会话鉴权的受控产物层 /api/generate/v1/artifacts/<hash>，不再写 public/downloads 公开路径；
 // 私人下载必须登录且仅限本人，与显式分享（/share/）分开。/share/* 保持公开（公开只读分享页）。

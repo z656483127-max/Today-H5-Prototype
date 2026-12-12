@@ -318,6 +318,7 @@
     "server/tomorrow/generate/schemaV2.test.mjs",
     "server/tomorrow/graduation.test.mjs",
     "server/tomorrow/growthSignals.test.mjs",
+    "server/tomorrow/guardian-authn-gate.test.mjs",
     "server/tomorrow/guardian-delivery.test.mjs",
     "server/tomorrow/h5-source-counts.test.mjs",
     "server/tomorrow/h5-source-probe-errors.test.mjs",
@@ -871,6 +872,7 @@
     "server/tomorrow/generate/schemaV2.test.mjs": "19e0939c388f231358ffdeb7cf8767d0fb840c166feeec4ba6942f808b9b21b3",
     "server/tomorrow/graduation.test.mjs": "d101b1febd713249d34d36ecea478dc4cf625dff92577014818862bf9b388496",
     "server/tomorrow/growthSignals.test.mjs": "a69a0c0e96feaa885d5da805df054bc3768f6d377671a385eb262158369f455d",
+    "server/tomorrow/guardian-authn-gate.test.mjs": "2842e156021a5c113152107440edd3e7c9674848077afb386cd50677bef16078",
     "server/tomorrow/guardian-delivery.test.mjs": "71341556c67b669c88f6d7b6813e40b09f6b0ae679b9a02baf498b36de7b2de7",
     "server/tomorrow/h5-source-counts.test.mjs": "026349fb0653ed8322adc4b82aa3cc72cf87abfab32dccda10de05cf89663727",
     "server/tomorrow/h5-source-probe-errors.test.mjs": "a0593265f75eb131cb9c48541cb351bffef9d3eeffbb31618a4b110b6e3ad834",
@@ -1111,7 +1113,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4447,
+  "cases": 4449,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

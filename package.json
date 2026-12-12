@@ -348,6 +348,7 @@
     "server/tomorrow/generate/schemaV2.test.mjs",
     "server/tomorrow/graduation.test.mjs",
     "server/tomorrow/growthSignals.test.mjs",
+    "server/tomorrow/guardian-authn-gate.test.mjs",
     "server/tomorrow/guardian-delivery.test.mjs",
     "server/tomorrow/h5-source-counts.test.mjs",
     "server/tomorrow/h5-source-probe-errors.test.mjs",
