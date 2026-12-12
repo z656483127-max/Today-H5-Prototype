@@ -37,3 +37,4 @@ data/
 # 大文件/备份不进仓库
 *.bak
 
+probe-*.mjs

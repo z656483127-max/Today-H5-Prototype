@@ -36,23 +36,23 @@ export function sideSemanticGate(text) {
   if (!s) return false;
   if (s.length < MIN_LEN || s.length > MAX_LEN) return false;
   if (FILLER.test(s)) return false;
-  if (QUESTION_MARK.test(s) || QUESTION_TAIL.test(s)) return false;
 
-  // "用户原话 → 助手结论"：分别判两段
+  // "用户原话 → 助手结论"：分别判两段（问号只判原话，助手回复里的问号不拦——助手反问很正常）
   const idx = s.indexOf(' → ');
   if (idx > 0) {
     const ask = s.slice(0, idx).trim();
     const conclusion = s.slice(idx + 3).trim();
     // 原话是问句 → 整体跳过（问句本身不是事实）
-    if (QUESTION_MARK.test(ask) || QUESTION_TAIL.test(ask) || INTERROGATIVE.test(ask)) return false;
+    if (QUESTION_MARK.test(ask) || QUESTION_TAIL.test(ask)) return false;
+    if (INTERROGATIVE.test(ask)) return false;
     // 助手结论是"没查到/不知道" → 跳过（错误回复不沉淀）
     if (NO_ANSWER.test(conclusion)) return false;
     return conclusion.length >= MIN_LEN;
   }
 
-  // 没有分隔：整句判
-  if (INTERROGATIVE.test(s) && /(?:哪|什么|怎么|为什么|多少|几点|何时|谁|是否|是不是|有没有|能不能|要不要)/u.test(s)) {
-    // 含疑问词但句尾没有问号/语气词——仍按"疑似问句"处理（侧聊里这类多半是在提问）
+  // 没有分隔：整句判（问号/语气词/疑问词）
+  if (QUESTION_MARK.test(s) || QUESTION_TAIL.test(s)) return false;
+  if (INTERROGATIVE.test(s)) {
     // 例外：疑问词出现在引号/书名号里（引用），放行
     if (!/["'「『《][^"'」』》]*["'」』》]/u.test(s)) return false;
   }

@@ -924,7 +924,7 @@
     "server/tomorrow/memory-auto-commit.test.mjs": "50ba73109287c5471e8f293086c2e9f9fae69f3ed0b67d1ec4938530ff786f30",
     "server/tomorrow/memory-changelog.test.mjs": "6a97c903706a4ea1576e848770c108b96e89d9193f02f97794d686c424150651",
     "server/tomorrow/memory-changes.test.mjs": "28cdb3981dfe13f01ca10350083f481b378fe7a5245c23d5f6a710a4c63527b3",
-    "server/tomorrow/memory-e2e.test.mjs": "350be12415f255dc5198dc64e63d0fa2be6b62bea308c4e6274cfede7ecad8b0",
+    "server/tomorrow/memory-e2e.test.mjs": "cb9c0c161c50c2892bd36b3d70230f6aa9707d334599a91024deed10067b083f",
     "server/tomorrow/memory-file-parse.test.mjs": "fd20c90199991a5bb022d2b9a91988e8bf3a24adf14b7643ab6728e8024d4dc3",
     "server/tomorrow/memory-files.test.mjs": "1553da19fb584e97e4ea70988dcd04ea64b8edda67d13e5603c71a39f016c75d",
     "server/tomorrow/memory-forget-raw.test.mjs": "f7a84ba1efb8298a710195b20ce1fa3524aa014ea0405d6abb7a651b9ffa1bcc",
