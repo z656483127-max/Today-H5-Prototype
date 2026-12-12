@@ -51,3 +51,10 @@
 .tm-workspace .tm-toolbar { padding-block: var(--s2); border-bottom: 1px solid var(--edge); }
 .tm-workspace .tm-toolbar a { font-size: var(--small); }
 .tm-workspace .tm-dialog fieldset { max-width: 100%; }
+.tm-workspace .tm-pref {
+  display: flex; justify-content: space-between; align-items: center; text-align: left;
+  gap: var(--s3); padding: var(--s3); background: var(--paper); border-radius: var(--round);
+}
+.tm-pref span:last-child { flex-shrink: 0; color: var(--muted); font-size: var(--small); }
+.tm-pref[aria-checked=true] span:last-child { color: var(--accent); font-weight: 700; }
+.tm-pref[aria-disabled=true] { cursor: default; }

@@ -1,3 +1,4 @@
+import Preferences from './Preferences';
 import { useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -45,9 +46,10 @@ export default function Mine({ settings, apply }) {
       </form>}</Result>
       <p role="status">{status}</p>
     </Card>
+    <Preferences/>
     <Result resource={guardian}>{data => <Card><h2>守护状态</h2>
       <p>{data.running ? '运行中' : '未运行'}</p><p>{data.scope.join('、')}</p></Card>}</Result>
     <div className="tm-actions"><a href="/tomorrow.html?tab=today">TCK 与夜间流程</a>
-      <a href="/tomorrow.html?tab=mine">完整偏好</a><a href="/manage.html">管理台</a></div>
+      <a href="/tomorrow.html?tab=mine">经典版设置</a><a href="/manage.html">管理台</a></div>
   </>;
 }
