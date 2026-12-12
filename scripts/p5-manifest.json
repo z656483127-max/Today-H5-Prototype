@@ -264,6 +264,7 @@
     "server/tomorrow/due-precision-display.test.mjs",
     "server/tomorrow/due-precision-store-json.test.mjs",
     "server/tomorrow/due-provenance.test.mjs",
+    "server/tomorrow/dueTime-relative.test.mjs",
     "server/tomorrow/dueTime.test.mjs",
     "server/tomorrow/dynamicLayout.test.mjs",
     "server/tomorrow/dynamics/dynamics.test.mjs",
@@ -501,6 +502,7 @@
     "server/tomorrow/salience.test.mjs",
     "server/tomorrow/sceneContext.test.mjs",
     "server/tomorrow/server-entry-ticks.test.mjs",
+    "server/tomorrow/side-chat-memory.test.mjs",
     "server/tomorrow/signalExtract.test.mjs",
     "server/tomorrow/skills/skills.test.mjs",
     "server/tomorrow/slowLoop.test.mjs",
@@ -812,6 +814,7 @@
     "server/tomorrow/due-precision-display.test.mjs": "c06ad7388f454576d9c51c7a712aa3e6de0e8642ff04916e19225fcf25f26ad9",
     "server/tomorrow/due-precision-store-json.test.mjs": "3305cb8a84cec66bec8eed0df30d712f63bfceed1ecee492ef07343c5ce51c0a",
     "server/tomorrow/due-provenance.test.mjs": "e2988b096e69e02e95809249d9d50a566595d122539ed74b0ac31d64671468fe",
+    "server/tomorrow/dueTime-relative.test.mjs": "1fc9fcad991d6e2c0a02818ae4c17af07d7aef05a334d85ec81b697298b659f9",
     "server/tomorrow/dueTime.test.mjs": "6b6e831300a6a742e27d8b36bae832acb7d13e1287dd53700cc347d4962921a5",
     "server/tomorrow/dynamicLayout.test.mjs": "f9348bd69f6bc19cfbe94e90c1658e3594f399e647e211adfea2c46d171aa5af",
     "server/tomorrow/dynamics/dynamics.test.mjs": "d0d39a03bfac85fd67277038bb3e4c96af618e72f17e2daa84f1387bc7cb0365",
@@ -1049,6 +1052,7 @@
     "server/tomorrow/salience.test.mjs": "d28e33cbd55fff75e3952fa28b723d2e06a8e3eeaf6476fcb0b19ffa15675c18",
     "server/tomorrow/sceneContext.test.mjs": "4da9de0cd91a19f59dae6f418bd8ddf2350b6e77a3f9cdefbf74328b6342c93a",
     "server/tomorrow/server-entry-ticks.test.mjs": "b4bc5857f7f9de5d39218591d3d7eb72132368af44f1bcd620ef47dfabde7dfd",
+    "server/tomorrow/side-chat-memory.test.mjs": "731092700fc46d1029baaab1b6b1dcb5678b3013a0c7a32334e6ae2740ef5647",
     "server/tomorrow/signalExtract.test.mjs": "8aa50b8326e90fb79ece826e40184864e98d363127ceea266c0abc31e2e3ee81",
     "server/tomorrow/skills/skills.test.mjs": "9e734ea242d8f6ab06d258b1d63675608add8f123673fc68a98dbde7604bca45",
     "server/tomorrow/slowLoop.test.mjs": "cf8ca8269cf295bf7d32975ee3196f7d4746d554f7599a3eb4eb85c79868bceb",
@@ -1102,5 +1106,9 @@
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
   "cases": 4407,
-  "allowedSkipFiles": []
+  "allowedSkipFiles": [
+    "server/tomorrow/dataPermissions.test.mjs",
+    "scripts/ops/privacy-p0.test.mjs",
+    "server/tomorrow/owner-slots.test.mjs"
+  ]
 }

@@ -31,7 +31,10 @@ const ARTIFACT_ONLY_RE = /^(?:PPT|ppt|文档|表格|Excel|PDF|pdf|报告|周报|
 
 // 任务：显式建任务动词（沿用 reply.js 既有 explicitTask 口径）；或“时间词 + 动作动词”且不是疑问句。
 // 动作词只收具体动作（开会/提交/买/取/体检…），不收“做/写”（留给文档规则，避免“明天写周报”双命中）。
-const TASK_EXPLICIT_RE = /(?:建个?任务|加个?任务|新建任务|创建任务|建个?提醒|加个?提醒|提醒我|待办|帮我记(?![住牢得])|记一下|别忘了|别忘)/u;
+const TASK_EXPLICIT_RE = /(?:建个?任务|加个?任务|新建任务|创建任务|建个?提醒|加个?提醒|提醒我|(?:加|建|记|列|做|整)(?:个|一个)?待办|帮我记(?![住牢得])|记一下|别忘了|别忘)/u;
+// 2026-12-12「给内容」类动词（拆成/列成/写成/拟/整理成/汇总成）：这些是"要一份内容"，
+// 不是"建任务"——即使句中有时间词（下周/明天），也不该判 plan（演示翻车："帮我把…拆成待办步骤"被判建任务）。
+const CONTENT_VERB_RE = /(?:拆成|拆解|拆一下|列成|列出|分成|写成|拟一?[份个]|整理成|汇总成|梳理成|生成一?[份个]?清单)/u;
 const TIME_RE = /(?:明天|后天|大后天|今晚|明早|明晚|上午|中午|下午|傍晚|晚上|凌晨|半夜|[0-9０-９一二三四五六七八九十]{1,2}\s*[点时半]|周[一二三四五六日天]|下周|这周|周末|下个?月|月底|月末|年初|年底|年前|放假|过节|圣诞|元旦|国庆|春节)/u;
 const ACTION_RE = /(?:开会|会议|有会|提醒|提交|上交|报销|缴费|付钱|付款|转账|预约|体检|健身|上课|考试|面试|值班|出差|汇报|述职|答辩|完成|截止|上线|搬家|收房|过户|办证|办手续|报名|充值|签到|买|订|寄|约|送|取快递|取钱|取件|取报告|取药|取货|还钱|还款|还书|还信用卡|还房贷|还车贷|还债|还愿|接孩子|接娃|接机|接站|接货|接人|接单|接活|(?<!直)接|(?<!出)发(?!工资|薪|奖金|年终|补贴|福利|烧|热|胖|呆|愁|火|霉|抖|炎|现|生|明|展|达|育|音|型|芽|财)|交报告|交方案|交材料|交作业|交费|交钱|交表|交房|交车|交款|交税|交保险|交话费|交电费|交水费|交燃气|交物业|交稿|交论文|(?<!社)(?<!外)交(?!通|往|流|易))/u;
 // 疑问口径（cc 2026-12-06 DSH 复测）：输入框分流与聊天建任务工具共用这一条——两层各有词表时「明天有没有会」前端走聊天、服务端却判任务。
@@ -343,6 +346,8 @@ export function composerRoute(text) {
     const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
+  // 2026-12-12：命中「给内容」动词且不是显式建任务 → 不判 plan（演示翻车修复）
+  if (CONTENT_VERB_RE.test(s) && !TASK_EXPLICIT_RE.test(s)) return { route: 'chat', reasonCode: 'composer-content' };
   if (PLAN_TIME_RE.test(s) && PLAN_ACTION_RE.test(s)) return { route: 'plan', reasonCode: 'composer-time-action' };
   return { route: 'chat', reasonCode: 'composer-chat' };
 }
