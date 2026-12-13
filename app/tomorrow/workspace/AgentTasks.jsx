@@ -1,3 +1,4 @@
+import { Empty, RequestState } from './Shared';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Input } from '@/components/tomorrow/design';
@@ -104,9 +105,9 @@ export default function AgentTasks({ prepareTask }) {
       <span className="subtle">最近 20 条{polling && !error && ' · 每 15 秒刷新'}</span>
       <Button tone="quiet" disabled={busy} onClick={reload}>刷新列表</Button>
     </div>
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error} {list && '当前显示上次读取的记录。'}</p>}
-    {!list && !error && <p role="status">正在读取任务…</p>}
+    <RequestState busy={busy || (!list && !error)} fallback={busy ? '正在停止任务…' : '正在读取任务…'}
+      error={error && (error + (list ? ' 当前显示上次读取的记录。' : ''))}
+      retry={!list ? reload : undefined} notice={notice}/>
     {list && (list.enabled ? <Card>
       <Input label="任务要求" maxLength={1500} value={brief} onChange={e => edit(e.target.value)}/>
       <p className="subtle">在主对话确认发送，由助手判断是否派发。</p>
@@ -114,7 +115,7 @@ export default function AgentTasks({ prepareTask }) {
         id: 'main', text: '请新建后台任务：' + brief.trim(),
       })}>新建后台任务</Button>
     </Card> : <p>后台任务未开启，仍可查看历史记录。</p>)}
-    {list?.items.length === 0 && <p>暂无后台任务。</p>}
+    {list?.items.length === 0 && <Empty>暂无后台任务。</Empty>}
     {list?.items.map(task => <Progress key={task.taskId} task={task} busy={busy} stop={stop}
       answer={list.enabled && prepareTask}/>)}
   </div>;

@@ -1,3 +1,4 @@
+import { RequestState } from './Shared';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@/components/tomorrow/design';
@@ -50,7 +51,7 @@ export default function Reschedule({ task, close, refresh }) {
       <strong>{task.title}</strong>
       <Input type="datetime-local" label="截止时间（设备本地时间）" value={value}
         disabled={busy} onChange={event => { edit(event.target.value); fail(''); }} />
-      {error && <p role="alert">{error}</p>}
+      <RequestState busy={busy} error={error} fallback="保存中…"/>
       <Button type="submit" disabled={busy || !value || value === initial}>{busy ? '保存中…' : '保存'}</Button>
       {task.dueAt != null && <Button type="submit" name="clear" tone="quiet" disabled={busy}>清除截止时间</Button>}
     </form>

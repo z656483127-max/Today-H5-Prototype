@@ -1,3 +1,4 @@
+import { RequestState } from './Shared';
 import { Button, Input, Modal, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export default function PlannerForm({ kind, name, item, close, saved }) {
         <Input label="单位" name="unit" maxLength={12} defaultValue={item.unit || ''}/>
         <Input label="截止日期" type="date" name="deadline" defaultValue={item.deadline || ''}/>
       </>}
-      {error && <p role="alert">{error}</p>}
+      <RequestState busy={busy} error={error} fallback="保存中…"/>
       <Button type="submit" disabled={busy}>保存</Button>
     </form>
   </Modal>;

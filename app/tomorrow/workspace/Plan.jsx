@@ -1,3 +1,4 @@
+import { RequestState } from './Shared';
 import { Button, Card, Input, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useRef, useState } from 'react';
@@ -80,8 +81,7 @@ export default function Plan({ refresh }) {
   }
   return <Card>
     <h2>计划草稿</h2>
-    <p role="status">{busy ? '正在处理…' : notice}</p>
-    {error && <p role="alert">{error}</p>}
+    <RequestState busy={busy} error={error} notice={notice} fallback="正在处理…"/>
     {!preview ? <form className="tm-stack" onSubmit={generate}>
       <label className="tm-field">计划原文<textarea rows={3} value={text} disabled={busy} onChange={e => {
         operation.current = null;

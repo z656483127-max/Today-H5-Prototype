@@ -80,3 +80,26 @@ test('后台任务只经对话派发，回答前保护已有草稿', async ({ pa
   await button(page, '填入主对话草稿').click();
   await expect(page.getByLabel('输入消息')).toHaveValue('回复后台任务「整理调研」的问题：');
 });
+
+test('后台任务从加载到失败，手动重试读回空列表', async ({ page }) => {
+  let release;
+  const paused = new Promise(resolve => { release = resolve; });
+  let calls = 0;
+  await page.route('**/api/tomorrow/agent-tasks', async route => {
+    if (++calls === 1) {
+      await paused;
+      return route.fulfill({ status: 503, json: { message: '暂时无法读取任务' } });
+    }
+    return route.fulfill({ json: { enabled: true, items: [] } });
+  });
+  await open(page);
+  await tab(page);
+  try {
+    await expect(page.getByRole('status').filter({ hasText: '正在读取任务' })).toBeVisible();
+  } finally { release(); }
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('暂时无法读取任务');
+  await button(page, '重试').click();
+  await expect(page.getByRole('status').filter({ hasText: '暂无后台任务' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  expect(calls).toBe(2);
+});

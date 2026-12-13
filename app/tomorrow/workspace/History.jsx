@@ -1,3 +1,4 @@
+import { Empty, RequestState } from './Shared';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Modal } from '@/components/tomorrow/design';
 import { api } from './api';
@@ -42,12 +43,11 @@ export default function History({ assistantName, conversation, turns, close, Ans
 
   return <Modal title="历史消息" onClose={close}>
     <p className="subtle">当前会话 · 已在对话中显示的完整回合会自动略过</p>
-    {busy ? <p role="status">正在读取…</p> : error ? <>
-      <p role="alert">{error}</p><Button onClick={() => retry(n => n + 1)}>重试</Button>
-    </> : next ? <Button tone="quiet" onClick={() => {
+    <RequestState busy={busy} error={error} retry={() => retry(n => n + 1)} fallback="正在读取…"/>
+    {!busy && !error && (next ? <Button tone="quiet" onClick={() => {
       list.current.scrollTop = 0;
       setCursor(next);
-    }}>加载更早消息</Button> : <p className="subtle">{earlier.length ? '已到最早消息' : '暂无历史消息'}</p>}
+    }}>加载更早消息</Button> : earlier.length ? <p className="subtle">已到最早消息</p> : <Empty>暂无历史消息</Empty>)}
     <div ref={list} role="region" aria-busy={busy} aria-label="聊天记录" tabIndex={0}
       className="tm-scroll-y">
       {earlier.map(row => <Card key={row.id}>
