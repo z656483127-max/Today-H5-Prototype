@@ -200,7 +200,8 @@ test('给定 now 跨周到下一周：上一周的数据不串进下一周（任
 });
 
 test('POST /review：生成规则版周报并落库；再次 GET 带 report（stale=false）；同周期不 force 不重复生成', async () => {
-  const created = await postReview({ kind: 'week' });
+  // 跨周日期锚：显式传 now（默认用真实时钟时，12-14 周切换会让夹具落到上周 → flaky）
+  const created = await postReview({ kind: 'week', now: NOW });
   assert.equal(created.status, 200);
   assert.equal(created.body.object, 'tomorrow-review-report');
   assert.equal(created.body.kind, 'week');
@@ -218,7 +219,7 @@ test('POST /review：生成规则版周报并落库；再次 GET 带 report（st
   assert.equal(listed.body.report.stale, false);
   assert.match(listed.body.report.text, /习惯打卡率/);
 
-  const second = await postReview({ kind: 'week' });
+  const second = await postReview({ kind: 'week', now: NOW });
   assert.equal(second.status, 200);
   assert.equal(second.body.created, false, '未变化且不 force → 不重复生成');
   assert.equal(second.body.report.text, created.body.report.text);
@@ -230,7 +231,7 @@ test('stale：本期数据变了 → GET 标记 stale:true；再次生成 → cr
   assert.equal(listed.body.report.stale, true);
   assert.equal(listed.body.scorecard.taskCompletion.done, 3);
   assert.equal(listed.body.scorecard.taskCompletion.total, 4);
-  const regenerated = await postReview({ kind: 'week' });
+  const regenerated = await postReview({ kind: 'week', now: NOW });
   assert.equal(regenerated.status, 200);
   assert.equal(regenerated.body.created, true);
   assert.match(regenerated.body.report.text, /完成 3 \/ 涉及 4/);
