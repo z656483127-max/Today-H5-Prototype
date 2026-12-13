@@ -1,10 +1,13 @@
+import dynamic from 'next/dynamic';
 import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result, Empty } from './Shared';
 
+const MemoryControls = dynamic(() => import('./MemoryControls'));
 export default function Memory() {
+  const [manage, toggle] = useState(false);
   const memory = useResource('memory?scope=global');
   const [selection, select] = useState(null);
   const [notice, notify] = useState('');
@@ -28,6 +31,8 @@ export default function Memory() {
     finally { lock(false); }
   }
   return <>
+    <Button tone="quiet" aria-expanded={manage} onClick={() => toggle(!manage)}>记忆管理</Button>
+    {manage && <MemoryControls reload={memory.reload}/>}
     <form className="tm-stack" onSubmit={submit}>
       <Input label="添加全局记忆" maxLength={1000} value={text} disabled={busy} error={error} onChange={e => edit(e.target.value)}/>
       <Button type="submit" disabled={busy || !text.trim()}>记住</Button>
