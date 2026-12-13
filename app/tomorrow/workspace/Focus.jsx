@@ -94,7 +94,7 @@ function FeedCard({ item, reasons }) {
   const { brief = {}, card } = item;
   const source = brief.source || card?.elements?.sources;
   const texts = [item.reason, ...(brief.evidence || []), source?.text].filter(s => typeof s === 'string' && s.trim());
-  return <Card>
+  return <Card aria-label={item.title || card?.elements?.title || '今日动态'}>
     <p className="subtle">{item.suppressed ? '已减少推送' : decisions[item.decision]} {item.calendarLabel}</p>
     <h3>{item.title || card?.elements?.title || '今日动态'}</h3>
     <p>{brief.conclusion || card?.elements?.conclusion || item.summary}</p>

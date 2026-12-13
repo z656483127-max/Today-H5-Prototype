@@ -18,7 +18,7 @@ export default function Documents() {
   return <>
     <Button onClick={() => select({})}>新建文档</Button>
     <Result resource={list}>{({ items }) => items.length ? <Incremental items={items}>{doc =>
-      <Card key={doc.docId}>
+      <Card key={doc.docId} aria-label={doc.title}>
         <p className="subtle">{doc.format.toUpperCase()} · v{doc.currentVersion}</p>
         <h2>{doc.title}</h2>
         <Button tone="quiet" onClick={() => select(doc)}>管理版本</Button>

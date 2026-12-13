@@ -48,7 +48,7 @@ export default function History({ assistantName, conversation, turns, close, Ans
       list.current.scrollTop = 0;
       setCursor(next);
     }}>加载更早消息</Button> : <p className="subtle">{earlier.length ? '已到最早消息' : '暂无历史消息'}</p>}
-    <div ref={list} role="region" aria-label="聊天记录" tabIndex={0}
+    <div ref={list} role="region" aria-busy={busy} aria-label="聊天记录" tabIndex={0}
       style={{ maxHeight: '50dvh', overflowY: 'auto', overflowAnchor: 'none' }}>
       {earlier.map(row => <Card key={row.id}>
         <strong>{row.role === 'user' ? '你' : assistantName}{row.private && ' · 不记忆'}</strong>

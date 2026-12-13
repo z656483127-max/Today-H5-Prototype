@@ -106,7 +106,7 @@ export default function Chat({ visible, voice, assistantName }) {
     </div>
     {visible && browsing && <History assistantName={assistantName} key={id} conversation={id} Answer={Answer}
       turns={Object.hasOwn(history, id) ? history[id] : []} close={() => browse(false)}/>}
-    <div role="log">{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
+    <div role="log" aria-label="当前对话" aria-busy={busy}>{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong><p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
       {voice?.tts === true && turn.done && <Button disabled={listening} tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>
         {reader.playing === turn.turnId ? '停止朗读' : '朗读回复'}

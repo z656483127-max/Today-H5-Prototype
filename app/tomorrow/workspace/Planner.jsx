@@ -62,7 +62,7 @@ function Collection({ kind, name }) {
     <Button disabled={busy} tone="quiet" onClick={() => edit({})}>添加{name}</Button>
     {error && <p role="alert">{error}</p>}
     <Result resource={resource}>{({ items, today }) => items.length ? items.map(item =>
-      <Card key={item.id}>
+      <Card key={item.id} aria-label={item.title || item.name}>
         <h3>{item.title || item.name}</h3><p>{detail(kind, item)}</p>
         {kind === 'goals' && <progress aria-label={item.name} value={item.current} max={item.target}/>}
         <div className="tm-actions">

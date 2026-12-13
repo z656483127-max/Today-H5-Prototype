@@ -42,7 +42,7 @@
 .tm-workspace nav button { padding: 0; min-width: 44px; }
 .tm-workspace .tm-dialog { color: var(--ink-main); }
 .tm-workspace .tm-card { min-width: 0; }
-.tm-workspace main > h1:focus { outline: none; }
+.tm-workspace main > h1:focus-visible { outline: 3px solid var(--accent); }
 .tm-workspace nav { z-index: 10; }
 .tm-workspace nav button { border-radius: var(--round); }
 .tm-workspace nav [aria-current] { background: var(--soft); }
@@ -58,3 +58,16 @@
 .tm-pref span:last-child { flex-shrink: 0; color: var(--muted); font-size: var(--small); }
 .tm-pref[aria-checked=true] span:last-child { color: var(--accent); font-weight: 700; }
 .tm-pref[aria-disabled=true] { cursor: default; }
+
+.tm-workspace :is(.tm-stack, .tm-card, .tm-field, .tm-dialog) { grid-template-columns: minmax(0, 1fr); }
+.tm-workspace :is(.tm-actions, .tm-toolbar, .tm-stack, .tm-card, .tm-field) > * { min-width: 0; max-width: 100%; }
+.tm-workspace :is(button, a, summary) { min-width: 44px; overflow-wrap: anywhere; white-space: normal; }
+.tm-workspace :is(input, textarea, select, progress) { max-width: 100%; min-width: 0; }
+.tm-workspace .tm-dialog header { flex-wrap: wrap; }
+.tm-workspace .tm-skip:focus { display: flex; background: var(--surface); padding: var(--s2); }
+.tm-workspace .tm-toast { width: max-content; max-width: 90vw; }
+.tm-workspace nav button { line-height: 1.25; }
+.tm-workspace :is(button, a, input, select, textarea, summary) { scroll-margin-block-end: calc(6rem + env(safe-area-inset-bottom)); }
+@media (forced-colors: active) {
+  .tm-workspace :is([aria-current], [aria-pressed=true], [aria-selected=true]) { border: 2px solid Highlight; }
+}

@@ -25,10 +25,26 @@ export function Modal({ title, children, onClose }) {
   const id = useId();
   useLayoutEffect(() => {
     const dialog = ref.current;
+    const trigger = document.activeElement;
     dialog.showModal();
-    return () => dialog.close();
+    return () => {
+      dialog.close();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, []);
-  return <dialog className="tm-dialog" ref={ref} aria-labelledby={id}
+  function wrapFocus(event) {
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(ref.current.querySelectorAll(
+      'button, a[href], input, select, textarea, summary, [tabindex]'
+    )).filter(node => node.tabIndex >= 0 && !node.matches(':disabled') && node.getClientRects().length);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (first && document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+  return <dialog onKeyDown={wrapFocus} className="tm-dialog"  ref={ref} aria-labelledby={id}
     onCancel={e => { e.preventDefault(); onClose(); }}>
     <header><h2 id={id}>{title}</h2><Button tone="quiet" onClick={onClose}>关闭</Button></header>
     {children}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CheckSquare, Files, MessageCircle, User, Brain } from 'lucide-react';
 import Today from './Today';
 import dynamic from 'next/dynamic';
@@ -27,6 +27,14 @@ const pages = [
 export default function Workspace() {
   const [current, select] = useState(0);
   const heading = useRef(null);
+  const navigating = useRef(false);
+  useEffect(() => {
+    if (navigating.current) {
+      navigating.current = false;
+      heading.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [current]);
   const [chatOpened, openChat] = useState(false);
   const [title, , Page, legacy] = pages[current];
   const settings = useResource('settings');
@@ -37,23 +45,30 @@ export default function Workspace() {
   const prefs = saved || settings.data;
   return <div className="tm tm-workspace" data-theme={prefs?.theme || 'system'} data-size={prefs?.fontSize}>
     <Monitor/>
-    <a className="tm-skip" href="#workspace-nav">跳到导航</a>
+    <a className="tm-skip" href="#workspace-nav" onClick={event => {
+      event.preventDefault();
+      document.querySelector('#workspace-nav [aria-current]')?.focus();
+    }}>跳到导航</a>
     <div className="tm-shell">
       <header className="tm-toolbar">
         <strong>{assistantName}</strong>
         <a href={'/tomorrow.html?tab=' + legacy}>返回经典版 ↗</a>
       </header>
       <main>
-        <h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
         {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply} persona={custom ? { data: { persona: custom } } : persona} updatePersona={updatePersona}/></Boundary>}
         {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat assistantName={assistantName} visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
       </main>
       <nav id="workspace-nav" aria-label="工作台">{pages.map(([label, Icon], index) =>
         <button key={label} aria-current={index === current ? 'page' : undefined} onClick={() => {
           if (pages[index][2] === Chat) openChat(true);
-          select(index);
-          heading.current?.focus({ preventScroll: true });
-          window.scrollTo(0, 0);
+          if (index === current) {
+            heading.current?.focus();
+            window.scrollTo(0, 0);
+          } else {
+            navigating.current = true;
+            select(index);
+          }
         }}><Icon aria-hidden="true" size={21}/>{label}</button>)}
       </nav>
     </div>
