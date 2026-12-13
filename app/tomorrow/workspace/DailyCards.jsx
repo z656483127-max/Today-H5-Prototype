@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { api, useResource } from './api';
@@ -7,7 +7,7 @@ import { useVerified } from './useVerified';
 import DailyWidget from './DailyWidget';
 
 const slots = { morning: '早间', evening: '晚间' };
-function Archive({ onAction }) {
+export function Archive({ onAction }) {
   const [cursor, change] = useState(null);
   const resource = useResource('tck/batches?limit=5' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
   return <Result resource={resource}>{data => <>
@@ -28,7 +28,7 @@ export default function DailyCards({ prepareTask, tasks }) {
   const model = useVerified('tck/today');
   const { data, locked } = model;
   const ask = useDialog();
-  const [archive, toggle] = useState(false);
+  const [expanded, expand] = useState([]);
   const [generating, begin] = useState(false);
   const [hint, tell] = useState('');
   const [seenError, warn] = useState('');
@@ -45,7 +45,7 @@ export default function DailyCards({ prepareTask, tasks }) {
     } catch { failed.current.add(hash); }
     warn(failed.current.size ? '已读记录暂未确认。' : '');
   }
-  function generate() {
+  function generate(auto = false) {
     if (locked || generation.current) return;
     tell('');
     model.run(async signal => {
@@ -54,7 +54,7 @@ export default function DailyCards({ prepareTask, tasks }) {
       begin(true);
       const timeout = setTimeout(() => job.abort('timeout'), 120000);
       try {
-        return await api('tck/generate', 'POST', {}, AbortSignal.any([signal, job.signal]));
+        return await api('tck/generate', 'POST', auto ? { auto: true } : {}, AbortSignal.any([signal, job.signal]));
       } catch (e) {
         if (job.signal.aborted) throw Error((job.signal.reason === 'timeout' ? '生成超时' : '已停止等待') +
           '，后台可能仍在生成，请先刷新卡片。');
@@ -66,7 +66,7 @@ export default function DailyCards({ prepareTask, tasks }) {
       }
     }, (fresh, r) => {
       if (!r.items?.length || !r.items.every(c => fresh.items.some(i => i.hash === c.hash))) throw Error('没有读到新卡片。');
-      return '已生成并核实 ' + r.items.length + ' 张卡片' + (r.quota ? ' · 今日已用 ' + r.quota.used + '/' + r.quota.limit : '');
+      return auto ? '' : '已生成并核实 ' + r.items.length + ' 张卡片' + (r.quota ? ' · 今日已用 ' + r.quota.used + '/' + r.quota.limit : '');
     });
   }
   function onAction(action) {
@@ -94,39 +94,58 @@ export default function DailyCards({ prepareTask, tasks }) {
       return action === 'restore' ? '已找回卡片。' : action === 'useful' ? '服务端已接收有用反馈。' : '已隐藏卡片。';
     });
   }
-  return <section className="tm-stack" aria-label="每日卡片">
-    <h2>每日卡片</h2>
+  // Share the classic per-browser day/slot key. A failed storage write must never
+  // result in an unbounded generation loop. Keep paused and dismissed cards quiet.
+  useEffect(() => {
+    if (!data?.dayKey || !data.currentSlot || locked || data.paused || model.error || model.notice ||
+        data.slot === data.currentSlot || data.hidden?.length || data.resolved?.length) return;
+    const key = 'tck.autogen.' + data.dayKey + '.' + data.currentSlot;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch { return; }
+    generate(true);
+  }, [data, locked]);
+  if (model.disabled) return null;
+  return <section className="td-cards" aria-label="每日卡片">
     <RequestState {...model} fallback={generating ? '正在生成简报，请稍候…' : '正在核对卡片…'}/>
     {hint && <p role="status">{hint}</p>}
     {generating && <Button tone="quiet" onClick={() => generation.current?.abort('stop')}>停止等待</Button>}
     {data && <>
-      <span className="subtle">{data.dayKey} {slots[data.slot]} {data.updatedAt && '更新于 ' + new Date(data.updatedAt).toLocaleTimeString('zh-CN')}</span>
       {data.paused && <p>简报已暂停，手动生成可恢复。</p>}
-      <div className="tm-actions">
-        <Button disabled={locked} onClick={generate}>生成今日卡片</Button>
-        <Button tone="quiet" disabled={model.busy} onClick={model.retry}>刷新卡片</Button>
+      <div className="td-refresh">
+        <button type="button" aria-label="生成今日卡片" disabled={locked} onClick={() => generate()}
+          title={data.updatedAt ? '更新于 ' + new Date(data.updatedAt).toLocaleString('zh-CN') : '生成今日卡片'}>刷新</button>
       </div>
       <RequestState error={seenError} retry={() => failed.current.forEach(seen)}/>
       {data.pins?.map(pin => <Button key={pin.id} disabled={locked} tone="quiet"
         onClick={() => feedback(pin,'unpin')}>取消常驻 · {pin.title}</Button>)}
-      {!data.items.length && <Empty>今天还没有可显示的卡片。</Empty>}
+      {!data.items.length && !data.hidden?.length && !data.resolved?.length && !locked &&
+        <Empty>今天还没有可显示的卡片。</Empty>}
       {data.items.map(item => {
         const check = tasks.data?.items.some(t => t.salience?.phase === 'confirm' && item.meta?.factIds?.includes('task:' + t.id));
-        return <Card key={item.hash + item.createdAt}>
-          <h3>{item.title}</h3>
-          {item.meta?.why && <p className="subtle">{item.meta.why}</p>}
-          <DailyWidget hash={item.hash} seen={seen} onAction={onAction}/>
-          <div className="tm-actions">{Object.entries({ useful: '有用', dismiss: check ? '不要了' : '不想看',
-            done: check ? '办了' : '已处理', pin: '每天给我看这个' }).map(([action,label]) =>
-            <Button key={action} disabled={locked} tone="quiet" onClick={() => feedback(item,action)}>{label}</Button>)}</div>
-        </Card>;
+        const show = expanded.includes(item.hash);
+        return <article key={item.hash + item.createdAt} aria-label={item.title} className="td-card">
+          <DailyWidget hash={item.hash} title={item.title} seen={seen} onAction={onAction}/>
+          <div className="td-actions">
+            <button disabled={locked} onClick={() => feedback(item, 'dismiss')}>{check ? '不要了' : '不想看'}</button>
+            {(check || show) && <button disabled={locked} onClick={() => feedback(item, 'done')}>{check ? '办了' : '已处理'}</button>}
+            <button disabled={locked} onClick={() => feedback(item, 'useful')}>有用</button>
+            {show && <button disabled={locked} onClick={() => feedback(item, 'pin')}>每天给我看这个</button>}
+            <button aria-label="更多操作" aria-expanded={show}
+              onClick={() => expand(list => show ? list.filter(h => h !== item.hash) : [...list, item.hash])}>…</button>
+          </div>
+          {show && <div className="subtle">
+            {item.meta?.why && <p>{item.meta.why}</p>}
+            <p>{data.dayKey} {slots[data.slot]}</p>
+            <Button tone="quiet" disabled={locked} onClick={model.retry}>刷新卡片</Button>
+          </div>}
+        </article>;
       })}
       {!!data.hidden?.length && <details><summary>已隐藏 {data.hidden.length} 张</summary>
         {data.hidden.map(item => <Button key={item.hash} tone="quiet" disabled={locked}
           onClick={() => feedback(item,'restore')}>找回 · {item.title}</Button>)}</details>}
       {!!data.resolved?.length && <p>已办完 · {data.resolved.map(c => c.title).join('、')}</p>}
-      <Button tone="quiet" aria-expanded={archive} onClick={() => toggle(!archive)}>往期简报</Button>
-      {archive && <Archive onAction={onAction}/>}
     </>}
   </section>;
 }

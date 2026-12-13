@@ -32,6 +32,7 @@ test('工作台 · 窄屏、记忆、外观、性能指标和对话回放', asyn
   await page.click('#loginPwdBtn');
   const nav = page.getByRole('navigation', { name: '工作台' });
   await nav.getByText('记忆').click();
+  await page.getByText('更多：自己加一条、按来源看、记忆偏好',{exact:true}).click();
   await expect(page.getByLabel('添加全局记忆')).toBeVisible();
   await expect(page.locator('main').getByRole('article').first()).toBeVisible();
   await expect(page.locator('main').getByRole('status').filter({ hasText: '正在加载' })).toHaveCount(0);
@@ -51,7 +52,7 @@ test('工作台 · 窄屏、记忆、外观、性能指标和对话回放', asyn
   await page.getByRole('button', { name: '发送' }).click();
   await expect(page.getByRole('log')).toContainText('已收到');
   await page.getByLabel('输入消息').fill('未发送的草稿');
-  await nav.getByText('今日').click();
+  await nav.getByText('明天').click();
   await nav.getByText('对话').click();
   await expect(page.getByRole('log')).toContainText('已收到');
   await expect(page.getByLabel('输入消息')).toHaveValue('未发送的草稿');
@@ -67,6 +68,7 @@ test('经典版我的入口与记忆页往返', async ({ page }) => {
   if (await page.locator('#obSkipAll').isVisible()) await page.click('#obSkipAll');
   await page.getByRole('link', { name: /新版工作台/ }).click();
   await page.getByRole('navigation', { name: '工作台' }).getByText('记忆').click();
+  await page.getByRole('button',{name:'打开菜单'}).click();
   await page.getByText('返回经典版', { exact: false }).click();
   await expect(page.locator('#page-memory')).toBeVisible();
 });

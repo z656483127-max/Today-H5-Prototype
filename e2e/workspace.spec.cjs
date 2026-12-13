@@ -7,14 +7,16 @@ test('新版工作台 · 双轨导航与文档版本全流程', async ({ page })
   await page.fill('#accountInput', account);
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
-  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  await page.getByRole('navigation').getByText('明天').click();
+  await expect(page.getByRole('heading', { name: '明天', exact: true })).toBeVisible();
   await expect(page.getByText('正在加载…')).toHaveCount(0);
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: '工作台' });
   await nav.getByText('任务').click();
-  await page.getByRole('tab', { name: '项目看板' }).click();
-  await expect(page.getByLabel('项目', { exact: true })).toBeVisible();
-  await nav.getByText('文档').click();
+  await page.getByRole('tab', { name: '看板' }).click();
+  await expect(page.getByRole('group',{name:'按项目筛选'}).getByText('全部项目')).toBeVisible();
+  await page.getByRole('button',{name:'打开菜单'}).click();
+  await page.getByRole('dialog').getByText('文档',{exact:true}).click();
   await page.getByText('新建文档').click();
   const title = '版本验收' + Date.now();
   const creation = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/documents/entity'));
@@ -51,6 +53,7 @@ test('新版工作台 · 双轨导航与文档版本全流程', async ({ page })
       await page.request.delete(path, { headers: { 'X-Requested-With': 'fetch' } });
     }
   }
+  await page.getByRole('button',{name:'打开菜单'}).click();
   await page.getByText('返回经典版', { exact: false }).click();
   await expect(page.locator('#page-chat')).toBeVisible();
 });
@@ -66,6 +69,8 @@ test('账号模式登录后根路径进入工作台，经典版入口保留', as
   await expect(page).toHaveURL(/\/tomorrow\/workspace$/);
   await page.goto('/');
   await expect(page).toHaveURL(/\/tomorrow\/workspace$/);
-  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  await page.getByRole('navigation').getByText('明天').click();
+  await expect(page.getByRole('heading', { name: '明天', exact: true })).toBeVisible();
+  await page.getByRole('button',{name:'打开菜单'}).click();
   await expect(page.getByRole('link', { name: /返回经典版/ })).toHaveAttribute('href', '/tomorrow.html?tab=today');
 });

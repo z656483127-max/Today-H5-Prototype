@@ -8,8 +8,8 @@ const PlannerForm = lazy(() => import('./PlannerForm'));
 const Reviews = lazy(() => import('./Reviews'));
 const sections = { events: '日程', habits: '习惯', goals: '目标', projects: '项目', reviews: '复盘统计' };
 
-export default function Planner() {
-  const [view, select] = useState('events');
+export default function Planner({ initial = 'events' }) {
+  const [view, select] = useState(initial);
   return <Tabs label="计划" value={view} onChange={select}
     items={Object.entries(sections).map(([key, name]) => ({
       key, name, content: key === 'reviews'

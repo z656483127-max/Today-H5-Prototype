@@ -1,31 +1,61 @@
 import dynamic from 'next/dynamic';
-import { Card } from '@/components/tomorrow/design';
+import { useEffect, useRef, useState } from 'react';
+import MenuButton from './MenuButton';
+import Avatar from './Avatar';
 import { useResource } from './api';
-import { Empty, Result } from './Shared';
+import './today-classic.css';
 
-const Planner = dynamic(() => import('./Planner'), { loading: () => <p role="status">加载计划…</p> });
-const Focus = dynamic(() => import('./Focus'), { loading: () => <p role="status">加载关注…</p> });
-
-const DailyCards = dynamic(() => import('./DailyCards'));
+const loading = () => <p role="status">正在加载…</p>;
+const TodayMore = dynamic(() => import('./TodayMore'), { loading });
+const DailyCards = dynamic(() => import('./DailyCards'), { loading });
 const CheckIn = dynamic(() => import('./CheckIn'));
+const Diary = dynamic(() => import('./Diary'), { loading });
 
-export default function Today({ prepareTask }) {
+function Greeting({ go, assistantName }) {
+  const [now, set] = useState(null);
+  useEffect(() => {
+    const tick = () => { if (!document.hidden) set(new Date()); };
+    tick();
+    const timer = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  const h = now?.getHours();
+  const word = h < 6 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好';
+  return <header className="td-greeting">
+    <button type="button" aria-label={assistantName + ' 的形象，点一下进入形象页调大小'}
+      onClick={() => go('mine', 'appearance')}><Avatar size={56}/></button>
+    <div>
+      <p>{now && (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · 星期' + '日一二三四五六'[now.getDay()]}</p>
+      <h2>{now && word + '。'}</h2>
+    </div>
+  </header>;
+}
+
+export default function Today({ openMenu, prepareTask, go, assistantName, tool, onHandled }) {
   const tasks = useResource('tasks?limit=50');
-  return <><CheckIn prepareTask={prepareTask}/><div className="tm-columns">
-    <section><h2>今日关注</h2>
-      <Focus/>
-      <DailyCards prepareTask={prepareTask} tasks={tasks}/>
-    </section>
-    <section><h2>接下来</h2>
-      <Result resource={tasks}>{({ items }) => {
-        const pending = items.filter(t => t.disposition === 'pending').slice(0, 4);
-        return pending.length ? pending.map(t => <Card key={t.id}>
-          <a href={'/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(t.id)}>{t.title}</a>
-          <p>{t.summary}</p>
-        </Card>) : <Empty>最近没有待办。</Empty>;
-      }}</Result>
-      <Planner/>
-      <a href="/tomorrow.html?tab=today">在经典版查看计划 →</a>
-    </section>
-  </div></>;
+  const more = useRef(null);
+  const [loaded, load] = useState(false);
+  const [expanded, expand] = useState(false);
+  useEffect(() => {
+    if (tool) {
+      more.current.open = true;
+      load(true);
+    }
+  }, [tool]);
+  return <div className="td-page">
+    <div className="td-top"><MenuButton openMenu={openMenu}/></div>
+    <Greeting go={go} assistantName={assistantName}/>
+    <CheckIn prepareTask={prepareTask}/>
+    <DailyCards prepareTask={prepareTask} tasks={tasks}/>
+    <Diary/>
+    <details className="td-more" ref={more} onToggle={e => {
+      expand(e.currentTarget.open);
+      if (e.currentTarget.open) load(true);
+    }}>
+      <summary>更多：快捷入口、此刻情境、判断与回顾</summary>
+      {loaded && <TodayMore go={go} prepareTask={prepareTask} tasks={tasks}
+        visible={expanded} tool={tool} onHandled={onHandled}/>}
+    </details>
+  </div>;
 }

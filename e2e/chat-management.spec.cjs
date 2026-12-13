@@ -34,6 +34,7 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   await page.click('#loginPwdBtn');
   await page.getByRole('navigation').getByText('对话').click();
   const click = name => page.getByRole('button', { name, exact: true }).click();
+  await click('更多');
   const select = page.getByRole('combobox', { name: '会话' });
   await expect(select).toContainText('讨论');
   await select.focus();
@@ -59,9 +60,11 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   await answerDialog(page, true);
   await expect(page.getByText('撤回附件')).toHaveCount(0);
   conflict = false;
+  await click('更多');
   await upload();
   await click('撤回附件');
   await expect.poll(() => removed).toBe('DELETE');
+  await click('更多');
   await expect(page.getByLabel('上传附件')).toBeEnabled();
   await upload();
   await expect(page.getByText('撤回附件')).toBeVisible();
@@ -70,6 +73,7 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   await click('发送');
   await expect(page.getByText('已阅读')).toBeVisible();
   expect(sent).toMatchObject({ conversationId: 'side', attachments: ['file-a'], noMemory: true });
+  await click('更多');
   await click('删除旁聊');
   await answerDialog(page, true);
   await expect(select).toHaveValue('main');

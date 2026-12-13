@@ -19,7 +19,7 @@ function runtime() {
 }
 
 // Only the existing verified host can load a bundle. React owns the surrounding UI.
-export default function DailyWidget({ hash, onAction, seen }) {
+export default function DailyWidget({ hash, title, onAction, seen }) {
   const slot = useRef(null);
   const [error, fail] = useState('');
   const [attempt, retry] = useState(0);
@@ -71,6 +71,7 @@ export default function DailyWidget({ hash, onAction, seen }) {
   }, [hash, attempt]);
   return <>
     <div ref={slot} className="tm-widget"/>
+    {error && title && <strong>{title}</strong>}
     <RequestState busy={!error && !ready} error={error} retry={() => retry(i => i + 1)} fallback="正在载入卡片…"/>
   </>;
 }

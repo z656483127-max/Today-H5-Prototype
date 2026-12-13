@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result } from './Shared';
@@ -11,19 +11,20 @@ const choices = [
   '没把握的事先问我再发',
 ];
 
-export default function Preferences() {
+export default function Preferences({ count }) {
   const resource = useResource('preferences');
   return <Card>
     <h2>简报与推送偏好</h2>
     <p className="subtle">与经典版同步。当前信息流会参考简洁偏好，其余选项仅记录意愿。</p>
     <Result resource={resource}>{data =>
-      <Switches initial={data.items} reload={resource.reload}/>
+      <Switches count={count} initial={data.items} reload={resource.reload}/>
     }</Result>
   </Card>;
 }
 
-function Switches({ initial, reload }) {
+function Switches({ initial, reload, count }) {
   const [items, setItems] = useState(initial);
+  useEffect(() => { count?.(choices.filter(text => items.some(row => row.text === text)).length); }, [items, count]);
   const [saving, setSaving] = useState('');
   const [status, notify] = useState('');
   const [error, fail] = useState('');

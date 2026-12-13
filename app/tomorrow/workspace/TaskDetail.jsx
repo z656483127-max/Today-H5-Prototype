@@ -2,6 +2,7 @@ import { Button, Fieldset, Input, Modal, Select } from '@/components/tomorrow/de
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { api, useResource } from './api';
+import { Badges, dueText, titleOf } from './TaskCards';
 import { Result } from './Shared';
 
 const actions = { complete: '完成任务', defer: '延后任务', restore: '恢复待办', cancel: '取消任务', recover: '恢复计划' };
@@ -46,7 +47,7 @@ function Organization({ task, save }) {
   </details>;
 }
 
-export default function TaskDetail({ id, close, refresh, prepareTask }) {
+export default function TaskDetail({ id, close, refresh, prepareTask, reschedule }) {
   const ask = useDialog();
   const path = 'tasks/' + encodeURIComponent(id);
   const resource = useResource(path);
@@ -98,7 +99,10 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
       if (task.taskType === 'plan' && ['queued', 'running'].includes(task.status) && task.disposition !== 'cancelled') available.push('recover');
       const valid = Number.isInteger(task.version) && task.version > 0;
       return <Fieldset disabled={busy}>
-        <strong>{task.title}</strong>
+        <strong className="tk-detail-title">{titleOf(task)}</strong>
+        <Badges task={task}/>
+        <p className="subtle">到期 {dueText(task)[0]}</p>
+        {!!task.tags?.length && <p>{task.tags.join(' · ')}</p>}
         <p>{task.description}</p>
         <p>{task.result?.title || task.summary}</p>
         <ol>{task.result?.items?.map((item, i) => <li key={i}>{[item.what, item.when, item.who].filter(Boolean).join(' · ')}</li>)}</ol>
@@ -107,6 +111,7 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
           if (action === 'cancel' && !await ask('取消后无法恢复，确认取消任务？', { danger: true })) return;
           save('POST', { action, expectedVersion: task.version });
         }}>{actions[action]}</Button>)}</div>
+        {valid && available.includes('cancel') && <Button tone="quiet" onClick={() => reschedule(task)}>改时间</Button>}
         {!valid && <p>缺少权威版本，暂不可处置。</p>}
         {task.card?.elements?.actions?.filter(a => a.enabled && ['open', 'reply'].includes(a.id)).map(a =>
           <Button key={a.id} disabled={!valid || !!pending || !!link} onClick={() => request(task, a.id)}>{a.label}</Button>)}
@@ -122,7 +127,8 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
           if (!popup) fail('浏览器拦截了新窗口');
         })}>访问 {link.url.hostname}</Button>}
         <Organization task={task} save={save}/>
-        <Button tone="quiet" onClick={async () => await ask('永久删除「' + task.title + '」？', { danger: true }) && save('DELETE')}>删除任务</Button>
+        <a href={'/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(task.id)}>经典版详情 →</a>
+        <Button tone="quiet" onClick={async () => await ask('永久删除「' + titleOf(task) + '」？', { danger: true }) && save('DELETE')}>删除任务</Button>
       </Fieldset>;
     }}</Result>
     {error && <p role="alert">{error}</p>}

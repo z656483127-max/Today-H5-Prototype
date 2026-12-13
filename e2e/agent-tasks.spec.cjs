@@ -10,7 +10,10 @@ async function open(page) {
   await page.click('#loginPwdBtn');
   await page.getByRole('navigation', { name: '工作台' }).getByText('任务').click();
 }
-const tab = page => page.getByRole('tab', { name: '后台任务' }).click();
+const tab = async page => {
+  await button(page, '任务工具').click();
+  await button(page, '后台任务').click();
+};
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const task = { taskId: 'at-123456789abc', name: '整理调研', updatedAt: Date.now(),
   conversationId: 'main', status: 'running', steps: [{ text: '核对资料' }] };

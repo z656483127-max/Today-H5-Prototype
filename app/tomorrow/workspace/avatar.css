@@ -1,0 +1,33 @@
+[data-chat-accent="0"] { --chat-accent: #008aff; }
+[data-chat-accent="1"] { --chat-accent: #8b5cf6; }
+[data-chat-accent="2"] { --chat-accent: #e5488c; }
+[data-chat-accent="3"] { --chat-accent: #ff8a3d; }
+[data-chat-accent="4"] { --chat-accent: #16a34a; }
+[data-chat-accent="5"] { --chat-accent: #0e9f9f; }
+[data-chat-accent="6"] { --chat-accent: #a67c52; }
+.pc-avatar { display:block; position:relative; flex:none; width:fit-content; pointer-events:none; transform-origin:50% 88%; }
+.tm-workspace .pc-avatar > svg { display:block; width:var(--avatar-size, revert); height:var(--avatar-size, revert); }
+.pc-avatar .pc-glow, .pc-avatar .pc-orb { position:absolute; border-radius:50%; }
+.pc-avatar .pc-glow { inset:-14%; background:radial-gradient(circle,#ffb85e80,#ffa8462b 46%,#ffa84600 70%); opacity:.5; }
+.pc-avatar:not([data-state=idle]) .pc-glow { opacity:.95; }
+.pc-avatar .pc-orb { inset:6.5%; overflow:hidden; box-shadow:inset 0 0 0 1px #ffd89c66,0 2px 10px #db922e29; }
+.pc-avatar .pc-orb img { width:100%; height:100%; display:block; object-fit:cover; transform:scale(1.14); }
+.pc-avatar .pc-eyes { position:absolute; inset:36.5% 29.5% auto; height:10.5%; display:flex; justify-content:space-between; align-items:center; }
+.pc-avatar .pc-eyes i { width:20.5%; height:82%; border-radius:50%; background:radial-gradient(circle at 33% 27%,#9e652a,#6b3b0c 35%,#4c250a 78%); }
+.pc-avatar[data-state=listening] .pc-eyes { transform:translateY(-4%) scale(1.22); }
+.tm-workspace[data-theme=dark] .pc-orb { filter:saturate(.32) brightness(1.09) sepia(.3) hue-rotate(-10deg); }
+@media (prefers-color-scheme: dark) {
+  .tm-workspace[data-theme=system] .pc-orb { filter:saturate(.32) brightness(1.09) sepia(.3) hue-rotate(-10deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pc-avatar { animation:pc-breathe 5.6s ease-in-out infinite alternate; }
+  .pc-avatar .pc-eyes { animation:pc-wander 11s ease-in-out infinite; }
+  .pc-avatar[data-state=thinking] .pc-eyes { animation-duration:2.6s; }
+  .pc-avatar .pc-eyes i { animation:pc-blink 6.8s ease -5.9s infinite; }
+  .pc-avatar .pc-eyes i + i { animation-duration:7.3s; animation-delay:-5.75s; }
+  .pc-avatar[data-state=speaking] .pc-eyes i { animation:pc-talk 1.15s ease-in-out infinite alternate; }
+}
+@keyframes pc-breathe { from{transform:scale(1.006,.994)} to{transform:scale(.994,1.008)} }
+@keyframes pc-wander { 22%{translate:-7% 3%} 48%{translate:0 -4%} 72%{translate:7% 3%} }
+@keyframes pc-blink { 0%,93%,100%{transform:scaleY(1)} 95%,96.5%{transform:scaleY(.07)} }
+@keyframes pc-talk { to{transform:scaleY(.65)} }

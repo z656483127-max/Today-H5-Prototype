@@ -28,6 +28,7 @@ test('历史消息按需读取、分页去重、旁聊隔离与重试', async ({
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
   await page.getByRole('navigation', { name: '工作台' }).getByText('对话').click();
+  await page.getByRole('button',{name:'更多',exact:true}).click();
   const open = page.getByRole('button', { name: '历史消息' });
   const rows = page.getByRole('region', { name: '聊天记录' });
   await expect(open).toBeVisible();

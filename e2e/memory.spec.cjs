@@ -7,6 +7,7 @@ test('全局记忆编辑、冲突保护、取消删除与版本校验', async ({
   await page.route('**/api/tomorrow/memory**', route => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/tomorrow/memory/') && request.method() === 'GET') return route.continue();
     if (request.method() === 'GET') {
       expect(url.searchParams.get('scope')).toBe('global');
       return route.fulfill({ json: { items: item ? [item] : [] } });
@@ -28,7 +29,8 @@ test('全局记忆编辑、冲突保护、取消删除与版本校验', async ({
   await page.getByRole('navigation', { name: '工作台' }).getByText('记忆').click();
   const button = name => page.getByRole('button', { name, exact: true });
   const field = page.getByLabel('记忆内容');
-  await button('编辑').click();
+  await page.locator('.pc-fact').click();
+  await button('更正').click();
   await expect(button('保存修改')).toBeDisabled();
   await field.fill('学习日语');
   await button('保存修改').click();
@@ -36,16 +38,18 @@ test('全局记忆编辑、冲突保护、取消删除与版本校验', async ({
   await expect(field).toHaveValue('学习日语');
   await button('关闭并刷新').click();
   await expect(page.getByText('学习英语')).toBeVisible();
-  await button('编辑').click();
+  await page.locator('.pc-fact').click();
+  await button('更正').click();
   await field.fill(' 学习日语 ');
   await button('保存修改').click();
   await expect(page.getByRole('article')).toContainText('学习日语');
+  await page.locator('.pc-fact').click();
   await button('删除').click();
   await expect(page.getByRole('dialog')).toContainText('聊天记录仍会保留');
   await page.keyboard.press('Escape');
   await button('删除').click();
   await button('确认删除').click();
-  await expect(page.getByText('还没有记忆。')).toBeVisible();
+  await expect(page.getByText(/还没有。平时随口/)).toBeVisible();
   expect(writes).toEqual([
     ['PATCH', { scope: 'global', text: '学习日语', version: 1 }],
     ['PATCH', { scope: 'global', text: '学习日语', version: 2 }],

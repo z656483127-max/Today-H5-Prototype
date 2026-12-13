@@ -184,8 +184,8 @@ function Board() {
   </>;
 }
 
-export default function Focus() {
-  const [view, select] = useState('feed');
+export default function Focus({ initial = 'feed' }) {
+  const [view, select] = useState(initial);
   return <Tabs label="今日关注" value={view} onChange={select} items={[
     { key: 'feed', name: '信息流', content: <Feed/> },
     { key: 'board', name: '洞察板', content: <><Board/><Discover/></> },

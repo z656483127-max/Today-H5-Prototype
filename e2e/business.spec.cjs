@@ -7,6 +7,8 @@ async function open(page) {
   await page.fill('#accountInput', account);
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
+  await page.getByRole('navigation').getByText('明天').click();
+  await page.getByText('更多：快捷入口、此刻情境、判断与回顾',{exact:true}).click();
   // Wait for the initial client-side resource before interacting with server-rendered tabs.
   await expect(page.getByRole("tabpanel", { name: "日程" }).getByRole("article").first()).toBeVisible();
 }

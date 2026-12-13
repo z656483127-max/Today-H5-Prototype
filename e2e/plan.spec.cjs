@@ -35,6 +35,7 @@ test('计划预览、补充、版本冲突后回读确认、拒绝草稿', async
     await page.getByLabel('计划原文').fill('写周报');
     await button('生成草稿').click();
   };
+  await button('任务工具').click();
   await button('整理计划').click();
   await generate();
   await page.getByText(/写周报 · 时间待定/).click();

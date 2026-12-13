@@ -38,7 +38,9 @@ test('人设起名需确认，个人资料只提交修改项', async ({ page }) 
   expect(writes).toHaveLength(0);
   await save.click();
   await answerDialog(page, true);
-  await expect(page.locator('.tm-toolbar strong')).toHaveText('小满');
+  await page.getByRole('button',{name:'打开菜单'}).click();
+  await expect(page.locator('.tm-drawer header strong')).toHaveText('小满');
+  await page.keyboard.press('Escape');
   await button('编辑助手人设').click();
   await page.getByRole('combobox', { name: '形象状态' }).selectOption('欣喜');
   await save.click();

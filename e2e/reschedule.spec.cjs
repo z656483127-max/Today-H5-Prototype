@@ -5,7 +5,7 @@ test.use({ timezoneId: 'Asia/Shanghai', viewport: { width: 320, height: 680 } })
 
 test('任务改期校验版本，冲突刷新，延后任务可从看板清除时间', async ({ page }) => {
   const { account, password } = require('./local.json');
-  const task = { id: 'test-1', title: '评审', version: 2, disposition: 'pending', dueAt: null };
+  const task = { id: 'test-1', title: '评审', salience: { phase:'today' }, version: 2, disposition: 'pending', dueAt: null };
   const writes = [];
   await page.route('**/api/tomorrow/tasks**', route => {
     const request = route.request();
@@ -33,12 +33,11 @@ test('任务改期校验版本，冲突刷新，延后任务可从看板清除�
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
   await page.getByRole('navigation', { name: '工作台' }).getByText('任务').click();
-  await page.getByText('完成项', { exact: true }).click();
-  await expect(page.getByRole('button', { name: '改时间' })).toHaveCount(0);
-  const open = async () => {
-    await page.getByText('评审', { exact: true }).click();
-    await page.getByRole('button', { name: '改时间' }).click();
-  };
+  const done = page.getByRole('article', { name:'完成项' });
+  await expect(done).toBeVisible();
+  await expect(done.getByRole('button', { name: '改时间' })).toHaveCount(0);
+  const pending = page.getByRole('article', { name: '评审' });
+  const open = () => pending.getByRole('button', { name: '改时间' }).click();
   const field = page.getByLabel(/截止时间（设备/);
   const save = page.getByRole('button', { name: '保存', exact: true });
   await open();
@@ -52,7 +51,8 @@ test('任务改期校验版本，冲突刷新，延后任务可从看板清除�
   await field.fill('2030-03-04T11:30');
   await save.click();
   await expect(page.getByText('已更新截止时间')).toBeVisible();
-  await page.getByRole('tab', { name: '项目看板' }).click();
+  await page.getByRole('tab', { name: '看板' }).click();
+  await pending.getByText('操作', { exact:true }).click();
   await open();
   await expect(field).toHaveValue('2030-03-04T11:30');
   await page.getByRole('button', { name: '清除截止时间' }).click();

@@ -89,13 +89,13 @@ function Extract({ refresh }) {
   </section>;
 }
 
-export default function MemoryControls({ reload }) {
+export default function MemoryControls({ reload, refreshPreview }) {
   const [taboos, refreshTaboos] = useState(0);
   const [rules, refreshRules] = useState(0);
   return <div className="tm-stack">
     <Extract refresh={() => { reload(); refreshRules(n => n + 1); refreshTaboos(n => n + 1); }}/>
     <p className="subtle">禁忌和「别再提」共用主题规则，可能同时显示。恢复提醒不会删除记忆。</p>
-    <Rules taboo key={'taboo' + taboos} sync={() => refreshRules(n => n + 1)}/>
-    <Rules key={'rule' + rules} sync={() => refreshTaboos(n => n + 1)}/>
+    <Rules taboo key={'taboo' + taboos} sync={() => { refreshRules(n => n + 1); refreshPreview(); }}/>
+    <Rules key={'rule' + rules} sync={() => { refreshTaboos(n => n + 1); refreshPreview(); }}/>
   </div>;
 }

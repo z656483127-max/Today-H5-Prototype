@@ -32,7 +32,7 @@ export default function Personalization({ persona, updatePersona }) {
   </Card>;
 }
 
-function Profile(props) {
+export function Profile(props) {
   const resource = useResource('profile');
   return <Result resource={resource}>{data => <Editor data={data} {...props}/>}</Result>;
 }

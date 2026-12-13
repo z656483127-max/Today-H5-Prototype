@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
 
 export async function api(path, method = 'GET', body, signal) {
+  const pcm = path === 'voice/asr';
   const response = await fetch('/api/tomorrow/' + path, {
     method, signal, cache: 'no-store', credentials: 'same-origin',
-    headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: JSON.stringify(body),
+    headers: { 'X-Requested-With': 'fetch', ...(body ? { 'Content-Type': pcm ? 'audio/pcm' : 'application/json' } : {}) },
+    body: pcm ? body : JSON.stringify(body),
   });
   if (response.status === 401) {
     location.assign('/user-login.html?next=' + encodeURIComponent(location.pathname + location.search));
     throw Error('请重新登录');
+  }
+  if (path === 'voice/tts' && response.ok) {
+    if (!response.headers.get('Content-Type')?.startsWith('audio/')) throw Error('未收到有效音频。');
+    return response.arrayBuffer();
   }
   if (path === 'export' && response.ok) {
     const name = response.headers.get('Content-Disposition')?.match(/tomorrow-my-data-\d{4}-\d{2}-\d{2}\.json/)?.[0];

@@ -46,7 +46,7 @@ test('朗读偏好、仅本地语音、切页停止与无语音回退', async ({
   await page.getByRole('button', { name: '发送' }).click();
   await expect(page.getByText('停止朗读')).toBeVisible();
   expect(await page.evaluate(() => window.spoken)).toEqual([['回复内容', true]]);
-  await nav.getByText('今日').click();
+  await nav.getByText('明天').click();
   await expect.poll(() => page.evaluate(() => window.stops)).toBe(1);
   await page.evaluate(() => { window.localVoice = false; });
   await nav.getByText('对话').click();
@@ -95,7 +95,7 @@ test('听写须主动开启，追加草稿，切页取消并忽略迟到结果',
   await page.evaluate(() => window.mic.finish('明天开会'));
   await expect(draft).toHaveValue('安排：明天开会');
   await start.click();
-  await nav.getByText('今日').click();
+  await nav.getByText('明天').click();
   await expect.poll(() => page.evaluate(() => window.mic.aborted)).toBe(true);
   await page.evaluate(() => window.mic.finish('迟到结果'));
   await nav.getByText('对话').click();

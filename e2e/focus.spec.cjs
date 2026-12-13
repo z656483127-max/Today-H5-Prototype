@@ -8,6 +8,8 @@ async function open(page) {
   await page.fill('#accountInput', account);
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
+  await page.getByRole('navigation').getByText('明天').click();
+  await page.getByText('更多：快捷入口、此刻情境、判断与回顾',{exact:true}).click();
   await expect(page.getByRole('tab', { name: '信息流' })).toBeVisible();
 }
 const click = (page, name) => page.getByRole('button', { name, exact: true }).click();
@@ -43,7 +45,7 @@ test('信息流筛选、依据、反馈原因与失败后撤回', async ({ page 
   await expect(page.getByText('暂时无法撤回')).toBeVisible();
   await click(page, '撤回不感兴趣');
   await expect(page.getByText('已撤回反馈')).toBeVisible();
-  await click(page, '有用');
+  await click(page.getByRole('tabpanel', { name: '信息流' }), '有用');
   await expect(page.getByRole('button', { name: '撤回评价' })).toBeVisible();
   expect(writes).toEqual([
     ['POST', { taskId: 'a', kind: 'not_interested', reasonCode: 'irrelevant' }],
