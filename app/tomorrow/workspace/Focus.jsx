@@ -1,3 +1,4 @@
+import Discover from './Discover';
 import { Button, Card, Fieldset, Select, Tabs } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
@@ -187,6 +188,6 @@ export default function Focus() {
   const [view, select] = useState('feed');
   return <Tabs label="今日关注" value={view} onChange={select} items={[
     { key: 'feed', name: '信息流', content: <Feed/> },
-    { key: 'board', name: '洞察板', content: <Board/> },
+    { key: 'board', name: '洞察板', content: <><Board/><Discover/></> },
   ]}/>;
 }
