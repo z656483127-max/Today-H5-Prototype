@@ -1,3 +1,4 @@
+import Diagnostics from './Diagnostics';
 import Personalization from './Personalization';
 import Preferences from './Preferences';
 import { useState } from 'react';
@@ -75,6 +76,7 @@ export default function Mine({ settings, apply, persona, updatePersona }) {
     </Card>
     <Preferences/>
     <Capabilities/>
+    <Diagnostics/>
     <Result resource={guardian}>{data => <Card><h2>守护状态</h2>
       <p>{data.running ? '运行中' : '未运行'}</p><p>{data.scope.join('、')}</p></Card>}</Result>
     <div className="tm-actions"><a href="/tomorrow.html?tab=today">TCK 与夜间流程</a>

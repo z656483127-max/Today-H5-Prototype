@@ -449,6 +449,14 @@
       "documented": true
     },
     {
+      "name": "NEXT_PUBLIC_METRIC_ENDPOINT",
+      "category": "runtime",
+      "owner": "ops",
+      "default": null,
+      "description": "工作台可选指标接收路径。构建时公开，仅支持同源绝对路径，留空关闭。不可放入密钥。",
+      "documented": true
+    },
+    {
       "name": "NEXT_RUNTIME",
       "category": "runtime",
       "default": null,

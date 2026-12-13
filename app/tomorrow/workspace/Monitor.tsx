@@ -1,3 +1,4 @@
+import { reporter } from './metrics';
 import { Component, useEffect, type ReactNode } from 'react';
 
 type Metric = { type: 'failure' | 'load' | 'lcp' | 'input', value: number };
@@ -5,15 +6,17 @@ type Metric = { type: 'failure' | 'load' | 'lcp' | 'input', value: number };
 // Only aggregate timings and counts. Never include message text, URLs or user IDs.
 function report(type: Metric['type'], value: number) {
   const metric = { type, value: Math.round(value) };
-  window.dispatchEvent(new CustomEvent<Metric>('tomorrow:metric', { detail: metric }));
   try {
     const key = 'tm.metric.' + type;
     sessionStorage.setItem(key, String(type === 'failure' ? Number(sessionStorage.getItem(key)) + 1 : metric.value));
   } catch { /* Storage may be unavailable in private browsing. */ }
+  reporter.record(type, metric.value);
+  window.dispatchEvent(new CustomEvent<Metric>('tomorrow:metric', { detail: metric }));
 }
 
 export function Monitor() {
   useEffect(() => {
+    const stop = reporter.start();
     const fault = () => report('failure', 1);
     window.addEventListener('error', fault);
     window.addEventListener('unhandledrejection', fault);
@@ -31,6 +34,7 @@ export function Monitor() {
       observers.push(observer);
     }
     return () => {
+      stop();
       observers.forEach(o => o.disconnect());
       window.removeEventListener('error', fault);
       window.removeEventListener('unhandledrejection', fault);
