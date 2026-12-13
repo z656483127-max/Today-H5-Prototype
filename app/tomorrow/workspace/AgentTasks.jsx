@@ -28,7 +28,7 @@ function Progress({ task, stop, busy, answer }) {
     </>}
     {result?.summary && <p>{result.summary}</p>}
     {result?.report && <details><summary>查看报告</summary>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{result.report}</p>
+      <p className="tm-pre">{result.report}</p>
       {result.sources?.map(({ url, title }, i) => /^https?:\/\//i.test(url) &&
         <p key={i}><a href={url} target="_blank" rel="noopener noreferrer">{title || url}</a></p>)}
     </details>}

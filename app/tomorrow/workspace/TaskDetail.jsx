@@ -1,6 +1,6 @@
+import { Button, Fieldset, Input, Modal } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
-import { Button, Input, Modal } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result } from './Shared';
 
@@ -97,7 +97,7 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
       const available = [...(transitions[task.disposition || 'pending'] || [])];
       if (task.taskType === 'plan' && ['queued', 'running'].includes(task.status) && task.disposition !== 'cancelled') available.push('recover');
       const valid = Number.isInteger(task.version) && task.version > 0;
-      return <fieldset className="tm-stack" style={{ minWidth: 0, border: 0, padding: 0 }} disabled={busy}>
+      return <Fieldset disabled={busy}>
         <strong>{task.title}</strong>
         <p>{task.description}</p>
         <p>{task.result?.title || task.summary}</p>
@@ -123,7 +123,7 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
         })}>访问 {link.url.hostname}</Button>}
         <Organization task={task} save={save}/>
         <Button tone="quiet" onClick={async () => await ask('永久删除「' + task.title + '」？', { danger: true }) && save('DELETE')}>删除任务</Button>
-      </fieldset>;
+      </Fieldset>;
     }}</Result>
     {error && <p role="alert">{error}</p>}
   </Modal>;

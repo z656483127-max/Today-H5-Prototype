@@ -1,7 +1,7 @@
+import { Button, Card, Fieldset, Tabs } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
-import { Button, Card, Tabs } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Empty, Result } from './Shared';
 
@@ -41,14 +41,14 @@ function Timing({ taskId }) {
     } catch (err) { fail(err.message); }
     finally { lock(false); }
   }
-  return <fieldset className="tm-stack" disabled={busy}>
+  return <Fieldset disabled={busy}>
     <legend>现在提醒你合适吗？</legend>
     <p className="subtle">会影响主动提醒时段，同一卡片以最后一次提交为准。</p>
     <div className="tm-actions">{Object.entries(timingOptions).map(([value, label]) =>
       <Button key={value} tone={saved === value ? 'primary' : 'quiet'} aria-pressed={saved === value}
         disabled={saved === value} onClick={() => submit(value)}>{label}</Button>)}</div>
     <p role="status">{busy ? '正在提交…' : error || (saved && '已记录时机反馈 · ' + timingOptions[saved])}</p>
-  </fieldset>;
+  </Fieldset>;
 }
 
 function Feedback({ item, reasons, savedRows }) {

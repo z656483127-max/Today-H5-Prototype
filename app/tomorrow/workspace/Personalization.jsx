@@ -1,6 +1,6 @@
+import { Button, Card, Fieldset, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
-import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { Result } from './Shared';
 import { api, useResource } from './api';
 
@@ -69,7 +69,7 @@ function Editor({ assistant, data, close, saved }) {
   }
   return <Modal title={assistant ? '助手人设' : '个人资料'} onClose={() => !busy && close()}>
     <form onSubmit={submit}>
-      <fieldset disabled={busy} className="tm-stack">
+      <Fieldset disabled={busy}>
         {assistant ? <>
           <Input label="助手名字" placeholder="首次保存请填写名字" required maxLength={20} {...bind('name')}/>
           <label className="tm-field">交流风格<select {...bind('style')}>
@@ -85,7 +85,7 @@ function Editor({ assistant, data, close, saved }) {
         </>}
         {error && <p role="alert">{error}</p>}
         <Button type="submit" disabled={disabled}>{busy ? '保存中…' : '保存修改'}</Button>
-      </fieldset>
+      </Fieldset>
     </form>
   </Modal>;
 }

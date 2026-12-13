@@ -163,7 +163,7 @@ export default function Chat({ request, dismiss, visible, voice, assistantName }
       turns={Object.hasOwn(history, id) ? history[id] : []} close={() => browse(false)}/>}
     <div role="log" aria-label="当前对话" aria-busy={busy}>{Object.hasOwn(history, id) && history[id].map(turn => <Card key={turn.turnId}>
       <strong>{turn.text}</strong>
-      {turn.names?.length > 0 && <p>附件 · {turn.names.join('、')}</p>}<p style={{ whiteSpace: 'pre-wrap' }}><Answer text={turn.answer}/></p>
+      {turn.names?.length > 0 && <p>附件 · {turn.names.join('、')}</p>}<p className="tm-pre"><Answer text={turn.answer}/></p>
       {voice?.tts === true && turn.done && <Button disabled={listening} tone="quiet" onClick={() => reader.read(turn.turnId, turn.answer)}>
         {reader.playing === turn.turnId ? '停止朗读' : '朗读回复'}
       </Button>}
@@ -194,7 +194,7 @@ export default function Chat({ request, dismiss, visible, voice, assistantName }
       {noMemory && <p className="subtle">仍保留聊天记录。明确要求记住的内容仍可能保存。</p>}
       <details><summary>添加附件（{attachments.files.length}/3）</summary>
         <p className="subtle">每份最多 5 MiB。选择即上传，图片和扫描件可能使用在线文字识别。</p>
-        <input type="file" aria-label="上传附件" style={{ maxWidth: '100%' }} disabled={blocked || attachments.files.length >= 3}
+        <input type="file" aria-label="上传附件" className="tm-input-wide" disabled={blocked || attachments.files.length >= 3}
           onChange={e => { attachments.upload(e.target.files[0]); e.target.value = ''; }}/>
       </details>
       {attachments.pending && <p role="status">正在处理附件…</p>}

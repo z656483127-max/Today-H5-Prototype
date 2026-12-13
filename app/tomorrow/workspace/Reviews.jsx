@@ -41,7 +41,7 @@ function Period({ kind }) {
         <h3>复盘报告</h3>
         {report && <>
           <p className="subtle">{report.source === 'model' ? '模型生成' : '规则生成'}{report.stale && ' · 数据已变化'}</p>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{report.text}</p>
+          <p className="tm-pre">{report.text}</p>
         </>}
         {result?.persisted === false && <p role="alert">报告未保存，离开前请复制内容。</p>}
         {data.reportStorage === 'unavailable' && !result && <p role="alert">暂时无法读取已保存的报告。</p>}

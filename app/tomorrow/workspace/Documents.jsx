@@ -1,7 +1,7 @@
+import { Button, Card, Fieldset, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
-import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Empty, Result } from './Shared';
 
@@ -55,7 +55,7 @@ function Editor({ doc, saved, close }) {
     return write(path + '/versions', 'POST', body);
   }
   return <Modal title={doc.title || '新建文档'} onClose={() => !busy && close()}>
-    <fieldset disabled={busy}>
+    <Fieldset disabled={busy}>
       {mode === 'history' ? <>
         <div className="tm-actions">
           <Button onClick={() => change('append')}>新版本</Button>
@@ -75,7 +75,7 @@ function Editor({ doc, saved, close }) {
           {mode === 'delete' ? '确认删除' : '保存'}
         </Button>
       </form>}
-    </fieldset>
+    </Fieldset>
     {busy && <p role="status">处理中…</p>}
     {error && <p role="alert">{error}</p>}
   </Modal>;

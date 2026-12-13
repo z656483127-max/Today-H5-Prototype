@@ -71,3 +71,7 @@
 @media (forced-colors: active) {
   .tm-workspace :is([aria-current], [aria-pressed=true], [aria-selected=true]) { border: 2px solid Highlight; }
 }
+
+.tm-workspace .tm-pre { white-space: pre-wrap; }
+.tm-workspace .tm-input-wide { max-width: 100%; }
+.tm-workspace .tm-scroll-y { max-height: 50dvh; overflow-y: auto; overflow-anchor: none; }

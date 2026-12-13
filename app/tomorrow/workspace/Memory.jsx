@@ -34,7 +34,7 @@ export default function Memory() {
     </form>
     <Result resource={memory}>{({ items }) => items.length ? <Incremental items={items}>{item =>
       <Card key={item.factId} aria-label={item.text.slice(0, 60)}><p className="subtle">{{ fact: '事实', taboo: '禁忌', goal: '目标' }[item.type] || '记忆'}</p>
-        <p style={{ whiteSpace: 'pre-wrap' }}>{item.text}</p>
+        <p className="tm-pre">{item.text}</p>
         {item.factId && Number.isSafeInteger(item.version) && item.version > 0 &&
           <div className="tm-actions">
             <Button disabled={busy} tone="quiet" onClick={() => select({ item })}>编辑</Button>
@@ -80,7 +80,7 @@ function MemoryDialog({ item, removing, close, finish }) {
   return <Modal title={removing ? '删除记忆' : '编辑记忆'} onClose={dismiss}>
     <form className="tm-stack" onSubmit={submit}>
       {removing ? <>
-        <p style={{ whiteSpace: 'pre-wrap' }}>{item.text}</p>
+        <p className="tm-pre">{item.text}</p>
         <p>删除后无法恢复这条记忆。聊天记录仍会保留。</p>
       </> : <label className="tm-field">记忆内容
         <textarea rows={5} maxLength={1000} value={draft} readOnly={busy || stale}
