@@ -35,6 +35,13 @@ export default function Workspace() {
       window.scrollTo(0, 0);
     }
   }, [current]);
+  const [request, setRequest] = useState(null);
+  function prepareTask(next) {
+    setRequest(next);
+    navigating.current = true;
+    openChat(true);
+    select(pages.findIndex(entry => entry[2] === Chat));
+  }
   const [chatOpened, openChat] = useState(false);
   const [title, , Page, legacy] = pages[current];
   const settings = useResource('settings');
@@ -56,8 +63,8 @@ export default function Workspace() {
       </header>
       <main>
         <h1 ref={heading} tabIndex={-1}>{title}</h1>
-        {Page !== Chat && <Boundary key={current}><Page settings={{ ...settings, data: prefs }} apply={apply} persona={custom ? { data: { persona: custom } } : persona} updatePersona={updatePersona}/></Boundary>}
-        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat assistantName={assistantName} visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
+        {Page !== Chat && <Boundary key={current}><Page prepareTask={prepareTask} settings={{ ...settings, data: prefs }} apply={apply} persona={custom ? { data: { persona: custom } } : persona} updatePersona={updatePersona}/></Boundary>}
+        {chatOpened && <div hidden={Page !== Chat}><Boundary><Chat request={request} dismiss={() => setRequest(null)} assistantName={assistantName} visible={Page === Chat} voice={prefs?.voice}/></Boundary></div>}
       </main>
       <nav id="workspace-nav" aria-label="工作台">{pages.map(([label, Icon], index) =>
         <button key={label} aria-current={index === current ? 'page' : undefined} onClick={() => {

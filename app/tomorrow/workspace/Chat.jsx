@@ -13,7 +13,7 @@ function Answer({ text }) {
     <a key={i} download={part} href={parts[i + 1]}>下载 {part}</a> : null);
 }
 
-export default function Chat({ visible, voice, assistantName }) {
+export default function Chat({ request, dismiss, visible, voice, assistantName }) {
   const [browsing, browse] = useState(false);
   const remote = useResource('conversations');
   const [created, set] = useState([]);
@@ -76,7 +76,7 @@ export default function Chat({ visible, voice, assistantName }) {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ text, conversationId: id, turnId, noTools: !/ppt|文档|改一下正文|表格|报告|幻灯片|pdf/i.test(text) }),
+        body: JSON.stringify({ text, conversationId: id, turnId, noTools: !/后台任务|ppt|文档|改一下正文|表格|报告|幻灯片|pdf/i.test(text) }),
       });
       if (response.status === 401) location.assign('/user-login.html?next=/tomorrow/workspace');
       const answer = await consume(response, turnId, schedule);
@@ -114,6 +114,22 @@ export default function Chat({ visible, voice, assistantName }) {
     </Card>)}</div>
     {reader.notice && <p role="status">{reader.notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {request && <Card>
+      <strong>后台任务请求</strong>
+      <p>{request.text}</p>
+      <p className="subtle">发送后，请回到任务页查看实际进度。</p>
+      {draft && <p>请先处理当前草稿。</p>}
+      {!threads.some(t => t.id === request.id) && <p>暂未找到原会话，请确认会话仍可用。</p>}
+      <div className="tm-actions">
+        <Button disabled={busy || listening || !!draft || !threads.some(t => t.id === request.id)} onClick={() => {
+          switchTo(request.id);
+          edit(request.text);
+          fail('');
+          dismiss();
+        }}>填入{request.id === 'main' ? '主对话' : '原旁聊'}草稿</Button>
+        <Button tone="quiet" onClick={dismiss}>取消请求</Button>
+      </div>
+    </Card>}
     <form className="tm-stack" onSubmit={send}>
       <textarea aria-label="输入消息" disabled={busy || listening} rows={3} placeholder={"发消息给 " + assistantName} value={draft} onChange={e => edit(e.target.value)}/>
       {voice?.asr === true && !busy && <>

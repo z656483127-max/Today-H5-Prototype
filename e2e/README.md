@@ -74,3 +74,18 @@ monitor.spec 在独立浏览器脚本中拦截 fetch 检查协议，不向公网
 拆解用例检查对应 turn.completed、助手气泡可见和任务 ID 集合不变。旁聊用例在新建旁聊后检查全局记忆的 source 与本次会话 ID 一致，且用户原话包含三项信息，然后切回主聊验证新轮次完成。接口没有公开模型内部上下文，这条浏览器用例证明持久化与主聊正常完成，不声称验证模型逐字复述。真实模型语义质量单独验收。能力“检查未通过”分支使用 mock，时机四项与撤回 404 由 focus.spec 覆盖。
 
 2026-12-13 云端验收记录：Linux、生产构建、Chromium、独立空白 STORE_DATA_DIR 和测试账号库副本，30/30 通过。模型提供方使用本机 HTTP 测试替身，账号、SSE、工具执行、文档版本、下载及记忆持久化使用真实应用链路。Windows 真模型复验另计。演示模式单独启动，实测 / → /today → /tomorrow.html?tab=today → 200。
+
+### 本地模型替身
+
+在隔离数据目录和测试账号库下运行。先启动 `node e2e/local-model.cjs`，另开终端在启动测试服务前设置以下进程变量（PowerShell）。
+
+```powershell
+$env:REAL_MODEL_ENABLED='1'
+$env:DEEPSEEK_BASE_URL='http://127.0.0.1:3920'
+$env:DEEPSEEK_API_KEY='sk-local-fixture'
+$env:TOMORROW_CHAT_NATIVE_STREAM='0'
+```
+
+按上文启动服务并运行 `npm run e2e`。替身仅在回环地址响应固定题目，保留真实聊天路由、工具执行、存储和浏览器 SSE，仍会消耗本地生成配额。不要连接生产数据。验收模型效果时关闭这两个测试进程，另开干净终端按真实配置重启。
+
+后台任务用例模拟列表、停止和聊天。新建必须由主对话工具派发，任务接口 POST 仅支持 stop。真实验收请核对任务 ID、执行记录、停止后回读及待回答任务的原会话。

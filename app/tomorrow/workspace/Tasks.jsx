@@ -1,8 +1,11 @@
+import dynamic from 'next/dynamic';
 import Reschedule from './Reschedule';
 import { useState } from 'react';
 import { Button, Card, Input, Tabs, Toast } from '@/components/tomorrow/design';
 import { useResource } from './api';
 import { Empty, Result } from './Shared';
+
+const AgentTasks = dynamic(() => import('./AgentTasks'), { loading: () => <p role="status">正在加载后台任务…</p> });
 
 function List({ items, query, open }) {
   const matches = items.filter(t => t.title?.toLowerCase().includes(query.trim().toLowerCase()));
@@ -19,14 +22,15 @@ function List({ items, query, open }) {
   </Card>) : <Empty>{query ? '没有匹配的任务。' : '暂无任务。'}</Empty>;
 }
 
-export default function Tasks() {
+export default function Tasks({ prepareTask }) {
   const [query, search] = useState('');
   const [view, select] = useState('list');
   return <>
-    <Input label="搜索任务" type="search" value={query} onChange={e => search(e.target.value)} />
+    {view !== 'agent' && <Input label="搜索任务" type="search" value={query} onChange={e => search(e.target.value)} />}
     <Tabs label="任务视图" value={view} onChange={select} items={[
       { key: 'list', name: '最近 50 条', content: <Recent query={query}/> },
       { key: 'board', name: '项目看板', content: <Board query={query}/> },
+      { key: 'agent', name: '后台任务', content: <AgentTasks prepareTask={prepareTask}/> },
     ]}/>
   </>;
 }
