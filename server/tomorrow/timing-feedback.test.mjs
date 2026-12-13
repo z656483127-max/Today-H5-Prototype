@@ -130,3 +130,23 @@ test('第二步隐式口味：他自己发消息的时段 → 从不在的时段
   const src = (await import('node:fs')).readFileSync(new URL('./readModels/pushInputs.js', import.meta.url), 'utf8');
   assert.match(src, /activityOf\(createMessageStore\(\)\.userEpisodes\(\{ actor, limit: 2000 \}\)\.map\(\(e\) => e\.ts\)/);
 });
+
+// B1（2026-12-13 DSH）：targetKind 跨端统一 canonical='task'。
+// 经典版发 task、工作台发 card —— 同一目标必须只保留一条（最后一次为准），否则 across-surface 双计。
+test('targetKind 跨端归一：card 与 task 视为同一目标，只保留最后一条', () => {
+  const store = createTimingFeedbackStore();
+  const actor = 'tf-kind-unify';
+  assert.equal(store.record(actor, { targetKind: 'card', targetId: 'k1', verdict: 'well' }).ok, true);
+  assert.equal(store.record(actor, { targetKind: 'task', targetId: 'k1', verdict: 'poor', reason: 'too_late' }).ok, true);
+  const rows = store.list(actor).filter((x) => x.targetId === 'k1');
+  assert.equal(rows.length, 1, '同一目标跨端只留一条');
+  assert.equal(rows[0].targetKind, 'task', '落库/响应统一为 canonical task');
+  assert.equal(rows[0].verdict, 'poor', '最后一次为准');
+  // 反向顺序同样归一
+  assert.equal(store.record(actor, { targetKind: 'task', targetId: 'k2', verdict: 'well' }).ok, true);
+  assert.equal(store.record(actor, { targetKind: 'card', targetId: 'k2', verdict: 'poor', reason: 'too_early' }).ok, true);
+  const rows2 = store.list(actor).filter((x) => x.targetId === 'k2');
+  assert.equal(rows2.length, 1);
+  assert.equal(rows2[0].targetKind, 'task');
+  assert.equal(rows2[0].reason, 'too_early');
+});

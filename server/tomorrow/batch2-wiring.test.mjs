@@ -90,7 +90,11 @@ test('owner capabilities HTTP handler exposes both unavailable ports with reason
     const port = body.items.find(x => x.id === id);
     assert.equal(port.enabled, false);
     assert.equal(port.probe.ok, false);
-    assert.ok(port.probe.detail.trim());
   }
-  assert.match(body.items.find(x => x.id === 'scheduler').probe.detail, /scheduler disabled\/manual trigger only/);
+  // B2（2026-12-13 DSH）：路由只下发 probe 白名单 {id, ok}，不再暴露 detail 内部文本。
+  const scheduler = body.items.find(x => x.id === 'scheduler');
+  assert.deepEqual(Object.keys(scheduler.probe).sort(), ['id', 'ok']);
+  assert.equal(scheduler.probe.detail, undefined);
+  assert.deepEqual(Object.keys(scheduler).sort(), ['cost', 'enabled', 'id', 'kind', 'label', 'probe']);
+  assert.equal(body.note.includes('DSH'), false, 'note 不应暴露内部设计口径');
 });

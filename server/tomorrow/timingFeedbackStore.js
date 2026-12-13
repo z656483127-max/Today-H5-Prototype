@@ -39,6 +39,10 @@ export function createTimingFeedbackStore({ env = process.env, now = () => Date.
         || (deliveredAt != null && (typeof deliveredAt !== 'string' || !Number.isFinite(Date.parse(deliveredAt))))) {
         return fail('invalid_input', 'targetKind/targetId/verdict(well|poor)/reason(too_early|too_late|bad_moment，仅 poor)/deliveredAt(ISO) 不合法');
       }
+      // B1（2026-12-13 DSH）：targetKind 跨端统一口径 canonical='task'。
+      // 经典版发 task、工作台发 card，同一目标曾因 kind 不同被计两条；这里在存储边界归一，
+      // 去重键统一为 (actor, 'task', targetId)，响应 item 也回 canonical 值（前端只校验 id/verdict）。
+      const canonicalKind = targetKind === 'card' ? 'task' : targetKind;
       const at = new Date(now()).toISOString();
       const delivered = deliveredAt != null ? new Date(Date.parse(deliveredAt)).toISOString() : at;
       if (Date.parse(delivered) > now() + 60e3) return fail('invalid_input', 'deliveredAt 不能在将来');
@@ -46,9 +50,9 @@ export function createTimingFeedbackStore({ env = process.env, now = () => Date.
         return withFileLock(file, () => {
           const cur = readState(file);
           if (!cur.ok) return cur;
-          const mine = cur.state.items.filter((x) => x.actor === actor && !(x.targetKind === targetKind && x.targetId === targetId));
+          const mine = cur.state.items.filter((x) => x.actor === actor && !(x.targetKind === canonicalKind && x.targetId === targetId));
           const others = cur.state.items.filter((x) => x.actor !== actor);
-          const item = { actor, targetKind, targetId, verdict, reason: verdict === 'poor' ? reason : null, deliveredAt: delivered, at };
+          const item = { actor, targetKind: canonicalKind, targetId, verdict, reason: verdict === 'poor' ? reason : null, deliveredAt: delivered, at };
           cur.state.items = [...others, ...mine.slice(-(TIMING_FEEDBACK_CAP - 1)), item];
           const w = persistStateAtomic(file, cur.state);
           return w.ok ? { ok: true, item } : fail('storage_error', w.message || '写入失败');

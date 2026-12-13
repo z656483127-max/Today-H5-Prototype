@@ -126,7 +126,9 @@ test('16 能力 GET 返回真实清单及未配置探测；异步读取失败 50
     const item = data.items.find(i => i.id === id);
     assert.equal(item.enabled, false);
     assert.equal(item.probe.ok, false);
-    assert.ok(item.probe.detail.trim());
+    // B2（2026-12-13 DSH）：不再下发 probe.detail。
+    assert.deepEqual(Object.keys(item.probe).sort(), ['id', 'ok']);
+    assert.equal(item.probe.detail, undefined);
   }
   assert.equal(data.items.find(i=>i.id==='embed').probe.ok, false);
   assert.equal((await capabilities(new Request(req.url))).status, 401);
