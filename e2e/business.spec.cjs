@@ -6,6 +6,8 @@ async function open(page) {
   await page.fill('#accountInput', account);
   await page.fill('#passwordInput', password);
   await page.click('#loginPwdBtn');
+  // Wait for the initial client-side resource before interacting with server-rendered tabs.
+  await expect(page.getByRole("tabpanel", { name: "日程" }).getByRole("article").first()).toBeVisible();
 }
 const tab = (page, name) => page.getByRole('tab', { name, exact: true }).click();
 const button = (page, name) => page.getByRole('button', { name, exact: true });
