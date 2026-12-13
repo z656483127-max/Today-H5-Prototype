@@ -150,3 +150,16 @@ test('targetKind 跨端归一：card 与 task 视为同一目标，只保留最�
   assert.equal(rows2[0].targetKind, 'task');
   assert.equal(rows2[0].reason, 'too_early');
 });
+
+// B3（2026-12-13 DSH）：导出 fail-closed——存储损坏必须抛 storage_error（导出路由 503），不能静默空数组。
+test('导出 fail-closed：时机存储损坏抛 storage_error；正常返回脱敏行', async () => {
+  const { timingFeedbackForExport } = await import('./application/timingFeedback.js');
+  assert.throws(
+    () => timingFeedbackForExport('u1', { store: { listResult: () => ({ ok: false, code: 'storage_error', message: '坏' }) } }),
+    (e) => e && e.code === 'storage_error',
+  );
+  const rows = timingFeedbackForExport('u1', {
+    store: { listResult: () => ({ ok: true, items: [{ actor: 'u1', targetKind: 'task', targetId: 't1', verdict: 'well', at: '2026-12-10T00:00:00.000Z' }] }) },
+  });
+  assert.deepEqual(rows, [{ targetKind: 'task', targetId: 't1', verdict: 'well', at: '2026-12-10T00:00:00.000Z' }]);
+});

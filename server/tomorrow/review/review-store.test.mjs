@@ -137,6 +137,72 @@ test('读模型：注入 reader 时按 owner 归一（任务 created/due/complet
   assert.equal(facts.habitDomainAvailable, false);
 });
 
+// B4（2026-12-13 DSH）：readEvents 的 SQLite 分支契约——工作台日程（tomorrow_schedule_events）
+// 必须计入复盘；只读未删除行（deleted_at IS NULL）；SQLite 故障时旧 calendar.json 仍计（双读互不阻断）。
+test('读模型：日程双读——SQLite 工作台日程计入 + 只读未删除 + SQLite 故障时旧日历仍计', () => {
+  const fakeSqlite = () => ({
+    prepare(sql) {
+      if (/sqlite_master/.test(sql)) {
+        return { get: (name) => (name === 'tomorrow_schedule_events' ? { name } : undefined) };
+      }
+      if (/tomorrow_schedule_events/.test(sql)) {
+        assert.match(sql, /deleted_at IS NULL/, '只读未删除的日程');
+        assert.match(sql, /owner_id IS \?/, 'NULL-safe owner 键（B6）');
+        return { all: (key) => (key === OWNER ? [
+          { start_at: '2026-12-09T02:00:00.000Z', end_at: null, all_day: 0, repeat_rule: null },
+          { start_at: '2026-12-10T02:00:00.000Z', end_at: null, all_day: 0, repeat_rule: null },
+        ] : []) };
+      }
+      throw Error('unexpected sql: ' + sql);
+    },
+  });
+  const deps = {
+    storeForOwner: () => ({ tasks: { list: () => [] } }),
+    memory: { profileSnapshot: () => ({ ok: true, state: { facts: [] } }) },
+    calendar: { list: () => [{ actor: OWNER, startAt: '2026-12-10T01:00:00.000Z' }] },
+    sqlite: fakeSqlite,
+    authnEnabled: () => true,
+  };
+  const facts = readOwnerFacts({ actor: OWNER, now: NOW, zone: 'Asia/Shanghai', deps });
+  assert.deepEqual(facts.events.map((e) => e.day), ['2026-12-09', '2026-12-10', '2026-12-10'],
+    'SQLite 两行 + 旧日历一行都应计入');
+  // owner 隔离：fake 对别的 actor 返回空
+  const other = readOwnerFacts({ actor: 'other-owner', now: NOW, zone: 'Asia/Shanghai', deps });
+  assert.deepEqual(other.events.map((e) => e.day), ['2026-12-10'], '别的 actor 的 SQLite 行不计入（旧日历 mock 仍返回）');
+  // SQLite 故障：旧日历仍计，不整段挂
+  const facts2 = readOwnerFacts({
+    actor: OWNER, now: NOW, zone: 'Asia/Shanghai',
+    deps: { ...deps, sqlite: () => { throw Error('sqlite down'); } },
+  });
+  assert.deepEqual(facts2.events.map((e) => e.day), ['2026-12-10'], 'SQLite 不可用时旧日历照常');
+});
+
+// B5+B6（2026-12-13 DSH）：重复日程按 RRULE 展开；demo 模式 owner 键为 NULL（与 eventStore 写侧一致）。
+test('读模型：B5 重复日程按 RRULE 展开 + B6 demo 模式 owner 键为 NULL', () => {
+  const rows = [{ start_at: '2026-12-07T02:00:00.000Z', end_at: null, all_day: 0, repeat_rule: 'FREQ=WEEKLY;BYDAY=MO;COUNT=2' }];
+  let seenKey = 'unset';
+  const fake = () => ({
+    prepare(sql) {
+      if (/sqlite_master/.test(sql)) return { get: (name) => (name === 'tomorrow_schedule_events' ? { name } : undefined) };
+      if (/tomorrow_schedule_events/.test(sql)) {
+        assert.match(sql, /owner_id IS \?/);
+        return { all: (key) => { seenKey = key; return rows; } };
+      }
+      throw Error('unexpected sql: ' + sql);
+    },
+  });
+  const deps = {
+    storeForOwner: () => ({ tasks: { list: () => [] } }),
+    memory: { profileSnapshot: () => ({ ok: true, state: { facts: [] } }) },
+    calendar: { list: () => [] },
+    sqlite: fake,
+    authnEnabled: () => false, // demo 模式
+  };
+  const facts = readOwnerFacts({ actor: OWNER, now: NOW, zone: 'Asia/Shanghai', deps });
+  assert.equal(seenKey, null, 'demo 模式 owner 键为 NULL（否则复盘日程恒为 0）');
+  assert.deepEqual(facts.events.map((e) => e.day).sort(), ['2026-12-07', '2026-12-14'], '每周一 COUNT=2 应展开为 2 天');
+});
+
 test('读模型 fail-closed：记忆读取失败抛出（L4 据此回 503），不静默给空', () => {
   const deps = {
     storeForOwner: () => ({ tasks: { list: () => [] } }),

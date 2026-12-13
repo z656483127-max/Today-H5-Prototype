@@ -29,7 +29,9 @@ export function interruptBudgetFor(actor, { now = Date.now(), interruptedToday =
     }
   } catch { /* 少一路信号 */ }
   try { const s = defaultTckBundleStore().seenStats({ ownerId: actor, days: Math.max(0, Math.min(14, (now - since) / 86400e3)) }); if (s.ok) { cardShown = s.shown; cardDismissed = s.dismissed; } } catch { /* 少一路信号 */ }
-  try { timingPoor = createTimingFeedbackStore().list(actor).filter((x) => x.verdict === 'poor' && Date.parse(x.at) >= since).length; } catch { /* 少一路信号 */ }
+  // B3 决策（2026-12-13 DSH）：本路读失败按 0 算属「只会更宽松地回到原口径」的刻意降级，保留；
+  // 用户可见的查询/导出已 fail-closed（timing/feedback GET 503、导出 503）。这里不改成显式失败以免打挂推送主链。
+  try { timingPoor = createTimingFeedbackStore().list(actor).filter((x) => x.verdict === 'poor' && Date.parse(x.at) >= since).length; } catch { /* 少一路信号（已登记降级） */ }
   const base = interruptBudget({ intrusiveVotes, cardShown, cardDismissed, timingPoor, interruptedToday });
   const applied = apply ? appliedBudgetFor(actor, { now }) : null;
   if (!applied) return base;

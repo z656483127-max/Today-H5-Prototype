@@ -503,7 +503,7 @@ const countChars = (text) => Array.from(String(text == null ? '' : text)).length
 // 包级关系 / 核心属性：优先复用 ooxml.js 的导出，缺失时用等价内联实现降级路径（同文件头 TODO）
 // ---------------------------------------------------------------------------
 function officeRootRels(target) {
-  const fn = ooxml && (ooxml.officeRootRelsXML || ooxml.officeRootRels);
+  const fn = ooxml && (ooxml.officeRootRelsXML);
   if (typeof fn === 'function') {
     const value = fn(target);
     if (typeof value === 'string' && value) return value;
@@ -512,7 +512,7 @@ function officeRootRels(target) {
 }
 
 function coreProps(title) {
-  const fn = ooxml && (ooxml.corePropsXML || ooxml.corePropertiesXML);
+  const fn = ooxml && (ooxml.corePropsXML);
   if (typeof fn === 'function') {
     const value = fn(title);
     if (typeof value === 'string' && value) return value;
@@ -521,7 +521,7 @@ function coreProps(title) {
 }
 
 function appProps() {
-  const fn = ooxml && (ooxml.appPropsXML || ooxml.appPropertiesXML);
+  const fn = ooxml && (ooxml.appPropsXML);
   if (typeof fn === 'function') {
     const value = fn('Tomorrow');
     if (typeof value === 'string' && value) return value;

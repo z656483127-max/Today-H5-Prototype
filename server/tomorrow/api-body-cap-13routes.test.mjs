@@ -104,6 +104,13 @@ function chunkedRequest(url, { method = 'POST', chunks = 40, chunkBytes = 32 * 1
 
 const p5Token = issueSession('p5-13routes-tester');
 
+// B7（2026-12-13 DSH）：遗留 fixture 路由在账号模式 404；其解析层 body-cap 契约需在 demo 模式验证。
+const inDemoMode = async (fn) => {
+  const prev = process.env.TOMORROW_AUTHN_ENABLED;
+  process.env.TOMORROW_AUTHN_ENABLED = '0';
+  try { return await fn(); } finally { process.env.TOMORROW_AUTHN_ENABLED = prev; }
+};
+
 // 13 路由清单：handler / 调用上下文 / 鉴权（admin cookie 或 p5 会话）/ 体上限。
 const ROUTES = [
   { name: 'admin/users POST', method: 'POST', call: (req) => postUsers(req), admin: true, limit: ADMIN_LIMIT },
@@ -114,23 +121,25 @@ const ROUTES = [
   { name: 'p5/loop/decide POST', method: 'POST', call: (req) => postDecide(req), p5: true, limit: DEFAULT_LIMIT },
   { name: 'p5/loop/feedback POST', method: 'POST', call: (req) => postLoopFeedback(req), p5: true, limit: DEFAULT_LIMIT },
   { name: 'p5/loop/proposals POST', method: 'POST', call: (req) => postProposals(req), p5: true, limit: DEFAULT_LIMIT },
-  { name: 'briefs/[param]/enabled PUT', method: 'PUT', call: (req) => putBriefEnabled(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
-  { name: 'briefs/[param]/preference PUT', method: 'PUT', call: (req) => putBriefPreference(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
-  { name: 'briefs/[param]/schedule PUT', method: 'PUT', call: (req) => putBriefSchedule(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
-  { name: 'briefs/generate POST', method: 'POST', call: (req) => postBriefGenerate(req), limit: DEFAULT_LIMIT },
-  { name: 'widgets/[widgetId]/feedback POST', method: 'POST', call: (req) => postWidgetFeedback(req, { params: { widgetId: 'w-none' } }), limit: DEFAULT_LIMIT },
+  // 遗留全局 fixture 路由（B7 后账号模式 404）：body-cap 契约只在 demo 模式有意义，标注 legacy 由用例切环境。
+  { name: 'briefs/[param]/enabled PUT', method: 'PUT', legacy: true, call: (req) => putBriefEnabled(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
+  { name: 'briefs/[param]/preference PUT', method: 'PUT', legacy: true, call: (req) => putBriefPreference(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
+  { name: 'briefs/[param]/schedule PUT', method: 'PUT', legacy: true, call: (req) => putBriefSchedule(req, { params: { param: 'morning_brief' } }), limit: DEFAULT_LIMIT },
+  { name: 'briefs/generate POST', method: 'POST', legacy: true, call: (req) => postBriefGenerate(req), limit: DEFAULT_LIMIT },
+  { name: 'widgets/[widgetId]/feedback POST', method: 'POST', legacy: true, call: (req) => postWidgetFeedback(req, { params: { widgetId: 'w-none' } }), limit: DEFAULT_LIMIT },
 ];
 
 test('13 路由超大请求体（content-length 声明超限）→ 413 + demo.invalid_input 信封', async () => {
   const { cookie } = await adminFixture();
   for (const r of ROUTES) {
     const big = JSON.stringify({ pad: 'x'.repeat(r.limit + 4096) });
-    const res = await r.call(mk(r.method, '/x', {
+    const fire = () => r.call(mk(r.method, '/x', {
       cookie: r.admin ? cookie : undefined,
       token: r.p5 ? p5Token : undefined,
       headers: r.admin ? { 'X-Requested-With': 'fetch' } : {},
       rawBody: big,
     }));
+    const res = r.legacy ? await inDemoMode(fire) : await fire();
     assert.equal(res.status, 413, r.name + ' 应 413');
     const data = await res.json();
     assert.equal(data.object, 'error', r.name);
@@ -140,7 +149,7 @@ test('13 路由超大请求体（content-length 声明超限）→ 413 + demo.in
 });
 
 test('流式体（无 content-length）超限截停 → 413（widgets feedback）', async () => {
-  const res = await postWidgetFeedback(chunkedRequest('/api/today-pages/v2/widgets/w-none/feedback'), { params: { widgetId: 'w-none' } });
+  const res = await inDemoMode(() => postWidgetFeedback(chunkedRequest('/api/today-pages/v2/widgets/w-none/feedback'), { params: { widgetId: 'w-none' } }));
   assert.equal(res.status, 413);
   const data = await res.json();
   assert.equal(data.code, 'demo.invalid_input');
@@ -169,11 +178,11 @@ test('非 optional 路由空体 → 400（object-feedbacks POST）', async () =>
 });
 
 test('optional 路由空体仍放行：briefs/generate 与 widgets/feedback', async () => {
-  const gen = await postBriefGenerate(mk('POST', '/api/today-pages/v2/briefs/generate'));
+  const gen = await inDemoMode(() => postBriefGenerate(mk('POST', '/api/today-pages/v2/briefs/generate')));
   assert.equal(gen.status, 200, 'briefs/generate 空体应放行');
   const genBody = await gen.json();
   assert.ok(genBody.data && typeof genBody.data.batchId === 'string', 'briefs/generate 应产出 batchId');
-  const wf = await postWidgetFeedback(mk('POST', '/api/today-pages/v2/widgets/w-none/feedback'), { params: { widgetId: 'w-none' } });
+  const wf = await inDemoMode(() => postWidgetFeedback(mk('POST', '/api/today-pages/v2/widgets/w-none/feedback'), { params: { widgetId: 'w-none' } }));
   assert.equal(wf.status, 200, 'widgets/feedback 空体应放行');
 });
 
@@ -182,10 +191,10 @@ test('有效小体不被解析层拦截（业务层自行裁决）', async () =>
   const created = await postObjectFeedbacks(mk('POST', '/api/object-feedbacks', { body: { objectType: 'card', objectId: 'c1', rating: 5 } }));
   assert.equal(created.status, 201);
   // briefs preference：合法写入 → 200
-  const pref = await putBriefPreference(mk('PUT', '/api/today-pages/v2/briefs/morning_brief/preference', { body: { text: '简短一点' } }), { params: { param: 'morning_brief' } });
+  const pref = await inDemoMode(() => putBriefPreference(mk('PUT', '/api/today-pages/v2/briefs/morning_brief/preference', { body: { text: '简短一点' } }), { params: { param: 'morning_brief' } }));
   assert.equal(pref.status, 200);
   // briefs enabled：目标不存在 → 404 brief.not_found（证明已过解析层）
-  const en = await putBriefEnabled(mk('PUT', '/api/today-pages/v2/briefs/morning_brief/enabled', { body: { enabled: true } }), { params: { param: 'morning_brief' } });
+  const en = await inDemoMode(() => putBriefEnabled(mk('PUT', '/api/today-pages/v2/briefs/morning_brief/enabled', { body: { enabled: true } }), { params: { param: 'morning_brief' } }));
   assert.equal(en.status, 404);
   assert.equal((await en.json()).code, 'brief.not_found');
   // p5 proposals：缺 text → 400 p5.invalid（证明已过解析层与鉴权）

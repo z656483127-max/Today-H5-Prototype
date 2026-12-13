@@ -29,5 +29,9 @@ export function learnedTiming(actor, { store = createTimingFeedbackStore(), now 
 
 // 导出我的数据：本人的时机反馈原始记录（不带 actor）
 export function timingFeedbackForExport(actor, { store = createTimingFeedbackStore() } = {}) {
-  return store.list(actor).map(({ actor: _a, ...row }) => row);
+  // B3（2026-12-13 DSH）：导出必须 fail-closed——存储读不了时 throw storage_error（导出路由回 503），
+  // 不能静默当空数组（否则用户以为数据丢了/以为从来没有）。
+  const cur = typeof store.listResult === 'function' ? store.listResult(actor) : { ok: true, items: store.list(actor) };
+  if (!cur.ok) throw Object.assign(new Error(cur.message || '时机反馈暂时读不了'), { code: cur.code || 'storage_error' });
+  return cur.items.map(({ actor: _a, ...row }) => row);
 }

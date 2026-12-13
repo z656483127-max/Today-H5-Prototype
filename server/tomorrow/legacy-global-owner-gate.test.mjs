@@ -77,7 +77,14 @@ test('路由自守卫：账号模式下六个遗留读路由直接 404（绕过 
   const { GET: briefs } = await import('../../app/api/today-pages/v2/briefs/route.js');
   const { GET: briefPreferences } = await import('../../app/api/today-pages/v2/briefs/preferences/route.js');
   const { GET: featureFlags } = await import('../../app/api/feature-flags/route.js');
-  const handlers = [diaries, memoriesOverview, batches, briefs, briefPreferences, featureFlags];
+  // B7（2026-12-13 DSH）：遗留 fixture 写路由也要有路由内自守卫（middleware 前缀门禁之外的第二道）。
+  const { POST: briefsGenerate } = await import('../../app/api/today-pages/v2/briefs/generate/route.js');
+  const { PUT: briefEnabled } = await import('../../app/api/today-pages/v2/briefs/[param]/enabled/route.js');
+  const { PUT: briefPreference } = await import('../../app/api/today-pages/v2/briefs/[param]/preference/route.js');
+  const { PUT: briefSchedule } = await import('../../app/api/today-pages/v2/briefs/[param]/schedule/route.js');
+  const { POST: widgetFeedback } = await import('../../app/api/today-pages/v2/widgets/[widgetId]/feedback/route.js');
+  const handlers = [diaries, memoriesOverview, batches, briefs, briefPreferences, featureFlags,
+    briefsGenerate, briefEnabled, briefPreference, briefSchedule, widgetFeedback];
   for (const handler of handlers) {
     const res = await handler(new Request('http://127.0.0.1:3803/api/legacy-probe?limit=5'));
     assert.equal(res.status, 404);

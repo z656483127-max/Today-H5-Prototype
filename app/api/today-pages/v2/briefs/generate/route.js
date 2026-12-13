@@ -1,3 +1,4 @@
+import { legacyGlobalUnavailable } from '@/server/tomorrow/ownerRead';
 import { NextResponse } from 'next/server';
 import { store } from '@/server/tomorrow/application/persistence';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
@@ -9,6 +10,9 @@ export const dynamic = 'force-dynamic';
 // POST /api/today-pages/v2/briefs/generate
 // EVIDENCE: A —— 端点实测存在；参数形态 B 级兼容 {kind} / {briefId}
 export async function POST(request) {
+  // A1 路由自守卫（B7）：遗留全局 fixture 写路由在账号模式一律 404（与同组读路由一致，middleware 之外第二道）。
+  const gate = legacyGlobalUnavailable();
+  if (gate) return gate;
   const parsed = await parseJsonObject(request, { optional: true });
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });
   const body = parsed.body;

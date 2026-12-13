@@ -1,3 +1,4 @@
+import { legacyGlobalUnavailable } from '@/server/tomorrow/ownerRead';
 import { NextResponse } from 'next/server';
 import { store } from '@/server/tomorrow/application/persistence';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
@@ -6,6 +7,9 @@ export const dynamic = 'force-dynamic';
 
 // OWN 写契约：PUT briefs/{param}/schedule · body {schedule:object}
 export async function PUT(request, context) {
+  // A1 路由自守卫（B7）：账号模式 404（遗留全局 fixture 无 owner）。
+  const gate = legacyGlobalUnavailable();
+  if (gate) return gate;
   const { param } = await context.params;
   const parsed = await parseJsonObject(request);
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status });

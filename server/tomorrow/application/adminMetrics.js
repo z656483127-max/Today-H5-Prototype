@@ -315,8 +315,13 @@ function collectOwnerFeedback(ownerId, rows, zone, { env, now, days }) {
       row.feedback.other += 1;
     }
   }
+  // B3（2026-12-13 DSH）：用 listResult 显式区分「存储损坏」与「从未反馈」，损坏时 ok=false（管理端如实标注不可读），
+  // 不再用 list() 静默当空（list 内部吞掉 storage_error）。
   let timing = [];
-  try { timing = createTimingFeedbackStore({ env }).list(ownerId); } catch { ok = false; }
+  try {
+    const cur = createTimingFeedbackStore({ env }).listResult(ownerId);
+    if (cur.ok) timing = cur.items; else ok = false;
+  } catch { ok = false; }
   for (const item of Array.isArray(timing) ? timing : []) {
     const ms = msOf(item && item.at);
     const row = ms === null ? null : rows.get(ownerId + '|' + businessDayKey(ms, zone));
