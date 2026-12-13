@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
@@ -73,11 +74,11 @@ test('洞察按需加载，回应回读，否认需确认且归档不再展示',
   await expect(page.getByText('周六读书')).toBeVisible();
   await click(page, '先放着');
   await expect(page.getByText('已回应 · 先放着')).toBeVisible();
-  page.once('dialog', d => d.dismiss());
   await click(page, '不是');
+  await answerDialog(page, false);
   expect(writes).toHaveLength(1);
-  page.once('dialog', d => d.accept());
   await click(page, '不是');
+  await answerDialog(page, true);
   await expect(page.getByText('暂无洞察记录。')).toBeVisible();
   await expect(page.getByText('周末准备阅读')).toHaveCount(0);
   expect(writes).toEqual([{ recordId: 'r1', outcome: '先放着' }, { recordId: 'r1', outcome: '不是' }]);

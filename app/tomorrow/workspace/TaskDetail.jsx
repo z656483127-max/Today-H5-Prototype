@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -46,6 +47,7 @@ function Organization({ task, save }) {
 }
 
 export default function TaskDetail({ id, close, refresh, prepareTask }) {
+  const ask = useDialog();
   const path = 'tasks/' + encodeURIComponent(id);
   const resource = useResource(path);
   const [busy, lock] = useState(false);
@@ -101,8 +103,8 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
         <p>{task.result?.title || task.summary}</p>
         <ol>{task.result?.items?.map((item, i) => <li key={i}>{[item.what, item.when, item.who].filter(Boolean).join(' · ')}</li>)}</ol>
         {task.card?.elements?.conclusion && <p>{task.card.elements.conclusion}</p>}
-        <div className="tm-actions">{available.map(action => <Button key={action} disabled={!valid} onClick={() => {
-          if (action === 'cancel' && !confirm('取消后无法恢复，确认取消任务？')) return;
+        <div className="tm-actions">{available.map(action => <Button key={action} disabled={!valid} onClick={async () => {
+          if (action === 'cancel' && !await ask('取消后无法恢复，确认取消任务？', { danger: true })) return;
           save('POST', { action, expectedVersion: task.version });
         }}>{actions[action]}</Button>)}</div>
         {!valid && <p>缺少权威版本，暂不可处置。</p>}
@@ -120,7 +122,7 @@ export default function TaskDetail({ id, close, refresh, prepareTask }) {
           if (!popup) fail('浏览器拦截了新窗口');
         })}>访问 {link.url.hostname}</Button>}
         <Organization task={task} save={save}/>
-        <Button tone="quiet" onClick={() => confirm('永久删除「' + task.title + '」？') && save('DELETE')}>删除任务</Button>
+        <Button tone="quiet" onClick={async () => await ask('永久删除「' + task.title + '」？', { danger: true }) && save('DELETE')}>删除任务</Button>
       </fieldset>;
     }}</Result>
     {error && <p role="alert">{error}</p>}

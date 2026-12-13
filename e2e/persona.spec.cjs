@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 
 test('人设起名需确认，个人资料只提交修改项', async ({ page }) => {
@@ -32,11 +33,11 @@ test('人设起名需确认，个人资料只提交修改项', async ({ page }) 
   await page.getByRole('combobox', { name: '交流风格' }).selectOption('直接');
   await expect(save).toBeDisabled();
   await page.getByLabel('助手名字').fill(' 小满 ');
-  page.once('dialog', dialog => dialog.dismiss());
   await save.click();
+  await answerDialog(page, false);
   expect(writes).toHaveLength(0);
-  page.once('dialog', dialog => dialog.accept());
   await save.click();
+  await answerDialog(page, true);
   await expect(page.locator('.tm-toolbar strong')).toHaveText('小满');
   await button('编辑助手人设').click();
   await page.getByRole('combobox', { name: '形象状态' }).selectOption('欣喜');

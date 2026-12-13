@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { lazy, Suspense, useState } from 'react';
 import { Button, Card, Tabs, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -30,6 +31,7 @@ function detail(kind, item) {
 }
 
 function Collection({ kind, name }) {
+  const ask = useDialog();
   const resource = useResource(kind);
   const [editor, edit] = useState(null);
   const [message, notify] = useState('');
@@ -51,10 +53,10 @@ function Collection({ kind, name }) {
     } catch (err) { fail(err.message); }
     finally { lock(false); }
   }
-  function remove(item) {
+  async function remove(item) {
     const warning = { habits: '所有打卡记录也将删除。', projects: '任务将保留并移出项目。',
       events: item.recurring ? '将删除整个重复系列。' : '' };
-    if (window.confirm('删除「' + (item.title || item.name) + '」？' + (warning[kind] || ''))) {
+    if (await ask('删除「' + (item.title || item.name) + '」？' + (warning[kind] || ''), { danger: true })) {
       write(item, 'DELETE', undefined, '已删除' + name);
     }
   }

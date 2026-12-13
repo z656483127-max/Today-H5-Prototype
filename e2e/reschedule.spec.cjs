@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 
 test.use({ timezoneId: 'Asia/Shanghai', viewport: { width: 320, height: 680 } });
@@ -54,8 +55,8 @@ test('任务改期校验版本，冲突刷新，延后任务可从看板清除�
   await page.getByRole('tab', { name: '项目看板' }).click();
   await open();
   await expect(field).toHaveValue('2030-03-04T11:30');
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: '清除截止时间' }).click();
+  await answerDialog(page, true);
   await expect(page.getByText('已清除截止时间')).toBeVisible();
   expect(writes).toEqual([
     { action: 'reschedule', expectedVersion: 2, dueAt: Date.parse('2030-03-04T01:30Z') },

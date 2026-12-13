@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { Result } from './Shared';
@@ -37,6 +38,7 @@ function Profile(props) {
 }
 
 function Editor({ assistant, data, close, saved }) {
+  const ask = useDialog();
   const initial = Object.fromEntries(Object.keys(assistant ? defaults : fields)
     .map(key => [key, typeof data?.[key] === 'string' ? data[key] : defaults[key] || '']));
   const [values, set] = useState(initial);
@@ -53,7 +55,7 @@ function Editor({ assistant, data, close, saved }) {
   async function submit(event) {
     event.preventDefault();
     if (disabled) return;
-    if (patch.name && !window.confirm('确认将助手命名为「' + patch.name + '」？')) return;
+    if (patch.name && !await ask('确认将助手命名为「' + patch.name + '」？')) return;
     lock(true);
     fail('');
     try {

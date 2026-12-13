@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 
 test('新版工作台 · 双轨导航与文档版本全流程', async ({ page }) => {
@@ -32,8 +33,8 @@ test('新版工作台 · 双轨导航与文档版本全流程', async ({ page })
     await page.getByRole('button', { name: '保存' }).click();
     await expect(card).toContainText('v2');
     await manage.click();
-    page.once('dialog', dialog => dialog.accept());
     await page.getByText('恢复为新版本').click();
+    await answerDialog(page, true);
     await expect(card).toContainText('v3');
     await manage.click();
     const dialog = page.getByRole('dialog');

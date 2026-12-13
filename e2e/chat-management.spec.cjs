@@ -1,10 +1,11 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
 test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删除回读', async ({ page }) => {
   let items = [{ id: 'side', title: '讨论' }];
   let privacy = [];
-  let sent, removed;
+  let sent, removed, conflict = true;
   await page.route(/\/api\/tomorrow\/conversations(?:[/?]|$)/, route => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -15,6 +16,7 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
     }
     if (url.pathname.endsWith('/files')) return route.fulfill({ json: { file: { fileId: 'file-a' } } });
     if (url.pathname.endsWith('/files/file-a')) {
+      if (conflict) return route.fulfill({ status: 409, json: { message: '附件已被使用' } });
       removed = method;
       return route.fulfill({ json: { removed: true } });
     }
@@ -34,13 +36,24 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   const click = name => page.getByRole('button', { name, exact: true }).click();
   const select = page.getByRole('combobox', { name: '会话' });
   await select.selectOption('side');
-  page.once('dialog', d => d.accept('讨论材料'));
   await click('改名旁聊');
+  await answerDialog(page, '讨论材料');
   await expect(select).toContainText('讨论材料');
   await page.getByLabel('本会话不记忆').click();
   await expect(page.getByLabel('本会话不记忆')).toBeChecked();
   await page.getByText(/添加附件/).click();
   const upload = () => page.getByLabel('上传附件').setInputFiles({ name: '材料.txt', mimeType: 'text/plain', buffer: Buffer.from('测试') });
+  await upload();
+  await click('撤回附件');
+  const dialog = page.getByRole('dialog', { name: '请确认操作' });
+  await expect(dialog).toContainText('仅从当前草稿移除');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('撤回附件')).toBeVisible();
+  await click('撤回附件');
+  await answerDialog(page, true);
+  await expect(page.getByText('撤回附件')).toHaveCount(0);
+  conflict = false;
   await upload();
   await click('撤回附件');
   await expect.poll(() => removed).toBe('DELETE');
@@ -52,8 +65,8 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   await click('发送');
   await expect(page.getByText('已阅读')).toBeVisible();
   expect(sent).toMatchObject({ conversationId: 'side', attachments: ['file-a'], noMemory: true });
-  page.once('dialog', d => d.accept());
   await click('删除旁聊');
+  await answerDialog(page, true);
   await expect(select).toHaveValue('main');
   await expect(page.getByLabel('本会话不记忆')).not.toBeChecked();
   await expect(select).not.toContainText('讨论材料');

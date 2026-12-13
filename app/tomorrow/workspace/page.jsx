@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CheckSquare, Files, MessageCircle, User, Brain } from 'lucide-react';
+import { DialogProvider } from '@/components/tomorrow/design/Dialogs';
 import Today from './Today';
 import dynamic from 'next/dynamic';
 import { Monitor, Boundary } from './Monitor';
@@ -51,6 +52,7 @@ export default function Workspace() {
   const assistantName = custom?.name || persona.data?.persona?.name || 'Tomorrow';
   const prefs = saved || settings.data;
   return <div className="tm tm-workspace" data-theme={prefs?.theme || 'system'} data-size={prefs?.fontSize}>
+    <DialogProvider>
     <Monitor/>
     <a className="tm-skip" href="#workspace-nav" onClick={event => {
       event.preventDefault();
@@ -79,5 +81,6 @@ export default function Workspace() {
         }}><Icon aria-hidden="true" size={21}/>{label}</button>)}
       </nav>
     </div>
+    </DialogProvider>
   </div>;
 }

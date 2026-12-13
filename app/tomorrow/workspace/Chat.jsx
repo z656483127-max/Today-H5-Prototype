@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useChatFiles } from './useChatFiles';
 import History from './History';
 import { useDictation } from './useDictation';
@@ -15,6 +16,7 @@ function Answer({ text }) {
 }
 
 export default function Chat({ request, dismiss, visible, voice, assistantName }) {
+  const ask = useDialog();
   const [browsing, browse] = useState(false);
   const remote = useResource('conversations');
   const [created, set] = useState([]);
@@ -60,8 +62,8 @@ export default function Chat({ request, dismiss, visible, voice, assistantName }
     if (id === 'main' || keepThread) return;
     const current = threads.find(t => t.id === id);
     if (!current) return;
-    const title = remove ? '' : prompt('旁聊名称', current.title)?.trim();
-    if (remove && !confirm('从列表删除「' + current.title + '」？历史消息仍保留，有消息的会话可能重新出现。')) return;
+    const title = remove ? '' : await ask('旁聊名称', { input: { value: current.title, limit: 100 } });
+    if (remove && !await ask('从列表删除「' + current.title + '」？历史消息仍保留，有消息的会话可能重新出现。', { danger: true })) return;
     if (!remove && (!title || title === current.title)) return;
     lock(true);
     fail('');

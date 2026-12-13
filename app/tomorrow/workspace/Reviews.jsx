@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Card, Tabs } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -6,13 +7,14 @@ import { Result } from './Shared';
 const percent = rate => rate == null ? '暂无' : Math.round(rate * 100) + '%';
 
 function Period({ kind }) {
+  const ask = useDialog();
   const stats = useResource(kind === 'week' ? 'stats/weekly' : 'stats/monthly');
   const [result, show] = useState(null);
   const [busy, lock] = useState(false);
   const [error, fail] = useState('');
   async function generate(force) {
     if (busy) return;
-    if (force && !window.confirm('重新生成会替换已有报告，可能消耗模型额度。继续吗？')) return;
+    if (force && !await ask('重新生成会替换已有报告，可能消耗模型额度。继续吗？', { danger: true })) return;
     lock(true);
     fail('');
     try { show(await api('review', 'POST', force ? { kind, force: true } : { kind })); }

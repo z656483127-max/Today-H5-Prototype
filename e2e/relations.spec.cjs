@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
@@ -29,10 +30,18 @@ test('关系按需读取、添加、别名、修改叫法和确认删除', async
   await click('保存叫法');
   await expect(page.getByText('小明 同学')).toBeVisible();
   expect(row).toMatchObject({ from: '我', kind: 'fact', depth: 'core' });
-  page.once('dialog', d => d.dismiss());
   await click('删除关系');
+  const cancel = page.getByRole('button', { name: '取消', exact: true });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: '确定', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await answerDialog(page, false);
+  await expect(page.getByRole('button', { name: '删除关系' })).toBeFocused();
   expect(row).toBeTruthy();
-  page.once('dialog', d => d.accept());
   await click('删除关系');
+  await answerDialog(page, true);
   await expect(page.getByText('暂无关系。')).toBeVisible();
 });

@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
@@ -51,12 +52,12 @@ test('计划预览、补充、版本冲突后回读确认、拒绝草稿', async
   await generate();
   await expect(page.getByText('周报 · 版本 3')).toBeVisible();
   version++;
-  page.once('dialog', d => d.accept());
   await button('取消草稿').click();
+  await answerDialog(page, true);
   await expect(page.getByText(/未提交取消/)).toBeVisible();
   expect(decisions).toHaveLength(2);
-  page.once('dialog', d => d.accept());
   await button('取消草稿').click();
+  await answerDialog(page, true);
   await expect(page.getByText('草稿已取消。')).toBeVisible();
   expect(decisions[2].decision).toBe('rejected');
 });

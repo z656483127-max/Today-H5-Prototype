@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Input } from '@/components/tomorrow/design';
 import { api } from './api';
@@ -37,6 +38,7 @@ function Progress({ task, stop, busy, answer }) {
 }
 
 export default function AgentTasks({ prepareTask }) {
+  const ask = useDialog();
   const [list, setList] = useState(null);
   const [error, fail] = useState('');
   const [notice, notify] = useState('');
@@ -79,7 +81,7 @@ export default function AgentTasks({ prepareTask }) {
   }, [busy, revision]);
 
   async function stop(task) {
-    if (write.current || !window.confirm('确定停止「' + task.name + '」？')) return;
+    if (write.current || !await ask('确定停止「' + task.name + '」？', { danger: true })) return;
     const controller = new AbortController();
     write.current = controller;
     lock(true);

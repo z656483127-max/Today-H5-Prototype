@@ -1,8 +1,10 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useRef, useState } from 'react';
 import { Button, Card, Input } from '@/components/tomorrow/design';
 import { api } from './api';
 
 export default function Plan({ refresh }) {
+  const ask = useDialog();
   const [text, edit] = useState('');
   const [preview, show] = useState(null);
   const [busy, lock] = useState(false);
@@ -57,8 +59,8 @@ export default function Plan({ refresh }) {
       action: 'clarify', itemIndex, draftVersion, revisionId: crypto.randomUUID(), [fields.get('field')]: value,
     })));
   }
-  function decide(decision) {
-    if (decision === 'rejected' && !confirm('取消这份计划草稿？')) return;
+  async function decide(decision) {
+    if (decision === 'rejected' && !await ask('取消这份计划草稿？', { danger: true })) return;
     run(async () => {
       // cancelRun currently ignores draftVersion. Recheck before cancelling.
       if (decision === 'rejected') {

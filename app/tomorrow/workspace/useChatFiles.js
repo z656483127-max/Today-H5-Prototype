@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { api } from './api';
 
@@ -11,6 +12,7 @@ function encode(file) {
 }
 
 export function useChatFiles(fail) {
+  const ask = useDialog();
   const [files, update] = useState([]);
   const [pending, lock] = useState(false);
   async function upload(file) {
@@ -36,7 +38,7 @@ export function useChatFiles(fail) {
       await api('conversations/files/' + encodeURIComponent(id), 'DELETE');
       update(prev => prev.filter(f => f.fileId !== id));
     } catch (e) {
-      if (e.status === 409 && confirm('附件已被消息使用，无法撤回。仅从当前草稿移除？')) {
+      if (e.status === 409 && await ask('附件已被消息使用，无法撤回。仅从当前草稿移除？', { danger: true })) {
         update(prev => prev.filter(f => f.fileId !== id));
       } else fail(e.message);
     } finally { lock(false); }

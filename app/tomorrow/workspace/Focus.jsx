@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Tabs } from '@/components/tomorrow/design';
@@ -151,11 +152,12 @@ function Feed() {
 }
 
 function Board() {
+  const ask = useDialog();
   const resource = useResource('insight-board');
   const [busy, lock] = useState(false);
   const [error, fail] = useState('');
   async function respond(recordId, outcome) {
-    if (busy || (outcome === '不是' && !window.confirm('确认这条洞察不符合你的情况？确认后将永久归档。'))) return;
+    if (busy || (outcome === '不是' && !await ask('确认这条洞察不符合你的情况？确认后将永久归档。', { danger: true }))) return;
     lock(true);
     fail('');
     try {

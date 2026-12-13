@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@/components/tomorrow/design';
 import { api } from './api';
@@ -10,6 +11,7 @@ function localTime(ms) {
 }
 
 export default function Reschedule({ task, close, refresh }) {
+  const ask = useDialog();
   const initial = localTime(task.dueAt);
   const [value, edit] = useState(initial);
   const [busy, lock] = useState(false);
@@ -21,7 +23,7 @@ export default function Reschedule({ task, close, refresh }) {
     const clear = event.nativeEvent.submitter?.name === 'clear';
     const dueAt = clear ? null : new Date(value).getTime();
     if (clear) {
-      if (!window.confirm('确定清除这项任务的截止时间？')) return;
+      if (!await ask('确定清除这项任务的截止时间？', { danger: true })) return;
     } else if (!value || localTime(dueAt) !== value || value === initial) {
       fail('请选择新的有效时间。');
       return;

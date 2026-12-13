@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
@@ -32,11 +33,11 @@ test('后台任务按需读取，关闭派发仍可停止，冲突回读终态',
   await tab(page);
   await expect(page.getByText(/核对资料/).first()).toBeVisible();
   await expect(button(page, '新建后台任务')).toHaveCount(0);
-  page.once('dialog', d => d.dismiss());
   await button(page, '停止任务').click();
+  await answerDialog(page, false);
   expect(writes).toEqual([]);
-  page.once('dialog', d => d.accept());
   await button(page, '停止任务').click();
+  await answerDialog(page, true);
   await expect(page.getByText(/任务状态已变化/)).toBeVisible();
   await page.getByText('查看报告').click();
   await expect(page.getByText('调研报告正文')).toBeVisible();

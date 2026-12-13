@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Input, Modal } from '@/components/tomorrow/design';
 import { api } from './api';
@@ -9,6 +10,7 @@ function local(value) {
 }
 
 export default function PlannerForm({ kind, name, item, close, saved }) {
+  const ask = useDialog();
   const [busy, lock] = useState(false);
   const [error, fail] = useState('');
   const editing = !!item.id;
@@ -29,7 +31,7 @@ export default function PlannerForm({ kind, name, item, close, saved }) {
     if (data[field] === null || (!editing && !data[field])) return fail('请填写名称');
     if (data.target === 0) return fail('目标值必须大于零');
     if (!Object.keys(data).length) return fail('没有改动');
-    if (item.recurring && !window.confirm('更改将应用于整个重复系列，继续吗？')) return;
+    if (item.recurring && !await ask('更改将应用于整个重复系列，继续吗？', { danger: true })) return;
     lock(true);
     fail('');
     try {

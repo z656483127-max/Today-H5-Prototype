@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
@@ -81,13 +82,14 @@ function Editor({ doc, saved, close }) {
 }
 
 function History({ path, write }) {
+  const ask = useDialog();
   return <Result resource={useResource(path)}>{({ doc, versions }) =>
     versions.map(v => <div key={v.version} className="tm-actions">
       <a download={v.filename} href={'/api/generate/v1/artifacts/' + encodeURIComponent(v.artifactHash) + '?dl=1'}>
         下载 v{v.version}
       </a>
-      {v.version !== doc.currentVersion && <Button tone="quiet" onClick={() => {
-        if (window.confirm('将 v' + v.version + ' 的内容另存为最新版本？')) {
+      {v.version !== doc.currentVersion && <Button tone="quiet" onClick={async () => {
+        if (await ask('将 v' + v.version + ' 的内容另存为最新版本？')) {
           write(path + '/versions/' + v.version + '/restore', 'POST', {});
         }
       }}>恢复为新版本</Button>}

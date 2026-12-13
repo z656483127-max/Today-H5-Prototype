@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 
@@ -31,8 +32,8 @@ test('日程保留重复规则与提醒，目标只提交进度，项目归档�
   await open(page);
   await button(page, '编辑日程').click();
   await page.getByLabel('地点').fill('会议室');
-  page.once('dialog', dialog => dialog.accept());
   await button(page, '保存').click();
+  await answerDialog(page, true);
   await expect(page.getByText(/与其他日程时间冲突/)).toBeVisible();
   await expect(page.getByText(/会议室/)).toBeVisible();
   await tab(page, '目标');
@@ -63,8 +64,8 @@ test('习惯按服务端日期打卡与撤销，取消删除不写入', async ({
   await tab(page, '习惯');
   await button(page, '今日打卡').click();
   await button(page, '撤销打卡').click();
-  page.once('dialog', dialog => dialog.dismiss());
   await button(page, '删除习惯').click();
+  await answerDialog(page, false);
   await expect(button(page, '今日打卡')).toBeVisible();
   expect(writes).toEqual([['POST', 'h/checkin', { day: today }], ['DELETE', 'h/checkin?day=' + today, null]]);
 });
@@ -87,15 +88,15 @@ test('周月统计切换不触发复盘，按需生成并提示保存失败', as
   await tab(page, '本月');
   await expect(page.getByText('已有月报')).toBeVisible();
   await expect(button(page, '生成复盘')).toHaveCount(0);
-  page.once('dialog', dialog => dialog.dismiss());
   await button(page, '重新生成复盘').click();
+  await answerDialog(page, false);
   await tab(page, '本周');
   expect(writes).toEqual([]);
   await button(page, '生成复盘').click();
   await expect(page.getByText('本周回顾')).toBeVisible();
   await expect(page.getByText(/报告未保存/)).toBeVisible();
   expect(writes).toEqual([{ kind: 'week' }]);
-  page.once('dialog', dialog => dialog.accept());
   await button(page, '重新生成复盘').click();
+  await answerDialog(page, true);
   await expect.poll(() => writes).toEqual([{ kind: 'week' }, { kind: 'week', force: true }]);
 });

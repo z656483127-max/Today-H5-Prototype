@@ -1,3 +1,4 @@
+const { answerDialog } = require('./dialogs.cjs');
 const { test, expect } = require('@playwright/test');
 const { account, password } = require('./local.json');
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click();
@@ -47,8 +48,8 @@ test('详情、组织差量、完成版本、删除确认', async ({ page }) => 
   expect(writes).toEqual([{ priority: 'high', tags: ['产品','会议'] }, { action: 'complete', expectedVersion: 3 }]);
   await reopen();
   await expect(page.getByText('恢复待办')).toBeVisible();
-  page.once('dialog', d => d.accept());
   await click(page, '删除任务');
+  await answerDialog(page, true);
   await expect(page.getByText('暂无任务。')).toBeVisible();
 });
 

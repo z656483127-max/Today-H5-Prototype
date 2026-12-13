@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Button, Card, Input } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -14,11 +15,12 @@ function Choice({ name, label, values }) {
 }
 
 export default function Relations() {
+  const ask = useDialog();
   const resource = useResource('relations');
   const [busy, lock] = useState(false);
   const [message, tell] = useState('');
   async function write(method, body) {
-    if (busy || (method === 'DELETE' && !confirm('删除与「' + body.to + '」的这条关系及关联记录？'))) return;
+    if (busy || (method === 'DELETE' && !await ask('删除与「' + body.to + '」的这条关系及关联记录？', { danger: true }))) return;
     lock(true);
     tell('');
     try {
