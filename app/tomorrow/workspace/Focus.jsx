@@ -10,6 +10,19 @@ const decisions = { give_now: '现在关注', give_brief: '简报', later: '稍�
 const recommended = item => !item.suppressed && ['give_now', 'give_brief'].includes(item.decision);
 const timingOptions = { well: '合适', too_early: '太早了', too_late: '太晚了', bad_moment: '现在不方便' };
 
+async function feedbackRequest(path, method, body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    return await api(path, method, body, controller.signal);
+  } catch (error) {
+    if (controller.signal.aborted) throw Error('请求超时，提交结果未知，请刷新核对。');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function Timing({ taskId }) {
   const [busy, lock] = useState(false);
   const [saved, select] = useState('');
@@ -20,7 +33,7 @@ function Timing({ taskId }) {
     fail('');
     const answer = value === 'well' ? { verdict: 'well' } : { verdict: 'poor', reason: value };
     try {
-      const result = await api('timing/feedback', 'POST', { targetKind: 'card', targetId: taskId, ...answer });
+      const result = await feedbackRequest('timing/feedback', 'POST', { targetKind: 'card', targetId: taskId, ...answer });
       if (!result.ok || result.item?.targetId !== taskId || result.item.verdict !== answer.verdict ||
         (answer.reason && result.item.reason !== answer.reason)) throw Error('未确认时机反馈，请重试。');
       select(value);
@@ -37,8 +50,12 @@ function Timing({ taskId }) {
   </fieldset>;
 }
 
-function Feedback({ item, reasons }) {
-  const [rows, setRows] = useState(item.feedbackItems || []);
+function Feedback({ item, reasons, savedRows }) {
+  const [rows, update] = useState(() => savedRows.get(item.id) || item.feedbackItems || []);
+  function setRows(next) {
+    savedRows.set(item.id, next);
+    update(next);
+  }
   const [reasonCode, choose] = useState('');
   const [busy, lock] = useState(false);
   const [message, notify] = useState('');
@@ -48,13 +65,16 @@ function Feedback({ item, reasons }) {
     notify('');
     try {
       if (id) {
-        const result = await api('feedback', 'DELETE', { id });
+        // Older IDs may contain path separators or reserved segments.
+        const result = /^[a-zA-Z0-9_-]+$/.test(id)
+          ? await feedbackRequest('feedback/' + id, 'DELETE')
+          : await feedbackRequest('feedback', 'DELETE', { id });
         if (!result.removed) throw Error('未确认撤回，请刷新核对。');
         setRows(rows.filter(row => row.id !== id));
         notify('已撤回反馈');
       } else {
         const extra = kind === 'rating' ? (rating === 'down' ? { rating, helpfulness: 'no' } : { rating }) : { reasonCode: reasonCode || undefined };
-        const { feedback } = await api('feedback', 'POST', { taskId: item.id, kind, ...extra });
+        const { feedback } = await feedbackRequest('feedback', 'POST', { taskId: item.id, kind, ...extra });
         if (!feedback?.feedbackId) throw Error('未收到反馈编号，请刷新核对。');
         setRows([...rows, { kind, id: feedback.feedbackId, helpfulness: extra.helpfulness, reasonLabel: reasons[extra.reasonCode] }]);
         choose('');
@@ -90,7 +110,7 @@ function Feedback({ item, reasons }) {
   </div>;
 }
 
-function FeedCard({ item, reasons }) {
+function FeedCard({ item, reasons, savedRows }) {
   const { brief = {}, card } = item;
   const source = brief.source || card?.elements?.sources;
   const texts = [item.reason, ...(brief.evidence || []), source?.text].filter(s => typeof s === 'string' && s.trim());
@@ -105,7 +125,7 @@ function FeedCard({ item, reasons }) {
     {/^https?:\/\//i.test(source?.url) && <a href={source.url} rel="noreferrer" target="_blank">阅读原文 ↗</a>}
     {item.id && <details>
       <summary>反馈与撤回</summary>
-      <Feedback item={item} reasons={reasons}/>
+      <Feedback item={item} reasons={reasons} savedRows={savedRows}/>
       {recommended(item) && <Timing taskId={item.id}/>}
     </details>}
   </Card>;
@@ -114,15 +134,17 @@ function FeedCard({ item, reasons }) {
 function Feed() {
   const resource = useResource('feed?view=today');
   const [now, filter] = useState(false);
+  // Retain confirmed changes while filters unmount cards. A reload starts a new snapshot.
+  const [savedRows, resetRows] = useState(() => new Map());
   return <>
     <div className="tm-actions">
       <Button tone="quiet" aria-pressed={now} onClick={() => filter(!now)}>{now ? '显示全部' : '只看当前推荐'}</Button>
-      <Button tone="quiet" onClick={resource.reload}>刷新信息流</Button>
+      <Button tone="quiet" onClick={() => { resetRows(new Map()); resource.reload(); }}>刷新信息流</Button>
     </div>
     <Result resource={resource}>{({ items, cardFeedbackReasons = {} }) => {
       const list = now ? items.filter(recommended) : items;
       return list.length ? <Incremental items={list}>{(item, i) =>
-        <FeedCard key={item.id || i} item={item} reasons={cardFeedbackReasons}/>
+        <FeedCard key={item.id || i} item={item} reasons={cardFeedbackReasons} savedRows={savedRows}/>
       }</Incremental> : <Empty>暂时没有新动态。</Empty>;
     }}</Result>
   </>;

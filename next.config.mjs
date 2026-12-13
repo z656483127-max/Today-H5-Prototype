@@ -37,7 +37,6 @@ export default {
   serverExternalPackages: ['esbuild', '@tailwindcss/node', '@tailwindcss/oxide', 'lightningcss', 'acorn', 'pdfjs-dist', 'mammoth'],
   async redirects() {
     return [
-      {source:'/', destination:'/tomorrow.html', permanent:false},
       {source:'/today', destination:'/tomorrow.html?tab=today', permanent:false},
       {source:'/tomorrow', destination:'/tomorrow.html', permanent:false},
       {source:'/tasks', destination:'/tomorrow.html?tab=tasks', permanent:false},

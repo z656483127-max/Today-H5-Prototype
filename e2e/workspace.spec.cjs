@@ -53,3 +53,18 @@ test('新版工作台 · 双轨导航与文档版本全流程', async ({ page })
   await page.getByText('返回经典版', { exact: false }).click();
   await expect(page.locator('#page-chat')).toBeVisible();
 });
+
+test('账号模式登录后根路径进入工作台，经典版入口保留', async ({ page }) => {
+  const { account, password } = require('./local.json');
+  await page.goto('/');
+  await expect(page).toHaveURL(/user-login\.html/);
+  await page.fill('#accountInput', account);
+  await page.fill('#passwordInput', password);
+  await page.click('#loginPwdBtn');
+  await expect(page.getByRole('navigation', { name: '工作台' })).toBeVisible();
+  await expect(page).toHaveURL(/\/tomorrow\/workspace$/);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/tomorrow\/workspace$/);
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /返回经典版/ })).toHaveAttribute('href', '/tomorrow.html?tab=today');
+});

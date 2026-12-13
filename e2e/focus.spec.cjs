@@ -21,9 +21,9 @@ test('信息流筛选、依据、反馈原因与失败后撤回', async ({ page 
       { id: 'c', title: '减少提醒', decision: 'give_brief', suppressed: true },
     ],
   } }));
-  await page.route('**/api/tomorrow/feedback', route => {
+  await page.route(/\/api\/tomorrow\/feedback(?:\/f1)?$/, route => {
     const req = route.request();
-    writes.push([req.method(), req.postDataJSON()]);
+    writes.push([req.method(), req.method() === 'DELETE' ? new URL(req.url()).pathname : req.postDataJSON()]);
     if (writes.length === 2) return route.fulfill({ status: 503, json: { message: '暂时无法撤回' } });
     return route.fulfill({ json: req.method() === 'POST' ? { feedback: { feedbackId: 'f1' } } : { removed: true } });
   });
@@ -46,7 +46,7 @@ test('信息流筛选、依据、反馈原因与失败后撤回', async ({ page 
   await expect(page.getByRole('button', { name: '撤回评价' })).toBeVisible();
   expect(writes).toEqual([
     ['POST', { taskId: 'a', kind: 'not_interested', reasonCode: 'irrelevant' }],
-    ['DELETE', { id: 'f1' }], ['DELETE', { id: 'f1' }],
+    ['DELETE', '/api/tomorrow/feedback/f1'], ['DELETE', '/api/tomorrow/feedback/f1'],
     ['POST', { taskId: 'a', kind: 'rating', rating: 'up' }],
   ]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -117,11 +117,16 @@ test('踩评与时机分开提交，时机失败可重试，同卡可更改', as
   await expect(page.getByText('暂时无法记录时机')).toBeVisible();
   await click(page, '太早了');
   await expect(page.getByRole('button', { name: '太早了' })).toBeDisabled();
+  await click(page, '太晚了');
+  await expect(page.getByText('已记录时机反馈 · 太晚了')).toBeVisible();
+  await click(page, '现在不方便');
+  await expect(page.getByText('已记录时机反馈 · 现在不方便')).toBeVisible();
   await click(page, '合适');
   await expect(page.getByText('已记录时机反馈 · 合适')).toBeVisible();
   const early = { targetKind: 'card', targetId: 'a', verdict: 'poor', reason: 'too_early' };
   expect(writes).toEqual([{ taskId: 'a', kind: 'rating', rating: 'down', helpfulness: 'no' },
-    early, early, { targetKind: 'card', targetId: 'a', verdict: 'well' }]);
+    early, early, { ...early, reason: 'too_late' }, { ...early, reason: 'bad_moment' },
+    { targetKind: 'card', targetId: 'a', verdict: 'well' }]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -152,4 +157,25 @@ test('助手能力展开才读取，检查失败可重试，未启用优先于�
   await expect.poll(() => reads).toBe(3);
   await expect(panel.getByText('检查未通过')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('撤回返回 404 时保留反馈并引导手动刷新核对', async ({ page }) => {
+  let current = true;
+  await page.route('**/api/tomorrow/feed?view=today', route => route.fulfill({ json: {
+    items: [{ id: 'a', title: '阅读', feedbackItems: current ? [{ id: 'old/1', kind: 'dismiss' }] : [] }],
+  } }));
+  await page.route('**/api/tomorrow/feedback', route => {
+    expect(route.request().method()).toBe('DELETE');
+    expect(route.request().postDataJSON()).toEqual({ id: 'old/1' });
+    current = false;
+    return route.fulfill({ status: 404, json: { message: '记录不存在' } });
+  });
+  await open(page);
+  await page.getByText('反馈与撤回').click();
+  await click(page, '撤回忽略');
+  await expect(page.getByText('找不到这条反馈，请刷新信息流核对。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '撤回忽略' })).toBeVisible();
+  await click(page, '刷新信息流');
+  await page.getByText('反馈与撤回').click();
+  await expect(page.getByRole('button', { name: '忽略', exact: true })).toBeVisible();
 });

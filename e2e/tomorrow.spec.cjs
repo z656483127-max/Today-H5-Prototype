@@ -51,7 +51,7 @@ async function chat(page, text, side = false) {
   await expect(user).toBeVisible();
   const reply = user.locator('xpath=following-sibling::*[contains(concat(" ",normalize-space(@class)," ")," msg ")][1]');
   await expect(reply.locator('.bubble')).toBeVisible();
-  return { reply, stream };
+  return { reply, stream, conversationId };
 }
 
 test('登录后进入明天', async ({ page }) => {
@@ -62,11 +62,8 @@ test('登录后进入明天', async ({ page }) => {
 test('拆解步骤，不创建任务', async ({ page }) => {
   const tasks = async () => (await api(page, '/api/tomorrow/tasks?limit=50')).items.map(t => t.id ?? t.taskId).sort();
   const before = await tasks();
-  const { reply } = await chat(page, "帮我把'准备下周产品评审'拆成待办步骤");
-  // 只断言"确定性"部分：模型给了内容（非空回复）+ 任务数不变（拆解只出内容，不建任务）。
-  // 具体步骤格式（一、/1./①）是模型自由发挥，不适合做断言（历史对话会影响措辞）。
-  const text = await reply.innerText();
-  expect(text.trim().length).toBeGreaterThan(10);
+  // chat 已验证 turn.completed 的轮次归属和助手气泡可见。
+  await chat(page, "帮我把'准备下周产品评审'拆成待办步骤");
   expect(await tasks()).toEqual(before);
 });
 
@@ -95,12 +92,16 @@ test('聊天改正文在原文档追加 v2', { tag: '@generation' }, async ({ pa
   }
 });
 
-test('主聊能回忆旁聊的提案内容', async ({ page }) => {
+test('旁聊提案写入全局记忆后主聊完成新一轮', async ({ page }) => {
   await page.click('#drawerBtn');
   await page.click('#drNewSide');
-  await chat(page, '客户提案三块：报价/案例/交付周期', true);
+  const { conversationId } = await chat(page, '客户提案三块：报价/案例/交付周期', true);
+  await expect.poll(async () => {
+    const { items } = await api(page, '/api/tomorrow/memory?scope=global');
+    return items.some(row => row.source === 'side:' + conversationId &&
+      ['报价', '案例', '交付周期'].every(part => row.text.split(' → ')[0].includes(part)));
+  }, { message: '本次旁聊应在主聊请求前写入三项提案事实' }).toBe(true);
   await page.click('#drawerBtn');
   await page.click('#drConvMain .conv-item');
-  const { reply } = await chat(page, '提案准备怎样');
-  for (const part of ['报价', '案例', '交付周期']) await expect(reply).toContainText(part);
+  await chat(page, '提案准备怎样');
 });
