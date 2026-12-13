@@ -12,7 +12,17 @@ export function recordTimingFeedback(actor, body, { store = createTimingFeedback
 }
 
 export function learnedTiming(actor, { store = createTimingFeedbackStore(), now = Date.now() } = {}) {
-  const p = timingProfileOf(store.list(actor), { now, zone: businessTimeZone() });
+  // fail-closed：存储读取失败不能被伪装成「n:0 = 用户从未反馈」。优先用显式结果读口（listResult）；
+  // 老 store 注入（只有 list）保持兼容。
+  const cur = typeof store.listResult === 'function'
+    ? store.listResult(actor)
+    : { ok: true, items: store.list(actor) };
+  if (!cur.ok) {
+    const error = new Error(cur.message || '时机反馈暂时读不了');
+    error.code = cur.code || 'storage_error';
+    throw error;
+  }
+  const p = timingProfileOf(cur.items, { now, zone: businessTimeZone() });
   return { object: 'timing.learned', n: p.n, avoid: p.avoid, leadShift: p.leadShift,
     buckets: TIMING_BUCKETS.map((b) => ({ name: b.name, from: b.from, to: b.to, ...p.buckets[b.name] })) };
 }

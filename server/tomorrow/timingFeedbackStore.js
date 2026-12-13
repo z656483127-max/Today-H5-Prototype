@@ -23,7 +23,16 @@ function readState(file) {
 
 export function createTimingFeedbackStore({ env = process.env, now = () => Date.now() } = {}) {
   const file = timingFeedbackPath(env);
+  // 显式读结果：区分「存储读不了（fail-closed）」与「从没有反馈（空）」。list() 保持旧口径（返回数组、读失败为空）
+  // 供导出/推送判断/管理指标等既有调用方维持契约；查询入口用 listResult() 才能把存储故障如实上抛。
+  const readItems = (actor) => {
+    if (!validActor(actor)) return fail('invalid_input', 'actor 不合法');
+    const cur = readState(file);
+    if (!cur.ok) return cur;
+    return { ok: true, items: cur.state.items.filter((x) => x.actor === actor) };
+  };
   return {
+    listResult(actor) { return readItems(actor); },
     record(actor, { targetKind, targetId, verdict, reason = null, deliveredAt = null } = {}) {
       if (!validActor(actor) || !TIMING_TARGETS.includes(targetKind) || !validId(targetId) || !TIMING_VERDICTS.includes(verdict)
         || (reason != null && !TIMING_REASONS.includes(reason)) || (reason != null && verdict === 'well')
