@@ -46,10 +46,14 @@ async function chat(page, text, side = false) {
   expect(stream).toMatch(/^event: *message\.delta\s*$/m);
   const completed = stream.split(/\r?\n\r?\n/).find(frame => /^event: *turn\.completed\s*$/m.test(frame));
   expect(completed).toBeTruthy();
-  expect(JSON.parse(completed.match(/^data: *(.*)$/m)[1]).turnId).toBe(turnId);
-  const user = page.locator('#chatBody .msg.user').filter({ hasText: text }).last();
+  const event = JSON.parse(completed.match(/^data: *(.*)$/m)[1]);
+  expect(event.turnId).toBe(turnId);
+  // History can insert older bubbles between the user and assistant during hydration.
+  const message = id => page.locator('#chatBody .msg[data-mid=' + JSON.stringify(id) + ']');
+  const user = message('user-' + turnId);
   await expect(user).toBeVisible();
-  const reply = user.locator('xpath=following-sibling::*[contains(concat(" ",normalize-space(@class)," ")," msg ")][1]');
+  await expect(user).toContainText(text);
+  const reply = message(event.messageId || 'assistant-' + turnId);
   await expect(reply.locator('.bubble')).toBeVisible();
   return { reply, stream, conversationId };
 }
