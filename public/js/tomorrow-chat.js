@@ -5208,8 +5208,7 @@
     goTab(returnTab);
     returnTab = null;
   }
-  // 2026-12-13 用户拍板：移除经典版首次引导（不再弹「认识一下」三步；原跳过逻辑保留）
-  var __obDone = true;
+  var __obDone = S.onboarded || (function(){ try { return localStorage.getItem('tm-onboarded.' + (typeof TM_OWNER !== 'undefined' && TM_OWNER ? TM_OWNER : '_')) === '1'; } catch(e){ return false; } })();
   if(__obDone || fromTaskLink){
     onboarding.hidden = true;
     openReturnTab();
