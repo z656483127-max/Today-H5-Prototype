@@ -18,7 +18,7 @@ export function GET(request) {
   const svc = agentTaskService();
   const r = svc.list({ actor: session.actor, limit: 20 });
   if (!r.ok) return error(r, session.headers);
-  return Response.json({ object: 'list', enabled: svc.enabled(), items: r.items }, { headers: session.headers });
+  return Response.json({ object: 'list', enabled: svc.enabled(session.actor), items: r.items }, { headers: session.headers });
 }
 
 export async function POST(request) {

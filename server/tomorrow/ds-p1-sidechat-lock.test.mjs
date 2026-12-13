@@ -319,7 +319,10 @@ test('P1-4-e 原写者释放后：下一个写者删除成功（200 + removed:tr
   const d = await call(await ROUTE.DELETE(delReq('c1')));
   assert.equal(d.status, 200, '原持有者结束后，新删除必须成功，实际=' + preview(d));
   assert.equal(d.body && d.body.removed, true, '响应 removed 应为 true');
-  assert.equal(readStore().convos.filter((c) => c.id === 'c1').length, 0, '释放后的删除必须落盘');
+  // R2（2026-12-13 DSH）：删除=从列表移除（持久隐藏标记），历史消息保留；行仍在但 hidden=true。
+  const remained = readStore().convos.filter((c) => c.id === 'c1');
+  assert.equal(remained.length, 1, '释放后的隐藏标记必须落盘（行保留）');
+  assert.equal(remained[0].hidden, true, '删除必须写 hidden=true');
   assert.ok(!lockExists(), '成功写者结束事务后应释放自己的锁');
 });
 

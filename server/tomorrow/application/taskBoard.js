@@ -37,6 +37,7 @@ const TASK_ERRORS = {
   parent_not_found: { status: 400, code: 'demo.invalid_input', message: '父任务不存在' },
   dependency_not_found: { status: 400, code: 'demo.invalid_input', message: '依赖的任务不存在' },
   invalid_input: { status: 400, code: 'demo.invalid_input', message: '入参无效' },
+  version_conflict: { status: 409, code: 'demo.version_conflict', message: '任务已被其他端修改，请刷新后重试' },
   illegal_transition: { status: 409, code: 'demo.illegal_transition', message: '已取消的任务不能移到看板' },
 };
 
@@ -50,6 +51,8 @@ function fail(code, extra = {}) {
 }
 
 const ORGANIZATION_KEYS = Object.freeze(['projectId', 'parentId', 'priority', 'tags', 'dependsOn']);
+// R5：expectedVersion 是并发元数据，不是组织字段本身（写前单独取出，不参与字段归一）。
+const ORGANIZATION_META_KEYS = Object.freeze(['expectedVersion']);
 
 function normalizeOrganizationPatch(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -57,7 +60,7 @@ function normalizeOrganizationPatch(input) {
   }
   const keys = Object.keys(input);
   if (!keys.length) return { ok: false, reason: '没有要更新的字段' };
-  const unknown = keys.filter((key) => !ORGANIZATION_KEYS.includes(key));
+  const unknown = keys.filter((key) => !ORGANIZATION_KEYS.includes(key) && !ORGANIZATION_META_KEYS.includes(key));
   if (unknown.length) return { ok: false, reason: '不支持的字段：' + unknown.join(',') };
   const patch = {};
   if (Object.hasOwn(input, 'projectId')) {
@@ -98,7 +101,8 @@ export function updateTaskOrganization(actor, taskId, input) {
   if (!normalized.ok) return { status: 400, body: errorBody('demo.invalid_input', normalized.reason) };
   let result;
   try {
-    result = writeOrganization(actor, String(taskId || ''), normalized.patch);
+    result = writeOrganization(actor, String(taskId || ''), normalized.patch, new Date().toISOString(),
+      { expectedVersion: Number.isInteger(input.expectedVersion) ? input.expectedVersion : null });
   } catch {
     return { status: 503, body: errorBody('demo.storage_error', '任务组织字段写入失败，请重试') };
   }

@@ -6,7 +6,7 @@
 //   · 回报：结果由这里按模板写回原对话（确定性文字，不再调模型）——执行者自己不对用户说话；停止的不回报（主控当场已说）；
 //   · 断点降级路径：长时间没动静的在跑任务（进程重启丢了）在下一次列表/新建时标「中断」并回报，不自动重跑。
 import { runJob } from '../kernel/scheduler.js';
-import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, trimCheckpoint } from '../agentTasks/store.js';
+import { createAgentTaskStore, ACTIVE_STATUSES, WAITING_STATUSES, MAX_TASKS_PER_ACTOR, trimCheckpoint } from '../agentTasks/store.js';
 import { runAgentTask } from '../agentTasks/executor.js';
 import { createTaskWorkspace } from '../agentTasks/workspace.js';
 import { runtimeV1Enabled, invoke } from '../runtime/registry.js';
@@ -26,6 +26,16 @@ export const AGENT_TASK_TIMEOUT_MS = 10 * 60 * 1000;
 export const AGENT_TASK_STATUS_LABEL = Object.freeze({ queued: '排队中', planning: '在想怎么做', running: '进行中', pending_user_answer: '等你回答', succeeded: '已完成', failed: '失败', cancelled: '已停止' });
 // actor 可选：带身份时按账号灰度（白名单），不带时沿用原 env 语义（如 app/api/chat/route.js 的入口判定）
 export const agentTasksEnabled = (env = process.env, actor = null) => flagEnabled('TOMORROW_AGENT_TASKS', { env, actor });
+
+// R4（2026-12-13 DSH）：列表截断不能把「等你回答」藏掉（Codex 交接单问题 4）。
+// 优先返回所有未结束任务（ACTIVE_STATUSES，含 pending_user_answer），再按更新时间补最近已结束任务。
+export function prioritizeAgentTasks(items = [], limit = 20) {
+  const list = Array.isArray(items) ? items.slice() : [];
+  const rank = (t) => (t && ACTIVE_STATUSES.includes(t.status) ? 0 : 1);
+  const time = (t) => Date.parse((t && (t.updatedAt || t.createdAt)) || '') || 0;
+  list.sort((a, b) => rank(a) - rank(b) || time(b) - time(a));
+  return list.slice(0, Math.max(0, Number(limit) || 0));
+}
 
 const controllers = new Map(); // actor|taskId → AbortController（本进程在跑的任务）
 const ctlKey = (actor, taskId) => actor + '|' + taskId;
@@ -177,7 +187,8 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
   };
 
   return {
-    enabled: () => agentTasksEnabled(env),
+    // R3（2026-12-13 DSH）：开关判定必须带 actor——账号灰度白名单下不带身份一律算关（Codex 交接单问题 3）。
+    enabled: (actor = null) => agentTasksEnabled(env, actor),
     create({ actor, conversationId = 'main', name, kind = 'generic', brief, originTurnId = null } = {}) {
       if (!agentTasksEnabled(env, actor)) return { ok: false, code: 'agent_tasks.disabled', message: '后台任务功能没开' };
       sweep(actor);
@@ -188,13 +199,16 @@ export function createAgentTaskService({ store = createAgentTaskStore(), message
     },
     list({ actor, limit = 10 } = {}) {
       sweep(actor);
-      return store.list({ actor, limit });
+      const r = store.list({ actor, limit: MAX_TASKS_PER_ACTOR });
+      // R4：未结束任务优先，再补最近已结束（store 已按时间截断过 50 条，这里只重排/裁剪）。
+      return r.ok ? { ...r, items: prioritizeAgentTasks(r.items, limit) } : r;
     },
     // 只读列表（AG-03，2026-12-09）：读路径不写——不跑断点降级 sweep，因而不会改 agent-tasks.json、
     // 也不会给用户发「任务中断」消息。影子/导出/主控上下文这类「读输入」必须走这里；
     // 交互列表（页面 GET / 主控工具 / 派活前）仍走 list，保留既有中断补投。
     listReadOnly({ actor, limit = 10 } = {}) {
-      return store.list({ actor, limit });
+      const r = store.list({ actor, limit: MAX_TASKS_PER_ACTOR });
+      return r.ok ? { ...r, items: prioritizeAgentTasks(r.items, limit) } : r;
     },
     get({ actor, taskId } = {}) { return store.get({ actor, taskId }); },
     // 补充要求；任务在等他回答时，这就是他的回答 → 记下并接着做
@@ -244,7 +258,7 @@ export function agentTaskBudgetSnapshot({ actor, env = process.env } = {}) {
 // 主控上下文用：在跑的 + 最近 24 小时结束的（简短）
 // 只读（AG-03，2026-12-09）：走 listReadOnly，不触发断点降级 sweep——读输入不得写 agent-tasks.json / 发中断消息。
 export function agentTaskContextText(actor, { service = agentTaskService(), nowMs = Date.now() } = {}) {
-  if (!service.enabled()) return '';
+  if (!service.enabled(actor)) return '';
   const list = typeof service.listReadOnly === 'function'
     ? service.listReadOnly({ actor, limit: 10 })
     : service.list({ actor, limit: 10 });

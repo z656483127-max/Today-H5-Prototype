@@ -36,7 +36,8 @@ function readState() {
   try {
     const s = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     if (!s || s.version !== CONVOS_STORE_VERSION || !Array.isArray(s.convos) ||
-        s.convos.some((c) => !c || typeof c.id !== 'string' || typeof c.actor !== 'string' || typeof c.title !== 'string')) {
+        s.convos.some((c) => !c || typeof c.id !== 'string' || typeof c.actor !== 'string' || typeof c.title !== 'string' ||
+          (c.hidden !== undefined && typeof c.hidden !== 'boolean'))) {
       throw new Error('invalid conversations store');
     }
     return { ok: true, state: s, filePath };
@@ -65,12 +66,14 @@ function transaction(fn) {
 function listConvos(actor) {
   const cur = readState();
   if (!cur.ok) return { ok: false, code: 'storage_error', message: cur.error };
-  const items = cur.state.convos
-    .filter((c) => c.actor === actor)
+  const mine = cur.state.convos.filter((c) => c.actor === actor);
+  const hiddenIds = mine.filter((c) => c.hidden === true).map((c) => c.id);
+  const items = mine
+    .filter((c) => c.hidden !== true)
     .slice()
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
     .map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }));
-  return { ok: true, items };
+  return { ok: true, items, hiddenIds };
 }
 
 function upsertConvo(actor, { id, title }) {
@@ -84,11 +87,12 @@ function upsertConvo(actor, { id, title }) {
       const existing = state.convos.find((c) => c.actor === actor && c.id === id);
       if (existing) {
         existing.title = t;
+        existing.hidden = false; // R2：改名/重新创建 = 重新出现在列表
         existing.updatedAt = nowMs;
         return { ok: true, created: false, item: { id: existing.id, title: existing.title, updatedAt: existing.updatedAt } };
       }
       // 带 id 但不存在：按前端本地 id 新建（保持两端 id 对齐）
-      const conv = { id: id, actor, title: t, createdAt: nowMs, updatedAt: nowMs };
+      const conv = { id: id, actor, title: t, createdAt: nowMs, updatedAt: nowMs, hidden: false };
       state.convos.push(conv);
       return { ok: true, created: true, item: { id: conv.id, title: conv.title, updatedAt: conv.updatedAt } };
     }
@@ -98,12 +102,21 @@ function upsertConvo(actor, { id, title }) {
   });
 }
 
+// R2（2026-12-13 DSH）：删除=从列表移除（持久隐藏标记），不清历史消息（Codex 交接单问题 2）。
+// 列表读会把 messages.json 派生会话补回来；隐藏必须落盘，否则删完立刻又出现。改名/新消息重新创建时清除隐藏。
 function removeConvo(actor, id) {
   if (typeof id !== 'string' || !id) return { ok: false, code: 'invalid_input', message: 'id required' };
   return transaction((state) => {
-    const before = state.convos.length;
-    state.convos = state.convos.filter((c) => !(c.actor === actor && c.id === id));
-    return { ok: true, removed: state.convos.length < before };
+    const nowMs = Date.now();
+    const existing = state.convos.find((c) => c.actor === actor && c.id === id);
+    if (existing) {
+      const wasHidden = existing.hidden === true;
+      existing.hidden = true;
+      existing.updatedAt = nowMs;
+      return { ok: true, removed: !wasHidden, hidden: true };
+    }
+    state.convos.push({ id, actor, title: '', createdAt: nowMs, updatedAt: nowMs, hidden: true });
+    return { ok: true, removed: true, hidden: true };
   });
 }
 
@@ -114,9 +127,10 @@ export function GET(request) {
     // P2 会话索引（infoflow 归属存储 A3）：正文在 messages.json、列表在 convos.json 双轨不同步。
     // 读时用 messages.json 派生补全（显式索引/人改标题优先）；派生读失败只退回显式索引，不把列表挂成 503。
     let items = r.items;
+    const hidden = new Set(r.hiddenIds || []);
     try {
       const derived = conversationItemsForActor(actor);
-      if (derived.ok) items = mergeConversationItems(items, derived.items);
+      if (derived.ok) items = mergeConversationItems(items, derived.items).filter((c) => !hidden.has(c.id));
     } catch { /* messages 不可读时退回显式索引 */ }
     return { object: 'conversations', items };
   });

@@ -443,6 +443,16 @@ export const jsonStore = {
       return {ok:true};
     },
     failGeneration:({id,error})=>{const db=seedIfEmpty(),r=(db.runs||[]).find(x=>x.id===id);if(!r||r.status!=='accepted'||(r.draft_version||0)!==0)return {ok:false};r.status='failed';r.error=error;saveDb(db);return {ok:true};},
+    // R1（2026-12-13 DSH）：JSON 后端同样按 draftVersion + 状态取消（单进程写盘前完成比对，等价原子）。
+    cancelIfDraft:({id,draftVersion})=>{
+      const db=seedIfEmpty();
+      const run=(db.runs||[]).find(row=>row.id===id);
+      if(!run||(run.draft_version||0)!==draftVersion)return {ok:false};
+      if(['succeeded','failed','cancelled'].includes(run.status))return {ok:false};
+      if(run.status==='executing'&&run.task_id)return {ok:false};
+      run.status='cancelled';run.updated_at=new Date().toISOString();saveDb(db);
+      return {ok:true};
+    },
     updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{
       const db=seedIfEmpty(),cur=(db.runs||[]).find(r=>r.id===id);if(!cur)return {ok:false};
       if(taskId!==undefined)cur.task_id=taskId;if(resultRef!==undefined)cur.result_ref=resultRef;if(error!==undefined)cur.error=error;cur.status=status;cur.updated_at=updatedAt||new Date().toISOString();saveDb(db);return {ok:true};

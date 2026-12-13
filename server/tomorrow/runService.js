@@ -241,11 +241,20 @@ async function confirmRunCore(taskStore,{runId,actor,draftVersion,workerId='run-
   });
 }
 
-export function cancelRun(taskStore,{runId,actor}) {
+export function cancelRun(taskStore,{runId,actor,draftVersion=undefined}) {
   const run=taskStore.runs.get(runId);if(!run)return bad(404,'run not found');if(run.actor!==actor)return bad(403,'not run owner');
+  // R1（2026-12-13 DSH）：取消必须核对草案版本——旧草稿不得取消新草稿（Codex 交接单问题 1）。
+  if(draftVersion!==undefined&&!Number.isInteger(draftVersion))return bad(400,'draftVersion invalid');
+  if(Number.isInteger(draftVersion)&&run.draftVersion!==draftVersion)return bad(409,'草案版本已变化，请重新预览');
   if(run.status==='cancelled'){markCancelled(runId);return {ok:true,duplicate:true,run};}
   if(run.status==='executing'&&run.taskId&&taskStore.tasks.get(run.taskId))return bad(409,'执行已提交，请读取任务结果');
   if(['succeeded','failed'].includes(run.status))return bad(409,'run already finished: '+run.status);
+  // 存储层原子核对（draft_version + 状态）：读回与写入之间不留竞争窗口；JSON 后端缺该方法时退回原路径。
+  if(Number.isInteger(draftVersion)&&typeof taskStore.runs.cancelIfDraft==='function'){
+    const c=taskStore.runs.cancelIfDraft({id:runId,draftVersion});
+    if(!c.ok){const fresh=taskStore.runs.get(runId);return fresh&&fresh.draftVersion!==draftVersion?bad(409,'草案版本已变化，请重新预览'):bad(409,'当前Run状态不可取消');}
+    markCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
+  }
   taskStore.runs.updateStatus({id:runId,status:'cancelled'});markCancelled(runId);return {ok:true,run:taskStore.runs.get(runId)};
 }
 export function retryRun(taskStore,{runId,actor}) {

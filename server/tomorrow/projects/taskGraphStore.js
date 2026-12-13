@@ -78,12 +78,17 @@ function projectExists(db, owner, projectId) {
 }
 
 // 组织字段写入（项目/父任务/优先级/标签/依赖）。只处理传入的键；空对象由应用层拒绝。
-export function updateTaskOrganization(actor, taskId, patch = {}, now = new Date().toISOString()) {
+export function updateTaskOrganization(actor, taskId, patch = {}, now = new Date().toISOString(), { expectedVersion = null } = {}) {
   const db = ensureSqlite();
   const owner = projectOwnerKey(actor);
   return withTx(db, () => {
     const cur = readTask(db, owner, taskId);
     if (!cur) return { ok: false, code: 'not_found' };
+    // R5（2026-12-13 DSH）：组织字段可带 expectedVersion（内容版本 CAS）——多端编辑同一字段时旧版本显式 409，
+    // 不是静默覆盖。看板列 boardStatus 不推进内容版本，按上一轮契约仍是 last-write-wins（由前端按列语义处理）。
+    if (Number.isInteger(expectedVersion) && Number.isInteger(cur.version) && cur.version !== expectedVersion) {
+      return { ok: false, code: 'version_conflict', expectedVersion, currentVersion: cur.version };
+    }
     const graph = readGraph(db, owner);
     if (patch.projectId !== undefined && patch.projectId !== null && !projectExists(db, owner, patch.projectId)) {
       return { ok: false, code: 'project_not_found', projectId: patch.projectId };

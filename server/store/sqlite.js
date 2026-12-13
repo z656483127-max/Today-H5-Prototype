@@ -543,6 +543,12 @@ export const sqliteStore = {
         throw error;
       }
     },
+    // R1（2026-12-13 DSH）：取消在存储事务内核对 draftVersion 与状态——“旧页面取消新草稿”在 SQL 条件处失败，
+    // 不是先读后写；succeeded/failed/cancelled 终态与「已提交执行」的 run 不允许取消。
+    cancelIfDraft:({id,draftVersion})=>{
+      const r=ensure().prepare("UPDATE runs SET status='cancelled',updated_at=? WHERE id=? AND draft_version=? AND status NOT IN ('succeeded','failed','cancelled') AND NOT (status='executing' AND task_id IS NOT NULL)").run(new Date().toISOString(),id,draftVersion);
+      return {ok:Number(r.changes)===1};
+    },
     failGeneration:({id,error})=>{const r=ensure().prepare("UPDATE runs SET status='failed',error=?,updated_at=? WHERE id=? AND status='accepted' AND draft_version=0").run(error,new Date().toISOString(),id);return {ok:Number(r.changes)===1};},
     updateStatus:({id,status,taskId,resultRef,error,updatedAt})=>{
       const db=ensure(),cur=db.prepare('SELECT * FROM runs WHERE id=?').get(id);if(!cur)return {ok:false};

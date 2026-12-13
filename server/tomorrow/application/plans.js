@@ -48,7 +48,12 @@ export async function decidePlan(actor, input) {
     (typeof input.operationId === 'string' ? store.runs.getByOperation(ownedOperationId(actor, input.operationId))?.id : null);
   if (!runId) return { status: 404, body: { object: 'error', code: 'demo.not_found', message: 'run not found' } };
   const rejected = input.decision === 'rejected';
-  const r = rejected ? cancelRun(store, { runId, actor }) : await confirmRun(store, { runId, actor, draftVersion: input.draftVersion });
+  // R1（2026-12-13 DSH）：取消（rejected）与确认一样必须带草案版本，并由存储层原子核对；
+  // 否则旧页面拿旧版本也能把新草稿取消掉（Codex 交接单问题 1）。
+  if (rejected && !Number.isInteger(input.draftVersion)) {
+    return { status: 400, body: { object: 'error', code: 'demo.invalid_input', message: '取消草稿需要 draftVersion（当前草案版本）' } };
+  }
+  const r = rejected ? cancelRun(store, { runId, actor, draftVersion: input.draftVersion }) : await confirmRun(store, { runId, actor, draftVersion: input.draftVersion });
   if (!r.ok) return { status: r.status || 500, body: { object: 'error', code: r.code || 'run.confirm_failed', message: r.error,
     ...(r.candidateAdmission ? { ok: false, reasonCode: r.reasonCode, taskCommitted: !!r.taskCommitted,
       taskId: r.taskId, runId, candidateAdmission: r.candidateAdmission } : {}) } };

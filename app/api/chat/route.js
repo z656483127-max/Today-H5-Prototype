@@ -68,7 +68,7 @@ export async function POST(req) {
     attachments: (() => { try { return chatFilesContext(session.actor, conversationId, attached.files); } catch { return null; } })(),
     // 后台任务（AGENT-ROLES §9）：绑定本人 + 本对话（结果发回派活的这个对话）；开关关着时 enabled() 为假，主控看不到这组工具
     agentTasks: {
-      enabled: () => agentTasksEnabled(),
+      enabled: () => agentTasksEnabled(process.env, session.actor),
       contextText: () => agentTaskContextText(session.actor),
       create: (input) => agentTaskService().create({ actor: session.actor, conversationId: conversationId || 'main', name: input && input.name, kind: input && input.kind, brief: input && input.brief, originTurnId: turnId || null }),
       list: () => agentTaskService().list({ actor: session.actor, limit: 10 }),

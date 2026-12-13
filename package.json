@@ -169,6 +169,7 @@
     "server/tomorrow/b4-review-memory.test.mjs",
     "server/tomorrow/b4-review-nightly.test.mjs",
     "server/tomorrow/b4-review-profile-events.test.mjs",
+    "server/tomorrow/backend-risk-c2c5.test.mjs",
     "server/tomorrow/batch2-wiring.test.mjs",
     "server/tomorrow/batch3-brake-integration.test.mjs",
     "server/tomorrow/batch3-brake-safety.test.mjs",
