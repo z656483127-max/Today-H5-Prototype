@@ -1,3 +1,4 @@
+import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -31,7 +32,7 @@ export default function Memory() {
       <Input label="添加全局记忆" maxLength={1000} value={text} disabled={busy} error={error} onChange={e => edit(e.target.value)}/>
       <Button type="submit" disabled={busy || !text.trim()}>记住</Button>
     </form>
-    <Result resource={memory}>{({ items }) => items.length ? items.map(item =>
+    <Result resource={memory}>{({ items }) => items.length ? <Incremental items={items}>{item =>
       <Card key={item.factId}><p className="subtle">{{ fact: '事实', taboo: '禁忌', goal: '目标' }[item.type] || '记忆'}</p>
         <p style={{ whiteSpace: 'pre-wrap' }}>{item.text}</p>
         {item.factId && Number.isSafeInteger(item.version) && item.version > 0 &&
@@ -39,7 +40,7 @@ export default function Memory() {
             <Button disabled={busy} tone="quiet" onClick={() => select({ item })}>编辑</Button>
             <Button disabled={busy} tone="danger" onClick={() => select({ item, removing: true })}>删除</Button>
           </div>}
-      </Card>) : <Empty>还没有记忆。</Empty>}</Result>
+      </Card>}</Incremental> : <Empty>还没有记忆。</Empty>}</Result>
     {selection && <MemoryDialog {...selection} close={() => select(null)} finish={finish}/>}
     <Toast message={notice} onDismiss={notify}/>
     <a href="/tomorrow.html?tab=memory">经典版记忆管理 →</a>

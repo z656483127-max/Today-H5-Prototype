@@ -1,3 +1,4 @@
+import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Tabs } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -119,12 +120,10 @@ function Feed() {
       <Button tone="quiet" onClick={resource.reload}>刷新信息流</Button>
     </div>
     <Result resource={resource}>{({ items, cardFeedbackReasons = {} }) => {
-      return <>
-        {!items.some(item => !now || recommended(item)) && <Empty>暂时没有新动态。</Empty>}
-        {items.map((item, i) => <div key={item.id || i} hidden={now && !recommended(item)}>
-          <FeedCard item={item} reasons={cardFeedbackReasons}/>
-        </div>)}
-      </>;
+      const list = now ? items.filter(recommended) : items;
+      return list.length ? <Incremental items={list}>{(item, i) =>
+        <FeedCard key={item.id || i} item={item} reasons={cardFeedbackReasons}/>
+      }</Incremental> : <Empty>暂时没有新动态。</Empty>;
     }}</Result>
   </>;
 }

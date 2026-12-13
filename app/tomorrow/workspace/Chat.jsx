@@ -63,6 +63,15 @@ export default function Chat({ visible, voice, assistantName }) {
     lock(true);
     fail('');
     show('');
+    let frame = 0;
+    let pending = '';
+    function schedule(answer) {
+      pending = answer;
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!controller.signal.aborted) show(pending);
+      });
+    }
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: controller.signal,
@@ -70,15 +79,17 @@ export default function Chat({ visible, voice, assistantName }) {
         body: JSON.stringify({ text, conversationId: id, turnId, noTools: !/ppt|文档|改一下正文|表格|报告|幻灯片|pdf/i.test(text) }),
       });
       if (response.status === 401) location.assign('/user-login.html?next=/tomorrow/workspace');
-      const answer = await consume(response, turnId, show);
+      const answer = await consume(response, turnId, schedule);
       if (answer) {
         save({ ...history, [id]: [...before, { text, answer, turnId, done: true }] });
         complete({ id, turnId, answer });
       }
     } catch (e) {
+      if (frame) show(pending);
       edit(text);
       fail(controller.signal.aborted ? '已停止接收' : e.message);
     } finally {
+      cancelAnimationFrame(frame);
       active.current = null;
       lock(false);
     }

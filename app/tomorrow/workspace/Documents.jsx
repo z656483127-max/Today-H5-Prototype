@@ -1,3 +1,4 @@
+import Incremental from './Incremental';
 import { useState } from 'react';
 import { Button, Card, Input, Modal, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
@@ -16,12 +17,12 @@ export default function Documents() {
   }
   return <>
     <Button onClick={() => select({})}>新建文档</Button>
-    <Result resource={list}>{({ items }) => items.length ? items.map(doc =>
+    <Result resource={list}>{({ items }) => items.length ? <Incremental items={items}>{doc =>
       <Card key={doc.docId}>
         <p className="subtle">{doc.format.toUpperCase()} · v{doc.currentVersion}</p>
         <h2>{doc.title}</h2>
         <Button tone="quiet" onClick={() => select(doc)}>管理版本</Button>
-      </Card>) : <Empty>还没有文档。可以从一段 Markdown 正文开始。</Empty>}</Result>
+      </Card>}</Incremental> : <Empty>还没有文档。可以从一段 Markdown 正文开始。</Empty>}</Result>
     {active && <Editor doc={active} saved={saved} close={() => select(null)} />}
     <Toast message={message} onDismiss={notify}/>
   </>;
