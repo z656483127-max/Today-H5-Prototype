@@ -5,6 +5,7 @@ import { Button, Card, Input, Tabs, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Empty, Result } from './Shared';
 
+const Plan = dynamic(() => import('./Plan'));
 const TaskDetail = dynamic(() => import('./TaskDetail'));
 const AgentTasks = dynamic(() => import('./AgentTasks'), { loading: () => <p role="status">正在加载后台任务…</p> });
 
@@ -29,12 +30,17 @@ function List({ items, query, open, inspect, board }) {
 }
 
 export default function Tasks({ prepareTask }) {
+  const [started, start] = useState(false);
+  const [planning, toggle] = useState(false);
+  const [revision, refresh] = useState(0);
   const [query, search] = useState('');
   const [view, select] = useState('list');
   return <>
+    <Button tone="quiet" aria-expanded={planning} onClick={() => { start(true); toggle(!planning); }}>整理计划</Button>
+    {started && <div hidden={!planning}><Plan refresh={() => { refresh(n => n + 1); search(''); select('list'); }}/></div>}
     {view !== 'agent' && <Input label="搜索任务" type="search" value={query} onChange={e => search(e.target.value)} />}
     <Tabs label="任务视图" value={view} onChange={select} items={[
-      { key: 'list', name: '最近 50 条', content: <Recent prepareTask={prepareTask} query={query}/> },
+      { key: 'list', name: '最近 50 条', content: <Recent key={revision} prepareTask={prepareTask} query={query}/> },
       { key: 'board', name: '项目看板', content: <Board prepareTask={prepareTask} query={query}/> },
       { key: 'agent', name: '后台任务', content: <AgentTasks prepareTask={prepareTask}/> },
     ]}/>
