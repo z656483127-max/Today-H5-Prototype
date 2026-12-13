@@ -82,3 +82,74 @@ test('洞察按需加载，回应回读，否认需确认且归档不再展示',
   await expect(page.getByText('周末准备阅读')).toHaveCount(0);
   expect(writes).toEqual([{ recordId: 'r1', outcome: '先放着' }, { recordId: 'r1', outcome: '不是' }]);
 });
+
+test('踩评与时机分开提交，时机失败可重试，同卡可更改', async ({ page }) => {
+  const writes = [];
+  let rows = [];
+  await page.route('**/api/tomorrow/feed?view=today', route => route.fulfill({ json: {
+    items: [{ id: 'a', title: '阅读', decision: 'give_brief', feedbackItems: rows },
+      { id: 'b', title: '不推送', decision: 'give_now', suppressed: true }],
+  } }));
+  await page.route('**/api/tomorrow/feedback', route => {
+    writes.push(route.request().postDataJSON());
+    rows = [{ id: 'vote', kind: 'rating', helpfulness: 'no' }];
+    return route.fulfill({ json: { feedback: { feedbackId: 'vote' } } });
+  });
+  await page.route('**/api/tomorrow/timing/feedback', route => {
+    const item = route.request().postDataJSON();
+    writes.push(item);
+    if (writes.length === 2) return route.fulfill({ status: 503, json: { message: '暂时无法记录时机' } });
+    return route.fulfill({ json: { ok: true, item } });
+  });
+  await open(page);
+  const panels = page.getByText('反馈与撤回', { exact: true });
+  await panels.nth(1).click();
+  await expect(page.getByRole('button', { name: '太早了' })).toHaveCount(0);
+  await panels.nth(1).click();
+  await panels.first().click();
+  await click(page, '没帮助');
+  await expect(page.getByText('已记录反馈')).toBeVisible();
+  await click(page, '刷新信息流');
+  await panels.first().click();
+  await expect(page.getByText('没帮助', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '撤回评价' })).toBeVisible();
+  await click(page, '太早了');
+  await expect(page.getByText('暂时无法记录时机')).toBeVisible();
+  await click(page, '太早了');
+  await expect(page.getByRole('button', { name: '太早了' })).toBeDisabled();
+  await click(page, '合适');
+  await expect(page.getByText('已记录时机反馈 · 合适')).toBeVisible();
+  const early = { targetKind: 'card', targetId: 'a', verdict: 'poor', reason: 'too_early' };
+  expect(writes).toEqual([{ taskId: 'a', kind: 'rating', rating: 'down', helpfulness: 'no' },
+    early, early, { targetKind: 'card', targetId: 'a', verdict: 'well' }]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('助手能力展开才读取，检查失败可重试，未启用优先于探测结果', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/tomorrow/capabilities', route => {
+    if (++reads === 1) return route.fulfill({ status: 503, json: { message: '能力列表暂不可读' } });
+    return route.fulfill({ json: { items: [
+      { id: 'a', label: '搜索', enabled: true, probe: { ok: true } },
+      { id: 'b', label: '付费查询', cost: 'per-call', enabled: false, probe: { ok: true } },
+      { id: 'c', label: '文本检索', enabled: true, probe: { ok: false, detail: '内部配置说明' } },
+    ] } });
+  });
+  await open(page);
+  await page.getByRole('navigation').getByText('我的').click();
+  const summary = page.getByText('助手能力', { exact: true });
+  await expect(summary).toBeVisible();
+  expect(reads).toBe(0);
+  await summary.click();
+  await expect(page.getByText('能力列表暂不可读')).toBeVisible();
+  await click(page, '重试');
+  const panel = page.locator('details').filter({ has: summary });
+  for (const text of ['可用', '未启用', '检查未通过', '付费查询 · 按次计费']) {
+    await expect(panel.getByText(text, { exact: true })).toBeVisible();
+  }
+  await expect(panel.getByText('内部配置说明')).toHaveCount(0);
+  await click(page, '重新检查');
+  await expect.poll(() => reads).toBe(3);
+  await expect(panel.getByText('检查未通过')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

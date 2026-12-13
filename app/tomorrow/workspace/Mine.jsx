@@ -5,6 +5,31 @@ import { Button, Card } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result } from './Shared';
 
+function CapabilityList() {
+  const resource = useResource('capabilities');
+  return <Result resource={resource}>{({ items }) => <>
+    <p className="subtle">仅显示当前接入状态，不会执行这些能力。</p>
+    {items.length ? items.map(item => {
+      const status = !item.enabled ? '未启用' : item.probe?.ok === true ? '可用' : '检查未通过';
+      return <div key={item.id} className="tm-toolbar">
+        <span>{item.label}{item.cost === 'per-call' && ' · 按次计费'}</span>
+        <strong>{status}</strong>
+      </div>;
+    }) : <p>暂无能力记录。</p>}
+    <Button tone="quiet" onClick={resource.reload}>重新检查</Button>
+  </>}</Result>;
+}
+
+function Capabilities() {
+  const [open, toggle] = useState(false);
+  return <Card>
+    <details onToggle={event => toggle(event.currentTarget.open)}>
+      <summary>助手能力</summary>
+      {open && <CapabilityList/>}
+    </details>
+  </Card>;
+}
+
 export default function Mine({ settings, apply, persona, updatePersona }) {
   const session = useResource('authn/session');
   const guardian = useResource('guardian/status');
@@ -49,6 +74,7 @@ export default function Mine({ settings, apply, persona, updatePersona }) {
       <p role="status">{status}</p>
     </Card>
     <Preferences/>
+    <Capabilities/>
     <Result resource={guardian}>{data => <Card><h2>守护状态</h2>
       <p>{data.running ? '运行中' : '未运行'}</p><p>{data.scope.join('、')}</p></Card>}</Result>
     <div className="tm-actions"><a href="/tomorrow.html?tab=today">TCK 与夜间流程</a>
