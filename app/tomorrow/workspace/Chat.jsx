@@ -171,9 +171,9 @@ export default function Chat({ request, dismiss, visible, voice, assistantName }
     {reader.notice && <p role="status">{reader.notice}</p>}
     {error && <p role="alert">{error}</p>}
     {request && <Card>
-      <strong>{request.proactive ? '回应提示' : request.ack ? '回应任务' : '后台任务请求'}</strong>
+      <strong>{request.daily ? '每日卡片' : request.proactive ? '回应提示' : request.ack ? '回应任务' : '后台任务请求'}</strong>
       <p>{request.text}</p>
-      {!request.proactive && !request.ack && <p className="subtle">发送后，请回到任务页查看实际进度。</p>}
+      {!request.daily && !request.proactive && !request.ack && <p className="subtle">发送后，请回到任务页查看实际进度。</p>}
       {draft && <p>请先处理当前草稿。</p>}
       {!threads.some(t => t.id === request.id) && <p>暂未找到原会话，请确认会话仍可用。</p>}
       <div className="tm-actions">

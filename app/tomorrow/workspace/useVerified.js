@@ -4,7 +4,7 @@ import { api } from './api';
 function explain(e) {
   if (e.status === 403) return '当前账号无权执行此操作。';
   if (e.status === 409) return '状态已变化或正在处理，请刷新核对。' + e.message;
-  if (e.status === 429) return '已达到配额或请求过于频繁，请稍后再试。';
+  if (e.status === 429) return '已达到配额或请求过于频繁，请稍后再试。' + e.message;
   if (e.code?.endsWith('.disabled')) return '此功能尚未开启。';
   return e.message || '读取失败，请重试。';
 }

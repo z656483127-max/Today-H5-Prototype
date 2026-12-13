@@ -75,3 +75,6 @@
 .tm-workspace .tm-pre { white-space: pre-wrap; }
 .tm-workspace .tm-input-wide { max-width: 100%; }
 .tm-workspace .tm-scroll-y { max-height: 50dvh; overflow-y: auto; overflow-anchor: none; }
+
+.tm-workspace .tm-widget { min-width: 0; max-width: 100%; overflow: auto; }
+.tm-workspace .tm-widget > div { display: block; max-width: 100%; }
