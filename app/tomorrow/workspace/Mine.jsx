@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import Diagnostics from './Diagnostics';
 import Personalization from './Personalization';
 import Preferences from './Preferences';
@@ -31,7 +32,9 @@ function Capabilities() {
   </Card>;
 }
 
+const Relations = dynamic(() => import("./Relations"));
 export default function Mine({ settings, apply, persona, updatePersona }) {
+  const [relations, showRelations] = useState(false);
   const session = useResource('authn/session');
   const guardian = useResource('guardian/status');
   const [status, update] = useState('');
@@ -52,6 +55,8 @@ export default function Mine({ settings, apply, persona, updatePersona }) {
   }
   return <>
     <Result resource={session}>{data => <Card><h2>{data.username || '我的账号'}</h2></Card>}</Result>
+    <Button tone="quiet" aria-expanded={relations} onClick={() => showRelations(!relations)}>关系图谱</Button>
+    {relations && <Relations/>}
     <Personalization persona={persona} updatePersona={updatePersona}/>
     <Card><h2>外观设置</h2>
       <Result resource={settings}>{data => <form className="tm-stack" onSubmit={save}>
