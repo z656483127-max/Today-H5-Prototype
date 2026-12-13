@@ -88,8 +88,8 @@ export function Toast({ message, onDismiss }) {
 export function Select({ label, id, error, hint, placeholder, options, children, ...props }) {
   const uid = useId();
   const field = id || uid;
-  return <label className="tm-field" htmlFor={field}>
-    {label}
+  return <div className="tm-field">
+    <label htmlFor={field}>{label}</label>
     <select {...props} id={field} aria-invalid={!!error}
       aria-describedby={error || hint ? uid + '-info' : undefined}>
       {placeholder != null && <option value="">{placeholder}</option>}
@@ -98,7 +98,7 @@ export function Select({ label, id, error, hint, placeholder, options, children,
     </select>
     {(error || hint) && <span id={uid + '-info'} className={error ? 'tm-error' : 'subtle'}
       role={error ? 'alert' : undefined}>{error || hint}</span>}
-  </label>;
+  </div>;
 }
 
 export function Fieldset({ legend, children, disabled }) {

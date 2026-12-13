@@ -1,4 +1,4 @@
-import { Button, Card, Fieldset, Input, Modal, Toast } from '@/components/tomorrow/design';
+import { Button, Card, Fieldset, Input, Modal, Select, Toast } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { Result } from './Shared';
@@ -72,12 +72,12 @@ function Editor({ assistant, data, close, saved }) {
       <Fieldset disabled={busy}>
         {assistant ? <>
           <Input label="助手名字" placeholder="首次保存请填写名字" required maxLength={20} {...bind('name')}/>
-          <label className="tm-field">交流风格<select {...bind('style')}>
+          <Select label="交流风格" {...bind('style')}>
             {['默认','温和','直接','幽默'].map(v => <option key={v}>{v}</option>)}
-          </select></label>
-          <label className="tm-field">形象状态<select {...bind('avatarState')}>
+          </Select>
+          <Select label="形象状态" {...bind('avatarState')}>
             {['静默','倾听','思考','回应','欣喜'].map(v => <option key={v}>{v}</option>)}
-          </select></label>
+          </Select>
         </> : <>
           <p className="subtle">各项均可选填，每项最多 50 字。清空后保存可移除自填内容。</p>
           {Object.entries(fields).map(([key, label]) =>

@@ -1,10 +1,10 @@
+import { Button, Card, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useChatFiles } from './useChatFiles';
 import History from './History';
 import { useDictation } from './useDictation';
 import { useReader } from './useReader';
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card } from '@/components/tomorrow/design';
 import { consume } from './stream';
 import { api, useResource } from './api';
 
@@ -148,9 +148,9 @@ export default function Chat({ request, dismiss, visible, voice, assistantName }
   return <>
     {remote.error && <p role="alert">{remote.error} <Button onClick={remote.reload}>重试</Button></p>}
     <div className="tm-actions">
-      <select aria-label="会话" disabled={keepThread} value={id} onChange={e => { switchTo(e.target.value); fail(''); }}>
+      <Select label="会话" disabled={keepThread} value={id} onChange={e => { switchTo(e.target.value); fail(''); }}>
         {threads.map(t => <option value={t.id} key={t.id}>{t.title}</option>)}
-      </select>
+      </Select>
       <Button disabled={keepThread} tone="quiet" onClick={create}>新旁聊</Button>
       {id !== 'main' && <>
         <Button tone="quiet" disabled={keepThread} onClick={() => manage(false)}>改名旁聊</Button>

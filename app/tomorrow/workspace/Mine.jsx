@@ -1,9 +1,9 @@
+import { Button, Card, Select } from '@/components/tomorrow/design';
 import dynamic from 'next/dynamic';
 import Diagnostics from './Diagnostics';
 import Personalization from './Personalization';
 import Preferences from './Preferences';
 import { useState } from 'react';
-import { Button, Card } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result } from './Shared';
 
@@ -60,21 +60,19 @@ export default function Mine({ settings, apply, persona, updatePersona }) {
     <Personalization persona={persona} updatePersona={updatePersona}/>
     <Card><h2>外观设置</h2>
       <Result resource={settings}>{data => <form className="tm-stack" onSubmit={save}>
-        <select name="theme" aria-label="主题" defaultValue={data.theme || 'system'}>
+        <Select name="theme" label="主题" defaultValue={data.theme || 'system'}>
           <option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
-        </select>
-        <select name="fontSize" aria-label="字号" defaultValue={data.fontSize || 'medium'}>
+        </Select>
+        <Select name="fontSize" label="字号" defaultValue={data.fontSize || 'medium'}>
           <option value="small">小号</option><option value="medium">标准</option><option value="large">大号</option>
-        </select>
+        </Select>
         <h2>语音设置</h2>
         <p className="subtle">听写使用浏览器语音识别，音频可能由浏览器服务商在线处理。朗读仅使用本地普通话语音。开启语音合成后，可手动朗读或设置自动朗读。设置与经典版同步。</p>
         {Object.entries({ asr: '语音输入', tts: '语音合成', read: '自动朗读' }).map(([key, label]) =>
-          <label key={key} className="tm-field">{label}
-            <select name={key} defaultValue={data.voice?.[key] == null ? '' : data.voice[key] ? 'on' : 'off'}>
+          <Select key={key} label={label} name={key} defaultValue={data.voice?.[key] == null ? '' : data.voice[key] ? 'on' : 'off'}>
               {data.voice?.[key] == null && <option value="">未设置（工作台默认关闭）</option>}
               <option value="on">开启</option><option value="off">关闭</option>
-            </select>
-          </label>)}
+            </Select>)}
         <Button type="submit" disabled={status === '保存中'}>保存设置</Button>
       </form>}</Result>
       <p role="status">{status}</p>

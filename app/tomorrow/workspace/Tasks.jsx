@@ -1,7 +1,7 @@
+import { Button, Card, Input, Select, Tabs, Toast } from '@/components/tomorrow/design';
 import dynamic from 'next/dynamic';
 import Reschedule from './Reschedule';
 import { useState } from 'react';
-import { Button, Card, Input, Tabs, Toast } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Empty, Result } from './Shared';
 
@@ -20,10 +20,10 @@ function List({ items, query, open, inspect, board }) {
         Number.isInteger(t.version) && t.version > 0 &&
         <div><Button tone="quiet" onClick={() => open(t)}>改时间</Button></div>}
       <Button tone="quiet" onClick={() => inspect(t.id)}>任务详情</Button>
-      {board && <label className="tm-field">移动到<select disabled={board.busy} value={board.key}
+      {board && <Select label="移动到" disabled={board.busy} value={board.key}
         onChange={e => board.move(t.id, e.target.value)}>
         {board.columns.map(col => <option key={col.key} value={col.key}>{col.title}</option>)}
-      </select></label>}
+      </Select>}
       <a href={'/tomorrow.html?tab=tasks&taskId=' + encodeURIComponent(t.id)}>经典版详情 →</a>
     </details>
   </Card>) : <Empty>{query ? '没有匹配的任务。' : '暂无任务。'}</Empty>;
@@ -88,10 +88,10 @@ function Board({ query, prepareTask }) {
   const resource = useResource('tasks/board' + (project ? '?projectId=' + encodeURIComponent(project) : ''));
   return <TaskView prepareTask={prepareTask} resource={resource}>{({ columns, projects }, open, inspect) => <>
     {error && <p role="alert">{error}</p>}
-    <select aria-label="项目" value={project} onChange={e => select(e.target.value)}>
+    <Select label="项目" value={project} onChange={e => select(e.target.value)}>
       <option value="">全部项目</option>
       {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-    </select>
+    </Select>
     <div className="tm-columns board">{columns.map(col => <section key={col.key} onDragOver={e => e.preventDefault()} onDrop={e => {
         e.preventDefault();
         const id = e.dataTransfer.getData('application/x-tomorrow-task');

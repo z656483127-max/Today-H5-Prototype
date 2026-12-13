@@ -1,6 +1,6 @@
+import { Button, Card, Input, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
-import { Button, Card, Input } from '@/components/tomorrow/design';
 import { api, useResource } from './api';
 import { Result, Empty } from './Shared';
 
@@ -9,9 +9,9 @@ const kinds = { fact: '事实', intent: '意图', dynamic: '动态' };
 const sources = { model: '模型提取', rule: '规则提取', manual: '手动添加' };
 
 function Choice({ name, label, values }) {
-  return <label className="tm-field">{label}<select name={name}>
+  return <Select label={label} name={name}>
     {Object.entries(values).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-  </select></label>;
+  </Select>;
 }
 
 export default function Relations() {

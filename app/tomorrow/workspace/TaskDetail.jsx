@@ -1,4 +1,4 @@
-import { Button, Fieldset, Input, Modal } from '@/components/tomorrow/design';
+import { Button, Fieldset, Input, Modal, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
 import { api, useResource } from './api';
@@ -25,14 +25,14 @@ function Organization({ task, save }) {
   const options = projects.data?.items || [];
   return <details><summary>整理任务</summary>
     <form className="tm-stack" onSubmit={submit}>
-      <label className="tm-field">优先级<select name="priority" defaultValue={priority || ''}>
+      <Select label="优先级" name="priority" defaultValue={priority || ''}>
         <option value="">无</option><option value="high">高</option><option value="med">中</option><option value="low">低</option>
-      </select></label>
-      <label className="tm-field">所属项目<select name="projectId" defaultValue={projectId || ''}>
+      </Select>
+      <Select label="所属项目" name="projectId" defaultValue={projectId || ''}>
         <option value="">无项目</option>
         {projectId && !options.some(p => p.id === projectId) && <option value={projectId}>{projectId}</option>}
         {options.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select></label>
+      </Select>
       {projects.error && <p role="alert">{projects.error}</p>}
       <Input label="标签（逗号分隔）" name="tags" defaultValue={tags.join('，')}/>
       <Input label="父任务 ID" name="parentId" defaultValue={parentId || ''} list="task-options"/>

@@ -1,6 +1,6 @@
+import { Button, Card, Input, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useRef, useState } from 'react';
-import { Button, Card, Input } from '@/components/tomorrow/design';
 import { api } from './api';
 
 export default function Plan({ refresh }) {
@@ -95,7 +95,7 @@ export default function Plan({ refresh }) {
         <summary>{i + 1}. {item.what} · {item.when || '时间待定'}</summary>
         <p>{item.note}</p>
         <form className="tm-stack" onSubmit={e => clarify(e, i)}>
-          <select aria-label="补充类型" name="field"><option value="when">时间</option><option value="note">说明</option></select>
+          <Select label="补充类型" name="field"><option value="when">时间</option><option value="note">说明</option></Select>
           <Input label="补充内容" name="value" required maxLength={200}/>
           <Button disabled={busy || stale} type="submit">更新草稿</Button>
         </form>

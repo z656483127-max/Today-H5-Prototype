@@ -1,4 +1,4 @@
-import { Button, Card, Fieldset, Tabs } from '@/components/tomorrow/design';
+import { Button, Card, Fieldset, Select, Tabs } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
@@ -99,11 +99,11 @@ function Feedback({ item, reasons, savedRows }) {
       <Button disabled={busy} tone="quiet" onClick={() => change('rating', null, 'down')}>没帮助</Button>
     </div>}
     {(!has('dismiss') || !has('not_interested')) && <>
-      {!!Object.keys(reasons).length && <select aria-label="忽略或不感兴趣的原因（可选）" value={reasonCode}
+      {!!Object.keys(reasons).length && <Select label="忽略或不感兴趣的原因（可选）" value={reasonCode}
         disabled={busy} onChange={event => choose(event.target.value)}>
         <option value="">反馈原因（可选）</option>
         {Object.entries(reasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      </select>}
+      </Select>}
       <div className="tm-actions">{['dismiss', 'not_interested'].map(kind => !has(kind) &&
         <Button key={kind} disabled={busy} tone="quiet" onClick={() => change(kind)}>{labels[kind]}</Button>)}</div>
     </>}

@@ -1,4 +1,4 @@
-import { Button, Card, Fieldset, Input, Modal, Toast } from '@/components/tomorrow/design';
+import { Button, Card, Fieldset, Input, Modal, Select, Toast } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import Incremental from './Incremental';
 import { useState } from 'react';
@@ -65,9 +65,9 @@ function Editor({ doc, saved, close }) {
         <History path={path} write={write}/>
       </> : <form className="tm-stack" onSubmit={submit}>
         {['rename','create'].includes(mode) && <Input required maxLength={120} label="标题" name="title" defaultValue={doc.title}/>}
-        {mode === 'create' && <select aria-label="文档格式" name="format">
+        {mode === 'create' && <Select label="文档格式" name="format">
           {['docx','pptx','xlsx','pdf'].map(f => <option key={f}>{f}</option>)}
-        </select>}
+        </Select>}
         {['append','create'].includes(mode) &&
           <textarea required name="markdown" rows={8} aria-label="完整正文" placeholder="输入完整 Markdown 正文，历史版本会保留"/>}
         {mode === 'delete' && <p>删除后不能恢复，确定删除此文档及所有版本吗？</p>}

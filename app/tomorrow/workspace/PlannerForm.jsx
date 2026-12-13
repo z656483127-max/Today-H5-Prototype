@@ -1,6 +1,6 @@
+import { Button, Input, Modal, Select } from '@/components/tomorrow/design';
 import { useDialog } from '@/components/tomorrow/design/Dialogs';
 import { useState } from 'react';
-import { Button, Input, Modal } from '@/components/tomorrow/design';
 import { api } from './api';
 
 function local(value) {
@@ -50,9 +50,9 @@ export default function PlannerForm({ kind, name, item, close, saved }) {
         </>}
         <Input label="地点" name="location" maxLength={120} defaultValue={item.location || ''}/>
       </>}
-      {kind === 'habits' && <select aria-label="频率" name="frequency" defaultValue={item.frequency}>
+      {kind === 'habits' && <Select label="频率" name="frequency" defaultValue={item.frequency}>
         <option value="daily">每天</option><option value="weekly">每周</option>
-      </select>}
+      </Select>}
       {kind === 'goals' && <>
         <Input label="目标值" type="number" min="0" max="1000000000" step="any" name="target" defaultValue={item.target} required/>
         <Input label="已完成" type="number" min="0" max="1000000000" step="any" name="current" defaultValue={item.current ?? 0} required/>

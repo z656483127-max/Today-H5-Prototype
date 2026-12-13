@@ -35,6 +35,11 @@ test('旁聊改名、按会话不记忆、撤回附件、发送文件 ID、删�
   await page.getByRole('navigation').getByText('对话').click();
   const click = name => page.getByRole('button', { name, exact: true }).click();
   const select = page.getByRole('combobox', { name: '会话' });
+  await expect(select).toContainText('讨论');
+  await select.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(select).toHaveValue('side');
   await select.selectOption('side');
   await click('改名旁聊');
   await answerDialog(page, '讨论材料');
