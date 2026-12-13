@@ -6,9 +6,11 @@ import { Empty, Result } from './Shared';
 const Planner = dynamic(() => import('./Planner'), { loading: () => <p role="status">加载计划…</p> });
 const Focus = dynamic(() => import('./Focus'), { loading: () => <p role="status">加载关注…</p> });
 
-export default function Today() {
+const CheckIn = dynamic(() => import('./CheckIn'));
+
+export default function Today({ prepareTask }) {
   const tasks = useResource('tasks?limit=50');
-  return <div className="tm-columns">
+  return <><CheckIn prepareTask={prepareTask}/><div className="tm-columns">
     <section><h2>今日关注</h2>
       <Focus/>
     </section>
@@ -23,5 +25,5 @@ export default function Today() {
       <Planner/>
       <a href="/tomorrow.html?tab=today">在经典版查看计划 →</a>
     </section>
-  </div>;
+  </div></>;
 }
