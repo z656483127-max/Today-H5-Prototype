@@ -329,7 +329,9 @@ function collectOwnerFeedback(ownerId, rows, zone, { env, now, days }) {
       if (label) row.quotes.push({ kind: 'timing_poor', text: '时机不合适：' + label, at: item.at });
     }
   }
-  const tck = createTckBundleStore({ dir: defaultTckDir(env) });
+  // 统计口径必须与调用方注入的 now 一致：tck store 支持 now 注入（默认 Date.now），
+  // 不传会按真实时钟算「近 N 天」窗口 → 固定日期基准的统计在跨天后失效（tests 已复现）。
+  const tck = createTckBundleStore({ dir: defaultTckDir(env), now: () => now });
   const cards = tck.recentFeedback({ ownerId, days });
   if (!cards || cards.ok !== true) ok = false;
   for (const item of cards && Array.isArray(cards.items) ? cards.items : []) {
