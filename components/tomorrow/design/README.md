@@ -10,3 +10,10 @@
 - Toast 常驻页面，传 message 和稳定的 onDismiss（如 useState 的 setter）。四秒后清空，重要错误请放在表单内。
 
 运行 npm run e2e -- system.spec 可独立验证，无需服务端。
+
+## 工作台边界
+
+工作台只使用本目录的设计系统。SPEC 骨架的 `components/ui.jsx` 独立冻结，经典版仅修复缺陷。详见[前端编码规范](../../../docs/plan/前端编码规范-20261213.md)。
+
+- Select 接收 label、options 或 option 子元素、placeholder、hint、error，并转发受控或非受控表单属性。Fieldset 通过 legend 提供组名，disabled 禁用整组。
+- ConfirmDialog 默认聚焦取消，PromptDialog 校验去空白后的输入。工作台在 DialogProvider 下使用 useDialog，取消返回 null。破坏性操作传 danger。提交期间锁定业务按钮。
