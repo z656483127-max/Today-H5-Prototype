@@ -1,3 +1,4 @@
+import ExportData from './ExportData';
 import { Button, Card, Select } from '@/components/tomorrow/design';
 import dynamic from 'next/dynamic';
 import Diagnostics from './Diagnostics';
@@ -57,6 +58,7 @@ export default function Mine({ settings, apply, persona, updatePersona }) {
     <Result resource={session}>{data => <Card><h2>{data.username || '我的账号'}</h2></Card>}</Result>
     <Button tone="quiet" aria-expanded={relations} onClick={() => showRelations(!relations)}>关系图谱</Button>
     {relations && <Relations/>}
+    <ExportData/>
     <Personalization persona={persona} updatePersona={updatePersona}/>
     <Card><h2>外观设置</h2>
       <Result resource={settings}>{data => <form className="tm-stack" onSubmit={save}>
