@@ -14,7 +14,7 @@ import { qaCardV2Enabled } from '../askStore.js';
 import { recordAsk } from './asks.js';
 import { autoCompleteSpoken } from './cardTaskSync.js';
 import { rememberExplicit } from './explicitMemory.js';
-import { autoCommitEnabled } from '../memory/autoCommit.js';
+import { autoCommitEnabled, memoryReceiptItems } from '../memory/autoCommit.js';
 import { rememberCommitment } from './agentCommitments.js';
 import { qualityEmit } from '../quality/turn.js';
 import { createQualityPrecheck } from '../quality/precheck.js';
@@ -104,7 +104,7 @@ async function admitMemory(turn, signal, emit, assistantText = '') {
     if (!signal.aborted) {
       // 直写（TOMORROW_MEMORY_AUTO_COMMIT=1）：他亲口说的已记下 → 与明说「记住」同一事件，前端在本轮消息下一行「记忆已更新：…」
       if (saved && saved.via === 'auto') {
-        const items = (saved.committed || []).filter((i) => i.op !== 'duplicate');
+        const items = memoryReceiptItems((saved.committed || []).filter((i) => i.op !== 'duplicate'));
         if (items.length) { try { emit('memory.updated', { turnId, conversationId, via: 'auto', items }); } catch {} }
         return;
       }
@@ -145,7 +145,8 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     // 明说「记住 X」→ 先写入记忆（本轮注入就带上），再出 memory.updated（前端在消息里补一行「记忆已更新：X」）
     let remembered = null;
     if (!replay) { try { remembered = rememberExplicit(actor, turn.text); } catch { remembered = null; } }
-    if (remembered) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: [remembered] }); } catch {} }
+    const rememberedItems = memoryReceiptItems([remembered]);
+    if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
     const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
@@ -214,7 +215,8 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (mode !== 'rule') {
       let promised = null;
       try { promised = turn.noMemory ? null : rememberCommitment(actor, turn.text, text); } catch { promised = null; }
-      if (promised) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: [promised] }); } catch {} }
+      const promisedItems = memoryReceiptItems([promised]);
+      if (promisedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'agent_commitment', items: promisedItems }); } catch {} }
     }
     emitEmotion(turn, signal, emit);
       if (model.requestMode !== 'rule') await admitMemory(turn, signal, emit, text);

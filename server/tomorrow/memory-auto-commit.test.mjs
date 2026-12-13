@@ -196,3 +196,12 @@ test('演示补二：「提醒我…」模板既不直写也不进待确认（�
   assert.deepEqual([r.commit.length, r.pending.length], [0, 0]);
   assert.equal(autoCommitEligible(stated('用户的女儿小米今年上三年级'), '我女儿小米今年上三年级'), true);
 });
+
+// 2026-12-13 用户实测：笼统一句「帮我记一件事」→ 空条目仍发 memory.updated，前端渲染成「记忆已更新：。」
+test('回执行过滤：空白/缺失文本的条目不得产出「记忆已更新」事件内容', async () => {
+  const { memoryReceiptItems } = await import('./memory/autoCommit.js');
+  assert.deepEqual(memoryReceiptItems([]), []);
+  assert.deepEqual(memoryReceiptItems(null), []);
+  assert.deepEqual(memoryReceiptItems([{ id: 'a', text: '' }, { id: 'b', text: '   ' }, { id: 'c' }]), []);
+  assert.deepEqual(memoryReceiptItems([{ id: 'a', text: '' }, { id: 'b', text: ' 我喜欢早上跑步 ' }]), [{ id: 'b', text: ' 我喜欢早上跑步 ' }]);
+});

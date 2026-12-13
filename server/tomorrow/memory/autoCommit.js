@@ -77,3 +77,9 @@ const FILE_RISKY = /助手|AI|人工智能|机器人|回复|回答|提示词|指
 export function fileCommitEligible(fact, chunk = '') {
   return autoCommitEligible(fact, chunk, { allowSensitive: true }) && !FILE_RISKY.test(String(fact && fact.text || ''));
 }
+
+// 回执行（memory.updated）只允许带非空文本：空白/缺失条目不产出「记忆已更新：」空行
+// （2026-12-13 用户实测抓到：说了句笼统的「帮我记一件事」，空条目仍渲染成「记忆已更新：。」）
+export function memoryReceiptItems(items) {
+  return (Array.isArray(items) ? items : []).filter((it) => it && typeof it.text === 'string' && it.text.trim());
+}

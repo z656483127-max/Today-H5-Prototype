@@ -4,5 +4,5 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default function Home() {
-  redirect(process.env.TOMORROW_AUTHN_ENABLED === '1' ? '/tomorrow/workspace' : '/today');
+  redirect(process.env.TOMORROW_AUTHN_ENABLED === '1' ? '/tomorrow.html' : '/today');
 }
