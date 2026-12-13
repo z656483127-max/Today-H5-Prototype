@@ -1380,7 +1380,7 @@
   }
 
   function fetchSchedRange(){
-    if(!apiOn()){ return; }
+    if(typeof apiOn !== "function" || !apiOn()){ return; }
     var range = schedRange(schedState.view, schedState.anchor);
     schedState.busy = true;
     TomorrowAPI.get("/api/tomorrow/events/range?from=" + encodeURIComponent(range.from) + "&to=" + encodeURIComponent(range.to))
@@ -1529,7 +1529,13 @@
     renderSched();
     fetchSchedRange();
   }
-  setTimeout(initSched, 0);
+  // 2026-12-13 修：today.js 在 tomorrow-chat.js 之前加载，顶层 setTimeout(0) 会在 chat.js 执行前跑，
+  // 里面 fetchSchedRange→apiOn 未定义 → 日程初始化中断。延到 DOMContentLoaded（此时所有同步脚本已执行）。
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function(){ setTimeout(initSched, 0); });
+  } else {
+    setTimeout(initSched, 0);
+  }
 
 
   /* ================= P1 习惯 / 目标（2026-12-12，对齐 Today）=================
