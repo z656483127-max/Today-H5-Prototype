@@ -2058,3 +2058,5 @@ html[data-effective="dark"] .onboarding .ob-orbit{opacity:.5}
 .daily-reports { margin: 0 18px 12px; border-top: 1px solid var(--color-line-soft); }
 @media (min-width: 1100px) { #page-today > .today-discovery { display: none; } }
 
+/* 2026-12-13 用户拍板：经典版首次引导已移除（防加载闪现代码也隐藏） */
+#onboarding{display:none!important}
