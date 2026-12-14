@@ -446,6 +446,30 @@
     var box = document.getElementById("taskRelatedMem");
     if(!box){ return; }
     var refs = Array.isArray(task.memoryRefs) ? task.memoryRefs : [];
+    /* lead 真机修复（工作记忆一致性，2026-12-15）：P1-D 写入的是 task.result.memoryRefs，旧「相关记忆」卡只读 task.memoryRefs，
+       于是真机出现「这次任务没有引用记忆」与下面 W6 工作记忆/接口 taskWork.memoryRefs=4 打架。旧字段空时读一次
+       /tasks/:id/work 的 memoryRefs（canonical、与 W6 同源）渲染，保持上方旧卡与下方工作记忆一致。 */
+    if(!refs.length && task && task.remote && task.id && apiOn()){
+      TomorrowAPI.get("/api/tomorrow/tasks/" + encodeURIComponent(task.id) + "/work").then(function(w){
+        var alive = document.getElementById("taskRelatedMem");
+        if(!alive){ return; }
+        var wrefs = w && Array.isArray(w.memoryRefs) ? w.memoryRefs : [];
+        if(!wrefs.length){
+          alive.innerHTML = '<p class="small" style="margin:0">这次任务没有引用记忆：判断只用到了你这次说的话。</p>';
+          return;
+        }
+        alive.innerHTML = wrefs.map(function(r){
+          var ok = r && r.available !== false && r.text;
+          var text = ok ? String(r.text) : "这条记忆现在读不到（可能已更正或移进禁忌）";
+          var meta = "工作记忆 · 关联记忆" + (r && r.topic ? (" · 主题：" + String(r.topic)) : "");
+          return '<div class="mem-item"><p class="txt">' + esc(text) + '</p><p class="src">' + esc(meta) + '</p></div>';
+        }).join("");
+      }, function(){
+        var alive = document.getElementById("taskRelatedMem");
+        if(alive){ alive.innerHTML = '<p class="small" style="margin:0">引用的记忆暂时读不到，稍后重试。</p>'; }
+      });
+      return;
+    }
     if(!refs.length){
       box.innerHTML = '<p class="small" style="margin:0">这次任务没有引用记忆：判断只用到了你这次说的话。</p>';
       return;
@@ -1452,4 +1476,3 @@
       if(a === "restore"){ setDisp(task, "pending"); save(); renderTasks(); showTaskDetail(task); showToast("已恢复到待处置"); }
     });
   });
-
