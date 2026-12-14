@@ -416,3 +416,30 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
   - `shots/before/u3/`：`admin-390.png`。
   - `shots/before/responsive/`：`768-*`、`1280-*`、`390-dark-*`、`tz-la-today.png`。
 - 说明：`user-walk-before*.json` 中的 `network.badResponses` 记录了全部 ≥400 响应（含重复轮询）；`requestFailures` 只在 extra 探针里出现（实例被停 `ERR_CONNECTION_REFUSED`）。
+
+---
+
+## 12. R7.1 回炉短轮 · E1 Today 快速复验（3835 · prod-like env）
+
+> 背景：R7 验收判定（`C:\todaycap\handover\R7.1-回炉短轮-验收判定与施工单-20261215.md` §1）指出 R7 干净副本缺 `FEED_BATCHES=1` 等生产同款开关，A-S1-01 的“Today 批次缺失/无带豆包卡/hero 23”可能是假红。R7.1 从 `afdb7434` 开新分支 `dsh/ta-v1-r71`（原 `dsh/ta-v1-walk` 的 before/after 证据/R7 报告保留在 `afdb7434` 与旧分支，不丢）。
+> 环境：`http://127.0.0.1:3835`（`start-r71-gate.ps1`：`FEED_BATCHES=1`、`CARD_SCHEMA_V2=1`、`REAL_MODEL_ENABLED=1`、`QUALITY_V1=1`、`AUTO_COMMIT=1`、`SIDE_MEMORY=1`、`EXTRACT_AUTO_APPLY=1`、`TOOL_LOOP=1`、`CHAT_TASK_RULE=1`、`STORE_USAGE` 等 + runtime-switches）；数据 `r71-e1-data`（a2-copy curated）、authn `r71-e1-authn.sqlite`；beta05 / Tomorrow2026；只读。
+> 脚本：`scripts/today-align/e2e/e1-today-recheck.cjs`；证据 `evidence/r71-e1-today.json`；截图 `shots/r71-e1/10-today-390.png`、`11-today-390-full.png`、`40-tasks-390.png`。时间 2026-12-15 05:22–05:24 Asia/Shanghai（UTC 21:22）。
+
+### 12.1 E1 结论：**A-S1-01 的“批次缺失 / 无带豆包卡 / hero 23”是假红**（env 补齐后消失）
+
+- `/api/tomorrow/feed/batches?limit=5` → **200**；今日 `{dayKey:'2026-12-15', label:'今天', count:1, items:[{id:'task-mxni1e6k-bjt1', title:'带豆包去洗澡'}]}`；另含更早 12/12 4 张、12/11 1 张（共 6 张）。
+- Today 批次流**真实渲染**：`#todayBatches` visible；`.tb-slot=6`（今日 1 + 12/12 4 + 12/11 1）；首槽 =「**带豆包去洗澡**」（今天 · 12月15日周二 · 1 张；卡内 来源「用户输入：带豆包去洗澡」/回应这件事/问问明天/有用…），截图 `shots/r71-e1/10-today-390.png` 可见；`#todayBatchesMeta`「更新于 05:22 · 共 6 张卡片」；不再“正在加载批次…”。
+- heroLede：「今天有 1 张卡片需要你知道，最上面是「带豆包去洗澡」，压下的在下面留痕。」；`#briefText`：「今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:23）」；`/api/tomorrow/brief` **200** `counts:{cards:1, firstCard:{task-mxni1e6k-bjt1, 带豆包去洗澡}, pendingTasks:28}`、`/api/tomorrow/briefs` 200 — hero/brief/批次同源一致 ✓。
+- `/api/health?detail=1`（需登录 session；未登录 401）：flags `FEED_BATCHES:true, CARD_SCHEMA_V2:true`；`/api/health` 200。4xx 仅剩 `POST /api/tomorrow/session` 403、`/api/tomorrow/habits` 404、`/api/tomorrow/goals` 404（feed/batches、brief 的 404 消失）；pageerror=0。
+- → 结论：R7 的“无批次/无带豆包卡/hero 23”不是产品回归，是 Gate 副本缺 `FEED_BATCHES=1` 的假红；R7.1 把生产同款 env 带进 Gate 可消除。
+
+### 12.2 E1 后 Today 仍真实剩余（非假红；请列 R7.1 待修/待验）
+
+1. **`。，` 叠标点仍在**：重要发现原文「你刚记下一条重要发现：你计划在2026年12月19日至20日的周末带豆包去洗澡**。，**要不要展开看看？」（检测 1 处）→ D9/B1 未清。
+2. **“首卡”排序/口径**：页面**最上方仍是 TCK「待办 · 报销单」卡**（在 shadow DOM 内，top 186–368：「待办 · 报销单 / 今天记下待办：周五前交报销单」），批次流在其下（top 372）；「1 张卡片/最上面是带豆包去洗澡」只成立于“今日批次首卡”，用户视觉第一张卡是报销单 → B1「待办·报销单 不得冒充首卡」仍待处理（降位/移除，或 hero/brief 明说“今日批次 1 张”）；另 TCK 显示「更新于 02:48」与 brief「05:23」不同源时间（小）。
+3. **28 vs 20 仍是真实口径差**：brief/hygiene `pending=28, open=29`、API tasks items=33；但任务列表只渲染 **20 卡**（今天/逾期 4 + 接下来 7 + 问一句 3 + 已过期/较早 6 折叠）→ 缺 13 条无说明，页面无「28 件待处置」标签（点 brief「查看」进任务页也看不到 28）；`睡觉`×3、`交季度报告`×2 仍在（D4 未做），`#page-tasks` 仍无「重复/冲突」提示（conflictCue=false）。
+4. 批次里 12/12 的 4 张为 睡觉×2 / 睡觉提醒 / 公司年会，12/11 为 产品评审会（旧卡）；今日 1 张=带豆包 正确。等 D4 清理。
+
+### 12.3 其余 R7 after2 S1 状态（R7.1 E1 未重测；按 R7 结果保留）
+
+记忆「记着的事」3 条「我替你办成了：生成了文件《…》」（A-S1-02）、通知中心 2 条验收测试（A-S1-03）、客户版 23 待补（A-S1-05）、生成材料星期错（A-S1-06）、weekly 新产物未登记（A-S1-07）、U2 复盘记忆新增 0 vs 2（A-S1-08）、U2 偏好重要发现（A-S1-09）、动态假标签/全景裸字段（A-S1-10/11）、照见空标签（A-S1-12）、旧产物旧模板（A-S1-13）—— 均按 R7 结果遗留，待 R7.1 修复后最终 curated after 实例（3836）完整复走复验。
