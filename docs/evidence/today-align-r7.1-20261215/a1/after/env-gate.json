@@ -1,0 +1,745 @@
+{
+  "schemaVersion": "today-align-envgate-v1",
+  "checkedAt": "2026-12-14T21:34:00.100Z",
+  "status": "pass",
+  "source": "json:C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\env-snapshot.json",
+  "snapshot": {
+    "path": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7.1-20261215\\a1\\after\\env-snapshot.json",
+    "keyCount": 79
+  },
+  "expected": {
+    "criticalCount": 48,
+    "switchCount": 64,
+    "switchesPath": "D:\\r3tmp\\wt-ta-a1-audit\\scripts\\ops\\runtime-switches.json",
+    "prodRef": {
+      "path": null,
+      "pid": null,
+      "note": "prod PEB snapshot not found; fallback to runtime-switches + lead-confirmed constants"
+    }
+  },
+  "checks": [
+    {
+      "name": "critical:FEED_BATCHES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:CARD_SCHEMA_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:REAL_MODEL_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CHAT_TASK_RULE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_SIDE_MEMORY",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CHAT_TOOL_LOOP",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CHAT_LOOP_MAX_MS",
+      "pass": true,
+      "actual": "120000",
+      "expected": "120000"
+    },
+    {
+      "name": "critical:TOMORROW_QUALITY_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MEMORY_AUTO_COMMIT",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_EXTRACT_AUTO_APPLY",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_DELIVERY_OUTCOME_JOURNAL",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_STORE_USAGE",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "critical:TOMORROW_STORE_MESSAGES",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "critical:TOMORROW_STORE_AGENT_TASKS",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "critical:TOMORROW_RUNTIME_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_PLAN_V1",
+      "pass": true,
+      "actual": "0",
+      "expected": "0"
+    },
+    {
+      "name": "critical:TOMORROW_ACT_OUTCOME_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_ADMISSION_STATE_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_ADMISSION_VISIBILITY",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_EVENT_CONTRACT_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CONNECTORS_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CHAT_FILES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_CALC_TOOLS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MEMORY_MERGE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MEMORY_CHANGES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MEMORY_TASK_LINK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MEMORY_TOPICS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:PUSH_JUDGE_DRYRUN",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_PROACTIVE_SHADOW",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_VERIFIER",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_AGENT_TASKS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_FAIR_FEED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_IMPORTANCE_LEDGER",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_IMPORTANCE_DEFERRAL_MAX",
+      "pass": true,
+      "actual": "3",
+      "expected": "3"
+    },
+    {
+      "name": "critical:TOMORROW_INTERRUPT_BUDGET",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_THRESHOLD_TUNE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_PROMPT_PREFIX_CACHE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_MODEL_FALLBACK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_SOURCE_RUNS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:LABEL_PRODUCER_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_DS_FILES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_OCR_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_SUITE_WEB_TOOLS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TCK_CARD",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TCK_PREGEN",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:QA_CARD_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_EXTRACT_MODEL",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "critical:TOMORROW_RELATION_EXTRACT",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_CARD",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_PREGEN",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:QA_CARD_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:MANAGE_BYPASS",
+      "pass": true,
+      "actual": "0",
+      "expected": "0"
+    },
+    {
+      "name": "switch:ROUTINES_TICK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TASK_REAPER_TICK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_EXTRACT_MODEL",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_DAILY_LIMIT",
+      "pass": true,
+      "actual": "12",
+      "expected": "12"
+    },
+    {
+      "name": "switch:TOMORROW_AGENT_TASKS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_PROACTIVE_SHADOW",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_VERIFIER",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_RELATION_EXTRACT",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_SOURCE_CALENDAR",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_SOURCE_RELATIONS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_SOURCE_VOICENOTES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:PUSH_JUDGE_DRYRUN",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:LABEL_PRODUCER_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:CARD_SCHEMA_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:FEED_BATCHES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:REAL_MODEL_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_AUTHN_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_AUTHN_ALLOW_HTTP_LOOPBACK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_ASR_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_TTS_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TASK_RETRY_BACKOFF",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_PROMPT_PREFIX_CACHE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:REAL_OBSERVATION_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MEMORY_AUTO_COMMIT",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TCK_SOURCE_SEASON",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_DS_FILES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_OCR_ENABLED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_SUITE_WEB_TOOLS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_TASK_OFFICIAL_FETCH",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_RUNTIME_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_PLAN_V1",
+      "pass": true,
+      "actual": "0",
+      "expected": "0"
+    },
+    {
+      "name": "switch:TOMORROW_QUALITY_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_CHAT_TOOL_LOOP",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_CHAT_LOOP_MAX_MS",
+      "pass": true,
+      "actual": "120000",
+      "expected": "120000"
+    },
+    {
+      "name": "switch:TOMORROW_INTERRUPT_BUDGET",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MEMORY_MERGE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_EVAL_INBOX",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_CHAT_FILES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_CALC_TOOLS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MEMORY_CHANGES",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MEMORY_TASK_LINK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MEMORY_TOPICS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_STORE_MESSAGES",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "switch:TOMORROW_CHAT_DETACH",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_CONNECTORS_V1",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_MODEL_FALLBACK",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_ACT_OUTCOME_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_ADMISSION_STATE_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_ADMISSION_VISIBILITY",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_DELIVERY_OUTCOME_JOURNAL",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_EVENT_CONTRACT_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_FAIR_FEED",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_IMPORTANCE_DEFERRAL_MAX",
+      "pass": true,
+      "actual": "3",
+      "expected": "3"
+    },
+    {
+      "name": "switch:TOMORROW_IMPORTANCE_LEDGER",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_RELAY_V2",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_SOURCE_RUNS",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_STORE_USAGE",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "switch:TOMORROW_STORE_AGENT_TASKS",
+      "pass": true,
+      "actual": "dual",
+      "expected": "dual"
+    },
+    {
+      "name": "switch:TOMORROW_BUNDLE_LOOP",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "switch:TOMORROW_THRESHOLD_TUNE",
+      "pass": true,
+      "actual": "1",
+      "expected": "1"
+    },
+    {
+      "name": "env_gate",
+      "pass": true,
+      "detail": "prod-like critical+switches+live flags all ok"
+    }
+  ],
+  "failures": [],
+  "allowedOverrides": [],
+  "liveProbe": {
+    "base": "http://127.0.0.1:3837",
+    "ok": true,
+    "checks": [
+      {
+        "name": "live_health_flags",
+        "pass": true,
+        "detail": "FEED_BATCHES=true CARD_SCHEMA_V2=true"
+      },
+      {
+        "name": "live_feed_batches",
+        "pass": true,
+        "detail": "HTTP 200 dayKey=2026-12-15 items=1 first=task-mxni1e6k-bjt1"
+      }
+    ],
+    "failures": [],
+    "health": {
+      "status": 200,
+      "version": "10d7c05",
+      "flags": {
+        "TOMORROW_CHAT_RULE_CLARIFICATIONS": false,
+        "TOMORROW_CHAT_LONG_TASK_CONTEXT": false,
+        "TOMORROW_CHAT_NATIVE_STREAM": false,
+        "FEED_BATCHES": true,
+        "CARD_SCHEMA_V2": true,
+        "MANAGE_BYPASS": false,
+        "JUDGE_IMPORTANCE_V2": false
+      },
+      "storage": {
+        "backend": "sqlite",
+        "feedBatchesCursorSecret": false
+      }
+    },
+    "feedBatches": {
+      "status": 200,
+      "dayKey": "2026-12-15",
+      "batchId": "day-2026-12-15",
+      "itemCount": 1,
+      "firstIds": [
+        "task-mxni1e6k-bjt1"
+      ]
+    }
+  },
+  "secretConfigured": null
+}

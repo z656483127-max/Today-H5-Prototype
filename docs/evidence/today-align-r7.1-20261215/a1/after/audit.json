@@ -1,7 +1,7 @@
 {
   "schemaVersion": "today-align-audit-v1",
-  "generatedAt": "2026-12-14T21:33:49.658Z",
-  "now": "2026-12-14T21:33:48.579Z",
+  "generatedAt": "2026-12-14T21:34:01.782Z",
+  "now": "2026-12-14T21:34:00.880Z",
   "businessDate": "2026-12-15",
   "base": "http://127.0.0.1:3837",
   "dataDir": "D:\\r3tmp\\run7\\r71-final2-data",
@@ -9,8 +9,8 @@
   "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
   "ownerAlias": "beta05",
   "ownerSource": "alias",
-  "version": "v1-9c5af0af470fe495ccdf1a11679292ea",
-  "versionFull": "cf4db43fb65fce6be910a959345b8e5eacd3dc2fe83ac22c64b7cd2fbf3ea65c",
+  "version": "v1-8c836afde0bdb5cdea71f82b788b4ecc",
+  "versionFull": "5404deaed7c566d1bc7df5199537596f3caf3fcfff364a6d238cdd0d0dbb885b",
   "fixture": false,
   "strict": false,
   "domains": {
@@ -545,13 +545,13 @@
           },
           "pendingTasks": 17
         },
-        "morning": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 17 件待处置，点开任务能看结果和过程。（更新于 05:33）",
+        "morning": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 17 件待处置，点开任务能看结果和过程。（更新于 05:34）",
         "evening": "今天完成 0 件，还有 17 件未处理。",
-        "asOf": "2026-12-14T21:33:49.290Z",
-        "dataVersion": "sha256:3accd0fedd855619b8fc2d7fe0fec08fd2979717ebf1f7ca9a05391293c72902",
+        "asOf": "2026-12-14T21:34:01.460Z",
+        "dataVersion": "sha256:7f09eb287ba15ce72ae2a0b4ff673fa196b0e4e3c37987300952403cfbcc7600",
         "recheck": {
           "method": "source fingerprint (version) changes when tasks/facts/artifacts/briefs change; see audit.test.mjs 源变重读用例",
-          "version": "v1-9c5af0af470fe495ccdf1a11679292ea"
+          "version": "v1-8c836afde0bdb5cdea71f82b788b4ecc"
         }
       }
     },
@@ -1030,9 +1030,9 @@
   "topViolations": [],
   "envGate": {
     "status": "pass",
-    "source": "ps1:D:\\r3tmp\\start-r71-final.ps1",
+    "source": "ps1:D:/r3tmp/start-r71-final.ps1",
     "snapshot": {
-      "path": "D:\\r3tmp\\start-r71-final.ps1",
+      "path": "D:/r3tmp/start-r71-final.ps1",
       "keyCount": 79
     },
     "expected": {
