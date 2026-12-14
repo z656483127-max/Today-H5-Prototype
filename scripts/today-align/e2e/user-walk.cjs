@@ -43,14 +43,14 @@ function arg(name, dflt) {
 const env = (k, d) => (process.env[k] !== undefined ? process.env[k] : d);
 
 const PHASE = arg('phase', env('WALK_PHASE', 'before'));
-const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71' ? 'http://127.0.0.1:3836' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
+const BASE = String(arg('base', env('WALK_BASE', PHASE === 'after' ? 'http://127.0.0.1:3832' : PHASE === 'r71' ? 'http://127.0.0.1:3836' : PHASE === 'r71final' ? 'http://127.0.0.1:3844' : 'http://127.0.0.1:3831'))).replace(/\/+$/, '');
 const AUTHN_DB = arg('authn-db', env('WALK_AUTHN_DB', ''));
 const MODE = arg('mode', env('WALK_MODE', 'all')); // all | u1 | u2 | probes | responsive
 const PROBESET = arg('probes', env('WALK_PROBES', 'core')); // core | all | extra | none
 const U1_USER = arg('u1-user', env('WALK_U1_USER', 'beta05'));
 const U1_PASS = arg('u1-pass', env('WALK_U1_PASS', 'Tomorrow2026'));
-const OUT = path.resolve(ROOT, arg('out', env('WALK_OUT', `docs/handover/today-align-walk/evidence/user-walk-${PHASE}.json`)));
-const SHOTS = path.join(SHOT_ROOT, PHASE);
+const OUT = path.resolve(ROOT, arg('out', env('WALK_OUT', `docs/handover/today-align-walk/evidence/user-walk-${PHASE === 'r71final' ? 'r71-final' : PHASE}.json`)));
+const SHOTS = path.join(SHOT_ROOT, PHASE === 'r71final' ? 'r71-final' : PHASE);
 const SETTLE_MS = Number(arg('settle-ms', env('WALK_SETTLE_MS', '2600')));
 const CHAT_TIMEOUT_MS = Number(arg('chat-timeout-ms', env('WALK_CHAT_TIMEOUT_MS', '180000')));
 const HEADLESS = arg('headed', '0') !== '1';
@@ -96,7 +96,7 @@ function assertSafety() {
     if (/^c:\\todaycap(\\|$)/i.test(abs) || /view-authn/i.test(path.basename(abs)) || /\\data\\|\\\.data\\/i.test(abs)) throw new Error('--authn-db 指向生产/仓库数据目录，拒绝：' + abs);
     if (!fs.existsSync(abs)) throw new Error('--authn-db 不存在：' + abs);
   }
-  if (!['before', 'after', 'dev', 'r71'].includes(PHASE)) throw new Error('--phase 必须是 before|after|r71（或 dev）');
+  if (!['before', 'after', 'dev', 'r71', 'r71final'].includes(PHASE)) throw new Error('--phase 必须是 before|after|r71|r71final（或 dev）');
 }
 
 // ── 证据容器 ───────────────────────────────────────────────────────────────────
