@@ -401,6 +401,7 @@
     "server/tomorrow/memory-quota.test.mjs",
     "server/tomorrow/memory-date-search.test.mjs",
     "server/tomorrow/memory-search-tool.test.mjs",
+    "server/tomorrow/memory-semantic.test.mjs",
     "server/tomorrow/memory-sqlite.test.mjs",
     "server/tomorrow/memory-steward.test.mjs",
     "server/tomorrow/memory-summary-edit.test.mjs",
@@ -779,7 +780,7 @@
     "server/tomorrow/context-s1.test.mjs": "a7095ad6150f13f0b1f8c00b5eeba4d82ea52e8ff31ae9d9d141ba0ba68d7bbe",
     "server/tomorrow/contextDecision.test.mjs": "b1c3977c524d0f546c0bb7e6be1f354ed4999df45ab55d6f149cc3e89e9a8135",
     "server/tomorrow/daily-100.test.mjs": "e3f890bf420c09434fe2a6625e382322d636501570abb50210556c3dd7af69f1",
-    "server/tomorrow/data-map.test.mjs": "53523a36e7d2f699281ea40ab0e0c1c4f20fb83adf08d7f3cffb667e9535e6d0",
+    "server/tomorrow/data-map.test.mjs": "73ebcde1039cd6a0ed81013e9e511555755b49b15e0fd89cdb0bd0e3dcb41615",
     "server/tomorrow/dataPermissions.test.mjs": "12fb9111a4e0e00e43f3be5aa70f6f69e4a221a3b5f89cb5c4c8da04de382e1b",
     "server/tomorrow/deliveryStates.test.mjs": "c44cddb8258769dad2aa534c8c0a88f95daa041f262743fa42aec2b99e201663",
     "server/tomorrow/diary.test.mjs": "4a1075abd0036da3987e9bfcde79dfa56aca626425b26ccac422b8c2e71a3516",
@@ -965,6 +966,7 @@
     "server/tomorrow/memory-pinned.test.mjs": "56d3322e38d9ad6ad8be4c3872163bfcf2ecdfe9ba3d0b6d4b57cede904164fb",
     "server/tomorrow/memory-quota.test.mjs": "973e326ef06a32ef7c0cc53425d815224fcf39d797420c1afeb7189937bc4d5f",
     "server/tomorrow/memory-search-tool.test.mjs": "c90d54dfc276b781582781215d5fb0bd48f04d712a995a9e8ea25e00b553cf8f",
+    "server/tomorrow/memory-semantic.test.mjs": "f48fed692a766c676fa0e9d880a767d1692b059d175c5d52d3e34555e6a7d4e2",
     "server/tomorrow/memory-sqlite.test.mjs": "371af62b9881b002fee1e0a1cd561f83ab718a363cc5b5c8571989e2ee0c00c9",
     "server/tomorrow/memory-steward.test.mjs": "6693c8552844d950a54e4a8d1b43a0d27f4f8e78e745de8ce7bc697f47736ea2",
     "server/tomorrow/memory-summary-edit.test.mjs": "465844064a0ae53bfdd1860a124111023a14803748c52f68b2746fc9112355f2",
@@ -1143,7 +1145,7 @@
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4550,
+  "cases": 4565,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

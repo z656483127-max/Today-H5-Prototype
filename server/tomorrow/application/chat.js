@@ -22,6 +22,7 @@ import { runWithModelFallback } from '../contracts/modelFallback.js';
 import { createModelFallbackRecorder } from './modelFallback.js';
 import { recordChatTurn, recordVoiceTurn, recordInjectionEvent } from '../../store/eventCommands.js';
 import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
+import { prefetchSemanticRecall } from '../memory/semanticIndex.js';
 
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
 // 事件层此前完全看不到聊天/语音，A9 行为标签、T1-T9 维度、照见与日状态自述都缺最大信息源。
@@ -148,6 +149,9 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (!replay) { try { remembered = rememberExplicit(actor, turn.text); } catch { remembered = null; } }
     const rememberedItems = memoryReceiptItems([remembered]);
     if (rememberedItems.length) { try { emit('memory.updated', { turnId, conversationId, via: 'explicit', items: rememberedItems }); } catch {} }
+    // W1 语义召回预取（2026-12-14）：本轮问句 embedding + 懒同步索引，供 chat/context.js 的 loadOwnerMemories 同步读缓存（retrieve.js R6）。
+    // 失败/超时/无 key 全部 fail-open（内部已计数并返回 ok:false，不抛）；不 await 任何模型调用，不改变请求/事件形状。
+    if (!replay) { try { await prefetchSemanticRecall({ actor, query: turn.text }); } catch { /* fail-open：回退纯 FTS */ } }
     const reply = prepareOwnerReply({ ...turn, noTools, toolContext, thinking, spokenDone, remembered });
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });

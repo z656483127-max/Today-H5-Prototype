@@ -4,7 +4,7 @@
 // 2026-12-10（cc 复审第七节 P0）：读网页改 fetchPage()——官方 Fetch 优先、自写直连降级（见 capabilities/web-fetch/index.js）。
 import { deepseekSearch } from '../capabilities/search-paid/index.js';
 import { fetchPage } from '../capabilities/web-fetch/index.js';
-import { searchOwnerMemory } from '../memory/searchTool.js';
+import { searchOwnerMemoryHybrid } from '../memory/searchTool.js';
 import { recordUsage } from '../usageLedger.js';
 
 const fn = (name, description, properties, required) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } } });
@@ -47,6 +47,6 @@ export function defaultExecutorTools({ actor, env = process.env, fetchers = null
       }
       return out;
     },
-    memory_search: ({ query }) => searchOwnerMemory(actor, { query }),
+    memory_search: ({ query }) => searchOwnerMemoryHybrid(actor, { query }),
   };
 }

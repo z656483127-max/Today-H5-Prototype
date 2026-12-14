@@ -434,6 +434,7 @@
     "server/tomorrow/memory-quota.test.mjs",
     "server/tomorrow/memory-date-search.test.mjs",
     "server/tomorrow/memory-search-tool.test.mjs",
+    "server/tomorrow/memory-semantic.test.mjs",
     "server/tomorrow/memory-sqlite.test.mjs",
     "server/tomorrow/memory-steward.test.mjs",
     "server/tomorrow/memory-summary-edit.test.mjs",
