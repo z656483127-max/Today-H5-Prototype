@@ -1,0 +1,167 @@
+{
+ "object": "profile",
+ "rule": "规则版推断·样本不足为 null 不猜测",
+ "state": {
+  "emotion": null,
+  "context": "work",
+  "energy": null,
+  "focus": null
+ },
+ "trait": {
+  "cognitiveNeed": null,
+  "openness": null,
+  "conscientiousness": null,
+  "rhythm": null
+ },
+ "structure": {
+  "fourSelf": null
+ },
+ "cause": {
+  "power": null,
+  "encouragement": null,
+  "pressure": null
+ },
+ "sampleCount": 0,
+ "minObs": 5,
+ "layers": [
+  {
+   "key": "identity",
+   "name": "身份",
+   "values": [
+    {
+     "key": "name",
+     "label": "称呼",
+     "value": "未设置",
+     "source": "推断",
+     "inferred": true
+    },
+    {
+     "key": "identity",
+     "label": "身份",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    },
+    {
+     "key": "focus",
+     "label": "先盯什么",
+     "field": "focus",
+     "value": "工作上的事、每天的安排、重要的人",
+     "source": "你填的",
+     "inferred": false
+    }
+   ]
+  },
+  {
+   "key": "rhythm",
+   "name": "节律",
+   "values": [
+    {
+     "key": "rhythm",
+     "label": "节律",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    },
+    {
+     "key": "energy",
+     "label": "精力",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    },
+    {
+     "key": "focus",
+     "label": "专注",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    }
+   ]
+  },
+  {
+   "key": "context",
+   "name": "处境",
+   "values": [
+    {
+     "key": "scene",
+     "label": "场合",
+     "value": "work",
+     "source": "你填的",
+     "inferred": false
+    },
+    {
+     "key": "stage",
+     "label": "阶段",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    },
+    {
+     "key": "relations",
+     "label": "关系",
+     "value": "核心 10 人 · 经常 9 人 · 偶尔 1 人",
+     "source": "推断",
+     "inferred": true
+    }
+   ]
+  },
+  {
+   "key": "preference",
+   "name": "偏好",
+   "values": [
+    {
+     "key": "cognitiveNeed",
+     "label": "认知需求",
+     "value": "未设置",
+     "source": "",
+     "inferred": false
+    },
+    {
+     "key": "pref-1",
+     "label": "偏好",
+     "value": "主题：dark",
+     "source": "你填的",
+     "inferred": false
+    },
+    {
+     "key": "pref-2",
+     "label": "偏好",
+     "value": "字号：medium",
+     "source": "你改的",
+     "inferred": false
+    },
+    {
+     "key": "pref-3",
+     "label": "偏好",
+     "value": "语音输入：开",
+     "source": "你填的",
+     "inferred": false
+    },
+    {
+     "key": "pref-4",
+     "label": "偏好",
+     "value": "语音合成：开",
+     "source": "你改的",
+     "inferred": false
+    },
+    {
+     "key": "tabooCount",
+     "label": "禁忌",
+     "value": "禁忌 0 条",
+     "source": "推断",
+     "inferred": true
+    }
+   ]
+  }
+ ],
+ "userName": "",
+ "identity": "",
+ "focus": "工作上的事、每天的安排、重要的人",
+ "rhythm": "",
+ "energy": "",
+ "focusTime": "",
+ "lifeScene": "",
+ "stage": "",
+ "cogneed": ""
+}

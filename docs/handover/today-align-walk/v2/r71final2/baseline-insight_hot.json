@@ -1,0 +1,55 @@
+{
+ "object": "insight-hot",
+ "items": [
+  {
+   "key": "提醒我交方案",
+   "text": "最近 7 天出现 2 次",
+   "count": 2,
+   "observationCount": 2,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0,
+   "topic": "提醒我交方案",
+   "label": "「提醒我交方案」"
+  },
+  {
+   "key": "我五要带豆包去宠物医院复查",
+   "text": "最近 7 天出现 2 次",
+   "count": 2,
+   "observationCount": 2,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0,
+   "topic": "我五要带豆包去宠物医院复查",
+   "label": "「我五要带豆包去宠物医院复查」"
+  },
+  {
+   "key": "给带豆包去洗澡写周报",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0,
+   "topic": "给带豆包去洗澡写周报",
+   "label": "「给带豆包去洗澡写周报」"
+  },
+  {
+   "key": "给带豆包去洗澡写份给家人看的照护安排",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0,
+   "topic": "给带豆包去洗澡写份给家人看的照护安排",
+   "label": "「给带豆包去洗澡写份给家人看的照护安排」"
+  },
+  {
+   "key": "把复盘一下",
+   "text": "最近 7 天出现 1 次",
+   "count": 1,
+   "observationCount": 1,
+   "evidenceEntryCount": 0,
+   "uniqueEvidenceCount": 0,
+   "topic": "把复盘一下",
+   "label": "「把复盘一下」"
+  }
+ ]
+}

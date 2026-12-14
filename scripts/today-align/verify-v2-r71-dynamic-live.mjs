@@ -11,7 +11,7 @@ const BASE = String(process.env.V2_BASE || 'http://127.0.0.1:3843').replace(/\/+
 const DATA = path.resolve(process.env.V2_DATA_DIR || 'D:\\r3tmp\\run7\\r71-final-v2b-data');
 const CLEAN = path.resolve(process.env.V2_CLEAN_DATA_DIR || 'D:\\r3tmp\\run7\\r71-final3-data'); // 干净 final3 只读对照（API 写入的是 v2b-data 副本）
 const COPY = path.resolve(process.env.V2_DYNAMIC_COPY || 'D:\\r3tmp\\run7\\r71-v2b-dynamic-copy');
-const EVID = path.resolve(ROOT, 'docs/handover/today-align-walk/v2/r71');
+const EVID = path.resolve(process.env.V2_EVID_DIR || path.join(ROOT, 'docs/handover/today-align-walk/v2/r71'));
 const RUN = 'm' + Date.now().toString(36);
 const out = { meta: { script: 'verify-v2-r71-dynamic-live.mjs', at: new Date().toISOString(), base: BASE, data: DATA, copy: COPY, run: RUN }, checks: [], steps: {} };
 const chk = (id, ok, detail) => { out.checks.push({ id, ok: ok === true, detail }); console.log((ok === true ? 'PASS ' : 'FAIL ') + id + (detail ? ' — ' + JSON.stringify(detail).slice(0, 380) : '')); };
@@ -46,7 +46,8 @@ async function main() {
   const cur = (await get(w, '/api/tomorrow/memory/' + encodeURIComponent(factId))).json || {};
   const curFact = cur.fact || cur.item || cur; const ver = curFact.version || (mr.json.fact && mr.json.fact.version) || 1;
   const newText = mtxt + '（已确认）';
-  const cr = await send(w, 'PATCH', '/api/tomorrow/memory/' + encodeURIComponent(factId), { mode: 'correct', version: ver, text: newText });
+  // UI 同款 legacy PATCH：无 mode（public/js/tomorrow-chat.js:5307：{ text, scope, version, source }）——7e327ba3 修复的路径
+  const cr = await send(w, 'PATCH', '/api/tomorrow/memory/' + encodeURIComponent(factId), { text: newText, scope: curFact.scope || 'global', version: ver, source: '更正 · ' + (curFact.source || '') });
   const anc2 = await get(w, '/api/tomorrow/memory/' + encodeURIComponent(factId) + '/anchors'); const wr2 = (anc2.json && ((anc2.json.anchors && anc2.json.anchors.workRefs) || anc2.json.workRefs || anc2.json.items || [])) || [];
   out.steps.correction = { status: cr.status, ok: cr.json && cr.json.ok, code: cr.json && cr.json.code, versionBefore: ver, versionAfter: cr.json && cr.json.fact && cr.json.fact.version, workRefsAfter: wr2 };
   chk('correction.ok_and_workrefs_retained', cr.status === 200 && cr.json && cr.json.ok === true && wr2.length > 0, { status: cr.status, workRefs: wr2 });
@@ -71,8 +72,8 @@ async function main() {
   chk('dynamic.workrefs_required_covered', !!(dyn.workRefs && dyn.workRefs.total >= 8 && dyn.workRefs.covered === dyn.workRefs.total), dyn.workRefs);
   chk('dynamic.schedule_source_covered', !!(dyn.scheduleEventSource && dyn.scheduleEventSource.total >= 1 && dyn.scheduleEventSource.covered === dyn.scheduleEventSource.total), dyn.scheduleEventSource);
   out.pass = out.checks.every((c) => c.ok === true);
-  fs.mkdirSync(EVID, { recursive: true }); fs.writeFileSync(path.join(EVID, 'dynamic-live-3843.json'), JSON.stringify(out, null, 1));
+  fs.mkdirSync(EVID, { recursive: true }); fs.writeFileSync(path.join(EVID, process.env.V2_LIVE_OUT || 'dynamic-live-3843.json'), JSON.stringify(out, null, 1));
   console.log('DONE dynamic-live pass=' + out.pass + ' checks=' + out.checks.filter((c) => c.ok).length + '/' + out.checks.length);
   if (!out.pass) process.exitCode = 1;
 }
-try { await main(); } catch (e) { console.error('FATAL', (e && e.stack) || e); out.fatal = String(e && e.stack || e); out.pass = false; try { fs.mkdirSync(EVID, { recursive: true }); fs.writeFileSync(path.join(EVID, 'dynamic-live-3843.json'), JSON.stringify(out, null, 1)); } catch {} process.exitCode = 1; }
+try { await main(); } catch (e) { console.error('FATAL', (e && e.stack) || e); out.fatal = String(e && e.stack || e); out.pass = false; try { fs.mkdirSync(EVID, { recursive: true }); fs.writeFileSync(path.join(EVID, process.env.V2_LIVE_OUT || 'dynamic-live-3843.json'), JSON.stringify(out, null, 1)); } catch {} process.exitCode = 1; }
