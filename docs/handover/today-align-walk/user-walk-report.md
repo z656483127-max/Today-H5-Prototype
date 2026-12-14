@@ -25,6 +25,7 @@
 - 6 项体感评分（after）：懂我感 **4**、真实感/无测试味 **3**、鲜活感 **3**、可信感 **3**、顺手/想用 **3**、材料像人写的 **3**（均 ≥ before，但仅 1 项 ≥4；诚实打分，待修后再复验）。
 - 明显修好：画像干净（无 GA26/验收/开发者/11页；周远/豆包/豆丁正常）；照见测试题消失（U1 1 条自然洞察、U2 空）；灵感动态 4 条带 why+换一批（点选只填不发）；Today 快捷动态 4 条（点→对话+填入不发）；任务面板「生成合适材料」+推荐（照护清单/行程时间线）出现并成功生成（10 来源 visual）；`帮我写一份周报模板`→`周报模板.docx`（5 段+本周示例，质量好，不再 raw 错）；提案/照护安排/待办计划/客户版等均为 AI 现写（template=null，gaps=0）且命名正确；U2 空账号「生成一份提案文档」→ **1 个澄清问题+选项**（不再 raw 错）；数据源页新增「未经本次真实探测，不标 active」；viz 均进 artifacts 列表。
 - 仍遗留：Today 今日简报仍读不到（`/api/tomorrow/brief` 404）+ hero「23 张卡片」对不上；记忆「记着的事」仍出现 2 条「我替你办成了：生成了文件《…》」；通知中心仍验收测试提醒；任务重复/冲突仍在且列表无提示（api hygiene 有 conflictGroups 3/testTasks 2）；客户版提案 23 处「待补」；生成材料标题把 12/15 写成「周一」；`给带豆包去洗澡写本周周报` 新产物未登记；U2 复盘「记忆新增 0 条」vs 2 条事实；U2 偏好当重要发现（「。，」）；动态假标签「按你的指示筛的资讯」；全景裸内部字段；照见无标签计数；旧产物旧模板未标 legacy。详见 §10。
+- **after2 快速复验（05:06，3832 重建后；§10.10）**：`/api/tomorrow/brief` **200** + hero/brief 同源一致（1 张卡片 / 最上面「带豆包去洗澡」/ 28 待处置）✅；照见质量闸生效（测试题/系统词/`被检索的记忆` 元词全无）✅。**仍未达**：brief 说的首卡「带豆包去洗澡」页面并无该卡（批次 0/“正在加载批次”；可见重点卡是「报销单」；28 vs 任务列表 20）；记忆仍有 **3 条**「我替你办成了：生成了文件《…》」；通知验收、重复任务无提示、全景字段/动态标签、空标签计数，及客户版待补/星期/weekly 未登记/U2 复盘与重要发现/旧产物均未变 → S1 仍遗留，Gate 未达。
 
 ---
 
@@ -382,7 +383,25 @@ node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1
 
 ### 10.9 修复后复验（待 lead/owner 回修后追加）
 
-> 复验方式：`node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1:3832 --mode u1 --probes core`（或 `--mode all --probes all` 重走），可只针对 A-S1-01..13 逐项核对：brief 文案/`/api/tomorrow/brief` 状态、hero 文案可见卡数、记忆 facts 末尾、通知列表、`#page-tasks` 是否出现冲突提示、客户版待补计数、标题星期、artifacts 是否含 weekly-dog 新 hash、复盘记忆新增数、U2 Today 重要发现。待填：结果。
+> 复验方式：`node scripts/today-align/e2e/user-walk.cjs --phase after --base http://127.0.0.1:3832 --mode u1 --probes core`（或 `--mode all --probes all` 重走），可只针对 A-S1-01..13 逐项核对：brief 文案/`/api/tomorrow/brief` 状态、hero 文案可见卡数、记忆 facts 末尾、通知列表、`#page-tasks` 是否出现冲突提示、客户版待补计数、标题星期、artifacts 是否含 weekly-dog 新 hash、复盘记忆新增数、U2 Today 重要发现。**after2 结果见 §10.10。**
+
+### 10.10 after2 快速复验（2026-12-15 05:06 Asia/Shanghai；3832 重建重启后）
+
+> lead 修了两项最高影响 S1：① middleware `SCOPED_APIS` 补 `'brief'`（`/api/tomorrow/brief` 恢复 200）+ heroLede 用同一快照 counts/firstCard；② 照见 hot/bundles 接质量闸、proactive 过滤 `虚构事实/memory-inject`；artifacts 列表保留 origin。V1 只做**只读快速复验**：脚本 `scripts/today-align/e2e/after2-recheck.cjs`，证据 `evidence/user-walk-after2-recheck.json`，截图 `shots/after2/{10-today-390,20-insight,30-memory,40-tasks,50-system,60-notifications}.png`；未重走全旅程（其余项按 after 结果保留）。
+
+| 复验项 | after2 实测 | 判定 |
+|---|---|---|
+| `GET /api/tomorrow/brief` | **200**（原 404）；`object:"briefs"`, `schemaVersion:1`, `timeZone:"Asia/Shanghai"`, `businessDate:"2026-12-15"`, `counts:{cards:1, firstCard:{id:"task-mxni1e6k-bjt1", title:"带豆包去洗澡"}, pendingTasks:28}`, `liveText`/`morning:"今天 1 件事：带豆包去洗澡。慢慢来，不着急。"`/`evening:"今天完成 0 件，还有 28 件未处理。"`；`network.bad` 中 `/api/tomorrow/brief` 404 已消失（仍 404：feed/batches、habits、goals；仍 403：POST session）。 | **读口已修 ✅** |
+| Today hero/brief 同源 | heroLede：「**今天有 1 张卡片需要你知道，最上面是「带豆包去洗澡」，压下的在下面留痕。**」；`#briefText`：「**今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 05:06）**」两处一致、与 `counts` 一致、不再“没读到”。截图 `shots/after2/10-today-390.png`。 | **brief/hero 文案已修 ✅** |
+| Today 可见首卡/批次（A-S1-01 残余） | 页面**没有渲染「带豆包去洗澡」这张卡**：`#todayBatchesList .tb-slot` = **0**、`#todayBatchesMeta` 仍「正在加载批次…」、`#tckToday` 仅「展开这张重点」；首屏最上面的“重点卡”实际是「**待办 · 报销单　今天记下待办：周五前交报销单**」，而 brief/hero 说“最上面是「带豆包去洗澡」”。「任务页还有 28 件待处置」vs 任务列表 20 卡（API hygiene pending 28）仍需对账。`我注意到` 仍「你计划在…带豆包去洗澡。，要不要展开看看？」（“。，”仍在）。 | **部分修**：brief 读口/hero 同源 OK；**首卡与实际可见卡片、批次流仍未对齐**（残余 S1） |
+| 照见 hot/bundles 质量闸（A-S1-12） | `#page-insight` 仅 1 条自然洞察「你最近反复提到『客户提案三块报价案例交付周期』」；测试词扫描（GA26/验收/开发者/我替你办成了/生成了文件/被检索的记忆/虚构事实/memory-inject/people/health/life/11 页）**命中 `[]`**；`/api/tomorrow/insights` items=**0**；`/api/tomorrow/insight-board` testHits `[]`（1311B）；`被检索的记忆` 元词已不在页面。截图 `shots/after2/20-insight.png`（仍可见「最近常被提到」10 行只有「最近 7 天出现 2 次 / 1 次…」无主题名）。 | **主体已修 ✅**；空标签计数残留（S2/S1-12 残余） |
+| 记忆 system_outcome（A-S1-02） | 仍见 **3 条**「**我替你办成了：生成了文件《…》**」：`visual-12-15-…567z.html`、`visual-…ffw0.html`、`visual-…b34z.html`（第 3 条是任务详情点「生成合适材料」时新写入的）；`u1 memory 敏感命中 ["我替你办成了","生成了文件"]`；facts 49 条。截图 `shots/after2/30-memory.png`。 | **未修** |
+| 通知中心（A-S1-03） | `.ntf-sheet` 仍「验收例程-到点提醒 / 例程验收：到点提醒你喝水」「验收提醒-通知中心…」；testHit=true。截图 `shots/after2/60-notifications.png`。 | **未修** |
+| 任务重复/冲突 UI（A-S1-04） | `#page-tasks` 全文 1194 字：`conflictCue=false`（无「重复/冲突/合并/相似/同题/建议保留」）；`交季度报告`×2、`睡觉`×3 仍在；hygiene `conflictGroups 3 / testTasks 2 / testOpen 2` 仍在服务端。截图 `shots/after2/40-tasks.png`。 | **未修** |
+| 全景字段/动态标签（A-S1-10/11） | `#page-system` 仍含 `pendingCount / threshold / createdAt / disposition / 当前时间：`；仍含「按你的指示筛的资讯」。截图 `shots/after2/50-system.png`。 | **未修** |
+| 其余 after 遗留未在 after2 重测 | A-S1-05 客户版 23 待补、A-S1-06 星期错、A-S1-07 weekly 新产物未登记、A-S1-08 U2 复盘记忆新增 0、A-S1-09 U2 偏好重要发现「。，」、A-S1-13 旧产物旧模板 —— 本次 after2 变更不涉及这些域，按 after 结果保留为遗留。 | 未变 |
+
+**after2 小结**：S0=0。`brief` 读口 + hero/brief 同源、照见质量闸（测试题/系统词/`被检索的记忆` 元词）两项**主体已修**；但 after2 仍遗留 S1：**A-S1-01 残留（brief 说首卡「带豆包去洗澡」但页面无该卡、批次 0/“正在加载批次”、可见重点卡是「报销单」、28 vs 20）**、A-S1-02（3 条「我替你办成了」）、A-S1-03（通知验收）、A-S1-04（重复任务无提示）、A-S1-10/11（动态标签/全景字段）、A-S1-12 空标签计数 + A-S1-05/06/07/08/09/13。**Gate 仍未达**；报告其余结论（before/after 分、6 项体感 after 4/3/3/3/3/3）不变（after2 只修了 brief 读口与照见质量闸，未重打总评）。
 
 ---
 
