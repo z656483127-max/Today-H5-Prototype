@@ -201,6 +201,27 @@ function createLoopScheduler(options = {}) {
         loadErrorLog: (error) => log.log(`[guardian] 例程驱动加载失败：${errorText(error)}`),
       },
       {
+        // 2026-12-14 第二轮 P0-3：到点投递记录（event.reminders / routine lastRun → work-notifications.json 去重记一次）。
+        // 与例程 tick 同门控（MANAGE_BYPASS / ROUTINES_TICK），另可 TOMORROW_WORK_DELIVERY_TICK=1 单独开；每 30s 扫一遍。
+        name: 'work_delivery',
+        gate: () => env.MANAGE_BYPASS === '1' || env.ROUTINES_TICK === '1' || env.TOMORROW_WORK_DELIVERY_TICK === '1',
+        firstDelayMs: 2000,
+        init: async () => {
+          const mod = await load('./application/workDelivery.js', 'workDelivery');
+          const everyMs = Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS) >= 1000 ? Math.floor(Number(env.TOMORROW_WORK_DELIVERY_INTERVAL_MS)) : 30000;
+          return {
+            everyMs,
+            enabledLog: () => log.log(`[guardian] 工作域到点投递已启用（MANAGE_BYPASS/ROUTINES_TICK/TOMORROW_WORK_DELIVERY_TICK；周期 ${Math.round(everyMs / 1000)}s；去重键 owner|kind|refId|fireAt）`),
+            run: async ({ at }) => {
+              const r = await mod.runWorkDeliveryTick({ now: at, env });
+              if (r.added > 0 || r.errors > 0) log.log(`[guardian] 工作域到点投递：owners=${r.owners} 新增=${r.added} 已存在=${r.skipped} 失败=${r.errors}`);
+              return r;
+            },
+          };
+        },
+        loadErrorLog: (error) => log.log(`[guardian] 工作域到点投递加载失败：${errorText(error)}`),
+      },
+      {
         name: 'task_reaper',
         gate: () => env.MANAGE_BYPASS === '1' || env.TASK_REAPER_TICK === '1',
         firstDelayMs: 0,

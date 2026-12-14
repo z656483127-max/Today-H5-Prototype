@@ -69,6 +69,12 @@ test('release detail is session protected and returns only version and the three
   assert.match(data.alerts.items[0].message, /分钟没跑/);
   assert.equal(data.alerts.webhookConfigured, false);
   assert.equal(data.alerts.updatedAt, new Date(alertAt).toISOString());
+  // P0-6（2026-12-14，additive）：detail=1 新增 work 只读观测；旧字段断言全部保留，新字段只校验结构合法（9 个非负整数）
+  assert.ok(data.work && typeof data.work === 'object' && !Array.isArray(data.work), 'work 子段存在');
+  for (const key of ['events', 'eventsDue', 'routines', 'routinesDue', 'artifacts',
+    'reminderDeliveries', 'reminderDeliveryFailures', 'modelErrors', 'pendingExtraction']) {
+    assert.ok(Number.isInteger(data.work[key]) && data.work[key] >= 0, 'work.' + key + ' 应为非负整数');
+  }
   process.env.TOMORROW_CHAT_LONG_TASK_CONTEXT = '1';
   assert.equal((await (await GET(request())).json()).flags.TOMORROW_CHAT_LONG_TASK_CONTEXT, true);
 });

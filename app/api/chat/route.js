@@ -247,12 +247,14 @@ export async function POST(req) {
       } catch (e) { return { ok: false, code: 'artifact.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     // 工作闭环确定性执行器（Event/Routine/显式禁忌）：由入口注入给 L2 chat/reply（避免 L2→L4 跨层 import）。
-    runWorkAction: async ({ kind, text, formatHint = null } = {}) => {
+    runWorkAction: async ({ kind, text, formatHint = null, conversationId = null, turnId = null, followup = null, eventId = null } = {}) => {
       try {
         const mod = await import('@/server/tomorrow/application/workActions');
         if (kind === 'taboo') return mod.applyExplicitTaboo({ actor: session.actor, text, nowMs: Date.now() });
         if (kind === 'artifact') return mod.performArtifactFromText({ actor: session.actor, text, formatHint, nowMs: Date.now() });
-        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now() });
+        if (kind === 'followup') return mod.applyFollowupReply({ actor: session.actor, text, followup, eventId, conversationId: conversationId || 'main', nowMs: Date.now() });
+        if (kind === 'past') return mod.performPast({ actor: session.actor, text, nowMs: Date.now() });
+        return mod.performWorkAction({ actor: session.actor, kind, text, nowMs: Date.now(), conversationId, turnId });
       } catch (e) { return { ok: false, code: 'work.failed', message: String((e && e.message) || e).slice(0, 200) }; }
     },
     // 11b QA 卡 v2（工具路径注入，QA_CARD_V2=1 才生效）：

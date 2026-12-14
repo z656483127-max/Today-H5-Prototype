@@ -29,6 +29,8 @@ const sha256 = (s) => createHash('sha256').update(String(s)).digest('hex');
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 const fail = (status, code, message, extra = {}) => ({ ok: false, status, code, message, ...extra });
+// 第二轮 P0-5：同 owner + 同 requestKey 的并发生成在进程内合并为同一个 Promise（避免重复渲染/重复建 entity 版本）。
+const RUNNING_GENERATIONS = new Map();
 // 状态人话（任务状态可能是 succeeded/done/pending…，产物里统一中文，不把内部英文状态直接摆给用户）
 const STATUS_LABEL = { done: '已完成', completed: '已完成', succeeded: '已完成', pending: '待办', todo: '待办', in_progress: '进行中', doing: '进行中', cancelled: '已取消', canceled: '已取消', archived: '已归档' };
 const statusLabelOf = (s) => STATUS_LABEL[String(s || '').toLowerCase()] || String(s || '进行中');
@@ -485,6 +487,13 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   // 幂等键（缺省：来源 + 模板 + 标题 + 归属）
   const sourceFingerprint = sha256(JSON.stringify([resolved.tasks.map((t) => t.id), resolved.events.map((e) => e.id), resolved.memories.map((m) => m.id)]));
   const requestKey = str(request && request.requestKey, 200) || ('auto:' + sha256(JSON.stringify([actor, kind, template, title, projectId || '', taskId || '', sourceFingerprint, userNotes])));
+  const inflightKey = actor + '|' + requestKey;
+  if (RUNNING_GENERATIONS.has(inflightKey)) {
+    // 并发同 requestKey：合并为同一次生成；后来者拿同一结果并标 duplicate（HTTP 200，不重复渲染/建 entity 版本）
+    const shared = await RUNNING_GENERATIONS.get(inflightKey);
+    return shared && shared.ok === true ? { ...shared, duplicate: true } : shared;
+  }
+  const runGeneration = (async () => {
   const existed = findWorkArtifactByRequestKey(actor, requestKey, { env });
   if (!existed.ok) return fail(503, 'artifact.storage_error', '产物登记表读不了');
   if (existed.entry) {
@@ -527,12 +536,23 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
     createdAt: nowIso,
   };
   const reg = registerWorkArtifact(entry, { env });
-  if (!reg.ok) return fail(503, 'artifact.storage_error', reg.message || '产物登记失败');
+  if (!reg.ok) {
+    // 登记失败：产物字节（document 还可能有 entity 版本）在登记前已落盘，这里不静默返回成功。
+    // 孤儿策略（不自动删字节，避免删掉 entity 版本/既有同内容产物引用的文件）：记录可审计 orphan 日志；
+    // 登记表 work-artifacts.json 为权威来源，未登记字节可按该日志离线对账清理。
+    try { console.warn('[work-artifact] orphan: 产物已落盘但未登记 ' + JSON.stringify({ owner: actor, hash: saved.artifact.hash, kind, template, requestKey, code: reg.code || 'artifact.storage_error', preexisting: saved.alreadyExists === true })); } catch { /* 日志失败不掩盖登记错误 */ }
+    // 500 条上限是客户端可处理的冲突（清理后可重试）→ 409 artifact.limit；其余登记失败保持 503 artifact.storage_error。
+    if (reg.code === 'artifact.limit') return fail(409, 'artifact.limit', reg.message || '产物数量已达上限，先清理旧产物');
+    return fail(503, 'artifact.storage_error', reg.message || '产物登记失败');
+  }
   if (reg.duplicate) {
     const rb = readArtifact(actor, reg.entry.hash);
     if (rb.ok) return receiptOf({ ...reg.entry, __duplicate: true });
   }
   return receiptOf(registerEntryOf(entry, reg));
+  })();
+  RUNNING_GENERATIONS.set(inflightKey, runGeneration);
+  try { return await runGeneration; } finally { if (RUNNING_GENERATIONS.get(inflightKey) === runGeneration) RUNNING_GENERATIONS.delete(inflightKey); }
 }
 
 function registerEntryOf(entry, reg) {

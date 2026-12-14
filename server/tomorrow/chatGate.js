@@ -16,6 +16,13 @@ const DAY_MS = 86_400_000;
 const SHANGHAI_OFFSET_MS = 8 * 3_600_000;
 export const CHAT_ENDPOINT = 'chat.turn';
 export const CHAT_RATE_WINDOW_MS = 60_000;
+// 内测可用档（P0-6，2026-12-14 核实）：默认不是「无闸」——每 actor 每分钟 20 轮 + 每业务日 500 万 token。
+// 只有显式设 0 才关闭（e2e/p5 测试档常用 0 / 50M；不要把测试档当默认值写进部署 env）。
+// 建议内测沿用这组默认值；放宽可调高数值（如 60 / 20_000_000），见 docs/plan/2026-12-14-内测运维-第二轮.md。
+export const CHAT_GATE_BETA_DEFAULTS = Object.freeze({
+  rateMaxPerMinute: 20,
+  dailyTokenBudget: 5_000_000,
+});
 
 function readIntEnv(env, name, fallback, min) {
   const raw = String((env && env[name]) ?? '').trim();
@@ -31,12 +38,12 @@ export function chatDayStart(now = Date.now()) {
 
 /** 每分钟轮数上限；0 = 关闭频控。 */
 export function chatRateMax(env = process.env) {
-  return readIntEnv(env, 'TOMORROW_CHAT_RATE_MAX', 20, 0);
+  return readIntEnv(env, 'TOMORROW_CHAT_RATE_MAX', CHAT_GATE_BETA_DEFAULTS.rateMaxPerMinute, 0);
 }
 
 /** 每业务日 token 预算（input+output）；0 = 关闭预算。 */
 export function chatDailyTokenBudget(env = process.env) {
-  return readIntEnv(env, 'TOMORROW_CHAT_DAILY_TOKEN_BUDGET', 5_000_000, 0);
+  return readIntEnv(env, 'TOMORROW_CHAT_DAILY_TOKEN_BUDGET', CHAT_GATE_BETA_DEFAULTS.dailyTokenBudget, 0);
 }
 
 /** 读 usage.json：该 actor 在 [dayStart, dayStart+1d) 内的 chat 用量（只读，不写账）。 */

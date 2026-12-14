@@ -5,10 +5,11 @@
 //   ③ 显式禁忌：用户说「别再提年会的事了」→ 自动生效：写一条记忆 taboo（chat 写权限允许）+ 屏蔽规则（同 /api/tomorrow/taboos 服务）+ 深档事件；
 //      幂等（已有同主题 active 规则/已存在 taboo 事实不重复写）；不堆待确认队列（chat/admission 显式禁忌轮跳过候选抽取）。
 // 这里只编排既有领域服务，不新建平行存储；时间解析纯函数在 workTime.js（shared-contract）。
-import { createEventFor, listEventsFor } from './scheduleEvents.js';
+import { createEventFor, listEventsFor, getEventFor, updateEventFor } from './scheduleEvents.js';
 import { createRoutine, listRoutines } from '../routines/service.js';
 import { errorBody } from '../errorEnvelope.js';
-import { parseWorkTime, humanWhen } from '../workTime.js';
+import { parseWorkTime, humanWhen, parseFollowupReply, defaultLeadMinutes, parsePastStatement } from '../workTime.js';
+import { getPendingFollowup, savePendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { explicitTabooIntent, workArtifactSpec } from '../intentRouter.js';
 import { createSuppressionStore, recordTabooMoved } from './taboosAdmin.js';
 import { createMemoryStore } from '../memory.js';
@@ -58,18 +59,27 @@ function eventReceipt(event, { reminders = [], allDay = false, hasReminderWord =
   const when = humanWhen(event.start, { allDay });
   const dayWord = relativeDayWord(event.start);
   const label = event.title || '日程';
+  // 第二轮：区间（9点到10点）回执带 end，不再静默丢结束时间
+  let whenText = when;
+  if (event.end) {
+    try {
+      const t = new Date(new Date(event.end).getTime() + 8 * 3600e3).toISOString().slice(11, 16);
+      whenText = when + '–' + t;
+    } catch { /* keep when */ }
+  }
   if (hasReminderWord || (Array.isArray(reminders) && reminders.length)) {
     const c = clockText(event.start);
-    const rel = dayWord ? dayWord + ' ' + c : when;
-    const lead = Array.isArray(reminders) && reminders.length && reminders[0].minutesBefore > 0
-      ? '（提前 ' + reminders[0].minutesBefore + ' 分钟）' : '';
+    const rel = dayWord ? dayWord + ' ' + c + (event.end ? '–' + whenText.split('–')[1] : '') : whenText;
+    const leadMins = Array.isArray(reminders) && reminders.length
+      ? (typeof reminders[0] === 'number' ? reminders[0] : Number((reminders[0] && reminders[0].minutesBefore) || 0)) : 0;
+    const lead = leadMins > 0 ? '（提前 ' + leadMins + ' 分钟）' : '';
     return '已设提醒：' + rel + ' ' + label + '。' + (dayWord && !allDay ? '（' + when + '）' : '') + lead;
   }
-  return '已记到日程：' + when + ' ' + label + '。要提前提醒吗？';
+  return '已记到日程：' + whenText + ' ' + label + '。要提前提醒吗？';
 }
 
 // ① Event（含一次性提醒）：parse → 幂等查重 → createEventFor → 回执 + SSE 事件
-export function performEvent({ actor, text, nowMs = Date.now() } = {}) {
+export function performEvent({ actor, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
   const parsed = parseWorkTime(text, { nowMs });
   if (!parsed || !parsed.ok) {
     return {
@@ -79,7 +89,7 @@ export function performEvent({ actor, text, nowMs = Date.now() } = {}) {
     };
   }
   if (parsed.kind !== 'event') return { ok: false, code: 'event.invalid_time', message: '这不是一次性日程。' };
-  const { title, start, allDay, reminders, hasReminderWord } = parsed;
+  const { title, start, end, allDay, reminders, hasReminderWord } = parsed;
   const startMs = Date.parse(start);
   // 幂等：同 owner + 同 title + 同 start 不重复建
   try {
@@ -87,11 +97,40 @@ export function performEvent({ actor, text, nowMs = Date.now() } = {}) {
     const items = (listed && listed.body && Array.isArray(listed.body.items)) ? listed.body.items : [];
     const existing = items.find((e) => e && e.title === title && Date.parse(e.start) === startMs);
     if (existing) {
-      const rec = eventReceipt(existing, { reminders: existing.reminders || [], allDay: existing.allDay === true, hasReminderWord });
-      return { ok: true, duplicate: true, event: existing, events: [], receiptText: rec };
+      // 第二轮：同 title+start 已存在 → 不新建，但把新说出来的信息补齐（区间 end / 提醒 reminders），不静默丢
+      let ev2 = existing;
+      const dupeEvents = [];
+      const wantEnd = end ? Date.parse(end) : null;
+      const curEnd = existing.end ? Date.parse(existing.end) : null;
+      if (wantEnd && wantEnd !== curEnd) {
+        const patched = updateEventFor(actor, existing.id, { end });
+        if (patched && patched.status === 200 && patched.body && patched.body.event) ev2 = patched.body.event;
+      }
+      if (reminders.length) {
+        const cur = Array.isArray(ev2.reminders) ? ev2.reminders.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore))) : [];
+        const want = reminders.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore)));
+        const next = [...new Set([...cur, ...want])].sort((a, b) => a - b);
+        if (JSON.stringify(next) !== JSON.stringify(cur)) {
+          const patched = updateEventFor(actor, existing.id, { reminders: next });
+          if (patched && patched.status === 200 && patched.body && patched.body.event) {
+            ev2 = patched.body.event;
+            for (const m of next) {
+              if (cur.includes(m)) continue;
+              const fireMs = Date.parse(ev2.start) - m * 60000;
+              dupeEvents.push({ event: 'reminder.created', data: { object: 'reminder', eventId: ev2.id, title: ev2.title, minutesBefore: m, fireAt: new Date(fireMs).toISOString() } });
+            }
+          }
+        }
+      }
+      const rec = eventReceipt(ev2, { reminders: ev2.reminders || [], allDay: ev2.allDay === true, hasReminderWord });
+      // 追问 pending：同前（无提醒→ask；已有提醒→adjust），让「要提前提醒吗」/「提前15分钟」还接得上
+      if (conversationId && Date.parse(ev2.start) > nowMs + 30000 && (!existing.reminders || !existing.reminders.length || reminders.length)) {
+        try { savePendingFollowup({ actor, conversationId, eventId: ev2.id, title: ev2.title, start: ev2.start, nowMs, turnId, mode: (Array.isArray(ev2.reminders) && ev2.reminders.length) ? 'adjust' : 'ask' }); } catch { /* ignore */ }
+      }
+      return { ok: true, duplicate: true, event: ev2, events: dupeEvents, receiptText: rec };
     }
   } catch { /* 查重失败不阻断：下面仍会创建 */ }
-  const created = createEventFor(actor, { title, start, allDay, location: null, repeat: null, reminders });
+  const created = createEventFor(actor, { title, start, ...(end ? { end } : {}), allDay, location: null, repeat: null, reminders });
   if (!created || created.status >= 400) {
     const body = (created && created.body) || {};
     return { ok: false, code: body.code || 'event.create_failed', message: body.message || '日程没记上，稍后再试', status: created && created.status };
@@ -99,11 +138,18 @@ export function performEvent({ actor, text, nowMs = Date.now() } = {}) {
   const event = created.body.event;
   const events = [{ event: 'event.created', data: { object: 'event', event } }];
   const rems = Array.isArray(event.reminders) ? event.reminders : [];
+  // P0-1 追问闭环：尚未开始的 Event → 会话级 pending（TTL 10 分钟）。
+  //   无提醒 → mode:'ask'（回执已问「要提前提醒吗？」，要/提前X/不用都接管）；
+  //   已有提醒 → mode:'adjust'（只接管「提前X/8点半提醒我」这类调整，不劫持「要/好的」等其它话）。
+  if (conversationId && Date.parse(event.start) > nowMs + 30000) {
+    try { savePendingFollowup({ actor, conversationId, eventId: event.id, title: event.title, start: event.start, nowMs, turnId, mode: rems.length ? 'adjust' : 'ask' }); } catch { /* 状态失败不阻断落库 */ }
+  }
   for (const r of rems) {
-    const fireAtMs = Date.parse(event.start) - Number(r.minutesBefore || 0) * 60000;
+    const rMin = typeof r === 'number' ? r : Number((r && r.minutesBefore) || 0);
+    const fireAtMs = Date.parse(event.start) - rMin * 60000;
     events.push({
       event: 'reminder.created',
-      data: { object: 'reminder', eventId: event.id, title: event.title, minutesBefore: r.minutesBefore, fireAt: new Date(fireAtMs).toISOString() },
+      data: { object: 'reminder', eventId: event.id, title: event.title, minutesBefore: rMin, fireAt: new Date(fireAtMs).toISOString() },
     });
   }
   return { ok: true, duplicate: false, event, events, receiptText: eventReceipt(event, { reminders: rems, allDay: event.allDay === true, hasReminderWord }) };
@@ -112,6 +158,12 @@ export function performEvent({ actor, text, nowMs = Date.now() } = {}) {
 // ② Routine：parse → 幂等查重 → createRoutine（action=message 提醒）→ 回执 + SSE 事件
 export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
   const parsed = parseWorkTime(text, { nowMs });
+  if (parsed && !parsed.ok && parsed.reason === 'unsupported_recurrence') {
+    return {
+      ok: false, code: 'routine.unsupported', unsupported: true, label: parsed.label || '',
+      message: '「' + String(parsed.label || '这个周期') + '」这种间隔的定时任务暂不支持，先没建（不会当成普通日程）。可以换成「每天9点」「每周一9点」这种说法；要提醒的事也可以直接说「明天9点提醒我…」记成一条日程。',
+    };
+  }
   if (!parsed || !parsed.ok || parsed.kind !== 'routine') {
     return { ok: false, code: 'routine.invalid_schedule', message: '这个定时安排没听清——试试“每天9点提醒我上课”“每周一9点提醒我开会”。' };
   }
@@ -139,10 +191,102 @@ export function performRoutine({ actor, text, nowMs = Date.now() } = {}) {
   };
 }
 
-export function performWorkAction({ actor, kind, text, nowMs = Date.now() } = {}) {
+export function performWorkAction({ actor, kind, text, nowMs = Date.now(), conversationId = null, turnId = null } = {}) {
   if (kind === 'routine') return performRoutine({ actor, text, nowMs });
-  if (kind === 'event') return performEvent({ actor, text, nowMs });
+  if (kind === 'event') return performEvent({ actor, text, nowMs, conversationId, turnId });
+  if (kind === 'past') return performPast({ actor, text, nowMs });
   return { ok: false, code: 'work.unknown_kind', message: '这类事我还不会直接办。' };
+}
+
+// 第二轮 P0-2：过去时陈述 → 不建日程/任务，确定性说明「已经过去」（带具体时间，不猜）
+export function performPast({ text, nowMs = Date.now() } = {}) {
+  const past = parsePastStatement(text, { nowMs });
+  if (past) {
+    return {
+      ok: true, kind: 'past', past,
+      receiptText: '这已经是过去的时间了（' + past.humanWhen + ' ' + (past.title || '这件事').replace(/\s+/g, ' ').trim() + '），就不新建日程/任务了。要记到别的日期直接说新的时间；想回忆那天的事可以问我。',
+    };
+  }
+  return { ok: true, kind: 'past', receiptText: '这已经是过去的时间了，就不新建日程/任务了。要记到别的日期直接说新的时间。' };
+}
+
+// 第二轮 P0-1：追问回复执行（要 / 提前X / 8点半提醒我 / 不用）——只改上一条 Event 的 reminders，绝不新建第二个事件、不叠加提醒
+export function applyFollowupReply({ actor, text = '', followup = null, eventId = null, conversationId = 'main', nowMs = Date.now() } = {}) {
+  const pending = getPendingFollowup(actor, conversationId, nowMs);
+  const targetId = eventId || (pending && pending.eventId) || null;
+  if (!targetId) {
+    return { ok: false, code: 'followup.none', message: '刚才那条日程的提醒确认已经过期了——要设提醒可以直接说「明天9点提醒我…」。' };
+  }
+  const got = getEventFor(actor, targetId);
+  if (!got || got.status !== 200 || !got.body || !got.body.event) {
+    clearPendingFollowup(actor, conversationId);
+    return { ok: false, code: 'followup.event_missing', message: '上一条日程没找到（可能已删除）——要设提醒可以重新说一遍。' };
+  }
+  const ev = got.body.event;
+  const startMs = Date.parse(ev.start);
+  if (!Number.isFinite(startMs) || startMs <= nowMs) {
+    clearPendingFollowup(actor, conversationId);
+    return { ok: true, kind: 'followup', expired: true, events: [], receiptText: '这个日程（' + ev.title + '，' + humanWhen(ev.start, { allDay: ev.allDay === true }) + '）已经到点/过去了，就不再设提前提醒了。' };
+  }
+  let fu = followup;
+  if (!fu || typeof fu !== 'object') fu = parseFollowupReply(text, { nowMs, eventStart: ev.start });
+  if (!fu) return { ok: false, code: 'followup.unparsed', message: '要设提前提醒的话，回「要」「提前15分钟」或「不用」都行。' };
+  if (fu.kind === 'decline') {
+    clearPendingFollowup(actor, conversationId);
+    const cur = Array.isArray(ev.reminders) ? ev.reminders : [];
+    if (cur.length) {
+      const m = typeof cur[0] === 'number' ? cur[0] : Number(cur[0] && cur[0].minutesBefore) || 0;
+      return { ok: true, kind: 'followup', action: 'decline', events: [], event: ev, receiptText: '好，不调整提醒了（保持现在的提醒：' + (m > 0 ? '提前 ' + m + ' 分钟' : '准点') + '）。' };
+    }
+    return { ok: true, kind: 'followup', action: 'decline', events: [], event: ev, receiptText: '好，不设提醒。' };
+  }
+  if (fu.kind === 'invalid') {
+    return { ok: false, code: 'followup.invalid', invalid: true, message: fu.message || '提前量没听清，说「提前15分钟」或「提前1小时」。' };
+  }
+  let minutesBefore = null;
+  if (fu.kind === 'affirm') {
+    minutesBefore = defaultLeadMinutes(ev.start, { nowMs });
+    if (minutesBefore === null) {
+      clearPendingFollowup(actor, conversationId);
+      return { ok: true, kind: 'followup', expired: true, events: [], receiptText: '这个日程马上就要到点了，来不及再设提前提醒了；到点会提醒你。' };
+    }
+  } else if (fu.kind === 'lead') {
+    minutesBefore = Number(fu.minutesBefore);
+    if (!Number.isFinite(minutesBefore) || minutesBefore < 0 || minutesBefore > 7 * 24 * 60) {
+      return { ok: false, code: 'followup.invalid', invalid: true, message: '提前量要小于 7 天，换个小点的（比如「提前15分钟」）。' };
+    }
+    const fireMs = startMs - minutesBefore * 60000;
+    if (fireMs <= nowMs - 60000) {
+      return { ok: false, code: 'followup.too_early', invalid: true, message: '提前 ' + minutesBefore + ' 分钟就早于现在了（现在是 ' + new Date(nowMs).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) + '），换个小一点的提前量吧。' };
+    }
+  } else {
+    return { ok: false, code: 'followup.unparsed', message: '要设提前提醒的话，回「要」「提前15分钟」或「不用」都行。' };
+  }
+  const desired = [minutesBefore];
+  const existing = Array.isArray(ev.reminders) ? ev.reminders : [];
+  const existingMins = existing.map((x) => (typeof x === 'number' ? x : Number(x && x.minutesBefore)));
+  const same = existing.length === 1 && existingMins[0] === Number(minutesBefore);
+  let event = ev;
+  if (!same) {
+    const patched = updateEventFor(actor, targetId, { reminders: desired });
+    if (!patched || patched.status >= 400 || !patched.body || !patched.body.event) {
+      return { ok: false, code: 'followup.patch_failed', message: '提醒没设上，稍后再试一次。' };
+    }
+    event = patched.body.event;
+  }
+  clearPendingFollowup(actor, conversationId);
+  const fireAtMs = Date.parse(event.start) - minutesBefore * 60000;
+  const fireAt = new Date(fireAtMs).toISOString();
+  const label = minutesBefore === 0 ? '准点（' + humanWhen(event.start) + '）' : '提前 ' + minutesBefore + ' 分钟（' + humanWhen(fireAt) + '）';
+  const override = same && existing.length === 1 && fu.kind !== 'lead' ? true : false;
+  return {
+    ok: true, kind: 'followup', action: fu.kind, duplicate: same, event,
+    events: [{
+      event: 'reminder.created',
+      data: { object: 'reminder', eventId: event.id, title: event.title, minutesBefore, fireAt, via: 'followup' },
+    }],
+    receiptText: (same ? '提醒已经设好了：' : '已设提醒：') + label + ' ' + event.title + '。' + (same ? '（重复确认不会叠加）' : ''),
+  };
 }
 
 // 生成类意图（document 模板 / 可视化页）：从原话推导模板 → 结构化产物管线（sources/gaps/幂等/挂接）。
@@ -324,4 +468,4 @@ export function applyExplicitTaboo({ actor, text, nowMs = Date.now() } = {}) {
   };
 }
 
-export default { performWorkAction, performEvent, performRoutine, applyExplicitTaboo, explicitTabooTopic, explicitTabooIntent, createEventFromTool, createRoutineFromTool, performArtifactFromText };
+export default { performWorkAction, performEvent, performRoutine, performPast, applyFollowupReply, applyExplicitTaboo, explicitTabooTopic, explicitTabooIntent, createEventFromTool, createRoutineFromTool, performArtifactFromText };

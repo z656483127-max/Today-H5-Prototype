@@ -1,0 +1,663 @@
+{
+  "drill": "work-round2-ops-20261214",
+  "generatedAt": "2026-12-14T12:55:40.786Z",
+  "scope": "P0-6 内测运维：成本闸默认/429 隔离验证、health work 观测、备份恢复演练、批量开号演练",
+  "environment": {
+    "node": "v24.14.0",
+    "platform": "win32",
+    "tempRoot": "D:/记忆工作台/.tmp/ops-drill-20261214",
+    "productionDataTouched": false,
+    "productionInstance3803Called": false,
+    "note": "全部演练在 D:/记忆工作台/.tmp/ops-drill-20261214 的合成数据/临时 authn DB/临时回环实例上进行；未读写 C:/todaycap；未触碰 .tmp/evidence-data"
+  },
+  "costGate": {
+    "codeDefaults": {
+      "TOMORROW_CHAT_RATE_MAX": 20,
+      "TOMORROW_CHAT_DAILY_TOKEN_BUDGET": 5000000,
+      "note": "server/tomorrow/chatGate.js CHAT_GATE_BETA_DEFAULTS；未配置 env 时的真实默认，0 才是关闭；e2e/p5 的 0 / 50M / 1000 是测试覆盖，不是默认（scripts/p5-integrity.cjs 注入 RATE_MAX=1000、DAILY_TOKEN_BUDGET=0）"
+    },
+    "isolatedLowThresholdProbe": {
+      "generatedAt": "2026-12-14T12:51:52.822Z",
+      "command": "$env:TOMORROW_CHAT_DAILY_TOKEN_BUDGET=1; $env:TOMORROW_CHAT_RATE_MAX=0; node <temp probe>.mjs (临时 STORE_DATA_DIR + usage.json 1000 tokens)",
+      "env": {
+        "TOMORROW_CHAT_RATE_MAX": "0",
+        "TOMORROW_CHAT_DAILY_TOKEN_BUDGET": "1",
+        "STORE_DATA_DIR": "<isolated temp dir>",
+        "note": "未读写仓库 data/ 与 C:\\todaycap"
+      },
+      "response": {
+        "status": 429,
+        "contentType": "application/json",
+        "retryAfter": "11288",
+        "body": {
+          "object": "error",
+          "code": "chat.daily_token_budget_exceeded",
+          "message": "今天的对话 token 预算（1）已经用完，明天再试或联系管理员调整",
+          "dimension": "chat_tokens",
+          "limit": 1,
+          "used": 1000,
+          "retryAfterSeconds": 11288
+        }
+      },
+      "isJson": true,
+      "is5xx": false
+    },
+    "tests": [
+      "server/tomorrow/chat-gate.test.mjs（既有 5 例全绿）",
+      "server/tomorrow/chat-gate-ops.test.mjs（新增 3 例全绿：默认档有闸 / 预算 1 的 429 可读 JSON / 频控第 21 轮 429 可读 JSON）"
+    ]
+  },
+  "healthWork": {
+    "endpoint": "GET /api/health?detail=1（需登录）→ 响应新增 work 子段；旧字段不变",
+    "fields": [
+      "events",
+      "eventsDue",
+      "routines",
+      "routinesDue",
+      "artifacts",
+      "reminderDeliveries",
+      "reminderDeliveryFailures",
+      "modelErrors",
+      "pendingExtraction"
+    ],
+    "drillObserved": {
+      "events": 3,
+      "eventsDue": 2,
+      "routines": 3,
+      "routinesDue": 1,
+      "artifacts": 4,
+      "reminderDeliveries": 3,
+      "reminderDeliveryFailures": 1,
+      "modelErrors": 2,
+      "pendingExtraction": 2
+    },
+    "tests": [
+      "server/tomorrow/work-health.test.mjs（新增 3 例）",
+      "server/tomorrow/p1-health-initializing.test.mjs（既有，追加 work 形状断言后全绿）"
+    ]
+  },
+  "backupRestore": {
+    "drill": "backup-restore-20261214",
+    "generatedAt": "2026-12-14T12:55:36.778Z",
+    "environment": {
+      "node": "v24.14.0",
+      "platform": "win32",
+      "tempRoot": "D:\\记忆工作台\\.tmp\\ops-drill-20261214",
+      "note": "全部在 D:\\记忆工作台\\.tmp\\ops-drill-20261214 的合成数据上演练；未读写 C:\\todaycap；未触碰 .tmp/evidence-data"
+    },
+    "steps": {
+      "baseline": {
+        "tableCounts": {
+          "ask_log": 0,
+          "batches": 10,
+          "brief_preferences": 2,
+          "briefs": 2,
+          "capacity_log": 0,
+          "connector_accounts": 0,
+          "connector_audit": 0,
+          "connector_tokens": 0,
+          "delivery_states": 0,
+          "diaries": 10,
+          "engagement_quota": 0,
+          "events": 21,
+          "feature_flags": 28,
+          "feedback_withdrawals": 0,
+          "feedbacks": 0,
+          "four_self": 0,
+          "graduation_snapshot": 0,
+          "growth_events": 0,
+          "insight_board": 0,
+          "insight_candidates": 0,
+          "loop_bundle_events": 0,
+          "loop_bundles": 0,
+          "memories": 3,
+          "object_feedbacks": 0,
+          "owner_preferences": 0,
+          "pattern_l2": 0,
+          "person_atlas": 0,
+          "preferences": 0,
+          "proactive_queue": 0,
+          "profile_state": 0,
+          "receipts": 0,
+          "relations": 0,
+          "risk_l3": 0,
+          "runs": 0,
+          "scene_state": 0,
+          "schema_migrations": 56,
+          "suppression_rules": 0,
+          "task_attempts": 0,
+          "task_events": 0,
+          "tasks": 8,
+          "threshold_snapshots": 0,
+          "timing_log": 0,
+          "tomorrow_admission_candidates": 0,
+          "tomorrow_candidate_routes": 0,
+          "tomorrow_day_state": 0,
+          "tomorrow_document_migration": 0,
+          "tomorrow_document_versions": 0,
+          "tomorrow_documents": 0,
+          "tomorrow_event_candidate_sources": 0,
+          "tomorrow_event_evidence": 0,
+          "tomorrow_events": 0,
+          "tomorrow_goals": 0,
+          "tomorrow_guardian_dispatches": 0,
+          "tomorrow_habit_checkins": 0,
+          "tomorrow_habits": 0,
+          "tomorrow_projections": 0,
+          "tomorrow_projects": 0,
+          "tomorrow_review_reports": 0,
+          "tomorrow_route_queue": 0,
+          "tomorrow_schedule_events": 4,
+          "tomorrow_source_runs": 0,
+          "widgets": 44,
+          "ws_tickets": 0
+        },
+        "workHealth": {
+          "events": 3,
+          "eventsDue": 2,
+          "routines": 3,
+          "routinesDue": 1,
+          "artifacts": 4,
+          "reminderDeliveries": 3,
+          "reminderDeliveryFailures": 1,
+          "modelErrors": 2,
+          "pendingExtraction": 2
+        },
+        "fileCount": 11
+      },
+      "backup": {
+        "command": "node scripts/backup-data-20261214.mjs --source <temp>/source-data --out <temp>/backup-1 --json",
+        "exitCode": 0,
+        "summary": {
+          "fileCount": 8,
+          "sqliteCount": 1,
+          "totalFiles": 9,
+          "totalBytes": 869218,
+          "sqliteRowCountTotal": 188,
+          "excludedCount": 2,
+          "warningCount": 1
+        },
+        "warnings": [
+          "source-changed-during-backup: modified app.sqlite-shm"
+        ],
+        "stderr": [
+          "(node:3712) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+          "(Use `node --trace-warnings ...` to show where the warning was created)"
+        ]
+      },
+      "verifyBackup": {
+        "command": "node scripts/backup-data-20261214.mjs --verify-backup <temp>/backup-1 --json",
+        "exitCode": 0,
+        "result": {
+          "ok": true,
+          "backupDir": "D:\\记忆工作台\\.tmp\\ops-drill-20261214\\backup-1",
+          "filesChecked": 9,
+          "sqliteChecked": 1,
+          "rowCountTotal": 188,
+          "errors": []
+        }
+      },
+      "sourceUnchangedDuringBackup": {
+        "ok": true,
+        "changedFiles": [],
+        "files": 11
+      },
+      "manifest": {
+        "sqlite": [
+          {
+            "path": "app.sqlite",
+            "integrity_check": [
+              "ok"
+            ],
+            "rowCounts": {
+              "ask_log": 0,
+              "batches": 10,
+              "brief_preferences": 2,
+              "briefs": 2,
+              "capacity_log": 0,
+              "connector_accounts": 0,
+              "connector_audit": 0,
+              "connector_tokens": 0,
+              "delivery_states": 0,
+              "diaries": 10,
+              "engagement_quota": 0,
+              "events": 21,
+              "feature_flags": 28,
+              "feedback_withdrawals": 0,
+              "feedbacks": 0,
+              "four_self": 0,
+              "graduation_snapshot": 0,
+              "growth_events": 0,
+              "insight_board": 0,
+              "insight_candidates": 0,
+              "loop_bundle_events": 0,
+              "loop_bundles": 0,
+              "memories": 3,
+              "object_feedbacks": 0,
+              "owner_preferences": 0,
+              "pattern_l2": 0,
+              "person_atlas": 0,
+              "preferences": 0,
+              "proactive_queue": 0,
+              "profile_state": 0,
+              "receipts": 0,
+              "relations": 0,
+              "risk_l3": 0,
+              "runs": 0,
+              "scene_state": 0,
+              "schema_migrations": 56,
+              "suppression_rules": 0,
+              "task_attempts": 0,
+              "task_events": 0,
+              "tasks": 8,
+              "threshold_snapshots": 0,
+              "timing_log": 0,
+              "tomorrow_admission_candidates": 0,
+              "tomorrow_candidate_routes": 0,
+              "tomorrow_day_state": 0,
+              "tomorrow_document_migration": 0,
+              "tomorrow_document_versions": 0,
+              "tomorrow_documents": 0,
+              "tomorrow_event_candidate_sources": 0,
+              "tomorrow_event_evidence": 0,
+              "tomorrow_events": 0,
+              "tomorrow_goals": 0,
+              "tomorrow_guardian_dispatches": 0,
+              "tomorrow_habit_checkins": 0,
+              "tomorrow_habits": 0,
+              "tomorrow_projections": 0,
+              "tomorrow_projects": 0,
+              "tomorrow_review_reports": 0,
+              "tomorrow_route_queue": 0,
+              "tomorrow_schedule_events": 4,
+              "tomorrow_source_runs": 0,
+              "widgets": 44,
+              "ws_tickets": 0
+            },
+            "sha256": "213e5bd12a0827604c4df62ca0219972610592a83d332d40c96848b700d8287d",
+            "size": 864256
+          }
+        ],
+        "fileEntries": [
+          {
+            "path": "documents/sample.md",
+            "size": 56,
+            "sha256": "791ee648ef7d35f32c31321fa8e01224712e2fc53a2ccc23e456456a7555008e"
+          },
+          {
+            "path": "extract-pending.json",
+            "size": 287,
+            "sha256": "6f1824507e54248a26b56d27d926072d227c0692c3a4a5828a765fc1cd21d682"
+          },
+          {
+            "path": "routines.json",
+            "size": 1426,
+            "sha256": "2706dbdc75e6e05db9bcaaff12782a4401d743f2103e37af6cdb32f35389bd90"
+          },
+          {
+            "path": "run-ledger.json",
+            "size": 1159,
+            "sha256": "67d65e41453fe041c7d87a05b4547079dfeadccd1e5c2a8d6bccaa1faf24a818"
+          },
+          {
+            "path": "usage.json",
+            "size": 281,
+            "sha256": "a541d989320d73f1642a460840216b60222c2d7343b6f91ebf929304be3f50dd"
+          },
+          {
+            "path": "work-artifacts.json",
+            "size": 1121,
+            "sha256": "fec246f9a544c3ed824688210cfbd1f29530f2861809ba79a5f3274e706c72ff"
+          },
+          {
+            "path": "work-models/example.json",
+            "size": 69,
+            "sha256": "88da3ccf254a041c486a24c651b0e004f23c5e7df2e32f70f1654da2b1c1134b"
+          },
+          {
+            "path": "work-notifications.json",
+            "size": 563,
+            "sha256": "77d55186fb77b9b2d6ef4d8dd14d887a6c9440279cbbb7f43a5c4ca6c6aff3c4"
+          }
+        ]
+      },
+      "productionGuard": {
+        "command": "node scripts/backup-data-20261214.mjs --source C:\\todaycap --out <temp>/refused-prod-out --json",
+        "exitCode": 2,
+        "refused": true,
+        "outCreated": false,
+        "stderr": "backup failed: 拒绝把生产数据目录 C:\\todaycap 作为 source（当前: C:\\todaycap）。本轮不跑生产；确需只读备份请显式加 --allow-production-source。"
+      },
+      "disaster": {
+        "tableCounts": {
+          "ask_log": 0,
+          "batches": 10,
+          "brief_preferences": 2,
+          "briefs": 2,
+          "capacity_log": 0,
+          "connector_accounts": 0,
+          "connector_audit": 0,
+          "connector_tokens": 0,
+          "delivery_states": 0,
+          "engagement_quota": 0,
+          "events": 21,
+          "feature_flags": 28,
+          "feedback_withdrawals": 0,
+          "feedbacks": 0,
+          "four_self": 0,
+          "graduation_snapshot": 0,
+          "growth_events": 0,
+          "insight_board": 0,
+          "insight_candidates": 0,
+          "loop_bundle_events": 0,
+          "loop_bundles": 0,
+          "memories": 3,
+          "object_feedbacks": 0,
+          "owner_preferences": 0,
+          "pattern_l2": 0,
+          "person_atlas": 0,
+          "preferences": 0,
+          "proactive_queue": 0,
+          "profile_state": 0,
+          "receipts": 0,
+          "relations": 0,
+          "risk_l3": 0,
+          "runs": 0,
+          "scene_state": 0,
+          "schema_migrations": 56,
+          "suppression_rules": 0,
+          "task_attempts": 0,
+          "task_events": 0,
+          "tasks": 0,
+          "threshold_snapshots": 0,
+          "timing_log": 0,
+          "tomorrow_admission_candidates": 0,
+          "tomorrow_candidate_routes": 0,
+          "tomorrow_day_state": 0,
+          "tomorrow_document_migration": 0,
+          "tomorrow_document_versions": 0,
+          "tomorrow_documents": 0,
+          "tomorrow_event_candidate_sources": 0,
+          "tomorrow_event_evidence": 0,
+          "tomorrow_events": 0,
+          "tomorrow_goals": 0,
+          "tomorrow_guardian_dispatches": 0,
+          "tomorrow_habit_checkins": 0,
+          "tomorrow_habits": 0,
+          "tomorrow_projections": 0,
+          "tomorrow_projects": 0,
+          "tomorrow_review_reports": 0,
+          "tomorrow_route_queue": 0,
+          "tomorrow_schedule_events": 0,
+          "tomorrow_source_runs": 0,
+          "widgets": 44,
+          "ws_tickets": 0
+        },
+        "remainingWorkFiles": [],
+        "diariesTableExists": false,
+        "actions": [
+          "deleted routines.json",
+          "deleted work-artifacts.json",
+          "deleted work-notifications.json",
+          "deleted extract-pending.json",
+          "deleted run-ledger.json",
+          "deleted usage.json",
+          "deleted documents/sample.md",
+          "deleted work-models/example.json"
+        ]
+      },
+      "restore": {
+        "target": "<temp>/restored-data",
+        "filesRestored": 9,
+        "hashMismatch": 0,
+        "nonSqliteFilesEqual": true,
+        "nonSqliteFileCount": 8,
+        "countEqual": true,
+        "healthEqual": true,
+        "workHealth": {
+          "events": 3,
+          "eventsDue": 2,
+          "routines": 3,
+          "routinesDue": 1,
+          "artifacts": 4,
+          "reminderDeliveries": 3,
+          "reminderDeliveryFailures": 1,
+          "modelErrors": 2,
+          "pendingExtraction": 2
+        },
+        "tableCounts": {
+          "ask_log": 0,
+          "batches": 10,
+          "brief_preferences": 2,
+          "briefs": 2,
+          "capacity_log": 0,
+          "connector_accounts": 0,
+          "connector_audit": 0,
+          "connector_tokens": 0,
+          "delivery_states": 0,
+          "diaries": 10,
+          "engagement_quota": 0,
+          "events": 21,
+          "feature_flags": 28,
+          "feedback_withdrawals": 0,
+          "feedbacks": 0,
+          "four_self": 0,
+          "graduation_snapshot": 0,
+          "growth_events": 0,
+          "insight_board": 0,
+          "insight_candidates": 0,
+          "loop_bundle_events": 0,
+          "loop_bundles": 0,
+          "memories": 3,
+          "object_feedbacks": 0,
+          "owner_preferences": 0,
+          "pattern_l2": 0,
+          "person_atlas": 0,
+          "preferences": 0,
+          "proactive_queue": 0,
+          "profile_state": 0,
+          "receipts": 0,
+          "relations": 0,
+          "risk_l3": 0,
+          "runs": 0,
+          "scene_state": 0,
+          "schema_migrations": 56,
+          "suppression_rules": 0,
+          "task_attempts": 0,
+          "task_events": 0,
+          "tasks": 8,
+          "threshold_snapshots": 0,
+          "timing_log": 0,
+          "tomorrow_admission_candidates": 0,
+          "tomorrow_candidate_routes": 0,
+          "tomorrow_day_state": 0,
+          "tomorrow_document_migration": 0,
+          "tomorrow_document_versions": 0,
+          "tomorrow_documents": 0,
+          "tomorrow_event_candidate_sources": 0,
+          "tomorrow_event_evidence": 0,
+          "tomorrow_events": 0,
+          "tomorrow_goals": 0,
+          "tomorrow_guardian_dispatches": 0,
+          "tomorrow_habit_checkins": 0,
+          "tomorrow_habits": 0,
+          "tomorrow_projections": 0,
+          "tomorrow_projects": 0,
+          "tomorrow_review_reports": 0,
+          "tomorrow_route_queue": 0,
+          "tomorrow_schedule_events": 4,
+          "tomorrow_source_runs": 0,
+          "widgets": 44,
+          "ws_tickets": 0
+        }
+      },
+      "verifyRestored": {
+        "command": "node scripts/backup-data-20261214.mjs --verify-restored <temp>/backup-1 --target <temp>/restored-data --json",
+        "exitCode": 0,
+        "result": {
+          "ok": true,
+          "mode": "verify-restored",
+          "backupDir": "D:\\记忆工作台\\.tmp\\ops-drill-20261214\\backup-1",
+          "targetDir": "D:\\记忆工作台\\.tmp\\ops-drill-20261214\\restored-data",
+          "filesChecked": 9,
+          "sqliteChecked": 1,
+          "rowCountTotal": 188,
+          "errors": []
+        }
+      },
+      "dbCheck": {
+        "command": "$env:STORE_DATA_DIR=<temp>/restored-data; node scripts/db-check.mjs",
+        "exitCode": 0,
+        "stdout": [
+          "{\"batches\":10,\"widgets\":44,\"briefs\":2,\"preferences\":2,\"flags\":28,\"migrations\":56,\"events\":21,\"historyWidgets\":44,\"generatedWidgets\":0,\"tasks\":8,\"diaries\":10,\"memories\":3}",
+          "PASS db-check"
+        ]
+      }
+    },
+    "result": "PASS"
+  },
+  "accounts": {
+    "drill": "open-accounts-20261214",
+    "generatedAt": "2026-12-14T12:55:40.736Z",
+    "environment": {
+      "node": "v24.14.0",
+      "platform": "win32",
+      "instance": "本地临时 HTTP 包装真实路由（/api/tomorrow/authn/login + /api/admin/users）+ 临时 authn.sqlite；仅监听 127.0.0.1:51369",
+      "usedProduction3803": false
+    },
+    "steps": {
+      "target": {
+        "base": "http://127.0.0.1:51369",
+        "loopback": true,
+        "authnDb": "<temp>/accounts-drill/authn.sqlite",
+        "note": "未调用 127.0.0.1:3803 或任何生产地址；未触碰 C:\\todaycap"
+      },
+      "firstRun": {
+        "command": "node scripts/open-accounts-20261214.mjs --base http://127.0.0.1:<ephemeral> --file <temp>/accounts.json --credentials-out <temp>/generated-credentials.json --json",
+        "exitCode": 0,
+        "stdout": {
+          "ok": true,
+          "dryRun": false,
+          "total": 3,
+          "created": 3,
+          "exists": 0,
+          "errors": 0,
+          "wouldCreate": 0,
+          "results": [
+            {
+              "username": "drill-beta-01",
+              "role": "user",
+              "status": "created",
+              "ownerId": "own-214c09f8-500b-4688-a6c7-0db2b1c8ce0f"
+            },
+            {
+              "username": "drill-beta-02",
+              "role": "user",
+              "status": "created",
+              "ownerId": "own-261743dc-11b3-4866-8304-30f63da49c2a"
+            },
+            {
+              "username": "drill-beta-03",
+              "role": "admin",
+              "status": "created",
+              "ownerId": "own-a842e06a-31c4-4bdf-b00b-97e4ef747567",
+              "displayName": "内测管理员"
+            }
+          ],
+          "base": "http://127.0.0.1:51369",
+          "credentialsFile": "D:\\记忆工作台\\.tmp\\ops-drill-20261214\\accounts-drill\\generated-credentials.json"
+        },
+        "stderr": [],
+        "passwordLeak": false,
+        "credentialsFileWritten": true,
+        "generatedCredentialCount": 1,
+        "generatedUsernames": [
+          "drill-beta-02"
+        ]
+      },
+      "secondRunIdempotent": {
+        "command": "同名单再跑一次（--credentials-out 指向新文件）",
+        "exitCode": 0,
+        "summary": {
+          "ok": true,
+          "total": 3,
+          "created": 0,
+          "exists": 3,
+          "errors": 0,
+          "statuses": [
+            [
+              "drill-beta-01",
+              "exists"
+            ],
+            [
+              "drill-beta-02",
+              "exists"
+            ],
+            [
+              "drill-beta-03",
+              "exists"
+            ]
+          ]
+        },
+        "secondCredentialsFileWritten": false
+      },
+      "newAccountsLogin": {
+        "results": [
+          {
+            "username": "drill-beta-01",
+            "ok": true,
+            "hasToken": true
+          },
+          {
+            "username": "drill-beta-02",
+            "ok": true,
+            "hasToken": true
+          },
+          {
+            "username": "drill-beta-03",
+            "ok": true,
+            "hasToken": true
+          }
+        ],
+        "allOk": true
+      },
+      "adminRole": {
+        "role": "admin",
+        "displayNameMatches": true,
+        "status": "active"
+      },
+      "accountsInTempDb": [
+        {
+          "username": "drill-admin",
+          "role": "admin",
+          "status": "active",
+          "hasDisplayName": false
+        },
+        {
+          "username": "drill-beta-01",
+          "role": "user",
+          "status": "active",
+          "hasDisplayName": false
+        },
+        {
+          "username": "drill-beta-02",
+          "role": "user",
+          "status": "active",
+          "hasDisplayName": false
+        },
+        {
+          "username": "drill-beta-03",
+          "role": "admin",
+          "status": "active",
+          "hasDisplayName": true
+        }
+      ]
+    },
+    "result": "PASS"
+  },
+  "summary": {
+    "backupAndRestore": "PASS",
+    "openAccounts": "PASS",
+    "costGate429": "PASS"
+  }
+}

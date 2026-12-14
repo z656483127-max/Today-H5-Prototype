@@ -75,7 +75,7 @@ const INTENT_PHRASE = { task: '建个提醒/待办', memory: '记进备忘', doc
 
 // 2026-12-14 工作闭环（对齐 3.0 手册 / Today）：一次性时间+事件 → Event；每天/每周/… → Routine；显式「提醒我」→ Event(reminders)。
 // 与 workTime.js（shared-contract 纯函数）共用同一套时间解析，路由可解释、不猜。
-const EVENT_VERB_RE = /(?:上课|开会|开周会|开例会|会议|吃饭|聚餐|聚会|约饭|约见|见面|拜访|看病|复诊|体检|出差|面试|培训|讲座|婚礼|生日|看电影|健身|游泳|上班|值班|家长会|接机|送机|接站|送站|考试|答辩|汇报|路演|团建|年会|活动|课程|补课|试讲|分享会|看房|搬家|入住|剪彩|出游|旅游|出行)/u;
+const EVENT_VERB_RE = /(?:上课|开会|开周会|开例会|会议|吃饭|聚餐|聚会|约饭|约见|见面|拜访|看病|复诊|体检|出差|面试|培训|讲座|婚礼|生日|看电影|健身|游泳|上班|值班|家长会|接机|送机|接站|送站|考试|答辩|汇报|路演|团建|年会|活动|课程|补课|试讲|分享会|看房|搬家|入住|剪彩|出游|旅游|出行|爬山|徒步|露营|逛街|跑步|散步|打球|看展|演出|音乐会|话剧|比赛|钓鱼|野餐|骑行|赏花|接人|送人|取报告|复查|保养|提车|探亲|相亲|约会)/u;
 // 截止/待办类动作（交报告/提交/缴费/还款…）仍是 Task，不被一次性时间规则抢走（「明天要交报告」= 到点动作）
 const TODO_DEADLINE_RE = /(?:交报告|交材料|交作业|交方案|交水电费|交费|交钱|交表|交税|交保险|交稿|交论文|提交|上交|截止|上线|完成|还钱|还款|缴费|付钱|付款|报销|转账|续费|充值|报名|预约|挂号|取快递|取件|取东西)/u;
 // 显式「建任务/加待办」命令压过一次性事件规则（「建个任务：明天开会」仍是任务）
@@ -156,13 +156,33 @@ export function routeIntent(text) {
      记一下/记住（memory）与文档产出（doc）仍优先；待办/截止类动作（交报告/提交/缴费）仍走 Task。 */
   const workSkip = SKIP_WORK_RE.test(s) || SKIP_EVENT_RE.test(s) || SKIP_EVENT_STATEMENT_RE.test(s)
     || (QUESTION_RE.test(s) && !explicitCommand(s));
-  if (!doc && !memory && !TASK_NOUN_RE.test(s) && !workSkip) {
-    const work = parseWorkTime(s, { nowMs: Date.now() });
-    if (work && work.ok && work.kind === 'routine') {
+  let work = null;
+  if (!doc && !memory && !TASK_NOUN_RE.test(s)) work = parseWorkTime(s, { nowMs: Date.now() });
+  if (!doc && !memory && !TASK_NOUN_RE.test(s) && work) {
+    // 第二轮：过去时陈述（昨天/前天/上周…）→ 不建任务/日程，确定性说明「已经过去」（疑问/回忆句除外，仍走 chat）
+    if (work.reason === 'past' && !QUESTION_RE.test(s)) {
+      return base({ intent: 'chat', target: 'chat.plain', reasonCode: 'ak7-past-time',
+        reason: '命中规则 ak7-past-time（昨天/前天/上周…已经是过去的时间 → 不新建任务/日程，直接说明已过去）' });
+    }
+    // 第二轮：不支持的周期（每两周/每N天/每小时）→ 明确回执/追问，绝不误建 Event/Task
+    if (work.reason === 'unsupported_recurrence') {
+      return base({ intent: 'routine', target: 'routines.create', reasonCode: 'ak7-routine-unsupported',
+        reason: '命中规则 ak7-routine-unsupported（' + String(work.label || '该周期') + ' 暂不支持 → 明确说明并给替代说法，不误建日程/任务）' });
+    }
+    // 第二轮：有钟点/提醒但缺日期（「9点到10点开会」「9点半提醒我」）→ 先问哪天，不猜、不落到 task
+    if (work.reason === 'no_date' && (work.hasRange || (work.hasReminderWord && work.hasClock && /(?:提醒我|叫我(?:一下|一声|起床|起来)?)/.test(s)))) {
+      const hint = work.hasRange ? '哪天、几点到几点' : '哪天';
+      return base({
+        ok: true, intent: 'chat', decision: 'ask', target: null, reasonCode: 'ak7-ask-date',
+        reason: '命中规则 ak7-ask-date（有时间/提醒但缺日期 → 先问' + hint + '，不猜、不建任务）',
+        confidence: 'high', asks: ['没说是' + hint + '——比如「明天9点到10点开会」「明天8点半提醒我」。'], formatHint: null, memoryKind: null,
+      });
+    }
+    if (!workSkip && work && work.ok && work.kind === 'routine') {
       return base({ intent: 'routine', target: 'routines.create', reasonCode: 'ak7-routine-create',
         reason: '命中规则 ak7-routine-create（每天/每周/每月 + 时间 → 建定时任务例程，不建 N 条任务）' });
     }
-    if (work && work.ok && work.kind === 'event') {
+    if (!workSkip && work && work.ok && work.kind === 'event') {
       if (work.hasReminderWord) {
         return base({ intent: 'event', target: 'events.create', reasonCode: 'ak7-event-reminder',
           reason: '命中规则 ak7-event-reminder（提醒我 + 可解析时间 → 建日程并挂提醒）' });

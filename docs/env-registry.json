@@ -2294,6 +2294,45 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_WORK_DELIVERY_INTERVAL_MS",
+      "category": "tuning",
+      "default": "30000",
+      "description": "第二轮 P0-3：loopScheduler work_delivery 作业周期（毫秒，默认 30000；<1000 回退默认）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_WORK_DELIVERY_LOOKBACK_MINUTES",
+      "category": "tuning",
+      "default": "180",
+      "description": "第二轮 P0-3：到点投递「错过补发」回看窗口（分钟，默认 180=3 小时；只补窗口内到点的提醒/例程，且每条只记一次）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_WORK_DELIVERY_TICK",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "description": "第二轮 P0-3：单独开启到点投递定时作业（=1；与 MANAGE_BYPASS=1 / ROUTINES_TICK=1 同门控）；关闭时仍可在 GET /api/tomorrow/notifications 惰性补收",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_WORK_FOLLOWUPS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "工作域追问跟进 pending（默认 <STORE_DATA_DIR>/work-followups.json；第二轮 P0-1：owner+会话级「要提前提醒吗」跟进，TTL 10 分钟；按 owner 清除）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_WORK_NOTIFICATIONS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "工作域到点投递记录（默认 <STORE_DATA_DIR>/work-notifications.json；第二轮 P0-3：reminder/routine 到点记一次，去重键 owner|kind|refId|fireAt；按 owner 清除）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_X9FEED_PATH",
       "category": "storage-path",
       "default": null,
