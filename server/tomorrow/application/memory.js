@@ -20,7 +20,16 @@ export function ownerMemory(actor) {
     const old = store.get(actor,id);
     if (!old.ok) return old;
     if (old.fact.version !== body.version) return {ok:false,object:'error',code:'conflict',message:'fact changed; reload'};
+    // R7.1 V2 live 发现：UI 的“更正/设禁忌/恢复”走 legacy PATCH（无 mode）→ 此 update→store.save 重建 fact 时
+    // 会丢掉写侧投影的 workRefs。save 后按原真实引用幂等补回（不造新引用；与 memoryTaboo.patchFact 同口径）。
+    const oldRefs = Array.isArray(old.fact.workRefs) ? old.fact.workRefs : [];
     const result = command();
+    if (result && result.ok && oldRefs.length && typeof store.addWorkRefs === 'function') {
+      for (const ref of oldRefs) {
+        if (!ref || (ref.type !== 'task' && ref.type !== 'artifact') || !ref.id) continue;
+        try { store.addWorkRefs(actor, [old.fact.factId], { type: ref.type, id: ref.id, ...(ref.basis ? { basis: ref.basis } : {}) }); } catch { /* 正文更正优先 */ }
+      }
+    }
     return result.ok ? projectWrittenFact(store,actor,result,old.fact) : result;
   }
 
