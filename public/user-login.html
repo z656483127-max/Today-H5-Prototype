@@ -1621,7 +1621,8 @@ function onLoginSuccess(result) {
     } else {
       try {
         var nextUrl = new URL(nextTarget, location.origin);
-        nextTarget = nextUrl.origin === location.origin ? nextUrl.pathname + nextUrl.search + nextUrl.hash : '/tomorrow.html';
+        /* 规范化后再验一次：/a/..//example.org 的 pathname 会变成 //example.org，直接赋值会跳外站 */
+        nextTarget = (nextUrl.origin === location.origin && nextUrl.pathname.charAt(1) !== '/' && nextUrl.pathname.charAt(1) !== '\\') ? nextUrl.pathname + nextUrl.search + nextUrl.hash : '/tomorrow.html';
       } catch (e) { nextTarget = '/tomorrow.html'; }
     }
     setTimeout(function () { location.href = nextTarget; }, 1100);

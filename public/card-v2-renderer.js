@@ -1917,6 +1917,8 @@
       try {
         var localUrl = new URL(value, window.location.href);
         if (window.location.origin && window.location.origin !== 'null' && localUrl.origin !== window.location.origin) { return ''; }
+        /* 规范化后再验一次：/a/..//example.org 的 pathname 会变成 //example.org */
+        if (localUrl.pathname.charAt(1) === '/' || localUrl.pathname.charAt(1) === '\\') { return ''; }
         return localUrl.pathname + localUrl.search + localUrl.hash;
       } catch (e) { return ''; }
     }
