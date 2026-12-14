@@ -46,7 +46,7 @@ const isLegacyGlobalApi = (pathname) => LEGACY_GLOBAL_APIS.has(pathname)
   || LEGACY_GLOBAL_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
 const SCOPED_APIS = new Set([
-  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'briefs', 'calendar', 'candidates', 'capabilities',
+  'authn', 'session', 'ask', 'atlas', 'brief-ladder', 'brief', 'briefs', 'calendar', 'candidates', 'capabilities',
   'brakes', 'capacity', 'conversations', 'extract', 'feed', 'feedback', 'four-self', 'graduation',
   'growth', 'insight-board', 'insight', 'insights', 'intent', 'layout', 'manage', 'memory', 'messages', 'nightly',
   'patterns', 'persona', 'plan', 'power-pressure', 'preferences', 'profile', 'quota',

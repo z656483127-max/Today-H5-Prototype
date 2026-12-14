@@ -4,6 +4,7 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { listEventsFor } from '@/server/tomorrow/discovery/eventReader';
 import { bundlePlan, bundleSuggest } from '@/server/tomorrow/midLoop';
+import { insightNoiseOf } from '@/server/tomorrow/insightQuality';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -12,6 +13,8 @@ export function GET(request) {
   return readForOwner(request, (actor) => {
     const events = listEventsFor(actor, { limit: 500 });
     const plan = bundlePlan({ events });
-    return { object: 'insight-bundles', bundles: plan.bundles, suggestions: bundleSuggest(plan.bundles), note: plan.note };
+    // 第七轮 V2 after S1-2：成捆同样过滤低质主题（被检索的记忆/问句/寒暄/测试题），不把测试提问捆成「发现」。
+    const bundles = (plan.bundles || []).filter((b) => insightNoiseOf([b && b.person, b && b.topic, b && b.key].filter(Boolean).join(' ')) === null);
+    return { object: 'insight-bundles', bundles, suggestions: bundleSuggest(bundles), note: plan.note };
   });
 }

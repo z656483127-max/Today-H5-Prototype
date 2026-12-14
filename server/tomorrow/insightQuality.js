@@ -9,7 +9,7 @@ export const INSIGHT_QUALITY_VERSION = 1;
 const SYSTEM_OUTCOME = /(?:我替你办成了|我替你办成|我替你办的事|我办成的事|已经?替你(?:办成|完成|生成)|(?:已|已经)?为你生成|生成了?文件|生成文件|已生成(?:文件|文档|页面)|助手(?:已|完成)|任务《[^》]*》已经完成|提醒《[^》]*》已经送达)/;
 
 // 验收/测试/元事实/开发调试/评测探针（G3/G4）。
-const META_TEST = /(?:GA\s*26|GA\s*\d+|验收|虚拟事实|开发者|后端如何调整|演示文稿|演示数据|抓取官网|不要沿用之前记录的结果|任务成功|mxgvl3pi|问一句|被检索的记忆|记忆注入|resident=\d|omitted=\d|retrieve=|只回复|一分钟后提醒|\d+\s*分钟后提醒|(?:做|跑|写|执行|通过|开始|进行|完成|搞)测试|测试(?:一下|员|数据|任务|环境|账号|内容|结果|文件|消息|用例|回归|功能|界面|通过|失败)|测试$|^测试|red[-\s]?proof|playwright|\bQA\b|\bmock\b|\bfixture\b|\bsmoke\b|\be2e\b|\bprobe\b|\bbootstrap\b|\bXVAL[A-Z0-9]+\b|\bGR\s*\d+\b)/i;
+const META_TEST = /(?:GA\s*26|GA\s*\d+|验收|虚拟事实|虚构事实|开发者|后端如何调整|演示文稿|演示数据|抓取官网|不要沿用之前记录的结果|任务成功|mxgvl3pi|问一句|被检索的记忆|记忆注入|memory-inject|memory_inject|resident=\d|omitted=\d|retrieve=|只回复|一分钟后提醒|\d+\s*分钟后提醒|(?:做|跑|写|执行|通过|开始|进行|完成|搞)测试|测试(?:一下|员|数据|任务|环境|账号|内容|结果|文件|消息|用例|回归|功能|界面|通过|失败)|测试$|^测试|red[-\s]?proof|playwright|\bQA\b|\bmock\b|\bfixture\b|\bsmoke\b|\be2e\b|\bprobe\b|\bbootstrap\b|\bXVAL[A-Z0-9]+\b|\bGR\s*\d+\b)/i;
 
 // 纯寒暄/应答/语气词（整句归一后匹配）。
 const GREETING_SET = new Set([
@@ -24,7 +24,7 @@ const QUESTION_END = /(?:[?？]|吗|嘛|么|呢|怎样|怎么样|如何|好不�
 const QUESTION_INNER = /(?:什么|哪个|哪里|哪儿|哪位|哪些|哪一步|哪天|在哪|谁|怎么|为什么|为何|是否|多少|几号|几点|几天|几次|怎样|怎么样|如何|好不好|行不行|可不可以|能不能|有没有)/;
 
 // 指令回声（「给我做一份…」「帮我把…拆成待办」）：是操作请求，不是用户主题。
-const COMMAND_ECHO = /^(?:给我|帮我|替我|麻烦你|只回复|做一份|做一个|写一份|写一个|生成(?:一|个|一份)|整理成|整理一下|列出|告诉我|查一下|搜一下|看下|看看|把.+?(?:做成|拆成|整理|生成|改成|变成))/;
+const COMMAND_ECHO = /^(?:给我|帮我|替我|麻烦你|只回复|做一份|做一个|写一份|写一个|生成(?:一|个|一份)|整理成|整理一下|列出|告诉我|查一下|搜一下|看下|看看|给任务|把.+?(?:做成|拆成|整理|生成|改成|变成))/;
 
 // 内部主题键/元主题（来自旧数据 theme/domain 字段，不是用户会说的话）。
 const INTERNAL_TOPICS = new Set(['health', 'people', 'life', 'work', 'self', 'finance', 'study', 'family', 'social', 'other', 'unknown', 'general', 'default', 'misc', '未归类', '其他', 'other_topics']);

@@ -208,6 +208,17 @@
       bt.setAttribute("data-as-of", snap.asOf || "");
       bt.setAttribute("data-version", snap.dataVersion || "");
     }
+    // 第七轮 V1 after S1-1：hero 也以同一实时快照 counts 为准（不再用本地旧批次/持久化卡片数，避免 23 vs 1）。
+    var heroLede = $("#heroLede");
+    if(heroLede && snap.counts){
+      var c = snap.counts;
+      var firstTitle = c.firstCard && c.firstCard.title ? String(c.firstCard.title) : "";
+      if(Number(c.cards) > 0){
+        heroLede.innerHTML = '今天有 <span class="n">' + Number(c.cards) + ' 张卡片</span>需要你知道' + (firstTitle ? '，最上面是「' + esc(firstTitle) + '」' : '') + '，压下的在下面留痕。';
+      } else {
+        heroLede.textContent = "今天还没有卡片要给你，有新的我会放在这里。";
+      }
+    }
     var host = $("#brief3Host");
     if(host){
       host.innerHTML = "";

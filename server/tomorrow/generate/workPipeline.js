@@ -751,6 +751,8 @@ export function listOwnerArtifacts(actor, { projectId = null, taskId = null, lim
   if (!r.ok) return { ok: false, status: 503, code: r.code || 'artifact.storage_error', message: r.message || '产物登记表读不了' };
   return { ok: true, object: 'list', items: r.items.map((e) => ({
     hash: e.hash, kind: e.kind, template: e.template, title: e.title,
+    // 第七轮 T7：列表/详情保留真实生成来源（chat.document/chat.visual 等），只增字段、不泄露正文。
+    origin: e.origin || null,
     filename: e.filename, downloadUrl: e.downloadUrl, previewUrl: e.previewUrl,
     ...(e.docId ? { docId: e.docId, docVersion: e.docVersion } : {}),
     projectId: e.projectId || null, taskId: e.taskId || null, conversationId: e.conversationId || null,

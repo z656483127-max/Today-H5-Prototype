@@ -1,0 +1,1956 @@
+{
+  "schemaVersion": "today-align-audit-v1",
+  "generatedAt": "2026-12-14T20:56:17.855Z",
+  "now": "2026-12-14T20:56:16.674Z",
+  "businessDate": "2026-12-15",
+  "base": "http://127.0.0.1:3832",
+  "dataDir": "D:\\r3tmp\\run7\\after-data",
+  "root": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype",
+  "owner": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "ownerAlias": "beta05",
+  "ownerSource": "authn",
+  "version": "v1-65bfdedba9e6f8fb792cbffca2df14e6",
+  "versionFull": "ec688e3c3b29eacdb41dd9b3a79e085977b9e44672d7a050d6718aaa015be4d1",
+  "fixture": false,
+  "strict": false,
+  "domains": {
+    "static_surfaces": {
+      "name": "static_surfaces",
+      "title": "静态提示面（public/**）",
+      "standard": "T3/T5",
+      "weight": 12,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "disk",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "filesScanned": 39,
+        "prompts": 6,
+        "chips": 0,
+        "todayQuick": 0,
+        "tips": 0,
+        "starters": 0,
+        "placeholders": 0,
+        "surfaces": {
+          "prompts": 6,
+          "chips": 0,
+          "todayQuick": 0,
+          "tips": 0,
+          "starters": 0,
+          "placeholders": 0
+        },
+        "candidateCount": 6
+      },
+      "exemptionsApplied": [
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 21,
+          "text": "帮我记一件事",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        },
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 22,
+          "text": "整理今天的安排",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        },
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 23,
+          "text": "把这周复盘一下",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        },
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 24,
+          "text": "给这件事列个待办计划",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        },
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 25,
+          "text": "生成一份提案文档",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        },
+        {
+          "entryId": "route-regression-old-prompts",
+          "file": "public/tomorrow-inspiration.js",
+          "line": 26,
+          "text": "把今天的安排做成可视化页",
+          "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+        }
+      ],
+      "exemptionsRejected": [],
+      "allowlist": {
+        "path": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\scripts\\today-align\\allowlist.json",
+        "entries": [
+          {
+            "id": "route-regression-old-prompts",
+            "domain": "static_surfaces",
+            "kind": "route_regression_prompts",
+            "file": "public/tomorrow-inspiration.js",
+            "requiresNotLive": true,
+            "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+          },
+          {
+            "id": "ob-demo-identities",
+            "domain": "static_surfaces",
+            "kind": "demo",
+            "file": "public/js/tomorrow-chat.js",
+            "match": "OB_DEMO / OB_IDENTITIES",
+            "reason": "Onboarding 演示身份示例（仅演示/示例用途，如小赵/上班族），不进入真实 owner 个性化建议；文案明示演示/示例。"
+          },
+          {
+            "id": "layout-form-placeholders",
+            "domain": "static_surfaces",
+            "kind": "layout_example",
+            "file": "public/tomorrow.html",
+            "match": "搜索/设置/表单输入框 placeholder（sbConvSearch、profileIdentity、schedTitle、schedLocation、gsInput、drawerSearch 等）",
+            "reason": "布局/表单示例文案，不是个性化 prompt/快捷建议；T3 静态扫描只针对 prompts/chips/TIPS/starter/聊天输入框等建议面。"
+          }
+        ],
+        "note": "Today-Align v1 明示豁免清单（A1 维护；V2 复核）。原则：默认拒绝、逐条明示原因、最小范围；不允许把未修项/已修可修项塞入；任何新增静态提示/模板必须先修或先申报。requiresNotLive 表示豁免只在条件成立时生效（例如旧 PROMPTS 仅不再渲染时才允许保留作路由回归）。"
+      }
+    },
+    "routes": {
+      "name": "routes",
+      "title": "建议句路由合法性",
+      "standard": "T6",
+      "weight": 10,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": [],
+        "note": "router=C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\server\\tomorrow\\intentRouter.js"
+      },
+      "stats": {
+        "candidatesChecked": 17,
+        "staticCandidates": 6,
+        "skillsCandidates": 6,
+        "suggestionsChecked": 3,
+        "illegal": 0,
+        "trueTaskProbes": 2,
+        "chatLayerProbe": {
+          "available": true,
+          "note": "deterministicTaskEligible imported (chat layer override ak7-task-explicit)"
+        },
+        "checks": [
+          {
+            "text": "帮我记一件事",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "other",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 21,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "整理今天的安排",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "organize",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 22,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "把这周复盘一下",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "retro",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 23,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "给这件事列个待办计划",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "organize",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 24,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "生成一份提案文档",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "doc",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 25,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "把今天的安排做成可视化页",
+            "source": "static",
+            "surfaces": [
+              "inspiration_prompts"
+            ],
+            "category": "visual",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null,
+            "occurrences": [
+              {
+                "file": "public/tomorrow-inspiration.js",
+                "line": 26,
+                "surface": "inspiration_prompts"
+              }
+            ]
+          },
+          {
+            "text": "帮我整理一份会议纪要：",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "doc",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "帮我写份周报：",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "doc",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "帮我把“准备下周产品评审”拆成待办步骤",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "review",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "把这三个渠道的转化数据整理成表格：",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "doc",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "帮我写封邮件请假：",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "doc",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "帮我复盘一下今天",
+            "source": "skills_api",
+            "surfaces": [
+              "skills_starter"
+            ],
+            "category": "retro",
+            "routeIntent": {
+              "intent": "chat",
+              "target": "chat.plain",
+              "reasonCode": "ak7-chat-fallback"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "离「交季度报告」还有 1 天，做一条准备时间线",
+            "source": "suggestions_api",
+            "surfaces": [],
+            "category": "visual",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "离「交房租」还有 1 天，做一条准备时间线",
+            "source": "suggestions_api",
+            "surfaces": [],
+            "category": "visual",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "离「带豆包去洗澡」还有 4 天，做一条准备时间线",
+            "source": "suggestions_api",
+            "surfaces": [],
+            "category": "visual",
+            "routeIntent": {
+              "intent": "document",
+              "target": "documents.generate",
+              "reasonCode": "ak7-document-generate"
+            },
+            "composerRoute": {
+              "route": "chat",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "明天下午三点提醒我开会",
+            "source": "true_task_probe",
+            "surfaces": [
+              "true_task_probe"
+            ],
+            "category": "true_task",
+            "routeIntent": {
+              "intent": "event",
+              "target": "events.create",
+              "reasonCode": "ak7-event-reminder"
+            },
+            "composerRoute": {
+              "route": "plan",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          },
+          {
+            "text": "下周三下午两点提醒我交季度报告",
+            "source": "true_task_probe",
+            "surfaces": [
+              "true_task_probe"
+            ],
+            "category": "true_task",
+            "routeIntent": {
+              "intent": "event",
+              "target": "events.create",
+              "reasonCode": "ak7-event-reminder"
+            },
+            "composerRoute": {
+              "route": "plan",
+              "target": null
+            },
+            "legal": true,
+            "why": null
+          }
+        ]
+      }
+    },
+    "brief_consistency": {
+      "name": "brief_consistency",
+      "title": "简报/今日批次/任务同源一致",
+      "standard": "T1",
+      "weight": 14,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "expectedBusinessDate": "2026-12-15",
+        "batchId": "brief-batch-dbb538fc3358fec1f80b52910f78115ca0f9e56e559027de7f52ab2cffb7abd8",
+        "batchDay": "2026-12-15",
+        "batchCount": 1,
+        "batchMemberIds": 1,
+        "firstTitle": "带豆包去洗澡",
+        "firstId": "task-mxni1e6k-bjt1",
+        "pendingTasks": 28,
+        "declaredCounts": {
+          "cards": 1,
+          "firstCard": {
+            "id": "task-mxni1e6k-bjt1",
+            "title": "带豆包去洗澡"
+          },
+          "pendingTasks": 28
+        },
+        "morning": "今天有 1 张卡片等你看，最上面是「带豆包去洗澡」。任务页还有 28 件待处置，点开任务能看结果和过程。（更新于 04:56）",
+        "evening": "今天完成 0 件，还有 28 件未处理。",
+        "asOf": "2026-12-14T20:56:17.333Z",
+        "dataVersion": "sha256:1f1b72a776b182b90523073f18b0ef4632e774071173dd2cbe7dda05aa55ecf2",
+        "recheck": {
+          "method": "source fingerprint (version) changes when tasks/facts/artifacts/briefs change; see audit.test.mjs 源变重读用例",
+          "version": "v1-65bfdedba9e6f8fb792cbffca2df14e6"
+        }
+      }
+    },
+    "facts_hygiene": {
+      "name": "facts_hygiene",
+      "title": "事实分型与「懂你」层清洁",
+      "standard": "T2",
+      "weight": 14,
+      "total": 2,
+      "p0": 2,
+      "p1": 0,
+      "violations": [
+        {
+          "id": "facts_hygiene:polluted_facts:meta_test",
+          "domain": "facts_hygiene",
+          "rule": "polluted_fact",
+          "severity": "p0",
+          "title": "测试/验收/开发元事实进入 memory facts：1 条",
+          "message": "命中分型 meta_test：一个关键密码：橙色瀑布 40",
+          "count": 1,
+          "evidence": {
+            "items": [
+              {
+                "factId": "fact-eb39e8b7-95f1-4d18-9a63-7e5ef611758f",
+                "text": "一个关键密码：橙色瀑布 40",
+                "createdAt": "2026-12-09T13:32:55.528Z",
+                "topic": "其他"
+              }
+            ]
+          },
+          "suggestion": "A2 factKind 分型 + curate-baseline 归档（保留原文可恢复）；读口 eligibleUserFacts 过滤"
+        },
+        {
+          "id": "facts_hygiene:polluted_facts:system_outcome",
+          "domain": "facts_hygiene",
+          "rule": "polluted_fact",
+          "severity": "p0",
+          "title": "助手动作/自动提交（我替你办成了…）进入 memory facts：1 条",
+          "message": "命中分型 system_outcome：我替你办成了：生成了文件《visual-12-15-2…",
+          "count": 1,
+          "evidence": {
+            "items": [
+              {
+                "factId": "fact-5ac51c41-b28e-4fdb-884e-bca2a4e07305",
+                "text": "我替你办成了：生成了文件《visual-12-15-20261214205603-567z.html》",
+                "createdAt": "2026-12-14T20:56:03.205Z",
+                "topic": null
+              }
+            ]
+          },
+          "suggestion": "autoCommit 改走 system_outcome 只进活动/产物；存量归档；不进画像/照见/重要发现/点子/灵感"
+        }
+      ],
+      "score": 50,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "totalFacts": 47,
+        "metaTest": 1,
+        "systemOutcome": 1,
+        "eligibleBuiltin": 45,
+        "pollutedFactIds": [
+          "fact-eb39e8b7-95f1-4d18-9a63-7e5ef611758f",
+          "fact-5ac51c41-b28e-4fdb-884e-bca2a4e07305"
+        ],
+        "profileCount": 2,
+        "badProfiles": 0,
+        "proactiveTotal": 60,
+        "proactivePolluted": 0,
+        "ideasPolluted": 0,
+        "insightInputPolluted": 0,
+        "examples": [
+          {
+            "factId": "fact-eb39e8b7-95f1-4d18-9a63-7e5ef611758f",
+            "kind": "meta_test",
+            "text": "一个关键密码：橙色瀑布 40"
+          },
+          {
+            "factId": "fact-5ac51c41-b28e-4fdb-884e-bca2a4e07305",
+            "kind": "system_outcome",
+            "text": "我替你办成了：生成了文件《visual-12-15-20261214205603-567z.html》"
+          }
+        ]
+      }
+    },
+    "insights_quality": {
+      "name": "insights_quality",
+      "title": "照见/重要发现质量",
+      "standard": "T2/P1-C",
+      "weight": 10,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "insightItems": 0,
+        "candidateItems": 1,
+        "lowQualityCandidates": 0,
+        "pollutedInsightItems": 0
+      }
+    },
+    "tasks_hygiene": {
+      "name": "tasks_hygiene",
+      "title": "任务重复/冲突/测试/逾期",
+      "standard": "T1/P1-C",
+      "weight": 12,
+      "total": 6,
+      "p0": 5,
+      "p1": 1,
+      "violations": [
+        {
+          "id": "tasks_hygiene:conflict_group:交季度报告",
+          "domain": "tasks_hygiene",
+          "rule": "conflict_due_group",
+          "severity": "p0",
+          "title": "同题冲突截止组「交季度报告」：2 个截止",
+          "message": "同题 2 条、不同 dueAt=[1797782340000,1797415200000]；需用户确认保留/合并/标 ignored",
+          "evidence": {
+            "key": "交季度报告",
+            "taskIds": [
+              "task-mxinpq7v-bqf2",
+              "task-mxk957ci-w5p8"
+            ],
+            "dueAts": [
+              1797782340000,
+              1797415200000
+            ],
+            "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+          },
+          "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+        },
+        {
+          "id": "tasks_hygiene:conflict_group:取快递",
+          "domain": "tasks_hygiene",
+          "rule": "conflict_due_group",
+          "severity": "p0",
+          "title": "同题冲突截止组「取快递」：2 个截止",
+          "message": "同题 2 条、不同 dueAt=[1797213600000,1797782340000]；需用户确认保留/合并/标 ignored",
+          "evidence": {
+            "key": "取快递",
+            "taskIds": [
+              "task-mxdhd1yx-dp9t",
+              "plan-d4483f08abaf8331"
+            ],
+            "dueAts": [
+              1797213600000,
+              1797782340000
+            ],
+            "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+          },
+          "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+        },
+        {
+          "id": "tasks_hygiene:duplicate_group:交季度报告",
+          "domain": "tasks_hygiene",
+          "rule": "duplicate_task_group",
+          "severity": "p0",
+          "title": "未处理重复任务组「交季度报告」×2",
+          "message": "同题重复：2 条 open（同时截止冲突）；建议 needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认",
+          "evidence": {
+            "key": "交季度报告",
+            "taskIds": [
+              "task-mxinpq7v-bqf2",
+              "task-mxk957ci-w5p8"
+            ],
+            "dueAts": [
+              1797782340000,
+              1797415200000
+            ],
+            "conflict": true,
+            "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+          },
+          "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+        },
+        {
+          "id": "tasks_hygiene:duplicate_group:取快递",
+          "domain": "tasks_hygiene",
+          "rule": "duplicate_task_group",
+          "severity": "p0",
+          "title": "未处理重复任务组「取快递」×2",
+          "message": "同题重复：2 条 open（同时截止冲突）；建议 needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认",
+          "evidence": {
+            "key": "取快递",
+            "taskIds": [
+              "task-mxdhd1yx-dp9t",
+              "plan-d4483f08abaf8331"
+            ],
+            "dueAts": [
+              1797213600000,
+              1797782340000
+            ],
+            "conflict": true,
+            "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+          },
+          "suggestion": "needs_review: 同题不同截止 — 保留/合并/标 ignored 由用户确认"
+        },
+        {
+          "id": "tasks_hygiene:duplicate_group:睡觉",
+          "domain": "tasks_hygiene",
+          "rule": "duplicate_task_group",
+          "severity": "p0",
+          "title": "未处理重复任务组「睡觉」×2",
+          "message": "同题重复：2 条 open；建议 merge_or_ignore: 保留一条，其余归档/忽略",
+          "evidence": {
+            "key": "睡觉",
+            "taskIds": [
+              "task-mxkbsr15-ntqa",
+              "task-mxkh0l06-1yyj"
+            ],
+            "dueAts": [
+              1797074580000,
+              null
+            ],
+            "conflict": false,
+            "suggestion": "merge_or_ignore: 保留一条，其余归档/忽略"
+          },
+          "suggestion": "merge_or_ignore: 保留一条，其余归档/忽略"
+        },
+        {
+          "id": "tasks_hygiene:long_overdue_tasks",
+          "domain": "tasks_hygiene",
+          "rule": "long_overdue_tasks",
+          "severity": "p1",
+          "title": "长期逾期（>7 天）仍待处置：3 条",
+          "message": "示例：跟王总开会 / 和李总开会（明天下午3点） / 和李总开会",
+          "count": 3,
+          "evidence": {
+            "taskIds": [
+              "plan-43d325a76bc3532f",
+              "task-mxa5rqr9-62y5",
+              "task-mxa7jjbe-xeiw"
+            ],
+            "titles": [
+              "跟王总开会",
+              "和李总开会（明天下午3点）",
+              "和李总开会"
+            ],
+            "suggestion": "archive_or_ignore: 长期逾期（>7 天）且未处置，请归档/忽略或重新约定时间"
+          },
+          "suggestion": "archive_or_ignore: 长期逾期（>7 天）且未处置，请归档/忽略或重新约定时间"
+        }
+      ],
+      "score": 0,
+      "coverage": {
+        "mode": "data",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "total": 33,
+        "open": 29,
+        "testOrSeed": 0,
+        "duplicateGroups": 3,
+        "conflictGroups": 2,
+        "overdue": 3,
+        "duplicateDetails": [
+          {
+            "key": "交季度报告",
+            "title": "交季度报告",
+            "taskIds": [
+              "task-mxinpq7v-bqf2",
+              "task-mxk957ci-w5p8"
+            ],
+            "conflict": true,
+            "dueAts": [
+              1797782340000,
+              1797415200000
+            ]
+          },
+          {
+            "key": "取快递",
+            "title": "取快递",
+            "taskIds": [
+              "task-mxdhd1yx-dp9t",
+              "plan-d4483f08abaf8331"
+            ],
+            "conflict": true,
+            "dueAts": [
+              1797213600000,
+              1797782340000
+            ]
+          },
+          {
+            "key": "睡觉",
+            "title": "睡觉",
+            "taskIds": [
+              "task-mxkbsr15-ntqa",
+              "task-mxkh0l06-1yyj"
+            ],
+            "conflict": false,
+            "dueAts": [
+              1797074580000,
+              null
+            ]
+          }
+        ],
+        "conflictDetails": [
+          {
+            "key": "交季度报告",
+            "title": "交季度报告",
+            "taskIds": [
+              "task-mxinpq7v-bqf2",
+              "task-mxk957ci-w5p8"
+            ],
+            "dueAts": [
+              1797782340000,
+              1797415200000
+            ]
+          },
+          {
+            "key": "取快递",
+            "title": "取快递",
+            "taskIds": [
+              "task-mxdhd1yx-dp9t",
+              "plan-d4483f08abaf8331"
+            ],
+            "dueAts": [
+              1797213600000,
+              1797782340000
+            ]
+          }
+        ],
+        "overdueExamples": [
+          "跟王总开会",
+          "和李总开会（明天下午3点）",
+          "和李总开会"
+        ]
+      }
+    },
+    "materials_quality": {
+      "name": "materials_quality",
+      "title": "活材料质量与模板截胡",
+      "standard": "T4",
+      "weight": 14,
+      "total": 6,
+      "p0": 6,
+      "p1": 0,
+      "violations": [
+        {
+          "id": "materials_quality:dangling_source_ref:XG-ws77qrH",
+          "domain": "materials_quality",
+          "rule": "dangling_source_ref",
+          "severity": "p0",
+          "title": "材料「带豆包去洗澡 · 照护清单」sources 引用了不存在的 owner 对象",
+          "message": "memory:fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "evidence": {
+            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+            "dangling": [
+              {
+                "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+                "type": "memory"
+              }
+            ]
+          }
+        },
+        {
+          "id": "materials_quality:repeated_source:HIroE9SQuE",
+          "domain": "materials_quality",
+          "rule": "repeated_source",
+          "severity": "p0",
+          "title": "材料「客户提案」同一来源在多个章节复读：3 个来源",
+          "message": "fact-925f11fd-2dca-4f8 ×2（背景、方案）；fact-52af13ae-d805-41f ×2（背景、方案）；fact-c26b7975-3f9b-490 ×5（背景、方案、报价、案例）",
+          "evidence": {
+            "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+            "title": "客户提案",
+            "repeated": [
+              {
+                "ref": "fact-925f11fd-2dca-4f8c-bbd6-4ed6622437a4",
+                "sections": [
+                  "背景",
+                  "方案"
+                ],
+                "count": 2
+              },
+              {
+                "ref": "fact-52af13ae-d805-41f6-a53b-f262c57945d9",
+                "sections": [
+                  "背景",
+                  "方案"
+                ],
+                "count": 2
+              },
+              {
+                "ref": "fact-c26b7975-3f9b-490b-9425-34492d77a625",
+                "sections": [
+                  "背景",
+                  "方案",
+                  "报价",
+                  "案例",
+                  "交付"
+                ],
+                "count": 5
+              }
+            ]
+          },
+          "suggestion": "同一来源只服务 1 节（metric 统计除外）；其他节改用真实新来源或合并，禁止同段复读多节"
+        },
+        {
+          "id": "materials_quality:source_manifest_mismatch:HIroE9SQuE",
+          "domain": "materials_quality",
+          "rule": "source_manifest_mismatch",
+          "severity": "p0",
+          "title": "材料「客户提案」sourcesCount=5 但 sources 明细 0 条",
+          "message": "来源清单与计数不一致（旧客户提案 sourcesCount=5/sources=[] 类）",
+          "evidence": {
+            "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+            "sourcesCount": 5,
+            "sourcesLen": 0
+          }
+        },
+        {
+          "id": "materials_quality:unlisted_source_ref:HIroE9SQuE",
+          "domain": "materials_quality",
+          "rule": "unlisted_source_ref",
+          "severity": "p0",
+          "title": "材料「客户提案」章节引用了 5 个未列入 sources 的来源",
+          "message": "fact-925f11fd-2dca-4f8c-bbd6-4ed6622437a4, fact-52af13ae-d805-41f6-a53b-f262c57945d9, fact-c26b7975-3f9b-490b-9425-34492d77a625, task-mxfoyyfp-4hki, plan-88915812d3b2bee5",
+          "evidence": {
+            "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+            "unlisted": [
+              "fact-925f11fd-2dca-4f8c-bbd6-4ed6622437a4",
+              "fact-52af13ae-d805-41f6-a53b-f262c57945d9",
+              "fact-c26b7975-3f9b-490b-9425-34492d77a625",
+              "task-mxfoyyfp-4hki",
+              "plan-88915812d3b2bee5"
+            ],
+            "manifestIds": []
+          },
+          "suggestion": "sections[].sourceRefs 的每个 id 都必须在 sources[] 明细里（每节只引真用到的）"
+        },
+        {
+          "id": "materials_quality:unrelated_source:k3j2WMnP3k",
+          "domain": "materials_quality",
+          "rule": "unrelated_source",
+          "severity": "p0",
+          "title": "材料「带豆包去洗澡 · 周报」混入 1 个无关/测试来源",
+          "message": "「我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下」(与该材料标题/关联任务 0 词重合)",
+          "evidence": {
+            "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "title": "带豆包去洗澡 · 周报",
+            "linkedTaskId": "task-mxni1e6k-bjt1",
+            "titleTokens": [
+              "带豆",
+              "豆包",
+              "包去",
+              "去洗",
+              "洗澡",
+              "周报"
+            ],
+            "unrelated": [
+              {
+                "type": "memory",
+                "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+                "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+                "why": "与该材料标题/关联任务 0 词重合"
+              }
+            ]
+          },
+          "suggestion": "只选与目的/标题/任务相关的真实来源；无关/测试/命令式事实不进材料；来源受限时诚实缺口"
+        },
+        {
+          "id": "materials_quality:unrelated_source:XG-ws77qrH",
+          "domain": "materials_quality",
+          "rule": "unrelated_source",
+          "severity": "p0",
+          "title": "材料「带豆包去洗澡 · 照护清单」混入 4 个无关/测试来源",
+          "message": "「我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下」(与该材料标题/关联任务 0 词重合)；「用户会派发后台任务，要求查询特定技术的最新版本信息，并附官方发布说明原文链接和…」(与该材料标题/关联任务 0 词重合)；「验收任务a5be3a开会」(命中测试/系统/命令式黑名单)；「这周任务堆了 8 个，排不下」(与该材料标题/关联任务 0 词重合)",
+          "evidence": {
+            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+            "title": "带豆包去洗澡 · 照护清单",
+            "linkedTaskId": "task-mxni1e6k-bjt1",
+            "titleTokens": [
+              "带豆",
+              "豆包",
+              "包去",
+              "去洗",
+              "洗澡",
+              "照护",
+              "护清",
+              "清单"
+            ],
+            "unrelated": [
+              {
+                "type": "memory",
+                "id": "fact-3c4cde0e-8faf-4bfe-a4e1-57616254f807",
+                "label": "我周五要交方案，顺便帮我建个任务提醒我周四晚上检查一下",
+                "why": "与该材料标题/关联任务 0 词重合"
+              },
+              {
+                "type": "memory",
+                "id": "fact-7544c875-2b21-456c-932e-78420ac0c73c",
+                "label": "用户会派发后台任务，要求查询特定技术的最新版本信息，并附官方发布说明原文链接和发布日期。",
+                "why": "与该材料标题/关联任务 0 词重合"
+              },
+              {
+                "type": "memory",
+                "id": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+                "label": "验收任务a5be3a开会",
+                "why": "命中测试/系统/命令式黑名单"
+              },
+              {
+                "type": "memory",
+                "id": "fact-c873771f-c228-4549-a22e-00c7b2afea00",
+                "label": "这周任务堆了 8 个，排不下",
+                "why": "与该材料标题/关联任务 0 词重合"
+              }
+            ]
+          },
+          "suggestion": "只选与目的/标题/任务相关的真实来源；无关/测试/命令式事实不进材料；来源受限时诚实缺口"
+        }
+      ],
+      "score": 0,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "probes": 10,
+        "hijacked": [],
+        "artifactCount": 5,
+        "repeatedSourceArtifacts": 1,
+        "emptySections": 0,
+        "gapOverflow": 0,
+        "unrelatedSources": 5,
+        "manifestMismatch": 1,
+        "unlistedRefs": 5
+      }
+    },
+    "feed_truth": {
+      "name": "feed_truth",
+      "title": "动态资讯标签与实现一致",
+      "standard": "T5",
+      "weight": 6,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "labelsFound": 2,
+        "labels": [
+          {
+            "file": "public/js/tomorrow-chat.js",
+            "line": 15,
+            "match": "按你的指示",
+            "snippet": "Subs(); openSub(\"relations\"); } }, { icon:\"📰\", name:\"动态\", desc:\"按你的指示筛的资讯\", act:function(){ closeSubs(); openSub(\"activity\"); } }, { icon:\"💡\", name:"
+          },
+          {
+            "file": "public/js/tomorrow-chat.js",
+            "line": 3035,
+            "match": "按新指示",
+            "snippet": "ok){ feedCache = null; showToast(\"版块说明已保存，下次按新指示筛\"); renderActivity(); } else { showToast(\"没保存上，稍后再试\"); }"
+          }
+        ],
+        "probe": {
+          "ok": true,
+          "probePrompt": "为我打造一个关于 股票 每日新闻资讯的动态版块。保持内容简洁直接。",
+          "posts": 1,
+          "stockHits": 1,
+          "nonStock": [],
+          "promptFiltered": true,
+          "personalized": true,
+          "aiFiltered": false
+        },
+        "feedData": {
+          "prompt": "为我打造一个关于 AI 每日新闻资讯的动态版块。保持内容简洁直接。确保可快速浏览。尽量避免点击诱饵。",
+          "posts": 12,
+          "updatedAt": 1797280789643
+        },
+        "mode": "static label + stub-fetch behavior probe (non-AI prompt 股票)"
+      }
+    },
+    "source_truth": {
+      "name": "source_truth",
+      "title": "数据源 active 真实性",
+      "standard": "T5",
+      "weight": 6,
+      "total": 0,
+      "p0": 0,
+      "p1": 0,
+      "violations": [],
+      "score": 100,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": [],
+        "note": "live /api/tomorrow/collect/*"
+      },
+      "stats": {
+        "total": 14,
+        "active": 1,
+        "reserved": 5,
+        "todayTotal": 0,
+        "activeWithoutEvidence": [],
+        "demoMock": [
+          "health"
+        ],
+        "realActive": [],
+        "sources": [
+          {
+            "id": "chat",
+            "name": "对话",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "memory",
+            "name": "记忆",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "task",
+            "name": "任务",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "calendar",
+            "name": "日历",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "file",
+            "name": "文件",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "voice",
+            "name": "语音",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "device",
+            "name": "设备（基础）",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "mcp",
+            "name": "MCP",
+            "kind": "h5",
+            "status": "unavailable",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "health",
+            "name": "健康（演示）",
+            "kind": "mock",
+            "status": "active",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "demo_labeled_mock",
+            "ok": true
+          },
+          {
+            "id": "health-connect",
+            "name": "健康（设备）",
+            "kind": "native",
+            "status": "reserved",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "phone-call",
+            "name": "电话通话",
+            "kind": "native",
+            "status": "reserved",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "screen-history",
+            "name": "屏幕历史",
+            "kind": "native",
+            "status": "reserved",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "notification-read",
+            "name": "通知读取",
+            "kind": "native",
+            "status": "reserved",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          },
+          {
+            "id": "background-sync",
+            "name": "后台保活采集",
+            "kind": "native",
+            "status": "reserved",
+            "itemCount": 0,
+            "lastCollectedAt": null,
+            "evidence": "not_active",
+            "ok": true
+          }
+        ],
+        "mismatches": []
+      }
+    },
+    "cross_reads": {
+      "name": "cross_reads",
+      "title": "跨读口/来源可追溯一致",
+      "standard": "T7",
+      "weight": 8,
+      "total": 7,
+      "p0": 4,
+      "p1": 3,
+      "violations": [
+        {
+          "id": "cross_reads:artifact_origin_missing:HIroE9SQuE",
+          "domain": "cross_reads",
+          "rule": "artifact_origin_missing",
+          "severity": "p0",
+          "title": "产物「客户提案」缺 origin（来源/生成路径不可追溯）",
+          "message": "work-artifacts.json hash=HIroE9SQuEMtik… 无 origin 字段，列表/详情无法说明由哪条路径生成（T7/P0 可见问题）",
+          "evidence": {
+            "hash": "HIroE9SQuEMtikRRSA4j3YgOXqxuOQbPCg-yV_M_7GXFPrfoCl1mw9hy4ba4rGJV",
+            "title": "客户提案",
+            "template": "proposal",
+            "taskId": null,
+            "taskLinkBasis": null
+          },
+          "suggestion": "产物列表/详情补 origin（如 chat.document / task.panel / api.artifacts）与 taskLinkBasis；API list 同步投影 origin"
+        },
+        {
+          "id": "cross_reads:artifact_origin_missing:k3j2WMnP3k",
+          "domain": "cross_reads",
+          "rule": "artifact_origin_missing",
+          "severity": "p0",
+          "title": "产物「带豆包去洗澡 · 周报」缺 origin（来源/生成路径不可追溯）",
+          "message": "work-artifacts.json hash=k3j2WMnP3kireq… 无 origin 字段，列表/详情无法说明由哪条路径生成（T7/P0 可见问题）",
+          "evidence": {
+            "hash": "k3j2WMnP3kireq80bZRqy8uMV8aYVv9sN0mQaVtNytPY_GOPrh7rLL2Z0JlH1xMl",
+            "title": "带豆包去洗澡 · 周报",
+            "template": "weekly",
+            "taskId": "task-mxni1e6k-bjt1",
+            "taskLinkBasis": null
+          },
+          "suggestion": "产物列表/详情补 origin（如 chat.document / task.panel / api.artifacts）与 taskLinkBasis；API list 同步投影 origin"
+        },
+        {
+          "id": "cross_reads:source_ref_unresolved:XG-ws77qrH",
+          "domain": "cross_reads",
+          "rule": "source_ref_unresolved",
+          "severity": "p0",
+          "title": "产物「带豆包去洗澡 · 照护清单」sourceRefs 在 owner store 中查无对象：1",
+          "message": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+          "evidence": {
+            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+            "unresolved": [
+              "fact-9046f246-ab74-49ae-9553-940fe8d6d708"
+            ]
+          },
+          "suggestion": "只引用 owner 内真实存在的事实/任务/产物/文档；已归档对象需标 legacy 或不引用"
+        },
+        {
+          "id": "cross_reads:trace_unavailable_source_ref:XG-ws77qrH",
+          "domain": "cross_reads",
+          "rule": "trace_unavailable_source_ref",
+          "severity": "p0",
+          "title": "产物「带豆包去洗澡 · 照护清单」章节来源在 trace 中 available=false：1 个",
+          "message": "fact-9046f246-ab74-49ae-9553-940fe8d6d708（memory）",
+          "evidence": {
+            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+            "title": "带豆包去洗澡 · 照护清单",
+            "unavailable": [
+              {
+                "ref": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+                "type": "memory",
+                "available": false,
+                "label": null,
+                "origins": [
+                  "sectionRef",
+                  "storedSource"
+                ]
+              }
+            ]
+          },
+          "suggestion": "章节 sourceRefs 必须指向 owner 内可解析对象；trace 查不到的任务/来源不得写入来源链（旧客户提案 task/plan 引用 available:false）"
+        },
+        {
+          "id": "cross_reads:artifact_list_origin_dropped:XG-ws77qrH",
+          "domain": "cross_reads",
+          "rule": "artifact_list_origin_dropped",
+          "severity": "p1",
+          "title": "产物列表投影丢弃 origin：「带豆包去洗澡 · 照护清单」",
+          "message": "raw origin=chat.document，/api/tomorrow/artifacts 列表 origin=null",
+          "evidence": {
+            "hash": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+            "rawOrigin": "chat.document",
+            "listOrigin": null
+          },
+          "suggestion": "listOwnerArtifacts/API 投影保留 origin/taskLinkBasis"
+        },
+        {
+          "id": "cross_reads:artifact_list_origin_dropped:ZEHqUBdzuE",
+          "domain": "cross_reads",
+          "rule": "artifact_list_origin_dropped",
+          "severity": "p1",
+          "title": "产物列表投影丢弃 origin：「今天的安排 · 12月15日 周一」",
+          "message": "raw origin=chat.visual，/api/tomorrow/artifacts 列表 origin=null",
+          "evidence": {
+            "hash": "ZEHqUBdzuE07eWDy3e4lSZvue70LoDslfKPCWEdsfIvIDvDMCYnWxwRMQH7lIkcA",
+            "rawOrigin": "chat.visual",
+            "listOrigin": null
+          },
+          "suggestion": "listOwnerArtifacts/API 投影保留 origin/taskLinkBasis"
+        },
+        {
+          "id": "cross_reads:artifact_list_origin_dropped:zM7IZhUayF",
+          "domain": "cross_reads",
+          "rule": "artifact_list_origin_dropped",
+          "severity": "p1",
+          "title": "产物列表投影丢弃 origin：「今日安排 · 12月15日」",
+          "message": "raw origin=chat.document，/api/tomorrow/artifacts 列表 origin=null",
+          "evidence": {
+            "hash": "zM7IZhUayF-5ggMiGDNZhKxohHZ6sMuf44_W7S76eUqDQHDKEtNEwQZnOQ-joXUv",
+            "rawOrigin": "chat.document",
+            "listOrigin": null
+          },
+          "suggestion": "listOwnerArtifacts/API 投影保留 origin/taskLinkBasis"
+        }
+      ],
+      "score": 0,
+      "coverage": {
+        "mode": "hybrid",
+        "complete": true,
+        "missing": []
+      },
+      "stats": {
+        "artifactCount": 5,
+        "rawOriginPresent": 3,
+        "apiListCount": 5,
+        "coverageScan": {
+          "available": true,
+          "path": "scripts/today-align/coverage-scan.mjs",
+          "note": "run via run-today-align.ps1 / P0 evidence"
+        },
+        "traces": [
+          {
+            "hash": "HIroE9SQuEMt",
+            "title": "客户提案",
+            "status": 200,
+            "traceArtifacts": 1,
+            "traceSources": 5,
+            "unavailable": 0,
+            "origin": null
+          },
+          {
+            "hash": "k3j2WMnP3kir",
+            "title": "带豆包去洗澡 · 周报",
+            "status": 200,
+            "traceArtifacts": 1,
+            "traceSources": 6,
+            "unavailable": 0,
+            "origin": null
+          },
+          {
+            "hash": "XG-ws77qrHpj",
+            "title": "带豆包去洗澡 · 照护清单",
+            "status": 200,
+            "traceArtifacts": 1,
+            "traceSources": 8,
+            "unavailable": 1,
+            "origin": "chat.document"
+          },
+          {
+            "hash": "ZEHqUBdzuE07",
+            "title": "今天的安排 · 12月15日 周一",
+            "status": 200,
+            "traceArtifacts": 1,
+            "traceSources": 1,
+            "unavailable": 0,
+            "origin": "chat.visual"
+          },
+          {
+            "hash": "zM7IZhUayF-5",
+            "title": "今日安排 · 12月15日",
+            "status": 200,
+            "traceArtifacts": 1,
+            "traceSources": 1,
+            "unavailable": 0,
+            "origin": "chat.document"
+          }
+        ]
+      }
+    }
+  },
+  "totals": {
+    "domains": 10,
+    "passed": 6,
+    "failed": 4,
+    "violations": 21,
+    "p0": 17,
+    "p1": 4,
+    "incompleteCoverage": [],
+    "bySeverity": {
+      "p0": 17,
+      "p1": 4,
+      "p2": 0
+    },
+    "scores": {
+      "static_surfaces": 100,
+      "routes": 100,
+      "brief_consistency": 100,
+      "facts_hygiene": 50,
+      "insights_quality": 100,
+      "tasks_hygiene": 0,
+      "materials_quality": 0,
+      "feed_truth": 100,
+      "source_truth": 100,
+      "cross_reads": 0
+    },
+    "coverageIncompleteCount": 0
+  },
+  "score": 61,
+  "gate": "fail",
+  "gateReasons": [
+    "facts_hygiene: 2 violation(s) [p0=2, p1=0]",
+    "tasks_hygiene: 6 violation(s) [p0=5, p1=1]",
+    "materials_quality: 6 violation(s) [p0=6, p1=0]",
+    "cross_reads: 7 violation(s) [p0=4, p1=3]"
+  ],
+  "topViolations": [
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:artifact_origin_missing:HIroE9SQuE",
+      "rule": "artifact_origin_missing",
+      "severity": "p0",
+      "title": "产物「客户提案」缺 origin（来源/生成路径不可追溯）"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:artifact_origin_missing:k3j2WMnP3k",
+      "rule": "artifact_origin_missing",
+      "severity": "p0",
+      "title": "产物「带豆包去洗澡 · 周报」缺 origin（来源/生成路径不可追溯）"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:source_ref_unresolved:XG-ws77qrH",
+      "rule": "source_ref_unresolved",
+      "severity": "p0",
+      "title": "产物「带豆包去洗澡 · 照护清单」sourceRefs 在 owner store 中查无对象：1"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:trace_unavailable_source_ref:XG-ws77qrH",
+      "rule": "trace_unavailable_source_ref",
+      "severity": "p0",
+      "title": "产物「带豆包去洗澡 · 照护清单」章节来源在 trace 中 available=false：1 个"
+    },
+    {
+      "domain": "facts_hygiene",
+      "id": "facts_hygiene:polluted_facts:meta_test",
+      "rule": "polluted_fact",
+      "severity": "p0",
+      "title": "测试/验收/开发元事实进入 memory facts：1 条"
+    },
+    {
+      "domain": "facts_hygiene",
+      "id": "facts_hygiene:polluted_facts:system_outcome",
+      "rule": "polluted_fact",
+      "severity": "p0",
+      "title": "助手动作/自动提交（我替你办成了…）进入 memory facts：1 条"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:dangling_source_ref:XG-ws77qrH",
+      "rule": "dangling_source_ref",
+      "severity": "p0",
+      "title": "材料「带豆包去洗澡 · 照护清单」sources 引用了不存在的 owner 对象"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:repeated_source:HIroE9SQuE",
+      "rule": "repeated_source",
+      "severity": "p0",
+      "title": "材料「客户提案」同一来源在多个章节复读：3 个来源"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:source_manifest_mismatch:HIroE9SQuE",
+      "rule": "source_manifest_mismatch",
+      "severity": "p0",
+      "title": "材料「客户提案」sourcesCount=5 但 sources 明细 0 条"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:unlisted_source_ref:HIroE9SQuE",
+      "rule": "unlisted_source_ref",
+      "severity": "p0",
+      "title": "材料「客户提案」章节引用了 5 个未列入 sources 的来源"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:unrelated_source:k3j2WMnP3k",
+      "rule": "unrelated_source",
+      "severity": "p0",
+      "title": "材料「带豆包去洗澡 · 周报」混入 1 个无关/测试来源"
+    },
+    {
+      "domain": "materials_quality",
+      "id": "materials_quality:unrelated_source:XG-ws77qrH",
+      "rule": "unrelated_source",
+      "severity": "p0",
+      "title": "材料「带豆包去洗澡 · 照护清单」混入 4 个无关/测试来源"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:conflict_group:交季度报告",
+      "rule": "conflict_due_group",
+      "severity": "p0",
+      "title": "同题冲突截止组「交季度报告」：2 个截止"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:conflict_group:取快递",
+      "rule": "conflict_due_group",
+      "severity": "p0",
+      "title": "同题冲突截止组「取快递」：2 个截止"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:duplicate_group:交季度报告",
+      "rule": "duplicate_task_group",
+      "severity": "p0",
+      "title": "未处理重复任务组「交季度报告」×2"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:duplicate_group:取快递",
+      "rule": "duplicate_task_group",
+      "severity": "p0",
+      "title": "未处理重复任务组「取快递」×2"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:duplicate_group:睡觉",
+      "rule": "duplicate_task_group",
+      "severity": "p0",
+      "title": "未处理重复任务组「睡觉」×2"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:artifact_list_origin_dropped:XG-ws77qrH",
+      "rule": "artifact_list_origin_dropped",
+      "severity": "p1",
+      "title": "产物列表投影丢弃 origin：「带豆包去洗澡 · 照护清单」"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:artifact_list_origin_dropped:ZEHqUBdzuE",
+      "rule": "artifact_list_origin_dropped",
+      "severity": "p1",
+      "title": "产物列表投影丢弃 origin：「今天的安排 · 12月15日 周一」"
+    },
+    {
+      "domain": "cross_reads",
+      "id": "cross_reads:artifact_list_origin_dropped:zM7IZhUayF",
+      "rule": "artifact_list_origin_dropped",
+      "severity": "p1",
+      "title": "产物列表投影丢弃 origin：「今日安排 · 12月15日」"
+    },
+    {
+      "domain": "tasks_hygiene",
+      "id": "tasks_hygiene:long_overdue_tasks",
+      "rule": "long_overdue_tasks",
+      "severity": "p1",
+      "title": "长期逾期（>7 天）仍待处置：3 条"
+    }
+  ],
+  "allowlist": {
+    "path": "scripts/today-align/allowlist.json",
+    "version": 1,
+    "note": "Today-Align v1 明示豁免清单（A1 维护；V2 复核）。原则：默认拒绝、逐条明示原因、最小范围；不允许把未修项/已修可修项塞入；任何新增静态提示/模板必须先修或先申报。requiresNotLive 表示豁免只在条件成立时生效（例如旧 PROMPTS 仅不再渲染时才允许保留作路由回归）。",
+    "entries": [
+      {
+        "id": "route-regression-old-prompts",
+        "domain": "static_surfaces",
+        "kind": "route_regression_prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "requiresNotLive": true,
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "id": "ob-demo-identities",
+        "domain": "static_surfaces",
+        "kind": "demo",
+        "file": "public/js/tomorrow-chat.js",
+        "match": "OB_DEMO / OB_IDENTITIES",
+        "reason": "Onboarding 演示身份示例（仅演示/示例用途，如小赵/上班族），不进入真实 owner 个性化建议；文案明示演示/示例。"
+      },
+      {
+        "id": "layout-form-placeholders",
+        "domain": "static_surfaces",
+        "kind": "layout_example",
+        "file": "public/tomorrow.html",
+        "match": "搜索/设置/表单输入框 placeholder（sbConvSearch、profileIdentity、schedTitle、schedLocation、gsInput、drawerSearch 等）",
+        "reason": "布局/表单示例文案，不是个性化 prompt/快捷建议；T3 静态扫描只针对 prompts/chips/TIPS/starter/聊天输入框等建议面。"
+      }
+    ],
+    "applied": [
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 21,
+        "text": "帮我记一件事",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 22,
+        "text": "整理今天的安排",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 23,
+        "text": "把这周复盘一下",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 24,
+        "text": "给这件事列个待办计划",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 25,
+        "text": "生成一份提案文档",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      },
+      {
+        "entryId": "route-regression-old-prompts",
+        "file": "public/tomorrow-inspiration.js",
+        "line": 26,
+        "text": "把今天的安排做成可视化页",
+        "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+      }
+    ],
+    "rejected": []
+  },
+  "coverage": {
+    "static_surfaces": {
+      "mode": "disk",
+      "complete": true,
+      "missing": []
+    },
+    "routes": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": [],
+      "note": "router=C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\server\\tomorrow\\intentRouter.js"
+    },
+    "brief_consistency": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    },
+    "facts_hygiene": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    },
+    "insights_quality": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    },
+    "tasks_hygiene": {
+      "mode": "data",
+      "complete": true,
+      "missing": []
+    },
+    "materials_quality": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    },
+    "feed_truth": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    },
+    "source_truth": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": [],
+      "note": "live /api/tomorrow/collect/*"
+    },
+    "cross_reads": {
+      "mode": "hybrid",
+      "complete": true,
+      "missing": []
+    }
+  },
+  "dataMode": {
+    "dataDir": "D:\\r3tmp\\run7\\after-data",
+    "base": "http://127.0.0.1:3832",
+    "fixture": false,
+    "authnPath": "D:\\r3tmp\\run7\\after-authn.sqlite",
+    "baseLogin": {
+      "ok": true,
+      "error": null,
+      "username": "beta05"
+    },
+    "baseErrors": [],
+    "loadWarnings": [],
+    "suggestionProbe": {
+      "available": true,
+      "status": 200,
+      "count": 3
+    },
+    "routerError": null,
+    "trace": {
+      "mode": "api",
+      "complete": true,
+      "note": "/api/tomorrow/work/trace"
+    },
+    "tasks": {
+      "mode": "data",
+      "complete": true
+    },
+    "facts": {
+      "mode": "data",
+      "complete": true
+    },
+    "artifacts": {
+      "mode": "data",
+      "complete": true
+    }
+  },
+  "limits": [
+    "只读体检：不修改 store/不调用写接口；--base 仅 GET（+ authn/login 建会话）。",
+    "规则见 docs/plan/今天对齐标准-v1.md；allowlist 逐条明示原因，不允许将未修项塞入。",
+    "brief/insights/candidates/collect/suggestions 的 live 读口需 --base；artifacts 细粒度 sections 需 --data（列表 API 不投影 sections）。",
+    "工作材料无关源为可解释启发式（标题/关联任务 bigram 零重合 或 命中测试/系统/命令式黑名单），报告附带判定依据。"
+  ],
+  "trend": {
+    "available": true,
+    "from": "C:\\Users\\Administrator\\Desktop\\Today-H5-Prototype\\docs\\evidence\\today-align-r7-20261214\\a1\\after\\before-corrected.json",
+    "previousGeneratedAt": "2026-12-14T20:41:53.340Z",
+    "previousScore": 9,
+    "scoreDelta": 52,
+    "previousGate": "fail",
+    "gateChanged": false,
+    "previousTotals": {
+      "violations": 96,
+      "p0": 80,
+      "p1": 16,
+      "passed": 0,
+      "failed": 10
+    },
+    "domains": {
+      "static_surfaces": {
+        "beforeScore": 0,
+        "afterScore": 100,
+        "scoreDelta": 100,
+        "beforeViolations": 27,
+        "afterViolations": 0,
+        "violationsDelta": -27
+      },
+      "routes": {
+        "beforeScore": 65,
+        "afterScore": 100,
+        "scoreDelta": 35,
+        "beforeViolations": 2,
+        "afterViolations": 0,
+        "violationsDelta": -2
+      },
+      "brief_consistency": {
+        "beforeScore": 0,
+        "afterScore": 100,
+        "scoreDelta": 100,
+        "beforeViolations": 7,
+        "afterViolations": 0,
+        "violationsDelta": -7
+      },
+      "facts_hygiene": {
+        "beforeScore": 0,
+        "afterScore": 50,
+        "scoreDelta": 50,
+        "beforeViolations": 5,
+        "afterViolations": 2,
+        "violationsDelta": -3
+      },
+      "insights_quality": {
+        "beforeScore": 0,
+        "afterScore": 100,
+        "scoreDelta": 100,
+        "beforeViolations": 19,
+        "afterViolations": 0,
+        "violationsDelta": -19
+      },
+      "tasks_hygiene": {
+        "beforeScore": 0,
+        "afterScore": 0,
+        "scoreDelta": 0,
+        "beforeViolations": 7,
+        "afterViolations": 6,
+        "violationsDelta": -1
+      },
+      "materials_quality": {
+        "beforeScore": 0,
+        "afterScore": 0,
+        "scoreDelta": 0,
+        "beforeViolations": 14,
+        "afterViolations": 6,
+        "violationsDelta": -8
+      },
+      "feed_truth": {
+        "beforeScore": 50,
+        "afterScore": 100,
+        "scoreDelta": 50,
+        "beforeViolations": 2,
+        "afterViolations": 0,
+        "violationsDelta": -2
+      },
+      "source_truth": {
+        "beforeScore": 0,
+        "afterScore": 100,
+        "scoreDelta": 100,
+        "beforeViolations": 8,
+        "afterViolations": 0,
+        "violationsDelta": -8
+      },
+      "cross_reads": {
+        "beforeScore": 0,
+        "afterScore": 0,
+        "scoreDelta": 0,
+        "beforeViolations": 5,
+        "afterViolations": 7,
+        "violationsDelta": 2
+      }
+    }
+  }
+}
