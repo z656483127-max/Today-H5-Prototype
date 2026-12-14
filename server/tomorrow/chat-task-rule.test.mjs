@@ -164,3 +164,128 @@ test('R1 generateReply 确定性任务：成功回执=落库（tools:task_create
     assert.equal(events.filter((e) => e.ev === 'chat.claim').length, 0);
   }
 });
+
+// ── 第六轮 P1-2（2026-12-15）：边界锁定（只加断言，不改既有期望；不扩大确定性范围）──────────────
+const mkRuleReply = (text, h) => prepareReply({
+  history: h || [{ role: 'user', content: text }],
+  workMeta: { actor: 'u1', turnId: 't-boundary', conversationId: '76' },
+  toolContext: { runWorkAction: async () => ({ ok: true, receiptText: 'stub' }) },
+});
+
+test('R1 边界：裸提醒仍走 event（不是 rule task；deterministicTaskEligible 不扩大）', () => {
+  for (const text of ['明天8点半提醒我上课', '提醒我明天8点半上课']) {
+    assert.equal(deterministicTaskEligible(text), false, '裸提醒不在确定性待办范围：' + text);
+    const r = mkRuleReply(text);
+    assert.equal(r.intent.intent, 'event', text + ' 仍应是 event');
+    assert.equal(r.intent.reasonCode, 'ak7-event-reminder', text + ' 仍走 event 规则路由');
+    assert.equal(r.workAction && r.workAction.kind, 'event', text + ' → workAction.kind=event');
+    assert.notEqual(r.workAction && r.workAction.kind, 'task', '裸提醒不得被当成待办确定性建任务');
+    assert.equal(r.tools, undefined, 'event 规则分支不把工具集给模型');
+    assert.equal(r.model.requestMode, 'rule');
+  }
+});
+
+test('R1 边界：复合/条件句不走确定性（交模型工具链，不抢跑）', () => {
+  const compound = ['帮我查一下明天的天气，如果下雨就提醒我带伞', '查一下天气，如果明天有雨就提醒我带伞', '先帮我记一下，等我查完天气再提醒我带伞'];
+  for (const text of compound) {
+    assert.equal(deterministicTaskEligible(text), false, '复合/条件句不进入确定性待办：' + text);
+    const r = mkRuleReply(text);
+    assert.equal(r.workAction, undefined, '复合/条件句不产生 workAction：' + text);
+    assert.equal(r.model.requestMode !== 'rule', true, '复合/条件句仍走模型路径：' + text);
+    assert.ok(Array.isArray(r.tools) && r.tools.length > 0, '复合/条件句保留模型工具集：' + text);
+  }
+  // 纯查天气是普通请求（chat/工具），同样不是确定性待办
+  assert.equal(deterministicTaskEligible('帮我查一下明天天气'), false);
+  const weather = mkRuleReply('帮我查一下明天天气');
+  assert.equal(weather.workAction, undefined);
+  assert.notEqual(weather.intent.reasonCode, 'ak7-task-explicit');
+});
+
+test('R1 边界：否定/引用/转述不误判 taskUnbackedClaim，真实声称仍命中（guard 不削弱）', () => {
+  for (const t of ['没有记进待办', '并没有记进待办', '没有把这件事记进待办', '我没有说已经记进待办里了', '我不能说『已经记进待办里了』', '“已经记进待办里了”只是引用', '「已经建好待办」只是示例', '你记进待办里了吗？', '还没建好，稍后再试。']) {
+    assert.equal(taskUnbackedClaim(t), null, '否定/引用/转述不应命中：' + t);
+  }
+  for (const t of ['已经记进待办里了', '已建好待办「交报销单」。', '记好了，去任务页看吧。', '已帮你记好了。']) {
+    assert.ok(taskUnbackedClaim(t), '真实完成声称仍应命中：' + t);
+  }
+});
+
+test('R1 边界：「帮我记一件事。」仍 chat 非确定性；明说记住/帮我记一下（喜欢猫）仍 memory', () => {
+  for (const text of ['帮我记一件事。', '帮我记一件事']) {
+    assert.equal(deterministicTaskEligible(text), false, '泛指「记一件事」不是显式待办：' + text);
+    const r = mkRuleReply(text);
+    assert.equal(r.intent.intent, 'chat', text + ' 仍应是 chat');
+    assert.equal(r.intent.reasonCode, 'ak7-chat-fallback');
+    assert.equal(r.workAction, undefined, text + ' 不产生 workAction');
+    assert.notEqual(r.model.requestMode, 'rule', text + ' 仍走模型路径');
+    assert.ok(Array.isArray(r.tools) && r.tools.length > 0);
+  }
+  for (const text of ['记住：我喜欢猫', '帮我记一下，我喜欢猫']) {
+    const r = mkRuleReply(text);
+    assert.equal(r.intent.intent, 'memory', text + ' 仍应是 memory');
+    assert.equal(r.intent.reasonCode, 'ak7-memory-statement');
+    assert.equal(r.workAction, undefined, text + ' 不被待办接管');
+    assert.notEqual(r.model.requestMode, 'rule', text + ' 仍走模型路径');
+    assert.ok(Array.isArray(r.tools) && r.tools.length > 0);
+  }
+});
+
+test('R1 跨会话同句策略（强化）：同会话+同规范化标题+未关闭=幂等；不同会话各建；已取消/已关闭不挡', async () => {
+  const rows = [];
+  const calls = [];
+  let activeConv = 'conv-a';
+  const createTask = async (input) => {
+    calls.push({ ...input, conversationId: activeConv });
+    const task = { id: 'task-x' + (rows.length + 1), title: input.title, conversationId: activeConv, status: 'succeeded', disposition: 'pending' };
+    rows.push(task);
+    return { ok: true, task };
+  };
+  const run = (conversationId, turnId) => {
+    activeConv = conversationId;
+    return performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId, turnId, createTask, listTasksFn: () => rows });
+  };
+  const a1 = await run('conv-a', 'a1');
+  assert.equal(a1.duplicate, false); assert.equal(a1.ok, true); assert.equal(calls.length, 1);
+  const a2 = await run('conv-a', 'a2');
+  assert.equal(a2.duplicate, true, '同会话同规范化标题且未关闭 → 幂等已有'); assert.equal(calls.length, 1);
+  assert.match(a2.receiptText, /已经在任务页里了/);
+  const b1 = await run('conv-b', 'b1');
+  assert.equal(b1.duplicate, false, '不同会话同句可各建一条（fresh 对照/新会话正常）'); assert.equal(calls.length, 2);
+  assert.notEqual(a1.task.id, b1.task.id);
+  const a3 = await run('conv-a', 'a3');
+  const b2 = await run('conv-b', 'b2');
+  assert.equal(a3.duplicate, true); assert.equal(b2.duplicate, true); assert.equal(calls.length, 2, '各自会话重复询问都不再建');
+
+  // 同会话已有同标题但已关闭/已取消 → 不挡新建
+  for (const disposition of ['done', 'completed', 'cancelled', 'canceled']) {
+    const reopened = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', turnId: 'r-' + disposition, createTask: async (input) => { calls.push(input); return { ok: true, task: { id: 'task-re-' + disposition, title: input.title } }; }, listTasksFn: () => [{ id: 'old', title: '把报销单交给财务', conversationId: '76', status: 'succeeded', disposition }] });
+    assert.equal(reopened.duplicate, false, disposition + ' 不挡新建');
+  }
+  // 同会话不同标题 → 不误幂等；同规范化标题（尾标点/空白差异）→ 幂等
+  const before = calls.length;
+  const otherTitle = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：买牛奶', nowMs: NOW, conversationId: '76', turnId: 'other-title', createTask, listTasksFn: () => [{ id: 'o', title: '把报销单交给财务', conversationId: '76', status: 'succeeded', disposition: 'pending' }] });
+  assert.equal(otherTitle.duplicate, false); assert.equal(calls.length, before + 1);
+  const normalized = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: '76', turnId: 'norm', createTask, listTasksFn: () => [{ id: 'n', title: '把报销单交给财务。', conversationId: '76', status: 'succeeded', disposition: 'pending' }] });
+  assert.equal(normalized.duplicate, true, '同规范化标题（尾标点）算已有'); assert.equal(calls.length, before + 1);
+  // 同标题在不同会话（仅另一会话有未关闭）→ 本会话可建
+  const crossAgain = await performDeterministicChatTask({ actor: 'u1', text: '帮我记一件待办：周五前把报销单交给财务', nowMs: NOW, conversationId: 'conv-c', turnId: 'c1', createTask, listTasksFn: () => [{ id: 'a-only', title: '把报销单交给财务', conversationId: 'conv-a', status: 'succeeded', disposition: 'pending' }] });
+  assert.equal(crossAgain.duplicate, false, '其他会话的未关闭同标题不挡本会话新建'); assert.equal(calls.length, before + 2);
+});
+
+test('R1 回退：TOMORROW_CHAT_TASK_RULE=0 显式待办回退模型工具路径，guard 仍生效', () => {
+  const prev = process.env.TOMORROW_CHAT_TASK_RULE;
+  try {
+    process.env.TOMORROW_CHAT_TASK_RULE = '0';
+    assert.equal(taskRuleEnabled(), false);
+    const r = mkRuleReply('帮我记一件待办：周五前把报销单交给财务');
+    assert.equal(r.intent.intent, 'task'); assert.equal(r.intent.reasonCode, 'ak7-task-explicit');
+    assert.equal(r.workAction, undefined, 'flag=0 不由聊天层确定性建任务');
+    assert.equal(r.model.requestMode !== 'rule', true, 'flag=0 回退模型路径');
+    assert.ok(Array.isArray(r.tools) && r.tools.length > 0, 'flag=0 模型可用 task_create 等工具');
+    // guard 不依赖该开关：模型仍空口声称时最终防线照常识别
+    assert.equal(taskUnbackedClaim('已经记进待办里了'), '已经记进待办里了');
+    assert.ok(taskUnbackedClaim('已建好待办「交报销单」。'));
+  } finally {
+    if (prev === undefined) delete process.env.TOMORROW_CHAT_TASK_RULE; else process.env.TOMORROW_CHAT_TASK_RULE = prev;
+  }
+});

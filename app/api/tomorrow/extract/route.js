@@ -5,7 +5,7 @@ import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { readForOwner, ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { extractFacts, anchorExtractMeta, addPending, listPending, removePending, extractRelations, withoutKnownFacts, recordRejections } from '@/server/tomorrow/application/extract';
 import { ownerMemory } from '@/server/tomorrow/application/memory';
-import { annotatePendingHold } from '@/server/tomorrow/application/extractAutoApply';
+import { annotatePendingHold, pruneHeldCandidates, holdGovernanceConfig } from '@/server/tomorrow/application/extractAutoApply';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -21,19 +21,35 @@ export const dynamic = 'force-dynamic';
 export async function GET(request) {
   return readForOwner(request, (actor) => {
     let items;
+    let pendingGovernance;
     try {
       const q = new URL(request.url).searchParams;
       const rawLimit = Number(q.get('limit'));
       // 33 条候选堆积的批次入口：允许读到上限 100（与队列 CAP_PER_ACTOR 一致），默认仍 20 不破坏既有调用方。
       const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 && rawLimit <= 100 ? rawLimit : 20;
+      // R6 P1-1 R2：读前惰性清理本账号的过期 / 超上限 hold 候选（只清 autoApplyHoldReason 非空的非陈述候选；
+      // 普通待确认/陈述/明说记住/禁忌一律不动，不落 facts）。清理失败不抛；随后 listPending 仍走既有 503 口径。
+      let pruned = null;
+      try { pruned = pruneHeldCandidates(actor); } catch { pruned = null; }
+      const cfg = pruned && typeof pruned.ttlDays === 'number' ? pruned : holdGovernanceConfig();
       // 第五轮 P1-R2：只增 holdReason/nonStatement（与 auto-apply 同一非陈述守卫，读出时标注、不改行为）。
+      // R6 P1-1 R2：hold 项再增只读 expiresAt（createdAt/at/ts + hold TTL；无时间戳 null）；普通候选形状不变。
       items = annotatePendingHold(listPending(actor, { limit }));
+      // additive 只读计数（本次 GET 触发的清理量 + 清理后仍保留的 hold 数）；既有响应字段语义不变。
+      pendingGovernance = {
+        ttlDays: cfg.ttlDays,
+        maxHeld: cfg.maxHeld,
+        heldCount: pruned?.ok === true ? pruned.heldCount : 0,
+        expiredNonStatement: pruned?.ok === true ? pruned.expiredNonStatement : 0,
+        droppedNonStatement: pruned?.ok === true ? pruned.droppedNonStatement : 0,
+      };
     } catch {
       return NextResponse.json({ ok: false, object: 'error', code: 'extract.storage_error', message: '候选存储不可读' }, { status: 503 });
     }
     return {
       object: 'extract',
       items,
+      pendingGovernance,
       llmImplemented: process.env.TOMORROW_EXTRACT_MODEL === '1',
       rule: process.env.TOMORROW_EXTRACT_MODEL === '1'
         ? '模型抽取（DeepSeek）；候选待确认，不自动落库'

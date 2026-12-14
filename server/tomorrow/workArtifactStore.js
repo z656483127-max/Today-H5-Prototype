@@ -156,7 +156,18 @@ export function registerWorkArtifact(entry, { env = process.env } = {}) {
   } catch { return fail('artifact.storage_error', '产物登记失败'); }
 }
 
+// R3（2026-12-15）：按 docId 查同 owner 的既有登记（聊天文档/可视化入产物登记表时「同一文档只登记一条」用：
+// 同一文档实体的后续版本、或任务面板/规则分支已登记的同一 docId 不再追加第二行；只读、owner 隔离）。
+export function findWorkArtifactByDocId(actor, docId, { env = process.env } = {}) {
+  if (!validActor(actor) || typeof docId !== 'string' || !docId) return { ok: true, entry: null };
+  try {
+    const s = readStore(workArtifactsPath(env));
+    const entry = s.items.find((x) => x && x.owner === actor && x.docId === docId) || null;
+    return { ok: true, entry };
+  } catch { return fail('artifact.storage_error', '产物登记表暂时读不了'); }
+}
+
 export default {
-  workArtifactsPath, listWorkArtifacts, findWorkArtifactByRequestKey, getWorkArtifact, registerWorkArtifact,
+  workArtifactsPath, listWorkArtifacts, findWorkArtifactByRequestKey, findWorkArtifactByDocId, getWorkArtifact, registerWorkArtifact,
   maskSensitiveText, sanitizeArtifactSources, MAX_ARTIFACT_SOURCES, MAX_SOURCE_LABEL, MAX_SOURCE_EXCERPT,
 };

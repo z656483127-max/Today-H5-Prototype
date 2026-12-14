@@ -2686,5 +2686,12 @@
     "responsibility": "第五轮 P0-R1 显式待办句确定性建任务（L4）：deriveChatTaskDraft 剥命令壳/时间短语取标题 + duePlan 单一口径；performDeterministicChatTask 幂等查重（同会话+同标题+未关闭）/复用入口 createTask 落库/回执=落库/失败诚实；被 app/api/chat/route.js runWorkAction(kind=task) 与 chat/reply.js 确定性分支调用。",
     "evidenceLine": 78,
     "evidence": "export async function performDeterministicChatTask({ actor, text, nowMs = Date.now(), conversationId = 'main', turnId = null, createTask, listTasksFn = listTasks } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/chatArtifactRegistry.js",
+    "layer": 4,
+    "responsibility": "第六轮 P0-1 R3：聊天文档/可视化 → work-artifacts 登记 helper（L4）：resolveWorkLink 关联、hash/docId/requestKey 幂等、有界脱敏 sources、复用既有登记表/读口；只增登记、fail-open。",
+    "evidenceLine": 65,
+    "evidence": "export function registerChatArtifact(input = {}) {"
   }
 ]

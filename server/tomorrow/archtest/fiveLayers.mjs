@@ -161,6 +161,8 @@ additions.set('server/tomorrow/application/workMemoryLinks.js', 4);
 additions.set('server/tomorrow/application/relationProfile.js', 4);
 // 2026-12-14 第五轮 P0-R1：显式待办句确定性建任务（L4 应用服务；被 chat route runWorkAction 调用）。
 additions.set('server/tomorrow/application/chatTasks.js', 4);
+// 2026-12-15 第六轮 P0-1 R3：聊天文档/可视化 → work-artifacts 登记 helper（L4，route L5 调用）。
+additions.set('server/tomorrow/application/chatArtifactRegistry.js', 4);
 additions.set('server/tomorrow/memory/embeddingClient.js', 2); // W1 语义检索（2026-12-14）：embedding 客户端（复用 L1 capabilities/embed；超时/校验/可注入 fake）→ L2：只依赖 L1，不新增跨级边
 additions.set('server/tomorrow/memory/semanticIndex.js', 3); // W1 语义检索（2026-12-14）：embedding 索引+语义召回+预取缓存（派生文件，owner 隔离/文件锁/裁剪）→ L3：与 memory.js/searchTool 同层，被 L3 召回与 L4 chat 消费均不新增跨级边
 additions.set('server/tomorrow/judge/roleModel.js', 2); // P0 角色登记表：经 modelAccess 调模型（cc 2026-12-08）
