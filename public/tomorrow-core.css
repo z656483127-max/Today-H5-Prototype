@@ -2377,6 +2377,8 @@ summary{min-height:44px}
 #page-today>#proactiveCard{opacity:.92}
 @media (min-width:768px){
   #page-today>#todayBatches,#page-today>#tckToday,#page-today>#proactiveCard{grid-column:1/-1}
+}
+/* lead 修 Codex P2：上面 min-width:768 媒体块必须在此闭合；否则真卡换肤规则全部只在 ≥768 生效（390 手机不生效），max-width:374 也会被嵌进 768 块永远打不开 */
 /* P0-B 真卡换肤（Today 对齐收尾2）：真实 card-v2 批次卡 + TCK 重点卡
    层级：色条/tag → 标题 → 正文 → 主按钮实心 > 次 ghost > 问问明天 > ⋯/反馈低频。
    只加呈现，不改 hooks/动作；旧 feed 卡 fallback 规则（overflow:visible/菜单下移）不回退。 */
