@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-14T13:44:01.542Z",
+  "wiring": {
+    "ruleMergeCallSite": true,
+    "modelMergeCallSite": true,
+    "ruleMergePath": "chat/admission.js:391（legacy 自动记忆链路：TOMORROW_MEMORY_AUTO_COMMIT=1 且候选管线未开；committed.length>0 且 TOMORROW_MEMORY_MERGE!=0）",
+    "modelMergePath": "chat/admission.js:233-259（steward 开启：mergeCandidates 规则挑 [0.3,0.6) 候选 → 同一次维护模型调用判同义 → store.mergeChosen；依赖模型，本批不验证）",
+    "nightly": "nightlyRunner 不调用 mergeDuplicates/mergeChosen（grep 仅 admission + memory.js 定义）"
+  },
+  "productionSnapshot": {
+    "mergeSupersededFacts": 0,
+    "duplicateGroupsRule06": 3,
+    "modelCandidates": 3,
+    "note": "快照无已被规则合并的条目；beta05 有 1 组规则阈值(0.75)重复（季度报告两条，仍并存，本批只读不写生产）"
+  },
+  "tempCopyRuleMerge": {
+    "before": [
+      "用户计划带爸妈去杭州泡温泉",
+      "用户计划冬天带父母去杭州泡温泉",
+      "我对花生过敏"
+    ],
+    "after": [
+      "用户计划冬天带父母去杭州泡温泉",
+      "我对花生过敏"
+    ],
+    "mergedCount": 1,
+    "dropped": "fact-c89f4970-f11c-4ffb-bc10-fec8753a1efc",
+    "kept": "fact-9c3ab639-031d-45dd-93bf-4d141950ac83",
+    "droppedSupersededBy": "merge",
+    "droppedReason": "和「用户计划冬天带父母去杭州泡温泉」是同一件事，合并成一条",
+    "restoreOk": true,
+    "afterRestoreLive": 3
+  },
+  "conclusion": "MERGE 两条路径：① 规则合并 mergeDuplicates 已接线（legacy 直写提交后）且在临时 store 实测可合并/可撤回/锚点可见；② 模型判同义 mergeChosen 依赖模型（本批不跑，不碰）；nightly 不做 MERGE。生产快照无规则合并结果，beta05 存在 1 组待整理重复。"
+}

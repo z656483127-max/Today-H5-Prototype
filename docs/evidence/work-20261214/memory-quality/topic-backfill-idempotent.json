@@ -1,0 +1,237 @@
+{
+  "at": "2026-12-14T13:43:59.905Z",
+  "firstRunLabeled": 47,
+  "secondRunLabeled": 0,
+  "idempotent": true,
+  "onlyTopicFieldsChanged": true,
+  "changedTopicCount": 47,
+  "textUnchanged": true,
+  "versionUnchanged": true,
+  "timesUnchanged": true,
+  "afterActual": {
+    "total": 154,
+    "themed": 149,
+    "unlabeled": 5,
+    "themedPct": 96.8,
+    "matchesPreview": true
+  },
+  "byActor": {
+    "own-113f95c2-8369-436f-9744-0e3b84806b5a": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 7,
+        "labeled": 7
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-29f1a908-8be1-4369-844e-5a1c565869ec": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 4,
+        "labeled": 4
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-4301e16c-de2c-439e-9d1c-2e7eb4174c59": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-4deb6b96-428d-4f61-8982-794145b1ffb3": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 4,
+        "labeled": 4
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-5b074a99-efa6-4552-86c6-939e1984646a": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-6ce44159-fcb8-479b-9e44-85d0cec414f0": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-79558dd7-97f5-4fb4-bd35-aa1a5cc8b3fa": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-87132b33-e445-47d8-83a0-74f9f88f7680": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 4,
+        "labeled": 4
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-b4790d0f-ed31-42e6-850d-81d3311ce40c": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-d9135155-81b8-4429-9fbc-64b4ecf28ed4": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-dab84c65-e739-4bc4-8f0d-11c6251e8626": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 20,
+        "labeled": 20
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    },
+    "own-test-explicit": {
+      "first": {
+        "ok": true,
+        "wouldLabel": 1,
+        "labeled": 1
+      },
+      "second": {
+        "ok": true,
+        "wouldLabel": 0,
+        "labeled": 0
+      }
+    }
+  },
+  "note": "回填只在临时副本上执行（applyRuleTopics → store.labelTopics writer=steward，只写 topic/topicAt/topicText）；生产副本未写。"
+}

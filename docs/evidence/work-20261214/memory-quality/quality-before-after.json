@@ -1,0 +1,371 @@
+{
+  "at": "2026-12-14T13:43:59.147Z",
+  "source": "memory.json 生产副本（只读）",
+  "actors": 18,
+  "before": {
+    "total": 154,
+    "themed": 102,
+    "unlabeled": 52,
+    "unlabeledRatio": 0.3377,
+    "themedPct": 66.2
+  },
+  "afterRulePreview": {
+    "total": 154,
+    "themed": 149,
+    "unlabeled": 5,
+    "unlabeledRatio": 0.0325,
+    "themedPct": 96.8
+  },
+  "duplicateGroups": 3,
+  "mergeCandidates": 3,
+  "beta05": {
+    "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+    "total": 65,
+    "themed": 61,
+    "unlabeled": 4,
+    "unlabeledRatio": 0.9385,
+    "themedAfter": 65,
+    "unlabeledAfter": 0,
+    "unlabeledRatioAfter": 1,
+    "wouldLabel": 4,
+    "byTopic": {
+      "家人朋友": 1,
+      "工作": 3
+    },
+    "duplicateGroups": 1,
+    "mergeCandidates": 2,
+    "pendingCount": 0,
+    "unlabeledLeft": []
+  },
+  "byActor": {
+    "own-113f95c2-8369-436f-9744-0e3b84806b5a": {
+      "total": 17,
+      "themed": 8,
+      "unlabeled": 9,
+      "unlabeledRatio": 0.4706,
+      "themedAfter": 15,
+      "unlabeledAfter": 2,
+      "unlabeledRatioAfter": 0.8824,
+      "wouldLabel": 7,
+      "byTopic": {
+        "工作": 1,
+        "居住生活": 2,
+        "健康运动": 1,
+        "出行旅行": 2,
+        "学习成长": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": [
+        {
+          "len": 18,
+          "head": "用户给自己定"
+        },
+        {
+          "len": 9,
+          "head": "用户的名字是"
+        }
+      ]
+    },
+    "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b": {
+      "total": 1,
+      "themed": 0,
+      "unlabeled": 1,
+      "unlabeledRatio": 0,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "兴趣爱好": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-29f1a908-8be1-4369-844e-5a1c565869ec": {
+      "total": 65,
+      "themed": 61,
+      "unlabeled": 4,
+      "unlabeledRatio": 0.9385,
+      "themedAfter": 65,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 4,
+      "byTopic": {
+        "家人朋友": 1,
+        "工作": 3
+      },
+      "duplicateGroups": 1,
+      "mergeCandidates": 2,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188": {
+      "total": 1,
+      "themed": 1,
+      "unlabeled": 0,
+      "unlabeledRatio": 1,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 0,
+      "byTopic": {},
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-4301e16c-de2c-439e-9d1c-2e7eb4174c59": {
+      "total": 1,
+      "themed": 0,
+      "unlabeled": 1,
+      "unlabeledRatio": 0,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "兴趣爱好": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-4deb6b96-428d-4f61-8982-794145b1ffb3": {
+      "total": 10,
+      "themed": 6,
+      "unlabeled": 4,
+      "unlabeledRatio": 0.6,
+      "themedAfter": 10,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 4,
+      "byTopic": {
+        "兴趣爱好": 1,
+        "健康运动": 2,
+        "饮食": 1
+      },
+      "duplicateGroups": 2,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30": {
+      "total": 3,
+      "themed": 2,
+      "unlabeled": 1,
+      "unlabeledRatio": 0.6667,
+      "themedAfter": 3,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "健康运动": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-5b074a99-efa6-4552-86c6-939e1984646a": {
+      "total": 2,
+      "themed": 1,
+      "unlabeled": 1,
+      "unlabeledRatio": 0.5,
+      "themedAfter": 2,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "健康运动": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335": {
+      "total": 2,
+      "themed": 1,
+      "unlabeled": 1,
+      "unlabeledRatio": 0.5,
+      "themedAfter": 2,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "居住生活": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-6ce44159-fcb8-479b-9e44-85d0cec414f0": {
+      "total": 1,
+      "themed": 0,
+      "unlabeled": 1,
+      "unlabeledRatio": 0,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "工作": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-79558dd7-97f5-4fb4-bd35-aa1a5cc8b3fa": {
+      "total": 1,
+      "themed": 1,
+      "unlabeled": 0,
+      "unlabeledRatio": 1,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 0,
+      "byTopic": {},
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-87132b33-e445-47d8-83a0-74f9f88f7680": {
+      "total": 8,
+      "themed": 2,
+      "unlabeled": 6,
+      "unlabeledRatio": 0.25,
+      "themedAfter": 6,
+      "unlabeledAfter": 2,
+      "unlabeledRatioAfter": 0.75,
+      "wouldLabel": 4,
+      "byTopic": {
+        "饮食": 1,
+        "健康运动": 2,
+        "日程安排": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": [
+        {
+          "len": 4,
+          "head": "别推荐了"
+        },
+        {
+          "len": 4,
+          "head": "什么来着"
+        }
+      ]
+    },
+    "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a": {
+      "total": 7,
+      "themed": 7,
+      "unlabeled": 0,
+      "unlabeledRatio": 1,
+      "themedAfter": 7,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 0,
+      "byTopic": {},
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-b4790d0f-ed31-42e6-850d-81d3311ce40c": {
+      "total": 1,
+      "themed": 0,
+      "unlabeled": 1,
+      "unlabeledRatio": 0,
+      "themedAfter": 0,
+      "unlabeledAfter": 1,
+      "unlabeledRatioAfter": 0,
+      "wouldLabel": 0,
+      "byTopic": {},
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": [
+        {
+          "len": 33,
+          "head": "XVAL-B"
+        }
+      ]
+    },
+    "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1": {
+      "total": 2,
+      "themed": 2,
+      "unlabeled": 0,
+      "unlabeledRatio": 1,
+      "themedAfter": 2,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 0,
+      "byTopic": {},
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-d9135155-81b8-4429-9fbc-64b4ecf28ed4": {
+      "total": 2,
+      "themed": 1,
+      "unlabeled": 1,
+      "unlabeledRatio": 0.5,
+      "themedAfter": 2,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "健康运动": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    },
+    "own-dab84c65-e739-4bc4-8f0d-11c6251e8626": {
+      "total": 29,
+      "themed": 9,
+      "unlabeled": 20,
+      "unlabeledRatio": 0.3103,
+      "themedAfter": 29,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 20,
+      "byTopic": {
+        "工作": 20
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 1,
+      "pendingCount": 1,
+      "unlabeledLeft": []
+    },
+    "own-test-explicit": {
+      "total": 1,
+      "themed": 0,
+      "unlabeled": 1,
+      "unlabeledRatio": 0,
+      "themedAfter": 1,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "wouldLabel": 1,
+      "byTopic": {
+        "工作": 1
+      },
+      "duplicateGroups": 0,
+      "mergeCandidates": 0,
+      "pendingCount": 0,
+      "unlabeledLeft": []
+    }
+  },
+  "note": "before=事实 topic 字段现状；after=memory/topics.js 保守规则只读预估（未写副本）。35% 未标注主要来自 beta05 之外的账号/历史/验收写入（beta05 已 93.8%）。"
+}

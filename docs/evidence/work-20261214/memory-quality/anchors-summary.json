@@ -1,0 +1,85 @@
+{
+  "at": "2026-12-14T13:44:01.324Z",
+  "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "facts": 65,
+  "coverage": {
+    "complete": 30,
+    "partial": 35,
+    "unknown": 0
+  },
+  "sourceKinds": {
+    "exact": 24,
+    "fuzzy": 4,
+    "projection": 44,
+    "file": 6,
+    "labelOnly": 6
+  },
+  "workRefsTotal": 0,
+  "notes": [
+    "原话锚点由同人对话/语音事件按「消息文本包含事实原文」精确匹配（创建前 7 天内或创建后 5 分钟内，取最近），非持久化外键；已附 conversationId/messageId 供复核。",
+    "删除类事件无法在锚点里展示已删条目（真删会同时擦除正文与版本史，接口对已删事实返回 404）；删除只留匿名指纹，变更记录见 /api/tomorrow/memory/changelog。",
+    "workRefs 扫描 tasks（supersededNote.taskId / result.memoryRefs）、runs.memoryRefs、work-artifacts.sections[].sourceRefs；events/routines 当前无 factId 外键，未纳入。",
+    "产物登记表当前无本人产物条目（或 work-artifacts.json 不存在）；产物来源只按已登记 sections[].sourceRefs 匹配。"
+  ],
+  "example": {
+    "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+    "body": {
+      "object": "memoryAnchors",
+      "fact": {
+        "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+        "text": "我喜欢喝美式不加糖",
+        "topic": "饮食",
+        "goal": false,
+        "type": "fact",
+        "certainty": "stated",
+        "sensitivity": "normal",
+        "createdAt": "2026-12-08T11:40:51.193Z",
+        "updatedAt": "2026-12-08T11:40:51.193Z",
+        "evidenceAt": "2026-12-08T11:40:51.193Z",
+        "superseded": false,
+        "supersededBy": null
+      },
+      "anchors": {
+        "sources": [
+          {
+            "kind": "chat",
+            "label": "对话 · 你说的",
+            "quote": "记住：我喜欢喝美式不加糖",
+            "conversationId": "mt-s1-setup-20261208",
+            "messageId": "user-mt-mxemok67-eqo5q",
+            "at": "2026-12-08T11:40:51.166Z",
+            "match": "exact"
+          }
+        ],
+        "timeContext": null,
+        "versions": [
+          {
+            "version": 1,
+            "at": "2026-12-08T11:40:51.193Z",
+            "text": "我喜欢喝美式不加糖",
+            "op": "create"
+          }
+        ],
+        "workRefs": [],
+        "why": null
+      },
+      "coverage": {
+        "sources": "complete",
+        "versions": "complete",
+        "workRefs": "complete",
+        "notes": [
+          "原话锚点由同人对话/语音事件按「消息文本包含事实原文」精确匹配（创建前 7 天内或创建后 5 分钟内，取最近），非持久化外键；已附 conversationId/messageId 供复核。",
+          "删除类事件无法在锚点里展示已删条目（真删会同时擦除正文与版本史，接口对已删事实返回 404）；删除只留匿名指纹，变更记录见 /api/tomorrow/memory/changelog。",
+          "workRefs 扫描 tasks（supersededNote.taskId / result.memoryRefs）、runs.memoryRefs、work-artifacts.sections[].sourceRefs；events/routines 当前无 factId 外键，未纳入。",
+          "产物登记表当前无本人产物条目（或 work-artifacts.json 不存在）；产物来源只按已登记 sections[].sourceRefs 匹配。"
+        ]
+      }
+    }
+  },
+  "otherOwner404": {
+    "ok": false,
+    "code": "not_found",
+    "message": "记忆不存在"
+  },
+  "note": "来源原话=同人对话/语音消息按文本包含（exact）或同时段相似（fuzzy，partial）匹配，非持久化外键；文件来源由 memory-files.factIds 反查；workRefs 扫 tasks/runs/work-artifacts；当前快照 beta05 runs.memoryRefs=0、work-artifacts.json 无条目 → workRefs=[]（coverage 仍 complete=三来源均可读且无命中）。"
+}

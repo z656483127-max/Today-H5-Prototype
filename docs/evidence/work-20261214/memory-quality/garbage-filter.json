@@ -1,0 +1,157 @@
+{
+  "at": "2026-12-14T13:44:01.521Z",
+  "junk": [
+    {
+      "text": "年会的事了",
+      "isJunk": true
+    },
+    {
+      "text": "什么来着",
+      "isJunk": true
+    },
+    {
+      "text": "别推荐了",
+      "isJunk": true
+    },
+    {
+      "text": "嗯嗯",
+      "isJunk": true
+    },
+    {
+      "text": "好的",
+      "isJunk": true
+    },
+    {
+      "text": "知道了",
+      "isJunk": true
+    },
+    {
+      "text": "明天下午三点",
+      "isJunk": true
+    },
+    {
+      "text": "下周三",
+      "isJunk": true
+    },
+    {
+      "text": "2026年12月15日",
+      "isJunk": true
+    },
+    {
+      "text": "王总",
+      "isJunk": true
+    },
+    {
+      "text": "我老婆",
+      "isJunk": true
+    },
+    {
+      "text": "产品经理",
+      "isJunk": true
+    },
+    {
+      "text": "哈哈哈",
+      "isJunk": true
+    },
+    {
+      "text": "测试一下记住我喜欢喝美式",
+      "isJunk": true
+    },
+    {
+      "text": "冒烟测试：我住在北京",
+      "isJunk": true
+    },
+    {
+      "text": "测试口令是青柠七号",
+      "isJunk": true
+    },
+    {
+      "text": "GA26测试，我每周四晚上打羽毛球",
+      "isJunk": true
+    }
+  ],
+  "keep": [
+    {
+      "text": "我对花生过敏",
+      "isJunk": false
+    },
+    {
+      "text": "我周五要交季度报告",
+      "isJunk": false
+    },
+    {
+      "text": "我喜欢喝美式",
+      "isJunk": false
+    },
+    {
+      "text": "我喜欢喝美式不加糖",
+      "isJunk": false
+    },
+    {
+      "text": "我每天早上7点起床，晚上11点前睡觉",
+      "isJunk": false
+    },
+    {
+      "text": "我搬到上海了",
+      "isJunk": false
+    },
+    {
+      "text": "我老婆叫王丽",
+      "isJunk": false
+    },
+    {
+      "text": "我是产品经理",
+      "isJunk": false
+    },
+    {
+      "text": "我住在上海",
+      "isJunk": false
+    },
+    {
+      "text": "我每周三晚上练拳击",
+      "isJunk": false
+    },
+    {
+      "text": "2026年12月15日9点要上课",
+      "isJunk": false
+    },
+    {
+      "text": "我存钱买房",
+      "isJunk": false
+    },
+    {
+      "text": "王丽最爱郁金香",
+      "isJunk": false
+    },
+    {
+      "text": "我养了一只叫豆丁的橘猫，三岁了",
+      "isJunk": false
+    },
+    {
+      "text": "用户公司年会定在2027年1月18日，地点在苏州金鸡湖",
+      "isJunk": false
+    }
+  ],
+  "splitForCommit": {
+    "commit": [
+      "我对花生过敏",
+      "我周五要交季度报告",
+      "我喜欢喝美式"
+    ],
+    "pending": []
+  },
+  "addPending": {
+    "ok": true,
+    "added": 2,
+    "dropped": 4,
+    "kept": [
+      "我周五要交季度报告",
+      "我对花生过敏"
+    ]
+  },
+  "explicitDirectWrite": {
+    "path": "rememberExplicit → store.saveAs(chat) / POST /api/tomorrow/memory → store.save；不经过 isJunkFact",
+    "isJunk_花生过敏": false,
+    "test": "explicit-memory.test.mjs 9/9 绿（含「记一下：…」KEEP_RE 与 memory.updated 链路）"
+  }
+}

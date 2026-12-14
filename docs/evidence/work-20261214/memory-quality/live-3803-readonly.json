@@ -1,0 +1,144 @@
+{
+  "at": "2026-12-14T13:43:09.633Z",
+  "target": "http://127.0.0.1:3803 (生产只读；beta05 登录会话，仅 GET)",
+  "quality": {
+    "status": 200,
+    "total": 65,
+    "themed": 61,
+    "unlabeled": 4,
+    "unlabeledRatio": 0.9385,
+    "types": {
+      "fact": 64,
+      "goal": 1,
+      "taboo": 0,
+      "preference": 0
+    },
+    "pendingCount": 0,
+    "duplicateGroups": [
+      {
+        "n": 2,
+        "sim": 0.75
+      }
+    ],
+    "mergeCandidates": 2,
+    "topicRules": {
+      "wouldLabel": 4,
+      "themedAfter": 65,
+      "unlabeledAfter": 0,
+      "unlabeledRatioAfter": 1,
+      "byTopic": {
+        "家人朋友": 1,
+        "工作": 3
+      }
+    }
+  },
+  "judgments": {
+    "status": 200,
+    "total": 357,
+    "counts": {
+      "memory": 114,
+      "task": 235,
+      "event": 2,
+      "artifact": 0,
+      "claim": 0,
+      "verifier": 6
+    },
+    "limitationsCount": 6,
+    "top10Kinds": [
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory",
+      "memory"
+    ],
+    "top10Sources": [
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog",
+      "memory.changeLog"
+    ],
+    "kindMemory": {
+      "status": 200
+    }
+  },
+  "anchors": {
+    "status": 200,
+    "factId": "fact-79237570-9b09-4a52-ac9b-965fb2942b05",
+    "topic": "饮食",
+    "superseded": false,
+    "sourceKinds": [
+      {
+        "kind": "chat",
+        "match": "exact",
+        "hasQuote": true,
+        "hasMessageId": true
+      }
+    ],
+    "versions": [
+      {
+        "version": 1,
+        "op": "create"
+      }
+    ],
+    "workRefs": 0,
+    "why": null,
+    "coverage": {
+      "sources": "complete",
+      "versions": "complete",
+      "workRefs": "complete",
+      "notes": [
+        "原话锚点由同人对话/语音事件按「消息文本包含事实原文」精确匹配（创建前 7 天内或创建后 5 分钟内，取最近），非持久化外键；已附 conversationId/messageId 供复核。",
+        "删除类事件无法在锚点里展示已删条目（真删会同时擦除正文与版本史，接口对已删事实返回 404）；删除只留匿名指纹，变更记录见 /api/tomorrow/memory/changelog。",
+        "workRefs 扫描 tasks（supersededNote.taskId / result.memoryRefs）、runs.memoryRefs、work-artifacts.sections[].sourceRefs；events/routines 当前无 factId 外键，未纳入。",
+        "产物登记表当前无本人产物条目（或 work-artifacts.json 不存在）；产物来源只按已登记 sections[].sourceRefs 匹配。"
+      ]
+    },
+    "notesCount": 4
+  },
+  "isolation": {
+    "otherOwnerFact": {
+      "status": 404,
+      "body": {
+        "object": "error",
+        "code": "memory.not_found",
+        "message": "记忆不存在"
+      }
+    },
+    "missingFact": {
+      "status": 404,
+      "body": {
+        "object": "error",
+        "code": "memory.not_found",
+        "message": "记忆不存在"
+      }
+    },
+    "unauthJudgments": {
+      "status": 401
+    },
+    "unauthBody": {
+      "object": "error",
+      "code": "authn.unauthorized",
+      "message": "未登录或会话已过期"
+    }
+  },
+  "kindFilter": {
+    "status": 200,
+    "kind": "memory",
+    "returnedKinds": [
+      "memory",
+      "memory",
+      "memory"
+    ]
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "at": "2026-12-14T13:44:01.379Z",
+  "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+  "total": 357,
+  "counts": {
+    "memory": 114,
+    "task": 235,
+    "event": 2,
+    "artifact": 0,
+    "claim": 0,
+    "verifier": 6
+  },
+  "top10": [
+    {
+      "at": "2026-12-14T08:51:41.667Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.634Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.600Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.556Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.523Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.488Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.455Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.422Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.369Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    },
+    {
+      "at": "2026-12-14T08:51:41.311Z",
+      "kind": "memory",
+      "summary": "删除了一条记忆（不留原文）",
+      "refs": [],
+      "basisCount": 1,
+      "source": "memory.changeLog"
+    }
+  ],
+  "limitations": [
+    "chat.claim / chat.guard 只在对话流 SSE 实时下发，服务端无历史存储（application/adminMetrics.js 亦注明）→ 本读口 claim 0 条；已提供 server/tomorrow/judgmentLog.js 的 recordJudgment() 作为后续接线 hook（本批未改聊天管线）。",
+    "意图路由 reasonCode（ak7-*）等路由判定未落盘，不在归集中；如需留痕请在路由/开关处调用 recordJudgment()。",
+    "任务改期无独立历史表（tasks.updated_at 只保留最后值）；本读口列任务创建与完成/取消态、task_events 后台执行完成事件，改期历史未单列。",
+    "runLedger 只列有实际能力步骤或失败/有费用的运行（纯 quality:true 通过轮次不逐条列，避免刷屏）；按 refs.runId 可在运行账查完整步骤。",
+    "nightlyRuns 不单独成条（nightly 版本变更已由 memory.changeLog 的 nightly 项体现）；模型判定的合并/过时依赖模型，本批未验证。",
+    "work-artifacts 只登记 sourcesCount + sections[].sourceRefs，不存 sources 明细；产物判断的 basis 以模板/来源数/缺口/版本为主。"
+  ],
+  "byKindCount": {
+    "memory": 114,
+    "task": 235,
+    "event": 2,
+    "artifact": 0,
+    "claim": 0,
+    "verifier": 6
+  },
+  "note": "只归集已落盘真实记录；chat.claim/chat.guard 仅 SSE 无历史 → claim=0 并列 limitations；ak7 路由判定未落盘；任务改期无历史表。"
+}
