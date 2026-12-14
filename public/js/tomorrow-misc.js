@@ -463,10 +463,10 @@
     }
   }
   $$("#formChips .av-chip").forEach(function(ch){
-    ch.addEventListener("click", function(){ S.layout.form = ch.getAttribute("data-form"); save(); renderLayout(); });
+    ch.addEventListener("click", function(){ S.layout.form = ch.getAttribute("data-form"); S.layoutChosen = true; save(); renderLayout(); });
   });
   $$("#lenChips .av-chip").forEach(function(ch){
-    ch.addEventListener("click", function(){ S.layout.len = ch.getAttribute("data-len"); save(); renderLayout(); });
+    ch.addEventListener("click", function(){ S.layout.len = ch.getAttribute("data-len"); S.layoutChosen = true; save(); renderLayout(); });
   });
   function renderSysTaboos(){
     var box = $("#tabooReadList"); if(!box){ return; }
@@ -534,7 +534,7 @@
       ["page-memory", E.taboos, function(d){ return Array.isArray(d) ? d.map(function(t){ return { id: t.id, text: t.text, source: t.source, at: t.at ? relLastText(t.at) : "", remote: true }; }) : null; }, function(v){ S.taboos = v; }],
       ["page-relations", E.people, mapRelations, function(v){ S.people = v; }],
       ["page-insight", E.insights, function(d){ var arr = d && (Array.isArray(d) ? d : d.muse); return Array.isArray(arr) ? arr : null; }, function(v){ S.insights = v; }],
-      ["page-system", E.layout, function(d){ return (d && typeof d.form === "string" && typeof d.len === "string") ? { form: d.form, len: d.len } : null; }, function(v){ S.layout = v; }],
+      ["page-system", E.layout, function(d){ return (d && typeof d.form === "string" && typeof d.len === "string") ? { form: d.form, len: d.len } : null; }, function(v){ /* 后端 layout 恒为缺省 card/m（个性化未接入）：你选过就不覆盖你的选择，没选过才用后端缺省 */ var chosen = S.layoutChosen || (S.layout && (S.layout.form !== "card" || S.layout.len !== "m")); if(!chosen){ S.layout = v; } }],
     ];
     /* 弱网 P1：同页多 job（记忆 facts+taboos）要等全落地才摘骨架；失败按页聚合；摘骨架前先渲染，避免「数据到、页面没绘」的假空。 */
     var pagePending = {}, pageFailed = {}, pageFailMsg = {}, wanted = {}; (pageIds || []).forEach(function(pid){ wanted[pid] = 1; });

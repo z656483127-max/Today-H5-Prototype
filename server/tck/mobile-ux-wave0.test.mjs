@@ -283,8 +283,7 @@ test('⑤ 触控目标：任务页/Feed/记忆批量/更多菜单/QA 选项/登�
     ['Feed 卡 CTA', '.fc-actions.btn{flex:1;min-width:96px;min-height:44px'],
     ['Feed 处置四钮', '.fc-disp{min-height:44px'],
     ['Feed 安静按钮', '.fc-quiet-btn{min-height:44px'],
-    ['记忆批量按钮', '.ex-batch-bar.btn{min-height:44px'],
-    ['记忆候选复选框热区', '.ex-check{display:flex;align-items:center;min-height:44px'],
+    /* 确认卡/批量候选已下线（2026-12-11 自动记忆）；仅保留页面实际存在的触控目标 */
     ['Feed 更多 ⋯', '.tb-more{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px'],
     ['引导「试试」', '.ob-try-send{flex:none;min-height:44px'],
     ['语音模式按钮', '.vs-mode-btn{display:flex;align-items:center;gap:5px;min-height:44px'],

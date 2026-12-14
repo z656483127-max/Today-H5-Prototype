@@ -164,10 +164,10 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 .proactive-card .pc-head{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--color-brand-ink)}
 .proactive-card .pc-head b{font-size:12.5px;letter-spacing:.02em}
 .proactive-card .pc-dot{width:7px;height:7px;border-radius:50%;background:var(--color-brand);box-shadow:0 0 0 4px rgba(47,123,255,.12)}
-.proactive-card .pc-x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;color:var(--color-ink-3);padding:2px 4px;cursor:pointer;min-width:24px;min-height:24px;display:inline-flex;align-items:center;justify-content:center}
+.proactive-card .pc-x{margin-left:auto;border:none;background:transparent;font-size:18px;line-height:1;color:var(--color-ink-3);padding:2px 4px;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .proactive-card .pc-text{margin:7px 0 10px;font-size:13.5px;line-height:1.6;color:var(--color-ink-1)}
 .proactive-card .pc-acts{display:flex;gap:8px}
-.proactive-card .pc-btn{font-size:12px;padding:7px 13px;border-radius:9px;border:none;background:var(--color-brand);color:#fff;font-weight:600;cursor:pointer}
+.proactive-card .pc-btn{font-size:13px;padding:7px 13px;border-radius:9px;border:none;background:var(--color-brand-solid,#0071e3);color:#fff;min-height:44px;font-weight:600;cursor:pointer}
 .proactive-card .pc-btn.pc-ghost{background:transparent;color:var(--color-ink-2);border:1px solid var(--color-line)}
 /* 六缺件结构化提问卡（对齐 today 问卷式选择卡） */
 .clarify-card{margin:10px 0 4px;padding:13px 14px;border-radius:16px;border:1px solid rgba(47,123,255,.28);background:linear-gradient(160deg,rgba(47,123,255,.09),rgba(139,92,246,.06));max-width:92%}
@@ -185,11 +185,11 @@ html[data-effective="dark"] .task-card .task-act:first-child{background:rgba(0,1
 /* ===== P0 任务系统（2026-12-12）：列表/看板切换、项目筛选、优先级徽标、看板拖拽 ===== */
 .task-viewbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
 .task-view-toggle{display:inline-flex;padding:3px;border-radius:12px;background:var(--color-fill,#f1f2f4);border:1px solid var(--color-line);gap:2px}
-.task-view-toggle button{appearance:none;border:none;background:transparent;color:var(--color-ink-3);font-size:13px;font-weight:600;padding:6px 14px;border-radius:9px;min-height:34px;cursor:pointer}
+.task-view-toggle button{appearance:none;border:none;background:transparent;color:var(--color-ink-3);font-size:13px;font-weight:600;padding:6px 14px;border-radius:9px;min-height:44px;min-width:44px;cursor:pointer}
 .task-view-toggle button.on,.task-view-toggle button[aria-selected="true"]{background:var(--color-surface,#fff);color:var(--color-ink-1);box-shadow:0 1px 3px rgba(16,24,40,.12)}
 .task-view-toggle button:focus-visible{outline:2px solid var(--color-brand);outline-offset:1px}
 .task-project-filter{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:28px}
-.project-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--color-line);background:var(--color-surface,#fff);color:var(--color-ink-3);font-size:12px;font-weight:550;padding:5px 10px;border-radius:999px;min-height:28px;cursor:pointer}
+.project-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--color-line);background:var(--color-surface,#fff);color:var(--color-ink-3);font-size:12px;font-weight:550;padding:5px 10px;border-radius:999px;min-height:44px;cursor:pointer}
 .project-chip.on,.project-chip[aria-pressed="true"]{border-color:var(--color-brand);color:var(--color-brand-ink);background:var(--color-brand-weak,rgba(47,123,255,.10))}
 .project-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
 .task-card .tag.prio{font-weight:700;letter-spacing:.02em}
@@ -225,7 +225,7 @@ html[data-effective="dark"] .tag.prio-low{color:#75E0A7;background:rgba(18,161,8
 /* P0 日历：日/周/月（2026-12-12） */
 .sched-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .sched-tabs{display:inline-flex;gap:4px;background:rgba(15,23,42,.05);padding:3px;border-radius:10px}
-.sched-tab{border:0;background:transparent;font:inherit;font-size:var(--text-sm);color:var(--color-ink-2);padding:5px 12px;border-radius:8px;cursor:pointer}
+.sched-tab{border:0;background:transparent;font:inherit;font-size:var(--text-sm);color:var(--color-ink-2);padding:5px 12px;border-radius:8px;cursor:pointer;min-width:44px;min-height:44px}
 .sched-tab.on{background:#fff;color:var(--color-ink);box-shadow:0 1px 3px rgba(15,23,42,.12);font-weight:600}
 .sched-nav{display:inline-flex;align-items:center;gap:4px}
 .sched-range{margin:8px 0 4px;font-size:var(--text-sm);color:var(--color-ink-2)}

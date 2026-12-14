@@ -101,15 +101,40 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }, function () { return { ok: r.ok, data: null }; }); })
       .catch(function () { return { ok: false, data: null }; });
   }
-  var supBusy = false;
+  var supBusy = false, supLastAt = 0;
   function day(ms) { var d = new Date(ms); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
-  function renderSuperseded() {
+  function supersededError(list) {
+    var box = document.getElementById('supersededBox');
+    if (!box) {
+      box = el('div'); box.id = 'supersededBox'; box.style.marginTop = '14px';
+      if (list.parentNode) list.parentNode.insertBefore(box, list.nextSibling);
+    }
+    var old = box.querySelector('.mem-load-err');
+    if (old) old.remove();
+    var note = el('p', 'small mem-load-err', '已过时的记忆暂时读不到，不代表没有。');
+    note.setAttribute('role', 'status');
+    var btn = el('button', 'btn btn-ghost mem-retry', '再试一次'); btn.type = 'button';
+    btn.addEventListener('click', function () { renderSuperseded(true); });
+    note.appendChild(document.createTextNode(' '));
+    note.appendChild(btn);
+    box.appendChild(note);
+  }
+  function renderSuperseded(force) {
     var list = document.getElementById('factList'); if (!list || supBusy) return;
+    /* scan() 每次 DOM 变动都会进来：15 秒内不重复拉，切 tab 回来不无谓请求；
+       数据真变了走 tomorrow:data-changed 失效（见 start），重试按钮 force。 */
+    if (!force && supLastAt && Date.now() - supLastAt < 15000) return;
     supBusy = true;
     api('GET', '/api/tomorrow/memory/superseded').then(function (r) {
       supBusy = false;
+      if (!r.ok || !r.data || !Array.isArray(r.data.items)) {
+        /* 失败不整卡消失：已有旧内容保留，只加失败说明 + 重试 */
+        supersededError(list);
+        return;
+      }
+      supLastAt = Date.now();
       var box = document.getElementById('supersededBox');
-      var items = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : [];
+      var items = r.data.items;
       if (!items.length) { if (box) box.remove(); return; }
       if (!box) { box = el('div'); box.id = 'supersededBox'; box.style.marginTop = '14px'; list.parentNode.insertBefore(box, list.nextSibling); }
       box.textContent = '';
@@ -139,7 +164,7 @@
     });
   }
   // ---- 记忆页「我对你的了解」（M3）：模型按当前记忆写的画像，每段有依据；依据被改删时整份不显示、后台重写 ----
-  var sumBusy = false, sumRetry = 0;
+  var sumBusy = false, sumRetry = 0, sumLastAt = 0;
   function ago(iso) {
     var m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
     return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前';
@@ -163,6 +188,8 @@
   function renderSummary(force) {
     var box = document.getElementById('summaryBox');
     if (!box || sumBusy) return;
+    /* scan() 高频触发时 15 秒内不重复拉画像；force（重试/重写轮询/数据变更失效后）不受限 */
+    if (!force && sumLastAt && Date.now() - sumLastAt < 15000 && box.getAttribute('data-state')) return;
     if (box.querySelector('textarea')) { setTimeout(function () { renderSummary(force); }, 6000); return; } // 他正在写纠正，别把输入框刷掉
     sumBusy = true;
     if (force || !box.getAttribute('data-state')) {
@@ -176,8 +203,9 @@
     }
     api('GET', '/api/tomorrow/memory/summary').then(function (r) {
       sumBusy = false;
+      if (r.ok && r.data) sumLastAt = Date.now();
       box.setAttribute('aria-busy', 'false');
-      if (box.querySelector('textarea')) { setTimeout(renderSummary, 6000); return; }
+      if (box.querySelector('textarea')) { setTimeout(function () { renderSummary(true); }, 6000); return; }
       var d = r.ok && r.data ? r.data : null;
       if (!d) {
         if (box.getAttribute('data-state') === 'fresh') return; // 已有画像时刷新失败不撤下旧内容
@@ -211,7 +239,7 @@
         box.appendChild(el('p', 'mem-state', '我还在慢慢了解你。平时随口说说你的事，或者说“记住：……”，这里就会慢慢长出来。'));
       }
       // 后台在重写：过一会儿再取一次（最多 3 次）
-      if (d.updating && sumRetry < 3) { sumRetry++; setTimeout(renderSummary, 6000); } else if (!d.updating) sumRetry = 0;
+      if (d.updating && sumRetry < 3) { sumRetry++; setTimeout(function () { renderSummary(true); }, 6000); } else if (!d.updating) sumRetry = 0;
     });
   }
   // B4：画像哪里不对 → 他的原话记成一条「你说的」记忆，旧说法失效，画像立刻重写（画像不能直接手改：只能由记忆写出来）
@@ -237,11 +265,19 @@
     });
     box.appendChild(link);
   }
+  var scanQueued = false;
   function scan() {
-    renderSummary();
-    renderSuperseded();
-    var list = document.getElementById('factList'); if (!list) return;
-    Array.prototype.forEach.call(list.querySelectorAll('.mem-item[data-fact-id]'), attach);
+    /* MutationObserver 一次渲染能连触发很多次：合并成一次，删除按钮照常挂，
+       画像/已过时各自再有 15 秒节流 + 在途去重，切 tab 不无谓重拉。 */
+    if (scanQueued) return;
+    scanQueued = true;
+    setTimeout(function () {
+      scanQueued = false;
+      renderSummary();
+      renderSuperseded();
+      var list = document.getElementById('factList'); if (!list) return;
+      Array.prototype.forEach.call(list.querySelectorAll('.mem-item[data-fact-id]'), attach);
+    }, 0);
   }
   // ---- 聊天里长按 →「删除这条」（只对自己说的话）：按原文删服务端所有同句原话 + 撤下由它抽出的待确认候选 + 留删除指纹 ----
   var lastMsg = null;
@@ -278,6 +314,8 @@
   }
   function start() {
     setupMsgDelete();
+    /* 数据真变了（删/改/记新记忆）就失效节流，下一次 scan 立刻重拉画像与已过时 */
+    document.addEventListener('tomorrow:data-changed', function () { sumLastAt = 0; supLastAt = 0; });
     scan();
     var list = document.getElementById('factList');
     if (list && typeof MutationObserver === 'function') new MutationObserver(scan).observe(list, { childList: true });

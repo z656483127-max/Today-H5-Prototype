@@ -125,7 +125,8 @@ test('提醒到点触发：窗口内命中、超时不补发、同一条只触�
 test('接线：range 用 from/to 编码拉取、新建 POST、删除 DELETE、点击空格切到当天；读不到显式报错不假装空', () => {
   assert.match(page, /TomorrowAPI\.get\("\/api\/tomorrow\/events\/range\?from=" \+ encodeURIComponent\(range\.from\) \+ "&to=" \+ encodeURIComponent\(range\.to\)\)/);
   assert.match(page, /if\(!d \|\| d\.object !== "schedule"\)/);
-  assert.match(page, /TOMORROW_CALENDAR_EVENTS 未关闭/);
+  assert.match(page, /schedState\.error = "日历暂时读不到，稍后再试；你记下的日程不会丢。"/, '读不到时给明确错误文案，不假装空');
+  assert.match(page, /if\(errEl\)\{ errEl\.hidden = !schedState\.error; errEl\.textContent = schedState\.error \|\| ""; \}/, '错误条显式展示');
   assert.match(page, /TomorrowAPI\.post\("\/api\/tomorrow\/events", body\)/);
   assert.match(page, /TomorrowAPI\.del\("\/api\/tomorrow\/events\/" \+ encodeURIComponent\(id\)\)/);
   assert.match(page, /r\.object !== "event"/);

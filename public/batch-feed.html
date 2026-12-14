@@ -573,11 +573,26 @@
   // [结束] 数据：请求与合并
 
   // [开始] 数据：拉取与错误分类
+  var sessionTokenPromise = null;
+  function sessionToken() {
+    if (typeof window.__tmSessionToken === 'function') return window.__tmSessionToken();
+    if (!sessionTokenPromise) {
+      var base = (typeof window.TOMORROW_API_BASE === 'string') ? window.TOMORROW_API_BASE.replace(/\/+$/, '') : '';
+      sessionTokenPromise = fetch(base + '/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (j) { return (j && j.token) || null; })
+        .catch(function () { return null; });
+    }
+    return sessionTokenPromise;
+  }
   async function apiGetBatches(cursor) {
     var query = '?limit=' + PAGE_LIMIT;
     if (cursor) { query += '&cursor=' + encodeURIComponent(cursor); }
     try {
-      var response = await fetch(API_URL + query, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } });
+      var token = await sessionToken();
+      var headers = { 'X-Requested-With': 'fetch' };
+      if (token) headers['x-p5-session'] = token;
+      var response = await fetch(API_URL + query, { credentials: 'include', headers: headers });
       var data = null;
       try { data = await response.json(); } catch (error) { data = null; }
       return { status: response.status, ok: response.ok, data: data };
@@ -590,12 +605,12 @@
     var code = data.code || '';
     if (result.status === 409 || code === 'feed_batches.snapshot_changed') { return 'conflict'; }
     if (result.status === 410 || code === 'feed_batches.cursor_expired' || code === 'feed_batches.invalid_cursor') { return 'conflict'; }
-    if (result.status === 404 && code === 'feed_batches.disabled') { return 'disabled'; }
+    if (result.status === 404 && (code === 'feed_batches.disabled' || code === 'demo.feature_disabled')) { return 'disabled'; }
     if (result.status === 401) { return 'auth'; }
     return 'error';
   }
   function errorMessage(kind) {
-    if (kind === 'disabled') { return '批次流暂未开启（需 FEED_BATCHES=1），请联系维护者。'; }
+    if (kind === 'disabled') { return '这个功能还没开通，开通后你就能在这里看到批次了。'; }
     if (kind === 'auth') { return '登录已失效，请重新登录后再看批次流。'; }
     return '批次流暂时没加载出来，请稍后重试。';
   }

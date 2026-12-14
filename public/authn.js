@@ -10,11 +10,27 @@
 
   function clearOwnerCache() {
     if (!ownerId) return;
-    const prefix = 'tomorrow.owner.' + ownerId + '.';
+    // 真实键清单（与 tomorrow-core / tck / 各模块对齐）：账号专属键 + 旧版全局键。
+    // 旧版全局键没有 owner 后缀，留着会把上一个账号的偏好/抑制状态带给下一个账号，一并清掉。
+    const exact = new Set([
+      'tomorrow.v1.' + ownerId,
+      'tm-onboarded.' + ownerId,
+      'tm-layout-adopted', 'tm-layout-adopted.' + ownerId,
+      'tm-brief-len', 'tm-brief-len.' + ownerId,
+      'tm-push-guide', 'tm-task-view', 'tm-nomem', 'tm-tips-seen', 'tm-tf-done',
+    ]);
+    const prefixes = [
+      'tomorrow.owner.' + ownerId + '.',
+      'tck.autogen.' + ownerId + '.',
+      'tck.autogen.', // 旧版无 owner 的自动生成键，同样会抑制下一个账号
+    ];
     try {
+      if (localStorage.getItem && localStorage.getItem('tm-owner') === ownerId) localStorage.removeItem('tm-owner');
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i);
-        if (key?.startsWith(prefix)) localStorage.removeItem(key);
+        if (key && (exact.has(key) || prefixes.some((prefix) => key.startsWith(prefix)))) {
+          localStorage.removeItem(key);
+        }
       }
     } catch {
       // Storage may be disabled. Server identity still controls access.
@@ -125,14 +141,29 @@
     }
 
   function validNext(value) {
-    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('://')) return null;
-    return value;
+    if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\') || /[\u0000-\u0020\\]/.test(value)) return null;
+    try {
+      const url = new URL(value, location.origin);
+      if (url.origin !== location.origin) return null;
+      return url.pathname + url.search + url.hash;
+    } catch {
+      return null;
+    }
   }
 
     login?.addEventListener('submit', async (event) => {
       event.preventDefault();
       const ok = await action('login', Object.fromEntries(new FormData(login)), login.querySelector('button'));
       if (!ok) return;
+      // 换账号登录：清掉旧版无 owner 的全局键，避免上一个账号的偏好/抑制状态带过来
+      try {
+        ['tm-layout-adopted', 'tm-brief-len', 'tm-push-guide', 'tm-task-view', 'tm-nomem', 'tm-tips-seen', 'tm-tf-done']
+          .forEach((key) => localStorage.removeItem(key));
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith('tck.autogen.') && key.split('.').length === 4) localStorage.removeItem(key);
+        }
+      } catch {}
       const fromForm = login.querySelector('input[name="next"]')?.value;
       const fromUrl = new URLSearchParams(location.search || '').get('next');
       const next = validNext(fromForm || fromUrl);

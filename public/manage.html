@@ -737,11 +737,31 @@
   </div>
 </main>
 <script>
-async function apiGet(path) { try { const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch'}}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
+// demo 模式带 x-p5-session，账号模式靠 cookie；与主页面共用令牌，独立打开时自己取一次
+let sessionTokenPromise = null;
+function sessionToken() {
+  if (typeof window.__tmSessionToken === 'function') return window.__tmSessionToken();
+  if (!sessionTokenPromise) {
+    const base = (typeof window.TOMORROW_API_BASE === 'string') ? window.TOMORROW_API_BASE.replace(/\/+$/, '') : '';
+    sessionTokenPromise = fetch(base + '/api/tomorrow/session', { method: 'POST', cache: 'no-store' })
+      .then((r) => (r && r.ok ? r.json() : null))
+      .then((j) => (j && j.token) || null)
+      .catch(() => null);
+  }
+  return sessionTokenPromise;
+}
+async function withSessionHeaders(headers) {
+  const token = await sessionToken();
+  const h = Object.assign({}, headers || {});
+  if (token) h['x-p5-session'] = token;
+  return h;
+}
+async function apiGet(path) { try { const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' }); const r = await fetch(path, { credentials: 'include', headers: headers}); if (!r.ok) throw new Error('http ' + r.status); return await r.json();} catch (e) { return null;}}
 
 async function apiPost(path, body) {
   try {
-    const r = await fetch(path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body) });
+    const headers = await withSessionHeaders({ 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' });
+    const r = await fetch(path, { method: 'POST', credentials: 'include', headers: headers, body: JSON.stringify(body) });
     let data = null;
     try { data = await r.json(); } catch (e) { data = null; }
     return { ok: r.ok, status: r.status, data: data };
@@ -752,7 +772,8 @@ async function apiPost(path, body) {
 
 async function apiDelete(path, body) {
   try {
-    const r = await fetch(path, { method: 'DELETE', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' }, body: JSON.stringify(body) });
+    const headers = await withSessionHeaders({ 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' });
+    const r = await fetch(path, { method: 'DELETE', credentials: 'include', headers: headers, body: JSON.stringify(body) });
     let data = null;
     try { data = await r.json(); } catch (e) { data = null; }
     return { ok: r.ok, status: r.status, data: data };
@@ -814,7 +835,8 @@ const METRICS_REASON_LABEL = {
 
 async function fetchMetricsJson(path) {
   try {
-    const r = await fetch(path, { credentials: 'include', headers: { 'X-Requested-With': 'fetch' } });
+    const headers = await withSessionHeaders({ 'X-Requested-With': 'fetch' });
+    const r = await fetch(path, { credentials: 'include', headers: headers });
     let data = null;
     try { data = await r.json(); } catch (e) { data = null; }
     return { status: r.status, ok: r.ok, data: data };

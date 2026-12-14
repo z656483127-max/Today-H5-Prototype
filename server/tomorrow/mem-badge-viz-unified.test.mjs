@@ -13,33 +13,14 @@ const html = tomorrowPageSource();
 // E1 瘦身：红点样式原样搬到 public/tomorrow-core.css，样式断言查样式源。
 const pageCss = fs.readFileSync(path.join(root, 'public', 'tomorrow-core.css'), 'utf8');
 
-// —— ⑤ 记忆页红点：有待确认候选时「记忆」标签显示数字（GET /api/tomorrow/extract 条数）；无候选隐藏 ——
+// —— ⑤ 记忆红点：随确认卡下线移除（2026-12-11 自动记忆；2026-12-14 清理死代码）——
+// 原「待确认候选数」红点已无数据来源，不得回归；页面不再挂 data-mem-badge 或取数/样式。
 
-test('⑤ 红点挂点：底部 Tab / 抽屉 / 桌面边栏三处「记忆」入口各带一个 data-mem-badge', () => {
-  assert.equal((html.match(/<em class="mem-badge" data-mem-badge hidden><\/em>/g) || []).length, 3, 'data-mem-badge 挂点应恰有 3 处');
-  assert.match(html, /<button class="tab"[^>]*data-tab="memory">[\s\S]{0,400}?<span>记忆<em class="mem-badge" data-mem-badge hidden><\/em><\/span>[\s\S]{0,20}?<\/button>/, '底部 Tab');
-  assert.match(html, /<button class="drawer-item"[^>]*data-dnav="memory">[\s\S]{0,400}?<span class="tx">记忆<em class="mem-badge" data-mem-badge hidden><\/em><\/span>[\s\S]{0,20}?<\/button>/, '抽屉');
-  assert.match(html, /<button class="sb-item"[^>]*data-nav="memory">[\s\S]{0,400}?<span>记忆<em class="mem-badge" data-mem-badge hidden><\/em><\/span>[\s\S]{0,20}?<\/button>/, '桌面边栏');
-});
-
-test('⑤ 红点取数：GET /api/tomorrow/extract 取 items 长度；0 隐藏；读失败保留旧值（PF-06 不误清零）', () => {
-  assert.match(html, /function refreshMemTabBadge\(\)/);
-  assert.match(html, /apiSend\("GET", "\/api\/tomorrow\/extract\?limit=100"\)/);
-  // PF-06（呈现→反馈审计 2026-12-08）：读失败（res 非 ok / items 不是数组）直接 return，不再把红点清成 0。
-  assert.match(html, /var items = res && res\.ok && res\.data && Array\.isArray\(res\.data\.items\) \? res\.data\.items : null; if\(!items\)\{ return; \}/);
-  assert.doesNotMatch(html, /Array\.isArray\(res\.data\.items\) \? res\.data\.items\.length : 0/, '读失败不得按 0 清零旧红点');
-  assert.match(html, /b\.hidden = !\(n > 0\)/);
-  assert.match(html, /n > 99 \? "99\+" : String\(n\)/);
-});
-
-test('⑤ 红点接线：candidates-changed 事件驱动刷新；记忆页渲染/回复轮询同源补漆', () => {
-  assert.match(html, /addEventListener\("tomorrow:memory-candidates-changed", renderExtract\);[^\n]*addEventListener\("tomorrow:memory-candidates-changed", refreshMemTabBadge\)/);
-  assert.match(html, /S\.extractCount = d\.items\.length;[^\n]*paintMemTabBadge\(S\.extractCount\)/);
-  assert.match(html, /S\.extractCount = items\.length;[^\n]*paintMemTabBadge\(S\.extractCount\)/);
-});
-
-test('⑤ 红点样式：红色药丸数字，hidden 全局规则生效', () => {
-  assert.match(pageCss, /\.mem-badge\{[^}]*border-radius:999px[^}]*background:#FF3B30/);
+test('⑤ 记忆红点随确认卡下线移除：Tab/抽屉/边栏不再挂 data-mem-badge，也无取数/样式残留', () => {
+  assert.equal((html.match(/data-mem-badge/g) || []).length, 0, '不再挂 data-mem-badge');
+  assert.doesNotMatch(html, /function refreshMemTabBadge\(/);
+  assert.doesNotMatch(html, /function paintMemTabBadge\(/);
+  assert.doesNotMatch(pageCss, /\.mem-badge\{/);
 });
 
 // —— ⑩ isViz 同词三路统一：报告/汇报/简报族 → 服务端文档链路（开工具）；本地可视化只留「可视化/对比」专属词 ——

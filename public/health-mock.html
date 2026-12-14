@@ -127,13 +127,13 @@
 <main class="page">
   <!-- 组件：页面标题 [开始] -->
   <header>
-    <h1 class="title">健康仪表盘</h1>
+    <h1 class="title">健康（演示）</h1>
     <p class="date" id="dayKey"></p>
   </header>
   <!-- 组件：页面标题 [结束] -->
 
   <!-- 组件：模拟横幅 [开始] -->
-  <div class="banner" id="simBanner" hidden>模拟数据——H5 版演示；真实健康采集为原生能力（即将支持）</div>
+  <div class="banner" id="simBanner">演示数据：这里不是你的真实健康记录，真实采集还没接上。</div>
   <!-- 组件：模拟横幅 [结束] -->
 
   <!-- 组件：指标列表 [开始] -->
@@ -141,7 +141,7 @@
   <!-- 组件：指标列表 [结束] -->
 
   <!-- 组件：暂无数据 [开始] -->
-  <div class="empty" id="emptyState" hidden>暂无数据</div>
+  <div class="empty" id="emptyState" hidden>还没有你的健康记录。真实采集接上后，这里会显示你的睡眠、步数和心率。</div>
   <!-- 组件：暂无数据 [结束] -->
 
   <!-- 组件：页脚说明 [开始] -->
@@ -160,14 +160,14 @@ async function apiGet(path) { try { const r = await fetch(path, { credentials: '
     const trendClass = { up: 'up', down: 'down', flat: 'flat' };
     metricsEl.textContent = '';
     if (!data) {
-      banner.hidden = true;
+      banner.hidden = false;
       dayKeyEl.textContent = '';
       noteEl.textContent = '';
       emptyEl.hidden = false;
       return;
     }
     emptyEl.hidden = true;
-    banner.hidden = !(data.simulated === true);
+    banner.hidden = false; /* 演示页恒标演示，不因数据形状去掉提醒 */
     dayKeyEl.textContent = data.dayKey ? data.dayKey : '';
     const metrics = Array.isArray(data.metrics) ? data.metrics : [];
     if (metrics.length === 0) {
