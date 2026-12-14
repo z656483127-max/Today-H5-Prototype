@@ -84,7 +84,12 @@ export function addPending(actor, facts, options = {}) {
   // 不进待确认也不进记忆。只挡明显垃圾，拿不准放行；规则与直写 splitForCommit 同一份（memory/autoCommit.js isJunkFact）。
   // 不带 originText 的调用（内部迁移/测试夹具/显式补录）不筛，避免改动非抽取入口的既有语义。
   const filter = typeof originText === 'string' && originText.trim().length > 0;
-  const kept = filter ? facts.filter((f) => !isJunkFact(f && f.text)) : facts;
+  // 结构合法才做垃圾过滤：空文本/超长文本必须留给校验层做整批拒绝（t25 契约：前项通过后项为空/超长 → 整批不写 pending）。
+  const junkCheckable = (f) => {
+    const text = f && typeof f.text === 'string' ? f.text : '';
+    return text.trim().length > 0 && text.length <= 2000;
+  };
+  const kept = filter ? facts.filter((f) => !junkCheckable(f) || !isJunkFact(f && f.text)) : facts;
   const dropped = facts.length - kept.length;
   if (!kept.length) return { ok: true, added: 0, dropped };
   const result = mutate(state => candidatePipelineEnabled()

@@ -1815,7 +1815,7 @@
     "file": "server/tomorrow/memory/topics.js",
     "layer": "shared-contract",
     "responsibility": "记忆主题分组 + 目标（记忆成熟度 #3，2026-12-11）【shared-contract，纯函数】。",
-    "evidenceLine": 19,
+    "evidenceLine": 58,
     "evidence": "export function parseTopics(value, facts) {"
   },
   {
@@ -2600,7 +2600,7 @@
     "file": "server/tomorrow/application/memoryAnchors.js",
     "layer": 4,
     "responsibility": "W3 记忆锚点读口聚合（2026-12-14，L4 只读）：本人 fact/版本史/失效原因 + 对话原话事件匹配 + memory-files 反查 + 投影事件 + 关联工作（tasks/runs/work-artifacts）；owner 隔离，无外键处如实标 partial/unknown。",
-    "evidenceLine": 149,
+    "evidenceLine": 176,
     "evidence": "export function memoryAnchorsFor(actor, factId, deps = {}) {"
   },
   {
@@ -2623,5 +2623,12 @@
     "responsibility": "W3 判断留痕可选新记录（2026-12-14，L3 owner 域 JSON 存储）：judgments.json 文件锁+原子写；recordJudgment() 独立 hook 点（本批未接聊天管线）/readJudgmentLog 按 actor 隔离；ownerPurge 按 actor 剥除。",
     "evidenceLine": 60,
     "evidence": "export function recordJudgment(actor, entry, { env = process.env, now = Date.now(), filePath = judgmentLogPath(env) } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/application/workMemory.js",
+    "layer": 4,
+    "responsibility": "W2 工作记忆聚合读口（2026-12-14，L4 只读）：任务 work / 项目 work / 审核追溯 trace 聚合（tasks/work-artifacts/memory/agentTasks/runLedger/verifier-log/project/documents/calendar）；owner 隔离，取不到如实 limitations，不写存储不调模型。",
+    "evidenceLine": 610,
+    "evidence": "export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {"
   }
 ]

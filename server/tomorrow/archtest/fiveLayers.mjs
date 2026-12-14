@@ -19,6 +19,7 @@ const additions = new Map();
 // + 产物登记表（L3）+ 生成管线（L4）。L2 chat/reply 不直接依赖 workActions：执行器由 L5 聊天入口以 toolContext 注入。
 additions.set('server/tomorrow/workTime.js','shared-contract');
 additions.set('server/tomorrow/application/workActions.js',4);
+additions.set('server/tomorrow/application/workMemory.js',4);
 additions.set('server/tomorrow/workArtifactStore.js',3);
 additions.set('server/tomorrow/generate/workPipeline.js',4);
 // 第二轮（2026-12-14）：追问跟进状态（L3）+ 到点投递记录（L3）+ 到点投递应用（L4）

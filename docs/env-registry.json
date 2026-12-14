@@ -2031,7 +2031,7 @@
       "category": "feature-flag",
       "default": "1",
       "stage": "beta",
-      "owner": "semantic",
+      "owner": "dsh",
       "since": "2026-12-14",
       "reviewBy": "2027-03-14",
       "description": "W1 语义检索总开关（默认开）：'0'/'false'/'off' 关 = 只走原 FTS/词面；无 DASHSCOPE_API_KEY / embed 失败 / 超时一律自动 fail-open 回退 FTS（不报错不阻断）",
