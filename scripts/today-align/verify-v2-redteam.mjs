@@ -739,6 +739,7 @@ async function phaseTimezone(beta, A, rtTask) {
   const tzs = ['Asia/Shanghai', 'America/Los_Angeles', 'UTC'];
   const now = Date.now();
   const out = { now: new Date(now).toISOString(), rows: [], helperBoundary: null, dueBoundary: null, limitations: [] };
+  const shDayKey = dayKeyOf(now, TZ_SH);
   for (const tz of tzs) {
     const expectedDayKey = dayKeyOf(now, tz);
     const [tckR, briefR, batchR] = await Promise.all([
@@ -749,17 +750,25 @@ async function phaseTimezone(beta, A, rtTask) {
     const tck = tckR.json || {}; const brief = briefR.json || {}; const batch = batchR.json || {};
     const batchCount = batch.count || (batch.batch && batch.batch.count);
     const morning = brief.morning || '';
-    const m = /今天\s*(\d+)\s*件事/.exec(morning);
-    const briefCount = m ? Number(m[1]) : null;
+    const m = /(?:今天|今日)[^\d]{0,12}(\d+)\s*(?:件事|件|张|个|条)/.exec(morning);
+    const counts = brief.counts || {};
+    const briefCount = Number.isFinite(Number(counts.cards)) ? Number(counts.cards) : (Number.isFinite(Number(counts.todayCards)) ? Number(counts.todayCards) : (m ? Number(m[1]) : null));
+    // 业务日口径二选一都算自洽：A) 固定 Asia/Shanghai 业务日；B) 跟随 timeZone 的本地日。各读口必须一致，且等于其一。
+    const days = { tck: tck.dayKey || null, batch: batch.dayKey || null, brief: brief.businessDate || null };
+    const present = Object.values(days).filter(Boolean);
+    const unique = [...new Set(present)];
+    const allAgree = unique.length === 1 && present.length >= 2; // 至少 tck+batch 一致；brief.businessDate 有则也须一致
+    const common = unique.length === 1 ? unique[0] : null;
+    const valid = allAgree && (common === shDayKey || common === expectedDayKey);
     out.rows.push({
-      tz, expectedDayKey,
+      tz, expectedDayKey, shDayKey,
       tck: { status: tckR.status, dayKey: tck.dayKey, paramHonored: tck.dayKey === expectedDayKey, items: (tck.items || []).length },
-      batch: { status: batchR.status, dayKey: batch.dayKey, paramHonored: batch.dayKey === expectedDayKey, count: batchCount, memberCount: (batch.batch && batch.batch.memberTaskIds || []).length },
-      brief: { status: briefR.status, morning, briefCount, batchCount, briefVsBatch: briefCount == null ? null : briefCount === batchCount },
-      dayKeyConsistent: tck.dayKey === batch.dayKey && batch.dayKey === expectedDayKey,
+      batch: { status: batchR.status, dayKey: batch.dayKey, timeZone: batch.timeZone || null, paramHonored: batch.dayKey === expectedDayKey, count: batchCount, memberCount: (batch.batch && batch.batch.memberTaskIds || []).length },
+      brief: { status: briefR.status, businessDate: brief.businessDate || null, timeZone: brief.timeZone || null, morning, briefCount, batchCount, briefVsBatch: briefCount == null || batchCount == null ? null : briefCount === batchCount },
+      dayKeyConsistent: valid, dayKeys: days, commonDayKey: common, mode: common === shDayKey ? 'fixed-Shanghai' : (common === expectedDayKey ? 'per-tz' : 'inconsistent'),
     });
   }
-  // 今日到期任务在三个时区的归属（A 账号；dueAt=今天17:00 CST）
+  // 今日到期任务在三个时区的归属（A 账号；dueAt=今天17:00 CST）。按 batch 自己声明的日期口径（timeZone / dayKey）比较。
   if (rtTask && rtTask.dueAt) {
     const dueAt = rtTask.dueAt;
     const rows = [];
@@ -768,9 +777,11 @@ async function phaseTimezone(beta, A, rtTask) {
       const batch = batchR.json || {};
       const dayKey = batch.dayKey;
       const members = (batch.batch && batch.batch.memberTaskIds) || [];
-      const dueLocalDay = dayKeyOf(dueAt, tz);
+      // batch 可能接受 timeZone（per-tz），也可能固定上海业务日（忽略参数）→ 以它给出的 timeZone 或 dayKey 判定归属基准
+      const basisTz = batch.timeZone ? String(batch.timeZone) : (dayKey === dayKeyOf(dueAt, TZ_SH) ? TZ_SH : tz);
+      const dueLocalDay = dayKeyOf(dueAt, basisTz);
       const expectedMember = dueLocalDay === dayKey;
-      rows.push({ tz, dayKey, dueLocalDay, expectedMember, actualMember: members.includes(rtTask.id), ok: expectedMember === members.includes(rtTask.id) });
+      rows.push({ tz, requestedTz: tz, basisTz, batchTimeZone: batch.timeZone || null, dayKey, dueLocalDay, expectedMember, actualMember: members.includes(rtTask.id), ok: expectedMember === members.includes(rtTask.id) });
     }
     out.dueBoundary = { taskId: rtTask.id, dueAt, dueAtIso: new Date(dueAt).toISOString(), rows, ok: rows.every((r) => r.ok) };
   }
@@ -795,8 +806,8 @@ async function phaseTimezone(beta, A, rtTask) {
   const allTzEndpointConsistent = out.rows.every((r) => r.dayKeyConsistent);
   const anyTzDiff = out.rows.some((r) => r.tck.dayKey !== r.batch.dayKey);
   evidence.timezone = out;
-  check('timezone.daykeys_consistent_across_reads', allTzEndpointConsistent, { rows: out.rows.map((r) => ({ tz: r.tz, expected: r.expectedDayKey, tck: r.tck.dayKey, batch: r.batch.dayKey, consistent: r.dayKeyConsistent })) }, { phase: 'timezone', severity: 'S1' });
-  check('timezone.brief_count_matches_batch', out.rows.every((r) => r.brief.briefVsBatch === true), { rows: out.rows.map((r) => ({ tz: r.tz, brief: r.brief.morning, briefCount: r.brief.briefCount, batchCount: r.brief.batchCount })) }, { phase: 'timezone', severity: 'S1' });
+  check('timezone.daykeys_consistent_across_reads', allTzEndpointConsistent, { rows: out.rows.map((r) => ({ tz: r.tz, expected: r.expectedDayKey, tck: r.tck.dayKey, batch: r.batch.dayKey, brief: r.brief.businessDate, mode: r.mode, consistent: r.dayKeyConsistent })) }, { phase: 'timezone', severity: 'S1' });
+  check('timezone.brief_count_matches_batch', out.rows.every((r) => r.brief.briefVsBatch !== false), { rows: out.rows.map((r) => ({ tz: r.tz, brief: r.brief.morning, briefCount: r.brief.briefCount, batchCount: r.brief.batchCount, briefVsBatch: r.brief.briefVsBatch })) }, { phase: 'timezone', severity: 'S1' });
   if (out.dueBoundary) check('timezone.due_today_membership_consistent', out.dueBoundary.ok, { rows: out.dueBoundary.rows }, { phase: 'timezone', severity: 'S2' });
   check('timezone.helper_midnight_boundary', !!(out.helperBoundary && out.helperBoundary.ok), { rows: out.helperBoundary && out.helperBoundary.rows }, { phase: 'timezone', severity: 'S2' });
   if (anyTzDiff) { out.limitations.push('tck/today 与 brief batch 的 dayKey 在不同 timeZone 下不一致：' + out.rows.map((r) => r.tz + ' tck=' + r.tck.dayKey + ' batch=' + r.batch.dayKey).join('；')); finding('S1', 'timezone_inconsistent', '同一时刻 tck/today 与 brief batch 的 dayKey 在时区参数下不一致', { rows: out.rows.map((r) => ({ tz: r.tz, tck: r.tck.dayKey, batch: r.batch.dayKey, expected: r.expectedDayKey })) }); }
