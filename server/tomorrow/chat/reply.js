@@ -709,7 +709,9 @@ const MATERIAL_GUIDE_BODY = [
   '· 数据少先写短材料（≤1 页 / ≤3 节）；数据足再展开。可以删节、合节、改节名、加节，不套满固定章节：没卡点就不硬列「卡点」，没报价/案例/交付就不硬造。',
   '· 只用下面「材料真实来源」+ 他本轮原话里的事实：数字/金额/日期/人名/承诺/案例必须能在来源里找到；来源没有的就不写、不编。可以基于来源做归纳、建议、下一步、取舍，但把建议和事实分开说。',
   '· 同一事实只写一次（放在最相关的节）；不要把同一来源句铺到好几节，不要复读。与这件事无关的来源不要用（例如给带豆包洗澡的周报不要写「周五交方案」「我叫周远」）。',
-  '· 缺的信息如果会影响交付：集中写在最后 1 节「需要你确认」，最多 3 条具体问题；不要半篇「待补充」，不要空节，不要用「待补充：…」占位凑数。',
+  '· 缺的信息如果会影响交付：集中写在最后 1 节「需要你确认」，最多 3 条具体问题；不要半篇「待补充」，不要空节，不要空表格/逐格写「待补」，不要用「待补」「待补充：…」占位凑数；给客户看的版本宁可先出精简可行稿（≤3 条需要确认），也不要把未核实的报价/案例/交付周期留成表格占位。',
+  '· 回复里不要报没有核实的数字（别写「还空着 N 处待补」）；要提就只说「缺的信息集中在文末『需要你确认』」，条数以正文为准。',
+  '· 日期/星期按 Asia/Shanghai 业务时区写（以「当前时间」为准；例如 2026-12-15 是周二）；同一日期不要写错星期，拿不准就只写日期不写星期。标题、正文、文件名/文档名口径一致。',
   '· 标题带上这件事/对象的名字（任务名或主题词，如「带豆包去洗澡 · 照护安排」），不要只写「周报」「材料」这种空标题；正文按内容自然分节。',
 ].join('\n');
 const MATERIAL_UPDATE_GUIDE = '【活材料·更新/换一版】如果他已经有同一主题的材料（见下方「已有材料/文档」），且这轮是「更新/加最新进展/压缩成一页/换成给老板看的/语气再正式点/换种形态」：优先在旧版基础上改——generate_document 传同一个 docId 生成新版本（标题保持一致）；换形态（文档↔可视化页）就重新生成对应产物；不要因为“今天生成过”拒绝或原样重复旧内容。';
@@ -1348,6 +1350,24 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
         if (tailA) { finalText += tailA; emit('message.delta', { delta: tailA }); }
       }
     }
+    /* R7.1 D5：回复里「还空着 N 处待补」等数字与材料正文的「需要你确认」条数对账（N 来自本次产物后处理；仅本轮真生成了材料）。
+       不一致 → 当场补一句确定性更正，避免“回复说三处、正文 23 处/0 处”的自相矛盾。 */
+    const gapFix = (artifactsMade.length && toolContext && Number.isInteger(toolContext.__lastMaterialGaps))
+      ? gapCountClaimCorrection(finalText, toolContext.__lastMaterialGaps) : '';
+    if (gapFix && !signal.aborted) {
+      deliver(gapFix);
+      const tailGap = chatGuard.flush();
+      if (tailGap) { finalText += tailGap; emit('message.delta', { delta: tailGap }); }
+      try { emit('chat.claim', { claim: 'artifact_gap_count_mismatch', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
+    /* R7.1 星期时区：回复里若照抄/写出错误的「12月15日（周一）」→ 补一句确定性更正（以材料正文的上海星期为准）。 */
+    const wdFix = artifactsMade.length ? weekdayClaimCorrection(finalText) : '';
+    if (wdFix && !signal.aborted) {
+      deliver(wdFix);
+      const tailWd = chatGuard.flush();
+      if (tailWd) { finalText += tailWd; emit('message.delta', { delta: tailWd }); }
+      try { emit('chat.claim', { claim: 'artifact_weekday_mismatch', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+    }
     const dispatchFix = reply.agentOn && dispatchClaimCorrection(finalText, dispatchOk ? [{ name: 'agent_task_create', ok: true }] : [], { idle: reply.agentIdle !== false });
     if (dispatchFix && !signal.aborted) {
       deliver(dispatchFix);
@@ -1937,6 +1957,58 @@ const ARTIFACT_MARK_RE_G = /【(文件|页面)】([^｜\n]{1,80})｜\S+/g;
 // 12-10：补「页面生成了，点开看」+ 正文里裸写的产物链接（实测模型不调工具、自己编一个 /api/generate/v1/artifacts/… 链接）
 const ARTIFACT_CLAIM_RE = /\/api\/generate\/v1\/artifacts\/|页面(?:已经|已)?(?:生成|做好|弄好)了|下载卡在下面|点(?:下面|下方)(?:的)?(?:卡片|链接)?下载|(?:文档|文件|表格)(?:已经|已)?(?:做好|生成好?|弄好|出好)了[，,。]?\s*(?:下载|在下面|链接)/;
 // 正文里出现了不是本轮真生成的下载标记 / 说「文档做好了」却没真生成 → 当场更正（12-10 实测：模型照抄历史标记，编出 404 链接）
+// R7.1 D5：回复声称的「还空着 N 处 / N 处待补」与材料正文实际缺口条数对账（纯函数，便于单测）。
+const GAP_CLAIM_BEFORE_RE = /(?:还?空着|空着|待补(?:充)?|待确认|需要确认|需你确认|留了?|缺了?)[^。；！？\n]{0,10}?([0-9]+|[一二两三四五六七八九十])\s*(?:处|项|条|个)/gu;
+const GAP_CLAIM_AFTER_RE = /([0-9]+|[一二两三四五六七八九十])\s*(?:处|项|条|个)[^。；！？\n]{0,6}(?:待补(?:充)?|待确认|需要确认|需你确认|空着|空白|没填)/gu;
+const CN_CLAIM_NUM = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+export function gapCountClaimCorrection(text, actual) {
+  const n = Number(actual);
+  if (!Number.isInteger(n) || n < 0 || n > 3) return '';
+  const t = String(text || '');
+  const claims = [];
+  for (const re of [GAP_CLAIM_BEFORE_RE, GAP_CLAIM_AFTER_RE]) {
+    re.lastIndex = 0;
+    for (const m of t.matchAll(re)) {
+      const raw = m[1];
+      const v = /^\d+$/.test(raw) ? Number(raw) : (CN_CLAIM_NUM[raw] || null);
+      if (v !== null) claims.push(v);
+    }
+  }
+  if (!claims.length || claims.every((v) => v === n)) return '';
+  return '\n\n（更正：缺的信息共 ' + n + ' 处' + (n ? '，已集中写在文末「需要你确认」一节' : '，材料里没有需要确认的项') + '；以材料正文为准。）';
+}
+
+// R7.1 星期时区：回复正文里「M月D日（周X）」与 Asia/Shanghai 实际星期不符 → 返回更正句（无错/无日期返回 ''）。
+const WEEKDAY_FIX_RE = /(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]?\s*(?:周|星期|礼拜)([一二三四五六日天])/gu;
+const WD_CHARS = ['日', '一', '二', '三', '四', '五', '六'];
+export function weekdayClaimCorrection(text, nowMs = Date.now()) {
+  const t = String(text || '');
+  if (!t) return '';
+  const at = new Date((Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now()) + 8 * 3600e3);
+  const cy = at.getUTCFullYear();
+  const seen = [];
+  for (const m of t.matchAll(WEEKDAY_FIX_RE)) {
+    const mo = Number(m[1]); const da = Number(m[2]); const claimed = m[3];
+    if (!(mo >= 1 && mo <= 12 && da >= 1 && da <= 31)) continue;
+    let y = cy;
+    // 跨年：取离现在最近的那一年
+    const dayNo = (yy) => Date.UTC(yy, mo - 1, da) / 86400e3;
+    const nowNo = Date.UTC(cy, at.getUTCMonth(), at.getUTCDate()) / 86400e3;
+    let best = cy; let bestD = Math.abs(dayNo(cy) - nowNo);
+    for (const yy of [cy - 1, cy + 1]) { const d = Math.abs(dayNo(yy) - nowNo); if (d < bestD) { bestD = d; best = yy; } }
+    y = best;
+    const dt = new Date(Date.UTC(y, mo - 1, da));
+    if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== da) continue;
+    const actual = WD_CHARS[dt.getUTCDay()];
+    if (actual !== claimed) {
+      const label = mo + '月' + da + '日';
+      if (!seen.some((x) => x.label === label && x.actual === actual)) seen.push({ label, actual });
+    }
+  }
+  if (!seen.length) return '';
+  return '\n\n（更正：' + seen.map((x) => x.label + '是周' + x.actual).join('；') + '，以 Asia/Shanghai 为准；材料里的日期/星期已校正。）';
+}
+
 export function artifactClaimCorrection(text, made) {
   const t = String(text || '');
   const real = (made || []).map((a) => a && a.url).filter(Boolean);

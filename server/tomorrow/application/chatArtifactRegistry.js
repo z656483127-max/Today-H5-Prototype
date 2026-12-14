@@ -27,7 +27,7 @@
 //       route(L5) 调用本文件（L5→L4 相邻）。
 import { createHash } from 'node:crypto';
 import {
-  getWorkArtifact, findWorkArtifactByRequestKey, findWorkArtifactByDocId,
+  getWorkArtifact, findWorkArtifactByRequestKey,
   registerWorkArtifact, sanitizeArtifactSources,
 } from '../workArtifactStore.js';
 import { resolveWorkLink, selectRelevantMemoryRefs, loadTaskMemoryLinks } from './workMemoryLinks.js';
@@ -87,12 +87,15 @@ export function registerChatArtifact(input = {}) {
     const turnId = typeof i.turnId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(i.turnId) ? i.turnId : null;
     const origin = i.source === 'chat.document' || i.source === 'chat.visual' ? i.source : ORIGIN_OF[kind];
 
-    // 确定性幂等键：document 优先 docId（同一文档只登记一条），否则 hash；visual 用输入内容指纹（HTML 含生成时间，hash 不稳定）。
+    /* R7.1 D6（修订 R3「同 docId 只留首次版本」）：同一文档的**新版本**要进 /api/tomorrow/artifacts、任务材料、trace/W6，
+       旧版本行保留（旧 hash 仍可下载、版本历史可查）。幂等键按「docId + 版本」：
+         · document：有 docId → 'chat-doc:doc:<docId>:v<docVersion>'（缺 version 用 hash 后缀）；无 docId → 同 hash；
+         · visual：输入内容指纹（HTML 含生成时间，hash 不稳定）。
+       去重只按 ①同 hash（同字节产物/重试）②同 requestKey（同文档同版本重放）——不再按 docId 丢弃新版本。 */
     const requestKey = kind === 'document'
-      ? (docId ? 'chat-doc:doc:' + docId : 'chat-doc:' + hash)
+      ? (docId ? 'chat-doc:doc:' + docId + ':' + (docVersion !== null ? 'v' + docVersion : 'h' + hash.slice(0, 16)) : 'chat-doc:' + hash)
       : 'chat-visual:' + visualContentFingerprint(i.content);
 
-    // 去重 ①：同 hash（同字节产物，任何来源已登记）；② docId（同一文档多版本/面板已登记）；③ requestKey。
     const dupOf = (entry, how) => ({
       ok: true, registered: false, duplicate: true, dedupe: how, entry,
       taskId: entry.taskId || null, projectId: entry.projectId || null,
@@ -101,11 +104,6 @@ export function registerChatArtifact(input = {}) {
     const byHash = getWorkArtifact(actor, hash, { env });
     if (!byHash.ok) return { ok: false, code: byHash.code || 'artifact.storage_error', message: byHash.message };
     if (byHash.entry) return dupOf(byHash.entry, 'hash');
-    if (docId) {
-      const byDoc = findWorkArtifactByDocId(actor, docId, { env });
-      if (!byDoc.ok) return { ok: false, code: byDoc.code || 'artifact.storage_error', message: byDoc.message };
-      if (byDoc.entry) return dupOf(byDoc.entry, 'docId');
-    }
     const byKey = findWorkArtifactByRequestKey(actor, requestKey, { env });
     if (!byKey.ok) return { ok: false, code: byKey.code || 'artifact.storage_error', message: byKey.message };
     if (byKey.entry) return dupOf(byKey.entry, 'requestKey');
@@ -184,6 +182,18 @@ export function registerChatArtifact(input = {}) {
     if (taskId) addRef(taskId);
     for (const s of sources) addRef(s.type === 'memory' ? (s.factId || s.memoryId || s.id) : s.id);
 
+    // R7.1 D5：材料缺口来自正文后处理（tidyMaterialMarkdownWithGaps）——与正文「需要你确认」条数一致；最多 3 条，集中一节。
+    const materialGaps = (() => {
+      const raw = Array.isArray(i.gaps) ? i.gaps : [];
+      const out = [];
+      for (const g of raw) {
+        const need = (typeof g === 'string' ? g : (g && typeof g.need === 'string' ? g.need : '')).replace(/\s+/g, ' ').trim().slice(0, 160);
+        // 聊天产物登记只有一节 sections=[{id:'body'}]：缺口 sectionId 记 'body'（与空节判定一致：有 declared gap 不算空节）。
+        if (need && !out.some((x) => x.need === need)) out.push({ sectionId: 'body', need });
+        if (out.length >= 3) break;
+      }
+      return out;
+    })();
     const entry = {
       owner: actor,
       hash,
@@ -200,7 +210,7 @@ export function registerChatArtifact(input = {}) {
       requestKey,
       origin, // 'chat.document' | 'chat.visual'（只增字段；读口旧字段不变）
       ...(turnId ? { turnId } : {}),
-      gaps: [],
+      gaps: materialGaps,
       sourcesCount: sources.length,
       sections: [{ id: 'body', kind: 'text', title: '正文', sourceRefs: refs }],
       ...(sources.length ? { sources } : {}),
