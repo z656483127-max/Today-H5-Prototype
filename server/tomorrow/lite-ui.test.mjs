@@ -29,9 +29,10 @@ test('v4 入口都有家：页尾「更多」折叠、首次引导、每天的�
   for (const k of ["'todayMore'", "'memMore'", "'factForm'", "'memSourceTabs'", "'diaries?limit=7'", "'routines'", "'PATCH', 'routines/", "'DELETE', 'routines/", "api('GET', 'skills')", 'data-v4-skills', 'v4SkillsRow', 'v4-res-full', '看全文']) assert.ok(v4.includes(k), '缺：' + k);
 });
 
-test('文案：候选区叫「我猜的，对吗？」、按钮「对，记下」；记忆显示把「用户」说成「你」（只改显示）', () => {
-  assert.ok(html.includes('我猜的，对吗？'));
-  assert.ok(html.includes('>对，记下</button>'));
-  assert.match(html, /function youText\(t\)\{ return String\(t == null \? "" : t\)\.replace\(\/用户的\/g, "你的"\)\.replace\(\/用户\/g, "你"\)/);
-  assert.match(html, /esc\(youText\(f\.text\)\)/);
+test('文案：候选确认区（我猜的，对吗？/对，记下）随确认卡下线移除；记忆显示把「用户」说成「你」（只改显示）', () => {
+  assert.ok(!html.includes('我猜的，对吗？'), '候选确认区标题应已移除');
+  assert.ok(!html.includes('extractSelectAll'), '批量确认控件应已移除');
+  const v4 = fs.readFileSync(new URL('../../public/tomorrow-v4.js', import.meta.url), 'utf8');
+  assert.ok(v4.includes("function youText(t) { return String(t == null ? '' : t).replace(/用户的/g, '你的').replace(/用户/g, '你'); }"), 'youText 显示映射保留');
+  assert.match(html, /esc\(youText\(/);
 });

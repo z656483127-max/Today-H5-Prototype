@@ -109,7 +109,7 @@ test('看板三列 + 拖拽：三列 key/标题、draggable 卡、drop 目标、
 });
 
 test('看板读不到时显式回落，不假装空看板；任务字段随 mapTaskItem 透传', () => {
-  assert.match(page, /看板暂时读不到。确认后端已连接且 TOMORROW_TASK_BOARD 未关闭。/);
+  assert.match(page, /看板暂时读不到，你的任务在列表里都能看，稍后再试。/);
   assert.match(fnSource('renderTaskBoard'), /if\(!board \|\| board\.object !== "board"\)/);
   assert.match(page, /projectId: typeof t\.projectId === "string" \? t\.projectId : null/);
   assert.match(page, /priority: \(t\.priority === "high" \|\| t\.priority === "med" \|\| t\.priority === "low"\) \? t\.priority : null/);

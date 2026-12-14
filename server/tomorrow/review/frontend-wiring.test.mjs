@@ -65,7 +65,9 @@ test('展示：四个数（完成率/打卡率/日程/记忆新增）+ 7 天热�
   }
   assert.ok(script.includes("nodes.tiles.habit.value.textContent = '未接入'"), '习惯未接入要如实显示，不显示 0%');
   assert.ok(script.includes('report.text'), '报告正文来自服务端');
-  assert.ok(script.includes('textContent = report.text'), '报告正文用 textContent 渲染（不拼 HTML）');
+  assert.ok(script.includes('textContent = plainReportText(report.text)'), '报告正文经 Markdown 剥离后用 textContent 渲染（不拼 HTML）');
+  assert.ok(script.includes('function plainReportText'), 'Markdown 剥离纯函数存在');
+  assert.ok(!script.includes('reportBody.innerHTML'), '报告正文不得用 innerHTML');
 });
 
 test('页面脚本无外链依赖（public 脚本零 import），不破坏五层门禁', () => {
