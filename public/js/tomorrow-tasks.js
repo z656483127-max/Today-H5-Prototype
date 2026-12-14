@@ -198,6 +198,7 @@
       return '<button type="button" class="project-chip' + (on ? " on" : "") + '" data-project-id="' + esc(p.id) + '" aria-pressed="' + (on ? "true" : "false") + '">' +
         (p.color ? '<i class="project-dot" style="background:' + esc(p.color) + '" aria-hidden="true"></i>' : "") + esc(p.name) + '</button>';
     }).join("");
+    if(typeof renderProjectMaterialsEntry === "function"){ renderProjectMaterialsEntry(); }
   }
   function loadTaskProjects(){
     if(!taskProjectFilterEl){ return; }
@@ -651,6 +652,199 @@
     var name = main ? (main.title || main.id) : labels[1];
     return '<p class="ax-note" style="margin-top:6px">和「' + esc(name) + '」是同一句话里说的</p>';
   }
+  /* ---------- 任务材料（工作闭环 1.3：GET/POST /api/tomorrow/artifacts） ---------- */
+  var MAT_TEMPLATES = [
+    { kind: "document", template: "proposal", label: "提案" },
+    { kind: "document", template: "weekly", label: "周报" },
+    { kind: "document", template: "review", label: "评审" },
+    { kind: "document", template: "plan", label: "方案" },
+    { kind: "visual", template: "project-status", label: "可视化报告" }
+  ];
+  var MAT_TEMPLATE_LABEL = { proposal: "提案", weekly: "周报", review: "评审", plan: "方案", "project-status": "可视化报告", timeline: "时间线", compare: "对比", "data-report": "数据报告", retro: "复盘" };
+  var matCache = {}; /* key: task:<id> / project:<id> → items 数组；生成成功后失效重拉 */
+  var matInflight = {};
+  var matGenerating = false;
+  function matKey(scope, id){ return scope + ":" + id; }
+  function matTimeText(v){
+    var ms = typeof v === "number" ? v : Date.parse(v || "");
+    return Number.isFinite(ms) ? fmtFullTime(ms) : "";
+  }
+  function matItemHtml(it){
+    var gaps = Array.isArray(it.gaps) ? it.gaps.length : 0;
+    var meta = [MAT_TEMPLATE_LABEL[it.template] || it.template || "", matTimeText(it.createdAt),
+      "依据 " + (Number(it.sourcesCount) || 0) + " 条来源",
+      gaps ? ("待补 " + gaps + " 处") : "无待补",
+      it.docVersion ? ("第 " + it.docVersion + " 版") : ""].filter(Boolean).join(" · ");
+    var isVisual = it.kind === "visual";
+    var url = isVisual ? (it.previewUrl || it.downloadUrl) : (it.downloadUrl || it.previewUrl);
+    var name = it.filename || it.title || "材料";
+    var act = url
+      ? '<a class="btn btn-ghost mat-act" href="' + esc(url) + '"' + (isVisual ? ' target="_blank" rel="noopener noreferrer"' : ' download="' + esc(name) + '"') + '>' + (isVisual ? "打开" : "下载") + '</a>'
+      : "";
+    return '<div class="mat-item"><div class="mat-main"><p class="mat-name">' + esc(name) + '</p>' +
+      '<p class="small" style="margin:2px 0 0">' + esc(meta) + '</p></div>' + act + '</div>';
+  }
+  function matListHtml(items){
+    if(!items.length){ return '<p class="small" style="margin:0">还没有材料，点下面的「生成材料」就能生成第一份。</p>'; }
+    return items.map(matItemHtml).join("");
+  }
+  /* 只在内容变化时写 DOM，避免观察容器自激（纪律：写前比对） */
+  function matSetHtml(el, html){ if(el && el.__matHtml !== html){ el.__matHtml = html; el.innerHTML = html; } }
+  function matFetch(scope, id, force){
+    var key = matKey(scope, id);
+    if(!force && matCache[key]){ return Promise.resolve({ ok: true, items: matCache[key] }); }
+    if(matInflight[key]){ return matInflight[key]; }
+    var q = scope === "task" ? ("taskId=" + encodeURIComponent(id)) : ("projectId=" + encodeURIComponent(id));
+    var p;
+    if(typeof apiSend === "function"){
+      p = apiSend("GET", "/api/tomorrow/artifacts?" + q).then(function(r){
+        if(r.ok && r.data && Array.isArray(r.data.items)){ matCache[key] = r.data.items; return { ok: true, items: r.data.items }; }
+        return { ok: false, status: r.status, data: r.data };
+      });
+    } else if(window.TomorrowAPI && TomorrowAPI.get){
+      p = TomorrowAPI.get("/api/tomorrow/artifacts?" + q).then(function(d){
+        if(d && Array.isArray(d.items)){ matCache[key] = d.items; return { ok: true, items: d.items }; }
+        return { ok: false, status: 0, data: {} };
+      });
+    } else {
+      return Promise.resolve({ ok: false, status: 0, data: { message: "还没有连接服务" } });
+    }
+    matInflight[key] = p.then(function(res){ delete matInflight[key]; return res; }, function(){ delete matInflight[key]; return { ok: false, status: 0, data: {} }; });
+    return matInflight[key];
+  }
+  function matErrorText(r){
+    var d = (r && r.data) || {};
+    if(r && r.status === 422 || d.code === "artifact.no_source"){ return "没有可用来源，先补任务/日程/记忆，再生成。"; }
+    if(r && (r.status === 404 || r.status === 403)){ return "这个任务/项目不存在，或你没有权限。"; }
+    if(r && r.status === 400){ return "生成不了：" + (d.message || "参数不对"); }
+    return "没生成成功：" + (d.message || ("请求失败（" + ((r && r.status) || "网络") + "）")) + "，可以再试一次。";
+  }
+  function taskMaterialsHtml(task){
+    if(!task.remote){
+      return '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">材料</h3>' +
+        '<p class="small" style="margin:0">这是本机任务，还没有材料；同步到服务后就能在这里生成。</p></div>';
+    }
+    var tplBtns = MAT_TEMPLATES.map(function(t){
+      return '<button class="btn btn-ghost mat-tpl" type="button" data-mat-template="' + t.template + '" data-mat-kind="' + t.kind + '" data-mat-label="' + t.label + '">' + t.label + '</button>';
+    }).join("");
+    return '<div class="card" id="taskMaterials"><h3 style="font-size:var(--text-base);margin-bottom:6px">材料</h3>' +
+      '<div id="taskMatList"><p class="small" style="margin:0">正在读这个任务的材料…</p></div>' +
+      '<p class="small" style="margin:10px 0 6px">生成材料（选一种，依据这个任务的真实数据生成，缺的会标待补）：</p>' +
+      '<div class="mat-tpls">' + tplBtns + '</div>' +
+      '<p class="small" id="taskMatMsg" style="margin:8px 0 0" role="status"></p></div>';
+  }
+  function fillTaskMaterials(task){
+    var box = document.getElementById("taskMatList");
+    if(!box || !task.remote){ return; }
+    matFetch("task", task.id).then(function(res){
+      var alive = document.getElementById("taskMatList");
+      if(!alive || !currentDetail || currentDetail.id !== task.id){ return; }
+      if(res.ok){ matSetHtml(alive, matListHtml(res.items)); }
+      else {
+        matSetHtml(alive, '<p class="small" style="margin:0">材料暂时读不到。</p>' +
+          '<button class="btn btn-ghost mat-act" type="button" id="taskMatRetry" style="margin-top:8px">重试</button>');
+        var retry = document.getElementById("taskMatRetry");
+        if(retry){ retry.addEventListener("click", function(){ delete matCache[matKey("task", task.id)]; fillTaskMaterials(task); }); }
+      }
+    });
+  }
+  function generateTaskMaterial(task, tpl){
+    if(matGenerating){ return; }
+    var msg = document.getElementById("taskMatMsg");
+    var btns = $$("[data-mat-template]", detailBody);
+    if(typeof apiSend !== "function"){
+      if(msg){ msg.textContent = "还没有连接服务，生成不了材料。"; }
+      return;
+    }
+    matGenerating = true;
+    btns.forEach(function(b){ b.disabled = true; });
+    if(msg){ msg.textContent = "正在生成「" + tpl.label + "」，稍等一下…"; }
+    var now = new Date(), p2 = function(n){ return String(n).padStart(2, "0"); };
+    var day = now.getFullYear() + "-" + p2(now.getMonth() + 1) + "-" + p2(now.getDate());
+    var body = {
+      kind: tpl.kind, template: tpl.template,
+      title: (task.title || "任务") + " · " + tpl.label,
+      taskId: task.id,
+      requestKey: "task:" + task.id + ":" + tpl.template + ":" + day
+    };
+    if(task.projectId){ body.projectId = task.projectId; }
+    apiSend("POST", "/api/tomorrow/artifacts", body).then(function(r){
+      matGenerating = false;
+      btns.forEach(function(b){ if(b.isConnected){ b.disabled = false; } });
+      var aliveMsg = document.getElementById("taskMatMsg");
+      if(!currentDetail || currentDetail.id !== task.id){ return; }
+      if(r.ok && r.data && r.data.hash){
+        delete matCache[matKey("task", task.id)];
+        if(task.projectId){ delete matCache[matKey("project", task.projectId)]; }
+        if(aliveMsg){ aliveMsg.textContent = r.data.duplicate ? "今天已经生成过这份了，就是下面这一份。" : "生成好了，在下面，点开就能看。"; }
+        showToast(r.data.duplicate ? "已生成过" : "材料生成好了");
+        /* 成功条目先插顶部，再失效重拉对齐登记表 */
+        var box = document.getElementById("taskMatList");
+        if(box){ matSetHtml(box, matItemHtml(r.data) + (box.__matHtml && box.__matHtml.indexOf("还没有材料") === -1 ? box.__matHtml : "")); }
+        fillTaskMaterials(task);
+      } else if(aliveMsg){
+        aliveMsg.textContent = matErrorText(r);
+      }
+    });
+  }
+  function bindTaskMaterials(task){
+    if(!task.remote){ return; }
+    $$("[data-mat-template]", detailBody).forEach(function(b){
+      b.addEventListener("click", function(){
+        generateTaskMaterial(task, { kind: b.getAttribute("data-mat-kind"), template: b.getAttribute("data-mat-template"), label: b.getAttribute("data-mat-label") });
+      });
+    });
+    fillTaskMaterials(task);
+  }
+  /* 项目材料入口：选中项目时在筛选条下给入口，点开列该项目材料（不改造看板结构） */
+  var matProjectPanel = null, matProjectOpenFor = "";
+  function renderProjectMaterialsEntry(){
+    if(!taskProjectFilterEl || !taskProjectFilterEl.parentNode){ return; }
+    if(!matProjectPanel){
+      matProjectPanel = document.createElement("div");
+      matProjectPanel.id = "projectMaterials";
+      matProjectPanel.className = "card";
+      matProjectPanel.hidden = true;
+      var bar = taskProjectFilterEl.parentNode;
+      bar.parentNode.insertBefore(matProjectPanel, bar.nextSibling);
+    }
+    if(!taskProjectFilter){
+      if(!matProjectPanel.hidden){ matProjectPanel.hidden = true; }
+      matProjectOpenFor = "";
+      return;
+    }
+    var project = taskProjectById(taskProjectFilter);
+    var name = project ? project.name : "这个项目";
+    if(matProjectPanel.hidden){ matProjectPanel.hidden = false; }
+    if(matProjectOpenFor === taskProjectFilter){ return; }
+    matProjectOpenFor = taskProjectFilter;
+    matSetHtml(matProjectPanel,
+      '<div class="mat-item"><div class="mat-main"><p class="mat-name">「' + esc(name) + '」的材料</p></div>' +
+      '<button class="btn btn-ghost mat-act" type="button" id="projectMatToggle">查看材料</button></div>' +
+      '<div id="projectMatList" hidden></div>');
+    var toggle = document.getElementById("projectMatToggle");
+    if(toggle){
+      toggle.addEventListener("click", function(){
+        var list = document.getElementById("projectMatList");
+        if(!list){ return; }
+        if(!list.hidden){ list.hidden = true; toggle.textContent = "查看材料"; return; }
+        list.hidden = false; toggle.textContent = "收起";
+        matSetHtml(list, '<p class="small" style="margin:8px 0 0">正在读这个项目的材料…</p>');
+        var pid = taskProjectFilter;
+        matFetch("project", pid).then(function(res){
+          var alive = document.getElementById("projectMatList");
+          if(!alive || taskProjectFilter !== pid){ return; }
+          if(res.ok){ matSetHtml(alive, matListHtml(res.items)); }
+          else {
+            matSetHtml(alive, '<p class="small" style="margin:8px 0 0">材料暂时读不到。</p>' +
+              '<button class="btn btn-ghost mat-act" type="button" id="projectMatRetry" style="margin-top:8px">重试</button>');
+            var retry = document.getElementById("projectMatRetry");
+            if(retry){ retry.addEventListener("click", function(){ delete matCache[matKey("project", pid)]; matProjectOpenFor = ""; renderProjectMaterialsEntry(); var t = document.getElementById("projectMatToggle"); if(t){ t.click(); } }); }
+          }
+        });
+      });
+    }
+  }
   function showTaskDetail(task){
     if(!task){ return; }
     currentDetail = task;
@@ -686,6 +880,7 @@
       (task.remote && task.disp && (task.disp.key === "pending" || task.disp.key === "deferred") ? rescheduleEditorHtml(task) : "") +
       cardDetailElements(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">相关记忆</h3><div id="taskRelatedMem"><p class="small" style="margin:0">正在核对这次任务引用了哪些记忆…</p></div></div>' +
+      taskMaterialsHtml(task) +
       '<div class="card"><h3 style="font-size:var(--text-base);margin-bottom:6px">处置记录</h3>' +
         '<ol class="timeline">' + taskLogHtml + '</ol>' +
         (task.remote
@@ -724,6 +919,7 @@
       b.hidden = !show;
     });
     fillTaskRelatedMemory(task);
+    bindTaskMaterials(task);
     bindRescheduleEditor();
     $$("[data-task-card-action]",detailBody).forEach(function(button){ button.addEventListener("click",function(){
       /* A3：L3（web.open 等）服务端回 confirmationRequired → 把该按钮原位换成「确认打开链接」集群 */
