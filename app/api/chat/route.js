@@ -10,7 +10,7 @@ import { detachEnabled, openRun, sseFrame } from '@/server/tomorrow/application/
 import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMORY_REFS_MAX } from '@/server/tomorrow/application/workMemoryLinks.js';
 // R7 P1-A 活材料（A3）：默认模型材料路径 — 入口注入真实 owner 来源 brief；材料 markdown 轻量后处理（干净输入逐字不变）。
 import { materialIntentOf } from '@/server/tomorrow/intentRouter.js';
-import { buildMaterialBrief, tidyMaterialMarkdownWithGaps, correctShanghaiWeekdays } from '@/server/tomorrow/generate/workPipeline.js';
+import { buildMaterialBrief, tidyMaterialMarkdown, tidyMaterialMarkdownWithGaps, correctShanghaiWeekdays } from '@/server/tomorrow/generate/workPipeline.js';
 import { chatSourceContext } from '@/server/tomorrow/application/tasks.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -129,9 +129,15 @@ export async function POST(req) {
         const askedMaterial = materialIntentOf((typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : ''));
         const rawTitle = (input && input.title) || '';
         const title = askedMaterial ? correctShanghaiWeekdays(rawTitle, nowMs) : rawTitle;
-        const tidyRes = askedMaterial
-          ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
-          : { markdown: input && input.markdown, gaps: [] };
+    // R7.1 D5 只约束“给客户看的版本”：严格缺口整理（删空表/占位段→≤3需确认）只用于客户版；
+    // 周报模板/内部提案等保留原有结构（填充表格/五段骨架），避免把可填模板/真实表格行当占位删掉（V1 R7.1 待确认 S1）。
+    const materialText = (typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : '');
+    const customerFacing = askedMaterial && /客户版|客户看的|给客户看|给客户看的|客户版本|对外版|对外的版本/.test(String(materialText || ''));
+    const tidyRes = askedMaterial
+      ? (customerFacing
+        ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
+        : { markdown: tidyMaterialMarkdown(input && input.markdown, { title }), gaps: [] })
+      : { markdown: input && input.markdown, gaps: [] };
         const md = askedMaterial ? correctShanghaiWeekdays(tidyRes.markdown, nowMs) : (input && input.markdown);
         const gapsOut = askedMaterial ? (tidyRes.gaps || []).slice(0, 3) : [];
         try { if (toolContext) toolContext.__lastMaterialGaps = gapsOut.length; } catch { /* 仅用于收尾对账 */ }
@@ -318,9 +324,13 @@ export async function POST(req) {
         const rawTitle = (input && input.title) || '';
         const title = askedMaterial ? correctShanghaiWeekdays(rawTitle, nowMs) : rawTitle;
         const subTitle = (input && input.subtitle) || '';
-        const tidyRes = askedMaterial
-          ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
-          : { markdown: input && input.markdown, gaps: [] };
+    const materialText2 = (typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : '');
+    const customerFacing2 = askedMaterial && /客户版|客户看的|给客户看|给客户看的|客户版本|对外版|对外的版本/.test(String(materialText2 || ''));
+    const tidyRes = askedMaterial
+      ? (customerFacing2
+        ? tidyMaterialMarkdownWithGaps(input && input.markdown, { title })
+        : { markdown: tidyMaterialMarkdown(input && input.markdown, { title }), gaps: [] })
+      : { markdown: input && input.markdown, gaps: [] };
         const md = askedMaterial ? correctShanghaiWeekdays(tidyRes.markdown, nowMs) : (input && input.markdown);
         const gapsOut = askedMaterial ? (tidyRes.gaps || []).slice(0, 3) : [];
         try { if (toolContext) toolContext.__lastMaterialGaps = gapsOut.length; } catch { /* 仅用于收尾对账 */ }
