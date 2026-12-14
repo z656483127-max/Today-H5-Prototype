@@ -188,6 +188,41 @@ export function unbackedActionClaim(text) {
   return null;
 }
 
+// ── 第五轮 P0-R1（2026-12-14）：显式待办句确定性路由 + 「已记进待办」假回执最终防线 ─────────────
+// 事故：长历史 main 里模型首轮不调 task_create，却回「…已经记进待办里了」→ 没有任务落库；
+// 原 UNBACKED_CLAIM_RE 只认 建好/取消/改到 等，不认「记进待办/记好了」，且只在无任何工具时跑。
+// 两道防线：① 显式待办句（ak7-task-explicit）走 workAction 确定性建任务（见 application/chatTasks.js）；
+//          ② 本 guard 兜住残余路径（flag 关 / 时间动作任务 / 工具失败等）：任务意图的轮次声称已记进待办/
+//             已建任务/记好了/已经建好，但本轮没有成功 task_create 且没有 tasksMade → 追加如实的更正，
+//             并记 chat.claim('task_create_receipt_unbacked', corrected)（P1-E 落 judgments，不存原文）。
+// 只对 task 意图生效（记忆「记下了/记住了」、event/routine、普通聊天不误伤）；「已经在任务页里了」不算动作声称。
+export function taskRuleEnabled(env = process.env) { return env.TOMORROW_CHAT_TASK_RULE !== '0'; }
+// 只有「显式待办/任务」句式走确定性建任务（与 intent=task/ak7-task-explicit 同时满足才生效）；
+// 复合/条件请求（查天气→如果下雨就提醒我…）仍交模型工具链：它们可能不该建、或要先查再决定，
+// 不抢跑（既有 T1/T5 多步天气→建提醒链保持原样）。只写「提醒我」而无待办/任务/记一下 的也不在此列。
+const TASK_RULE_MARKER = /(?:记|加|建|列|做|整|新建|创建)(?:一件|一条|一个|个|份)?(?:待办|任务)|记一下|记一笔|记下来|记下|别忘了|别忘/u;
+const TASK_RULE_COMPOUND = /如果|要是|假如|的话|查一下|查查|查天气|帮我查|搜索|搜一下|看看|先.{0,12}再|等.{0,12}再|再提醒|然后/u;
+export function deterministicTaskEligible(text) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  if (TASK_RULE_COMPOUND.test(s)) return false;
+  return TASK_RULE_MARKER.test(s);
+}
+export const TASK_RECEIPT_CLAIM_RE = /(?:已|已经|都)?(?:帮你|给你|替你)?(?:记进|记到|记在|放进|放到|加入|加到|写到|收进|存进)(?:了)?(?:待办|任务)(?:里|中|列表|清单|页)?(?:了)?|(?:已经|已|都)(?:帮你|给你|替你)?(?:建|创建|加|记)(?:了)?(?:一个|一条|个|条|件)?(?:待办|任务)(?:了)?|(?:已经|已|都)(?:帮你|给你|替你)?(?:记好|记上|记下|记了|建好|建了|建成|创建好|创建了|加好|加上|列好|安排好)(?:了)?|(?:帮你|给你|替你)(?:记好|记上|记下|建好|建了|建成|创建好|创建了|加好|加上)(?:了)?|(?:记好了|建好了|已经建好|已建好|已经记好|已记好|已经记进|已记进|已经记在|已记在|已经记下|已记下|已经记上|已记上)/gu;
+export const TASK_UNBACKED_CLAIM_NOTE = '\n（更正：这一轮其实没把待办记上——任务页里没有这条。要我现在重新记一次吗？直接说「帮我记一件待办：…」。）';
+export function taskUnbackedClaim(text) {
+  // 引号里是引用，不当作声明；否定/转述语境（没/不/别/还没/没法…）不是完成声称；主语是「你/您」的也不是我方声明。
+  const s = String(text || '').replace(/[「“"『][^」”"』]{0,40}[」”"』]/gu, '');
+  const re = new RegExp(TASK_RECEIPT_CLAIM_RE.source, 'gu');
+  for (const m of s.matchAll(re)) {
+    const before = s.slice(Math.max(0, m.index - 9), m.index);
+    if (/(不能|不会|没法|没有|没|别|不|还没|未能|无法|假装|如果|要是|说了|说了就)[^，。！？]*$/u.test(before)) continue;
+    if (/(?:你|您)[^，。！？]{0,6}$/u.test(before)) continue;
+    return m[0];
+  }
+  return null;
+}
+
 // 被更正过的旧回复不能原样回流进模型上下文（cc 2026-12-07 e2e 交叉验证）：S1 整段会话进窗口后，模型会照抄
 // 自己早先的回答——「明天下午三点那个面试已经取消了」+ 更正，被抄了一遍又一遍，更正还越叠越多（库里同一条回复带 3 段更正）。
 // 只改发给模型的副本：去掉更正段，并把被更正的那句空口声明删掉（它本来就是错的）；库里原文、前端显示不变。
@@ -807,7 +842,16 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      hop 超上限/回环时 routeIntentStamped 返回显式失败回执，这里绝不静默——转规则模式说出口。 */
   const lastUser = history && history.length ? [...history].reverse().find((m) => m && m.role === 'user') : null;
   const stampedMeta = normalizeRouteMeta(routeMeta);
-  const intent = routeIntentStamped(lastUser && lastUser.content, stampedMeta);
+  let intent = routeIntentStamped(lastUser && lastUser.content, stampedMeta);
+  /* 第五轮 P0-R1：显式待办句有时被 composerRoute 判成 chat（如「帮我记一件待办：下周一给阳台的绿萝换盆」
+     「…把借同事的充电宝还回去」）→ routeIntent 落到 chat fallback；对这类**明确写了待办/任务/记一下**的句子，
+     聊天层按显式任务意图路由（确定性建任务），不再交模型自由裁量。只接管 chat fallback（不抢 memory/document/
+     event/routine；「帮我记一下，我喜欢猫」仍是 memory；复合/条件句由 deterministicTaskEligible 排除）。 */
+  if (!replay && workMeta && workMeta.turnId && intent && intent.ok !== false && intent.intent === 'chat' && intent.decision !== 'ask'
+      && taskRuleEnabled() && deterministicTaskEligible(messageText(lastUser && lastUser.content))) {
+    intent = { ...intent, intent: 'task', target: 'tasks.create', reasonCode: 'ak7-task-explicit',
+      reason: '命中规则 ak7-task-explicit（显式待办句）→ 路由任务服务 tasks.create（聊天层确定性建任务）' };
+  }
   /* P0-1（第二轮）：会话级追问跟进——上一条「无提醒 Event」之后（同 owner + 同会话，TTL 10 分钟）：
      要/好/行/可以 → 提前 15 分钟；提前X/半小时/1小时/8点半提醒我 → 按该事件 start 反推；不用/算了 → 不设；
      无关的话/已过 TTL → 清 pending，正常走原路由（绝不劫持后续消息）。只改该 Event 的 reminders，不新建第二个事件。 */
@@ -871,11 +915,15 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
      routine.created/memory.updated 事件与规则文案；失败如实报错，不假承诺。replay（回放）不产生新写入。 */
   if (!replay && intent && intent.ok !== false
       && (intent.intent === 'event' || intent.intent === 'routine'
+        || (intent.intent === 'task' && intent.reasonCode === 'ak7-task-explicit' && taskRuleEnabled()
+          && workMeta && workMeta.turnId
+          && deterministicTaskEligible(messageText(lastUser && lastUser.content)))
         || (intent.intent === 'document' && workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint))
         || intent.reasonCode === 'ak7-past-time'
         || (intent.decision === 'ask' && intent.reasonCode === 'ak7-ask-date')
         || (intent.intent === 'memory' && intent.memoryKind === 'taboo'))) {
     const waKind = intent.intent === 'memory' ? 'taboo'
+      : intent.intent === 'task' ? 'task'
       : intent.intent === 'document' ? 'artifact'
       : intent.reasonCode === 'ak7-past-time' ? 'past'
       : intent.reasonCode === 'ak7-ask-date' ? 'clarify' : intent.intent;
@@ -1277,10 +1325,25 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       if (tailC) { finalText += tailC; emit('message.delta', { delta: tailC }); }
       try { emit('chat.claim', { claim: 'task_capability_denied', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
     }
+    // 第五轮 P0-R1 最终防线（2026-12-14）：任务意图轮次里，助手声称已记进待办/已建任务/记好了/已经建好，
+    // 但本轮没有成功 task_create（tasksMade 为空）也没有确定性建任务成功 → 追加如实更正并记 chat.claim。
+    // 只对 task 意图生效；「已经在任务页里了」不算动作声称（taskUnbackedClaim 不匹配）；记忆/event/routine 不误伤。
+    const taskTurn = !!(reply.intent && reply.intent.intent === 'task') || !!(reply.workAction && reply.workAction.kind === 'task');
+    const taskWorked = !!(result && result.work && result.work.kind === 'task' && result.work.ok === true);
+    const taskBacked = tasksMade.length > 0 || taskWorked;
+    const taskClaim = taskTurn && !taskBacked ? taskUnbackedClaim(finalText) : null;
+    let taskClaimGuardFired = false;
+    if (taskClaim && !signal.aborted) {
+      deliver(TASK_UNBACKED_CLAIM_NOTE);
+      const tailT2 = chatGuard.flush();
+      if (tailT2) { finalText += tailT2; emit('message.delta', { delta: tailT2 }); }
+      try { emit('chat.claim', { claim: 'task_create_receipt_unbacked', corrected: true }); } catch { /* 观察事件失败不阻断 */ }
+      taskClaimGuardFired = true;
+    }
     // 本轮服务端已按原话标完成（spokenDone）也算真执行过，「标好了」不是空口声明
     const ran = (Array.isArray(result.tools) && result.tools.length > 0) || !!reply.spokenDone
       || !!(result && result.work && result.work.ok);
-    const claim = ran ? null : unbackedActionClaim(finalText);
+    const claim = (ran || taskClaimGuardFired) ? null : unbackedActionClaim(finalText);
     if (claim) {
       deliver(UNBACKED_CLAIM_NOTE);
       const tail = chatGuard.flush();
@@ -1359,7 +1422,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
       ? String(worked.receiptText || '好了。')
       : String((worked && worked.message) || '没办成，稍后再试。');
     deliver(text);
-    return closeWith({ ok: true, tools: [], mode: 'rule', work: { kind: wa.kind, ok } });
+    // 第五轮 P0-R1：确定性建任务的回执=落库；新建成带 tools:['task_create']（与模型工具路径同形），
+    // 幂等已有时不带工具、work 里标 duplicate/taskId。失败走上面的如实文案（work.ok=false），绝不假称。
+    const workInfo = { kind: wa.kind, ok };
+    if (wa.kind === 'task' && worked && worked.task) {
+      if (worked.duplicate) workInfo.duplicate = true;
+      if (worked.task.id) workInfo.taskId = worked.task.id;
+    }
+    return closeWith({ ok: true, tools: (wa.kind === 'task' && ok && !(worked && worked.duplicate)) ? ['task_create'] : [], mode: 'rule', work: workInfo });
   }
   if (model.requestMode === 'rule') {
     if (signal.aborted) return { cancelled: true };

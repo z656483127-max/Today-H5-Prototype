@@ -26,6 +26,17 @@ export function autoApplyHoldReason(candidate) {
   return '';
 }
 
+// 第五轮 P1-R2（2026-12-14，最小标记、不改行为）：GET /api/tomorrow/extract 读出时给候选加
+// holdReason / nonStatement（与 auto-apply 同一守卫），让调用方/前端能区分「问句/请求候选（不自动应用）」
+// 与普通待确认；只增字段、不改 pending 存储/不在读时丢候选；问句/请求保留用户确认机会。
+export function annotatePendingHold(items) {
+  return (Array.isArray(items) ? items : []).map((it) => {
+    let hold = '';
+    try { hold = autoApplyHoldReason(it) || ''; } catch { hold = ''; }
+    return hold ? { ...it, holdReason: hold, nonStatement: true } : { ...it, holdReason: '', nonStatement: false };
+  });
+}
+
 export function applyPendingCandidate(store, actor, candidate) {
   if (!candidate || !candidate.id || !String(candidate.text || '').trim()) return { applied: false, reason: 'empty' };
   if (candidate.type === 'taboo') return { applied: false, reason: 'taboo_pending' };
