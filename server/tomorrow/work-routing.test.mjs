@@ -157,7 +157,9 @@ test('② 提醒：明天8点半提醒我上课 → reminders 非空 + reminder.
   assert.deepEqual(r.events.map((e) => e.event).sort(), ['event.created', 'reminder.created']);
   const rem = r.events.find((e) => e.event === 'reminder.created').data;
   assert.equal(Date.parse(rem.fireAt), Date.parse('2026-12-15T08:30:00+08:00'));
-  assert.match(r.receiptText, /已设提醒：明天 8:30 上课/);
+  // 回执里的相对日词按真实系统时钟渲染（NOW 是注入的固定时刻；跨过 CST 午夜后同一绝对时刻会显示“今天”）。
+  // 绝对 start/fireAt 已由上面两行锁死，这里只允许 今天/明天 两种相对词，避免测试随运行时刻变红。
+  assert.match(r.receiptText, /已设提醒：(?:今天|明天) 8:30 上课/);
 });
 
 test('② performRoutine：以后每天9点提醒我上课 → Routine +1（不是 N 条 task）、幂等、不误建事件', () => {
@@ -208,7 +210,7 @@ test('③ 聊天确定性执行：runWorkAction 注入 → 规则回执 + 事件
   const events = [];
   const emit = (ev, data) => events.push({ ev, data });
   const toolContext = {
-    runWorkAction: async ({ kind, text }) => workActions.performWorkAction({ actor: OTHER, kind, text, nowMs: Date.now() }),
+    runWorkAction: async ({ kind, text }) => workActions.performWorkAction({ actor: OTHER, kind, text, nowMs: NOW }),
   };
   const reply = replyMod.prepareReply({
     // 用不同时刻：测试环境 TOMORROW_AUTHN_ENABLED=0（demo 模式 owner_id=NULL 共用池），避免与上一条 09:00 撞幂等
