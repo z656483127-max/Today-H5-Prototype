@@ -1,0 +1,751 @@
+{
+  "meta": {
+    "script": "scripts/today-align/e2e/user-walk.cjs",
+    "phase": "before",
+    "base": "http://127.0.0.1:3831",
+    "startedAt": "2026-12-14T20:51:16.755Z",
+    "node": "v24.14.0",
+    "mode": "probes",
+    "probeset": "extra",
+    "viewportPrimary": "390x844",
+    "timezone": "Asia/Shanghai",
+    "locale": "zh-CN",
+    "safety": "只读产品；仅回环副本实例；业务点击/生成只影响副本；U2 随机新账号仅离线 provision 到传入的副本 authn DB；不落盘密码/cookie；不写生产 3803。",
+    "authnDbUsed": null,
+    "health": {
+      "ok": true,
+      "status": 200,
+      "json": {
+        "status": "ok",
+        "backend": "sqlite",
+        "db": "ok",
+        "dbError": null,
+        "probe": {
+          "select1": true,
+          "tables": 64
+        },
+        "stores": {
+          "tomorrow": {
+            "ok": true,
+            "counts": {
+              "tm_messages": 2480,
+              "tm_memory": 0,
+              "tm_usage": 1702,
+              "tm_agent_tasks": 13
+            }
+          },
+          "memory": {
+            "ok": true
+          },
+          "messages": {
+            "ok": true
+          },
+          "usage": {
+            "ok": true
+          }
+        },
+        "readOnly": true,
+        "node": "v24.14.0",
+        "uptimeSec": 1052,
+        "startedAt": null,
+        "ts": "2026-12-14T20:51:16.800Z"
+      }
+    },
+    "finishedAt": "2026-12-14T20:51:39.167Z",
+    "durationMs": 22412
+  },
+  "steps": [
+    {
+      "id": "probesOnly.begin",
+      "at": "2026-12-14T20:51:16.899Z",
+      "note": "todo-plan,viz-typo,proposal-client-version"
+    }
+  ],
+  "network": {
+    "pageErrors": [],
+    "consoleErrors": [
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.097Z",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.145Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.282Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.372Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.381Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.411Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.514Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.557Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.580Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.580Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.670Z",
+        "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.677Z",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.850Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.853Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.854Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.042Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.058Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.059Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.952Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.956Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.956Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.874Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.877Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.877Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:37.898Z",
+        "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+      }
+    ],
+    "badResponses": [
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.097Z",
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.145Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.282Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/feed/batches?limit=5",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.372Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/habits",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:20.381Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/goals",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.411Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.514Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/brief",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.557Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=inspiration&limit=4",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.579Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=today&limit=4",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.580Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=chat&limit=3",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.670Z",
+        "status": 403,
+        "method": "POST",
+        "url": "/api/tomorrow/session",
+        "resourceType": "fetch"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:21.677Z",
+        "status": 404,
+        "method": "GET",
+        "url": "/api/tomorrow/suggestions?surface=chat&limit=3",
+        "resourceType": "fetch"
+      }
+    ],
+    "requestFailures": [
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.850Z",
+        "url": "/assets/ob-2239d67fc50e0d4b.png",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "url": "/api/tomorrow/proactive/tick",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "url": "/api/tomorrow/capacity",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.852Z",
+        "url": "/api/tomorrow/brief",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.853Z",
+        "url": "/api/tomorrow/ask",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probes.login",
+        "at": "2026-12-14T20:51:26.854Z",
+        "url": "/api/tomorrow/proactive/inbox?peek=1",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.042Z",
+        "url": "/api/tomorrow/intent",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.058Z",
+        "url": "/assets/ob-2239d67fc50e0d4b.png",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.todo-plan",
+        "at": "2026-12-14T20:51:30.059Z",
+        "url": "/api/chat",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.952Z",
+        "url": "/api/tomorrow/intent",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.955Z",
+        "url": "/assets/ob-2239d67fc50e0d4b.png",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.viz-typo",
+        "at": "2026-12-14T20:51:32.956Z",
+        "url": "/api/chat",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.874Z",
+        "url": "/api/tomorrow/intent",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.877Z",
+        "url": "/assets/ob-2239d67fc50e0d4b.png",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:35.877Z",
+        "url": "/api/chat",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      },
+      {
+        "label": "probes",
+        "step": "probe.proposal-client-version",
+        "at": "2026-12-14T20:51:37.898Z",
+        "url": "/api/tomorrow/artifacts?limit=50",
+        "error": "net::ERR_CONNECTION_REFUSED"
+      }
+    ]
+  },
+  "probes": [
+    {
+      "id": "todo-plan",
+      "kind": "真任务/待办计划",
+      "at": "2026-12-14T20:51:32.063Z",
+      "text": "给这件事列个待办计划",
+      "via": "composer",
+      "ms": 3184,
+      "clicked": true,
+      "filled": "给这件事列个待办计划",
+      "sawUser": true,
+      "sawStopping": true,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 12,
+        "users": 10
+      },
+      "after": {
+        "assistants": 13,
+        "users": 11
+      },
+      "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+      "replyChars": 30,
+      "newMessageCount": 1,
+      "buttons": [
+        "重试"
+      ],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+          "buttons": [
+            "重试"
+          ],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/probes/probe-todo-plan.png"
+    },
+    {
+      "id": "viz-typo",
+      "kind": "可视化/口语",
+      "at": "2026-12-14T20:51:34.961Z",
+      "text": "帮我做一个可视化哎。",
+      "via": "composer",
+      "ms": 2862,
+      "clicked": true,
+      "filled": "帮我做一个可视化哎。",
+      "sawUser": true,
+      "sawStopping": false,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 13,
+        "users": 11
+      },
+      "after": {
+        "assistants": 14,
+        "users": 12
+      },
+      "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+      "replyChars": 30,
+      "newMessageCount": 1,
+      "buttons": [
+        "重试"
+      ],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+          "buttons": [
+            "重试"
+          ],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/probes/probe-viz-typo.png"
+    },
+    {
+      "id": "proposal-client-version",
+      "kind": "材料/改写",
+      "at": "2026-12-14T20:51:37.893Z",
+      "text": "把客户提案改成给客户看的版本",
+      "via": "composer",
+      "ms": 2886,
+      "clicked": true,
+      "filled": "把客户提案改成给客户看的版本",
+      "sawUser": true,
+      "sawStopping": false,
+      "timedOut": false,
+      "idle": true,
+      "before": {
+        "assistants": 14,
+        "users": 12
+      },
+      "after": {
+        "assistants": 15,
+        "users": 13
+      },
+      "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+      "replyChars": 30,
+      "newMessageCount": 1,
+      "buttons": [
+        "重试"
+      ],
+      "links": [],
+      "newMessages": [
+        {
+          "cls": "msg",
+          "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+          "buttons": [
+            "重试"
+          ],
+          "links": []
+        }
+      ],
+      "shot": "docs/handover/today-align-walk/shots/before/probes/probe-proposal-client-version.png"
+    }
+  ],
+  "u1": {},
+  "u2": {},
+  "u3": {},
+  "responsive": {},
+  "apiSnapshots": {},
+  "notes": [],
+  "_cur": "probe.proposal-client-version",
+  "probesOnly": {
+    "probes": [
+      {
+        "id": "todo-plan",
+        "kind": "真任务/待办计划",
+        "at": "2026-12-14T20:51:32.063Z",
+        "text": "给这件事列个待办计划",
+        "via": "composer",
+        "ms": 3184,
+        "clicked": true,
+        "filled": "给这件事列个待办计划",
+        "sawUser": true,
+        "sawStopping": true,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 12,
+          "users": 10
+        },
+        "after": {
+          "assistants": 13,
+          "users": 11
+        },
+        "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+        "replyChars": 30,
+        "newMessageCount": 1,
+        "buttons": [
+          "重试"
+        ],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+            "buttons": [
+              "重试"
+            ],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/probes/probe-todo-plan.png"
+      },
+      {
+        "id": "viz-typo",
+        "kind": "可视化/口语",
+        "at": "2026-12-14T20:51:34.961Z",
+        "text": "帮我做一个可视化哎。",
+        "via": "composer",
+        "ms": 2862,
+        "clicked": true,
+        "filled": "帮我做一个可视化哎。",
+        "sawUser": true,
+        "sawStopping": false,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 13,
+          "users": 11
+        },
+        "after": {
+          "assistants": 14,
+          "users": 12
+        },
+        "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+        "replyChars": 30,
+        "newMessageCount": 1,
+        "buttons": [
+          "重试"
+        ],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+            "buttons": [
+              "重试"
+            ],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/probes/probe-viz-typo.png"
+      },
+      {
+        "id": "proposal-client-version",
+        "kind": "材料/改写",
+        "at": "2026-12-14T20:51:37.893Z",
+        "text": "把客户提案改成给客户看的版本",
+        "via": "composer",
+        "ms": 2886,
+        "clicked": true,
+        "filled": "把客户提案改成给客户看的版本",
+        "sawUser": true,
+        "sawStopping": false,
+        "timedOut": false,
+        "idle": true,
+        "before": {
+          "assistants": 14,
+          "users": 12
+        },
+        "after": {
+          "assistants": 15,
+          "users": 13
+        },
+        "reply": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+        "replyChars": 30,
+        "newMessageCount": 1,
+        "buttons": [
+          "重试"
+        ],
+        "links": [],
+        "newMessages": [
+          {
+            "cls": "msg",
+            "text": "没连上回复服务：刚才出了点小状况，这轮没成。这条没成。\n重试",
+            "buttons": [
+              "重试"
+            ],
+            "links": []
+          }
+        ],
+        "shot": "docs/handover/today-align-walk/shots/before/probes/probe-proposal-client-version.png"
+      }
+    ],
+    "artifactsAfter": {
+      "at": "2026-12-14T20:51:37.898Z",
+      "tag": "probesOnly_after",
+      "status": 0,
+      "count": 0,
+      "items": []
+    }
+  },
+  "summary": {
+    "phase": "before",
+    "durationMs": 22412,
+    "steps": 1,
+    "pageErrors": 0,
+    "badResponses": 12,
+    "requestFailures": 16,
+    "probes": [
+      {
+        "id": "todo-plan",
+        "ms": 3184,
+        "replyChars": 30,
+        "timedOut": false
+      },
+      {
+        "id": "viz-typo",
+        "ms": 2862,
+        "replyChars": 30,
+        "timedOut": false
+      },
+      {
+        "id": "proposal-client-version",
+        "ms": 2886,
+        "replyChars": 30,
+        "timedOut": false
+      }
+    ],
+    "u1": {},
+    "u2": {}
+  }
+}
