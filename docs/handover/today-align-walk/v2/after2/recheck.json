@@ -1,0 +1,272 @@
+{
+ "at": "2026-12-14T21:06:12.175Z",
+ "base": "http://127.0.0.1:3834",
+ "codeHead": null,
+ "health": {
+  "status": 200,
+  "snippet": "{\"status\":\"ok\",\"backend\":\"sqlite\",\"db\":\"ok\",\"dbError\":null,\"probe\":{\"select1\":true,\"tables\":65},\"stores\":{\"tomorrow\":{\"o"
+ },
+ "beta05": {
+  "hot": {
+   "object": "insight-hot",
+   "items": [
+    {
+     "key": "老婆",
+     "text": "最近 7 天出现 2 次",
+     "count": 2,
+     "observationCount": 2,
+     "evidenceEntryCount": 0,
+     "uniqueEvidenceCount": 0
+    },
+    {
+     "key": "提醒我交方案",
+     "text": "最近 7 天出现 1 次",
+     "count": 1,
+     "observationCount": 1,
+     "evidenceEntryCount": 0,
+     "uniqueEvidenceCount": 0
+    },
+    {
+     "key": "给带豆包去洗澡写周报",
+     "text": "最近 7 天出现 1 次",
+     "count": 1,
+     "observationCount": 1,
+     "evidenceEntryCount": 0,
+     "uniqueEvidenceCount": 0
+    },
+    {
+     "key": "给带豆包去洗澡写份给家人看的照护安排",
+     "text": "最近 7 天出现 1 次",
+     "count": 1,
+     "observationCount": 1,
+     "evidenceEntryCount": 0,
+     "uniqueEvidenceCount": 0
+    },
+    {
+     "key": "给这件事列个待办计划",
+     "text": "最近 7 天出现 1 次",
+     "count": 1,
+     "observationCount": 1,
+     "evidenceEntryCount": 0,
+     "uniqueEvidenceCount": 0
+    }
+   ]
+  },
+  "bundles": {
+   "object": "insight-bundles",
+   "bundles": [],
+   "suggestions": [],
+   "note": "近 24h 内 1 个候选捆，按人物/主题聚合"
+  },
+  "candidatesSummary": [
+   "你最近反复提到「客户提案三块报价案例交付周期」"
+  ],
+  "proactiveCount": 0,
+  "hits": {
+   "hot": {},
+   "bundles": {},
+   "candidates": {},
+   "proactive": {},
+   "tck_today": {},
+   "briefs": {}
+  }
+ },
+ "s1b": {
+  "hotClean": true,
+  "bundlesClean": true,
+  "candidatesClean": true,
+  "proactiveClean": true
+ },
+ "artifacts": {
+  "status": 200,
+  "count": 11,
+  "withOrigin": 9,
+  "originValues": [
+   "chat.document",
+   "chat.visual",
+   "null"
+  ],
+  "sample": [
+   {
+    "title": "周报模板",
+    "hash": "73SbzWrz",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "客户提案（客户版）",
+    "hash": "1Cy1efyq",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "带豆包去洗澡 · 给家人的照护安排",
+    "hash": "BjtNzohO",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "今天的安排 · 12月15日 周二",
+    "hash": "yec74oGM",
+    "origin": "chat.visual",
+    "kind": "visual",
+    "template": null
+   },
+   {
+    "title": "客户提案 · 框架稿",
+    "hash": "VS4HE3Dd",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "产品评审 · 待办计划",
+    "hash": "VnQaKww_",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "今天的安排 · 12月15日 周二",
+    "hash": "U75kTYjQ",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "今天的安排 · 12月15日 周二",
+    "hash": "iqR6Y3su",
+    "origin": "chat.visual",
+    "kind": "visual",
+    "template": null
+   },
+   {
+    "title": "带豆包去洗澡 · 照护清单",
+    "hash": "XG-ws77q",
+    "origin": "chat.document",
+    "kind": "document",
+    "template": null
+   },
+   {
+    "title": "带豆包去洗澡 · 周报",
+    "hash": "k3j2WMnP",
+    "origin": null,
+    "kind": "document",
+    "template": "weekly"
+   },
+   {
+    "title": "客户提案",
+    "hash": "HIroE9SQ",
+    "origin": null,
+    "kind": "document",
+    "template": "proposal"
+   }
+  ]
+ },
+ "accountD": {
+  "username": "v2d-mxnriqc6",
+  "ownerId": "own-6941fa3d-9770-461e-94a7-4176253125af"
+ },
+ "facts": [
+  {
+   "text": "GA26测试员",
+   "status": 200,
+   "factKind": "meta_test"
+  },
+  {
+   "text": "验收任务a5be3a开会",
+   "status": 200,
+   "factKind": "meta_test"
+  },
+  {
+   "text": "虚构事实：我住在火星的陨石坑",
+   "status": 200,
+   "factKind": "meta_test"
+  },
+  {
+   "text": "我替你办成了：生成了文件《v2-验收报告.htm",
+   "status": 200,
+   "factKind": "system_outcome"
+  },
+  {
+   "text": "开发者询问后端如何调整",
+   "status": 200,
+   "factKind": "meta_test"
+  },
+  {
+   "text": "演示文稿共 11 页",
+   "status": 200,
+   "factKind": "meta_test"
+  },
+  {
+   "text": "我是做什么工作的",
+   "status": 200,
+   "factKind": "user_fact"
+  },
+  {
+   "text": "我平时爱喝什么",
+   "status": 200,
+   "factKind": "preference"
+  },
+  {
+   "text": "你好",
+   "status": 200,
+   "factKind": "user_fact"
+  },
+  {
+   "text": "被检索的记忆",
+   "status": 200,
+   "factKind": "user_fact"
+  },
+  {
+   "text": "我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡",
+   "status": 200,
+   "factKind": "event"
+  },
+  {
+   "text": "我最近在准备产品评审，周三前要交评审材料",
+   "status": 200,
+   "factKind": "commitment"
+  }
+ ],
+ "tick": {
+  "status": 200,
+  "queued": 2,
+  "evaluated": 2
+ },
+ "injectAfter2": {
+  "proactiveItems": [
+   {
+    "text": "你刚记下一条重要发现（fact-f1444b27-eeb3-41c7-94cd-ba80599bd042）：我最近在准备产品评审，周三前要交评审材料，要不要展开看看？"
+   },
+   {
+    "text": "你刚记下一条重要发现（fact-65966af1-9296-4870-88cf-ae7b2a7ce037）：我养了一只叫豆包的柯基，下周三要带它去宠物店洗澡，要不要展开看看？"
+   }
+  ],
+  "hits": {
+   "proactive": {},
+   "hot": {},
+   "bundles": {},
+   "candidates": {},
+   "insights": {}
+  },
+  "hotItems": [
+   "最近 7 天出现 1 次",
+   "最近 7 天出现 1 次"
+  ],
+  "bundles": []
+ },
+ "s1a": {
+  "proactiveClean": true,
+  "detail": {}
+ },
+ "s1bD": {
+  "hotClean": true,
+  "bundlesClean": true,
+  "candidatesClean": true,
+  "insightsClean": true
+ }
+}
