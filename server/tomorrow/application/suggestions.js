@@ -863,6 +863,25 @@ function pickForResponse(candidates, { limit, exclude, refresh, seed, businessDa
 }
 
 /**
+ * S6 情境引导（TIPS）：随 suggestions 响应一起下发，前端不再硬编码静态 TIPS 数组。
+ * - 状态型（trigger:'state'）：有 pending → 过一下；否则最近材料有缺口 → 补一下（来自 owner 真实计数，无数据不生成）；
+ * - 情境帮助型（trigger:'attach'|'nomem'）：保留「附件 / 这次不记」两条能力提示（文案由服务端下发，输入命中关键词才显示）；
+ * 每条一次性（前端 tm-tips-seen 记忆）、可关闭、12s 自动收起；不打断输入。
+ */
+function buildTips(pools) {
+  const tips = [];
+  if (pools.pending.length > 0) {
+    tips.push({ id: 'pending', trigger: 'state', kind: 'pending', text: `有 ${pools.pending.length} 条待确认的记忆，要不要现在过一下？` });
+  } else if (pools.artifacts.length > 0 && pools.artifacts[0].gapsCount > 0) {
+    const a = pools.artifacts[0];
+    tips.push({ id: 'artifact-gaps', trigger: 'state', kind: 'artifact', text: `《${shortTitle(a.title, 18)}》还有 ${a.gapsCount} 处缺口，要不要现在补一下？` });
+  }
+  tips.push({ id: 'attach', trigger: 'attach', kind: 'help', text: '可以直接把 PDF、Word 或图片发给我：点左边「＋」→ 附件。' });
+  tips.push({ id: 'nomem', trigger: 'nomem', kind: 'help', text: '想说点不想被记住的：点「＋」→「这次聊天不记」，这段不进记忆和日记。' });
+  return tips;
+}
+
+/**
  * suggestionsFromSignals(signals, opts) —— 纯函数（无 I/O）：由（A1 契约同名的）信号对象产出 3–5 条建议。
  * opts: { now, limit, exclude, refresh, seed, surface, env, timezone, owner }
  */
@@ -943,6 +962,8 @@ export function suggestionsFromSignals(signals, opts = {}) {
       conversations: pools.conversations.length,
     },
     dropped: { byRoute: dropped.length, byFilter: Math.max(0, pools.filtered.rawFactCount - pools.facts.length), droppedTemplates: dropped.map((d) => d.template) },
+    tips: buildTips(pools),
+    tipsPolicy: 'state tips only from owner signals (pending/artifact gaps); help tips (attach/nomem) are contextual and shown by composer keyword; no hardcoded TIPS in public',
     routePolicy: 'all suggestions: composerRoute=chat (never plan); organize/chat→intent chat, document→intent document, visual→intent document+formatHint page; legacy static prompts kept only for regression allowlist',
   };
 }

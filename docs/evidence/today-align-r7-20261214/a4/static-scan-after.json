@@ -1,0 +1,60 @@
+{
+  "generatedAt": "2026-12-14T20:50:09.126Z",
+  "scanner": "A1 scripts/today-align/lib/staticScan.mjs (dsh/ta-a1-audit snapshot, read-only import)",
+  "root": "D:/r3tmp/wt-ta-a4-suggestions",
+  "violations": 0,
+  "stats": {
+    "prompts": 6,
+    "chips": 0,
+    "todayQuick": 0,
+    "tips": 0,
+    "starters": 0,
+    "placeholders": 0
+  },
+  "exemptionsApplied": [
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "帮我记一件事",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 21,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "整理今天的安排",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 22,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "把这周复盘一下",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 23,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "给这件事列个待办计划",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 24,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "生成一份提案文档",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 25,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    },
+    {
+      "entryId": "route-regression-old-prompts",
+      "text": "把今天的安排做成可视化页",
+      "file": "public/tomorrow-inspiration.js",
+      "line": 26,
+      "reason": "旧 PROMPTS 六句仅作 composerRoute/routeIntent 路由回归样本保留；仅当文件不再把 PROMPTS 渲染到 UI（无 PROMPTS.forEach/map、无 data-tmn-prompt）时生效。基线仍在渲染 → 审计拒绝豁免并按违规报告。"
+    }
+  ],
+  "exemptionsRejected": [],
+  "violationsList": []
+}
