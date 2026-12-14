@@ -1,0 +1,30 @@
+﻿1984646a list 2 archived 0 profiles diary:1,userFacts:1
+e5212c30 list 3 archived 0 profiles diary:1,userFacts:1
+d69e7335 list 2 archived 0 profiles diary:1,userFacts:1
+0aaa2188 list 1 archived 0 profiles diary:1,userFacts:1
+565869ec list 46 archived 24 profiles diary:1,diary:1,diary:1,diary:1,diary:1,diary:2,diary:1,diary:2,diary:2,diary:2,diary:1,diary:1,userFacts:1
+f88f7680 list 5 archived 3 profiles diary:1,diary:1,diary:1,userFacts:1
+45b1ffb3 list 9 archived 1 profiles memorySummary:4,diary:1,diary:1,userFacts:1
+84806b5a list 9 archived 0 profiles memorySummary:1,diary:1,diary:1,userFacts:1
+explicit list 1 archived 0 profiles userFacts:1
+bb1b711a list 5 archived 4 profiles diary:1,diary:1,diary:1,diary:1,diary:3,diary:1,userFacts:1
+658c6c0b list 1 archived 0 profiles diary:1,userFacts:1
+750ef9a1 list 2 archived 0 profiles diary:1,userFacts:1
+ecf28ed4 list 2 archived 0 profiles memorySummary:1,diary:1,diary:1
+251e8626 list 7 archived 21 profiles diary:1,diary:1,userFacts:1
+memory store read OK total 95 archived 53
+tasks 63 demo true
+curate_archive [{"domain":"insight_candidate","c":48},{"domain":"task","c":66}]
+schedule active test 0
+docs status [{"status":"active","c":24},{"status":"archived","c":6},{"status":"deleted","c":105}]
+projects [{"name":"验收项目1797108966","status":"archived"}]
+insight candidates [{"status":"deny","c":1}]
+brief ok true attempted true
+brief 565869ec true null "今天 1 件事：带豆包去洗澡。慢慢来，不着急。"
+ow/memory.js is not specified and it doesn't parse as CommonJS.
+所在位置 行:1 字符: 761
++ ... tf8).Count; node scripts\today-align\_verify.mjs *> D:\r3tmp\a2-scrat ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ((node:15052) [M...se as CommonJS.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

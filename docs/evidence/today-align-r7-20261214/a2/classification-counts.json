@@ -1,0 +1,816 @@
+{
+  "generatedAt": "2026-12-14T20:45:11.717Z",
+  "tool": "curate-baseline/1.0.0",
+  "now": "2026-12-14T20:30:00.000Z",
+  "businessDay": "2026-12-15",
+  "snapshot": {
+    "apply": "a2-copy (copy of before-data at 2026-12-14T20:36Z)",
+    "backup": "D:/r3tmp/run7/a2-backup (827 files, verified)",
+    "note": "before-data 是 before 实例的活目录，20:40 后被外部写入；dry-run/apply 以同一 backup 快照为准（dry-run 在备份快照上重跑，before 完全一致）"
+  },
+  "facts": {
+    "before": {
+      "total": 152,
+      "archive": 0,
+      "byKind": {
+        "user_fact": 40,
+        "preference": 29,
+        "commitment": 11,
+        "event": 21,
+        "system_outcome": 33,
+        "meta_test": 18,
+        "other": 0
+      },
+      "eligibleBroad": 95,
+      "eligibleProfile": 74,
+      "systemOrMeta": 51
+    },
+    "after": {
+      "total": 95,
+      "archive": 57,
+      "byKind": {
+        "user_fact": 37,
+        "preference": 28,
+        "commitment": 11,
+        "event": 19,
+        "system_outcome": 0,
+        "meta_test": 0,
+        "other": 0
+      },
+      "eligibleBroad": 95,
+      "eligibleProfile": 74,
+      "systemOrMeta": 0
+    },
+    "archive": {
+      "total": 57,
+      "byKind": {
+        "meta_test": 18,
+        "user_fact": 3,
+        "system_outcome": 33,
+        "preference": 1,
+        "event": 2
+      },
+      "byRule": {
+        "fixture_token": 6,
+        "acceptance": 6,
+        "junk:question": 2,
+        "GA_QA": 3,
+        "tester_or_test_data": 1,
+        "qa_probe_artifact_pref": 1,
+        "developer_or_backend_meta": 1,
+        "provenance:agent_accomplishment": 30,
+        "junk:fragment": 1,
+        "junk:reminder_template": 2,
+        "text:assistant_reply_as_fact": 2,
+        "junk:request": 1,
+        "text:one_off_request": 1
+      },
+      "ineligible": 51,
+      "junk": 6
+    },
+    "junk": [
+      {
+        "factId": "fact-7efa0856-e31a-4890-b74e-8ddb523b3331",
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "kind": "user_fact",
+        "rule": "junk:question",
+        "text": "的关键码是什么"
+      },
+      {
+        "factId": "fact-dd4f1e11-bdc8-4261-8c8c-5f3b0d58894d",
+        "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+        "kind": "preference",
+        "rule": "junk:fragment",
+        "text": "别推荐了"
+      },
+      {
+        "factId": "fact-d7b2e232-107f-4f4c-8937-b8aaf852b290",
+        "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+        "kind": "user_fact",
+        "rule": "junk:question",
+        "text": "什么来着"
+      },
+      {
+        "factId": "fact-f6883a2b-06a3-46ed-813d-01011db9f79f",
+        "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+        "kind": "user_fact",
+        "rule": "junk:reminder_template",
+        "text": "给客户回电话"
+      },
+      {
+        "factId": "fact-3a0bc894-4bea-42e6-820f-30e2195589f8",
+        "actor": "own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+        "kind": "event",
+        "rule": "junk:reminder_template",
+        "text": "明天下午四点给客户回电话"
+      },
+      {
+        "factId": "fact-c1c4265d-2c5d-4da5-a36f-6d64f86091d8",
+        "actor": "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+        "kind": "event",
+        "rule": "junk:request",
+        "text": "每天9点提醒我上课"
+      }
+    ],
+    "demoReferencedArchived": [
+      {
+        "factId": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "kind": "meta_test",
+        "rule": "acceptance",
+        "reason": "QA/验收/测试/元问题，不是用户事实（不进懂你层）",
+        "textPreview": "验收任务a5be3a开会",
+        "demoReferenced": true
+      }
+    ],
+    "factKindTouched": 95,
+    "profiles": {
+      "before": {
+        "total": 43,
+        "byKind": {
+          "memorySummary": 6,
+          "diary": 37
+        }
+      },
+      "after": {
+        "total": 53,
+        "byKind": {
+          "memorySummary": 3,
+          "diary": 37,
+          "userFacts": 13
+        }
+      },
+      "staleRemoved": [
+        {
+          "actor": "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+          "profileId": "memory-summary",
+          "kind": "memorySummary",
+          "version": 6
+        },
+        {
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "profileId": "memory-summary",
+          "kind": "memorySummary",
+          "version": 84
+        },
+        {
+          "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+          "profileId": "memory-summary",
+          "kind": "memorySummary",
+          "version": 10
+        }
+      ],
+      "regenerated": [
+        {
+          "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+          "profileId": "facts-own-113f95c2-8369-436f-9744-0e3b84806b5a",
+          "version": 1,
+          "facts": 3,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b",
+          "profileId": "facts-own-1b9afa58-ac3f-44bb-b5bf-f7b9658c6c0b",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "profileId": "facts-own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "version": 1,
+          "facts": 44,
+          "goals": 1,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-2cc99ec7-6955-4c13-bdff-790e0aaa2188",
+          "profileId": "facts-own-2cc99ec7-6955-4c13-bdff-790e0aaa2188",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+          "profileId": "facts-own-4deb6b96-428d-4f61-8982-794145b1ffb3",
+          "version": 1,
+          "facts": 5,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30",
+          "profileId": "facts-own-4ee94ec2-ed7d-40db-bddc-7bb7e5212c30",
+          "version": 1,
+          "facts": 2,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-5b074a99-efa6-4552-86c6-939e1984646a",
+          "profileId": "facts-own-5b074a99-efa6-4552-86c6-939e1984646a",
+          "version": 1,
+          "facts": 2,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-61ae2dda-ad30-40a0-b694-d8fbd69e7335",
+          "profileId": "facts-own-61ae2dda-ad30-40a0-b694-d8fbd69e7335",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-87132b33-e445-47d8-83a0-74f9f88f7680",
+          "profileId": "facts-own-87132b33-e445-47d8-83a0-74f9f88f7680",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+          "profileId": "facts-own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+          "version": 1,
+          "facts": 5,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1",
+          "profileId": "facts-own-b5a4a923-4e67-488a-8c65-e5b7750ef9a1",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+          "profileId": "facts-own-dab84c65-e739-4bc4-8f0d-11c6251e8626",
+          "version": 1,
+          "facts": 7,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        },
+        {
+          "actor": "own-test-explicit",
+          "profileId": "facts-own-test-explicit",
+          "version": 1,
+          "facts": 1,
+          "goals": 0,
+          "tabooRefs": 0,
+          "replacedExisting": false
+        }
+      ]
+    }
+  },
+  "tasks": {
+    "before": {
+      "total": 129,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 56,
+        "canceled": 7,
+        "queued": 58
+      },
+      "open": 104,
+      "testLike": 66
+    },
+    "after": {
+      "total": 63,
+      "byStatus": {
+        "completed": 8,
+        "succeeded": 43,
+        "canceled": 4,
+        "queued": 8
+      },
+      "open": 45,
+      "testLike": 0
+    },
+    "archive": {
+      "total": 66,
+      "byRule": {
+        "test_seed_task": 66
+      }
+    },
+    "protected": [
+      "plan-88915812d3b2bee5",
+      "task-mxfoyyfp-4hki",
+      "task-mxni1e6k-bjt1"
+    ],
+    "demoTaskPresent": true
+  },
+  "needsReview": {
+    "tasks": {
+      "overdueCount": 4,
+      "overdue": [
+        {
+          "taskId": "plan-43d325a76bc3532f",
+          "name": "跟王总开会",
+          "status": "succeeded",
+          "dueAt": 1796367600000,
+          "dueOverdueDays": 10,
+          "ageDays": 11,
+          "reason": "long_overdue"
+        },
+        {
+          "taskId": "plan-3336ff32698ce714",
+          "name": "你可以帮我做一个提醒明天五点开会",
+          "status": "succeeded",
+          "dueAt": 1796572740000,
+          "dueOverdueDays": 8,
+          "ageDays": 9,
+          "reason": "long_overdue"
+        },
+        {
+          "taskId": "task-mxa5rqr9-62y5",
+          "name": "和李总开会（明天下午3点）",
+          "status": "queued",
+          "dueAt": 1796540400000,
+          "dueOverdueDays": 8,
+          "ageDays": 9,
+          "reason": "long_overdue"
+        },
+        {
+          "taskId": "task-mxa7jjbe-xeiw",
+          "name": "和李总开会",
+          "status": "queued",
+          "dueAt": 1796540400000,
+          "dueOverdueDays": 8,
+          "ageDays": 9,
+          "reason": "long_overdue"
+        }
+      ],
+      "duplicateGroups": 7,
+      "conflictGroups": 5,
+      "groups": [
+        {
+          "name": "明天行动清单（2 项）",
+          "taskIds": [
+            "plan-7bfbf9983bfe0e40",
+            "plan-20915e900fdbaeec"
+          ],
+          "conflict": false,
+          "dueAts": [
+            null,
+            null
+          ],
+          "statuses": [
+            "succeeded",
+            "succeeded"
+          ]
+        },
+        {
+          "name": "交话费",
+          "taskIds": [
+            "task-mxdhcpms-yfkj",
+            "plan-b4a13625b770004c"
+          ],
+          "conflict": true,
+          "dueAts": [
+            1796731200000,
+            1796911200000
+          ],
+          "statuses": [
+            "succeeded",
+            "canceled"
+          ]
+        },
+        {
+          "name": "给客户回电话",
+          "taskIds": [
+            "plan-88915812d3b2bee5",
+            "task-mxf4meg9-sgbh",
+            "task-mxfcuysr-yg1j"
+          ],
+          "conflict": true,
+          "dueAts": [
+            1796803200000,
+            1796886000000,
+            1796889600000
+          ],
+          "statuses": [
+            "succeeded",
+            "succeeded",
+            "succeeded"
+          ]
+        },
+        {
+          "name": "开会",
+          "taskIds": [
+            "plan-41c12bfe5855ba34",
+            "plan-c88ed718c0932ec3",
+            "plan-04a82a3d7f58afd4",
+            "plan-190fecb48d58b1be"
+          ],
+          "conflict": true,
+          "dueAts": [
+            1796954400000,
+            1796954400000,
+            1796970600000,
+            1796954400000
+          ],
+          "statuses": [
+            "canceled",
+            "succeeded",
+            "succeeded",
+            "succeeded"
+          ]
+        },
+        {
+          "name": "交季度报告",
+          "taskIds": [
+            "task-mxinpq7v-bqf2",
+            "task-mxk957ci-w5p8"
+          ],
+          "conflict": true,
+          "dueAts": [
+            1797782340000,
+            1797415200000
+          ],
+          "statuses": [
+            "succeeded",
+            "succeeded"
+          ]
+        },
+        {
+          "name": "睡觉",
+          "taskIds": [
+            "task-mxkbsr15-ntqa",
+            "task-mxkh0l06-1yyj"
+          ],
+          "conflict": false,
+          "dueAts": [
+            1797074580000,
+            null
+          ],
+          "statuses": [
+            "succeeded",
+            "succeeded"
+          ]
+        },
+        {
+          "name": "上课",
+          "taskIds": [
+            "task-mxn5e1yk-ojjk",
+            "task-mxn5e72w-5e68",
+            "task-mxn5e73d-la8s",
+            "task-mxn5e73y-1jlx",
+            "task-mxn5e74f-xzwq",
+            "task-mxn5e74x-igoi",
+            "task-mxn5e75f-jpgw",
+            "task-mxn5e75w-9gm6"
+          ],
+          "conflict": true,
+          "dueAts": [
+            1797296400000,
+            1797382800000,
+            1797469200000,
+            1797555600000,
+            1797642000000,
+            1797728400000,
+            1797814800000,
+            1797901200000
+          ],
+          "statuses": [
+            "succeeded",
+            "succeeded",
+            "succeeded",
+            "succeeded",
+            "succeeded",
+            "succeeded",
+            "succeeded",
+            "succeeded"
+          ]
+        }
+      ]
+    },
+    "facts": [
+      {
+        "factId": "fact-9046f246-ab74-49ae-9553-940fe8d6d708",
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "reason": "demo_referenced_but_m1_archived",
+        "kind": "meta_test",
+        "note": "演示链/客户提案的来源引用它；产物保留、原文进 archive（可核实），但该来源在归档区。请 lead 决定是否接受（读口 eligibleUserFacts 已过滤，不进懂你层）。"
+      },
+      {
+        "factId": "fact-b00a881b-b877-47d9-a4a3-1c2ba69b1bc2",
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "reason": "manual_exempt_candidate",
+        "note": "「演示文稿…11页」语义上像输出偏好但 audit 黑名单明列；已按 meta_test 归档，可人工豁免恢复。"
+      },
+      {
+        "factId": "fact-330da342-f905-4559-812b-2b2072805f60",
+        "actor": "own-113f95c2-8369-436f-9744-0e3b84806b5a",
+        "reason": "merged_multi_fact",
+        "note": "一条候选合并了多句/多主题（疑似候选管线整段拼接），建议人工拆分/复核；本次保留不归档。",
+        "textPreview": "用户计划在西安游玩约三天，住宿安排在钟楼附近。；用户计划去西安旅行，同行者是老周。；用户今年开始学游泳。；用户给自己定了一个暗号，叫蓝鲸七号。；用户周末一般去爬山或在家看书。；用户最近在学做手冲咖啡。；用户住在南京。；用户养了一只名叫团子的猫；用户的名字是阿岚。"
+      }
+    ],
+    "events": [
+      {
+        "eventId": "cal-ca1bd3a1-af3f-41e3-87d9-a6e1e605926b",
+        "title": "B5验收-重复日程",
+        "reason": "already_soft_deleted_test_event",
+        "note": "已是 deleted_at（此前被删），不重复处理。"
+      },
+      {
+        "eventId": "cal-56a5f055-3a14-421f-be0f-cbf974e61073",
+        "title": "B5验收-重复日程2",
+        "reason": "already_soft_deleted_test_event",
+        "note": "已是 deleted_at（此前被删），不重复处理。"
+      },
+      {
+        "eventId": "cal-9b70b50b-2dfa-4ac5-a956-ee97f7761f85",
+        "title": "验收提醒-通知中心",
+        "reason": "already_soft_deleted_test_event",
+        "note": "已是 deleted_at（此前被删），不重复处理。"
+      }
+    ],
+    "docsCount": 55
+  },
+  "calendar": {
+    "scheduleArchive": [
+      {
+        "id": "cal-c3704fb5-12fd-4fec-92ae-697a1285130c",
+        "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "title": "验收日程1797108966",
+        "rule": "test_calendar",
+        "reason": "验收/测试/风险验证日程（归档：soft delete deleted_at；可恢复）"
+      },
+      {
+        "id": "cal-b4f42622-c758-4d47-8645-943b2bc12416",
+        "ownerId": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "title": "风险一验证1797109302",
+        "rule": "test_calendar",
+        "reason": "验收/测试/风险验证日程（归档：soft delete deleted_at；可恢复）"
+      }
+    ],
+    "calendarArchive": [
+      {
+        "id": "cal-cb57412e-96b5-4f63-b6f6-43235bbd12ca",
+        "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+        "title": "验收用日程·可删除",
+        "rule": "test_calendar_legacy",
+        "reason": "验收/测试/GR2 旧日程（calendar.json 归档；可恢复）"
+      },
+      {
+        "id": "cal-ffb73609-4525-4ad0-991e-debc0972aff7",
+        "actor": "own-887fac0d-2ede-4d17-a9f3-0d5cbb1b711a",
+        "title": "验收用日程·可删除",
+        "rule": "test_calendar_legacy",
+        "reason": "验收/测试/GR2 旧日程（calendar.json 归档；可恢复）"
+      },
+      {
+        "id": "cal-84982ad4-765c-430e-ab49-950b932cbb5a",
+        "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+        "title": "GR2任务成功mxgvl3pi交材料",
+        "rule": "test_calendar_legacy",
+        "reason": "验收/测试/GR2 旧日程（calendar.json 归档；可恢复）"
+      }
+    ]
+  },
+  "artifacts": {
+    "before": {
+      "total": 7
+    },
+    "after": {
+      "total": 3
+    },
+    "keep": [
+      "客户提案",
+      "带豆包去洗澡 · 周报",
+      "带豆包去洗澡 · 照护清单"
+    ],
+    "archive": [
+      {
+        "title": "把下周三评审",
+        "rule": "orphan_visual_no_task_no_verifiable_source"
+      },
+      {
+        "title": "今日AI动态 · 2026年12月15日",
+        "rule": "orphan_document_no_task_no_sources"
+      },
+      {
+        "title": "今天的安排",
+        "rule": "lead_test_visual"
+      },
+      {
+        "title": "今天的安排",
+        "rule": "lead_test_visual"
+      }
+    ]
+  },
+  "documents": {
+    "before": {
+      "total": 135,
+      "byStatus": {
+        "deleted": 105,
+        "active": 30
+      },
+      "testLikeActive": 6
+    },
+    "after": {
+      "total": 135,
+      "byStatus": {
+        "deleted": 105,
+        "active": 24,
+        "archived": 6
+      },
+      "testLikeActive": 0
+    },
+    "archive": [
+      "冒烟测试文档 13 18 21",
+      "GR2演示文档mxgvht6e",
+      "GA26 验收清单",
+      "测试聊天归并",
+      "聊天归并验证B",
+      "bug-hunt-concurrent-1797088247"
+    ]
+  },
+  "projects": {
+    "before": {
+      "total": 1,
+      "byStatus": {
+        "active": 1
+      }
+    },
+    "after": {
+      "total": 1,
+      "byStatus": {
+        "archived": 1
+      }
+    },
+    "archive": [
+      "验收项目1797108966"
+    ]
+  },
+  "derived": {
+    "insightCandidates": {
+      "before": {
+        "total": 49,
+        "byStatus": {
+          "pending": 44,
+          "graduate": 4,
+          "deny": 1
+        }
+      },
+      "after": {
+        "total": 1,
+        "byStatus": {
+          "deny": 1
+        }
+      },
+      "archived": 48,
+      "note": "pending+graduate 归档（保留 deny 用户决定）；待 A5 过滤事件后重建"
+    },
+    "proactiveQueue": {
+      "before": {
+        "total": 100,
+        "unread": 100
+      },
+      "after": {
+        "total": 44,
+        "unread": 44
+      },
+      "removed": 56,
+      "kept": 44
+    },
+    "brief": {
+      "before": {
+        "total": 6
+      },
+      "after": {
+        "total": 7
+      },
+      "rebuilt": [
+        {
+          "actor": "own-29f1a908-8be1-4369-844e-5a1c565869ec",
+          "dayKey": "2026-12-15",
+          "text": "今天 1 件事：带豆包去洗澡。慢慢来，不着急。"
+        }
+      ],
+      "allActors": 14,
+      "ok": true
+    },
+    "profiles": {
+      "before": {
+        "total": 43,
+        "byKind": {
+          "memorySummary": 6,
+          "diary": 37
+        }
+      },
+      "after": {
+        "total": 53,
+        "byKind": {
+          "memorySummary": 3,
+          "diary": 37,
+          "userFacts": 13
+        }
+      }
+    }
+  },
+  "verification": {
+    "ok": true,
+    "invariants": {
+      "noSystemOrMetaFactsLeft": true,
+      "demoTaskPresent": true,
+      "demoArtifactsKept": true,
+      "noTestLikeTasksLeft": true,
+      "noActiveTestScheduleLeft": true,
+      "noActiveTestDocsLeft": true,
+      "noActiveEmptyTestProject": true,
+      "noPendingInsightCandidatesLeft": true,
+      "factsArchivedRecoverable": true,
+      "countsConsistent": true
+    },
+    "memoryBefore": true,
+    "memoryAfter": true,
+    "sqliteBefore": {
+      "ok": true,
+      "result": "ok"
+    },
+    "sqliteAfter": {
+      "ok": true,
+      "result": "ok"
+    },
+    "backup": {
+      "dir": "D:\\r3tmp\\run7\\a2-backup",
+      "manifestPath": "D:\\r3tmp\\run7\\a2-backup\\curate-backup-manifest.json",
+      "files": 827,
+      "bytes": 26591873,
+      "verified": true
+    }
+  },
+  "risks": [
+    {
+      "level": "review",
+      "code": "demo_artifact_refs_archived_fact",
+      "message": "演示链/客户提案的 sources/sectionRefs 引用了被归档的 fact；产物与任务强制保留、fact 原文在 archive（可核实），读口已过滤。请 lead 确认是否接受或恢复该 fact。"
+    },
+    {
+      "level": "review",
+      "code": "manual_exempt_candidate",
+      "message": "「演示文稿…11页」按 audit 黑名单/QA 探针归 meta_test 归档，语义上可能是真实输出偏好；可人工豁免恢复。"
+    },
+    {
+      "level": "info",
+      "code": "merged_multi_fact_kept",
+      "message": "1 条多主题合并候选保留为 user_fact 并标 needs-review；建议人工拆分后重存（不自动拆/删）。"
+    },
+    {
+      "level": "review",
+      "code": "task_conflicts_need_decision",
+      "message": "同题不同截止的冲突任务组未自动合并；Today/重要发现仍可能同时看到这些任务，需 lead/用户决策（合并/归档/ignored）。"
+    },
+    {
+      "level": "info",
+      "code": "task_duplicates_need_decision",
+      "message": "同题同截止重复任务组未自动合并，只报告。"
+    },
+    {
+      "level": "info",
+      "code": "long_overdue_kept",
+      "message": "长期逾期/挂起任务未自动归档（只报告），需 lead/用户决定。"
+    },
+    {
+      "level": "info",
+      "code": "events_not_curated",
+      "message": "tomorrow_events 事件流未清理（A5/P0 范围）；照见候选已清缓存，重建时需 A5 过滤测试/元问题事件。"
+    }
+  ],
+  "notDone": [
+    "未改生产（本脚本只处理 --data 副本；生产 apply 由 lead 备份后执行，且需 --allow-production）。",
+    "tasks 同题重复/冲突只报告 needs-review、不自动合并；长期逾期只报告；未删除 task_events/task_attempts 行（历史尝试/事件保留，可能仍含测试任务标题）。",
+    "tomorrow_events（事件记忆流）/x9.json 活动 /relations.json /proactive-shadow.json /extract-pending.json 未在本脚本清理（事件流污染与照见重建归 A5/P0 范围；照见候选已清缓存）。",
+    "memorySummary（模型画像）无法离线重算：仅移除来源含被归档 fact 的 stale 项；userFacts 规则画像已按清理后 facts 重算。其余 memorySummary 待模型任务重写。",
+    "音频/文档字节（tomorrow_document_versions 等）未动；仅把测试文档状态置 archived（可恢复）。",
+    "brief 仅重建 morning job（今日业务日）；旧日 job 作为历史保留；Today 简报读口由任务实时派生（清任务后自然同源）。"
+  ],
+  "changedFiles": [
+    "memory.json",
+    "work-artifacts.json",
+    "calendar.json",
+    "proactive-queue.json",
+    "brief-schedule.json",
+    "app.sqlite"
+  ]
+}

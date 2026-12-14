@@ -89,6 +89,7 @@ export function fitToolFollowUp(messages, toolContext) {
 // 组内保持存储顺序，只含本 actor、不含其它主题 / 任务 / 过期 / 已删除事实。
 // 既有 fitChatContext / fitToolFollowUp 保持不变（g 组护栏）。
 import { createMemoryStore } from '../memory.js';
+import { eligibleUserFacts } from './factKind.js';
 
 const CHAT_ACTOR_MAX = 200;
 
@@ -118,5 +119,7 @@ export function buildChatContext({ actor, topic } = {}) {
   if (themeFacts === null || globalFacts === null) {
     return { ok: false, code: 'chat.storage_error', message: '记忆存储不可读' };
   }
-  return { ok: true, facts: [...themeFacts, ...globalFacts] };
+  // P0-B：侧聊注入只带「懂你层」eligible 事实（system_outcome/meta_test/问句/碎片不进上下文）；
+  // certainties:null —— 侧聊仍保留已确认/已陈述/推断里可用的事实，只做类型与质量过滤（不改变既有可见性口径）。
+  return { ok: true, facts: eligibleUserFacts([...themeFacts, ...globalFacts], { now: Date.now(), certainties: null }) };
 }

@@ -5,6 +5,7 @@
 // 本模块只放纯函数；模型调用与存取在 memory/summaryService.js（应用层门面 application/memorySummary.js）。
 // 提示词文案已集中到 prompts/maintenance.js（文本逐字未改）；这里 re-export 保持既有调用方与测试不变。
 import { summaryPrompt } from '../prompts/maintenance.js';
+import { eligibleUserFacts } from './factKind.js';
 
 export { summaryPrompt };
 
@@ -17,9 +18,11 @@ const MAX_SECTIONS = 6;
 
 // 进画像的事实：本人的、生效的、已说明或已确认的普通事实（禁忌、否认、夜间推断、助手承诺都不进）
 export function summarySources(facts, now = Date.now()) {
-  return (Array.isArray(facts) ? facts : []).filter((f) => f && f.factId && typeof f.text === 'string' && f.text.trim() &&
+  const base = (Array.isArray(facts) ? facts : []).filter((f) => f && f.factId && typeof f.text === 'string' && f.text.trim() &&
     ['fact', 'goal', undefined, null].includes(f.type) && (f.subject || 'self') === 'self' && ['stated', 'confirmed'].includes(f.certainty || 'stated') &&
-    f.provenance !== 'nightly_inference' && (f.expiresAt == null || f.expiresAt > now)).slice(-MAX_FACTS);
+    f.provenance !== 'nightly_inference' && (f.expiresAt == null || f.expiresAt > now));
+  // P0-B：画像摘要的来源同样只吃「懂你层」eligible facts（排除 system_outcome/meta_test/黑名单碎片）。
+  return eligibleUserFacts(base, { now, certainties: ['stated', 'confirmed'] }).slice(-MAX_FACTS);
 }
 
 // 只接受清单内编号；没依据的段落丢掉；最多 6 段
