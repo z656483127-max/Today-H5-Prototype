@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-14T21:27:22.604Z",
+  "dataDir": "D:\\r3tmp\\run7\\r71-final-data",
+  "rulesVersion": "D1-r71-20261215",
+  "baseline": {
+    "gate": "pass",
+    "pass": true,
+    "requiredNodes": 154,
+    "ownerOrphan": 0,
+    "sourceOrphan": 0,
+    "orphan": 0,
+    "legacy": 26,
+    "crossOwner": 0,
+    "requiredEdges": "203/203",
+    "workRefs": {
+      "required": 7,
+      "covered": 7,
+      "invalid": 0,
+      "missingSamples": [],
+      "informationalFacts": 90
+    },
+    "excluded": {
+      "tasks": 0,
+      "facts": 0,
+      "factsArchived": 0,
+      "retainedTestKindFacts": 1,
+      "artifacts": 0,
+      "calendar": 0,
+      "scheduleEvents": 11,
+      "routines": 0,
+      "projects": 1,
+      "documents": 137,
+      "notifications": 0
+    }
+  },
+  "summary": {
+    "cases": 9,
+    "caught": 9,
+    "allCaught": true
+  },
+  "cases": [
+    {
+      "id": "baseline",
+      "expectation": "PASS expected",
+      "detail": {
+        "requiredNodes": 154,
+        "ownerOrphan": 0,
+        "sourceOrphan": 0,
+        "orphan": 0,
+        "legacy": 26,
+        "crossOwner": 0,
+        "requiredEdges": "203/203",
+        "gate": "pass",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0,
+          "missingSamples": [],
+          "informationalFacts": 90
+        },
+        "excluded": {
+          "tasks": 0,
+          "facts": 0,
+          "factsArchived": 0,
+          "retainedTestKindFacts": 1,
+          "artifacts": 0,
+          "calendar": 0,
+          "scheduleEvents": 11,
+          "routines": 0,
+          "projects": 1,
+          "documents": 137,
+          "notifications": 0
+        }
+      }
+    },
+    {
+      "id": "R10_legacy_fact_allowed",
+      "expectation": "PASS expected",
+      "detail": "legacy=26；D1 允许保留旧 fact 的 source/provenance/memory_event 标签，单列不计 sourceOrphan"
+    }
+  ],
+  "results": [
+    {
+      "id": "R1_owner_orphan",
+      "description": "保留任务删 owner → ownerOrphan>0，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "ownerOrphan==0"
+      ],
+      "metrics": {
+        "ownerOrphan": 1,
+        "sourceOrphan": 0,
+        "crossOwner": 0,
+        "requiredEdges": "201/201",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 0
+      },
+      "evidence": {
+        "taskId": "plan-7bfbf9983bfe0e40",
+        "mutation": "tasks.owner_id=NULL"
+      }
+    },
+    {
+      "id": "R2_task_source_orphan",
+      "description": "保留任务清空全部真实来源（含 task_events 回填证据）→ task.source 缺口，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "sourceOrphan==0",
+        "requiredEdges==100%"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 1,
+        "crossOwner": 0,
+        "requiredEdges": "202/203",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 0
+      },
+      "evidence": {
+        "taskId": "plan-7bfbf9983bfe0e40",
+        "mutation": "清空 result_json 来源字段 + event_id/conversation_id/source_* + task_events/task_attempts 证据"
+      }
+    },
+    {
+      "id": "R3_fake_task_source",
+      "description": "伪造 sourceMessageId（同 owner 无此消息）→ 不计覆盖，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "sourceOrphan==0",
+        "requiredEdges==100%"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 1,
+        "crossOwner": 0,
+        "requiredEdges": "204/205",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 1
+      },
+      "evidence": {
+        "taskId": "rp-fake-task",
+        "mutation": "result_json.sourceMessageId=rp-no-such-message"
+      }
+    },
+    {
+      "id": "R4_dangling_artifact_ref",
+      "description": "新增 artifact 引用不存在 fact → 悬空引用不算来源，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "sourceOrphan==0",
+        "requiredEdges==100%"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 1,
+        "crossOwner": 0,
+        "requiredEdges": "203/205",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 2
+      },
+      "evidence": {
+        "artifactHash": "rp-fake-art-hash",
+        "mutation": "sources/sectionRefs→fact-rp-does-not-exist"
+      }
+    },
+    {
+      "id": "R5_workrefs_missing",
+      "description": "工作引用 fact 删除反向 workRefs → fact.workRefs 必达边未满，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "requiredEdges==100%"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 0,
+        "crossOwner": 0,
+        "requiredEdges": "202/203",
+        "workRefs": {
+          "required": 7,
+          "covered": 6,
+          "invalid": 0
+        },
+        "unresolved": 0
+      },
+      "evidence": {
+        "factId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "mutation": "删除 anchors.workRefs 与 workRefs（保留真实入边）"
+      }
+    },
+    {
+      "id": "R6_workrefs_fake",
+      "description": "工作引用 fact 的 workRefs 指向不存在 task → 不计覆盖，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "requiredEdges==100%"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 0,
+        "crossOwner": 0,
+        "requiredEdges": "202/203",
+        "workRefs": {
+          "required": 7,
+          "covered": 6,
+          "invalid": 1
+        },
+        "unresolved": 1
+      },
+      "evidence": {
+        "factId": "fact-6416c2c3-1b63-4e79-ac1b-21f03ad0df17",
+        "mutation": "anchors.workRefs=[{type:task,id:rp-no-such-task}]"
+      }
+    },
+    {
+      "id": "R7_nonwork_fact_no_workref",
+      "description": "非工作引用 fact 无 workRefs → 不应使 fact.workRefs 边失败（conditional 不误伤）",
+      "expectation": "gate PASS (仍通过)",
+      "actualGate": "pass",
+      "caught": true,
+      "failing": [],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 0,
+        "crossOwner": 0,
+        "requiredEdges": "203/203",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 0
+      },
+      "evidence": {
+        "factId": "fact-d44ca48a-10aa-4317-9336-582a3fbb5b9a",
+        "mutation": "非工作引用 fact 不写/删 workRefs（不应要求、不应造）"
+      }
+    },
+    {
+      "id": "R8_archived_ownerless_excluded",
+      "description": "已归档/owner=NULL 旧对象不计必达（D1：仅最终基线保留对象）→ 仍 PASS",
+      "expectation": "gate PASS (仍通过)",
+      "actualGate": "pass",
+      "caught": true,
+      "failing": [],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 0,
+        "crossOwner": 0,
+        "requiredEdges": "203/203",
+        "workRefs": {
+          "required": 7,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 0
+      },
+      "evidence": {
+        "taskId": "rp-arch-old",
+        "mutation": "tasks 插入 owner=NULL 无来源行 + curate_archive(domain=task,id) 归档标记"
+      }
+    },
+    {
+      "id": "R9_cross_owner",
+      "description": "保留 artifact 引用另一 owner 的 fact → crossOwner>0，Gate 必 FAIL",
+      "expectation": "gate FAIL (抓红)",
+      "actualGate": "fail",
+      "caught": true,
+      "failing": [
+        "sourceOrphan==0",
+        "requiredEdges==100%",
+        "crossOwner==0"
+      ],
+      "metrics": {
+        "ownerOrphan": 0,
+        "sourceOrphan": 1,
+        "crossOwner": 1,
+        "requiredEdges": "202/204",
+        "workRefs": {
+          "required": 8,
+          "covered": 7,
+          "invalid": 0
+        },
+        "unresolved": 1
+      },
+      "evidence": {
+        "artifact": "XG-ws77qrHpjmrNmzkDRpvIJYk0WdPwLbEKUgqbxpcEaKn9ouJJXhmwK-flGUZIr",
+        "otherOwner": "own-5b074a99-efa6-4552-86c6-939e1984646a",
+        "otherFact": "fact-d44ca48a-10aa-4317-9336-582a3fbb5b9a",
+        "mutation": "artifact.sources 追加另一 owner 的 fact"
+      }
+    }
+  ]
+}
