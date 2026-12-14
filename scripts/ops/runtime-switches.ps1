@@ -608,7 +608,13 @@ function Test-RuntimeSwitchesEffective {
     }
 
     # 2026-12-10 稳定性线：BRIEF_JOBS 门控改为「!== '0' 即开」（=0 才关，MANAGE_BYPASS=1 仍兼容）
-$briefExpected = ($env:BRIEF_JOBS -ne '0') -or ((& $expectOn 'MANAGE_BYPASS') -eq 'True')
+    # 2026-12-13 整体修复：BRIEF_JOBS 不在受管清单（代码默认开、部署 .env.local 显式 1），
+    #   期望值取值顺序改成「清单若有 → 用清单；否则进程 env；最终默认开」，避免校验结果被调用者 shell 的残留 env 左右
+    #   （此前 C:\todaycap 的 ps1 副本长期未与主仓同步，还按旧的「MANAGE_BYPASS 联动」判断 → 每次启动误报 brief-jobs FAIL）。
+    $briefRaw = $null
+    if ($Resolution -and $Resolution.Switches -and $Resolution.Switches.Contains('BRIEF_JOBS')) { $briefRaw = $Resolution.Switches['BRIEF_JOBS'] }
+    elseif ($env:BRIEF_JOBS -ne $null -and $env:BRIEF_JOBS -ne '') { $briefRaw = $env:BRIEF_JOBS }
+    $briefExpected = ($briefRaw -ne '0') -or ((& $expectOn 'MANAGE_BYPASS') -eq 'True')
     $briefActual = (& $hasLine '早晚简报调度已启用')
     if ($briefActual -eq $briefExpected) {
       & $add 'brief-jobs' 'PASS' ('早晚简报启动行=' + $briefActual + '（MANAGE_BYPASS 联动）')
