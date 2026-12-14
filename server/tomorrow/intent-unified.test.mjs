@@ -98,3 +98,26 @@ test('P0-4 聊天层 prepareReply 同口径：「帮我记一件事」即使前�
     for (const [k, v] of Object.entries(previous)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 });
+
+test('灵感预设 6 句：可视化/复盘/整理安排不得被当成建任务草案（2026-12-14 真机翻车回归）', async () => {
+  const { composerRoute, routeIntent } = await import('./intentRouter.js');
+  // 6 条与 public/tomorrow-inspiration.js 的 PROMPTS 逐字一致（改文案须同步此测试）
+  const presets = ['帮我记一件事', '整理今天的安排', '把这周复盘一下', '给这件事列个待办计划', '生成一份提案文档', '把今天的安排做成可视化页'];
+  for (const t of presets) assert.equal(composerRoute(t).route, 'chat', t + ' 不得走 /plan 行动草案');
+  // 可视化页：输入框分流=chat，同时聊天层必须仍判 document/page（走 generate_visual_page / 规则可视化产物）
+  for (const t of ['把今天的安排做成可视化页', '帮我做一个可视化哎。', '做个可视化页面看看这周的安排']) {
+    assert.equal(composerRoute(t).route, 'chat', t);
+    const r = routeIntent(t);
+    assert.equal(r.intent, 'document', t);
+    assert.equal(r.formatHint, 'page', t);
+  }
+  // 整理/复盘：chat，不得被聊天层反向判 task
+  for (const t of ['整理今天的安排', '帮我整理今天的安排', '把这周复盘一下', '帮我复盘一下这周']) {
+    assert.equal(composerRoute(t).route, 'chat', t);
+    assert.equal(routeIntent(t).intent, 'chat', t);
+  }
+  // 真 · 建任务/提醒不受影响
+  assert.equal(composerRoute('明天下午提醒我交方案').route, 'plan');
+  assert.equal(composerRoute('明天要交报告').route, 'plan');
+  assert.equal(routeIntent('明天要交报告').intent, 'task');
+});

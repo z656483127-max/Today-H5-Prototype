@@ -2565,7 +2565,7 @@
     "file": "server/tomorrow/generate/workPipeline.js",
     "layer": 4,
     "responsibility": "工作域生成管线（2026-12-14，L4，六步不跳）：Resolve 真实来源→模板模型（sourceRefs/gaps）→校验（数字必须可回溯来源）→渲染（docx / 模板驱动自包含 HTML）→落盘+entity 版本+登记（requestKey 幂等）→回执；不编造数字。",
-    "evidenceLine": 445,
+    "evidenceLine": 454,
     "evidence": "export async function generateWorkArtifact({ actor, request, env = process.env, nowMs = Date.now() } = {}) {"
   },
   {

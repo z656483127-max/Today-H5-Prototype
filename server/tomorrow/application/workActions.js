@@ -296,7 +296,7 @@ function artifactTitleOf(text, spec) {
   const m = /(?:给|帮|为)?(.{1,16}?)(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/.exec(s);
   let title = m && m[1] ? m[1].trim() : '';
   if (!title) title = s.replace(/(?:生成|做|写|出|整|弄|准备|来|导)(?:成|为)?(?:一份|一个|个)?/g, ' ').replace(/[，,。.!！?？]/g, ' ').trim();
-  title = title.replace(/^(?:请|麻烦|帮我|给我|你|我)/, '').replace(/^(?:下|本|这)?(?:周|星期|礼拜)[一二三四五六日天]?|明天|今天|后天/, '').trim();
+  title = title.replace(/^(?:请|麻烦|帮我|给我|你|我|把)/, '').replace(/^(?:(?:下|本|这)?(?:周|星期|礼拜)[一二三四五六日天]?|明天|今天|后天)(?!的)/, '').trim();
   title = title.replace(/(?:的)$/, '').trim();
   if (!title) title = spec.kind === 'visual' ? '可视化报告' : '文档';
   return title.slice(0, 40);

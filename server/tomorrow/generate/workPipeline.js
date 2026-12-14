@@ -64,6 +64,7 @@ function resolveSources(actor, request, nowMs = Date.now()) {
     status: String(t.status || t.disposition || ''),
     projectId: t.projectId || null,
     dueAt: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : null,
+    createdAt: (() => { const ms = Date.parse(String(t.createdAt || t.created_at || '')); return Number.isFinite(ms) ? ms : null; })(),
   })).filter((t) => t.id);
   const events = (() => { try { return listScheduleEvents(actor, { limit: 100 }) || []; } catch { return []; } })()
     .map((e) => ({ id: String(e.id || ''), title: String(e.title || '日程').slice(0, 120), start: String(e.start || ''), allDay: e.allDay === true }))
@@ -123,9 +124,9 @@ function sourcesView({ tasks, events, memories, project, task }) {
   if (task) out.push({ type: 'task', id: task.id, label: task.name, excerpt: '任务：' + task.name + (task.dueAt ? ' · 截止 ' + new Date(task.dueAt).toISOString() : '') });
   for (const t of tasks) {
     if (task && t.id === task.id) continue;
-    out.push({ type: 'task', id: t.id, label: t.name, excerpt: '任务：' + t.name + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' 截止 ' + new Date(t.dueAt).toISOString() : '') });
+    out.push({ type: 'task', id: t.id, label: t.name, excerpt: '任务：' + t.name + '（' + (t.status || '进行中') + '）' + (t.dueAt ? ' 截止 ' + new Date(t.dueAt).toISOString() : '') + (t.timelineTime ? ' · ' + t.timelineTime : '') });
   }
-  for (const e of events) out.push({ type: 'event', id: e.id, label: e.title, excerpt: '日程：' + e.title + ' ' + e.start });
+  for (const e of events) out.push({ type: 'event', id: e.id, label: e.title, excerpt: '日程：' + e.title + ' ' + e.start + (e.timelineTime ? ' · ' + e.timelineTime : '') });
   // P1-D：来源明细带 factId/memoryId/source（只增字段；id 仍是反查主键，sections[].sourceRefs 已有 fact-* 不变）。
   for (const m of memories) out.push({
     type: 'memory', id: m.id, factId: m.id, memoryId: m.id, label: m.text.slice(0, 40), excerpt: m.text,
@@ -250,8 +251,16 @@ export function buildWorkModel({ kind, template, title, subtitle, nowIso, resolv
       if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有任务可列', []), []);
       else sec(id, kindOf, secTitle, items, refs);
     } else if (id === 'timeline') {
-      const items = events.slice(0, 12).map((e) => ({ time: humanWhen(e.start, { allDay: e.allDay }), title: e.title }));
-      const refs = eventRefs(events.slice(0, 12));
+      /* 2026-12-14：日期型时间线（今天/这周的安排）可并入当日到期任务——只来自 resolve 阶段的时间窗来源（timelineTasks），
+         既有「事件/任务关键词命中」场景不改变输出。 */
+      const tlEvents = events.slice(0, 12).map((e) => ({ _ms: Date.parse(String(e.start || '')) || 0, time: humanWhen(e.start, { allDay: e.allDay }), title: e.title, ref: e.id }));
+      const tlTasks = (Array.isArray(resolved.timelineTasks) ? resolved.timelineTasks : [])
+        .map((t) => ({ t, ms: Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : Number(t.createdAt) }))
+        .filter((x) => Number.isFinite(x.ms)).slice(0, 12)
+        .map(({ t, ms }) => ({ _ms: ms, time: humanWhen(new Date(ms).toISOString(), {}), title: t.name, ref: t.id }));
+      const merged = [...tlEvents, ...tlTasks].sort((a, b) => a._ms - b._ms).slice(0, 12);
+      const items = merged.map(({ time, title }) => ({ time, title }));
+      const refs = merged.map((x) => x.ref);
       if (!items.length) sec(id, kindOf, secTitle, gap(id, '还没有日程可排时间线', []), []);
       else sec(id, kindOf, secTitle, items, refs);
     } else if (id === 'table') {
@@ -495,6 +504,31 @@ export async function generateWorkArtifact({ actor, request, env = process.env, 
   const all = resolveSources(actor, norm, Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now());
   const keywords = titleKeywords(title + ' ' + (project ? project.name : '') + ' ' + (task ? (task.name || task.title || '') : '') + ' ' + userNotes);
   const resolved = filterSources(all, norm, keywords);
+  /* 2026-12-14 灵感预设修复：时间词（今天/这周）不是内容关键词，filterSources 的关键词命中不了今天的日程/到期任务
+     → 「把今天的安排做成可视化页」被判 no_source。对 timeline 模板，若原文明确指向今天/这周/安排/日程，
+     按时间窗取本人的真实日程 + 当日到期任务作为来源（只取本人；不匹配标题、不编造）。 */
+  if (template === 'timeline') {
+    const askText = [userText, title, userNotes].filter(Boolean).join(' ');
+    if (/(?:今天|今日|这周|本周|这星期|本星期|安排|日程)/.test(askText) && !resolved.events.length) {
+      const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+      const d = new Date(ms);
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const weekAsk = /(?:这周|本周|这星期|本星期)/.test(askText);
+      const endMs = dayStart + (weekAsk ? 7 : 1) * 86400000;
+      const inWindow = (t) => Number.isFinite(t) && t >= dayStart && t < endMs;
+      const winEvents = (all.events || []).filter((e) => inWindow(Date.parse(String(e.start || '')))).slice(0, 20)
+        .map((e) => ({ ...e, timelineTime: humanWhen(e.start, { allDay: e.allDay }) }));
+      // 今天的安排：今天到期/今天日程 + 没有截止时间的今日新建任务（有未来截止时间的不冒充今天日程）
+      const winTasks = (all.tasks || []).filter((t) => inWindow(Number(t.dueAt)) || (!Number.isFinite(Number(t.dueAt)) && inWindow(Number(t.createdAt)))).slice(0, 12)
+        .map((t) => ({ ...t, timelineTime: humanWhen(new Date(Number.isFinite(Number(t.dueAt)) ? Number(t.dueAt) : Number(t.createdAt)).toISOString(), {}) }));
+      if (winEvents.length || winTasks.length) {
+        resolved.events = winEvents;
+        const seenTaskIds = new Set(resolved.tasks.map((t) => t.id));
+        for (const t of winTasks) if (!seenTaskIds.has(t.id)) { resolved.tasks.push(t); seenTaskIds.add(t.id); }
+        resolved.timelineTasks = winTasks;
+      }
+    }
+  }
   /* P1-D：任务自身已落盘的 memoryLinks/memoryRefs（真实关联）并入产物来源并排到记忆来源最前——即使标题关键词没命中，
      为这个任务生成的产物也能把任务相关记忆带进 sources（并优先进入有界的已存 sources 明细）；仍只保留当前生效的本人事实。 */
   if (task) {

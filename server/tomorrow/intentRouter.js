@@ -361,6 +361,9 @@ const COMPOSER_CHAT_RULES = [
   ['composer-delegate', /^(?:请|麻烦你?)?(?:你)?帮我(?:问问?|查(?:一下|查)?|看看|看一下|写|拟|起草|润色|改改|翻译|想(?:想|个|一下|一想)?|分析|总结|算(?:算|一下)?|搜|找|挑|选|推荐|解释)/u],
   ['composer-talk', /^(?:我们|咱们|咱|我|你)?(?:先)?(?:聊聊|聊一聊|说说|讲讲|谈谈|唠唠)/u],
   ['composer-ask-me', /(?:问我|问你|问几个)/u],
+  // 2026-12-14 灵感预设修复：可视化页/复盘是产出类请求，不能被 PLAN_TIME_RE+PLAN_ACTION_RE（"今天/这周"+"安排/复盘"）抢成任务草案。
+  ['composer-visual', PAGE_RE],
+  ['composer-retro', /(?:复盘|回顾)(?:一下|下|一遍)?(?:这周|本周|今天|最近|这阵子)?[。！!~～]?$/u],
   ['composer-organize', null],
   ['composer-done', null],
   ['composer-remark', /(?:天气(?:真|好|不错|挺|太)|适合[^，。！？]{0,6}(?:走走|逛逛|出去|出门|散步))/u], // DSH R4：「今天天气真好，适合出去走走」是感叹
@@ -421,7 +424,7 @@ export function changeStatement(text) {
 
 // 整理当天/当周已有的事（快捷入口原句「帮我整理今天的任务。」）→ 聊天：聊天已带「按轻重排」的任务上下文，能直接排给你看。
 // 不走 plan：生产整理器是规则版，会把这句话本身建成一条叫「整理今天的任务」的新任务（交叉验证实测，人工智障）。
-const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?帮我(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
+const ORGANIZE_RE = /^(?:请|麻烦你?)?(?:你)?(?:帮我)?(?:整理|梳理|理(?:一下|理|一理)|排(?:一下|个|排)?|安排(?:一下)?|规划(?:一下)?)[^，。！？,!?]{0,12}(?:任务|待办|事情?|安排|日程|计划|行程)/u;
 
 function composerChatReason(s) {
   if (planCommand(s)) return null;
@@ -438,7 +441,10 @@ export function composerRoute(text) {
   if (RECALL_QUESTION_RE.test(s)) return { route: 'chat', reasonCode: 'composer-recall' }; // 问以前的事，先于「提醒我」
   if (planCommand(s)) return { route: 'plan', reasonCode: 'composer-command' };
   for (const [code, re] of COMPOSER_CHAT_RULES) {
-    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
+    /* 2026-12-14 灵感预设修复：文档判定与聊天层 routeIntent 的 doc 判定对齐——必须包含 PAGE_RE（可视化/网页/看板…）。
+       原来 composerRoute 只认 DOC_RE||ARTIFACT_ONLY_RE，漏了 PAGE_RE → 「把今天的安排做成可视化页」被时间+安排词抢去 plan 出行动草案；
+       而聊天层 routeIntent 用 PAGE_RE 判 document/page —— 输入框分流与聊天层判定自相矛盾。 */
+    const hit = code === 'composer-document' ? (DOC_RE.test(s) || ARTIFACT_ONLY_RE.test(s) || PAGE_RE.test(s)) : code === 'composer-organize' ? ORGANIZE_RE.test(s) : code === 'composer-done' ? doneStatement(s) : re.test(s);
     if (hit) return { route: 'chat', reasonCode: code };
   }
   // 2026-12-12：命中「给内容」动词且不是显式建任务 → 不判 plan（演示翻车修复）
