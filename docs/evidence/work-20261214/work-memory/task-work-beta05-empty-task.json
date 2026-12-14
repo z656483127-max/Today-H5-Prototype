@@ -1,0 +1,133 @@
+{
+  "object": "taskWork",
+  "task": {
+    "object": "task",
+    "id": "task-mxkh0l06-1yyj",
+    "conversationId": null,
+    "name": "睡觉",
+    "description": "",
+    "status": "succeeded",
+    "taskType": "plan",
+    "threadId": null,
+    "labels": [],
+    "outputFiles": [],
+    "createdAt": "2026-12-12T13:48:51.414Z",
+    "version": 4,
+    "updatedAt": "2026-12-12T18:57:17.945Z",
+    "attempt": 1,
+    "leaseUntil": null,
+    "leaseToken": null,
+    "workerId": null,
+    "disposition": "pending",
+    "sourceKind": null,
+    "projectId": null,
+    "parentId": null,
+    "priority": null,
+    "tags": [],
+    "dependsOn": [],
+    "boardStatus": "todo",
+    "boardOrder": 0,
+    "checkpoint": null,
+    "result": {
+      "title": "睡觉",
+      "items": [],
+      "uncertainties": [],
+      "mode": "chat",
+      "modeLabel": "聊天里记下",
+      "sourceText": "睡觉",
+      "progress": 100,
+      "duePrecision": "minute",
+      "dueFor": 1797083340000
+    },
+    "title": "睡觉",
+    "executionStatus": "succeeded",
+    "summary": "睡觉",
+    "progress": 100,
+    "freshUntil": null,
+    "salience": {
+      "phase": "open",
+      "label": "",
+      "cls": "deadline",
+      "importance": "normal",
+      "overdueDays": 0,
+      "weight": 0.329
+    }
+  },
+  "project": null,
+  "artifacts": [],
+  "memoryRefs": [],
+  "process": [
+    {
+      "at": "2026-12-12T18:57:17.945Z",
+      "type": "updated",
+      "summary": "任务有更新（仅知最后更新时间，具体动作未持久化）",
+      "refs": {
+        "taskId": "task-mxkh0l06-1yyj"
+      }
+    },
+    {
+      "at": "2026-12-12T13:48:51.420Z",
+      "type": "execution",
+      "summary": "任务执行：执行完成",
+      "refs": {
+        "taskId": "task-mxkh0l06-1yyj",
+        "attemptId": "att-18f83d96-a68a-4dbd-a6da-b45d34e7490c",
+        "eventId": "evt-7ea6df9f-3418-4fbd-976b-97a1c50d6f6b",
+        "kind": "finished"
+      }
+    },
+    {
+      "at": "2026-12-12T13:48:51.418Z",
+      "type": "execution",
+      "summary": "任务执行：开始执行",
+      "refs": {
+        "taskId": "task-mxkh0l06-1yyj",
+        "attemptId": "att-18f83d96-a68a-4dbd-a6da-b45d34e7490c",
+        "eventId": "evt-76fabfdc-7f50-4307-b41b-5219b8dd7702",
+        "kind": "started"
+      }
+    },
+    {
+      "at": "2026-12-12T13:48:51.417Z",
+      "type": "execution",
+      "summary": "任务执行：认领任务",
+      "refs": {
+        "taskId": "task-mxkh0l06-1yyj",
+        "attemptId": "att-18f83d96-a68a-4dbd-a6da-b45d34e7490c",
+        "eventId": "evt-df45a71e-2ce5-4007-9a21-46b4035498ed",
+        "kind": "claimed"
+      }
+    },
+    {
+      "at": "2026-12-12T13:48:51.414Z",
+      "type": "created",
+      "summary": "创建任务「睡觉」",
+      "refs": {
+        "taskId": "task-mxkh0l06-1yyj"
+      }
+    }
+  ],
+  "agentTasks": [],
+  "audit": [],
+  "trace": {
+    "endpoint": "/api/tomorrow/work/trace",
+    "query": {
+      "taskId": "task-mxkh0l06-1yyj"
+    },
+    "href": "/api/tomorrow/work/trace?taskId=task-mxkh0l06-1yyj",
+    "artifactIds": [],
+    "auditCount": 0,
+    "hint": "审核/运行明细、产物来源与文档版本请读 trace 接口"
+  },
+  "updatedAt": "2026-12-12T18:57:17.945Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+    "该任务暂无产物登记（work-artifacts.json 中没有 taskId 指向该任务的条目）。",
+    "未命中任何关联记忆（fact.taskId / supersededNote.taskId、runs.memoryRefs、产物 sourceRefs 均未给出 factId）。",
+    "未关联到后台任务（没有 conversationId 与任务或产物相同的 agentTask；不按名称猜配）。",
+    "本次没有取到审核记录：无关联后台任务的 verifier 抽查，且无按 conversationId 关联到的 runLedger quality 摘要。"
+  ]
+}

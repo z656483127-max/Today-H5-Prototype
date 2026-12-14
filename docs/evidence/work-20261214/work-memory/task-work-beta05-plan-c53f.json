@@ -1,0 +1,164 @@
+{
+  "object": "taskWork",
+  "task": {
+    "object": "task",
+    "id": "plan-c53f50353790f8ac",
+    "conversationId": null,
+    "name": "一分钟后提醒我",
+    "description": "一分钟后提醒我",
+    "status": "succeeded",
+    "taskType": "plan",
+    "threadId": null,
+    "labels": [
+      "tomorrow-plan"
+    ],
+    "outputFiles": [],
+    "createdAt": "2026-12-11T13:07:10.592Z",
+    "version": 2,
+    "updatedAt": "2026-12-11T13:07:10.593Z",
+    "attempt": 1,
+    "leaseUntil": null,
+    "leaseToken": null,
+    "workerId": null,
+    "disposition": "pending",
+    "sourceKind": null,
+    "projectId": null,
+    "parentId": null,
+    "priority": null,
+    "tags": [],
+    "dependsOn": [],
+    "boardStatus": "todo",
+    "boardOrder": 0,
+    "checkpoint": null,
+    "result": {
+      "title": "一分钟后提醒我",
+      "items": [
+        {
+          "what": "一分钟后提醒我",
+          "when": null,
+          "sourceQuote": "一分钟后提醒我",
+          "confirmNeeded": true,
+          "note": "时间未提供，未编造"
+        }
+      ],
+      "evidence": {
+        "sourceText": "一分钟后提醒我",
+        "quotes": [
+          "一分钟后提醒我"
+        ],
+        "refs": [
+          "item:0"
+        ],
+        "url": null,
+        "occurredAt": "2026-12-11T13:06:58.255Z",
+        "freshUntil": "2026-12-12T13:06:58.255Z"
+      },
+      "uncertainties": [
+        "未提供具体时间点（仅到时段），未自动补出精确时间",
+        "部分事项未给出时间，已标为待确认"
+      ],
+      "mode": "rule",
+      "modeLabel": "规则演示（模拟生成）",
+      "sourceText": "一分钟后提醒我",
+      "progress": 100,
+      "freshUntil": "2026-12-12T13:06:58.255Z",
+      "originalText": "一分钟后提醒我",
+      "runId": "run-1fb7ad214f25ec98",
+      "draftVersion": 1,
+      "schemaVersion": "run-draft-v1",
+      "memoryRefs": []
+    },
+    "title": "一分钟后提醒我",
+    "executionStatus": "succeeded",
+    "summary": "一分钟后提醒我",
+    "progress": 100,
+    "freshUntil": "2026-12-12T13:06:58.255Z",
+    "salience": {
+      "phase": "open",
+      "label": "",
+      "cls": "deadline",
+      "importance": "normal",
+      "overdueDays": 0,
+      "weight": 0.386
+    }
+  },
+  "project": null,
+  "artifacts": [],
+  "memoryRefs": [],
+  "process": [
+    {
+      "at": "2026-12-11T13:07:10.594Z",
+      "type": "run",
+      "summary": "计划运行 run-1fb7ad214f25ec98：成功",
+      "refs": {
+        "taskId": "plan-c53f50353790f8ac",
+        "runId": "run-1fb7ad214f25ec98",
+        "operationId": "plan-858b8d3231c10d7250a9c5e0cb1a4845a17a686b073bc6c7d35e2a7f055f1ee5"
+      }
+    },
+    {
+      "at": "2026-12-11T13:07:10.593Z",
+      "type": "execution",
+      "summary": "任务执行：执行完成",
+      "refs": {
+        "taskId": "plan-c53f50353790f8ac",
+        "attemptId": "att-297dce8c-db4f-481b-b1d1-b8ad2bd84c35",
+        "eventId": "evt-722db9aa-1194-4232-8098-d974aa631108",
+        "kind": "finished"
+      }
+    },
+    {
+      "at": "2026-12-11T13:07:10.593Z",
+      "type": "execution",
+      "summary": "任务执行：开始执行",
+      "refs": {
+        "taskId": "plan-c53f50353790f8ac",
+        "attemptId": "att-297dce8c-db4f-481b-b1d1-b8ad2bd84c35",
+        "eventId": "evt-c6c76343-6546-4165-8273-88658cd8d93f",
+        "kind": "started"
+      }
+    },
+    {
+      "at": "2026-12-11T13:07:10.592Z",
+      "type": "execution",
+      "summary": "任务执行：认领任务",
+      "refs": {
+        "taskId": "plan-c53f50353790f8ac",
+        "attemptId": "att-297dce8c-db4f-481b-b1d1-b8ad2bd84c35",
+        "eventId": "evt-3f1406de-2f6e-459a-a625-fc82135fd088",
+        "kind": "claimed"
+      }
+    },
+    {
+      "at": "2026-12-11T13:07:10.592Z",
+      "type": "created",
+      "summary": "创建任务「一分钟后提醒我」",
+      "refs": {
+        "taskId": "plan-c53f50353790f8ac"
+      }
+    }
+  ],
+  "agentTasks": [],
+  "audit": [],
+  "trace": {
+    "endpoint": "/api/tomorrow/work/trace",
+    "query": {
+      "taskId": "plan-c53f50353790f8ac"
+    },
+    "href": "/api/tomorrow/work/trace?taskId=plan-c53f50353790f8ac",
+    "artifactIds": [],
+    "auditCount": 0,
+    "hint": "审核/运行明细、产物来源与文档版本请读 trace 接口"
+  },
+  "updatedAt": "2026-12-11T13:07:10.594Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+    "该任务暂无产物登记（work-artifacts.json 中没有 taskId 指向该任务的条目）。",
+    "未命中任何关联记忆（fact.taskId / supersededNote.taskId、runs.memoryRefs、产物 sourceRefs 均未给出 factId）。",
+    "未关联到后台任务（没有 conversationId 与任务或产物相同的 agentTask；不按名称猜配）。",
+    "本次没有取到审核记录：无关联后台任务的 verifier 抽查，且无按 conversationId 关联到的 runLedger quality 摘要。"
+  ]
+}

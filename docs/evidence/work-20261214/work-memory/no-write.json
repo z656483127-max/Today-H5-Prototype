@@ -1,0 +1,40 @@
+{
+  "dataDir": "C:/todaycap/copy-wm-verify-data",
+  "scope": "生产数据副本目录（不含 authn 副本；authn 副本仅临时插入会话行，脚本结束删除）",
+  "fileCount": 801,
+  "directoryDigest": {
+    "before": "dbb0bbf8b4f6399b6f8f9eaad2e937d93c5f0fee657037db753903112d8f67cf",
+    "after": "dbb0bbf8b4f6399b6f8f9eaad2e937d93c5f0fee657037db753903112d8f67cf",
+    "same": true
+  },
+  "keyFileHashes": {
+    "app.sqlite": {
+      "before": "4b840b82c6a4ea48be91ad78efcbadaf726383090696f3dd0d324c7da995a839",
+      "after": "4b840b82c6a4ea48be91ad78efcbadaf726383090696f3dd0d324c7da995a839",
+      "same": true
+    },
+    "memory.json": {
+      "before": "a193f2c3ad740c529e64f8bb0fd3d46f403697796b7b79f57a280e11dd958d53",
+      "after": "a193f2c3ad740c529e64f8bb0fd3d46f403697796b7b79f57a280e11dd958d53",
+      "same": true
+    },
+    "agent-tasks.json": {
+      "before": "d44ebc5883c207e694dae0f4e7a5a257a12921774041b588b81192ea66c4e833",
+      "after": "d44ebc5883c207e694dae0f4e7a5a257a12921774041b588b81192ea66c4e833",
+      "same": true
+    },
+    "run-ledger.json": {
+      "before": "ad7f077b405fa6d04abcfe751645e3710298cea271a809176364359bd938f7dc",
+      "after": "ad7f077b405fa6d04abcfe751645e3710298cea271a809176364359bd938f7dc",
+      "same": true
+    },
+    "verifier-log.json": {
+      "before": "a144df34843cb31530b994d253ba04cb39eab5e6c814a9bc5e45df4650276c98",
+      "after": "a144df34843cb31530b994d253ba04cb39eab5e6c814a9bc5e45df4650276c98",
+      "same": true
+    }
+  },
+  "changedFiles": [],
+  "identical": true,
+  "note": "全部 route 只读调用（含越权/未知/空态）前后，数据目录全部文件 sha256 完全一致。"
+}

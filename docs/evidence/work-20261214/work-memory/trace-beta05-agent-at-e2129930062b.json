@@ -1,0 +1,78 @@
+{
+  "object": "workTrace",
+  "scope": {
+    "kind": "agentTask",
+    "taskId": null,
+    "agentTaskId": "at-e2129930062b",
+    "projectId": null,
+    "artifactId": null,
+    "conversationId": "side-mxivyqwv"
+  },
+  "task": null,
+  "project": null,
+  "agentTask": {
+    "taskId": "at-e2129930062b",
+    "name": "Muse记忆结构调研",
+    "kind": "research",
+    "status": "succeeded",
+    "statusLabel": "已完成",
+    "createdAt": "2026-12-11T12:04:37.171Z",
+    "updatedAt": "2026-12-11T12:06:51.863Z",
+    "finishedAt": "2026-12-11T12:06:51.837Z",
+    "conversationId": "side-mxivyqwv",
+    "originTurnId": null,
+    "linkBasis": "anchor",
+    "resultPreview": "「Muse」最可能指 Meta 2026-09-08 发布的个人 AI agent：其记忆是「Markdown 文件为源、Postgres 为索引」的分层结构（原话记录/条目 claims/向量嵌入），非纯追加，纠错靠新 claim 取代旧 claim；官方只笼统说明，细节多来自用户导出与第三方分析。另有同名开源项目 "
+  },
+  "artifacts": [],
+  "sources": [],
+  "documents": [],
+  "memoryRefs": [],
+  "taskActions": [],
+  "agentTasks": [
+    {
+      "taskId": "at-e2129930062b",
+      "name": "Muse记忆结构调研",
+      "kind": "research",
+      "status": "succeeded",
+      "statusLabel": "已完成",
+      "createdAt": "2026-12-11T12:04:37.171Z",
+      "updatedAt": "2026-12-11T12:06:51.863Z",
+      "finishedAt": "2026-12-11T12:06:51.837Z",
+      "conversationId": "side-mxivyqwv",
+      "originTurnId": null,
+      "linkBasis": "anchor",
+      "resultPreview": "「Muse」最可能指 Meta 2026-09-08 发布的个人 AI agent：其记忆是「Markdown 文件为源、Postgres 为索引」的分层结构（原话记录/条目 claims/向量嵌入），非纯追加，纠错靠新 claim 取代旧 claim；官方只笼统说明，细节多来自用户导出与第三方分析。另有同名开源项目 "
+    }
+  ],
+  "runs": [],
+  "audit": [
+    {
+      "kind": "verifier",
+      "at": "2026-12-11T12:07:02.425Z",
+      "agentTaskId": "at-e2129930062b",
+      "target": "agent_task",
+      "linkBasis": "agentTask",
+      "sources": 9,
+      "supported": false,
+      "unsupported": [
+        "分层：Markdown 是源头，Postgres 只是索引 [4]。",
+        "条目层＝memory.entries（文本块＋行引用）、memory.claims（证据、置信度、状态、supersedes_claim_id）、memory.embeddings（384 维）[4]。",
+        "每晚「做梦」回顾，每小时为身边每个人建页（事实／历史／关系／共同点／未了之事／加强六节）[4][1]。",
+        "MemoryBench 85.6 系 Meta 自报，无第三方复测 [6][8]。",
+        "Mem0 官方文档——SQL 库存事实为真相源、向量库存 embedding、实体库；检索融合语义／关键词／实体／时间；自动抽取默认追加式，纠错要显式 update/delete [7]。"
+      ],
+      "note": "发布日、数百万下载、同名区分、Zer0Qing 四层流水线等有材料支撑；但 Postgres 索引、memory.entries/claims/embeddings 字段、MemoryBench 85.6、Muse Code 48 个文件路径、Mem0 架构细节等只对应到未展开的搜索结果标题，材料中无正文依据。",
+      "error": null
+    }
+  ],
+  "updatedAt": "2026-12-11T12:07:02.425Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "agentTask.originTurnId 当前未包含在 agentTasks store 的公开投影（list/get 返回恒为 null）：父轮聊天运行/quality 摘要无法按 originTurnId 关联；后台任务自身运行仍按 runId=agentTaskId 关联，聊天 quality 摘要仅按 conversationId 关联。",
+    "后台任务锚点：scope 内任务/产物来自同一 conversationId（side-mxivyqwv）的关联，不代表它们由该后台任务创建。"
+  ]
+}

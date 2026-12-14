@@ -46,6 +46,7 @@ export const WORK_LIMITATIONS = Object.freeze({
   audit: 'chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。',
   ledgerScope: 'run-ledger 每人只保留最近 200 次运行 / 7 天；按 conversationId 关联的聊天运行可能包含同一对话的其它轮次（linkBasis=conversation），不是「该任务专属运行」的证明。',
   execution: '任务执行台账（task_attempts/task_events/receipts）与计划运行（runs）依赖 SQLite 存储后端；JSON 后端或存储不可用时为空。',
+  agentOriginTurn: 'agentTask.originTurnId 当前未包含在 agentTasks store 的公开投影（list/get 返回恒为 null）：父轮聊天运行/quality 摘要无法按 originTurnId 关联；后台任务自身运行仍按 runId=agentTaskId 关联，聊天 quality 摘要仅按 conversationId 关联。',
 });
 
 const fail = (status, code, message) => ({ status, body: errorBody(code, message) });
@@ -669,6 +670,7 @@ export function getTaskWork(actor, taskId, { limit, env = process.env } = {}) {
   }
   if (memoryRefs.length === 0) limitations.push('未命中任何关联记忆（fact.taskId / supersededNote.taskId、runs.memoryRefs、产物 sourceRefs 均未给出 factId）。');
   if (agentTasks.length === 0) limitations.push('未关联到后台任务（没有 conversationId 与任务或产物相同的 agentTask；不按名称猜配）。');
+  else limitations.push(WORK_LIMITATIONS.agentOriginTurn);
   if (audit.length === 0) {
     limitations.push('本次没有取到审核记录：无关联后台任务的 verifier 抽查，且无按 conversationId 关联到的 runLedger quality 摘要。');
   }
@@ -1072,6 +1074,7 @@ export function getWorkTrace(actor, input = {}, { env = process.env } = {}) {
   if (collected.truncatedRuns) limitations.push('关联运行超过 ' + L + ' 条，仅返回最近 ' + L + ' 条。');
   if (collected.truncatedAudit) limitations.push('审核记录超过 ' + L + ' 条，仅返回最近 ' + L + ' 条。');
   if (collected.audit.length === 0) limitations.push('本次范围内没有取到 verifier 抽查或 quality 摘要记录（不编造）。');
+  if (pickedAgentItems.length > 0) limitations.push(WORK_LIMITATIONS.agentOriginTurn);
   if (agentAnchor) limitations.push('后台任务锚点：scope 内任务/产物来自同一 conversationId（' + (agentAnchor.conversationId || '空') + '）的关联，不代表它们由该后台任务创建。');
   if (artifactEntry && artifactEntry.taskId && !task) limitations.push('产物登记的 taskId=' + artifactEntry.taskId + ' 对应任务已不存在或不属于本人，仅追溯产物本身。');
   if (pickedEntries.some((e) => e.docId) && Array.from(documentsByDocId.values()).some((d) => d && d.available === false)) {

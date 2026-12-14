@@ -1,0 +1,37 @@
+{
+  "object": "workTrace",
+  "scope": {
+    "kind": "project",
+    "taskId": null,
+    "agentTaskId": null,
+    "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "artifactId": null,
+    "conversationId": null
+  },
+  "task": null,
+  "project": {
+    "id": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "name": "验收项目1797108966",
+    "color": "#5B8DEF",
+    "status": "active",
+    "createdAt": "2026-12-12T20:56:06.170Z",
+    "updatedAt": "2026-12-12T20:56:06.170Z"
+  },
+  "agentTask": null,
+  "artifacts": [],
+  "sources": [],
+  "documents": [],
+  "memoryRefs": [],
+  "taskActions": [],
+  "agentTasks": [],
+  "runs": [],
+  "audit": [],
+  "updatedAt": "2026-12-12T20:56:06.170Z",
+  "limitations": [
+    "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+    "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+    "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+    "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+    "本次范围内没有取到 verifier 抽查或 quality 摘要记录（不编造）。"
+  ]
+}

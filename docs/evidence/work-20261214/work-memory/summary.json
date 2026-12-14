@@ -1,0 +1,231 @@
+{
+  "generatedAt": "2026-12-14T13:43:57.864Z",
+  "dataCopy": "C:/todaycap/copy-wm-verify-data",
+  "authnCopy": "C:/todaycap/copy-wm-verify-authn",
+  "notes": [
+    "生产副本来自 C:\\todaycap\\view-data + C:\\todaycap\\view-authn（隔离副本 C:\\todaycap\\copy-wm-verify-data / -authn）。",
+    "真实数据里没有 work-artifacts.json：所有产物相关字段（artifacts/documents/sources）在真实副本上均为空；非空产物链路由 server/tomorrow/work-memory.test.mjs 11 用例覆盖。",
+    "beta05 的普通任务 conversationId 均为 null：agentTasks/quality 摘要按 conversationId 关联不到；真实副本上的 verifier 审核记录通过后台任务锚点 trace?taskId=at-* 可追溯到（at-e2129930062b 有检查员抽查）。"
+  ],
+  "taskWork": {
+    "taskId": "plan-c53f50353790f8ac",
+    "name": "一分钟后提醒我",
+    "project": null,
+    "artifacts": 0,
+    "memoryRefs": 0,
+    "process": 5,
+    "processTypes": [
+      "run",
+      "execution",
+      "execution",
+      "execution",
+      "created"
+    ],
+    "agentTasks": 0,
+    "audit": 0,
+    "keys": [
+      "object",
+      "task",
+      "project",
+      "artifacts",
+      "memoryRefs",
+      "process",
+      "agentTasks",
+      "audit",
+      "trace",
+      "updatedAt",
+      "limitations"
+    ],
+    "updatedAt": "2026-12-11T13:07:10.594Z",
+    "limitationsCount": 8
+  },
+  "emptyTaskWork": {
+    "taskId": "task-mxkh0l06-1yyj",
+    "name": "睡觉",
+    "artifacts": 0,
+    "memoryRefs": 0,
+    "process": 5,
+    "processTypes": [
+      "updated",
+      "execution",
+      "execution",
+      "execution",
+      "created"
+    ],
+    "agentTasks": 0,
+    "audit": 0,
+    "limitationsCount": 8
+  },
+  "projectWork": {
+    "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+    "name": "验收项目1797108966",
+    "tasks": 0,
+    "artifacts": 0,
+    "memoryRefs": 0,
+    "timeline": 0,
+    "stats": {
+      "tasks": 0,
+      "total": 0,
+      "done": 0,
+      "todo": 0,
+      "cancelled": 0,
+      "inProgress": 0,
+      "artifacts": 0,
+      "memoryRefs": 0,
+      "agentTasks": 0
+    },
+    "keys": [
+      "object",
+      "project",
+      "tasks",
+      "artifacts",
+      "memoryRefs",
+      "timeline",
+      "stats",
+      "trace",
+      "updatedAt",
+      "limitations"
+    ],
+    "updatedAt": "2026-12-12T20:56:06.170Z",
+    "limitationsCount": 7
+  },
+  "traceTask": {
+    "query": {
+      "taskId": "plan-c53f50353790f8ac"
+    },
+    "scope": {
+      "kind": "task",
+      "taskId": "plan-c53f50353790f8ac",
+      "agentTaskId": null,
+      "projectId": null,
+      "artifactId": null,
+      "conversationId": null
+    },
+    "artifacts": 0,
+    "documents": 0,
+    "taskActions": [
+      {
+        "taskId": "plan-c53f50353790f8ac",
+        "attempts": 1,
+        "events": 3,
+        "receipts": 2,
+        "runs": 1
+      }
+    ],
+    "agentTasks": 0,
+    "runs": 0,
+    "audit": 0,
+    "limitations": [
+      "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+      "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+      "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+      "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+      "本次范围内没有取到 verifier 抽查或 quality 摘要记录（不编造）。"
+    ],
+    "updatedAt": "2026-12-11T13:07:10.594Z"
+  },
+  "traceAgent": {
+    "query": {
+      "taskId": "at-e2129930062b"
+    },
+    "scope": {
+      "kind": "agentTask",
+      "taskId": null,
+      "agentTaskId": "at-e2129930062b",
+      "projectId": null,
+      "artifactId": null,
+      "conversationId": "side-mxivyqwv"
+    },
+    "agentTask": {
+      "taskId": "at-e2129930062b",
+      "name": "Muse记忆结构调研",
+      "status": "succeeded"
+    },
+    "audit": [
+      {
+        "kind": "verifier",
+        "at": "2026-12-11T12:07:02.425Z",
+        "agentTaskId": "at-e2129930062b",
+        "supported": false,
+        "sources": 9,
+        "note": "发布日、数百万下载、同名区分、Zer0Qing 四层流水线等有材料支撑；但 Postgres 索引、memory.entries/claims/embeddings 字段、MemoryBench 85.6、Muse Code 48 个文件路径、Mem0 架构细节等只对应到未展开的搜索结果标题，材料中无正文依据。",
+        "unsupportedCount": 5
+      }
+    ],
+    "runs": 0,
+    "taskActions": 0,
+    "artifacts": 0,
+    "limitations": [
+      "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+      "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+      "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+      "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。",
+      "agentTask.originTurnId 当前未包含在 agentTasks store 的公开投影（list/get 返回恒为 null）：父轮聊天运行/quality 摘要无法按 originTurnId 关联；后台任务自身运行仍按 runId=agentTaskId 关联，聊天 quality 摘要仅按 conversationId 关联。",
+      "后台任务锚点：scope 内任务/产物来自同一 conversationId（side-mxivyqwv）的关联，不代表它们由该后台任务创建。"
+    ]
+  },
+  "traceProject": {
+    "query": {
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24"
+    },
+    "scope": {
+      "kind": "project",
+      "taskId": null,
+      "agentTaskId": null,
+      "projectId": "prj-b09ae3b5-60ba-4ef4-9bc3-b97f514bed24",
+      "artifactId": null,
+      "conversationId": null
+    },
+    "taskActions": 0,
+    "artifacts": 0,
+    "agentTasks": 0,
+    "runs": 0,
+    "audit": 0,
+    "limitations": [
+      "任务改期/编辑/完成/取消没有独立历史事件流水：tasks 表只保存当前字段（createdAt/updatedAt/completedAt/disposition/dueAt）；process/timeline 的 created/completed/cancelled 来自这些权威字段，updated 仅代表最后一次变更时间，不能区分改期或编辑，未生成 rescheduled。",
+      "chat.claim / chat.guard 只在聊天流中作为 SSE 事件实时下发，服务端未持久化逐条记录；runLedger 仅保留每轮 quality 聚合 step（quality.<verdict>:<fired ids>）；verifier-log 只覆盖开启 TOMORROW_VERIFIER 的后台任务抽查；取不到的记录不编造。",
+      "memoryRefs 只来自真实存储关联：fact.taskId / fact.supersededNote.taskId 与任务一致、计划运行 runs.memoryRefs、以及产物 sections[].sourceRefs 中的 fact-* 引用；不按关键词猜配。",
+      "agentTasks 与用户任务/项目没有外键：仅按 conversationId 相同关联（任务或产物 conversationId 非空），或 agentTask 上预留的显式 userTaskId/linkedTaskId 字段（当前存储未写入）；不按名称猜配；普通任务 conversationId 为空时返回空列表。"
+    ]
+  },
+  "isolation": {
+    "total": 19,
+    "pass": 19,
+    "statuses": [
+      "no-cookie task work=401",
+      "no-cookie project work=401",
+      "no-cookie trace=401",
+      "forged cookie task work=401",
+      "beta04 -> beta05 task work=404",
+      "beta04 -> beta05 project work=404",
+      "beta04 -> beta05 trace task=404",
+      "beta04 -> beta05 trace project=404",
+      "beta04 -> beta05 trace agent=404",
+      "beta05 -> beta04 task work=404",
+      "beta05 -> beta04 trace task=404",
+      "unknown task work=404",
+      "unknown project work=404",
+      "unknown trace task=404",
+      "unknown trace project=404",
+      "unknown trace artifact=404",
+      "trace missing anchor=400",
+      "trace bad limit=400",
+      "trace conflict task+project (task has no project)=404"
+    ]
+  },
+  "noWrite": {
+    "identical": true,
+    "changedFiles": []
+  },
+  "outputFiles": [
+    "isolation-and-errors.json",
+    "no-write.json",
+    "project-work-beta05.json",
+    "summary.json",
+    "task-work-beta05-empty-task.json",
+    "task-work-beta05-plan-c53f.json",
+    "trace-beta05-agent-at-e2129930062b.json",
+    "trace-beta05-project.json",
+    "trace-beta05-task-plan-c53f.json"
+  ]
+}

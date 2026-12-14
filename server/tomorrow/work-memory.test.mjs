@@ -350,6 +350,7 @@ test('任务 work：任务+项目+材料+相关记忆+过程+后台任务+审核
   assert.match(lim, /chat\.claim \/ chat\.guard/);
   assert.doesNotMatch(lim, /暂无产物登记/);
   assert.doesNotMatch(lim, /未关联到后台任务/);
+  assert.match(lim, /agentTask\.originTurnId 当前未包含在 agentTasks store 的公开投影/);
 });
 
 // ============================================================================
