@@ -472,6 +472,10 @@
         <span class="t">健康<span class="sub">H5 版演示数据；真实健康采集为原生能力（即将支持）</span></span>
         <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
+      <button class="mine-row" type="button" data-sub="usage">
+        <span class="t">用量与节奏<span class="sub">这个月花了多少、问了多少次；它学到的提醒时机</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
 
       
       <button class="mine-row" type="button" id="mineMore" aria-expanded="false">
@@ -1259,6 +1263,26 @@
 </section>
 
 <!-- ============ 云端守护 · 24 小时电脑（后端 B4 24h guardian 的状态面：运行状态 / 守护范围 / 后台工作记录；没接云端时如实未连接，不编后台活动，后台记录与动态同一条事件流）============ -->
+<section class="subpage" id="page-usage" hidden aria-label="用量与节奏">
+  <div class="backbar">
+    <button class="back-btn" type="button" data-sub-back aria-label="返回">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg>
+    </button>
+    <span class="title">用量与节奏</span>
+  </div>
+  <div class="sp-body">
+    <h3 class="tier-lab">这个月用了多少</h3>
+    <div class="card"><div id="usageSummary"><p class="small" style="margin:0">正在读…</p></div></div>
+
+    <h3 class="tier-lab">对话节奏</h3>
+    <div class="card"><div id="usageQuota"><p class="small" style="margin:0">正在读…</p></div></div>
+
+    <h3 class="tier-lab">它学到的提醒时机</h3>
+    <div class="card"><div id="usageTiming"><p class="small" style="margin:0">正在读…</p></div></div>
+
+    <p class="small" style="margin:12px 4px 0">只统计真实调用（演示与 mock 不计）；成本按官方峰时价估算，只作成本归因参考。</p>
+  </div>
+</section>
 <section class="subpage" id="page-guardian" hidden aria-label="云端守护">
   <div class="backbar">
     <button class="back-btn" type="button" data-sub-back aria-label="返回">

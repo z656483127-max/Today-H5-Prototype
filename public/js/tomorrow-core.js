@@ -925,6 +925,37 @@
     window.scrollTo(0,0);
   }
   /* ---------- 子页面（照见 / 关系）：手机从明天页/记忆页入口进，桌面从边栏进 ---------- */
+  /* P0：用量与节奏（读 usage / quota / timing-feedback 三个只读接口） */
+  function fmtCost(v){ var n = Number(v || 0); return "¥" + n.toFixed(2); }
+  function renderUsage(){
+    var sum = $("#usageSummary"), quota = $("#usageQuota"), timing = $("#usageTiming");
+    if(!sum || !window.TomorrowAPI || !TomorrowAPI.get){ return; }
+    sum.innerHTML = '<p class="small" style="margin:0">正在读…</p>';
+    TomorrowAPI.get("/api/tomorrow/usage").then(function(d){
+      if(!d || !d.object){ sum.innerHTML = '<p class="small" style="margin:0">暂时读不到用量。</p>'; return; }
+      var by = d.byKind || {};
+      var names = { chat: "对话", labels: "自动标签", fetch: "读网页", search: "搜索", asr: "语音识别", tts: "语音合成" };
+      var lines = Object.keys(names).filter(function(k){ return by[k] && ((by[k].n || 0) > 0 || (by[k].cost || 0) > 0); })
+        .map(function(k){ return '<p class="small" style="margin:4px 0 0">' + names[k] + '：' + (by[k].n || 0) + ' 次 · ' + fmtCost(by[k].cost) + '</p>'; }).join("");
+      sum.innerHTML = '<p class="small" style="margin:0"><b>合计 ' + fmtCost(d.totalCost) + '</b> · 共 ' + (d.events || 0) + ' 次真实调用</p>' + lines;
+    }).catch(function(){ sum.innerHTML = '<p class="small" style="margin:0">暂时读不到用量。</p>'; });
+    TomorrowAPI.get("/api/tomorrow/quota").then(function(d){
+      if(!d || d.object !== "quota"){ quota.innerHTML = '<p class="small" style="margin:0">暂时读不到节奏状态。</p>'; return; }
+      var label = d.state === "exhausted" ? "已用完（接下来只说真话）" : (d.state === "nearing" ? "快到上限（多问少附和）" : "正常");
+      quota.innerHTML = '<p class="small" style="margin:0"><b>' + label + '</b></p>' +
+        (d.note ? '<p class="small" style="margin:4px 0 0">' + d.note + '</p>' : '') +
+        (d.rule ? '<p class="small" style="margin:4px 0 0;opacity:.7">' + d.rule + '</p>' : '');
+    }).catch(function(){ quota.innerHTML = '<p class="small" style="margin:0">暂时读不到节奏状态。</p>'; });
+    TomorrowAPI.get("/api/tomorrow/timing/feedback").then(function(d){
+      if(!d || !Array.isArray(d.buckets)){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; return; }
+      var total = Number(d.n || 0);
+      if(!total){ timing.innerHTML = '<p class="small" style="margin:0">还没有反馈过。提醒卡片上点“不合适”，它会记住哪个时段别打扰你。</p>'; return; }
+      var avoid = (d.avoid || []).map(function(a){ return (a.name || (a.from + ":00-" + a.to + ":00")); }).join("、");
+      var buckets = d.buckets.filter(function(b){ return (b.well || 0) + (b.poor || 0) > 0; })
+        .map(function(b){ return '<p class="small" style="margin:4px 0 0">' + b.name + '：合适 ' + (b.well || 0) + ' · 不合适 ' + (b.poor || 0) + '</p>'; }).join("");
+      timing.innerHTML = '<p class="small" style="margin:0">已收到 ' + total + ' 条反馈' + (avoid ? ' · 要避开的时段：' + avoid : '') + '</p>' + buckets;
+    }).catch(function(){ timing.innerHTML = '<p class="small" style="margin:0">暂时读不到时机反馈。</p>'; });
+  }
   function openSub(name){
     var el = document.getElementById("page-" + name);
     if(!el){ return; }
@@ -938,11 +969,11 @@
     if(name === "insight"){ renderInsights(); mainChainOnOpen("page-insight", "page-insight"); } else if(name === "relations"){ renderRelations(); mainChainOnOpen("page-relations", "page-relations"); } else if(name === "system"){ renderSystem(); mainChainOnOpen("page-system", "page-system"); }
     else if(name === "activity"){ renderActivity(); var fp = $("#feedPromptBtn"); if(fp && !fp._bound){ fp._bound = true; fp.addEventListener("click", openFeedPrompt); } } else if(name === "ideas"){ renderIdeas(); } else if(name === "library"){ x9Fetch(); renderLibrary(); }
     else if(name === "search"){ var gi = $("#gsInput"); renderSearch(gi ? gi.value : ""); if(gi){ setTimeout(function(){ gi.focus(); }, 60); } }
-    else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); }
+    else if(name === "viz"){ renderViz(); } else if(name === "guardian"){ renderGuardian(); } else if(name === "usage"){ renderUsage(); }
     window.scrollTo(0,0);
   }
   function closeSubs(){
-    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
+    ["page-insight","page-relations","page-system","page-rel-detail","page-search","page-activity","page-ideas","page-library","page-viz","page-guardian","page-usage","page-account-security"].forEach(function(id){ var el = document.getElementById(id); if(el){ el.hidden = true; } });
   }
   document.addEventListener("click", function(e){
     var sub = e.target && e.target.closest ? e.target.closest("[data-sub]") : null;
@@ -990,4 +1021,3 @@
     setTimeout(function(){ card.style.display = "none"; card.classList.remove("leaving"); }, reduced ? 10 : 380);
     return function(){ card.style.display = restoreDisplay || ""; };
   }
-
