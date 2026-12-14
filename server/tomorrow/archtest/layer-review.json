@@ -1752,8 +1752,22 @@
     "file": "server/tomorrow/memory/searchTool.js",
     "layer": 3,
     "responsibility": "B3 记忆查询工具执行器：只读只查本人，事实（全局FTS+主题）与别的对话原话（检索档），尊重删除指纹",
-    "evidenceLine": 12,
+    "evidenceLine": 17,
     "evidence": "const MAX_FACTS = 8;"
+  },
+  {
+    "file": "server/tomorrow/memory/embeddingClient.js",
+    "layer": 2,
+    "responsibility": "W1 语义检索（2026-12-14）：embedding 客户端——复用 L1 capabilities/embed（DashScope text-embedding-v3），批量/超时竞速/响应校验/可注入 fake；失败返回 ok:false 不抛（fail-open）",
+    "evidenceLine": 5,
+    "evidence": "import { embedCapability } from '../capabilities/embed/index.js';"
+  },
+  {
+    "file": "server/tomorrow/memory/semanticIndex.js",
+    "layer": 3,
+    "responsibility": "W1 语义检索（2026-12-14）：embedding 索引（memory-embeddings.json，owner 分桶/文件锁/原子写/上限裁剪）+ 语义召回 + 聊天预取缓存；fail-open 回退 FTS，只返回 fact 名次不暴露分数",
+    "evidenceLine": 325,
+    "evidence": "export async function syncSemanticIndex({ actor, facts = [], embed = null, now = Date.now(), env = process.env, ...opts } = {}) {"
   },
   {
     "file": "server/tomorrow/memory/sideSemanticGate.js",

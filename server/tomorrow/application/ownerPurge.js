@@ -60,6 +60,7 @@ const jsonDomains = [
  ['work-followups','TOMORROW_WORK_FOLLOWUPS_PATH','work-followups.json'], // 第二轮 P0-1 追问跟进 pending，按 owner 清除
  ['work-notifications','TOMORROW_WORK_NOTIFICATIONS_PATH','work-notifications.json'], // 第二轮 P0-3 到点投递记录，按 owner 清除
  ['judgments',null,'judgments.json'], // W3 判断留痕可选新记录（2026-12-14），按 actor 剥除；派生判断不落盘无需清
+ ['memory-embeddings','TOMORROW_SEMANTIC_EMBEDDINGS_PATH','memory-embeddings.json'], // W1 语义索引（2026-12-14）：owners[actor] 向量+文本 hash，按 owner 剥离（派生物，可重建）
  ['json-store',null,'app.db.json'],
 ];
 const dataDir=env=>env.STORE_DATA_DIR||path.join(process.cwd(),'data');

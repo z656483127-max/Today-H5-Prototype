@@ -1,6 +1,8 @@
-// 按需检索（R1–R5 规则触发，纯函数 + 一次读；不花模型调用）
+// 按需检索（R1–R6 规则触发，纯函数 + 一次读；不花模型调用）
 // 依据：Claude《记忆三档注入设计》§4（2026-11-30）。上限 5 条（与 normalizeMemoryRefs 口径一致）。
 // 本期做服务端规则预取；「模型主动翻」留到工具层成熟后。
+// R6 语义相关（2026-12-14 W1）：调用方把 embedding 余弦 topK 取好，以 semanticHits 传入（只按名次并集，无分数）；
+// 本函数仍纯同步；无 semanticHits / 开关关 / 无 key 时与旧行为逐字一致。
 
 const RECALL_PATTERNS = /你记得|我之前说过|我是不是说过|你怎么知道|别记错/;
 
@@ -16,8 +18,8 @@ function hitsText(keyList, text) {
 
 // 主入口：判断触发并取数
 // facts = 全部 active 事实（含历史版本？——R2 需要历史版本，由调用方传入 versions）
-// opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted }
-export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], personNodes = [], planItems = [], indexOmitted = 0, contentHits = [] } = {}) {
+// opts = { text:用户这句话, personNames:[关系显示名], planDraft:null|{items:[{what}]}, indexOmitted, semanticHits: 语义召回 fact[]（按相关度降序）}
+export function retrieveMemory({ facts = [], versions = [], userText = '', personNames = [], personNodes = [], planItems = [], indexOmitted = 0, contentHits = [], semanticHits = [] } = {}) {
   const text = String(userText || '');
   // KG-04 埋点（research §4-问题6）：每条命中带 reason（哪一路捞到的）；R1b 命中额外记 trace
   // （哪个实体/哪个别名/哪条边/命中几条事实），供 reply 写「图谱一跳命中：<factId>」事件与离线统计。
@@ -83,6 +85,21 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   if (process.env.TOMORROW_MEMORY_R4 !== '0' && Array.isArray(contentHits) && contentHits.length) {
     const ids = new Set(activeIndexable.map((f) => f.factId));
     push(contentHits.filter((f) => f && ids.has(f.factId)), 'R4-内容相关');
+  }
+  // R6 语义相关（W1，2026-12-14）：换说法也能找到（如「我住在哪个城市」↔「已经搬家到西安」）。
+  // semanticHits 是调用方用 query 向量对「当前生效事实」做余弦 topK 后的名次（semanticIndex.cachedSemanticRecall），
+  // 这里只按传入名次并集：只认 activeIndexable（本人/非 denied/fact|goal/未过期——删除/取代的事实不在 facts 里），
+  // 与 R1–R4 去重并共用 5 条上限；不改 R1–R5 的顺序与上限。语义命中不写 reasons（reasonText 会拼成「因为你提到了…」，
+  // 语义命中没有可引用的词）；只记 item.reason 与 byReason，供埋点区分。开关 TOMORROW_SEMANTIC_RECALL=0 时忽略。
+  if (process.env.TOMORROW_SEMANTIC_RECALL !== '0' && Array.isArray(semanticHits) && semanticHits.length) {
+    const byId = new Map(activeIndexable.map((f) => [f.factId, f]));
+    for (const hit of semanticHits) {
+      if (out.items.length >= 5) break;
+      const f = hit && byId.get(hit.factId);
+      if (!f) continue;
+      if (out.items.some((x) => x.factId === f.factId)) continue;
+      out.items.push({ factId: f.factId, text: f.text, version: f.version || 1, certainty: f.certainty || 'stated', subject: f.subject || 'self', reason: 'R6-语义相关' });
+    }
   }
   // R5 索引省略过且问题笼统
   if (indexOmitted > 0 && /我有什么|我的偏好|关于我/.test(text)) {

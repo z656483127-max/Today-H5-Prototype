@@ -147,6 +147,8 @@ additions.set('server/tomorrow/memory/summary.js', 'shared-contract'); // M3 画
 additions.set('server/tomorrow/memory/summaryService.js', 3); // M3 画像服务：经 modelAccess 调模型（cc 2026-12-08）
 additions.set('server/tomorrow/memory/diaryService.js', 3); // 日记服务：经 roleModel 调模型、profiles kind=diary 落盘（cc 2026-12-09）
 additions.set('server/tomorrow/memory/searchTool.js', 3); // B3 记忆查询工具执行器（cc 2026-12-08）
+additions.set('server/tomorrow/memory/embeddingClient.js', 2); // W1 语义检索（2026-12-14）：embedding 客户端（复用 L1 capabilities/embed；超时/校验/可注入 fake）→ L2：只依赖 L1，不新增跨级边
+additions.set('server/tomorrow/memory/semanticIndex.js', 3); // W1 语义检索（2026-12-14）：embedding 索引+语义召回+预取缓存（派生文件，owner 隔离/文件锁/裁剪）→ L3：与 memory.js/searchTool 同层，被 L3 召回与 L4 chat 消费均不新增跨级边
 additions.set('server/tomorrow/judge/roleModel.js', 2); // P0 角色登记表：经 modelAccess 调模型（cc 2026-12-08）
 additions.set('server/tomorrow/memory/steward.js', 'shared-contract'); // P1 记忆管家纯函数（cc 2026-12-08）
 // 调度内核（cc 2026-12-08，AGENT-ROLES §6.3）：作业登记表（纯数据）+ 调度器（只依赖登记表、零业务依赖）。

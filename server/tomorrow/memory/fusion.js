@@ -4,6 +4,9 @@
 // vector（权重 0 退化：DeepSeek 无 embedding 解法，不引 embedding 依赖，运行时无该分路实现）。
 export const RRF_K = 60;
 export const RRF_WEIGHTS = Object.freeze({ text: 1, relation: 1, vector: 0 });
+// 语义混合召回（2026-12-14 W1）：memory_search 的「词面/FTS 分路 + 向量分路」融合权重。
+// 只增不改：既有 RRF_WEIGHTS 保持 vector:0 不动（历史契约测试锁死）；这里只给新的混合分路用，仍然只消费名次。
+export const HYBRID_RECALL_WEIGHTS = Object.freeze({ text: 1, vector: 1 });
 
 export const RELATION_DEPTH_WEIGHTS = Object.freeze({ core: 1, peripheral: 0.5, stranger: 0.25 });
 

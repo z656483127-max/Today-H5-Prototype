@@ -20,7 +20,8 @@ import { localTimeText, businessDayKey } from '../businessDay.js';
 import { createMessageStore } from '../messageStore.js';
 import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
 import { readSummary, isSensitiveMemory } from '../memory/summaryService.js';
-import { searchOwnerMemory } from '../memory/searchTool.js';
+import { searchOwnerMemory, searchOwnerMemoryHybrid } from '../memory/searchTool.js';
+import { cachedSemanticRecall } from '../memory/semanticIndex.js';
 import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 
 function readOwnerUserName(actor) {
@@ -123,7 +124,11 @@ function loadOwnerMemories(actor, userText, conversationId = null) {
           tokenizeCjkBigrams(f.text).some((t) => qt.has(t))).slice(0, 5);
       }
     } catch (_) { contentHits = []; }
-    const ret = retrieveMemory({ facts, userText, personNames, personNodes, indexOmitted: index.indexOmitted, contentHits });
+    // W1 语义召回（2026-12-14）：query 向量由 application/chat.js 本轮 await prefetchSemanticRecall 预取；这里同步读缓存（不联网、不抛）。
+    // 无 key / embed 失败 / 超时 / 未预取 → []，与旧版纯 FTS 逐字一致；语义命中走 retrieve.js R6（只补当前 active 事实、共用 5 条上限）。
+    let semanticHits = [];
+    try { semanticHits = cachedSemanticRecall({ actor, query: userText, facts, store: mem }); } catch (_) { semanticHits = []; }
+    const ret = retrieveMemory({ facts, userText, personNames, personNodes, indexOmitted: index.indexOmitted, contentHits, semanticHits });
     // B1（Today L3-08「profile.md 整段内联」）：画像新鲜才内联；作废/没有/关掉 → 退回逐条常驻
     let profile = null;
     try {
@@ -300,7 +305,7 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   if (memoryTools) {
     toolContext = {
       ...(toolContext || {}),
-      searchMemory: (args) => searchOwnerMemory(actor, args, { excludeConversationId: conversationId || 'main' }),
+      searchMemory: (args) => searchOwnerMemoryHybrid(actor, args, { excludeConversationId: conversationId || 'main' }),
       // 批次 C 模型写工具（逐字 quote + 版本 CAS）：绑定本人，执行在 L2 记忆服务里
       memoryUpdate: (args) => updateMemoryByTool({ actor, ...args }),
       memoryForget: (args) => forgetMemoryByTool({ actor, ...args }),

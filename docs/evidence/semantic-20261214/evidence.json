@@ -1,0 +1,124 @@
+{
+  "generatedAt": "2026-12-14T13:19:42.066Z",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "note": "全部为合成数据 + 临时目录；不写生产数据；密钥不落盘、不打印。",
+  "fake": {
+    "mode": "injected fake embedding (8-dim, no network)",
+    "dataset": {
+      "owner": "evidence-fake-owner",
+      "facts": [
+        "已经搬家到西安",
+        "我喜欢喝美式咖啡",
+        "我出差都坐东航"
+      ],
+      "query": "我住在哪个城市"
+    },
+    "ftsOnly": {
+      "text": "",
+      "matched": false
+    },
+    "memorySearchHybrid": {
+      "ok": true,
+      "ms": 9,
+      "semantic": {
+        "used": true,
+        "count": 1
+      },
+      "matchedText": true,
+      "text": "查到这些（带日期的是他的原话，同一件事以较新的为准）：\n- [记忆] 已经搬家到西安"
+    },
+    "index": {
+      "bytes": 768,
+      "model": "text-embedding-v3",
+      "dim": 8,
+      "owners": [
+        "evidence-fake-owner"
+      ],
+      "entries": 3,
+      "storesRawText": false,
+      "entryKeys": [
+        "hash",
+        "vec",
+        "at",
+        "usedAt"
+      ]
+    },
+    "chatRecallPath": {
+      "prefetch": {
+        "ok": true,
+        "candidates": 3,
+        "synced": 3,
+        "added": 0,
+        "updated": 0
+      },
+      "cachedHitIds": [
+        "fact-0f4361ac-f300-4229-ba19-2618760987a9"
+      ],
+      "r6": {
+        "triggered": true,
+        "reasons": [],
+        "byReason": {
+          "R6-语义相关": 1
+        },
+        "items": [
+          {
+            "factId": "fact-0f4361ac-f300-4229-ba19-2618760987a9",
+            "text": "已经搬家到西安",
+            "reason": "R6-语义相关"
+          }
+        ]
+      },
+      "ms": 1
+    },
+    "stats": {
+      "queries": 1,
+      "hits": 1,
+      "misses": 0,
+      "cacheMisses": 0,
+      "prefetches": 1,
+      "failures": 0,
+      "timeouts": 0,
+      "notConfigured": 0,
+      "lastLatencyMs": 1,
+      "lastTopSimilarity": 1
+    }
+  },
+  "real": {
+    "mode": "DashScope text-embedding-v3 default client (synthetic data only, temp STORE_DATA_DIR)",
+    "keyConfigured": true,
+    "prefetch": {
+      "ok": false,
+      "code": "embed.upstream_error",
+      "elapsedMs": 155
+    },
+    "rawProbe": {
+      "ok": false,
+      "code": "embed.upstream_error",
+      "message": "embedding HTTP 403",
+      "detail": "{\"code\":\"AccessDenied\",\"message\":\"Access denied by API-Key restrictions.\",\"request_id\":\"62529a81-9fb5-9a3d-b07a-b9dd4da55fa9\"}"
+    },
+    "stats": {
+      "failures": 1,
+      "timeouts": 0,
+      "notConfigured": 0,
+      "syncs": 1,
+      "embeddings": 0,
+      "lastError": "embed.upstream_error: embedding HTTP 403",
+      "cooldownUntil": "set"
+    },
+    "failOpenFts": {
+      "ftsOk": true,
+      "ftsMatchesFact": true,
+      "hybridOk": true,
+      "hybridMatchesFact": true,
+      "hybridSemantic": {
+        "used": false,
+        "count": 0,
+        "code": "cooldown"
+      },
+      "noThrow": true
+    },
+    "indexWritten": false
+  }
+}

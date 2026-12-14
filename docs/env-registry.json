@@ -2006,6 +2006,52 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_SEMANTIC_EMBEDDINGS_PATH",
+      "category": "storage-path",
+      "default": null,
+      "description": "W1 语义检索索引文件（默认 <STORE_DATA_DIR>/memory-embeddings.json；owner 分桶存向量+文本 sha256，不存原文；注销清除已在 ownerPurge jsonDomains 登记，可按 owner 重建）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_MAX_ENTRIES",
+      "category": "tuning",
+      "default": "1000",
+      "description": "W1 语义索引每 owner 最多保留条数（默认 1000，1–5000；按最近使用 usedAt 新→旧保留，超出裁剪；全库另有 4000 条/40 owner 常量上限）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_MIN_SCORE",
+      "category": "tuning",
+      "default": "0.45",
+      "description": "W1 语义召回余弦相似度下限（默认 0.45，0–1；低于此值不进语义分路；DashScope text-embedding-v3 实测受限期间未标定，可用本开关调松/调紧）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_RECALL",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "semantic",
+      "since": "2026-12-14",
+      "reviewBy": "2027-03-14",
+      "description": "W1 语义检索总开关（默认开）：'0'/'false'/'off' 关 = 只走原 FTS/词面；无 DASHSCOPE_API_KEY / embed 失败 / 超时一律自动 fail-open 回退 FTS（不报错不阻断）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_TIMEOUT_MS",
+      "category": "tuning",
+      "default": "8000",
+      "description": "W1 单次 embedding 调用超时（毫秒，默认 8000，1–30000）；超时计数并 fail-open 回退 FTS",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_SEMANTIC_TOP_K",
+      "category": "tuning",
+      "default": "5",
+      "description": "W1 语义召回余弦 topK（默认 5，1–20；与 RRF 词面分路并集后仍受 memory_search MAX_FACTS=8 / retrieve 5 条上限约束）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_SIDE_MEMORY",
       "category": "feature-flag",
       "default": "0",
