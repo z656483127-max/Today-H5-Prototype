@@ -53,11 +53,13 @@ export const WRITE_MATRIX = Object.freeze({
     provenance: ['user_statement'],
   }),
   steward: frozen({
-    label: '记忆管家（聊后维护 / 记忆标签 / 它替你办成的事）',
+    label: '记忆管家（聊后维护 / 记忆标签 / 它替你办成的事 / 持续刷新既有条目）',
     intents: ['create', 'update', 'label'],
     scopes: ['global', 'task', 'theme'],
-    subjects: ['self', 'agent'],
-    certainty: ['stated', 'confirmed'],
+    // 「持续刷新」（memoryRefresh）只改 lastRefreshedAt/来源注记，不改变主体与置信——
+    // 因此管家 update 允许所有主体与 stated/confirmed/inferred（denied 仍拒绝：否定依据不刷）。
+    subjects: ['self', 'agent', 'other'],
+    certainty: ['stated', 'confirmed', 'inferred'],
     types: ['fact', 'goal', 'taboo'],
     provenance: ['user_statement', 'agent_accomplishment'],
   }),

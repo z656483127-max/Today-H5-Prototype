@@ -6,6 +6,8 @@
 //         ④ 不静默省略：截断必须上报 indexOmitted/truncated
 import { subjectOf, certaintyOf, tierOf, residentOf } from './tier.js';
 import { freshnessMark } from './freshness.js';
+import { timeMarkOf } from './timeContext.js';
+import { readTuning } from './tuning.js';
 
 const RESIDENT_ABOUT_YOU_LIMIT = 12;   // 常驻「关于你」条数上限
 const RESIDENT_AGENT_LIMIT = 8;        // 常驻「关于 AI 自己」条数上限
@@ -29,6 +31,7 @@ function clip(s, n) {
 }
 
 const goalMark = (f) => (f && f.goal === true ? '（他长期在追的目标）' : ''); // 记忆成熟度 #3
+const timeMark = (f) => timeMarkOf(f && f.timeContext); // P0-2 时间归一：确定的显式日期 / 时间待定，不装确定
 function certMark(f) {
   return certaintyOf(f) === 'inferred' ? '（我猜）' : '';
 }
@@ -36,13 +39,13 @@ function certMark(f) {
 // 常驻「关于你」条目（身份/偏好/称呼/禁忌主题名）
 function aboutYouLine(f) {
   if (f.type === 'taboo') return '- 别再提：' + clip(f.theme || f.text, 20);
-  return '- ' + clip(f.text, 40) + goalMark(f) + freshnessMark(f); // 记忆时效：进行中的事说过太久 / 日子已过 → 标出来，别当现状
+  return '- ' + clip(f.text, 40) + goalMark(f) + timeMark(f) + freshnessMark(f); // 记忆时效：进行中的事说过太久 / 日子已过 → 标出来，别当现状
 }
 function agentLine(f) { return '- ' + clip(f.text, 40); }
 function toolsLine(f) { return '- ' + clip(f.text, 30); }
 
 // 索引行：- [主题|人物] 摘要 · 来源 · 日期 · 确定度标记
-function indexLine(f) {
+function indexLine(f, maxChars = INDEX_LINE_MAX_CHARS) {
   const theme = (f.theme && f.theme !== 'global') ? f.theme : (f.topic || f.domain || f.scope || '');
   const key = theme || '';
   const sum = clip(f.text, 24);
@@ -50,8 +53,8 @@ function indexLine(f) {
   const d = f.createdAt ? String(f.createdAt).slice(0, 10) : '';
   let line = '- ';
   if (key) line += '[' + clip(key, 12) + '] ';
-  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f) + goalMark(f) + freshnessMark(f);
-  return clip(line, INDEX_LINE_MAX_CHARS);
+  line += sum + ' · ' + src + (d ? ' · ' + d : '') + certMark(f) + goalMark(f) + timeMark(f) + freshnessMark(f);
+  return clip(line, maxChars);
 }
 
 // 索引/常驻的主题键：优先抽取时写的主题标签（fact.topic），再退到作用域主题/领域（老数据不变）。
@@ -63,13 +66,14 @@ const isGoal = (f) => !!f && (f.type === 'goal' || f.goal === true);
 // ⑥ 常驻段实际渲染过的 factId 集合：桶序与裁剪与 buildInjection 完全一致。
 // 已渲染的常驻事实不再进索引段（去重、不再重复占行）；超出常驻上限的仍进索引（不丢，验收2 保护）。
 export function renderedResidentIds(residents) {
+  const t = readTuning();
   const agent = (residents || []).filter((f) => subjectOf(f) === 'agent');
   const tools = (residents || []).filter((f) => subjectOf(f) === 'self' && f.domain === 'tools');
   const self = (residents || []).filter((f) => subjectOf(f) === 'self' && f.domain !== 'tools');
   const ids = [
-    ...agent.slice(0, RESIDENT_AGENT_LIMIT),
-    ...tools.slice(0, RESIDENT_TOOLS_LIMIT),
-    ...self.slice(0, RESIDENT_ABOUT_YOU_LIMIT),
+    ...agent.slice(0, t.residentAgent),
+    ...tools.slice(0, t.residentTools),
+    ...self.slice(0, t.residentAboutYou),
   ].map((f) => f && f.factId);
   return new Set(ids.filter((id) => id != null && id !== ''));
 }
@@ -82,6 +86,7 @@ export function renderedResidentIds(residents) {
 //   【我对你的了解】整段放在最前；被画像覆盖的「关于你」事实不再逐条重复，没覆盖的（画像之后新记的）照常逐条列。
 //   画像作废（依据被改删）时调用方不传，退回原来的逐条常驻（fail-closed：删掉的事不会从画像里漏出来）。
 export function buildInjection({ residents = [], retrieved = [], nowText = '', userName = '', agentName = '', profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main', t } = {}) {
+  const tune = t || readTuning();
   const out = [];
   const stats = { residentCount: 0, indexCount: 0, indexOmitted: 0, bytes: 0, truncated: false, profileInline: false };
 
@@ -103,14 +108,14 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
   // ③ 关于 AI 自己（Today character.md）
   if (agentFacts.length) {
     out.push('【关于我自己】');
-    agentFacts.slice(0, RESIDENT_AGENT_LIMIT).forEach((f) => out.push(agentLine(f)));
-    stats.residentCount += Math.min(agentFacts.length, RESIDENT_AGENT_LIMIT);
+    agentFacts.slice(0, tune.residentAgent).forEach((f) => out.push(agentLine(f)));
+    stats.residentCount += Math.min(agentFacts.length, tune.residentAgent);
   }
   // ④ 工具偏好（Today tools.md）
   if (toolsFacts.length) {
     out.push('【工具偏好】');
-    toolsFacts.slice(0, RESIDENT_TOOLS_LIMIT).forEach((f) => out.push(toolsLine(f)));
-    stats.residentCount += Math.min(toolsFacts.length, RESIDENT_TOOLS_LIMIT);
+    toolsFacts.slice(0, tune.residentTools).forEach((f) => out.push(toolsLine(f)));
+    stats.residentCount += Math.min(toolsFacts.length, tune.residentTools);
   }
   // ⑤ 关于你（含禁忌主题名；有画像时只剩画像没覆盖的）
   if (selfFacts.length) {
@@ -119,7 +124,7 @@ export function buildInjection({ residents = [], retrieved = [], nowText = '', u
     // 没有主题标签的旧数据保持原来的平铺，注入文本逐字不变（前缀缓存与冻结测试都不受影响）。
     const grouped = selfFacts.some((f) => f.topic || isGoal(f));
     let shown = 0;
-    const take = (arr) => arr.slice(0, Math.max(0, RESIDENT_ABOUT_YOU_LIMIT - shown));
+    const take = (arr) => arr.slice(0, Math.max(0, tune.residentAboutYou - shown));
     if (grouped) {
       const goals = take(selfFacts.filter(isGoal));
       if (goals.length) {
@@ -182,6 +187,7 @@ export function parseRetrievalFactIds(text) {
 // opts.residents（可选）：调用方显式声明的常驻名单；不传时按 facts 自身档位推导（residentOf）。
 //    原契约是调用方只传非 resident 事实——传空数组 [] 表示「无任何常驻渲染」，不去重。
 export function buildIndexSection(facts, opts = {}) {
+  const tune = readTuning();
   const retrievalTexts = Array.isArray(opts && opts.retrievalTexts) ? opts.retrievalTexts : null;
   const hasRetrieval = Array.isArray(retrievalTexts) && retrievalTexts.length > 0;
   const residents = Array.isArray(opts && opts.residents) ? opts.residents : residentOf(facts);
@@ -227,14 +233,14 @@ export function buildIndexSection(facts, opts = {}) {
       lines.push('- [' + clip(k, 12) + '] 共 ' + arr.length + ' 条（最近：' + clip(recent.text, 20) + '）' + certMark(recent));
       foldedOmitted += arr.length - 1;
     } else {
-      arr.forEach((f) => lines.push(indexLine(f)));
+      arr.forEach((f) => lines.push(indexLine(f, tune.indexLineChars)));
     }
   }
   let omitted = foldedOmitted;
   let kept = lines;
-  if (lines.length > INDEX_LINE_LIMIT) {
-    omitted += lines.length - INDEX_LINE_LIMIT;
-    kept = lines.slice(0, INDEX_LINE_LIMIT);
+  if (lines.length > tune.indexLines) {
+    omitted += lines.length - tune.indexLines;
+    kept = lines.slice(0, tune.indexLines);
   }
   const section = kept.join('\n');
   const note = omitted > 0 ? ('（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）') : '';
@@ -243,7 +249,7 @@ export function buildIndexSection(facts, opts = {}) {
 
 // 按需检索段（§4.2）：retrieved = [{factId,text,version,certainty,reason}]，上限 5
 export function buildRetrievedSection(retrieved, reasonText) {
-  const items = (retrieved || []).slice(0, RETRIEVE_LIMIT);
+  const items = (retrieved || []).slice(0, readTuning().retrieveLimit);
   if (!items.length) return null;
   const lines = items.map((f) => {
     const mark = certaintyOf(f) === 'inferred' ? '（我猜的，不一定对）' : '';
@@ -258,9 +264,10 @@ export function buildRetrievedSection(retrieved, reasonText) {
 // 拼接顺序（B2 cc 2026-12-08，按稳定性）：常驻块 → 记忆索引 → 本轮查到的 → 当前时间。
 // 预算分配顺序不变：本轮查到的先占预算，剩下的装索引。
 export function assembleSystemDynamic({ residents, allFacts, retrieved = [], retrievalTrace = [], reasonText, nowText, userName, agentName, retrievalTexts, index, profile = null, sideSummaries = [], sideMemory = false, currentConversationId = 'main' }) {
-  const head = buildInjection({ residents, nowText, userName, agentName, profile, sideSummaries, sideMemory, currentConversationId });
+  const tune = readTuning();
+  const head = buildInjection({ residents, nowText, userName, agentName, profile, sideSummaries, sideMemory, currentConversationId, t: tune });
   const idx = index ?? buildIndexSection(allFacts, { retrievalTexts });
-  const eligible = retrieved.filter((fact) => certaintyOf(fact) !== 'denied').slice(0, RETRIEVE_LIMIT);
+  const eligible = retrieved.filter((fact) => certaintyOf(fact) !== 'denied').slice(0, tune.retrieveLimit);
   // 1 跳命中（reason 里带「图谱」）：matched=本轮查到里属于 1 跳的条数；included=真正进了提示的条数；
   // 预算把 R1b 项裁掉时 matched > included，是「命中未入提示」的可观测信号。
   const isHop = (fact) => typeof fact.reason === 'string' && fact.reason.includes('图谱');
@@ -270,11 +277,11 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
   function assemble(lean) {
     const kept = [];
     const fixed = head.head.length + 2 + head.timeLine.length;
-    const matches = lean ? eligible.slice(0, 2).map((fact) => ({ ...fact, text: clip(fact.text, 240) })) : eligible;
+      const matches = lean ? eligible.slice(0, 2).map((fact) => ({ ...fact, text: clip(fact.text, 240) })) : eligible;
     let retrievedText = '';
     for (const match of matches) {
       const next = buildRetrievedSection([...kept, match], reasonText);
-      if (fixed + 2 + next.text.length > DYNAMIC_MAX_CHARS) break;
+      if (fixed + 2 + next.text.length > tune.dynamicChars) break;
       kept.push(match);
       retrievedText = next.text;
     }
@@ -288,14 +295,19 @@ export function assembleSystemDynamic({ residents, allFacts, retrieved = [], ret
       const lines = [];
       for (const line of indexLines) {
         const next = [...lines, line].join('\n');
-        if (used + 2 + 8 + next.length + 80 > DYNAMIC_MAX_CHARS) break;
+        if (used + 2 + 8 + next.length + 80 > tune.dynamicChars) break;
         lines.push(line);
       }
       indexCount = lines.length;
       const omitted = idx.indexOmitted + indexLines.length - indexCount;
       if (indexCount) indexBlock = '【记忆索引】\n' + lines.join('\n') + (omitted ? '\n（另有 ' + omitted + ' 条未列出；提到相关主题时我会查）' : '');
     }
-    const text = [head.head, indexBlock, retrievedText, head.timeLine].filter(Boolean).join('\n\n');
+    // D2 时间位置开关（对齐 3.0 手册「时钟最顶部」）：默认 0=末尾（前缀缓存优先，B2 取舍）；
+    // TOMORROW_TIME_ON_TOP=1 时挪到 system 最前（对齐 _load_prompt_b1:133，会破前缀缓存，需实测成本）。
+    const body = [head.head, indexBlock, retrievedText].filter(Boolean).join('\n\n');
+    const text = process.env.TOMORROW_TIME_ON_TOP === '1'
+      ? [head.timeLine, body].filter(Boolean).join('\n\n')
+      : [body, head.timeLine].filter(Boolean).join('\n\n');
     const truncated = kept.length !== eligible.length || indexCount !== indexLines.length ||
       (lean && kept.some((fact, i) => fact.text !== eligible[i].text));
     return {

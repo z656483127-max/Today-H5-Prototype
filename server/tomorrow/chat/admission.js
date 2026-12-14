@@ -415,9 +415,11 @@ export function commitStated(actor, facts, { store = null } = {}) {
     try {
       const saved = mem.saveAs('chat', actor, { text: String(f.text).trim(), scope: f.scope || 'global', certainty: 'stated', source: AUTO_COMMIT_SOURCE,
         ...(['self', 'other'].includes(f.subject) ? { subject: f.subject } : {}), ...(typeof f.domain === 'string' && f.domain ? { domain: f.domain } : {}),
-        // 记忆架构补强 #1/#2：直写也要带上主题与目标类（此前只带 domain，直写会把抽取时的归类丢掉）
-        ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),
-        ...(f.goal === true ? { goal: true } : {}), ...(typeof f.goalReason === 'string' && f.goalReason ? { goalReason: f.goalReason } : {}) });
+         // 记忆架构补强 #1/#2：直写也要带上主题与目标类（此前只带 domain，直写会把抽取时的归类丢掉）
+         ...(f.type === 'goal' ? { type: 'goal' } : {}), ...(typeof f.topic === 'string' && f.topic ? { topic: f.topic } : {}),
+         ...(f.goal === true ? { goal: true } : {}), ...(typeof f.goalReason === 'string' && f.goalReason ? { goalReason: f.goalReason } : {}),
+         // P0-2 时间归一：抽取候选上的 timeContext/timeUnconfirmed 直写时也带上（时间没定死的候选已降 inferred，不会走到这里）
+         ...(f.timeContext ? { timeContext: f.timeContext } : {}), ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}) });
       if (!saved || !saved.ok || !saved.fact) continue;
       const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')
         .map((u) => beforeText.get(u.factId)).filter(Boolean).map((t) => String(t).slice(0, 80));

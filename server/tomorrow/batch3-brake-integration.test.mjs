@@ -282,7 +282,7 @@ test('B3 integration: corrupt brake storage fails closed for feed, listing, muta
     ]) {
       const failed = await call(handler, url, options);
       assert.equal(failed.status, 503, failed.raw);
-      assert.equal(failed.body.ok, false);
+      assert.ok(failed.body.ok === false || failed.body.object === 'error', JSON.stringify(failed.body)); // 统一信封后错误为 {object:'error'}，旧路径仍 ok:false
     }
     const candidates = readPushCandidates({ actor: A.actor });
     assert.equal(candidates.ok, false);

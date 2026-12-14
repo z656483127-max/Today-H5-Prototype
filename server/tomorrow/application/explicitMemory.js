@@ -6,8 +6,12 @@
 // 写入失败只少一行回执，不阻断对话；已在记忆里的同一句不重复写（duplicate）。
 import { createMemoryStore } from '../memory.js';
 import { composerRoute, routeIntent } from '../intentRouter.js';
+import { attachTimeContext } from '../memory/timeContext.js';
 
-const KEEP_RE = /(?:请|麻烦)?(?:帮我|你)?(?:要)?(?:记住|记牢|记得)(?:了|喽|哦|啊)?[：:，,\s]*/u;
+// 存储意图的最高优先级口径（3.0 手册：「存/记住/写下来/记一笔」不可被跳过）。
+// 2026-12-13 真机抓到：「记一下：我夫人不吃香菜」只进了待确认、没直写——KEEP_RE 当时只认「记住/记牢/记得」。
+// 补上常用说法；仍靠 explicitMemoryText 的「必须在句首（或跟发语词）」+ 非应答/非回忆/非任务 的整体把关防误触。
+const KEEP_RE = /(?:请|麻烦)?(?:帮我|你)?(?:要)?(?:记住|记牢|记得|记一下|记一笔|记下来|记下|存下来|存一下|写下来)(?:了|喽|哦|啊)?[：:，,\s]*/u;
 const SOURCE = '对话 · 你说的'; // 与前端「记住」直写口径一致（POST /api/tomorrow/memory），两条路径同一来源标签
 
 // 句尾补一句「…，帮我记住 / 记一下 / 你记着」也是明说要记（cc 12-09 真机：「我对花生过敏，帮我记住」只进了候选）。
@@ -32,7 +36,7 @@ export function explicitMemoryText(text) {
     if (!body) return null;
     return explicitBodyOk(body, s) ? body : null;
   }
-  // 「记住」得在句首（可带「对了，」这类发语）：「我记得你说过…」是他在回忆，不是要你记（上面已判）
+  // 存储意图词（记住/记一下/记一笔/存下来…）必须出现在句首（可带「对了，」这类发语）：「我记得你说过…」是他在回忆，不是要你记（上面已判）
   if (/[吗呢？?]\s*$/.test(s) || /(?:还|是否|是不是)记得/.test(s)) return null; // 回忆 / 质疑，不是要记
   // 带时间动作的（「记住明天三点开会」）在输入框就判成计划 → 走任务；任务 / 文档意图也不越权写记忆
   const composer = composerRoute(s);
@@ -67,7 +71,7 @@ export function rememberExplicit(actor, text, { store = null } = {}) {
     const mem = store || createMemoryStore();
     let beforeText = new Map();
     try { beforeText = new Map((mem.list({ actor, scope: 'global' }).items || []).map((f) => [f.factId, f.text])); } catch {}
-    const saved = mem.saveAs('chat', actor, { text: body, scope: 'global', certainty: 'stated', source: SOURCE });
+    const saved = mem.saveAs('chat', actor, attachTimeContext({ text: body, scope: 'global', certainty: 'stated', source: SOURCE }));
     if (!saved || !saved.ok || !saved.fact) return null;
     // 同一属性的新值覆盖旧值（memory/slots 槽位对账）：回执带上被替换的旧说法，回复不再反问"哪个是现在的"
     const superseded = (saved.slotUpdates || []).filter((u) => u.op === 'supersede')

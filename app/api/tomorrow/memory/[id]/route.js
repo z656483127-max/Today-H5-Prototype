@@ -32,12 +32,16 @@ export async function PATCH(r,{params}){
   const parsed = await parseJsonObject(r);
   if (!parsed.ok) return NextResponse.json(parsed.error, { status: parsed.status, headers: session.headers });
   const { body } = parsed;
-  if(body.mode==='taboo'||body.mode==='fact'||body.mode==='correct'){
+  if(body.mode==='taboo'||body.mode==='fact'||body.mode==='correct'||body.mode==='pin'){
     const ver=Number(body.version);
     if(!Number.isInteger(ver)||ver<1)return NextResponse.json({object:'error',code:'demo.invalid_input',message:'mode 操作需要 version（CAS 防误改）'},{status:400});
     const store=ownerMemory(session.actor);
     if(body.mode==='taboo')return modeResponse(store.setMode(id,{...body,version:ver}));
     if(body.mode==='fact')return modeResponse(store.setMode(id,{...body,version:ver}));
+    if(body.mode==='pin'){
+      if(typeof body.pinned!=='boolean')return NextResponse.json({object:'error',code:'demo.invalid_input',message:"mode:'pin' 需要 pinned: true/false"},{status:400});
+      return modeResponse(store.setMode(id,{...body,version:ver}));
+    }
     if(typeof body.text!=='string')return NextResponse.json({object:'error',code:'demo.invalid_input',message:"mode:'correct' 需要 text"},{status:400});
     return modeResponse(store.setMode(id,{...body,version:ver}));
   }

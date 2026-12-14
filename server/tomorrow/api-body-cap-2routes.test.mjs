@@ -76,12 +76,12 @@ function chunkedRequest(url, { chunks = 40, chunkBytes = 32 * 1024 } = {}) {
 
 // ---------- proactive/tick ----------
 
-test('tick 超大请求体（content-length 声明超限）→ 413 demo.invalid_input', async () => {
+test('tick 超大请求体（content-length 声明超限）→ 413 demo.payload_too_large', async () => {
   const res = await postTick(mk('POST', '/api/tomorrow/proactive/tick', { rawBody: JSON.stringify({ pad: 'x'.repeat(LIMIT + 4096) }) }));
   assert.equal(res.status, 413);
   const data = await res.json();
   assert.equal(data.object, 'error');
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
 });
 
@@ -89,7 +89,7 @@ test('tick 流式体（无 content-length）超限截停 → 413', async () => {
   const res = await postTick(chunkedRequest('/api/tomorrow/proactive/tick'));
   assert.equal(res.status, 413);
   const data = await res.json();
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
 });
 
@@ -127,11 +127,11 @@ test('tick 合法 {now} 不被解析层拦截 → 200 回显 now', async () => {
 
 // ---------- nightly/run ----------
 
-test('run 超大请求体（content-length 声明超限）→ 413 demo.invalid_input', async () => {
+test('run 超大请求体（content-length 声明超限）→ 413 demo.payload_too_large', async () => {
   const res = await postRun(mk('POST', '/api/tomorrow/nightly/run', { rawBody: JSON.stringify({ pad: 'x'.repeat(LIMIT + 4096) }) }));
   assert.equal(res.status, 413);
   const data = await res.json();
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
 });
 

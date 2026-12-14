@@ -3987,6 +3987,7 @@
     return { id: f.factId, remote: true, text: f.text, source: f.source || "你说的",
       version: f.version || 1, scope: f.scope || "global",
       type: f.type || "fact", topic: f.topic || "", goal: f.type === "goal" || f.goal === true,
+      pinned: f.pinned === true,
       updated: (f.version || 1) > 1 && f.updatedAt ? relLastText(f.updatedAt) : "",
       declared: f.provenance === "user_statement" };
   }

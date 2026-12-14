@@ -72,10 +72,10 @@ test('开关关 = 404 零读：两接口不碰会话/认证/存储', async () =>
   const offDeps = { qaCardV2Enabled: () => false, readForOwner: touched, ownerWriteSession: touched, listAsks: touched, answerAsk: touched, parseJsonObject: touched };
   const r1 = await listRoute.listAskRecords(mk('GET', '/api/tomorrow/asks?conversationId=main'), offDeps);
   assert.equal(r1.status, 404);
-  assert.equal((await r1.json()).code, 'qa.disabled');
+  assert.equal((await r1.json()).code, 'demo.feature_disabled');
   const r2 = await answerRoute.submitAnswer(mk('POST', '/api/tomorrow/asks/ask_0000000000000001/answer', { body: {} }), pAsk('ask_0000000000000001'), offDeps);
   assert.equal(r2.status, 404);
-  assert.equal((await r2.json()).code, 'qa.disabled');
+  assert.equal((await r2.json()).code, 'demo.feature_disabled');
 });
 
 test('真实链路：记录 → 答案回传 200 → 幂等 200 → 不同内容 409 → GET 恢复列表', async () => {

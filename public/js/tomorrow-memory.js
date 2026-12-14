@@ -17,6 +17,35 @@
   /* 记忆按来源看（原版 C1 的「全部/对话/语音/文档/关于我」语义；关于我在画像页，这里提示过去） */
   var memSourceFilter = "全部";
   var MEM_SOURCES = ["全部", "对话", "语音", "文档", "关于我"];
+  /* 记忆页【关于我】= 它替你办成的事（GET /api/tomorrow/memory/about-me）＋ 画像入口。
+     2026-12-13 交叉验证：这个 Tab 之前只写“去画像页看”，后端 about-me 读口没有前端入口。 */
+  var ABOUT_ME_CACHE = null, ABOUT_ME_LOADING = false;
+  var ABOUT_ME_KIND = { task_done: "任务完成", file_created: "文件生成", reminder_delivered: "提醒送达" };
+  function renderAboutMe(){
+    var box = document.getElementById("aboutMeList"); if(!box){ return; }
+    var paint = function(items){
+      if(!items || !items.length){
+        box.innerHTML = '<p class="empty-note">还没有我替你办成的事。任务完成、文件生成、提醒送达之后，会记在这里。</p>';
+        return;
+      }
+      box.innerHTML = items.map(function(it){
+        var kind = ABOUT_ME_KIND[it && it.kind] || "";
+        var at = it && it.at ? (typeof relLastText === "function" ? relLastText(it.at) : String(it.at).slice(0, 10)) : "";
+        return '<div class="mem-item"><p class="txt">' + esc(it && it.text || "") + '</p>' +
+          '<p class="src">' + (kind ? esc(kind) + ' · ' : '') + esc(at) + '</p></div>';
+      }).join("");
+    };
+    if(ABOUT_ME_CACHE){ paint(ABOUT_ME_CACHE); return; }
+    if(ABOUT_ME_LOADING){ return; }
+    ABOUT_ME_LOADING = true;
+    box.innerHTML = '<p class="empty-note">正在读…</p>';
+    if(!window.TomorrowAPI || !TomorrowAPI.get){ ABOUT_ME_LOADING = false; paint([]); return; }
+    TomorrowAPI.get('/api/tomorrow/memory/about-me').then(function(d){
+      ABOUT_ME_LOADING = false;
+      ABOUT_ME_CACHE = d && Array.isArray(d.items) ? d.items : [];
+      paint(ABOUT_ME_CACHE);
+    }, function(){ ABOUT_ME_LOADING = false; paint([]); });
+  }
   function memSourceOf(f){
     var s = String((f && f.source) || "");
     if(/语音/.test(s)) return "语音";
@@ -168,15 +197,31 @@
     document.body.appendChild(mask);
   }
   function youText(t){ return String(t == null ? "" : t).replace(/用户的/g, "你的").replace(/用户/g, "你").replace(/（(?:下|这|本|上)?周[一二三四五六日天]）/g, ""); } /* 傻瓜版：存的是「用户…」，显示成「你…」（只改显示） */
+  function remoteTogglePin(f){
+    if(!window.TomorrowAPI || !f || !f.id){ return; }
+    var next = !f.pinned;
+    TomorrowAPI.patch('/api/tomorrow/memory/' + encodeURIComponent(f.id), { version: f.version, mode: 'pin', pinned: next }).then(function(r){
+      if(!r || r.ok === false){ if(window.showToast) showToast("置顶没改成（版本可能已变化），稍后重试"); return; }
+      if(window.showToast) showToast(next ? "已置顶：这条会一直在记忆最前面" : "已取消置顶");
+      /* 服务端 version +1，本地从后端重读一遍保持 CAS 同步 */
+      if(window.TomorrowLocal && TomorrowLocal.refresh){ TomorrowLocal.refresh(["page-memory"]); }
+      else { renderFacts(); }
+    });
+  }
   function renderFacts(){
     var list = $("#factList"); if(!list){ return; }
     list.innerHTML = "";
     renderMemSourceTabs();
     if(memSourceFilter === "关于我"){
-      list.innerHTML = '<p class="empty-note">称呼和画像在「我的 → 我的画像」里；这一栏先指过去，不重复放一份。</p>';
+      list.innerHTML = '<div class="card" style="padding:12px;margin-bottom:12px"><p class="small" style="margin:0 0 8px">称呼和画像在「我的画像」里；下面是我替你办成过的事（任务完成 / 文件生成 / 提醒送达）。</p>' +
+        '<button class="btn btn-ghost" type="button" data-sub="profile">打开我的画像</button></div>' +
+        '<h3 style="font-size:var(--text-base);margin:4px 0 8px">我替你办成的事</h3><div id="aboutMeList"></div>';
+      renderAboutMe();
       return;
     }
     var shown = memSourceFilter === "全部" ? S.facts : S.facts.filter(function(f){ return memSourceOf(f) === memSourceFilter; });
+    /* 目标/置顶优先展示：反复回来的目标与用户标记的重要记忆排最前（事实里已有 goal/pinned/topic，不额外请求） */
+    shown = shown.slice().sort(function(a, b){ return (b.goal ? 1 : 0) - (a.goal ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     if(memSourceFilter === "语音"){
       /* B2：语音笔记（服务端显式保存的转写；独立域，不进每轮对话注入） */
       renderVoiceNoteSection(list);
@@ -187,15 +232,21 @@
     shown.forEach(function(f){
       var item = document.createElement("div");
       item.className = "mem-item"; if(f.remote){ item.setAttribute("data-fact-id", f.id); }
-      item.innerHTML = '<p class="txt">' + esc(youText(f.text)) + (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
+      item.innerHTML = '<p class="txt">' + esc(youText(f.text)) +
+        (f.pinned ? '<span class="tag tag-brief">置顶</span>' : '') +
+        (f.goal ? '<span class="tag tag-ok">目标</span>' : '') +
+        (f.topic ? '<span class="tag">' + esc(f.topic) + '</span>' : '') +
+        (f.declared ? '<span class="decl">用户声明 · 未核实</span>' : '') + '<span class="mem-chev" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></p>' +
         '<p class="src">来源：' + esc(f.source) + '</p>' +
         '<p class="cap">版本 v' + f.version + (f.updated ? ' · 上次更正：' + esc(f.updated) : ' · 尚未更正过') + '</p>' +
-        '<div class="row"><button class="btn btn-ghost" type="button" data-fix>更正</button>' +
+        '<div class="row"><button class="btn btn-quiet" type="button" data-pin>' + (f.pinned ? '取消置顶' : '置顶') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-fix>更正</button>' +
         '<button class="btn btn-quiet" type="button" data-move>移入禁忌</button></div>' +
         '<form class="inline-form" hidden><input class="mini-input" type="text" value="' + esc(f.text) + '" aria-label="更正内容">' +
         '<span style="display:flex;gap:8px"><button class="btn btn-primary" type="submit" style="flex:1">保存更正（版本 +1）</button>' +
         '<button class="btn btn-ghost" type="button" data-cancel>取消</button></span></form>';
       $("[data-fix]", item).addEventListener("click", function(){ $("form", item).hidden = false; $("input", item).focus(); });
+      $("[data-pin]", item).addEventListener("click", function(){ if(f.remote){ remoteTogglePin(f); } else { f.pinned = !f.pinned; save(); renderFacts(); } });
       $("[data-cancel]", item).addEventListener("click", function(){ $("form", item).hidden = true; });
       $("form", item).addEventListener("submit", function(e){
         e.preventDefault();
@@ -752,4 +803,3 @@
       host.appendChild(s);
     });
   }
-

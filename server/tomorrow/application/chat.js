@@ -20,7 +20,8 @@ import { qualityEmit } from '../quality/turn.js';
 import { createQualityPrecheck } from '../quality/precheck.js';
 import { runWithModelFallback } from '../contracts/modelFallback.js';
 import { createModelFallbackRecorder } from './modelFallback.js';
-import { recordChatTurn, recordVoiceTurn } from '../../store/eventCommands.js';
+import { recordChatTurn, recordVoiceTurn, recordInjectionEvent } from '../../store/eventCommands.js';
+import { injectionSnapshotOf } from '../memory/injectionSnapshot.js';
 
 // P0-1：用户这一轮的原文进事件层（channel=chat|voice，带 conversationId/turnId/messageId 原文锚点）。
 // 事件层此前完全看不到聊天/语音，A9 行为标签、T1-T9 维度、照见与日状态自述都缺最大信息源。
@@ -151,6 +152,19 @@ async function runChatInner(turn, noTools, signal, emit, toolContext = null, thi
     if (!reply.ok) {
       emit('turn.failed', { turnId, ...reply });
       return;
+    }
+    /* P0-3 注入快照审计（2026-12-13，xagent Snapshot/memory_run_audits 口径）：每轮记录
+       「注入了哪几条按需记忆 + 常驻/索引/省略/字节水位 + 快照哈希」，落 system 事件（前缀「记忆注入：」）。
+       只存 factId 与计数、不存问句原文（同检索命中口径）；sourceKey 按 会话+轮 派生，重放幂等；写失败不阻断对话。 */
+    if (!replay) {
+      try {
+        const snapshot = injectionSnapshotOf({
+          actor, conversationId: conversationId || null, turnId,
+          retrievedIds: Array.isArray(reply.included) ? reply.included.map((item) => item && item.factId).filter(Boolean) : [],
+          stats: reply.memories || {},
+        });
+        recordInjectionEvent({ actor, conversationId: conversationId || null, turnId, snapshot });
+      } catch { /* 注入快照审计失败不阻断对话 */ }
     }
     /* 11b QA 卡生成入口（规则路径）：QA_CARD_V2=1 且本轮有结构化提问 → 规范化 v2 + 落 pending 记录
        + 把 askId/askV2 挂到 reply（generateReply 的 clarify.asks 带 v2 结构）。

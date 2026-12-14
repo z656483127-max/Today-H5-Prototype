@@ -4,6 +4,7 @@
 import { NextResponse } from 'next/server';
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { listAsks, qaCardV2Enabled } from '@/server/tomorrow/application/asks';
+import { errorBody, ERROR_CODE } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export function GET(request) {
 export async function listAskRecords(request, deps = {}) {
   const enabled = deps.qaCardV2Enabled ?? qaCardV2Enabled;
   if (!enabled()) {
-    return NextResponse.json({ object: 'error', code: 'qa.disabled' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json(errorBody(ERROR_CODE.FEATURE_DISABLED, '该接口未启用'), { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
   }
   const read = deps.readForOwner ?? readForOwner;
   const list = deps.listAsks ?? listAsks;

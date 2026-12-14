@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = process.cwd();
-const jsonPath = path.join(root, 'data', 'app.db.json');
-const sqlitePath = path.join(root, 'data', 'app.sqlite');
+// 与业务同口径：STORE_DATA_DIR 优先（否则会迁移/建到错误的 dev 库）。
+const dataDir = process.env.STORE_DATA_DIR || path.join(root, 'data');
+const jsonPath = path.join(dataDir, 'app.db.json');
+const sqlitePath = path.join(dataDir, 'app.sqlite');
 const migrations = path.join(root, 'server', 'data', 'migrations');
 
 const { DatabaseSync } = process.getBuiltinModule('node:sqlite');

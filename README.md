@@ -15,12 +15,12 @@ node scripts/smoke.mjs   # 冒烟测试（需 dev server 运行）
 app/                页面与 BFF（api/**/route.js）
 components/         卡片渲染器（白名单块）
 lib/                前端 API 封装
-server/store/       数据层（JSON 持久化，schema.sql 为 SQLite 目标结构）
+server/store/       数据层（SQLite 默认；STORE_BACKEND=json 可回退 JSON）
 server/pipeline/    确定性卡片投影（S2）
 server/domain/      判/分类 Port（B/C，默认关闭）
 server/fixtures/    全部来自实测响应（A 级）
 scripts/smoke.mjs   冒烟测试
-data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
+data/app.sqlite     运行时数据库（WAL，git 忽略，可由 fixtures 重建）
 ```
 
 > 架构注记（COUPLE S1）：采用「渲染不直连公网、同进程 BFF」模式（与 Today 同构）。
@@ -43,7 +43,7 @@ data/app.db.json    运行时数据库（git 忽略，可由 fixtures 重建）
 - 命令：
   - `node scripts/db-check.mjs` 自检（表/计数/迁移）
   - `node scripts/migrate-json-to-sqlite.mjs` 从 JSON 幂等迁移
-  - `node scripts/smoke.mjs` 冒烟（22 项：契约 + 页面 + 生成 + 守卫 + parity）
+  - `node scripts/smoke.mjs` 冒烟（契约 + 页面 + 生成 + 守卫 + parity，断言数随清单增长）
 - 对照：`GET /api/diag/store-parity` 校验 SQLite 与 JSON 语义一致。
 
 

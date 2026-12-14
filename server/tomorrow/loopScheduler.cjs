@@ -69,6 +69,7 @@ function createLoopScheduler(options = {}) {
         run: () => fetchImpl(target('/api/tomorrow/manage/recover'), {
           method: 'POST',
           headers: { 'x-guardian-token': env.GUARDIAN_TOKEN },
+          signal: AbortSignal.timeout(30_000), // 端点挂起不再叠悬挂 Promise
         }).then((res) => {
           if (!res.ok) log.warn('[manage] recovery poll HTTP', res.status);
         }).catch((error) => log.error('[manage] recovery failed:', error.message)),
@@ -77,16 +78,19 @@ function createLoopScheduler(options = {}) {
         name: 'push_guardian',
         everyMs: guardianMs,
         firstDelayMs: guardianMs,
+        busy: 'skip',
         enabledLog: () => log.log(`> 推送守护：每 ${Math.round(guardianMs() / 1000)}s tick（GUARDIAN_TOKEN ${guardianConfigured}）`),
         run: () => fetchImpl(target('/api/tomorrow/push/tick'), {
           method: 'POST',
           headers: { 'x-guardian-token': env.GUARDIAN_TOKEN || '' },
+          signal: AbortSignal.timeout(30_000),
         }).catch(() => { /* tick 失败静默，下轮再试 */ }),
       },
       {
         name: 'nightly_rebuild',
         firstDelayMs: 0,
         everyMs: 60000,
+        busy: 'skip',
         run: async ({ at }) => {
           if (!loopWatch.nightlyDue({ now: at, lastAttemptDay: nightlyLastRunDay, env })) return;
           const dayKey = loopWatch.dayKeyOf(at);
@@ -94,6 +98,7 @@ function createLoopScheduler(options = {}) {
             const res = await fetchImpl(target('/api/tomorrow/nightly/run'), {
               method: 'POST',
               headers: { 'x-guardian-token': env.GUARDIAN_TOKEN || '' },
+              signal: AbortSignal.timeout(60_000), // 夜间重建可能较慢，给 60s
             });
             // 请求已到达（无论状态码）：今天不再重发，避免 404/403 每分钟刷一次。
             nightlyLastRunDay = dayKey;

@@ -21,6 +21,7 @@ import { createMessageStore } from '../messageStore.js';
 import { selectEpisodes, episodeContextText } from '../memory/episodes.js';
 import { readSummary, isSensitiveMemory } from '../memory/summaryService.js';
 import { searchOwnerMemory } from '../memory/searchTool.js';
+import { updateMemoryByTool, forgetMemoryByTool } from '../memory/memoryTools.js';
 
 function readOwnerUserName(actor) {
   try {
@@ -296,7 +297,15 @@ export function prepareOwnerReply({ actor, text, history, taskTurns, replay, noT
   // B3（Today L3-09）：记忆放不下——索引有省略，或别的对话的原话走了检索——才给模型只读的 memory_search
   const memoryTools = !replay && process.env.TOMORROW_MEMORY_TOOLS !== '0' &&
     ((memory && memory.stats && memory.stats.indexOmitted > 0) || episodes.partial);
-  if (memoryTools) toolContext = { ...(toolContext || {}), searchMemory: (args) => searchOwnerMemory(actor, args, { excludeConversationId: conversationId || 'main' }) };
+  if (memoryTools) {
+    toolContext = {
+      ...(toolContext || {}),
+      searchMemory: (args) => searchOwnerMemory(actor, args, { excludeConversationId: conversationId || 'main' }),
+      // 批次 C 模型写工具（逐字 quote + 版本 CAS）：绑定本人，执行在 L2 记忆服务里
+      memoryUpdate: (args) => updateMemoryByTool({ actor, ...args }),
+      memoryForget: (args) => forgetMemoryByTool({ actor, ...args }),
+    };
+  }
   // 后台任务（AGENT-ROLES §9）：入口注入了绑定本人/本对话的 agentTasks 且开关开着；这轮像要派活，或最近有后台任务（他可能问进度）才给工具
   const agentSvc = !replay && toolContext && toolContext.agentTasks && typeof toolContext.agentTasks.enabled === 'function' && toolContext.agentTasks.enabled() ? toolContext.agentTasks : null;
   let agentTaskContext = '';

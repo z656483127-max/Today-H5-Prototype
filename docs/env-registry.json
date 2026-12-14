@@ -1640,6 +1640,17 @@
       "documented": true
     },
     {
+      "name": "TOMORROW_MEMORY_R4",
+      "category": "feature-flag",
+      "default": "1",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-13",
+      "reviewBy": "2027-03-13",
+      "description": "按需检索 R4 内容相关（对齐总纲 P2-7，默认开）：'0' 关闭内容检索（对齐 3.0 手册「全量不自动注入」的克制口径，供对照实验）",
+      "documented": true
+    },
+    {
       "name": "TOMORROW_MEMORY_STEWARD",
       "category": "feature-flag",
       "default": "1",
@@ -1703,6 +1714,13 @@
       "since": "2026-12-10",
       "reviewBy": "2027-03-10",
       "description": "记忆主题「维护时补归类」：每轮维护调用给未归类条目打主题（词表 lib/memory-themes.js）+ 目标判定（refineGoal）。注意：抽取时写主题不受本开关控制（已上线），本开关只控维护时的补归类。默认关。",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_MEMORY_TUNING",
+      "category": "tuning",
+      "default": null,
+      "description": "记忆注入阈值动态调配（JSON，例 {\"residentAboutYou\":16,\"indexLines\":30}；未配 = 默认值原行为；越界夹到边界并标记 clamped；读法见 memory/tuning.js）",
       "documented": true
     },
     {
@@ -2166,6 +2184,17 @@
       "category": "tuning",
       "default": "4",
       "description": "G1 天级调阈窗口起始小时（本地时间，默认 4；合法 0..23，非法回退 4）",
+      "documented": true
+    },
+    {
+      "name": "TOMORROW_TIME_ON_TOP",
+      "category": "feature-flag",
+      "default": "0",
+      "stage": "beta",
+      "owner": "dsh",
+      "since": "2026-12-13",
+      "reviewBy": "2027-03-13",
+      "description": "时钟位置（对齐总纲 D2，默认 0=动态段末尾保前缀缓存）：'1' 把当前时间挪到 system 首条顶部（对齐 3.0 _load_prompt_b1 时钟置顶；会破前缀缓存，成本需实测）",
       "documented": true
     },
     {

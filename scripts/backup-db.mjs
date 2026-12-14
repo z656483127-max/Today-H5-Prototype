@@ -125,7 +125,9 @@ function auditLiveCheckpoint() {
 function snapshotSqlite(sourcePath, targetPath) {
   if (!fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isFile()) throw new Error('缺少 ' + sourcePath);
   safeUnlink(targetPath);
-  const db = openSqlite(sourcePath);
+  // 只读连接做 VACUUM INTO：不取写锁、关闭时不回写/checkpoint 源库 WAL，源库 data_version 不变
+  // （此前读改写连接在 close 时 checkpoint，把稳定窗口判成「数据变了」→ 活实例永远备不上）。
+  const db = openSqlite(sourcePath, { readOnly: true });
   try {
     let lastError = null;
     for (let attempt = 1; attempt <= SNAPSHOT_ATTEMPTS; attempt++) {
@@ -244,6 +246,16 @@ function prune(keepCount) {
 // Each SQLite connection observes commits from other connections. If any
 // domain changes during capture, discard the whole package rather than publish
 // otherwise valid individual files from different instants.
+// 2026-12-13（P1-4 线上备份修复）：高换手遥测 JSON（心跳/运行账/告警/预算/队列）不参与稳定性比对——
+// 它们秒级~分钟级就会被后台回路原子改写，导致在线实例永远备不上。这些文件仍会进快照，由 copyJsonFile
+// 的「读到可解析为止」保证单文件完整；跨文件一致性只对业务域文件（memory/messages/usage 等）保持严格。
+// 稳定性检查失败时重试若干次（默认 4 次，间隔 1.5s），活实例也有窗口能备上；仍失败才显式报错。
+const VOLATILE_JSON = new Set([
+  'loop-heartbeats.json', 'loop-alerts.json', 'run-ledger.json', 'agent-task-budget.json',
+  'dynamics-state.json', 'capability-usage.json', 'engagement-quota.json', 'proactive-queue.json',
+  'proactive-shadow.json', 'usage.json', 'x9.json', 'x9feed.json', 'ask-log.json', 'asks.json',
+  'judge-wake.json', 'scene-state.json', 'timing-feedback.json', 'verifier-log.json',
+]);
 function duringStableScope(work) {
   const files = listComponents();
   const observers = [];
@@ -255,30 +267,55 @@ function duringStableScope(work) {
     const { dev, ino, size, mtimeNs, ctimeNs } = fs.statSync(file, { bigint: true });
     return [dev, ino, size, mtimeNs, ctimeNs];
   };
+  const volatile = file => VOLATILE_JSON.has(path.basename(file));
   try {
     for (const file of [dbPath, ...files.sqlite]) {
       const db = openSqlite(file, { readOnly: true });
       observers.push({ file, db });
     }
     const dbStamp = ({ file, db }) => [identity(file), db.prepare('PRAGMA data_version').get().data_version];
-    const before = { sqlite: observers.map(dbStamp), json: files.json.map(jsonStamp) };
-    const publish = work(files);
-    if (!isDeepStrictEqual(files, listComponents())
-      || !isDeepStrictEqual(before.sqlite, observers.map(dbStamp))
-      || !isDeepStrictEqual(before.json, files.json.map(jsonStamp))) {
-      throw new Error('备份期间业务数据已变化，请在写入平稳时重试');
+    const attempts = Number(process.env.BACKUP_STABILITY_ATTEMPTS) || 4;
+    for (let attempt = 0; ; attempt++) {
+      const stableJson = files.json.filter(file => !volatile(file));
+      const before = { sqlite: observers.map(dbStamp), json: stableJson.map(jsonStamp) };
+      const publish = work(files);
+      const stable = isDeepStrictEqual(files, listComponents())
+        && isDeepStrictEqual(before.sqlite, observers.map(dbStamp))
+        && isDeepStrictEqual(before.json, stableJson.map(jsonStamp));
+      if (stable) {
+        publish();
+        return;
+      }
+      if (process.env.BACKUP_DEBUG === '1') {
+        const nowSqlite = observers.map(dbStamp);
+        const nowJson = stableJson.map(jsonStamp);
+        const changedSqlite = before.sqlite.map((stamp, i) => (
+          stamp[0][0] === nowSqlite[i][0][0] && stamp[0][1] === nowSqlite[i][0][1] && stamp[0][2] === nowSqlite[i][0][2] && stamp[1] === nowSqlite[i][1]
+            ? null : path.basename(observers[i].file)));
+        const changedJson = stableJson.filter((file, i) => {
+          const a = before.json[i], b = jsonStamp(file);
+          return !(a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3] && a[4] === b[4]);
+        }).map((file) => path.basename(file));
+        console.log('[backup-debug] 不稳定来源 sqlite=' + JSON.stringify(changedSqlite) + ' json=' + JSON.stringify(changedJson));
+      }
+      if (created.target) {
+        safeUnlink(created.target);
+        fs.rmSync(created.assetsDir, { recursive: true, force: true });
+      }
+      if (attempt + 1 >= attempts) {
+        throw new Error('备份期间业务数据已变化，请在写入平稳时重试（已重试 ' + attempts + ' 次仍不稳定）');
+      }
+      sleepSync(1500);
     }
-    publish();
   } finally {
     for (const observer of observers) observer.db.close();
   }
 }
 
-function backup({ sqlite: sqliteSources, json: jsonSources }) {
+function backup({ sqlite: sqliteSources, json: jsonSources, liveCheckpoint = null }) {
   fs.mkdirSync(backupsDir, { recursive: true });
 
-  // 1) 主库 checkpoint 状态只读诊断：不再“checkpoint 后复制主文件”。
-  const liveCheckpoint = auditLiveCheckpoint();
+  // 1) 主库 checkpoint 状态诊断：已在稳定性窗口之外完成（见 main 流程），避免自写导致误判。
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23);
   const target = uniqueDestination(backupsDir, 'app-' + stamp + '.sqlite');
@@ -362,9 +399,11 @@ if (!fs.existsSync(dbPath)) {
   process.exit(1);
 }
 try {
+  // 诊断性 checkpoint 会写主库（TRUNCATE 合并 WAL），必须在稳定性观测窗口之外执行。
+  const liveCheckpoint = auditLiveCheckpoint();
   withBackupDirectoryLock(backupsDir, () => {
     try {
-      duringStableScope(backup);
+      duringStableScope((files) => backup({ ...files, liveCheckpoint }));
     } catch (error) {
       if (created.target) {
         safeUnlink(created.target);

@@ -3,7 +3,7 @@ import {parseJsonObject} from './parseJsonObject.js';
 import {verifyOwnerRequest,gateOwnerRequest} from './ownerRead.js';
 import {ownerMemory} from './application/memory.js';
 
-const codes={invalid_input:400,not_found:404,forbidden:403,conflict:409,storage_error:503};
+const codes={invalid_input:400,not_found:404,forbidden:403,conflict:409,storage_error:503,quota_exceeded:429};
 
 export async function memoryRequest(request, method, id, parsedBody) {
   const v=verifyOwnerRequest(request), g=gateOwnerRequest(v);

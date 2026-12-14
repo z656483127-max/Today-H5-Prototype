@@ -165,6 +165,8 @@ additions.set('server/tomorrow/memory/mergeCandidates.js', 'shared-contract'); /
 additions.set('server/tomorrow/memory/recentChanges.js', 'shared-contract'); // 基座补全 #3：最近因新说法过时的记忆 →【最近变了】（纯函数）
 additions.set('server/tomorrow/memory/taskLink.js', 'shared-contract'); // 记忆成熟度 #2：任务联动生命周期判定（纯函数）
 additions.set('server/tomorrow/memory/topics.js', 'shared-contract'); // 记忆成熟度 #3：主题词表/归类任务/分组（纯函数）
+additions.set('server/tomorrow/memory/timeContext.js', 'shared-contract'); // P0-2 时间归一（2026-12-13）：相对词/显式日期/周几/循环词的确定性日期换算与模糊拒绝（纯函数，只依赖 businessDay 共享契约）
+additions.set('server/tomorrow/memory/injectionSnapshot.js', 'shared-contract'); // P0-3 注入快照审计（2026-12-13）：快照哈希/审计文本/解析（纯函数零 IO，只依赖 node:crypto）
 // 2026-12-11 记忆架构补强 #1/#2：主题词表（lib 层纯数据，提示词与服务端归类共用）+ 目标判定（纯函数）。
 // 两者零 IO、零业务依赖，被 L1 lib/prompts、L3 memory.js/memoryExtract 消费——归 shared-contract，不新增跨级边。
 additions.set('lib/memory-themes.js', 'shared-contract');
@@ -460,6 +462,9 @@ additions.set('server/tomorrow/calendar/reminders.js', 'shared-contract');
 additions.set('server/tomorrow/calendar/eventContract.js', 'shared-contract');
 additions.set('server/tomorrow/calendar/eventStore.js', 3);
 additions.set('server/tomorrow/application/scheduleEvents.js', 4);
+additions.set('server/tomorrow/application/injectionAudit.js', 4); // P1-5 注入审计读口门面（2026-12-13）：L5 health 经此读 L3 事件，只读只查本人
+additions.set('server/tomorrow/memory/tuning.js', 'shared-contract'); // 动态调配底座（2026-12-13）：注入阈值运行时配置（纯函数零 IO，只被 L2 inject 读）
+additions.set('server/tomorrow/memory/memoryTools.js', 2); // 批次 C 模型写工具（2026-12-13）：update/forget 逐字 quote + 版本 CAS，复用 L2 记忆 store
 additions.set('app/api/tomorrow/events/route.js', 5);
 additions.set('app/api/tomorrow/events/[eventId]/route.js', 5);
 additions.set('app/api/tomorrow/events/range/route.js', 5);

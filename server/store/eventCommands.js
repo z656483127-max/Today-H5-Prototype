@@ -2,6 +2,7 @@
 // use the same judgment and preserve the feedback journal's CAS/replay semantics.
 import { calendarSourceOf, chatSourceOf, memorySourceOf, memoryVersionSourceOf, decideEventSource, planSourceOf, voiceSourceOf } from '../tomorrow/judge/eventSource.js';
 import { recordEvent, recordFeedbackEvent } from '../tomorrow/events/record.js';
+import { injectionAuditText } from '../tomorrow/memory/injectionSnapshot.js';
 export { retireChatTurnEvents } from '../tomorrow/events/record.js';
 
 export function commitEventDecision(decision) {
@@ -42,4 +43,25 @@ export function recordChatTurn(input) {
 
 export function recordVoiceTurn(input) {
   return commitEventDecision(decideEventSource(voiceSourceOf(input)));
+}
+
+// P0-3 注入快照审计（2026-12-13）：把每轮记忆注入快照落一条 system 事件（前缀「记忆注入：」）。
+// 不走 judge 判型（纯审计观察，同 cascadeDelete 的「删除：」事件），sourceKey 按 会话+轮 派生 → 重放幂等；
+// 只存哈希与计数/检索 factId，不存问句原文。写失败不阻断对话（调用方 try/catch）。
+export function recordInjectionEvent({ actor, conversationId = null, turnId = null, snapshot = null } = {}) {
+  if (!actor || !snapshot || !snapshot.hash) return { ok: false, skipped: true };
+  const text = injectionAuditText(snapshot);
+  if (!text) return { ok: false, skipped: true };
+  try {
+    return recordEvent({
+      actor,
+      channel: 'system',
+      text,
+      depth: 'shallow',
+      publish: false,
+      sourceKey: 'memory-inject:' + String(conversationId || 'main') + ':' + String(turnId || ''),
+    });
+  } catch (error) {
+    return { ok: false, error: String((error && error.message) || error) };
+  }
 }

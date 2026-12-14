@@ -43,6 +43,12 @@ export function restoreFact(store, actor, id, version) {
   return patchFact(store, actor, id, version, { type: 'fact' });
 }
 
+// 置顶/取消置顶（P0-1 重要记忆，2026-12-13）：走同一套 CAS+save，版本 +1、历史可追溯；
+// save 会按旧值补回 subject/certainty/topic 等字段，不再依赖 theme 兜底。
+export function pinFact(store, actor, id, version, pinned) {
+  return patchFact(store, actor, id, version, { pinned: pinned === true });
+}
+
 export function correctFact(store, actor, id, version, text, { source } = {}) {
   if (typeof text !== 'string' || !text.trim() || text.length > 1000) return fail('invalid_input', 'invalid text');
   const changes = { text: text.trim() };

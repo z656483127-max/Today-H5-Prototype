@@ -39,7 +39,7 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
 
   // R1 用户这句话命中索引键（主题/人物）
   if (hitsText(topicKeys, text) || hitsText(personKeys, text)) {
-    const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], text) || hitsText([(f.subjectRef) || ''], text));
+    const hit = activeIndexable.filter((f) => hitsText([f.topic || f.theme || f.domain || ''], text) || hitsText([(f.subjectRef) || ''], text));
     push(hit, 'R1-命中主题/人物');
   }
   // R1b 图谱 1 跳（B4，cc 2026-12-08）：他提到某个人（名字或关系叫法任一）→ 记忆里写着这人任一叫法的事实。
@@ -74,12 +74,13 @@ export function retrieveMemory({ facts = [], versions = [], userText = '', perso
   if (Array.isArray(planItems) && planItems.length) {
     const planText = planItems.map((i) => (i && i.what) || '').join(' ');
     if (hitsText(topicKeys, planText) || hitsText(personKeys, planText)) {
-      const hit = activeIndexable.filter((f) => hitsText([f.theme || f.domain || ''], planText));
+      const hit = activeIndexable.filter((f) => hitsText([f.topic || f.theme || f.domain || ''], planText));
       push(hit, 'R3-计划用');
     }
   }
   // R4 内容相关（cc 2026-12-06）：调用方用记忆库 FTS 按这句话取回、且确有词面重合的事实（已过 denied/归属过滤）
-  if (Array.isArray(contentHits) && contentHits.length) {
+  // TOMORROW_MEMORY_R4（对齐总纲 P2-7，默认开）：'0' = 关闭内容相关检索（手册「全量不自动注入」的克制口径，供对照实验）
+  if (process.env.TOMORROW_MEMORY_R4 !== '0' && Array.isArray(contentHits) && contentHits.length) {
     const ids = new Set(activeIndexable.map((f) => f.factId));
     push(contentHits.filter((f) => f && ids.has(f.factId)), 'R4-内容相关');
   }

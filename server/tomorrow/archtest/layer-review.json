@@ -495,8 +495,43 @@
     "file": "server/tomorrow/application/explicitMemory.js",
     "layer": 4,
     "responsibility": "// 明说「记住 X」→ 当场写入记忆并回执「记忆已更新：X」（cc 2026-12-06，按 Today 原版）【应用服务 L4】。",
-    "evidenceLine": 26,
+    "evidenceLine": 30,
     "evidence": "export function explicitMemoryText(text) {"
+  },
+  {
+    "file": "server/tomorrow/memory/timeContext.js",
+    "layer": "shared-contract",
+    "responsibility": "P0-2 时间归一（2026-12-13，xagent NormalizeTime 口径）：相对词/显式日期/周几/循环词的确定性日期换算与模糊拒绝（纯函数零 IO，只依赖 businessDay 共享契约，被 L2/L3/L4 共用）。",
+    "evidenceLine": 13,
+    "evidence": "export const DEFAULT_TIMEZONE = 'Asia/Shanghai';"
+  },
+  {
+    "file": "server/tomorrow/memory/injectionSnapshot.js",
+    "layer": "shared-contract",
+    "responsibility": "P0-3 注入快照审计（2026-12-13，xagent Snapshot/memory_run_audits 口径）：快照哈希/一行审计文本/检索 id 解析（纯函数零 IO，只依赖 node:crypto）。",
+    "evidenceLine": 7,
+    "evidence": "export const INJECT_EVENT_PREFIX = '记忆注入：';"
+  },
+  {
+    "file": "server/tomorrow/application/injectionAudit.js",
+    "layer": 4,
+    "responsibility": "P1-5 注入审计读口（2026-12-13）：把「记忆注入：#…」事件聚合成可读视图（只回 id/哈希/计数，不回用户原文）；L5 health 经此读 L3 事件，收口跨级依赖。",
+    "evidenceLine": 7,
+    "evidence": "export function readInjectionAudit(actor, { limit = 20, scan = 500 } = {}) {"
+  },
+  {
+    "file": "server/tomorrow/memory/tuning.js",
+    "layer": "shared-contract",
+    "responsibility": "动态调配底座（2026-12-13，对齐总纲）：记忆注入阈值（常驻上限/索引行数/单行字数/动态段字数/检索条数）运行时配置，非法/越界夹边界并标记 clamped（纯函数零 IO）。",
+    "evidenceLine": 5,
+    "evidence": "export const TUNING_DEFAULTS = Object.freeze({"
+  },
+  {
+    "file": "server/tomorrow/memory/memoryTools.js",
+    "layer": 2,
+    "responsibility": "批次 C 模型侧记忆写工具（2026-12-13，对齐 xagent update/forget）：逐字 quote 校验 + 版本 CAS + 只动 stated/confirmed 普通事实；复用 L2 记忆 store 的 saveAs/removeForce，写路径与 UI/对话同一套权限与删除指纹。",
+    "evidenceLine": 46,
+    "evidence": "export function updateMemoryByTool({ actor, factId, quote, text, version } = {}, { store = null } = {}) {"
   },
   {
     "file": "server/tomorrow/application/exportExtras.js",
@@ -1717,7 +1752,7 @@
     "file": "server/tomorrow/memory/searchTool.js",
     "layer": 3,
     "responsibility": "B3 记忆查询工具执行器：只读只查本人，事实（全局FTS+主题）与别的对话原话（检索档），尊重删除指纹",
-    "evidenceLine": 10,
+    "evidenceLine": 12,
     "evidence": "const MAX_FACTS = 8;"
   },
   {

@@ -26,7 +26,7 @@ export function parseJsonObjectText(text) {
 export const DEFAULT_MAX_JSON_BYTES = 1024 * 1024;
 
 function tooLarge(maxBytes) {
-  return { ok: false, status: 413, error: errorBody(ERROR_CODE.INVALID_INPUT, '请求体过大（上限 ' + Math.round(maxBytes / 1024) + ' KB）') };
+  return { ok: false, status: 413, error: errorBody(ERROR_CODE.PAYLOAD_TOO_LARGE, '请求体过大（上限 ' + Math.round(maxBytes / 1024) + ' KB）') };
 }
 
 async function readCapped(request, maxBytes) {

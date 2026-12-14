@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import { parseJsonObject } from '@/server/tomorrow/parseJsonObject';
 import { ownerWriteSession } from '@/server/tomorrow/ownerRead';
 import { answerAsk, qaCardV2Enabled } from '@/server/tomorrow/application/asks';
+import { errorBody, ERROR_CODE } from '@/server/tomorrow/errorEnvelope';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export async function POST(request, context) {
 export async function submitAnswer(request, context, deps = {}) {
   const enabled = deps.qaCardV2Enabled ?? qaCardV2Enabled;
   if (!enabled()) {
-    return NextResponse.json({ object: 'error', code: 'qa.disabled' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json(errorBody(ERROR_CODE.FEATURE_DISABLED, '该接口未启用'), { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
   }
   const session = (deps.ownerWriteSession ?? ownerWriteSession)(request);
   if (!session.ok) return session.response;

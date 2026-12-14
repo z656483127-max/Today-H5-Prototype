@@ -137,6 +137,11 @@ export function createHabit(actor, input, options = {}) {
     if (store.countHabits(actor) >= store.MAX_HABITS_PER_OWNER) {
       return failure({ code: 'habit.limit', message: '习惯数量已达上限（' + store.MAX_HABITS_PER_OWNER + '）' });
     }
+    // 幂等：双击/超时重试按 actor+name 去重，返回已存在项（不重复建行）。
+    const existing = store.listHabitRows(actor).find((h) => h && h.name === parsed.value.name);
+    if (existing) {
+      return { status: 200, body: { object: 'habit', habit: habitView(actor, existing, todayKeyOf(options)), already: true } };
+    }
     const habit = store.insertHabitRow({ ownerId: actor, name: parsed.value.name, frequency: parsed.value.frequency });
     const today = todayKeyOf(options);
     return { status: 201, body: { object: 'habit', habit: projectHabit(habit, [], today) } };
@@ -255,6 +260,11 @@ export function createGoal(actor, input, options = {}) {
   try {
     if (store.countGoals(actor) >= store.MAX_GOALS_PER_OWNER) {
       return failure({ code: 'goal.limit', message: '目标数量已达上限（' + store.MAX_GOALS_PER_OWNER + '）' });
+    }
+    // 幂等：双击/超时重试按 actor+name 去重，返回已存在项（不重复建行）。
+    const existing = store.listGoalRows(actor).find((g) => g && g.name === parsed.value.name);
+    if (existing) {
+      return { status: 200, body: { object: 'goal', goal: projectGoal(existing, todayKeyOf(options)), already: true } };
     }
     const goal = store.insertGoalRow({
       ownerId: actor,

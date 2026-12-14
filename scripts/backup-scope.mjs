@@ -46,7 +46,8 @@ export function listComponents() {
     if (within(backupsDir, directory) || !fs.existsSync(directory)) return;
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) scan(file);
+      // 任何名为 backups 的子目录都不进组件清单：老备份/其它实例的备份不能又被当成当前业务组件快照一遍。
+      if (entry.isDirectory()) { if (entry.name === 'backups') continue; scan(file); }
       else if (entry.isFile()) files.add(file);
     }
   }

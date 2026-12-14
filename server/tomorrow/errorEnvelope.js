@@ -16,6 +16,8 @@ export const ERROR_CODE = {
   INVALID_ACTION: 'demo.invalid_action',
   STORAGE_ERROR: 'demo.storage_error',
   RATE_LIMITED: 'rate.limited',
+  FEATURE_DISABLED: 'demo.feature_disabled',
+  PAYLOAD_TOO_LARGE: 'demo.payload_too_large',
 };
 
 // 统一信封构造：errorBody('demo.not_found','任务不存在') → {object:'error', code, message}

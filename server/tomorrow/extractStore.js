@@ -111,6 +111,7 @@ function appendAdmittedCandidates(state, actor, facts, {originText = '', originI
       id:existing?.id || 'ex-' + digest([actor,originId || originText,text,scope,subject,type]).slice(0,32),
       actor,text,type,scope,domain:f.domain || null,subject,
       ...(topic ? { topic } : {}), ...(goalReason ? { goalReason } : {}),
+      ...(f.timeContext ? { timeContext: f.timeContext } : {}), ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}),
       certainty:['stated','confirmed','inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source:f.source || '对话抽取（待确认）',originText:String(originText || ''),at:observed,
     };
@@ -178,6 +179,8 @@ function appendCandidates(state, actor, facts, originText) {
       subject,
       ...(topic ? { topic } : {}),
       ...(goalReason ? { goalReason } : {}),
+      ...(f.timeContext ? { timeContext: f.timeContext } : {}),
+      ...(f.timeUnconfirmed ? { timeUnconfirmed: true } : {}),
       certainty: ['stated', 'confirmed', 'inferred'].includes(f.certainty) ? f.certainty : 'inferred',
       source: f.source || '对话抽取（待确认）',
       originText: String(originText || '').slice(0, 500),

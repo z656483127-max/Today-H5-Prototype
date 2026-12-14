@@ -18,6 +18,7 @@ export function retentionFieldsOnSave(input, previous, stamp) {
 export function strengthAt(fact, now) {
   if (!fact) return null;
   if ((fact.type || 'fact') === 'taboo') return 1;
+  if (fact.pinned === true) return 1; // 置顶记忆不衰减（跨月不淘汰，同 3.0 pinned / xagent importance≥4 语义）
   const rate = Number(fact.decay);
   if (!Number.isFinite(rate) || rate <= 0) return 1;
   const refreshed = Number(fact.lastRefreshedAt);

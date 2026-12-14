@@ -37,7 +37,7 @@ test('记忆时效：进行中的事 21 天以上 / 写的日子已过 → 标�
   assert.equal(freshnessMark(f('用户正在对比两三家室内温泉', '2027-01-10T00:00:00Z'), now), '', '刚说的');
   assert.equal(staleness({ ...f('用户打算学钢琴', '2026-10-01T00:00:00Z'), type: 'taboo' }, now), null);
   const inj = fs.readFileSync(new URL('./memory/inject.js', import.meta.url), 'utf8');
-  assert.match(inj, /clip\(f\.text, 40\) \+ (goalMark\(f\) \+ )?freshnessMark\(f\)/); assert.match(inj, /certMark\(f\) \+ (goalMark\(f\) \+ )?freshnessMark\(f\)/); // 12-11 中间可夹「长期目标」标记
+  assert.match(inj, /clip\(f\.text, 40\) \+ (goalMark\(f\) \+ )?timeMark\(f\) \+ freshnessMark\(f\)/); assert.match(inj, /certMark\(f\) \+ (goalMark\(f\) \+ )?timeMark\(f\) \+ freshnessMark\(f\)/); // 12-11 中间可夹「长期目标」标记；12-13 再夹「时间归一」标记
   const src = fs.readFileSync(new URL('../tck/sources/memory.mjs', import.meta.url), 'utf8');
   assert.match(src, /freshnessMark\(fact, at\)/, '卡片素材也带');
 });

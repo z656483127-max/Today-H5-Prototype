@@ -11,6 +11,7 @@ import { documentPart } from './memory/dsFiles.js';
 import { refineGoal, goalFactType } from './memory/goal.js';
 import { normalizeMemoryTheme } from '../../lib/memory-themes.js';
 import { memoryExtractSuffix } from './prompts/maintenance.js';
+import { attachTimeContext } from './memory/timeContext.js';
 
 export const EXTRACT_RULE_NOTE = '规则基线抽取（真实模型路径默认禁用）；候选需用户确认后落库（POST /api/tomorrow/memory）';
 export const EXTRACT_MODEL_NOTE = '模型抽取（DeepSeek · memoryExtractionPrompt）；候选需用户确认后落库，不自动写入';
@@ -34,7 +35,7 @@ function sentenceAt(s, i) {
 
 // 规则基线模板抽取（纯函数）：文本 → 候选 facts（confirmed:false，不落库）。
 // priorTexts（可选）：已有记忆正文，用于「反复提及」这一路目标判定（记忆架构补强 #2）。
-export function extractTemplateFacts(text = '', { priorTexts = [] } = {}) {
+export function extractTemplateFacts(text = '', { priorTexts = [], now = Date.now() } = {}) {
   const s = String(text || '').trim();
   const out = [];
   for (const t of TEMPLATES) {
@@ -45,7 +46,7 @@ export function extractTemplateFacts(text = '', { priorTexts = [] } = {}) {
     // 「嗯嗯，记住了」里「记住」后面只剩语气词：不是要记的内容（12-09 交叉验证真机抓到：直写记下了一条「了」）
     if (!body || body.length > 1000 || [...body.replace(/[了啊哦吧呀嘛呢的吗哈～~\s]/gu, '')].length < 2) continue;
     const judged = t.type === 'taboo' ? { goal: false, reasons: [] } : refineGoal(false, body, { priorTexts });
-    out.push({
+    out.push(attachTimeContext({
       text: body,
       scope: 'global',
       type: goalFactType(t.type, judged.goal),
@@ -55,7 +56,7 @@ export function extractTemplateFacts(text = '', { priorTexts = [] } = {}) {
       ...(judged.goal ? { goal: true, goalReason: judged.reasons.join('·') || '目标词' } : {}),
       source: '对话抽取（待确认）· 模板「' + t.label + '」',
       confirmed: false,
-    });
+    }, { anchorAt: now }));
   }
   return out;
 }
@@ -103,7 +104,7 @@ export async function extractFactsWithModel({ text, document, documentName, sign
       // 模型没判时由规则按「反复提及/长期期限/目标词」兜底（见 memory/goal.js）。
       const topic = normalizeMemoryTheme(m?.theme);
       const judged = refineGoal(m?.goal === true, text, { priorTexts });
-      return {
+      return attachTimeContext({
         text,
         evidence: typeof m?.evidence === 'string' ? m.evidence : '',
         scope: 'global',
@@ -117,7 +118,7 @@ export async function extractFactsWithModel({ text, document, documentName, sign
         certainty: m && m.basis === 'said' ? 'stated' : 'inferred',
         source: '对话抽取（模型 · 待确认）',
         confirmed: false,
-      };
+      }, { anchorAt: now });
     })
     .filter((f) => f.text && f.text.length <= 1000)
     .slice(0, Math.max(5, maxItems));
@@ -236,11 +237,11 @@ export async function extractFacts(args = {}, request = requestModelJson) {
   }
   if (!judgment || judgment.decision.basis === 'rule') {
     const ruleJudged = refineGoal(false, text, { priorTexts });
-    const facts = judgment?.decision.worth === false ? [] : templates.length ? templates : [{
+    const facts = judgment?.decision.worth === false ? [] : templates.length ? templates : [attachTimeContext({
       text: text.trim(), scope: 'global', type: goalFactType('fact', ruleJudged.goal), subject: 'self', certainty: 'stated',
       ...(ruleJudged.goal ? { goal: true, goalReason: ruleJudged.reasons.join('·') || '目标词' } : {}),
       source: '对话抽取（规则判定 · 待确认）', confirmed: false,
-    }];
+    }, { anchorAt: args.now ?? Date.now() })];
     const turnId = typeof args.turn?.requestId === 'string' ? args.turn.requestId : null;
     return { ok: true, mode: 'rule', llmImplemented: false,
       facts: facts.map(fact => ({ ...fact, turnId })), anchorCount: anchorAudit(), judgment,

@@ -43,7 +43,7 @@ test('查询：事实（全局+主题）+ 原话（带日期、按时间）；�
 });
 
 test('工具执行：经 ctx.searchMemory；没接入如实失败', async () => {
-  assert.deepEqual(MEMORY_TOOLS.map((t) => t.function.name), ['memory_search']);
+  assert.deepEqual(MEMORY_TOOLS.map((t) => t.function.name), ['memory_search', 'update_memory', 'forget_memory']);
   assert.ok(!TOOLS.some((t) => t.function.name === 'memory_search'), '普通工具集不含（请求形状不变）');
   const none = await executeTool('memory_search', { query: 'x' }, {});
   assert.equal(none.ok, false);
@@ -64,7 +64,7 @@ test('何时给工具：记忆放得下 → 不给（普通轮不变）；原话
   try {
     for (let i = 0; i < 5; i++) ms.append({ actor: big, conversationId: 'old', id: 'u' + i, role: 'user', text: '第' + i + '句很长很长的闲聊内容', ts: iso(Date.now() - (10 - i) * D) });
     const b = prepareOwnerReply({ actor: big, text: '你好', history: [{ role: 'user', content: '你好' }], taskTurns: [], noTools: true, conversationId: 'c1' });
-    assert.deepEqual((b.tools || []).map((t) => t.function.name), ['memory_search']);
+    assert.deepEqual((b.tools || []).map((t) => t.function.name), ['memory_search', 'update_memory', 'forget_memory']);
     assert.equal(typeof b.toolContext.searchMemory, 'function');
     // 交叉验证 mem-multi-020：只给工具模型不查（宁可反问），所以给工具时同时说明「摘选不是全部，缺一环先查」
     assert.match((b.context || b).messages[0].content, /【查记忆】[\s\S]*memory_search/);

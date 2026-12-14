@@ -106,7 +106,7 @@ test('④ readJson 上限：content-length 超限直接 413「请求体过大」
   }));
   assert.equal(res.status, 413);
   const data = await res.json();
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
   // 未被当普通 JSON 解析（不会走到「密码长度」业务报错），且账号未创建
   assert.ok(!/密码长度/.test(data.message || ''));

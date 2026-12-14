@@ -6,6 +6,7 @@ import release from './release.cjs';
 import { loopSnapshot, loopAlertSnapshot } from '../../../server/tomorrow/loopHeartbeat.js';
 import loopSchedulerState from '../../../server/tomorrow/loopSchedulerState.cjs';
 import { parityStats } from '../../../server/tomorrow/storage/parity.js';
+import { readMemoryState } from '../../../server/tomorrow/memory/backend.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,7 +95,60 @@ export async function GET(request) {
     dbError = String(e && e.message).slice(0, 200);
   }
 
-  const status = db === 'ok' || db === 'initializing' ? db : 'degraded';
+  // 健康探针扩库（2026-12-13）：主库 ok 不代表 memory/messages/usage/tomorrow 可读。
+  // 口径：文件不存在 = { ok:null }（探针不初始化、不建文件）；存在却读不了/形状不对 = { ok:false } 且整体 degraded。
+  const stores = {};
+  if (backend === 'sqlite') {
+    const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+    const tomorrowPath = path.join(dataDir, 'tomorrow.sqlite');
+    try {
+      if (!fs.lstatSync(tomorrowPath, { throwIfNoEntry: false })) {
+        stores.tomorrow = { ok: null };
+      } else if (!fs.statSync(tomorrowPath).isFile()) {
+        throw new Error('not a regular file');
+      } else {
+        const conn = new DatabaseSync(tomorrowPath, { readOnly: true });
+        try {
+          const okRow = conn.prepare('SELECT 1 AS ok').get();
+          const counts = {};
+          for (const table of ['tm_messages', 'tm_memory', 'tm_usage', 'tm_agent_tasks']) {
+            try { counts[table] = Number(conn.prepare('SELECT COUNT(*) AS n FROM "' + table + '"').get().n); }
+            catch { counts[table] = null; }
+          }
+          stores.tomorrow = okRow?.ok === 1 ? { ok: true, counts } : { ok: false };
+        } finally { conn.close(); }
+      }
+    } catch (e) {
+      stores.tomorrow = { ok: false, error: String(e && e.message).slice(0, 120) };
+    }
+  }
+  // memory.json 走存储后端统一读口（与业务同口径，不直读文件——memory-sqlite 守卫要求）。
+  try {
+    if (!fs.lstatSync(path.join(dataDir, 'memory.json'), { throwIfNoEntry: false })) {
+      stores.memory = { ok: null };
+    } else {
+      const state = readMemoryState({ env: process.env });
+      stores.memory = state && Array.isArray(state.facts) ? { ok: true } : { ok: false, error: 'invalid shape' };
+    }
+  } catch (e) {
+    stores.memory = { ok: false, error: String(e && e.message).slice(0, 120) };
+  }
+  for (const [name, file, valid] of [
+    ['messages', 'messages.json', (d) => d && d.version !== undefined && d.conversations !== undefined],
+    ['usage', 'usage.json', (d) => d && d.version === 1 && d.actors && typeof d.actors === 'object'],
+  ]) {
+    try {
+      const p = path.join(dataDir, file);
+      if (!fs.lstatSync(p, { throwIfNoEntry: false })) { stores[name] = { ok: null }; continue; }
+      if (!fs.statSync(p).isFile()) throw new Error('not a regular file');
+      const data = JSON.parse(fs.readFileSync(p, 'utf8'));
+      stores[name] = valid(data) ? { ok: true } : { ok: false, error: 'invalid shape' };
+    } catch (e) {
+      stores[name] = { ok: false, error: String(e && e.message).slice(0, 120) };
+    }
+  }
+  const anyStoreBroken = Object.values(stores).some((s) => s && s.ok === false);
+  const status = db === 'error' || anyStoreBroken ? 'degraded' : (db === 'ok' || db === 'initializing' ? db : 'degraded');
   return NextResponse.json(
     {
       status,
@@ -102,6 +156,7 @@ export async function GET(request) {
       db,
       dbError,
       probe,
+      stores,
       readOnly: true,
       node: process.version,
       uptimeSec: Math.round(process.uptime()),

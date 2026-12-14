@@ -431,7 +431,7 @@ export function renderMemoryMarkdown(facts, { baseUrl = null, actor = null, expo
   return lines.join('\n').trimEnd() + '\n';
 }
 
-export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,heat={},relationsPath=null,relationStore=null,mode=memoryStoreMode(),dbPath=null}={}) {
+export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,heat={},relationsPath=null,relationStore=null,mode=memoryStoreMode(),dbPath=null,factsCap=2000}={}) {
   const heatOptions = { ...HEAT_DEFAULTS, ...(heat && typeof heat === 'object' ? heat : {}) };
   const relations = relationStore || createRelationStore({ filePath: relationsPath || undefined });
   // 后端只管「整份 state 的读 + 锁内写」；下面的校验、业务改写与返回形状三种模式共用一份。
@@ -631,7 +631,7 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
       return {ok:true,fact};
     }, input.actor);
   }
-  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','goal','taboo'].includes(b.type))return false;if(b.topic!==undefined&&b.topic!==null&&b.topic!==''&&!isMemoryTheme(normalizeMemoryTheme(b.topic)))return false;if(b.goal!==undefined&&typeof b.goal!=='boolean')return false;if(b.goalReason!==undefined&&b.goalReason!==null&&typeof b.goalReason!=='string')return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
+  function validate(b){if(!b || typeof b!=='object' || Array.isArray(b))return false;if(typeof b.text!=='string'||!b.text.trim()||b.text.length>1000)return false;if(!['global','theme','task'].includes(b.scope))return false;if(b.scope==='task'&&(typeof b.taskId!=='string'||!b.taskId.trim()))return false;if(b.scope==='theme'&&(typeof b.theme!=='string'||!b.theme.trim()))return false;if(b.source!=null&&(typeof b.source!=='string'||b.source.length>2000))return false;if(b.type!==undefined&&b.type!==null&&!['fact','goal','taboo'].includes(b.type))return false;if(b.topic!==undefined&&b.topic!==null&&b.topic!==''&&!isMemoryTheme(normalizeMemoryTheme(b.topic)))return false;if(b.goal!==undefined&&typeof b.goal!=='boolean')return false;if(b.goalReason!==undefined&&b.goalReason!==null&&typeof b.goalReason!=='string')return false;if(b.pinned!==undefined&&typeof b.pinned!=='boolean')return false;if(!validRetentionFields(b))return false;return b.expiresAt==null||(Number.isFinite(b.expiresAt)&&b.expiresAt>=0);}
   return {
     profileSnapshot(actor) {
       if (!validActor(actor)) return fail('invalid_input','actor required');
@@ -676,7 +676,11 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
     async withReferences(actor, refs, fn) {
       if (!refs.length) return fn();
       try {
-        return await withAsyncFileLock(filePath, fn);
+        // sqlite 模式：写走库事务、保存走 CAS 乐观锁（version 不匹配即 conflict），文件锁与库事务不同源——
+        // 继续锁文件只会造成「参考记忆正在修改」的互斥假象；json/dual 保持原文件锁口径。
+        return memoryStoreMode() === 'sqlite'
+          ? await fn()
+          : await withAsyncFileLock(filePath, fn);
       } catch (e) {
         return {ok:false,status:503,error:e.code === 'EEXIST' ? '参考记忆正在修改，请重试' : '记忆锁失败：' + e.message};
       }
@@ -800,7 +804,7 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
           (old?.type === 'goal' && b.goal !== false));
         const type = goalFactType(requestedType, goal);
         const topic = b.topic !== undefined ? normalizeMemoryTheme(b.topic)
-          : (b.theme !== undefined && b.scope !== 'theme' ? normalizeMemoryTheme(b.theme) : (old?.topic ?? null));
+          : (b.theme != null && b.scope !== 'theme' ? normalizeMemoryTheme(b.theme) : (old?.topic ?? null));
         const goalReason = typeof b.goalReason === 'string' && b.goalReason.trim()
           ? b.goalReason.trim().slice(0, 80) : (goal ? (old?.goalReason || null) : null);
         const subject = ['self','agent','other'].includes(b.subject) ? b.subject : old?.subject || 'self';
@@ -814,6 +818,9 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
         });
         if (!writeGate.ok) return fail(writeGate.code, writeGate.message);
         if (!old) {
+          // P1-1 配额上限（xagent limits 口径：属主条目 ≤2000；测试可注入更小值）：只挡新建，不挡更新/更正。
+          const activeCount = s.facts.filter(f => f.actor === actor && activeAt(f, now())).length;
+          if (activeCount >= factsCap) return fail('quota_exceeded', '记忆条数已达上限（' + factsCap + ' 条/账号），先删除或整理后再记');
           const duplicate = s.facts.find(f => f.actor === actor && sameBinding(f,b) && active(f) &&
             (f.type || 'fact') === type && f.text === text && (f.subject || 'self') === subject &&
             (f.certainty || 'stated') === certainty);
@@ -823,12 +830,22 @@ export function createMemoryStore({filePath=memoryPath(),now=Date.now,fts=true,h
         // 18 置信度：确认事件 = 显式 certainty:'confirmed' 的写入；搜索增量复用热度计数（不重复记账）。
         const basis = old?.confidenceBasis && typeof old.confidenceBasis === 'object' ? { ...old.confidenceBasis } : {};
         if (b.certainty === 'confirmed') basis.confirmations = (Number(basis.confirmations) || 0) + 1;
+        // 更新路径不再用固定白名单重建事实：labelSensitivity/steward/合并/任务联动直写的扩展字段
+        // （敏感标签、部分过时槽、复核/恢复注记、失效凭据等）原样带过，避免任何一次 save 静默丢字段。
+        const carry = (keys) => { const out = {}; for (const k of keys) { if (old && old[k] !== undefined) out[k] = old[k]; } return out; };
         const f = {
           factId: old?.factId || 'fact-' + randomUUID(), actor, text, scope: b.scope,
           theme: b.scope === 'theme' ? b.theme : null, taskId: b.scope === 'task' ? b.taskId : null,
           source: b.source || null, provenance, subject, certainty, type,
+          pinned: b.pinned !== undefined ? !!b.pinned : !!(old?.pinned),
           ...(topic ? { topic } : {}), ...(goal ? { goal: true, ...(goalReason ? { goalReason } : {}) } : {}),
           ...(old?.topicText !== undefined && old?.text === text ? { topicText: old.topicText } : {}),
+          ...carry(['sensitivity', 'sensitivityBy', 'sensitivityText', 'sensitivityAt', 'topicAt', 'confirmedStillAt',
+            'slotPrevExpiresAt', 'slotReviewedAt', 'slotRestoredNote', 'restoredNote', 'supersededBy', 'supersededNote',
+            'timeContext', 'timeUnconfirmed']),
+          ...(old && old.text === text ? carry(['outdatedSlots', 'notSameAs']) : {}),
+          ...(b.timeContext !== undefined ? { timeContext: b.timeContext } : {}),
+          ...(b.timeUnconfirmed !== undefined ? { timeUnconfirmed: !!b.timeUnconfirmed } : {}),
           domain: typeof b.domain === 'string' && b.domain.trim() ? b.domain.trim().slice(0, 40) : (old?.domain ?? null),
           expiresAt: b.expiresAt ?? null, ...retentionFieldsOnSave(b, old, stamp), version: (old?.version || 0) + 1,
           createdAt: old?.createdAt || updatedAt, updatedAt,

@@ -23,6 +23,7 @@ export function refresh(store, actor, id, version, { evidence, now = Date.now } 
     scope: cur.fact.scope,
     theme: cur.fact.theme,
     taskId: cur.fact.taskId,
+    subject: cur.fact.subject, certainty: cur.fact.certainty, // 刷新不改变主体/置信：显式带上，两道权限闸同一口径（否则 other/inferred 被误拒）
     source,
     expiresAt: cur.fact.expiresAt,
     type: cur.fact.type,

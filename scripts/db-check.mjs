@@ -2,7 +2,8 @@
 // 断言 SQLite 已建表并种入 A 级 fixture 数据；失败退出码 1。
 import fs from 'node:fs';
 import path from 'node:path';
-const p = path.join(process.cwd(), 'data', 'app.sqlite');
+// 与 server/store 同口径：STORE_DATA_DIR 优先，回退 cwd/data（否则从仓库根跑会校验到错误的 dev 库）。
+const p = path.join(process.env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'app.sqlite');
 if (!fs.existsSync(p)) {
   // fresh-clone：按运行期方式初始化（connect→migrate→seed），再校验
   const { sqliteStore } = await import('../server/store/sqlite.js');

@@ -49,6 +49,9 @@ export function tierOf(fact, now = Date.now()) {
     // taboo：只放主题名常驻（内容不注入）；无 theme 的 taboo 不常驻
     return fact.theme ? 'resident' : 'index';
   }
+  // 置顶记忆（pinned）恒常驻：用户明确标记“重要、跨月不淘汰”，等价 3.0 pinned 注入 / xagent importance≥4 树干。
+  // 红线仍在上方：denied/inferred/other 不受 pinned 影响。
+  if (fact.pinned === true) return 'resident';
   if (!isLongLived(fact, now)) return 'index';
   // 遗忘衰减（Claude 审阅 B4：此前注释写了 decayScore ≥ 0.5，代码未执行）：
   // 衰减过弱的弱记忆降级进索引，不再每轮常驻。taboo 恒 1、无衰减系数者恒 1（见 memoryDecay）。
@@ -66,6 +69,7 @@ export function tierOf(fact, now = Date.now()) {
 const SAFETY_RE = /过敏|忌口|不能吃|不能喝|不吃|不喝|吃素|素食|清真|哮喘|糖尿病|高血压|心脏病|怀孕|孕期|哺乳|乳糖不耐|癫痫|用药|药物/;
 const FAMILY_RE = /老婆|老公|妻子|丈夫|女朋友|男朋友|孩子|儿子|女儿|父母|爸爸|妈妈|我爸|我妈/;
 export function residentPriority(fact) {
+  if (fact && fact.pinned === true) return 4; // 置顶最优先，占常驻最前排
   const t = String((fact && fact.text) || '');
   if ((fact && fact.type) === 'taboo' || SAFETY_RE.test(t)) return 3;
   if (Object.keys(slotValues(t)).length || FAMILY_RE.test(t)) return 2;

@@ -30,7 +30,15 @@ function acquireLock(lockPath) {
     const cleanupPath = lockPath + '.reclaim';
     const cleanup = publishLock(cleanupPath);
     try {
-      if (isStaleLock(lockPath)) fs.unlinkSync(lockPath);
+      // TOCTOU 收口：判 stale 前先取锁的内容+inode，只有复查仍一致才 unlink——
+      // 旧持有者在此期间释放并发布新锁（新链接 = 新 inode）时不会被误删。
+      const before = fs.readFileSync(lockPath, 'utf8');
+      const ino = fs.statSync(lockPath).ino;
+      if (isStaleLock(lockPath)
+        && fs.readFileSync(lockPath, 'utf8') === before
+        && fs.statSync(lockPath).ino === ino) {
+        fs.unlinkSync(lockPath);
+      }
       return publishLock(lockPath);
     } finally {
       releaseLock(cleanup, cleanupPath);

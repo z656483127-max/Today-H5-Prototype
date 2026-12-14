@@ -103,7 +103,7 @@ test('E-01 超大请求体（content-length 声明超限）→ 413 统一信封'
   assert.equal(res.status, 413);
   const data = await res.json();
   assert.equal(data.object, 'error');
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
 });
 
@@ -113,7 +113,7 @@ test('E-01 无 content-length 流式体超限 → 413 且读取停在 1 MiB 附�
     assert.equal(res.status, 413);
     const data = await res.json();
     assert.equal(data.object, 'error');
-    assert.equal(data.code, 'demo.invalid_input');
+    assert.equal(data.code, 'demo.payload_too_large');
     assert.match(data.message, /请求体过大/);
     // 旧实现 clone().text()/json() 会把 64 块全读完（16 MiB）；上限生效时应在 ~1.25 MiB 处截停。
     assert.ok(state.pulledChunks < 16, '流式读取应在 1 MiB 上限处截停，实际拉取 ' + state.pulledChunks + '/64 块');

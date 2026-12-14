@@ -65,6 +65,7 @@ export function archiveRowOf(fact, now = Date.now()) {
 export function shouldArchive(fact, now = Date.now(), active = () => true) {
   if (!fact || typeof fact !== 'object') return false;
   if (certaintyOfFact(fact) === 'denied') return false; // 否定依据必须保留（更正流程依赖）
+  if (fact.pinned === true) return false; // 置顶记忆永不归档（用户明确标记重要）
   if (!active(fact)) return false; // 已过期/已归档者不动
   return isConfidenceDecayed(fact, now);
 }

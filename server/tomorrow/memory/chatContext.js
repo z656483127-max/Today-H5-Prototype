@@ -9,6 +9,11 @@ const estimatedToolTokens = (tools) => tools?.length ? estimateTextTokens(JSON.s
 const withSystem = (persona, memory, tail) => [persona, memory, tail].filter(Boolean).join('\n\n');
 const fit = (system, history, limit) => fitInputBudget({ messages: [{ role:'system', content:system }, ...history], inputBudget:limit, tokensOf: estimateTextTokens });
 
+// P0-2 水位显示（对齐 3.0 a_server.py:103 water_level 显示口径）：fit 完成后记录最近一次上下文水位，
+// 供 health detail / 前端 chip 只读（纯内存，不落盘、不开库）。
+let lastWater = null;
+export function readLastContextWater() { return lastWater; }
+
 // P6 强制截断：下游（lib/llm 请求体）读到的 messages 每条 content 必须 escapedBytesOf ≤ 1MiB。
 // 预算裁剪（fitInputBudget）只按 token 取舍，不保证单条 ≤1MiB；拼装后的 system 整体在此兜底截断。
 function truncateMessages(messages) {
@@ -53,6 +58,15 @@ export function fitChatContext({ persona, history, memory, tools, tail = '' }) {
   const omittedMessages = history.length + 1 - attempt.trimmed.length;
   reason ??= omittedMessages ? 'context_budget' : null;
   const truncated = truncateMessages(attempt.trimmed);
+  const waterTokens = attempt.estimatedTokens + estimatedToolTokens(tools);
+  const waterPct = Math.min(100, Math.round((waterTokens / Math.max(1, inputBudget)) * 100));
+  lastWater = {
+    tokens: waterTokens,
+    limit: inputBudget,
+    pct: waterPct,
+    level: waterPct >= 95 ? 'danger' : waterPct >= 85 ? 'warn' : 'safe',
+    at: Date.now(),
+  };
   return {
     ok: true,
     messages: truncated.messages,

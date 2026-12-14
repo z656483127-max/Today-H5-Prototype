@@ -53,6 +53,8 @@ export function candidateLabels(actor, input) {
     ...(typeof c.topic === 'string' && c.topic ? { topic: c.topic } : {}),
     ...(c.type === 'goal' || c.goal === true ? { goal: true } : {}),
     ...(c.type === 'goal' && typeof c.goalReason === 'string' && c.goalReason ? { goalReason: c.goalReason } : {}),
+    ...(c.timeContext ? { timeContext: c.timeContext } : {}),
+    ...(c.timeUnconfirmed ? { timeUnconfirmed: true } : {}),
   };
 }
 

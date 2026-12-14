@@ -44,21 +44,30 @@ function loadState(filePath) {
 
 function tx(filePath, fn) {
   const lock = filePath + '.lock';
-  let fd = null;
-  try {
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fd = fs.openSync(lock, 'wx');
-    try { fs.writeSync(fd, String(process.pid)); } catch (_) {}
-    const cur = loadState(filePath);
-    if (!cur.ok) return { ok: false, error: cur.error };
-    const r = fn(cur.state);
-    if (!r.ok) return r;
-    const w = persistStateAtomic(filePath, cur.state);
-    return w.ok ? r : { ok: false, error: w.message };
-  } catch (e) {
-    return { ok: false, error: e && e.code === 'EEXIST' ? 'usage busy' : String((e && e.message) || e) };
-  } finally {
-    if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lock); } catch (_) {} }
+  // 并发记账（chat/search/asr/tts/fetch 同刻到达）会撞 wx 独占锁；原来的行为是直接丢账。
+  // 改为短促重试，最后仍失败时保留 'usage busy' 错误码，由 recordUsage 记入 parity 台账（可观测、可查数）。
+  const RETRIES = 5, BACKOFF_MS = 20;
+  for (let attempt = 0; ; attempt++) {
+    let fd = null;
+    try {
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fd = fs.openSync(lock, 'wx');
+      try { fs.writeSync(fd, String(process.pid)); } catch (_) {}
+      const cur = loadState(filePath);
+      if (!cur.ok) return { ok: false, error: cur.error };
+      const r = fn(cur.state);
+      if (!r.ok) return r;
+      const w = persistStateAtomic(filePath, cur.state);
+      return w.ok ? r : { ok: false, error: w.message };
+    } catch (e) {
+      if (e && e.code === 'EEXIST' && attempt < RETRIES) {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, BACKOFF_MS);
+        continue;
+      }
+      return { ok: false, error: e && e.code === 'EEXIST' ? 'usage busy' : String((e && e.message) || e) };
+    } finally {
+      if (fd !== null) { try { fs.closeSync(fd); } catch (_) {} try { fs.unlinkSync(lock); } catch (_) {} }
+    }
   }
 }
 
@@ -192,6 +201,10 @@ export function recordUsage({ actor, kind, model = '', inputTokens = 0, outputTo
     if (p.events.length > USAGE_KEEP) p.events = p.events.slice(-USAGE_KEEP);
     return { ok: true, cost };
   });
+  // G 观测（2026-12-13）：真丢了账必须可查，不能再静默。parity 台账在 /api/health?detail=1 的 storeParity 可读。
+  if (!r.ok && r.error === 'usage busy') {
+    try { noteMismatch('usage', 'record', 'busy:' + String(actor).slice(0, 40)); } catch (_) { /* 台账失败不放大主流程错误 */ }
+  }
   if (mode === 'dual' && r.ok) {
     try { sqlAppend(env, actor, event); noteWrite('usage'); } catch (e) { noteMismatch('usage', 'record', 'sqlite 抛错：' + (e && e.message)); }
   }

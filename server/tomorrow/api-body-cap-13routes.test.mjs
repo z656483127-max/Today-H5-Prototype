@@ -129,7 +129,7 @@ const ROUTES = [
   { name: 'widgets/[widgetId]/feedback POST', method: 'POST', legacy: true, call: (req) => postWidgetFeedback(req, { params: { widgetId: 'w-none' } }), limit: DEFAULT_LIMIT },
 ];
 
-test('13 路由超大请求体（content-length 声明超限）→ 413 + demo.invalid_input 信封', async () => {
+test('13 路由超大请求体（content-length 声明超限）→ 413 + demo.payload_too_large 信封', async () => {
   const { cookie } = await adminFixture();
   for (const r of ROUTES) {
     const big = JSON.stringify({ pad: 'x'.repeat(r.limit + 4096) });
@@ -143,7 +143,7 @@ test('13 路由超大请求体（content-length 声明超限）→ 413 + demo.in
     assert.equal(res.status, 413, r.name + ' 应 413');
     const data = await res.json();
     assert.equal(data.object, 'error', r.name);
-    assert.equal(data.code, 'demo.invalid_input', r.name);
+    assert.equal(data.code, 'demo.payload_too_large', r.name);
     assert.match(data.message, /请求体过大/, r.name);
   }
 });
@@ -152,7 +152,7 @@ test('流式体（无 content-length）超限截停 → 413（widgets feedback�
   const res = await inDemoMode(() => postWidgetFeedback(chunkedRequest('/api/today-pages/v2/widgets/w-none/feedback'), { params: { widgetId: 'w-none' } }));
   assert.equal(res.status, 413);
   const data = await res.json();
-  assert.equal(data.code, 'demo.invalid_input');
+  assert.equal(data.code, 'demo.payload_too_large');
   assert.match(data.message, /请求体过大/);
 });
 
