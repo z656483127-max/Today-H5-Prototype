@@ -250,3 +250,32 @@ test('③ 聊天确定性执行：禁忌 → memory.updated 带 turnId/conversat
   assert.equal(mu.data.via, 'explicit');
   assert.equal(mu.data.items[0].type, 'taboo');
 });
+
+test('③ 聊天确定性执行：生成产物 → 回执带真实下载卡，不得被误判为「没生成成功」追加更正', async () => {
+  const events = [];
+  const emit = (ev, data) => events.push({ ev, data });
+  const hash = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcdef';
+  const marker = '\n\n【文件】客户提案.docx｜/api/generate/v1/artifacts/' + hash;
+  const toolContext = {
+    runWorkAction: async () => ({
+      ok: true, kind: 'artifact',
+      artifact: { kind: 'document', filename: '客户提案.docx', hash, downloadUrl: '/api/generate/v1/artifacts/' + hash },
+      events: [{ event: 'artifact.created', data: { hash } }],
+      receiptText: '已生成「客户提案」：客户提案.docx（有 1 处待补充，已在产物里标出；可下载/打开查看）。' + marker,
+    }),
+  };
+  const reply = replyMod.prepareReply({
+    history: [{ role: 'user', content: '给客户提案生成一份提案文档' }],
+    noTools: true, toolContext,
+  });
+  assert.equal(reply.workAction.kind, 'artifact');
+  const out = await replyMod.generateReply({ actor: OTHER, reply, signal: new AbortController().signal, emit });
+  assert.equal(out.ok, true);
+  assert.equal(out.work.ok, true);
+  assert.match(out.text, /已生成「客户提案」/);
+  assert.ok(out.text.includes('【文件】客户提案.docx｜/api/generate/v1/artifacts/' + hash), '回执保留真实下载卡');
+  assert.ok(!out.text.includes('这次其实没生成成功'), '真生成成功时不得追加「没生成成功」更正');
+  assert.ok(!out.text.includes('链接打不开'), '不得误报链接打不开');
+  assert.ok(events.some((e) => e.ev === 'artifact.created'), 'artifact.created 事件照发');
+  assert.equal((out.text.match(/【文件】客户提案\.docx/g) || []).length, 1, '下载卡不重复补');
+});

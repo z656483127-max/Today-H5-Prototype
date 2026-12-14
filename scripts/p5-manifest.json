@@ -1138,12 +1138,12 @@
     "server/tomorrow/voiceNotes.test.mjs": "81b9dee599aca6d944e59c6743aeaeacf9c03b9e72ed89a90f96bf0c4c55ac93",
     "server/tomorrow/wire-audit.test.mjs": "116f25225e7e039e6abe97f443e3016c7079fa9e82cb2a8d1286841e20b153be",
     "server/tomorrow/work-generation.test.mjs": "c11fec9cb89988cd98d8574e35b270030b17e50093707e83265b77fe6e2edad0",
-    "server/tomorrow/work-routing.test.mjs": "147364196dfe4f98f7e9338bf980e9fb27fe16b7089b7895d1747ceec8e0811c",
+    "server/tomorrow/work-routing.test.mjs": "d02a1cf9b1f3530702ed2dab1da837ba4a4623b494590bf32268be4740057b6e",
     "server/tomorrow/worker-heartbeat.test.mjs": "0b4545ee0fbf65a52af4d12f58d7a0e7bdb17b3f5e46767af536488d58f1ac0e",
     "server/tomorrow/write-limit.test.mjs": "6514e8177d326044464a9e4c20c5e4768051f1abb7cdcc8eb92cb464cb6e2e5a",
     "server/tomorrow/x9Store.test.mjs": "0808d59b2477482f0216180c07a0a24a6813ca005aadf6d2be91b87c84968771"
   },
-  "cases": 4549,
+  "cases": 4550,
   "allowedSkipFiles": [
     "server/tomorrow/dataPermissions.test.mjs",
     "scripts/ops/privacy-p0.test.mjs",

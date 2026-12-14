@@ -1146,6 +1146,14 @@ export async function generateReply({ actor, reply, signal, dispatch, emit, onUs
     }
     if (signal.aborted) return { cancelled: true };
     const ok = !!(worked && worked.ok);
+    /* 2026-12-14（DSH 验收修复）：确定性生成（artifact）也要把真实产物登记进 artifactsMade——
+       否则收尾 artifactClaimCorrection 会把回执里的真下载卡当成「假链接/没生成成功」并追加更正。 */
+    if (ok && worked && worked.artifact && worked.artifact.hash) {
+      const art = worked.artifact;
+      const isPage = art.kind === 'visual';
+      const url = isPage ? (art.previewUrl || art.downloadUrl) : art.downloadUrl;
+      if (typeof url === 'string' && url) artifactsMade.push({ kind: isPage ? 'page' : 'document', filename: art.filename, url });
+    }
     for (const ev of (worked && worked.events) || []) {
       try {
         if (ev.event === 'reminder.created') {
