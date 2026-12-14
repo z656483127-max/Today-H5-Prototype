@@ -1,15 +1,14 @@
-// Offline, JSON-authoritative copies only. All SQL changes and dual probes
-// share one transaction. Probe writes to JSON use disposable snapshots.
+// Stopped JSON-authoritative copies only. Child processes commit to both real
+// stores. Restore the aligned state on success or the pre-repair state on error.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { fork } from "node:child_process";
 import { DatabaseSync, backup } from 'node:sqlite';
 import { isDeepStrictEqual as equal } from 'node:util';
-import { createMessageStore, readMessageSnapshot } from '../server/tomorrow/messageStore.js';
-import { recordUsage, readUsageState } from '../server/tomorrow/usageLedger.js';
-import { withRepairTransaction } from '../server/tomorrow/storage/tomorrowDb.js';
-import { parityStats } from '../server/tomorrow/storage/parity.js';
+import { readMessageSnapshot } from '../server/tomorrow/messageStore.js';
+import { readUsageState } from '../server/tomorrow/usageLedger.js';
+import { inTx, scopedMirror } from '../server/tomorrow/storage/tomorrowDb.js';
 
 function requireCopy(dir) {
   const production = /(?:^|[\\/])todaycap[\\/]view-data(?:[\\/]|$)/i;
@@ -29,7 +28,7 @@ function requireCopy(dir) {
   };
   const messages = resolve(process.env.TOMORROW_MESSAGES_PATH,'messages.json');
   const usage = resolve(process.env.TOMORROW_USAGE_PATH,'usage.json');
-  const dbPath = resolve(process.env.TOMORROW_SQLITE_PATH,'tomorrow.sqlite');
+  const dbPath = resolve(scopedMirror(process.env.TOMORROW_SQLITE_PATH,root),'tomorrow.sqlite');
   // An operator's CLI may not inherit the service environment. Never silently
   // certify the default DB when a second mirror exists in the same copy.
   if (!process.env.TOMORROW_SQLITE_PATH) {
@@ -104,69 +103,87 @@ function rewrite(db, data, diff) {
   }
 }
 
-function probe(db, paths, data) {
-  const { root, messages, usage, dbPath } = paths;
-  const scratch = fs.mkdtempSync(path.join(root,'probe-'));
-  try {
-    const filePath = path.join(scratch,'messages.json');
-    const usagePath = path.join(scratch,'usage.json');
-    fs.copyFileSync(messages,filePath);
-    fs.copyFileSync(usage,usagePath);
-    const env = {TOMORROW_USAGE_PATH:usagePath,TOMORROW_STORE_USAGE:'dual',TOMORROW_SQLITE_PATH:dbPath};
-    const store = createMessageStore({mode:'dual',filePath,dbPath});
-    const targets = [...new Set([...data.rows,...data.events].map(row => row[0]))];
-    const first = Object.fromEntries(['messages','usage'].map(key=>[key,parityStats(key)]));
-    db.exec('SAVEPOINT parity_probe');
-    for (let i=0;i<20;i++) {
-      const actor = targets[i % targets.length];
-      const conversationId = data.rows.find(row=>row[0]===actor)?.[1] || 'main';
-      const result = store.append({actor,conversationId,id:randomUUID(),role:'user',text:'offline parity probe'});
-      if (!result.ok || !recordUsage({actor,kind:'chat',env}).ok) throw Error('Probe write failed');
-      store.userEpisodes({actor});
-      if (!readUsageState(env,{actor}).ok) throw Error('Probe read failed');
-    }
-    const stats = {};
-    for (const key of Object.keys(first)) {
-      const current = parityStats(key);
-      const delta = field => current[field]-first[key][field];
-      stats[key] = {reads:delta('reads'),writes:delta('writes'),mismatches:delta('mismatches')};
-      if (stats[key].reads!==20 || stats[key].writes!==20 || stats[key].mismatches) throw Error('Probe failed: '+key);
-    }
-    db.exec('ROLLBACK TO parity_probe; RELEASE parity_probe');
-    return stats;
-  } finally { fs.rmSync(scratch,{recursive:true,force:true}); }
+function runtime(paths, targets, rounds) {
+  return new Promise((resolve,reject)=>{
+    const env = {...process.env,STORE_DATA_DIR:paths.root,TOMORROW_STORE_MESSAGES:'dual',TOMORROW_STORE_USAGE:'dual'};
+    const child=fork(new URL('./parity-runtime.mjs',import.meta.url),[],{env,timeout:120000});
+    let report;
+    child.on('message',value=>{report=value;});
+    child.once('error',reject);
+    child.once('close',code=>{
+      if (code!==0 || report?.rounds!==rounds) reject(Error('Probe failed: messages or usage'));
+      else resolve(report);
+    });
+    child.send({targets,rounds,expected:paths.dbPath});
+  });
+}
+
+// Preserve exact usage ids and AUTOINCREMENT even after retention trims events.
+function capture(db,name) {
+  db.exec(`CREATE TEMP TABLE ${name}_messages AS SELECT * FROM tm_messages;
+    CREATE TEMP TABLE ${name}_usage AS SELECT * FROM tm_usage;
+    CREATE TEMP TABLE ${name}_seq AS SELECT * FROM sqlite_sequence WHERE name='tm_usage'`);
+}
+
+function restore(db,name,files,dest) {
+  inTx(db,()=>{
+    db.exec(`DELETE FROM tm_messages; INSERT INTO tm_messages SELECT * FROM ${name}_messages;
+      DELETE FROM tm_usage; INSERT INTO tm_usage SELECT * FROM ${name}_usage;
+      DELETE FROM sqlite_sequence WHERE name='tm_usage';
+      INSERT INTO sqlite_sequence SELECT * FROM ${name}_seq`);
+    for(const file of files) fs.copyFileSync(path.join(dest,path.basename(file)),file);
+  });
 }
 
 export async function repairParity(dir, apply) {
-  const paths = requireCopy(dir);
-  const {root,messages,usage,dbPath} = paths;
-  const locks = [];
-  const db = new DatabaseSync(dbPath,{readOnly:!apply});
+  const paths=requireCopy(dir);
+  const {root,messages,usage,dbPath}=paths;
+  const files=[messages,usage];
+  const db=new DatabaseSync(dbPath,{readOnly:!apply});
+  const lock=path.join(root,'.parity-repair.lock');
+  let locked=false;
   try {
-    if (apply) for (const file of [messages,usage]) {
-      const lock = file+'.lock';
+    if(apply){
       fs.writeFileSync(lock,String(process.pid),{flag:'wx'});
-      locks.push(lock);
+      locked=true;
+      if(files.some(file=>fs.existsSync(file+'.lock'))) throw Error('Store busy');
     }
-    const data = source(messages,usage);
-    const before = inspect(db,data);
+    const data=source(messages,usage);
+    const before=inspect(db,data);
     console.log(JSON.stringify({dbPath,before,rows:data.rows.length,events:data.events.length}));
-    if (!apply) return;
-    const dest = fs.mkdtempSync(path.join(root,'before-parity-'));
+    if(!apply) return;
+    const dest=fs.mkdtempSync(path.join(root,'before-parity-'));
     console.log('backup',dest);
-    for (const file of [messages,usage]) fs.copyFileSync(file,path.join(dest,path.basename(file)));
+    for(const file of files) fs.copyFileSync(file,path.join(dest,path.basename(file)));
     await backup(db,path.join(dest,path.basename(dbPath)));
-    const result = withRepairTransaction(dbPath,db,()=>{
-      if (!equal(inspect(db,data),before)) throw Error('Mirror changed during backup');
+    inTx(db,()=>{
+      if(!equal(inspect(db,data),before)) throw Error('Mirror changed during backup');
+      capture(db,'original');
       rewrite(db,data,before);
-      const stats = probe(db,paths,data);
-      const after = inspect(db,data);
-      if (after.messages || after.usage || !equal(data,source(messages,usage))) throw Error('Final comparison failed');
-      return {after,rounds:20,storeParity:stats};
+      capture(db,'aligned');
     });
-    console.log(JSON.stringify(result));
+    try {
+      const actors=new Map(data.events.map(([a])=>[a,'main']));
+      for(const [a,c] of data.rows) if(!actors.has(a)||c==='main') actors.set(a,c);
+      const reports=[];
+      for(const count of [20,4]){
+        const report=await runtime(paths,[...actors],count);
+        const current=source(messages,usage);
+        const diff=inspect(db,current);
+        if(diff.messages || diff.usage || current.rows.length!==data.rows.length+count+(reports.length?20:0))
+          throw Error('Persisted runtime mismatch');
+        reports.push(report);
+      }
+      restore(db,'aligned',files,dest);
+      const after=inspect(db,data);
+      if(after.messages || after.usage || !equal(data,source(messages,usage))) throw Error('Final comparison failed');
+      console.log(JSON.stringify({after,...reports[0],restart:reports[1]}));
+    } catch(error) {
+      restore(db,'original',files,dest);
+      throw error;
+    }
   } finally {
     db.close();
-    for (const lock of locks) fs.unlinkSync(lock);
+    if(locked) fs.unlinkSync(lock);
   }
 }

@@ -10,8 +10,17 @@ let DatabaseSync = null;
 try { DatabaseSync = process.getBuiltinModule('node:sqlite').DatabaseSync; } catch { DatabaseSync = null; }
 export function tomorrowDbAvailable() { return !!DatabaseSync; }
 
+// Deployment switches can inject the production default after STORE_DATA_DIR
+// is changed. Resolve before looking in the shared pool, including explicit callers.
+export function scopedMirror(file, root = process.env.STORE_DATA_DIR) {
+  if (!root || !file || !/(?:^|[\\/])todaycap[\\/]view-data[\\/]tomorrow\.sqlite$/i.test(file)) return file;
+  const local = path.join(root, 'tomorrow.sqlite');
+  if (!path.relative(local, file)) return file;
+  return local;
+}
+
 export function tomorrowDbPath(env = process.env) {
-  return env.TOMORROW_SQLITE_PATH || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tomorrow.sqlite');
+  return scopedMirror(env.TOMORROW_SQLITE_PATH, env.STORE_DATA_DIR) || path.join(env.STORE_DATA_DIR || path.join(process.cwd(), 'data'), 'tomorrow.sqlite');
 }
 
 const SCHEMA = [
@@ -71,7 +80,7 @@ function pool() { return (globalThis[KEY] ||= new Map()); }
 /** 按路径开库（同进程同路径复用一个连接）；不可用时抛错，调用方决定回退 */
 export function openTomorrowDb(file = tomorrowDbPath()) {
   if (!DatabaseSync) throw new Error('node:sqlite unavailable');
-  const abs = path.resolve(file);
+  const abs = path.resolve(scopedMirror(file));
   const cached = pool().get(abs);
   if (cached) return cached;
   fs.mkdirSync(path.dirname(abs), { recursive: true });
@@ -92,29 +101,7 @@ export function openTomorrowDb(file = tomorrowDbPath()) {
 }
 
 /** 事务：fn 抛错就回滚 */
-// Offline repair only. Route the normal store clients through the already
-// locked connection, without running schema migrations or opening another DB.
-const repairConnections = new WeakSet();
-export function withRepairTransaction(file, db, fn) {
-  const key = path.resolve(file);
-  if (pool().has(key)) throw Error('Database already open');
-  return inTx(db, () => {
-    pool().set(key, db);
-    repairConnections.add(db);
-    try { return fn(); }
-    finally { repairConnections.delete(db); pool().delete(key); }
-  });
-}
-
 export function inTx(db, fn) {
-  if (repairConnections.has(db)) {
-    db.exec('SAVEPOINT mirror_operation');
-    try { const result = fn(); db.exec('RELEASE mirror_operation'); return result; }
-    catch (error) {
-      db.exec('ROLLBACK TO mirror_operation; RELEASE mirror_operation');
-      throw error;
-    }
-  }
   db.exec('BEGIN IMMEDIATE');
   try { const out = fn(); db.exec('COMMIT'); return out; }
   catch (e) { try { db.exec('ROLLBACK'); } catch { /* already */ } throw e; }
@@ -122,7 +109,7 @@ export function inTx(db, fn) {
 
 /** 测试用：关掉并忘记某个路径的连接 */
 export function closeTomorrowDb(file) {
-  const abs = path.resolve(file);
+  const abs = path.resolve(scopedMirror(file));
   const db = pool().get(abs);
   if (db) { try { db.close(); } catch { /* ignore */ } pool().delete(abs); }
 }

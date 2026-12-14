@@ -123,7 +123,11 @@ test('副本修复：自定义路径、跨账号、墓碑与私密序号、删�
   const first=run();
   assert.equal(first.status,0,first.stderr);
   const result=JSON.parse(first.stdout.trim().split('\n').at(-1));
-  for(const key of ['messages','usage']) assert.deepEqual(result.storeParity[key],{reads:20,writes:20,mismatches:0});
+  for(const {storeParity,rounds} of [result,result.restart]) {
+    for(const key of ['messages','usage']) assert.deepEqual(storeParity[key],{reads:key==='messages'?2*rounds:rounds,writes:rounds,mismatches:0,last:null});
+  }
+  assert.equal(result.rounds,20);
+  assert.equal(result.restart.rounds,4);
   const db=openTomorrowDb(mirror);
   const rows=db.prepare("SELECT seq,body FROM tm_messages WHERE actor='test-owner' ORDER BY seq").all();
   assert.deepEqual(rows.map(r=>[r.seq,JSON.parse(r.body)]),items.map((item,i)=>[i+1,item]));
@@ -148,4 +152,20 @@ test('副本修复：注入探针写入失败，两域一起回滚，拒绝生�
   assert.match(failed.stderr,/Probe failed: messages/);
   assert.deepEqual(db.prepare('SELECT conversation_id FROM tm_messages').all().map(r=>r.conversation_id),['deleted']);
   assert.deepEqual(db.prepare('SELECT actor FROM tm_usage').all().map(r=>r.actor),['deleted']);
+});
+
+test('部署默认库路径不能把隔离实例的双写引到副本外，重启后仍使用副本', t=>{
+  const {dir,mirror}=repairFixture(t);
+  const local=path.join(dir,'tomorrow.sqlite');
+  fs.renameSync(mirror,local);
+  const inherited=path.join(dir,'todaycap','view-data','tomorrow.sqlite');
+  const result=spawnSync(process.execPath,[
+    fileURLToPath(new URL('../../scripts/repair-owner-stores.mjs',import.meta.url)),'parity',dir,'--apply'
+  ],{encoding:'utf8',env:{...process.env,STORE_DATA_DIR:dir,TOMORROW_SQLITE_PATH:inherited,
+    TOMORROW_MESSAGES_PATH:path.join(dir,'messages.json'),TOMORROW_USAGE_PATH:path.join(dir,'usage.json')}});
+  assert.equal(result.status,0,result.stderr);
+  assert.equal(fs.existsSync(inherited),false);
+  const report=JSON.parse(result.stdout.trim().split('\n').at(-1));
+  assert.equal(report.restart.storeParity.messages.mismatches,0);
+  assert.equal(report.restart.storeParity.usage.mismatches,0);
 });
