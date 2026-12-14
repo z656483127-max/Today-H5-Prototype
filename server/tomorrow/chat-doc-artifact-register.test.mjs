@@ -684,7 +684,8 @@ test('⑥ 任务面板 POST /artifacts 与规则 artifact 分支回归；同 doc
 
   // 规则 artifact 分支（周报 → workPipeline）：仍走原 auto requestKey 登记 1 条，不被聊天 helper 二次登记
   const beforeRule = allEntries().length;
-  const rule = await chat('给任务带豆包去洗澡做一份周报', {
+  // R7 P1-A：常见关键词默认走模型；规则 artifact 分支只由显式模板/脚手架触发（此处显式「用周报模板」）。
+  const rule = await chat('用周报模板给任务带豆包去洗澡做一份周报', {
     conversationId: 'conv-r3-a', turnId: 'r3-turn-rule-1',
     handler: () => finalText('不应调用模型'),
   });

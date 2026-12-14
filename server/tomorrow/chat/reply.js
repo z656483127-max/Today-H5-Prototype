@@ -15,7 +15,7 @@ import { chatBudget, estimateTextTokens, fitInputBudget } from '../../ports/cont
 export const historyCharCap = () => Math.floor(chatBudget().inputBudget / 0.6);
 import { P6_MAX_BYTES, truncateMiddle } from '../textTruncate.js';
 import { recordRetrievalEvents, recordGraphHopEvents } from '../events/ingest.js';
-import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec } from '../intentRouter.js';
+import { routeIntentStamped, routeHandoffRequest, ROUTE_HANDOFF_LIMIT, doneStatement, changeStatement, workArtifactSpec, materialIntentOf } from '../intentRouter.js';
 import { parseFollowupReply } from '../workTime.js';
 import { getPendingFollowup, clearPendingFollowup } from '../workFollowupStore.js';
 import { autoLookupPlan } from './lookupDispatch.js';
@@ -200,7 +200,9 @@ export function taskRuleEnabled(env = process.env) { return env.TOMORROW_CHAT_TA
 // 只有「显式待办/任务」句式走确定性建任务（与 intent=task/ak7-task-explicit 同时满足才生效）；
 // 复合/条件请求（查天气→如果下雨就提醒我…）仍交模型工具链：它们可能不该建、或要先查再决定，
 // 不抢跑（既有 T1/T5 多步天气→建提醒链保持原样）。只写「提醒我」而无待办/任务/记一下 的也不在此列。
-const TASK_RULE_MARKER = /(?:记|加|建|列|做|整|新建|创建)(?:一件|一条|一个|个|份)?(?:待办|任务)|记一下|记一笔|记下来|记下|别忘了|别忘/u;
+// R7 P1-A（V2 红队 before 探针）：`给这件事列个待办计划` 是“要一份待办计划/材料”，不是建一条任务（无对象）——
+// 标记后若紧跟 计划/清单/列表/安排/规划/方案/模板 → 不算显式建任务，回 chat/默认模型材料（与 composer 判 chat 同源）。
+const TASK_RULE_MARKER = /(?:记|加|建|列|做|整|新建|创建)(?:一件|一条|一个|个|份)?(?:待办|任务)(?!(?:计划|清单|列表|安排|规划|方案|模板))|记一下|记一笔|记下来|记下|别忘了|别忘/u;
 const TASK_RULE_COMPOUND = /如果|要是|假如|的话|查一下|查查|查天气|帮我查|搜索|搜一下|看看|先.{0,12}再|等.{0,12}再|再提醒|然后/u;
 export function deterministicTaskEligible(text) {
   const s = String(text || '').trim();
@@ -700,9 +702,22 @@ function loopDegradeText(notes, messages) {
   return '';
 }
 
+// R7 P1-A（A3 活材料）：默认模型路径的成文规则——模板降级为可选，模型按目的/受众/数据量现写；
+// 只用真实来源，数字/日期/承诺不编；同一事实只写一次；缺口集中 ≤3；没数据就短材料。
+const MATERIAL_GUIDE_BODY = [
+  '【活材料·为这件事现写（不是套固定模板）】先想清楚给谁看、要解决什么、手上真有多少数据，再决定形态与结构：',
+  '· 数据少先写短材料（≤1 页 / ≤3 节）；数据足再展开。可以删节、合节、改节名、加节，不套满固定章节：没卡点就不硬列「卡点」，没报价/案例/交付就不硬造。',
+  '· 只用下面「材料真实来源」+ 他本轮原话里的事实：数字/金额/日期/人名/承诺/案例必须能在来源里找到；来源没有的就不写、不编。可以基于来源做归纳、建议、下一步、取舍，但把建议和事实分开说。',
+  '· 同一事实只写一次（放在最相关的节）；不要把同一来源句铺到好几节，不要复读。与这件事无关的来源不要用（例如给带豆包洗澡的周报不要写「周五交方案」「我叫周远」）。',
+  '· 缺的信息如果会影响交付：集中写在最后 1 节「需要你确认」，最多 3 条具体问题；不要半篇「待补充」，不要空节，不要用「待补充：…」占位凑数。',
+  '· 标题带上这件事/对象的名字（任务名或主题词，如「带豆包去洗澡 · 照护安排」），不要只写「周报」「材料」这种空标题；正文按内容自然分节。',
+].join('\n');
+const MATERIAL_UPDATE_GUIDE = '【活材料·更新/换一版】如果他已经有同一主题的材料（见下方「已有材料/文档」），且这轮是「更新/加最新进展/压缩成一页/换成给老板看的/语气再正式点/换种形态」：优先在旧版基础上改——generate_document 传同一个 docId 生成新版本（标题保持一致）；换形态（文档↔可视化页）就重新生成对应产物；不要因为“今天生成过”拒绝或原样重复旧内容。';
+
 function judgmentGuidance(history, taskTurns, memory, intent = null) {
   const turns = history.filter(message => message.role === 'user');
   const text = turns.at(-1)?.content ?? '';
+  const material = materialIntentOf(typeof text === 'string' ? text : '', intent);
 
   const voice = screenVoice({text}).voices[0]?.voice;
   const blocker = /应付不过来|顾不过来|事太多/u.test(text) ? 'overloaded' :
@@ -769,7 +784,7 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
   /* 六缺件结构化提问（对齐 today 问卷式选择卡）：screenGaps 扫六字段 → buildGapAsks 出「问题+选项」，
      前端渲染选项卡。与 trackTaskGaps 并存：结构化优先、文本降级。显式任务指令不问。 */
   let asks = [];
-  if (!taskRouted) {
+  if (!taskRouted && !(material && material.material)) {
     try {
       const g = screenGaps({ text, context: (taskTurns || []).join('\n') });
       if (g.ok && g.triggered && Array.isArray(g.gaps) && g.gaps.length) {
@@ -779,17 +794,27 @@ function judgmentGuidance(history, taskTurns, memory, intent = null) {
     } catch (_) { asks = []; }
   }
   const askQuestions = asks.map((a) => String(a.question || '')).filter(Boolean);
-  let questions = taskRouted ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
+  let questions = (taskRouted || (material && material.material && !material.explicitTemplate)) ? [] : [...new Set([...askQuestions, ...gaps.questions])].slice(0, 3);
   if (taskRouted) {
     parts.push('【意图路由·任务】规则判定这轮要建任务/提醒：直接调用 task_create 建（title 用他说的事，dueAt 能推断就填），建完一句话回执。不要先反问澄清，不要拟方案。' +
       '建成功后回执只说「已经建好，在任务页能看到」；绝不说「聊天里没法建」「我收成草案了，你点确认」「得你去任务页建」——任务已经真实落库，不需要二次确认。');
   }
   /* A-K7 规则意图路由（document/memory 分支）与歧义反问：判定结果可解释（intent.route 事件），
      歧义时直接走规则反问，绝不硬把任务/记忆/文档服务塞给模型乱执行。 */
-  if (intent?.intent === 'document') {
-    const fmt = intent.formatHint || 'docx';
-    if (fmt === 'page') parts.push('【意图路由·可视化页】规则判定这轮要一张可视化网页：必须调用 generate_visual_page 生成（内容从这句话、上下文和记忆里组织，素材没有的格子写「没提」，不编），看到工具结果再一句话说明；不要只口头描述，也不要贴代码或链接。');
-    else parts.push('【意图路由·文档】规则判定这轮要产出文档（格式倾向：' + fmt + '）。必须调用 generate_document 工具直接生成文件交付：标题取他说的事，正文从这句话、上下文和记忆里组织。不要只口头回答、不要反问“要不要生成”，也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个）。');
+  if (material && material.material) {
+    /* R7 P1-A 活材料：默认模型 + 真实来源（不再被固定模板截胡）。显式要模板脚手架的（explicitTemplate）仍走规则管线，
+       这里只给模型路径的成文规则；可视化/文档两种格式由 material.format 决定（generate_document / generate_visual_page）。 */
+    if (material.explicitTemplate) {
+      const fmt = material.format || 'docx';
+      if (fmt === 'page') parts.push('【意图路由·可视化页】规则判定这轮要一张可视化网页：必须调用 generate_visual_page 生成，看到工具结果再一句话说明；不要只口头描述，也不要贴代码或链接。');
+      else parts.push('【意图路由·文档】规则判定这轮要产出文档（格式倾向：' + fmt + '）。必须调用 generate_document 工具直接生成文件交付。不要只口头回答、不要反问“要不要生成”，也不要把整份内容直接打在聊天里。');
+    } else {
+      parts.push(MATERIAL_GUIDE_BODY);
+      if (material.format === 'page') parts.push('【交付方式·可视化页】这轮要真生成一张可视化页面：调用 generate_visual_page（title / subtitle / markdown；markdown 用 # / ## 分节、- 列点、| a | b | 表格；关键数字写成「- 45 项 | 说明」会变成数字卡），看到工具结果再一句话说明。不要只口头描述，不要贴代码或链接。');
+      else if (material.format === 'pptx' || material.format === 'xlsx' || material.format === 'pdf') parts.push('【交付方式·文件】这轮要真生成文件：调用 generate_document（format=' + material.format + '；标题/正文按活材料规则现写），看到工具结果再一句话说明；不要只口头回答、不要贴整份内容。');
+      else parts.push('【交付方式·文件】这轮要真生成一份可下载文档：调用 generate_document（format=docx；title/markdown 按活材料规则现写），看到工具结果再一句话说明；不要只口头回答、不要反问“要不要生成”、也不要把整份内容直接打在聊天里。确实缺关键信息才问（最多一个关键问题）。');
+      if (material.update) parts.push(MATERIAL_UPDATE_GUIDE);
+    }
   }
   if (intent?.intent === 'memory') {
     const kind = intent.memoryKind === 'taboo'
@@ -910,6 +935,24 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       routeReceipt: { ...intent.handoff, routeId: intent.routeId, reasonCode: intent.reasonCode, reason: intent.reason, message: receiptText },
     };
   }
+  /* R7 P1-A 活材料：先算这轮是不是“默认模型材料请求”，并由 L5 入口注入的真实来源 brief 组装引导。
+     显式要求模板/脚手架（explicitSpec）仍走下面的规则模板分支；关键词默认请求不再命中这里 → 走模型 + 真实来源。 */
+  let materialHint = null;
+  let materialBlock = '';
+  if (!replay && intent && intent.ok !== false) {
+    const mText = messageText(lastUser && lastUser.content);
+    materialHint = materialIntentOf(mText, intent);
+    if (materialHint && materialHint.material && !materialHint.explicitTemplate) {
+      try {
+        const mc = toolContext && typeof toolContext.materialContext === 'function'
+          ? toolContext.materialContext({ text: mText, formatHint: materialHint.format }) : '';
+        materialBlock = typeof mc === 'string' ? mc : (mc && typeof mc.block === 'string' ? mc.block : '');
+      } catch { materialBlock = ''; }
+      materialBlock = String(materialBlock || '').trim().slice(0, 3600);
+    }
+  }
+  const explicitSpec = (!replay && intent && intent.ok !== false && (intent.intent === 'document' || intent.intent === 'chat') && intent.decision !== 'ask')
+    ? workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint) : null;
   /* 2026-12-14 工作闭环（确定性执行，不交给模型自由裁量）：Event / Routine / 显式禁忌。
      回执=落库：generateReply 在规则分支里同步调用 application/workActions 落库，再发 event.created/reminder.created/
      routine.created/memory.updated 事件与规则文案；失败如实报错，不假承诺。replay（回放）不产生新写入。 */
@@ -918,13 +961,13 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
         || (intent.intent === 'task' && intent.reasonCode === 'ak7-task-explicit' && taskRuleEnabled()
           && workMeta && workMeta.turnId
           && deterministicTaskEligible(messageText(lastUser && lastUser.content)))
-        || (intent.intent === 'document' && workArtifactSpec(messageText(lastUser && lastUser.content), intent.formatHint))
+        || explicitSpec
         || intent.reasonCode === 'ak7-past-time'
         || (intent.decision === 'ask' && intent.reasonCode === 'ak7-ask-date')
         || (intent.intent === 'memory' && intent.memoryKind === 'taboo'))) {
     const waKind = intent.intent === 'memory' ? 'taboo'
       : intent.intent === 'task' ? 'task'
-      : intent.intent === 'document' ? 'artifact'
+      : (intent.intent === 'document' || explicitSpec) ? 'artifact'
       : intent.reasonCode === 'ak7-past-time' ? 'past'
       : intent.reasonCode === 'ak7-ask-date' ? 'clarify' : intent.intent;
     return {
@@ -940,7 +983,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       workAction: {
         kind: waKind,
         text: messageText(lastUser && lastUser.content) || String((lastUser && lastUser.content) || ''),
-        ...(intent.intent === 'document' ? { formatHint: intent.formatHint || null } : {}),
+        ...((intent.intent === 'document' || explicitSpec) ? { formatHint: explicitSpec ? (explicitSpec.kind === 'visual' ? 'page' : 'docx') : (intent.formatHint || null) } : {}),
         ...(intent.reasonCode === 'ak7-ask-date' ? { question: Array.isArray(intent.asks) && intent.asks[0] ? intent.asks[0] : '没说是哪天——比如「明天9点提醒我」。' } : {}),
         turnId: workMeta && workMeta.turnId ? String(workMeta.turnId) : null,
         conversationId: workMeta && workMeta.conversationId ? String(workMeta.conversationId) : 'main',
@@ -969,7 +1012,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const candidateSaid = !autoCommitEnabled() && !rememberNotice && Array.isArray(history) && history.some((m) => m && m.role === 'assistant' && /候选|记忆页确认/.test(String(m.content || '')));
   const candidateOnce = candidateSaid ? '【候选已提过】本会话已经告诉过他"顺口说的先记成候选、去记忆页确认"，这次不要再提候选/记忆页/确认，直接自然接话；也别说「记下了/记着/记住了」（它还只是候选）。' : '';
   const changesBlock = typeof changesText === 'string' ? changesText.trim() : '';
-  let guidanceText = [earlierText, changesBlock, guidance, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
+  let guidanceText = [earlierText, changesBlock, guidance, materialBlock, askText, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce].filter(Boolean).join('\n\n');
   /* 任务/文档意图必须开工具（task_create / generate_document）：前端 wantsDoc 启发式会把
      “明天下午三点提醒我开会”这类任务请求误判成 noTools，导致模型只能回答、做不了事。 */
   // Q2：「取消明天的面试 / 牛奶改到后天」且有任务清单 → 开工具，模型才能调 task_cancel / task_reschedule
@@ -979,7 +1022,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   const changeGuide = changeSaid ? '【改任务】他要取消或改时间。你现在能直接做：取消 → 调 task_cancel；改时间 → 调 task_reschedule（他没说具体到哪天几点就先问）。' +
     '对话里你早先说过的「我这边动不了/去任务页操作」已经过时，不要再那样说，也不要把他推去任务页；看工具结果再回执，工具说对不上或有好几件就照实问。' : '';
   if (changeGuide) guidanceText = guidanceText ? guidanceText + '\n\n' + changeGuide : changeGuide;
-  const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || doneSaid || changeSaid;
+  const needsTools = intent?.intent === 'task' || intent?.intent === 'document' || !!(materialHint && materialHint.material) || doneSaid || changeSaid;
   // B3：记忆放不下时（memoryTools）额外给只读的 memory_search——普通聊天（noTools）也给，模型自己决定要不要查
   const baseToolset = (noTools && !needsTools) || questions.length ? undefined : TOOLS;
   const memoryToolset = memoryTools && !questions.length ? [...(baseToolset || []), ...MEMORY_TOOLS] : baseToolset;
@@ -1072,7 +1115,7 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
       // 真机交叉验证（2026-12-07，e2e-all 连跑）：长对话里整段引导被回退掉 → 任务清单没了、改任务引导没了，模型照旧说「去任务页」。
       // 退一步只保留这几条，宁可少带几轮旧消息（窗口外旧轮已有前情摘要）。
       // 前情摘要也是本轮事实：窗口外旧轮的唯一副本，丢了就等于忘了（cc 2026-12-07：提示词加一行后 16k 窗口下被回退丢掉，p5 抓到）
-      const essential = [earlierText, changesBlock, episodeText, taskText, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
+      const essential = [earlierText, changesBlock, episodeText, taskText, materialBlock, doneGuide, doneNotice, rememberNotice, candidateOnce, changeGuide, searchGuide, agentText, attachEarlier].filter(Boolean).join('\n\n');
       const kept = essential ? fitChatContext({ persona: personaBase, tail: essential, history, memory, tools }) : null;
       context = kept && kept.ok ? kept : baseline;
     }
@@ -1085,7 +1128,11 @@ export function prepareReply({ changesText = '', memoryTools = false, agentTools
   // （只进发给模型的副本，不落库、不改前端显示）。只在改任务 / 办完了这两类"必须调工具"的轮次加。
   // 12-10 实测：长对话里历史全是「做好了 +（这里系统附过文件）」，模型照抄这个样子、不调工具（主对话 3/3 失败，新对话正常）→
   // 要产出文件的轮次也贴一句本轮提醒：先真调工具，文件由系统附，自己不写「做好了」
-  const docReminder = intent?.intent === 'document' ? '这轮要真的生成' + (intent.formatHint === 'page' ? '页面：先调用 generate_visual_page' : '文件：先调用 generate_document（format=' + (intent.formatHint || 'docx') + '）') + '，看到工具结果再说；没调用工具就不能说「做好了」，也不要自己写链接或「（这里系统附过文件…）」。' : '';
+  const materialWanted = !!(materialHint && materialHint.material && !materialHint.explicitTemplate);
+  const docFormatWanted = materialWanted ? materialHint.format : (intent && intent.formatHint) || 'docx';
+  const docReminder = (intent?.intent === 'document' || materialWanted)
+    ? '这轮要真的生成' + (docFormatWanted === 'page' ? '页面：先调用 generate_visual_page' : '文件：先调用 generate_document（format=' + (['pptx', 'xlsx', 'pdf'].includes(docFormatWanted) ? docFormatWanted : 'docx') + '）') + '，看到工具结果再说；没调用工具就不能说「做好了」，也不要自己写链接或「（这里系统附过文件…）」。'
+    : '';
   const turnReminder = [changeGuide, doneGuide, docReminder].filter(Boolean).join(' ');
   if (turnReminder && Array.isArray(context.messages)) {
     for (let i = context.messages.length - 1; i >= 0; i--) {

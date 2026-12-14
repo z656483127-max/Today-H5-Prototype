@@ -1,0 +1,212 @@
+{
+  "generatedAt": "2026-12-14T20:51:44.630Z",
+  "note": "只读探针；真实 /api/chat + 脚本化模型 + 模板/质量/版本测试见 server/tomorrow/active-materials.test.mjs",
+  "workArtifactSpec": {
+    "probes": [
+      {
+        "text": "做一份客户提案",
+        "spec": null
+      },
+      {
+        "text": "写本周周报",
+        "spec": null
+      },
+      {
+        "text": "做个方案",
+        "spec": null
+      },
+      {
+        "text": "评审一下这个方案",
+        "spec": null
+      },
+      {
+        "text": "复盘一下这周",
+        "spec": null
+      },
+      {
+        "text": "做一个可视化页",
+        "spec": null
+      },
+      {
+        "text": "把今天的安排做成可视化页",
+        "spec": null
+      },
+      {
+        "text": "生成一份客户提案文档",
+        "spec": null
+      },
+      {
+        "text": "给客户提案生成一份提案文档",
+        "spec": null
+      },
+      {
+        "text": "给我做一份周报",
+        "spec": null
+      }
+    ],
+    "hijackCount": 0,
+    "explicit": [
+      {
+        "text": "用提案模板生成一份提案文档",
+        "spec": {
+          "kind": "document",
+          "template": "proposal"
+        }
+      },
+      {
+        "text": "按周报模板写一份周报",
+        "spec": {
+          "kind": "document",
+          "template": "weekly"
+        }
+      },
+      {
+        "text": "套固定模板做周报",
+        "spec": {
+          "kind": "document",
+          "template": "weekly"
+        }
+      },
+      {
+        "text": "模板：提案",
+        "spec": {
+          "kind": "document",
+          "template": "proposal"
+        }
+      },
+      {
+        "text": "用可视化模板把下周三评审做成可视化报告页",
+        "spec": {
+          "kind": "visual",
+          "template": "project-status"
+        }
+      },
+      {
+        "text": "用时间线模板做一张日程页",
+        "spec": {
+          "kind": "visual",
+          "template": "timeline"
+        }
+      }
+    ]
+  },
+  "defaultModelMaterial": [
+    {
+      "text": "做一份客户提案",
+      "intent": "chat",
+      "formatHint": null,
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "写本周周报",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "做个方案",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "做一个可视化页",
+      "intent": "document",
+      "formatHint": "page",
+      "material": true,
+      "format": "page",
+      "explicitTemplate": null
+    },
+    {
+      "text": "把今天的安排做成可视化页",
+      "intent": "document",
+      "formatHint": "page",
+      "material": true,
+      "format": "page",
+      "explicitTemplate": null
+    },
+    {
+      "text": "给带豆包去洗澡写份周报",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "给带豆包去洗澡做一份给家人看的照护安排",
+      "intent": "chat",
+      "formatHint": null,
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "把下周三评审做成可视化报告页",
+      "intent": "document",
+      "formatHint": "page",
+      "material": true,
+      "format": "page",
+      "explicitTemplate": null
+    },
+    {
+      "text": "帮我写一份周报模板",
+      "intent": "document",
+      "formatHint": "docx",
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    },
+    {
+      "text": "给这件事列个待办计划",
+      "intent": "chat",
+      "formatHint": null,
+      "material": true,
+      "format": "docx",
+      "explicitTemplate": null
+    }
+  ],
+  "v2RedTeamFixes": {
+    "plan_probe": {
+      "text": "给这件事列个待办计划",
+      "composer": "chat",
+      "routeIntent": "chat",
+      "deterministicTaskEligible": false,
+      "material": true
+    },
+    "template_probe": {
+      "text": "帮我写一份周报模板",
+      "spec": null,
+      "intent": "document",
+      "material": true
+    }
+  },
+  "tidy": {
+    "cleanIdentity": true,
+    "before": {
+      "sections": 4,
+      "emptySections": 2,
+      "duplicateLines": 1,
+      "gapLines": 4,
+      "chars": 85,
+      "numbers": 0,
+      "unverifiedNumbers": []
+    },
+    "after": {
+      "sections": 2,
+      "emptySections": 0,
+      "duplicateLines": 0,
+      "gapLines": 3,
+      "chars": 56,
+      "numbers": 0,
+      "unverifiedNumbers": []
+    },
+    "afterText": "# 周报\n\n## 完成\n- 已预约\n\n## 下周\n- 带疫苗本\n- 待补充：A\n- 待补充：B\n- 待补充：C\n"
+  }
+}

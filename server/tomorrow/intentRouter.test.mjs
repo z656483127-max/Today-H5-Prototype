@@ -189,7 +189,13 @@ test('A-K7 接入聊天链路：意图影响工具开关与规则反问（prepar
     assert.equal(doc.ok, true);
     assert.equal(doc.intent.intent, 'document');
     assert.ok(Array.isArray(doc.tools) && doc.tools.some((t) => t.function.name === 'generate_document'), '文档意图强制开工具');
-    assert.match(doc.messages[0].content, /意图路由·文档/);
+    // R7 P1-A：默认材料请求走模型 + 真实来源（活材料规则）；不再被固定模板截胡。
+    assert.match(doc.messages[0].content, /活材料/);
+    assert.equal(doc.workAction, undefined, 'PPT 请求不再被规则模板截胡');
+    // 显式要模板/脚手架时仍走规则模板管线（workAction.artifact → 确定性产物）。
+    const docTpl = replyOf('用提案模板生成一份提案文档');
+    assert.equal(docTpl.model.requestMode, 'rule');
+    assert.equal(docTpl.workAction && docTpl.workAction.kind, 'artifact');
 
     const memory = replyOf('我养了一只猫');
     assert.equal(memory.ok, true);

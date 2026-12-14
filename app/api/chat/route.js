@@ -8,6 +8,9 @@ import { agentTaskService, agentTaskContextText, agentTasksEnabled } from '@/ser
 import { attachToTurn, chatFilesContext } from '@/server/tomorrow/application/chatFiles.js';
 import { detachEnabled, openRun, sseFrame } from '@/server/tomorrow/application/chatRuns.js';
 import { selectRelevantMemoryRefs, resolveWorkLink, assignTaskProject, TASK_MEMORY_REFS_MAX } from '@/server/tomorrow/application/workMemoryLinks.js';
+// R7 P1-A 活材料（A3）：默认模型材料路径 — 入口注入真实 owner 来源 brief；材料 markdown 轻量后处理（干净输入逐字不变）。
+import { materialIntentOf } from '@/server/tomorrow/intentRouter.js';
+import { buildMaterialBrief, tidyMaterialMarkdown } from '@/server/tomorrow/generate/workPipeline.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -95,6 +98,19 @@ export async function POST(req) {
       message: (input) => agentTaskService().message({ actor: session.actor, name: input && input.name, text: input && input.text }),
       stop: (input) => agentTaskService().stop({ actor: session.actor, name: input && input.name }),
     },
+    // R7 P1-A 活材料：默认模型材料（提案/周报/方案/评审/复盘/可视化/照护清单…）的真实 owner 来源 brief。
+    // L2 chat/reply 不直连 L4：由入口按 owner 现算并注入。只读本人 tasks/memories/events/projects/已有材料；
+    // ≤12 条、写入前脱敏、只取与这件事主题相关的；另有 docId 版本清单供“更新/换一版”。读取失败返回空 brief（不编）。
+    materialContext: ({ text: mText, formatHint } = {}) => {
+      try {
+        const r = buildMaterialBrief(session.actor, {
+          text: (typeof mText === 'string' && mText.trim()) ? mText : (text || said || ''),
+          nowMs: Date.now(),
+          formatHint: formatHint || null,
+        });
+        return r && typeof r.block === 'string' ? r.block : '';
+      } catch { return ''; }
+    },
     // 接缝②：文档统一走受控产物层（generate/service.generateArtifact）——owner 内容寻址落盘
     // （data/artifacts/<ownerKey>/<hash>），下载走 /api/generate/v1/artifacts/<hash>（owner 会话鉴权）。
     // 不再返回只活在内存里的 buffer；聊天文档生成是已上线入口，不随 GENERATE_BYPASS 特性开关
@@ -102,9 +118,12 @@ export async function POST(req) {
     generateDocument: async (input) => {
       try {
         const { generateArtifact, readArtifact, chatArtifactEnv } = await import('@/server/tomorrow/generate/service');
+        // R7 P1-A 活材料：默认模型材料 markdown 轻量后处理（只在重复行/空节/缺口超限/多余空白时改；干净输入逐字不变 → R3 hash 不变）。
+        const askedMaterial = materialIntentOf((typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : ''));
+        const md = askedMaterial ? tidyMaterialMarkdown(input && input.markdown) : (input && input.markdown);
         const result = await generateArtifact({
           format: input && input.format,
-          payload: { title: (input && input.title) || '', markdown: input && input.markdown },
+          payload: { title: (input && input.title) || '', markdown: md },
           labels: { kind: 'unknown' },
           owner: session.actor,
           source: 'chat.document',
@@ -270,7 +289,11 @@ export async function POST(req) {
       try {
         const { renderVisualHtml, visualFileName } = await import('@/server/tomorrow/documents/htmlVisual.js');
         const { persistChatArtifact } = await import('@/server/tomorrow/generate/service');
-        const html = renderVisualHtml(input || {});
+        // R7 P1-A 活材料：可视化页 markdown 同样轻量后处理（干净输入逐字不变；指纹/登记/回执口径不变）。
+        const askedMaterial = materialIntentOf((typeof text === 'string' && text.trim()) ? text : (typeof said === 'string' ? said : ''));
+        const visualInput = (askedMaterial && input && typeof input === 'object')
+          ? { ...input, markdown: tidyMaterialMarkdown(input.markdown) } : input;
+        const html = renderVisualHtml(visualInput || {});
         const filename = visualFileName(input && input.title);
         const saved = persistChatArtifact({
           owner: session.actor,
@@ -312,7 +335,7 @@ export async function POST(req) {
             content: {
               title: (input && input.title) || '',
               subtitle: (input && input.subtitle) || '',
-              markdown: (input && input.markdown) || '',
+              markdown: (visualInput && visualInput.markdown) || '',
             },
             nowMs: Date.now(),
           });
