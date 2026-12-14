@@ -2414,3 +2414,13 @@ summary{min-height:44px}
   #todayBatchesList .tb-slot .card-v2{padding:16px 14px 14px 18px}
   #todayBatchesList .card-v2-action{padding:9px 12px}
 }
+/* lead 10:44 首屏吸引力（用户决策「按最吸引用户的做」）：今日最值得看 TCK 首卡精简钩子排到首屏、
+   今日批次首卡紧随其后；收起态只留「标签+标题+摘要+展开」钩子（隐藏反馈行/刷新/第二张折叠），
+   点「展开这张重点」后恢复动作行、刷新与「还有 1 张今日重点」；收起/展开都保留原 handler/hooks。 */
+#page-today>#tckToday{display:flex;flex-direction:column;align-items:stretch;gap:12px;grid-column:1/-1;margin-bottom:0}
+#page-today>#tckToday .tck-card.tck-compact .tck-slot{max-height:126px}
+#page-today>#tckToday .tck-card.tck-compact.tck-expanded .tck-slot{max-height:none}
+#page-today>#tckToday .tck-card.tck-compact:not(.tck-expanded) .tck-slot{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 26px),transparent 100%)}
+#page-today>#tckToday:not(.tck-lead-open) .tck-head,
+#page-today>#tckToday:not(.tck-lead-open) .tck-more-fold{display:none}
+#page-today>#tckToday .tck-card.tck-compact:not(.tck-expanded)>.tck-card-actions{display:none}

@@ -329,8 +329,10 @@
     var slots = tb ? tb.querySelectorAll('#todayBatchesList .tb-slot').length : 0;
     if (tb && tck && tb.parentNode === page && tck.parentNode === page) {
       var be = $('briefEntry');
-      if (be && be.parentNode === page && be.nextSibling !== tb) page.insertBefore(be, tb);
-      if (tb.nextSibling !== tck) page.insertBefore(tb, tck);
+      /* 用户 10:44 决策「按最吸引用户的做」：今日最值得看（TCK 首卡精简钩子）上首屏，顺序
+         hero → briefEntry → tckToday(精简一张) → todayBatches → …；旧的 briefEntry→批次→TCK 把重点卡挤到第 3 屏多。 */
+      if (be && be.parentNode === page && be.nextSibling !== tck) page.insertBefore(be, tck);
+      if (tck.nextSibling !== tb) page.insertBefore(tck, tb);
     }
     if (tb) {
       /* 批次不再收成「还有 N 件事」：首卡直接可见；旧 bar 元素保留但隐藏（兼容旧引用） */
@@ -350,6 +352,7 @@
           eb.setAttribute('aria-expanded', 'false');
           eb.addEventListener('click', function () {
             var open = first.classList.toggle('tck-expanded');
+            tck.classList.toggle('tck-lead-open', open);
             eb.textContent = open ? '收起这张重点' : '展开这张重点';
             eb.setAttribute('aria-expanded', open ? 'true' : 'false');
           });
@@ -371,6 +374,9 @@
           var sum = foldD.querySelector('summary');
           var label = '还有 ' + body.querySelectorAll('.tck-card').length + ' 张今日重点，点开看';
           if (sum && sum.textContent !== label) sum.textContent = label;
+        }
+        if (tck.classList.contains('tck-lead-open') && !tck.querySelector('.tck-card.tck-expanded')) {
+          tck.classList.remove('tck-lead-open');
         }
       }
     }
