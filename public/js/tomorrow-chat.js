@@ -12,7 +12,7 @@
     { icon:"🧠", name:"记忆", desc:"事实、禁忌、画像", act:function(){ closeSubs(); goTab("memory"); } },
     { icon:"👁", name:"照见", desc:"从日常里看见的发现", act:function(){ closeSubs(); openSub("insight"); } },
     { icon:"👥", name:"关系", desc:"人分了远近三层", act:function(){ closeSubs(); openSub("relations"); } },
-    { icon:"📰", name:"动态", desc:"按你的指示筛的资讯", act:function(){ closeSubs(); openSub("activity"); } },
+    { icon:"📰", name:"动态", desc:"AI 资讯 · 可在版块说明里改主题", act:function(){ closeSubs(); openSub("activity"); } },
     { icon:"💡", name:"点子", desc:"我能为你做的事", act:function(){ closeSubs(); openSub("ideas"); } },
     { icon:"📚", name:"资源库", desc:"收藏下来的东西", act:function(){ closeSubs(); openSub("library"); } },
     { icon:"🔍", name:"搜索", desc:"全站找聊过和记过的", act:function(){ closeSubs(); openSub("search"); } },
@@ -2930,6 +2930,26 @@
     if(d < 86400000){ return Math.floor(d / 3600000) + "小时前"; }
     var dt = new Date(ts); return (dt.getMonth() + 1) + "月" + dt.getDate() + "日";
   }
+  /* R7.1/D7：动态标签诚实 —— 默认通用 AI 资讯只写「AI 资讯 · 可改主题」；只有用户自定义主题生效时
+     才显示「按你写的主题筛的资讯 · 当前：X」，并同步全景能力列表 desc 与动态页顶部说明。 */
+  var FEED_META = null;
+  function feedIsCustom(d){ return !!(d && d.customPrompt === true && d.topic && String(d.topic).trim()); }
+  function feedTopicLabel(d){
+    if(feedIsCustom(d)) return "当前主题：" + String(d.topic).trim() + "（按你写的版块说明筛出）";
+    return "AI 资讯（默认版块）· 可在「版块说明」里改主题";
+  }
+  function applyFeedCapabilityMeta(d){
+    FEED_META = d || null;
+    var custom = feedIsCustom(d);
+    for(var i=0;i<CAPABILITIES.length;i++){
+      if(CAPABILITIES[i] && CAPABILITIES[i].name === "动态"){
+        CAPABILITIES[i].desc = custom ? ("按你写的主题筛的资讯 · 当前：" + String(d.topic).trim()) : "AI 资讯 · 可在版块说明里改主题";
+        break;
+      }
+    }
+    if(typeof renderCapabilities === "function"){ try { renderCapabilities(); } catch(e){} }
+    return feedTopicLabel(d);
+  }
   function renderActivity(){
     var box = $("#activityList"); if(!box){ return; }
     box.innerHTML = '<div class="card"><p class="empty-note">正在看今天的资讯…</p></div>';
@@ -2946,12 +2966,18 @@
         box.innerHTML = '<div class="card"><p class="empty-note">资讯暂时抓不到（' + esc((d && d.message) || "网络异常") + '）。一会儿再刷新，或者点右上角改版块说明。</p></div>';
         return;
       }
+      var feedTopicNote = applyFeedCapabilityMeta(d);
 
       var posts = Array.isArray(d.posts) ? d.posts : [];
       if(!posts.length){
         box.innerHTML = '<div class="card"><p class="empty-note">这个版块还没有帖子。点右上角「版块说明」写下你想看什么，我会按它去筛。</p></div>';
         return;
       }
+      var topicCard = document.createElement("div");
+      topicCard.className = "card";
+      topicCard.style.cssText = "margin-bottom:10px;padding:8px 12px";
+      topicCard.textContent = feedTopicNote;
+      box.appendChild(topicCard);
       posts.forEach(function(p){
         var card = document.createElement("div");
         card.className = "card";
@@ -3032,7 +3058,7 @@
           mask.remove();
           if(r && r.ok){
             feedCache = null;
-            showToast("版块说明已保存，下次按新指示筛");
+        showToast("版块说明已保存，下次按新主题筛");
             renderActivity();
           } else { showToast("没保存上，稍后再试"); }
         });

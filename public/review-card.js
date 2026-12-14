@@ -340,6 +340,22 @@
     renderToggle();
     if (!api()) { card.hidden = true; return; }
     load('week');
+    /* R7.1/D9：本周复盘「记忆新增」= 实际。卡片原来只在页面启动时 load 一次；
+       用户在记忆页/对话里新记事实后再进「我的」，数字还是启动时的旧值（U2 曾显示 0，而实际已有 2 条）。
+       进入「我的」时重新读一次同一 stats 接口；不缓存、不编造。 */
+    try {
+      var minePage = document.getElementById('page-mine');
+      var wasActive = !!(minePage && minePage.classList && minePage.classList.contains('active'));
+      if (minePage && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(function () {
+          var now = !!(minePage.classList && minePage.classList.contains('active'));
+          if (now && !wasActive) { wasActive = true; load(state.kind); }
+          else if (!now) { wasActive = false; }
+        }).observe(minePage, { attributes: true, attributeFilter: ['class'] });
+      }
+      /* 记忆写入/纠错后（任意 refreshMain）也可手动触发重读（即使当前在「我的」页）。 */
+      window.__reviewCardReload = function () { return load(state.kind); };
+    } catch (e) { /* 观察失败不影响首屏 */ }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);

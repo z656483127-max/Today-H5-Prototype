@@ -3,7 +3,9 @@
 // 「照见候选」「重要发现」「事实回溯」；只做保守过滤，拿不准时保留（宁可少删，不误杀真实主题）。
 // 与 A2 的 factKind 契约对齐：A2 合并后，fact 若带 kind=system_outcome|meta_test 直接排除
 // （此处不 import A2 文件，避免跨分支依赖）；文本规则作为分型未覆盖/旧数据的兜底。
-export const INSIGHT_QUALITY_VERSION = 1;
+import { classifyFactKind } from './memory/factKind.js';
+
+export const INSIGHT_QUALITY_VERSION = 2;
 
 // 系统结果/助手动作：不是「关于用户」的发现（G2/G3）。
 const SYSTEM_OUTCOME = /(?:我替你办成了|我替你办成|我替你办的事|我办成的事|已经?替你(?:办成|完成|生成)|(?:已|已经)?为你生成|生成了?文件|生成文件|已生成(?:文件|文档|页面)|助手(?:已|完成)|任务《[^》]*》已经完成|提醒《[^》]*》已经送达)/;
@@ -193,3 +195,64 @@ export const INSIGHT_QUALITY = Object.freeze({
   classifyInsightNoise, insightNoiseOf, isLowQualityInsightText, quotedTopicsOf,
   factNoiseOf, eventNoiseOf, filterInsightCandidates, filterRetrospectiveInputs,
 });
+
+// ---------------------------------------------------------------------------
+// R7.1 / D9：重要发现（proactive「我注意到」）只推计划 / 承诺 / 重要事项；
+// 简单偏好（「喜欢喝热美式，不加糖」）与静态身份事实不当「重要发现」。
+// 复用 A2 factKind（合并后可用）：commitment / event 才算「计划/承诺/重要事项」。
+// ---------------------------------------------------------------------------
+// 简单偏好 / 静态身份：不作为「重要发现」；其余计划/承诺/事件/值得知道的事项仍可推。
+const SIMPLE_PREFERENCE_RE = /(?:喜欢|爱喝|爱吃|偏好|偏爱|不爱|讨厌|口味|忌口|最爱|习惯喝|习惯吃)/;
+const STATIC_IDENTITY_RE = /^(?:我叫|我的名字|我是(?:做|一名|一个)?|我住在|我家在|我在.{0,12}(?:工作|上班|做.{0,6}工作)|我养了)/;
+function isSimplePreferenceOrIdentity(text) {
+  const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!t) return true;
+  return SIMPLE_PREFERENCE_RE.test(t) || STATIC_IDENTITY_RE.test(t);
+}
+
+export function isImportantDiscoveryText(text) {
+  const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!t) return false;
+  const kind = classifyFactKind(t);
+  if (kind === 'system_outcome' || kind === 'meta_test') return false;
+  if (kind === 'preference') return false; // 简单偏好不进「重要发现」
+  if (kind === 'commitment' || kind === 'event') return true;
+  // 旧数据/未分型的 user_fact：静态身份与偏好口吻不当重要发现；其余「重要事项」保留。
+  return !isSimplePreferenceOrIdentity(t);
+}
+
+export function isImportantDiscoveryFact(fact) {
+  if (!fact || typeof fact !== 'object') return false;
+  if (fact.kind === 'system_outcome' || fact.kind === 'meta_test') return false;
+  if (fact.kind === 'preference' || fact.kind === 'user_fact') return false;
+  const text = (typeof fact.text === 'string' && fact.text) || (typeof fact.fullContent === 'string' && fact.fullContent) || '';
+  if (!text.trim()) return false;
+  if (fact.kind === 'preference') return false;
+  const kind = (fact.kind === 'commitment' || fact.kind === 'event') ? fact.kind : classifyFactKind(text, fact);
+  if (kind === 'system_outcome' || kind === 'meta_test' || kind === 'preference') return false;
+  if (kind === 'commitment' || kind === 'event') return true;
+  return !isSimplePreferenceOrIdentity(text);
+}
+
+// 叠标点清洗：句末标点后的逗号删掉（「…。，要不要」→「…。要不要」），连续逗号归一；不动正文其它标点。
+export function cleanInsightPunctuation(text) {
+  return String(text == null ? '' : text)
+    .replace(/([。！？!?])[，,]+/g, '$1')
+    .replace(/[，,]\s*([。！？!?])/g, '$1')
+    .replace(/[，,]{2,}/g, '，')
+    .replace(/[。]{2,}/g, '。')
+    .replace(/^[，,]+/, '')
+    .trim();
+}
+
+// 旧队列里的「你刚记下一条重要发现（fact-…）：<正文>，要不要展开看看？」是否还该展示：
+// 只有正文属于计划/承诺/重要事项才展示；简单偏好/身份/系统结果/测试一律不推。返回 {keep, snippet}。
+export function inspectImportantDiscoveryItem(text) {
+  const raw = String(text == null ? '' : text);
+  const m = /你刚记下一条重要发现[^：:]*[：:]([\s\S]*?)[，,]\s*要不要展开看看/.exec(raw);
+  if (!m) return { keep: true, snippet: '' };
+  const snippet = m[1].trim();
+  if (insightNoiseOf(raw) !== null) return { keep: false, snippet };
+  if (snippet && !isImportantDiscoveryText(snippet)) return { keep: false, snippet };
+  return { keep: true, snippet };
+}

@@ -4,17 +4,19 @@
 import { readForOwner } from '@/server/tomorrow/ownerRead';
 import { listEventsFor } from '@/server/tomorrow/discovery/eventReader';
 import { bundlePlan, bundleSuggest } from '@/server/tomorrow/midLoop';
-import { insightNoiseOf } from '@/server/tomorrow/insightQuality';
+import { insightNoiseOf, eventNoiseOf } from '@/server/tomorrow/insightQuality';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export function GET(request) {
   return readForOwner(request, (actor) => {
-    const events = listEventsFor(actor, { limit: 500 });
+    // R7.1/D8：系统通道/记忆注入/问句/测试事件不参与成捆（「被检索的记忆…可以并成一条」元词不再出现）。
+    const events = listEventsFor(actor, { limit: 500 }).filter((e) => eventNoiseOf(e) === null);
     const plan = bundlePlan({ events });
     // 第七轮 V2 after S1-2：成捆同样过滤低质主题（被检索的记忆/问句/寒暄/测试题），不把测试提问捆成「发现」。
-    const bundles = (plan.bundles || []).filter((b) => insightNoiseOf([b && b.person, b && b.topic, b && b.key].filter(Boolean).join(' ')) === null);
+    const bundles = (plan.bundles || []).filter((b) => insightNoiseOf([b && b.person, b && b.topic, b && b.key].filter(Boolean).join(' ')) === null
+      && !(b && b.channels && b.channels.length === 1 && b.channels[0] === 'system'));
     return { object: 'insight-bundles', bundles, suggestions: bundleSuggest(bundles), note: plan.note };
   });
 }

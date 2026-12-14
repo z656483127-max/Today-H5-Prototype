@@ -45,6 +45,79 @@
     else { var dd = Math.floor(m / 1440), hh = Math.round((m % 1440) / 60); txt = dd + " 天" + (hh ? " " + hh + " 小时" : ""); }
     return diff >= 0 ? ("还有 " + txt) : ("已过 " + txt);
   }
+  /* ---------- R7.1/B2：任务 hygiene UI（重复/截止冲突/测试归档建议）+ 总待处置数 ----------
+     数据来自 GET /api/tomorrow/tasks/quality（只报告、不自动合并）；列表/看板都露出提示。
+     任务列表默认取 50 条（/tasks 默认 limit 改为 50），避免 33 条任务只画 20 张、待处置 28 说不清。 */
+  var TASK_HYGIENE = null, taskHygieneLoading = false, taskHygieneSeq = 0;
+  function taskHygieneOf(id){
+    var marks = TASK_HYGIENE && TASK_HYGIENE.marks;
+    return marks && id ? (marks[id] || null) : null;
+  }
+  function loadTaskHygiene(){
+    if(typeof TomorrowAPI === "undefined" || !TomorrowAPI.get || taskHygieneLoading){ return; }
+    taskHygieneLoading = true;
+    var seq = ++taskHygieneSeq;
+    TomorrowAPI.get("/api/tomorrow/tasks/quality").then(function(d){
+      taskHygieneLoading = false;
+      if(seq !== taskHygieneSeq || !d || d.object !== "task-quality" || !d.counts){ return; }
+      var prev = TASK_HYGIENE ? JSON.stringify({ c: TASK_HYGIENE.counts, g: TASK_HYGIENE.groups, m: TASK_HYGIENE.marks }) : "";
+      var next = JSON.stringify({ c: d.counts, g: d.groups, m: d.marks });
+      TASK_HYGIENE = d;
+      if(prev !== next){
+        if(typeof taskView !== "undefined" && taskView === "board"){ if(typeof renderTaskBoard === "function"){ renderTaskBoard(); } }
+        else { renderTasks(); }
+      }
+    }, function(){ taskHygieneLoading = false; });
+  }
+  function renderTaskHygieneNote(){
+    if(typeof document === "undefined" || !document.createElement || !document.getElementById){ return; }
+    var list = document.getElementById("taskList"); if(!list || !list.parentNode){ return; }
+    var note = document.getElementById("taskHygieneNote");
+    if(!note){
+      note = document.createElement("div");
+      note.id = "taskHygieneNote"; note.className = "task-hygiene-note";
+      note.setAttribute("role", "status");
+      note.style.cssText = "margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(255,138,61,.08);border:1px solid rgba(255,138,61,.25);font-size:13px;line-height:1.55";
+      var anchor = document.getElementById("taskBoardView") || list;
+      anchor.parentNode.insertBefore(note, anchor);
+    }
+    var h = TASK_HYGIENE;
+    note.textContent = "";
+    if(!h || !h.counts){ note.hidden = true; return; }
+    note.hidden = false;
+    var groups = Array.isArray(h.groups) ? h.groups : [];
+    var c = h.counts;
+    var pending = Number(c.pending || 0), open = Number(c.open || 0), total = Number(c.totalPlan || 0);
+    var head = document.createElement("p");
+    head.style.cssText = "margin:0 0 4px;font-weight:600";
+    var parts = ["待处置共 " + pending + " 件"];
+    if(open > 0 && open !== pending){ parts.push("未结 " + open + " 件"); }
+    if(total > open){ parts.push("已办/已归档 " + (total - open) + " 件"); }
+    var listed = (typeof S !== "undefined" && S && Array.isArray(S.tasks)) ? S.tasks.length : 0;
+    if(listed && listed < total){ parts.push("当前列表显示 " + listed + " 条"); }
+    head.textContent = parts.join(" · ");
+    note.appendChild(head);
+    if(groups.length){
+      var conflictN = groups.filter(function(g){ return g && g.kind === "conflict"; }).length;
+      var dupN = groups.length - conflictN;
+      var tip = document.createElement("p");
+      tip.style.cssText = "margin:0 0 4px";
+      tip.textContent = "发现 " + groups.length + " 组同题任务" + (conflictN ? "（其中 " + conflictN + " 组截止时间不一致）" : "") + (dupN ? "（" + dupN + " 组重复）" : "") + "：建议核对后保留一条，其余取消/忽略；不会自动合并。";
+      note.appendChild(tip);
+      groups.slice(0, 4).forEach(function(g){
+        if(!g){ return; }
+        var row = document.createElement("p");
+        row.style.cssText = "margin:0 0 2px;opacity:.9";
+        row.textContent = "· " + (g.title || "同题任务") + " ×" + Number(g.count || 0) + "：" + (g.kind === "conflict" ? "截止时间不一致" : "同题重复") + (g.allTest ? "（测试任务，建议归档）" : "");
+        note.appendChild(row);
+      });
+      if(groups.length > 4){
+        var more = document.createElement("p"); more.style.cssText = "margin:0;opacity:.75";
+        more.textContent = "…另有 " + (groups.length - 4) + " 组";
+        note.appendChild(more);
+      }
+    }
+  }
   /* 快捷操作按当前处置状态给合法动作（服务端只允许 pending → done/deferred/cancelled、done/deferred → restore）。
      ③ 任务页三操作：取消（pending/deferred）、删除（done/cancelled）、改时间（pending/deferred）。 */
   function taskQuickActions(task){
@@ -82,6 +155,8 @@
     var dueAbs = (task.remote || dueView.hasTime) ? ("到期 " + dueView.text) : "";
     var EXEC_CARD_LABEL = { running:"执行中", succeeded:"整理完成", failed:"执行失败", queued:"排队中", needs_reconciliation:"结果待核对" };
     var execCard = EXEC_CARD_LABEL[task.exec && task.exec.key] || (task.exec && task.exec.label) || "";
+    var hy = (typeof taskHygieneOf === "function") ? taskHygieneOf(task.id) : null;
+    var hyCue = hy ? '<span class="tag tag-later hygiene-cue" title="同题重复或截止时间不一致：建议核对后保留一条（不会自动合并）">' + (hy.conflict ? "截止冲突" : "同题重复") + '</span>' : "";
     var subBits = [];
     if(dueAbs){ subBits.push('<b class="due-abs">' + esc(dueAbs) + '</b>'); }
     if(task.subtitle){ subBits.push(esc(task.subtitle)); }
@@ -89,7 +164,7 @@
       '<span class="time">' + esc(dueView.hasTime ? dueView.rel : taskDueRel(task)) + '</span>' +
       (task.salience && task.salience.label ? '<span class="sal-label">' + esc(task.salience.label) + '</span>' : "") + '</span>' +
       (subBits.length ? '<span class="sub">' + subBits.join(' · ') + '</span>' : "") +
-      '<span class="axes">' + (typeof taskPriorityBadge === "function" ? taskPriorityBadge(task) : "") + '<span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
+      '<span class="axes">' + (typeof taskPriorityBadge === "function" ? taskPriorityBadge(task) : "") + hyCue + '<span class="tag ' + task.exec.cls + '" title="执行状态：' + esc(execCard) + '">' + esc(execCard) + '</span>' +
       '<span class="tag ' + task.disp.cls + '" title="处置状态：' + esc(task.disp.label) + '">' + esc(task.disp.label) + '</span>' +
       (task.delivery ? '<span class="tag ' + task.delivery.cls + '">' + task.delivery.label + '</span>' : "") + '</span>';
     if(task.exec.key === "running"){ html += '<span class="run-line" aria-hidden="true"><i></i></span>'; }
@@ -135,6 +210,7 @@
   }
   function renderTasks(){
     TASKS = S.tasks;
+    if(typeof loadTaskHygiene === "function"){ loadTaskHygiene(); }
     /* P0 看板（2026-12-12）：看板模式走独立读口；列表模式保持原有四组 salience 渲染。
        下面两处 typeof 守卫是给既有 vm 测试（只抽取 renderTasks 单函数）留的，不改变浏览器行为。 */
     if(typeof taskView !== "undefined" && taskView === "board"){
@@ -181,6 +257,7 @@
       if(mn.parentNode){ mn.parentNode.hidden = !muted; } /* 傻瓜版：没有就不说 */
     }
     renderWorkbar();
+    if(typeof renderTaskHygieneNote === "function"){ renderTaskHygieneNote(); }
   }
 
   /* ---------- 任务详情（成果四层 + 证据时间线） ---------- */
@@ -342,6 +419,8 @@
   function renderTaskBoard(){
     if(!taskBoardView){ return; }
     taskBoardView.hidden = false;
+    if(typeof loadTaskHygiene === "function"){ loadTaskHygiene(); }
+    if(typeof renderTaskHygieneNote === "function"){ renderTaskHygieneNote(); }
     if(taskList){ taskList.hidden = true; }
     var mutedNote = $("#taskMutedNote");
     if(mutedNote && mutedNote.parentNode){ mutedNote.parentNode.hidden = true; }
