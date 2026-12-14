@@ -5664,6 +5664,7 @@
       BRIEF = d.muse;
       var grade = (function () { try { return localStorage.getItem(briefLenKey()) || null; } catch (e) { return null; } })() || BRIEF.grade || 'm';
       text.textContent = BRIEF.grades[grade] || BRIEF.text || '';
+      text.classList.toggle('brief-expanded', grade === 'l');
       var chips = document.getElementById('briefLenChips');
       if (chips) { var all = chips.querySelectorAll('.av-chip'); for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-brief-len') === grade); }
     });
@@ -5827,7 +5828,7 @@
       var g = bp.getAttribute('data-brief-len');
       try { localStorage.setItem(briefLenKey(), g); } catch (e2) {}
       var tx = document.getElementById('briefText');
-      if (tx) tx.textContent = BRIEF.grades[g] || '';
+      if (tx) { tx.textContent = BRIEF.grades[g] || ''; tx.classList.toggle('brief-expanded', g === 'l'); }
       var chips = document.getElementById('briefLenChips');
       if (chips) { var all = chips.querySelectorAll('.av-chip'); for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === bp); }
     }
